@@ -32,7 +32,6 @@ import { fileURLToPath } from "node:url";
 import { NAPI_TABLES } from "../packages/compiler/src/driver/toolchain/cas/layers.ts";
 import { locateTools } from "./corpus/toolchain.mjs";
 import { defaultCacheDir } from "../packages/host-node/src/cache-root.mjs";
-import { locateIntlDatagen } from "../packages/host-node/src/intl-datagen.mjs";
 import { remoteShim } from "../packages/host-node/src/remote-shim.mjs";
 import { generate } from "./gen.mjs";
 import { holdLock } from "./lib/file-lock.mjs";
@@ -128,14 +127,6 @@ function assemblePrefix() {
       link(compiler, unwrapped);
     } else rmSync(unwrapped, { force: true });
   }
-  // the Intl data generator (driver/project/prefix.ts prefixDatagen: bin/lith-intl-datagen + .id); without it builds of programs that use Intl fail (intlDataProviderFor)
-  const datagen = locateIntlDatagen({ lithRoot: LITH, cacheRoot: defaultCacheDir(), build: true });
-  if (datagen.exe === undefined) {
-    console.error(`NOT RUN: the prefix lacks lith-intl-datagen (${datagen.problem})`);
-    process.exit(2);
-  }
-  link(datagen.exe, join(prefix, "bin/lith-intl-datagen" + EXE));
-  publishText(join(prefix, `bin/lith-intl-datagen${EXE}.id`), datagen.id);
   for (const lld of WIN ? ["lld-link.exe", "ld.lld.exe", "lld.exe"] : ["ld.lld", "ld64.lld"]) {
     const found = [dirname(tools.clang), ...(process.env.PATH ?? "").split(delimiter)].find((d) => d && existsSync(join(d, lld)));
     if (found !== undefined) link(join(found, lld), join(prefix, "bin", lld));

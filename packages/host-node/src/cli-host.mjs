@@ -21,7 +21,6 @@ import { createNodeReadonlyFs } from "./frontend-host.mjs";
 import { findLibLlvm } from "./libllvm.mjs";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
 import { openChecker } from "../../../tools/lib/checker.mjs";
-import { locateIntlDatagen } from "./intl-datagen.mjs";
 import { publishFileSync, publishedFileExists, tempPathFor } from "./atomic-file.mjs";
 import { plainArchive } from "./checkout-archive.mjs";
 import { compileAllocator } from "./allocator.mjs";
@@ -60,8 +59,7 @@ function checkoutToolchain(env, cacheDir) {
       publishFileSync(tmp, allocator);
     }
   }
-  const datagen = locateIntlDatagen({ lithRoot: LITH, cacheRoot: cacheDir, env });
-  return { prefix: installed ? prefix : undefined, liblith, allocator, linker, dsymutil, intlDatagen: datagen };
+  return { prefix: installed ? prefix : undefined, liblith, allocator, linker, dsymutil };
 }
 
 const live = new LiveWork({

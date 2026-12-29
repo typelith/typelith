@@ -2799,7 +2799,6 @@ dependencies = [
  "lith-presentation",
  "lith-swift",
  "lith-winrt",
- "serde_json",
 ]
 
 [[package]]

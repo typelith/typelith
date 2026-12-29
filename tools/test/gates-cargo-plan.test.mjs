@@ -94,7 +94,6 @@ test("daily/release/mr cargo plan steps equal the discovered cargo plan and matc
   assert.ok(expectedMrRun.includes("cargo-test-api-tests"));
   assert.ok(expectedMrRun.includes("cargo-test-rt"));
   assert.ok(expectedMrSkip.includes("cargo-test-inspect"));
-  assert.ok(expectedMrSkip.includes("cargo-test-dispatch"));
   assert.ok(expectedMrSkip.includes("cargo-test-runtime-all"));
   assert.ok(expectedMrSkip.includes("cargo-test-all"));
 

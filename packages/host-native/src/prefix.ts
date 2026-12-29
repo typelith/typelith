@@ -3,7 +3,7 @@
 // prefix must have lib/lith/std. Nothing here knows a repository checkout: the checkout's prefix is assembled by
 // tools/lith-native.mjs, and a copy made with `cp -RL` works anywhere.
 //
-//   <prefix>/bin/lith, bin/clang (with lld), bin/lith-intl-datagen (+ .id, optional)
+//   <prefix>/bin/lith, bin/clang (with lld), bin/lith.licenses.txt (release)
 //   <prefix>/lib/lith/std/                  the std package the front end compiles (packages/std)
 //   <prefix>/lib/lith/tsconfig/tsconfig.json @typelith/tsconfig (generated projects extend it)
 //   <prefix>/lib/lith/compiler/{src,package.json} the compiler sources a MacroWorker program imports

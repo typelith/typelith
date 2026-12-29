@@ -3,14 +3,18 @@
 // (content-addressed layout where the file is the key).
 
 import { spawn, spawnSync } from "node:child_process";
-import { openSync, closeSync, fstatSync, readSync, appendFileSync, chmodSync, statSync, linkSync, rm, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { openSync, closeSync, fstatSync, readSync, appendFileSync, chmodSync, statSync, linkSync, rm, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, mkdtempDisposableSync } from "node:fs";
 import { appendFile, rename, rm as remove, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { loadRegexValidator } from "../../llvm/src/host/ffi-node.mjs";
 import { readIfExists } from "../../compiler/src/driver/project/host-support.ts";
 import { OUTPUT_GRACE_MS } from "../../compiler/src/driver/watch/stop-program.ts";
 import { tempPathFor, writeFileAtomicSync } from "./atomic-file.mjs";
+import { fileSha256 } from "./file-hash.mjs";
+import { INTL_DATA } from "../../compiler/src/driver/project/intl-data.ts";
+import { nativeLith } from "../../../tools/lib/native-lith.mjs";
 
 const TOOL_OUTPUT_LIMIT = 1 << 26;
 
@@ -54,9 +58,26 @@ function startTool(cmd, args, env, cwd) {
   return { exited: result.then(r => r.status), kill, result };
 }
 
+/** The generator linked into the native `lith` whose checker this host uses. */
+function nodeIntlData() {
+  let binary;
+  const lith = () => binary ??= nativeLith({ checkerOnly: true });
+  return {
+    id: () => fileSha256(lith()),
+    generate(locales, groups) {
+      using dir = mkdtempDisposableSync(join(tmpdir(), "lith-intl-"));
+      const out = join(dir.path, "data");
+      const r = spawnSync(lith(), [INTL_DATA, locales.join(","), groups.join(","), out], { encoding: "utf8" });
+      if (r.status !== 0) throw new Error(`intl data: ${lith()} failed (${r.signal ?? "exit " + r.status})\n${r.stderr ?? r.error?.message}`);
+      return new Uint8Array(readFileSync(out));
+    },
+  };
+}
+
 /** `own` waits for the result of a tool; a host that answers signals ends the tool with itself (LiveWork.tool). */
 export function createNodeDriverHost(env = process.env, own = (tool, result) => result) {
   return {
+    intlData: nodeIntlData(),
     validateRegExp: loadRegexValidator(env.LITH_RUNTIME_LIBRARY),
     platform: process.platform,
     arch: process.arch,

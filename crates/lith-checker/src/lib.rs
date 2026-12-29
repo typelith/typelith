@@ -7,6 +7,8 @@ use tsrs_core::json;
 use tsrs_vfs::{FS, bundled, osvfs};
 
 lith::native_module!(name = "checker", owner = "@typelith/compiler");
+// `lith:native:compiler` is in the same archive
+use lith_compiler_native as _;
 
 // An example is no program of ours: it runs without the feature.
 #[cfg(feature = "program")]

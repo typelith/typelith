@@ -52,7 +52,7 @@ impl Intl {
     /// Parses a data package (`bytes` is the output of lith-intl-datagen)
     pub fn from_static(bytes: &'static [u8]) -> Result<Intl, String> {
         if bytes.is_empty() {
-            return Err("Intl: this program was linked without Intl data (the build had no lith-intl-datagen)".into());
+            return Err("Intl: this program was linked without Intl data (the build made no data package)".into());
         }
         if bytes.len() < 16 || &bytes[..8] != MAGIC {
             return Err("Intl: the linked data is not a lith-intl data package".into());

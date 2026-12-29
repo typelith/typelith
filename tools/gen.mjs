@@ -11,7 +11,7 @@
 //   dts             implementations of the public platform modules (public entries of PLATFORM_MODULE_TABLE) → packages/std/lith-modules.d.ts (for editors; compilation does not read it)
 //   sab             tools/wire/sab-schemas.ts → the *.gen.ts of packages and *.gen.rs of crates (tools/wire/sab-codegen.ts)
 //   checker         crates/lith-checker/api.txt and the constants that the front end names → both sides of the native module of the checker (tools/wire/checker-gen.mjs); named, it asks Rust for the values
-//   checker-module  the archive of the native compiler → packages/compiler/src/fe/checker/native.gen.d.ts, the declarations of lith:native:checker for tsc (skipped without that archive unless named)
+//   checker-module  the archive of the native compiler → the declarations of lith:native:checker and lith:native:compiler for tsc (skipped without that archive unless named)
 //   napi, style-fields, macro-keys, ui-font, ui-icons   the generator scripts under tools/
 import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -80,8 +80,11 @@ const STEPS = [
       if (!explicit && !existsSync(archive)) return new Map();
       const { appDeclarations } = await import('../packages/compiler/src/driver/project/app-modules.ts');
       const { readLiblithManifest } = await import('../packages/compiler/src/driver/project/prefix.ts');
-      const mod = readLiblithManifest(readFileSync(archive), archive).appModules.find(m => m.specifier === 'lith:native:checker');
-      return new Map([[r('packages/compiler/src/fe/checker/native.gen.d.ts'), appDeclarations(mod)]]);
+      const { appModules } = readLiblithManifest(readFileSync(archive), archive);
+      return new Map(Object.entries({
+        'lith:native:checker': 'packages/compiler/src/fe/checker/native.gen.d.ts',
+        'lith:native:compiler': 'packages/host-native/src/native.gen.d.ts',
+      }).map(([specifier, file]) => [r(file), appDeclarations(appModules.find(m => m.specifier === specifier))]));
     },
   },
 ];

@@ -169,7 +169,6 @@ test('evaluateCorpusLists flags not-run expect-reject/known-red entries and unli
     expectSpec,
     knownRed,
     listed,
-    hasIntlDatagen: true,
     results: [
       { name: 'own/rej-approved', category: 'not-run', detail: 'no expected output' },
       { name: 'own/red-a', category: 'not-run', detail: 'no manifest row' },

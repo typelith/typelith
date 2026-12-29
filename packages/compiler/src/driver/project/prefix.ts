@@ -5,7 +5,6 @@ import { linuxGnu, linuxMusl, linuxMuslSysroot, linuxSysroot, manifestOS, target
 import { LAYOUT_HASH } from "../toolchain/layout-hash.gen.ts";
 import { selectSlots, type ShardFlavor } from "../toolchain/cas/slots.ts";
 import { hashParts } from "../cache/keys.ts";
-import { sha256Bytes } from "../../hir/shared/hash.ts";
 import { fixedInteger, loadAbiManifest, type AbiManifestV1 } from "../../emit/runtime/rt-signature.ts";
 // @typelith/compiler/driver toolchain discovery: it reads only the toolchain prefix named by LITH_HOME, or paths the caller gives explicitly.
 // The code holds no path into a repository checkout (crates/, out/, target/). It also reads the manifest rows of liblith.a (archive.ts: ar member headers + manifest sections) to get the layout hash, guard symbol and AbiManifestV1.
@@ -17,7 +16,6 @@ import type { NativeAppClass, NativeAppFn, ScalarType } from "../../emit/runtime
 import { appModulesOf, mentions, type AppModule, type AppType } from "./app-modules.ts";
 import { archiveStampPath, SHARDS_STAMP, readStamp, shardIndex, decodeSymbolIndex, type ShardIndex, scanArchiveManifest, objectSymbols, type InlineMember, type ManifestRow, type ObjectSymbols, type SymbolIndex } from "../toolchain/archive.ts";
 import type { DriverHost } from "../host.ts";
-import type { IntlDatagen, IntlDatagenMissing } from "./intl-data.ts";
 import { mobileLinker, type DeploymentTarget, type TargetSpec } from "../packaging/mobile.ts";
 
 export interface Toolchain extends CodegenToolchain {
@@ -38,8 +36,6 @@ export interface CodegenToolchain {
   readonly cpu: string;
   readonly features: string;
   readonly liblith: string;
-  /** Intl data generator (driver/project/intl-data.ts): bin/lith-intl-datagen of the prefix and lith-intl-datagen.id beside it; `{ problem }` if absent, and a program that uses Intl fails to build. */
-  readonly intlDatagen: IntlDatagen | IntlDatagenMissing;
 }
 
 export interface LiblithManifest {
@@ -142,7 +138,6 @@ export interface ToolchainOverrides {
   readonly allocator?: string | undefined;
   readonly linker?: string | undefined;
   readonly dsymutil?: string | undefined;
-  readonly intlDatagen?: IntlDatagen | IntlDatagenMissing | undefined;
 }
 
 /** The Xcode command line tools' dsymutil, the fallback when the prefix has none. */
@@ -231,7 +226,6 @@ export function resolveCodegen(
   const { platform, arch } = targetDescription(over.mobile?.triple ?? llvmTriple);
   const fromHome = (...p: string[]): string | undefined => (home !== undefined ? host.join(home, ...p) : undefined);
   const defaultFeatures = platform === "linux" && arch === "arm64" ? "+v8.2a,+fp-armv8,+neon,+outline-atomics" : "";
-  const exe = host.platform === "win32" ? ".exe" : "";
   if (home !== undefined && over.mobile?.darwin && locateLiblith(host, over) === undefined)
     throw new Error(`error[LITH-TC-002]: no runtime shards for target '${over.mobile.rust}': ${fromHome("lib", "lith", over.mobile.rust, "manifest.json")} does not exist`
       + "\n  fix: assemble the toolchain again; prefixes without this catalog are no longer read");
@@ -243,7 +237,6 @@ export function resolveCodegen(
     cpu: manifest?.cpu && manifest.cpu.length > 0 ? manifest.cpu : cpuBaseline(platform, arch),
     features: manifest?.features !== undefined ? manifest.features : defaultFeatures,
     liblith: pick(host, "liblith.a", ...liblithCandidates(host, over)),
-    intlDatagen: over.intlDatagen ?? prefixDatagen(host, fromHome("bin", `lith-intl-datagen${exe}`)),
   };
 }
 
@@ -279,20 +272,6 @@ export function resolveLinker(host: DriverHost, over: ToolchainOverrides, codege
     systemLibs: targetDescription(codegen.triple).systemLibs,
     dsymutil,
   };
-}
-
-/**
- * LITH_INTL_DATAGEN (identity = sha256 of the file content, as in the Node host host-node/src/intl-datagen.mjs), else the generator in the prefix: the executable and the `.id` beside it
- * (hash of the binary, part of the data pack cache key). If either is missing, `{ problem }` (it says where it looked).
- */
-function prefixDatagen(host: DriverHost, exe: string | undefined): IntlDatagen | IntlDatagenMissing {
-  const explicit = host.env("LITH_INTL_DATAGEN");
-  if (explicit) return host.exists(explicit) ? { exe: explicit, id: sha256Bytes(host.readFile(explicit)) } : { problem: `LITH_INTL_DATAGEN=${explicit} does not exist` };
-  if (exe === undefined) return { problem: "no toolchain prefix (LITH_HOME) and LITH_INTL_DATAGEN is not set" };
-  if (!host.exists(exe)) return { problem: `${exe} does not exist` };
-  if (!host.exists(`${exe}.id`)) return { problem: `${exe}.id does not exist` };
-  const id = new TextDecoder().decode(host.readFile(`${exe}.id`)).trim();
-  return id === "" ? { problem: `${exe}.id is empty` } : { exe, id };
 }
 
 interface RawNativeType {

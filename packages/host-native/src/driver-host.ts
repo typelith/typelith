@@ -4,10 +4,21 @@
 import type { DriverHost, RunResult } from "../../compiler/src/driver/host.ts";
 import { appendFile, appendFileSync, chmodSync, rename, rm, statSync, linkSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFile, writeFileSync } from "lith:fs";
 import { join } from "./host-path.ts";
-import { arch, env, pid, platform, spawn, spawnSync } from "lith:process";
+import { arch, env, execPath, pid, platform, spawn, spawnSync } from "lith:process";
+import { intlData } from "lith:native:compiler";
+import { sha256File } from "./cache-inputs.ts";
 
 import type { Stoppable } from "../../compiler/src/driver/watch/stop-program.ts";
 import { readIfExists, TempNames } from "../../compiler/src/driver/project/host-support.ts";
+
+/** The data generator linked into this `lith`, named by the executable. */
+function intlDataOfThis(): DriverHost["intlData"] {
+  let self: string | undefined;
+  return {
+    id: () => self ??= sha256File(execPath),
+    generate: (locales, groups) => intlData([...locales], [...groups]),
+  };
+}
 
 function runSync(cmd: string, args: readonly string[]): RunResult {
   const r = spawnSync(cmd, [...args]);
@@ -46,6 +57,7 @@ export function createNativeDriverHost(own: Own = (_tool, result) => result): Dr
   const temps = new TempNames(pid);
   return {
     validateRegExp: (pattern: string, flags: string) => { new RegExp(pattern, flags); },
+    intlData: intlDataOfThis(),
     platform,
     arch,
     env: (name: string): string | undefined => env[name],

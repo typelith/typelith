@@ -14,7 +14,6 @@ function tc(dsymutil) {
     linker: 'clang',
     systemLibs: [],
     dsymutil,
-    intlDatagen: { problem: 'test' },
   };
 }
 

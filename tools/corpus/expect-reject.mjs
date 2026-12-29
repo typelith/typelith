@@ -49,13 +49,12 @@ const COMPILER_CRASH_CATEGORIES = new Set(["fe-crash", "fe-timeout", "ice", "llv
 
 /**
  * Evaluates `expect-reject.txt`, `known-red.txt`, and unlisted/pending compiler crashes across `corpus-run` results,
- * ensuring `not-run` entries in `expect-reject` / `known-red` (unless skipped solely for missing `lith-intl-datagen`)
+ * ensuring `not-run` entries in `expect-reject` / `known-red`
  * and compiler ICEs on unlisted / pending tests are never silently ignored.
  */
-export function evaluateCorpusLists({ expectSpec, knownRed, listed, results, hasIntlDatagen = true }) {
+export function evaluateCorpusLists({ expectSpec, knownRed, listed, results }) {
   const regressions = [];
   const expectNames = new Set(expectSpec.entries.map((e) => e.name));
-  const isIntlSkip = (r) => r.category === "not-run" && !hasIntlDatagen && typeof r.detail === "string" && r.detail.includes("lith-intl-datagen");
   const expect = checkExpectReject(
     expectSpec,
     results.filter((r) => r.category !== "not-run").map((r) => ({ name: r.name, codes: r.category === "fe-reject" ? (r.diags ?? []).map((d) => d.code) : [] })),
@@ -63,7 +62,6 @@ export function evaluateCorpusLists({ expectSpec, knownRed, listed, results, has
   for (const v of expect.violations) regressions.push(`expect-reject  ${v}`);
   for (const r of results) {
     if (r.category === "not-run") {
-      if (isIntlSkip(r)) continue;
       if (expectNames.has(r.name)) regressions.push(`expect-reject  ${r.name}: NOT RUN (${r.detail ?? "not-run"})`);
       if (knownRed.has(r.name)) regressions.push(`known-red  ${r.name}: NOT RUN (${r.detail ?? "not-run"})`);
       continue;

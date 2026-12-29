@@ -1,6 +1,6 @@
 // Data package of native Intl (driver/project/intl-data.ts, intlGroupsOf / intlDataDefs of emit/runtime/m5-native-app.ts, the `intl` of manifest lines read by prefix.ts):
 // feature groups follow the grouped entries the program uses, languages the nearest package.json, the package is cached once per (generator, languages, groups) and the program root links it with .incbin.
-// No toolchain: host and generator are fake; the real generator and programs are covered by the Intl programs of the corpus (own/intl-*, own/date-tz-*).
+// Host and generator are fake except in the last test; programs are covered by the Intl programs of the corpus (own/intl-*, own/date-tz-*).
 
 import { LAYOUT_HASH } from "../src/driver/toolchain/layout-hash.gen.ts";
 import { checkoutAbi } from "./support/rt-table.mjs";
@@ -9,18 +9,25 @@ import assert from "node:assert/strict";
 
 import { intlDataDefs, intlGroupsOf } from "../src/emit/runtime/m5-native-app.ts";
 import { sym } from "../src/emit/ir/m5-mangle.ts";
-import { intlDataFile, intlDataProvider, intlDataProviderFor, programLocales } from "../src/driver/project/intl-data.ts";
-import { readLiblithManifest, resolveCodegen } from "../src/driver/project/prefix.ts";
-import { createHash } from "node:crypto";
+import { intlDataFile, intlDataProvider, programLocales } from "../src/driver/project/intl-data.ts";
+import { readLiblithManifest } from "../src/driver/project/prefix.ts";
+import { createNodeDriverHost } from "../../host-node/src/driver-host.mjs";
 import { intlDataForGroups } from "../src/driver/pipeline.ts";
 import { ar, elf, enc } from "./support/archive-builder.mjs";
 
-/** A host with only a memory file system and a fake generator (run records the call and writes bytes to --out). */
+/** A host with only a memory file system and a fake generator, which records its calls; `generator` is its identity. */
 function fakeHost(files, platform = "linux") {
   const fs = new Map(Object.entries(files).map(([k, v]) => [k, typeof v === "string" ? new TextEncoder().encode(v) : v]));
   const runs = [];
-  return {
-    platform, fs, runs, env: () => undefined,
+  const host = {
+    platform, fs, runs, env: () => undefined, generator: "gen-1",
+    intlData: {
+      id: () => host.generator,
+      generate(locales, groups) {
+        runs.push([locales.join(","), groups.join(",")]);
+        return new Uint8Array([1, 2, 3, groups.join(",").length]);
+      },
+    },
     exists: (p) => fs.has(p),
     readFile: (p) => {
       const b = fs.get(p);
@@ -31,13 +38,8 @@ function fakeHost(files, platform = "linux") {
     writeFileAtomic: (p, b) => { fs.set(p, b); },
     mkdirp: () => {},
     join: (...parts) => parts.join("/").replace(/\/+/g, "/"),
-    run: (cmd, args) => {
-      runs.push([cmd, ...args]);
-      const out = args[args.indexOf("--out") + 1];
-      fs.set(out, new Uint8Array([1, 2, 3, args[args.indexOf("--groups") + 1].length]));
-      return { status: 0, stdout: "", stderr: "" };
-    },
   };
+  return host;
 }
 
 const symbols = (over) => ({
@@ -123,72 +125,57 @@ describe("Intl data package: feature groups, languages, cache and program root",
 
   it("intlDataFile: one generation per (generator, language, groups); the generator writes in the work directory, the result is cached; another generator changes the key", () => {
     const host = fakeHost({});
-    const gen = { exe: "/bin/datagen", id: "gen-1" };
-    const a = intlDataFile(host, gen, "/cache", ["en"], ["number", "plural"], "/work");
-    assert.deepEqual(host.runs.length, 1);
-    assert.deepEqual(host.runs[0].slice(0, 5), ["/bin/datagen", "--locales", "en", "--groups", "number,plural"]);
-    assert.ok(host.runs[0][6].startsWith("/work/"), "the generator writes into the work directory first");
+    const a = intlDataFile(host, "/cache", ["en"], ["number", "plural"], "/work");
+    assert.deepEqual(host.runs, [["en", "number,plural"]]);
     assert.ok(a.path.startsWith("/work/") && a.path.endsWith(".bin"));
     assert.equal(a.size, 4);
     assert.match(intlDataDefs(a, "x86_64-linux")[0], /@progbits/);
-    const again = intlDataFile(host, gen, "/cache", ["en"], ["plural", "number"], "/work2");
+    const again = intlDataFile(host, "/cache", ["en"], ["plural", "number"], "/work2");
     assert.equal(host.runs.length, 1, "a cache hit does not call the generator again");
     assert.equal(again.path, a.path.replace("/work/", "/work2/"));
     assert.deepEqual(host.readFile(again.path), host.readFile(a.path));
-    const other = intlDataFile(host, { exe: "/bin/datagen", id: "gen-2" }, "/cache", ["en"], ["number", "plural"], "/work");
+    host.generator = "gen-2";
+    const other = intlDataFile(host, "/cache", ["en"], ["number", "plural"], "/work");
     assert.notEqual(other.path, a.path);
     assert.equal(host.runs.length, 2);
     assert.equal([...host.fs.keys()].filter(path => path.startsWith("/cache/lith-tier0/v3/cur/intl/")).length, 2);
     host.env = key => key === "LITH_CACHE_VERIFY" ? "1" : undefined;
-    intlDataFile(host, gen, "/cache", ["en"], ["plural", "number"], "/work3");
+    intlDataFile(host, "/cache", ["en"], ["plural", "number"], "/work3");
     assert.equal(host.runs.length, 3, "VERIFY regenerates even on a hit");
   });
 
   it("intlDataProvider: languages are taken once per entry; the same data selects the section by target across hosts", () => {
     const host = fakeHost({ "/p/package.json": JSON.stringify({ lith: { locales: ["de"] } }) }, "darwin");
-    const provide = intlDataProvider(host, { exe: "/g", id: "i" }, "/cache", "/p/src/main.ts");
+    const provide = intlDataProvider(host, "/cache", "/p/src/main.ts");
     const f = provide(["datetime"], "/w");
     assert.match(intlDataDefs(f, "aarch64-apple-darwin")[0], /__TEXT,__const/);
     assert.match(intlDataDefs(f, "thumbv8m.main-none-eabihf")[0], /%progbits/);
-    assert.deepEqual(host.runs[0].slice(1, 5), ["--locales", "de", "--groups", "datetime"]);
+    assert.deepEqual(host.runs, [["de", "datetime"]]);
   });
 
-  it("missing data generator: a program using Intl errors at build time (what is missing, where it looked, how to fix), no empty package is linked", () => {
-    const host = fakeHost({});
-    const provide = intlDataProviderFor(host, { problem: "/cache/intl-datagen/abc/lith-intl-datagen has not been built" }, "/cache", "/p/src/main.ts");
-    assert.throws(() => intlDataForGroups(["number", "plural"], { provider: provide, workDir: "/w" }),
-      (e) => /uses Intl \(feature groups: number, plural\)/.test(e.message) && /\/cache\/intl-datagen\/abc\/lith-intl-datagen has not been built/.test(e.message) && /cargo build --release --locked -p lith-intl-datagen/.test(e.message) && /LITH_INTL_DATAGEN=/.test(e.message)
-      && /node tools\/lith-native\.mjs prefix/.test(e.message));
+  it("a build with no provider refuses a program that uses Intl", () => {
     assert.throws(() => intlDataForGroups(["plural"], undefined), /refusing to link an empty data package/);
     assert.throws(() => intlDataForGroups(["plural"], { provider: undefined, workDir: "/w" }), /refusing to link an empty data package/);
+  });
+
+  it("no Intl use (empty feature groups, decided by reachability): no data package", () => {
+    assert.equal(intlDataForGroups([], undefined), undefined);
+    const host = fakeHost({});
+    const provide = intlDataProvider(host, "/cache", "/p/src/main.ts");
+    assert.equal(intlDataForGroups([], { provider: provide, workDir: "/w" }), undefined);
     assert.equal(host.runs.length, 0);
   });
 
-  it("no Intl use (empty feature groups, decided by reachability): no data package and no generator needed", () => {
-    assert.equal(intlDataForGroups([], undefined), undefined);
-    const provide = intlDataProviderFor(fakeHost({}), { problem: "x" }, "/cache", "/p/src/main.ts");
-    assert.equal(intlDataForGroups([], { provider: provide, workDir: "/w" }), undefined);
-  });
-
-  it("with the generator present intlDataProviderFor behaves as intlDataProvider", () => {
-    const host = fakeHost({});
-    const f = intlDataProviderFor(host, { exe: "/g", id: "i" }, "/cache", "/p/src/main.ts")(["plural"], "/w");
-    assert.match(intlDataDefs(f, "aarch64-linux")[0], /@progbits/);
-    assert.equal(host.runs.length, 1);
-  });
 });
 
-describe("the Intl generator in the toolchain", () => {
-  it("the driver reads LITH_INTL_DATAGEN itself (the native lith has no Node host to read it)", () => {
-    const bytes = enc("datagen binary");
-    const host = (files) => ({
-      platform: "linux", arch: "x64", join: (...p) => p.join("/"), env: (k) => (k === "LITH_INTL_DATAGEN" ? "/x/gen" : undefined),
-      exists: (p) => files.includes(p), readFile: () => bytes,
-    });
-    const found = resolveCodegen(host(["/x/gen", "/l.a"]), "x86_64-unknown-linux-gnu", { liblith: "/l.a" });
-    assert.deepEqual(found.intlDatagen, { exe: "/x/gen", id: createHash("sha256").update(bytes).digest("hex") }, "the same id as the Node host's");
-    const missing = resolveCodegen(host(["/l.a"]), "x86_64-unknown-linux-gnu", { liblith: "/l.a" });
-    assert.deepEqual(missing.intlDatagen, { problem: "LITH_INTL_DATAGEN=/x/gen does not exist" });
+describe("the Intl generator of the compiler", () => {
+  it("answers a package with its header and the data of the groups asked for", () => {
+    const { intlData } = createNodeDriverHost();
+    const small = intlData.generate(["en"], ["plural"]), large = intlData.generate(["en", "de"], ["plural", "number"]);
+    assert.equal(new TextDecoder().decode(small.subarray(0, 8)), "LITHINTL");
+    assert.ok(large.length > small.length);
+    assert.deepEqual(intlData.generate(["en"], ["plural"]), small);
+    assert.throws(() => intlData.generate(["en"], ["no-such-group"]), /intl data: /);
   });
 });
 
@@ -198,23 +185,22 @@ it("a data file that the cache cannot keep is said", () => {
   const write = host.writeFileAtomic;
   Object.assign(host, { cacheFs: {}, stderr: t => said.push(t),
     writeFileAtomic: (p, b) => { if (p.startsWith("/cache")) throw new Error("ENOSPC"); write(p, b); } });
-  assert.equal(intlDataFile(host, { exe: "/bin/datagen", id: "g" }, "/cache", ["en"], ["number"], "/work").size, 4);
+  assert.equal(intlDataFile(host, "/cache", ["en"], ["number"], "/work").size, 4);
   assert.match(said.join(""), /cannot write the compile cache.*ENOSPC/s);
 });
 
 it("cacheDir undefined (--no-cache) bypasses Tier0 cache read and write completely", () => {
   const host = fakeHost({});
-  const gen = { exe: "/bin/datagen", id: "gen-nocache" };
   // Populate Tier0 cache first to prove cacheDir=undefined does not read from it either
-  intlDataFile(host, gen, "/cache", ["en"], ["number"], "/warm");
+  intlDataFile(host, "/cache", ["en"], ["number"], "/warm");
   assert.equal(host.runs.length, 1);
   const tier0EntriesBefore = [...host.fs.keys()].filter((p) => p.startsWith("/cache/"));
   assert.equal(tier0EntriesBefore.length, 1);
 
-  const provide = intlDataProviderFor(host, gen, undefined, "/p/src/main.ts");
+  const provide = intlDataProvider(host, undefined, "/p/src/main.ts");
   const a = provide(["number"], "/work-nc-1");
   const b = provide(["number"], "/work-nc-2");
-  assert.equal(host.runs.length, 3, "--no-cache runs datagen directly without reading Tier0 cache");
+  assert.equal(host.runs.length, 3, "--no-cache runs the generator without reading Tier0 cache");
   assert.ok(a.path.startsWith("/work-nc-1/") && b.path.startsWith("/work-nc-2/"));
   const nonWorkCacheWrites = [...host.fs.keys()].filter((p) => p.includes("lith-tier0") && !p.startsWith("/cache/"));
   assert.deepEqual(nonWorkCacheWrites, [], "--no-cache must not create any Tier0 store in workDir");

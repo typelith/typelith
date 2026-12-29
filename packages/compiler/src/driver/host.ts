@@ -52,6 +52,11 @@ export interface DriverHost {
   /** `run` beside the event loop, for a tool that may take long (the linker): a signal meanwhile ends the driver and the tool. `cwd`: where it runs (default: the directory of the driver). */
   readonly runTool: (cmd: string, args: readonly string[], cwd?: string) => Promise<RunResult>;
   readonly join: (...parts: string[]) => string;
+  /** The Intl data generator of the compiler (crates/lith-intl-datagen). `id` names it for the cache. */
+  readonly intlData: {
+    id(): string;
+    generate(locales: readonly string[], groups: readonly string[]): Uint8Array;
+  };
 }
 
 /**

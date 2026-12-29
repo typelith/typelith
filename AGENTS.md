@@ -7,7 +7,7 @@ Rules for everyone who changes this repository, people and coding agents. How to
 | Path | What |
 |---|---|
 | `packages/compiler` | The compiler: `fe` (TypeScript to TIR to HIR), `mir` (lowering, analysis, optimization), `emit` (LLVM IR), `driver` (projects, cache, link, watch) |
-| `tsrs`, `crates/lith-checker` | The TypeScript checker, a Rust port that is linked into `lith`: pinned upstream, patch, and the module `lith:native:checker` ([docs](docs/architecture/compiler.md#front-end)) |
+| `tsrs`, `crates/lith-checker` | The TypeScript checker, a Rust port that is linked into `lith`: pinned upstream, patch, and the module `lith:native:checker` ([docs](docs/architecture/compiler.md#front-end)); `crates/lith-checker/host` is `lith:native:compiler`, the Rust beside the checker |
 | `packages/std` | The standard library in TypeScript |
 | `packages/host-native` | Files, processes, threads and LLVM for the compiler, and the entry of `lith` |
 | `packages/host-node` | What tests and tools need to run modules of the compiler and `lith:*` programs in Node |

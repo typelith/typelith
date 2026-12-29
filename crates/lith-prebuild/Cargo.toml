@@ -22,9 +22,7 @@ doctest = false
 [features]
 test-probes = ["lith-presentation/test-probes"]
 default = []
-dispatch = ["dep:serde_json"]
-inspect = ["lith/inspect", "lith-presentation?/inspect"]
-os-tester = ["superset", "inspect", "lith-presentation/os-tester"]
+os-tester = ["superset", "lith-presentation/os-tester"]
 superset = ["dep:lapis-av", "dep:lith-core-napi", "dep:lith-presentation", "dep:lith-db-postgres", "dep:lith-db-mysql"]
 
 [dependencies]
@@ -53,15 +51,6 @@ lith-swift = { path = "../lith-swift", features = ["native"] }
 # lith:native:winrt (WinRtTransport of @typelith/windows calls the WinRT dispatcher of lith-core through it) on Windows only
 [target.'cfg(windows)'.dependencies]
 lith-winrt = { path = "../lith-winrt", features = ["native"] }
-
-[[bin]]
-name = "lith-dispatch"
-path = "dispatch.rs"
-required-features = ["dispatch"]
-
-[dependencies.serde_json]
-version = "1"
-optional = true
 
 [lints]
 workspace = true

@@ -1,0 +1,23 @@
+# What the compiler needs from Rust beside the checker: lith:native:compiler. A member of the workspace of crates/lith-checker.
+[package]
+name = "lith-compiler-native"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MPL-2.0"
+repository = "https://github.com/typelith/typelith"
+
+[lib]
+# The runtime needs the allocator of a program: tools/gates/test-files.mjs refuses tests here
+test = false
+doctest = false
+
+[lints.rust]
+improper_ctypes = "deny"
+unused_must_use = "deny"
+[lints.clippy]
+correctness = { level = "deny", priority = -1 }
+
+[dependencies]
+lith = { path = "../../lith", default-features = false, features = ["runtime"] }
+lith-intl-datagen = { path = "../../lith-intl-datagen" }
