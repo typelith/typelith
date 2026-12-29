@@ -314,7 +314,7 @@ it("dispatchPluginCommand does not leave an orphan binary in cur/cmd/<digest> wh
       treeHash: (p) => sha256(p),
       run: (_cmd, args) => { if (_cmd === "chmod") chmodSync(args[1], 0o700); return { status: 0, stdout: "", stderr: "" }; },
       defaultCacheDir: () => cacheDir,
-      toolchainOverrides: () => ({ liblith: tool("liblith.a"), allocator: tool("alloc.o"), linker: tool("ld"), intlDatagen: { exe: "d", id: "1" } }),
+      toolchainOverrides: () => ({ liblith: tool("liblith.a"), allocator: tool("alloc.o"), linker: tool("ld") }),
       cacheInputs: () => ({ checker: "t", libllvm: "l", stdLibDts: "s", feSource: "f", llvmSource: "v", options: "o" }),
       cacheFs: {
         temp: (p) => `${p}.tmp-${++tmpSeq}`,

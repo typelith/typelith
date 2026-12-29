@@ -13,7 +13,6 @@ import { keyedDirs, madeFrom, programKey, programSources, sourceReads, type Prog
 import { openTier0 } from "../cache/store.ts";
 import { packageRootKey, posixRelative } from "../../fe/spec/module-keys.ts";
 import { checkArchiveSources, installedIndex, resolveToolchain, rustTriple } from "./prefix.ts";
-import { isIntlDatagenMissing } from "./intl-data.ts";
 import { quoteStr } from "../workers/macro-worker-program.ts";
 import { findPluginCommand, type PluginCommand } from "./lith-config.ts";
 import type { CliHost } from "../cli.ts";
@@ -66,8 +65,7 @@ export async function dispatchPluginCommand(
   const entry = `${packageRootKey(cmd.packageName, tree)}/${posixRelative(cmd.packageDir, cmd.module)}`;
   const key = programKey("cmd", versions, host.fileSha256(index ? host.join(index.dir, "manifest.json") : tc.liblith), tc,
     // The manifest (or archive) hash covers what else is linked
-    ["executable", tree, entry, host.fileSha256(tc.allocator), host.frontendFs.realpath(tc.linker), host.fileSha256(tc.linker),
-      isIntlDatagenMissing(tc.intlDatagen) ? "" : tc.intlDatagen.id]);
+    ["executable", tree, entry, host.fileSha256(tc.allocator), host.frontendFs.realpath(tc.linker), host.fileSha256(tc.linker)]);
   const store = openTier0(host, host.defaultCacheDir(), text => host.stderr(text));
   const graph = programSources(host, cmd.packageDir, new Map([["@std", host.frontendFs.realpath(host.stdRoot)]]));
   const args = [cmd.root, cmd.packageJson, ...argv.slice(1)];

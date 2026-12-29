@@ -1,6 +1,5 @@
 // Windows only: proves dev (hot) build, `lith run` (dev + release), `lith watch --run` live hot reload
-// (same-PID v1 -> v2 patch via lith_orc_remote.dll + Windows VirtualAlloc CodeArena + lith_hot_idle), and Intl via
-// lith-intl-datagen.exe.
+// (same-PID v1 -> v2 patch via lith_orc_remote.dll + Windows VirtualAlloc CodeArena + lith_hot_idle), and Intl.
 //   node tests/windows/dev-hot-run-watch.mjs
 // Exit 0 only when every check ran and passed; off Windows it exits 2 with the reason (never a silent pass).
 import { spawn, spawnSync } from "node:child_process";
@@ -22,7 +21,7 @@ const lithBin = nativeLith();
 const RUN = { encoding: "utf8", timeout: 10 * 60_000 };
 const lith = (args) => spawnSync(lithBin, args, { cwd: LITH, env, ...RUN });
 
-let failed = 0, missing = 0;
+let failed = 0;
 const check = (name, ok, detail = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  " + detail : ""}`);
   if (!ok) failed++;
@@ -52,23 +51,14 @@ try {
   const runRel = lith(["run", "--release", runFile, "--", "gamma", "delta"]);
   check("lith run (--release) passes arguments", runRel.status === 0 && runRel.stdout.trim() === "args: gamma,delta", `rc=${runRel.status} ${JSON.stringify(runRel.stdout.trim())}`);
 
-  // 3. Intl via lith-intl-datagen.exe
-  const datagenCandidates = [
-    env.LITH_INTL_DATAGEN,
-    join(prefix, "bin", "lith-intl-datagen.exe"),
-    join(LITH, "target", "release", "lith-intl-datagen.exe"),
-  ].filter(Boolean);
-  const datagen = datagenCandidates.find((p) => existsSync(p));
-  if (!datagen) {
-    missing++;
-    console.error("NOT-RUN: lith-intl-datagen.exe missing (run `node tools/lith-native.mjs prefix` or build -p lith-intl-datagen --release)");
-  } else {
+  // 3. Intl: the data generator is in lith.exe
+  {
     const intlDir = join(work, "intl");
     mkdirSync(intlDir, { recursive: true });
     writeFileSync(join(intlDir, "package.json"), '{"name":"win-intl","type":"module","lith":{"locales":["en-US","de-DE"]}}\n');
     writeFileSync(join(intlDir, "main.ts"), 'console.log(new Intl.NumberFormat("de-DE").format(123456.78));\n');
     const intlRun = lith(["run", join(intlDir, "main.ts")]);
-    check("Intl.NumberFormat builds and runs with lith-intl-datagen.exe", intlRun.status === 0 && intlRun.stdout.trim() === "123.456,78", `rc=${intlRun.status} ${JSON.stringify(intlRun.stdout.trim())}`);
+    check("Intl.NumberFormat builds and runs", intlRun.status === 0 && intlRun.stdout.trim() === "123.456,78", `rc=${intlRun.status} ${JSON.stringify(intlRun.stdout.trim())}`);
   }
 
   // 4. lith watch --run live hot reload (same PID v1 -> v2)
@@ -127,4 +117,4 @@ try {
 } finally {
   try { rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {}
 }
-process.exit(failed > 0 ? 1 : missing > 0 ? 2 : 0);
+process.exit(failed > 0 ? 1 : 0);

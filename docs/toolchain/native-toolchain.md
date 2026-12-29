@@ -8,9 +8,8 @@ This document describes the files `lith` needs to compile and link a program: th
 
 ```text
 <prefix>/
-  bin/lith                         compiler: type checker, front end, back end, driver
+  bin/lith                         compiler: type checker, front end, back end, driver, Intl data generator
   bin/clang, ld.lld | ld64.lld     compiler driver and linker
-  bin/lith-intl-datagen (+ .id)    locale data generator
   lib/<libLLVM>                    LLVM shared library
   lib/lith/std/                    standard library sources and declarations
   lib/lith/tsconfig/               base tsconfig that generated projects extend
@@ -32,7 +31,6 @@ The executable uses `LITH_HOME` if set, else the parent of the directory that ho
 | `LITH_HOME` | Prefix to use |
 | `LITH_LIBLLVM` | Another LLVM library |
 | `LITH_CACHE_DIR` | Cache root |
-| `LITH_INTL_DATAGEN` | Another locale data generator |
 
 In a checkout, `node tools/lith-native.mjs prefix` assembles the prefix under `out/toolchain/<triple>/`; see [self-hosting](self-hosting.md).
 
@@ -129,7 +127,9 @@ lith toolchain list
 lith toolchain verify                                # check sizes and hashes
 ```
 
-Versions live under `~/.lith` (or `LITH_DATA_DIR`), in `toolchains/<version>`, with file contents stored once by hash in `cas/`. Downloads come from the source in `~/.lith/config.json` or `LITH_REGISTRY`, and every file is verified against the manifest before use. A project pin that does not match the installed version is an error.
+Versions live under `~/.lith` (or `LITH_DATA_DIR`), in `toolchains/<version>`, with file contents stored once by hash in `cas/`. Downloads come from the source in `~/.lith/config.json` or `LITH_REGISTRY`, and every file is verified against the manifest before use. `lith toolchain use` puts a link to the version's `lith` into `bin/` there (a copy where links cannot be made); put that directory on `PATH`.
+
+A project that pins a version is built by it: `lith` starts `toolchains/<version>/bin/lith` with the same arguments when the pin is another version than its own, and says how to install one that is missing. `lith toolchain` then runs in the `lith` that was called, so that it can install it. `--lib` leaves the pin aside, and so does `LITH_HOME` set by hand.
 
 ## Project settings in `package.json`
 

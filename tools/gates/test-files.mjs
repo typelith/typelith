@@ -7,6 +7,7 @@ import { stripRustComments } from './lex-strip.mjs';
 
 import { byHand, checkStrayTests } from './stray-tests.mjs';
 import { tracked } from './tracked.mjs';
+import { SUITES } from './catalogue.mjs';
 import { CHECKER_CRATE } from '../build/liblith-cas.mjs';
 export { tracked };
 
@@ -54,6 +55,8 @@ export function selectedTests(root, names, plan = nodePlan(root)) {
   }));
 }
 
+/** The steps that are one test file of the compiler each. */
+/** The steps that are one test file of the compiler each. */
 export const canaries = {
   'std-reachability-canaries': 'e2e-std-reachability',
   'u8-hot-canary': 'e2e-typed-access',
@@ -76,21 +79,20 @@ export function nodePlan(root, tree = tracked(root)) {
   const workspaces = new Set(readdirSync(join(root, 'packages'))
     .filter(pkg => existsSync(join(root, 'packages', pkg, 'package.json'))));
   const tests = tree.filter(f => f.endsWith('.test.mjs'));
+  // A suite that is a step of its own has its files to itself; every other file is in one suite of node-tests
+  const ofItsOwn = Object.fromEntries(SUITES.filter(s => s.files && s.step !== 'node-tests').map(s => [s.step, tests.filter(f => s.files.test(f))]));
+  const suites = SUITES.filter(s => s.step === 'node-tests');
   const groups = { 'formal-lean': formalTests(root),
     'node-watch': watchTests,
     // One at a time: the first two measure how long an update and a wait in the queue take
     'node-serial': [compilerTest('e2e-watch-bench'), 'tools/test/joblock.test.mjs', ...(tree.includes('packages/os-tester/test/macos-e2e.test.mjs') ? ['packages/os-tester/test/macos-e2e.test.mjs'] : [])],
-    'inspector-e2e': [compilerTest('inspector-record-e2e'),
-      'tools/test/inspector-debugger.test.mjs',
-      'tools/test/inspector-session.test.mjs',
-      'tools/test/inspector-network.test.mjs'],
-    // the whole newcomer path, release build included: minutes of its own, so not part of node-tests
-    'installed-lapis': [compilerTest('e2e-installed-lapis')] };
-  for (const [step, name] of Object.entries(canaries)) groups[step] = [compilerTest(name)];
+    ...ofItsOwn };
   const dedicated = new Set(Object.values(groups).flat());
-  groups['node-tests'] = tests.filter(f => !dedicated.has(f) && !f.startsWith('formal/') &&
+  groups['node-tests'] = tests.filter(f => !dedicated.has(f) && suites.some(s => s.files.test(f)) &&
     (!f.startsWith('packages/') || workspaces.has(f.split('/')[1])));
   exactlyOnce(tests, groups);
+  const shared = tests.filter(f => suites.filter(s => s.files.test(f)).length > 1);
+  if (shared.length) throw Error('in two suites of catalogue.mjs: ' + shared.join(', '));
   checkRecords(tree, groups);
   return groups;
 }
@@ -105,26 +107,35 @@ const reviewedDefaults = {
   lapis: 'gpu vector', 'lapis-host': 'lapis-platform', 'lapis-path': 'tess', 'lapis-gpu': 'metal',
 };
 const extra = {
-  'lith-core': 'embed ffi inspect jni-fake napi process test-probes winrt-fake',
-  'lith-dbus': 'native', lith: 'embed host-launcher inspect runtime',
-  'lith-io': 'inspect', 'lith-runtime': 'api-tests host-launcher inspect',
-  'lith-prebuild': 'dispatch inspect os-tester superset test-probes', 'lith-db': 'test-codecs',
-  'lith-presentation': 'inspect os-tester test-probes', lapis: 'inspect os-tester rt text-harfrust vulkan',
+  'lith-core': 'embed ffi jni-fake napi process test-probes winrt-fake',
+  'lith-dbus': 'native', lith: 'embed host-launcher runtime',
+  'lith-runtime': 'api-tests host-launcher',
+  'lith-prebuild': 'os-tester superset test-probes', 'lith-db': 'test-codecs',
+  'lith-presentation': 'os-tester test-probes', lapis: 'os-tester rt runtime text-harfrust vulkan',
   'lapis-host': 'launcher os-tester test-probes', 'lapis-gpu': 'vulkan',
   'lith-jni': 'native', 'lith-swift': 'native', 'lith-winrt': 'native winrt-fake',
 };
 
-const CARGO_STEP_ORDER = ['default', 'members', 'api-tests', 'rt', 'loom', 'inspect', 'dispatch', 'runtime-all', 'all'];
+const CARGO_STEP_ORDER = ['default', 'members', 'api-tests', 'rt', 'loom', 'inspect', 'runtime-all', 'all'];
 const MR_CARGO_STEPS = new Set(['default', 'members', 'api-tests', 'rt', 'loom']);
 // The SAB models (lith-core src/sab/loom_tests.rs) exist only under this cfg. Its own target directory: other RUSTFLAGS
 // change every fingerprint.
 const LOOM_ARGS = ['test', '--locked', '-p', 'lith-core', '--release', '--target-dir', 'target/loom', '--lib', 'sab::loom'];
+// The inspector build of the runtime (--cfg lith_inspect): the packages whose code reads the cfg, with the features it needs
+// them to have. Every step under the cfg shares a target directory of its own.
+const INSPECT_PACKAGES = { 'lith-core': [], 'lith-inspector': [], 'lith-io': [], 'lith-runtime': [], lith: [], lapis: ['runtime'] };
+const INSPECT_RUSTFLAGS = '--cfg lith_inspect';
+const underInspect = step => step === 'inspect' || step === 'all' || step === 'runtime-all';
 
 function cargoArgsFor(step, packages, { allDefault = false, manifest } = {}) {
   const args = ['test', '--locked', '--no-fail-fast'];
   if (!allDefault) args.push(...packages.flatMap(name => ['-p', name]));
+  if (underInspect(step)) args.push('--target-dir', 'target/inspect');
   if (step === 'all' || step === 'runtime-all') args.push('--all-features');
-  else if (!['default', 'members'].includes(step)) args.push('--features', step);
+  else if (step === 'inspect') {
+    const features = packages.flatMap(name => (INSPECT_PACKAGES[name] ?? []).map(f => name + '/' + f));
+    if (features.length) args.push('--features', features.join(','));
+  } else if (!['default', 'members'].includes(step)) args.push('--features', step);
   if (manifest && manifest !== 'Cargo.toml') args.push('--manifest-path', manifest);
   return args;
 }
@@ -148,7 +159,7 @@ export function cargoPlan(metadata, profiles = extra) {
     if (diff.size) throw Error(name + ': unknown feature combination ' + [...diff]);
     const base = metadata.workspace_default_members.includes(id) ? 'default' : 'members';
     const variants = [[base, defaults]];
-    for (const feature of ['api-tests', 'rt', 'inspect', 'dispatch']) {
+    for (const feature of ['api-tests', 'rt']) {
       if (optional.includes(feature) && (feature !== 'rt' || name === 'lapis'))
         variants.push([feature, closure([...defaults, feature])]);
     }
@@ -157,6 +168,7 @@ export function cargoPlan(metadata, profiles = extra) {
       // links two copies of the runtime into the same test executable.
       variants.push([name === 'lith-runtime' ? 'runtime-all' : 'all', new Set(Object.keys(features))]);
     }
+    if (INSPECT_PACKAGES[name]) variants.push(['inspect', closure([...defaults, ...INSPECT_PACKAGES[name]])]);
     const assignments = new Map(variants.map(([step]) => [step, []]));
     for (const target of targets.filter(t => t.test || t.doctest)) {
       const required = target['required-features'] ?? [];
@@ -165,7 +177,7 @@ export function cargoPlan(metadata, profiles = extra) {
         throw Error(name + ': unknown required features ' + required);
       for (const [step, enabled] of variants) {
         if (!required.every(f => enabled.has(f))) continue;
-        const key = name + '/' + target.kind + '/' + target.name + '[' + [...enabled].sort() + ']';
+        const key = name + '/' + target.kind + '/' + target.name + '[' + [...enabled].sort() + ']' + (step === 'inspect' ? '+lith_inspect' : '');
         const tests = assignments.get(step);
         if (target.test) tests.push(key);
         if (target.doctest) tests.push(key + '/doc');
@@ -199,6 +211,7 @@ export function cargoPlan(metadata, profiles = extra) {
     const tier = MR_CARGO_STEPS.has(step) ? 'mr' : 'daily';
     plan['cargo-test-' + step] = {
       args, tests, packages, step, tier, ...loom && { rustflags: '--cfg lith_loom' },
+      ...underInspect(step) && { rustflags: INSPECT_RUSTFLAGS },
     };
   }
   exactlyOnce(universe, Object.fromEntries(Object.entries(plan).map(([k, v]) => [k, v.tests])));
@@ -272,7 +285,7 @@ export function cargoTests(root, name, group) {
 
 /** The checker of the native compiler is in no Cargo step: Cargo cannot even read its manifest before tsrs/prepare.sh has fetched the
  * sources, and its library needs the allocator of a program, as lith-prebuild does. Programs made with the native compiler test it.
- * A Rust test there would run nowhere, so it is an error. */
+ * A Rust test there, or in the crate of the compiler's own module below it, would run nowhere, so it is an error. */
 function checkerHasNoTests(root, tree) {
   const tests = tree.filter(f => f.startsWith(CHECKER_CRATE + '/') && f.endsWith('.rs') && (/\/(?:tests|benches)\//.test(f) ||
     /#\s*\[\s*(?:test|bench)\b/.test(stripRustComments(readFileSync(join(root, f), 'utf8'), { blankStrings: true }))));
@@ -289,7 +302,7 @@ export function discoverCargo(root, tree = tracked(root)) {
   // Process parents first and let Cargo resolve globs and implicit members.
   for (const file of manifests.sort((a, b) => a.length - b.length || a.localeCompare(b))) {
     if (seen.has(file)) continue;
-    if (file === CHECKER_CRATE + '/Cargo.toml') {
+    if (file.startsWith(CHECKER_CRATE + '/')) {
       checkerHasNoTests(root, tree);
       owners[file] = [file];
       continue;

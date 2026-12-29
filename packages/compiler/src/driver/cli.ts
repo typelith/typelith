@@ -10,7 +10,9 @@ import { lockRefused, residentCheck, type ControlIO, type SourceCheck } from "./
 import type { ProgramJit, Llvm, RemoteHotJit, ProgramWorker, ProgramEntries } from "./codegen/backend.ts";
 import { resolveRawDiag } from "../fe/diag.ts";
 import { physicalMacroInput } from "../fe/macro-input.ts";
-import { runtimeNeeds, runtimePlan, runtimeLink, preflight, plannedSlots, usesNetwork } from "./project/build-plan.ts";
+import { writeEditorTypes } from "./project/editor-types.ts";
+import { ensureShards } from "./project/fetch-shards.ts";
+import { runtimeNeeds, runtimePlan, runtimeLink, preflight, usesNetwork } from "./project/build-plan.ts";
 import type { AlignedBuffer8 } from "../hir/ids.ts";
 import { encodeTreeSeg } from "../hir/wire/wire.ts";
 import type { ReadableSeg } from "../hir/tree/segment.ts";
@@ -36,13 +38,13 @@ import { encodeRequirements, headlessClosure, nativeRequirements, type NativeReq
 import { buildSwift } from "./toolchain/swift.ts";
 import { FfiSurface } from "./commands/surface.ts";
 import { explain } from "./commands/project.ts";
-import { shardIndex, verifyDarwinObject, type ShardIndex } from "./toolchain/archive.ts";
+import { verifyDarwinObject, type ShardIndex } from "./toolchain/archive.ts";
 import { androidFirmware, darwinObjectVersion, mobileTarget, entryFormFor } from "./packaging/mobile.ts";
 import { linuxGnu } from "./toolchain/toolchain.ts";
 import { quoteStr } from "./workers/macro-worker-program.ts";
 import { ALL_TARGET_TRIPLES, finishApkBuild, loadAppBundleConfig, resolveCrossTarget, writeAppBundle } from "./commands/mobile.ts";
-import { checkArchiveSources, installedIndex, linuxLinkInputs, linkShards, runtimeLibraries, sharedLibraries, objectReferences, type SymbolSource, manifestFromRows, selectShards, resolveCodegen, resolveLinker, rustTriple, cpuBaseline, locateLiblith, prefixTarget, readLiblithManifest, resolveToolchain, type LiblithManifest, type Toolchain, type ToolchainOverrides } from "./project/prefix.ts";
-import { intlDataProviderFor, type IntlDataProvider } from "./project/intl-data.ts";
+import { checkArchiveSources, installedIndex, linuxLinkInputs, linkShards, runtimeLibraries, sharedLibraries, objectReferences, manifestFromRows, selectShards, resolveCodegen, resolveLinker, rustTriple, cpuBaseline, locateLiblith, prefixTarget, readLiblithManifest, resolveToolchain, type LiblithManifest, type Toolchain, type ToolchainOverrides } from "./project/prefix.ts";
+import { intlDataProvider, type IntlDataProvider } from "./project/intl-data.ts";
 import { TaskPool, maxJobs } from "./workers/scheduler.ts";
 import { evalCompiler } from "./inspector/eval-jit.ts";
 import { encodePacket } from "../host/cdp.ts";
@@ -106,8 +108,6 @@ export interface WatchSupport {
 
 export interface CommandServices {
   compile(args: readonly string[], result?: CommandResult): Promise<number>;
-  /** The logical slots a project's link closure can reach (analyzeProject); `metadata` reads the fetched target metadata. */
-  runtimeNeeds(target: string, text: string, abi: string, metadata: (path: string) => Uint8Array | undefined): Promise<Set<string>>;
 }
 type MacroExecution = { kind: "native"; openJit(llvm: Llvm): ProgramJit; start: (program: ProgramEntries) => ProgramWorker } | {
   kind: "in-process";
@@ -173,7 +173,7 @@ export { sourceDirsOf, watchedDirsOf, isMissingCandidateChange, isIgnoredWatchPa
 function inspectedStd(host: CliHost, index: ShardIndex): string {
   const dir = host.join(index.dir, "inspect-std");
   if (!host.exists(host.join(dir, "internal-system.d.ts"))) throw new Error("error[LITH-TC-002]: missing " + dir + ", which inspected programs are compiled with"
-    + "\n  fix: run `lith toolchain prepare --all`");
+    + "\n  fix: run `lith toolchain prepare`");
   return dir;
 }
 
@@ -509,7 +509,7 @@ async function watchLoop(
   const manifest: LiblithManifest = foundManifest ?? readLiblithManifest(host.readFile(toolchain.liblith), toolchain.liblith);
   const lineTables = manifest.inspect === true || !p.flags.has("--no-line-tables");
   const watchManifest = { ...manifest, framePointers: lineTables, lineTables };
-  const intlData: IntlDataProvider = intlDataProviderFor(host, toolchain.intlDatagen, cacheDir, targetFile);
+  const intlData: IntlDataProvider = intlDataProvider(host, cacheDir, targetFile);
   const objCache: ObjCache | undefined =
     cacheDir !== undefined && versions !== undefined ? openObjCache(host, cacheDir, versions.obj, text => host.stderr(text)) : undefined;
   const patchSpec: MachineSpec = { triple: toolchain.triple, cpu: toolchain.cpu, features: toolchain.features, level: 1 };
@@ -621,7 +621,7 @@ async function watchLoop(
     readonly exitedCode?: number | undefined;
     readonly superseded?: boolean;
   }> => {
-    preflight(host, candidate, fe);
+    await preflight(host, candidate, fe);
     p.result?.step?.("generating code");
     let embeddedGroups: string[] = [];
     const buildDir = host.join(dir, `build-${epoch}`);
@@ -645,7 +645,7 @@ async function watchLoop(
       llvmLevel: 1,
     });
     phase?.("rebuild");
-    const plan = runtimeLink(host, toolchain, candidate, fe, objects);
+    const plan = await runtimeLink(host, toolchain, candidate, fe, objects);
     const swift = await buildSwift(host, candidateNative.needs, toolchain.darwin, buildDir);
     const linkTc = swift === undefined ? plan.tc : { ...plan.tc, systemLibs: [...plan.tc.systemLibs, ...swift.linkFlags] };
     const links = [...plan.links];
@@ -875,10 +875,10 @@ async function watchLoop(
     });
     gateway.reload = request;
     if (!manifest.inspect && overrides.index) {
-      gateway.upgrade = () => {
+      gateway.upgrade = async () => {
         const index = installedIndex(host, overrides, "inspect");
         if (!index) throw Error("Missing inspection catalog");
-        preflight(host, runtimePlan(index, manifestFromRows(index.rows, index.dir), fe, surface), fe);
+        await preflight(host, runtimePlan(index, manifestFromRows(index.rows, index.dir), fe, surface), fe);
         inspectedStd(host, index);
         lease.promote = true;
         request(true);
@@ -1282,13 +1282,18 @@ async function afterPoolStart(
   const flavor = inspect ? "inspect" : "plain";
   // Only a development program may receive code: it alone gets the hot ABI, whose entry points no other program names.
   const development = inspect || !(p.flags.has("--release") || p.command === "check");
-  const base = mobile ? { prefix: baseOverrides.prefix, mobile, intlDatagen: baseOverrides.intlDatagen } : baseOverrides;
+  const base = mobile ? { prefix: baseOverrides.prefix, mobile } : baseOverrides;
+  // Every program links these, and what comes next looks for them on disk
+  const catalog = chosenLib === undefined ? installedIndex(host, base, flavor) : undefined;
+  if (catalog && !frontEndOnly(p, emit)) await ensureShards(host, catalog, selectShards(catalog, new Set()));
   const linux = mobile && linuxGnu(mobile.rust) && p.command === "build" && emit === undefined
     ? linuxLinkInputs(host, { ...base, liblith: chosenLib }, flavor) : undefined;
-  const index = linux?.index ?? (chosenLib === undefined ? installedIndex(host, base, flavor) : undefined);
-  // LITH_HOME without the version that the launcher chose is the caller's own choice, which goes before a pin
+  const index = linux?.index ?? catalog;
+  const project = readProjectLithConfig(host.frontendFs, targetFile);
+  if (project?.config?.editorTypes) writeEditorTypes(host, project.dir, host.stdRoot);
+  // LITH_HOME without the version that a dispatching `lith` chose is the caller's own choice, which goes before a pin
   if (index && (!host.env("LITH_HOME") || host.env("LITH_TOOLCHAIN"))) {
-    const pin = readProjectLithConfig(host.frontendFs, targetFile)?.config?.toolchain;
+    const pin = project?.config?.toolchain;
     if (pin !== undefined && pin !== index.version) throw new Error("lith.toolchain requires " + pin + ", installed " + index.version);
   }
   if (inspect && !index) {
@@ -1429,7 +1434,8 @@ async function afterPoolStart(
     if (index && foregroundGuard.size) {
       const selected = selectShards(index, foregroundGuard);
       for (const row of index.rows) {
-        if (row.k === "feature" && (row["name"] === "gui" || row["name"] === "gpu") &&
+        // An inspected headless entry has no window to show; without the inspector the gui row only describes the archive
+        if (row.k === "feature" && (row["name"] === "gui" && inspect || row["name"] === "gpu") &&
             selected.has(index.keys.get(row["shard"] as string)!)) throw new Error("headless entry requires " + row["name"]);
       }
     }
@@ -1487,10 +1493,10 @@ async function backEnd(
     // A one-shot image can use the program's shadow facts even with the hot ABI. Watch builds and
     // background object refreshes go through runWatchLoop and must tolerate writes in future patches.
     const plan = runtimePlan(overrides.index, manifest, fe, new FfiSurface());
-    preflight(host, plan, fe);
+    await preflight(host, plan, fe);
     const buildManifest = { ...plan.codegen, fixedProgram: p.command !== "watch", entryNames: target.entries && [...target.entries.keys()], entryForm, debugInfo: p.flags.has("--debug-info"), framePointers: lineTables, lineTables };
     if (p.facts !== undefined) p.facts.sources = fe.sourceBytes;
-    const intlData: IntlDataProvider = intlDataProviderFor(host, toolchain.intlDatagen, cacheDir, target.kind === "entry" ? target.entry : target.tsconfig);
+    const intlData: IntlDataProvider = intlDataProvider(host, cacheDir, target.kind === "entry" ? target.entry : target.tsconfig);
     if (emit === "ll") {
       t = host.now();
       host.mkdirp(workDir);
@@ -1541,7 +1547,7 @@ async function backEnd(
       ? host.join(runDir, host.platform === "win32" ? "prog.exe" : "prog")
       : host.resolvePath(str(p, "-o") ?? defaultOutput(host, target.kind === "entry" ? target.entry : "a.out", target.os));
     t = host.now();
-    const resolved = runtimeLink(host, resolveLinker(host, overrides, toolchain), plan, fe, objects);
+    const resolved = await runtimeLink(host, resolveLinker(host, overrides, toolchain), plan, fe, objects);
     const swift = await buildSwift(host, needs, toolchain.darwin, workDir);
     const tc = swift === undefined ? resolved.tc : { ...resolved.tc, systemLibs: [...resolved.tc.systemLibs, ...swift.linkFlags] };
     const links = [...resolved.links];
@@ -1599,27 +1605,6 @@ function diagnostic(host: CliHost, d: FrontendDiag): object {
   const end = bytes ? resolveRawDiag({ ...d, utf8Pos: d.utf8End }, undefined, bytes) : d;
   return { code: d.code, severity: d.severity ?? "error", file: d.file, message: d.message,
     span: { line: d.line, col: d.col, endLine: end.line, endCol: end.col } };
-}
-
-async function analyzeProject(host: CliHost, triple: string, text: string, abi: string,
-  metadata: (path: string) => Uint8Array | undefined): Promise<Set<string>> {
-  const index = shardIndex("", triple, text, abi, "plain");
-  // The symbol indexes are still in the fetched target metadata, not on disk.
-  const metadataHost: SymbolSource = { join: (...parts: string[]) => parts.filter(p => p !== "").join("/"),
-    exists: (path: string) => metadata(path) !== undefined, readFile: (path: string) => metadata(path)! };
-  const manifest = manifestFromRows(index.rows, index.dir);
-  const target = targetOf(host, parseArgs(["check", "--target", triple]));
-  const dir = host.makeTempDir("lith-prepare-");
-  try {
-    const apps = writeAppModules(host, dir, appModulesOf(index.rows));
-    const entry = target.kind === "entry" ? target.entry : target.tsconfig;
-    const macros = await prepareMacros(host, entry, undefined, undefined, 1, undefined,
-      host.toolchainOverrides(), false, true, false, target.os);
-    const { out } = await frontEnd(host, target, undefined, undefined, false, apps, manifest.nativeFns, macros)
-      .finally(async () => { await macros?.dispose(); });
-    const plan = runtimePlan(index, manifest, out, new FfiSurface());
-    return new Set(plannedSlots(metadataHost, plan).keys());
-  } finally { host.removeDir(dir); }
 }
 
 /** Command line entry: returns the exit code (does not call process.exit; the host decides). */
@@ -1680,7 +1665,6 @@ export async function runCli(host: CliHost, argv: readonly string[], command?: P
           return 1;
         }
       },
-      runtimeNeeds: (target, text, abi, metadata) => analyzeProject(host, target, text, abi, metadata),
     });
     if (statusCode !== undefined) return statusCode;
     const watch = action === "check" && own.includes("--watch");

@@ -62,7 +62,7 @@ async function manage(host: CliHost, command: string, argv: string[], services: 
   new Args(argv, [], []).count(0);
   const { version } = settings(manager, home, cwd);
   const prefix = io.prefix ?? host.env("LITH_HOME") ?? join(home, "toolchains", version);
-  // The launcher says which version it chose; LITH_HOME alone is the caller's choice, whatever is pinned
+  // A dispatching `lith` says which version it chose; LITH_HOME alone is the caller's choice, whatever is pinned
   const asked = host.env("LITH_HOME") && !host.env("LITH_TOOLCHAIN");
   const installation = health(manager, prefix, asked ? undefined : version);
   const bin = join(home, "bin");

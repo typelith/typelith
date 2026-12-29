@@ -29,7 +29,7 @@ import {
 import { InProcessMacroExpander } from "../src/fe/macro-worker.ts";
 import { nativeReachability } from "../src/driver/pipeline.ts";
 import { DriverFrontendPool } from "../src/driver/workers/fe-pool.ts";
-import { intlDataProviderFor } from "../src/driver/project/intl-data.ts";
+import { intlDataProvider } from "../src/driver/project/intl-data.ts";
 import { openObjCache } from "../src/driver/codegen/llvm-task.ts";
 import { resolveToolchain } from "../src/driver/project/prefix.ts";
 import { asNodeId, makeModuleKey } from "../src/hir/ids.ts";
@@ -37,7 +37,6 @@ import { TK_DECORATOR, TK_JSX_ATTR, TK_JSX_ELEM, TK_JSX_FRAG, TK_JSX_SPREAD } fr
 import { verifyHirSeg } from "../src/hir/verify/verify.ts";
 import { createNodeDriverHost } from "../../host-node/src/driver-host.mjs";
 import { createNodeReadonlyFs } from "../../host-node/src/frontend-host.mjs";
-import { locateIntlDatagen } from "../../host-node/src/intl-datagen.mjs";
 import { openChecker } from "../../../tools/lib/checker.mjs";
 import { loadNodeTypedMacro } from "../../host-node/src/typed-macro.mjs";
 import { buildDev } from "./support/build-dev.mjs";
@@ -129,8 +128,7 @@ describe("Live E2E (real checker + real lapis-compiler & @typelith/i18n macros +
     const exe = join(work, name);
     let intlData;
     if (entryFile !== undefined) {
-      const located = locateIntlDatagen({ lithRoot: LITH, cacheRoot: process.env.LITH_CACHE_DIR, build: false });
-      intlData = intlDataProviderFor(host, located, join(work, "intl-cache"), entryFile);
+      intlData = intlDataProvider(host, join(work, "intl-cache"), entryFile);
     }
     await buildDev({ frontend: fe, host, llvm, toolchain, manifest, objCache, workDir: join(work, `units-${name}`), output: exe, intlData });
     const run = spawnSync(exe, [], { encoding: "utf8" });

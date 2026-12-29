@@ -22,7 +22,7 @@ const assembly = `
   while (Date.now() < start) {}
   for (let i = 0; i < rounds; i++) {
     for (const entry of ${JSON.stringify(ENTRIES)}) publishLink(join("/opt/target", String(i % 2), entry), join(prefix, entry));
-    publishText(join(prefix, "bin/lith-intl-datagen.id"), "id-" + (i % 2));
+    publishText(join(prefix, "bin/lith.src-sha256"), "id-" + (i % 2));
     publishBuilt(join(prefix, "lib/lith/lithalloc.o"), (temp) => writeFileSync(temp, "object-" + (i % 2)));
   }
 `;
@@ -42,7 +42,7 @@ test("two prefix assemblies at once neither collide nor leave a temporary entry"
     assert.ok(lstatSync(join(prefix, entry)).isSymbolicLink(), entry);
     assert.match(readlinkSync(join(prefix, entry)), new RegExp(`^/opt/target/[01]/${entry}$`));
   }
-  assert.match(readFileSync(join(prefix, "bin/lith-intl-datagen.id"), "utf8"), /^id-[01]$/);
+  assert.match(readFileSync(join(prefix, "bin/lith.src-sha256"), "utf8"), /^id-[01]$/);
   assert.match(readFileSync(join(prefix, "lib/lith/lithalloc.o"), "utf8"), /^object-[01]$/);
   for (const dir of ["bin", "lib", "lib/lith"]) {
     assert.deepEqual(readdirSync(join(prefix, dir)).filter((n) => n.startsWith(".install-")), [], `temporary entries left in ${dir}`);

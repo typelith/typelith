@@ -128,12 +128,6 @@ if (lith.problem !== undefined) {
   }
 }
 
-// The Intl data generator is the one the compiler takes: LITH_INTL_DATAGEN, else the one in its prefix. Without it, programs using Intl
-// data are recorded as "not run" (they are not run linked with an empty package).
-const datagenExe = process.env.LITH_INTL_DATAGEN || join(lith.home, "bin", process.platform === "win32" ? "lith-intl-datagen.exe" : "lith-intl-datagen");
-const intlDatagen = existsSync(datagenExe) ? datagenExe : undefined;
-if (intlDatagen === undefined) console.log(`Intl data generator unavailable: ${datagenExe} is missing; programs using Intl data are recorded as "not run"`);
-
 const expectSpec = readExpectReject(join(LITH, "tests", "expect-reject.txt"));
 const expectListed = new Set(expectSpec.entries.map((e) => e.name));
 const knownRed = new Set(readPassList(join(LITH, "tests", "known-red.txt")).names.map((line) => line.split(/\s+/)[0])); // <program> <decision>
@@ -286,7 +280,7 @@ const fingerprint = (f) => createHash("sha256").update(readFileSync(f)).digest("
   const capped = selected.filter((c) => c.directives.maxVmMb !== null).length;
   if (capped > 0 && process.platform !== "linux") lines.push(`note: ${capped} programs have @max-vm-mb; the address space limit is not enforced on ${process.platform} (checked only on Linux)`);
 }
-lines.push(`lith=${lith.bin} (${fingerprint(lith.bin)})  intl-datagen=${intlDatagen ? `${intlDatagen} (${fingerprint(intlDatagen)})` : "none"}`);
+lines.push(`lith=${lith.bin} (${fingerprint(lith.bin)})`);
 // tier0: hits per layer, as the builds reported them (under VERIFY, whether it "would have hit")
 const mb = (n) => (n / 1048576).toFixed(1);
 const tierLine = (tier) => {
@@ -381,7 +375,6 @@ for (const line of evaluateCorpusLists({
   expectSpec,
   knownRed,
   listed,
-  hasIntlDatagen: intlDatagen !== undefined,
   results: results.map((r) => ({ ...r, bucket: bucketOf(r) })),
 })) regressions.push(line);
 for (const [si, why] of bundleOnly) regressions.push(`${results[si].name}: compiles alone but not bundled (${why})`);

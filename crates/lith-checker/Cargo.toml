@@ -42,6 +42,7 @@ default = ["program"]
 program = []
 
 [dependencies]
+lith-compiler-native = { path = "host" }
 lith = { path = "../lith", default-features = false, features = ["runtime", "io", "fs", "process", "vfs", "tokio", "ffi", "crypto", "intl", "net", "compress", "encoding"] }
 parking_lot = "0.12"
 rustc-hash = "2"

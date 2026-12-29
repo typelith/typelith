@@ -61,7 +61,6 @@ export function buildFailure(r) {
   const head = at < 0 ? "" : lines[at];
   // the message goes on to the end of the output
   const message = after => [head.slice(head.indexOf(after) + after.length), ...lines.slice(at + 1)].join("\n").trim();
-  if (text.includes("lith-intl-datagen was not found")) return { category: "not-run", detail: firstLine(message(": ")) };
   if (head.startsWith("lith: compilation failed")) {
     const diags = lines.flatMap(line => {
       const d = DIAGNOSTIC.exec(line);

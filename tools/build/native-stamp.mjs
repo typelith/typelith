@@ -71,13 +71,13 @@ export function checkerSourceFiles(root, others) {
     found.add(file);
     for (const [, types, path] of readFileSync(join(root, file), "utf8").matchAll(/^(?:import|export)\b\s*(type\b)?[^"';]*?\bfrom\s+["'](\.{1,2}\/[^"']+)["']/gm)) if (!types) todo.push(posix.join(posix.dirname(file), path));
   }
-  return [...found, ...sourceFiles(root, ["tools/build/checker-archive.mjs"], ["crates/lith-checker", "tsrs"], others)];
+  return [...found, ...sourceFiles(root, ["tools/build/checker-archive.mjs"], ["crates/lith-checker", "crates/lith-intl-datagen", "tsrs"], others)];
 }
 
 // The actual LLVM and link inputs in the prefix, including overrides
 // installed by assemblePrefix. Include the provider catalog and both flavors.
 function toolFiles(prefix) {
-  const tools = [`bin/clang${EXE}`, `bin/ld.lld${EXE}`, `bin/ld64.lld${EXE}`, `bin/lld-link${EXE}`, `bin/lith-intl-datagen${EXE}`];
+  const tools = [`bin/clang${EXE}`, `bin/ld.lld${EXE}`, `bin/ld64.lld${EXE}`, `bin/lld-link${EXE}`];
   if (existsSync(join(prefix, "lib"))) {
     for (const name of readdirSync(join(prefix, "lib"))) {
       if (name.startsWith("libLLVM") || name === "LLVM-C.dll" || name.startsWith("liblith_orc_remote") || name.startsWith("lith_orc_remote")) {

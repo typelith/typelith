@@ -1,18 +1,14 @@
 [package]
 name = "lith-intl-datagen"
-description = "Data pruning tool of lith-intl: exports a postcard blob from ICU4X's full baked data by lith.locales and the Intl features used (offline, no CLDR download)"
+description = "Data pruning of lith-intl: exports a postcard blob from ICU4X's full baked data by lith.locales and the Intl features used (offline, no CLDR download)"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
 
-# The compiler driver calls it when linking a program that uses Intl (packages/compiler/src/driver/project/intl-data.ts, cached by content); lith-intl's unit tests also use it to make test data.
-# The full baked data (icu_*_data) is compiled into this tool only, not into liblith.a.
-
-[[bin]]
-name = "lith-intl-datagen"
-path = "src/main.rs"
+# Linked into the compiler (crates/lith-checker/host; packages/compiler/src/driver/project/intl-data.ts, cached by content); the unit tests of lith-intl use it too.
+# The full baked data (icu_*_data) is in the compiler only, not in liblith.a.
 
 [dependencies]
 icu = { version = "2.4", default-features = false, features = ["serde", "unstable", "datagen"] }

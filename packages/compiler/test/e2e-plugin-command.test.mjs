@@ -186,7 +186,7 @@ test("a command is linked again after a tool that goes into it changed", async t
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const app = project(dir);
   const tool = (name, text = name) => { writeFileSync(join(dir, name), text); return join(dir, name); };
-  const overrides = { liblith: tool("liblith.a"), allocator: tool("lithalloc.o"), linker: tool("clang-1"), intlDatagen: { exe: "datagen", id: "1" } };
+  const overrides = { liblith: tool("liblith.a"), allocator: tool("lithalloc.o"), linker: tool("clang-1") };
   const host = {
     ...createNodeCliHost(), cwd: () => app, defaultCacheDir: () => join(dir, "cache"), toolchainOverrides: () => overrides,
     cacheInputs: () => ({ checker: "t", libllvm: "l", stdLibDts: "s", feSource: "f", llvmSource: "v", options: "o" }),
@@ -205,10 +205,6 @@ test("a command is linked again after a tool that goes into it changed", async t
   assert.equal(await rebuilt(), true, "linker");
   tool("clang-2", "installed over the old one");
   assert.equal(await rebuilt(), true, "another linker in its place");
-  overrides.intlDatagen = { exe: "datagen", id: "2" };
-  assert.equal(await rebuilt(), true, "ICU data generator");
-  overrides.intlDatagen = { problem: "not found" };
-  assert.equal(await rebuilt(), true, "no ICU data generator");
   assert.equal(await rebuilt(), false);
 });
 
