@@ -1,4 +1,6 @@
 import { Args } from "./args.ts";
+import { defaultCompilerOptions } from "../../fe/spec/required-options.ts";
+import { EDITOR_TYPES } from "../project/editor-types.ts";
 
 export function explain(argv: readonly string[]): { code: string; reason: string; rewrite: string } {
   const a = new Args(argv, [], []);
@@ -18,18 +20,24 @@ export function explain(argv: readonly string[]): { code: string; reason: string
 export interface Template {
   entry: string;
   source: string;
-  package?: object;
+  package?: { dependencies?: Record<string, string>; lith?: { macros?: Record<string, object> } };
   compilerOptions?: object;
 }
 
+/** The packages without which a project of the template cannot be built. */
+export function packagesOf({ package: pkg }: Template): string[] {
+  return [...Object.keys(pkg?.dependencies ?? {}), ...Object.keys(pkg?.lith?.macros ?? {})];
+}
+
+/** The files of a new project. It needs no package but those of its template: the options are written out, and the editor finds the library by
+ * the file that `lith` writes (project/editor-types.ts). */
 export function scaffold(name: string, template: Template): Record<string, string | object> {
   const { entry, source } = template;
-  const pkg = { name, private: true, type: "module", main: entry, devDependencies: { "@typelith/tsconfig": "*" }, ...template.package };
-  const config = { extends: "@typelith/tsconfig", compilerOptions: { module: "ESNext", moduleResolution: "Bundler",
-    target: "ESNext", ...template.compilerOptions }, files: [entry] };
+  const pkg = { name, private: true, type: "module", main: entry, ...template.package, lith: { editorTypes: true, ...template.package?.lith } };
+  const config = { compilerOptions: { ...defaultCompilerOptions(), module: "ESNext", moduleResolution: "Bundler",
+    target: "ESNext", noLib: true, types: [], noEmit: true, ...template.compilerOptions }, files: [entry], include: [EDITOR_TYPES] };
   return { ".vscode/launch.json": { version: "0.2.0", configurations: [{ name: "Attach to Lith",
       type: "pwa-node", request: "attach", address: "127.0.0.1", port: 9229,
       autoAttachChildProcesses: false, continueOnAttach: true }] }, "package.json": pkg, "tsconfig.json": config,
-    [entry]: source + "\n", "LITH.md": "# Lith\n\nRun `pnpm install`, then `lith check " + entry +
-      "`. Keep strict types and explicit imports.\n" };
+    [entry]: source + "\n", "LITH.md": "# Lith\n\n`lith run` builds the program and runs it, `lith check` only checks it. Keep strict types and explicit imports.\n" };
 }

@@ -1,9 +1,9 @@
-// What a newcomer does first with an installed toolchain: `lith init --template lapis`, install, build, run. The prefix is a copy
-// outside the checkout, the packages are copies of what each one ships ("files"), and no variable points back here: whatever
-// the toolchain or a macro looks up from its own place has to be found there.
+// What a newcomer does first with an installed toolchain: `lith init`, build, run. The prefix is a copy outside the checkout, packages are
+// copies of what each one ships ("files"), and no variable points back here: whatever the toolchain or a macro looks up from its own
+// place has to be found there.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -22,10 +22,11 @@ function install(source, nodeModules) {
   return target;
 }
 
-test("an installed toolchain builds and runs the lapis template outside the checkout", () => {
+/** An installed toolchain and an empty directory `app`, both outside the checkout: { app, root, run, lith }. */
+function installed(t) {
   const source = dirname(dirname(nativeLith()));
-  using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-installed-"));
-  const root = realpathSync(tmp.path);
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "lith-installed-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   const prefix = join(root, "prefix");
   cpSync(source, prefix, { recursive: true, dereference: true });
   const app = join(root, "app");
@@ -37,12 +38,31 @@ test("an installed toolchain builds and runs the lapis template outside the chec
     assert.equal(result.status, 0, `${command} ${args.join(" ")}\n${result.error ?? ""}\n${result.stdout}\n${result.stderr}`);
     return result;
   }
-  const lith = join(prefix, "bin", process.platform === "win32" ? "lith.exe" : "lith");
-  run(lith, ["init", ".", "--template", "lapis"]);
+  return { app, root, run, lith: join(prefix, "bin", process.platform === "win32" ? "lith.exe" : "lith") };
+}
+
+test("a new project of an installed toolchain runs without a package, and the editor knows the library", t => {
+  const { app, run, lith } = installed(t);
+  run(lith, ["init", "."]);
+  assert.equal(run(lith, ["run"]).stdout, "Hello, Lith!\n");
+  assert.match(run(lith, ["--version"]).stdout, /^lith \(checkout\) \S+\n$/);
+  writeFileSync(join(app, "src/main.ts"), 'import { readFileSync } from "lith:fs";\nconsole.log(readFileSync("package.json").length > 0, new URL("http://a/b").pathname);\n');
+  // A clone does not have the file for the editor
+  rmSync(join(app, ".lith"), { recursive: true });
+  assert.equal(run(lith, ["run"]).stdout, "true /b\n");
+  const tsc = () => run(process.execPath, [join(packages, "../node_modules/typescript7/bin/tsc"), "-p", "."]);
+  tsc();
+  writeFileSync(join(app, "src/main.ts"), "document;\n");
+  assert.throws(tsc, /Cannot find name 'document'/, "not the library of a browser");
+});
+
+test("an installed toolchain builds and runs the lapis template outside the checkout", t => {
+  const { app, run, lith } = installed(t);
   const nodeModules = join(app, "node_modules");
-  install(join(packages, "tsconfig"), nodeModules);
   install(join(packages, "lapis"), nodeModules);
   const compiler = install(join(packages, "lapis-compiler"), nodeModules);
+
+  run(lith, ["init", ".", "--template", "lapis"]);
 
   // the template waits for the user to close the window: close it after the first frame instead
   const main = join(app, "src/main.tsx");

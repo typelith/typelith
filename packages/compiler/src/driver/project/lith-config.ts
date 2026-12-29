@@ -4,6 +4,7 @@
 //   - `locales`: non-empty list of BCP 47 language tags (consumed by `driver/project/intl-data.ts`);
 //   - `macro`: macro package manifest (`entry`, `triggers`, `imports`, `decorators`, `finalize` — NO `storage` / `storageDecorators`: auto-accessors are lowered on the declaring class);
 //   - `macros`: per-macro project options (validated against installed macro packages);
+//   - `editorTypes`: whether `lith` keeps .lith/types.d.ts for the editor (editor-types.ts);
 //   - `db`: the `lith db gen` generator config of @typelith/db (a list; the generator validates the entries, the driver only checks the shape);
 //   - `commands`: `lith <command>` modules a dependency provides (command name -> TypeScript module path inside the package;
 //     found by `findPluginCommand`, run by driver/project/plugin-command.ts on every host).
@@ -30,6 +31,7 @@ export interface LithConfig {
   readonly toolchain?: string;
   readonly lib?: string | undefined;
   readonly locales?: readonly string[] | undefined;
+  readonly editorTypes?: boolean | undefined;
   readonly macro?: LithMacroConfig | undefined;
   readonly macros?: Readonly<Record<string, unknown>> | undefined;
   readonly db?: readonly unknown[] | undefined;
@@ -81,7 +83,7 @@ export function archivePath(value: string, field: string): string {
 }
 
 /** The keys of `"lith"` and of `"lith.macro"` this compiler reads; any other key is an error (a typo is not silently ignored). */
-const LITH_KEYS: ReadonlySet<string> = new Set(["ffi", "lib", "toolchain", "locales", "macro", "macros", "db", "commands", "sourceLocale", "i18n"]);
+const LITH_KEYS: ReadonlySet<string> = new Set(["ffi", "lib", "editorTypes", "toolchain", "locales", "macro", "macros", "db", "commands", "sourceLocale", "i18n"]);
 const I18N_KEYS: ReadonlySet<string> = new Set(["catalogs", "missing"]);
 const LITH_MACRO_KEYS: ReadonlySet<string> = new Set(["entry", "triggers", "imports", "decorators", "finalize", "paths"]);
 
@@ -126,6 +128,9 @@ export function parseLithConfig(file: string, json: unknown, strictTop = true): 
 
   let lib: string | undefined;
   if (raw["lib"] !== undefined) lib = archivePath(nonEmptyString(file, '"lith.lib"', raw["lib"]), `${file}: "lith.lib"`);
+
+  const editorTypes = raw["editorTypes"];
+  if (editorTypes !== undefined && typeof editorTypes !== "boolean") throw new Error(`${file}: "lith.editorTypes" must be a boolean`);
 
   let locales: string[] | undefined;
   if (raw["locales"] !== undefined) {
@@ -188,7 +193,7 @@ export function parseLithConfig(file: string, json: unknown, strictTop = true): 
   }
 
   const toolchain = raw["toolchain"];
-  const config = { lib, locales, macro, macros, db, commands };
+  const config = { lib, editorTypes, locales, macro, macros, db, commands };
   return toolchain === undefined ? config : { ...config, toolchain: nonEmptyString(file, "lith.toolchain", toolchain) };
 }
 
