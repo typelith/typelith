@@ -434,7 +434,7 @@ pub unsafe fn retire(heap: &mut Heap, object: *mut ObjectHeader) {
 }
 #[inline(never)]
 unsafe fn retire_slow(heap: &mut Heap, object: *mut ObjectHeader) {
-    #[cfg(feature = "inspect")]
+    #[cfg(lith_inspect)]
     heap.allocator.ids.retire(object);
     let tf = (*object).type_and_flags;
     heap.allocator.zct_invalidated |= tf & HF_IN_ZCT != 0;

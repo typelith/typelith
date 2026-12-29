@@ -8,12 +8,14 @@ import { archiveBuild, partition, replacements, shareGenerics, standardSlots } f
 test("plain and inspect resolve exactly one physical provider per reachable slot", () => {
   const slots = standardSlots("linux", { media: { requires: ["core"], provides: ["codec"], always: false } });
   const plain = Object.fromEntries(Object.keys(slots).map(k => [k, k]));
-  const inspect = { ...plain, mysql: "different", "dev-inspect": "inspector" };
+  const inspect = { ...plain, core: "hooks", "lapis-core": "hooks too", mysql: "different", "dev-inspect": "inspector" };
   const replace = replacements(plain, inspect);
   const flavors = { plain: { replace: {}, add: [] }, inspect: { replace, add: ["dev-inspect"] } };
   assert.equal(replace.core, "core-inspect");
   assert.equal(replace.mysql, "mysql-inspect");
-  assert.equal(Object.keys(replace).length, 3);
+  // The bytes alone decide: every slot whose digest is the same is shared, the core slots included.
+  assert.deepEqual(Object.keys(replace).sort(), ["core", "lapis-core", "mysql"]);
+  assert.deepEqual(replacements(plain, { ...plain, "dev-inspect": "inspector" }), {});
   for (const [slot, key] of Object.entries(replace)) slots[key] = slots[slot];
   slots["dev-inspect"] = { requires: ["core"], provides: [], always: false };
   for (const db of [[], ["sqlite"], ["postgres"], ["mysql"], ["sqlite", "postgres", "mysql"]]) {

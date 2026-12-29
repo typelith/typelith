@@ -11,7 +11,6 @@ repository.workspace = true
 name = "lith_io"
 
 [features]
-inspect = ["dep:lith-inspector"]
 rt = []
 default = ["rt", "fs", "net", "process", "vfs", "compress"]
 fs = ["tokio/fs", "tokio/io-util"]
@@ -26,7 +25,7 @@ net = ["nix/zerocopy", "dep:tokio-tungstenite", "dep:futures-util", "tokio/net",
 
 [dependencies]
 parking_lot = "0.12"
-lith-inspector = { path = "../lith-inspector", optional = true }
+lith-inspector = { path = "../lith-inspector" }
 lith-core = { path = "../lith-core", default-features = false, features = ["rt", "tokio"] }
 # System framework rows of the manifest section (src/lib.rs)
 lith-macros = { path = "../lith-macros" }

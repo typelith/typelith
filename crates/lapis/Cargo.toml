@@ -18,9 +18,8 @@ name = "lapis"
 rt = ["dep:lith", "lith/rt", "lith/tokio", "lith-core/tokio"]
 # The entries that need the runtime itself, not only its kernel: a program root has them, a library test does not.
 runtime = ["rt", "lith/runtime"]
-# DOM / Overlay for lith dev --inspect. Only lapis-prebuild/inspect enables it.
-inspect = ["rt", "lith/inspect", "dep:lith-inspector"]
-os-tester = ["inspect", "lapis-host/os-tester"]
+# The tester drives an inspected UI: build it with --cfg lith_inspect.
+os-tester = ["runtime", "lapis-host/os-tester"]
 default = ["gpu", "vector"]
 # Vector drawing: tessellation of <Path> (lyon, through the tess feature of lapis-path). On by default; without it a program carries no lyon and the compositor
 # reports an error on UploadPath / SetPath (not silently ignored). Coverage meshes and CPU raster are unaffected (the featureless part of lapis-path)
@@ -46,7 +45,7 @@ lith-core = { path = "../lith-core", default-features = false }
 bytemuck = "1"
 # Synchronous exports and persistent ports.
 lith = { path = "../lith", default-features = false, optional = true }
-lith-inspector = { path = "../lith-inspector", optional = true }
+lith-inspector = { path = "../lith-inspector" }
 # Version manifest of the Rust wire.
 lith-macros = { path = "../lith-macros" }
 lapis-gpu = { path = "../lapis-gpu", default-features = false }

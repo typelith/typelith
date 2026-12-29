@@ -378,7 +378,7 @@ unsafe fn collect<T: Trace>(
         roots.clear();
         return;
     }
-    #[cfg(feature = "inspect")]
+    #[cfg(lith_inspect)]
     crate::inspect_heap::add_roots(heap, &mut roots);
     let started = (strength == Strength::Full).then(|| time::monotonic().ok());
     heap.gc.reclaiming = true;

@@ -489,14 +489,14 @@ unsafe fn flush(start: *mut u8, len: usize) {
 
 /// Private synchronous evaluation never publishes a slot. Its code can
 /// be reclaimed once the owning session has left its last evaluation.
-#[cfg(any(feature = "inspect", test))]
+#[cfg(any(lith_inspect, test))]
 pub struct EvalArena {
     arena: CodeArena,
     #[cfg(unix)]
     registrations: Vec<(usize, usize)>,
 }
 
-#[cfg(any(feature = "inspect", test))]
+#[cfg(any(lith_inspect, test))]
 impl EvalArena {
     pub fn reserve(len: usize) -> io::Result<Self> {
         Ok(Self {
@@ -531,7 +531,7 @@ impl EvalArena {
     }
 }
 
-#[cfg(any(feature = "inspect", test))]
+#[cfg(any(lith_inspect, test))]
 impl Drop for EvalArena {
     fn drop(&mut self) {
         #[cfg(unix)]

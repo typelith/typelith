@@ -49,7 +49,7 @@ pub struct LapisCompositor {
     /// Decode thread and cache directory of the session.
     pub(super) assets: crate::assets::Assets,
     /// Semantic records, geometry and AccessKit updates (a11y.rs).
-    pub(super) a11y: super::a11y::A11y, #[cfg(feature = "inspect")] pub(super) inspect: crate::inspect::Inspect,
+    pub(super) a11y: super::a11y::A11y, #[cfg(lith_inspect)] pub(super) inspect: crate::inspect::Inspect,
 }
 
 impl LapisCompositor {
@@ -192,7 +192,7 @@ impl LapisCompositor {
             edit: Default::default(),
             mv: super::values::Values::session(),
             assets: Default::default(),
-            a11y: Default::default(), #[cfg(feature = "inspect")] inspect: Default::default(),
+            a11y: Default::default(), #[cfg(lith_inspect)] inspect: Default::default(),
         }
     }
 }
@@ -464,7 +464,7 @@ impl LapisCompositor {
     pub fn set_cursor(&self, kind: f64) {
         let _ = kind;
         // The inspector reports the shape the app asked for, window or not.
-        #[cfg(feature = "inspect")]
+        #[cfg(lith_inspect)]
         if (0.0..256.0).contains(&kind) {
             self.inspect_host().ui::<crate::a11y::SessionUi>().inspect.set_cursor_kind(kind as u32);
         }
@@ -586,7 +586,7 @@ impl LapisCompositor {
         if let Some(m) = layout { self.sent_epoch = m.seq; }
         if let Some(next) = self.pending_scene.take() {
             self.acknowledge_scene(next, seq as u32);
-            #[cfg(feature = "inspect")]
+            #[cfg(lith_inspect)]
             self.inspect.committed(seq);
         }
         Ok(seq as f64)
@@ -814,7 +814,7 @@ fn a_change_of_the_system_fonts_reaches_the_next_layout() {
     assert!(!layout(&mut app), "once");
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 impl LapisCompositor {
     /// The session the inspector registers on (inspect shard only).
     pub(super) fn inspect_host(&self) -> std::sync::Arc<lapis_host::session::WindowHostEndpoint> {

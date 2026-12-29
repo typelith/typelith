@@ -78,7 +78,6 @@ test("optimized plain and inspect gates agree with the driver on device and simu
   const input = "#![feature(no_core)]\n#![no_core]\n" +
     Object.entries(gates).map(([name, cfg]) => cfg + "\nstruct " + name + ";").join("\n");
   assert.match(source("../Cargo.toml"), /\[profile\.lith\]\s*inherits = "release"/);
-  assert.match(source("lith/Cargo.toml"), /inspect = \["runtime", "lith-runtime\/inspect"/);
   for (const triple of ["aarch64-apple-ios", "aarch64-apple-ios-sim", "aarch64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]) {
     for (const flavor of ["plain", "inspect"]) {
       const target = targetDescription(triple, flavor);
@@ -86,9 +85,10 @@ test("optimized plain and inspect gates agree with the driver on device and simu
         assert.equal(target.simulator, triple.endsWith("-sim"));
         assert.deepEqual(targetDescription(mobileTarget(triple).triple, flavor), target);
       }
-      const features = ["ffi", "runtime", ...flavor === "inspect" ? ["inspect"] : []];
+      const features = ["ffi", "runtime"];
+      const cfgs = flavor === "inspect" ? ["--cfg", "lith_inspect"] : [];
       const expanded = execFileSync("rustc", ["--target", triple, "-O", "-Zunpretty=expanded",
-        ...features.flatMap(f => ["--cfg", 'feature="' + f + '"']), "-"], { cwd: root, input, encoding: "utf8" });
+        ...features.flatMap(f => ["--cfg", 'feature="' + f + '"']), ...cfgs, "-"], { cwd: root, input, encoding: "utf8" });
       // The receiver is compiled for every target: the linker leaves it out of a program that names none of its entry points.
       const { inspect } = target;
       const expected = { hot: true, inspect, engine: inspect, jit: true, receiver: true, arena: inspect, eval: inspect,

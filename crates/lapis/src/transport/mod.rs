@@ -190,7 +190,7 @@ impl Drop for Transport {
 #[cfg(test)]
 mod tests;
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 impl Transport {
     /// T0's presented rows for the inspector's geometry (read from any thread).
     pub(crate) fn inspect_geometry(&self) -> (Arc<presented::PresentedSab>, u32) {

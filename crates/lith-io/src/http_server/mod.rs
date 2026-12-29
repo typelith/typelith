@@ -457,7 +457,7 @@ impl Exchange {
             _ if no_body => (Outgoing::full(Bytes::new()), None),
             ResponseSource::Bytes(bytes) => (Outgoing::full(bytes), None),
             ResponseSource::File(file) => (Outgoing {
-                #[cfg(feature = "inspect")] file_trace: lith_inspector::network::FileTransfer::new(&self.method, &self.target, status, file.remaining),
+                #[cfg(lith_inspect)] file_trace: lith_inspector::network::FileTransfer::new(&self.method, &self.target, status, file.remaining),
                 file: Some(Box::new(file)), ..Outgoing::default() }, None),
             ResponseSource::Stream => {
                 let (body, writer) = Outgoing::channel();
@@ -619,8 +619,8 @@ enum Chunk {
 /// the body fail, so the connection aborts instead of ending the response early.
 #[derive(Default)]
 pub struct Outgoing {
-    #[cfg(feature = "inspect")] pub(crate) throttle: Throttle,
-    #[cfg(feature = "inspect")] file_trace: Option<lith_inspector::network::FileTransfer>,
+    #[cfg(lith_inspect)] pub(crate) throttle: Throttle,
+    #[cfg(lith_inspect)] file_trace: Option<lith_inspector::network::FileTransfer>,
     framed: Option<CancellationToken>,
     progress: Option<Arc<tokio::sync::Notify>>,
     full: Option<Bytes>,
@@ -648,7 +648,7 @@ impl Body for Outgoing {
     type Data = Bytes;
     type Error = std::io::Error;
     fn poll_frame(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Result<Frame<Bytes>, std::io::Error>>> {
-        #[cfg(feature = "inspect")] if self.throttle.rate > 0.0 { return self.poll_throttled(cx); }
+        #[cfg(lith_inspect)] if self.throttle.rate > 0.0 { return self.poll_throttled(cx); }
         let frame = std::task::ready!(self.as_mut().next_frame(cx));
         if let Some(progress) = &self.progress { progress.notify_one(); }
         if self.is_end_stream() && !matches!(frame, Some(Err(_))) {
@@ -657,7 +657,7 @@ impl Body for Outgoing {
         Poll::Ready(frame)
     }
     fn is_end_stream(&self) -> bool {
-        #[cfg(feature = "inspect")] if self.throttle.delayed.is_some() { return false; }
+        #[cfg(lith_inspect)] if self.throttle.delayed.is_some() { return false; }
         self.file.as_ref().is_none_or(|f| f.remaining == 0) && self.rx.is_none() && self.full.as_ref().is_none_or(|b| b.is_empty())
     }
     fn size_hint(&self) -> hyper::body::SizeHint {
@@ -686,7 +686,7 @@ impl Outgoing {
             let result = std::task::ready!(file.poll_chunk(cx));
             if result.is_err() { self.file = None; }
             // Userspace path (any OS, or no sendfile handoff): the same metadata-only transfer; a handoff takes the trace first.
-            #[cfg(feature = "inspect")] if let (Ok(chunk), Some(trace)) = (&result, self.file_trace.as_mut()) { trace.sent(chunk.len()); }
+            #[cfg(lith_inspect)] if let (Ok(chunk), Some(trace)) = (&result, self.file_trace.as_mut()) { trace.sent(chunk.len()); }
             return Poll::Ready(Some(result.map(Frame::data)));
         }
         if let Some(b) = self.full.take() {
@@ -739,14 +739,14 @@ impl AsyncWrite for ResponseWriter {
     }
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 #[derive(Default)]
 pub(crate) struct Throttle {
     pub rate: f64,
     delayed: Option<(Pin<Box<tokio::time::Sleep>>, Frame<Bytes>)>,
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 impl Outgoing {
     fn poll_throttled(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Result<Frame<Bytes>, std::io::Error>>> {
         if self.throttle.delayed.is_none() {

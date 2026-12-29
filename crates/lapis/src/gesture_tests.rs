@@ -606,7 +606,7 @@ fn a_row_drag_inside_a_scroll_view_is_arbitrated_by_axis() {
     assert_eq!((sy(&t, LIST), c.debug_value(VX)), (0.0, -80.0));
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 #[test]
 fn touch_samples_reach_the_inspector_in_order() {
     use lapis_host::input::{LithPointerSample, lith_platform_pointer};

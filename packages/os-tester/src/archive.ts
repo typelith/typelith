@@ -28,7 +28,7 @@ export function ensureOsTesterArtifacts({ lithRoot }: { lithRoot: string }) {
   if (!skipBuild || !existsSync(archive)) {
     execFileSync(process.execPath, ["tools/lapis/gen-style-fields.mjs"], { cwd, stdio: "inherit" });
     const { archiveBuild } = createRequire(import.meta.url)(join(cwd, "tools/build/liblith-cas.mjs"));
-    const { args, env } = archiveBuild(triple);
+    const { args, env } = archiveBuild(triple, undefined, true);
     execFileSync("cargo", ["build", ...args, "-p", "lith-prebuild", "--lib", "--features", "os-tester"],
       { cwd, env: { ...env, CARGO_TARGET_DIR: target }, stdio: "inherit" });
     publishIfNewer(join(target, triple, "lith/liblith_prebuild.a"), archive);

@@ -50,7 +50,7 @@ async fn upgrade<S: AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static>(
 
 impl Socket {
     pub fn connect(url: String, offered: String) -> Result<Self, NetError> {
-        #[cfg(feature = "inspect")] let target = url.clone();
+        #[cfg(lith_inspect)] let target = url.clone();
         let mut request = url.into_client_request().map_err(failure)?;
         let uri = request.uri();
         let secure = match uri.scheme_str() {
@@ -64,7 +64,7 @@ impl Socket {
             protocols(&offered).ok_or_else(|| failure("invalid protocols"))?;
             request.headers_mut().insert(PROTOCOL, HeaderValue::from_str(&offered).map_err(failure)?);
         }
-        #[cfg(feature = "inspect")] let trace = socket_trace(&target, request.headers(), Role::Client);
+        #[cfg(lith_inspect)] let trace = socket_trace(&target, request.headers(), Role::Client);
         let abort = Arc::new(Notify::new());
         let aborted = abort.clone();
         let mut socket = Self::start(MAX_MESSAGE, async move {
@@ -77,7 +77,7 @@ impl Socket {
                 opened = tokio::time::timeout(crate::http_common::TIMEOUT, open) => opened.map_err(failure)?,
                 _ = aborted.notified() => Err(failure("closed while connecting")),
             }
-        }, #[cfg(feature = "inspect")] trace);
+        }, #[cfg(lith_inspect)] trace);
         socket.abort = Some(abort);
         Ok(socket)
     }
@@ -100,18 +100,18 @@ async fn client<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
         None if offered.is_empty() && !headers.contains_key(PROTOCOL) => String::new(),
         _ => return Err(failure("invalid negotiated protocol")),
     };
-    #[cfg(feature = "inspect")]
+    #[cfg(lith_inspect)]
     observe_response(headers);
     Ok((frames(hyper::upgrade::on(&mut response), Role::Client, MAX_MESSAGE).await?, protocol))
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 pub(crate) fn socket_trace(url: &str, headers: &HeaderMap, role: Role) -> Option<(lith_inspector::network::Socket, Role)> {
     let fields = lith_inspector::network::headers(headers.iter().map(|(k,v)| (k.as_str(),v.as_bytes())));
     lith_inspector::network::Socket::new(url, fields).map(|socket| (socket, role))
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 pub(crate) fn observe_response(headers: &HeaderMap) {
     let _ = crate::ws::TRACE.try_with(|trace| {
         if let Some((socket, _)) = trace {
@@ -199,7 +199,7 @@ impl Socket {
     pub(super) fn start<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
         max: usize,
         connect: impl Future<Output = Result<(Frames<S>, String), NetError>> + Send + 'static,
-        #[cfg(feature = "inspect")] trace: Option<(lith_inspector::network::Socket, Role)>,
+        #[cfg(lith_inspect)] trace: Option<(lith_inspector::network::Socket, Role)>,
     ) -> Self {
         let (commands, rx) = mpsc::channel(command_slots(max) + 1);
         let (tx, events) = mpsc::channel(16);
@@ -212,7 +212,7 @@ impl Socket {
                 let (frames, protocol) = connect.await?;
                 tx.send(Ok((Event::Open(protocol), None, None))).await.map_err(failure)?;
                 drive(frames, rx, &tx, pending, deadline).await
-            }; #[cfg(feature = "inspect")] let run = traced(trace, run);
+            }; #[cfg(lith_inspect)] let run = traced(trace, run);
             tokio::select! {
                 _ = tx.closed() => (),
                 result = run => if let Err(e) = result { let _ = tx.send(Err(e)).await; }
@@ -327,7 +327,7 @@ enum Exit {
     // A Close frame was written, or the transport failed.
     Done,
 }
-#[cfg(not(feature = "inspect"))]
+#[cfg(not(lith_inspect))]
 async fn put<S: AsyncRead + AsyncWrite + Unpin>(sink: &mut WebSocketStream<S>, message: Message) -> Result<(), NetError> {
     match sink.send(message).await {
         Ok(()) | Err(Error::ConnectionClosed) => Ok(()),
@@ -468,7 +468,7 @@ async fn drive<S: AsyncRead + AsyncWrite + Unpin + Send>(
                     return Err((failure(e), linger));
                 }
             };
-            #[cfg(feature = "inspect")]
+            #[cfg(lith_inspect)]
             receive_message(&message).await;
             let event = match message {
                 Message::Text(text) => Event::Text(text.to_string()),
@@ -542,7 +542,7 @@ mod tests {
 
     #[test]
     fn outbound_over_budget_closes_instead_of_failing() {
-        let start = || Socket::start(MAX_MESSAGE, std::future::pending::<Result<(Frames<tokio::io::DuplexStream>, String), NetError>>(), #[cfg(feature = "inspect")] None);
+        let start = || Socket::start(MAX_MESSAGE, std::future::pending::<Result<(Frames<tokio::io::DuplexStream>, String), NetError>>(), #[cfg(lith_inspect)] None);
         let socket = start();
         for _ in 0..200 { socket.text("x".into()).unwrap(); }
         assert!(!socket.closing(), "many small messages fit");
@@ -556,7 +556,7 @@ mod tests {
         socket.text("ab".into()).unwrap();
         assert_eq!(socket.buffered_amount() as usize, MAX_MESSAGE - 14 + 2);
         // a server may set a smaller one
-        let small = Socket::start(100, std::future::pending::<Result<(Frames<tokio::io::DuplexStream>, String), NetError>>(), #[cfg(feature = "inspect")] None);
+        let small = Socket::start(100, std::future::pending::<Result<(Frames<tokio::io::DuplexStream>, String), NetError>>(), #[cfg(lith_inspect)] None);
         small.binary(vec![0; 101]).unwrap();
         assert!(small.closing());
     }
@@ -705,7 +705,7 @@ mod tests {
     async fn peer_close_waits_for_reply_flush() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let (io, mut peer) = tokio::io::duplex(1);
-        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, #[cfg(feature = "inspect")] None);
+        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, #[cfg(lith_inspect)] None);
         let test = async {
             assert!(matches!(socket.receive().await.unwrap(), Event::Open(_)));
             peer.write_all(&[0x88, 0x80, 1, 2, 3, 4]).await.unwrap();
@@ -802,7 +802,7 @@ mod tests {
     #[tokio::test]
     async fn closing_with_a_full_unread_mailbox_still_closes() {
         let (a, b) = tokio::io::duplex(1 << 16);
-        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, #[cfg(feature = "inspect")] None);
+        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, #[cfg(lith_inspect)] None);
         let mut peer = WebSocketStream::from_raw_socket(b, Role::Client, None).await;
         let test = async {
             assert!(matches!(socket.receive().await.unwrap(), Event::Open(p) if p.is_empty()));
@@ -836,7 +836,7 @@ mod tests {
     async fn send_after_peer_close_is_sealed_and_never_transmitted() {
         let (a, b) = tokio::io::duplex(64);
         let mut peer = WebSocketStream::from_raw_socket(b, Role::Client, None).await;
-        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, #[cfg(feature = "inspect")] None);
+        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, #[cfg(lith_inspect)] None);
         let test = async {
             assert!(matches!(socket.receive().await.unwrap(), Event::Open(_)));
             socket.binary(vec![7; 4096]).unwrap();
@@ -864,7 +864,7 @@ mod tests {
     async fn failed_reply_keeps_the_peer_close_code_and_reason() {
         use tokio::io::AsyncWriteExt;
         let (a, mut peer) = tokio::io::duplex(64);
-        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, #[cfg(feature = "inspect")] None);
+        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, #[cfg(lith_inspect)] None);
         let test = async {
             assert!(matches!(socket.receive().await.unwrap(), Event::Open(_)));
             // masked Close(1000, "bye"), then the peer vanishes.
@@ -885,10 +885,10 @@ mod tests {
     // close() is a strict no-op once called, and after the connection is gone.
     #[tokio::test]
     async fn close_is_idempotent() {
-        let socket = Socket::start(MAX_MESSAGE, std::future::pending::<Result<(Frames<tokio::io::DuplexStream>, String), NetError>>(), #[cfg(feature = "inspect")] None);
+        let socket = Socket::start(MAX_MESSAGE, std::future::pending::<Result<(Frames<tokio::io::DuplexStream>, String), NetError>>(), #[cfg(lith_inspect)] None);
         for _ in 0..(MAX_COMMANDS + 3) { socket.close(1000, String::new()).unwrap(); }
         assert_eq!(socket.commands.capacity(), MAX_COMMANDS);
-        let gone = Socket::start(MAX_MESSAGE, async { Err::<(Frames<tokio::io::DuplexStream>, String), _>(failure("refused")) }, #[cfg(feature = "inspect")] None);
+        let gone = Socket::start(MAX_MESSAGE, async { Err::<(Frames<tokio::io::DuplexStream>, String), _>(failure("refused")) }, #[cfg(lith_inspect)] None);
         assert!(gone.receive().await.is_err());
         gone.close(1000, String::new()).unwrap();
         gone.close(3000, "x".into()).unwrap();
@@ -902,7 +902,7 @@ mod tests {
     async fn discarded_buffered_amount_preserves_counts_past_u32_max() {
         use tokio::io::AsyncWriteExt;
         let (a, mut peer) = tokio::io::duplex(64);
-        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, #[cfg(feature = "inspect")] None);
+        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, #[cfg(lith_inspect)] None);
         let test = async {
             assert!(matches!(socket.receive().await.unwrap(), Event::Open(_)));
             // Masked Close(1000) seals the socket once received.
@@ -926,11 +926,11 @@ mod tests {
 
 // One logical socket per drive future, independent of Tokio thread migration.
 // Observe complete messages only, and only after a successful sink flush.
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 tokio::task_local! {
     pub(crate) static TRACE: Option<(lith_inspector::network::Socket, Role)>;
 }
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 fn observe(message: &Message, sent: bool) {
     let bytes: &[u8] = match message {
         Message::Text(text) => text.as_bytes(),
@@ -944,7 +944,7 @@ fn observe(message: &Message, sent: bool) {
     });
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 async fn put<S: AsyncRead + AsyncWrite + Unpin>(sink: &mut WebSocketStream<S>, message: Message) -> Result<(), NetError> {
     throttle(true, message.len()).await;
     let sent = message.clone();
@@ -955,7 +955,7 @@ async fn put<S: AsyncRead + AsyncWrite + Unpin>(sink: &mut WebSocketStream<S>, m
     }
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 async fn traced(
     trace: Option<(lith_inspector::network::Socket, Role)>,
     run: impl Future<Output = Result<(), NetError>>,
@@ -970,7 +970,7 @@ async fn traced(
     TRACE.scope(trace, run).await
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 async fn throttle(sent: bool, len: usize) {
     let rate = TRACE.try_with(|trace| match trace {
         Some((socket, Role::Client)) if sent => socket.conditions().upload,
@@ -980,7 +980,7 @@ async fn throttle(sent: bool, len: usize) {
     if rate > 0.0 { tokio::time::sleep(lith_inspector::network::Conditions::delay(rate, len)).await; }
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 async fn receive_message(message: &Message) {
     throttle(false, message.len()).await;
     observe(message, false);

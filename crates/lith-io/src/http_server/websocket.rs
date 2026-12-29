@@ -2,19 +2,19 @@
 //! Tungstenite owns framing, fragmentation and UTF-8; `ws::drive` orders the control replies.
 use super::*;
 use hyper::header::HeaderValue;
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 use hyper::HeaderMap;
 use tokio_tungstenite::tungstenite::{handshake::server::create_response, protocol::Role};
 use crate::ws::{failure, frames, protocols, single, MAX_MESSAGE, PROTOCOL};
 
 /// What a server may set as the limit of a message at most.
 const LARGEST_MESSAGE: usize = 1 << 30;
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 use crate::ws::{observe_response, socket_trace};
 pub use crate::ws::{BinaryWrite, Event, Socket};
 
 pub(super) struct Upgrade {
-    #[cfg(feature = "inspect")] request: (String, HeaderMap),
+    #[cfg(lith_inspect)] request: (String, HeaderMap),
     pending: hyper::upgrade::OnUpgrade,
     response: Response<Outgoing>,
     offered: Vec<String>,
@@ -49,7 +49,7 @@ pub(super) fn handshake(request: &mut Request<Incoming>) -> Option<Upgrade> {
     *head.headers_mut()? = headers.clone();
     let response = create_response(&head.body(()).ok()?).ok()?;
     Some(Upgrade {
-        #[cfg(feature = "inspect")] request: (format!("ws://{}{}", single(headers, "host").unwrap_or_default(), request.uri()), headers.clone()),
+        #[cfg(lith_inspect)] request: (format!("ws://{}{}", single(headers, "host").unwrap_or_default(), request.uri()), headers.clone()),
         pending: hyper::upgrade::on(request),
         response: response.map(|_| Outgoing::full(Bytes::new())),
         offered, commit: None,
@@ -67,12 +67,12 @@ impl Exchange {
             upgrade.response.headers_mut().insert(PROTOCOL, HeaderValue::from_str(&protocol).map_err(failure)?);
         }
         let (tx, rx) = oneshot::channel(); upgrade.commit = Some(tx);
-        #[cfg(feature = "inspect")] let response = upgrade.response.headers().clone();
+        #[cfg(lith_inspect)] let response = upgrade.response.headers().clone();
         Ok(Socket::start(max, async move {
             let pending = rx.await.map_err(failure)?;
-            #[cfg(feature = "inspect")] observe_response(&response);
+            #[cfg(lith_inspect)] observe_response(&response);
             Ok((frames(pending, Role::Server, max).await?, protocol))
-        }, #[cfg(feature = "inspect")] socket_trace(&upgrade.request.0, &upgrade.request.1, Role::Server)))
+        }, #[cfg(lith_inspect)] socket_trace(&upgrade.request.0, &upgrade.request.1, Role::Server)))
     }
     pub fn finish_upgrade(&mut self, commit: bool) -> Result<(), NetError> {
         let upgrade = self.upgrade.take();

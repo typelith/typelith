@@ -69,7 +69,7 @@ impl Heap {
                         }
                         self.gc.shared_blocks.remove(&id);
                     }
-                    #[cfg(feature = "inspect")]
+                    #[cfg(lith_inspect)]
                     self.allocator.ids.shared_block(id, adding);
                     e.length
                 }

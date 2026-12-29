@@ -34,7 +34,7 @@ lith::manifest!(
     r#"{"k":"link","os":"android","export":"JNI_OnLoad"}"#,
 );
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 lith::manifest!(r#"{"k":"feature","name":"gui"}"#);
 
 // Platform shard owns the system libraries required by its objects.

@@ -992,7 +992,7 @@ impl Comp {
     }
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 impl Comp {
     pub(super) fn inspect_resources(&mut self, pages: [usize; 2]) {
         use crate::inspect::resources::allocation;
@@ -1102,7 +1102,7 @@ impl Comp {
     }
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 impl Comp {
     /// One injected mouse sample, as `platform::drain_input` handles a window's: the gesture recogniser sees it now and T1
     /// is told through the event queue (a press carries its sequence number so a veto can name it).
@@ -1174,7 +1174,7 @@ fn unchanged_rows_share_pages_and_dropped_changes_are_not_published() {
     assert_eq!(old.0[0].as_ref().unwrap()[9].id, 9);
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 #[test]
 fn inspect_wheel_preserves_recycled_scroller_handle() {
     use crate::{segments::NodeHandle, transport::{frame::Topology, Config, Transaction, Transport}};

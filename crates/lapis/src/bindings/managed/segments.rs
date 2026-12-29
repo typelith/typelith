@@ -69,7 +69,7 @@ impl LapisCompositor {
         let events = self.events.as_mut().ok_or("lapis: EventSeg not attached")?;
         if events.pending() != 0 { return events.publish(); }
         let mut left = events.capacity();
-        #[cfg(feature = "inspect")]
+        #[cfg(lith_inspect)]
         {
             self.inspect.drain_input(events);
             left -= events.pending();

@@ -159,7 +159,7 @@ pub fn drain_input(comp: &mut crate::compositor::Comp) {
         #[cfg(feature = "os-tester")]
         let _route = crate::telemetry::route(e.input_seq);
         let mut id = e.id;
-        let mut frame = 0; #[cfg(feature = "inspect")] if e.kind == lapis_host::IN_KEYDOWN || e.kind == lapis_host::IN_KEYUP { crate::a11y::ui().inspect.record.push_key(e.kind, e.id, e.seq); }
+        let mut frame = 0; #[cfg(lith_inspect)] if e.kind == lapis_host::IN_KEYDOWN || e.kind == lapis_host::IN_KEYUP { crate::a11y::ui().inspect.record.push_key(e.kind, e.id, e.seq); }
         let phase = match e.kind {
             IN_DOWN => PointerPhase::Down,
             IN_MOVE => PointerPhase::Move,
@@ -167,7 +167,7 @@ pub fn drain_input(comp: &mut crate::compositor::Comp) {
             IN_CANCEL => PointerPhase::Cancel,
             _ => 0,
         };
-        #[cfg(feature = "inspect")]
+        #[cfg(lith_inspect)]
         if phase != 0 && (e.pointer.is_some() || id == 0) && crate::a11y::ui().inspect.consume(phase, e.a, e.b) {
             if e.pointer.is_none() { comp.pointer = (e.a, e.b); }
             comp.dirty = true;
