@@ -27,7 +27,7 @@ function walk(root, rel, out, others, without = [], visited = new Set()) {
 }
 
 /** What the binary is made of, and the tools that make it. test/native-lith-stamp.test.mjs checks that its modules import nothing else. */
-const SOURCE_FILES = ["Cargo.toml", "Cargo.lock", "package.json", "pnpm-lock.yaml", "tsconfig.json",
+export const SOURCE_FILES = ["Cargo.toml", "Cargo.lock", "package.json", "pnpm-lock.yaml", "tsconfig.json",
     "tools/build/native-stamp.mjs", "tools/lith-native.mjs", "tools/build/liblith-cas.mjs",
     "tools/build/inspect-archive.mjs", "tools/build/checker-archive.mjs", "tools/build/previous.mjs", "tools/build/prefix-publish.mjs", "tools/build/licenses.mjs",
     "tools/gen.mjs", "tools/codegen/gen-dts.mjs", "tools/codegen/gen-rt-bindings.ts",

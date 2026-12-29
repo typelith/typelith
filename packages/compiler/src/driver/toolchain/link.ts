@@ -1,7 +1,7 @@
 // @typelith/compiler/driver link step: clang -fuse-ld=lld links the unit .o files, the allocator and liblith.a into an executable.
 // Objects are passed in a fixed order (support units, module units by initOrder, program root), with the same command as packages/llvm/test/hello-link.test.mjs.
 
-import { manifestOS, targetDescription } from "./toolchain.ts";
+import { manifestOS, missingLinkMessage, missingLinkPackages, targetDescription } from "./toolchain.ts";
 import { verifyDarwinObject } from "./archive.ts";
 import type { EntryForm } from "../../emit/runtime/m5-program-units.ts";
 import type { DriverHost } from "../host.ts";
@@ -99,6 +99,11 @@ export async function link(
   if (rsp !== null) host.writeFile(rsp, args.map(a => `"${a.replace(/["\\]/g, "\\$&")}"`).join("\n"));
   const r = await host.runTool(tc.linker, rsp === null ? args : ["--rsp-quoting=posix", `@${rsp}`]);
   if (rsp !== null) host.cacheFs.remove(rsp);
+  // Asked only now, so that a link that works costs nothing more
+  if (r.status !== 0 && host.platform === "linux" && platform === "linux" && tc.linkerFlags === undefined) {
+    const missing = await missingLinkPackages(async arg => (await host.runTool(tc.linker, [arg])).stdout);
+    if (missing.length > 0) throw new Error(missingLinkMessage(missing));
+  }
   if (r.status !== 0) throw new Error(`link failed (${tc.linker}, exit code ${r.status}):\n${r.stderr}`);
   if (tc.darwin) verifyDarwinObject(host.readFile(output), output, tc.darwin, "linked");
   if (!lineTables || !apple) return;

@@ -3,10 +3,11 @@ import { nativeModuleKey } from "../../fe/spec/module-keys.ts";
 import { programViewOf } from "../../mir/ir/program-view.ts";
 import { makeDefKey, makeModuleKey, splitModuleKey, splitDefKey, type DefKey } from "../../hir/ids.ts";
 import type { BackendInput } from "../pipeline.ts";
-import type { DriverHost } from "../host.ts";
+import type { CliHost } from "../cli.ts";
 import type { ShardIndex } from "../toolchain/archive.ts";
 import { FfiSurface } from "../commands/surface.ts";
 import { hashParts } from "../cache/keys.ts";
+import { ensureShards } from "./fetch-shards.ts";
 import { linkRows, linkShards, objectReferences, manifestFromRows, selectShards, shardFiles,
   type LiblithManifest, type Toolchain, type SymbolSource } from "./prefix.ts";
 
@@ -106,17 +107,19 @@ export function runtimePlan(index: ShardIndex | undefined, manifest: LiblithMani
 
 type Plan = ReturnType<typeof runtimePlan>;
 
-export function plannedSlots(host: SymbolSource, plan: Plan): Map<string, string> {
+function plannedSlots(host: SymbolSource, plan: Plan): Map<string, string> {
   if (!plan.index) return plan.roots;
   return linkShards(host, plan.index, plan.roots, { defined: [], undefined: [...plan.symbols] });
 }
 
-export function preflight(host: DriverHost, plan: Plan, fe: BackendInput): void {
+export async function preflight(host: CliHost, plan: Plan, fe: BackendInput): Promise<void> {
   if (!plan.index) return;
-  shardFiles(host, plan.index, plannedSlots(host, plan), spec => providerOrigin(fe, spec));
+  const slots = plannedSlots(host, plan);
+  await ensureShards(host, plan.index, slots);
+  shardFiles(host, plan.index, slots, spec => providerOrigin(fe, spec));
 }
 
-export function runtimeLink(host: DriverHost, tc: Toolchain, plan: Plan,
+export async function runtimeLink(host: CliHost, tc: Toolchain, plan: Plan,
   fe: BackendInput, objects: readonly string[]) {
   const index = plan.index;
   if (!index) return { tc, links: plan.codegen.links, slots: plan.roots, members: undefined };
@@ -124,6 +127,7 @@ export function runtimeLink(host: DriverHost, tc: Toolchain, plan: Plan,
   if (plan.napi) refs.undefined.push("LITH_NAPI_SYM_ANCHOR");
   const members = new Map<string, Set<number>>();
   const selected = linkShards(host, index, plan.roots, refs, members);
+  await ensureShards(host, index, selected);
   const files = shardFiles(host, index, selected, spec => providerOrigin(fe, spec));
   const libs: string[] = [];
   for (const slot of selected.keys()) libs.push(...index.slots.get(slot)!.nativeLibs);

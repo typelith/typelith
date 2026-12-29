@@ -68,7 +68,7 @@ const nodeFs = createNodeReadonlyFs();
 const archive = opt("--lib");
 const host = createNodeDriverHost();
 const abiRows = archive ? archiveManifest(readFileSync(resolve(archive)), archive)
-  : installedIndex(host, { prefix }, "plain").declarationRows;
+  : installedIndex(host, { prefix }, "plain").rows;
 const appDir = mkdtempSync(join(tmpdir(), "lith-census-"));
 const client = openChecker(dirname(tsconfig));
 try {

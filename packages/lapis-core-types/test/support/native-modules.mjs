@@ -36,7 +36,7 @@ export function nativeAppModules(root = LITH) {
   };
   const index = installedIndex(host, { prefix }, "plain");
   if (!index) throw new Error(`${prefix} has no shard catalog for ${triple}: build the toolchain prefix (node tools/lith-native.mjs prefix)`);
-  const written = writeAppModules(host, dir, appModulesOf(index.declarationRows));
+  const written = writeAppModules(host, dir, appModulesOf(index.rows));
   const have = new Set(written.map((m) => m.specifier));
   // Cross-host native facades (dbus, winrt, jni) may be absent from this liblith.a; supply the checked-in facades.
   for (const extra of CROSS_HOST_DECLS) {

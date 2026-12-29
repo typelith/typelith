@@ -129,10 +129,12 @@ test('unknown "lith" / "lith.macro" keys are errors in the project; dependencies
     /"lith.macro" has unknown key "finalise"/,
   );
   assert.deepEqual(parseLithConfig('/dep/package.json', { lith: { plugin: './p.mjs' } }, false), {
-    lib: undefined, locales: undefined, macro: undefined, macros: undefined, db: undefined, commands: undefined,
+    lib: undefined, editorTypes: undefined, locales: undefined, macro: undefined, macros: undefined, db: undefined, commands: undefined,
   });
   assert.deepEqual(parseLithConfig("/dep/package.json", { lith: { commands: { greet: "./cmd.ts" } } }, false)?.commands, { greet: "./cmd.ts" });
   assert.throws(() => parseLithConfig("/dep/package.json", { lith: { commands: { greet: 1 } } }, false), /"lith.commands" must map command names to module paths/);
+  assert.equal(parseLithConfig("/app/package.json", { lith: { editorTypes: true } })?.editorTypes, true);
+  assert.throws(() => parseLithConfig("/app/package.json", { lith: { editorTypes: ".lith/types.d.ts" } }), /"lith.editorTypes" must be a boolean/);
 });
 
 test('"lith.sourceLocale" and "lith.i18n" are read with their types checked', () => {

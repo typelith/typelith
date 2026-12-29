@@ -8,6 +8,7 @@ Typelith and Lapis are licensed under the [Mozilla Public License 2.0](LICENSE),
 | Project templates of `lith init` (`packages/compiler/src/driver/commands/templates.json`) | [MIT](LICENSES/MIT.txt) |
 | Output of `lith bindgen`, and the runtime files it copies beside that output: `LithBindgen.swift`, `transport.ts`, `bincode-le.ts`, `binding.ts` | [MIT](LICENSES/MIT.txt) |
 | `packages/bindgen-runtime` | [MIT](LICENSES/MIT.txt) |
+| `liblith_orc_remote` of a toolchain has code from the headers of LLVM | [Apache-2.0 with LLVM exceptions](LICENSES/LLVM.txt), as upstream |
 | `tsrs/typelith.patch`, changes of Typelith to files of oxc-project/tsrs and one new file | [Apache-2.0](LICENSES/Apache-2.0.txt), as upstream |
 | `packages/std/lib/*.d.ts` adapted from TypeScript's library declarations, as their first line says | [Apache-2.0](packages/std/licenses/typescript.txt), as upstream; changed by Typelith |
 | `tests/webcrypto/wyche-*`, `tests/wpt/webcrypto`: vectors of C2SP/wycheproof | [Apache-2.0](LICENSES/Apache-2.0.txt), as upstream |
