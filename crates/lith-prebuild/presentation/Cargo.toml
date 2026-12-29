@@ -14,7 +14,7 @@ os-tester = ["inspect", "lapis/os-tester"]
 [dependencies]
 lith = { path = "../../lith" }
 lapis-host = { path = "../../lapis-host" }
-lapis = { path = "../../lapis", features = ["rt"] }
+lapis = { path = "../../lapis", features = ["runtime"] }
 lapis-camera = { path = "../../lapis-camera" }
 
 
@@ -25,7 +25,7 @@ lith = { path = "../../lith", features = ["host-launcher"] }
 lapis-host = { path = "../../lapis-host", features = ["launcher"] }
 
 [target.'cfg(any(target_os = "linux", windows, target_os = "android"))'.dependencies]
-lapis = { path = "../../lapis", features = ["rt", "text-harfrust", "vulkan"] }
+lapis = { path = "../../lapis", features = ["runtime", "text-harfrust", "vulkan"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 lith-jni = { path = "../../lith-jni", features = ["native"] }

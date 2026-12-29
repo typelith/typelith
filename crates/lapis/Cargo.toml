@@ -16,6 +16,8 @@ name = "lapis"
 [features]
 # Managed UI roots; uses the safe API only.
 rt = ["dep:lith", "lith/rt", "lith/tokio", "lith-core/tokio"]
+# The entries that need the runtime itself, not only its kernel: a program root has them, a library test does not.
+runtime = ["rt", "lith/runtime"]
 # DOM / Overlay for lith dev --inspect. Only lapis-prebuild/inspect enables it.
 inspect = ["rt", "lith/inspect", "dep:lith-inspector"]
 os-tester = ["inspect", "lapis-host/os-tester"]
