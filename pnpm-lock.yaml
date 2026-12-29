@@ -185,6 +185,9 @@ importers:
 
   .:
     devDependencies:
+      '@lapisui/compiler':
+        specifier: workspace:*
+        version: link:packages/lapis-compiler
       '@maskito/core':
         specifier: 5.6.1
         version: 5.6.1
@@ -212,6 +215,9 @@ importers:
       jsdom:
         specifier: 26.1.0
         version: 26.1.0
+      lapisui:
+        specifier: workspace:*
+        version: link:packages/lapis
       oxlint:
         specifier: ^1.98.0
         version: 1.98.0
