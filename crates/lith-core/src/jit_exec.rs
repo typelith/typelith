@@ -252,11 +252,12 @@ impl CodeArena {
         mut fill: impl FnMut(Option<&mut [u8]>) -> io::Result<()>) -> io::Result<CodeBatch> {
         let base = self.address();
         let page = page_size()?;
-        let (eh_frames, mem_segments): (Vec<_>, Vec<_>) = layout.iter().enumerate()
-            .partition(|(_, s)| s.protection == lith_abi::SEG_EH_FRAME);
+        // Filtered on each pass: a `Vec` of these would put its grow routine among the units every program links.
+        let eh_frames = || layout.iter().enumerate().filter(|(_, s)| s.protection == lith_abi::SEG_EH_FRAME);
+        let mem_segments = || layout.iter().enumerate().filter(|(_, s)| s.protection != lith_abi::SEG_EH_FRAME);
         let mut last = self.used;
         let mut executable = false;
-        for &(_, s) in &mem_segments {
+        for (_, s) in mem_segments() {
             let offset = s.address.checked_sub(base).ok_or_else(invalid)?;
             let end = offset.checked_add(s.size).ok_or_else(invalid)?;
             if offset % page != 0 || offset < last || end > self.len || s.size == 0 ||
@@ -267,10 +268,10 @@ impl CodeArena {
             executable |= s.protection == 5 && entry.checked_sub(s.address).is_some_and(|n| n < s.bytes);
         }
         if !executable { return Err(invalid()); }
-        for &(_, eh) in &eh_frames {
+        for (_, eh) in eh_frames() {
             if eh.bytes != 0 || eh.size < 4 { return Err(invalid()); }
             let end = eh.address.checked_add(eh.size).ok_or_else(invalid)?;
-            let &(i, owner) = mem_segments.iter().find(|(_, s)| {
+            let (i, owner) = mem_segments().find(|(_, s)| {
                 s.protection != 5 && eh.address >= s.address && end <= s.address + s.size
             }).ok_or_else(invalid)?;
             if let Some(src) = local {
@@ -291,7 +292,7 @@ impl CodeArena {
                 // Seal any unused gap pages in [self.used, new_used) with a non-MAP_JIT
                 // PROT_NONE guard mapping (XNU forbids mprotect on MAP_JIT pages with EACCES).
                 let mut cursor = previous;
-                for &(_, s) in &mem_segments {
+                for (_, s) in mem_segments() {
                     let seg_off = s.address - base;
                     if seg_off > cursor {
                         let gap = self.base.as_ptr().cast::<u8>().add(cursor);
@@ -310,7 +311,7 @@ impl CodeArena {
                     }
                 }
             }
-            for &(i, s) in &mem_segments {
+            for (i, s) in mem_segments() {
                 let len = s.size.div_ceil(page) * page;
                 #[cfg(not(target_os = "ios"))]
                 let dst = s.address as *mut c_void;
@@ -346,12 +347,12 @@ impl CodeArena {
             }
             if local.is_none() {
                 fill(None)?;
-                for &(_, eh) in &eh_frames {
+                for (_, eh) in eh_frames() {
                     let data = std::slice::from_raw_parts(eh.address as *const u8, eh.size);
                     validate_eh_frame(data, 0, eh.size)?;
                 }
             }
-            for &(_, s) in &mem_segments {
+            for (_, s) in mem_segments() {
                 if s.protection == 5 { flush(s.address as *mut u8, s.bytes); }
                 // On macOS, RX code pages stay in MAP_JIT (hardware W^X via RestoreJit /
                 // pthread_jit_write_protect_np); XNU rejects mprotect on MAP_JIT with EACCES.
@@ -375,7 +376,7 @@ impl CodeArena {
                     }
                 }
             }
-            for &(_, eh) in &eh_frames {
+            for (_, eh) in eh_frames() {
                 register_eh_frame(eh.address as *const u8, eh.size);
             }
         }
