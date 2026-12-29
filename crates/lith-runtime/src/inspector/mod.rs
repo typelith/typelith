@@ -142,9 +142,9 @@ pub(super) struct RawFrame {
 struct Samples {
     stack: Vec<RawFrame>,
     /// Cached static `strConst` module pointers -> (decoded URL, ends_with(".tsx")).
-    modules: FastMap<u64, (Arc<str>, bool)>,
+    modules: FastMap<u64, (String, bool)>,
     /// Cached static `strConst` function name pointers -> decoded name.
-    names: FastMap<u64, Arc<str>>,
+    names: FastMap<u64, String>,
     /// 1-entry inline cache for the most recent module pointer.
     last_module: (u64, bool),
     /// Every frame reports its line, not only the `.tsx` ones.
@@ -172,42 +172,41 @@ impl Samples {
             STR_DECODE_COUNT.fetch_add(1, Ordering::Relaxed);
             let url = heap::string(module).unwrap_or_default();
             let tsx = url.ends_with(".tsx");
-            self.modules.insert(raw, (Arc::from(url), tsx));
+            self.modules.insert(raw, (url, tsx));
             tsx
         };
         self.last_module = (raw, tsx);
         tsx
     }
 
-    unsafe fn url(&mut self, module: Value) -> Arc<str> {
+    unsafe fn url(&mut self, module: Value) -> String {
         let raw = module.0;
         if raw == 0 {
-            return Arc::from("");
+            return String::new();
         }
         if let Some((u, _)) = self.modules.get(&raw) {
-            return Arc::clone(u);
+            return u.clone();
         }
         STR_DECODE_COUNT.fetch_add(1, Ordering::Relaxed);
         let url = heap::string(module).unwrap_or_default();
         let tsx = url.ends_with(".tsx");
-        let arc: Arc<str> = Arc::from(url);
-        self.modules.insert(raw, (Arc::clone(&arc), tsx));
+        self.modules.insert(raw, (url.clone(), tsx));
         self.last_module = (raw, tsx);
-        arc
+        url
     }
 
-    unsafe fn name(&mut self, name: Value) -> Arc<str> {
+    unsafe fn name(&mut self, name: Value) -> String {
         let raw = name.0;
         if raw == 0 {
-            return Arc::from("");
+            return String::new();
         }
         if let Some(n) = self.names.get(&raw) {
-            return Arc::clone(n);
+            return n.clone();
         }
         STR_DECODE_COUNT.fetch_add(1, Ordering::Relaxed);
-        let arc: Arc<str> = Arc::from(heap::string(name).unwrap_or_default());
-        self.names.insert(raw, Arc::clone(&arc));
-        arc
+        let text = heap::string(name).unwrap_or_default();
+        self.names.insert(raw, text.clone());
+        text
     }
 
     pub(super) unsafe fn materialize_one(&mut self, raw: &RawFrame) -> Frame {
@@ -219,8 +218,8 @@ impl Samples {
             site: raw.site,
             line: raw.line,
             column: raw.column,
-            name: name.to_string(),
-            url: url.to_string(),
+            name,
+            url,
         }
     }
 
