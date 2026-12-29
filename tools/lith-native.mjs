@@ -367,6 +367,8 @@ async function installShards(version = "dev") {
   if (linux) installAllocator(join(prefix, "lib/lith", triple), linux.clang, linux.cflags);
   produce(triple, prefix, version, {}, { testProbes, linux });
   if (!linux) installAllocator(join(prefix, "lib/lith", triple), clang);
+  // The library of inspected programs is a copy of std, with the declarations that a fresh checkout does not have
+  await generate(["rt", "dts"]);
   inspectArchive(LITH, prefix, triple);
   return prefix;
 }
