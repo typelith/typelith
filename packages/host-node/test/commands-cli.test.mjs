@@ -124,10 +124,10 @@ test("offline OCI bundle verifies content and links shards into a pinned prefix"
   const { encodeSymbolIndex } = await import("../../compiler/src/driver/toolchain/archive.ts");
   const symbols = encodeSymbolIndex([]);
   mkdirSync(join(dir, "shards"));
-  // Like tools/build/liblith-cas.mjs produce: hot and inspect replace core with their own variant, inspect adds dev-inspect, and
-  // the ABI summary's feature rows say what each physical shard can do (the import verifies all three flavors against the target).
-  const features = { "core": ["ffi"], "core-hot": ["ffi", "hot"], "core-inspect": ["ffi", "hot", "inspect"], "dev-inspect": [], "vendor": [] };
-  for (const key of ["vendor", "core", "core-hot", "core-inspect", "dev-inspect"]) {
+  // Like tools/build/liblith-cas.mjs produce: inspect replaces core with its own variant and adds dev-inspect, and
+  // the ABI summary's feature rows say what each physical shard can do (the import verifies both flavors against the target).
+  const features = { "core": ["ffi", "hot"], "core-inspect": ["ffi", "hot", "inspect"], "dev-inspect": [], "vendor": [] };
+  for (const key of ["vendor", "core", "core-inspect", "dev-inspect"]) {
     const data = Buffer.from(key);
     const table = "shards/" + key + ".symbols.bin";
     writeFileSync(join(dir, table), symbols);
@@ -137,7 +137,7 @@ test("offline OCI bundle verifies content and links shards into a pinned prefix"
       "dev.lith.shard": key, "dev.lith.unpacked.sha256": digest(data), "dev.lith.unpacked.size": String(data.length) } });
   }
   writeFileSync(join(dir, "manifest.json"), JSON.stringify({ schemaVersion: 1, lithVersion: "1.2.3", target,
-    shards, abiSummaryFile: "abi-manifest.json", flavors: { hot: { add: [], replace: { core: "core-hot" } }, plain: { add: [], replace: {} },
+    shards, abiSummaryFile: "abi-manifest.json", flavors: { plain: { add: [], replace: {} },
       inspect: { add: ["dev-inspect"], replace: { core: "core-inspect" } } } }));
   writeFileSync(join(dir, "abi-manifest.json"), JSON.stringify(Object.entries(features)
     .flatMap(([shard, names]) => names.map(name => ({ k: "feature", name, shard })))));
@@ -200,7 +200,7 @@ test("offline OCI bundle verifies content and links shards into a pinned prefix"
   // the inspect flavor's variants (manifest flavors) stay optional even though their slots say always
   const state = (await run("doctor")).result.installation.targets[0].shards;
   assert.deepEqual(state.map(s => [s.slot, s.required]),
-    [["vendor", true], ["core", true], ["core-hot", true], ["core-inspect", false], ["dev-inspect", false]]);
+    [["vendor", true], ["core", true], ["core-inspect", false], ["dev-inspect", false]]);
   // The files a link needs beside the shards
   for (const name of ["shards/vendor.symbols.bin", "lithalloc.o", "inspect-std/internal-system.d.ts"]) {
     const path = join(home, "toolchains/1.2.3/lib/lith", target, name), bytes = readFileSync(path);

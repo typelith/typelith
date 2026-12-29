@@ -7,6 +7,7 @@ import { createNodeCliHost } from "../../host-node/src/cli-host.mjs";
 import { runtimeLibraries, linkRows, installedIndex, selectShards, shardFiles, rustTriple } from "../src/driver/project/prefix.ts";
 import { linkArgs } from "../src/driver/toolchain/link.ts";
 import { parseLicenses } from "../src/util/licenses.ts";
+import { hotSymbols } from "./support/hot-symbols.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
 const triple = rustTriple(process.platform, process.arch);
@@ -31,12 +32,12 @@ test("check with real macros and a native import opens no archives", async () =>
   assert.deepEqual(reads, []);
 });
 
-test("installed plain, hot and inspect DB closures are disjoint by slot, missing shards fail offline", () => {
+test("installed plain and inspect DB closures are disjoint by slot, missing shards fail offline", () => {
   const h = host();
-  for (const flavor of ["plain", "hot", "inspect"]) {
+  for (const flavor of ["plain", "inspect"]) {
     const index = installedIndex(h, {}, flavor);
     const inspect = flavor === "inspect";
-    assert.equal(index.rows.some(r => r.k === "feature" && r.name === "hot"), flavor !== "plain");
+    assert.ok(index.rows.some(r => r.k === "feature" && r.name === "hot"));
     for (const db of dbCombinations) {
       const needs = new Set(db.map(d => "lith:native:db_" + d));
       const selected = selectShards(index, needs);
@@ -44,7 +45,7 @@ test("installed plain, hot and inspect DB closures are disjoint by slot, missing
       assert.deepEqual([...selected.keys()], expected);
       const files = shardFiles(h, index, selected);
       assert.equal(files.length, expected.length);
-      assert.equal(files[0], join(index.dir, "shards", flavor === "plain" ? "core.a" : "core-" + flavor + ".a"));
+      assert.equal(files[0], join(index.dir, "shards", flavor === "plain" ? "core.a" : "core-inspect.a"));
       for (const file of files) {
         const absent = { ...h, exists: path => path !== file };
         assert.throws(() => shardFiles(absent, index, selected), /LITH-TC-002.*\n.*\n.*lith toolchain prepare/);
@@ -65,7 +66,7 @@ test("the lockfile keeps renamed provider crates and prebuild dependencies in Ca
 
 test("Linux Lapis only selects the AV archive and shared library for media imports", t => {
   if (process.platform !== "linux") return t.skip("NOT RUN: requires a Linux prefix");
-  for (const flavor of ["plain", "hot", "inspect"]) {
+  for (const flavor of ["plain", "inspect"]) {
     const index = installedIndex(host(), {}, flavor);
     for (const media of [false, true]) {
       const needs = new Set(["lith:native:lapis"]);
@@ -127,7 +128,7 @@ test("real DB imports select exactly the requested providers at the link boundar
       return run(cmd, args);
     };
     const release = names.length === 3;
-    const index = installedIndex(h, {}, release ? "plain" : "hot");
+    const index = installedIndex(h, {}, "plain");
     if (names.length === 1 && names[0] === "postgres") {
       let error = "";
       const offline = host();
@@ -162,7 +163,7 @@ test("only a reachable QUIC client or listener links the HTTP/3 shard", async t 
   ]) {
     writeFileSync(join(dir, "main.ts"), source);
     const h = host();
-    const index = installedIndex(h, {}, release ? "plain" : "hot");
+    const index = installedIndex(h, {}, "plain");
     const exe = join(dir, name);
     const trace = release && process.platform === "linux" ? exe + ".members" : undefined;
     const run = h.runTool, linked = [];
@@ -200,7 +201,7 @@ test("Temporal and Intl still pull the intl provider from system bindings", asyn
     const run = h.runTool;
     const linked = [];
     h.runTool = (cmd, args) => { linked.push(...args); return run(cmd, args); };
-    const index = installedIndex(h, {}, "hot");
+    const index = installedIndex(h, {}, "plain");
     assert.equal(await runCli(h, ["build", join(root, "tests/trace/own", name + ".ts"), "--jobs", "2", "-o", join(dir, name)]), 0);
     assert.ok(linked.includes(join(index.dir, index.slots.get("intl").path)), name);
   }
@@ -218,6 +219,19 @@ test("release Base64 bindings do not extract HTTP, TLS or crypto providers", asy
 test("release digests do not extract HTTP or TLS", async t => {
   const fixture = "own/lith-crypto-digest";
   await checkPlainRelease(t, fixture, readFileSync(join(root, "tests/trace", fixture + ".expected"), "utf8"), true);
+});
+
+test("a release Lapis program holds no development code", async t => {
+  if (process.platform !== "linux") return t.skip("NOT RUN: requires a Linux prefix");
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { execFileSync } = await import("node:child_process");
+  const dir = mkdtempSync(join(tmpdir(), "lapis-release-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const exe = join(dir, "app");
+  assert.equal(await runCli(host(), ["build", "--project", join(root, "examples/lapis-motion/tsconfig.json"),
+    "--release", "--jobs", "2", "-o", exe]), 0);
+  assert.deepEqual(hotSymbols(execFileSync("nm", ["-C", exe], { encoding: "utf8", maxBuffer: 64 << 20 })), []);
 });
 
 async function checkPlainRelease(t, fixture, expected, crypto = false) {
@@ -242,6 +256,7 @@ async function checkPlainRelease(t, fixture, expected, crypto = false) {
   assert.equal(execFileSync(exe, { encoding: "utf8" }), expected);
   if (process.platform === "linux") {
     const members = readFileSync(trace, "utf8");
+    assert.deepEqual(hotSymbols(execFileSync("nm", ["-C", exe], { encoding: "utf8", maxBuffer: 64 << 20 })), []);
     assert.match(members, /core\.a\(/);
     assert.doesNotMatch(members, /dev_transport|hot_receiver|lith_core_napi|LITH_NAPI_SYM_ANCHOR/);
     if (!crypto) assert.doesNotMatch(members, /lith_crypto|ring_core/);

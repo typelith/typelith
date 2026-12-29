@@ -21,11 +21,10 @@ doctest = false
 
 [features]
 test-probes = ["lith-presentation/test-probes"]
-default = ["hot"]
-hot = ["lith/hot", "lith-presentation?/hot"]
+default = []
 dispatch = ["dep:serde_json"]
 inspect = ["lith/inspect", "lith-presentation?/inspect"]
-os-tester = ["superset", "hot", "inspect", "lith-presentation/os-tester"]
+os-tester = ["superset", "inspect", "lith-presentation/os-tester"]
 superset = ["dep:lapis-av", "dep:lith-core-napi", "dep:lith-presentation", "dep:lith-db-postgres", "dep:lith-db-mysql"]
 
 [dependencies]

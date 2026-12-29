@@ -12,14 +12,13 @@ path = "src/lib.rs"
 [features]
 host-launcher = []
 # Hot patches and inspector evaluation share the authenticated stream executor.
-inspect = ["dep:lith-inspector", "lith-core/hot"]
+inspect = ["dep:lith-inspector"]
 # The runtime itself is an ordinary std crate, compiled into liblith.a through lith's feature runtime; builds with stable rustc.
 # Explicit integration tests (object/native_tests.rs) against lith / lith-core. Those are dev-dependencies:
 # lith depends on this crate (its feature runtime), and cargo rejects a cycle even through optional normal dependencies.
 api-tests = []
-# Development hot reload executor (hot_receiver.rs: lith_hot_idle and patch reception over an authenticated TCP stream). Only an .a built with lith's feature hot
-# carries it (manifest line {"k":"feature","name":"hot"}, by which the driver allows dev / watch builds); release programs do not reference it and the linker drops it
-hot = ["lith-core/hot"]
+# The development hot reload executor (hot_receiver.rs: lith_hot_idle and patch reception over an authenticated TCP stream) is
+# compiled always. Development programs alone name its entry points, so the linker leaves it out of every other program.
 
 [dependencies]
 parking_lot = "0.12"
@@ -58,7 +57,7 @@ features = ["rt", "tokio"]
 path = "../lith-core"
 default-features = false
 # napi: tests/napi.rs loads real addons into test isolates
-features = ["rt", "tokio", "embed", "test-probes", "napi", "hot"]
+features = ["rt", "tokio", "embed", "test-probes", "napi"]
 
 [target.'cfg(unix)'.dev-dependencies]
 nix = { version = "=0.31.4", default-features = false, features = ["signal"] }

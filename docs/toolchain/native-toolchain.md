@@ -54,11 +54,10 @@ The driver picks slots from the modules the program imports, then adds whatever 
 
 | Flavor | Used by | Content |
 | --- | --- | --- |
-| `plain` | `build --release`, `check` | No development support |
-| `hot` | other development builds | Variants with the hot reload receiver |
+| `plain` | every other build | The runtime with its hot reload receiver, which only a development program names |
 | `inspect` | `lith dev --inspect` | Variants with debugging support |
 
-A flavor replaces some slots with variants (`core` becomes `core-inspect`, and so on) and may add slots. A release program therefore contains no development code. See [the development session](../getting-started.md#the-development-session).
+A flavor replaces some slots with variants (`core` becomes `core-inspect`, and so on) and may add slots. A release program is linked without the hot reload receiver, because nothing in it names it: it has no way to receive code. See [the development session](../getting-started.md#the-development-session).
 
 ## `manifest.json`
 
@@ -71,7 +70,7 @@ One per target directory, `schemaVersion` 1.
 | `abiSummaryFile` | `abi-manifest.json` |
 | `glibc` | For Linux GNU targets, the glibc of the sysroot the shards were built with |
 | `shards` | Per slot: `path` (`shards/<key>.a`), `sha256`, `size`, `always`, `requires`, `provides`, `nativeLibs`, `symbols` and `symbolsSha256` |
-| `flavors` | For `plain`, `hot`, `inspect`: `replace` and `add` |
+| `flavors` | For `plain` and `inspect`: `replace` and `add` |
 
 `<key>.symbols.bin` is an index of each archive member's defined and referenced symbols. The driver computes the link closure from it without opening the archives.
 

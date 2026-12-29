@@ -974,7 +974,6 @@ fn put_static_key_in_ext(initial: Value) {
     }
 }
 
-#[cfg(feature = "hot")]
 #[test]
 fn hot_field_uses_actual_codec_and_distinguishes_absence_from_undefined() {
     unsafe {

@@ -63,7 +63,7 @@ function valid(io: ToolchainIO, path: string, shard: Shard): boolean {
 }
 
 function inventory(dir: string, triple: string, text: string, abi: string): Manifest {
-  for (const flavor of ["plain", "hot", "inspect"] as const) shardIndex(dir, triple, text, abi, flavor);
+  for (const flavor of ["plain", "inspect"] as const) shardIndex(dir, triple, text, abi, flavor);
   return decodePacket(text) as Manifest;
 }
 
@@ -184,8 +184,7 @@ export async function toolchain(io: ToolchainIO, ctx: ToolchainContext, argv: re
   const { shards, flavors } = inventory(dir, target, text, abi);
   const all = a.has("--all") || bundle;
   const required = all || op === "use" ? [] : [...await ctx.runtimeNeeds(target, text, abi, path => files.get(path))];
-  const keys = all ? Object.keys(shards) : [...new Set([...selectSlots(shards, flavors, [], "plain", required),
-    ...selectSlots(shards, flavors, [], "hot", required)])];
+  const keys = all ? Object.keys(shards) : selectSlots(shards, flavors, [], "plain", required);
   for (const key of keys) {
     const d = shards[key]!;
     if (d.path !== "shards/" + segment(key) + ".a" || !/^[a-f0-9]{64}$/.test(d.sha256)) throw Error("Invalid shard descriptor");

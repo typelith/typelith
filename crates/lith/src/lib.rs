@@ -41,7 +41,7 @@ lith_macros::manifest_abi!("lith", LITH_ABI);
 // and the frontend reports TSS1038 when a program imports a lith:* the .a cannot provide.
 #[cfg(feature = "rt")]
 manifest!(r#"{"k":"feature","crate":"lith","name":"rt"}"#);
-#[cfg(all(feature = "hot", any(unix, windows)))]
+#[cfg(all(feature = "runtime", any(unix, windows)))]
 manifest!(r#"{"k":"feature","crate":"lith","name":"hot"}"#);
 #[cfg(feature = "runtime")]
 manifest!(r#"{"k":"feature","crate":"lith","name":"runtime"}"#);

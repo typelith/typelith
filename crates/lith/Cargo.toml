@@ -12,12 +12,11 @@ repository.workspace = true
 # All capabilities are on by default (as in the toolchain's prebuilt one); for only some, set default-features = false and name them.
 # UI is not here: lapis is a separate crate (crates/lapis, lith:native:lapis) depending on lith; projects wanting UI depend on it themselves.
 [features]
-inspect = ["hot", "lith-runtime/inspect", "lith-io?/inspect"]
+inspect = ["runtime", "lith-runtime/inspect", "lith-io?/inspect"]
 host-launcher = ["lith-runtime/host-launcher"]
 # Runtime: a user's root crate (staticlib) enables this one feature to get the runtime (lith-runtime;
 # the root crate also writes `#[global_allocator] static ALLOCATOR: lith::runtime::RuntimeAllocator = lith::runtime::RuntimeAllocator;` so the global allocator goes through
 # lithalloc_*, as chosen by --allocator), the native kernel of #[lith::export] / #[lith::class] (rt) and the embed entries (embed).
-hot = ["runtime", "lith-runtime/hot"]
 runtime = ["rt", "embed", "dep:lith-runtime"]
 # Native kernel without the runtime: for library crates that depend on lith (lapis, lith-db, lith-llvm…); the runtime is carried once, by the root crate's runtime.
 # It is not merged into runtime: lithalloc_* exists only in programs, so cargo test of a library crate carries no runtime,

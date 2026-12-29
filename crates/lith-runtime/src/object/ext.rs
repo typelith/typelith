@@ -1242,5 +1242,4 @@ fn own_entries_row_probes_are_linear_in_keys_plus_rows() {
     }
 }
 
-#[cfg(feature = "hot")]
 mod hot;

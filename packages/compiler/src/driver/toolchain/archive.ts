@@ -445,7 +445,6 @@ export interface ShardIndex {
   descriptors: Record<string, Shard>;
   flavors: Flavors;
   flavor: ShardFlavor;
-  declarationRows: ManifestRow[];
   rows: ManifestRow[];
 }
 
@@ -551,7 +550,7 @@ export function shardIndex(dir: string, target: string, text: string, summary: s
     throw new Error("invalid toolchain manifest for " + target);
   const variant = index.flavors[flavor];
   if (!variant) throw new Error("missing toolchain flavor " + flavor);
-  if (!index.flavors.hot || !index.flavors.inspect) throw new Error("missing development shard catalog");
+  if (!index.flavors.inspect) throw new Error("missing development shard catalog");
   const extra = variantKeys(index.flavors);
   const slots = new Map<string, Shard>();
   const keys = new Map<string, string>();
@@ -569,17 +568,8 @@ export function shardIndex(dir: string, target: string, text: string, summary: s
   const rows = catalog.filter(row => keys.has(row["shard"] as string));
   const expected = targetDescription(target, flavor);
   const features = new Set(rows.filter(r => r.k === "feature").map(r => r["name"]));
-  if (features.has("hot") !== expected.hot || features.has("inspect") !== expected.inspect ||
+  if (features.has("inspect") !== expected.inspect ||
       !features.has("ffi") || !slots.get("core")!.provides.includes("lith:ffi"))
     throw new Error("incompatible " + flavor + " shard capabilities for " + target);
-  // Source files also contain development-only functions. Type checking
-  // precedes reachability, so use the development API for their declarations.
-  // Binding, inline code and linking always use the selected flavor's rows.
-  let declarationRows = rows;
-  if (flavor === "plain") {
-    const declarations = new Set<string>();
-    for (const slot of slots.keys()) declarations.add(index.flavors.hot.replace[slot] ?? slot);
-    declarationRows = catalog.filter(row => declarations.has(row["shard"] as string));
-  }
-  return { dir, target, slots, keys, glibc: index.glibc, version: index.lithVersion, descriptors: index.shards, flavors: index.flavors, flavor, declarationRows, rows };
+  return { dir, target, slots, keys, glibc: index.glibc, version: index.lithVersion, descriptors: index.shards, flavors: index.flavors, flavor, rows };
 }

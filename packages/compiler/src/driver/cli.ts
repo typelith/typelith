@@ -1279,7 +1279,9 @@ async function afterPoolStart(
   let chosenLib = customLib;
   const inspect = p.flags.has("--inspect") || p.flags.has("--inspect-brk");
   const baseOverrides = host.toolchainOverrides();
-  const flavor = inspect ? "inspect" : p.flags.has("--release") || p.command === "check" ? "plain" : "hot";
+  const flavor = inspect ? "inspect" : "plain";
+  // Only a development program may receive code: it alone gets the hot ABI, whose entry points no other program names.
+  const development = inspect || !(p.flags.has("--release") || p.command === "check");
   const base = mobile ? { prefix: baseOverrides.prefix, mobile, intlDatagen: baseOverrides.intlDatagen } : baseOverrides;
   const linux = mobile && linuxGnu(mobile.rust) && p.command === "build" && emit === undefined
     ? linuxLinkInputs(host, { ...base, liblith: chosenLib }, flavor) : undefined;
@@ -1310,12 +1312,13 @@ async function afterPoolStart(
   const shards = index ? [host.join(index.dir, index.slots.get("core")!.path)] : [];
   const overrides = { ...selected, shards, index, ...linux };
   const liblith = index ? undefined : chosenLib ?? locateLiblith(host, overrides);
-  const manifest = index ? manifestFromRows(index.rows, index.dir) : liblith !== undefined ? readLiblithManifest(host.readFile(liblith), liblith, mobile?.darwin) : undefined;
+  const runtime = index ? manifestFromRows(index.rows, index.dir) : liblith !== undefined ? readLiblithManifest(host.readFile(liblith), liblith, mobile?.darwin) : undefined;
+  const manifest = runtime && { ...runtime, hot: runtime.hot && development };
   if (manifest) {
     if (inspect !== (manifest.inspect === true) || (inspect && !manifest.hot)) throw new Error("incompatible inspect archive");
     if (manifest.triple !== expected) throw new Error(`liblith.a target ${manifest.triple} does not match ${expected}`);
   }
-  const declarations = index && index.declarationRows !== index.rows ? appModulesOf(index.declarationRows) : manifest?.appModules;
+  const declarations = manifest?.appModules;
   let tempAppDir: string | undefined;
   const appModules = (mods: readonly AppModule[]): AppModuleFile[] => {
     if (cacheDir !== undefined) {
@@ -1608,7 +1611,7 @@ async function analyzeProject(host: CliHost, triple: string, text: string, abi: 
   const target = targetOf(host, parseArgs(["check", "--target", triple]));
   const dir = host.makeTempDir("lith-prepare-");
   try {
-    const apps = writeAppModules(host, dir, appModulesOf(index.declarationRows));
+    const apps = writeAppModules(host, dir, appModulesOf(index.rows));
     const entry = target.kind === "entry" ? target.entry : target.tsconfig;
     const macros = await prepareMacros(host, entry, undefined, undefined, 1, undefined,
       host.toolchainOverrides(), false, true, false, target.os);

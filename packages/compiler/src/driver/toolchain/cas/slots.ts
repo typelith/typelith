@@ -1,6 +1,6 @@
 // Logical dependencies never mention physical variants. Resolve a whole closure
 // under one flavor, including dependencies of optional downstream providers.
-export type ShardFlavor = "plain" | "hot" | "inspect";
+export type ShardFlavor = "plain" | "inspect";
 
 export interface Slot {
   readonly always: boolean;
@@ -15,13 +15,13 @@ export interface Flavor {
 export type Flavors = Record<ShardFlavor, Flavor>;
 
 /** The physical slots one flavor adds: its replacements and its additions. */
-export function flavorVariants(flavors: Flavors, flavor: "hot" | "inspect"): Set<string> {
+export function flavorVariants(flavors: Flavors, flavor: "inspect"): Set<string> {
   const { replace, add } = flavors[flavor];
   return new Set([...Object.keys(replace).map(slot => replace[slot]!), ...add]);
 }
 
 export function variantKeys(flavors: Flavors): Set<string> {
-  return new Set([...flavorVariants(flavors, "hot"), ...flavorVariants(flavors, "inspect")]);
+  return flavorVariants(flavors, "inspect");
 }
 
 /** `needs` are module keys a slot provides; `required` are logical slots the link closure (prefix.ts linkShards) selected. */

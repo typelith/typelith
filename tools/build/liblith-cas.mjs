@@ -45,22 +45,22 @@ export function standardSlots(platform, extensions = {}) {
   for (const key of Object.keys(microShards)) slots[key] = optional(["lith:native:" + key.replaceAll("-", "_")]);
   for (const key of Object.keys(extensions)) {
     const slot = extensions[key];
-    if (!/^[a-z][a-z0-9-]*$/.test(key) || key in slots || /-(inspect|hot)$/.test(key)) throw Error("invalid slot " + key);
+    if (!/^[a-z][a-z0-9-]*$/.test(key) || key in slots || /-inspect$/.test(key)) throw Error("invalid slot " + key);
     slots[key] = slot;
   }
   return slots;
 }
 
-export function replacements(plain, variant, flavor = "inspect") {
+export function replacements(plain, variant) {
   const result = {};
   for (const key of Object.keys(plain)) {
-    if (!variant[key]) throw Error("missing " + flavor + " slot " + key);
-    if (variant[key] !== plain[key] || key === "core" || key === "lapis-core") result[key] = key + "-" + flavor;
+    if (!variant[key]) throw Error("missing inspect slot " + key);
+    if (variant[key] !== plain[key] || key === "core" || key === "lapis-core") result[key] = key + "-inspect";
   }
   for (const key of Object.keys(variant)) {
     if (key !== "dev-inspect" && !plain[key]) throw Error("missing plain slot " + key);
   }
-  if (!!variant["dev-inspect"] !== (flavor === "inspect") || plain["dev-inspect"]) throw Error("invalid inspector slot");
+  if (!variant["dev-inspect"] || plain["dev-inspect"]) throw Error("invalid inspector slot");
   return result;
 }
 
@@ -137,10 +137,8 @@ export function archiveFeatures(flavor, testProbes = false) {
 function compile(target, flavor, testProbes, linux) {
   const features = archiveFeatures(flavor, testProbes);
   const { args: common, env } = archiveBuild(target, linux);
-  // A hot receiver can cause extraction of ring's debug sections even when
-  // section GC removes its code. Compile both runtime and GUI without hot for release.
   const args = ["rustc", ...common, "-p", "lith-prebuild", "--lib",
-    ...(flavor === "plain" ? ["--no-default-features"] : []), "--features", features, "--message-format=json", "--", "--print=native-static-libs"];
+    "--features", features, "--message-format=json", "--", "--print=native-static-libs"];
   const messages = run("cargo", args, env).split("\n").map(line => JSON.parse(line));
   const artifacts = messages.filter(m => m.reason === "compiler-artifact");
   const native = messages.map(m => m.message?.message).find(m => m?.startsWith("native-static-libs:"));
@@ -544,21 +542,19 @@ export function produce(target, prefix, lithVersion, extensions = {}, { testProb
   const temp = mkdtempSync(join(dest, `.produce-${process.pid}-`));
   try {
     const plain = build("plain");
-    const hot = build("hot");
     const inspect = build("inspect");
     const digests = build => Object.fromEntries(Object.entries(build.shards)
       .map(([key, d]) => [key, hash(JSON.stringify(d))]));
     const flavors = {
       plain: { replace: {}, add: [] },
-      hot: { replace: replacements(digests(plain), digests(hot), "hot"), add: [] },
       inspect: { replace: replacements(digests(plain), digests(inspect)), add: ["dev-inspect"] },
     };
     const shards = {};
     const entries = [];
     const raw = {};
-    const catalog = licenseCatalog([plain, hot, inspect].flatMap(b => b.metadata.packages), run("rustc", ["--print", "sysroot"]), /^rustc (\S+)/.exec(run("rustc", ["--version"]))[1],
-      new Map([plain, hot, inspect].flatMap(b => [...b.carried])));
-    for (const [flavor, build] of [["plain", plain], ["hot", hot], ["inspect", inspect]]) {
+    const catalog = licenseCatalog([plain, inspect].flatMap(b => b.metadata.packages), run("rustc", ["--print", "sysroot"]), /^rustc (\S+)/.exec(run("rustc", ["--version"]))[1],
+      new Map([plain, inspect].flatMap(b => [...b.carried])));
+    for (const [flavor, build] of [["plain", plain], ["inspect", inspect]]) {
       for (const [slot, d] of Object.entries(build.shards)) {
         const key = flavors[flavor].replace[slot] ?? slot;
         if (shards[key]) continue;

@@ -5,15 +5,12 @@ import { objectSection, memberManifest } from "../src/driver/toolchain/archive.t
 import { flavorVariants, selectSlots, variantKeys } from "../src/driver/toolchain/cas/slots.ts";
 import { archiveBuild, partition, replacements, shareGenerics, standardSlots } from "../../../tools/build/liblith-cas.mjs";
 
-test("plain, hot and inspect resolve exactly one physical provider per reachable slot", () => {
+test("plain and inspect resolve exactly one physical provider per reachable slot", () => {
   const slots = standardSlots("linux", { media: { requires: ["core"], provides: ["codec"], always: false } });
   const plain = Object.fromEntries(Object.keys(slots).map(k => [k, k]));
   const inspect = { ...plain, mysql: "different", "dev-inspect": "inspector" };
   const replace = replacements(plain, inspect);
-  const hot = replacements(plain, { ...plain, sqlite: "hot SQLite" }, "hot");
-  const flavors = { plain: { replace: {}, add: [] }, hot: { replace: hot, add: [] },
-    inspect: { replace, add: ["dev-inspect"] } };
-  for (const [slot, key] of Object.entries(hot)) slots[key] = slots[slot];
+  const flavors = { plain: { replace: {}, add: [] }, inspect: { replace, add: ["dev-inspect"] } };
   assert.equal(replace.core, "core-inspect");
   assert.equal(replace.mysql, "mysql-inspect");
   assert.equal(Object.keys(replace).length, 3);
@@ -22,15 +19,13 @@ test("plain, hot and inspect resolve exactly one physical provider per reachable
   for (const db of [[], ["sqlite"], ["postgres"], ["mysql"], ["sqlite", "postgres", "mysql"]]) {
     const needs = db.map(d => "lith:native:db_" + d);
     assert.deepEqual(selectSlots(slots, flavors, needs, "plain"), ["vendor", "core", ...db]);
-    assert.deepEqual(selectSlots(slots, flavors, needs, "hot"),
-      ["vendor", "core-hot", ...db.map(k => hot[k] ?? k)]);
     assert.deepEqual(selectSlots(slots, flavors, needs, "inspect"),
       ["vendor", "core-inspect", ...db.map(k => replace[k] ?? k), "dev-inspect"]);
   }
   // Slots the link closure requires (intl provides no module key) map to the flavor's physical shard.
   assert.deepEqual(slots.intl.provides, []);
   assert.deepEqual(selectSlots(slots, flavors, [], "plain", ["intl"]), ["vendor", "core", "intl"]);
-  assert.deepEqual(selectSlots(slots, flavors, [], "hot", ["sqlite"]), ["vendor", "core-hot", hot.sqlite]);
+  assert.deepEqual(selectSlots(slots, flavors, [], "inspect", ["mysql"]), ["vendor", "core-inspect", "mysql-inspect", "dev-inspect"]);
   const provider = Object.keys(plain).find(k => slots[k].requires.length === 2);
   const host = slots[provider].requires[1];
   assert.deepEqual(selectSlots(slots, flavors, ["codec", ...slots[provider].provides], "inspect"),
@@ -103,25 +98,23 @@ test("a generic used outside its provider closure moves once, dependencies stay 
 });
 
 test("flavor variants come from the manifest's flavors, not from slot names", () => {
-  const flavors = { plain: { replace: {}, add: [] }, hot: { replace: { core: "core-hot" }, add: [] },
+  const flavors = { plain: { replace: {}, add: [] },
     inspect: { replace: { core: "core-inspect", intl: "intl-inspect" }, add: ["dev-inspect"] } };
   assert.deepEqual([...flavorVariants(flavors, "inspect")].sort(), ["core-inspect", "dev-inspect", "intl-inspect"]);
-  assert.deepEqual([...flavorVariants(flavors, "hot")], ["core-hot"]);
-  assert.deepEqual([...variantKeys(flavors)].sort(), ["core-hot", "core-inspect", "dev-inspect", "intl-inspect"]);
+  assert.deepEqual([...variantKeys(flavors)].sort(), ["core-inspect", "dev-inspect", "intl-inspect"]);
 
   // selectSlots obeys arbitrary physical variant names declared in flavors[flavor].replace and add
   const customSlots = {
     vendor: { always: true, requires: [], provides: [] },
     core: { always: true, requires: ["vendor"], provides: [] },
-    core_custom_hot: { always: true, requires: ["vendor"], provides: [] },
+    core_custom: { always: true, requires: ["vendor"], provides: [] },
     extra_probe: { always: false, requires: ["core"], provides: [] },
   };
   const customFlavors = {
     plain: { replace: {}, add: [] },
-    hot: { replace: { core: "core_custom_hot" }, add: ["extra_probe"] },
-    inspect: { replace: {}, add: [] },
+    inspect: { replace: { core: "core_custom" }, add: ["extra_probe"] },
   };
-  assert.deepEqual(selectSlots(customSlots, customFlavors, [], "hot"), ["vendor", "core_custom_hot", "extra_probe"]);
+  assert.deepEqual(selectSlots(customSlots, customFlavors, [], "inspect"), ["vendor", "core_custom", "extra_probe"]);
 });
 
 test("inspect-zero and a nested shard factory share the production flags", () => {

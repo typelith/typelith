@@ -146,7 +146,7 @@ for (const dev of [false, true]) for (const hot of [false, true]) {
 assert.equal(missingFieldSeed(true, true), "undefinedValue");
 assert.equal(missingFieldSeed(false, false), "staleError");
 assert.equal(missingFieldSeed(false, true), "seedExt");
-// The slow path itself is covered by the lith-runtime test of `lith_hot_field` (object/ext/tests.rs, feature hot).
+// The slow path itself is covered by the lith-runtime test of `lith_hot_field` (object/ext/tests.rs).
 // The instanceof hit / miss / release controls left with the hotInstanceOf export : the specification's are
 // `#guard`s in EngineHotReload/HotLayoutLens.lean, the production path's a lith-runtime test
-// (isolate::units::tests::a_successor_row_inherits_its_predecessors_interval, feature hot).
+// (isolate::units::tests::a_successor_row_inherits_its_predecessors_interval).

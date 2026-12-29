@@ -16,7 +16,6 @@ name = "lapis"
 [features]
 # Managed UI roots; uses the safe API only.
 rt = ["dep:lith", "lith/rt", "lith/tokio", "lith-core/tokio"]
-hot = ["rt", "lith/hot"]
 # DOM / Overlay for lith dev --inspect. Only lapis-prebuild/inspect enables it.
 inspect = ["rt", "lith/inspect", "dep:lith-inspector"]
 os-tester = ["inspect", "lapis-host/os-tester"]

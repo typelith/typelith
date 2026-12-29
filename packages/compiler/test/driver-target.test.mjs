@@ -59,7 +59,7 @@ function gate(path, item) {
   assert.match(cfg, /^#\[cfg\(.+\)\]$/, item);
   return cfg;
 }
-test("optimized plain, hot and inspect gates agree with the driver on device and simulator", () => {
+test("optimized plain and inspect gates agree with the driver on device and simulator", () => {
   const core = "lith-core/src/lib.rs", rt = "lith-runtime/src/lib.rs", api = "lith/src/lib.rs";
   const inspector = "lith-runtime/src/inspector/mod.rs";
   const gates = {
@@ -78,31 +78,31 @@ test("optimized plain, hot and inspect gates agree with the driver on device and
   const input = "#![feature(no_core)]\n#![no_core]\n" +
     Object.entries(gates).map(([name, cfg]) => cfg + "\nstruct " + name + ";").join("\n");
   assert.match(source("../Cargo.toml"), /\[profile\.lith\]\s*inherits = "release"/);
-  assert.match(source("lith/Cargo.toml"), /inspect = \["hot", "lith-runtime\/inspect"/);
-  assert.match(source("lith-runtime/Cargo.toml"), /inspect = \[.*"lith-core\/hot"/);
+  assert.match(source("lith/Cargo.toml"), /inspect = \["runtime", "lith-runtime\/inspect"/);
   for (const triple of ["aarch64-apple-ios", "aarch64-apple-ios-sim", "aarch64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]) {
-    for (const flavor of ["plain", "hot", "inspect"]) {
+    for (const flavor of ["plain", "inspect"]) {
       const target = targetDescription(triple, flavor);
       if (target.os === "ios") {
         assert.equal(target.simulator, triple.endsWith("-sim"));
         assert.deepEqual(targetDescription(mobileTarget(triple).triple, flavor), target);
       }
-      const features = ["ffi", ...flavor === "plain" ? [] : ["hot"], ...flavor === "inspect" ? ["inspect"] : []];
+      const features = ["ffi", "runtime", ...flavor === "inspect" ? ["inspect"] : []];
       const expanded = execFileSync("rustc", ["--target", triple, "-O", "-Zunpretty=expanded",
         ...features.flatMap(f => ["--cfg", 'feature="' + f + '"']), "-"], { cwd: root, input, encoding: "utf8" });
-      const { hot, inspect } = target;
-      const expected = { hot, inspect, engine: inspect, jit: hot, receiver: hot, arena: inspect && hot, eval: inspect && hot,
+      // The receiver is compiled for every target: the linker leaves it out of a program that names none of its entry points.
+      const { inspect } = target;
+      const expected = { hot: true, inspect, engine: inspect, jit: true, receiver: true, arena: inspect, eval: inspect,
         ffi: true, kernel: true, exports: true, scope: true };
       for (const [key, value] of Object.entries(expected))
         assert.equal(expanded.includes("struct " + key + ";"), value, [triple, flavor, key].join(" "));
       const rows = [runtime(triple), ...["hot", "inspect", "ffi"].filter(k => expected[k]).map(feature)];
       const manifest = manifestFromRows(rows, triple);
-      assert.equal(manifest.hot, hot);
+      assert.equal(manifest.hot, true);
       assert.equal(manifest.inspect, inspect);
       const core = { always: true, path: "shards/core.a", provides: ["lith:ffi"] };
       const variant = { replace: {}, add: [] };
       const index = JSON.stringify({ schemaVersion: 1, target: triple, abiSummaryFile: "abi-manifest.json",
-        flavors: { hot: variant, inspect: variant, plain: variant },
+        flavors: { inspect: variant, plain: variant },
         shards: { core, vendor: { always: true, path: "shards/vendor.a" } } });
       const summary = JSON.stringify(rows.map(r => ({ ...r, shard: "core" })));
       assert.equal(shardIndex("/", triple, index, summary, flavor).flavor, flavor);

@@ -8,8 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [features]
-inspect = ["dep:lith-crypto", "dep:ring"]
-hot = ["dep:lith-crypto", "dep:ring"]
+inspect = []
 default = ["rt", "tokio"]
 rt = ["dep:tokio", "dep:bytemuck"]
 # Embedding entries (src/embed.rs): lith_post / lith_request_exit / lith_reference_clone / _release called by native hosts,
@@ -37,9 +36,9 @@ cc = "1"
 
 [dependencies]
 parking_lot.workspace = true
-ring = { version = "0.17", optional = true }
+ring = "0.17"
 libloading = { version = "0.8.9", optional = true }
-lith-crypto = { path = "../lith-crypto", optional = true }
+lith-crypto = { path = "../lith-crypto" }
 lith-abi = { path = "../lith-abi" }
 bytemuck = { version = "1", optional = true }
 # `manifest!` / `manifest_abi!` / `#[inlinable]` are not behind rt: Rust-only builds use them too.
