@@ -38,7 +38,7 @@ test("the packaged toolchain owns the runtime, even from a developer shell", () 
 
 test("only probe builds request lapis-host probes for every archive flavor", async () => {
   const { archiveFeatures } = await import("../build/liblith-cas.mjs");
-  for (const flavor of ["plain", "hot", "inspect"]) {
+  for (const flavor of ["plain", "inspect"]) {
     const normal = flavor === "inspect" ? "superset,inspect" : "superset";
     assert.equal(archiveFeatures(flavor), normal);
     assert.equal(archiveFeatures(flavor, true), normal + ",test-probes");

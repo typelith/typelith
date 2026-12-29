@@ -11,21 +11,11 @@ import { link } from '../src/driver/toolchain/link.ts';
 import { buildDev } from './support/build-dev.mjs';
 import { releaseLowering } from '../src/mir/pipeline/release-pipeline.ts';
 import { factoryArchive } from './support/factory-archive.mjs';
+import { hotSymbols } from './support/hot-symbols.mjs';
 import { readLiblithManifest, resolveToolchain } from '../src/driver/project/prefix.ts';
 import { createNodeDriverHost } from '../../host-node/src/driver-host.mjs';
 import { openLlvm } from '../../host-node/src/libllvm.mjs';
 import { compileAllocator } from '../../host-node/src/allocator.mjs';
-
-const HOT = /::(?:hot|hot_hook|hot_receiver|jit_exec)::|lith_hot|lith_fslot|lithrt_set_idle_hook|lith_cg_(?:call_member|set_property)|lith_members\.|\$g[0-9]+$/;
-/**
- * The symbols of `nm -C` that only the hot path has. The compiler keeps one body for functions of the same code, under all their
- * names: one that also has a name outside the hot path is not code of the hot path.
- */
-function hotSymbols(nm) {
-  const lines = nm.split('\n').filter(Boolean), at = line => line.split(' ')[0];
-  const shared = new Set(lines.filter(line => /^[0-9a-f]+ [tTwW] /.test(line) && !HOT.test(line)).map(at));
-  return lines.filter(line => HOT.test(line) && !shared.has(at(line)));
-}
 
 test('a hot symbol counts unless the same code has another name', () => {
   const grow = type => `00000000000dfb14 T <alloc::raw_vec::RawVec<${type}>>::grow_one`;

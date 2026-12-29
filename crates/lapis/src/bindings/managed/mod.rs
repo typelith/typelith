@@ -43,7 +43,6 @@ fn transport_error(error: crate::transport::Error) -> String {
 
 /// Queue the refresh on the owning isolate, outside the patch transaction.
 /// An idle subscription must never keep a step-mode application running.
-#[cfg(feature = "hot")]
 #[lith::export]
 pub fn on_hot_reload(scope: &mut lith::Scope<'_>, notify: lith::Port<f64>) -> lith::Result<()> {
     notify.unref(scope)?;

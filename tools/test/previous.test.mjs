@@ -66,14 +66,14 @@ test("an offline bundle is a previous generation, and is unpacked once", async t
   const { dir, put, read, find } = context(t);
   const digest = data => createHash("sha256").update(data).digest("hex"), base = "old/lib/lith/" + triple + "/";
   const symbols = encodeSymbolIndex([]), shards = {};
-  const features = { vendor: [], core: ["ffi"], "core-hot": ["ffi", "hot"], "core-inspect": ["ffi", "hot", "inspect"], "dev-inspect": [] };
+  const features = { vendor: [], core: ["ffi", "hot"], "core-inspect": ["ffi", "hot", "inspect"], "dev-inspect": [] };
   for (const key of Object.keys(features)) {
     const paths = { path: `shards/${key}.a`, symbols: `shards/${key}.symbols.bin` };
     put(base + paths.path, key);
     put(base + paths.symbols, symbols);
     shards[key] = { ...paths, sha256: digest(key), size: key.length, symbolsSha256: digest(symbols), always: true, requires: [], provides: features[key].length ? ["lith:ffi"] : [] };
   }
-  const flavors = { plain: { add: [], replace: {} }, hot: { add: [], replace: { core: "core-hot" } }, inspect: { add: ["dev-inspect"], replace: { core: "core-inspect" } } };
+  const flavors = { plain: { add: [], replace: {} }, inspect: { add: ["dev-inspect"], replace: { core: "core-inspect" } } };
   put(base + "manifest.json", JSON.stringify({ schemaVersion: 1, lithVersion: "1.2.3", target: triple, abiSummaryFile: "abi-manifest.json", shards, flavors }));
   put(base + "abi-manifest.json", JSON.stringify(Object.entries(features).flatMap(([shard, names]) => names.map(name => ({ k: "feature", name, shard })))));
   put(base + "lithalloc.o", "allocator");

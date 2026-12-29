@@ -87,8 +87,8 @@ mod allocation {
 
 
 
-// Never compile the executable patch receiver into a release device slice.
-#[cfg(all(any(unix, windows), any(feature = "hot", test)))]
+// Development programs alone name the receiver's entry points: no other program links it, an App Store build included.
+#[cfg(any(unix, windows))]
 mod hot_receiver;
 
 #[cfg(feature = "inspect")]

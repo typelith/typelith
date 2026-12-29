@@ -1152,10 +1152,10 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
   }
   for (const s of [...numberDefs.keys()].sort()) unit.defineGlobal(s, numberDefs.get(s)!);
 
-  // The modules of a hot archive call these, patched or not
+  // The modules of a development program call these, patched or not
   const adapters = unit.hot ? [...emitHotAdapters(unit), emitLayoutError(unit)] : [];
   if (patchable) {
-    if (input.rt === undefined) throw ice("hot archive requires runtime entry signatures");
+    if (input.rt === undefined) throw ice("a development program requires runtime entry signatures");
     const addresses = new Map<string, string>();
     if (input.view.inspect) {
       for (const name of Object.keys(inspectEntries) as (keyof typeof inspectEntries)[]) addresses.set(name, inspectEntry(unit, name));

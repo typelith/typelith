@@ -8,7 +8,6 @@ repository.workspace = true
 
 [features]
 test-probes = ["lapis-host/test-probes"]
-hot = ["lapis/hot"]
 inspect = ["lapis/inspect"]
 os-tester = ["inspect", "lapis/os-tester"]
 

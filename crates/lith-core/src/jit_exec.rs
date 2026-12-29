@@ -634,7 +634,6 @@ mod tests {
         assert!(cloexec(server.as_raw_fd()));
         assert!(cloexec(client.as_raw_fd()));
         assert!(cloexec(listener.as_raw_fd()));
-        #[cfg(any(feature = "hot", feature = "inspect"))]
         {
             use crate::dev_transport::Endpoint;
             let (dgram, _peer) = std::os::unix::net::UnixDatagram::pair().unwrap();

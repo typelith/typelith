@@ -184,8 +184,7 @@ test("Linux shared rows copy from the target prefix without linking and carry on
     assert.equal(await runCli(h, ["build", ...args, "--release", "-o", join(dir, "missing")]), 1);
     assert.ok(error.includes(missing) && error.includes("node crates/lapis-av/native/build.mjs " + triple), error);
   }
-  const hot = JSON.parse(readFileSync(join(target, "manifest.json"))).flavors.hot.replace.core ?? "core";
-  const h = select(createNodeCliHost({ ...process.env, LITH_HOME: prefix }), hot);
+  const h = select(createNodeCliHost({ ...process.env, LITH_HOME: prefix }), "core");
   const start = h.start;
   let launched = false;
   h.start = (path, ...rest) => {

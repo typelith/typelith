@@ -21,7 +21,6 @@ pub(crate) struct Unit {
     types: *const TypeInfo,
     count: u32,
     base: TypeId,
-    #[cfg(feature = "hot")]
     lineage: Vec<TypeId>,
 }
 // SAFETY: JIT metadata is immutable and committed units are never unloaded.
@@ -43,7 +42,7 @@ pub(crate) struct Units {
 }
 impl Units {
     /// An unrestricted registration must never be cleared by a later private batch.
-    #[cfg(all(any(unix, windows), any(feature = "hot", test)))]
+    #[cfg(any(unix, windows))]
     pub(crate) fn registering_private_images(&mut self, active: bool) {
         if self.images != Images::Shared {
             self.images = if active { Images::RegisteringPrivate } else { Images::Root };
@@ -70,7 +69,7 @@ pub(crate) unsafe fn register(
     types: *const TypeInfo,
     count: u32,
 ) -> Option<TypeId> {
-    register_rows(iso, name, types, count, #[cfg(feature = "hot")] &[])
+    register_rows(iso, name, types, count, &[])
 }
 
 // A frozen hierarchy lets us compress an entire predecessor chain into the
@@ -80,7 +79,7 @@ pub(crate) unsafe fn register(
 // registered this way is the dev `instanceof` predicate `hotInstanceOf` (formal/consumers.mjs anchors these lines).
 unsafe fn register_rows(
     iso: &mut Isolate, name: &[u8], types: *const TypeInfo, count: u32,
-    #[cfg(feature = "hot")] lineage: &[TypeId],
+    lineage: &[TypeId],
 ) -> Option<TypeId> {
     if types.is_null() || count == 0 {
         return None;
@@ -88,7 +87,6 @@ unsafe fn register_rows(
     if let Some(u) = iso.heap.gc.types.units()
         .iter()
         .find(|u| {
-            #[cfg(feature = "hot")]
             if u.lineage != lineage { return false; }
             u.types == types && u.count == count && u.name == name
         })
@@ -113,7 +111,6 @@ unsafe fn register_rows(
     let mut end = preorder_end;
     for t in slice::from_raw_parts(types, count as usize) {
         let mut row = ptr::read(t);
-        #[cfg(feature = "hot")]
         if let Some(&prior) = lineage.get(added.len()).filter(|id| id.0 != 0) {
             // Strictly older registered rows only. Identity comes from the
             // compiler's DefKey, never a search by (possibly ambiguous) name.
@@ -139,7 +136,7 @@ unsafe fn register_rows(
         types,
         count,
         base: TypeId(have),
-        #[cfg(feature = "hot")] lineage: lineage.to_vec(),
+        lineage: lineage.to_vec(),
     }, added, end);
     iso.heap.program = iso.heap.gc.types.info();
     iso.heap.native_names = None;
@@ -149,7 +146,6 @@ unsafe fn register_rows(
 /// # Safety
 /// Same live table contract as lithrt_types_register. The first n class
 /// rows have a corresponding predecessor tid (zero for a newly added class).
-#[cfg(feature = "hot")]
 #[no_mangle]
 pub unsafe extern "C" fn lith_hot_register(
     iso: *mut lith_abi::Isolate, name: *const u8, len: u32, types: *const TypeInfo,
@@ -164,7 +160,6 @@ pub unsafe extern "C" fn lith_hot_register(
 
 /// # Safety
 /// The heap belongs to the active isolate. Reserved ids have no class interval.
-#[cfg(feature = "hot")]
 #[no_mangle]
 pub unsafe extern "C" fn lith_hot_preorder(heap: *const crate::heap::Heap, tid: TypeId) -> u32 {
     let program = &*(*heap).program();
@@ -174,7 +169,6 @@ pub unsafe extern "C" fn lith_hot_preorder(heap: *const crate::heap::Heap, tid: 
 
 /// # Safety
 /// The value is a live boxed operand from the supplied heap.
-#[cfg(feature = "hot")]
 #[no_mangle]
 pub unsafe extern "C" fn lith_hot_instanceof(heap: *const crate::heap::Heap, v: Value, lo: u32, hi: u32) -> bool {
     if !v.is_heap_ref() { return false; }
@@ -266,7 +260,6 @@ mod tests {
     /// a successor row registered with its predecessor takes the predecessor's interval, so the one live interval test
     /// answers the lineage in both directions, and a new class without a predecessor misses (the controls the formal
     /// canary used to run on the predicate alone).
-    #[cfg(feature = "hot")]
     #[test]
     fn a_successor_row_inherits_its_predecessors_interval() {
         unsafe {

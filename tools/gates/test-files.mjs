@@ -101,15 +101,15 @@ const reviewedDefaults = {
   'lith-bytes-rt': 'encoding io',
   'lith-core': 'rt tokio', 'lith-dbus': '', 'lith-jni': '', 'lith-swift': '', 'lith-winrt': '',
   lith: 'rt io net fs process crypto intl vfs compress encoding ffi tokio',
-  'lith-io': 'rt fs net process vfs compress', 'lith-prebuild': 'hot',
+  'lith-io': 'rt fs net process vfs compress', 'lith-prebuild': '',
   lapis: 'gpu vector', 'lapis-host': 'lapis-platform', 'lapis-path': 'tess', 'lapis-gpu': 'metal',
 };
 const extra = {
-  'lith-core': 'embed ffi hot inspect jni-fake napi process test-probes winrt-fake',
-  'lith-dbus': 'native', lith: 'embed host-launcher hot inspect runtime',
-  'lith-io': 'inspect', 'lith-runtime': 'api-tests host-launcher hot inspect',
+  'lith-core': 'embed ffi inspect jni-fake napi process test-probes winrt-fake',
+  'lith-dbus': 'native', lith: 'embed host-launcher inspect runtime',
+  'lith-io': 'inspect', 'lith-runtime': 'api-tests host-launcher inspect',
   'lith-prebuild': 'dispatch inspect os-tester superset test-probes', 'lith-db': 'test-codecs',
-  'lith-presentation': 'hot inspect os-tester test-probes', lapis: 'hot inspect os-tester rt text-harfrust vulkan',
+  'lith-presentation': 'inspect os-tester test-probes', lapis: 'inspect os-tester rt text-harfrust vulkan',
   'lapis-host': 'launcher os-tester test-probes', 'lapis-gpu': 'vulkan',
   'lith-jni': 'native', 'lith-swift': 'native', 'lith-winrt': 'native winrt-fake',
 };

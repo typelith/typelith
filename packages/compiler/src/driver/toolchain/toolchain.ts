@@ -103,12 +103,10 @@ export function targetDescription(triple: string, flavor: ShardFlavor = "plain")
   if (!arch) throw new Error("unsupported architecture " + triple);
   const simulator = os === "ios" && (abi === "sim" || abi === "simulator" || arch === "x64");
   const platform = os === "macos" ? "darwin" : os;
-  // Optimized dev archives use the same Cargo profile as plain archives.
-  const hot = flavor !== "plain";
   const systemLibs = os === "macos"
     ? ["-lc++", "-framework", "CoreFoundation", "-framework", "Security", "-framework", "SystemConfiguration"]
     : os === "linux" ? (abi === "musl" ? [] : ["-lpthread", "-ldl", "-lm"])
     : os === "windows" ? ["-lbcrypt", "-ladvapi32", "-lkernel32", "-lntdll", "-luserenv", "-lws2_32", "-ldbghelp"] : [];
   return { os, platform, arch, simulator, format, systemLibs,
-    hot, inspect: flavor === "inspect" };
+    inspect: flavor === "inspect" };
 }

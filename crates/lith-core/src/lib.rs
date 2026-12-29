@@ -40,8 +40,9 @@ pub mod shared_memory;
 // The SharedArrayBuffer protocols shared with TS (schemas, slot ring, seqlock mirror).
 pub mod sab;
 pub mod hot_hook;
-// App Store device builds must not include executable patch memory.
-#[cfg(all(any(unix, windows), any(feature = "hot", feature = "inspect", test)))]
+// Only the hot receiver and the inspector reach executable patch memory, so no other program links it, an App Store build
+// included.
+#[cfg(any(unix, windows))]
 pub mod jit_exec;
 
 pub mod platform;
@@ -68,13 +69,10 @@ extern "C" {
     pub fn lith_post(reference: *mut lith_abi::IsolateReference, message: lith_abi::Message);
 }
 
-#[cfg(any(feature = "inspect", feature = "hot"))]
 pub mod inspect;
 
 // Hot and inspector use the same authenticated transport.
-#[cfg(any(feature = "inspect", feature = "hot"))]
 pub mod dev_transport;
-#[cfg(any(feature = "inspect", feature = "hot"))]
 pub mod dev_cbor;
 #[cfg(feature = "inspect")]
 pub mod mem_probe;

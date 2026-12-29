@@ -60,7 +60,7 @@ while read -r path; do
 done < "$dest/plain"
 # -Zprint-type-sizes prints only when lith-runtime is compiled again.
 touch crates/lith-runtime/src/lib.rs
-cargo rustc -p lith-runtime --features hot "${flags[@]}" -- -Zprint-type-sizes 2>&1 |
+cargo rustc -p lith-runtime "${flags[@]}" -- -Zprint-type-sizes 2>&1 |
   grep '^print-type-size' > "$dest/layout"
 test -s "$dest/layout"
 

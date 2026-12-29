@@ -447,13 +447,13 @@ export function manifestFromRows(rows: readonly ManifestRow[], file: string, inl
   const appModules = appModulesOf(rows);
   const native = readNativeApps(rows, appModules, pointerWidth);
   const feature = (name: string): boolean => rows.some(r => r.k === "feature" && r["name"] === name);
-  const target = targetDescription(row.triple, feature("inspect") ? "inspect" : feature("hot") ? "hot" : "plain");
+  const target = targetDescription(row.triple, feature("inspect") ? "inspect" : "plain");
   return {
     pointerWidth,
     ...(inlineMembers === undefined ? {} : { inlineMembers }),
     inspect: target.inspect,
     gui: rows.some(r => r.k === "feature" && r["name"] === "gui"),
-    hot: target.hot && feature("hot"),
+    hot: feature("hot"),
     triple: row.triple,
     cpu: typeof row.cpu === "string" && row.cpu.length > 0 ? row.cpu : undefined,
     features: typeof row.features === "string" ? row.features : undefined,

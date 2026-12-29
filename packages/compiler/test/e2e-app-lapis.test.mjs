@@ -18,7 +18,7 @@ test("default hello is GUI-free and shard selection exposes the Lapis manifest",
   const libDir = join(prefix, "lib", "lith", rustTriple(process.platform, process.arch));
   const standard = join(libDir, "liblith.a");
   const index = shardIndex(libDir, rustTriple(process.platform, process.arch),
-    readFileSync(join(libDir, "manifest.json"), "utf8"), readFileSync(join(libDir, "abi-manifest.json"), "utf8"), "hot");
+    readFileSync(join(libDir, "manifest.json"), "utf8"), readFileSync(join(libDir, "abi-manifest.json"), "utf8"), "plain");
   const provider = key => join(libDir, index.slots.get(key).path);
   function selected(...needs) {
     const slots = selectShards(index, new Set(needs));
