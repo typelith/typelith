@@ -83,7 +83,9 @@ export function nodePlan(root, tree = tracked(root)) {
     'inspector-e2e': [compilerTest('inspector-record-e2e'),
       'tools/test/inspector-debugger.test.mjs',
       'tools/test/inspector-session.test.mjs',
-      'tools/test/inspector-network.test.mjs'] };
+      'tools/test/inspector-network.test.mjs'],
+    // the whole newcomer path, release build included: minutes of its own, so not part of node-tests
+    'installed-lapis': [compilerTest('e2e-installed-lapis')] };
   for (const [step, name] of Object.entries(canaries)) groups[step] = [compilerTest(name)];
   const dedicated = new Set(Object.values(groups).flat());
   groups['node-tests'] = tests.filter(f => !dedicated.has(f) && !f.startsWith('formal/') &&

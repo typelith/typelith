@@ -765,6 +765,7 @@ function heavyGatesForTier() {
       laneScoped("core", "bootstrap", () => nativeLith("bootstrap", "gate")),
       laneScoped("lapis", "lapis-traces", () => run("lapis-traces", process.execPath, ["tests/lapis-probe/run-traces.mjs"])),
       named("linux-real", linuxReal),
+      laneScoped("lapis", "installed-lapis", () => nodeFiles("installed-lapis", ["packages/compiler/test/e2e-installed-lapis.test.mjs"], 1, {}, undefined, WHOLE)),
       // nodeFiles, not a bare `node --test`: a pattern that matches nothing and a test that skips are red there
       laneScoped("lapis", "editor-random", () => nodeFiles("editor-random", ["packages/lapis-editor/test/engine.test.mjs"], 1,
         { LAPIS_EDITOR_SEED: String(1 + Date.now() % 2147483646), LAPIS_EDITOR_ROUNDS: tier === "release" ? "2000" : "400" }, "edited at random")),
