@@ -21,7 +21,8 @@ lith_macros::manifest!(
     r#"{"k":"link","os":"android","lib":"log"}"#,
     r#"{"k":"link","os":"android","lib":"m"}"#,
     r#"{"k":"link","os":"android","lib":"c"}"#,
-    r#"{"k":"link","os":"linux","lib":"gcc_s"}"#,
+    // The unwinder, from the static library: a small system has no libgcc_s.so.1
+    r#"{"k":"link","os":"linux","lib":"gcc_eh"}"#,
     r#"{"k":"link","os":"linux","lib":"util"}"#,
     r#"{"k":"link","os":"linux","lib":"rt"}"#,
     r#"{"k":"link","os":"linux","lib":"pthread"}"#,

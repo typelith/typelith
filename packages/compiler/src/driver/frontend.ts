@@ -23,7 +23,8 @@ import { compileDevObjects, llvmPipeline, nativeReachability, type DriverPool } 
 import type { AppModuleFile } from "../fe/spec/module-keys.ts";
 import { targetDescription } from "./toolchain/toolchain.ts";
 import { type DeploymentTarget } from "./packaging/mobile.ts";
-import { installedIndex, manifestFromRows, rustTriple, readLiblithManifest, resolveToolchain, type LiblithManifest, type ToolchainOverrides } from "./project/prefix.ts";
+import { ensureShards } from "./project/fetch-shards.ts";
+import { installedIndex, manifestFromRows, rustTriple, readLiblithManifest, resolveToolchain, selectShards, type LiblithManifest, type ToolchainOverrides } from "./project/prefix.ts";
 import { programLocales } from "./project/intl-data.ts";
 import { DriverFrontendPool } from "./workers/fe-pool.ts";
 import type { CliHost } from "./cli.ts";
@@ -174,6 +175,7 @@ export async function prepareMacros(
   try {
     const index = overrides.index ?? installedIndex(host, overrides, "plain");
     const macro = index ? { ...overrides, shards: [host.join(index.dir, index.slots.get("core")!.path)] } : overrides;
+    if (index) await ensureShards(host, index, selectShards(index, new Set()));
     const toolchain = resolveToolchain(host, llvm.hostTriple(), macro, manifest);
     const resolvedManifest = manifest ?? (index ? manifestFromRows(index.rows, index.dir) : readLiblithManifest(host.readFile(toolchain.liblith), toolchain.liblith));
     const tInputs0 = host.now();

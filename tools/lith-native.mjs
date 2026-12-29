@@ -12,6 +12,8 @@
 //   node tools/lith-native.mjs relocatable                 the prefix copied with `cp -RL` out of the checkout: --help,
 //        build hello.ts and run it there (LITH_HOME unset)
 //   node tools/lith-native.mjs gate                        the gate `bootstrap`: stages 1 to 3 and relocatable, in a new cache
+//   node tools/lith-native.mjs release <directory> --version <v> --llvm <LLVM>   stages 1 to 3 as a release, then the toolchain of this
+//        platform as an OCI layout in <directory> and as the offline bundle <directory>.tar (build/release-toolchain.mjs)
 //   Exit code 0 when everything is right, 1 when not, 2 when something that is needed is missing.
 //
 // Prefix layout (packages/host-native/src/prefix.ts): bin/{lith,clang,ld.lld|ld64.lld}, lib/lith/{std,tsconfig},
@@ -29,7 +31,9 @@ import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { NAPI_TABLES } from "../packages/compiler/src/driver/toolchain/cas/layers.ts";
+import { libLlvmNames } from "../packages/compiler/src/driver/project/host-support.ts";
+import { RELEASE_FILE } from "../packages/compiler/src/host/commands/toolchain.ts";
+import { NAPI_TABLES } from "../packages/compiler/src/driver/toolchain/cas/napi-tables.ts";
 import { locateTools } from "./corpus/toolchain.mjs";
 import { defaultCacheDir } from "../packages/host-node/src/cache-root.mjs";
 import { remoteShim } from "../packages/host-node/src/remote-shim.mjs";
@@ -38,7 +42,7 @@ import { holdLock } from "./lib/file-lock.mjs";
 import { checkerArchive, prepareChecker, stage1Archive } from "./build/checker-archive.mjs";
 import { archiveSources, CHECKER_CRATE, linuxArchive, shardsProblem } from "./build/liblith-cas.mjs";
 import { nativeBuildInputs, nativeIsCurrent, nativeStampProblem, stampNativeBuild } from "./build/native-stamp.mjs";
-import { NoPrevious, previousGeneration, RUNTIME_SOURCES, runtimeSources } from "./build/previous.mjs";
+import { checkoutRelease, NoPrevious, previousGeneration } from "./build/previous.mjs";
 import { publishBuilt, publishCopy, publishLink, publishText } from "./build/prefix-publish.mjs";
 
 const LITH = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -57,8 +61,8 @@ function selfhostProject(home) {
 
 const command = process.argv[2];
 const archive = command === "archive" || command?.endsWith("-archive");
-const opts = options(process.argv.slice(command === "stage" ? 4 : 3),
-  ["jobs", ...(archive ? ["target"] : [])], ["release", "fresh", "gui",
+const opts = options(process.argv.slice(command === "stage" || command === "release" ? 4 : 3),
+  ["jobs", ...(archive ? ["target"] : []), ...(command === "release" ? ["version", "llvm"] : [])], ["release", "fresh", "gui",
     ...(command === "lapis-archive" ? ["test-probes"] : [])]);
 if (opts.target !== undefined && (process.platform !== "linux" || !linuxGnu(opts.target)))
   throw Error("expected --target x86_64-unknown-linux-gnu or aarch64-unknown-linux-gnu on Linux");
@@ -173,13 +177,13 @@ function tryChecker(exe, env) {
  * Builds the compiler into `out` with the compiler `exe`, the toolchain `home` and the archive `lib`. `install` puts it in place. Each
  * stage has to make its own bytes, so nothing comes from a cache; `cached` is for daily work on stage 1.
  */
-function buildSelf({ exe, home, lib }, out, release, install, cached = false) {
+function buildSelf({ exe, home, lib, target }, out, release, install, cached = false) {
   // Its own name in a directory of its own: a signature on macOS holds the name of the file
   mkdirSync(dirname(out), { recursive: true });
   const made = mkdtempSync(join(dirname(out), ".new-")), tmp = join(made, basename(out)), project = selfhostProject(home);
   const env = { ...process.env, LITH_LIBLITH_A: undefined, LITH_HOME: home, LITH_MAX_JOBS: String(lease.threads) };
   try {
-    const r = timed(exe, ["build", ...(cached ? [] : ["--no-cache"]), ...(release ? ["--release"] : []),
+    const r = timed(exe, ["build", ...(cached ? [] : ["--no-cache"]), ...(release ? ["--release"] : []), ...(target ? ["--target", target] : []),
       "--project", join(project, "tsconfig.json"), "--lib", lib, "-o", tmp], { env, stdio: ["ignore", "inherit", "inherit"] });
     if (r.code !== 0) {
       console.error(`FAIL  build ${out} exit code ${r.code} (${Math.round(r.ms)} ms)`);
@@ -188,6 +192,8 @@ function buildSelf({ exe, home, lib }, out, release, install, cached = false) {
     }
     // A stack trace reads the debug sections. The symbol table, a seventh of the file, only helps profilers: the development build has it.
     if (release && process.platform === "linux") execFileSync("llvm-objcopy", ["--strip-all", "--wildcard", "--keep-section=.debug_*", tmp], { stdio: "inherit" });
+    // The debug map names the archives on this machine. Stack traces read the .dSYM. `strip` signs again
+    if (release && process.platform === "darwin") execFileSync("/usr/bin/strip", ["-S", tmp], { stdio: "inherit" });
     tryChecker(tmp, { ...env, LITH_HOME: prefixDir(rustTriple(process.platform, process.arch)) });
     if (install) install(tmp);
     else renameSync(tmp, out);
@@ -209,6 +215,12 @@ function requireFresh(prefix) {
   if (problem) throw Error(problem);
 }
 
+/** The target to link for, when the runtime in the prefix was built against the sysroot of an old glibc. */
+function portableTarget(prefix, triple) {
+  const manifest = join(prefix, "lib/lith", triple, "manifest.json");
+  return existsSync(manifest) && JSON.parse(readFileSync(manifest, "utf8")).glibc ? triple : undefined;
+}
+
 const stagePath = (prefix, n) => n === 1 ? join(prefix, "bin/lith" + EXE) : join(prefix, `stage${n}`, "lith" + EXE);
 
 function stage(n) {
@@ -216,14 +228,14 @@ function stage(n) {
     console.error("stage <2|3>: stage 1 is bin/lith, made by build");
     process.exit(2);
   }
-  const { prefix } = assemblePrefix();
+  const { prefix, triple } = assemblePrefix();
   const exe = stagePath(prefix, n - 1), out = stagePath(prefix, n);
   if (!existsSync(exe)) {
     console.error(`NOT RUN: no stage ${n - 1} (${exe})`);
     process.exit(2);
   }
   requireFresh(prefix);
-  if (!buildSelf({ exe, home: prefix, lib: checkerArchive(prefix) }, out, opts.release) || n === 2) return;
+  if (!buildSelf({ exe, home: prefix, lib: checkerArchive(prefix), target: portableTarget(prefix, triple) }, out, opts.release) || n === 2) return;
   const same = readFileSync(exe).equals(readFileSync(out));
   console.log(`${same ? "PASS" : "FAIL"}  stage 2 and stage 3 have the same bytes`);
   if (!same) process.exitCode = 1;
@@ -315,7 +327,33 @@ function gate() {
   }
 }
 
-async function installShards() {
+/** The libLLVM of an LLVM directory. */
+function findLibLlvm(llvm) {
+  const found = libLlvmNames(process.platform).map(name => join(llvm, "lib", name)).find(existsSync);
+  if (!found) throw Error(llvm + "/lib has no libLLVM");
+  return found;
+}
+
+/** Everything of this platform for a registry or an offline installation. The compiler in it is stage 2, and stage 3 has its bytes. */
+async function release() {
+  const { releaseCommit, releaseToolchain } = await import("./build/release-toolchain.mjs");
+  const dir = process.argv[3];
+  if (!dir || dir.startsWith("--") || !opts.version || !opts.llvm) {
+    console.error("release <directory> --version <v> --llvm <directory with the LLVM of llvm.json>");
+    process.exit(2);
+  }
+  if (process.platform === "linux") opts.target = rustTriple(process.platform, process.arch);
+  releaseCommit(LITH); // what refuses a release at the end refuses it now
+  // A stage for the old glibc runs with the loader of the system, and the libLLVM of the build shell may need a newer one than that has
+  process.env.LITH_LIBLLVM = findLibLlvm(resolve(opts.llvm));
+  const prefix = await installShards(opts.version);
+  const code = steps([["build", "--release", "--fresh"], ["stage", "2", "--release"], ["stage", "3", "--release"]], process.env);
+  if (code !== 0) { process.exitCode = code; return; }
+  const { builtBy } = await previousOrExit(prefix);
+  await releaseToolchain({ root: LITH, prefix, compiler: stagePath(prefix, 2), version: opts.version, builtBy, llvm: resolve(opts.llvm), library: process.env.LITH_LIBLLVM, dir: resolve(dir) });
+}
+
+async function installShards(version = "dev") {
   const { produce } = await import("./build/liblith-cas.mjs");
   const { inspectArchive } = await import("./build/inspect-archive.mjs");
   const { prefix, triple: host, clang } = assemblePrefix();
@@ -327,7 +365,7 @@ async function installShards() {
   process.chdir(LITH);
   const testProbes = command === "lapis-archive" && opts["test-probes"];
   if (linux) installAllocator(join(prefix, "lib/lith", triple), linux.clang, linux.cflags);
-  produce(triple, prefix, "dev", {}, { testProbes, linux });
+  produce(triple, prefix, version, {}, { testProbes, linux });
   if (!linux) installAllocator(join(prefix, "lib/lith", triple), clang);
   inspectArchive(LITH, prefix, triple);
   return prefix;
@@ -376,8 +414,8 @@ switch (command) {
     }
     const before = nativeBuildInputs(LITH, prefix, opts.release);
     previous ??= await previousOrExit(prefix);
-    // With these a copy of the prefix is the previous generation of another build
-    publishBuilt(join(prefix, RUNTIME_SOURCES), temp => writeFileSync(temp, runtimeSources(LITH, CHECKER_CRATE)));
+    // With this a copy of the prefix is the previous generation of another build
+    publishText(join(prefix, RELEASE_FILE), checkoutRelease(LITH));
     buildSelf({ ...previous, lib: stage1Archive(previous.runtime) }, stagePath(prefix, 1), before.release, tmp => stampNativeBuild(LITH, prefix, before, tmp), !opts.release && !opts.fresh);
     break;
   }
@@ -390,7 +428,10 @@ switch (command) {
   case "gate":
     gate();
     break;
+  case "release":
+    await release();
+    break;
   default:
-    console.error("usage: node tools/lith-native.mjs prefix | archive [--target T] | inspect-archive [--gui] | lapis-archive [--test-probes] [--target T] | db-archive | build [--release] | stage <2|3> | relocatable | gate (see the file header)");
+    console.error("usage: node tools/lith-native.mjs prefix | archive [--target T] | inspect-archive [--gui] | lapis-archive [--test-probes] [--target T] | db-archive | build [--release] | stage <2|3> | relocatable | gate | release <directory> (see the file header)");
     process.exit(2);
 }

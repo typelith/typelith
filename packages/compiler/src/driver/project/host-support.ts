@@ -66,7 +66,7 @@ export function defaultCacheRoot(
 }
 
 export function libLlvmNames(platform: string): readonly string[] {
-  if (platform === "darwin") return ["libLLVM.dylib"];
+  if (platform === "darwin") return ["libLLVM.dylib", "libLLVM.23.1.dylib"];
   if (platform === "win32") return ["LLVM-C.dll"];
   return ["libLLVM-23.so", "libLLVM.so.23.1", "libLLVM.so"];
 }

@@ -10,6 +10,7 @@ import { serveChecker } from "../../compiler/src/fe/checker/server.ts";
 import { withCheckerThreads } from "../src/worker-pool.ts";
 import { chooseToolchain } from "../src/dispatch.ts";
 import { dispatchHost } from "../src/dispatch-host.ts";
+import { versionLine } from "../src/version.ts";
 import { INTL_DATA } from "../../compiler/src/driver/project/intl-data.ts";
 
 async function run(args: string[]): Promise<number> {
@@ -25,7 +26,12 @@ async function run(args: string[]): Promise<number> {
   }
   const other = chooseToolchain(dispatchHost(), args);
   if (other) return runInstead(other.exe, args, other.home, other.version);
-  const host = createNativeCliHost();
+  // After the choice: a project that pins a version is told the one that builds it
+  if (args.length === 1 && (args[0] === "--version" || args[0] === "version")) {
+    console.log(versionLine());
+    return 0;
+  }
+  const host = createNativeCliHost(args[0] !== "toolchain");
   try {
     return await runCli(host, args);
   } finally {

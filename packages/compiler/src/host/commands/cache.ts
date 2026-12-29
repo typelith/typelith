@@ -9,12 +9,11 @@ interface Entry {
 export interface CacheIO {
   readonly join: (...parts: string[]) => string;
   readonly dirname: (path: string) => string;
-  stat(path: string): { size: number; nlink: number; mtimeMs: number; isDirectory(): boolean } | undefined;
+  stat(path: string): { size: number; isDirectory(): boolean } | undefined;
   entries(path: string): Entry[];
   renameSync(from: string, to: string): void;
   tempPathFor(path: string): string;
   remove(path: string): void;
-  unlinkSync(path: string): void;
 }
 
 export function directories(io: CacheIO, path: string): Entry[] {
@@ -38,28 +37,7 @@ function size(io: CacheIO, path: string): number {
   return bytes;
 }
 
-function collect(io: CacheIO, path: string, remove: boolean) {
-  let bytes = 0, orphanBytes = 0;
-  for (const bucket of directories(io, path)) {
-    if (!bucket.isDirectory() || !/^[a-f0-9]{2}$/.test(bucket.name)) continue;
-    const dir = io.join(path, bucket.name);
-    for (const item of directories(io, dir)) {
-      if (!item.isFile() || !/^[a-f0-9]{64}x?$/.test(item.name) || !item.name.startsWith(bucket.name)) continue;
-      const file = io.join(dir, item.name);
-      const st = io.stat(file);
-      if (!st) continue;
-      // An install writes the entry first and links it into its prefix after: a new one is not an orphan yet.
-      if (st.nlink === 1 && Date.now() - st.mtimeMs > 3_600_000) {
-        orphanBytes += st.size;
-        if (remove) { io.unlinkSync(file); continue; }
-      }
-      bytes += st.size;
-    }
-  }
-  return { bytes, orphanBytes: remove ? 0 : orphanBytes, reclaimed: remove ? orphanBytes : 0 };
-}
-
-export function manageCache(io: CacheIO, home: string, root: string, argv: readonly string[]) {
+export function manageCache(io: CacheIO, root: string, argv: readonly string[]) {
   const a = new Args(argv, [], ["--max-size"]);
   a.count(1);
   const op = a.words[0]!;
@@ -69,7 +47,7 @@ export function manageCache(io: CacheIO, home: string, root: string, argv: reado
   const limit = Number(m[1]) * 1024 ** ["", "K", "M", "G"].indexOf(m[2]!.toUpperCase());
   if (!Number.isSafeInteger(limit)) throw Error("Invalid cache size");
   // Refuse links in intermediate cache-owned components before any deletion.
-  for (const path of [io.dirname(root), root, io.join(home, "cas"), io.join(home, "cas/sha256")]) {
+  for (const path of [io.dirname(root), root]) {
     const stat = io.stat(path);
     if (stat && !stat.isDirectory()) throw Error("Expected physical directory " + path);
   }
@@ -109,5 +87,5 @@ export function manageCache(io: CacheIO, home: string, root: string, argv: reado
       live[gen] = 0;
     }
   }
-  return { root, tiers, bytes, reclaimed, stale, cas: collect(io, io.join(home, "cas/sha256"), op !== "status") };
+  return { root, tiers, bytes, reclaimed, stale };
 }

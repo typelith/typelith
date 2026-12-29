@@ -3,11 +3,11 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join, resolve, extname } from "node:path";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { writeFileAtomicSync } from "../../packages/host-node/src/atomic-file.mjs";
 import { alive } from "../../packages/host-node/src/lith/process.mjs";
-import { NAPI_TABLES } from "../../packages/compiler/src/driver/toolchain/cas/layers.ts";
-import { linuxClang, linuxSysroot, targetDescription } from "../../packages/compiler/src/driver/toolchain/toolchain.ts";
+import { NAPI_TABLES } from "../../packages/compiler/src/driver/toolchain/cas/napi-tables.ts";
+import { linuxClang, linuxGnu, linuxSysroot, targetDescription } from "../../packages/compiler/src/driver/toolchain/toolchain.ts";
 import { darwinTarget } from "../../packages/compiler/src/driver/packaging/mobile.ts";
 import { carriedLicenses, licenseCatalog, licenseInputs, memberPackages, STD } from "./licenses.mjs";
 import { contentHash, sourceFiles } from "./native-stamp.mjs";
@@ -67,7 +67,7 @@ export function replacements(plain, variant) {
 const hash = data => createHash("sha256").update(data).digest("hex");
 export const fileHash = file => hash(readFileSync(file));
 
-const packer = ["toolchain/archive.ts", "packaging/mobile.ts", "toolchain/toolchain.ts", "toolchain/cas/layers.ts", "toolchain/cas/slots.ts", "../util/licenses.ts"].map(file => "packages/compiler/src/driver/" + file);
+const packer = ["toolchain/archive.ts", "packaging/mobile.ts", "toolchain/toolchain.ts", "toolchain/cas/napi-tables.ts", "toolchain/cas/slots.ts", "../util/licenses.ts"].map(file => "packages/compiler/src/driver/" + file);
 /** The part of the native compiler that is no part of the runtime (tools/build/checker-archive.mjs). */
 export const CHECKER_CRATE = "crates/lith-checker";
 /** What `archiveSources` hashes; `others`: see `sourceFiles`. */
@@ -86,8 +86,9 @@ export function linuxArchive(target, prefix) {
   const clang = linuxClang(host, prefix);
   // Nix separates clang's builtin headers from its executable. Ask the wrapper for their location.
   const resource = run(join(prefix, "bin/clang"), ["-print-resource-dir"]);
-  const flags = ["--target=" + target, "--sysroot=" + resolve(root.path)];
-  return { clang, glibc: root.glibc, cflags: [...flags, "-resource-dir=" + resource], ldflags: [...flags, "-fuse-ld=lld"] };
+  const sysroot = resolve(root.path), flags = ["--target=" + target, "--sysroot=" + sysroot];
+  // The clang of Nix writes no loader into a program.
+  return { clang, glibc: root.glibc, cflags: [...flags, "-resource-dir=" + resource, `-ffile-prefix-map=${sysroot}=/sysroot`], ldflags: [...flags, "-fuse-ld=lld", "-Wl,--dynamic-linker=" + linuxGnu(target).interpreter] };
 }
 
 /** `inspect` compiles the inspector in: --cfg lith_inspect, which changes what the code that reads it compiles to and no symbol name. */
@@ -95,6 +96,9 @@ export function archiveBuild(target, linux, inspect = false) {
   const prefixes = [[process.cwd(), "/lith"], [process.env.CARGO_HOME || join(homedir(), ".cargo"), "/cargo"],
     [process.env.RUSTUP_HOME || join(homedir(), ".rustup"), "/rustup"]];
   if (linux) prefixes.push(["/nix/store", "/toolchain"]);
+  if (process.env.CARGO_TARGET_DIR) prefixes.push([resolve(process.env.CARGO_TARGET_DIR), "/target"]);
+  // The working directory in debug information has its links resolved
+  for (const [from, to] of [...prefixes]) if (existsSync(from) && realpathSync(from) !== from) prefixes.push([realpathSync(from), to]);
   const flags = prefixes.map(([from, to]) => "--remap-path-prefix=" + from + "=" + to);
   // Limit new shared monomorphizations. Upstream instantiations can still
   // be consumed by other providers (see shareGenerics below).
@@ -261,7 +265,8 @@ export function partition(members, origins, slots) {
   return groups;
 }
 
-function bitcode(bytes) {
+/** The LLVM bitcode in an object, from which the compiler takes inlinable functions. */
+export function bitcode(bytes) {
   return objectSection(bytes, "__LLVM", "__bitcode") ?? objectSection(bytes, "", ".llvmbc");
 }
 
@@ -432,7 +437,8 @@ function split({ artifacts, metadata, carried, packages, native, archive }, targ
   }
   // Keep paired framework flags intact and in rustc's order. Assign explicit
   // link declarations to their provider and the toolchain defaults to vendor.
-  const normalizeLib = (flag) => platform === "windows" && !flag.startsWith("-") && flag.toLowerCase().endsWith(".lib")
+  // rustc names the shared unwinder, and lith-runtime takes the static one (its link rows)
+  const normalizeLib = (flag) => platform === "linux" && flag === "-lgcc_s" ? "-lgcc_eh" : platform === "windows" && !flag.startsWith("-") && flag.toLowerCase().endsWith(".lib")
     ? "-l" + flag.slice(0, -4).toLowerCase() : flag;
   const claims = new Map();
   for (const { shard, row } of summary) {

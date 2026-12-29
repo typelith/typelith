@@ -1,9 +1,8 @@
-import { NAPI_TABLES } from "../../driver/toolchain/cas/layers.ts";
 import { decodePacket } from "../cdp.ts";
 import { Args } from "../../driver/commands/args.ts";
-import { shardIndex } from "../../driver/toolchain/archive.ts";
-import { flavorVariants, selectSlots, type Flavors, type Slot } from "../../driver/toolchain/cas/slots.ts";
-import { HOST_ROLES, source, unpack, unpackMembers, type Remote, type SourceIO } from "./source.ts";
+import { DEFAULT_SOURCE } from "./registry.ts";
+import { llvmMembers } from "./llvm.ts";
+import { open, type Member, type Release, type Remote, type Runtime, type SourceIO } from "./source.ts";
 
 export interface ToolchainIO extends SourceIO {
   readonly join: (...parts: string[]) => string;
@@ -11,23 +10,30 @@ export interface ToolchainIO extends SourceIO {
   readonly resolve: (...parts: string[]) => string;
   exists(path: string): boolean;
   dirs(path: string): string[];
+  /** The names of the files in a directory, none when it is not there. */
+  files(path: string): string[];
   size(path: string): number | undefined;
   mkdir(path: string): void;
   write(path: string, data: Uint8Array, mode?: number): void;
-  chmod(path: string, mode: number): void;
-  publish(cas: string, path: string): void;
+  /** A name beside `path` that nobody else takes. */
+  temp(path: string): string;
+  rename(from: string, to: string): void;
+  /** A symbolic link at `path`, or false where none can be made. */
+  link(target: string, path: string): boolean;
+  /** Also a directory; nothing when it is not there. */
+  remove(path: string): void;
 }
 export interface ToolchainContext {
   home: string;
   cwd: string;
   triple: string;
   env(name: string): string | undefined;
-  /** Logical slots the project's link closure can reach (cli.ts analyzeProject); `metadata` reads the target metadata files. */
-  runtimeNeeds(target: string, text: string, abi: string, metadata: (path: string) => Uint8Array | undefined): Promise<Set<string>>;
 }
 
-interface Shard extends Slot { path: string; sha256: string; size: number; symbols: string; symbolsSha256: string }
-interface Manifest { lithVersion: string; shards: Record<string, Shard>; flavors: Flavors }
+/** In a prefix: what the release says of itself, and beside it a list for each installed layer, `files/<name>.json`, with the hash and the size
+ * of its files. A layer that comes later adds its own list, so installations that run at once do not write the same file. */
+export const RELEASE_FILE = "share/lith/release.json", LISTS = "share/lith/files";
+interface Listed { component: string; target: string; files: Record<string, [sha256: string, size: number]> }
 
 function segment(s: string): string {
   if (typeof s !== "string" || !/^[a-zA-Z0-9][\w.+-]*$/.test(s)) throw Error("Invalid toolchain version or target");
@@ -35,6 +41,7 @@ function segment(s: string): string {
 }
 
 function read(io: ToolchainIO, path: string): string { return new TextDecoder().decode(io.read(path)); }
+const json = (data: object): Uint8Array => new TextEncoder().encode(JSON.stringify(data, null, 2) + "\n");
 
 export function settings(io: ToolchainIO, home: string, cwd: string) {
   const { join, dirname } = io;
@@ -44,72 +51,124 @@ export function settings(io: ToolchainIO, home: string, cwd: string) {
   while (!io.exists(join(dir, "package.json")) && !io.exists(join(dir, ".git")) && dir !== dirname(dir)) dir = dirname(dir);
   const pkg = join(dir, "package.json");
   const manifest = (path: string) => (io.exists(path) ? decodePacket(read(io, path)) : {}) as { lith?: { toolchain?: string } };
-  // As the launcher chooses (lith-prebuild/dispatch.rs): the nearest pin, which may be above the package that `pin` writes to
+  // As the launcher chooses (host-native/src/dispatch.ts): the nearest pin, which may be above the package that `pin` writes to
   let pin: string | undefined;
   for (let at = cwd; ; at = dirname(at)) {
     pin = manifest(join(at, "package.json")).lith?.toolchain;
     if (pin !== undefined || at === dirname(at)) break;
   }
-  return { file, config, pkg, project: manifest(pkg), version: segment(pin ?? config.defaultToolchain ?? config.default ?? "dev") };
+  const wanted = pin ?? config.defaultToolchain ?? config.default;
+  const chosen = wanted === undefined ? undefined : segment(wanted);
+  return { file, config, pkg, project: manifest(pkg), chosen, version: chosen ?? "dev" };
 }
 
-/** What inspected programs are compiled with instead of the standard library; the file made last says that it is all there. */
-const INSPECT_STD = "inspect-std", INSPECT_STD_LAST = "internal-system.d.ts";
-
-type FileState = "ready" | "missing" | "corrupt";
-
-function valid(io: ToolchainIO, path: string, shard: Shard): boolean {
-  return io.size(path) === shard.size && io.digest(io.read(path)) === shard.sha256;
-}
-
-function inventory(dir: string, triple: string, text: string, abi: string): Manifest {
-  for (const flavor of ["plain", "inspect"] as const) shardIndex(dir, triple, text, abi, flavor);
-  return decodePacket(text) as Manifest;
-}
-
-/** `version`: what the prefix must be; undefined takes it as it is. */
+/** Whether the installed toolchain at `prefix` has the files it was installed with. Shards that were not needed yet are `absent`, which is
+ * no fault. `version`: what it must be; undefined takes it as it is. */
 export function health(io: ToolchainIO, prefix: string, version: string | undefined) {
-  const root = io.join(prefix, "lib/lith");
-  const targets: { target: string; allocator: FileState; inspectStd: { state: FileState; required: boolean }; shards: { slot: string; state: FileState; symbols: FileState; required: boolean }[] }[] = [];
-  const stateOf = (path: string, ok: () => boolean): FileState => !io.exists(path) ? "missing" : ok() ? "ready" : "corrupt";
-  for (const name of io.dirs(root)) {
-    const dir = io.join(root, name);
-    if (!io.exists(io.join(dir, "manifest.json"))) continue;
-    const manifest = inventory(dir, name, read(io, io.join(dir, "manifest.json")), read(io, io.join(dir, "abi-manifest.json")));
-    version ??= manifest.lithVersion;
-    if (manifest.lithVersion !== version) throw Error("Unexpected toolchain version");
-    // An inspect variant is optional however its plain slot is marked: the manifest's inspect flavor lists them.
-    const inspect = flavorVariants(manifest.flavors, "inspect");
-    const states = Object.keys(manifest.shards).map(slot => {
-      const d = manifest.shards[slot]!;
-      const path = io.join(dir, d.path);
-      const symbols = io.join(dir, d.symbols);
-      return { slot, state: stateOf(path, () => valid(io, path, d)),
-        symbols: stateOf(symbols, () => io.digest(io.read(symbols)) === d.symbolsSha256), required: d.always && !inspect.has(slot) };
-    });
-    // The manifest records no hash for the allocator
-    const allocator = io.join(dir, "lithalloc.o");
-    const std = io.join(dir, INSPECT_STD, INSPECT_STD_LAST);
-    const inspectStd = { state: stateOf(std, () => io.size(std) !== 0),
-      required: manifest.flavors.inspect.add.some(key => states.some(s => s.slot === key && s.state === "ready")) };
-    targets.push({ target: name, allocator: stateOf(allocator, () => io.size(allocator) !== 0), inspectStd, shards: states });
+  const { join } = io;
+  const damaged: string[] = [], absent: string[] = [], components: string[] = [], targets: string[] = [];
+  const release = join(prefix, RELEASE_FILE), lists = io.files(join(prefix, LISTS));
+  if (!io.exists(release) || lists.length === 0) {
+    return { version, prefix, components, targets, absent, damaged, problem: "no installed toolchain: " + release + " or the lists of its files are missing", ok: false };
   }
-  // Every link needs the allocator, and the closure reads every shard's symbol index, installed or not
-  const ok = targets.length > 0 && targets.every(t => t.allocator === "ready" &&
-    (t.inspectStd.state === "ready" || !t.inspectStd.required) &&
-    t.shards.every(s => s.symbols === "ready" && (s.state === "ready" || (!s.required && s.state === "missing"))));
-  return { version, prefix, targets, ok };
+  const found = (decodePacket(read(io, release)) as { version: string }).version;
+  if (version !== undefined && found !== version) throw Error("Unexpected toolchain version " + found + ", expected " + version);
+  for (const name of lists) {
+    const listed = decodePacket(read(io, join(prefix, LISTS, name))) as Listed;
+    const { component, target } = listed;
+    if (!components.includes(component)) components.push(component);
+    for (const path of Object.keys(listed.files)) {
+      const [sha256, size] = listed.files[path]!;
+      const file = join(prefix, path);
+      if (io.size(file) !== size || io.digest(io.read(file)) !== sha256) damaged.push(path);
+    }
+    const manifest = join(prefix, "lib/lith", target, "manifest.json");
+    if (component !== "runtime" || targets.includes(target) || !io.exists(manifest) || damaged.includes("lib/lith/" + target + "/manifest.json")) continue;
+    targets.push(target);
+    const { shards } = decodePacket(read(io, manifest)) as Runtime;
+    for (const key of Object.keys(shards))
+      if (!io.exists(join(prefix, "lib/lith", target, shards[key]!.path))) absent.push(target + "/" + shards[key]!.path);
+  }
+  return { version: found, prefix, components, targets, absent, damaged, ok: damaged.length === 0 && targets.length > 0 };
+}
+
+/** Puts the files of a layer into `prefix`, each whole or not there, and its list `name` after them. An archive of a shard comes after what
+ * belongs to it. */
+function lay(io: ToolchainIO, prefix: string, name: string, listed: Omit<Listed, "files">, members: Map<string, Member>): void {
+  const files: Listed["files"] = {};
+  const last = (path: string): boolean => path.endsWith(".a");
+  for (const [path, { data, executable }] of [...members].sort(([a], [b]) => Number(last(a)) - Number(last(b)))) {
+    if (!/^(bin|lib|share)\//.test(path)) throw Error("Invalid toolchain path " + path);
+    const file = io.join(prefix, path);
+    io.mkdir(io.dirname(file));
+    io.write(file, data, executable ? 0o755 : 0o644);
+    files[path] = [io.digest(data), data.length];
+  }
+  io.mkdir(io.join(prefix, LISTS));
+  io.write(io.join(prefix, LISTS, name + ".json"), json({ ...listed, files }));
+}
+
+const runtimeDir = (target: string): string => "lib/lith/" + target + "/";
+
+type Source = ReturnType<typeof open>;
+
+/** The component `runtime`, with the manifest.json that the driver reads and the release.json that says where the other shards are. */
+async function layRuntime(io: ToolchainIO, prefix: string, from: Source, { release, text }: { release: Release; text: Uint8Array }): Promise<void> {
+  const { target, shards } = release.runtime, base = runtimeDir(target);
+  const component = release.components.find(c => c.name === "runtime");
+  if (component === undefined) throw Error("No runtime for " + target);
+  const members = new Map([...await from.layer(component)].filter(([path]) => path.startsWith(base))); // detour-ok: path containment of a tar member
+  const manifest = { ...release.runtime, shards: Object.fromEntries(Object.keys(shards).map(key => [key, { ...shards[key]!, layer: undefined }])) };
+  members.set(base + "manifest.json", { data: json(manifest), executable: false });
+  members.set(base + "release.json", { data: text, executable: false });
+  lay(io, prefix, "runtime-" + target, { component: "runtime", target }, members);
+}
+
+async function layShard(io: ToolchainIO, prefix: string, from: Source, runtime: Runtime, key: string): Promise<void> {
+  const shard = runtime.shards[key];
+  if (shard?.layer === undefined) throw Error("the release has no layer for the shard " + key + " of " + runtime.target);
+  const members = await from.layer(shard.layer), archive = members.get(runtimeDir(runtime.target) + shard.path);
+  if (!archive || io.digest(archive.data) !== shard.sha256) throw Error("the layer of the shard " + key + " has another archive than release.json names");
+  lay(io, prefix, "runtime-" + runtime.target + "-" + key, { component: "runtime", target: runtime.target }, members);
+}
+
+function remoteOf(ctx: ToolchainContext, config: { source?: Remote }): Remote {
+  const registry = ctx.env("LITH_REGISTRY");
+  return registry ? { kind: "oci", url: registry } : config.source ?? DEFAULT_SOURCE;
+}
+
+/** Fetches the shards `keys` of `target` into an installed toolchain: the layers that its release.json names. A prefix that no release was
+ * installed into has nowhere to get them from: then this does nothing. */
+export async function fetchShards(io: ToolchainIO, ctx: ToolchainContext, prefix: string, target: string, keys: readonly string[],
+  say: (text: string) => void): Promise<void> {
+  const file = io.join(prefix, runtimeDir(target) + "release.json");
+  if (!io.exists(file)) return;
+  const { runtime } = decodePacket(read(io, file)) as Release;
+  const from = open(io, remoteOf(ctx, settings(io, ctx.home, ctx.cwd).config));
+  for (const key of keys) {
+    say("fetching the runtime shard " + key + " for " + target + ", " + ((runtime.shards[key]?.layer?.size ?? 0) / 1048576).toFixed(1) + " MB\n");
+    await layShard(io, prefix, from, runtime, key);
+  }
+}
+
+/** Puts `from` at `to`, in place of what is there. */
+function replace(io: ToolchainIO, from: string, to: string): void {
+  io.mkdir(io.dirname(to));
+  const old = io.exists(to) ? io.temp(to) : undefined;
+  if (old !== undefined) io.rename(to, old);
+  io.rename(from, to);
+  if (old !== undefined) io.remove(old);
 }
 
 export async function toolchain(io: ToolchainIO, ctx: ToolchainContext, argv: readonly string[]): Promise<object> {
   const { home, cwd } = ctx;
-  const { join, dirname } = io;
+  const { join } = io;
   const { file, config, pkg, project, version } = settings(io, home, cwd);
   const [op, ...rest] = argv;
-  const a = new Args(rest, op === "prepare" ? ["--all"] : [], op === "prepare" ? ["--target"] : []);
+  const fetches = op === "prepare" || op === "use" || op === "import";
+  const a = new Args(rest, op === "import" ? ["--llvm-dev"] : fetches ? ["--all", "--llvm-dev"] : [], op === "prepare" ? ["--target"] : op === "import" ? ["--llvm"] : []);
   const root = join(home, "toolchains");
   const exe = io.platform === "win32" ? ".exe" : "";
-  const write = (path: string, data: object): void => io.write(path, new TextEncoder().encode(JSON.stringify(data, null, 2) + "\n"));
   if (op === "list") {
     a.count(0);
     return { version, versions: io.dirs(root).sort() };
@@ -119,128 +178,64 @@ export async function toolchain(io: ToolchainIO, ctx: ToolchainContext, argv: re
     if (!io.exists(pkg)) throw Error("Missing package.json");
     const pin = segment(a.words[0] ?? version);
     project.lith = { ...project.lith, toolchain: pin };
-    write(pkg, project);
+    io.write(pkg, json(project));
     return { version: pin, path: pkg };
   }
   if (op === "verify") { a.count(0); return health(io, join(root, version), version); }
-  if (!op || !["prepare", "use", "import"].includes(op)) throw Error("Unknown toolchain operation");
+  if (!fetches) throw Error("Unknown toolchain operation");
   a.count(op === "prepare" ? 0 : 1);
   const target = segment(a.get("--target") ?? ctx.triple);
-  const requested = op === "use" ? segment(a.words[0]!) : version;
+  // `use <version>@sha256:<digest>` also says which index the version's tag must name
+  const [named, pinned, extra] = op === "use" ? a.words[0]!.split("@") : [version];
+  if (extra !== undefined || (pinned !== undefined && !/^sha256:[a-f0-9]{64}$/.test(pinned))) throw Error("Invalid toolchain digest");
   const bundle = op === "import" ? io.resolve(cwd, a.words[0]!) : undefined;
-  const installed = join(root, requested);
-  function publish(path: string, bytes: Uint8Array, executable = false, hash = io.digest(bytes)): void {
-    // A link shares its file's mode: the same bytes with and without the execute bit are two entries
-    const cas = join(home, "cas/sha256", hash.slice(0, 2), hash + (executable ? "x" : ""));
-    const mode = executable ? 0o555 : 0o444;
-    io.mkdir(dirname(cas));
-    if (!io.exists(cas) || io.digest(io.read(cas)) !== hash) io.write(cas, bytes, mode);
-    else io.chmod(cas, mode); // a run killed between the write and the mode left the entry unusable
-    if (io.platform === "win32" && io.exists(path)) {
-      if (io.digest(io.read(path)) === hash) return;
-      io.chmod(path, 0o666); // Windows refuses to rename over a read-only file
-    }
-    io.mkdir(dirname(path));
-    io.publish(cas, path);
+  // The files of LLVM are not in a bundle. Without a network they are taken from this directory
+  const llvm = a.has("--llvm") ? io.resolve(cwd, a.get("--llvm")!) : undefined;
+  // A build fetches a shard when it needs it. A machine without a network has to get them all at once
+  const all = bundle !== undefined || a.has("--all");
+  const from = open(io, remoteOf(ctx, config), bundle);
+
+  const requested = bundle ? undefined : segment(named!);
+  const there = requested === undefined || pinned !== undefined ? undefined : health(io, join(root, requested), requested);
+  // LITH_LLVM names one that is here already
+  const groups = a.has("--llvm-dev") ? ["llvm", "llvm-dev"] as const : ctx.env("LITH_LLVM") ? [] as const : ["llvm"] as const;
+  let v: string, prefix: string;
+  if (there?.ok && there.targets.includes(ctx.triple) && groups.every(group => there.components.includes(group))) {
+    v = requested!;
+    prefix = there.prefix;
+  } else {
+    const found = await from.release(requested ?? "", ctx.triple, pinned), { release, text } = found;
+    v = segment(release.version);
+    prefix = join(root, v);
+    if (requested !== undefined && v !== requested) throw Error("Unexpected toolchain version " + v);
+    // It is put together beside its place, so that a prefix is whole or not there
+    const temp = io.temp(join(home, "installing"));
+    try {
+      for (const component of release.components) if (component.name !== "runtime")
+        lay(io, temp, component.name, { component: component.name, target: ctx.triple }, await from.layer(component));
+      await layRuntime(io, temp, from, found);
+      for (const group of groups) lay(io, temp, group, { component: group, target: ctx.triple }, await llvmMembers(io, release.llvm, ctx.triple, group, llvm));
+      if (!io.exists(join(temp, "bin/lith" + exe))) throw Error("Incomplete toolchain " + v + " for " + ctx.triple);
+      io.write(join(temp, RELEASE_FILE), text);
+      replace(io, temp, prefix);
+    } finally { io.remove(temp); }
   }
-  function activate(prefix: string): void {
-    // What the PATH finds is the launcher, which chooses a version at each start, not the compiler of this one
-    const entry = join(home, "bin/lith" + exe), launcher = join(prefix, "bin/lith-dispatch" + exe);
-    if (!io.exists(entry)) {
-      if (!io.exists(launcher)) throw Error("Toolchain " + requested + " has no launcher " + launcher);
-      publish(entry, io.read(launcher), true);
-    }
-    config.defaultToolchain = requested;
-    write(file, config);
-  }
-  if (op === "use" && io.exists(join(installed, "bin/lith" + exe)) && health(io, installed, requested).ok) {
-    activate(installed);
-    return { version: requested, path: installed };
-  }
-  const registry = ctx.env("LITH_REGISTRY");
-  const remote = registry ? { kind: "oci", url: registry } : config.source;
-  const layers = await source(io, remote, requested, target, bundle);
-  const metadata = layers.find(l => l.role === "target-manifest");
-  if (!metadata) throw Error("Missing target manifest for " + target);
-  const base = "lib/lith/" + target + "/";
-  const files = metadata.path ? new Map<string, Uint8Array>() : unpack(await metadata.read());
-  if (metadata.path) {
-    for (const layer of layers.filter(l => l.role === "target-manifest")) {
-      // OCI layer paths are a release-format field: confine metadata to lib/lith/<target>/
-      if (!layer.path?.startsWith(base) || files.has(layer.path.slice(base.length))) throw Error("Invalid target metadata"); // detour-ok: path containment of a release layer
-      files.set(layer.path.slice(base.length), await layer.read()); // detour-ok: path containment of a release layer
+  if (target !== ctx.triple && !(there?.ok && there.targets.includes(target))) await layRuntime(io, prefix, from, await from.release(v, target));
+  if (all) {
+    const { runtime } = decodePacket(read(io, join(prefix, runtimeDir(target) + "release.json"))) as Release;
+    for (const key of Object.keys(runtime.shards)) {
+      const { path, layer } = runtime.shards[key]!;
+      if (layer !== undefined && !io.exists(join(prefix, runtimeDir(target) + path))) await layShard(io, prefix, from, runtime, key);
     }
   }
-  const manifest = files.get("manifest.json");
-  const summary = files.get("abi-manifest.json");
-  if (!manifest || !summary) throw Error("Missing manifest metadata");
-  const decoder = new TextDecoder();
-  const text = decoder.decode(manifest);
-  const abi = decoder.decode(summary);
-  const v = segment((decodePacket(text) as Manifest).lithVersion);
-  if (!bundle && v !== requested) throw Error("Unexpected toolchain version");
-  const prefix = join(root, v);
-  const dir = join(prefix, "lib/lith", target);
-  const { shards, flavors } = inventory(dir, target, text, abi);
-  const all = a.has("--all") || bundle;
-  const required = all || op === "use" ? [] : [...await ctx.runtimeNeeds(target, text, abi, path => files.get(path))];
-  const keys = all ? Object.keys(shards) : selectSlots(shards, flavors, [], "plain", required);
-  for (const key of keys) {
-    const d = shards[key]!;
-    if (d.path !== "shards/" + segment(key) + ".a" || !/^[a-f0-9]{64}$/.test(d.sha256)) throw Error("Invalid shard descriptor");
-    const path = join(dir, d.path);
-    if (valid(io, path, d)) continue;
-    const cas = join(home, "cas/sha256", d.sha256.slice(0, 2), d.sha256);
-    const layer = layers.find(l => l.role === "target-shard" && l.shard === key);
-    const bytes = valid(io, cas, d) ? io.read(cas) : await layer?.read();
-    if (!bytes || io.digest(bytes) !== d.sha256 || bytes.length !== d.size) throw Error("Missing or corrupt shard " + key);
-    publish(path, bytes, false, d.sha256);
+  if (op === "use") {
+    // The one on the PATH is the default version; it runs another when a project asks for it (host-native/src/dispatch.ts)
+    const name = "lith" + exe, entry = join(home, "bin", name), temp = io.temp(entry);
+    io.mkdir(join(home, "bin"));
+    if (!io.link("../toolchains/" + v + "/bin/" + name, temp)) io.write(temp, io.read(join(prefix, "bin", name)), 0o755);
+    replace(io, temp, entry);
+    config.defaultToolchain = v;
+    io.write(file, json(config));
   }
-  for (const layer of layers.filter(l => l.role === "target-allocator")) {
-    if (layer.path !== base + "lithalloc.o") throw Error("Invalid allocator path");
-    publish(join(prefix, layer.path), await layer.read());
-  }
-  // Only a complete installation has the inspected shards, and they are of no use without it
-  if (all && flavors.inspect.add.length) {
-    const layer = layers.find(l => l.role === "target-inspect-std");
-    if (layer?.path !== base + INSPECT_STD + ".tar") throw Error("Missing " + INSPECT_STD + " for " + target);
-    const members = unpack(await layer.read());
-    const last = members.get(INSPECT_STD_LAST);
-    if (!last) throw Error("Missing " + INSPECT_STD + "/" + INSPECT_STD_LAST);
-    members.delete(INSPECT_STD_LAST);
-    for (const [name, bytes] of members) publish(join(dir, INSPECT_STD, name), bytes);
-    publish(join(dir, INSPECT_STD, INSPECT_STD_LAST), last);
-  }
-  for (const layer of layers.filter(l => HOST_ROLES.has(l.role))) {
-    if (layer.path) {
-      if (!/^(bin|lib|share)\//.test(layer.path) || layer.path.startsWith(base)) throw Error("Invalid host path " + layer.path); // detour-ok: path containment of a release layer
-      publish(join(prefix, layer.path), await layer.read(), layer.executable);
-      continue;
-    }
-    for (const [name, { data, executable }] of unpackMembers(await layer.read())) {
-      if (!/^(bin|lib|share)\//.test(name) || name.startsWith("lib/lith/" + target + "/")) throw Error("Invalid host path " + name); // detour-ok: path containment of a tar member
-      publish(join(prefix, name), data, executable);
-    }
-  }
-  io.mkdir(dir);
-  for (const table of NAPI_TABLES) {
-    const path = "exports/" + table;
-    const bytes = files.get(path);
-    if (bytes) publish(join(dir, path), bytes);
-  }
-  io.write(join(dir, "abi-manifest.json"), summary);
-  const licenses = files.get("licenses.json");
-  if (licenses) io.write(join(dir, "licenses.json"), licenses);
-  // Every shard's symbol index ships with the metadata: the link closure resolves over all of them.
-  for (const key of Object.keys(shards)) {
-    const d = shards[key]!;
-    const symbols = files.get(d.symbols);
-    if (!symbols || d.symbols !== "shards/" + key + ".symbols.bin" || io.digest(symbols) !== d.symbolsSha256)
-      throw Error("Missing or corrupt symbol index " + d.symbols);
-    io.mkdir(join(dir, "shards"));
-    io.write(join(dir, d.symbols), symbols);
-  }
-  io.write(join(dir, "manifest.json"), manifest);
-  if (op === "use") activate(prefix);
-  return { version: v, target, prefix, shards: keys };
+  return { version: v, target, prefix };
 }

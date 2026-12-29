@@ -20,6 +20,7 @@ export const USAGE = `Usage:
   lith toolchain prepare | use | pin | import | list | verify
   lith cache status | gc | clean
   lith doctor                                          check the toolchain, linker and cache
+  lith --version | version                            the version of this lith and its target
   lith run [entry.ts] [options] [-- <program args>…]  build into a temporary directory, run, and return the program's exit code
   lith init [directory] [--template <name>]           project skeleton and VS Code debug configuration
   lith bindgen ir <declarations.json> --roots <name,…> [-o <directory>]   project the reachable closure of native declarations into .gen.ts (lith bindgen --help)

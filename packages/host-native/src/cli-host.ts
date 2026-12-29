@@ -61,10 +61,11 @@ function nativeWatchChanges(target: string | readonly string[]): WatchChanges {
   }, target, 4);
 }
 
-export function createNativeCliHost(): NativeCliHost {
+/** `complete`: whether the command needs the standard library of the prefix. */
+export function createNativeCliHost(complete = true): NativeCliHost {
   const base = createNativeDriverHost((tool, result) => live.tool(tool, result));
   const pool = createNativeWorkerHost();
-  const prefix = locatePrefix();
+  const prefix = locatePrefix(complete);
   const cache = new NativeCacheInputs(prefix);
   const out = stdout().getWriter();
   const errStream = stderr();

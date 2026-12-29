@@ -1,0 +1,112 @@
+// The plan of the continuous integration: which jobs a pull request gets, and what decides that a component is built again.
+import assert from "node:assert/strict";
+import { execFile, execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { test } from "node:test";
+import { promisify } from "node:util";
+import { componentInputs } from "../build/component-inputs.mjs";
+import { matrixOf } from "../ci/plan.mjs";
+import { stale } from "../ci/prune.mjs";
+import { suiteById } from "../gates/catalogue.mjs";
+
+const step = (ids, run = true) => ({ ids, run });
+
+test("a sharded suite has a job for each shard, the other steps of an area share one, and what cannot run is named", () => {
+  const { jobs, notRun } = matrixOf([step(["check/tsc"]), step(["build/lith"]), step(["compiler/checker-module"]), step(["compiler/ir-spine"]),
+    step(["compiler/e2e", "std/node", "packages/platform"]), step(["rust/rt"], false)]);
+  const e2e = suiteById("compiler/e2e").shards;
+  assert.deepEqual(jobs.map(job => job.name), [...Array.from({ length: e2e }, (_, i) => `compiler/e2e ${i + 1}/${e2e}`), "std/node", "compiler"]);
+  assert.equal(jobs.at(-1).ids, "compiler/checker-module compiler/ir-spine");
+  assert.deepEqual(notRun, ["packages/platform: no emulator here"]);
+});
+
+test("only the jobs with a suite that needs Lean install it", () => {
+  const { jobs } = matrixOf([step(["lean/proofs"]), step(["rust/rt"])]);
+  assert.deepEqual(jobs.map(job => [job.name, job.lean]), [["lean", true], ["rust", false]]);
+});
+
+test("the components have a hash each, and the two differ", () => {
+  const inputs = componentInputs(new URL("../..", import.meta.url).pathname);
+  assert.match(inputs.runtime, /^[0-9a-f]{64}$/);
+  assert.match(inputs.lith, /^[0-9a-f]{64}$/);
+  assert.notEqual(inputs.runtime, inputs.lith);
+});
+
+const ROOT = resolve(import.meta.dirname, "../..");
+
+/** A registry that keeps what is pushed. It gives a token for any password. */
+async function registry(t) {
+  const blobs = new Map(), manifests = new Map(), digest = bytes => "sha256:" + createHash("sha256").update(bytes).digest("hex");
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url, "http://registry"), body = Buffer.concat(await request.toArray()), name = url.pathname.split("/").at(-1);
+    const answer = (status, content, headers = {}) => response.writeHead(status, headers).end(content);
+    if (url.pathname === "/token") return answer(200, JSON.stringify({ token: "t" }));
+    if (url.pathname.endsWith("/blobs/uploads/")) return answer(202, "", { location: "/v2/o/r/blobs/uploads/1" });
+    if (request.method === "PUT" && url.searchParams.has("digest")) {
+      if (digest(body) !== url.searchParams.get("digest")) return answer(400);
+      blobs.set(url.searchParams.get("digest"), body);
+      return answer(201);
+    }
+    if (request.method === "PUT") {
+      manifests.set(name, body).set(digest(body), body);
+      return answer(201);
+    }
+    const found = (url.pathname.includes("/manifests/") ? manifests : blobs).get(name);
+    return found ? answer(200, request.method === "HEAD" ? "" : found) : answer(404);
+  });
+  await new Promise(done => server.listen(0, "127.0.0.1", done));
+  t.after(() => server.close());
+  return { url: `http://127.0.0.1:${server.address().port}/v2/o/r`, blobs, manifests };
+}
+
+test("a release that is pushed is what a plan starts from, and equal inputs are not built again", async t => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), "ci-plan-"));
+  const layout = join(temp.path, "layout"), head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
+  mkdirSync(join(layout, "blobs/sha256"), { recursive: true });
+  const put = (mediaType, value) => {
+    const bytes = Buffer.from(JSON.stringify(value)), sha = createHash("sha256").update(bytes).digest("hex");
+    writeFileSync(join(layout, "blobs/sha256", sha), bytes);
+    return { mediaType, digest: "sha256:" + sha, size: bytes.length };
+  };
+  const config = put("application/json", { inputs: { ...componentInputs(ROOT), lith: "other" } });
+  const manifest = put("application/vnd.oci.image.manifest.v1+json", { schemaVersion: 2, mediaType: "application/vnd.oci.image.manifest.v1+json", config, layers: [] });
+  writeFileSync(join(layout, "index.json"), JSON.stringify({ schemaVersion: 2, mediaType: "application/vnd.oci.image.index.v1+json",
+    manifests: [{ ...manifest, platform: { os: "linux", architecture: "amd64" } }] }));
+
+  const server = await registry(t), outputs = join(temp.path, "outputs"), summary = join(temp.path, "summary");
+  const env = { ...process.env, LITH_REGISTRY: server.url, GITHUB_ACTOR: "a", GITHUB_TOKEN: "s", GITHUB_OUTPUT: outputs, GITHUB_STEP_SUMMARY: summary };
+  const node = (script, ...args) => promisify(execFile)(process.execPath, [join(ROOT, script), ...args], { cwd: ROOT, env });
+  await node("tools/ci/push.mjs", layout, "main-" + head);
+  assert.equal(server.blobs.size, 1);
+  assert.match((await node("tools/ci/push.mjs", layout, "main-" + head)).stdout, /is already there/);
+  const moved = join(temp.path, "moved");
+  mkdirSync(moved);
+  writeFileSync(join(moved, "index.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(layout, "index.json"), "utf8")), annotations: { other: "index" } }));
+  await assert.rejects(node("tools/ci/push.mjs", moved, "main-" + head), /exists and is sha256:/);
+  assert.equal((await node("tools/ci/plan.mjs", "--previous", head)).stdout, `main-${head}\n`);
+  await node("tools/ci/plan.mjs", head);
+  const said = readFileSync(outputs, "utf8");
+  assert.match(said, new RegExp(`^previous=main-${head}\\nruntime=false\\nlith=true\\n`));
+  assert.match(readFileSync(summary, "utf8"), /builds: lith\./);
+});
+
+test("a whole tier has a job for each suite, and leaves to other platforms what the catalogue does", () => {
+  const steps = [step(["check/tsc"]), step(["build/lith"]), step(["compiler/checker-module", "compiler/ir-spine"]), step(["lean/proofs"]), step(["product/linux-real"])];
+  const { jobs, notRun } = matrixOf(steps, { platform: "macos-arm64", together: false });
+  assert.deepEqual(jobs.map(job => job.name), ["compiler/checker-module", "compiler/ir-spine", "check"]);
+  assert.deepEqual(notRun, ["lean/proofs: not on macos-arm64", "product/linux-real: not on macos-arm64"]);
+});
+
+test("only old builds of main are deleted, and never the newest five", () => {
+  const now = Date.parse("2027-03-01T00:00:00Z"), main = n => "main-" + String(n).repeat(40);
+  const version = (id, days, ...tags) => ({ id, created_at: new Date(now - days * 86_400_000).toISOString(), metadata: { container: { tags } } });
+  const builds = [1, 2, 3, 4, 5, 6, 7].map(n => version(n, n * 20, main(n)));
+  const others = [version(8, 400, "0.1.0"), version(9, 400, main(9), "0.2.0"), version(10, 400)];
+  // 1 to 5 are the newest five, whatever their age
+  assert.deepEqual(stale([...others, ...builds], now).map(v => v.id), [6, 7]);
+  assert.deepEqual(stale(builds.slice(0, 5), now), []);
+});

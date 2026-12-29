@@ -21,7 +21,7 @@ test("a SIGTERM while the first build links ends lith watch and the linker", { t
   writeFileSync(join(home, 'bin/clang'), `#!/bin/sh\ntrap '' TERM INT\nsleep 600 &\necho $$ > ${started}.tmp\nmv ${started}.tmp ${started}\nwait\nsleep 600\n`);
   chmodSync(join(home, 'bin/clang'), 0o755);
   writeFileSync(main, 'setInterval(() => {}, 1000);\n');
-  await using w = spawnWatch(main, watchCache(), [], { env: { LITH_HOME: home, TMPDIR: temp } });
+  await using w = spawnWatch(main, watchCache(), [], { env: { LITH_HOME: home, LITH_LLVM: undefined, TMPDIR: temp } });
   const deadline = performance.now() + COLD_START_MS;
   while (!existsSync(started)) {
     assert.ok(performance.now() < deadline && w.child.exitCode === null, w.getStderr());

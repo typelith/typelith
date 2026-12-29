@@ -7,7 +7,8 @@ import { fileSha256 } from './file-hash.mjs';
 import { findLibLlvm } from './libllvm.mjs';
 import { publishFileSync, publishedFileExists, tempPathFor } from './atomic-file.mjs';
 
-export function remoteShim(env, cache) {
+/** `flags`: how to link against another system than this one. */
+export function remoteShim(env, cache, flags = []) {
   const win = process.platform === 'win32';
   const name = process.platform === 'darwin' ? 'liblith_orc_remote.dylib' : win ? 'lith_orc_remote.dll' : 'liblith_orc_remote.so';
   if (env.LITH_HOME) return resolve(env.LITH_HOME, 'lib', name);
@@ -17,7 +18,7 @@ export function remoteShim(env, cache) {
   const include = env.LITH_LLVM_INCLUDE ?? join(dirname(bin), 'include');
   const clang = join(bin, win ? 'clang++.exe' : 'clang++');
   // An upgrade in place keeps every path, so the key holds what the paths name.
-  const key = createHash('sha256').update(JSON.stringify([fileSha256(src), llvm, fileSha256(llvm), clang, fileSha256(clang), include])).digest('hex');
+  const key = createHash('sha256').update(JSON.stringify([fileSha256(src), llvm, fileSha256(llvm), clang, fileSha256(clang), include, flags])).digest('hex');
   const dir = join(cache, 'llvm-remote', key);
   const output = resolve(dir, name);
   if (publishedFileExists(output)) return output;
@@ -36,7 +37,9 @@ export function remoteShim(env, cache) {
       // The releases of llvm.org have no RTTI (Homebrew's have): a shim with RTTI would then miss the typeinfo of LLVM's classes.
       const config = join(bin, 'llvm-config');
       const rtti = !existsSync(config) || execFileSync(config, ['--has-rtti'], { encoding: 'utf8' }).trim() !== 'NO';
-      execFileSync(clang, ['-std=c++17', '-shared', '-fPIC', '-fvisibility=hidden', ...(rtti ? [] : ['-fno-rtti']), `-I${include}`, src, llvm, '-o', tmp]);
+      // Without it the library is named after the temporary file
+      const named = process.platform === 'darwin' ? ['-Wl,-install_name,@rpath/' + name] : [];
+      execFileSync(clang, [...flags, ...named, '-std=c++17', '-shared', '-fPIC', '-fvisibility=hidden', ...(rtti ? [] : ['-fno-rtti']), `-I${include}`, src, llvm, '-o', tmp]);
     }
     publishFileSync(tmp, output);
   } finally {

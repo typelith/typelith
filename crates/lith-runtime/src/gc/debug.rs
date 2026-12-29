@@ -268,7 +268,7 @@ pub fn report(message: &str) {
     let _ = io::write_console(2, message.as_bytes());
 }
 /// Formats and writes to stderr without allocating: `std::format!` would link `std::fmt::format_inner` of the precompiled sysroot (panic=unwind),
-/// whose landing pads need `_Unwind_Resume`, making every program depend on libgcc_s.
+/// whose landing pads need `_Unwind_Resume`, bringing the unwinder into every program.
 /// Accumulates a line in a stack buffer and writes once when it is full or at the end.
 pub fn report_fmt(args: core::fmt::Arguments) {
     struct Line {

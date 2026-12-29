@@ -22,7 +22,7 @@ test("driver children inherit the supplied environment", async () => {
 test("Node and Native hosts share identical libLLVM candidate priority order", async t => {
   const { libLlvmNames } = await import("../../packages/compiler/src/driver/project/host-support.ts");
   assert.deepEqual(libLlvmNames("linux"), ["libLLVM-23.so", "libLLVM.so.23.1", "libLLVM.so"]);
-  assert.deepEqual(libLlvmNames("darwin"), ["libLLVM.dylib"]);
+  assert.deepEqual(libLlvmNames("darwin"), ["libLLVM.dylib", "libLLVM.23.1.dylib"]);
   assert.deepEqual(libLlvmNames("win32"), ["LLVM-C.dll"]);
 
   if (process.platform !== "darwin" && process.platform !== "win32") {

@@ -250,6 +250,12 @@ export function resolveToolchain(
   return resolveLinker(host, over, resolveCodegen(host, llvmTriple, over, manifest));
 }
 
+/** The clang of the LLVM that LITH_LLVM names, which wins over the one of the prefix. */
+export function llvmClang(host: Pick<DriverHost, "env" | "join" | "platform">): string | undefined {
+  const bin = host.env("LITH_LLVM");
+  return bin ? host.join(bin, host.platform === "win32" ? "clang.exe" : "clang") : undefined;
+}
+
 export function resolveLinker(host: DriverHost, over: ToolchainOverrides, codegen: CodegenToolchain): Toolchain {
   const home = prefixOf(host, over);
   const rt = over.mobile?.rust ?? rustTriple(host.platform, host.arch);
@@ -268,7 +274,7 @@ export function resolveLinker(host: DriverHost, over: ToolchainOverrides, codege
     ...codegen,
     allocator: pick(host, "lithalloc.o", over.allocator, fromHome("lib", "lith", rt, "lithalloc.o")),
     linkerFlags: cross?.linkerFlags,
-    linker: cross?.linker ?? pick(host, "clang (with lld)", over.linker, fromHome("bin", `clang${exe}`)),
+    linker: cross?.linker ?? pick(host, "clang (with lld)", over.linker, llvmClang(host), fromHome("bin", `clang${exe}`)),
     systemLibs: targetDescription(codegen.triple).systemLibs,
     dsymutil,
   };
@@ -480,13 +486,12 @@ export function selectShards(index: ShardIndex, modules: ReadonlySet<string>): M
   return selected;
 }
 
-/** What the link closure reads: the shard symbol indexes, on disk or still in fetched toolchain metadata. */
+/** What the link closure reads: the shard symbol indexes. */
 export type SymbolSource = Pick<DriverHost, "join" | "exists" | "readFile">;
 
 const symbolIndexes = new Map<string, SymbolIndex>();
-function shardFix(index: ShardIndex, file: string, archive = false): string {
-  return index.rebuild ? file + ". " + index.rebuild
-    : "run `lith toolchain prepare" + (archive && index.flavor === "inspect" ? " --all`" : "`");
+function shardFix(index: ShardIndex, file: string): string {
+  return index.rebuild ? file + ". " + index.rebuild : "run `lith toolchain prepare`";
 }
 
 function shardSymbols(host: SymbolSource, index: ShardIndex, slot: string): SymbolIndex {
@@ -567,7 +572,7 @@ export function shardFiles(host: DriverHost, index: ShardIndex, selected: Readon
   for (const [slot, reason] of selected) {
     const file = host.join(index.dir, index.slots.get(slot)!.path);
     if (!host.exists(file)) throw new Error("error[LITH-TC-002]: missing prebuilt runtime shard '" + slot +
-      "' for target '" + index.target + "'\n  required by: " + (describe ? describe(reason) : reason) + "\n  fix: " + shardFix(index, file, true));
+      "' for target '" + index.target + "'\n  required by: " + (describe ? describe(reason) : reason) + "\n  fix: " + shardFix(index, file));
     if (slot === "core") files.unshift(file);
     else files.push(file);
   }

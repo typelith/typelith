@@ -8,6 +8,7 @@ import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSy
 import { execFileSync } from 'node:child_process';
 import * as ts from '../lib/typescript.mjs';
 import { nodePlan, cargoPlan, discoverCargo, exactlyOnce, selectedTests, testDiscovery, tracked } from '../gates/test-files.mjs';
+import { suiteById } from '../gates/catalogue.mjs';
 import { analyzeImpact, needsLapisDist, nodeFileInScope } from '../gates/scope.mjs';
 import { byHand, checkStrayTests, strayTests } from '../gates/stray-tests.mjs';
 import { detourAlarms, readChanges } from '../check-detour-diff.mjs';
@@ -145,7 +146,10 @@ test('light discovery checks scripts without Cargo and heavy discovery checks Ca
   const [, script] = /run\("linux-real", "bash", \["([^"]+)"\]/.exec(gates);
   assert.ok(!Object.values(byHand).flat().includes(script));
   assert.match(gates, /!existsSync\(environment\)\) return \{ ok: false, notRun: true,/, 'missing linux-real prerequisites must exit 2');
-  assert.match(gates.slice(gates.indexOf('const lightGates = ['), gates.indexOf('\n];', gates.indexOf('const lightGates = ['))), /named\("test-discovery", \(\) => testDiscovery\(root\)\)/);
+  // test-discovery is a light row of the catalogue, the light gates are those rows, and its step calls testDiscovery
+  assert.equal(suiteById('check/test-discovery').light, true);
+  assert.match(gates, /const lightGates = SUITES\.filter\(row => row\.light\)\.map\(row => gateOf\(row, LIGHT\[row\.step\]\)\);/);
+  assert.match(gates.slice(gates.indexOf('const LIGHT = {'), gates.indexOf('\n};', gates.indexOf('const LIGHT = {'))), /"test-discovery": \(\) => testDiscovery\(root\),/);
 });
 
 test('the repository boundary check resolves inherited aliases, symlink targets and package dependencies', () => {

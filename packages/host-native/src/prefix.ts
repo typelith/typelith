@@ -9,7 +9,8 @@
 //   <prefix>/lib/lith/compiler/{src,package.json} the compiler sources a MacroWorker program imports
 //   <prefix>/lib/lith/llvm/                  @typelith/llvm, the toolchain's LLVM package (the only lith:internal:jit importers)
 //   <prefix>/lib/lith/<rust triple>/liblith.a, lithalloc.o
-//   <prefix>/lib/libLLVM{-23.so,.so.23.1,.dylib,…} unless LITH_LIBLLVM names the library (missing LITH_LIBLLVM throws)
+//   <prefix>/lib/libLLVM{-23.so,.so.23.1,.dylib,…} unless LITH_LIBLLVM names the library (missing LITH_LIBLLVM throws) or
+//                                        LITH_LLVM the bin directory of an LLVM, whose ../lib is looked in
 
 import { libLlvmNames } from "../../compiler/src/driver/project/host-support.ts";
 import { existsSync, realpathSync } from "lith:fs";
@@ -25,12 +26,18 @@ export interface NativePrefix {
   readonly llvmRoot: string;
 }
 
-/** The prefix (LITH_HOME or the executable's), or an Error saying what was looked at. */
-export function locatePrefix(): NativePrefix {
+/** LITH_HOME, else the directory above that of the executable. */
+export function prefixRoot(): string {
   const home = env["LITH_HOME"];
-  const root = home !== undefined && home !== "" ? resolve(home) : dirname(dirname(realpathSync(execPath)));
+  return home !== undefined && home !== "" ? resolve(home) : dirname(dirname(realpathSync(execPath)));
+}
+
+/** The prefix (prefixRoot), or an Error saying what was looked at. `complete`: false for a command that compiles nothing:
+ * `lith toolchain` also runs from a lith alone (install.sh), and repairs a prefix that lost its library. */
+export function locatePrefix(complete: boolean): NativePrefix {
+  const home = env["LITH_HOME"], root = prefixRoot();
   const std = join(root, "lib", "lith", "std");
-  if (!existsSync(std)) {
+  if (complete && !existsSync(std)) {
     const from = home !== undefined && home !== "" ? "LITH_HOME" : `the executable ${execPath}`;
     throw new Error(`no lith toolchain prefix at ${root} (from ${from}): ${std} is missing`);
   }
@@ -43,7 +50,7 @@ export function locatePrefix(): NativePrefix {
 
 const LLVM_NAMES: readonly string[] = libLlvmNames(platform);
 
-/** libLLVM 23: explicit LITH_LIBLLVM (throws immediately if absent), else <prefix>/lib/<libLlvmNames>; throws saying what was looked at. */
+/** libLLVM 23: explicit LITH_LIBLLVM (throws immediately if absent), else beside LITH_LLVM, else <prefix>/lib/<libLlvmNames>; throws saying what was looked at. */
 export function locateLibLlvm(prefix: NativePrefix): string {
   const given = env["LITH_LIBLLVM"];
   if (given !== undefined && given !== "") {
@@ -51,9 +58,10 @@ export function locateLibLlvm(prefix: NativePrefix): string {
     if (existsSync(resolved)) return resolved;
     throw new Error(`LITH_LIBLLVM=${given} does not exist`);
   }
+  const bin = env["LITH_LLVM"];
   const tried: string[] = [];
-  for (const name of LLVM_NAMES) {
-    const p = join(prefix.root, "lib", name);
+  for (const dir of [...bin ? [join(bin, "..", "lib")] : [], join(prefix.root, "lib")]) for (const name of LLVM_NAMES) {
+    const p = join(dir, name);
     if (existsSync(p)) return p;
     tried.push(p);
   }

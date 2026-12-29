@@ -1,0 +1,409 @@
+{
+ "version": "23.1.5",
+ "files": [
+  {
+   "platform": "linux/amd64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-64/clang-23-23.1.5-default_h782a7a8_0.conda",
+   "sha256": "d4de12ea40ed238876c08fbc8b3dc30e6b929c198fc277d00736171cce12a5e9",
+   "size": 974016,
+   "group": "llvm",
+   "take": {
+    "bin/clang-23": "bin/clang",
+    "lib/clang/23/include/": "lib/clang/23/include/"
+   }
+  },
+  {
+   "platform": "linux/amd64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-64/libclang-cpp23.1-23.1.5-default_h0acdd01_0.conda",
+   "sha256": "0c506f0e598c90e6fe374188e6e102a1346dcbf2b43d25e3db3e3975700d8a5d",
+   "size": 25353495,
+   "group": "llvm",
+   "take": {
+    "lib/libclang-cpp.so.23.1": "lib/libclang-cpp.so.23.1"
+   }
+  },
+  {
+   "platform": "linux/amd64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-64/lld-23.1.5-h5985d43_0.conda",
+   "sha256": "df07723f26da54376e1be7e8c186b0937c00ba160b1b251d8fdfa37b3255e276",
+   "size": 12198761,
+   "group": "llvm",
+   "take": {
+    "bin/lld": "bin/ld.lld"
+   }
+  },
+  {
+   "platform": "linux/amd64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-64/libllvm23-23.1.5-h474f4eb_0.conda",
+   "sha256": "9ab8b037a54db1abeb20f9a5e82e90a22f8a4b27094b599c04846ab58ed9a654",
+   "size": 45069292,
+   "group": "llvm",
+   "take": {
+    "lib/libLLVM.so.23.1": "lib/libLLVM.so.23.1"
+   }
+  },
+  {
+   "platform": "linux/amd64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-64/libzlib-1.3.2-hc0fcb76_4.conda",
+   "sha256": "0b0ff174da9faea7d76cbb844cc6bc566a1bb2ab7a03d1d4d2959ea984d247c3",
+   "size": 64244,
+   "group": "llvm",
+   "take": {
+    "lib/libz.so.1": "lib/libz.so.1"
+   }
+  },
+  {
+   "platform": "linux/amd64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda",
+   "sha256": "47d682b9f6d6ec9eb1a6e6c3e75ea6273e899e78fb7fc59f81d39745009fbc60",
+   "size": 601301,
+   "group": "llvm",
+   "take": {
+    "lib/libzstd.so.1": "lib/libzstd.so.1"
+   }
+  },
+  {
+   "platform": "linux/amd64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-64/libxml2-16-2.15.4-hbdfff7e_2.conda",
+   "sha256": "0dbba1ec4b3fb306f20fd976dbefa2112ba5b36bbcebe720abecb03c1c9d1701",
+   "size": 566482,
+   "group": "llvm",
+   "take": {
+    "lib/libxml2.so.16": "lib/libxml2.so.16"
+   }
+  },
+  {
+   "platform": "linux/amd64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-64/libiconv-1.18-h0cb94f2_3.conda",
+   "sha256": "f943117edb9cd4d9c61cc972eee5a34291dc55ea7a6e9e38da104995841cbcb6",
+   "size": 789471,
+   "group": "llvm",
+   "take": {
+    "lib/libiconv.so.2": "lib/libiconv.so.2"
+   }
+  },
+  {
+   "platform": "linux/amd64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-64/libgcc-16.2.0-ha9f2e26_10.conda",
+   "sha256": "33ebbb8512f7df4586553b20f8b3639cb7c317eff04f77157a24d5c5d9b7f108",
+   "size": 1060938,
+   "group": "llvm",
+   "take": {
+    "lib/libgcc_s.so.1": "lib/libgcc_s.so.1"
+   }
+  },
+  {
+   "platform": "linux/amd64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-64/libstdcxx-16.2.0-h934c35e_10.conda",
+   "sha256": "e1f2d7ab4cbb175629a609b0386d20db4ef0b7da3dcf2775c130fd0a994ddb44",
+   "size": 6621112,
+   "group": "llvm",
+   "take": {
+    "lib/libstdc++.so.6": "lib/libstdc++.so.6"
+   }
+  },
+  {
+   "platform": "linux/amd64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-64/clang-23-23.1.5-default_h782a7a8_0.conda",
+   "sha256": "d4de12ea40ed238876c08fbc8b3dc30e6b929c198fc277d00736171cce12a5e9",
+   "size": 974016,
+   "group": "llvm-dev",
+   "take": {
+    "bin/clang-23": "bin/clang++"
+   }
+  },
+  {
+   "platform": "linux/amd64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-64/llvm-tools-23-23.1.5-h7399f5f_0.conda",
+   "sha256": "5d27f4f1141b721a13fbbcb1adc7c2b4dfcb2a52acd925f8eaabf5144cd94321",
+   "size": 25447919,
+   "group": "llvm-dev",
+   "take": {
+    "bin/llvm-ar-23": "bin/llvm-ar",
+    "bin/llvm-dis-23": "bin/llvm-dis",
+    "bin/llvm-nm-23": "bin/llvm-nm",
+    "bin/llvm-objcopy-23": "bin/llvm-objcopy",
+    "bin/llvm-objdump-23": "bin/llvm-objdump",
+    "bin/llvm-ranlib-23": "bin/llvm-ranlib",
+    "bin/llvm-readelf-23": "bin/llvm-readelf"
+   }
+  },
+  {
+   "platform": "linux/amd64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-64/llvmdev-23.1.5-h7399f5f_0.conda",
+   "sha256": "bc95a56744f5fc6fb64efc9b0e218afe811c713de91e1f09d88751073ebcf8c9",
+   "size": 63531380,
+   "group": "llvm-dev",
+   "take": {
+    "include/llvm/": "include/llvm/",
+    "include/llvm-c/": "include/llvm-c/"
+   }
+  },
+  {
+   "platform": "linux/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-aarch64/clang-23-23.1.5-default_h8d1ab40_0.conda",
+   "sha256": "f10180d5e9771a126d05978979d649aa8cbe10934210da1f037f0b291b534863",
+   "size": 973736,
+   "group": "llvm",
+   "take": {
+    "bin/clang-23": "bin/clang",
+    "lib/clang/23/include/": "lib/clang/23/include/"
+   }
+  },
+  {
+   "platform": "linux/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-aarch64/libclang-cpp23.1-23.1.5-default_h01b09c7_0.conda",
+   "sha256": "fb71debcfd125fb514bc12bce982af7c1ff32dd558af30b5c5a16446cb8b7da5",
+   "size": 25745451,
+   "group": "llvm",
+   "take": {
+    "lib/libclang-cpp.so.23.1": "lib/libclang-cpp.so.23.1"
+   }
+  },
+  {
+   "platform": "linux/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-aarch64/lld-23.1.5-h260d519_0.conda",
+   "sha256": "65d0cc4fb8dbe78a7adff04e06816384e5bce576acd97399c5f87626a689b3df",
+   "size": 12504975,
+   "group": "llvm",
+   "take": {
+    "bin/lld": "bin/ld.lld"
+   }
+  },
+  {
+   "platform": "linux/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-aarch64/libllvm23-23.1.5-h680871c_0.conda",
+   "sha256": "fc290d5795cd007a36dd92963fd96f6ae4e88b64873bf20b396b851ca942d994",
+   "size": 45808823,
+   "group": "llvm",
+   "take": {
+    "lib/libLLVM.so.23.1": "lib/libLLVM.so.23.1"
+   }
+  },
+  {
+   "platform": "linux/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-aarch64/libzlib-1.3.2-hef77f89_4.conda",
+   "sha256": "faeb5886b73b781af423464b431bdcf30aa2c59cda04f9861a7c404b5d1769bf",
+   "size": 71996,
+   "group": "llvm",
+   "take": {
+    "lib/libz.so.1": "lib/libz.so.1"
+   }
+  },
+  {
+   "platform": "linux/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-aarch64/zstd-1.5.7-h9d15635_7.conda",
+   "sha256": "427fd14bcb3b8659796fecc682716617409350fb5a98e5b7b47558a10d1a2fc7",
+   "size": 615477,
+   "group": "llvm",
+   "take": {
+    "lib/libzstd.so.1": "lib/libzstd.so.1"
+   }
+  },
+  {
+   "platform": "linux/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-aarch64/libxml2-16-2.15.4-h183574b_2.conda",
+   "sha256": "a4a88f5b1e464490be411003b6c4deb9d58e0def702fccd32843ea72ab64d4a6",
+   "size": 627204,
+   "group": "llvm",
+   "take": {
+    "lib/libxml2.so.16": "lib/libxml2.so.16"
+   }
+  },
+  {
+   "platform": "linux/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-aarch64/libiconv-1.18-h1ea5142_3.conda",
+   "sha256": "d22c666eb887afd2119aac2110e23a0e817e9391bda99293421f7c46dab1564c",
+   "size": 785924,
+   "group": "llvm",
+   "take": {
+    "lib/libiconv.so.2": "lib/libiconv.so.2"
+   }
+  },
+  {
+   "platform": "linux/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-aarch64/libgcc-16.2.0-h205dda4_10.conda",
+   "sha256": "38a4745c743e4bb6b3bf2aaa8f9945674326389199f51c15d1ee870ea9efc1a3",
+   "size": 632304,
+   "group": "llvm",
+   "take": {
+    "lib/libgcc_s.so.1": "lib/libgcc_s.so.1"
+   }
+  },
+  {
+   "platform": "linux/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-aarch64/libstdcxx-16.2.0-hef695bb_10.conda",
+   "sha256": "de463baacd0049a0f18818cddd40d3cedf5c2f979289284c5d67a87e7b3abbde",
+   "size": 6247320,
+   "group": "llvm",
+   "take": {
+    "lib/libstdc++.so.6": "lib/libstdc++.so.6"
+   }
+  },
+  {
+   "platform": "linux/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-aarch64/clang-23-23.1.5-default_h8d1ab40_0.conda",
+   "sha256": "f10180d5e9771a126d05978979d649aa8cbe10934210da1f037f0b291b534863",
+   "size": 973736,
+   "group": "llvm-dev",
+   "take": {
+    "bin/clang-23": "bin/clang++"
+   }
+  },
+  {
+   "platform": "linux/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-aarch64/llvm-tools-23-23.1.5-h2c72a67_0.conda",
+   "sha256": "c8dd7e656905ca252e886ddd6df30ab0b59da86ba6669778a76c8ce59b8d4cde",
+   "size": 25916243,
+   "group": "llvm-dev",
+   "take": {
+    "bin/llvm-ar-23": "bin/llvm-ar",
+    "bin/llvm-dis-23": "bin/llvm-dis",
+    "bin/llvm-nm-23": "bin/llvm-nm",
+    "bin/llvm-objcopy-23": "bin/llvm-objcopy",
+    "bin/llvm-objdump-23": "bin/llvm-objdump",
+    "bin/llvm-ranlib-23": "bin/llvm-ranlib",
+    "bin/llvm-readelf-23": "bin/llvm-readelf"
+   }
+  },
+  {
+   "platform": "linux/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/linux-aarch64/llvmdev-23.1.5-h2c72a67_0.conda",
+   "sha256": "a719d1e27d365e85b46d2d6a6512fd46641a4cfcc9e005e6f028aee02945cd25",
+   "size": 66305055,
+   "group": "llvm-dev",
+   "take": {
+    "include/llvm/": "include/llvm/",
+    "include/llvm-c/": "include/llvm-c/"
+   }
+  },
+  {
+   "platform": "darwin/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/osx-arm64/clang-23-23.1.5-default_hf8b46ca_0.conda",
+   "sha256": "93742f3383edf1f7dc379871df9d5c8337d4c6d7cd7b2e8418b92ddc234b6bf1",
+   "size": 955200,
+   "group": "llvm",
+   "take": {
+    "bin/clang-23": "bin/clang",
+    "lib/clang/23/include/": "lib/clang/23/include/"
+   }
+  },
+  {
+   "platform": "darwin/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/osx-arm64/libclang-cpp23.1-23.1.5-default_h8bbc02d_0.conda",
+   "sha256": "64fa0320233ace12b0cca4b4353fe4ca18df6231e1918b44a32b70873c308e6b",
+   "size": 16605399,
+   "group": "llvm",
+   "take": {
+    "lib/libclang-cpp.23.1.dylib": "lib/libclang-cpp.23.1.dylib"
+   }
+  },
+  {
+   "platform": "darwin/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/osx-arm64/lld-23.1.5-h98a3de6_0.conda",
+   "sha256": "c6192cb1afbf254ee2d8919d4428d07e23a6449a00167e924d2bbac4334ff58d",
+   "size": 5549016,
+   "group": "llvm",
+   "take": {
+    "bin/lld": "bin/ld64.lld"
+   }
+  },
+  {
+   "platform": "darwin/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/osx-arm64/libllvm23-23.1.5-h759d1ac_0.conda",
+   "sha256": "9288fdfba716a08aa6dca482a180ebf1bcf1cd1573d479b92e39d6c7cf97b412",
+   "size": 31570443,
+   "group": "llvm",
+   "take": {
+    "lib/libLLVM.23.1.dylib": "lib/libLLVM.23.1.dylib"
+   }
+  },
+  {
+   "platform": "darwin/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/osx-arm64/libzlib-1.3.2-hd9a3630_4.conda",
+   "sha256": "0e4f1c06ab6a229b88e87ae0bb0359303cd6ee0d61e26bdeb93fd63e4c321d6e",
+   "size": 48796,
+   "group": "llvm",
+   "take": {
+    "lib/libz.1.dylib": "lib/libz.1.dylib"
+   }
+  },
+  {
+   "platform": "darwin/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/osx-arm64/zstd-1.5.7-hf451053_7.conda",
+   "sha256": "da867f5092eb0cb746d353694f0098031fd9817a4ce7d5743121209ae0f406ca",
+   "size": 433687,
+   "group": "llvm",
+   "take": {
+    "lib/libzstd.1.dylib": "lib/libzstd.1.dylib"
+   }
+  },
+  {
+   "platform": "darwin/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/osx-arm64/libxml2-16-2.15.4-h01de95e_2.conda",
+   "sha256": "e218a354fe2f9887d595aa76b0c8a2ce9659a249fbc0d176f7291731526b8e18",
+   "size": 469744,
+   "group": "llvm",
+   "take": {
+    "lib/libxml2.16.dylib": "lib/libxml2.16.dylib"
+   }
+  },
+  {
+   "platform": "darwin/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/osx-arm64/libiconv-1.18-he4c29f2_3.conda",
+   "sha256": "689a14968267f2f97c07112fca5636e7d756036b9aee969911267c20bd3eea1f",
+   "size": 750816,
+   "group": "llvm",
+   "take": {
+    "lib/libiconv.2.dylib": "lib/libiconv.2.dylib"
+   }
+  },
+  {
+   "platform": "darwin/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/osx-arm64/libcxx-23.1.5-hc645fd0_2.conda",
+   "sha256": "a839afbb532798d2cb2c51306506fb4b3aa48e075319513a917bd98d7b6cb0eb",
+   "size": 567079,
+   "group": "llvm",
+   "take": {
+    "lib/libc++.1.dylib": "lib/libc++.1.dylib"
+   }
+  },
+  {
+   "platform": "darwin/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/osx-arm64/clang-23-23.1.5-default_hf8b46ca_0.conda",
+   "sha256": "93742f3383edf1f7dc379871df9d5c8337d4c6d7cd7b2e8418b92ddc234b6bf1",
+   "size": 955200,
+   "group": "llvm-dev",
+   "take": {
+    "bin/clang-23": "bin/clang++"
+   }
+  },
+  {
+   "platform": "darwin/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/osx-arm64/llvm-tools-23-23.1.5-h79441dc_0.conda",
+   "sha256": "e79c2c30133f6187b87534d191f69f6d9a51478c40a63c7605794c790e4599ac",
+   "size": 18500379,
+   "group": "llvm-dev",
+   "take": {
+    "bin/llvm-ar-23": "bin/llvm-ar",
+    "bin/llvm-dis-23": "bin/llvm-dis",
+    "bin/llvm-nm-23": "bin/llvm-nm",
+    "bin/llvm-objcopy-23": "bin/llvm-objcopy",
+    "bin/llvm-objdump-23": "bin/llvm-objdump",
+    "bin/llvm-ranlib-23": "bin/llvm-ranlib",
+    "bin/llvm-readelf-23": "bin/llvm-readelf"
+   }
+  },
+  {
+   "platform": "darwin/arm64",
+   "url": "https://conda.anaconda.org/conda-forge/osx-arm64/llvmdev-23.1.5-h79441dc_0.conda",
+   "sha256": "e97ad3e0a696e2b189127f9ed7dee4f064e70c0c69e375458a5afd0334850148",
+   "size": 48467177,
+   "group": "llvm-dev",
+   "take": {
+    "include/llvm/": "include/llvm/",
+    "include/llvm-c/": "include/llvm-c/"
+   }
+  }
+ ]
+}

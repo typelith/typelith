@@ -12,13 +12,14 @@ import { cacheVersions } from "../cache/keys.ts";
 import { keyedDirs, madeFrom, programKey, programSources, sourceReads, type ProgramGraph, type SourceReads } from "../cache/program.ts";
 import { openTier0 } from "../cache/store.ts";
 import { packageRootKey, posixRelative } from "../../fe/spec/module-keys.ts";
-import { checkArchiveSources, installedIndex, resolveToolchain, rustTriple } from "./prefix.ts";
+import { ensureShards } from "./fetch-shards.ts";
+import { checkArchiveSources, installedIndex, resolveToolchain, rustTriple, selectShards } from "./prefix.ts";
 import { quoteStr } from "../workers/macro-worker-program.ts";
 import { findPluginCommand, type PluginCommand } from "./lith-config.ts";
 import type { CliHost } from "../cli.ts";
 
 /** What `lith <command>` handles itself; every other first word that is not an option is looked up in the dependencies. */
-const BUILTIN_COMMANDS: ReadonlySet<string> = new Set(["inspect", "bench", "doctor", "cache", "toolchain", "explain", "init", "bindgen", "build", "run", "test", "check", "dev", "watch", "help"]);
+const BUILTIN_COMMANDS: ReadonlySet<string> = new Set(["inspect", "bench", "doctor", "cache", "toolchain", "explain", "init", "bindgen", "build", "run", "test", "check", "dev", "watch", "help", "version"]);
 
 /** Deterministic source of the command's main program. */
 export function pluginCommandMainSource(cmd: PluginCommand): string {
@@ -59,6 +60,7 @@ export async function dispatchPluginCommand(
   const selected = index ? { ...overrides, shards: [host.join(index.dir, index.slots.get("core")!.path)] } : overrides;
   // Commands run locally. The host target identifies the cache partition, while
   // the actual build still selects its LLVM triple and versions.obj pins the library.
+  if (index) await ensureShards(host, index, selectShards(index, new Set()));
   const tc = resolveToolchain(host, triple,
     cmd.lib === undefined ? selected : { ...overrides, liblith: cmd.lib });
   const tree = host.treeHash(cmd.packageDir);

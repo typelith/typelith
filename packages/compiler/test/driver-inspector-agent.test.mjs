@@ -422,7 +422,7 @@ test("a command whose request waits for a build hears when the build starts and 
   const states = () => told.splice(0).map(p => p.params.state);
   set(0, "ready");
   gateway.inspect = false;
-  gateway.upgrade = () => {};
+  gateway.upgrade = async () => {};
   request("Debugger.enable");
   request("Lith.getIsolates");
   set(1, "building");
@@ -431,6 +431,7 @@ test("a command whose request waits for a build hears when the build starts and 
   // The breakpoint needs the debug image: the answer comes from the program that replaces this one.
   replies.length = 0;
   request("Debugger.setPauseOnExceptions", { state: "uncaught" });
+  await new Promise(setImmediate); // the upgrade may fetch the inspected runtime
   assert.deepEqual([replies, states()], [[], []]);
   set(2, "building");
   assert.deepEqual(states(), ["building"]);

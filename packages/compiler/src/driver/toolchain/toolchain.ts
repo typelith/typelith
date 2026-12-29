@@ -49,7 +49,8 @@ export function linuxSysroot(host: Pick<DriverHost, "env" | "exists" | "join" | 
 
 export function linuxClang(host: Pick<DriverHost, "env" | "exists" | "join">, prefix: string): string {
   const unwrapped = host.join(prefix, "bin/clang-unwrapped");
-  const clang = host.env("LITH_LINUX_CLANG") || (host.exists(unwrapped) ? unwrapped : host.join(prefix, "bin/clang"));
+  const own = host.join(prefix, "bin/clang"), named = host.env("LITH_LLVM");
+  const clang = host.env("LITH_LINUX_CLANG") || (host.exists(unwrapped) ? unwrapped : named && !host.exists(own) ? host.join(named, "clang") : own);
   if (!host.exists(clang)) throw new Error(`Linux clang not found (${clang}); set LITH_LINUX_CLANG or run node tools/lith-native.mjs prefix`);
   return clang;
 }
@@ -110,3 +111,20 @@ export function targetDescription(triple: string, flavor: ShardFlavor = "plain")
   return { os, platform, arch, simulator, format, systemLibs,
     inspect: flavor === "inspect" };
 }
+
+/** What a program on Linux is linked with that belongs to the system, not to the toolchain: a file of each package, and its names. */
+const SYSTEM_LINK_FILES = [
+  { file: "Scrt1.o", packages: "libc6-dev (Debian, Ubuntu) or glibc-devel (Fedora)" },
+  { file: "libgcc.a", packages: "libgcc-<version>-dev (Debian, Ubuntu) or gcc (Fedora)" },
+];
+
+/** The packages that a link on this Linux lacks; `print`: what clang prints for an argument. */
+export async function missingLinkPackages(print: (arg: string) => Promise<string>): Promise<string[]> {
+  const missing: string[] = [];
+  // clang answers with the name alone when it finds no such file
+  for (const { file, packages } of SYSTEM_LINK_FILES) if ((await print("-print-file-name=" + file)).trim() === file) missing.push(packages);
+  return missing;
+}
+
+export const missingLinkMessage = (missing: readonly string[]): string =>
+  `A program on Linux is linked with the C library's development files, which this system lacks. Install ${missing.join(", and ")}`;

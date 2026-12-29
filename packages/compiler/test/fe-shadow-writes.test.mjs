@@ -293,10 +293,15 @@ test("the native compiler has a finite shadow-write set", async () => {
   const entry = new URL("../../host-native/bin/lith.ts", import.meta.url);
   const llvmRoot = fileURLToPath(new URL("../../llvm", import.meta.url));
   // As the archive of the native compiler declares it (tools/build/checker-archive.mjs)
-  const file = fileURLToPath(new URL("../src/fe/checker/native.gen.d.ts", import.meta.url));
-  const checker = { specifier: "lith:native:checker", ownerPackage: "@typelith/compiler", file, hash: createHash("sha256").update(readFileSync(file)).digest("hex") };
+  const linked = (specifier, ownerPackage, path) => {
+    const file = fileURLToPath(new URL(path, import.meta.url));
+    return { specifier, ownerPackage, file, hash: createHash("sha256").update(readFileSync(file)).digest("hex") };
+  };
   const out = await compileSource(entry, { stdClosure: true, packageOptions: { llvmRoot } }, {}, undefined,
-    ["esnext", "lith.web", "lith", "lith.ffi"], [checker]);
+    ["esnext", "lith.web", "lith", "lith.ffi"], [
+      linked("lith:native:checker", "@typelith/compiler", "../src/fe/checker/native.gen.d.ts"),
+      linked("lith:native:compiler", "@typelith/host-native", "../../host-native/src/native.gen.d.ts"),
+    ]);
   assert.ok(Array.isArray(out.program.shadowWrites));
 });
 
