@@ -1,0 +1,17 @@
+name: llvm
+description: The LLVM that tools/build/llvm.json pins, in $HOME/llvm; sets LITH_LLVM
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/llvm
+        key: llvm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/build/llvm.json', 'tools/build/llvm-release.mjs') }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: node tools/build/llvm-release.mjs "$HOME/llvm"
+    - shell: bash
+      run: |
+        echo "LITH_LLVM=$HOME/llvm/bin" >> "$GITHUB_ENV"
+        echo "$HOME/llvm/bin" >> "$GITHUB_PATH"

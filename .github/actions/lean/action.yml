@@ -1,0 +1,19 @@
+name: lean
+description: elan 4.5.0, which installs the Lean of formal/lean-toolchain when it is first used
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64) target=x86_64-unknown-linux-gnu sum=797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4 ;;
+          Linux-ARM64) target=aarch64-unknown-linux-gnu sum=bcbd317af7c5b6a14c55cbaa601045f4bd2513ec36ae38cc0764bd894e270695 ;;
+          macOS-ARM64) target=aarch64-apple-darwin sum=168e74a381e01c4d6d322f04dc72ab08fec416cbfb3aaa7805f209231f61acf6 ;;
+          *) echo "no elan for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
+        esac
+        cd "$RUNNER_TEMP"
+        curl -sSfLO "https://github.com/leanprover/elan/releases/download/v4.5.0/elan-$target.tar.gz"
+        echo "$sum  elan-$target.tar.gz" | shasum -a 256 -c
+        tar -xzf "elan-$target.tar.gz"
+        ./elan-init -y --default-toolchain none
+        echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
