@@ -2,7 +2,7 @@
 
 Typelith compiles a strict subset of TypeScript ahead of time to native code. There is no JavaScript engine in the result: a program becomes an executable, a library or an Android package, built through LLVM. Lapis UI is its reactive UI library; the same components run in a native window and in the browser.
 
-> There is no compiled `lith` to download, and the compiler is built by an earlier `lith`: without one you can read the sources but not build them. The packages are not on npm. Interfaces are not stable. [Platforms](docs/platforms/overview.md) says what works where.
+> The packages are not on npm. Interfaces are not stable. [Platforms](docs/platforms/overview.md) says what works where.
 
 ```ts
 // hello.ts
@@ -37,7 +37,11 @@ It is not a drop-in replacement for Node: [the subset](docs/language/subset.md) 
 
 ## Getting started
 
-[Getting started](docs/getting-started.md) goes from a checkout to a first program and a first window. You need Node, Rust nightly, LLVM 23, pnpm and an earlier `lith` that builds the compiler.
+```sh
+curl -fsSL https://raw.githubusercontent.com/typelith/typelith/main/install.sh | sh
+```
+
+This installs `lith` for your user, on Linux and on macOS with Apple silicon. [Getting started](docs/getting-started.md) goes from there to a first program and a first window, and says how to build from source.
 
 ## Repository
 
