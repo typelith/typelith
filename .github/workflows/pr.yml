@@ -1,0 +1,131 @@
+# A pull request on Linux x64. It starts from the toolchain that main published for the nearest ancestor of its base, builds the
+# runtime and the compiler only where their sources differ from that release, and runs the suites that the change concerns
+# (node tools/gates.mjs --list). `ci` is the one status that a merge requires, next to `check`.
+name: pr
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: pr-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      previous: ${{ steps.plan.outputs.previous }}
+      runtime: ${{ steps.plan.outputs.runtime }}
+      lith: ${{ steps.plan.outputs.lith }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      tests: ${{ steps.plan.outputs.tests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the plan compares with the base, and looks for a published ancestor of it
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - id: plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node tools/ci/plan.mjs "$BASE"
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      PREVIOUS: ${{ needs.prepare.outputs.previous }}
+      RUNTIME: ${{ needs.prepare.outputs.runtime }}
+      LITH: ${{ needs.prepare.outputs.lith }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/llvm
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-runtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Fetch the published toolchain
+        run: |
+          node tools/ci/toolchain.mjs fetch "$PREVIOUS" "$HOME/previous"
+          echo "LITH_BOOTSTRAP=$HOME/previous" >> "$GITHUB_ENV"
+      - name: Build or take the runtime and lith
+        run: |
+          node tools/lith-native.mjs prefix
+          if [ "$RUNTIME" = true ]; then node tools/lith-native.mjs archive
+          else node tools/ci/toolchain.mjs adopt "$HOME/previous" runtime
+          fi
+          if [ "$LITH" = true ]; then node tools/lith-native.mjs build
+          else
+            node tools/ci/toolchain.mjs adopt "$HOME/previous" lith
+            node tools/lith-native.mjs build --release
+          fi
+      - run: tar -cf "$RUNNER_TEMP/toolchain.tar" out/toolchain
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: toolchain
+          path: ${{ runner.temp }}/toolchain.tar
+          retention-days: 3
+
+  test:
+    needs: [prepare, build]
+    if: needs.prepare.outputs.tests == 'true'
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/llvm
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-runtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - if: matrix.lean
+        uses: ./.github/actions/lean
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: toolchain
+          path: ${{ runner.temp }}
+      - run: tar -xf "$RUNNER_TEMP/toolchain.tar"
+      - name: Run the suites
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          IDS: ${{ matrix.ids }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          red=0
+          for id in $IDS; do
+            node tools/gates.mjs --tier mr --changed "$BASE" --step "$id" ${SHARD:+--shard "$SHARD"} || red=1
+          done
+          exit $red
+
+  ci:
+    needs: [prepare, build, test]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          PREPARE: ${{ needs.prepare.result }}
+          BUILD: ${{ needs.build.result }}
+          TEST: ${{ needs.test.result }}
+          PLANNED: ${{ needs.prepare.outputs.tests }}
+        run: |
+          [ "$PREPARE" = success ] && [ "$BUILD" = success ] &&
+            { [ "$TEST" = success ] || { [ "$PLANNED" = false ] && [ "$TEST" = skipped ]; }; }
