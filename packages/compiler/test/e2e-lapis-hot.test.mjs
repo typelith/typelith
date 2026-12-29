@@ -162,13 +162,14 @@ import { signal } from "lapisui/signals";
 import { NativeElement, nativeNode } from "lapisui/native";
 import { renderNativeTest, activeElement } from "lapisui/native-test";
 
-const version = "${version}";
+const version: string = "${version}";
 let list: NativeElement | undefined, field: NativeElement | undefined, typed = false;
 
 function Panel() {
   const lot = signal(46);
   return <View>
     ${extra}
+    <Text>{"held " + lot.value}</Text>
     <Scroll id="list" class="w-40 h-20" ref={el => { if (el instanceof NativeElement) list = el; }}>
       <View class="h-40"/>
       <Input id="draft" ref={el => { if (el instanceof NativeElement) field = el; }}/>
