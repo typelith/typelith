@@ -248,7 +248,7 @@ pub(super) struct Debugger {
     async_depths: HashMap<String, usize>,
     async_depth: usize,
     serial: u64,
-    exceptions: HashMap<String, String>,
+    exceptions: BTreeMap<String, String>,
     /// Conditions that could not be evaluated, for the session to log with the pause they caused.
     pub(super) faults: Vec<String>,
 }
