@@ -1,0 +1,9 @@
+Base(base, 0) Mid(mid, 0) Leaf(mid, 0) Other(base, 0)
+Base(base, 0) Mid(mid, 1) Leaf(mid, 1) Other(base, 0)
+Base(base, 10) Mid(mid, 1) Leaf(mid, 1) Other(base, 10) 1 10
+Base(base, 11) Mid(mid, 2) Leaf(mid, 3) Other(base, 12)
+Base(base, 11) Mid(mid, 2) Leaf(mid, 9) Other(base, 12) 9 9 2
+Base(base, 11) Mid(mid, 2) Leaf(mid, 9) Other(other!, 12) base other! other!
+base.level=3;mid.level=4 42 42
+false true true false true
+0,2,4,6 true true

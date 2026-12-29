@@ -1,0 +1,27 @@
+{
+  "name": "@lapisui/play-billing",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@lapisui/core-types": "workspace:*",
+    "@typelith/android": "workspace:*"
+  },
+  "imports": {
+    "#host": {
+      "lith-ios": "./src/host/unsupported.ts",
+      "lith-macos": "./src/host/unsupported.ts",
+      "lith-darwin": "./src/host/unsupported.ts",
+      "lith-android": "./src/host/android.ts",
+      "lith-windows": "./src/host/unsupported.ts",
+      "lith-linux": "./src/host/unsupported.ts",
+      "browser": "./src/host/unsupported.ts",
+      "default": "./src/host/unsupported.ts"
+    }
+  }
+}

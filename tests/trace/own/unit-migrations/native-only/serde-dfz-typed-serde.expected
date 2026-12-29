@@ -1,0 +1,25 @@
+surr-lit: 1 2 3 {"\ud800":1,"\udc00":2,"😀":3}
+surr-esc: 4 5 6
+rec-default: {"2":20,"10":10,"b":2,"a":1}
+rec-ignore: {"2":20,"10":10,"b":2,"a":1}
+rec-url: {"home":"https://example.org/"} https://example.org/
+dyn-rt: {"tag":"ok","dyn":{"a":[1,true,null,"x"]},"dict":{"0":1,"z":9}} true
+union-rt: {"mode":"fast","prim":42,"arr":[1,2],"disc":{"kind":"a","x":7},"optUrl":"https://a.test/"} true
+union-rt: {"mode":"safe","prim":"hi","arr":["x","y"],"disc":{"kind":"b","y":"ok"},"optUrl":null} true
+union-rt: {"mode":"fast","prim":null,"arr":[],"disc":{"kind":"a","x":0},"optUrl":null} true
+union-cbor: hello 3,4
+snake: {"user_name":"a","http_url":"b","v2_api_key":3}
+kebab: {"user-name":"a","http-url":"b","v2-api-key":3}
+camel: {"userName":"a","httpUrl":"b","v2ApiKey":3}
+pascal: {"UserName":"a","HttpUrl":"b","V2ApiKey":3}
+screaming: {"USER_NAME":"a","HTTP_URL":"b","V2_API_KEY":3}
+decode-type: true $ number
+decode-syntax: true $
+safe-field: true SerdeError $.a number
+safe-f64arr-field: true SerdeError $.nums[1] number
+safe-f64arr-root: true SerdeError $[2] number
+safe-bad-utf8: true SerdeError $ valid UTF-8
+safe-bad-url: true SerdeError $.site URL
+safe-bad-bigint: true SerdeError $.n bigint
+safe-bad-b64: true SerdeError $.b base64
+safe-deny: true SerdeError $.extra known field

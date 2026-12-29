@@ -1,0 +1,14 @@
+rect 6
+circle 13
+dot 0
+[
+  { kind: 'rect', w: 2, h: 3 },
+  { kind: 'circle', r: 2 },
+  { kind: 'dot' }
+]
+10
+{
+  value: 1,
+  children: [ { value: 2, children: [] }, { value: 3, children: [Array] } ]
+}
+{"value":1,"children":[{"value":2,"children":[]},{"value":3,"children":[{"value":4,"children":[]}]}]}

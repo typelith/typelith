@@ -1,0 +1,28 @@
+{
+  "name": "@lapisui/background",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./entry": { "lith-android": "./src/host/android.ts" }
+  },
+  "dependencies": {
+    "@typelith/android": "workspace:*",
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@lapisui/core-types": "workspace:*"
+  },
+  "imports": {
+    "#host": {
+      "lith-ios": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/unimplemented.ts",
+      "lith-darwin": "./src/host/unimplemented.ts",
+      "lith-android": "./src/host/android.ts",
+      "lith-windows": "./src/host/unimplemented.ts",
+      "lith-linux": "./src/host/unimplemented.ts",
+      "browser": "./src/host/unimplemented.ts",
+      "default": "./src/host/unsupported.ts"
+    }
+  }
+}

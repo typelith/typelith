@@ -1,0 +1,7 @@
+{
+  "__lib_Temporal": "the immutable `Temporal` namespace value (const T = Temporal); a class with no fields, never written",
+  "__lib_Temporal$Now": "the immutable `Temporal.Now` namespace object (typeof is \"object\" as in Node); a class with no fields, never written",
+  "Intl$value": "the immutable `Intl` namespace value (const I = Intl); a class with no fields, never written",
+  "AsyncContext$value": "the immutable `AsyncContext` namespace value (const A = AsyncContext); a class with no fields, never written",
+  "Fs$constants": "the immutable `fs.constants` of lith:fs; a class with no fields, never written"
+}

@@ -1,0 +1,17 @@
+sitting
+edit 0,1,0,1
+edit 4,5,4,5
+edit 6,6,6,7
+match 0,1,0,1
+match 1,1,3
+match 5,5,1
+kitten
+match 0,0,6
+
+edit 0,6,0,0
+match 0,6,0,0
+kitkitten!
+edit 3,3,3,6
+edit 6,6,9,10
+match 0,0,3
+match 3,6,3

@@ -1,0 +1,106 @@
+// Picked files on Linux without a portal: the limit of readBytes holds for what is read, and media that the chooser let through is
+// not refused for an extension this package does not know.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+
+// after the loader above, which a static import would not wait for
+const { pickedDirectory, pickedFile } = await import("../src/host/linux-files.ts");
+
+test("readBytes counts what it reads, not what the file held when it was picked", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "lith-picked-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const log = join(dir, "a.log");
+  writeFileSync(log, "x");
+  const file = await pickedFile(log);
+  assert.equal((await file.readBytes(1)).length, 1, "exactly the limit");
+  appendFileSync(log, "y".repeat(1 << 20));
+  await assert.rejects(file.readBytes(8), { code: "TOO_LARGE" });
+  assert.equal((await file.readBytes((1 << 20) + 1)).length, (1 << 20) + 1);
+  await file.close();
+});
+
+test("a choice of photos may hold one of an unknown type, not one of a wrong type", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "lith-media-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const name of ["a.jpg", "b.HEIC", "c.tiff", "d.avi", "e.raw9", "f.txt"]) writeFileSync(join(dir, name), name);
+  const pick = async names => {
+    const state = { uris: names.map(n => "file://" + join(dir, n)) };
+    return (await linuxPicker(state)).pickMedia({ maxItems: 9 });
+  };
+  const chosen = await pick(["a.jpg", "b.HEIC", "c.tiff", "d.avi", "e.raw9"]);
+  assert.deepEqual(chosen.files.map(f => f.mimeType), ["image/jpeg", "image/heic", "image/tiff", "video/x-msvideo", "application/octet-stream"]);
+  await assert.rejects(pick(["a.jpg", "f.txt"]), { code: "UNSUPPORTED_OPTION" });
+});
+
+/** The host with the portal's answer given. */
+const linuxPicker = state => importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
+  "./linux-portal.js": `export const ask = async () => ({ response: 0 }), chosenPaths = () => state.uris.map(u => u.slice(7)), flag = v => v, text = v => v;`,
+}, state);
+
+test("what the portal answers is a file of this machine or an error, never another path or no choice (IP-03)", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "lith-uris-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const name of ["a.txt", "100%.txt", "b%2Fc.txt", "ä b.txt"]) writeFileSync(join(dir, name), name);
+  const state = { response: 0 };
+  const portal = await importWithStubs(new URL("../src/host/linux-portal.ts", import.meta.url), {
+    "lapisui/window-runtime": "export const currentLifecycle = () => undefined;",
+    "@typelith/dbus/portal": `export const PORTAL = "", PORTAL_PATH = "", createPortalRequest = () => async () => ({ code: state.response, results: new Map([["uris", { kind: "array", items: state.uris.map(value => ({ kind: "string", value })) }]]) });`,
+    "@typelith/dbus": `export class DBusTransport {} export const dbusErrorName = () => null, dbusServiceAbsent = () => false, platformCode = () => null;`,
+    "../gen/linux.dbus.gen.js": `export const DBUS_MEMBERS = {};`,
+    "../gen/linux.gen.js": `export const FileChooser = { proxy: () => ({}) }, Request = {}, installTransport = () => {};`,
+  }, state);
+  const { openFiles, saveFile } = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
+    "./linux-portal.js": `export const { ask, chosenPaths, flag, text } = state;`,
+  }, portal);
+  const names = async uris => { state.uris = uris; return (await openFiles({ multiple: true })).files.map(f => f.name); };
+  assert.deepEqual(await names(["", "100%25.txt", "b%252Fc.txt", "%C3%A4%20b.txt"].map(n => `file://${dir}/${n || "a.txt"}`)), ["a.txt", "100%.txt", "b%2Fc.txt", "ä b.txt"]);
+  assert.deepEqual(await names([`file://localhost${dir}/a.txt`]), ["a.txt"]);
+  for (const uri of ["smb://server/share/a.txt", `file://elsewhere${dir}/a.txt`, `file://${dir}/b%2Fc.txt`, "a.txt"]) {
+    await assert.rejects(names([`file://${dir}/a.txt`, uri]), { code: "UNSUPPORTED_OPTION" }, uri);
+    state.uris = [uri];
+    await assert.rejects(saveFile(), { code: "UNSUPPORTED_OPTION" }, uri);
+  }
+  state.response = 1;
+  assert.deepEqual(await names([]), []);
+  assert.equal(await saveFile(), null);
+});
+
+test("a save that has happened is no failure when the file cannot be measured afterwards (IP-04)", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "lith-saved-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, "a.txt");
+  writeFileSync(path, "old");
+  const { desktopFile } = await importWithStubs(new URL("../src/host/desktop-file.ts", import.meta.url), {
+    "lith:fs": `export const file = null, readStream = null, statSync = () => { throw new Error("EACCES"); };`,
+  }, {});
+  const picked = desktopFile(path, "a.txt", "text/plain", true, 3);
+  await new Blob(["new"]).stream().pipeTo(await picked.createWritable());
+  assert.deepEqual([readFileSync(path, "utf8"), picked.size], ["new", null]);
+});
+
+test("a link in a chosen directory is there only when it leads inside it", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "lith-links-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const chosen = join(dir, "chosen");
+  mkdirSync(join(chosen, "sub"), { recursive: true });
+  writeFileSync(join(chosen, "a.txt"), "inside");
+  writeFileSync(join(dir, "secret"), "outside");
+  for (const [name, target] of [["in", "a.txt"], ["dir-in", "sub"], ["out", "../secret"], ["dir-out", ".."], ["broken", "nothing"], ["sub/up", ".."], ["sub/aside", "../a.txt"]]) symlinkSync(target, join(chosen, name));
+  const root = pickedDirectory(chosen, false);
+  const list = async directory => new Map((await Array.fromAsync(directory.entries())).map(e => [e.name, e]));
+  const top = await list(root);
+  assert.deepEqual([...top.keys()].sort(), ["a.txt", "dir-in", "in", "sub"]);
+  assert.equal(top.get("dir-in").kind, "directory");
+  const linked = await root.openFile(top.get("in").id);
+  assert.deepEqual([linked.name, await linked.readBytes(100)], ["in", new Uint8Array(Buffer.from("inside"))]);
+  // inside the chosen directory is enough, also from a subdirectory; a link to a directory that holds the listed one would never end
+  assert.deepEqual([...(await list(await root.openDirectory(top.get("sub").id))).keys()], ["aside"]);
+  // retargeted after it was listed
+  rmSync(join(chosen, "in"));
+  symlinkSync("../secret", join(chosen, "in"));
+  await assert.rejects(root.openFile(top.get("in").id), { code: "UNSUPPORTED_OPTION" });
+});

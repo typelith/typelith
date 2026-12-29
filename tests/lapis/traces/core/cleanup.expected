@@ -1,0 +1,68 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui createElement 16777220 Marker
+ui insert 16777219 16777220 0
+A sees tick 0
+ui createElement 16777221 Text
+ui createElement 16777222 Marker
+ui insert 16777221 16777222 0
+ui createText 16777223 "A"
+ui insert 16777221 16777223 16777222
+ui createText 16777224 " "
+ui insert 16777221 16777224 0
+ui createElement 16777225 Marker
+ui insert 16777221 16777225 0
+ui createText 16777226 "0"
+ui insert 16777221 16777226 16777225
+ui insert 16777219 16777221 16777220
+ui createElement 16777227 Text
+ui createText 16777228 "footer"
+ui insert 16777227 16777228 0
+ui insert 16777219 16777227 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+A effect cleanup
+A sees tick 1
+ui setText 16777226 "1"
+-- switch to B
+ui remove 16777226
+ui remove 16777225
+ui remove 16777224
+ui remove 16777223
+ui remove 16777222
+ui remove 16777221
+A cleanup
+A effect cleanup
+B sees tick 1
+ui createElement 33554437 Text
+ui createElement 33554438 Marker
+ui insert 33554437 33554438 0
+ui createText 33554439 "B"
+ui insert 33554437 33554439 33554438
+ui createText 33554440 " "
+ui insert 33554437 33554440 0
+ui createElement 33554441 Marker
+ui insert 33554437 33554441 0
+ui createText 33554442 "1"
+ui insert 33554437 33554442 33554441
+ui insert 16777219 33554437 16777220
+B effect cleanup
+B sees tick 2
+ui setText 33554442 "2"
+-- unmount
+ui remove 16777228
+ui remove 16777227
+ui remove 33554442
+ui remove 33554441
+ui remove 33554440
+ui remove 33554439
+ui remove 33554438
+ui remove 33554437
+B cleanup
+B effect cleanup
+ui remove 16777220
+ui remove 16777219
+ui remove 16777218
+ui remove 16777217
+end

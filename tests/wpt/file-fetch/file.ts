@@ -1,0 +1,11 @@
+const file = new File(["bits"], "dummy", { lastModified: 42, type: "Text/Plain" });
+console.log(file.name, file.size, file.type, file.lastModified);
+console.log(new File([], "").name.length, new File([], "a/b").name);
+const form = new FormData();
+form.append("key", "value2");
+form.append("key", "value1");
+console.log(form.get("key"), form.getAll("key").length);
+form.append("upload", file, "renamed");
+const upload = form.get("upload");
+if (upload instanceof File) console.log(upload.name, upload.type, upload.size);
+console.log(file.name);

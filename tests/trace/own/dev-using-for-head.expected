@@ -1,0 +1,2 @@
+cfor 0, cfor 1, counter, dispose cfor
+counter, dispose find, found 2, counter, dispose find, found -1

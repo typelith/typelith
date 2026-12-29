@@ -1,0 +1,24 @@
+<!-- Written for Typelith: only the members its code uses. Names and types on the wire are those of the public documentation,
+     www.freedesktop.org/software/geoclue/docs. -->
+<node>
+  <interface name="org.freedesktop.GeoClue2.Manager">
+    <method name="CreateClient"><arg name="path" type="o" direction="out"/></method>
+    <method name="DeleteClient"><arg name="path" type="o" direction="in"/></method>
+    <property name="AvailableAccuracyLevel" type="u" access="read"/>
+  </interface>
+  <interface name="org.freedesktop.GeoClue2.Client">
+    <method name="Start"/>
+    <method name="Stop"/>
+    <property name="Location" type="o" access="read"/>
+    <property name="DesktopId" type="s" access="readwrite"/>
+    <property name="RequestedAccuracyLevel" type="u" access="readwrite"/>
+    <signal name="LocationUpdated"><arg name="before" type="o"/><arg name="now" type="o"/></signal>
+  </interface>
+  <interface name="org.freedesktop.GeoClue2.Location">
+    <property name="Latitude" type="d" access="read"/>
+    <property name="Longitude" type="d" access="read"/>
+    <property name="Accuracy" type="d" access="read"/>
+    <!-- Seconds and microseconds since 1970 -->
+    <property name="Timestamp" type="(tt)" access="read"/>
+  </interface>
+</node>

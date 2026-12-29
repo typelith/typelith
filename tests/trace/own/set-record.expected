@@ -1,0 +1,15 @@
+union RangeError | TypeError | 1,3,2 | 1,3,2 | 1,3,2 | 1,3,2
+union 1,2,9 size, has, keys, keys() true
+intersection RangeError | TypeError | 1 | 1 | 1 | 1
+intersection 1 size, has, keys, has 1 true, has 2 true
+difference RangeError | TypeError | 3 | 3 | 3 | 3
+difference 2 size, has, keys, has 1 true, has 2 true
+symmetricDifference RangeError | TypeError | 3,2 | 3,2 | 3,2 | 3,2
+symmetricDifference 2,9 size, has, keys, keys() true
+isSubsetOf RangeError | TypeError | false | false | false | false
+isSubsetOf false size, has, keys, has 1 true, has 2 true
+isSupersetOf RangeError | TypeError | false | false | false | false
+isSupersetOf false size, has, keys, keys() true
+isDisjointFrom RangeError | TypeError | false | false | false | false
+isDisjointFrom false size, has, keys, has 1 true
+1,2,3 true

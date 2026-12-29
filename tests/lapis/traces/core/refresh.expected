@@ -1,0 +1,108 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui setClass 16777219 "flex flex-col gap-2 p-2"
+ui createElement 16777220 Text
+ui createElement 16777221 Marker
+ui insert 16777220 16777221 0
+ui createText 16777222 "render 1 store 1 local 0"
+ui insert 16777220 16777222 16777221
+ui insert 16777219 16777220 0
+ui createElement 16777223 View
+ui setAttribute 16777223 role "button"
+ui on 16777223 Click
+ui createText 16777224 "bump"
+ui insert 16777223 16777224 0
+ui insert 16777219 16777223 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 6.1
+  create 7.1
+  create 8.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 7.1 into 3.1 before end
+  insert 4.1 into 3.1 before 7.1
+  insert 6.1 into 4.1 before end
+  insert 8.1 into 7.1 before end
+  box 1.1 0 0 200 120 opacity 1
+  box 3.1 0 0 200 72 opacity 1
+  box 4.1 8 8 184 24 opacity 1
+  box 6.1 0 0 184 24 opacity 1
+  glyphs 6.1 #000000ff 16 "render 1 store 1 local 0" last-x 154.75 baseline 17.546875
+  box 7.1 8 40 184 24 opacity 1
+  box 8.1 0 0 184 24 opacity 1
+  glyphs 8.1 #000000ff 16 "bump" last-x 31.125 baseline 17.546875
+ui dispatch 16777223 Click
+ui setText 16777222 "render 1 store 2 local 1"
+tx 2
+  glyphs 6.1 #000000ff 16 "render 1 store 2 local 1" last-x 154.75 baseline 17.546875
+-- refresh x3 in one microtask
+renders before the microtask 1
+ui remove 16777224
+ui remove 16777223
+ui remove 16777222
+ui remove 16777221
+ui remove 16777220
+ui remove 16777219
+cleanup render 1
+ui createElement 33554435 View
+ui setClass 33554435 "flex flex-col gap-2 p-2"
+ui createElement 33554436 Text
+ui createElement 33554437 Marker
+ui insert 33554436 33554437 0
+ui createText 33554438 "render 2 store 2 local 0"
+ui insert 33554436 33554438 33554437
+ui insert 33554435 33554436 0
+ui createElement 33554439 View
+ui setAttribute 33554439 role "button"
+ui on 33554439 Click
+ui createText 33554440 "bump"
+ui insert 33554439 33554440 0
+ui insert 33554435 33554439 0
+ui insert 16777218 33554435 0
+ui insert 16777217 33554435 0
+renders after 2
+tx 3
+  remove 8.1
+  remove 7.1
+  remove 6.1
+  remove 4.1
+  remove 3.1
+  create 3.2
+  create 4.2
+  create 6.2
+  create 7.2
+  create 8.2
+  insert 3.2 into 1.1 before end
+  insert 7.2 into 3.2 before end
+  insert 4.2 into 3.2 before 7.2
+  insert 6.2 into 4.2 before end
+  insert 8.2 into 7.2 before end
+  box 3.2 0 0 200 72 opacity 1
+  box 4.2 8 8 184 24 opacity 1
+  box 6.2 0 0 184 24 opacity 1
+  glyphs 6.2 #000000ff 16 "render 2 store 2 local 0" last-x 154.75 baseline 17.546875
+  box 7.2 8 40 184 24 opacity 1
+  box 8.2 0 0 184 24 opacity 1
+  glyphs 8.2 #000000ff 16 "bump" last-x 31.125 baseline 17.546875
+ui dispatch 33554439 Click
+ui setText 33554438 "render 2 store 3 local 1"
+tx 4
+  glyphs 6.2 #000000ff 16 "render 2 store 3 local 1" last-x 154.75 baseline 17.546875
+-- stop
+ui remove 33554440
+ui remove 33554439
+ui remove 33554438
+ui remove 33554437
+ui remove 33554436
+ui remove 33554435
+cleanup render 2
+ui remove 16777218
+ui remove 16777217
+end

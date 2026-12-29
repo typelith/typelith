@@ -1,0 +1,150 @@
+{
+  "_comment": "Pinned per-suite totals. wycheproof is rewritten only by tests/wpt/webcrypto/generate.mjs --update-manifest; checked by tools/corpus/corpus-ext-totals.mjs",
+  "wptPrograms": {
+    "temporal": 4,
+    "file-fetch": 6,
+    "sse-ws": 2,
+    "webcrypto": 4
+  },
+  "wptUrl": {
+    "urltestdata": 1133,
+    "urltestdata-javascript-only": 4,
+    "setters_tests": {
+      "comment": 20,
+      "protocol": 35,
+      "username": 13,
+      "password": 12,
+      "host": 70,
+      "hostname": 49,
+      "port": 28,
+      "pathname": 34,
+      "search": 16,
+      "hash": 26,
+      "href": 1
+    }
+  },
+  "wycheproof": {
+    "revision": "c0cfeee0654850a5f407628a00381e6e685227cd",
+    "files": {
+      "aes_gcm": {
+        "sha256": "985e5ecc172e181eaf49e89508b9470dcf478002eb7e8559c707eb42dc97dfe7",
+        "numberOfTests": 316,
+        "executed": {
+          "valid": 79,
+          "invalid": 54,
+          "acceptable": 0
+        },
+        "unsupportedByApi": {
+          "valid": 150,
+          "invalid": 33,
+          "acceptable": 0,
+          "reason": "nonce != 96 bit, tag != 128 bit or 192-bit key: lith:crypto exposes aes128Gcm / aes256Gcm with a 12-byte nonce and a 16-byte tag"
+        }
+      },
+      "chacha20_poly1305": {
+        "sha256": "fe61d25f90e1bde4461d00eafe61049e5f29bd999f36b766df9cda90906ad53d",
+        "numberOfTests": 325,
+        "executed": {
+          "valid": 256,
+          "invalid": 60,
+          "acceptable": 0
+        },
+        "unsupportedByApi": {
+          "valid": 0,
+          "invalid": 9,
+          "acceptable": 0,
+          "reason": "nonce != 96 bit: lith:crypto exposes chacha20Poly1305 with a 12-byte nonce"
+        }
+      },
+      "ed25519": {
+        "sha256": "ea80ffebac085e21cb9d3e903e7fa2b448d96702da5b31f061d0b83b430b74b3",
+        "numberOfTests": 210,
+        "executed": {
+          "valid": 117,
+          "invalid": 64,
+          "acceptable": 29
+        },
+        "acceptableBy": {
+          "smallorderpublickey": 8,
+          "mixedorderpublickey": 21
+        }
+      },
+      "ecdsa_secp256r1_sha256_p1363": {
+        "sha256": "c60de693930e386c3a5472d08081623ef8504decc54b38ac01ec6b2a2575c986",
+        "numberOfTests": 262,
+        "executed": {
+          "valid": 173,
+          "invalid": 89,
+          "acceptable": 0
+        }
+      },
+      "hmac_sha1": {
+        "sha256": "b521c6180a862247986392d3cb49b511fc7fe790e75bee236f84e36ca290c7c0",
+        "numberOfTests": 170,
+        "executed": {
+          "valid": 66,
+          "invalid": 104,
+          "acceptable": 0
+        }
+      },
+      "hmac_sha256": {
+        "sha256": "2d201cfa61d1bf95e6f5d07d96634b4a348b31e8eaa277ad7c8d09677b7a743f",
+        "numberOfTests": 174,
+        "executed": {
+          "valid": 66,
+          "invalid": 108,
+          "acceptable": 0
+        }
+      },
+      "hmac_sha384": {
+        "sha256": "28b9776e979dd755d852ca471043ea6cedce8b15f7a28abdf6ea9efd982b43c0",
+        "numberOfTests": 174,
+        "executed": {
+          "valid": 66,
+          "invalid": 108,
+          "acceptable": 0
+        }
+      },
+      "hmac_sha512": {
+        "sha256": "b6c90477bdb4a6fc8ee3d1f7b2c0b69a8dfffab34718abaa6cabd71cc2ba1207",
+        "numberOfTests": 174,
+        "executed": {
+          "valid": 66,
+          "invalid": 108,
+          "acceptable": 0
+        }
+      },
+      "hkdf_sha256": {
+        "sha256": "bb2b462a38b251cb52a2aede706d6d4b62b26864f4e80c95497507ddb07c5f1e",
+        "numberOfTests": 86,
+        "executed": {
+          "valid": 83,
+          "invalid": 3,
+          "acceptable": 0
+        }
+      }
+    },
+    "programs": {
+      "wyche-aes_gcm": 79,
+      "wyche-aes_gcm-invalid": 54,
+      "wyche-chacha20_poly1305": 256,
+      "wyche-chacha20_poly1305-invalid": 60,
+      "wyche-ed25519": 117,
+      "wyche-ed25519-invalid": 64,
+      "wyche-ed25519-acceptable-smallorderpublickey": 8,
+      "wyche-ed25519-acceptable-mixedorderpublickey": 21,
+      "wyche-ecdsa_secp256r1_sha256_p1363": 173,
+      "wyche-ecdsa_secp256r1_sha256_p1363-invalid": 89,
+      "wyche-hmac_sha1": 66,
+      "wyche-hmac_sha1-invalid": 104,
+      "wyche-hmac_sha256": 66,
+      "wyche-hmac_sha256-invalid": 108,
+      "wyche-hmac_sha384": 66,
+      "wyche-hmac_sha384-invalid": 108,
+      "wyche-hmac_sha512": 66,
+      "wyche-hmac_sha512-invalid": 108,
+      "wyche-hkdf_sha256": 83,
+      "wyche-hkdf_sha256-invalid": 3
+    }
+  }
+}

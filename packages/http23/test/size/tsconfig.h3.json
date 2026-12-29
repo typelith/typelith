@@ -1,0 +1,5 @@
+{
+  "extends": "../../../../examples/tsconfig.base.json",
+  "compilerOptions": { "paths": { "@typelith/http23": ["../../src/index.ts"] } },
+  "files": ["h3.ts"]
+}

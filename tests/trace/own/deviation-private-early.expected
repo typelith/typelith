@@ -1,0 +1,11 @@
+base undefined undefined undefined undefined
+member TypeError
+written 1 base { n: 10 } 100
+initializer 1 base { n: 10 } 100
+member 10
+written 2 initializer { n: 20 } 200
+defined 3 defined { n: 30 } 300
+initializer undefined undefined undefined undefined
+member TypeError
+written 2 initializer { n: 20 } 200
+defined 3 defined { n: 30 } 300

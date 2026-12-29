@@ -1,0 +1,603 @@
+// Generated from the liblith.a manifest (lith driver, driver/project/app-modules.ts). Do not edit.
+declare module "lith:internal:system" {
+  export class Opaque { private constructor(); private readonly __opaque: never; toString(): string; }
+  export type Base64Decode = {
+    data: ArrayBuffer;
+    read: number;
+    error: number;
+  }
+  function __project$Base64Decode(v0: ArrayBuffer, v1: number, v2: number): Base64Decode;
+  export type ChildExitStatus = {
+    status?: number;
+    signal?: string;
+  }
+  function __project$ChildExitStatus(v0: number | undefined, v1: string | undefined): ChildExitStatus;
+  export type ChildOutput = {
+    pid: number;
+    status?: number;
+    signal?: string;
+    stdout: ArrayBuffer;
+    stderr: ArrayBuffer;
+  }
+  function __project$ChildOutput(v0: number, v1: number | undefined, v2: string | undefined, v3: ArrayBuffer, v4: ArrayBuffer): ChildOutput;
+  export type ClockTime = {
+    seconds: number;
+    nanoseconds: number;
+  }
+  function __project$ClockTime(v0: number, v1: number): ClockTime;
+  export type CompressionProgress = {
+    consumed: number;
+    produced: number;
+    state: number;
+  }
+  function __project$CompressionProgress(v0: number, v1: number, v2: number): CompressionProgress;
+  export type Datagram = {
+    port: number;
+    address: string;
+    data: ArrayBuffer;
+  }
+  function __project$Datagram(v0: number, v1: string, v2: ArrayBuffer): Datagram;
+  export type DirectoryChange = {
+    eventType: string;
+    filename: string;
+  }
+  function __project$DirectoryChange(v0: string, v1: string): DirectoryChange;
+  export type DirentBatch = {
+    kinds: ArrayBuffer;
+    nameOffsets: ArrayBuffer;
+    nameBytes: ArrayBuffer;
+  }
+  function __project$DirentBatch(v0: ArrayBuffer, v1: ArrayBuffer, v2: ArrayBuffer): DirentBatch;
+  export type HttpResponseHead = {
+    status: number;
+    headers: ArrayBuffer;
+    bytes?: ArrayBuffer;
+  }
+  function __project$HttpResponseHead(v0: number, v1: ArrayBuffer, v2: ArrayBuffer | undefined): HttpResponseHead;
+  import type { StatFs } from "lith:fs";
+  function __project$StatFs(v0: number, v1: number, v2: number, v3: number, v4: number, v5: number, v6: number): StatFs;
+  import type { Stats } from "lith:fs";
+  function __project$Stats(v0: number, v1: number, v2: number, v3: number, v4: number, v5: number, v6: number, v7: number, v8: number, v9: number, v10: number, v11: number, v12: number, v13: number): Stats;
+  export type TerminalSize = {
+    columns?: number;
+    rows?: number;
+  }
+  function __project$TerminalSize(v0: number | undefined, v1: number | undefined): TerminalSize;
+  export type WebSocketEvent = {
+    kind: string;
+    code: number;
+    text: string;
+    bytes?: ArrayBuffer;
+    clean: boolean;
+  }
+  function __project$WebSocketEvent(v0: string, v1: number, v2: string, v3: ArrayBuffer | undefined, v4: boolean): WebSocketEvent;
+  export type CalendarDate = {
+    valid: boolean;
+    era?: string;
+    eraYear?: number;
+    monthCode: string;
+    year: number;
+    month: number;
+    day: number;
+    dayOfYear: number;
+    daysInMonth: number;
+    daysInYear: number;
+    monthsInYear: number;
+    leap: boolean;
+  }
+  function __project$CalendarDate(v0: boolean, v1: string | undefined, v2: number | undefined, v3: string, v4: number, v5: number, v6: number, v7: number, v8: number, v9: number, v10: number, v11: boolean): CalendarDate;
+  export type IntlLocaleInfo = {
+    baseName: string;
+    language: string;
+    script?: string;
+    region?: string;
+    calendar?: string;
+    collation?: string;
+    hourCycle?: string;
+    caseFirst?: string;
+    numberingSystem?: string;
+    numeric: boolean;
+  }
+  function __project$IntlLocaleInfo(v0: string, v1: string, v2: string | undefined, v3: string | undefined, v4: string | undefined, v5: string | undefined, v6: string | undefined, v7: string | undefined, v8: string | undefined, v9: boolean): IntlLocaleInfo;
+  export type IntlParts = {
+    types: ArrayBuffer;
+    utf16Bounds: ArrayBuffer;
+    text: string;
+  }
+  function __project$IntlParts(v0: ArrayBuffer, v1: ArrayBuffer, v2: string): IntlParts;
+  export type IntlSegments = {
+    utf16Bounds: ArrayBuffer;
+    wordLikeBits: ArrayBuffer;
+  }
+  function __project$IntlSegments(v0: ArrayBuffer, v1: ArrayBuffer): IntlSegments;
+  export class Archive {
+    private constructor();
+    static createTarFilter(): TarFilter;
+    static createZip(): ZipWriter;
+    static openZip(bytes: (ArrayBuffer | Uint8Array)): ZipReader;
+    static packTar(path: string, gzip: boolean): ReadableStream<Uint8Array>;
+    static unpackTar(path: string, gzip: boolean): WritableStream<Uint8Array>;
+  }
+  export class ChildProcess {
+    private constructor();
+    processId(): number;
+    readChannel(length: number, timeout_ms: number): Uint8Array;
+    releaseExitReference(): void;
+    sendSignal(signal: string, tree: boolean): void;
+    startedAt(): (string | undefined);
+    takeStandardError(): ReadableStream<Uint8Array>;
+    takeStandardInput(): WritableStream<Uint8Array>;
+    takeStandardOutput(): ReadableStream<Uint8Array>;
+    writeChannel(data: Uint8Array): void;
+  }
+  export class Cipher {
+    private constructor();
+    open(key: (ArrayBuffer | Uint8Array), nonce: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), aad: (ArrayBuffer | Uint8Array)): Uint8Array;
+    seal(key: (ArrayBuffer | Uint8Array), nonce: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), aad: (ArrayBuffer | Uint8Array)): Uint8Array;
+  }
+  export class CipherKey {
+    private constructor();
+    open(nonce: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), aad: (ArrayBuffer | Uint8Array)): Uint8Array;
+    seal(nonce: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), aad: (ArrayBuffer | Uint8Array)): Uint8Array;
+    secret(): Uint8Array;
+  }
+  export class Compress {
+    private constructor();
+    static brotliCompress(data: (ArrayBuffer | Uint8Array), level: number): Promise<Uint8Array>;
+    static brotliCompressSync(data: (ArrayBuffer | Uint8Array), level: number): Uint8Array;
+    static brotliDecompress(data: (ArrayBuffer | Uint8Array), max: number): Promise<Uint8Array>;
+    static brotliDecompressSync(data: (ArrayBuffer | Uint8Array), max: number): Uint8Array;
+    static crc32(data: (ArrayBuffer | Uint8Array), initial: number): number;
+    static deflate(data: (ArrayBuffer | Uint8Array), level: number): Promise<Uint8Array>;
+    static deflateRaw(data: (ArrayBuffer | Uint8Array), level: number): Promise<Uint8Array>;
+    static deflateRawSync(data: (ArrayBuffer | Uint8Array), level: number): Uint8Array;
+    static deflateSync(data: (ArrayBuffer | Uint8Array), level: number): Uint8Array;
+    static gunzip(data: (ArrayBuffer | Uint8Array), max: number): Promise<Uint8Array>;
+    static gunzipSync(data: (ArrayBuffer | Uint8Array), max: number): Uint8Array;
+    static gzip(data: (ArrayBuffer | Uint8Array), level: number): Promise<Uint8Array>;
+    static gzipSync(data: (ArrayBuffer | Uint8Array), level: number): Uint8Array;
+    static inflate(data: (ArrayBuffer | Uint8Array), max: number): Promise<Uint8Array>;
+    static inflateRaw(data: (ArrayBuffer | Uint8Array), max: number): Promise<Uint8Array>;
+    static inflateRawSync(data: (ArrayBuffer | Uint8Array), max: number): Uint8Array;
+    static inflateSync(data: (ArrayBuffer | Uint8Array), max: number): Uint8Array;
+    static zstdCompress(data: (ArrayBuffer | Uint8Array), level: number): Promise<Uint8Array>;
+    static zstdCompressSync(data: (ArrayBuffer | Uint8Array), level: number): Uint8Array;
+    static zstdDecompress(data: (ArrayBuffer | Uint8Array), max: number): Promise<Uint8Array>;
+    static zstdDecompressSync(data: (ArrayBuffer | Uint8Array), max: number): Uint8Array;
+  }
+  export class Crypto {
+    private constructor();
+    static aes128Gcm(): Cipher;
+    static aes256Gcm(): Cipher;
+    static chacha20Poly1305(): Cipher;
+    static ed25519(): SigningAlgorithm;
+    static p256(): SigningAlgorithm;
+    static randomBytes(length: number): Uint8Array;
+    static sha1(): HashAlgorithm;
+    static sha256(): HashAlgorithm;
+    static sha384(): HashAlgorithm;
+    static sha512(): HashAlgorithm;
+    static timingSafeEqual(a: (ArrayBuffer | Uint8Array), b: (ArrayBuffer | Uint8Array)): boolean;
+    static x25519(): EphemeralKey;
+  }
+  export class DerivationKey {
+    private constructor();
+    hkdfSha1(salt: (ArrayBuffer | Uint8Array), info: (ArrayBuffer | Uint8Array), length: number): Uint8Array;
+    hkdfSha256(salt: (ArrayBuffer | Uint8Array), info: (ArrayBuffer | Uint8Array), length: number): Uint8Array;
+    hkdfSha384(salt: (ArrayBuffer | Uint8Array), info: (ArrayBuffer | Uint8Array), length: number): Uint8Array;
+    hkdfSha512(salt: (ArrayBuffer | Uint8Array), info: (ArrayBuffer | Uint8Array), length: number): Uint8Array;
+    pbkdf2Sha1(salt: Uint8Array, iterations: number, length: number): Promise<Uint8Array>;
+    pbkdf2Sha256(salt: Uint8Array, iterations: number, length: number): Promise<Uint8Array>;
+    pbkdf2Sha384(salt: Uint8Array, iterations: number, length: number): Promise<Uint8Array>;
+    pbkdf2Sha512(salt: Uint8Array, iterations: number, length: number): Promise<Uint8Array>;
+  }
+  export class DirectoryWatcher {
+    private constructor();
+    close(): void;
+  }
+  export class Encoding {
+    private constructor();
+    static decodeBase64(text: string, url: boolean, mode: number, limit: number): Base64Decode;
+    static decoder(name: string, fatal: boolean, ignore_bom: boolean): LegacyDecoder;
+    static domainToAscii(domain: string): string;
+    static domainToUnicode(domain: string): string;
+    static encodeBase64(data: (ArrayBuffer | Uint8Array), url: boolean, omit: boolean): string;
+    static encoder(name: string): TextCodec;
+    static nameForLabel(label: string): string;
+  }
+  export class EphemeralKey {
+    private constructor();
+    agree(peer: (ArrayBuffer | Uint8Array)): Uint8Array;
+    publicKey(): Uint8Array;
+  }
+  export class FileDescriptor {
+    private constructor();
+    close(): void;
+    fd(): number;
+    read(length: number, position: number): Promise<Uint8Array>;
+    sync(data: boolean): Promise<void>;
+    write(source: Uint8Array, position: number): Promise<number>;
+  }
+  export class Fs {
+    private constructor();
+    static changeMode(path: string, mode: number): Promise<void>;
+    static changeModeSync(path: string, mode: number): void;
+    static copyFile(from: string, to: string, exclusive: boolean, reflink: boolean): Promise<void>;
+    static copyFileSync(from: string, to: string, exclusive: boolean, reflink: boolean): void;
+    static exchange(a: string, b: string): Promise<void>;
+    static exchangeSync(a: string, b: string): void;
+    static existsSync(path: string): boolean;
+    static link(from: string, to: string): Promise<void>;
+    static linkSync(from: string, to: string): void;
+    static makeDirectory(path: string, recursive: boolean, mode: number): Promise<(string | undefined)>;
+    static makeDirectorySync(path: string, recursive: boolean, mode: number): (string | undefined);
+    static open(path: string, read: boolean, write: boolean, append: boolean, truncate: boolean, create: boolean, exclusive: boolean, mode: number): Promise<FileDescriptor>;
+    static openFlag(name: string): number;
+    static openNumeric(path: string, flags: number, mode: number): Promise<FileDescriptor>;
+    static readBytes(path: string): Promise<Uint8Array>;
+    static readBytesSync(path: string): Uint8Array;
+    static readDirectory(path: string): Promise<Array<string>>;
+    static readDirectoryEntries(path: string): Promise<DirentBatch>;
+    static readDirectoryEntriesSync(path: string): DirentBatch;
+    static readDirectorySync(path: string): Array<string>;
+    static readLink(path: string): Promise<string>;
+    static readLinkSync(path: string): string;
+    static readRange(path: string, offset: number, length: number): Promise<Uint8Array>;
+    static readStream(path: string, chunk: number): ReadableStream<Uint8Array>;
+    static realPath(path: string): Promise<string>;
+    static realPathSync(path: string): string;
+    static remove(path: string, recursive: boolean, force: boolean): Promise<void>;
+    static removeDirectory(path: string): Promise<void>;
+    static removeDirectorySync(path: string): void;
+    static removeSync(path: string, recursive: boolean, force: boolean): void;
+    static rename(from: string, to: string): Promise<void>;
+    static renameNoReplace(from: string, to: string): Promise<void>;
+    static renameNoReplaceSync(from: string, to: string): void;
+    static renameSync(from: string, to: string): void;
+    static replaceSync(path: string, source: Uint8Array, mode: number): void;
+    static setTimes(path: string, atime: number, mtime: number): Promise<void>;
+    static setTimesSync(path: string, atime: number, mtime: number): void;
+    static stat(path: string, follow: boolean): Promise<Stats>;
+    static statSync(path: string, follow: boolean): Stats;
+    static statfs(path: string): Promise<StatFs>;
+    static statfsSync(path: string): StatFs;
+    static symbolicLink(target: string, path: string): Promise<void>;
+    static symbolicLinkSync(target: string, path: string): void;
+    static unlink(path: string): Promise<void>;
+    static unlinkSync(path: string): void;
+    static watch(path: string, recursive: boolean, debounce_ms: number, changes: (value: DirectoryChange) => void): DirectoryWatcher;
+    static writeBytes(path: string, source: Uint8Array, append: boolean, atomic: boolean, exclusive: boolean, mode: number): Promise<void>;
+    static writeBytesSync(path: string, source: Uint8Array, append: boolean, exclusive: boolean, mode: number): void;
+    static writeStream(path: string, append: boolean): WritableStream<Uint8Array>;
+  }
+  export class HashAlgorithm {
+    private constructor();
+    hash(data: (ArrayBuffer | Uint8Array)): Uint8Array;
+    hkdf(key: (ArrayBuffer | Uint8Array), salt: (ArrayBuffer | Uint8Array), info: (ArrayBuffer | Uint8Array), length: number): Uint8Array;
+    hmac(key: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array)): Uint8Array;
+    pbkdf2(password: (ArrayBuffer | Uint8Array), salt: (ArrayBuffer | Uint8Array), iterations: number, length: number): Uint8Array;
+    start(): HashState;
+  }
+  export class HashState {
+    private constructor();
+    finish(): Uint8Array;
+    update(data: (ArrayBuffer | Uint8Array)): void;
+  }
+  export class Http {
+    private constructor();
+    static connectWebSocket(url: string, protocols: string): WebSocketHandle;
+    static fetch(method: string, url: string, block: (ArrayBuffer | Uint8Array), body: ((ArrayBuffer | Uint8Array) | undefined)): HttpTransfer;
+    static fetchFile(method: string, url: string, block: (ArrayBuffer | Uint8Array), path: string, offset: number, length: number): HttpTransfer;
+    static fetchStream(method: string, url: string, block: (ArrayBuffer | Uint8Array)): HttpTransfer;
+    static listen(host: string, port: number, connections: number, body: number, cert: (string | undefined), key: (string | undefined)): HttpListener;
+  }
+  export class HttpExchange {
+    private constructor();
+    body(chunk: number): (ReadableStream<Uint8Array> | undefined);
+    closed(): Promise<void>;
+    commitUpgrade(commit: boolean): void;
+    failed(): boolean;
+    headers(): Uint8Array;
+    method(): string;
+    respond(status: number, block: (ArrayBuffer | Uint8Array), body: ((ArrayBuffer | Uint8Array) | undefined)): (WritableStream<Uint8Array> | undefined);
+    respondFile(status: number, block: (ArrayBuffer | Uint8Array), path: string, offset: number, length: number): void;
+    target(): string;
+    upgradeWebSocket(protocol: string, max_message: number): WebSocketHandle;
+  }
+  export class HttpListener {
+    private constructor();
+    readonly port: number;
+    address(): string;
+    drain(): void;
+    requests(): (AsyncIterable<HttpExchange> | undefined);
+    setTls(cert: string, key: string): void;
+  }
+  export class HttpTransfer {
+    private constructor();
+    body(): (ReadableStream<Uint8Array> | undefined);
+    cancel(): void;
+    head(): Promise<HttpResponseHead>;
+    upload(): (WritableStream<Uint8Array> | undefined);
+  }
+  export class Intl {
+    private constructor();
+    static calendarDate(id: string, days: number): CalendarDate;
+    static calendarDiff(id: string, days1: number, days2: number, largest_unit: number): (Array<number> | undefined);
+    static calendarFromFields(id: string, has_year: boolean, year: number, era: string, has_era_year: boolean, era_year: number, has_month: boolean, month: number, month_code: string, has_day: boolean, day: number, reject: boolean): (number | undefined);
+    static calendarShift(id: string, days: number, years: number, months: number, reject: boolean): (number | undefined);
+  }
+  export class LegacyDecoder {
+    private constructor();
+    decode(data: (ArrayBuffer | Uint8Array), stream: boolean): (string | undefined);
+  }
+  export class MacKey {
+    private constructor();
+    secret(): Uint8Array;
+    sign(data: (ArrayBuffer | Uint8Array)): Uint8Array;
+    verify(data: (ArrayBuffer | Uint8Array), tag: (ArrayBuffer | Uint8Array)): boolean;
+  }
+  export class Net {
+    private constructor();
+    static bindUdp(host: string, number: number): Promise<UdpSocket>;
+    static connectTcp(host: string, number: number): Promise<TcpStream>;
+    static connectTls(host: string, number: number): Promise<TcpStream>;
+    static connectUnix(path: string): Promise<UnixStream>;
+    static listenTcp(host: string, number: number): Promise<TcpListener>;
+    static listenUnix(path: string): Promise<UnixListener>;
+    static lookup(host: string): Promise<Array<string>>;
+  }
+  export class Os {
+    private constructor();
+    static architecture(): string;
+    static availableParallelism(): number;
+    static freeMemory(): number;
+    static homeDirectory(): string;
+    static hostName(): string;
+    static platform(): string;
+    static signalNames(): Array<string>;
+    static signalNumber(name: string): (number | undefined);
+    static totalMemory(): number;
+    static uptime(): number;
+  }
+  export class Path {
+    private constructor();
+    static fileUrlToPath(host: string, pathname: string, windows: boolean): string;
+    static pathToFileUrl(path: string, windows: boolean): string;
+  }
+  export class PipedChildProcess {
+    private constructor();
+    closeInput(): void;
+    processId(): number;
+    readExactOutput(length: number): Uint8Array;
+    readOutput(max: number): Uint8Array;
+    terminate(): void;
+    waitForExit(): ChildExitStatus;
+    writeInput(data: Uint8Array): void;
+  }
+  export class PrivateKey {
+    private constructor();
+    publicKey(): Uint8Array;
+    secret(): Uint8Array;
+    sign(data: (ArrayBuffer | Uint8Array)): Uint8Array;
+  }
+  export class Process {
+    private constructor();
+    static changeDirectory(path: string): void;
+    static currentDirectory(): string;
+    static environment(): Array<string>;
+    static executablePath(): string;
+    static flushOutput(): void;
+    static isAlive(pid: number): boolean;
+    static monotonicTime(): ClockTime;
+    static onSignal(signal: string, events: (value: string) => void): void;
+    static openTerminal(command: string, args: Array<string>, cwd: (string | undefined), env: Array<string>, columns: number, rows: number, exits: (value: ChildExitStatus) => void): PseudoTerminal;
+    static parentProcessId(): number;
+    static processId(): number;
+    static readPassword(prompt: string): Promise<string>;
+    static sendSignal(pid: number, signal: number): void;
+    static sendSignalTo(pid: number, started: string, signal: number, tree: boolean): boolean;
+    static sleepSync(ms: number): void;
+    static spawnAsync(command: string, args: Array<string>, cwd: (string | undefined), env: (Array<string> | undefined), stdin: string, stdout: string, stderr: string, input: (ArrayBuffer | Uint8Array)): Promise<ChildOutput>;
+    static spawnChild(command: string, args: Array<string>, cwd: (string | undefined), env: (Array<string> | undefined), stdin: string, stdout: string, stderr: string, fds: Array<number>, detached: boolean, group: boolean, kill_on_parent_exit: boolean, duplex: boolean, exits: (value: ChildExitStatus) => void): ChildProcess;
+    static spawnPiped(command: string, args: Array<string>, cwd: (string | undefined), env: (Array<string> | undefined), stderr: string): PipedChildProcess;
+    static spawnSync(command: string, args: Array<string>, cwd: (string | undefined), env: (Array<string> | undefined), stdin: string, stdout: string, stderr: string, input: Uint8Array): ChildOutput;
+    static standardInput(): ReadableStream<Uint8Array>;
+    static startedAt(pid: number): (string | undefined);
+    static terminalSize(descriptor: number): TerminalSize;
+    static wallTime(): ClockTime;
+  }
+  export class PseudoTerminal {
+    private constructor();
+    close(): void;
+    processId(): number;
+    resize(columns: number, rows: number): void;
+    sendSignal(signal: string): void;
+    startedAt(): (string | undefined);
+    takeInput(): WritableStream<Uint8Array>;
+    takeOutput(): ReadableStream<Uint8Array>;
+  }
+  export class SigningAlgorithm {
+    private constructor();
+    generate(): Uint8Array;
+    publicKey(key: (ArrayBuffer | Uint8Array)): Uint8Array;
+    sign(key: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array)): Uint8Array;
+    verify(key: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
+  }
+  export class StaticAsset {
+    private constructor();
+    readonly size: number;
+    static open(uri: string): Promise<StaticAsset>;
+    read(offset: number, length: number): Uint8Array;
+  }
+  export class TarFilter {
+    private constructor();
+    close(): void;
+    decide(include: boolean): void;
+    pack(path: string, gzip: boolean, entries: (value: string) => void): ReadableStream<Uint8Array>;
+  }
+  export class TcpListener {
+    private constructor();
+    readonly port: number;
+    accept(): Promise<TcpStream>;
+    close(): void;
+  }
+  export class TcpStream {
+    private constructor();
+    readable(): (ReadableStream<Uint8Array> | undefined);
+    writable(): (WritableStream<Uint8Array> | undefined);
+  }
+  export class TextCodec {
+    private constructor();
+    encode(text: string, stream: boolean): Uint8Array;
+  }
+  export class UdpSocket {
+    private constructor();
+    readonly port: number;
+    close(): void;
+    receive(): Promise<Datagram>;
+    send(data: (ArrayBuffer | Uint8Array), host: string, number: number): Promise<number>;
+  }
+  export class UnixListener {
+    private constructor();
+    accept(): Promise<UnixStream>;
+    close(): void;
+  }
+  export class UnixStream {
+    private constructor();
+    readable(): (ReadableStream<Uint8Array> | undefined);
+    writable(): (WritableStream<Uint8Array> | undefined);
+  }
+  export class WebCrypto {
+    private constructor();
+    static aes128Gcm(secret: (ArrayBuffer | Uint8Array)): CipherKey;
+    static aes256Gcm(secret: (ArrayBuffer | Uint8Array)): CipherKey;
+    static derivationKey(secret: (ArrayBuffer | Uint8Array)): DerivationKey;
+    static ed25519(secret: (ArrayBuffer | Uint8Array), public: (ArrayBuffer | Uint8Array)): PrivateKey;
+    static generateAes128Gcm(): CipherKey;
+    static generateAes256Gcm(): CipherKey;
+    static generateEd25519(): PrivateKey;
+    static generateHmacSha1(length: number): MacKey;
+    static generateHmacSha256(length: number): MacKey;
+    static generateHmacSha384(length: number): MacKey;
+    static generateHmacSha512(length: number): MacKey;
+    static generateP256(): PrivateKey;
+    static generateP384(): PrivateKey;
+    static hmacSha1(secret: (ArrayBuffer | Uint8Array)): MacKey;
+    static hmacSha256(secret: (ArrayBuffer | Uint8Array)): MacKey;
+    static hmacSha384(secret: (ArrayBuffer | Uint8Array)): MacKey;
+    static hmacSha512(secret: (ArrayBuffer | Uint8Array)): MacKey;
+    static p256(secret: (ArrayBuffer | Uint8Array), public: (ArrayBuffer | Uint8Array)): PrivateKey;
+    static p384(secret: (ArrayBuffer | Uint8Array), public: (ArrayBuffer | Uint8Array)): PrivateKey;
+    static rsaPkcs1Sha256(secret: (ArrayBuffer | Uint8Array)): PrivateKey;
+    static rsaPkcs1Sha384(secret: (ArrayBuffer | Uint8Array)): PrivateKey;
+    static rsaPkcs1Sha512(secret: (ArrayBuffer | Uint8Array)): PrivateKey;
+    static rsaPssSha256(secret: (ArrayBuffer | Uint8Array)): PrivateKey;
+    static rsaPssSha384(secret: (ArrayBuffer | Uint8Array)): PrivateKey;
+    static rsaPssSha512(secret: (ArrayBuffer | Uint8Array)): PrivateKey;
+    static verifyEd25519(public: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
+    static verifyP256(public: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
+    static verifyP384(public: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
+    static verifyRsaPkcs1Sha256(public: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
+    static verifyRsaPkcs1Sha384(public: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
+    static verifyRsaPkcs1Sha512(public: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
+    static verifyRsaPssSha256(public: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
+    static verifyRsaPssSha384(public: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
+    static verifyRsaPssSha512(public: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
+  }
+  export class WebSocketHandle {
+    private constructor();
+    bufferedAmount(): number;
+    close(code: number, reason: string): void;
+    closing(): boolean;
+    receive(): Promise<WebSocketEvent>;
+    reserveBinary(length: number): WebSocketWrite;
+    sendBinary(bytes: (ArrayBuffer | Uint8Array)): void;
+    sendText(text: string): void;
+  }
+  export class WebSocketWrite {
+    private constructor();
+    finish(bytes: ((ArrayBuffer | Uint8Array) | undefined)): void;
+  }
+  export class ZipReader {
+    private constructor();
+    names(): Array<string>;
+    read(name: string): Uint8Array;
+  }
+  export class ZipWriter {
+    private constructor();
+    add(name: string, data: (ArrayBuffer | Uint8Array)): void;
+    finish(): Uint8Array;
+  }
+  export function bytesTransfer(bytes: (ArrayBuffer | Uint8Array)): Uint8Array;
+  export function compressionBrotli(): Opaque;
+  export function compressionDeflate(): Opaque;
+  export function compressionDeflateRaw(): Opaque;
+  export function compressionGunzip(): Opaque;
+  export function compressionGzip(): Opaque;
+  export function compressionInflate(): Opaque;
+  export function compressionInflateRaw(): Opaque;
+  export function compressionStep(handle: Opaque, input: unknown, output: Uint8Array, eof: boolean): CompressionProgress;
+  export function compressionUnbrotli(): Opaque;
+  export function compressionUnzstd(): Opaque;
+  export function compressionZstd(): Opaque;
+  export function ffiBind(library: Opaque, names: Array<string>): void;
+  export function ffiCallbackClose(id: number): void;
+  export function ffiCallbackPointer(id: number, out: Uint32Array): void;
+  export function ffiClose(library: Opaque): void;
+  export function ffiOpen(path: string, global: boolean): Opaque;
+  export function ffiReadBytes(low: number, high: number, length: number): Uint8Array;
+  export function ffiReadString(low: number, high: number): string;
+  export function ffiSymbol(library: Opaque, name: string, out: Uint32Array): void;
+  export function ffiViewBytes(low: number, high: number, length: number): Uint8Array;
+  export function gcAllocatedBytes(): number;
+  export function intlCasemapConvert(s: string, lang: string, upper: boolean): string;
+  export function intlCollatorCompare(c: Opaque, a: string, b: string): number;
+  export function intlCollatorLocale(c: Opaque): string;
+  export function intlCollatorNew(locales: Array<string>, usage: string, sensitivity: string, ignore_punctuation: boolean, numeric: (boolean | undefined), case_first: string): Opaque;
+  export function intlCoreCanonicalize(tag: string): string;
+  export function intlCoreLocaleExpand(tag: string, maximize: boolean): string;
+  export function intlCoreLocaleInfo(tag: string): IntlLocaleInfo;
+  export function intlCoreLocaleNew(tag: string, language: string, script: string, region: string, calendar: string, collation: string, hour_cycle: string, case_first: string, numeric: string, numbering_system: string): string;
+  export function intlCoreResolve(tags: Array<string>, keys: Array<string>): string;
+  export function intlCoreSupported(tags: Array<string>): Array<string>;
+  export function intlDatetimeFormat(f: Opaque, t: number): string;
+  export function intlDatetimeHourCycle(f: Opaque): string;
+  export function intlDatetimeLocale(f: Opaque): string;
+  export function intlDatetimeNew(locale: string, date_style: string, time_style: string, weekday: string, era: string, year: string, month: string, day: string, hour: string, minute: string, second: string, time_zone_name: string, hour_cycle: string, time_zone: string, fsd: number): (Opaque | undefined);
+  export function intlDatetimeParts(f: Opaque, t: number): IntlParts;
+  export function intlDatetimeTimeZone(f: Opaque): string;
+  export function intlDatetimeZoneId(name: string): (string | undefined);
+  export function intlDatetimeZoneOffset(name: string, millis: number): (number | undefined);
+  export function intlDatetimeZoneTransition(name: string, epoch_secs: number, subsec_ns: number, next: boolean): (number | undefined);
+  export function intlDatetimeZones(): Array<string>;
+  export function intlDisplayLocale(locales: Array<string>): string;
+  export function intlDisplayOf(locale: string, kind: string, code: string, style: string, standard: boolean): (string | undefined);
+  export function intlListLocale(f: Opaque): string;
+  export function intlListNew(locales: Array<string>, kind: string, style: string): Opaque;
+  export function intlListParts(f: Opaque, items: Array<string>): IntlParts;
+  export function intlNormalizeText(s: string, form: string): string;
+  export function intlNumberCurrencyDigits(code: string): number;
+  export function intlNumberFormat(nf: Opaque, x: number): string;
+  export function intlNumberFormatString(nf: Opaque, s: string): (string | undefined);
+  export function intlNumberLocale(nf: Opaque): string;
+  export function intlNumberNew(locale: string, numbering_system: string, style: string, currency: string, currency_display: string, currency_sign: string, unit: string, unit_display: string, notation: string, compact_display: string, use_grouping: string, sign: string, min_int: number, min_frac: number, max_frac: number, min_sig: number, max_sig: number, rounding_type: string, increment: number, mode: string, strip_if_integer: boolean): Opaque;
+  export function intlNumberNumberingSystem(nf: Opaque): string;
+  export function intlNumberParts(nf: Opaque, x: number): IntlParts;
+  export function intlNumberPartsString(nf: Opaque, s: string): IntlParts;
+  export function intlPluralCategories(pr: Opaque): Array<string>;
+  export function intlPluralNew(locale: string, ordinal: boolean, min_int: number, min_frac: number, max_frac: number, min_sig: number, max_sig: number, rounding_type: string, increment: number, mode: string, strip_if_integer: boolean): Opaque;
+  export function intlPluralSelect(pr: Opaque, x: number): string;
+  export function intlPluralSelectRange(pr: Opaque, x: number, y: number): string;
+  export function intlRelativeFormat(f: Opaque, value: number, unit: string): string;
+  export function intlRelativeLocale(f: Opaque): string;
+  export function intlRelativeNew(locale: string, style: string, auto: boolean): Opaque;
+  export function intlRelativeParts(f: Opaque, value: number, unit: string): IntlParts;
+  export function intlSegmenterLocale(locales: Array<string>): string;
+  export function intlSegmenterSegment(locale: string, granularity: string, s: string): IntlSegments;
+  export function ioAbort(stream: Opaque, reason: unknown): boolean;
+  export function ioCancel(stream: Opaque): void;
+  export function ioClose(stream: Opaque, callback: unknown): void;
+  export function ioPull(stream: Opaque, view: unknown, callback: unknown): void;
+  export function ioWrite(stream: Opaque, chunk: unknown, callback: unknown): void;
+  export function napiLoad(path: string, init: unknown): unknown;
+}

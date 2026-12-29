@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "customConditions": []
+  },
+  "include": [
+    "../src/index.ts"
+  ]
+}

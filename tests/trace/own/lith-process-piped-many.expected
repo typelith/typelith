@@ -1,0 +1,9 @@
+big true
+queued true
+eof 0
+wait 0
+child 0 40000 true 0
+child 1 40001 true 0
+child 2 40002 true 0
+child 3 40003 true 0
+wc 70001 0

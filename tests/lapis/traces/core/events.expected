@@ -1,0 +1,208 @@
+checksum 394297502
+tab order: pos1 two one four list extra
+focusable three false five true hidden false bar false
+-- Tab through, then Shift+Tab
+  outer keydown target outer cur outer key "Tab" code Tab repeat false mods 0
+  outer focusin target pos1 cur outer related - bubbles true
+active pos1 state 12
+  outer keydown target pos1 cur outer key "Tab" code Tab repeat false mods 0
+  outer focusout target pos1 cur outer related two bubbles true
+  two focus target two cur two related pos1 bubbles false
+  outer focusin target two cur outer related pos1 bubbles true
+active two state 12
+  outer keydown target two cur outer key "Tab" code Tab repeat false mods 0
+  outer focusout target two cur outer related one bubbles true
+  one focus target one cur one related two bubbles false
+  outer focusin target one cur outer related two bubbles true
+  one keyup target one cur one key "Tab" code Tab repeat false mods 0
+active one state 12
+  outer keydown target one cur outer key "Tab" code Tab repeat false mods 0
+  one blur target one cur one related four bubbles false
+  outer focusout target one cur outer related four bubbles true
+  outer focusin target four cur outer related one bubbles true
+active four state 12
+  four keydown target four cur four key "Tab" code Tab repeat false mods 0
+  outer keydown target four cur outer key "Tab" code Tab repeat false mods 0
+  outer focusout target four cur outer related list bubbles true
+  outer focusin target list cur outer related four bubbles true
+active list state 12
+  outer keydown target list cur outer key "Tab" code Tab repeat false mods 0
+  outer focusout target list cur outer related extra bubbles true
+  outer focusin target extra cur outer related list bubbles true
+active extra state 12
+  outer keydown target extra cur outer key "Tab" code Tab repeat false mods 1 shift
+  extra blur target extra cur extra related list bubbles false
+  outer focusout target extra cur outer related list bubbles true
+  outer focusin target list cur outer related extra bubbles true
+active list state 12
+  outer keydown target list cur outer key "Tab" code Tab repeat false mods 1 shift
+  outer focusout target list cur outer related four bubbles true
+  outer focusin target four cur outer related list bubbles true
+active four state 12
+-- traced: focus ring moves (node calls and transactions)
+ui dispatch 16777219 FocusOut
+  outer focusout target four cur outer related one bubbles true
+ui dispatch 16777221 Focus
+  one focus target one cur one related four bubbles false
+ui dispatch 16777219 FocusIn
+  outer focusin target one cur outer related four bubbles true
+tx 2
+  paint 17.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 7.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 5.1 bg #f1f5f9ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0 ring #3b82f680 2 offset #00000000 0
+  paint 11.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 21.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 28.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 182801801
+ui dispatch 16777219 KeyDown
+  outer keydown target one cur outer key "Tab" code Tab repeat false mods 0
+ui dispatch 16777221 Blur
+  one blur target one cur one related four bubbles false
+ui dispatch 16777219 FocusOut
+  outer focusout target one cur outer related four bubbles true
+ui dispatch 16777219 FocusIn
+  outer focusin target four cur outer related one bubbles true
+tx 3
+  paint 5.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 11.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0 ring #3b82f6ff 2 offset #00000000 2
+checksum 3363441806
+active four state 12
+-- Tab prevented by a keydown handler
+  four keydown target four cur four key "Tab" code Tab repeat false mods 0
+  outer keydown target four cur outer key "Tab" code Tab repeat false mods 0
+active four state 12
+-- Escape bubbles from four
+  four keydown target four cur four key "Escape" code Escape repeat false mods 0
+  outer keydown target four cur outer key "Escape" code Escape repeat false mods 0
+-- Enter and Space activate the focused button
+  outer focusout target four cur outer related one bubbles true
+  one focus target one cur one related four bubbles false
+  outer focusin target one cur outer related four bubbles true
+  outer keydown target one cur outer key "Enter" code Enter repeat false mods 0
+  one click target one cur one x -8 y -8 client 0 0 button 0 buttons 0 detail 0 mods 0 t 48
+  bar click target one cur bar x -8 y -8 client 0 0 button 0 buttons 0 detail 0 mods 0 t 48
+  outer click target one cur outer x 0 y 0 client 0 0 button 0 buttons 0 detail 0 mods 0 t 48
+  one keyup target one cur one key "Enter" code Enter repeat false mods 0
+  outer keydown target one cur outer key " " code Space repeat false mods 0
+one active true
+  outer keydown target one cur outer key " " code Space repeat true mods 0
+  one keyup target one cur one key " " code Space repeat false mods 0
+  one click target one cur one x -8 y -8 client 0 0 button 0 buttons 0 detail 0 mods 0 t 48
+  bar click target one cur bar x -8 y -8 client 0 0 button 0 buttons 0 detail 0 mods 0 t 48
+  outer click target one cur outer x 0 y 0 client 0 0 button 0 buttons 0 detail 0 mods 0 t 48
+one active false clicks 2
+  outer keydown target one cur outer key " " code Space repeat false mods 0
+  one keyup target one cur one key " " code Space repeat false mods 0
+clicks after a prevented Space keyup 2
+-- modifiers and repeat
+  outer keydown target one cur outer key "a" code KeyA repeat false mods 2 ctrl
+  one keyup target one cur one key "a" code KeyA repeat false mods 2 ctrl
+  outer keydown target one cur outer key "Shift" code ShiftLeft repeat false mods 1 shift
+  outer keydown target one cur outer key "Z" code KeyZ repeat false mods 1 shift
+  outer keydown target one cur outer key "Z" code KeyZ repeat true mods 1 shift
+  one keyup target one cur one key "Z" code KeyZ repeat false mods 1 shift
+  one keyup target one cur one key "Shift" code ShiftLeft repeat false mods 0
+  outer keydown target one cur outer key "q" code KeyQ repeat false mods 0
+  one keyup target one cur one key "q" code KeyQ repeat false mods 0
+  outer keydown target one cur outer key "1" code Digit1 repeat false mods 0
+  one keyup target one cur one key "1" code Digit1 repeat false mods 0
+  outer keydown target one cur outer key " " code Space repeat false mods 0
+  one keyup target one cur one key " " code Space repeat false mods 0
+  one click target one cur one x -8 y -8 client 0 0 button 0 buttons 0 detail 0 mods 0 t 48
+  bar click target one cur bar x -8 y -8 client 0 0 button 0 buttons 0 detail 0 mods 0 t 48
+  outer click target one cur outer x 0 y 0 client 0 0 button 0 buttons 0 detail 0 mods 0 t 48
+clicks after typing a space 3
+-- pointer focus: no focus-visible until a key is pressed
+  bar pointerdown target two cur bar x 101.8203125 y 16 client 109.8203125 24 button 0 buttons 1 detail 0 mods 0 t 48
+  one blur target one cur one related two bubbles false
+  outer focusout target one cur outer related two bubbles true
+  two focus target two cur two related one bubbles false
+  outer focusin target two cur outer related one bubbles true
+  two clicked (no event parameter)
+  bar click target two cur bar x 101.8203125 y 16 client 109.8203125 24 button 0 buttons 0 detail 1 mods 0 t 48
+  outer click target two cur outer x 109.8203125 y 24 client 109.8203125 24 button 0 buttons 0 detail 1 mods 0 t 48
+active two state 5
+  outer keydown target two cur outer key "x" code KeyX repeat false mods 0
+active two state 13
+-- click on the disabled button: focus goes nowhere, no click
+  bar pointerdown target three cur bar x 172.3671875 y 16 client 180.3671875 24 button 0 buttons 1 detail 0 mods 0 t 48
+  outer focusout target two cur outer related - bubbles true
+active -
+-- pointerdown on a tabIndex=-1 view focuses it
+  inner pointerdown target inner cur inner x 16 y 8 client 40 64 button 0 buttons 1 detail 0 mods 0 t 48
+  outer focusin target inner cur outer related - bubbles true
+  inner click target inner cur inner x 16 y 8 client 40 64 button 0 buttons 0 detail 1 mods 0 t 48
+active inner state 5
+-- pointerdown preventDefault keeps the focus
+  outer focusout target inner cur outer related one bubbles true
+  one focus target one cur one related inner bubbles false
+  outer focusin target one cur outer related inner bubbles true
+  inner pointerdown target inner cur inner x 18 y 8 client 42 64 button 0 buttons 1 detail 0 mods 0 t 48
+  inner click target inner cur inner x 18 y 8 client 42 64 button 0 buttons 0 detail 2 mods 0 t 48
+active one state 12
+-- click on a non-focusable area blurs
+  one blur target one cur one related - bubbles false
+  outer focusout target one cur outer related - bubbles true
+  stopper click target stopper cur stopper x 382 y 12 client 390 60 button 0 buttons 0 detail 1 mods 0 t 48
+  outer click target stopper cur outer x 390 y 60 client 390 60 button 0 buttons 0 detail 1 mods 0 t 48
+active -
+-- drag with pointer capture
+  drag pointerenter target drag cur drag x 5 y 5 client 13 93 button -1 buttons 0 detail 0 mods 0 t 48
+  drag pointermove target drag cur drag x 5 y 5 client 13 93 button -1 buttons 0 detail 0 mods 0 t 48
+  drag pointerdown target drag cur drag x 5 y 5 client 13 93 button 0 buttons 1 detail 0 mods 0 t 48
+captured true
+  drag pointermove target drag cur drag x 30 y 6 client 38 94 button -1 buttons 1 detail 0 mods 0 t 48
+  drag pointermove target drag cur drag x 372 y 212 client 380 300 button -1 buttons 1 detail 0 mods 0 t 48
+  drag pointermove target drag cur drag x 372 y 217 client 380 305 button -1 buttons 1 detail 0 mods 0 t 48
+  drag pointerup target drag cur drag x 372 y 217 client 380 305 button 0 buttons 0 detail 0 mods 0 t 48
+  outer click target drag cur outer x 380 y 305 client 380 305 button 0 buttons 0 detail 1 mods 0 t 48
+captured after up false
+  drag pointerleave target drag cur drag x 382 y 222 client 390 310 button -1 buttons 0 detail 0 mods 0 t 48
+-- wheel: prevented, then scrolls
+  list wheel target row0 delta 0 30 x 192 y 5
+checksum 394297502
+scrollY 0
+  list wheel target row0 delta 0 30 x 192 y 5
+checksum 394297502
+scrollY 30
+-- click a scrolled row: local coordinates follow the scroll
+  row2 click target row2 cur row2 x 7 y 10 client 15 196 button 0 buttons 0 detail 1 mods 0 t 548
+  outer click target row2 cur outer x 15 y 196 client 15 196 button 0 buttons 0 detail 1 mods 0 t 548
+  row2 click target row2 cur row2 x 7 y 10 client 15 196 button 0 buttons 0 detail 2 mods 0 t 548
+  row2 dblclick target row2 cur row2 x 7 y 10 client 15 196 button 0 buttons 0 detail 2 mods 0 t 548
+checksum 394297502
+-- double click, context menu (pointer and keyboard)
+  row2 click target row2 cur row2 x 9 y 10 client 17 196 button 0 buttons 0 detail 1 mods 0 t 1148
+  outer click target row2 cur outer x 17 y 196 client 17 196 button 0 buttons 0 detail 1 mods 0 t 1148
+  row2 click target row2 cur row2 x 9 y 10 client 17 196 button 0 buttons 0 detail 2 mods 0 t 1148
+  outer click target row2 cur outer x 17 y 196 client 17 196 button 0 buttons 0 detail 2 mods 0 t 1148
+  row2 dblclick target row2 cur row2 x 9 y 10 client 17 196 button 0 buttons 0 detail 2 mods 0 t 1148
+  row2 contextmenu target row2 cur row2 x 9 y 10 client 17 196 button 2 buttons 2 detail 0 mods 0 t 1148
+  outer contextmenu target row2 cur outer x 17 y 196 client 17 196 button 2 buttons 2 detail 0 mods 0 t 1148
+  one focus target one cur one related - bubbles false
+  outer focusin target one cur outer related - bubbles true
+  outer keydown target one cur outer key "ContextMenu" code ContextMenu repeat false mods 0
+  outer contextmenu target one cur outer x 39.2734375 y 24 client 39.2734375 24 button -1 buttons 0 detail 0 mods 0 t 1148
+  one keyup target one cur one key "ContextMenu" code ContextMenu repeat false mods 0
+  outer keydown target one cur outer key "F10" code F10 repeat false mods 1 shift
+  outer contextmenu target one cur outer x 39.2734375 y 24 client 39.2734375 24 button -1 buttons 0 detail 0 mods 1 shift t 1148
+  one keyup target one cur one key "F10" code F10 repeat false mods 1 shift
+-- programmatic focus and blur
+active one state 12
+  one blur target one cur one related five bubbles false
+  outer focusout target one cur outer related five bubbles true
+  outer focusin target five cur outer related one bubbles true
+active five state 12
+active five state 12
+  outer focusout target five cur outer related - bubbles true
+active -
+-- removing the focused node
+  outer focusin target extra cur outer related - bubbles true
+active extra state 12
+  outer focusout target extra cur outer related - bubbles true
+checksum 3111973454
+active -
+  outer keydown target outer cur outer key "Tab" code Tab repeat false mods 0
+  outer focusin target pos1 cur outer related - bubbles true
+active pos1 state 12
+  outer focusout target pos1 cur outer related - bubbles true

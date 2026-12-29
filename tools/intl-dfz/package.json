@@ -1,0 +1,8 @@
+{
+  "name": "lith-intl-dfz",
+  "private": true,
+  "type": "module",
+  "lith": {
+    "locales": ["en", "en-GB", "de", "fr", "ja", "zh-Hans", "zh-Hant", "ko", "es", "ar", "he", "hi", "tr", "ru"]
+  }
+}

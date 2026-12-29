@@ -1,0 +1,9 @@
+# Real Node-API addons for the lith Node-API runtime's tests: built by crates/lith-runtime/tests/napi.rs
+# with `cargo build --locked --release` into its own target directory. A workspace of its own: the addons pull
+# napi-rs and neon from crates.io and never enter the lith workspace or liblith.a.
+[workspace]
+resolver = "2"
+members = ["napi2", "napi3", "neon1"]
+
+[profile.release]
+debug = false

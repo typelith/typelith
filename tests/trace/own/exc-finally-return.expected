@@ -1,0 +1,12 @@
+try false
+finally runs
+try true
+finally runs
+1 2
+finally wins
+cleanup
+from catch
+t0f0f1t2f2f3
+inner finally ab
+outer finally abc
+a

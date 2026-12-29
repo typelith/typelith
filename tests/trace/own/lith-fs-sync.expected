@@ -1,0 +1,22 @@
+"hello\nworld ✓ é\n"
+19 104 10
+0,1,2,255
+created by append
+exists true false true
+stat 19 true false false 1 true
+stat dir true false
+stat missing undefined undefined
+utimes 1000500 2000250
+mkdir out/tmp/lith-fs-sync/d undefined
+mkdir plain undefined
+readdir a.txt,b.bin,c.txt,d,g
+entry a.txt true false false true
+entry b.bin true false false true
+entry c.txt true false false true
+entry d false true false true
+entry g false true false true
+copy 16
+rename false true
+realpath true true
+realpath lexical true
+after rm a.txt,c.txt

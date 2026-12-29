@@ -1,0 +1,35 @@
+inst loc: 2/29/2024, 12:34:56 PM
+inst dateStyle: Feb 29, 2024
+pd loc: 2/29/2024
+pd full: Thursday, February 29, 2024
+pd ym: February 2024
+pd timeStyle: true
+pt loc: 12:34:56 PM
+pt 24h: 12:34
+pt dateStyle: true
+pdt loc: 2/29/2024, 12:34:56 PM
+pdt styles: Feb 29, 2024, 12:34 PM
+pym loc: 2/2024
+pym long: February 2024
+pym iso err: true
+pmd loc: 2/29
+pmd long: February 29
+pmd iso err: true
+zdt loc: 2/29/2024, 12:34:56 PM EST
+zdt dateStyle: February 29, 2024
+zdt timeStyle: 12:34:56 PM EST
+zdt tz err: true
+dur loc: 1 day, 2 hr | 1 day, 2 hours
+dtf inst: Feb 29, 2024, 12:34 PM
+dtf pd: Feb 29, 2024
+dtf pt: 12:34 PM
+dtf pdt: Feb 29, 2024, 12:34 PM
+dtf pym: Feb 2024
+dtf pmd: Feb 29
+dtf parts pd: [{"type":"month","value":"Feb"},{"type":"literal","value":" "},{"type":"day","value":"29"},{"type":"literal","value":", "},{"type":"year","value":"2024"}]
+dtf zdt err: true
+dtf dur err: true
+date.toTemporalInstant: 2024-02-29T12:34:56.123Z 1969-12-31T23:59:47.655Z
+date NaN: true
+tags: Temporal.Instant Temporal.Duration Temporal.PlainDate Temporal.PlainTime Temporal.PlainDateTime Temporal.PlainYearMonth Temporal.PlainMonthDay Temporal.ZonedDateTime
+now ok: true true true

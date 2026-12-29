@@ -1,0 +1,28 @@
+7 7
+declare step1 d1 step2 d2 close
+true 7
+assign reference step1 d1 set:7 step2 d2 close
+[ 7 ]
+index index step1 d close
+7 [ undefined, 3 ]
+declare-rest step1 d step2 step3 done close
+7 [ undefined, 3 ]
+assign-rest step1 d step2 step3 done close
+hole step1 step2 hole-default close
+7 7
+exhausted open next:0 empty1 empty2
+empty open return
+empty-declare open return
+throw-declare step1 throw-default close caught:default
+throw-default step1 throw-default close caught:default
+throw-reference open throw-reference return caught:reference
+throw-setter step1 throw-setter close caught:setter
+original-error open next:0 throw-default return caught:default
+close-error open next:0 return caught:close
+step-error open next:0 caught:step
+rest-step-error open next:0 caught:step
+nested-assign outer-step step1 throw-default close outer-close caught:default
+nested-declare outer-step step1 throw-default close outer-close caught:default
+2
+dependent reference state:1 default set:7 state:2 close
+1 [ 2, 3, 4 ]

@@ -1,0 +1,9 @@
+{
+ "origin": "https://github.com/denoland/std",
+ "revision": "e2aa1cc84730b1c855a022620521f93b663d7207",
+ "license": "MIT",
+ "code": true,
+ "files": [
+  { "name": "src", "archive": true, "url": "https://codeload.github.com/denoland/std/tar.gz/e2aa1cc84730b1c855a022620521f93b663d7207", "sha256": "888fd9c92a938092fc102d196eece1a4066ce8301100e1d269f476912eef9c7b" }
+ ]
+}

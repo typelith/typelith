@@ -1,0 +1,61 @@
+// Built for Windows by ../windows.test.mjs and run in the VM's console session; PowerShell checks the known folders,
+// the Run key and the URL handler the test registered.
+import {
+  acquireSingleInstance, autostartStatus, dirs, info, openSettings, openUrl, setAutostart, setBadge, PlatformError,
+} from "@lapisui/app";
+import { alert, confirm } from "@lapisui/app/dialog";
+import { locale } from "@lapisui/app/locale";
+import { requestReview } from "@lapisui/app/review";
+import { argv } from "lith:process";
+
+const [step, value, extra] = argv.slice(2);
+try {
+  if (step === "dirs") {
+    console.log("info " + JSON.stringify(await info()));
+    console.log("dirs " + JSON.stringify(await dirs()));
+  } else if (step === "open") {
+    console.log("opened " + String(await openUrl(value!)));
+  } else if (step === "open-file") {
+    console.log("opened " + String(await openUrl(value!)));
+  } else if (step === "autostart-on") {
+    console.log("autostart " + await setAutostart(true, { args: ["--hidden", "a b"] }));
+  } else if (step === "autostart-status") {
+    console.log("autostart " + await autostartStatus());
+  } else if (step === "autostart-off") {
+    console.log("autostart " + await setAutostart(false));
+  } else if (step === "settings") {
+    await openSettings();
+  } else if (step === "badge") {
+    await setBadge(3);
+  } else if (step === "review") {
+    await requestReview();
+  } else if (step === "locale") {
+    console.log("locale " + JSON.stringify(await locale()));
+  } else if (step === "single-primary") {
+    const inst = await acquireSingleInstance();
+    if (!inst.isPrimary) { console.log("not-primary"); }
+    else {
+      console.log("primary-ready");
+      const it = inst.activations[Symbol.asyncIterator]();
+      const timeout = new Promise<"timeout">(resolve => setTimeout(() => resolve("timeout"), Number(value ?? "15000")));
+      const got = await Promise.race([it.next(), timeout]);
+      if (got === "timeout") console.log("primary-timeout");
+      else if (!got.done) console.log("activation " + JSON.stringify(got.value));
+      await inst.close();
+      console.log("primary-closed");
+    }
+  } else if (step === "single-secondary") {
+    // `default`: the program's own arguments
+    const inst = await acquireSingleInstance(value === "default" ? {} : { args: [value ?? "arg1", extra ?? "arg2"] });
+    console.log("secondary " + String(inst.isPrimary));
+    if (inst.isPrimary) await inst.close();
+  } else if (step === "alert") {
+    await alert(value ?? "Hello TaskDialog");
+    console.log("alert-ok");
+  } else if (step === "confirm") {
+    const ok = await confirm(value ?? "Confirm TaskDialog");
+    console.log("confirm " + String(ok));
+  }
+} catch (e) {
+  console.log("error " + (e instanceof PlatformError ? e.code : e instanceof TypeError ? "TypeError" : String(e)));
+}

@@ -1,0 +1,8 @@
+urlencoded 10000 10000
+urlencoded 10001 RangeError: Form has more than 10000 fields
+multipart 10000 10000
+multipart 10001 RangeError: Form has more than 10000 fields
+headers RangeError: Form part has more than 16384 bytes of headers
+endless RangeError: Body exceeds size limit
+true true
+memory RangeError: Body exceeds size limit

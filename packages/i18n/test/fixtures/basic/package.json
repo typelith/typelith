@@ -1,0 +1,10 @@
+{
+  "name": "i18n-fixture-basic",
+  "private": true,
+  "type": "module",
+  "lith": {
+    "locales": ["en", "zh-Hans", "ru"],
+    "sourceLocale": "en",
+    "i18n": { "catalogs": "src/{dir}/locales/{locale}.po", "missing": "warn" }
+  }
+}

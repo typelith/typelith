@@ -1,0 +1,57 @@
+-- mount: binds, a transform program and a color value in the first transaction
+tx 1
+  value v6.1 = 0
+  program 1 in 1 out 1 regs 2 consts 6 code 2
+  derive program 1 v6.1 -> v7.1
+  value v8.1 = 4014228735 color
+  value v9.1 = 0
+  value-animate v9.1 to 12 curve 64ms (0 0 1 1)
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 5.1 into 3.1 before end
+  insert 4.1 into 3.1 before 5.1
+  box 1.1 0 0 160 80 opacity 1
+  box 3.1 0 0 160 80 opacity 1
+  paint 3.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 12 12 40 24 opacity 1
+  box 5.1 12 44 40 24 opacity 1
+  paint 5.1 bg #3b82f6ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  bind 4.1 opacity <- v7.1
+  bind 4.1 x <- v6.1
+  bind 4.1 backgroundColor <- v8.1
+  bind 5.1 y <- v9.1
+card x 12 opacity 1 bg 4014228735 x.value 0 fade.value 1
+ok three bindings on the card and one on the chip
+ok the transform is one program and one derive
+ok animate attachment drives the bound value (a value-animate, no animate command)
+-- animateTo: one command, then the compositor moves the card frame by frame
+tx 2
+  value-subscribe v6.1 on
+  value-animate v6.1 to 100 curve 80ms (0 0 1 1)
+frame 0 card x 32 opacity 0.8500000238418579 bg 4014228735 commands-for-card 0
+frame 1 card x 52 opacity 0.699999988079071 bg 4014228735 commands-for-card 0
+frame 2 card x 72 opacity 0.5499999523162842 bg 4014228735 commands-for-card 0
+frame 3 card x 92 opacity 0.3999999761581421 bg 4014228735 commands-for-card 0
+frame 4 card x 112 opacity 0.25 bg 4014228735 commands-for-card 0
+frame 5 card x 112 opacity 0.25 bg 4014228735 commands-for-card 0
+frame 6 card x 112 opacity 0.25 bg 4014228735 commands-for-card 0
+ok the card was moved by the compositor (no card commands after the first frame)
+ok subscribe delivered the start value and at most one value per frame
+subscribed 0 20.000000298023224 40.00000059604645 60.00000238418579 80.0000011920929 100
+animateTo done x.value 100 fade.value 0.25
+-- color value and an interrupting set
+tx 9
+  value-subscribe v6.1 off
+  value-animate v8.1 to 998438655 curve 48ms (0 0 1 1)
+  value-animate v6.1 to 0 curve 1000ms (0.25 0.10000000149011612 0.3499999940395355 1)
+ok .value reads the write before the compositor applies it
+tx 10
+  value-set v6.1 = 40 keep-velocity
+interrupted animateTo resolves false
+card x 52 opacity 0.699999988079071 bg 998438655 x.value 40
+checksum 497296709

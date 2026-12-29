@@ -1,0 +1,22 @@
+round days rel PlainDate: P465D
+round years rel PlainDate: P1Y1M3D
+round weeks rel PlainDate: P5W5D
+round largestUnit hour: PT26H
+round largestUnit day: P1DT6H
+round smallest+largest: PT2H
+round hours rel ZDT spring: PT23H
+round hours rel ZDT fall: PT25H
+round obj rel ZDT: PT23H
+total years leap: 1
+total years common: 1
+total months: 12.483870967741936
+total days spring: 1
+total days fall: 1
+total hours spring: 23
+compare Jan: 1
+compare Feb: -1
+compare DST spring: -1
+compare DST fall: 1
+no rel total: true
+no rel round: true
+empty round: true

@@ -1,0 +1,27 @@
+[package]
+name = "lapis-path"
+description = "Geometry of Lapis vector drawing: PathData and SVG d parsing, flattening and arc length, trim, dashes, tessellation (lyon), coverage meshes and CPU raster (reference), hit testing; pure Rust, #![forbid(unsafe_code)], no GPU"
+workspace = "../.."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "lapis_path"
+
+[features]
+default = ["tess"]
+# Tessellation (lyon): without it only the coverage mesh data structures and CPU raster remain (lapis-gpu uses only that part and does not depend on lyon)
+tess = ["dep:lyon_tessellation"]
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+# Transcendental functions (arc to Bezier, round dots) use libm: the same implementation as anim.rs in lapis, bit-identical on macOS and Linux (CPU goldens are deterministic across platforms)
+libm = "0.2.16"
+# Path tessellation uses lyon (tessellation only, which brings lyon_path / lyon_geom). Pinned to an exact version, upgrade in its own PR
+lyon_tessellation = { version = "=1.0.23", default-features = false, optional = true }
+
+[lints]
+workspace = true

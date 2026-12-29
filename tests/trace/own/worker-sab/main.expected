@@ -1,0 +1,9 @@
+main 0 null true
+sum 10
+ready w1 1
+stored 42
+view 99 7
+echo hello
+bye 1
+exit 0
+terminated 1

@@ -1,0 +1,12 @@
+true true 128,255 -128,-1 0,127,128,255
+unsigned 128 255
+signed -128 -129
+true true 0 0
+predicate 1 0 true 3
+predicate -1 1 true 3
+predicate -1 2 true 3
+captured 1,-1,-1 42,42,42
+throw true 2
+empty 0 true true
+callable true
+truth 42,42,42

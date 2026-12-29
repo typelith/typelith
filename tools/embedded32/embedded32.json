@@ -1,0 +1,6 @@
+{
+  "linux-arm64": {
+    "url": "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1/hosttools_linux-aarch64.tar.xz",
+    "sha256": "c08e11efa5076b8e5a80e15f1923fdec4d87894259cee48ce85693dcb90dfb01"
+  }
+}

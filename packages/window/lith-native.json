@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/android.gen.ts": {
+      "platform": "android",
+      "module": "window_android",
+      "requires": {
+        "jvmClasses": [
+          "android/content/Context",
+          "lith/lapis/LapisContext",
+          "lith/lapis/LapisWindow"
+        ]
+      }
+    },
+    "src/gen/windows.gen.ts": {
+      "platform": "windows",
+      "module": "win32",
+      "requires": {
+        "libraries": [
+          "USER32.dll"
+        ]
+      }
+    }
+  }
+}

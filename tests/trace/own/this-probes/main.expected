@@ -1,0 +1,51 @@
+31 [
+  34, 32, 35, 32,
+  36, 40, 33, 37
+]
+1.5
+get m2 0.75
+hello ts
+hi ts
+function
+true
+ping ping true true 2 true
+2 m
+withThis 5 35 thisfn
+plain 6
+[1,null,{"three":3}]
+a12;b22;
+this 5035 10 1005
+get valueOf
+call valueOf
+7
+apply add ints 4
+apply add fractions 475
+apply add big 4294967294
+apply scale on P3 12
+apply this 15
+7
+method value 12 null /2/3
+receiver 
+receiver error
+i8 2:110,121
+0|127|-128|-1|1 0|127|128|255|1
+-1:0:0
+argument expression
+brand 
+12
+15 30
+1 2
+4 30 40
+callback true 0 undefined undefined undefined
+callback true 1 undefined undefined undefined
+callback true 4 1 undefined undefined
+callback true 5 1 5 undefined
+callback true 8 1 5 8
+bound true 6 prefix 5
+after synchronous callbacks
+zero 0
+undefined 1
+four 4
+five 5
+eight 8
+bound result 9

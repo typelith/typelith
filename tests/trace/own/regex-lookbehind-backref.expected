@@ -1,0 +1,87 @@
+s213 giu "\ncx_A" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5]]
+s213 giu "a_1xébcbx" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null],[6,"",null],[7,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5],[6,["",null],6],[7,["",null],7]]
+s213 giu "a_1xébcb" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null],[6,"",null],[7,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5],[6,["",null],6],[7,["",null],7]]
+s213 giu " .x" [[0,"",null],[1,"",null],[2,"",null],[3,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3]]
+s213 giu "\n\nx" [[0,"",null],[1,"",null],[2,"",null],[3,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3]]
+s213 giu " " [[0,"",null],[1,"",null]] [[0,["",null],0],[1,["",null],1]]
+s213 giu "abcb1" [[0,"",null],[1,"",null],[2,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2]]
+s213 giu "a_1xé😀" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null],[7,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5],[7,["",null],7]]
+s213 gu "\ncx_A" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5]]
+s213 gu "a_1xébcbx" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null],[6,"",null],[7,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5],[6,["",null],6],[7,["",null],7]]
+s213 gu "a_1xébcb" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null],[6,"",null],[7,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5],[6,["",null],6],[7,["",null],7]]
+s213 gu " .x" [[0,"",null],[1,"",null],[2,"",null],[3,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3]]
+s213 gu "\n\nx" [[0,"",null],[1,"",null],[2,"",null],[3,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3]]
+s213 gu " " [[0,"",null],[1,"",null]] [[0,["",null],0],[1,["",null],1]]
+s213 gu "abcb1" [[0,"",null],[1,"",null],[2,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2]]
+s213 gu "a_1xé😀" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null],[7,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5],[7,["",null],7]]
+s213 gi "\ncx_A" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5]]
+s213 gi "a_1xébcbx" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null],[6,"",null],[7,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5],[6,["",null],6],[7,["",null],7]]
+s213 gi "a_1xébcb" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null],[6,"",null],[7,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5],[6,["",null],6],[7,["",null],7]]
+s213 gi " .x" [[0,"",null],[1,"",null],[2,"",null],[3,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3]]
+s213 gi "\n\nx" [[0,"",null],[1,"",null],[2,"",null],[3,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3]]
+s213 gi " " [[0,"",null],[1,"",null]] [[0,["",null],0],[1,["",null],1]]
+s213 gi "abcb1" [[0,"",null],[1,"",null],[2,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2]]
+s213 gi "a_1xé😀" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null],[6,"",null],[7,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5],[6,["",null],6],[7,["",null],7]]
+s213 g "\ncx_A" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5]]
+s213 g "a_1xébcbx" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null],[6,"",null],[7,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5],[6,["",null],6],[7,["",null],7]]
+s213 g "a_1xébcb" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null],[6,"",null],[7,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5],[6,["",null],6],[7,["",null],7]]
+s213 g " .x" [[0,"",null],[1,"",null],[2,"",null],[3,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3]]
+s213 g "\n\nx" [[0,"",null],[1,"",null],[2,"",null],[3,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3]]
+s213 g " " [[0,"",null],[1,"",null]] [[0,["",null],0],[1,["",null],1]]
+s213 g "abcb1" [[0,"",null],[1,"",null],[2,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2]]
+s213 g "a_1xé😀" [[0,"",null],[1,"",null],[2,"",null],[3,"",null],[4,"",null],[5,"",null],[6,"",null],[7,"",null]] [[0,["",null],0],[1,["",null],1],[2,["",null],2],[3,["",null],3],[4,["",null],4],[5,["",null],5],[6,["",null],6],[7,["",null],7]]
+pos213 giu "a_1xébcbx" [[8,["","bc"],8],[9,["","cb"],9]]
+pos213 giu "abcbab" [[3,["","ab"],3],[4,["","bc"],4],[5,["","ab"],5],[6,["","bc"],6]]
+pos213 giu "BCBc" [[3,["","BC"],3],[4,["","CB"],4]]
+pos213 gu "a_1xébcbx" [[8,["","bc"],8],[9,["","cb"],9]]
+pos213 gu "abcbab" [[3,["","ab"],3],[4,["","bc"],4],[5,["","ab"],5],[6,["","bc"],6]]
+pos213 gu "BCBc" []
+pos213 gi "a_1xébcbx" [[8,["","bc"],8],[9,["","cb"],9]]
+pos213 gi "abcbab" [[3,["","ab"],3],[4,["","bc"],4],[5,["","ab"],5],[6,["","bc"],6]]
+pos213 gi "BCBc" [[3,["","BC"],3],[4,["","CB"],4]]
+pos213 g "a_1xébcbx" [[8,["","bc"],8],[9,["","cb"],9]]
+pos213 g "abcbab" [[3,["","ab"],3],[4,["","bc"],4],[5,["","ab"],5],[6,["","bc"],6]]
+pos213 g "BCBc" []
+lb-in (?<=\1(\w))d i abcCd ["d","C"]@4
+lb-in (?<=\1(\w))d iu abcCd ["d","C"]@4
+lb-in (?<=\1(\w))d  abcCd null
+lb-in (?<=\1([abx]))d  abxxd ["d","x"]@4
+lb-in (?<=\1(\w+))c  ababc ["c","ab"]@4
+lb-in (?<=\1(\w+))c  ababbc ["c","b"]@5
+lb-in (?<=\1(\w+))c  ababdc null
+lb-in (?<=(\w+)\1)c  ababc ["c","abab"]@4
+lb-in (?<=\1(\w))d iu abſSd ["d","S"]@4
+lb-in (?<=\1(\w))d u abſSd null
+lb-neg (?<!(^|[ab]))\w{2}  abcdef ["de",null]@3
+lb-neg (?<!\1(\w))d i abcCd null
+lb-neg (?<!\1(\w))d i abxyd ["d",null]@4
+lb-neg (?<!(a))b\1  xb ["b",null]@1
+lb-neg (?<!(a))b\1  ab null
+lb-neg (?<!([abc]{2}){1,3}\w{1,3}?\1?)x giu bcbx null
+lb-neg (?<!([abc]{2}){1,3}\w{1,3}?\1?)x giu zzzx ["x",null]@3
+lb-io (.)(?<=(\1\1))  abb ["b","b","bb"]@2
+lb-io (.)(?<=(\1\1)) i abB ["B","B","bB"]@2
+lb-io (.)(?<=(\1\1)) iu abB ["B","B","bB"]@2
+lb-io ((\w)\w)(?<=\1\2\1) i aabAaBa ["aB","aB","a"]@4
+lb-io (\w(\w))(?<=\1\2\1) i aabAaBa ["Ba","Ba","a"]@5
+lb-io (?<=(\w))(\w+)(?=\1)  xfoox ["foo","x","foo"]@1
+lb-io (?<=(.))(\w+)(?=\1)    'foo'   ["foo","'","foo"]@3
+lb-io (?<=(.))(\w+)(?=\1)    .foo"   null
+lb-io (\w)(?<!\1\1) g aabbc [[0,["a","a"],1],[2,["b","b"],3],[4,["c","c"],5]]
+lb-q (?<=(\w){3})def  abcdef ["def","a"]@3
+lb-q (?<=(\w){1,3})def  abcdef ["def","a"]@3
+lb-q (?<=(\w){1,3}?)def  abcdef ["def","c"]@3
+lb-q (?<=(?:(a)|(b)){2})x  abx ["x","a",null]@2
+lb-q (?<=(?:(a)|(b)){2})x  bax ["x",null,"b"]@2
+lb-q (?<=(?:(a)|(b)){1,2}?)x  abx ["x",null,"b"]@2
+lb-q (?<=(b+))c  abbbbbbc ["c","bbbbbb"]@7
+lb-q (?<=(b+?))c  abbbbbbc ["c","b"]@7
+lb-q (?<=((?:b\d{2})+))c  ab12b23b34c ["c","b12b23b34"]@10
+lb-nest (?<=a(?!b)\w)c  axc ["c"]@2
+lb-nest (?<=a(?=([^a]{2})d)\w{3})\w\w  abcdef ["ef","bc"]@4
+lb-nest (?<=a(?=([bc]{2}(?<!a{2}))d)\w{3})\w\w  abcdef ["ef","bc"]@4
+lb-nest (?<=a(?=([bc]{2}(?<!a*))d)\w{3})\w\w  abcdef null
+lb-nest (?<=a(.\2)b(\1)).{4}  aabcacbc ["cacb","a",""]@3
+lb-nest (?<=a(\2)b(..\1))b  aacbacb ["b","ac","ac"]@6
+lb-nest (?<=(?:\1b)(aa)).  aabaax ["x","aa"]@5
+lb-nest (?<=(?:\1|b)(aa)).  aaaax ["x","aa"]@4

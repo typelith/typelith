@@ -1,0 +1,21 @@
+start
+queued
+got b
+0 false
+1 false
+got c
+2 false
+got d
+end true
+undefined true
+got undefined
+got undefined
+got undefined
+got undefined
+sum 6
+sync 1
+sync 2
+sync 3
+got undefined
+got undefined
+B0,A0,B1,B2,A1,B3

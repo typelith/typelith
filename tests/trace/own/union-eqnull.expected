@@ -1,0 +1,8 @@
+nullish nullish value: value:a
+0 false true false false
+null true false true false
+undefined true false false true
+NaN false true false false
+5 false true false false
+true
+true x

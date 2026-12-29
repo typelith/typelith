@@ -1,0 +1,54 @@
+# Cargo settings of liblith.a: a plain `cargo build` plus `--config <this file>`, with no packaging tool and no post-build step.
+#
+#   cargo build -p lith-prebuild --profile lith --target <triple> --config crates/lith-prebuild/liblith.toml
+#   → target/<triple>/lith/liblith_prebuild.a (npm run build / the toolchain prefix installs it as lib/lith/<triple>/liblith.a)
+#
+# A user's own staticlib crate copies this file and [profile.lith] of the root Cargo.toml (or writes the same settings in its own release profile).
+# The manifest and the inlinable function records are written by each crate at compile time into the object file's manifest section (manifest! / #[inlinable] of lith-macros, manifest_runtime! of lith-abi);
+# the compiler merges them and takes bitcode when reading the .a (packages/compiler/src/driver/{archive,prefix}.ts).
+#
+# rustflags per triple (when target.<triple>.rustflags is given cargo no longer uses [build] rustflags, so embed-bitcode is repeated here):
+#   -C embed-bitcode=yes   objects carry bitcode: the compiler takes #[inlinable] bodies from it, from the same compilation as the machine code in the archive
+#   -C target-cpu / target-feature   the CPU baseline of programs (cpuBaseline in packages/compiler/src/driver/toolchain/toolchain.ts; keep them equal):
+#                                    LLVM inlines only when the target attributes of inlinable functions are a subset of the program function's
+# With --target these apply only to target artifacts; build scripts and proc macros are unaffected.
+
+[target.aarch64-apple-darwin]
+rustflags = ["-C", "embed-bitcode=yes", "-C", "force-frame-pointers=yes", "-C", "target-cpu=apple-m1", "-C", "target-feature=+v8a,+fp-armv8,+neon,+outline-atomics"]
+
+[target.aarch64-apple-ios]
+rustflags = ["-C", "embed-bitcode=yes", "-C", "force-frame-pointers=yes", "-C", "target-feature=+neon,+fp-armv8"]
+
+[target.aarch64-apple-ios-sim]
+rustflags = ["-C", "embed-bitcode=yes", "-C", "force-frame-pointers=yes", "-C", "target-feature=+neon,+fp-armv8"]
+
+[target.aarch64-linux-android]
+rustflags = ["-C", "embed-bitcode=yes", "-C", "force-frame-pointers=yes", "-C", "target-cpu=generic", "-C", "target-feature=+neon"]
+
+[target.x86_64-linux-android]
+# The Android emulator (and x86 devices) expose no AVX2: x86-64-v2 (SSE4.2), not the desktop v3 baseline.
+rustflags = ["-C", "embed-bitcode=yes", "-C", "force-frame-pointers=yes", "-C", "target-cpu=x86-64-v2"]
+
+[target.aarch64-unknown-linux-gnu]
+rustflags = ["-C", "embed-bitcode=yes", "-C", "force-frame-pointers=yes", "-C", "target-cpu=generic", "-C", "target-feature=+v8.2a,+fp-armv8,+neon,+outline-atomics"]
+
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "embed-bitcode=yes", "-C", "force-frame-pointers=yes", "-C", "target-cpu=x86-64-v3"]
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "embed-bitcode=yes", "-C", "force-frame-pointers=yes", "-C", "target-cpu=x86-64-v3"]
+
+[env]
+# Same as the triples the driver gives programs (toolchain.ts: arm64-apple-macosx14.0, iOS 17.0): bitcode of inlinable functions has the same target triple as the program.
+# Values set in the environment are not overridden. cargo does not rebuild already built crates when this changes: after changing it delete the artifacts in the target directory
+MACOSX_DEPLOYMENT_TARGET = "14.0"
+IPHONEOS_DEPLOYMENT_TARGET = "17.0"
+# cc-rs turns the inherited -C embed-bitcode=yes into clang's -fembed-bitcode=all (only if a probe compiles). clang rejects it together with -ffunction-sections /
+# -fdata-sections: cc-rs's default iOS flags lack those two, so the probe passes and it then conflicts when zstd-sys and ring add them (on other targets the probe fails and nothing is forwarded).
+# C / ObjC members need no bitcode (only Rust functions are inlinable), so only the C compiler's bitcode is turned off; rustc's embedded bitcode stays.
+# cc-rs appends the environment's CFLAGS after the inherited flags (clang takes the last -fembed-bitcode=), and hyphenated triple variables come before CFLAGS / TARGET_CFLAGS /
+# CFLAGS_<underscored>, so a user's own CFLAGS still take effect. crates/lapis-host/tests/liblith_config.rs checks this on Linux with cc-rs itself.
+"CFLAGS_aarch64-apple-ios" = "-fembed-bitcode=off"
+"CXXFLAGS_aarch64-apple-ios" = "-fembed-bitcode=off"
+"CFLAGS_aarch64-apple-ios-sim" = "-fembed-bitcode=off"
+"CXXFLAGS_aarch64-apple-ios-sim" = "-fembed-bitcode=off"

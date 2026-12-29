@@ -1,0 +1,16 @@
+{
+  "revision": "3d7a5a5ccb0373abe7072dab20be08072ac99753",
+  "sha256": {
+    "aes_common_fixtures": "9b6198f380eb867adabb94a4e8dee9b46d6058a622d42f1884ce5c13a1d08f6f",
+    "aes_gcm_96_iv_fixtures": "11b8e9d73efad16332f3f0e6baca50621f6224b570fb8baebb8400ab960e3376",
+    "aes_gcm_vectors": "9004d32bd2f0e1107ef09257744a40a780c65d8740c1a4e9845ebfb4fc86e655",
+    "hmac_vectors": "88a14ad2a5cd8eb6c4e5087bf08ac11aa9801d7eaa3d65f64ec7693e60b1788f",
+    "ecdsa_vectors": "67e47c27b1aada50ceb62689b149bc7aa0dfa273f3dd122f91fd6eb5daa78426",
+    "rsa_key_fixtures": "4b755a11ce4cfc161103e4269423d5d025ab04aec39c4d1bd3df773503906d50",
+    "rsa_pkcs_vectors": "423a4291ff6a1529bc0692e242c067ec688629c3236deb1f49631d6eefd14835",
+    "rsa_pss_vectors": "e7d676efa80781a33caf9cc7edcec50226c6046ad1d80c81d270e0c948c35856",
+    "eddsa_vectors": "74fa523933c1b6f461f98876eb864df20a703cc60c26be9ab7666da484671040",
+    "hkdf_vectors": "6ae0b9b75525020e897d06b07219f257c6a823afec4243658207b33ddc5ea800",
+    "pbkdf2_vectors": "69b064b17954ad2626a6db32e38461b8f4bdf607a19cf8db34537c9aedcebd82"
+  }
+}

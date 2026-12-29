@@ -1,0 +1,3 @@
+Client=getLocation,onLocationUpdated,proxy,setDesktopId,setRequestedAccuracyLevel,start,stop
+Location=getAccuracy,getLatitude,getLongitude,getTimestamp,proxy
+Manager=createClient,deleteClient,getAvailableAccuracyLevel,proxy

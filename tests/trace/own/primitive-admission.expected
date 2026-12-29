@@ -1,0 +1,10 @@
+42/number true/boolean s/string obj/object 1,2/object
+1.5,a,false,o 4 number boolean
+3 true
+3.14159 number true
+4 3 9
+number string boolean object object function
+1:number two:string true:boolean
+5 number
+12 number
+true false true true

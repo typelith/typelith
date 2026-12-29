@@ -1,0 +1,71 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui createElement 16777220 Marker
+ui insert 16777219 16777220 0
+ui createElement 16777221 Text
+ui createText 16777222 "held"
+ui insert 16777221 16777222 0
+ui insert 16777219 16777221 16777220
+ui createElement 16777223 Marker
+ui insert 16777219 16777223 0
+ui createElement 16777224 Marker
+ui insert 16777219 16777224 16777223
+ui createElement 16777225 Marker
+ui insert 16777219 16777225 16777223
+ui createElement 16777226 Text
+ui createText 16777227 "a"
+ui insert 16777226 16777227 0
+ui insert 16777219 16777226 16777225
+ui createElement 16777228 Marker
+ui insert 16777219 16777228 16777223
+ui createElement 16777229 Marker
+ui insert 16777219 16777229 16777223
+ui createElement 16777230 Text
+ui createText 16777231 "b"
+ui insert 16777230 16777231 0
+ui insert 16777219 16777230 16777229
+ui createElement 16777232 Marker
+ui insert 16777219 16777232 16777223
+ui createElement 16777233 Marker
+ui insert 16777219 16777233 16777223
+ui createElement 16777234 Text
+ui createText 16777235 "c"
+ui insert 16777234 16777235 0
+ui insert 16777219 16777234 16777233
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+-- remove row b (no exit: leaves at once)
+ui remove 16777228
+ui remove 16777229
+ui remove 16777230
+For onExited b
+-- hide the Show (exit holds the node)
+exit starts
+released? true
+exit onDone
+ui remove 16777221
+Show onExited
+-- asyncDispose: no exits, waits for the async defer
+ui createElement 33554437 Text
+ui createText 33554438 "held"
+ui insert 33554437 33554438 0
+ui insert 16777219 33554437 16777220
+ui remove 16777235
+ui remove 16777234
+ui remove 16777233
+ui remove 16777232
+ui remove 16777227
+ui remove 16777226
+ui remove 16777225
+ui remove 16777224
+ui remove 16777223
+ui remove 33554438
+ui remove 33554437
+ui remove 16777220
+ui remove 16777219
+ui remove 16777218
+ui remove 16777217
+disposed synchronously; exit starts printed above only once
+async cleanup done
+end

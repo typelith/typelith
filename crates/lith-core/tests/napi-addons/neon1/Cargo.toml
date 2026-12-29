@@ -1,0 +1,11 @@
+[package]
+name = "neon1-addon"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+neon = { version = "1", default-features = false, features = ["napi-8"] }

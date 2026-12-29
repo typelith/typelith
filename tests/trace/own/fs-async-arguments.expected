@@ -1,0 +1,13 @@
+mkdir mode rejected RangeError
+unlink rejected TypeError
+mkdir rejected TypeError
+rm rejected TypeError
+rmdir rejected TypeError
+rename rejected TypeError
+copyFile rejected TypeError
+realpath rejected TypeError
+link rejected TypeError
+readlink rejected TypeError
+chmod rejected TypeError
+utimes rejected TypeError
+missing rejected Error

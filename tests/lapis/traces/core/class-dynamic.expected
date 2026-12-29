@@ -1,0 +1,215 @@
+tones 2
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui setClass 16777219 "flex flex-col gap-2 p-2"
+ui createElement 16777220 View
+ui setClass 16777220 "p-2 bg-white rounded-lg shadow-sm"
+ui insert 16777219 16777220 0
+ui createElement 16777221 View
+ui setClass 16777221 "h-4 w-8 bg-blue-500"
+ui insert 16777219 16777221 0
+ui createElement 16777222 View
+ui setClass 16777222 "px-2 border border-red-500 rounded"
+ui insert 16777219 16777222 0
+ui createElement 16777223 View
+ui setClass 16777223 "p-1 bg-slate-200 active:bg-slate-400 disabled:opacity-50 hover:bg-slate-300 aria-busy:bg-yellow-200"
+ui setAttribute 16777223 role "button"
+ui on 16777223 Click
+ui createText 16777224 "go"
+ui insert 16777223 16777224 0
+ui insert 16777219 16777223 0
+ui createElement 16777225 View
+ui setClass 16777225 "h-2 data-[state=open]:h-8 data-[state=closed]:bg-gray-100"
+ui setAttribute 16777225 data-state "closed"
+ui insert 16777219 16777225 0
+ui createElement 16777226 View
+ui setClass 16777226 "w-4 sm:w-8 md:w-16 max-md:bg-red-100 dark:bg-black dark:md:bg-white"
+ui insert 16777219 16777226 0
+ui createElement 16777227 View
+ui setClass 16777227 "w-6 h-6 rounded-md ring-2 ring-offset-2 ring-indigo-500 focus-visible:ring-4 ring-offset-slate-50"
+ui insert 16777219 16777227 0
+ui insert 16777218 16777219 0
+ui setAttribute 16777223 aria-busy "false"
+ui setAttribute 16777225 role "region"
+ui insert 16777217 16777219 0
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 6.1
+  create 7.1
+  create 8.1
+  create 9.1
+  create 10.1
+  create 11.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 11.1 into 3.1 before end
+  insert 10.1 into 3.1 before 11.1
+  insert 9.1 into 3.1 before 10.1
+  insert 7.1 into 3.1 before 9.1
+  insert 6.1 into 3.1 before 7.1
+  insert 5.1 into 3.1 before 6.1
+  insert 4.1 into 3.1 before 5.1
+  insert 8.1 into 7.1 before end
+  box 1.1 0 0 320 240 opacity 1
+  box 3.1 0 0 320 162 opacity 1
+  box 4.1 8 8 304 16 opacity 1
+  paint 4.1 bg #ffffffff border #00000000 0 radius 8 shadow #0000000d 0 1 2 0
+  box 5.1 8 32 32 16 opacity 1
+  paint 5.1 bg #3b82f6ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 6.1 8 56 304 2 opacity 1
+  paint 6.1 bg #00000000 border #ef4444ff 1 radius 4 shadow #00000000 0 0 0 0
+  box 7.1 8 66 304 32 opacity 1
+  paint 7.1 bg #e2e8f0ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 8.1 4 4 296 24 opacity 1
+  glyphs 8.1 #000000ff 16 "go" last-x 8.8984375 baseline 17.546875
+  box 9.1 8 106 304 8 opacity 1
+  paint 9.1 bg #f3f4f6ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 10.1 8 122 16 0 opacity 1
+  paint 10.1 bg #fee2e2ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 11.1 8 130 24 24 opacity 1
+  paint 11.1 bg #00000000 border #00000000 0 radius 6 shadow #00000000 0 0 0 0 ring #6366f1ff 2 offset #f8fafcff 2
+checksum 1887187282
+a bg #ffffffff color #000000ff radius 8 shadow 1
+b w 32 bg #3b82f6ff
+c border #ef4444ff w 1 radius 4
+ui setClass 16777220 "p-2 bg-white bg-blue-500/50 text-white rounded-lg shadow-sm"
+ui setClass 16777221 "h-4 w-8 bg-red-500 bg-red-500"
+ui setClass 16777221 "h-4 w-32 bg-red-500 bg-red-500"
+tx 2
+  paint 4.1 bg #3b82f680 border #00000000 0 radius 8 shadow #0000000d 0 1 2 0
+  box 5.1 8 32 128 16 opacity 1
+  paint 5.1 bg #ef4444ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 2792031990
+a bg #3b82f680 color #ffffffff
+b w 128 bg #ef4444ff
+ok a: bg-blue-500/50
+ui setClass 16777221 "h-4 w-32 bg-green-500"
+tx 3
+  paint 5.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 2768475894
+ui setClass 16777221 "h-4 w-32 bg-red-500 bg-red-500"
+tx 4
+  paint 5.1 bg #ef4444ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 2792031990
+ui setClass 16777221 "h-4 w-32 bg-green-500"
+tx 5
+  paint 5.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 2768475894
+b bg #00000000
+ui dispatch 16777217 PointerEnter
+ui dispatch 16777219 PointerEnter
+ui dispatch 16777223 PointerEnter
+btn state 7 bg #94a3b8ff
+ui dispatch 16777223 Click
+btn state 5 bg #cbd5e1ff
+ui setAttribute 16777223 aria-busy "true"
+ui setAttribute 16777223 disabled ""
+tx 6
+  box 7.1 8 66 304 32 opacity 0.5
+  paint 7.1 bg #fef08aff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 1004741711
+btn disabled  aria-busy true opacity 0.5 bg #fef08aff
+checksum 1004741711
+ok disabled button gets no click
+ui setAttribute 16777223 aria-busy "false"
+ui setAttribute 16777223 disabled null
+tx 8
+  box 7.1 8 66 304 32 opacity 1
+  paint 7.1 bg #cbd5e1ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 3297677430
+ui dispatch 16777223 Click
+ok enabled button gets the click
+ui setAttribute 16777223 aria-busy "true"
+ui setAttribute 16777223 disabled ""
+tx 9
+  box 7.1 8 66 304 32 opacity 0.5
+  paint 7.1 bg #fef08aff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 1004741711
+ui setAttribute 16777223 aria-busy "false"
+ui setAttribute 16777223 disabled null
+tx 10
+  box 7.1 8 66 304 32 opacity 1
+  paint 7.1 bg #cbd5e1ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 3297677430
+btn disabled null aria-busy false opacity 1
+panel h 8 bg #f3f4f6ff role region
+ui setAttribute 16777225 data-state "open"
+tx 11
+  box 9.1 8 106 304 32 opacity 1
+  paint 9.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 10.1 8 146 16 0 opacity 1
+  box 11.1 8 154 24 24 opacity 1
+  box 3.1 0 0 320 186 opacity 1
+checksum 2756625014
+panel h 32 bg #00000000
+resp 16 4276282111
+tx 12
+  box 10.1 8 146 32 0 opacity 1
+  paint 10.1 bg #fee2e2ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 8 8 684 16 opacity 1
+  box 6.1 8 56 684 2 opacity 1
+  box 8.1 4 4 676 24 opacity 1
+  glyphs 8.1 #000000ff 16 "go" last-x 8.8984375 baseline 17.546875
+  box 7.1 8 66 684 32 opacity 1
+  box 9.1 8 106 684 32 opacity 1
+  box 3.1 0 0 700 186 opacity 1
+  box 1.1 0 0 700 240 opacity 1
+checksum 1295861797
+resp 32 4276282111
+tx 13
+  box 10.1 8 146 64 0 opacity 1
+  paint 10.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 8 8 784 16 opacity 1
+  box 6.1 8 56 784 2 opacity 1
+  box 8.1 4 4 776 24 opacity 1
+  glyphs 8.1 #000000ff 16 "go" last-x 8.8984375 baseline 17.546875
+  box 7.1 8 66 784 32 opacity 1
+  box 9.1 8 106 784 32 opacity 1
+  box 3.1 0 0 800 186 opacity 1
+  box 1.1 0 0 800 240 opacity 1
+checksum 1295861797
+resp 64 0
+tx 14
+  paint 10.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 1295861797
+resp dark md 64 4294967295
+tx 15
+  box 10.1 8 146 16 0 opacity 1
+  paint 10.1 bg #fee2e2ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 8 8 304 16 opacity 1
+  box 6.1 8 56 304 2 opacity 1
+  box 8.1 4 4 296 24 opacity 1
+  glyphs 8.1 #000000ff 16 "go" last-x 8.8984375 baseline 17.546875
+  box 7.1 8 66 304 32 opacity 1
+  box 9.1 8 106 304 32 opacity 1
+  box 3.1 0 0 320 186 opacity 1
+  box 1.1 0 0 320 240 opacity 1
+checksum 2756625014
+resp dark 16 4276282111
+checksum 2756625014
+resp 16 4276282111
+ring 2 #6366f1ff offset 2 #f8fafcff
+tx 17
+  paint 11.1 bg #00000000 border #00000000 0 radius 6 shadow #00000000 0 0 0 0 ring #6366f1ff 4 offset #f8fafcff 2
+checksum 439917198
+ring focus 4
+ok ring paint
+tx 18
+  paint 11.1 bg #00000000 border #00000000 0 radius 6 shadow #00000000 0 0 0 0 ring #6366f1ff 2 offset #f8fafcff 2
+checksum 2756625014
+ui remove 16777227
+ui remove 16777226
+ui remove 16777225
+ui remove 16777224
+ui remove 16777223
+ui remove 16777222
+ui remove 16777221
+ui remove 16777220
+ui remove 16777219
+ui remove 16777218
+ui remove 16777217

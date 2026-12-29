@@ -1,0 +1,22 @@
+// Reference: test/parallel/test-fs-rm.js
+fs.mkdirSync(p("keep/inner"), { recursive: true });
+fs.writeFileSync(p("keep/inner/f"), "precious");
+fs.mkdirSync(p("tree/a/b"), { recursive: true });
+fs.writeFileSync(p("tree/a/b/f"), "x");
+fs.symlinkSync("../keep", p("tree/link-out"));
+fs.symlinkSync("nowhere", p("tree/a/dangling"));
+fs.symlinkSync("..", p("tree/a/up"));
+check("rm tree", () => fs.rmSync(p("tree"), { recursive: true }));
+check("tree gone", () => fs.existsSync(p("tree")));
+check("link target kept", () => fs.readFileSync(p("keep/inner/f"), "utf8"));
+fs.symlinkSync("keep", p("top-link"));
+check("rm link to dir recursive", () => fs.rmSync(p("top-link"), { recursive: true }));
+check("still kept", () => fs.existsSync(p("keep/inner/f")));
+check("force missing", () => fs.rmSync(p("nope"), { force: true }));
+check("missing", () => fs.rmSync(p("nope"), { recursive: true }));
+check("force under file", () => fs.rmSync(p("keep/inner/f/x"), { force: true }));
+check("rm file recursive", () => fs.rmSync(p("keep/inner/f"), { recursive: true }));
+fs.symlinkSync("gone", p("dang"));
+check("rm dangling", () => fs.rmSync(p("dang")));
+await checkAsync("p rm tree", async () => await fs.rm(p("keep"), { recursive: true, force: true }));
+check("keep gone", () => fs.existsSync(p("keep")));

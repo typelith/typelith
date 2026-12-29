@@ -1,0 +1,15 @@
+pid true
+frame 5 true
+frame 0 true
+frame 9 true
+frame 70000 true
+read raw
+eof 0
+wait 0 null
+"got abc\n"
+short read true
+wait 7 null
+killed null SIGKILL
+"to-stdout\n"
+wait 0
+missing spawn /no/such/command ENOENT

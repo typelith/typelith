@@ -1,0 +1,8 @@
+return() called
+caught: from the body
+return() called
+caught: from return()
+return() called
+caught: from return()
+holes return() called
+caught: from the default

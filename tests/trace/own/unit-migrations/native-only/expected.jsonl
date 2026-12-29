@@ -1,0 +1,3 @@
+{"env":{"node":"v26.12.1","icu":"78.3","unicode":"17.0","tzdata":"2026e","tool":"d5ce884ca52a311f"}}
+{"name":"reflection-abi","src":"6f7fca6e84353d1b","deviation":true}
+{"name":"serde-dfz-typed-serde","src":"f54603ce9ee34049","exit":0}

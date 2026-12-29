@@ -1,0 +1,26 @@
+color red
+width 3
+height undefined
+margin undefined
+padding undefined
+opacity undefined
+display undefined
+flex 1
+écart 7
+kpumzf first
+kjplpp second
+built width 3
+built kpumzf first
+built kjplpp second
+built écart 7
+{"color":"red","width":3,"flex":1,"écart":7,"kpumzf":"first","kjplpp":"second","margin":4,"padding":2}
+apple fruit
+plum fruit
+leek vegetable
+kpumzf collision-a
+kjplpp collision-b
+été season
+kpumzg unknown
+ unknown
+apple fruit
+1 undefined 2 undefined

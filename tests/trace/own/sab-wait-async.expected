@@ -1,0 +1,6 @@
+false not-equal false timed-out
+true true 0 1
+first ok 1 0
+second ok
+timeout timed-out 0
+true true

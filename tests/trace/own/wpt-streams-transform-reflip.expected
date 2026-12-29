@@ -1,0 +1,6 @@
+  trace events: ["desiredSize 0","read \"b\" done=false","write rejected error1","closed rejected error1"]
+ok a write parked across two backpressure releases in one stack (error) continues once
+  trace events: ["read \"b\" done=false","write rejected TypeError","read undefined done=true"]
+ok a write parked across two backpressure releases in one stack (terminate) continues once
+ok a write parked across a release and a re-block in one stack continues once
+wpt-streams-transform-reflip: 3 ok, 0 not ok

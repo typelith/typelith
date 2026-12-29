@@ -1,0 +1,4 @@
+{"n":1,"t":549.8208750000049,"params":{"action":"press","role":"view","name":"第二段 · 東京","value":"a"},"events":[{"kind":20},{"kind":21}]}
+{"n":2,"t":1071.13970900001,"params":{"action":"press","role":"view","name":"a 第二段 · 東京","value":"b"},"events":[{"kind":20},{"kind":21}]}
+{"n":3,"t":1647.9184590000077,"params":{"action":"press","role":"view","name":"ab 第二段 · 東京","value":"你"},"events":[{"kind":20},{"kind":21}]}
+{"n":4,"t":2177.437042000005,"params":{"action":"press","role":"view","name":"ab你 第二段 · 東京","value":"好"},"events":[{"kind":20},{"kind":21}]}

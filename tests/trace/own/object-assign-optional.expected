@@ -1,0 +1,23 @@
+{"a":1,"b":"x","e":"e"} keys=a,b,e d:false c:false
+{"a":2,"b":"x","e":"e","c":true} keys=a,b,e,c d:false c:true
+{"a":2,"b":"x","c":true} keys=a,b,e,c,d d:true c:true undefined undefined
+{"a":2,"b":"x","c":true,"d":7} keys=a,b,e,c,d d:true c:true
+{"a":2,"b":"x","c":true,"d":7} keys=a,b,e,c,d d:true c:true
+{"a":2,"b":"x","c":true} keys=a,b,e,c,d d:true c:true
+{"a":0,"b":""} keys=a,b,e d:false c:false
+{"a":0,"b":"only b"} keys=a,b,e d:false c:false
+{"a":5,"b":"","c":false} keys=a,b,e,c d:false c:true
+{"a":0,"b":"late"} keys=a,b,e d:false c:false
+{"a":2,"b":"late","d":1} keys=a,b,e,d d:true c:false
+{"r":3,"p":1} r,p false
+{"r":3,"p":1,"q":2} r,p,q
+{"r":3,"p":1,"q":2}
+1 20
+{"level":1} true undefined
+{"name":"set","level":1}
+set 1
+undefined true
+set 9
+{"v":"v","z":1} v,z false true false
+{"z":0,"v":"v"} z,v,w false true
+{"a":2,"c":true} a,c,d,e

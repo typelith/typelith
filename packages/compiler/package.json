@@ -1,0 +1,28 @@
+{
+  "name": "@typelith/compiler",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "description": "The Typelith compiler: from TypeScript through TIR, HIR and MIR to LLVM IR, and the driver of the lith command",
+  "exports": {
+    "./hir": "./src/hir/macro-sdk.ts",
+    "./macro-sdk": "./src/hir/macro-sdk.ts",
+    "./logical-path": "./src/hir/tree/logical-path.ts",
+    "./fe": "./src/fe/index.ts",
+    "./fe/*": "./src/fe/*.ts",
+    "./checker-node": "./src/host/checker-node.mjs",
+    "./driver/*": "./src/driver/*.ts"
+  },
+  "imports": {
+    "#digest": {
+      "lith": "./src/host/digest-native.ts",
+      "types": "./src/host/digest.d.ts",
+      "default": "./src/host/digest-node.mjs"
+    },
+    "#compress": {
+      "lith": "./src/host/compress-native.ts",
+      "types": "./src/host/compress.d.ts",
+      "default": "./src/host/compress-node.mjs"
+    }
+  }
+}

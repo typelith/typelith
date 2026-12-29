@@ -1,0 +1,23 @@
+{
+  "name": "lith-db-gen-fixture",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#db/*": "./.lith/gen/db/*.ts"
+  },
+  "dependencies": {
+    "@typelith/db": "file:../../.."
+  },
+  "lith": {
+    "db": [
+      {
+        "name": "app",
+        "dialect": "sqlite",
+        "migrations": "./db/migrations",
+        "queries": "./db/queries",
+        "types": "./src/db-types.ts",
+        "int64": "auto"
+      }
+    ]
+  }
+}

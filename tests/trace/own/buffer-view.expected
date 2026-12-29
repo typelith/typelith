@@ -1,0 +1,21 @@
+false false
+TypeError 
+12 1 9 true true
+18 52 4660 13330
+-129 65407
+-1 255
+false 4 18 127
+99 18
+RangeError
+RangeError
+RangeError
+RangeError
+RangeError
+RangeError
+0 0
+0 0 0
+0 0 0
+[ 'marker' ] [ 7 ]
+[ 'marker' ] [ 9 ]
+4 -1 -129
+4 -1

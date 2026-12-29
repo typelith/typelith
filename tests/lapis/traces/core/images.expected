@@ -1,0 +1,108 @@
+before loading 0x0 0x0
+ui dispatch 16777220 Load
+ui dispatch 16777223 Load
+ui dispatch 16777226 Error
+ui dispatch 16777227 Error
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 6.1
+  create 7.1
+  create 8.1
+  create 9.1
+  create 10.1
+  create 11.1
+  create 12.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 12.1 into 3.1 before end
+  insert 11.1 into 3.1 before 12.1
+  insert 10.1 into 3.1 before 11.1
+  insert 9.1 into 3.1 before 10.1
+  insert 8.1 into 3.1 before 9.1
+  insert 7.1 into 3.1 before 8.1
+  insert 6.1 into 3.1 before 7.1
+  insert 4.1 into 3.1 before 6.1
+  box 1.1 0 0 400 300 opacity 1
+  box 3.1 0 0 400 300 opacity 1
+  box 4.1 8 8 80 48 opacity 1
+  paint 4.1 bg #00000000 border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  upload img 1.1 64x48
+  image 4.1 img 1.1 at 0 0 80 48 clip 0 0 80 48
+  box 6.1 96 8 64 64 opacity 1
+  paint 6.1 bg #00000000 border #e5e7ebff 2 radius 0 shadow #00000000 0 0 0 0
+  image 6.1 img 1.1 at -2.666667938232422 6 69.33333587646484 52 clip 6 6 58 58
+  box 7.1 168 8 53.328125 40 opacity 1
+  upload img 2.1 64x48
+  image 7.1 img 2.1 at 0 0 53.328125 40 clip 0 0 53.328125 40
+  box 8.1 229.328125 8 32 32 opacity 1
+  upload img 3.1 32x32
+  image 8.1 img 3.1 at 0 0 32 32 clip 0 0 32 32
+  box 9.1 269.328125 8 16 16 opacity 1
+  upload img 4.1 1x1
+  image 9.1 img 4.1 at 0 0 16 16 clip 0 0 16 16
+  box 10.1 293.328125 8 0 0 opacity 1
+  box 11.1 301.328125 8 0 0 opacity 1
+  box 12.1 309.328125 8 24 24 opacity 1
+  paint 12.1 bg #e5e7ebff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 1311020805
+loaded loaded b 53.328125x40 c 32x32 ["a load load true","b load","sandbox error","progressive error"]
+ui setClass 16777222 "w-16 h-16 border-2 p-1 object-contain"
+tx 2
+  paint 6.1 bg #00000000 border #e5e7ebff 2 radius 0 shadow #00000000 0 0 0 0
+  image 6.1 img 1.1 at 6 12.5 52 39 clip 6 6 58 58
+checksum 455173642
+ui setClass 16777222 "w-16 h-16 border-2 p-1 object-none"
+tx 3
+  paint 6.1 bg #00000000 border #e5e7ebff 2 radius 0 shadow #00000000 0 0 0 0
+  image 6.1 img 1.1 at 0 8 64 48 clip 6 6 58 58
+checksum 3983449764
+ui setAttribute 16777220 src "asset://1e43c10160c2cf28203e40681c83ab008bc0902428d09a7cae0c8cd0191c9eeb"
+swap loading
+ui dispatch 16777220 Load
+tx 4
+  paint 4.1 bg #00000000 border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  image 4.1 img 3.1 at 0 0 80 48 clip 0 0 80 48
+checksum 1393836859
+swapped loaded ["a load load true"]
+ui remove 16777222
+tx 5
+  remove 6.1
+  box 7.1 96 8 53.328125 40 opacity 1
+  image 7.1 img 2.1 at 0 0 53.328125 40 clip 0 0 53.328125 40
+  box 8.1 157.328125 8 32 32 opacity 1
+  image 8.1 img 3.1 at 0 0 32 32 clip 0 0 32 32
+  box 9.1 197.328125 8 16 16 opacity 1
+  image 9.1 img 4.1 at 0 0 16 16 clip 0 0 16 16
+  box 10.1 221.328125 8 0 0 opacity 1
+  box 11.1 229.328125 8 0 0 opacity 1
+  box 12.1 237.328125 8 24 24 opacity 1
+  release img 1.1
+checksum 732648985
+ui setAttribute 16777220 src "asset://missing"
+ui dispatch 16777220 Error
+tx 6
+  paint 4.1 bg #00000000 border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  image 4.1 none
+checksum 4044117123
+missing error ["a error error"]
+ui setAttribute 16777220 src "asset://15363ed534119588015987923b58ff12c7d0b6bc28e8bab5500f87ac9bb5d928"
+ui dispatch 16777220 Load
+tx 7
+  paint 4.1 bg #00000000 border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  image 4.1 img 2.1 at 0 0 80 48 clip 0 0 80 48
+checksum 3506270366
+back loaded ["a load load true"]
+ui remove 16777228
+ui remove 16777227
+ui remove 16777226
+ui remove 16777225
+ui remove 16777224
+ui remove 16777223
+ui remove 16777221
+ui remove 16777220
+ui remove 16777219
+ui remove 16777218
+ui remove 16777217

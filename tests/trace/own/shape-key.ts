@@ -1,0 +1,18 @@
+const a={"a,b":7,c:8},b={a:11,"b,c":13};
+console.log(a["a,b"],a.c,b.a,b["b,c"]);
+const alias=b;alias.a=19;a["a,b"]=23;
+console.log(a["a,b"],alias.a,b.a);
+console.log(JSON.stringify(a),JSON.stringify(b));
+console.log(Object.keys(a).join('|'),Object.keys(b).join('|'));
+console.log((b as unknown as {"a,b":unknown})["a,b"]);
+const empty={},named={"":29};
+console.log(JSON.stringify(empty),JSON.stringify(named),named[""]);
+named[""]=31;console.log(JSON.stringify(named),Object.keys(named).join('|'));
+const u={"λ,雪":37,c:41},v={λ:43,"雪,c":47};
+console.log(u["λ,雪"],v.λ,JSON.stringify(u),JSON.stringify(v));
+const emoji={"😀,雪":53,z:59},split={"😀":61,"雪,z":67};
+console.log(emoji["😀,雪"],split["😀"],JSON.stringify(emoji),JSON.stringify(split));
+const first={"a,b":71},second={a:73,b:79};
+console.log(first["a,b"],second.a,second.b,JSON.stringify(first),JSON.stringify(second));
+const prefix={"1:0:":83},punct={":,":89};
+console.log(prefix["1:0:"],punct[":,"],JSON.stringify(prefix),JSON.stringify(punct));

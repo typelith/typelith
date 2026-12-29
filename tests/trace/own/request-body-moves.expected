@@ -1,0 +1,6 @@
+true false true true false
+abc true
+TypeError
+65 true
+stop
+RangeError bad

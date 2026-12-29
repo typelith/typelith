@@ -1,0 +1,12 @@
+# deleteBackward: an emoji (ZWJ sequence) is deleted as a whole cluster; Thai combining vowels lose only the last code point as the system does (Flutter F-ios:2440, #24203);
+# while composing only the text inside the composition is deleted.
+uitext.open editable
+uitext.insertText "a👩‍👩‍👧"
+uitext.deleteBackward
+expect text="a"
+uitext.insertText "กี"
+uitext.deleteBackward
+expect text="aก"
+uitext.setMarkedText "ka" sel(2,0)
+uitext.deleteBackward
+expect text="aกk" markedTextRange=2,3

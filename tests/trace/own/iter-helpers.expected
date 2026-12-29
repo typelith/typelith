@@ -1,0 +1,52 @@
+lazy 0
+lazy 1
+start 1
+lazy 2
+lazy 3
+lazy closed
+4
+14
+13
+find 0
+find 1
+find closed
+1
+some 0
+some closed
+true
+every 0
+every 1
+every closed
+false
+throw 0
+throw closed
+callback
+invalid 0
+invalid closed
+true
+true 3
+outer 0
+inner 0
+0
+inner closed
+outer closed
+get next
+return 1
+mapping
+get next
+return 2
+closing
+get next
+return 0
+true
+get next
+return 0
+closing
+true
+true
+true 9
+0
+get next
+limit
+return 0
+coercion

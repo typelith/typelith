@@ -1,0 +1,26 @@
+heading,blockquote
+<h1>Hello <em>world</em></h1>
+<blockquote>
+<p><strong>bold</strong> &amp; <code>a &lt; b</code></p>
+</blockquote>
+
+list
+<ul>
+<li><input checked="" disabled="" type="checkbox"> done</li>
+<li><input disabled="" type="checkbox"> <a href="https://example.org/">link</a></li>
+</ul>
+
+table
+<table>
+<thead>
+<tr>
+<th>a</th>
+<th>b</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>2</td>
+</tr>
+</tbody></table>
+

@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.subset.json",
+  "compilerOptions": { "noEmit": true, "allowImportingTsExtensions": true },
+  "files": ["packages/std/lib.d.ts"],
+  "include": ["tools/codegen/gen-rt-bindings.ts", "tools/wire/**/*.ts", "packages/compiler/src/**/*.ts", "packages/llvm/src/**/*.ts", "packages/llvm/test/**/*.ts"],
+  "exclude": ["packages/*/src/host/*-native.ts", "packages/compiler/src/bindgen/binding.ts"]
+}

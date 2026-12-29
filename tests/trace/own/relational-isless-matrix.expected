@@ -1,0 +1,15 @@
+1 ffTT ffff fTfT TTff fTfT -
+2 TTff ffTT TTff fTfT ffTT
+2 TTff TTff TTff TTff -
+3 TTff/ffTT ffTT/TTff ffff/ffff fTfT/fTfT -
+3 TTff/ffTT ffTT/TTff ffTT/TTff ffTT/TTff ffff/ffff ffff/ffff -
+3 TTff/ffTT ffTT/TTff fTfT/fTfT ffff/ffff - ffTT/TTff ffff/ffff
+4 TTff ffTT ffTT ffTT TTff ffff fTfT fTfT ffTT fTfT
+5 TTff TTff ffTT ffff TTff fTfT fTfT ffff
+5 TTff ffTT ffff fTfT ffff TTff ffTT TTff TTff
+5 TTff ffTT ffTT -
+6 false true abcd
+7 L
+7 L
+7 L
+7 L

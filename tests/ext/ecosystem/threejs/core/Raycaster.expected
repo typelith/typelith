@@ -1,0 +1,13 @@
+ok   Core > Raycaster > Instancing (1/1)
+ok   Core > Raycaster > set (4/4)
+ok   Core > Raycaster > setFromCamera (Perspective) (442/442)
+ok   Core > Raycaster > setFromCamera (Orthographic) (2/2)
+ok   Core > Raycaster > intersectObject (4/4)
+ok   Core > Raycaster > intersectObjects (4/4)
+ok   Core > Raycaster > intersectObject (Perspective, WebGPU coordinate system) (2/2)
+ok   Core > Raycaster > intersectObject (Orthographic, WebGPU coordinate system) (2/2)
+ok   Core > Raycaster > intersectObject (Perspective, reversed depth) (2/2)
+ok   Core > Raycaster > intersectObject (Orthographic, reversed depth) (2/2)
+ok   Core > Raycaster > Line intersection threshold (2/2)
+ok   Core > Raycaster > Points intersection threshold (2/2)
+# tests 12 pass 12 fail 0 | assertions 469 pass 469 fail 0

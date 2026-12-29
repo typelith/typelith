@@ -1,0 +1,31 @@
+[a]<1>[b]<two>[c]
+[no subs]
+[]
+[]<1>[]
+[]<1>[]<two>[]
+["line\nbreak\tABC \\ `"] raw=["line\\nbreak\\t\\x41\\u0042\\u{43} \\\\ \\`"] len=1/1
+["a","\n","b"] raw=["a","\\n","b"] len=3/3
+undefined,undefined | \unicode and \u{110000} , \xg ok
+undefined," fine" | \01 , fine
+true true
+false false
+true true
+compiles 2 entries 2
+<div class=x>
+42
+first+second
+[outer ]<[inner ]<1>[]>[ end]
+[ 2, 3 ]
+4
+h 5
+C:\new\table2\x
+\u{zz}q\`|
+a1b2c
+5 tag,v1,v2
+P/Q 2 true true
+a-b-c 1
+true
+true
+true generic |
+["k","l","m"] 0,1,2 1 2 k,l,m k,l,m
+[ 'k', 'l', 'm' ]

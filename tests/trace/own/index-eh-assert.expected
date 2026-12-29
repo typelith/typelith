@@ -1,0 +1,8 @@
+! true
+as true
+async ! true
+async as true
+! 7
+as 7
+async ! 7
+async as 7

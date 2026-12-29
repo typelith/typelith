@@ -1,0 +1,5 @@
+ok   Core > InstancedInterleavedBuffer > Extending (1/1)
+ok   Core > InstancedInterleavedBuffer > Instancing (1/1)
+ok   Core > InstancedInterleavedBuffer > isInstancedInterleavedBuffer (1/1)
+ok   Core > InstancedInterleavedBuffer > copy (1/1)
+# tests 4 pass 4 fail 0 | assertions 4 pass 4 fail 0

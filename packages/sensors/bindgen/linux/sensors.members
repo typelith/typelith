@@ -1,0 +1,2 @@
+Properties=get,onPropertiesChanged,proxy,set
+SensorProxy=claimAccelerometer,getAccelerometerOrientation,getHasAccelerometer,proxy,releaseAccelerometer

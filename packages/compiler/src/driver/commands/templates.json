@@ -1,0 +1,33 @@
+{
+  "cli": {
+    "entry": "src/main.ts",
+    "source": "console.log(\"Hello, Lith!\");"
+  },
+  "http": {
+    "entry": "src/main.ts",
+    "source": "import { serve } from \"lith:http\";\nawait serve({ port: 8080 }, () => new Response(\"Hello, Lith!\"));"
+  },
+  "lib": {
+    "entry": "src/main.ts",
+    "source": "export function greet(name: string): string { return \"Hello, \" + name; }"
+  },
+  "lapis": {
+    "entry": "src/main.tsx",
+    "source": "import { Text, render } from \"lapisui\";\nconst app = render(() => <Text>Hello, Lith!</Text>, { width: 480, height: 320 });\nawait app.closed;",
+    "package": {
+      "dependencies": {
+        "lapisui": "*"
+      },
+      "lith": {
+        "macros": {
+          "@lapisui/compiler": {}
+        }
+      }
+    },
+    "compilerOptions": {
+      "jsx": "preserve",
+      "jsxImportSource": "lapisui",
+      "customConditions": ["typelith"]
+    }
+  }
+}

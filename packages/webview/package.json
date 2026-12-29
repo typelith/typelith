@@ -1,0 +1,26 @@
+{
+  "name": "@lapisui/webview",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@lapisui/core-types": "workspace:*"
+  },
+  "imports": {
+    "#host": {
+      "lith-ios": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/unimplemented.ts",
+      "lith-darwin": "./src/host/unimplemented.ts",
+      "lith-android": "./src/host/unimplemented.ts",
+      "lith-windows": "./src/host/unimplemented.ts",
+      "lith-linux": "./src/host/unimplemented.ts",
+      "browser": "./src/host/web.ts",
+      "default": "./src/host/unsupported.ts"
+    }
+  }
+}

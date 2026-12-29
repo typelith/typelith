@@ -1,0 +1,9 @@
+  trace order: ["t1","t2","t3","a.read","b.read","a.closed","b.closed","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: tee(): both branches read
+  trace order: ["t1","t2","t3","b.read0","b.closed","b.read1","t4","a.cancel","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: tee(): cancel one branch then read the other to the end
+  trace readable closed / tee: ["t1","t2","a.read","b.read","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed then tee
+  trace readable cancelled / tee: ["source cancel","t1","t2","t3","t4","a.read","b.read","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable cancelled then tee
+wpt-streams-ordering-tee: 4 ok, 0 not ok

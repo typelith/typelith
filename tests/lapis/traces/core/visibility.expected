@@ -1,0 +1,63 @@
+-- all visible
+checksum 1951280821
+card 8 8 284 80 / badge 122 18 40 40 / after 8 96 284 40
+card hit card
+  card clicked
+  root clicked
+label hit label
+  card clicked
+  root clicked
+badge hit badge
+  badge clicked
+  card clicked
+  root clicked
+after hit after
+  after clicked
+  root clicked
+-- card invisible: same boxes, nothing of the card painted or hit
+checksum 4046133957
+card 8 8 284 80 / badge 122 18 40 40 / after 8 96 284 40
+card hit root
+  root clicked
+label hit root
+  root clicked
+badge hit root
+  root clicked
+after hit after
+  after clicked
+  root clicked
+differs from start true
+-- the same pixels as opacity-0 on the card (background, border and text all gone)
+same as opacity-0 true
+-- badge visible inside the invisible card
+checksum 2132317509
+card 8 8 284 80 / badge 122 18 40 40 / after 8 96 284 40
+card hit root
+  root clicked
+label hit root
+  root clicked
+badge hit badge
+  badge clicked
+  card clicked
+  root clicked
+after hit after
+  after clicked
+  root clicked
+differs from invisible true
+-- card visible again
+checksum 1951280821
+card 8 8 284 80 / badge 122 18 40 40 / after 8 96 284 40
+card hit card
+  card clicked
+  root clicked
+label hit label
+  card clicked
+  root clicked
+badge hit badge
+  badge clicked
+  card clicked
+  root clicked
+after hit after
+  after clicked
+  root clicked
+same as start true

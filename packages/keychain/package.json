@@ -1,0 +1,55 @@
+{
+  "name": "@lapisui/keychain",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "type": "module",
+  "lith": { "ffi": true },
+  "exports": {
+    ".": "./src/index.ts",
+    "./biometric": "./src/biometric.ts",
+    "./signing": "./src/signing.ts"
+  },
+  "imports": {
+    "#host": {
+      "lith-ios": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/unimplemented.ts",
+      "lith-darwin": "./src/host/unimplemented.ts",
+      "lith-android": "./src/host/android.ts",
+      "lith-windows": "./src/host/windows.ts",
+      "lith-linux": "./src/host/linux.ts",
+      "browser": "./src/host/unsupported.ts",
+      "default": "./src/host/unsupported.ts"
+    },
+    "#host/signing": {
+      "lith-ios": "./src/host/signing/unimplemented.ts",
+      "lith-macos": "./src/host/signing/unimplemented.ts",
+      "lith-darwin": "./src/host/signing/unimplemented.ts",
+      "lith-android": "./src/host/signing/android.ts",
+      "lith-windows": "./src/host/signing/windows.ts",
+      "lith-linux": "./src/host/signing/linux.ts",
+      "browser": "./src/host/signing/web.ts",
+      "default": "./src/host/signing/unsupported.ts"
+    },
+    "#host/biometric": {
+      "lith-ios": "./src/host/biometric/unimplemented.ts",
+      "lith-macos": "./src/host/biometric/unimplemented.ts",
+      "lith-darwin": "./src/host/biometric/unimplemented.ts",
+      "lith-android": "./src/host/biometric/android.ts",
+      "lith-windows": "./src/host/biometric/windows.ts",
+      "lith-linux": "./src/host/biometric/linux.ts",
+      "browser": "./src/host/biometric/unsupported.ts",
+      "default": "./src/host/biometric/unsupported.ts"
+    }
+  },
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@lapisui/core-types": "workspace:*",
+    "@typelith/android": "workspace:*",
+    "@typelith/dbus": "workspace:*",
+    "@typelith/windows": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.mjs"
+  }
+}

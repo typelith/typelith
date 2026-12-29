@@ -1,0 +1,14 @@
+nums 40 [0,1.5,3,4.5,6,7.5,9,10.5,12,13.5,15,16.5] 58.5
+lens 40 [1,2,3,4,5,6,7,8,9,10,11,12] 40
+bools 21 [true,true,false,false,true,false,false,true,false,false,true,false] false
+opt 22 [1,null,null,1,2,3,null,5,6,7,null,9] 19
+mixed 25 [0,"s1",2,"s3",4,"s5",6,"s7",8,"s9",10,"s11"] [1,2]
+pts 30 8988
+strs 8 ["v0","v1","v2","w0","w1","w2","w3","z"] 
+multi 3 4 4 4 1,2,3,4
+filled 6 [7,7,7,7,7,8] 
+mapped 5 [10,20,30,40,50] 
+from 4 ["a","b","c","d"] 
+grid 12 12 2431
+self 1 true
+big 51031728

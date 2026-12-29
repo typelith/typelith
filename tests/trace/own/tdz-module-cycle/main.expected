@@ -1,0 +1,12 @@
+b: readX ReferenceError Cannot access 'X' before initialization
+b: readK ReferenceError Cannot access 'K' before initialization
+c: hook ReferenceError Cannot access 'K' before initialization
+c: readX before ReferenceError Cannot access 'X' before initialization
+c: readX after 42
+main: readX 42
+main: readK 5
+main: fromB 49
+main: cX 84
+main: lazyX 49
+main: hook 5
+main: sumX 25364

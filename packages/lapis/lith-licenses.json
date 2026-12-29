@@ -1,0 +1,8 @@
+[
+  { "name": "Lucide", "version": "1.48.0", "file": "licenses/lucide.txt",
+    "uses": ["src/host/native/session.ts#registerIcons", "dist/host/native/session.js#registerIcons", "src/host/native/icon-data.ts", "dist/host/native/icon-data.js"] },
+  { "name": "Liberation Mono (as lith-mono)", "version": "2", "file": "licenses/lith-mono.txt",
+    "uses": ["src/host/native/session.ts#registerFont", "dist/host/native/session.js#registerFont"] },
+  { "name": "alien-signals (ported code, version inferred)", "version": "~3.2.1", "file": "licenses/alien-signals.txt", "uses": ["src/signals/core.ts", "dist/signals/core.js"] },
+  { "name": "Tailwind CSS (colors, scales and keyframes)", "version": "3.4.17", "file": "licenses/tailwindcss.txt", "uses": ["src/", "dist/"] }
+]

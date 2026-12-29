@@ -1,0 +1,85 @@
+// (t6-classes and m1-lower-hir): a super(...) in a derived constructor that may run twice carries a "this already bound" guard. When already bound the base constructor still
+// runs completely (ECMA-262 SuperCall Constructs first, on a new instance: HK_SUPER_CTOR with FLAG_SUPER_FRESH, lowered by m1 to class.new + constructor call),
+// then throws ReferenceError; the derived class's this and fields are untouched. Constructors that call it once keep their shape. End to end behavior is in tests/trace/own/class-super-twice.ts (compared with Node).
+// Runs the real checker.
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+
+import { asNodeId } from "../src/hir/ids.ts";
+import { forEachChild } from "../src/hir/tree/ops.ts";
+import { FLAG_SUPER_FRESH, HK_SUPER_CTOR, NK_NONE } from "../src/hir/schema.ts";
+import { DECL_CTOR } from "../src/hir/tree/segment.ts";
+import { lowerModuleMir1 } from "../src/mir/pipeline/dev-pipeline.ts";
+import { OP_CALL, OP_CLASS_NEW } from "../src/mir/ir/ops.ts";
+import { programViewOf } from "../src/mir/ir/program-view.ts";
+import { compileSource } from "./support/front-end.mjs";
+
+const SOURCE = `
+class Base { tag = ""; constructor(n: number) { this.tag = "b" + n; } }
+export class Twice extends Base { f = 1; constructor() { super(1); super(2); } }
+export class Once extends Base { f = 1; constructor() { super(1); } }
+export class Branchy extends Base { constructor(c: boolean) { if (c) super(1); else super(2); } }
+export class Looped extends Base { constructor() { for (let i = 0; i < 2; i++) super(i); } }
+export class Nested extends Base { g: Base; constructor() { const s = (super(1), 0); this.g = new Base(s); } }
+console.log(new Once().f, new Twice().f, new Branchy(true).tag, new Looped().tag, new Nested().g.tag);
+`;
+
+/** class name → [number of plain super(...), number with FLAG_SUPER_FRESH] in the constructor body (TS forbids super(...) in arrow functions, TS2337) */
+function superCallsByClass(seg) {
+  const out = new Map();
+  for (let i = 0; i < seg.declCount; i++) {
+    const d = seg.getDecl(i);
+    if (d.kind !== DECL_CTOR) continue;
+    const row = [0, 0];
+    const walk = (id) => {
+      if (id === 0 || seg.kindOf(id) === NK_NONE) return;
+      if (seg.kindOf(id) === HK_SUPER_CTOR) row[(seg.flagsOf(id) & FLAG_SUPER_FRESH) !== 0 ? 1 : 0]++;
+      forEachChild(seg, id, walk);
+    };
+    walk(d.bodyNode);
+    out.set(d.declPath.replace(/\.constructor$/, ""), row);
+  }
+  // and every HK_SUPER_CTOR of the segment: no copy is left outside a constructor
+  let all = 0;
+  let fresh = 0;
+  for (let i = 1; i < seg.nodeCount; i++) {
+    if (seg.kindOf(asNodeId(i)) !== HK_SUPER_CTOR) continue;
+    all++;
+    if ((seg.flagsOf(asNodeId(i)) & FLAG_SUPER_FRESH) !== 0) fresh++;
+  }
+  return { byClass: out, all, fresh };
+}
+
+describe("t6 repeated super(...) guard", () => {
+  it("guards constructors whose super(...) may run twice, leaves single calls alone, and m1 builds the fresh receiver", async () => {
+    const fe = await compileSource(SOURCE, { stdClosure: true });
+    const seg = fe.hirModules.get("demo:main.ts");
+    const { byClass, all, fresh } = superCallsByClass(seg);
+    assert.deepEqual(byClass.get("Once"), [1, 0], "one top-level super(...): no guard");
+    assert.deepEqual(byClass.get("Twice"), [2, 2], "two sites: each has the guarded fresh call");
+    assert.deepEqual(byClass.get("Branchy"), [2, 2], "two sites on exclusive branches: guarded (cheap, not proven exclusive)");
+    assert.deepEqual(byClass.get("Looped"), [1, 1], "a site in a loop");
+    assert.deepEqual(byClass.get("Nested"), [1, 0], "a nested single site: no guard");
+    assert.equal(all, 1 + 4 + 4 + 2 + 1, "every HK_SUPER_CTOR of the module: Once, Twice, Branchy, Looped, Nested");
+    assert.equal(fresh, 2 + 2 + 1, "fresh calls: Twice 2, Branchy 2, Looped 1");
+
+    // m1: a FLAG_SUPER_FRESH call allocates a new instance of the constructor's own class and runs the parent on it
+    const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules);
+    const mod = lowerModuleMir1(seg, view);
+    const twice = mod.funcs.find((f) => mod.def(f.defIdx).endsWith("Twice.constructor"));
+    assert.ok(twice, "Twice.constructor in MIR");
+    const body = twice.body;
+    const news = [];
+    const calls = [];
+    for (const b of body.blockOrder()) {
+      for (const i of body.instsOf(b)) {
+        if (body.op(i) === OP_CLASS_NEW) news.push(mod.def(body.a(i)));
+        if (body.op(i) === OP_CALL && mod.def(body.a(i)).endsWith("Base.constructor")) calls.push(i);
+      }
+    }
+    assert.equal(news.length, 2, "one fresh Twice per guarded site");
+    assert.ok(news.every((d) => d.includes("Twice") && !d.includes("Base")), `the fresh receiver is a Twice: ${news.join(", ")}`);
+    assert.equal(calls.length, 4, "the parent constructor runs on self or on the fresh instance at each site");
+  });
+});

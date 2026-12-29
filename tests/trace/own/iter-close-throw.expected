@@ -1,0 +1,40 @@
+--- return() throws: false
+sync-throw return() at 3
+caught sync body
+sync-break return() at 2
+after sync break
+sync-return return() at 4
+syncReturn 3
+async-throw return() at 3
+caught async body
+async-reject return() at 2
+rejected async reject
+async-break return() at 2
+after async break
+async-return return() at 4
+asyncReturn 3
+gen 0
+gen 1
+gen-throw return() at 2
+caught gen body
+--- return() throws: true
+sync-throw return() at 3
+caught sync body
+sync-break return() at 2
+caught sync-break: from return()
+sync-return return() at 4
+caught sync-return: from return()
+syncReturn -1
+async-throw return() at 3
+caught async body
+async-reject return() at 2
+rejected async reject
+async-break return() at 2
+caught async-break: from return()
+async-return return() at 4
+caught async-return: from return()
+asyncReturn -1
+gen 0
+gen 1
+gen-throw return() at 2
+caught gen body

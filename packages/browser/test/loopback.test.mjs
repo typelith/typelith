@@ -1,0 +1,189 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+
+test("Windows loopback allows undefined state (rejects only empty string) and Linux propagates raw serve() error", async () => {
+  const rawServeErr = new Error("raw bind EADDRINUSE");
+  globalThis.__lithTestServeErr = null;
+  const httpStub = "data:text/javascript," + encodeURIComponent(`
+    export async function serve(_opts, _handler) {
+      if (globalThis.__lithTestServeErr) throw globalThis.__lithTestServeErr;
+      return { port: 43210, async close() {} };
+    }
+  `);
+  const linuxStub = "data:text/javascript," + encodeURIComponent(`
+    export const currentLifecycle = () => undefined;
+    export const OpenURI = {}, SESSION = {}, PORTAL = "", PORTAL_PATH = "";
+    export const busError = (e) => { const err = new Error("wrapped:" + e.message); err.code = "INTERNAL"; return err; };
+    export const portalRequest = async () => ({ code: 0 });
+    export const responseError = () => undefined;
+  `);
+  const hook = registerHooks({
+    resolve(specifier, context, next) {
+      if (specifier === "lith:http") return { url: httpStub, shortCircuit: true };
+      if (context.parentURL?.includes("/browser/src/host/linux.ts") &&
+          ["lapisui/window-runtime", "../gen/linux.gen.js", "./linux-dbus.js", "./linux-portal.js"].includes(specifier)) {
+        return { url: linuxStub, shortCircuit: true };
+      }
+      return next(specifier, context);
+    },
+  });
+  try {
+    const { loopbackAuthSession } = await import(new URL("../src/host/loopback.ts?test=r2", import.meta.url).href);
+    const linux = await import(new URL("../src/host/linux.ts?test=r2", import.meta.url).href);
+
+    // Windows default: undefined state is allowed (reaches open callback), "" is rejected
+    const ac = new AbortController();
+    const pending = loopbackAuthSession(
+      { redirect: { kind: "loopback", path: "/cb" }, state: undefined, authorizationUrl: (r) => "https://idp.example/?r=" + encodeURIComponent(r), signal: ac.signal },
+      () => { ac.abort(); return true; },
+    );
+    assert.deepEqual(await pending, { status: "cancelled" });
+    await assert.rejects(
+      loopbackAuthSession(
+        { redirect: { kind: "loopback", path: "/cb" }, state: "", authorizationUrl: () => "https://idp.example/" },
+        () => true,
+      ),
+      { code: "UNSUPPORTED_OPTION" },
+    );
+
+    // Linux: undefined state is rejected, and serve() failure propagates raw (NOT wrapped by busError)
+    await assert.rejects(
+      linux.openAuthSession({ redirect: { kind: "loopback", path: "/cb" }, state: undefined, authorizationUrl: () => "https://idp.example/" }),
+      { code: "UNSUPPORTED_OPTION" },
+    );
+    globalThis.__lithTestServeErr = rawServeErr;
+    await assert.rejects(
+      linux.openAuthSession({ redirect: { kind: "loopback", path: "/cb" }, state: "s1", authorizationUrl: () => "https://idp.example/" }),
+      (e) => e === rawServeErr,
+    );
+  } finally {
+    hook.deregister();
+    delete globalThis.__lithTestServeErr;
+  }
+});
+
+test("a session aborted while its server starts opens no browser and closes the server", async () => {
+  const { importWithStubs } = await import("../../lapis-core-types/test/support/stub-host.mjs");
+  for (const host of ["loopback", "linux", "android"]) {
+    const state = { started: Promise.withResolvers(), log: [] };
+    const nothing = `export const OpenURI = {}, SESSION = {}, PORTAL = "", PORTAL_PATH = "", busError = e => e, responseError = () => undefined, portalRequest = async () => { state.log.push("open"); return { code: 0 }; };`;
+    const module = await importWithStubs(new URL(`../src/host/${host}.ts`, import.meta.url), {
+      "lapisui/window-runtime": "export const currentLifecycle = () => undefined;",
+      "lith:http": `export const serve = async () => { await state.started.promise; return { port: 1, async close() { state.log.push("closed"); } }; };`,
+      "../gen/linux.gen.js": nothing, "./linux-dbus.js": nothing, "./linux-portal.js": nothing,
+      "./android-bridge.js": `export const applicationContext = () => ({ getPackageManager: () => ({ close() {}, resolveService: () => undefined, queryIntentServices: () => [] }), startActivity() { state.log.push("open"); } });`,
+      "../gen/android.gen.js": `
+        const intent = { close() {}, setData() {}, addFlags() {}, putExtrasBundle() {}, setPackage() {}, addCategory() {} };
+        export const LapisHost = { addResumeListener: () => 1, removeResumeListener() {} }, LapisIntents = {}, Uri = { parse: () => ({ close() {} }) }, Bundle = { init: () => intent }, Build_VERSION = {}, PackageManager = {}, ResolveInfo = {}, ServiceInfo = {};
+        export const Intent = { initString: () => intent, initStringUri: () => intent };`,
+    }, state);
+    const caller = new AbortController();
+    const opts = { redirect: { kind: "loopback", path: "/cb" }, state: "s", authorizationUrl: () => "https://idp.example/", signal: caller.signal };
+    const session = host === "loopback" ? module.loopbackAuthSession(opts, () => { state.log.push("open"); return true; }) : module.openAuthSession(opts);
+    await new Promise(resolve => setImmediate(resolve));
+    caller.abort();
+    state.started.resolve();
+    const late = new Promise(resolve => setTimeout(resolve, 2000, "waits").unref());
+    assert.deepEqual([host, await Promise.race([session, late]), state.log], [host, { status: "cancelled" }, ["closed"]]);
+  }
+});
+
+test("Linux auth stops waiting for the redirect when its window closes or the caller aborts", async () => {
+  const { importWithStubs } = await import("../../lapis-core-types/test/support/stub-host.mjs");
+  for (const source of ["window", "caller"]) {
+    const window = new AbortController(), caller = new AbortController();
+    const state = { owner: { mounted: true, closing: window.signal }, closed: 0, opened: Promise.withResolvers() };
+    const linux = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
+      "lapisui/window-runtime": "export const currentLifecycle = () => state.owner;",
+      "lith:http": "export const serve = async () => ({ port: 1, async close({ force }) { if (force) state.closed++; } });",
+      "../gen/linux.gen.js": "export const OpenURI = {};",
+      "./linux-dbus.js": "export const SESSION = {}, busError = e => e;",
+      "./linux-portal.js": `
+        export const PORTAL = "", PORTAL_PATH = "", responseError = () => undefined;
+        export async function portalRequest(call, opts) {
+          state.opened.resolve(opts.signal);
+          return { code: 0 };
+        }`,
+    }, state);
+    const session = linux.openAuthSession({
+      redirect: { kind: "loopback", path: "/cb" }, state: "ok",
+      authorizationUrl: () => "https://idp.example/", signal: caller.signal,
+    });
+    state.owner = undefined;
+    const signal = await state.opened.promise;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(signal.aborted, false);
+    if (source === "window") window.abort();
+    else caller.abort();
+    assert.equal(signal.aborted, true);
+    assert.deepEqual(await session, { status: "cancelled" });
+    assert.equal(state.closed, 1);
+    assert.notEqual(caller.signal.aborted, window.signal.aborted);
+  }
+});
+
+test("Windows auth stops waiting when its window closes, and openInApp refuses what is no URL", async () => {
+  const { importWithStubs } = await import("../../lapis-core-types/test/support/stub-host.mjs");
+  const window = new AbortController();
+  const state = { owner: { mounted: true, closing: window.signal } };
+  const host = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
+    "lapisui/window-runtime": "export const currentLifecycle = () => state.owner;",
+    "@typelith/windows/win32": "export const wide = text => text;",
+    "../gen/windows.gen.js": "export const ShellExecuteW = () => 33n;",
+    "./loopback.js": `export const loopbackAuthSession = async opts => new Promise(resolve => opts.signal.addEventListener("abort", () => resolve({ status: "cancelled" })));`,
+  }, state);
+  const session = host.openAuthSession({ redirect: { kind: "loopback", path: "/cb" }, state: "s", authorizationUrl: () => "" });
+  window.abort();
+  assert.deepEqual(await session, { status: "cancelled" });
+  await assert.rejects(host.openInApp("not a url", { fallback: "external" }), { code: "UNSUPPORTED_OPTION" });
+  const web = await import("../src/host/web.ts");
+  globalThis.window = { open: () => assert.fail("nothing to open") };
+  await assert.rejects(web.openInApp("not a url", { fallback: "external" }), { code: "UNSUPPORTED_OPTION" });
+  delete globalThis.window;
+});
+
+test("an Android loopback sign-in answers a wrong state and keeps waiting", async () => {
+  const { importWithStubs } = await import("../../lapis-core-types/test/support/stub-host.mjs");
+  const state = {};
+  const android = await importWithStubs(new URL("../src/host/android.ts?state", import.meta.url), {
+    "lith:http": "export const serve = async (options, handler) => { state.handler = handler; return { port: 1, async close() {} }; };",
+    "./android-bridge.js": "export const applicationContext = () => ({ getPackageManager: () => ({ close() {}, resolveService: () => undefined, queryIntentServices: () => [] }), startActivity() {} });",
+    "../gen/android.gen.js": `
+      const intent = { close() {}, setData() {}, addFlags() {}, putExtrasBundle() {}, setPackage() {}, addCategory() {} };
+      export const LapisHost = { addResumeListener: () => 1, removeResumeListener() {} }, LapisIntents = {}, Uri = { parse: () => ({ close() {} }) }, Bundle = { init: () => intent }, Build_VERSION = {}, PackageManager = {}, ResolveInfo = {}, ServiceInfo = {};
+      export const Intent = { initString: () => intent, initStringUri: () => intent };`,
+  }, state);
+  const session = android.openAuthSession({ redirect: { kind: "loopback", path: "/cb" }, state: "right", authorizationUrl: () => "https://idp.example/" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal((await state.handler(new Request("http://127.0.0.1:1/cb?state=forged"))).status, 400);
+  await state.handler(new Request("http://127.0.0.1:1/cb?state=right"));
+  assert.deepEqual(await session, { status: "success", url: "http://127.0.0.1:1/cb?state=right" });
+});
+
+test("desktop loopback guards malformed request targets with 400 and malformed authorizationUrl with PlatformError", async () => {
+  const { importWithStubs } = await import("../../lapis-core-types/test/support/stub-host.mjs");
+  const state = { closed: 0 };
+  const { loopbackAuthSession } = await importWithStubs(new URL("../src/host/loopback.ts?malformed", import.meta.url), {
+    "lith:http": "export const serve = async (_opts, handler) => { state.handler = handler; return { port: 54321, async close() { state.closed++; } }; };",
+  }, state);
+
+  await assert.rejects(
+    loopbackAuthSession(
+      { redirect: { kind: "loopback", path: "/cb" }, state: "s1", authorizationUrl: () => ":::not-a-valid-url:::" },
+      () => true,
+    ),
+    { code: "UNSUPPORTED_OPTION" },
+  );
+  assert.equal(state.closed, 1);
+
+  const session = loopbackAuthSession(
+    { redirect: { kind: "loopback", path: "/cb" }, state: "ok", authorizationUrl: () => "https://idp.example/auth" },
+    () => true,
+  );
+  await new Promise((r) => setImmediate(r));
+  assert.equal((await state.handler({ url: ":::malformed-target:::" })).status, 400);
+  assert.equal((await state.handler({ url: "http://127.0.0.1:54321/cb?state=wrong" })).status, 400);
+  assert.equal((await state.handler({ url: "http://127.0.0.1:54321/cb?state=ok" })).status, 200);
+  assert.deepEqual(await session, { status: "success", url: "http://127.0.0.1:54321/cb?state=ok" });
+});

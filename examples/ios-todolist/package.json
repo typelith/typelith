@@ -1,0 +1,7 @@
+{
+  "name": "ios-todolist",
+  "private": true,
+  "type": "module",
+  "dependencies": { "lapisui": "file:../../packages/lapis" },
+  "lith": { "macros": { "@lapisui/compiler": {} } }
+}

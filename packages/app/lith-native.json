@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/android.gen.ts": {
+      "platform": "android",
+      "module": "app_android",
+      "requires": {
+        "abstractCallbacks": [
+          "android/content/BroadcastReceiver#onReceive(Landroid/content/Context;Landroid/content/Intent;)V"
+        ],
+        "jvmClasses": [
+          "android/content/BroadcastReceiver",
+          "android/content/ContentResolver",
+          "android/content/Context",
+          "android/content/Intent",
+          "android/content/IntentFilter",
+          "android/database/Cursor",
+          "android/net/Uri",
+          "android/text/format/DateFormat",
+          "java/io/File",
+          "java/util/Locale",
+          "java/util/TimeZone",
+          "lith/callbacks/Lith_android_content_BroadcastReceiver",
+          "lith/lapis/LapisContext",
+          "lith/lapis/LapisDocument",
+          "lith/lapis/LapisHost",
+          "lith/lapis/LapisIntents"
+        ]
+      }
+    },
+    "src/gen/dialog/windows.gen.ts": {
+      "platform": "windows",
+      "module": "win32",
+      "requires": {
+        "libraries": [
+          "COMCTL32.dll"
+        ]
+      }
+    },
+    "src/gen/linux.gen.ts": {
+      "platform": "linux",
+      "module": "app",
+      "requires": {
+        "dbusInterfaces": [
+          "org.freedesktop.Application",
+          "org.freedesktop.DBus",
+          "org.freedesktop.DBus.Properties",
+          "org.freedesktop.FileManager1",
+          "org.freedesktop.locale1",
+          "org.freedesktop.portal.OpenURI",
+          "org.freedesktop.portal.Request",
+          "org.freedesktop.portal.Settings",
+          "org.freedesktop.timedate1",
+          "org.lapis.Instance"
+        ]
+      }
+    },
+    "src/gen/windows.gen.ts": {
+      "platform": "windows",
+      "module": "win32",
+      "requires": {
+        "libraries": [
+          "ADVAPI32.dll",
+          "KERNEL32.dll",
+          "OLE32.dll",
+          "SHELL32.dll",
+          "USER32.dll"
+        ]
+      }
+    }
+  }
+}

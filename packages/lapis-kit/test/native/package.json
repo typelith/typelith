@@ -1,0 +1,11 @@
+{
+  "name": "lapis-ui-gallery",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "lapisui": "file:../../../lapis",
+    "@lapisui/kit": "file:../..",
+    "@lapisui/compiler": "file:../../../lapis-compiler"
+  },
+  "lith": { "macros": { "@lapisui/compiler": {} } }
+}

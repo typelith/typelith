@@ -1,0 +1,101 @@
+7 7
+m 7
+n 8
+13 object,key,argument
+9 object,getter,argument
+true true
+true
+true
+true,10,true,true,7,true,true private getter
+8 object,argument
+get
+call
+7
+argument 1
+child1
+argument 2
+child2
+getter threw
+argument 4
+5
+1
+1,200
+get,key 5
+1 1
+get
+1
+get
+m
+1 0
+getter ran
+who 2 make 1
+value 1
+key
+value 7
+value 2
+a,1 x,7 b,2
+key
+7 a,b
+key threw
+{"k":1,"one":2,"k2":3}
+abc0 d,e1
+abc0 d,e1
+5 6 true true false
+7 8 v
+true 1
+12 $cap$x,$box$y,sum,bump
+a
+c
+a false
+x
+0
+1
+m
+3
+0 1
+finally 0 1
+finally 0 2
+0 3
+finally 0 3
+finally 1 1
+finally 2 1
+finally 3 1
+6
+7 8 2
+0 0 3
+1 5 6
+2 3
+5 6
+true,false,2
+false true 2
+read true
+value
+write true
+bump true
+this true
+call true
+own initializer true
+read 2
+write written
+bump 5
+this 6
+call 4
+method there
+1 6 function
+7 8 -2 110
+function
+ReferenceError
+42 function
+1,2 function
+true C,early,x,z [1,2]
+N,again,z 1 8
+1 true true true
+N,again,renamed,z 4 true
+false true 1
+false true
+false true true
+1 2 1 2
+30 4 5 6 7
+1 2
+2 3
+true 1

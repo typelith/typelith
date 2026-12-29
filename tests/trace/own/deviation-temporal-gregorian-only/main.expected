@@ -1,0 +1,62 @@
+Instant ja-JP-u-ca-japanese df: R6/3/15 12:30:00
+Instant ja-JP-u-ca-japanese parts: R6/3/15 12:30:00
+Instant ja-JP-u-ca-japanese toLocaleString: R6/3/15 12:30:00
+Instant en-US-u-ca-buddhist df: 3/15/2567 BE, 12:30:00 PM
+Instant en-US-u-ca-buddhist parts: 3/15/2567 BE, 12:30:00 PM
+Instant en-US-u-ca-buddhist toLocaleString: 3/15/2567 BE, 12:30:00 PM
+Instant ar-SA-u-ca-islamic-umalqura df: ٥‏/٩‏/١٤٤٥ هـ، ١٢:٣٠:٠٠ م
+Instant ar-SA-u-ca-islamic-umalqura parts: ٥‏/٩‏/١٤٤٥ هـ، ١٢:٣٠:٠٠ م
+Instant ar-SA-u-ca-islamic-umalqura toLocaleString: ٥‏/٩‏/١٤٤٥ هـ، ١٢:٣٠:٠٠ م
+Instant en-US option iso8601 df: 2024-03-15, 12:30:00 PM
+Instant en-US option iso8601 parts: 2024-03-15, 12:30:00 PM
+Instant en-US option iso8601 toLocaleString: 2024-03-15, 12:30:00 PM
+Instant th-TH df: 15/3/2567 12:30:00
+Instant th-TH parts: 15/3/2567 12:30:00
+Instant th-TH toLocaleString: 15/3/2567 12:30:00
+Instant fa-IR df: ۱۴۰۲/۱۲/۲۵, ۱۲:۳۰:۰۰
+Instant fa-IR parts: ۱۴۰۲/۱۲/۲۵, ۱۲:۳۰:۰۰
+Instant fa-IR toLocaleString: ۱۴۰۲/۱۲/۲۵, ۱۲:۳۰:۰۰
+Instant en-US explicit fields -u-ca-japanese df: 6 Reiwa
+Instant en-US explicit fields -u-ca-japanese parts: 6 Reiwa
+Instant en-US explicit fields -u-ca-japanese toLocaleString: 6 Reiwa
+islamic-umalqura under -u-ca-islamic-umalqura df: ٥‏/٩‏/١٤٤٥ هـ
+islamic-umalqura under -u-ca-islamic-umalqura parts: ٥‏/٩‏/١٤٤٥ هـ
+islamic-umalqura under -u-ca-islamic-umalqura toLocaleString: ٥‏/٩‏/١٤٤٥ هـ
+islamic-tbla under option islamic-tbla df: 9/6/1445 AH
+islamic-tbla under option islamic-tbla parts: 9/6/1445 AH
+islamic-tbla under option islamic-tbla toLocaleString: 9/6/1445 AH
+ethioaa under -u-ca-ethiopic-amete-alem df: 7/6/7516 AA
+ethioaa under -u-ca-ethiopic-amete-alem parts: 7/6/7516 AA
+ethioaa under -u-ca-ethiopic-amete-alem toLocaleString: 7/6/7516 AA
+japanese PlainDate ja-JP-u-ca-japanese df: R6/3/15
+japanese PlainDate ja-JP-u-ca-japanese parts: R6/3/15
+japanese PlainDate ja-JP-u-ca-japanese toLocaleString: R6/3/15
+iso PlainDate ja-JP-u-ca-japanese df: R6/3/15
+iso PlainDate ja-JP-u-ca-japanese parts: R6/3/15
+iso PlainDate ja-JP-u-ca-japanese toLocaleString: R6/3/15
+iso8601 iso PlainDate df: 2024-03-15
+iso8601 iso PlainDate parts: 2024-03-15
+iso8601 iso PlainDate toLocaleString: 2024-03-15
+iso8601 iso PlainYearMonth df: 2024-03
+iso8601 iso PlainYearMonth parts: 2024-03
+iso8601 iso PlainYearMonth toLocaleString: 2024-03
+iso8601 iso PlainMonthDay df: 03-15
+iso8601 iso PlainMonthDay parts: 03-15
+iso8601 iso PlainMonthDay toLocaleString: 03-15
+iso8601 iso PlainDateTime df: 2024-03-15, 12:30:00 PM
+iso8601 iso PlainDateTime parts: 2024-03-15, 12:30:00 PM
+iso8601 iso PlainDateTime toLocaleString: 2024-03-15, 12:30:00 PM
+iso8601 ZonedDateTime: 2024-03-15, 12:30:00 PM UTC
+th-TH iso PlainDate df: 15/3/2567
+th-TH iso PlainDate parts: 15/3/2567
+th-TH iso PlainDate toLocaleString: 15/3/2567
+fa-IR iso PlainDate df: ۱۴۰۲/۱۲/۲۵
+fa-IR iso PlainDate parts: ۱۴۰۲/۱۲/۲۵
+fa-IR iso PlainDate toLocaleString: ۱۴۰۲/۱۲/۲۵
+th buddhist PlainDate df: 15/3/2567
+th buddhist PlainDate parts: 15/3/2567
+th buddhist PlainDate toLocaleString: 15/3/2567
+fa persian PlainYearMonth df: ۱۴۰۲/۱۲
+fa persian PlainYearMonth parts: ۱۴۰۲/۱۲
+fa persian PlainYearMonth toLocaleString: ۱۴۰۲/۱۲
+th-TH ZonedDateTime: 15/3/2567 12 นาฬิกา 30 นาที 00 วินาที UTC

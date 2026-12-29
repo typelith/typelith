@@ -1,0 +1,5 @@
+2 4 2 seta,setb
+101,102 seta,setb,add1,add2,add1
+6 7 seta,setb,add1,add2,add1,wset5,wset6
+true seta,setb,add1,add2,add1,wset5,wset6,wadd,wadd
+no 2 closed

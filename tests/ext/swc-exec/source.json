@@ -1,0 +1,9 @@
+{
+ "origin": "https://github.com/swc-project/swc",
+ "revision": "65fc676f591025c3cdd388a7fb2f152235473344",
+ "license": "Apache-2.0",
+ "code": true,
+ "files": [
+  { "name": "swc", "url": "https://codeload.github.com/swc-project/swc/tar.gz/65fc676f591025c3cdd388a7fb2f152235473344", "sha256": "97a21084ab0ee2ec0c342bb41f5b736daf24fe785d4b2269eed7a346526d4ee1", "archive": true, "paths": ["*/exec.js", "*/exec.ts", "*/LICENSE"] }
+ ]
+}

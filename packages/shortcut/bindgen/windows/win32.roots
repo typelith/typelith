@@ -1,0 +1,9 @@
+RegisterHotKey
+UnregisterHotKey
+HOT_KEY_MODIFIERS
+GetMessageW
+PeekMessageW
+PEEK_MESSAGE_REMOVE_TYPE
+MSG
+GetCurrentThreadId
+PostThreadMessageW

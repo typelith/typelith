@@ -1,0 +1,20 @@
+-- single-line field scrolls to keep the caret visible
+before focus: offset 5 width 96
+End: offset -113 (negative: the text moved left)
+checksum scrolled 1099414553
+Home: offset 5
+typed at the end: offset -117 value "abcdefghijklmnopqrstuvwxyz!"
+blurred: offset 5
+-- caret-red-500 colours the caret (compositor layer; checksum differs from the default caret)
+checksum red caret 192241481
+-- static selection is on by default; it crosses blocks and skips select-none
+Window.getSelection 1 6,6 "block\nSecond" element true collapsed false
+selection "block\nSecond" anchor true focus true
+checksum cross-block 3220059881
+clipboard "block\nSecond"
+-- select-none text is not an endpoint; a button is not selectable; select-all selects the block on a click
+on select-none: rangeCount 0
+on the button: rangeCount 0
+select-all: "All at once"
+checksum end 2515874463
+done

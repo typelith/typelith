@@ -1,0 +1,7 @@
+held: 1a 1b 1k
+delete twice: true true false
+deleted: gone gone 1k true true 1k
+re-added: again again a,keep
+re-deleted: gone keep
+keep: TypeError 1k 1k
+many: 100 50 true

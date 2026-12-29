@@ -1,0 +1,6 @@
+[ 'GET', 'SET' ] [ 'getName', 'setName' ] abc name
+3
+a none
+4 { n: 4 }
+{ size: 3 }
+1,234.5 1,234.5

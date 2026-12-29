@@ -1,0 +1,22 @@
+1
+5
+20 12
+i:1 i:s abc
+8 7 inst-label static-label it st
+21 20 it2 st2
+5 100 10 -1 I S
+Base#describe:1 >Base#describe:1 Derived#make:9 Derived#who:x:Base.who Base.who
+Base#describe:1
+0 0 1
+9 18 19
+create:P create:Q inst-create
+1
+41
+1
+#Base#describe:1 Base.who Derived#who:y:Base.who
+Base.who/Base#describe:3 Base.who/Base#describe:3
+gs 12
+8 3
+value true
+read true
+missing false

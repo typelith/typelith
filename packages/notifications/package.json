@@ -1,0 +1,64 @@
+{
+  "name": "@lapisui/notifications",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "lith": { "ffi": true },
+  "exports": {
+    ".": "./src/index.ts",
+    "./alarm": "./src/alarm.ts",
+    "./foreground": "./src/foreground.ts",
+    "./push": "./src/push.ts"
+  },
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@typelith/darwin": "workspace:*",
+    "@lapisui/core-types": "workspace:*",
+    "@typelith/android": "workspace:*",
+    "@typelith/dbus": "workspace:*",
+    "@typelith/windows": "workspace:*"
+  },
+  "optionalDependencies": {
+    "lapisui": "workspace:*"
+  },
+  "imports": {
+    "#host": {
+      "lith-ios": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/macos.ts",
+      "lith-darwin": "./src/host/unimplemented.ts",
+      "lith-android": "./src/host/android.ts",
+      "lith-windows": "./src/host/windows.ts",
+      "lith-linux": "./src/host/linux.ts",
+      "browser": "./src/host/web.ts",
+      "default": "./src/host/unsupported.ts"
+    },
+    "#host/alarm": {
+      "lith-ios": "./src/host/alarm/unimplemented.ts",
+      "lith-macos": "./src/host/alarm/unimplemented.ts",
+      "lith-darwin": "./src/host/alarm/unimplemented.ts",
+      "lith-android": "./src/host/alarm/android.ts",
+      "lith-windows": "./src/host/alarm/unimplemented.ts",
+      "lith-linux": "./src/host/alarm/unimplemented.ts",
+      "browser": "./src/host/alarm/unsupported.ts",
+      "default": "./src/host/alarm/unsupported.ts"
+    },
+    "#host/foreground": {
+      "lith-android": "./src/host/foreground/android.ts",
+      "default": "./src/host/foreground/unsupported.ts"
+    },
+    "#host/push": {
+      "lith-ios": "./src/host/push/unimplemented.ts",
+      "lith-macos": "./src/host/push/unimplemented.ts",
+      "lith-darwin": "./src/host/push/unimplemented.ts",
+      "lith-android": "./src/host/push/unimplemented.ts",
+      "lith-windows": "./src/host/push/unimplemented.ts",
+      "lith-linux": "./src/host/push/unsupported.ts",
+      "browser": "./src/host/push/web.ts",
+      "default": "./src/host/push/unsupported.ts"
+    }
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.mjs"
+  }
+}

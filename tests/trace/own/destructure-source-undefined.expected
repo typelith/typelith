@@ -1,0 +1,8 @@
+3 5
+4
+6
+{"value":1,"done":false}
+10 5
+{"value":2,"done":false}
+20
+{"done":true}

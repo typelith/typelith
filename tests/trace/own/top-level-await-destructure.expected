@@ -1,0 +1,11 @@
+before-await late ReferenceError
+before-await lateArr ReferenceError
+sync 1 two 3 4 42 x y-default r1+r2 10 20
+closure before await 1,two,3,4,42,x,y-default,10,20
+after first await 1 two 3 42 10 20
+written 1,two,30,4,43,x,y-default,20,10
+after-await late ReferenceError
+after-await lateArr ReferenceError
+late 5 7 arr d-default 5 arr arr
+final 1,two,30,4,43,x,y-default,20,10 5 7 arr! D-DEFAULT
+timer 1,two,30,4,43,x,y-default,20,10 5 arr! D-DEFAULT

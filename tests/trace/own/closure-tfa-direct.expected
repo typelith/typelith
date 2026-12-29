@@ -1,0 +1,8 @@
+1700000
+k1:undefined:undefined k1:a:undefined k1:a:b
+threw true
+caught boom 3 3
+caught boom 4 3
+-249500 -249500
+4 -3 truefalse s-2 -2 falsetrue
+not a function at 2 true 4

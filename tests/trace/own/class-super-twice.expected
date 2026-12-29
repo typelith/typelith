@@ -1,0 +1,8 @@
+arg 1 | base 1 true derived | field init | arg 2 | base 2 true derived | ReferenceError: Super constructor may only be called once true | after b1 1 7
+b1 1 7 tag,res,f
+b2 2 undefined true false
+uncaught by the constructor: ReferenceError Super constructor may only be called once
+arg 1 | base 1 true derived | field init | arg 3 | base 3 true derived
+base 10 false base | base 11 false base | loop 1 ReferenceError
+b10 10 1
+b20 b21 g 3

@@ -1,0 +1,4 @@
+variable: name=req anon="" top=dflt/undefined a=a/undefined a1=a/1 b1=b/1 a1 again=a/1 after throw=a/undefined top again=dflt/undefined r=a! u d undefined
+snapshot: in snapshot=s/undefined after snapshot=other/undefined wrapped=w1z9 empty snapshot=dflt/undefined
+propagation: then=register/undefined microtask=micro/undefined t1 after await=t1/undefined t2 after await=dflt/2 timeout=timer/undefined t1 after tick=t1/undefined t2 after tick=dflt/2
+classes: als als-default in <x><undefined> value class <five> <six>

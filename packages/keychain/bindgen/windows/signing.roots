@@ -1,0 +1,15 @@
+NCryptOpenStorageProvider
+NCryptOpenKey
+NCryptCreatePersistedKey
+NCryptSetProperty
+NCryptFinalizeKey
+NCryptExportKey
+NCryptSignHash
+NCryptDeleteKey
+NCryptFreeObject
+CreateMutexW
+WaitForSingleObject
+ReleaseMutex
+CloseHandle
+OpenInputDesktop
+CloseDesktop

@@ -1,0 +1,52 @@
+0 1 2
+new 0 true false
+onopen 1 open
+onmessage message "one" id="" true
+onmessage message "two\n lines" id="" true
+custom listener custom "named" id="7"
+onmessage message "after-id" id="8" true
+onmessage message "crlf" id="8" true
+onmessage message "cr" id="8" true
+onmessage message "" id="8" true
+onmessage message "nul id ignored" id="8" true
+onmessage message "data split" id="8" true
+onmessage message "split crlf" id="8" true
+onmessage message "café 😀" id="8" true
+onmessage message "empty event name" id="8" true
+onmessage message "id reset" id="" true
+onerror 0 error
+onopen 1 open
+onmessage message "reconnected" id="9" true
+listener saw reconnected 1
+onerror 0 error
+onerror 2 error
+closed 2
+new 0 true false
+/plain error 2
+closed 2
+new 0 true false
+/status error 2
+closed 2
+new 0 true false
+/hang error 2
+closed 2
+new 0 true false
+charset message "charset ok" id=""
+closed 2
+new 0 true false
+close message "first" id=""
+after close 2
+closed 2
+bad url SyntaxError
+/hang aborted
+new 0 true false
+network error 0
+closed 2
+server /events #1 accept=text/event-stream last-event-id=null
+server /events #2 accept=text/event-stream last-event-id=null
+server /events #3 accept=text/event-stream last-event-id=9
+server /plain #1 accept=text/event-stream last-event-id=null
+server /status #1 accept=text/event-stream last-event-id=null
+server /hang #1 accept=text/event-stream last-event-id=null
+server /charset #1 accept=text/event-stream last-event-id=null
+server /close #1 accept=text/event-stream last-event-id=null

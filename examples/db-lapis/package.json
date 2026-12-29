@@ -1,0 +1,6 @@
+{
+  "name": "lapisui",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@typelith/db": "file:../../packages/db" }
+}

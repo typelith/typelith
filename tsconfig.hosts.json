@@ -1,0 +1,31 @@
+{
+  // The platform half of every package. A package's own project reaches it through "#host", which resolves to the
+  // fallback there, so a call that the committed bindings (src/gen) do not have was only seen by a build for that platform.
+  // Types come from lith's library, as in a build: under TypeScript's own, a host can pass here and not compile.
+  // The web halves run in a browser and are in tsconfig.hosts-web.json.
+  "extends": "./packages/tsconfig/tsconfig.json",
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "NodeNext",
+    "customConditions": ["lith", "typelith"], // the sources of lapis and its compiler: what a build makes of them need not be there
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [],
+    // What one package gives another for one platform only (package.json "exports" with a lith-<os> condition).
+    "paths": {
+      "@lapisui/audio/android-runtime": ["./packages/audio/src/host/android.ts"],
+      "@lapisui/camera/android-frames": ["./packages/camera/src/android-frames.ts"]
+    },
+    "noLib": true
+  },
+  "include": [
+    "packages/std/lib/*.d.ts",
+    "packages/*/src/host/**/*.ts",
+    "packages/*/types/lith-native-*.d.ts",
+    "packages/std/lith-modules.d.ts",
+    "tsconfig.hosts.d.ts"
+  ],
+  // Not platform halves. The compiler has tsconfig.erasable.json and its own project; lapis needs the declarations of its
+  // archive and is checked when it is built.
+  "exclude": ["packages/*/src/host/**/web.ts", "packages/lapis", "packages/llvm", "packages/lapis-compiler", "packages/compiler"]
+}

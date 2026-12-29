@@ -1,0 +1,5 @@
+open 1
+hello "test\n\ntest"
+error 0
+error 2
+closed 2

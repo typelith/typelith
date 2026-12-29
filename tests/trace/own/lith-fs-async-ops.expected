@@ -1,0 +1,16 @@
+mkdir out/tmp/lith-fs-async-ops/a undefined
+mkdir plain undefined
+stat 5 true true true
+entry b false true
+entry f.txt true false
+moved 12345 false
+realpath true
+stat missing ENOENT: no such file or directory, stat 'out/tmp/lith-fs-async-ops/nope'
+mkdir exists EEXIST: file already exists, mkdir 'out/tmp/lith-fs-async-ops/c'
+rename missing ENOENT: no such file or directory, rename 'out/tmp/lith-fs-async-ops/nope' -> 'out/tmp/lith-fs-async-ops/x'
+copyFile missing ENOENT: no such file or directory, copyfile 'out/tmp/lith-fs-async-ops/nope' -> 'out/tmp/lith-fs-async-ops/x'
+realpath missing ENOENT: no such file or directory, realpath 'out/tmp/lith-fs-async-ops/nope'
+rm missing ENOENT: no such file or directory, lstat 'out/tmp/lith-fs-async-ops/nope'
+rm dir Path is a directory: rm returned EISDIR (is a directory) out/tmp/lith-fs-async-ops/a
+rmdir full ENOTEMPTY: directory not empty, rmdir 'out/tmp/lith-fs-async-ops/a'
+left h.txt

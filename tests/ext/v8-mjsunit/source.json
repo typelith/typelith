@@ -1,0 +1,9 @@
+{
+ "origin": "https://github.com/v8/v8",
+ "revision": "493c87872d398e6630095c5cf0bc651d32163370",
+ "license": "BSD-3-Clause",
+ "code": true,
+ "files": [
+  { "name": "v8", "url": "https://codeload.github.com/v8/v8/tar.gz/493c87872d398e6630095c5cf0bc651d32163370", "sha256": "07f2f3adb478c07e6b1a6053b3d9e1f7ff3a627d1210f4236016b1b672a2f25c", "archive": true, "paths": ["*/test/mjsunit/*.js", "*/LICENSE*"] }
+ ]
+}

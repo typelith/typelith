@@ -1,0 +1,31 @@
+numeric+min en-US 24:30 | 24:00 | 13:05 | 09:07 h24 false en-US
+2-digit en-US 24 | 24 | 13 | 09 h24 false en-US
+2-digit+min+sec en-US 24:30:05 | 24:00:00 | 13:05:09 | 09:07:00 h24 false en-US
+numeric en-US 24 | 24 | 13 | 09 h24 false en-US
+extension en-US-u-hc-h24 24:30 | 24:00 | 13:05 | 09:07 h24 false en-US-u-hc-h24
+timeStyle short en-US 24:30 | 24:00 | 13:05 | 09:07 h24 false en-US
+timeStyle medium en-GB 24:30:05 | 24:00:00 | 13:05:09 | 09:07:00 h24 false en-GB
+date+time en-US Jan 2, 2020, 24:30 | Jan 2, 2020, 24:00 | Jan 2, 2020, 13:05 | Jan 2, 2020, 09:07 h24 false en-US
+zone en-US 24:30 UTC | 24:00 UTC | 13:05 UTC | 09:07 UTC h24 false en-US
+offset en-US 06:00 | 05:30 | 18:35 | 14:37 h24 false en-US
+fr fr 24:30:05 | 24:00:00 | 13:05:09 | 09:07:00 h24 false fr
+de de 24:30 | 24:00 | 13:05 | 09:07 h24 false de
+zh zh-CN 24:30:05 | 24:00:00 | 13:05:09 | 09:07:00 h24 false zh-CN
+hour12 true en-US 12:30 AM | 12:00 AM | 1:05 PM | 9:07 AM h12 true en-US
+hour12 false en-US 00:30 | 00:00 | 13:05 | 09:07 h23 false en-US
+[{"type":"hour","value":"24"},{"type":"literal","value":":"},{"type":"minute","value":"30"}]
+undefined
+ext en-US-u-hc-h23 12 AM en-US h12 true
+ext en-US-u-hc-h23 00 en-US-u-hc-h23 h23 false
+ext en-US-u-hc-h23 00 en-US-u-hc-h23 h23 false
+ext en-US-u-hc-h24 24 en-US-u-hc-h24 h24 false
+ext en-US-u-hc-h23 12 AM en-US h12 true
+ext en-US-u-hc-h12 00 en-US h23 false
+ext en-US-u-hc-h23 2020 en-US-u-hc-h23 undefined undefined
+ext en-US-u-hc-h11 0 AM en-US-u-hc-h11 h11 true
+ext en-US-u-hc-h11 0 AM en-US-u-hc-h11 h11 true
+ext en-US-u-hc-xx 12 AM en-US h12 true
+ext zh-CN-u-hc-h12 上午12时 zh-CN-u-hc-h12 h12 true
+ext de-u-hc-h12 12:30 AM de-u-hc-h12 h12 true
+ext en-US-u-hc-h24-nu-latn 24:30 en-US-u-hc-h24-nu-latn h24 false
+ext en-US-u-nu-latn-hc-h12 00 en-US-u-nu-latn h23 false

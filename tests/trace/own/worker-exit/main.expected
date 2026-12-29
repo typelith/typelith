@@ -1,0 +1,15 @@
+plain: exit 0
+helper only: exit 0
+throws: error, exit 1
+rejects after an await: error, exit 1
+top-level await: message received early, exit 0
+top-level rejection: error, exit 1
+unhandled rejection: error, exit 1
+process.exit(3): exit 3
+timer: exit 0
+the timer ran: true
+message, then a late throw: message a, message b, error, exit 1
+nested: message inner exit 0, exit 0
+terminate: message up, exit 1
+terminate() gave 1
+done

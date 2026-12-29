@@ -1,0 +1,25 @@
+127.0.0.1 true
+200 OK true basic true false text/plain;charset=UTF-8
+hello true
+{"method":"POST","seen":"yes"}
+201 bytes in
+window
+x/stream
+abcdef
+xyz
+204 true 
+200 
+300000 7
+300000 300000
+500 Internal Server Error
+404 false nope
+a=1|b=2
+200 true true hello
+200 {"method":"GET","seen":null}
+302 false true
+TypeError
+TypeError
+true
+stop
+TypeError fetch failed
+closed

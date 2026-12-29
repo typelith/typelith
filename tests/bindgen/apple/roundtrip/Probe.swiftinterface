@@ -1,0 +1,20 @@
+// swift-module-flags: -target arm64-apple-macos14.0 -module-name Probe
+import Foundation
+public final class Thing {
+  public let n: Swift.Int32
+  public init(n: Swift.Int32)
+}
+public func live() -> Swift.Int32
+public func twice(a: Probe.Thing) -> Swift.Int32
+public func refuse() throws -> Swift.Int32
+public func later(n: Swift.Int32) async throws -> Probe.Thing
+public func each(n: Swift.Int32, _ f: @escaping (Swift.Int32) -> Swift.Void) async
+public func reverse(d: Foundation.Data) -> Foundation.Data
+public func startsWith(prefix: Swift.String) -> Foundation.NSPredicate
+public func matches(_ p: Foundation.NSPredicate, _ s: Swift.String) -> Swift.Bool
+public func slow(a: Probe.Thing) async -> Swift.Int32
+public struct Ticks : _Concurrency.AsyncSequence {
+  public typealias Element = Swift.Int
+}
+public func ticks() -> Probe.Ticks
+@_Concurrency.MainActor public func onMain() -> Swift.Int32

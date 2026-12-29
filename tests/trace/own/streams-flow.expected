@@ -1,0 +1,6 @@
+tee 9 1
+cancel right|left+right|settled
+through 6 7 true
+pressure -3
+abort right|left+right|settled|write|stop
+size RangeError

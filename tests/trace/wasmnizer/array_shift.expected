@@ -1,0 +1,9 @@
+array_shift_number: 2
+array_shift_boolean: 2
+array_shift_string: 1
+array_shift_class: 1
+array_shift_interface: 1
+1
+array_shift_number_array: 6
+h
+array_shift_string_array: 2

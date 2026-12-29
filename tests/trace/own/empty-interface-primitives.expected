@@ -1,0 +1,6 @@
+42 s true 1.5 7 t
+5 number string boolean object true
+falsy
+truthy string x
+f f f t t
+true number

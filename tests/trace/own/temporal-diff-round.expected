@@ -1,0 +1,36 @@
+inst largest hour: PT1H2M3.5S
+inst smallest min: PT62M
+inst inc 15m: PT75M
+inst ceil PT2S PT2S -PT1S -PT1S
+inst floor PT1S PT1S -PT2S -PT2S
+inst trunc PT1S PT1S -PT1S -PT1S
+inst expand PT2S PT2S -PT2S -PT2S
+inst halfCeil PT2S PT2S -PT1S -PT1S
+inst halfFloor PT1S PT1S -PT2S -PT2S
+inst halfExpand PT2S PT2S -PT2S -PT2S
+inst halfTrunc PT1S PT1S -PT1S -PT1S
+inst halfEven PT2S PT2S -PT2S -PT2S
+inst day err: true
+pd until month: P1M30D
+pd since month: P1M29D
+pd until year: P2Y6M5D
+pd until week: P3W3D
+pd round month: P3M
+pd round year: P1Y
+pd round 10d: P30D
+pt until min: PT209M29.5S
+pt until round 15m: PT3H30M
+pt since round sec: PT3H29M30S
+pdt until month: P1M29DT22H30M
+pdt until hour: PT1414H30M
+pdt until round day: P1D
+pdt since round day: P1D
+ym until default: P2Y5M
+ym until month: P29M
+ym since default: P2Y5M
+ym until round year: P2Y
+ym day err: true
+zdt until default: PT23H
+zdt until day: P1D
+zdt until round day: P1D
+zdt since day: P1D

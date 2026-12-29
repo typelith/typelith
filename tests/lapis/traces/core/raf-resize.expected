@@ -1,0 +1,143 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui setClass 16777219 "flex flex-col gap-2 p-2"
+ui createElement 16777220 View
+ui setStyleValue 16777220 0 1 100
+ui setClass 16777220 "p-3 border-2 bg-white"
+ui createElement 16777221 Text
+ui createElement 16777222 Marker
+ui insert 16777221 16777222 0
+ui createText 16777223 "idle cols=1"
+ui insert 16777221 16777223 16777222
+ui insert 16777220 16777221 0
+ui insert 16777219 16777220 0
+ui createElement 16777224 Marker
+ui insert 16777219 16777224 0
+ui createElement 16777225 View
+ui setClass 16777225 "h-4 w-8 bg-red-500"
+ui insert 16777219 16777225 16777224
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+frame 1
+ro box content 12 12 72 48 84 60 cbs 72 48 bbs 100 76
+ro inner content 0 0 72 48 72 48 cbs 72 48 bbs 72 48
+same observer true
+border box content 12 12 72 48 84 60 cbs 72 48 bbs 100 76
+border gone content 0 0 32 16 32 16 cbs 32 16 bbs 32 16
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 7.1
+  create 9.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 9.1 into 3.1 before end
+  insert 4.1 into 3.1 before 9.1
+  insert 5.1 into 4.1 before end
+  insert 7.1 into 5.1 before end
+  box 1.1 0 0 300 200 opacity 1
+  box 3.1 0 0 300 116 opacity 1
+  box 4.1 8 8 100 76 opacity 1
+  paint 4.1 bg #ffffffff border #e5e7ebff 2 radius 0 shadow #00000000 0 0 0 0
+  box 5.1 14 14 72 48 opacity 1
+  box 7.1 0 0 72 48 opacity 1
+  glyphs 7.1 #000000ff 16 "idlecols=1" last-x 37.796875 baseline 17.546875
+  box 9.1 8 92 32 16 opacity 1
+  paint 9.1 bg #ef4444ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 1349280840
+frame 2 (nothing changed)
+checksum 1349280840
+frame 3
+ui setStyleValue 16777220 0 1 140
+ui setText 16777223 "tick 1 at 0 cols=1"
+ro box content 12 12 112 48 124 60 cbs 112 48 bbs 140 76
+ro inner content 0 0 112 48 112 48 cbs 112 48 bbs 112 48
+same observer true
+border box content 12 12 112 48 124 60 cbs 112 48 bbs 140 76
+tx 3
+  box 4.1 8 8 140 76 opacity 1
+  paint 4.1 bg #ffffffff border #e5e7ebff 2 radius 0 shadow #00000000 0 0 0 0
+  box 7.1 0 0 112 48 opacity 1
+  glyphs 7.1 #000000ff 16 "tick 1 at 0cols=1" last-x 37.796875 baseline 17.546875
+  box 5.1 14 14 112 48 opacity 1
+checksum 4143783489
+frame 4
+ui setStyleValue 16777220 0 1 180
+ui setText 16777223 "tick 2 at 16 cols=1"
+ro box content 12 12 152 24 164 36 cbs 152 24 bbs 180 52
+ro inner content 0 0 152 24 152 24 cbs 152 24 bbs 152 24
+same observer true
+border box content 12 12 152 24 164 36 cbs 152 24 bbs 180 52
+tx 4
+  box 4.1 8 8 180 52 opacity 1
+  paint 4.1 bg #ffffffff border #e5e7ebff 2 radius 0 shadow #00000000 0 0 0 0
+  box 7.1 0 0 152 24 opacity 1
+  glyphs 7.1 #000000ff 16 "tick 2 at 16 cols=1" last-x 119.6171875 baseline 17.546875
+  box 5.1 14 14 152 24 opacity 1
+  box 9.1 8 68 32 16 opacity 1
+  box 3.1 0 0 300 92 opacity 1
+checksum 2061354956
+frame 5
+ui setStyleValue 16777220 0 1 220
+ui setText 16777223 "tick 3 at 32 cols=1"
+ro box content 12 12 192 24 204 36 cbs 192 24 bbs 220 52
+ro inner content 0 0 192 24 192 24 cbs 192 24 bbs 192 24
+same observer true
+border box content 12 12 192 24 204 36 cbs 192 24 bbs 220 52
+tx 5
+  box 4.1 8 8 220 52 opacity 1
+  paint 4.1 bg #ffffffff border #e5e7ebff 2 radius 0 shadow #00000000 0 0 0 0
+  box 7.1 0 0 192 24 opacity 1
+  glyphs 7.1 #000000ff 16 "tick 3 at 32 cols=1" last-x 119.6171875 baseline 17.546875
+  box 5.1 14 14 192 24 opacity 1
+checksum 2666062943
+frame 6
+ui setStyleValue 16777220 0 1 260
+ui setText 16777223 "tick 4 at 48 cols=1"
+ro box content 12 12 232 24 244 36 cbs 232 24 bbs 260 52
+ro inner content 0 0 232 24 232 24 cbs 232 24 bbs 232 24
+same observer true
+ui setText 16777223 "tick 4 at 48 cols=2"
+border box content 12 12 232 24 244 36 cbs 232 24 bbs 260 52
+tx 6
+  box 4.1 8 8 260 52 opacity 1
+  paint 4.1 bg #ffffffff border #e5e7ebff 2 radius 0 shadow #00000000 0 0 0 0
+  box 7.1 0 0 232 24 opacity 1
+  glyphs 7.1 #000000ff 16 "tick 4 at 48 cols=2" last-x 119.6171875 baseline 17.546875
+  box 5.1 14 14 232 24 opacity 1
+checksum 1539219094
+frame 7
+checksum 1539219094
+ticks 4
+unobserve inner, remove the red box
+ui remove 16777225
+ui setText 16777223 "x cols=2"
+tx 8
+  remove 9.1
+  box 3.1 0 0 300 68 opacity 1
+  glyphs 7.1 #000000ff 16 "x cols=2" last-x 50.2421875 baseline 17.546875
+checksum 3696341873
+ui setStyleValue 16777220 0 1 90
+ro box content 12 12 62 24 74 36 cbs 62 24 bbs 90 52
+same observer true
+ui setText 16777223 "x cols=1"
+tx 9
+  box 4.1 8 8 90 52 opacity 1
+  paint 4.1 bg #ffffffff border #e5e7ebff 2 radius 0 shadow #00000000 0 0 0 0
+  box 7.1 0 0 62 24 opacity 1
+  glyphs 7.1 #000000ff 16 "x cols=1" last-x 50.2421875 baseline 17.546875
+  box 5.1 14 14 62 24 opacity 1
+checksum 1754126600
+observe a removed node: true
+ui remove 16777224
+ui remove 16777223
+ui remove 16777222
+ui remove 16777221
+ui remove 16777220
+ui remove 16777219
+ui remove 16777218
+ui remove 16777217

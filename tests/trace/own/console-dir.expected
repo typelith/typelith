@@ -1,0 +1,20 @@
+{ a: { b: { c: [Object] } }, list: [ [ [Array] ] ] }
+{ a: [Object], list: [Array] }
+{ a: { b: [Object] }, list: [ [Array] ] }
+{
+  a: {
+    b: { c: { d: { e: 1 } } }
+  },
+  list: [
+    [ [ [ 1 ] ] ]
+  ]
+}
+{ a: { b: { c: [Object] } }, list: [ [ [Array] ] ] }
+'a string'
+'%s'
+-0
+null
+undefined
+[ 1, 'x', Map(1) { 'k' => { v: 1 } } ]
+'message'
+{ n: 1 }

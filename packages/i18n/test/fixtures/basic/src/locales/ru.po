@@ -1,0 +1,24 @@
+msgid ""
+msgstr "Language: ru\n"
+
+msgid "Hello {name}"
+msgstr "Привет, {name}"
+
+# I18N004: в ru нужны one, few, many
+msgid "{n, plural, one {# file} other {# files}}"
+msgstr "{n, plural, one {# файл} other {# файла}}"
+
+# I18N003: лишний плейсхолдер
+msgid "Bye {name}"
+msgstr "Пока, {user}"
+
+# I18N003: число вместо текста
+msgid "Item {label}"
+msgstr "Элемент {label, number}"
+
+# I18N001: синтаксис ICU
+msgid "Broken"
+msgstr "Сломано {"
+
+msgid "Dropped {name}"
+msgstr "Пропало"

@@ -1,0 +1,39 @@
+{
+  "name": "@lapisui/calendar",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./full": "./src/full.ts"
+  },
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@typelith/darwin": "workspace:*",
+    "@lapisui/core-types": "workspace:*",
+    "@typelith/android": "workspace:*"
+  },
+  "imports": {
+    "#host": {
+      "lith-ios": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/unimplemented.ts",
+      "lith-darwin": "./src/host/unimplemented.ts",
+      "lith-android": "./src/host/android.ts",
+      "lith-windows": "./src/host/unimplemented.ts",
+      "lith-linux": "./src/host/unsupported.ts",
+      "browser": "./src/host/unsupported.ts",
+      "default": "./src/host/unsupported.ts"
+    },
+    "#host/full": {
+      "lith-ios": "./src/host/full/unimplemented.ts",
+      "lith-macos": "./src/host/full/macos.ts",
+      "lith-darwin": "./src/host/full/unsupported.ts",
+      "lith-android": "./src/host/full/android.ts",
+      "lith-windows": "./src/host/full/unimplemented.ts",
+      "lith-linux": "./src/host/full/unsupported.ts",
+      "browser": "./src/host/full/unsupported.ts",
+      "default": "./src/host/full/unsupported.ts"
+    }
+  }
+}

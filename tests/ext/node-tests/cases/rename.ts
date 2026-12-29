@@ -1,0 +1,27 @@
+// Reference: test/parallel/test-fs-rename-type-check.js neighbour: the rename part of test-fs-promises.js, POSIX rename(2)
+const read = (n: string): string => fs.readFileSync(p(n), "utf8");
+fs.writeFileSync(p("a"), "A");
+fs.writeFileSync(p("b"), "B");
+fs.mkdirSync(p("d/sub"), { recursive: true });
+fs.mkdirSync(p("empty"));
+fs.mkdirSync(p("full"));
+fs.writeFileSync(p("full/x"), "");
+check("replace file", () => fs.renameSync(p("a"), p("b")));
+check("content", () => read("b"));
+check("source gone", () => fs.existsSync(p("a")));
+check("same path", () => fs.renameSync(p("b"), p("b")));
+check("still there", () => read("b"));
+check("file over dir", () => fs.renameSync(p("b"), p("empty")));
+check("dir over file", () => fs.renameSync(p("empty"), p("b")));
+check("dir over full", () => fs.renameSync(p("d"), p("full")));
+check("dir into itself", () => fs.renameSync(p("d"), p("d/sub/d")));
+check("dir over empty", () => fs.renameSync(p("d"), p("empty")));
+check("moved tree", () => fs.readdirSync(p("empty")));
+fs.symlinkSync("b", p("ln"));
+check("rename link", () => fs.renameSync(p("ln"), p("ln2")));
+check("link moved not target", () => fs.readlinkSync(p("ln2")) + " " + String(fs.existsSync(p("b"))));
+fs.linkSync(p("b"), p("hard"));
+check("onto own hard link", () => fs.renameSync(p("b"), p("hard")));
+check("both remain", () => [fs.existsSync(p("b")), fs.existsSync(p("hard"))].join(" "));
+await checkAsync("p rename", async () => { await fs.rename(p("hard"), p("moved")); return read("moved"); });
+await checkAsync("p rename missing", async () => await fs.rename(p("gone"), p("x")));

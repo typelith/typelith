@@ -1,0 +1,19 @@
+<!-- BlueZ 5 Adapter, Device and GattCharacteristic method subset (org.bluez.* man pages).
+     The ObjectManager capture alongside this file is from bluetoothd 5.87 on a private bus without an exported adapter. -->
+<node>
+ <interface name="org.bluez.Adapter1">
+  <method name="StartDiscovery"/>
+  <method name="StopDiscovery"/>
+  <method name="SetDiscoveryFilter"><arg type="a{sv}" direction="in"/></method>
+ </interface>
+ <interface name="org.bluez.Device1">
+  <method name="Connect"/>
+  <method name="Disconnect"/>
+ </interface>
+ <interface name="org.bluez.GattCharacteristic1">
+  <method name="ReadValue"><arg type="a{sv}" direction="in"/><arg type="ay" direction="out"/></method>
+  <method name="WriteValue"><arg type="ay" direction="in"/><arg type="a{sv}" direction="in"/></method>
+  <method name="AcquireWrite"><arg type="a{sv}" direction="in"/><arg type="h" name="fd" direction="out"/><arg type="q" name="mtu" direction="out"/></method>
+  <method name="AcquireNotify"><arg type="a{sv}" direction="in"/><arg type="h" name="fd" direction="out"/><arg type="q" name="mtu" direction="out"/></method>
+ </interface>
+</node>

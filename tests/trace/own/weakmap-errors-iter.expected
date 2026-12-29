@@ -1,0 +1,33 @@
+computed throws TypeError: from callback
+false
+entry 5 TypeError: Iterator value 5 is not an entry object
+entry 'ab' TypeError: Iterator value ab is not an entry object
+key 1 TypeError: Invalid value used as weak map key
+set elem 3 TypeError: Invalid value used in weak set
+  next 0
+  next 1
+  return called at 2
+map bad key mid-way TypeError: Invalid value used as weak map key
+  next 0
+  next 1
+  return called at 2
+map bad entry mid-way TypeError: Iterator value x is not an entry object
+  next 0
+  next 1
+  next 2
+  return called at 3
+set bad value mid-way TypeError: Invalid value used in weak set
+  next 0
+  next throws at 1
+map next throws threw RangeError next failed
+  next 0
+  next throws at 1
+set next throws threw RangeError next failed
+  next 0
+  next 1
+1 2 false
+  next 0
+  next 1
+true false true
+true undefined
+empty entry TypeError: Invalid value used as weak map key

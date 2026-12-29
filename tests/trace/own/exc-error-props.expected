@@ -1,0 +1,5 @@
+[] Error msg Error
+TypeError RangeError SyntaxError trs
+changed Custom
+Error quiet true
+TypeError: t not an error

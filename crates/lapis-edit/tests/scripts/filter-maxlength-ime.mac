@@ -1,0 +1,9 @@
+# maxLength 3: the composition does not count (still shown); truncated on commit (Flutter #35106)
+filter maxLength=3
+insertText "ab" repl(nil)
+setMarkedText "cde" sel(3,0) repl(nil)
+expect text="abcde" marked=2,5
+unmarkText
+expect text="abc" sel=3 marked=nil
+key z
+expect text="abc" sel=3

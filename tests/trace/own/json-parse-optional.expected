@@ -1,0 +1,10 @@
+ann 31 0 [ 'name', 'age', 'email' ]
+{ name: 'ann', age: 31, email: 'a@x' }
+bob no age 0 [ 'name', 'email' ]
+{ name: 'bob', email: 'b@x' }
+cy no age 2 [ 'name', 'tags' ]
+{ name: 'cy', tags: [ 'x', 'y' ] }
+0 { id: 1, parent: { id: 0, parent: null } }
+null 7
+k 3
+[ 1, 'a', 2 ]

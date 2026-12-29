@@ -1,0 +1,5 @@
+threw true
+origin true [ 'x', 'y', 'name' ] {"x":1,"y":2,"name":"origin"}
+5
+threw true
+top [ 'x', 'y', 'name' ]

@@ -1,0 +1,29 @@
+%s|%d|%i|%f
+17.9px|300|5|NaN
+42|0|NaN|NaN
+%s %s
+17.9px  3e2 5 x
+42 false null undefined
+100%
+100% 17.9px  3e2 5 x
+100% 42 false null undefined
+%%
+% 17.9px  3e2 5 x
+% 42 false null undefined
+a%
+a% 17.9px  3e2 5 x
+a% 42 false null undefined
+%j %c %x
+"17.9px"  %x 5 x
+42  %x null undefined
+%O and %s
+'17.9px' and  3e2 5 x
+42 and false null undefined
+%d%%
+NaN%  3e2 5 x
+42% false null undefined
+%i
+17  3e2 5 x
+42 false null undefined
+plain [ 1, 'a' ] Set(2) { 2, 3 } Map(1) { 'k' => 4 }
+

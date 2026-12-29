@@ -1,0 +1,8 @@
+import type * as Contract from "../../power/contract.ts";
+import { PlatformError } from "@lapisui/core-types";
+
+export const powerStatus: typeof Contract.powerStatus = async () => { throw new PlatformError("UNSUPPORTED_OS"); };
+
+export const watchPower: typeof Contract.watchPower = () => { throw new PlatformError("UNSUPPORTED_OS"); };
+
+export const keepAwake: typeof Contract.keepAwake = async () => { throw new PlatformError("UNSUPPORTED_OS"); };

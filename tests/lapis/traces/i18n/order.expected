@@ -1,0 +1,15 @@
+[en]
+  plain a 2 c 4 | a,#2,c,#4
+  a has 2 items, c costs 4 | a,#2,c,#4
+  B and 1 cat and A | B,#1,A
+  1 step then 2 | k=2
+[zh-Hans]
+  plain a 2 c 4 | a,#2,c,#4
+  c 价格 4，a 有 2 件 | a,#2,c,#4
+  A、1 只猫和B | B,#1,A
+  2之前是第 1 步 | k=2
+[ru]
+  plain a 2 c 4 | a,#2,c,#4
+  у a 2 вещи, c стоит 4 | a,#2,c,#4
+  B, 1 кот и A | B,#1,A
+  1 шаг, затем 2 | k=2

@@ -1,0 +1,8 @@
+array_concat_number: 4
+array_concat_boolean: 4
+array_concat_string: 4
+array_concat_class: 5
+array_concat_interface: 3
+array_concat_number_array: 7
+hello
+array_concat_string_array: 2

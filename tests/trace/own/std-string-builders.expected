@@ -1,0 +1,11 @@
+344 AAECAwQFBgcICQoLDA0ODxAR +fr7/P3+/w==
+true ABCD||YQ==|YWI=|YWJj
+InvalidCharacterError
+InvalidCharacterError
+https://us%C3%A9r:p%20ss@example.com:8080/a%20b/%E4%B8%AD%E6%96%87/%7e?q=1%202&x=%C3%A9#fr%20ag
+us%C3%A9r p%20ss example.com:8080 /a%20b/%E4%B8%AD%E6%96%87/%7e ?q=1%202&x=%C3%A9 #fr%20ag
+k+1=v%2B2%26%C3%A9%F0%9F%98%80&%C3%A9=%7E%21%27%28%29*&lone%EF%BF%BD=x
+a,é|b,😀|c,%ZZ|d,�|e, x
+/%EF%BF%BDb text/plain,%C3%A9 x
+ab abcdé x
+a\n1b\tcd x1y2z 

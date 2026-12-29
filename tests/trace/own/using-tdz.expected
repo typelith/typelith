@@ -1,0 +1,20 @@
+module get true Cannot access 'm' before initialization
+true
+module get after no error
+block get true Cannot access 'b' before initialization
+true
+block get after no error
+dispose b
+function get true Cannot access 'f' before initialization
+true
+function get after no error
+loop get 0 true Cannot access 'l' before initialization
+true
+dispose l0
+loop get 1 true Cannot access 'l' before initialization
+true
+dispose l1
+await using get true Cannot access 'a' before initialization
+true
+await using get after no error
+done

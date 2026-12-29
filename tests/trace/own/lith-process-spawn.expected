@@ -1,0 +1,15 @@
+exit 3 null "out\n" "err\n" - true
+input 0 null "HELLO ✓" "" - true
+input bytes 0 0,7,255
+signal null SIGKILL "" "" - true
+cwd 0 null "/\n" "" - true
+env 0 null "[1][]\n" "" - true
+env default 0 null "inherited\n" "" - true
+ignore 0 null "" "err\n" - true
+missing null null "" "" spawnSync /no/such/command ENOENT true
+big 0 300000
+async 0 null "slow\n" "" - true
+async 4 null "fast\n" "" - true
+async 0 null "piped in" "" - true
+async null null "" "" spawn /no/such/command ENOENT true
+async signal null SIGTERM "" "" - true

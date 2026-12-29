@@ -1,0 +1,37 @@
+-- mount: one upload per distinct path (the ring is shared), one SetPath per <Path>
+  upload-path p1 verbs 6 points 13
+  upload-path p2 verbs 6 points 5
+  upload-path p3 verbs 5 points 5
+  upload-path p4 verbs 5 points 4
+  path 4.1 p1 stroke #3b82f6ff w 10 cap 1 join 0 miter 4 keep-trim m 0.9599999785423279 0 0 0.9599999785423279 0 0
+  path 5.1 p2 fill #ef4444ff evenodd trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 0 0
+  path 6.1 p3 stroke #111827ff w 3 cap 0 join 1 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 0 0 dash 8,4
+  path 7.1 p4 fill #10b981ff trim 0 1 offset 0 m 1.2000000476837158 0 0 1.2000000476837158 0 0
+  path 8.1 p1 stroke #d1d5dbff w 2 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 0 0
+ok four distinct paths, five <Path> nodes
+checksum mount 1285747151
+-- pixels (reference renderer)
+ring top 3b82f6ff left ffffffff
+ok trimmed ring: the top is drawn, the left quarter is not
+star center ffffffff arm ef4444ff
+ok evenodd star: hollow center, red arm (class fill-red-500 wins over the fill attribute)
+-- trim bound to a MotionValue: animated on the compositor, no commands for the ring
+frame 0 ring-commands 0 left ffffffff
+frame 1 ring-commands 0 left 3b82f6ff
+frame 2 ring-commands 0 left 3b82f6ff
+frame 3 ring-commands 0 left 3b82f6ff
+frame 4 ring-commands 0 left 3b82f6ff
+ok no ring commands while the compositor animates the trim
+ok the full ring is drawn at the end
+checksum full ring 540975454
+-- hit testing follows the geometry
+above the bar other, on the bar bar
+ok a point in the box but above the bar misses it; on the bar hits
+clicks bar
+ok one click on the bar
+-- attribute change: one SetPath for that node, no upload
+  path 5.1 p2 fill #ef4444ff trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 0 0
+ok only the star's SetPath is sent
+ok nonzero fills the star's center
+checksum end 606228718
+done

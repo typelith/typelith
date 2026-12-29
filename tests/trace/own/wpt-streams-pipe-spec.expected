@@ -1,0 +1,10 @@
+  trace events: ["write 1,2","write done","write 3","write done","sink close","pipeTo resolved"]
+ok pipeTo from a byte stream whose last chunk is read with the close (start), preventClose=false
+  trace events: ["write 1,2","write done","write 3","write done","sink close","pipeTo resolved"]
+ok pipeTo from a byte stream whose last chunk is read with the close (pull), preventClose=false
+  trace events: ["write 1,2","write done","write 3","write done","pipeTo resolved"]
+ok pipeTo from a byte stream whose last chunk is read with the close (start), preventClose=true
+  trace events: ["write 1,2","write done","write 3","write done","pipeTo resolved"]
+ok pipeTo from a byte stream whose last chunk is read with the close (pull), preventClose=true
+ok Errors must be propagated backward: erroring writable stream before chunk enqueued does not write chunk
+wpt-streams-pipe-spec: 5 ok, 0 not ok

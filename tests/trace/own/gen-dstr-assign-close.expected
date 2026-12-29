@@ -1,0 +1,24 @@
+{"value":"end 1","done":true}
+defaultfalse next next return
+{"done":true}
+defaultfalse return next return
+defaultfalse throw next return caught:thrown
+{"value":"end","done":true}
+targetfalse next next return
+{"done":true}
+targetfalse return return
+targetfalse throw return caught:thrown
+{"value":2,"done":true}
+valuefalse next next return
+{"done":true}
+valuefalse return next return
+valuefalse throw next return caught:thrown
+{"value":"body","done":true}
+tryfalse next next return finally
+{"done":true}
+tryfalse return next return finally
+tryfalse throw next return finally caught:thrown
+defaulttrue escaped next return outer:close
+targettrue escaped next return outer:close
+valuetrue escaped next return outer:close
+trytrue escaped next return finally outer:close

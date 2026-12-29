@@ -1,0 +1,62 @@
+-- mount: one program per derive, the bindings in the first transaction
+tx 1
+  value v6.1 = 0
+  program 1 in 1 out 1 regs 4 consts 3 code 4
+  derive program 1 v6.1 -> v7.1
+  program 2 in 1 out 1 regs 2 consts 1 code 2
+  derive program 2 v6.1 -> v8.1
+  program 3 in 1 out 1 regs 6 consts 2 code 6
+  derive program 3 v6.1 -> v9.1
+  program 4 in 1 out 1 regs 4 consts 10 code 4
+  derive program 4 v6.1 -> v10.1
+  program 5 in 1 out 2 regs 8 consts 2 code 9
+  derive program 5 v6.1 -> v11.1 v12.1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 5.1 into 3.1 before end
+  insert 4.1 into 3.1 before 5.1
+  box 1.1 0 0 160 120 opacity 1
+  box 3.1 0 0 160 120 opacity 1
+  paint 3.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 0 0 80 32 opacity 1
+  paint 4.1 bg #3b82f6ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 5.1 0 32 16 16 opacity 1
+  paint 5.1 bg #ef4444ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  bind 4.1 opacity <- v10.1
+  bind 4.1 y <- v9.1
+  bind 4.1 scaleX <- v7.1
+  bind 4.1 scaleY <- v7.1
+  bind 5.1 x <- v11.1
+  bind 5.1 y <- v12.1
+ok five programs and five derives
+ok the header binds scale (x and y), opacity and translateY
+-- scrollY.animateTo(400): the compositor scales, fades and pulls the header
+tx 2
+  value-subscribe v8.1 on
+  value-animate v6.1 to 400 curve 200ms (0 0 1 1)
+frame 0 scrollY 31.999999284744263 scale 0.9200000166893005 opacity 0.8933333158493042 y 17.904685974121094 headerScale 0.9200000017881393 fade 0.893333335717519 pull 16.6246847875403 collapsed 0 px 9 py 3
+frame 1 scrollY 63.999998569488525 scale 0.8400000333786011 opacity 0.7866666913032532 y 34.06357955932617 headerScale 0.8400000035762787 fade 0.7866666714350382 pull 31.50357932205261 collapsed 0 px 8 py 6
+frame 2 scrollY 95.99999785423279 scale 0.7599999904632568 opacity 0.6800000071525574 y 48.73795700073242 headerScale 0.760000005364418 fade 0.6800000071525574 pull 44.897958330316676 collapsed 0 px 6 py 8
+frame 3 scrollY 127.99999713897705 scale 0.6800000071525574 opacity 0.5733333230018616 y 62.139434814453125 headerScale 0.6800000071525574 fade 0.5733333428700764 pull 57.01943741267513 collapsed 1 px 3 py 10
+frame 4 scrollY 160.0000023841858 scale 0.6000000238418579 opacity 0.46666666865348816 y 74.44123840332031 headerScale 0.5999999940395355 fade 0.4666666587193807 pull 68.0412378973403 collapsed 1 px 0 py 10
+frame 5 scrollY 191.99999570846558 scale 0.5199999809265137 opacity 0.36000001430511475 y 85.78650665283203 headerScale 0.5200000107288361 fade 0.36000001430511475 pull 78.10650758445524 collapsed 1 px -3 py 9
+frame 6 scrollY 224.00000095367432 scale 0.5 opacity 0.25333333015441895 y 95.3345947265625 headerScale 0.5 fade 0.25333333015441895 pull 87.33459383635974 collapsed 1 px -6 py 8
+frame 7 scrollY 255.9999942779541 scale 0.5 opacity 0.20000000298023224 y 103.82576751708984 headerScale 0.5 fade 0.2 pull 95.82576986714638 collapsed 1 px -8 py 5
+frame 8 scrollY 288.0000114440918 scale 0.5 opacity 0.20000000298023224 y 111.66492462158203 headerScale 0.5 fade 0.2 pull 103.66492416182844 collapsed 1 px -10 py 3
+frame 9 scrollY 320.0000047683716 scale 0.5 opacity 0.20000000298023224 y 118.92436981201172 headerScale 0.5 fade 0.2 pull 110.92437078964407 collapsed 1 px -10 py -1
+frame 10 scrollY 351.99999809265137 scale 0.5 opacity 0.20000000298023224 y 125.66612243652344 headerScale 0.5 fade 0.2 pull 117.66612603064053 collapsed 1 px -9 py -4
+frame 11 scrollY 383.99999141693115 scale 0.5 opacity 0.20000000298023224 y 131.94366455078125 headerScale 0.5 fade 0.2 pull 123.94366034603479 collapsed 1 px -8 py -6
+frame 12 scrollY 400 scale 0.5 opacity 0.20000000298023224 y 134.92308044433594 headerScale 0.5 fade 0.2 pull 126.92307692307692 collapsed 1 px -7 py -8
+frame 13 scrollY 400 scale 0.5 opacity 0.20000000298023224 y 134.92308044433594 headerScale 0.5 fade 0.2 pull 126.92307692307692 collapsed 1 px -7 py -8
+frame 14 scrollY 400 scale 0.5 opacity 0.20000000298023224 y 134.92308044433594 headerScale 0.5 fade 0.2 pull 126.92307692307692 collapsed 1 px -7 py -8
+ok no UI-thread commands for the header while it moves
+ok the presented scale is bit-identical to the same function in TS
+ok the boolean derive reported once, when it crossed the threshold
+collapsed 0 1 animateTo done
+ok the scale bottoms out at MIN
+checksum 3454428645

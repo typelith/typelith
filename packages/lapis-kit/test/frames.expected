@@ -1,0 +1,656 @@
+{
+  "Button": {
+    "light": "c06cc73b9bc63500b2b9838de4b57f2a83ef8056af6eb2a765df2a7ed4497634",
+    "dark": "af52e97ada484b229c3ad4276c0355dc2efdc149d11087196b8d378bf677aa83",
+    "tree": [
+      "- Window [focused]",
+      "  - Button \"Save changes\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Button \"Save changes\""
+    ]
+  },
+  "IconButton": {
+    "light": "ad3fcdc5f67f86df4442bf58ba2aafc673e9d1417a4649b7d7950ee8e9d99732",
+    "dark": "2e326a164e5d3050e0c8b8c0cee82183d789ea49fb2559e04c001d0865e64652",
+    "tree": [
+      "- Window [focused]",
+      "  - Button \"Add\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Button \"Add\""
+    ]
+  },
+  "ToggleGroup": {
+    "light": "1bae8de6dba0bc24bb39dda4479860a711e25575e90a7f792951b1c57b3ef3df",
+    "dark": "ca92408e6a5bb600c79c1d5a5f7956068011832016b722a27bda92460f2f293c",
+    "tree": [
+      "- Window [focused]",
+      "  - Group",
+      "    - Button \"Grid\" [on]",
+      "    - Button \"List\" [off]",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Group",
+      "    - Button \"Grid\" [off]",
+      "    - Button \"List\" [on]"
+    ]
+  },
+  "Input": {
+    "light": "c35932a1f574396125dd4aeab571ef83b35a6d64a7fe5561d22b676e6e333180",
+    "dark": "754ef29df684c12c277d1feae1134fc66417079006d7cdd5ec7942246d409f9c",
+    "tree": [
+      "- Window [focused]",
+      "  - TextInput \"City\" [value=Boston]",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - TextInput \"City\" [value=17]"
+    ]
+  },
+  "TextArea": {
+    "light": "99fc72bebfb508bfae7f56c240fb05e021989892c610de813d73640f388517db",
+    "dark": "2b1f3bf76b3b088e7ba0a23dfb653110e1239f79b775ca026c1dac5b77bca83c",
+    "tree": [
+      "- Window [focused]",
+      "  - MultilineTextInput \"Notes\" [value=Two lines",
+      "of notes]",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - MultilineTextInput \"Notes\" [value=17]"
+    ]
+  },
+  "Checkbox": {
+    "light": "9cf686bd7210e14fd90783e519ee008c5634ecac145a8cc6e5aae05433a79f12",
+    "dark": "afb6a2f586040416b693b31037ad815912cafd403b43156eebd9895d9b2f1013",
+    "tree": [
+      "- Window [focused]",
+      "  - CheckBox \"Remember\" [on]",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - CheckBox \"Remember\" [off]"
+    ]
+  },
+  "Switch": {
+    "light": "b7b0527d7d6b033836669233569c080fb30c8979b5b2f4ff3c0d64476f6f0e47",
+    "dark": "9babb1d47fd241f3e61b4442ec170f1852691484d61d070933b65dd1566f0bf9",
+    "tree": [
+      "- Window [focused]",
+      "  - Switch \"Wi-Fi\" [on]",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Switch \"Wi-Fi\" [off]"
+    ]
+  },
+  "RadioGroup": {
+    "light": "a6e3d59e673f238c93c6f608a0a56ca82330804d5f8d2274b5a8ec4180e84947",
+    "dark": "d04c57d2b09b5b3c551231d9d138a2cec20e597ed73128bf15c8e8857d8a21f1",
+    "tree": [
+      "- Window [focused]",
+      "  - RadioGroup",
+      "    - RadioButton \"One\" [on]",
+      "    - RadioButton \"Two\" [off]",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - RadioGroup",
+      "    - RadioButton \"One\" [off]",
+      "    - RadioButton \"Two\" [on]"
+    ]
+  },
+  "Select": {
+    "light": "3246a155e0b141e95a089050b081f0522f8a58f7d0b26a78c74df680e10cee15",
+    "dark": "ae45c898402e536a9ad7d0be67fd33de9a939035ab2097626eb0187ca0bbf190",
+    "tree": [
+      "- Window",
+      "  - ListBox \"English\"",
+      "    - ListBoxOption \"English\" [selected] [focused]",
+      "    - ListBoxOption \"French\"",
+      "  - ComboBox [expanded]",
+      "    - Label \"English\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - ComboBox [collapsed]",
+      "    - Label \"French\""
+    ]
+  },
+  "Combobox": {
+    "light": "fbd33ef84a2cb1203d7b757eb3381bae04ab502f22c01be16d48f77115224fcc",
+    "dark": "ea7448f8b1ed460054e3091b65174014ba83a14f6858b8e0e74cac0c2ee6f065",
+    "tree": [
+      "- Window",
+      "  - ComboBox \"Tree\" [expanded, value=Elm]",
+      "  - ListBox",
+      "    - ListBoxOption \"Elm\" [selected] [focused]",
+      "    - ListBoxOption \"Oak\"",
+      "",
+      "AFTER",
+      "- Window",
+      "  - ComboBox \"Tree\" [expanded, value=Elm]",
+      "  - ListBox",
+      "    - ListBoxOption \"Elm\" [selected] [focused]",
+      "    - ListBoxOption \"Oak\""
+    ]
+  },
+  "Slider": {
+    "light": "8884d090b6fee4205df75212a944ee8f883e5b3e9f6791b21ab9a69307e07752",
+    "dark": "0f0bf2089d5f834fdbe86a216dd9a3adc62e013ce3e99aab99e9b2d95a2de974",
+    "tree": [
+      "- Window [focused]",
+      "  - Slider \"Volume\" [value=40]",
+      "",
+      "AFTER",
+      "- Window",
+      "  - Slider \"Volume\" [value=41] [focused]"
+    ]
+  },
+  "Form": {
+    "light": "ea1d77a351d4d4f0f4efbdd2e3884cfbe142d6c1b70073118b8b84ea652710d3",
+    "dark": "5acccf0ab55d04a231fc6e988dca81b3b24117b2f48d9a9bee4996aafee38e6a",
+    "tree": [
+      "- Window [focused]",
+      "  - Form \"Join\"",
+      "    - TextInput \"Email\"",
+      "    - Button \"Join\"",
+      "",
+      "AFTER",
+      "- Window",
+      "  - Form \"Join\"",
+      "    - TextInput \"Email\" [focused]",
+      "    - Button \"Join\""
+    ]
+  },
+  "Field": {
+    "light": "d67175a9086edfa5293e67876d5173daec009a09e2046b131540843e47f7c48d",
+    "dark": "1488ce30a9cbee3f4ef4ab5bcefe50f0d4b5a030e87b28542b47f5aea0e13283",
+    "tree": [
+      "- Window [focused]",
+      "  - Group",
+      "    - Label \"Name\"",
+      "    - TextInput \"Name\"",
+      "    - Label \"Public name\"",
+      "    - Alert",
+      "      - Label \"Required\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Group",
+      "    - Label \"Name\"",
+      "    - TextInput \"Name\" [value=17]",
+      "    - Label \"Public name\"",
+      "    - Alert",
+      "      - Label \"Required\""
+    ]
+  },
+  "Dialog": {
+    "light": "6aaccc7cee45f04ffd05dd89137f688de3cb962ed142f970ba951f100ea94729",
+    "dark": "c01a28b99ab7eaba4c18e725785e71a4a26268f379ee33d862aa791b919dd33e",
+    "tree": [
+      "- Window",
+      "  - Dialog \"Settings\"",
+      "    - Label \"Settings\"",
+      "    - Button \"Close\" [focused]",
+      "",
+      "AFTER",
+      "- Window [focused]"
+    ]
+  },
+  "AlertDialog": {
+    "light": "4a10e3514054e435e9df372f3b09492c72543d52aef44ea00df7b3b0d7e6dfa9",
+    "dark": "2e61ca7bcafc4d8e0b24b7d5db837437299db5a829737d8a676faa3cf0754b31",
+    "tree": [
+      "- Window",
+      "  - AlertDialog \"Remove?\"",
+      "    - Label \"Remove?\"",
+      "    - Button \"Cancel\" [focused]",
+      "",
+      "AFTER",
+      "- Window [focused]"
+    ]
+  },
+  "Sheet": {
+    "light": "a27effb653d8470537d5b2fcc9c3f17b9972f92de3c80f88c3a55a43984138a9",
+    "dark": "4a7072161e5d64810f448ee99d9dfde0d0dd52ad8f7ba11d7cdfe4ced1fc9e1c",
+    "tree": [
+      "- Window",
+      "  - Dialog \"Share\"",
+      "    - Label \"Share\"",
+      "    - Button \"Done\" [focused]",
+      "",
+      "AFTER",
+      "- Window [focused]"
+    ]
+  },
+  "Popover": {
+    "light": "c16400093c6eb5954ff737505c425577a3837e40a1c55cdf380051d395de07ba",
+    "dark": "c2650cb0eedc30e7c6e9a4de8b1516f86066f16893d0ef3569b6321bab71f19e",
+    "tree": [
+      "- Window",
+      "  - Dialog \"More\"",
+      "    - Button \"Done\" [focused]",
+      "  - Button \"More\" [expanded]",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Button \"More\" [collapsed]"
+    ]
+  },
+  "HoverCard": {
+    "light": "9fd39c7ade5d7a7d20900da07274d2dca15e836a9a305e9ac27d93421b64bde7",
+    "dark": "3d626d95f3f0b2e1b8cdf433697a5aa98f9641e788ecf3c6b0a9e388b3e54af7",
+    "tree": [
+      "- Window",
+      "  - Label \"Profile\"",
+      "  - Label \"Ada Lovelace\"",
+      "",
+      "AFTER",
+      "- Window",
+      "  - Label \"Profile\"",
+      "  - Label \"Ada Lovelace\""
+    ]
+  },
+  "Menu": {
+    "light": "72418156e1e1bc6361bdc0ebe28af53176020b7dba00d50aee2214c28f42b05f",
+    "dark": "d4bdc56f8a1bcfd1917db276db0cd5ea39ddcfc324e43ee144a98692e2f069e6",
+    "tree": [
+      "- Window",
+      "  - Menu \"File\"",
+      "    - MenuItem \"Save\" [focused]",
+      "  - Button \"File\" [expanded]",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Button \"File\" [collapsed]"
+    ]
+  },
+  "ContextMenu": {
+    "light": "696beec0d55861b597e49828a61be44a57048dbd5a0278a16679c80ecf6fa152",
+    "dark": "56e68f092e77850e53d6214449cfae6cad9903d9afadce1bc0c5791cc704dc65",
+    "tree": [
+      "- Window",
+      "  - Menu \"Document\"",
+      "    - MenuItem \"Copy\" [focused]",
+      "  - Label \"Document\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Label \"Document\""
+    ]
+  },
+  "Tooltip": {
+    "light": "f15062d5e6d86531a756343f5c947fbb466bf0fe0e5f20b2b4267fdbfc22ea3c",
+    "dark": "3227ce04287bdfa5b6516a617d0817043f25f1371a908efd633f29b7d39b6c11",
+    "tree": [
+      "- Window",
+      "  - Button \"Help\" [focused]",
+      "  - Tooltip \"Learn more\"",
+      "    - Label \"Learn more\"",
+      "",
+      "AFTER",
+      "- Window",
+      "  - Button \"Help\" [focused]",
+      "  - Tooltip \"Learn more\"",
+      "    - Label \"Learn more\""
+    ]
+  },
+  "Toaster": {
+    "light": "93fbe036ea6b461c39c0f5f54d7adacfee6fae426250ebe3593212ea3f714e26",
+    "dark": "40b2a03c138c2676d5e64e8ea626bbb5c31bacbb28821f16c0a53c8314750495",
+    "tree": [
+      "- Window [focused]",
+      "  - Region \"Notifications\"",
+      "    - Status",
+      "      - Label \"Saved\"",
+      "      - Label \"Changes synced\"",
+      "      - Button \"Close\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Region \"Notifications\"",
+      "    - Status",
+      "      - Label \"Saved\"",
+      "      - Label \"Changes synced\"",
+      "      - Button \"Close\""
+    ]
+  },
+  "Progress": {
+    "light": "28916373c0352b297f02281577f427a75c6a8b0d143d604ff90f7b64df89aeaf",
+    "dark": "e90b97e0152e1224dff35afe20771376f01d13639781c9cf17bceb7023c593eb",
+    "tree": [
+      "- Window [focused]",
+      "  - ProgressIndicator \"Uploading\" [value=65]",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - ProgressIndicator \"Uploading\" [value=65]"
+    ]
+  },
+  "Tabs": {
+    "light": "0cc1c35ba143f57680c2fd2a222c3974ae389b5874a9071cf73749b0306ee8ae",
+    "dark": "e35b6eb373c4edc31ae71647e718be4c2c3690d4bcb1f8bb219c005de11ca9f4",
+    "tree": [
+      "- Window [focused]",
+      "  - TabList",
+      "    - Tab \"All\" [selected]",
+      "    - Tab \"Unread\"",
+      "  - TabPanel \"All\"",
+      "    - Label \"All messages\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - TabList",
+      "    - Tab \"All\"",
+      "    - Tab \"Unread\" [selected]",
+      "  - TabPanel \"Unread\"",
+      "    - Label \"Unread messages\""
+    ]
+  },
+  "Accordion": {
+    "light": "49227874686dcab6d4ad347643e9ab638a71ac93511f19f6f3989a3fbbfdd1c5",
+    "dark": "383f4d172e1718aa9e9f90a8cb5e0deb895e5402e9a700ed7bed7b0e4fb5e2e1",
+    "tree": [
+      "- Window [focused]",
+      "  - Button \"Details\" [expanded]",
+      "  - Region \"Details\"",
+      "    - Label \"Free returns\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Button \"Details\" [collapsed]"
+    ]
+  },
+  "Collapsible": {
+    "light": "7b6835e2beff12eb0a40bbe81570a4c38020349f47dcf14c822e943acfa07b34",
+    "dark": "4b21370ddf339e617c343ec30d676c0d7f5231c6a31420983d0c5bd34f2f16fe",
+    "tree": [
+      "- Window [focused]",
+      "  - Button \"Advanced\" [expanded]",
+      "  - Label \"Sync settings\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Button \"Advanced\" [collapsed]"
+    ]
+  },
+  "ScrollArea": {
+    "light": "9a403d5756e0a0ae77a4d40c0ce94951460c5d35c9c165f7d6b9b03cf3136b62",
+    "dark": "c499de09ad6c341fb339f6de30e6398e594a5416a4338d932c8ba09331988eb8",
+    "tree": [
+      "- Window [focused]",
+      "  - ScrollView",
+      "    - Label \"Reading list\"",
+      "    - ScrollBar [value=0]",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - ScrollView",
+      "    - Label \"Reading list\"",
+      "    - ScrollBar [value=0]"
+    ]
+  },
+  "Swipeable": {
+    "light": "9824e9414fd1554ee3100e4fa92ffbbc3a109766028418b764f54996d63f1872",
+    "dark": "6a232a792cf050dd13e3980b6a70dc97d0a5fbeba996709fc99ecc8fa6358811",
+    "tree": [
+      "- Window [focused]",
+      "  - Label \"Swipe to archive\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Label \"Swipe to archive\""
+    ]
+  },
+  "Card": {
+    "light": "0457bde3a14d9af821d9c41f1b8a5e59aedd773846e3ce8c1b123d13d1cc4284",
+    "dark": "43f1d1a71b3b090dc8d6d249fe28637f2d5d68e52be6dc148f5960234b98cb35",
+    "tree": [
+      "- Window [focused]",
+      "  - Label \"Workspace\"",
+      "  - Label \"Team\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Label \"Workspace\"",
+      "  - Label \"Team\""
+    ]
+  },
+  "Badge": {
+    "light": "a0387b4ee6c422c6084f3ce61b51ba6dabf47b696b83e93747a6f28fd461c9e6",
+    "dark": "af6a85938cb01820237670c062f6bd92c3a8569e5c0cc883b1b7de690838faa8",
+    "tree": [
+      "- Window [focused]",
+      "  - Label \"Verified\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Label \"Verified\""
+    ]
+  },
+  "Avatar": {
+    "light": "d5e7c23e0f03076884d3a5c16ffba10f578b77a03659b9135964f75927dda940",
+    "dark": "86831c1cb4d8b561baa84283a44622a0885ae7992cdcf814f77c2501a67f2b3d",
+    "tree": [
+      "- Window [focused]",
+      "  - Image \"Ada\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Image \"Ada\""
+    ]
+  },
+  "Skeleton": {
+    "light": "8d66d96143e65c1f83c19a3264a98a2db4f1588b024135b72ce0bb138d0718b6",
+    "dark": "dcbdb414e53a7a8f18273cb72aa2e46897221a3cd0acc2110c61d40b838e4052",
+    "tree": [
+      "- Window [focused]",
+      "",
+      "AFTER",
+      "- Window [focused]"
+    ]
+  },
+  "ListRow": {
+    "light": "6bb2ab903d918c17622791146e5c09ede3b753935b1c0c1d394526922a8ad6ea",
+    "dark": "7dc7799a0d4be7238a722b2e7ef2753ef038821ae9bce176d26a2fc9531aedde",
+    "tree": [
+      "- Window [focused]",
+      "  - Image \"Jo\"",
+      "  - Label \"Jo Smith\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Image \"Jo\"",
+      "  - Label \"Jo Smith\""
+    ]
+  },
+  "Carousel": {
+    "light": "7284817c631c0fb65aea0a319076ed75c2d742b4de30aec554f03b92ea15932e",
+    "dark": "978a95a699c145f7cded2086d1a8d4fe9d89d8742dd81327ade8290a72026f1e",
+    "tree": [
+      "- Window [focused]",
+      "  - Region \"Gallery\"",
+      "    - Label \"First slide\"",
+      "    - Label \"Next slide\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - Region \"Gallery\"",
+      "    - Label \"First slide\"",
+      "    - Label \"Next slide\""
+    ]
+  },
+  "MaskedInput": {
+    "light": "809dbf650c2c31dc398eb2654a77beb100d9971e3f5e9914fe3221acd546cd9e",
+    "dark": "e7350183437143689d041dc36f92fbc8836cf17c0bc081135a33639e3702af02",
+    "tree": [
+      "- Window [focused]",
+      "  - TextInput \"PIN\" [value=42]",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - TextInput \"PIN\" [value=17]"
+    ]
+  },
+  "Helpers": {
+    "light": "442a1a203d7e66906363147ec0c48837c86672e59dc57e4626f6ee6c99bba3f6",
+    "dark": "188bd7778f3b68377d13be2d652856e4b90949cc90d7af6a7d2de4974cc97c23",
+    "tree": [
+      "- Window [focused]",
+      "  - ProgressIndicator \"Loading\"",
+      "  - Splitter",
+      "  - Label \"Esc\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - ProgressIndicator \"Loading\"",
+      "  - Splitter",
+      "  - Label \"Esc\""
+    ]
+  },
+  "confirm": {
+    "light": "9d41388e08a233a712a7315374d81e21f93117a0983f29d2e9d26dfe5d05c4b4",
+    "dark": "61e80cd567eda173fe5a6abc091b4b6c98234a6e96e27a72fb0cb0ad48b1941a",
+    "tree": [
+      "- Window",
+      "  - AlertDialog \"Publish\"",
+      "    - Label \"Publish\"",
+      "    - ScrollView",
+      "      - Label \"Continue?\"",
+      "    - Button \"Cancel\" [focused]",
+      "    - Button \"OK\"",
+      "",
+      "AFTER",
+      "- Window",
+      "  - AlertDialog \"Publish\"",
+      "    - Label \"Publish\"",
+      "    - ScrollView",
+      "      - Label \"Continue?\"",
+      "    - Button \"Cancel\" [focused]",
+      "    - Button \"OK\""
+    ]
+  },
+  "alert": {
+    "light": "aa8a43d98563d787626e19f4eb9423f6fdee4a553a3921bb02aa0c0ed1e9c4e2",
+    "dark": "6cba03f5388e5e8e7582c660fa4ced7a59356560fd662cff38ac85960fd25a4b",
+    "tree": [
+      "- Window",
+      "  - AlertDialog",
+      "    - ScrollView",
+      "      - Label \"Published\"",
+      "    - Button \"OK\" [focused]",
+      "",
+      "AFTER",
+      "- Window",
+      "  - AlertDialog",
+      "    - ScrollView",
+      "      - Label \"Published\"",
+      "    - Button \"OK\" [focused]"
+    ]
+  },
+  "States": {
+    "light": "988371a5e0562b8cb7c9b79c922ec4b11473cb2a446c9cd7df731d204d8d550e",
+    "dark": "cf1da10e0b992a2be39be7cab6d175272039e4ef5b9c33692d4f3a2b348627ea",
+    "tree": [
+      "- Window [focused]",
+      "  - CheckBox [off]",
+      "  - CheckBox [mixed]",
+      "  - CheckBox [on]",
+      "  - Switch [off]",
+      "  - Switch [on]",
+      "  - Button \"Unread\"",
+      "  - Button \"All\"",
+      "  - ComboBox [collapsed]",
+      "    - Label \"Language\"",
+      "  - TextInput \"City\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - CheckBox [off]",
+      "  - CheckBox [mixed]",
+      "  - CheckBox [on]",
+      "  - Switch [off]",
+      "  - Switch [on]",
+      "  - Button \"Unread\"",
+      "  - Button \"All\"",
+      "  - ComboBox [collapsed]",
+      "    - Label \"Language\"",
+      "  - TextInput \"City\""
+    ]
+  },
+  "Disabled": {
+    "light": "a0b0a9b70214dba565239ef6f0de944552160d4bfbd7a3fc6a7fbbcc8e145be0",
+    "dark": "3f52430b209493fc458ce5b6376458427f6e1f9c10561cb90dbdce7b87218f4a",
+    "tree": [
+      "- Window [focused]",
+      "  - CheckBox [off, disabled]",
+      "  - CheckBox [on, disabled]",
+      "  - Switch [off, disabled]",
+      "  - Switch [on, disabled]",
+      "  - Button \"Save changes\" [disabled]",
+      "  - TextInput [disabled, value=Boston]",
+      "  - ComboBox [collapsed, disabled]",
+      "    - Label \"Language\"",
+      "",
+      "AFTER",
+      "- Window [focused]",
+      "  - CheckBox [off, disabled]",
+      "  - CheckBox [on, disabled]",
+      "  - Switch [off, disabled]",
+      "  - Switch [on, disabled]",
+      "  - Button \"Save changes\" [disabled]",
+      "  - TextInput [disabled, value=Boston]",
+      "  - ComboBox [collapsed, disabled]",
+      "    - Label \"Language\""
+    ]
+  },
+  "MenuChoices": {
+    "light": "64919f5a0d3cd9c605a374ad19523cf89123eb654ca261cd25a704f19c59e9f1",
+    "dark": "9d4c43f6b2887b9cbd5b40075819589ce0811a360568a85576f25e53baf6e7cb",
+    "tree": [
+      "- Window",
+      "  - Menu \"View\" [focused]",
+      "    - MenuItemCheckBox \"Sidebar\" [on]",
+      "    - MenuItemCheckBox \"Ruler\" [off]",
+      "    - Splitter",
+      "    - MenuItem \"Zoom\" [collapsed]",
+      "  - Button \"View\" [expanded]",
+      "",
+      "AFTER",
+      "- Window",
+      "  - Menu \"View\" [focused]",
+      "    - MenuItemCheckBox \"Sidebar\" [on]",
+      "    - MenuItemCheckBox \"Ruler\" [off]",
+      "    - Splitter",
+      "    - MenuItem \"Zoom\" [collapsed]",
+      "  - Button \"View\" [expanded]"
+    ]
+  },
+  "LongConfirm": {
+    "light": "87ba67832c063f6d8d335b921b40a1f90437037df87138e1ca009bab9c1b4b8f",
+    "dark": "2725c6ce151c6feaa0a38fcd22ae09a373f8014e94709578fa478a25005d9509",
+    "tree": [
+      "- Window",
+      "  - AlertDialog \"Remove?\"",
+      "    - Label \"Remove?\"",
+      "    - ScrollView",
+      "      - Label \"Everything in this folder goes too. Everything in this folder goes too. Everything in this folder goes too. Everything in this folder goes too. Everything in this folder goes too. Everything in this folder goes too. Everything in this folder goes too. Everything in this folder goes too. Everything in this folder goes too.\"",
+      "    - Button \"Cancel\" [focused]",
+      "    - Button \"OK\"",
+      "",
+      "AFTER",
+      "- Window",
+      "  - AlertDialog \"Remove?\"",
+      "    - Label \"Remove?\"",
+      "    - ScrollView",
+      "      - Label \"Everything in this folder goes too. Everything in this folder goes too. Everything in this folder goes too. Everything in this folder goes too. Everything in this folder goes too. Everything in this folder goes too. Everything in this folder goes too. Everything in this folder goes too. Everything in this folder goes too.\"",
+      "    - Button \"Cancel\" [focused]",
+      "    - Button \"OK\""
+    ]
+  }
+}

@@ -1,0 +1,2 @@
+{ '5': 'five', dyn: 1, plain: true } 1 five
+{ dyn: 5 }

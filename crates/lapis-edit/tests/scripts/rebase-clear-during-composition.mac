@@ -1,0 +1,9 @@
+# Example 3: TS wants to clear the field while the user composes: the rewrite is held until composing ends, then converges to empty
+insertText "ab" repl(nil)
+setMarkedText "ni" sel(2,0) repl(nil)
+controlled clear
+tick
+expect text="abni" marked=2,4
+insertText "你" repl(nil)
+tick 4
+expect text="" mirror="" marked=nil

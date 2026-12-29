@@ -1,0 +1,10 @@
+async true true true
+notified 2
+pending after two a:ok b:ok
+own notify 1 0
+order a:ok b:ok c:ok
+woke sync waiter 1
+sync waiter ok
+timeout timed-out 0
+shapes false not-equal false timed-out timed-out not-equal
+exit 0

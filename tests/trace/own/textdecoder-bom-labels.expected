@@ -1,0 +1,55 @@
+"gbk" gbk
+"GB2312" gbk
+" Big5 " big5
+"utf-16" utf-16le
+"utf-16le" utf-16le
+"ucs-2" utf-16le
+"utf-16be" utf-16be
+"latin1" windows-1252
+"ascii" windows-1252
+"iso-8859-2" iso-8859-2
+"iso-8859-8-i" iso-8859-8-i
+"koi8-r" koi8-r
+"koi8-u" koi8-u
+"macintosh" macintosh
+"x-mac-cyrillic" x-mac-cyrillic
+"ibm866" ibm866
+"euc-jp" euc-jp
+"iso-2022-jp" iso-2022-jp
+"shift_jis" shift_jis
+"sjis" shift_jis
+"euc-kr" euc-kr
+"gb18030" gb18030
+"windows-1250" windows-1250
+"windows-874" windows-874
+"x-user-defined" x-user-defined
+"utf8" utf-8
+"unicode-1-1-utf-8" utf-8
+"bogus" RangeError The "bogus" encoding is not supported
+"utf-7" RangeError The "utf-7" encoding is not supported
+"replacement" RangeError The "replacement" encoding is not supported
+"hz-gb-2312" RangeError The "replacement" encoding is not supported
+"iso-2022-kr" RangeError The "replacement" encoding is not supported
+"" RangeError The "" encoding is not supported
+le bom 41 42
+le keep feff 41 42
+be bom 41 42
+be keep feff 41 42
+le sees be bom fffe 4100 4200
+gbk utf8 bom 9518 7dfc
+s1 
+s2 41 feff 42
+s3 43
+"" "你" "" "好" ""
+trailing 41 fffd
+surrogate d83d de00
+lone fffd 41
+你好 你好 你好
+empty "" ""
+x-user-defined 41 f780 f7ff
+1252 20ac 8d 178 e9
+koi8-r Привет
+iso-2022-jp こんA
+euc-kr 안녕
+gb18030 4-byte 80 d840 dc00
+bad input TypeError

@@ -1,0 +1,30 @@
+{
+  "extends": "../tsconfig.trace.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "paths": {
+      "@lapisui/compiler/style": ["../../../packages/lapis-compiler/src/style.ts"],
+      "@typelith/i18n": ["../../../packages/i18n/src/index.ts"],
+      "@typelith/i18n/lapis": ["../../../packages/i18n/src/lapis.ts"],
+      "@typelith/i18n/internal": ["../../../packages/i18n/src/internal.ts"],
+      "@typelith/i18n/macro": ["../../../packages/i18n/src/macro.d.ts"],
+      "lapisui": ["../../../packages/lapis/src/index.ts"],
+      "lapisui/signals": ["../../../packages/lapis/src/signals/index.ts"],
+      "lapisui/bridge": ["../../../packages/lapis/src/bridge.ts"],
+      "lapisui/native": ["../../../packages/lapis/src/native.ts"],
+      "lapisui/native-test": ["../../../packages/lapis/src/host/testing/probe.ts"],
+      "lapisui/jsx-runtime": ["../../../packages/lapis/src/jsx-runtime.ts"],
+      "lapisui/motion": ["../../../packages/lapis/src/motion.ts"],
+      "lapisui/compositor": ["../../../packages/lapis/src/compositor.ts"],
+      "@lapisui/primitives": ["../../../packages/lapis-primitives/src/components/index.ts"],
+      "@lapisui/primitives/button": ["../../../packages/lapis-primitives/src/components/button.tsx"],
+      "lapisui/input": ["../../../packages/lapis/src/text-input/filters.ts"],
+      "lapisui/svg": ["../../../packages/lapis/src/svg.ts"],
+      "@lapisui/editor": ["../../../packages/lapis-editor/src/native/index.ts"],
+      "@lapisui/editor/extensions": ["../../../packages/lapis-editor/src/extensions/index.ts"]
+    }
+  },
+  "files": ["rich.tsx"],
+  "include": []
+}

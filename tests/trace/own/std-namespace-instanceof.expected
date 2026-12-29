@@ -1,0 +1,8 @@
+instant: true false
+plainDate: true false
+dtf: true false
+nf: true false
+classify: Instant,PlainDate,DateTimeFormat,NumberFormat,other,other,other,other,other,other
+alias new: 1,234.5 true
+alias static: 1000
+runtime class value: true false

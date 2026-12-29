@@ -1,0 +1,28 @@
+forward 1 0 true
+forward -128 1 true
+forward -1 2 true
+forward 4 3 true
+-124
+backward 4 3 true
+backward -1 2 true
+backward -128 1 true
+backward 1 0 true
+-124
+args true 4 0 true
+args true 4 1 true
+args true 4 2 true
+args true 4 3 true
+-124
+shared 3 2
+shared -1 1
+shared 1 0
+3
+throw true
+poison 0 true
+poison 1 true
+1
+bound true prefix 3 true
+bound true prefix 2 true
+bound true prefix 1 true
+bound true prefix 0 true
+-124

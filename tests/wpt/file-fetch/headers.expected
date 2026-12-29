@@ -1,0 +1,8 @@
+foo=bar|fizz=buzz; domain=example.com foo=bar, fizz=buzz; domain=example.com
+single
+"spaced"
+"ÿ"
+true
+true
+true
+true

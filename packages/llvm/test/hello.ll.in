@@ -1,0 +1,40 @@
+; Hand-written program: no compiler front end, written directly against the contract between runtime and program (entries.rs / types.rs of lith-abi).
+;   main → lithrt_main → (the runtime creates the isolate) → lithprog_init → lithrt_host_write writes one line to stdout
+; The test fills @LAYOUT_HASH@ and @LAYOUT_SYMBOL@ from lith_layout_v<hash> of liblith.a: a mismatched layout fails at link time, which enforces the ABI.
+
+%ProgramInfo = type { i64, ptr, i32, i32, ptr, ptr }
+%EntryInfo = type { ptr, i32 }
+%TypeInfo = type { i32, i32, i32, ptr, ptr, i32, i32, i32, i32, ptr, ptr, ptr, ptr }
+
+declare i32 @lithrt_main(i32, ptr, ptr, ptr)
+declare i32 @lithrt_host_write(ptr, ptr, i64)
+declare i32 @lithrt_output_flush(ptr)
+@@LAYOUT_SYMBOL@ = external constant i8
+; Putting only an external declaration into llvm.used creates no undefined reference for the linker (a version mismatch would link silently); keep an entity with a relocation
+@layout.guard = private constant ptr @@LAYOUT_SYMBOL@, align 8
+@llvm.used = appending global [1 x ptr] [ptr @layout.guard], section "llvm.metadata"
+
+@msg = private unnamed_addr constant [13 x i8] c"hello, lith!\0A"
+; 22-row type table: index 21 (TYPE_FIRST_GENERATED) is the type of the entry's global object; the runtime does not use the other rows in this program
+@types = private constant [22 x %TypeInfo] [%TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }, %TypeInfo { i32 4, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }]
+@entries = private constant [1 x %EntryInfo] [%EntryInfo { ptr null, i32 21 }]
+@lithprog_info = constant %ProgramInfo { i64 @LAYOUT_HASH@, ptr @types, i32 22, i32 1, ptr @entries, ptr null }
+
+define i32 @main(i32 %argc, ptr %argv) {
+  %code = call i32 @lithrt_main(i32 %argc, ptr %argv, ptr null, ptr null)
+  ret i32 %code
+}
+
+define i32 @lithprog_init(ptr %iso, i32 %entry) {
+  %status = call i32 @lithrt_host_write(ptr %iso, i32 1, ptr @msg, i64 13)
+  %flushed = call i32 @lithrt_output_flush(ptr %iso)
+  ret i32 0
+}
+
+define i32 @lithprog_checkpoint(ptr %iso) {
+  ret i32 0
+}
+
+define void @lithprog_report(ptr %iso, i64 %exception) {
+  ret void
+}

@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.subset.json",
+  "compilerOptions": { "rootDir": "../..", "outDir": "../../build", "noEmit": true, "paths": { "lith:reflect": ["./src/lith/reflect.d.ts"] } },
+  "files": ["lib.d.ts", "machine-types.d.ts", "primitives.d.ts", "internal-runtime.d.ts", "internal-system.d.ts", "lith-modules.d.ts"],
+  "include": ["src/**/*.ts", "../compiler/check/required-rt-items.ts"]
+}

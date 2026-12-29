@@ -1,0 +1,45 @@
+[package]
+name = "lapis-gpu"
+description = "GPU side of the compositor thread: primitives, scene and batching, backend interface, CPU reference using the same formulas, Vulkan and Metal (macOS / iOS) backends"
+# Workspace member: shares Cargo.lock and target/.
+workspace = "../.."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Vulkan is optional: glslang compiles the GLSL at build time and ash loads libvulkan at run time.
+[lib]
+name = "lapis_gpu"
+
+[features]
+default = ["metal"]
+metal = []
+
+vulkan = ["dep:ash", "dep:glslang"]
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+# Path coverage mesh (CoverVertex / CoverMesh) and CPU raster: only the part without features, no lyon
+lapis-path = { path = "../lapis-path", default-features = false }
+
+ash = { version = "0.38", default-features = false, features = ["loaded", "std"], optional = true }
+
+[build-dependencies]
+cc = "1"
+glslang = { version = "0.8", optional = true }
+
+[dev-dependencies]
+png = "0.17"
+
+[[example]]
+name = "bench"
+required-features = ["vulkan"]
+
+[lints]
+workspace = true
+
+# What is of others in this crate (tools/build/licenses.mjs)
+[package.metadata.licenses]
+"GPUI (ported code) 0.3.0" = "GPUI-LICENSE.txt"

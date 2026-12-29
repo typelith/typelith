@@ -1,0 +1,12 @@
+console.log("log %s", 1);
+console.info("info %s", 2);
+console.debug("debug %s", 3);
+console.error("error %s", 4);
+console.warn("warn %s", 5);
+console.dir("dir");
+console.assert(false);
+console.assert(0, "failed %s", 6);
+console.assert("", { a: 1 }, 7);
+console.assert(1, "holds");
+const second: Console = console;
+second.assert(undefined, "through a value");

@@ -1,0 +1,54 @@
+{
+  "name": "@lapisui/camera",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./preview": "./src/preview.ts",
+    "./scanner": "./src/scanner.ts",
+    "./android-frames": { "lith-android": "./src/android-frames.ts" }
+  },
+  "peerDependencies": {
+    "lapisui": "workspace:*"
+  },
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@lapisui/core-types": "workspace:*",
+    "@typelith/android": "workspace:*",
+    "@typelith/dbus": "workspace:*"
+  },
+  "imports": {
+    "#host": {
+      "lith-ios": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/unimplemented.ts",
+      "lith-darwin": "./src/host/unimplemented.ts",
+      "lith-android": "./src/host/android.ts",
+      "lith-windows": "./src/host/unimplemented.ts",
+      "lith-linux": "./src/host/linux.ts",
+      "browser": "./src/host/web.ts",
+      "default": "./src/host/unsupported.ts"
+    },
+    "#host/preview": {
+      "lith-ios": "./src/host/preview/unimplemented.ts",
+      "lith-macos": "./src/host/preview/unimplemented.ts",
+      "lith-darwin": "./src/host/preview/unimplemented.ts",
+      "lith-android": "./src/host/preview/android.ts",
+      "lith-windows": "./src/host/preview/unimplemented.ts",
+      "lith-linux": "./src/host/preview/unimplemented.ts",
+      "browser": "./src/host/preview/web.ts",
+      "default": "./src/host/preview/unsupported.ts"
+    },
+    "#host/scanner": {
+      "lith-ios": "./src/host/scanner/unimplemented.ts",
+      "lith-macos": "./src/host/scanner/unimplemented.ts",
+      "lith-darwin": "./src/host/scanner/unimplemented.ts",
+      "lith-android": "./src/host/scanner/android.ts",
+      "lith-windows": "./src/host/scanner/unimplemented.ts",
+      "lith-linux": "./src/host/scanner/unimplemented.ts",
+      "browser": "./src/host/scanner/web.ts",
+      "default": "./src/host/scanner/unsupported.ts"
+    }
+  }
+}

@@ -1,0 +1,56 @@
+b-header=spaced;content-type=text/plain;set-cookie=a=1;set-cookie=b=2;x-a=1, 2; 1, 2 null true
+2 a=1, b=2
+b-header=spaced;set-cookie=a=1;set-cookie=b=2;x-a=3;
+b-header,set-cookie,set-cookie,x-a
+b-header:spaced,set-cookie:a=1,set-cookie:b=2,x-a:3
+a=1, 2; b-header=spaced;set-cookie=a=1;set-cookie=b=2;x-a=3;
+bad name threw TypeError
+bad value threw TypeError
+bad pair threw TypeError
+append bad threw TypeError
+201 Made true default  false false text/plain;charset=UTF-8 z
+héllo true
+TypeError
+clone used threw TypeError
+200 true true  false
+3 3 AB
+3 98
+202 application/json {"a":1,"b":[true]}
+x/y
+json undefined threw TypeError
+307 http://a.example/b
+immutable threw TypeError
+redirect status threw RangeError
+0 error false
+status low threw RangeError
+status high threw RangeError
+null body status threw TypeError
+204
+null false true
+from stream from stream true
+true false false
+5 true true
+true
+TypeError
+true true
+locked stream threw TypeError
+TypeError
+SyntaxError
+http://example.com/ POST follow false text/plain;charset=UTF-8 false
+data data true true
+clone used threw TypeError
+http://a.example/x?y#z http://a.example/?q
+patch DELETE
+relative threw TypeError
+bad method threw TypeError
+forbidden threw TypeError
+get body threw TypeError
+head body threw TypeError
+no duplex threw TypeError
+redirect threw TypeError
+PUT true moved
+used input threw TypeError
+false false
+true why true why
+pre
+TypeError

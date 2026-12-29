@@ -1,0 +1,15 @@
+tracked 42 10,20 42 function true true tracked 1
+reflect true true false
+obj-keys Array,Map 0
+inc 15 arrow 5 function true 1
+named-fe 120 fact
+hoisted 6 15 7
+nested 15 15 101 101 true function
+nested-cap 21 init 25:mut mut
+nested-plain 6 changed 6 second true
+iface 107:iface function
+recursive 10 11 true
+inter 9 sub
+generic 7 ok gen
+plain-param 10 109 2,3,4 11,12 11 12 13
+timer 100 5

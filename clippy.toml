@@ -1,0 +1,2 @@
+# Workspace semantic lints enforced by cargo clippy.
+avoid-breaking-exported-api = false

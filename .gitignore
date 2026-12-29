@@ -1,0 +1,25 @@
+.DS_Store
+*.swp
+*.tmp
+.lith/
+build/
+!/tools/build/
+node_modules/
+out/
+target/
+
+# Programs that tests build beside their package, for as long as the test runs
+/packages/**/.*-*/
+
+# Made by tools/gen.mjs
+/packages/std/internal-runtime.d.ts
+/packages/std/lith-modules.d.ts
+/packages/lapis/dist/
+/packages/lapis/src/generated/
+/packages/lapis/src/host/native/icon-data.ts
+/packages/lapis/types/generated/
+/packages/lapis-compiler/dist/
+/packages/lapis-compiler/src/generated/
+
+# Probes of tests/wpt/temporal/run-corpus.mjs (mkdtemp: six characters): a killed run leaves them
+/tests/ext/wpt-??????/

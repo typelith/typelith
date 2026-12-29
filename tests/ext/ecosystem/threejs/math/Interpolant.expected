@@ -1,0 +1,4 @@
+ok   Maths > Interpolant > Instancing (1/1)
+ok   Maths > Interpolant > copySampleValue_ (3/3)
+ok   Maths > Interpolant > evaluate -> intervalChanged_ / interpolate_ (33/33)
+# tests 3 pass 3 fail 0 | assertions 37 pass 37 fail 0

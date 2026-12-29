@@ -1,0 +1,14 @@
+{
+  // Checker switches lith requires to be on. They equal, item by item, the enforced entries of LITH_REQUIRED_CHECKER_OPTIONS
+  // in packages/compiler/src/fe/spec/required-options.ts (checked by the fe-required-options unit test); lith reports TSS0003 if any is missing.
+  "compilerOptions": {
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitReturns": true,
+    "noImplicitOverride": true,
+    "useDefineForClassFields": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true
+  }
+}

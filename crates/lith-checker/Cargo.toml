@@ -1,0 +1,68 @@
+# The TypeScript checker in the process of the compiler. A workspace of its own: its sources come from tsrs/prepare.sh.
+[package]
+name = "lith-checker"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MPL-2.0"
+# By this the notices of a program know it as ours
+repository = "https://github.com/typelith/typelith"
+
+# tools/build/checker-archive.mjs compares the texts with those in out/tsrs.
+[package.metadata.licenses]
+"tsrs (changed by Typelith) 7.1.0" = "licenses/tsrs-LICENSE.txt"
+"tsrs, TypeScript and ts-rattle (notices) 7.1.0" = "licenses/tsrs-NOTICE.txt"
+"Go (tables and globs in tsrs) 1" = "licenses/Go-LICENSE.txt"
+"FreeBSD msun (log and exp in tsrs) 1" = "licenses/msun.txt"
+
+[workspace]
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+# The runtime needs the allocator of a program: tools/gates/test-files.mjs refuses tests here
+test = false
+doctest = false
+
+# Those of the workspace of the repository, which a workspace of its own cannot inherit
+[lints.rust]
+improper_ctypes = "deny"
+unused_must_use = "deny"
+[lints.clippy]
+correctness = { level = "deny", priority = -1 }
+not_unsafe_ptr_arg_deref = "deny"
+disallowed_methods = "deny"
+missing_safety_doc = "allow"
+type_complexity = "allow"
+too_many_arguments = "allow"
+doc_lazy_continuation = "allow"
+
+[features]
+default = ["program"]
+# The allocator of a program that lith links
+program = []
+
+[dependencies]
+lith = { path = "../lith", default-features = false, features = ["runtime", "io", "fs", "process", "vfs", "tokio", "ffi", "crypto", "intl", "net", "compress", "encoding"] }
+parking_lot = "0.12"
+rustc-hash = "2"
+sha2 = "0.10"
+tsrs_api = { path = "../../out/tsrs/crates/tsrs_api", features = ["snapshots-only"] }
+tsrs_ast = { path = "../../out/tsrs/crates/tsrs_ast" }
+tsrs_checker = { path = "../../out/tsrs/crates/tsrs_checker" }
+tsrs_compiler = { path = "../../out/tsrs/crates/tsrs_compiler" }
+tsrs_core = { path = "../../out/tsrs/crates/tsrs_core" }
+tsrs_diagnostics = { path = "../../out/tsrs/crates/tsrs_diagnostics" }
+tsrs_parser = { path = "../../out/tsrs/crates/tsrs_parser" }
+tsrs_project = { path = "../../out/tsrs/crates/tsrs_project" }
+tsrs_scanner = { path = "../../out/tsrs/crates/tsrs_scanner" }
+tsrs_transformers = { path = "../../out/tsrs/crates/tsrs_transformers" }
+tsrs_tsoptions = { path = "../../out/tsrs/crates/tsrs_tsoptions" }
+tsrs_vfs = { path = "../../out/tsrs/crates/tsrs_vfs" }
+
+[profile.lith]
+inherits = "release"
+[profile.lith.package.lith-runtime]
+codegen-units = 1
+[profile.lith.package.lith-checker]
+codegen-units = 1
+

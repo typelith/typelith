@@ -1,0 +1,46 @@
+strlen hello -> 5n
+strlen utf8 -> 10n
+strlen bytes -> 2n
+abs -> 42
+abs min -> 2147483647
+labs bigint -> 7n
+labs number -> 9007199254740991n
+toupper -> 65
+isdigit -> true
+isdigit no -> 0
+strtoul null end -> 4294967296n
+strtol -> -77n
+strtol end -> xyz
+strdup nonnull -> true
+toString -> lith ffi ✓
+toBuffer -> 108,105,116,104,32,102
+toBuffer copy -> 108,105,116
+free -> undefined
+memset window -> true
+memset bytes -> 0,0,65,65,65,0,0,0
+memset number length -> true
+memcmp -> true
+getenv missing -> 0n
+symbol -> true
+arity throws TypeError: Invalid argument count: expected 1, got 0
+int32 fraction throws TypeError: Argument 0 must be an int32
+int32 range throws TypeError: Argument 0 must be an int32
+int32 bigint throws TypeError: Argument 0 must be an int32
+int32 negative zero throws TypeError: Argument 0 must be an int32
+int64 unsafe throws TypeError: Argument 0 must be an int64
+int64 range throws TypeError: Argument 0 must be an int64
+string number throws TypeError: Argument 0 must be a buffer, an ArrayBuffer, a string, or a bigint
+pointer negative throws TypeError: Argument 0 must be a non-negative pointer bigint
+missing symbol throws Error
+cos -> 1
+pow -> 1024
+ldexp -> 12
+fabsf -> 2.25
+sqrtf -> 1.4142135381698608
+frexp -> 0.75
+frexp exponent -> 6
+hypot -> 5
+double string throws TypeError: Argument 0 must be a double
+missing library throws Error
+missing function throws Error
+after close throws Error: Library is closed

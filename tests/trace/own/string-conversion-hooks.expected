@@ -1,0 +1,10 @@
+number "123" "<123>" "123+1" "123"
+undefined "undefined" "<undefined>" "undefined+1" "undefined"
+null "null" "<null>" "null+1" "null"
+boolean "false" "<false>" "false+1" "false"
+bigint "5" "<5>" "5+1" "5"
+fallback "123" "<123>" "123+1" "123"
+neither TypeError TypeError TypeError TypeError
+36 fallback.valueOf,fallback.valueOf,fallback.valueOf,fallback.valueOf,neither.valueOf,neither.valueOf,neither.valueOf,neither.valueOf
+7 TypeError
+3C 4C [object Object] 1,2, Error: e [object Map]

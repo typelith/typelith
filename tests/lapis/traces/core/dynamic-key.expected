@@ -1,0 +1,62 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui createElement 16777220 Text
+ui createText 16777221 "fixed "
+ui insert 16777220 16777221 0
+ui createElement 16777222 Marker
+ui insert 16777220 16777222 0
+ui createText 16777223 "20"
+ui insert 16777220 16777223 16777222
+ui insert 16777219 16777220 0
+ui createElement 16777224 Text
+ui createText 16777225 "selected "
+ui insert 16777224 16777225 0
+ui createElement 16777226 Marker
+ui insert 16777224 16777226 0
+ui createText 16777227 "10"
+ui insert 16777224 16777227 16777226
+ui insert 16777219 16777224 0
+ui createElement 16777228 Text
+ui createText 16777229 "next "
+ui insert 16777228 16777229 0
+ui createElement 16777230 Marker
+ui insert 16777228 16777230 0
+ui createText 16777231 "20"
+ui insert 16777228 16777231 16777230
+ui insert 16777219 16777228 0
+ui createElement 16777232 Text
+ui createText 16777233 "done "
+ui insert 16777232 16777233 0
+ui createElement 16777234 Marker
+ui insert 16777232 16777234 0
+ui createText 16777235 "0"
+ui insert 16777232 16777235 16777234
+ui insert 16777219 16777232 0
+ui createElement 16777236 Text
+ui createElement 16777237 Marker
+ui insert 16777236 16777237 0
+ui createText 16777238 "0!"
+ui insert 16777236 16777238 16777237
+ui insert 16777219 16777236 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+-- set s1 (fixed, next)
+ui setText 16777223 "21"
+ui setText 16777231 "21"
+-- select 2
+ui setText 16777227 "30"
+ui setText 16777231 "10"
+ui setText 16777238 "2!"
+-- set s2 (selected), s1 (fixed only)
+ui setText 16777227 "31"
+ui setText 16777223 "22"
+-- set s0 (next)
+ui setText 16777231 "11"
+-- items
+ui setText 16777235 "1"
+ui setText 16777235 "2"
+ui setText 16777235 "3"
+ui setText 16777235 "1"
+-- suffix (global fallback)
+ui setText 16777238 "2?"

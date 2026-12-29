@@ -1,0 +1,149 @@
+-- mount
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 6.1
+  create 7.1
+  create 8.1
+  create 9.1
+  create 10.1
+  create 11.1
+  create 12.1
+  create 13.1
+  create 14.1
+  create 15.1
+  create 16.1
+  create 17.1
+  create 18.1
+  create 19.1
+  create 20.1
+  create 21.1
+  create 22.1
+  create 23.1
+  create 24.1
+  create 25.1
+  create 26.1
+  create 27.1
+  create 28.1
+  create 29.1
+  create 30.1
+  create 31.1
+  create 32.1
+  create 33.1
+  create 34.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 33.1 into 3.1 before end
+  insert 31.1 into 3.1 before 33.1
+  insert 29.1 into 3.1 before 31.1
+  insert 26.1 into 3.1 before 29.1
+  insert 23.1 into 3.1 before 26.1
+  insert 20.1 into 3.1 before 23.1
+  insert 17.1 into 3.1 before 20.1
+  insert 12.1 into 3.1 before 17.1
+  insert 10.1 into 3.1 before 12.1
+  insert 8.1 into 3.1 before 10.1
+  insert 6.1 into 3.1 before 8.1
+  insert 4.1 into 3.1 before 6.1
+  insert 5.1 into 4.1 before end
+  insert 7.1 into 6.1 before end
+  insert 9.1 into 8.1 before end
+  insert 11.1 into 10.1 before end
+  insert 15.1 into 12.1 before end
+  insert 13.1 into 12.1 before 15.1
+  insert 14.1 into 13.1 before end
+  insert 16.1 into 15.1 before end
+  insert 18.1 into 17.1 before end
+  insert 19.1 into 18.1 before end
+  insert 21.1 into 20.1 before end
+  insert 22.1 into 21.1 before end
+  insert 24.1 into 23.1 before end
+  insert 25.1 into 24.1 before end
+  insert 27.1 into 26.1 before end
+  insert 28.1 into 27.1 before end
+  insert 30.1 into 29.1 before end
+  insert 32.1 into 31.1 before end
+  insert 34.1 into 33.1 before end
+  box 1.1 0 0 240 420 opacity 1
+  box 3.1 0 0 240 420 opacity 1
+  paint 3.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 8 8 43.59375 24 opacity 1
+  box 5.1 0 0 43.59375 24 opacity 1
+  glyphs 5.1 #000000ff 16 "abcde" last-x 34.6953125 baseline 17.546875
+  box 6.1 8 36 43.59375 24 opacity 1
+  box 7.1 0 0 43.59375 24 opacity 1
+  glyphs 7.1 #000000ff 16 "abcde" last-x 34.6953125 baseline 17.546875
+  box 8.1 8 64 41.59375 24 opacity 1
+  box 9.1 0 0 41.59375 24 opacity 1
+  glyphs 9.1 #000000ff 16 "abcde" last-x 33.095314025878906 baseline 17.546875
+  box 10.1 8 92 51.59375 24 opacity 1
+  box 11.1 0 0 51.59375 24 opacity 1
+  glyphs 11.1 #000000ff 16 "abcde" last-x 41.095314025878906 baseline 17.546875
+  box 12.1 8 120 51.59375 48 opacity 1
+  box 13.1 0 0 51.59375 24 opacity 1
+  box 14.1 0 0 51.59375 24 opacity 1
+  glyphs 14.1 #000000ff 16 "abcde" last-x 41.095314025878906 baseline 17.546875
+  box 15.1 0 24 51.59375 24 opacity 1
+  box 16.1 0 0 51.59375 24 opacity 1
+  glyphs 16.1 #000000ff 16 "abcde" last-x 34.6953125 baseline 17.546875
+  box 17.1 8 172 160 24 opacity 1
+  box 18.1 0 0 160 24 opacity 1
+  box 19.1 0 0 160 24 opacity 1
+  glyphs 19.1 #000000ff 16 "abc" last-x 85.2984390258789 baseline 17.546875
+  box 20.1 8 200 90 24 opacity 1
+  box 21.1 0 0 90 24 opacity 1
+  box 22.1 0 0 90 24 opacity 1
+  glyphs 22.1 #000000ff 16 "aaaa bbbb" last-x 66.734375 baseline 17.546875
+  box 23.1 8 228 90 48 opacity 1
+  box 24.1 0 0 90 48 opacity 1
+  box 25.1 0 0 90 48 opacity 1
+  glyphs 25.1 #000000ff 16 "aaaabbbb" last-x 31.495311737060547 baseline 17.546875
+  box 26.1 8 280 64 24 opacity 1
+  box 27.1 0 0 64 24 opacity 1 clip
+  box 28.1 0 0 64 24 opacity 1
+  glyphs 28.1 #000000ff 16 "abcd..." last-x 53.185935974121094 baseline 17.546875
+  box 29.1 8 308 33.796875 24 opacity 1
+  box 30.1 0 0 33.796875 24 opacity 1
+  glyphs 30.1 #000000ff 16 "a□b" last-x 24.8984375 baseline 17.546875
+  box 31.1 8 336 38.59375 24 opacity 1
+  box 32.1 0 0 38.59375 24 opacity 1
+  glyphs 32.1 #000000ff 16 "a□b" last-x 28.098438262939453 baseline 17.546875
+  box 33.1 8 364 43.59375 24 opacity 1
+  box 34.1 0 0 43.59375 24 opacity 1
+  glyphs 34.1 #000000ff 16 "abcde" last-x 34.6953125 baseline 17.546875
+checksum 3745343544
+plain box 43.59375x24 lines 1 x [0,8.8984375,17.796875,25.796875,34.6953125]
+normal box 43.59375x24 lines 1 x [0,8.8984375,17.796875,25.796875,34.6953125]
+tight box 41.59375x24 lines 1 x [0,8.498437881469727,16.996875762939453,24.596874237060547,33.095314025878906]
+widest box 51.59375x24 lines 1 x [0,10.498437881469727,20.996875762939453,30.596874237060547,41.095314025878906]
+inherited box 51.59375x24 lines 1 x [0,10.498437881469727,20.996875762939453,30.596874237060547,41.095314025878906]
+overridden box 51.59375x24 lines 1 x [0,8.8984375,17.796875,25.796875,34.6953125]
+centered box 160x24 lines 1 x [65.90156555175781,75.5999984741211,85.2984390258789]
+wrapNormal box 90x24 lines 1 x [0,8.8984375,17.796875,26.6953125,35.59375,40.0390625,48.9375,57.8359375,66.734375]
+wrapWidest box 90x48 lines 2 x [0,10.498437881469727,20.996875762939453,31.495311737060547,0,10.498437881469727,20.996875762939453,31.495311737060547]
+truncated box 64x24 lines 1 x [0,10.498437881469727,20.996875762939453,30.596874237060547,41.095314025878906,47.140625,53.185935974121094]
+pairPlain box 33.796875x24 lines 1 x [0,8.8984375,24.8984375,24.8984375]
+pairWidest box 38.59375x24 lines 1 x [0,10.498437881469727,26.498437881469727,28.098438262939453]
+toggled box 43.59375x24 lines 1 x [0,8.8984375,17.796875,25.796875,34.6953125]
+ok tracking-normal is the default
+ok widest adds 0.1em after each of the 5 code points
+ok tight takes 0.025em after each code point
+ok glyph k moves by k × 0.1em
+ok inherited from an ancestor
+ok a child overrides the inherited value
+ok text-center uses the spaced width
+ok tracking can push a word to the next line
+ok a surrogate pair is one code point
+ok truncate keeps the dots inside the box
+-- tracking-widest at runtime
+tx 2
+  box 33.1 8 364 51.59375 24 opacity 1
+  paint 33.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 34.1 0 0 51.59375 24 opacity 1
+  glyphs 34.1 #000000ff 16 "abcde" last-x 41.095314025878906 baseline 17.546875
+toggled box 51.59375x24 lines 1 x [0,10.498437881469727,20.996875762939453,30.596874237060547,41.095314025878906]
+ok runtime class change re-measures
+done

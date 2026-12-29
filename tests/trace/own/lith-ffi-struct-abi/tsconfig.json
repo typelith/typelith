@@ -1,0 +1,4 @@
+{
+  "extends": "../../../../packages/tsconfig/tsconfig.json",
+  "compilerOptions": { "lib": ["esnext", "lith.web", "lith", "lith.ffi"] }
+}

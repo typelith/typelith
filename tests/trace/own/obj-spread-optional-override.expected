@@ -1,0 +1,5 @@
+{"a":"x","c":3} x 3 y 3 {"b":"z","c":3,"f":"last"} z
+{"a":"A","c":1,"b":"B","d":true,"e":"E","f":"F"} A 1 y 1 {"b":"B","a":"A","c":1,"d":true,"e":"E","f":"last"} B
+{"a":"x","c":9} x 9 y undefined {"b":"z","f":"last"} z
+{"a":"keep","e":"e"} keep
+{"a":"A","e":"E","b":"B","c":1,"d":true,"f":"F"} A

@@ -1,0 +1,9 @@
+{
+  "name": "@typelith/host-node",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "ws": "^8.23.2"
+  }
+}

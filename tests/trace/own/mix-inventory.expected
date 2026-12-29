@@ -1,0 +1,10 @@
+ALERT out-of-stock C3
+unknown sku Z9
+52.95 60.75
+apple
+A2,C3
+bread@2.25
+fruit...   90
+bakery..    7
+dairy...    0
+new A1 | new B2 | new C3 | new A2 | restock A1 +20 | out-of-stock C3

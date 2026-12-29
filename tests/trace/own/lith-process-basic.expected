@@ -1,0 +1,10 @@
+argv true true
+execPath true true
+cwd true true
+path.resolve true
+pid true true
+platform true true
+cpus true
+env UTC C.UTF-8 undefined
+env PATH true
+env keys 2

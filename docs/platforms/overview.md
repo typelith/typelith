@@ -1,0 +1,173 @@
+# Platforms
+
+This document lists what works on each platform, and how capability packages choose an implementation. It is for application writers deciding what they can ship and for contributors adding a platform.
+
+## Compile targets
+
+| Target | Host that builds | Runs | Cross build |
+| --- | --- | --- | --- |
+| Linux x86-64, AArch64 | the same | yes | `--target` for build and check only |
+| macOS AArch64 (14.0 or later) | macOS AArch64 | yes | |
+| iOS 17.0 or later, device and simulator | macOS with Xcode | packaged app | yes |
+| Android (API 29 or later), AArch64 and x86-64 | Linux or macOS with the NDK | packaged app (APK) | yes |
+| Windows x86-64 MSVC | Windows | yes | checking only from other hosts |
+| Cortex-M33 (`thumbv8m.main-none-eabihf`) | | simulator only | [embedded32.md](embedded32.md) |
+
+The web is not a compile target. A web build is ordinary JavaScript in a browser; the same application sources use the `browser` package condition.
+
+## The UI engine
+
+| | Linux | macOS | Windows | iOS | Android |
+| --- | --- | --- | --- | --- | --- |
+| Windows | Wayland, X11 fallback | AppKit | Win32 | UIKit | Activity |
+| Drawing | Vulkan, CPU fallback | Metal | Vulkan, CPU fallback | Metal | Vulkan, CPU fallback |
+| Text | Rust shaping, fontconfig | CoreText | Rust shaping | CoreText | Rust shaping |
+| Input method | text-input-v3, XIM | NSTextInputClient | TSF, IMM32 | UITextInput | InputConnection |
+| Screen reader | AT-SPI | VoiceOver (AccessKit) | UI Automation | UIKit | Android accessibility |
+| External textures | copied through the CPU | zero copy | copied through the CPU | zero copy | copied through the CPU |
+
+## Platform conditions
+
+Capability packages map `#host` in `package.json` to one file per platform. Conditions, most specific first:
+
+```
+lith-ios, lith-macos, lith-darwin, lith-android, lith-windows, lith-linux, browser, default
+```
+
+The compiler adds `lith` and the target's `lith-<os>` condition. These names are reserved; a project's own custom conditions cannot take them over.
+
+A platform without an implementation throws `PlatformError`: `unimplemented.ts` with `NOT_IMPLEMENTED` (the platform has the facility, the package does not use it), `unsupported.ts` with `UNSUPPORTED_OS` (the platform has no such facility). A stub is not a silent no-op, and every call site can catch it.
+
+## Capability packages
+
+Names are `@lapisui/<name>`; a path after the name is a separate entry of the package.
+
+| Mark | Meaning |
+| --- | --- |
+| yes | Every function of the entry has an implementation. |
+| partial | Some functions, or a main use of one, reject. The notes say which. |
+| no | The platform has such a facility, but the package does not use it: every function rejects with `NOT_IMPLEMENTED`. |
+| none | The platform has no such facility: every function rejects with `UNSUPPORTED_OS`. |
+
+Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An implementation can still refuse at run time: without a permission, a device, a system service or a browser API (`UNSUPPORTED_OS` when this machine lacks the service or API), or for an option that the platform cannot honour (`UNSUPPORTED_OPTION`). Three answers are values instead of errors: `canShare()` is `false` where sharing is not implemented, `autostartStatus()` is `"unsupported"` on Android and the Web, and on Linux `isPasskeySupported()` is `false`.
+
+| Package | Android | Linux | Windows | macOS | iOS | Web |
+| --- | --- | --- | --- | --- | --- | --- |
+| app | partial | partial | partial | partial | no | partial |
+| app/licenses | yes | yes | yes | yes | yes | yes |
+| audio | yes | yes | no | no | no | yes |
+| audio/record | partial | no | no | no | no | partial |
+| background | yes | no | no | no | no | no |
+| biometrics | yes | yes | yes | yes | no | none |
+| bluetooth | yes | yes | no | yes | no | yes |
+| browser | yes | partial | partial | no | no | partial |
+| calendar | yes | none | no | no | no | none |
+| calendar/full | yes | none | no | yes | no | none |
+| camera | yes | partial | no | no | no | yes |
+| camera/preview | yes | no | no | no | no | yes |
+| camera/scanner | yes | no | no | no | no | yes |
+| clipboard | yes | yes | yes | yes | no | yes |
+| contacts | yes | none | no | no | no | no |
+| contacts/full | yes | none | no | yes | no | none |
+| device/power | yes | yes | yes | no | no | yes |
+| device/network | yes | yes | yes | no | no | yes |
+| keychain | yes | yes | yes | no | no | none |
+| keychain/signing | yes | yes | yes | no | no | yes |
+| keychain/biometric | yes | none | yes | no | no | none |
+| location | yes | yes | no | yes | no | yes |
+| location/background | partial | none | no | no | no | none |
+| media-library | yes | no | no | no | no | none |
+| media-library/manage | yes | none | no | no | no | none |
+| nfc | yes | no | no | none | no | yes |
+| notifications | yes | yes | yes | yes | no | partial |
+| notifications/alarm | yes | no | no | no | no | none |
+| notifications/foreground | yes | none | none | none | none | none |
+| notifications/push | no | none | no | no | no | yes |
+| passkeys | yes | none | yes | no | no | yes |
+| picker | yes | yes | yes | no | no | yes |
+| play-billing | no | none | none | none | none | none |
+| sensors | yes | partial | no | no | no | partial |
+| share | yes | partial | partial | no | no | yes |
+| shortcut | yes | yes | yes | partial | partial | yes |
+| speech | yes | no | no | yes | no | no |
+| speech/recognize | yes | none | no | no | no | no |
+| storekit | none | none | none | partial | no | none |
+| tray | none | yes | yes | no | none | none |
+| video | partial | partial | no | no | no | yes |
+| video/preview | yes | yes | no | no | no | yes |
+| webview | no | no | no | no | no | yes |
+| window | partial | partial | partial | partial | partial | yes |
+
+### What "partial" leaves out
+
+| Entry | Platform | Rejects |
+| --- | --- | --- |
+| app | Android | `NOT_IMPLEMENTED`: review, completion. `UNSUPPORTED_OS`: badge, reveal |
+| app | Linux | `NOT_IMPLEMENTED`: badge. `UNSUPPORTED_OS`: open settings, review, alert, confirm |
+| app | Windows | `NOT_IMPLEMENTED`: badge, review, deep links, open items. `UNSUPPORTED_OS`: open settings |
+| app | macOS | `NOT_IMPLEMENTED`: everything except `openUrl` |
+| app | Web | `UNSUPPORTED_OS`: open settings, reveal, deep links, open items, single instance, review, completion |
+| audio/record | Android, Web | `NOT_IMPLEMENTED`: `openPcmStream` |
+| browser | Linux, Windows | There is no in-app browser: `openInApp` opens the system browser only with `fallback: "external"`; sign-in uses a loopback redirect |
+| browser | Web | `openInApp` needs `fallback: "external"`; sign-in takes a same-origin fixed redirect |
+| camera | Linux | `NOT_IMPLEMENTED`: `open`. `getPermission` answers but nothing can ask for the permission |
+| location/background | Android | `NOT_IMPLEMENTED`: `watchBackground` |
+| notifications | Web | `UNSUPPORTED_OS`: channels, interactions (a service worker handles clicks itself) |
+| sensors | Linux | `NOT_IMPLEMENTED`: raw motion samples and steps; only orientations work |
+| sensors | Web | `UNSUPPORTED_OS`: steps |
+| share | Linux | There is no share sheet: only a mail draft, with `fallback: "email"` |
+| share | Windows | `NOT_IMPLEMENTED`: files |
+| shortcut | macOS | `NOT_IMPLEMENTED`: global scope |
+| shortcut | iOS | No global scope. In the app scope only a few special keys reach the handler |
+| storekit | macOS | `NOT_IMPLEMENTED`: refund requests, `confirmIn`, promotional offers |
+| video | Android | `NOT_IMPLEMENTED`: picture in picture |
+| video | Linux | `UNSUPPORTED_OS`: picture in picture |
+| window | Android | `NOT_IMPLEMENTED`: `openWindow`. `UNSUPPORTED_OS`: `activate` |
+| window | Linux, Windows | `NOT_IMPLEMENTED`: `openWindow` |
+| window | macOS, iOS | `NOT_IMPLEMENTED`: `openWindow`, `setTitle`, `activate` |
+
+On macOS, `sensors` is marked "no" for its orientations only: motion samples and steps are `UNSUPPORTED_OS` there. `asDesktopWindow` returns `null` on every platform.
+
+### Calls that succeed but do less than asked
+
+| Platform | Behaviour |
+| --- | --- |
+| iOS | A build accepts `backgroundTasks` in `lapis.app.json` and declares them, but nothing runs them; `schedule` rejects |
+| Windows | `notifications.createChannel` does nothing and `channelId` is ignored |
+| Windows | `biometrics` with `biometric-only`, the default, also accepts the Hello PIN |
+| Windows | `keychain/biometric` asks Hello before reading, but the item is not bound to it: other programs of the user can read it |
+| Windows | Passkey option `residentKey: "preferred"` has no effect |
+| Linux | `notifications.cancel`, and replacing by id, miss notices of an earlier run |
+| Linux | Indeterminate progress draws no bar; a reply button is a plain button |
+| Linux | `biometrics` shows no prompt: `reason` is not displayed |
+| macOS | `interactions({ activateWindow: false })` has no effect |
+| Linux, Web | `setNowPlaying` resolves without effect where there is no session bus or `mediaSession` |
+| Web | A Bluetooth `scan` without `services` can connect, but the browser refuses every read and write |
+
+Also:
+
+- Linux audio and video playback use `liblapis_av.so`, built by `node crates/lapis-av/native/build.mjs`, and PulseAudio.
+- Linux implementations reach system services over D-Bus (portals, BlueZ, Secret Service and others), so they need a desktop session that provides them.
+- Passkeys on Android need Android 14 (API 34) and a credential provider.
+- macOS `storekit`, `notifications` and the full calendar and contacts permissions need an application bundle and fail with `BUNDLE_REQUIRED` otherwise.
+
+## Platform toolkits
+
+| Package | Purpose |
+| --- | --- |
+| `@typelith/android` | JNI transport for Android bindings |
+| `@typelith/darwin` | Swift and Objective-C transport for Apple bindings |
+| `@typelith/windows` | WinRT and Win32 transport |
+| `@typelith/dbus` | D-Bus transport and XDG portal helpers |
+
+How bindings are generated is in [FFI and bindgen](../toolchain/ffi-and-bindgen.md).
+
+## Adding a platform implementation
+
+1. Write the contract first (`contract.d.ts`); every host file satisfies it.
+2. Add a host file and its condition in the package's `imports`.
+3. Until it works, keep a file that rejects with a typed `PlatformError`. Never return a default or fake success.
+4. Put platform `unsafe` in `lapis-host`, `lapis-gpu` or `lith-core`, never in the capability package.
+5. Keep facilities that need a permission out of `lapis-host`. They belong in a package, so that a program that does not import it links none of their symbols and declares no permission.
+
+Apple-specific packaging is in [apple.md](apple.md).

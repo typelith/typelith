@@ -1,0 +1,155 @@
+en full Sunday, March 10, 2024
+en long March 10, 2024
+en medium Mar 10, 2024
+en short 3/10/24
+en medium 12:04:05 AM
+en short 12:04 AM
+en medium+short Mar 10, 2024, 11:04 AM
+en {"year":"numeric","month":"long","day":"numeric"} March 10, 2024
+en {"month":"short","day":"numeric"} Mar 10
+en {"year":"numeric","month":"2-digit","day":"2-digit"} 03/10/2024
+en {"weekday":"long"} Sunday
+en {"hour":"numeric","minute":"2-digit"} 3:04 PM
+en {"hour":"2-digit","minute":"2-digit","second":"2-digit","hour12":false} 15:04:05
+en {"month":"long"} March
+de full Sonntag, 10. März 2024
+de long 10. März 2024
+de medium 10.03.2024
+de short 10.03.24
+de medium 00:04:05
+de short 00:04
+de medium+short 10.03.2024, 11:04
+de {"year":"numeric","month":"long","day":"numeric"} 10. März 2024
+de {"month":"short","day":"numeric"} 10. März
+de {"year":"numeric","month":"2-digit","day":"2-digit"} 10.03.2024
+de {"weekday":"long"} Sonntag
+de {"hour":"numeric","minute":"2-digit"} 15:04
+de {"hour":"2-digit","minute":"2-digit","second":"2-digit","hour12":false} 15:04:05
+de {"month":"long"} März
+fr full dimanche 10 mars 2024
+fr long 10 mars 2024
+fr medium 10 mars 2024
+fr short 10/03/2024
+fr medium 00:04:05
+fr short 00:04
+fr medium+short 10 mars 2024, 11:04
+fr {"year":"numeric","month":"long","day":"numeric"} 10 mars 2024
+fr {"month":"short","day":"numeric"} 10 mars
+fr {"year":"numeric","month":"2-digit","day":"2-digit"} 10/03/2024
+fr {"weekday":"long"} dimanche
+fr {"hour":"numeric","minute":"2-digit"} 15:04
+fr {"hour":"2-digit","minute":"2-digit","second":"2-digit","hour12":false} 15:04:05
+fr {"month":"long"} mars
+es full domingo, 10 de marzo de 2024
+es long 10 de marzo de 2024
+es medium 10 mar 2024
+es short 10/3/24
+es medium+short 10 mar 2024, 11:04
+es {"year":"numeric","month":"long","day":"numeric"} 10 de marzo de 2024
+es {"month":"short","day":"numeric"} 10 mar
+es {"year":"numeric","month":"2-digit","day":"2-digit"} 10/03/2024
+es {"weekday":"long"} domingo
+es {"hour":"numeric","minute":"2-digit"} 15:04
+es {"hour":"2-digit","minute":"2-digit","second":"2-digit","hour12":false} 15:04:05
+es {"month":"long"} marzo
+ru full воскресенье, 10 марта 2024 г.
+ru long 10 марта 2024 г.
+ru medium 10 мар. 2024 г.
+ru short 10.03.2024
+ru medium 00:04:05
+ru short 00:04
+ru medium+short 10 мар. 2024 г., 11:04
+ru {"year":"numeric","month":"long","day":"numeric"} 10 марта 2024 г.
+ru {"month":"short","day":"numeric"} 10 мар.
+ru {"year":"numeric","month":"2-digit","day":"2-digit"} 10.03.2024
+ru {"weekday":"long"} воскресенье
+ru {"hour":"numeric","minute":"2-digit"} 15:04
+ru {"hour":"2-digit","minute":"2-digit","second":"2-digit","hour12":false} 15:04:05
+ru {"month":"long"} март
+ja full 2024年3月10日日曜日
+ja long 2024年3月10日
+ja medium 2024/03/10
+ja short 2024/03/10
+ja medium 0:04:05
+ja short 0:04
+ja medium+short 2024/03/10 11:04
+ja {"year":"numeric","month":"long","day":"numeric"} 2024年3月10日
+ja {"month":"short","day":"numeric"} 3月10日
+ja {"year":"numeric","month":"2-digit","day":"2-digit"} 2024/03/10
+ja {"weekday":"long"} 日曜日
+ja {"hour":"numeric","minute":"2-digit"} 15:04
+ja {"hour":"2-digit","minute":"2-digit","second":"2-digit","hour12":false} 15:04:05
+ja {"month":"long"} 3月
+ko full 2024년 3월 10일 일요일
+ko long 2024년 3월 10일
+ko medium 오전 12:04:05
+ko short 오전 12:04
+ko {"year":"numeric","month":"long","day":"numeric"} 2024년 3월 10일
+ko {"month":"short","day":"numeric"} 3월 10일
+ko {"weekday":"long"} 일요일
+ko {"hour":"numeric","minute":"2-digit"} 오후 3:04
+ko {"hour":"2-digit","minute":"2-digit","second":"2-digit","hour12":false} 15:04:05
+ko {"month":"long"} 3월
+zh-Hans full 2024年3月10日星期日
+zh-Hans long 2024年3月10日
+zh-Hans medium 2024年3月10日
+zh-Hans short 2024/3/10
+zh-Hans medium 00:04:05
+zh-Hans short 00:04
+zh-Hans medium+short 2024年3月10日 11:04
+zh-Hans {"year":"numeric","month":"long","day":"numeric"} 2024年3月10日
+zh-Hans {"month":"short","day":"numeric"} 3月10日
+zh-Hans {"year":"numeric","month":"2-digit","day":"2-digit"} 2024/03/10
+zh-Hans {"weekday":"long"} 星期日
+zh-Hans {"hour":"numeric","minute":"2-digit"} 15:04
+zh-Hans {"hour":"2-digit","minute":"2-digit","second":"2-digit","hour12":false} 15:04:05
+zh-Hans {"month":"long"} 三月
+zh-Hant long 2024年3月10日
+zh-Hant medium 2024年3月10日
+zh-Hant short 2024/3/10
+zh-Hant medium 凌晨12:04:05
+zh-Hant short 凌晨12:04
+zh-Hant medium+short 2024年3月10日 上午11:04
+zh-Hant {"year":"numeric","month":"long","day":"numeric"} 2024年3月10日
+zh-Hant {"month":"short","day":"numeric"} 3月10日
+zh-Hant {"year":"numeric","month":"2-digit","day":"2-digit"} 2024/03/10
+zh-Hant {"weekday":"long"} 星期日
+zh-Hant {"hour":"numeric","minute":"2-digit"} 下午3:04
+zh-Hant {"hour":"2-digit","minute":"2-digit","second":"2-digit","hour12":false} 15:04:05
+zh-Hant {"month":"long"} 3月
+ar full الأحد، 10 مارس 2024
+ar long 10 مارس 2024
+ar medium 10‏/03‏/2024
+ar short 10‏/3‏/2024
+ar medium 12:04:05 ص
+ar short 12:04 ص
+ar medium+short 10‏/03‏/2024، 11:04 ص
+ar {"year":"numeric","month":"long","day":"numeric"} 10 مارس 2024
+ar {"month":"short","day":"numeric"} 10 مارس
+ar {"year":"numeric","month":"2-digit","day":"2-digit"} 10‏/03‏/2024
+ar {"weekday":"long"} الأحد
+ar {"hour":"numeric","minute":"2-digit"} 3:04 م
+ar {"hour":"2-digit","minute":"2-digit","second":"2-digit","hour12":false} 15:04:05
+ar {"month":"long"} مارس
+America/New_York America/New_York 01/15/2024, 07:00 GMT-5 | 07/15/2024, 08:00 GMT-4 | 03/10/2024, 01:59 GMT-5 | 03/10/2024, 03:00 GMT-4 | 12/31/1969, 19:00 GMT-5 | 01/18/2038, 22:14 GMT-5
+Europe/Berlin Europe/Berlin 01/15/2024, 13:00 GMT+1 | 07/15/2024, 14:00 GMT+2 | 03/10/2024, 07:59 GMT+1 | 03/10/2024, 08:00 GMT+1 | 01/01/1970, 01:00 GMT+1 | 01/19/2038, 04:14 GMT+1
+Asia/Tokyo Asia/Tokyo 01/15/2024, 21:00 GMT+9 | 07/15/2024, 21:00 GMT+9 | 03/10/2024, 15:59 GMT+9 | 03/10/2024, 16:00 GMT+9 | 01/01/1970, 09:00 GMT+9 | 01/19/2038, 12:14 GMT+9
+Australia/Sydney Australia/Sydney 01/15/2024, 23:00 GMT+11 | 07/15/2024, 22:00 GMT+10 | 03/10/2024, 17:59 GMT+11 | 03/10/2024, 18:00 GMT+11 | 01/01/1970, 10:00 GMT+10 | 01/19/2038, 14:14 GMT+11
+America/Sao_Paulo America/Sao_Paulo 01/15/2024, 09:00 GMT-3 | 07/15/2024, 09:00 GMT-3 | 03/10/2024, 03:59 GMT-3 | 03/10/2024, 04:00 GMT-3 | 12/31/1969, 21:00 GMT-3 | 01/19/2038, 00:14 GMT-3
+UTC UTC 01/15/2024, 12:00 GMT+0 | 07/15/2024, 12:00 GMT+0 | 03/10/2024, 06:59 GMT+0 | 03/10/2024, 07:00 GMT+0 | 01/01/1970, 00:00 GMT+0 | 01/19/2038, 03:14 GMT+0
++05:30 +05:30 01/15/2024, 17:30 GMT+5:30 | 07/15/2024, 17:30 GMT+5:30 | 03/10/2024, 12:29 GMT+5:30 | 03/10/2024, 12:30 GMT+5:30 | 01/01/1970, 05:30 GMT+5:30 | 01/19/2038, 08:44 GMT+5:30
+long 8 AM Eastern Daylight Time | 2 PM Central European Summer Time | 9 PM Japan Standard Time
+shortOffset 8 AM GMT-4 | 2 PM GMT+2 | 9 PM GMT+9
+longOffset 8 AM GMT-04:00 | 2 PM GMT+02:00 | 9 PM GMT+09:00
+America/New_York,America/Los_Angeles,UTC,UTC,-08:00
+[{"type":"weekday","value":"Sunday"},{"type":"literal","value":", "},{"type":"month","value":"March"},{"type":"literal","value":" "},{"type":"day","value":"10"},{"type":"literal","value":", "},{"type":"year","value":"2024"},{"type":"literal","value":" at "},{"type":"hour","value":"11"},{"type":"literal","value":":"},{"type":"minute","value":"04"},{"type":"literal","value":" "},{"type":"dayPeriod","value":"AM"}]
+[{"type":"day","value":"10"},{"type":"literal","value":". "},{"type":"month","value":"März"},{"type":"literal","value":" "},{"type":"year","value":"2024"},{"type":"literal","value":" um "},{"type":"hour","value":"16"},{"type":"literal","value":":"},{"type":"minute","value":"04"}]
+{"locale":"de","calendar":"gregory","numberingSystem":"latn","timeZone":"Europe/Berlin","dateStyle":"long"}
+{"locale":"en","calendar":"gregory","numberingSystem":"latn","timeZone":"Asia/Tokyo","hourCycle":"h12","hour12":true,"hour":"numeric"}
+{"locale":"ja","calendar":"gregory","numberingSystem":"latn","timeZone":"UTC","hourCycle":"h12","hour12":true,"hour":"numeric"}
+en 3/11/2024, 2:04:05 AM | 3/11/2024 | 4:04:05 PM
+fr 11/03/2024 02:04:05 | 11/03/2024 | 16:04:05
+de-AT,es-MX,ko-KR
+RangeError Invalid time zone specified: Mars/Base
+TypeError Invalid option : option
+RangeError Invalid time value

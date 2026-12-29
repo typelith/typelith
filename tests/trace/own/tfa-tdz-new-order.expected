@@ -1,0 +1,4 @@
+16
+before true Cannot access 'v' before initialization
+after 24
+21

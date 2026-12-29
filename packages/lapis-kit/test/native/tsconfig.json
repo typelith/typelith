@@ -1,0 +1,11 @@
+{
+  "extends": "../../../tsconfig/tsconfig.json",
+  "compilerOptions": {
+    "moduleDetection": "force",
+    "module": "NodeNext",
+    "customConditions": ["typelith","lith"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "lapisui"
+  },
+  "files": ["main.ts"]
+}

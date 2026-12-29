@@ -1,0 +1,5 @@
+wrong type threw TypeError
+missing as number threw TypeError
+missing as number | undefined undefined
+apply wrong result threw TypeError
+apply right result 3

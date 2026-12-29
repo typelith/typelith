@@ -1,0 +1,82 @@
+{
+  "name": "@typelith/i18n",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Static ICU messages and PO catalogs: a compile-time macro turns t`…` / msg`…` / plural / select into per-locale formatting functions and dense integer ids; the runtime only switches locale and looks up tables; optional Lapis refresh adapter",
+  "exports": {
+    ".": {
+      "typelith": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./lapis": "./src/lapis.ts",
+    "./internal": {
+      "typelith": "./src/internal.ts",
+      "default": "./src/internal.ts"
+    },
+    "./macro": {
+      "typelith": "./src/macro.d.ts",
+      "types": "./src/macro.d.ts",
+      "default": "./src/macro.js"
+    },
+    "./lith-macro": {
+      "typelith": "./src/lith-macro.ts",
+      "default": "./src/lith-macro.ts"
+    },
+    "./compiler": "./compiler/index.mjs",
+    "./compiler/edits": "./compiler/edits.ts",
+    "./compiler/syntax": "./compiler/syntax.ts",
+    "./vite": {
+      "types": "./compiler/vite.d.mts",
+      "default": "./compiler/vite.mjs"
+    }
+  },
+  "bin": {
+    "lith-i18n": "./compiler/cli.mjs"
+  },
+  "sideEffects": [
+    "./src/lapis.ts"
+  ],
+  "lith": {
+    "macro": {
+      "entry": "./src/lith-macro.ts",
+      "paths": [
+        "catalogs"
+      ],
+      "triggers": [
+        "@typelith/i18n:src/macro.d.ts#t",
+        "@typelith/i18n:src/macro.d.ts#msg",
+        "@typelith/i18n:src/macro.d.ts#plural",
+        "@typelith/i18n:src/macro.d.ts#selectOrdinal",
+        "@typelith/i18n:src/macro.d.ts#select",
+        "@typelith/i18n:src/macro.d.ts#num",
+        "@typelith/i18n:src/macro.d.ts#date",
+        "@typelith/i18n:src/macro.d.ts#Trans"
+      ],
+      "finalize": true
+    }
+  },
+  "dependencies": {
+    "typescript7": "npm:typescript@7.1.2"
+  },
+  "devDependencies": {
+    "@typelith/compiler": "link:../compiler"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=4 test/*.test.mjs",
+    "check": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "lapisui": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "lapisui": {
+      "optional": true
+    }
+  },
+  "files": [
+    "src",
+    "compiler"
+  ]
+}

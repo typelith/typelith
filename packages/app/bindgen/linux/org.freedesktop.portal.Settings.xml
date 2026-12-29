@@ -1,0 +1,10 @@
+<!-- Written for Typelith: only the members its code uses. Names and types on the wire are those of the public documentation,
+     flatpak.github.io/xdg-desktop-portal. Read is the older form of ReadOne, for portals without it. -->
+<node>
+  <interface name="org.freedesktop.portal.Settings">
+    <method name="ReadAll"><arg name="groups" type="as" direction="in"/><arg name="all" type="a{sa{sv}}" direction="out"/></method>
+    <method name="Read"><arg name="group" type="s" direction="in"/><arg name="name" type="s" direction="in"/><arg name="wrapped" type="v" direction="out"/></method>
+    <method name="ReadOne"><arg name="group" type="s" direction="in"/><arg name="name" type="s" direction="in"/><arg name="found" type="v" direction="out"/></method>
+    <signal name="SettingChanged"><arg name="group" type="s"/><arg name="name" type="s"/><arg name="now" type="v"/></signal>
+  </interface>
+</node>

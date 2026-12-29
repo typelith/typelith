@@ -1,0 +1,138 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui setClass 16777219 "flex flex-col gap-2 p-18 rounded-card bg-background border border-border"
+ui createElement 16777220 Text
+ui setClass 16777220 "text-md text-foreground"
+ui createText 16777221 "Title"
+ui insert 16777220 16777221 0
+ui insert 16777219 16777220 0
+ui createElement 16777222 Text
+ui setClass 16777222 "text-sm text-muted-foreground dark:text-brand-50"
+ui createText 16777223 "muted"
+ui insert 16777222 16777223 0
+ui insert 16777219 16777222 0
+ui createElement 16777224 View
+ui setClass 16777224 "rounded px-2 hover:bg-brand-500 bg-primary"
+ui setAttribute 16777224 role "button"
+ui createText 16777225 "go"
+ui insert 16777224 16777225 0
+ui insert 16777219 16777224 0
+ui createElement 16777226 View
+ui setClass 16777226 "w-8 md:w-sidebar bg-brand"
+ui insert 16777219 16777226 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 6.1
+  create 7.1
+  create 8.1
+  create 9.1
+  create 10.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 10.1 into 3.1 before end
+  insert 8.1 into 3.1 before 10.1
+  insert 6.1 into 3.1 before 8.1
+  insert 4.1 into 3.1 before 6.1
+  insert 5.1 into 4.1 before end
+  insert 7.1 into 6.1 before end
+  insert 9.1 into 8.1 before end
+  box 1.1 0 0 500 400 opacity 1
+  box 3.1 0 0 500 236 opacity 1
+  paint 3.1 bg #ffffffff border #e4e4e7ff 1 radius 10 shadow #00000000 0 0 0 0
+  box 4.1 73 73 354 22 opacity 1
+  box 5.1 0 0 354 22 opacity 1
+  glyphs 5.1 #09090bff 15 "Title" last-x 19.9951171875 baseline 16.2001953125
+  box 6.1 73 103 354 20 opacity 1
+  box 7.1 0 0 354 20 opacity 1
+  glyphs 7.1 #71717aff 14 "muted" last-x 31.1240234375 baseline 14.853515625
+  box 8.1 73 131 354 24 opacity 1
+  paint 8.1 bg #18181bff border #00000000 0 radius 6 shadow #00000000 0 0 0 0
+  box 9.1 8 0 338 24 opacity 1
+  glyphs 9.1 #000000ff 16 "go" last-x 8.8984375 baseline 17.546875
+  box 10.1 73 163 32 0 opacity 1
+  paint 10.1 bg #4f46e5ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 3771996436
+light dark=false
+  card pad 72 radius 10 bg #ffffffff border #e4e4e7ff
+  title size 15/22 color #09090bff
+  muted color #71717aff
+  btn radius 6 bg #18181bff
+  side w 32 bg #4f46e5ff
+tx 2
+  paint 3.1 bg #09090bff border #27272aff 1 radius 10 shadow #00000000 0 0 0 0
+  paint 4.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  glyphs 5.1 #fafafaff 15 "Title" last-x 19.9951171875 baseline 16.2001953125
+  paint 6.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  glyphs 7.1 #eef2ffff 14 "muted" last-x 31.1240234375 baseline 14.853515625
+  paint 8.1 bg #fafafaff border #00000000 0 radius 6 shadow #00000000 0 0 0 0
+checksum 1303033539
+dark dark=true
+  card pad 72 radius 10 bg #09090bff border #27272aff
+  title size 15/22 color #fafafaff
+  muted color #eef2ffff
+  btn radius 6 bg #fafafaff
+  side w 32 bg #4f46e5ff
+ui dispatch 16777217 PointerEnter
+ui dispatch 16777219 PointerEnter
+ui dispatch 16777224 PointerEnter
+tx 3
+  paint 8.1 bg #6366f1ff border #00000000 0 radius 6 shadow #00000000 0 0 0 0
+checksum 1598822954
+dark, pointer over the button dark=true
+  card pad 72 radius 10 bg #09090bff border #27272aff
+  title size 15/22 color #fafafaff
+  muted color #eef2ffff
+  btn radius 6 bg #6366f1ff
+  side w 32 bg #4f46e5ff
+ui setClass 16777224 "rounded px-2 hover:bg-brand-500 bg-accent/50"
+checksum 1598822954
+dark, accent dark=true
+  card pad 72 radius 10 bg #09090bff border #27272aff
+  title size 15/22 color #fafafaff
+  muted color #eef2ffff
+  btn radius 6 bg #6366f1ff
+  side w 32 bg #4f46e5ff
+ui dispatch 16777224 PointerLeave
+ui dispatch 16777219 PointerLeave
+tx 5
+  box 8.1 73 131 494 24 opacity 1
+  paint 8.1 bg #f43f5e80 border #00000000 0 radius 6 shadow #00000000 0 0 0 0
+  box 3.1 0 0 640 236 opacity 1
+  paint 3.1 bg #ffffffff border #e4e4e7ff 1 radius 10 shadow #00000000 0 0 0 0
+  box 4.1 73 73 494 22 opacity 1
+  paint 4.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 5.1 0 0 494 22 opacity 1
+  glyphs 5.1 #09090bff 15 "Title" last-x 19.9951171875 baseline 16.2001953125
+  box 6.1 73 103 494 20 opacity 1
+  paint 6.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 7.1 0 0 494 20 opacity 1
+  glyphs 7.1 #71717aff 14 "muted" last-x 31.1240234375 baseline 14.853515625
+  box 10.1 73 163 240 0 opacity 1
+  paint 10.1 bg #4f46e5ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 9.1 8 0 478 24 opacity 1
+  glyphs 9.1 #000000ff 16 "go" last-x 8.8984375 baseline 17.546875
+  box 1.1 0 0 640 400 opacity 1
+checksum 3510725208
+light, 640 wide dark=false
+  card pad 72 radius 10 bg #ffffffff border #e4e4e7ff
+  title size 15/22 color #09090bff
+  muted color #71717aff
+  btn radius 6 bg #f43f5e80
+  side w 240 bg #4f46e5ff
+ui remove 16777226
+ui remove 16777225
+ui remove 16777224
+ui remove 16777223
+ui remove 16777222
+ui remove 16777221
+ui remove 16777220
+ui remove 16777219
+ui remove 16777218
+ui remove 16777217

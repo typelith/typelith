@@ -1,0 +1,9 @@
+http://127.0.0.1:1/a%20b?q=1#frag POST http://127.0.0.1:1/a%20b?q=1#frag
+http://127.0.0.1:1/a%20b?q=1#frag http://127.0.0.1:1/changed?q=1#frag
+true
+true
+200 text/plain hi there
+200 text/plain;charset=US-ASCII hi
+200 text/html;charset=utf-8 <b>
+200 text/plain;charset=US-ASCII é
+TypeError

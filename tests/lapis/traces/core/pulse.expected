@@ -1,0 +1,8 @@
+animate-pulse: 0.989 0.957 0.903 0.832 0.75 0.668 0.597 0.543 0.511 0.5 0.511 0.543 0.597 0.668 0.75 0.832 0.903 0.957 0.989 1 | UI commands after mount 0
+repeat on a MotionValue: 0.783 0.595 0.407 0.28 0.468 0.655 0.842 0.97 0.783 0.595 0.407 0.28 0.468 0.655 0.842 0.97 0.783 0.595 0.407 0.28 | UI commands after mount 0
+repeat on an attachment: 0.783 0.595 0.407 0.28 0.468 0.655 0.842 0.97 0.783 0.595 0.407 0.28 0.468 0.655 0.842 0.97 0.783 0.595 0.407 0.28 | UI commands after mount 0
+ok animate-pulse is still cycling after 3 periods (opacity 0.5..1)
+ok repeat on a MotionValue is still breathing after 7 s (opacity 0.25..1, sampled every 100 ms)
+ok repeat on an attachment is still breathing after 7 s (opacity 0.25..1, sampled every 100 ms)
+ok animate-pulse and the MotionValue loop on the compositor (no UI-thread commands)
+checksum 3635953261

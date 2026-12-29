@@ -1,0 +1,90 @@
+-- mount: one SetPath per shape, one upload per distinct gradient, SetClip for <G clipPath> and View clipPath
+  upload-path p1 verbs 6 points 13
+  upload-path p2 verbs 8 points 7
+  upload-path p3 verbs 5 points 5
+  upload-path p4 verbs 6 points 13
+  upload-path p6 verbs 2 points 2
+  upload-path p9 verbs 2 points 2
+  upload-path p12 verbs 2 points 2
+  upload-path p15 verbs 2 points 2
+  upload-path p18 verbs 2 points 2
+  upload-path p21 verbs 2 points 2
+  upload-path p24 verbs 2 points 2
+  upload-path p27 verbs 2 points 2
+  upload-path p30 verbs 2 points 2
+  upload-path p33 verbs 2 points 2
+  upload-path p36 verbs 2 points 2
+  upload-path p39 verbs 2 points 2
+  upload-path p42 verbs 2 points 2
+  upload-path p45 verbs 2 points 2
+  upload-path p48 verbs 2 points 2
+  upload-path p51 verbs 2 points 2
+  upload-path p54 verbs 2 points 2
+  upload-path p55 verbs 8 points 11
+  upload-path p57 verbs 10 points 17
+  upload-gradient g1 linear bbox pad (0 0 0 1 0 0) stops 0:#f97316ff 1:#2563ebff
+  upload-gradient g2 radial bbox pad (0.5 0.5 0.5 0.5 0.5 0) stops 0:#ffffffff 1:#7c3aedff
+  path 6.1 p1 stroke #e5e7ebff w 10 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.800000011920929 0 0 0.800000011920929 8 8
+  path 8.1 p1 stroke #3b82f6ff w 10 cap 1 join 0 miter 4 keep-trim m 4.8985874103406714e-17 -0.800000011920929 0.800000011920929 4.8985874103406714e-17 8 104
+  path 10.1 p2 fill gradient g1 opacity 255 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 0 -19.19999885559082
+  path 11.1 p3 stroke #111827ff w 2 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 3.8399999141693115 -15.35999870300293
+  path 15.1 p6 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 103.68000030517578 7.679999828338623
+  path 16.1 p9 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 92.15999603271484 7.679999828338623
+  path 17.1 p12 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 80.63999938964844 7.679999828338623
+  path 18.1 p15 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 69.1199951171875 7.679999828338623
+  path 19.1 p18 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 57.599998474121094 7.679999828338623
+  path 20.1 p21 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 46.07999801635742 7.679999828338623
+  path 21.1 p24 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 34.55999755859375 7.679999828338623
+  path 22.1 p27 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 23.03999900817871 7.679999828338623
+  path 23.1 p30 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 11.519999504089355 7.679999828338623
+  path 24.1 p33 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 0 7.679999828338623
+  path 25.1 p36 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 -11.519998550415039 7.679999828338623
+  path 26.1 p39 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 -23.03999900817871 7.679999828338623
+  path 27.1 p42 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 -34.55999755859375 7.679999828338623
+  path 28.1 p45 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 -46.07999801635742 7.679999828338623
+  path 29.1 p48 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 -57.599998474121094 7.679999828338623
+  path 30.1 p51 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 -69.1199951171875 7.679999828338623
+  path 31.1 p54 fill #000000ff stroke #ef4444ff w 4 cap 0 join 0 miter 4 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 -80.63999938964844 7.679999828338623
+  path 35.1 p57 fill gradient g2 opacity 255 trim 0 1 offset 0 m 4.800000190734863 0 0 4.800000190734863 -4.800000190734863 -4.800000190734863
+  clip 13.1 p4 m 0.9599999785423279 0 0 0.9599999785423279 103.68000030517578 7.679999828338623
+  clip 33.1 p55 m 1 0 0 1 0 0
+ok two gradients uploaded once each
+ok two clip paths
+checksum mount 2210712671
+-- ring: G rotate(-90) moves the circle's start (3 o'clock) to the top; strokeEnd 0.25 draws the first quarter
+top 3b82f6ff right 3b82f6ff left e5e7ebff
+ok the arc starts at the top and runs clockwise to 3 o'clock
+ok the rest of the ring is the gray track (class stroke-gray-200, inherited strokeWidth)
+ok fill none is inherited from <Svg>
+-- chart: the area under the curve has an objectBoundingBox gradient (orange at the top, blue at the bottom)
+upper ed7222ff lower 2963e7ff
+ok upper is orange-ish, lower is blue-ish
+ok the polyline is drawn over the area
+-- hatching: <G clipPath> cuts the lines to a circle
+drawn outside the circle 0, inside 281
+ok nothing outside the clip, lines inside
+ok a point on a line but outside the clip does not hit the group
+-- tab bar: View clipPath cuts a notch; the notch takes no clicks
+notch ffffffff body 10b981ff
+ok the notch is cut, the body is emerald
+-- hit testing: a shape is hit on its stroke, not in its unfilled middle
+on the arc arc, middle other
+ok stroke hits, unfilled middle does not
+clicks tab,arc
+ok one click on the tab body, one on the arc
+-- radial gradient: white center, violet edge
+center faf8feff edge 874befff
+ok center lighter than the edge
+-- trim bound to a MotionValue on a shape: animated on the compositor, no commands for the arc
+arc commands 0,0,0,0,0
+ok no arc commands while the compositor animates the trim
+ok the full ring is drawn at the end
+checksum full ring 3292748715
+-- swap the area gradient: the new one is uploaded, the old one released
+  upload-gradient g3 linear bbox pad (0 0 1 0 0 0) stops 0:#16a34aff 1:#16a34a00
+  path 10.1 p2 fill gradient g3 opacity 255 trim 0 1 offset 0 m 0.9599999785423279 0 0 0.9599999785423279 0 -19.19999885559082
+  release-gradient g1
+ok one upload and one release
+ok the area is green now
+checksum end 1955734401
+done

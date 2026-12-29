@@ -1,0 +1,57 @@
+{
+  "name": "@lapisui/kit",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "peerDependencies": {
+    "lapisui": "workspace:*"
+  },
+  "dependencies": {
+    "@lapisui/primitives": "workspace:*"
+  },
+  "devDependencies": {
+    "@lapisui/compiler": "workspace:*"
+  },
+  "exports": {
+    ".": {
+      "lith": "./src/index.ts",
+      "typelith": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./theme": {
+      "lith": "./theme.ts",
+      "typelith": "./theme.ts",
+      "types": "./dist/theme.d.ts",
+      "default": "./dist/theme.js"
+    },
+    "./carousel": {
+      "lith": "./src/carousel.tsx",
+      "typelith": "./src/carousel.tsx",
+      "types": "./dist/src/carousel.d.ts",
+      "default": "./dist/src/carousel.js"
+    },
+    "./mask": {
+      "lith": "./src/mask.tsx",
+      "typelith": "./src/mask.tsx",
+      "types": "./dist/src/mask.d.ts",
+      "default": "./dist/src/mask.js"
+    },
+    "./qr": {
+      "lith": "./src/qr.tsx",
+      "typelith": "./src/qr.tsx",
+      "types": "./dist/src/qr.d.ts",
+      "default": "./dist/src/qr.js"
+    },
+    "./recipes.json": "./recipes.json"
+  },
+  "scripts": {
+    "build": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.json && node build.mjs && node ../../tools/build/package-outputs.mjs --stamp lapis-kit",
+    "test": "node --test --test-concurrency=4 test/*.test.mjs",
+    "golden": "node --test test/golden.test.mjs",
+    "golden:record": "node test/golden.mjs --record",
+    "browser": "node test/web/overlays.mjs"
+  }
+}

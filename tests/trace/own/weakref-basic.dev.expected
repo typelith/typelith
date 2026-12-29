@@ -1,0 +1,32 @@
+true a true
+WeakRef {} [object WeakRef] object true
+true true true a
+3 42 v 1
+fresh true
+dropped
+number TypeError value does not match its declared type
+string TypeError value does not match its declared type
+null TypeError value does not match its declared type
+undefined TypeError value does not match its declared type
+boolean TypeError value does not match its declared type
+label a true
+FinalizationRegistry {} [object FinalizationRegistry] true
+undefined undefined undefined
+true false false false
+true false
+held === target TypeError FinalizationRegistry.prototype.register: target and holdings must not be same
+held === token undefined
+true
+target number TypeError value does not match its declared type
+target string TypeError value does not match its declared type
+token number TypeError value does not match its declared type
+token string TypeError value does not match its declared type
+token null TypeError value does not match its declared type
+token undefined undefined
+unregister number TypeError value does not match its declared type
+unregister undefined TypeError value does not match its declared type
+cleanup not callable true
+true
+after microtasks: async fresh dropped
+true true true true true
+cleaned 0

@@ -1,0 +1,18 @@
+en German|American English|Traditional Chinese|Canadian French|Brazilian Portuguese|Japanese | United States|Germany|Japan|Latin America|China | Latin|Cyrillic|Simplified|Arabic
+de Deutsch|Englisch (Vereinigte Staaten)|Chinesisch (traditionell)|Französisch (Kanada)|Portugiesisch (Brasilien)|Japanisch | Vereinigte Staaten|Deutschland|Japan|Lateinamerika|China | Lateinisch|Kyrillisch|Vereinfacht|Arabisch
+fr allemand|anglais américain|chinois traditionnel|français canadien|portugais brésilien|japonais | États-Unis|Allemagne|Japon|Amérique latine|Chine | latin|cyrillique|simplifié|arabe
+ja ドイツ語|アメリカ英語|繁体中国語|フランス語 (カナダ)|ポルトガル語 (ブラジル)|日本語 | アメリカ合衆国|ドイツ|日本|ラテンアメリカ|中国 | ラテン文字|キリル文字|簡体字|アラビア文字
+zh-Hans 德语|美国英语|繁体中文|加拿大法语|巴西葡萄牙语|日语 | 美国|德国|日本|拉丁美洲|中国 | 拉丁文|西里尔文|简体|阿拉伯文
+US UK English (United States)
+Unknown Region Outlying Oceania Outlying Oceania
+{"locale":"de","style":"long","type":"language","fallback":"code","languageDisplay":"dialect"} de-AT,ko-KR
+TypeError invalid_argument
+RangeError invalid_argument
+RangeError invalid_argument
+grapheme 0:"H" 1:"e" 2:"l" 3:"l" 4:"o" 5:"," 6:" " 7:"w" 8:"o" 9:"r" 10:"l" 11:"d" 12:"!" 13:" " 14:"H" 15:"o" 16:"w" 17:" " 18:"a" 19:"r" 20:"e" 21:" " 22:"y" 23:"o" 24:"u" 25:"?" 26:" " 27:"👨‍👩‍👧" 35:" " 36:"é" 38:" " 39:"o" 40:"k" 41:"."
+word 0:"Hello"w 5:","- 6:" "- 7:"world"w 12:"!"- 13:" "- 14:"How"w 17:" "- 18:"are"w 21:" "- 22:"you"w 25:"?"- 26:" "- 27:"👨‍👩‍👧"- 35:" "- 36:"é"w 38:" "- 39:"ok"w 41:"."-
+sentence 0:"Hello, world! " 14:"How are you? " 27:"👨‍👩‍👧 é ok."
+4 quick true The quick fox true true
+Größe|12,5|m
+2 {"locale":"fr","granularity":"sentence"} fr-CA
+true false true true true true

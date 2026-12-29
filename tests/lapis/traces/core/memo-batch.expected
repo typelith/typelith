@@ -1,0 +1,66 @@
+compute label
+compute parity
+compute sum
+compute both
+effect label=odd! both=103
+log=0 (untracked a=1)
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui createElement 16777220 Text
+ui createElement 16777221 Marker
+ui insert 16777220 16777221 0
+ui createText 16777222 "odd!"
+ui insert 16777220 16777222 16777221
+ui insert 16777219 16777220 0
+ui createElement 16777223 Text
+ui createElement 16777224 Marker
+ui insert 16777223 16777224 0
+ui createText 16777225 "103"
+ui insert 16777223 16777225 16777224
+ui insert 16777219 16777223 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+-- a=3 (parity unchanged: label is not recomputed)
+compute sum
+compute parity
+compute both
+effect cleanup
+effect label=odd! both=109
+ui setText 16777225 "109"
+-- a=4
+compute sum
+compute parity
+compute label
+effect cleanup
+compute both
+effect label=even! both=112
+ui setText 16777222 "even!"
+ui setText 16777225 "112"
+-- batch
+compute sum
+in batch, sum=26
+compute parity
+compute both
+effect cleanup
+effect label=even! both=118
+log=1 (untracked a=6)
+ui setText 16777225 "118"
+-- same value
+root effect b=20
+compute sum
+compute parity
+compute label
+effect cleanup
+effect label=odd! both=118
+log=2 (untracked a=6)
+root effect b=21
+ui setText 16777222 "odd!"
+compute sum
+compute parity
+compute label
+effect cleanup
+effect label=even! both=118
+log=3 (untracked a=6)
+ui setText 16777222 "even!"
+end

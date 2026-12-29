@@ -1,0 +1,92 @@
+# Programs of tests/trace that the frontend must reject, with the code.
+# Format: <program> <code> <approved|pending>. pending = awaiting review.
+# Approved entries must be rejected with that code. A rejection with a guarded code that is not listed is a regression (tools/corpus/check-corpus.mjs, tools/corpus-run.mjs).
+# guarded: TSS0005 TSS1001 TSS1019 TSS1043 TSS1044 TSS1057 TSS1065 TSS1066 TSS1082 TSS8001
+
+## Receivers: borrowing a method for a foreign shape, and calling one without its receiver (TSS1019, TSS1057)
+own/array-string-method-values TSS1019 approved
+own/array-string-method-values TSS1057 approved
+own/buffer-view-coercion-this-probe TSS1019 approved
+own/buffer-view-this-probe TSS1019 approved
+own/closure-tfa-direct TSS1019 approved
+own/dataview-float32-this-probe TSS1019 approved
+own/dataview-float64-this-probe TSS1019 approved
+own/dataview-int32-this-probe TSS1019 approved
+own/dev-array-method-value-receiver TSS1019 approved
+own/intersection-receivers-this-probe TSS1057 approved
+own/method-value-singleton TSS1019 approved
+own/method-value-singleton TSS1057 approved
+own/method-values-js TSS1019 approved
+own/method-values-js TSS1057 approved
+own/spread-receiver-call TSS1019 approved
+own/typedarray-callbacks-this-probe TSS1019 approved
+own/typedarray-copywithin-this-probe TSS1019 approved
+own/typedarray-fill-this-probe TSS1019 approved
+own/typedarray-filter-this-probe TSS1019 approved
+own/typedarray-find-this-probe TSS1019 approved
+own/typedarray-iter-this-probe TSS1019 approved
+own/typedarray-map-this-probe TSS1019 approved
+own/typedarray-reduce-this-probe TSS1057 approved
+own/typedarray-reverse-this-probe TSS1019 approved
+own/typedarray-search-this-probe TSS1019 approved
+own/typedarray-set-this-probe TSS1019 approved
+own/typedarray-shared-this-probe TSS1019 approved
+own/typedarray-slice-this-probe TSS1019 approved
+own/typedarray-sort-this-probe TSS1019 approved
+own/typedarray-to-reversed-this-probe TSS1019 approved
+own/typedarray-to-sorted-this-probe TSS1019 approved
+own/typedarray-tostring-this-probe TSS1019 approved
+own/typedarray-with-this-probe TSS1019 approved
+soundness/h17_method_value_this TSS1057 approved
+soundness/x09b_method_strip_nocatch TSS1019 approved
+wasmnizer/rest_param_interface TSS1057 approved
+wasmnizer/this_in_method TSS1019 approved
+
+## An exported `let`
+own/dev-dynamic-import-export-let-probe TSS1043 approved
+
+# Raw checker diagnostics.
+own/generic-keyof-access-reject-probe TSS8001 approved
+own/getter-call-order-reject-probe TS2423 approved
+own/getter-call-order-reject-probe TS2426 approved
+own/typedarray-b1-reject-probe TS7015 approved
+own/typedarray-copy-ctor-reject-probe TS2423 approved
+own/typedarray-from-of-reject-probe TS2416 approved
+own/typedarray-from-of-reject-probe TS2423 approved
+own/typedarray-iterable-ctor-reject-probe TS2416 approved
+own/typedarray-iterable-ctor-reject-probe TS2423 approved
+own/typedarray-tostring-override-reject-probe TS2416 approved
+own/typedarray-tostring-override-reject-probe TS2423 approved
+own/unit-migrations/get-prototype-order-reject-probe TS2416 approved
+own/unit-migrations/get-prototype-order-reject-probe TS2423 approved
+own/unit-migrations/get-prototype-order-reject-probe TS2426 approved
+own/unit-migrations/get-prototype-order-reject-probe TS4114 approved
+own/unit-migrations/typedarray-index-reject-probe TS7015 approved
+
+# The project does not list lith.ffi (TSS0005).
+own/lith-ffi-addon TSS0005 approved
+own/lith-ffi-libc TSS0005 approved
+own/lith-ffi-spoof TSS0005 approved
+
+# Array subclass (TSS1065) and spreading intersection/alias method signatures (TSS1057).
+own/fuzz-array-subclass TSS1065 approved
+own/fuzz-spread-this-method TSS1057 approved
+own/typedarray-base64-reject-probe TS2339 approved
+
+# Other rejections by the subset and by the checker
+own/closure-untyped-let-callback TSS1001 approved
+own/dictionary-destructure TSS8001 approved
+own/generic-class-union-receiver TSS8001 approved
+own/intersection-receivers TSS1082 approved
+own/r1-intersection TSS1082 approved
+own/record-dictionary TSS8001 approved
+own/typedarray-join TS2416 approved
+own/typedarray-join TS2423 approved
+own/typedarray-tostring TS2416 approved
+own/typedarray-tostring TS2423 approved
+soundness/x24_iter_any TS2322 approved
+soundness/x25_function_type TSS1001 approved
+soundness/x25b_function_type_num TSS1001 approved
+
+# getRandomValues accepts integer views only at the typed call site.
+own/web-crypto-random/float32 TSS1024 approved

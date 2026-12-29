@@ -1,0 +1,11 @@
+# Esc cancels the composition: restores the text and selection from before it (including selected content the composition replaced)
+insertText "hello" repl(nil)
+select 1 4
+setMarkedText "x" sel(1,0) repl(nil)
+expect text="hxo" marked=1,2
+key Escape
+expect text="hello" sel=1,4 marked=nil
+# Cmd+Z while composing: cancels the composition, does not pop the undo stack
+setMarkedText "y" sel(1,0) repl(nil)
+key z meta
+expect text="hello" marked=nil undo=true,false

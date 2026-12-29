@@ -1,0 +1,50 @@
+mount: 8 gesture bindings
+-- touch, vertical: the list scrolls, the row does not move
+press list 0 row1 0 row2 0 row3 0 commands 0
+scroll 1 list 10 row1 0 row2 0 row3 0 commands 0
+scroll 2 list 20 row1 0 row2 0 row3 0 commands 0
+scroll 3 list 30 row1 0 row2 0 row3 0 commands 0
+scroll 4 list 40 row1 0 row2 0 row3 0 commands 0
+ok the list scrolled with the finger, rows stayed
+ok released after holding still: no inertia
+-- touch, horizontal on item 2: the row follows, the list does not scroll
+press list 40 row1 0 row2 0 row3 0 commands 0
+swipe 1 list 40 row1 0 row2 -20 row3 0 commands 0
+swipe 2 list 40 row1 0 row2 -40 row3 0 commands 0
+swipe 3 list 40 row1 0 row2 -60 row3 0 commands 0
+swipe 4 list 40 row1 0 row2 -80 row3 0 commands 0
+swipe 5 list 40 row1 0 row2 -100 row3 0 commands 0
+ok row 2 follows the finger, the list stays
+snap 0 list 40 row1 0 row2 -99.17 row3 0 commands 0
+snap 1 list 40 row1 0 row2 -97.3 row3 0 commands 0
+snap 2 list 40 row1 0 row2 -95.01 row3 0 commands 0
+snap 9 list 40 row1 0 row2 -83.42 row3 0 commands 0
+snap 19 list 40 row1 0 row2 -80.25 row3 0 commands 0
+snap 29 list 40 row1 0 row2 -80.01 row3 0 commands 0
+snap 39 list 40 row1 0 row2 -80 row3 0 commands 0
+ok released slowly: snapped to -80 (delete revealed)
+-- mouse fling left on item 3: deleted at the end of the drag
+press list 40 row1 0 row2 -80 row3 0 commands 0
+fling 1 list 40 row1 0 row2 -80 row3 -100 commands 0
+fling 2 list 40 row1 0 row2 -80 row3 -200 commands 0
+fling 3 list 40 row1 0 row2 -80 row3 -252 commands 0
+ok past the left constraint the row follows by dragElastic 0.2
+ok no UI-thread commands while dragging and snapping
+end 0 list 40 row1 0 row2 -80 row3 -316.9 commands 0
+end 1 list 40 row1 0 row2 -80 row3 -340.09 commands 1
+  value-animate v9.1 to -260 curve 100ms (0.41999998688697815 0 1 1)
+end 2 list 40 row1 0 row2 -80 row3 -342.1 commands 0
+end 3 list 40 row1 0 row2 -80 row3 -329.52 commands 0
+end 4 list 40 row1 0 row2 -80 row3 -308.46 commands 0
+end 5 list 40 row1 0 row2 -80 row3 -284.78 commands 0
+end 6 list 40 row1 0 row2 -80 row3 -264.11 commands 0
+end 7 list 40 row1 0 row2 -80 row3 -260 commands 0
+ok item 3 removed after its exit
+-- mouse, vertical: nothing (scroll containers are not mouse drag candidates)
+mouse 1 list 40 row1 0 row2 -80 row3 NaN commands 0
+mouse 2 list 40 row1 0 row2 -80 row3 NaN commands 0
+mouse 3 list 40 row1 0 row2 -80 row3 NaN commands 0
+up list 40 row1 0 row2 -80 row3 NaN commands 0
+ok nothing moved and no commands
+log row 2 end offset -99 velocity 0 | row 3 end offset -317 velocity -6200 | remove 3
+checksum 2090399036

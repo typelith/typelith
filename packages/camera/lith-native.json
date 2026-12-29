@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/android-scanner.gen.ts": {
+      "platform": "android",
+      "module": "camera_scanner_android",
+      "requires": {
+        "jvmClasses": [
+          "lith/lapis/LapisScanner"
+        ]
+      }
+    },
+    "src/gen/android.gen.ts": {
+      "platform": "android",
+      "module": "camera_android",
+      "requires": {
+        "jvmClasses": [
+          "android/content/Context",
+          "lith/lapis/LapisCamera",
+          "lith/lapis/LapisContext",
+          "lith/lapis/LapisFrames",
+          "lith/lapis/LapisHost"
+        ],
+        "permissions": [
+          "android.permission.CAMERA"
+        ]
+      }
+    },
+    "src/gen/linux.gen.ts": {
+      "platform": "linux",
+      "module": "camera",
+      "requires": {
+        "dbusInterfaces": [
+          "org.freedesktop.portal.Camera",
+          "org.freedesktop.portal.Request"
+        ]
+      }
+    }
+  }
+}

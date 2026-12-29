@@ -1,0 +1,38 @@
+{
+  "name": "@lapisui/media-library",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./manage": "./src/manage.ts"
+  },
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@lapisui/core-types": "workspace:*",
+    "@typelith/android": "workspace:*"
+  },
+  "imports": {
+    "#host": {
+      "lith-ios": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/unimplemented.ts",
+      "lith-darwin": "./src/host/unimplemented.ts",
+      "lith-android": "./src/host/android.ts",
+      "lith-windows": "./src/host/unimplemented.ts",
+      "lith-linux": "./src/host/unimplemented.ts",
+      "browser": "./src/host/unsupported.ts",
+      "default": "./src/host/unsupported.ts"
+    },
+    "#host/manage": {
+      "lith-ios": "./src/host/manage/unimplemented.ts",
+      "lith-macos": "./src/host/manage/unimplemented.ts",
+      "lith-darwin": "./src/host/manage/unimplemented.ts",
+      "lith-android": "./src/host/manage/android.ts",
+      "lith-windows": "./src/host/manage/unimplemented.ts",
+      "lith-linux": "./src/host/manage/unsupported.ts",
+      "browser": "./src/host/manage/unsupported.ts",
+      "default": "./src/host/manage/unsupported.ts"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "eval": "eval('1 + 1');",
+  "with": "with ({ x: 1 }) {}",
+  "Proxy": "const p = new Proxy({ x: 1 }, {});",
+  "arguments": "function f(): number { return arguments.length; }",
+  "defineProperty": "Object.defineProperty({}, 'a', { value: 1 });",
+  "dynamic-this": "function f(): unknown { return this; }",
+  "array-hole": "const a = [1, , 3];"
+}

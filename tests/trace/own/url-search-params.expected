@@ -1,0 +1,42 @@
+a=1&b=2&a=3&c=&=x&d=+%2B+y&e=%E4%B8%AD&f=%25zz 8
+1 1,3  x  + y 中 %zz null
+true true false false
+a=only&=x&d=+%2B+y&e=%E4%B8%AD&f=%25zz&b=x+y%26z%3Dw
+=x&a=only&b=x+y%26z%3Dw&d=+%2B+y&e=%E4%B8%AD&f=%25zz
+entry  x
+entry a only
+entry b x y&z=w
+entry d  + y
+entry e 中
+entry f %zz
+each  x
+each a only
+each b x y&z=w
+each d  + y
+each e 中
+each f %zz
+,a,b,d,e,f x,only,x y&z=w, + y,中,%zz
+email=a%2Bb%40c.d&q=%E4%B8%AD+%E6%96%87&s=%7E%21%27%28%29*-._
+x=1&x=2
+k=v
+ 0
+https://example.com/path?x=1&to=a+b%2Fc&redirect_uri=https%3A%2F%2Fx.y%2Fcb%3Fz%3D1#h ?x=1&to=a+b%2Fc&redirect_uri=https%3A%2F%2Fx.y%2Fcb%3Fz%3D1
+https://example.com/path#h ""
+1 2 true
+https://example.com/path#h 0
+https://user:pw@host:8080/p/q?s#f
+https://user:pw@host:8080/p/q?s#f
+https://user:pw@host/p/q?s#f ""
+https://user:pw@host/p/q?s#f
+https://user:pw@other.example:81/p/q?s#f
+https://user:pw@third:81/p/q?s#f
+https://a%20b:p%40ss%3A@third:81/p/q?s#f
+https://a%20b:p%40ss%3A@third:81/z?s#f
+https://a%20b:p%40ss%3A@third:81/z?s#frag%20ment
+https://a%20b:p%40ss%3A@third:81/z?a=1%202
+http://reset/ 0
+href true
+mailto:x@y
+file://server/a/b
+file:///a/b
+https://a/p?k=v#x k=v

@@ -1,0 +1,36 @@
+u8 4:1,2,44,255 i8 4:1,2,44,-1
+u8 0: i8 6:0,0,127,-128,0,0
+u8 4:1,255,0,3 i8 0: i8 3:-1,-128,127
+true true false
+u8 3:10,21,32
+i8 2:110,121
+u8 3:97,99,101
+u8 4:0,1,4,9
+i8 3:0,5,-2
+u8 3:5,6,1
+u8 2:12,34
+i8 3:-1,-2,-3
+u8 3:7,8,9
+u8 3:255,128,5 i8 3:-1,-128,5
+u8 3:0,2,4 open; next 0; next 1; next 2; next 3; map 0 0; map 1 1; map 2 2
+map error true open; next 0; next 1; next 2; next 3
+u8 3:1,3,5
+u8 3:1,2,3 u8 3:1,2,99
+i8 3:1,3,52
+map 1
+valueOf 3
+map 2
+valueOf 6
+u8 2:3,6
+valueOf 1
+valueOf -2
+i8 2:1,-2
+mapfn TypeError
+mapfn TypeError
+mapfn TypeError
+mapfn TypeError
+null TypeError
+undefined TypeError
+length RangeError
+convert true
+of convert true

@@ -1,0 +1,26 @@
+// Consolidated dynamic-this & receiver-binding probes (25 isolated sub-modules).
+import "./own__arr-es2023.js";
+import "./own__layout-basic.js";
+import "./own__dev-reflect-annot.js";
+import "./own__dispatch-cha-guarded.js";
+import "./own__event-target.js";
+import "./own__fn-name-length-shape-read.js";
+import "./own__fn-properties.js";
+import "./own__invoke-megamorphic.js";
+import "./own__json-tojson-replacer-reviver.js";
+import "./own__map-set-es2025.js";
+import "./own__member-closure.js";
+import "./own__number-primitive-order.js";
+import "./own__reflect-annot.js";
+import "./own__reflect.js";
+import "./own__reflect-trampoline.js";
+import "./own__ret-nan-sentinel.js";
+import "./own__textdecoder-webidl.js";
+import "./own__textencoder.js";
+import "./own__typedarray-from-of.js";
+import "./own__typedarray-join.js";
+import "./own__unit-migrations__reachable-arity.js";
+import "./value-types__call-abi.js";
+import "./value-types__generic-key.js";
+import "./value-types__method-direct.js";
+import "./own__promise-try-argv.js";

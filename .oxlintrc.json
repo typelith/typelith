@@ -1,0 +1,81 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "oxc"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "off",
+    "style": "off",
+    "pedantic": "off",
+    "perf": "off",
+    "restriction": "off"
+  },
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/out/**",
+    "**/build/**",
+    "**/target/**",
+    "**/.lake/**",
+    "tests/trace/**",
+    "tests/ext/**",
+    "tests/wpt/**",
+    "packages/compiler/test/fixtures/**"
+  ],
+  "rules": {
+    "no-unused-vars": "off",
+    "no-unused-private-class-members": "off",
+    "no-unused-expressions": "off",
+    "no-control-regex": "off",
+    "no-useless-escape": "off",
+    "no-useless-catch": "off",
+    "no-unsafe-finally": "off",
+    "no-shadow-restricted-names": "off",
+    "no-constant-condition": "off",
+    "no-constant-binary-expression": "warn",
+    "no-sparse-arrays": "off",
+    "no-loss-of-precision": "off",
+    "no-dupe-else-if": "off",
+    "no-self-compare": "off",
+    "eqeqeq": "off",
+    "typescript/triple-slash-reference": "off",
+    "typescript/no-duplicate-enum-values": "off",
+    "typescript/no-this-alias": "off",
+    "oxc/erasing-op": "off",
+    "oxc/only-used-in-recursion": "warn"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.mjs"],
+      "env": { "node": true, "browser": true, "es2024": true },
+      "rules": { "no-undef": "error" }
+    },
+    {
+      "files": [
+        "packages/compiler/src/**/*.ts",
+        "packages/host-node/src/**/*.{ts,mjs}",
+        "packages/host-native/src/**/*.ts",
+        "packages/llvm/src/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": ["lapisui", "lapisui/*", "@lapisui/*"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/compiler/src/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": ["lith:ffi", "lith:internal:jit", "node:ffi", "#ffi"],
+            "patterns": ["lapisui", "lapisui/*", "@lapisui/*", "**/packages/llvm/src/host/**"]
+          }
+        ]
+      }
+    }
+  ]
+}

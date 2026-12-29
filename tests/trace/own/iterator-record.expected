@@ -1,0 +1,84 @@
+next get 1
+next call 0 undefined
+done false
+value false
+for 7
+next call 0 undefined
+done true
+next get 1
+next call 0 undefined
+done false
+value false
+next call 0 undefined
+done true
+from 7
+next get 1
+next call 0 undefined
+done false
+value false
+next call 0 undefined
+done true
+destructure 7 undefined
+next get 1
+next call 1 undefined
+done false
+yield {"complete":false}
+next call 1 9
+done true
+value true
+complete {"value":42,"done":true}
+after {"done":true}
+initial 1
+get throw
+call throw 1 8
+done true
+value true
+throw result {"value":42,"done":true}
+throw after {"done":true}
+initial 1
+get return
+call return 1 9
+done true
+value true
+return result {"value":42,"done":true}
+return after {"done":true}
+initial 1
+get throw
+throw error TypeError
+throw after {"done":true}
+initial 1
+get return
+return error TypeError
+return after {"done":true}
+initial 1
+get throw
+throw error getter
+throw after {"done":true}
+initial 1
+get return
+return error getter
+return after {"done":true}
+initial 1
+get throw
+get return
+throw error TypeError
+throw after {"done":true}
+initial 1
+get return
+return result {"value":9,"done":true}
+return after {"done":true}
+initial 1
+get throw
+call throw 1 8
+throw error TypeError
+throw after {"done":true}
+initial 1
+get return
+call return 1 9
+return error TypeError
+return after {"done":true}
+empty next get
+empty close
+receiver 0
+bound 13
+receiver 1

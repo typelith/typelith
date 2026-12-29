@@ -1,0 +1,10 @@
+wrong type threw TypeError
+missing as number threw TypeError
+apply wrong result threw TypeError
+set bad type threw TypeError
+set new key on class threw TypeError
+set new key on literal true
+set getter-only false
+computed get g threw TypeError
+computed get x 1
+computed set threw TypeError

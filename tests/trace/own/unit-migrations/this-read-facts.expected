@@ -1,0 +1,25 @@
+read 1
+call 3
+caught read 1
+virtual 1
+virtual 2
+events first first getfn arg raw noncallable boom caught first derived 
+null 
+undefined 
+null 
+undefined 
+null 
+undefined 
+null 
+undefined 
+null 
+undefined 
+null 
+undefined 
+null 
+undefined 
+null 
+undefined 
+other null first other 
+lifted null first 
+arrow 1 first 

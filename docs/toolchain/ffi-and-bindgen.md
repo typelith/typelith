@@ -1,0 +1,134 @@
+# FFI and bindgen
+
+This document describes the three ways a program reaches native code: `lith:ffi` for C libraries, Node-API addons, and native modules in Rust with `lith bindgen` for platform APIs. It is for people who bind native code.
+
+| Way | Use for | Checked at compile time |
+| --- | --- | --- |
+| `lith:ffi` with a definitions table | An existing C library | Signature shape only |
+| `lith:ffi` with a Node-API addon | An existing `.node` file | The export types you write |
+| Native module (Rust) | New capabilities with safe code | Declarations generated from Rust |
+| `lith bindgen` | Platform SDKs (Swift, Android, WinRT, D-Bus, C headers) | Generated from the SDK's metadata |
+
+`lith:ffi` needs the `lith.ffi` library: add it to `compilerOptions.lib`. A dependency package can instead declare `"lith": { "ffi": true }` in its `package.json`, and its users need no setting. The project's own files always need the `lib` entry.
+
+## `lith:ffi`: C functions
+
+The API follows `node:ffi`.
+
+```ts
+import { dlopen, toString } from "lith:ffi";
+
+const { lib, functions } = dlopen("libc.so.6", { strdup: { arguments: ["string"], return: "pointer" } });
+const copy = functions.strdup("hello");
+```
+
+**The definitions table must be a compile-time constant** (an object literal or an `as const` table). The compiler turns each function into a direct C call with that exact prototype. There is no libffi, no run-time signature interpretation and no executable memory. A table known only at run time is `LITH-FFI-001`.
+
+| Type | JavaScript value |
+| --- | --- |
+| `int8` to `uint32`, `bool`, `char`, `float`, `double` | `number` |
+| `int64`, `uint64` | `bigint`; arguments also take safe integers |
+| `pointer`, `buffer`, `arraybuffer`, `string` as argument | `bigint` address, typed array, `DataView`, `ArrayBuffer`, or a string (NUL-terminated UTF-8 for the call) |
+| pointer-class result | `bigint` address; `0n` is null |
+| `{ struct: [...] }` | tuple of the fields, by value |
+| `{ vector: [...] }` | short vector inside a struct |
+| `{ callback: ... }` | an `FfiCallback` or an address |
+
+A buffer passed to a call is kept alive and cannot be detached or moved until the call returns. Wrong argument values throw the same `TypeError`s as `node:ffi`.
+
+Beyond `node:ffi`:
+
+- `fixedArgs` marks a variadic C function such as `printf`.
+- `fromPointer(pointer, definition)` calls a C function pointer, such as a vtable slot.
+- `dlopen(path, definitions, { global: true })` loads with `RTLD_GLOBAL`.
+- `new FfiCallback(definition, fn)` creates a C function pointer for a TypeScript function.
+
+Rules for callbacks:
+
+- Each callback signature has 16 slots per process. A closed slot is not reused.
+- An exception thrown by a callback is rethrown after the C function returns. It does not unwind through C frames.
+- A callback belongs to the thread that created it. Calling a closed one, or one of another thread, outside a `lith:ffi` call aborts the process.
+- Closing a library during one of its own calls unloads it after the outermost call returns.
+
+`toString(pointer)` reads a NUL-terminated string. `toBuffer(pointer, length)` copies; `toBuffer(pointer, length, false)` is a live view of foreign memory.
+
+The compiler cannot check that a signature matches the library. See [unsafe boundary](../architecture/runtime.md#the-unsafe-boundary) for what the program guarantees.
+
+## `lith:ffi`: Node-API addons
+
+```ts
+import { dlopen } from "lith:ffi";
+
+interface Addon { xxh32(input: string | Uint8Array, seed?: number): number }
+const addon = dlopen<Addon>("./node_modules/@node-rs/xxhash-linux-x64-gnu/xxhash.linux-x64-gnu.node");
+console.log(addon.xxh32("hello"));
+```
+
+`dlopen<T>(path)` needs a concrete type argument; otherwise the compiler reports `LITH-FFI-002`. The program writes the addon's export interface. Only programs that do this carry the Node-API layer.
+
+- Node-API versions 1 to 10 load.
+- Only the native `.node` file is used. An npm package's JavaScript wrapper cannot be imported, because Typelith compiles TypeScript only (`TSS1089`). Write the parts you need of the wrapper in TypeScript.
+- The path is resolved against the working directory at run time. A dependency cannot locate a `.node` file relative to itself.
+- Supported in types: scalars, unions such as `string | null`, arrays, objects, functions, construct signatures, `Promise`, `Uint8Array` (also for `Buffer`) and `Error`. `unknown`, `{}`, index signatures and other classes are rejected.
+- Arrays are copied across the boundary. An addon that appends to an array you passed does not change yours.
+- There are no symbols and `napi_create_typedarray` creates `Uint8Array` only, so some addons do not load or work.
+
+## Native modules in Rust
+
+A capability crate declares a module and exports safe Rust:
+
+```rust
+lith::native_module!(name = "db_sqlite", owner = "@typelith/db");
+
+#[lith::class]
+pub struct Database { /* ... */ }
+
+#[lith::export]
+pub fn sqlite_detail(/* ... */) -> lith::Result<Detail> { /* ... */ }
+
+lith::manifest!(r#"{"k":"link","os":"macos","lib":"sqlite3"}"#);
+```
+
+- The macros write rows into a manifest section of the compiled archive: entries, classes, records and link requirements.
+- The compiler reads these rows and generates the TypeScript declarations of `lith:native:<name>`. There is no hand-written binding file.
+- Only the `owner` package may import the module (`TSS1038` otherwise).
+- A module that is imported selects the runtime shard that holds it. See [native toolchain](native-toolchain.md).
+- A capability crate uses the `lith` crate and can forbid `unsafe` code; see [unsafe boundary](../architecture/runtime.md#the-unsafe-boundary).
+- The collector traces the direct fields of a `#[lith::class]`, not containers nested in a field or closure captures: a cycle through those leaks.
+
+A project's own crate is built with Cargo as a static library and passed with `--lib` or `"lith": { "lib" }`.
+
+A package can list per-module requirements in `lith-native.json` (version 1): `platform`, `kind` and `requires`, such as Android permissions, frameworks, import libraries or Swift sources. Requirements of the reached modules are written by `lith build --requirements <file>`.
+
+## `lith bindgen`
+
+`lith bindgen` projects native declarations into typed TypeScript and the native glue that goes with it.
+
+| Source | Command |
+| --- | --- |
+| C headers (through Clang's JSON AST) | `lith bindgen c <header> --library <lib> --platform <os>` |
+| Swift interfaces | `lith bindgen swift <interface> --platform ios\|macos` |
+| D-Bus introspection XML | `lith bindgen dbus <xml>` |
+| JVM class files, with Kotlin metadata | `lith bindgen android <jar\|aar\|class>` |
+| Windows metadata | `lith bindgen winmd <winmd>` |
+| A prepared declaration IR | `lith bindgen ir <json>` |
+
+All take `--roots <names>`: only the closure reachable from the roots is generated. Declarations that cannot be projected are listed one by one. `lith bindgen --help` documents every option, including `--members` to narrow large classes, `--implement` for delegates, `--weave` for abstract Android classes and `--package` for a package layout.
+
+Output:
+
+```text
+<out>/<platform>.gen.ts      typed API
+<out>/lith-native.json       native requirements by module
+<out>/runtime/               codec and transport, when not using @typelith/bindgen-runtime
+<native dir>/                Swift entries, JNI tables, D-Bus or WinRT tables, as the source needs
+```
+
+- The output is for checking in. Regenerate it when the SDK or the roots change.
+- Calls are encoded with a little-endian binary codec and go through a `Transport`. Large bytes travel beside the message without copying.
+- Generated code and the runtime files are MIT licensed. See [licences](licenses.md).
+- An output directory uses `@typelith/bindgen-runtime` when its package depends on it, else it gets its own copy; `--shared-runtime` and `--vendor-runtime` force either.
+
+`packages/bindgen-runtime` holds the codec and transport. `crates/lith-bindgen-conformance` checks that both sides agree.
+
+Platform differences and what each generator covers are in [platforms](../platforms/overview.md) and [Apple platforms](../platforms/apple.md).

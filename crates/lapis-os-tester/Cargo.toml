@@ -1,0 +1,22 @@
+[package]
+name = "lapis-os-tester"
+description = "OS event injector helper for @lapisui/os-tester; injects on macOS only (zero production intrusion)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "lapis-os-tester"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+lapis-host = { path = "../lapis-host", default-features = false, features = ["lapis-platform", "os-tester"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,6 @@
+GlobalAlloc
+GlobalFree
+GMEM_ZEROINIT
+GetLastError
+lstrlenW
+GetModuleFileNameW

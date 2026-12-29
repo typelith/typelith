@@ -1,0 +1,56 @@
+union-lt-big true
+union-lt-num false
+union-gt-union false
+union-neg -5n
+union-neg-num -7
+union-not -6n
+union-inc 6n
+union-inc-num 8
+union-dec-pre 4n
+generic 18446744073709551619n
+gid 18446744073709551617n
+gbox 36893488147419103232n
+gbox-unk 18446744073709551616
+literal-type 6n
+big+str 18446744073709551616x
+str+big x18446744073709551616
+postfix-val 18446744073709551615/18446744073709551616
+field-inc 18446744073709551617n
+arr-inc 18446744073709551616,-1
+unk-cast-ok 18446744073709551617n
+typeof-narrow 36893488147419103232n
+typeof-narrow-union -18446744073709551617n
+opt 18446744073709551617n
+opt2 0n
+number-of-union 5
+isfinite true
+max 18446744073709551616n
+bigint-arr-sort-default 1,10,18446744073709551616,9
+join 1|-2
+obj-keys a
+obj-val 18446744073709551616n
+spread 2
+eq-mixed-union true
+eq-mixed-union2 true
+eq-mixed-union3 false
+switch-union big5
+ternary-heap 20000000000000000
+bool-heap t
+while 19
+asIntN-boxed -1n
+err-in-fn 7n
+finally 36893488147419103233n
+closure-mut 73786976294838206464n
+default-param 36893488147419103233n
+rest 36893488147419103233n
+tuple 18446744073709551617n
+destr 0n
+json-nested THROW TypeError Do not know how to serialize a BigInt
+json-replacer {"a":"2"}
+18446744073709551616n -1n [ 0n, 340282366920938463463374607431768211456n ] { k: -18446744073709551616n } Map(1) { 1n => 18446744073709551616n } Set(1) { 18446744073709551616n }
+console 
+structuredClone 55340232221128654848n
+clone-small 5n
+clone-heap 55340232221128654848n
+clone-nested 18446744073709551617n
+map-entry THROW TypeError Iterator value 1 is not an entry object

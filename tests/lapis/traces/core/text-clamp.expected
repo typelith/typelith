@@ -1,0 +1,173 @@
+-- mount
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 6.1
+  create 7.1
+  create 8.1
+  create 9.1
+  create 10.1
+  create 11.1
+  create 12.1
+  create 13.1
+  create 14.1
+  create 15.1
+  create 16.1
+  create 17.1
+  create 18.1
+  create 19.1
+  create 20.1
+  create 21.1
+  create 22.1
+  create 23.1
+  create 24.1
+  create 25.1
+  create 26.1
+  create 27.1
+  create 28.1
+  create 29.1
+  create 30.1
+  create 31.1
+  create 32.1
+  create 33.1
+  create 34.1
+  create 35.1
+  create 36.1
+  create 37.1
+  create 38.1
+  create 39.1
+  create 40.1
+  create 41.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 39.1 into 3.1 before end
+  insert 34.1 into 3.1 before 39.1
+  insert 31.1 into 3.1 before 34.1
+  insert 28.1 into 3.1 before 31.1
+  insert 25.1 into 3.1 before 28.1
+  insert 22.1 into 3.1 before 25.1
+  insert 19.1 into 3.1 before 22.1
+  insert 16.1 into 3.1 before 19.1
+  insert 13.1 into 3.1 before 16.1
+  insert 10.1 into 3.1 before 13.1
+  insert 7.1 into 3.1 before 10.1
+  insert 4.1 into 3.1 before 7.1
+  insert 5.1 into 4.1 before end
+  insert 6.1 into 5.1 before end
+  insert 8.1 into 7.1 before end
+  insert 9.1 into 8.1 before end
+  insert 11.1 into 10.1 before end
+  insert 12.1 into 11.1 before end
+  insert 14.1 into 13.1 before end
+  insert 15.1 into 14.1 before end
+  insert 17.1 into 16.1 before end
+  insert 18.1 into 17.1 before end
+  insert 20.1 into 19.1 before end
+  insert 21.1 into 20.1 before end
+  insert 23.1 into 22.1 before end
+  insert 24.1 into 23.1 before end
+  insert 26.1 into 25.1 before end
+  insert 27.1 into 26.1 before end
+  insert 29.1 into 28.1 before end
+  insert 30.1 into 29.1 before end
+  insert 32.1 into 31.1 before end
+  insert 33.1 into 32.1 before end
+  insert 35.1 into 34.1 before end
+  insert 38.1 into 35.1 before end
+  insert 37.1 into 35.1 before 38.1
+  insert 36.1 into 35.1 before 37.1
+  insert 40.1 into 39.1 before end
+  insert 41.1 into 40.1 before end
+  box 1.1 0 0 240 600 opacity 1
+  box 3.1 0 0 240 600 opacity 1
+  paint 3.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 8 8 80 72 opacity 1
+  box 5.1 0 0 80 72 opacity 1
+  box 6.1 0 0 80 72 opacity 1
+  glyphs 6.1 #000000ff 16 "aaa bbbccc dddeee" last-x 17.796875 baseline 17.546875
+  box 7.1 8 84 80 48 opacity 1
+  box 8.1 0 0 80 48 opacity 1 clip
+  box 9.1 0 0 80 48 opacity 1
+  glyphs 9.1 #000000ff 16 "aaa bbbccc ddd..." last-x 64.03125 baseline 17.546875
+  box 10.1 8 136 80 48 opacity 1
+  box 11.1 0 0 80 48 opacity 1 clip
+  box 12.1 0 0 80 48 opacity 1
+  glyphs 12.1 #000000ff 16 "aaa bbbccc" last-x 16 baseline 17.546875
+  box 13.1 8 188 160 24 opacity 1
+  box 14.1 0 0 160 24 opacity 1 clip
+  box 15.1 0 0 160 24 opacity 1
+  glyphs 15.1 #000000ff 16 "the quick brown fox..." last-x 146.7421875 baseline 17.546875
+  box 16.1 8 216 160 48 opacity 1
+  box 17.1 0 0 160 48 opacity 1 clip
+  box 18.1 0 0 160 48 opacity 1
+  glyphs 18.1 #000000ff 16 "onetwo..." last-x 33.7890625 baseline 17.546875
+  box 19.1 8 268 48 48 opacity 1
+  box 20.1 0 0 48 48 opacity 1 clip
+  box 21.1 0 0 48 48 opacity 1
+  glyphs 21.1 #000000ff 16 "□□□□□..." last-x 40.890625 baseline 17.546875
+  box 22.1 8 320 96 24 opacity 1
+  box 23.1 0 0 96 24 opacity 1 clip
+  box 24.1 0 0 96 24 opacity 1
+  glyphs 24.1 #000000ff 16 "aaa bbb cc..." last-x 89.36328125 baseline 17.546875
+  box 25.1 8 348 80 24 opacity 1 clip
+  box 26.1 0 0 80 24 opacity 1
+  box 27.1 0 0 80 24 opacity 1
+  glyphs 27.1 #000000ff 16 "aaa bbb..." last-x 66.7265625 baseline 17.546875
+  box 28.1 8 376 80 72 opacity 1 clip
+  box 29.1 0 0 80 72 opacity 1
+  box 30.1 0 0 80 72 opacity 1
+  glyphs 30.1 #000000ff 16 "aaa bbbccc dddeee" last-x 17.796875 baseline 17.546875
+  box 31.1 8 452 80 24 opacity 1
+  box 32.1 0 0 80 24 opacity 1
+  box 33.1 0 0 80 24 opacity 1
+  glyphs 33.1 #000000ff 16 "aaa bbb..." last-x 66.7265625 baseline 17.546875
+  box 34.1 8 480 80 24 opacity 1
+  box 35.1 0 0 80 24 opacity 1 clip
+  box 36.1 0 0 80 24 opacity 1
+  glyphs 36.1 #000000ff 16 "aaa " last-x 26.6953125 baseline 17.546875
+  box 37.1 0 0 80 24 opacity 1
+  glyphs 37.1 #000000ff 16 "bbb..." last-x 66.7265625 baseline 17.546875
+  box 38.1 0 0 80 24 opacity 1
+  glyphs 38.1 #000000ff 16 "" last-x 0 baseline 0
+  box 39.1 8 508 80 48 opacity 1
+  box 40.1 0 0 80 48 opacity 1 clip
+  box 41.1 0 0 80 48 opacity 1
+  glyphs 41.1 #000000ff 16 "aaa bbbccc ddd..." last-x 64.03125 baseline 17.546875
+checksum 3349715881
+free box 80x72 ["aaa bbb","ccc ddd","eee"]
+two box 80x48 ["aaa bbb","ccc ddd..."]
+fits box 80x48 ["aaa bbb","ccc"]
+one box 160x24 ["the quick brown fox..."]
+lines3 box 160x48 ["one","two..."]
+cjk box 48x48 ["???","??..."]
+centered box 96x24 ["aaa bbb cc..."]
+inherited box 80x24 ["aaa bbb..."]
+reset box 80x72 ["aaa bbb","ccc ddd","eee"]
+styled box 80x24 ["aaa bbb..."]
+toggled box 80x48 ["aaa bbb","ccc ddd..."]
+ok without a clamp the text takes more than two lines
+ok line-clamp-2: two lines, the second ends with dots
+ok the dots stay inside the box
+ok text that fits gets no dots
+ok line-clamp-1 cuts the first line
+ok explicit newlines count as lines
+ok CJK clamps per character
+ok text-center centers the clamped line with its dots
+ok a clamp on a container applies to its text
+ok line-clamp-none on the text resets it
+ok style lineClamp
+pieces ["aaa ","bbb...",""]
+ok inline pieces: the dots go on the node where the cut falls
+-- line-clamp-none at runtime
+tx 2
+  box 40.1 0 0 80 72 opacity 1
+  paint 40.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 41.1 0 0 80 72 opacity 1
+  glyphs 41.1 #000000ff 16 "aaa bbbccc dddeee" last-x 17.796875 baseline 17.546875
+  box 39.1 8 508 80 72 opacity 1
+toggled box 80x72 ["aaa bbb","ccc ddd","eee"]
+ok removing the clamp re-lays out every line
+done

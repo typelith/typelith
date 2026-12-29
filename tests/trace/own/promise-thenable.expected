@@ -1,0 +1,7 @@
+then called
+tick 1
+adopted 42
+tick 2
+bad: then threw
+awaited thenable
+tick 3

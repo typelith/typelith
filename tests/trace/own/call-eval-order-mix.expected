@@ -1,0 +1,13 @@
+3 base a b h.m(1,2) 
+6 tbl key arg dbl(3) 
+8 g.getFn this x fn(4) 
+10 g.getFn this args fn(5) 
+36 p0 A.next1 A.next2 A.done p1 B.next1 B.next2 B.done sum(10,1,2,20,1,2) 
+4 q0 C.next1 C.next2 C.done sum(1,1,2) 
+6 this D.next1 D.next2 D.done r sum(1,2,3) 
+undefined 
+3 sa sb s.m(1,2) 
+undefined 
+undefined opt k 
+undefined 
+12 s.getFn this2 x2 fn(6) 

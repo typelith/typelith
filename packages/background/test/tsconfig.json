@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "rootDir": "../.." },
+  "include": [
+    "./usage.ts", "../src/*.ts", "../../calendar/src/*.ts", "../../contacts/src/*.ts",
+    "../../media-library/src/*.ts", "../../speech/src/*.ts"
+  ]
+}

@@ -1,0 +1,92 @@
+//! The GUI boundary. Applications select the launcher at their staticlib root.
+pub mod a11y;
+pub mod clipboard;
+#[cfg(any(target_vendor = "apple", target_os = "linux", windows, target_os = "android", test))]
+pub mod back;
+#[cfg(target_vendor = "apple")]
+pub mod apple_text;
+#[cfg(target_vendor = "apple")]
+pub mod apple_window;
+#[cfg(any(target_os = "android", test))]
+pub mod android;
+// Linux's key router and edit platform, shared with the Android kernel (and Windows).
+#[cfg(any(target_os = "linux", target_os = "android", windows, test))]
+mod edit_route;
+// A real lapis-edit T0 behind `TextInputHandler` for the Android and Windows IME tests.
+#[cfg(all(test, any(windows, target_os = "linux", target_os = "android")))]
+mod edit_t0_test;
+#[cfg(any(target_vendor = "apple", target_os = "linux", windows, target_os = "android", test))]
+pub mod input;
+pub mod external;
+mod key_codes;
+mod keys;
+pub mod language;
+pub use keys::{NAMED_KEYS, IN_BARRIER, IN_CANCEL, IN_CLOSE, IN_DOWN, IN_KEYDOWN, IN_KEYUP, IN_MOVE, IN_UP, IN_WHEEL};
+#[cfg(target_os = "linux")]
+pub mod linux;
+#[cfg(any(target_vendor = "apple", target_os = "linux", windows, target_os = "android", test))]
+pub mod menu;
+pub mod metrics;
+pub mod platform_view;
+mod pixels;
+pub mod session;
+pub mod size_sync;
+/// What asking a window clock to pause returned.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PauseResult {
+    /// The clock sleeps until the next wake.
+    Paused,
+    /// A wake arrived since the compositor last drained: render now.
+    WokenConcurrently,
+    /// This clock cannot pause; keep waiting on it as usual.
+    Unsupported,
+}
+pub mod text_edit;
+#[cfg(windows)]
+pub mod windows;
+// the Windows kernel's pure mappings are unit-tested on every host.
+#[cfg(all(test, not(windows)))]
+#[path = "windows/keymap.rs"]
+mod windows_keymap;
+// the UI Automation endpoint's lifecycle, tested against a fake adapter on every host.
+#[cfg(all(test, not(windows)))]
+#[path = "windows/uia.rs"]
+mod windows_uia;
+// the IMM32 message → edit mapping, tested against a fake IMM backend and a real EditCore on every host.
+#[cfg(all(test, not(windows)))]
+#[path = "windows/imm.rs"]
+mod windows_imm;
+#[cfg(any(windows, target_os = "android", test, all(target_os = "ios", feature = "lapis-platform")))]
+#[cfg_attr(any(target_os = "ios", target_os = "android"), allow(dead_code))] // iOS only follows a range, Android only computes deltas
+mod acp;
+// the Precision Touchpad's DirectManipulation / contact translation, tested on every host.
+#[cfg(all(test, not(windows)))]
+#[path = "windows/touchpad.rs"]
+mod windows_touchpad;
+#[cfg(target_vendor = "apple")]
+pub mod text_font;
+
+#[cfg(feature = "launcher")]
+pub type Entry = extern "C" fn(i32, *const *const u8) -> i32;
+
+#[cfg(feature = "launcher")]
+#[no_mangle]
+pub unsafe extern "C" fn lith_host_main(argc: i32, argv: *const *const u8, entry: Entry) -> i32 {
+    #[cfg(target_vendor = "apple")]
+    unsafe {
+        extern "C" {
+            fn lith_darwin_main(argc: i32, argv: *const *const u8, entry: Entry) -> i32;
+        }
+        lith_darwin_main(argc, argv, entry)
+    }
+    #[cfg(not(target_vendor = "apple"))]
+    entry(argc, argv)
+}
+
+#[cfg(target_os = "macos")]
+mod launcher;
+#[cfg(target_os = "macos")]
+mod macos_clipboard;
+
+#[cfg(feature = "os-tester")]
+pub mod os_tester;

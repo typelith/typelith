@@ -1,0 +1,32 @@
+get valueOf
+call valueOf
+7
+undefined valueOf
+NaN
+object valueOf
+get toString
+call toString
+11
+object valueOf
+undefined toString
+TypeError
+NaN 0 3 NaN
+NaN
+TypeError
+true
+0
+true
+1
+true
+0
+true
+12
+true
+0
+true
+NaN
+noncallable valueOf
+fallback string
+13
+throw getter
+getter

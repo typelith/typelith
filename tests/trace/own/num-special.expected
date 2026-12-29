@@ -1,0 +1,8 @@
+NaN Infinity -Infinity -0 0
+NaN Infinity -Infinity -Infinity 0 -0
+NaN NaN Infinity Infinity
+0 -0 -0 -0 -0
+0 0 0 NaN -Infinity
+true false true false true
+NaN Infinity -Infinity
+true false

@@ -1,0 +1,9 @@
+ff0000ff 8000ff ff0000ff ff00ff
+ffff 8000ff ffff ff00ff
+ffff ffff ffff ff00ff
+18181bff 18181bff 18181bff ff00ff
+stable true
+easing 6 0
+plain halfway 150
+peak x1000 2254 2000
+final 2 2

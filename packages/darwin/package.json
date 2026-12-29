@@ -1,0 +1,18 @@
+{
+  "name": "@typelith/darwin",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": false,
+  "type": "module",
+  "description": "The Apple Transport of `lith bindgen swift` modules: performs a macos.gen.ts over lith:native:swift (crates/lith-swift, lith-core's Swift dispatcher)",
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./transport": "./src/transport.ts"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.mjs"
+  }
+}

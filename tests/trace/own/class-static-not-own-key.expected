@@ -1,0 +1,8 @@
+pub,other {"pub":2,"other":"o"} false 2
+pub,other
+undefined undefined 2
+{"pub":2,"other":"o"}
+pub,other,mine {"pub":2,"other":"o","mine":true} 1 L 1
+x:{"x":7}:2
+x,y {"x":1,"y":2} 1
+["name","id"] [["length",7],["id",1]] 0 x

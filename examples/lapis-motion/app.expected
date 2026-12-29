@@ -1,0 +1,65 @@
+-- mount
+checksum mount 1887242479
+ok initial mount: animate-in does not play (same rule as entering transitions)
+ok initial mount: an infinite theme animation plays (animate-wiggle: one rotate track)
+ok initial mount: data-[state=open]:animate-in with no fade-in / zoom-in: nothing to play
+ok style animationName literal and runtime: infinite (one keyframes record per property: Y, opacity)
+ok style animationName "wiggle" (theme keyframes name, 1s infinite), literal and runtime
+ok style: compile-time and run-time paths give the same effective style (A)
+ok style: compile-time and run-time paths give the same effective style (B)
+fields A 10 250 5 17 127 40 0.20000000298023224 0.10000000149011612 0.30000001192092896 1 300 20 2 0 0 0 0 0 2 3 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+fields B 5 120 6 16 18 0 0.30000001192092896 0 0 0 1000 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ok style A fields: transition 2|8, 250 ms, cubic-bezier, delay 40
+ok style A fields: animation 300 ms ease-out, delay 20, infinite, alternate, both
+ok style B fields: colors | shadow, spring bounce 0.3
+-- transition-delay (class): opacity-0 after 100 ms, then 200 ms linear
+ok delay-100: a Delay record right before the box
+ok delay-100: still opaque at 50 ms
+ok delay-100: half way at 150 ms (linear)
+checksum delay mid 1492211271
+ok delay-100: done
+-- ease-spring-smooth (scale) and ease-[cubic-bezier] with delay-[0.05s] (colors, rotate)
+ok spring: ScaleX / ScaleY animate with a spring (k = (2π / (1.2 · 0.3))², ζ = 1)
+ok cubic-bezier: paint with the curve after a Delay (50 ms), rotate animates with the curve
+ok spring: within 5% of the target at visualDuration
+checksum spring 2125057009
+-- entering: animate-in fade-in zoom-in-50 slide-in-from-bottom-4, starting:, theme animate-rise / animate-drop, style animationName
+ok animate-in: four keyframes tracks (opacity, scaleX, scaleY, Y)
+ok starting:: box from the starting style (opacity 0, 16 px lower), then the transition
+ok starting: first box
+ok starting: second box animates 200 ms linear
+ok animate-rise: opacity, scaleX, scaleY, Y
+ok animate-drop: one Y track (percent of the height)
+ok style animationName keyframes({…}): opacity and Y
+in t=0 x 10 y 218 opacity 0 scale 0.5 0.5
+in t=100 x 5 y 205 opacity 0.5 scale 0.75 0.75
+ok animate-in at 100 ms: opacity 0.5, scale 0.75, 8 px lower
+ok starting at 100 ms: opacity 0.5, 8 px lower
+ok rise at 100 ms: opacity 0.5, scale 0.75, 10 px lower
+ok style keyframes at 100 ms (50%): opacity 0.25, 5 px lower
+ok drop at 100 ms (delay 50, alternate x2): half way up from -100%
+checksum entering mid 3910081892
+ok drop at 250 ms: second (reversed) pass done, fill both holds -100%
+ok animate-in done: identity
+ok finite animations sent AnimationEnd events
+checksum entering done 1460202938
+-- data-[state=closed]:animate-out (exit plays, node stays), then open again
+ok panel closed: stop the enter tracks (none were sent), then the fade-out track
+ok panel exit at 50 ms: opacity 0.5
+ok panel exit done: fill forwards holds opacity 0
+checksum panel closed 4087528208
+ok panel open: stop the exit track, then zoom-in (scaleX, scaleY)
+ok panel open at 50 ms: opacity back to 1, scale 0.75
+ok panel open done
+-- exit on removal: closing and removing in one batch plays animate-out in the compositor
+ok removal: exit keyframes (opacity, X), Delay 200 ms, Remove with a 1 ms fade
+ok removal at 100 ms: still exiting (no Removed yet)
+checksum exit mid 3546833035
+ok removal done: the group is gone and Removed was sent
+-- style transitionDelay (fast path)
+ok style transition: Delay then box
+ok style transition: half way at 200 ms (delay 100 + 100 of 200 linear)
+-- reduced motion rules: transforms instant, opacity as usual
+ok reduced: animate-in's slide and zoom are instant, the fade still runs
+checksum final 3043284013
+done

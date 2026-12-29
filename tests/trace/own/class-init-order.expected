@@ -1,0 +1,4 @@
+Q.ctor-before-super > P.a > P.ctor > Q.b > Q.ctor-after-super > R.d
+2 4 5 6
+1 undefined
+2

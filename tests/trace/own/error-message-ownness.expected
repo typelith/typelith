@@ -1,0 +1,20 @@
+none false false false true false true "" undefined Error 0 {}
+undef false false false true false true "" undefined Error 0 {}
+empty true false false true false true "" undefined Error 0 {}
+msg true false false true false true "m" undefined Error 0 {}
+cause-undef true true false true true true "m" undefined Error 0 {}
+cause-val true true false true true true "m" 7 Error 0 {}
+no-cause-key true false false true false true "m" undefined Error 0 {}
+cause-only false true false true true true "" c Error 0 {}
+type true false false true false true "t" undefined TypeError 0 {}
+range false false false true false true "" undefined RangeError 0 {}
+syntax true true false true true true "s" 1 SyntaxError 0 {}
+reference true false false true false true "r" undefined ReferenceError 0 {}
+eval false false false true false true "" undefined EvalError 0 {}
+uri true false false true false true "u" undefined URIError 0 {}
+true true x Error
+[] [] 0
+true "" undefined
+Error: a TypeError RangeError: b
+true [ 'name' ] {"name":"Custom"} Custom
+true m2 Error: m2

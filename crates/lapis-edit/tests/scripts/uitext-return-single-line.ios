@@ -1,0 +1,15 @@
+# Enter on a single-line field is not inserted: shouldChangeText returns false for "\n" and TS gets it as an Enter keydown (enterKeyHint action, form submit);
+# a hardware keyboard calling insertText "\n" behaves the same. A multiline field inserts the newline.
+uitext.open editable enterKeyHint=send
+uitext.insertText "hi"
+uitext.shouldChangeText "\n"
+expect shouldChange=false uiEffects=[Open { sid: 16777217, kind: Editable }; Focus { sid: 16777217 }; Return { sid: 16777217 }]
+uitext.insertText "\n"
+expect text="hi" uiEffects=[Return { sid: 16777217 }]
+uitext.shouldChangeText "!"
+expect shouldChange=true
+multiline
+uitext.open editable
+uitext.shouldChangeText "\n"
+uitext.insertText "\n"
+expect shouldChange=true text="hi\n"

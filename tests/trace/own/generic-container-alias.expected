@@ -1,0 +1,55 @@
+0 0
+-2147483648
+changed
+1023 1023
+-1073741825
+changed
+0 0
+-1073741824
+changed
+1023 1023
+-1
+changed
+0 0
+0
+changed
+1023 1023
+1073741823
+changed
+0 0
+1073741824
+changed
+1023 1023
+2147483647
+changed
+0 0
+0.5
+changed
+0 0
+NaN
+changed
+0 0
+Infinity
+changed
+-2147483647.75 true true 17 text
+true true true true
+-1073741824.75 true true 17 text
+true true true true
+-0.75 true true 17 text
+true true true true
+0.25 true true 17 text
+true true true true
+1073741824.25 true true 17 text
+true true true true
+2147483647.25 true true 17 text
+true true true true
+2147483648.25 true true 17 text
+true true true true
+0.75 true true 17 text
+true true true true
+NaN true true 17 text
+true true true true
+Infinity true true 17 text
+true true true true
+-Infinity true true 17 text
+true true true true

@@ -1,0 +1,98 @@
+-- mount
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 6.1
+  create 7.1
+  create 8.1
+  create 9.1
+  create 10.1
+  create 11.1
+  create 12.1
+  create 13.1
+  create 14.1
+  create 15.1
+  create 16.1
+  create 17.1
+  create 18.1
+  create 19.1
+  create 20.1
+  create 21.1
+  create 22.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 21.1 into 3.1 before end
+  insert 19.1 into 3.1 before 21.1
+  insert 17.1 into 3.1 before 19.1
+  insert 12.1 into 3.1 before 17.1
+  insert 10.1 into 3.1 before 12.1
+  insert 8.1 into 3.1 before 10.1
+  insert 6.1 into 3.1 before 8.1
+  insert 4.1 into 3.1 before 6.1
+  insert 5.1 into 4.1 before end
+  insert 7.1 into 6.1 before end
+  insert 9.1 into 8.1 before end
+  insert 11.1 into 10.1 before end
+  insert 15.1 into 12.1 before end
+  insert 13.1 into 12.1 before 15.1
+  insert 14.1 into 13.1 before end
+  insert 16.1 into 15.1 before end
+  insert 18.1 into 17.1 before end
+  insert 20.1 into 19.1 before end
+  insert 22.1 into 21.1 before end
+  box 1.1 0 0 240 320 opacity 1
+  box 3.1 0 0 240 320 opacity 1
+  paint 3.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 8 8 88.984375 24 opacity 1
+  box 5.1 0 0 88.984375 24 opacity 1
+  glyphs 5.1 #000000ff 16 "1234567890" last-x 80.0859375 baseline 17.546875
+  box 6.1 8 36 88.984375 24 opacity 1
+  box 7.1 0 0 88.984375 24 opacity 1
+  glyphs 7.1 #000000ff 16 "1234567890" last-x 80.0859375 baseline 17.546875
+  box 8.1 8 64 35.59375 24 opacity 1
+  box 9.1 0 0 35.59375 24 opacity 1
+  glyphs 9.1 #000000ff 16 "1111" last-x 26.6953125 baseline 17.546875
+  box 10.1 8 92 35.59375 24 opacity 1
+  box 11.1 0 0 35.59375 24 opacity 1
+  glyphs 11.1 #000000ff 16 "0000" last-x 26.6953125 baseline 17.546875
+  box 12.1 8 120 88.984375 48 opacity 1
+  box 13.1 0 0 88.984375 24 opacity 1
+  box 14.1 0 0 88.984375 24 opacity 1
+  glyphs 14.1 #000000ff 16 "1234567890" last-x 80.0859375 baseline 17.546875
+  box 15.1 0 24 88.984375 24 opacity 1
+  box 16.1 0 0 88.984375 24 opacity 1
+  glyphs 16.1 #000000ff 16 "1234567890" last-x 80.0859375 baseline 17.546875
+  box 17.1 8 172 88.984375 24 opacity 1
+  box 18.1 0 0 88.984375 24 opacity 1
+  glyphs 18.1 #000000ff 16 "1234567890" last-x 80.0859375 baseline 17.546875
+  box 19.1 8 200 88.984375 24 opacity 1
+  box 20.1 0 0 88.984375 24 opacity 1
+  glyphs 20.1 #000000ff 16 "1234567890" last-x 80.0859375 baseline 17.546875
+  box 21.1 8 228 88.984375 24 opacity 1
+  box 22.1 0 0 88.984375 24 opacity 1
+  glyphs 22.1 #000000ff 16 "1234567890" last-x 80.0859375 baseline 17.546875
+checksum 1402694173
+plain w 88.984375 x [0,8.8984375,17.796875,26.6953125,35.59375,44.4921875,53.390625,62.2890625,71.1875,80.0859375]
+tabular w 88.984375 x [0,8.8984375,17.796875,26.6953125,35.59375,44.4921875,53.390625,62.2890625,71.1875,80.0859375]
+ones w 35.59375 x [0,8.8984375,17.796875,26.6953125]
+zeros w 35.59375 x [0,8.8984375,17.796875,26.6953125]
+inherited w 88.984375 x [0,8.8984375,17.796875,26.6953125,35.59375,44.4921875,53.390625,62.2890625,71.1875,80.0859375]
+proportional w 88.984375 x [0,8.8984375,17.796875,26.6953125,35.59375,44.4921875,53.390625,62.2890625,71.1875,80.0859375]
+oldstyle w 88.984375 x [0,8.8984375,17.796875,26.6953125,35.59375,44.4921875,53.390625,62.2890625,71.1875,80.0859375]
+slashed w 88.984375 x [0,8.8984375,17.796875,26.6953125,35.59375,44.4921875,53.390625,62.2890625,71.1875,80.0859375]
+toggled w 88.984375 x [0,8.8984375,17.796875,26.6953125,35.59375,44.4921875,53.390625,62.2890625,71.1875,80.0859375]
+ok tabular digits are equal width
+ok lith-sans has no numeric features: tabular-nums measures and places glyphs like normal
+ok inherited and overridden values render like normal too
+ok oldstyle-nums and slashed-zero render the default figures
+-- tabular-nums at runtime
+tx 2
+  paint 21.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  glyphs 22.1 #000000ff 16 "1234567890" last-x 80.0859375 baseline 17.546875
+toggled w 88.984375
+ok runtime class change keeps the layout
+ok pixels unchanged
+done

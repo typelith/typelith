@@ -1,0 +1,147 @@
+61 c3 a9 e2 82 ac f0 9f 98 80 7a | | 61 e9 20ac d83d de00 7a
+61 c3 a9 e2 82 ac f0 9f 98 80 7a | ignoreBOM | 61 e9 20ac d83d de00 7a
+61 c3 a9 e2 82 ac f0 9f 98 80 7a | fatal | 61 e9 20ac d83d de00 7a
+61 c3 a9 e2 82 ac f0 9f 98 80 7a | fatal ignoreBOM | 61 e9 20ac d83d de00 7a
+ef bb bf 61 ef bb bf 62 | | 61 feff 62
+ef bb bf 61 ef bb bf 62 | ignoreBOM | feff 61 feff 62
+ef bb bf 61 ef bb bf 62 | fatal | 61 feff 62
+ef bb bf 61 ef bb bf 62 | fatal ignoreBOM | feff 61 feff 62
+ef bb bf | | 
+ef bb bf | ignoreBOM | feff
+ef bb bf | fatal | 
+ef bb bf | fatal ignoreBOM | feff
+ef bb | | fffd
+ef bb | ignoreBOM | fffd
+ef bb | fatal |  ! TypeError 5a
+ef bb | fatal ignoreBOM |  ! TypeError feff 5a
+ef bb 61 | | fffd 61
+ef bb 61 | ignoreBOM | fffd 61
+ef bb 61 | fatal |  ! TypeError 5a
+ef bb 61 | fatal ignoreBOM |  ! TypeError feff 5a
+ef bb bf ef bb bf | | feff
+ef bb bf ef bb bf | ignoreBOM | feff feff
+ef bb bf ef bb bf | fatal | feff
+ef bb bf ef bb bf | fatal ignoreBOM | feff feff
+e2 82 | | fffd
+e2 82 | ignoreBOM | fffd
+e2 82 | fatal |  ! TypeError 5a
+e2 82 | fatal ignoreBOM |  ! TypeError feff 5a
+e2 82 61 | | fffd 61
+e2 82 61 | ignoreBOM | fffd 61
+e2 82 61 | fatal |  ! TypeError 5a
+e2 82 61 | fatal ignoreBOM |  ! TypeError feff 5a
+e2 e2 82 ac | | fffd 20ac
+e2 e2 82 ac | ignoreBOM | fffd 20ac
+e2 e2 82 ac | fatal |  ! TypeError 5a
+e2 e2 82 ac | fatal ignoreBOM |  ! TypeError feff 5a
+f0 9f 98 | | fffd
+f0 9f 98 | ignoreBOM | fffd
+f0 9f 98 | fatal |  ! TypeError 5a
+f0 9f 98 | fatal ignoreBOM |  ! TypeError feff 5a
+f0 9f c3 a9 | | fffd e9
+f0 9f c3 a9 | ignoreBOM | fffd e9
+f0 9f c3 a9 | fatal |  ! TypeError 5a
+f0 9f c3 a9 | fatal ignoreBOM |  ! TypeError feff 5a
+f0 9f 98 f0 9f 98 80 | | fffd d83d de00
+f0 9f 98 f0 9f 98 80 | ignoreBOM | fffd d83d de00
+f0 9f 98 f0 9f 98 80 | fatal |  ! TypeError 5a
+f0 9f 98 f0 9f 98 80 | fatal ignoreBOM |  ! TypeError feff 5a
+80 bf 80 bf 61 | | fffd fffd fffd fffd 61
+80 bf 80 bf 61 | ignoreBOM | fffd fffd fffd fffd 61
+80 bf 80 bf 61 | fatal |  ! TypeError 5a
+80 bf 80 bf 61 | fatal ignoreBOM |  ! TypeError feff 5a
+c0 80 | | fffd fffd
+c0 80 | ignoreBOM | fffd fffd
+c0 80 | fatal |  ! TypeError 5a
+c0 80 | fatal ignoreBOM |  ! TypeError feff 5a
+c1 bf | | fffd fffd
+c1 bf | ignoreBOM | fffd fffd
+c1 bf | fatal |  ! TypeError 5a
+c1 bf | fatal ignoreBOM |  ! TypeError feff 5a
+e0 80 80 | | fffd fffd fffd
+e0 80 80 | ignoreBOM | fffd fffd fffd
+e0 80 80 | fatal |  ! TypeError 5a
+e0 80 80 | fatal ignoreBOM |  ! TypeError feff 5a
+e0 9f bf | | fffd fffd fffd
+e0 9f bf | ignoreBOM | fffd fffd fffd
+e0 9f bf | fatal |  ! TypeError 5a
+e0 9f bf | fatal ignoreBOM |  ! TypeError feff 5a
+ed a0 80 ed b0 80 | | fffd fffd fffd fffd fffd fffd
+ed a0 80 ed b0 80 | ignoreBOM | fffd fffd fffd fffd fffd fffd
+ed a0 80 ed b0 80 | fatal |  ! TypeError 5a
+ed a0 80 ed b0 80 | fatal ignoreBOM |  ! TypeError feff 5a
+ed 9f bf | | d7ff
+ed 9f bf | ignoreBOM | d7ff
+ed 9f bf | fatal | d7ff
+ed 9f bf | fatal ignoreBOM | d7ff
+f0 80 80 80 | | fffd fffd fffd fffd
+f0 80 80 80 | ignoreBOM | fffd fffd fffd fffd
+f0 80 80 80 | fatal |  ! TypeError 5a
+f0 80 80 80 | fatal ignoreBOM |  ! TypeError feff 5a
+f4 8f bf bf | | dbff dfff
+f4 8f bf bf | ignoreBOM | dbff dfff
+f4 8f bf bf | fatal | dbff dfff
+f4 8f bf bf | fatal ignoreBOM | dbff dfff
+f4 90 80 80 | | fffd fffd fffd fffd
+f4 90 80 80 | ignoreBOM | fffd fffd fffd fffd
+f4 90 80 80 | fatal |  ! TypeError 5a
+f4 90 80 80 | fatal ignoreBOM |  ! TypeError feff 5a
+f5 80 80 80 | | fffd fffd fffd fffd
+f5 80 80 80 | ignoreBOM | fffd fffd fffd fffd
+f5 80 80 80 | fatal |  ! TypeError 5a
+f5 80 80 80 | fatal ignoreBOM |  ! TypeError feff 5a
+ff fe 61 | | fffd fffd 61
+ff fe 61 | ignoreBOM | fffd fffd 61
+ff fe 61 | fatal |  ! TypeError 5a
+ff fe 61 | fatal ignoreBOM |  ! TypeError feff 5a
+61 f8 88 80 80 80 | | 61 fffd fffd fffd fffd fffd
+61 f8 88 80 80 80 | ignoreBOM | 61 fffd fffd fffd fffd fffd
+61 f8 88 80 80 80 | fatal | 61 ! TypeError feff 5a /  ! TypeError 5a /  ! TypeError 5a /  ! TypeError 5a /  ! TypeError 5a /  ! TypeError 5a
+61 f8 88 80 80 80 | fatal ignoreBOM | 61 ! TypeError feff 5a /  ! TypeError feff 5a /  ! TypeError feff 5a /  ! TypeError feff 5a /  ! TypeError feff 5a /  ! TypeError feff 5a
+c3 | | fffd
+c3 | ignoreBOM | fffd
+c3 | fatal |  ! TypeError 5a
+c3 | fatal ignoreBOM |  ! TypeError feff 5a
+61 c3 | | 61 fffd
+61 c3 | ignoreBOM | 61 fffd
+61 c3 | fatal | 61 ! TypeError 5a
+61 c3 | fatal ignoreBOM | 61 ! TypeError feff 5a
+c3 61 | | fffd 61
+c3 61 | ignoreBOM | fffd 61
+c3 61 | fatal |  ! TypeError 5a
+c3 61 | fatal ignoreBOM |  ! TypeError feff 5a
+c3 c3 a9 | | fffd e9
+c3 c3 a9 | ignoreBOM | fffd e9
+c3 c3 a9 | fatal |  ! TypeError 5a
+c3 c3 a9 | fatal ignoreBOM |  ! TypeError feff 5a
+e2 28 a1 | | fffd 28 fffd
+e2 28 a1 | ignoreBOM | fffd 28 fffd
+e2 28 a1 | fatal |  ! TypeError 5a
+e2 28 a1 | fatal ignoreBOM |  ! TypeError feff 5a
+f0 28 8c bc | | fffd 28 fffd fffd
+f0 28 8c bc | ignoreBOM | fffd 28 fffd fffd
+f0 28 8c bc | fatal |  ! TypeError 5a
+f0 28 8c bc | fatal ignoreBOM |  ! TypeError feff 5a
+f0 90 28 bc | | fffd 28 fffd
+f0 90 28 bc | ignoreBOM | fffd 28 fffd
+f0 90 28 bc | fatal |  ! TypeError 5a
+f0 90 28 bc | fatal ignoreBOM |  ! TypeError feff 5a
+ | | 
+ | ignoreBOM | 
+ | fatal | 
+ | fatal ignoreBOM | 
+962820189 0
+1 false true
+1 true true
+7 false true
+7 true true
+64 false true
+64 true true
+1000 false true
+1000 true true
+4096 false true
+4096 true true
+17500 false true
+17500 true true
+  
+20ac e9

@@ -1,0 +1,17 @@
+# macOS bridge: pinyin composition with NSTextInputClient semantics (NSRange, NSNotFound); candidate window placement in window coordinates (the field is at (100, 40) in the window)
+geometry mono 10 20
+transform 100 40 clip 100 40 300 20
+expect effects=[InvalidateCoordinates]
+client.insertText "ab"
+expect selectedRange=2,0 markedRange=NSNotFound
+client.beginKey
+client.setMarkedText "n" sel(1,0) repl(NSNotFound)
+client.setMarkedText "ni" sel(2,0)
+expect keyResult=1 markedRange=2,2 selectedRange=4,0 effects=[InvalidateCoordinates]
+# The input method queries the candidate window position (NSNotFound uses the current selection) and the composition rect
+expect windowRect(2,2)=120,40,20,20,2,2 windowRect(NSNotFound,0)=140,40,0,20,4,0
+# Hit on the third character (window coordinates); outside the field is NSNotFound
+expect charIndex(126,50)=3 charIndex(20,20)=NSNotFound
+expect substring(1,2)="bn"@1,2 substring(3,99)="i"@3,1 substring(4,0)=nil
+client.insertText "你"
+expect text="ab你" sel=3 markedRange=NSNotFound mirror="ab你" effects=[InvalidateCoordinates]

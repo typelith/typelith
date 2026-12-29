@@ -1,0 +1,10 @@
+main start
+chain called
+a 6
+b 12
+result 18
+inside noReturn before await
+noReturn called
+inside noReturn after await
+undefined
+main end

@@ -1,0 +1,10 @@
+add 1 12
+add 1 22
+defaulted 1 false
+named 2 true
+defaulted 1 false
+named 2 true
+>error:Er
+>plain:r
+#error:Er
+#plain:r

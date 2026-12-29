@@ -1,0 +1,144 @@
+literal false written
+literal frozen true TypeError
+new key false written
+new key frozen true TypeError
+class false written
+class frozen true TypeError
+setter false written
+setter frozen true TypeError
+derived false written
+derived frozen true TypeError
+numbers false written
+numbers frozen true TypeError
+push false written
+push frozen true TypeError
+sort false written
+sort frozen true TypeError
+length false written
+length frozen true TypeError
+empty array false written
+empty array frozen true TypeError
+tuple false written
+tuple frozen true TypeError
+dictionary false written
+dictionary frozen true TypeError
+delete false written
+delete frozen true written
+empty false written
+empty frozen true TypeError
+static false written
+static frozen true TypeError
+map false written
+map frozen true written
+set false written
+set frozen true written
+error false written
+error frozen true TypeError
+empty typed array false written
+empty typed array frozen true written
+[ true, true, true, true, true, true ]
+true false false
+false false false
+false false true 1
+freeze a typed array false TypeError
+typed array false written
+base 2.5,true,ab,set,2.5
+base again 4,false,abb,,2.5+4
+base setter 4
+base public TypeError
+base ts private TypeError
+derived 2.5,true,ab,set,2.5
+derived again 4,false,abb,,2.5+4
+derived setter 4
+derived public TypeError
+derived ts private TypeError
+own 11
+own public TypeError
+inherited public TypeError
+in the constructor 7
+static 3
+date 5
+5 true true 1 x
+[ false, false ] 2.5,true,ab,set,2.5 2.5,true,ab,set,2.5
+push0 TypeError []
+push two0 TypeError []
+push none0 TypeError []
+push()0 TypeError []
+pop0 TypeError []
+shift0 TypeError []
+unshift0 TypeError []
+unshift()0 TypeError []
+splice()0 TypeError []
+splice all0 TypeError []
+splice del0 TypeError []
+splice ins0 TypeError []
+splice swap0 TypeError []
+splice end0 TypeError []
+sort0 [] []
+sort cmp0 [] []
+reverse0 [] []
+fill0 [] []
+fill none0 [] []
+copyWithin0 [] []
+copyWithin none0 [] []
+length same0 TypeError []
+length 00 TypeError []
+length 50 TypeError []
+push1 TypeError [1]
+push two1 TypeError [1]
+push none1 TypeError [1]
+push()1 TypeError [1]
+pop1 TypeError [1]
+shift1 TypeError [1]
+unshift1 TypeError [1]
+unshift()1 TypeError [1]
+splice()1 TypeError [1]
+splice all1 TypeError [1]
+splice del1 TypeError [1]
+splice ins1 TypeError [1]
+splice swap1 TypeError [1]
+splice end1 TypeError [1]
+sort1 [1] [1]
+sort cmp1 [1] [1]
+reverse1 [1] [1]
+fill1 TypeError [1]
+fill none1 [1] [1]
+copyWithin1 [1] [1]
+copyWithin none1 [1] [1]
+length same1 TypeError [1]
+length 01 TypeError [1]
+length 51 TypeError [1]
+push3 TypeError [3,1,2]
+push two3 TypeError [3,1,2]
+push none3 TypeError [3,1,2]
+push()3 TypeError [3,1,2]
+pop3 TypeError [3,1,2]
+shift3 TypeError [3,1,2]
+unshift3 TypeError [3,1,2]
+unshift()3 TypeError [3,1,2]
+splice()3 TypeError [3,1,2]
+splice all3 TypeError [3,1,2]
+splice del3 TypeError [3,1,2]
+splice ins3 TypeError [3,1,2]
+splice swap3 TypeError [3,1,2]
+splice end3 TypeError [3,1,2]
+sort3 TypeError [3,1,2]
+sort cmp3 TypeError [3,1,2]
+reverse3 TypeError [3,1,2]
+fill3 TypeError [3,1,2]
+fill none3 [3,1,2] [3,1,2]
+copyWithin3 TypeError [3,1,2]
+copyWithin none3 [3,1,2] [3,1,2]
+length same3 TypeError [3,1,2]
+length 03 TypeError [3,1,2]
+length 53 TypeError [3,1,2]
+true b,a
+true b,a
+true b,a
+true b,a
+true b,a
+true b,a
+true b,a
+true b,a
+true b,a
+true 2 1 1 [] [ 1 ]

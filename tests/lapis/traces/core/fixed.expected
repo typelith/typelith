@@ -1,0 +1,41 @@
+-- fixed against the window
+badge 264 8 48 32
+static 16 16 24 24
+card 8 8 160 64
+toast 8 208 304 24
+tall 0 0 304 320
+list 8 80 304 96
+root 0 0 320 240
+badge (290, 15) hit badge
+  badge clicked
+  root clicked
+toast (160, 225) hit toast
+  toast clicked
+  root clicked
+card (20, 40) hit card
+  root clicked
+-- list scrolled by 60: the toast stays and is still hit
+scrollTop 60
+badge 264 8 48 32
+static 16 16 24 24
+card 8 8 160 64
+toast 8 208 304 24
+tall 0 0 304 320
+list 8 80 304 96
+root 0 0 320 240
+toast (160, 225) hit toast
+  toast clicked
+  root clicked
+-- badge absolute: back inside the relative card (clipped by it)
+badge 104 8 48 32
+static 16 16 24 24
+card 8 8 160 64
+toast 8 208 304 24
+tall 0 0 304 320
+list 8 80 304 96
+root 0 0 320 240
+badge (290, 15) hit root
+  root clicked
+badge in card (140, 20) hit badge
+  badge clicked
+  root clicked

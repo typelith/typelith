@@ -1,0 +1,4 @@
+counter 7
+counter ok
+bare-lie threw TypeError: value does not match its declared type
+number-lie threw TypeError: value does not match its declared type

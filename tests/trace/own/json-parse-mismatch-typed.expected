@@ -1,0 +1,6 @@
+TypeError JSON.parse: expected number, got string
+TypeError JSON.parse: expected object, got array
+ok 1
+TypeError JSON.parse: expected object, got null
+TypeError JSON.parse: expected number, got array
+JSON.parse: expected number, got string

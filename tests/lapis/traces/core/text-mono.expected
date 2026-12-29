@@ -1,0 +1,116 @@
+-- mount
+tx 1
+  font lith-mono 95 glyphs
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 6.1
+  create 7.1
+  create 8.1
+  create 9.1
+  create 10.1
+  create 11.1
+  create 12.1
+  create 13.1
+  create 14.1
+  create 15.1
+  create 16.1
+  create 17.1
+  create 18.1
+  create 19.1
+  create 20.1
+  create 21.1
+  create 22.1
+  create 23.1
+  create 24.1
+  create 25.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 24.1 into 3.1 before end
+  insert 21.1 into 3.1 before 24.1
+  insert 19.1 into 3.1 before 21.1
+  insert 17.1 into 3.1 before 19.1
+  insert 12.1 into 3.1 before 17.1
+  insert 10.1 into 3.1 before 12.1
+  insert 8.1 into 3.1 before 10.1
+  insert 6.1 into 3.1 before 8.1
+  insert 4.1 into 3.1 before 6.1
+  insert 5.1 into 4.1 before end
+  insert 7.1 into 6.1 before end
+  insert 9.1 into 8.1 before end
+  insert 11.1 into 10.1 before end
+  insert 15.1 into 12.1 before end
+  insert 13.1 into 12.1 before 15.1
+  insert 14.1 into 13.1 before end
+  insert 16.1 into 15.1 before end
+  insert 18.1 into 17.1 before end
+  insert 20.1 into 19.1 before end
+  insert 22.1 into 21.1 before end
+  insert 23.1 into 22.1 before end
+  insert 25.1 into 24.1 before end
+  box 1.1 0 0 240 320 opacity 1
+  box 3.1 0 0 240 320 opacity 1
+  paint 3.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 8 8 60.4375 24 opacity 1
+  box 5.1 0 0 60.4375 24 opacity 1
+  glyphs 5.1 #000000ff 16 "il1 WMw" last-x 48.8828125 baseline 17.546875
+  box 6.1 8 36 67.21875 24 opacity 1
+  box 7.1 0 0 67.21875 24 opacity 1
+  glyphs 7.1 #000000ff 16 mono "il1 WMw" last-x 57.609375 baseline 16.2578125
+  box 8.1 8 64 38.40625 24 opacity 1
+  box 9.1 0 0 38.40625 24 opacity 1
+  glyphs 9.1 #000000ff 16 mono "iiii" last-x 28.8046875 baseline 16.2578125
+  box 10.1 8 92 38.40625 24 opacity 1
+  box 11.1 0 0 38.40625 24 opacity 1
+  glyphs 11.1 #000000ff 16 mono "MMMM" last-x 28.8046875 baseline 16.2578125
+  box 12.1 8 120 67.21875 48 opacity 1
+  box 13.1 0 0 67.21875 24 opacity 1
+  box 14.1 0 0 67.21875 24 opacity 1
+  glyphs 14.1 #000000ff 16 mono "il1 WMw" last-x 57.609375 baseline 16.2578125
+  box 15.1 0 24 67.21875 24 opacity 1
+  box 16.1 0 0 67.21875 24 opacity 1
+  glyphs 16.1 #000000ff 16 "il1 WMw" last-x 48.8828125 baseline 17.546875
+  box 17.1 8 172 74.21875 24 opacity 1
+  box 18.1 0 0 74.21875 24 opacity 1
+  glyphs 18.1 #000000ff 16 mono bold italic underline "il1 WMw" last-x 63.609375 baseline 16.2578125 line-ends 74.2109375
+  box 19.1 8 200 44.8125 24 opacity 1
+  box 20.1 0 0 44.8125 24 opacity 1
+  glyphs 20.1 #000000ff 16 mono "iiii" last-x 33.60468673706055 baseline 16.2578125
+  box 21.1 8 228 80 24 opacity 1
+  box 22.1 0 0 80 24 opacity 1 clip
+  box 23.1 0 0 80 24 opacity 1
+  glyphs 23.1 #000000ff 16 mono "01234..." last-x 67.2109375 baseline 16.2578125
+  box 24.1 8 256 60.4375 24 opacity 1
+  box 25.1 0 0 60.4375 24 opacity 1
+  glyphs 25.1 #000000ff 16 "il1 WMw" last-x 48.8828125 baseline 17.546875
+checksum 1218789527
+sans w 60.4375 face 0 x [0,3.5546875,7.109375,16.0078125,20.453125,35.5546875,48.8828125]
+mono w 67.21875 face 3 x [0,9.6015625,19.203125,28.8046875,38.40625,48.0078125,57.609375]
+narrow w 38.40625 face 3 x [0,9.6015625,19.203125,28.8046875]
+wide w 38.40625 face 3 x [0,9.6015625,19.203125,28.8046875]
+inherited w 67.21875 face 3 x [0,9.6015625,19.203125,28.8046875,38.40625,48.0078125,57.609375]
+back w 67.21875 face 0 x [0,3.5546875,7.109375,16.0078125,20.453125,35.5546875,48.8828125]
+styled w 74.21875 face 4 x [0,10.6015625,21.203125,31.8046875,42.40625,53.0078125,63.609375]
+tracked w 44.8125 face 3 x [0,11.201562881469727,22.403125762939453,33.60468673706055]
+cut w 80 face 3 x [0,9.6015625,19.203125,28.8046875,38.40625,48.0078125,57.609375,67.2109375]
+toggled w 60.4375 face 0 x [0,3.5546875,7.109375,16.0078125,20.453125,35.5546875,48.8828125]
+ok font-mono: every glyph advances 1229/2048 em
+ok font-mono: narrow and wide letters measure the same
+ok font-sans is proportional
+ok glyph records name the face: 0 sans, 3 mono
+ok fontFamily inherits; font-sans in a mono subtree switches back
+ok bold mono is face 4 and keeps the cell width; italic and underline combine
+ok tracking adds to the mono advance
+ok truncate cuts mono text at the cell grid
+-- font-mono at runtime
+tx 2
+  box 24.1 8 256 67.21875 24 opacity 1
+  paint 24.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 25.1 0 0 67.21875 24 opacity 1
+  glyphs 25.1 #000000ff 16 mono "il1 WMw" last-x 57.609375 baseline 16.2578125
+toggled w 67.21875 face 3
+ok runtime class change remeasures with lith-mono
+ok pixels change
+done

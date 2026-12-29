@@ -1,0 +1,10 @@
+$class dollar-class true
+$AnonClass1
+$foo 1 $bar 2
+""
+"" 3
+"" 4
+Inner aliased
+static-x inst-x:1
+inst-x:4 10 20
+7 20 7

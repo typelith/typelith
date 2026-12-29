@@ -1,0 +1,34 @@
+# macOS bridge: the doCommandBySelector command table; commands the editing core does not want (single-line Enter, Tab, Esc without composition, unknown selectors) go to TS
+client.insertText "hello world"
+client.beginKey
+client.doCommandBySelector moveWordLeftAndModifySelection:
+expect keyResult=1 selectedRange=6,5
+client.doCommandBySelector cut:
+expect text="hello " clipboard="world" menu=60
+client.beginKey
+client.doCommandBySelector insertNewline:
+expect keyResult=2 text="hello "
+client.beginKey
+client.doCommandBySelector insertTab:
+expect keyResult=2
+client.beginKey
+client.doCommandBySelector noop:
+expect keyResult=2
+# Emacs: Ctrl+A / Ctrl+K / Ctrl+Y
+client.doCommandBySelector moveToBeginningOfParagraph:
+client.doCommandBySelector deleteToEndOfParagraph:
+expect text=""
+client.doCommandBySelector yank:
+expect text="hello "
+# Esc while composing cancels the composition (handled); a later Esc goes to TS
+client.setMarkedText "k" sel(1,0)
+client.beginKey
+client.doCommandBySelector cancelOperation:
+expect keyResult=1 text="hello " markedRange=NSNotFound
+client.beginKey
+client.doCommandBySelector cancelOperation:
+expect keyResult=2
+# Ctrl plus an unbound key: the control character AppKit sends is not inserted; the key goes to TS
+client.beginKey
+client.insertText "\u{7}"
+expect keyResult=2 text="hello "

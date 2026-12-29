@@ -1,0 +1,19 @@
+[package]
+name = "lith-macros"
+description = "Procedural macros of lith: the manifest (.lith_manifest section) and C entries; used through the `lith` crate"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "2", features = ["full"] }
+
+[lints]
+workspace = true

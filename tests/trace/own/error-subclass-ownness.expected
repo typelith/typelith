@@ -1,0 +1,34 @@
+plain Error "p" false true [] {} Error: p true
+assigned Assigned "a" true true [ 'name' ] {"name":"Assigned"} Assigned: a true
+field Field "f" true true [ 'name', 'extra' ] {"name":"Field","extra":3} Field: f true
+detail TypeError "d" false true [ 'code' ] {"code":9} TypeError: d true
+quiet Error "" false false [] {} Error true
+true inner []
+InBody code,name {"code":3,"name":"InBody"} {"code":3,"name":"InBody"}
+  code,name code=3,name=InBody
+Below code,name,detail {"code":3,"name":"InBody","detail":"d5"} {"code":3,"name":"InBody","detail":"d5"}
+  code,name,detail code=3,name=InBody,detail=d5
+Again code,name,late {"code":3,"name":"Again","late":true} {"code":3,"name":"Again","late":true}
+  code,name,late code=3,name=Again,late=true
+AsField first,name,last {"first":1,"name":"AsField","last":2} {"first":1,"name":"AsField","last":2}
+  first,name,last first=1,name=AsField,last=2
+BelowField first,name,last,more {"first":1,"name":"AsField","last":2,"more":3} {"first":1,"name":"AsField","last":2,"more":3}
+  first,name,last,more first=1,name=AsField,last=2,more=3
+NoName code,more {"code":7,"more":8} {"code":7,"more":8}
+  code,more code=7,more=8
+NoName, named later code,more,name {"code":7,"more":8,"name":"given"} {"code":7,"more":8,"name":"given"}
+  code,more,name code=7,more=8,name=given
+BelowNoName code,more,own,name {"code":7,"more":8,"own":9,"name":"BelowNoName"} {"code":7,"more":8,"own":9,"name":"BelowNoName"}
+  code,more,own,name code=7,more=8,own=9,name=BelowNoName
+Sometimes code,name {"code":1,"name":"Sometimes"} {"code":1,"name":"Sometimes"}
+  code,name code=1,name=Sometimes
+Sometimes not code {"code":1} {"code":1}
+  code code=1
+Typed code,name {"code":"E","name":"Typed"} {"code":"E","name":"Typed"}
+  code,name code=E,name=Typed
+Declared a,b,name {"a":1,"b":2,"name":"n"} {"a":1,"b":2,"name":"n"}
+  a,b,name a=1,b=2,name=n
+WithCause code,name {"code":1,"name":"WithCause"} {"code":1,"name":"WithCause"}
+  code,name code=1,name=WithCause
+base name {"name":"base"} {"name":"base"}
+  name name=base

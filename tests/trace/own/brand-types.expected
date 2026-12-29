@@ -1,0 +1,11 @@
+7 8 6 true true 7.00 number
+/usr/lib 8 /USR/LIB 3 /usr/lib/x string
+up down up
+plain! 5 s
+true false yes
+6 10,20,30 two false
+1 2 /b 1,2
+1 /usr/lib undefined
+3 9
+6
+6

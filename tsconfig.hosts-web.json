@@ -1,0 +1,13 @@
+{
+  // The web halves of tsconfig.hosts.json: the same project under the browser's types.
+  "extends": "./tsconfig.hosts.json",
+  "compilerOptions": { "noLib": false, "lib": ["ESNext", "DOM", "DOM.Iterable"] },
+  "include": [
+    "packages/*/src/host/**/web.ts",
+    "packages/*/types/lith-native-*.d.ts",
+    "packages/std/lith-modules.d.ts",
+    "tsconfig.hosts.d.ts",
+    "tsconfig.hosts-dom.d.ts"
+  ],
+  "exclude": ["packages/lapis", "packages/llvm", "packages/lapis-compiler", "packages/compiler"]
+}

@@ -1,0 +1,11 @@
+107 undefined
+optional member get arg get
+107 undefined
+optional call get arg get
+10,25,30
+compound element array index
+0 9 0,9
+nullish element slots key slots key value
+do-while 1 0
+for await break v1 closed after
+mixed using async sync Suppressed(d-sync over Suppressed(d-async over body))

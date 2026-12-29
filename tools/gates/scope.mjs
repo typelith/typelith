@@ -1,0 +1,489 @@
+#!/usr/bin/env node
+// Path and dependency graph based classification of gates (coarse buckets + domain routing + reverse dependency closure of packages / crates).
+// Only for incremental MR checks; the full MR / daily / release runs before merging never pass --changed.
+//
+//   node tools/gates/scope.mjs <cargo|tests|release|formal|compiler|std-wpt|lapis|inspect> --changed <base>
+//     Exit code 0: this class of gates must run (prints the reason: the first file hit); 3: unaffected path, prints "NOT RUN (unaffected path)"; 2: the change set cannot be computed (no guessing).
+
+import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { stripTsComments } from "./lex-strip.mjs";
+
+/** The repository. */
+export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+
+const CARGO_PREFIXES = ["crates/", ".cargo/"];
+/** Files outside crates/ that crate sources include_str! / include_bytes! → the crate reading them (checked by a scan in gates-scope.test.mjs). */
+const CRATE_INPUTS = new Map([
+  // crates/lith-intl/tests/collator_ascii.rs: the comparison of std's ASCII collation table with ICU4X is a cargo test
+  ["packages/std/src/intl/text.ts", "lith-intl"],
+  // crates/lapis/src/gesture_tests.rs: the drag decision table shared by T0 and TS
+  ["packages/lapis/test/fixtures/gesture-cases.json", "lapis"],
+  // crates/lapis-edit/src/filter.rs: the input mask decision table shared with TS
+  ["packages/lapis/test/fixtures/mask-cases.tsv", "lapis-edit"],
+  ["packages/lapis/test/fixtures/mask-edits.tsv", "lapis-edit"],
+  // crates/lith-abi/tests/manifest.rs: the runtime layout hash recorded by the compiler must equal the one build.rs generates
+  ["packages/compiler/src/driver/toolchain/layout-hash.gen.ts", "lith-abi"],
+]);
+const CARGO_FILES = new Set([
+  "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "clippy.toml",
+  ...CRATE_INPUTS.keys(),
+]);
+
+const RELEASE_PREFIXES = [
+  "packages/compiler/src/mir/",
+  "packages/compiler/src/emit/",
+  "packages/compiler/src/driver/",
+  "packages/compiler/src/hir/",
+  "packages/llvm/",
+  "packages/host-node/",
+  "packages/host-native/",
+  "packages/std/",
+  "packages/db/",
+  "packages/lapis",
+  "packages/i18n/",
+  "crates/",
+  ".cargo/",
+  "tests/",
+  "tools/",
+];
+const RELEASE_FILES = new Set([
+  ...CARGO_FILES, "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
+]);
+
+const INFRA_FILES = new Set([
+  "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "clippy.toml",
+  "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".oxlintrc.json",
+  "tsconfig.json", "tsconfig.subset.json", "tsconfig.erasable.json", "tsconfig.hosts.json", "tsconfig.hosts-web.json",
+  "tools/gates.mjs", "tools/lith-native.mjs", "tools/gen.mjs",
+]);
+
+export const LAPIS_PACKAGE_DIRS = new Set(["lapis", "lapis-compiler", "lapis-primitives", "lapis-kit", "lapis-core-types", "i18n", "os-tester"]);
+export const LAPIS_CRATE_DIRS = new Set(["lapis", "lapis-gpu", "lapis-path", "lapis-edit", "lapis-host", "lapis-os-tester"]);
+const COMPILER_PACKAGE_DIRS = new Set(["compiler", "llvm", "host-node", "host-native", "std", "tsconfig"]);
+
+export function nodeFileInScope(rel, lane, impact) {
+  if (rel.startsWith("packages/")) {
+    const pkg = rel.split("/")[1];
+    if (lane === "core" && LAPIS_PACKAGE_DIRS.has(pkg)) return false;
+    if (lane === "lapis" && !LAPIS_PACKAGE_DIRS.has(pkg) && ["compiler", "llvm", "host-node", "host-native", "std"].includes(pkg)) return false;
+    return !impact || impact.fullFallback || impact.affectedPackages.has(pkg);
+  }
+  // A test outside packages/ also runs when a package it imports is affected.
+  const imports = () => [...readFileSync(join(REPO_ROOT, rel), "utf8").matchAll(IMPORT_RE)]
+    // the product sources only: a host triple or a test helper is not what such a test checks
+    .some((m) => impact.affectedPackages.has(/\/packages\/([^/]+)\/src\/(?!util\/)/.exec(m[1])?.[1]));
+  return lane !== "lapis" && (!impact || impact.fullFallback || impact.toolsChanged || imports());
+}
+
+export const LAPIS_PROJECTS = ["packages/lapis/test/ui/tsconfig.json", "packages/lapis-editor/tsconfig.json", "packages/camera/tsconfig.json"];
+
+export function needsLapisDist(rel) {
+  const pkg = rel.startsWith("packages/") ? rel.split("/")[1] : "";
+  return LAPIS_PACKAGE_DIRS.has(pkg) || pkg === "loro" || LAPIS_PROJECTS.some(project => rel.startsWith(dirname(project) + "/")) ||
+    rel.includes("e2e-app-lapis") || rel.includes("e2e-lapis");
+}
+
+// Cargo does not know which JS packages exercise a native component.
+const CRATE_TO_PACKAGES = new Map();
+for (const name of ["lith", "lith-core", "lith-core-napi", "lith-runtime", "lith-abi", "lith-macros", "lith-prebuild",
+  "lith-io", "lith-http23", "lith-http23-base", "lith-crypto", "lith-crypto-rt", "lith-bytes-rt", "lith-intl", "lith-intl-rt", "lith-intl-datagen"]) {
+  CRATE_TO_PACKAGES.set(name, ["compiler", "std", "host-node", "host-native"]);
+}
+for (const name of LAPIS_CRATE_DIRS) CRATE_TO_PACKAGES.set(name, ["lapis", "lapis-compiler"]);
+CRATE_TO_PACKAGES.set("lith-presentation", ["lapis", "lapis-compiler"]);
+for (const name of ["lith-db", "lith-db-mysql", "lith-db-postgres", "lith-db-sqlite"]) CRATE_TO_PACKAGES.set(name, ["db"]);
+CRATE_TO_PACKAGES.set("lith-inspector", ["compiler", "host-node"]);
+CRATE_TO_PACKAGES.set("lith-dbus", ["dbus"]);
+CRATE_TO_PACKAGES.set("lith-jni", ["android"]);
+CRATE_TO_PACKAGES.set("lith-winrt", ["windows"]);
+CRATE_TO_PACKAGES.set("lith-swift", ["darwin"]);
+CRATE_TO_PACKAGES.set("lith-loro", ["loro"]);
+CRATE_TO_PACKAGES.set("lith-image", ["image"]);
+CRATE_TO_PACKAGES.set("lith-barcode", ["barcode"]);
+CRATE_TO_PACKAGES.set("lapis-av", ["av"]);
+CRATE_TO_PACKAGES.set("lapis-camera", ["camera"]);
+CRATE_TO_PACKAGES.set("lith-bindgen-conformance", ["compiler"]);
+
+const NON_WORKSPACE_CRATE_DIRS = new Map([
+  ["crates/lith-image", "lith-image"],
+  ["crates/lith-barcode", "lith-barcode"],
+  ["crates/lapis-av", "lapis-av"],
+  ["crates/lapis-camera", "lapis-camera"],
+]);
+const CAPABILITY_CRATE_DIRS = new Set([
+  "lith-dbus", "lith-jni", "lith-winrt", "lith-swift", "lith-loro",
+  "lith-db", "lith-db-mysql", "lith-db-postgres", "lith-db-sqlite",
+  "lith-image", "lith-barcode", "lapis-av", "lapis-camera",
+]);
+
+let backendImportCache;
+const IMPORT_RE = /(?:\bfrom\s+|^\s*import\s+|^\s*export\s+[^;'"]*?\bfrom\s+|\bimport\s*\(\s*)["'](\.[^"']+)["']/gm;
+
+/**
+ * Modules of the frontend (fe/) imported directly or indirectly by mir/ and emit/ (relative to the repository root).
+ */
+export function frontendImportedByBackend() {
+  if (backendImportCache !== undefined) return backendImportCache;
+  const src = resolve(REPO_ROOT, "packages/compiler/src");
+  const seen = new Set();
+  const found = new Set();
+  const queue = [];
+  const seed = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) seed(p);
+      else if (e.name.endsWith(".ts")) queue.push(p);
+    }
+  };
+  for (const d of ["mir", "emit"]) if (existsSync(join(src, d))) seed(join(src, d));
+  while (queue.length > 0) {
+    const p = queue.pop();
+    if (seen.has(p)) continue;
+    seen.add(p);
+    const cleaned = stripTsComments(readFileSync(p, "utf8"));
+    for (const m of cleaned.matchAll(IMPORT_RE)) {
+      const abs = resolve(dirname(p), m[1].replace(/\.js$/, ".ts"));
+      if (!abs.endsWith(".ts") || !existsSync(abs)) continue;
+      const target = relative(REPO_ROOT, abs).split(sep).join("/");
+      if (target.startsWith("packages/compiler/src/fe/")) found.add(target);
+      queue.push(abs);
+    }
+  }
+  backendImportCache = found;
+  return found;
+}
+
+/** Documentation changes: docs/** or any .md (note: tests/spine/*.spine.md is an executable IR probe, not pure documentation) */
+export function isDocsPath(p) {
+  if (p.startsWith("tests/spine/")) return false;
+  return p.startsWith("docs/") || p.endsWith(".md");
+}
+
+function isInfraPath(p) {
+  return INFRA_FILES.has(p) || p.startsWith("tools/gates/");
+}
+
+/** The checker that only the native compiler links: a workspace of its own, no part of the runtime */
+function isCheckerPath(p) {
+  return p.startsWith("tsrs/") || p.startsWith("crates/lith-checker/");
+}
+
+const KNOWN_KINDS = new Set(["cargo", "tests", "release", "formal", "compiler", "std-wpt", "lapis", "inspect", "cache-verify"]);
+
+/**
+ * Whether a class of gates needs to run for this change set.
+ * @param {string} kind
+ * @param {readonly string[]} changed  paths relative to the repository root
+ * @returns {{ run: boolean, why: string }}
+ */
+export function scopeDecision(kind, changed) {
+  if (!KNOWN_KINDS.has(kind)) throw new Error(`scope: unknown gate kind ${kind}`);
+  if (changed.length === 0) return { run: true, why: "empty change set: no pruning, run" };
+  let hit;
+  if (kind === "cargo") {
+    hit = changed.find((p) => CARGO_FILES.has(p) || CARGO_PREFIXES.some((d) => p.startsWith(d)));
+  } else if (kind === "tests") {
+    hit = changed.find((p) => !isDocsPath(p));
+  } else if (kind === "release") {
+    hit = changed.find((p) => !isDocsPath(p) && (RELEASE_FILES.has(p) || frontendImportedByBackend().has(p) || RELEASE_PREFIXES.some((d) => p.startsWith(d))));
+  } else if (kind === "formal") {
+    hit = changed.find((p) => !isDocsPath(p) && (
+      isInfraPath(p) || p.startsWith("formal/") || isCheckerPath(p) || p.startsWith("packages/compiler/src/fe/checker/") ||
+      /^packages\/compiler\/src\/(?:hir|mir|emit|driver)\//.test(p) ||
+      p === "packages/compiler/src/fe/passes/t2/serde/json-union.ts" || p.startsWith("packages/compiler/src/fe/assemble/") ||
+      p.startsWith("crates/lith-abi/") || /^crates\/lith-runtime\/src\/(?:gc|object|isolate|detached)\//.test(p) ||
+      p.startsWith("tools/corpus/")
+    ));
+  } else if (kind === "compiler") {
+    hit = changed.find((p) => !isDocsPath(p) && (
+      isInfraPath(p) || isCheckerPath(p) || p.startsWith("formal/") ||
+      (p.startsWith("crates/") && CRATE_TO_PACKAGES.get(p.split("/")[1])?.includes("std")) ||
+      p.startsWith("tests/trace/") || p.startsWith("tests/spine/") ||
+      p === "tests/pass-dev.txt" || p === "tests/expect-reject.txt" || p === "tests/known-red.txt" ||
+      p.startsWith("tools/corpus") || ["tools/ir-spine.mjs", "tools/bench.mjs"].includes(p) ||
+      (/^packages\/([^/]+)\//.test(p) && COMPILER_PACKAGE_DIRS.has(p.split("/")[1]))
+    ));
+  } else if (kind === "std-wpt") {
+    hit = changed.find((p) => !isDocsPath(p) && (
+      isInfraPath(p) || p.startsWith("packages/std/") ||
+      p.startsWith("crates/lith-runtime/") || p.startsWith("crates/lith-io/") || p.startsWith("crates/lith-http23/") ||
+      p.startsWith("crates/lith-crypto") || p.startsWith("crates/lith-bytes-rt/") || p.startsWith("crates/lith-intl") ||
+      p.startsWith("tests/wpt/") || p.startsWith("tests/network/") ||
+      p.startsWith("tests/webcrypto/") || p.startsWith("tests/prune/") || p.startsWith("tests/corpus-ext/") || p.startsWith("tools/corpus")
+    ));
+  } else if (kind === "lapis") {
+    hit = changed.find((p) => !isDocsPath(p) && (
+      isInfraPath(p) || p.startsWith("examples/") || p.startsWith("tests/lapis") ||
+      p.startsWith("tools/lapis/") ||
+      (/^packages\/([^/]+)\//.test(p) && (LAPIS_PACKAGE_DIRS.has(p.split("/")[1]) || !COMPILER_PACKAGE_DIRS.has(p.split("/")[1]))) ||
+      (/^crates\/([^/]+)\//.test(p) && (LAPIS_CRATE_DIRS.has(p.split("/")[1]) || CAPABILITY_CRATE_DIRS.has(p.split("/")[1]))) ||
+      p.startsWith("crates/lith-prebuild/presentation/")
+    ));
+  } else if (kind === "inspect") {
+    hit = changed.find((p) => !isDocsPath(p) && (
+      isInfraPath(p) || p.startsWith("crates/lith-inspector/") ||
+      p.startsWith("packages/compiler/src/driver/inspector") ||
+      p.startsWith("packages/compiler/src/driver/watch") ||
+      p.startsWith("packages/host-node/src/commands/") ||
+      p === "packages/compiler/test/inspector-record-e2e.test.mjs" ||
+      p.startsWith("tools/test/inspector-") || p.startsWith("tools/inspector/") || p === "tools/stress/commands-e2e.mjs"
+    ));
+  } else if (kind === "cache-verify") {
+    hit = changed.find((p) => !isDocsPath(p) && (
+      isInfraPath(p) || p.startsWith("tools/corpus") ||
+      // what the keys are made of (fe) and what stops an invalidation early (the checker surface)
+      /^packages\/compiler\/src\/(fe\/(checker\/tir\/surface|plan|session|session-graph|tir-round|spec\/module-keys)|driver\/(frontend|workers\/macro-worker-program|project\/plugin-command))\.ts$/.test(p) ||
+      p.startsWith("packages/compiler/src/driver/cache/") ||
+      p === "packages/compiler/src/driver/codegen/llvm-task.ts" ||
+      p === "packages/host-node/src/cache-inputs.mjs" ||
+      p === "packages/host-node/src/cache-root.mjs" ||
+      p === "packages/host-node/src/file-hash.mjs"
+    ));
+  }
+  return hit !== undefined ? { run: true, why: `${hit} changed (${changed.length} files in all)` } : { run: false, why: `none of the ${changed.length} changed files is related` };
+}
+
+let wsGraphCache;
+
+/**
+ * Computes the reverse dependency graph of packages/* and crates/** automatically (no hand-written list).
+ */
+export function workspaceImpactGraph(lithRoot = REPO_ROOT) {
+  if (wsGraphCache && wsGraphCache.lithRoot === lithRoot) return wsGraphCache;
+
+  // 1. JS/TS packages
+  const pkgNameToDir = new Map();
+  const pkgRevDeps = new Map(); // dir -> Set<dependent dir>
+  const pkgRawDeps = new Map();
+  const pkgsDir = join(lithRoot, "packages");
+  if (existsSync(pkgsDir)) {
+    for (const dir of readdirSync(pkgsDir)) {
+      const pj = join(pkgsDir, dir, "package.json");
+      if (!existsSync(pj)) continue;
+      const meta = JSON.parse(readFileSync(pj, "utf8"));
+      const name = meta.name ?? dir;
+      pkgNameToDir.set(name, dir);
+      pkgRevDeps.set(dir, new Set());
+      pkgRawDeps.set(dir, [
+        ...Object.keys(meta.dependencies ?? {}),
+        ...Object.keys(meta.devDependencies ?? {}),
+        ...Object.keys(meta.peerDependencies ?? {}),
+        ...Object.keys(meta.optionalDependencies ?? {}),
+      ]);
+    }
+    for (const [dir, deps] of pkgRawDeps) {
+      for (const depName of deps) {
+        const depDir = pkgNameToDir.get(depName);
+        if (depDir && depDir !== dir) pkgRevDeps.get(depDir).add(dir);
+      }
+    }
+  }
+
+  // 1b. Cross-package contract test hosts (`packages/<host>/test/tsconfig.json` including `../../<target>/src/...`)
+  // Tracked separately from pkgRevDeps so touching `clipboard` runs `lapis-core-types/test` (1 hop) without transitively
+  // fanning out through every package that depends on `@lapisui/core-types`.
+  const testHostOf = new Map();
+  if (existsSync(pkgsDir)) {
+    for (const hostDir of readdirSync(pkgsDir)) {
+      const testTsconfig = join(pkgsDir, hostDir, "test", "tsconfig.json");
+      if (!existsSync(testTsconfig)) continue;
+      const raw = readFileSync(testTsconfig, "utf8");
+      for (const m of raw.matchAll(/\.\.\/\.\.\/([a-z0-9-]+)\//g)) {
+        const targetDir = m[1];
+        if (targetDir !== hostDir && pkgRevDeps.has(targetDir)) {
+          if (!testHostOf.has(targetDir)) testHostOf.set(targetDir, new Set());
+          testHostOf.get(targetDir).add(hostDir);
+        }
+      }
+    }
+  }
+
+  // The platform programs (packages/*/test/{android,linux,windows}/) are type-checked by lapis-core-types/test/programs.test.mjs.
+  const programHost = "lapis-core-types";
+  for (const dir of pkgRevDeps.keys()) {
+    if (dir === programHost || !pkgRevDeps.has(programHost)) continue;
+    if (!["android", "linux", "windows"].some((os) => existsSync(join(pkgsDir, dir, "test", os)))) continue;
+    testHostOf.set(dir, (testHostOf.get(dir) ?? new Set()).add(programHost));
+  }
+
+  // 2. Rust crates (from root Cargo.toml workspace.members)
+  const crateDirToName = new Map(); // "crates/..." -> cargo pkg name
+  const crateRevDeps = new Map();   // pkgName -> Set<dependent pkgName>
+  const crateTomls = new Map();
+  const rootCargo = join(lithRoot, "Cargo.toml");
+  if (existsSync(rootCargo)) {
+    const text = readFileSync(rootCargo, "utf8");
+    const m = text.match(/members\s*=\s*\[([^\]]+)\]/);
+    const members = m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : [];
+    for (const mDir of members) {
+      const tomlPath = join(lithRoot, mDir, "Cargo.toml");
+      if (!existsSync(tomlPath)) continue;
+      const t = readFileSync(tomlPath, "utf8");
+      const nm = t.match(/^\s*name\s*=\s*"([^"]+)"/m);
+      const pkgName = nm ? nm[1] : mDir.split("/").pop();
+      crateDirToName.set(mDir, pkgName);
+      crateRevDeps.set(pkgName, new Set());
+      crateTomls.set(pkgName, { dir: mDir, text: t });
+    }
+    for (const [pkgName, { dir, text: t }] of crateTomls) {
+      for (const pm of t.matchAll(/path\s*=\s*"([^"]+)"/g)) {
+        const depRel = relative(lithRoot, resolve(lithRoot, dir, pm[1])).split(sep).join("/");
+        const depPkg = crateDirToName.get(depRel);
+        if (depPkg && depPkg !== pkgName) crateRevDeps.get(depPkg)?.add(pkgName);
+      }
+    }
+  }
+
+  wsGraphCache = { lithRoot, pkgRevDeps, testHostOf, crateDirToName, crateRevDeps };
+  return wsGraphCache;
+}
+
+function transitiveClosure(seeds, revMap) {
+  const out = new Set(seeds);
+  const q = [...seeds];
+  while (q.length > 0) {
+    const cur = q.pop();
+    for (const next of revMap.get(cur) ?? []) {
+      if (!out.has(next)) { out.add(next); q.push(next); }
+    }
+  }
+  return out;
+}
+
+/**
+ * Computes a fine-grained impact report for a set of changed files (affected TS package closure, Rust crate closure, domain switches and whether to escalate to full).
+ */
+export function analyzeImpact(changed, lithRoot = REPO_ROOT) {
+  const graph = workspaceImpactGraph(lithRoot);
+  const allPackages = new Set(graph.pkgRevDeps.keys());
+  const allCrates = new Set(graph.crateRevDeps.keys());
+  const docsOnly = changed.length > 0 && changed.every(isDocsPath);
+
+  let fullFallback = changed.length === 0;
+  let fallbackReason = changed.length === 0 ? "empty change set" : "";
+  const directPkgs = new Set();
+  const directCrates = new Set();
+  let toolsChanged = false;
+
+  const sortedCrateDirs = [...graph.crateDirToName.keys()].sort((a, b) => b.length - a.length);
+
+  for (const p of changed) {
+    if (isDocsPath(p)) continue;
+    if (isInfraPath(p)) {
+      fullFallback = true;
+      fallbackReason ||= `touches root infrastructure ${p}`;
+      continue;
+    }
+    if (isCheckerPath(p)) {
+      directPkgs.add("compiler").add("host-native");
+      continue;
+    }
+    if (p.startsWith("packages/")) {
+      const seg = p.split("/")[1];
+      if (graph.pkgRevDeps.has(seg)) directPkgs.add(seg);
+      else { fullFallback = true; fallbackReason ||= `unrecognized package path ${p}`; }
+      if (CRATE_INPUTS.has(p)) directCrates.add(CRATE_INPUTS.get(p));
+      continue;
+    }
+    if (p.startsWith("crates/")) {
+      const rel = p;
+      const hitDir = sortedCrateDirs.find((d) => rel === d || rel.startsWith(d + "/"));
+      if (hitDir) directCrates.add(graph.crateDirToName.get(hitDir));
+      else {
+        const extraDir = [...NON_WORKSPACE_CRATE_DIRS.keys()].find((d) => rel === d || rel.startsWith(d + "/"));
+        if (extraDir) {
+          for (const pkg of CRATE_TO_PACKAGES.get(NON_WORKSPACE_CRATE_DIRS.get(extraDir)) ?? []) directPkgs.add(pkg);
+          if (graph.crateDirToName.has("crates/lith-prebuild")) directCrates.add("lith-prebuild");
+        } else { fullFallback = true; fallbackReason ||= `unrecognized crate path ${p}`; }
+      }
+      continue;
+    }
+    if (p.startsWith("tools/")) {
+      toolsChanged = true;
+      continue;
+    }
+    if (p.startsWith("examples/") || p.startsWith("tests/lapis/")) {
+      directPkgs.add("lapis");
+      continue;
+    }
+    if (p.startsWith("formal/") || p.startsWith("tests/")) {
+      directPkgs.add("compiler");
+      continue;
+    }
+    fullFallback = true;
+    fallbackReason ||= `unknown top-level path ${p}`;
+  }
+
+  const affectedCrates = fullFallback ? allCrates : transitiveClosure(directCrates, graph.crateRevDeps);
+  for (const crate of affectedCrates) {
+    for (const pkg of CRATE_TO_PACKAGES.get(crate) ?? allPackages) directPkgs.add(pkg);
+  }
+  const affectedPackages = fullFallback ? allPackages : transitiveClosure(directPkgs, graph.pkgRevDeps);
+  if (!fullFallback) {
+    for (const pkg of [...affectedPackages]) {
+      for (const hostPkg of graph.testHostOf.get(pkg) ?? []) affectedPackages.add(hostPkg);
+    }
+  }
+
+
+  const domains = {};
+  for (const k of KNOWN_KINDS) domains[k] = fullFallback ? { run: true, why: `run all: ${fallbackReason}` } : scopeDecision(k, changed);
+
+  return {
+    fullFallback,
+    fallbackReason,
+    docsOnly,
+    toolsChanged: fullFallback || toolsChanged,
+    affectedPackages,
+    affectedCrates,
+    domains,
+  };
+}
+
+function git(repoRoot, ...args) {
+  const r = spawnSync("git", ["-C", repoRoot, ...args], { encoding: "utf8" });
+  if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${(r.stderr || r.error?.message || `exit code ${r.status}`).trim()}`);
+  return r.stdout;
+}
+
+const trunkRefs = ["refs/remotes/origin/main", "refs/heads/main"];
+
+export function mergeBase(repoRoot, base) {
+  if (base === undefined) {
+    const refs = new Set(git(repoRoot, "for-each-ref", "--format=%(refname)", ...trunkRefs).split("\n"));
+    base = trunkRefs.find((ref) => refs.has(ref));
+    if (!base) throw new Error(`no trunk ref found: ${trunkRefs.join(", ")}`);
+  }
+  return git(repoRoot, "merge-base", base, "HEAD").trim();
+}
+
+export function changedFiles(repoRoot, base) {
+  const sha = mergeBase(repoRoot, base);
+  // -z: without it git quotes a non-ASCII name, and no prefix rule matches it
+  const lines = [
+    ...git(repoRoot, "diff", "--name-only", "--no-renames", "-z", sha).split("\0"),
+    ...git(repoRoot, "ls-files", "--others", "--exclude-standard", "-z").split("\0"),
+  ];
+  return { mergeBase: sha, files: [...new Set(lines.filter((l) => l !== ""))].sort() };
+}
+
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [kind, flag, base] = process.argv.slice(2);
+  if (!KNOWN_KINDS.has(kind) || flag !== "--changed" || !base) {
+    console.error(`usage: node tools/gates/scope.mjs <${[...KNOWN_KINDS].join("|")}> --changed <base>`);
+    process.exit(2);
+  }
+  let changed;
+  try {
+    changed = changedFiles(REPO_ROOT, base);
+  } catch (e) {
+    console.error(`scope: cannot compute the change set (${e.message})`);
+    process.exit(2);
+  }
+  const d = analyzeImpact(changed.files).domains[kind];
+  console.log(`${kind}: ${d.run ? "run" : "NOT RUN (unaffected path)"}: ${d.why}; base ${base} merge base ${changed.mergeBase.slice(0, 12)}`);
+  process.exit(d.run ? 0 : 3);
+}

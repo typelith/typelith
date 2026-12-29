@@ -1,0 +1,6 @@
+then called
+awaited 42
+then called
+rejected neg
+then called
+resolved 10

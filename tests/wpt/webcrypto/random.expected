@@ -1,0 +1,5 @@
+0 true
+65536 true
+65537 QuotaExceededError
+QuotaExceededError
+TypeMismatchError

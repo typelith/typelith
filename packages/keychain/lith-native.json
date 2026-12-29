@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/android-biometric.gen.ts": {
+      "platform": "android",
+      "module": "keychain_biometric_android",
+      "requires": {
+        "abstractCallbacks": [
+          "android/hardware/biometrics/BiometricPrompt$AuthenticationCallback#onAuthenticationError(ILjava/lang/CharSequence;)V",
+          "android/hardware/biometrics/BiometricPrompt$AuthenticationCallback#onAuthenticationFailed()V",
+          "android/hardware/biometrics/BiometricPrompt$AuthenticationCallback#onAuthenticationSucceeded(Landroid/hardware/biometrics/BiometricPrompt$AuthenticationResult;)V"
+        ],
+        "jvmClasses": [
+          "android/app/Activity",
+          "android/content/Context",
+          "android/content/ContextWrapper",
+          "android/content/DialogInterface",
+          "android/hardware/biometrics/BiometricManager",
+          "android/hardware/biometrics/BiometricPrompt",
+          "android/hardware/biometrics/BiometricPrompt$AuthenticationCallback",
+          "android/hardware/biometrics/BiometricPrompt$AuthenticationResult",
+          "android/hardware/biometrics/BiometricPrompt$Builder",
+          "android/hardware/biometrics/BiometricPrompt$CryptoObject",
+          "android/os/CancellationSignal",
+          "android/security/keystore/KeyGenParameterSpec",
+          "android/security/keystore/KeyGenParameterSpec$Builder",
+          "android/view/ContextThemeWrapper",
+          "java/io/File",
+          "java/io/FileDescriptor",
+          "java/io/FileOutputStream",
+          "java/io/InputStream",
+          "java/nio/file/Files",
+          "java/nio/file/OpenOption",
+          "java/nio/file/Path",
+          "java/security/Key",
+          "java/security/KeyStore",
+          "java/security/spec/AlgorithmParameterSpec",
+          "java/util/concurrent/Executor",
+          "javax/crypto/Cipher",
+          "javax/crypto/KeyGenerator",
+          "javax/crypto/SecretKey",
+          "javax/crypto/spec/GCMParameterSpec",
+          "lith/callbacks/Lith_android_hardware_biometrics_BiometricPrompt_2AuthenticationCallback",
+          "lith/lapis/LapisContext"
+        ],
+        "permissions": [
+          "android.permission.USE_BIOMETRIC"
+        ]
+      }
+    },
+    "src/gen/android-signing.gen.ts": {
+      "platform": "android",
+      "module": "keychain_signing_android",
+      "requires": {
+        "jvmClasses": [
+          "lith/lapis/LapisSigning"
+        ]
+      }
+    },
+    "src/gen/android.gen.ts": {
+      "platform": "android",
+      "module": "keychain_android",
+      "requires": {
+        "jvmClasses": [
+          "android/content/Context",
+          "android/security/keystore/KeyGenParameterSpec",
+          "android/security/keystore/KeyGenParameterSpec$Builder",
+          "java/io/File",
+          "java/io/FileDescriptor",
+          "java/io/FileOutputStream",
+          "java/io/InputStream",
+          "java/nio/file/Files",
+          "java/nio/file/OpenOption",
+          "java/nio/file/Path",
+          "java/security/Key",
+          "java/security/KeyStore",
+          "java/security/spec/AlgorithmParameterSpec",
+          "javax/crypto/Cipher",
+          "javax/crypto/KeyGenerator",
+          "javax/crypto/SecretKey",
+          "javax/crypto/spec/GCMParameterSpec",
+          "lith/lapis/LapisContext"
+        ]
+      }
+    },
+    "src/gen/linux-signing.gen.ts": {
+      "platform": "linux",
+      "module": "keychain_signing_linux",
+      "requires": {
+        "dbusInterfaces": [
+          "org.freedesktop.DBus"
+        ]
+      }
+    },
+    "src/gen/linux.gen.ts": {
+      "platform": "linux",
+      "module": "secrets",
+      "requires": {
+        "dbusInterfaces": [
+          "org.freedesktop.Secret.Collection",
+          "org.freedesktop.Secret.Item",
+          "org.freedesktop.Secret.Prompt",
+          "org.freedesktop.Secret.Service"
+        ]
+      }
+    },
+    "src/gen/windows-bio.gen.ts": {
+      "platform": "windows",
+      "module": "keychain_bio",
+      "requires": {
+        "winrtClasses": [
+          "Windows.Security.Credentials.KeyCredentialManager",
+          "Windows.Security.Credentials.UI.UserConsentVerifier"
+        ]
+      }
+    },
+    "src/gen/windows-signing.gen.ts": {
+      "platform": "windows",
+      "module": "keychain_signing_windows",
+      "requires": {
+        "libraries": [
+          "KERNEL32.dll",
+          "USER32.dll",
+          "ncrypt.dll"
+        ]
+      }
+    },
+    "src/gen/windows.gen.ts": {
+      "platform": "windows",
+      "module": "win32",
+      "requires": {
+        "libraries": [
+          "ADVAPI32.dll"
+        ]
+      }
+    }
+  }
+}

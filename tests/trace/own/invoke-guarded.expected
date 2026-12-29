@@ -1,0 +1,27 @@
+abstract 73.5
+note sq
+note rect
+note tri
+dear ann0
+yo ann1
+dear ann2
+base.run
+getter ran
+from getter
+base.run
+proto
+own field
+old 7
+new 1
+klass 7
+many 10
+many 24
+many -8
+rest 0 3
+rest 0 30
+2
+mk1 nothing
+1
+mk2 nothing
+maybe 2
+caught true

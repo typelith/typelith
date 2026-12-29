@@ -1,0 +1,34 @@
+{
+  "name": "@lapisui/shortcut",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "lith": { "ffi": true },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@lapisui/core-types": "workspace:*",
+    "@typelith/android": "workspace:*",
+    "@typelith/dbus": "workspace:*",
+    "@typelith/windows": "workspace:*",
+    "lapisui": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.mjs"
+  },
+  "imports": {
+    "#shortcut/*": "./src/host/*.ts",
+    "#host": {
+      "lith-ios": "./src/host/ios.ts",
+      "lith-macos": "./src/host/macos.ts",
+      "lith-android": "./src/host/android.ts",
+      "lith-windows": "./src/host/windows.ts",
+      "lith-linux": "./src/host/linux.ts",
+      "browser": "./src/host/web.ts",
+      "default": "./src/host/unsupported.ts"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+en short "" | "1 yr, 2 mths, 3 wks, 4 days, 5 hr, 6 min, 7 sec, 8 ms, 9 μs, 10 ns" | "-1 day, 2 hr" | "2 days" | "1 hr" | "-5 min, 3 sec" | "500 ms" | "1 day, 9 sec" | "1,234 hr" | "59 sec, 999 ms, 999 μs, 999 ns"
+en long "" | "1 year, 2 months, 3 weeks, 4 days, 5 hours, 6 minutes, 7 seconds, 8 milliseconds, 9 microseconds, 10 nanoseconds" | "-1 day, 2 hours" | "2 days" | "1 hour" | "-5 minutes, 3 seconds" | "500 milliseconds" | "1 day, 9 seconds" | "1,234 hours" | "59 seconds, 999 milliseconds, 999 microseconds, 999 nanoseconds"
+en narrow "" | "1y 2m 3w 4d 5h 6m 7s 8ms 9μs 10ns" | "-1d 2h" | "2d" | "1h" | "-5m 3s" | "500ms" | "1d 9s" | "1,234h" | "59s 999ms 999μs 999ns"
+en digital "0:00:00" | "1 yr, 2 mths, 3 wks, 4 days, 5:06:07.00800901" | "-1 day, 2:00:00" | "2 days, 0:00:00" | "1:00:00" | "-0:05:03" | "0:00:00.5" | "1 day, 0:00:09" | "1234:00:00" | "0:00:59.999999999"
+zh short "" | "1年2个月3周4天5小时6分钟7秒8毫秒9微秒10纳秒" | "-1天2小时" | "2天" | "1小时" | "-5分钟3秒" | "500毫秒" | "1天9秒" | "1,234小时" | "59秒999毫秒999微秒999纳秒"
+zh long "" | "1年2个月3周4天5小时6分钟7秒钟8毫秒9微秒10纳秒" | "-1天2小时" | "2天" | "1小时" | "-5分钟3秒钟" | "500毫秒" | "1天9秒钟" | "1,234小时" | "59秒钟999毫秒999微秒999纳秒"
+zh narrow "" | "1年2个月3周4天5小时6分钟7秒8ms9μs10ns" | "-1天2小时" | "2天" | "1小时" | "-5分钟3秒" | "500ms" | "1天9秒" | "1,234小时" | "59秒999ms999μs999ns"
+zh digital "0:00:00" | "1年2个月3周4天5:06:07.00800901" | "-1天2:00:00" | "2天0:00:00" | "1:00:00" | "-0:05:03" | "0:00:00.5" | "1天0:00:09" | "1234:00:00" | "0:00:59.999999999"
+de short "" | "1 J, 2 Mon., 3 Wo., 4 Tg., 5 Std., 6 Min., 7 Sek., 8 ms, 9 μs und 10 ns" | "-1 Tg., 2 Std." | "2 Tg." | "1 Std." | "-5 Min., 3 Sek." | "500 ms" | "1 Tg., 9 Sek." | "1.234 Std." | "59 Sek., 999 ms, 999 μs und 999 ns"
+de long "" | "1 Jahr, 2 Monate, 3 Wochen, 4 Tage, 5 Stunden, 6 Minuten, 7 Sekunden, 8 Millisekunden, 9 Mikrosekunden und 10 Nanosekunden" | "-1 Tag, 2 Stunden" | "2 Tage" | "1 Stunde" | "-5 Minuten, 3 Sekunden" | "500 Millisekunden" | "1 Tag, 9 Sekunden" | "1.234 Stunden" | "59 Sekunden, 999 Millisekunden, 999 Mikrosekunden und 999 Nanosekunden"
+de narrow "" | "1 J, 2 M, 3 W, 4 T, 5h, 6 Min., 7 Sek., 8 ms, 9 μs und 10 ns" | "-1 T, 2h" | "2 T" | "1h" | "-5 Min., 3 Sek." | "500 ms" | "1 T, 9 Sek." | "1.234h" | "59 Sek., 999 ms, 999 μs und 999 ns"
+de digital "0:00:00" | "1 J, 2 Mon., 3 Wo., 4 Tg. und 5:06:07,00800901" | "-1 Tg., 2:00:00" | "2 Tg., 0:00:00" | "1:00:00" | "-0:05:03" | "0:00:00,5" | "1 Tg., 0:00:09" | "1234:00:00" | "0:00:59,999999999"
+ja short "" | "1 年 2 か月 3 週間 4 日 5 時間 6 分 7 秒 8 ms 9 μs 10 ns" | "-1 日 2 時間" | "2 日" | "1 時間" | "-5 分 3 秒" | "500 ms" | "1 日 9 秒" | "1,234 時間" | "59 秒 999 ms 999 μs 999 ns"
+ja long "" | "1 年 2 か月 3 週間 4 日 5 時間 6 分 7 秒 8 ミリ秒 9 マイクロ秒 10 ナノ秒" | "-1 日 2 時間" | "2 日" | "1 時間" | "-5 分 3 秒" | "500 ミリ秒" | "1 日 9 秒" | "1,234 時間" | "59 秒 999 ミリ秒 999 マイクロ秒 999 ナノ秒"
+ja narrow "" | "1y2m3w4d5h6m7s8ms9μs10ns" | "-1d2h" | "2d" | "1h" | "-5m3s" | "500ms" | "1d9s" | "1,234h" | "59s999ms999μs999ns"
+ja digital "0:00:00" | "1 年 2 か月 3 週間 4 日 5:06:07.00800901" | "-1 日 2:00:00" | "2 日 0:00:00" | "1:00:00" | "-0:05:03" | "0:00:00.5" | "1 日 0:00:09" | "1234:00:00" | "0:00:59.999999999"
+fr short "" | "1 an, 2 m., 3 sem., 4 j, 5 h, 6 min, 7 s, 8 ms, 9 μs et 10 ns" | "-1 j et 2 h" | "2 j" | "1 h" | "-5 min et 3 s" | "500 ms" | "1 j et 9 s" | "1 234 h" | "59 s, 999 ms, 999 μs et 999 ns"
+fr long "" | "1 an, 2 mois, 3 semaines, 4 jours, 5 heures, 6 minutes, 7 secondes, 8 millisecondes, 9 microsecondes et 10 nanosecondes" | "-1 jour et 2 heures" | "2 jours" | "1 heure" | "-5 minutes et 3 secondes" | "500 millisecondes" | "1 jour et 9 secondes" | "1 234 heures" | "59 secondes, 999 millisecondes, 999 microsecondes et 999 nanosecondes"
+fr narrow "" | "1a 2m. 3sem. 4j 5h 6min 7s 8ms 9μs 10ns" | "-1j 2h" | "2j" | "1h" | "-5min 3s" | "500ms" | "1j 9s" | "1 234h" | "59s 999ms 999μs 999ns"
+fr digital "0:00:00" | "1 an, 2 m., 3 sem., 4 j et 5:06:07,00800901" | "-1 j et 2:00:00" | "2 j et 0:00:00" | "1:00:00" | "-0:05:03" | "0:00:00,5" | "1 j et 0:00:09" | "1234:00:00" | "0:00:59,999999999"
+1天 1 day 1 day
+RangeError
+RangeError

@@ -1,0 +1,80 @@
+secret true HMAC sign,verify b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7
+SHA-1 effcdf6ae5eb2fa2d27416d5f184df9c259a7c79 true false false oct SmVmZQ HS1 sign,verify true
+secret false HMAC verify true
+SHA-256 5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843 true false false oct SmVmZQ HS256 sign,verify true
+secret false HMAC verify true
+SHA-384 af45d2e376484031617f78d2b58a6b1b9c7ef464f5a01b47e42ec3736322445e8e2240ca5e69e2c78b3239ecfab21649 true false false oct SmVmZQ HS384 sign,verify true
+secret false HMAC verify true
+sha-512 164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737 true false false oct SmVmZQ HS512 sign,verify true
+secret false HMAC verify true
+true true A128GCM
+tampered OperationError
+short OperationError
+aad OperationError
+tagLength OperationError
+true true A128GCM
+tampered OperationError
+short OperationError
+aad OperationError
+tagLength OperationError
+true true A256GCM
+tampered OperationError
+short OperationError
+aad OperationError
+tagLength OperationError
+wrong key OperationError
+secret false HKDF deriveKey,deriveBits 3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865
+8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8
+SHA-1 0c60c80f961f0e71f3a9b524af6012062fe037a6
+SHA-1 ea6c014dc72d6f8ccd1ed92ace1d41f0d8de8957
+SHA-256 632c2812e46d4604102ba7618e9d6d7d2f8128f6
+SHA-384 e03f8ca570b98475a9bcd7f73442f3990c3ec87f
+SHA-512 ded5fd36ace28019108070acb5acc9db892eb042
+secret true AES-GCM encrypt ad35240ac683febfaf3cd49d845473fbbbaa2437f5f82d5a415ae00ac76c6bfc
+secret true HMAC sign 4919e2e6a187e0702a3922fc4fcdef0c3b349dea1402ecbea9a89811eebcc4ec88a9509cede6b21de3e19d0cd994d75bc317a68c214ce191747fcfd549ec7721
+a2fe571c8c53279f474d924173696ea89809cd7dccf9200d9a97c600aa77d14363ca27af
+secret true HMAC sign 0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b
+secret false HMAC verify
+unwrap jwk of raw DataError
+export InvalidAccessError
+export hkdf NotSupportedError
+export spki of secret NotSupportedError
+wrap hidden InvalidAccessError
+usage InvalidAccessError
+other algorithm InvalidAccessError
+not for sign NotSupportedError
+unknown NotSupportedError
+unknown import NotSupportedError
+unknown hash NotSupportedError
+aes length DataError
+generate length OperationError
+bad usage SyntaxError
+no usage SyntaxError
+no usage generate SyntaxError
+empty hmac DataError
+hmac length DataError
+hmac length 0 OperationError
+hkdf extractable SyntaxError
+hkdf jwk NotSupportedError
+hkdf usage SyntaxError
+derive odd OperationError
+derive null OperationError
+derive long OperationError
+no iterations OperationError
+derive with hmac NotSupportedError
+secret false AES-GCM encrypt
+jwk kty DataError
+jwk alg DataError
+jwk use DataError
+jwk ops DataError
+jwk ext DataError
+jwk k DataError
+jwk bytes TypeError
+variable true
+case true
+hash object true
+stored true
+getter true
+spread true
+stored, then renamed SyntaxError
+literal type, then renamed SyntaxError

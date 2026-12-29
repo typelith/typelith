@@ -1,0 +1,16 @@
+<!-- Written for Typelith: only the members its code uses. Names and types on the wire are those of the public documentation,
+     fprint.freedesktop.org/fprintd-dev. -->
+<node>
+  <interface name="net.reactivated.Fprint.Manager">
+    <method name="GetDefaultDevice"><arg name="reader" type="o" direction="out"/></method>
+  </interface>
+  <interface name="net.reactivated.Fprint.Device">
+    <method name="ListEnrolledFingers"><arg name="user" type="s" direction="in"/><arg name="fingers" type="as" direction="out"/></method>
+    <!-- An empty user is the caller -->
+    <method name="Claim"><arg name="user" type="s" direction="in"/></method>
+    <method name="Release"/>
+    <method name="VerifyStart"><arg name="finger" type="s" direction="in"/></method>
+    <method name="VerifyStop"/>
+    <signal name="VerifyStatus"><arg name="outcome" type="s"/><arg name="last" type="b"/></signal>
+  </interface>
+</node>

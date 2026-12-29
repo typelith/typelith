@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/android.gen.ts": {
+      "platform": "android",
+      "module": "android_testlog",
+      "requires": {
+        "jvmClasses": [
+          "android/util/Log"
+        ]
+      }
+    },
+    "src/gen/handler.gen.ts": {
+      "platform": "android",
+      "module": "android_testhandler",
+      "requires": {
+        "jvmClasses": [
+          "android/os/Handler",
+          "android/os/Looper",
+          "java/lang/Runnable"
+        ]
+      }
+    }
+  }
+}

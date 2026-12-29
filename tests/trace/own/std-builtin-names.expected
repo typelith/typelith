@@ -1,0 +1,4 @@
+[] {} [object WeakRef] true
+WeakRef {}
+[] {} [object FinalizationRegistry] FinalizationRegistry {}
+[] [object WeakRef] true

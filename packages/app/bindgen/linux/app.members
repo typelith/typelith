@@ -1,0 +1,10 @@
+Application=open,proxy
+DBus=proxy,releaseName,requestName
+FileManager1=proxy,showItems
+Instance=forward,proxy
+OpenURI=openURI,proxy
+Properties=get,onPropertiesChanged,proxy,set
+Request=dbusClose,onResponse,proxy
+Settings=onSettingChanged,proxy,read,readAll,readOne
+locale1=getLocale,proxy
+timedate1=getTimezone,proxy

@@ -1,0 +1,3 @@
+UserConsentVerifier#checkAvailabilityAsync
+UserConsentVerifier#requestVerificationAsync
+KeyCredentialManager#isSupportedAsync

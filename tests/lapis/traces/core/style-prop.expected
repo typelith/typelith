@@ -1,0 +1,258 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui setClass 16777219 "relative flex flex-col gap-2 p-3 w-full h-full bg-slate-100"
+ui createElement 16777220 View
+ui setClass 16777220 "h-3 shrink-0 rounded-full bg-slate-300"
+ui createElement 16777221 View
+ui setStyleValue 16777221 0 2 10
+ui setClass 16777221 "h-full rounded-full bg-indigo-500 transition-all duration-200"
+ui insert 16777220 16777221 0
+ui insert 16777219 16777220 0
+ui createElement 16777222 Text
+ui setStyleValue 16777222 6 1 1
+ui setStyleValue 16777222 7 1 0
+ui setClass 16777222 "text-sm"
+ui createElement 16777223 Marker
+ui insert 16777222 16777223 0
+ui createText 16777224 "Progress 10%"
+ui insert 16777222 16777224 16777223
+ui insert 16777219 16777222 0
+ui createElement 16777225 View
+ui setClass 16777225 "p-2 rounded bg-white border"
+ui createElement 16777226 Text
+ui createText 16777227 "A long sentence that wraps over several lines in a narrow panel."
+ui insert 16777226 16777227 0
+ui insert 16777225 16777226 0
+ui insert 16777219 16777225 0
+ui createElement 16777228 View
+ui setClass 16777228 "w-32"
+ui createElement 16777229 Text
+ui setClass 16777229 "truncate"
+ui createText 16777230 "Truncated text that does not fit"
+ui insert 16777229 16777230 0
+ui insert 16777228 16777229 0
+ui insert 16777219 16777228 0
+ui createElement 16777231 View
+ui setClass 16777231 "flex flex-row flex-wrap gap-1"
+ui createElement 16777232 Text
+ui setClass 16777232 "px-2 rounded bg-white"
+ui createText 16777233 "alpha"
+ui insert 16777232 16777233 0
+ui insert 16777231 16777232 0
+ui createElement 16777234 Text
+ui setClass 16777234 "px-2 rounded bg-white"
+ui createText 16777235 "beta"
+ui insert 16777234 16777235 0
+ui insert 16777231 16777234 0
+ui createElement 16777236 Text
+ui setClass 16777236 "px-2 rounded bg-white"
+ui createText 16777237 "gamma"
+ui insert 16777236 16777237 0
+ui insert 16777231 16777236 0
+ui createElement 16777238 Text
+ui setClass 16777238 "px-2 rounded bg-white"
+ui createText 16777239 "delta"
+ui insert 16777238 16777239 0
+ui insert 16777231 16777238 0
+ui createElement 16777240 Text
+ui setClass 16777240 "px-2 rounded bg-white"
+ui createText 16777241 "epsilon"
+ui insert 16777240 16777241 0
+ui insert 16777231 16777240 0
+ui insert 16777219 16777231 0
+ui createElement 16777242 View
+ui setStyleValue 16777242 2 1 12
+ui setStyleValue 16777242 3 1 4
+ui setClass 16777242 "absolute w-16 h-6 rounded bg-black text-white text-xs transition-opacity"
+ui createText 16777243 "tip"
+ui insert 16777242 16777243 0
+ui insert 16777219 16777242 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+-- mount
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 6.1
+  create 8.1
+  create 9.1
+  create 10.1
+  create 11.1
+  create 12.1
+  create 13.1
+  create 14.1
+  create 15.1
+  create 16.1
+  create 17.1
+  create 18.1
+  create 19.1
+  create 20.1
+  create 21.1
+  create 22.1
+  create 23.1
+  create 24.1
+  create 25.1
+  create 26.1
+  create 27.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 26.1 into 3.1 before end
+  insert 15.1 into 3.1 before 26.1
+  insert 12.1 into 3.1 before 15.1
+  insert 9.1 into 3.1 before 12.1
+  insert 6.1 into 3.1 before 9.1
+  insert 4.1 into 3.1 before 6.1
+  insert 5.1 into 4.1 before end
+  insert 8.1 into 6.1 before end
+  insert 10.1 into 9.1 before end
+  insert 11.1 into 10.1 before end
+  insert 13.1 into 12.1 before end
+  insert 14.1 into 13.1 before end
+  insert 24.1 into 15.1 before end
+  insert 22.1 into 15.1 before 24.1
+  insert 20.1 into 15.1 before 22.1
+  insert 18.1 into 15.1 before 20.1
+  insert 16.1 into 15.1 before 18.1
+  insert 17.1 into 16.1 before end
+  insert 19.1 into 18.1 before end
+  insert 21.1 into 20.1 before end
+  insert 23.1 into 22.1 before end
+  insert 25.1 into 24.1 before end
+  insert 27.1 into 26.1 before end
+  box 1.1 0 0 200 300 opacity 1
+  box 3.1 0 0 200 300 opacity 1
+  paint 3.1 bg #f1f5f9ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 12 12 176 12 opacity 1
+  paint 4.1 bg #cbd5e1ff border #00000000 0 radius 9999 shadow #00000000 0 0 0 0
+  box 5.1 0 0 17.59375 12 opacity 1
+  paint 5.1 bg #6366f1ff border #00000000 0 radius 9999 shadow #00000000 0 0 0 0
+  box 6.1 12 32 176 20 opacity 1
+  box 8.1 0 0 176 20 opacity 1
+  glyphs 8.1 #000000ff 14 "Progress 10%" last-x 75.482421875 baseline 14.853515625
+  box 9.1 12 60 176 114 opacity 1
+  paint 9.1 bg #ffffffff border #e5e7ebff 1 radius 4 shadow #00000000 0 0 0 0
+  box 10.1 9 9 158 96 opacity 1
+  box 11.1 0 0 158 96 opacity 1
+  glyphs 11.1 #000000ff 16 "A long sentence thatwraps over severallines in a narrowpanel." last-x 39.1484375 baseline 17.546875
+  box 12.1 12 182 128 24 opacity 1
+  box 13.1 0 0 128 24 opacity 1 clip
+  box 14.1 0 0 128 24 opacity 1
+  glyphs 14.1 #000000ff 16 "Truncated text t..." last-x 120.0546875 baseline 17.546875
+  box 15.1 12 214 176 80 opacity 1
+  box 16.1 0 0 55.15625 24 opacity 1
+  paint 16.1 bg #ffffffff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 17.1 8 0 39.15625 24 opacity 1
+  glyphs 17.1 #000000ff 16 "alpha" last-x 30.25 baseline 17.546875
+  box 18.1 59.15625 0 47.140625 24 opacity 1
+  paint 18.1 bg #ffffffff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 19.1 8 0 31.140625 24 opacity 1
+  glyphs 19.1 #000000ff 16 "beta" last-x 22.2421875 baseline 17.546875
+  box 20.1 0 28 69.359375 24 opacity 1
+  paint 20.1 bg #ffffffff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 21.1 8 0 53.359375 24 opacity 1
+  glyphs 21.1 #000000ff 16 "gamma" last-x 44.453125 baseline 17.546875
+  box 22.1 73.359375 28 50.703125 24 opacity 1
+  paint 22.1 bg #ffffffff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 23.1 8 0 34.703125 24 opacity 1
+  glyphs 23.1 #000000ff 16 "delta" last-x 25.796875 baseline 17.546875
+  box 24.1 0 56 66.703125 24 opacity 1
+  paint 24.1 bg #ffffffff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 25.1 8 0 50.703125 24 opacity 1
+  glyphs 25.1 #000000ff 16 "epsilon" last-x 41.8046875 baseline 17.546875
+  box 26.1 12 4 64 24 opacity 1
+  paint 26.1 bg #000000ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 27.1 0 0 64 16 opacity 1
+  glyphs 27.1 #ffffffff 12 "tip" last-x 6 baseline 12.16015625
+checksum 1446531486
+ok bar is 10% of the track
+ok tip is out of flow at left 12 top 4
+ok label glyphs sent
+ok truncate: cut with an ellipsis, last glyph inside the box
+ok wrapped paragraph: several baselines
+panel 12 60 176 114 cut 0 0 128 24
+-- progress 10 → 60 (width transition)
+ui setStyleValue 16777221 0 2 60
+ui setText 16777224 "Progress 60%"
+tx 2
+  box 5.1 0 0 105.59375 12 opacity 1 curve 200ms (0.4000000059604645 0 0.20000000298023224 1)
+  paint 5.1 bg #6366f1ff border #00000000 0 radius 9999 shadow #00000000 0 0 0 0 anim colors shadow curve 200ms (0.4000000059604645 0 0.20000000298023224 1)
+  glyphs 8.1 #000000ff 14 "Progress 60%" last-x 75.482421875 baseline 14.853515625
+checksum 1271740887
+ok bar box with a curve
+checksum 966852279
+-- fade and shift the label
+ui setStyleValue 16777222 6 1 0.5
+ui setStyleValue 16777222 7 1 6
+tx 18
+  box 6.1 18 32 176 20 opacity 0.5
+  paint 6.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  glyphs 8.1 #000000ff 14 "Progress 60%" last-x 75.482421875 baseline 14.853515625
+checksum 315887494
+ok label box: opacity 0.5, moved by 6
+-- move the tooltip
+ui setStyleValue 16777242 2 1 80
+tx 19
+  box 26.1 80 4 64 24 opacity 1 no-move instant-size curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  paint 26.1 bg #000000ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  glyphs 27.1 #ffffffff 12 "tip" last-x 6 baseline 12.16015625
+checksum 4210684354
+ok tip moved to 80
+-- hide the panel (hidden: no box, instant)
+ui setClass 16777225 "p-2 rounded bg-white border hidden"
+tx 20
+  box 9.1 0 0 0 0 opacity 0
+  paint 9.1 bg #ffffffff border #e5e7ebff 1 radius 4 shadow #00000000 0 0 0 0
+  box 12.1 12 60 128 24 opacity 1
+  box 15.1 12 92 176 80 opacity 1
+checksum 3004392416
+ok panel hidden: opacity 0, no motion
+cut after hide 0 0 128 24
+ui setClass 16777225 "p-2 rounded bg-white border"
+tx 21
+  box 9.1 12 60 176 114 opacity 1
+  paint 9.1 bg #ffffffff border #e5e7ebff 1 radius 4 shadow #00000000 0 0 0 0
+  box 12.1 12 182 128 24 opacity 1
+  box 15.1 12 214 176 80 opacity 1
+checksum 4210684354
+ok panel back
+-- progress to 100, then remove the width override by going to 0
+ui setStyleValue 16777221 0 2 100
+ui setText 16777224 "Progress 100%"
+tx 22
+  box 5.1 0 0 176 12 opacity 1 curve 200ms (0.4000000059604645 0 0.20000000298023224 1)
+  paint 5.1 bg #6366f1ff border #00000000 0 radius 9999 shadow #00000000 0 0 0 0 anim colors shadow curve 200ms (0.4000000059604645 0 0.20000000298023224 1)
+  glyphs 8.1 #000000ff 14 "Progress 100%" last-x 83.2685546875 baseline 14.853515625
+checksum 399309597
+ok bar fills the track
+ui remove 16777243
+ui remove 16777242
+ui remove 16777241
+ui remove 16777240
+ui remove 16777239
+ui remove 16777238
+ui remove 16777237
+ui remove 16777236
+ui remove 16777235
+ui remove 16777234
+ui remove 16777233
+ui remove 16777232
+ui remove 16777231
+ui remove 16777230
+ui remove 16777229
+ui remove 16777228
+ui remove 16777227
+ui remove 16777226
+ui remove 16777225
+ui remove 16777224
+ui remove 16777223
+ui remove 16777222
+ui remove 16777221
+ui remove 16777220
+ui remove 16777219
+ui remove 16777218
+ui remove 16777217
+done

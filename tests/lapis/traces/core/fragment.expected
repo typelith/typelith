@@ -1,0 +1,453 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 Marker
+ui insert 16777218 16777219 0
+ui createElement 16777220 View
+ui createElement 16777221 View
+ui createElement 16777222 Text
+ui createText 16777223 "head"
+ui insert 16777222 16777223 0
+ui insert 16777221 16777222 0
+ui createElement 16777224 Marker
+ui insert 16777221 16777224 0
+ui createElement 16777225 Text
+ui createText 16777226 "inline"
+ui insert 16777225 16777226 0
+ui insert 16777221 16777225 16777224
+ui createElement 16777227 Marker
+ui insert 16777221 16777227 16777224
+ui createText 16777228 "nested "
+ui insert 16777221 16777228 16777227
+ui createElement 16777229 Marker
+ui insert 16777221 16777229 16777227
+ui createText 16777230 "1"
+ui insert 16777221 16777230 16777229
+ui createElement 16777231 Marker
+ui insert 16777221 16777231 0
+ui createElement 16777232 Text
+ui createElement 16777233 Marker
+ui insert 16777232 16777233 0
+ui createText 16777234 "p"
+ui insert 16777232 16777234 16777233
+ui insert 16777221 16777232 16777231
+ui createElement 16777235 Text
+ui createText 16777236 "b = "
+ui insert 16777235 16777236 0
+ui createElement 16777237 Marker
+ui insert 16777235 16777237 0
+ui createText 16777238 "1"
+ui insert 16777235 16777238 16777237
+ui insert 16777221 16777235 16777231
+ui createElement 16777239 Marker
+ui insert 16777221 16777239 0
+ui createElement 16777240 Marker
+ui insert 16777221 16777240 0
+ui createElement 16777241 Text
+ui createText 16777242 "just one"
+ui insert 16777241 16777242 0
+ui insert 16777221 16777241 16777240
+ui createElement 16777243 Marker
+ui insert 16777221 16777243 0
+ui createElement 16777244 Text
+ui createText 16777245 "narrow"
+ui insert 16777244 16777245 0
+ui insert 16777221 16777244 16777243
+ui createElement 16777246 Marker
+ui insert 16777221 16777246 0
+ui createElement 16777247 Text
+ui createText 16777248 "open 1"
+ui insert 16777247 16777248 0
+ui insert 16777221 16777247 16777246
+ui createElement 16777249 Marker
+ui insert 16777221 16777249 16777246
+ui createElement 16777250 Text
+ui createElement 16777251 Marker
+ui insert 16777250 16777251 0
+ui createText 16777252 "in show"
+ui insert 16777250 16777252 16777251
+ui insert 16777221 16777250 16777249
+ui createElement 16777253 Text
+ui createText 16777254 "b = "
+ui insert 16777253 16777254 0
+ui createElement 16777255 Marker
+ui insert 16777253 16777255 0
+ui createText 16777256 "1"
+ui insert 16777253 16777256 16777255
+ui insert 16777221 16777253 16777249
+ui createElement 16777257 Marker
+ui insert 16777221 16777257 0
+ui createElement 16777258 Marker
+ui insert 16777221 16777258 16777257
+ui createElement 16777259 Marker
+ui insert 16777221 16777259 16777257
+ui createElement 16777260 Marker
+ui insert 16777221 16777260 16777259
+ui createElement 16777261 Text
+ui createText 16777262 "x"
+ui insert 16777261 16777262 0
+ui insert 16777221 16777261 16777260
+ui createElement 16777263 Text
+ui createText 16777264 "#"
+ui insert 16777263 16777264 0
+ui createElement 16777265 Marker
+ui insert 16777263 16777265 0
+ui createText 16777266 "0"
+ui insert 16777263 16777266 16777265
+ui insert 16777221 16777263 16777260
+ui createElement 16777267 Marker
+ui insert 16777221 16777267 16777257
+ui createElement 16777268 Marker
+ui insert 16777221 16777268 16777257
+ui createElement 16777269 Marker
+ui insert 16777221 16777269 16777268
+ui createElement 16777270 Text
+ui createText 16777271 "y"
+ui insert 16777270 16777271 0
+ui insert 16777221 16777270 16777269
+ui createElement 16777272 Text
+ui createText 16777273 "#"
+ui insert 16777272 16777273 0
+ui createElement 16777274 Marker
+ui insert 16777272 16777274 0
+ui createText 16777275 "1"
+ui insert 16777272 16777275 16777274
+ui insert 16777221 16777272 16777269
+ui createElement 16777276 Text
+ui createText 16777277 "tail"
+ui insert 16777276 16777277 0
+ui insert 16777221 16777276 0
+ui insert 16777220 16777221 0
+ui insert 16777218 16777220 16777219
+ui createElement 16777278 View
+ui insert 16777218 16777278 16777219
+ui insert 16777217 16777218 0
+view
+  view
+    text
+      "head"
+    text
+      "inline"
+    "nested "
+    "1"
+    text
+      "p"
+    text
+      "b = "
+      "1"
+    text
+      "just one"
+    text
+      "narrow"
+    text
+      "open 1"
+    text
+      "in show"
+    text
+      "b = "
+      "1"
+    text
+      "x"
+    text
+      "#"
+      "0"
+    text
+      "y"
+    text
+      "#"
+      "1"
+    text
+      "tail"
+-- n = 2
+ui setText 16777238 "2"
+ui setText 16777230 "2"
+ui setText 16777256 "2"
+-- wide
+ui remove 16777245
+ui remove 16777244
+ui createElement 33554460 Marker
+ui insert 16777221 33554460 16777243
+ui createElement 33554461 Text
+ui createText 16777279 "w1"
+ui insert 33554461 16777279 0
+ui insert 16777221 33554461 33554460
+ui createElement 16777280 Text
+ui createText 16777281 "w2"
+ui insert 16777280 16777281 0
+ui insert 16777221 16777280 33554460
+view
+  view
+    text
+      "head"
+    text
+      "inline"
+    "nested "
+    "2"
+    text
+      "p"
+    text
+      "b = "
+      "2"
+    text
+      "just one"
+    text
+      "w1"
+    text
+      "w2"
+    text
+      "open 1"
+    text
+      "in show"
+    text
+      "b = "
+      "2"
+    text
+      "x"
+    text
+      "#"
+      "0"
+    text
+      "y"
+    text
+      "#"
+      "1"
+    text
+      "tail"
+ui remove 16777281
+ui remove 16777280
+ui remove 16777279
+ui remove 33554461
+ui remove 33554460
+ui createElement 50331676 Text
+ui createText 50331677 "narrow"
+ui insert 50331676 50331677 0
+ui insert 16777221 50331676 16777243
+-- close the Show
+pair in show cleanup
+ui remove 16777247
+ui remove 16777249
+ui remove 16777250
+ui remove 16777253
+ui createElement 33554469 Marker
+ui insert 16777221 33554469 16777246
+ui createElement 33554471 Text
+ui createText 33554472 "closed 1"
+ui insert 33554471 33554472 0
+ui insert 16777221 33554471 33554469
+ui createElement 33554470 Text
+ui createText 33554466 "closed 2"
+ui insert 33554470 33554466 0
+ui insert 16777221 33554470 33554469
+view
+  view
+    text
+      "head"
+    text
+      "inline"
+    "nested "
+    "2"
+    text
+      "p"
+    text
+      "b = "
+      "2"
+    text
+      "just one"
+    text
+      "narrow"
+    text
+      "closed 1"
+    text
+      "closed 2"
+    text
+      "x"
+    text
+      "#"
+      "0"
+    text
+      "y"
+    text
+      "#"
+      "1"
+    text
+      "tail"
+ui remove 33554469
+ui remove 33554471
+ui remove 33554470
+ui createElement 50331686 Text
+ui createText 50331682 "open 1"
+ui insert 50331686 50331682 0
+ui insert 16777221 50331686 16777246
+ui createElement 50331687 Marker
+ui insert 16777221 50331687 16777246
+ui createElement 50331688 Text
+ui createElement 50331685 Marker
+ui insert 50331688 50331685 0
+ui createText 33554467 "in show"
+ui insert 50331688 33554467 50331685
+ui insert 16777221 50331688 50331687
+ui createElement 33554468 Text
+ui createText 33554465 "b = "
+ui insert 33554468 33554465 0
+ui createElement 33554463 Marker
+ui insert 33554468 33554463 0
+ui createText 33554464 "2"
+ui insert 33554468 33554464 33554463
+ui insert 16777221 33554468 50331687
+-- reorder the For rows (two nodes each)
+ui createElement 33554495 Marker
+ui insert 16777221 33554495 16777257
+ui createElement 33554496 Marker
+ui insert 16777221 33554496 16777257
+ui createElement 33554497 Marker
+ui insert 16777221 33554497 33554496
+ui createElement 16777282 Text
+ui createText 16777283 "z"
+ui insert 16777282 16777283 0
+ui insert 16777221 16777282 33554497
+ui createElement 16777284 Text
+ui createText 16777285 "#"
+ui insert 16777284 16777285 0
+ui createElement 16777286 Marker
+ui insert 16777284 16777286 0
+ui createText 16777287 "1"
+ui insert 16777284 16777287 16777286
+ui insert 16777221 16777284 33554497
+ui insert 16777221 16777258 16777257
+ui insert 16777221 16777261 16777257
+ui insert 16777221 16777263 16777257
+ui insert 16777221 16777260 16777257
+ui insert 16777221 16777259 16777257
+ui setText 16777266 "2"
+ui setText 16777275 "0"
+view
+  view
+    text
+      "head"
+    text
+      "inline"
+    "nested "
+    "2"
+    text
+      "p"
+    text
+      "b = "
+      "2"
+    text
+      "just one"
+    text
+      "narrow"
+    text
+      "open 1"
+    text
+      "in show"
+    text
+      "b = "
+      "2"
+    text
+      "y"
+    text
+      "#"
+      "0"
+    text
+      "z"
+    text
+      "#"
+      "1"
+    text
+      "x"
+    text
+      "#"
+      "2"
+    text
+      "tail"
+ui remove 16777267
+ui remove 16777268
+ui remove 16777269
+ui remove 16777270
+ui remove 16777272
+ui remove 33554495
+ui remove 33554496
+ui remove 33554497
+ui remove 16777282
+ui remove 16777284
+ui setText 16777266 "0"
+ui remove 16777258
+ui remove 16777259
+ui remove 16777260
+ui remove 16777261
+ui remove 16777263
+view
+  view
+    text
+      "head"
+    text
+      "inline"
+    "nested "
+    "2"
+    text
+      "p"
+    text
+      "b = "
+      "2"
+    text
+      "just one"
+    text
+      "narrow"
+    text
+      "open 1"
+    text
+      "in show"
+    text
+      "b = "
+      "2"
+    text
+      "tail"
+-- a fragment at the top of render
+ui createElement 33554479 Marker
+ui insert 16777278 33554479 0
+ui createElement 33554481 Text
+ui createText 33554482 "r1"
+ui insert 33554481 33554482 0
+ui insert 16777278 33554481 33554479
+ui createElement 33554480 Marker
+ui insert 16777278 33554480 33554479
+ui createElement 33554477 Text
+ui createElement 33554478 Marker
+ui insert 33554477 33554478 0
+ui createText 33554476 "r"
+ui insert 33554477 33554476 33554478
+ui insert 16777278 33554477 33554480
+ui createElement 33554475 Text
+ui createText 33554474 "b = "
+ui insert 33554475 33554474 0
+ui createElement 33554500 Marker
+ui insert 33554475 33554500 0
+ui createText 33554502 "2"
+ui insert 33554475 33554502 33554500
+ui insert 16777278 33554475 33554480
+view
+  text
+    "r1"
+  text
+    "r"
+  text
+    "b = "
+    "2"
+ui setText 33554502 "3"
+ui setText 16777238 "3"
+ui setText 16777230 "3"
+ui setText 33554464 "3"
+ui remove 33554502
+ui remove 33554500
+ui remove 33554474
+ui remove 33554475
+ui remove 33554476
+ui remove 33554478
+ui remove 33554477
+ui remove 33554480
+pair r cleanup
+ui remove 33554482
+ui remove 33554481
+ui remove 33554479
+view
+done

@@ -1,0 +1,7 @@
+3 getA arg2 
+2 getA arg1 
+6 arg3 m 
+caught from getter boom 
+6 getA arg5 
+16 getB arg6 
+15 getSum arg7 arg8 

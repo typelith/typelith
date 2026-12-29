@@ -1,0 +1,16 @@
+{
+  "name": "@typelith/http23",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "description": "HTTP/2 over any byte stream and HTTP/3 over any datagram socket, with fetch's Request and Response (crates/lith-http23)",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types.ts"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=2 test/*.test.mjs"
+  }
+}

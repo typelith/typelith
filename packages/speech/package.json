@@ -1,0 +1,39 @@
+{
+  "name": "@lapisui/speech",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./recognize": "./src/recognize.ts"
+  },
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@typelith/darwin": "workspace:*",
+    "@lapisui/core-types": "workspace:*",
+    "@typelith/android": "workspace:*"
+  },
+  "imports": {
+    "#host": {
+      "lith-ios": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/macos.ts",
+      "lith-darwin": "./src/host/unsupported.ts",
+      "lith-android": "./src/host/android.ts",
+      "lith-windows": "./src/host/unimplemented.ts",
+      "lith-linux": "./src/host/unimplemented.ts",
+      "browser": "./src/host/unimplemented.ts",
+      "default": "./src/host/unsupported.ts"
+    },
+    "#host/recognize": {
+      "lith-ios": "./src/host/recognize/unimplemented.ts",
+      "lith-macos": "./src/host/recognize/unimplemented.ts",
+      "lith-darwin": "./src/host/recognize/unimplemented.ts",
+      "lith-android": "./src/host/recognize/android.ts",
+      "lith-windows": "./src/host/recognize/unimplemented.ts",
+      "lith-linux": "./src/host/recognize/unsupported.ts",
+      "browser": "./src/host/recognize/unimplemented.ts",
+      "default": "./src/host/recognize/unsupported.ts"
+    }
+  }
+}

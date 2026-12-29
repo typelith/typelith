@@ -1,0 +1,64 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui createElement 16777220 View
+ui setAttribute 16777220 role "button"
+ui on 16777220 Click
+ui createText 16777221 "toggle"
+ui insert 16777220 16777221 0
+ui insert 16777219 16777220 0
+ui createElement 16777222 Marker
+ui insert 16777219 16777222 0
+ui createElement 16777223 Text
+ui createText 16777224 "closed"
+ui insert 16777223 16777224 0
+ui insert 16777219 16777223 16777222
+ui createElement 16777225 View
+ui setAttribute 16777225 role "button"
+ui on 16777225 Click
+ui createText 16777226 "bump"
+ui insert 16777225 16777226 0
+ui insert 16777219 16777225 0
+ui createElement 16777227 Text
+ui createElement 16777228 Marker
+ui insert 16777227 16777228 0
+ui createText 16777229 "shut"
+ui insert 16777227 16777229 16777228
+ui insert 16777219 16777227 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+ui dispatch 16777225 Click
+ui dispatch 16777220 Click
+ui remove 16777223
+ui createElement 33554439 Text
+ui createText 33554440 "n = "
+ui insert 33554439 33554440 0
+ui createElement 16777230 Marker
+ui insert 33554439 16777230 0
+ui createText 16777231 "2"
+ui insert 33554439 16777231 16777230
+ui insert 16777219 33554439 16777222
+ui setText 16777229 "open"
+ui dispatch 16777225 Click
+ui setText 16777231 "3"
+ui dispatch 16777220 Click
+panel cleanup
+ui remove 33554439
+ui createElement 50331655 Text
+ui createText 33554446 "closed"
+ui insert 50331655 33554446 0
+ui insert 16777219 50331655 16777222
+ui setText 16777229 "shut"
+ui dispatch 16777225 Click
+ui dispatch 16777220 Click
+ui remove 50331655
+ui createElement 67108871 Text
+ui createText 50331662 "n = "
+ui insert 67108871 50331662 0
+ui createElement 33554447 Marker
+ui insert 67108871 33554447 0
+ui createText 50331656 "4"
+ui insert 67108871 50331656 33554447
+ui insert 16777219 67108871 16777222
+ui setText 16777229 "open"
+done

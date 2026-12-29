@@ -1,0 +1,12 @@
+sync
+microtask
+t 0 first
+t 0 second
+t undefined delay
+t negative delay
+t 0 outer
+microtask inside timer
+t nested 0
+t nested nested 0
+t 200
+t 400

@@ -1,0 +1,18 @@
+{ a: 1, b: 'x' }
+{}
+{ s: "it's", t: 'say "q"', u: `both ' and "` }
+{ n: -0, m: NaN, i: Infinity, nil: null, und: undefined, t: true }
+{
+  'with space': 1,
+  'kebab-case': 2,
+  _ok: 3,
+  '$no': 4,
+  '1a': 5,
+  '': 6,
+  'é': 7
+}
+label: { x: 1 } and { y: 2 }
+[ { a: 1 }, { a: 2 } ]
+{ arr: [ 1, 2, 3 ], empty: [], obj: {} }
+{ b: { c: 1 } } / {"d":"e"}
+{ s: 1 }

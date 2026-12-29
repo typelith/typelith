@@ -1,0 +1,12 @@
+# (Flutter #99652 / #98590) A programmatic value change from TS is delivered by the pump and wrapped in inputDelegate will/did (the keyboard drops its cached context,
+# so Japanese / Korean keyboards do not restore the old text); the system's own edits do not call them. Controlled uppercase: each batch makes reconciliation send a rewrite to the inbox, delivered on pump.
+uitext.open editable
+controlled upper
+uitext.insertText "a"
+expect text="a" delegate=[]
+uitext.pump
+expect text="A" mirror="A" delegate=[SelectionWill; TextWill; TextDid; SelectionDid]
+# A program selection change notifies only selection
+uitext.setSel 0 1
+uitext.pump
+expect selectedTextRange=0,1 delegate=[SelectionWill; SelectionDid]

@@ -1,0 +1,9 @@
+/(a)\1/ true
+/\k<x>(?<x>a)/ true
+/a(?=b)/ true
+/(?<!a)b/ false
+/[a]/v true
+/a{2}/ true
+1 abc b
+0,1,index,input,groups
+[ 'b', 'b' ]

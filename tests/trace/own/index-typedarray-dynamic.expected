@@ -1,0 +1,11 @@
+10 -20 30 undefined undefined undefined
+-19 7 1
+0 255 2
+-56 -25536 65535 4294967295
+1.100000023841858 1.1
+77 78 77
+3 20 undefined
+5 undefined
+0 42 7 3
+44 300 undefined 44
+Float64Array(2) [ 0, 2.5 ] [ 9, 2 ]

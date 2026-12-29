@@ -1,0 +1,113 @@
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#: forms.tsx
+msgid "Saved {0} items"
+msgstr "Сохранено элементов: {0}"
+
+#: forms.tsx
+msgctxt "menu"
+msgid "Open"
+msgstr "Открыть меню"
+
+#. Button that opens a file
+#: forms.tsx
+msgctxt "verb"
+msgid "Open"
+msgstr "Открыть"
+
+#: forms.tsx
+msgid "{host} invites {guests, plural, offset:1 =0 {nobody} =1 {{guest}} one {{guest} and # other} other {{guest} and # others}}"
+msgstr "{host} приглашает {guests, plural, offset:1 =0 {никого} =1 {{guest}} one {{guest} и ещё # гостя} few {{guest} и ещё # гостей} many {{guest} и ещё # гостей} other {{guest} и ещё # гостя}}"
+
+#: forms.tsx
+msgid "{guests, plural, one {{gender, select, female {her} male {his} other {their}} # guest} other {{gender, select, female {her} male {his} other {their}} # guests}}"
+msgstr "{gender, select, female {её} male {его} other {их}} {guests, plural, one {# гость} few {# гостя} many {# гостей} other {# гостя}}"
+
+#: forms.tsx
+msgid "Total: {0, number, integer} on {day, date, medium}"
+msgstr "Итого: {0, number, integer} на {day, date, medium}"
+
+#: forms.tsx
+msgid "inner"
+msgstr "внутри"
+
+#: forms.tsx
+msgid "Outer {0} done"
+msgstr "Снаружи {0} готово"
+
+#: order.tsx
+msgid "{0} has {1, plural, one {# item} other {# items}}, {2} costs {3, number}"
+msgstr "у {0} {1, plural, one {# вещь} few {# вещи} many {# вещей} other {# вещи}}, {2} стоит {3, number}"
+
+#: order.tsx
+msgid "{b} and {c, plural, one {# cat} other {# cats}} and {a}"
+msgstr "{b}, {c, plural, one {# кот} few {# кота} many {# котов} other {# кота}} и {a}"
+
+#: order.tsx
+msgid "{k, plural, one {# step} other {# steps}} then {0}"
+msgstr "{k, plural, one {# шаг} few {# шага} many {# шагов} other {# шага}}, затем {0}"
+
+#: plural-pound.tsx
+msgid "{n, plural, one {# of # item} other {# of # items}}"
+msgstr "{n, plural, one {# из # элемента} few {# из # элементов} many {# из # элементов} other {# из # элементов}}"
+
+#: plural-pound.tsx
+msgid "{n, plural, offset:1 =0 {none} one {# of # left} other {# of # left}}"
+msgstr "{n, plural, offset:1 =0 {ничего} one {осталось # из #} few {осталось # из #} many {осталось # из #} other {осталось # из #}}"
+
+#: plural-pound.tsx
+msgid "{n, plural, one {{gender, select, female {her # of #} other {their # of #}}} other {{gender, select, female {her # of #} other {their # of #}}}}"
+msgstr "{n, plural, one {{gender, select, female {её # из #} other {их # из #}}} few {{gender, select, female {её # из #} other {их # из #}}} many {{gender, select, female {её # из #} other {их # из #}}} other {{gender, select, female {её # из #} other {их # из #}}}}"
+
+#: plural-pound.tsx
+msgid "{n, plural, one {# vs {b, plural, one {#/#} other {#/#}} (#)} other {# vs {b, plural, one {#/#} other {#/#}} (#)}}"
+msgstr "{n, plural, one {# к {b, plural, one {#/#} few {#/#} many {#/#} other {#/#}} (#)} few {# к {b, plural, one {#/#} few {#/#} many {#/#} other {#/#}} (#)} many {# к {b, plural, one {#/#} few {#/#} many {#/#} other {#/#}} (#)} other {# к {b, plural, one {#/#} few {#/#} many {#/#} other {#/#}} (#)}}"
+
+#: plural-pound.tsx
+msgid "{n, plural, one {code '#{' and '#''{' = #} other {codes '#{' and '#''{' = #/#}}"
+msgstr "{n, plural, one {код '#{' и '#''{' = #} few {коды '#{' и '#''{' = #/#} many {кодов '#{' и '#''{' = #/#} other {кода '#{' и '#''{' = #/#}}"
+
+#: switch.tsx
+msgid "Inbox"
+msgstr "Входящие"
+
+#: switch.tsx
+msgid "Welcome back, {name}!"
+msgstr "С возвращением, {name}!"
+
+#: switch.tsx
+msgid "Hello {name}"
+msgstr "Привет, {name}"
+
+#: switch.tsx
+msgid "You have {unread, plural, =0 {no messages} one {# message} other {# messages}}"
+msgstr "{unread, plural, =0 {Нет сообщений} one {У вас # сообщение} few {У вас # сообщения} many {У вас # сообщений} other {У вас # сообщения}}"
+
+#: switch.tsx
+msgid "{role, select, admin {Administrator} other {Member}}"
+msgstr "{role, select, admin {Администратор} other {Участник}}"
+
+#: switch.tsx
+msgid "You finished {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
+msgstr "Вы заняли {place, selectordinal, other {#-е}} место"
+
+#: switch.tsx
+msgid "Progress: {0, number, percent}"
+msgstr "Прогресс: {0, number, percent}"
+
+#: switch.tsx
+msgid "{n, plural, one {# file} other {# files}}"
+msgstr "{n, plural, one {# файл} few {# файла} many {# файлов} other {# файла}}"
+
+#. Home page notice
+#: trans.tsx
+msgid "Hi {name}, read <0>the docs</0> or <1>ask</1>({count, plural, one {# new reply} other {# new replies}})<2/>"
+msgstr "Привет, {name}! <1>Спросите</1> или прочитайте <0>документацию</0> ({count, plural, one {# новый ответ} few {# новых ответа} many {# новых ответов} other {# нового ответа}})<2/>"
+
+#: trans.tsx
+msgctxt "status"
+msgid "All <0>done</0>"
+msgstr "<0>Готово</0> всё"

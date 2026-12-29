@@ -1,0 +1,24 @@
+1899 2029 2993 6993
+6 8 11 11 3 e33
+6 25 27 3 xy xyc 12 1 {"v":1} 2 4 -1,1,2 10 5 false 18 2 1
+110 TE 9,10,b,9,b 5sundefined 1neg -1 true 4 13
+217 a!bc
+field 3 o
+subclass 3 o
+write 5 o,o,o
+text w o
+method 5 o
+accessor 20 o,o
+brand true false o,o
+optional 5 
+cell 6 
+lambda 3 arrow
+nested 6 out,in,out,in,out,in
+element 6 xs
+link 3 a,a
+loop 120 40
+generator 3,3 o,out,in
+unused true 1 claim,claim
+wrong threw true claim,before
+public 27 o,out,in,s
+async 6 o,p,o

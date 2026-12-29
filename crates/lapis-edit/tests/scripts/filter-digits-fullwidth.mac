@@ -1,0 +1,10 @@
+# CJK keyboards often give full-width digits: digits maps them with NFKC before checking; no filtering while composing
+filter charset=digits
+setMarkedText "１２ｘ" sel(3,0) repl(nil)
+expect text="１２ｘ"
+insertText "１２ｘ" repl(nil)
+expect text="12" sel=2
+key a
+expect text="12"
+paste "3-4"
+expect text="1234" sel=4

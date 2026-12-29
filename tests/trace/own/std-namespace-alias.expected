@@ -1,0 +1,16 @@
+typeof I: object
+same: true
+new NumberFormat: 1,234.5
+instanceof: true
+class same: true
+dtf: 1/1/1970
+static: en-US
+getCanonicalLocales: en-US
+toString: [object Intl]
+local alias: one
+destructured: 0.5
+alias of alias: -1
+member alias: 2/true
+instanceof order: true,false,2
+namespaces: [object Math] [object JSON] [object Reflect] [object Atomics] [object Intl]
+namespace typeof: object object object object object

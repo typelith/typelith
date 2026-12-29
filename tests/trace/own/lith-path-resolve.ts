@@ -1,0 +1,7 @@
+// lith:path vs node:path posix (resolve / relative) with an absolute first resolution base, so no cwd is involved; expected is Node's.
+import { relative, resolve } from "lith:path";
+
+const rs: string[][] = [["/"], ["/a"], ["/a", "b"], ["/a", "/b"], ["/a", "b", "/c", "d"], ["/a/b", ".."], ["/a/b", "../.."], ["/a/b", "../../.."], ["/a", "", "b"], ["/a", ""], ["/a/", "b/"], ["/a//b", "./c/../d"], ["/", "..", "a"], ["x", "/y"], ["x", "..", "/y/z"], ["/a/./b/../c"], ["//a"], ["/a", "."], ["/a", "..", ".."], ["", "/q"], ["/a/b/c", "../../../x"], ["/.hidden", "..a"]];
+for (const r of rs) console.log("resolve", JSON.stringify(r), JSON.stringify(resolve(...r)));
+const rl: string[][] = [["/a/b", "/a/b"], ["/a/b", "/a/b/"], ["/a/b", "/a/b/c"], ["/a/b/c", "/a/b"], ["/a/b", "/a/c"], ["/a/b/c", "/a/d/e"], ["/a", "/"], ["/", "/a"], ["/", "/"], ["/a/b", "/a/bc"], ["/a/bc", "/a/b"], ["/a/b", "/x"], ["/a/b/", "/a/b/c/d/"], ["/a/b/c/d", "/a"], ["/a", "/a/b/../c"], ["/a/b/..", "/a"], ["/aaa/bbb", "/aaa/bbb/ccc"], ["/aaa/bbb", "/aaa"], ["/aaa", "/aaa/bbb"], ["/aaa/bbb/ccc", "/aaa/bbb"], ["/a//b", "/a/b/c"], ["/a/./b", "/a/b"], ["/x/y", "/x/y/../z"], ["/a/b", "/c/d"], ["/foo/bar", "/foo/bar/baz/qux"], ["/foo/bar/baz", "/foo/bar"], ["/foo/bar/baz", "/foo/baz"], ["/foo", "/foobar"], ["/foobar", "/foo"]];
+for (const x of rl) console.log("relative", JSON.stringify(x[0]), JSON.stringify(x[1]), JSON.stringify(relative(x[0]!, x[1]!)));

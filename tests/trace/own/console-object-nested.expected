@@ -1,0 +1,8 @@
+{ l1: { l2: { l3: [Object] }, arr: [ [Array] ] }, top: 0 }
+{ a: { b: { c: {} } } }
+{ a: { b: { c: [] } } }
+{ a: { b: { c: [Leaf] } } }
+[ [ [ [Object] ] ] ]
+[ { o: { p: [Object] } } ]
+{ m: Map(1) { 'k' => { v: 1 } } } Map(1) { 'k' => { v: 1 } }
+Set(1) { { q: [ 1 ] } }

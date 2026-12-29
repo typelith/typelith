@@ -1,0 +1,10 @@
+ar-EG {"year":"2-digit"} ٠٥ | ٠٩ | ٩٩ | ٠٥
+ar-EG {"year":"2-digit","month":"numeric","day":"numeric"} ٠٥ | ٠٩ | ٩٩ | ٠٥
+en-u-nu-arab {"year":"2-digit"} ٠٥ | ٠٩ | ٩٩ | ٠٥
+en-u-nu-arab {"year":"2-digit","month":"numeric","day":"numeric"} ٠٥ | ٠٩ | ٩٩ | ٠٥
+de-u-nu-deva {"year":"2-digit"} ०५ | ०९ | ९९ | ०५
+de-u-nu-deva {"year":"2-digit","month":"numeric","day":"numeric"} ०५ | ०९ | ९९ | ०५
+en-u-nu-beng {"year":"2-digit"} ০৫ | ০৯ | ৯৯ | ০৫
+en-u-nu-beng {"year":"2-digit","month":"numeric","day":"numeric"} ০৫ | ০৯ | ৯৯ | ০৫
+en {"year":"2-digit"} 05 | 09 | 99 | 05
+en {"year":"2-digit","month":"numeric","day":"numeric"} 05 | 09 | 99 | 05

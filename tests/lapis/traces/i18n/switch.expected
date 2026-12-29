@@ -1,0 +1,256 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui setClass 16777219 "flex flex-col gap-1"
+ui createElement 16777220 Text
+ui createElement 16777221 Marker
+ui insert 16777220 16777221 0
+ui createText 16777222 "Inbox (en)"
+ui insert 16777220 16777222 16777221
+ui insert 16777219 16777220 0
+ui createElement 16777223 Text
+ui createElement 16777224 Marker
+ui insert 16777223 16777224 0
+ui createText 16777225 "Hello Ann"
+ui insert 16777223 16777225 16777224
+ui insert 16777219 16777223 0
+ui createElement 16777226 Text
+ui createElement 16777227 Marker
+ui insert 16777226 16777227 0
+ui createText 16777228 "You have 3 messages"
+ui insert 16777226 16777228 16777227
+ui insert 16777219 16777226 0
+ui createElement 16777229 Text
+ui createElement 16777230 Marker
+ui insert 16777229 16777230 0
+ui createText 16777231 "Administrator"
+ui insert 16777229 16777231 16777230
+ui insert 16777219 16777229 0
+ui createElement 16777232 Text
+ui createElement 16777233 Marker
+ui insert 16777232 16777233 0
+ui createText 16777234 "You finished 2nd"
+ui insert 16777232 16777234 16777233
+ui insert 16777219 16777232 0
+ui createElement 16777235 Text
+ui createElement 16777236 Marker
+ui insert 16777235 16777236 0
+ui createText 16777237 "Progress: 25%"
+ui insert 16777235 16777237 16777236
+ui insert 16777219 16777235 0
+ui createElement 16777238 Text
+ui createElement 16777239 Marker
+ui insert 16777238 16777239 0
+ui createText 16777240 "Welcome back, Ann!"
+ui insert 16777238 16777240 16777239
+ui insert 16777219 16777238 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+start: locale en, renders 1
+  0 -> 0 files
+  1 -> 1 file
+  2 -> 2 files
+  5 -> 5 files
+  21 -> 21 files
+  22 -> 22 files
+  111 -> 111 files
+  1001 -> 1,001 files
+  12345 -> 12,345 files
+  1.5 -> 1.5 files
+locales en,zh-Hans,ru source en
+negotiate zh-CN -> zh-Hans, ru-RU -> ru, fr -> en
+ui remove 16777240
+ui remove 16777239
+ui remove 16777238
+ui remove 16777237
+ui remove 16777236
+ui remove 16777235
+ui remove 16777234
+ui remove 16777233
+ui remove 16777232
+ui remove 16777231
+ui remove 16777230
+ui remove 16777229
+ui remove 16777228
+ui remove 16777227
+ui remove 16777226
+ui remove 16777225
+ui remove 16777224
+ui remove 16777223
+ui remove 16777222
+ui remove 16777221
+ui remove 16777220
+ui remove 16777219
+ui createElement 33554435 View
+ui setClass 33554435 "flex flex-col gap-1"
+ui createElement 33554436 Text
+ui createElement 33554437 Marker
+ui insert 33554436 33554437 0
+ui createText 33554438 "收件箱 (zh-Hans)"
+ui insert 33554436 33554438 33554437
+ui insert 33554435 33554436 0
+ui createElement 33554439 Text
+ui createElement 33554440 Marker
+ui insert 33554439 33554440 0
+ui createText 33554441 "你好，Ann"
+ui insert 33554439 33554441 33554440
+ui insert 33554435 33554439 0
+ui createElement 33554442 Text
+ui createElement 33554443 Marker
+ui insert 33554442 33554443 0
+ui createText 33554444 "你有 3 条消息"
+ui insert 33554442 33554444 33554443
+ui insert 33554435 33554442 0
+ui createElement 33554445 Text
+ui createElement 33554446 Marker
+ui insert 33554445 33554446 0
+ui createText 33554447 "管理员"
+ui insert 33554445 33554447 33554446
+ui insert 33554435 33554445 0
+ui createElement 33554448 Text
+ui createElement 33554449 Marker
+ui insert 33554448 33554449 0
+ui createText 33554450 "你是第 2 名"
+ui insert 33554448 33554450 33554449
+ui insert 33554435 33554448 0
+ui createElement 33554451 Text
+ui createElement 33554452 Marker
+ui insert 33554451 33554452 0
+ui createText 33554453 "进度：25%"
+ui insert 33554451 33554453 33554452
+ui insert 33554435 33554451 0
+ui createElement 33554454 Text
+ui createElement 33554455 Marker
+ui insert 33554454 33554455 0
+ui createText 33554456 "欢迎回来，Ann！"
+ui insert 33554454 33554456 33554455
+ui insert 33554435 33554454 0
+ui insert 16777218 33554435 0
+ui insert 16777217 33554435 0
+zh-Hans: locale zh-Hans, renders 2
+  0 -> 0 个文件
+  1 -> 1 个文件
+  2 -> 2 个文件
+  5 -> 5 个文件
+  21 -> 21 个文件
+  22 -> 22 个文件
+  111 -> 111 个文件
+  1001 -> 1,001 个文件
+  12345 -> 12,345 个文件
+  1.5 -> 1.5 个文件
+zh-Hans again (no-op): locale zh-Hans, renders 2
+  0 -> 0 个文件
+  1 -> 1 个文件
+  2 -> 2 个文件
+  5 -> 5 个文件
+  21 -> 21 个文件
+  22 -> 22 个文件
+  111 -> 111 个文件
+  1001 -> 1,001 个文件
+  12345 -> 12,345 个文件
+  1.5 -> 1.5 个文件
+ui remove 33554456
+ui remove 33554455
+ui remove 33554454
+ui remove 33554453
+ui remove 33554452
+ui remove 33554451
+ui remove 33554450
+ui remove 33554449
+ui remove 33554448
+ui remove 33554447
+ui remove 33554446
+ui remove 33554445
+ui remove 33554444
+ui remove 33554443
+ui remove 33554442
+ui remove 33554441
+ui remove 33554440
+ui remove 33554439
+ui remove 33554438
+ui remove 33554437
+ui remove 33554436
+ui remove 33554435
+ui createElement 50331651 View
+ui setClass 50331651 "flex flex-col gap-1"
+ui createElement 50331652 Text
+ui createElement 50331653 Marker
+ui insert 50331652 50331653 0
+ui createText 50331654 "Входящие (ru)"
+ui insert 50331652 50331654 50331653
+ui insert 50331651 50331652 0
+ui createElement 50331655 Text
+ui createElement 50331656 Marker
+ui insert 50331655 50331656 0
+ui createText 50331657 "Привет, Ann"
+ui insert 50331655 50331657 50331656
+ui insert 50331651 50331655 0
+ui createElement 50331658 Text
+ui createElement 50331659 Marker
+ui insert 50331658 50331659 0
+ui createText 50331660 "У вас 3 сообщения"
+ui insert 50331658 50331660 50331659
+ui insert 50331651 50331658 0
+ui createElement 50331661 Text
+ui createElement 50331662 Marker
+ui insert 50331661 50331662 0
+ui createText 50331663 "Администратор"
+ui insert 50331661 50331663 50331662
+ui insert 50331651 50331661 0
+ui createElement 50331664 Text
+ui createElement 50331665 Marker
+ui insert 50331664 50331665 0
+ui createText 50331666 "Вы заняли 2-е место"
+ui insert 50331664 50331666 50331665
+ui insert 50331651 50331664 0
+ui createElement 50331667 Text
+ui createElement 50331668 Marker
+ui insert 50331667 50331668 0
+ui createText 50331669 "Прогресс: 25 %"
+ui insert 50331667 50331669 50331668
+ui insert 50331651 50331667 0
+ui createElement 50331670 Text
+ui createElement 50331671 Marker
+ui insert 50331670 50331671 0
+ui createText 50331672 "С возвращением, Ann!"
+ui insert 50331670 50331672 50331671
+ui insert 50331651 50331670 0
+ui insert 16777218 50331651 0
+ui insert 16777217 50331651 0
+ru: locale ru, renders 3
+  0 -> 0 файлов
+  1 -> 1 файл
+  2 -> 2 файла
+  5 -> 5 файлов
+  21 -> 21 файл
+  22 -> 22 файла
+  111 -> 111 файлов
+  1001 -> 1 001 файл
+  12345 -> 12 345 файлов
+  1.5 -> 1,5 файла
+setLocale(fr): RangeError
+ui remove 50331672
+ui remove 50331671
+ui remove 50331670
+ui remove 50331669
+ui remove 50331668
+ui remove 50331667
+ui remove 50331666
+ui remove 50331665
+ui remove 50331664
+ui remove 50331663
+ui remove 50331662
+ui remove 50331661
+ui remove 50331660
+ui remove 50331659
+ui remove 50331658
+ui remove 50331657
+ui remove 50331656
+ui remove 50331655
+ui remove 50331654
+ui remove 50331653
+ui remove 50331652
+ui remove 50331651
+ui remove 16777218
+ui remove 16777217
+end

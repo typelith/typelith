@@ -1,0 +1,32 @@
+[package]
+name = "lith-db-postgres"
+description = "lith:native:db_postgres"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+parking_lot = "0.12"
+lru = "0.18"
+uuid = "1.29.3"
+lith-db = { path = "../lith-db" }
+lith = { path = "../lith", default-features = false, features = ["rt", "tokio"] }
+futures-util = { version = "0.3", default-features = false }
+tokio-postgres = { version = "=0.7.18", default-features = false, features = ["runtime"] }
+postgres-types = { version = "=0.2.14" }
+bytes = { version = "1" }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+webpki-roots = { version = "1" }
+tokio = { version = "1", features = ["sync", "net", "time", "macros", "rt"] }
+
+[dev-dependencies]
+lith-db = { path = "../lith-db", features = ["test-codecs"] }
+
+[lints]
+workspace = true

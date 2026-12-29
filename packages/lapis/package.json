@@ -1,0 +1,124 @@
+{
+  "name": "lapisui",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Lapis UI: fine-grained reactivity and a DOM layer with plain JSX; the host uses Rust layout and compositor through lith:native:lapis",
+  "exports": {
+    ".": {
+      "typelith": "./src/index.ts",
+      "types": "./types/generated/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./signals": {
+      "typelith": "./src/signals/index.ts",
+      "types": "./types/generated/signals/index.d.ts",
+      "default": "./dist/signals/index.js"
+    },
+    "./jsx-runtime": {
+      "typelith": "./src/jsx-runtime.ts",
+      "types": "./types/generated/jsx-runtime.d.ts",
+      "default": "./dist/jsx-runtime.js"
+    },
+    "./jsx-dev-runtime": {
+      "typelith": "./src/jsx-dev-runtime.ts",
+      "types": "./types/generated/jsx-dev-runtime.d.ts",
+      "default": "./dist/jsx-dev-runtime.js"
+    },
+    "./compiler-runtime": {
+      "lith": "./src/compiler-runtime.ts",
+      "types": "./types/generated/compiler-runtime-web.d.ts",
+      "default": "./dist/compiler-runtime-web.js"
+    },
+    "./edit-surface": {
+      "lith": "./src/edit-surface.ts",
+      "types": "./types/generated/edit-surface.d.ts",
+      "default": "./dist/edit-surface.js"
+    },
+    "./window-runtime": {
+      "lith": "./src/window-runtime.ts",
+      "types": "./types/generated/window-runtime.d.ts",
+      "default": "./dist/window-runtime.js"
+    },
+    "./clipboard-runtime": {
+      "lith": "./src/clipboard-runtime.ts",
+      "types": "./types/generated/clipboard-runtime.d.ts",
+      "default": "./dist/clipboard-runtime.js"
+    },
+    "./external-runtime": {
+      "lith": "./src/external-runtime.ts",
+      "types": "./types/generated/external-runtime.d.ts",
+      "default": "./dist/external-runtime.js"
+    },
+    "./testing": {
+      "typelith": "./src/testing.ts",
+      "types": "./types/generated/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./web": {
+      "typelith": "./src/web.ts",
+      "types": "./types/generated/web.d.ts",
+      "default": "./dist/web.js"
+    },
+    "./bridge": {
+      "typelith": "./src/bridge.ts",
+      "types": "./types/generated/bridge.d.ts",
+      "default": "./dist/bridge.js"
+    },
+    "./motion": {
+      "typelith": "./src/motion.ts",
+      "types": "./types/generated/motion.d.ts",
+      "default": "./dist/motion.js"
+    },
+    "./svg": {
+      "typelith": "./src/svg.ts",
+      "types": "./types/generated/svg.d.ts",
+      "default": "./dist/svg.js"
+    },
+    "./compiler-contracts": {
+      "typelith": "./src/compiler-contracts.ts",
+      "lith-node": "./src/compiler-contracts.ts",
+      "types": "./src/compiler-contracts.ts",
+      "default": "./dist/compiler-contracts.js"
+    }
+  },
+  "sideEffects": false,
+  "dependencies": {},
+  "lith": {},
+  "imports": {
+    "#host": {
+      "lith": "./src/native.ts",
+      "types": "./src/host/input/selected.ts",
+      "default": "./src/host/web/web.ts"
+    },
+    "#native-test": {
+      "lith": "./src/host/native/driver.ts",
+      "types": "./src/host/input/selected.ts",
+      "default": "./src/host/web/web.ts"
+    },
+    "#keyframes": {
+      "lith": "./src/motion/keyframes.d.ts",
+      "default": "./src/host/web/values-web.ts"
+    },
+    "#values-backend": {
+      "lith": "./src/host/native/values-native.ts",
+      "default": "./src/host/web/values-web.ts"
+    }
+  },
+  "scripts": {
+    "build": "node gen-app-types.mjs && node ../../tools/lapis/gen-style-fields.mjs && node ../../node_modules/typescript7/bin/tsc -p tsconfig.json && node build.mjs && node ../../tools/build/package-outputs.mjs --stamp lapis",
+    "test": "node --run build && node --test --test-concurrency=4 test/signals/*.test.mjs test/ui/*.test.mjs test/motion/*.test.mjs test/host/*.test.mjs test/a11y/*.test.mjs test/sab/*.test.mjs",
+    "coverage": "node --test --test-concurrency=4 --experimental-test-coverage --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-include='dist/signals/**/*.js' --test-coverage-include='dist/{index,jsx-runtime,web,motion,testing}.js' --test-coverage-include='dist/{runtime,dom,interaction,styling,collections,window}/*.js' --test-coverage-include='dist/host/{web/{web,web-window,web-classes},testing/testing,native/icons,protocol/contract}.js' --test-coverage-include='../lapis-primitives/dist/components/*.js' test/signals/*.test.mjs test/ui/*.test.mjs test/motion/*.test.mjs"
+  },
+  "peerDependencies": {
+    "@lapisui/compiler": "workspace:*"
+  },
+  "files": [
+    "src",
+    "dist",
+    "types/generated",
+    "licenses",
+    "lith-licenses.json"
+  ]
+}

@@ -1,0 +1,20 @@
+{"a":{"x":1},"b":{"y":2}} a,b
+0,1,2,b,a {"0":5,"1":4,"2":2,"b":1,"a":3}
+0
+1
+2
+b
+9 true false
+2 1 undefined
+3
+2 undefined
+object
+k,1
+1 true
+2 undefined
+5 1
+6
+10
+7 2
+undefined 3
+8

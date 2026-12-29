@@ -1,0 +1,335 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui setClass 16777219 "flex flex-col gap-2 p-3 w-full h-full bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100"
+ui createElement 16777220 View
+ui setClass 16777220 "flex flex-row items-center gap-2"
+ui createElement 16777221 View
+ui setClass 16777221 "flex items-center gap-1 h-8 px-2 rounded border text-gray-700 hover:text-blue-600"
+ui setAttribute 16777221 role "button"
+ui createElement 16777222 Icon
+ui setClass 16777222 "size-4"
+ui setIcon 16777222 6
+ui insert 16777221 16777222 0
+ui createElement 16777223 Marker
+ui insert 16777221 16777223 0
+ui createText 16777224 "New"
+ui insert 16777221 16777224 16777223
+ui insert 16777220 16777221 0
+ui createElement 16777225 View
+ui setClass 16777225 "flex items-center justify-center size-8 rounded text-gray-500"
+ui setAttribute 16777225 role "button"
+ui on 16777225 Click
+ui createElement 16777226 Icon
+ui setClass 16777226 "size-5"
+ui setIcon 16777226 9
+ui insert 16777225 16777226 0
+ui insert 16777220 16777225 0
+ui insert 16777219 16777220 0
+ui createElement 16777227 View
+ui setClass 16777227 "flex flex-row items-center gap-2 h-9 px-3 rounded-md border"
+ui createElement 16777228 Icon
+ui setClass 16777228 "size-4 text-gray-500 dark:text-gray-300"
+ui setIcon 16777228 1
+ui insert 16777227 16777228 0
+ui createElement 16777229 Text
+ui setClass 16777229 "text-sm text-gray-400"
+ui createText 16777230 "Search"
+ui insert 16777229 16777230 0
+ui insert 16777227 16777229 0
+ui insert 16777219 16777227 0
+ui createElement 16777231 View
+ui setClass 16777231 "flex flex-col"
+ui createElement 16777232 Marker
+ui insert 16777231 16777232 0
+ui createElement 16777233 Marker
+ui insert 16777231 16777233 16777232
+ui createElement 16777234 Marker
+ui insert 16777231 16777234 16777232
+ui createElement 16777235 View
+ui setClass 16777235 "flex flex-row items-center gap-2 h-8 px-2 text-sm"
+ui createElement 16777236 Icon
+ui setClass 16777236 "size-4"
+ui setIcon 16777236 5
+ui insert 16777235 16777236 0
+ui createElement 16777237 Marker
+ui insert 16777235 16777237 0
+ui createText 16777238 "Inbox"
+ui insert 16777235 16777238 16777237
+ui insert 16777231 16777235 16777234
+ui createElement 16777239 Marker
+ui insert 16777231 16777239 16777232
+ui createElement 16777240 Marker
+ui insert 16777231 16777240 16777232
+ui createElement 16777241 View
+ui setClass 16777241 "flex flex-row items-center gap-2 h-8 px-2 text-sm"
+ui createElement 16777242 Icon
+ui setClass 16777242 "size-4"
+ui setIcon 16777242 8
+ui insert 16777241 16777242 0
+ui createElement 16777243 Marker
+ui insert 16777241 16777243 0
+ui createText 16777244 "Trash"
+ui insert 16777241 16777244 16777243
+ui insert 16777231 16777241 16777240
+ui createElement 16777245 Marker
+ui insert 16777231 16777245 16777232
+ui createElement 16777246 Marker
+ui insert 16777231 16777246 16777232
+ui createElement 16777247 View
+ui setClass 16777247 "flex flex-row items-center gap-2 h-8 px-2 text-sm"
+ui createElement 16777248 Icon
+ui setClass 16777248 "size-4"
+ui setIcon 16777248 5
+ui insert 16777247 16777248 0
+ui createElement 16777249 Marker
+ui insert 16777247 16777249 0
+ui createText 16777250 "Again"
+ui insert 16777247 16777250 16777249
+ui insert 16777231 16777247 16777246
+ui insert 16777219 16777231 0
+ui createElement 16777251 View
+ui setClass 16777251 "flex flex-row items-end gap-3 text-green-600"
+ui createElement 16777252 Icon
+ui setIcon 16777252 2
+ui insert 16777251 16777252 0
+ui createElement 16777253 Icon
+ui setClass 16777253 "w-12 h-6 p-1 bg-gray-100"
+ui setIcon 16777253 3
+ui insert 16777251 16777253 0
+ui createElement 16777254 Text
+ui setClass 16777254 "text-2xl"
+ui createElement 16777255 Icon
+ui setClass 16777255 "text-red-500 hover:text-red-700"
+ui setIcon 16777255 4
+ui insert 16777254 16777255 0
+ui insert 16777251 16777254 0
+ui insert 16777219 16777251 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+-- mount
+tx 1
+  icons 11
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 6.1
+  create 8.1
+  create 9.1
+  create 10.1
+  create 11.1
+  create 12.1
+  create 13.1
+  create 14.1
+  create 15.1
+  create 19.1
+  create 20.1
+  create 22.1
+  create 25.1
+  create 26.1
+  create 28.1
+  create 31.1
+  create 32.1
+  create 34.1
+  create 35.1
+  create 36.1
+  create 37.1
+  create 38.1
+  create 39.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 35.1 into 3.1 before end
+  insert 15.1 into 3.1 before 35.1
+  insert 11.1 into 3.1 before 15.1
+  insert 4.1 into 3.1 before 11.1
+  insert 9.1 into 4.1 before end
+  insert 5.1 into 4.1 before 9.1
+  insert 8.1 into 5.1 before end
+  insert 6.1 into 5.1 before 8.1
+  insert 10.1 into 9.1 before end
+  insert 13.1 into 11.1 before end
+  insert 12.1 into 11.1 before 13.1
+  insert 14.1 into 13.1 before end
+  insert 31.1 into 15.1 before end
+  insert 25.1 into 15.1 before 31.1
+  insert 19.1 into 15.1 before 25.1
+  insert 22.1 into 19.1 before end
+  insert 20.1 into 19.1 before 22.1
+  insert 28.1 into 25.1 before end
+  insert 26.1 into 25.1 before 28.1
+  insert 34.1 into 31.1 before end
+  insert 32.1 into 31.1 before 34.1
+  insert 38.1 into 35.1 before end
+  insert 37.1 into 35.1 before 38.1
+  insert 36.1 into 35.1 before 37.1
+  insert 39.1 into 38.1 before end
+  box 1.1 0 0 300 260 opacity 1
+  box 3.1 0 0 300 260 opacity 1
+  paint 3.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 12 12 276 32 opacity 1
+  box 5.1 0 0 70.015625 32 opacity 1
+  paint 5.1 bg #00000000 border #e5e7ebff 1 radius 4 shadow #00000000 0 0 0 0
+  box 6.1 9 8 16 16 opacity 1
+  icon 6.1 #374151ff 16 #5 at 0 0
+  box 8.1 29 4 32.015625 24 opacity 1
+  glyphs 8.1 #374151ff 16 "New" last-x 20.453125 baseline 17.546875
+  box 9.1 78.015625 0 32 32 opacity 1
+  paint 9.1 bg #00000000 border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 10.1 6 6 20 20 opacity 1
+  icon 10.1 #6b7280ff 20 #8 at 0 0
+  box 11.1 12 52 276 36 opacity 1
+  paint 11.1 bg #00000000 border #e5e7ebff 1 radius 6 shadow #00000000 0 0 0 0
+  box 12.1 13 10 16 16 opacity 1
+  icon 12.1 #6b7280ff 16 #0 at 0 0
+  box 13.1 37 8 44.359375 20 opacity 1
+  box 14.1 0 0 44.359375 20 opacity 1
+  glyphs 14.1 #9ca3afff 14 "Search" last-x 36.572265625 baseline 14.853515625
+  box 15.1 12 96 276 96 opacity 1
+  box 19.1 0 0 276 32 opacity 1
+  box 20.1 8 8 16 16 opacity 1
+  icon 20.1 #111827ff 16 #4 at 0 0
+  box 22.1 32 6 34.25 20 opacity 1
+  glyphs 22.1 #111827ff 14 "Inbox" last-x 27.248046875 baseline 14.853515625
+  box 25.1 0 32 276 32 opacity 1
+  box 26.1 8 8 16 16 opacity 1
+  icon 26.1 #111827ff 16 #7 at 0 0
+  box 28.1 32 6 35.78125 20 opacity 1
+  glyphs 28.1 #111827ff 14 "Trash" last-x 28 baseline 14.853515625
+  box 31.1 0 64 276 32 opacity 1
+  box 32.1 8 8 16 16 opacity 1
+  icon 32.1 #111827ff 16 #4 at 0 0
+  box 34.1 32 6 35.8125 20 opacity 1
+  glyphs 34.1 #111827ff 14 "Again" last-x 28.0205078125 baseline 14.853515625
+  box 35.1 12 200 276 32 opacity 1
+  box 36.1 0 16 16 16 opacity 1
+  icon 36.1 #16a34aff 16 #1 at 0 0
+  box 37.1 28 8 48 24 opacity 1
+  paint 37.1 bg #f3f4f6ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  icon 37.1 #16a34aff 16 #2 at 16 4
+  box 38.1 88 0 24 32 opacity 1
+  box 39.1 0 0.328125 24 24 opacity 1
+  icon 39.1 #ef4444ff 24 #3 at 0 0
+checksum 1574050765
+ok search: one icon record, 16 px at (0, 0)
+ok search: its own text colour
+ok unsized icon is 1em
+ok heart is 1em of text-2xl
+ok non-square box: centred square inside the padding
+ok a repeated name is one icon id
+-- toggle (icon={…} reads a signal)
+ui dispatch 16777217 PointerEnter
+ui dispatch 16777219 PointerEnter
+ui dispatch 16777220 PointerEnter
+ui dispatch 16777225 PointerEnter
+ui dispatch 16777225 Click
+ui setIcon 16777226 7
+tx 2
+  paint 10.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  icon 10.1 #6b7280ff 20 #6 at 0 0
+checksum 1810705837
+ok chevron switched: only its icon record
+-- hover the heart (own hover: colour)
+ui dispatch 16777225 PointerLeave
+ui dispatch 16777220 PointerLeave
+ui dispatch 16777251 PointerEnter
+ui dispatch 16777254 PointerEnter
+ui dispatch 16777255 PointerEnter
+tx 3
+  paint 39.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  icon 39.1 #b91c1cff 24 #3 at 0 0
+checksum 2132874167
+ok heart re-tinted on hover
+-- grow the wide icon (size change)
+ui setClass 16777253 "w-12 h-6 p-1 bg-gray-100 h-12"
+tx 4
+  box 37.1 28 0 48 48 opacity 1
+  paint 37.1 bg #f3f4f6ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  icon 37.1 #16a34aff 40 #2 at 4 4
+  box 36.1 0 32 16 16 opacity 1
+  icon 36.1 #16a34aff 16 #1 at 0 0
+  box 38.1 88 16 24 32 opacity 1
+  paint 38.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 35.1 12 200 276 48 opacity 1
+checksum 3881906127
+ok grown: 40 px square
+-- dark mode (inherited and variant colours)
+tx 5
+  paint 3.1 bg #111827ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 4.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 5.1 bg #00000000 border #e5e7ebff 1 radius 4 shadow #00000000 0 0 0 0
+  paint 6.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  icon 6.1 #374151ff 16 #5 at 0 0
+  glyphs 8.1 #374151ff 16 "New" last-x 20.453125 baseline 17.546875
+  paint 9.1 bg #00000000 border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  paint 10.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  icon 10.1 #6b7280ff 20 #6 at 0 0
+  paint 11.1 bg #00000000 border #e5e7ebff 1 radius 6 shadow #00000000 0 0 0 0
+  paint 12.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  icon 12.1 #d1d5dbff 16 #0 at 0 0
+  paint 13.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  glyphs 14.1 #9ca3afff 14 "Search" last-x 36.572265625 baseline 14.853515625
+  paint 15.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 19.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 20.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  icon 20.1 #f3f4f6ff 16 #4 at 0 0
+  glyphs 22.1 #f3f4f6ff 14 "Inbox" last-x 27.248046875 baseline 14.853515625
+  paint 25.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 26.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  icon 26.1 #f3f4f6ff 16 #7 at 0 0
+  glyphs 28.1 #f3f4f6ff 14 "Trash" last-x 28 baseline 14.853515625
+  paint 31.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 32.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  icon 32.1 #f3f4f6ff 16 #4 at 0 0
+  glyphs 34.1 #f3f4f6ff 14 "Again" last-x 28.0205078125 baseline 14.853515625
+  paint 35.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 36.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  icon 36.1 #16a34aff 16 #1 at 0 0
+  paint 37.1 bg #f3f4f6ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  icon 37.1 #16a34aff 40 #2 at 4 4
+  paint 38.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 39.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  icon 39.1 #b91c1cff 24 #3 at 0 0
+checksum 2537203355
+ok search: dark: colour
+ui remove 16777255
+ui remove 16777254
+ui remove 16777253
+ui remove 16777252
+ui remove 16777251
+ui remove 16777250
+ui remove 16777249
+ui remove 16777248
+ui remove 16777247
+ui remove 16777246
+ui remove 16777245
+ui remove 16777244
+ui remove 16777243
+ui remove 16777242
+ui remove 16777241
+ui remove 16777240
+ui remove 16777239
+ui remove 16777238
+ui remove 16777237
+ui remove 16777236
+ui remove 16777235
+ui remove 16777234
+ui remove 16777233
+ui remove 16777232
+ui remove 16777231
+ui remove 16777230
+ui remove 16777229
+ui remove 16777228
+ui remove 16777227
+ui remove 16777226
+ui remove 16777225
+ui remove 16777224
+ui remove 16777223
+ui remove 16777222
+ui remove 16777221
+ui remove 16777220
+ui remove 16777219
+ui remove 16777218
+ui remove 16777217
+done

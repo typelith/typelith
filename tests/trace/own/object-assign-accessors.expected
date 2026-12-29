@@ -1,0 +1,13 @@
+300 set celsius 27
+274 set celsius 0 | set celsius 1
+12 set value number
+twelve set value string
+8 Base.half 4
+80 Loud.half 4
+373 set celsius 100
+-1 300 []
+1 2
+class literal
+300 []
+2 tweet
+b=2 a=1 c=0 | b=20 a=1 c=30 10 30

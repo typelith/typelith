@@ -1,0 +1,13 @@
+# Emacs style: Ctrl+A / Ctrl+K (into the yank buffer) / Ctrl+Y / Ctrl+T
+multiline
+insertText "abc\ndef" repl(nil)
+key a ctrl
+key k ctrl
+expect text="abc\n" sel=4
+key y ctrl
+expect text="abc\ndef" sel=7
+key ArrowLeft
+key t ctrl
+expect text="abc\ndfe" sel=7
+key ArrowUp
+expect sel=3

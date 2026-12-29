@@ -1,0 +1,22 @@
+body 12
+body 13
+read ReferenceError Cannot access 'x' before initialization 0
+assign ReferenceError Cannot access 'x' before initialization 1
+add ReferenceError Cannot access 'x' before initialization 0
+shift ReferenceError Cannot access 'x' before initialization 0
+or ReferenceError Cannot access 'x' before initialization 0
+and ReferenceError Cannot access 'x' before initialization 0
+nullish ReferenceError Cannot access 'x' before initialization 0
+postfix inc ReferenceError Cannot access 'x' before initialization 0
+prefix dec ReferenceError Cannot access 'x' before initialization 0
+value ReferenceError Cannot access 'x' before initialization 0
+nested ReferenceError Cannot access 'x' before initialization 0
+key a!
+for-in ReferenceError Cannot access 'k' before initialization 0
+outer 3
+shadow 5
+1
+2
+1 1
+h
+h

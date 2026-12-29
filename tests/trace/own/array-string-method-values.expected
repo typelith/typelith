@@ -1,0 +1,36 @@
+string true true true
+flat 3,4 5 6
+map 3,4
+push 3 1,2,3
+reduce 9
+literal XY true true
+metadata includes 1 map 1
+direct true
+coerce true string 
+hook throw Error throw 
+string nullish TypeError
+array nullish TypeError
+string nullish TypeError
+array nullish TypeError
+string unbound TypeError
+array unbound TypeError
+strict good abc
+strict receiver TypeError
+strict receiver TypeError
+strict receiver TypeError
+strict receiver TypeError
+strict good abc
+strict receiver TypeError
+strict receiver TypeError
+strict receiver TypeError
+strict receiver TypeError
+reduce apply 9
+reduce bind 9
+keys 0
+iterator identity true
+iterator value 8
+string iterator 1 [Symbol.iterator]
+with 1,3 with 2
+primitive hook true string 
+fallback hook true string value 
+invalid hook TypeError string value 

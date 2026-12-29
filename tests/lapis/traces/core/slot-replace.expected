@@ -1,0 +1,113 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui createElement 16777220 Text
+ui createText 16777221 "fixed "
+ui insert 16777220 16777221 0
+ui createElement 16777222 Marker
+ui insert 16777220 16777222 0
+ui createText 16777223 "2"
+ui insert 16777220 16777223 16777222
+ui createText 16777224 " "
+ui insert 16777220 16777224 0
+ui createElement 16777225 Marker
+ui insert 16777220 16777225 0
+ui createText 16777226 "1"
+ui insert 16777220 16777226 16777225
+ui insert 16777219 16777220 0
+ui createElement 16777227 Text
+ui createText 16777228 "slots "
+ui insert 16777227 16777228 0
+ui createElement 16777229 Marker
+ui insert 16777227 16777229 0
+ui createText 16777230 "2"
+ui insert 16777227 16777230 16777229
+ui createText 16777231 " "
+ui insert 16777227 16777231 0
+ui createElement 16777232 Marker
+ui insert 16777227 16777232 0
+ui createText 16777233 "1"
+ui insert 16777227 16777233 16777232
+ui insert 16777219 16777227 0
+ui createElement 16777234 Text
+ui createText 16777235 "passed "
+ui insert 16777234 16777235 0
+ui createElement 16777236 Marker
+ui insert 16777234 16777236 0
+ui createText 16777237 "1"
+ui insert 16777234 16777237 16777236
+ui insert 16777219 16777234 0
+ui createElement 16777238 Text
+ui createText 16777239 "cols "
+ui insert 16777238 16777239 0
+ui createElement 16777240 Marker
+ui insert 16777238 16777240 0
+ui createText 16777241 "2"
+ui insert 16777238 16777241 16777240
+ui createText 16777242 " "
+ui insert 16777238 16777242 0
+ui createElement 16777243 Marker
+ui insert 16777238 16777243 0
+ui createText 16777244 "1"
+ui insert 16777238 16777244 16777243
+ui createText 16777245 " "
+ui insert 16777238 16777245 0
+ui createElement 16777246 Marker
+ui insert 16777238 16777246 0
+ui createText 16777247 "2"
+ui insert 16777238 16777247 16777246
+ui insert 16777219 16777238 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+-- set b
+ui setText 16777223 "20"
+ui setText 16777230 "20"
+ui setText 16777241 "20"
+ui setText 16777247 "20"
+-- key 1
+ui setText 16777226 "20"
+ui setText 16777233 "20"
+ui setText 16777244 "20"
+ui setText 16777247 "1"
+-- replace slots[1] with c, then write c (slots follows c)
+ui setText 16777230 "3"
+ui setText 16777233 "3"
+ui setText 16777230 "30"
+ui setText 16777233 "30"
+-- write b (slots no longer reads b)
+ui setText 16777223 "21"
+ui setText 16777226 "21"
+ui setText 16777241 "21"
+ui setText 16777244 "21"
+-- push d (slots), key 0
+ui setText 16777226 "1"
+ui setText 16777233 "1"
+ui setText 16777244 "1"
+ui setText 16777247 "21"
+-- replace passed[0] with d via a function, then write d
+ui setText 16777237 "4"
+ui setText 16777237 "40"
+-- replace cols[1] with c (updates at once)
+ui setText 16777241 "30"
+ui setText 16777247 "30"
+ui setText 16777230 "31"
+ui setText 16777241 "31"
+ui setText 16777247 "31"
+-- write b (cols no longer reads b)
+ui setText 16777223 "22"
+-- replace both cols slots, key 1
+ui setText 16777241 "1"
+ui setText 16777244 "40"
+ui setText 16777247 "1"
+ui setText 16777226 "22"
+ui setText 16777233 "31"
+ui setText 16777244 "1"
+ui setText 16777247 "40"
+ui setText 16777241 "100"
+ui setText 16777244 "100"
+ui setText 16777223 "101"
+ui setText 16777226 "101"
+ui setText 16777230 "102"
+ui setText 16777233 "102"
+ui setText 16777237 "103"
+ui setText 16777247 "103"

@@ -1,0 +1,3 @@
+CLLocationManager=init,authorizationStatus,accuracyAuthorization,setDelegate,desiredAccuracy,setDesiredAccuracy,requestWhenInUseAuthorization,requestLocation,startUpdatingLocation,stopUpdatingLocation
+CLLocation=coordinate,horizontalAccuracy,timestamp
+Lith_CLLocationManagerDelegate=init

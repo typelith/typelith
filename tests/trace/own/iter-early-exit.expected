@@ -1,0 +1,57 @@
+array 10
+array after break [20,30,40]
+array threw 10
+array after a throw {"value":20,"done":false}
+array after a pattern 10 {"value":20,"done":false}
+array after a return 30 [40] {"done":true}
+keys 0
+keys after break [1,2,3]
+keys threw 0
+keys after a throw {"value":1,"done":false}
+keys after a pattern 0 {"value":1,"done":false}
+keys after a return 2 [3] {"done":true}
+entries [ 0, 'a' ]
+entries after break [[1,"b"],[2,"c"],[3,"d"]]
+entries threw 0,a
+entries after a throw {"value":[1,"b"],"done":false}
+entries after a pattern [ 0, 'a' ] {"value":[1,"b"],"done":false}
+entries after a return [ 2, 'c' ] [[3,"d"]] {"done":true}
+string a
+string after break ["b","c","d"]
+string threw a
+string after a throw {"value":"b","done":false}
+string after a pattern a {"value":"b","done":false}
+string after a return c ["d"] {"done":true}
+map [ 1, 'x' ]
+map after break [[2,"y"],[3,"z"],[4,"w"]]
+map threw 1,x
+map after a throw {"value":[2,"y"],"done":false}
+map after a pattern [ 1, 'x' ] {"value":[2,"y"],"done":false}
+map after a return [ 3, 'z' ] [[4,"w"]] {"done":true}
+map values x
+map values after break ["y","z","w"]
+map values threw x
+map values after a throw {"value":"y","done":false}
+map values after a pattern x {"value":"y","done":false}
+map values after a return z ["w"] {"done":true}
+set 1
+set after break [2,3,4]
+set threw 1
+set after a throw {"value":2,"done":false}
+set after a pattern 1 {"value":2,"done":false}
+set after a return 3 [4] {"done":true}
+generator 1
+generator closed
+generator after break []
+generator closed
+generator threw 1
+generator after a throw {"done":true}
+generator closed
+generator after a pattern 1 {"done":true}
+generator after a return none [] {"done":true}
+10
+20 true
+[ 'h', 1 ]
+a 2
+b 3
+3 true

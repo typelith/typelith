@@ -1,0 +1,9 @@
+client.insertText "aかなz"
+client.setMarkedText "仮名" sel(0,1) repl(1,2) clauses(0-1*,1-2)
+expect text="a仮名z" markedRange=1,2 clauses=[0-1*; 1-2]
+client.setMarkedText "仮名" sel(1,1) repl(NSNotFound) clauses(0-1,1-2*)
+expect clauses=[0-1; 1-2*]
+client.setMarkedText "仮名" sel(1,1) repl(NSNotFound) clauses(0-1~,1-2*)
+expect clauses=[0-1~; 1-2*]
+client.insertText "仮名"
+expect text="a仮名z" clauses=[]

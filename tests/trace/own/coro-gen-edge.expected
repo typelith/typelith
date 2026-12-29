@@ -1,0 +1,83 @@
+drive 1 false
+drive 2 false
+drive 3 false
+drive 100 false
+drive 200 false
+basic arr 4,8,5
+drive r8 true
+fin caught x
+1 3
+fin finally
+fin outer
+4 7
+{"done":true}
+fin finally
+fin outer
+{"value":4,"done":false} {"value":8,"done":true} {"done":true}
+drive 1 false
+drive 2 false
+tryVar 3
+drive 3 false
+drive 3 true
+dflt boom
+dflt made
+dflt body
+1
+1,2,3 1,2,3
+inner got 11
+delegates I1
+1 2 7 8
+delegates 
+inner got 15
+2 3
+delegates caught into inner
+55
+source closed
+source closed
+10,1,2,3
+source closed
+1
+drive 1 false
+drive 3 false
+drive 4 false
+drive 5 false
+drive 7 false
+drive 1,5,2,4,5 true
+forAwait 0
+forAwait 1
+agen finally 0
+forAwait sync 1
+forAwait sync 2
+forAwait pattern 1 9
+forAwait pattern 2 3
+forAwait assign 0
+forAwait assign 1
+forAwait break 0
+agen finally 0
+forAwait label 1 0
+agen finally 0
+forAwait label 2 0
+agen finally 0
+agen finally 0
+forAwait in body 0
+forAwait 1
+forAwait agenThrows
+agen finally 0
+forAwait return 101
+protocol {"value":0,"done":false} {"value":1,"done":false}
+agen finally 5
+protocol {"value":"early","done":true}
+protocol {"done":true}
+agen finally 0
+protocol into
+protocol d {"value":0,"done":false}
+protocol d {"value":1,"done":false}
+agen finally 3
+agenDelegate total3
+protocol d {"value":10,"done":false}
+protocol d {"value":11,"done":false}
+protocol d {"value":20,"done":false}
+protocol d {"value":"x","done":true}
+protocol d {"done":true}
+protocol d {"done":true}
+end

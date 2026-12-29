@@ -1,0 +1,7 @@
+await promise done at tick 1
+await value done at tick 1
+async returns value done at tick 1
+await 7 at tick 1
+async returns awaited done at tick 2
+async returns promise done at tick 3
+await thenable at tick 3

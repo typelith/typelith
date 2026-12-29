@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "modules": {
+    "src/mysql.ts": {
+      "requires": {
+        "permissions": [
+          "android.permission.INTERNET"
+        ]
+      }
+    },
+    "src/postgres.ts": {
+      "requires": {
+        "permissions": [
+          "android.permission.INTERNET"
+        ]
+      }
+    }
+  }
+}

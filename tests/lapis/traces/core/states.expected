@@ -1,0 +1,252 @@
+-- mount
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 6.1
+  create 7.1
+  create 8.1
+  create 10.1
+  create 11.1
+  create 12.1
+  create 13.1
+  create 14.1
+  create 15.1
+  create 16.1
+  create 20.1
+  create 22.1
+  create 25.1
+  create 27.1
+  create 30.1
+  create 32.1
+  create 33.1
+  create 34.1
+  create 35.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 33.1 into 3.1 before end
+  insert 16.1 into 3.1 before 33.1
+  insert 14.1 into 3.1 before 16.1
+  insert 10.1 into 3.1 before 14.1
+  insert 4.1 into 3.1 before 10.1
+  insert 8.1 into 4.1 before end
+  insert 6.1 into 4.1 before 8.1
+  insert 5.1 into 4.1 before 6.1
+  insert 7.1 into 6.1 before end
+  insert 13.1 into 10.1 before end
+  insert 12.1 into 10.1 before 13.1
+  insert 11.1 into 10.1 before 12.1
+  insert 15.1 into 14.1 before end
+  insert 30.1 into 16.1 before end
+  insert 25.1 into 16.1 before 30.1
+  insert 20.1 into 16.1 before 25.1
+  insert 22.1 into 20.1 before end
+  insert 27.1 into 25.1 before end
+  insert 32.1 into 30.1 before end
+  insert 35.1 into 33.1 before end
+  insert 34.1 into 33.1 before 35.1
+  box 1.1 0 0 200 220 opacity 1
+  box 3.1 0 0 200 220 opacity 1
+  box 4.1 8 8 184 30 opacity 1
+  paint 4.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 5.1 5 5 16 8 opacity 1
+  paint 5.1 bg #e5e7ebff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 6.1 5 13 174 8 opacity 1
+  box 7.1 4 4 166 0 opacity 0.5
+  box 8.1 5 21 174 4 opacity 1
+  box 10.1 8 46 184 12 opacity 1
+  box 11.1 0 0 12 12 opacity 1
+  box 12.1 16 0 12 12 opacity 1
+  paint 12.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 13.1 32 0 12 12 opacity 1
+  box 14.1 8 66 184 24 opacity 1
+  paint 14.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 15.1 1 1 32 22 opacity 1
+  box 16.1 8 98 184 32 opacity 1
+  box 20.1 0 4 184 8 opacity 1
+  paint 20.1 bg #f9fafbff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 22.1 0 0 184 24 opacity 1
+  glyphs 22.1 #000000ff 16 "1" last-x 0 baseline 17.546875
+  box 25.1 0 12 184 8 opacity 1
+  paint 25.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 27.1 0 0 184 24 opacity 1
+  glyphs 27.1 #000000ff 16 "2" last-x 0 baseline 17.546875
+  box 30.1 0 20 184 8 opacity 1
+  paint 30.1 bg #f9fafbff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 32.1 0 0 184 24 opacity 1
+  glyphs 32.1 #000000ff 16 "3" last-x 0 baseline 17.546875
+  box 33.1 8 138 184 16 opacity 1
+  box 34.1 0 0 16 16 opacity 1
+  loop 34.1 prop 9 period 1000ms 0:0 (0 0 1 1) 1:360 (0 0 1 1)
+  box 35.1 28 0 16 16 opacity 1
+  paint 35.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0 ring #3b82f6ff 1 offset #00000000 0
+  animate 35.1 prop 9 flags 0 from 0 to 45 v 0
+  animate 35.1 prop 2 flags 0 from 0 to 0.8999999761581421 v 0
+  animate 35.1 prop 3 flags 0 from 0 to 0.8999999761581421 v 0
+checksum 1865853860
+  inner: w=16 h=8 bg=3857181695 op=1 ring=0 anim=0 outline=0 s2=84
+  list: w=0 h=0 bg=0 op=1 ring=0 anim=0 outline=0 s2=32
+-- hover the group
+tx 2
+  box 5.1 5 5 32 8 opacity 1
+  paint 5.1 bg #3b82f6ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 7.1 bg #fee2e2ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 8.1 5 21 24 4 opacity 1
+  paint 8.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 1971696036
+  inner: w=32 h=8 bg=998438655 op=1 ring=0 anim=0 outline=0 s2=340
+  named: w=0 h=0 bg=4276282111 op=0.5 ring=0 anim=0 outline=0 s2=348
+  dyn: w=24 h=4 bg=0 op=1 ring=0 anim=0 outline=0 s2=344
+-- hover the named group
+tx 3
+  box 7.1 4 4 166 0 opacity 1
+  paint 7.1 bg #fee2e2ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 1971696036
+  named: w=0 h=0 bg=4276282111 op=1 ring=0 anim=0 outline=0 s2=1372
+-- insert into the hovered group
+tx 4
+  create 36.1
+  insert 36.1 into 4.1 before end
+  box 36.1 5 25 20 4 opacity 1
+  box 4.1 8 8 184 34 opacity 1
+  box 10.1 8 50 184 12 opacity 1
+  box 14.1 8 70 184 24 opacity 1
+  box 16.1 8 102 184 32 opacity 1
+  box 33.1 8 142 184 16 opacity 1
+checksum 368952356
+-- run-time class string switches
+tx 5
+  box 8.1 5 21 8 4 opacity 1
+  paint 8.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 368952356
+  dyn: w=8 h=4 bg=0 op=1 ring=0 anim=0 outline=0 s2=336
+-- leave
+tx 6
+  box 7.1 4 4 166 0 opacity 0.5
+  paint 7.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 5.1 5 5 16 8 opacity 1
+  paint 5.1 bg #e5e7ebff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 8.1 5 21 174 4 opacity 1
+  paint 8.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 36.1 5 25 4 4 opacity 1
+  paint 36.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 263110180
+  inner: w=16 h=8 bg=3857181695 op=1 ring=0 anim=0 outline=0 s2=84
+-- peer checked
+tx 7
+  paint 12.1 bg #3b82f6ff border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  paint 13.1 bg #22c55eff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+checksum 2824236
+  before: w=12 h=12 bg=0 op=1 ring=0 anim=0 outline=0 s2=84
+  label: w=12 h=12 bg=583360255 op=1 ring=0 anim=0 outline=0 s2=2136
+tx 8
+  paint 13.1 bg #22c55eff border #e5e7ebff 2 radius 0 shadow #00000000 0 0 0 0
+checksum 4152017324
+  label: w=12 h=12 bg=583360255 op=1 ring=0 anim=0 outline=0 s2=6232
+tx 9
+  paint 12.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  paint 13.1 bg #00000000 border #e5e7ebff 2 radius 0 shadow #00000000 0 0 0 0
+checksum 415057572
+  label: w=12 h=12 bg=0 op=1 ring=0 anim=0 outline=0 s2=4184
+-- focus-within (keyboard)
+tx 10
+  paint 15.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0 ring #ef4444ff 2 offset #00000000 1
+  paint 14.1 bg #00000000 border #3b82f6ff 1 radius 0 shadow #00000000 0 0 0 0 ring #3b82f680 2 offset #00000000 0
+checksum 2689780820
+  field: w=0 h=24 bg=0 op=1 ring=2 anim=0 outline=0 s2=17
+  input: w=32 h=0 bg=0 op=1 ring=0 anim=0 outline=2 s2=93
+  card: w=0 h=0 bg=0 op=1 ring=0 anim=0 outline=0 s2=20
+tx 11
+  paint 15.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 14.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+checksum 415057572
+  field: w=0 h=24 bg=0 op=1 ring=0 anim=0 outline=0 s2=16
+-- structural
+tx 12
+  create 39.1
+  create 41.1
+  insert 41.1 into 39.1 before end
+  insert 30.1 into 16.1 before end
+  insert 25.1 into 16.1 before 30.1
+  insert 20.1 into 16.1 before 25.1
+  insert 39.1 into 16.1 before 20.1
+  box 39.1 0 4 184 8 opacity 1
+  paint 39.1 bg #f9fafbff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 41.1 0 0 184 24 opacity 1
+  glyphs 41.1 #000000ff 16 "0" last-x 0 baseline 17.546875
+  box 16.1 8 102 184 40 opacity 1
+  box 30.1 0 28 184 8 opacity 1
+  paint 30.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 25.1 0 20 184 8 opacity 1
+  paint 25.1 bg #f9fafbff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 20.1 0 12 184 8 opacity 1
+  paint 20.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 33.1 8 150 184 16 opacity 1
+checksum 2883785172
+tx 13
+  remove 39.1
+  remove 20.1
+  remove 30.1
+  box 16.1 8 102 184 24 opacity 1
+  box 25.1 0 4 184 16 opacity 1
+  paint 25.1 bg #f9fafbff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 33.1 8 134 184 16 opacity 1
+checksum 65904059
+tx 14
+  remove 25.1
+  box 16.1 8 102 184 8 opacity 1
+  paint 16.1 bg #f3f4f6ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 33.1 8 118 184 16 opacity 1
+checksum 526946517
+  list: w=0 h=8 bg=4092917503 op=1 ring=0 anim=0 outline=0 s2=96
+tx 15
+  create 27.2
+  create 23.2
+  create 32.2
+  create 28.2
+  insert 23.2 into 27.2 before end
+  insert 28.2 into 32.2 before end
+  insert 32.2 into 16.1 before end
+  insert 27.2 into 16.1 before 32.2
+  box 27.2 0 4 184 8 opacity 1
+  paint 27.2 bg #f9fafbff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 23.2 0 0 184 24 opacity 1
+  glyphs 23.2 #000000ff 16 "5" last-x 0 baseline 17.546875
+  box 32.2 0 12 184 8 opacity 1
+  paint 32.2 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 28.2 0 0 184 24 opacity 1
+  glyphs 28.2 #000000ff 16 "6" last-x 0 baseline 17.546875
+  box 16.1 8 102 184 24 opacity 1
+  paint 16.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 33.1 8 134 184 16 opacity 1
+checksum 2177616200
+-- reduced motion
+tx 16
+  box 34.1 0 0 16 16 opacity 0.5
+  paint 34.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  loop 34.1 stop
+checksum 2177616200
+  spin: w=16 h=16 bg=0 op=0.5 ring=0 anim=0 outline=0 s2=212
+tx 17
+  box 34.1 0 0 16 16 opacity 1
+  paint 34.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  loop 34.1 prop 9 period 1000ms 0:0 (0 0 1 1) 1:360 (0 0 1 1)
+checksum 2177616200
+-- transforms
+tx 18
+  paint 13.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 35.1 28 -4 16 16 opacity 1 instant-size instant-opacity curve 200ms (0.4000000059604645 0 0.20000000298023224 1)
+  paint 35.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0 ring #3b82f6ff 1 offset #00000000 0
+  animate 35.1 prop 2 flags 0 from 0 to 1.100000023841858 v 0 curve 200ms (0.4000000059604645 0 0.20000000298023224 1)
+  animate 35.1 prop 3 flags 0 from 0 to 1.100000023841858 v 0 curve 200ms (0.4000000059604645 0 0.20000000298023224 1)
+checksum 3343513243
+  turned: w=16 h=16 bg=0 op=1 ring=0 anim=0 outline=1 s2=104
+checksum 2217934396
+tx 35
+  box 35.1 28 0 16 16 opacity 1 instant-size instant-opacity curve 200ms (0.4000000059604645 0 0.20000000298023224 1)
+  paint 35.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0 ring #3b82f6ff 1 offset #00000000 0
+  animate 35.1 prop 2 flags 0 from 0 to 0.8999999761581421 v 0 curve 200ms (0.4000000059604645 0 0.20000000298023224 1)
+  animate 35.1 prop 3 flags 0 from 0 to 0.8999999761581421 v 0 curve 200ms (0.4000000059604645 0 0.20000000298023224 1)
+checksum 3708640166

@@ -1,0 +1,4 @@
+push ok 3
+write ok z
+raw push ok 3
+true true

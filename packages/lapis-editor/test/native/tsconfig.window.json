@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.lith.json","files":["window.ts"]}

@@ -1,0 +1,10 @@
+true Error "EISDIR: illegal operation on a directory, read 'out/tmp/io-error-texts'"
+true Error "ENOTDIR: not a directory, scandir 'out/tmp/io-error-texts/f.txt'"
+true Error "EISDIR: illegal operation on a directory, unlink 'out/tmp/io-error-texts'"
+true Error "EISDIR: illegal operation on a directory, open 'out/tmp/io-error-texts'"
+true Error "ENOTDIR: not a directory, open 'out/tmp/io-error-texts/f.txt/x'"
+true Error "ENOENT: no such file or directory, open 'out/tmp/io-error-texts/missing/f.txt'"
+true TypeError "The argument 'path' must be a string, Uint8Array, or URL without null bytes. Received 'out/tmp/io-error-texts/a\\x00b'"
+true TypeError "The argument 'path' must be a string, Uint8Array, or URL without null bytes. Received `out/tmp/io-error-texts/it's \"q\"\\x00`"
+data
+f.txt

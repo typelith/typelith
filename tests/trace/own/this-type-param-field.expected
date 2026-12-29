@@ -1,0 +1,12 @@
+html/body/p 2 div div body div
+html/body/p/span div true
+true 2
+div:span div:p div:body div:html
+1,2,3,0.5 true false
+true 1,2,3,0.5
+5,10,15,2
+true 4,5,6
+1.10-rc rc 1.10-rc
+0.99-rc 1.2-rc 1.10-rc
+true false
+42 true

@@ -1,0 +1,9 @@
+{
+ "origin": "https://github.com/yaml/yaml-test-suite",
+ "revision": "da267a5c4782e7361e82889e76c0dc7df0e1e870",
+ "license": "MIT",
+ "code": false,
+ "files": [
+  { "name": "suite", "url": "https://codeload.github.com/yaml/yaml-test-suite/tar.gz/da267a5c4782e7361e82889e76c0dc7df0e1e870", "sha256": "9e0935973f8fd1ced08817706da7e4c745264dc037484069ab8c0dee4591686e", "archive": true, "paths": ["*/src/*"] }
+ ]
+}

@@ -1,0 +1,24 @@
+set 4
+4 n,b 2 false
+get x
+set x 1
+get y
+set y 3
+1,2,10,first,z,q {"1":1,"2":2,"10":10,"first":0,"z":4,"q":9}
+2,10,4294967294,first,z,01,4294967295,mid,end,last 3
+2,10,4294967294,first,z,01,4294967295,mid,end,last,total 12
+{"2":2,"10":10,"4294967294":5,"first":0,"z":3,"01":11,"4294967295":4,"mid":3,"end":8,"last":9}
+10,z,01,4294967295,tail,result 7
+z
+a
+dispose
+asyncDispose
+first,z,a 5
+first,z,a,end 6
+true true
+true true
+#x 42 7
+9 8 {"#x":9}
+a,b,getA 1 2
+read
+a,after,value 1 99

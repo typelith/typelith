@@ -1,0 +1,15 @@
+{
+  "name": "@typelith/bindgen-runtime",
+  "private": false,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./bincode-le": "./src/bincode-le.ts",
+    "./transport": "./src/transport.ts",
+    "./bridge": "./src/bridge.ts",
+    "./bytes": "./src/bytes.ts",
+    "./source": "./src/source.ts"
+  }
+}

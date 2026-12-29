@@ -1,0 +1,34 @@
+388 -124
+forward 1 0 true
+forward -128 1 true
+forward -1 2 true
+forward 4 3 true
+-124
+backward 4 3 true
+backward -1 2 true
+backward -128 1 true
+backward 1 0 true
+-124
+start:1:128:255:4
+object true 0 true
+object true 1 true
+object true 2 true
+object true 3 true
+true -124
+-1 -1
+undefined null
+empty true
+empty true
+callback true
+callback true
+undefined
+shared 3 2
+shared -1 1
+shared 1 0
+3
+throw true
+poison 0 true
+poison 1 true
+1
+388
+-124

@@ -1,0 +1,4 @@
+true false true number
+true true
+true Error ENOENT: no such file or directory, stat '/no/such/lith/path'
+undefined

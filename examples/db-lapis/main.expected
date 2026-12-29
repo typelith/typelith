@@ -1,0 +1,9 @@
+lapis versions 3 8
+lapis pixel 336699ff 1
+fs read hello from lith:fs
+fs exists true false
+db rows 1:hello from lith:fs,2:second
+db file true true
+db reopened 2
+cleaned false false
+done

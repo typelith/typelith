@@ -1,0 +1,47 @@
+"text" "héllo\r\nworld"
+"empty" ""
+"text" "second"
+"quo\"te\r\nline" "v"
+"file" file "na\"me.bin" "application/x-thing" 10 "a\r\nb\u0000�\r\n--"
+"blob" file "blob" "application/json" 2 "{}"
+"none" file "empty.txt" "application/octet-stream" 0 ""
+--
+"text" "héllo\r\nworld"
+"empty" ""
+"text" "second"
+"quo\"te\r\nline" "v"
+"file" file "na\"me.bin" "application/x-thing" 10 "a\r\nb\u0000�\r\n--"
+"blob" file "blob" "application/json" 2 "{}"
+"none" file "empty.txt" "application/octet-stream" 0 ""
+--
+"a" "1\r\n2\r\n--other\r\n"
+"f" file "x.txt" "text/plain" 4 "\r\r\n-"
+"g" file "y.png" "image/png" 3 "png"
+--
+"a\\" file "x é.txt" "text/plain" 4 "v"
+--
+--
+"q" "quoted"
+--
+"a" "1 2"
+"b" "é&="
+"a" "3"
+--
+"x" "1"
+"y" ""
+"z" "A%zz "
+--
+--
+"s" "streamed"
+--
+true
+twice TypeError
+no type TypeError
+json TypeError
+no boundary TypeError
+wrong boundary TypeError
+cut TypeError
+cut headers TypeError
+no name TypeError
+no header TypeError
+not a form TypeError

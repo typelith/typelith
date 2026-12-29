@@ -1,0 +1,77 @@
+sumAreas 2424
+total 339200
+shape0 shape0:0yfalse 0,0
+s1 s1:1yfalse 1,1
+shape2 shape2:2yfalse 2,2
+shape3 shape3:3yfalse 3,3
+shape4 shape4:4yfalse 4,4
+s5<shape5> s5<shape5>:5yfalse 5,5
+s5<shape6> s5<shape6>:6yfalse 6,6
+shape7 shape7:7yfalse 7,7
+shape8 shape8:8yfalse 8,8
+shape9 shape9:9yfalse 9,9
+shape10 shape10:10ytrue 10,10
+s1 s1:11ytrue 11,11
+shape12 shape12:12ytrue 12,12
+shape13 shape13:13ytrue 13,13
+shape14 shape14:14ytrue 14,14
+s5<shape15> s5<shape15>:15ytrue 15,15
+s5<shape16> s5<shape16>:16ytrue 16,16
+shape17 shape17:17ytrue 17,17
+shape18 shape18:18ytrue 18,18
+shape19 shape19:19ytrue 19,19
+nothing 7
+nothing 8
+nine nothing
+caught unlucky 7
+caught unlucky 8
+area13 13
+-2 recv3 a b
+maybe 12
+caught true never-if-null
+spread 2512
+o0:0
+o1:1
+o2:2
+o3:3
+o4:4
+getter ran
+getter:5
+o0:0
+o1:1
+o2:2
+o3:3
+o4:4
+field:5
+r0 1 undefined r0 1 2
+r1 1 undefined r1 1 2
+r2 1 undefined r2 1 2
+r3 1 undefined r3 1 2
+r4 rest 1 1 r4 rest 2 1/2
+u0 0
+u1 1
+u2 2
+u3 3
+u4 4
+caught union true
+fn 0 3
+fn 1 one 1
+fn 2 2|3
+fn 3 3
+fn 4 3
+fn 5 plain 15
+fn 6 9
+fn 7 one 7
+fn 8 8|3
+fn 9 9
+fn 10 3
+fn 11 plain 33
+callAll 7;one 4;4|3;4;3;plain 12;
+bound 42
+bound -2
+call 10
+caught notfn
+thrower 0
+thrower 1
+caught RangeError too big 2
+thrower 3

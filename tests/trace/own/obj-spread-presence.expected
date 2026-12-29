@@ -1,0 +1,25 @@
+s1 {"a":1,"b":"x"} a,b false false
+s2 {"a":2,"b":"y","c":3} a,b,c true false
+s3 {"a":4,"b":"z"} a,b,c true false
+m1 {"a":2,"b":"y","c":3} a,b,c true false
+m2 {"a":2,"b":"y","c":3,"d":"dd"} a,b,c,d true true
+m3 {"a":1,"b":"x","c":7,"d":"e"} a,b,c,d true true
+m4 {"c":7,"d":"e","a":1,"b":"x"} c,d,a,b true true
+m5 {"d":"dd","c":5} d,c true true
+n {"z":0} z false false
+n {"a":1,"b":"x","d":"dd","z":0} a,b,d,z false true
+n {"a":2,"b":"y","c":3,"z":0} a,b,c,z true false
+n {"c":7,"d":"e","z":0} c,d,z true true
+p1 {"x":1} x,y false false
+p2 {"x":1,"y":"q"} x,y false false
+e {"a":10,"c":7,"d":"e","b":20} a,c,d,b true true
+30 x undefined false
+arr {"a":1,"b":"x!"} a,b false false
+arr {"a":2,"b":"y!","c":3} a,b,c true false
+arr {"a":4,"b":"z!"} a,b false false
+{"t":0} t false false
+{"p":1,"t":0} p,t true false
+{"q":2,"s":4,"t":0} q,s,t false true
+{"p":1,"q":2,"r":3,"s":4,"t":0} p,q,r,s,t true true
+{"r":3,"t":0} r,t false false
+9nonefalse {"a":9,"b":""}

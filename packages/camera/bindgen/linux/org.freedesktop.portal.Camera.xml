@@ -1,0 +1,9 @@
+<!-- Written for Typelith: only the members its code uses. Names and types on the wire are those of the public documentation,
+     flatpak.github.io/xdg-desktop-portal. -->
+<node>
+  <interface name="org.freedesktop.portal.Camera">
+    <method name="AccessCamera"><arg name="settings" type="a{sv}" direction="in"/><arg name="request" type="o" direction="out"/></method>
+    <method name="OpenPipeWireRemote"><arg name="settings" type="a{sv}" direction="in"/><arg name="socket" type="h" direction="out"/></method>
+    <property name="IsCameraPresent" type="b" access="read"/>
+  </interface>
+</node>

@@ -1,0 +1,39 @@
+{ error: [TypeError: bad input] }
+[
+  [Error],
+  [ParseError: line one
+  line two]
+]
+FileError: missing
+    at read (file.ts:1:1) {
+  code: 'ENOENT',
+  [cause]: 'gone'
+}
+open FileError: missing
+    at read (file.ts:1:1) {
+  code: 'ENOENT',
+  [cause]: 'gone'
+}
+{
+  error: FileError: missing
+      at read (file.ts:1:1) {
+    code: 'ENOENT',
+    [cause]: 'gone'
+  }
+} [
+  FileError: missing
+      at read (file.ts:1:1) {
+    code: 'ENOENT',
+    [cause]: 'gone'
+  }
+]
+<ref *1> FileError: loop
+    at read (file.ts:1:1) {
+  code: 'ENOENT',
+  [cause]: [Circular *1]
+}
+BatchError: failed
+    at batch (file.ts:2:1) {
+  [cause]: 0,
+  [errors]: [ 1, 'two' ]
+}

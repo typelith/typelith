@@ -1,0 +1,18 @@
+dual async
+{"value":1,"done":false}
+{"value":2,"done":false}
+{"value":"done-3","done":true}
+delegate returned done-3
+delegate throw: true
+{"done":true}
+{"value":"bye","done":true}
+caught body
+caught from return
+badReturn.return|badReturn.return
+non-object: true
+ti 1
+ti caught inside
+ar 7
+caught rejected await
+slow start|t0|t1|a:{"value":1,"done":false}|slow mid|t2|t3|b:{"value":2,"done":false}|t4|c:{"done":true}|t5|ret:{"value":"late","done":true}|after:{"done":true}
+u0|u1|u2|p1|u3|u4|v2|u5|u6|p3|u7|loop done

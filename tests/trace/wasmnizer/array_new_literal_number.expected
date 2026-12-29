@@ -1,0 +1,3 @@
+newLiteralNumberWithLiteralType: 3
+newLiteralNumberWithArrayType: 3
+newLiteralNumberWithoutInit: []

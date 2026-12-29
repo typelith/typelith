@@ -1,0 +1,5 @@
+ok   Core > UniformsGroup > Extending (1/1)
+ok   Core > UniformsGroup > Instancing (1/1)
+ok   Core > UniformsGroup > isUniformsGroup (1/1)
+ok   Core > UniformsGroup > dispose (0/0)
+# tests 4 pass 4 fail 0 | assertions 3 pass 3 fail 0

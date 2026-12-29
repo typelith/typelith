@@ -1,0 +1,4 @@
+/same x-trace-id=t1 authorization=secret content-type=null GET
+/same?read x-trace-id=t1 authorization=secret content-type=null GET
+/other x-trace-id=t1 authorization=null content-type=text/plain GET
+/other?read x-trace-id=t1 authorization=null content-type=text/plain GET

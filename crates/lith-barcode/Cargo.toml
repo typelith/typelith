@@ -1,0 +1,17 @@
+[package]
+name = "lith-barcode"
+description = "lith:native:barcode"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lith = { path = "../lith", default-features = false, features = ["rt", "tokio"] }
+lith-core = { path = "../lith-core", default-features = false, features = ["tokio"] }
+# Only the QR reader. encoding_rs: codes whose text is not UTF-8.
+rxing = { version = "=0.9.4", default-features = false, features = ["qrcode", "decoders", "encoding_rs"] }
+
+[lints]
+workspace = true

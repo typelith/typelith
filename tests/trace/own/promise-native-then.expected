@@ -1,0 +1,8 @@
+queued 1
+inner handled
+self TypeError
+queued 2
+queued 3
+fulfilled 4
+rejected true
+queued 4

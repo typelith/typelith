@@ -1,0 +1,9 @@
+-6 "STRING" "PASS"
+-12 "PASSSTRING" ""
+4 "STRING" "PASS"
+12 "" "PASSSTRING"
+0 content/type
+0.5 "abcd" ""
+1.5 "cd" "ab"
+2.5 "cd" "ab"
+3.5 "" "abcd"

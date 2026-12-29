@@ -1,0 +1,22 @@
+// Reference: test/parallel/test-fs-long-path.js
+const n255 = "a".repeat(255);
+const wide = "中".repeat(85);
+const short = (s: string): string => s.replace(/a{20,}/g, "a…").replace(/中{20,}/g, "中…").replace(/b{20,}/g, "b…");
+const t = (f: () => unknown): unknown => { try { return f(); } catch (e) { return short((e as Error).message.split(dir).join("<d>")); } };
+check("255 ascii", () => t(() => { fs.writeFileSync(p(n255), "1"); return fs.readFileSync(p(n255), "utf8"); }));
+check("256 ascii", () => t(() => fs.writeFileSync(p(n255 + "a"), "1")));
+check("255 bytes wide", () => t(() => { fs.writeFileSync(p(wide), "2"); return fs.readFileSync(p(wide), "utf8"); }));
+check("258 bytes wide", () => t(() => fs.writeFileSync(p(wide + "中"), "2")));
+check("listed", () => fs.readdirSync(dir).map(s => s.length).sort((a, b) => a - b));
+check("atomic 255", () => t(() => { fs.writeFileSync(p(n255), "atomic", { atomic: true }); return fs.readFileSync(p(n255), "utf8"); }));
+check("atomic new 250", () => t(() => { fs.writeFileSync(p("b".repeat(250)), "atomic", { atomic: true }); return "ok"; }));
+check("rename 255", () => t(() => { fs.renameSync(p(n255), p("x")); return fs.existsSync(p("x")); }));
+check("mkdir 256", () => t(() => fs.mkdirSync(p(n255 + "a"))));
+check("exists 256", () => fs.existsSync(p(n255 + "a")));
+check("stat quiet 256", () => t(() => fs.statSync(p(n255 + "a"), { throwIfNoEntry: false }) === undefined));
+let deep = dir;
+for (let i = 0; i < 20; i++) deep = path.join(deep, "a".repeat(200));
+check("path over 4096", () => t(() => fs.statSync(deep)));
+check("deep mkdir", () => t(() => short(String(fs.mkdirSync(deep, { recursive: true })).split(dir).join("<d>"))));
+check("deep rm", () => t(() => fs.rmSync(p("a".repeat(200)), { recursive: true, force: true })));
+check("left", () => fs.readdirSync(dir).map(s => s.length).sort((a, b) => a - b));

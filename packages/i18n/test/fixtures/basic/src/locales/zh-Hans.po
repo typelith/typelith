@@ -1,0 +1,18 @@
+msgid ""
+msgstr ""
+"Language: zh-Hans\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Hello {name}"
+msgstr "你好，{name}"
+
+msgid "You have {count, plural, one {# message} other {# messages}}"
+msgstr "你有 {count, plural, other {# 条消息}}"
+
+msgctxt "verb"
+msgid "Open"
+msgstr "打开"
+
+#, fuzzy
+msgid "Good morning"
+msgstr "早上好"

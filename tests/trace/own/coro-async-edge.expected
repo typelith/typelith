@@ -1,0 +1,57 @@
+order 121
+order 7
+order 7 20 1
+order 21
+order 3
+order 7
+order a-b
+order 1,5,3
+order t rhs 0 dflt
+calls 211 431
+calls 651 false
+calls 8
+calls 2 2,3,3
+calls 5 7 b
+calls 
+calls TypeError
+catchVar 2 e
+catchVar e 2
+catchVar 3
+plainTry 2
+plainTry 5 2
+plainTry 3
+plainTry 1
+handlerAwait a
+handlerAwait finally
+handlerAwait b
+finallyFlow fin0,body1,fin1,fin2
+finallyFlow return passes
+finallyFlow 1
+finallyFlow 2
+finallyFlow 0 0
+finallyFlow fin 0 0
+finallyFlow fin 0 1
+finallyFlow 1 0
+finallyFlow fin 1 0
+finallyFlow fin 1 1
+finallyFlow fin 2 0
+done
+nested inner
+nested finally
+nested from catch
+nested x0y
+nested x1y
+loops 114 1000
+closures 0,2,4
+closures 3
+closures 13 13
+Counter 6 16 8
+dflt boom
+dflt 1
+pattern 6
+noAwait 1
+noAwaitThrow sync body
+resolving 9
+resolving 4
+resolving 3
+end

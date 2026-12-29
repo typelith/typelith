@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.trace.json",
+  "include": ["segments.ts"]
+}

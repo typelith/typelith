@@ -1,0 +1,55 @@
+map 0:0,1:10,2:20,3:30,60:600,61:610,63:999,175:1750,200:2000,201:2010,202:2020,
+entries 0:0,1:10,2:20,3:30,60:600,61:610,63:999,175:1750,200:2000,201:2010,202:2020,
+keys 0,1,2,3,60,61,63,175,200,201,202,
+values 0,10,20,30,600,610,999,1750,2000,2010,2020,
+each 0:0,1:10,2:20,3:30,60:600,61:610,63:999,175:1750,200:2000,201:2010,202:2020,
+set 0 0,1,2,3,60,61,62,63,175,200,201,
+set 1 0,1,2,3,60,61,62,63,175,200,201,
+set 2 0,1,2,3,60,61,62,63,175,200,201,
+pair true
+pair true
+pair true
+pair true
+pair true
+pair true
+pair true
+pair true
+pair true
+pair true
+pair true
+set 3 0,1,2,3,60,61,62,63,175,200,201,
+each args true true
+each args true true
+each args true true
+each args true true
+each args true true
+each args true true
+each args true true
+each args true true
+each args true true
+each args true true
+each args true true
+set 4 0,1,2,3,60,61,62,63,175,200,201,
+exits f10f20fstop10
+closures 11 22
+defaults 1 10
+defaults 2 20
+entry array 1 10
+entry array 2 20
+subclass 99
+unknown 1 10
+unknown 2 20
+source once 1
+yield 0
+yield 33
+generator finally
+yield 2200 true
+generator finally
+return 9
+generator finally
+injected
+async key 1
+async key 3
+async plain 30
+async set 1 1
+async set 2 2

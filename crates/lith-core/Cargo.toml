@@ -1,0 +1,90 @@
+[package]
+name = "lith-core"
+description = "The core of lith: the unsafe boundary layer (kernel) and the shared Tokio runtime"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+inspect = ["dep:lith-crypto", "dep:ring"]
+hot = ["dep:lith-crypto", "dep:ring"]
+default = ["rt", "tokio"]
+rt = ["dep:tokio", "dep:bytemuck"]
+# Embedding entries (src/embed.rs): lith_post / lith_request_exit / lith_reference_clone / _release called by native hosts,
+# forwarded to the runtime's lithrt_*. Enabled through lith's feature embed
+embed = []
+tokio = ["dep:tokio", "tokio/rt", "tokio/rt-multi-thread", "tokio/time", "tokio/macros"]
+# POSIX calls for child processes and signals (lith-io's feature process; spawn / kill / alive / onSignal of lith:process):
+# kill(2), fd mapping and setsid in the child (Command::pre_exec), signal handlers (self-pipe)
+process = ["dep:gethostname", "tokio", "tokio/net"]
+# lith:ffi: dlopen / dlsym and calls of C functions by signature table (kernel/ffi.rs); enabled through lith's feature ffi
+ffi = ["rt", "dep:libloading"]
+# Node-API runtime (versions 1 to 10) (src/napi/): only for programs that use Node-API
+napi = ["rt", "tokio"]
+# the fake JavaVM / JNIEnv of src/jni/fake.rs outside lith-core's own tests (the jni_loopback example that
+# packages/android/test drives). Never in production.
+jni-fake = []
+# the fake combase / WinRT runtime of src/winrt/fake.rs outside lith-core's own tests (the winrt_loopback
+# example that packages/windows' loopback test drives, and lith-winrt's tests). Never in production.
+winrt-fake = []
+# Test-only probes: seg_wire_touched_take and its TLS counter. Enabled only by the lith-runtime kernel tests; never in production.
+test-probes = []
+
+[build-dependencies]
+cc = "1"
+
+[dependencies]
+parking_lot.workspace = true
+ring = { version = "0.17", optional = true }
+libloading = { version = "0.8.9", optional = true }
+lith-crypto = { path = "../lith-crypto", optional = true }
+lith-abi = { path = "../lith-abi" }
+bytemuck = { version = "1", optional = true }
+# `manifest!` / `manifest_abi!` / `#[inlinable]` are not behind rt: Rust-only builds use them too.
+lith-macros = { path = "../lith-macros" }
+tokio = { version = "1.54", default-features = false, features = ["sync"], optional = true }
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+gethostname = { version = "1.1", optional = true }
+rustix = { version = "1", features = ["net", "fs"] }
+nix = { version = "=0.31.4", default-features = false, features = ["feature", "signal"] }
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", default-features = false, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Console",
+    "Win32_System_Threading",
+    "Win32_System_Memory",
+    "Win32_System_SystemInformation",
+    "Win32_System_Performance",
+    "Win32_System_Pipes",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Kernel",
+    # the STA queue of src/winrt/sta.rs (CoInitializeEx, MsgWaitForMultipleObjectsEx + PeekMessageW)
+    "Win32_System_Com",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[[example]]
+name = "jni_loopback"
+required-features = ["jni-fake"]
+
+[[example]]
+name = "winrt_loopback"
+required-features = ["winrt-fake"]
+
+# lith::sab loom models, only under RUSTFLAGS="--cfg lith_loom" (never in liblith.a)
+[target.'cfg(lith_loom)'.dev-dependencies]
+loom = "0.7"
+
+[lints]
+workspace = true

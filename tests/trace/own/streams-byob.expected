@@ -1,0 +1,10 @@
+invalid TypeError RangeError 16
+pending true 0 2 8
+detached TypeError
+invalidated true
+filled true 2 2 16 513 1027
+remainder 1 2 5 6
+eof true 1 7 true 0 4
+unlocked false
+close TypeError
+odd TypeError TypeError true

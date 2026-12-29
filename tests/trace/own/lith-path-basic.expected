@@ -1,0 +1,58 @@
+"" norm="." dir="." abs=false
+"." norm="." dir="." abs=false
+".." norm=".." dir="." abs=false
+"/" norm="/" dir="/" abs=true
+"//" norm="/" dir="/" abs=true
+"///" norm="/" dir="/" abs=true
+"a" norm="a" dir="." abs=false
+"a/" norm="a/" dir="." abs=false
+"a//b" norm="a/b" dir="a/" abs=false
+"/a/b/" norm="/a/b/" dir="/a" abs=true
+"/a/b/.." norm="/a" dir="/a/b" abs=true
+"/a/b/../../.." norm="/" dir="/a/b/../.." abs=true
+"/../a" norm="/a" dir="/.." abs=true
+"../a" norm="../a" dir=".." abs=false
+"../../a/b/.." norm="../../a" dir="../../a/b" abs=false
+"./a/./b/." norm="a/b" dir="./a/./b" abs=false
+"a/b/../../.." norm=".." dir="a/b/../.." abs=false
+"a/b/../../../.." norm="../.." dir="a/b/../../.." abs=false
+"/a/../.." norm="/" dir="/a/.." abs=true
+"//a//b//" norm="/a/b/" dir="//a/" abs=true
+"./" norm="./" dir="." abs=false
+"../" norm="../" dir="." abs=false
+".hidden/" norm=".hidden/" dir="." abs=false
+"a/./" norm="a/" dir="a" abs=false
+"a/.." norm="." dir="a" abs=false
+"a/../" norm="./" dir="a" abs=false
+"/." norm="/" dir="/" abs=true
+"/.." norm="/" dir="/" abs=true
+"/a/." norm="/a" dir="/a" abs=true
+"x/y/z/../../../.." norm=".." dir="x/y/z/../../.." abs=false
+"a\\b" norm="a\\b" dir="." abs=false
+" " norm=" " dir="." abs=false
+"a b/c d" norm="a b/c d" dir="a b" abs=false
+"..." norm="..." dir="." abs=false
+".../a" norm=".../a" dir="..." abs=false
+"a/..../b" norm="a/..../b" dir="a/...." abs=false
+"~/x" norm="~/x" dir="~" abs=false
+[] "."
+[""] "."
+["",""] "."
+["a"] "a"
+["a","b"] "a/b"
+["a","","b"] "a/b"
+["/a","b"] "/a/b"
+["a","/b"] "a/b"
+["a/","/b/"] "a/b/"
+["a",".."] "."
+["a","../.."] ".."
+["/",".."] "/"
+["/a","../.."] "/"
+["..","a"] "../a"
+[".","."] "."
+["","/"] "/"
+["a","b","..","c"] "a/c"
+["//a","b"] "/a/b"
+["a","b/"] "a/b/"
+["","a",""] "a"
+/ :

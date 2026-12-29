@@ -1,0 +1,52 @@
+dur fsd0: PT1H2M3S
+dur fsd2: PT1H2M3.45S
+dur fsd2 halfExpand: PT1H2M3.46S
+dur ms: PT1H2M3.456S
+dur blank fsd3: PT0.000S
+dur 1D sec: P1DT0S
+dur 59.9s ceil: PT60S
+dur 1M59.9s ceil: PT2M0S
+inst min: 2024-02-29T12:34Z
+inst sec ceil: 2024-02-29T12:34:57Z
+inst fsd3: 2024-02-29T12:34:56.789Z
+inst tz NY: 2024-02-29T07:34:56.789123456-05:00
+inst tz +05:30: 2024-02-29T18:04:56+05:30
+cal auto 2024-02-29 2024-02-29[u-ca=gregory] 2024-02 2024-02-01[u-ca=gregory] 02-29 1972-02-29[u-ca=gregory]
+cal always 2024-02-29[u-ca=iso8601] 2024-02-29[u-ca=gregory] 2024-02-01[u-ca=iso8601] 2024-02-01[u-ca=gregory] 1972-02-29[u-ca=iso8601] 1972-02-29[u-ca=gregory]
+cal never 2024-02-29 2024-02-29 2024-02 2024-02-01 02-29 1972-02-29
+cal critical 2024-02-29[!u-ca=iso8601] 2024-02-29[!u-ca=gregory] 2024-02-01[!u-ca=iso8601] 2024-02-01[!u-ca=gregory] 1972-02-29[!u-ca=iso8601] 1972-02-29[!u-ca=gregory]
+pt min: 12:34 fsd2: 12:34:56.79
+pdt ceil: 2024-03-01T00:00:00[u-ca=iso8601]
+z opts1: 2024-03-10T03:30:45-04:00
+z opts2: 2024-03-10T03:30[!America/New_York][!u-ca=iso8601]
+z.from badOff reject true
+z.from badOff prefer 2024-03-10T03:30:00-04:00[America/New_York]
+z.from badOff use 2024-03-10T04:30:00-04:00[America/New_York]
+z.from badOff ignore 2024-03-10T03:30:00-04:00[America/New_York]
+z.from obj: 2024-03-10T03:30:00-04:00[America/New_York]
+z.round spring 11:30 day: 2024-03-10T00:00:00-05:00[America/New_York]
+z.round spring 12:30 day: 2024-03-11T00:00:00-04:00[America/New_York]
+z.round fall 11:29 day: 2024-11-03T00:00:00-04:00[America/New_York]
+z.round fall 11:30 day: 2024-11-04T00:00:00-05:00[America/New_York]
+z.round fall 01:20-04 hr: 2024-11-03T01:00:00-04:00[America/New_York]
+z.round fall 01:40-04 hr: 2024-11-03T02:00:00-05:00[America/New_York]
+z.round fall 01:20-05 hr: 2024-11-03T01:00:00-05:00[America/New_York]
+z.round spring 01:40 hr: 2024-03-10T03:00:00-04:00[America/New_York]
+z.withPlainTime(): 2024-03-10T00:00:00-05:00[America/New_York]
+z.withPlainTime str: 2024-03-10T18:45:10-04:00[America/New_York]
+z.withPlainTime obj: 2024-03-10T09:05:00-04:00[America/New_York]
+tr next: 2024-11-03T01:00:00-05:00[America/New_York]
+tr prev: 2024-03-10T03:00:00-04:00[America/New_York]
+tr prev obj: 2024-03-10T03:00:00-04:00[America/New_York]
+tr exact next: 2024-11-03T01:00:00-05:00[America/New_York]
+tr exact prev: 2023-11-05T01:00:00-05:00[America/New_York]
+tr utc: null
+tr fixed: null
+tr bad dir: true
+1900-01-01T00:00:00+08:06[Asia/Shanghai] +08:05:43
+true
+1900-01-01T08:05:43+08:06
+0 60 0
+P1DT1M0S
+P2DT0S
+2024-10-03[u-ca=hebrew]

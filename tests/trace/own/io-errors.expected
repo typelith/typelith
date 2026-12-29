@@ -1,0 +1,6 @@
+ENOENT: no such file or directory, open 'out/tmp/io-errors/missing.txt'
+true
+ENOENT: no such file or directory, unlink 'out/tmp/io-errors/nope.txt'
+ENOENT: no such file or directory, scandir 'out/tmp/io-errors/no-such-dir'
+ENOENT: no such file or directory, open 'out/tmp/io-errors/no-such-dir/x.txt'
+done

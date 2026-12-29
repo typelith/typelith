@@ -1,0 +1,16 @@
+# Select all, cut, paste (fake clipboard), undo / redo
+insertText "hello world" repl(nil)
+key a meta
+key x meta
+expect text="" clipboard="hello world"
+key v meta
+key v meta
+expect text="hello worldhello world"
+key z meta
+expect text="hello world"
+key z shift meta
+expect text="hello worldhello world"
+key ArrowLeft alt
+key Backspace alt
+# Delete word backward: removes "worldhello" (rule segmentation treats it as one word)
+expect text="hello world" sel=6

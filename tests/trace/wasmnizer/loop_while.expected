@@ -1,0 +1,5 @@
+basicLoop: 10
+loopBodyEmpty: 100
+loopBodySemicolon: 100
+complexLoop: 49
+whileWithContinue: true

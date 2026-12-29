@@ -1,0 +1,7 @@
+ok 6
+error negative: -1 Error
+range zero RangeError
+ok 10
+true true false
+before
+true

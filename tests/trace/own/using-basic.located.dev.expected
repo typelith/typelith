@@ -1,0 +1,16 @@
+lifo: inner, dispose c, dispose b, body ad, dispose d, dispose a
+chain: dispose c, dispose b, dispose a, Suppressed(Error:d-a over Suppressed(Error:d-b over Error:body))
+dispose-only: ok, dispose a, Error:d-a
+two-dispose: dispose b, dispose a, Suppressed(Error:d-a over Error:d-b)
+values: Suppressed(value 42 over value body)
+exits: dispose ret1, early 1, fallthrough, dispose ret0, late, iter 0, dispose loop0, dispose loop1, iter 2, dispose loop2, dispose loop3, dispose lab11, dispose lab12, dispose lab21
+return value 1
+nulls: nulls body, dispose c, nulls body, dispose c, dispose y, dispose x
+captured method: original, replaced
+type errors: TypeError:value does not match its declared type @typelith-workspace:tests/trace/own/using-basic.ts#bad:143, TypeError:Symbol(Symbol.dispose) is not a function, TypeError:Symbol(Symbol.dispose) is not a function, dispose before, TypeError:value does not match its declared type @typelith-workspace:tests/trace/own/using-basic.ts#badLater:157
+for heads: in f1, dispose f1, in f2, dispose f2
+dynamic: interface body, sub s, dispose s, interface body, literal, dispose captured, captured
+generators: g1, dispose gen, dispose gen, [1,2]
+try: try body, dispose t, caught Error:d-t, finally
+module end
+dispose top

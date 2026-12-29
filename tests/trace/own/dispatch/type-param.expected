@@ -1,0 +1,19 @@
+base a derived b < base b base c derived d < base d
+structural 1 structural 1structural 2 null
+literal 1 literal 2literal 3 field
+field again
+shade shade
+mask maskmask mask shade
+derived u < base u|structural 1|literal 4|mask
+getter 1 getter 2getter 3 3
+RangeError SyntaxError
+filled absent absent base m
+static S static I
+bare bare
+bare static shadow static shadow
+argument
+hello w
+read
+argument
+got w
+2

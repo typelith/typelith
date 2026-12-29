@@ -1,0 +1,7 @@
+42 43 44 undefined
+46 undefined 48 undefined deep
+50 undefined undefined
+{ a: 1 } undefined even undefined undefined
+[ [ 1, 2 ], [ 1, 2 ], 7 ] getter 1.5 true
+[ 2, 4 ] undefined
+52

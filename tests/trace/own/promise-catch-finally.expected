@@ -1,0 +1,10 @@
+caught one
+finally on fulfilled
+finally on rejected
+after catch 5
+finally throw wins from finally
+missing onFulfilled passes 3
+missing onRejected passes three
+value passes through 7
+reason passes through two
+finally waited, value 2

@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig/tsconfig.json",
+  "compilerOptions": {
+    "target": "ESNext", "module": "NodeNext", "types": ["node"],
+    "noEmit": true, "allowImportingTsExtensions": true, "allowJs": true,
+    "noUncheckedIndexedAccess": true
+  },
+  "include": ["src/**/*.ts"]
+}

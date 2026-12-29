@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig/tsconfig.json",
+  "compilerOptions": {
+    "module": "NodeNext", "target": "ESNext", "types": [],
+    "noEmit": true, "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true
+  },
+  "files": ["../android/types/lith-native-jni.d.ts"],
+  "include": [
+    "src/**/*.ts",
+    "../windows/types/lith-native-winrt.d.ts",
+    "../std/lith-modules.d.ts"
+  ]
+}

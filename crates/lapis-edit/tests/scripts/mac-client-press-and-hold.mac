@@ -1,0 +1,11 @@
+# macOS bridge: press-and-hold e opens the accent menu. The system inserts "e" first, marks it via replacementRange when the menu opens, and replaces the whole on selection
+client.insertText "cafe"
+client.setMarkedText "é" sel(1,0) repl(3,1)
+expect text="café" markedRange=3,1
+client.insertText "é" repl(3,1)
+expect text="café" sel=4 markedRange=NSNotFound mirror="café"
+# Emoji panel (Ctrl+Cmd+Space): insertText directly without a composition
+client.insertText "👍🏽"
+expect text="café👍🏽" sel=8
+key z meta
+expect text="café"

@@ -1,0 +1,43 @@
+{
+  "name": "@lapisui/device",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "type": "module",
+  "lith": { "ffi": true },
+  "exports": {
+    ".": "./src/index.ts",
+    "./power": "./src/power.ts",
+    "./network": "./src/network.ts"
+  },
+  "imports": {
+    "#host/power": {
+      "lith-ios": "./src/host/power/unimplemented.ts",
+      "lith-macos": "./src/host/power/unimplemented.ts",
+      "lith-android": "./src/host/power/android.ts",
+      "lith-windows": "./src/host/power/windows.ts",
+      "lith-linux": "./src/host/power/linux.ts",
+      "browser": "./src/host/power/web.ts",
+      "default": "./src/host/power/unsupported.ts"
+    },
+    "#host/network": {
+      "lith-ios": "./src/host/network/unimplemented.ts",
+      "lith-macos": "./src/host/network/unimplemented.ts",
+      "lith-android": "./src/host/network/android.ts",
+      "lith-windows": "./src/host/network/windows.ts",
+      "lith-linux": "./src/host/network/linux.ts",
+      "browser": "./src/host/network/web.ts",
+      "default": "./src/host/network/unsupported.ts"
+    }
+  },
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@lapisui/core-types": "workspace:*",
+    "@typelith/android": "workspace:*",
+    "@typelith/dbus": "workspace:*",
+    "@typelith/windows": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.mjs"
+  }
+}

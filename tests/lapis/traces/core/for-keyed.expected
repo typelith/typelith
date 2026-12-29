@@ -1,0 +1,242 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui setClass 16777219 "flex flex-col"
+ui createElement 16777220 Text
+ui createText 16777221 "todos"
+ui insert 16777220 16777221 0
+ui insert 16777219 16777220 0
+ui createElement 16777222 Marker
+ui insert 16777219 16777222 0
+ui createElement 16777223 Marker
+ui insert 16777219 16777223 16777222
+ui createElement 16777224 Marker
+ui insert 16777219 16777224 16777222
+ui createElement 16777225 View
+ui setClass 16777225 "flex-row"
+ui createElement 16777226 Text
+ui createElement 16777227 Marker
+ui insert 16777226 16777227 0
+ui createText 16777228 "1"
+ui insert 16777226 16777228 16777227
+ui createText 16777229 ". "
+ui insert 16777226 16777229 0
+ui createElement 16777230 Marker
+ui insert 16777226 16777230 0
+ui createText 16777231 "milk"
+ui insert 16777226 16777231 16777230
+ui insert 16777225 16777226 0
+ui createElement 16777232 View
+ui setAttribute 16777232 role "button"
+ui on 16777232 Click
+ui createText 16777233 "x"
+ui insert 16777232 16777233 0
+ui insert 16777225 16777232 0
+ui insert 16777219 16777225 16777224
+ui createElement 16777234 Marker
+ui insert 16777219 16777234 16777222
+ui createElement 16777235 Marker
+ui insert 16777219 16777235 16777222
+ui createElement 16777236 View
+ui setClass 16777236 "flex-row"
+ui createElement 16777237 Text
+ui createElement 16777238 Marker
+ui insert 16777237 16777238 0
+ui createText 16777239 "2"
+ui insert 16777237 16777239 16777238
+ui createText 16777240 ". "
+ui insert 16777237 16777240 0
+ui createElement 16777241 Marker
+ui insert 16777237 16777241 0
+ui createText 16777242 "eggs"
+ui insert 16777237 16777242 16777241
+ui insert 16777236 16777237 0
+ui createElement 16777243 View
+ui setAttribute 16777243 role "button"
+ui on 16777243 Click
+ui createText 16777244 "x"
+ui insert 16777243 16777244 0
+ui insert 16777236 16777243 0
+ui insert 16777219 16777236 16777235
+ui createElement 16777245 Marker
+ui insert 16777219 16777245 16777222
+ui createElement 16777246 Marker
+ui insert 16777219 16777246 16777222
+ui createElement 16777247 View
+ui setClass 16777247 "flex-row"
+ui createElement 16777248 Text
+ui createElement 16777249 Marker
+ui insert 16777248 16777249 0
+ui createText 16777250 "3"
+ui insert 16777248 16777250 16777249
+ui createText 16777251 ". "
+ui insert 16777248 16777251 0
+ui createElement 16777252 Marker
+ui insert 16777248 16777252 0
+ui createText 16777253 "bread"
+ui insert 16777248 16777253 16777252
+ui insert 16777247 16777248 0
+ui createElement 16777254 View
+ui setAttribute 16777254 role "button"
+ui on 16777254 Click
+ui createText 16777255 "x"
+ui insert 16777254 16777255 0
+ui insert 16777247 16777254 0
+ui insert 16777219 16777247 16777246
+ui createElement 16777256 Text
+ui createText 16777257 "end"
+ui insert 16777256 16777257 0
+ui insert 16777219 16777256 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+-- append
+ui createElement 16777258 Marker
+ui insert 16777219 16777258 16777222
+ui createElement 16777259 Marker
+ui insert 16777219 16777259 16777222
+ui createElement 16777260 View
+ui setClass 16777260 "flex-row"
+ui createElement 16777261 Text
+ui createElement 16777262 Marker
+ui insert 16777261 16777262 0
+ui createText 16777263 "4"
+ui insert 16777261 16777263 16777262
+ui createText 16777264 ". "
+ui insert 16777261 16777264 0
+ui createElement 16777265 Marker
+ui insert 16777261 16777265 0
+ui createText 16777266 "tea"
+ui insert 16777261 16777266 16777265
+ui insert 16777260 16777261 0
+ui createElement 16777267 View
+ui setAttribute 16777267 role "button"
+ui on 16777267 Click
+ui createText 16777268 "x"
+ui insert 16777267 16777268 0
+ui insert 16777260 16777267 0
+ui insert 16777219 16777260 16777259
+-- remove b
+row cleanup 2
+ui remove 16777234
+ui remove 16777235
+ui remove 16777236
+ui setText 16777250 "2"
+ui setText 16777263 "3"
+-- move d to front
+ui insert 16777219 16777245 16777222
+ui insert 16777219 16777247 16777222
+ui insert 16777219 16777246 16777222
+ui insert 16777219 16777223 16777245
+ui insert 16777219 16777225 16777245
+ui insert 16777219 16777224 16777245
+ui setText 16777228 "2"
+ui setText 16777250 "3"
+ui setText 16777263 "1"
+-- reverse
+ui insert 16777219 16777258 16777222
+ui insert 16777219 16777260 16777222
+ui insert 16777219 16777259 16777222
+ui insert 16777219 16777223 16777258
+ui insert 16777219 16777225 16777258
+ui insert 16777219 16777224 16777258
+ui setText 16777250 "1"
+ui setText 16777263 "3"
+<1> 16777217
+  <1> 16777219
+    <2> 16777220
+      "todos"
+    <1> 16777247
+      <2> 16777248
+        "1"
+        ". "
+        "bread"
+      <1> 16777254
+        "x"
+    <1> 16777225
+      <2> 16777226
+        "2"
+        ". "
+        "milk"
+      <1> 16777232
+        "x"
+    <1> 16777260
+      <2> 16777261
+        "3"
+        ". "
+        "tea"
+      <1> 16777267
+        "x"
+    <2> 16777256
+      "end"
+-- toggle and rename
+ui dispatch 16777232 Click
+ui setClass 16777225 "flex-row opacity-50"
+ui setClass 16777247 "flex-row opacity-50"
+ui setText 16777253 "rye bread"
+<1> 16777217
+  <1> 16777219
+    <2> 16777220
+      "todos"
+    <1> 16777247
+      <2> 16777248
+        "1"
+        ". "
+        "rye bread"
+      <1> 16777254
+        "x"
+    <1> 16777225
+      <2> 16777226
+        "2"
+        ". "
+        "milk"
+      <1> 16777232
+        "x"
+    <1> 16777260
+      <2> 16777261
+        "3"
+        ". "
+        "tea"
+      <1> 16777267
+        "x"
+    <2> 16777256
+      "end"
+-- clear
+row cleanup 3
+ui remove 16777245
+ui remove 16777246
+ui remove 16777247
+row cleanup 1
+ui remove 16777223
+ui remove 16777224
+ui remove 16777225
+row cleanup 4
+ui remove 16777258
+ui remove 16777259
+ui remove 16777260
+-- refill
+ui createElement 33554476 Marker
+ui insert 16777219 33554476 16777222
+ui createElement 33554483 Marker
+ui insert 16777219 33554483 16777222
+ui createElement 33554484 View
+ui setClass 33554484 "flex-row"
+ui createElement 33554477 Text
+ui createElement 33554481 Marker
+ui insert 33554477 33554481 0
+ui createText 33554482 "1"
+ui insert 33554477 33554482 33554481
+ui createText 33554480 ". "
+ui insert 33554477 33554480 0
+ui createElement 33554478 Marker
+ui insert 33554477 33554478 0
+ui createText 33554479 "eggs"
+ui insert 33554477 33554479 33554478
+ui insert 33554484 33554477 0
+ui createElement 33554475 View
+ui setAttribute 33554475 role "button"
+ui on 33554475 Click
+ui createText 33554474 "x"
+ui insert 33554475 33554474 0
+ui insert 33554484 33554475 0
+ui insert 16777219 33554484 33554483
+ui setText 33554479 "brown eggs"

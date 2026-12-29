@@ -1,0 +1,11 @@
+true [ -1, -1, -1, -1, -1 ]
+true [ 255, 128, 128, 128, 255 ] [ -1, -128, -128, -128, -1 ]
+true [ -1, 1, 1, -128, -1 ]
+true [ 255, 1, 1, 128, 255 ]
+true [ 7, 1, 255, 255, 8 ] value start end 
+true 0 value start end 
+true value end 
+true -1 -1
+true 0 [ 0, 0, 0 ]
+true 01 [ 0, 0, 0 ]
+true 012 [ 0, 0, 0 ]

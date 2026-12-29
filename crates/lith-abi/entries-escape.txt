@@ -1,0 +1,45 @@
+# Per-parameter escape attributes of the lithrt_* entries: the compiler's interprocedural escape summaries read them
+# through the parameter attributes of AbiManifestV1.
+#
+# One line per entry: <entry> <param>=<attribute> …; a trailing * on the entry name matches all entries with that prefix. A parameter not listed counts as "captured" (stored in the heap or given to
+# code that cannot be reasoned about). A missing mark only loses optimization; a wrong one is a dangling pointer, so mark only what the implementation shows plainly.
+#   nocapture  after return no reference to the argument remains in the heap, globals or other threads, and the result is not it
+#   returns    handed back to the caller only through the result (the result may be it, e.g. a case conversion returning the original string unchanged)
+#
+# These are optimization facts for the compiler, not ABI: kept outside entries.rs and out of the layout hash (calculate_layout_hash in abi.gen.rs hashes only
+# abi.gen.rs / entries.rs / types.rs). lith-abi/build.rs checks that entries and parameters exist in entries.rs.
+
+# Table lookup (find in object/table.rs): only reads the key to hash and compare; stores neither key nor table
+lithrt_table_get table=nocapture key=nocapture
+lithrt_table_has table=nocapture key=nocapture
+lithrt_table_delete table=nocapture key=nocapture
+lithrt_table_size table=nocapture
+lithrt_table_get_number table=nocapture
+lithrt_table_has_number table=nocapture
+lithrt_table_delete_number table=nocapture
+lithrt_table_get_string table=nocapture key=nocapture
+lithrt_table_has_string table=nocapture key=nocapture
+lithrt_table_delete_string table=nocapture key=nocapture
+
+# Strings: only read code units (a case conversion returns the original string when unchanged)
+lithrt_json_quote text=nocapture bytes=nocapture
+lithrt_bytes_find bytes=nocapture
+lithrt_bytes_sort_numeric bytes=nocapture
+lithrt_array_shift array=nocapture
+# Concatenation chain (a + b + …): parts is a read-only pointer array on the caller's stack; the result may be one of the strings (when the others are empty), never the array itself
+lithrt_string_concat_n parts=nocapture
+# TextEncoder / TextDecoder (object/text_codec.rs): only read strings and bytes, only write bytes; a decode result is a new string, not an argument
+lithrt_string_utf8_length string=nocapture
+lithrt_string_encode_utf8 string=nocapture bytes=nocapture
+lithrt_string_utf8_units bytes=nocapture
+lithrt_string_decode_utf8 bytes=nocapture
+lithrt_string_to_upper string=returns
+lithrt_string_to_lower string=returns
+lithrt_number_parse string=nocapture
+lithrt_number_parse_float string=nocapture
+lithrt_number_parse_int string=nocapture
+lithrt_reflect_class_name value=nocapture
+
+# Byte buffers: only read and write bytes
+lithrt_shared_new data=nocapture
+lithrt_shared_acquire value=nocapture data=nocapture length=nocapture

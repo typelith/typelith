@@ -1,0 +1,7 @@
+dialog BackInvoke
+child BackBegin 0 right
+child BackProgress 0.5 right
+child BackCancel 0 right
+child BackBegin 0 right
+child BackCommit 0 right
+tab BackInvoke

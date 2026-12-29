@@ -1,0 +1,45 @@
+// Imported from Wasmnizer-ts tests/samples/closure_first_class_func.ts @ 228cb803eb71
+// (Apache-2.0 WITH LLVM-exception, see ./LICENSE and tests/trace/third_party/NOTICE.md).
+// Generated: `export` removed, harness appended. Do not edit; re-run the import script.
+/*
+ * Copyright (C) 2023 Intel Corporation.  All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ */
+
+function closure(x: number) {
+    let z = 1;
+    function inner1() {
+        return z + 1;
+    }
+    function inner2() {
+        return z + 2;
+    }
+    if (x > 10) {
+        return inner1;
+    }
+    return inner2;
+}
+
+function returnAFunction() {
+    const f1 = closure(1);
+    return f1();
+}
+
+function foo(y: number) {
+    return y;
+}
+
+function FirstClassFuncClosureCase2(x: (y: number) => number) {
+    let a = 10;
+    let z = x(a);
+    return z;
+}
+
+function functionAsParam() {
+    let y = FirstClassFuncClosureCase2(foo);
+    return y;
+}
+
+// ---- harness ----
+console.log("returnAFunction:", returnAFunction());
+console.log("functionAsParam:", functionAsParam());

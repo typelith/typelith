@@ -1,0 +1,9 @@
+{
+ "origin": "https://github.com/nst/JSONTestSuite",
+ "revision": "1ef36fa01286573e846ac449e8683f8833c5b26a",
+ "license": "MIT",
+ "code": false,
+ "files": [
+  { "name": "suite", "archive": true, "paths": ["*/test_parsing/*", "*/test_transform/*", "*/LICENSE"], "url": "https://codeload.github.com/nst/JSONTestSuite/tar.gz/1ef36fa01286573e846ac449e8683f8833c5b26a", "sha256": "32ab2fb37cc26679dbd9164dbb7053bcef10134643d53cb0cef45de7680dcdcc" }
+ ]
+}

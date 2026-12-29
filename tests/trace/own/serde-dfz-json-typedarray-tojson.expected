@@ -1,0 +1,17 @@
+u8: {"0":1,"1":2,"2":3}
+u8-keys: 0,1,2
+u8-values: 1,2,3
+u8-entries: [["0",10],["1",20]]
+u8-empty: {}
+u8-sub: {"0":20,"1":30}
+i32: {"0":-1,"1":0,"2":2147483647}
+f64: {"0":1.5,"1":null,"2":0,"3":null}
+u8-rep-arr: {"2":30,"0":10}
+u8-rep-getter: {"byteLength":2,"0":10}
+u8-rep-fn: {"0":10,"1":20,"2":30}
+u8-indent: {
+  "0": 1,
+  "1": 2
+}
+arr-tojson-root: "arr:"
+arr-tojson-nested: {"x":"arr:x"}

@@ -1,0 +1,7 @@
+[ 'name', 'id', 'extra' ]
+[ 'dee', 7, true ]
+[ [ 'name', 'bee' ], [ 'id', 7 ] ]
+[] 1
+[] []
+[] [ 'code' ]
+hi dee

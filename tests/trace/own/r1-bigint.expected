@@ -1,0 +1,9 @@
+bigint true
+literal true
+nullable true
+valid bigint
+null object
+string arg true
+number arg true
+object arg true
+bigint arg bigint

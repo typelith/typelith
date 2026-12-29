@@ -1,0 +1,26 @@
+// Reference: test/parallel/test-fs-symlink.js, test-fs-stat.js, test-fs-readlink-type-check.js (behavior only)
+fs.writeFileSync(p("target"), "hello");
+fs.symlinkSync("target", p("rel"));
+fs.symlinkSync(p("target"), p("abs"));
+fs.symlinkSync("missing", p("dangling"));
+check("read via rel", () => fs.readFileSync(p("rel"), "utf8"));
+check("readlink rel", () => fs.readlinkSync(p("rel")));
+check("readlink abs", () => fs.readlinkSync(p("abs")).split(dir).join("<d>"));
+check("lstat", () => fs.lstatSync(p("rel")).isSymbolicLink());
+check("lstat size", () => fs.lstatSync(p("rel")).size);
+check("stat", () => fs.statSync(p("rel")).isFile());
+check("stat size", () => fs.statSync(p("rel")).size);
+check("exists dangling", () => fs.existsSync(p("dangling")));
+check("stat dangling", () => fs.statSync(p("dangling")));
+check("stat dangling quiet", () => fs.statSync(p("dangling"), { throwIfNoEntry: false }) === undefined);
+check("lstat dangling", () => fs.lstatSync(p("dangling")).isSymbolicLink());
+check("wx on dangling", () => fs.writeFileSync(p("dangling"), "no", { flag: "wx" }));
+check("write through dangling", () => fs.writeFileSync(p("dangling"), "made"));
+check("target made", () => fs.readFileSync(p("missing"), "utf8"));
+check("atomic through link", () => fs.writeFileSync(p("rel"), "atomic", { atomic: true }));
+check("link kept", () => fs.lstatSync(p("rel")).isSymbolicLink());
+check("target content", () => fs.readFileSync(p("target"), "utf8"));
+check("append through link", () => fs.appendFileSync(p("abs"), "+more"));
+check("after append", () => fs.readFileSync(p("target"), "utf8"));
+check("unlink link", () => fs.unlinkSync(p("rel")));
+check("target stays", () => fs.existsSync(p("target")));

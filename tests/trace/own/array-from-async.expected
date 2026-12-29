@@ -1,0 +1,19 @@
+end all
+[ 0, 1, 2 ] 3
+end mapped
+mapped [ '0:0', '1:1', '2:2' ]
+end async mapper
+async mapper [ 0, 2, 4 ]
+promises [ 'a', 'b', 'c' ]
+set [ 1, 2 ]
+string [ 'h', 'é', 'y' ]
+array-like [ 'x', 'y', undefined ]
+empty []
+stream [ 1, 2 ]
+end mapper throws
+mapper throws no 1
+end mapper rejects
+mapper rejects r0
+item rejects item
+null TypeError
+sync,in1,out1,in2,out2

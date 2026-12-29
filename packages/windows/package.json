@@ -1,0 +1,20 @@
+{
+  "name": "@typelith/windows",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": false,
+  "type": "module",
+  "lith": { "ffi": true },
+  "description": "The Windows Transport of `lith bindgen winmd` modules: performs a .winrt.gen.ts dispatch table over lith:native:winrt (crates/lith-winrt, lith-core's WinRT dispatcher)",
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./transport": "./src/transport.ts",
+    "./win32": "./src/win32.ts"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.mjs"
+  }
+}

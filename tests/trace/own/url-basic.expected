@@ -1,0 +1,106 @@
+"https://user:pa ss@Example.COM:443/a/./b/../c?x=1 2&y=é#frag ment" -> https://user:pa%20ss@example.com/a/c?x=1%202&y=%C3%A9#frag%20ment true
+   https: | user | pa%20ss | example.com | example.com |  | /a/c | ?x=1%202&y=%C3%A9 | #frag%20ment | https://example.com
+"http://example.com:8080/path?q" -> http://example.com:8080/path?q true
+   http: |  |  | example.com:8080 | example.com | 8080 | /path | ?q |  | http://example.com:8080
+"HTTP://EXAMPLE.com/%7Efoo/%2e%2E/bar" -> http://example.com/bar true
+   http: |  |  | example.com | example.com |  | /bar |  |  | http://example.com
+"../d/e?f#g" -> http://a/b/d/e?f#g true
+   http: |  |  | a | a |  | /b/d/e | ?f | #g | http://a
+"//other.host/x" -> https://other.host/x true
+   https: |  |  | other.host | other.host |  | /x |  |  | https://other.host
+"?only" -> http://a/b/c?only true
+   http: |  |  | a | a |  | /b/c | ?only |  | http://a
+"#h" -> http://a/b/c?d#h true
+   http: |  |  | a | a |  | /b/c | ?d | #h | http://a
+"" -> http://a/b/c?d true
+   http: |  |  | a | a |  | /b/c | ?d |  | http://a
+"/abs" -> http://a/abs true
+   http: |  |  | a | a |  | /abs |  |  | http://a
+"g/" -> http://a/b/c/g/ true
+   http: |  |  | a | a |  | /b/c/g/ |  |  | http://a
+"../../../g" -> http://a/g true
+   http: |  |  | a | a |  | /g |  |  | http://a
+"file:///C:/x/../y" -> file:///C:/y true
+   file: |  |  |  |  |  | /C:/y |  |  | null
+"file://localhost/etc/passwd" -> file:///etc/passwd true
+   file: |  |  |  |  |  | /etc/passwd |  |  | null
+"file://host/share/f" -> file://host/share/f true
+   file: |  |  | host | host |  | /share/f |  |  | null
+"/tmp/x.txt" -> file:///tmp/x.txt true
+   file: |  |  |  |  |  | /tmp/x.txt |  |  | null
+"fonts/a.woff2" -> file:///app/src/fonts/a.woff2 true
+   file: |  |  |  |  |  | /app/src/fonts/a.woff2 |  |  | null
+"http://0x7f.1/" -> http://127.0.0.1/ true
+   http: |  |  | 127.0.0.1 | 127.0.0.1 |  | / |  |  | http://127.0.0.1
+"http://192.168.0.257/" -> TypeError false
+"http://1.2.3/" -> http://1.2.0.3/ true
+   http: |  |  | 1.2.0.3 | 1.2.0.3 |  | / |  |  | http://1.2.0.3
+"http://[::1]:3000/" -> http://[::1]:3000/ true
+   http: |  |  | [::1]:3000 | [::1] | 3000 | / |  |  | http://[::1]:3000
+"http://[2001:db8:0:0:1:0:0:1]/" -> http://[2001:db8::1:0:0:1]/ true
+   http: |  |  | [2001:db8::1:0:0:1] | [2001:db8::1:0:0:1] |  | / |  |  | http://[2001:db8::1:0:0:1]
+"http://[::ffff:192.168.1.1]/" -> http://[::ffff:c0a8:101]/ true
+   http: |  |  | [::ffff:c0a8:101] | [::ffff:c0a8:101] |  | / |  |  | http://[::ffff:c0a8:101]
+"http://[1:0:0:2:0:0:0:3]/" -> http://[1:0:0:2::3]/ true
+   http: |  |  | [1:0:0:2::3] | [1:0:0:2::3] |  | / |  |  | http://[1:0:0:2::3]
+"mailto:someone@example.com?subject=hi there" -> mailto:someone@example.com?subject=hi%20there true
+   mailto: |  |  |  |  |  | someone@example.com | ?subject=hi%20there |  | null
+"data:text/plain,hello world" -> data:text/plain,hello world true
+   data: |  |  |  |  |  | text/plain,hello world |  |  | null
+"foo://host/p a t h?q'r#s" -> foo://host/p%20a%20t%20h?q'r#s true
+   foo: |  |  | host | host |  | /p%20a%20t%20h | ?q'r | #s | null
+"foo:/p/../q" -> foo:/q true
+   foo: |  |  |  |  |  | /q |  |  | null
+"foo://[::1]:9/x" -> foo://[::1]:9/x true
+   foo: |  |  | [::1]:9 | [::1] | 9 | /x |  |  | null
+"blob:https://example.org/uuid" -> blob:https://example.org/uuid true
+   blob: |  |  |  |  |  | https://example.org/uuid |  |  | https://example.org
+"blob:foo:bar" -> blob:foo:bar true
+   blob: |  |  |  |  |  | foo:bar |  |  | null
+"ws://h:80/" -> ws://h/ true
+   ws: |  |  | h | h |  | / |  |  | ws://h
+"wss://h:443/" -> wss://h/ true
+   wss: |  |  | h | h |  | / |  |  | wss://h
+"ftp://h:21/" -> ftp://h/ true
+   ftp: |  |  | h | h |  | / |  |  | ftp://h
+"  \t http://a/\nb\t  " -> http://a/b true
+   http: |  |  | a | a |  | /b |  |  | http://a
+"http:\\\\a\\b\\c" -> http://a/b/c true
+   http: |  |  | a | a |  | /b/c |  |  | http://a
+"http:a/b" -> http://a/b true
+   http: |  |  | a | a |  | /b |  |  | http://a
+"http:a/b" -> http://x/a/b true
+   http: |  |  | x | x |  | /a/b |  |  | http://x
+"https://a/😀/中文?中=文#😀" -> https://a/%F0%9F%98%80/%E4%B8%AD%E6%96%87?%E4%B8%AD=%E6%96%87#%F0%9F%98%80 true
+   https: |  |  | a | a |  | /%F0%9F%98%80/%E4%B8%AD%E6%96%87 | ?%E4%B8%AD=%E6%96%87 | #%F0%9F%98%80 | https://a
+"http://a/%zz%41" -> http://a/%zz%41 true
+   http: |  |  | a | a |  | /%zz%41 |  |  | http://a
+"javascript:alert(1)" -> javascript:alert(1) true
+   javascript: |  |  |  |  |  | alert(1) |  |  | null
+"relative" -> TypeError false
+"http://" -> TypeError false
+"http://a:99999/" -> TypeError false
+"http://a:/" -> http://a/ true
+   http: |  |  | a | a |  | / |  |  | http://a
+"http://a b/" -> TypeError false
+"http://[1::2::3]/" -> TypeError false
+"https://@a/" -> https://a/ true
+   https: |  |  | a | a |  | / |  |  | https://a
+"https://u@a/" -> https://u@a/ true
+   https: | u |  | a | a |  | / |  |  | https://a
+"non-spec:/.//p" -> non-spec:/.//p true
+   non-spec: |  |  |  |  |  | //p |  |  | null
+"http://a/b?c#d" -> TypeError false
+"http://EX%41MPLE.com/" -> http://example.com/ true
+   http: |  |  | example.com | example.com |  | / |  |  | http://example.com
+"http://a/b/c/./../../g" -> http://a/g true
+   http: |  |  | a | a |  | /g |  |  | http://a
+"http://a/.%2E/x" -> http://a/x true
+   http: |  |  | a | a |  | /x |  |  | http://a
+"sc://ñ/" -> sc://%C3%B1/ true
+   sc: |  |  | %C3%B1 | %C3%B1 |  | / |  |  | null
+"urn:isbn:0451450523" -> urn:isbn:0451450523 true
+   urn: |  |  |  |  |  | isbn:0451450523 |  |  | null
+http://a/x null
+{"u":"https://a.b/c"} https://a.b/c https://a.b/c
+http://h/a/x

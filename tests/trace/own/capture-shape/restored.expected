@@ -1,0 +1,4 @@
+ace OK+GO+0 mid 30; ace OK+GO+1 mid 30
+role=dialog modal=true
+role=button label=ok go 0
+role=button label=ok go 1

@@ -1,0 +1,8 @@
+gzip abc中文
+brotli abc中文
+deflate abc中文
+deflate-raw abc中文
+gzip true
+brotli true
+deflate true
+deflate-raw true

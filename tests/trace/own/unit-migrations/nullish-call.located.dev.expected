@@ -1,0 +1,1 @@
+ReferenceError Cannot access 'hole' before initialization @typelith-workspace:tests/trace/own/unit-migrations/nullish-call.ts#receiver:5

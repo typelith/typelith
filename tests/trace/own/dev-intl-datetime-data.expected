@@ -1,0 +1,35 @@
+year+month:short en Mar 2024
+year+month:short de 03/2024
+year+month:short fr mars 2024
+year+month:short es mar 2024
+year+month:short ru март 2024 г.
+year+month:short ja 2024/03
+year+month:short ko 2024/3
+year+month:short zh-Hans 2024年3月
+year+month:short zh-Hant 2024年3月
+year+month:short ar 03‏/2024
+es timeStyle medium es 00:04:05
+es timeStyle short es 00:04
+ko dateStyle medium ko 2024/3/10
+ko dateStyle short ko 24/3/10
+ko medium+short ko 2024/3/10 오전 11:04
+ko 2-digit ko 2024/03/10
+zh-Hant full zh-Hant 2024年3月10日星期日
+numeric date de 05.03.2024
+numeric date ja 2024/03/05
+numeric date fr 05/03/2024
+numeric date ru 05.03.2024
+Asia/Kolkata Asia/Kolkata
+longGeneric en 12 AM Japan Time
+zone only en-US 3/10/2024 Coordinated Universal Time
+zone only zh-CN GMT+08:00 2024/3/10
+zone+hour zh-CN 2024/3/10 协调世界时15时
++00:00 en-US 3:04 PM GMT
++00:00 en-US 3/10/2024 GMT+00:00
+[{"type":"weekday","value":"周日"},{"type":"literal","value":" "},{"type":"timeZoneName","value":"GMT+08:00"},{"type":"hour","value":"23"},{"type":"literal","value":"时"}]
+h24 hm fr 09:07
+hour numeric zh-CN 00:30
+hour12 style zh-CN 2024/3/10 下午3:04
+year -5 en-US 1/1/06
+year 12345 en-US 1/1/45
+year -5 en-US Jan 1, 6

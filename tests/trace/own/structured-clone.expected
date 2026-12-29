@@ -1,0 +1,20 @@
+true true {"n":1,"s":"x","b":true,"nested":{"arr":[1,2,[3]]}} n,s,b,u,nested
+3 4
+true true a
+true 86400000 true
+true k,j 2+3 true
+1,2,3
+2 99 2 1 true
+2 1.5 -2 true
+8
+1 2 4
+true a(b)c gi 0 true
+true RangeError too far {"why":1} true
+Error mine false
+z,a 2
+throws DataCloneError
+throws DataCloneError
+throws DataCloneError
+nested fn DataCloneError
+5 s null undefined
+[1,"a",null,[true]]

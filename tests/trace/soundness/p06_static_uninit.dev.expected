@@ -1,0 +1,3 @@
+undefined undefined
+ReferenceError Cannot access 'g' before initialization
+ReferenceError Cannot access 'x' before initialization

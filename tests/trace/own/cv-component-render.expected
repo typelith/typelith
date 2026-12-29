@@ -1,0 +1,15 @@
+<ul>list
+ <span>item0=0
+ <b>ITEM1
+ <span>item2=4
+ <b>ITEM3
+
+<span>solo=42
+
+<b>FN
+
+<div>plain
+
+5
+List:1:false Counter:3:true Component:1:false
+function function true true

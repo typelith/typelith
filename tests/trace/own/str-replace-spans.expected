@@ -1,0 +1,31 @@
+dollar "a[$|-|a|b-c]b[$|-|a-b|c]c" 25
+first "a<b-ca>b-c" 10
+tail $ "xend$y" 6
+other $ "x$1$0$x$<n>$y" 13
+only $ "a$c" 3
+$$ at end "a$c" 3
+runs "alitXlit$litblitXlit$litc" 25
+adjacent "XXX" 3
+match at 0 "|abab" 5
+match at end "abab|" 5
+whole "[abcabc]" 8
+empty pattern "-a-b-" 5
+empty pattern replace "<ab>ab" 6
+empty replacement "" 0
+no match "abc" 3
+empty source "x" 1
+wide source "héll0 wörld" 11
+wide replacement "hełło" 5
+wide both "日[本]語の[本]" 9
+wide template run "a→.←b" 5
+astral "aaba😀bc" 8
+astral pattern span "xy😀xy" 6
+lone 61 d800 61 d800 dc00 63
+lone template 61 dc00 2d d800 62
+pair split d83d d83d
+function "a1<b26é>2c3" 11
+function $ literal "a$&$$c" 6
+long 15000 114344931 aüüaüüa üaüüaüü
+long $' 90300 226878149
+ascii after wide 3001 723964536 exxx
+wide tail span 6000 439535111

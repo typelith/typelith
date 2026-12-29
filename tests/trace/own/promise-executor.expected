@@ -1,0 +1,6 @@
+before resolving later
+after resolving later
+1: thrown in executor
+2: 1
+3: first
+4: resolved from outside

@@ -1,0 +1,16 @@
+-3 neg 3
+0 zero
+2 small
+10 big
+a AB
+b B
+c C!
+d ?
+yes
+yes2
+false 0
+false 1
+true 1
+true 2
+fallback
+present

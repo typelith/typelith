@@ -1,0 +1,5 @@
+timeout 10 (1st), sleep 10 (2nd), timeout 10 (3rd)
+slept 3 times
+fast
+timeout 0
+sleep 0 after timeout 0

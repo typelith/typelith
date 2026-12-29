@@ -1,0 +1,11 @@
+# Programs of tests/trace whose output differs from Node because of a defect in a dependency.
+# Their .expected is the output of Node. A program that passes moves to tests/pass-dev.txt.
+# Format: <program> <dependency>. A removal names the program and the reason under `# History:` (gate passlist-history).
+# History:
+
+own/regex-dfz-fold-word regress
+own/regex-dfz-references regress
+own/regex-diff-3-fold regress
+own/regex-vsets-negated-strings regress
+own/regex-surrogate-backreference regress
+own/regex-surrogate-escape regress

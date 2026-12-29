@@ -1,0 +1,7 @@
+{
+  "reference": "none",
+  "manifest": null,
+  "cases": ["main.ts"],
+  "bundle": "per-case",
+  "tier": "full"
+}

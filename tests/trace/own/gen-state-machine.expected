@@ -1,0 +1,32 @@
+A:zero0
+A:one100
+A:other2
+A:zero3
+A:one400
+A finally, count=3
+returned 3
+[ 1, 2, 3 ] [ 4, 5 ] 5
+inner finally
+outer finally
+[ 'a', 'b' ]
+{"value":"a","done":false}
+inner finally
+{"value":"b","done":false}
+outer finally
+{"value":"forced","done":true}
+{"done":true}
+{"value":1,"done":false}
+gen2 finally
+deleg caught injected
+{"done":true}
+gen2 finally
+{"done":true}
+0 6 14 false
+[ 0, 1, 2, 3 ]
+{"value":43,"done":true}
+Generator is already running
+gen closed
+char h
+char é
+x 1
+total 3

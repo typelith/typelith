@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/android.gen.ts": {
+      "platform": "android",
+      "module": "play_billing_android",
+      "requires": {
+        "jvmClasses": [
+          "android/content/Context",
+          "lith/lapis/LapisBilling",
+          "lith/lapis/LapisContext"
+        ],
+        "permissions": [
+          "com.android.vending.BILLING"
+        ],
+        "queries": [
+          "package:com.android.vending"
+        ]
+      }
+    }
+  }
+}

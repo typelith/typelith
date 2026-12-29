@@ -1,0 +1,6 @@
+[^\q{a|b}] v 1 ["-"]
+[^\q{ab}] v SyntaxError
+[^\q{}] v SyntaxError
+[^[\q{ab}--\q{ab}]] v SyntaxError
+[\q{}] v 0 [""]
+[^\p{RGI_Emoji}&&\p{L}] v 0 ["a"]

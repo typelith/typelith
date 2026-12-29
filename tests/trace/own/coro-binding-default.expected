@@ -1,0 +1,42 @@
+{"value":1,"done":false}
+{"value":11,"done":false}
+array 10 20 5
+{"value":21,"done":false}
+object 30 6 7
+{"value":31,"done":false}
+nested 40 8
+{"done":true}
+step 1
+{"value":2,"done":false}
+step 2
+close
+iterable 21 9
+{"done":true}
+step 1
+{"value":2,"done":false}
+close
+{"done":true}
+step 1
+{"value":2,"done":false}
+close
+caught
+{"value":3,"done":false}
+loop 31
+loop 4
+{"value":4,"done":false}
+{"value":5,"done":false}
+rest 51 3,4
+{"value":6,"done":false}
+{"value":62,"done":false}
+exhausted 61 71
+{"done":true}
+await 11 12 23 24
+step 1
+step 2
+close
+await iterable 13 9
+await loop 14
+await loop 15
+step 1
+close
+rejected

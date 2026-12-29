@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/android.gen.ts": {
+      "platform": "android",
+      "module": "background_android",
+      "requires": {
+        "jvmClasses": [
+          "lith/lapis/LapisJobService"
+        ],
+        "permissions": [
+          "android.permission.ACCESS_NETWORK_STATE",
+          "android.permission.RECEIVE_BOOT_COMPLETED"
+        ],
+        "components": [
+          "receiver:lith.lapis.LapisJobService$Boot:exported=false;action=android.intent.action.BOOT_COMPLETED",
+          "service:lith.lapis.LapisJobService:permission=android.permission.BIND_JOB_SERVICE;process=:task;exported=true;backgroundTasks=true"
+        ]
+      }
+    }
+  }
+}

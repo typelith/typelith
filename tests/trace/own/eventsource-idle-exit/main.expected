@@ -1,0 +1,5 @@
+message first
+message late
+error, connecting true
+exit 0
+connections 1

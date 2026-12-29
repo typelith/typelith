@@ -1,0 +1,12 @@
+start: cursor auto
+root padding (300, 230) over root: cursor auto
+card (200, 20) over card: cursor pointer
+label text (20, 20) over label: cursor pointer
+field (110, 20) over field: cursor text
+handle (10, 80) over handle: cursor grabbing
+handle after a frame: cursor grabbing
+save (10, 120) over save: cursor default
+save busy after a frame: cursor wait
+save idle after a frame: cursor default
+cursor-none (10, 160) over hidden: cursor none
+outside (-1, -1) over -: cursor auto

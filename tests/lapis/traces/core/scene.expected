@@ -1,0 +1,554 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui setClass 16777219 "flex flex-col gap-2 p-3 w-full h-full bg-slate-100"
+ui createElement 16777220 View
+ui setClass 16777220 "flex flex-row gap-2"
+ui createElement 16777221 View
+ui setClass 16777221 "px-3 h-8 rounded-md bg-blue-500 text-white font-bold hover:bg-blue-600 transition-colors"
+ui setAttribute 16777221 role "button"
+ui on 16777221 Click
+ui createElement 16777222 Marker
+ui insert 16777221 16777222 0
+ui createText 16777223 "Add (0)"
+ui insert 16777221 16777223 16777222
+ui insert 16777220 16777221 0
+ui insert 16777219 16777220 0
+ui createElement 16777224 View
+ui setStyleValue 16777224 34 1 1
+ui setStyleValue 16777224 35 1 1
+ui setClass 16777224 "flex flex-col gap-1 p-1 h-32 overflow-y-auto rounded-lg bg-white border shadow-sm"
+ui createElement 16777225 Marker
+ui insert 16777224 16777225 0
+ui createElement 16777226 Marker
+ui insert 16777224 16777226 16777225
+ui createElement 16777227 Marker
+ui insert 16777224 16777227 16777225
+ui createElement 16777228 View
+ui setClass 16777228 "flex flex-row items-center gap-2 px-2 h-8 shrink-0 rounded bg-gray-100 transition"
+ui createElement 16777229 Text
+ui setClass 16777229 "grow"
+ui createElement 16777230 Marker
+ui insert 16777229 16777230 0
+ui createText 16777231 "milk"
+ui insert 16777229 16777231 16777230
+ui insert 16777228 16777229 0
+ui createElement 16777232 View
+ui setClass 16777232 "px-2 rounded bg-red-500 text-white hover:bg-red-600"
+ui setAttribute 16777232 role "button"
+ui on 16777232 Click
+ui createText 16777233 "x"
+ui insert 16777232 16777233 0
+ui insert 16777228 16777232 0
+ui insert 16777224 16777228 16777227
+ui createElement 16777234 Marker
+ui insert 16777224 16777234 16777225
+ui createElement 16777235 Marker
+ui insert 16777224 16777235 16777225
+ui createElement 16777236 View
+ui setClass 16777236 "flex flex-row items-center gap-2 px-2 h-8 shrink-0 rounded bg-gray-100 transition"
+ui createElement 16777237 Text
+ui setClass 16777237 "grow"
+ui createElement 16777238 Marker
+ui insert 16777237 16777238 0
+ui createText 16777239 "eggs"
+ui insert 16777237 16777239 16777238
+ui insert 16777236 16777237 0
+ui createElement 16777240 View
+ui setClass 16777240 "px-2 rounded bg-red-500 text-white hover:bg-red-600"
+ui setAttribute 16777240 role "button"
+ui on 16777240 Click
+ui createText 16777241 "x"
+ui insert 16777240 16777241 0
+ui insert 16777236 16777240 0
+ui insert 16777224 16777236 16777235
+ui createElement 16777242 Marker
+ui insert 16777224 16777242 16777225
+ui createElement 16777243 Marker
+ui insert 16777224 16777243 16777225
+ui createElement 16777244 View
+ui setClass 16777244 "flex flex-row items-center gap-2 px-2 h-8 shrink-0 rounded bg-gray-100 transition"
+ui createElement 16777245 Text
+ui setClass 16777245 "grow"
+ui createElement 16777246 Marker
+ui insert 16777245 16777246 0
+ui createText 16777247 "bread"
+ui insert 16777245 16777247 16777246
+ui insert 16777244 16777245 0
+ui createElement 16777248 View
+ui setClass 16777248 "px-2 rounded bg-red-500 text-white hover:bg-red-600"
+ui setAttribute 16777248 role "button"
+ui on 16777248 Click
+ui createText 16777249 "x"
+ui insert 16777248 16777249 0
+ui insert 16777244 16777248 0
+ui insert 16777224 16777244 16777243
+ui insert 16777219 16777224 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+-- mount
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 7.1
+  create 8.1
+  create 12.1
+  create 13.1
+  create 15.1
+  create 16.1
+  create 17.1
+  create 20.1
+  create 21.1
+  create 23.1
+  create 24.1
+  create 25.1
+  create 28.1
+  create 29.1
+  create 31.1
+  create 32.1
+  create 33.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 8.1 into 3.1 before end
+  insert 4.1 into 3.1 before 8.1
+  insert 5.1 into 4.1 before end
+  insert 7.1 into 5.1 before end
+  insert 28.1 into 8.1 before end
+  insert 20.1 into 8.1 before 28.1
+  insert 12.1 into 8.1 before 20.1
+  insert 16.1 into 12.1 before end
+  insert 13.1 into 12.1 before 16.1
+  insert 15.1 into 13.1 before end
+  insert 17.1 into 16.1 before end
+  insert 24.1 into 20.1 before end
+  insert 21.1 into 20.1 before 24.1
+  insert 23.1 into 21.1 before end
+  insert 25.1 into 24.1 before end
+  insert 32.1 into 28.1 before end
+  insert 29.1 into 28.1 before 32.1
+  insert 31.1 into 29.1 before end
+  insert 33.1 into 32.1 before end
+  box 1.1 0 0 240 200 opacity 1
+  box 3.1 0 0 240 200 opacity 1
+  paint 3.1 bg #f1f5f9ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 12 12 216 32 opacity 1
+  box 5.1 0 0 83.46875 32 opacity 1
+  paint 5.1 bg #3b82f6ff border #00000000 0 radius 6 shadow #00000000 0 0 0 0
+  box 7.1 12 0 59.46875 24 opacity 1
+  glyphs 7.1 #ffffffff 16 bold "Add (0)" last-x 53.140625 baseline 17.546875
+  box 8.1 12 52 216 128 opacity 1
+  paint 8.1 bg #ffffffff border #e5e7ebff 1 radius 8 shadow #0000000d 0 1 2 0
+  box 12.1 5 5 206 32 opacity 1
+  paint 12.1 bg #f3f4f6ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 13.1 8 4 158 24 opacity 1
+  box 15.1 0 0 158 24 opacity 1
+  glyphs 15.1 #000000ff 16 "milk" last-x 20.4375 baseline 17.546875
+  box 16.1 174 4 24 24 opacity 1
+  paint 16.1 bg #ef4444ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 17.1 8 0 8 24 opacity 1
+  glyphs 17.1 #ffffffff 16 "x" last-x 0 baseline 17.546875
+  box 20.1 5 41 206 32 opacity 1
+  paint 20.1 bg #f3f4f6ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 21.1 8 4 158 24 opacity 1
+  box 23.1 0 0 158 24 opacity 1
+  glyphs 23.1 #000000ff 16 "eggs" last-x 26.6953125 baseline 17.546875
+  box 24.1 174 4 24 24 opacity 1
+  paint 24.1 bg #ef4444ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 25.1 8 0 8 24 opacity 1
+  glyphs 25.1 #ffffffff 16 "x" last-x 0 baseline 17.546875
+  box 28.1 5 77 206 32 opacity 1
+  paint 28.1 bg #f3f4f6ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 29.1 8 4 158 24 opacity 1
+  box 31.1 0 0 158 24 opacity 1
+  glyphs 31.1 #000000ff 16 "bread" last-x 32.0234375 baseline 17.546875
+  box 32.1 174 4 24 24 opacity 1
+  paint 32.1 bg #ef4444ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 33.1 8 0 8 24 opacity 1
+  glyphs 33.1 #ffffffff 16 "x" last-x 0 baseline 17.546875
+  scroll 8.1 content 216 128 friction 0
+checksum 1485937009
+ok root group
+ok every row has a box and a paint
+ok scroll container
+-- click Add (insert, enter animation, text change)
+ui dispatch 16777217 PointerEnter
+ui dispatch 16777219 PointerEnter
+ui dispatch 16777220 PointerEnter
+ui dispatch 16777221 PointerEnter
+ui dispatch 16777221 Click
+ui createElement 16777250 Marker
+ui insert 16777224 16777250 16777225
+ui createElement 16777251 Marker
+ui insert 16777224 16777251 16777225
+ui createElement 16777252 View
+ui setClass 16777252 "flex flex-row items-center gap-2 px-2 h-8 shrink-0 rounded bg-gray-100 transition"
+ui createElement 16777253 Text
+ui setClass 16777253 "grow"
+ui createElement 16777254 Marker
+ui insert 16777253 16777254 0
+ui createText 16777255 "item 5"
+ui insert 16777253 16777255 16777254
+ui insert 16777252 16777253 0
+ui createElement 16777256 View
+ui setClass 16777256 "px-2 rounded bg-red-500 text-white hover:bg-red-600"
+ui setAttribute 16777256 role "button"
+ui on 16777256 Click
+ui createText 16777257 "x"
+ui insert 16777256 16777257 0
+ui insert 16777252 16777256 0
+ui insert 16777224 16777252 16777251
+ui setText 16777223 "Add (1)"
+tx 2
+  create 36.1
+  create 37.1
+  create 39.1
+  create 40.1
+  create 41.1
+  insert 40.1 into 36.1 before end
+  insert 37.1 into 36.1 before 40.1
+  insert 39.1 into 37.1 before end
+  insert 41.1 into 40.1 before end
+  insert 36.1 into 8.1 before end
+  paint 5.1 bg #2563ebff border #00000000 0 radius 6 shadow #00000000 0 0 0 0 anim colors curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  glyphs 7.1 #ffffffff 16 bold "Add (1)" last-x 53.140625 baseline 17.546875 curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  box 36.1 5 113 206 32 opacity 0
+  box 36.1 5 113 206 32 opacity 1 no-move instant-size curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  paint 36.1 bg #f3f4f6ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 37.1 8 4 158 24 opacity 1
+  box 39.1 0 0 158 24 opacity 1
+  glyphs 39.1 #000000ff 16 "item 5" last-x 34.671875 baseline 17.546875
+  box 40.1 174 4 24 24 opacity 1
+  paint 40.1 bg #ef4444ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 41.1 8 0 8 24 opacity 1
+  glyphs 41.1 #ffffffff 16 "x" last-x 0 baseline 17.546875
+  scroll 8.1 content 216 150 friction 0
+checksum 1773191173
+ok new row created and inserted
+ok enter: two boxes, transparent then fading in
+ok hover colour on the Add button
+checksum 3279082042
+-- rename (text only)
+ui setText 16777231 "oat milk"
+tx 16
+  glyphs 15.1 #000000ff 16 "oat milk" last-x 47.125 baseline 17.546875 curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+checksum 37711405
+ok only glyphs for the label
+-- done (style: opacity transition)
+ui setClass 16777236 "flex flex-row items-center gap-2 px-2 h-8 shrink-0 rounded bg-gray-100 transition opacity-50"
+tx 17
+  box 20.1 5 41 206 32 opacity 0.5 instant-size curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  paint 20.1 bg #f3f4f6ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0 anim colors shadow curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+checksum 1133520639
+ok opacity 0.5 with a curve
+checksum 1099240699
+-- move last to front (position transition)
+ui insert 16777224 16777242 16777225
+ui insert 16777224 16777244 16777225
+ui insert 16777224 16777243 16777225
+ui insert 16777224 16777234 16777242
+ui insert 16777224 16777236 16777242
+ui insert 16777224 16777235 16777242
+ui insert 16777224 16777226 16777234
+ui insert 16777224 16777228 16777234
+ui insert 16777224 16777227 16777234
+tx 31
+  insert 28.1 into 8.1 before end
+  insert 20.1 into 8.1 before 28.1
+  insert 12.1 into 8.1 before 20.1
+  box 28.1 5 113 206 32 opacity 1 instant-size curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  box 20.1 5 77 206 32 opacity 0.5 instant-size curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  box 12.1 5 41 206 32 opacity 1 instant-size curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  box 36.1 5 5 206 32 opacity 1 instant-size curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+checksum 2827896656
+ok inserts put every displaced row before its new successor
+ok every row slides (curve, position not frozen)
+checksum 1639300743
+-- delete a row by clicking its x (exit animation)
+ui dispatch 16777221 PointerLeave
+ui dispatch 16777220 PointerLeave
+ui dispatch 16777224 PointerEnter
+ui dispatch 16777236 PointerEnter
+ui dispatch 16777240 PointerEnter
+ui dispatch 16777240 Click
+ui remove 16777234
+ui remove 16777235
+ui remove 16777236
+tx 45
+  remove 20.1 exit opacity 0 dx 0 dy 0 scale 1 curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  paint 5.1 bg #3b82f6ff border #00000000 0 radius 6 shadow #00000000 0 0 0 0 anim colors curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  glyphs 7.1 #ffffffff 16 bold "Add (1)" last-x 53.140625 baseline 17.546875 curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  box 28.1 5 77 206 32 opacity 1 instant-size curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  scroll 8.1 content 216 128 friction 0
+checksum 3851552675
+ok removed with fade-out exit
+ok list is 3 long
+checksum 3987578454
+-- fill the list, scroll, click under the scroll offset
+ui dispatch 16777224 PointerLeave
+ui dispatch 16777220 PointerEnter
+ui dispatch 16777221 PointerEnter
+ui dispatch 16777221 Click
+ui createElement 33554452 Marker
+ui insert 16777224 33554452 16777225
+ui createElement 33554456 Marker
+ui insert 16777224 33554456 16777225
+ui createElement 33554457 View
+ui setClass 33554457 "flex flex-row items-center gap-2 px-2 h-8 shrink-0 rounded bg-gray-100 transition"
+ui createElement 33554453 Text
+ui setClass 33554453 "grow"
+ui createElement 33554454 Marker
+ui insert 33554453 33554454 0
+ui createText 33554455 "item 6"
+ui insert 33554453 33554455 33554454
+ui insert 33554457 33554453 0
+ui createElement 33554451 View
+ui setClass 33554451 "px-2 rounded bg-red-500 text-white hover:bg-red-600"
+ui setAttribute 33554451 role "button"
+ui on 33554451 Click
+ui createText 33554450 "x"
+ui insert 33554451 33554450 0
+ui insert 33554457 33554451 0
+ui insert 16777224 33554457 33554456
+ui setText 16777223 "Add (2)"
+ui dispatch 16777221 Click
+ui createElement 16777258 Marker
+ui insert 16777224 16777258 16777225
+ui createElement 16777259 Marker
+ui insert 16777224 16777259 16777225
+ui createElement 16777260 View
+ui setClass 16777260 "flex flex-row items-center gap-2 px-2 h-8 shrink-0 rounded bg-gray-100 transition"
+ui createElement 16777261 Text
+ui setClass 16777261 "grow"
+ui createElement 16777262 Marker
+ui insert 16777261 16777262 0
+ui createText 16777263 "item 7"
+ui insert 16777261 16777263 16777262
+ui insert 16777260 16777261 0
+ui createElement 16777264 View
+ui setClass 16777264 "px-2 rounded bg-red-500 text-white hover:bg-red-600"
+ui setAttribute 16777264 role "button"
+ui on 16777264 Click
+ui createText 16777265 "x"
+ui insert 16777264 16777265 0
+ui insert 16777260 16777264 0
+ui insert 16777224 16777260 16777259
+ui setText 16777223 "Add (3)"
+ui dispatch 16777221 Click
+ui createElement 16777266 Marker
+ui insert 16777224 16777266 16777225
+ui createElement 16777267 Marker
+ui insert 16777224 16777267 16777225
+ui createElement 16777268 View
+ui setClass 16777268 "flex flex-row items-center gap-2 px-2 h-8 shrink-0 rounded bg-gray-100 transition"
+ui createElement 16777269 Text
+ui setClass 16777269 "grow"
+ui createElement 16777270 Marker
+ui insert 16777269 16777270 0
+ui createText 16777271 "item 8"
+ui insert 16777269 16777271 16777270
+ui insert 16777268 16777269 0
+ui createElement 16777272 View
+ui setClass 16777272 "px-2 rounded bg-red-500 text-white hover:bg-red-600"
+ui setAttribute 16777272 role "button"
+ui on 16777272 Click
+ui createText 16777273 "x"
+ui insert 16777272 16777273 0
+ui insert 16777268 16777272 0
+ui insert 16777224 16777268 16777267
+ui setText 16777223 "Add (4)"
+ui dispatch 16777221 Click
+ui createElement 16777274 Marker
+ui insert 16777224 16777274 16777225
+ui createElement 16777275 Marker
+ui insert 16777224 16777275 16777225
+ui createElement 16777276 View
+ui setClass 16777276 "flex flex-row items-center gap-2 px-2 h-8 shrink-0 rounded bg-gray-100 transition"
+ui createElement 16777277 Text
+ui setClass 16777277 "grow"
+ui createElement 16777278 Marker
+ui insert 16777277 16777278 0
+ui createText 16777279 "item 9"
+ui insert 16777277 16777279 16777278
+ui insert 16777276 16777277 0
+ui createElement 16777280 View
+ui setClass 16777280 "px-2 rounded bg-red-500 text-white hover:bg-red-600"
+ui setAttribute 16777280 role "button"
+ui on 16777280 Click
+ui createText 16777281 "x"
+ui insert 16777280 16777281 0
+ui insert 16777276 16777280 0
+ui insert 16777224 16777276 16777275
+ui setText 16777223 "Add (5)"
+tx 65
+  create 25.2
+  create 21.2
+  create 23.2
+  create 19.2
+  create 18.2
+  create 44.1
+  create 45.1
+  create 47.1
+  create 48.1
+  create 49.1
+  create 52.1
+  create 53.1
+  create 55.1
+  create 56.1
+  create 57.1
+  create 60.1
+  create 61.1
+  create 63.1
+  create 64.1
+  create 65.1
+  insert 19.2 into 25.2 before end
+  insert 21.2 into 25.2 before 19.2
+  insert 23.2 into 21.2 before end
+  insert 18.2 into 19.2 before end
+  insert 60.1 into 8.1 before end
+  insert 52.1 into 8.1 before 60.1
+  insert 44.1 into 8.1 before 52.1
+  insert 25.2 into 8.1 before 44.1
+  insert 48.1 into 44.1 before end
+  insert 45.1 into 44.1 before 48.1
+  insert 47.1 into 45.1 before end
+  insert 49.1 into 48.1 before end
+  insert 56.1 into 52.1 before end
+  insert 53.1 into 52.1 before 56.1
+  insert 55.1 into 53.1 before end
+  insert 57.1 into 56.1 before end
+  insert 64.1 into 60.1 before end
+  insert 61.1 into 60.1 before 64.1
+  insert 63.1 into 61.1 before end
+  insert 65.1 into 64.1 before end
+  paint 5.1 bg #2563ebff border #00000000 0 radius 6 shadow #00000000 0 0 0 0 anim colors curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  glyphs 7.1 #ffffffff 16 bold "Add (5)" last-x 53.140625 baseline 17.546875 curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  box 25.2 5 113 206 32 opacity 0
+  box 25.2 5 113 206 32 opacity 1 no-move instant-size curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  paint 25.2 bg #f3f4f6ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 21.2 8 4 158 24 opacity 1
+  box 23.2 0 0 158 24 opacity 1
+  glyphs 23.2 #000000ff 16 "item 6" last-x 34.671875 baseline 17.546875
+  box 19.2 174 4 24 24 opacity 1
+  paint 19.2 bg #ef4444ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 18.2 8 0 8 24 opacity 1
+  glyphs 18.2 #ffffffff 16 "x" last-x 0 baseline 17.546875
+  box 44.1 5 149 206 32 opacity 0
+  box 44.1 5 149 206 32 opacity 1 no-move instant-size curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  paint 44.1 bg #f3f4f6ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 45.1 8 4 158 24 opacity 1
+  box 47.1 0 0 158 24 opacity 1
+  glyphs 47.1 #000000ff 16 "item 7" last-x 34.671875 baseline 17.546875
+  box 48.1 174 4 24 24 opacity 1
+  paint 48.1 bg #ef4444ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 49.1 8 0 8 24 opacity 1
+  glyphs 49.1 #ffffffff 16 "x" last-x 0 baseline 17.546875
+  box 52.1 5 185 206 32 opacity 0
+  box 52.1 5 185 206 32 opacity 1 no-move instant-size curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  paint 52.1 bg #f3f4f6ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 53.1 8 4 158 24 opacity 1
+  box 55.1 0 0 158 24 opacity 1
+  glyphs 55.1 #000000ff 16 "item 8" last-x 34.671875 baseline 17.546875
+  box 56.1 174 4 24 24 opacity 1
+  paint 56.1 bg #ef4444ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 57.1 8 0 8 24 opacity 1
+  glyphs 57.1 #ffffffff 16 "x" last-x 0 baseline 17.546875
+  box 60.1 5 221 206 32 opacity 0
+  box 60.1 5 221 206 32 opacity 1 no-move instant-size curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  paint 60.1 bg #f3f4f6ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 61.1 8 4 158 24 opacity 1
+  box 63.1 0 0 158 24 opacity 1
+  glyphs 63.1 #000000ff 16 "item 9" last-x 34.671875 baseline 17.546875
+  box 64.1 174 4 24 24 opacity 1
+  paint 64.1 bg #ef4444ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 65.1 8 0 8 24 opacity 1
+  glyphs 65.1 #ffffffff 16 "x" last-x 0 baseline 17.546875
+  scroll 8.1 content 216 258 friction 0
+checksum 2781881863
+ui dispatch 16777221 PointerLeave
+ui dispatch 16777220 PointerLeave
+ui dispatch 16777224 PointerEnter
+ui dispatch 16777228 PointerEnter
+ui dispatch 16777229 PointerEnter
+tx 78
+  paint 5.1 bg #3b82f6ff border #00000000 0 radius 6 shadow #00000000 0 0 0 0 anim colors curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  glyphs 7.1 #ffffffff 16 bold "Add (5)" last-x 53.140625 baseline 17.546875 curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+checksum 738590441
+scrollY 60
+click at 203 157
+ui dispatch 16777229 PointerLeave
+ui dispatch 16777228 PointerLeave
+ui dispatch 16777260 PointerEnter
+ui dispatch 16777264 PointerEnter
+ui dispatch 16777264 Click
+ui remove 16777258
+ui remove 16777259
+ui remove 16777260
+tx 91
+  remove 44.1 exit opacity 0 dx 0 dy 0 scale 1 curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  box 52.1 5 149 206 32 opacity 1 instant-size curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  box 60.1 5 185 206 32 opacity 1 instant-size curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  scroll 8.1 content 216 222 friction 0
+checksum 2046847407
+ok the row under the pointer after scrolling was removed
+checksum 77478487
+ui remove 16777281
+ui remove 16777280
+ui remove 16777279
+ui remove 16777278
+ui remove 16777277
+ui remove 16777276
+ui remove 16777275
+ui remove 16777274
+ui remove 16777273
+ui remove 16777272
+ui remove 16777271
+ui remove 16777270
+ui remove 16777269
+ui remove 16777268
+ui remove 16777267
+ui remove 16777266
+ui remove 33554450
+ui remove 33554451
+ui remove 33554455
+ui remove 33554454
+ui remove 33554453
+ui remove 33554457
+ui remove 33554456
+ui remove 33554452
+ui remove 16777257
+ui remove 16777256
+ui remove 16777255
+ui remove 16777254
+ui remove 16777253
+ui remove 16777252
+ui remove 16777251
+ui remove 16777250
+ui remove 16777249
+ui remove 16777248
+ui remove 16777247
+ui remove 16777246
+ui remove 16777245
+ui remove 16777244
+ui remove 16777243
+ui remove 16777242
+ui remove 16777233
+ui remove 16777232
+ui remove 16777231
+ui remove 16777230
+ui remove 16777229
+ui remove 16777228
+ui remove 16777227
+ui remove 16777226
+ui remove 16777225
+ui remove 16777224
+ui remove 16777223
+ui remove 16777222
+ui remove 16777221
+ui remove 16777220
+ui remove 16777219
+ui remove 16777218
+ui remove 16777217
+done 6

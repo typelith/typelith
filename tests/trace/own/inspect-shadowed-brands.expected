@@ -1,0 +1,4 @@
+[] WeakMap { <items unknown> } WeakSet { <items unknown> }
+[ 'value' ] Promise { value: 1 } [object Object]
+[ 'value' ] WeakMap { value: 2 } [object Object]
+[ 'value' ] WeakSet { value: 3 } [object Object]

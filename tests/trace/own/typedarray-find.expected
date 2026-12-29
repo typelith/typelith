@@ -1,0 +1,29 @@
+-128 1 -1 2
+0 0 0 0
+undefined -1 undefined -1
+visit 3 3 true 3
+visit -1 2 true -1
+visit -128 1 true -128
+visit -1 0 true -1
+-1
+args 3 0 true
+0
+throw true
+undefined -1 undefined -1
+empty callback true
+empty callback true
+empty callback true
+empty callback true
+poison 1 0 true
+poison -1 1 true
+-1
+offset 3 2
+offset -1 1
+-1
+-1
+255
+-1
+7 99
+8 100
+null true 0
+-1

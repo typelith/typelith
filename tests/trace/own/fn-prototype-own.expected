@@ -1,0 +1,14 @@
+decl true true true 0
+expr true true true 0
+named true true true 0
+arrow false true true 0
+async false true true 0
+gen true true true 0
+method false true true 0
+obj-arrow false true true 0
+obj-fn true true true 0
+static false true true 0
+proto-method false true true 0
+true true false
+2 3 4 5 9 10 11 8 7 6
+5

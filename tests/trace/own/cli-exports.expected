@@ -1,0 +1,8 @@
+{"verbose":true,"name":"Joe","tag":["A","B"]} ["-x"]
+"\u001b[1m\u001b[31mx\u001b[39m\u001b[22m"
+"\u001b[4my\u001b[24m"
+0 3 5 1 3 0 8
+{ x: [ 1, 'hi' ], y: { z: { w: [Object] } } }
+{ y: [Object] }
+true false
+true

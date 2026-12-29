@@ -1,0 +1,13 @@
+true negative c: -1
+1,0,0,0 [c=-1]
+negative c: -2
+1,2,5,4 [c=5,c=-2]
+true 0,0,2,0 [c=1,c=2]
+string too big: 2
+untouched
+argument
+0,0,0,0 []
+negative c: -9
+0,0,0,9 [c=-9]
+ok 3,0,3,0 [c=3,finally]
+negative c: -3 -3,0,3,0 [c=3,finally,c=-3,finally]

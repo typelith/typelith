@@ -1,0 +1,138 @@
+0:
+11:68 65 6c 6c 6f 20 77 6f 72 6c 64 
+4:63 61 66 e9 
+4:4f60 597d 4e16 754c 
+4:61 d83d de00 62 
+3:78 d83d 79 
+1:ff 
+1:80 
+1:7a 
+0:
+11:68 65 6c 6c 6f 20 77 6f 72 6c 64 
+4:63 61 66 e9 
+4:4f60 597d 4e16 754c 
+4:61 d83d de00 62 
+3:78 d83d 79 
+1:ff 
+1:80 
+1:7a 
+11:68 65 6c 6c 6f 20 77 6f 72 6c 64 
+22:68 65 6c 6c 6f 20 77 6f 72 6c 64 68 65 6c 6c 6f 20 77 6f 72 6c 64 
+15:68 65 6c 6c 6f 20 77 6f 72 6c 64 63 61 66 e9 
+15:68 65 6c 6c 6f 20 77 6f 72 6c 64 4f60 597d 4e16 754c 
+15:68 65 6c 6c 6f 20 77 6f 72 6c 64 61 d83d de00 62 
+14:68 65 6c 6c 6f 20 77 6f 72 6c 64 78 d83d 79 
+12:68 65 6c 6c 6f 20 77 6f 72 6c 64 ff 
+12:68 65 6c 6c 6f 20 77 6f 72 6c 64 80 
+12:68 65 6c 6c 6f 20 77 6f 72 6c 64 7a 
+4:63 61 66 e9 
+15:63 61 66 e9 68 65 6c 6c 6f 20 77 6f 72 6c 64 
+8:63 61 66 e9 63 61 66 e9 
+8:63 61 66 e9 4f60 597d 4e16 754c 
+8:63 61 66 e9 61 d83d de00 62 
+7:63 61 66 e9 78 d83d 79 
+5:63 61 66 e9 ff 
+5:63 61 66 e9 80 
+5:63 61 66 e9 7a 
+4:4f60 597d 4e16 754c 
+15:4f60 597d 4e16 754c 68 65 6c 6c 6f 20 77 6f 72 6c 64 
+8:4f60 597d 4e16 754c 63 61 66 e9 
+8:4f60 597d 4e16 754c 4f60 597d 4e16 754c 
+8:4f60 597d 4e16 754c 61 d83d de00 62 
+7:4f60 597d 4e16 754c 78 d83d 79 
+5:4f60 597d 4e16 754c ff 
+5:4f60 597d 4e16 754c 80 
+5:4f60 597d 4e16 754c 7a 
+4:61 d83d de00 62 
+15:61 d83d de00 62 68 65 6c 6c 6f 20 77 6f 72 6c 64 
+8:61 d83d de00 62 63 61 66 e9 
+8:61 d83d de00 62 4f60 597d 4e16 754c 
+8:61 d83d de00 62 61 d83d de00 62 
+7:61 d83d de00 62 78 d83d 79 
+5:61 d83d de00 62 ff 
+5:61 d83d de00 62 80 
+5:61 d83d de00 62 7a 
+3:78 d83d 79 
+14:78 d83d 79 68 65 6c 6c 6f 20 77 6f 72 6c 64 
+7:78 d83d 79 63 61 66 e9 
+7:78 d83d 79 4f60 597d 4e16 754c 
+7:78 d83d 79 61 d83d de00 62 
+6:78 d83d 79 78 d83d 79 
+4:78 d83d 79 ff 
+4:78 d83d 79 80 
+4:78 d83d 79 7a 
+1:ff 
+12:ff 68 65 6c 6c 6f 20 77 6f 72 6c 64 
+5:ff 63 61 66 e9 
+5:ff 4f60 597d 4e16 754c 
+5:ff 61 d83d de00 62 
+4:ff 78 d83d 79 
+2:ff ff 
+2:ff 80 
+2:ff 7a 
+1:80 
+12:80 68 65 6c 6c 6f 20 77 6f 72 6c 64 
+5:80 63 61 66 e9 
+5:80 4f60 597d 4e16 754c 
+5:80 61 d83d de00 62 
+4:80 78 d83d 79 
+2:80 ff 
+2:80 80 
+2:80 7a 
+1:7a 
+12:7a 68 65 6c 6c 6f 20 77 6f 72 6c 64 
+5:7a 63 61 66 e9 
+5:7a 4f60 597d 4e16 754c 
+5:7a 61 d83d de00 62 
+4:7a 78 d83d 79 
+2:7a ff 
+2:7a 80 
+2:7a 7a 
+true 4 4:4f60 597d 4e16 754c 
+true true true
+true true true
+true true true
+true true true 3:63 4f60 64 
+b 你 你 true
+true 1:d83d  2:de00 62 
+0:
+1:61 
+2:61 62 
+1:62 
+3:78 d83d 79 
+1:e9 
+1:4f60 
+2:d800 dc00 
+1:e000 
+1:ffff 
+false true true false true true false
+3 4 -1 0 7 -1 6 7
+2 true true true 4 abc|def
+3 1 2 5 undefined 9
+2
+0 1 1 string string
+15 xy true
+CAFÉ STRASSE abc true
+3.5 42 12 NaN 12.5 ff
+11 104
+4 20320
+3 120
+1
+null
+3:e9 e9 e9  4:61 62 61 62  3 1:4f60 
+{"k":"你好世界","l":"café","e":"a😀b"} true 9
+true false true false false false
+false true false true true false
+false true false false false false
+false true false false false true
+false true false false false false
+false true false false false false
+false true false false false false
+false true false false false false
+false true false false false false
+true false true false false false
+true false true false false false
+false true false true true false
+false false true true
+false
+true true

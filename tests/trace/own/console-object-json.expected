@@ -1,0 +1,6 @@
+{ a: 1, b: [ 1, { c: 'x' } ], d: null }
+[ 1, 'two', { three: 3 } ]
+{ deep: { er: { est: [Object] } } }
+{ '0': 0, '1': 1, key: 'v', 'with space': true }
+[ { sku: 'a1', qty: 2 }, { sku: 'b2', qty: 0 } ]
+[ 2, 0 ]

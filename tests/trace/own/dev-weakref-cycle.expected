@@ -1,0 +1,11 @@
+same job: p1 p2 q1 q2 self 3 owner of a registry 300
+1 garbage pair: gone gone
+2 held pair: q1 q2 true
+3 self: gone
+4 closure: gone gone gone
+5 registry in the cycle: gone
+6 ring: 0
+callbacks: closure-owner, p1, p2, ring100, ring200, self
+unregister: true
+2 released: gone gone q1
+ballast: 9000000 1

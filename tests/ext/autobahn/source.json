@@ -1,0 +1,11 @@
+{
+ "origin": "https://github.com/crossbario/autobahn-testsuite",
+ "revision": "9afe7cf359e27cc6bdadc2a3d6926439b215abc9",
+ "license": "Apache-2.0",
+ "code": true,
+ "files": [
+  { "name": "suite", "archive": true,
+    "url": "https://codeload.github.com/crossbario/autobahn-testsuite/tar.gz/9afe7cf359e27cc6bdadc2a3d6926439b215abc9",
+    "sha256": "03e5829378568b26c4c1b8e8d5a04efce6a4caba91f6060eca590b06f265d747" }
+ ]
+}

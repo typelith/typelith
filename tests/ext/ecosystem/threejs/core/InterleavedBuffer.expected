@@ -1,0 +1,10 @@
+ok   Core > InterleavedBuffer > Instancing (1/1)
+ok   Core > InterleavedBuffer > needsUpdate (1/1)
+ok   Core > InterleavedBuffer > isInterleavedBuffer (1/1)
+ok   Core > InterleavedBuffer > setUsage (1/1)
+ok   Core > InterleavedBuffer > copy (9/9)
+ok   Core > InterleavedBuffer > copyAt (1/1)
+ok   Core > InterleavedBuffer > set (1/1)
+ok   Core > InterleavedBuffer > onUpload (1/1)
+ok   Core > InterleavedBuffer > count (1/1)
+# tests 9 pass 9 fail 0 | assertions 17 pass 17 fail 0

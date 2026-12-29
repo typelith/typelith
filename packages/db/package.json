@@ -1,0 +1,34 @@
+{
+  "name": "@typelith/db",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Typed SQL for lith: sqlc-style .sql queries, `lith db gen`, SQLite, PostgreSQL and MySQL",
+  "imports": {
+    "#context": {
+      "lith": "./src/platform/context-native.ts",
+      "default": "./src/platform/context-node.mjs"
+    },
+    "#crypto": {
+      "lith": "./src/platform/crypto-native.ts",
+      "default": "./src/platform/crypto-node.mjs"
+    }
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./driver": "./src/drivers/driver-api.ts",
+    "./postgres": "./src/postgres.ts",
+    "./mysql": "./src/mysql.ts",
+    "./server": "./src/server.ts",
+    "./sqlite": "./src/sqlite/native.ts"
+  },
+  "lith": {
+    "commands": {
+      "db": "./src/cli/command.ts"
+    }
+  },
+  "scripts": {
+    "test": "node --import ../host-node/src/ts-loader.mjs --test --test-concurrency=4 test/*.test.mjs"
+  }
+}

@@ -1,0 +1,275 @@
+""   
+"f" Zg== Zg Zg==
+"fo" Zm8= Zm8 Zm8=
+"foo" Zm9v Zm9v Zm9v
+"foob" Zm9vYg== Zm9vYg Zm9vYg==
+"fooba" Zm9vYmE= Zm9vYmE Zm9vYmE=
+"foobar" Zm9vYmFy Zm9vYmFy Zm9vYmFy
++/+//j4/ -_-__j4_ -_-__j4_
+_w== /wE
+AwQF 030405
+344 AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwd +fr7/P3+/w==
+512 000102030405060708090a0b0c0d0e0f f8f9fafbfcfdfeff
+toBase64 alphabet bad throws TypeError false true
+toBase64 options null throws TypeError false true
+toBase64 options number throws TypeError false true
+AQ AQ==
+AQ== AQ==
+"" loose 0:[]
+"" strict 0:[]
+"" stop-before-partial 0:[]
+"Zg==" loose 1:[102]
+"Zg==" strict 1:[102]
+"Zg==" stop-before-partial 1:[102]
+"Zm8=" loose 2:[102,111]
+"Zm8=" strict 2:[102,111]
+"Zm8=" stop-before-partial 2:[102,111]
+"Zm9v" loose 3:[102,111,111]
+"Zm9v" strict 3:[102,111,111]
+"Zm9v" stop-before-partial 3:[102,111,111]
+"Zm9vYg==" loose 4:[102,111,111,98]
+"Zm9vYg==" strict 4:[102,111,111,98]
+"Zm9vYg==" stop-before-partial 4:[102,111,111,98]
+"Zm9vYmE=" loose 5:[102,111,111,98,97]
+"Zm9vYmE=" strict 5:[102,111,111,98,97]
+"Zm9vYmE=" stop-before-partial 5:[102,111,111,98,97]
+"Zm9vYmFy" loose 6:[102,111,111,98,97,114]
+"Zm9vYmFy" strict 6:[102,111,111,98,97,114]
+"Zm9vYmFy" stop-before-partial 6:[102,111,111,98,97,114]
+"Zg" loose 1:[102]
+"Zg" strict throws SyntaxError true false
+"Zg" stop-before-partial 0:[]
+"Zm8" loose 2:[102,111]
+"Zm8" strict throws SyntaxError true false
+"Zm8" stop-before-partial 0:[]
+"Zm9vYg" loose 4:[102,111,111,98]
+"Zm9vYg" strict throws SyntaxError true false
+"Zm9vYg" stop-before-partial 3:[102,111,111]
+" Zm 9v\tYm\nFy\r\f " loose 6:[102,111,111,98,97,114]
+" Zm 9v\tYm\nFy\r\f " strict 6:[102,111,111,98,97,114]
+" Zm 9v\tYm\nFy\r\f " stop-before-partial 6:[102,111,111,98,97,114]
+"Zm9vYg = =" loose 4:[102,111,111,98]
+"Zm9vYg = =" strict 4:[102,111,111,98]
+"Zm9vYg = =" stop-before-partial 4:[102,111,111,98]
+"Zm9vYmE =" loose 5:[102,111,111,98,97]
+"Zm9vYmE =" strict 5:[102,111,111,98,97]
+"Zm9vYmE =" stop-before-partial 5:[102,111,111,98,97]
+"Zm9v Y g = =  " loose 4:[102,111,111,98]
+"Zm9v Y g = =  " strict 4:[102,111,111,98]
+"Zm9v Y g = =  " stop-before-partial 4:[102,111,111,98]
+"Z" loose throws SyntaxError true false
+"Z" strict throws SyntaxError true false
+"Z" stop-before-partial 0:[]
+"Zm9vY" loose throws SyntaxError true false
+"Zm9vY" strict throws SyntaxError true false
+"Zm9vY" stop-before-partial 3:[102,111,111]
+"Z===" loose throws SyntaxError true false
+"Z===" strict throws SyntaxError true false
+"Z===" stop-before-partial throws SyntaxError true false
+"Zg===" loose throws SyntaxError true false
+"Zg===" strict throws SyntaxError true false
+"Zg===" stop-before-partial throws SyntaxError true false
+"Zm9=v" loose throws SyntaxError true false
+"Zm9=v" strict throws SyntaxError true false
+"Zm9=v" stop-before-partial throws SyntaxError true false
+"Zg=a" loose throws SyntaxError true false
+"Zg=a" strict throws SyntaxError true false
+"Zg=a" stop-before-partial throws SyntaxError true false
+"Zm8==" loose throws SyntaxError true false
+"Zm8==" strict throws SyntaxError true false
+"Zm8==" stop-before-partial throws SyntaxError true false
+"Zg=" loose throws SyntaxError true false
+"Zg=" strict throws SyntaxError true false
+"Zg=" stop-before-partial 0:[]
+"=" loose throws SyntaxError true false
+"=" strict throws SyntaxError true false
+"=" stop-before-partial throws SyntaxError true false
+"====" loose throws SyntaxError true false
+"====" strict throws SyntaxError true false
+"====" stop-before-partial throws SyntaxError true false
+"Zm9v====" loose throws SyntaxError true false
+"Zm9v====" strict throws SyntaxError true false
+"Zm9v====" stop-before-partial throws SyntaxError true false
+"Zm9v*" loose throws SyntaxError true false
+"Zm9v*" strict throws SyntaxError true false
+"Zm9v*" stop-before-partial throws SyntaxError true false
+"Zm9v-_" loose throws SyntaxError true false
+"Zm9v-_" strict throws SyntaxError true false
+"Zm9v-_" stop-before-partial throws SyntaxError true false
+"+/+/" loose 3:[251,255,191]
+"+/+/" strict 3:[251,255,191]
+"+/+/" stop-before-partial 3:[251,255,191]
+"-_-_" loose throws SyntaxError true false
+"-_-_" strict throws SyntaxError true false
+"-_-_" stop-before-partial throws SyntaxError true false
+"Zh==" loose 1:[102]
+"Zh==" strict throws SyntaxError true false
+"Zh==" stop-before-partial 1:[102]
+"Zm9=" loose 2:[102,111]
+"Zm9=" strict throws SyntaxError true false
+"Zm9=" stop-before-partial 2:[102,111]
+"Zm9vYh==" loose 4:[102,111,111,98]
+"Zm9vYh==" strict throws SyntaxError true false
+"Zm9vYh==" stop-before-partial 4:[102,111,111,98]
+"Zm9vYmF=" loose 5:[102,111,111,98,97]
+"Zm9vYmF=" strict throws SyntaxError true false
+"Zm9vYmF=" stop-before-partial 5:[102,111,111,98,97]
+"-_-_" url 3:[251,255,191]
+"-_-_" std throws SyntaxError true false
+"+/+/" url throws SyntaxError true false
+"+/+/" std 3:[251,255,191]
+"_w" url 1:[255]
+"_w" std throws SyntaxError true false
+"_w==" url 1:[255]
+"_w==" std throws SyntaxError true false
+"/w==" url throws SyntaxError true false
+"/w==" std 1:[255]
+default options 1:[102]
+empty options 1:[102]
+non-ASCII throws SyntaxError true false
+NBSP is not whitespace throws SyntaxError true false
+round trip true
+fromBase64 number throws TypeError false true
+fromBase64 options null throws TypeError false true
+fromBase64 options string throws TypeError false true
+fromBase64 alphabet bad throws TypeError false true
+fromBase64 alphabet number throws TypeError false true
+fromBase64 lastChunkHandling bad throws TypeError false true
+bad option and bad input throws TypeError false true
+fromHex number throws TypeError false true
+alphabet object toString throws TypeError false true
+lastChunkHandling object toString throws TypeError false true
+toBase64 alphabet object toString throws TypeError false true
+setFromBase64 alphabet object toString throws TypeError false true
+coerced 0
+hex "" 0:[]
+hex "00" 1:[0]
+hex "0aFf" 2:[10,255]
+hex "deadBEEF" 4:[222,173,190,239]
+hex "0" throws SyntaxError true false
+hex "abc" throws SyntaxError true false
+hex "zz" throws SyntaxError true false
+hex "0g" throws SyntaxError true false
+hex " 00" throws SyntaxError true false
+hex "00 " throws SyntaxError true false
+hex "-1" throws SyntaxError true false
+hex "٠٠" throws SyntaxError true false
+set 8 "Zm9vYmFy" loose read=8 written=6 8:[102,111,111,98,97,114,238,238]
+set 8 "Zm9vYmFy" strict read=8 written=6 8:[102,111,111,98,97,114,238,238]
+set 8 "Zm9vYmFy" stop-before-partial read=8 written=6 8:[102,111,111,98,97,114,238,238]
+set 6 "Zm9vYmFy" loose read=8 written=6 6:[102,111,111,98,97,114]
+set 6 "Zm9vYmFy" strict read=8 written=6 6:[102,111,111,98,97,114]
+set 6 "Zm9vYmFy" stop-before-partial read=8 written=6 6:[102,111,111,98,97,114]
+set 5 "Zm9vYmFy" loose read=4 written=3 5:[102,111,111,238,238]
+set 5 "Zm9vYmFy" strict read=4 written=3 5:[102,111,111,238,238]
+set 5 "Zm9vYmFy" stop-before-partial read=4 written=3 5:[102,111,111,238,238]
+set 4 "Zm9vYmFy" loose read=4 written=3 4:[102,111,111,238]
+set 4 "Zm9vYmFy" strict read=4 written=3 4:[102,111,111,238]
+set 4 "Zm9vYmFy" stop-before-partial read=4 written=3 4:[102,111,111,238]
+set 3 "Zm9vYmFy" loose read=4 written=3 3:[102,111,111]
+set 3 "Zm9vYmFy" strict read=4 written=3 3:[102,111,111]
+set 3 "Zm9vYmFy" stop-before-partial read=4 written=3 3:[102,111,111]
+set 2 "Zm9vYmFy" loose read=0 written=0 2:[238,238]
+set 2 "Zm9vYmFy" strict read=0 written=0 2:[238,238]
+set 2 "Zm9vYmFy" stop-before-partial read=0 written=0 2:[238,238]
+set 0 "Zm9vYmFy" loose read=0 written=0 0:[]
+set 0 "Zm9vYmFy" strict read=0 written=0 0:[]
+set 0 "Zm9vYmFy" stop-before-partial read=0 written=0 0:[]
+set 1 "Zg==" loose read=4 written=1 1:[102]
+set 1 "Zg==" strict read=4 written=1 1:[102]
+set 1 "Zg==" stop-before-partial read=4 written=1 1:[102]
+set 1 "Zm8=" loose read=0 written=0 1:[238]
+set 1 "Zm8=" strict read=0 written=0 1:[238]
+set 1 "Zm8=" stop-before-partial read=0 written=0 1:[238]
+set 2 "Zm8=" loose read=4 written=2 2:[102,111]
+set 2 "Zm8=" strict read=4 written=2 2:[102,111]
+set 2 "Zm8=" stop-before-partial read=4 written=2 2:[102,111]
+set 1 "Zm9v" loose read=0 written=0 1:[238]
+set 1 "Zm9v" strict read=0 written=0 1:[238]
+set 1 "Zm9v" stop-before-partial read=0 written=0 1:[238]
+set 4 "Zm9vYg" loose read=6 written=4 4:[102,111,111,98]
+set 4 "Zm9vYg" strict throws SyntaxError 4:[102,111,111,238]
+set 4 "Zm9vYg" stop-before-partial read=4 written=3 4:[102,111,111,238]
+set 4 "Zm9vYm" loose read=6 written=4 4:[102,111,111,98]
+set 4 "Zm9vYm" strict throws SyntaxError 4:[102,111,111,238]
+set 4 "Zm9vYm" stop-before-partial read=4 written=3 4:[102,111,111,238]
+set 5 "Zm9vYmE" loose read=7 written=5 5:[102,111,111,98,97]
+set 5 "Zm9vYmE" strict throws SyntaxError 5:[102,111,111,238,238]
+set 5 "Zm9vYmE" stop-before-partial read=4 written=3 5:[102,111,111,238,238]
+set 8 "Zm9v Zm9v" loose read=9 written=6 8:[102,111,111,102,111,111,238,238]
+set 8 "Zm9v Zm9v" strict read=9 written=6 8:[102,111,111,102,111,111,238,238]
+set 8 "Zm9v Zm9v" stop-before-partial read=9 written=6 8:[102,111,111,102,111,111,238,238]
+set 3 "Zm9v Zm9v" loose read=4 written=3 3:[102,111,111]
+set 3 "Zm9v Zm9v" strict read=4 written=3 3:[102,111,111]
+set 3 "Zm9v Zm9v" stop-before-partial read=4 written=3 3:[102,111,111]
+set 1 "Zg== " loose read=5 written=1 1:[102]
+set 1 "Zg== " strict read=5 written=1 1:[102]
+set 1 "Zg== " stop-before-partial read=5 written=1 1:[102]
+set 4 "YWFhYW=" loose throws SyntaxError 4:[97,97,97,238]
+set 4 "YWFhYW=" strict throws SyntaxError 4:[97,97,97,238]
+set 4 "YWFhYW=" stop-before-partial read=4 written=3 4:[97,97,97,238]
+set 4 "YWFhYQ==!" loose throws SyntaxError 4:[97,97,97,238]
+set 4 "YWFhYQ==!" strict throws SyntaxError 4:[97,97,97,238]
+set 4 "YWFhYQ==!" stop-before-partial throws SyntaxError 4:[97,97,97,238]
+set 3 "YWFhYQ==" loose read=4 written=3 3:[97,97,97]
+set 3 "YWFhYQ==" strict read=4 written=3 3:[97,97,97]
+set 3 "YWFhYQ==" stop-before-partial read=4 written=3 3:[97,97,97]
+set 1 "Zg==  x" loose throws SyntaxError 1:[238]
+set 1 "Zg==  x" strict throws SyntaxError 1:[238]
+set 1 "Zg==  x" stop-before-partial throws SyntaxError 1:[238]
+set 0 "  " loose read=0 written=0 0:[]
+set 0 "  " strict read=0 written=0 0:[]
+set 0 "  " stop-before-partial read=0 written=0 0:[]
+set 0 "*" loose read=0 written=0 0:[]
+set 0 "*" strict read=0 written=0 0:[]
+set 0 "*" stop-before-partial read=0 written=0 0:[]
+set 0 "=" loose read=0 written=0 0:[]
+set 0 "=" strict read=0 written=0 0:[]
+set 0 "=" stop-before-partial read=0 written=0 0:[]
+set 8 "Zm9vYmFy*" loose throws SyntaxError 8:[102,111,111,98,97,114,238,238]
+set 8 "Zm9vYmFy*" strict throws SyntaxError 8:[102,111,111,98,97,114,238,238]
+set 8 "Zm9vYmFy*" stop-before-partial throws SyntaxError 8:[102,111,111,98,97,114,238,238]
+set 8 "Zm9v*mFy" loose throws SyntaxError 8:[102,111,111,238,238,238,238,238]
+set 8 "Zm9v*mFy" strict throws SyntaxError 8:[102,111,111,238,238,238,238,238]
+set 8 "Zm9v*mFy" stop-before-partial throws SyntaxError 8:[102,111,111,238,238,238,238,238]
+set 8 "Zm9vY" loose throws SyntaxError 8:[102,111,111,238,238,238,238,238]
+set 8 "Zm9vY" strict throws SyntaxError 8:[102,111,111,238,238,238,238,238]
+set 8 "Zm9vY" stop-before-partial read=4 written=3 8:[102,111,111,238,238,238,238,238]
+set 8 "  " loose read=2 written=0 8:[238,238,238,238,238,238,238,238]
+set 8 "  " strict read=2 written=0 8:[238,238,238,238,238,238,238,238]
+set 8 "  " stop-before-partial read=2 written=0 8:[238,238,238,238,238,238,238,238]
+set 2 " Zm9v" loose read=0 written=0 2:[238,238]
+set 2 " Zm9v" strict read=0 written=0 2:[238,238]
+set 2 " Zm9v" stop-before-partial read=0 written=0 2:[238,238]
+set url read=4 written=3 3:[251,255,191]
+set url std throws SyntaxError 3:[238,238,238]
+set window 0 0 6:[0,0,0,0,0,0]
+sethex 4 "deadbeef" read=8 written=4 4:[222,173,190,239]
+sethex 2 "deadbeef" read=4 written=2 2:[222,173]
+sethex 3 "deadbeef" read=6 written=3 3:[222,173,190]
+sethex 8 "dead" read=4 written=2 8:[222,173,238,238,238,238,238,238]
+sethex 4 "deadbXef" throws SyntaxError 4:[222,173,238,238]
+sethex 4 "dea" throws SyntaxError 4:[238,238,238,238]
+sethex 0 "ab" read=0 written=0 0:[]
+sethex 0 "a" throws SyntaxError 0:[]
+sethex 2 "0000 " throws SyntaxError 2:[238,238]
+sethex 2 "000000" read=4 written=2 2:[0,0]
+sethex 4 "" read=0 written=0 4:[238,238,238,238]
+setFromBase64 number throws TypeError false true
+setFromBase64 options bad throws TypeError false true
+setFromBase64 options null throws TypeError false true
+setFromHex number throws TypeError false true
+toHex on Uint8Array ab
+toHex on Int8Array throws TypeError false true
+toHex on Uint8ClampedArray throws TypeError false true
+toBase64 on array throws TypeError false true
+toBase64 on ArrayBuffer throws TypeError false true
+setFromHex on Uint16Array throws TypeError false true
+setFromBase64 on DataView with number throws TypeError false true
+detached length 0 0
+detached toHex throws TypeError false true
+detached toBase64 throws TypeError false true
+detached toBase64 bad option throws TypeError false true
+detached setFromHex throws TypeError false true
+detached setFromBase64 throws TypeError false true
+detached setFromHex bad arg throws TypeError false true

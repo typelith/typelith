@@ -1,0 +1,8 @@
+# Example 1: controlled uppercase with one frame of latency each way (T1 → T0 and T0 → T1); no user input is lost and it converges to AB
+controlled upper
+latency 1 1
+key a
+tick
+key b
+tick 6
+expect text="AB" mirror="AB" sel=2

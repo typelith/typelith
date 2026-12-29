@@ -1,0 +1,6 @@
+false undefined [ 'a' ] {"a":1}
+true 2 late [ 'a', 'c', 'b' ] [ 1, 'late', 2 ] [ [ 'a', 1 ], [ 'c', 'late' ], [ 'b', 2 ] ] {"a":1,"c":"late","b":2} { a: 1, c: 'late', b: 2 }
+[ 'a', 'c', 'b' ] 3 { a: 1, c: 'late', b: 3 } {"x":0,"a":1,"c":"late","b":3}
+{ id: 7, label: 'seven', note: '#7' } [ 'id', 'label', 'note' ] {"id":7,"label":"seven","note":"#7"}
+origin true [ 'x', 'y', 'name' ] {"x":1,"y":2,"name":"origin"} Point { x: 1, y: 2, name: 'origin' }
+k3,k0,k6,k1,k5,k2,k4 21 5 false 7

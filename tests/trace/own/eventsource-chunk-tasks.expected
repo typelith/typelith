@@ -1,0 +1,5 @@
+listener a | listener b | listener c | microtask after a | microtask after b | microtask after c
+closed in listener, readyState 2
+closed in listener, readyState 2
+closed in listener, readyState 2
+seen after close ["a","b","c"]

@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2024"],
+    "types": ["node"],
+    // the subset's forced flags (packages/compiler/src/fe/spec/required-options.ts), so tsc reports what Typelith would
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "useDefineForClassFields": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "rewriteRelativeImportExtensions": true,
+    "declaration": true,
+    "allowJs": true,
+    "rootDir": "..",
+    "outDir": "dist",
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*.ts", "node/**/*.ts", "../compiler/src/fe/spec/resources.ts", "../compiler/src/host/digest-node.mjs"],
+  "exclude": ["src/host/*-native.ts"]
+}

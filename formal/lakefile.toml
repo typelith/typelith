@@ -1,0 +1,10 @@
+name = "lith-formal"
+defaultTargets = ["LithFormal", "lith-formal-gen"]
+moreLeancArgs = ["-O0"]
+
+[[lean_lib]]
+name = "LithFormal"
+
+[[lean_exe]]
+name = "lith-formal-gen"
+root = "LithFormal.Gen"

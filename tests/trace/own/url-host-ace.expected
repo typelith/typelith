@@ -1,0 +1,56 @@
+"http://xn--/p" -> http://xn--/p xn-- xn-- true
+"file://xn--/p" -> file://xn--/p xn-- xn-- true
+"http://xn---/p" -> http://xn---/p xn--- xn--- true
+"file://xn---/p" -> file://xn---/p xn--- xn--- true
+"http://xn--a/p" -> http://xn--a/p xn--a xn--a true
+"file://xn--a/p" -> file://xn--a/p xn--a xn--a true
+"http://xn--ls8h/p" -> http://xn--ls8h/p xn--ls8h xn--ls8h true
+"file://xn--ls8h/p" -> file://xn--ls8h/p xn--ls8h xn--ls8h true
+"http://XN--LS8H/p" -> http://xn--ls8h/p xn--ls8h xn--ls8h true
+"file://XN--LS8H/p" -> file://xn--ls8h/p xn--ls8h xn--ls8h true
+"http://Xn--Ls8H/p" -> http://xn--ls8h/p xn--ls8h xn--ls8h true
+"file://Xn--Ls8H/p" -> file://xn--ls8h/p xn--ls8h xn--ls8h true
+"http://xn--999999999999/p" -> http://xn--999999999999/p xn--999999999999 xn--999999999999 true
+"file://xn--999999999999/p" -> file://xn--999999999999/p xn--999999999999 xn--999999999999 true
+"http://xn--0/p" -> http://xn--0/p xn--0 xn--0 true
+"file://xn--0/p" -> file://xn--0/p xn--0 xn--0 true
+"http://xn--abc-/p" -> http://xn--abc-/p xn--abc- xn--abc- true
+"file://xn--abc-/p" -> file://xn--abc-/p xn--abc- xn--abc- true
+"http://xn--zca/p" -> http://xn--zca/p xn--zca xn--zca true
+"file://xn--zca/p" -> file://xn--zca/p xn--zca xn--zca true
+"http://xn--9ca/p" -> http://xn--9ca/p xn--9ca xn--9ca true
+"file://xn--9ca/p" -> file://xn--9ca/p xn--9ca xn--9ca true
+"http://xn--pokxncvks/p" -> http://xn--pokxncvks/p xn--pokxncvks xn--pokxncvks true
+"file://xn--pokxncvks/p" -> file://xn--pokxncvks/p xn--pokxncvks xn--pokxncvks true
+"http://xn--a-ecp.ru/p" -> http://xn--a-ecp.ru/p xn--a-ecp.ru xn--a-ecp.ru true
+"file://xn--a-ecp.ru/p" -> file://xn--a-ecp.ru/p xn--a-ecp.ru xn--a-ecp.ru true
+"http://a.xn--/p" -> http://a.xn--/p a.xn-- a.xn-- true
+"file://a.xn--/p" -> file://a.xn--/p a.xn-- a.xn-- true
+"http://xn--a.b/p" -> http://xn--a.b/p xn--a.b xn--a.b true
+"file://xn--a.b/p" -> file://xn--a.b/p xn--a.b xn--a.b true
+"http://xn--a.xn--b/p" -> http://xn--a.xn--b/p xn--a.xn--b xn--a.xn--b true
+"file://xn--a.xn--b/p" -> file://xn--a.xn--b/p xn--a.xn--b xn--a.xn--b true
+"http://ok.xn--ls8h.com/p" -> http://ok.xn--ls8h.com/p ok.xn--ls8h.com ok.xn--ls8h.com true
+"file://ok.xn--ls8h.com/p" -> file://ok.xn--ls8h.com/p ok.xn--ls8h.com ok.xn--ls8h.com true
+"http://a.XN--a.b/p" -> http://a.xn--a.b/p a.xn--a.b a.xn--a.b true
+"file://a.XN--a.b/p" -> file://a.xn--a.b/p a.xn--a.b a.xn--a.b true
+"http://xn--ls8h.XN--/p" -> http://xn--ls8h.xn--/p xn--ls8h.xn-- xn--ls8h.xn-- true
+"file://xn--ls8h.XN--/p" -> file://xn--ls8h.xn--/p xn--ls8h.xn-- xn--ls8h.xn-- true
+"http://a.b.c.XN--pokxncvks/p" -> http://a.b.c.xn--pokxncvks/p a.b.c.xn--pokxncvks a.b.c.xn--pokxncvks true
+"file://a.b.c.XN--pokxncvks/p" -> file://a.b.c.xn--pokxncvks/p a.b.c.xn--pokxncvks a.b.c.xn--pokxncvks true
+"http://10.0.0.xn--pokxncvks/p" -> http://10.0.0.xn--pokxncvks/p 10.0.0.xn--pokxncvks 10.0.0.xn--pokxncvks true
+"file://10.0.0.xn--pokxncvks/p" -> file://10.0.0.xn--pokxncvks/p 10.0.0.xn--pokxncvks 10.0.0.xn--pokxncvks true
+"http://example.com/p" -> http://example.com/p example.com example.com true
+"file://example.com/p" -> file://example.com/p example.com example.com true
+"http://EXAMPLE.com/p" -> http://example.com/p example.com example.com true
+"file://EXAMPLE.com/p" -> file://example.com/p example.com example.com true
+"http://xn--é/p" -> TypeError false
+"file://xn--é/p" -> TypeError false
+"http://é.xn--/p" -> TypeError false
+"file://é.xn--/p" -> TypeError false
+"http://xn--a.é/p" -> TypeError false
+"file://xn--a.é/p" -> TypeError false
+"http://bücher.de/p" -> http://xn--bcher-kva.de/p xn--bcher-kva.de xn--bcher-kva.de true
+"file://bücher.de/p" -> file://xn--bcher-kva.de/p xn--bcher-kva.de xn--bcher-kva.de true
+"http://xn--bcher-kva.de/p" -> http://xn--bcher-kva.de/p xn--bcher-kva.de xn--bcher-kva.de true
+"file://xn--bcher-kva.de/p" -> file://xn--bcher-kva.de/p xn--bcher-kva.de xn--bcher-kva.de true

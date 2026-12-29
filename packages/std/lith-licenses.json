@@ -1,0 +1,5 @@
+[
+  { "name": "Node.js util.inspect (ported code)", "version": "26.12.1", "file": "licenses/node.txt", "uses": ["src/text/console.ts"] },
+  { "name": "V8 Math.hypot and Date (ported code)", "version": "14.6.202.34", "file": "licenses/v8.txt", "uses": ["src/numbers/math.ts#Math$hypot", "src/time/date.ts"] },
+  { "name": "Unicode CLDR (names and sort order)", "version": "48", "file": "licenses/unicode.txt", "uses": ["src/time/date.ts", "src/intl/text.ts"] }
+]

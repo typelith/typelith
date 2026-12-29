@@ -1,0 +1,6 @@
+loopBodyEmpty: 10
+basicDoLoop: 100
+prefixPlusPlus: 21
+suffixPlusPlus: 22
+numberAsCondition: 0
+doWhileWithContinue: true

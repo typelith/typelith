@@ -1,0 +1,20 @@
+b,m,g,w,a
+0 [["b","number"],["m","function"],["g","number"],["w","undefined"],["a","string"]] 1
+{ n: 1, g: [Getter/Setter], w: [Setter] }
+1
+1 2 undefined 2
+x,y false false true
+P(1) P(1) P(1)!
+x,y,z 41 P(1) 42
+1,5,j,k {"1":1,"5":5,"j":2,"k":3}
+count,label extra
+true true true true false
+true false false true
+true true false
+7 8
+true true true false true true
+false false false
+true 0
+via getter 3
+9
+named 2 Statics true

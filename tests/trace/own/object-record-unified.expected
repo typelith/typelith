@@ -1,0 +1,11 @@
+{ total: 12, ann: 7, bob: 5 } [ 'total', 'ann', 'bob' ] 12 7 true false {"total":12,"ann":7,"bob":5}
+x 1
+y 2
+z 3
+{ y: 2, z: 3 } [ [ 'x', 1 ], [ 'y', 2 ], [ 'z', 3 ] ] true [ 'y', 'z' ] false
+{ '2': 1, '10': 1, b: 2, a: 2, c: 1 } [ '2', '10', 'b', 'a', 'c' ] {"2":1,"10":1,"b":2,"a":2,"c":1}
+{ b: 2, a: 2 } [ 2, 2 ]
+{ '3': true, b: 1, a: { x: [ 1, 2 ], y: null } } [ '3', 'b', 'a' ] { x: [ 1, 2 ], y: null } true
+{"3":true,"a":{"x":[1,2],"y":null},"c":"new"} [ '3', 'a', 'c' ] { '3': true, a: { x: [ 1, 2 ], y: null }, c: 'new' }
+{ a: 1, c: true } { y: 2, z: 3, b: 2, a: 2 } { q: 0, a: 2, c: true, b: 2 } 1 { c: true } { a: 9, c: true }
+12 { ann: 7, bob: 5 } [ 'ann', 'bob' ]

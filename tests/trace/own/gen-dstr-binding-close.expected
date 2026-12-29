@@ -1,0 +1,46 @@
+{"value":"end 1undefined","done":true}
+firstfalse next next next return
+{"done":true}
+firstfalse return next return
+firstfalse throw next return caught:thrown
+{"value":"end undefined1undefined","done":true}
+middlefalse next next next next return
+{"done":true}
+middlefalse return next next return
+middlefalse throw next next return caught:thrown
+{"value":"end undefined1","done":true}
+lastfalse next next next return
+{"done":true}
+lastfalse return next next return
+lastfalse throw next next return caught:thrown
+{"value":"end 01true","done":true}
+nestedfalse next 
+{"done":true}
+nestedfalse return 
+nestedfalse throw caught:thrown
+{"value":"body 1","done":true}
+tryfalse next next return finally
+{"done":true}
+tryfalse return next return finally
+tryfalse throw next return finally caught:thrown
+{"value":"end 71","done":true}
+agenfalse next next next return
+{"done":true}
+agenfalse return next next return
+agenfalse throw next next return caught:thrown
+{"value":"end 1","done":true}
+agenYieldfalse next next return
+{"done":true}
+agenYieldfalse return next return
+agenYieldfalse throw next return caught:thrown
+firsttrue escaped next next return outer:close
+middletrue escaped next next next return outer:close
+lasttrue escaped next next return outer:close
+{"value":"end 01true","done":true}
+nestedtrue next 
+{"done":true}
+nestedtrue return 
+nestedtrue throw caught:thrown
+trytrue escaped next return finally outer:close
+agentrue escaped next next return outer:close
+agenYieldtrue escaped next return outer:close

@@ -1,0 +1,9 @@
+finally runs before the return completes
+from try
+finally value
+body0 fin0 fin1 body2 fin2 fin3
+a1 inner1 outer1 inner2 outer2
+finally sees the throw
+rejected: thrown in try
+sync finally after await
+1

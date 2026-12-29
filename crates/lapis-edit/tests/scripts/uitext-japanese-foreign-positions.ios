@@ -1,0 +1,14 @@
+# A Japanese keyboard switch passes a UITextPosition of another class (comment in Flutter F-ios:2127, #141557): Swift's `as?` fails and passes foreign;
+# queries give nil / empty, modifications do nothing, no crash and no out-of-range. Composition style segments (underline attributes of setAttributedMarkedText) give segmented underlines.
+geometry mono 10 20
+uitext.open editable
+uitext.setMarkedText "にほんご" sel(4,0) clauses(0-2*,2-4)
+expect markedTextRange=0,4 clauses=[0-2*; 2-4]
+expect selectionRects(foreign,2)=[] textInRange(0,foreign)=nil positionFrom(foreign,1)=nil caretRect(foreign)=nil viewFirstRect(foreign,foreign)=nil
+uitext.replace foreign 2 "x"
+uitext.setSelectedRange foreign 1
+expect text="にほんご" selectedTextRange=4,4 markedTextRange=0,4
+# Out-of-range offsets clamp (#141557), reversed ranges are swapped
+expect textInRange(99,2)="んご" positionFrom(4,1)=nil positionFrom(2,-2)=0
+uitext.insertText "日本語"
+expect text="日本語" markedTextRange=nil clauses=[]

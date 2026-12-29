@@ -1,0 +1,75 @@
+{"id":0,"name":"","tags":["","plain"],"child":{"n":null,"text":""}}
+{"id":null,"name":"","tags":[],"child":{}}
+{"id":0,"name":"clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run ","tags":["clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run ","plain"],"child":{"n":null,"text":"clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run "}}
+{"id":null,"name":"clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run clean ASCII run ","tags":[],"child":{}}
+{"id":0,"name":"a\"b\\c\n\r\t\b\f\u0000","tags":["a\"b\\c\n\r\t\b\f\u0000","plain"],"child":{"n":null,"text":"a\"b\\c\n\r\t\b\f\u0000"}}
+{"id":null,"name":"a\"b\\c\n\r\t\b\f\u0000","tags":[],"child":{}}
+{"id":0,"name":"é中😀","tags":["é中😀","plain"],"child":{"n":null,"text":"é中😀"}}
+{"id":null,"name":"é中😀","tags":[],"child":{}}
+{"id":0,"name":"\ud800","tags":["\ud800","plain"],"child":{"n":null,"text":"\ud800"}}
+{"id":null,"name":"\ud800","tags":[],"child":{}}
+{"id":0,"name":"\udc00","tags":["\udc00","plain"],"child":{"n":null,"text":"\udc00"}}
+{"id":null,"name":"\udc00","tags":[],"child":{}}
+{"id":0,"name":"\ud800𐀀\udc00","tags":["\ud800𐀀\udc00","plain"],"child":{"n":null,"text":"\ud800𐀀\udc00"}}
+{"id":null,"name":"\ud800𐀀\udc00","tags":[],"child":{}}
+{"id":null,"name":"missing","tags":[]}
+{"tags":["z"],"name":"reordered","id":2,"child":{"text":"nested","n":4},"extra":8}
+{"id":3,"name":"extra","tags":[],"child":{"n":1,"text":"x","extra":true},"extra":7}
+[{"id":3,"name":"extra","tags":[],"child":{"n":1,"text":"x","extra":true},"extra":7},{"tags":["z"],"name":"reordered","id":2,"child":{"text":"nested","n":4},"extra":8},{"id":1,"name":"plain","tags":[]}]
+[{"id":3,"name":"extra","tags":[],"child":{"n":1,"text":"x","extra":true},"extra":7},{"tags":["z"],"name":"reordered","id":2,"child":{"text":"nested","n":4},"extra":8},{"id":1,"name":"plain","tags":[]}]
+[null,null,null,0,0.1,1e+21,1e-7]
+[null,null,null,0,0.1,1e+21,1e-7]
+[null,null,null,0,{"c":3}]
+[null,null,null,0,{"c":3}]
+{"2":"two","10":"ten","a":1,"01":"one"}
+{"2":"two","10":"ten","a":1,"01":"one"}
+{"id":"changed type","name":"","tags":[1,null]}
+{"id":"changed type","name":"","tags":[1,null]}
+{"id":1,"name":"nested","tags":[],"child":{"key":"child","n":9}}
+{"key":"","n":1} 1
+{"key":"","n":2} 2
+{"id":0,"name":"optional","tags":[],"child":{}}
+{"id":1,"name":"optional","tags":[],"child":{}}
+{"id":2,"name":"optional","tags":[],"child":{"text":"x"}}
+{"id":3,"name":"optional","tags":[],"child":{"n":2}}
+TypeError Converting circular structure to JSON
+    --> starting at object with constructor 'Object'
+    --- property 'next' closes the circle
+TypeError Converting circular structure to JSON
+    --> starting at object with constructor 'Object'
+    --- property 'next' closes the circle
+[
+  {
+    "id": 5,
+    "name": "extra",
+    "tags": [],
+    "child": {
+      "n": 1,
+      "text": "x",
+      "extra": true
+    },
+    "extra": 7
+  },
+  {
+    "tags": [
+      "z"
+    ],
+    "name": "reordered",
+    "id": 5,
+    "child": {
+      "text": "nested",
+      "n": 4
+    },
+    "extra": 8
+  },
+  {
+    "id": 5,
+    "name": "plain",
+    "tags": []
+  }
+]
+{"id":"changed type","name":"","tags":[1,null]}
+{"id":"changed type","name":"","tags":[1,null]}
+{"id":5,"name":"function member","tags":[],"child":{}}
+{"a\"b":"中","line\nkey":"ASCII","中":"\udc00","\\":"end"}
+{"a\"b":"中","line\nkey":"ASCII","中":"\udc00","\\":"end"}

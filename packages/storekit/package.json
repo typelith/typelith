@@ -1,0 +1,27 @@
+{
+  "name": "@lapisui/storekit",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@lapisui/core-types": "workspace:*",
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@typelith/darwin": "workspace:*"
+  },
+  "imports": {
+    "#host": {
+      "lith-ios": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/macos.ts",
+      "lith-darwin": "./src/host/unimplemented.ts",
+      "lith-android": "./src/host/unsupported.ts",
+      "lith-windows": "./src/host/unsupported.ts",
+      "lith-linux": "./src/host/unsupported.ts",
+      "browser": "./src/host/unsupported.ts",
+      "default": "./src/host/unsupported.ts"
+    }
+  }
+}

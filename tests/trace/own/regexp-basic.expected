@@ -1,0 +1,49 @@
+(\d+)-(\d+)? g true false false false false false false 0
+/(\d+)-(\d+)?/g /(\d+)-(\d+)?/g /(\d+)-(\d+)?/g
+["12-34","12","34"] 3 7
+["5-","5",null] 3 12
+["6-7","6","7"] 3 18
+0 true 7 true true false 0
+true 2 true 4 false 0
+["ab"] 3 null 0
+["o"] 5
+dgimsy true true false true v
+false 0
+"(?:)" 6
+"\\/" 4
+"a\\/b" 6
+"[/]" 5
+"\\/" 4
+"\\n" 4
+"a b" 5
+/^\s*(\w+)\s*=\s*(.*?)\s*$/ ["  key = some value  ","key","some value"] true
+/colou?r/i ["COLOR"] true
+/a.c/s ["a\nc"] true
+/a.c/ null false
+/^b/m ["b"] true
+/(cat|dog)s?/g ["dogs","dog"] true
+/[^aeiou\s]+/g ["h"] true
+/\bfoo\b/ ["foo"] true
+/x{2,3}/g ["xxx"] true
+/x{2,3}?/g ["xx"] true
+/(?:ab)+/ ["ababab"] true
+/(?<year>\d{4})-(?<month>\d{2})/ ["2024-05","2024","05"] true
+/[à-ÿ]+/i ["É"] true
+/(?:(a)|b)+/ ["ab",null] true
+/(a*)*b/ ["aaab","aaa"] true
+/(?:a??b?)*$/ ["ab"] true
+/(\w+)\s\1/ ["hello hello","hello"] true
+/\k<w>(?<w>x)/ ["x","x"] true
+/(?<=\$)\d+(?!\d|px)/ ["42"] true
+/(?<!\$)\b\d+/ ["5"] true
+/(?=(a+))a*b\1/ ["aba","a"] true
+/[\p{L}--[a-z]]+/v ["DEFé"] true
+/[\q{abc|d}x]+/v ["abcdx"] true
+/\p{RGI_Emoji}/v ["👍🏽"] true
+/(?i:a)b/ ["Ab"] true
+/^b/m ["b"] true
+/\w+/iu ["Kk"] true
+/(z)((a+)?(b+)?(c))*/ ["zaacbbbcac","z","ac","a",null,"c"] true
+["a"] ["😀"] 10
+true true true 4
+\x31\.5\x20\*\x20\(x\x20\+\x20y\)\x20\x3d\x20\$z \x61\.b\*c

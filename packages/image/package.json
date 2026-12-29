@@ -1,0 +1,23 @@
+{
+  "name": "@typelith/image",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Reads the size of an image without decoding it, and shrinks images, without a user interface",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --import ../host-node/src/ts-loader.mjs --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*"
+  },
+  "imports": {
+    "#resize": {
+      "lith": "./src/native.ts",
+      "default": "./src/web.ts"
+    }
+  }
+}

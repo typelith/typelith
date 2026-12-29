@@ -1,0 +1,6 @@
+{
+  "kind": "run",
+  "reference": "node",
+  "bundle": "per-case",
+  "tier": "merge"
+}

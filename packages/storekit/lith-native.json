@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/macos.gen.ts": {
+      "platform": "macos",
+      "module": "StoreKit",
+      "requires": {
+        "frameworks": [
+          "StoreKit"
+        ],
+        "swiftSources": [
+          "src/gen/swift/LithBindgen.swift",
+          "src/gen/swift/StoreKit.gen.swift"
+        ]
+      }
+    }
+  }
+}

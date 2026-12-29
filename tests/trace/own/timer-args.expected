@@ -1,0 +1,11 @@
+two 42 X
+rest [ 1, 2, 3 ]
+optional undefined
+object 5
+named true
+log 1 [ 2 ]
+tick 2
+tick 4
+tick 6
+value
+resolved

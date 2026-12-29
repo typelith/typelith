@@ -1,0 +1,5 @@
+{
+  "extends": "../../../tsconfig/tsconfig.json",
+  "compilerOptions": { "lib": ["esnext", "lith.web", "lith", "lith.ffi"], "types": [], "module": "nodenext", "target": "esnext", "allowImportingTsExtensions": true, "noEmit": true },
+  "files": ["client.ts"]
+}

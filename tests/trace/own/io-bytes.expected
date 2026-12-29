@@ -1,0 +1,10 @@
+300000 true 0 300000
+70,77,84,91,98,105,112,119,126,133,1,2,3
+6 65279 65533 é😀
+15 héllo ✓ 😀
+0 ""
+200 77 13 19912
+ENOENT: no such file or directory, open 'out/tmp/io-bytes/missing.bin'
+EISDIR: illegal operation on a directory, read 'out/tmp/io-bytes'
+ENOENT: no such file or directory, open 'out/tmp/io-bytes/no/such/x'
+windows 9,8 8,0

@@ -1,0 +1,7 @@
+mod init
+main start
+42 2 5 5
+3 true hello x
+42 5
+then 42
+done

@@ -1,0 +1,8 @@
+set override
+original next
+original next
+set subclass [ 1 ]
+map override
+original next
+original next
+map subclass [ 1 ]

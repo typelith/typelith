@@ -1,0 +1,7 @@
+{
+  "extends": "../../src/web/tsconfig.json",
+  "compilerOptions": {
+    "paths": {"@lapisui/editor": ["../../src/web/public.d.ts"]}
+  },
+  "include": ["*.ts"]
+}

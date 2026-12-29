@@ -1,0 +1,14 @@
+[package]
+name = "lith-core-test-program"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+lith-abi = { path = "../../../lith-abi" }
+
+[build-dependencies]
+cc = "1"
+
+[lints]
+workspace = true

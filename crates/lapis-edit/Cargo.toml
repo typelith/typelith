@@ -1,0 +1,25 @@
+[package]
+name = "lapis-edit"
+description = "Lapis text editing core: EditCore (text, selection, composition range, revisions and rebase, synchronous filtering, undo), geometry snapshots and queries, virtual platform and protocol scripts; shared by all platforms, pure Rust, #![forbid(unsafe_code)]"
+workspace = "../.."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "lapis_edit"
+
+[dependencies]
+# one lock type, no poisoning (Cargo.lock already has 0.12.5).
+parking_lot = "0.12"
+lapis-path = { path = "../lapis-path", default-features = false }
+unicode-bidi = "=0.3.18"
+# Bidi_Class for it: the same data release as icu_segmenter below (unicode-bidi 0.3.18 carries Unicode 16.0)
+icu_properties = { version = "2.4", default-features = false, features = ["compiled_data", "unicode_bidi"] }
+# Grapheme and word segmentation: ICU4X rule data (compiled_data carries only rules, no CJK or Thai dictionaries; used by the headless / reference path)
+icu_segmenter = { version = "2.4", default-features = false, features = ["compiled_data"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,44 @@
+got 1
+got 2
+cleanup
+1
+cleanup
+{"done":true}
+{"done":true}
+first
+received hello
+second
+caught boom
+after-catch
+end:hello true
+inner returned inner-done
+1 2 10 20 99
+tree 1
+tree 2
+tree 3
+tree 4
+1,2,3,4
+5 6 undefined undefined 0
+fib 0
+fib 1
+fib 1
+fib 2
+fib 3
+fib 5
+fib 8
+fib 13
+fib 21
+fib 34
+fib 55
+0 1 1
+v 1
+outer caught gen failed
+caught2 gen failed
+{"done":true}
+{"value":5,"done":true}
+{"done":true}
+pre-start throw pre
+{"value":1,"done":false}
+{"value":2,"done":false}
+fin done
+{"value":7,"done":true}

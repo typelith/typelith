@@ -1,0 +1,8 @@
+ok   Core > Layers > Instancing (1/1)
+ok   Core > Layers > set (31/31)
+ok   Core > Layers > enable (4/4)
+ok   Core > Layers > toggle (4/4)
+ok   Core > Layers > disable (4/4)
+ok   Core > Layers > test (3/3)
+ok   Core > Layers > isEnabled (4/4)
+# tests 7 pass 7 fail 0 | assertions 51 pass 51 fail 0

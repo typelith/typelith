@@ -1,0 +1,4 @@
+main log main
+worker log side,target,barrel,worker:1
+exit 0
+main log main

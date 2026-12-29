@@ -1,0 +1,14 @@
+1 "1"
+1 1
+ ""
+0 0
+-0 "-0"
+-0 0
+NaN "NaN"
+NaN NaN
+1.5 1.5
+1.5 "1.5"
+false true true true false
+s1,n1,s,n0,s-0,n0,sNaN,nNaN,n1.5,s1.5
+5
+five 4

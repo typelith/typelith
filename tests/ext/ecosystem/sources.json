@@ -1,0 +1,72 @@
+{
+  "base": {
+    "name": "@scure/base",
+    "version": "1.2.6",
+    "license": "MIT",
+    "url": "https://codeload.github.com/paulmillr/scure-base/tar.gz/ffaad85318b400399965e8d73e1f936d78989308",
+    "sha256": "fa4304b8cc262f7665b60b55e75fa2363bbc5ee607de12e5650224a8d8c6995f"
+  },
+  "compare-versions": {
+    "name": "compare-versions",
+    "version": "6.1.1",
+    "license": "MIT",
+    "url": "https://codeload.github.com/omichelsen/compare-versions/tar.gz/497a7e0c5fc00c6bb16f3aa81ce32fe2acdd43cd",
+    "sha256": "71ffd53a05fc8a0e73302d1eb3aec9226f198cf77ffd927f6142ac815230c248"
+  },
+  "croner": {
+    "name": "croner",
+    "version": "9.1.0",
+    "license": "MIT",
+    "url": "https://codeload.github.com/hexagon/croner/tar.gz/364a3074c2642b903eaf26e96f4bc197e3eaa6bc",
+    "sha256": "2081c2797a44b5a2805c2a73e9ae1dc331511368d116abb1c1c00554e0215f75"
+  },
+  "fast-myers-diff": {
+    "name": "fast-myers-diff",
+    "version": "3.2.0",
+    "license": "MIT",
+    "url": "https://codeload.github.com/gliese1337/fast-myers-diff/tar.gz/7cc1419ca3e8453c0828d93921c23d875ebf622a",
+    "sha256": "f27450a1596b93e175b2d1c6834f22141f63e4a81ad0986dfd6f16b9e62f7965"
+  },
+  "fastest-levenshtein": {
+    "name": "fastest-levenshtein",
+    "version": "1.0.16",
+    "license": "MIT",
+    "url": "https://codeload.github.com/ka-weihe/fastest-levenshtein/tar.gz/03d621ba324d0f665b3b7f557429ca622560d9a3",
+    "sha256": "45430f0fa2b6f1e3f2d99428082ba7268b07fb762461cef709cd04c3ad55d707"
+  },
+  "fflate": {
+    "name": "fflate",
+    "version": "0.8.2",
+    "license": "MIT",
+    "url": "https://codeload.github.com/101arrowz/fflate/tar.gz/d3243651cb142e3e04f3e4bc037b9e985878f444",
+    "sha256": "671dd9bbccdefd4b7bc27fad454b52638f727eb823d7ea40791cbcf8e371e781"
+  },
+  "hashes": {
+    "name": "@noble/hashes",
+    "version": "1.8.0",
+    "license": "MIT",
+    "url": "https://codeload.github.com/paulmillr/noble-hashes/tar.gz/32f700f38ec49d7e6b2ab687904d6b2d7d60d80a",
+    "sha256": "0d5aedc3b7c40683dc7cdd37b9ec959d1ba0d28514a3bb8cebaac4e4b17ca581"
+  },
+  "marked": {
+    "name": "marked",
+    "version": "15.0.12",
+    "license": "MIT",
+    "url": "https://codeload.github.com/markedjs/marked/tar.gz/b4eb83bbb48107720d95162ccecf829ba16be91e",
+    "sha256": "a47ed19416c24f708976207f502a69b7d2b11d9e0231bd39de2fdfb745cbfc5c"
+  },
+  "semver": {
+    "name": "@std/semver",
+    "version": "0.224.0",
+    "license": "MIT",
+    "url": "https://codeload.github.com/denoland/std/tar.gz/0.224.0",
+    "sha256": "61621fddc747631ad5429204e82cdf8fcdc18e566a8a629e79ff8bc51a16e6e3"
+  },
+  "smol-toml": {
+    "name": "smol-toml",
+    "version": "1.3.4",
+    "license": "BSD-3-Clause",
+    "url": "https://codeload.github.com/squirrelchat/smol-toml/tar.gz/v1.3.4",
+    "sha256": "2502ce1fe40af18d8b81a9ef603f2503638e7fd49e1aa39c96771dea0744d947"
+  }
+}

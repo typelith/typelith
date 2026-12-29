@@ -1,0 +1,11 @@
+console.log("array construct");
+const xs = new Int16Array([1, -2, 300]);
+console.log("array length", xs.length);
+console.log("array display", xs);
+const target = { a: 1 };
+console.log("weak construct");
+const ref = new WeakRef(target);
+console.log("weak keys", Object.keys(ref));
+console.log("weak json", JSON.stringify(ref));
+console.log("weak string", String(ref));
+console.log("weak deref", ref.deref() === target);

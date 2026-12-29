@@ -1,0 +1,162 @@
+0:0 |  | 0/0= 0/0=
+  round 0:0
+0:0 |  | 0/0= 0/0=
+  round 0:0
+0:0 |  | 0/0= 0/0=
+  round 0:0
+1:97 | 61 | 0/0= 1/1=61 1/1=61
+  round 1:97
+1:97 | 61 | 0/0= 1/1=61 1/1=61
+  round 1:97
+1:97 | 61 | 0/0= 1/1=61 1/1=61
+  round 1:97
+1:233 | c3,a9 | 0/0= 0/0= 1/2=c3,a9 1/2=c3,a9
+  round 1:233
+1:233 | c3,a9 | 0/0= 0/0= 1/2=c3,a9 1/2=c3,a9
+  round 1:233
+1:233 | c3,a9 | 0/0= 0/0= 1/2=c3,a9 1/2=c3,a9
+  round 1:233
+1:28450 | e6,bc,a2 | 0/0= 0/0= 0/0= 1/3=e6,bc,a2 1/3=e6,bc,a2
+  round 1:28450
+1:28450 | e6,bc,a2 | 0/0= 0/0= 0/0= 1/3=e6,bc,a2 1/3=e6,bc,a2
+  round 1:28450
+1:28450 | e6,bc,a2 | 0/0= 0/0= 0/0= 1/3=e6,bc,a2 1/3=e6,bc,a2
+  round 1:28450
+2:1772899 | f0,9f,98,80 | 0/0= 0/0= 0/0= 0/0= 2/4=f0,9f,98,80 2/4=f0,9f,98,80
+  round 2:1772899
+2:1772899 | f0,9f,98,80 | 0/0= 0/0= 0/0= 0/0= 2/4=f0,9f,98,80 2/4=f0,9f,98,80
+  round 2:1772899
+2:1772899 | f0,9f,98,80 | 0/0= 0/0= 0/0= 0/0= 2/4=f0,9f,98,80 2/4=f0,9f,98,80
+  round 2:1772899
+1:55296 | ef,bf,bd | 0/0= 0/0= 0/0= 1/3=ef,bf,bd 1/3=ef,bf,bd
+  round 1:65533
+1:55296 | ef,bf,bd | 0/0= 0/0= 0/0= 1/3=ef,bf,bd 1/3=ef,bf,bd
+  round 1:65533
+1:65533 | ef,bf,bd | 0/0= 0/0= 0/0= 1/3=ef,bf,bd 1/3=ef,bf,bd
+  round 1:65533
+1:56320 | ef,bf,bd | 0/0= 0/0= 0/0= 1/3=ef,bf,bd 1/3=ef,bf,bd
+  round 1:65533
+1:56320 | ef,bf,bd | 0/0= 0/0= 0/0= 1/3=ef,bf,bd 1/3=ef,bf,bd
+  round 1:65533
+1:65533 | ef,bf,bd | 0/0= 0/0= 0/0= 1/3=ef,bf,bd 1/3=ef,bf,bd
+  round 1:65533
+2:1772899 | f0,9f,98,80 | 0/0= 0/0= 0/0= 0/0= 2/4=f0,9f,98,80 2/4=f0,9f,98,80
+  round 2:1772899
+2:1772899 | f0,9f,98,80 | 0/0= 0/0= 0/0= 0/0= 2/4=f0,9f,98,80 2/4=f0,9f,98,80
+  round 2:1772899
+2:1772899 | f0,9f,98,80 | 0/0= 0/0= 0/0= 0/0= 2/4=f0,9f,98,80 2/4=f0,9f,98,80
+  round 2:1772899
+2:1817149 | ef,bf,bd,ef,bf,bd | 0/0= 0/0= 0/0= 1/3=ef,bf,bd 1/3=ef,bf,bd 1/3=ef,bf,bd 2/6=ef,bf,bd,ef,bf,bd 2/6=ef,bf,bd,ef,bf,bd
+  round 2:2097056
+2:1817149 | ef,bf,bd,ef,bf,bd | 0/0= 0/0= 0/0= 1/3=ef,bf,bd 1/3=ef,bf,bd 1/3=ef,bf,bd 2/6=ef,bf,bd,ef,bf,bd 2/6=ef,bf,bd,ef,bf,bd
+  round 2:2097056
+2:2097056 | ef,bf,bd,ef,bf,bd | 0/0= 0/0= 0/0= 1/3=ef,bf,bd 1/3=ef,bf,bd 1/3=ef,bf,bd 2/6=ef,bf,bd,ef,bf,bd 2/6=ef,bf,bd,ef,bf,bd
+  round 2:2097056
+1:65279 | ef,bb,bf | 0/0= 0/0= 0/0= 1/3=ef,bb,bf 1/3=ef,bb,bf
+  round 0:0
+1:65279 | ef,bb,bf | 0/0= 0/0= 0/0= 1/3=ef,bb,bf 1/3=ef,bb,bf
+  round 0:0
+0:0 |  | 0/0= 0/0=
+  round 0:0
+2:2023769 | ef,bb,bf,78 | 0/0= 0/0= 0/0= 1/3=ef,bb,bf 2/4=ef,bb,bf,78 2/4=ef,bb,bf,78
+  round 1:120
+2:2023769 | ef,bb,bf,78 | 0/0= 0/0= 0/0= 1/3=ef,bb,bf 2/4=ef,bb,bf,78 2/4=ef,bb,bf,78
+  round 1:120
+1:120 | 78 | 0/0= 1/1=78 1/1=78
+  round 1:120
+2:59016 | 78,ef,bf,bd | 0/0= 1/1=78 1/1=78 1/1=78 2/4=78,ef,bf,bd 2/4=78,ef,bf,bd
+  round 2:69253
+2:59016 | 78,ef,bf,bd | 0/0= 1/1=78 1/1=78 1/1=78 2/4=78,ef,bf,bd 2/4=78,ef,bf,bd
+  round 2:69253
+2:69253 | 78,ef,bf,bd | 0/0= 1/1=78 1/1=78 1/1=78 2/4=78,ef,bf,bd 2/4=78,ef,bf,bd
+  round 2:69253
+2:1777753 | ef,bf,bd,78 | 0/0= 0/0= 0/0= 1/3=ef,bf,bd 2/4=ef,bf,bd,78 2/4=ef,bf,bd,78
+  round 2:2031643
+2:1777753 | ef,bf,bd,78 | 0/0= 0/0= 0/0= 1/3=ef,bf,bd 2/4=ef,bf,bd,78 2/4=ef,bf,bd,78
+  round 2:2031643
+2:2031643 | ef,bf,bd,78 | 0/0= 0/0= 0/0= 1/3=ef,bf,bd 2/4=ef,bf,bd,78 2/4=ef,bf,bd,78
+  round 2:2031643
+5:1791790147 | 61,ef,bf,bd,f0,90,80,80,62 | 0/0= 1/1=61 1/1=61 1/1=61 2/4=61,ef,bf,bd 2/4=61,ef,bf,bd 2/4=61,ef,bf,bd 2/4=61,ef,bf,bd 4/8=61,ef,bf,bd,f0,90,80,80 5/9=61,ef,bf,bd,f0,90,80,80,62 5/9=61,ef,bf,bd,f0,90,80,80,62
+  round 5:2096760614
+5:1791790147 | 61,ef,bf,bd,f0,90,80,80,62 | 0/0= 1/1=61 1/1=61 1/1=61 2/4=61,ef,bf,bd 2/4=61,ef,bf,bd 2/4=61,ef,bf,bd 2/4=61,ef,bf,bd 4/8=61,ef,bf,bd,f0,90,80,80 5/9=61,ef,bf,bd,f0,90,80,80,62 5/9=61,ef,bf,bd,f0,90,80,80,62
+  round 5:2096760614
+5:2096760614 | 61,ef,bf,bd,f0,90,80,80,62 | 0/0= 1/1=61 1/1=61 1/1=61 2/4=61,ef,bf,bd 2/4=61,ef,bf,bd 2/4=61,ef,bf,bd 2/4=61,ef,bf,bd 4/8=61,ef,bf,bd,f0,90,80,80 5/9=61,ef,bf,bd,f0,90,80,80,62 5/9=61,ef,bf,bd,f0,90,80,80,62
+  round 5:2096760614
+3:2096190 | df,bf,e0,a0,80,ef,bf,bf | 0/0= 0/0= 1/2=df,bf 1/2=df,bf 1/2=df,bf 2/5=df,bf,e0,a0,80 2/5=df,bf,e0,a0,80 2/5=df,bf,e0,a0,80 3/8=df,bf,e0,a0,80,ef,bf,bf 3/8=df,bf,e0,a0,80,ef,bf,bf
+  round 3:2096190
+3:2096190 | df,bf,e0,a0,80,ef,bf,bf | 0/0= 0/0= 1/2=df,bf 1/2=df,bf 1/2=df,bf 2/5=df,bf,e0,a0,80 2/5=df,bf,e0,a0,80 2/5=df,bf,e0,a0,80 3/8=df,bf,e0,a0,80,ef,bf,bf 3/8=df,bf,e0,a0,80,ef,bf,bf
+  round 3:2096190
+3:2096190 | df,bf,e0,a0,80,ef,bf,bf | 0/0= 0/0= 1/2=df,bf 1/2=df,bf 1/2=df,bf 2/5=df,bf,e0,a0,80 2/5=df,bf,e0,a0,80 2/5=df,bf,e0,a0,80 3/8=df,bf,e0,a0,80,ef,bf,bf 3/8=df,bf,e0,a0,80,ef,bf,bf
+  round 3:2096190
+7:907387771 | 61,62,e6,bc,a2,f0,9f,98,80,c3,a9,ef,bf,bd | 0/0= 1/1=61 2/2=61,62 2/2=61,62 2/2=61,62 3/5=61,62,e6,bc,a2 3/5=61,62,e6,bc,a2 3/5=61,62,e6,bc,a2 3/5=61,62,e6,bc,a2 5/9=61,62,e6,bc,a2,f0,9f,98,80 5/9=61,62,e6,bc,a2,f0,9f,98,80 6/11=61,62,e6,bc,a2,f0,9f,98,80,c3,a9 6/11=61,62,e6,bc,a2,f0,9f,98,80,c3,a9 6/11=61,62,e6,bc,a2,f0,9f,98,80,c3,a9 7/14=61,62,e6,bc,a2,f0,9f,98,80,c3,a9,ef,bf,bd 7/14=61,62,e6,bc,a2,f0,9f,98,80,c3,a9,ef,bf,bd
+  round 7:907398008
+7:907387771 | 61,62,e6,bc,a2,f0,9f,98,80,c3,a9,ef,bf,bd | 0/0= 1/1=61 2/2=61,62 2/2=61,62 2/2=61,62 3/5=61,62,e6,bc,a2 3/5=61,62,e6,bc,a2 3/5=61,62,e6,bc,a2 3/5=61,62,e6,bc,a2 5/9=61,62,e6,bc,a2,f0,9f,98,80 5/9=61,62,e6,bc,a2,f0,9f,98,80 6/11=61,62,e6,bc,a2,f0,9f,98,80,c3,a9 6/11=61,62,e6,bc,a2,f0,9f,98,80,c3,a9 6/11=61,62,e6,bc,a2,f0,9f,98,80,c3,a9 7/14=61,62,e6,bc,a2,f0,9f,98,80,c3,a9,ef,bf,bd 7/14=61,62,e6,bc,a2,f0,9f,98,80,c3,a9,ef,bf,bd
+  round 7:907398008
+7:907398008 | 61,62,e6,bc,a2,f0,9f,98,80,c3,a9,ef,bf,bd | 0/0= 1/1=61 2/2=61,62 2/2=61,62 2/2=61,62 3/5=61,62,e6,bc,a2 3/5=61,62,e6,bc,a2 3/5=61,62,e6,bc,a2 3/5=61,62,e6,bc,a2 5/9=61,62,e6,bc,a2,f0,9f,98,80 5/9=61,62,e6,bc,a2,f0,9f,98,80 6/11=61,62,e6,bc,a2,f0,9f,98,80,c3,a9 6/11=61,62,e6,bc,a2,f0,9f,98,80,c3,a9 6/11=61,62,e6,bc,a2,f0,9f,98,80,c3,a9 7/14=61,62,e6,bc,a2,f0,9f,98,80,c3,a9,ef,bf,bd 7/14=61,62,e6,bc,a2,f0,9f,98,80,c3,a9,ef,bf,bd
+  round 7:907398008
+false [] 0:0 fatal 0:0 stream 0:0 view 0:0 buf 0:0
+false [ef,bb,bf] 0:0 fatal 0:0 stream 0:0 view 0:0 buf 0:0
+false [ef,bb,bf,61] 1:97 fatal 1:97 stream 1:97 view 1:97 buf 1:97
+false [ef,bb,bf,ef,bb,bf] 1:65279 fatal 1:65279 stream 1:65279 view 1:65279 buf 1:65279
+false [ef,bb] 1:65533 fatal throws true stream 1:65533 view 1:65533 buf 1:65533
+false [61,ef,bb,bf] 2:68286 fatal 2:68286 stream 2:68286 view 2:68286 buf 2:68286
+false [c0,80] 2:2097056 fatal throws true stream 2:2097056 view 2:2097056 buf 2:2097056
+false [c1,bf] 2:2097056 fatal throws true stream 2:2097056 view 2:2097056 buf 2:2097056
+false [e0,80,80] 3:65074269 fatal throws true stream 3:65074269 view 3:65074269 buf 3:65074269
+false [e0,9f,bf] 3:65074269 fatal throws true stream 3:65074269 view 3:65074269 buf 3:65074269
+false [ed,a0,80] 3:65074269 fatal throws true stream 3:65074269 view 3:65074269 buf 3:65074269
+false [ed,bf,bf] 3:65074269 fatal throws true stream 3:65074269 view 3:65074269 buf 3:65074269
+false [ed,9f,bf] 1:55295 fatal 1:55295 stream 1:55295 view 1:55295 buf 1:55295
+false [f0,80,80,80] 4:2017367872 fatal throws true stream 4:2017367872 view 4:2017367872 buf 4:2017367872
+false [f0,90,80,80] 2:1770496 fatal 2:1770496 stream 2:1770496 view 2:1770496 buf 2:1770496
+false [f4,8f,bf,bf] 2:1803232 fatal 2:1803232 stream 2:1803232 view 2:1803232 buf 2:1803232
+false [f4,90,80,80] 4:2017367872 fatal throws true stream 4:2017367872 view 4:2017367872 buf 4:2017367872
+false [f5,80] 2:2097056 fatal throws true stream 2:2097056 view 2:2097056 buf 2:2097056
+false [e2,82] 1:65533 fatal throws true stream 1:65533 view 1:65533 buf 1:65533
+false [e2,82,61] 2:2031620 fatal throws true stream 2:2031620 view 2:2031620 buf 2:2031620
+false [f0,9f,98] 1:65533 fatal throws true stream 1:65533 view 1:65533 buf 1:65533
+false [80] 1:65533 fatal throws true stream 1:65533 view 1:65533 buf 1:65533
+false [bf,80,61] 3:65008833 fatal throws true stream 3:65008833 view 3:65008833 buf 3:65008833
+false [ff,fe,61] 3:65008833 fatal throws true stream 3:65008833 view 3:65008833 buf 3:65008833
+false [c2] 1:65533 fatal throws true stream 1:65533 view 1:65533 buf 1:65533
+false [61,e2,82,ac,e2,82] 3:418034 fatal throws true stream 3:418034 view 3:418034 buf 3:418034
+false [ed,a0,bd,ed,b8,80] 6:1662371552 fatal throws true stream 6:1662371552 view 6:1662371552 buf 6:1662371552
+false [ef,bb,bf,c3] 1:65533 fatal throws true stream 1:65533 view 1:65533 buf 1:65533
+true [] 0:0 fatal 0:0 stream 0:0 view 0:0 buf 0:0
+true [ef,bb,bf] 1:65279 fatal 1:65279 stream 1:65279 view 1:65279 buf 1:65279
+true [ef,bb,bf,61] 2:2023746 fatal 2:2023746 stream 2:2023746 view 2:2023746 buf 2:2023746
+true [ef,bb,bf,ef,bb,bf] 2:2088928 fatal 2:2088928 stream 2:2088928 view 2:2088928 buf 2:2088928
+true [ef,bb] 1:65533 fatal throws true stream 1:65533 view 1:65533 buf 1:65533
+true [61,ef,bb,bf] 2:68286 fatal 2:68286 stream 2:68286 view 2:68286 buf 2:68286
+true [c0,80] 2:2097056 fatal throws true stream 2:2097056 view 2:2097056 buf 2:2097056
+true [c1,bf] 2:2097056 fatal throws true stream 2:2097056 view 2:2097056 buf 2:2097056
+true [e0,80,80] 3:65074269 fatal throws true stream 3:65074269 view 3:65074269 buf 3:65074269
+true [e0,9f,bf] 3:65074269 fatal throws true stream 3:65074269 view 3:65074269 buf 3:65074269
+true [ed,a0,80] 3:65074269 fatal throws true stream 3:65074269 view 3:65074269 buf 3:65074269
+true [ed,bf,bf] 3:65074269 fatal throws true stream 3:65074269 view 3:65074269 buf 3:65074269
+true [ed,9f,bf] 1:55295 fatal 1:55295 stream 1:55295 view 1:55295 buf 1:55295
+true [f0,80,80,80] 4:2017367872 fatal throws true stream 4:2017367872 view 4:2017367872 buf 4:2017367872
+true [f0,90,80,80] 2:1770496 fatal 2:1770496 stream 2:1770496 view 2:1770496 buf 2:1770496
+true [f4,8f,bf,bf] 2:1803232 fatal 2:1803232 stream 2:1803232 view 2:1803232 buf 2:1803232
+true [f4,90,80,80] 4:2017367872 fatal throws true stream 4:2017367872 view 4:2017367872 buf 4:2017367872
+true [f5,80] 2:2097056 fatal throws true stream 2:2097056 view 2:2097056 buf 2:2097056
+true [e2,82] 1:65533 fatal throws true stream 1:65533 view 1:65533 buf 1:65533
+true [e2,82,61] 2:2031620 fatal throws true stream 2:2031620 view 2:2031620 buf 2:2031620
+true [f0,9f,98] 1:65533 fatal throws true stream 1:65533 view 1:65533 buf 1:65533
+true [80] 1:65533 fatal throws true stream 1:65533 view 1:65533 buf 1:65533
+true [bf,80,61] 3:65008833 fatal throws true stream 3:65008833 view 3:65008833 buf 3:65008833
+true [ff,fe,61] 3:65008833 fatal throws true stream 3:65008833 view 3:65008833 buf 3:65008833
+true [c2] 1:65533 fatal throws true stream 1:65533 view 1:65533 buf 1:65533
+true [61,e2,82,ac,e2,82] 3:418034 fatal throws true stream 3:418034 view 3:418034 buf 3:418034
+true [ed,a0,bd,ed,b8,80] 6:1662371552 fatal throws true stream 6:1662371552 view 6:1662371552 buf 6:1662371552
+true [ef,bb,bf,c3] 2:2089182 fatal throws true stream 2:2089182 view 2:2089182 buf 2:2089182
+fatal TypeError
+after bé
+pending 3:975265
+pending-bad 2:2031621
+long 70000:778750618 70000:778750618 70000:778750618 69999 69999 69999:4181540948
+long 40000:985673248 120000:3930911264 40000:985673248 39999 119997 119997:1558320876
+long 36000:142164133 60570:2686272050 36000:4294133090 35999 60569 60569:3688884569
+long 146000:2982764895 250570:4184939116 146000:2839766556 145999 250569 250569:2767397343
+noisy 76186:2953373493
+noisy fatal TypeError

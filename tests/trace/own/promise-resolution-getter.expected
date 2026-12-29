@@ -1,0 +1,17 @@
+get then 1
+resolve returned
+get then 2
+ctor returned
+get then 3
+external returned
+plain get
+synchronous done
+resolve rejected true
+ctor rejected true
+get then 4
+get then 5
+external rejected true
+first fulfilled 9
+plain identity true
+reaction rejected true
+thenable rejected true

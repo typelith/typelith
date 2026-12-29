@@ -1,0 +1,12 @@
+Shape Square Silent Shape Square Silent
+1 2 -1
+true false function
+Uint8Array Uint8ClampedArray Float64Array Uint8Array
+ArrayBuffer DataView
+Map Set WeakMap
+Date RegExp Promise URL
+Error TypeError RangeError
+Int8Array 3
+Int16Array 3
+Uint32Array 3
+Pair 2

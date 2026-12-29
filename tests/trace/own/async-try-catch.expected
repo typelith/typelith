@@ -1,0 +1,11 @@
+caught boom
+inner catch inner
+inner finally
+inner finally after await
+outer catch rethrown
+outer finally
+sync throw caught after await: true
+11
+no binding
+finally before propagation
+main caught after finally

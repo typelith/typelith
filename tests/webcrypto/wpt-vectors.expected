@@ -1,0 +1,974 @@
+AES-GCM 128-bit key, 32-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 128-bit key, 32-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 128-bit key, 32-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 128-bit key, 32-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 128-bit key, 32-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 128-bit key, no additional data, 32-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 128-bit key, no additional data, 32-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 128-bit key, no additional data, 32-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 128-bit key, no additional data, 32-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 128-bit key, no additional data, 32-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 128-bit key, 64-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 128-bit key, 64-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 128-bit key, 64-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 128-bit key, 64-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 128-bit key, 64-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 128-bit key, no additional data, 64-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 128-bit key, no additional data, 64-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 128-bit key, no additional data, 64-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 128-bit key, no additional data, 64-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 128-bit key, no additional data, 64-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 128-bit key, 96-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 128-bit key, 96-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 128-bit key, 96-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 128-bit key, 96-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 128-bit key, 96-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 128-bit key, no additional data, 96-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 128-bit key, no additional data, 96-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 128-bit key, no additional data, 96-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 128-bit key, no additional data, 96-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 128-bit key, no additional data, 96-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 128-bit key, 104-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 128-bit key, 104-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 128-bit key, 104-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 128-bit key, 104-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 128-bit key, 104-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 128-bit key, no additional data, 104-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 128-bit key, no additional data, 104-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 128-bit key, no additional data, 104-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 128-bit key, no additional data, 104-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 128-bit key, no additional data, 104-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 128-bit key, 112-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 128-bit key, 112-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 128-bit key, 112-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 128-bit key, 112-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 128-bit key, 112-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 128-bit key, no additional data, 112-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 128-bit key, no additional data, 112-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 128-bit key, no additional data, 112-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 128-bit key, no additional data, 112-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 128-bit key, no additional data, 112-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 128-bit key, 120-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 128-bit key, 120-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 128-bit key, 120-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 128-bit key, 120-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 128-bit key, 120-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 128-bit key, no additional data, 120-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 128-bit key, no additional data, 120-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 128-bit key, no additional data, 120-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 128-bit key, no additional data, 120-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 128-bit key, no additional data, 120-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 128-bit key, 128-bit tag, 96-bit iv: pass
+AES-GCM 128-bit key, 128-bit tag, 96-bit iv decryption: pass
+AES-GCM 128-bit key, 128-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 128-bit key, 128-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 128-bit key, 128-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 128-bit key, no additional data, 128-bit tag, 96-bit iv: pass
+AES-GCM 128-bit key, no additional data, 128-bit tag, 96-bit iv decryption: pass
+AES-GCM 128-bit key, no additional data, 128-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 128-bit key, no additional data, 128-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 128-bit key, no additional data, 128-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 192-bit key, 32-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 192-bit key, 32-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 192-bit key, 32-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 192-bit key, 32-bit tag, 96-bit iv without encrypt usage: NotSupportedError
+AES-GCM 192-bit key, 32-bit tag, 96-bit iv without decrypt usage: NotSupportedError
+AES-GCM 192-bit key, no additional data, 32-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 192-bit key, no additional data, 32-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 192-bit key, no additional data, 32-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 192-bit key, no additional data, 32-bit tag, 96-bit iv without encrypt usage: NotSupportedError
+AES-GCM 192-bit key, no additional data, 32-bit tag, 96-bit iv without decrypt usage: NotSupportedError
+AES-GCM 192-bit key, 64-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 192-bit key, 64-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 192-bit key, 64-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 192-bit key, 64-bit tag, 96-bit iv without encrypt usage: NotSupportedError
+AES-GCM 192-bit key, 64-bit tag, 96-bit iv without decrypt usage: NotSupportedError
+AES-GCM 192-bit key, no additional data, 64-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 192-bit key, no additional data, 64-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 192-bit key, no additional data, 64-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 192-bit key, no additional data, 64-bit tag, 96-bit iv without encrypt usage: NotSupportedError
+AES-GCM 192-bit key, no additional data, 64-bit tag, 96-bit iv without decrypt usage: NotSupportedError
+AES-GCM 192-bit key, 96-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 192-bit key, 96-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 192-bit key, 96-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 192-bit key, 96-bit tag, 96-bit iv without encrypt usage: NotSupportedError
+AES-GCM 192-bit key, 96-bit tag, 96-bit iv without decrypt usage: NotSupportedError
+AES-GCM 192-bit key, no additional data, 96-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 192-bit key, no additional data, 96-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 192-bit key, no additional data, 96-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 192-bit key, no additional data, 96-bit tag, 96-bit iv without encrypt usage: NotSupportedError
+AES-GCM 192-bit key, no additional data, 96-bit tag, 96-bit iv without decrypt usage: NotSupportedError
+AES-GCM 192-bit key, 104-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 192-bit key, 104-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 192-bit key, 104-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 192-bit key, 104-bit tag, 96-bit iv without encrypt usage: NotSupportedError
+AES-GCM 192-bit key, 104-bit tag, 96-bit iv without decrypt usage: NotSupportedError
+AES-GCM 192-bit key, no additional data, 104-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 192-bit key, no additional data, 104-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 192-bit key, no additional data, 104-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 192-bit key, no additional data, 104-bit tag, 96-bit iv without encrypt usage: NotSupportedError
+AES-GCM 192-bit key, no additional data, 104-bit tag, 96-bit iv without decrypt usage: NotSupportedError
+AES-GCM 192-bit key, 112-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 192-bit key, 112-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 192-bit key, 112-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 192-bit key, 112-bit tag, 96-bit iv without encrypt usage: NotSupportedError
+AES-GCM 192-bit key, 112-bit tag, 96-bit iv without decrypt usage: NotSupportedError
+AES-GCM 192-bit key, no additional data, 112-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 192-bit key, no additional data, 112-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 192-bit key, no additional data, 112-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 192-bit key, no additional data, 112-bit tag, 96-bit iv without encrypt usage: NotSupportedError
+AES-GCM 192-bit key, no additional data, 112-bit tag, 96-bit iv without decrypt usage: NotSupportedError
+AES-GCM 192-bit key, 120-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 192-bit key, 120-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 192-bit key, 120-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 192-bit key, 120-bit tag, 96-bit iv without encrypt usage: NotSupportedError
+AES-GCM 192-bit key, 120-bit tag, 96-bit iv without decrypt usage: NotSupportedError
+AES-GCM 192-bit key, no additional data, 120-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 192-bit key, no additional data, 120-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 192-bit key, no additional data, 120-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 192-bit key, no additional data, 120-bit tag, 96-bit iv without encrypt usage: NotSupportedError
+AES-GCM 192-bit key, no additional data, 120-bit tag, 96-bit iv without decrypt usage: NotSupportedError
+AES-GCM 192-bit key, 128-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 192-bit key, 128-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 192-bit key, 128-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 192-bit key, 128-bit tag, 96-bit iv without encrypt usage: NotSupportedError
+AES-GCM 192-bit key, 128-bit tag, 96-bit iv without decrypt usage: NotSupportedError
+AES-GCM 192-bit key, no additional data, 128-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 192-bit key, no additional data, 128-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 192-bit key, no additional data, 128-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 192-bit key, no additional data, 128-bit tag, 96-bit iv without encrypt usage: NotSupportedError
+AES-GCM 192-bit key, no additional data, 128-bit tag, 96-bit iv without decrypt usage: NotSupportedError
+AES-GCM 256-bit key, 32-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 256-bit key, 32-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 256-bit key, 32-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 256-bit key, 32-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 256-bit key, 32-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 256-bit key, no additional data, 32-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 256-bit key, no additional data, 32-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 256-bit key, no additional data, 32-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 256-bit key, no additional data, 32-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 256-bit key, no additional data, 32-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 256-bit key, 64-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 256-bit key, 64-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 256-bit key, 64-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 256-bit key, 64-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 256-bit key, 64-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 256-bit key, no additional data, 64-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 256-bit key, no additional data, 64-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 256-bit key, no additional data, 64-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 256-bit key, no additional data, 64-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 256-bit key, no additional data, 64-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 256-bit key, 96-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 256-bit key, 96-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 256-bit key, 96-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 256-bit key, 96-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 256-bit key, 96-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 256-bit key, no additional data, 96-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 256-bit key, no additional data, 96-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 256-bit key, no additional data, 96-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 256-bit key, no additional data, 96-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 256-bit key, no additional data, 96-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 256-bit key, 104-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 256-bit key, 104-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 256-bit key, 104-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 256-bit key, 104-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 256-bit key, 104-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 256-bit key, no additional data, 104-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 256-bit key, no additional data, 104-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 256-bit key, no additional data, 104-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 256-bit key, no additional data, 104-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 256-bit key, no additional data, 104-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 256-bit key, 112-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 256-bit key, 112-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 256-bit key, 112-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 256-bit key, 112-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 256-bit key, 112-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 256-bit key, no additional data, 112-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 256-bit key, no additional data, 112-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 256-bit key, no additional data, 112-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 256-bit key, no additional data, 112-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 256-bit key, no additional data, 112-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 256-bit key, 120-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 256-bit key, 120-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 256-bit key, 120-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 256-bit key, 120-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 256-bit key, 120-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 256-bit key, no additional data, 120-bit tag, 96-bit iv: NotSupportedError
+AES-GCM 256-bit key, no additional data, 120-bit tag, 96-bit iv decryption: NotSupportedError
+AES-GCM 256-bit key, no additional data, 120-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 256-bit key, no additional data, 120-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 256-bit key, no additional data, 120-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 256-bit key, 128-bit tag, 96-bit iv: pass
+AES-GCM 256-bit key, 128-bit tag, 96-bit iv decryption: pass
+AES-GCM 256-bit key, 128-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 256-bit key, 128-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 256-bit key, 128-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 256-bit key, no additional data, 128-bit tag, 96-bit iv: pass
+AES-GCM 256-bit key, no additional data, 128-bit tag, 96-bit iv decryption: pass
+AES-GCM 256-bit key, no additional data, 128-bit tag, 96-bit iv with mismatched key and algorithm: NotSupportedError
+AES-GCM 256-bit key, no additional data, 128-bit tag, 96-bit iv without encrypt usage: pass
+AES-GCM 256-bit key, no additional data, 128-bit tag, 96-bit iv without decrypt usage: pass
+AES-GCM 128-bit key, 96-bit iv, illegal tag length 24-bits encrypt: pass
+AES-GCM 128-bit key, 96-bit iv, illegal tag length 24-bits decrypt: pass
+AES-GCM 128-bit key, 96-bit iv, illegal tag length 48-bits encrypt: pass
+AES-GCM 128-bit key, 96-bit iv, illegal tag length 48-bits decrypt: pass
+AES-GCM 128-bit key, 96-bit iv, illegal tag length 72-bits encrypt: pass
+AES-GCM 128-bit key, 96-bit iv, illegal tag length 72-bits decrypt: pass
+AES-GCM 128-bit key, 96-bit iv, illegal tag length 95-bits encrypt: pass
+AES-GCM 128-bit key, 96-bit iv, illegal tag length 95-bits decrypt: pass
+AES-GCM 128-bit key, 96-bit iv, illegal tag length 129-bits encrypt: pass
+AES-GCM 128-bit key, 96-bit iv, illegal tag length 129-bits decrypt: pass
+AES-GCM 192-bit key, 96-bit iv, illegal tag length 24-bits encrypt: NotSupportedError
+AES-GCM 192-bit key, 96-bit iv, illegal tag length 24-bits decrypt: NotSupportedError
+AES-GCM 192-bit key, 96-bit iv, illegal tag length 48-bits encrypt: NotSupportedError
+AES-GCM 192-bit key, 96-bit iv, illegal tag length 48-bits decrypt: NotSupportedError
+AES-GCM 192-bit key, 96-bit iv, illegal tag length 72-bits encrypt: NotSupportedError
+AES-GCM 192-bit key, 96-bit iv, illegal tag length 72-bits decrypt: NotSupportedError
+AES-GCM 192-bit key, 96-bit iv, illegal tag length 95-bits encrypt: NotSupportedError
+AES-GCM 192-bit key, 96-bit iv, illegal tag length 95-bits decrypt: NotSupportedError
+AES-GCM 192-bit key, 96-bit iv, illegal tag length 129-bits encrypt: NotSupportedError
+AES-GCM 192-bit key, 96-bit iv, illegal tag length 129-bits decrypt: NotSupportedError
+AES-GCM 256-bit key, 96-bit iv, illegal tag length 24-bits encrypt: pass
+AES-GCM 256-bit key, 96-bit iv, illegal tag length 24-bits decrypt: pass
+AES-GCM 256-bit key, 96-bit iv, illegal tag length 48-bits encrypt: pass
+AES-GCM 256-bit key, 96-bit iv, illegal tag length 48-bits decrypt: pass
+AES-GCM 256-bit key, 96-bit iv, illegal tag length 72-bits encrypt: pass
+AES-GCM 256-bit key, 96-bit iv, illegal tag length 72-bits decrypt: pass
+AES-GCM 256-bit key, 96-bit iv, illegal tag length 95-bits encrypt: pass
+AES-GCM 256-bit key, 96-bit iv, illegal tag length 95-bits decrypt: pass
+AES-GCM 256-bit key, 96-bit iv, illegal tag length 129-bits encrypt: pass
+AES-GCM 256-bit key, 96-bit iv, illegal tag length 129-bits decrypt: pass
+HMAC with SHA-1 signature: pass
+HMAC with SHA-1 verification: pass
+HMAC with SHA-1 verification with altered signature: pass
+HMAC with SHA-1 verification with altered data: pass
+HMAC with SHA-1 verification failure due to short signature: pass
+HMAC with SHA-1 verification without verify usage: pass
+HMAC with SHA-256 signature: pass
+HMAC with SHA-256 verification: pass
+HMAC with SHA-256 verification with altered signature: pass
+HMAC with SHA-256 verification with altered data: pass
+HMAC with SHA-256 verification failure due to short signature: pass
+HMAC with SHA-256 verification without verify usage: pass
+HMAC with SHA-384 signature: pass
+HMAC with SHA-384 verification: pass
+HMAC with SHA-384 verification with altered signature: pass
+HMAC with SHA-384 verification with altered data: pass
+HMAC with SHA-384 verification failure due to short signature: pass
+HMAC with SHA-384 verification without verify usage: pass
+HMAC with SHA-512 signature: pass
+HMAC with SHA-512 verification: pass
+HMAC with SHA-512 verification with altered signature: pass
+HMAC with SHA-512 verification with altered data: pass
+HMAC with SHA-512 verification failure due to short signature: pass
+HMAC with SHA-512 verification without verify usage: pass
+ECDSA P-256 with SHA-1 verification: NotSupportedError
+ECDSA P-256 with SHA-1 verification with altered signature: NotSupportedError
+ECDSA P-256 with SHA-1 verification with altered data: NotSupportedError
+ECDSA P-256 with SHA-1 verification failure due to shortened signature: NotSupportedError
+ECDSA P-256 with SHA-1 verifying without verify usage: pass
+ECDSA P-256 with SHA-1 verifying with the private key: pass
+ECDSA P-256 with SHA-1 round trip: NotSupportedError
+ECDSA P-256 with SHA-256 verification: pass
+ECDSA P-256 with SHA-256 verification with altered signature: pass
+ECDSA P-256 with SHA-256 verification with altered data: pass
+ECDSA P-256 with SHA-256 verification failure due to shortened signature: pass
+ECDSA P-256 with SHA-256 verifying without verify usage: pass
+ECDSA P-256 with SHA-256 verifying with the private key: pass
+ECDSA P-256 with SHA-256 round trip: pass
+ECDSA P-256 with SHA-384 verification: NotSupportedError
+ECDSA P-256 with SHA-384 verification with altered signature: NotSupportedError
+ECDSA P-256 with SHA-384 verification with altered data: NotSupportedError
+ECDSA P-256 with SHA-384 verification failure due to shortened signature: NotSupportedError
+ECDSA P-256 with SHA-384 verifying without verify usage: pass
+ECDSA P-256 with SHA-384 verifying with the private key: pass
+ECDSA P-256 with SHA-384 round trip: NotSupportedError
+ECDSA P-256 with SHA-512 verification: NotSupportedError
+ECDSA P-256 with SHA-512 verification with altered signature: NotSupportedError
+ECDSA P-256 with SHA-512 verification with altered data: NotSupportedError
+ECDSA P-256 with SHA-512 verification failure due to shortened signature: NotSupportedError
+ECDSA P-256 with SHA-512 verifying without verify usage: pass
+ECDSA P-256 with SHA-512 verifying with the private key: pass
+ECDSA P-256 with SHA-512 round trip: NotSupportedError
+ECDSA P-384 with SHA-1 verification: NotSupportedError
+ECDSA P-384 with SHA-1 verification with altered signature: NotSupportedError
+ECDSA P-384 with SHA-1 verification with altered data: NotSupportedError
+ECDSA P-384 with SHA-1 verification failure due to shortened signature: NotSupportedError
+ECDSA P-384 with SHA-1 verifying without verify usage: pass
+ECDSA P-384 with SHA-1 verifying with the private key: pass
+ECDSA P-384 with SHA-1 round trip: NotSupportedError
+ECDSA P-384 with SHA-256 verification: NotSupportedError
+ECDSA P-384 with SHA-256 verification with altered signature: NotSupportedError
+ECDSA P-384 with SHA-256 verification with altered data: NotSupportedError
+ECDSA P-384 with SHA-256 verification failure due to shortened signature: NotSupportedError
+ECDSA P-384 with SHA-256 verifying without verify usage: pass
+ECDSA P-384 with SHA-256 verifying with the private key: pass
+ECDSA P-384 with SHA-256 round trip: NotSupportedError
+ECDSA P-384 with SHA-384 verification: pass
+ECDSA P-384 with SHA-384 verification with altered signature: pass
+ECDSA P-384 with SHA-384 verification with altered data: pass
+ECDSA P-384 with SHA-384 verification failure due to shortened signature: pass
+ECDSA P-384 with SHA-384 verifying without verify usage: pass
+ECDSA P-384 with SHA-384 verifying with the private key: pass
+ECDSA P-384 with SHA-384 round trip: pass
+ECDSA P-384 with SHA-512 verification: NotSupportedError
+ECDSA P-384 with SHA-512 verification with altered signature: NotSupportedError
+ECDSA P-384 with SHA-512 verification with altered data: NotSupportedError
+ECDSA P-384 with SHA-512 verification failure due to shortened signature: NotSupportedError
+ECDSA P-384 with SHA-512 verifying without verify usage: pass
+ECDSA P-384 with SHA-512 verifying with the private key: pass
+ECDSA P-384 with SHA-512 round trip: NotSupportedError
+ECDSA P-521 with SHA-1 verification: NotSupportedError
+ECDSA P-521 with SHA-1 verification with altered signature: NotSupportedError
+ECDSA P-521 with SHA-1 verification with altered data: NotSupportedError
+ECDSA P-521 with SHA-1 verification failure due to shortened signature: NotSupportedError
+ECDSA P-521 with SHA-1 verifying without verify usage: NotSupportedError
+ECDSA P-521 with SHA-1 verifying with the private key: NotSupportedError
+ECDSA P-521 with SHA-1 round trip: NotSupportedError
+ECDSA P-521 with SHA-256 verification: NotSupportedError
+ECDSA P-521 with SHA-256 verification with altered signature: NotSupportedError
+ECDSA P-521 with SHA-256 verification with altered data: NotSupportedError
+ECDSA P-521 with SHA-256 verification failure due to shortened signature: NotSupportedError
+ECDSA P-521 with SHA-256 verifying without verify usage: NotSupportedError
+ECDSA P-521 with SHA-256 verifying with the private key: NotSupportedError
+ECDSA P-521 with SHA-256 round trip: NotSupportedError
+ECDSA P-521 with SHA-384 verification: NotSupportedError
+ECDSA P-521 with SHA-384 verification with altered signature: NotSupportedError
+ECDSA P-521 with SHA-384 verification with altered data: NotSupportedError
+ECDSA P-521 with SHA-384 verification failure due to shortened signature: NotSupportedError
+ECDSA P-521 with SHA-384 verifying without verify usage: NotSupportedError
+ECDSA P-521 with SHA-384 verifying with the private key: NotSupportedError
+ECDSA P-521 with SHA-384 round trip: NotSupportedError
+ECDSA P-521 with SHA-512 verification: NotSupportedError
+ECDSA P-521 with SHA-512 verification with altered signature: NotSupportedError
+ECDSA P-521 with SHA-512 verification with altered data: NotSupportedError
+ECDSA P-521 with SHA-512 verification failure due to shortened signature: NotSupportedError
+ECDSA P-521 with SHA-512 verifying without verify usage: NotSupportedError
+ECDSA P-521 with SHA-512 verifying with the private key: NotSupportedError
+ECDSA P-521 with SHA-512 round trip: NotSupportedError
+ECDSA P-256 with SHA-1 - The signature was truncated by 1 byte: NotSupportedError
+ECDSA P-256 with SHA-1 - The signature was made using SHA-1, however verification is being done using SHA-256: pass
+ECDSA P-256 with SHA-1 - The signature was made using SHA-1, however verification is being done using SHA-384: NotSupportedError
+ECDSA P-256 with SHA-1 - The signature was made using SHA-1, however verification is being done using SHA-512: NotSupportedError
+ECDSA P-256 with SHA-1 - Signature has excess padding: NotSupportedError
+ECDSA P-256 with SHA-1 - The signature is empty: NotSupportedError
+ECDSA P-256 with SHA-1 - The signature is all zeroes: NotSupportedError
+ECDSA P-256 with SHA-256 - The signature was truncated by 1 byte: pass
+ECDSA P-256 with SHA-256 - The signature was made using SHA-256, however verification is being done using SHA-1: NotSupportedError
+ECDSA P-256 with SHA-256 - The signature was made using SHA-256, however verification is being done using SHA-384: NotSupportedError
+ECDSA P-256 with SHA-256 - The signature was made using SHA-256, however verification is being done using SHA-512: NotSupportedError
+ECDSA P-256 with SHA-256 - Signature has excess padding: pass
+ECDSA P-256 with SHA-256 - The signature is empty: pass
+ECDSA P-256 with SHA-256 - The signature is all zeroes: pass
+ECDSA P-256 with SHA-384 - The signature was truncated by 1 byte: NotSupportedError
+ECDSA P-256 with SHA-384 - The signature was made using SHA-384, however verification is being done using SHA-1: NotSupportedError
+ECDSA P-256 with SHA-384 - The signature was made using SHA-384, however verification is being done using SHA-256: pass
+ECDSA P-256 with SHA-384 - The signature was made using SHA-384, however verification is being done using SHA-512: NotSupportedError
+ECDSA P-256 with SHA-384 - Signature has excess padding: NotSupportedError
+ECDSA P-256 with SHA-384 - The signature is empty: NotSupportedError
+ECDSA P-256 with SHA-384 - The signature is all zeroes: NotSupportedError
+ECDSA P-256 with SHA-512 - The signature was truncated by 1 byte: NotSupportedError
+ECDSA P-256 with SHA-512 - The signature was made using SHA-512, however verification is being done using SHA-1: NotSupportedError
+ECDSA P-256 with SHA-512 - The signature was made using SHA-512, however verification is being done using SHA-256: pass
+ECDSA P-256 with SHA-512 - The signature was made using SHA-512, however verification is being done using SHA-384: NotSupportedError
+ECDSA P-256 with SHA-512 - Signature has excess padding: NotSupportedError
+ECDSA P-256 with SHA-512 - The signature is empty: NotSupportedError
+ECDSA P-256 with SHA-512 - The signature is all zeroes: NotSupportedError
+ECDSA P-384 with SHA-1 - The signature was truncated by 1 byte: NotSupportedError
+ECDSA P-384 with SHA-1 - The signature was made using SHA-1, however verification is being done using SHA-256: NotSupportedError
+ECDSA P-384 with SHA-1 - The signature was made using SHA-1, however verification is being done using SHA-384: pass
+ECDSA P-384 with SHA-1 - The signature was made using SHA-1, however verification is being done using SHA-512: NotSupportedError
+ECDSA P-384 with SHA-1 - Signature has excess padding: NotSupportedError
+ECDSA P-384 with SHA-1 - The signature is empty: NotSupportedError
+ECDSA P-384 with SHA-1 - The signature is all zeroes: NotSupportedError
+ECDSA P-384 with SHA-256 - The signature was truncated by 1 byte: NotSupportedError
+ECDSA P-384 with SHA-256 - The signature was made using SHA-256, however verification is being done using SHA-1: NotSupportedError
+ECDSA P-384 with SHA-256 - The signature was made using SHA-256, however verification is being done using SHA-384: pass
+ECDSA P-384 with SHA-256 - The signature was made using SHA-256, however verification is being done using SHA-512: NotSupportedError
+ECDSA P-384 with SHA-256 - Signature has excess padding: NotSupportedError
+ECDSA P-384 with SHA-256 - The signature is empty: NotSupportedError
+ECDSA P-384 with SHA-256 - The signature is all zeroes: NotSupportedError
+ECDSA P-384 with SHA-384 - The signature was truncated by 1 byte: pass
+ECDSA P-384 with SHA-384 - The signature was made using SHA-384, however verification is being done using SHA-1: NotSupportedError
+ECDSA P-384 with SHA-384 - The signature was made using SHA-384, however verification is being done using SHA-256: NotSupportedError
+ECDSA P-384 with SHA-384 - The signature was made using SHA-384, however verification is being done using SHA-512: NotSupportedError
+ECDSA P-384 with SHA-384 - Signature has excess padding: pass
+ECDSA P-384 with SHA-384 - The signature is empty: pass
+ECDSA P-384 with SHA-384 - The signature is all zeroes: pass
+ECDSA P-384 with SHA-512 - The signature was truncated by 1 byte: NotSupportedError
+ECDSA P-384 with SHA-512 - The signature was made using SHA-512, however verification is being done using SHA-1: NotSupportedError
+ECDSA P-384 with SHA-512 - The signature was made using SHA-512, however verification is being done using SHA-256: NotSupportedError
+ECDSA P-384 with SHA-512 - The signature was made using SHA-512, however verification is being done using SHA-384: pass
+ECDSA P-384 with SHA-512 - Signature has excess padding: NotSupportedError
+ECDSA P-384 with SHA-512 - The signature is empty: NotSupportedError
+ECDSA P-384 with SHA-512 - The signature is all zeroes: NotSupportedError
+ECDSA P-521 with SHA-1 - The signature was truncated by 1 byte: NotSupportedError
+ECDSA P-521 with SHA-1 - The signature was made using SHA-1, however verification is being done using SHA-256: NotSupportedError
+ECDSA P-521 with SHA-1 - The signature was made using SHA-1, however verification is being done using SHA-384: NotSupportedError
+ECDSA P-521 with SHA-1 - The signature was made using SHA-1, however verification is being done using SHA-512: NotSupportedError
+ECDSA P-521 with SHA-1 - Signature has excess padding: NotSupportedError
+ECDSA P-521 with SHA-1 - The signature is empty: NotSupportedError
+ECDSA P-521 with SHA-1 - The signature is all zeroes: NotSupportedError
+ECDSA P-521 with SHA-256 - The signature was truncated by 1 byte: NotSupportedError
+ECDSA P-521 with SHA-256 - The signature was made using SHA-256, however verification is being done using SHA-1: NotSupportedError
+ECDSA P-521 with SHA-256 - The signature was made using SHA-256, however verification is being done using SHA-384: NotSupportedError
+ECDSA P-521 with SHA-256 - The signature was made using SHA-256, however verification is being done using SHA-512: NotSupportedError
+ECDSA P-521 with SHA-256 - Signature has excess padding: NotSupportedError
+ECDSA P-521 with SHA-256 - The signature is empty: NotSupportedError
+ECDSA P-521 with SHA-256 - The signature is all zeroes: NotSupportedError
+ECDSA P-521 with SHA-384 - The signature was truncated by 1 byte: NotSupportedError
+ECDSA P-521 with SHA-384 - The signature was made using SHA-384, however verification is being done using SHA-1: NotSupportedError
+ECDSA P-521 with SHA-384 - The signature was made using SHA-384, however verification is being done using SHA-256: NotSupportedError
+ECDSA P-521 with SHA-384 - The signature was made using SHA-384, however verification is being done using SHA-512: NotSupportedError
+ECDSA P-521 with SHA-384 - Signature has excess padding: NotSupportedError
+ECDSA P-521 with SHA-384 - The signature is empty: NotSupportedError
+ECDSA P-521 with SHA-384 - The signature is all zeroes: NotSupportedError
+ECDSA P-521 with SHA-512 - The signature was truncated by 1 byte: NotSupportedError
+ECDSA P-521 with SHA-512 - The signature was made using SHA-512, however verification is being done using SHA-1: NotSupportedError
+ECDSA P-521 with SHA-512 - The signature was made using SHA-512, however verification is being done using SHA-256: NotSupportedError
+ECDSA P-521 with SHA-512 - The signature was made using SHA-512, however verification is being done using SHA-384: NotSupportedError
+ECDSA P-521 with SHA-512 - Signature has excess padding: NotSupportedError
+ECDSA P-521 with SHA-512 - The signature is empty: NotSupportedError
+ECDSA P-521 with SHA-512 - The signature is all zeroes: NotSupportedError
+RSASSA-PKCS1-v1_5 with SHA-1 verification: NotSupportedError
+RSASSA-PKCS1-v1_5 with SHA-1 verification with altered signature: NotSupportedError
+RSASSA-PKCS1-v1_5 with SHA-1 verification with altered data: NotSupportedError
+RSASSA-PKCS1-v1_5 with SHA-1 verification failure due to shortened signature: NotSupportedError
+RSASSA-PKCS1-v1_5 with SHA-1 verifying without verify usage: NotSupportedError
+RSASSA-PKCS1-v1_5 with SHA-1 verifying with the private key: NotSupportedError
+RSASSA-PKCS1-v1_5 with SHA-1 round trip: NotSupportedError
+RSASSA-PKCS1-v1_5 with SHA-1 signature: NotSupportedError
+RSASSA-PKCS1-v1_5 with SHA-256 verification: pass
+RSASSA-PKCS1-v1_5 with SHA-256 verification with altered signature: pass
+RSASSA-PKCS1-v1_5 with SHA-256 verification with altered data: pass
+RSASSA-PKCS1-v1_5 with SHA-256 verification failure due to shortened signature: pass
+RSASSA-PKCS1-v1_5 with SHA-256 verifying without verify usage: pass
+RSASSA-PKCS1-v1_5 with SHA-256 verifying with the private key: pass
+RSASSA-PKCS1-v1_5 with SHA-256 round trip: pass
+RSASSA-PKCS1-v1_5 with SHA-256 signature: pass
+RSASSA-PKCS1-v1_5 with SHA-384 verification: pass
+RSASSA-PKCS1-v1_5 with SHA-384 verification with altered signature: pass
+RSASSA-PKCS1-v1_5 with SHA-384 verification with altered data: pass
+RSASSA-PKCS1-v1_5 with SHA-384 verification failure due to shortened signature: pass
+RSASSA-PKCS1-v1_5 with SHA-384 verifying without verify usage: pass
+RSASSA-PKCS1-v1_5 with SHA-384 verifying with the private key: pass
+RSASSA-PKCS1-v1_5 with SHA-384 round trip: pass
+RSASSA-PKCS1-v1_5 with SHA-384 signature: pass
+RSASSA-PKCS1-v1_5 with SHA-512 verification: pass
+RSASSA-PKCS1-v1_5 with SHA-512 verification with altered signature: pass
+RSASSA-PKCS1-v1_5 with SHA-512 verification with altered data: pass
+RSASSA-PKCS1-v1_5 with SHA-512 verification failure due to shortened signature: pass
+RSASSA-PKCS1-v1_5 with SHA-512 verifying without verify usage: pass
+RSASSA-PKCS1-v1_5 with SHA-512 verifying with the private key: pass
+RSASSA-PKCS1-v1_5 with SHA-512 round trip: pass
+RSASSA-PKCS1-v1_5 with SHA-512 signature: pass
+RSA-PSS with SHA-1 and no salt verification: NotSupportedError
+RSA-PSS with SHA-1 and no salt verification with altered signature: NotSupportedError
+RSA-PSS with SHA-1 and no salt verification with altered data: NotSupportedError
+RSA-PSS with SHA-1 and no salt verification failure due to shortened signature: NotSupportedError
+RSA-PSS with SHA-1 and no salt verifying without verify usage: NotSupportedError
+RSA-PSS with SHA-1 and no salt verifying with the private key: NotSupportedError
+RSA-PSS with SHA-1 and no salt round trip: NotSupportedError
+RSA-PSS with SHA-256 and no salt verification: NotSupportedError
+RSA-PSS with SHA-256 and no salt verification with altered signature: NotSupportedError
+RSA-PSS with SHA-256 and no salt verification with altered data: NotSupportedError
+RSA-PSS with SHA-256 and no salt verification failure due to shortened signature: NotSupportedError
+RSA-PSS with SHA-256 and no salt verifying without verify usage: pass
+RSA-PSS with SHA-256 and no salt verifying with the private key: pass
+RSA-PSS with SHA-256 and no salt round trip: NotSupportedError
+RSA-PSS with SHA-384 and no salt verification: NotSupportedError
+RSA-PSS with SHA-384 and no salt verification with altered signature: NotSupportedError
+RSA-PSS with SHA-384 and no salt verification with altered data: NotSupportedError
+RSA-PSS with SHA-384 and no salt verification failure due to shortened signature: NotSupportedError
+RSA-PSS with SHA-384 and no salt verifying without verify usage: pass
+RSA-PSS with SHA-384 and no salt verifying with the private key: pass
+RSA-PSS with SHA-384 and no salt round trip: NotSupportedError
+RSA-PSS with SHA-512 and no salt verification: NotSupportedError
+RSA-PSS with SHA-512 and no salt verification with altered signature: NotSupportedError
+RSA-PSS with SHA-512 and no salt verification with altered data: NotSupportedError
+RSA-PSS with SHA-512 and no salt verification failure due to shortened signature: NotSupportedError
+RSA-PSS with SHA-512 and no salt verifying without verify usage: pass
+RSA-PSS with SHA-512 and no salt verifying with the private key: pass
+RSA-PSS with SHA-512 and no salt round trip: NotSupportedError
+RSA-PSS with SHA-1, salted verification: NotSupportedError
+RSA-PSS with SHA-1, salted verification with altered signature: NotSupportedError
+RSA-PSS with SHA-1, salted verification with altered data: NotSupportedError
+RSA-PSS with SHA-1, salted verification failure due to shortened signature: NotSupportedError
+RSA-PSS with SHA-1, salted verifying without verify usage: NotSupportedError
+RSA-PSS with SHA-1, salted verifying with the private key: NotSupportedError
+RSA-PSS with SHA-1, salted round trip: NotSupportedError
+RSA-PSS with SHA-256, salted verification: pass
+RSA-PSS with SHA-256, salted verification with altered signature: pass
+RSA-PSS with SHA-256, salted verification with altered data: pass
+RSA-PSS with SHA-256, salted verification failure due to shortened signature: pass
+RSA-PSS with SHA-256, salted verifying without verify usage: pass
+RSA-PSS with SHA-256, salted verifying with the private key: pass
+RSA-PSS with SHA-256, salted round trip: pass
+RSA-PSS with SHA-384, salted verification: pass
+RSA-PSS with SHA-384, salted verification with altered signature: pass
+RSA-PSS with SHA-384, salted verification with altered data: pass
+RSA-PSS with SHA-384, salted verification failure due to shortened signature: pass
+RSA-PSS with SHA-384, salted verifying without verify usage: pass
+RSA-PSS with SHA-384, salted verifying with the private key: pass
+RSA-PSS with SHA-384, salted round trip: pass
+RSA-PSS with SHA-512, salted verification: pass
+RSA-PSS with SHA-512, salted verification with altered signature: pass
+RSA-PSS with SHA-512, salted verification with altered data: pass
+RSA-PSS with SHA-512, salted verification failure due to shortened signature: pass
+RSA-PSS with SHA-512, salted verifying without verify usage: pass
+RSA-PSS with SHA-512, salted verifying with the private key: pass
+RSA-PSS with SHA-512, salted round trip: pass
+EdDSA Ed25519 verification: pass
+EdDSA Ed25519 verification with altered signature: pass
+EdDSA Ed25519 verification with altered data: pass
+EdDSA Ed25519 verification failure due to shortened signature: pass
+EdDSA Ed25519 verifying without verify usage: pass
+EdDSA Ed25519 verifying with the private key: pass
+EdDSA Ed25519 round trip: pass
+EdDSA Ed25519 signature: pass
+Ed25519 small-order key, test 0: pass
+Ed25519 small-order key, test 1: pass
+Ed25519 small-order key, test 2: pass
+Ed25519 small-order key, test 3: pass
+Ed25519 small-order key, test 4: pass
+Ed25519 small-order key, test 5: pass
+Ed25519 small-order key, test 6: pass
+Ed25519 small-order key, test 7: pass
+Ed25519 small-order key, test 8: pass
+Ed25519 small-order key, test 9: pass
+Ed25519 small-order key, test 10: pass
+Ed25519 small-order key, test 11: pass
+Ed25519 small-order key, test 12: pass
+Ed25519 small-order key, test 13: pass
+HKDF short secret, normal salt, SHA-384, normal: pass
+HKDF short secret, normal salt, SHA-384, normal with 0 length: pass
+HKDF short secret, normal salt, SHA-384, normal with non-multiple of 8 length: pass
+HKDF short secret, normal salt, SHA-384, normal with bad hash name: pass
+HKDF short secret, normal salt, SHA-384, normal with missing deriveBits usage: pass
+HKDF short secret, normal salt, SHA-384, empty: pass
+HKDF short secret, normal salt, SHA-512, normal: pass
+HKDF short secret, normal salt, SHA-512, normal with 0 length: pass
+HKDF short secret, normal salt, SHA-512, normal with non-multiple of 8 length: pass
+HKDF short secret, normal salt, SHA-512, normal with bad hash name: pass
+HKDF short secret, normal salt, SHA-512, normal with missing deriveBits usage: pass
+HKDF short secret, normal salt, SHA-512, empty: pass
+HKDF short secret, normal salt, SHA-1, normal: pass
+HKDF short secret, normal salt, SHA-1, normal with 0 length: pass
+HKDF short secret, normal salt, SHA-1, normal with non-multiple of 8 length: pass
+HKDF short secret, normal salt, SHA-1, normal with bad hash name: pass
+HKDF short secret, normal salt, SHA-1, normal with missing deriveBits usage: pass
+HKDF short secret, normal salt, SHA-1, empty: pass
+HKDF short secret, normal salt, SHA-256, normal: pass
+HKDF short secret, normal salt, SHA-256, normal with 0 length: pass
+HKDF short secret, normal salt, SHA-256, normal with non-multiple of 8 length: pass
+HKDF short secret, normal salt, SHA-256, normal with bad hash name: pass
+HKDF short secret, normal salt, SHA-256, normal with missing deriveBits usage: pass
+HKDF short secret, normal salt, SHA-256, empty: pass
+HKDF short secret, empty salt, SHA-384, normal: pass
+HKDF short secret, empty salt, SHA-384, normal with 0 length: pass
+HKDF short secret, empty salt, SHA-384, normal with non-multiple of 8 length: pass
+HKDF short secret, empty salt, SHA-384, normal with bad hash name: pass
+HKDF short secret, empty salt, SHA-384, normal with missing deriveBits usage: pass
+HKDF short secret, empty salt, SHA-384, empty: pass
+HKDF short secret, empty salt, SHA-512, normal: pass
+HKDF short secret, empty salt, SHA-512, normal with 0 length: pass
+HKDF short secret, empty salt, SHA-512, normal with non-multiple of 8 length: pass
+HKDF short secret, empty salt, SHA-512, normal with bad hash name: pass
+HKDF short secret, empty salt, SHA-512, normal with missing deriveBits usage: pass
+HKDF short secret, empty salt, SHA-512, empty: pass
+HKDF short secret, empty salt, SHA-1, normal: pass
+HKDF short secret, empty salt, SHA-1, normal with 0 length: pass
+HKDF short secret, empty salt, SHA-1, normal with non-multiple of 8 length: pass
+HKDF short secret, empty salt, SHA-1, normal with bad hash name: pass
+HKDF short secret, empty salt, SHA-1, normal with missing deriveBits usage: pass
+HKDF short secret, empty salt, SHA-1, empty: pass
+HKDF short secret, empty salt, SHA-256, normal: pass
+HKDF short secret, empty salt, SHA-256, normal with 0 length: pass
+HKDF short secret, empty salt, SHA-256, normal with non-multiple of 8 length: pass
+HKDF short secret, empty salt, SHA-256, normal with bad hash name: pass
+HKDF short secret, empty salt, SHA-256, normal with missing deriveBits usage: pass
+HKDF short secret, empty salt, SHA-256, empty: pass
+HKDF long secret, normal salt, SHA-384, normal: pass
+HKDF long secret, normal salt, SHA-384, normal with 0 length: pass
+HKDF long secret, normal salt, SHA-384, normal with non-multiple of 8 length: pass
+HKDF long secret, normal salt, SHA-384, normal with bad hash name: pass
+HKDF long secret, normal salt, SHA-384, normal with missing deriveBits usage: pass
+HKDF long secret, normal salt, SHA-384, empty: pass
+HKDF long secret, normal salt, SHA-512, normal: pass
+HKDF long secret, normal salt, SHA-512, normal with 0 length: pass
+HKDF long secret, normal salt, SHA-512, normal with non-multiple of 8 length: pass
+HKDF long secret, normal salt, SHA-512, normal with bad hash name: pass
+HKDF long secret, normal salt, SHA-512, normal with missing deriveBits usage: pass
+HKDF long secret, normal salt, SHA-512, empty: pass
+HKDF long secret, normal salt, SHA-1, normal: pass
+HKDF long secret, normal salt, SHA-1, normal with 0 length: pass
+HKDF long secret, normal salt, SHA-1, normal with non-multiple of 8 length: pass
+HKDF long secret, normal salt, SHA-1, normal with bad hash name: pass
+HKDF long secret, normal salt, SHA-1, normal with missing deriveBits usage: pass
+HKDF long secret, normal salt, SHA-1, empty: pass
+HKDF long secret, normal salt, SHA-256, normal: pass
+HKDF long secret, normal salt, SHA-256, normal with 0 length: pass
+HKDF long secret, normal salt, SHA-256, normal with non-multiple of 8 length: pass
+HKDF long secret, normal salt, SHA-256, normal with bad hash name: pass
+HKDF long secret, normal salt, SHA-256, normal with missing deriveBits usage: pass
+HKDF long secret, normal salt, SHA-256, empty: pass
+HKDF long secret, empty salt, SHA-384, normal: pass
+HKDF long secret, empty salt, SHA-384, normal with 0 length: pass
+HKDF long secret, empty salt, SHA-384, normal with non-multiple of 8 length: pass
+HKDF long secret, empty salt, SHA-384, normal with bad hash name: pass
+HKDF long secret, empty salt, SHA-384, normal with missing deriveBits usage: pass
+HKDF long secret, empty salt, SHA-384, empty: pass
+HKDF long secret, empty salt, SHA-512, normal: pass
+HKDF long secret, empty salt, SHA-512, normal with 0 length: pass
+HKDF long secret, empty salt, SHA-512, normal with non-multiple of 8 length: pass
+HKDF long secret, empty salt, SHA-512, normal with bad hash name: pass
+HKDF long secret, empty salt, SHA-512, normal with missing deriveBits usage: pass
+HKDF long secret, empty salt, SHA-512, empty: pass
+HKDF long secret, empty salt, SHA-1, normal: pass
+HKDF long secret, empty salt, SHA-1, normal with 0 length: pass
+HKDF long secret, empty salt, SHA-1, normal with non-multiple of 8 length: pass
+HKDF long secret, empty salt, SHA-1, normal with bad hash name: pass
+HKDF long secret, empty salt, SHA-1, normal with missing deriveBits usage: pass
+HKDF long secret, empty salt, SHA-1, empty: pass
+HKDF long secret, empty salt, SHA-256, normal: pass
+HKDF long secret, empty salt, SHA-256, normal with 0 length: pass
+HKDF long secret, empty salt, SHA-256, normal with non-multiple of 8 length: pass
+HKDF long secret, empty salt, SHA-256, normal with bad hash name: pass
+HKDF long secret, empty salt, SHA-256, normal with missing deriveBits usage: pass
+HKDF long secret, empty salt, SHA-256, empty: pass
+HKDF empty secret, normal salt, SHA-384, normal: pass
+HKDF empty secret, normal salt, SHA-384, normal with 0 length: pass
+HKDF empty secret, normal salt, SHA-384, normal with non-multiple of 8 length: pass
+HKDF empty secret, normal salt, SHA-384, normal with bad hash name: pass
+HKDF empty secret, normal salt, SHA-384, normal with missing deriveBits usage: pass
+HKDF empty secret, normal salt, SHA-384, empty: pass
+HKDF empty secret, normal salt, SHA-512, normal: pass
+HKDF empty secret, normal salt, SHA-512, normal with 0 length: pass
+HKDF empty secret, normal salt, SHA-512, normal with non-multiple of 8 length: pass
+HKDF empty secret, normal salt, SHA-512, normal with bad hash name: pass
+HKDF empty secret, normal salt, SHA-512, normal with missing deriveBits usage: pass
+HKDF empty secret, normal salt, SHA-512, empty: pass
+HKDF empty secret, normal salt, SHA-1, normal: pass
+HKDF empty secret, normal salt, SHA-1, normal with 0 length: pass
+HKDF empty secret, normal salt, SHA-1, normal with non-multiple of 8 length: pass
+HKDF empty secret, normal salt, SHA-1, normal with bad hash name: pass
+HKDF empty secret, normal salt, SHA-1, normal with missing deriveBits usage: pass
+HKDF empty secret, normal salt, SHA-1, empty: pass
+HKDF empty secret, normal salt, SHA-256, normal: pass
+HKDF empty secret, normal salt, SHA-256, normal with 0 length: pass
+HKDF empty secret, normal salt, SHA-256, normal with non-multiple of 8 length: pass
+HKDF empty secret, normal salt, SHA-256, normal with bad hash name: pass
+HKDF empty secret, normal salt, SHA-256, normal with missing deriveBits usage: pass
+HKDF empty secret, normal salt, SHA-256, empty: pass
+HKDF empty secret, empty salt, SHA-384, normal: pass
+HKDF empty secret, empty salt, SHA-384, normal with 0 length: pass
+HKDF empty secret, empty salt, SHA-384, normal with non-multiple of 8 length: pass
+HKDF empty secret, empty salt, SHA-384, normal with bad hash name: pass
+HKDF empty secret, empty salt, SHA-384, normal with missing deriveBits usage: pass
+HKDF empty secret, empty salt, SHA-384, empty: pass
+HKDF empty secret, empty salt, SHA-512, normal: pass
+HKDF empty secret, empty salt, SHA-512, normal with 0 length: pass
+HKDF empty secret, empty salt, SHA-512, normal with non-multiple of 8 length: pass
+HKDF empty secret, empty salt, SHA-512, normal with bad hash name: pass
+HKDF empty secret, empty salt, SHA-512, normal with missing deriveBits usage: pass
+HKDF empty secret, empty salt, SHA-512, empty: pass
+HKDF empty secret, empty salt, SHA-1, normal: pass
+HKDF empty secret, empty salt, SHA-1, normal with 0 length: pass
+HKDF empty secret, empty salt, SHA-1, normal with non-multiple of 8 length: pass
+HKDF empty secret, empty salt, SHA-1, normal with bad hash name: pass
+HKDF empty secret, empty salt, SHA-1, normal with missing deriveBits usage: pass
+HKDF empty secret, empty salt, SHA-1, empty: pass
+HKDF empty secret, empty salt, SHA-256, normal: pass
+HKDF empty secret, empty salt, SHA-256, normal with 0 length: pass
+HKDF empty secret, empty salt, SHA-256, normal with non-multiple of 8 length: pass
+HKDF empty secret, empty salt, SHA-256, normal with bad hash name: pass
+HKDF empty secret, empty salt, SHA-256, normal with missing deriveBits usage: pass
+HKDF empty secret, empty salt, SHA-256, empty: pass
+PBKDF2 short secret, short salt, SHA-384, 1: pass
+PBKDF2 short secret, short salt, SHA-384, 1000: pass
+PBKDF2 short secret, short salt, SHA-384, 1000 with 0 length: pass
+PBKDF2 short secret, short salt, SHA-384, 1000 with non-multiple of 8 length: pass
+PBKDF2 short secret, short salt, SHA-384, 1000 with bad hash name: pass
+PBKDF2 short secret, short salt, SHA-384, 1000 with missing deriveBits usage: pass
+PBKDF2 short secret, short salt, SHA-384, 1000 with 0 iterations: pass
+PBKDF2 short secret, short salt, SHA-384, 100000: pass
+PBKDF2 short secret, short salt, SHA-512, 1: pass
+PBKDF2 short secret, short salt, SHA-512, 1000: pass
+PBKDF2 short secret, short salt, SHA-512, 1000 with 0 length: pass
+PBKDF2 short secret, short salt, SHA-512, 1000 with non-multiple of 8 length: pass
+PBKDF2 short secret, short salt, SHA-512, 1000 with bad hash name: pass
+PBKDF2 short secret, short salt, SHA-512, 1000 with missing deriveBits usage: pass
+PBKDF2 short secret, short salt, SHA-512, 1000 with 0 iterations: pass
+PBKDF2 short secret, short salt, SHA-512, 100000: pass
+PBKDF2 short secret, short salt, SHA-1, 1: pass
+PBKDF2 short secret, short salt, SHA-1, 1000: pass
+PBKDF2 short secret, short salt, SHA-1, 1000 with 0 length: pass
+PBKDF2 short secret, short salt, SHA-1, 1000 with non-multiple of 8 length: pass
+PBKDF2 short secret, short salt, SHA-1, 1000 with bad hash name: pass
+PBKDF2 short secret, short salt, SHA-1, 1000 with missing deriveBits usage: pass
+PBKDF2 short secret, short salt, SHA-1, 1000 with 0 iterations: pass
+PBKDF2 short secret, short salt, SHA-1, 100000: pass
+PBKDF2 short secret, short salt, SHA-256, 1: pass
+PBKDF2 short secret, short salt, SHA-256, 1000: pass
+PBKDF2 short secret, short salt, SHA-256, 1000 with 0 length: pass
+PBKDF2 short secret, short salt, SHA-256, 1000 with non-multiple of 8 length: pass
+PBKDF2 short secret, short salt, SHA-256, 1000 with bad hash name: pass
+PBKDF2 short secret, short salt, SHA-256, 1000 with missing deriveBits usage: pass
+PBKDF2 short secret, short salt, SHA-256, 1000 with 0 iterations: pass
+PBKDF2 short secret, short salt, SHA-256, 100000: pass
+PBKDF2 short secret, long salt, SHA-384, 1: pass
+PBKDF2 short secret, long salt, SHA-384, 1000: pass
+PBKDF2 short secret, long salt, SHA-384, 1000 with 0 length: pass
+PBKDF2 short secret, long salt, SHA-384, 1000 with non-multiple of 8 length: pass
+PBKDF2 short secret, long salt, SHA-384, 1000 with bad hash name: pass
+PBKDF2 short secret, long salt, SHA-384, 1000 with missing deriveBits usage: pass
+PBKDF2 short secret, long salt, SHA-384, 1000 with 0 iterations: pass
+PBKDF2 short secret, long salt, SHA-384, 100000: pass
+PBKDF2 short secret, long salt, SHA-512, 1: pass
+PBKDF2 short secret, long salt, SHA-512, 1000: pass
+PBKDF2 short secret, long salt, SHA-512, 1000 with 0 length: pass
+PBKDF2 short secret, long salt, SHA-512, 1000 with non-multiple of 8 length: pass
+PBKDF2 short secret, long salt, SHA-512, 1000 with bad hash name: pass
+PBKDF2 short secret, long salt, SHA-512, 1000 with missing deriveBits usage: pass
+PBKDF2 short secret, long salt, SHA-512, 1000 with 0 iterations: pass
+PBKDF2 short secret, long salt, SHA-512, 100000: pass
+PBKDF2 short secret, long salt, SHA-1, 1: pass
+PBKDF2 short secret, long salt, SHA-1, 1000: pass
+PBKDF2 short secret, long salt, SHA-1, 1000 with 0 length: pass
+PBKDF2 short secret, long salt, SHA-1, 1000 with non-multiple of 8 length: pass
+PBKDF2 short secret, long salt, SHA-1, 1000 with bad hash name: pass
+PBKDF2 short secret, long salt, SHA-1, 1000 with missing deriveBits usage: pass
+PBKDF2 short secret, long salt, SHA-1, 1000 with 0 iterations: pass
+PBKDF2 short secret, long salt, SHA-1, 100000: pass
+PBKDF2 short secret, long salt, SHA-256, 1: pass
+PBKDF2 short secret, long salt, SHA-256, 1000: pass
+PBKDF2 short secret, long salt, SHA-256, 1000 with 0 length: pass
+PBKDF2 short secret, long salt, SHA-256, 1000 with non-multiple of 8 length: pass
+PBKDF2 short secret, long salt, SHA-256, 1000 with bad hash name: pass
+PBKDF2 short secret, long salt, SHA-256, 1000 with missing deriveBits usage: pass
+PBKDF2 short secret, long salt, SHA-256, 1000 with 0 iterations: pass
+PBKDF2 short secret, long salt, SHA-256, 100000: pass
+PBKDF2 short secret, empty salt, SHA-384, 1: pass
+PBKDF2 short secret, empty salt, SHA-384, 1000: pass
+PBKDF2 short secret, empty salt, SHA-384, 1000 with 0 length: pass
+PBKDF2 short secret, empty salt, SHA-384, 1000 with non-multiple of 8 length: pass
+PBKDF2 short secret, empty salt, SHA-384, 1000 with bad hash name: pass
+PBKDF2 short secret, empty salt, SHA-384, 1000 with missing deriveBits usage: pass
+PBKDF2 short secret, empty salt, SHA-384, 1000 with 0 iterations: pass
+PBKDF2 short secret, empty salt, SHA-384, 100000: pass
+PBKDF2 short secret, empty salt, SHA-512, 1: pass
+PBKDF2 short secret, empty salt, SHA-512, 1000: pass
+PBKDF2 short secret, empty salt, SHA-512, 1000 with 0 length: pass
+PBKDF2 short secret, empty salt, SHA-512, 1000 with non-multiple of 8 length: pass
+PBKDF2 short secret, empty salt, SHA-512, 1000 with bad hash name: pass
+PBKDF2 short secret, empty salt, SHA-512, 1000 with missing deriveBits usage: pass
+PBKDF2 short secret, empty salt, SHA-512, 1000 with 0 iterations: pass
+PBKDF2 short secret, empty salt, SHA-512, 100000: pass
+PBKDF2 short secret, empty salt, SHA-1, 1: pass
+PBKDF2 short secret, empty salt, SHA-1, 1000: pass
+PBKDF2 short secret, empty salt, SHA-1, 1000 with 0 length: pass
+PBKDF2 short secret, empty salt, SHA-1, 1000 with non-multiple of 8 length: pass
+PBKDF2 short secret, empty salt, SHA-1, 1000 with bad hash name: pass
+PBKDF2 short secret, empty salt, SHA-1, 1000 with missing deriveBits usage: pass
+PBKDF2 short secret, empty salt, SHA-1, 1000 with 0 iterations: pass
+PBKDF2 short secret, empty salt, SHA-1, 100000: pass
+PBKDF2 short secret, empty salt, SHA-256, 1: pass
+PBKDF2 short secret, empty salt, SHA-256, 1000: pass
+PBKDF2 short secret, empty salt, SHA-256, 1000 with 0 length: pass
+PBKDF2 short secret, empty salt, SHA-256, 1000 with non-multiple of 8 length: pass
+PBKDF2 short secret, empty salt, SHA-256, 1000 with bad hash name: pass
+PBKDF2 short secret, empty salt, SHA-256, 1000 with missing deriveBits usage: pass
+PBKDF2 short secret, empty salt, SHA-256, 1000 with 0 iterations: pass
+PBKDF2 short secret, empty salt, SHA-256, 100000: pass
+PBKDF2 long secret, short salt, SHA-384, 1: pass
+PBKDF2 long secret, short salt, SHA-384, 1000: pass
+PBKDF2 long secret, short salt, SHA-384, 1000 with 0 length: pass
+PBKDF2 long secret, short salt, SHA-384, 1000 with non-multiple of 8 length: pass
+PBKDF2 long secret, short salt, SHA-384, 1000 with bad hash name: pass
+PBKDF2 long secret, short salt, SHA-384, 1000 with missing deriveBits usage: pass
+PBKDF2 long secret, short salt, SHA-384, 1000 with 0 iterations: pass
+PBKDF2 long secret, short salt, SHA-384, 100000: pass
+PBKDF2 long secret, short salt, SHA-512, 1: pass
+PBKDF2 long secret, short salt, SHA-512, 1000: pass
+PBKDF2 long secret, short salt, SHA-512, 1000 with 0 length: pass
+PBKDF2 long secret, short salt, SHA-512, 1000 with non-multiple of 8 length: pass
+PBKDF2 long secret, short salt, SHA-512, 1000 with bad hash name: pass
+PBKDF2 long secret, short salt, SHA-512, 1000 with missing deriveBits usage: pass
+PBKDF2 long secret, short salt, SHA-512, 1000 with 0 iterations: pass
+PBKDF2 long secret, short salt, SHA-512, 100000: pass
+PBKDF2 long secret, short salt, SHA-1, 1: pass
+PBKDF2 long secret, short salt, SHA-1, 1000: pass
+PBKDF2 long secret, short salt, SHA-1, 1000 with 0 length: pass
+PBKDF2 long secret, short salt, SHA-1, 1000 with non-multiple of 8 length: pass
+PBKDF2 long secret, short salt, SHA-1, 1000 with bad hash name: pass
+PBKDF2 long secret, short salt, SHA-1, 1000 with missing deriveBits usage: pass
+PBKDF2 long secret, short salt, SHA-1, 1000 with 0 iterations: pass
+PBKDF2 long secret, short salt, SHA-1, 100000: pass
+PBKDF2 long secret, short salt, SHA-256, 1: pass
+PBKDF2 long secret, short salt, SHA-256, 1000: pass
+PBKDF2 long secret, short salt, SHA-256, 1000 with 0 length: pass
+PBKDF2 long secret, short salt, SHA-256, 1000 with non-multiple of 8 length: pass
+PBKDF2 long secret, short salt, SHA-256, 1000 with bad hash name: pass
+PBKDF2 long secret, short salt, SHA-256, 1000 with missing deriveBits usage: pass
+PBKDF2 long secret, short salt, SHA-256, 1000 with 0 iterations: pass
+PBKDF2 long secret, short salt, SHA-256, 100000: pass
+PBKDF2 long secret, long salt, SHA-384, 1: pass
+PBKDF2 long secret, long salt, SHA-384, 1000: pass
+PBKDF2 long secret, long salt, SHA-384, 1000 with 0 length: pass
+PBKDF2 long secret, long salt, SHA-384, 1000 with non-multiple of 8 length: pass
+PBKDF2 long secret, long salt, SHA-384, 1000 with bad hash name: pass
+PBKDF2 long secret, long salt, SHA-384, 1000 with missing deriveBits usage: pass
+PBKDF2 long secret, long salt, SHA-384, 1000 with 0 iterations: pass
+PBKDF2 long secret, long salt, SHA-384, 100000: pass
+PBKDF2 long secret, long salt, SHA-512, 1: pass
+PBKDF2 long secret, long salt, SHA-512, 1000: pass
+PBKDF2 long secret, long salt, SHA-512, 1000 with 0 length: pass
+PBKDF2 long secret, long salt, SHA-512, 1000 with non-multiple of 8 length: pass
+PBKDF2 long secret, long salt, SHA-512, 1000 with bad hash name: pass
+PBKDF2 long secret, long salt, SHA-512, 1000 with missing deriveBits usage: pass
+PBKDF2 long secret, long salt, SHA-512, 1000 with 0 iterations: pass
+PBKDF2 long secret, long salt, SHA-512, 100000: pass
+PBKDF2 long secret, long salt, SHA-1, 1: pass
+PBKDF2 long secret, long salt, SHA-1, 1000: pass
+PBKDF2 long secret, long salt, SHA-1, 1000 with 0 length: pass
+PBKDF2 long secret, long salt, SHA-1, 1000 with non-multiple of 8 length: pass
+PBKDF2 long secret, long salt, SHA-1, 1000 with bad hash name: pass
+PBKDF2 long secret, long salt, SHA-1, 1000 with missing deriveBits usage: pass
+PBKDF2 long secret, long salt, SHA-1, 1000 with 0 iterations: pass
+PBKDF2 long secret, long salt, SHA-1, 100000: pass
+PBKDF2 long secret, long salt, SHA-256, 1: pass
+PBKDF2 long secret, long salt, SHA-256, 1000: pass
+PBKDF2 long secret, long salt, SHA-256, 1000 with 0 length: pass
+PBKDF2 long secret, long salt, SHA-256, 1000 with non-multiple of 8 length: pass
+PBKDF2 long secret, long salt, SHA-256, 1000 with bad hash name: pass
+PBKDF2 long secret, long salt, SHA-256, 1000 with missing deriveBits usage: pass
+PBKDF2 long secret, long salt, SHA-256, 1000 with 0 iterations: pass
+PBKDF2 long secret, long salt, SHA-256, 100000: pass
+PBKDF2 long secret, empty salt, SHA-384, 1: pass
+PBKDF2 long secret, empty salt, SHA-384, 1000: pass
+PBKDF2 long secret, empty salt, SHA-384, 1000 with 0 length: pass
+PBKDF2 long secret, empty salt, SHA-384, 1000 with non-multiple of 8 length: pass
+PBKDF2 long secret, empty salt, SHA-384, 1000 with bad hash name: pass
+PBKDF2 long secret, empty salt, SHA-384, 1000 with missing deriveBits usage: pass
+PBKDF2 long secret, empty salt, SHA-384, 1000 with 0 iterations: pass
+PBKDF2 long secret, empty salt, SHA-384, 100000: pass
+PBKDF2 long secret, empty salt, SHA-512, 1: pass
+PBKDF2 long secret, empty salt, SHA-512, 1000: pass
+PBKDF2 long secret, empty salt, SHA-512, 1000 with 0 length: pass
+PBKDF2 long secret, empty salt, SHA-512, 1000 with non-multiple of 8 length: pass
+PBKDF2 long secret, empty salt, SHA-512, 1000 with bad hash name: pass
+PBKDF2 long secret, empty salt, SHA-512, 1000 with missing deriveBits usage: pass
+PBKDF2 long secret, empty salt, SHA-512, 1000 with 0 iterations: pass
+PBKDF2 long secret, empty salt, SHA-512, 100000: pass
+PBKDF2 long secret, empty salt, SHA-1, 1: pass
+PBKDF2 long secret, empty salt, SHA-1, 1000: pass
+PBKDF2 long secret, empty salt, SHA-1, 1000 with 0 length: pass
+PBKDF2 long secret, empty salt, SHA-1, 1000 with non-multiple of 8 length: pass
+PBKDF2 long secret, empty salt, SHA-1, 1000 with bad hash name: pass
+PBKDF2 long secret, empty salt, SHA-1, 1000 with missing deriveBits usage: pass
+PBKDF2 long secret, empty salt, SHA-1, 1000 with 0 iterations: pass
+PBKDF2 long secret, empty salt, SHA-1, 100000: pass
+PBKDF2 long secret, empty salt, SHA-256, 1: pass
+PBKDF2 long secret, empty salt, SHA-256, 1000: pass
+PBKDF2 long secret, empty salt, SHA-256, 1000 with 0 length: pass
+PBKDF2 long secret, empty salt, SHA-256, 1000 with non-multiple of 8 length: pass
+PBKDF2 long secret, empty salt, SHA-256, 1000 with bad hash name: pass
+PBKDF2 long secret, empty salt, SHA-256, 1000 with missing deriveBits usage: pass
+PBKDF2 long secret, empty salt, SHA-256, 1000 with 0 iterations: pass
+PBKDF2 long secret, empty salt, SHA-256, 100000: pass
+PBKDF2 empty secret, short salt, SHA-384, 1: pass
+PBKDF2 empty secret, short salt, SHA-384, 1000: pass
+PBKDF2 empty secret, short salt, SHA-384, 1000 with 0 length: pass
+PBKDF2 empty secret, short salt, SHA-384, 1000 with non-multiple of 8 length: pass
+PBKDF2 empty secret, short salt, SHA-384, 1000 with bad hash name: pass
+PBKDF2 empty secret, short salt, SHA-384, 1000 with missing deriveBits usage: pass
+PBKDF2 empty secret, short salt, SHA-384, 1000 with 0 iterations: pass
+PBKDF2 empty secret, short salt, SHA-384, 100000: pass
+PBKDF2 empty secret, short salt, SHA-512, 1: pass
+PBKDF2 empty secret, short salt, SHA-512, 1000: pass
+PBKDF2 empty secret, short salt, SHA-512, 1000 with 0 length: pass
+PBKDF2 empty secret, short salt, SHA-512, 1000 with non-multiple of 8 length: pass
+PBKDF2 empty secret, short salt, SHA-512, 1000 with bad hash name: pass
+PBKDF2 empty secret, short salt, SHA-512, 1000 with missing deriveBits usage: pass
+PBKDF2 empty secret, short salt, SHA-512, 1000 with 0 iterations: pass
+PBKDF2 empty secret, short salt, SHA-512, 100000: pass
+PBKDF2 empty secret, short salt, SHA-1, 1: pass
+PBKDF2 empty secret, short salt, SHA-1, 1000: pass
+PBKDF2 empty secret, short salt, SHA-1, 1000 with 0 length: pass
+PBKDF2 empty secret, short salt, SHA-1, 1000 with non-multiple of 8 length: pass
+PBKDF2 empty secret, short salt, SHA-1, 1000 with bad hash name: pass
+PBKDF2 empty secret, short salt, SHA-1, 1000 with missing deriveBits usage: pass
+PBKDF2 empty secret, short salt, SHA-1, 1000 with 0 iterations: pass
+PBKDF2 empty secret, short salt, SHA-1, 100000: pass
+PBKDF2 empty secret, short salt, SHA-256, 1: pass
+PBKDF2 empty secret, short salt, SHA-256, 1000: pass
+PBKDF2 empty secret, short salt, SHA-256, 1000 with 0 length: pass
+PBKDF2 empty secret, short salt, SHA-256, 1000 with non-multiple of 8 length: pass
+PBKDF2 empty secret, short salt, SHA-256, 1000 with bad hash name: pass
+PBKDF2 empty secret, short salt, SHA-256, 1000 with missing deriveBits usage: pass
+PBKDF2 empty secret, short salt, SHA-256, 1000 with 0 iterations: pass
+PBKDF2 empty secret, short salt, SHA-256, 100000: pass
+PBKDF2 empty secret, long salt, SHA-384, 1: pass
+PBKDF2 empty secret, long salt, SHA-384, 1000: pass
+PBKDF2 empty secret, long salt, SHA-384, 1000 with 0 length: pass
+PBKDF2 empty secret, long salt, SHA-384, 1000 with non-multiple of 8 length: pass
+PBKDF2 empty secret, long salt, SHA-384, 1000 with bad hash name: pass
+PBKDF2 empty secret, long salt, SHA-384, 1000 with missing deriveBits usage: pass
+PBKDF2 empty secret, long salt, SHA-384, 1000 with 0 iterations: pass
+PBKDF2 empty secret, long salt, SHA-384, 100000: pass
+PBKDF2 empty secret, long salt, SHA-512, 1: pass
+PBKDF2 empty secret, long salt, SHA-512, 1000: pass
+PBKDF2 empty secret, long salt, SHA-512, 1000 with 0 length: pass
+PBKDF2 empty secret, long salt, SHA-512, 1000 with non-multiple of 8 length: pass
+PBKDF2 empty secret, long salt, SHA-512, 1000 with bad hash name: pass
+PBKDF2 empty secret, long salt, SHA-512, 1000 with missing deriveBits usage: pass
+PBKDF2 empty secret, long salt, SHA-512, 1000 with 0 iterations: pass
+PBKDF2 empty secret, long salt, SHA-512, 100000: pass
+PBKDF2 empty secret, long salt, SHA-1, 1: pass
+PBKDF2 empty secret, long salt, SHA-1, 1000: pass
+PBKDF2 empty secret, long salt, SHA-1, 1000 with 0 length: pass
+PBKDF2 empty secret, long salt, SHA-1, 1000 with non-multiple of 8 length: pass
+PBKDF2 empty secret, long salt, SHA-1, 1000 with bad hash name: pass
+PBKDF2 empty secret, long salt, SHA-1, 1000 with missing deriveBits usage: pass
+PBKDF2 empty secret, long salt, SHA-1, 1000 with 0 iterations: pass
+PBKDF2 empty secret, long salt, SHA-1, 100000: pass
+PBKDF2 empty secret, long salt, SHA-256, 1: pass
+PBKDF2 empty secret, long salt, SHA-256, 1000: pass
+PBKDF2 empty secret, long salt, SHA-256, 1000 with 0 length: pass
+PBKDF2 empty secret, long salt, SHA-256, 1000 with non-multiple of 8 length: pass
+PBKDF2 empty secret, long salt, SHA-256, 1000 with bad hash name: pass
+PBKDF2 empty secret, long salt, SHA-256, 1000 with missing deriveBits usage: pass
+PBKDF2 empty secret, long salt, SHA-256, 1000 with 0 iterations: pass
+PBKDF2 empty secret, long salt, SHA-256, 100000: pass
+PBKDF2 empty secret, empty salt, SHA-384, 1: pass
+PBKDF2 empty secret, empty salt, SHA-384, 1000: pass
+PBKDF2 empty secret, empty salt, SHA-384, 1000 with 0 length: pass
+PBKDF2 empty secret, empty salt, SHA-384, 1000 with non-multiple of 8 length: pass
+PBKDF2 empty secret, empty salt, SHA-384, 1000 with bad hash name: pass
+PBKDF2 empty secret, empty salt, SHA-384, 1000 with missing deriveBits usage: pass
+PBKDF2 empty secret, empty salt, SHA-384, 1000 with 0 iterations: pass
+PBKDF2 empty secret, empty salt, SHA-384, 100000: pass
+PBKDF2 empty secret, empty salt, SHA-512, 1: pass
+PBKDF2 empty secret, empty salt, SHA-512, 1000: pass
+PBKDF2 empty secret, empty salt, SHA-512, 1000 with 0 length: pass
+PBKDF2 empty secret, empty salt, SHA-512, 1000 with non-multiple of 8 length: pass
+PBKDF2 empty secret, empty salt, SHA-512, 1000 with bad hash name: pass
+PBKDF2 empty secret, empty salt, SHA-512, 1000 with missing deriveBits usage: pass
+PBKDF2 empty secret, empty salt, SHA-512, 1000 with 0 iterations: pass
+PBKDF2 empty secret, empty salt, SHA-512, 100000: pass
+PBKDF2 empty secret, empty salt, SHA-1, 1: pass
+PBKDF2 empty secret, empty salt, SHA-1, 1000: pass
+PBKDF2 empty secret, empty salt, SHA-1, 1000 with 0 length: pass
+PBKDF2 empty secret, empty salt, SHA-1, 1000 with non-multiple of 8 length: pass
+PBKDF2 empty secret, empty salt, SHA-1, 1000 with bad hash name: pass
+PBKDF2 empty secret, empty salt, SHA-1, 1000 with missing deriveBits usage: pass
+PBKDF2 empty secret, empty salt, SHA-1, 1000 with 0 iterations: pass
+PBKDF2 empty secret, empty salt, SHA-1, 100000: pass
+PBKDF2 empty secret, empty salt, SHA-256, 1: pass
+PBKDF2 empty secret, empty salt, SHA-256, 1000: pass
+PBKDF2 empty secret, empty salt, SHA-256, 1000 with 0 length: pass
+PBKDF2 empty secret, empty salt, SHA-256, 1000 with non-multiple of 8 length: pass
+PBKDF2 empty secret, empty salt, SHA-256, 1000 with bad hash name: pass
+PBKDF2 empty secret, empty salt, SHA-256, 1000 with missing deriveBits usage: pass
+PBKDF2 empty secret, empty salt, SHA-256, 1000 with 0 iterations: pass
+PBKDF2 empty secret, empty salt, SHA-256, 100000: pass

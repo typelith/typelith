@@ -1,0 +1,15 @@
+1 1 7 true
+[ 1, 2 ] 2
+4 4 8
+[ 1, 1, 3 ] 3
+receiver get default set:3
+[ 3 ]
+index default
+throw-reference caught
+receiver set:5
+[ 1, 2, 3 ]
+length-receiver get default
+3
+byte-receiver index get default
+[ 6 ] [ 9 ]
+[ 7, 0 ] 1

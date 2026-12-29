@@ -1,0 +1,16 @@
+0,1 false false
+true true true
+true 8 named
+0,1,tag,empty,01 0,1,length,tag,empty,01 1,2,8,,named
+true true true undefined
+0,1,tag,empty,01 8
+true false undefined
+false false
+0 false false
+true true true
+true 8 named
+0,tag,empty,01 0,length,tag,empty,01 first,8,,named
+true true true undefined
+0,tag,empty,01 8
+true false undefined
+false false

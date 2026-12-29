@@ -1,0 +1,35 @@
+at TypeError 0
+copyWithin TypeError 0
+entries TypeError 0
+every TypeError 0
+fill TypeError 0
+filter TypeError 0
+find TypeError 0
+findIndex TypeError 0
+findLast TypeError 0
+findLastIndex TypeError 0
+forEach TypeError 0
+includes TypeError 0
+indexOf TypeError 0
+join TypeError 0
+keys TypeError 0
+lastIndexOf TypeError 0
+map TypeError 0
+reduce TypeError 0
+reduceRight TypeError 0
+reverse TypeError 0
+set TypeError 0
+setTo1 TypeError 0
+setView TypeError 0
+slice TypeError 0
+some TypeError 0
+sort TypeError 0
+subarray TypeError 0
+toReversed TypeError 0
+toSorted TypeError 0
+toString TypeError 0
+values TypeError 0
+with TypeError 0
+spread TypeError 0
+0 0 0 0 undefined 0 4
+3 false "" true 0 undefined

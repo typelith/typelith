@@ -1,0 +1,114 @@
+en {} -0 | 0 | -0 | 0 | -0.4 | -0
+en {"maximumFractionDigits":2} -0 | 0 | -0 | 0 | -0.4 | -0
+en {"minimumFractionDigits":3} -0.000 | 0.000 | -0.000 | 0.000 | -0.400 | -0.000
+en {"style":"percent"} -0% | 0% | -0% | 0% | -40% | -0%
+en {"style":"percent","maximumFractionDigits":1} -0% | 0% | -0% | 0% | -40% | -0%
+en {"style":"currency","currency":"USD"} -$0.00 | $0.00 | -$0.00 | $0.00 | -$0.40 | -$0.00
+en {"style":"currency","currency":"EUR","currencySign":"accounting"} (€0.00) | €0.00 | (€0.00) | €0.00 | (€0.40) | (€0.00)
+en {"notation":"compact"} -0 | 0 | -0.0001 | 0.0001 | -0.4 | -0.000000001
+en {"notation":"scientific"} -0E0 | 0E0 | -1E-4 | 1E-4 | -4E-1 | -1E-9
+en {"maximumSignificantDigits":3} -0 | 0 | -0.0001 | 0.0001 | -0.4 | -0.000000001
+en {"signDisplay":"always"} -0 | +0 | -0 | +0 | -0.4 | -0
+en {"signDisplay":"exceptZero"} 0 | 0 | 0 | 0 | -0.4 | 0
+en {"signDisplay":"negative"} 0 | 0 | 0 | 0 | -0.4 | 0
+en {"signDisplay":"never"} 0 | 0 | 0 | 0 | 0.4 | 0
+en {"signDisplay":"negative","maximumFractionDigits":0} 0 | 0 | 0 | 0 | 0 | 0
+en {"signDisplay":"exceptZero","maximumFractionDigits":0} 0 | 0 | 0 | 0 | 0 | 0
+de {} -0 | 0 | -0 | 0 | -0,4 | -0
+de {"maximumFractionDigits":2} -0 | 0 | -0 | 0 | -0,4 | -0
+de {"minimumFractionDigits":3} -0,000 | 0,000 | -0,000 | 0,000 | -0,400 | -0,000
+de {"style":"percent"} -0 % | 0 % | -0 % | 0 % | -40 % | -0 %
+de {"style":"percent","maximumFractionDigits":1} -0 % | 0 % | -0 % | 0 % | -40 % | -0 %
+de {"style":"currency","currency":"USD"} -0,00 $ | 0,00 $ | -0,00 $ | 0,00 $ | -0,40 $ | -0,00 $
+de {"style":"currency","currency":"EUR","currencySign":"accounting"} -0,00 € | 0,00 € | -0,00 € | 0,00 € | -0,40 € | -0,00 €
+de {"notation":"compact"} -0 | 0 | -0,0001 | 0,0001 | -0,4 | -0,000000001
+de {"notation":"scientific"} -0E0 | 0E0 | -1E-4 | 1E-4 | -4E-1 | -1E-9
+de {"maximumSignificantDigits":3} -0 | 0 | -0,0001 | 0,0001 | -0,4 | -0,000000001
+de {"signDisplay":"always"} -0 | +0 | -0 | +0 | -0,4 | -0
+de {"signDisplay":"exceptZero"} 0 | 0 | 0 | 0 | -0,4 | 0
+de {"signDisplay":"negative"} 0 | 0 | 0 | 0 | -0,4 | 0
+de {"signDisplay":"never"} 0 | 0 | 0 | 0 | 0,4 | 0
+de {"signDisplay":"negative","maximumFractionDigits":0} 0 | 0 | 0 | 0 | 0 | 0
+de {"signDisplay":"exceptZero","maximumFractionDigits":0} 0 | 0 | 0 | 0 | 0 | 0
+fr {} -0 | 0 | -0 | 0 | -0,4 | -0
+fr {"maximumFractionDigits":2} -0 | 0 | -0 | 0 | -0,4 | -0
+fr {"minimumFractionDigits":3} -0,000 | 0,000 | -0,000 | 0,000 | -0,400 | -0,000
+fr {"style":"percent"} -0 % | 0 % | -0 % | 0 % | -40 % | -0 %
+fr {"style":"percent","maximumFractionDigits":1} -0 % | 0 % | -0 % | 0 % | -40 % | -0 %
+fr {"style":"currency","currency":"USD"} -0,00 $US | 0,00 $US | -0,00 $US | 0,00 $US | -0,40 $US | -0,00 $US
+fr {"style":"currency","currency":"EUR","currencySign":"accounting"} (0,00 €) | 0,00 € | (0,00 €) | 0,00 € | (0,40 €) | (0,00 €)
+fr {"notation":"compact"} -0 | 0 | -0,0001 | 0,0001 | -0,4 | -0,000000001
+fr {"notation":"scientific"} -0E0 | 0E0 | -1E-4 | 1E-4 | -4E-1 | -1E-9
+fr {"maximumSignificantDigits":3} -0 | 0 | -0,0001 | 0,0001 | -0,4 | -0,000000001
+fr {"signDisplay":"always"} -0 | +0 | -0 | +0 | -0,4 | -0
+fr {"signDisplay":"exceptZero"} 0 | 0 | 0 | 0 | -0,4 | 0
+fr {"signDisplay":"negative"} 0 | 0 | 0 | 0 | -0,4 | 0
+fr {"signDisplay":"never"} 0 | 0 | 0 | 0 | 0,4 | 0
+fr {"signDisplay":"negative","maximumFractionDigits":0} 0 | 0 | 0 | 0 | 0 | 0
+fr {"signDisplay":"exceptZero","maximumFractionDigits":0} 0 | 0 | 0 | 0 | 0 | 0
+ja {} -0 | 0 | -0 | 0 | -0.4 | -0
+ja {"maximumFractionDigits":2} -0 | 0 | -0 | 0 | -0.4 | -0
+ja {"minimumFractionDigits":3} -0.000 | 0.000 | -0.000 | 0.000 | -0.400 | -0.000
+ja {"style":"percent"} -0% | 0% | -0% | 0% | -40% | -0%
+ja {"style":"percent","maximumFractionDigits":1} -0% | 0% | -0% | 0% | -40% | -0%
+ja {"style":"currency","currency":"USD"} -$0.00 | $0.00 | -$0.00 | $0.00 | -$0.40 | -$0.00
+ja {"style":"currency","currency":"EUR","currencySign":"accounting"} (€0.00) | €0.00 | (€0.00) | €0.00 | (€0.40) | (€0.00)
+ja {"notation":"compact"} -0 | 0 | -0.0001 | 0.0001 | -0.4 | -0.000000001
+ja {"notation":"scientific"} -0E0 | 0E0 | -1E-4 | 1E-4 | -4E-1 | -1E-9
+ja {"maximumSignificantDigits":3} -0 | 0 | -0.0001 | 0.0001 | -0.4 | -0.000000001
+ja {"signDisplay":"always"} -0 | +0 | -0 | +0 | -0.4 | -0
+ja {"signDisplay":"exceptZero"} 0 | 0 | 0 | 0 | -0.4 | 0
+ja {"signDisplay":"negative"} 0 | 0 | 0 | 0 | -0.4 | 0
+ja {"signDisplay":"never"} 0 | 0 | 0 | 0 | 0.4 | 0
+ja {"signDisplay":"negative","maximumFractionDigits":0} 0 | 0 | 0 | 0 | 0 | 0
+ja {"signDisplay":"exceptZero","maximumFractionDigits":0} 0 | 0 | 0 | 0 | 0 | 0
+zh-Hans {} -0 | 0 | -0 | 0 | -0.4 | -0
+zh-Hans {"maximumFractionDigits":2} -0 | 0 | -0 | 0 | -0.4 | -0
+zh-Hans {"minimumFractionDigits":3} -0.000 | 0.000 | -0.000 | 0.000 | -0.400 | -0.000
+zh-Hans {"style":"percent"} -0% | 0% | -0% | 0% | -40% | -0%
+zh-Hans {"style":"percent","maximumFractionDigits":1} -0% | 0% | -0% | 0% | -40% | -0%
+zh-Hans {"style":"currency","currency":"USD"} -US$0.00 | US$0.00 | -US$0.00 | US$0.00 | -US$0.40 | -US$0.00
+zh-Hans {"style":"currency","currency":"EUR","currencySign":"accounting"} (€0.00) | €0.00 | (€0.00) | €0.00 | (€0.40) | (€0.00)
+zh-Hans {"notation":"compact"} -0 | 0 | -0.0001 | 0.0001 | -0.4 | -0.000000001
+zh-Hans {"notation":"scientific"} -0E0 | 0E0 | -1E-4 | 1E-4 | -4E-1 | -1E-9
+zh-Hans {"maximumSignificantDigits":3} -0 | 0 | -0.0001 | 0.0001 | -0.4 | -0.000000001
+zh-Hans {"signDisplay":"always"} -0 | +0 | -0 | +0 | -0.4 | -0
+zh-Hans {"signDisplay":"exceptZero"} 0 | 0 | 0 | 0 | -0.4 | 0
+zh-Hans {"signDisplay":"negative"} 0 | 0 | 0 | 0 | -0.4 | 0
+zh-Hans {"signDisplay":"never"} 0 | 0 | 0 | 0 | 0.4 | 0
+zh-Hans {"signDisplay":"negative","maximumFractionDigits":0} 0 | 0 | 0 | 0 | 0 | 0
+zh-Hans {"signDisplay":"exceptZero","maximumFractionDigits":0} 0 | 0 | 0 | 0 | 0 | 0
+ru {} -0 | 0 | -0 | 0 | -0,4 | -0
+ru {"maximumFractionDigits":2} -0 | 0 | -0 | 0 | -0,4 | -0
+ru {"minimumFractionDigits":3} -0,000 | 0,000 | -0,000 | 0,000 | -0,400 | -0,000
+ru {"style":"percent"} -0 % | 0 % | -0 % | 0 % | -40 % | -0 %
+ru {"style":"percent","maximumFractionDigits":1} -0 % | 0 % | -0 % | 0 % | -40 % | -0 %
+ru {"style":"currency","currency":"USD"} -0,00 $ | 0,00 $ | -0,00 $ | 0,00 $ | -0,40 $ | -0,00 $
+ru {"style":"currency","currency":"EUR","currencySign":"accounting"} -0,00 € | 0,00 € | -0,00 € | 0,00 € | -0,40 € | -0,00 €
+ru {"notation":"compact"} -0 | 0 | -0,0001 | 0,0001 | -0,4 | -0,000000001
+ru {"notation":"scientific"} -0E0 | 0E0 | -1E-4 | 1E-4 | -4E-1 | -1E-9
+ru {"maximumSignificantDigits":3} -0 | 0 | -0,0001 | 0,0001 | -0,4 | -0,000000001
+ru {"signDisplay":"always"} -0 | +0 | -0 | +0 | -0,4 | -0
+ru {"signDisplay":"exceptZero"} 0 | 0 | 0 | 0 | -0,4 | 0
+ru {"signDisplay":"negative"} 0 | 0 | 0 | 0 | -0,4 | 0
+ru {"signDisplay":"never"} 0 | 0 | 0 | 0 | 0,4 | 0
+ru {"signDisplay":"negative","maximumFractionDigits":0} 0 | 0 | 0 | 0 | 0 | 0
+ru {"signDisplay":"exceptZero","maximumFractionDigits":0} 0 | 0 | 0 | 0 | 0 | 0
+es {} -0 | 0 | -0 | 0 | -0,4 | -0
+es {"maximumFractionDigits":2} -0 | 0 | -0 | 0 | -0,4 | -0
+es {"minimumFractionDigits":3} -0,000 | 0,000 | -0,000 | 0,000 | -0,400 | -0,000
+es {"style":"percent"} -0 % | 0 % | -0 % | 0 % | -40 % | -0 %
+es {"style":"percent","maximumFractionDigits":1} -0 % | 0 % | -0 % | 0 % | -40 % | -0 %
+es {"style":"currency","currency":"USD"} -0,00 US$ | 0,00 US$ | -0,00 US$ | 0,00 US$ | -0,40 US$ | -0,00 US$
+es {"style":"currency","currency":"EUR","currencySign":"accounting"} -0,00 € | 0,00 € | -0,00 € | 0,00 € | -0,40 € | -0,00 €
+es {"notation":"compact"} -0 | 0 | -0,0001 | 0,0001 | -0,4 | -0,000000001
+es {"notation":"scientific"} -0E0 | 0E0 | -1E-4 | 1E-4 | -4E-1 | -1E-9
+es {"maximumSignificantDigits":3} -0 | 0 | -0,0001 | 0,0001 | -0,4 | -0,000000001
+es {"signDisplay":"always"} -0 | +0 | -0 | +0 | -0,4 | -0
+es {"signDisplay":"exceptZero"} 0 | 0 | 0 | 0 | -0,4 | 0
+es {"signDisplay":"negative"} 0 | 0 | 0 | 0 | -0,4 | 0
+es {"signDisplay":"never"} 0 | 0 | 0 | 0 | 0,4 | 0
+es {"signDisplay":"negative","maximumFractionDigits":0} 0 | 0 | 0 | 0 | 0 | 0
+es {"signDisplay":"exceptZero","maximumFractionDigits":0} 0 | 0 | 0 | 0 | 0 | 0
+[{"type":"minusSign","value":"-"},{"type":"integer","value":"0"}] [{"type":"minusSign","value":"-"},{"type":"integer","value":"0"}]
+other many -0 -0,00

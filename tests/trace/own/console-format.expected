@@ -1,0 +1,59 @@
+1n|-0|null|undefined
+a b 3
+P!
+Q { x: 1 }
+P!
+[ 1, [Array] ]
+{ a: [Object] }
+own
+1970-01-01T00:00:00.000Z
+true
+42|16|1n|NaN
+NaN
+5
+0
+-0
+42|12|7n|NaN
+NaN
+-0
+1.5|NaN|2
+3
+{"a":1,"b":[1,"x"]}
+"s"
+undefined
+[ 1, 2, [length]: 2 ]
+{ a: { b: { c: [Object] } } }
+[ 1, 2 ]
+ styled 
+100% 1
+% x
+% x
+%%
+%x 1
+only %s
+%
+a% b
+ab c 4
+
+
+undefined null true 1n -0 s
+multi
+line { a: "q'uote" }
+1 %s 2
+[ "it's", 'say "hi"', 'b`t\'"' ]
+Map(1) { 'a' => { b: [ 1, 2 ] } } Set(2) { 1, 'x' }
+[ undefined, null, NaN, -0, 1e+21 ]
+{ '2': 3, 'a-b': 1, c: undefined, d: null, e: 10n }
+[ [ 1, [ 2, [Array] ] ] ]
+[ [P], 'x' ]
+Map(1) { 1 => 2 }
+Set(1) { 1 }
+/a/g
+[ [length]: 0 ]
+[ [ 1, [length]: 1 ], [ 'a', 'b', [length]: 2 ], [length]: 2 ]
+'str'
+info 1 { a: 1 }
+x is 2
+debug [ 1, 2 ]
+
+as a value 1

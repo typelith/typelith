@@ -1,0 +1,11 @@
+Hello, World!
+3 + 2.5 = 5.5
+true false undefined null
+nested inner 6 done
+0 NaN 1e+21 0.30000000000000004
+multi
+line
+${escaped} `tick` \
+2 items: a|b
+<0><1><2><3>
+0 0 WorldWorld

@@ -1,0 +1,14 @@
+NaN ffff ffff ffff ffff ffff ffff ffff ffff ffff | ffff ffff ffff ffff ffff ffff ffff ffff ffff
+Infinity ffTT ffTT ffTT ffTT ffTT ffTT ffTT ffTT ffff | TTff TTff TTff TTff TTff TTff TTff TTff ffff
+-Infinity TTff TTff TTff TTff TTff TTff TTff TTff ffff | ffTT ffTT ffTT ffTT ffTT ffTT ffTT ffTT ffff
+0 TTff TTff ffTT fTfT TTff TTff ffTT TTff ffff | ffTT ffTT TTff fTfT ffTT ffTT TTff ffTT ffff
+0 TTff TTff ffTT fTfT TTff TTff ffTT TTff ffff | ffTT ffTT TTff fTfT ffTT ffTT TTff ffTT ffff
+1 fTfT TTff ffTT ffTT TTff TTff ffTT TTff ffff | fTfT ffTT TTff TTff ffTT ffTT TTff ffTT ffff
+1.5 ffTT TTff ffTT ffTT TTff TTff ffTT fTfT ffff | TTff ffTT TTff TTff ffTT ffTT TTff fTfT ffff
+-1.5 TTff TTff TTff TTff TTff TTff ffTT TTff ffff | ffTT ffTT ffTT ffTT ffTT ffTT TTff ffTT ffff
+9007199254740992 ffTT ffTT ffTT ffTT TTff TTff ffTT ffTT ffff | TTff TTff TTff TTff ffTT ffTT TTff TTff ffff
+9007199254740994 ffTT ffTT ffTT ffTT ffTT TTff ffTT ffTT ffff | TTff TTff TTff TTff TTff ffTT TTff TTff ffff
+1e+308 ffTT ffTT ffTT ffTT ffTT TTff ffTT ffTT ffff | TTff TTff TTff TTff TTff ffTT TTff TTff ffff
+TTff/ffTT ffff/ffff fTfT/fTfT str
+ffTT ffTT ffTT ffff ffff fTfT ffTT ffff ffTT
+true false abcd

@@ -1,0 +1,6 @@
+ok   Maths > Cylindrical > Instancing (6/6)
+ok   Maths > Cylindrical > set (3/3)
+ok   Maths > Cylindrical > clone (2/2)
+ok   Maths > Cylindrical > copy (2/2)
+ok   Maths > Cylindrical > setFromVector3 (6/6)
+# tests 5 pass 5 fail 0 | assertions 19 pass 19 fail 0

@@ -1,0 +1,15 @@
+elision declare next return
+elision assign next return
+1
+elision then element next next value return
+declare next value caught:value
+assign next value caught:value
+rest next value caught:value
+pattern get called caught:close
+pattern throw get called caught:body
+loop break get called caught:close
+loop throw get called caught:body
+1
+receiver this:true this:true
+3 3 3
+nested outer0 a0 close-a outer1 b0 close-b outer2 none0 close-none close-outer

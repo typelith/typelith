@@ -1,0 +1,5 @@
+true
+Promise.resolve(promise) at 1
+then returns value at 2
+resolve(promise) at 3
+then returns promise at 4

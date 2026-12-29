@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/android.gen.ts": {
+      "platform": "android",
+      "module": "device_android",
+      "requires": {
+        "abstractCallbacks": [
+          "android/content/BroadcastReceiver#onReceive(Landroid/content/Context;Landroid/content/Intent;)V",
+          "android/net/ConnectivityManager$NetworkCallback#onCapabilitiesChanged(Landroid/net/Network;Landroid/net/NetworkCapabilities;)V",
+          "android/net/ConnectivityManager$NetworkCallback#onLost(Landroid/net/Network;)V"
+        ],
+        "jvmClasses": [
+          "android/content/BroadcastReceiver",
+          "android/content/Context",
+          "android/content/Intent",
+          "android/content/IntentFilter",
+          "android/net/ConnectivityManager",
+          "android/net/ConnectivityManager$NetworkCallback",
+          "android/net/Network",
+          "android/net/NetworkCapabilities",
+          "android/os/PowerManager",
+          "lith/callbacks/Lith_android_content_BroadcastReceiver",
+          "lith/callbacks/Lith_android_net_ConnectivityManager_2NetworkCallback",
+          "lith/lapis/LapisContext",
+          "lith/lapis/LapisWindow"
+        ]
+      }
+    },
+    "src/gen/linux.gen.ts": {
+      "platform": "linux",
+      "module": "device",
+      "requires": {
+        "dbusInterfaces": [
+          "net.hadess.PowerProfiles",
+          "org.freedesktop.DBus.Properties",
+          "org.freedesktop.NetworkManager",
+          "org.freedesktop.UPower.Device",
+          "org.freedesktop.portal.Inhibit",
+          "org.freedesktop.portal.Request"
+        ]
+      }
+    },
+    "src/gen/windows-network.gen.ts": {
+      "platform": "windows",
+      "module": "device_network",
+      "requires": {
+        "winrtClasses": [
+          "Windows.Networking.Connectivity.NetworkInformation"
+        ]
+      }
+    },
+    "src/gen/windows-power.gen.ts": {
+      "platform": "windows",
+      "module": "device_power",
+      "requires": {
+        "winrtClasses": [
+          "Windows.System.Power.PowerManager"
+        ]
+      }
+    },
+    "src/gen/windows.gen.ts": {
+      "platform": "windows",
+      "module": "win32",
+      "requires": {
+        "libraries": [
+          "KERNEL32.dll"
+        ]
+      }
+    },
+    "src/host/network/android.ts": {
+      "platform": "android",
+      "requires": {
+        "permissions": [
+          "android.permission.ACCESS_NETWORK_STATE"
+        ]
+      }
+    }
+  }
+}

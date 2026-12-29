@@ -1,0 +1,38 @@
+4 12-345 12 3 13
+idx 0 12-345
+idx 1 12
+idx 2 345
+idx 3 undefined
+12 345 undefined
+12-345|12|345| 12-345,12,345,
+6,2,3,<u>
+12+345+ undefined
+2 3 1
+true false true
+12-345/12/345
+each 0 12-345
+each 1 12
+each 2 345
+each 3 undefined
+12-345 undefined 345
+345 3
+true false
+11
+of 12-345
+of 12
+of 345
+of undefined
+12-345 12 345 undefined
+3 12;345;
+4 4 true
+12 4
+0 ab,a,b ABAB
+ab a
+2 b0,b1 0 1
+gl b
+gl b
+0 k1 v1 k1=v1 false
+6 k2 v2 k2=v2 true
+1 o o o/o
+2 o o o/o
+undef y none

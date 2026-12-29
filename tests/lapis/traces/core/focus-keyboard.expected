@@ -1,0 +1,65 @@
+checksum 1129854980
+tab order: first plain ringed none colored aria list top deep field
+focusable aria true off false list true short false feed false
+-- no focus: no ring anywhere
+plain outline 0 offset 0 color 0
+-- Tab: the default ring on keyboard focus only
+active first state 12
+active plain state 12
+plain outline 2 offset 2 color 3b82f6ff
+checksum 1340411236
+-- pointer focus: no ring until a key (not a modifier) is pressed
+  plain clicked
+active plain state 5
+plain outline 0 offset 0 color 0
+plain outline 0 offset 0 color 0
+plain outline 2 offset 2 color 3b82f6ff
+-- author ring, outline-none and an author outline color
+ringed outline 0 offset 0 color 0 ringW 2
+none outline 0 offset 0 color 0
+colored outline 2 offset 2 color 22c55eff
+colored outline 0 offset 0 color 0
+-- aria-disabled: focusable, in Tab order, not activated
+active aria state 12
+clicks 1
+active aria state 13
+clicks 1
+  plain clicked
+clicks 2
+-- Tab through the rest, then Shift+Tab back
+active ringed state 12
+active none state 12
+active colored state 12
+active aria state 13
+active list state 12
+active top state 12
+active list state 12
+-- keyboard scrolling in a focused scroller
+scroll list 40 feed 0
+scroll list 110 feed 0
+scroll list 160 feed 0
+scroll list 120 feed 0
+scroll list 50 feed 0
+scroll list 0 feed 0
+scroll list 70 feed 0
+scroll list 70 feed 0
+scroll list 70 feed 0
+-- focus scrolls into view; preventScroll does not
+scroll list 0 feed 160
+scroll list 0 feed 0
+scroll list 0 feed 0
+-- Tab scrolls the next element into view
+active deep state 12
+scroll list 0 feed 160
+-- keys in an input do not scroll its container
+scroll list 0 feed 200
+scroll list 0 feed 200
+-- a button inside the scroller: arrows scroll the scroller
+scroll list 0 feed 40
+-- modal dialog traps Tab
+active ok state 12
+active cancel state 12
+active ok state 12
+active cancel state 12
+active top state 12
+checksum 3384230500

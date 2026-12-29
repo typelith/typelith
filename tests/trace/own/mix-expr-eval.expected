@@ -1,0 +1,18 @@
+1 + 2 * 3 => 7
+(1 + 2) * 3 => 9
+2 ^ 3 ^ 2 => 512
+-2 ^ 2 => 4
+x = 10 => 10
+y = x * 2 + 1 => 21
+x * y - 7 % 4 => 207
+max(1, x, y, 3) + min(4, -1) => 20
+sqrt(16) + abs(-2.5) => 6.5
+pi * 2 => 6.28318
+10 / 4 => 2.5
+1 / 0 => Infinity
+z + 1 => ReferenceError: unknown variable z
+3 +  => SyntaxError: unexpected token
+4 $ 4 => SyntaxError: unexpected '$' at 2
+foo(1) => ReferenceError: unknown function foo
+((((1)))) => 1
+1.5 + .25 => 1.75

@@ -1,0 +1,4 @@
+DBus=nameHasOwner,onNameOwnerChanged,proxy,releaseName,requestName
+StatusNotifierItem=proxy
+StatusNotifierWatcher=proxy,registerStatusNotifierItem
+dbusmenu=event,proxy

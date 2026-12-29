@@ -1,0 +1,2 @@
+EKEventStore=init,authorizationStatus,requestFullAccessToEvents,predicateForEvents,events,defaultCalendarForNewEvents,event,saveSpan,removeSpan
+EKEvent=init,eventIdentifier,title,setTitle,startDate,setStartDate,endDate,setEndDate,location,setLocation,setCalendar,hasRecurrenceRules

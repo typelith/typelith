@@ -1,0 +1,6 @@
+# The input method queries firstRect during composition (candidate window placement): computed synchronously on the geometry snapshot
+geometry mono 10 20
+insertText "ab" repl(nil)
+setMarkedText "ni" sel(2,0) repl(nil)
+expect firstRect(2,4)=20,0,20,20,2..4
+expect firstRect(0,99)=0,0,40,20,0..4

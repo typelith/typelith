@@ -1,0 +1,14 @@
+{
+  "name": "@typelith/llvm",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "imports": {
+    "#ffi": {
+      "lith": "./src/host/ffi-native.ts",
+      "types": "./src/ffi.d.ts",
+      "default": "./src/host/ffi-node.mjs"
+    }
+  }
+}

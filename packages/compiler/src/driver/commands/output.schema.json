@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Lith CLI result v1",
+  "type": "object",
+  "required": ["schemaVersion", "command", "status"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "command": { "enum": ["help", "--help", "dev", "watch", "run", "build", "check", "bindgen", "explain", "init", "toolchain", "cache", "doctor", "test", "bench", "inspect"] },
+    "status": { "type": "integer" },
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": { "code": { "type": ["string", "integer"] }, "message": { "type": "string" } }
+    },
+    "result": {}
+  },
+  "additionalProperties": false,
+  "oneOf": [
+    { "required": ["error"], "not": { "required": ["result"] }, "properties": { "status": { "minimum": 1 } } },
+    {
+      "required": ["result"],
+      "not": { "required": ["error"] },
+      "oneOf": [
+        {
+          "properties": {
+            "command": { "enum": ["help", "--help", "explain", "init", "toolchain", "cache", "doctor", "test", "bench"] },
+            "result": { "type": "object", "required": ["usage"], "properties": { "usage": { "type": "string" } }, "additionalProperties": false }
+          }
+        },
+        {
+          "properties": {
+            "command": { "const": "explain" },
+            "result": { "type": "object", "required": ["code", "reason", "rewrite"],
+              "properties": { "code": { "type": "string" }, "reason": { "type": "string" }, "rewrite": { "type": "string" } } }
+          }
+        },
+        {
+          "properties": {
+            "command": { "const": "init" },
+            "result": { "type": "object", "required": ["template", "dir", "files"],
+              "properties": { "template": { "type": "string" }, "dir": { "type": "string" }, "files": { "$ref": "#/$defs/files" } } }
+          }
+        },
+        {
+          "properties": {
+            "command": { "const": "toolchain" },
+            "result": { "type": "object", "required": ["version"],
+              "oneOf": [{ "required": ["versions"] }, { "required": ["path"] }, { "required": ["target", "prefix", "shards"] }, { "required": ["targets", "prefix", "ok"] }] }
+          }
+        },
+        {
+          "properties": {
+            "command": { "const": "cache" },
+            "result": { "$ref": "#/$defs/cache" }
+          }
+        },
+        {
+          "properties": {
+            "command": { "const": "doctor" },
+            "result": { "type": "object", "required": ["onPath", "installation", "linker", "cache", "ok"],
+              "properties": { "cache": { "$ref": "#/$defs/cache" }, "onPath": { "type": "boolean" }, "ok": { "type": "boolean" } } }
+          }
+        },
+        {
+          "properties": {
+            "command": { "enum": ["test", "bench"] },
+            "result": { "type": "object", "required": ["files", "status"],
+              "properties": {
+                "status": { "type": "integer" }, "files": { "$ref": "#/$defs/files" },
+                "stdout": { "type": "string" }, "stderr": { "type": "string" },
+                "benchmarks": { "type": "array", "items": {
+                  "type": "object", "required": ["name", "samples", "p50Ns", "p99Ns", "opsPerSecond", "allocatedBytesPerOp"],
+                  "properties": { "allocatedBytesPerOp": { "type": "number", "minimum": 0 } }
+                } }
+              } }
+          }
+        },
+        { "properties": { "command": { "enum": ["dev", "watch", "run", "build", "check", "bindgen"] }, "result": { "type": "object" } } },
+        { "properties": { "command": { "const": "inspect" }, "result": { "description": "Gateway result, including PAUSED snapshots, or per-isolate replies for --all." } } }
+      ]
+    }
+  ],
+  "$defs": {
+    "files": { "type": "array", "items": { "type": "string" } },
+    "cache": { "type": "object", "required": ["root", "tiers", "bytes", "reclaimed", "stale", "cas"],
+      "properties": { "tiers": { "type": "object", "required": ["tir", "hir", "macro", "intl", "obj", "cmd"] },
+        "bytes": { "type": "integer" }, "reclaimed": { "type": "integer" }, "stale": { "type": "integer" } } }
+  }
+}

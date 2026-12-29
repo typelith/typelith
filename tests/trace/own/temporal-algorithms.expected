@@ -1,0 +1,60 @@
+t1 jan31->feb29 month: P29D
+t1 jan31->mar31 month: P2M
+t1 jan31->mar30 month: P1M30D
+t1 mar31->feb29 month: -P1M
+t1 since: P29D
+t1 year: P11M30D
+t1 pdt: P29D
+t2 with 13/M12: RangeError
+t2 with 2/M03: RangeError
+t2 with 12/M12: 2024-12-31
+t2 from 13/M12: RangeError
+t2 ym with 13/M12: RangeError
+t2 md with: RangeError
+t3 hour -1: 00:00:00
+t3 minute -5: 01:00:00
+t3 hour 99: 23:00:00
+t3 reject -1: RangeError
+t3 ms -1: 01:00:00
+t3 pdt hour -1: 2024-05-06T00:00:00
+t3 from -1: 00:00:00
+t3 date day -1: RangeError
+t3 date month 0: RangeError
+t4 until +15m: PT15M
+t4 until +15m hours: PT15M
+t4 since: PT15M
+t4 first occurrence: PT15M
+t4 across day: P1DT1H
+t5 day: RangeError
+t5 hour: PT0S
+t5 default: PT0S
+t5 week: RangeError
+t5 since day: RangeError
+t6 jan31->mar10: P1M1W
+t6 trunc: P1M1W
+t6 ceil: P1M2W
+t6 year: P1Y1M1W
+t6 since: P1M1W
+t6 week largest: P5W
+t7 until: P1D
+t7 month: P1D
+t7 since: P1D
+t7 min: P1D
+t8 [UTC] +01:00: RangeError
+t8 [UTC] Z: 24
+t8 [Universal]: 24
+t8 [utc]: 24
+t8 [u-ca=iso8601]: 24
+t8 [America/New_York]: 23
+t8 round [UTC]: RangeError
+t9 Tgarbage: RangeError
+t9 T25: RangeError
+t9 T10:00: 2024-01-01
+t9 T10:00Z: RangeError
+t9 space: 2024-01-01
+t9 T10:00 junk: RangeError
+t9 T: RangeError
+t9 T10:00+99:00: RangeError
+t9 pdt garbage: RangeError
+t9 ym: RangeError
+t9 md: RangeError

@@ -1,0 +1,20 @@
+{
+  "name": "@typelith/android",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": false,
+  "type": "module",
+  "description": "The Android Transport of `lith bindgen android` modules: performs a .jni.gen.ts call table over lith:native:jni (crates/lith-jni, lith-core's generic JNI bridge)",
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./document": "./src/document.ts",
+    "./resources": "./src/resources.ts",
+    "./transport": "./src/transport.ts"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.mjs"
+  }
+}

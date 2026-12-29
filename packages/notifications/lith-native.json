@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/android-alarm.gen.ts": {
+      "platform": "android",
+      "module": "notifications_alarm_android",
+      "requires": {
+        "components": [
+          "receiver:lith.lapis.LapisReceiver:exported=false;action=android.intent.action.BOOT_COMPLETED;action=android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
+        ],
+        "jvmClasses": [
+          "android/app/AlarmManager",
+          "android/app/AppOpsManager",
+          "android/app/NotificationChannel",
+          "android/app/NotificationManager",
+          "android/app/PendingIntent",
+          "android/content/Context",
+          "android/os/Build$VERSION",
+          "android/os/Process",
+          "lith/lapis/LapisContext",
+          "lith/lapis/LapisReceiver"
+        ],
+        "permissions": [
+          "android.permission.POST_NOTIFICATIONS",
+          "android.permission.RECEIVE_BOOT_COMPLETED",
+          "android.permission.SCHEDULE_EXACT_ALARM"
+        ]
+      }
+    },
+    "src/gen/android-foreground.gen.ts": {
+      "platform": "android",
+      "module": "notifications_foreground_android",
+      "requires": {
+        "components": [
+          "receiver:lith.lapis.LapisReceiver:exported=false",
+          "service:lith.lapis.LapisService:exported=false;foregroundServiceType=dataSync;foregroundServiceType=connectedDevice"
+        ],
+        "jvmClasses": [
+          "android/content/Context",
+          "lith/lapis/LapisContext",
+          "lith/lapis/LapisService"
+        ],
+        "permissions": [
+          "android.permission.CHANGE_NETWORK_STATE",
+          "android.permission.FOREGROUND_SERVICE",
+          "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+          "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+          "android.permission.POST_NOTIFICATIONS"
+        ]
+      }
+    },
+    "src/gen/android.gen.ts": {
+      "platform": "android",
+      "module": "notifications_android",
+      "requires": {
+        "components": [
+          "receiver:lith.lapis.LapisReceiver:exported=false"
+        ],
+        "jvmClasses": [
+          "android/R$drawable",
+          "android/app/Notification",
+          "android/app/Notification$Action",
+          "android/app/Notification$Action$Builder",
+          "android/app/Notification$BigTextStyle",
+          "android/app/Notification$Builder",
+          "android/app/Notification$Style",
+          "android/app/NotificationChannel",
+          "android/app/NotificationManager",
+          "android/app/PendingIntent",
+          "android/app/RemoteInput",
+          "android/app/RemoteInput$Builder",
+          "android/content/Context",
+          "android/graphics/drawable/Icon",
+          "android/os/Build$VERSION",
+          "lith/lapis/LapisContext",
+          "lith/lapis/LapisHost",
+          "lith/lapis/LapisReceiver"
+        ],
+        "permissions": [
+          "android.permission.POST_NOTIFICATIONS"
+        ]
+      }
+    },
+    "src/gen/linux.gen.ts": {
+      "platform": "linux",
+      "module": "notifications",
+      "requires": {
+        "dbusInterfaces": [
+          "org.freedesktop.Notifications"
+        ]
+      }
+    },
+    "src/gen/macos.gen.ts": {
+      "platform": "macos",
+      "module": "UserNotifications",
+      "requires": {
+        "frameworks": [
+          "UserNotifications"
+        ],
+        "swiftSources": [
+          "src/gen/swift/LithBindgen.swift",
+          "src/gen/swift/UserNotifications.gen.swift"
+        ]
+      }
+    },
+    "src/gen/windows-winrt.gen.ts": {
+      "platform": "windows",
+      "module": "notifications",
+      "requires": {
+        "winrtClasses": [
+          "Windows.Data.Xml.Dom.XmlDocument",
+          "Windows.UI.Notifications.ToastNotification",
+          "Windows.UI.Notifications.ToastNotificationManager"
+        ]
+      }
+    },
+    "src/gen/windows.gen.ts": {
+      "platform": "windows",
+      "module": "win32",
+      "requires": {
+        "libraries": [
+          "KERNEL32.dll",
+          "OLE32.dll",
+          "SHELL32.dll"
+        ]
+      }
+    }
+  }
+}

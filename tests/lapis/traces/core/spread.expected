@@ -1,0 +1,160 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui createElement 16777220 View
+ui setClass 16777220 "p-2 m-1"
+ui setAttribute 16777220 role "button"
+ui on 16777220 Click
+ui setAttribute 16777220 data-state "btn"
+ui createElement 16777221 Marker
+ui insert 16777220 16777221 0
+ui createText 16777222 "press"
+ui insert 16777220 16777222 16777221
+ui insert 16777219 16777220 0
+ui createElement 16777223 View
+ui setAttribute 16777223 role "button"
+ui setAttribute 16777223 data-state "btn"
+ui createElement 16777224 Marker
+ui insert 16777223 16777224 0
+ui createText 16777225 "plain"
+ui insert 16777223 16777225 16777224
+ui insert 16777219 16777223 0
+ui createElement 16777226 View
+ui createElement 16777227 Text
+ui createElement 16777228 Marker
+ui insert 16777227 16777228 0
+ui createText 16777229 "apples"
+ui insert 16777227 16777229 16777228
+ui createText 16777230 " × "
+ui insert 16777227 16777230 0
+ui createElement 16777231 Marker
+ui insert 16777227 16777231 0
+ui createText 16777232 "1"
+ui insert 16777227 16777232 16777231
+ui createText 16777233 " ("
+ui insert 16777227 16777233 0
+ui createElement 16777234 Marker
+ui insert 16777227 16777234 0
+ui createText 16777235 "n!"
+ui insert 16777227 16777235 16777234
+ui createText 16777236 ")"
+ui insert 16777227 16777236 0
+ui insert 16777226 16777227 0
+ui insert 16777219 16777226 0
+ui createElement 16777237 Text
+ui createElement 16777238 Marker
+ui insert 16777237 16777238 0
+ui createText 16777239 "apples"
+ui insert 16777237 16777239 16777238
+ui createText 16777240 " × "
+ui insert 16777237 16777240 0
+ui createElement 16777241 Marker
+ui insert 16777237 16777241 0
+ui createText 16777242 "1"
+ui insert 16777237 16777242 16777241
+ui createText 16777243 " ("
+ui insert 16777237 16777243 0
+ui createElement 16777244 Marker
+ui insert 16777237 16777244 0
+ui createText 16777245 "default"
+ui insert 16777237 16777245 16777244
+ui createText 16777246 ")"
+ui insert 16777237 16777246 0
+ui insert 16777219 16777237 0
+ui createElement 16777247 Text
+ui createElement 16777248 Marker
+ui insert 16777247 16777248 0
+ui createText 16777249 "fixed"
+ui insert 16777247 16777249 16777248
+ui createText 16777250 " × "
+ui insert 16777247 16777250 0
+ui createElement 16777251 Marker
+ui insert 16777247 16777251 0
+ui createText 16777252 "7"
+ui insert 16777247 16777252 16777251
+ui createText 16777253 " ("
+ui insert 16777247 16777253 0
+ui createElement 16777254 Marker
+ui insert 16777247 16777254 0
+ui createText 16777255 "given"
+ui insert 16777247 16777255 16777254
+ui createText 16777256 ")"
+ui insert 16777247 16777256 0
+ui insert 16777219 16777247 0
+ui createElement 16777257 View
+ui setClass 16777257 "p-2"
+ui insert 16777219 16777257 0
+ui insert 16777218 16777219 0
+ui setAttribute 16777220 tabindex "0"
+ui setAttribute 16777220 aria-label "common"
+ui setAttribute 16777223 disabled ""
+ui setAttribute 16777257 role "group"
+ui insert 16777217 16777219 0
+view
+  view
+    view aria-label=common data-state=btn tabindex=0 role=button
+      "press"
+    view data-state=btn disabled= role=button
+      "plain"
+    view
+      text
+        "apples"
+        " × "
+        "1"
+        " ("
+        "n!"
+        ")"
+    text
+      "apples"
+      " × "
+      "1"
+      " ("
+      "default"
+      ")"
+    text
+      "fixed"
+      " × "
+      "7"
+      " ("
+      "given"
+      ")"
+    view role=group
+-- signals read through spread props
+ui setText 16777229 "pears"
+ui setText 16777239 "pears"
+ui setText 16777232 "2"
+ui setText 16777242 "2"
+ui setText 16777222 "PRESS"
+-- handlers come through the spread
+ui dispatch 16777220 Click
+clicked 1 at click
+ui dispatch 16777223 Click
+view
+  view
+    view aria-label=common data-state=btn tabindex=0 role=button
+      "PRESS"
+    view data-state=btn disabled= role=button
+      "plain"
+    view
+      text
+        "pears"
+        " × "
+        "2"
+        " ("
+        "n!"
+        ")"
+    text
+      "pears"
+      " × "
+      "2"
+      " ("
+      "default"
+      ")"
+    text
+      "fixed"
+      " × "
+      "7"
+      " ("
+      "given"
+      ")"
+    view role=group

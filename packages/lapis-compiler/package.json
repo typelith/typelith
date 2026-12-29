@@ -1,0 +1,186 @@
+{
+  "name": "@lapisui/compiler",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Lapis TIR macros, style and asset collections, and the Vite JSX transform",
+  "exports": {
+    ".": {
+      "typelith": "./src/transform.ts",
+      "types": "./dist/lapis-compiler/src/transform.d.ts",
+      "default": "./dist/lapis-compiler/src/transform.js"
+    },
+    "./vite": {
+      "typelith": "./src/vite.ts",
+      "types": "./dist/lapis-compiler/src/vite.d.ts",
+      "default": "./dist/lapis-compiler/src/vite.js"
+    },
+    "./lith-macro": {
+      "typelith": "./src/lith-macro.ts",
+      "types": "./dist/lapis-compiler/src/lith-macro.d.ts",
+      "default": "./dist/lapis-compiler/src/lith-macro.js"
+    },
+    "./client": {
+      "types": "./client.d.ts"
+    },
+    "./style": {
+      "typelith": "./src/style.ts",
+      "types": "./dist/lapis-compiler/src/style.d.ts",
+      "default": "./dist/lapis-compiler/src/style.js"
+    },
+    "./style-props": {
+      "typelith": "./src/style-props.ts",
+      "types": "./dist/lapis-compiler/src/style-props.d.ts",
+      "default": "./dist/lapis-compiler/src/style-props.js"
+    },
+    "./theme": {
+      "typelith": "./src/theme.ts",
+      "types": "./dist/lapis-compiler/src/theme.d.ts",
+      "default": "./dist/lapis-compiler/src/theme.js"
+    },
+    "./icons": {
+      "typelith": "./src/icons.ts",
+      "types": "./dist/lapis-compiler/src/icons.d.ts",
+      "default": "./dist/lapis-compiler/src/icons.js"
+    },
+    "./assets": {
+      "typelith": "./src/assets.ts",
+      "types": "./dist/lapis-compiler/src/assets.d.ts",
+      "default": "./dist/lapis-compiler/src/assets.js"
+    }
+  },
+  "imports": {
+    "#sys": {
+      "lith": "./src/host/sys-native.ts",
+      "lith-node": "./node/sys.ts",
+      "types": "./src/host/sys.d.ts",
+      "default": "./dist/lapis-compiler/node/sys.js"
+    },
+    "#sys/path": {
+      "lith": "./src/host/path-native.ts",
+      "lith-node": "./node/path.ts",
+      "types": "./src/host/path.d.ts",
+      "default": "./dist/lapis-compiler/node/path.js"
+    },
+    "#compress": {
+      "lith": "./src/host/compress-native.ts",
+      "lith-node": "./node/compress.ts",
+      "types": "./src/host/compress.d.ts",
+      "default": "./dist/lapis-compiler/node/compress.js"
+    },
+    "#logical-path": {
+      "lith": "./src/host/logical-path.ts",
+      "lith-node": "./src/host/logical-path.ts",
+      "types": "./src/host/logical-path.ts",
+      "default": "./dist/compiler/src/hir/tree/logical-path.js"
+    },
+    "#resources": {
+      "lith": "./src/host/resources.ts",
+      "lith-node": "./src/host/resources.ts",
+      "types": "./src/host/resources.ts",
+      "default": "./dist/compiler/src/fe/spec/resources.js"
+    },
+    "#digest": "./dist/compiler/src/host/digest-node.mjs"
+  },
+  "files": [
+    "src",
+    "node",
+    "dist",
+    "data",
+    "client.d.ts",
+    "licenses",
+    "tsconfig.json"
+  ],
+  "lith": {
+    "macro": {
+      "entry": "./src/lith-macro.ts",
+      "paths": [
+        "theme",
+        "root"
+      ],
+      "triggers": [
+        "lapisui:src/a11y/attach.ts#a11y",
+        "lapisui:src/host/native/session.ts#iconOf",
+        "lapisui:src/host/native/session.ts#styleOf",
+        "lapisui:src/jsx-runtime.ts#jsx",
+        "lapisui:src/motion/keyframes.d.ts#keyframes",
+        "lapisui:src/motion/values.ts#derive",
+        "lapisui:src/motion/values.ts#compositorFn",
+        "lapisui:src/runtime/runtime.ts#onMount",
+        "lapisui:src/signals/core.ts#signal",
+        "lapisui:src/signals/core.ts#effect",
+        "lapisui:src/styling/class.ts#cls",
+        "lapisui:src/styling/variants.ts#variants"
+      ],
+      "imports": [
+        "lapisui:src/jsx-runtime.ts#jsx",
+        "lapisui:src/compiler-runtime.ts#",
+        "lapisui:src/compiler-runtime.ts#StyleLookup",
+        "lapisui:src/compiler-runtime.ts#iconNames",
+        "lapisui:src/compiler-runtime.ts#styleTable",
+        "lapisui:src/compiler-runtime.ts#styles",
+        "lapisui:src/compiler-runtime.ts#classes",
+        "lapisui:src/compiler-runtime.ts#classLiterals",
+        "lapisui:src/compiler-runtime.ts#classMode",
+        "lapisui:src/compiler-runtime.ts#attrVariants",
+        "lapisui:src/compiler-runtime.ts#groupVariants",
+        "lapisui:src/compiler-runtime.ts#icons",
+        "lapisui:src/compiler-runtime.ts#fonts",
+        "lapisui:src/compiler-runtime.ts#fontFamilies",
+        "lapisui:src/compiler-runtime.ts#focusRing",
+        "lapisui:src/compiler-runtime.ts#images",
+        "lapisui:src/compiler-runtime.ts#ImageSource",
+        "lapisui:src/compiler-runtime.ts#ImageLoader",
+        "lapisui:src/compiler-runtime.ts#HostNode",
+        "lapisui:src/compiler-runtime.ts#hostElement",
+        "lapisui:src/compiler-runtime.ts#hostElementAt",
+        "lapisui:src/compiler-runtime.ts#setAttr",
+        "lapisui:src/compiler-runtime.ts#attrEffect",
+        "lapisui:src/compiler-runtime.ts#attrNamed",
+        "lapisui:src/compiler-runtime.ts#attrList",
+        "lapisui:src/compiler-runtime.ts#filterEffect",
+        "lapisui:src/compiler-runtime.ts#srcEffect",
+        "lapisui:src/compiler-runtime.ts#setClass",
+        "lapisui:src/compiler-runtime.ts#classEffect",
+        "lapisui:src/compiler-runtime.ts#styleEffect",
+        "lapisui:src/compiler-runtime.ts#setStyleProp",
+        "lapisui:src/compiler-runtime.ts#styleObject",
+        "lapisui:src/compiler-runtime.ts#listen",
+        "lapisui:src/compiler-runtime.ts#scrollAxis",
+        "lapisui:src/compiler-runtime.ts#behaviors",
+        "lapisui:src/compiler-runtime.ts#ref",
+        "lapisui:src/compiler-runtime.ts#attach",
+        "lapisui:src/compiler-runtime.ts#autofocus",
+        "lapisui:src/compiler-runtime.ts#children",
+        "lapisui:src/compiler-runtime.ts#attrId",
+        "lapisui:src/compiler-runtime.ts#recipeFromJSON",
+        "lapisui:src/web.ts#",
+        "lapisui:src/web.ts#registerWebClasses",
+        "lapisui:src/web.ts#WebClassTable",
+        "lapisui:src/web.ts#registerWebFonts",
+        "lapisui:src/web.ts#webFontFaceCss",
+        "lapisui:src/web.ts#WebFontFace"
+      ],
+      "decorators": [
+        "lapisui:src/signals/tracked.ts#tracked",
+        "lapisui:src/signals/tracked.ts#cached",
+        "lapisui:src/signals/tracked.ts#batched"
+      ],
+      "finalize": true
+    }
+  },
+  "dependencies": {
+    "typescript7": "npm:typescript@7.1.2"
+  },
+  "scripts": {
+    "build": "node ../../tools/lapis/gen-style-fields.mjs && node ../../node_modules/typescript7/bin/tsc -p tsconfig.json && node ../../tools/build/package-outputs.mjs --stamp lapis-compiler",
+    "test": "node --run build && node --test --test-concurrency=4 test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@typelith/compiler": "link:../compiler"
+  },
+  "peerDependencies": {
+    "lapisui": "workspace:*"
+  }
+}

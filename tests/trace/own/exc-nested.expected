@@ -1,0 +1,4 @@
+0 inner-try,inner-finally,after-inner
+1 inner-try,inner-catch,inner-finally,after-inner
+2 inner-try,inner-catch,inner-finally,outer-catch:from-catch
+3 inner-try,inner-finally,outer-catch:from-finally

@@ -1,0 +1,23 @@
+promise same true true true
+promise distinct false false false
+weakmap same true true true
+weakmap distinct false false false
+weakset same true true true
+weakset distinct false false false
+promise vs weakmap false false false
+url equal true true true
+url path false false false
+url query false false false
+url vs object false false false
+class vs class false false false
+class same true true true
+class vs plain false false false
+blob size false false false
+blob type false false false
+blob bytes true true true
+file name false false false
+signal aborted false false false
+headers true true true
+params true true true
+request true true true
+response true true true

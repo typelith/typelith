@@ -1,0 +1,32 @@
+1 undefined undefined a
+1 2 undefined a,b
+true true false
+[ 'a', 'b', 'c' ] [ 1, 2, undefined ] [ [ 'a', 1 ], [ 'b', 2 ], [ 'c', undefined ] ]
+true {"a":1,"b":2} { a: 1, b: 2, c: undefined }
+[ 'a', 'b', 'c' ] [ undefined, 3, undefined ] [ [ 'a', undefined ], [ 'b', 3 ], [ 'c', undefined ] ] {"b":3} { a: undefined, b: 3, c: undefined }
+[ 'c', 'b', 'a' ] [ undefined, 20, 10 ] [ [ 'c', undefined ], [ 'b', 20 ], [ 'a', 10 ] ] { c: undefined, b: 20, a: 10 }
+[ 'b' ] false true false { b: undefined }
+[ '0', '2', '10', '4294967294', 'z', 'a', '4294967295', '01', '-1' ] [ 0, 2, 10, 40, 9, undefined, 50, 3, -1 ] [
+  [ '0', 0 ],
+  [ '2', 2 ],
+  [ '10', 10 ],
+  [ '4294967294', 40 ],
+  [ 'z', 9 ],
+  [ 'a', undefined ],
+  [ '4294967295', 50 ],
+  [ '01', 3 ],
+  [ '-1', -1 ]
+]
+{"0":0,"2":2,"10":10,"4294967294":40,"z":9,"4294967295":50,"01":3,"-1":-1} {
+  '0': 0,
+  '2': 2,
+  '10': 10,
+  '4294967294': 40,
+  z: 9,
+  a: undefined,
+  '4294967295': 50,
+  '01': 3,
+  '-1': -1
+}
+[ 'other', 'b' ] [ [ 'other', 'x' ], [ 'b', undefined ] ] true { other: 'x', b: undefined }
+[ 'b' ]

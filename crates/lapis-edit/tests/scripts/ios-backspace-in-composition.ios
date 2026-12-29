@@ -1,0 +1,7 @@
+# iOS soft keyboard: backspace while composing deletes only inside the composition and ends it when empty
+setMarkedText "nih" sel(3,0) repl(nil)
+deleteBackward
+expect text="ni" marked=0,2 sel=2
+deleteBackward
+deleteBackward
+expect text="" marked=nil

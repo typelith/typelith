@@ -1,0 +1,7 @@
+labels: PASS=7254 FAIL=0
+textencoder: PASS=330 FAIL=0
+utf: PASS=310 FAIL=0
+single-byte: PASS=7226 FAIL=0
+legacy-mb: PASS=938 FAIL=0
+streams: PASS=203 FAIL=0
+TOTAL: PASS=16261 FAIL=0

@@ -1,0 +1,9 @@
+{"env":{"node":"v26.12.1","icu":"78.3","unicode":"17.0","tzdata":"2026e","tool":"d5ce884ca52a311f"}}
+{"name":"binding","src":"af2a61694d00a936","exit":0}
+{"name":"brand","src":"4dff4e39d04633dc","exit":0}
+{"name":"builtin","src":"a45376dd125dbc4f","exit":0}
+{"name":"head","src":"525d127f6dc7d99d","exit":0}
+{"name":"relational-constraints","src":"e0f8170a1c5df95a","exit":0}
+{"name":"type-param","src":"526e0d1cb94a3d80","exit":0}
+{"name":"unrelated","src":"80c3beadfcc0692d","exit":0}
+{"name":"writes","src":"2cc59bb3e39da8ca","exit":0}

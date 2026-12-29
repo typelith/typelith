@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/android-recognize.gen.ts": {
+      "platform": "android",
+      "module": "speech_recognize_android",
+      "requires": {
+        "jvmClasses": [
+          "android/content/Context",
+          "lith/lapis/LapisContext",
+          "lith/lapis/LapisHost",
+          "lith/lapis/LapisSpeech"
+        ],
+        "permissions": [
+          "android.permission.RECORD_AUDIO"
+        ],
+        "queries": [
+          "action:android.speech.RecognitionService"
+        ]
+      }
+    },
+    "src/gen/android.gen.ts": {
+      "platform": "android",
+      "module": "speech_android",
+      "requires": {
+        "jvmClasses": [
+          "android/content/Context",
+          "lith/lapis/LapisContext",
+          "lith/lapis/LapisSpeech"
+        ],
+        "queries": [
+          "action:android.intent.action.TTS_SERVICE"
+        ]
+      }
+    },
+    "src/gen/macos.gen.ts": {
+      "platform": "macos",
+      "module": "AVFAudio",
+      "requires": {
+        "frameworks": [
+          "AVFAudio"
+        ],
+        "swiftSources": [
+          "src/gen/swift/LithBindgen.swift",
+          "src/gen/swift/AVFAudio.gen.swift"
+        ]
+      }
+    }
+  }
+}

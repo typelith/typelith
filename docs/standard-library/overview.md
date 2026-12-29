@@ -1,0 +1,142 @@
+# Standard library
+
+This document describes how the standard library is built, which modules and APIs exist, and their main limits. It is for people who write programs and for people who add to the library.
+
+## Division of work
+
+```text
+program
+  │  JavaScript built-ins, web APIs, lith:* modules
+  ▼
+packages/std            TypeScript: semantics, checks, conversions
+  │  lith:internal:*     typed entry points
+  ▼
+crates/                  Rust: memory, I/O, system calls, codecs, cryptography
+```
+
+The behaviour that JavaScript and the web specify is written in TypeScript in `packages/std/src`. It is compiled together with the program, so the optimizer sees through it and a program links only what it reaches. Rust provides what TypeScript cannot: object storage, operating system access, and libraries such as TLS, ICU4X and `ring`.
+
+| Where | Content |
+| --- | --- |
+| `packages/std/src/*.ts` | Built-ins and web APIs |
+| `packages/std/src/lith/*.ts` | The `lith:*` modules |
+| `packages/std/lib/*.d.ts` | Type declarations that programs check against |
+| `crates/lith-runtime`, `crates/lith-core` | Object model, event loop, system interface |
+| Capability crates | HTTP, filesystem, compression, cryptography, intl and similar; each linked only when used |
+
+The `lith:internal:*` modules are for the standard library only. Importing one from a program is an error (`TSS1038`).
+
+## Choosing the libraries
+
+`compilerOptions.lib` in `tsconfig.json` selects what a program may use.
+
+| `lib` entry | Gives |
+| --- | --- |
+| `esnext` | JavaScript built-ins |
+| `lith.web` (or `web`) | Web APIs and `lith:http` |
+| `lith` | The `lith:*` modules |
+| `lith.ffi` | `lith:ffi` |
+
+The default is `["esnext", "lith.web", "lith"]`. Naming a library that does not exist reports `TSS0002`. Using a module whose library is not enabled reports `TSS0005`.
+
+## `lith:*` modules
+
+| Module | Content |
+| --- | --- |
+| `lith:fs` | Files and directories, synchronous and `Promise` forms, file handles, streams, `glob`, `watch`, atomic `rename` and `exchange` |
+| `lith:path` | POSIX and Windows paths, file URLs |
+| `lith:process` | Arguments, environment, signals, child processes, pseudo terminals, third-party notices |
+| `lith:os` | Host, memory and CPU information |
+| `lith:net` | TCP, TLS, Unix sockets, UDP, DNS lookup |
+| `lith:http` | HTTP/1.1 server, TLS, file responses with ranges, WebSocket upgrade |
+| `lith:worker` | [Threads](#workers) |
+| `lith:crypto` | Hashes, HMAC, KDFs, AEAD ciphers, signatures, key agreement, random values |
+| `lith:compress` | gzip, deflate, Brotli, Zstandard, CRC-32 |
+| `lith:archive` | tar and zip |
+| `lith:encoding` | Charsets, hex and Base64 streams, line and server-sent event streams, domain names |
+| `lith:serde` | Typed decoding and encoding of JSON, JSON5, CBOR, TOML, YAML and dotenv |
+| `lith:cli` | `parseArgs`, `inspect`, `styleText`, string width |
+| `lith:storage` | Persisting `localStorage` to a file |
+| `lith:test` | `test`, `describe`, hooks, mocks, assertions, `bench` |
+| `lith:reflect` | Type reflection |
+| `lith:scalar` | Fixed-width integer and single-precision operations; part of `esnext` |
+| `lith:ffi` | Calling C libraries; see [FFI and bindgen](../toolchain/ffi-and-bindgen.md) |
+
+The declarations in `packages/std/src/lith/` are the reference for signatures.
+
+`JSON.parse<T>` and the codecs of `lith:serde` are specialized at compile time: the compiler generates a reader or writer for the concrete type and options. There is no run-time reflection behind them.
+
+Databases are in a separate package; see [databases](db.md). HTTP/2 and HTTP/3 are in `@typelith/http23`.
+
+## Node APIs
+
+There are no `node:` built-in modules. A program uses the `lith:*` modules. Several of them use Node's names and meanings (`lith:worker`, `lith:cli`, `lith:path`, `lith:test`) but are subsets.
+
+## Web APIs
+
+Declared in `packages/std/lib/lith.web.d.ts`.
+
+| Area | Names |
+| --- | --- |
+| Console and timers | `console`, `setTimeout`, `setInterval`, `queueMicrotask`, `performance` |
+| Text and binary | `TextEncoder`, `TextDecoder` and their streams, `atob`, `btoa`, `Blob`, `File`, `structuredClone` |
+| Streams | `ReadableStream` (including byte streams and BYOB readers), `WritableStream`, `TransformStream`, queuing strategies, `CompressionStream`, `DecompressionStream` |
+| Events | `Event`, `EventTarget`, `CustomEvent`, `AbortController`, `AbortSignal`, `DOMException`, `MessageEvent` |
+| Network | `fetch`, `Request`, `Response`, `Headers`, `FormData`, `URL`, `URLSearchParams`, `WebSocket`, `EventSource` |
+| Crypto | `crypto.getRandomValues`, `crypto.randomUUID`, `crypto.subtle`; see [Web Crypto](web-crypto.md) |
+| Storage | `localStorage`, `sessionStorage` |
+| Async context | `AsyncContext`, `AsyncLocalStorage` |
+
+### Limits
+
+- `fetch` speaks HTTP/1.1. It follows at most 20 redirects and drops `Authorization`, `Cookie`, `Proxy-Authorization` and `Host` when a redirect changes origin.
+- `formData()` accepts at most 128 MiB and 10,000 fields ([deviation #55](../language/deviations.md)).
+- `localStorage` and `sessionStorage` hold at most 5 MiB of UTF-16 code units each and live in memory. `persistLocalStorage(path)` from `lith:storage` writes `localStorage` to a file. There are no `storage` events and no property-style access.
+- `statusText` is not sent over the network ([deviation #40](../language/deviations.md)).
+
+## JavaScript built-ins
+
+The built-ins follow ECMAScript within the [language subset](../language/subset.md). Differences that affect library code are listed in [deviations](../language/deviations.md). The main ones:
+
+| Area | Behaviour |
+| --- | --- |
+| `eval`, `new Function` | Not allowed (`TSS1008`) |
+| `Proxy` | Does not exist; `Reflect` is partial ([deviation #28](../language/deviations.md)) |
+| Arrays | Dense; no holes ([deviation #3](../language/deviations.md)) |
+| `import()` | Resolved at compile time ([deviation #27](../language/deviations.md)) |
+| Regular expressions | The `regress` engine; no `d` flag ([deviations #19, #60](../language/deviations.md)) |
+| Transcendental functions | May differ from V8 in the last digit ([deviation #34](../language/deviations.md)) |
+| `Intl` | ICU4X; only the configured locales exist ([deviations #24, #37 to #43](../language/deviations.md)) |
+| `Temporal` | Implemented; time zones and non-ISO calendars come from native data |
+
+## Adding to the library
+
+- Put behaviour in TypeScript. Add a Rust entry only for what needs the system or a native library.
+- Keep a rarely used feature in its own module so that programs that do not use it do not carry it.
+- Declare the public type in `packages/std/lib` or in the module file.
+- Third-party code or ported algorithms need an entry in `packages/std/lith-licenses.json`; see [licences](../toolchain/licenses.md).
+
+## Workers
+
+`lith:worker` is a subset of `node:worker_threads` with the same names: `Worker`, `MessagePort`, `parentPort`, `workerData`, `isMainThread` and `threadId`. Each worker has its own heap, globals and event loop. Only a `SharedArrayBuffer` is shared; a message is a structured clone.
+
+```ts
+import { Worker } from "lith:worker";
+
+const w = new Worker(new URL("./worker.ts", import.meta.url), { workerData: { n: 3 } });
+w.on("message", (m: unknown) => console.log(m));
+```
+
+This form, with a literal `new URL(…, import.meta.url)`, is the only one: every worker entry is compiled into the executable. A module shared by two entries is initialized once in each worker.
+
+Differences from Node:
+
+- An uncaught exception in a worker is printed there. The parent gets `error` with the message `Worker terminated by an uncaught exception`, not the thrown value, then `exit` with code 1.
+- `process.exit` in a worker ends only that worker.
+- Class instances arrive as class instances.
+- `terminate()` asks the worker to end and interrupts `Atomics.wait`, but does not preempt running code.
+- The order of output of different threads is unspecified.
+
+Not available: `MessageChannel`, transferring a `MessagePort`, `BroadcastChannel`, `receiveMessageOnPort`, `resourceLimits`, the `stdout` and `stderr` options, and a transfer list for `postMessage`.
+
+A `SharedArrayBuffer` is never detached, transferred or grown, and is not assignable to `ArrayBuffer`. `Atomics` works on 8, 16 and 32-bit integer arrays and is sequentially consistent; `wait`, `waitAsync` and `notify` need an `Int32Array`; `BigInt64Array` is not supported. `Atomics.wait` is allowed on the main thread.

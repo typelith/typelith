@@ -1,0 +1,11 @@
+before super
+parent ok
+after super child-field
+child-field
+before super
+caught parent failed
+outer parent failed
+parent ok
+cond 1
+parent ok
+cond 1

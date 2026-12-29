@@ -1,0 +1,32 @@
+stmt getters [get lit,get one,get self]
+true number 1 a 0 0 G
+folded getters [get lit,get one,get yes,get lit,get self,get self,get kind]
+if getter [get kind,then]
+switch getter [get kind,case]
+a aa 1 2 2 -1 false
+arith getters [get lit,get lit,get lit,get lit,get one,get one,get one,get one,get yes]
+write [get one,set w 1,get one]
+2 y false false new F
+9 2 false
+b false 5 7
+q false
+4 k1 1 9 true big
+unused parse !SyntaxError
+unused null deref !TypeError
+unused getter get lit
+unused new ctor
+unused index !TypeError
+unused call chain cb1+cb2
+unused toString ts+ts+ts
+unused arith valueOf vo
+unused compare get lit+get one
+unused cond get yes+get lit+get yes+get lit+get yes
+dead store get one+get one+get lit
+unused throw fn !RangeError
+unused in !TypeError
+unused instanceof getter get self
+unused array lit get lit+get one+get lit
+unused await-free async async body
+unused spread iter
+unused destructure get lit+get one
+unused div InfinityNaN

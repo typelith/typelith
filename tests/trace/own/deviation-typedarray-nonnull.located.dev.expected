@@ -1,0 +1,3 @@
+0 2
+undefined
+TypeError expected a number, got undefined @typelith-workspace:tests/trace/own/deviation-typedarray-nonnull.ts#component:3

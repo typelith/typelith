@@ -1,0 +1,431 @@
+# Deviations from JavaScript
+
+A Typelith program gives the same output as the same program on V8, or it throws a catchable `TypeError` at the first place where a value does not have its declared type. Everything else that differs is listed here. A difference that is not listed is a bug.
+
+The reference is Node 26.12.1. "Node" below means that version.
+
+**Rules of this list.** `node tools/corpus/reference.mjs --check` compares it with the test programs in both directions.
+
+- An entry is a heading `### #N Title`, or `### RN Title` for the cases where Typelith follows the specification and Node does not. A line `Programs:` names the programs under `tests/trace/` that fix the behaviour. An entry without one has a line `No program:` with the reason.
+- Such a program starts with `// @deviation: #N — what differs` (several numbers are separated by commas), has `"deviation": true` in the manifest, and has its own `.expected`.
+- Numbers are not used again, so some are missing.
+- A new difference is either fixed or added here with a program.
+
+## Types and conversions
+
+### #1 Conversions are checked at run time
+
+`as`, `!`, a parameter boundary, the result of a call through a function type and similar places check the value against the target type, unless the compiler proves it. A failed check throws a `TypeError` there. Node checks nothing: it goes on, and fails later, elsewhere, or not at all.
+
+- The check comes before the value is used. For `(f as (x: number) => void)(arg())` it comes before `arg()` is evaluated, and `x as Disposable` fails before the resource is registered.
+- A target of literal types is checked for its literals. An invalid `Intl` option or digest name that is hidden behind `as` fails at the cast, not as a `RangeError` in the library.
+- A target of a tuple type is checked for its length and its elements, a class for the class of the instance, `bigint` for a bigint.
+- A method checks its receiver: calling it on `null` or on an object of another class throws at its entry.
+- A variable without an annotation holds every type that is written to it. Using it as the type that narrowing promises is checked, because a closure may have written another type.
+- A generic interface whose members accept a primitive in one instance and not in another is checked as well.
+
+Programs: `tests/trace/own/actual-argv-registers.ts`, `tests/trace/own/bigint-union-casts.ts`, `tests/trace/own/dev-as-cast.ts`, `tests/trace/own/deviation-boundary-records.ts`, `tests/trace/own/deviation-intl-collator.ts`, `tests/trace/own/deviation-intl-datetime-format.ts`, `tests/trace/own/deviation-intl-display-segmenter.ts`, `tests/trace/own/deviation-intl-number-format.ts`, `tests/trace/own/deviation-intl-plural-rules.ts`, `tests/trace/own/deviation-intl-relative-time-format.ts`, `tests/trace/own/deviation-lith-crypto-digest.ts`, `tests/trace/own/deviation-typedarray-nonnull.ts`, `tests/trace/own/devirt-unproven-receiver.ts`, `tests/trace/own/flow-let-closure-write.ts`, `tests/trace/own/formal-exact-literals.ts`, `tests/trace/own/formal-function-return.ts`, `tests/trace/own/formal-tuple-membership.ts`, `tests/trace/own/getter-call-order-casts.ts`, `tests/trace/own/guard-hot-paths-casts.ts`, `tests/trace/own/iface-as-primitive.ts`, `tests/trace/own/object-keyword.ts`, `tests/trace/own/r1-bigint.ts`, `tests/trace/own/reachable-tuple-class.ts`, `tests/trace/own/sccp-failed-cast.ts`, `tests/trace/own/structural-array-method-void-union.ts`, `tests/trace/own/unit-migrations/nullish-call.ts`, `tests/trace/own/unit-migrations/nullish-get-casts.ts`, `tests/trace/own/unit-migrations/nullish-get-this-probe.ts`, `tests/trace/own/unit-migrations/this-nullish-facts.ts`, `tests/trace/own/unit-migrations/this-read-facts.ts`, `tests/trace/own/using-basic.ts`, `tests/trace/own/using-stacks.ts`, `tests/trace/own/visible-rewrites/checks-kept.ts`, `tests/trace/own/visible-rewrites/void-union-checked.ts`, `tests/trace/own/weakmap-errors-iter-casts.ts`.
+
+### #2 There is no prototype chain
+
+`Object.getPrototypeOf` does not exist. `key in obj` sees own data members and the methods, accessors and `constructor` of the class, inherited ones included. It does not see the methods of an array or the members of `Object.prototype`: `"toString" in obj` is `false`. Static accessors of a class are fixed and cannot be deleted.
+
+Programs: `tests/trace/own/dev-in-no-prototype.ts`, `tests/trace/own/okread-presence.ts`.
+
+### #17 Array methods taken as values need a real array
+
+`const f = [1].includes; f.call(receiver)` accepts only an array as its receiver. For an array-like object or a string it throws a `TypeError`; JavaScript treats them as arrays.
+
+Programs: `tests/trace/own/dev-array-method-value-receiver.ts`.
+
+### #18 Dictionaries have no prototype
+
+A `Record<string, T>` or an object with an index signature has no `toString` or other member of `Object.prototype`. A value that is read from a dictionary of unknown origin is checked against `T`.
+
+Programs: `tests/trace/own/dev-record-dictionary.ts`.
+
+### #22 The polymorphic `this` type is checked
+
+A value typed `this` can be an object of another class when it is reached through a base class or an interface, for example `(v3 as Vec2).copy(new Vec2())`. It is checked where it first becomes the receiver's type: at the entry of the overriding method, at the read of the field, or at the result of the call. JavaScript continues and reads `undefined`.
+
+Programs: `tests/trace/own/dev-this-type-lie.ts`.
+
+### #23 `new` through a value that is not a class
+
+A class used as a value is a function value that constructs an instance. When a cast declares an ordinary function to be a constructor, `new v(…)` calls it with `this` undefined and checks the result. JavaScript throws for an arrow function and constructs an object for a `function` declaration.
+
+Programs: `tests/trace/own/dev-class-value-type-lie.ts`.
+
+### #45 Casts to ambient interfaces are checked in development builds
+
+`as` to an interface of the standard library, such as `Number` or `Iterable<T>`, is checked in a development build. A release build lets it pass, as Node does.
+
+Programs: `tests/trace/own/ambient-interface-guard.ts`.
+
+### #46 Writes to object members are guarded in development builds
+
+In a development build, replacing a method and writing a value of the wrong type into a typed `Record` throw a `TypeError`.
+
+Programs: `tests/trace/own/object-member-write-guards.ts`.
+
+### #47 A guard can answer before a built-in does
+
+In a development build the type guard of `WeakRef` and `FinalizationRegistry` rejects a primitive argument first. The error is a `TypeError` in both cases; only the message differs.
+
+Programs: `tests/trace/own/weakref-basic.ts`.
+
+## Objects and classes
+
+### #11 A class expression is one class
+
+A class expression or a class declared in a function is one class, however often it is evaluated. JavaScript makes a new class each time. This shows in its static members, which are shared. A method value of such a class is allocated at each read, so two reads of the same method are not equal.
+
+Programs: `tests/trace/own/dev-class-expr-identity.ts`, `tests/trace/own/dev-local-class-method-identity.ts`.
+
+### #29 Reading a variable before its first assignment
+
+`let x!: T` at the top level of a module, and `let x: T` without an initial value, throw a `ReferenceError` when they are read before the first assignment and `T` does not accept `undefined`. JavaScript reads `undefined`.
+
+Programs: `tests/trace/own/dev-definite-unassigned.ts`, `tests/trace/own/deviation-let-before-write.ts`, `tests/trace/own/unit-migrations/nullish-call.ts`, `tests/trace/soundness/p06_static_uninit.ts`.
+
+### #44 Early access to private instance fields
+
+JavaScript throws a `TypeError` when a private instance field is used before its definition. Here the read usually gives the initial value of the storage and a write takes effect. A field for which the class contains `#x in o` keeps track of its definition and throws, and so do static private fields.
+
+Programs: `tests/trace/own/deviation-private-early.ts`.
+
+### #49 Methods of an object literal are shared
+
+Two objects made by the same object literal share their method values: `o1.m === o2.m` is `true`.
+
+No program: a compiler fixture, `packages/compiler/test/fixtures/dev/literal-method-identity.ts`.
+
+### #50 A method value belongs to the class that implements it
+
+`const m = viaBase.area` gives the implementation of the object's own class. `m.call(receiver)` throws a `TypeError` when the receiver is an instance of the base class only. JavaScript runs the method, and the fields of the subclass read as `undefined`.
+
+No program: a compiler fixture, `packages/compiler/test/fixtures/dev/deviation-super-method-call.ts`.
+
+### #54 `Object.getOwnPropertyNames` of a function or a class
+
+It throws a `TypeError`. `prototype` and static methods are not properties here, so a list would be incomplete.
+
+No program: `tests/trace/own/object-own-names.ts` compares all other values with Node.
+
+### #56 Only optional class fields can be deleted
+
+A class field whose declared type excludes `undefined` is not configurable. `Reflect.deleteProperty` returns `false` and `delete` throws a `TypeError`, as strict mode does for such a property. A read therefore keeps its declared type.
+
+Programs: `tests/trace/own/field-delete-nullable.ts`.
+
+### #57 Methods cannot be replaced
+
+Assigning to the name of a method of a class, or of an object literal's method that reads `this`, throws a `TypeError`.
+
+Programs: `tests/trace/own/method-assign-rejected.ts`.
+
+### #58 A member that is added again keeps its place
+
+An object of a static type lists its keys in the order of its declared slots. After `delete o.x; o.x = v`, JavaScript lists `x` last and Typelith lists it at its declared place. The order of keys is otherwise the order of creation, but Typelith gives no general guarantee for it.
+
+Programs: `tests/trace/own/object-delete-readd.ts`.
+
+### #62 `new` on a class taken from `constructor`
+
+`new (a.constructor as typeof Uint8Array)(3)` throws a `TypeError` unless the program also uses the class as a value elsewhere, as in `const C = Uint8Array`. The factory of a class is generated only where its name is used as a value.
+
+No program: no test program covers it.
+
+### #63 `length` of some built-in classes
+
+`Error.length`, `Map.length` and the `length` of some other built-in classes follow the parameters of their implementation, not the specification. For example `Error.length` is 2 instead of 1. The `length` of the classes and functions of a program is right.
+
+No program: no test program covers it.
+
+### #64 A computed key that turns out to be `constructor`
+
+`x[key]` and `Reflect.get(x, key)` on a class instance or a class throw a `TypeError` when `key` is `constructor` and the compiler cannot know it. `x.constructor` and a key of a finite literal type give the class.
+
+No program: no test program covers it.
+
+### #28 `Reflect` is limited
+
+There is no `Proxy`, and `Reflect` has no `defineProperty`, `getPrototypeOf`, `setPrototypeOf` or `construct`.
+
+- `Reflect.get` and `Reflect.apply` need the type of their result, as `Reflect.get<T>(o, k)` or `Reflect.get(o, k) as T` (diagnostic TSS1063). The result is checked against it.
+- With a constant key, `Reflect.set` acts like the typed write `(o as { k?: unknown }).k = v`. A key that a class instance or an object literal does not have, and an accessor without a setter, throw a `TypeError`.
+- With a computed key, data fields can be read. Writing a field, calling an accessor and taking a method value need a member marked `@reflect` (from `lith:reflect`), for instances of built-in classes too. Otherwise a `TypeError` is thrown. Written values are checked against the declared type. An object literal cannot be written through a computed key; arrays, typed arrays and dictionaries can.
+- `Reflect.ownKeys` gives the result of `Object.keys`, with `length` for arrays, and `length` and `name` for functions.
+
+Programs: `tests/trace/own/dev-reflect-annot.ts`, `tests/trace/own/dev-reflect-as.ts`, `tests/trace/own/dev-reflect.ts`, `tests/trace/own/deviation-class-new-key.ts`, `tests/trace/own/jsongap-computed.ts`, `tests/trace/own/okread-denied.ts`, `tests/trace/own/reflect-get-unannotated.ts`, `tests/trace/own/reflect-pair-unannotated.ts`, `tests/trace/own/reflect-trampoline.ts`, `tests/trace/own/unit-migrations/native-only/reflection-abi.ts`.
+
+## Arrays and generators
+
+### #3 Arrays are dense
+
+- A write at `a.length` appends. A write beyond it, at a negative index or at a fraction throws a `RangeError`; JavaScript makes a hole or a property.
+- `a.length = n` with a larger `n` adds real `undefined` elements, which `map` and `forEach` visit. When the element type excludes `undefined`, giving such an element to a callback fails its check.
+- A `number[]` or `boolean[]` cannot be made longer this way: it throws a `TypeError` and the length stays the same.
+
+Programs: `tests/trace/own/dev-arr-oob-write.ts`, `tests/trace/own/dev-array-keep-storage-grow.ts`, `tests/trace/own/dev-array-length-grow.ts`.
+
+### #35 `next()` without an argument
+
+When a generator uses the result of `yield` and its `TNext` excludes `undefined`, `.next()` without an argument throws a `TypeError` where the generator resumes. Declare `TNext` as `T | undefined` to allow it.
+
+Programs: `tests/trace/own/dev-generator-missing-next.ts`.
+
+### #36 Template objects are not frozen
+
+The template object of a tagged template and its `raw` array are typed as read-only, but they are not frozen. A write through a cast to a mutable array takes effect; JavaScript throws. The same call site still gives the same object each time.
+
+Programs: `tests/trace/own/dev-template-object-frozen.ts`.
+
+## Errors and control flow
+
+### #6 Stack overflow ends the program
+
+Recursion that is too deep ends the process with the message `call stack exhausted`. It is not a `RangeError` that can be caught, and `catch` and `finally` do not run. This is the only intended trap.
+
+Programs: `tests/trace/own/dev-deep-recursion-trap.ts`, `tests/trace/own/dev-stack-async-trap.ts`, `tests/trace/own/dev-stack-callback-trap.ts`, `tests/trace/own/dev-stack-chain-trap.ts`, `tests/trace/own/dev-stack-closure-trap.ts`, `tests/trace/own/dev-stack-getter-trap.ts`, `tests/trace/own/dev-stack-method-trap.ts`, `tests/trace/own/dev-stack-mutual-trap.ts`.
+
+### #48 The report of an uncaught error
+
+It is formatted differently. A rejection with a value that is not an `Error` is printed as `Uncaught (in promise) v`, and an uncaught I/O error lacks the outer brackets of Node.
+
+Programs: `tests/trace/own/async-unhandled-value.ts`, `tests/trace/own/io-unhandled.ts`, `tests/trace/own/unhandled-rejection-value.ts`.
+
+### #51 Errors have no `stack`
+
+An `Error` has no own property `stack`, and reading it gives `undefined`. For the same reason `console.trace` prints one line. `console` prints a `stack` string that the program assigned. The report of an uncaught exception can show native stack frames; they are not part of the error object.
+
+Programs: `tests/trace/own/dev-error-no-stack.ts`.
+
+### #52 `message` and `cause` of an error are never enumerable
+
+`new Error()` followed by `e.message = "x"` makes an enumerable property in JavaScript. Here it stays non-enumerable.
+
+Programs: `tests/trace/own/dev-error-write-nonenumerable.ts`.
+
+## Modules
+
+### #27 `import()` is resolved at compile time
+
+The argument must be a string literal (diagnostic TSS1026). The imported module is initialised at the start of the program with the static imports, before the importing module. The namespace is a plain object with the values at the time of the call, not a set of live bindings.
+
+Programs: `tests/trace/own/dev-dynamic-import/main.ts`.
+
+### #61 Modules that exist only in Typelith
+
+`lith:http` file responses, and struct types and `fromPointer` of `lith:ffi`, have no counterpart in Node, so their programs are checked against their own expected output.
+
+Programs: `tests/trace/own/http-file-response.ts`, `tests/trace/own/lith-ffi-struct-abi/roundtrip.ts`.
+
+## JSON, regular expressions and numbers
+
+### #13 Key order of a typed `JSON.parse`
+
+`JSON.parse<T>` with a concrete object type gives the keys in the order in which `T` declares them, not in the order of the text.
+
+Programs: `tests/trace/own/dev-json-parse-order.ts`.
+
+### #20 A typed `JSON.parse` checks its result
+
+`JSON.parse<T>` throws a `TypeError` when the kinds in the text do not match `T`.
+
+Programs: `tests/trace/own/dev-record-dictionary.ts`, `tests/trace/own/json-parse-mismatch-typed.ts`.
+
+### #19 Results of a regular expression match
+
+`index`, `input` and `groups` are read-only. `Object.keys` lists them, but `console.log` prints only the elements of the array. There is no `indices` (flag `d`). The element type is `string | undefined`. `RegExp` cannot be subclassed (diagnostic TSS1036).
+
+Programs: `tests/trace/own/dev-regexp-unsupported.ts`.
+
+### #60 The regular expression engine
+
+These differences come from the engine, `regress` 0.12.0:
+
+- With the flag `i` and without `u` or `v`, `ſ` and `K` count as word characters and fold in literals, ranges and backreferences as in Unicode mode; so does `ı` in literals and ranges.
+- `\k<name>` after two groups with the same name in different alternatives matches the empty string when neither group took part in the match.
+- `[^\W\d]` with the flag `i` does not contain `s`, `S`, `k` and `K`.
+- With the flag `v`, a negated class with `\q{…}` of one character matches the excluded characters, and one with `\q{…}` strings that must be a `SyntaxError` is accepted. `[\q{}]` does not match the empty string. `[^\p{RGI_Emoji}&&\p{L}]` is refused with a `SyntaxError`.
+- With the flag `u` or `v`, a backreference can match the first half of a surrogate pair: `/(.)\1/u` matches in `"\ud83d\ud83d\ude00"`.
+- With the flag `u` or `v`, a pair written as `\ud83d\u{de00}` is refused with a `SyntaxError`, or in a class matches other characters.
+
+Programs: `tests/trace/own/regex-dfz-fold-word.ts`, `tests/trace/own/regex-dfz-references.ts`, `tests/trace/own/regex-diff-3-fold.ts`, `tests/trace/own/regex-surrogate-backreference.ts`, `tests/trace/own/regex-surrogate-escape.ts`, `tests/trace/own/regex-vsets-negated-strings.ts`.
+
+### #34 Last digit of transcendental functions
+
+The functions of the Rust `libm` differ from V8 by one unit in the last place for some arguments, for example `Math.sinh(710)`, `Math.cosh(-1)` and `Math.log10(3.993208408355713)`. The shortest decimal output differs accordingly.
+
+Programs: `tests/trace/own/math-transcendental-ulp.ts`, `tests/trace/own/num-format-math.ts`.
+
+## Internationalization
+
+Typelith uses ICU4X 2.4 with CLDR 49. Node uses ICU 78 with CLDR 48. The texts agree closely, but not everywhere.
+
+### #24 Only the configured languages exist
+
+The `Intl` constructors and the `toLocale…` methods know the languages listed under `"lith": { "locales" }` in `package.json`, or in `--locales`. Any other language gives one warning on stderr and the default language is used. `supportedLocalesOf` does not list it. The default is the language of the operating system if it is configured, and the first configured language otherwise.
+
+Unicode extensions in a language tag are ignored, except `-u-co`, `-u-kn` and `-u-kf` for `Collator`, `-u-hc` and `-u-ca` for `DateTimeFormat`, and `-u-nu`.
+
+Programs: `tests/trace/own/dev-intl-locale-fallback.ts`.
+
+### #59 Dates are formatted in the Gregorian calendar only
+
+`resolvedOptions().calendar` reports the calendar that the options, the language tag or the region ask for. A `Date` or a number is still formatted in the Gregorian calendar, without an error. A Temporal value with a date throws a `RangeError` when the calendar of the formatter is not `gregory`; Node formats it in that calendar.
+
+Programs: `tests/trace/own/deviation-temporal-gregorian-only/main.ts`, `tests/trace/own/deviation-temporal-restored-calendar/main.ts`.
+
+### #37 Number format and plural data
+
+- Units have names for length, area, mass, volume and duration. Others show their identifier: `50 kilometer-per-hour` for `50 km/h`.
+- Small differences in currency names, symbols, grouping and spaces, for example `JP¥` for `JPY` in French, or a no-break space between a currency code and `NaN`.
+- `PluralRules` has the ordinal category `one` for Spanish, uses `many` for very large integers in French and Spanish, and `selectRange` takes the category of the end of a range that CLDR does not list.
+
+Programs: `tests/trace/own/dev-intl-number-data.ts`, `tests/trace/own/dev-intl-plural-data.ts`.
+
+### #38 Date and time formats
+
+`DateTimeFormat` maps the requested fields to the nearest field set of ICU4X.
+
+- A month, or a year and a month, together with a time shows the whole date.
+- `month: "narrow"` alone gives the abbreviated month, and the width of the weekday follows the length of the whole format.
+- Some languages use other patterns: numeric months for `{ year, month: "short" }` in German, Japanese, Korean and Arabic, other padding of hours and days, and other separators between a date and a time zone name.
+- Canonical time zone names are the current ones: `Asia/Kolkata` for `Asia/Calcutta`. A few long names differ.
+- `dateStyle: "short"` writes years before Christ and years of five digits in full.
+
+Programs: `tests/trace/own/dev-intl-datetime-data.ts`, `tests/trace/own/intl-datetime-matrix.ts`.
+
+### #39 Segmentation and display names
+
+- `Segmenter` splits words by the Unicode rules (UAX #29), without a dictionary. A Chinese, Japanese or Thai text without spaces is one word.
+- `DisplayNames` has data for `language`, `region` and `script`. For `currency`, `calendar` and `dateTimeField` it answers as `fallback` says.
+- `supportedValuesOf` lists fewer calendars, numbering systems and collations.
+
+Programs: `tests/trace/own/dev-intl-text-data.ts`.
+
+### #41 `dayPeriod` has no effect
+
+The option is checked and counts as a time field, but nothing is printed for it, and `resolvedOptions()` does not list it.
+
+Programs: `tests/trace/own/deviation-day-period.ts`.
+
+### #42 Collations
+
+The option `collation` does not add `-u-co-…` to `resolvedOptions().locale`, as ECMA-402 requires; V8 adds it. There is no data for `searchjl`, `dict` and `phonetic`, nor for `trad` in Bengali, Kannada and Vietnamese. These are ignored, and `resolvedOptions().collation` is `default`.
+
+Programs: `tests/trace/own/deviation-collation-locale.ts`.
+
+### #43 Numbering systems
+
+`numberingSystem` knows the 23 systems that ICU4X has digits for: `adlm arab arabext beng cakm deva gujr guru hanidec khmr knda laoo latn mlym mymr nkoo olck orya tamldec telu thai tibt vaii`. V8 has 55 more. An unknown one is ignored, and `resolvedOptions().numberingSystem` gives the one in use.
+
+Programs: `tests/trace/own/deviation-numbering-system.ts`.
+
+## HTTP
+
+### #40 `statusText` is not transmitted
+
+A server sends the standard phrase of the status code, and a client derives `response.statusText` from the code. HTTP/2 and HTTP/3 have no such field.
+
+Programs: `tests/trace/own/deviation-status-text.ts`.
+
+### #55 `formData()` has limits
+
+A body has at most 128 MiB, 10,000 fields, and 16 KiB of headers per part. Beyond that a `RangeError` is thrown, and the stream is read no further.
+
+Programs: `tests/trace/own/deviation-form-data-limits.ts`.
+
+## Where Node differs from the specification
+
+### R1 `TextDecoder` options
+
+Each member of the options is read once, after the input has been checked, as WebIDL says. Node reads the constructor's options twice, and `stream` before it checks the input.
+
+Programs: `tests/trace/own/textdecoder-webidl.ts`.
+
+### R2 `Promise.try`
+
+A normal completion goes through PromiseResolve. Node wraps a native promise once more.
+
+Programs: `tests/trace/own/promise-try-argv.ts`.
+
+### R3 Errors that travel back through a pipe
+
+Node prints the same output and then ends with `ERR_INTERNAL_ASSERTION` in its own pipe loop.
+
+Programs: `tests/trace/own/wpt-streams-pipe-spec.ts`.
+
+### R4 `EventTarget`
+
+A listener that is added during a dispatch is not called by that dispatch. Dispatching an event that is being dispatched throws an `InvalidStateError`. The phase constants also exist on instances of `Event`.
+
+Programs: `tests/trace/own/dev-event-target-spec.ts`.
+
+### R5 `using` in the head of a `for` loop
+
+`for (using x = e; …; …)` disposes `x` once, when the loop ends. Node disposes a copy for each iteration.
+
+Programs: `tests/trace/own/dev-using-for-head.ts`.
+
+### R6 `AsyncContext`
+
+The TC39 proposal is available as a global. Node has only `AsyncLocalStorage`.
+
+Programs: `tests/trace/own/dev-asynccontext-alias.ts`, `tests/trace/own/dev-asynccontext.ts`.
+
+### R7 When weak references are cleared
+
+The specification leaves the time open. Typelith releases an object when its last reference goes away, at the latest at the end of the job, and a cycle when the cycle collector runs. `deref()` then gives `undefined`, and the cleanup callback runs as a task of its own; those that are due are delivered before the program ends. V8 usually collects nothing in a short program.
+
+Programs: `tests/trace/own/dev-field-delete-release.ts`, `tests/trace/own/dev-finalization-exit.ts`, `tests/trace/own/dev-finalization-registry.ts`, `tests/trace/own/dev-weakref-cycle.ts`, `tests/trace/own/dev-weakref-release.ts`, `tests/trace/own/deviation-abort-timeout-release.ts`.
+
+### R9 Handlers of a `WebSocket`
+
+A handler such as `onmessage` that is replaced keeps its place in the order of listeners, and `currentTarget` of the event is the socket. In Node both differ.
+
+No program: the standard library test `packages/std/test/cases/websocket.mjs` checks it directly.
+
+### R10 Nanoseconds in `Temporal.Duration#toLocaleString`
+
+The style `digital` computes fractions of a second in whole nanoseconds. Node converts to a double first and loses them for long durations.
+
+Programs: `tests/trace/own/deviation-duration-nanosecond.ts`.
+
+### R11 Events of one chunk in an `EventSource`
+
+Each event is a task of its own. Node dispatches all events of a chunk synchronously.
+
+Programs: `tests/trace/own/eventsource-chunk-tasks.ts`.
+
+### R12 `Uint8Array.fromBase64` with a full target
+
+Decoding stops as soon as the target is full and does not look at the rest of the input. Node checks the whole chunk first, so it can throw a `SyntaxError` or read trailing white space.
+
+Programs: `tests/trace/own/uint8-base64-early-stop.ts`.
+
+### R13 `tee()` closes its branches in a microtask
+
+Node defers that with `process.nextTick` ([nodejs/node#39758](https://github.com/nodejs/node/issues/39758)).
+
+Programs: `tests/trace/own/wpt-streams-ordering-tee.ts`.
+
+### R14 A write that fails its precondition in `pipeTo`
+
+The pipe stops and rejects with the stored error. Node ends with `ERR_INTERNAL_ASSERTION`.
+
+Programs: `tests/trace/own/wpt-streams-pipe-write-fail.ts`.
+
+### R15 A write that is held back twice in one synchronous stack
+
+It continues once. Node queues one continuation per release and ends with `ERR_INTERNAL_ASSERTION`.
+
+Programs: `tests/trace/own/wpt-streams-transform-reflip.ts`.
+
+### R16 `bufferedAmount` after `close()`
+
+`send()` after `close()` increases `bufferedAmount`. Node leaves it at 0.
+
+No program: `tests/wpt/sse-ws/loopback.ts` checks it with the Web Platform Tests.

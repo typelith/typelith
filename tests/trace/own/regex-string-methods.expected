@@ -1,0 +1,9 @@
+["a","b"] 0
+1 1
+a 1 a undefined
+b 2 undefined b
+1
+a:0undefined:1
+[a][b][a]
+["a",",","b",";","c"]
+["😀","a"]

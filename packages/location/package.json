@@ -1,0 +1,43 @@
+{
+  "name": "@lapisui/location",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./background": "./src/background.ts"
+  },
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@typelith/darwin": "workspace:*",
+    "@lapisui/core-types": "workspace:*",
+    "@typelith/android": "workspace:*",
+    "@typelith/dbus": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.mjs"
+  },
+  "imports": {
+    "#host": {
+      "lith-ios": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/macos.ts",
+      "lith-darwin": "./src/host/unimplemented.ts",
+      "lith-android": "./src/host/android.ts",
+      "lith-windows": "./src/host/unimplemented.ts",
+      "lith-linux": "./src/host/linux.ts",
+      "browser": "./src/host/web.ts",
+      "default": "./src/host/unsupported.ts"
+    },
+    "#host/background": {
+      "lith-ios": "./src/host/background/unimplemented.ts",
+      "lith-macos": "./src/host/background/unimplemented.ts",
+      "lith-darwin": "./src/host/background/unimplemented.ts",
+      "lith-android": "./src/host/background/android.ts",
+      "lith-windows": "./src/host/background/unimplemented.ts",
+      "lith-linux": "./src/host/background/linux.ts",
+      "browser": "./src/host/background/unsupported.ts",
+      "default": "./src/host/background/unsupported.ts"
+    }
+  }
+}

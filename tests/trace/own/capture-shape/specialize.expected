@@ -1,0 +1,11 @@
+button 
+button 
+button 
+button 
+badge new no-size
+badge big size=3
+raw/-/- disabled=false tone=-
+ok/OK/- disabled=- tone=primary
+-/Cancel/- disabled=- tone=quiet
+-/clicks 2/- disabled=- press=pressed tone=primary
+ok/Again/- disabled=- tone=primary

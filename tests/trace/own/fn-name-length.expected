@@ -1,0 +1,7 @@
+add 2 noArgs 0
+withRest 1 2
+3
+2 7
+2 12
+add add/2
+recurse 24 arrow member

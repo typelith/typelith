@@ -1,0 +1,25 @@
+{
+  "extends": "../tsconfig/tsconfig.json",
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [],
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
+    ]
+  },
+  "files": [
+    "../audio/types/lith-native-av.d.ts",
+    "../dbus/types/lith-native-dbus.d.ts",
+    "../std/lith-modules.d.ts",
+    "../android/types/lith-native-jni.d.ts"
+  ],
+  "include": [
+    "src/**/*.ts"
+  ]
+}

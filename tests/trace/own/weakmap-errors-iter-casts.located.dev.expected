@@ -1,0 +1,11 @@
+cast 1 true
+cast 0 true
+cast NaN true
+cast s true
+cast  true
+cast true true
+cast false true
+cast null true
+cast undefined true
+new WeakMap(1) TypeError: value does not match its declared type @typelith-workspace:tests/trace/own/weakmap-errors-iter-casts.ts#$arrow4:28
+new WeakSet(true) TypeError: value does not match its declared type @typelith-workspace:tests/trace/own/weakmap-errors-iter-casts.ts#$arrow5:29

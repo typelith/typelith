@@ -1,0 +1,9 @@
+oneTryCatch: 2
+oneTryFinally: 5
+oneTryCatchFinally: 5
+nestedTryCatchInTry: 3
+nestedTryCatchInCatch: 2
+nestedTryFinallyInTry: 9
+nestedTryFinallyInFinally: 9
+nestedTryCatchFinallyInTry: 9
+nestedTryCatchFinallyInFinally: 9

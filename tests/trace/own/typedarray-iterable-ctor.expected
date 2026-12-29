@@ -1,0 +1,69 @@
+array convert
+[ 1, 9 ]
+array convert
+[ 1, 2 ]
+array convert
+[ 1, 9 ]
+array convert
+[ 1, 0 ]
+[ 1, 2 ]
+get iterator
+call iterator
+get next
+next 0
+done 0
+value 0
+next 0
+done 1
+value 1
+next 0
+done 2
+convert 0
+convert 1
+source 0 [ 1, -1 ]
+get iterator
+source error 1 true
+get iterator
+call iterator
+source error 2 true
+get iterator
+call iterator
+get next
+source error 3 true
+get iterator
+call iterator
+get next
+next 0
+source error 4 true
+get iterator
+call iterator
+get next
+next 0
+done 0
+source error 5 true
+get iterator
+call iterator
+get next
+next 0
+done 0
+value 0
+source error 6 true
+get iterator
+call iterator
+get next
+next 0
+done 0
+value 0
+next 0
+done 1
+value 1
+next 0
+done 2
+convert 0
+source error 7 true
+original next
+original next
+swap [ 1 ]
+set default [ 1, 1, 255 ]
+generator [ 1, -1 ]
+independent [ 9, 255 ] [ 1, 7 ] 0

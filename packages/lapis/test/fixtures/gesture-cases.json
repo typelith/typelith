@@ -1,0 +1,992 @@
+{
+ "$comment": "the drag recognition rule shared by T0 (crates/lapis/src/gesture.rs drag_decision) and TS (packages/lapis/src/interaction/gestures.ts dragDecision), measured from the press. Below the threshold (Euclidean distance) the recognizer waits; past it a single-axis drag needs that axis to dominate (|d_axis| >= |d_cross|) or the pointer sequence is not this drag (reject, final for the sequence); a free drag accepts. directionLock does not change recognition: it locks a free drag to the dominant axis once it starts. Thresholds are the effective (positive) ones: each side keeps its own defaults.",
+ "cases": [
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 0,
+   "dy": 0,
+   "expect": "wait"
+  },
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 0,
+   "expect": "wait"
+  },
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 8,
+   "dy": 0,
+   "expect": "accept"
+  },
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 9,
+   "dy": 15,
+   "expect": "reject"
+  },
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 15,
+   "dy": 9,
+   "expect": "accept"
+  },
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": -9,
+   "dy": 15,
+   "expect": "reject"
+  },
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 0,
+   "dy": 8,
+   "expect": "reject"
+  },
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 7,
+   "dy": 7,
+   "expect": "accept"
+  },
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 5,
+   "expect": "wait"
+  },
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 6,
+   "dy": 8,
+   "expect": "reject"
+  },
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": -20,
+   "dy": 3,
+   "expect": "accept"
+  },
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 3,
+   "dy": -20,
+   "expect": "reject"
+  },
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 7,
+   "expect": "reject"
+  },
+  {
+   "axis": "x",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 0,
+   "dy": 0,
+   "expect": "wait"
+  },
+  {
+   "axis": "x",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 0,
+   "expect": "wait"
+  },
+  {
+   "axis": "x",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 8,
+   "dy": 0,
+   "expect": "accept"
+  },
+  {
+   "axis": "x",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 9,
+   "dy": 15,
+   "expect": "reject"
+  },
+  {
+   "axis": "x",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 15,
+   "dy": 9,
+   "expect": "accept"
+  },
+  {
+   "axis": "x",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": -9,
+   "dy": 15,
+   "expect": "reject"
+  },
+  {
+   "axis": "x",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 0,
+   "dy": 8,
+   "expect": "reject"
+  },
+  {
+   "axis": "x",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 7,
+   "dy": 7,
+   "expect": "accept"
+  },
+  {
+   "axis": "x",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 5,
+   "expect": "wait"
+  },
+  {
+   "axis": "x",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 6,
+   "dy": 8,
+   "expect": "reject"
+  },
+  {
+   "axis": "x",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": -20,
+   "dy": 3,
+   "expect": "accept"
+  },
+  {
+   "axis": "x",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 3,
+   "dy": -20,
+   "expect": "reject"
+  },
+  {
+   "axis": "x",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 7,
+   "expect": "reject"
+  },
+  {
+   "axis": "y",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 0,
+   "dy": 0,
+   "expect": "wait"
+  },
+  {
+   "axis": "y",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 0,
+   "expect": "wait"
+  },
+  {
+   "axis": "y",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 8,
+   "dy": 0,
+   "expect": "reject"
+  },
+  {
+   "axis": "y",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 9,
+   "dy": 15,
+   "expect": "accept"
+  },
+  {
+   "axis": "y",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 15,
+   "dy": 9,
+   "expect": "reject"
+  },
+  {
+   "axis": "y",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": -9,
+   "dy": 15,
+   "expect": "accept"
+  },
+  {
+   "axis": "y",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 0,
+   "dy": 8,
+   "expect": "accept"
+  },
+  {
+   "axis": "y",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 7,
+   "dy": 7,
+   "expect": "accept"
+  },
+  {
+   "axis": "y",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 5,
+   "expect": "wait"
+  },
+  {
+   "axis": "y",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 6,
+   "dy": 8,
+   "expect": "accept"
+  },
+  {
+   "axis": "y",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": -20,
+   "dy": 3,
+   "expect": "reject"
+  },
+  {
+   "axis": "y",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 3,
+   "dy": -20,
+   "expect": "accept"
+  },
+  {
+   "axis": "y",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 7,
+   "expect": "accept"
+  },
+  {
+   "axis": "y",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 0,
+   "dy": 0,
+   "expect": "wait"
+  },
+  {
+   "axis": "y",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 0,
+   "expect": "wait"
+  },
+  {
+   "axis": "y",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 8,
+   "dy": 0,
+   "expect": "reject"
+  },
+  {
+   "axis": "y",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 9,
+   "dy": 15,
+   "expect": "accept"
+  },
+  {
+   "axis": "y",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 15,
+   "dy": 9,
+   "expect": "reject"
+  },
+  {
+   "axis": "y",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": -9,
+   "dy": 15,
+   "expect": "accept"
+  },
+  {
+   "axis": "y",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 0,
+   "dy": 8,
+   "expect": "accept"
+  },
+  {
+   "axis": "y",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 7,
+   "dy": 7,
+   "expect": "accept"
+  },
+  {
+   "axis": "y",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 5,
+   "expect": "wait"
+  },
+  {
+   "axis": "y",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 6,
+   "dy": 8,
+   "expect": "accept"
+  },
+  {
+   "axis": "y",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": -20,
+   "dy": 3,
+   "expect": "reject"
+  },
+  {
+   "axis": "y",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 3,
+   "dy": -20,
+   "expect": "accept"
+  },
+  {
+   "axis": "y",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 7,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 0,
+   "dy": 0,
+   "expect": "wait"
+  },
+  {
+   "axis": "both",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 0,
+   "expect": "wait"
+  },
+  {
+   "axis": "both",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 8,
+   "dy": 0,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 9,
+   "dy": 15,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 15,
+   "dy": 9,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": -9,
+   "dy": 15,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 0,
+   "dy": 8,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 7,
+   "dy": 7,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 5,
+   "expect": "wait"
+  },
+  {
+   "axis": "both",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 6,
+   "dy": 8,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": -20,
+   "dy": 3,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 3,
+   "dy": -20,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 7,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 0,
+   "dy": 0,
+   "expect": "wait"
+  },
+  {
+   "axis": "both",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 0,
+   "expect": "wait"
+  },
+  {
+   "axis": "both",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 8,
+   "dy": 0,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 9,
+   "dy": 15,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 15,
+   "dy": 9,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": -9,
+   "dy": 15,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 0,
+   "dy": 8,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 7,
+   "dy": 7,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 5,
+   "expect": "wait"
+  },
+  {
+   "axis": "both",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 6,
+   "dy": 8,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": -20,
+   "dy": 3,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 3,
+   "dy": -20,
+   "expect": "accept"
+  },
+  {
+   "axis": "both",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 5,
+   "dy": 7,
+   "expect": "accept"
+  },
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 3,
+   "dx": 3,
+   "dy": 0,
+   "expect": "accept"
+  },
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 3,
+   "dx": 2.9,
+   "dy": 0,
+   "expect": "wait"
+  },
+  {
+   "axis": "both",
+   "directionLock": false,
+   "threshold": 1,
+   "dx": 0,
+   "dy": 0,
+   "expect": "wait"
+  },
+  {
+   "axis": "x",
+   "directionLock": true,
+   "threshold": 1,
+   "dx": 1,
+   "dy": 30,
+   "expect": "reject"
+  },
+  {
+   "axis": "x",
+   "directionLock": true,
+   "threshold": 1,
+   "dx": 30,
+   "dy": 1,
+   "expect": "accept"
+  },
+  {
+   "axis": "y",
+   "directionLock": true,
+   "threshold": 12,
+   "dx": 0,
+   "dy": -12,
+   "expect": "accept"
+  },
+  {
+   "axis": "x",
+   "directionLock": false,
+   "threshold": 8,
+   "dx": 10,
+   "dy": 10,
+   "expect": "accept"
+  },
+  {
+   "axis": "y",
+   "directionLock": true,
+   "threshold": 8,
+   "dx": 10,
+   "dy": 10,
+   "expect": "accept"
+  }
+ ],
+ "pinch": [
+  {
+   "name": "quarter turn clockwise, double distance",
+   "a": [
+    100,
+    100
+   ],
+   "b": [
+    140,
+    100
+   ],
+   "moves": [
+    [
+     100,
+     180
+    ]
+   ],
+   "scale": 2.0,
+   "angle": 90.0
+  },
+  {
+   "name": "past +180 continues (no jump to -180)",
+   "a": [
+    100,
+    100
+   ],
+   "b": [
+    140,
+    100
+   ],
+   "moves": [
+    [
+     100,
+     140
+    ],
+    [
+     60,
+     100
+    ],
+    [
+     60,
+     99
+    ]
+   ],
+   "scale": 1.000312451,
+   "angle": 181.432096184
+  },
+  {
+   "name": "full clockwise turn in quarters",
+   "a": [
+    100,
+    100
+   ],
+   "b": [
+    140,
+    100
+   ],
+   "moves": [
+    [
+     100,
+     140
+    ],
+    [
+     60,
+     100
+    ],
+    [
+     100,
+     60
+    ],
+    [
+     140,
+     100
+    ]
+   ],
+   "scale": 1.0,
+   "angle": 360.0
+  },
+  {
+   "name": "counter-clockwise past -180",
+   "a": [
+    100,
+    100
+   ],
+   "b": [
+    140,
+    100
+   ],
+   "moves": [
+    [
+     100,
+     60
+    ],
+    [
+     60,
+     100
+    ],
+    [
+     60,
+     101
+    ]
+   ],
+   "scale": 1.000312451,
+   "angle": -181.432096184
+  },
+  {
+   "name": "small back and forth",
+   "a": [
+    100,
+    100
+   ],
+   "b": [
+    140,
+    100
+   ],
+   "moves": [
+    [
+     140,
+     110
+    ],
+    [
+     140,
+     95
+    ],
+    [
+     140,
+     100
+    ]
+   ],
+   "scale": 1.0,
+   "angle": 0.0
+  },
+  {
+   "name": "pinch in to half",
+   "a": [
+    100,
+    100
+   ],
+   "b": [
+    180,
+    100
+   ],
+   "moves": [
+    [
+     140,
+     100
+    ]
+   ],
+   "scale": 0.5,
+   "angle": 0.0
+  },
+  {
+   "name": "diagonal +45 and 1.5x",
+   "a": [
+    100,
+    100
+   ],
+   "b": [
+    140,
+    100
+   ],
+   "moves": [
+    [
+     142.42640687119285,
+     142.42640687119285
+    ]
+   ],
+   "scale": 1.5,
+   "angle": 45.0
+  },
+  {
+   "name": "two full turns",
+   "a": [
+    100,
+    100
+   ],
+   "b": [
+    140,
+    100
+   ],
+   "moves": [
+    [
+     100,
+     140
+    ],
+    [
+     60,
+     100
+    ],
+    [
+     100,
+     60
+    ],
+    [
+     140,
+     100
+    ],
+    [
+     100,
+     140
+    ],
+    [
+     60,
+     100
+    ],
+    [
+     100,
+     60
+    ],
+    [
+     140,
+     100
+    ]
+   ],
+   "scale": 1.0,
+   "angle": 720.0
+  },
+  {
+   "name": "quarter turn clockwise, double distance, cancelled",
+   "a": [
+    100,
+    100
+   ],
+   "b": [
+    140,
+    100
+   ],
+   "moves": [
+    [
+     100,
+     180
+    ]
+   ],
+   "cancel": true,
+   "scale": 1,
+   "angle": 0
+  },
+  {
+   "name": "past +180 continues (no jump to -180), cancelled",
+   "a": [
+    100,
+    100
+   ],
+   "b": [
+    140,
+    100
+   ],
+   "moves": [
+    [
+     100,
+     140
+    ],
+    [
+     60,
+     100
+    ],
+    [
+     60,
+     99
+    ]
+   ],
+   "cancel": true,
+   "scale": 1,
+   "angle": 0
+  },
+  {
+   "name": "full clockwise turn in quarters, cancelled",
+   "a": [
+    100,
+    100
+   ],
+   "b": [
+    140,
+    100
+   ],
+   "moves": [
+    [
+     100,
+     140
+    ],
+    [
+     60,
+     100
+    ],
+    [
+     100,
+     60
+    ],
+    [
+     140,
+     100
+    ]
+   ],
+   "cancel": true,
+   "scale": 1,
+   "angle": 0
+  }
+ ],
+ "$comment_pinch": "two-finger pinch / rotation (first finger fixed at a, second from b through moves): scale = distance / start distance, angle = the clockwise degrees accumulated move by move with \u00b1180\u00b0 unwrapping; a cancelled pinch puts both values back. Run by gesture_tests.rs and gestures.test.mjs."
+}

@@ -1,0 +1,16 @@
+limit before true Cannot access 'LIMIT' before initialization
+name before true Cannot access 'NAME' before initialization
+derived before true Cannot access 'DERIVED' before initialization
+flag before true Cannot access 'FLAG' before initialization
+none before true Cannot access 'NONE' before initialization
+65
+limit after no error
+lith!
+name after no error
+380
+derived after no error
+false
+flag after no error
+true
+none after no error
+sum 221020

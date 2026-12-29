@@ -1,0 +1,324 @@
+checksum 672334430
+start 0 802 strip 496
+after scrollTo 100 left 0
+tx 2
+  animate 4.1 prop 8 flags 0 from 0 to 100 v 0
+ui dispatch 16777220 Scroll
+checksum 4287865639
+frame 100 log ["scroll list 100 target true type scroll"]
+tx 3
+  animate 4.1 prop 8 flags 0 from 0 to 150 v 0
+ui dispatch 16777220 Scroll
+checksum 821385800
+by 150 log ["scroll list 150 target true type scroll"]
+clamped now 642
+tx 4
+  animate 4.1 prop 8 flags 0 from 0 to 642 v 0
+ui dispatch 16777220 Scroll
+checksum 3586728908
+clamped 642
+tx 5
+  animate 4.1 prop 8 flags 0 from 0 to 0 v 0
+ui dispatch 16777220 Scroll
+checksum 672334430
+negative 0
+tx 6
+  animate 4.1 prop 8 flags 0 from 0 to 30 v 0
+  animate 4.1 prop 8 flags 0 from 0 to 60 v 0
+  animate 4.1 prop 7 flags 0 from 0 to 0 v 0
+ui dispatch 16777220 Scroll
+checksum 2760867983
+two 60 0 log ["scroll list 642 target true type scroll","scroll list 0 target true type scroll","scroll list 60 target true type scroll"]
+ui dispatch 16777217 PointerEnter
+ui dispatch 16777219 PointerEnter
+ui dispatch 16777220 PointerEnter
+ui dispatch 16777244 PointerEnter
+ui dispatch 16777244 Click
+hit log ["click row 4"]
+tx 7
+  animate 4.1 prop 7 flags 0 from 0 to 0 v 0
+  animate 4.1 prop 8 flags 0 from 0 to 400 v 0
+ui dispatch 16777220 Scroll
+checksum 1282938638
+into start 400
+tx 8
+  animate 4.1 prop 7 flags 0 from 0 to 0 v 0
+  animate 4.1 prop 8 flags 0 from 0 to 400 v 0
+checksum 1282938638
+into nearest (visible) 400
+tx 9
+  animate 4.1 prop 7 flags 0 from 0 to 0 v 0
+  animate 4.1 prop 8 flags 0 from 0 to 80 v 0
+ui dispatch 16777220 Scroll
+checksum 1736269639
+into nearest (above) 80
+tx 10
+  animate 4.1 prop 7 flags 0 from 0 to 0 v 0
+  animate 4.1 prop 8 flags 0 from 0 to 362 v 0
+ui dispatch 16777220 Scroll
+checksum 3572150289
+into nearest (below) 362
+tx 11
+  animate 4.1 prop 7 flags 0 from 0 to 0 v 0
+  animate 4.1 prop 8 flags 0 from 0 to 261 v 0
+ui dispatch 16777220 Scroll
+checksum 3125698728
+into center 261
+tx 12
+  animate 4.1 prop 7 flags 0 from 0 to 0 v 0
+  animate 4.1 prop 8 flags 0 from 0 to 202 v 0
+ui dispatch 16777220 Scroll
+checksum 845641177
+into end 202
+tx 13
+  animate 116.1 prop 7 flags 0 from 0 to 0 v 0
+  animate 116.1 prop 8 flags 0 from 0 to 92 v 0
+  animate 114.1 prop 7 flags 0 from 0 to 0 v 0
+  animate 114.1 prop 8 flags 0 from 0 to 118 v 0
+checksum 4235122265
+nested inner 92 outer 118
+tx 14
+  animate 106.1 prop 7 flags 0 from 0 to 240 v 0
+  animate 110.1 prop 7 flags 0 from 0 to 40 v 0
+  animate 110.1 prop 8 flags 0 from 0 to 30 v 0
+  animate 112.1 prop 7 flags 0 from 0 to 0 v 0
+  animate 112.1 prop 8 flags 0 from 0 to 30 v 0
+ui dispatch 16777322 Scroll
+checksum 1556494425
+strip 240 both 40 30 locked 0 30
+log ["scroll strip 240"]
+checksum 1556494425
+smooth tx ["animate 8 0 0 200 0 1 300 0.25 0.10000000149011612 0.25 1"]
+checksum 545032121
+smooth 200
+ui setText 16777226 "row 0 b"
+ui setText 16777231 "row 1 b"
+ui setText 16777236 "row 2 b"
+ui setText 16777241 "row 3 b"
+ui setText 16777246 "row 4 b"
+ui setText 16777251 "row 5 b"
+ui setText 16777256 "row 6 b"
+ui setText 16777261 "row 7 b"
+ui setText 16777266 "row 8 b"
+ui setText 16777271 "row 9 b"
+ui setText 16777276 "row 10 b"
+ui setText 16777281 "row 11 b"
+ui setText 16777286 "row 12 b"
+ui setText 16777291 "row 13 b"
+ui setText 16777296 "row 14 b"
+ui setText 16777301 "row 15 b"
+ui setText 16777306 "row 16 b"
+ui setText 16777311 "row 17 b"
+ui setText 16777316 "row 18 b"
+ui setText 16777321 "row 19 b"
+tx 41
+  glyphs 10.1 #000000ff 16 "row 0 b" last-x 43.5703125 baseline 17.546875
+  glyphs 15.1 #000000ff 16 "row 1 b" last-x 43.5703125 baseline 17.546875
+  glyphs 20.1 #000000ff 16 "row 2 b" last-x 43.5703125 baseline 17.546875
+  glyphs 25.1 #000000ff 16 "row 3 b" last-x 43.5703125 baseline 17.546875
+  glyphs 30.1 #000000ff 16 "row 4 b" last-x 43.5703125 baseline 17.546875
+  glyphs 35.1 #000000ff 16 "row 5 b" last-x 43.5703125 baseline 17.546875
+  glyphs 40.1 #000000ff 16 "row 6 b" last-x 43.5703125 baseline 17.546875
+  glyphs 45.1 #000000ff 16 "row 7 b" last-x 43.5703125 baseline 17.546875
+  glyphs 50.1 #000000ff 16 "row 8 b" last-x 43.5703125 baseline 17.546875
+  glyphs 55.1 #000000ff 16 "row 9 b" last-x 43.5703125 baseline 17.546875
+  glyphs 60.1 #000000ff 16 "row 10 b" last-x 52.46875 baseline 17.546875
+  glyphs 65.1 #000000ff 16 "row 11 b" last-x 52.46875 baseline 17.546875
+  glyphs 70.1 #000000ff 16 "row 12 b" last-x 52.46875 baseline 17.546875
+  glyphs 75.1 #000000ff 16 "row 13 b" last-x 52.46875 baseline 17.546875
+  glyphs 80.1 #000000ff 16 "row 14 b" last-x 52.46875 baseline 17.546875
+  glyphs 85.1 #000000ff 16 "row 15 b" last-x 52.46875 baseline 17.546875
+  glyphs 90.1 #000000ff 16 "row 16 b" last-x 52.46875 baseline 17.546875
+  glyphs 95.1 #000000ff 16 "row 17 b" last-x 52.46875 baseline 17.546875
+  glyphs 100.1 #000000ff 16 "row 18 b" last-x 52.46875 baseline 17.546875
+  glyphs 105.1 #000000ff 16 "row 19 b" last-x 52.46875 baseline 17.546875
+checksum 4074983913
+rerender 200
+ui createElement 16777336 Marker
+ui insert 16777220 16777336 16777221
+ui createElement 16777337 Marker
+ui insert 16777220 16777337 16777221
+ui createElement 16777338 View
+ui setClass 16777338 "h-10 shrink-0 px-2"
+ui on 16777338 Click
+ui createElement 16777339 Marker
+ui insert 16777338 16777339 0
+ui createText 16777340 "row 20 b"
+ui insert 16777338 16777340 16777339
+ui insert 16777220 16777338 16777337
+ui createElement 16777341 Marker
+ui insert 16777220 16777341 16777221
+ui createElement 16777342 Marker
+ui insert 16777220 16777342 16777221
+ui createElement 16777343 View
+ui setClass 16777343 "h-10 shrink-0 px-2"
+ui on 16777343 Click
+ui createElement 16777344 Marker
+ui insert 16777343 16777344 0
+ui createText 16777345 "row 21 b"
+ui insert 16777343 16777345 16777344
+ui insert 16777220 16777343 16777342
+ui createElement 16777346 Marker
+ui insert 16777220 16777346 16777221
+ui createElement 16777347 Marker
+ui insert 16777220 16777347 16777221
+ui createElement 16777348 View
+ui setClass 16777348 "h-10 shrink-0 px-2"
+ui on 16777348 Click
+ui createElement 16777349 Marker
+ui insert 16777348 16777349 0
+ui createText 16777350 "row 22 b"
+ui insert 16777348 16777350 16777349
+ui insert 16777220 16777348 16777347
+tx 42
+  create 122.1
+  create 124.1
+  create 127.1
+  create 129.1
+  create 132.1
+  create 134.1
+  insert 124.1 into 122.1 before end
+  insert 129.1 into 127.1 before end
+  insert 134.1 into 132.1 before end
+  insert 132.1 into 4.1 before end
+  insert 127.1 into 4.1 before 132.1
+  insert 122.1 into 4.1 before 127.1
+  box 122.1 1 801 302 40 opacity 1
+  box 124.1 8 0 286 24 opacity 1
+  glyphs 124.1 #000000ff 16 "row 20 b" last-x 52.46875 baseline 17.546875
+  box 127.1 1 841 302 40 opacity 1
+  box 129.1 8 0 286 24 opacity 1
+  glyphs 129.1 #000000ff 16 "row 21 b" last-x 52.46875 baseline 17.546875
+  box 132.1 1 881 302 40 opacity 1
+  box 134.1 8 0 286 24 opacity 1
+  glyphs 134.1 #000000ff 16 "row 22 b" last-x 52.46875 baseline 17.546875
+  scroll 4.1 content 304 922 friction 0
+  animate 4.1 prop 7 flags 0 from 0 to 0 v 0
+  animate 4.1 prop 8 flags 0 from 0 to 642 v 0
+ui dispatch 16777220 Scroll
+checksum 1499645588
+grown 922 into new 642
+ui remove 16777252
+ui remove 16777253
+ui remove 16777254
+ui remove 16777257
+ui remove 16777258
+ui remove 16777259
+ui remove 16777262
+ui remove 16777263
+ui remove 16777264
+ui remove 16777267
+ui remove 16777268
+ui remove 16777269
+ui remove 16777272
+ui remove 16777273
+ui remove 16777274
+ui remove 16777277
+ui remove 16777278
+ui remove 16777279
+ui remove 16777282
+ui remove 16777283
+ui remove 16777284
+ui remove 16777287
+ui remove 16777288
+ui remove 16777289
+ui remove 16777292
+ui remove 16777293
+ui remove 16777294
+ui remove 16777297
+ui remove 16777298
+ui remove 16777299
+ui remove 16777302
+ui remove 16777303
+ui remove 16777304
+ui remove 16777307
+ui remove 16777308
+ui remove 16777309
+ui remove 16777312
+ui remove 16777313
+ui remove 16777314
+ui remove 16777317
+ui remove 16777318
+ui remove 16777319
+ui remove 16777336
+ui remove 16777337
+ui remove 16777338
+ui remove 16777341
+ui remove 16777342
+ui remove 16777343
+ui remove 16777346
+ui remove 16777347
+ui remove 16777348
+tx 43
+  remove 38.1
+  remove 43.1
+  remove 48.1
+  remove 53.1
+  remove 58.1
+  remove 63.1
+  remove 68.1
+  remove 73.1
+  remove 78.1
+  remove 83.1
+  remove 88.1
+  remove 93.1
+  remove 98.1
+  remove 103.1
+  remove 122.1
+  remove 127.1
+  remove 132.1
+  scroll 4.1 content 304 242 friction 0
+ui dispatch 16777220 Scroll
+checksum 410604007
+checksum 410604007
+shrunk 242 pos 82
+ui remove 16777222
+ui remove 16777223
+ui remove 16777224
+ui remove 16777227
+ui remove 16777228
+ui remove 16777229
+ui remove 16777232
+ui remove 16777233
+ui remove 16777234
+ui remove 16777237
+ui remove 16777238
+ui remove 16777239
+ui remove 16777242
+ui remove 16777243
+ui remove 16777244
+ui remove 16777247
+ui remove 16777248
+ui remove 16777249
+tx 45
+  remove 8.1
+  remove 13.1
+  remove 18.1
+  remove 23.1
+  remove 28.1
+  remove 33.1
+  scroll 4.1 content 304 160 friction 0
+ui dispatch 16777220 Scroll
+checksum 1314389509
+empty 0
+not a scroller 0
+checksum 1314389509
+ui remove 16777335
+ui remove 16777334
+ui remove 16777333
+ui remove 16777332
+ui remove 16777331
+ui remove 16777330
+ui remove 16777329
+ui remove 16777328
+ui remove 16777327
+ui remove 16777326
+ui remove 16777325
+ui remove 16777324
+ui remove 16777323
+ui remove 16777322
+ui remove 16777221
+ui remove 16777220
+ui remove 16777219
+ui remove 16777218
+ui remove 16777217

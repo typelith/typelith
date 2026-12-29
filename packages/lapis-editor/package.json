@@ -1,0 +1,22 @@
+{
+  "name": "@lapisui/editor",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs test/*/*.test.mjs"
+  },
+  "exports": {
+    "./extensions": "./src/extensions/index.ts",
+    ".": {
+      "types": "./src/web/public.d.ts",
+      "lith": "./src/native/index.ts",
+      "browser": "./src/web/index.ts",
+      "default": "./src/web/index.ts"
+    }
+  },
+  "dependencies": {
+    "lapisui": "workspace:*"
+  }
+}

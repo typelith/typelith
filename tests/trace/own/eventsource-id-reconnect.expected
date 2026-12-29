@@ -1,0 +1,4 @@
+connection 1 last-event-id null
+message "a" "5"
+connection 2 last-event-id "5"
+message "b" "5"

@@ -1,0 +1,77 @@
+[package]
+name = "lith-runtime"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+host-launcher = []
+# Hot patches and inspector evaluation share the authenticated stream executor.
+inspect = ["dep:lith-inspector", "lith-core/hot"]
+# The runtime itself is an ordinary std crate, compiled into liblith.a through lith's feature runtime; builds with stable rustc.
+# Explicit integration tests (object/native_tests.rs) against lith / lith-core. Those are dev-dependencies:
+# lith depends on this crate (its feature runtime), and cargo rejects a cycle even through optional normal dependencies.
+api-tests = []
+# Development hot reload executor (hot_receiver.rs: lith_hot_idle and patch reception over an authenticated TCP stream). Only an .a built with lith's feature hot
+# carries it (manifest line {"k":"feature","name":"hot"}, by which the driver allows dev / watch builds); release programs do not reference it and the linker drops it
+hot = ["lith-core/hot"]
+
+[dependencies]
+parking_lot = "0.12"
+lru = "0.18"
+leb128 = "0.2.7"
+iana-time-zone = "=0.1.64"
+lith-inspector = { path = "../lith-inspector", optional = true }
+regress = { version = "0.12.0", default-features = false, features = ["std", "backend-pikevm", "utf16"] }
+memchr = "2"
+# Index of Map / Set / Record (object/table.rs): unpatched upstream; only this crate reads and writes it and its layout does not cross a boundary
+hashbrown = { version = "0.17.2", default-features = false }
+crossbeam-queue = { version = "0.3.12", default-features = false, features = ["alloc"] }
+fast-float2 = { version = "0.2.4", default-features = false }
+libm = "0.2.16"
+# Entropy (platform/entropy.rs; std has no public interface)
+getrandom = "0.4.3"
+# Wait / wake by address (platform/wait.rs): a parking lot bucketed by address; wake_one wakes only one waiter
+parking_lot_core = "0.9"
+lith-abi = { path = "../lith-abi" }
+# #[inlinable] and manifest lines (src/lib.rs)
+lith-macros = { path = "../lith-macros" }
+zmij = "1.0.23"
+
+lith-core = { path = "../lith-core", default-features = false }
+
+# Local time on Windows, whose C library has no zone database (platform/zone.rs): the one lith-intl already carries there.
+[target.'cfg(windows)'.dependencies]
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-fat", "tzdb-bundle-platform"] }
+
+[dev-dependencies.lith]
+path = "../lith"
+default-features = false
+features = ["rt", "tokio"]
+
+[dev-dependencies.lith-core]
+path = "../lith-core"
+default-features = false
+# napi: tests/napi.rs loads real addons into test isolates
+features = ["rt", "tokio", "embed", "test-probes", "napi", "hot"]
+
+[target.'cfg(unix)'.dev-dependencies]
+nix = { version = "=0.31.4", default-features = false, features = ["signal"] }
+
+[dev-dependencies]
+# platform/zone.rs is tested on every host
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-fat", "tzdb-bundle-always"] }
+lith-core-napi = { path = "../lith-core/napi" }
+lith-core-test-program = { path = "../lith-core/tests/program" }
+
+[lints]
+workspace = true
+
+# What is of others in this crate (tools/build/licenses.mjs)
+[package.metadata.licenses]
+"Unicode Character Database (case tables) 17.0" = "UNICODE-LICENSE.txt"

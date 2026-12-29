@@ -1,0 +1,1081 @@
+clean 0 "abcde"
+escape 0 "\nabcde\n"
+typed 0 "\nabcde\n"
+skipped 0 1
+escape 0 "\"abcde\""
+typed 0 "\"abcde\""
+skipped 0 1
+escape 0 "\\abcde\\"
+typed 0 "\\abcde\\"
+skipped 0 1
+escape 0 "/abcde/"
+typed 0 "/abcde/"
+skipped 0 1
+escape 0 "éabcdeé"
+typed 0 "éabcdeé"
+skipped 0 1
+escape 0 "😀abcde😀"
+typed 0 "😀abcde😀"
+skipped 0 1
+escape 0 "\tabcde\t"
+typed 0 "\tabcde\t"
+skipped 0 1
+control 0 SyntaxError: Bad control character in string literal in JSON at position 1 (line 1 column 2)
+control2 0 SyntaxError: Bad control character in string literal in JSON at position 8 (line 1 column 9)
+typedcontrol 0 SyntaxError: Bad control character in string literal in JSON at position 6 (line 1 column 7)
+skippedcontrol 0 SyntaxError: Bad control character in string literal in JSON at position 6 (line 1 column 7)
+open 0 SyntaxError: Unterminated string in JSON at position 6 (line 1 column 7)
+open2 0 SyntaxError: Unterminated string in JSON at position 12 (line 1 column 13)
+openbs 0 SyntaxError: Unexpected end of JSON input
+badescape 0 SyntaxError: Bad escaped character in JSON at position 2 (line 1 column 3)
+clean 1 "aabcdef"
+escape 1 "a\nabcdef\n"
+typed 1 "a\nabcdef\n"
+skipped 1 1
+escape 1 "a\"abcdef\""
+typed 1 "a\"abcdef\""
+skipped 1 1
+escape 1 "a\\abcdef\\"
+typed 1 "a\\abcdef\\"
+skipped 1 1
+escape 1 "a/abcdef/"
+typed 1 "a/abcdef/"
+skipped 1 1
+escape 1 "aéabcdefé"
+typed 1 "aéabcdefé"
+skipped 1 1
+escape 1 "a😀abcdef😀"
+typed 1 "a😀abcdef😀"
+skipped 1 1
+escape 1 "a\tabcdef\t"
+typed 1 "a\tabcdef\t"
+skipped 1 1
+control 1 SyntaxError: Bad control character in string literal in JSON at position 2 (line 1 column 3)
+control2 1 SyntaxError: Bad control character in string literal in JSON at position 10 (line 1 column 11)
+typedcontrol 1 SyntaxError: Bad control character in string literal in JSON at position 7 (line 1 column 8)
+skippedcontrol 1 SyntaxError: Bad control character in string literal in JSON at position 7 (line 1 column 8)
+open 1 SyntaxError: Unterminated string in JSON at position 8 (line 1 column 9)
+open2 1 SyntaxError: Unterminated string in JSON at position 14 (line 1 column 15)
+openbs 1 SyntaxError: Unexpected end of JSON input
+badescape 1 SyntaxError: Bad escaped character in JSON at position 3 (line 1 column 4)
+clean 7 "abcdefgabcde"
+escape 7 "abcdefg\nabcde\n"
+typed 7 "abcdefg\nabcde\n"
+skipped 7 1
+escape 7 "abcdefg\"abcde\""
+typed 7 "abcdefg\"abcde\""
+skipped 7 1
+escape 7 "abcdefg\\abcde\\"
+typed 7 "abcdefg\\abcde\\"
+skipped 7 1
+escape 7 "abcdefg/abcde/"
+typed 7 "abcdefg/abcde/"
+skipped 7 1
+escape 7 "abcdefgéabcdeé"
+typed 7 "abcdefgéabcdeé"
+skipped 7 1
+escape 7 "abcdefg😀abcde😀"
+typed 7 "abcdefg😀abcde😀"
+skipped 7 1
+escape 7 "abcdefg\tabcde\t"
+typed 7 "abcdefg\tabcde\t"
+skipped 7 1
+control 7 SyntaxError: Bad control character in string literal in JSON at position 8 (line 1 column 9)
+control2 7 SyntaxError: Bad control character in string literal in JSON at position 15 (line 1 column 16)
+typedcontrol 7 SyntaxError: Bad control character in string literal in JSON at position 13 (line 1 column 14)
+skippedcontrol 7 SyntaxError: Bad control character in string literal in JSON at position 13 (line 1 column 14)
+open 7 SyntaxError: Unterminated string in JSON at position 13 (line 1 column 14)
+open2 7 SyntaxError: Unterminated string in JSON at position 19 (line 1 column 20)
+openbs 7 SyntaxError: Unexpected end of JSON input
+badescape 7 SyntaxError: Bad escaped character in JSON at position 9 (line 1 column 10)
+clean 8 "abcdefghabcdef"
+escape 8 "abcdefgh\nabcdef\n"
+typed 8 "abcdefgh\nabcdef\n"
+skipped 8 1
+escape 8 "abcdefgh\"abcdef\""
+typed 8 "abcdefgh\"abcdef\""
+skipped 8 1
+escape 8 "abcdefgh\\abcdef\\"
+typed 8 "abcdefgh\\abcdef\\"
+skipped 8 1
+escape 8 "abcdefgh/abcdef/"
+typed 8 "abcdefgh/abcdef/"
+skipped 8 1
+escape 8 "abcdefghéabcdefé"
+typed 8 "abcdefghéabcdefé"
+skipped 8 1
+escape 8 "abcdefgh😀abcdef😀"
+typed 8 "abcdefgh😀abcdef😀"
+skipped 8 1
+escape 8 "abcdefgh\tabcdef\t"
+typed 8 "abcdefgh\tabcdef\t"
+skipped 8 1
+control 8 SyntaxError: Bad control character in string literal in JSON at position 9 (line 1 column 10)
+control2 8 SyntaxError: Bad control character in string literal in JSON at position 17 (line 1 column 18)
+typedcontrol 8 SyntaxError: Bad control character in string literal in JSON at position 14 (line 1 column 15)
+skippedcontrol 8 SyntaxError: Bad control character in string literal in JSON at position 14 (line 1 column 15)
+open 8 SyntaxError: Unterminated string in JSON at position 15 (line 1 column 16)
+open2 8 SyntaxError: Unterminated string in JSON at position 21 (line 1 column 22)
+openbs 8 SyntaxError: Unexpected end of JSON input
+badescape 8 SyntaxError: Bad escaped character in JSON at position 10 (line 1 column 11)
+clean 9 "abcdefghiabcdefg"
+escape 9 "abcdefghi\nabcdefg\n"
+typed 9 "abcdefghi\nabcdefg\n"
+skipped 9 1
+escape 9 "abcdefghi\"abcdefg\""
+typed 9 "abcdefghi\"abcdefg\""
+skipped 9 1
+escape 9 "abcdefghi\\abcdefg\\"
+typed 9 "abcdefghi\\abcdefg\\"
+skipped 9 1
+escape 9 "abcdefghi/abcdefg/"
+typed 9 "abcdefghi/abcdefg/"
+skipped 9 1
+escape 9 "abcdefghiéabcdefgé"
+typed 9 "abcdefghiéabcdefgé"
+skipped 9 1
+escape 9 "abcdefghi😀abcdefg😀"
+typed 9 "abcdefghi😀abcdefg😀"
+skipped 9 1
+escape 9 "abcdefghi\tabcdefg\t"
+typed 9 "abcdefghi\tabcdefg\t"
+skipped 9 1
+control 9 SyntaxError: Bad control character in string literal in JSON at position 10 (line 1 column 11)
+control2 9 SyntaxError: Bad control character in string literal in JSON at position 19 (line 1 column 20)
+typedcontrol 9 SyntaxError: Bad control character in string literal in JSON at position 15 (line 1 column 16)
+skippedcontrol 9 SyntaxError: Bad control character in string literal in JSON at position 15 (line 1 column 16)
+open 9 SyntaxError: Unterminated string in JSON at position 17 (line 1 column 18)
+open2 9 SyntaxError: Unterminated string in JSON at position 23 (line 1 column 24)
+openbs 9 SyntaxError: Unexpected end of JSON input
+badescape 9 SyntaxError: Bad escaped character in JSON at position 11 (line 1 column 12)
+clean 15 "abcdefghijklmnoabcdef"
+escape 15 "abcdefghijklmno\nabcdef\n"
+typed 15 "abcdefghijklmno\nabcdef\n"
+skipped 15 1
+escape 15 "abcdefghijklmno\"abcdef\""
+typed 15 "abcdefghijklmno\"abcdef\""
+skipped 15 1
+escape 15 "abcdefghijklmno\\abcdef\\"
+typed 15 "abcdefghijklmno\\abcdef\\"
+skipped 15 1
+escape 15 "abcdefghijklmno/abcdef/"
+typed 15 "abcdefghijklmno/abcdef/"
+skipped 15 1
+escape 15 "abcdefghijklmnoéabcdefé"
+typed 15 "abcdefghijklmnoéabcdefé"
+skipped 15 1
+escape 15 "abcdefghijklmno😀abcdef😀"
+typed 15 "abcdefghijklmno😀abcdef😀"
+skipped 15 1
+escape 15 "abcdefghijklmno\tabcdef\t"
+typed 15 "abcdefghijklmno\tabcdef\t"
+skipped 15 1
+control 15 SyntaxError: Bad control character in string literal in JSON at position 16 (line 1 column 17)
+control2 15 SyntaxError: Bad control character in string literal in JSON at position 24 (line 1 column 25)
+typedcontrol 15 SyntaxError: Bad control character in string literal in JSON at position 21 (line 1 column 22)
+skippedcontrol 15 SyntaxError: Bad control character in string literal in JSON at position 21 (line 1 column 22)
+open 15 SyntaxError: Unterminated string in JSON at position 22 (line 1 column 23)
+open2 15 SyntaxError: Unterminated string in JSON at position 28 (line 1 column 29)
+openbs 15 SyntaxError: Unexpected end of JSON input
+badescape 15 SyntaxError: Bad escaped character in JSON at position 17 (line 1 column 18)
+clean 16 "abcdefghijklmnopabcdefg"
+escape 16 "abcdefghijklmnop\nabcdefg\n"
+typed 16 "abcdefghijklmnop\nabcdefg\n"
+skipped 16 1
+escape 16 "abcdefghijklmnop\"abcdefg\""
+typed 16 "abcdefghijklmnop\"abcdefg\""
+skipped 16 1
+escape 16 "abcdefghijklmnop\\abcdefg\\"
+typed 16 "abcdefghijklmnop\\abcdefg\\"
+skipped 16 1
+escape 16 "abcdefghijklmnop/abcdefg/"
+typed 16 "abcdefghijklmnop/abcdefg/"
+skipped 16 1
+escape 16 "abcdefghijklmnopéabcdefgé"
+typed 16 "abcdefghijklmnopéabcdefgé"
+skipped 16 1
+escape 16 "abcdefghijklmnop😀abcdefg😀"
+typed 16 "abcdefghijklmnop😀abcdefg😀"
+skipped 16 1
+escape 16 "abcdefghijklmnop\tabcdefg\t"
+typed 16 "abcdefghijklmnop\tabcdefg\t"
+skipped 16 1
+control 16 SyntaxError: Bad control character in string literal in JSON at position 17 (line 1 column 18)
+control2 16 SyntaxError: Bad control character in string literal in JSON at position 26 (line 1 column 27)
+typedcontrol 16 SyntaxError: Bad control character in string literal in JSON at position 22 (line 1 column 23)
+skippedcontrol 16 SyntaxError: Bad control character in string literal in JSON at position 22 (line 1 column 23)
+open 16 SyntaxError: Unterminated string in JSON at position 24 (line 1 column 25)
+open2 16 SyntaxError: Unterminated string in JSON at position 30 (line 1 column 31)
+openbs 16 SyntaxError: Unexpected end of JSON input
+badescape 16 SyntaxError: Bad escaped character in JSON at position 18 (line 1 column 19)
+clean 17 "abcdefghijklmnopqabcdefgh"
+escape 17 "abcdefghijklmnopq\nabcdefgh\n"
+typed 17 "abcdefghijklmnopq\nabcdefgh\n"
+skipped 17 1
+escape 17 "abcdefghijklmnopq\"abcdefgh\""
+typed 17 "abcdefghijklmnopq\"abcdefgh\""
+skipped 17 1
+escape 17 "abcdefghijklmnopq\\abcdefgh\\"
+typed 17 "abcdefghijklmnopq\\abcdefgh\\"
+skipped 17 1
+escape 17 "abcdefghijklmnopq/abcdefgh/"
+typed 17 "abcdefghijklmnopq/abcdefgh/"
+skipped 17 1
+escape 17 "abcdefghijklmnopqéabcdefghé"
+typed 17 "abcdefghijklmnopqéabcdefghé"
+skipped 17 1
+escape 17 "abcdefghijklmnopq😀abcdefgh😀"
+typed 17 "abcdefghijklmnopq😀abcdefgh😀"
+skipped 17 1
+escape 17 "abcdefghijklmnopq\tabcdefgh\t"
+typed 17 "abcdefghijklmnopq\tabcdefgh\t"
+skipped 17 1
+control 17 SyntaxError: Bad control character in string literal in JSON at position 18 (line 1 column 19)
+control2 17 SyntaxError: Bad control character in string literal in JSON at position 28 (line 1 column 29)
+typedcontrol 17 SyntaxError: Bad control character in string literal in JSON at position 23 (line 1 column 24)
+skippedcontrol 17 SyntaxError: Bad control character in string literal in JSON at position 23 (line 1 column 24)
+open 17 SyntaxError: Unterminated string in JSON at position 26 (line 1 column 27)
+open2 17 SyntaxError: Unterminated string in JSON at position 32 (line 1 column 33)
+openbs 17 SyntaxError: Unexpected end of JSON input
+badescape 17 SyntaxError: Bad escaped character in JSON at position 19 (line 1 column 20)
+clean 23 "abcdefghijklmnopqrstuvwabcdefg"
+escape 23 "abcdefghijklmnopqrstuvw\nabcdefg\n"
+typed 23 "abcdefghijklmnopqrstuvw\nabcdefg\n"
+skipped 23 1
+escape 23 "abcdefghijklmnopqrstuvw\"abcdefg\""
+typed 23 "abcdefghijklmnopqrstuvw\"abcdefg\""
+skipped 23 1
+escape 23 "abcdefghijklmnopqrstuvw\\abcdefg\\"
+typed 23 "abcdefghijklmnopqrstuvw\\abcdefg\\"
+skipped 23 1
+escape 23 "abcdefghijklmnopqrstuvw/abcdefg/"
+typed 23 "abcdefghijklmnopqrstuvw/abcdefg/"
+skipped 23 1
+escape 23 "abcdefghijklmnopqrstuvwéabcdefgé"
+typed 23 "abcdefghijklmnopqrstuvwéabcdefgé"
+skipped 23 1
+escape 23 "abcdefghijklmnopqrstuvw😀abcdefg😀"
+typed 23 "abcdefghijklmnopqrstuvw😀abcdefg😀"
+skipped 23 1
+escape 23 "abcdefghijklmnopqrstuvw\tabcdefg\t"
+typed 23 "abcdefghijklmnopqrstuvw\tabcdefg\t"
+skipped 23 1
+control 23 SyntaxError: Bad control character in string literal in JSON at position 24 (line 1 column 25)
+control2 23 SyntaxError: Bad control character in string literal in JSON at position 33 (line 1 column 34)
+typedcontrol 23 SyntaxError: Bad control character in string literal in JSON at position 29 (line 1 column 30)
+skippedcontrol 23 SyntaxError: Bad control character in string literal in JSON at position 29 (line 1 column 30)
+open 23 SyntaxError: Unterminated string in JSON at position 31 (line 1 column 32)
+open2 23 SyntaxError: Unterminated string in JSON at position 37 (line 1 column 38)
+openbs 23 SyntaxError: Unexpected end of JSON input
+badescape 23 SyntaxError: Bad escaped character in JSON at position 25 (line 1 column 26)
+clean 31 "abcdefghijklmnopqrstuvwxyzabcdeabcdefgh"
+escape 31 "abcdefghijklmnopqrstuvwxyzabcde\nabcdefgh\n"
+typed 31 "abcdefghijklmnopqrstuvwxyzabcde\nabcdefgh\n"
+skipped 31 1
+escape 31 "abcdefghijklmnopqrstuvwxyzabcde\"abcdefgh\""
+typed 31 "abcdefghijklmnopqrstuvwxyzabcde\"abcdefgh\""
+skipped 31 1
+escape 31 "abcdefghijklmnopqrstuvwxyzabcde\\abcdefgh\\"
+typed 31 "abcdefghijklmnopqrstuvwxyzabcde\\abcdefgh\\"
+skipped 31 1
+escape 31 "abcdefghijklmnopqrstuvwxyzabcde/abcdefgh/"
+typed 31 "abcdefghijklmnopqrstuvwxyzabcde/abcdefgh/"
+skipped 31 1
+escape 31 "abcdefghijklmnopqrstuvwxyzabcdeéabcdefghé"
+typed 31 "abcdefghijklmnopqrstuvwxyzabcdeéabcdefghé"
+skipped 31 1
+escape 31 "abcdefghijklmnopqrstuvwxyzabcde😀abcdefgh😀"
+typed 31 "abcdefghijklmnopqrstuvwxyzabcde😀abcdefgh😀"
+skipped 31 1
+escape 31 "abcdefghijklmnopqrstuvwxyzabcde\tabcdefgh\t"
+typed 31 "abcdefghijklmnopqrstuvwxyzabcde\tabcdefgh\t"
+skipped 31 1
+control 31 SyntaxError: Bad control character in string literal in JSON at position 32 (line 1 column 33)
+control2 31 SyntaxError: Bad control character in string literal in JSON at position 42 (line 1 column 43)
+typedcontrol 31 SyntaxError: Bad control character in string literal in JSON at position 37 (line 1 column 38)
+skippedcontrol 31 SyntaxError: Bad control character in string literal in JSON at position 37 (line 1 column 38)
+open 31 SyntaxError: Unterminated string in JSON at position 40 (line 1 column 41)
+open2 31 SyntaxError: Unterminated string in JSON at position 46 (line 1 column 47)
+openbs 31 SyntaxError: Unexpected end of JSON input
+badescape 31 SyntaxError: Bad escaped character in JSON at position 33 (line 1 column 34)
+clean 32 "abcdefghijklmnopqrstuvwxyzabcdefabcdefghi"
+escape 32 "abcdefghijklmnopqrstuvwxyzabcdef\nabcdefghi\n"
+typed 32 "abcdefghijklmnopqrstuvwxyzabcdef\nabcdefghi\n"
+skipped 32 1
+escape 32 "abcdefghijklmnopqrstuvwxyzabcdef\"abcdefghi\""
+typed 32 "abcdefghijklmnopqrstuvwxyzabcdef\"abcdefghi\""
+skipped 32 1
+escape 32 "abcdefghijklmnopqrstuvwxyzabcdef\\abcdefghi\\"
+typed 32 "abcdefghijklmnopqrstuvwxyzabcdef\\abcdefghi\\"
+skipped 32 1
+escape 32 "abcdefghijklmnopqrstuvwxyzabcdef/abcdefghi/"
+typed 32 "abcdefghijklmnopqrstuvwxyzabcdef/abcdefghi/"
+skipped 32 1
+escape 32 "abcdefghijklmnopqrstuvwxyzabcdeféabcdefghié"
+typed 32 "abcdefghijklmnopqrstuvwxyzabcdeféabcdefghié"
+skipped 32 1
+escape 32 "abcdefghijklmnopqrstuvwxyzabcdef😀abcdefghi😀"
+typed 32 "abcdefghijklmnopqrstuvwxyzabcdef😀abcdefghi😀"
+skipped 32 1
+escape 32 "abcdefghijklmnopqrstuvwxyzabcdef\tabcdefghi\t"
+typed 32 "abcdefghijklmnopqrstuvwxyzabcdef\tabcdefghi\t"
+skipped 32 1
+control 32 SyntaxError: Bad control character in string literal in JSON at position 33 (line 1 column 34)
+control2 32 SyntaxError: Bad control character in string literal in JSON at position 44 (line 1 column 45)
+typedcontrol 32 SyntaxError: Bad control character in string literal in JSON at position 38 (line 1 column 39)
+skippedcontrol 32 SyntaxError: Bad control character in string literal in JSON at position 38 (line 1 column 39)
+open 32 SyntaxError: Unterminated string in JSON at position 42 (line 1 column 43)
+open2 32 SyntaxError: Unterminated string in JSON at position 48 (line 1 column 49)
+openbs 32 SyntaxError: Unexpected end of JSON input
+badescape 32 SyntaxError: Bad escaped character in JSON at position 34 (line 1 column 35)
+clean 33 "abcdefghijklmnopqrstuvwxyzabcdefgabcdefghij"
+escape 33 "abcdefghijklmnopqrstuvwxyzabcdefg\nabcdefghij\n"
+typed 33 "abcdefghijklmnopqrstuvwxyzabcdefg\nabcdefghij\n"
+skipped 33 1
+escape 33 "abcdefghijklmnopqrstuvwxyzabcdefg\"abcdefghij\""
+typed 33 "abcdefghijklmnopqrstuvwxyzabcdefg\"abcdefghij\""
+skipped 33 1
+escape 33 "abcdefghijklmnopqrstuvwxyzabcdefg\\abcdefghij\\"
+typed 33 "abcdefghijklmnopqrstuvwxyzabcdefg\\abcdefghij\\"
+skipped 33 1
+escape 33 "abcdefghijklmnopqrstuvwxyzabcdefg/abcdefghij/"
+typed 33 "abcdefghijklmnopqrstuvwxyzabcdefg/abcdefghij/"
+skipped 33 1
+escape 33 "abcdefghijklmnopqrstuvwxyzabcdefgéabcdefghijé"
+typed 33 "abcdefghijklmnopqrstuvwxyzabcdefgéabcdefghijé"
+skipped 33 1
+escape 33 "abcdefghijklmnopqrstuvwxyzabcdefg😀abcdefghij😀"
+typed 33 "abcdefghijklmnopqrstuvwxyzabcdefg😀abcdefghij😀"
+skipped 33 1
+escape 33 "abcdefghijklmnopqrstuvwxyzabcdefg\tabcdefghij\t"
+typed 33 "abcdefghijklmnopqrstuvwxyzabcdefg\tabcdefghij\t"
+skipped 33 1
+control 33 SyntaxError: Bad control character in string literal in JSON at position 34 (line 1 column 35)
+control2 33 SyntaxError: Bad control character in string literal in JSON at position 46 (line 1 column 47)
+typedcontrol 33 SyntaxError: Bad control character in string literal in JSON at position 39 (line 1 column 40)
+skippedcontrol 33 SyntaxError: Bad control character in string literal in JSON at position 39 (line 1 column 40)
+open 33 SyntaxError: Unterminated string in JSON at position 44 (line 1 column 45)
+open2 33 SyntaxError: Unterminated string in JSON at position 50 (line 1 column 51)
+openbs 33 SyntaxError: Unexpected end of JSON input
+badescape 33 SyntaxError: Bad escaped character in JSON at position 35 (line 1 column 36)
+clean 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnabcdefghij"
+escape 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\nabcdefghij\n"
+typed 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\nabcdefghij\n"
+skipped 40 1
+escape 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\"abcdefghij\""
+typed 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\"abcdefghij\""
+skipped 40 1
+escape 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\\abcdefghij\\"
+typed 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\\abcdefghij\\"
+skipped 40 1
+escape 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn/abcdefghij/"
+typed 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn/abcdefghij/"
+skipped 40 1
+escape 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnéabcdefghijé"
+typed 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnéabcdefghijé"
+skipped 40 1
+escape 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn😀abcdefghij😀"
+typed 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn😀abcdefghij😀"
+skipped 40 1
+escape 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\tabcdefghij\t"
+typed 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\tabcdefghij\t"
+skipped 40 1
+control 40 SyntaxError: Bad control character in string literal in JSON at position 41 (line 1 column 42)
+control2 40 SyntaxError: Bad control character in string literal in JSON at position 53 (line 1 column 54)
+typedcontrol 40 SyntaxError: Bad control character in string literal in JSON at position 46 (line 1 column 47)
+skippedcontrol 40 SyntaxError: Bad control character in string literal in JSON at position 46 (line 1 column 47)
+open 40 SyntaxError: Unterminated string in JSON at position 51 (line 1 column 52)
+open2 40 SyntaxError: Unterminated string in JSON at position 57 (line 1 column 58)
+openbs 40 SyntaxError: Unexpected end of JSON input
+badescape 40 SyntaxError: Bad escaped character in JSON at position 42 (line 1 column 43)
+clean 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuabcdefghij"
+escape 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\nabcdefghij\n"
+typed 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\nabcdefghij\n"
+skipped 47 1
+escape 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\"abcdefghij\""
+typed 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\"abcdefghij\""
+skipped 47 1
+escape 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\\abcdefghij\\"
+typed 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\\abcdefghij\\"
+skipped 47 1
+escape 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu/abcdefghij/"
+typed 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu/abcdefghij/"
+skipped 47 1
+escape 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuéabcdefghijé"
+typed 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuéabcdefghijé"
+skipped 47 1
+escape 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu😀abcdefghij😀"
+typed 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu😀abcdefghij😀"
+skipped 47 1
+escape 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\tabcdefghij\t"
+typed 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\tabcdefghij\t"
+skipped 47 1
+control 47 SyntaxError: Bad control character in string literal in JSON at position 48 (line 1 column 49)
+control2 47 SyntaxError: Bad control character in string literal in JSON at position 60 (line 1 column 61)
+typedcontrol 47 SyntaxError: Bad control character in string literal in JSON at position 53 (line 1 column 54)
+skippedcontrol 47 SyntaxError: Bad control character in string literal in JSON at position 53 (line 1 column 54)
+open 47 SyntaxError: Unterminated string in JSON at position 58 (line 1 column 59)
+open2 47 SyntaxError: Unterminated string in JSON at position 64 (line 1 column 65)
+openbs 47 SyntaxError: Unexpected end of JSON input
+badescape 47 SyntaxError: Bad escaped character in JSON at position 49 (line 1 column 50)
+clean 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkabcde"
+escape 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\nabcde\n"
+typed 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\nabcde\n"
+skipped 63 1
+escape 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\"abcde\""
+typed 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\"abcde\""
+skipped 63 1
+escape 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\\abcde\\"
+typed 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\\abcde\\"
+skipped 63 1
+escape 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk/abcde/"
+typed 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk/abcde/"
+skipped 63 1
+escape 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkéabcdeé"
+typed 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkéabcdeé"
+skipped 63 1
+escape 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk😀abcde😀"
+typed 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk😀abcde😀"
+skipped 63 1
+escape 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\tabcde\t"
+typed 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\tabcde\t"
+skipped 63 1
+control 63 SyntaxError: Bad control character in string literal in JSON at position 64 (line 1 column 65)
+control2 63 SyntaxError: Bad control character in string literal in JSON at position 71 (line 1 column 72)
+typedcontrol 63 SyntaxError: Bad control character in string literal in JSON at position 69 (line 1 column 70)
+skippedcontrol 63 SyntaxError: Bad control character in string literal in JSON at position 69 (line 1 column 70)
+open 63 SyntaxError: Unterminated string in JSON at position 69 (line 1 column 70)
+open2 63 SyntaxError: Unterminated string in JSON at position 75 (line 1 column 76)
+openbs 63 SyntaxError: Unexpected end of JSON input
+badescape 63 SyntaxError: Bad escaped character in JSON at position 65 (line 1 column 66)
+clean 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklabcdef"
+escape 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\nabcdef\n"
+typed 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\nabcdef\n"
+skipped 64 1
+escape 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\"abcdef\""
+typed 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\"abcdef\""
+skipped 64 1
+escape 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\\abcdef\\"
+typed 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\\abcdef\\"
+skipped 64 1
+escape 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl/abcdef/"
+typed 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl/abcdef/"
+skipped 64 1
+escape 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkléabcdefé"
+typed 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkléabcdefé"
+skipped 64 1
+escape 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl😀abcdef😀"
+typed 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl😀abcdef😀"
+skipped 64 1
+escape 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\tabcdef\t"
+typed 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\tabcdef\t"
+skipped 64 1
+control 64 SyntaxError: Bad control character in string literal in JSON at position 65 (line 1 column 66)
+control2 64 SyntaxError: Bad control character in string literal in JSON at position 73 (line 1 column 74)
+typedcontrol 64 SyntaxError: Bad control character in string literal in JSON at position 70 (line 1 column 71)
+skippedcontrol 64 SyntaxError: Bad control character in string literal in JSON at position 70 (line 1 column 71)
+open 64 SyntaxError: Unterminated string in JSON at position 71 (line 1 column 72)
+open2 64 SyntaxError: Unterminated string in JSON at position 77 (line 1 column 78)
+openbs 64 SyntaxError: Unexpected end of JSON input
+badescape 64 SyntaxError: Bad escaped character in JSON at position 66 (line 1 column 67)
+clean 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmabcdefg"
+escape 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\nabcdefg\n"
+typed 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\nabcdefg\n"
+skipped 65 1
+escape 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\"abcdefg\""
+typed 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\"abcdefg\""
+skipped 65 1
+escape 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\\abcdefg\\"
+typed 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\\abcdefg\\"
+skipped 65 1
+escape 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm/abcdefg/"
+typed 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm/abcdefg/"
+skipped 65 1
+escape 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklméabcdefgé"
+typed 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklméabcdefgé"
+skipped 65 1
+escape 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm😀abcdefg😀"
+typed 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm😀abcdefg😀"
+skipped 65 1
+escape 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\tabcdefg\t"
+typed 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\tabcdefg\t"
+skipped 65 1
+control 65 SyntaxError: Bad control character in string literal in JSON at position 66 (line 1 column 67)
+control2 65 SyntaxError: Bad control character in string literal in JSON at position 75 (line 1 column 76)
+typedcontrol 65 SyntaxError: Bad control character in string literal in JSON at position 71 (line 1 column 72)
+skippedcontrol 65 SyntaxError: Bad control character in string literal in JSON at position 71 (line 1 column 72)
+open 65 SyntaxError: Unterminated string in JSON at position 73 (line 1 column 74)
+open2 65 SyntaxError: Unterminated string in JSON at position 79 (line 1 column 80)
+openbs 65 SyntaxError: Unexpected end of JSON input
+badescape 65 SyntaxError: Bad escaped character in JSON at position 67 (line 1 column 68)
+clean 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvabcdefg"
+escape 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\nabcdefg\n"
+typed 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\nabcdefg\n"
+skipped 100 1
+escape 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\"abcdefg\""
+typed 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\"abcdefg\""
+skipped 100 1
+escape 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\\abcdefg\\"
+typed 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\\abcdefg\\"
+skipped 100 1
+escape 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv/abcdefg/"
+typed 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv/abcdefg/"
+skipped 100 1
+escape 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvéabcdefgé"
+typed 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvéabcdefgé"
+skipped 100 1
+escape 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv😀abcdefg😀"
+typed 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv😀abcdefg😀"
+skipped 100 1
+escape 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\tabcdefg\t"
+typed 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\tabcdefg\t"
+skipped 100 1
+control 100 SyntaxError: Bad control character in string literal in JSON at position 101 (line 1 column 102)
+control2 100 SyntaxError: Bad control character in string literal in JSON at position 110 (line 1 column 111)
+typedcontrol 100 SyntaxError: Bad control character in string literal in JSON at position 106 (line 1 column 107)
+skippedcontrol 100 SyntaxError: Bad control character in string literal in JSON at position 106 (line 1 column 107)
+open 100 SyntaxError: Unterminated string in JSON at position 108 (line 1 column 109)
+open2 100 SyntaxError: Unterminated string in JSON at position 114 (line 1 column 115)
+openbs 100 SyntaxError: Unexpected end of JSON input
+badescape 100 SyntaxError: Bad escaped character in JSON at position 102 (line 1 column 103)
+clean 0 "abcdeé"
+escape 0 "\nabcdeé\n"
+typed 0 "\nabcdeé\n"
+skipped 0 1
+escape 0 "\"abcdeé\""
+typed 0 "\"abcdeé\""
+skipped 0 1
+escape 0 "\\abcdeé\\"
+typed 0 "\\abcdeé\\"
+skipped 0 1
+escape 0 "/abcdeé/"
+typed 0 "/abcdeé/"
+skipped 0 1
+escape 0 "éabcdeéé"
+typed 0 "éabcdeéé"
+skipped 0 1
+escape 0 "😀abcdeé😀"
+typed 0 "😀abcdeé😀"
+skipped 0 1
+escape 0 "\tabcdeé\t"
+typed 0 "\tabcdeé\t"
+skipped 0 1
+control 0 SyntaxError: Bad control character in string literal in JSON at position 1 (line 1 column 2)
+control2 0 SyntaxError: Bad control character in string literal in JSON at position 9 (line 1 column 10)
+typedcontrol 0 SyntaxError: Bad control character in string literal in JSON at position 6 (line 1 column 7)
+skippedcontrol 0 SyntaxError: Bad control character in string literal in JSON at position 6 (line 1 column 7)
+open 0 SyntaxError: Unterminated string in JSON at position 7 (line 1 column 8)
+open2 0 SyntaxError: Unterminated string in JSON at position 13 (line 1 column 14)
+openbs 0 SyntaxError: Unexpected end of JSON input
+badescape 0 SyntaxError: Bad escaped character in JSON at position 2 (line 1 column 3)
+clean 1 "aabcdefé"
+escape 1 "a\nabcdefé\n"
+typed 1 "a\nabcdefé\n"
+skipped 1 1
+escape 1 "a\"abcdefé\""
+typed 1 "a\"abcdefé\""
+skipped 1 1
+escape 1 "a\\abcdefé\\"
+typed 1 "a\\abcdefé\\"
+skipped 1 1
+escape 1 "a/abcdefé/"
+typed 1 "a/abcdefé/"
+skipped 1 1
+escape 1 "aéabcdeféé"
+typed 1 "aéabcdeféé"
+skipped 1 1
+escape 1 "a😀abcdefé😀"
+typed 1 "a😀abcdefé😀"
+skipped 1 1
+escape 1 "a\tabcdefé\t"
+typed 1 "a\tabcdefé\t"
+skipped 1 1
+control 1 SyntaxError: Bad control character in string literal in JSON at position 2 (line 1 column 3)
+control2 1 SyntaxError: Bad control character in string literal in JSON at position 11 (line 1 column 12)
+typedcontrol 1 SyntaxError: Bad control character in string literal in JSON at position 7 (line 1 column 8)
+skippedcontrol 1 SyntaxError: Bad control character in string literal in JSON at position 7 (line 1 column 8)
+open 1 SyntaxError: Unterminated string in JSON at position 9 (line 1 column 10)
+open2 1 SyntaxError: Unterminated string in JSON at position 15 (line 1 column 16)
+openbs 1 SyntaxError: Unexpected end of JSON input
+badescape 1 SyntaxError: Bad escaped character in JSON at position 3 (line 1 column 4)
+clean 7 "abcdefgabcdeé"
+escape 7 "abcdefg\nabcdeé\n"
+typed 7 "abcdefg\nabcdeé\n"
+skipped 7 1
+escape 7 "abcdefg\"abcdeé\""
+typed 7 "abcdefg\"abcdeé\""
+skipped 7 1
+escape 7 "abcdefg\\abcdeé\\"
+typed 7 "abcdefg\\abcdeé\\"
+skipped 7 1
+escape 7 "abcdefg/abcdeé/"
+typed 7 "abcdefg/abcdeé/"
+skipped 7 1
+escape 7 "abcdefgéabcdeéé"
+typed 7 "abcdefgéabcdeéé"
+skipped 7 1
+escape 7 "abcdefg😀abcdeé😀"
+typed 7 "abcdefg😀abcdeé😀"
+skipped 7 1
+escape 7 "abcdefg\tabcdeé\t"
+typed 7 "abcdefg\tabcdeé\t"
+skipped 7 1
+control 7 SyntaxError: Bad control character in string literal in JSON at position 8 (line 1 column 9)
+control2 7 SyntaxError: Bad control character in string literal in JSON at position 16 (line 1 column 17)
+typedcontrol 7 SyntaxError: Bad control character in string literal in JSON at position 13 (line 1 column 14)
+skippedcontrol 7 SyntaxError: Bad control character in string literal in JSON at position 13 (line 1 column 14)
+open 7 SyntaxError: Unterminated string in JSON at position 14 (line 1 column 15)
+open2 7 SyntaxError: Unterminated string in JSON at position 20 (line 1 column 21)
+openbs 7 SyntaxError: Unexpected end of JSON input
+badescape 7 SyntaxError: Bad escaped character in JSON at position 9 (line 1 column 10)
+clean 8 "abcdefghabcdefé"
+escape 8 "abcdefgh\nabcdefé\n"
+typed 8 "abcdefgh\nabcdefé\n"
+skipped 8 1
+escape 8 "abcdefgh\"abcdefé\""
+typed 8 "abcdefgh\"abcdefé\""
+skipped 8 1
+escape 8 "abcdefgh\\abcdefé\\"
+typed 8 "abcdefgh\\abcdefé\\"
+skipped 8 1
+escape 8 "abcdefgh/abcdefé/"
+typed 8 "abcdefgh/abcdefé/"
+skipped 8 1
+escape 8 "abcdefghéabcdeféé"
+typed 8 "abcdefghéabcdeféé"
+skipped 8 1
+escape 8 "abcdefgh😀abcdefé😀"
+typed 8 "abcdefgh😀abcdefé😀"
+skipped 8 1
+escape 8 "abcdefgh\tabcdefé\t"
+typed 8 "abcdefgh\tabcdefé\t"
+skipped 8 1
+control 8 SyntaxError: Bad control character in string literal in JSON at position 9 (line 1 column 10)
+control2 8 SyntaxError: Bad control character in string literal in JSON at position 18 (line 1 column 19)
+typedcontrol 8 SyntaxError: Bad control character in string literal in JSON at position 14 (line 1 column 15)
+skippedcontrol 8 SyntaxError: Bad control character in string literal in JSON at position 14 (line 1 column 15)
+open 8 SyntaxError: Unterminated string in JSON at position 16 (line 1 column 17)
+open2 8 SyntaxError: Unterminated string in JSON at position 22 (line 1 column 23)
+openbs 8 SyntaxError: Unexpected end of JSON input
+badescape 8 SyntaxError: Bad escaped character in JSON at position 10 (line 1 column 11)
+clean 9 "abcdefghiabcdefgé"
+escape 9 "abcdefghi\nabcdefgé\n"
+typed 9 "abcdefghi\nabcdefgé\n"
+skipped 9 1
+escape 9 "abcdefghi\"abcdefgé\""
+typed 9 "abcdefghi\"abcdefgé\""
+skipped 9 1
+escape 9 "abcdefghi\\abcdefgé\\"
+typed 9 "abcdefghi\\abcdefgé\\"
+skipped 9 1
+escape 9 "abcdefghi/abcdefgé/"
+typed 9 "abcdefghi/abcdefgé/"
+skipped 9 1
+escape 9 "abcdefghiéabcdefgéé"
+typed 9 "abcdefghiéabcdefgéé"
+skipped 9 1
+escape 9 "abcdefghi😀abcdefgé😀"
+typed 9 "abcdefghi😀abcdefgé😀"
+skipped 9 1
+escape 9 "abcdefghi\tabcdefgé\t"
+typed 9 "abcdefghi\tabcdefgé\t"
+skipped 9 1
+control 9 SyntaxError: Bad control character in string literal in JSON at position 10 (line 1 column 11)
+control2 9 SyntaxError: Bad control character in string literal in JSON at position 20 (line 1 column 21)
+typedcontrol 9 SyntaxError: Bad control character in string literal in JSON at position 15 (line 1 column 16)
+skippedcontrol 9 SyntaxError: Bad control character in string literal in JSON at position 15 (line 1 column 16)
+open 9 SyntaxError: Unterminated string in JSON at position 18 (line 1 column 19)
+open2 9 SyntaxError: Unterminated string in JSON at position 24 (line 1 column 25)
+openbs 9 SyntaxError: Unexpected end of JSON input
+badescape 9 SyntaxError: Bad escaped character in JSON at position 11 (line 1 column 12)
+clean 15 "abcdefghijklmnoabcdefé"
+escape 15 "abcdefghijklmno\nabcdefé\n"
+typed 15 "abcdefghijklmno\nabcdefé\n"
+skipped 15 1
+escape 15 "abcdefghijklmno\"abcdefé\""
+typed 15 "abcdefghijklmno\"abcdefé\""
+skipped 15 1
+escape 15 "abcdefghijklmno\\abcdefé\\"
+typed 15 "abcdefghijklmno\\abcdefé\\"
+skipped 15 1
+escape 15 "abcdefghijklmno/abcdefé/"
+typed 15 "abcdefghijklmno/abcdefé/"
+skipped 15 1
+escape 15 "abcdefghijklmnoéabcdeféé"
+typed 15 "abcdefghijklmnoéabcdeféé"
+skipped 15 1
+escape 15 "abcdefghijklmno😀abcdefé😀"
+typed 15 "abcdefghijklmno😀abcdefé😀"
+skipped 15 1
+escape 15 "abcdefghijklmno\tabcdefé\t"
+typed 15 "abcdefghijklmno\tabcdefé\t"
+skipped 15 1
+control 15 SyntaxError: Bad control character in string literal in JSON at position 16 (line 1 column 17)
+control2 15 SyntaxError: Bad control character in string literal in JSON at position 25 (line 1 column 26)
+typedcontrol 15 SyntaxError: Bad control character in string literal in JSON at position 21 (line 1 column 22)
+skippedcontrol 15 SyntaxError: Bad control character in string literal in JSON at position 21 (line 1 column 22)
+open 15 SyntaxError: Unterminated string in JSON at position 23 (line 1 column 24)
+open2 15 SyntaxError: Unterminated string in JSON at position 29 (line 1 column 30)
+openbs 15 SyntaxError: Unexpected end of JSON input
+badescape 15 SyntaxError: Bad escaped character in JSON at position 17 (line 1 column 18)
+clean 16 "abcdefghijklmnopabcdefgé"
+escape 16 "abcdefghijklmnop\nabcdefgé\n"
+typed 16 "abcdefghijklmnop\nabcdefgé\n"
+skipped 16 1
+escape 16 "abcdefghijklmnop\"abcdefgé\""
+typed 16 "abcdefghijklmnop\"abcdefgé\""
+skipped 16 1
+escape 16 "abcdefghijklmnop\\abcdefgé\\"
+typed 16 "abcdefghijklmnop\\abcdefgé\\"
+skipped 16 1
+escape 16 "abcdefghijklmnop/abcdefgé/"
+typed 16 "abcdefghijklmnop/abcdefgé/"
+skipped 16 1
+escape 16 "abcdefghijklmnopéabcdefgéé"
+typed 16 "abcdefghijklmnopéabcdefgéé"
+skipped 16 1
+escape 16 "abcdefghijklmnop😀abcdefgé😀"
+typed 16 "abcdefghijklmnop😀abcdefgé😀"
+skipped 16 1
+escape 16 "abcdefghijklmnop\tabcdefgé\t"
+typed 16 "abcdefghijklmnop\tabcdefgé\t"
+skipped 16 1
+control 16 SyntaxError: Bad control character in string literal in JSON at position 17 (line 1 column 18)
+control2 16 SyntaxError: Bad control character in string literal in JSON at position 27 (line 1 column 28)
+typedcontrol 16 SyntaxError: Bad control character in string literal in JSON at position 22 (line 1 column 23)
+skippedcontrol 16 SyntaxError: Bad control character in string literal in JSON at position 22 (line 1 column 23)
+open 16 SyntaxError: Unterminated string in JSON at position 25 (line 1 column 26)
+open2 16 SyntaxError: Unterminated string in JSON at position 31 (line 1 column 32)
+openbs 16 SyntaxError: Unexpected end of JSON input
+badescape 16 SyntaxError: Bad escaped character in JSON at position 18 (line 1 column 19)
+clean 17 "abcdefghijklmnopqabcdefghé"
+escape 17 "abcdefghijklmnopq\nabcdefghé\n"
+typed 17 "abcdefghijklmnopq\nabcdefghé\n"
+skipped 17 1
+escape 17 "abcdefghijklmnopq\"abcdefghé\""
+typed 17 "abcdefghijklmnopq\"abcdefghé\""
+skipped 17 1
+escape 17 "abcdefghijklmnopq\\abcdefghé\\"
+typed 17 "abcdefghijklmnopq\\abcdefghé\\"
+skipped 17 1
+escape 17 "abcdefghijklmnopq/abcdefghé/"
+typed 17 "abcdefghijklmnopq/abcdefghé/"
+skipped 17 1
+escape 17 "abcdefghijklmnopqéabcdefghéé"
+typed 17 "abcdefghijklmnopqéabcdefghéé"
+skipped 17 1
+escape 17 "abcdefghijklmnopq😀abcdefghé😀"
+typed 17 "abcdefghijklmnopq😀abcdefghé😀"
+skipped 17 1
+escape 17 "abcdefghijklmnopq\tabcdefghé\t"
+typed 17 "abcdefghijklmnopq\tabcdefghé\t"
+skipped 17 1
+control 17 SyntaxError: Bad control character in string literal in JSON at position 18 (line 1 column 19)
+control2 17 SyntaxError: Bad control character in string literal in JSON at position 29 (line 1 column 30)
+typedcontrol 17 SyntaxError: Bad control character in string literal in JSON at position 23 (line 1 column 24)
+skippedcontrol 17 SyntaxError: Bad control character in string literal in JSON at position 23 (line 1 column 24)
+open 17 SyntaxError: Unterminated string in JSON at position 27 (line 1 column 28)
+open2 17 SyntaxError: Unterminated string in JSON at position 33 (line 1 column 34)
+openbs 17 SyntaxError: Unexpected end of JSON input
+badescape 17 SyntaxError: Bad escaped character in JSON at position 19 (line 1 column 20)
+clean 23 "abcdefghijklmnopqrstuvwabcdefgé"
+escape 23 "abcdefghijklmnopqrstuvw\nabcdefgé\n"
+typed 23 "abcdefghijklmnopqrstuvw\nabcdefgé\n"
+skipped 23 1
+escape 23 "abcdefghijklmnopqrstuvw\"abcdefgé\""
+typed 23 "abcdefghijklmnopqrstuvw\"abcdefgé\""
+skipped 23 1
+escape 23 "abcdefghijklmnopqrstuvw\\abcdefgé\\"
+typed 23 "abcdefghijklmnopqrstuvw\\abcdefgé\\"
+skipped 23 1
+escape 23 "abcdefghijklmnopqrstuvw/abcdefgé/"
+typed 23 "abcdefghijklmnopqrstuvw/abcdefgé/"
+skipped 23 1
+escape 23 "abcdefghijklmnopqrstuvwéabcdefgéé"
+typed 23 "abcdefghijklmnopqrstuvwéabcdefgéé"
+skipped 23 1
+escape 23 "abcdefghijklmnopqrstuvw😀abcdefgé😀"
+typed 23 "abcdefghijklmnopqrstuvw😀abcdefgé😀"
+skipped 23 1
+escape 23 "abcdefghijklmnopqrstuvw\tabcdefgé\t"
+typed 23 "abcdefghijklmnopqrstuvw\tabcdefgé\t"
+skipped 23 1
+control 23 SyntaxError: Bad control character in string literal in JSON at position 24 (line 1 column 25)
+control2 23 SyntaxError: Bad control character in string literal in JSON at position 34 (line 1 column 35)
+typedcontrol 23 SyntaxError: Bad control character in string literal in JSON at position 29 (line 1 column 30)
+skippedcontrol 23 SyntaxError: Bad control character in string literal in JSON at position 29 (line 1 column 30)
+open 23 SyntaxError: Unterminated string in JSON at position 32 (line 1 column 33)
+open2 23 SyntaxError: Unterminated string in JSON at position 38 (line 1 column 39)
+openbs 23 SyntaxError: Unexpected end of JSON input
+badescape 23 SyntaxError: Bad escaped character in JSON at position 25 (line 1 column 26)
+clean 31 "abcdefghijklmnopqrstuvwxyzabcdeabcdefghé"
+escape 31 "abcdefghijklmnopqrstuvwxyzabcde\nabcdefghé\n"
+typed 31 "abcdefghijklmnopqrstuvwxyzabcde\nabcdefghé\n"
+skipped 31 1
+escape 31 "abcdefghijklmnopqrstuvwxyzabcde\"abcdefghé\""
+typed 31 "abcdefghijklmnopqrstuvwxyzabcde\"abcdefghé\""
+skipped 31 1
+escape 31 "abcdefghijklmnopqrstuvwxyzabcde\\abcdefghé\\"
+typed 31 "abcdefghijklmnopqrstuvwxyzabcde\\abcdefghé\\"
+skipped 31 1
+escape 31 "abcdefghijklmnopqrstuvwxyzabcde/abcdefghé/"
+typed 31 "abcdefghijklmnopqrstuvwxyzabcde/abcdefghé/"
+skipped 31 1
+escape 31 "abcdefghijklmnopqrstuvwxyzabcdeéabcdefghéé"
+typed 31 "abcdefghijklmnopqrstuvwxyzabcdeéabcdefghéé"
+skipped 31 1
+escape 31 "abcdefghijklmnopqrstuvwxyzabcde😀abcdefghé😀"
+typed 31 "abcdefghijklmnopqrstuvwxyzabcde😀abcdefghé😀"
+skipped 31 1
+escape 31 "abcdefghijklmnopqrstuvwxyzabcde\tabcdefghé\t"
+typed 31 "abcdefghijklmnopqrstuvwxyzabcde\tabcdefghé\t"
+skipped 31 1
+control 31 SyntaxError: Bad control character in string literal in JSON at position 32 (line 1 column 33)
+control2 31 SyntaxError: Bad control character in string literal in JSON at position 43 (line 1 column 44)
+typedcontrol 31 SyntaxError: Bad control character in string literal in JSON at position 37 (line 1 column 38)
+skippedcontrol 31 SyntaxError: Bad control character in string literal in JSON at position 37 (line 1 column 38)
+open 31 SyntaxError: Unterminated string in JSON at position 41 (line 1 column 42)
+open2 31 SyntaxError: Unterminated string in JSON at position 47 (line 1 column 48)
+openbs 31 SyntaxError: Unexpected end of JSON input
+badescape 31 SyntaxError: Bad escaped character in JSON at position 33 (line 1 column 34)
+clean 32 "abcdefghijklmnopqrstuvwxyzabcdefabcdefghié"
+escape 32 "abcdefghijklmnopqrstuvwxyzabcdef\nabcdefghié\n"
+typed 32 "abcdefghijklmnopqrstuvwxyzabcdef\nabcdefghié\n"
+skipped 32 1
+escape 32 "abcdefghijklmnopqrstuvwxyzabcdef\"abcdefghié\""
+typed 32 "abcdefghijklmnopqrstuvwxyzabcdef\"abcdefghié\""
+skipped 32 1
+escape 32 "abcdefghijklmnopqrstuvwxyzabcdef\\abcdefghié\\"
+typed 32 "abcdefghijklmnopqrstuvwxyzabcdef\\abcdefghié\\"
+skipped 32 1
+escape 32 "abcdefghijklmnopqrstuvwxyzabcdef/abcdefghié/"
+typed 32 "abcdefghijklmnopqrstuvwxyzabcdef/abcdefghié/"
+skipped 32 1
+escape 32 "abcdefghijklmnopqrstuvwxyzabcdeféabcdefghiéé"
+typed 32 "abcdefghijklmnopqrstuvwxyzabcdeféabcdefghiéé"
+skipped 32 1
+escape 32 "abcdefghijklmnopqrstuvwxyzabcdef😀abcdefghié😀"
+typed 32 "abcdefghijklmnopqrstuvwxyzabcdef😀abcdefghié😀"
+skipped 32 1
+escape 32 "abcdefghijklmnopqrstuvwxyzabcdef\tabcdefghié\t"
+typed 32 "abcdefghijklmnopqrstuvwxyzabcdef\tabcdefghié\t"
+skipped 32 1
+control 32 SyntaxError: Bad control character in string literal in JSON at position 33 (line 1 column 34)
+control2 32 SyntaxError: Bad control character in string literal in JSON at position 45 (line 1 column 46)
+typedcontrol 32 SyntaxError: Bad control character in string literal in JSON at position 38 (line 1 column 39)
+skippedcontrol 32 SyntaxError: Bad control character in string literal in JSON at position 38 (line 1 column 39)
+open 32 SyntaxError: Unterminated string in JSON at position 43 (line 1 column 44)
+open2 32 SyntaxError: Unterminated string in JSON at position 49 (line 1 column 50)
+openbs 32 SyntaxError: Unexpected end of JSON input
+badescape 32 SyntaxError: Bad escaped character in JSON at position 34 (line 1 column 35)
+clean 33 "abcdefghijklmnopqrstuvwxyzabcdefgabcdefghijé"
+escape 33 "abcdefghijklmnopqrstuvwxyzabcdefg\nabcdefghijé\n"
+typed 33 "abcdefghijklmnopqrstuvwxyzabcdefg\nabcdefghijé\n"
+skipped 33 1
+escape 33 "abcdefghijklmnopqrstuvwxyzabcdefg\"abcdefghijé\""
+typed 33 "abcdefghijklmnopqrstuvwxyzabcdefg\"abcdefghijé\""
+skipped 33 1
+escape 33 "abcdefghijklmnopqrstuvwxyzabcdefg\\abcdefghijé\\"
+typed 33 "abcdefghijklmnopqrstuvwxyzabcdefg\\abcdefghijé\\"
+skipped 33 1
+escape 33 "abcdefghijklmnopqrstuvwxyzabcdefg/abcdefghijé/"
+typed 33 "abcdefghijklmnopqrstuvwxyzabcdefg/abcdefghijé/"
+skipped 33 1
+escape 33 "abcdefghijklmnopqrstuvwxyzabcdefgéabcdefghijéé"
+typed 33 "abcdefghijklmnopqrstuvwxyzabcdefgéabcdefghijéé"
+skipped 33 1
+escape 33 "abcdefghijklmnopqrstuvwxyzabcdefg😀abcdefghijé😀"
+typed 33 "abcdefghijklmnopqrstuvwxyzabcdefg😀abcdefghijé😀"
+skipped 33 1
+escape 33 "abcdefghijklmnopqrstuvwxyzabcdefg\tabcdefghijé\t"
+typed 33 "abcdefghijklmnopqrstuvwxyzabcdefg\tabcdefghijé\t"
+skipped 33 1
+control 33 SyntaxError: Bad control character in string literal in JSON at position 34 (line 1 column 35)
+control2 33 SyntaxError: Bad control character in string literal in JSON at position 47 (line 1 column 48)
+typedcontrol 33 SyntaxError: Bad control character in string literal in JSON at position 39 (line 1 column 40)
+skippedcontrol 33 SyntaxError: Bad control character in string literal in JSON at position 39 (line 1 column 40)
+open 33 SyntaxError: Unterminated string in JSON at position 45 (line 1 column 46)
+open2 33 SyntaxError: Unterminated string in JSON at position 51 (line 1 column 52)
+openbs 33 SyntaxError: Unexpected end of JSON input
+badescape 33 SyntaxError: Bad escaped character in JSON at position 35 (line 1 column 36)
+clean 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnabcdefghijé"
+escape 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\nabcdefghijé\n"
+typed 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\nabcdefghijé\n"
+skipped 40 1
+escape 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\"abcdefghijé\""
+typed 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\"abcdefghijé\""
+skipped 40 1
+escape 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\\abcdefghijé\\"
+typed 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\\abcdefghijé\\"
+skipped 40 1
+escape 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn/abcdefghijé/"
+typed 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn/abcdefghijé/"
+skipped 40 1
+escape 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnéabcdefghijéé"
+typed 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnéabcdefghijéé"
+skipped 40 1
+escape 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn😀abcdefghijé😀"
+typed 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn😀abcdefghijé😀"
+skipped 40 1
+escape 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\tabcdefghijé\t"
+typed 40 "abcdefghijklmnopqrstuvwxyzabcdefghijklmn\tabcdefghijé\t"
+skipped 40 1
+control 40 SyntaxError: Bad control character in string literal in JSON at position 41 (line 1 column 42)
+control2 40 SyntaxError: Bad control character in string literal in JSON at position 54 (line 1 column 55)
+typedcontrol 40 SyntaxError: Bad control character in string literal in JSON at position 46 (line 1 column 47)
+skippedcontrol 40 SyntaxError: Bad control character in string literal in JSON at position 46 (line 1 column 47)
+open 40 SyntaxError: Unterminated string in JSON at position 52 (line 1 column 53)
+open2 40 SyntaxError: Unterminated string in JSON at position 58 (line 1 column 59)
+openbs 40 SyntaxError: Unexpected end of JSON input
+badescape 40 SyntaxError: Bad escaped character in JSON at position 42 (line 1 column 43)
+clean 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuabcdefghijé"
+escape 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\nabcdefghijé\n"
+typed 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\nabcdefghijé\n"
+skipped 47 1
+escape 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\"abcdefghijé\""
+typed 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\"abcdefghijé\""
+skipped 47 1
+escape 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\\abcdefghijé\\"
+typed 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\\abcdefghijé\\"
+skipped 47 1
+escape 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu/abcdefghijé/"
+typed 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu/abcdefghijé/"
+skipped 47 1
+escape 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuéabcdefghijéé"
+typed 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuéabcdefghijéé"
+skipped 47 1
+escape 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu😀abcdefghijé😀"
+typed 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu😀abcdefghijé😀"
+skipped 47 1
+escape 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\tabcdefghijé\t"
+typed 47 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\tabcdefghijé\t"
+skipped 47 1
+control 47 SyntaxError: Bad control character in string literal in JSON at position 48 (line 1 column 49)
+control2 47 SyntaxError: Bad control character in string literal in JSON at position 61 (line 1 column 62)
+typedcontrol 47 SyntaxError: Bad control character in string literal in JSON at position 53 (line 1 column 54)
+skippedcontrol 47 SyntaxError: Bad control character in string literal in JSON at position 53 (line 1 column 54)
+open 47 SyntaxError: Unterminated string in JSON at position 59 (line 1 column 60)
+open2 47 SyntaxError: Unterminated string in JSON at position 65 (line 1 column 66)
+openbs 47 SyntaxError: Unexpected end of JSON input
+badescape 47 SyntaxError: Bad escaped character in JSON at position 49 (line 1 column 50)
+clean 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkabcdeé"
+escape 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\nabcdeé\n"
+typed 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\nabcdeé\n"
+skipped 63 1
+escape 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\"abcdeé\""
+typed 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\"abcdeé\""
+skipped 63 1
+escape 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\\abcdeé\\"
+typed 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\\abcdeé\\"
+skipped 63 1
+escape 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk/abcdeé/"
+typed 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk/abcdeé/"
+skipped 63 1
+escape 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkéabcdeéé"
+typed 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkéabcdeéé"
+skipped 63 1
+escape 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk😀abcdeé😀"
+typed 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk😀abcdeé😀"
+skipped 63 1
+escape 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\tabcdeé\t"
+typed 63 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\tabcdeé\t"
+skipped 63 1
+control 63 SyntaxError: Bad control character in string literal in JSON at position 64 (line 1 column 65)
+control2 63 SyntaxError: Bad control character in string literal in JSON at position 72 (line 1 column 73)
+typedcontrol 63 SyntaxError: Bad control character in string literal in JSON at position 69 (line 1 column 70)
+skippedcontrol 63 SyntaxError: Bad control character in string literal in JSON at position 69 (line 1 column 70)
+open 63 SyntaxError: Unterminated string in JSON at position 70 (line 1 column 71)
+open2 63 SyntaxError: Unterminated string in JSON at position 76 (line 1 column 77)
+openbs 63 SyntaxError: Unexpected end of JSON input
+badescape 63 SyntaxError: Bad escaped character in JSON at position 65 (line 1 column 66)
+clean 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklabcdefé"
+escape 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\nabcdefé\n"
+typed 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\nabcdefé\n"
+skipped 64 1
+escape 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\"abcdefé\""
+typed 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\"abcdefé\""
+skipped 64 1
+escape 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\\abcdefé\\"
+typed 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\\abcdefé\\"
+skipped 64 1
+escape 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl/abcdefé/"
+typed 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl/abcdefé/"
+skipped 64 1
+escape 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkléabcdeféé"
+typed 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkléabcdeféé"
+skipped 64 1
+escape 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl😀abcdefé😀"
+typed 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl😀abcdefé😀"
+skipped 64 1
+escape 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\tabcdefé\t"
+typed 64 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl\tabcdefé\t"
+skipped 64 1
+control 64 SyntaxError: Bad control character in string literal in JSON at position 65 (line 1 column 66)
+control2 64 SyntaxError: Bad control character in string literal in JSON at position 74 (line 1 column 75)
+typedcontrol 64 SyntaxError: Bad control character in string literal in JSON at position 70 (line 1 column 71)
+skippedcontrol 64 SyntaxError: Bad control character in string literal in JSON at position 70 (line 1 column 71)
+open 64 SyntaxError: Unterminated string in JSON at position 72 (line 1 column 73)
+open2 64 SyntaxError: Unterminated string in JSON at position 78 (line 1 column 79)
+openbs 64 SyntaxError: Unexpected end of JSON input
+badescape 64 SyntaxError: Bad escaped character in JSON at position 66 (line 1 column 67)
+clean 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmabcdefgé"
+escape 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\nabcdefgé\n"
+typed 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\nabcdefgé\n"
+skipped 65 1
+escape 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\"abcdefgé\""
+typed 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\"abcdefgé\""
+skipped 65 1
+escape 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\\abcdefgé\\"
+typed 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\\abcdefgé\\"
+skipped 65 1
+escape 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm/abcdefgé/"
+typed 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm/abcdefgé/"
+skipped 65 1
+escape 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklméabcdefgéé"
+typed 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklméabcdefgéé"
+skipped 65 1
+escape 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm😀abcdefgé😀"
+typed 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm😀abcdefgé😀"
+skipped 65 1
+escape 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\tabcdefgé\t"
+typed 65 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm\tabcdefgé\t"
+skipped 65 1
+control 65 SyntaxError: Bad control character in string literal in JSON at position 66 (line 1 column 67)
+control2 65 SyntaxError: Bad control character in string literal in JSON at position 76 (line 1 column 77)
+typedcontrol 65 SyntaxError: Bad control character in string literal in JSON at position 71 (line 1 column 72)
+skippedcontrol 65 SyntaxError: Bad control character in string literal in JSON at position 71 (line 1 column 72)
+open 65 SyntaxError: Unterminated string in JSON at position 74 (line 1 column 75)
+open2 65 SyntaxError: Unterminated string in JSON at position 80 (line 1 column 81)
+openbs 65 SyntaxError: Unexpected end of JSON input
+badescape 65 SyntaxError: Bad escaped character in JSON at position 67 (line 1 column 68)
+clean 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvabcdefgé"
+escape 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\nabcdefgé\n"
+typed 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\nabcdefgé\n"
+skipped 100 1
+escape 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\"abcdefgé\""
+typed 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\"abcdefgé\""
+skipped 100 1
+escape 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\\abcdefgé\\"
+typed 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\\abcdefgé\\"
+skipped 100 1
+escape 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv/abcdefgé/"
+typed 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv/abcdefgé/"
+skipped 100 1
+escape 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvéabcdefgéé"
+typed 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvéabcdefgéé"
+skipped 100 1
+escape 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv😀abcdefgé😀"
+typed 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv😀abcdefgé😀"
+skipped 100 1
+escape 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\tabcdefgé\t"
+typed 100 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\tabcdefgé\t"
+skipped 100 1
+control 100 SyntaxError: Bad control character in string literal in JSON at position 101 (line 1 column 102)
+control2 100 SyntaxError: Bad control character in string literal in JSON at position 111 (line 1 column 112)
+typedcontrol 100 SyntaxError: Bad control character in string literal in JSON at position 106 (line 1 column 107)
+skippedcontrol 100 SyntaxError: Bad control character in string literal in JSON at position 106 (line 1 column 107)
+open 100 SyntaxError: Unterminated string in JSON at position 109 (line 1 column 110)
+open2 100 SyntaxError: Unterminated string in JSON at position 115 (line 1 column 116)
+openbs 100 SyntaxError: Unexpected end of JSON input
+badescape 100 SyntaxError: Bad escaped character in JSON at position 102 (line 1 column 103)
+lines 1080 digest -516175997

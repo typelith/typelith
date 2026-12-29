@@ -1,0 +1,41 @@
+{
+  "name": "@lapisui/audio",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./record": "./src/record.ts",
+    "./linux-runtime": { "lith-linux": "./src/host/linux.ts", "types": "./src/host/linux.ts" },
+    "./android-runtime": { "lith-android": "./src/host/android.ts" }
+  },
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@lapisui/core-types": "workspace:*",
+    "@typelith/dbus": "workspace:*",
+    "@typelith/android": "workspace:*"
+  },
+  "imports": {
+    "#host": {
+      "lith-ios": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/unimplemented.ts",
+      "lith-darwin": "./src/host/unimplemented.ts",
+      "lith-android": "./src/host/android.ts",
+      "lith-windows": "./src/host/unimplemented.ts",
+      "lith-linux": "./src/host/linux.ts",
+      "browser": "./src/host/web.ts",
+      "default": "./src/host/unsupported.ts"
+    },
+    "#host/record": {
+      "lith-ios": "./src/host/record/unimplemented.ts",
+      "lith-macos": "./src/host/record/unimplemented.ts",
+      "lith-darwin": "./src/host/record/unimplemented.ts",
+      "lith-android": "./src/host/record/android.ts",
+      "lith-windows": "./src/host/record/unimplemented.ts",
+      "lith-linux": "./src/host/record/unimplemented.ts",
+      "browser": "./src/host/record/web.ts",
+      "default": "./src/host/record/unsupported.ts"
+    }
+  }
+}

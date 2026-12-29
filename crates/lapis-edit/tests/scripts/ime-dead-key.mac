@@ -1,0 +1,14 @@
+# Dead key (Flutter #59541): Option+E gives a composing ´; after e, insertText replaces the whole composition
+setMarkedText "´" sel(1,0) repl(nil)
+expect text="´" marked=0,1
+insertText "é" repl(nil)
+expect text="é" sel=1 marked=nil events=[beforeinput insertCompositionText "é"; compositionupdate "é"; input insertCompositionText; compositionend "é"]
+# Press-and-hold accent: no composition; replacementRange points at the a just typed
+key a
+insertText "à" repl(1,1)
+expect text="éà" sel=2
+# Emoji panel
+insertText "😀" repl(nil)
+expect text="éà😀" sel=4
+deleteBackward
+expect text="éà" sel=2

@@ -1,0 +1,113 @@
+msgid ""
+msgstr ""
+"Language: zh-Hans\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#: forms.tsx
+msgid "Saved {0} items"
+msgstr "已保存 {0} 项"
+
+#: forms.tsx
+msgctxt "menu"
+msgid "Open"
+msgstr "打开菜单"
+
+#. Button that opens a file
+#: forms.tsx
+msgctxt "verb"
+msgid "Open"
+msgstr "打开"
+
+#: forms.tsx
+msgid "{host} invites {guests, plural, offset:1 =0 {nobody} =1 {{guest}} one {{guest} and # other} other {{guest} and # others}}"
+msgstr "{host} 邀请了{guests, plural, offset:1 =0 {没有人} =1 {{guest}} other {{guest}和另外 # 人}}"
+
+#: forms.tsx
+msgid "{guests, plural, one {{gender, select, female {her} male {his} other {their}} # guest} other {{gender, select, female {her} male {his} other {their}} # guests}}"
+msgstr "{gender, select, female {她} male {他} other {TA}}的 {guests, plural, other {# 位客人}}"
+
+#: forms.tsx
+msgid "Total: {0, number, integer} on {day, date, medium}"
+msgstr "{day, date, medium}合计：{0, number, integer}"
+
+#: forms.tsx
+msgid "inner"
+msgstr "内层"
+
+#: forms.tsx
+msgid "Outer {0} done"
+msgstr "外层{0}完成"
+
+#: order.tsx
+msgid "{0} has {1, plural, one {# item} other {# items}}, {2} costs {3, number}"
+msgstr "{2} 价格 {3, number}，{0} 有 {1, plural, other {# 件}}"
+
+#: order.tsx
+msgid "{b} and {c, plural, one {# cat} other {# cats}} and {a}"
+msgstr "{a}、{c, plural, other {# 只猫}}和{b}"
+
+#: order.tsx
+msgid "{k, plural, one {# step} other {# steps}} then {0}"
+msgstr "{0}之前是第 {k, plural, other {# 步}}"
+
+#: plural-pound.tsx
+msgid "{n, plural, one {# of # item} other {# of # items}}"
+msgstr "{n, plural, other {共 # / # 项}}"
+
+#: plural-pound.tsx
+msgid "{n, plural, offset:1 =0 {none} one {# of # left} other {# of # left}}"
+msgstr "{n, plural, offset:1 =0 {无} other {剩余 # / #}}"
+
+#: plural-pound.tsx
+msgid "{n, plural, one {{gender, select, female {her # of #} other {their # of #}}} other {{gender, select, female {her # of #} other {their # of #}}}}"
+msgstr "{n, plural, other {{gender, select, female {她的 # / #} other {TA的 # / #}}}}"
+
+#: plural-pound.tsx
+msgid "{n, plural, one {# vs {b, plural, one {#/#} other {#/#}} (#)} other {# vs {b, plural, one {#/#} other {#/#}} (#)}}"
+msgstr "{n, plural, other {# 对 {b, plural, other {#/#}} (#)}}"
+
+#: plural-pound.tsx
+msgid "{n, plural, one {code '#{' and '#''{' = #} other {codes '#{' and '#''{' = #/#}}"
+msgstr "{n, plural, other {代码 '#{' 与 '#''{' = #/#}}"
+
+#: switch.tsx
+msgid "Inbox"
+msgstr "收件箱"
+
+#: switch.tsx
+msgid "Welcome back, {name}!"
+msgstr "欢迎回来，{name}！"
+
+#: switch.tsx
+msgid "Hello {name}"
+msgstr "你好，{name}"
+
+#: switch.tsx
+msgid "You have {unread, plural, =0 {no messages} one {# message} other {# messages}}"
+msgstr "{unread, plural, =0 {没有消息} other {你有 # 条消息}}"
+
+#: switch.tsx
+msgid "{role, select, admin {Administrator} other {Member}}"
+msgstr "{role, select, admin {管理员} other {成员}}"
+
+#: switch.tsx
+msgid "You finished {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
+msgstr "你是第 {place, selectordinal, other {#}} 名"
+
+#: switch.tsx
+msgid "Progress: {0, number, percent}"
+msgstr "进度：{0, number, percent}"
+
+#: switch.tsx
+msgid "{n, plural, one {# file} other {# files}}"
+msgstr "{n, plural, other {# 个文件}}"
+
+#. Home page notice
+#: trans.tsx
+msgid "Hi {name}, read <0>the docs</0> or <1>ask</1>({count, plural, one {# new reply} other {# new replies}})<2/>"
+msgstr "{name} 你好，<1>提问</1>或阅读<0>文档</0>（{count, plural, other {# 条新回复}}）<2/>"
+
+#: trans.tsx
+msgctxt "status"
+msgid "All <0>done</0>"
+msgstr "全部<0>完成</0>"

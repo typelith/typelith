@@ -1,0 +1,13 @@
+0 null null
+["","😀","Z","a","b","c","é"] 7
+9 empty key emoji null null 😀
+["","😀","Z","b","c","é"]
+2
+"a\"b\\c\n\u0001\ud800"
+1 null null
+0 [] 1
+at the quota 5242879
+QuotaExceededError 22
+["k","k2"]
+session: QuotaExceededError
+null

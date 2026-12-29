@@ -1,0 +1,15 @@
+Point { x: 1, y: 2 }
+Empty {}
+Named {
+  name: 'n',
+  inner: Point { x: 1, y: 2 },
+  list: [ Point { x: 3, y: 4 } ],
+  nothing: Empty {}
+}
+Sub { x: 5, y: 6, z: 3 }
+[ Point { x: 0, y: 0 }, Empty {} ]
+{ p: Point { x: 7, y: 8 } }
+Wrap {
+  w: Wrap { w: Wrap { w: [Wrap], depth: 0 }, depth: 0 },
+  depth: 0
+}

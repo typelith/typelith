@@ -1,0 +1,79 @@
+# The Cargo workspace of the Rust crates.
+#   lith-abi     single source of truth for object layouts and the lithrt_* entry contract (lith_layout_v<hash>)
+#   lith-runtime the runtime (reference counting + cycle collection, isolates, reflection); enters the .a through lith's `runtime` feature
+#   lith         the crate users depend on: #[lith::export], boundary types, the default capability features, runtime / embed
+#   lith-core    the shared seam that isolates unsafe code: event sources, Handle, kernel, the shared Tokio runtime
+#   lith-macros  proc macros (manifest section, C entries, #[lith::export], #[inlinable])
+#   lith-io / lith-crypto / lith-intl  default capabilities; lith-intl-datagen is an offline data tool (not in the .a)
+#   lapis / lapis-gpu / lapis-path / lapis-edit  Lapis compositor thread, GPU rendering, vector geometry and text editing core
+#   lith-db      shared SQL segment encoding; lith-db-{sqlite,postgres,mysql} each export a native module
+#   lith-dbus    built-in D-Bus wire core (safe Rust, no dependencies: marshalling, messages, SASL EXTERNAL, connection, Bincode-LE ⇄ D-Bus message body)
+#   lith-bindgen-conformance  tests only: byte-for-byte comparison of the Bincode-LE cursor with Rust bincode (the TS half runs under node)
+#   lith-prebuild root of liblith.a: `cargo build -p lith-prebuild --profile lith --target <triple> --config crates/lith-prebuild/liblith.toml`
+# LLVM is used through FFI; there is no family of lith-llvm crates.
+[workspace]
+resolver = "2"
+members = ["crates/lith-inspector", "crates/lith-abi", "crates/lith-runtime", "crates/lith", "crates/lith-core", "crates/lith-core/napi", "crates/lith-macros", "crates/lith-io", "crates/lith-crypto", "crates/lith-crypto-rt", "crates/lith-intl", "crates/lith-intl-rt", "crates/lith-bytes-rt", "crates/lith-intl-datagen", "crates/lith-prebuild", "crates/lith-prebuild/presentation", "crates/lith-loro", "crates/lith-http23", "crates/lith-db", "crates/lith-db-sqlite", "crates/lith-db-postgres", "crates/lith-db-mysql", "crates/lapis-host", "crates/lapis", "crates/lapis-gpu", "crates/lapis-path", "crates/lapis-edit", "crates/lapis-os-tester", "crates/lith-bindgen-conformance", "crates/lith-dbus", "crates/lith-jni", "crates/lith-winrt", "crates/lith-swift"]
+# The default members leave out the program root staticlib lith-prebuild and the offline tool lith-intl-datagen, so `cargo test` / `cargo build`
+# without -p compile less. `cargo test --workspace` also works: the lithalloc_* #[global_allocator] is declared only in the program root crate
+# (crates/lith-prebuild/src/lib.rs). Library crates only provide the type lith::runtime::RuntimeAllocator, so feature unification (selecting
+# lith-prebuild turns on lith/runtime) does not install it into test binaries.
+default-members = ["crates/lith-abi", "crates/lith-runtime", "crates/lith", "crates/lith-core", "crates/lith-core/napi", "crates/lith-macros", "crates/lith-io", "crates/lith-crypto", "crates/lith-crypto-rt", "crates/lith-intl", "crates/lith-intl-rt", "crates/lith-bytes-rt", "crates/lapis-host", "crates/lapis", "crates/lapis-gpu", "crates/lapis-path", "crates/lapis-edit", "crates/lith-bindgen-conformance", "crates/lith-dbus", "crates/lith-jni", "crates/lith-winrt", "crates/lith-swift"]
+
+# lith-checker is a workspace of its own: its dependencies are in out/tsrs (tsrs/prepare.sh).
+exclude = ["crates/lith-checker", "out"]
+
+[workspace.dependencies]
+parking_lot = "0.12"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MPL-2.0"
+repository = "https://github.com/typelith/typelith"
+
+[workspace.lints.rust]
+improper_ctypes = "deny"
+# lith::sab loom models (crates/lith-core/src/kernel/sab/loom_tests.rs): RUSTFLAGS="--cfg lith_loom"
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(lith_loom)"] }
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+correctness = { level = "deny", priority = -1 }
+not_unsafe_ptr_arg_deref = "deny"
+disallowed_methods = "deny"
+missing_safety_doc = "allow"
+type_complexity = "allow"
+too_many_arguments = "allow"
+doc_lazy_continuation = "allow"
+
+# Backtraces need file and line only. Full debuginfo costs a quarter of the compile and link CPU of the test programs and twice the
+# target directory. For a debugger session: CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
+
+# The CPU rasterizer is the golden reference of every scene test: 14 s less per run, 2 s more to compile.
+[profile.dev.package.lapis-gpu]
+opt-level = 2
+
+[profile.release]
+debug = false
+# Debug info is stripped by cargo itself, without calling the system `strip`.
+strip = "debuginfo"
+
+# liblith.a: `cargo build -p lith-prebuild --profile lith --config crates/lith-prebuild/liblith.toml`.
+# The runtime is one codegen unit: the compiler takes the inlinable bitcode from this member's embedded bitcode. With one unit that bitcode is
+# the source of the member's machine code, and private helpers exist only once.
+[profile.lith]
+inherits = "release"
+
+[profile.lith.package.lith-runtime]
+codegen-units = 1
+
+# Lapis is also one codegen unit, so the build without the inspector stays byte-identical. With several units, moving only source byte positions
+# (a trailing cfg hook, even a comment line at the end of a file) could leave a unit's unoptimized IR identical but change phi order after
+# optimization, and with it the ThinLTO module hash, `.llvm.<N>` suffixes, the symbol table and the embedded bitcode. With one unit, the same
+# perturbation in lapis, lapis-host, lith-io and lith-runtime leaves every byte unchanged.
+[profile.lith.package.lapis]
+codegen-units = 1

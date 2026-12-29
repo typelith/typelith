@@ -1,0 +1,6 @@
+0 0 1.5 1e+21 -1e-7 123456789
+true false undefined null s
+42 -3.5 12 0 NaN Infinity
+5 15 0.5 5 NaN
+255 ff true
+true

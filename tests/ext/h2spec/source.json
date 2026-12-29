@@ -1,0 +1,11 @@
+{
+ "origin": "https://github.com/summerwind/h2spec",
+ "revision": "af83a65f0b6273ef38bf778d400d98892e7653d8",
+ "license": "MIT",
+ "code": true,
+ "files": [
+  { "name": "h2spec", "archive": true,
+    "url": "https://codeload.github.com/summerwind/h2spec/tar.gz/af83a65f0b6273ef38bf778d400d98892e7653d8",
+    "sha256": "eaf456f4021325349615020cb8ceaaf0c51c7c5f0e1c74db089dced212b2060c" }
+ ]
+}

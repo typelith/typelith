@@ -1,0 +1,168 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.0 effective-5.10 (swiftlang-6.0.0.9.10 clang-1600.0.26.2)
+// swift-module-flags: -target arm64-apple-ios17.0 -enable-objc-interop -enable-library-evolution -swift-version 5 -enforce-exclusivity=checked -O -library-level api -user-module-version 1 -module-name StoreKit
+// swift-module-flags-ignorable: -enable-bare-slash-regex
+// Fixture: a subset of the iOS 17 SDK's StoreKit.swiftinterface (StoreKit 2), written in the interface's own
+// syntax (module-qualified types, @available, #if feature blocks, @inlinable bodies, protocol witnesses) for the
+// `lith bindgen swift` reader; not the SDK file itself.
+import Foundation
+@_exported import StoreKit
+import Swift
+import UIKit
+import _Concurrency
+import _StringProcessing
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, visionOS 1.0, *)
+public struct Product : Swift.Identifiable, Swift.Equatable, Swift.Hashable, Swift.Sendable {
+  public let id: Swift.String
+  public let type: StoreKit.Product.ProductType
+  public let displayName: Swift.String
+  public let description: Swift.String
+  public let price: Foundation.Decimal
+  public let displayPrice: Swift.String
+  public let isFamilyShareable: Swift.Bool
+  public let subscription: StoreKit.Product.SubscriptionInfo?
+  public var jsonRepresentation: Foundation.Data {
+    get
+  }
+  #if compiler(>=5.3) && $AsyncAwait
+  public static func products<Identifiers>(for identifiers: Identifiers) async throws -> [StoreKit.Product] where Identifiers : Swift.Collection, Identifiers.Element == Swift.String
+  #else
+  public static func products(for identifiers: [Swift.String], completion: @escaping ([StoreKit.Product]) -> Swift.Void)
+  #endif
+  public func purchase(options: Swift.Set<StoreKit.Product.PurchaseOption> = []) async throws -> StoreKit.Product.PurchaseResult
+  @available(iOS 17.0, macOS 14.0, tvOS 17.0, watchOS 10.0, *)
+  @available(visionOS, unavailable)
+  @_Concurrency.MainActor public func purchase(confirmIn scene: UIKit.UIScene, options: Swift.Set<StoreKit.Product.PurchaseOption> = []) async throws -> StoreKit.Product.PurchaseResult
+  public static func == (a: StoreKit.Product, b: StoreKit.Product) -> Swift.Bool
+  public func hash(into hasher: inout Swift.Hasher)
+  public typealias ID = Swift.String
+  public var hashValue: Swift.Int {
+    get
+  }
+}
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, visionOS 1.0, *)
+extension StoreKit.Product {
+  public struct ProductType : Swift.Equatable, Swift.Hashable, Swift.RawRepresentable, Swift.Sendable {
+    public let rawValue: Swift.String
+    public init(rawValue: Swift.String)
+    public static let consumable: StoreKit.Product.ProductType
+    public static let nonConsumable: StoreKit.Product.ProductType
+    public static let autoRenewable: StoreKit.Product.ProductType
+    public static let nonRenewable: StoreKit.Product.ProductType
+    public typealias RawValue = Swift.String
+  }
+  @frozen public enum PurchaseResult {
+    case success(StoreKit.VerificationResult<StoreKit.Transaction>)
+    case userCancelled
+    case pending
+  }
+  public struct PurchaseOption : Swift.Equatable, Swift.Hashable, Swift.Sendable {
+    public static func appAccountToken(_ token: Foundation.UUID) -> StoreKit.Product.PurchaseOption
+    public static func quantity(_ quantity: Swift.Int) -> StoreKit.Product.PurchaseOption
+    public static func simulatesAskToBuyInSandbox(_ simulatesAskToBuyInSandbox: Swift.Bool) -> StoreKit.Product.PurchaseOption
+    public static func == (a: StoreKit.Product.PurchaseOption, b: StoreKit.Product.PurchaseOption) -> Swift.Bool
+    public func hash(into hasher: inout Swift.Hasher)
+    public var hashValue: Swift.Int {
+      get
+    }
+  }
+  public struct SubscriptionInfo : Swift.Equatable, Swift.Hashable, Swift.Sendable {
+    public let subscriptionGroupID: Swift.String
+    public let subscriptionPeriod: StoreKit.Product.SubscriptionPeriod
+    public let introductoryOffer: StoreKit.Product.SubscriptionOffer?
+    public func isEligibleForIntroOffer() async -> Swift.Bool
+    public static func isEligibleForIntroOffer(for groupID: Swift.String) async -> Swift.Bool
+  }
+  public struct SubscriptionPeriod : Swift.Equatable, Swift.Hashable, Swift.Sendable {
+    public let unit: StoreKit.Product.SubscriptionPeriod.Unit
+    public let value: Swift.Int
+    public enum Unit : Swift.Equatable, Swift.Hashable, Swift.Sendable {
+      case day
+      case week
+      case month
+      case year
+    }
+  }
+  public struct SubscriptionOffer : Swift.Equatable, Swift.Hashable, Swift.Sendable {
+    public let id: Swift.String?
+    public let displayPrice: Swift.String
+    public let period: StoreKit.Product.SubscriptionPeriod
+    public let periodCount: Swift.Int
+  }
+}
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, visionOS 1.0, *)
+@frozen public enum VerificationResult<SignedType> {
+  case unverified(SignedType, StoreKit.VerificationResult<SignedType>.VerificationError)
+  case verified(SignedType)
+  public var jwsRepresentation: Swift.String {
+    get
+  }
+  @inlinable public var unsafePayloadValue: SignedType {
+    get {
+      switch self {
+      case .unverified(let value, _): return value
+      case .verified(let value): return value
+      }
+    }
+  }
+  public enum VerificationError : Swift.Error {
+    case revokedCertificate
+    case invalidCertificateChain
+    case invalidDeviceVerification
+    case invalidEncoding
+    case invalidSignature
+    case missingRequiredProperties
+  }
+}
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, visionOS 1.0, *)
+public struct Transaction : Swift.Identifiable, Swift.Equatable, Swift.Hashable, Swift.Sendable {
+  public let id: Swift.UInt64
+  public let originalID: Swift.UInt64
+  public let productID: Swift.String
+  public let purchaseDate: Foundation.Date
+  public let originalPurchaseDate: Foundation.Date
+  public let expirationDate: Foundation.Date?
+  public let purchasedQuantity: Swift.Int
+  public let isUpgraded: Swift.Bool
+  public let revocationDate: Foundation.Date?
+  public let appAccountToken: Foundation.UUID?
+  public let productType: StoreKit.Product.ProductType
+  public var jsonRepresentation: Foundation.Data {
+    get
+  }
+  public func finish() async
+  public static var updates: StoreKit.Transaction.Transactions {
+    get
+  }
+  public static var currentEntitlements: StoreKit.Transaction.Transactions {
+    get
+  }
+  public static func latest(for productID: Swift.String) async -> StoreKit.VerificationResult<StoreKit.Transaction>?
+  public static func currentEntitlement(for productID: Swift.String) async -> StoreKit.VerificationResult<StoreKit.Transaction>?
+  public static func == (a: StoreKit.Transaction, b: StoreKit.Transaction) -> Swift.Bool
+  public func hash(into hasher: inout Swift.Hasher)
+  public typealias ID = Swift.UInt64
+  public var hashValue: Swift.Int {
+    get
+  }
+}
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, visionOS 1.0, *)
+extension StoreKit.Transaction {
+  public struct Transactions : _Concurrency.AsyncSequence, Swift.Sendable {
+    public typealias Element = StoreKit.VerificationResult<StoreKit.Transaction>
+    public func makeAsyncIterator() -> StoreKit.Transaction.Transactions.AsyncIterator
+    public struct AsyncIterator : _Concurrency.AsyncIteratorProtocol {
+      public mutating func next() async -> StoreKit.VerificationResult<StoreKit.Transaction>?
+    }
+  }
+}
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, visionOS 1.0, *)
+public enum AppStore {
+  public static var canMakePayments: Swift.Bool {
+    get
+  }
+  public static func sync() async throws
+  @available(iOS 15.0, *)
+  @available(macOS, unavailable)
+  @_Concurrency.MainActor public static func showManageSubscriptions(in scene: UIKit.UIWindowScene) async throws
+}

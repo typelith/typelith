@@ -1,0 +1,20 @@
+// Soundness probe r01. Criterion: "same as V8JS, or the output is a line prefix of the V8JS output and ends with TypeError".
+const a: number[] = [1, 2, 3];
+console.log(a.slice("1" as unknown as number).length);
+const b: number[] = [3, 1, 2];
+b.sort((x, y) => String(x - y) as unknown as number);
+console.log(b.join(","));
+console.log(isNaN("12" as unknown as number));
+const s = new Set<number>([1, 2]);
+const other = { size: 1, has: (x: number) => 1 as unknown as boolean, keys: () => new Set<number>([1]).keys() };
+console.log(s.intersection(other).size);
+console.log(String.fromCharCode("65" as unknown as number));
+console.log([1, 2].join(null as unknown as string));
+console.log("ab".padStart(4, null as unknown as string));
+const m = new Map<string, number>();
+console.log(String(m.get("zz")!));
+const xs: number[] = [1, 2];
+xs.length = 3;
+console.log(String(xs[2]));
+const ys = new Array<number>(2);
+console.log(String(ys[0]));

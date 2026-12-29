@@ -1,0 +1,6 @@
+# The nightly shared by the repository's rt and sys crates (LLVM 23.1.1, not newer than the toolchain's LLVM 23).
+# External cargo projects depending on lith / lith-abi use their own toolchain; these two crates use no nightly features.
+[toolchain]
+channel = "nightly-2026-09-11"
+profile = "minimal"
+components = ["clippy"]

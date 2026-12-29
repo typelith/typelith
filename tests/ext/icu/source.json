@@ -1,0 +1,10 @@
+{
+ "origin": "https://github.com/unicode-org/conformance",
+ "revision": "962a302e84cc28c4fa94db5d84352e1520b28de5",
+ "license": "Unicode-3.0",
+ "code": false,
+ "files": [
+  { "name": "CollationTest_NON_IGNORABLE_SHORT.txt", "url": "https://raw.githubusercontent.com/unicode-org/conformance/962a302e84cc28c4fa94db5d84352e1520b28de5/testgen/icu79/CollationTest_NON_IGNORABLE_SHORT.txt", "sha256": "ab127bf9522fcc9d61a9d6d409817065713a32ec2fe54fd4b966e41c8a835802" },
+  { "name": "collationtest.txt", "url": "https://raw.githubusercontent.com/unicode-org/conformance/962a302e84cc28c4fa94db5d84352e1520b28de5/testgen/icu79/collationtest.txt", "sha256": "5bb56ba843a54ed559008cc9254009bc0b61261ee183edc1af994626794458d6" }
+ ]
+}

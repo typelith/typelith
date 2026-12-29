@@ -1,0 +1,8 @@
+sync 1
+executor runs synchronously
+sync 2
+then a 1
+second listener 1
+resolved once 10
+then b 2
+then c s2

@@ -1,0 +1,8 @@
+mkdir 700 700 700
+mkdir one 500 700
+an existing directory keeps its mode 500
+files 600,600,400,600,600,400
+an existing file keeps its mode 600 again
+true false
+synced 600 3
+EBADF

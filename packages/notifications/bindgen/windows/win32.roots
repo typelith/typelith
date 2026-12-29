@@ -1,0 +1,9 @@
+CoInitializeEx
+CoUninitialize
+CoCreateInstance
+CoTaskMemFree
+SetCurrentProcessExplicitAppUserModelID
+SHGetKnownFolderPath
+FOLDERID_Programs
+GetModuleFileNameW
+GetCurrentPackageFamilyName

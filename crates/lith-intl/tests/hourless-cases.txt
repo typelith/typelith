@@ -1,0 +1,111 @@
+1710050584000	1710096359000	1710028800000	1710076210500
+en	{"minute":"numeric"}	minute:3	minute:45	minute:0	minute:10
+en	{"second":"numeric"}	second:4	second:59	second:0	second:10
+en	{"minute":"2-digit"}	minute:3	minute:45	minute:0	minute:10
+en	{"second":"2-digit"}	second:4	second:59	second:0	second:10
+en	{"minute":"numeric","second":"numeric"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+en	{"minute":"2-digit","second":"2-digit"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+en	{"minute":"numeric","timeZoneName":"short"}	minute:3literal: timeZoneName:UTC	minute:45literal: timeZoneName:UTC	minute:0literal: timeZoneName:UTC	minute:10literal: timeZoneName:UTC
+en	{"second":"numeric","timeZoneName":"short"}	second:4literal: timeZoneName:UTC	second:59literal: timeZoneName:UTC	second:0literal: timeZoneName:UTC	second:10literal: timeZoneName:UTC
+en	{"minute":"numeric","day":"numeric"}	day:10literal:, minute:3	day:10literal:, minute:45	day:10literal:, minute:0	day:10literal:, minute:10
+en	{"second":"numeric","fractionalSecondDigits":1}	second:4literal:.fractionalSecond:0	second:59literal:.fractionalSecond:0	second:0literal:.fractionalSecond:0	second:10literal:.fractionalSecond:5
+en	{"minute":"numeric","second":"numeric","fractionalSecondDigits":3}	minute:03literal::second:04literal:.fractionalSecond:000	minute:45literal::second:59literal:.fractionalSecond:000	minute:00literal::second:00literal:.fractionalSecond:000	minute:10literal::second:10literal:.fractionalSecond:500
+de	{"minute":"numeric"}	minute:3	minute:45	minute:0	minute:10
+de	{"second":"numeric"}	second:4	second:59	second:0	second:10
+de	{"minute":"2-digit"}	minute:3	minute:45	minute:0	minute:10
+de	{"second":"2-digit"}	second:4	second:59	second:0	second:10
+de	{"minute":"numeric","second":"numeric"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+de	{"minute":"2-digit","second":"2-digit"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+de	{"minute":"numeric","timeZoneName":"short"}	minute:3literal: timeZoneName:UTC	minute:45literal: timeZoneName:UTC	minute:0literal: timeZoneName:UTC	minute:10literal: timeZoneName:UTC
+de	{"second":"numeric","timeZoneName":"short"}	second:4literal: timeZoneName:UTC	second:59literal: timeZoneName:UTC	second:0literal: timeZoneName:UTC	second:10literal: timeZoneName:UTC
+de	{"minute":"numeric","day":"numeric"}	day:10literal:, minute:3	day:10literal:, minute:45	day:10literal:, minute:0	day:10literal:, minute:10
+de	{"second":"numeric","fractionalSecondDigits":1}	second:4literal:,fractionalSecond:0	second:59literal:,fractionalSecond:0	second:0literal:,fractionalSecond:0	second:10literal:,fractionalSecond:5
+de	{"minute":"numeric","second":"numeric","fractionalSecondDigits":3}	minute:03literal::second:04literal:,fractionalSecond:000	minute:45literal::second:59literal:,fractionalSecond:000	minute:00literal::second:00literal:,fractionalSecond:000	minute:10literal::second:10literal:,fractionalSecond:500
+fr	{"minute":"numeric"}	minute:3	minute:45	minute:0	minute:10
+fr	{"second":"numeric"}	second:4	second:59	second:0	second:10
+fr	{"minute":"2-digit"}	minute:3	minute:45	minute:0	minute:10
+fr	{"second":"2-digit"}	second:4	second:59	second:0	second:10
+fr	{"minute":"numeric","second":"numeric"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+fr	{"minute":"2-digit","second":"2-digit"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+fr	{"minute":"numeric","timeZoneName":"short"}	minute:3literal: timeZoneName:UTC	minute:45literal: timeZoneName:UTC	minute:0literal: timeZoneName:UTC	minute:10literal: timeZoneName:UTC
+fr	{"second":"numeric","timeZoneName":"short"}	second:4literal: timeZoneName:UTC	second:59literal: timeZoneName:UTC	second:0literal: timeZoneName:UTC	second:10literal: timeZoneName:UTC
+fr	{"minute":"numeric","day":"numeric"}	day:10literal: minute:3	day:10literal: minute:45	day:10literal: minute:0	day:10literal: minute:10
+fr	{"second":"numeric","fractionalSecondDigits":1}	second:4literal:,fractionalSecond:0	second:59literal:,fractionalSecond:0	second:0literal:,fractionalSecond:0	second:10literal:,fractionalSecond:5
+fr	{"minute":"numeric","second":"numeric","fractionalSecondDigits":3}	minute:03literal::second:04literal:,fractionalSecond:000	minute:45literal::second:59literal:,fractionalSecond:000	minute:00literal::second:00literal:,fractionalSecond:000	minute:10literal::second:10literal:,fractionalSecond:500
+ja	{"minute":"numeric"}	minute:3	minute:45	minute:0	minute:10
+ja	{"second":"numeric"}	second:4	second:59	second:0	second:10
+ja	{"minute":"2-digit"}	minute:3	minute:45	minute:0	minute:10
+ja	{"second":"2-digit"}	second:4	second:59	second:0	second:10
+ja	{"minute":"numeric","second":"numeric"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+ja	{"minute":"2-digit","second":"2-digit"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+ja	{"minute":"numeric","timeZoneName":"short"}	minute:3literal: timeZoneName:UTC	minute:45literal: timeZoneName:UTC	minute:0literal: timeZoneName:UTC	minute:10literal: timeZoneName:UTC
+ja	{"second":"numeric","timeZoneName":"short"}	second:4literal: timeZoneName:UTC	second:59literal: timeZoneName:UTC	second:0literal: timeZoneName:UTC	second:10literal: timeZoneName:UTC
+ja	{"minute":"numeric","day":"numeric"}	day:10literal:日 minute:3	day:10literal:日 minute:45	day:10literal:日 minute:0	day:10literal:日 minute:10
+ja	{"second":"numeric","fractionalSecondDigits":1}	second:4literal:.fractionalSecond:0	second:59literal:.fractionalSecond:0	second:0literal:.fractionalSecond:0	second:10literal:.fractionalSecond:5
+ja	{"minute":"numeric","second":"numeric","fractionalSecondDigits":3}	minute:03literal::second:04literal:.fractionalSecond:000	minute:45literal::second:59literal:.fractionalSecond:000	minute:00literal::second:00literal:.fractionalSecond:000	minute:10literal::second:10literal:.fractionalSecond:500
+ar	{"minute":"numeric"}	minute:3	minute:45	minute:0	minute:10
+ar	{"second":"numeric"}	second:4	second:59	second:0	second:10
+ar	{"minute":"2-digit"}	minute:3	minute:45	minute:0	minute:10
+ar	{"second":"2-digit"}	second:4	second:59	second:0	second:10
+ar	{"minute":"numeric","second":"numeric"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+ar	{"minute":"2-digit","second":"2-digit"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+ar	{"minute":"numeric","timeZoneName":"short"}	minute:3literal: timeZoneName:UTC	minute:45literal: timeZoneName:UTC	minute:0literal: timeZoneName:UTC	minute:10literal: timeZoneName:UTC
+ar	{"second":"numeric","timeZoneName":"short"}	second:4literal: timeZoneName:UTC	second:59literal: timeZoneName:UTC	second:0literal: timeZoneName:UTC	second:10literal: timeZoneName:UTC
+ar	{"minute":"numeric","day":"numeric"}	day:10literal:، minute:3	day:10literal:، minute:45	day:10literal:، minute:0	day:10literal:، minute:10
+ar	{"second":"numeric","fractionalSecondDigits":1}	second:4literal:.fractionalSecond:0	second:59literal:.fractionalSecond:0	second:0literal:.fractionalSecond:0	second:10literal:.fractionalSecond:5
+ar	{"minute":"numeric","second":"numeric","fractionalSecondDigits":3}	minute:03literal::second:04literal:.fractionalSecond:000	minute:45literal::second:59literal:.fractionalSecond:000	minute:00literal::second:00literal:.fractionalSecond:000	minute:10literal::second:10literal:.fractionalSecond:500
+ru	{"minute":"numeric"}	minute:3	minute:45	minute:0	minute:10
+ru	{"second":"numeric"}	second:4	second:59	second:0	second:10
+ru	{"minute":"2-digit"}	minute:3	minute:45	minute:0	minute:10
+ru	{"second":"2-digit"}	second:4	second:59	second:0	second:10
+ru	{"minute":"numeric","second":"numeric"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+ru	{"minute":"2-digit","second":"2-digit"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+ru	{"minute":"numeric","timeZoneName":"short"}	minute:3literal: timeZoneName:UTC	minute:45literal: timeZoneName:UTC	minute:0literal: timeZoneName:UTC	minute:10literal: timeZoneName:UTC
+ru	{"second":"numeric","timeZoneName":"short"}	second:4literal: timeZoneName:UTC	second:59literal: timeZoneName:UTC	second:0literal: timeZoneName:UTC	second:10literal: timeZoneName:UTC
+ru	{"minute":"numeric","day":"numeric"}	day:10literal:, minute:3	day:10literal:, minute:45	day:10literal:, minute:0	day:10literal:, minute:10
+ru	{"second":"numeric","fractionalSecondDigits":1}	second:4literal:,fractionalSecond:0	second:59literal:,fractionalSecond:0	second:0literal:,fractionalSecond:0	second:10literal:,fractionalSecond:5
+ru	{"minute":"numeric","second":"numeric","fractionalSecondDigits":3}	minute:03literal::second:04literal:,fractionalSecond:000	minute:45literal::second:59literal:,fractionalSecond:000	minute:00literal::second:00literal:,fractionalSecond:000	minute:10literal::second:10literal:,fractionalSecond:500
+zh-Hans	{"minute":"numeric"}	minute:3	minute:45	minute:0	minute:10
+zh-Hans	{"second":"numeric"}	second:4	second:59	second:0	second:10
+zh-Hans	{"minute":"2-digit"}	minute:3	minute:45	minute:0	minute:10
+zh-Hans	{"second":"2-digit"}	second:4	second:59	second:0	second:10
+zh-Hans	{"minute":"numeric","second":"numeric"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+zh-Hans	{"minute":"2-digit","second":"2-digit"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+zh-Hans	{"minute":"numeric","timeZoneName":"short"}	timeZoneName:UTCminute:3	timeZoneName:UTCminute:45	timeZoneName:UTCminute:0	timeZoneName:UTCminute:10
+zh-Hans	{"second":"numeric","timeZoneName":"short"}	timeZoneName:UTCsecond:4	timeZoneName:UTCsecond:59	timeZoneName:UTCsecond:0	timeZoneName:UTCsecond:10
+zh-Hans	{"minute":"numeric","day":"numeric"}	day:10literal:日 minute:3	day:10literal:日 minute:45	day:10literal:日 minute:0	day:10literal:日 minute:10
+zh-Hans	{"second":"numeric","fractionalSecondDigits":1}	second:4literal:.fractionalSecond:0	second:59literal:.fractionalSecond:0	second:0literal:.fractionalSecond:0	second:10literal:.fractionalSecond:5
+zh-Hans	{"minute":"numeric","second":"numeric","fractionalSecondDigits":3}	minute:03literal::second:04literal:.fractionalSecond:000	minute:45literal::second:59literal:.fractionalSecond:000	minute:00literal::second:00literal:.fractionalSecond:000	minute:10literal::second:10literal:.fractionalSecond:500
+fi	{"minute":"numeric"}	minute:3	minute:45	minute:0	minute:10
+fi	{"second":"numeric"}	second:4	second:59	second:0	second:10
+fi	{"minute":"2-digit"}	minute:3	minute:45	minute:0	minute:10
+fi	{"second":"2-digit"}	second:4	second:59	second:0	second:10
+fi	{"minute":"numeric","second":"numeric"}	minute:3literal:.second:04	minute:45literal:.second:59	minute:0literal:.second:00	minute:10literal:.second:10
+fi	{"minute":"2-digit","second":"2-digit"}	minute:3literal:.second:04	minute:45literal:.second:59	minute:0literal:.second:00	minute:10literal:.second:10
+fi	{"minute":"numeric","timeZoneName":"short"}	minute:3literal: timeZoneName:UTC	minute:45literal: timeZoneName:UTC	minute:0literal: timeZoneName:UTC	minute:10literal: timeZoneName:UTC
+fi	{"second":"numeric","timeZoneName":"short"}	second:4literal: timeZoneName:UTC	second:59literal: timeZoneName:UTC	second:0literal: timeZoneName:UTC	second:10literal: timeZoneName:UTC
+fi	{"minute":"numeric","day":"numeric"}	day:10literal: klo minute:3	day:10literal: klo minute:45	day:10literal: klo minute:0	day:10literal: klo minute:10
+fi	{"second":"numeric","fractionalSecondDigits":1}	second:4literal:,fractionalSecond:0	second:59literal:,fractionalSecond:0	second:0literal:,fractionalSecond:0	second:10literal:,fractionalSecond:5
+fi	{"minute":"numeric","second":"numeric","fractionalSecondDigits":3}	minute:3literal:.second:04literal:,fractionalSecond:000	minute:45literal:.second:59literal:,fractionalSecond:000	minute:0literal:.second:00literal:,fractionalSecond:000	minute:10literal:.second:10literal:,fractionalSecond:500
+he	{"minute":"numeric"}	minute:3	minute:45	minute:0	minute:10
+he	{"second":"numeric"}	second:4	second:59	second:0	second:10
+he	{"minute":"2-digit"}	minute:3	minute:45	minute:0	minute:10
+he	{"second":"2-digit"}	second:4	second:59	second:0	second:10
+he	{"minute":"numeric","second":"numeric"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+he	{"minute":"2-digit","second":"2-digit"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+he	{"minute":"numeric","timeZoneName":"short"}	minute:3literal: timeZoneName:UTC	minute:45literal: timeZoneName:UTC	minute:0literal: timeZoneName:UTC	minute:10literal: timeZoneName:UTC
+he	{"second":"numeric","timeZoneName":"short"}	second:4literal: timeZoneName:UTC	second:59literal: timeZoneName:UTC	second:0literal: timeZoneName:UTC	second:10literal: timeZoneName:UTC
+he	{"minute":"numeric","day":"numeric"}	day:10literal:, minute:3	day:10literal:, minute:45	day:10literal:, minute:0	day:10literal:, minute:10
+he	{"second":"numeric","fractionalSecondDigits":1}	second:4literal:.fractionalSecond:0	second:59literal:.fractionalSecond:0	second:0literal:.fractionalSecond:0	second:10literal:.fractionalSecond:5
+he	{"minute":"numeric","second":"numeric","fractionalSecondDigits":3}	minute:03literal::second:04literal:.fractionalSecond:000	minute:45literal::second:59literal:.fractionalSecond:000	minute:00literal::second:00literal:.fractionalSecond:000	minute:10literal::second:10literal:.fractionalSecond:500
+hi	{"minute":"numeric"}	minute:3	minute:45	minute:0	minute:10
+hi	{"second":"numeric"}	second:4	second:59	second:0	second:10
+hi	{"minute":"2-digit"}	minute:3	minute:45	minute:0	minute:10
+hi	{"second":"2-digit"}	second:4	second:59	second:0	second:10
+hi	{"minute":"numeric","second":"numeric"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+hi	{"minute":"2-digit","second":"2-digit"}	minute:03literal::second:04	minute:45literal::second:59	minute:00literal::second:00	minute:10literal::second:10
+hi	{"minute":"numeric","timeZoneName":"short"}	minute:3literal: timeZoneName:UTC	minute:45literal: timeZoneName:UTC	minute:0literal: timeZoneName:UTC	minute:10literal: timeZoneName:UTC
+hi	{"second":"numeric","timeZoneName":"short"}	second:4literal: timeZoneName:UTC	second:59literal: timeZoneName:UTC	second:0literal: timeZoneName:UTC	second:10literal: timeZoneName:UTC
+hi	{"minute":"numeric","day":"numeric"}	day:10literal:, minute:3	day:10literal:, minute:45	day:10literal:, minute:0	day:10literal:, minute:10
+hi	{"second":"numeric","fractionalSecondDigits":1}	second:4literal:.fractionalSecond:0	second:59literal:.fractionalSecond:0	second:0literal:.fractionalSecond:0	second:10literal:.fractionalSecond:5
+hi	{"minute":"numeric","second":"numeric","fractionalSecondDigits":3}	minute:03literal::second:04literal:.fractionalSecond:000	minute:45literal::second:59literal:.fractionalSecond:000	minute:00literal::second:00literal:.fractionalSecond:000	minute:10literal::second:10literal:.fractionalSecond:500

@@ -1,0 +1,107 @@
+-- mount
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 6.1
+  create 7.1
+  create 8.1
+  create 9.1
+  create 10.1
+  create 11.1
+  create 12.1
+  create 13.1
+  create 14.1
+  create 15.1
+  create 16.1
+  create 17.1
+  create 18.1
+  create 19.1
+  create 20.1
+  create 21.1
+  create 22.1
+  create 23.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 20.1 into 3.1 before end
+  insert 12.1 into 3.1 before 20.1
+  insert 4.1 into 3.1 before 12.1
+  insert 11.1 into 4.1 before end
+  insert 9.1 into 4.1 before 11.1
+  insert 8.1 into 4.1 before 9.1
+  insert 6.1 into 4.1 before 8.1
+  insert 5.1 into 4.1 before 6.1
+  insert 7.1 into 6.1 before end
+  insert 10.1 into 9.1 before end
+  insert 19.1 into 12.1 before end
+  insert 17.1 into 12.1 before 19.1
+  insert 16.1 into 12.1 before 17.1
+  insert 14.1 into 12.1 before 16.1
+  insert 13.1 into 12.1 before 14.1
+  insert 15.1 into 14.1 before end
+  insert 18.1 into 17.1 before end
+  insert 22.1 into 20.1 before end
+  insert 21.1 into 20.1 before 22.1
+  insert 23.1 into 22.1 before end
+  box 1.1 0 0 240 240 opacity 1
+  box 3.1 0 0 240 240 opacity 1
+  paint 3.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 8 8 160 72 opacity 1
+  box 5.1 0 0 160 72 opacity 1
+  glyphs 5.1 #000000ff 16 "Read " last-x 38.25 baseline 17.546875
+  box 6.1 0 0 160 72 opacity 1
+  inline 6.1 | line #2563ebff 42.6953125 18.0703125 82.703125 1.171875 solid | line #2563ebff 0 42.0703125 47.1484375 1.171875 solid
+  box 7.1 0 0 160 72 opacity 1
+  glyphs 7.1 #2563ebff 16 "the rich textdesign" last-x 38.25 baseline 17.546875
+  box 8.1 0 0 160 72 opacity 1
+  glyphs 8.1 #000000ff 16 " or press " last-x 109.390625 baseline 41.546875
+  box 9.1 113.84375 24 44.46875 24 opacity 1
+  paint 9.1 bg #f3f4f6ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0
+  box 10.1 8 0 28.46875 24 opacity 1
+  glyphs 10.1 #000000ff 16 "Add" last-x 19.5703125 baseline 17.546875
+  box 11.1 0 0 160 72 opacity 1
+  glyphs 11.1 #000000ff 16 "now." last-x 29.3515625 baseline 65.546875
+  box 12.1 8 92 120 24 opacity 1 clip
+  glyphs 12.1 #000000ff 16 "..." last-x 88.046875 baseline 17.546875
+  box 13.1 0 0 120 24 opacity 1
+  glyphs 13.1 #000000ff 16 "one " last-x 26.6953125 baseline 17.546875
+  box 14.1 31.140625 0 18.671875 24 opacity 1
+  box 15.1 4 0 10.671875 24 opacity 1
+  glyphs 15.1 #000000ff 16 "A" last-x 0 baseline 17.546875
+  box 16.1 0 0 120 24 opacity 1
+  glyphs 16.1 #000000ff 16 " two" last-x 70.2578125 baseline 17.546875
+  box 17.1 0 0 0 0 opacity 0
+  box 18.1 4 0 10.671875 24 opacity 1
+  glyphs 18.1 #000000ff 16 "B" last-x 0 baseline 17.546875
+  box 19.1 0 0 120 24 opacity 1
+  glyphs 19.1 #000000ff 16 "" last-x 0 baseline 0
+  box 20.1 8 128 160 24 opacity 1
+  box 21.1 0 0 160 24 opacity 1
+  glyphs 21.1 #000000ff 16 "tail " last-x 20.453125 baseline 17.546875
+  box 22.1 0 0 160 24 opacity 1
+  box 23.1 0 0 160 24 opacity 1
+  glyphs 23.1 #000000ff 16 "second" last-x 67.59375 baseline 17.546875
+checksum 2618882948
+ok the link wraps: one rect per line
+-- hover the link's second line
+tx 2
+  inline 6.1 | line #dc2626ff 42.6953125 18.0703125 82.703125 1.171875 solid | line #dc2626ff 0 42.0703125 47.1484375 1.171875 solid
+  glyphs 7.1 #dc2626ff 16 "the rich textdesign" last-x 38.25 baseline 17.546875
+ok the pointer cursor over a link
+ok hover: the link's text turns red on both lines
+-- click both lines of the link, the button, the owner's text
+events link para link para button para para
+ok each line of the link hits the link; the button hits the button; all bubble to the owner
+-- Tab to the link: a focus ring per line; Space does nothing, Enter activates
+tx 3
+  inline 6.1 | line #2563ebff 42.6953125 18.0703125 82.703125 1.171875 solid | line #2563ebff 0 42.0703125 47.1484375 1.171875 solid | ring #3b82f6ff 42.6953125 3.0625 82.703125 17.875 2 2 | ring #3b82f6ff 0 27.0625 47.1484375 17.875 2 2
+  glyphs 7.1 #2563ebff 16 "the rich textdesign" last-x 38.25 baseline 17.546875
+ok two rings, one per line
+ok Enter activates the link, Space does not
+ok Tab goes from the link to the button inside the text (document order)
+-- line-clamp cuts the second button
+ok the cut button has no box
+ok the cut button is not in the Tab order
+done

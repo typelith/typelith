@@ -1,0 +1,8 @@
+11 left right:start right:end
+0,1,2 p0 p1:start p1:end p2
+0-1-2 s0 s1:start s1:end s2
+x read before await: 2 101
+total 3
+member assign 5
+index assign 9,0,0 1
+8 assign:start assign:end idx:start idx:end m0 m1:start m1:end m2

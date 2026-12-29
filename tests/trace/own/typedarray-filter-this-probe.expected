@@ -1,0 +1,8 @@
+predicate 1 0 true true 3
+predicate -1 1 true true 3
+predicate -1 2 true true 3
+poison 0 true
+nested undefined
+poison 1 true
+poison 2 true
+selected -1,-128 -1 -128

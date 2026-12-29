@@ -1,0 +1,14 @@
+# Simplified pinyin: n → ni → pick the character (insertText replaces the whole composition)
+setMarkedText "n" sel(1,0) repl(nil)
+expect text="n" sel=1 marked=0,1 events=[compositionstart; beforeinput insertCompositionText "n"; compositionupdate "n"; input insertCompositionText; selectionchange]
+setMarkedText "ni" sel(2,0) repl(nil)
+expect marked=0,2 sel=2 events=[beforeinput insertCompositionText "ni"; compositionupdate "ni"; input insertCompositionText; selectionchange]
+insertText "你" repl(nil)
+expect text="你" sel=1 marked=nil mirror="你" events=[beforeinput insertCompositionText "你"; compositionupdate "你"; input insertCompositionText; compositionend "你"; selectionchange]
+# Type another word: the composition starts at the caret
+setMarkedText "hao" sel(3,0) repl(nil)
+expect text="你hao" marked=1,4
+insertText "好" repl(nil)
+expect text="你好" sel=2 marked=nil undo=true,false
+key z meta
+expect text="你" sel=1

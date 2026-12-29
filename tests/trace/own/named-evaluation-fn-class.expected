@@ -1,0 +1,11 @@
+fnConst clsConst fnLet clsLet
+fnWrapped clsWrapped fnSat clsSat fnNonNull clsNonNull
+fnAssign clsAssign
+fnOr clsOr fnAnd clsAnd fnNull clsNull
+fnProp clsProp str key str cls
+fnField clsField fnInst clsInst
+f/c
+df dc
+af ac
+own Own
+true true

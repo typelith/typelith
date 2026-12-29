@@ -1,0 +1,64 @@
+active true
+-- AccessKit (device pixels)
+- Window [focused] @0,0 240x360
+  - Heading "设置" @8,8 224x28
+    - Label "设置" @8,8 224x28
+  - Button "保存" @8,44 64x32
+  - CheckBox "自动保存" [off] @80,44 96x32
+  - Status @8,84 224x24
+    - Label "已保存 0 次" @8,84 224x24
+  - TextInput "名字" @8,116 160x32
+  - ScrollView "列表" @8,156 160x80
+    - Label "第 0 行" @9,157 158x32
+    - Label "第 1 行" @9,189 158x32
+    - Label "第 2 行" @9,221 158x32
+    - Label "第 3 行" @9,253 158x32
+    - Label "第 4 行" @9,285 158x32
+    - Label "第 5 行" @9,317 158x32
+    - Label "第 6 行" @9,349 158x32
+    - Label "第 7 行" @9,381 158x32
+    - Label "第 8 行" @9,413 158x32
+    - Label "第 9 行" @9,445 158x32
+    - Label "第 10 行" @9,477 158x32
+    - Label "第 11 行" @9,509 158x32
+
+parity initial ok
+-- screen-reader actions (kind 22)
+announced right away: ""
+polite: 已保存 1 次
+- Window
+  - Heading "设置"
+    - Label "设置"
+  - Button "保存"
+  - CheckBox "自动保存" [on]
+  - Status
+    - Label "已保存 1 次"
+  - TextInput "名字" [focused]
+  - ScrollView "列表"
+    - Label "第 0 行"
+    - Label "第 1 行"
+    - Label "第 2 行"
+    - Label "第 3 行"
+    - Label "第 4 行"
+    - Label "第 5 行"
+    - Label "第 6 行"
+    - Label "第 7 行"
+    - Label "第 8 行"
+    - Label "第 9 行"
+    - Label "第 10 行"
+    - Label "第 11 行"
+
+parity after actions ok
+perform setValue true
+name "张三"
+parity after setValue ok
+-- scroll: a transform on the container
+scrollTop 64
+container before   - ScrollView "列表" @8,156 160x80
+container after    - ScrollView "列表" @8,156 160x80
+row 7 before     - Label "第 7 行" @9,381 158x32
+row 7 after      - Label "第 7 行" @9,317 158x32
+perform scrollIntoView true
+scrollTop 178
+parity after scroll ok
+  - Button "保存" [focused]

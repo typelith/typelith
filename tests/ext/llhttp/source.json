@@ -1,0 +1,11 @@
+{
+ "origin": "https://github.com/nodejs/llhttp",
+ "revision": "485eb19ecd469c37e40e3d5ae444415c7c4b2eae",
+ "license": "MIT",
+ "code": false,
+ "files": [
+  { "name": "llhttp", "archive": true, "paths": ["*/test/request/*"],
+    "url": "https://codeload.github.com/nodejs/llhttp/tar.gz/485eb19ecd469c37e40e3d5ae444415c7c4b2eae",
+    "sha256": "eef67fb4c4dbbf4843a1b62a06137f29786a05b122b0634d835be7ed44e081fa" }
+ ]
+}

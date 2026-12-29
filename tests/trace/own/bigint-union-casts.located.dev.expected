@@ -1,0 +1,6 @@
+set-iter THROW TypeError value does not match its declared type @typelith-workspace:tests/trace/own/bigint-union-casts.ts#$arrow0:14
+reflect-has THROW TypeError value does not match its declared type @typelith-workspace:tests/trace/own/bigint-union-casts.ts#$arrow1:15
+obj-keys THROW TypeError value does not match its declared type @typelith-workspace:tests/trace/own/bigint-union-casts.ts#$arrow2:16
+obj-entries THROW TypeError value does not match its declared type @typelith-workspace:tests/trace/own/bigint-union-casts.ts#$arrow3:17
+spread-obj THROW TypeError value does not match its declared type @typelith-workspace:tests/trace/own/bigint-union-casts.ts#$arrow4:18
+in-op THROW TypeError value does not match its declared type @typelith-workspace:tests/trace/own/bigint-union-casts.ts#$arrow5:19

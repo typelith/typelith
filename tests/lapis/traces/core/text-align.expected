@@ -1,0 +1,95 @@
+-- mount
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 6.1
+  create 7.1
+  create 8.1
+  create 9.1
+  create 10.1
+  create 11.1
+  create 12.1
+  create 13.1
+  create 14.1
+  create 15.1
+  create 16.1
+  create 17.1
+  create 18.1
+  create 19.1
+  create 20.1
+  create 21.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 20.1 into 3.1 before end
+  insert 18.1 into 3.1 before 20.1
+  insert 16.1 into 3.1 before 18.1
+  insert 13.1 into 3.1 before 16.1
+  insert 10.1 into 3.1 before 13.1
+  insert 8.1 into 3.1 before 10.1
+  insert 6.1 into 3.1 before 8.1
+  insert 4.1 into 3.1 before 6.1
+  insert 5.1 into 4.1 before end
+  insert 7.1 into 6.1 before end
+  insert 9.1 into 8.1 before end
+  insert 11.1 into 10.1 before end
+  insert 12.1 into 11.1 before end
+  insert 14.1 into 13.1 before end
+  insert 15.1 into 14.1 before end
+  insert 17.1 into 16.1 before end
+  insert 19.1 into 18.1 before end
+  insert 21.1 into 20.1 before end
+  box 1.1 0 0 200 260 opacity 1
+  box 3.1 0 0 200 260 opacity 1
+  paint 3.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 8 8 184 24 opacity 1
+  box 5.1 0 0 184 24 opacity 1
+  glyphs 5.1 #000000ff 16 "abc" last-x 17.796875 baseline 17.546875
+  box 6.1 8 36 184 24 opacity 1
+  box 7.1 0 0 184 24 opacity 1
+  glyphs 7.1 #000000ff 16 "abc" last-x 96.8984375 baseline 17.546875
+  box 8.1 8 64 184 24 opacity 1
+  box 9.1 0 0 184 24 opacity 1
+  glyphs 9.1 #000000ff 16 "abc" last-x 176 baseline 17.546875
+  box 10.1 8 92 96 72 opacity 1
+  box 11.1 0 0 96 72 opacity 1
+  box 12.1 0 0 96 72 opacity 1
+  glyphs 12.1 #000000ff 16 "one twothree fourfive" last-x 51.55078125 baseline 17.546875
+  box 13.1 8 168 32 24 opacity 1
+  box 14.1 0 0 32 24 opacity 1
+  box 15.1 0 0 32 24 opacity 1
+  glyphs 15.1 #000000ff 16 "overflowing" last-x 72.03125 baseline 17.546875
+  box 16.1 8 196 184 24 opacity 1
+  box 17.1 0 0 184 24 opacity 1
+  glyphs 17.1 #000000ff 16 "xy" last-x 8 baseline 17.546875
+  box 18.1 8 224 184 24 opacity 1
+  box 19.1 0 0 184 24 opacity 1
+  glyphs 19.1 #000000ff 16 "s" last-x 0 baseline 17.546875
+  box 20.1 8 252 184 24 opacity 1
+  box 21.1 0 0 184 24 opacity 1
+  glyphs 21.1 #000000ff 16 "e" last-x 175.1015625 baseline 17.546875
+checksum 2922272970
+left x 8 w 184 [17.546875: 0..17.796875]
+center x 8 w 184 [17.546875: 79.1015625..96.8984375]
+right x 8 w 184 [17.546875: 158.203125..176]
+wrapped x 0 w 96 [17.546875: 19.98046875..67.12109375] [41.546875: 13.7578125..76.9140625] [65.546875: 35.55078125..51.55078125]
+narrow x 0 w 32 [17.546875: 0..72.03125]
+toggled x 8 w 184 [17.546875: 0..8]
+start x 8 w 184 [17.546875: 0..0]
+end x 8 w 184 [17.546875: 175.1015625..175.1015625]
+ok left starts at 0
+ok center is inside the line box
+ok right is right of center
+ok center and right are symmetric
+ok overflowing line keeps the start edge
+ok text-start = left, text-end = right
+-- flip
+tx 2
+  paint 16.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  glyphs 17.1 #000000ff 16 "xy" last-x 176 baseline 17.546875
+checksum 779045578
+toggled w 184 [17.546875: 168..176]
+ok toggled moved right
+done

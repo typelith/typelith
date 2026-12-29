@@ -1,0 +1,16 @@
+null: in,after,t1,t2,t3,t4,t5,t6
+undefined + value: in,ad y,after,t1,t2,t3,t4,t5,t6
+sync fallback: in,sd a,after,t1,t2,t3,t4,t5,t6
+async dispose: in,ad a,after,t1,t2,t3,t4,t5,t6
+literal async dispose: in,arrow,lit,t1,after,t2,t3,t4,t5,t6
+null then sync using: in,sd s,after,t1,t2,t3,t4,t5,t6
+sync using then null: in,sd s,after,t1,t2,t3,t4,t5,t6
+mixed order: in,sd c,sd b,ad a,t1,after,t2,t3,t4,t5,t6
+errors: ad b,ad a,t1,Suppressed(ad-a over Suppressed(ad-b over body)),t2,t3,t4,t5,t6
+sync throw in fallback: in,caught sync-fallback,t1,t2,t3,t4,t5,t6
+type error: TypeError,TypeError,t1,t2,t3,t4,t5,t6
+return through await using: ad ret,t1,value,t2,t3,t4,t5,t6
+for await head: t1,body g1,ad g1,t2,t3,t4,body g2,ad g2,t5,t6,loop,ad l1,loop,sd l2
+async generator: t1,v1,t2,ad agen,t3,t4,t5,t6
+module end
+top disposed

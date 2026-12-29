@@ -1,0 +1,11 @@
+true true undefined [null,null]
+{"a":1,"c":{"a":3}} {"a":2,"b":"x"}
+{
+  "a": 1
+}
+[1,"A",[2]]
+{"w":"custom:w"} ["custom:0"] "custom:"
+[2,3,{"a":4,"b":5}]
+{"a":1,"c":{"d":3}}
+[ '0', 'y', '1', 'x', 'z', '' ]
+TypeError

@@ -1,0 +1,4 @@
+TypeError value does not match its declared type @typelith-workspace:tests/trace/own/deviation-intl-number-format.ts#$arrow0:3
+TypeError value does not match its declared type @typelith-workspace:tests/trace/own/deviation-intl-number-format.ts#$arrow1:4
+TypeError value does not match its declared type @typelith-workspace:tests/trace/own/deviation-intl-number-format.ts#$arrow2:5
+TypeError value does not match its declared type @typelith-workspace:tests/trace/own/deviation-intl-number-format.ts#$arrow3:6

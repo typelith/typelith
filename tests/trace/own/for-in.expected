@@ -1,0 +1,14 @@
+obj 2
+obj 10
+obj b
+obj a
+cls x
+cls y
+cls z
+arr 0 string 10
+arr 1 string 20
+arr 2 string 30
+dict one
+last q
+u,v 0,1
+nested s 0

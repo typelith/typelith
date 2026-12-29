@@ -1,0 +1,13 @@
+replace root true
+rows true
+0 true
+a true
+b true
+{"rows":[{"a":2,"b":2}]}
+a true
+b true
+0 true true
+rows true
+revive root true
+{"rows":[{"a":2,"b":2},3]}
+[1,null,9]

@@ -1,0 +1,39 @@
+0,127,128,255 0,127,-128,-1 true
+0,127,-128,-1 0,127,128,255
+invoke false 0
+raw true undefined get call 
+invoke false 0
+raw true object get call 
+invoke false 0
+raw true boolean get call 
+invoke false 0
+raw true number get call 
+invoke false 0
+raw true string get call 
+invoke true 0
+raw true object get call 
+get error true throwget 
+call error true
+nullish true
+nullish true
+tag [object Boolean]
+tag [object Number]
+tag [object String]
+tag [object Function]
+tag [object Object]
+tag 1,2
+tag [object ArrayBuffer]
+tag [object DataView]
+tag [object Error]
+tag [object Map]
+tag [object Set]
+tag [object WeakMap]
+tag [object WeakSet]
+tag [object Promise]
+tag [object RegExp]
+tag [object Object]
+tag [object Object]
+private -1,-128,1
+tag [object Map]
+tag [object WeakMap]
+identity after use true true true

@@ -1,0 +1,9 @@
+{
+ "origin": "https://github.com/nodejs/node-api-cts",
+ "revision": "a91d9a54e00e01e03ee58864253a314c0f8ea06f",
+ "license": "MIT",
+ "code": true,
+ "files": [
+  { "name": "cts", "archive": true, "paths": ["*/include", "*/tests/js-native-api", "*/LICENSE.md"], "url": "https://codeload.github.com/nodejs/node-api-cts/tar.gz/a91d9a54e00e01e03ee58864253a314c0f8ea06f", "sha256": "9c29fd9a2a2b096c0e4bcb9f4a8f0ebfb99a39a6cb339e9f3aefbaaf3efbb868" }
+ ]
+}

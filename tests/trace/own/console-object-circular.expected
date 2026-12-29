@@ -1,0 +1,10 @@
+Node2 { next: null, v: 1 }
+Node2 { next: Node2 { next: null, v: 2 }, v: 1 }
+<ref *1> Node2 { next: Node2 { next: [Circular *1], v: 2 }, v: 1 }
+[ <ref *1> Node2 { next: Node2 { next: [Circular *1], v: 2 }, v: 1 } ]
+<ref *1> Node2 { next: [Circular *1], v: 3 } { s: <ref *1> Node2 { next: [Circular *1], v: 3 } }
+<ref *1> [ 1, [Circular *1] ]
+<ref *1> Pair {
+  l: <ref *2> Pair { l: [Circular *1], r: [Circular *2] },
+  r: null
+}

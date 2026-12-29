@@ -1,0 +1,202 @@
+-- mount
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 6.1
+  create 7.1
+  create 9.1
+  create 10.1
+  create 11.1
+  create 12.1
+  create 13.1
+  create 14.1
+  create 15.1
+  create 16.1
+  create 17.1
+  create 18.1
+  create 19.1
+  create 20.1
+  create 21.1
+  create 22.1
+  create 23.1
+  create 24.1
+  create 25.1
+  create 26.1
+  create 27.1
+  create 28.1
+  create 29.1
+  create 30.1
+  create 31.1
+  create 32.1
+  create 33.1
+  create 34.1
+  create 35.1
+  create 36.1
+  create 37.1
+  create 38.1
+  create 40.1
+  create 41.1
+  create 42.1
+  create 43.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 41.1 into 3.1 before end
+  insert 36.1 into 3.1 before 41.1
+  insert 32.1 into 3.1 before 36.1
+  insert 28.1 into 3.1 before 32.1
+  insert 24.1 into 3.1 before 28.1
+  insert 20.1 into 3.1 before 24.1
+  insert 15.1 into 3.1 before 20.1
+  insert 10.1 into 3.1 before 15.1
+  insert 4.1 into 3.1 before 10.1
+  insert 5.1 into 4.1 before end
+  insert 9.1 into 5.1 before end
+  insert 7.1 into 5.1 before 9.1
+  insert 6.1 into 5.1 before 7.1
+  insert 11.1 into 10.1 before end
+  insert 14.1 into 11.1 before end
+  insert 13.1 into 11.1 before 14.1
+  insert 12.1 into 11.1 before 13.1
+  insert 16.1 into 15.1 before end
+  insert 19.1 into 16.1 before end
+  insert 18.1 into 16.1 before 19.1
+  insert 17.1 into 16.1 before 18.1
+  insert 21.1 into 20.1 before end
+  insert 23.1 into 21.1 before end
+  insert 22.1 into 21.1 before 23.1
+  insert 25.1 into 24.1 before end
+  insert 27.1 into 25.1 before end
+  insert 26.1 into 25.1 before 27.1
+  insert 29.1 into 28.1 before end
+  insert 31.1 into 29.1 before end
+  insert 30.1 into 29.1 before 31.1
+  insert 33.1 into 32.1 before end
+  insert 35.1 into 33.1 before end
+  insert 34.1 into 33.1 before 35.1
+  insert 37.1 into 36.1 before end
+  insert 40.1 into 37.1 before end
+  insert 38.1 into 37.1 before 40.1
+  insert 42.1 into 41.1 before end
+  insert 43.1 into 42.1 before end
+  box 1.1 0 0 240 420 opacity 1
+  box 3.1 0 0 240 420 opacity 1
+  paint 3.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 8 8 160 24 opacity 1
+  box 5.1 0 0 160 24 opacity 1
+  box 6.1 0 0 160 24 opacity 1
+  glyphs 6.1 #000000ff 16 "Hello" last-x 27.5625 baseline 17.546875
+  box 7.1 0 0 160 24 opacity 1
+  glyphs 7.1 #000000ff 16 ", " last-x 40.90625 baseline 17.546875
+  box 9.1 0 0 160 24 opacity 1
+  glyphs 9.1 #000000ff 16 "world" last-x 74.6875 baseline 17.546875
+  box 10.1 8 36 56 72 opacity 1
+  box 11.1 0 0 56 72 opacity 1
+  box 12.1 0 0 56 72 opacity 1
+  glyphs 12.1 #000000ff 16 "aaabb" last-x 8.8984375 baseline 17.546875
+  box 13.1 0 0 56 72 opacity 1
+  glyphs 13.1 #000000ff 16 "b cc" last-x 39.140625 baseline 41.546875
+  box 14.1 0 0 56 72 opacity 1
+  glyphs 14.1 #000000ff 16 "ddd" last-x 17.796875 baseline 65.546875
+  box 15.1 8 112 160 48 opacity 1
+  box 16.1 0 0 160 48 opacity 1
+  box 17.1 0 0 160 48 opacity 1
+  glyphs 17.1 #000000ff 16 "one" last-x 17.796875 baseline 17.546875
+  box 18.1 0 0 160 48 opacity 1
+  glyphs 18.1 #000000ff 16 "two" last-x 16 baseline 41.546875
+  box 19.1 0 0 160 48 opacity 1
+  glyphs 19.1 #000000ff 16 " three" last-x 56.9140625 baseline 41.546875
+  box 20.1 8 164 160 24 opacity 1
+  box 21.1 0 0 160 24 opacity 1
+  box 22.1 0 0 160 24 opacity 1
+  glyphs 22.1 #000000ff 16 "a " last-x 8.8984375 baseline 17.546875
+  box 23.1 0 0 160 24 opacity 1
+  glyphs 23.1 #000000ff 16 "b" last-x 13.34375 baseline 17.546875
+  box 24.1 8 192 48 48 opacity 1
+  box 25.1 0 0 48 48 opacity 1
+  box 26.1 0 0 48 48 opacity 1
+  glyphs 26.1 #000000ff 16 "□□" last-x 16 baseline 17.546875
+  box 27.1 0 0 48 48 opacity 1
+  glyphs 27.1 #000000ff 16 "□□□□" last-x 32 baseline 17.546875
+  box 28.1 8 244 64 24 opacity 1
+  box 29.1 0 0 64 24 opacity 1 clip
+  box 30.1 0 0 64 24 opacity 1
+  glyphs 30.1 #000000ff 16 "abc" last-x 17.796875 baseline 17.546875
+  box 31.1 0 0 64 24 opacity 1
+  glyphs 31.1 #000000ff 16 "def..." last-x 56.9296875 baseline 17.546875
+  box 32.1 8 272 160 24 opacity 1
+  box 33.1 0 0 160 24 opacity 1
+  box 34.1 0 0 160 24 opacity 1
+  glyphs 34.1 #000000ff 16 "ab" last-x 71.55078125 baseline 17.546875
+  box 35.1 0 0 160 24 opacity 1
+  glyphs 35.1 #000000ff 16 "cd" last-x 88.44921875 baseline 17.546875
+  box 36.1 8 300 160 24 opacity 1
+  box 37.1 0 0 160 24 opacity 1
+  box 38.1 0 0 160 24 opacity 1
+  glyphs 38.1 #000000ff 16 "left " last-x 21.34375 baseline 17.546875
+  box 40.1 0 0 160 24 opacity 1
+  glyphs 40.1 #000000ff 16 "right" last-x 52.46875 baseline 17.546875
+  box 41.1 8 328 160 24 opacity 1
+  box 42.1 0 0 160 24 opacity 1
+  box 43.1 0 0 160 24 opacity 1
+  glyphs 43.1 #000000ff 16 "abcd" last-x 88.44921875 baseline 17.546875
+checksum 2360803310
+inline box 160x24 |0,0 160x24 0:0:H 0:11.5546875:e 0:20.453125:l 0:24.0078125:l 0:27.5625:o |0,0 160x24 0:36.4609375:, 0:40.90625:  |0,0 160x24 0:45.3515625:w 0:56.90625:o 0:65.8046875:r 0:71.1328125:l 0:74.6875:d
+wrap box 56x72 |0,0 56x72 0:0:a 0:8.8984375:a 0:17.796875:a 1:0:b 1:8.8984375:b |0,0 56x72 1:17.796875:b 1:26.6953125:  1:31.140625:c 1:39.140625:c |0,0 56x72 2:0:d 2:8.8984375:d 2:17.796875:d
+newline box 160x48 |0,0 160x48 0:0:o 0:8.8984375:n 0:17.796875:e |0,0 160x48 1:0:t 1:4.4453125:w 1:16:o |0,0 160x48 1:24.8984375:  1:29.34375:t 1:33.7890625:h 1:42.6875:r 1:48.015625:e 1:56.9140625:e
+collapse box 160x24 |0,0 160x24 0:0:a 0:8.8984375:  |0,0 160x24 0:13.34375:b
+cjk box 48x48 |0,0 48x48 0:0:? 0:16:? |0,0 48x48 0:32:? 1:0:? 1:16:? 1:32:?
+truncate box 64x24 |0,0 64x24 0:0:a 0:8.8984375:b 0:17.796875:c |0,0 64x24 0:25.796875:d 0:34.6953125:e 0:43.59375:f 0:48.0390625:. 0:52.484375:. 0:56.9296875:.
+center box 160x24 |0,0 160x24 0:62.65234375:a 0:71.55078125:b |0,0 160x24 0:80.44921875:c 0:88.44921875:d
+toggled box 160x24 |0,0 160x24 0:0:l 0:3.5546875:e 0:12.453125:f 0:16.8984375:t 0:21.34375:  |0,0 160x24 0:25.7890625:r 0:31.1171875:i 0:34.671875:g 0:43.5703125:h 0:52.46875:t
+ok three expressions stay on one line
+ok the text nodes share one box
+ok each piece continues where the previous one ended
+ok line breaking runs over the whole paragraph
+ok a word split across two nodes is not broken
+ok an explicit newline in a later node breaks the paragraph
+ok spaces collapse across nodes
+ok CJK breaks across nodes
+ok truncate cuts the whole paragraph and the dots follow the cut
+ok text-center centers the whole line like a single text node
+ok text around an empty Show is one line
+-- a later node changes
+tx 2
+  box 9.1 0 0 160 48 opacity 1
+  glyphs 9.1 #000000ff 16 "everyone andmore" last-x 27.5546875 baseline 17.546875
+  box 6.1 0 0 160 48 opacity 1
+  glyphs 6.1 #000000ff 16 "Hello" last-x 27.5625 baseline 17.546875
+  box 7.1 0 0 160 48 opacity 1
+  glyphs 7.1 #000000ff 16 ", " last-x 40.90625 baseline 17.546875
+  box 5.1 0 0 160 48 opacity 1
+  box 4.1 8 8 160 48 opacity 1
+  box 10.1 8 60 56 72 opacity 1
+  box 15.1 8 136 160 48 opacity 1
+  box 20.1 8 188 160 24 opacity 1
+  box 24.1 8 216 48 48 opacity 1
+  box 28.1 8 268 64 24 opacity 1
+  box 32.1 8 296 160 24 opacity 1
+  box 36.1 8 324 160 24 opacity 1
+  box 41.1 8 352 160 24 opacity 1
+inline box 160x48 |0,0 160x48 0:0:H 0:11.5546875:e 0:20.453125:l 0:24.0078125:l 0:27.5625:o |0,0 160x48 0:36.4609375:, 0:40.90625:  |0,0 160x48 0:45.3515625:e 0:54.25:v 0:62.25:e 0:71.1484375:r 0:76.4765625:y 0:84.4765625:o 0:93.375:n 0:102.2734375:e 0:111.171875:  0:115.6171875:a 0:124.515625:n 0:133.4140625:d 1:0:m 1:13.328125:o 1:22.2265625:r 1:27.5546875:e
+ok the paragraph re-wraps when a later node grows
+-- a node is inserted into the paragraph
+tx 3
+  create 44.1
+  insert 44.1 into 37.1 before 40.1
+  box 44.1 0 0 160 24 opacity 1
+  glyphs 44.1 #000000ff 16 "middle " last-x 72.921875 baseline 17.546875
+  glyphs 38.1 #000000ff 16 "left " last-x 21.34375 baseline 17.546875
+  glyphs 40.1 #000000ff 16 "right" last-x 104.046875 baseline 17.546875
+toggled box 160x24 |0,0 160x24 0:0:l 0:3.5546875:e 0:12.453125:f 0:16.8984375:t 0:21.34375:  |0,0 160x24 0:25.7890625:m 0:39.1171875:i 0:42.671875:d 0:51.5703125:d 0:60.46875:l 0:64.0234375:e 0:72.921875:  |0,0 160x24 0:77.3671875:r 0:82.6953125:i 0:86.25:g 0:95.1484375:h 0:104.046875:t
+ok the inserted node joins the paragraph
+-- the node is removed again
+tx 4
+  remove 44.1
+  glyphs 38.1 #000000ff 16 "left " last-x 21.34375 baseline 17.546875
+  glyphs 40.1 #000000ff 16 "right" last-x 52.46875 baseline 17.546875
+toggled box 160x24 |0,0 160x24 0:0:l 0:3.5546875:e 0:12.453125:f 0:16.8984375:t 0:21.34375:  |0,0 160x24 0:25.7890625:r 0:31.1171875:i 0:34.671875:g 0:43.5703125:h 0:52.46875:t
+ok the remaining nodes close up
+done

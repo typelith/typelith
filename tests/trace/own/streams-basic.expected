@@ -1,0 +1,11 @@
+read 1
+read 2
+read 3
+closed with a,b
+<2><4><6>
+iter x
+iter y
+{"done":false,"value":10} {"done":false,"value":10}
+héllo wörld
+4 1
+true AbortError

@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.subset.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "moduleDetection": "force"
+  },
+  "files": ["../../packages/std/types.d.ts"],
+  "include": ["gen.ts"]
+}

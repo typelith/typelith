@@ -1,0 +1,969 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 4eaad07..0351a03 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -52,7 +52,7 @@ mimalloc-safe = { version = "0.2.0", features = ["v3", "no_thp"] }
+ # Newer Unicode versions accept additional identifier characters; upgrade only when TypeScript's tables change.
+ unicode-id-start = "=1.1.2"
+ # Pin Unicode 17 behavior; unicode-normalization is the development-only parity oracle.
+-icu_normalizer = { version = "=2.3.0", default-features = false, features = ["compiled_data"] }
++icu_normalizer = { version = "2.3.0", default-features = false, features = ["compiled_data"] }
+ unicode-normalization = "=0.1.25"
+ flate2 = "1"
+ libc = "0.2"
+@@ -72,6 +72,7 @@ windows-sys = { version = "0.61.2", features = [
+     "Win32_Storage_FileSystem",
+     "Win32_System_Console",
+     "Win32_System_IO",
++    "Win32_System_Memory",
+     "Win32_System_Pipes",
+     "Win32_System_Threading",
+ ] }
+diff --git a/crates/tsrs_api/Cargo.toml b/crates/tsrs_api/Cargo.toml
+index 116e0b4..7b4e594 100644
+--- a/crates/tsrs_api/Cargo.toml
++++ b/crates/tsrs_api/Cargo.toml
+@@ -15,6 +15,10 @@ description = "Programmatic API for the tsrs TypeScript compiler"
+ [lints]
+ workspace = true
+ 
++[features]
++# Typelith: a session that answers nothing else, so that a program linked with it leaves out what only the other methods need
++snapshots-only = []
++
+ [dependencies]
+ tsrs_core.workspace = true
+ tsrs_diagnostics.workspace = true
+diff --git a/crates/tsrs_api/src/session.rs b/crates/tsrs_api/src/session.rs
+index 3e6e0bd..b161ddb 100644
+--- a/crates/tsrs_api/src/session.rs
++++ b/crates/tsrs_api/src/session.rs
+@@ -489,6 +489,18 @@ impl Session {
+         if *self.closed.lock().unwrap() {
+             return Err(ApiError::client("session is closed"));
+         }
++        // Typelith: without the other methods nothing refers to the language service, the emitter and the build mode.
++        if cfg!(feature = "snapshots-only") {
++            let p = Params(params);
++            let result = match method {
++                "createSnapshot" => self.handle_create_snapshot(p)?,
++                "updateSnapshot" => self.handle_update_snapshot(p)?,
++                "getSourceFileNames" => self.handle_get_source_file_names(p)?,
++                "release" => self.handle_release(p)?,
++                _ => return Err(ApiError::unsupported(method)),
++            };
++            return json_response(&result);
++        }
+         if owner == Owner::Checker {
+             return checker::handle(self, method, params)
+                 .unwrap_or_else(|| Err(ApiError::unsupported(method)));
+diff --git a/crates/tsrs_binder/src/binder.rs b/crates/tsrs_binder/src/binder.rs
+index 578cee3..e6b5981 100644
+--- a/crates/tsrs_binder/src/binder.rs
++++ b/crates/tsrs_binder/src/binder.rs
+@@ -3426,7 +3426,11 @@ impl Binder {
+     fn bind_delete_expression_flow(&mut self, node: P<Node>) {
+         let expr = node.as_delete_expression();
+         self.bind_each_child(node);
+-        if expr.expression().kind() == Kind::PropertyAccessExpression {
++        // Typelith: `delete d[k]` resets the narrowing of `d[k]` as `delete d.k` does.
++        if matches!(
++            expr.expression().kind(),
++            Kind::PropertyAccessExpression | Kind::ElementAccessExpression
++        ) {
+             self.bind_assignment_target_flow(expr.expression());
+         }
+     }
+diff --git a/crates/tsrs_checker/src/checker.rs b/crates/tsrs_checker/src/checker.rs
+index 86d2c16..b6fee5c 100644
+--- a/crates/tsrs_checker/src/checker.rs
++++ b/crates/tsrs_checker/src/checker.rs
+@@ -1117,6 +1117,8 @@ static NEXT_CHECKER_ID: AtomicU32 = AtomicU32::new(0);
+ pub type SymbolTableID = u64;
+ 
+ pub struct Checker {
++    /// Typelith: classes of its standard library and the lib classes they implement.
++    pub(crate) lith_std_classes: FxHashMap<P<Symbol>, P<Symbol>>,
+     pub id: u32,
+     pub(crate) program: &'static dyn Program,
+     pub(crate) compiler_options: P<CompilerOptions>,
+@@ -1915,6 +1917,7 @@ pub fn new_checker(program: &'static dyn Program) -> Box<Checker> {
+         resolution_cycles: 0,
+         last_emit_module_format: None,
+         context_free_types: FxHashMap::default(),
++        lith_std_classes: FxHashMap::default(),
+         any_type: dummy_type,
+         auto_type: dummy_type,
+         wildcard_type: dummy_type,
+@@ -2488,6 +2491,7 @@ impl Checker {
+             early_marked: 0,
+             resolution_cycles: 0,
+             context_free_types: base.context_free_types.clone(),
++            lith_std_classes: base.lith_std_classes.clone(),
+             any_type: base.any_type,
+             auto_type: base.auto_type,
+             wildcard_type: base.wildcard_type,
+diff --git a/crates/tsrs_checker/src/checker_10.rs b/crates/tsrs_checker/src/checker_10.rs
+index 5b901e5..388e4f1 100644
+--- a/crates/tsrs_checker/src/checker_10.rs
++++ b/crates/tsrs_checker/src/checker_10.rs
+@@ -890,7 +890,7 @@ impl Checker {
+     }
+ 
+     // checker.go:20177
+-    pub(crate) fn get_signature_from_declaration(&mut self, declaration: P<Node>) -> P<Signature> {
++    pub fn get_signature_from_declaration(&mut self, declaration: P<Node>) -> P<Signature> {
+         let links = self.signature_links.get(declaration);
+         if let Some(resolved_signature) = links.resolved_signature.get() {
+             return resolved_signature;
+diff --git a/crates/tsrs_checker/src/checker_11.rs b/crates/tsrs_checker/src/checker_11.rs
+index 3b39d6c..833602b 100644
+--- a/crates/tsrs_checker/src/checker_11.rs
++++ b/crates/tsrs_checker/src/checker_11.rs
+@@ -1127,7 +1127,7 @@ impl Checker {
+     // this gets the instantiated default type of its target. If the type parameter has no default type or
+     // the default is circular, `undefined` is returned.
+     // checker.go:22392
+-    pub(crate) fn get_default_from_type_parameter(&mut self, t: P<Type>) -> Option<P<Type>> {
++    pub fn get_default_from_type_parameter(&mut self, t: P<Type>) -> Option<P<Type>> {
+         if !t.flags().intersects(TypeFlags::TypeParameter) {
+             return None;
+         }
+diff --git a/crates/tsrs_checker/src/checker_14.rs b/crates/tsrs_checker/src/checker_14.rs
+index 91da41d..1ab0976 100644
+--- a/crates/tsrs_checker/src/checker_14.rs
++++ b/crates/tsrs_checker/src/checker_14.rs
+@@ -1986,7 +1986,7 @@ impl Checker {
+     }
+ 
+     // checker.go:29584
+-    fn get_definitely_falsy_part_of_type(&self, t: P<Type>) -> P<Type> {
++    pub(crate) fn get_definitely_falsy_part_of_type(&self, t: P<Type>) -> P<Type> {
+         if t.flags().intersects(TypeFlags::String) {
+             self.empty_string_type
+         } else if t.flags().intersects(TypeFlags::Number) {
+diff --git a/crates/tsrs_checker/src/checker_15.rs b/crates/tsrs_checker/src/checker_15.rs
+index 05be5b2..453c5e9 100644
+--- a/crates/tsrs_checker/src/checker_15.rs
++++ b/crates/tsrs_checker/src/checker_15.rs
+@@ -2123,7 +2123,7 @@ impl Checker {
+     }
+ 
+     // checker.go:31873
+-    fn is_awaited_type_instantiation(&mut self, t: P<Type>) -> bool {
++    pub(crate) fn is_awaited_type_instantiation(&mut self, t: P<Type>) -> bool {
+         if t.flags().intersects(TypeFlags::Conditional) {
+             let awaited_symbol = self.get_global_awaited_symbol_or_nil();
+             return awaited_symbol.is_some()
+diff --git a/crates/tsrs_checker/src/flow.rs b/crates/tsrs_checker/src/flow.rs
+index ae1f223..d0cf2ff 100644
+--- a/crates/tsrs_checker/src/flow.rs
++++ b/crates/tsrs_checker/src/flow.rs
+@@ -4176,7 +4176,7 @@ impl Checker {
+     }
+ 
+     // flow.go:2288
+-    fn get_assigned_type(&mut self, node: P<Node>) -> P<Type> {
++    pub(crate) fn get_assigned_type(&mut self, node: P<Node>) -> P<Type> {
+         let parent = node.parent().unwrap();
+         match parent.kind() {
+             Kind::ForInStatement => return self.string_type,
+diff --git a/crates/tsrs_checker/src/lib.rs b/crates/tsrs_checker/src/lib.rs
+index 400c75a..620ceec 100644
+--- a/crates/tsrs_checker/src/lib.rs
++++ b/crates/tsrs_checker/src/lib.rs
+@@ -182,6 +182,8 @@ pub use tsrs_astnav as astnav;
+ // Exported Go package-level functions (the baseline writer, the language service and the project system call them).
+ pub use checker_09::is_non_deferred_type_reference;
+ pub use checker_14::get_mapped_type_modifiers;
++mod lith;
++pub use lith::*;
+ pub use exports::{
+     get_declaration_modifier_flags_from_symbol_exported, get_end_element_count_exported,
+     get_property_name_from_type_exported, is_distributed_type_parameter, is_tuple_type_exported,
+diff --git a/crates/tsrs_checker/src/lith.rs b/crates/tsrs_checker/src/lith.rs
+new file mode 100644
+index 0000000..8eb00ea
+--- /dev/null
++++ b/crates/tsrs_checker/src/lith.rs
+@@ -0,0 +1,516 @@
++//! Typelith: what its subset rules and its TIR writer ask the checker, over state that is private to this crate. Only
++//! `lith_std_class_pair` changes what the checker answers, and only on a checker that was given std aliases.
++use crate::*;
++use tsrs_ast as ast;
++
++/// The type arguments of a call and the constraints they have to satisfy.
++#[derive(Default)]
++pub struct LithInstantiation {
++    pub arguments: Vec<P<Type>>,
++    pub bounds: Vec<Option<P<Type>>>,
++    pub incomplete: bool,
++}
++
++/// The type facts of the left operand of a short-circuit operator.
++pub struct LithLogicalFacts {
++    pub result: P<Type>,
++    pub truthy: bool,
++    pub falsy: bool,
++    pub non_nullish: bool,
++    pub widened: bool,
++}
++
++/// What a deferred type is made of; `parts` is `None` for any other type.
++#[derive(Default)]
++pub struct LithDeferredParts {
++    pub node: Option<P<Node>>,
++    pub texts: Vec<&'static str>,
++    pub parts: Option<Vec<P<Type>>>,
++}
++
++/// `t` is the polymorphic `this` type of a class or interface.
++pub fn lith_is_this_type(t: P<Type>) -> bool {
++    is_this_type_parameter(t)
++}
++
++/// Assignment storage, not a flow read.
++pub fn lith_is_write_only_reference(n: P<Node>) -> bool {
++    get_assignment_target_kind(n) == AssignmentKind::Definite
++}
++
++/// The subtree with every reference to the `let` `d`. A member of a namespace is visible as a qualified name elsewhere in the file.
++fn let_scope(d: P<Node>) -> P<Node> {
++    match ast::get_enclosing_block_scope_container(d) {
++        Some(scope) if scope.kind() != Kind::ModuleDeclaration => scope,
++        _ => ast::get_source_file_of_node(Some(d)).unwrap().as_node(),
++    }
++}
++
++impl Checker {
++    /// `s` with its own type parameters `any`; those of the class around it stay.
++    pub fn lith_erased_signature(&mut self, s: P<Signature>) -> P<Signature> {
++        self.get_erased_signature(s)
++    }
++
++    /// The target already carries the receiver substitution (including inherited methods): its fresh parameters and the
++    /// same mapper serve for the arguments and for the constraints that depend on them.
++    pub fn lith_signature_type_arguments(&mut self, s: Option<P<Signature>>, explicit: &[P<Type>]) -> LithInstantiation {
++        let Some(s) = s else {
++            return LithInstantiation { arguments: explicit.to_vec(), ..Default::default() };
++        };
++        let mut params = s.type_parameters();
++        let args: Vec<P<Type>>;
++        let target = s.target().filter(|t| !t.type_parameters().is_empty());
++        if let (Some(target), Some(mapper)) = (target, s.mapper.get()) {
++            params = target.type_parameters();
++            args = params.iter().map(|&tp| self.instantiate_type(tp, Some(mapper))).collect();
++        } else if !params.is_empty()
++            && explicit.len() >= Self::get_min_type_argument_count(params)
++            && explicit.len() <= params.len()
++        {
++            let min = Self::get_min_type_argument_count(params);
++            args = self.fill_missing_type_arguments(explicit, params, min, false).into_owned();
++        } else {
++            return LithInstantiation { arguments: explicit.to_vec(), incomplete: !params.is_empty(), ..Default::default() };
++        }
++        for (i, &t) in explicit.iter().enumerate() {
++            if i >= args.len() || !self.is_type_identical_to(t, args[i]) {
++                return LithInstantiation { arguments: explicit.to_vec(), incomplete: true, ..Default::default() };
++            }
++        }
++        let mapper = new_type_mapper(params, alloc_slice(&args));
++        let mut bounds = vec![None; params.len()];
++        for (i, &tp) in params.iter().enumerate() {
++            if let Some(bound) = self.get_constraint_of_type_parameter(tp) {
++                bounds[i] = Some(self.instantiate_type(bound, Some(mapper)));
++            }
++        }
++        LithInstantiation { arguments: args, bounds, incomplete: false }
++    }
++
++    /// The base types of a class or interface type as seen from `t`, with its type arguments (and `t` as `this`), the way
++    /// `resolve_type_reference_members` inherits members.
++    pub fn lith_base_types(&mut self, t: P<Type>) -> Vec<P<Type>> {
++        let mut source = t;
++        if t.object_flags().intersects(ObjectFlags::Reference)
++            && let Some(target) = t.target()
++        {
++            source = target;
++        }
++        let bases = self.get_base_types(source).to_vec();
++        if source == t || bases.is_empty() {
++            return bases;
++        }
++        let params = source.as_interface_type().all_type_parameters.get();
++        let mut args = self.get_type_arguments(t).to_vec();
++        if args.len() + 1 == params.len() {
++            args.push(t);
++        }
++        if args.len() != params.len() {
++            return bases;
++        }
++        let m = new_type_mapper(params, alloc_slice(&args));
++        bases.into_iter().map(|b| self.instantiate_type(b, Some(m))).collect()
++    }
++
++    /// The operand of the checker's deferred global `Awaited` alias.
++    pub fn lith_awaited_operand(&mut self, t: P<Type>) -> Option<P<Type>> {
++        if self.is_awaited_type_instantiation(t) { Some(t.alias().unwrap().type_arguments()[0]) } else { None }
++    }
++
++    /// `T` of a `NoInfer<T>` that the checker keeps, because `T` is generic or an object type.
++    pub fn lith_no_infer_operand(&mut self, t: P<Type>) -> Option<P<Type>> {
++        if Self::is_no_infer_type(t) { t.as_substitution_type().base_type() } else { None }
++    }
++
++    /// The source type of an assignment target, its position in an array pattern included.
++    pub fn lith_assigned_type(&mut self, target: P<Node>) -> P<Type> {
++        self.get_assigned_type(target)
++    }
++
++    /// Automatic `any` storage is replaced only when every read has a definite flow type. A write contributes the type of
++    /// its value, never the automatic `any` of its target; `undefined` stays possible before the initialization.
++    pub fn lith_flow_storage_type(&mut self, sym: P<Symbol>) -> P<Type> {
++        let declared = self.get_type_of_symbol(sym);
++        let Some(d) = sym.value_declaration() else { return declared };
++        if declared != self.auto_type
++            || d.kind() != Kind::VariableDeclaration
++            || d.type_node().is_some()
++            || !self.get_combined_node_flags_cached(d).intersects(NodeFlags::Let)
++        {
++            return declared;
++        }
++        let mut types = vec![self.undefined_type];
++        if !self.flow_storage_walk(let_scope(d), d, sym, &mut types) {
++            return declared;
++        }
++        if let Some(init) = d.initializer() {
++            types.push(self.get_type_at_location(init));
++        }
++        self.get_union_type(&types)
++    }
++
++    fn flow_storage_walk(&mut self, n: P<Node>, d: P<Node>, sym: P<Symbol>, types: &mut Vec<P<Type>>) -> bool {
++        if n.kind() == Kind::Identifier && Some(n) != d.name() && self.get_symbol_at_location(n, false) == Some(sym) {
++            let mut target = n;
++            while let Some(p) = target.parent().filter(|p| p.kind() == Kind::ParenthesizedExpression) {
++                target = p;
++            }
++            let kind = get_assignment_target_kind(n);
++            let t = if kind == AssignmentKind::Definite { self.get_assigned_type(target) } else { self.get_type_at_location(n) };
++            if t.flags().intersects(TypeFlags::Any) {
++                return false;
++            }
++            types.push(self.get_base_type_of_literal_type(t));
++            if kind == AssignmentKind::Compound {
++                types.push(self.get_type_at_location(target.parent().unwrap()));
++            }
++        }
++        let mut valid = true;
++        n.for_each_child(&mut |k| {
++            valid = self.flow_storage_walk(k, d, sym, types);
++            !valid
++        });
++        valid
++    }
++
++    /// The return type of `s` without the adjustment for an optional call chain: the `undefined` that `f?.()` adds belongs
++    /// to the result of the chain, not to the function type of the callee.
++    pub fn lith_return_type_of_signature(&mut self, s: P<Signature>) -> P<Type> {
++        let s = if s.flags().intersects(SignatureFlags::CallChainFlags) { self.clone_signature(s) } else { s };
++        self.get_return_type_of_signature(s)
++    }
++
++    /// Only for bindings that the checker tracks assignments of.
++    pub fn lith_unassigned_let(&mut self, d: P<Node>) -> bool {
++        Self::is_mutable_local_variable_declaration(d)
++            && self.get_symbol_of_declaration(d).is_some_and(|s| !self.is_symbol_assigned(s))
++    }
++
++    /// The type of the expression of an export assignment, which `get_type_at_location` does not give for a bare literal.
++    pub fn lith_export_expression_type(&mut self, st: P<Node>) -> P<Type> {
++        self.get_regular_type_of_expression(st.expression().unwrap())
++    }
++
++    /// What one step of a `for-of` / `for await` yields.
++    pub fn lith_for_of_element_type(&mut self, st: P<Node>) -> P<Type> {
++        self.check_right_hand_side_of_for_of(st)
++    }
++
++    fn mapped(&mut self, params: &[P<Type>], m: Option<P<TypeMapper>>) -> Vec<P<Type>> {
++        params.iter().map(|&p| m.map_or(p, |m| m.map(self, p))).collect()
++    }
++
++    /// What a type that waits for a type parameter is made of: the node it was written as, its fixed texts, and its component
++    /// types (or what the type parameters around the node now stand for).
++    pub fn lith_deferred_parts(&mut self, t: P<Type>) -> LithDeferredParts {
++        let flags = t.flags();
++        let of = |parts: Vec<Option<P<Type>>>| LithDeferredParts { parts: Some(parts.into_iter().flatten().collect()), ..Default::default() };
++        if flags.intersects(TypeFlags::Conditional) {
++            let d = t.as_conditional_type();
++            let root = d.root().unwrap();
++            let mut parts = self.mapped(root.outer_type_parameters.get(), d.mapper.get());
++            parts.extend([d.check_type(), d.extends_type()].into_iter().flatten());
++            return LithDeferredParts { node: root.node(), texts: Vec::new(), parts: Some(parts) };
++        }
++        if flags.intersects(TypeFlags::IndexedAccess) {
++            let d = t.as_indexed_access_type();
++            return of(vec![d.object_type(), d.index_type()]);
++        }
++        if flags.intersects(TypeFlags::Index) {
++            return of(vec![t.as_index_type().target()]);
++        }
++        if flags.intersects(TypeFlags::TemplateLiteral) {
++            let d = t.as_template_literal_type();
++            return LithDeferredParts { node: None, texts: d.texts().to_vec(), parts: Some(d.types().to_vec()) };
++        }
++        if flags.intersects(TypeFlags::StringMapping) {
++            let target = t.as_string_mapping_type().target();
++            return LithDeferredParts { node: None, texts: vec![t.symbol().unwrap().name()], parts: Some(target.into_iter().collect()) };
++        }
++        if flags.intersects(TypeFlags::Substitution) {
++            let d = t.as_substitution_type();
++            return of(vec![d.base_type(), d.constraint.get()]);
++        }
++        if self.is_generic_mapped_type(t) {
++            let d = t.as_mapped_type();
++            let node = d.declaration.get().unwrap();
++            let outer = self.get_outer_type_parameters(node, true);
++            let parts = self.mapped(&outer, d.mapper.get());
++            return LithDeferredParts { node: Some(node), texts: Vec::new(), parts: Some(parts) };
++        }
++        LithDeferredParts::default()
++    }
++
++    /// A mapped or indexed access type that waits for the polymorphic `this` type (`Readonly<this>`, `this["x"]`), written
++    /// with the class or interface `this` stands for; any other type unchanged.
++    pub fn lith_deferred_of_this(&mut self, t: P<Type>) -> P<Type> {
++        // A subclass may select a different branch. It stays deferred for the diagnostic.
++        if t.flags().intersects(TypeFlags::Conditional) {
++            return t;
++        }
++        let (mut params, mut owners) = (Vec::new(), Vec::new());
++        for p in self.lith_deferred_parts(t).parts.unwrap_or_default() {
++            if is_this_type_parameter(p) {
++                params.push(p);
++                owners.push(self.get_declared_type_of_symbol(p.symbol().unwrap()));
++            }
++        }
++        if params.is_empty() {
++            return t;
++        }
++        let m = new_type_mapper(alloc_slice(&params), alloc_slice(&owners));
++        self.instantiate_type(t, Some(m))
++    }
++
++    /// For `l && r`, `l || r` or `l ?? r` with operand types `left` and `right`: whether the type of `l` admits a truthy, a
++    /// falsy and a non-nullish value, and the type of the values that reach the result when both edges are live. That is
++    /// the checker's result type, except that for `&&` a member of `left` that can be falsy but has no definitely falsy part
++    /// (an unconstrained type parameter, `{}`) flows as itself, and that `right` counts for `??` even when `left` is never
++    /// nullish by its type; `widened` reports either.
++    pub fn lith_logical_facts(&mut self, op: Kind, left: P<Type>, right: P<Type>) -> LithLogicalFacts {
++        let truthy = self.has_type_facts(left, TypeFacts::Truthy);
++        let falsy = self.has_type_facts(left, TypeFacts::Falsy);
++        let non_nullish = self.has_type_facts(left, TypeFacts::NEUndefinedOrNull);
++        let mut widened = false;
++        let result = match op {
++            Kind::AmpersandAmpersandToken => {
++                let part = self.map_type(left, |c, t| {
++                    if !c.has_type_facts(t, TypeFacts::Falsy) {
++                        return Some(c.never_type);
++                    }
++                    let p = c.get_definitely_falsy_part_of_type(t);
++                    if p != c.never_type {
++                        return Some(p);
++                    }
++                    widened = true;
++                    Some(t)
++                });
++                let part = part.unwrap_or(self.never_type);
++                self.get_union_type(&[part, right])
++            }
++            Kind::BarBarToken => {
++                let l = self.remove_definitely_falsy_types(left);
++                let l = self.get_non_nullable_type(l);
++                self.lith_union(&[l, right])
++            }
++            _ => {
++                let l = self.get_non_nullable_type(left);
++                // The checker drops `right` when `left` is never nullish by its type; with both edges live its value comes too.
++                widened = !self.has_type_facts(left, TypeFacts::EQUndefinedOrNull) && !self.is_type_assignable_to(right, left);
++                self.lith_union(&[l, right])
++            }
++        };
++        LithLogicalFacts { result, truthy, falsy, non_nullish, widened }
++    }
++
++    fn shorthand_value_or(&mut self, n: P<Node>) -> Option<P<Symbol>> {
++        match n.parent() {
++            Some(p) if p.kind() == Kind::ShorthandPropertyAssignment && p.name() == Some(n) => self.get_shorthand_assignment_value_symbol(Some(p)),
++            _ => self.get_symbol_at_location(n, false),
++        }
++    }
++
++    /// The declared type of the variable, property or element that `n` reads; none when `n` reads no such place or its
++    /// narrowing holds. A narrowing does not see a write through a call or an alias: it holds only for a binding that no
++    /// nested function writes.
++    pub fn lith_stored_type(&mut self, n: P<Node>) -> Option<P<Type>> {
++        let t = match n.kind() {
++            Kind::Identifier => {
++                let mut sym = self.shorthand_value_or(n)?;
++                if sym.flags().intersects(SymbolFlags::Alias) {
++                    // Another module writes what it exports; only `const` keeps it from doing so.
++                    sym = self.resolve_alias(sym);
++                    let d = sym.value_declaration()?;
++                    if !ast::is_variable_declaration(d) || self.get_combined_node_flags_cached(d).intersects(NodeFlags::Constant) {
++                        return None;
++                    }
++                } else if !self.lith_assigned_elsewhere(sym) {
++                    return None;
++                }
++                Some(self.get_type_of_symbol(sym))
++            }
++            Kind::PropertyAccessExpression | Kind::ElementAccessExpression => {
++                let unknown = self.unknown_symbol;
++                let t = if let Some(prop) = self.get_resolved_symbol_or_nil(n).filter(|&p| p != unknown) {
++                    if !prop.flags().intersects(SymbolFlags::Variable | SymbolFlags::Property | SymbolFlags::Accessor) {
++                        return None;
++                    }
++                    Some(self.get_type_of_symbol(prop))
++                } else {
++                    let receiver = self.get_type_at_location(n.expression().unwrap());
++                    let receiver = self.get_non_nullable_type(receiver);
++                    let index = if n.kind() == Kind::PropertyAccessExpression {
++                        self.get_string_literal_type(n.name().unwrap().text())
++                    } else {
++                        self.get_type_at_location(n.as_element_access_expression().argument_expression())
++                    };
++                    self.get_indexed_access_type_or_undefined(receiver, index, AccessFlags::ExpressionPosition, None, AliasArg::None)
++                };
++                match t {
++                    Some(t) if ast::is_optional_chain(n) => Some(self.get_union_type(&[t, self.undefined_type])),
++                    t => t,
++                }
++            }
++            _ => None,
++        }?;
++        if t.flags().intersects(TypeFlags::Any) { None } else { Some(self.remove_optional_type_marker(t)) }
++    }
++
++    /// The symbol `n` reads, through an import.
++    pub fn lith_read_symbol(&mut self, n: P<Node>) -> Option<P<Symbol>> {
++        let sym = self.shorthand_value_or(n)?;
++        Some(if sym.flags().intersects(SymbolFlags::Alias) { self.resolve_alias(sym) } else { sym })
++    }
++
++    /// The declared type of the property or element of `t` that a pattern takes by `key`.
++    pub fn lith_member_type(&mut self, t: P<Type>, key: &str) -> Option<P<Type>> {
++        let t = self.get_non_nullable_type(t);
++        if let Some(p) = self.get_property_of_type(t, key) {
++            let of = self.get_type_of_symbol(p);
++            return Some(self.remove_optional_type_marker(of));
++        }
++        let index = if key.parse::<i64>().is_ok() { self.number_type } else { self.string_type };
++        self.get_index_type_of_type(t, index)
++    }
++
++    /// The union of `types`, reduced as the checker reduces the branches of a conditional expression.
++    pub fn lith_union(&mut self, types: &[P<Type>]) -> P<Type> {
++        self.get_union_type_ex(types, UnionReduction::Subtype, AliasArg::None, None)
++    }
++
++    /// `sym` is a parameter or `let` that a nested function writes, so a call may have changed it behind the flow analysis.
++    pub fn lith_assigned_elsewhere(&mut self, sym: P<Symbol>) -> bool {
++        Self::is_parameter_or_mutable_local_variable(sym)
++            && self.is_symbol_assigned(sym)
++            && self.marked_assignment_symbol_links.get(sym).last_assignment_pos.get() == LastAssignmentPosition::BeyondAll
++    }
++
++    /// The type of an array literal of type `like` whose elements have the types given.
++    pub fn lith_literal_type(&mut self, like: P<Type>, elements: &[P<Type>]) -> P<Type> {
++        if is_tuple_type(like) {
++            return self.create_tuple_type(elements);
++        }
++        let element = self.lith_union(elements);
++        self.create_array_type(element)
++    }
++
++    /// One code (0 invariant, 1 covariant, 2 contravariant) per type parameter that the declaration of a class or interface
++    /// lists itself. A measured variance counts only when the checker is sure of it; everything else is invariant.
++    pub fn lith_own_type_param_variances(&mut self, declared: P<Type>) -> Vec<u32> {
++        if !declared.object_flags().intersects(ObjectFlags::ClassOrInterface) {
++            return Vec::new();
++        }
++        let it = declared.as_interface_type();
++        let local = it.local_type_parameters().len();
++        if local == 0 {
++            return Vec::new();
++        }
++        let all = self.get_variances(declared);
++        if all.len() != it.type_parameters().len() {
++            return vec![0; local];
++        }
++        all[all.len() - local..].iter().map(|&v| {
++            if v.intersects(VarianceFlags::AllowsStructuralFallback) {
++                return 0;
++            }
++            let v = v & VarianceFlags::VarianceMask;
++            if v == VarianceFlags::Covariant { 1 } else if v == VarianceFlags::Contravariant { 2 } else { 0 }
++        }).collect()
++    }
++
++    /// For the checker that checks trusted std modules, before it does so: a class of std that implements a lib class is
++    /// the same class. `std` and `lib` are files of the toolchain only.
++    pub fn lith_set_std_class_aliases(&mut self, std: &[P<SourceFile>], lib: &[P<SourceFile>]) {
++        let mut bindings = FxHashMap::default();
++        for file in lib {
++            if !ast::is_external_module(*file) {
++                self.lib_classes(file.as_node(), "__lib_", &mut bindings);
++            }
++        }
++        let trusted: FxHashSet<P<Node>> = std.iter().map(|f| f.as_node()).collect();
++        let mut aliases = FxHashMap::default();
++        for file in std {
++            let Some(module) = file.as_node().symbol().filter(|_| ast::is_external_module(*file)) else { continue };
++            let exports = symbols_to_array(Some(self.get_exports_of_module(module)));
++            for exported in exports {
++                let Some(&lib_class) = bindings.get(exported.name()) else { continue };
++                let class = if exported.flags().intersects(SymbolFlags::Alias) { self.resolve_alias(exported) } else { exported };
++                let Some(d) = class.value_declaration().filter(|_| class.flags().intersects(SymbolFlags::Class)) else { continue };
++                if ast::get_source_file_of_node(Some(d)).is_some_and(|f| trusted.contains(&f.as_node())) {
++                    aliases.insert(class, lib_class);
++                }
++            }
++        }
++        self.lith_std_classes = aliases;
++    }
++
++    fn lib_classes(&mut self, node: P<Node>, prefix: &str, out: &mut FxHashMap<String, P<Symbol>>) {
++        match node.kind() {
++            Kind::ModuleDeclaration => {
++                if let (Some(body), Some(name)) = (node.body(), node.name())
++                    && ast::is_identifier(name)
++                {
++                    self.lib_classes(body, &format!("{prefix}{}$", name.text()), out);
++                }
++            }
++            Kind::ModuleBlock | Kind::SourceFile => {
++                for &statement in node.statements() {
++                    self.lib_classes(statement, prefix, out);
++                }
++            }
++            Kind::ClassDeclaration => {
++                if let (Some(name), Some(sym)) = (node.name(), self.get_symbol_of_declaration(node)) {
++                    out.insert(format!("{prefix}{}", name.text()), sym);
++                }
++            }
++            _ => {}
++        }
++    }
++
++    /// The identity of declarations as the nominal flow rules see it. An ordinary checker has no std aliases.
++    pub fn lith_same_class(&self, a: Option<P<Symbol>>, b: Option<P<Symbol>>) -> bool {
++        let (Some(a), Some(b)) = (a, b) else { return false };
++        a == b || self.lith_std_classes.get(&a) == Some(&b) || self.lith_std_classes.get(&b) == Some(&a)
++    }
++
++    /// Compares a std class with its lib declaration through the type parameters and the variance of the latter.
++    pub(crate) fn lith_std_class_pair(&mut self, source: P<Type>, target: P<Type>) -> (P<Type>, P<Type>) {
++        if self.lith_std_classes.is_empty() {
++            return (source, target);
++        }
++        let class = |t: P<Type>| t.symbol().filter(|s| t.object_flags().intersects(ObjectFlags::Class | ObjectFlags::Reference) && s.flags().intersects(SymbolFlags::Class));
++        let (Some(s), Some(t)) = (class(source), class(target)) else { return (source, target) };
++        if self.lith_std_classes.get(&s) == Some(&t) {
++            return (self.std_class_reference(source, t), target);
++        }
++        if self.lith_std_classes.get(&t) == Some(&s) {
++            return (source, self.std_class_reference(target, s));
++        }
++        (source, target)
++    }
++
++    fn std_class_reference(&mut self, class: P<Type>, symbol: P<Symbol>) -> P<Type> {
++        let lib = self.get_declared_type_of_symbol(symbol);
++        let args = if class.object_flags().intersects(ObjectFlags::Reference) { self.get_type_arguments(class) } else { &[] };
++        let params = lib.as_interface_type().local_type_parameters().len();
++        if args.len() < params {
++            return class;
++        }
++        if params == 0 { lib } else { self.create_type_reference(lib, &args[..params]) }
++    }
++}
++
++impl Type {
++    /// An object type that instantiation made
++    pub fn lith_is_instantiated(&self) -> bool {
++        self.mapper().is_some()
++    }
++    pub fn lith_tuple_is_readonly(&self) -> bool {
++        self.target_tuple_type().is_readonly()
++    }
++    /// The elements of a tuple type.
++    pub fn lith_tuple_elements(&self) -> &'static [TupleElementInfo] {
++        self.target_tuple_type().element_infos()
++    }
++}
+diff --git a/crates/tsrs_checker/src/relater_2.rs b/crates/tsrs_checker/src/relater_2.rs
+index aa3f486..712cf68 100644
+--- a/crates/tsrs_checker/src/relater_2.rs
++++ b/crates/tsrs_checker/src/relater_2.rs
+@@ -203,8 +203,9 @@ impl Relater {
+         // turn deferred type references into regular type references, simplify indexed access and
+         // conditional types, and resolve substitution types to either the substitution (on the source
+         // side) or the type variable (on the target side).
+-        let source = c.get_normalized_type(original_source, false /*writing*/);
++        let mut source = c.get_normalized_type(original_source, false /*writing*/);
+         let mut target = c.get_normalized_type(original_target, true /*writing*/);
++        (source, target) = c.lith_std_class_pair(source, target);
+         if source == target {
+             return Ternary::TRUE;
+         }
+@@ -254,6 +255,7 @@ impl Relater {
+                 && !candidate.flags().intersects(TypeFlags::Nullable)
+             {
+                 target = c.get_normalized_type(candidate, true /*writing*/);
++                (source, target) = c.lith_std_class_pair(source, target);
+                 if source == target {
+                     return Ternary::TRUE;
+                 }
+diff --git a/crates/tsrs_core/Cargo.toml b/crates/tsrs_core/Cargo.toml
+index 28040b5..3b9094b 100644
+--- a/crates/tsrs_core/Cargo.toml
++++ b/crates/tsrs_core/Cargo.toml
+@@ -40,6 +40,9 @@ num-traits.workspace = true
+ libc.workspace = true
+ rustix.workspace = true
+ 
++[target.'cfg(windows)'.dependencies]
++windows-sys.workspace = true
++
+ [dev-dependencies]
+ unicode-normalization.workspace = true
+ 
+diff --git a/crates/tsrs_core/build.rs b/crates/tsrs_core/build.rs
+index 242bca2..a65a0d3 100644
+--- a/crates/tsrs_core/build.rs
++++ b/crates/tsrs_core/build.rs
+@@ -1,10 +1,15 @@
+-// `cfg(compressed_ptrs)`: `P<T>` is a 32-bit handle (notes/mem-pointer-compression.md). On by default on unix;
+-// the `plain-ptrs` feature, or a target without `mmap`, keeps `P<T>` a plain pointer.
++// `cfg(compressed_ptrs)`: `P<T>` is a 32-bit handle (notes/mem-pointer-compression.md). On by default on unix and 64-bit Windows;
++// the `plain-ptrs` feature, or another target, keeps `P<T>` a plain pointer.
+ fn main() {
+     println!("cargo:rustc-check-cfg=cfg(compressed_ptrs)");
+     let on = std::env::var_os("CARGO_FEATURE_PLAIN_PTRS").is_none()
+-        && std::env::var("CARGO_CFG_TARGET_FAMILY")
+-            .is_ok_and(|f| f.split(',').any(|f| f == "unix"));
++        && std::env::var("CARGO_CFG_TARGET_FAMILY").is_ok_and(|f| {
++            f.split(',').any(|f| {
++                f == "unix"
++                    || f == "windows"
++                        && std::env::var("CARGO_CFG_TARGET_POINTER_WIDTH").is_ok_and(|w| w == "64")
++            })
++        });
+     if on {
+         println!("cargo:rustc-cfg=compressed_ptrs");
+     }
+diff --git a/crates/tsrs_core/src/arena.rs b/crates/tsrs_core/src/arena.rs
+index 8c23f19..d43269f 100644
+--- a/crates/tsrs_core/src/arena.rs
++++ b/crates/tsrs_core/src/arena.rs
+@@ -725,7 +725,7 @@ fn slab_release_ex(slab: *const Slab, retire: bool) {
+     if s.retired.load(Ordering::Relaxed) {
+         // Its pages go back to the system; its range is never reused (`retired`). Without compressed pointers the
+         // slab's memory is kept (it came from the allocator, which would hand the addresses out again).
+-        #[cfg(all(compressed_ptrs, unix))]
++        #[cfg(compressed_ptrs)]
+         retired::retire(s.base.addr(), s.size);
+         // SAFETY: made by `Box::into_raw` in `new_slab`; this was the last reference.
+         drop(unsafe { Box::from_raw(slab.cast_mut()) });
+@@ -1560,7 +1560,7 @@ impl Drop for RegionInner {
+         }
+         // Relaxed: see `retire_on_free`.
+         let retire = self.retire.load(Ordering::Relaxed);
+-        #[cfg(all(compressed_ptrs, unix))]
++        #[cfg(compressed_ptrs)]
+         if retire {
+             for &(start, size) in &chunks {
+                 retired::retire(start, size);
+@@ -1583,7 +1583,7 @@ impl Drop for RegionInner {
+ /// `BATCH` bytes (`flush_retired` gives back the rest): each `madvise` / `mmap` call flushes the TLB of every
+ /// core running a thread of the process, and one call per chunk cost the check pass 2-3% at 32 checkers on
+ /// Linux, against one per run of neighbouring pages in a batch.
+-#[cfg(all(compressed_ptrs, unix))]
++#[cfg(compressed_ptrs)]
+ pub mod retired {
+     use std::collections::BTreeMap;
+     use std::sync::Mutex;
+@@ -1729,6 +1729,6 @@ pub mod retired {
+ /// Gives back the pages of the regions retired since the last batch (`Region::retire_on_free`), for a caller that has
+ /// freed the last of them (the end of the type-check pass).
+ pub fn flush_retired() {
+-    #[cfg(all(compressed_ptrs, unix))]
++    #[cfg(compressed_ptrs)]
+     retired::flush();
+ }
+diff --git a/crates/tsrs_core/src/reserve.rs b/crates/tsrs_core/src/reserve.rs
+index 23773d8..cd80694 100644
+--- a/crates/tsrs_core/src/reserve.rs
++++ b/crates/tsrs_core/src/reserve.rs
+@@ -1,4 +1,4 @@
+-//! The process-wide address range behind compressed `P<T>` handles (`cfg(compressed_ptrs)`: on unix unless
++//! The process-wide address range behind compressed `P<T>` handles (`cfg(compressed_ptrs)`: on unix and 64-bit Windows unless
+ //! `plain-ptrs` is enabled, see build.rs; notes/mem-pointer-compression.md).
+ //!
+ //! The first chunk request reserves `RESERVE` bytes of address space with no access, and every arena chunk of every
+@@ -186,6 +186,39 @@ fn decommit(p: *mut u8, len: usize) {
+     }
+ }
+ 
++// Typelith: the same on Windows, where a reservation at an address fails when the range is taken.
++#[cfg(windows)]
++fn reserve() {
++    use windows_sys::Win32::System::Memory::{MEM_RESERVE, PAGE_NOACCESS, VirtualAlloc};
++    // SAFETY: a fresh reservation with no access; nothing else refers to it.
++    let p = unsafe {
++        VirtualAlloc(std::ptr::without_provenance(BASE_ADDR), RESERVE, MEM_RESERVE, PAGE_NOACCESS)
++    };
++    if p.is_null() {
++        fail(&format!("could not reserve the arena address range at {BASE_ADDR:#x}"));
++    }
++    // `base()` derives every arena pointer from the address.
++    let _ = p.expose_provenance();
++}
++
++#[cfg(windows)]
++fn commit(p: *mut u8, len: usize, _huge: bool) {
++    use windows_sys::Win32::System::Memory::{MEM_COMMIT, PAGE_READWRITE, VirtualAlloc};
++    // SAFETY: `p .. p + len` lies inside the reservation and is not in use.
++    if unsafe { VirtualAlloc(p.cast(), len, MEM_COMMIT, PAGE_READWRITE) }.is_null() {
++        fail("could not commit arena memory");
++    }
++}
++
++#[cfg(windows)]
++fn decommit(p: *mut u8, len: usize) {
++    use windows_sys::Win32::System::Memory::{MEM_DECOMMIT, VirtualFree};
++    // SAFETY: `p .. p + len` lies inside the reservation and nothing uses it any more.
++    if unsafe { VirtualFree(p.cast(), len, MEM_DECOMMIT) } == 0 {
++        fail("could not release arena memory");
++    }
++}
++
+ impl Chunks {
+     /// Offset (a multiple of `align`) of a free range of `size` bytes (both multiples of `GRANULE`): first fit among
+     /// the released ranges, else the end. What alignment skips stays free. `None` when the reservation is exhausted.
+@@ -292,6 +325,11 @@ pub fn page_size() -> usize {
+     })
+ }
+ 
++#[cfg(windows)]
++pub const fn page_size() -> usize {
++    4096
++}
++
+ /// Gives the memory of the whole pages inside `p .. p + len` (part of a chunk from `alloc_chunk`) back to the
+ /// system without returning the range: it is never handed out again, so no later object gets the address of
+ /// one that was there (a stale key in a table keyed by address stays stale). For a freed file region whose
+@@ -310,7 +348,6 @@ pub fn page_size() -> usize {
+ ///
+ /// # Safety
+ /// Nothing may use the memory afterwards.
+-#[cfg(unix)]
+ pub(crate) unsafe fn discard(p: *mut u8, len: usize) {
+     let page = page_size();
+     let start = p.addr().next_multiple_of(page);
+diff --git a/crates/tsrs_parser/src/references.rs b/crates/tsrs_parser/src/references.rs
+index 1ac7a64..b138ce1 100644
+--- a/crates/tsrs_parser/src/references.rs
++++ b/crates/tsrs_parser/src/references.rs
+@@ -1,4 +1,4 @@
+-use tsrs_ast::{self as ast, ModifierFlags, Node, NodeFlags, SourceFile};
++use tsrs_ast::{self as ast, Kind, ModifierFlags, Node, NodeFlags, SourceFile};
+ use tsrs_core::{self as core, P, Tristate, alloc_vec, tspath};
+ 
+ // Go appends to the file's slices one element at a time (amortized growth, old backing arrays are garbage). The
+@@ -33,11 +33,44 @@ pub fn collect_external_module_references(file: P<SourceFile>) {
+             },
+         );
+     }
++    // Typelith: a static Worker URL is a module edge even when the target is outside tsconfig.files. Its literal joins the imports
++    // before the program resolves modules and closes over the source files. Only a code file in which the parser saw
++    // `import.meta` can hold one.
++    if !file.is_declaration_file()
++        && file.as_node().flags().intersects(NodeFlags::PossiblyContainsImportMeta)
++    {
++        collect_worker_urls(file.as_node(), &mut refs.imports);
++    }
+     set_imports_of_source_file(file, refs.imports);
+     file.module_augmentations.set(alloc_vec(refs.module_augmentations));
+     file.ambient_module_names.set(alloc_vec(refs.ambient_module_names));
+ }
+ 
++/// The specifiers of `new Worker(new URL("…", import.meta.url), …)`.
++fn collect_worker_urls(n: P<Node>, imports: &mut Vec<P<Node>>) {
++    let is_name = |n: Option<P<Node>>, text: &str| n.is_some_and(|n| n.kind() == Kind::Identifier && n.text() == text);
++    if n.kind() == Kind::NewExpression
++        && is_name(n.expression(), "Worker")
++        && let Some(&url) = n.arguments().first()
++        && url.kind() == Kind::NewExpression
++        && is_name(url.expression(), "URL")
++        && let &[specifier, base] = url.arguments()
++        && ast::is_string_literal_like(specifier)
++        && base.kind() == Kind::PropertyAccessExpression
++        && is_name(base.name(), "url")
++        && let Some(meta) = base.expression()
++        && meta.kind() == Kind::MetaProperty
++        && meta.as_meta_property().keyword_token() == Kind::ImportKeyword
++        && is_name(meta.name(), "meta")
++    {
++        imports.push(specifier);
++    }
++    n.for_each_child(&mut |k| {
++        collect_worker_urls(k, imports);
++        false
++    });
++}
++
+ fn collect_module_references(
+     file: P<SourceFile>,
+     refs: &mut References,
+diff --git a/crates/tsrs_transformers/src/jsxtransforms/jsx.rs b/crates/tsrs_transformers/src/jsxtransforms/jsx.rs
+index de379bb..cee5aa7 100644
+--- a/crates/tsrs_transformers/src/jsxtransforms/jsx.rs
++++ b/crates/tsrs_transformers/src/jsxtransforms/jsx.rs
+@@ -1142,7 +1142,7 @@ fn add_line_of_jsx_text(b: &mut String, trimmed_line: &str, is_initial: bool) {
+  * - Decode entities on each line (individually).
+  * - Remove empty lines and join the rest with " ".
+  */
+-fn fixup_whitespace_and_decode_entities(text: &str) -> String {
++pub fn fixup_whitespace_and_decode_entities(text: &str) -> String {
+     let mut acc = String::new();
+     let mut initial = true;
+     // First non-whitespace character on this line.
+@@ -1207,7 +1207,7 @@ impl JSXTransformer {
+  * Replace entities like "&nbsp;", "&#123;", and "&#xDEADBEEF;" with the characters they encode.
+  * See https://en.wikipedia.org/wiki/List_of_XML_and_HTML_character_entity_references
+  */
+-fn decode_entities(text: &str) -> String {
++pub fn decode_entities(text: &str) -> String {
+     let Some(mut i) = text.find('&') else {
+         return text.to_string();
+     };
+diff --git a/crates/tsrs_tsoptions/src/enummaps.rs b/crates/tsrs_tsoptions/src/enummaps.rs
+index 5222189..d235160 100644
+--- a/crates/tsrs_tsoptions/src/enummaps.rs
++++ b/crates/tsrs_tsoptions/src/enummaps.rs
+@@ -22,6 +22,12 @@ pub(crate) static LIB_MAP: LazyLock<OrderedMap<&'static str, CompilerOptionsValu
+     LazyLock::new(|| {
+         new_map(&[
+             // JavaScript only
++            // Typelith: its own lib names. The value is the declaration file in the lib directory of its standard library, or the
++            // name itself for a capability without a file. Programs get lib files as roots with `noLib`, so none is loaded here.
++            ("lith.web", CompilerOptionsValue::String("lith.web.d.ts".to_string())),
++            ("web", CompilerOptionsValue::String("lith.web.d.ts".to_string())),
++            ("lith", CompilerOptionsValue::String("lith".to_string())),
++            ("lith.ffi", CompilerOptionsValue::String("lith.ffi".to_string())),
+             ("es5", CompilerOptionsValue::String("lib.es5.d.ts".to_string())),
+             ("es6", CompilerOptionsValue::String("lib.es2015.d.ts".to_string())),
+             ("es2015", CompilerOptionsValue::String("lib.es2015.d.ts".to_string())),

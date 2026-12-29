@@ -1,0 +1,71 @@
+calendar th-TH: buddhist
+calendar th-TH option gregory: gregory
+calendar th: buddhist
+calendar th option gregory: gregory
+calendar fa-IR: persian
+calendar fa-IR option gregory: gregory
+calendar fa: persian
+calendar fa option gregory: gregory
+calendar fa-AF: persian
+calendar fa-AF option gregory: gregory
+calendar th-u-ca-foo: buddhist
+calendar th-u-ca-foo option gregory: gregory
+calendar th-TH-u-ca-gregory: gregory
+calendar th-TH-u-ca-gregory option gregory: gregory
+calendar fa-u-ca-islamic-civil: islamic-civil
+calendar fa-u-ca-islamic-civil option gregory: gregory
+th-TH gregory PlainDate df: RangeError Mismatched calendars.
+th-TH gregory PlainDate parts: RangeError Mismatched calendars.
+th-TH gregory PlainDate toLocaleString: RangeError Mismatched calendars.
+th-TH gregory PlainYearMonth df: RangeError Mismatched calendars.
+th-TH gregory PlainYearMonth toLocaleString: RangeError Mismatched calendars.
+th-TH gregory PlainMonthDay df: RangeError Mismatched calendars.
+th-TH gregory PlainMonthDay toLocaleString: RangeError Mismatched calendars.
+th-TH gregory PlainDateTime df: RangeError Mismatched calendars.
+th-TH gregory PlainDateTime toLocaleString: RangeError Mismatched calendars.
+th-TH gregory ZonedDateTime toLocaleString: RangeError Mismatched calendars.
+th-TH PlainTime df: 12:30:00
+th-TH PlainTime toLocaleString: 12:30:00
+th gregory PlainDate df: RangeError Mismatched calendars.
+th gregory PlainDate parts: RangeError Mismatched calendars.
+th gregory PlainDate toLocaleString: RangeError Mismatched calendars.
+th gregory PlainYearMonth df: RangeError Mismatched calendars.
+th gregory PlainYearMonth toLocaleString: RangeError Mismatched calendars.
+th gregory PlainMonthDay df: RangeError Mismatched calendars.
+th gregory PlainMonthDay toLocaleString: RangeError Mismatched calendars.
+th gregory PlainDateTime df: RangeError Mismatched calendars.
+th gregory PlainDateTime toLocaleString: RangeError Mismatched calendars.
+th gregory ZonedDateTime toLocaleString: RangeError Mismatched calendars.
+th PlainTime df: 12:30:00
+th PlainTime toLocaleString: 12:30:00
+fa-IR gregory PlainDate df: RangeError Mismatched calendars.
+fa-IR gregory PlainDate parts: RangeError Mismatched calendars.
+fa-IR gregory PlainDate toLocaleString: RangeError Mismatched calendars.
+fa-IR gregory PlainYearMonth df: RangeError Mismatched calendars.
+fa-IR gregory PlainYearMonth toLocaleString: RangeError Mismatched calendars.
+fa-IR gregory PlainMonthDay df: RangeError Mismatched calendars.
+fa-IR gregory PlainMonthDay toLocaleString: RangeError Mismatched calendars.
+fa-IR gregory PlainDateTime df: RangeError Mismatched calendars.
+fa-IR gregory PlainDateTime toLocaleString: RangeError Mismatched calendars.
+fa-IR gregory ZonedDateTime toLocaleString: RangeError Mismatched calendars.
+fa-IR PlainTime df: ۱۲:۳۰:۰۰
+fa-IR PlainTime toLocaleString: ۱۲:۳۰:۰۰
+fa gregory PlainDate df: RangeError Mismatched calendars.
+fa gregory PlainDate parts: RangeError Mismatched calendars.
+fa gregory PlainDate toLocaleString: RangeError Mismatched calendars.
+fa gregory PlainYearMonth df: RangeError Mismatched calendars.
+fa gregory PlainYearMonth toLocaleString: RangeError Mismatched calendars.
+fa gregory PlainMonthDay df: RangeError Mismatched calendars.
+fa gregory PlainMonthDay toLocaleString: RangeError Mismatched calendars.
+fa gregory PlainDateTime df: RangeError Mismatched calendars.
+fa gregory PlainDateTime toLocaleString: RangeError Mismatched calendars.
+fa gregory ZonedDateTime toLocaleString: RangeError Mismatched calendars.
+fa PlainTime df: ۱۲:۳۰:۰۰
+fa PlainTime toLocaleString: ۱۲:۳۰:۰۰
+th buddhist PlainDate under fa: RangeError Mismatched calendars.
+th buddhist PlainDate under th-u-ca-gregory: RangeError Mismatched calendars.
+th option gregory PlainDate df: 15/3/2024
+th option gregory PlainDate toLocaleString: 15/3/2024
+th -u-ca-gregory PlainDate toLocaleString: 15/3/2024
+th option gregory PlainYearMonth toLocaleString: 3/2024
+th timeStyle before calendar: TypeError Invalid option : timeStyle

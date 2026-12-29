@@ -1,0 +1,10 @@
+<!-- Written for Typelith: only the members its code uses. Names and types on the wire are those of the public documentation,
+     hadess.pages.freedesktop.org/iio-sensor-proxy. -->
+<node>
+  <interface name="net.hadess.SensorProxy">
+    <method name="ClaimAccelerometer"/>
+    <method name="ReleaseAccelerometer"/>
+    <property name="HasAccelerometer" type="b" access="read"/>
+    <property name="AccelerometerOrientation" type="s" access="read"/>
+  </interface>
+</node>

@@ -1,0 +1,46 @@
+0,1,2,index,input,groups,indices true true
+1 xax
+true
+1 xax {"word":"a"} [[1,2],[1,2],null]
+1 xax a true
+0,1,2,groups
+0,index,input,groups 0,1
+bc
+a-b-abc
+true 2 false 0
+true
+true
+true
+true
+true
+gi
+b y undefined undefined 0
+false 0
+(?<=a)b gy 2 "b" 3
+true 3
+^b y undefined undefined 0
+false 0
+^b my 2 "b" 3
+true 3
+(?=b) y undefined undefined 0
+false 0
+(?=b) y 2 "" 2
+true 2
+$ y 2 "" 2
+true 2
+$ y undefined undefined 0
+false 0
+. y 1 "\ude00" 2
+true 2
+. uy 0 "😀" 2
+true 2
+b vy undefined undefined 0
+false 0
+(?<=😀)b vy 2 "b" 3
+true 3
+(\p{RGI_Emoji})+ vy 1 "👍🏽👍" 7
+true 7
+[\p{Ll}--[a-z]]+ ivy undefined undefined 0
+false 0
+[\p{Ll}&&[a-z]]+ ivy 0 "ſ" 1
+true 1

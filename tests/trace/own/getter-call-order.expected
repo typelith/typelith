@@ -1,0 +1,19 @@
+17
+recv get arg call 
+17
+recv get arg call 
+27
+recv arg method 
+37
+recv arg call 
+TypeError
+recv undefined arg 
+TypeError
+recv number arg 
+Error
+recv throw 
+TypeError
+recv arg 
+17 get arg call 
+27 arg method 
+2

@@ -1,0 +1,20 @@
+boundary
+identity true true true join 1
+borrow 1,2 x,y x,y 1:2 1null2 172
+bound x/y
+extra 1:2 extra 
+grow 1:2 [1,2,9] sep 
+empty  sep 
+shrink 1/2/ [1,2] pop 
+raw 172 raw 
+fallback 1!2 object valueOf 
+separator throw true throw 
+receiver throw TypeError 
+receiver throw TypeError 
+unbound TypeError
+direct TypeError 1 0
+direct TypeError 2 0
+direct good 1:2 3 1
+saved 3-4 8,9
+own true own 1
+later identity true true

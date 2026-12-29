@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.trace.json",
+  "compilerOptions": { "allowImportingTsExtensions": true, "noEmit": true },
+  "files": ["environment.tsx"],
+  "include": []
+}

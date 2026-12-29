@@ -1,0 +1,10 @@
+is A, is B, is C, is B 1 3 true
+true true false true
+3 true true
+A:a:0 B:b:1 C:c:2 B:b:3
+b1b2 c1c2 a1a2
+A true,true,true
+B false,true,true
+C false,false,true
+abcabc true true
+C/c/true A/a/true B/b/true

@@ -1,0 +1,405 @@
+#!/usr/bin/env node
+// The native lith: assembles the checkout's toolchain prefix and builds packages/host-native/bin/lith.ts into <prefix>/bin/lith. Only this
+// tool knows the checkout; the native lith finds everything relative to its prefix, so a copy made with `cp -RL` works anywhere.
+//
+//   node tools/lith-native.mjs prefix                      assemble out/toolchain/<rust triple>/ (read-only: no cargo; prints the path)
+//   node tools/lith-native.mjs archive | lapis-archive [--test-probes] | db-archive | inspect-archive   install plain, hot and inspect flavors of the shard prefix;
+//        --target <Linux GNU triple>: compile against its distribution sysroot, also for native releases
+//   node tools/lith-native.mjs build [--release] [--fresh]   prefix + bin/lith, stage 1: built by the previous generation
+//        (LITH_BOOTSTRAP, build/previous.mjs); kept when its stamp (native-stamp.mjs: sources, toolchain, binary) is current, unless --fresh
+//   node tools/lith-native.mjs stage <2|3> [--release]     stage 2 is stage 1 building the compiler into <prefix>/stage2/lith, stage 3 is
+//        stage 2 doing the same; prints the sha256. Stage 3 has to have the bytes of stage 2
+//   node tools/lith-native.mjs relocatable                 the prefix copied with `cp -RL` out of the checkout: --help,
+//        build hello.ts and run it there (LITH_HOME unset)
+//   node tools/lith-native.mjs gate                        the gate `bootstrap`: stages 1 to 3 and relocatable, in a new cache
+//   Exit code 0 when everything is right, 1 when not, 2 when something that is needed is missing.
+//
+// Prefix layout (packages/host-native/src/prefix.ts): bin/{lith,clang,ld.lld|ld64.lld}, lib/lith/{std,tsconfig},
+// lib/lith/<rust triple>/{manifest.json,abi-manifest.json,shards/,lithalloc.o}, lib/<libLLVM>.
+
+import { rustTriple } from "../packages/compiler/src/util/target.ts";
+import { linuxGnu } from "../packages/compiler/src/driver/toolchain/toolchain.ts";
+import { compileAllocator } from "../packages/host-node/src/allocator.mjs";
+import { admit, nativeBuildThreads } from "./lib/joblock.mjs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { options } from "./lib/cli.mjs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { NAPI_TABLES } from "../packages/compiler/src/driver/toolchain/cas/layers.ts";
+import { locateTools } from "./corpus/toolchain.mjs";
+import { defaultCacheDir } from "../packages/host-node/src/cache-root.mjs";
+import { locateIntlDatagen } from "../packages/host-node/src/intl-datagen.mjs";
+import { remoteShim } from "../packages/host-node/src/remote-shim.mjs";
+import { generate } from "./gen.mjs";
+import { holdLock } from "./lib/file-lock.mjs";
+import { checkerArchive, prepareChecker, stage1Archive } from "./build/checker-archive.mjs";
+import { archiveSources, CHECKER_CRATE, linuxArchive, shardsProblem } from "./build/liblith-cas.mjs";
+import { nativeBuildInputs, nativeIsCurrent, nativeStampProblem, stampNativeBuild } from "./build/native-stamp.mjs";
+import { NoPrevious, previousGeneration, RUNTIME_SOURCES, runtimeSources } from "./build/previous.mjs";
+import { publishBuilt, publishCopy, publishLink, publishText } from "./build/prefix-publish.mjs";
+
+const LITH = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const ENTRY = join(LITH, "packages/host-native/bin/lith.ts");
+// The native entry imports .ts specifiers, so the temporary project needs noEmit. `home` belongs to the compiler that builds it.
+function selfhostProject(home) {
+  const dir = mkdtempSync(join(tmpdir(), "lith-selfhost-"));
+  // the program's Intl locales are those of the package it is built as: the compiler's own, whose plural rules its macros use
+  const { lith } = JSON.parse(readFileSync(join(LITH, "packages/host-native/package.json"), "utf8"));
+  writeFileSync(join(dir, "package.json"), `${JSON.stringify({ name: "lith-selfhost-entry", type: "module", lith })}\n`);
+  const compilerOptions = { lib: ["esnext", "lith.web", "lith", "lith.ffi"], moduleDetection: "force", allowImportingTsExtensions: true, noEmit: true };
+  const cfg = { extends: join(home, "lib/lith/tsconfig/tsconfig.json"), compilerOptions, files: [ENTRY] };
+  writeFileSync(join(dir, "tsconfig.json"), `${JSON.stringify(cfg)}\n`);
+  return dir;
+}
+
+const command = process.argv[2];
+const archive = command === "archive" || command?.endsWith("-archive");
+const opts = options(process.argv.slice(command === "stage" ? 4 : 3),
+  ["jobs", ...(archive ? ["target"] : [])], ["release", "fresh", "gui",
+    ...(command === "lapis-archive" ? ["test-probes"] : [])]);
+if (opts.target !== undefined && (process.platform !== "linux" || !linuxGnu(opts.target)))
+  throw Error("expected --target x86_64-unknown-linux-gnu or aarch64-unknown-linux-gnu on Linux");
+const budget = nativeBuildThreads();
+// The stages in `gate` inherit its lease. A --jobs of their own may narrow it, never expand it.
+const stageJobs = Number(opts.jobs ?? budget);
+if (!Number.isSafeInteger(stageJobs) || stageJobs < 1) throw new Error("invalid build concurrency");
+const lease = admit({ threads: Math.min(stageJobs, budget) });
+const sha256 = (data) => createHash("sha256").update(data).digest("hex");
+
+function prefixDir(triple) {
+  return join(LITH, "out", "toolchain", triple);
+}
+
+const WIN = process.platform === "win32";
+const EXE = WIN ? ".exe" : "";
+
+function link(target, path) {
+  // LITH_HOME can already name this prefix. Never replace an installed
+  // archive (or tool) with a symlink to itself when reassembling it.
+  if (resolve(target) === resolve(path)) return;
+  // The frame pacing run and bootstrap dispose of their Cargo and cache trees: their products are copied, everything else linked. Both are
+  // published atomically, so assemblies running at once neither collide nor show a reader a missing entry.
+  const cargo = process.env.CARGO_TARGET_DIR;
+  if ((cargo && resolve(target).startsWith(resolve(LITH, cargo) + sep)) ||
+      resolve(target).startsWith(resolve(defaultCacheDir()) + sep)) {
+    publishCopy(target, path);
+    return;
+  }
+  publishLink(target, path);
+}
+
+/** Assembles the prefix; returns { prefix, triple } or exits 2 naming what is missing. */
+function assemblePrefix() {
+  const tools = locateTools(LITH, { ...process.env, LITH_LIBLITH_A: undefined, LITH_HOME: undefined }, { archive: false });
+  if (tools.missing.length > 0) {
+    console.error(`NOT RUN: missing ${tools.missing.join("; ")}`);
+    process.exit(2);
+  }
+  const rt = rustTriple(process.platform, process.arch);
+  const prefix = prefixDir(rt);
+  link(join(LITH, "share/lith/lith_format.py"), join(prefix, "share/lith/lith_format.py"));
+  link(join(LITH, "packages/std"), join(prefix, "lib/lith/std"));
+  link(join(LITH, "packages/tsconfig"), join(prefix, "lib/lith/tsconfig"));
+  // the compiler sources a MacroWorker program imports, and the toolchain's LLVM package (the prefix is self-contained)
+  link(join(LITH, "packages/compiler/src"), join(prefix, "lib/lith/compiler/src"));
+  link(join(LITH, "packages/compiler/package.json"), join(prefix, "lib/lith/compiler/package.json"));
+  link(join(LITH, "packages/llvm"), join(prefix, "lib/lith/llvm"));
+  // the Android firmware (crates/lapis-host/android: firmware.json + the .java sources it lists): `lith build --apk` reads the descriptor and compiles them (driver/packaging/apk.ts)
+  link(join(LITH, "crates/lapis-host/android"), join(prefix, "lib/lith/android/firmware"));
+  const dir = join(prefix, "lib/lith", rt);
+  if (existsSync(tools.liblith)) link(resolve(tools.liblith), join(dir, "liblith.a"));
+  for (const file of NAPI_TABLES)
+    publishCopy(join(LITH, "crates/lith-core/src/napi/exports", file), join(dir, "exports", file));
+  link(tools.libllvm, join(prefix, "lib", basename(tools.libllvm)));
+  const shim = remoteShim({ ...process.env, LITH_HOME: undefined, LITH_LIBLLVM: tools.libllvm }, defaultCacheDir());
+  link(shim, join(prefix, "lib", basename(shim)));
+  link(tools.clang, join(prefix, "bin/clang" + EXE));
+  if (process.platform === "linux") {
+    const orig = [tools.clang, realpathSync(tools.clang)].map(file => join(dirname(file), "../nix-support/orig-cc")).find(existsSync);
+    const unwrapped = join(prefix, "bin/clang-unwrapped");
+    if (orig) {
+      const cc = readFileSync(orig, "utf8").trim();
+      const compiler = statSync(cc).isDirectory() ? join(cc, "bin/clang") : cc;
+      if (!existsSync(compiler)) throw Error(`${orig}: missing unwrapped clang ${compiler}`);
+      link(compiler, unwrapped);
+    } else rmSync(unwrapped, { force: true });
+  }
+  // the Intl data generator (driver/project/prefix.ts prefixDatagen: bin/lith-intl-datagen + .id); without it builds of programs that use Intl fail (intlDataProviderFor)
+  const datagen = locateIntlDatagen({ lithRoot: LITH, cacheRoot: defaultCacheDir(), build: true });
+  if (datagen.exe === undefined) {
+    console.error(`NOT RUN: the prefix lacks lith-intl-datagen (${datagen.problem})`);
+    process.exit(2);
+  }
+  link(datagen.exe, join(prefix, "bin/lith-intl-datagen" + EXE));
+  publishText(join(prefix, `bin/lith-intl-datagen${EXE}.id`), datagen.id);
+  for (const lld of WIN ? ["lld-link.exe", "ld.lld.exe", "lld.exe"] : ["ld.lld", "ld64.lld"]) {
+    const found = [dirname(tools.clang), ...(process.env.PATH ?? "").split(delimiter)].find((d) => d && existsSync(join(d, lld)));
+    if (found !== undefined) link(join(found, lld), join(prefix, "bin", lld));
+  }
+  // Leave the installed release allocator intact when refreshing host tools.
+  const manifest = join(dir, "manifest.json");
+  if ((!archive || (opts.target && opts.target !== rt)) &&
+      !(process.platform === "linux" && existsSync(manifest) && JSON.parse(readFileSync(manifest, "utf8")).glibc))
+    installAllocator(dir, tools.clang);
+  return { prefix, triple: rt, libllvm: tools.libllvm, clang: tools.clang };
+}
+
+function installAllocator(dir, clang, flags) {
+  const source = join(LITH, "crates/lith-runtime/allocator/system.c");
+  const alloc = join(dir, "lithalloc.o");
+  const stampFile = `${alloc}.src-sha256`;
+  const want = sha256(readFileSync(source)) + (flags ? sha256(JSON.stringify([clang, ...flags])) : "");
+  if (!existsSync(alloc) || !existsSync(stampFile) || readFileSync(stampFile, "utf8") !== want) {
+    // Compiled under a private name and renamed in: a parallel assembly never sees the object missing or half written
+    publishBuilt(alloc, temp => compileAllocator(clang, source, temp, flags));
+    publishText(stampFile, want);
+  }
+}
+
+function timed(cmd, argv, opts = {}) {
+  const t0 = performance.now();
+  const r = spawnSync(cmd, argv, { encoding: "utf8", maxBuffer: 256 << 20, ...opts });
+  return { code: r.signal ? 128 : r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "", ms: performance.now() - t0, signal: r.signal };
+}
+
+/** Does the checker in a new compiler answer? One module it accepts and one with a type error. A compiler that fails is not installed. */
+function tryChecker(exe, env) {
+  const dir = mkdtempSync(join(tmpdir(), "lith-try-"));
+  try {
+    for (const [name, text, code] of [["good", "const n: number = [1, 2].length;\nconsole.log(n);\n", 0], ["bad", "const n: number = \"a\";\nconsole.log(n);\n", 1]]) {
+      writeFileSync(join(dir, name + ".ts"), text);
+      const r = timed(exe, ["check", name + ".ts", "--no-cache"], { cwd: dir, env });
+      if (r.code !== code || (code !== 0 && !r.stderr.includes("TS2322"))) throw Error(`the new compiler answers ${r.code} to ${name}.ts:\n${r.stdout}${r.stderr}`);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+/**
+ * Builds the compiler into `out` with the compiler `exe`, the toolchain `home` and the archive `lib`. `install` puts it in place. Each
+ * stage has to make its own bytes, so nothing comes from a cache; `cached` is for daily work on stage 1.
+ */
+function buildSelf({ exe, home, lib }, out, release, install, cached = false) {
+  // Its own name in a directory of its own: a signature on macOS holds the name of the file
+  mkdirSync(dirname(out), { recursive: true });
+  const made = mkdtempSync(join(dirname(out), ".new-")), tmp = join(made, basename(out)), project = selfhostProject(home);
+  const env = { ...process.env, LITH_LIBLITH_A: undefined, LITH_HOME: home, LITH_MAX_JOBS: String(lease.threads) };
+  try {
+    const r = timed(exe, ["build", ...(cached ? [] : ["--no-cache"]), ...(release ? ["--release"] : []),
+      "--project", join(project, "tsconfig.json"), "--lib", lib, "-o", tmp], { env, stdio: ["ignore", "inherit", "inherit"] });
+    if (r.code !== 0) {
+      console.error(`FAIL  build ${out} exit code ${r.code} (${Math.round(r.ms)} ms)`);
+      process.exitCode = 1;
+      return false;
+    }
+    // A stack trace reads the debug sections. The symbol table, a seventh of the file, only helps profilers: the development build has it.
+    if (release && process.platform === "linux") execFileSync("llvm-objcopy", ["--strip-all", "--wildcard", "--keep-section=.debug_*", tmp], { stdio: "inherit" });
+    tryChecker(tmp, { ...env, LITH_HOME: prefixDir(rustTriple(process.platform, process.arch)) });
+    if (install) install(tmp);
+    else renameSync(tmp, out);
+    // The notices of a release, and on macOS the lines for its stack traces. Those of the compiler before it go
+    for (const beside of [".licenses.txt", ".dSYM"]) {
+      rmSync(out + beside, { recursive: true, force: true });
+      if (existsSync(tmp + beside)) renameSync(tmp + beside, out + beside);
+    }
+    console.log(`built ${relative(LITH, out)} (${(statSync(out).size / 1048576).toFixed(1)} MB, ${Math.round(r.ms / 1000)} s) sha256 ${sha256(readFileSync(out))}`);
+    return true;
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(made, { recursive: true, force: true });
+  }
+}
+
+function requireFresh(prefix) {
+  const problem = nativeStampProblem(LITH, prefix);
+  if (problem) throw Error(problem);
+}
+
+const stagePath = (prefix, n) => n === 1 ? join(prefix, "bin/lith" + EXE) : join(prefix, `stage${n}`, "lith" + EXE);
+
+function stage(n) {
+  if (n !== 2 && n !== 3) {
+    console.error("stage <2|3>: stage 1 is bin/lith, made by build");
+    process.exit(2);
+  }
+  const { prefix } = assemblePrefix();
+  const exe = stagePath(prefix, n - 1), out = stagePath(prefix, n);
+  if (!existsSync(exe)) {
+    console.error(`NOT RUN: no stage ${n - 1} (${exe})`);
+    process.exit(2);
+  }
+  requireFresh(prefix);
+  if (!buildSelf({ exe, home: prefix, lib: checkerArchive(prefix) }, out, opts.release) || n === 2) return;
+  const same = readFileSync(exe).equals(readFileSync(out));
+  console.log(`${same ? "PASS" : "FAIL"}  stage 2 and stage 3 have the same bytes`);
+  if (!same) process.exitCode = 1;
+}
+
+/**
+ * The relocatable-prefix test: the assembled prefix copied with `cp -RL` to a temporary directory outside the
+ * checkout runs `lith --help` and `lith build hello.ts && ./hello` there with LITH_HOME unset (the prefix is found from the
+ * executable), and the program prints what Node prints.
+ */
+function relocatable() {
+  const { prefix } = assemblePrefix();
+  const binLith = join(prefix, "bin", "lith" + EXE);
+  if (!existsSync(binLith)) {
+    console.error(`NOT RUN: no native lith ${binLith} (run node tools/lith-native.mjs build first)`);
+    process.exit(2);
+  }
+  requireFresh(prefix);
+  const dir = mkdtempSync(join(tmpdir(), "lith-reloc-"));
+  try {
+    const copy = join(dir, "prefix");
+    if (WIN) {
+      cpSync(prefix, copy, { recursive: true, dereference: true });
+    } else {
+      const cp = spawnSync("cp", ["-RL", prefix, copy], { stdio: "inherit" });
+      if (cp.status !== 0) {
+        console.error("FAIL  cp -RL of the prefix failed");
+        process.exit(1);
+      }
+    }
+    const env = { ...process.env, LITH_CACHE_DIR: join(dir, "cache") };
+    delete env.LITH_HOME;
+    // the literal-class members (an object literal with a getter or a `this` method) capture a binding of the
+    // function around the literal: t6 hashes each capture's lexical coordinate by walking the owners outwards, and that walk
+    // ran off the module (`owners[-1]`) in the compiled compiler — a TypeError only the native lith raised (Lapis traces)
+    const src = 'const xs = [1, 2, 3].map((x) => x * 2);\n'
+      + 'function counter(start: number) {\n  let n = start;\n'
+      + '  return { step: 2, get value(): number { return n; }, bump(): number[] { return [1, 2].map((k) => (n += k * this.step)); } };\n}\n'
+      + 'const c = counter(1);\n'
+      + 'console.log("hello", xs.join(","), new Map([["k", xs.length]]).get("k"), c.bump().join(","), c.value);\n';
+    writeFileSync(join(dir, "hello.ts"), src);
+    const lith = join(copy, "bin", "lith" + EXE);
+    const help = timed(lith, ["--help"], { cwd: dir, env });
+    const build = timed(lith, ["build", "hello.ts", "-o", "hello" + EXE, "--jobs", "1"], { cwd: dir, env });
+    const run = build.code === 0 ? timed(join(dir, "hello" + EXE), [], { cwd: dir }) : undefined;
+    const node = timed(process.execPath, [join(dir, "hello.ts")], { cwd: dir });
+    // A project with a macro package builds its MacroWorker program from the copy's own compiler sources
+    mkdirSync(join(dir, "macro-pkg"), { recursive: true });
+    mkdirSync(join(dir, "app"), { recursive: true });
+    writeFileSync(join(dir, "macro-pkg/package.json"), JSON.stringify({ name: "macro-pkg", type: "module", lith: { macro: { entry: "./macro.ts", triggers: ["macro-pkg:api.ts#tag"] } } }));
+    writeFileSync(join(dir, "macro-pkg/api.ts"), "export function tag(x: number): number { return x; }\n");
+    writeFileSync(join(dir, "macro-pkg/macro.ts"), "export function macro(): void {}\n");
+    writeFileSync(join(dir, "app/package.json"), JSON.stringify({ name: "app", type: "module", dependencies: { "macro-pkg": "file:../macro-pkg" } }));
+    writeFileSync(join(dir, "app/main.ts"), src);
+    const macro = timed(lith, ["build", "main.ts", "-o", "main" + EXE, "--jobs", "1"], { cwd: join(dir, "app"), env });
+    const macroRun = macro.code === 0 ? timed(join(dir, "app", "main" + EXE), [], { cwd: dir }) : undefined;
+    const ok = help.code === 0 && build.code === 0 && run !== undefined && run.code === 0 && run.stdout === node.stdout
+      && macroRun !== undefined && macroRun.code === 0 && macroRun.stdout === node.stdout;
+    console.log(ok ? `PASS  the cp -RL prefix (${dir}) is outside the checkout: --help, build hello.ts (${Math.round(build.ms / 1000)} s) and a project with a macro package (${Math.round(macro.ms / 1000)} s) work, with output equal to Node's`
+      : `FAIL  cp -RL prefix: --help ${help.code}, build ${build.code} (${build.stderr.trim().split("\n").slice(-2).join(" | ")}), run ${run?.code}, output ${JSON.stringify(run?.stdout)} expected ${JSON.stringify(node.stdout)}; `
+        + `macro package build ${macro.code} (${macro.stderr.trim().split("\n").slice(-2).join(" | ")}), run ${macroRun?.code}, output ${JSON.stringify(macroRun?.stdout)}`);
+    process.exit(ok ? 0 : 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Runs the steps one after the other, each as a process of this tool, until one fails; prints a line for each. Returns its exit code. */
+function steps(list, env) {
+  const rows = [];
+  for (const args of list) {
+    const t0 = performance.now();
+    const r = spawnSync(process.execPath, ["--no-warnings", fileURLToPath(import.meta.url), ...args], { cwd: LITH, env, stdio: "inherit" });
+    rows.push({ args, code: r.status ?? 1, s: Math.round((performance.now() - t0) / 1000) });
+    if (r.status !== 0) break;
+  }
+  for (const r of rows) console.log(`${r.code === 0 ? "PASS" : r.code === 2 ? "NOT RUN" : "FAIL"}  bootstrap ${r.args.join(" ")}  ${r.s} s`);
+  for (const args of list.slice(rows.length)) console.log(`NOT RUN  bootstrap ${args.join(" ")}`);
+  return rows.at(-1).code;
+}
+
+/** The gate `bootstrap`. The stages share a new cache; what LITH_BOOTSTRAP names stays where it was unpacked. */
+function gate() {
+  const cache = mkdtempSync(join(tmpdir(), "lith-bootstrap-cache-"));
+  try {
+    process.exitCode = steps([["build", "--fresh"], ["stage", "2"], ["stage", "3"], ["relocatable"]], { ...process.env, LITH_CACHE_DIR: cache });
+  } finally {
+    rmSync(cache, { recursive: true, force: true });
+  }
+}
+
+async function installShards() {
+  const { produce } = await import("./build/liblith-cas.mjs");
+  const { inspectArchive } = await import("./build/inspect-archive.mjs");
+  const { prefix, triple: host, clang } = assemblePrefix();
+  const triple = opts.target ?? host;
+  const linux = opts.target && linuxArchive(triple, prefix);
+  // Prepare the shared schema before compiling on a clean checkout.
+  const { generateStyleFields } = await import("./lapis/gen-style-fields.mjs");
+  await generateStyleFields();
+  process.chdir(LITH);
+  const testProbes = command === "lapis-archive" && opts["test-probes"];
+  if (linux) installAllocator(join(prefix, "lib/lith", triple), linux.clang, linux.cflags);
+  produce(triple, prefix, "dev", {}, { testProbes, linux });
+  if (!linux) installAllocator(join(prefix, "lib/lith", triple), clang);
+  inspectArchive(LITH, prefix, triple);
+  return prefix;
+}
+
+async function previousOrExit(prefix) {
+  try {
+    return await previousGeneration(LITH, prefix);
+  } catch (error) {
+    if (!(error instanceof NoPrevious)) throw error;
+    console.error(`NOT RUN: ${error.message}`);
+    process.exit(2);
+  }
+}
+
+switch (command) {
+  case "prefix": {
+    console.log(assemblePrefix().prefix);
+    break;
+  }
+  case "archive":
+  case "inspect-archive":
+  case "lapis-archive":
+  case "db-archive": {
+    console.log(await installShards());
+    break;
+  }
+  case "build": {
+    // Two builds of one checkout remove each other's files. Held until this process ends.
+    mkdirSync(join(LITH, "out"), { recursive: true });
+    holdLock(join(LITH, "out/native-lith.lock"));
+    const { prefix } = assemblePrefix();
+    // The declarations of the runtime are not in a fresh checkout. They are no part of the stamp: the sources they are made from are.
+    await generate(["rt", "dts"]);
+    prepareChecker(); // what can fail for want of a network comes before what takes long
+    // Shards of another branch are as good as none: the compiler would be linked with them, and so would every program it builds
+    const shards = join(prefix, "lib/lith", basename(prefix));
+    let previous;
+    if (!existsSync(join(shards, "manifest.json")) || shardsProblem(shards, archiveSources(LITH))) {
+      previous = await previousOrExit(prefix);
+      await installShards();
+    }
+    if (!opts.fresh && nativeIsCurrent(LITH, prefix, opts.release)) {
+      console.log("native lith is current: " + join(prefix, "bin", "lith" + EXE));
+      break;
+    }
+    const before = nativeBuildInputs(LITH, prefix, opts.release);
+    previous ??= await previousOrExit(prefix);
+    // With these a copy of the prefix is the previous generation of another build
+    publishBuilt(join(prefix, RUNTIME_SOURCES), temp => writeFileSync(temp, runtimeSources(LITH, CHECKER_CRATE)));
+    buildSelf({ ...previous, lib: stage1Archive(previous.runtime) }, stagePath(prefix, 1), before.release, tmp => stampNativeBuild(LITH, prefix, before, tmp), !opts.release && !opts.fresh);
+    break;
+  }
+  case "stage":
+    stage(Number(process.argv[3]));
+    break;
+  case "relocatable":
+    relocatable();
+    break;
+  case "gate":
+    gate();
+    break;
+  default:
+    console.error("usage: node tools/lith-native.mjs prefix | archive [--target T] | inspect-archive [--gui] | lapis-archive [--test-probes] [--target T] | db-archive | build [--release] | stage <2|3> | relocatable | gate (see the file header)");
+    process.exit(2);
+}

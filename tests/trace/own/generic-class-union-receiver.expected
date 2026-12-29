@@ -1,0 +1,5 @@
+{"error":"a","message":"failed: a"} a #a failed: a
+{"error":"b","message":"failed: b","detail":{"reason":"r"}} b #b failed: b
+{"error":"c","message":"failed: c","detail":{}} c #c failed: c
+unknown
+{"reason":"why"}

@@ -1,0 +1,77 @@
+[package]
+name = "lith-io"
+description = "Async IO of liblith.a: the shared Tokio reactor (reactor / rt), fs (feature fs), child processes (feature process), http client and server (feature net), virtual file system (feature vfs)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "lith_io"
+
+[features]
+inspect = ["dep:lith-inspector"]
+rt = []
+default = ["rt", "fs", "net", "process", "vfs", "compress"]
+fs = ["tokio/fs", "tokio/io-util"]
+# Child processes (std::process, blocking; spawn* of lith:process)
+process = ["lith-core/process", "nix/poll"]
+# Virtual file system (lith_io::vfs, a subset of Node's node:vfs) and watch of lith:fs (notify: FSEvents / inotify)
+vfs = ["fs", "dep:notify"]
+# Compression (lith:compress): gzip / zlib / raw deflate (flate2's pure Rust backend miniz_oxide),
+# Brotli and Zstandard (brotli / zstd); CRC-32 (crc32fast) is not behind a feature, see below
+compress = ["dep:flate2", "dep:brotli", "dep:zstd", "dep:tar", "tokio-util/io-util"]
+net = ["nix/zerocopy", "dep:tokio-tungstenite", "dep:futures-util", "tokio/net", "tokio/io-util", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "dep:bytes", "dep:rustls", "dep:tokio-rustls", "dep:rustls-native-certs"]
+
+[dependencies]
+parking_lot = "0.12"
+lith-inspector = { path = "../lith-inspector", optional = true }
+lith-core = { path = "../lith-core", default-features = false, features = ["rt", "tokio"] }
+# System framework rows of the manifest section (src/lib.rs)
+lith-macros = { path = "../lith-macros" }
+tokio = { version = "1.54", default-features = false, features = ["rt", "rt-multi-thread", "time", "sync", "macros", "io-util"] }
+tokio-util = { version = "0.7", default-features = false }
+futures-core = { version = "0.3", default-features = false }
+futures-sink = { version = "0.3", default-features = false }
+hyper = { version = "1.12", features = ["client", "server", "http1"], optional = true }
+hyper-util = { version = "0.1", features = ["tokio"], optional = true }
+http-body-util = { version = "0.1", optional = true }
+bytes = { version = "1", optional = true }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"], optional = true }
+rustls-native-certs = { version = "0.8", optional = true }
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"], optional = true }
+brotli = { version = "8", optional = true }
+zstd = { version = "0.13", default-features = false, optional = true }
+tar = { version = "0.4", default-features = false, optional = true }
+tokio-tungstenite = { version = "0.28", optional = true }
+futures-util = { version = "0.3", features = ["sink"], optional = true }
+# CRC-32 (compress's crc32 and zip checks) and inflate (src/inflate.rs: Lapis PNG / WOFF, vfs zip) are not behind a feature:
+# the same versions as flate2 uses (Cargo.lock)
+crc32fast = "=1.5.6"
+miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
+# fs watch: directory change notification. Pinned to an exact version (released at least two weeks), upgraded in its own PR; only macOS FSEvents
+# (the default feature; kqueue needs a descriptor per file, unsuitable for watching a whole project directory during development); Linux uses inotify
+notify = { version = "=8.2.2", default-features = false, features = ["macos_fsevent"], optional = true }
+
+# POSIX errno / fs / signal (not on Windows: errno.rs names errors by Win32 / WinSock codes there)
+[target.'cfg(unix)'.dependencies]
+nix = { version = "=0.31.4", default-features = false, features = ["fs", "signal"] }
+
+# Copy onto itself: std exposes no volume serial and file index (notify already brings this version)
+[target.'cfg(windows)'.dependencies]
+same-file = "=1.0.6"
+
+[dev-dependencies]
+tempfile = { version = "=3.23.0", default-features = false }
+# Windows COFF linkers resolve extern lithrt_* references in pulled-in lith-core CGUs before /OPT:REF (unlike ELF --gc-sections / Mach-O -dead_strip).
+lith-core-test-program = { path = "../lith-core/tests/program" }
+lith-runtime = { path = "../lith-runtime" }
+# a_body_that_stalls_times_out freezes and advances the tokio clock instead of racing real time
+tokio = { version = "1.54", default-features = false, features = ["test-util"] }
+# errors_carry_node_messages holds a bound but never listening socket (connecting is refused, and no other test is given its port); socket2 is already in the lock
+socket2 = "0.6"
+
+[lints]
+workspace = true

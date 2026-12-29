@@ -1,0 +1,8 @@
+NetworkInformation#getInternetConnectionProfile
+NetworkInformation#onNetworkStatusChanged
+NetworkInformation#offNetworkStatusChanged
+ConnectionProfile#getNetworkConnectivityLevel
+ConnectionProfile#getConnectionCost
+ConnectionCost#getNetworkCostType
+ConnectionCost#getRoaming
+ConnectionCost#getOverDataLimit

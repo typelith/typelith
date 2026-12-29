@@ -1,0 +1,5 @@
+42 str
+7! right,valueOf
+text! toString,right
+default! string 19 right,default,string,number
+true

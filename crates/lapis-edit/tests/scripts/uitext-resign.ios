@@ -1,0 +1,7 @@
+# The system takes focus away (hide-keyboard button, phone call): recorded, and T1 decides whether to blur; views we close ourselves do not count.
+uitext.open editable
+expect uiEffects=[Open { sid: 16777217, kind: Editable }; Focus { sid: 16777217 }]
+uitext.resign
+expect resigned=[self]
+uitext.close
+expect resigned=[] canBecomeFirstResponder=false uiEffects=[Close { sid: 16777217, after_keyboard: false }]

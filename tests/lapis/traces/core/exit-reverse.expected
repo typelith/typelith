@@ -1,0 +1,7 @@
+ok still mounted while fading
+ok reversal preserves the instance and current opacity
+ok outgoing velocity is continuous
+ok reversed track is returning to shown
+ok revoked ticket cannot remove the restored panel
+ok no per-frame UI writes
+ok settled once after physical removal

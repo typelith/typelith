@@ -1,0 +1,15 @@
+ab,bc,cd,de,ef,
+4 0 -3
+num 2 num 0
+on off
+2 100
+n5 undef
+n5 null
+v7 null v2
+6 10
+esc-1 esc-undef
+esc-9
+base-1 base-undef
+derived-1 derived-undef
+y3 y16
+nan 0 true

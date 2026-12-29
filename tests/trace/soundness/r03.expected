@@ -1,0 +1,5 @@
+threw TypeError: s.toFixed is not a function
+threw TypeError: object null is not a function
+threw TypeError: object null is not a function
+true 2
+3

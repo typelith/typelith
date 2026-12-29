@@ -1,0 +1,19 @@
+gbk [fffd 20] fatal: TypeError The encoded data was not valid for encoding gbk
+gbk [fffd] fatal: TypeError The encoded data was not valid for encoding gbk
+gb18030 [ffff] fatal: ok ffff
+big5 [fffd] fatal: TypeError The encoded data was not valid for encoding big5
+shift_jis [fffd 20] fatal: TypeError The encoded data was not valid for encoding shift_jis
+euc-jp [fffd] fatal: TypeError The encoded data was not valid for encoding euc-jp
+euc-kr [fffd 20] fatal: TypeError The encoded data was not valid for encoding euc-kr
+windows-1252 [41 81 42] fatal: ok 41 81 42
+windows-1253 [fffd] fatal: TypeError The encoded data was not valid for encoding windows-1253
+utf-16le [fffd] fatal: TypeError The encoded data was not valid for encoding utf-16le
+utf-16le [fffd] fatal: TypeError The encoded data was not valid for encoding utf-16le
+utf-16be [fffd 41] fatal: TypeError The encoded data was not valid for encoding utf-16be
+iso-8859-7 [20ac 20af] fatal: ok 20ac 20af
+true false gbk
+first TypeError
+again 你
+""
+你
+flush TypeError The encoded data was not valid for encoding shift_jis

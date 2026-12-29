@@ -1,0 +1,75 @@
+a 5 1 2 undefined undefined 4.5 undefined
+a typeof number undefined undefined
+a tests true false true true true
+b 4 7 1 null null undefined
+b tests true false false object false true
+c 6 U N 0 N U 1
+c cmp true false true true true
+nans 7 nan nan nan nan N nan nan
+nan 0 number false false false true true
+nan 1 number false false false true true
+nan 2 number false false false true true
+nan 3 number false false false true true
+nan 4 object false true true false false
+nan 5 number false false false true true
+nan 6 number false false false true true
+typed 5 nan nan nan 1.5 1.5
+typed tests false false false number
+sum NaN 11 5102 4101
+nullish -1 0 -2 true
+alias 4 NaN undefined 3 undefined true NaN||3| true
+as number[] 3 10 30 40
+as number[] after 10,20,30,40 20 40
+as unknown[] 10 20 number 4
+as unknown[] after true 4 0 true
+generic undefined 2 3 4 1,2,,9 1 9
+generic strs x false 1.5
+m 6 3 U 1 N nan 2
+join 3,,1,,NaN,2 [3,,1,,NaN,2] 3,,1,,NaN,2 3,,1,,NaN,2
+json [3,null,1,null,null,2] {"m":[3,null,1,null,null,2]} [1,2,null,null,4.5] [7,1,null,null]
+indexOf 1 3 -1 2 -1 1 5
+includes true true true true false true true false true
+pop/shift 2 3 NaN undefined 2
+m2 2 1 N
+unshift 5 6
+m3 6 nan U 5 N 1 N
+splice removed 2 U 5
+splice rest 8 nan 8 U N 9 N 1 N
+slice 3 8 U N
+slice neg 2 1 N
+concat 12 nan 8 U N 9 N 1 N U 1 N 4
+concat nums 10 nan 8 U N 9 N 1 N 100 200
+reverse 8 N 1 N 9 N U 8 nan
+fill 6 1 U U 4 N N
+fill2 6 nan U 7 4 N N
+sort default 6 1 10 2 3 U U
+sort cmp 6 10 3 2 1 U U
+sort null 5 N N 1 2 3
+map 8 nan 16 U N 18 N 2 N
+map str number,number,undefined,object,number,object,number,object
+filter 7 nan 8 N 9 N 1 N
+filter2 3 8 9 1
+forEach 0:NaN 1:8 2:U 3:N 4:9 5:N 6:1 7:N 
+for-of NaN;8;U;N;9;N;1;N;
+spread 13 nan 8 U N 9 N 1 N U 7 1 N N
+destructure NaN 8 undefined 5 ,9,,1,
+some/every/find true false 9 2 undefined
+reduce 18
+in true true false 8
+at NaN null undefined
+keys/entries 0,1,2,3,4,5,6,7 0=NaN,1=8,2=undefined,3=null,4=9,5=null,6=1,7=null
+flat 10 8 true
+oob read undefined undefined undefined undefined true
+append 4 1,2,3,
+grow 6 undefined true 1,2,3,,, [1,2,3,null,null,null]
+shrink 1 1 undefined
+clear 1 1
+extremes true Infinity Infinity -Infinity 1e+308 5e-324 -1 4294967296 -2147483649 0.1 -Infinity undefined
+table 6 null 1.5 null undefined ,1.5,3,,6,7.5,,10.5,12,
+made 0,,2,,4,,6 0 undefined 6 undefined 12
+mixed site 6 3012 true 1004
+mixed write 50,2,3,70 0,60,2,,4,,6,NaN false number
+fallback 1,,s 3 sneaky true string
+longdiv 0176357142857|1,0|2|number|false|true 83325||1|undefined|true|true 0333333|1,0|2|number|false|true 1||1|undefined|true|true
+copy NaN,NaN,1.5,-2,,NaN 6 -1 true true 4 number undefined false true true [null,null,1.5,-2,null,null]
+copy of copy NaN,1.5,-2, 4 10 NaN,1.5,-2,,NaN,NaN,1.5,-2,,NaN true [null,1.5,-2,null]

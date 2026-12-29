@@ -1,0 +1,15 @@
+double 100 148.5 undefined undefined undefined
+double shrink 10 13.5 undefined undefined
+double push 11 -2.5 undefined 0,1.5,3,4.5,6,7.5,9,10.5,12,13.5,-2.5
+int 5 0,1,2,7,8 undefined undefined -1 false
+optional 4 ,1,2, undefined undefined
+optional grow 9 u12uuuuuuu
+ref shrink 5 undefined undefined
+ref grow 40 01234....................................
+ref push 41 99 undefined true
+str 14 u0,u1,s0,p,q,r,s1,s2,s3,s4,s5,s6,s7,s8 undefined
+copyWithin s5,s6,s7,s8,q,r,s1,s2,s3,s4,s5,s6,s7,s8
+splice 8 s5,s6,s3,s4,s5,s6,s7,s8 undefined undefined
+push/shift/pop 26 s6,s3,s4,s5 t18 undefined
+spread 52 s6 t18 undefined
+cycles 59688 20 5808

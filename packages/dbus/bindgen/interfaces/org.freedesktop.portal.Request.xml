@@ -1,0 +1,8 @@
+<!-- Written for Typelith: only the members its code uses. Names and types on the wire are those of the public documentation,
+     flatpak.github.io/xdg-desktop-portal. -->
+<node>
+  <interface name="org.freedesktop.portal.Request">
+    <method name="Close"/>
+    <signal name="Response"><arg name="outcome" type="u"/><arg name="values" type="a{sv}"/></signal>
+  </interface>
+</node>

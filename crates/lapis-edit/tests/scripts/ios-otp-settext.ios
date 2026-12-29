@@ -1,0 +1,5 @@
+# One-time code autofill (Flutter #176872): setText replaces the whole text; the same value a second time is not inserted again
+setText "123456"
+expect text="123456" sel=6 events=[beforeinput insertReplacementText "123456"; input insertReplacementText; selectionchange]
+setText "123456"
+expect text="123456" events=[]

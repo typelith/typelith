@@ -1,0 +1,1005 @@
+ok Async iterator instances should have the correct list of properties
+ok Async-iterating a push source
+ok Async-iterating a pull source
+ok Async-iterating a push source with undefined values
+ok Async-iterating a pull source manually
+ok Async-iterating an errored stream throws
+ok Async-iterating a closed stream never executes the loop body, but works fine
+ok Async-iterating an empty but not closed/errored stream never executes the loop body and stalls the async function
+ok Async-iterating a partially consumed stream
+ok Cancellation behavior when throwing inside loop body; preventCancel = false
+ok Cancellation behavior when throwing inside loop body; preventCancel = true
+ok Cancellation behavior when breaking inside loop body; preventCancel = false
+ok Cancellation behavior when breaking inside loop body; preventCancel = true
+ok Cancellation behavior when returning inside loop body; preventCancel = false
+ok Cancellation behavior when returning inside loop body; preventCancel = true
+ok Cancellation behavior when manually calling return(); preventCancel = false
+ok Cancellation behavior when manually calling return(); preventCancel = true
+ok next() rejects if the stream errors
+ok return() does not rejects if the stream has not errored yet
+ok return() rejects if the stream has errored
+ok next() that succeeds; next() that reports an error; next()
+ok next() that succeeds; next() that reports an error(); next() [no awaiting]
+ok next() that succeeds; next() that reports an error(); return()
+ok next() that succeeds; next() that reports an error(); return() [no awaiting]
+ok next() that succeeds; return()
+ok next() that succeeds; return() [no awaiting]
+ok return(); next()
+ok return(); next() [no awaiting]
+ok return(); next() with delayed cancel()
+ok return(); return()
+ok return(); return() [no awaiting]
+ok values() throws if there's already a lock
+ok Acquiring a reader after exhaustively async-iterating a stream
+ok Acquiring a reader after next() reported an error
+ok Acquiring a reader after partially async-iterating a stream
+ok Acquiring a reader and reading the remaining chunks after partially async-iterating a stream with preventCancel = true
+ok close() while next() is pending
+ok return() releases the lock
+ok getReader({mode: "byob"}) throws on non-bytes streams
+ok ReadableStream with byte source can be constructed with no errors
+ok getReader({mode}) must perform ToString()
+ok ReadableStream with byte source: Construct and expect start and pull being called
+ok ReadableStream with byte source: No automatic pull call if start doesn't finish
+ok ReadableStream with byte source: start() throws an exception
+ok ReadableStream with byte source: Construct with highWaterMark of 0
+ok ReadableStream with byte source: desiredSize when closed
+ok ReadableStream with byte source: desiredSize when errored
+ok ReadableStream with byte source: getReader(), then releaseLock()
+ok ReadableStream with byte source: Test that closing a stream does not release a reader automatically
+ok ReadableStream with byte source: Test that closing a stream does not release a BYOB reader automatically
+ok ReadableStream with byte source: Test that erroring a stream does not release a BYOB reader automatically
+ok ReadableStream with byte source: cannot use an already-released BYOB reader to unlock a stream again
+ok ReadableStream with byte source: releaseLock() on ReadableStreamDefaultReader must reject pending read()
+ok ReadableStream with byte source: releaseLock() on ReadableStreamBYOBReader must reject pending read()
+ok ReadableStream with byte source: Automatic pull() after start()
+ok ReadableStream with byte source: Automatic pull() after start() and read()
+ok ReadableStream with byte source: autoAllocateChunkSize
+ok ReadableStream with byte source: Mix of auto allocate and BYOB
+ok ReadableStream with byte source: enqueue(), getReader(), then read()
+ok ReadableStream with byte source: enqueue() with Uint16Array, getReader(), then read()
+ok ReadableStream with byte source: enqueue(), read(view) partially, then read()
+ok ReadableStream with byte source: getReader(), enqueue(), close(), then read()
+ok ReadableStream with byte source: enqueue(), close(), getReader(), then read()
+ok ReadableStream with byte source: Respond to pull() by enqueue()
+ok ReadableStream with byte source: Respond to pull() by enqueue() asynchronously
+ok ReadableStream with byte source: Respond to multiple pull() by separate respond()
+ok ReadableStream with byte source: read(view), then respond()
+ok ReadableStream with byte source: read(view), then respondWithNewView() with a transferred ArrayBuffer
+ok ReadableStream with byte source: read(view), then respond() with too big value
+  trace respond(3) into a 1 element Uint16Array: "rejected RangeError"
+ok ReadableStream with byte source: respond(3) to read(view) with 2 element Uint16Array (outcome compared against Node)
+ok ReadableStream with byte source: enqueue(), getReader(), then read(view) with a bigger view
+ok ReadableStream with byte source: enqueue(), getReader(), then read(view) with smaller views
+ok ReadableStream with byte source: enqueue() 3 byte, getReader(), then read(view) with 2-element Uint16Array
+ok ReadableStream with byte source: read(view) with Uint16Array on close()-d stream with 1 byte enqueue()-d must fail
+ok ReadableStream with byte source: A stream must be errored if close()-d before fulfilling read(view) with Uint16Array
+ok ReadableStream with byte source: Throw if close()-ed more than once / on enqueue() after close()
+ok ReadableStream with byte source: enqueue() rejects empty and non-view chunks
+ok ReadableStream with byte source: read(view) with Uint32Array, then fill it by multiple respond() calls
+ok ReadableStream with byte source: read(view) with Uint32Array, then fill it by multiple enqueue() calls
+ok ReadableStream with byte source: read() twice, then enqueue() twice
+ok ReadableStream with byte source: Multiple read(view), close() and respond()
+ok ReadableStream with byte source: Multiple read(view), big enqueue()
+ok ReadableStream with byte source: read(view) with passing undefined / empty object / view-like object / empty view must fail
+ok ReadableStream with byte source: read() / read(view) on an errored stream
+ok ReadableStream with byte source: read(), then error() / read(view), then error()
+ok ReadableStream with byte source: Throwing in pull function must error the stream
+ok ReadableStream with byte source: Throwing in pull in response to read(view) function must error the stream
+ok calling respond() twice on the same byobRequest should throw
+ok calling respondWithNewView() twice on the same byobRequest should throw
+  trace respond() after cancel: "TypeError"
+  trace pending read after cancel: [true,"undefined"]
+ok calling respond() should throw when canceled
+ok pull() resolving should not resolve read()
+ok ReadableStream with byte source: enqueue() discards auto-allocated BYOB request
+ok ReadableStream with byte source: autoAllocateChunkSize cannot be 0
+ok ReadableStreamBYOBReader constructor validation
+ok ReadableStream constructor should not accept a strategy with a size defined if type is bytes
+ok ReadableStream with byte source: respondWithNewView() with a smaller view
+ok ReadableStream with byte source: respondWithNewView() with a zero-length view (in the closed state)
+ok ReadableStream with byte source: releaseLock() with pending read(view), read(view) on second reader, respond()
+ok ReadableStream with byte source: releaseLock() with pending read(view), read(view) on second reader, enqueue()
+ok ReadableStream with byte source: autoAllocateChunkSize, releaseLock() with pending read(), read(view) on second reader, enqueue()
+ok ReadableStreamBYOBReader read(view) with an invalid min option must fail
+ok ReadableStream with byte source: read(view, {min}) waits for min bytes
+ok ReadableStream with byte source: read(view, {min}) with a Uint16Array counts elements
+ok ReadableStream with byte source: read(view, {min}) is fulfilled with fewer bytes on close()
+ok ReadableStream with byte source: read(view, {min}) fills from the queue up to view length
+ok ReadableStream with byte source: read(view, {min}) across multiple queued chunks
+  trace order: ["t1","read","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: read() of an already enqueued chunk
+  trace order: ["enqueued","t1","read","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: read() then enqueue()
+  trace order: ["t1","closed","read","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: read() then close()
+  trace order: ["t1","closed rejected error1","read rejected error1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: read() then error()
+  trace order: ["source cancel","t1","closed","t2","cancel","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: cancel() of an open stream
+  trace order: ["source cancel","t1","t2","t3","t4","cancel","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: cancel() with an async source cancel
+  trace order: ["released","t1","read rejected TypeError","closed rejected TypeError","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: releaseLock() with a pending read
+  trace order: ["t1","pull0","t2","read0","pull1","t3","read1","pull2","t4","read2","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: pull() promise gating: the second pull waits for the first
+  trace order: ["t1","t2","t3","read0","t4","read1","t5","read2","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: ReadableStream.from() of an array
+  trace order: ["source cancel","t1","t2","t3","t4","a.cancel","b.cancel","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: tee(): cancel both branches
+  trace order: ["t1","t2","t3","t4","next0","t5","t6","t7","next1","t8","t9","t10","next2","t11","t12","t13","t14","macro"]
+ok ordering: async iterator next() x3 over two chunks
+  trace order: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: async iterator return() while a next() is pending
+  trace order: ["t1","sink write","ready","t2","sink close","t3","write","t4","close","closed","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: write(), close(): promise order
+  trace order: ["t1","sink write","t2","sink write","t3","write0","t4","write1","ready","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: write() with an async sink
+  trace order: ["t1","t2","t3","write","ready","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: write() with HWM 1: ready follows the write
+  trace order: ["t1","sink abort","ready rejected error1","t2","t3","abort","closed rejected error1","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: abort() of an idle stream
+  trace order: ["t1","sink abort","t2","t3","abort","close rejected error1","closed rejected error1","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: close() then abort()
+  trace order: ["t1","t2","t3","write rejected error1","ready rejected error1","closed rejected error1","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: sink write rejects
+  trace order: ["t1","t2","write0 rejected error1","write1 rejected error1","closed rejected error1","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: controller.error() while a write is queued
+  trace order: ["t1","t2","t3","t4","t5","read","t6","t7","write","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: transform: write then read
+  trace order: ["t1","t2","t3","flush","t4","t5","reader.closed","read","t6","close","writer.closed","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: transform: close then read
+  trace order: ["t1","t2","t3","flush","t4","t5","t6","t7","read","t8","close","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: transform: async flush
+  trace order: ["t1","t2","t3","t4","transform0","t5","read0","t6","transform1","t7","write0","read1","t8","transform2","t9","write1","t10","t11","write2","t12","t13","t14","macro"]
+ok ordering: transform: backpressure with HWM 1
+  trace order: ["t1","write1","t2","write2","t3","t4","sink close","t5","t6","t7","pipeTo","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: pipeTo of two chunks
+  trace order: ["t1","sink abort","t2","t3","t4","pipeTo rejected error1","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: pipeTo with an erroring source
+  trace order: ["t1","t2","t3","source cancel","t4","t5","t6","pipeTo rejected error1","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: pipeTo with a failing sink
+  trace order: ["t1","t2","t3","t4","t5","read0","t6","t7","read1","t8","t9","t10","t11","read2","t12","t13","t14","macro"]
+ok ordering: pipeThrough an uppercasing transform
+  trace order: ["t1","sink abort","source cancel","t2","t3","t4","t5","t6","t7","pipeTo rejected error1","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: pipeTo with a pre-aborted signal
+  trace order: ["t1","write1","t2","t3","sink abort","source cancel","t4","t5","t6","t7","t8","t9","pipeTo rejected error1","t10","t11","t12","t13","t14","macro"]
+ok ordering: pipeTo aborted by a signal after one chunk
+  trace order: ["t1","read","read2","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: byob read of queued bytes
+  trace order: ["responded","t1","read","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: byob read then respond()
+  trace order: ["t1","t2","t3","a.read","b.read","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: byte stream tee
+  trace order: ["t1","write1","t2","t3","t4","pipeTo","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: pipeTo: source closes with preventClose
+  trace order: ["t1","enqueued","t2","write1","t3","t4","sink close","t5","t6","t7","pipeTo","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: pipeTo: asynchronous source (chunk arrives after the pipe started)
+  trace order: ["t1","write0","t2","write1","t3","write2","t4","write3","t5","t6","sink close","t7","t8","t9","pipeTo","t10","t11","t12","t13","t14","macro"]
+ok ordering: pipeTo: slow sink exerts backpressure
+  trace order: ["t1","write0","t2","write1","t3","write2","t4","write3","t5","t6","sink close","t7","t8","t9","pipeTo","t10","t11","t12","t13","t14","macro"]
+ok ordering: pipeTo: sink with HWM 3 takes a batch
+  trace order: ["t1","write2","t2","sink close","t3","t4","t5","pipeTo","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: pipeTo: byte source
+  trace order: ["source cancel","t1","t2","t3","close","pipeTo rejected TypeError","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: pipeTo: closed destination
+  trace order: ["t1","t2","source cancel","t3","t4","t5","pipeTo rejected error1","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: pipeTo: errored destination
+  trace order: ["t1","write1","t2","t3","t4","t5","t6","sink abort","t7","t8","t9","pipeTo rejected error1","t10","t11","t12","t13","t14","macro"]
+ok ordering: pipeTo: source errors after a chunk
+  trace order: ["t1","t2","t3","t4","pipeTo rejected error1","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: pipeTo: preventAbort and preventCancel on a sink error
+  trace order: ["t1","t2","t3","t4","t5","read0","t6","t7","read1","t8","t9","read2","t10","t11","t12","t13","closed","read3","t14","macro"]
+ok ordering: pipeThrough: through an identity TransformStream with 3 chunks
+  trace order: ["t1","t2","a.closed rejected error1","a.read rejected error1","b.closed rejected error1","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: tee(): source errors
+  trace order: ["t1","t2","t3","a.read","b.read","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: tee(): chunk forwarded to both branches
+  trace order: ["t1","t2","t3","t4","chunk1","t5","chunk2","t6","end","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: async iterator: for-await over two chunks
+  trace order: ["t1","t2","t3","t4","chunk1","source cancel","t5","t6","t7","after","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: async iterator: break cancels
+  trace order: ["t1","t2","t3","t4","read0","t5","t6","read1","t7","closed","read2","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: ReadableStream.from(): async generator
+  trace order: ["iterator return","t1","read","t2","t3","cancel","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: ReadableStream.from(): cancel returns the iterator
+  trace order: ["t1","sink write0","t2","sink write1","t3","w0","sink write2","t4","w1","sink close","t5","w2","t6","close","closed","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: write() x3 with HWM 3 then close()
+  trace order: ["t1","sink write","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","sink abort","write","abort","closed rejected error1","macro"]
+ok ordering: abort() with a write in flight
+  trace order: ["t1","ready rejected TypeError","closed rejected TypeError","t2","t3","write","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: releaseLock() of a writer with pending operations
+  trace order: ["t1","ready","t2","t3","t4","t5","close rejected error1","closed rejected error1","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: sink close() rejects
+  trace order: ["t1","ready","t2","t3","t4","write rejected error1","closed rejected error1","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: sink start() rejects
+  trace order: ["t1","t2","t3","flush","t4","read0","t5","closed","read1","t6","close","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: transform: flush enqueues then closes
+  trace order: ["t1","t2","t3","t4","t5","t6","reader.closed rejected error1","read rejected error1","t7","write rejected error1","writer.closed rejected error1","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: transform: transform() throws
+  trace order: ["t1","t2","t3","t4","t5","transformed0","t6","read0","t7","t8","w0","transformed1","t9","read1","t10","t11","w1","t12","t13","t14","macro"]
+ok ordering: transform: async transform with queued writes
+  trace order: ["transformer cancel","t1","t2","t3","cancel","t4","write rejected error1","closed rejected error1","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: transform: readable cancel
+  trace order: ["t1","t2","t3","transformer cancel","t4","t5","reader.closed rejected error1","t6","t7","abort","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: transform: writable abort
+  trace order: ["t1","t2","t3","t4","t5","read","t6","t7","write","writer.closed rejected TypeError","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: transform: terminate
+  trace order: ["t1","t2","t3","t4","t5","t6","read0","t7","t8","t9","t10","t11","read1","t12","t13","t14","macro"]
+ok ordering: TextEncoderStream / TextDecoderStream round trip
+  trace order: ["t1","read","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: byob: read() then enqueue()
+  trace order: ["t1","read","closed","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: byob: close() with a pending read
+  trace order: ["source cancel","t1","read","t2","cancel","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: byob: cancel() with a pending read
+  trace order: ["t1","read0","read1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering: byte stream: default reader read() twice then enqueue
+  trace writable fresh / write: ["t1","sink write9","t2","t3","write","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable fresh then write
+  trace writable fresh / close: ["t1","sink close","t2","t3","close","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable fresh then close
+  trace writable fresh / abort: ["t1","sink abort error2","t2","t3","abort","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable fresh then abort
+  trace writable fresh / ready: ["t1","ready","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable fresh then ready
+  trace writable fresh / closed: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable fresh then closed
+  trace writable fresh / releaseLock: ["t1","ready","closed rejected TypeError","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable fresh then releaseLock
+  trace writable in-flight write / write: ["t1","sink write1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","sink write9","write","macro"]
+ok ordering matrix: writable in-flight write then write
+  trace writable in-flight write / close: ["t1","sink write1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","sink close","close","macro"]
+ok ordering matrix: writable in-flight write then close
+  trace writable in-flight write / abort: ["t1","sink abort error2","t2","t3","abort","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable in-flight write then abort
+  trace writable in-flight write / ready: ["t1","sink write1","ready","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable in-flight write then ready
+  trace writable in-flight write / closed: ["t1","sink write1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable in-flight write then closed
+  trace writable in-flight write / releaseLock: ["t1","sink write1","ready","closed rejected TypeError","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable in-flight write then releaseLock
+  trace writable queued writes / write: ["t1","sink write1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","sink write2","sink write9","write","macro"]
+ok ordering matrix: writable queued writes then write
+  trace writable queued writes / close: ["t1","sink write1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","sink write2","sink close","close","macro"]
+ok ordering matrix: writable queued writes then close
+  trace writable queued writes / abort: ["t1","sink abort error2","t2","t3","abort","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable queued writes then abort
+  trace writable queued writes / ready: ["t1","sink write1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","sink write2","ready","macro"]
+ok ordering matrix: writable queued writes then ready
+  trace writable queued writes / closed: ["t1","sink write1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","sink write2","macro"]
+ok ordering matrix: writable queued writes then closed
+  trace writable queued writes / releaseLock: ["t1","sink write1","ready rejected TypeError","closed rejected TypeError","t2","t3","t4","t5","t6","sink write2","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable queued writes then releaseLock
+  trace writable close in flight / write: ["t1","sink close","write rejected TypeError","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable close in flight then write
+  trace writable close in flight / close: ["t1","sink close","close rejected TypeError","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable close in flight then close
+  trace writable close in flight / abort: ["t1","sink abort error2","t2","t3","abort","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable close in flight then abort
+  trace writable close in flight / ready: ["t1","sink close","ready","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable close in flight then ready
+  trace writable close in flight / closed: ["t1","sink close","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","closed","macro"]
+ok ordering matrix: writable close in flight then closed
+  trace writable close in flight / releaseLock: ["t1","sink close","ready","closed rejected TypeError","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable close in flight then releaseLock
+  trace writable closed / write: ["t1","sink close","t2","t3","t4","t5","write rejected TypeError","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable closed then write
+  trace writable closed / close: ["t1","sink close","t2","t3","t4","t5","close rejected TypeError","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable closed then close
+  trace writable closed / abort: ["t1","sink close","t2","t3","t4","t5","abort","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable closed then abort
+  trace writable closed / ready: ["t1","sink close","t2","t3","t4","t5","ready","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable closed then ready
+  trace writable closed / closed: ["t1","sink close","t2","t3","t4","t5","closed","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable closed then closed
+  trace writable closed / releaseLock: ["t1","sink close","t2","t3","t4","t5","closed","ready","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable closed then releaseLock
+  trace writable errored / write: ["t1","t2","t3","t4","write rejected error1","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable errored then write
+  trace writable errored / close: ["t1","t2","t3","t4","close rejected TypeError","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable errored then close
+  trace writable errored / abort: ["t1","t2","t3","t4","abort","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable errored then abort
+  trace writable errored / ready: ["t1","t2","t3","t4","ready rejected error1","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable errored then ready
+  trace writable errored / closed: ["t1","t2","t3","t4","closed rejected error1","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable errored then closed
+  trace writable errored / releaseLock: ["t1","t2","t3","t4","closed rejected error1","ready rejected error1","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable errored then releaseLock
+  trace writable aborted / write: ["t1","sink abort error1","t2","t3","t4","t5","write rejected error1","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable aborted then write
+  trace writable aborted / close: ["t1","sink abort error1","t2","t3","t4","t5","close rejected TypeError","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable aborted then close
+  trace writable aborted / abort: ["t1","sink abort error1","t2","t3","t4","t5","abort","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable aborted then abort
+  trace writable aborted / ready: ["t1","sink abort error1","t2","t3","t4","t5","ready rejected error1","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable aborted then ready
+  trace writable aborted / closed: ["t1","sink abort error1","t2","t3","t4","t5","closed rejected error1","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable aborted then closed
+  trace writable aborted / releaseLock: ["t1","sink abort error1","t2","t3","t4","t5","closed rejected error1","ready rejected error1","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable aborted then releaseLock
+  trace writable erroring / write: ["t1","write rejected error1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable erroring then write
+  trace writable erroring / close: ["t1","t2","close rejected error1","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable erroring then close
+  trace writable erroring / abort: ["t1","t2","abort rejected error1","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable erroring then abort
+  trace writable erroring / ready: ["t1","ready rejected error1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable erroring then ready
+  trace writable erroring / closed: ["t1","t2","closed rejected error1","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable erroring then closed
+  trace writable erroring / releaseLock: ["t1","ready rejected error1","closed rejected TypeError","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: writable erroring then releaseLock
+  trace readable empty / read: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable empty then read
+  trace readable empty / read x2: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable empty then read x2
+  trace readable empty / cancel: ["source cancel","t1","t2","cancel","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable empty then cancel
+  trace readable empty / releaseLock: ["t1","closed rejected TypeError","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable empty then releaseLock
+  trace readable empty / closed: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable empty then closed
+  trace readable empty / tee: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable empty then tee
+  trace readable empty / values: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable empty then values
+  trace readable empty / pipeTo: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable empty then pipeTo
+  trace readable one chunk / read: ["t1","read","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable one chunk then read
+  trace readable one chunk / read x2: ["t1","read0","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable one chunk then read x2
+  trace readable one chunk / cancel: ["source cancel","t1","t2","cancel","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable one chunk then cancel
+  trace readable one chunk / releaseLock: ["t1","closed rejected TypeError","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable one chunk then releaseLock
+  trace readable one chunk / closed: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable one chunk then closed
+  trace readable one chunk / tee: ["t1","t2","t3","a.read","b.read","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable one chunk then tee
+  trace readable one chunk / values: ["t1","t2","t3","t4","next","source cancel","t5","t6","t7","t8","return","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable one chunk then values
+  trace readable one chunk / pipeTo: ["t1","sink write1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable one chunk then pipeTo
+  trace readable closed / read: ["t1","read","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed then read
+  trace readable closed / read x2: ["t1","read0","read1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed then read x2
+  trace readable closed / cancel: ["t1","cancel","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed then cancel
+  trace readable closed / releaseLock: ["t1","closed","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed then releaseLock
+  trace readable closed / closed: ["t1","closed","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed then closed
+  trace readable closed / values: ["t1","t2","t3","t4","next","t5","t6","t7","return","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed then values
+  trace readable closed / pipeTo: ["t1","sink close","t2","t3","t4","pipeTo","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed then pipeTo
+  trace readable closed with chunk / read: ["t1","read","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed with chunk then read
+  trace readable closed with chunk / read x2: ["t1","read0","read1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed with chunk then read x2
+  trace readable closed with chunk / cancel: ["source cancel","t1","t2","cancel","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed with chunk then cancel
+  trace readable closed with chunk / releaseLock: ["t1","closed rejected TypeError","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed with chunk then releaseLock
+  trace readable closed with chunk / closed: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed with chunk then closed
+  trace readable closed with chunk / tee: ["t1","t2","t3","a.read","b.read","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed with chunk then tee
+  trace readable closed with chunk / values: ["t1","t2","t3","t4","next","t5","t6","t7","return","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed with chunk then values
+  trace readable closed with chunk / pipeTo: ["t1","sink write1","t2","t3","sink close","t4","t5","t6","pipeTo","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable closed with chunk then pipeTo
+  trace readable errored / read: ["t1","read rejected error1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable errored then read
+  trace readable errored / read x2: ["t1","read0 rejected error1","read1 rejected error1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable errored then read x2
+  trace readable errored / cancel: ["t1","cancel rejected error1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable errored then cancel
+  trace readable errored / releaseLock: ["t1","closed rejected error1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable errored then releaseLock
+  trace readable errored / closed: ["t1","closed rejected error1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable errored then closed
+  trace readable errored / tee: ["t1","t2","a.read rejected error1","b.read rejected error1","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable errored then tee
+  trace readable errored / values: ["t1","t2","t3","t4","next rejected error1","t5","t6","t7","return","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable errored then values
+  trace readable errored / pipeTo: ["t1","sink abort","t2","t3","t4","pipeTo rejected error1","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable errored then pipeTo
+  trace readable cancelled / read: ["source cancel","t1","t2","t3","read","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable cancelled then read
+  trace readable cancelled / read x2: ["source cancel","t1","t2","t3","read0","read1","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable cancelled then read x2
+  trace readable cancelled / cancel: ["source cancel","t1","t2","t3","cancel","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable cancelled then cancel
+  trace readable cancelled / releaseLock: ["source cancel","t1","t2","t3","closed","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable cancelled then releaseLock
+  trace readable cancelled / closed: ["source cancel","t1","t2","t3","closed","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable cancelled then closed
+  trace readable cancelled / values: ["source cancel","t1","t2","t3","t4","t5","t6","next","t7","t8","t9","return","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable cancelled then values
+  trace readable cancelled / pipeTo: ["source cancel","t1","t2","t3","sink close","t4","t5","t6","pipeTo","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable cancelled then pipeTo
+  trace readable pull rejects / read: ["t1","t2","t3","read rejected error1","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable pull rejects then read
+  trace readable pull rejects / read x2: ["t1","t2","t3","read0 rejected error1","read1 rejected error1","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable pull rejects then read x2
+  trace readable pull rejects / cancel: ["source cancel","t1","t2","cancel","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable pull rejects then cancel
+  trace readable pull rejects / releaseLock: ["t1","closed rejected TypeError","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable pull rejects then releaseLock
+  trace readable pull rejects / closed: ["t1","t2","t3","closed rejected error1","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable pull rejects then closed
+  trace readable pull rejects / tee: ["t1","t2","t3","t4","a.read rejected error1","b.read rejected error1","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable pull rejects then tee
+  trace readable pull rejects / values: ["t1","t2","t3","t4","next rejected error1","t5","t6","t7","return","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable pull rejects then values
+  trace readable pull rejects / pipeTo: ["t1","t2","t3","t4","sink abort","t5","t6","t7","pipeTo rejected error1","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: readable pull rejects then pipeTo
+  trace transform fresh / write: ["t1","t2","t3","t4","t5","t6","t7","write","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform fresh then write
+  trace transform fresh / read: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform fresh then read
+  trace transform fresh / close: ["t1","t2","t3","flush","t4","t5","t6","close","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform fresh then close
+  trace transform fresh / abort: ["t1","t2","t3","transformer cancel","t4","t5","t6","t7","abort","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform fresh then abort
+  trace transform fresh / cancel: ["transformer cancel","t1","t2","t3","cancel","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform fresh then cancel
+  trace transform fresh / writer.closed: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform fresh then writer.closed
+  trace transform fresh / reader.closed: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform fresh then reader.closed
+  trace transform closed writable / write: ["t1","t2","t3","flush","t4","t5","t6","t7","write rejected TypeError","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform closed writable then write
+  trace transform closed writable / read: ["t1","t2","t3","flush","t4","t5","t6","t7","read","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform closed writable then read
+  trace transform closed writable / close: ["t1","t2","t3","flush","t4","t5","t6","t7","close rejected TypeError","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform closed writable then close
+  trace transform closed writable / abort: ["t1","t2","t3","flush","t4","t5","t6","t7","abort","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform closed writable then abort
+  trace transform closed writable / cancel: ["t1","t2","t3","flush","t4","t5","t6","t7","cancel","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform closed writable then cancel
+  trace transform closed writable / writer.closed: ["t1","t2","t3","flush","t4","t5","t6","t7","writer.closed","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform closed writable then writer.closed
+  trace transform closed writable / reader.closed: ["t1","t2","t3","flush","t4","t5","t6","t7","reader.closed","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform closed writable then reader.closed
+  trace transform readable cancelled / write: ["transformer cancel","t1","t2","t3","t4","write rejected error2","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform readable cancelled then write
+  trace transform readable cancelled / read: ["transformer cancel","t1","t2","t3","t4","read","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform readable cancelled then read
+  trace transform readable cancelled / close: ["transformer cancel","t1","t2","t3","t4","close rejected TypeError","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform readable cancelled then close
+  trace transform readable cancelled / abort: ["transformer cancel","t1","t2","t3","t4","abort","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform readable cancelled then abort
+  trace transform readable cancelled / cancel: ["transformer cancel","t1","t2","t3","t4","cancel","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform readable cancelled then cancel
+  trace transform readable cancelled / writer.closed: ["transformer cancel","t1","t2","t3","t4","writer.closed rejected error2","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform readable cancelled then writer.closed
+  trace transform readable cancelled / reader.closed: ["transformer cancel","t1","t2","t3","t4","reader.closed","t5","t6","t7","t8","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform readable cancelled then reader.closed
+  trace transform writable aborted / write: ["t1","t2","t3","transformer cancel","t4","t5","t6","t7","t8","write rejected error2","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform writable aborted then write
+  trace transform writable aborted / read: ["t1","t2","t3","transformer cancel","t4","t5","t6","t7","t8","read rejected error2","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform writable aborted then read
+  trace transform writable aborted / close: ["t1","t2","t3","transformer cancel","t4","t5","t6","t7","t8","close rejected TypeError","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform writable aborted then close
+  trace transform writable aborted / abort: ["t1","t2","t3","transformer cancel","t4","t5","t6","t7","t8","abort","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform writable aborted then abort
+  trace transform writable aborted / cancel: ["t1","t2","t3","transformer cancel","t4","t5","t6","t7","t8","cancel rejected error2","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform writable aborted then cancel
+  trace transform writable aborted / writer.closed: ["t1","t2","t3","transformer cancel","t4","t5","t6","t7","t8","writer.closed rejected error2","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform writable aborted then writer.closed
+  trace transform writable aborted / reader.closed: ["t1","t2","t3","transformer cancel","t4","t5","t6","t7","t8","reader.closed rejected error2","t9","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform writable aborted then reader.closed
+  trace transform errored by transform / write: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","write rejected error1","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform errored by transform then write
+  trace transform errored by transform / read: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","read rejected error1","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform errored by transform then read
+  trace transform errored by transform / close: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","close rejected TypeError","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform errored by transform then close
+  trace transform errored by transform / abort: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","abort","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform errored by transform then abort
+  trace transform errored by transform / cancel: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","cancel rejected error1","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform errored by transform then cancel
+  trace transform errored by transform / writer.closed: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","writer.closed rejected error1","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform errored by transform then writer.closed
+  trace transform errored by transform / reader.closed: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","reader.closed rejected error1","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform errored by transform then reader.closed
+  trace transform terminated / write: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","write rejected TypeError","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform terminated then write
+  trace transform terminated / read: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","read","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform terminated then read
+  trace transform terminated / close: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","close rejected TypeError","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform terminated then close
+  trace transform terminated / abort: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","abort","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform terminated then abort
+  trace transform terminated / cancel: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","cancel","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform terminated then cancel
+  trace transform terminated / writer.closed: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","writer.closed rejected TypeError","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform terminated then writer.closed
+  trace transform terminated / reader.closed: ["t1","t2","t3","t4","t5","t6","t7","t8","t9","reader.closed","t10","t11","t12","t13","t14","macro"]
+ok ordering matrix: transform terminated then reader.closed
+ok Piping must lock both the ReadableStream and WritableStream, and unlock them when finished
+ok pipeTo must fail if the ReadableStream or WritableStream is locked, and not lock the other
+ok Piping from a ReadableStream from which lots of chunks are synchronously readable
+ok Piping from a ReadableStream for which a chunk becomes asynchronously readable after the pipeTo
+ok pipeTo() promise should resolve if undefined is passed
+ok pipeTo() should reject if an option getter grabs a writer
+  trace option getter order: ["preventAbort","preventCancel","preventClose","signal"]
+ok pipeTo reads its options in a fixed order
+  trace result: "fulfilled"
+  trace source events: ""
+  trace sink events: "write a close"
+ok pipeTo forward propagation: source close, preventClose=false, preventAbort=false
+  trace result: "fulfilled"
+  trace source events: ""
+  trace sink events: "write a close"
+ok pipeTo forward propagation: source close, preventClose=false, preventAbort=true
+  trace result: "rejected error1"
+  trace source events: ""
+  trace sink events: "abort error1"
+ok pipeTo forward propagation: source error, preventClose=false, preventAbort=false
+  trace result: "rejected error1"
+  trace source events: ""
+  trace sink events: ""
+ok pipeTo forward propagation: source error, preventClose=false, preventAbort=true
+  trace result: "pending"
+  trace source events: "pull pull"
+  trace sink events: "write a"
+ok pipeTo forward propagation: source open, preventClose=false, preventAbort=false
+  trace result: "pending"
+  trace source events: "pull pull"
+  trace sink events: "write a"
+ok pipeTo forward propagation: source open, preventClose=false, preventAbort=true
+  trace result: "fulfilled"
+  trace source events: ""
+  trace sink events: "write a"
+ok pipeTo forward propagation: source close, preventClose=true, preventAbort=false
+  trace result: "fulfilled"
+  trace source events: ""
+  trace sink events: "write a"
+ok pipeTo forward propagation: source close, preventClose=true, preventAbort=true
+  trace result: "rejected error1"
+  trace source events: ""
+  trace sink events: "abort error1"
+ok pipeTo forward propagation: source error, preventClose=true, preventAbort=false
+  trace result: "rejected error1"
+  trace source events: ""
+  trace sink events: ""
+ok pipeTo forward propagation: source error, preventClose=true, preventAbort=true
+  trace result: "pending"
+  trace source events: "pull pull"
+  trace sink events: "write a"
+ok pipeTo forward propagation: source open, preventClose=true, preventAbort=false
+  trace result: "pending"
+  trace source events: "pull pull"
+  trace sink events: "write a"
+ok pipeTo forward propagation: source open, preventClose=true, preventAbort=true
+  trace result: "rejected error2"
+  trace source events: "cancel error2"
+  trace sink events: "write a"
+ok pipeTo backward propagation: sink error-on-write, preventCancel=false
+  trace result: "rejected TypeError"
+  trace source events: "cancel TypeError"
+  trace sink events: "close"
+ok pipeTo backward propagation: sink closed-before, preventCancel=false
+  trace result: "rejected error2"
+  trace source events: "cancel error2"
+  trace sink events: ""
+ok pipeTo backward propagation: sink errored-before, preventCancel=false
+  trace result: "rejected TypeError"
+  trace source events: "cancel TypeError"
+  trace sink events: "close"
+ok pipeTo backward propagation: sink closing, preventCancel=false
+  trace result: "rejected error2"
+  trace source events: ""
+  trace sink events: "write a"
+ok pipeTo backward propagation: sink error-on-write, preventCancel=true
+  trace result: "rejected TypeError"
+  trace source events: ""
+  trace sink events: "close"
+ok pipeTo backward propagation: sink closed-before, preventCancel=true
+  trace result: "rejected error2"
+  trace source events: ""
+  trace sink events: ""
+ok pipeTo backward propagation: sink errored-before, preventCancel=true
+  trace result: "rejected TypeError"
+  trace source events: ""
+  trace sink events: "close"
+ok pipeTo backward propagation: sink closing, preventCancel=true
+  trace result: "rejected error2"
+  trace source events: ""
+  trace sink events: ""
+ok pipeTo multiple propagation: closed source into erroring sink, prevent*=false
+  trace result: "rejected error2"
+  trace source events: ""
+  trace sink events: ""
+ok pipeTo multiple propagation: closed source into erroring sink, prevent*=true
+  trace result: "rejected error2"
+  trace source events: ""
+  trace sink events: ""
+ok pipeTo multiple propagation: closed source into errored sink, prevent*=false
+  trace result: "rejected error2"
+  trace source events: ""
+  trace sink events: ""
+ok pipeTo multiple propagation: closed source into errored sink, prevent*=true
+  trace result: "fulfilled"
+  trace source events: ""
+  trace sink events: "close"
+ok pipeTo multiple propagation: closed source into closing sink, prevent*=false
+  trace result: "fulfilled"
+  trace source events: ""
+  trace sink events: "close"
+ok pipeTo multiple propagation: closed source into closing sink, prevent*=true
+  trace result: "fulfilled"
+  trace source events: ""
+  trace sink events: "close"
+ok pipeTo multiple propagation: closed source into closed sink, prevent*=false
+  trace result: "fulfilled"
+  trace source events: ""
+  trace sink events: "close"
+ok pipeTo multiple propagation: closed source into closed sink, prevent*=true
+  trace result: "rejected error1"
+  trace source events: ""
+  trace sink events: ""
+ok pipeTo multiple propagation: errored source into erroring sink, prevent*=false
+  trace result: "rejected error1"
+  trace source events: ""
+  trace sink events: ""
+ok pipeTo multiple propagation: errored source into erroring sink, prevent*=true
+  trace result: "rejected error1"
+  trace source events: ""
+  trace sink events: ""
+ok pipeTo multiple propagation: errored source into errored sink, prevent*=false
+  trace result: "rejected error1"
+  trace source events: ""
+  trace sink events: ""
+ok pipeTo multiple propagation: errored source into errored sink, prevent*=true
+  trace result: "rejected error1"
+  trace source events: ""
+  trace sink events: "close"
+ok pipeTo multiple propagation: errored source into closing sink, prevent*=false
+  trace result: "rejected error1"
+  trace source events: ""
+  trace sink events: "close"
+ok pipeTo multiple propagation: errored source into closing sink, prevent*=true
+  trace result: "rejected error1"
+  trace source events: ""
+  trace sink events: "close"
+ok pipeTo multiple propagation: errored source into closed sink, prevent*=false
+  trace result: "rejected error1"
+  trace source events: ""
+  trace sink events: "close"
+ok pipeTo multiple propagation: errored source into closed sink, prevent*=true
+ok an aborted signal should cause the writable stream to reject with an AbortError
+ok (reason: 'null') all the error objects should be the same object
+ok (reason: 'undefined') all the error objects should be the same object
+ok (reason: 'error1: error1') all the error objects should be the same object
+ok abort with preventCancel=true preventAbort=false
+ok abort with preventCancel=false preventAbort=true
+ok abort with preventCancel=true preventAbort=true
+  trace sink events: "write a abort null"
+ok (reason: 'null') abort during a write: sink events
+  trace sink events: "write a abort AbortError"
+ok (reason: 'undefined') abort during a write: sink events
+  trace sink events: "write a abort error1"
+ok (reason: 'error1: error1') abort during a write: sink events
+  trace source events: "pull cancel error1"
+  trace sink events: "abort error1"
+ok abort while waiting on a pending read
+ok an abort after pipeTo has finished does nothing
+  trace order of cancel and abort: ["abort","cancel"]
+ok abort signal: order of source cancel and sink abort
+ok Piping from a non-empty ReadableStream into a WritableStream that does not desire chunks
+  trace after first flush: "write a"
+  trace after first ack: "write a write b"
+  trace final: "write a write b write c close"
+ok Piping to a WritableStream that does not consume the writes fast enough exerts backpressure on the ReadableStream
+  trace pulls: [1,2]
+  trace sink: "write 1"
+ok pipeTo pulls while the sink desires chunks
+ok pipeThrough with a TransformStream
+ok pipeThrough returns the readable of the pair
+  trace pipeThrough threw: "none"
+  trace pipeThrough threw: "TypeError"
+ok pipeThrough argument validation
+ok pipeThrough with preventClose leaves the writable open
+ok pipeThrough propagates a source error to the readable
+ok Errors must be propagated backward: becomes errored during piping due to write, but async; fulfilled
+ok Errors must be propagated backward: becomes errored during piping due to write, but async; rejected
+ok Errors must be propagated backward: becomes errored during piping due to write, but async; preventCancel
+ok Errors must be propagated backward: becomes errored after piping; fulfilled
+ok Errors must be propagated backward: becomes errored after piping; dest never desires chunks; fulfilled
+ok Errors must be propagated backward: becomes errored after piping; rejected
+ok Errors must be propagated backward: becomes errored after piping; dest never desires chunks; rejected
+ok Errors must be propagated backward: becomes errored after piping; preventCancel
+ok Errors must be propagated backward: becomes errored after piping; dest never desires chunks; preventCancel
+ok Errors must be propagated backward: becomes errored after piping due to last write; source is closed; preventCancel=false
+ok Errors must be propagated backward: becomes errored after piping due to last write; source is closed; preventCancel=true
+ok Errors must be propagated backward: becomes errored before piping via abort; preventCancel omitted; fulfilled cancel promise
+ok Errors must be propagated backward: becomes errored before piping via abort; preventCancel omitted; rejected cancel promise
+ok Errors must be propagated backward: becomes errored before piping via abort; preventCancel = true
+ok Errors must be propagated backward: erroring via the controller errors once pending write completes
+ok ReadableStream can be constructed with no errors
+ok ReadableStream can't be constructed with garbage
+ok ReadableStream can't be constructed with an invalid type
+ok ReadableStream constructor should throw for non-function start arguments
+ok ReadableStream constructor will not tolerate initial garbage as cancel argument
+ok ReadableStream constructor will not tolerate initial garbage as pull argument
+ok ReadableStream start should be called with the proper thisArg
+ok default ReadableStream getReader() should only accept mode:undefined
+ok ReadableStream start should be able to return a promise
+ok ReadableStream start should be able to return a promise and reject it
+ok ReadableStream start returning a thenable should use the then method present when start returns
+ok ReadableStream should be able to enqueue different objects.
+ok ReadableStream: if pull rejects, it should error the stream
+ok ReadableStream: should only call pull once upon starting the stream
+ok ReadableStream: should call pull when trying to read from a started, empty stream
+ok ReadableStream: should only call pull once on a non-empty stream read from before start fulfills
+ok ReadableStream: should only call pull once on a non-empty stream read from after start fulfills
+ok ReadableStream: should not call pull after start if the stream is now closed
+ok ReadableStream: pull is called repeatedly until highWaterMark is satisfied
+ok ReadableStreamDefaultController: desiredSize and enqueue/close guards
+ok ReadableStream: errored controller has null desiredSize and refuses enqueue/close
+ok ReadableStream: getReader, releaseLock and a released reader
+ok ReadableStreamDefaultReader: releaseLock rejects pending read requests
+ok ReadableStreamDefaultReader: closed rejects with TypeError after releaseLock on an open stream
+ok ReadableStreamDefaultReader: closed stays rejected after releaseLock on a closed stream
+ok ReadableStreamDefaultReader: closed is replaced with a TypeError rejection after releaseLock on an errored stream
+ok ReadableStreamDefaultReader: closed settles after the final read
+ok ReadableStreamDefaultReader: cancel() ordering relative to closed
+ok ReadableStream cancellation: cancel(reason) should pass through the given reason to the underlying source
+ok ReadableStream cancellation: cancel() on a locked stream should fail and not call the underlying source cancel
+ok ReadableStream cancellation: should fulfill promise when cancel callback went fine
+ok ReadableStream cancellation: should reject promise when cancel callback raises an exception
+ok ReadableStream cancellation: if the underlying source's cancel method returns a promise, the promise returned by cancel() should fulfill when that one does
+ok ReadableStream cancellation: if the underlying source's cancel method returns a promise, the promise returned by cancel() should reject when that one does
+ok ReadableStream cancellation: cancel() twice only calls the underlying source once and leaves the stream closed
+ok ReadableStream cancellation: cancel() on an errored stream rejects with its error
+ok ReadableStream cancellation: cancel() on a closed stream fulfills
+ok ReadableStreamDefaultReader: cancel() after an already-satisfied read still resolves in order
+ok Readable stream: throwing strategy.size getter
+ok Readable stream: invalid strategy.highWaterMark
+ok Readable stream: invalid strategy.size
+ok Readable stream: strategy.size throwing errors the stream
+ok Readable stream: invalid strategy.size return value
+ok Readable stream: a bad size return value errors the stream with a RangeError
+ok CountQueuingStrategy: construction requires an init dictionary
+ok CountQueuingStrategy: highWaterMark is required
+  trace hwm NaN: NaN
+  trace hwm -1: -1
+  trace hwm Infinity: Infinity
+  trace hwm -Infinity: -Infinity
+  trace hwm 0: 0
+  trace hwm 1: 1
+  trace hwm 0.5: 0.5
+ok CountQueuingStrategy: highWaterMark is converted, not validated, by the strategy
+ok CountQueuingStrategy: has highWaterMark and a size function
+ok CountQueuingStrategy: size function is shared between instances
+ok ByteLengthQueuingStrategy: construction requires an init dictionary
+ok ByteLengthQueuingStrategy: highWaterMark is required
+  trace hwm NaN: NaN
+  trace hwm -1: -1
+  trace hwm Infinity: Infinity
+  trace hwm -Infinity: -Infinity
+  trace hwm 0: 0
+  trace hwm 1: 1
+  trace hwm 0.5: 0.5
+ok ByteLengthQueuingStrategy: highWaterMark is converted, not validated, by the strategy
+ok ByteLengthQueuingStrategy: has highWaterMark and a size function
+ok ByteLengthQueuingStrategy: size function is shared between instances
+ok CountQueuingStrategy size always returns 1
+ok ByteLengthQueuingStrategy size returns byteLength
+ok ByteLengthQueuingStrategy size reads byteLength of any object
+ok Can construct a readable stream with a valid CountQueuingStrategy
+ok desiredSize initial value for CountQueuingStrategy with HWM 0 and after enqueue/read
+ok desiredSize for CountQueuingStrategy HWM 4 across enqueue, read and close
+ok CountQueuingStrategy HWM 3 drives the number of pull() calls
+  trace desiredSize after ready: 1
+ok WritableStream with CountQueuingStrategy HWM 2: desiredSize while writes are queued
+ok WritableStream with ByteLengthQueuingStrategy HWM 16: desiredSize in bytes
+ok ReadableStream with ByteLengthQueuingStrategy HWM 8: desiredSize in bytes
+ok A custom size() function is honoured by ReadableStream
+ok ReadableStream teeing: rs.tee() returns an array of two ReadableStreams
+ok ReadableStream teeing: should be able to read one branch to the end without affecting the other
+ok ReadableStream teeing: values should be equal across each branch
+ok ReadableStream teeing: errors in the source should propagate to both branches
+ok ReadableStream teeing: canceling branch1 should not impact branch2
+ok ReadableStream teeing: canceling branch2 should not impact branch1
+ok ReadableStream teeing: canceling both branches calls the source cancel once with the composite reason
+ok ReadableStream teeing: composite cancel reason is ordered by branch
+ok ReadableStream teeing: canceling one branch alone leaves the source alone and the promise pending
+ok ReadableStream teeing: erroring a teed stream should error both branches
+ok ReadableStream teeing: closing the original should immediately close the branches
+ok ReadableStream teeing: erroring the original should immediately error the branches
+ok ReadableStream teeing: canceling branch1 should finish when branch2 reads until end of stream
+ok ReadableStream teeing: canceling branch1 should finish when original stream errors
+ok ReadableStream teeing: canceling both branches in sequence with delay
+ok ReadableStream teeing: failing to cancel when canceling both branches in sequence with delay
+ok ReadableStreamTee should not pull more chunks than can fit in the branch queue
+ok ReadableStreamTee should only pull enough to fill the emptiest queue
+ok ReadableStreamTee should not pull when original is already errored
+ok ReadableStreamTee stops pulling when original stream errors while branch 1 is reading
+ok ReadableStreamTee stops pulling when original stream errors while branch 2 is reading
+ok ReadableStreamTee stops pulling when original stream errors while both branches are reading
+ok ReadableStream teeing: enqueue() and close() while both branches are pulling
+ok TransformStream can be constructed with a transform function / no arguments
+ok TransformStream constructor should throw for a non-function transform
+ok TransformStream constructor should throw for non-function members
+ok TransformStream instances must have writable and readable properties of the right types
+ok TransformStream writable and readable lock independently
+ok TransformStream: by default, closing the writable closes the readable (after drain)
+ok TransformStream transform() is called per write and enqueues
+ok TransformStream: transform() may enqueue several chunks per write
+ok TransformStream: asynchronous transform()
+ok TransformStreamDefaultController.desiredSize tracks the readable queue
+ok TransformStream: transform() waits for start()
+ok TransformStream flush is called immediately when the writable is closed, if no writes are queued
+ok TransformStream flush is called after all queued writes finish, once the writable is closed
+ok TransformStream flush gets a chance to enqueue more into the readable
+ok TransformStream flush gets a chance to enqueue more into the readable, and can then async close
+ok error() during flush should cause writer.close() to reject
+  trace flush called: false
+ok closing the writable side should call transformer.flush() and a parallel readable.cancel() should not hang
+ok TransformStream: flush runs after the last transform and its output follows it
+ok backpressure allows no transforms with a default identity transform and no reader
+ok backpressure only allows one transform() with a identity transform with a readable HWM of 1 and no reader
+ok transform() should keep being called as long as there is no backpressure
+ok writes should resolve as soon as transform completes
+ok calling pull() before the first write() with backpressure should work
+ok transform() should be able to read the chunk it just enqueued
+ok blocking transform() should cause backpressure
+ok writer.closed should reject with the reason after readable is canceled during start
+ok writer.closed should reject with the reason after readable is canceled with backpressure
+  trace write after readable cancel: "fulfilled"
+  trace closed after readable cancel: "rejected"
+ok writes after the readable side is canceled: outcome is compared against Node
+ok cancelling the readable should cause a pending write to settle with the reason
+ok cancelling the readable side of a TransformStream should abort an empty pipe
+ok cancelling the readable side of a TransformStream should abort a full pipe
+ok TransformStream errors thrown in transform put the writable and readable in an errored state
+ok TransformStream errors thrown in flush put the writable and readable in an errored state
+ok errored TransformStream should not enqueue new chunks
+ok TransformStream transformer.start() rejected promise should error the stream
+ok when controller.error is followed by a rejection, the error reason should come from controller.error
+ok TransformStream constructor should throw when start does
+ok when strategy.size throws inside start(), the constructor should throw the same error
+ok cancelling the readable side should error the writable
+ok it should be possible to error the readable between close requested and complete
+  trace readable closed after terminate + throw: "fulfilled"
+ok an exception from transform() with terminate requested: the outcome is compared against Node
+ok controller.error() should do nothing the second time it is called
+  trace write after cancel then controller.error: "rejected"
+ok controller.error() should close writable immediately after readable.cancel()
+ok controller.error() should do nothing after readable.cancel() resolves
+ok controller.error() should do nothing after writable.abort() has completed
+ok controller.error() should do nothing after a transformer method has thrown an exception
+ok the readable should be errored with the reason passed to the writable abort() method
+ok a write() that was waiting for backpressure should reject if the writable is aborted
+ok controller.terminate() should error pipeTo()
+ok controller.terminate() closes the readable and errors the writable
+ok controller.terminate() should prevent remaining chunks from being processed
+ok controller.enqueue() should throw after controller.terminate()
+ok controller.error() after controller.terminate() with queued chunk should error the readable
+ok controller.error() after controller.terminate() without queued chunk should do nothing
+ok controller.terminate() inside flush() should not prevent writer.close() from succeeding
+ok desiredSize on a released writer
+ok desiredSize initial value
+ok desiredSize on a writer for a closed stream
+ok desiredSize on a writer for an errored stream
+ok ws.getWriter() on a closing WritableStream
+ok ws.getWriter() on a closed WritableStream
+ok ws.getWriter() on an aborted WritableStream
+ok ws.getWriter() on an errored WritableStream
+ok closed and ready on a released writer
+ok WritableStream should call underlying sink methods as methods
+ok WritableStream's strategy.size should not be called as a method
+ok redundant releaseLock() is no-op
+ok ready promise should fire before closed on releaseLock
+ok the locked getter should return true if the stream has a writer
+ok WritableStream constructor validation
+ok underlying sink's write should not be called until start finishes
+ok underlying sink's close should not be called until start finishes
+ok underlying sink's write or close should not be called if start throws or rejects
+ok controller.error() during start should cause writes to fail
+ok controller.error() during async start should cause existing writes to fail
+  trace settle order: ["write","close","closed"]
+ok when start() rejects, writer promises should reject
+ok WritableStream should complete asynchronous writes before close resolves
+ok WritableStream should complete synchronous writes before close resolves
+ok WritableStream should transition to waiting until write is acknowledged
+ok when write returns a rejected promise, queued writes and close should be cleared
+ok when sink's write throws an error, the stream should become errored and the promise should reject
+ok writer.write(), ready and closed reject with the error passed to controller.error() made before sink.write
+ok a large queue of writes should be processed completely
+ok WritableStreamDefaultWriter should work when manually constructed
+ok returning a thenable from write() should work
+ok failing DefaultWriter constructor should not release an existing writer
+ok write() on a stream with HWM 0 should not cause the ready Promise to resolve
+ok writing to a released writer should reject the returned promise
+ok when sink calls error asynchronously while sink close is in-flight, the stream should not become errored
+ok when the sink throws during close, close() and closed reject
+ok releaseLock on a stream with a pending write and close leaves close pending
+ok when close is called on a WritableStream in writable state, ready should return a fulfilled promise
+ok when close is called on a WritableStream in waiting state, ready promise should be fulfilled
+ok returning a thenable from close() should work
+ok releaseLock() should not change the result of sync close()
+ok releaseLock() should not change the result of async close()
+ok the promise returned by async abort during close should resolve
+ok promises must fulfill/reject in the expected order on closure
+  trace settle order: ["write","abort","close","closed"]
+ok promises must fulfill/reject in the expected order on aborted closure
+ok write() and close() on a closed stream should reject
+ok close() on a stream with a pending close should reject
+ok close() on a locked or errored stream should reject
+ok ws.close() on a writable stream should work once and then reject
+ok close() should not reject until no sink methods are in flight
+ok Aborting a WritableStream should cause the writer's fulfilled ready promise to reset to a rejected one
+ok abort() on a released writer rejects
+ok Aborting a WritableStream immediately prevents future writes
+ok Aborting a WritableStream prevents further writes after any that are in progress
+ok WritableStream if sink's abort throws, the promise returned by writer.abort() rejects
+ok WritableStream if sink's abort throws, the promise returned by multiple writer.abort()s is the same and rejects
+ok WritableStream if sink's abort throws, the promise returned by ws.abort() rejects
+ok Aborting a WritableStream passes through the given reason
+ok Aborting a WritableStream puts it in an errored state with the error passed to abort()
+ok Aborting a WritableStream causes any outstanding write() promises to be rejected with the reason supplied
+  trace sink events: ["abort",error1(error1)]
+ok Closing but then immediately aborting a WritableStream causes the stream to error
+ok Closing a WritableStream and aborting it while it closes causes the stream to ignore the abort attempt
+ok Aborting a WritableStream after it is closed is a no-op
+ok ws.abort() calls the sink abort with the reason; close is not called
+ok returning a thenable from abort() should work
+  trace events before the write settles: []
+ok .closed should not resolve before fulfilled write()
+  trace events before the write settles: []
+ok .closed should not resolve before rejected write(); write() error should not overwrite abort() error
+ok writes should be satisfied in order when aborting
+ok an abort() that happens during a close() in flight is ignored and stays pending behind the sink
+ok underlying abort() should not be called until underlying write() completes
+ok underlying abort() should not be called if underlying close() has started
+ok an abort() that happens during a write() should trigger the underlying abort() even with a close() queued
+ok if a writer is created for a stream with a pending abort, its ready should be rejected with the abort error
+  trace settle order: ["abort","close rejected"]
+ok writer close() promise should settle before abort() promise
+ok writer.ready should reject on abort without waiting for underlying write
+ok writer.ready should reject on controller error without waiting for underlying write
+  trace write: "rejected error2"
+  trace abort: "fulfilled"
+  trace closed: "rejected error1"
+ok writer.abort() while there is an in-flight write, and then finish the write with rejection
+ok writer.abort(), controller.error() while there is an in-flight write, and then finish the write
+ok controller.error(), writer.abort() while there is an in-flight write, and then finish the write
+ok releaseLock() while aborting should reject the original closed promise
+ok sink abort() should not be called until sink start() is done
+ok if start attempts to error the controller after abort() has been called, then it should lose
+ok stream abort() promise should still resolve if sink start() rejects
+ok writer abort() during sink start() should replace the writer.ready promise synchronously
+  trace write: "rejected error1"
+  trace close: "rejected error1"
+ok promises returned from other writer methods should be rejected when writer abort() happens during sink start()
+ok abort() should succeed despite rejection from write
+ok a rejecting sink.write() should not prevent sink.abort() from being called
+ok when calling abort() twice on the same stream, both should give the same promise that fulfills with undefined
+ok when calling abort() twice on the same stream, but sequentially, the second one fulfills with undefined
+  trace abort() on an errored stream: "rejected error1"
+ok calling abort() on an errored stream should fulfill with undefined
+  trace abort(): "rejected error1"
+ok sink abort() should not be called if stream was erroring due to controller.error() before abort() was called
+ok sink abort() should not be called if stream was erroring due to bad strategy before abort() was called
+ok abort with no arguments should set the stored error to undefined
+ok abort with a string argument should set the stored error to that argument
+ok abort on a locked stream should reject
+ok WritableStreamDefaultController.signal: the abort signal is signalled synchronously - abort
+ok the abort signal is signalled synchronously - write
+ok the abort signal is not signalled on error
+ok the abort signal is not signalled on write failure
+ok WritableStream with ByteLengthQueuingStrategy tracks desiredSize in bytes
+  trace events: ["write a","wrote"]
+  trace ready1: "pending"
+ok HWM 0 write: ready and write settlement order
+wpt-streams: 636 ok, 0 not ok

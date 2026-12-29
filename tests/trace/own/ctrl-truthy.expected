@@ -1,0 +1,14 @@
+0 falsy true
+-0 falsy true
+1 truthy false
+-1 truthy false
+NaN falsy true
+0.5 truthy false
+Infinity truthy false
+"" falsy
+"0" truthy
+"false" truthy
+" " truthy
+"a" truthy
+0
+false true false true false

@@ -1,0 +1,8 @@
+prefixUnaryPlusPlus: 3
+prefixUnaryMinusMinus: -1
+prefixUnaryExclamation: 1
+prefixUnaryMinusToLiteralWithBinaryExpr: -1
+prefixUnaryMinusToLiteralWithVarStmt: -1
+prefixUnaryMinusToVarWithBinaryExpr: -1
+prefixUnaryMinusToVarWithVarStmt: -1
+prefixUnaryPlus: 1

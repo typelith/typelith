@@ -1,0 +1,20 @@
+nan 00000000
+-0 01010101 01010101
+2^53 00111100 11000011 01010101
+frac 11000011 00111100 11000011 11000011 00111100
+inf 00111100 11000011 11000011 00111100
+huge 00111100 11000011
+div -3 -1 1 -3
+shift 0 -3 8 -1
+far 0 -1 0 -1 0
+pow 1 -8 1 -1 0
+unary -1 0 0 5
+0/0 true Division by zero @typelith-workspace:tests/trace/own/bigint-compare-edges.ts#$arrow0:26
+1**-1 true Exponent must be positive @typelith-workspace:tests/trace/own/bigint-compare-edges.ts#$arrow1:27
+1<<far true Maximum BigInt size exceeded @typelith-workspace:tests/trace/own/bigint-compare-edges.ts#$arrow2:28
+1>>-far true Maximum BigInt size exceeded @typelith-workspace:tests/trace/own/bigint-compare-edges.ts#$arrow3:29
+2**far true Maximum BigInt size exceeded @typelith-workspace:tests/trace/own/bigint-compare-edges.ts#$arrow4:30
+eq true false true true 0 true
+keys hit 1
+switch hit
+update 310 310 310 bigint f true 310310

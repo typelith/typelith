@@ -1,0 +1,15 @@
+transfer C2->C1 80 failed: InsufficientFunds: insufficient funds in C2: need 30.00
+transfer C1->C2 100 failed: InsufficientFunds: insufficient funds in C1: need 50.00
+transfer C1->X9 1 failed: Error: no account X9
+transfer C2->S1 10 failed: Frozen: account S1 is frozen
+C1 (ann): -65.00 [6 tx]
+S1 (ann): 309.09 [4 tx]
+C2 (bob): 300.00 [4 tx]
+total 544.09, failures 4
+deposit 500 500
+transfer-out 300 200
+transfer-out 250 -50
+fee 5 -55
+fee 5 -60
+fee 5 -65
+true deposit must be positive

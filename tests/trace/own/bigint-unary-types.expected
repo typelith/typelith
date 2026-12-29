@@ -1,0 +1,16 @@
+neg union bigint -1
+not union bigint -3
+neg param string -5
+not param string -7
+neg nested param string -4
+neg big string -1180591620717411303424
+number union string -1,-3,0
+number param string -7.5,-8,7.5
+negative zero boolean true
+mixed string -1,-2
+mixed param number string -1.5
+mixed param bigint string -9
+mixed param not string -4,-5
+string union string 1,16
+number or string string -1,-2
+boolean number -1

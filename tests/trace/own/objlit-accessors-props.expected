@@ -1,0 +1,11 @@
+btn|sw-1|switch|undefined|true|r1|data-user=u data-state=off
+btn active|sw-1|switch|Toggle|false|r1|data-user=u data-state=on user click,own click
+true user click,own click,key keydown
+class,id,role,aria-label,disabled,ref,htmlAttributes,onClick,onKeyDown
+{"class":"btn active","id":"sw-1","role":"switch","aria-label":"Toggle","disabled":false,"ref":{"current":"r1"},"htmlAttributes":[["data-user",null],["data-state",null]]}
+btn active changed sw-1 switch Toggle false 2
+-
+count 3
+7:a
+7:b
+false true true

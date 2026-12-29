@@ -1,0 +1,38 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui setClass 16777219 "flex gap-2"
+ui createElement 16777220 Text
+ui createElement 16777221 Marker
+ui insert 16777220 16777221 0
+ui createText 16777222 "clicks"
+ui insert 16777220 16777222 16777221
+ui createText 16777223 ": "
+ui insert 16777220 16777223 0
+ui createElement 16777224 Marker
+ui insert 16777220 16777224 0
+ui createText 16777225 "0"
+ui insert 16777220 16777225 16777224
+ui createText 16777226 " ("
+ui insert 16777220 16777226 0
+ui createElement 16777227 Marker
+ui insert 16777220 16777227 0
+ui createText 16777228 "0"
+ui insert 16777220 16777228 16777227
+ui createText 16777229 ")"
+ui insert 16777220 16777229 0
+ui insert 16777219 16777220 0
+ui createElement 16777230 View
+ui setAttribute 16777230 role "button"
+ui on 16777230 Click
+ui createText 16777231 "+"
+ui insert 16777230 16777231 0
+ui insert 16777219 16777230 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+ui dispatch 16777230 Click
+ui setText 16777225 "1"
+ui setText 16777228 "2"
+ui dispatch 16777230 Click
+ui setText 16777225 "2"
+ui setText 16777228 "4"

@@ -1,0 +1,81 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui createElement 16777220 Text
+ui createText 16777221 "n "
+ui insert 16777220 16777221 0
+ui createElement 16777222 Marker
+ui insert 16777220 16777222 0
+ui createText 16777223 "1"
+ui insert 16777220 16777223 16777222
+ui createText 16777224 " total "
+ui insert 16777220 16777224 0
+ui createElement 16777225 Marker
+ui insert 16777220 16777225 0
+ui createText 16777226 "10"
+ui insert 16777220 16777226 16777225
+ui createText 16777227 " f "
+ui insert 16777220 16777227 0
+ui createElement 16777228 Marker
+ui insert 16777220 16777228 0
+ui createText 16777229 "7"
+ui insert 16777220 16777229 16777228
+ui insert 16777219 16777220 0
+ui createElement 16777230 Text
+ui createElement 16777231 Marker
+ui insert 16777230 16777231 0
+ui createText 16777232 "固定文字"
+ui insert 16777230 16777232 16777231
+ui createText 16777233 ": "
+ui insert 16777230 16777233 0
+ui createElement 16777234 Marker
+ui insert 16777230 16777234 0
+ui createText 16777235 "1"
+ui insert 16777230 16777235 16777234
+ui insert 16777219 16777230 0
+ui createElement 16777236 Text
+ui createElement 16777237 Marker
+ui insert 16777236 16777237 0
+ui createText 16777238 "a"
+ui insert 16777236 16777238 16777237
+ui createText 16777239 ": "
+ui insert 16777236 16777239 0
+ui createElement 16777240 Marker
+ui insert 16777236 16777240 0
+ui createText 16777241 "3"
+ui insert 16777236 16777241 16777240
+ui insert 16777219 16777236 0
+ui createElement 16777242 Text
+ui createText 16777243 "twice "
+ui insert 16777242 16777243 0
+ui createElement 16777244 Marker
+ui insert 16777242 16777244 0
+ui createText 16777245 "20"
+ui insert 16777242 16777245 16777244
+ui insert 16777219 16777242 0
+ui createElement 16777246 Text
+ui createText 16777247 "twice "
+ui insert 16777246 16777247 0
+ui createElement 16777248 Marker
+ui insert 16777246 16777248 0
+ui createText 16777249 "10"
+ui insert 16777246 16777249 16777248
+ui insert 16777219 16777246 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+-- updater
+ui setText 16777223 "2"
+ui setText 16777235 "2"
+ui setText 16777223 "20"
+ui setText 16777235 "20"
+-- updater that reads a signal (effect)
+ui setText 16777226 "21"
+ui setText 16777245 "22"
+ui setText 16777226 "33"
+ui setText 16777245 "24"
+-- constant props do not subscribe; accessor props do
+ui setText 16777238 "b"
+ui setText 16777238 "bc"
+-- function-typed signal
+ui setText 16777229 "8"
+-- same value: nothing

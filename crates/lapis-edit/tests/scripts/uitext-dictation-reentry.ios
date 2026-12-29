@@ -1,0 +1,7 @@
+# The dictation controller flushes in textWillChange and calls insertText: (Flutter #84419): the pump holds no lock while calling will; the re-entrant insert applies first (a user edit),
+# and TS's rewrite is then transformed over it by rev; both are kept.
+uitext.open editable
+uitext.insertText "hello"
+uitext.rewrite 0 1 "H"
+uitext.pump dictate " world"
+expect text="Hello world" mirror="Hello world" delegate=[SelectionWill; TextWill; TextDid; SelectionDid]

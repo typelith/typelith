@@ -1,0 +1,6 @@
+{
+  "extends": "../../../packages/tsconfig/tsconfig.json",
+  "compilerOptions": { "module": "NodeNext", "moduleDetection": "force", "customConditions": ["typelith", "lith"],
+    "paths": { "@lapisui/compiler/style": ["../../../packages/lapis-compiler/src/style.ts"] } },
+  "files": ["hello.ts"]
+}

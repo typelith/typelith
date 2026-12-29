@@ -1,0 +1,38 @@
+[package]
+name = "lith-presentation"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+test-probes = ["lapis-host/test-probes"]
+hot = ["lapis/hot"]
+inspect = ["lapis/inspect"]
+os-tester = ["inspect", "lapis/os-tester"]
+
+[dependencies]
+lith = { path = "../../lith" }
+lapis-host = { path = "../../lapis-host" }
+lapis = { path = "../../lapis", features = ["rt"] }
+lapis-camera = { path = "../../lapis-camera" }
+
+
+# Only Darwin has a distinct GUI main. Elsewhere the runtime already owns
+# the same caller-thread entry, including in console-only shard selections.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+lith = { path = "../../lith", features = ["host-launcher"] }
+lapis-host = { path = "../../lapis-host", features = ["launcher"] }
+
+[target.'cfg(any(target_os = "linux", windows, target_os = "android"))'.dependencies]
+lapis = { path = "../../lapis", features = ["rt", "text-harfrust", "vulkan"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+lith-jni = { path = "../../lith-jni", features = ["native"] }
+
+[target.'cfg(windows)'.dependencies]
+lith-winrt = { path = "../../lith-winrt", features = ["native"] }
+
+[lints]
+workspace = true

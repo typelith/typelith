@@ -1,0 +1,3 @@
+  trace pulls after the destination errored: 1
+ok pipeTo stops pulling the source when a write fails its precondition
+wpt-streams-pipe-write-fail: 1 ok, 0 not ok

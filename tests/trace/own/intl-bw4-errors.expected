@@ -1,0 +1,10 @@
+RangeError
+RangeError
+RangeError
+RangeError
+RangeError
+RangeError
+undefined 0
+undefined undefined undefined
+{"segment":"🌱","index":0,"input":"🌱a"} {"segment":"🌱","index":0,"input":"🌱a"}
+[{"type":"nan","value":"NaN"}]

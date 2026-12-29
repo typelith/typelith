@@ -1,0 +1,26 @@
+{
+  "extends": "../../packages/tsconfig/tsconfig.json",
+  "compilerOptions": {
+    "moduleDetection": "force",
+    "module": "NodeNext",
+    "customConditions": ["typelith", "lith"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "lapisui",
+    "paths": {
+      "lapisui": ["../../packages/lapis/src/index.ts"],
+      "lapisui/signals": ["../../packages/lapis/src/signals/index.ts"],
+      "lapisui/bridge": ["../../packages/lapis/src/bridge.ts"],
+      "lapisui/native": ["../../packages/lapis/src/native.ts"],
+      "lapisui/native-test": ["../../packages/lapis/src/host/testing/probe.ts"],
+      "lapisui/jsx-runtime": ["../../packages/lapis/src/jsx-runtime.ts"],
+      "lapisui/motion": ["../../packages/lapis/src/motion.ts"],
+      "lapisui/compositor": ["../../packages/lapis/src/compositor.ts"],
+      "@lapisui/primitives": ["../../packages/lapis-primitives/src/components/index.ts"],
+      "@lapisui/primitives/button": ["../../packages/lapis-primitives/src/components/button.tsx"],
+
+      "lapisui/input": ["../../packages/lapis/src/text-input/filters.ts"],
+      "lapisui/svg": ["../../packages/lapis/src/svg.ts"]
+    }
+  },
+  "include": ["hello.ts"]
+}

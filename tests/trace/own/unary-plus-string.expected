@@ -1,0 +1,6 @@
+0 false
+32 false
+Infinity false
+0 false
+NaN false
+-0 true

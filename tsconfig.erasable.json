@@ -1,0 +1,6 @@
+{
+  // Node runs the compiler source by stripping types (strip-only); syntax needing transpilation such as parameter properties, enum and namespace errors there.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "erasableSyntaxOnly": true },
+  "include": ["tools/codegen/gen-rt-bindings.ts", "tools/wire/**/*.ts", "packages/compiler/src/**/*.ts", "packages/llvm/src/**/*.ts"]
+}

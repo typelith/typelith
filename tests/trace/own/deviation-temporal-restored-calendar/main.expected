@@ -1,0 +1,24 @@
+japanese PlainYearMonth ja-JP-u-ca-japanese df: R6/3
+japanese PlainYearMonth ja-JP-u-ca-japanese parts: R6/3
+japanese PlainYearMonth ja-JP-u-ca-japanese toLocaleString: R6/3
+japanese PlainMonthDay ja-JP-u-ca-japanese df: 3/15
+japanese PlainMonthDay ja-JP-u-ca-japanese parts: 3/15
+japanese PlainMonthDay ja-JP-u-ca-japanese toLocaleString: 3/15
+japanese PlainDate ja-JP-u-ca-japanese df: R6/3/15
+japanese PlainDate ja-JP-u-ca-japanese parts: R6/3/15
+japanese PlainDate ja-JP-u-ca-japanese toLocaleString: R6/3/15
+japanese PlainDateTime ja-JP-u-ca-japanese df: R6/3/15 12:30:00
+japanese PlainDateTime ja-JP-u-ca-japanese parts: R6/3/15 12:30:00
+japanese PlainDateTime ja-JP-u-ca-japanese toLocaleString: R6/3/15 12:30:00
+japanese PlainDate option japanese df: 3/15/6 R
+japanese PlainDate option japanese parts: 3/15/6 R
+japanese PlainDate option japanese toLocaleString: 3/15/6 R
+buddhist PlainDate th-TH-u-ca-buddhist df: 15/3/2567
+buddhist PlainDate th-TH-u-ca-buddhist parts: 15/3/2567
+buddhist PlainDate th-TH-u-ca-buddhist toLocaleString: 15/3/2567
+islamic-umalqura PlainDate ar-SA-u-ca-islamic-umalqura df: ٥‏/٩‏/١٤٤٥ هـ
+islamic-umalqura PlainDate ar-SA-u-ca-islamic-umalqura parts: ٥‏/٩‏/١٤٤٥ هـ
+islamic-umalqura PlainDate ar-SA-u-ca-islamic-umalqura toLocaleString: ٥‏/٩‏/١٤٤٥ هـ
+gregory PlainDate ja-JP-u-ca-gregory df: 2024/3/15
+gregory PlainDate ja-JP-u-ca-gregory parts: 2024/3/15
+gregory PlainDate ja-JP-u-ca-gregory toLocaleString: 2024/3/15

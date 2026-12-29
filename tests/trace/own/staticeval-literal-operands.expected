@@ -1,0 +1,40 @@
+1 2
+elem read [ka,kb]
+11 7
+elem write [ka,kb,ka]
+1
+recv+key order [mk,ka]
+true true
+in [ka,ka]
+7 x 2
+tuple [tup,k0,tup,k1,tup]
+3 a b
+literal string [ks,ks,k0,ks,k1]
+true false true 2 true true
+compare [ka,ka,ka,k0,k1,k1,k0,k1,kt]
+string number boolean object undefined object object
+typeof [ka,k0,kt,kn,ku,mk,mc]
+y n a b a b a false true
+logical [kt,kf,kt,ka,kf,kb,kn,ka,ku,kb,ka,kt,kf]
+true 1 3 2
+instanceof/optchain [mc,mk,mc,mk]
+a0true ab a 1 A
+template [ka,k0,kt,ka,kb,ka,ka,ka]
+sw a
+switch [ka]
+if t
+else f
+if [kt,kf]
+loops [kf,kf,body,kf]
+stmt [ka,ka,k0,kn]
+1 3 10 21
+enum [k1,k1]
+a b a a 0
+assert [ka,kb,ka,ka,k0]
+a a 2 1
+generic/array [ka,ka,ka,kb,k0,k1,k1]
+3 4
+2,3,3
+array compound [k0,k1]
+true true true true d
+nullish [kt,kt,kn,ku,kn,kn]

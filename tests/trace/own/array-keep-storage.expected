@@ -1,0 +1,33 @@
+slice() 6 1,2,3,4,5,6 21
+slice(2) 4 3,4,5,6 18
+slice(-2) 2 5,6 11
+slice(1,-1) 4 2,3,4,5 14
+slice(4,2) 0  0
+slice(-100,100) 6 1,2,3,4,5,6 21
+slice(6) 0  0
+slice(1.5,3.7) 2 2,3 5
+orig 1,2,3,4,5,6 copy 0,20,3,4,7
+reversed 5 7,4,3,20,0 34
+pop 0 shift 7
+after pop/shift 3 4,3,20 27
+shortened 2 4,3 7
+spliced in 4 4,8,9,3 24
+slice of slice 2 9,3 12
+removed 3 2,3,4 9
+rest of d 3 1,5,6 12
+concat 9 1,2,3,4,5,6,7,8,9
+concat() 6 1,2,3,4,5,6
+spread 6 1,2,3,4,5,6
+spread2 9 1,2,3,4,5,6,1,5,6
+filter 3 2,4,6 12
+toReversed 6 6,5,4,3,2,1 21
+with 6 1,2,3,4,5,60 75
+toSpliced 7 1,10,11,12,4,5,6
+rest 5 2,3,4,5,6 20
+first 1
+loop 10 40,41,42,43,44,45,46,47,48,49 445
+bools false,true,true 2
+strings b,c,d,e a,b,c
+dup 1,2,3,4,5,6 abc 3
+objects 3 6
+oob true 2

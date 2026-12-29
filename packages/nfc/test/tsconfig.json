@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "rootDir": "../.." },
+  "include": [
+    "../src/*.ts", "../../sensors/src/*.ts", "../../video/src/*.ts",
+    "../../webview/src/*.ts", "../../storekit/src/*.ts", "../../play-billing/src/*.ts",
+    "./types.ts"
+  ]
+}

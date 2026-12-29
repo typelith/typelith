@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/android-full.gen.ts": {
+      "platform": "android",
+      "module": "calendar_full_android",
+      "requires": {
+        "jvmClasses": [
+          "android/content/ContentResolver",
+          "android/content/ContentUris",
+          "android/content/ContentValues",
+          "android/content/Context",
+          "android/database/Cursor",
+          "android/net/Uri",
+          "java/util/TimeZone",
+          "lith/lapis/LapisContext",
+          "lith/lapis/LapisHost"
+        ],
+        "permissions": [
+          "android.permission.READ_CALENDAR",
+          "android.permission.WRITE_CALENDAR"
+        ]
+      }
+    },
+    "src/gen/android.gen.ts": {
+      "platform": "android",
+      "module": "calendar_android",
+      "requires": {
+        "jvmClasses": [
+          "android/content/Context",
+          "android/content/Intent",
+          "android/net/Uri",
+          "lith/lapis/LapisContext"
+        ]
+      }
+    },
+    "src/gen/macos.gen.ts": {
+      "platform": "macos",
+      "module": "EventKit",
+      "requires": {
+        "frameworks": [
+          "EventKit"
+        ],
+        "swiftSources": [
+          "src/gen/swift/LithBindgen.swift",
+          "src/gen/swift/EventKit.gen.swift"
+        ]
+      }
+    }
+  }
+}

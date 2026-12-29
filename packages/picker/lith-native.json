@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/android.gen.ts": {
+      "platform": "android",
+      "module": "picker_android",
+      "requires": {
+        "jvmClasses": [
+          "android/content/ClipData",
+          "android/content/ClipData$Item",
+          "android/content/ContentResolver",
+          "android/content/Context",
+          "android/content/Intent",
+          "android/database/Cursor",
+          "android/net/Uri",
+          "android/os/Build$VERSION",
+          "android/provider/DocumentsContract",
+          "lith/lapis/LapisContext",
+          "lith/lapis/LapisDocument",
+          "lith/lapis/LapisHost"
+        ]
+      }
+    },
+    "src/gen/linux.gen.ts": {
+      "platform": "linux",
+      "module": "portal",
+      "requires": {
+        "dbusInterfaces": [
+          "org.freedesktop.portal.FileChooser",
+          "org.freedesktop.portal.Request"
+        ]
+      }
+    },
+    "src/gen/win32/windows.gen.ts": {
+      "platform": "windows",
+      "module": "win32",
+      "requires": {
+        "libraries": [
+          "USER32.dll"
+        ]
+      }
+    },
+    "src/gen/windows.gen.ts": {
+      "platform": "windows",
+      "module": "picker",
+      "requires": {
+        "comClasses": [
+          "Windows.Win32.UI.Shell.FileOpenDialog",
+          "Windows.Win32.UI.Shell.FileSaveDialog"
+        ]
+      }
+    }
+  }
+}

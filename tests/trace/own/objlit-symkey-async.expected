@@ -1,0 +1,14 @@
+v 1
+v 2
+v 3
+w 7
+w 8
+close
+u 5
+close
+10,20
+body; dispose b after 2; dispose a after 1
+in scoped 3
+adispose 3
+before t
+caught boom t

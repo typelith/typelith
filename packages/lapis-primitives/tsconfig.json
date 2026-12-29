@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "ESNext.Disposable"], "target": "ES2022", "module": "NodeNext", "strict": true, "exactOptionalPropertyTypes": true, "skipLibCheck": true,
+    "declaration": true, "outDir": "dist", "rootDir": "src", "types": [], "jsx": "preserve", "jsxImportSource": "lapisui"
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}

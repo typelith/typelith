@@ -1,0 +1,11 @@
+{
+  "name": "@typelith/std",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "types": "./types.d.ts",
+  "description": "Typelith pure-TS standard library and compiler runtime declarations.",
+  "files": ["src", "lib", "lib.d.ts", "types.d.ts", "tsconfig.json", "licenses", "lith-licenses.json"]
+}

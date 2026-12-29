@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.md text
+tests/trace/**/*.expected -text
+tests/trace/expected.jsonl merge=union

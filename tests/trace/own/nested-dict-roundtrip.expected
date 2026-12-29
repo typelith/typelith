@@ -1,0 +1,5 @@
+layoutHash,layout,inline,abi e.rs x.txt
+{"format":4,"kind":"liblith","features":["a","b"],"runtime":{"layoutHash":"h123","layout":{"layoutHash":"h123","size":3},"inline":["f","g"],"abi":"abi/"}}
+{"layoutHash":"h123","size":3}
+abi/ layoutHash,size
+0 0

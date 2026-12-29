@@ -1,0 +1,6 @@
+# The system changes the composition with replace(_:withText:) (Japanese reconversion, text replacement): like UITextField, commit the composition, then replace; the caret goes after the replacement.
+uitext.open editable
+uitext.insertText "x"
+uitext.setMarkedText "きょう" sel(3,0)
+uitext.replace 1 4 "今日"
+expect text="x今日" markedTextRange=nil selectedTextRange=3,3 mirror="x今日" uiEffects=[Open { sid: 16777217, kind: Editable }; Focus { sid: 16777217 }; MarkedChanged { sid: 16777217 }; MarkedChanged { sid: 16777217 }]

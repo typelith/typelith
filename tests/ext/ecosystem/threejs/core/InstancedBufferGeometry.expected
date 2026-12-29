@@ -1,0 +1,6 @@
+ok   Core > InstancedBufferGeometry > Extending (1/1)
+ok   Core > InstancedBufferGeometry > Instancing (1/1)
+ok   Core > InstancedBufferGeometry > type (1/1)
+ok   Core > InstancedBufferGeometry > isInstancedBufferGeometry (1/1)
+ok   Core > InstancedBufferGeometry > copy (12/12)
+# tests 5 pass 5 fail 0 | assertions 16 pass 16 fail 0

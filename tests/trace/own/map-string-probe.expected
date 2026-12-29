@@ -1,0 +1,33 @@
+1 4 4 false
+2 12
+minus-one empty a false 3
+true false undefined 2
+again 3
+true true false 2 true false
+14 str1 num1 true strtrue null strnull
+undef strundef obj strobj nan strnan
+zero strzero false false undefined
+false false 12
+5 true true true true true false
+undefined false false 2 one
+2 undefined one
+undefined false false 1 1
+undefined false t
+4 4 18 4 1 false
+5 5 25 5 1 false
+8 8 52 8 1 false
+9 9 63 9 1 false
+16 16 175 16 1 false
+17 17 195 17 1 false
+33 33 651 33 1 false
+20 2 undefined 40
+order k2,k4,k6,k8,k10,k12,k14,k16,k18,k20,k22,k24,k26,k28,k30,k32,k34,k36,k38,k40,k1,k7,k13,k19,k25,k31,k37
+7
+left k1=-1,k7=-7,k13=-13,k19=-19,k25=-25,k31=-31,k37=-37
+0 undefined false
+1 1
+live l0,l1,l3,l4,l5,l1,late3
+live-final l0,l3,l4,l5,l1,late3
+lset a,c,d,e,a
+counts the:3,quick:1,brown:1,fox:1,jumps:1,over:1,lazy:1,dog:1,end:1
+2 9

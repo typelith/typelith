@@ -1,0 +1,65 @@
+-- mount: every strip binds scrollX in its creating transaction; readers are quiet
+mount value 10000 header 280 rows 12/12 ui-commands 3282
+binds 13 scrollables --qqqqqqqqqqqq
+ok a big TS write is not clamped, the containers clamp it
+ok scrollRange is the common range of the bound containers
+settled value 10000 header 280 rows 12/12 ui-commands 0
+-- drag a row (trackpad held): the row writes the value; the header and the other rows follow in the same frame
+drag 0 value 250 header 250 rows 12/12 ui-commands 0
+drag 1 value 220 header 220 rows 12/12 ui-commands 0
+drag 2 value 190 header 190 rows 12/12 ui-commands 0
+drag 3 value 160 header 160 rows 12/12 ui-commands 0
+drag 4 value 130 header 130 rows 12/12 ui-commands 0
+drag 5 value 100 header 100 rows 12/12 ui-commands 0
+ok the row clamped the value into its range before writing (10000 -> 280 -> 100)
+-- held: a TS write is dropped and animateTo resolves false
+held value 100 header 100 rows 12/12 ui-commands 0
+ok set during the hold is dropped
+animateTo while held rejected
+-- release: inertia, every frame aligned
+inertia 0 value 52.00192 header 52.00191879272461 rows 12/12 ui-commands 0
+inertia 1 value 34.57135285344053 header 34.571353912353516 rows 12/12 ui-commands 0
+inertia 2 value 17.690403827171167 header 17.69040298461914 rows 12/12 ui-commands 0
+inertia 3 value 1.3417424421770079 header 1.3417423963546753 rows 12/12 ui-commands 0
+inertia 4 value 0 header 0 rows 12/12 ui-commands 0
+ok inertia is moving
+-- set during inertia interrupts it
+after set 0 value 150 header 150 rows 12/12 ui-commands 0
+after set 1 value 150 header 150 rows 12/12 ui-commands 0
+after set 2 value 150 header 150 rows 12/12 ui-commands 0
+ok inertia stopped at the TS value
+-- a mouse wheel tick over the header animates the value (120 ms)
+tick 0 value 165.06535291671753 header 165.0653533935547 rows 12/12 ui-commands 0
+tick 1 value 174.04338598251343 header 174.0433807373047 rows 12/12 ui-commands 0
+tick 2 value 180.2105164527893 header 180.21051025390625 rows 12/12 ui-commands 0
+tick 3 value 184.4939160346985 header 184.49391174316406 rows 12/12 ui-commands 0
+tick 4 value 187.36271142959595 header 187.3627166748047 rows 12/12 ui-commands 0
+tick 5 value 189.10237312316895 header 189.1023712158203 rows 12/12 ui-commands 0
+tick 6 value 189.90519046783447 header 189.9051971435547 rows 12/12 ui-commands 0
+tick 7 value 190 header 190 rows 12/12 ui-commands 0
+tick 8 value 190 header 190 rows 12/12 ui-commands 0
+ok the tick ended on its target
+-- scrollTo on a row becomes a value write: smooth, all together
+scrollTo 0 value 183.85678224265575 header 183.85678100585938 rows 12/12 ui-commands 0
+scrollTo 1 value 172.09495037794113 header 172.09495544433594 rows 12/12 ui-commands 0
+scrollTo 2 value 154.9185699224472 header 154.91856384277344 rows 12/12 ui-commands 0
+scrollTo 4 value 114.39141392707825 header 114.39141082763672 rows 12/12 ui-commands 0
+scrollTo 9 value 48.292917013168335 header 48.29291534423828 rows 12/12 ui-commands 0
+scrollTo 14 value 24.143682718276978 header 24.1436824798584 rows 12/12 ui-commands 0
+scrollTo 19 value 20 header 20 rows 12/12 ui-commands 0
+ok scrollTo moved every container to 20
+-- scroll the list vertically: recycled and new rows are aligned on their first frame
+set 60 value 60 header 60 rows 12/12 ui-commands 0
+list 0 value 60 header 60 rows 12/12 (+1 new) ui-commands 0
+list 1 value 60 header 60 rows 13/13 ui-commands 257
+list 2 value 60 header 60 rows 13/13 ui-commands 12
+list 3 value 60 header 60 rows 13/13 ui-commands 16
+list 4 value 60 header 60 rows 13/13 ui-commands 16
+list 5 value 60 header 60 rows 13/13 ui-commands 20
+list 6 value 60 header 60 rows 13/13 ui-commands 17
+list 7 value 60 header 60 rows 13/13 ui-commands 20
+list scrollTop 752.3577880859375 row nodes 12 -> 13
+ok the list scrolled (rows were recycled)
+ok no frame had a row out of step with the header
+ok the header (with onScroll) got scroll events
+checksum 42965295

@@ -1,0 +1,100 @@
+[package]
+name = "lapis-host"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = ["lapis-platform"]
+# The macOS test probes driven by LITH_UI_TEST_* (native/macos_test_probes.inc.m). Only an archive built
+# for tests has them (tools/lith-native.mjs lapis-archive --test-probes).
+test-probes = []
+lapis-platform = []
+launcher = ["lapis-platform"]
+os-tester = []
+
+[dependencies]
+# one lock type, no poisoning (Cargo.lock already has 0.12.5).
+parking_lot = "0.12"
+# Shared EditIntent and ClauseStyle, plus AT-SPI text segmentation.
+lapis-edit = { path = "../lapis-edit" }
+crossbeam-queue = { version = "0.3.12", default-features = false, features = ["alloc"] }
+lith-core = { path = "../lith-core", default-features = false }
+accesskit_consumer = "=0.39.2"
+accesskit = "=0.25.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+accesskit_macos = "=0.27.2"
+
+# Wayland first (libwayland-client dlopen'ed at open, so headless boxes never need it), x11rb fallback.
+[target.'cfg(target_os = "linux")'.dependencies]
+wayland-client = { version = "=0.31.15", features = ["system", "dlopen"] }
+wayland-protocols = { version = "=0.32.13", default-features = false, features = ["client", "staging", "unstable"] }
+x11rb = { version = "=0.14.0", default-features = false, features = ["xkb", "xinput", "sync"] }
+rustix = { version = "1", default-features = false, features = ["std", "fs", "event"] }
+# libxcb dlopen'ed for VK_KHR_xcb_surface (already in Cargo.lock through ash / dlib).
+libloading = "0.8"
+# XIM strings: GB2312, JIS X 0208, KS C 5601 (already in Cargo.lock through lith-bytes-rt).
+encoding_rs = "0.8"
+# AT-SPI2 over the built-in D-Bus core (no accesskit_unix / zbus); the AccessKit mirror the queries read.
+lith-dbus = { path = "../lith-dbus" }
+accesskit_consumer = "=0.39.2"
+
+# the Android AccessibilityNodeProvider reads the same AccessKit mirror (accesskit_android would bring the
+# jni crate, a second JNI stack: the provider goes through lith-core's JNI seam instead).
+[target.'cfg(target_os = "android")'.dependencies]
+accesskit_consumer = "=0.39.2"
+
+# pure Win32 over windows-sys (raw-dylib, no import libraries).
+# the UI Automation provider is accesskit_windows (its windows / windows-core 0.62 are already
+# locked through fontique; it adds only itself).
+[target.'cfg(windows)'.dependencies]
+accesskit_windows = "=0.35.2"
+# TSF COM implementations and desktop InputPane interop, same versions as UIA.
+windows-core = "=0.62.2"
+windows = { version = "=0.62.2", features = [
+    "Foundation", "UI_ViewManagement", "Win32_System_WinRT",
+    "Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant",
+    "Win32_UI_TextServices",
+    # Precision Touchpad pinch / pan (windows/manipulation.rs)
+    "Win32_Graphics_DirectManipulation",
+] }
+windows-sys = { version = "=0.61.2", features = [
+    "Win32_Devices_HumanInterfaceDevice",
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Performance",
+    "Win32_System_Registry",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input",
+    "Win32_UI_Input_Ime",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Input_Pointer",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+x11rb = { version = "=0.14.0", default-features = false, features = ["xkb", "xinput", "sync", "xtest"] }
+rustix = { version = "1", default-features = false, features = ["std", "fs", "net"] }
+
+[dev-dependencies]
+# the accessibility provider's natives run against lith-core's fake JavaVM / JNIEnv in tests.
+lith-core = { path = "../lith-core", default-features = false, features = ["jni-fake"] }
+
+# tests/liblith_config.rs: calls cc-rs with the environment cargo gives build scripts, checking liblith.toml's rustflags and [env] (this crate's ObjC is also built with cc-rs)
+cc = "1"
+
+[build-dependencies]
+cc = "1"
+
+[lints]
+workspace = true
+
+# What is of others in this crate (tools/build/licenses.mjs)
+[package.metadata.licenses]
+"GPUI (ported code) 0.3.0" = "../lapis-gpu/GPUI-LICENSE.txt"

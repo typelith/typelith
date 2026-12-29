@@ -1,0 +1,21 @@
+direct 0 1
+direct 2 3
+direct 3 undefined
+nested 0 0 1 1
+nested 0 1 1 undefined
+nested 1 0 undefined 1
+nested 1 1 undefined undefined
+nested 2 0 undefined 1
+nested 2 1 undefined undefined
+shadow 1
+shadow undefined
+outer undefined
+write 1
+undefined
+capture undefined
+max 1
+wide undefined
+try 1
+cross 1 1
+cross undefined 1
+alias true 1

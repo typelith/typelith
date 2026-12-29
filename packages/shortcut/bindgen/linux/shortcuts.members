@@ -1,0 +1,3 @@
+GlobalShortcuts=bindShortcuts,createSession,getVersion,onActivated,onShortcutsChanged,proxy
+Request=dbusClose,onResponse,proxy
+Session=dbusClose,getVersion,proxy

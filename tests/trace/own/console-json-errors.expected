@@ -1,0 +1,5 @@
+[Circular]
+true false TypeError Do not know how to serialize a BigInt
+true true TypeError mine
+[{"x":1},{"x":1}]
+undefined

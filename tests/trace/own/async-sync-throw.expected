@@ -1,0 +1,4 @@
+call returned a promise
+awaited rejection: early
+catch handler: early
+1

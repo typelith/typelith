@@ -1,0 +1,27 @@
+-- paint records (unequal corners carry corners tl tr br bl)
+paint 5.1 bg #3b82f6ff border #00000000 0 radius 9999 shadow #00000000 0 0 0 0 corners 9999 9999 0 0
+paint 6.1 bg #3b82f6ff border #00000000 0 radius 9999 shadow #00000000 0 0 0 0 corners 9999 9999 0 0
+paint 7.1 bg #3b82f6ff border #00000000 0 radius 6 shadow #00000000 0 0 0 0 corners 6 6 0 0
+paint 8.1 bg #ffffffff border #00000000 0 radius 16 shadow #0000001a 0 4 6 -1 corners 16 16 0 0
+paint 10.1 bg #f3f4f6ff border #6b7280ff 2 radius 6 shadow #00000000 0 0 0 0 corners 6 6 0 0
+paint 11.1 bg #ffffffff border #00000000 0 radius 12 shadow #00000000 0 0 0 0 ring #3b82f6ff 2 offset #00000000 0 corners 12 0 12 12
+paint 12.1 bg #ef4444ff border #00000000 0 radius 8 shadow #00000000 0 0 0 0 corners 8 0 2 8
+paint 13.1 bg #22c55eff border #00000000 0 radius 10 shadow #00000000 0 0 0 0 corners 10 0 4 0
+paint 14.1 bg #6b7280ff border #00000000 0 radius 8 shadow #00000000 0 0 0 0
+paint 15.1 bg #a855f7ff border #00000000 0 radius 4 shadow #00000000 0 0 0 0 corners 0 4 4 4
+-- rounded-s-lg rounded-ee-sm is rounded-l-lg rounded-br-sm (LTR)
+logical: no paint
+same pixels true
+-- style borderTopLeftRadius / borderBottomRightRadius draw like the classes
+inline: no paint
+same pixels true
+-- four equal corners travel as radius alone: rounded-t-lg rounded-b-lg is rounded-lg
+paint 14.1 bg #6b7280ff border #00000000 0 radius 8 shadow #00000000 0 0 0 0
+same pixels true
+-- inline borderRadius is the shorthand (over the class corner), the inline corner wins over it
+paint 15.1 bg #a855f7ff border #00000000 0 radius 12 shadow #00000000 0 0 0 0 corners 0 12 12 12
+differs true
+back true
+-- rounded-none on the tall bar: square again
+paint 7.1 bg #3b82f6ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+differs true

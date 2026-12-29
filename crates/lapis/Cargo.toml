@@ -1,0 +1,107 @@
+[package]
+name = "lapis"
+description = "Lapis compositor thread: command ring decoding, group tree, animation, scrolling, presented state, CPU reference backend; control calls through #[lith::export] (lith:native:lapis)"
+# Member of the workspace: shares Cargo.lock and target/.
+workspace = "../.."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# rlib, linked statically with liblith.a (crates/lith-prebuild); the rt feature provides the managed exports of lith:native:lapis.
+[lib]
+name = "lapis"
+
+[features]
+# Managed UI roots; uses the safe API only.
+rt = ["dep:lith", "lith/rt", "lith/tokio", "lith-core/tokio"]
+hot = ["rt", "lith/hot"]
+# DOM / Overlay for lith dev --inspect. Only lapis-prebuild/inspect enables it.
+inspect = ["rt", "lith/inspect", "dep:lith-inspector"]
+os-tester = ["inspect", "lapis-host/os-tester"]
+default = ["gpu", "vector"]
+# Vector drawing: tessellation of <Path> (lyon, through the tess feature of lapis-path). On by default; without it a program carries no lyon and the compositor
+# reports an error on UploadPath / SetPath (not silently ignored). Coverage meshes and CPU raster are unaffected (the featureless part of lapis-path)
+vector = ["lapis-path/tess"]
+# GPU backend in real windows: Metal on macOS / iOS
+gpu = ["lapis-gpu/metal"]
+# Vulkan backend for Linux and Windows windows and offscreen: the Vulkan swapchain of lapis-gpu (dlopens libvulkan at run time; glslang compiles shaders at build time).
+# Without a driver or if the swapchain cannot be created, falls back to CPU raster + window bitmap present. lapis-prebuild turns it on for Linux and Windows
+vulkan = ["lapis-gpu/vulkan"]
+# Pure-Rust cross-platform text backend: fontique finds system fonts and fallbacks (Linux via fontconfig, dlopened at run time; when not found, and on Android,
+# data-side discovery in text_harfrust/sysfont), harfrust shapes, read-fonts outlines / metrics / bitmaps / COLR glyphs + zeno rasterizes. The Linux platform renderer uses it; macOS / iOS default to CoreText, LITH_UI_TEXT=harfrust switches to it (comparison and tests)
+text-harfrust = ["dep:fontique", "dep:harfrust", "dep:read-fonts", "dep:zeno"]
+
+[dependencies]
+# one lock type, no poisoning (Cargo.lock already has 0.12.5).
+parking_lot = "0.12"
+# The T1 -> T0 input queue (transport/region.rs; already in Cargo.lock via lapis-host).
+crossbeam-queue = { version = "0.3.12", default-features = false, features = ["alloc"] }
+# The host owns the platform FFI. The standalone policy layer only needs
+# lith-core synchronization. lith/rt enables kernel sections for managed UI.
+lapis-host = { path = "../lapis-host", features = ["lapis-platform"] }
+lith-core = { path = "../lith-core", default-features = false }
+bytemuck = "1"
+# Synchronous exports and persistent ports.
+lith = { path = "../lith", default-features = false, optional = true }
+lith-inspector = { path = "../lith-inspector", optional = true }
+# Version manifest of the Rust wire.
+lith-macros = { path = "../lith-macros" }
+lapis-gpu = { path = "../lapis-gpu", default-features = false }
+# image's built-in JPEG upsampler changes glyph and frame checksums.
+# Use the Rust ISLOW decoder with nearest chroma for these pixels.
+libjpeg-turbo-rs = { version = "=0.10.2", default-features = false, features = ["std"] }
+image = { version = "=0.25.10", default-features = false, features = ["png", "webp", "gif", "ico"] }
+# Only the bounded WOFF inflater. No filesystem or watcher features.
+lith-io = { path = "../lith-io", default-features = false }
+# CRC-32 of png.rs (same version as lith-io)
+crc32fast = "=1.5.6"
+# Layout engine: pinned to an exact version, upgrade in its own PR. Only the features needed
+# (no taffy_tree, so no slotmap; no parse, so no cssparser); the only transitive dependency is smallvec, already in the repository.
+taffy = { version = "=0.15.1", default-features = false, features = ["std", "flexbox", "grid", "block_layout", "calc", "content_size"] }
+# Vector geometry: by default only coverage meshes and CPU raster; tessellation (lyon) is behind the vector feature
+lapis-path = { path = "../lapis-path", default-features = false }
+# Text editing core: EditCore, geometry snapshots and queries, virtual platform (headless T0)
+lapis-edit = { path = "../lapis-edit" }
+# The compositor's transcendental functions (expression engine, springs and decay of anim.rs) use the same libm as lithrt's Math.*: bit-identical across platforms.
+libm = "0.2.16"
+# Accessibility: AccessKit's data model and headless copy (no unsafe, usable in ui/); pinned to an exact version, upgrade in its own PR
+accesskit = "=0.25.2"
+accesskit_consumer = "=0.39.2"
+# Native WOFF2 decompression at run time. Pure Rust (brotli-decompressor),
+# brotli only: WOFF1's zlib uses lith_io::inflate (no flate2). Pinned to an exact version, upgrade in its own PR
+wuff = { version = "=0.2.10", default-features = false, features = ["brotli"] }
+# text-harfrust (see above): pinned to exact versions, upgrade in its own PR
+fontique = { version = "=0.13.0", optional = true, default-features = false, features = ["system", "fontconfig-dlopen"] }
+harfrust = { version = "=0.15.0", optional = true }
+read-fonts = { version = "=0.46.0", optional = true }
+zeno = { version = "=0.3.3", optional = true }
+
+# JSON: font family registration (the json module of src/assets.rs) and build.rs reading wire.json etc.; preserve_order keeps object key order
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[build-dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[dev-dependencies]
+lith-core-test-program = { path = "../lith-core/tests/program" }
+lith-runtime = { path = "../lith-runtime" }
+
+# The AccessKit macOS adapter is read back through NSAccessibility on the process main thread (no window); the adapter can only be created on the main thread, so libtest's threads are not used
+[[test]]
+name = "a11y_mac"
+harness = false
+
+[[test]]
+name = "text_input_mac"
+harness = false
+required-features = ["rt"]
+
+[lints]
+workspace = true
+
+# What is of others in this crate (tools/build/licenses.mjs)
+[package.metadata.licenses]
+"Liberation Sans (as lith-sans) 2" = "FONT-LICENSE.txt"
+"GPUI (ported code) 0.3.0" = "../lapis-gpu/GPUI-LICENSE.txt"

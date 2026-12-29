@@ -1,0 +1,11 @@
+# Korean 2-set keyboard: three keys compose one syllable; the next consonant commits it and starts a new composition; an arrow key while composing commits first, then moves (the glued text of Flutter #98590)
+setMarkedText "ㅎ" sel(1,0) repl(nil)
+setMarkedText "하" sel(1,0) repl(nil)
+setMarkedText "한" sel(1,0) repl(nil)
+insertText "한" repl(nil)
+setMarkedText "ㄱ" sel(1,0) repl(nil)
+expect text="한ㄱ" marked=1,2 sel=2
+key ArrowLeft
+expect text="한ㄱ" marked=nil sel=1
+key x
+expect text="한xㄱ" sel=2 mirror="한xㄱ"

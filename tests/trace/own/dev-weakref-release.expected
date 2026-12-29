@@ -1,0 +1,24 @@
+1 same job: temp
+1 after a microtask: temp
+1 after a task: gone undefined
+1 untouched: gone
+2 held: strong
+2 dropped, same job: strong strong
+2 dropped, after a microtask: strong
+2 after a task: gone
+3: gone
+3 busy: busy busy gone gone 
+4 held: in-array in-map in-field captured captured
+4 released: gone gone gone gone
+5: true true true
+5 held: two two two
+5 released: gone gone
+6: gone 200 200
+7 held: key value true on the ref
+7 released: gone on the ref
+8 held: 5000 4999 8
+8 released: undefined undefined
+9 held: 50
+9 released: 0
+10: 5000 1670 1670 0
+10 released: 0 5

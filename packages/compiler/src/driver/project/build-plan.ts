@@ -1,0 +1,134 @@
+import { bindNativeApps } from "../../emit/runtime/m5-native-app.ts";
+import { nativeModuleKey } from "../../fe/spec/module-keys.ts";
+import { programViewOf } from "../../mir/ir/program-view.ts";
+import { makeDefKey, makeModuleKey, splitModuleKey, splitDefKey, type DefKey } from "../../hir/ids.ts";
+import type { BackendInput } from "../pipeline.ts";
+import type { DriverHost } from "../host.ts";
+import type { ShardIndex } from "../toolchain/archive.ts";
+import { FfiSurface } from "../commands/surface.ts";
+import { hashParts } from "../cache/keys.ts";
+import { linkRows, linkShards, objectReferences, manifestFromRows, selectShards, shardFiles,
+  type LiblithManifest, type Toolchain, type SymbolSource } from "./prefix.ts";
+
+export function runtimeNeeds(fe: BackendInput): Set<string> {
+  const needs = new Set<string>(fe.program.initOrder);
+  for (const key of fe.program.reachableDefs ?? []) needs.add(splitDefKey(key as DefKey).moduleKey);
+  return needs;
+}
+
+// Resolve the diagnostic lazily on an actual HIR edge, without reading
+// source files again. Generated imports may have no textual location.
+function providerOrigin(fe: BackendInput, spec: string): string {
+  if (!fe.sourceBytes || !spec.startsWith("lith:native:")) return spec;
+  for (const [key, seg] of fe.hirModules) {
+    for (let i = 0; i < seg.importCount; i++) {
+      if (seg.getImport(i).moduleKey !== spec) continue;
+      const bytes = fe.sourceBytes.get(key);
+      if (!bytes) break;
+      const lines = new TextDecoder().decode(bytes).split("\n");
+      for (let j = 0; j < lines.length; j++) {
+        const line = lines[j]!;
+        if (!line.includes('"' + spec + '"') && !line.includes("'" + spec + "'")) continue;
+        const col = line.indexOf("import ");
+        const path = splitModuleKey(seg.moduleKey).relPath;
+        return 'import "' + spec + '" (' + path + ":" + (j + 1) + ":" + ((col < 0 ? line.indexOf(spec) - 1 : col) + 1) + ")";
+      }
+      break;
+    }
+  }
+  return spec;
+}
+
+export function usesNapi(fe: BackendInput): boolean {
+  return fe.program.reachableDefs?.has(makeDefKey(makeModuleKey("lith", "internal:system"), "napiLoad")) === true;
+}
+
+/** Whether the program reaches a std call that opens an internet socket (a Unix socket or a parsed URL is not one). */
+export function usesNetwork(fe: BackendInput): boolean {
+  const { decls, reachableDefs } = fe.program, system = makeModuleKey("lith", "internal:system");
+  const calls: readonly (readonly [string, readonly string[]])[] = [
+    ["Http", ["connectWebSocket", "fetch", "fetchFile", "fetchStream", "listen"]],
+    ["Net", ["bindUdp", "connectTcp", "connectTls", "listenTcp", "lookup"]],
+  ];
+  return calls.some(([owner, names]) => {
+    const cls = decls.resolveAndGet(makeDefKey(system, owner));
+    return cls !== undefined && decls.membersOf(cls.id).some(id => {
+      const member = decls.getDecl(id)!;
+      return names.includes(member.name) && reachableDefs?.has(member.defKey) === true;
+    });
+  });
+}
+
+// Logical modules own bindings. Only after object emission can the symbol
+// closure tell us which physical archives must be present.
+export function runtimePlan(index: ShardIndex | undefined, manifest: LiblithManifest, fe: BackendInput,
+  surface: FfiSurface) {
+  const target = manifest.triple;
+  if (index && target !== index.target) throw Error("Target mismatch: " + target + " / " + index.target);
+  const modules = runtimeNeeds(fe);
+  const roots = index ? selectShards(index, modules) : new Map<string, string>();
+  const napi = usesNapi(fe);
+  const view = programViewOf(fe.program, undefined, undefined, fe.std?.index.lib);
+  const bindings = bindNativeApps(view, manifest.nativeFns, [], nativeModuleKey);
+  const symbols = new Set<string>();
+  const groups = new Set<string>();
+  for (const [def, fn] of bindings.entries) {
+    if ("opaqueToString" in fn || (fe.program.reachableDefs && !fe.program.reachableDefs.has(def as DefKey))) continue;
+    symbols.add(fn.symbol);
+    if (fn.intlGroup) groups.add(fn.intlGroup);
+  }
+  const ffi = hashParts("ffi-surface", [surface.describe(fe.hirModules, napi)]);
+  const intl = [...groups].sort();
+  if (napi) symbols.add("LITH_NAPI_SYM_ANCHOR");
+  const plan = { target, modules, roots, symbols, napi, ffi, intl };
+  if (!index) return { ...plan, index, codegen: manifest };
+  // Module declarations may rename their source crate. Project the
+  // complete logical module (including records) through that mapping.
+  const provided = new Set<string>();
+  for (const slot of roots.keys()) for (const spec of index.slots.get(slot)!.provides) provided.add(spec);
+  const sources = new Set(manifest.appModules.filter(app => provided.has(app.specifier) || modules.has(app.specifier))
+    .map(app => app.source));
+  const optional = new Set<string>();
+  const rows = index.rows.filter(row => {
+    const module = row["m"];
+    if (typeof module !== "string") return roots.has(index.keys.get(row["shard"] as string)!);
+    if (row.k === "fn" && (!roots.has(index.keys.get(row["shard"] as string)!) ||
+      (module === "lith:internal:system" && row["name"] === "napiLoad"))) optional.add(row["sym"] as string);
+    return row.k === "module" ? provided.has(module) || modules.has(module) : sources.has(module);
+  });
+  const declarations = manifestFromRows(rows, index.dir);
+  // Dev emits a stub for each bound entry, even if it was never called.
+  // Retain the module's full type surface, but only take addresses of
+  // optional providers that have a reachable binding in this program.
+  const nativeFns = declarations.nativeFns.filter(fn => !optional.has(fn.symbol) || symbols.has(fn.symbol));
+  return { ...plan, index, codegen: { ...declarations, nativeFns } };
+}
+
+type Plan = ReturnType<typeof runtimePlan>;
+
+export function plannedSlots(host: SymbolSource, plan: Plan): Map<string, string> {
+  if (!plan.index) return plan.roots;
+  return linkShards(host, plan.index, plan.roots, { defined: [], undefined: [...plan.symbols] });
+}
+
+export function preflight(host: DriverHost, plan: Plan, fe: BackendInput): void {
+  if (!plan.index) return;
+  shardFiles(host, plan.index, plannedSlots(host, plan), spec => providerOrigin(fe, spec));
+}
+
+export function runtimeLink(host: DriverHost, tc: Toolchain, plan: Plan,
+  fe: BackendInput, objects: readonly string[]) {
+  const index = plan.index;
+  if (!index) return { tc, links: plan.codegen.links, slots: plan.roots, members: undefined };
+  const refs = objectReferences(objects.map(file => host.readFile(file)));
+  if (plan.napi) refs.undefined.push("LITH_NAPI_SYM_ANCHOR");
+  const members = new Map<string, Set<number>>();
+  const selected = linkShards(host, index, plan.roots, refs, members);
+  const files = shardFiles(host, index, selected, spec => providerOrigin(fe, spec));
+  const libs: string[] = [];
+  for (const slot of selected.keys()) libs.push(...index.slots.get(slot)!.nativeLibs);
+  const links = linkRows(index.rows.filter(r => selected.has(index.keys.get(r["shard"] as string)!)));
+  const napiExports = plan.napi ? host.join(index.dir, "exports") : undefined;
+  return { tc: { ...tc, providerArchives: files.slice(1), systemLibs: libs, napiExports },
+    links, slots: selected, members };
+}

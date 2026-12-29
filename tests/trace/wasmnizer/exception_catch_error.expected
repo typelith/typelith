@@ -1,0 +1,10 @@
+execute in finally
+noThrow: threw
+throwErrorInTry: 7
+throwErrorInFunc: 7
+throwErrorInCatch: 5
+throwErrorInFinally: threw
+throwErrorInTryAndCatch: threw
+throwErrorInTryAndFinally: threw
+throwErrorInTryAndCatchAndFinally: threw
+nestedThrowError: 13

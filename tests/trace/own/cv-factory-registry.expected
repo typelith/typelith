@@ -1,0 +1,9 @@
+loud LOUD#1
+plugin plugin:quiet(1.25)#2
+quiet quiet(0.5)#3
+missing none
+plugin plugin:quiet(1.25)#4
+quiet(0.5) plugin:quiet(1.25) plugin true false
+LOUD,plugin:quiet(1.25),quiet(0.5),plugin:quiet(1.25) 6
+loud=Loud/? quiet=Quiet/Q plugin=Plugin/P
+true true function

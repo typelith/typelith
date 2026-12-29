@@ -1,0 +1,13 @@
+callback 1 0 true true 3
+get 0
+convert 0
+callback -1 1 true true 3
+get 1
+convert 1
+callback -1 2 true true 3
+get 2
+convert 2
+poison 0 true
+poison 1 true
+poison 2 true
+poison output 0,-127,2 0 -127 2

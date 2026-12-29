@@ -1,0 +1,270 @@
+// a macro program is its whole module graph, not its package directory. A package a macro imports at
+// run time changes the macro: the compiler keys its cached expansions on the files the entry imports (transitively), the
+// native host's bundle manifest records the files of the program it compiled and rebuilds when one changed.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { factoryArchive } from './support/factory-archive.mjs';
+import { digestReads, loadProgram, programSources, saveProgram, sourceReads } from '../src/driver/cache/program.ts';
+import { openTier0 } from '../src/driver/cache/store.ts';
+import { macroGraphHash } from '../src/driver/workers/macro-worker-program.ts';
+import { createNodeCliHost } from '../../host-node/src/cli-host.mjs';
+import { nativeLith } from '../../../tools/lib/native-lith.mjs';
+
+test('macroGraphHash covers content and absence of every file; the bundle manifest round-trips the graph', () => {
+  const host = createNodeCliHost();
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'lith-macro-graph-'));
+  const dir = tmp.path;
+  const a = join(dir, 'a.ts');
+  const b = join(dir, 'b.ts');
+  writeFileSync(a, 'one');
+  writeFileSync(b, 'two');
+  const h0 = macroGraphHash(host, [a, b]);
+  assert.equal(macroGraphHash(host, [b, a]), h0, 'order does not matter');
+  writeFileSync(b, 'three');
+  const h1 = macroGraphHash(host, [a, b]);
+  assert.notEqual(h1, h0, 'a changed file changes the hash');
+  rmSync(b);
+  assert.notEqual(macroGraphHash(host, [a, b]), h1, 'a removed file changes the hash');
+
+  const cache = openTier0(host, join(dir, 'cache'));
+  saveProgram(cache, 'k', { hasFinalizers: false, objects: [], graph: { files: ["@app/a.ts", "@app/b.ts"], hash: h1 } }, () => true);
+  assert.deepEqual(loadProgram(cache, 'k').graph, { files: ["@app/a.ts", "@app/b.ts"], hash: h1 });
+
+  // VERIFY compares programs of the same sources; the entry of sources edited since is replaced
+  const verify = openTier0({ ...host, env: name => name === 'LITH_CACHE_VERIFY' ? '1' : host.env(name) }, join(dir, 'cache'));
+  const program = (hasFinalizers, hash) => ({ hasFinalizers, objects: [], graph: { files: ["@app/a.ts"], hash } });
+  saveProgram(verify, 'k', program(false, h0), graph => graph.hash === h0);
+  assert.equal(loadProgram(cache, 'k').graph.hash, h0);
+  assert.throws(() => saveProgram(verify, 'k', program(true, h0), graph => graph.hash === h0), /first difference/);
+});
+
+test('a program graph holds the text that was compiled, and every nearer source that did not exist', () => {
+  const host = createNodeCliHost();
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'lith-program-graph-'));
+  const dir = realpathSync(tmp.path);
+  const [a, dep] = [join(dir, 'app/a.ts'), join(dir, 'node_modules/dep/index.ts')];
+  const manifest = join(dir, 'node_modules/dep/package.json');
+  for (const d of ['app', 'node_modules/dep']) mkdirSync(join(dir, d), { recursive: true });
+  writeFileSync(a, 'one');
+  writeFileSync(dep, 'dep');
+  writeFileSync(manifest, '{"name":"dep"}');
+  const reads = sourceReads();
+  const fs = digestReads(host.frontendFs, reads);
+  for (const f of [a, dep, manifest]) fs.readFileUtf8(f);
+  fs.resolvedPackage(a, 'dep', dep, false);
+  const sources = programSources(host, join(dir, 'app'), new Map());
+  // edited after the front end read it, before the program is recorded
+  writeFileSync(a, 'two');
+  const graph = sources.capture(reads, []);
+  assert.equal(sources.matches(graph), false, 'the new text was not compiled');
+  writeFileSync(a, 'one');
+  assert.equal(sources.matches(graph), true);
+  for (const file of ['app/node_modules/dep/package.json', 'node_modules/dep.ts', 'node_modules/dep.tsx']) {
+    const path = join(dir, file);
+    mkdirSync(join(path, '..'), { recursive: true });
+    writeFileSync(path, '{}');
+    assert.equal(sources.matches(graph), false, file + ' would be found first');
+    rmSync(file.startsWith('app/') ? join(dir, 'app/node_modules') : path, { recursive: true });
+    assert.equal(sources.matches(graph), true);
+  }
+  writeFileSync(a, 'two');
+  fs.readFileUtf8(a);
+  assert.equal(sources.capture(reads, []), undefined, 'two reads differ');
+  assert.equal(sources.capture({ files: new Map([[a, undefined]]), packages: new Map() }, []), undefined, 'no digest');
+  assert.ok(sources.capture({ files: new Map([[a, undefined]]), packages: new Map() }, [join(dir, 'app')]), 'covered by the key');
+});
+
+test('a program graph holds what each link led to; a link moved during the build leaves no graph', () => {
+  const host = createNodeCliHost();
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'lith-program-links-'));
+  const dir = realpathSync(tmp.path);
+  const link = (at, target) => { rmSync(at, { force: true }); symlinkSync(target, at); };
+  mkdirSync(join(dir, 'app/node_modules'), { recursive: true });
+  // the same text everywhere: only where a link leads tells the packages and the files apart
+  for (const v of ['v1', 'v2']) {
+    mkdirSync(join(dir, v));
+    writeFileSync(join(dir, v, 'package.json'), '{"name":"dep"}');
+    writeFileSync(join(dir, v, 'index.ts'), 'dep');
+    writeFileSync(join(dir, v + '.ts'), 'part');
+  }
+  const [a, dep, part] = ['app/a.ts', 'app/node_modules/dep', 'app/part.ts'].map(f => join(dir, f));
+  writeFileSync(a, 'one');
+  link(dep, join(dir, 'v1'));
+  link(part, join(dir, 'v1.ts'));
+  const sources = programSources(host, join(dir, 'app'), new Map());
+  const read = (specifier = 'dep', target = join(dir, 'v1/index.ts'), mapped = false) => {
+    const reads = sourceReads();
+    const fs = digestReads(host.frontendFs, reads);
+    for (const f of [a, part, join(dir, 'v1/index.ts'), join(dir, 'v1/package.json')]) fs.readFileUtf8(f);
+    fs.resolvedPackage(a, specifier, target, mapped);
+    return reads;
+  };
+  const graph = sources.capture(read(), []);
+  assert.equal(sources.matches(graph), true);
+  for (const [at, one, two] of [[dep, 'v1', 'v2'], [part, 'v1.ts', 'v2.ts']]) {
+    const reads = read();
+    link(at, join(dir, two));
+    assert.equal(sources.matches(graph), false, two);
+    assert.equal(sources.capture(reads, []), undefined, 'moved after the front end read it: ' + two);
+    link(at, join(dir, one));
+    assert.equal(sources.matches(graph), true, one);
+  }
+  // not found by its name: the config's paths may name any file, a package may import itself, anything else is not known
+  assert.ok(sources.capture(read('alias', undefined, true), []));
+  writeFileSync(join(dir, 'app/package.json'), '{"name":"app"}');
+  assert.ok(sources.capture(read('app', a), []));
+  assert.ok(sources.capture(read('#part', a), []));
+  assert.equal(sources.capture(read('#dep'), []), undefined);
+  assert.equal(sources.capture(read('other'), []), undefined);
+  // a package whose sources are links finds itself too, as the compiler does in a toolchain made from a checkout
+  mkdirSync(join(dir, 'app/src/hir'), { recursive: true });
+  writeFileSync(join(dir, 'app/src/digest.ts'), 'digest');
+  mkdirSync(join(dir, 'toolchain'));
+  link(join(dir, 'toolchain/src'), join(dir, 'app/src'));
+  link(join(dir, 'toolchain/package.json'), join(dir, 'app/package.json'));
+  const readLinked = () => {
+    const linked = sourceReads();
+    const fs = digestReads(host.frontendFs, linked);
+    fs.readFileUtf8(join(dir, 'toolchain/src/digest.ts'));
+    fs.resolvedPackage(join(dir, 'toolchain/src/hir/hash.ts'), '#digest', join(dir, 'toolchain/src/digest.ts'), false);
+    return linked;
+  };
+  assert.equal(sources.matches(sources.capture(readLinked(), [])), true);
+
+  const manifest = join(dir, 'toolchain/package.json');
+  rmSync(manifest);
+  // No manifest on the way up: no lexical package, unless a directory above the temporary one holds a package.json.
+  // Then the snapshot must still name the missing manifest, so that its return invalidates it.
+  const without = sources.capture(readLinked(), []);
+  if (without !== undefined) assert.ok(without.files.some(file => file.endsWith('toolchain/package.json')), 'no lexical package');
+  const mapping = file => JSON.stringify({ imports: { '#digest': './src/' + file } });
+  writeFileSync(manifest, mapping('digest.ts'));
+  if (without !== undefined) assert.equal(sources.matches(without), false, 'the missing manifest came back');
+  writeFileSync(join(dir, 'app/src/other.ts'), 'other');
+  const linked = readLinked();
+  const selected = sources.capture(linked, []);
+  assert.equal(sources.matches(selected), true);
+  writeFileSync(manifest, mapping('other.ts'));
+  assert.equal(sources.matches(selected), false, 'only the lexical imports map changed');
+  assert.equal(sources.matches(sources.capture(linked, [])), false, 'changed during code generation');
+  writeFileSync(join(dir, 'app/package.json'), mapping('digest.ts'));
+  link(manifest, join(dir, 'app/package.json'));
+  assert.equal(sources.matches(selected), false, 'same map reached through another manifest');
+});
+
+test('a package the macro imports is part of its fingerprint: editing it re-expands', { timeout: 120000 }, async () => {
+  const host = createNodeCliHost();
+  const liblith = factoryArchive();
+  const root = mkdtempSync(join(tmpdir(), 'lith-macro-graph-app-'));
+  const cacheDir = mkdtempSync(join(tmpdir(), 'lith-macro-graph-cache-'));
+  try {
+    const app = join(root, 'app');
+    const modules = join(app, 'node_modules');
+    const pkg = join(modules, 'tag-macro');
+    const lib = join(modules, 'tag-lib');
+    mkdirSync(pkg, { recursive: true });
+    mkdirSync(lib, { recursive: true });
+    writeFileSync(join(lib, 'index.ts'), 'export function tag(): string { return "v1"; }\n');
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({
+      name: 'tag-macro',
+      type: 'module',
+      exports: { './api': './api.ts' },
+      lith: { macro: { entry: './macro.ts', triggers: ['tag-macro:api.ts#tagged'] } },
+    }));
+    writeFileSync(join(pkg, 'api.ts'), 'export function tagged(): string { return ""; }\n');
+    // the helper is another package's directory, outside the macro package's own
+    writeFileSync(join(pkg, 'macro.ts'), `
+import { tag } from "../tag-lib/index.ts";
+interface Ctx { editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
+export function macro(ctx: Ctx): void {
+  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), tag()));
+}
+`);
+    writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'tag-app', type: 'module', dependencies: { 'tag-macro': '0.0.0' } }));
+    writeFileSync(join(app, 'tsconfig.json'), JSON.stringify({ extends: host.baseTsconfig, compilerOptions: { moduleResolution: 'bundler' }, files: ['main.ts'] }));
+    writeFileSync(join(app, 'main.ts'), 'import { tagged } from "tag-macro/api";\nconsole.log(tagged());\n');
+
+    // one process per build: Node caches an imported macro module for the life of the process
+    const build = async (out) => {
+      const done = spawnSync(nativeLith(), ['build', '--project', join(app, 'tsconfig.json'), '-o', out, '--cache-dir', cacheDir, '--jobs', '2'], {
+        encoding: 'utf8', env: { ...process.env, LITH_LIBLITH_A: liblith },
+      });
+      assert.equal(done.status, 0, done.stderr);
+      const run = spawnSync(out, [], { encoding: 'utf8' });
+      assert.equal(run.status, 0, run.stderr);
+      return run.stdout;
+    };
+    assert.equal(await build(join(root, 'a1')), 'v1\n');
+    assert.equal(await build(join(root, 'a2')), 'v1\n');
+    writeFileSync(join(lib, 'index.ts'), 'export function tag(): string { return "v2"; }\n');
+    assert.equal(await build(join(root, 'a3')), 'v2\n');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(cacheDir, { recursive: true, force: true });
+  }
+});
+
+// One cache for both, so the machine code of the compiler's sources is made once; the versions keep their programs apart
+const depthCache = mkdtempSync(join(tmpdir(), 'lith-macro-depth-cache-'));
+after(() => rmSync(depthCache, { recursive: true, force: true }));
+for (const layout of ['linked from a workspace', 'copied into node_modules']) {
+  test(`one macro program serves projects at every depth: packages ${layout}`, { timeout: 300000 }, () => {
+    const host = createNodeCliHost();
+    using tmp = mkdtempDisposableSync(join(tmpdir(), 'lith-macro-depth-'));
+    const root = realpathSync(tmp.path);
+    // A package.json above the temporary directory of the build is not part of the program
+    writeFileSync(join(root, 'package.json'), '{"name":"home","type":"commonjs"}');
+    mkdirSync(join(root, 'tmp'));
+    const write = (dir, version) => {
+      for (const name of ['tag-macro', 'tag-lib']) mkdirSync(join(dir, name), { recursive: true });
+      writeFileSync(join(dir, 'tag-lib/package.json'), JSON.stringify({ name: 'tag-lib', type: 'module', exports: './index.ts' }));
+      writeFileSync(join(dir, 'tag-lib/index.ts'), 'export function tag(): string { return "lib"; }\n');
+      writeFileSync(join(dir, 'tag-macro/package.json'), JSON.stringify({
+        name: 'tag-macro', version, type: 'module', exports: { './api': './api.ts' }, dependencies: { 'tag-lib': '*' },
+        lith: { macro: { entry: './macro.ts', triggers: ['tag-macro:api.ts#tagged'] } },
+      }));
+      writeFileSync(join(dir, 'tag-macro/api.ts'), 'export function tagged(): string { return ""; }\n');
+      writeFileSync(join(dir, 'tag-macro/macro.ts'), `
+import { tag } from "tag-lib";
+interface Ctx { editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
+export function macro(ctx: Ctx): void {
+  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), tag() + " ${version}"));
+}
+`);
+    };
+    /** A project in `at` that gets version `version` of the packages; what its build says of the macro program, and what it prints. */
+    const run = (at, version) => {
+      const app = join(root, at), modules = join(app, 'node_modules');
+      if (!existsSync(app)) {
+        mkdirSync(modules, { recursive: true });
+        if (layout.startsWith('copied')) write(modules, version);
+        else {
+          const workspace = join(root, 'workspace', version);
+          write(workspace, version);
+          rmSync(join(workspace, 'tag-macro/node_modules'), { recursive: true, force: true });
+          mkdirSync(join(workspace, 'tag-macro/node_modules'));
+          symlinkSync(join(workspace, 'tag-lib'), join(workspace, 'tag-macro/node_modules/tag-lib'), 'junction');
+          symlinkSync(join(workspace, 'tag-macro'), join(modules, 'tag-macro'), 'junction');
+        }
+        writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'tag-app', type: 'module', dependencies: { 'tag-macro': '*' } }));
+        writeFileSync(join(app, 'tsconfig.json'), JSON.stringify({ extends: host.baseTsconfig, compilerOptions: { moduleResolution: 'bundler' }, files: ['main.ts'] }));
+        writeFileSync(join(app, 'main.ts'), 'import { tagged } from "tag-macro/api";\nconsole.log(tagged());\n');
+      }
+      const out = join(app, 'out');
+      const done = spawnSync(nativeLith(), ['build', '--project', join(app, 'tsconfig.json'), '-o', out, '--cache-dir', depthCache, '--jobs', '4'],
+        { encoding: 'utf8', env: { ...process.env, LITH_LIBLITH_A: factoryArchive(), LITH_TIMING: '1', TMPDIR: join(root, 'tmp'), TEMP: join(root, 'tmp') } });
+      assert.equal(done.status, 0, done.stderr);
+      return [/^macro timing \((\w+)/m.exec(done.stderr)?.[1], spawnSync(out, [], { encoding: 'utf8' }).stdout];
+    };
+    const [v1, v2] = ['1', '2'].map(v => layout.split(' ')[0] + v);
+    assert.deepEqual(run('one', v1), ['cold', `lib ${v1}\n`]);
+    assert.deepEqual(run('a/b/two', v1), ['warm', `lib ${v1}\n`], 'a deeper project');
+    assert.deepEqual(run('one', v1), ['warm', `lib ${v1}\n`], 'the first project after it');
+    assert.deepEqual(run('new', v2), ['cold', `lib ${v2}\n`], 'another version of the packages');
+    assert.deepEqual(run('one', v1), ['warm', `lib ${v1}\n`], 'both versions are kept');
+  });
+}

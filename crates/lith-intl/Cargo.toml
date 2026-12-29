@@ -1,0 +1,25 @@
+[package]
+name = "lith-intl"
+description = "Base of native Intl: ICU4X with data pruned by lith.locales (lith-intl-datagen) and linked with the program by the compiler; the intl_* exports of lith:internal:system call it"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+parking_lot = "0.12"
+icu = { version = "2.4", default-features = false, features = ["serde", "unstable", "sync"] }
+icu_provider = { version = "2.4", default-features = false, features = ["deserialize_postcard_1", "sync"] }
+icu_provider_blob = { version = "2.4", default-features = false, features = ["alloc"] }
+icu_provider_adapters = { version = "2.4", default-features = false }
+fixed_decimal = { version = "0.7", default-features = false, features = ["ryu"] }
+writeable = "0.6"
+# Time zone rules (UTC offsets, DST): read the OS zoneinfo (jiff bundles it on platforms without a system time zone database)
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tz-fat", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
+
+[dev-dependencies]
+lith-intl-datagen = { path = "../lith-intl-datagen" }
+
+[lints]
+workspace = true

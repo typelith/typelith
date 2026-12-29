@@ -1,0 +1,16 @@
+true 2 2 3 null undefined
+1 a 2 x|y
+2 b 0 
+3 3 B
+K 7 I F undefined
+12 hi {"ok":true,"count":12,"items":[{"id":1,"name":"a","tags":["x","y"]},{"id":2,"name":"b","tags":[]}],"meta":{"page":3,"next":null},"keys":"K","vals":7,"index":"I","find":"F","note":"hi"}
+12 hi ok,count,items,meta,keys,vals,index,find,note
+7cls 8dict 9shape
+24000
+undefined undefined false
+4 q true 3 2 2,4,6
+9 q {"n":9,"s":"q","xs":[1,2,3],"o":{"z":true}} n,s,xs,o
+undefined true
+called
+caught true
+[object Object] false

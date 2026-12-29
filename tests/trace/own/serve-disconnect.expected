@@ -1,0 +1,7 @@
+first chunk false 42
+client read failed client gone
+stream cancelled true true true true
+pending started false
+client fetch failed client gone
+pending aborted true 1 true
+closed

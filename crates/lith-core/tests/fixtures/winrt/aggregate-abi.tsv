@@ -1,0 +1,9 @@
+# C fields	FFI type	SysV	Win64	AAPCS64	WinMD struct layout
+float a,b	{float:float}	<2 x float>	i64	[2 x float]	{"size":8,"align":4,"fields":[{"offset":0,"abi":"f32"},{"offset":4,"abi":"f32"}]}
+Point a,b	{{float:float}:{float:float}}	<2 x float>, <2 x float>	ptr	[4 x float]	{"size":16,"align":4,"fields":[{"offset":0,"abi":{"struct":"Point"}},{"offset":8,"abi":{"struct":"Point"}}]}
+Point a; float b	{{float:float}:float}	<2 x float>, float	ptr	[3 x float]	{"size":12,"align":4,"fields":[{"offset":0,"abi":{"struct":"Point"}},{"offset":8,"abi":"f32"}]}
+double a; int b	{double:int32}	double, i32	ptr	[2 x i64]	{"size":16,"align":8,"fields":[{"offset":0,"abi":"f64"},{"offset":8,"abi":"i32"}]}
+int a; Point b	{int32:{float:float}}	i64, float	ptr	[2 x i64]	{"size":12,"align":4,"fields":[{"offset":0,"abi":"i32"},{"offset":4,"abi":{"struct":"Point"}}]}
+float a; double b	{float:double}	float, double	ptr	[2 x i64]	{"size":16,"align":8,"fields":[{"offset":0,"abi":"f32"},{"offset":8,"abi":"f64"}]}
+double a,b,c	{double:double:double}	byval	ptr	[3 x double]	{"size":24,"align":8,"fields":[{"offset":0,"abi":"f64"},{"offset":8,"abi":"f64"},{"offset":16,"abi":"f64"}]}
+V a,b	{<float:float:float:float>:<float:float:float:float>}	byval	ptr	[2 x <4 x float>]	vector

@@ -1,0 +1,28 @@
+{
+  "extends": "../packages/tsconfig/tsconfig.json",
+  "compilerOptions": {
+    "moduleDetection": "force",
+    "module": "NodeNext",
+    "customConditions": ["typelith", "lith"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "lapisui",
+    "paths": {
+      "@lapisui/compiler/style": ["../packages/lapis-compiler/src/style.ts"],
+      "@typelith/http23": ["../packages/http23/src/index.ts"],
+      "@typelith/image": ["../packages/image/src/index.ts"],
+      "@typelith/db": ["../packages/db/src/index.ts"],
+      "@typelith/db/driver": ["../packages/db/src/drivers/driver-api.ts"],
+      "@typelith/db/sqlite": ["../packages/db/src/sqlite/native.ts"],
+      "lapisui": ["../packages/lapis/src/index.ts"],
+      "lapisui/signals": ["../packages/lapis/src/signals/index.ts"],
+      "lapisui/bridge": ["../packages/lapis/src/bridge.ts"],
+      "lapisui/jsx-runtime": ["../packages/lapis/src/jsx-runtime.ts"],
+      "lapisui/motion": ["../packages/lapis/src/motion.ts"],
+      "@lapisui/editor": ["../packages/lapis-editor/src/api/index.ts"],
+      "@lapisui/primitives": ["../packages/lapis-primitives/src/components/index.ts"],
+      "@lapisui/primitives/button": ["../packages/lapis-primitives/src/components/button.tsx"],
+      "lapisui/svg": ["../packages/lapis/src/svg.ts"],
+      "lapisui/testing": ["../packages/lapis/src/testing.ts"]
+    }
+  }
+}

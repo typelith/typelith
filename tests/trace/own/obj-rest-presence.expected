@@ -1,0 +1,18 @@
+1
+r1 {"c":"x"} c false true
+2
+r2 {"b":"y","c":"z"} b,c true true
+undefined
+r3 {"a":1,"c":"x"} a,c false true
+x:a:false z:a+b:true
+loop {"c":"x"} c false true
+loop {"b":"y","c":"z"} b,c true true
+loop {"b":"w","c":"v"} b,c true true
+1
+assign {"c":"x"} c false true
+0 {}  false false false
+1 {"q":"q"} q false true false
+2 {"p":2,"r":true} p,r true false true
+3 {"p":3,"q":"","r":false} p,q,r true true true
+1 {"z":3} y,z true
+-2.5 c false

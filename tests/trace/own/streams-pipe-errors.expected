@@ -1,0 +1,20 @@
+1 fulfilled w.write 1|w.write 2|w.close
+2 fulfilled w.write 1
+3 rejected src-error w.abort src-error
+4 rejected src-error 
+5 rejected TypeError r.cancel TypeError
+6 rejected RangeError 
+7 rejected stop w.abort stop|r.cancel stop
+8 rejected AbortError w.write 1|w.abort AbortError: This operation was aborted|src.cancel AbortError
+9 rejected TypeError true
+9b true
+10 rejected TypeError cw.close|r.cancel TypeError
+11 fulfilled fulfilled tee.cancel ["a","b"]
+12 rejected boom rejected boom
+13 2
+14 -1 
+15 0 slow.write 1|slow.write 2
+16 2
+17 
+18 fulfilled rejected why fulfilled ab.abort why rejected why
+19 true r

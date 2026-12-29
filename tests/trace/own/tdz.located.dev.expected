@@ -1,0 +1,34 @@
+global get true Cannot access 'x' before initialization @typelith-workspace:tests/trace/own/tdz.ts#getX:13
+global set true Cannot access 'y' before initialization @typelith-workspace:tests/trace/own/tdz.ts#setY:14
+2
+global get after no error
+1
+global set after no error
+dstr true Cannot access 'z' before initialization @typelith-workspace:tests/trace/own/tdz.ts#$arrow4:23
+compound true Cannot access 'w' before initialization @typelith-workspace:tests/trace/own/tdz.ts#$arrow5:24
+6 11
+local get true Cannot access 'a' before initialization
+local after 42
+local set true Cannot access 'b' before initialization
+b before undefined
+b 3
+block get true Cannot access 's' before initialization
+hi!
+rec true Cannot access 'v' before initialization
+30
+class method true Cannot access 'late' before initialization @typelith-workspace:tests/trace/own/tdz.ts#K.m:66
+7
+generator true Cannot access 'step' before initialization @typelith-workspace:tests/trace/own/tdz.ts#counter@step:74
+[ 3, 6 ]
+object true Cannot access 'o' before initialization
+obj:3
+15
+class new true Cannot access 'Early' before initialization @typelith-workspace:tests/trace/own/tdz.ts#make:98
+class static call true Cannot access 'Early' before initialization @typelith-workspace:tests/trace/own/tdz.ts#call:99
+class static read true Cannot access 'Early' before initialization @typelith-workspace:tests/trace/own/tdz.ts#read:100
+class static write true Cannot access 'Early' before initialization @typelith-workspace:tests/trace/own/tdz.ts#write:101
+class getter true Cannot access 'Early' before initialization @typelith-workspace:tests/trace/own/tdz.ts#accessor:102
+class value true Cannot access 'Early' before initialization @typelith-workspace:tests/trace/own/tdz.ts#value:103
+1 4 w 6 true
+class instanceof true Cannot access 'Later' before initialization @typelith-workspace:tests/trace/own/tdz.ts#isLater:119
+true

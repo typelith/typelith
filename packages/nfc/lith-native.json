@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/android.gen.ts": {
+      "platform": "android",
+      "module": "nfc_android",
+      "requires": {
+        "jvmClasses": [
+          "android/content/Context",
+          "lith/lapis/LapisContext",
+          "lith/lapis/LapisNfc"
+        ],
+        "permissions": [
+          "android.permission.NFC"
+        ]
+      }
+    }
+  }
+}

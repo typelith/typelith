@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/android.gen.ts": {
+      "platform": "android",
+      "module": "bluetooth_android",
+      "requires": {
+        "jvmClasses": [
+          "android/content/Context",
+          "android/os/Build$VERSION",
+          "lith/lapis/LapisBluetooth",
+          "lith/lapis/LapisContext",
+          "lith/lapis/LapisHost"
+        ],
+        "permissions": [
+          "android.permission.ACCESS_FINE_LOCATION:maxSdkVersion=30",
+          "android.permission.BLUETOOTH:maxSdkVersion=30",
+          "android.permission.BLUETOOTH_ADMIN:maxSdkVersion=30",
+          "android.permission.BLUETOOTH_CONNECT",
+          "android.permission.BLUETOOTH_SCAN:usesPermissionFlags=neverForLocation"
+        ]
+      }
+    },
+    "src/gen/linux.gen.ts": {
+      "platform": "linux",
+      "module": "bluetooth",
+      "requires": {
+        "dbusInterfaces": [
+          "org.bluez.Adapter1",
+          "org.bluez.Device1",
+          "org.bluez.GattCharacteristic1",
+          "org.freedesktop.DBus.ObjectManager"
+        ]
+      }
+    },
+    "src/gen/macos.gen.ts": {
+      "platform": "macos",
+      "module": "CoreBluetooth",
+      "requires": {
+        "frameworks": [
+          "CoreBluetooth"
+        ],
+        "swiftSources": [
+          "src/gen/swift/LithBindgen.swift",
+          "src/gen/swift/CoreBluetooth.gen.swift"
+        ]
+      }
+    }
+  }
+}

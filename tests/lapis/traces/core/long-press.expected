@@ -1,0 +1,10 @@
+-- a short press is a tap
+log tap
+ok tap
+-- hold for 600 ms: long press, and the release is not a tap
+ok long press fired while held
+log long
+ok no tap after a long press
+-- move 20 px while held: no long press
+log 
+ok dragging cancels the long press

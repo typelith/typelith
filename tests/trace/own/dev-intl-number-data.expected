@@ -1,0 +1,13 @@
+en {"style":"unit","unit":"kilometer-per-hour"} 50 kilometer-per-hour
+en {"style":"unit","unit":"celsius"} 21.5 celsius
+en {"style":"unit","unit":"megabyte","unitDisplay":"long"} 3 megabyte
+en {"style":"unit","unit":"kilogram","unitDisplay":"long"} 2 kilograms
+zh-Hans {"style":"currency","currency":"USD","currencyDisplay":"name"} 3.00 美元
+ja {"style":"currency","currency":"USD","currencyDisplay":"name"} 3.00 米ドル
+fr {"style":"currency","currency":"JPY"} 1 000 JP¥
+en-IN {"style":"currency","currency":"INR","currencySign":"accounting"} (₹12,34,567.50)
+fr {"style":"unit","unit":"kilometer"} 12 km
+ru {} не число
+zh-Hant {"style":"percent"} 非數值%
+en {"style":"currency","currency":"EUR","currencyDisplay":"code"} EUR NaN
+en {"style":"currency","currency":"EUR","currencyDisplay":"code"} -EUR ∞

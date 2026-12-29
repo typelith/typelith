@@ -1,0 +1,4 @@
+{
+  "extends": "../../tsconfig/tsconfig.json",
+  "compilerOptions": { "module": "NodeNext", "types": [], "noEmit": true }
+}

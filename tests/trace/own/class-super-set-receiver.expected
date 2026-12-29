@@ -1,0 +1,13 @@
+Base.m Base.m
+own m
+own m Base.m Base.m
+true false m
+Base.m
+5 5 false
+5 5 9 true
+SDerived.hello SBase.hello SDerived.hello
+own m own m own m m
+true Base.m false
+9 SDerived.hello 9 SDerived.hello false
+5 9 true 5
+41 5 9 5

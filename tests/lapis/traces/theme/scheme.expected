@@ -1,0 +1,56 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui setClass 16777219 "flex flex-col p-2 bg-background"
+ui createElement 16777220 Text
+ui setClass 16777220 "text-sm text-foreground dark:text-brand-50"
+ui createElement 16777221 Marker
+ui insert 16777220 16777221 0
+ui createText 16777222 "scheme light render 1"
+ui insert 16777220 16777222 16777221
+ui insert 16777219 16777220 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 6.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 4.1 into 3.1 before end
+  insert 6.1 into 4.1 before end
+  box 1.1 0 0 240 80 opacity 1
+  box 3.1 0 0 240 36 opacity 1
+  paint 3.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 8 8 224 20 opacity 1
+  box 6.1 0 0 224 20 opacity 1
+  glyphs 6.1 #09090bff 14 "scheme light render 1" last-x 126.8408203125 baseline 14.853515625
+start: setting system dark=false renders 1
+  card bg #ffffffff label color #09090bff
+ui setText 16777222 "scheme dark render 1"
+after setColorScheme(dark), before the microtask: setting dark dark=true renders 1
+  card bg #09090bff label color #eef2ffff
+tx 2
+  paint 3.1 bg #09090bff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 4.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  glyphs 6.1 #eef2ffff 14 "scheme dark render 1" last-x 128.392578125 baseline 14.853515625
+dark: setting dark dark=true renders 1
+  card bg #09090bff label color #eef2ffff
+dark again (no-op): setting dark dark=true renders 1
+  card bg #09090bff label color #eef2ffff
+ui setText 16777222 "scheme light render 1"
+tx 3
+  paint 3.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 4.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  glyphs 6.1 #09090bff 14 "scheme light render 1" last-x 126.8408203125 baseline 14.853515625
+system: setting system dark=false renders 1
+  card bg #ffffffff label color #09090bff
+ui remove 16777222
+ui remove 16777221
+ui remove 16777220
+ui remove 16777219
+ui remove 16777218
+ui remove 16777217
+end

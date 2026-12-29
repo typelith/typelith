@@ -1,0 +1,52 @@
+{
+  "name": "typelith-workspace",
+  "private": true,
+  "description": "Typelith, an ahead-of-time compiler for TypeScript, and Lapis UI",
+  "license": "MPL-2.0",
+  "homepage": "https://github.com/typelith/typelith",
+  "repository": { "type": "git", "url": "git+https://github.com/typelith/typelith.git" },
+  "bugs": "https://github.com/typelith/typelith/issues",
+  "type": "module",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=26"
+  },
+  "lith": {
+    "locales": [
+      "en",
+      "zh-Hans",
+      "zh-Hant",
+      "ja",
+      "ko",
+      "de",
+      "fr",
+      "es",
+      "ru",
+      "ar"
+    ]
+  },
+  "scripts": {
+    "check": "node tools/gates.mjs --tier check",
+    "lint": "oxlint packages tools",
+    "spine": "node --import ./packages/host-node/src/ts-loader.mjs tools/ir-spine.mjs",
+    "gate:mr": "node tools/gates.mjs --tier mr --changed origin/main",
+    "gate:mr:full": "node tools/gates.mjs --tier mr",
+    "gate:core": "node tools/gates.mjs --tier mr --lane core --changed origin/main",
+    "gate:lapis": "node tools/gates.mjs --tier mr --lane lapis --changed origin/main",
+    "gate:daily": "node tools/gates.mjs --tier daily",
+    "gate:release": "node tools/gates.mjs --tier release"
+  },
+  "devDependencies": {
+    "@typelith/android": "workspace:*",
+    "@typelith/db": "workspace:*",
+    "@typelith/dbus": "workspace:*",
+    "@typelith/tsconfig": "workspace:*",
+    "@typelith/windows": "workspace:*",
+    "@maskito/core": "5.6.1",
+    "@types/node": "^24.19.2",
+    "embla-carousel": "8.6.0",
+    "jsdom": "26.1.0",
+    "oxlint": "^1.98.0",
+    "typescript7": "npm:typescript@7.1.2"
+  }
+}

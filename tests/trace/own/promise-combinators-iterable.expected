@@ -1,0 +1,9 @@
+all gen 1,2,3
+all set x,y
+all string a,b,c
+allSettled fulfilled,fulfilled,fulfilled
+race 2
+any 2
+returned a promise true
+rejected: next failed
+race rejected: next failed

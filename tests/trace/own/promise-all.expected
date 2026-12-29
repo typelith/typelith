@@ -1,0 +1,5 @@
+4 slow fast 42 true
+empty 0
+rejected: bad
+2 TWO
+[{"status":"fulfilled","value":8}]

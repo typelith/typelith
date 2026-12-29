@@ -1,0 +1,6 @@
+{"x":3} undefined 0
+{"p":{"x":3},"items":[{"x":3},null,{"key":"2","child":{"x":3}}]} 0
+{"ctor":"class:ctor","instance":{"key":"instance","child":{"x":3}}}
+["class:0",null] 0
+{"double":6,"x":3} 1
+{"p":{"x":3}} 1

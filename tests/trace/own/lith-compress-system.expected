@@ -1,0 +1,11 @@
+3421780262 3421780262 4294967295
+true 9 3421780262
+99 51
+true 9 3421780262
+99 51
+true 9 3421780262
+99 51
+0
+invalid gzip true
+true ENOENT open out/tmp/lith-compress-system/missing -2
+true ENOENT open out/tmp/lith-compress-system/missing -2

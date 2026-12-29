@@ -1,0 +1,13 @@
+29 February 2024 [{"type":"day","value":"29"},{"type":"literal","value":" "},{"type":"month","value":"February"},{"type":"literal","value":" "},{"type":"year","value":"2024"}]
+-$1,234.567 [{"type":"minusSign","value":"-"},{"type":"currency","value":"$"},{"type":"integer","value":"1"},{"type":"group","value":","},{"type":"integer","value":"234"},{"type":"decimal","value":"."},{"type":"fraction","value":"567"}]
+a🌱, é, and 𐐀 [{"type":"element","value":"a🌱"},{"type":"literal","value":", "},{"type":"element","value":"é"},{"type":"literal","value":", and "},{"type":"element","value":"𐐀"}]
+-1
+other
+{"segment":"a","index":0,"input":"a b c d e 🌱 z","isWordLike":true}
+{"segment":"e","index":8,"input":"a b c d e 🌱 z","isWordLike":true}
+{"segment":"🌱","index":10,"input":"a b c d e 🌱 z","isWordLike":false}
+{"segment":"🌱","index":10,"input":"a b c d e 🌱 z","isWordLike":false}
+{"segment":"z","index":13,"input":"a b c d e 🌱 z","isWordLike":true}
+false
+[{"type":"integer","value":"2","unit":"day"},{"type":"literal","value":" days ago"}] 1
+-1 1

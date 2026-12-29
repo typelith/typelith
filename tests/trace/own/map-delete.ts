@@ -1,0 +1,22 @@
+// delete and clear on Map and Set.
+const m = new Map<string, number>();
+for (const k of ["a", "b", "c", "d"]) m.set(k, k.charCodeAt(0));
+console.log(m.delete("b"), m.delete("b"), m.delete("zz"), m.size, m.has("b"), m.get("b"));
+let ks = "";
+for (const k of m.keys()) ks += k;
+console.log(ks);
+m.clear();
+console.log(m.size, m.has("a"));
+m.set("x", 1);
+console.log(m.size, m.get("x"));
+const s = new Set<number>();
+for (let i = 0; i < 10; i++) s.add(i % 4);
+console.log(s.size, s.delete(2), s.delete(2), s.size, s.has(2), s.has(3));
+s.clear();
+console.log(s.size);
+const big = new Map<number, number>();
+for (let i = 0; i < 2000; i++) big.set(i, i);
+for (let i = 0; i < 2000; i += 2) big.delete(i);
+let sum = 0;
+for (const v of big.values()) sum += v;
+console.log(big.size, sum);

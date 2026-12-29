@@ -1,0 +1,195 @@
+-- mount
+tx 1
+  font lith-mono 95 glyphs
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 6.1
+  create 7.1
+  create 8.1
+  create 9.1
+  create 10.1
+  create 11.1
+  create 12.1
+  create 13.1
+  create 14.1
+  create 15.1
+  create 16.1
+  create 17.1
+  create 18.1
+  create 19.1
+  create 20.1
+  create 21.1
+  create 22.1
+  create 23.1
+  create 24.1
+  create 25.1
+  create 26.1
+  create 27.1
+  create 28.1
+  create 29.1
+  create 30.1
+  create 31.1
+  create 32.1
+  create 33.1
+  create 34.1
+  create 35.1
+  create 36.1
+  create 37.1
+  create 38.1
+  create 39.1
+  create 40.1
+  create 41.1
+  create 42.1
+  create 43.1
+  create 44.1
+  create 45.1
+  create 46.1
+  create 47.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 44.1 into 3.1 before end
+  insert 40.1 into 3.1 before 44.1
+  insert 35.1 into 3.1 before 40.1
+  insert 25.1 into 3.1 before 35.1
+  insert 18.1 into 3.1 before 25.1
+  insert 4.1 into 3.1 before 18.1
+  insert 17.1 into 4.1 before end
+  insert 15.1 into 4.1 before 17.1
+  insert 14.1 into 4.1 before 15.1
+  insert 12.1 into 4.1 before 14.1
+  insert 11.1 into 4.1 before 12.1
+  insert 9.1 into 4.1 before 11.1
+  insert 8.1 into 4.1 before 9.1
+  insert 6.1 into 4.1 before 8.1
+  insert 5.1 into 4.1 before 6.1
+  insert 7.1 into 6.1 before end
+  insert 10.1 into 9.1 before end
+  insert 13.1 into 12.1 before end
+  insert 16.1 into 15.1 before end
+  insert 24.1 into 18.1 before end
+  insert 20.1 into 18.1 before 24.1
+  insert 19.1 into 18.1 before 20.1
+  insert 22.1 into 20.1 before end
+  insert 21.1 into 20.1 before 22.1
+  insert 23.1 into 22.1 before end
+  insert 33.1 into 25.1 before end
+  insert 32.1 into 25.1 before 33.1
+  insert 30.1 into 25.1 before 32.1
+  insert 29.1 into 25.1 before 30.1
+  insert 27.1 into 25.1 before 29.1
+  insert 26.1 into 25.1 before 27.1
+  insert 28.1 into 27.1 before end
+  insert 31.1 into 30.1 before end
+  insert 34.1 into 33.1 before end
+  insert 39.1 into 35.1 before end
+  insert 37.1 into 35.1 before 39.1
+  insert 36.1 into 35.1 before 37.1
+  insert 38.1 into 37.1 before end
+  insert 43.1 into 40.1 before end
+  insert 42.1 into 40.1 before 43.1
+  insert 41.1 into 40.1 before 42.1
+  insert 46.1 into 44.1 before end
+  insert 45.1 into 44.1 before 46.1
+  insert 47.1 into 46.1 before end
+  box 1.1 0 0 240 360 opacity 1
+  box 3.1 0 0 240 360 opacity 1
+  paint 3.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 8 8 200 80.0625 opacity 1
+  box 5.1 0 0 200 80.0625 opacity 1
+  glyphs 5.1 #000000ff 16 "Plain " last-x 35.578125 baseline 17.546875
+  box 6.1 0 0 200 80.0625 opacity 1
+  box 7.1 0 0 200 80.0625 opacity 1
+  glyphs 7.1 #dc2626ff 16 bold "bold red" last-x 95.9453125 baseline 17.546875
+  box 8.1 0 0 200 80.0625 opacity 1
+  glyphs 8.1 #000000ff 16 " and " last-x 136.984375 baseline 17.546875
+  box 9.1 0 0 200 80.0625 opacity 1
+  box 10.1 0 0 200 80.0625 opacity 1
+  glyphs 10.1 #000000ff 16 italic "italic" last-x 165.4375 baseline 17.546875
+  box 11.1 0 0 200 80.0625 opacity 1
+  glyphs 11.1 #000000ff 16 "plus " last-x 29.3515625 baseline 48.3203125
+  box 12.1 0 0 200 80.0625 opacity 1
+  inline 12.1 | rect #f3f4f6ff 33.796875 35 65.609375 18.125 r 4 4 4 4
+  box 13.1 0 0 200 80.0625 opacity 1
+  glyphs 13.1 #000000ff 16 mono "code()" last-x 85.8046875 baseline 48.3203125
+  box 14.1 0 0 200 80.0625 opacity 1
+  glyphs 14.1 #000000ff 16 " then " last-x 134.9921875 baseline 48.3203125
+  box 15.1 0 0 200 80.0625 opacity 1
+  box 16.1 0 0 200 80.0625 opacity 1
+  glyphs 16.1 #000000ff 24 "BIG" last-x 162.11328125 baseline 48.3203125
+  box 17.1 0 0 200 80.0625 opacity 1
+  glyphs 17.1 #000000ff 16 "words that wrap." last-x 112.9375 baseline 73.609375
+  box 18.1 8 96.0625 157.46875 24 opacity 1
+  inline 18.1 | line #000000ff 0 13.40625 157.46875 1.171875 solid
+  box 19.1 0 0 157.46875 24 opacity 1
+  glyphs 19.1 #000000ff 16 "see " last-x 25.796875 baseline 17.546875
+  box 20.1 0 0 157.46875 24 opacity 1
+  inline 20.1 | line #ef4444ff 30.2421875 21.546875 87.1875 2 dashed
+  box 21.1 0 0 157.46875 24 opacity 1
+  glyphs 21.1 #000000ff 16 "dashed " last-x 82.734375 baseline 17.546875
+  box 22.1 0 0 157.46875 24 opacity 1
+  box 23.1 0 0 157.46875 24 opacity 1
+  glyphs 23.1 #2563ebff 16 "blue" last-x 108.53125 baseline 17.546875
+  box 24.1 0 0 157.46875 24 opacity 1
+  glyphs 24.1 #000000ff 16 " done" last-x 148.5703125 baseline 17.546875
+  box 25.1 8 128.0625 135.859375 26.53125 opacity 1
+  box 26.1 0 0 135.859375 26.53125 opacity 1
+  glyphs 26.1 #000000ff 16 "H" last-x 0 baseline 18.49349021911621
+  box 27.1 0 0 135.859375 26.53125 opacity 1
+  box 28.1 0 0 135.859375 26.53125 opacity 1
+  glyphs 28.1 #000000ff 12 "2" last-x 11.5546875 baseline 22.69348907470703
+  box 29.1 0 0 135.859375 26.53125 opacity 1
+  glyphs 29.1 #000000ff 16 "O and x" last-x 66.259765625 baseline 18.49349021911621
+  box 30.1 0 0 135.859375 26.53125 opacity 1
+  box 31.1 0 0 135.859375 26.53125 opacity 1
+  glyphs 31.1 #000000ff 12 "2" last-x 74.259765625 baseline 12.16015625
+  box 32.1 0 0 135.859375 26.53125 opacity 1
+  glyphs 32.1 #000000ff 16 " and " last-x 112.07421875 baseline 18.49349021911621
+  box 33.1 0 0 135.859375 26.53125 opacity 1
+  box 34.1 0 0 135.859375 26.53125 opacity 1
+  glyphs 34.1 #000000ff 12 "mid" last-x 129.181640625 baseline 18.65364646911621
+  box 35.1 8 162.59375 96 96 opacity 1
+  box 36.1 0 0 96 96 opacity 1
+  glyphs 36.1 #000000ff 16 "find " last-x 25.796875 baseline 17.546875
+  box 37.1 0 0 96 96 opacity 1
+  inline 37.1 | rect #fef08aff 30.2421875 3.0625 24.2421875 17.875 r 2 0 0 2 | rect #fef08aff 0 27.0625 59.578125 17.875 | rect #fef08aff 0 51.0625 86.4765625 17.875 r 0 2 2 0
+  box 38.1 0 0 96 96 opacity 1
+  glyphs 38.1 #000000ff 16 "thekeywordacross lines" last-x 76.4765625 baseline 17.546875
+  box 39.1 0 0 96 96 opacity 1
+  glyphs 39.1 #000000ff 16 "here" last-x 23.125 baseline 89.546875
+  box 40.1 8 266.59375 56.046875 48 opacity 1
+  box 41.1 0 0 56.046875 48 opacity 1
+  glyphs 41.1 #000000ff 16 "line one" last-x 47.1484375 baseline 17.546875
+  box 42.1 0 0 56.046875 48 opacity 1
+  glyphs 42.1 #000000ff 16 "" last-x 0 baseline 0
+  box 43.1 0 0 56.046875 48 opacity 1
+  glyphs 43.1 #000000ff 16 "line two" last-x 45.3515625 baseline 41.546875
+  box 44.1 8 322.59375 96 24 opacity 1 clip
+  glyphs 44.1 #000000ff 16 "..." last-x 84.171875 baseline 17.546875
+  box 45.1 0 0 96 24 opacity 1
+  glyphs 45.1 #000000ff 16 "aaa " last-x 26.6953125 baseline 17.546875
+  box 46.1 0 0 96 24 opacity 1
+  box 47.1 0 0 96 24 opacity 1
+  glyphs 47.1 #000000ff 16 bold "bbb c" last-x 66.28125 baseline 17.546875
+checksum 955250452
+ok the bold span is bold and red, without decoration bits
+ok text nodes and spans share the paragraph's content box
+ok the text-2xl span is 24 px
+ok mixed sizes share a baseline
+ok the dashed underline is drawn once by its declaring span
+ok the owner's line-through spans the line
+ok align-sub lowers, align-super raises
+ok the highlight wraps: one background per line, rounded only at the outer ends
+ok <Break/> starts a line
+ok line-clamp: the owner draws the ellipsis in its own (regular) font
+-- click the bold span, the highlight's second line, and the owner
+events bold mixed mark mixed
+ok clicks hit the fragment under the point and bubble to the owner
+-- recolor the span
+tx 2
+  glyphs 7.1 #2563ebff 16 bold "bold red" last-x 95.9453125 baseline 17.546875
+checksum 1688905765
+ok only the span's text is repainted
+done

@@ -1,0 +1,5 @@
+# Read-only session for static text (UITextInteraction(.nonEditable)): selection and copy only; keyboard and editing do nothing.
+uitext.open static
+uitext.insertText "x"
+uitext.setText "y"
+expect text="" canBecomeFirstResponder=true

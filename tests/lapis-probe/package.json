@@ -1,0 +1,16 @@
+{
+  "name": "lapis-probe",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "lapisui": "file:../../packages/lapis",
+    "@typelith/i18n": "file:../../packages/i18n"
+  },
+  "lith": {
+    "macros": {
+      "@lapisui/compiler": {
+        "unknownClass": "warn"
+      }
+    }
+  }
+}

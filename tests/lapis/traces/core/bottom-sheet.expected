@@ -1,0 +1,75 @@
+  gesture 6.1 drag axis-y momentum elastic 0.5 - v6.1 threshold 8 x [*, *] y [40, 300] spring (400 40 1) snaps 40 170 300
+closed at 300
+-- slow drag up 100 px, hold still, release: the nearest snap point (MID)
+press sheet 300 commands 0
+drag 1 sheet 290 commands 0
+drag 2 sheet 280 commands 0
+drag 3 sheet 270 commands 0
+drag 4 sheet 260 commands 0
+drag 5 sheet 250 commands 0
+drag 6 sheet 240 commands 0
+drag 7 sheet 230 commands 0
+drag 8 sheet 220 commands 0
+drag 9 sheet 210 commands 0
+drag 10 sheet 200 commands 0
+release 0 sheet 198.76 commands 0
+release 1 sheet 195.94 commands 0
+release 2 sheet 192.51 commands 0
+release 3 sheet 189.02 commands 0
+release 9 sheet 175.14 commands 0
+release 19 sheet 170.37 commands 0
+release 29 sheet 170.02 commands 0
+release 39 sheet 170 commands 0
+release 49 sheet 170 commands 0
+ok snapped to MID
+-- fling up from MID: the projected rest is past the top, so it snaps OPEN
+press sheet 170 commands 0
+fling 1 sheet 140 commands 0
+fling 2 sheet 110 commands 0
+fling 3 sheet 80 commands 0
+release 0 sheet 56.73 commands 0
+release 1 sheet 43.21 commands 0
+release 2 sheet 35.83 commands 0
+release 3 sheet 32.26 commands 0
+release 9 sheet 34.72 commands 0
+release 19 sheet 39.5 commands 0
+release 29 sheet 40 commands 0
+release 39 sheet 40 commands 0
+release 49 sheet 40 commands 0
+ok snapped OPEN
+-- drag up past the top: elastic (follows half)
+press sheet 40 commands 0
+over 1 sheet 30 commands 0
+over 2 sheet 20 commands 0
+over 3 sheet 10 commands 0
+ok 60 px past the top shows 30 (dragElastic 0.5)
+release 0 sheet 11.24 commands 0
+release 1 sheet 14.06 commands 0
+release 2 sheet 17.49 commands 0
+release 3 sheet 20.98 commands 0
+release 9 sheet 34.86 commands 0
+release 19 sheet 39.63 commands 0
+release 29 sheet 39.98 commands 0
+release 39 sheet 40 commands 0
+release 49 sheet 40 commands 0
+ok springs back to OPEN
+-- fling down: closed
+press sheet 40 commands 0
+down 1 sheet 80 commands 0
+down 2 sheet 120 commands 0
+down 3 sheet 160 commands 0
+down 4 sheet 200 commands 0
+release 0 sheet 233.15 commands 0
+release 1 sheet 255.64 commands 0
+release 2 sheet 270.83 commands 0
+release 3 sheet 281.02 commands 0
+release 9 sheet 299.16 commands 0
+release 19 sheet 300 commands 0
+release 29 sheet 300 commands 0
+release 39 sheet 300 commands 0
+release 49 sheet 300 commands 0
+ok snapped CLOSED
+ok no UI-thread commands while dragging or settling
+ok y.value is the presented value
+log end offset -101 velocity 0 | end offset -113 velocity -1860 | end offset -29 velocity 0 | end offset 193 velocity 2496
+checksum 379215956

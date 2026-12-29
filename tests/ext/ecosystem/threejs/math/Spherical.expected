@@ -1,0 +1,8 @@
+ok   Maths > Spherical > Instancing (6/6)
+ok   Maths > Spherical > set (3/3)
+ok   Maths > Spherical > clone (2/2)
+ok   Maths > Spherical > copy (2/2)
+ok   Maths > Spherical > makeSafe (3/3)
+ok   Maths > Spherical > setFromVector3 (6/6)
+ok   Maths > Spherical > setFromCartesianCoords (6/6)
+# tests 7 pass 7 fail 0 | assertions 28 pass 28 fail 0

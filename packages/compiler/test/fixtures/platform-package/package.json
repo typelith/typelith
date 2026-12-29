@@ -1,0 +1,16 @@
+{
+  "name": "platform-example",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "imports": {
+    "#host": {
+      "lith-ios": "./src/host/ios.ts",
+      "lith-macos": "./src/host/macos.ts",
+      "lith-darwin": "./src/host/darwin.ts",
+      "lith-android": "./src/host/android.ts",
+      "lith-windows": "./src/host/windows.ts",
+      "lith-linux": "./src/host/linux.ts",
+      "default": "./src/host/unsupported.ts"
+    }
+  }
+}

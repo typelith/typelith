@@ -1,0 +1,25 @@
+4 8 12 7 0
+get x number
+get y number
+get tag number
+get kind number
+get norm number
+get add function
+get scale function
+get z undefined
+get missing undefined
+get x 1
+set x [ true, 3 ]
+set tag [ true, 8 ]
+set kind [ true, 'string', 'k' ]
+get norm 3606
+set norm [ true, 10 ]
+q.z [ 3, true, 30 ]
+has [ true, true, true, false ]
+static count 0
+static make [ 4.5, 6, 1 ]
+set limit [ true, 9, 19 ]
+set count [ true, 5, 59 ]
+static has [ true, true, false ]
+11.320502943378438 8 59
+utf16 key [ 3, true, 4, false ]

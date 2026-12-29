@@ -1,0 +1,7 @@
+# Tap outside the composition while composing (UITextInteraction sets selectedTextRange): commit the composition first (like UITextField); the caret display is reactivated.
+uitext.open editable
+uitext.insertText "ab"
+uitext.setMarkedText "ka" sel(2,0)
+expect uiEffects=[Open { sid: 16777217, kind: Editable }; Focus { sid: 16777217 }; MarkedChanged { sid: 16777217 }]
+uitext.setSelectedRange 0 0
+expect text="abka" markedTextRange=nil selectedTextRange=0,0 uiEffects=[MarkedChanged { sid: 16777217 }] delegate=[]

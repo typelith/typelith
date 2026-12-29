@@ -1,0 +1,19 @@
+# Key routing (following GPUI handle_key_event)
+client.insertText "x"
+expect route[printable,base=a]=Ime route[ime,printable,base=j]=Ime route[]=Ime
+expect route[cmd,printable,base=c]=Command(Copy) route[cmd,printable,base=v]=Command(Paste) route[cmd,shift,printable,base=z]=Command(Redo)
+# App shortcuts such as Cmd+` go to TS (not into the input method, so non-QWERTY layouts do not swallow them); Cmd+← goes to the input method to produce a selector
+expect route[cmd,printable,base=`]=Ts route[cmd]=Ime
+# onKeyDown on the focus path: ask TS first (serialized); while composing, still the input method first; queued keys make later ones line up behind
+client.listeners on
+expect route[printable,base=a]=AskTs
+client.setMarkedText "j" sel(1,0)
+expect route[printable,base=a]=Ime
+client.unmarkText
+client.listeners off
+expect route[queued,printable,base=a]=AskTs
+# Blur: without a session keys go to TS as usual; while composing, make the input method drop its composition state
+client.setMarkedText "ka" sel(2,0)
+expect effects=[InvalidateCoordinates]
+client.deactivate
+expect route[printable,base=a]=Ts effects=[DiscardMarkedText]

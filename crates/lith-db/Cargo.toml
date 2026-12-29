@@ -1,0 +1,20 @@
+[package]
+name = "lith-db"
+description = "Shared SQL segment codecs"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[features]
+test-codecs = []
+
+[dependencies]
+lith = { path = "../lith", default-features = false, features = ["rt"] }
+
+[lints]
+workspace = true

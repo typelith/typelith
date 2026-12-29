@@ -1,0 +1,6 @@
+ok   Core > EventDispatcher > Instancing (1/1)
+ok   Core > EventDispatcher > addEventListener (4/4)
+ok   Core > EventDispatcher > hasEventListener (2/2)
+ok   Core > EventDispatcher > removeEventListener (5/5)
+ok   Core > EventDispatcher > dispatchEvent (3/3)
+# tests 5 pass 5 fail 0 | assertions 15 pass 15 fail 0

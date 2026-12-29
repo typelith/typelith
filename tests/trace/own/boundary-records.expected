@@ -1,0 +1,38 @@
+stat 5 true false false true true true true
+stat dir false true
+readdir 41,62,73,1f600,ff5e
+entry 41 true false false
+entry 62 true false false
+entry 73 false true false
+entry 1f600 true false false
+entry ff5e true false false
+stat missing Error ENOENT: no such file or directory, stat 'out/tmp/boundary-records/nope'
+stat nul TypeError The argument 'path' must be a string, Uint8Array, or URL without null bytes. Received 'out/tmp/boundary-records/a\x00b'
+read nul TypeError The argument 'path' must be a string, Uint8Array, or URL without null bytes. Received 'out/tmp/boundary-records/x\x00'
+write nul TypeError The argument 'path' must be a string, Uint8Array, or URL without null bytes. Received 'out/tmp/boundary-records/x\x00y'
+read long nul TypeError The argument 'path' must be a string, Uint8Array, or URL without null bytes. Received 'ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp...
+readdir file Error ENOTDIR: not a directory, scandir 'out/tmp/boundary-records/b.txt'
+spawn 5 null out err true
+signal null SIGTERM
+ignored 0 0
+digest sha1 169,153,62,54,71,6
+digest SHA-256 186,120,22,191,143,1
+digest sha384 203,0,117,63,69,163
+digest SHA-512 221,175,53,161,147,97
+hash cb00753f45a35e8b
+number 1,230 [{"type":"minusSign","value":"-"},{"type":"integer","value":"0"},{"type":"decimal","value":"."},{"type":"fraction","value":"5"}]
+number resolved en-US latn lessPrecision
+date [{"type":"day","value":"29"},{"type":"literal","value":" "},{"type":"month","value":"Feb"},{"type":"literal","value":" "},{"type":"year","value":"2024"},{"type":"literal","value":", "},{"type":"hour","value":"13"},{"type":"literal","value":":"},{"type":"minute","value":"05"}]
+date resolved UTC h23
+segment "Hi" 0 true
+segment "," 2 false
+segment " " 3 false
+segment "you" 4 true
+segment " " 7 false
+segment "2" 8 true
+segment "!" 9 false
+locale en-Latn-US en Latn US gregory h12 true upper undefined undefined
+display Germany Unknown Region
+display invalid Error invalid_argument
+list [{"type":"element","value":"a"},{"type":"literal","value":", "},{"type":"element","value":"b"},{"type":"literal","value":", or "},{"type":"element","value":"c"}]
+relative [{"type":"integer","value":"2","unit":"day"},{"type":"literal","value":" days ago"}]

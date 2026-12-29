@@ -1,0 +1,9 @@
+# Geometry queries are answered synchronously in view coordinates (= field-local; the session view follows the field) (O(log n); iOS 17 queries per character, #128406).
+multiline
+geometry mono 10 20
+uitext.open editable
+uitext.insertText "hello\nworld"
+expect caretRect(6)=-1,20,2,20 viewFirstRect(1,3)=10,0,20,20 viewFirstRect(3,9)=30,0,20,20
+expect selectionRects(3,8)=[30,0,25,20,s; 0,20,20,20,e] selectionRects(2,2)=[19,0,2,20,se]
+expect positionIn(2,down,1)=8 positionIn(8,up,1)=2 positionIn(0,left,1)=0 positionIn(11,right,3)=11
+expect closestPosition(31,25)=9 closestPosition(500,5)=5

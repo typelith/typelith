@@ -1,0 +1,5 @@
+ok   Core > InterleavedBufferAttribute > Instancing (1/1)
+ok   Core > InterleavedBufferAttribute > count (1/1)
+ok   Core > InterleavedBufferAttribute > isInterleavedBufferAttribute (1/1)
+ok   Core > InterleavedBufferAttribute > setX (2/2)
+# tests 4 pass 4 fail 0 | assertions 5 pass 5 fail 0

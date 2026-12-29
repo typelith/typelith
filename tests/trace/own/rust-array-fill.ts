@@ -1,0 +1,25 @@
+// Exercise Rust typed fill entry selection; the same public behavior runs on legacy.
+const numbers = [1, 2, 3, 4];
+console.log(numbers.fill(7, 1, -1) === numbers, numbers.join(","));
+numbers.fill(9, 3, 1);
+numbers.fill(8, 2, 2);
+console.log(numbers.join(","));
+numbers.fill(5, -Infinity, Infinity);
+console.log(numbers.join(","));
+const booleans = [true, false, true];
+booleans.fill(false, 1);
+console.log(booleans.join(","));
+const optional: (number | null | undefined)[] = [1, 2, null, undefined];
+optional.fill(undefined, 0, 1);
+optional.fill(null, 1, 2);
+optional.fill(3.5, 2, 3);
+optional.fill(NaN, 3);
+console.log(optional[0] === undefined, optional[1] === null, optional[2], Number.isNaN(optional[3] as number));
+const first = { name: "first" };
+const second = { name: "second" };
+const objects = [first, second, first];
+objects.fill(second, 0, 2);
+console.log(objects[0] === second, objects[1] === second, objects[2] === first);
+console.log(objects.map(x => x.name).join(","));
+const empty: number[] = [];
+console.log(empty.fill(1).length);

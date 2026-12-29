@@ -1,0 +1,21 @@
+iter!
+a 1
+keys!
+a
+entries!
+a 1
+iter!
+d 2
+set iter!
+3
+set keys!
+3
+set values!
+3
+set entries!
+3 3
+iter!
+a
+1
+set iter!
+3

@@ -1,0 +1,32 @@
+true a true
+WeakRef {} [object WeakRef] object true
+true true true a
+3 42 v 1
+fresh true
+dropped
+number TypeError WeakRef: invalid target
+string TypeError WeakRef: invalid target
+null TypeError WeakRef: invalid target
+undefined TypeError WeakRef: invalid target
+boolean TypeError WeakRef: invalid target
+label a true
+FinalizationRegistry {} [object FinalizationRegistry] true
+undefined undefined undefined
+true false false false
+true false
+held === target TypeError FinalizationRegistry.prototype.register: target and holdings must not be same
+held === token undefined
+true
+target number TypeError FinalizationRegistry.prototype.register: invalid target
+target string TypeError FinalizationRegistry.prototype.register: invalid target
+token number TypeError Invalid unregisterToken ('1')
+token string TypeError Invalid unregisterToken ('tok')
+token null TypeError Invalid unregisterToken ('null')
+token undefined undefined
+unregister number TypeError Invalid unregisterToken ('1')
+unregister undefined TypeError Invalid unregisterToken ('undefined')
+cleanup not callable true
+true
+after microtasks: async fresh dropped
+true true true true true
+cleaned 0

@@ -1,0 +1,10 @@
+mathSqrt: 3
+mathMaxWithOneOperation: 3
+mathMaxWithMultiOperation: 9
+mathMinWithOneOperation: 2
+mathMinWithMultiOperation: 1
+mathPowWithZero: 1
+mathPowWithNegative: 0.1111111111111111
+mathPowWithPositive: 9
+mathAbs: 3
+mathNested: 27

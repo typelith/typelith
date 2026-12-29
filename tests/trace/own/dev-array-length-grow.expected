@@ -1,0 +1,10 @@
+3 3
+x,u,u
+true true
+3 true x,,
+TypeError 1
+TypeError 2
+TypeError 1
+1 1
+TypeError 1 [true]
+0

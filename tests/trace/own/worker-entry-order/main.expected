@@ -1,0 +1,4 @@
+a reads 7
+a is early ReferenceError
+worker
+exit 0

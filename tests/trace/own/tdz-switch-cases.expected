@@ -1,0 +1,15 @@
+0 0 a1
+0 1 true Cannot access 'a' before initialization
+0 2 b2
+0 3 true Cannot access 'b' before initialization
+0 4 c4
+0 5 true Cannot access 'd' before initialization
+0 6 none
+1 0 a1
+1 1 true Cannot access 'a' before initialization
+1 2 b2
+1 3 true Cannot access 'b' before initialization
+1 4 c4
+1 5 true Cannot access 'd' before initialization
+1 6 none
+count 1125

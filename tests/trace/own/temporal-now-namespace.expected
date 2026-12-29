@@ -1,0 +1,21 @@
+typeof Temporal: object
+typeof Temporal.Now: object
+Now toString: [object Temporal.Now]
+Temporal toString: [object Temporal]
+Now instant typeof: function
+Now instant is Instant: true
+Now timeZoneId string: string
+Now plainDateISO: true
+Now zonedDateTimeISO: UTC
+Now plainTimeISO: true
+Now plainDateTimeISO: true
+Now.instant receiver: true
+alias instanceof: true
+alias new PlainDate: 2024-03-15
+alias Now: true
+alias typeof Now: object
+alias same: true
+alias class same: true
+shadow: local
+destructured PlainDate: 2024-01-02
+destructured Now: true

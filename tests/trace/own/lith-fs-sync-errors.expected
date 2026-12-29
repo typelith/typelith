@@ -1,0 +1,39 @@
+readFileSync true ENOENT: no such file or directory, open 'out/tmp/lith-fs-sync-errors/nope'
+readFileSync dir true EISDIR: illegal operation on a directory, read
+readFileBytesSync true ENOENT: no such file or directory, open 'out/tmp/lith-fs-sync-errors/nope'
+writeFileSync true ENOENT: no such file or directory, open 'out/tmp/lith-fs-sync-errors/no/x'
+appendFileSync true ENOENT: no such file or directory, open 'out/tmp/lith-fs-sync-errors/no/x'
+statSync true ENOENT: no such file or directory, stat 'out/tmp/lith-fs-sync-errors/nope'
+lstatSync true ENOENT: no such file or directory, lstat 'out/tmp/lith-fs-sync-errors/nope'
+mkdirSync exists true EEXIST: file already exists, mkdir 'out/tmp/lith-fs-sync-errors/d'
+mkdirSync parent true ENOENT: no such file or directory, mkdir 'out/tmp/lith-fs-sync-errors/no/x'
+mkdirSync file true EEXIST: file already exists, mkdir 'out/tmp/lith-fs-sync-errors/f'
+mkdirSync notdir true ENOTDIR: not a directory, mkdir 'out/tmp/lith-fs-sync-errors/f/g'
+readdirSync true ENOENT: no such file or directory, scandir 'out/tmp/lith-fs-sync-errors/nope'
+readdirSync file true ENOTDIR: not a directory, scandir 'out/tmp/lith-fs-sync-errors/f'
+rmSync true ENOENT: no such file or directory, lstat 'out/tmp/lith-fs-sync-errors/nope'
+rmSync dir true Path is a directory: rm returned EISDIR (is a directory) out/tmp/lith-fs-sync-errors/d
+rmSync dir force true Path is a directory: rm returned EISDIR (is a directory) out/tmp/lith-fs-sync-errors/d
+rmSync notdir force true ENOTDIR: not a directory, lstat 'out/tmp/lith-fs-sync-errors/f/x'
+rmdirSync true ENOENT: no such file or directory, rmdir 'out/tmp/lith-fs-sync-errors/nope'
+rmdirSync full true ENOTEMPTY: directory not empty, rmdir 'out/tmp/lith-fs-sync-errors/d'
+unlinkSync true ENOENT: no such file or directory, unlink 'out/tmp/lith-fs-sync-errors/nope'
+unlinkSync dir true EISDIR: illegal operation on a directory, unlink 'out/tmp/lith-fs-sync-errors/d'
+renameSync true ENOENT: no such file or directory, rename 'out/tmp/lith-fs-sync-errors/nope' -> 'out/tmp/lith-fs-sync-errors/x'
+copyFileSync true ENOENT: no such file or directory, copyfile 'out/tmp/lith-fs-sync-errors/nope' -> 'out/tmp/lith-fs-sync-errors/x'
+realpathSync true ENOENT: no such file or directory, lstat '<cwd>/out/tmp/lith-fs-sync-errors/nope'
+utimesSync true ENOENT: no such file or directory, utime 'out/tmp/lith-fs-sync-errors/nope'
+existsSync false false
+readFileBytesSync code ENOENT
+renameSync ENOENT rename out/tmp/lith-fs-sync-errors/nope out/tmp/lith-fs-sync-errors/x
+copyFileSync ENOENT copyfile out/tmp/lith-fs-sync-errors/nope out/tmp/lith-fs-sync-errors/x
+linkSync ENOENT link out/tmp/lith-fs-sync-errors/nope out/tmp/lith-fs-sync-errors/x
+symlinkSync EEXIST symlink target out/tmp/lith-fs-sync-errors/f
+symlinkSync exists true EEXIST: file already exists, symlink 'target' -> 'out/tmp/lith-fs-sync-errors/f'
+rename ENOENT rename out/tmp/lith-fs-sync-errors/nope out/tmp/lith-fs-sync-errors/x
+copyFile ENOENT copyfile out/tmp/lith-fs-sync-errors/nope out/tmp/lith-fs-sync-errors/x
+link ENOENT link out/tmp/lith-fs-sync-errors/nope out/tmp/lith-fs-sync-errors/x
+symlink EEXIST symlink target out/tmp/lith-fs-sync-errors/f
+mkdirSync empty true ENOENT: no such file or directory, mkdir ''
+mkdirSync empty ENOENT mkdir  undefined
+mkdir empty ENOENT mkdir  undefined

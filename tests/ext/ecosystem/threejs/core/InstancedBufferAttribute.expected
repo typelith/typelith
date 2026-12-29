@@ -1,0 +1,5 @@
+ok   Core > InstancedBufferAttribute > Extending (1/1)
+ok   Core > InstancedBufferAttribute > Instancing (2/2)
+ok   Core > InstancedBufferAttribute > isInstancedBufferAttribute (1/1)
+ok   Core > InstancedBufferAttribute > copy (10/10)
+# tests 4 pass 4 fail 0 | assertions 14 pass 14 fail 0

@@ -1,0 +1,17 @@
+# iOS bridge: pinyin composition through UITextInput (setMarkedText replaces the composition or current selection; insertText replaces the whole composition, Flutter #59541).
+# System-initiated edits do not call inputDelegate will/did.
+uitext.open editable
+uitext.insertText "a"
+uitext.setMarkedText "n" sel(1,0)
+uitext.setMarkedText "ni" sel(2,0)
+uitext.setMarkedText "ni h" sel(4,0)
+expect text="ani h" markedTextRange=1,5 selectedTextRange=5,5 delegate=[] uiEffects=[Open { sid: 16777217, kind: Editable }; Focus { sid: 16777217 }; MarkedChanged { sid: 16777217 }; MarkedChanged { sid: 16777217 }; MarkedChanged { sid: 16777217 }]
+# Pick a candidate: insertText replaces the whole composition (not the selection inside it)
+uitext.insertText "你好"
+expect text="a你好" markedTextRange=nil selectedTextRange=3,3 mirror="a你好" uiEffects=[MarkedChanged { sid: 16777217 }]
+# Start composing with a selection: replaces the selection
+uitext.setSelectedRange 0 1
+uitext.setMarkedText "b" sel(1,0)
+expect text="b你好" markedTextRange=0,1
+uitext.unmarkText
+expect text="b你好" markedTextRange=nil delegate=[]

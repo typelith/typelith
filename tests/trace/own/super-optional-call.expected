@@ -1,0 +1,11 @@
+Base.m:derived
+103
+undefined
+14
+Base.m:derived
+Base.s
+Base.m:derived
+A.method:b A.method:b
+g1 1
+undefined 2
+undefined TypeError

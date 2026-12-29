@@ -1,0 +1,48 @@
+live 80 0 40 40
+-- veil pointer-events-none
+deco over under hit under
+  under clicked
+  root clicked
+veil over under hit under
+  under clicked
+  root clicked
+veil over root hit root
+  root clicked
+live (auto inside none) hit live
+  live clicked
+  veil clicked
+  root clicked
+inner (inherits none) hit root
+  root clicked
+-- veil takes pointer events again
+deco over under hit deco
+  deco clicked
+  veil clicked
+  root clicked
+veil over under hit veil
+  veil clicked
+  root clicked
+veil over root hit veil
+  veil clicked
+  root clicked
+live (auto inside none) hit live
+  live clicked
+  veil clicked
+  root clicked
+inner (inherits none) hit root
+  root clicked
+-- and back to none
+deco over under hit under
+  under clicked
+  root clicked
+veil over under hit under
+  under clicked
+  root clicked
+veil over root hit root
+  root clicked
+live (auto inside none) hit live
+  live clicked
+  veil clicked
+  root clicked
+inner (inherits none) hit root
+  root clicked

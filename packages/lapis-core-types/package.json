@@ -1,0 +1,15 @@
+{
+  "name": "@lapisui/core-types",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": false,
+  "type": "module",
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*"
+  },
+  "exports": {
+    "./feed": "./src/feed.ts",
+    "./playback-web": "./src/playback-web.ts",
+    ".": "./src/index.ts"
+  }
+}

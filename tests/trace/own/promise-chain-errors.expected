@@ -1,0 +1,5 @@
+first handler TypeError
+second handler TypeError
+caught bad 1
+onRejected true second
+recovered with undefined

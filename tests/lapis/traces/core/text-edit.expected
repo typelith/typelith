@@ -1,0 +1,178 @@
+-- uncontrolled defaultValue and password before focus
+free value "hello" sel 5,5 none
+secret value "pw" sel 2,2 none
+-- pinyin: n → ni → 你, then 好 (insertText replaces the whole composition)
+  plain compositionstart ""
+  plain beforeinput insertCompositionText "n" composing [0,0) cancelable false
+  plain compositionupdate "n"
+  plain input insertCompositionText "n" composing value "n"
+  plain selectionchange 1,1 none
+  plain beforeinput insertCompositionText "ni" composing [0,1) cancelable false
+  plain compositionupdate "ni"
+  plain input insertCompositionText "ni" composing value "ni"
+  plain selectionchange 2,2 none
+  plain beforeinput insertCompositionText "你" composing [0,2) cancelable false
+  plain compositionupdate "你"
+  plain input insertCompositionText "你" composing value "你"
+  plain compositionend "你"
+  plain selectionchange 1,1 none
+checksum 4016745863
+  plain compositionstart ""
+  plain beforeinput insertCompositionText "hao" composing [1,1) cancelable false
+  plain compositionupdate "hao"
+  plain input insertCompositionText "hao" composing value "你hao"
+  plain selectionchange 4,4 none
+checksum composing 1069854552
+  plain beforeinput insertCompositionText "好" composing [1,4) cancelable false
+  plain compositionupdate "好"
+  plain input insertCompositionText "好" composing value "你好"
+  plain compositionend "好"
+  plain selectionchange 2,2 none
+plain value "你好" sel 2,2 none
+-- japanese: かんじ → 漢字 (whole marked range selected), then a duplicate unmarkText (#149379)
+  plain beforeinput insertCompositionText "漢字" composing [2,5) cancelable false
+  plain compositionupdate "漢字"
+  plain input insertCompositionText "漢字" composing value "你好漢字"
+  plain selectionchange 2,4 forward
+  plain beforeinput insertCompositionText "漢字" composing [2,4) cancelable false
+  plain compositionupdate "漢字"
+  plain input insertCompositionText "漢字" composing value "你好漢字"
+  plain compositionend "漢字"
+  plain selectionchange 4,4 none
+plain value "你好漢字" sel 4,4 none
+-- korean: 한 then ㄱ; ArrowLeft commits before moving (#98590)
+  plain beforeinput insertCompositionText "ㄱ" composing [5,6) cancelable false
+  plain compositionupdate "ㄱ"
+  plain input insertCompositionText "ㄱ" composing value "你好漢字한ㄱ"
+  plain compositionend "ㄱ"
+  plain selectionchange 5,5 none
+plain value "你好漢字한ㄱ" sel 5,5 none
+-- escape cancels a composition and restores the replaced selection
+  plain selectionchange 0,2 forward
+  plain compositionstart ""
+  plain beforeinput insertCompositionText "x" composing [0,2) cancelable false
+  plain compositionupdate "x"
+  plain input insertCompositionText "x" composing value "x漢字한ㄱ"
+  plain selectionchange 1,1 none
+plain value "x漢字한ㄱ" sel 1,1 none
+  plain beforeinput insertCompositionText "你好" composing [0,1) cancelable false
+  plain compositionupdate "你好"
+  plain input insertCompositionText "你好" composing value "你好漢字한ㄱ"
+  plain compositionend "你好"
+  plain selectionchange 0,2 forward
+plain value "你好漢字한ㄱ" sel 0,2 forward
+-- undo / redo (Cmd+Z), grapheme deletion of an emoji with a skin tone
+plain value "你好漢字한" sel 5,5 none
+  plain beforeinput historyRedo "ㄱ" [5,5) cancelable false
+  plain input historyRedo "ㄱ" value "你好漢字한ㄱ"
+  plain selectionchange 6,6 none
+plain value "你好漢字한ㄱ" sel 6,6 none
+  plain beforeinput insertText "👍🏽" [6,6) cancelable false
+  plain input insertText "👍🏽" value "你好漢字한ㄱ👍🏽"
+  plain selectionchange 10,10 none
+  plain beforeinput deleteContentBackward null [6,10) cancelable false
+  plain input deleteContentBackward null value "你好漢字한ㄱ"
+  plain selectionchange 6,6 none
+plain value "你好漢字한ㄱ" sel 6,6 none
+-- clicks: caret placement, Shift+click extends, double-click selects a word, drag selects
+  plain selectionchange 3,3 none
+plain value "hello world" sel 3,3 none
+  plain selectionchange 3,8 forward
+plain value "hello world" sel 3,8 forward
+  plain selectionchange 9,9 none
+  plain selectionchange 6,11 forward
+plain value "hello world" sel 6,11 forward
+  plain selectionchange 1,1 none
+  plain selectionchange 1,4 forward
+plain value "hello world" sel 1,4 forward
+checksum selection 995929755
+  plain selectionchange 3,3 none
+  plain selectionchange 0,5 forward
+  plain selectionchange 0,11 forward
+plain (triple click) value "hello world" sel 0,11 forward
+  plain selectionchange 11,11 none
+  plain selectionchange 6,6 none
+  plain selectionchange 0,6 backward
+plain (word moves) value "hello world" sel 0,6 backward
+  plain selectionchange 1,1 none
+  plain selectionchange 1,4 forward
+-- clipboard: Cmd+C, Cmd+X, Cmd+V
+  plain copy
+clipboard "ell"
+  plain beforeinput deleteByCut null [1,4) cancelable false
+  plain input deleteByCut null value "ho world"
+  plain selectionchange 1,1 none
+  plain cut
+plain value "ho world" sel 1,1 none
+  plain selectionchange 8,8 none
+  plain beforeinput insertFromPaste "ell" [8,8) cancelable false
+  plain input insertFromPaste "ell" value "ho worldell"
+  plain selectionchange 11,11 none
+  plain paste
+plain value "ho worldell" sel 11,11 none
+  plain change "ho worldell"
+-- controlled uppercase: echoes are rewrites (no input event), user keys are never lost
+  shout input insertText "a" value "a"
+  shout input insertText "b" value "Ab"
+shout value "AB" sel 2,2 none
+-- the same with one frame of latency each way (§5.4 example 1)
+shout value "AB" sel 2,2 none
+  shout input insertText "c" value "ABc"
+  shout input insertText "d" value "ABcd"
+shout value "ABCD" sel 4,4 none
+ok converged to the uppercase value
+-- filters: digits with fullwidth IME input, maxLength 6; the composition is not filtered
+  code input insertCompositionText "１２ａ" composing value "１２ａ"
+code value "１２ａ" sel 3,3 none
+  code input insertCompositionText "12" composing value "12"
+  code compositionend "12"
+  code input insertText "3" value "123"
+  code input insertText "4" value "1234"
+  code input insertText "5" value "12345"
+  code input insertText "6" value "123456"
+code value "123456" sel 6,6 none
+-- uncontrolled: typing keeps the value; setRangeText
+  free input insertText " " value "hello "
+  free input insertText "w" value "hello w"
+  free input insertText "o" value "hello wo"
+  free input insertText "r" value "hello wor"
+  free input insertText "l" value "hello worl"
+  free input insertText "d" value "hello world"
+free value "HELLO world" sel 0,5 forward
+-- textarea: Enter inserts a line break, ArrowUp keeps the column, paste
+  area input insertText "a" value "a"
+  area input insertText "b" value "ab"
+  area input insertText "c" value "abc"
+  area input insertText "d" value "abcd"
+  area input insertLineBreak "\n" value "abcd\n"
+  area input insertText "x" value "abcd\nx"
+  area input insertText "y" value "abcd\nxy"
+area value "abcd\nxy" sel 2,2 none
+  area input insertFromPaste "P\nQ" value "abP\nQcd\nxy"
+  area paste
+area value "abP\nQcd\nxy" sel 5,5 none
+checksum textarea 1809180410
+-- password: one dot per grapheme; not copyable
+  secret copy
+clipboard "unchanged"
+-- static text: drag selects within the paragraph, double-click a word, Cmd+C copies (E0: opt-in natively)
+selection 4,11 "quick b" collapsed false
+checksum static selection 67396880
+clipboard "quick b"
+selection "brown"
+focusing a field clears it: rangeCount 0
+-- controlled rejection, readOnly, disabled, maxLength 3, a bubbling keydown cancelled by an ancestor
+ctl "a"
+ctl "abc" inputs 3
+ctl (select all) value "abc" sel 0,3 forward
+ctl "z"
+ctl readOnly "z"
+ctl rejected "z" element "z"
+ctl disabled: focused false
+-- single-line Enter commits (change) without inserting; Escape / F4 / Alt+q / Ctrl+q do not edit
+  line change "q"
+line value "q" sel 1,1 none
+line value "q" sel 0,0 none
+line (value cleared) value "" sel 0,0 none
+checksum end 217072862
+done

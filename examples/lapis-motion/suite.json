@@ -1,0 +1,10 @@
+{
+  "kind": "run",
+  "reference": "none",
+  "manifest": null,
+  "cases": ["app.tsx"],
+  "lib": ["lith.theme.ts"],
+  "bundle": "per-case",
+  "process": "isolated",
+  "tier": "full"
+}

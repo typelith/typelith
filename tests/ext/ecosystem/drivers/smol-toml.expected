@@ -1,0 +1,12 @@
+title = "Snow 雪"
+
+[db]
+ports = [ 80, 443 ]
+active = true
+
+[[nodes]]
+id = 16
+
+[[nodes]]
+id = 42
+{"title":"Snow 雪","db":{"ports":[80,443],"active":true},"nodes":[{"id":16},{"id":42}]}

@@ -1,0 +1,15 @@
+rest 0 false undefined undefined
+rest 0 false undefined undefined
+rest 1 false undefined undefined
+rest 2 false 7 9
+prefix 23 0 undefined
+prefix 23 0 undefined
+prefix 3 1 5
+alias true
+fixed 41 41 7 3
+fallback 11 17
+rest 1 false 19 undefined
+rest 2 false 19 undefined
+rest 2 false 19 29
+bad TypeError 0
+callee 3 false

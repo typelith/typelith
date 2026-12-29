@@ -1,0 +1,22 @@
+en |  a|ångström|Apfel|äpfel|Äpfel|apple|co-op|coop|item1|item10|item2|nu|ñu|Ol|öl|resume|Resume|résumé|z|zebra|Zebra|가|あ|ア|上海|中国|北京
+de |  a|ångström|Apfel|äpfel|Äpfel|apple|co-op|coop|item1|item10|item2|nu|ñu|Ol|öl|resume|Resume|résumé|z|zebra|Zebra|가|あ|ア|上海|中国|北京
+fr |  a|ångström|Apfel|äpfel|Äpfel|apple|co-op|coop|item1|item10|item2|nu|ñu|Ol|öl|resume|Resume|résumé|z|zebra|Zebra|가|あ|ア|上海|中国|北京
+es |  a|ångström|Apfel|äpfel|Äpfel|apple|co-op|coop|item1|item10|item2|nu|ñu|Ol|öl|resume|Resume|résumé|z|zebra|Zebra|가|あ|ア|上海|中国|北京
+ru |  a|ångström|Apfel|äpfel|Äpfel|apple|co-op|coop|item1|item10|item2|nu|ñu|Ol|öl|resume|Resume|résumé|z|zebra|Zebra|가|あ|ア|上海|中国|北京
+ja |  a|ångström|Apfel|äpfel|Äpfel|apple|co-op|coop|item1|item10|item2|nu|ñu|Ol|öl|resume|Resume|résumé|z|zebra|Zebra|あ|ア|上海|中国|北京|가
+ko |  a|가|北京|上海|中国|ångström|Apfel|äpfel|Äpfel|apple|co-op|coop|item1|item10|item2|nu|ñu|Ol|öl|resume|Resume|résumé|z|zebra|Zebra|あ|ア
+zh-Hans |  a|北京|上海|中国|ångström|Apfel|äpfel|Äpfel|apple|co-op|coop|item1|item10|item2|nu|ñu|Ol|öl|résumé|resume|Resume|z|zebra|Zebra|가|あ|ア
+zh-Hant |  a|上海|中国|北京|ångström|Apfel|äpfel|Äpfel|apple|co-op|coop|item1|item10|item2|nu|ñu|Ol|öl|résumé|resume|Resume|z|zebra|Zebra|가|あ|ア
+ar |  a|ångström|Apfel|äpfel|Äpfel|apple|co-op|coop|item1|item10|item2|nu|ñu|Ol|öl|resume|Resume|résumé|z|zebra|Zebra|가|あ|ア|上海|中国|北京
+|  a|ångström|Apfel|äpfel|Äpfel|apple|co-op|coop|item1|item2|item10|nu|ñu|Ol|öl|resume|Resume|résumé|z|zebra|Zebra|가|あ|ア|上海|中国|北京
+|  a|ångström|Apfel|Äpfel|äpfel|apple|co-op|coop|item1|item10|item2|nu|ñu|Ol|öl|Resume|resume|résumé|z|Zebra|zebra|가|あ|ア|上海|中国|北京
+|  a|ångström|Apfel|äpfel|Äpfel|apple|co-op|coop|item1|item10|item2|nu|ñu|Ol|öl|resume|Resume|résumé|z|zebra|Zebra|가|あ|ア|上海|中国|北京
+base 0,0,-1,0,0,-1,-1,0
+accent 0,-1,-1,1,0,-1,-1,0
+case -1,0,-1,0,1,-1,-1,0
+variant -1,-1,-1,1,1,-1,-1,0
+0,0,1
+-1 -1 -1 1
+{"locale":"de","usage":"sort","sensitivity":"variant","ignorePunctuation":false,"collation":"default","numeric":false,"caseFirst":"false"} {"locale":"en","usage":"search","sensitivity":"base","ignorePunctuation":false,"collation":"default","numeric":true,"caseFirst":"upper"}
+de-AT,fr-CA,zh-TW
+RangeError Invalid language tag: en_US

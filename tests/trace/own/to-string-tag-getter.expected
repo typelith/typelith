@@ -1,0 +1,16 @@
+getter String: [object Dyn#1]
+getter tpl: [object Dyn#2]
+getter add: [object Dyn#3]
+getter O.p.tS: [object Dyn#4]
+getter calls: 4
+data: [object PlainTag] [object PlainTag] [object PlainTag] [object PlainTag]
+data keys: a
+non-string: [object Object] [object Object] [object Object] [object Object] [object Object] [object Object] [object Object]
+non-string O.p.tS: [object Object] [object Object] [object Object]
+both String/tpl: custom-toString custom-toString tagCalls: 0
+both O.p.tS: [object TagOnly] tagCalls: 1
+throw String true tag-boom
+throw tpl true tag-boom
+throw call true tag-boom
+prims: [object Undefined] [object Null] [object Boolean] [object Number] [object String] [object BigInt]
+builtins: [object Array] [object Function] [object Object] [object PlainTag] [object PlainTag] [object Object]

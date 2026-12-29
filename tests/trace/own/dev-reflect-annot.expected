@@ -1,0 +1,19 @@
+3 7 11 1 3
+get x 1
+set x threw TypeError
+get r 5
+set r threw TypeError
+set n string threw TypeError
+set n [ true, 1.5 ]
+set s null [ true, null ]
+set s number threw TypeError
+get g threw TypeError
+get m threw TypeError
+has [ true, true, true ]
+static get k threw TypeError
+static set k threw TypeError
+static get kr 4
+static set kr threw TypeError
+static has [ true, true ]
+literal get 1
+literal set true

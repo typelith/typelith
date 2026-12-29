@@ -1,0 +1,32 @@
+{"value":1,"done":false}
+{"value":"early","done":true}
+{"done":true}
+finally|finally after await
+0 {"value":"o1","done":false}
+1 {"value":"i1","done":false}
+2 {"value":"i2","done":false}
+3 {"value":"i3","done":false}
+4 {"value":"s1","done":false}
+5 {"value":"s2","done":false}
+6 {"value":"outer-ret","done":true}
+7 {"done":true}
+inner got sent|inner caught boom|inner finally|delegate result inner-ret|sync delegate result undefined
+ticker 0
+ticker 10
+ticker 20
+values 0
+values 10
+manual 1
+manual 2
+manual next 1|manual next 2|manual return
+sg 1
+sg 2
+caught stop
+syncGen finally
+throw at start t0
+{"done":true}
+{"value":"r0","done":true}
+w 1
+rejected rej
+closed
+find 21

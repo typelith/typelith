@@ -1,0 +1,29 @@
+-- single-side borders
+tab 8 8 64 32
+active 80 8 64 32
+tabs 8 8 284 34
+content 20 54 143 24
+side 8 50 160 33
+cover 12 91 152 64
+corner 148 139 16 16
+stage 8 91 160 64
+strip 8 163 0 0
+probe 8 163 80 40
+root 0 0 300 240
+-- side border-l-2 instead of border-l-8: content moves left and widens
+tab 8 8 64 32
+active 80 8 64 32
+tabs 8 8 284 34
+content 14 54 149 24
+side 8 50 160 33
+cover 12 91 152 64
+corner 148 139 16 16
+stage 8 91 160 64
+strip 8 163 0 0
+probe 8 163 80 40
+root 0 0 300 240
+differs from start true
+same as start true
+-- border-t-4 paints exactly a 4px strip on top (the same pixels as a 4px child strip)
+probe 8 163 strip 4
+same as border-t-4 true

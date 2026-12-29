@@ -1,0 +1,23 @@
+{
+  "android/android/android.gen.jni.json": "0f4f2d567176ad17e5ff773c57566fae13a4f11284f6652e4bca05b99ce40166",
+  "android/android/android.gen.ts": "f3d2d5eba7df6d6c69d9f3922ac93d19b83adb1b1fe6d006ce22dc941c238000",
+  "android/sensors/android.gen.ts": "92d522980ba1211e08353fb102598e2444c6d1601340b8fff857626623bf796d",
+  "android/sensors/sensors.gen.jni.json": "3a4adad1a6176ff5fa0d9cdcbfb3ecb3e41257f69630d6dbe3835d0fbefabeb9",
+  "apple/LocalAuthentication/LocalAuthentication.gen.swift": "aca9a0c15aa79279a1798ccb817e21ef06fa0c7a820ac57042e46936f5a418c5",
+  "apple/LocalAuthentication/ios.gen.ts": "fce177bc374e7e869f1fe1d599c09ba430c55e6b48ce6b35566be1ed0f13e977",
+  "apple/StoreKit/StoreKit.gen.swift": "3c968ec9f9d765120a6ef894d20a0e8b03da907f4c09023f1ce0f4ccbb66c9f0",
+  "apple/StoreKit/ios.gen.ts": "3ff696cc17b152bc80ca464640e5a5d31f4a4d54a64a0e1ed4f50cf045d68be9",
+  "apple/UIKit/UIKit.gen.swift": "f76afc1f208cf5caa28a9415b4b9671349686d5e5324250ae108adc6cc42b99b",
+  "apple/UIKit/ios.gen.ts": "f6dc7a68d34a43c6a567ef430d5176bbe2a6e2423b98d1c4802c30144c3a1fde",
+  "dbus/notifications/linux.dbus.gen.ts": "b01d2b58e819a99443f434a408d90be4f3226e2c53442097f8e66333dfc77b93",
+  "dbus/notifications/linux.gen.ts": "d85fae20add762df553cc12c6b36e567222acb85bf5a4e2fa6c3e76d5feac7c3",
+  "dbus/portal/linux.dbus.gen.ts": "97d403c378a8f52675c19264a0be8c351517ce74a925b56b0e2aa506c12ad1b1",
+  "dbus/portal/linux.gen.ts": "c8cdde35965b37ddd7c373b1c2f9a9f43ce2f5febd636bcfa576f11b3eb031c3",
+  "winmd/notifications/windows.gen.ts": "f8171c7ff29ab26460c6f8785003b89911a366a339a0e10606d65ec125dac765",
+  "winmd/notifications/windows.winrt.gen.ts": "90610cd5cb7e9e13967ba0ac9fee5d607c94bfef0fb8dd80d6a40371e28943b8",
+  "winmd/shell/windows.gen.ts": "c12137fe9995f70c699b706b5c9eed8cf69edfcfa8706c34033d29e2298de17c",
+  "winmd/shell/windows.winrt.gen.ts": "87723a6b0b50c11acb0bd409256a823742c7853201a92a046df3b10af644b3cb",
+  "winmd/storage/windows.gen.ts": "eecc12d2cd3a70365fd3baf73bb139822651599140554e1c9668f792641fb25f",
+  "winmd/storage/windows.winrt.gen.ts": "c767204f834427af1964cb2de69945867bb3fbfa5ac2b5ae5e18a5e05f1efa4a",
+  "winmd/win32-slice/windows.gen.ts": "9902cd9548a1b6913d745770b2942b029cbcc68be2bfe81fe9e44c583c4ef624"
+}

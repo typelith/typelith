@@ -1,0 +1,23 @@
+export const family = "👩‍👩‍👧‍👦"
+export const corpus: [string, string | number, number][] = [
+  ["type", "字", 0],
+  ["preedit", "ni", 0],
+  ["preedit", "你", 2],
+  ["commit", "", 0],
+  ["type", family, 0],
+  ["type", "", family.length],
+  ["type", "e\u0301", 0],
+  ["key", "Enter", 0],
+  ["key", "Backspace", 0],
+  ["key", "Enter", 0],
+  ["paste", "北京\r\n東京", 0],
+  ["select", 4, 1],
+  ["key", "b", 2],
+  ["key", "z", 2],
+  ["key", "z", 3],
+  ["select", 12, 2],
+  ["copy", "", 0],
+  ["paste", "🌧️\n冬", 0],
+  ["key", "z", 2],
+  ["key", "z", 3],
+]

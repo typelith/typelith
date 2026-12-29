@@ -1,0 +1,40 @@
+[package]
+name = "lith-intl-datagen"
+description = "Data pruning tool of lith-intl: exports a postcard blob from ICU4X's full baked data by lith.locales and the Intl features used (offline, no CLDR download)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# The compiler driver calls it when linking a program that uses Intl (packages/compiler/src/driver/project/intl-data.ts, cached by content); lith-intl's unit tests also use it to make test data.
+# The full baked data (icu_*_data) is compiled into this tool only, not into liblith.a.
+
+[[bin]]
+name = "lith-intl-datagen"
+path = "src/main.rs"
+
+[dependencies]
+icu = { version = "2.4", default-features = false, features = ["serde", "unstable", "datagen"] }
+icu_provider = { version = "2.4", features = ["baked", "export", "sync"] }
+icu_provider_export = { version = "2.4", default-features = false, features = ["blob_exporter"] }
+icu_locale_fallback = "2.4"
+icu_locale_fallback_data = "2.4"
+icu_locale_data = "2.4"
+icu_decimal_data = "2.4"
+icu_plurals_data = "2.4"
+icu_experimental_data = "0.7"
+icu_datetime_data = "2.4"
+icu_time_data = "2.4"
+icu_collator_data = "2.4"
+icu_list_data = "2.4"
+icu_casemap_data = "2.4"
+icu_segmenter_data = "2.4"
+icu_normalizer_data = "2.4"
+# ICU baked data macros reference these crates directly (locale, plurals, time zones).
+zerovec = "0.11"
+zerotrie = "0.2"
+icu_pattern = "0.5"
+
+[lints]
+workspace = true

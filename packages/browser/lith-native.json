@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "modules": {
+    "src/gen/android.gen.ts": {
+      "platform": "android",
+      "module": "browser_android",
+      "requires": {
+        "jvmClasses": [
+          "android/content/Context",
+          "android/content/Intent",
+          "android/content/pm/PackageManager",
+          "android/content/pm/ResolveInfo",
+          "android/net/Uri",
+          "android/os/Bundle",
+          "android/os/IBinder",
+          "lith/lapis/LapisContext",
+          "lith/lapis/LapisHost",
+          "lith/lapis/LapisIntents"
+        ],
+        "permissions": [
+          "android.permission.INTERNET"
+        ],
+        "queries": [
+          "action:android.support.customtabs.action.CustomTabsService"
+        ]
+      }
+    },
+    "src/gen/linux.gen.ts": {
+      "platform": "linux",
+      "module": "browser",
+      "requires": {
+        "dbusInterfaces": [
+          "org.freedesktop.portal.OpenURI",
+          "org.freedesktop.portal.Request"
+        ]
+      }
+    },
+    "src/gen/windows.gen.ts": {
+      "platform": "windows",
+      "module": "win32",
+      "requires": {
+        "libraries": [
+          "SHELL32.dll"
+        ]
+      }
+    }
+  }
+}

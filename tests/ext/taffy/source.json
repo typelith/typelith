@@ -1,0 +1,9 @@
+{
+ "origin": "https://github.com/DioxusLabs/taffy",
+ "revision": "6552ae5054ca75803adb724dccb2df611c01de94",
+ "license": "MIT",
+ "code": false,
+ "files": [
+  { "name": "taffy", "url": "https://codeload.github.com/DioxusLabs/taffy/tar.gz/6552ae5054ca75803adb724dccb2df611c01de94", "sha256": "b01d85092062fe43d31997f3534dcc6b27bab74427cf26e06ef03a93225fcc8a", "archive": true, "paths": ["*/tests/xml/*"] }
+ ]
+}

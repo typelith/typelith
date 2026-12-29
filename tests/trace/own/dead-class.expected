@@ -1,0 +1,13 @@
+false false false false false false false
+false false true
+true none none
+true true
+2 0 0 0
+{"name":"holder","peer":null,"kid":null} name,peer,later,kid
+Holder { name: 'holder', peer: null, later: undefined, kid: null }
+true true true
+true
+true false
+true false
+undefined undefined
+false false true I am base

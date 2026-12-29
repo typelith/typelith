@@ -1,0 +1,6 @@
+race fast
+race value immediate
+race rejected early failure
+any first ok
+AggregateError All promises were rejected 2 a b
+empty any: All promises were rejected

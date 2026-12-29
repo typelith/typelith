@@ -1,0 +1,31 @@
+{
+  "name": "@typelith/loro",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./editor": "./src/editor/index.ts",
+    "./store": "./src/store/index.ts",
+    "./store/background": "./src/store/background.ts"
+  },
+  "dependencies": {
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@typelith/db": "workspace:*",
+    "loro-crdt": "1.21.1"
+  },
+  "devDependencies": {
+    "@lapisui/editor": "workspace:*",
+    "lapisui": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "imports": {
+    "#kernel": {
+      "lith": "./src/native.ts",
+      "default": "./src/wasm.ts"
+    }
+  }
+}

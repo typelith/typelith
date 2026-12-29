@@ -1,0 +1,9 @@
+{
+  "name": "lapis-trace",
+  "private": true,
+  "type": "module",
+  "workspaces": ["../../../../packages/lapis", "../../../../packages/lapis-compiler"],
+  "lith": {
+    "macros": [{ "module": "@lapisui/compiler/lith", "options": { "unknownClass": "warn" } }]
+  }
+}

@@ -1,0 +1,37 @@
+en cardinal en one,other other one other other other other other other other other other other other other other other other other other other other other other one one other other other
+en ordinal en one,two,few,other other one two few other other other other other other other one two few other one two other other other other other other one one two other other
+zh-Hans cardinal zh other other other other other other other other other other other other other other other other other other other other other other other other other other other other other
+zh-Hans ordinal zh other other other other other other other other other other other other other other other other other other other other other other other other other other other other other
+ja cardinal ja other other other other other other other other other other other other other other other other other other other other other other other other other other other other other
+ja ordinal ja other other other other other other other other other other other other other other other other other other other other other other other other other other other other other
+de cardinal de one,other other one other other other other other other other other other other other other other other other other other other other other other one one other other other
+de ordinal de other other other other other other other other other other other other other other other other other other other other other other other other other other other other other
+fr cardinal fr one,many,other one one other other other other other other other other other other other other other other other other other many one one other one one other other other
+fr ordinal fr one,other other one other other other other other other other other other other other other other other other other other other other other other one one other other other
+es cardinal es one,many,other other one other other other other other other other other other other other other other other other other other many other other other one one other other other
+ru cardinal ru one,few,many,other many one few few few many many many many many many one few few many one few many many many other other other one one few other other
+ru ordinal ru other other other other other other other other other other other other other other other other other other other other other other other other other other other other other
+ar cardinal ar zero,one,two,few,many,other zero one two few few few few few many many many many many many other other other many other other other other other one one two other other
+ar ordinal ar other other other other other other other other other other other other other other other other other other other other other other other other other other other other other
+ko cardinal ko other other other other other other other other other other other other other other other other other other other other other other other other other other other other other
+ko ordinal ko other other other other other other other other other other other other other other other other other other other other other other other other other other other other other
+{"minimumFractionDigits":1} other other other other other {"locale":"en","type":"cardinal","notation":"standard","minimumIntegerDigits":1,"minimumFractionDigits":1,"maximumFractionDigits":3,"pluralCategories":["one","other"],"roundingIncrement":1,"roundingMode":"halfExpand","roundingPriority":"auto","trailingZeroDisplay":"auto"}
+{"maximumFractionDigits":0} one one other one other {"locale":"en","type":"cardinal","notation":"standard","minimumIntegerDigits":1,"minimumFractionDigits":0,"maximumFractionDigits":0,"pluralCategories":["one","other"],"roundingIncrement":1,"roundingMode":"halfExpand","roundingPriority":"auto","trailingZeroDisplay":"auto"}
+{"minimumSignificantDigits":2} other other other other other {"locale":"en","type":"cardinal","notation":"standard","minimumIntegerDigits":1,"minimumSignificantDigits":2,"maximumSignificantDigits":21,"pluralCategories":["one","other"],"roundingIncrement":1,"roundingMode":"halfExpand","roundingPriority":"auto","trailingZeroDisplay":"auto"}
+{"maximumSignificantDigits":1} one one other one other {"locale":"en","type":"cardinal","notation":"standard","minimumIntegerDigits":1,"minimumSignificantDigits":1,"maximumSignificantDigits":1,"pluralCategories":["one","other"],"roundingIncrement":1,"roundingMode":"halfExpand","roundingPriority":"auto","trailingZeroDisplay":"auto"}
+{"roundingMode":"floor","maximumFractionDigits":0} one one one other other {"locale":"en","type":"cardinal","notation":"standard","minimumIntegerDigits":1,"minimumFractionDigits":0,"maximumFractionDigits":0,"pluralCategories":["one","other"],"roundingIncrement":1,"roundingMode":"floor","roundingPriority":"auto","trailingZeroDisplay":"auto"}
+{"roundingPriority":"lessPrecision","maximumSignificantDigits":2} one other other other other {"locale":"en","type":"cardinal","notation":"standard","minimumIntegerDigits":1,"minimumSignificantDigits":1,"maximumSignificantDigits":2,"pluralCategories":["one","other"],"roundingIncrement":1,"roundingMode":"halfExpand","roundingPriority":"lessPrecision","trailingZeroDisplay":"auto"}
+{"locale":"ru","type":"ordinal","notation":"standard","minimumIntegerDigits":1,"minimumFractionDigits":0,"maximumFractionDigits":3,"pluralCategories":["other"],"roundingIncrement":1,"roundingMode":"halfExpand","roundingPriority":"auto","trailingZeroDisplay":"auto"}
+{"locale":"fr","type":"cardinal","notation":"compact","compactDisplay":"short","minimumIntegerDigits":1,"minimumSignificantDigits":1,"maximumSignificantDigits":2,"pluralCategories":["one","many","other"],"roundingIncrement":1,"roundingMode":"halfExpand","roundingPriority":"morePrecision","trailingZeroDisplay":"auto"}
+en 1-2:other 2-3:other 1-3:other 3-4:other 0-1:other 1-5:other 2-11:other 0-2:other 21-22:other 5-21:other
+ru 1-2:few 2-3:few 1-3:few 3-4:few 0-1:one 1-5:many 2-11:many 0-2:few 21-22:few 5-21:one
+ar 1-2:other 2-3:few 1-3:few 3-4:few 0-1:zero 1-5:few 2-11:many 0-2:zero 21-22:many 5-21:many
+fr 1-2:other 2-3:other 1-3:other 3-4:other 0-1:one 1-5:other 2-11:other 0-2:other 21-22:other 5-21:other
+other
+en-GB,zh-CN,de-AT,ja-JP
+en,zh,zh,de,es,ar
+RangeError maximumFractionDigits value is out of range.
+RangeError maximumFractionDigits value is out of range.
+RangeError Invalid language tag: en_US
+RangeError Invalid startRange : NaN
+RangeError Invalid endRange : NaN

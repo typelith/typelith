@@ -1,0 +1,6 @@
+unregistered: true
+made: 217780
+weak deref in its job: weak
+held: 2
+exit callback: released in the last job
+microtask of released in the last job

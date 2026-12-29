@@ -1,0 +1,22 @@
+// Reference: test/parallel/test-fs-realpath.js
+fs.symlinkSync("b", p("a"));
+fs.symlinkSync("a", p("b"));
+check("read loop", () => fs.readFileSync(p("a")));
+check("stat loop", () => fs.statSync(p("a")));
+check("realpath loop", () => fs.realpathSync(p("a")));
+check("exists loop", () => fs.existsSync(p("a")));
+check("lstat loop", () => fs.lstatSync(p("a")).isSymbolicLink());
+fs.mkdirSync(p("real/inner"), { recursive: true });
+fs.writeFileSync(p("real/inner/f"), "x");
+fs.symlinkSync("real", p("l1"));
+fs.symlinkSync("l1/inner", p("l2"));
+const rel = (s: string): string => s.split(dir).join("<d>");
+check("realpath chain", () => rel(fs.realpathSync(p("l2/f"))));
+check("realpath dotdot after link", () => rel(fs.realpathSync(dir + "/l2/..")));
+check("read dotdot after link", () => fs.readFileSync(dir + "/l2/../inner/f", "utf8"));
+await checkAsync("p realpath dotdot", async () => rel(await fs.realpath(dir + "/l2/..")));
+await checkAsync("p realpath chain", async () => rel(await fs.realpath(p("l2/f"))));
+await checkAsync("p realpath loop", async () => await fs.realpath(p("a")));
+check("realpath missing", () => fs.realpathSync(p("nope/deeper")));
+check("remove loop", () => fs.rmSync(p("a")));
+check("other stays", () => fs.lstatSync(p("b")).isSymbolicLink());

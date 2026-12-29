@@ -1,0 +1,20 @@
+201 7 9 5 true
+5142
+8 806
+20 10 1 3
+Holder {
+  before: 7,
+  point: Point { x: 8, y: 6 },
+  nested: Nested { p: Point { x: 4, y: 5 }, ref: Ref { n: 3 }, text: 'leaf' },
+  after: 9
+} { first: 1, point: Point { x: 20, y: 10 }, last: 3 }
+{"before":7,"point":{"x":8,"y":6},"nested":{"p":{"x":4,"y":5},"ref":{"n":3},"text":"leaf"},"after":9} {"first":1,"point":{"x":20,"y":10},"last":3}
+before,point,nested,after first,point,last
+{"before":7,"point":{"x":8,"y":6},"nested":{"p":{"x":4,"y":5},"ref":{"n":3},"text":"leaf"},"after":9} {"first":1,"point":{"x":20,"y":10},"last":3}
+point {"point":{"x":2,"y":3}}
+point,maybe,tail {"point":{"x":2,"y":3},"maybe":{"x":4,"y":5},"tail":6}
+{"nullable":null}
+{"nullable":{"x":7,"y":8},"optional":{"x":9,"y":10}}
+111 1
+304 1
+11 12 14 18

@@ -1,0 +1,23 @@
+[package]
+name = "lith-bytes-rt"
+description = "Byte transfer and encoding system module exports for the core shard"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = ["encoding", "io"]
+encoding = ["dep:encoding_rs", "dep:idna"]
+io = []
+
+[dependencies]
+parking_lot = "0.12"
+encoding_rs = { version = "0.8", optional = true }
+idna = { version = "1.1", optional = true }
+lith-core = { path = "../lith-core", default-features = false, features = ["rt"] }
+lith-macros = { path = "../lith-macros" }
+
+[lints]
+workspace = true

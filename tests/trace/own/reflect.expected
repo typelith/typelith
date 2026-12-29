@@ -1,0 +1,36 @@
+p.x 1
+p.g 10
+lit.b two
+lit.nested.c 2
+lit.missing undefined
+json.k v
+arr.length 3
+arr[1] 20
+arr[9] undefined
+fn.name named
+fn.length 2
+map.size 1
+primitive threw TypeError
+null threw TypeError
+p[x] 1
+p[name] p
+p[zz] undefined
+lit[a] 1
+lit[b] "two"
+lit[nested] {"c":[1,2]}
+arr[idx] 30
+set p.x [ true, 5 ]
+set p.g [ true, 7 ]
+set json.k [ true, 'w' ]
+set json.add [ true, '{"k":"w","n":3,"added":true}' ]
+set arr[0] [ true, '[11,20,30]' ]
+set arr[3] [ true, '[11,20,30,40]' ]
+set arr.length [ true, '[11,20]' ]
+set fn.name false
+set json[key] [ true, 'z' ]
+set primitive threw TypeError
+has [ true, true, false, true, true, true ]
+has primitive threw TypeError
+ownKeys [ 'x,name', 'a,b,nested', '0,1,length', 'k,n,added' ]
+apply 5
+apply non-fn threw TypeError

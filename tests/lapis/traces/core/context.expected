@@ -1,0 +1,210 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui createElement 16777220 Text
+ui createElement 16777221 Marker
+ui insert 16777220 16777221 0
+ui createText 16777222 "outside"
+ui insert 16777220 16777222 16777221
+ui createText 16777223 ": "
+ui insert 16777220 16777223 0
+ui createText 16777224 "light"
+ui insert 16777220 16777224 0
+ui createText 16777225 " "
+ui insert 16777220 16777225 0
+ui createElement 16777226 Marker
+ui insert 16777220 16777226 0
+ui createText 16777227 "0"
+ui insert 16777220 16777227 16777226
+ui insert 16777219 16777220 0
+ui createElement 16777228 Text
+ui createText 16777229 "no store"
+ui insert 16777228 16777229 0
+ui insert 16777219 16777228 0
+ui createElement 16777230 Text
+ui createElement 16777231 Marker
+ui insert 16777230 16777231 0
+ui createText 16777232 "dark"
+ui insert 16777230 16777232 16777231
+ui createText 16777233 ": "
+ui insert 16777230 16777233 0
+ui createText 16777234 "dark"
+ui insert 16777230 16777234 0
+ui createText 16777235 " "
+ui insert 16777230 16777235 0
+ui createElement 16777236 Marker
+ui insert 16777230 16777236 0
+ui createText 16777237 "0"
+ui insert 16777230 16777237 16777236
+ui insert 16777219 16777230 0
+ui createElement 16777238 View
+ui createElement 16777239 Text
+ui createElement 16777240 Marker
+ui insert 16777239 16777240 0
+ui createText 16777241 "dark n"
+ui insert 16777239 16777241 16777240
+ui createText 16777242 ": "
+ui insert 16777239 16777242 0
+ui createText 16777243 "dark"
+ui insert 16777239 16777243 0
+ui createText 16777244 " "
+ui insert 16777239 16777244 0
+ui createElement 16777245 Marker
+ui insert 16777239 16777245 0
+ui createText 16777246 "1"
+ui insert 16777239 16777246 16777245
+ui insert 16777238 16777239 0
+ui createElement 16777247 Text
+ui createElement 16777248 Marker
+ui insert 16777247 16777248 0
+ui createText 16777249 "nested n"
+ui insert 16777247 16777249 16777248
+ui createText 16777250 ": "
+ui insert 16777247 16777250 0
+ui createText 16777251 "nested"
+ui insert 16777247 16777251 0
+ui createText 16777252 " "
+ui insert 16777247 16777252 0
+ui createElement 16777253 Marker
+ui insert 16777247 16777253 0
+ui createText 16777254 "1"
+ui insert 16777247 16777254 16777253
+ui insert 16777238 16777247 0
+ui createElement 16777255 Marker
+ui insert 16777238 16777255 0
+ui createElement 16777256 Marker
+ui insert 16777238 16777256 16777255
+ui createElement 16777257 Marker
+ui insert 16777238 16777257 16777255
+ui createElement 16777258 Text
+ui createElement 16777259 Marker
+ui insert 16777258 16777259 0
+ui createText 16777260 "r1"
+ui insert 16777258 16777260 16777259
+ui createText 16777261 ": "
+ui insert 16777258 16777261 0
+ui createText 16777262 "dark"
+ui insert 16777258 16777262 0
+ui createText 16777263 " "
+ui insert 16777258 16777263 0
+ui createElement 16777264 Marker
+ui insert 16777258 16777264 0
+ui createText 16777265 "1"
+ui insert 16777258 16777265 16777264
+ui insert 16777238 16777258 16777257
+ui insert 16777219 16777238 0
+ui createElement 16777266 View
+ui createElement 16777267 Marker
+ui insert 16777266 16777267 0
+ui createElement 16777268 Text
+ui createElement 16777269 Marker
+ui insert 16777268 16777269 0
+ui createText 16777270 "in show"
+ui insert 16777268 16777270 16777269
+ui createText 16777271 ": "
+ui insert 16777268 16777271 0
+ui createText 16777272 "dark"
+ui insert 16777268 16777272 0
+ui createText 16777273 " "
+ui insert 16777268 16777273 0
+ui createElement 16777274 Marker
+ui insert 16777268 16777274 0
+ui createText 16777275 "100"
+ui insert 16777268 16777275 16777274
+ui insert 16777266 16777268 16777267
+ui createElement 16777276 Marker
+ui insert 16777266 16777276 0
+ui createElement 16777277 Text
+ui createElement 16777278 Marker
+ui insert 16777277 16777278 0
+ui createText 16777279 "show without provider"
+ui insert 16777277 16777279 16777278
+ui createText 16777280 ": "
+ui insert 16777277 16777280 0
+ui createText 16777281 "dark"
+ui insert 16777277 16777281 0
+ui createText 16777282 " "
+ui insert 16777277 16777282 0
+ui createElement 16777283 Marker
+ui insert 16777277 16777283 0
+ui createText 16777284 "0"
+ui insert 16777277 16777284 16777283
+ui insert 16777266 16777277 16777276
+ui insert 16777219 16777266 0
+ui createElement 16777285 View
+ui setAttribute 16777285 role "button"
+ui on 16777285 Click
+ui createElement 16777286 Marker
+ui insert 16777285 16777286 0
+ui createText 16777287 "store-a"
+ui insert 16777285 16777287 16777286
+ui insert 16777219 16777285 0
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+-- n and m change
+ui setText 16777246 "2"
+ui setText 16777254 "2"
+ui setText 16777265 "2"
+ui setText 16777275 "200"
+-- a new For row finds the provider
+ui createElement 16777288 Marker
+ui insert 16777238 16777288 16777255
+ui createElement 16777289 Marker
+ui insert 16777238 16777289 16777255
+ui createElement 16777290 Text
+ui createElement 16777291 Marker
+ui insert 16777290 16777291 0
+ui createText 16777292 "r2"
+ui insert 16777290 16777292 16777291
+ui createText 16777293 ": "
+ui insert 16777290 16777293 0
+ui createText 16777294 "dark"
+ui insert 16777290 16777294 0
+ui createText 16777295 " "
+ui insert 16777290 16777295 0
+ui createElement 16777296 Marker
+ui insert 16777290 16777296 0
+ui createText 16777297 "2"
+ui insert 16777290 16777297 16777296
+ui insert 16777238 16777290 16777289
+-- close and reopen the Show: a new Provider owner
+ui remove 16777268
+ui remove 16777277
+ui createElement 33554493 Text
+ui createElement 33554499 Marker
+ui insert 33554493 33554499 0
+ui createText 33554500 "in show"
+ui insert 33554493 33554500 33554499
+ui createText 33554498 ": "
+ui insert 33554493 33554498 0
+ui createText 33554497 "dark"
+ui insert 33554493 33554497 0
+ui createText 33554496 " "
+ui insert 33554493 33554496 0
+ui createElement 33554494 Marker
+ui insert 33554493 33554494 0
+ui createText 33554495 "300"
+ui insert 33554493 33554495 33554494
+ui insert 16777266 33554493 16777267
+ui createElement 33554484 Text
+ui createElement 33554490 Marker
+ui insert 33554484 33554490 0
+ui createText 33554491 "show without provider"
+ui insert 33554484 33554491 33554490
+ui createText 33554489 ": "
+ui insert 33554484 33554489 0
+ui createText 33554488 "dark"
+ui insert 33554484 33554488 0
+ui createText 33554487 " "
+ui insert 33554484 33554487 0
+ui createElement 33554485 Marker
+ui insert 33554484 33554485 0
+ui createText 33554486 "0"
+ui insert 33554484 33554486 33554485
+ui insert 16777266 33554484 16777276
+ui setText 33554495 "400"
+-- an object of accessors through the context
+ui dispatch 16777285 Click
+theme in a handler: light
+ui setText 16777287 "store-a+"
+done

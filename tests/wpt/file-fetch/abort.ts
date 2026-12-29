@@ -1,0 +1,11 @@
+const first = new AbortController();
+const second = new AbortController();
+const both = AbortSignal.any([first.signal, second.signal, first.signal]);
+console.log(both.aborted, AbortSignal.any([]).aborted);
+second.abort("second");
+first.abort("first");
+console.log(both.aborted, both.reason, AbortSignal.any([first.signal, second.signal]).reason);
+const deadline = AbortSignal.timeout(0);
+console.log(deadline.aborted);
+deadline.addEventListener("abort", () => console.log(deadline.aborted, (deadline.reason as DOMException).name));
+setTimeout(() => console.log("done"), 30);

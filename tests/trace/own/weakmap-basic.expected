@@ -1,0 +1,31 @@
+true
+A B lit arr fn map self
+undefined undefined undefined true false
+A2
+true false false undefined
+true A3
+1 2 3 undefined 20 undefined
+1 undefined 3 false true true
+undefined 22 undefined
+true undefined 0 null true [ 1, 'x' ]
+1 1 1
+10 10 1
+7 7
+true true false
+true true false true false false
+fn true true true false
+z y
+1 2
+true true false
+false false
+true false true
+WeakMap { <items unknown> } WeakSet { <items unknown> }
+[ WeakMap { <items unknown> }, WeakSet { <items unknown> } ] {
+  m: WeakMap { <items unknown> },
+  s: { t: WeakSet { <items unknown> } }
+} { a: { b: { c: [WeakMap], d: [WeakSet] } } }
+Map(1) { 'w' => WeakMap { <items unknown> } } Set(1) { WeakSet { <items unknown> } }
+[object WeakMap] [object WeakSet] {"w":{},"s":{}} 0 object
+true true false
+1 2 true false
+again weak first

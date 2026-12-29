@@ -1,0 +1,8 @@
+array_pop_number: 2
+array_pop_boolean: 2
+array_pop_string: 1
+array_pop_class: 1
+array_pop_interface: 1
+array_pop_number_array: 5
+123
+array_pop_string_array: 2

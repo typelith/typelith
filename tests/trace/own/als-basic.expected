@@ -1,0 +1,11 @@
+sync: outside=undefined in A=A in B=B back in A=A exit=undefined after exit=A after=undefined rv=42
+throw: before throw=inner caught=outer top=undefined
+then: then=B settled then=D finally=D chained=E
+await: w1 start=w1 w2 start=w2 w1 after await=w1 w1 nested=w1-nested w2 after await=w2 w2 nested=w2-nested w1 nested after tick=w1-nested w1 after nested=w1 w2 nested after tick=w2-nested w2 after nested=w2 results=w1,w2 main after all=undefined
+combinators: race=P allSettled=P any=P all=P after combinators=P
+timers: microtask=M timeout=T interval0=I interval1=I
+io: after write=F after read x=F read then=G
+generators: gen first=next1 gen second=next2 agen first=anext1 agen after await=anext2 agen first=loop for await 1=loop agen after await=loop for await 2=loop
+snapshot: snapshot=S bound=BD still other=other
+two stores: x/7 y/7
+log: start {"req":"1"} inner {"req":"1","user":"u"} override {"req":"override","user":"u"} end {"req":"1"} outside

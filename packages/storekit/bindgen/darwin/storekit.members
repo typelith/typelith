@@ -1,0 +1,5 @@
+Product=products,id,displayName,description,displayPrice,type,subscription,purchase
+Product_PurchaseOption=appAccountToken,quantity
+Transaction=currentEntitlements,unfinished,updates,id,originalID,productID,purchaseDate,expirationDate,revocationDate,finish
+AppStore=sync
+Product_SubscriptionInfo=subscriptionGroupID

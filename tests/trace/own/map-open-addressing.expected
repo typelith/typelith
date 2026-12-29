@@ -1,0 +1,36 @@
+[ NaN, 0 ]
+0 true 99
+1 true 1
+2 true 98
+3 true 3
+4 true 4
+5 true 5
+6 true 6
+7 true 7
+8 true 8
+9 true 9
+10 true 10
+next [ 0, 1 ]
+next [ undefined, 3 ]
+next [ null, 4 ]
+next [ true, 5 ]
+next [ false, 6 ]
+next [ '0', 7 ]
+next [ '-1', 8 ]
+next [ Infinity, 9 ]
+next [ -Infinity, 10 ]
+next [ NaN, 99 ]
+next [ -1, 98 ]
+next [ 12976128, 198 ]
+next [ 13041664, 199 ]
+13 19 20 1 21
+0
+NaN -1 true
+set 0
+set 98
+set 99
+set NaN
+set -1
+true true false true
+true [ NaN, 7 ] [ -1, 8 ]
+8 7

@@ -1,0 +1,44 @@
+{
+  "name": "@lapisui/app",
+  "version": "0.0.0",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "lith": { "ffi": true },
+  "exports": {
+    ".": "./src/index.ts",
+    "./review": "./src/review.ts",
+    "./licenses": "./src/licenses.ts",
+    "./locale": "./src/locale.ts",
+    "./completion": "./src/completion.ts",
+    "./dialog": "./src/dialog.ts"
+  },
+  "dependencies": {
+    "lapisui": "workspace:*",
+    "@typelith/bindgen-runtime": "workspace:*",
+    "@lapisui/core-types": "workspace:*",
+    "@typelith/android": "workspace:*",
+    "@typelith/dbus": "workspace:*",
+    "@typelith/windows": "workspace:*"
+  },
+  "imports": {
+    "#host/licenses": {
+      "lith": "./src/host/licenses/native.ts",
+      "browser": "./src/host/licenses/web.ts",
+      "default": "./src/host/licenses/unsupported.ts"
+    },
+    "#host": {
+      "lith-ios": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/macos.ts",
+      "lith-darwin": "./src/host/unimplemented.ts",
+      "lith-android": "./src/host/android.ts",
+      "lith-windows": "./src/host/windows.ts",
+      "lith-linux": "./src/host/linux.ts",
+      "browser": "./src/host/web.ts",
+      "default": "./src/host/unsupported.ts"
+    }
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.mjs"
+  }
+}

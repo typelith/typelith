@@ -1,0 +1,13 @@
+0 true true true false
+-0 true true true false
+1 true true true false
+1.5 false false true false
+-7 true true true false
+9007199254740992 true false true false
+9007199254740994 true false true false
+NaN false false false true
+Infinity false false false false
+1e+300 true false true false
+5e-324 false false true false
+false false false
+1.7976931348623157e+308 5e-324 2.220446049250313e-16

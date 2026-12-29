@@ -1,0 +1,40 @@
+dur.with: P1Y5M3DT4H30M
+dur.with empty: true
+dur.with mixed: true
+pd.with month constrain: 2024-02-29
+pd.with reject: true
+pd.with monthCode: 2024-04-30
+pd.with mismatch: true
+pd.with cal: true
+pd.with empty: true
+pd.from obj constrain: 2023-02-28
+pd.from reject: true
+pd.add constrain: 2024-02-29
+pd.add reject: true
+pd.add bad overflow: true
+jp.with era: 2025-03-01[u-ca=japanese] 7
+heb.from: 2024-02-24[u-ca=hebrew] M05L
+heb.add reject: true
+pt.with: 23:59:30
+pt.with reject: true
+pt.from obj: 14:00:09
+pt.from obj constrain: 23:59:00
+pt.from reject: true
+pt.from empty: true
+pdt.with: 2024-02-29T09:45:00
+pdt.with reject: true
+pdt.from obj: 2024-02-29T23:00:00
+pdt.from reject: true
+pdt.add reject: true
+ym.with: 2024-12 2026-02
+ym.with reject: true
+ym.from obj: 2024-11
+md.with: 04-29 04-30
+md.with reject: true
+md.from obj: 02-29 02-29
+md.from reject: true
+zdt.with prefer: 2024-11-03T01:45:00-04:00[America/New_York]
+zdt.with hour 2: 2024-11-03T02:30:00-05:00[America/New_York]
+zdt.with explicit offset: 2024-11-03T01:30:00-05:00[America/New_York]
+zdt.with offset reject: true
+zdt.with tz: true

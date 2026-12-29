@@ -1,0 +1,91 @@
+-- mount
+tx 1
+  icons 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 6.1
+  create 7.1
+  create 8.1
+  create 9.1
+  create 10.1
+  create 11.1
+  create 12.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 12.1 into 3.1 before end
+  insert 11.1 into 3.1 before 12.1
+  insert 7.1 into 3.1 before 11.1
+  insert 4.1 into 3.1 before 7.1
+  insert 6.1 into 4.1 before end
+  insert 5.1 into 4.1 before 6.1
+  insert 8.1 into 7.1 before end
+  insert 9.1 into 8.1 before end
+  insert 10.1 into 9.1 before end
+  box 1.1 0 0 240 200 opacity 1
+  box 3.1 0 0 240 200 opacity 1
+  paint 3.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 12 12 216 32 opacity 1
+  paint 4.1 bg #3b82f6ff border #00000000 0 radius 6 shadow #00000000 0 0 0 0
+  box 5.1 12 0 16 16 opacity 1
+  icon 5.1 #ffffffff 16 #0 at 0 0
+  box 6.1 12 16 192 24 opacity 1
+  glyphs 6.1 #ffffffff 16 "Save" last-x 27.5703125 baseline 17.546875
+  box 7.1 12 52 216 24 opacity 1
+  box 8.1 0 0 216 24 opacity 1
+  box 9.1 0 0 216 24 opacity 1
+  box 10.1 0 0 216 24 opacity 1
+  glyphs 10.1 #334155ff 16 "nested label" last-x 82.734375 baseline 17.546875
+  box 11.1 12 84 24 24 opacity 1
+  paint 11.1 bg #22c55eff border #00000000 0 radius 9999 shadow #0000000d 0 1 2 0
+  box 12.1 12 116 16 16 opacity 1
+  paint 12.1 bg #ef4444ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  loop 12.1 prop 1 rel-h period 1000ms 0:-0.25 (0.800000011920929 0 1 1) 0.5:0 (0 0 0.20000000298023224 1) 1:-0.25 (0.800000011920929 0 1 1)
+checksum 790877950
+ok first paint has no transition
+ok bounce loop on mount
+-- hover (colors + text)
+tx 2
+  paint 4.1 bg #2563ebff border #00000000 0 radius 6 shadow #00000000 0 0 0 0 anim colors shadow curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  paint 5.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  icon 5.1 #fef08aff 16 #0 at 0 0 curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+  glyphs 6.1 #fef08aff 16 "Save" last-x 27.5703125 baseline 17.546875 curve 150ms (0.4000000059604645 0 0.20000000298023224 1)
+checksum 3175579890
+ok button paint: colors and shadow bits, 150 ms ease-in-out
+ok icon tint follows the button's transition
+checksum 942513549
+-- dark (inherited text color through a nested transition)
+tx 13
+  paint 3.1 bg #0f172aff border #00000000 0 radius 0 shadow #00000000 0 0 0 0 anim colors curve 300ms (0 0 0.20000000298023224 1)
+  paint 7.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  paint 8.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0 anim colors curve 500ms (0.4000000059604645 0 0.20000000298023224 1)
+  paint 9.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  glyphs 10.1 #e2e8f0ff 16 "nested label" last-x 82.734375 baseline 17.546875 curve 500ms (0.4000000059604645 0 0.20000000298023224 1)
+checksum 2535904538
+ok label glyphs take the nearest colors transition (500 ms)
+checksum 3596916425
+-- animate-spin, then pulse, then none
+tx 34
+  paint 11.1 bg #22c55eff border #00000000 0 radius 9999 shadow #0000000d 0 1 2 0 anim colors shadow curve 200ms (0.4000000059604645 0 0.20000000298023224 1)
+  loop 11.1 prop 9 period 1000ms 0:0 (0 0 1 1) 1:360 (0 0 1 1)
+checksum 3354925075
+ok spin: one rotate track
+tx 35
+  paint 11.1 bg #22c55eff border #00000000 0 radius 9999 shadow #0000000d 0 1 2 0 anim colors shadow curve 200ms (0.4000000059604645 0 0.20000000298023224 1)
+  loop 11.1 stop
+  loop 11.1 prop 4 period 2000ms 0:1 (0.4000000059604645 0 0.6000000238418579 1) 0.5:0.5 (0.4000000059604645 0 0.6000000238418579 1) 1:1 (0.4000000059604645 0 0.6000000238418579 1)
+checksum 1939316099
+ok pulse: stop, then an opacity track
+tx 36
+  paint 11.1 bg #22c55eff border #00000000 0 radius 9999 shadow #0000000d 0 1 2 0 anim colors shadow curve 200ms (0.4000000059604645 0 0.20000000298023224 1)
+  loop 11.1 stop
+checksum 2531795593
+ok none: stop only
+-- ring and shadow (transition-all covers shadow)
+tx 37
+  paint 11.1 bg #22c55eff border #00000000 0 radius 9999 shadow #0000001a 0 4 6 -1 ring #3b82f680 2 offset #ffffffff 2 anim colors shadow curve 200ms (0.4000000059604645 0 0.20000000298023224 1)
+checksum 1969914177
+ok ring paint animates shadow
+checksum 1529312888

@@ -1,0 +1,39 @@
+4 a  1 x
+idx 0 a 1
+idx 1 bb 2
+idx 2 ccc 3
+idx 3  0
+ccc a undefined
+a|bb|ccc| a,bb,ccc, x
+A0,BB1,CCC2,3
+bb+ccc+ 1
+1 -1 2
+true false
+bb/ccc
+each 0 a 4
+each 1 bb 4
+each 2 ccc 4
+each 3  4
+a  undefined
+ccc 1 a
+true true
+6 >cccbba
+a,bb,ccc,,z a,1,bb,2,ccc,3,,0
+0,1,2,3 0=a,1=bb,2=ccc,3=
+of a
+of bb
+of ccc
+of 
+values a
+values bb
+values ccc
+values 
+a bb 2 ccc.
+true
+4 abbccc true
+a,bb,ccc, x a,bb,ccc,
+4 a:bb:ccc:
+a|bb|ccc| 4 bb 1,2,3,0
+4 4
+one <1> two <2> three#456
+m<7>n#11

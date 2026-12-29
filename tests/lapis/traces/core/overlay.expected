@@ -1,0 +1,1068 @@
+checksum 4013666920
+ui dispatch 16777217 PointerEnter
+ui dispatch 16777219 PointerEnter
+ui dispatch 16777220 PointerEnter
+ui dispatch 16777221 PointerEnter
+ui dispatch 16777221 Click
+ui createElement 16777250 View
+ui setStyleValue 16777250 9 1 2
+ui setStyleValue 16777250 3 1 0
+ui setStyleValue 16777250 4 1 0
+ui setStyleValue 16777250 5 1 0
+ui setStyleValue 16777250 2 1 0
+ui createElement 16777251 View
+ui setStyleValue 16777251 9 1 2
+ui setStyleValue 16777251 2 1 0
+ui setStyleValue 16777251 3 1 0
+ui setStyleValue 16777251 4 1 0
+ui setStyleValue 16777251 5 1 0
+ui insert 16777217 16777251 0
+ui createElement 16777252 View
+ui setStyleValue 16777252 9 1 2
+ui setStyleValue 16777252 2 1 0
+ui setStyleValue 16777252 3 1 0
+ui setStyleValue 16777252 4 1 0
+ui setStyleValue 16777252 5 1 0
+ui insert 16777217 16777252 0
+ui insert 16777251 16777250 0
+ui createElement 16777253 View
+ui setClass 16777253 "flex flex-col w-32 p-1 bg-white border rounded shadow-md"
+ui createElement 16777254 Marker
+ui insert 16777253 16777254 0
+ui createElement 16777255 Marker
+ui insert 16777253 16777255 16777254
+ui createElement 16777256 Marker
+ui insert 16777253 16777256 16777254
+ui createElement 16777257 View
+ui setClass 16777257 "h-6 px-2"
+ui setAttribute 16777257 role "button"
+ui on 16777257 Click
+ui createText 16777258 "New"
+ui insert 16777257 16777258 0
+ui insert 16777253 16777257 16777256
+ui createElement 16777259 Marker
+ui insert 16777253 16777259 16777254
+ui createElement 16777260 Marker
+ui insert 16777253 16777260 16777254
+ui createElement 16777261 View
+ui setClass 16777261 "h-6 px-2"
+ui setAttribute 16777261 role "button"
+ui on 16777261 Click
+ui createText 16777262 "Open"
+ui insert 16777261 16777262 0
+ui insert 16777253 16777261 16777260
+ui createElement 16777263 Marker
+ui insert 16777253 16777263 16777254
+ui createElement 16777264 Marker
+ui insert 16777253 16777264 16777254
+ui createElement 16777265 View
+ui setClass 16777265 "h-6 px-2"
+ui setAttribute 16777265 role "button"
+ui on 16777265 Click
+ui createText 16777266 "Save"
+ui insert 16777265 16777266 0
+ui insert 16777253 16777265 16777264
+ui insert 16777250 16777253 0
+ui setStyleValue 16777253 9 1 2
+ui on 16777217 PointerDown
+ui on 16777217 KeyDown
+tx 2
+  create 34.1
+  create 35.1
+  create 36.1
+  create 37.1
+  create 41.1
+  create 42.1
+  create 45.1
+  create 46.1
+  create 49.1
+  create 50.1
+  insert 37.1 into 34.1 before end
+  insert 34.1 into 35.1 before end
+  insert 36.1 into 1.1 before end
+  insert 35.1 into 1.1 before 36.1
+  insert 49.1 into 37.1 before end
+  insert 45.1 into 37.1 before 49.1
+  insert 41.1 into 37.1 before 45.1
+  insert 42.1 into 41.1 before end
+  insert 46.1 into 45.1 before end
+  insert 50.1 into 49.1 before end
+  box 34.1 0 0 360 320 opacity 1
+  box 37.1 0 0 128 82 opacity 1
+  paint 37.1 bg #ffffffff border #e5e7ebff 1 radius 4 shadow #0000001a 0 4 6 -1
+  anchor 37.1 to 5.1 bottom-start flip shift gap 4 pad 8
+  box 41.1 5 5 118 24 opacity 1
+  box 42.1 8 0 102 24 opacity 1
+  glyphs 42.1 #000000ff 16 "New" last-x 20.453125 baseline 17.546875
+  box 45.1 5 29 118 24 opacity 1
+  box 46.1 8 0 102 24 opacity 1
+  glyphs 46.1 #000000ff 16 "Open" last-x 30.2421875 baseline 17.546875
+  box 49.1 5 53 118 24 opacity 1
+  box 50.1 8 0 102 24 opacity 1
+  glyphs 50.1 #000000ff 16 "Save" last-x 27.5703125 baseline 17.546875
+  box 35.1 0 0 360 320 opacity 1
+  box 36.1 0 0 360 320 opacity 1
+checksum 212133404
+menu at 8,44 button 8,8
+ui dispatch 16777221 PointerLeave
+ui dispatch 16777220 PointerLeave
+ui dispatch 16777219 PointerLeave
+ui dispatch 16777251 PointerEnter
+ui dispatch 16777250 PointerEnter
+ui dispatch 16777253 PointerEnter
+ui dispatch 16777257 PointerEnter
+ui dispatch 16777217 PointerDown
+ui dispatch 16777257 Click
+ui setAttribute 16777250 aria-hidden "true"
+ui setAttribute 16777250 aria-hidden null
+ui remove 16777250
+tx 3
+  remove 34.1
+checksum 4013666920
+item ["menu button","item New"] focus 0
+ui dispatch 16777251 PointerLeave
+ui dispatch 16777219 PointerEnter
+ui dispatch 16777220 PointerEnter
+ui dispatch 16777221 PointerEnter
+ui dispatch 16777221 Click
+ui createElement 33554466 View
+ui setStyleValue 33554466 9 1 2
+ui setStyleValue 33554466 3 1 0
+ui setStyleValue 33554466 4 1 0
+ui setStyleValue 33554466 5 1 0
+ui setStyleValue 33554466 2 1 0
+ui insert 16777251 33554466 0
+ui createElement 33554469 View
+ui setClass 33554469 "flex flex-col w-32 p-1 bg-white border rounded shadow-md"
+ui createElement 33554470 Marker
+ui insert 33554469 33554470 0
+ui createElement 33554480 Marker
+ui insert 33554469 33554480 33554470
+ui createElement 33554481 Marker
+ui insert 33554469 33554481 33554470
+ui createElement 33554482 View
+ui setClass 33554482 "h-6 px-2"
+ui setAttribute 33554482 role "button"
+ui on 33554482 Click
+ui createText 33554479 "New"
+ui insert 33554482 33554479 0
+ui insert 33554469 33554482 33554481
+ui createElement 33554476 Marker
+ui insert 33554469 33554476 33554470
+ui createElement 33554477 Marker
+ui insert 33554469 33554477 33554470
+ui createElement 33554478 View
+ui setClass 33554478 "h-6 px-2"
+ui setAttribute 33554478 role "button"
+ui on 33554478 Click
+ui createText 33554475 "Open"
+ui insert 33554478 33554475 0
+ui insert 33554469 33554478 33554477
+ui createElement 33554472 Marker
+ui insert 33554469 33554472 33554470
+ui createElement 33554473 Marker
+ui insert 33554469 33554473 33554470
+ui createElement 33554474 View
+ui setClass 33554474 "h-6 px-2"
+ui setAttribute 33554474 role "button"
+ui on 33554474 Click
+ui createText 33554471 "Save"
+ui insert 33554474 33554471 0
+ui insert 33554469 33554474 33554473
+ui insert 33554466 33554469 0
+ui setStyleValue 33554469 9 1 2
+ui on 16777217 PointerDown
+ui on 16777217 KeyDown
+tx 4
+  create 34.2
+  create 37.2
+  create 50.2
+  create 47.2
+  create 46.2
+  create 43.2
+  create 42.2
+  create 39.2
+  insert 37.2 into 34.2 before end
+  insert 42.2 into 37.2 before end
+  insert 46.2 into 37.2 before 42.2
+  insert 50.2 into 37.2 before 46.2
+  insert 47.2 into 50.2 before end
+  insert 43.2 into 46.2 before end
+  insert 39.2 into 42.2 before end
+  insert 34.2 into 35.1 before end
+  box 34.2 0 0 360 320 opacity 1
+  box 37.2 0 0 128 82 opacity 1
+  paint 37.2 bg #ffffffff border #e5e7ebff 1 radius 4 shadow #0000001a 0 4 6 -1
+  anchor 37.2 to 5.1 bottom-start flip shift gap 4 pad 8
+  box 50.2 5 5 118 24 opacity 1
+  box 47.2 8 0 102 24 opacity 1
+  glyphs 47.2 #000000ff 16 "New" last-x 20.453125 baseline 17.546875
+  box 46.2 5 29 118 24 opacity 1
+  box 43.2 8 0 102 24 opacity 1
+  glyphs 43.2 #000000ff 16 "Open" last-x 30.2421875 baseline 17.546875
+  box 42.2 5 53 118 24 opacity 1
+  box 39.2 8 0 102 24 opacity 1
+  glyphs 39.2 #000000ff 16 "Save" last-x 27.5703125 baseline 17.546875
+checksum 212133404
+ui dispatch 16777221 PointerLeave
+ui dispatch 16777220 PointerLeave
+ui dispatch 16777217 PointerDown
+ui setAttribute 33554466 aria-hidden "true"
+ui setAttribute 33554466 aria-hidden null
+ui remove 33554466
+tx 5
+  remove 34.2
+checksum 4013666920
+outside ["menu button","menu dismiss outside"] focus 0
+ui dispatch 16777220 PointerEnter
+ui dispatch 16777221 PointerEnter
+ui dispatch 16777221 Click
+ui createElement 50331682 View
+ui setStyleValue 50331682 9 1 2
+ui setStyleValue 50331682 3 1 0
+ui setStyleValue 50331682 4 1 0
+ui setStyleValue 50331682 5 1 0
+ui setStyleValue 50331682 2 1 0
+ui insert 16777251 50331682 0
+ui createElement 50331685 View
+ui setClass 50331685 "flex flex-col w-32 p-1 bg-white border rounded shadow-md"
+ui createElement 50331686 Marker
+ui insert 50331685 50331686 0
+ui createElement 50331689 Marker
+ui insert 50331685 50331689 50331686
+ui createElement 50331690 Marker
+ui insert 50331685 50331690 50331686
+ui createElement 50331687 View
+ui setClass 50331687 "h-6 px-2"
+ui setAttribute 50331687 role "button"
+ui on 50331687 Click
+ui createText 50331688 "New"
+ui insert 50331687 50331688 0
+ui insert 50331685 50331687 50331690
+ui createElement 50331693 Marker
+ui insert 50331685 50331693 50331686
+ui createElement 50331694 Marker
+ui insert 50331685 50331694 50331686
+ui createElement 50331691 View
+ui setClass 50331691 "h-6 px-2"
+ui setAttribute 50331691 role "button"
+ui on 50331691 Click
+ui createText 50331692 "Open"
+ui insert 50331691 50331692 0
+ui insert 50331685 50331691 50331694
+ui createElement 50331697 Marker
+ui insert 50331685 50331697 50331686
+ui createElement 50331698 Marker
+ui insert 50331685 50331698 50331686
+ui createElement 50331695 View
+ui setClass 50331695 "h-6 px-2"
+ui setAttribute 50331695 role "button"
+ui on 50331695 Click
+ui createText 50331696 "Save"
+ui insert 50331695 50331696 0
+ui insert 50331685 50331695 50331698
+ui insert 50331682 50331685 0
+ui setStyleValue 50331685 9 1 2
+ui on 16777217 PointerDown
+ui on 16777217 KeyDown
+tx 6
+  create 34.3
+  create 37.3
+  create 39.3
+  create 40.3
+  create 43.3
+  create 44.3
+  create 47.3
+  create 48.3
+  insert 37.3 into 34.3 before end
+  insert 47.3 into 37.3 before end
+  insert 43.3 into 37.3 before 47.3
+  insert 39.3 into 37.3 before 43.3
+  insert 40.3 into 39.3 before end
+  insert 44.3 into 43.3 before end
+  insert 48.3 into 47.3 before end
+  insert 34.3 into 35.1 before end
+  box 34.3 0 0 360 320 opacity 1
+  box 37.3 0 0 128 82 opacity 1
+  paint 37.3 bg #ffffffff border #e5e7ebff 1 radius 4 shadow #0000001a 0 4 6 -1
+  anchor 37.3 to 5.1 bottom-start flip shift gap 4 pad 8
+  box 39.3 5 5 118 24 opacity 1
+  box 40.3 8 0 102 24 opacity 1
+  glyphs 40.3 #000000ff 16 "New" last-x 20.453125 baseline 17.546875
+  box 43.3 5 29 118 24 opacity 1
+  box 44.3 8 0 102 24 opacity 1
+  glyphs 44.3 #000000ff 16 "Open" last-x 30.2421875 baseline 17.546875
+  box 47.3 5 53 118 24 opacity 1
+  box 48.3 8 0 102 24 opacity 1
+  glyphs 48.3 #000000ff 16 "Save" last-x 27.5703125 baseline 17.546875
+checksum 212133404
+ui dispatch 16777217 KeyDown
+ui setAttribute 50331682 aria-hidden "true"
+ui setAttribute 50331682 aria-hidden null
+ui remove 50331682
+tx 7
+  remove 34.3
+  paint 5.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0 ring #3b82f6ff 2 offset #00000000 2
+checksum 1625592544
+escape ["menu button","menu dismiss escape"] focus 16777221
+ui dispatch 16777221 Click
+ui createElement 67108898 View
+ui setStyleValue 67108898 9 1 2
+ui setStyleValue 67108898 3 1 0
+ui setStyleValue 67108898 4 1 0
+ui setStyleValue 67108898 5 1 0
+ui setStyleValue 67108898 2 1 0
+ui insert 16777251 67108898 0
+ui createElement 67108901 View
+ui setClass 67108901 "flex flex-col w-32 p-1 bg-white border rounded shadow-md"
+ui createElement 67108902 Marker
+ui insert 67108901 67108902 0
+ui createElement 67108914 Marker
+ui insert 67108901 67108914 67108902
+ui createElement 67108911 Marker
+ui insert 67108901 67108911 67108902
+ui createElement 67108912 View
+ui setClass 67108912 "h-6 px-2"
+ui setAttribute 67108912 role "button"
+ui on 67108912 Click
+ui createText 67108913 "New"
+ui insert 67108912 67108913 0
+ui insert 67108901 67108912 67108911
+ui createElement 67108910 Marker
+ui insert 67108901 67108910 67108902
+ui createElement 67108907 Marker
+ui insert 67108901 67108907 67108902
+ui createElement 67108908 View
+ui setClass 67108908 "h-6 px-2"
+ui setAttribute 67108908 role "button"
+ui on 67108908 Click
+ui createText 67108909 "Open"
+ui insert 67108908 67108909 0
+ui insert 67108901 67108908 67108907
+ui createElement 67108906 Marker
+ui insert 67108901 67108906 67108902
+ui createElement 67108903 Marker
+ui insert 67108901 67108903 67108902
+ui createElement 67108904 View
+ui setClass 67108904 "h-6 px-2"
+ui setAttribute 67108904 role "button"
+ui on 67108904 Click
+ui createText 67108905 "Save"
+ui insert 67108904 67108905 0
+ui insert 67108901 67108904 67108903
+ui insert 67108898 67108901 0
+ui setStyleValue 67108901 9 1 2
+ui on 16777217 PointerDown
+ui on 16777217 KeyDown
+tx 8
+  create 34.4
+  create 37.4
+  create 48.4
+  create 49.4
+  create 44.4
+  create 45.4
+  create 40.4
+  create 41.4
+  insert 37.4 into 34.4 before end
+  insert 40.4 into 37.4 before end
+  insert 44.4 into 37.4 before 40.4
+  insert 48.4 into 37.4 before 44.4
+  insert 49.4 into 48.4 before end
+  insert 45.4 into 44.4 before end
+  insert 41.4 into 40.4 before end
+  insert 34.4 into 35.1 before end
+  box 34.4 0 0 360 320 opacity 1
+  box 37.4 0 0 128 82 opacity 1
+  paint 37.4 bg #ffffffff border #e5e7ebff 1 radius 4 shadow #0000001a 0 4 6 -1
+  anchor 37.4 to 5.1 bottom-start flip shift gap 4 pad 8
+  box 48.4 5 5 118 24 opacity 1
+  box 49.4 8 0 102 24 opacity 1
+  glyphs 49.4 #000000ff 16 "New" last-x 20.453125 baseline 17.546875
+  box 44.4 5 29 118 24 opacity 1
+  box 45.4 8 0 102 24 opacity 1
+  glyphs 45.4 #000000ff 16 "Open" last-x 30.2421875 baseline 17.546875
+  box 40.4 5 53 118 24 opacity 1
+  box 41.4 8 0 102 24 opacity 1
+  glyphs 41.4 #000000ff 16 "Save" last-x 27.5703125 baseline 17.546875
+checksum 601765273
+ui dispatch 16777217 PointerDown
+ui dispatch 16777221 Click
+ui setAttribute 67108898 aria-hidden "true"
+ui setAttribute 67108898 aria-hidden null
+ui remove 67108898
+tx 9
+  remove 34.4
+checksum 1625592544
+anchor toggles ["menu button","menu button"] focus 16777221
+ui dispatch 16777221 PointerLeave
+ui dispatch 16777220 PointerLeave
+ui dispatch 16777238 PointerEnter
+ui dispatch 16777239 PointerEnter
+ui dispatch 16777239 Click
+ui createElement 83886114 View
+ui setStyleValue 83886114 9 1 2
+ui setStyleValue 83886114 3 1 0
+ui setStyleValue 83886114 4 1 0
+ui setStyleValue 83886114 5 1 0
+ui setStyleValue 83886114 2 1 0
+ui insert 16777251 83886114 0
+ui createElement 83886117 View
+ui setClass 83886117 "w-24 h-20 bg-white border"
+ui insert 83886114 83886117 0
+ui setStyleValue 83886117 9 1 2
+ui on 16777217 PointerDown
+ui on 16777217 KeyDown
+tx 10
+  create 34.5
+  create 37.5
+  insert 37.5 into 34.5 before end
+  insert 34.5 into 35.1 before end
+  paint 5.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 34.5 0 0 360 320 opacity 1
+  box 37.5 0 0 96 80 opacity 1
+  paint 37.5 bg #ffffffff border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  anchor 37.5 to 23.1 bottom-start flip shift gap 4 pad 8
+checksum 1029524648
+low box 8,196 button 8,280
+ui dispatch 16777217 KeyDown
+ui setAttribute 83886114 aria-hidden "true"
+ui setAttribute 83886114 aria-hidden null
+ui remove 83886114
+tx 11
+  remove 34.5
+  paint 23.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0 ring #3b82f6ff 2 offset #00000000 2
+checksum 3939984304
+ui dispatch 16777239 PointerLeave
+ui dispatch 16777238 PointerLeave
+ui dispatch 16777241 PointerEnter
+ui dispatch 16777242 PointerEnter
+ui dispatch 16777242 Click
+ui createElement 100663330 View
+ui setStyleValue 100663330 9 1 2
+ui setStyleValue 100663330 3 1 0
+ui setStyleValue 100663330 4 1 0
+ui setStyleValue 100663330 5 1 0
+ui setStyleValue 100663330 2 1 0
+ui insert 16777251 100663330 0
+ui createElement 100663333 View
+ui setClass 100663333 "w-40 h-10 bg-white border"
+ui insert 100663330 100663333 0
+ui setStyleValue 100663333 9 1 2
+ui on 16777217 PointerDown
+ui on 16777217 KeyDown
+tx 12
+  create 34.6
+  create 37.6
+  insert 37.6 into 34.6 before end
+  insert 34.6 into 35.1 before end
+  paint 23.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 34.6 0 0 360 320 opacity 1
+  box 37.6 0 0 160 40 opacity 1
+  paint 37.6 bg #ffffffff border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  anchor 37.6 to 26.1 bottom-start flip shift gap 4 pad 8
+checksum 3155802648
+edge box 192,84 button 328,48
+ui dispatch 16777217 KeyDown
+ui setAttribute 100663330 aria-hidden "true"
+ui setAttribute 100663330 aria-hidden null
+ui remove 100663330
+tx 13
+  remove 34.6
+  paint 26.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0 ring #3b82f6ff 2 offset #00000000 2
+checksum 4199115928
+tx 14
+  animate 12.1 prop 8 flags 0 from 0 to 100 v 0
+checksum 3712667598
+ui dispatch 16777242 PointerLeave
+ui dispatch 16777241 PointerLeave
+ui dispatch 16777228 PointerEnter
+ui dispatch 16777232 PointerEnter
+ui createElement 117440546 View
+ui setStyleValue 117440546 9 1 2
+ui setStyleValue 117440546 3 1 0
+ui setStyleValue 117440546 4 1 0
+ui setStyleValue 117440546 5 1 0
+ui setStyleValue 117440546 2 1 0
+ui insert 16777251 117440546 0
+ui createElement 117440549 View
+ui setClass 117440549 "w-24 h-6 bg-gray-800 text-white text-xs"
+ui createText 83886118 "tip"
+ui insert 117440549 83886118 0
+ui insert 117440546 117440549 0
+ui setStyleValue 117440549 9 1 2
+tx 15
+  create 34.7
+  create 37.7
+  create 38.5
+  insert 37.7 into 34.7 before end
+  insert 38.5 into 37.7 before end
+  insert 34.7 into 35.1 before end
+  box 34.7 0 0 360 320 opacity 1
+  box 37.7 0 0 96 24 opacity 1
+  paint 37.7 bg #1f2937ff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  anchor 37.7 to 16.1 right flip shift gap 4 pad 8
+  box 38.5 0 0 96 16 opacity 1
+  glyphs 38.5 #ffffffff 12 "tip" last-x 6 baseline 12.16015625
+checksum 3855877928
+tip 355,77 row 9,69 hit under tip false
+ui dispatch 16777232 Click
+ui createElement 83886119 View
+ui setStyleValue 83886119 9 1 2
+ui setStyleValue 83886119 3 1 0
+ui setStyleValue 83886119 4 1 0
+ui setStyleValue 83886119 5 1 0
+ui setStyleValue 83886119 2 1 0
+ui insert 16777251 83886119 0
+ui createElement 83886120 View
+ui setClass 83886120 "w-20 h-12 bg-white border"
+ui insert 83886119 83886120 0
+ui setStyleValue 83886120 9 1 2
+ui on 16777217 PointerDown
+ui on 16777217 KeyDown
+tx 16
+  create 39.5
+  create 40.5
+  insert 40.5 into 39.5 before end
+  insert 39.5 into 35.1 before end
+  paint 26.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 39.5 0 0 360 320 opacity 1
+  box 40.5 0 0 80 48 opacity 1
+  paint 40.5 bg #ffffffff border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  anchor 40.5 to 16.1 bottom-end flip shift gap 2 pad 8
+checksum 3505043848
+row menu 271,111
+tx 17
+  animate 12.1 prop 8 flags 0 from 0 to 80 v 0
+checksum 623948546
+scrolled row 9,89 row menu 271,131 hit true
+ui dispatch 16777232 PointerLeave
+ui setAttribute 117440546 aria-hidden "true"
+ui setAttribute 117440546 aria-hidden null
+ui remove 117440546
+ui dispatch 16777228 PointerLeave
+ui dispatch 16777217 PointerDown
+ui setAttribute 83886119 aria-hidden "true"
+ui setAttribute 83886119 aria-hidden null
+ui remove 83886119
+tx 18
+  remove 34.7
+  remove 39.5
+checksum 4264645382
+checksum 4264645382
+row [] focus 0
+focus opener true
+ui dispatch 16777223 Click
+ui createElement 100663335 View
+ui setStyleValue 100663335 9 1 2
+ui setStyleValue 100663335 3 1 0
+ui setStyleValue 100663335 4 1 0
+ui setStyleValue 100663335 5 1 0
+ui setStyleValue 100663335 2 1 0
+ui insert 16777251 100663335 0
+ui createElement 100663336 View
+ui setClass 100663336 "absolute inset-0 flex items-center justify-center bg-black/40"
+ui setAttribute 100663336 data-state "open"
+ui createElement 134217762 View
+ui setClass 134217762 "flex flex-col gap-2 w-48 p-3 bg-white rounded-lg"
+ui setAttribute 134217762 id "lapis-dialog-1"
+ui on 134217762 KeyDown
+ui setAttribute 134217762 data-state "open"
+ui createElement 134217765 Text
+ui createText 100663334 "Delete?"
+ui insert 134217765 100663334 0
+ui insert 134217762 134217765 0
+ui createElement 83886121 View
+ui setClass 83886121 "flex flex-row gap-2"
+ui createElement 83886122 View
+ui setClass 83886122 "h-8 w-16 border"
+ui setAttribute 83886122 role "button"
+ui on 83886122 Click
+ui createText 83886123 "Cancel"
+ui insert 83886122 83886123 0
+ui insert 83886121 83886122 0
+ui createElement 83886124 View
+ui setClass 83886124 "h-8 w-16 border"
+ui setAttribute 83886124 role "button"
+ui on 83886124 Click
+ui createText 83886125 "OK"
+ui insert 83886124 83886125 0
+ui insert 83886121 83886124 0
+ui createElement 83886126 View
+ui setClass 83886126 "h-8 w-8 border"
+ui setAttribute 83886126 role "button"
+ui on 83886126 Click
+ui createText 83886127 "v"
+ui insert 83886126 83886127 0
+ui insert 83886121 83886126 0
+ui insert 134217762 83886121 0
+ui insert 100663336 134217762 0
+ui insert 100663335 100663336 0
+ui setAttribute 134217762 role "dialog"
+ui setAttribute 134217762 tabindex "-1"
+ui on 16777217 PointerDown
+ui on 16777217 KeyDown
+ui setAttribute 134217762 aria-modal "true"
+tx 20
+  create 39.6
+  create 40.6
+  create 34.8
+  create 37.8
+  create 38.6
+  create 41.5
+  create 42.5
+  create 43.5
+  create 44.5
+  create 45.5
+  create 46.5
+  create 47.5
+  insert 40.6 into 39.6 before end
+  insert 39.6 into 35.1 before end
+  insert 34.8 into 40.6 before end
+  insert 41.5 into 34.8 before end
+  insert 37.8 into 34.8 before 41.5
+  insert 38.6 into 37.8 before end
+  insert 46.5 into 41.5 before end
+  insert 44.5 into 41.5 before 46.5
+  insert 42.5 into 41.5 before 44.5
+  insert 43.5 into 42.5 before end
+  insert 45.5 into 44.5 before end
+  insert 47.5 into 46.5 before end
+  paint 5.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  paint 7.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 39.6 0 0 360 320 opacity 1
+  box 40.6 0 0 360 320 opacity 1
+  paint 40.6 bg #00000066 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 34.8 84 116 192 88 opacity 1
+  paint 34.8 bg #ffffffff border #00000000 0 radius 8 shadow #00000000 0 0 0 0
+  box 37.8 12 12 168 24 opacity 1
+  box 38.6 0 0 168 24 opacity 1
+  glyphs 38.6 #000000ff 16 "Delete?" last-x 46.25 baseline 17.546875
+  box 41.5 12 44 168 32 opacity 1
+  box 42.5 0 0 60.78125 32 opacity 1
+  paint 42.5 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0 ring #3b82f6ff 2 offset #00000000 2
+  box 43.5 1 1 58.78125 24 opacity 1
+  glyphs 43.5 #000000ff 16 "Cancel" last-x 46.25 baseline 17.546875
+  box 44.5 68.78125 0 60.78125 32 opacity 1
+  paint 44.5 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 45.5 1 1 58.78125 24 opacity 1
+  glyphs 45.5 #000000ff 16 "OK" last-x 12.4453125 baseline 17.546875
+  box 46.5 137.5625 0 30.4375 32 opacity 1
+  paint 46.5 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 47.5 1 1 28.4375 24 opacity 1
+  glyphs 47.5 #000000ff 16 "v" last-x 0 baseline 17.546875
+checksum 1933360547
+dialog focus cancel true
+ui dispatch 134217762 KeyDown
+ui dispatch 16777217 KeyDown
+ui dispatch 134217762 KeyDown
+ui dispatch 16777217 KeyDown
+ui dispatch 134217762 KeyDown
+ui dispatch 16777217 KeyDown
+trapped true
+ui dispatch 134217762 KeyDown
+ui dispatch 16777217 KeyDown
+shift-tab wraps true
+behind blocked true
+ui dispatch 16777219 PointerLeave
+ui dispatch 16777251 PointerEnter
+ui dispatch 100663335 PointerEnter
+ui dispatch 100663336 PointerEnter
+ui dispatch 16777217 PointerDown
+ui setAttribute 100663335 aria-hidden "true"
+ui setAttribute 100663336 data-state "closed"
+ui setAttribute 100663336 data-ending ""
+ui setAttribute 134217762 data-state "closed"
+ui setAttribute 134217762 data-ending ""
+ui setAttribute 100663335 aria-hidden null
+ui remove 100663335
+tx 21
+  remove 39.6
+checksum 4264645382
+click behind ["panel key Tab","panel key Tab","panel key Tab","panel key Tab","dialog dismiss outside"] focus 16777223
+restored after outside true
+ui dispatch 16777223 Click
+ui createElement 117440551 View
+ui setStyleValue 117440551 9 1 2
+ui setStyleValue 117440551 3 1 0
+ui setStyleValue 117440551 4 1 0
+ui setStyleValue 117440551 5 1 0
+ui setStyleValue 117440551 2 1 0
+ui insert 16777251 117440551 0
+ui createElement 117440552 View
+ui setClass 117440552 "absolute inset-0 flex items-center justify-center bg-black/40"
+ui setAttribute 117440552 data-state "open"
+ui createElement 150994978 View
+ui setClass 150994978 "flex flex-col gap-2 w-48 p-3 bg-white rounded-lg"
+ui setAttribute 150994978 id "lapis-dialog-1"
+ui on 150994978 KeyDown
+ui setAttribute 150994978 data-state "open"
+ui createElement 100663337 Text
+ui createText 100663342 "Delete?"
+ui insert 100663337 100663342 0
+ui insert 150994978 100663337 0
+ui createElement 100663343 View
+ui setClass 100663343 "flex flex-row gap-2"
+ui createElement 100663340 View
+ui setClass 100663340 "h-8 w-16 border"
+ui setAttribute 100663340 role "button"
+ui on 100663340 Click
+ui createText 100663341 "Cancel"
+ui insert 100663340 100663341 0
+ui insert 100663343 100663340 0
+ui createElement 100663338 View
+ui setClass 100663338 "h-8 w-16 border"
+ui setAttribute 100663338 role "button"
+ui on 100663338 Click
+ui createText 100663339 "OK"
+ui insert 100663338 100663339 0
+ui insert 100663343 100663338 0
+ui createElement 150994981 View
+ui setClass 150994981 "h-8 w-8 border"
+ui setAttribute 150994981 role "button"
+ui on 150994981 Click
+ui createText 117440550 "v"
+ui insert 150994981 117440550 0
+ui insert 100663343 150994981 0
+ui insert 150994978 100663343 0
+ui insert 117440552 150994978 0
+ui insert 117440551 117440552 0
+ui setAttribute 150994978 role "dialog"
+ui setAttribute 150994978 tabindex "-1"
+ui on 16777217 PointerDown
+ui on 16777217 KeyDown
+ui setAttribute 150994978 aria-modal "true"
+tx 22
+  create 39.7
+  create 40.7
+  create 34.9
+  create 41.6
+  create 46.6
+  create 47.6
+  create 44.6
+  create 45.6
+  create 42.6
+  create 43.6
+  create 37.9
+  create 38.7
+  insert 40.7 into 39.7 before end
+  insert 39.7 into 35.1 before end
+  insert 34.9 into 40.7 before end
+  insert 47.6 into 34.9 before end
+  insert 41.6 into 34.9 before 47.6
+  insert 46.6 into 41.6 before end
+  insert 37.9 into 47.6 before end
+  insert 42.6 into 47.6 before 37.9
+  insert 44.6 into 47.6 before 42.6
+  insert 45.6 into 44.6 before end
+  insert 43.6 into 42.6 before end
+  insert 38.7 into 37.9 before end
+  paint 7.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 39.7 0 0 360 320 opacity 1
+  box 40.7 0 0 360 320 opacity 1
+  paint 40.7 bg #00000066 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 34.9 84 116 192 88 opacity 1
+  paint 34.9 bg #ffffffff border #00000000 0 radius 8 shadow #00000000 0 0 0 0
+  box 41.6 12 12 168 24 opacity 1
+  box 46.6 0 0 168 24 opacity 1
+  glyphs 46.6 #000000ff 16 "Delete?" last-x 46.25 baseline 17.546875
+  box 47.6 12 44 168 32 opacity 1
+  box 44.6 0 0 60.78125 32 opacity 1
+  paint 44.6 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0 ring #3b82f6ff 2 offset #00000000 2
+  box 45.6 1 1 58.78125 24 opacity 1
+  glyphs 45.6 #000000ff 16 "Cancel" last-x 46.25 baseline 17.546875
+  box 42.6 68.78125 0 60.78125 32 opacity 1
+  paint 42.6 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 43.6 1 1 58.78125 24 opacity 1
+  glyphs 43.6 #000000ff 16 "OK" last-x 12.4453125 baseline 17.546875
+  box 37.9 137.5625 0 30.4375 32 opacity 1
+  paint 37.9 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 38.7 1 1 28.4375 24 opacity 1
+  glyphs 38.7 #000000ff 16 "v" last-x 0 baseline 17.546875
+checksum 1933360547
+ui dispatch 150994978 KeyDown
+ui dispatch 16777217 KeyDown
+more true
+ui dispatch 150994978 KeyDown
+ui dispatch 16777217 KeyDown
+ui dispatch 150994981 Click
+ui createElement 83886128 View
+ui setStyleValue 83886128 9 1 2
+ui setStyleValue 83886128 3 1 0
+ui setStyleValue 83886128 4 1 0
+ui setStyleValue 83886128 5 1 0
+ui setStyleValue 83886128 2 1 0
+ui insert 16777251 83886128 0
+ui createElement 83886129 View
+ui setClass 83886129 "w-20 h-8 bg-white border"
+ui insert 83886128 83886129 0
+ui setStyleValue 83886129 9 1 2
+tx 23
+  create 48.5
+  create 49.5
+  insert 49.5 into 48.5 before end
+  insert 48.5 into 35.1 before end
+  paint 44.6 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  paint 37.9 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0 ring #3b82f6ff 2 offset #00000000 2
+  box 48.5 0 0 360 320 opacity 1
+  box 49.5 0 0 80 32 opacity 1
+  paint 49.5 bg #ffffffff border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  anchor 49.5 to 37.9 bottom-start flip shift gap 4 pad 8
+checksum 668925363
+ui dispatch 150994978 KeyDown
+ui dispatch 16777217 KeyDown
+ui setAttribute 83886128 aria-hidden "true"
+ui setAttribute 83886128 aria-hidden null
+ui remove 83886128
+tx 24
+  remove 48.5
+checksum 4277518711
+inner escape ["panel key Tab","panel key Enter","panel key Escape","inner dismiss escape"] focus 150994981
+ui dispatch 150994978 KeyDown
+ui dispatch 16777217 KeyDown
+ui setAttribute 117440551 aria-hidden "true"
+ui setAttribute 117440552 data-state "closed"
+ui setAttribute 117440552 data-ending ""
+ui setAttribute 150994978 data-state "closed"
+ui setAttribute 150994978 data-ending ""
+ui setAttribute 117440551 aria-hidden null
+ui remove 117440551
+tx 25
+  remove 39.7
+  paint 7.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0 ring #3b82f6ff 2 offset #00000000 2
+checksum 2497077630
+dialog escape ["panel key Escape","dialog dismiss escape"] focus 16777223
+restored true
+ui dispatch 16777223 Click
+ui createElement 134217767 View
+ui setStyleValue 134217767 9 1 2
+ui setStyleValue 134217767 3 1 0
+ui setStyleValue 134217767 4 1 0
+ui setStyleValue 134217767 5 1 0
+ui setStyleValue 134217767 2 1 0
+ui insert 16777251 134217767 0
+ui createElement 134217768 View
+ui setClass 134217768 "absolute inset-0 flex items-center justify-center bg-black/40"
+ui setAttribute 134217768 data-state "open"
+ui createElement 167772194 View
+ui setClass 167772194 "flex flex-col gap-2 w-48 p-3 bg-white rounded-lg"
+ui setAttribute 167772194 id "lapis-dialog-1"
+ui on 167772194 KeyDown
+ui setAttribute 167772194 data-state "open"
+ui createElement 117440559 Text
+ui createText 167772197 "Delete?"
+ui insert 117440559 167772197 0
+ui insert 167772194 117440559 0
+ui createElement 134217766 View
+ui setClass 134217766 "flex flex-row gap-2"
+ui createElement 117440554 View
+ui setClass 117440554 "h-8 w-16 border"
+ui setAttribute 117440554 role "button"
+ui on 117440554 Click
+ui createText 117440555 "Cancel"
+ui insert 117440554 117440555 0
+ui insert 134217766 117440554 0
+ui createElement 117440556 View
+ui setClass 117440556 "h-8 w-16 border"
+ui setAttribute 117440556 role "button"
+ui on 117440556 Click
+ui createText 117440557 "OK"
+ui insert 117440556 117440557 0
+ui insert 134217766 117440556 0
+ui createElement 117440553 View
+ui setClass 117440553 "h-8 w-8 border"
+ui setAttribute 117440553 role "button"
+ui on 117440553 Click
+ui createText 117440558 "v"
+ui insert 117440553 117440558 0
+ui insert 134217766 117440553 0
+ui insert 167772194 134217766 0
+ui insert 134217768 167772194 0
+ui insert 134217767 134217768 0
+ui setAttribute 167772194 role "dialog"
+ui setAttribute 167772194 tabindex "-1"
+ui on 16777217 PointerDown
+ui on 16777217 KeyDown
+ui setAttribute 167772194 aria-modal "true"
+tx 26
+  create 39.8
+  create 40.8
+  create 34.10
+  create 47.7
+  create 37.10
+  create 38.8
+  create 42.7
+  create 43.7
+  create 44.7
+  create 45.7
+  create 41.7
+  create 46.7
+  insert 40.8 into 39.8 before end
+  insert 39.8 into 35.1 before end
+  insert 34.10 into 40.8 before end
+  insert 38.8 into 34.10 before end
+  insert 47.7 into 34.10 before 38.8
+  insert 37.10 into 47.7 before end
+  insert 41.7 into 38.8 before end
+  insert 44.7 into 38.8 before 41.7
+  insert 42.7 into 38.8 before 44.7
+  insert 43.7 into 42.7 before end
+  insert 45.7 into 44.7 before end
+  insert 46.7 into 41.7 before end
+  box 39.8 0 0 360 320 opacity 1
+  box 40.8 0 0 360 320 opacity 1
+  paint 40.8 bg #00000066 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 34.10 84 116 192 88 opacity 1
+  paint 34.10 bg #ffffffff border #00000000 0 radius 8 shadow #00000000 0 0 0 0
+  box 47.7 12 12 168 24 opacity 1
+  box 37.10 0 0 168 24 opacity 1
+  glyphs 37.10 #000000ff 16 "Delete?" last-x 46.25 baseline 17.546875
+  box 38.8 12 44 168 32 opacity 1
+  box 42.7 0 0 60.78125 32 opacity 1
+  paint 42.7 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0 ring #3b82f6ff 2 offset #00000000 2
+  box 43.7 1 1 58.78125 24 opacity 1
+  glyphs 43.7 #000000ff 16 "Cancel" last-x 46.25 baseline 17.546875
+  box 44.7 68.78125 0 60.78125 32 opacity 1
+  paint 44.7 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 45.7 1 1 58.78125 24 opacity 1
+  glyphs 45.7 #000000ff 16 "OK" last-x 12.4453125 baseline 17.546875
+  box 41.7 137.5625 0 30.4375 32 opacity 1
+  paint 41.7 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 46.7 1 1 28.4375 24 opacity 1
+  glyphs 46.7 #000000ff 16 "v" last-x 0 baseline 17.546875
+  paint 7.1 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+checksum 1933360547
+ui dispatch 134217767 PointerEnter
+ui dispatch 134217768 PointerEnter
+ui dispatch 167772194 PointerEnter
+ui dispatch 117440559 PointerEnter
+ui dispatch 16777217 PointerDown
+tx 27
+  paint 42.7 bg #00000000 border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+checksum 4033222591
+panel click [] focus 167772194
+ui dispatch 117440559 PointerLeave
+ui dispatch 167772194 PointerLeave
+ui dispatch 16777217 PointerDown
+ui setAttribute 134217767 aria-hidden "true"
+ui setAttribute 134217768 data-state "closed"
+ui setAttribute 134217768 data-ending ""
+ui setAttribute 167772194 data-state "closed"
+ui setAttribute 167772194 data-ending ""
+ui setAttribute 134217767 aria-hidden null
+ui remove 134217767
+tx 28
+  remove 39.8
+checksum 4264645382
+backdrop click ["dialog dismiss outside"] focus 16777223
+ui createElement 150994983 Marker
+ui insert 16777248 150994983 16777249
+ui createElement 150994984 Marker
+ui insert 16777248 150994984 16777249
+ui createElement 184549410 View
+ui setStyleValue 184549410 9 1 2
+ui setStyleValue 184549410 3 1 0
+ui setStyleValue 184549410 4 1 0
+ui setStyleValue 184549410 5 1 0
+ui setStyleValue 184549410 2 1 0
+ui insert 16777251 184549410 0
+ui createElement 150994982 View
+ui setClass 150994982 "absolute top-2 right-2 w-32 h-8 bg-green-100 border"
+ui on 150994982 Click
+ui createText 134217769 "a"
+ui insert 150994982 134217769 0
+ui insert 184549410 150994982 0
+tx 29
+  create 34.11
+  create 38.9
+  create 41.8
+  insert 38.9 into 34.11 before end
+  insert 41.8 into 38.9 before end
+  insert 34.11 into 35.1 before end
+  box 34.11 0 0 360 320 opacity 1
+  box 38.9 224 8 128 32 opacity 1
+  paint 38.9 bg #dcfce7ff border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 41.8 1 1 126 24 opacity 1
+  glyphs 41.8 #000000ff 16 "a" last-x 0 baseline 17.546875
+checksum 1349676377
+ui createElement 134217774 Marker
+ui insert 16777248 134217774 16777249
+ui createElement 134217772 Marker
+ui insert 16777248 134217772 16777249
+ui createElement 134217773 View
+ui setStyleValue 134217773 9 1 2
+ui setStyleValue 134217773 3 1 0
+ui setStyleValue 134217773 4 1 0
+ui setStyleValue 134217773 5 1 0
+ui setStyleValue 134217773 2 1 0
+ui insert 16777251 134217773 0
+ui createElement 134217770 View
+ui setClass 134217770 "absolute top-2 right-2 w-32 h-8 bg-green-100 border"
+ui on 134217770 Click
+ui createText 134217771 "b"
+ui insert 134217770 134217771 0
+ui insert 134217773 134217770 0
+tx 30
+  create 45.8
+  create 42.8
+  create 43.8
+  insert 42.8 into 45.8 before end
+  insert 43.8 into 42.8 before end
+  insert 45.8 into 35.1 before end
+  box 45.8 0 0 360 320 opacity 1
+  box 42.8 224 8 128 32 opacity 1
+  paint 42.8 bg #dcfce7ff border #e5e7ebff 1 radius 0 shadow #00000000 0 0 0 0
+  box 43.8 1 1 126 24 opacity 1
+  glyphs 43.8 #000000ff 16 "b" last-x 0 baseline 17.546875
+checksum 3721493931
+ui dispatch 134217773 PointerEnter
+ui dispatch 134217770 PointerEnter
+ui dispatch 134217770 Click
+checksum 3721493931
+toast ["toast b"] focus 0
+ui setAttribute 184549410 aria-hidden "true"
+ui setAttribute 184549410 aria-hidden null
+ui remove 150994983
+ui remove 150994984
+ui remove 184549410
+ui setAttribute 134217773 aria-hidden "true"
+ui setAttribute 134217773 aria-hidden null
+ui remove 134217774
+ui remove 134217772
+ui remove 134217773
+tx 32
+  remove 34.11
+  remove 45.8
+checksum 4264645382
+ui remove 16777249
+ui remove 16777248
+ui remove 16777247
+ui remove 16777246
+ui remove 16777245
+ui remove 16777244
+ui remove 16777243
+ui remove 16777242
+ui remove 16777241
+ui remove 16777240
+ui remove 16777239
+ui remove 16777238
+ui remove 16777237
+ui remove 16777236
+ui remove 16777235
+ui remove 16777234
+ui remove 16777233
+ui remove 16777232
+ui remove 16777231
+ui remove 16777230
+ui remove 16777229
+ui remove 16777228
+ui remove 16777227
+ui remove 16777226
+ui remove 16777225
+ui remove 16777224
+ui remove 16777223
+ui remove 16777222
+ui remove 16777221
+ui remove 16777220
+ui remove 16777219
+ui remove 16777218
+ui remove 16777217

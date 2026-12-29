@@ -1,0 +1,91 @@
+at 0 0
+at 0 0
+at 0 0
+at undefined undefined
+at undefined undefined
+at undefined undefined
+at 0 0
+at 255 -1
+at 0 0
+at 0 0
+at 0 0
+at 127 127
+at 255 -1
+at undefined undefined
+at 255 -1
+at 0 0
+cross at -128
+255 index,
+undefined index,
+every -1 0 true -1 -1
+every 127 1 true 127 127
+every -128 2 true -128 -128
+every -1 3 true -1 -1
+cross every true
+some 255 0 true 255
+some 127 1 true 127
+some 128 2 true 128
+cross some true
+each 3 -1 0 true
+each 3 127 1 true
+each 3 -128 2 true
+each 3 -1 3 true
+cross each undefined
+write 1 0 true
+write 255 1 true
+write 3 2 true
+write 4 3 true
+truth every false 1
+truth some false 4
+truth every false 1
+truth some false 4
+truth every false 1
+truth some false 4
+truth every true 4
+truth some true 1
+truth every false 1
+truth some false 4
+truth every false 1
+truth some false 4
+truth every true 4
+truth some true 1
+truth every false 1
+truth some false 4
+truth every true 4
+truth some true 1
+truth every true 4
+truth some true 1
+truth every true 4
+truth some true 1
+same error true
+empty callback error
+empty callback error
+empty callback error
+empty callback error
+empty callback error
+empty results true false undefined
+empty some error
+empty each error
+empty some error
+empty each error
+empty some error
+empty each error
+empty some error
+empty each error
+empty some error
+empty each error
+empty at same error true
+explicit union true true
+explicit union true true
+explicit union true true
+explicit union true true
+explicit result true
+same unsigned true true
+same unsigned true true
+same unsigned true true
+same unsigned true true
+same signed true true
+same signed true true
+same signed true true
+same signed true true
+same brand narrow true true

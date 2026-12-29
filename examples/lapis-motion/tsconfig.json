@@ -1,0 +1,5 @@
+{
+  "extends": "../../tests/lapis-probe/tsconfig.trace.json",
+  "files": ["app.tsx"],
+  "include": []
+}

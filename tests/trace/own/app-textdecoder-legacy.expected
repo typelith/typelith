@@ -1,0 +1,7 @@
+gbk -> gbk 你好
+gb18030 -> gb18030 你好
+big5 -> big5 你好
+shift_jis -> shift_jis こんにちは
+windows-1252 -> windows-1252 €“hi”
+iso-8859-1 -> windows-1252 été
+utf-16le -> utf-16le 你好

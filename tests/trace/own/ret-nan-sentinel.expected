@@ -1,0 +1,40 @@
+scan 2 1 0.74 -1 0 0.3 2 1 0.74
+find 2 undefined 3 -1 false true
+find typeof number undefined true true false
+tri 0 U true false true false undefined F true dflt false true
+tri 1 N false true true false object F true dflt false true
+tri 2 0 false false false true number F true 0 true true
+tri 3 nan false false false true number F true NaN false true
+tri 4 6 false false false true number T false 6 false false
+tri 5 7.5 false false false true number T false 7.5 false true
+nan 0 nan number false false true nan false number true
+nan 1 nan number false false true nan false number true
+nan 2 nan number false false true nan false number true
+nan 3 nan number false false true nan false number true
+nan 4 nan number false false true nan false number true
+nan 5 nan number false false true nan false number true
+nan 6 Infinity number false false false Infinity false number false
+nan 7 -Infinity number false false false -Infinity false number false
+nan 8 2147483648 number false false false 2147483648 false number false
+nan 9 -1073741825 number false false false -1073741825 false number false
+nan 10 0.1 number false false false 0.1 false number false
+nan 11 U undefined true true false N true object false
+rec 8 4 null 7 null 6 null
+total 1480
+shapes 4,1;N,0.5;27,1.5;12,1;N,N;nan,3.5; 43 undefined 2 true
+direct 75 null 6 true false
+probe got 2|none|none|none|got 30|got 40|got -2|got -3|none|
+values 1 null U N 0 nan 6 nan nan nan nan nan 8 7 6 5 4 
+method value 12 null /2/3
+hof 1,2,3, U,N,0,nan
+flows 3 null number:1 undefined:undefined 1,,2.5, 4 null 2U N0
+strings v=2 w=null undefined [1,null,null] {"a":0}
+eq true true true false true true
+generic U N 6 undefined 2 7 75 2.5
+try null -1 4 fcff 1 undefined
+unused 27 fnx.t1txfn-fn-
+parse 1234 12 0 906 28 true
+super -1 13
+gen 8 16 9 18 N 
+async 3 9 null true
+done

@@ -1,0 +1,26 @@
+true
+true
+ping ping true true 2
+capture ping
+once ping
+obj ping
+ping ping true true 2
+capture ping
+obj ping
+true 0 2
+false true false 0 null true
+true false false false
+passive tried false
+prevented true
+stop
+passive tried false
+prevented false
+stop
+x seen
+null true true
+changed 1
+changed 2
+named bob true
+first
+first
+2 0 0

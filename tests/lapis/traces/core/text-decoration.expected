@@ -1,0 +1,169 @@
+-- mount
+tx 1
+  create 1.1
+  create 2.1
+  create 3.1
+  create 4.1
+  create 5.1
+  create 6.1
+  create 7.1
+  create 8.1
+  create 9.1
+  create 10.1
+  create 11.1
+  create 12.1
+  create 13.1
+  create 14.1
+  create 15.1
+  create 16.1
+  create 17.1
+  create 18.1
+  create 19.1
+  create 20.1
+  create 21.1
+  create 22.1
+  create 23.1
+  create 24.1
+  create 25.1
+  create 26.1
+  create 27.1
+  create 28.1
+  create 29.1
+  create 30.1
+  create 31.1
+  create 32.1
+  create 33.1
+  create 34.1
+  create 35.1
+  create 36.1
+  create 37.1
+  create 38.1
+  create 39.1
+  root 1.1
+  insert 3.1 into 1.1 before end
+  insert 19.1 into 3.1 before end
+  insert 38.1 into 3.1 before 19.1
+  insert 36.1 into 3.1 before 38.1
+  insert 33.1 into 3.1 before 36.1
+  insert 30.1 into 3.1 before 33.1
+  insert 27.1 into 3.1 before 30.1
+  insert 17.1 into 3.1 before 27.1
+  insert 15.1 into 3.1 before 17.1
+  insert 13.1 into 3.1 before 15.1
+  insert 8.1 into 3.1 before 13.1
+  insert 6.1 into 3.1 before 8.1
+  insert 4.1 into 3.1 before 6.1
+  insert 5.1 into 4.1 before end
+  insert 7.1 into 6.1 before end
+  insert 11.1 into 8.1 before end
+  insert 9.1 into 8.1 before 11.1
+  insert 10.1 into 9.1 before end
+  insert 12.1 into 11.1 before end
+  insert 14.1 into 13.1 before end
+  insert 16.1 into 15.1 before end
+  insert 18.1 into 17.1 before end
+  insert 24.1 into 19.1 before end
+  insert 22.1 into 19.1 before 24.1
+  insert 20.1 into 19.1 before 22.1
+  insert 21.1 into 20.1 before end
+  insert 23.1 into 22.1 before end
+  insert 25.1 into 24.1 before end
+  insert 26.1 into 25.1 before end
+  insert 28.1 into 27.1 before end
+  insert 29.1 into 28.1 before end
+  insert 31.1 into 30.1 before end
+  insert 32.1 into 31.1 before end
+  insert 34.1 into 33.1 before end
+  insert 35.1 into 34.1 before end
+  insert 37.1 into 36.1 before end
+  insert 39.1 into 38.1 before end
+  box 1.1 0 0 240 480 opacity 1
+  box 3.1 0 0 240 480 opacity 1
+  paint 3.1 bg #ffffffff border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  box 4.1 8 8 43.59375 24 opacity 1
+  box 5.1 0 0 43.59375 24 opacity 1
+  glyphs 5.1 #000000ff 16 "abcde" last-x 34.6953125 baseline 17.546875
+  box 6.1 8 36 43.59375 24 opacity 1
+  box 7.1 0 0 43.59375 24 opacity 1
+  glyphs 7.1 #000000ff 16 italic "abcde" last-x 34.6953125 baseline 17.546875
+  box 8.1 8 64 43.59375 48 opacity 1
+  box 9.1 0 0 43.59375 24 opacity 1
+  box 10.1 0 0 43.59375 24 opacity 1
+  glyphs 10.1 #000000ff 16 italic "abcde" last-x 34.6953125 baseline 17.546875
+  box 11.1 0 24 43.59375 24 opacity 1
+  box 12.1 0 0 43.59375 24 opacity 1
+  glyphs 12.1 #000000ff 16 "abcde" last-x 34.6953125 baseline 17.546875
+  box 13.1 8 116 43.59375 24 opacity 1
+  box 14.1 0 0 43.59375 24 opacity 1
+  glyphs 14.1 #000000ff 16 underline "abcde" last-x 34.6953125 baseline 17.546875 line-ends 43.59375
+  box 15.1 8 144 43.59375 24 opacity 1
+  box 16.1 0 0 43.59375 24 opacity 1
+  glyphs 16.1 #000000ff 16 line-through "abcde" last-x 34.6953125 baseline 17.546875 line-ends 43.59375
+  box 17.1 8 172 43.59375 24 opacity 1
+  box 18.1 0 0 43.59375 24 opacity 1
+  glyphs 18.1 #000000ff 16 overline "abcde" last-x 34.6953125 baseline 17.546875 line-ends 43.59375
+  box 19.1 8 200 43.59375 48 opacity 1
+  box 20.1 0 0 43.59375 24 opacity 1
+  box 21.1 0 0 43.59375 24 opacity 1
+  glyphs 21.1 #000000ff 16 underline "abcde" last-x 34.6953125 baseline 17.546875 line-ends 43.59375
+  box 22.1 0 24 43.59375 24 opacity 1
+  box 23.1 0 0 43.59375 24 opacity 1
+  glyphs 23.1 #000000ff 16 underline "abcde" last-x 34.6953125 baseline 17.546875 line-ends 43.59375
+  box 24.1 0 0 25.796875 24 opacity 1
+  box 25.1 0 0 25.796875 24 opacity 1
+  box 26.1 0 0 25.796875 24 opacity 1
+  glyphs 26.1 #000000ff 16 "abs" last-x 17.796875 baseline 17.546875
+  box 27.1 8 252 160 24 opacity 1
+  box 28.1 0 0 160 24 opacity 1
+  box 29.1 0 0 160 24 opacity 1
+  glyphs 29.1 #000000ff 16 underline "abc" last-x 84.8984375 baseline 17.546875 line-ends 92.8984375
+  box 30.1 8 280 90 48 opacity 1
+  box 31.1 0 0 90 48 opacity 1
+  box 32.1 0 0 90 48 opacity 1
+  glyphs 32.1 #000000ff 16 underline "aaaa bbbbcccc" last-x 24 baseline 17.546875 line-ends 75.6328125 32
+  box 33.1 8 332 64 24 opacity 1
+  box 34.1 0 0 64 24 opacity 1 clip
+  box 35.1 0 0 64 24 opacity 1
+  glyphs 35.1 #000000ff 16 underline "abcdef..." last-x 56.9296875 baseline 17.546875 line-ends 61.375
+  box 36.1 8 360 51.59375 24 opacity 1
+  box 37.1 0 0 51.59375 24 opacity 1
+  glyphs 37.1 #000000ff 16 italic underline "abcde" last-x 41.095314025878906 baseline 17.546875 line-ends 51.59375
+  box 38.1 8 388 43.59375 24 opacity 1
+  box 39.1 0 0 43.59375 24 opacity 1
+  glyphs 39.1 #000000ff 16 "abcde" last-x 34.6953125 baseline 17.546875
+checksum 395114363
+plain font 0 x [0,8.8984375,17.796875,25.796875,34.6953125] lines []
+italic font 100 x [0,8.8984375,17.796875,25.796875,34.6953125] lines []
+inheritedItalic font 100 x [0,8.8984375,17.796875,25.796875,34.6953125] lines []
+notItalic font 0 x [0,8.8984375,17.796875,25.796875,34.6953125] lines []
+under font 200 x [0,8.8984375,17.796875,25.796875,34.6953125] lines [[0,43.59375,17.546875]]
+through font 400 x [0,8.8984375,17.796875,25.796875,34.6953125] lines [[0,43.59375,17.546875]]
+over font 800 x [0,8.8984375,17.796875,25.796875,34.6953125] lines [[0,43.59375,17.546875]]
+propagated font 200 x [0,8.8984375,17.796875,25.796875,34.6953125] lines [[0,43.59375,17.546875]]
+cannotCancel font 200 x [0,8.8984375,17.796875,25.796875,34.6953125] lines [[0,43.59375,17.546875]]
+absolute font 0 x [0,8.8984375,17.796875] lines []
+centered font 200 x [67.1015625,76,84.8984375] lines [[67.1015625,92.8984375,17.546875]]
+wrapped font 200 x [0,8.8984375,17.796875,26.6953125,35.59375,40.0390625,48.9375,57.8359375,66.734375,0,8,16,24] lines [[0,75.6328125,17.546875],[0,32,41.546875]]
+truncated font 200 x [0,8.8984375,17.796875,25.796875,34.6953125,43.59375,48.0390625,52.484375,56.9296875] lines [[0,61.375,17.546875]]
+spaced font 300 x [0,10.498437881469727,20.996875762939453,30.596874237060547,41.095314025878906] lines [[0,51.59375,17.546875]]
+toggled font 0 x [0,8.8984375,17.796875,25.796875,34.6953125] lines []
+ok plain text has no flags and no line ends
+ok italic sets the italic bit and keeps the advances
+ok italic is inherited; not-italic resets it
+ok underline: one line from the first glyph to the end of the text
+ok line-through and overline set their own bits
+ok an ancestor's underline is drawn under the descendant's text
+ok no-underline cannot cancel a propagated underline
+ok an absolutely positioned descendant does not get it
+ok text-center: the line starts at the centred offset
+ok one segment per wrapped line
+ok truncate: the line ends inside the box after the dots
+ok letter-spacing is part of the underlined width
+-- italic underline at runtime
+tx 2
+  paint 38.1 bg #00000000 border #00000000 0 radius 0 shadow #00000000 0 0 0 0
+  glyphs 39.1 #000000ff 16 italic underline "abcde" last-x 34.6953125 baseline 17.546875 line-ends 43.59375
+toggled font 300 x [0,8.8984375,17.796875,25.796875,34.6953125] lines [[0,43.59375,17.546875]]
+ok runtime class change re-emits the glyphs
+ok the pixels change
+done

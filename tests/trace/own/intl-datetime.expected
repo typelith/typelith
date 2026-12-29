@@ -1,0 +1,105 @@
+en-US short 1/2/20 | 12/31/99 | 7/15/24
+en-US medium Jan 2, 2020 | Dec 31, 1999 | Jul 15, 2024 | Jan 1, 6 | Jun 6, 12345
+en-US long January 2, 2020 | December 31, 1999 | July 15, 2024 | January 1, 6 | June 6, 12345
+en-US full Thursday, January 2, 2020 | Friday, December 31, 1999 | Monday, July 15, 2024 | Sunday, January 1, 6 | Wednesday, June 6, 12345
+en-US short 3:04 PM | 12:00 AM | 12:30 PM | 12:00 AM | 7:08 AM
+en-US medium 3:04:05 PM | 12:00:09 AM | 12:30:00 PM | 12:00:00 AM | 7:08:09 AM
+en-US long 3:04:05 PM UTC | 12:00:09 AM UTC | 12:30:00 PM UTC | 12:00:00 AM UTC | 7:08:09 AM UTC
+en-US full 3:04:05 PM Coordinated Universal Time | 12:00:09 AM Coordinated Universal Time | 12:30:00 PM Coordinated Universal Time | 12:00:00 AM Coordinated Universal Time | 7:08:09 AM Coordinated Universal Time
+en-US short short 1/2/20, 3:04 PM | 1/2/20, 3:04 PM | 1/2/20, 15:04
+en-US short medium 1/2/20, 3:04:05 PM | 1/2/20, 3:04:05 PM | 1/2/20, 15:04:05
+en-US short long 1/2/20, 3:04:05 PM UTC | 1/2/20, 3:04:05 PM UTC | 1/2/20, 15:04:05 UTC
+en-US short full 1/2/20, 3:04:05 PM Coordinated Universal Time | 1/2/20, 3:04:05 PM Coordinated Universal Time | 1/2/20, 15:04:05 Coordinated Universal Time
+en-US medium short Jan 2, 2020, 3:04 PM | Jan 2, 2020, 3:04 PM | Jan 2, 2020, 15:04
+en-US medium medium Jan 2, 2020, 3:04:05 PM | Jan 2, 2020, 3:04:05 PM | Jan 2, 2020, 15:04:05
+en-US medium long Jan 2, 2020, 3:04:05 PM UTC | Jan 2, 2020, 3:04:05 PM UTC | Jan 2, 2020, 15:04:05 UTC
+en-US medium full Jan 2, 2020, 3:04:05 PM Coordinated Universal Time | Jan 2, 2020, 3:04:05 PM Coordinated Universal Time | Jan 2, 2020, 15:04:05 Coordinated Universal Time
+en-US long short January 2, 2020 at 3:04 PM | January 2, 2020 at 3:04 PM | January 2, 2020 at 15:04
+en-US long medium January 2, 2020 at 3:04:05 PM | January 2, 2020 at 3:04:05 PM | January 2, 2020 at 15:04:05
+en-US long long January 2, 2020 at 3:04:05 PM UTC | January 2, 2020 at 3:04:05 PM UTC | January 2, 2020 at 15:04:05 UTC
+en-US long full January 2, 2020 at 3:04:05 PM Coordinated Universal Time | January 2, 2020 at 3:04:05 PM Coordinated Universal Time | January 2, 2020 at 15:04:05 Coordinated Universal Time
+en-US full short Thursday, January 2, 2020 at 3:04 PM | Thursday, January 2, 2020 at 3:04 PM | Thursday, January 2, 2020 at 15:04
+en-US full medium Thursday, January 2, 2020 at 3:04:05 PM | Thursday, January 2, 2020 at 3:04:05 PM | Thursday, January 2, 2020 at 15:04:05
+en-US full long Thursday, January 2, 2020 at 3:04:05 PM UTC | Thursday, January 2, 2020 at 3:04:05 PM UTC | Thursday, January 2, 2020 at 15:04:05 UTC
+en-US full full Thursday, January 2, 2020 at 3:04:05 PM Coordinated Universal Time | Thursday, January 2, 2020 at 3:04:05 PM Coordinated Universal Time | Thursday, January 2, 2020 at 15:04:05 Coordinated Universal Time
+1/2/2020 1/2/2020, 3:04:05 PM 1/2/2020 3:04:05 PM Thursday 3:04:05 PM 1/2/2020, 3 PM January
+Thursday, January 2, 2020 at 03:04 PM UTC
+en-US UTC 3:04 PM UTC | 1/2/2020, 3 PM Coordinated Universal Time | UTC
+en-US +08:00 11:04 PM GMT+8 | 1/2/2020, 11 PM GMT+08:00 | +08:00
+en-US -05:30 9:34 AM GMT-5:30 | 1/2/2020, 9 AM GMT-05:30 | -05:30
+en-US +00:00 3:04 PM GMT | - | +00:00
+en-US +0800 11:04 PM GMT+8 | 1/2/2020, 11 PM GMT+08:00 | +08:00
+en-US +08 11:04 PM GMT+8 | 1/2/2020, 11 PM GMT+08:00 | +08:00
+en-US utc 3:04 PM UTC | 1/2/2020, 3 PM Coordinated Universal Time | UTC
+en-US Etc/UTC 3:04 PM UTC | 1/2/2020, 3 PM Coordinated Universal Time | UTC
+en-US GMT 3:04 PM UTC | 1/2/2020, 3 PM Coordinated Universal Time | UTC
+[{"type":"weekday","value":"Thu"},{"type":"literal","value":", "},{"type":"hour","value":"11"},{"type":"literal","value":" "},{"type":"dayPeriod","value":"PM"},{"type":"literal","value":" "},{"type":"timeZoneName","value":"GMT+08:00"}]
+[{"type":"month","value":"January"},{"type":"literal","value":" "},{"type":"day","value":"2"},{"type":"literal","value":", "},{"type":"year","value":"2020"},{"type":"literal","value":" at "},{"type":"hour","value":"3"},{"type":"literal","value":":"},{"type":"minute","value":"04"},{"type":"literal","value":" "},{"type":"dayPeriod","value":"PM"}]
+en-US 0 12:30 AM | 12:30 AM | 00:30 | 0:30 AM | 12:30 AM | 00:30
+en-US 1 1:30 AM | 1:30 AM | 01:30 | 1:30 AM | 1:30 AM | 01:30
+en-US 11 11:30 AM | 11:30 AM | 11:30 | 11:30 AM | 11:30 AM | 11:30
+en-US 12 12:30 PM | 12:30 PM | 12:30 | 0:30 PM | 12:30 PM | 12:30
+en-US 13 1:30 PM | 1:30 PM | 13:30 | 1:30 PM | 1:30 PM | 13:30
+en-US 23 11:30 PM | 11:30 PM | 23:30 | 11:30 PM | 11:30 PM | 23:30
+zh-CN short 2020/1/2 | 1999/12/31 | 2024/7/15
+zh-CN medium 2020年1月2日 | 1999年12月31日 | 2024年7月15日 | 6年1月1日 | 12345年6月6日
+zh-CN long 2020年1月2日 | 1999年12月31日 | 2024年7月15日 | 6年1月1日 | 12345年6月6日
+zh-CN full 2020年1月2日星期四 | 1999年12月31日星期五 | 2024年7月15日星期一 | 6年1月1日星期日 | 12345年6月6日星期三
+zh-CN short 15:04 | 00:00 | 12:30 | 00:00 | 07:08
+zh-CN medium 15:04:05 | 00:00:09 | 12:30:00 | 00:00:00 | 07:08:09
+zh-CN long UTC 15:04:05 | UTC 00:00:09 | UTC 12:30:00 | UTC 00:00:00 | UTC 07:08:09
+zh-CN full 协调世界时 15:04:05 | 协调世界时 00:00:09 | 协调世界时 12:30:00 | 协调世界时 00:00:00 | 协调世界时 07:08:09
+zh-CN short short 2020/1/2 15:04 | - | 2020/1/2 15:04
+zh-CN short medium 2020/1/2 15:04:05 | - | 2020/1/2 15:04:05
+zh-CN short long 2020/1/2 UTC 15:04:05 | - | 2020/1/2 UTC 15:04:05
+zh-CN short full 2020/1/2 协调世界时 15:04:05 | - | 2020/1/2 协调世界时 15:04:05
+zh-CN medium short 2020年1月2日 15:04 | - | 2020年1月2日 15:04
+zh-CN medium medium 2020年1月2日 15:04:05 | - | 2020年1月2日 15:04:05
+zh-CN medium long 2020年1月2日 UTC 15:04:05 | - | 2020年1月2日 UTC 15:04:05
+zh-CN medium full 2020年1月2日 协调世界时 15:04:05 | - | 2020年1月2日 协调世界时 15:04:05
+zh-CN long short 2020年1月2日 15:04 | - | 2020年1月2日 15:04
+zh-CN long medium 2020年1月2日 15:04:05 | - | 2020年1月2日 15:04:05
+zh-CN long long 2020年1月2日 UTC 15:04:05 | - | 2020年1月2日 UTC 15:04:05
+zh-CN long full 2020年1月2日 协调世界时 15:04:05 | - | 2020年1月2日 协调世界时 15:04:05
+zh-CN full short 2020年1月2日星期四 15:04 | - | 2020年1月2日星期四 15:04
+zh-CN full medium 2020年1月2日星期四 15:04:05 | - | 2020年1月2日星期四 15:04:05
+zh-CN full long 2020年1月2日星期四 UTC 15:04:05 | - | 2020年1月2日星期四 UTC 15:04:05
+zh-CN full full 2020年1月2日星期四 协调世界时 15:04:05 | - | 2020年1月2日星期四 协调世界时 15:04:05
+2020/1/2 2020/1/2 15:04:05 2020/1/2 15:04:05 星期四15:04:05 2020/1/2 15时 一月
+2020年1月2日星期四 UTC 15:04
+zh-CN UTC UTC 15:04 | 2020/1/2 协调世界时15时 | UTC
+zh-CN +08:00 GMT+8 23:04 | 2020/1/2 GMT+08:0023时 | +08:00
+zh-CN -05:30 GMT-5:30 09:34 | 2020/1/2 GMT-05:309时 | -05:30
+zh-CN +00:00 GMT+0 15:04 | - | +00:00
+zh-CN +0800 GMT+8 23:04 | 2020/1/2 GMT+08:0023时 | +08:00
+zh-CN +08 GMT+8 23:04 | 2020/1/2 GMT+08:0023时 | +08:00
+zh-CN utc UTC 15:04 | 2020/1/2 协调世界时15时 | UTC
+zh-CN Etc/UTC UTC 15:04 | 2020/1/2 协调世界时15时 | UTC
+zh-CN GMT UTC 15:04 | 2020/1/2 协调世界时15时 | UTC
+[{"type":"weekday","value":"周四"},{"type":"literal","value":" "},{"type":"timeZoneName","value":"GMT+08:00"},{"type":"hour","value":"23"},{"type":"literal","value":"时"}]
+[{"type":"year","value":"2020"},{"type":"literal","value":"年"},{"type":"month","value":"1"},{"type":"literal","value":"月"},{"type":"day","value":"2"},{"type":"literal","value":"日 "},{"type":"hour","value":"15"},{"type":"literal","value":":"},{"type":"minute","value":"04"}]
+zh-CN 0 上午12:30 | 上午0:30 | 上午12:30
+zh-CN 1 上午1:30 | 上午1:30 | 上午1:30
+zh-CN 11 上午11:30 | 上午11:30 | 上午11:30
+zh-CN 12 下午12:30 | 下午0:30 | 下午12:30
+zh-CN 13 下午1:30 | 下午1:30 | 下午1:30
+zh-CN 23 下午11:30 | 下午11:30 | 下午11:30
+en en Jan 2, 2020
+en-us en-US Jan 2, 2020
+EN-US en-US Jan 2, 2020
+zh zh 2020年1月2日
+zh-cn zh-CN 2020年1月2日
+zh-Hans zh-Hans 2020年1月2日
+zh-hans-cn zh-Hans-CN 2020年1月2日
+zh en-US en-US zh-CN,en
+zh-CN gregory latn UTC
+RangeError
+RangeError
+TypeError
+RangeError
+RangeError
+RangeError
+TypeError
+TypeError
+Invalid Date Invalid Date 1/1/1970 true
+1970年1月1日 2001年9月9日 2020年1月2日 true

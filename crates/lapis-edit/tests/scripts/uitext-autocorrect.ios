@@ -1,0 +1,14 @@
+# Autocorrect (the bubble only UITextInteraction(.editable) has, Flutter #12920): after a word the system calls replace(_:withText:) on it, then inserts a space.
+# The correction and the space are separate edits; undo removes the space first, then the correction.
+uitext.open editable
+uitext.insertText "t"
+uitext.insertText "e"
+uitext.insertText "h"
+uitext.replace 0 3 "the"
+uitext.insertText " "
+expect text="the " selectedTextRange=4,4 mirror="the " events=[beforeinput insertText "t"; input insertText; selectionchange; beforeinput insertText "e"; input insertText; selectionchange; beforeinput insertText "h"; input insertText; selectionchange; beforeinput insertReplacementText "the"; input insertReplacementText; beforeinput insertText " "; input insertText; selectionchange]
+expect canPerform[undo:]=true
+uitext.perform undo:
+expect text="the"
+uitext.perform undo:
+expect text="teh"

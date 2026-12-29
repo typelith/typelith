@@ -1,0 +1,7 @@
+f32 true TypeMismatchError 17
+f64 true TypeMismatchError 17
+dataview true TypeMismatchError 17
+u8 ok true
+i32 ok true
+u8c ok true
+64 true

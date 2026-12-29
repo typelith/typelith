@@ -1,0 +1,9 @@
+{
+  "name": "lapis-motion",
+  "private": true,
+  "type": "module",
+  "dependencies": { "lapisui": "file:../../packages/lapis" },
+  "lith": {
+    "macros": { "@lapisui/compiler": { "theme": "./lith.theme.ts", "unknownClass": "warn" } }
+  }
+}

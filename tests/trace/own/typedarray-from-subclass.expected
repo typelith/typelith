@@ -1,0 +1,13 @@
+true true bytes(3) 3:1,2,44
+true bytes(2) 2:7,8 true 2:10,11
+construct 2
+map 1 0
+map 2 1
+true 2:-1,-2
+construct 3
+true 3:1,2,3
+4:9,9,0,0 4:1,0,0,0
+from TypeError
+of TypeError
+1:5
+true true bytes(2) 2:3,4

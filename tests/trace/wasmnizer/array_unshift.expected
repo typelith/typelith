@@ -1,0 +1,8 @@
+array_unshift_number: 4
+array_unshift_boolean: 4
+array_unshift_string: 4
+array_unshift_class: 5
+array_unshift_interface: 3
+array_unshift_number_array: 4
+wasm
+array_unshift_string_array: 3

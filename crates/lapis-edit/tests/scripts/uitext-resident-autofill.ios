@@ -1,0 +1,6 @@
+# Autofill group: fields of the group without focus are resident views (kept in the hierarchy, never first responder); text the system fills in is recorded as origin = Autofill,
+# and T1 takes it and syncs the field value.
+uitext.open resident autoComplete=username autofillGroup=login
+expect canBecomeFirstResponder=false
+uitext.insertText "me@example.com"
+expect text="me@example.com" mirror="me@example.com"

@@ -1,0 +1,7 @@
+{
+  "extends": "./test/native/tsconfig.json",
+  "compilerOptions": {
+    "customConditions": ["typelith"],
+    "rootDirs": ["..", "./node_modules/.cache/editor-style/packages"]
+  }
+}

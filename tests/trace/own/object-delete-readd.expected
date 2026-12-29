@@ -1,0 +1,11 @@
+true false undefined [ 'id', 'price' ] {"id":1,"price":9}
+[ 'id', 'label', 'price' ] {"id":1,"label":"again","price":9} { id: 1, label: 'again', price: 9 }
+true false [ 'id', 'label', 'price' ]
+true [ 'id', 'label', 'price' ]
+[ 'id' ] [ 1 ] { id: 1 } { id: 1 }
+[ [ 'id', 1 ], [ 'label', 'last' ], [ 'price', 1 ] ] {"id":1,"label":"last","price":1}
+x true [ 'hits', 'last' ]
+- false [ 'hits' ] {"hits":0} Cache { hits: 0 }
+y true [ 'hits', 'last' ] {"hits":1,"last":"y"}
+- [ 'hits' ]
+[ 'c' ] { c: true }

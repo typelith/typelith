@@ -1,0 +1,13 @@
+Group scene
+  Mesh m
+  Group g
+    SkinnedMesh sk bones=2 geo=1/2/3
+Group scene'
+  Mesh m'
+  Group g'
+    SkinnedMesh sk' bones=2 geo=10/20/30
+
+true,false true
+true true false
+8 Group SkinnedMesh
+Mesh again true true true

@@ -1,0 +1,23 @@
+name (?<\u{61}>x)/ ["x","x"]@0 g{"a":"x"}
+name (?<\u{61}>x)\k<\u{61}>/ ["xx","x"]@0 g{"a":"x"}
+name (?<\u0061>x)/ ["x","x"]@0 g{"a":"x"}
+name \u{61}/ ["uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu"]@0
+units [\ud83d\ude00]/g ["[\\ud83d\\ude00]","g",["\ud83d","\ude00"],["","",""]]
+units [^\ud83d\ude00]/g ["[^\\ud83d\\ude00]","g",["a"],["😀",""]]
+units \ud83d\ude00+/ ["\\ud83d\\ude00+","",["😀\ude00"],["",""]]
+units \ud83d\ude00?x/ ["\\ud83d\\ude00?x","",["\ud83dx"],["",""]]
+units \ud83d\ude00{2}/y ["\\ud83d\\ude00{2}","y",["😀\ude00"],["",""]]
+units [\ud83d-\ude00]+/i ["[\\ud83d-\\ude00]+","i",["😀"],["a","b"]]
+units (?<=\ud83d\ude00)x/ ["(?<=\\ud83d\\ude00)x","",["x"],["😀",""]]
+units (?<!\ude00)x/ ["(?<!\\ude00)x","",null,["😀x"]]
+units \\ud83d\\ude00/ ["\\\\ud83d\\\\ude00","",["\\ud83d\\ude00"],["",""]]
+units \\\ud83d\ude00/ ["\\\\\\ud83d\\ude00","",["\\😀"],["",""]]
+units (?<\ud835\udc9c>x)\k<\ud835\udc9c>/ ["(?<\\ud835\\udc9c>x)\\k<\\ud835\\udc9c>","",["xx","x"],["","x",""]]
+units \k<\ud83d\ude00>/g ["\\k<\\ud83d\\ude00>","g",["k<😀>"],["",""]]
+units \k<[\u{2}]/g ["\\k<[\\u{2}]","g",["k<u"],["","u{2"]]
+units \ud83d\ude00/u ["\\ud83d\\ude00","u",["😀"],["","\ude00"]]
+units [\ud83d\ude00]/u ["[\\ud83d\\ude00]","u",["😀"],["","\ude00"]]
+units [\ud83d\ude00/ SyntaxError
+units (?<\ud800>x)/ SyntaxError
+units \ud83d{2,1}/ SyntaxError
+literal ["\ud83d","\ude00"] [\ud83d\ude00]

@@ -1,0 +1,23 @@
+{"a":2} object
+{"0":4,"1":2,"2":1,"b":3} object
+"\ud800" string
+"é\n" string
+ERR Unexpected token ']', "[1,]" is not valid JSON
+ERR Expected ':' after property name in JSON at position 5 (line 1 column 6)
+ERR Unexpected number in JSON at position 1 (line 1 column 2)
+ERR No number after minus sign in JSON at position 1 (line 1 column 2)
+ERR Unterminated fractional number in JSON at position 2 (line 1 column 3)
+ERR Exponent part is missing a number in JSON at position 2 (line 1 column 3)
+ERR Unterminated string in JSON at position 4 (line 1 column 5)
+ERR Bad escaped character in JSON at position 2 (line 1 column 3)
+ERR Unexpected end of JSON input
+ERR Expected ',' or ']' after array element in JSON at position 3 (line 1 column 4)
+ERR Unexpected end of JSON input
+{"k":[{"z":null}]} object
+{"a":10,"b":2,"c":3,"d":4,"e":5,"f":6,"g":7,"h":8,"i":9} object
+ERR Bad control character in string literal in JSON at position 1 (line 1 column 2)
+1.2345678901234568e+29 number
+0 number
+null number
+str string str1
+2 string null

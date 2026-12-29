@@ -1,0 +1,20 @@
+two trys: next
+two trys: read 1
+two trys: read 2
+no loop: new
+await inside: new
+catch: old caught
+finally: old finally
+nested: 29 24
+seen by catch: new
+for await: 16 n3
+generator: in 2, after 4 a2, in 5, after 10 a25, in 11, after 22 a2511
+async generator: a2, a2!3, a2!3
+defaults: a1 ab2 c3 1,2,4
+captured: new new
+method: 7
+arrow: 2
+arrow: 3
+arrow: null
+local: first
+local: undefined

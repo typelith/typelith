@@ -1,0 +1,4 @@
+AVSpeechSynthesisVoice=speechVoices,initIdentifier,initLanguage,identifier,name,language
+AVSpeechUtterance=initString,setVoice
+AVSpeechSynthesizer=init,setDelegate,speak,stopSpeaking
+Lith_AVSpeechSynthesizerDelegate=init

@@ -1,0 +1,16 @@
+# Japanese romaji: a letter, then kana, then conversion to kanji (all selected) → commit; the input method sends another unmarkText after commit (Flutter macOS #149379)
+setMarkedText "k" sel(1,0) repl(nil)
+setMarkedText "か" sel(1,0) repl(nil)
+setMarkedText "かn" sel(2,0) repl(nil)
+setMarkedText "かん" sel(2,0) repl(nil)
+setMarkedText "かんj" sel(3,0) repl(nil)
+setMarkedText "かんじ" sel(3,0) repl(nil)
+expect text="かんじ" marked=0,3 sel=3
+setMarkedText "漢字" sel(0,2) repl(nil)
+expect text="漢字" marked=0,2 sel=0,2
+insertText "漢字" repl(nil)
+unmarkText
+expect text="漢字" sel=2 marked=nil mirror="漢字"
+# Suggestion panel: right after commit it gives the next candidate (replacementRange points at the just committed text)
+insertText "漢字です" repl(0,2)
+expect text="漢字です" sel=4

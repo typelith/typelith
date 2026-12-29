@@ -1,0 +1,59 @@
+bs [\b]/v null false
+bs [\b]/v ["\b"]@1 true
+bs [\b]/iv null false
+bs [\b]/iv ["\b"]@1 true
+bs [\q{\b}]/v ["\b"]@1 true
+bs [\q{\b}]/v null false
+mod (?i:[\p{Ll}--[a-z]])/gv null
+mod (?i:[\p{Ll}--[a-z]])/gv ["ß","ẞ"]
+mod (?i:[^\p{Ll}--[a-z]])/gv ["ſ","s","S","K","k","K"]
+mod (?i:[^\p{Ll}--[a-z]])/gv ["a","ſ","a"]
+mod (?-i:[\p{Ll}--[a-z]])/giv ["ſ","ß"]
+mod (?-i:[\p{Ll}&&[a-z]])/giv ["a"]
+nest [[a-z]--[^a-c]]/giv ["a","b","c","A","B","C"] ["","","","","","","dD"]
+nest [[a-z]&&[^a-c]]/giv ["d","D","ſ","K"] ["abcABC","","","",""]
+nest [[a-z]--[^s]]/giv ["ſ","s","S"] ["","","","KkKßẞ"]
+nest [[a-z]&&[^s]]/giv ["K","k","K","a","A"] ["ſsS","","","","",""]
+nest [a--[^a]]/giv ["a","A"] ["","","bB"]
+nest [[^a]--[b]]/giv ["c","C"] ["aAbB","",""]
+nest [[^a]&&[^b]]/giv ["c","C"] ["aAbB","",""]
+nest [a[^b]]/giv ["a","A","c","C"] ["","","bB","",""]
+nest [[\p{Ll}--[a-z]]&&[ß-Ͽ]]/giv ["ß","ẞ","σ","Σ"] ["a","","ſ","",""]
+nest [^[a-z]--[aeiou]]/giv ["a","A","e","E"] ["","","bBcC","",""]
+lb (?<=[\p{Ll}--[a-z]])a/iv ["a"]@1 "ß[a] ẞa sa ſa"
+lb (?<![\p{Ll}--[a-z]])a/iv ["a"]@4 "ßa s[a] ſa"
+lb s??(?<!(?m:[\p{Ll}--[a-z]]))/divy [""]@0 "[]ßſs"
+punct [!.] ["[!.]","gv",["!","."]] ["[!.]","giv",["!","."]]
+punct [^!.] ["[^!.]","gv",["a",":","?","=","*","+","#","$","^","~","`","@","&","-","\\","{","|","b","c"]] ["[^!.]","giv",["a",":","?","=","*","+","#","$","^","~","`","@","&","-","\\","{","|","b","c"]]
+punct [:.] ["[:.]","gv",[".",":"]] ["[:.]","giv",[".",":"]]
+punct [.:] ["[.:]","gv",[".",":"]] ["[.:]","giv",[".",":"]]
+punct [?=] ["[?=]","gv",["?","="]] ["[?=]","giv",["?","="]]
+punct [*+] ["[*+]","gv",["*","+"]] ["[*+]","giv",["*","+"]]
+punct [a!#] ["[a!#]","gv",["a","!","#"]] ["[a!#]","giv",["a","!","#"]]
+punct [^^.] ["[^^.]","gv",["a","!",":","?","=","*","+","#","$","~","`","@","&","-","\\","{","|","b","c"]] ["[^^.]","giv",["a","!",":","?","=","*","+","#","$","~","`","@","&","-","\\","{","|","b","c"]]
+punct [a^.] ["[a^.]","gv",["a",".","^"]] ["[a^.]","giv",["a",".","^"]]
+punct [$.] ["[$.]","gv",[".","$"]] ["[$.]","giv",[".","$"]]
+punct [\\!.] ["[\\\\!.]","gv",["!",".","\\"]] ["[\\\\!.]","giv",["!",".","\\"]]
+punct [\q{!.|ab}] ["[\\q{!.|ab}]","gv",["!."]] ["[\\q{!.|ab}]","giv",["!."]]
+punct [\p{L}--[!.]] ["[\\p{L}--[!.]]","gv",["a","b","c"]] ["[\\p{L}--[!.]]","giv",["a","b","c"]]
+punct [~`@] ["[~`@]","gv",["~","`","@"]] ["[~`@]","giv",["~","`","@"]]
+punct [[!.]--[.]] ["[[!.]--[.]]","gv",["!"]] ["[[!.]--[.]]","giv",["!"]]
+punct [&!a-z] ["[&!a-z]","gv",["a","!","&","b","c"]] ["[&!a-z]","giv",["a","!","&","b","c"]]
+punct [!-.] ["[!-.]","gv",["!",".","*","+","#","$","&","-"]] ["[!-.]","giv",["!",".","*","+","#","$","&","-"]]
+punct [\!.] ["[\\!.]","gv",["!","."]] ["[\\!.]","giv",["!","."]]
+punct [[\p{Ll}--[a-b]]!.] ["[[\\p{Ll}--[a-b]]!.]","gv",["!",".","c"]] ["[[\\p{Ll}--[a-b]]!.]","giv",["!",".","c"]]
+punct \.*+ SyntaxError SyntaxError
+punct [!!] SyntaxError SyntaxError
+punct [..] SyntaxError SyntaxError
+punct [^^^] SyntaxError SyntaxError
+punct [!!.] SyntaxError SyntaxError
+punct [.!!] SyntaxError SyntaxError
+punct [!..] SyntaxError SyntaxError
+punct [a&&&.] SyntaxError SyntaxError
+punct [a&&!.] SyntaxError SyntaxError
+punct [a--!.] SyntaxError SyntaxError
+punct [a-z&&[^!.]] SyntaxError SyntaxError
+punct [\c!.] SyntaxError SyntaxError
+punct [\q{!!}] SyntaxError SyntaxError
+punct [!. SyntaxError SyntaxError
+literal ["!","."] ["a","b"] [:.]

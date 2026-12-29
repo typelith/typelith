@@ -1,0 +1,11 @@
+{
+ "origin": "https://github.com/paulmillr/noble-hashes (with noble-ciphers, noble-curves)",
+ "revision": "hashes 65c54f2, ciphers 0883e65, curves 99b0e0b",
+ "license": "MIT",
+ "code": true,
+ "files": [
+  { "name": "hashes", "archive": true, "paths": ["*/src", "*/test/vectors", "*/LICENSE"], "url": "https://codeload.github.com/paulmillr/noble-hashes/tar.gz/65c54f2bd35363e33e6a36676b3e38e31384548d", "sha256": "6ee7b06fd62c2ca92d665747cc45ec00da115dcf5f76adc20977946a34a835c4" },
+  { "name": "ciphers", "archive": true, "paths": ["*/src", "*/test/vectors", "*/LICENSE"], "url": "https://codeload.github.com/paulmillr/noble-ciphers/tar.gz/0883e65e6a26bc63ac508c97b1de40d57386cb09", "sha256": "de3e80b5c75bd4da6b25c7b9b57d5b3866dd4124d9278c877e4fe2b8cc14c394" },
+  { "name": "curves", "archive": true, "paths": ["*/src", "*/LICENSE"], "url": "https://codeload.github.com/paulmillr/noble-curves/tar.gz/99b0e0b82119e95641183a5c2350571eb66fbf77", "sha256": "fbd681b54d420a93f77c5670ec65f09fee10988304ccba670701cfb35d289dd2" }
+ ]
+}

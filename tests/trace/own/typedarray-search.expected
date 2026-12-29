@@ -1,0 +1,27 @@
+zero false true 0 4 false
+last arity 4 0
+borrow signed true 3 3 -1
+borrow unsigned 3 -1
+bounds true 0 0
+bounds true 0 -1
+bounds false -1 4
+bounds true 0 -1
+bounds true 0 0
+bounds true 4 4
+bounds true 0 0
+bounds true 0 0
+bounds true 0 0
+bounds true 4 0
+bounds true 4 4
+bounds false -1 4
+bounds false -1 4
+bounds false -1 4
+bounds true 4 0
+bounds true 0 0
+bounds true 4 0
+bounds true 0 0
+search types false -1 -1 false
+no coerce false -1 -1 from 
+shared writes true 0 0 from from from 
+empty false -1 -1 
+from error true throw 

@@ -1,0 +1,5 @@
+good 6,5,4,3,2 20 15
+wide 6 3,4,5,x,, true
+rem 2 2, true
+both 31 36
+loop 15,16,17,18,19 85

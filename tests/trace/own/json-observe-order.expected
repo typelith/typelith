@@ -1,0 +1,7 @@
+toJSON a
+get 2
+toJSON again
+{"a":2,"later":2,"b":2,"again":3}
+{"first":1,"left":{"x":2},"right":{"x":2}}
+first,left,right,added
+cycle true

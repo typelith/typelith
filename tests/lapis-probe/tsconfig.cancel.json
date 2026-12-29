@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.trace.json",
+  "files": ["cancel.tsx"],
+  "include": []
+}

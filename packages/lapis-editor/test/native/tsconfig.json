@@ -1,0 +1,16 @@
+{
+  "extends":"../../../tsconfig/tsconfig.json",
+  "compilerOptions":{
+    "module":"ESNext","moduleResolution":"bundler","target":"ES2023","lib":["ESNext","DOM"],
+    "noEmit":true,"allowImportingTsExtensions":true,"skipLibCheck":true,"types":[],
+    "paths":{
+      "@lapisui/editor":["../../src/native/index.ts"],
+      "@lapisui/editor/extensions":["../../src/extensions/index.ts"],
+      "lapisui":["../../../lapis/src/index.ts"],
+      "lapisui/signals":["../../../lapis/src/signals/index.ts"],
+      "lapisui/*":["../../../lapis/src/*.ts"]
+    }
+  },
+  "files":["../../../lapis/types/generated/app-lapis.d.ts","../../../std/lith-modules.d.ts","../../../std/lib/lith.web.d.ts"],
+  "include":["../../src/native/**/*.ts","../../src/core/**/*.ts","../../src/api/**/*.ts","../../src/extensions/**/*.ts","./*.ts"]
+}

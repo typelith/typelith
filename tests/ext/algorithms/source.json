@@ -1,0 +1,9 @@
+{
+ "origin": "https://github.com/TheAlgorithms/TypeScript",
+ "revision": "19b4ced86c99815f142d4a46a028f55487b8038a",
+ "license": "MIT",
+ "code": true,
+ "files": [
+  { "name": "src", "archive": true, "url": "https://codeload.github.com/TheAlgorithms/TypeScript/tar.gz/19b4ced86c99815f142d4a46a028f55487b8038a", "sha256": "ec0fbe31900b7bddadd807d94439b6e0a7825df73f27ba8b55e931ad1b2e780d" }
+ ]
+}

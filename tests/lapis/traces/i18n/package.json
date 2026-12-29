@@ -1,0 +1,12 @@
+{
+  "name": "lapis-trace-i18n",
+  "private": true,
+  "type": "module",
+  "workspaces": ["../../../../packages/lapis", "../../../../packages/lapis-compiler", "../../../../packages/i18n"],
+  "lith": {
+    "locales": ["en", "zh-Hans", "ru"],
+    "sourceLocale": "en",
+    "macros": ["@typelith/i18n/compiler", { "module": "@lapisui/compiler/lith", "options": { "unknownClass": "warn" } }],
+    "i18n": { "catalogs": "locales/{locale}.po", "missing": "error" }
+  }
+}

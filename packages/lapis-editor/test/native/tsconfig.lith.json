@@ -1,0 +1,16 @@
+{
+  "extends":"../../../tsconfig/tsconfig.json",
+  "compilerOptions":{
+    "rootDirs":["../../..","../../node_modules/.cache/editor-style/packages"],
+    "module":"ESNext","moduleResolution":"bundler","customConditions":["typelith","lith"],
+    "allowImportingTsExtensions":true,"noEmit":true,
+    "paths":{
+      "@lapisui/editor":["../../src/native/index.ts"],
+      "@lapisui/editor/extensions":["../../src/extensions/index.ts"],
+      "lapisui":["../../../lapis/src/index.ts"],
+      "lapisui/signals":["../../../lapis/src/signals/index.ts"],
+      "lapisui/*":["../../../lapis/src/*.ts"]
+    }
+  },
+  "files":["program.ts"]
+}

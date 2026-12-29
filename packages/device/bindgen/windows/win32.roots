@@ -1,0 +1,8 @@
+GetSystemPowerStatus
+SYSTEM_POWER_STATUS
+PowerCreateRequest
+PowerSetRequest
+PowerClearRequest
+POWER_REQUEST_TYPE
+REASON_CONTEXT
+Windows.Win32.Foundation.Apis.CloseHandle

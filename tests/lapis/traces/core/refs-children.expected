@@ -1,0 +1,171 @@
+ui createElement 16777217 View
+ui createElement 16777218 View
+ui createElement 16777219 View
+ui createElement 16777220 View
+ui createElement 16777221 Text
+ui createText 16777222 "a"
+ui insert 16777221 16777222 0
+ui insert 16777220 16777221 0
+ui insert 16777219 16777220 0
+ui createElement 16777223 Text
+ui createText 16777224 "h"
+ui insert 16777223 16777224 0
+ui insert 16777219 16777223 0
+ui createElement 16777225 View
+ui setClass 16777225 "p-2"
+ui createElement 16777226 Text
+ui createElement 16777227 Marker
+ui insert 16777226 16777227 0
+ui createText 16777228 "c1"
+ui insert 16777226 16777228 16777227
+ui insert 16777225 16777226 0
+ui createElement 16777229 Marker
+ui insert 16777225 16777229 0
+ui createText 16777230 "hello "
+ui insert 16777225 16777230 16777229
+ui createElement 16777231 Marker
+ui insert 16777225 16777231 16777229
+ui createText 16777232 "1"
+ui insert 16777225 16777232 16777231
+ui createText 16777233 " "
+ui insert 16777225 16777233 16777229
+ui createElement 16777234 View
+ui setAttribute 16777234 role "button"
+ui createText 16777235 "b"
+ui insert 16777234 16777235 0
+ui insert 16777225 16777234 16777229
+ui insert 16777219 16777225 0
+ui createElement 16777236 View
+ui setClass 16777236 "p-2"
+ui createElement 16777237 Text
+ui createElement 16777238 Marker
+ui insert 16777237 16777238 0
+ui createText 16777239 "c2"
+ui insert 16777237 16777239 16777238
+ui insert 16777236 16777237 0
+ui createElement 16777240 Marker
+ui insert 16777236 16777240 0
+ui insert 16777219 16777236 0
+ui createElement 16777241 View
+ui setClass 16777241 "p-2"
+ui createElement 16777242 Text
+ui createElement 16777243 Marker
+ui insert 16777242 16777243 0
+ui createText 16777244 "c3"
+ui insert 16777242 16777244 16777243
+ui insert 16777241 16777242 0
+ui createElement 16777245 Marker
+ui insert 16777241 16777245 0
+ui createElement 16777246 Text
+ui createText 16777247 "only"
+ui insert 16777246 16777247 0
+ui insert 16777241 16777246 16777245
+ui insert 16777219 16777241 0
+ui createElement 16777248 View
+ui setClass 16777248 "p-2"
+ui createElement 16777249 Text
+ui createElement 16777250 Marker
+ui insert 16777249 16777250 0
+ui createText 16777251 "c4"
+ui insert 16777249 16777251 16777250
+ui insert 16777248 16777249 0
+ui createElement 16777252 Marker
+ui insert 16777248 16777252 0
+ui createText 16777253 "just text"
+ui insert 16777248 16777253 16777252
+ui insert 16777219 16777248 0
+fancy has children: true
+ui createElement 16777254 View
+ui createElement 16777255 View
+ui setAttribute 16777255 role "button"
+ui createText 16777256 "inner"
+ui insert 16777255 16777256 0
+ui insert 16777254 16777255 0
+ui createText 16777257 "kid"
+ui insert 16777254 16777257 0
+ui insert 16777219 16777254 0
+fancy has children: false
+ui createElement 16777258 View
+ui createElement 16777259 View
+ui setAttribute 16777259 role "button"
+ui createText 16777260 "inner"
+ui insert 16777259 16777260 0
+ui insert 16777258 16777259 0
+ui insert 16777219 16777258 0
+ui createElement 16777261 Marker
+ui insert 16777219 16777261 0
+ui createElement 16777262 Text
+ui createText 16777263 "first"
+ui insert 16777262 16777263 0
+ui insert 16777219 16777262 16777261
+ui createElement 16777264 Text
+ui createText 16777265 "second"
+ui insert 16777264 16777265 0
+ui insert 16777219 16777264 16777261
+ui createElement 16777266 View
+ui createElement 16777267 Marker
+ui insert 16777266 16777267 0
+ui createElement 16777268 Marker
+ui insert 16777266 16777268 16777267
+ui createElement 16777269 Marker
+ui insert 16777266 16777269 16777267
+ui createElement 16777270 Text
+ui createText 16777271 "item "
+ui insert 16777270 16777271 0
+ui createText 16777272 "p"
+ui insert 16777270 16777272 0
+ui createText 16777273 " #"
+ui insert 16777270 16777273 0
+ui createText 16777274 "0"
+ui insert 16777270 16777274 0
+ui insert 16777266 16777270 16777269
+ui createElement 16777275 Marker
+ui insert 16777266 16777275 16777267
+ui createElement 16777276 Marker
+ui insert 16777266 16777276 16777267
+ui createElement 16777277 Text
+ui createText 16777278 "item "
+ui insert 16777277 16777278 0
+ui createText 16777279 "q"
+ui insert 16777277 16777279 0
+ui createText 16777280 " #"
+ui insert 16777277 16777280 0
+ui createText 16777281 "1"
+ui insert 16777277 16777281 0
+ui insert 16777266 16777277 16777276
+ui insert 16777219 16777266 0
+ui createElement 16777282 Marker
+ui insert 16777219 16777282 0
+ui createElement 16777283 Marker
+ui insert 16777219 16777283 16777282
+ui createElement 16777284 Marker
+ui insert 16777219 16777284 16777282
+ui createElement 16777285 View
+ui setClass 16777285 "p-2"
+ui createElement 16777286 Text
+ui createElement 16777287 Marker
+ui insert 16777286 16777287 0
+ui createText 16777288 "x"
+ui insert 16777286 16777288 16777287
+ui insert 16777285 16777286 0
+ui createElement 16777289 Marker
+ui insert 16777285 16777289 0
+ui createText 16777290 "row "
+ui insert 16777285 16777290 16777289
+ui createText 16777291 "x"
+ui insert 16777285 16777291 16777289
+ui insert 16777219 16777285 16777284
+ui insert 16777218 16777219 0
+ui insert 16777217 16777219 0
+view(view(view(text("a")) text("h") view(text("c1") "hello " "1" " " view("b")) view(text("c2")) view(text("c3") text("only")) view(text("c4") "just text") view(view("inner") "kid") view(view("inner")) text("first") text("second") view(text("item " "p" " #" "0") text("item " "q" " #" "1")) view(text("x") "row " "x")))
+a: view(text("a"))
+holder.el: text("h")
+card root: view(text("c1") "hello " "1" " " view("b"))
+fancy button (assigned through the prop): view("inner")
+fancy button (function ref): view("inner")
+fragment root ref: text("first")
+-- dynamic text in a component's children
+ui setText 16777232 "2"
+view(view(view(text("a")) text("h") view(text("c1") "hello " "2" " " view("b")) view(text("c2")) view(text("c3") text("only")) view(text("c4") "just text") view(view("inner") "kid") view(view("inner")) text("first") text("second") view(text("item " "p" " #" "0") text("item " "q" " #" "1")) view(text("x") "row " "x")))
+-- refs are node handles: focus
+focused the fancy button: true

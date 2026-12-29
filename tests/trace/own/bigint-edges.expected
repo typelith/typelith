@@ -1,0 +1,175 @@
+shl-u64max-0 0n
+shl-2^63 THROW RangeError Maximum BigInt size exceeded
+shl-2^40 THROW RangeError Maximum BigInt size exceeded
+shl-huge THROW RangeError Maximum BigInt size exceeded
+sar-huge 0n
+sar-huge-neg -1n
+shl-neghuge 0n
+shl-neghuge-neg -1n
+asUintN-big THROW RangeError Maximum BigInt size exceeded
+asUintN-big-pos 5n
+asIntN-big -1n
+asIntN-neg THROW RangeError Invalid value: not (convertible to) a safe integer
+asIntN-2^53 THROW RangeError Invalid value: not (convertible to) a safe integer
+asIntN-nan 0n
+asIntN-1.5 -1n
+asUintN-64.5 18446744073709551615n
+asIntN-inf THROW RangeError Invalid value: not (convertible to) a safe integer
+asIntN65-2^64 -18446744073709551616n
+asIntN64-2^63 -9223372036854775808n
+asUintN0 0n
+cmp-nan false
+cmp-nan2 false
+cmp-inf true
+cmp-ninf true
+cmp-max true
+cmp-frac true
+cmp-frac-neg true
+cmp-eq true
+cmp-eq2 false
+cmp-minus0 true
+cmp-tiny true
+cmp-tinyneg true
+num-1024 Infinity
+num-1024m1 Infinity
+num-maxd 1.7976931348623157e+308
+num-tie 18446744073709552000
+num-tie2 18446744073709556000
+num-tie-sticky 18446744073709552000
+num-tie-sticky-low 1.6069380442589906e+60
+num-tie-low 1.6069380442589903e+60
+num-i64max 9223372036854776000
+num-u64max 18446744073709552000
+num--2^64 -18446744073709552000
+from-1e300 1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n
+from-0.5 THROW RangeError The number 0.5 cannot be converted to a BigInt because it is not an integer
+from-nan THROW RangeError The number NaN cannot be converted to a BigInt because it is not an integer
+from-inf THROW RangeError The number -Infinity cannot be converted to a BigInt because it is not an integer
+from--0 0n
+from-2^63 9223372036854775808n
+from--2^63 -9223372036854775808n
+from-2^64 18446744073709551616n
+from-1e-300 THROW RangeError The number 1e-300 cannot be converted to a BigInt because it is not an integer
+from-2^52+.5 THROW RangeError The number 4503599627370495.5 cannot be converted to a BigInt because it is not an integer
+parse-empty 0n
+parse-ws 12n
+parse-neg0 0n
+parse-plus 12n
+parse-sign-only THROW SyntaxError Cannot convert - to a BigInt
+parse-hexneg THROW SyntaxError Cannot convert -0x10 to a BigInt
+parse-0x THROW SyntaxError Cannot convert 0x to a BigInt
+parse-0X1F 31n
+parse-0b2 THROW SyntaxError Cannot convert 0b2 to a BigInt
+parse-0o17 15n
+parse-1e3 THROW SyntaxError Cannot convert 1e3 to a BigInt
+parse-1.0 THROW SyntaxError Cannot convert 1.0 to a BigInt
+parse-underscore THROW SyntaxError Cannot convert 1_000 to a BigInt
+parse-lead0 123n
+parse-00x1 THROW SyntaxError Cannot convert 00x1 to a BigInt
+parse-inner-ws THROW SyntaxError Cannot convert 1 2 to a BigInt
+parse-long 123456789012345678901234567890123456789012345678901234567890n
+parse-n THROW SyntaxError Cannot convert 12n to a BigInt
+parse-bom 7n
+parse-zero-hex 1n
+tostr-36 -f5lxx1zz5pnorynqglhzmsp34
+tostr-2 -10000000000000000000000000000000000000000000000000000000000000000
+tostr-1 THROW RangeError toString() radix argument must be between 2 and 36
+tostr-37 THROW RangeError toString() radix argument must be between 2 and 36
+tostr-2.9 11111111
+tostr-undef 255
+tostr-nan THROW RangeError toString() radix argument must be between 2 and 36
+pow-neg THROW RangeError Exponent must be positive
+pow-00 1n
+pow-m1-huge -1n
+pow-0-huge 0n
+pow-2-huge THROW RangeError Maximum BigInt size exceeded
+pow-2-big THROW RangeError Maximum BigInt size exceeded
+pow-2-ok true
+pow-m2-odd -36893488147419103232n
+pow-m3-63 12157665459056928801n
+div0 THROW RangeError Division by zero
+rem0 THROW RangeError Division by zero
+minI64/-1 9223372036854775808n
+minI64%-1 0n
+-2^64/-1 18446744073709551616n
+-2^64%-1 0n
+rem-sign -1n
+rem-sign2 1n
+div-trunc -3n
+rem-big -14n
+div-big -18446744073709551613n
+neg-2^64 18446744073709551616n
+not-2^64m1 -18446744073709551616n
+not--2^64 18446744073709551615n
+not--2^64-1 18446744073709551616n
+and-neg -340282366920938463463374607431768211456n
+or-neg -340282366920938463444927863358058659841n
+xor-neg 340282366920938463481821351505477763071n
+and-mixed 1n
+sar-neg-63 -36893488147419103232n
+sar-neg-1 -1n
+sar-neg-exact -1n
+sar-neg-inexact -2n
+shl-neg-63 -170141183460469231731687303715884105728n
+shl-63-in -9223372036854775808n
+shl-64 -18446744073709551616n
+shl-zero 0n
+eq-0 true
+objis true
+objis-big true
+objis-1-1 false
+strict-unk true
+strict-unk-small true
+strict-unk-num false
+set 3
+map 1,2,undefined
+includes true
+indexOf 1
+json THROW TypeError Do not know how to serialize a BigInt
+tmpl 340282366920938463463374607431768211456|-5
+String -18446744073709551616
+concat x-18446744073709551616
+typeof bigint
+truthy0 true
+truthyBig true
+truthyU0 false
+or0 a
+nullish 0n
+Boolean false
+Number-unk 18446744073709552000
+arr 1,-340282366920938463463374607431768211456
+valueOf 18446744073709551616n
+BigInt-bool 1n
+BigInt-big 18446744073709551616n
+asIntN-127 85070591730234615865843651857942052863n
+asIntN-128 -170141183460469231731687303715884105728n
+asIntN-129 -340282366920938463463374607431768211451n
+asUintN-127 170141183460469231731687303715884105727n
+asUintN-128 170141183460469231731687303715884105728n
+asUintN-129 3n
+asIntN-2^31 -18446744073709551616n
+asUintN-2^31-pos 18446744073709551616n
+asIntN-1-neg1 -1n
+asUintN-1 1n
+num-2^64+1024 18446744073709552000
+num-2^64+1025 18446744073709552000
+num-2^64+3072 18446744073709556000
+num-2^200+2^147 1.6069380442589903e+60
+num-2^200+2^147+1 1.6069380442589906e+60
+num-2^1024-1 Infinity
+num--(2^1024-1) -Infinity
+tostr-36-neg-heap -1n030ke8hj7nszs89yaz14ivfb2owprougrm0p
+tostr-2-neg-heap -110000000000000000000000000000000000000000000000000000000000000001
+tostr-16-neg-heap -100000000000000000000000000000000
+parse-nbsp 42n
+parse-lf-only 0n
+pow-multilimb-exp-0 0n
+pow-multilimb-exp-1 1n
+pow-multilimb-exp-m1 -1n
+pow-multilimb-exp-2 THROW RangeError Maximum BigInt size exceeded
+shl-u64max-id THROW RangeError Maximum BigInt size exceeded
+sar-neg-u64max-id THROW RangeError Maximum BigInt size exceeded
+shl-u64max-zero 0n
+sar-u64max-neg -1n
+cmp-subnormal true,true,true,true
+cmp-inf-heap true,true,true,true

@@ -1,0 +1,36 @@
+10.5 52
+2 104 6 5 4:4 6:6 
+-Infinity,Infinity,-Infinity,-2 2449965000 1073741826 1073741826 1073741821 567 numberyn10:2.5
+3:hello:false 9:short:true 0:short:false
+21
+long! 30 0,1,4,9,16
+ab.b.d.ab.b.6 b.d.ab.b.6 d.ab.b.d6
+2 1 33
+inner finally 0
+tuF 2 12f13f2 ok 0
+inner finally 1
+tR 2 12f13f2 ok 1101
+inner finally 2
+tuF 2 12f13f2 ok 2203
+inner finally 3
+E:big 3 2 1c1f13f2 caught big 3 3306
+inner finally 4
+E:big 4 2 1c1f1c2:ref2 caught big 4 4410
+inner finally 5
+E:big 5 2 1c1f1c2:ref2 caught big 5 5015
+inner finally 6
+E:big 6 99 1c1f1c2:ref2 caught big 6 5015
+00;;02;|10;;12;|20;;; 4
+none
+outer wrapped x
+0 4 4
+1 1 3
+cleanup 5
+cleanup 2
+total 3 0,1
+cleanup 3
+5 -1
+async finally 1
+async finally 2
+step1 1
+step2 -2

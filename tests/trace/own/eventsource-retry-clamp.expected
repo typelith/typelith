@@ -1,0 +1,2 @@
+message "hello"
+connections in 500ms 1 true

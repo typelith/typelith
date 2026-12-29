@@ -1,0 +1,24 @@
+idle 0
+prefix 1
+prefix 2
+prefix 3
+prefix 4
+prefix 5
+prefix 6
+tail 7
+tail 8
+tail 9
+tail 10
+tail 11
+tail 12
+tail 13
+tail 14
+tail 15
+tail 16
+tail 17
+tail 18
+tail undefined
+calls 18
+clone TypeError
+consume TypeError
+shared TypeError 4

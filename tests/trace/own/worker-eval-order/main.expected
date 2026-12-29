@@ -1,0 +1,4 @@
+main log log,main
+worker log log,p,q:p,worker,q<p>:mp
+exit 0
+main log log,main

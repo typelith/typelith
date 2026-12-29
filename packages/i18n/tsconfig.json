@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "lib": ["ES2024", "DOM", "ESNext.Disposable"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [],
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*.ts", "src/macro.d.ts"],
+  "files": ["../std/lith-modules.d.ts"]
+}

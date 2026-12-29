@@ -1,0 +1,8 @@
+-o-1 {"offset":"-1"} [{"kind":"option","name":"offset","rawName":"-o","index":0,"value":"-1","inlineValue":true}]
+-ao-1 {"all":true,"offset":"-1"} [{"kind":"option","name":"all","rawName":"-a","index":0},{"kind":"option","name":"offset","rawName":"-o","index":0,"value":"-1","inlineValue":true}]
+-o--all {"offset":"--all"} [{"kind":"option","name":"offset","rawName":"-o","index":0,"value":"--all","inlineValue":true}]
+--offset=-1 {"offset":"-1"} [{"kind":"option","name":"offset","rawName":"--offset","index":0,"value":"-1","inlineValue":true}]
+-o -1 true
+--offset -1 true
+-o - {"offset":"-"} [{"kind":"option","name":"offset","rawName":"-o","index":0,"value":"-","inlineValue":false}]
+-o true

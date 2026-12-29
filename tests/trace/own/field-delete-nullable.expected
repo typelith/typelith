@@ -1,0 +1,12 @@
+s TypeError true
+n TypeError true
+nn TypeError true
+u true false
+o true false
+bn TypeError true
+bu true false
+false false false
+1 null 1
+gone gone gone
+s,n,nn,bn {"s":"s","n":"n","nn":null,"bn":{"id":1}}
+s,n,nn,u,bn,bu again 3

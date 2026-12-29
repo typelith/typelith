@@ -1,0 +1,10 @@
+get v threw TypeError
+set v threw TypeError
+get auto threw TypeError
+set auto threw TypeError
+get sink threw TypeError
+set sink threw TypeError
+get static threw TypeError
+set static threw TypeError
+get peek threw TypeError
+1 10 1

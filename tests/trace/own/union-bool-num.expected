@@ -1,0 +1,6 @@
+undefined undefined F
+true boolean T
+0 number F
+3.25 number T
+false boolean F
+-1,1,0,3.25,0

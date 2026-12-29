@@ -1,0 +1,6 @@
+# A one-time code (autocomplete one-time-code) is filled in once by the system's setText: (Flutter #176872 inserted twice): the same value is not repeated; TS gets one replacement.
+uitext.open editable autoComplete=one-time-code
+uitext.setText "123456"
+expect text="123456" selectedTextRange=6,6 events=[beforeinput insertReplacementText "123456"; input insertReplacementText; selectionchange]
+uitext.setText "123456"
+expect text="123456" events=[] delegate=[]

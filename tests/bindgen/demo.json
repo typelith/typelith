@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "platform": "loopback",
+  "module": "demo",
+  "decls": [
+    { "kind": "struct", "name": "Item", "fields": [
+      { "name": "name", "type": "string" },
+      { "name": "qty", "type": "u32" },
+      { "name": "tags", "type": { "array": "string" } },
+      { "name": "note", "type": { "opt": "string" } }
+    ] },
+    { "kind": "enum", "name": "Change", "cases": [
+      { "name": "Added", "fields": [{ "name": "id", "type": "u64" }, { "name": "item", "type": { "ref": "Item" } }] },
+      { "name": "Removed", "fields": [{ "name": "id", "type": "u64" }] },
+      { "name": "Cleared" }
+    ] },
+    { "kind": "struct", "name": "Tree", "fields": [
+      { "name": "label", "type": "string" },
+      { "name": "children", "type": { "array": { "ref": "Tree" } } },
+      { "name": "next", "type": { "opt": { "ref": "Tree" } } }
+    ] },
+    { "kind": "class", "name": "Store", "requires": { "frameworks": ["Foundation"] }, "methods": [
+      { "name": "open", "static": true, "params": [{ "name": "path", "type": "string" }], "returns": { "ref": "Store" } },
+      { "name": "add", "params": [{ "name": "item", "type": { "ref": "Item" } }], "returns": "u64" },
+      { "name": "get", "params": [{ "name": "id", "type": "u64" }], "returns": { "opt": { "ref": "Item" } } },
+      { "name": "remove", "params": [{ "name": "id", "type": "u64" }], "returns": "bool" },
+      { "name": "byTag", "thread": "main", "returns": { "map": ["string", { "array": { "opt": { "ref": "Item" } } }] },
+        "requires": { "frameworks": ["UIKit"], "infoPlist": ["NSUserTrackingUsageDescription"] } },
+      { "name": "watch", "params": [{ "name": "listener", "type": { "callback": {
+        "params": [{ "name": "change", "type": { "ref": "Change" } }], "returns": "bool", "mode": "async" } } }], "returns": "u32" },
+      { "name": "reverse", "params": [{ "name": "data", "type": "attachment" }], "returns": "attachment" },
+      { "name": "depth", "params": [{ "name": "tree", "type": { "ref": "Tree" } }], "returns": "i32" },
+      { "name": "lock", "async": true, "params": [{ "name": "reason", "type": "string" }] },
+      { "name": "child", "params": [{ "name": "name", "type": "string" }], "returns": { "ref": "Store" } },
+      { "name": "merge", "params": [{ "name": "other", "type": { "ref": "Store" } }], "returns": "u32" }
+    ] },
+    { "kind": "function", "name": "version", "returns": "string", "requires": { "frameworks": ["Foundation"] } },
+    { "kind": "function", "name": "now", "thread": "main", "returns": "i64" },
+    { "kind": "struct", "name": "Unreached", "fields": [{ "name": "x", "type": "f64" }] },
+    { "kind": "class", "name": "Camera", "requires": { "frameworks": ["AVFoundation"] }, "methods": [
+      { "name": "start", "thread": "main" }
+    ] }
+  ]
+}

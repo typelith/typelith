@@ -1,0 +1,11 @@
+ok   Maths > Frustum > Instancing (14/14)
+ok   Maths > Frustum > set (6/6)
+ok   Maths > Frustum > clone (7/7)
+ok   Maths > Frustum > copy (7/7)
+ok   Maths > Frustum > setFromProjectionMatrix/makeOrthographic/containsPoint (13/13)
+ok   Maths > Frustum > setFromProjectionMatrix/makePerspective/containsPoint (13/13)
+ok   Maths > Frustum > setFromProjectionMatrix/makePerspective/intersectsSphere (20/20)
+ok   Maths > Frustum > intersectsObject (3/3)
+ok   Maths > Frustum > intersectsSprite (2/2)
+ok   Maths > Frustum > intersectsBox (2/2)
+# tests 10 pass 10 fail 0 | assertions 87 pass 87 fail 0

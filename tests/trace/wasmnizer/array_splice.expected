@@ -1,0 +1,6 @@
+0
+array_splice_number: 2
+array_splice_boolean: 1
+array_splice_string: 1
+array_splice_class: 1
+array_splice_interface: 1

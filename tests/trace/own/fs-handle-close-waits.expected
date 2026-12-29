@@ -1,0 +1,5 @@
+written when close resolves: true
+true EBADF
+read when the dispose resolves: 7 7
+true EBADF
+nothing under way EBADF

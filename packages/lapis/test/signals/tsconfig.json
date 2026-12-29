@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "strict": true,
+    "lib": [
+      "ES2023",
+      "DOM",
+      "ESNext.Disposable",
+      "ESNext.Decorators"
+    ],
+    "rootDir": "../../../..",
+    "outDir": "../../../../out/signals/test",
+    "skipLibCheck": true,
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "decorators.ts",
+    "types.ts",
+    "native/spec-native.ts",
+    "../../src/signals/**/*.ts"
+  ]
+}

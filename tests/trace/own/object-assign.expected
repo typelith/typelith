@@ -1,0 +1,32 @@
+true 5 b two 8 tag,x,y,secret
+5 6
+9 from base true yo from base n,name,extra
+1 base false
+2 two
+4 two
+true 2 list2
+{"n":9,"name":"from base"}
+2 renamed hi renamed
+true {"a":3,"b":"y","c":true} a,b,c
+{"a":3,"b":"y","c":true} a,b,c
+{"a":3,"b":"y","c":true} {"a":3,"b":"y","c":true}
+n2 I am n2 true
+42
+42
+y given
+true true true 8
+20 3
+{"a":42,"b":"given","c":true,"extra":"e"} e 42 a,b,c,extra
+42 100
+{"u":3,"v":"two"} 4 3
+{"v":3,"label":"copy"} copy two
+{} 0
+{}
+true {"k":2,"m":3,"z":26} k,m,z
+{"k":2,"m":3,"z":26,"q":1} {"k":2,"m":3,"z":26}
+{"k":2,"m":3,"z":26,"s":"str","n":2,"name":"renamed"}
+target,s1:0,s22:0 3
+50
+50
+{"a":-1,"b":"default"} {"a":-1,"b":"set","c":false}
+42

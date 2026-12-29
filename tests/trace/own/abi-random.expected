@@ -1,0 +1,6 @@
+in [0, 1): true
+mean near 0.5: true
+spread: true true
+every tenth used: true
+mostly distinct: true
+integer scaling: true

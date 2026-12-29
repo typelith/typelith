@@ -1,0 +1,42 @@
+ok mount binds the gesture once
+  bind 4.1 x <- v6.1
+  bind 4.1 y <- v7.1
+  gesture 4.1 drag momentum snap-to-origin elastic 0.5 v6.1 v7.1 threshold 8 x [*, *] y [*, *] spring (400 40 1)
+-- press, 6 px (under the threshold), then across it
+press card 16 16 commands 0
+6px card 16 16 commands 0
+drag 1 pointer 58 45 card 34 21 commands 0
+drag 2 pointer 70 50 card 46 26 commands 0
+drag 3 pointer 82 55 card 58 31 commands 0
+drag 4 pointer 94 60 card 70 36 commands 0
+drag 5 pointer 106 65 card 82 41 commands 0
+drag 6 pointer 118 70 card 94 46 commands 0
+drag 7 pointer 130 75 card 106 51 commands 0
+drag 8 pointer 142 80 card 118 56 commands 0
+ok the card follows the pointer in the frame of the sample (0 frames)
+ok no UI-thread commands while dragging
+-- release: spring back to the origin with the release velocity
+release 0 card 122.48 57.97 commands 0
+release 1 card 116.86 55.86 commands 0
+release 2 card 106.33 51.76 commands 0
+release 3 card 94.01 46.92 commands 0
+release 4 card 81.66 42.04 commands 0
+release 5 card 70.22 37.52 commands 0
+release 7 card 51.49 30.1 commands 0
+release 15 card 20.88 17.94 commands 0
+release 23 card 16.54 16.22 commands 0
+release 31 card 16.05 16.02 commands 0
+release 39 card 16 16 commands 0
+ok the first released frame keeps moving forward (velocity carries over)
+ok back at the origin
+ok no UI-thread commands during the release
+log start offset 18 5 | end offset 106 42 velocity 750 312
+-- catch it mid-spring
+mid 91 caught 91 after 2 frames 91
+ok a press stops the release spring where it is
+ok released without a drag: it still springs home
+-- the UI thread vetoes a press it does not hand to the gesture (PointerDown preventDefault)
+  gesture-ctl 4.1 cancel press 4
+vetoed press: gesture-ctl 1 card 16 16
+ok a vetoed press does not drag
+checksum 1941656805

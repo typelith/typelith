@@ -1,0 +1,25 @@
+{
+  "measured": {
+    "linux-x64-perf": {
+      "toolchain": "nightly-2026-09-11, LLVM 23, Node 26.12.1",
+      "method": "taskset to one core, setarch -R, only LC_ALL=C in the environment, run as ./<probe>, perf stat -e instructions:u, median of 5 (all five equal)"
+    }
+  },
+  "targets": {
+    "linux-x64-perf": {
+      "derived-fields": 29684394,
+      "shape16-read": 79762707,
+      "reduce-inline": 54840572,
+      "u8-hot": 64362361,
+      "int32-hot": 30753392,
+      "template": 181194170,
+      "dictionary": 52458238,
+      "closure-call": 37142253,
+      "richards": 10144498,
+      "deltablue": 12907212,
+      "string-build": 4997235716,
+      "havlak": 4059417693,
+      "json": 76191067
+    }
+  }
+}
