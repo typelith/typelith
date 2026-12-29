@@ -36,9 +36,7 @@ cc = "1"
 
 [dependencies]
 parking_lot.workspace = true
-ring = "0.17"
 libloading = { version = "0.8.9", optional = true }
-lith-crypto = { path = "../lith-crypto" }
 lith-abi = { path = "../lith-abi" }
 bytemuck = { version = "1", optional = true }
 # `manifest!` / `manifest_abi!` / `#[inlinable]` are not behind rt: Rust-only builds use them too.
@@ -82,6 +80,10 @@ name = "winrt_loopback"
 required-features = ["winrt-fake"]
 
 # lith::sab loom models, only under RUSTFLAGS="--cfg lith_loom" (never in liblith.a)
+# jit_exec's test of inherited descriptors also covers the endpoint a development program parses
+[dev-dependencies]
+lith-dev-transport = { path = "../lith-dev-transport" }
+
 [target.'cfg(lith_loom)'.dev-dependencies]
 loom = "0.7"
 

@@ -41,18 +41,9 @@ pub(crate) struct Units {
     images: Images,
 }
 impl Units {
-    /// An unrestricted registration must never be cleared by a later private batch.
-    #[cfg(any(unix, windows))]
-    pub(crate) fn registering_private_images(&mut self, active: bool) {
-        if self.images != Images::Shared {
-            self.images = if active { Images::RegisteringPrivate } else { Images::Root };
-        }
-    }
-
     pub(crate) fn has_shared_images(&self) -> bool {
         self.images == Images::Shared
     }
-
 }
 
 /// Largest id the registration hands out: object headers keep 24 bits of type id.
@@ -224,6 +215,16 @@ pub unsafe extern "C" fn lithrt_types_register(
 }
 const _: LithrtTypesRegisterFn = lithrt_types_register;
 
+impl super::Isolate {
+    /// While `active`, the images a hot patch registers are its own. An unrestricted registration is never cleared by a later
+    /// private batch.
+    pub fn registering_private_images(&mut self, active: bool) {
+        if self.units.images != Images::Shared {
+            self.units.images = if active { Images::RegisteringPrivate } else { Images::Root };
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -324,15 +325,15 @@ mod tests {
             let mut iso = Isolate::new(&*program.info, 0).unwrap();
             let raw = (&mut *iso as *mut Isolate).cast::<lith_abi::Isolate>();
             assert_eq!(enter(raw.cast()), STATUS_OK);
-            iso.units.registering_private_images(true);
+            iso.registering_private_images(true);
             assert_eq!(lithrt_image_register(raw, TypeId(21)), 1);
-            iso.units.registering_private_images(false);
+            iso.registering_private_images(false);
             assert!(!iso.units.has_shared_images());
             assert_eq!(lithrt_image_register(raw, TypeId(21)), 2);
             assert!(iso.units.has_shared_images());
-            iso.units.registering_private_images(true);
+            iso.registering_private_images(true);
             assert!(iso.units.has_shared_images());
-            iso.units.registering_private_images(false);
+            iso.registering_private_images(false);
             assert!(iso.units.has_shared_images());
             assert_eq!(leave(raw.cast()), STATUS_OK);
         }

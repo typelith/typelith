@@ -18,6 +18,7 @@ const ASM_EXEMPT_CRATES = new Set(['lith-runtime', 'lith-macros']);
 const FORBID = [
   'lith/src/lib.rs',
   'lith-inspector/src/lib.rs',
+  'lith-dev-transport/src/lib.rs',
   'lapis-edit/src/lib.rs',
   'lith-runtime/src/scheduler.rs',
   'lith-runtime/src/reflect.rs',

@@ -161,6 +161,31 @@ mod tests {
         (context.wake)();
         CALLS.fetch_add(1, Ordering::Relaxed);
     }
+    /// The receiver refuses a patch for more than one isolate: a Worker counts before its thread has run anything.
+    #[test]
+    fn a_worker_is_counted_before_its_entry() {
+        use crate::platform::thread::BEFORE_ENTRY;
+        use std::{sync::mpsc, time::Duration};
+        let _guard = super::enter_live_test();
+        let _ = crate::scheduler::OBSERVER.set(super::observe);
+        let _main = Execution::enter();
+        let (ready, paused) = mpsc::channel();
+        let (release, resume) = mpsc::channel();
+        let parent = std::thread::spawn(move || {
+            BEFORE_ENTRY.set(Some(Box::new(move || {
+                ready.send(()).unwrap();
+                let _ = resume.recv();
+            })));
+            let worker = crate::worker::Worker::spawn(1).unwrap();
+            worker.reference.request_exit(0);
+            worker.join().unwrap();
+        });
+        paused.recv_timeout(Duration::from_secs(10)).unwrap();
+        // Spawning takes the shared test gate, so this test cannot exclude the others: theirs can only add to the count.
+        assert!(live_isolates() >= 2, "Worker not counted before entry");
+        release.send(()).unwrap();
+        parent.join().unwrap();
+    }
     #[test]
     fn hot_observer_main_only_between_turns_with_live_workers() {
         let _exclusive = test_sync::lock_live_exclusive();

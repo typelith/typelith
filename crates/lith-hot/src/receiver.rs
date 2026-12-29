@@ -59,10 +59,10 @@ pub unsafe extern "C" fn lith_hot_idle(table: *const u8, ctx: &IdleContext) {
             // Do not hold an isolate reference across user code. Both registration
             // and the initializer execute synchronously in this idle callback.
             unsafe {
-                let iso = crate::isolate::current();
-                (*iso).units.registering_private_images(main_only);
+                let iso = lith_runtime::isolate::current();
+                (*iso).registering_private_images(main_only);
                 let result = batch.apply(iso.cast());
-                (*iso).units.registering_private_images(false);
+                (*iso).registering_private_images(false);
                 result
             }
         } else { HOT_RESTART_ISOLATES };
@@ -73,7 +73,8 @@ pub unsafe extern "C" fn lith_hot_idle(table: *const u8, ctx: &IdleContext) {
 
 mod dev {
     use super::*;
-    use lith_core::{dev_cbor::Value as V, dev_transport::{Endpoint, Transport}, jit_exec::Segment};
+    use lith_core::jit_exec::Segment;
+    use lith_dev_transport::{cbor::Value as V, transport::{Endpoint, Transport}};
     use std::time::{Duration, Instant};
     use V::{Array, Bytes, Map, Null, Text, Uint};
 
@@ -178,7 +179,7 @@ mod dev {
 
     pub(super) unsafe fn start(table: *const u8, ctx: IdleContext) {
         if std::env::var("LITH_DEV_HOT").as_deref() == Ok("0") { return; }
-        let result = lith_core::inspect::with_endpoint(|endpoint| {
+        let result = lith_dev_transport::with_endpoint(|endpoint| {
             // SAFETY: the caller supplied the immutable process-lifetime table.
             let symbols = unsafe { jit_exec::symbols(table.cast()) };
             std::thread::spawn(move || {
@@ -224,7 +225,7 @@ mod dev {
     #[cfg(test)]
     mod tests {
         use super::*;
-        use lith_core::dev_transport::Side;
+        use lith_dev_transport::transport::Side;
         use std::net::TcpListener;
 
         fn pair() -> (Transport, Transport) {
@@ -275,30 +276,6 @@ mod dev {
             check_restart(two);
         }
 
-        #[test]
-        fn hot_transfer_refuses_commit_before_worker_entry() {
-            use crate::{hot, platform::thread::BEFORE_ENTRY, scheduler, worker::Worker};
-            let _guard = hot::enter_live_test();
-            let _ = scheduler::OBSERVER.set(hot::observe);
-            let _main = scheduler::Execution::enter();
-            let (ready, paused) = mpsc::channel();
-            let (release, resume) = mpsc::channel();
-            let parent = std::thread::spawn(move || {
-                BEFORE_ENTRY.set(Some(Box::new(move || {
-                    ready.send(()).unwrap();
-                    let _ = resume.recv();
-                })));
-                let worker = Worker::spawn(1).unwrap();
-                worker.reference.request_exit(0);
-                worker.join().unwrap();
-            });
-            paused.recv_timeout(Duration::from_secs(10)).unwrap();
-            // The harness runs this test alone so unrelated workers cannot mask a missing reservation.
-            assert!(hot::live_isolates() >= 2, "Worker not counted before entry");
-            check_restart(hot::live_isolates);
-            release.send(()).unwrap();
-            parent.join().unwrap();
-        }
 
         #[test]
         fn local_program_gives_up_only_after_continuous_disconnection() {

@@ -89,7 +89,7 @@ export function needsLapisDist(rel) {
 // Cargo does not know which JS packages exercise a native component.
 const CRATE_TO_PACKAGES = new Map();
 for (const name of ["lith", "lith-core", "lith-core-napi", "lith-runtime", "lith-abi", "lith-macros", "lith-prebuild",
-  "lith-io", "lith-http23", "lith-http23-base", "lith-crypto", "lith-crypto-rt", "lith-bytes-rt", "lith-intl", "lith-intl-rt", "lith-intl-datagen"]) {
+  "lith-hot", "lith-dev-transport", "lith-io", "lith-http23", "lith-http23-base", "lith-crypto", "lith-crypto-rt", "lith-bytes-rt", "lith-intl", "lith-intl-rt", "lith-intl-datagen"]) {
   CRATE_TO_PACKAGES.set(name, ["compiler", "std", "host-node", "host-native"]);
 }
 for (const name of LAPIS_CRATE_DIRS) CRATE_TO_PACKAGES.set(name, ["lapis", "lapis-compiler"]);

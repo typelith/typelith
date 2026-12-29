@@ -69,10 +69,6 @@ extern "C" {
     pub fn lith_post(reference: *mut lith_abi::IsolateReference, message: lith_abi::Message);
 }
 
-pub mod inspect;
 
-// Hot and inspector use the same authenticated transport.
-pub mod dev_transport;
-pub mod dev_cbor;
 #[cfg(feature = "inspect")]
 pub mod mem_probe;

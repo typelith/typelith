@@ -635,7 +635,7 @@ mod tests {
         assert!(cloexec(client.as_raw_fd()));
         assert!(cloexec(listener.as_raw_fd()));
         {
-            use crate::dev_transport::Endpoint;
+            use lith_dev_transport::transport::Endpoint;
             let (dgram, _peer) = std::os::unix::net::UnixDatagram::pair().unwrap();
             let (unix, _peer) = std::os::unix::net::UnixStream::pair().unwrap();
             let (pipe, _write) = std::io::pipe().unwrap();

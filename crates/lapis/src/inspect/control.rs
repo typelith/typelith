@@ -186,7 +186,7 @@ impl Provider {
         let png = image.png(crop, draw)?;
         // Leave space for the authenticated reply envelope. An oversize
         // write would otherwise tear down the entire isolate connection.
-        if png.len() > lith_core::dev_transport::MAX_BODY - 1024 {
+        if png.len() > lith_inspector::dev::MAX_BODY - 1024 {
             return Err("Screenshot exceeds one transport frame. Capture a smaller node.".into());
         }
         Ok(Value::Map(vec![("data".into(), Value::Bytes(png.into())), ("cursor".into(), cursor), ("hash".into(), Value::Text(hash.into())),

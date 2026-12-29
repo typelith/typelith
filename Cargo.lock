@@ -2418,6 +2418,7 @@ dependencies = [
  "lith-core",
  "lith-crypto",
  "lith-crypto-rt",
+ "lith-hot",
  "lith-intl-rt",
  "lith-io",
  "lith-macros",
@@ -2468,12 +2469,11 @@ dependencies = [
  "libc",
  "libloading",
  "lith-abi",
- "lith-crypto",
+ "lith-dev-transport",
  "lith-macros",
  "loom",
  "nix",
  "parking_lot",
- "ring",
  "rustix",
  "tokio",
  "windows-sys 0.61.2",
@@ -2588,6 +2588,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "lith-dev-transport"
+version = "0.1.0"
+dependencies = [
+ "lith-crypto",
+ "ring",
+]
+
+[[package]]
+name = "lith-hot"
+version = "0.1.0"
+dependencies = [
+ "crossbeam-queue",
+ "lith-abi",
+ "lith-core",
+ "lith-dev-transport",
+ "lith-runtime",
+]
+
+[[package]]
 name = "lith-http23"
 version = "0.1.0"
 dependencies = [
@@ -2645,6 +2664,7 @@ dependencies = [
  "brotli",
  "flate2",
  "lith-core",
+ "lith-dev-transport",
  "lru",
  "parking_lot",
 ]

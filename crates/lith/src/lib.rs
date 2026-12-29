@@ -18,6 +18,9 @@ pub use lith_macros::inlinable;
 /// The runtime itself (feature runtime): the std form of `lith-runtime`. The `pub use` brings its exports (`lithrt_*`, the manifest section) into the user's staticlib.
 #[cfg(feature = "runtime")]
 pub use lith_runtime as runtime;
+// Nothing names it from Rust: compiled development programs call its `lith_hot_idle`.
+#[cfg(feature = "runtime")]
+use lith_hot as _;
 /// Embed entries (feature embed): `lith_post` / `lith_request_exit` / `lith_reference_clone` / `lith_reference_release`; the C header is in
 /// this crate's `include/lith_embed.h`.
 #[cfg(feature = "embed")]

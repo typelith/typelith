@@ -17,8 +17,6 @@ inspect = ["dep:lith-inspector"]
 # Explicit integration tests (object/native_tests.rs) against lith / lith-core. Those are dev-dependencies:
 # lith depends on this crate (its feature runtime), and cargo rejects a cycle even through optional normal dependencies.
 api-tests = []
-# The development hot reload executor (hot_receiver.rs: lith_hot_idle and patch reception over an authenticated TCP stream) is
-# compiled always. Development programs alone name its entry points, so the linker leaves it out of every other program.
 
 [dependencies]
 parking_lot = "0.12"
