@@ -1,40 +1,23 @@
 # Getting started
 
-This document takes you from a source checkout to a first program and a first Lapis UI app. It is for new users of Typelith.
+This document installs `lith` and goes to a first program and a first Lapis UI app. It is for new users of Typelith. [Building from source](#building-from-source) is for those who change it.
 
-The packages are not on npm: you work from a checkout. No compiled `lith` can be downloaded, and the build needs one (see the requirements).
+## Installation
 
-## Requirements
+```sh
+curl -fsSL https://raw.githubusercontent.com/typelith/typelith/main/install.sh | sh
+```
 
-| Tool | Version |
+`install.sh` needs `curl`, `tar` and `sha256sum` or `shasum`, and no root. It puts the toolchain into `~/.lith/toolchains/<version>` and a link into `~/.lith/bin`, and prints the line that puts this directory on your `PATH`. `sh install.sh <version>` takes another version than the current one. It runs on Linux with glibc 2.31 or newer, on x86-64 and arm64, and on macOS on arm64. The clang, lld and `libLLVM` of the toolchain come from [conda-forge](https://conda-forge.org).
+
+On Linux a program is linked with the development files of the C library. `lith build` needs them on every machine it runs on, and `lith doctor` says when they are missing. No C compiler is needed for this.
+
+| Distribution | Packages |
 | --- | --- |
-| Node | 26.12.1 (`mise.toml`) |
-| Rust | the nightly in `rust-toolchain.toml` |
-| LLVM | 23, with clang, `libLLVM` and lld (`ld.lld` beside clang or on `PATH`) |
-| pnpm | the version in `package.json` (`packageManager`) |
-| C compiler | `cc` on `PATH`, for the build scripts of Rust crates |
-| `lith` | an earlier generation, as a toolchain prefix or an offline bundle: it compiles the compiler |
+| Debian, Ubuntu | `libc6-dev`, `libgcc-<version>-dev` |
+| Fedora | `glibc-devel`, `gcc` |
 
-Outside macOS Homebrew, tell the tools where LLVM is:
-
-```sh
-export LITH_LLVM=/path/to/llvm-23/bin
-```
-
-`LITH_LIBLLVM` can name the `libLLVM` library directly. Supported hosts and targets are listed in [platforms](platforms/overview.md).
-
-## Build
-
-From the root of the checkout:
-
-```sh
-pnpm install
-export LITH_BOOTSTRAP=/path/to/earlier/toolchain  # a prefix, or a bundle
-node tools/lith-native.mjs build --release        # the runtime, the type checker and the compiler
-export PATH="$(node tools/lith-native.mjs prefix)/bin:$PATH"
-```
-
-The first build fetches the sources of the type checker from GitHub and compiles a large amount of Rust; later ones build only what changed. After `git pull`, run the `build` line again. Without `--release` the compiler is built faster and runs slower. [Self-hosting](toolchain/self-hosting.md) describes the steps.
+A program needs at least the glibc version whose functions it was linked with, so one that is built on a new distribution may not start on an older one. [Cross compilation](toolchain/native-toolchain.md#cross-compilation) describes how to link for glibc 2.31. Supported hosts and targets are listed in [platforms](platforms/overview.md), and [native toolchain](toolchain/native-toolchain.md#installed-toolchains) describes versions, pins and machines without a network.
 
 ## First program
 
@@ -56,14 +39,16 @@ Program arguments go after `--`. Typelith accepts a subset of TypeScript; what i
 ## A project
 
 ```sh
-lith init out/hello               # template cli; also: http, lib, lapis
-cd out/hello
+lith init hello                   # template cli; also: http, lib, lapis
+cd hello
 lith run
 ```
 
-`lith init` writes `package.json`, `tsconfig.json`, the entry file, `.vscode/launch.json` and `LITH.md`, and refuses to overwrite existing files. In a directory that already has a `package.json`, and without `--template`, it adds only the debug configuration. Keep the project inside the checkout so that `@typelith/tsconfig` resolves.
+`lith init` writes `package.json`, `tsconfig.json`, the entry file, `.vscode/launch.json` and `LITH.md`, and refuses to overwrite existing files. In a directory that already has a `package.json`, and without `--template`, it adds only the debug configuration.
 
-Without an entry argument, commands use `bin` or `main` from `package.json`, then `src/main.tsx` or `src/main.ts`. Output goes to `dist/`. `tsconfig.json` extends `@typelith/tsconfig`, which sets the required strict options.
+`tsconfig.json` has the strict options that [the subset](language/subset.md) requires. An editor finds the library, `lith:*` included, through `.lith/types.d.ts`: every `lith` command that compiles the project keeps this file on the toolchain it runs in, and git ignores it.
+
+Without an entry argument, commands use `bin` or `main` from `package.json`, then `src/main.tsx` or `src/main.ts`. Output goes to `dist/`.
 
 ### Tests and benchmarks
 
@@ -81,7 +66,7 @@ lith bench                        # *.bench.ts
 
 ## First Lapis UI app
 
-`lith init --template lapis` writes this entry:
+The packages of Lapis UI are not on npm, so a project that uses them has to be inside a [checkout of the repository](#building-from-source) after `pnpm install`, for example in `out/`. There `lith init --template lapis` writes this entry:
 
 ```tsx
 import { Text, render } from "lapisui";
@@ -133,6 +118,7 @@ lith build --release --project tsconfig.json -o motion
 | `lith explain <CODE>` | Explain a diagnostic. Only `TSS1064`, `LITH-FFI-001` and `LITH-TC-002` have text |
 | `lith bindgen` | Generate bindings ([FFI and bindgen](toolchain/ffi-and-bindgen.md)) |
 | `lith toolchain`, `lith cache`, `lith doctor` | Manage installed toolchains and the build cache |
+| `lith --version` (or `lith version`) | Print `lith <version> <target>`, of the version that builds the project |
 
 `lith --help` prints the full usage. `lith doctor` checks an installed toolchain.
 
@@ -153,3 +139,31 @@ lith build --release --project tsconfig.json -o motion
 `--lto` is not available. The [environment variables](toolchain/environment.md) are listed separately. Exit codes are 0 for success, 1 for a failed compilation and 2 for wrong usage or an unavailable feature; `run` returns the program's code.
 
 To change the compiler, continue with [CONTRIBUTING.md](../CONTRIBUTING.md) and [testing](architecture/testing.md).
+
+## Building from source
+
+| Tool | Version |
+| --- | --- |
+| Node | 26.12.1 (`mise.toml`) |
+| Rust | the nightly in `rust-toolchain.toml` |
+| LLVM | 23, with clang, `libLLVM` and lld; a script fetches it |
+| pnpm | the version in `package.json` (`packageManager`) |
+| C compiler | `cc` on `PATH`, for the build scripts of Rust crates |
+
+From the root of the checkout:
+
+```sh
+pnpm install
+node tools/build/llvm-release.mjs out/llvm        # LLVM, once
+export LITH_LLVM=$PWD/out/llvm/bin
+node tools/lith-native.mjs build --release        # the runtime, the type checker and the compiler
+export PATH="$(node tools/lith-native.mjs prefix)/bin:$PATH"
+```
+
+The first build fetches the sources of the type checker from GitHub and compiles a large amount of Rust; later ones build only what changed. After `git pull`, run the `build` line again. Without `--release` the compiler is built faster and runs slower.
+
+An earlier `lith` compiles the compiler. `build` fetches the version that `tools/build/bootstrap.json` names, or takes the toolchain in `LITH_BOOTSTRAP`: a prefix such as `~/.lith/toolchains/<version>`, or an offline bundle. [Self-hosting](toolchain/self-hosting.md) describes the steps.
+
+`llvm-release.mjs` takes LLVM from [conda-forge](https://conda-forge.org): pinned files, checked by their SHA-256, for Linux on x86-64 and arm64 and for macOS on arm64. It needs `tar`; conda and python are not used. These programs name the usual loader of Linux, `/lib64/ld-linux-x86-64.so.2` or `/lib/ld-linux-aarch64.so.1`, and clang++ uses the C++ headers of the system (`libstdc++-<version>-dev`) to build the helper of `lith dev`.
+
+Any other LLVM 23 serves too. `LITH_LLVM` names its `bin` directory, and wins over Homebrew's on macOS. `LITH_LIBLLVM` can name the `libLLVM` library directly.

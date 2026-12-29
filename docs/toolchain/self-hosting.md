@@ -22,9 +22,13 @@ node tools/lith-native.mjs build [--release]    # stage 1, into out/toolchain/<t
 node tools/lith-native.mjs gate                 # stages 1 to 3 and the relocatable prefix, with a new cache
 ```
 
-`LITH_BOOTSTRAP` names the previous generation: the directory of a toolchain, for example `~/.lith/toolchains/<version>`, or the bundle that `lith toolchain import` reads. A bundle is unpacked into `out/bootstrap/`. Without the variable `build` ends with exit code 2.
+`LITH_BOOTSTRAP` names the previous generation: the directory of a toolchain, for example `~/.lith/toolchains/<version>`, or the bundle that `lith toolchain import` reads. A bundle is unpacked into `out/bootstrap/`.
 
-The prefix of a checkout serves too, once `build` has put a compiler into it. Take a copy, because the prefix links to the sources and the next build replaces the compiler:
+Without the variable `build` fetches the version that `tools/build/bootstrap.json` names: a registry, a version and the digest of its index. Every file is checked against the digests in it. It is downloaded once, into `out/bootstrap/`. When the file names no digest, or the registry cannot be reached, `build` ends with exit code 2.
+
+`node tools/build/previous.mjs <new directory>` only fetches that version. The directory is then a complete toolchain, with the compiler in `bin/lith`; nothing is built, and only Node is needed. Its first builds fetch the runtime shards that they link.
+
+The prefix of a checkout serves too, once `build` has put a compiler into it from a runtime (`crates/`) without uncommitted changes. Take a copy, because the prefix links to the sources and the next build replaces the compiler:
 
 ```sh
 cp -RL out/toolchain/<triple> /path/to/toolchain
@@ -38,14 +42,37 @@ cp -RL out/toolchain/<triple> /path/to/toolchain
 | `stage 2`, `stage 3` `[--release]` | One stage by the one before; `stage 3` compares the bytes |
 | `relocatable` | A `cp -RL` copy of the prefix builds and runs programs outside the checkout |
 | `gate` | All of these; the step `bootstrap` of the [gates](../architecture/testing.md#gates) |
+| `release <directory> --version <v> --llvm <directory>` | Stages 1 to 3 as a release, then a toolchain to hand out |
 
 Exit codes: 0 right, 1 wrong, 2 not run because something is missing. `build` makes the runtime shards first when they are missing or belong to other sources. A new compiler is installed only after it has checked two small modules. The layout of the prefix is in [native toolchain](native-toolchain.md).
+
+## Packing a release
+
+```sh
+node tools/build/linux-sysroot.mjs aarch64 <sysroot>    # Linux: glibc 2.31
+export LITH_LINUX_SYSROOT_AARCH64=<sysroot>             # or LITH_LINUX_SYSROOT_X86_64
+node tools/build/llvm-release.mjs <llvm>                # LLVM from conda-forge, see llvm.json
+node tools/lith-native.mjs release <directory> --version <v> --llvm <llvm>
+```
+
+`release` packs one target, that of the machine it is made on, from a commit without local changes. Nothing is uploaded. It writes the same content in two forms:
+
+| Output | Use |
+| --- | --- |
+| `<directory>/` | OCI layout, for a registry |
+| `<directory>.tar` | Offline bundle, for `lith toolchain import` and `LITH_BOOTSTRAP` |
+
+`node tools/build/release-oci.mjs --join <version> <new directory> <directory>...` makes one layout of the releases of several targets, which is what a registry gets under the tag `<version>`. It prints the `tools/build/bootstrap.json` that names it. The layers are described in [native toolchain](native-toolchain.md#the-form-of-a-release).
+
+The compiler in it is stage 2. On Linux everything is linked against glibc 2.31. `llvm-release.mjs` takes LLVM from the packages of conda-forge, with the libraries they load; a release holds no LLVM, its `release.json` names the packages of `tools/build/llvm.json`. The builds of llvm.org have no `libLLVM` on Linux.
+
+Packing fails when a program needs a newer glibc or a library outside the system and the toolchain, when a file names a path, the user or the host name of the machine (`tools/build/portable.mjs`), when a file has no notice, and when a package has no licence text. The notices are `bin/lith.licenses.txt`, `share/lith/licenses/` and the `licenses.json` of the target.
 
 ## Why stage 1 has the previous runtime
 
 Compiled code and runtime agree on the layout of values and on the entries of the runtime, and a compiler refuses a runtime with another layout hash ([ABI](../architecture/runtime.md#abi)). The previous generation writes code for its own runtime, so stage 1 is linked with that one and compiled against that standard library.
 
-The checker is the exception. It is Rust and changes together with the TypeScript that calls it, so stage 1 needs the checker of the checkout, over the runtime of the previous generation. For this a prefix carries the crates of its runtime in `share/lith/runtime.tar`, which `build` writes. They are unpacked into `out/bootstrap/`, and `crates/lith-checker` of the checkout is compiled there. The first build with another previous generation takes as long as a runtime archive; after that Cargo compiles what changed.
+The checker is the exception. It is Rust and changes together with the TypeScript that calls it, so stage 1 needs the checker of the checkout, over the runtime of the previous generation. `share/lith/release.json` of a prefix names the commit of its sources. `build` takes the crates of that commit from this clone, or fetches the commit from the repository that the file names, puts them into `out/bootstrap/`, and compiles `crates/lith-checker` of the checkout there. The first build with another previous generation takes as long as a runtime archive; after that Cargo compiles what changed.
 
 So a change of a layout, of a runtime entry or of the standard library needs nothing special: it is in what stage 1 compiles, and stage 2 is the first compiler that runs on it.
 

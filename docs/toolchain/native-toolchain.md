@@ -4,7 +4,7 @@ This document describes the files `lith` needs to compile and link a program: th
 
 ## The prefix
 
-`lith` reads everything it needs from one directory tree. It holds no path into a source checkout, and a build never uses the network: only `lith toolchain` downloads.
+`lith` reads everything it needs from one directory tree. It holds no path into a source checkout. A build uses the network for one thing: a runtime shard that it links and that is not installed yet ([installed toolchains](#installed-toolchains)).
 
 ```text
 <prefix>/
@@ -15,7 +15,8 @@ This document describes the files `lith` needs to compile and link a program: th
   lib/lith/tsconfig/               base tsconfig that generated projects extend
   lib/lith/compiler/               compiler sources used to build macro workers
   lib/lith/llvm/                   the toolchain's LLVM bindings
-  share/lith/runtime.tar           crates of the runtime, for building the next compiler (self-hosting.md)
+  share/lith/release.json          version, the commit of its sources, and its layers
+  share/lith/files/                hashes of the installed files
   lib/lith/<rust triple>/          runtime for one target
       manifest.json, abi-manifest.json
       shards/<key>.a, <key>.symbols.bin
@@ -121,17 +122,38 @@ See [platforms](../platforms/overview.md) for what each platform supports.
 ## Installed toolchains
 
 ```sh
-lith toolchain prepare [--target <triple>] [--all]   # fetch the shards of a target
-lith toolchain use <version>                         # make a version the default
+lith toolchain use <version>[@sha256:<digest>]       # install a version and make it the default
+lith toolchain prepare [--target <triple>]           # install the version of this project, and the runtime of a target
 lith toolchain pin [<version>]                       # record it in package.json as "lith": { "toolchain" }
-lith toolchain import <bundle>                       # install from an offline bundle
+lith toolchain import <bundle> [--llvm <directory>]  # install from an offline bundle
 lith toolchain list
-lith toolchain verify                                # check sizes and hashes
+lith toolchain verify                                # compare the files with the hashes made at installation
 ```
 
-Versions live under `~/.lith` (or `LITH_DATA_DIR`), in `toolchains/<version>`, with file contents stored once by hash in `cas/`. Downloads come from the source in `~/.lith/config.json` or `LITH_REGISTRY`, and every file is verified against the manifest before use. `lith toolchain use` puts a link to the version's `lith` into `bin/` there (a copy where links cannot be made); put that directory on `PATH`.
+Versions live under `~/.lith` (or `LITH_DATA_DIR`), in `toolchains/<version>`. `lith toolchain use` puts a link to the version's `lith` into `bin/` there (a copy where links cannot be made); put that directory on `PATH`.
 
 A project that pins a version is built by it: `lith` starts `toolchains/<version>/bin/lith` with the same arguments when the pin is another version than its own, and says how to install one that is missing. `lith toolchain` then runs in the `lith` that was called, so that it can install it. `--lib` leaves the pin aside, and so does `LITH_HOME` set by hand.
+
+An installation has the runtime shards that every program links. A build fetches another one when it first links it, and the first inspected build fetches the inspected runtime. `prepare --all` and `use --all` get them all, for a machine that will have no network; an offline bundle brings them too. The files of LLVM are not in a bundle: download those that `release.json` names for the platform, and give their directory with `--llvm`. `--llvm-dev` adds the LLVM tools and headers that only a build of `lith` itself needs.
+
+Downloads come from the registry in `LITH_REGISTRY`, else from the source in `~/.lith/config.json`, else from `ghcr.io/typelith/toolchain`.
+
+A source is `"source": { "kind": "oci", "url": "https://<host>/v2/<name>" }`, or `kind` `https` for a static mirror. A registry that asks for a token gets an anonymous one for pulling that repository; it is sent to the registry's own host only. Redirects are followed over HTTPS. Plain HTTP is taken from this machine only. The index of a version is the one file read by name: `use <version>@sha256:<digest>` also checks its digest.
+
+### The form of a release
+
+A version is a tag that names an OCI index with a manifest for each platform. Each layer is a tar with paths relative to the prefix, compressed with zstd. Only `lith` is gzip: `install.sh` in the root of the repository fetches that layer, which needs nothing but `curl` and `tar`, and lets the `lith` in it install the rest:
+
+| Layer | Content |
+| --- | --- |
+| `lith` | `bin/lith`, the remote ORC library, notices |
+| `sdk` | Standard library, base tsconfig, compiler sources and LLVM bindings that macros are compiled with, Android sources. The same on every platform |
+| `runtime` | What every program needs, and what the selection of shards reads: manifests, symbol indexes, allocator, licences, the shards that are always linked |
+| `runtime-<shard>` | One other shard. `inspect-std/` comes with the first shard that inspection adds |
+
+`release.json`, the config of a manifest, says what each layer is, with its digest, its size and the hash of its unpacked tar; the annotations of the layers are only for people. It also has the version, the source repository and commit, hashes of the sources of the runtime and of the compiler (`tools/build/component-inputs.mjs`), the generation that built it and the commit of the checker. The LLVM is in no layer: `release.json` names the files that its publisher serves, and an installer fetches them from there.
+
+An installer checks the digest of a layer and the hash of its tar before it writes a file. It puts a toolchain together beside its place and then renames it. An offline bundle is the same layout as one tar.
 
 ## Project settings in `package.json`
 
@@ -141,6 +163,7 @@ The `"lith"` object. An unknown key in the project's own object is an error.
 | --- | --- |
 | `lib` | A custom `liblith.a`; `${triple}` is replaced by the target (see above) |
 | `locales` | Languages of the `Intl` data, default `["en"]` |
+| `editorTypes` | `true`: `lith` keeps `.lith/types.d.ts`, which leads the editor to the declarations of the library in the toolchain in use; `tsconfig.json` includes it |
 | `toolchain` | The toolchain version the project is pinned to |
 | `ffi` | `true` in a package that uses [`lith:ffi`](ffi-and-bindgen.md) |
 | `macro` | This package provides macros |

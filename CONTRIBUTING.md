@@ -2,18 +2,24 @@
 
 ## Build and check
 
-You need Node (version in `mise.toml`), the Rust nightly of `rust-toolchain.toml`, LLVM 23, pnpm and an earlier `lith`,
-which `LITH_BOOTSTRAP` names. [Getting started](docs/getting-started.md) has the details.
+You need Node (version in `mise.toml`), the Rust nightly of `rust-toolchain.toml` and pnpm. LLVM 23 and the earlier `lith` that
+compiles the compiler are fetched. [Getting started](docs/getting-started.md#building-from-source) has the
+details.
 
 ```sh
 pnpm install
+node tools/build/llvm-release.mjs out/llvm   # LLVM 23, once
+export LITH_LLVM=$PWD/out/llvm/bin
 node tools/gates.mjs               # the light checks: seconds, nothing is compiled
 node tools/lith-native.mjs build   # the compiler, into out/toolchain/<triple>/bin/lith
 ```
 
 `node tools/gates.mjs --tier mr` runs what a change has to pass: Rust and Node tests, the corpus and the formal checks. A step that
-cannot run on your machine is reported as not run, never as passed. `--step <name>` runs one step, and
-`--step node-tests --files <file>…` runs single test files.
+cannot run on your machine is reported as not run, never as passed. `--list` prints every suite with its id and what it needs
+(tools/gates/catalogue.mjs); `--step <name or id>` runs one, and `--step node-tests --files <file>…` runs single test files.
+
+On a pull request GitHub runs the light checks (`check`) and, on Linux x64, the suites that the change concerns (`ci`,
+[pr.yml](.github/workflows/pr.yml)).
 
 ## Rules
 

@@ -9,7 +9,7 @@ The variables that a user of the toolchain, or of a program built with it, can s
 | `LITH_HOME` | Toolchain prefix: libraries and archives are taken from it |
 | `LITH_DATA_DIR` | Where toolchains are installed; `~/.lith` by default |
 | `LITH_TOOLCHAIN` | Set by a `lith` that started another version: the version it chose |
-| `LITH_REGISTRY` | Registry that toolchains are downloaded from |
+| `LITH_REGISTRY` | OCI registry that toolchains are downloaded from, instead of the configured one or `ghcr.io/typelith/toolchain` |
 | `LITH_CACHE_DIR` | Compile cache directory |
 | `LITH_CACHE_MAX_GB` | Size limit of the compile cache |
 | `LITH_CACHE_VERIFY=1` | Check cache hits again |
@@ -25,7 +25,7 @@ The variables that a user of the toolchain, or of a program built with it, can s
 | `LITH_LLVM` | LLVM `bin` directory |
 | `LITH_LIBLLVM` | libLLVM to load |
 | `LITH_LLVM_INCLUDE` | LLVM headers, for building the remote shim |
-| `LITH_BOOTSTRAP` | Previous generation that builds the compiler: a toolchain prefix or an offline bundle ([self-hosting](self-hosting.md)) |
+| `LITH_BOOTSTRAP` | Previous generation that builds the compiler: a toolchain prefix or an offline bundle. Without it the one that `tools/build/bootstrap.json` names is fetched ([self-hosting](self-hosting.md)) |
 | `LITH_TSRS_REPO` | Repository from which `tsrs/prepare.sh` fetches the pinned type checker ([compiler](../architecture/compiler.md#front-end)) |
 | `LITH_LINUX_CLANG` | clang for Linux targets |
 | `LITH_LINUX_SYSROOT_<ARCH>`, `LITH_LINUX_MUSL_SYSROOT_<ARCH>` | glibc and musl sysroots; `<ARCH>` is `X86_64` or `AARCH64` |
