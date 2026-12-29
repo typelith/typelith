@@ -18,7 +18,7 @@ export AR_x86_64_pc_windows_msvc=$LITH_LLVM/llvm-lib
 # The crates with Windows code, each with the features that bring it in, and what they are built into.
 bad=0
 while read -r crate features; do
-  cargo check --locked --target $target --lib --tests -p "$crate" ${features:+--features "$features"} > "$logs/$crate.log" 2>&1
+  RUSTFLAGS="--cfg lith_inspect" cargo check --locked --target $target --lib --tests -p "$crate" ${features:+--features "$features"} > "$logs/$crate.log" 2>&1
   rc=$?
   ! grep -q "this is a no-op" "$logs/$crate.log" || rc=no-op # cargo passes when it finds nothing to check
   echo "windows-check $crate${features:+ [$features]}: exit $rc"
@@ -27,14 +27,14 @@ done <<'CRATES'
 lith-abi
 lith-macros
 lith-winrt
-lith-core process,ffi,napi,hot,inspect
+lith-core process,ffi,napi
 lith-io fs,net,process,vfs,compress,rt
-lith-runtime hot,inspect
-lith hot,inspect
+lith-runtime
+lith
 lith-http23
 lapis-host
-lapis rt,hot,inspect,text-harfrust,vulkan
-lith-prebuild superset,inspect
+lapis rt,text-harfrust,vulkan
+lith-prebuild superset
 CRATES
 # Cargo keeps what a build script made, so the list has what earlier runs left out too.
 echo "C files that were not compiled:"

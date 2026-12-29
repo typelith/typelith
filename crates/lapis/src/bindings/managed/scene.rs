@@ -93,7 +93,7 @@ impl LapisCompositor {
         }
         self.pending_scene = Some(PendingScene {
             producer, paths, layers: self.edit.layers.len(), values, writes,
-        }); #[cfg(feature = "inspect")] self.inspect_publish();
+        }); #[cfg(lith_inspect)] self.inspect_publish();
         Ok(())
     }
     pub fn format_tx(&self) -> String {
@@ -253,7 +253,7 @@ impl LapisCompositor {
     }
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 impl LapisCompositor {
     /// Tell the inspector that there is a new scene and where to read it (inspect shard only).
     fn inspect_publish(&mut self) {
@@ -262,7 +262,7 @@ impl LapisCompositor {
         self.inspect.publish(&host, &self.ui, source);
     }
 }
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 impl crate::inspect::Source for LapisCompositor {
     fn scene(&self) -> crate::inspect::Scene<'_> {
         crate::inspect::Scene {

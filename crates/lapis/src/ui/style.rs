@@ -992,7 +992,7 @@ pub(crate) fn paint_key(positioned: bool, z: f32) -> i64 {
 #[cfg(test)]
 mod incremental_tests;
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 impl UiStyle {
     /// A registered style's unconditioned record, as registered (inspect shard only).
     pub(crate) fn inspect_base(&self, id: u16) -> Option<&StyleProps> {

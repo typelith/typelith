@@ -1821,7 +1821,7 @@ impl Ui {
     }
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 impl Ui {
     /// The node's own inline style values (inspect shard only).
     pub(crate) fn inspect_inline(&self, h: i64) -> Vec<InlineItem> {

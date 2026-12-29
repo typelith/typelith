@@ -8,7 +8,7 @@ pub struct Image {
     pub w: u32,
     pub h: u32,
     pub refs: u32,
-    #[allow(dead_code)] // RAII lease held for Image lifetime; read when feature = "inspect"
+    #[allow(dead_code)] // RAII lease held for Image lifetime; read when lith_inspect
     pub(crate) lease: std::sync::Arc<crate::image::Lease>,
     base: std::sync::Arc<crate::image::Decoded>,
     levels: Vec<Option<Vec<u32>>>, // Levels 1.. (level 0 is base)
@@ -18,12 +18,12 @@ pub struct Image {
 pub struct Images {
     table: std::collections::HashMap<u32, Image>,
     // The cache can outlive the last scene reference until the next draw.
-    #[cfg(feature = "inspect")]
+    #[cfg(lith_inspect)]
     retiring: Vec<(std::sync::Weak<crate::image::Lease>, [lith_inspector::dev::Resource; 2])>,
 }
 
 impl Images {
-    #[cfg(feature = "inspect")]
+    #[cfg(lith_inspect)]
     pub(crate) fn inspect_resources(&mut self) -> Vec<lith_inspector::dev::Resource> {
         use crate::inspect::resources::{allocation, image};
         use lith_inspector::dev::ResourceKind::CpuImage;
@@ -84,7 +84,7 @@ impl Images {
         let Some(entry) = self.table.get_mut(&id) else { return };
         entry.refs -= 1;
         if entry.refs == 0 {
-            #[cfg(feature = "inspect")]
+            #[cfg(lith_inspect)]
             if std::sync::Arc::strong_count(&entry.lease) > 1 {
                 let lease = crate::inspect::resources::allocation(lith_inspector::dev::ResourceKind::Lease,
                     id, crate::image::Lease::RESERVATION_BYTES, Some(entry.lease.owner));
@@ -116,7 +116,7 @@ impl Images {
 }
 
 impl Image {
-    #[cfg(feature = "inspect")]
+    #[cfg(lith_inspect)]
     fn texture(&self) -> lith_inspector::dev::Resource {
         // Both Metal and Vulkan upload the eager mip_chain.
         let (mut w, mut h) = (self.w, self.h);

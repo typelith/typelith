@@ -51,7 +51,7 @@ fn execute_inner(session: &mut Session) -> i32 {
     if let Some(code) = session.exit_code() {
         return code;
     }
-    #[cfg(feature = "inspect")]
+    #[cfg(lith_inspect)]
     let inspector = match session.debug_ready() {
         Ok(connection) => connection,
         Err(error) => {
@@ -60,7 +60,7 @@ fn execute_inner(session: &mut Session) -> i32 {
         }
     };
     let code = initialize_and_run(session);
-    #[cfg(feature = "inspect")]
+    #[cfg(lith_inspect)]
     if let Some(guard) = inspector {
         guard.finish(code);
     }

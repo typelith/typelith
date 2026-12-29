@@ -7,6 +7,8 @@ import { createNodeCliHost } from "../../host-node/src/cli-host.mjs";
 import { runtimeLibraries, linkRows, installedIndex, selectShards, shardFiles, rustTriple } from "../src/driver/project/prefix.ts";
 import { linkArgs } from "../src/driver/toolchain/link.ts";
 import { parseLicenses } from "../src/util/licenses.ts";
+import { LAYOUT_HASH } from "../src/driver/toolchain/layout-hash.gen.ts";
+import { checkoutAbi } from "./support/rt-table.mjs";
 import { hotSymbols } from "./support/hot-symbols.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
@@ -232,6 +234,34 @@ test("a release Lapis program holds no development code", async t => {
   assert.equal(await runCli(host(), ["build", "--project", join(root, "examples/lapis-motion/tsconfig.json"),
     "--release", "--jobs", "2", "-o", exe]), 0);
   assert.deepEqual(hotSymbols(execFileSync("nm", ["-C", exe], { encoding: "utf8", maxBuffer: 64 << 20 })), []);
+});
+
+// A custom archive is the whole runtime with every crate of one Cargo build in it: a build without --cfg lith_inspect says so
+// in no manifest row, and is refused where the inspector is wanted, as an inspected one is everywhere else.
+test("a custom archive built without the inspector is refused for inspection, and one with it for anything else", async t => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { ar, elf, enc } = await import("./support/archive-builder.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "custom-inspect-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const entry = join(dir, "main.ts");
+  writeFileSync(entry, "console.log(1);\n");
+  const archive = (name, ...features) => {
+    const rows = [{ k: "runtime", triple, layout: { layoutHash: LAYOUT_HASH[64], layoutSymbol: "lith_layout_v" + LAYOUT_HASH[64] }, abi: checkoutAbi },
+      ...["hot", ...features].map(feature => ({ k: "feature", name: feature }))];
+    const file = join(dir, name);
+    writeFileSync(file, ar([{ name: "rt.o", data: elf([{ name: ".lith_manifest", data: enc(rows.map(row => JSON.stringify(row)).join("\n") + "\n") }]) }]));
+    return file;
+  };
+  const refused = async args => {
+    const h = host();
+    let error = "";
+    h.stderr = text => { error += text; };
+    assert.equal(await runCli(h, args), 1, args.join(" "));
+    assert.match(error, /incompatible inspect archive/);
+  };
+  await refused(["dev", entry, "--inspect", "--lib", archive("plain.a")]);
+  await refused(["build", entry, "--release", "--lib", archive("inspected.a", "inspect"), "-o", join(dir, "app")]);
 });
 
 async function checkPlainRelease(t, fixture, expected, crypto = false) {

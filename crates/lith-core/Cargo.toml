@@ -8,7 +8,6 @@ license.workspace = true
 repository.workspace = true
 
 [features]
-inspect = []
 default = ["rt", "tokio"]
 rt = ["dep:tokio", "dep:bytemuck"]
 # Embedding entries (src/embed.rs): lith_post / lith_request_exit / lith_reference_clone / _release called by native hosts,

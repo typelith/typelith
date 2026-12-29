@@ -70,5 +70,5 @@ extern "C" {
 }
 
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 pub mod mem_probe;

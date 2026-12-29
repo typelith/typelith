@@ -8,8 +8,7 @@ repository.workspace = true
 
 [features]
 test-probes = ["lapis-host/test-probes"]
-inspect = ["lapis/inspect"]
-os-tester = ["inspect", "lapis/os-tester"]
+os-tester = ["lapis/os-tester"]
 
 [dependencies]
 lith = { path = "../../lith" }

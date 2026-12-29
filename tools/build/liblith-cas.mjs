@@ -55,7 +55,7 @@ export function replacements(plain, variant) {
   const result = {};
   for (const key of Object.keys(plain)) {
     if (!variant[key]) throw Error("missing inspect slot " + key);
-    if (variant[key] !== plain[key] || key === "core" || key === "lapis-core") result[key] = key + "-inspect";
+    if (variant[key] !== plain[key]) result[key] = key + "-inspect";
   }
   for (const key of Object.keys(variant)) {
     if (key !== "dev-inspect" && !plain[key]) throw Error("missing plain slot " + key);
@@ -90,7 +90,8 @@ export function linuxArchive(target, prefix) {
   return { clang, glibc: root.glibc, cflags: [...flags, "-resource-dir=" + resource], ldflags: [...flags, "-fuse-ld=lld"] };
 }
 
-export function archiveBuild(target, linux) {
+/** `inspect` compiles the inspector in: --cfg lith_inspect, which changes what the code that reads it compiles to and no symbol name. */
+export function archiveBuild(target, linux, inspect = false) {
   const prefixes = [[process.cwd(), "/lith"], [process.env.CARGO_HOME || join(homedir(), ".cargo"), "/cargo"],
     [process.env.RUSTUP_HOME || join(homedir(), ".rustup"), "/rustup"]];
   if (linux) prefixes.push(["/nix/store", "/toolchain"]);
@@ -98,6 +99,7 @@ export function archiveBuild(target, linux) {
   // Limit new shared monomorphizations. Upstream instantiations can still
   // be consumed by other providers (see shareGenerics below).
   flags.push("-Zshare-generics=no");
+  if (inspect) flags.push("--cfg", "lith_inspect");
   // All flavors overwrite the same staticlib. Never replace a checkout's
   // single-archive build, including when packaging for a Darwin host.
   const env = { ...process.env, ZERO_AR_DATE: "1", CARGO_TARGET_DIR: resolve(process.env.CARGO_TARGET_DIR ?? "target", "shards") };
@@ -130,13 +132,13 @@ export function archiveBuild(target, linux) {
   return { args, env };
 }
 
-export function archiveFeatures(flavor, testProbes = false) {
-  return ["superset", ...(flavor === "inspect" ? ["inspect"] : []), ...(testProbes ? ["test-probes"] : [])].join(",");
+export function archiveFeatures(testProbes = false) {
+  return ["superset", ...(testProbes ? ["test-probes"] : [])].join(",");
 }
 
 function compile(target, flavor, testProbes, linux) {
-  const features = archiveFeatures(flavor, testProbes);
-  const { args: common, env } = archiveBuild(target, linux);
+  const features = archiveFeatures(testProbes);
+  const { args: common, env } = archiveBuild(target, linux, flavor === "inspect");
   const args = ["rustc", ...common, "-p", "lith-prebuild", "--lib",
     "--features", features, "--message-format=json", "--", "--print=native-static-libs"];
   const messages = run("cargo", args, env).split("\n").map(line => JSON.parse(line));

@@ -41,7 +41,7 @@ pub(crate) struct SessionUi {
     watching: AtomicBool,
     host: OnceLock<Arc<Host>>,
     #[cfg(lapis_text)]
-    pub engine: OnceLock<crate::systext::Engine>, #[cfg(feature = "inspect")] pub(crate) inspect: Arc<crate::inspect::Shared>,
+    pub engine: OnceLock<crate::systext::Engine>, #[cfg(lith_inspect)] pub(crate) inspect: Arc<crate::inspect::Shared>,
 }
 pub(crate) fn ui() -> Arc<SessionUi> {
     lapis_host::session::current().ui()
@@ -162,7 +162,7 @@ impl Host {
     }
     /// Inspect enters the same target-validated queue as an AT action. The
     /// event itself goes into T1's EventSeg, including in headless sessions.
-    #[cfg(feature = "inspect")]
+    #[cfg(lith_inspect)]
     pub(crate) fn inspect_action(&self, handle: u64, action: accesskit::Action, value: Option<&str>) -> Option<crate::wire::Event> {
         let target_node = self.state.lock().targets.iter()
             .find_map(|(&id, &h)| (h as u64 == handle).then_some(id))?;

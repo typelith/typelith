@@ -1,6 +1,7 @@
 //! A session owns the connection from enter until execution ends.
 //! The receiver has no access to isolate memory.
 #![forbid(unsafe_code)]
+#![cfg(lith_inspect)]
 
 pub use lith_dev_transport::configure;
 use std::{

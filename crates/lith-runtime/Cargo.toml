@@ -11,8 +11,6 @@ path = "src/lib.rs"
 
 [features]
 host-launcher = []
-# Hot patches and inspector evaluation share the authenticated stream executor.
-inspect = ["dep:lith-inspector"]
 # The runtime itself is an ordinary std crate, compiled into liblith.a through lith's feature runtime; builds with stable rustc.
 # Explicit integration tests (object/native_tests.rs) against lith / lith-core. Those are dev-dependencies:
 # lith depends on this crate (its feature runtime), and cargo rejects a cycle even through optional normal dependencies.
@@ -23,7 +21,8 @@ parking_lot = "0.12"
 lru = "0.18"
 leb128 = "0.2.7"
 iana-time-zone = "=0.1.64"
-lith-inspector = { path = "../lith-inspector", optional = true }
+# Empty without --cfg lith_inspect, and a dependency in every build: the dependencies of a crate are part of its symbol names.
+lith-inspector = { path = "../lith-inspector" }
 regress = { version = "0.12.0", default-features = false, features = ["std", "backend-pikevm", "utf16"] }
 memchr = "2"
 # Index of Map / Set / Record (object/table.rs): unpatched upstream; only this crate reads and writes it and its layout does not cross a boundary

@@ -35,13 +35,13 @@ impl Drop for Lease {
 // Only T0 and its GPU cache share this renderer lease. The UI owns the
 // underlying reservation independently, so release on T1 cannot affect the
 // count of GPU references. The wrapper is absent from ordinary builds.
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 #[derive(Debug)]
 pub(crate) struct RenderLease {
     _reservation: Arc<Lease>,
     pub(crate) owner: u64,
 }
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 impl RenderLease {
     pub(crate) const RESERVATION_BYTES: usize = size_of::<Lease>();
 
@@ -100,7 +100,7 @@ impl ImageTable {
         self.used.clone()
     }
 
-    #[cfg(feature = "inspect")]
+    #[cfg(lith_inspect)]
     pub(crate) fn inspect_resources(&self) -> Vec<lith_inspector::dev::Resource> {
         self.keys.iter().flat_map(|(&handle, &id)| {
             let e = &self.entries[(id & 65535) as usize];
@@ -233,7 +233,7 @@ impl ImageTable {
         let idx = self.index(id)?;
         let image = self.entries[idx].pixels.as_ref()?.clone();
         let lease = self.entries[idx].lease.clone()?;
-        #[cfg(feature = "inspect")]
+        #[cfg(lith_inspect)]
         let lease = Arc::new(RenderLease { _reservation: lease, owner: self.entries[idx].handle?.raw() });
         self.pending_uploads.insert(id);
         Some(Upload { id, image, lease })

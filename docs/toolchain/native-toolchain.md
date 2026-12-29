@@ -82,6 +82,8 @@ The archives also carry rows in a manifest section of their objects: the runtime
 
 or `--lib <path>` on the command line, which takes precedence. A custom archive replaces the shards as a whole; a project that uses several Rust packages builds one static library that re-exports them. It is how a project links its own Rust capabilities: build a static library with Cargo and pass it in. The path is relative to the `package.json` that declares it. An archive built against a different toolchain version is rejected.
 
+`lith dev --inspect` needs the archive built with the inspector compiled in, saved beside it as `<name>.inspect.a`: the same Cargo build with `--config 'target.<triple>.rustflags=["--cfg", "lith_inspect"]'` added. The cfg is for the whole build; it is not a Cargo feature. An archive built without it is refused for inspection with `incompatible inspect archive`, and one built with it is refused by every other command.
+
 ## Allocator and linking
 
 The program is linked from its unit objects, `lithalloc.o`, the selected shards and the system libraries, with `clang` and `lld`. `lithalloc.o` is the program allocator, compiled from `crates/lith-runtime/allocator/system.c`.

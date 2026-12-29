@@ -16,7 +16,7 @@ struct Observation {
 }
 
 impl LapisCompositor {
-    pub(crate) fn create_text_units(&mut self, units: Vec<u16>) -> f64 { #[cfg(feature = "inspect")] if true { return self.inspect_created_text(units); }
+    pub(crate) fn create_text_units(&mut self, units: Vec<u16>) -> f64 { #[cfg(lith_inspect)] if true { return self.inspect_created_text(units); }
         self.ui.create_text(units) as f64
     }
 
@@ -115,7 +115,7 @@ impl LapisCompositor {
         let k = kind as i32;
         if !(1..=crate::ui::tree::K_MARKER as i32).contains(&k) || k == 4 || f64::from(k) != kind {
             return Err(lith::Error::Type { expected: "", actual: format!("lapis: unknown element kind {kind}") });
-        } #[cfg(feature = "inspect")] if true { return Ok(self.inspect_created_element(k)); }
+        } #[cfg(lith_inspect)] if true { return Ok(self.inspect_created_element(k)); }
         Ok(self.ui.create_element(k) as f64)
     }
 
@@ -162,7 +162,7 @@ impl LapisCompositor {
         self.ui.inline_rects(self.ui.index(node)).into_iter().flatten().collect()
     }
     #[lith::fast]
-    pub fn layout(&mut self, root: f64, width: f64, height: f64) { #[cfg(feature = "inspect")] self.inspect.apply(&mut self.ui);
+    pub fn layout(&mut self, root: f64, width: f64, height: f64) { #[cfg(lith_inspect)] self.inspect.apply(&mut self.ui);
         if self.host.take_fonts_changed() { self.ui.fonts_changed(); }
         self.ui.layout(root as i64, width, height);
         self.finish_edit_layout();
@@ -189,7 +189,7 @@ impl LapisCompositor {
     #[lith::fast]
     #[lith::inlinable]
     pub fn set_style(&mut self, node: f64, style: f64) {
-        self.ui.set_style(node as i64, style as i32); #[cfg(feature = "inspect")] self.inspect_styled(node as i64);
+        self.ui.set_style(node as i64, style as i32); #[cfg(lith_inspect)] self.inspect_styled(node as i64);
     }
     #[lith::fast]
     pub fn set_style_flag(&mut self, node: f64, style: f64, on: bool) {
@@ -359,7 +359,7 @@ fn checked_handle(value: f64) -> Result<i64, String> {
 }
 
 /// Creation sites for the DOM domain's source table (inspect shard only).
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 impl LapisCompositor {
     fn inspect_created_text(&mut self, units: Vec<u16>) -> f64 {
         let h = self.ui.create_text(units);

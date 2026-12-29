@@ -12,7 +12,7 @@ use crate::http_common::{dial, err, inline_body, take_ready, AbortOnDrop};
 mod pool;
 pub use pool::Pool;
 use pool::{Connection, Lease, Origin};
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 pub mod inspect;
 
 use std::{collections::VecDeque, pin::Pin};
@@ -44,7 +44,7 @@ impl Default for Timeouts {
 
 /// One request. `headers` must not hold the framing headers (connection, transfer-encoding, content-length, upgrade).
 pub struct Request {
-    #[cfg(feature = "inspect")] pub trace: inspect::Slot,
+    #[cfg(lith_inspect)] pub trace: inspect::Slot,
     pub method: String,
     pub url: String,
     pub headers: hyper::HeaderMap,
@@ -52,11 +52,11 @@ pub struct Request {
 }
 impl Request {
     pub fn get(url: String, headers: hyper::HeaderMap) -> Self {
-        Self { method: "GET".into(), url, headers, body: None, #[cfg(feature = "inspect")] trace: inspect::Slot::default() }
+        Self { method: "GET".into(), url, headers, body: None, #[cfg(lith_inspect)] trace: inspect::Slot::default() }
     }
 }
 pub struct Response {
-    #[cfg(feature = "inspect")] head: inspect::Head,
+    #[cfg(lith_inspect)] head: inspect::Head,
     pub status: u16,
     pub headers: Vec<u8>,
     pub body: Body,
@@ -191,9 +191,9 @@ pub async fn fetch(req: Request) -> Result<Response, NetError> {
 
 impl Pool {
     pub async fn fetch(&self, req: Request) -> Result<Response, NetError> {
-        #[cfg(feature = "inspect")]
+        #[cfg(lith_inspect)]
         return inspect::fetch(self, req).await;
-        #[cfg(not(feature = "inspect"))]
+        #[cfg(not(lith_inspect))]
         exchange(self, req, Timeouts::default()).await
     }
 }
@@ -210,11 +210,11 @@ async fn exchange(pool: &Pool, req: Request, timeouts: Timeouts) -> Result<Respo
     }
     let headers = headers::encode(raw);
     let status = response.status().as_u16();
-    #[cfg(feature = "inspect")] let head = inspect::Head::new(&response);
+    #[cfg(lith_inspect)] let head = inspect::Head::new(&response);
     let mut incoming = response.into_body();
     if incoming.is_end_stream() {
         connection.complete();
-        return Ok(Response { #[cfg(feature = "inspect")] head, status, headers, body: Body::Empty });
+        return Ok(Response { #[cfg(lith_inspect)] head, status, headers, body: Body::Empty });
     }
     let mut early = VecDeque::new(); let mut total = 0;
     if incoming.size_hint().exact().is_some_and(|n| n <= INLINE as u64) {
@@ -223,12 +223,12 @@ async fn exchange(pool: &Pool, req: Request, timeouts: Timeouts) -> Result<Respo
         if complete {
             connection.complete();
             let all = inline_body(got);
-            return Ok(Response { #[cfg(feature = "inspect")] head, status, headers, body: Body::Bytes(all) });
+            return Ok(Response { #[cfg(lith_inspect)] head, status, headers, body: Body::Bytes(all) });
         }
         early = got.into();
     }
     let reader = BodyReader(Box::new(StreamState {
-        early, #[cfg(feature = "inspect")] trace: None,
+        early, #[cfg(lith_inspect)] trace: None,
         current: Bytes::new(),
         incoming: Some(incoming),
         connection: Some(connection),
@@ -239,7 +239,7 @@ async fn exchange(pool: &Pool, req: Request, timeouts: Timeouts) -> Result<Respo
         waiting: false,
         host,
     }));
-    Ok(Response { #[cfg(feature = "inspect")] head, status, headers, body: Body::Stream(reader) })
+    Ok(Response { #[cfg(lith_inspect)] head, status, headers, body: Body::Stream(reader) })
 }
 /// A response body being read: frames are taken from the connection only when the reader is polled.
 pub struct BodyReader(Box<StreamState>);
@@ -251,7 +251,7 @@ impl BodyReader {
     }
 }
 struct StreamState {
-    #[cfg(feature = "inspect")] trace: Option<inspect::Stream>,
+    #[cfg(lith_inspect)] trace: Option<inspect::Stream>,
     early: VecDeque<Bytes>,
     current: Bytes,
     incoming: Option<Incoming>,
@@ -269,7 +269,7 @@ impl StreamState {
         self.connection = None;
     }
     fn fail(&mut self, e: NetError) -> Poll<std::io::Result<()>> {
-        #[cfg(feature = "inspect")] if let Some(trace) = self.trace.take() { trace.capture.fail(&e.to_string()); }
+        #[cfg(lith_inspect)] if let Some(trace) = self.trace.take() { trace.capture.fail(&e.to_string()); }
         self.end();
         Poll::Ready(Err(e.into()))
     }
@@ -279,11 +279,11 @@ impl AsyncRead for BodyReader {
         let this = &mut *self.0;
         loop {
             if !this.current.is_empty() {
-                #[cfg(feature = "inspect")] if let Some(t) = &mut this.trace { std::task::ready!(t.ready(cx, this.current.len())); }
+                #[cfg(lith_inspect)] if let Some(t) = &mut this.trace { std::task::ready!(t.ready(cx, this.current.len())); }
                 let n = this.current.len().min(buf.remaining());
                 buf.put_slice(&this.current[..n]);
                 this.current.advance(n);
-                #[cfg(feature = "inspect")]
+                #[cfg(lith_inspect)]
                 if let Some(trace) = this.trace.as_mut().filter(|t| t.delay.is_some() && this.current.is_empty()) {
                     trace.delay = None;
                 }
@@ -311,7 +311,7 @@ impl AsyncRead for BodyReader {
             match polled {
                 Poll::Pending => unreachable!("handled above"),
                 Poll::Ready(None) => {
-                    #[cfg(feature = "inspect")]
+                    #[cfg(lith_inspect)]
                     if let Some(trace) = this.trace.take() { trace.capture.finish(); }
                     if let Some(lease) = this.connection.take() { lease.complete(); }
                     this.end();
@@ -330,7 +330,7 @@ impl AsyncRead for BodyReader {
                                 return this.fail(e);
                             }
                         }
-                        #[cfg(feature = "inspect")]
+                        #[cfg(lith_inspect)]
                         if let Some(trace) = &mut this.trace { trace.capture.data(&data); }
                         this.current = data;
                     }

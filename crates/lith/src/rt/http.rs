@@ -36,7 +36,7 @@ pub struct HttpResponseHead {
 #[lith::class]
 #[repr(C)]
 pub struct HttpTransfer {
-    #[cfg(feature = "inspect")] trace: http_client::inspect::Slot,
+    #[cfg(lith_inspect)] trace: http_client::inspect::Slot,
     request: Option<http_client::Request>,
     upload: Option<http_server::ResponseWriter>,
     reader: Arc<Mutex<Option<http_client::BodyReader>>>,
@@ -85,10 +85,10 @@ fn file_interval(offset: f64, length: f64) -> Result<(u64, u64)> {
 
 fn transfer(method: String, url: String, block: Vec<u8>, body: Option<http_server::Outgoing>, upload: Option<http_server::ResponseWriter>) -> Result<HttpTransfer> {
     let headers = headers::outbound(&block).map_err(SysError::from)?;
-    #[cfg(feature = "inspect")] let trace = http_client::inspect::Slot::default();
+    #[cfg(lith_inspect)] let trace = http_client::inspect::Slot::default();
     Ok(HttpTransfer {
-        request: Some(http_client::Request { method, url, headers, body, #[cfg(feature = "inspect")] trace: trace.clone() }),
-        #[cfg(feature = "inspect")] trace,
+        request: Some(http_client::Request { method, url, headers, body, #[cfg(lith_inspect)] trace: trace.clone() }),
+        #[cfg(lith_inspect)] trace,
         upload,
         reader: Arc::default(),
         cancel: http_server::CancellationToken::new(),
@@ -316,7 +316,7 @@ impl WebSocketHandle {
         Ok(self.socket.close(code as u16, reason).map_err(crate::SysError::from)?)
     }
 }
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 #[lith::methods]
 impl Http {
     pub fn inspect_start(scope: &mut Scope<'_>, next: Pinned<HttpTransfer>, previous: Pinned<HttpTransfer>, mode: String) -> Result<String> {
@@ -329,7 +329,7 @@ impl Http {
     }
 }
 
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 #[lith::methods]
 impl HttpTransfer {
     pub fn inspect_reject(&self) {

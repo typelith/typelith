@@ -274,9 +274,9 @@ fn frame(inst: &Instance, comp: &mut Comp, dt: f64, gap_us: f64, suppress_notify
     let window_visible = true;
     // A backend that presents by itself (Metal in a window) reads back only on frames that need the pixels.
     let readback = want_sum || capture.is_some() || dump.is_some();
-    #[cfg(feature = "inspect")]
+    #[cfg(lith_inspect)]
     let inspector = crate::a11y::ui().inspect.clone();
-    #[cfg(feature = "inspect")]
+    #[cfg(lith_inspect)]
     let readback = readback || inspector.capture_pending() || !window_visible && inspector.present_pending();
     comp.backend.set_readback(readback);
     if readback {
@@ -321,11 +321,11 @@ fn frame(inst: &Instance, comp: &mut Comp, dt: f64, gap_us: f64, suppress_notify
         // window layer presents as soon as the window becomes visible again.
         comp.dirty = true;
     }
-    #[cfg(feature = "inspect")]
+    #[cfg(lith_inspect)]
     if submitted && comp.applied_seq != 0 {
         inspector.presented(comp.applied_seq, comp.scale, readback, &mut comp.backend);
     }
-    let us = t0.elapsed().as_nanos() as f64 / 1000.0; #[cfg(feature = "inspect")] inspector.record.frame_time(us);
+    let us = t0.elapsed().as_nanos() as f64 / 1000.0; #[cfg(lith_inspect)] inspector.record.frame_time(us);
     let (w, h) = comp.backend.size();
     #[cfg(lapis_window)]
     if let Some(path) = dump.as_ref().filter(|_| submitted) {
@@ -659,7 +659,7 @@ fn start_side(side: transport::Side, headless: bool, fail_spawn: bool, display: 
                 if let Some(w) = weak.upgrade() { w.wake_vsync(); }
             });
             session.set_wake(Some(wake.clone()));
-            #[cfg(feature = "inspect")]
+            #[cfg(lith_inspect)]
             session.ui::<crate::a11y::SessionUi>().inspect.set_wake(Some(wake));
         }
         std::thread::Builder::new().name("lith-compositor".into()).spawn(move || {
@@ -813,7 +813,7 @@ mod display_tests {
         assert_eq!(parse(&[("LITH_UI_SCALE", " 1.5 ")]).unwrap().scale, Some(1.5));
     }
 }
-#[cfg(feature = "inspect")]
+#[cfg(lith_inspect)]
 pub(crate) mod inspect;
 
 #[cfg(all(test, target_os = "macos", feature = "gpu"))]

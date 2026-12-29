@@ -95,9 +95,9 @@ impl Extend<Command> for Encoder<'_> {
 }
 #[derive(Clone, Default)]
 pub struct Producer {
-    #[cfg(feature = "inspect")]
+    #[cfg(lith_inspect)]
     inspect: Option<std::sync::Arc<crate::inspect::Shared>>,
-    #[cfg(feature = "inspect")]
+    #[cfg(lith_inspect)]
     scene_seq: Option<u64>,
     platform_text: Option<super::platform_text::SharedText>,
     root: i64,
@@ -125,7 +125,7 @@ impl Producer {
         ui: &mut Ui,
         session: &crate::bindings::compositor::Session,
     ) -> std::result::Result<(), String> {
-        #[cfg(feature = "inspect")]
+        #[cfg(lith_inspect)]
         {
             let _scope = session.enter();
             self.inspect = Some(crate::a11y::ui().inspect.clone());
@@ -203,7 +203,7 @@ impl Producer {
     }
     pub fn commit_baseline(mut self, base: &mut Self, ui: &mut Ui) {
         self.acknowledge(ui);
-        #[cfg(feature = "inspect")]
+        #[cfg(lith_inspect)]
         if let (Some(shared), Some(seq)) = (&self.inspect, self.scene_seq.take()) {
             shared.commit_images(seq, &ui.images);
         }
@@ -242,7 +242,7 @@ impl Producer {
                 tx.plan(topology);
                 // One pending scene per producer. A nonempty segment consumes
                 // exactly one sequence on success, including after RingFull retries.
-                #[cfg(feature = "inspect")]
+                #[cfg(lith_inspect)]
                 if !tx.is_empty() {
                     next.scene_seq = transport.and_then(|t| t.sequence().checked_add(1));
                 }
