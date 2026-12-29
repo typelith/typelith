@@ -1,6 +1,6 @@
 //! Isolate startup. Embedded launchers supply the same validated
 //! endpoint and key as the process launcher, before starting any isolate.
-use crate::dev_transport::Endpoint;
+use crate::transport::Endpoint;
 use std::{io, sync::OnceLock};
 
 static SESSION: OnceLock<Endpoint> = OnceLock::new();

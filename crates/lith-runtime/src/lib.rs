@@ -87,10 +87,6 @@ mod allocation {
 
 
 
-// Development programs alone name the receiver's entry points: no other program links it, an App Store build included.
-#[cfg(any(unix, windows))]
-mod hot_receiver;
-
 #[cfg(feature = "inspect")]
 mod inspector;
 #[cfg(feature = "inspect")]

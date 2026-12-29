@@ -17,7 +17,7 @@ host-launcher = ["lith-runtime/host-launcher"]
 # Runtime: a user's root crate (staticlib) enables this one feature to get the runtime (lith-runtime;
 # the root crate also writes `#[global_allocator] static ALLOCATOR: lith::runtime::RuntimeAllocator = lith::runtime::RuntimeAllocator;` so the global allocator goes through
 # lithalloc_*, as chosen by --allocator), the native kernel of #[lith::export] / #[lith::class] (rt) and the embed entries (embed).
-runtime = ["rt", "embed", "dep:lith-runtime"]
+runtime = ["rt", "embed", "dep:lith-runtime", "dep:lith-hot"]
 # Native kernel without the runtime: for library crates that depend on lith (lapis, lith-db, lith-llvm…); the runtime is carried once, by the root crate's runtime.
 # It is not merged into runtime: lithalloc_* exists only in programs, so cargo test of a library crate carries no runtime,
 # and lith-runtime's own api tests use the kernel through a dev dependency on lith (merging would be a dependency cycle). A user's root crate enables only runtime (plus the #[global_allocator] line).
@@ -57,6 +57,7 @@ lith-intl-rt = { path = "../lith-intl-rt", optional = true }
 lith-bytes-rt = { path = "../lith-bytes-rt", default-features = false, optional = true }
 # The runtime itself (feature runtime): an ordinary std crate; the global allocator type over lithalloc_*, lith::runtime::RuntimeAllocator, is installed by the root crate (--allocator applies)
 lith-runtime = { path = "../lith-runtime", optional = true }
+lith-hot = { path = "../lith-hot", optional = true }
 
 [dev-dependencies]
 tempfile = { version = "=3.23.0", default-features = false }

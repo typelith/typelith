@@ -258,7 +258,7 @@ async function checkPlainRelease(t, fixture, expected, crypto = false) {
     const members = readFileSync(trace, "utf8");
     assert.deepEqual(hotSymbols(execFileSync("nm", ["-C", exe], { encoding: "utf8", maxBuffer: 64 << 20 })), []);
     assert.match(members, /core\.a\(/);
-    assert.doesNotMatch(members, /dev_transport|hot_receiver|lith_core_napi|LITH_NAPI_SYM_ANCHOR/);
+    assert.doesNotMatch(members, /lith_dev_transport|lith_hot|lith_core_napi|LITH_NAPI_SYM_ANCHOR/);
     if (!crypto) assert.doesNotMatch(members, /lith_crypto|ring_core/);
     assert.doesNotMatch(members, /lith::rt::http::|lith_io::http_client::|rustls::/);
     if (crypto) return;

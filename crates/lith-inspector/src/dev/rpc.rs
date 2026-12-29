@@ -2,7 +2,7 @@
 //! Materialize owned command leaves on the isolate thread, including bstr.
 use super::{ErrorCode, Event, Owner, Reply, Value as V, VERSION};
 use crate::{Fields, ToValue, Value};
-use lith_core::dev_transport::{Endpoint, Transport, MAX_BODY};
+use lith_dev_transport::transport::{Endpoint, Transport, MAX_BODY};
 use parking_lot::Mutex;
 use std::{
     io,
@@ -257,7 +257,7 @@ pub(crate) fn command(bytes: &[u8], thread: u32) -> io::Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lith_core::dev_transport::Side;
+    use lith_dev_transport::transport::Side;
     #[test]
     fn private_evaluation_and_context_are_separate_from_client_parameters() {
         let request = |id, method: &'static str| {

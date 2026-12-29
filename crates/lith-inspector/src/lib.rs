@@ -2,7 +2,7 @@
 //! The receiver has no access to isolate memory.
 #![forbid(unsafe_code)]
 
-pub use lith_core::inspect::configure;
+pub use lith_dev_transport::configure;
 use std::{
     io,
     sync::{
@@ -30,7 +30,7 @@ pub struct Connection {
 }
 
 pub fn attach(thread: u32, wake: impl Fn() + Send + 'static) -> io::Result<Option<Connection>> {
-    lith_core::inspect::with_endpoint(|endpoint| rpc::connect(endpoint, thread, wake))
+    lith_dev_transport::with_endpoint(|endpoint| rpc::connect(endpoint, thread, wake))
 }
 
 impl Connection {
@@ -89,7 +89,7 @@ impl Drop for Connection {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lith_core::dev_transport::{Endpoint, Side, Transport};
+    use lith_dev_transport::transport::{Endpoint, Side, Transport};
     use std::net::TcpListener;
 
     pub(super) fn setup() -> (TcpListener, Endpoint) {

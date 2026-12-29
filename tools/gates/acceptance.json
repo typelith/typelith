@@ -377,7 +377,7 @@
     "tier": "headless",
     "entry": "tools/test/inspect-init.test.mjs",
     "producer": "tools/inspector/inspect-launch.mjs",
-    "consumer": "crates/lith-core/src/dev_transport.rs",
+    "consumer": "crates/lith-dev-transport/src/transport.rs",
     "observable": "Device launches reject loopback and use the reachable endpoint without port forwarding.",
     "test": "tools/inspector/inspect-launch.test.mjs",
     "cases": 3,

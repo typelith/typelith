@@ -64,7 +64,7 @@ test("optimized plain and inspect gates agree with the driver on device and simu
   const inspector = "lith-runtime/src/inspector/mod.rs";
   const gates = {
     jit: gate(core, "pub mod jit_exec;"),
-    receiver: gate(rt, "mod hot_receiver;"),
+    receiver: gate("lith-hot/src/lib.rs", "mod receiver;"),
     hot: gate(api, '"name":"hot"'),
     inspect: gate(rt, '"name":"inspect"'),
     engine: gate(rt, "mod inspector;"),

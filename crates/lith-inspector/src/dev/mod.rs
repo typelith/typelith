@@ -2,7 +2,7 @@
 mod resources;
 pub(crate) mod rpc;
 pub use crate::ui::{locate, set_locator, source_line, Location, Locator};
-pub use lith_core::dev_cbor::Value;
+pub use lith_dev_transport::{cbor::Value, transport::MAX_BODY};
 pub use resources::*;
 use std::{borrow::Cow, cell::RefCell, sync::Arc};
 
@@ -149,7 +149,7 @@ pub fn sink() -> Option<Arc<dyn EventSink>> {
 
 pub const VERSION: u64 = 1;
 pub const CHUNK_SIZE: usize = 256 * 1024;
-const _: () = assert!(CHUNK_SIZE < lith_core::dev_transport::MAX_BODY);
+const _: () = assert!(CHUNK_SIZE < MAX_BODY);
 
 #[cfg(test)]
 mod tests;

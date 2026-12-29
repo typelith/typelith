@@ -159,7 +159,7 @@ export function packageSlots(metadata, platform, extensions = {}) {
       roots.set(name, slot);
     }
   }
-  own("core", ["lith-prebuild", "lith", "lith-db", "lith-abi", "lith-runtime", "lith-io", "lith-core", "lith-core-napi", "lith-bytes-rt", "lith-crypto", "lith-crypto-rt", "lith-dbus", "lith-swift"]);
+  own("core", ["lith-prebuild", "lith", "lith-db", "lith-abi", "lith-runtime", "lith-hot", "lith-dev-transport", "lith-io", "lith-core", "lith-core-napi", "lith-bytes-rt", "lith-crypto", "lith-crypto-rt", "lith-dbus", "lith-swift"]);
   own("intl", ["lith-intl", "lith-intl-rt"]);
   own("http23-h3", ["lith-http23"]);
   for (const key of ["sqlite", "postgres", "mysql"]) own(key, ["lith-db-" + key]);
