@@ -19,6 +19,7 @@ function tree(files) {
 
 const OK_ROOTS = {
   "crates/lith-inspector/src/lib.rs": "#![forbid(unsafe_code)]\n",
+  "crates/lith-dev-transport/src/lib.rs": "#![forbid(unsafe_code)]\n",
   "crates/lapis-edit/src/lib.rs": "#![forbid(unsafe_code)]\n",
   "crates/lith/src/lib.rs": "#![forbid(unsafe_code)]\n",
   "crates/lith-runtime/src/scheduler.rs": "#![forbid(unsafe_code)]\n",
