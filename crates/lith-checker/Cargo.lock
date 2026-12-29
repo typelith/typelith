@@ -1306,6 +1306,7 @@ dependencies = [
  "lith-core",
  "lith-crypto",
  "lith-crypto-rt",
+ "lith-hot",
  "lith-intl-rt",
  "lith-io",
  "lith-macros",
@@ -1393,6 +1394,25 @@ dependencies = [
  "lith-macros",
  "ring",
  "zeroize",
+]
+
+[[package]]
+name = "lith-dev-transport"
+version = "0.1.0"
+dependencies = [
+ "lith-crypto",
+ "ring",
+]
+
+[[package]]
+name = "lith-hot"
+version = "0.1.0"
+dependencies = [
+ "crossbeam-queue",
+ "lith-abi",
+ "lith-core",
+ "lith-dev-transport",
+ "lith-runtime",
 ]
 
 [[package]]
