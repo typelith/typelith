@@ -9,6 +9,7 @@ import { delimiter, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { stepAdmission } from "../gates/admission.mjs";
+import { SUITES } from "../gates/catalogue.mjs";
 import { canaries, canaryFile, cargoTests, discoverCargo, filterCargoGroup, nodePlan } from "../gates/test-files.mjs";
 
 const LITH_ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -19,8 +20,10 @@ function explain(args) {
   assert.equal(r.status, 0, `gates ${args.join(" ")} --explain failed:\n${r.stderr}`);
   const steps = [];
   for (const line of r.stdout.split("\n")) {
-    const m = /^\s+\d+\.\s+(RUN|SKIP)\s+(\S+)(?:\s+\((.*)\))?$/.exec(line);
-    if (m) steps.push({ mode: m[1], name: m[2], why: m[3] ?? "" });
+    // a step that runs names the suites of the catalogue it stands for, one that is left out says why
+    const m = /^\s+\d+\.\s+(?:(RUN)\s+(\S+)\s+\[([^\]]*)\]|(SKIP)\s+(\S+)(?:\s+\((.*)\))?)$/.exec(line);
+    if (m) steps.push(m[1] ? { mode: m[1], name: m[2], ids: m[3].split(" ").filter(Boolean), why: "" } : { mode: m[4], name: m[5], why: m[6] ?? "" });
+    else assert.doesNotMatch(line, /^\s+\d+\.\s+(RUN|SKIP)\b/, "a line of the plan in another form");
   }
   assert.ok(steps.length > 0, `no steps parsed from gates ${args.join(" ")} --explain:\n${r.stdout}`);
   return steps;
@@ -31,8 +34,8 @@ test("every step across all tiers, legacy --full flags, and lanes is uniquely na
   assert.deepEqual(plan["inspector-e2e"], [
     "packages/compiler/test/inspector-record-e2e.test.mjs",
     "tools/test/inspector-debugger.test.mjs",
-    "tools/test/inspector-session.test.mjs",
     "tools/test/inspector-network.test.mjs",
+    "tools/test/inspector-session.test.mjs",
   ]);
   const invocations = [
     ["--tier", "check"],
@@ -50,7 +53,9 @@ test("every step across all tiers, legacy --full flags, and lanes is uniquely na
   for (const args of invocations) {
     const steps = explain(args);
     const seen = new Set();
-    for (const { name } of steps) {
+    for (const { name, mode, ids } of steps) {
+      if (mode === "RUN" && name !== "node-tests") assert.deepEqual(ids, SUITES.filter(suite => suite.step === name).map(suite => suite.id), `suites of ${name}`);
+      if (mode === "RUN") assert.ok(ids.length > 0, `${name} stands for no suite in ${args.join(" ")}`);
       assert.ok(name && name !== "undefined", `empty/undefined step in ${args.join(" ")}`);
       assert.doesNotMatch(name, /^step-\d+$/, `anonymous step ${name} in ${args.join(" ")}`);
       assert.equal(seen.has(name), false, `duplicate step ${name} in ${args.join(" ")}`);

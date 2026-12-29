@@ -20,6 +20,8 @@ import { admitGateStep } from "./gates/admission.mjs";
 import { ensureArchives } from "./build/archive-check.mjs";
 import { prepareChecker } from "./build/checker-archive.mjs";
 import { archiveSources, CHECKER_CRATE, shardsProblem } from "./build/liblith-cas.mjs";
+import { parseShard, shardOf, timeWeights } from "./gates/shard.mjs";
+import { SUITES, suiteById, table } from "./gates/catalogue.mjs";
 import { execFile, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -312,6 +314,10 @@ const USAGE = `Usage:
   node tools/gates.mjs [--tier check|mr|daily|release|windows-e2e] [--lane all|core|lapis] [--changed <base>] [--step <name>] [--host-only] [--explain]
   node tools/gates.mjs [--full [--bootstrap]] [--changed <base>]
   node tools/gates.mjs --step node-tests --files <test file>...      only these, with the lease, the serial group and the report of the full step
+  --list            the catalogue: every suite, what it needs, where and when it runs
+  --step <name>     a step, or the id of a suite (--list)
+  --shard <i>/<n>   with --step node-tests, corpus-dev or such a suite: one of n parts, for n machines
+  --explain --json  the planned steps as one line of JSON, the last line of the output
   node tools/gates.mjs --ratchet-only [release-dir]`;
 
 const flags = process.argv.slice(2);
@@ -320,6 +326,11 @@ if (flags.length === 2 && flags.includes("--full") && flags.includes("--discover
   discover(root);
   // A piped stdout may still have the Cargo commands queued behind Node
   // assignments. Wait for those writes before terminating the scheduler.
+  await new Promise(resolve => process.stdout.write("", resolve));
+  process.exit(0);
+}
+if (flags.length === 1 && flags[0] === "--list") {
+  console.log(table());
   await new Promise(resolve => process.stdout.write("", resolve));
   process.exit(0);
 }
@@ -335,6 +346,8 @@ function parseCliFlags(argv) {
   let legacyBootstrap = false;
   let hostOnly = false;
   let explain = false;
+  let shard;
+  let json = false;
 
   for (let i = 0; i < argv.length; i++) {
     const f = argv[i];
@@ -342,6 +355,8 @@ function parseCliFlags(argv) {
     else if (f === "--bootstrap") legacyBootstrap = true;
     else if (f === "--host-only") hostOnly = true;
     else if (f === "--explain") explain = true;
+    else if (f === "--json") json = true;
+    else if (f === "--shard") { shard = parseShard(argv[++i]); if (!shard) return null; }
     else if (f === "--tier") { tier = argv[++i]; if (!tier) return null; }
     else if (f === "--lane") { lane = argv[++i]; }
     else if (f === "--step") { step = argv[++i]; if (!step || step.startsWith("-")) return null; }
@@ -368,7 +383,13 @@ function parseCliFlags(argv) {
     console.error(`gates: --tier ${tier} must run in full and cannot be used with --changed`);
     return null;
   }
-  return { tier, lane, changedBase: base, step, files, legacyFull, legacyBootstrap, hostOnly, explain };
+  if (json && !explain) return null;
+  // a suite's id stands for its step; a part of node-tests also says which files
+  const suite = suiteById(step);
+  if (suite) step = suite.step;
+  if (suite && suite.files && step === "node-tests" && files !== undefined) return null;
+  if (shard !== undefined && (files !== undefined || !["node-tests", "corpus-dev", "corpus-release"].includes(step))) return null;
+  return { tier, lane, changedBase: base, step, suite, files, legacyFull, legacyBootstrap, hostOnly, explain, shard, json };
 }
 
 const cli = ratchetOnly ? { tier: "check", lane: "all", changedBase: undefined, step: undefined, legacyFull: false, legacyBootstrap: false, hostOnly: false, explain: false } : parseCliFlags(flags);
@@ -377,7 +398,8 @@ if (!cli) {
   process.exit(2);
 }
 
-const { tier, lane, changedBase, step: onlyStep, files: namedFiles, hostOnly, explain } = cli;
+const { tier, lane, changedBase, step: onlyStep, suite: onlySuite, files: namedFiles, hostOnly, explain, shard, json } = cli;
+const inSuite = onlySuite?.step === "node-tests" ? file => onlySuite.files.test(file) : () => true;
 let onlyFiles;
 try { onlyFiles = namedFiles && selectedTests(root, namedFiles); } catch (e) {
   console.error(`gates --files: ${e.message}`);
@@ -420,7 +442,7 @@ const hostTriple = targetOfHost(process.platform, process.arch);
 
 function filterNodeFiles(relFiles) {
   if (onlyFiles) return relFiles.filter(rel => onlyFiles.has(rel));
-  return relFiles.filter(rel => nodeFileInScope(rel, lane, impact));
+  return relFiles.filter(rel => inSuite(rel) && nodeFileInScope(rel, lane, impact));
 }
 
 // Every file must report its own summary, and every skip needs a reason this host accounts for (tools/gates/test-results.mjs):
@@ -463,8 +485,13 @@ function nodeTests({ workers }) {
   if (!gen.ok) return { ...gen, why: `tools/gen.mjs --only rt,dts: ${gen.why}` };
 
   const plan = nodePlan(root);
-  const rest = filterNodeFiles(plan["node-tests"]);
-  const watch = filterNodeFiles(plan["node-watch"]), alone = filterNodeFiles(plan["node-serial"]);
+  let rest = filterNodeFiles(plan["node-tests"]);
+  let watch = filterNodeFiles(plan["node-watch"]), alone = filterNodeFiles(plan["node-serial"]);
+  if (shard) {
+    const times = JSON.parse(readFileSync(join(root, "tools/gates/test-times.json"), "utf8"));
+    const mine = new Set(shardOf([...rest, ...watch, ...alone], timeWeights(times), shard));
+    [rest, watch, alone] = [rest, watch, alone].map(group => group.filter(file => mine.has(file)));
+  }
   const files = [...rest, ...watch, ...alone];
   if (files.length === 0) return !onlyFiles && impact && !impact.fullFallback
     ? { name: "node-tests", ok: true, pathSkipped: true, why: "no affected Node test suite" }
@@ -556,13 +583,15 @@ function compareTyps() {
 }
 
 function corpusDev({ threads }) {
-  const args = ["--no-warnings", join(root, "tools/corpus-run.mjs"), "--check", "--listed", ...(tier === "mr" ? ["--bundled"] : []), "--jobs", String(threads)];
+  const args = ["--no-warnings", join(root, "tools/corpus-run.mjs"), "--check", "--listed", ...(tier === "mr" ? ["--bundled"] : []), ...corpusShard(), "--jobs", String(threads)];
   const r = run("corpus-dev", process.execPath, args, VERIFY_IR_ENV());
   return r.why === "exit code 2" ? { ...r, ok: false, notRun: true, why: "missing tools, see the output above" } : r;
 }
 
+const corpusShard = () => shard ? ["--shard", `${shard.index}/${shard.count}`] : [];
+
 function corpusRelease({ threads }) {
-  const r = run("corpus-release", process.execPath, ["--no-warnings", join(root, "tools/corpus-run.mjs"), "--release", "--check", "--listed", "--jobs", String(threads)], VERIFY_IR_ENV());
+  const r = run("corpus-release", process.execPath, ["--no-warnings", join(root, "tools/corpus-run.mjs"), "--release", "--check", "--listed", ...corpusShard(), "--jobs", String(threads)], VERIFY_IR_ENV());
   return r.why === "exit code 2" ? { ...r, ok: false, notRun: true, why: "missing tools, see the output above" } : r;
 }
 
@@ -710,139 +739,134 @@ function cargoStepsForTier() {
   return steps;
 }
 
+/** What runs each step; which steps there are, and when, says catalogue.mjs. */
+const STEPS = {
+  "formal-lean": formalLean,
+  "cargo-clippy": cargoClippy,
+  "liblith": () => run("liblith", "cargo", ["build", "--locked", "-p", "lith-prebuild", "--profile", "lith", "--target", hostTriple, "--config", "crates/lith-prebuild/liblith.toml"]),
+  "liblith-lapis": lapisArchive,
+  "lith-native": () => ensureShardsIfNeeded() ?? nativeLith("lith-native", "build"),
+  "internal-system": () => ensureShardsIfNeeded() ?? run("internal-system", process.execPath, [join(root, "tools/gen.mjs"), "--only", "internal-system", "--check"]),
+  "checker-module": checkerModule,
+  "compare-typs": compareTyps,
+  "std-corpus": () => run("std-corpus", process.execPath, [join(root, "tools/corpus/std-corpus.mjs")]),
+  ...Object.fromEntries(Object.keys(canaries).map(name => [name, () => nodeFiles(name, [canaryFile(name)], 1)])),
+  "guard-admission": () => missingLake("guard-admission") ?? run("guard-admission", "bash", ["formal/canaries/guard.sh"]),
+  "instruction-ratchet": instructionRatchet,
+  "lapis-ir-audit": () => run("lapis-ir-audit", process.execPath, ["--no-warnings", join(root, "tools/lapis/lapis-ir-audit.mjs"), "--escape", "--check", "--baseline", join(root, "tools/lapis/ir-audit-baseline.json")]),
+  "node-tests": nodeTests,
+  "cache-verify-canary": cacheVerifyCanary,
+  "corpus-dev": corpusDev,
+  "wpt-corpus-dev": wptCorpus("dev"),
+  "inspector-e2e": inspectorE2e,
+  "corpus-release": corpusRelease,
+  "wpt-corpus-release": wptCorpus("release"),
+  "bootstrap": () => nativeLith("bootstrap", "gate"),
+  "lapis-traces": () => run("lapis-traces", process.execPath, ["tests/lapis-probe/run-traces.mjs"]),
+  "linux-real": linuxReal,
+  "installed-lapis": () => nodeFiles("installed-lapis", nodePlan(root)["installed-lapis"], 1, {}, undefined, WHOLE),
+  // nodeFiles, not a bare `node --test`: a pattern that matches nothing and a test that skips are red there
+  "editor-random": () => nodeFiles("editor-random", ["packages/lapis-editor/test/engine.test.mjs"], 1,
+    { LAPIS_EDITOR_SEED: String(1 + Date.now() % 2147483646), LAPIS_EDITOR_ROUNDS: tier === "release" ? "2000" : "400" }, "edited at random"),
+  "embedded32": () => {
+    const r = run("embedded32", "bash", ["tests/embedded32/run.sh"]);
+    return r.status === 2 ? { ...r, notRun: true, why: "NOT-RUN, see the output above" } : r;
+  },
+  "fuzz-mir": ({ threads }) => run("fuzz-mir", process.execPath, ["--no-warnings", join(root, "tools/fuzz/fuzz-mir.mjs"), "--seeds", tier === "release" ? "10000" : "2000", "--jobs", String(threads)], VERIFY_IR_ENV()),
+  "gc-count-ratchet": () => run("gc-count-ratchet", process.execPath, ["--no-warnings", join(root, "tools/gates/gc-count-gate.mjs")]),
+  "stress-gc-sab": () => {
+    console.log('stress-gc-sab: node tools/stress/stress-gc-sab.mjs --seeds 0..3');
+    return run('stress-gc-sab', process.execPath, ['--no-warnings', join(root, 'tools/stress/stress-gc-sab.mjs'), '--seeds', '0..3']);
+  },
+  "warm-check": warmCheck,
+  "hot-soak": () => run("hot-soak", process.execPath, ["--no-warnings", join(root, "tools/stress/hot-soak.mjs"), tier === "release" ? "10000" : "1000"]),
+  // every value, container and way to use it after an alias has replaced it; the merge tier runs a part
+  "aliased-values": () => nodeFiles("aliased-values", ["packages/compiler/test/e2e-aliased-value.test.mjs"], 1, { ALIASED_FULL: "1" }, undefined, WHOLE),
+  // every form of every feature alone, in new orders each day; the log prints the seed that replays one
+  "fe-differential": () => nodeFiles("fe-differential", ["packages/compiler/test/fe-incremental-differential.test.mjs"], 1,
+    { LITH_DIFF_ORDERS: "8", LITH_DIFF_SEED: new Date().toISOString().slice(0, 10).replaceAll("-", "") }, undefined, WHOLE),
+  // The archive check does not know the inspected standard library, a copy of packages/std
+  "release-oci": () => inspectorArchive() ?? run("release-oci", process.execPath, ["tools/build/release-oci.mjs", "--check"]),
+  "windows-e2e": windowsE2e,
+};
+
+const MERGE_TIERS = ["pr"], DAILY_TIERS = ["pr", "daily", "own"];
+const tiersRun = { mr: MERGE_TIERS, daily: DAILY_TIERS, release: [...DAILY_TIERS, "release"] };
+// "own": on machines of ours, which run the daily tier; the Windows suite is part of every heavy tier there is on Windows
+const inTier = row => row.step === "windows-e2e" ? process.platform === "win32" : (tiersRun[tier] ?? []).includes(row.tier);
+
+/** A row's step as this run takes it: left out by the lane, by what changed, or to be run. */
+function gateOf(row, gate = STEPS[row.step]) {
+  if (!gate) throw new Error(`gates: nothing runs the step ${row.step} of ${row.id}`);
+  if (row.light) return named(row.step, gate);
+  const byChange = row.domain ? scoped(row.domain, row.step, gate) : gate;
+  return row.lane ? laneScoped(row.lane, row.step, byChange) : typeof byChange === "function" ? named(row.step, byChange) : byChange;
+}
+
+function irSpineGate(row) {
+  const wantCore = lane !== "lapis" && (!impact || impact.fullFallback || impact.domains.compiler.run || impact.affectedPackages.has("lapis-compiler"));
+  const wantLapisOnly = lane === "lapis" && (!impact || impact.fullFallback || impact.affectedPackages.has("lapis-compiler") || impact.affectedPackages.has("i18n"));
+  if (!wantCore && !wantLapisOnly) {
+    return { name: row.step, ok: true, pathSkipped: true, why: lane === "lapis" ? "lapis-compiler / i18n macros unchanged" : impact.domains.compiler.why };
+  }
+  return named(row.step, () => irSpine(wantLapisOnly ? "10-lapis-tsx" : undefined));
+}
+
 function heavyGatesForTier() {
   if (!hostTriple) return [named(tier, () => ({ name: tier, ok: false, why: `no triple for this host: ${process.platform}-${process.arch}` }))];
-
-  const steps = [
-    // ---- Proofs and Rust ----
-    laneScoped("core", "formal-lean", scoped("formal", "formal-lean", formalLean)),
-    scoped("cargo", "cargo-clippy", cargoClippy),
-
-    // ---- The compiler, which every step after this one starts ----
-    scoped("tests", "liblith", () => run("liblith", "cargo", ["build", "--locked", "-p", "lith-prebuild", "--profile", "lith", "--target", hostTriple, "--config", "crates/lith-prebuild/liblith.toml"])),
-    laneScoped("lapis", "liblith-lapis", scoped("lapis", "liblith-lapis", lapisArchive)),
-    laneScoped("core", "lith-native", scoped("compiler", "lith-native", () => ensureShardsIfNeeded() ?? nativeLith("lith-native", "build"))),
-    laneScoped("core", "internal-system", scoped("compiler", "internal-system", () => ensureShardsIfNeeded() ?? run("internal-system", process.execPath, [join(root, "tools/gen.mjs"), "--only", "internal-system", "--check"]))),
-    laneScoped("core", "checker-module", scoped("compiler", "checker-module", checkerModule)),
-
-    // ---- What is compiled with it ----
-    laneScoped("core", "compare-typs", scoped("formal", "compare-typs", compareTyps)),
-    (() => {
-      const wantCore = lane !== "lapis" && (!impact || impact.fullFallback || impact.domains.compiler.run || impact.affectedPackages.has("lapis-compiler"));
-      const wantLapisOnly = lane === "lapis" && (!impact || impact.fullFallback || impact.affectedPackages.has("lapis-compiler") || impact.affectedPackages.has("i18n"));
-      if (!wantCore && !wantLapisOnly) {
-        return { name: "ir-spine", ok: true, pathSkipped: true, why: lane === "lapis" ? "lapis-compiler / i18n macros unchanged" : impact.domains.compiler.why };
-      }
-      return named("ir-spine", () => irSpine(wantLapisOnly ? "10-lapis-tsx" : undefined));
-    })(),
-    laneScoped("core", "std-corpus", scoped("compiler", "std-corpus", () => run("std-corpus", process.execPath, [join(root, "tools/corpus/std-corpus.mjs")]))),
-    ...Object.keys(canaries).map((name) =>
-      laneScoped("core", name, scoped("compiler", name, () => nodeFiles(name, [canaryFile(name)], 1)))
-    ),
-    ...cargoStepsForTier(),
-    laneScoped("core", "guard-admission", scoped("formal", "guard-admission", () =>
-      missingLake("guard-admission") ?? run("guard-admission", "bash", ["formal/canaries/guard.sh"]))),
-    laneScoped("core", "instruction-ratchet", scoped("compiler", "instruction-ratchet", instructionRatchet)),
-
-    // ---- Lapis Audits ----
-    laneScoped("lapis", "lapis-ir-audit", scoped("lapis", "lapis-ir-audit", () => run("lapis-ir-audit", process.execPath, ["--no-warnings", join(root, "tools/lapis/lapis-ir-audit.mjs"), "--escape", "--check", "--baseline", join(root, "tools/lapis/ir-audit-baseline.json")]))),
-
-    // ---- Node Unit Suites ----
-    scoped("tests", "node-tests", nodeTests),
-
-    // ---- Domain Behavioral & Product E2E ----
-    laneScoped("core", "cache-verify-canary", scoped("cache-verify", "cache-verify-canary", cacheVerifyCanary)),
-    laneScoped("core", "corpus-dev", scoped("compiler", "corpus-dev", corpusDev)),
-    laneScoped("core", "wpt-corpus-dev", scoped("std-wpt", "wpt-corpus-dev", wptCorpus("dev"))),
-    laneScoped("core", "inspector-e2e", scoped("inspect", "inspector-e2e", inspectorE2e)),
-  ];
-
-  // ---- Tier 2: Daily (Full Release Corpus, 3-Stage Bootstrap, Fuzz, Stress & Soak) ----
-  if (tier === "daily" || tier === "release") {
-    steps.push(
-      laneScoped("core", "corpus-release", corpusRelease),
-      laneScoped("core", "wpt-corpus-release", wptCorpus("release")),
-      laneScoped("core", "bootstrap", () => nativeLith("bootstrap", "gate")),
-      laneScoped("lapis", "lapis-traces", () => run("lapis-traces", process.execPath, ["tests/lapis-probe/run-traces.mjs"])),
-      named("linux-real", linuxReal),
-      laneScoped("lapis", "installed-lapis", () => nodeFiles("installed-lapis", ["packages/compiler/test/e2e-installed-lapis.test.mjs"], 1, {}, undefined, WHOLE)),
-      // nodeFiles, not a bare `node --test`: a pattern that matches nothing and a test that skips are red there
-      laneScoped("lapis", "editor-random", () => nodeFiles("editor-random", ["packages/lapis-editor/test/engine.test.mjs"], 1,
-        { LAPIS_EDITOR_SEED: String(1 + Date.now() % 2147483646), LAPIS_EDITOR_ROUNDS: tier === "release" ? "2000" : "400" }, "edited at random")),
-      laneScoped("core", "embedded32", () => {
-        const r = run("embedded32", "bash", ["tests/embedded32/run.sh"]);
-        return r.status === 2 ? { ...r, notRun: true, why: "NOT-RUN, see the output above" } : r;
-      }),
-      laneScoped("core", "fuzz-mir", ({ threads }) => run("fuzz-mir", process.execPath, ["--no-warnings", join(root, "tools/fuzz/fuzz-mir.mjs"), "--seeds", tier === "release" ? "10000" : "2000", "--jobs", String(threads)], VERIFY_IR_ENV())),
-      laneScoped("core", "gc-count-ratchet", () => run("gc-count-ratchet", process.execPath, ["--no-warnings", join(root, "tools/gates/gc-count-gate.mjs")])),
-      laneScoped('core', 'stress-gc-sab', () => {
-        console.log('stress-gc-sab: node tools/stress/stress-gc-sab.mjs --seeds 0..3');
-        return run('stress-gc-sab', process.execPath, ['--no-warnings', join(root, 'tools/stress/stress-gc-sab.mjs'), '--seeds', '0..3']);
-      }),
-      laneScoped("core", "warm-check", warmCheck),
-      laneScoped("core", "hot-soak", () => run("hot-soak", process.execPath, ["--no-warnings", join(root, "tools/stress/hot-soak.mjs"), tier === "release" ? "10000" : "1000"])),
-      // every value, container and way to use it after an alias has replaced it; the merge tier runs a part
-      laneScoped("core", "aliased-values", () => nodeFiles("aliased-values", ["packages/compiler/test/e2e-aliased-value.test.mjs"], 1, { ALIASED_FULL: "1" }, undefined, WHOLE)),
-      // every form of every feature alone, in new orders each day; the log prints the seed that replays one
-      laneScoped("core", "fe-differential", () => nodeFiles("fe-differential", ["packages/compiler/test/fe-incremental-differential.test.mjs"], 1,
-        { LITH_DIFF_ORDERS: "8", LITH_DIFF_SEED: new Date().toISOString().slice(0, 10).replaceAll("-", "") }, undefined, WHOLE)),
-    );
-  } else {
-    steps.push({ name: "bootstrap", ok: true, tierSkipped: true, why: "needs --tier daily|release (or --full --bootstrap)" });
+  const cargo = new Map(cargoStepsForTier().map(step => [step.gateName || step.name, step]));
+  const unlisted = [...cargo.keys()].filter(name => !SUITES.some(row => row.cargo && row.step === name));
+  if (unlisted.length) throw new Error(`gates: cargo steps without a row in catalogue.mjs: ${unlisted.join(", ")}`);
+  const steps = [], seen = new Set();
+  for (const row of SUITES) {
+    if (row.light || seen.has(row.step)) continue;
+    seen.add(row.step);
+    // the merge tier says that the bootstrap is left out
+    if (row.step === "bootstrap" && tier === "mr") steps.push({ name: row.step, ok: true, tierSkipped: true, why: "needs --tier daily|release (or --full --bootstrap)" });
+    else if (row.cargo) { if (cargo.has(row.step)) steps.push(cargo.get(row.step)); }
+    else if (inTier(row)) steps.push(row.step === "ir-spine" ? irSpineGate(row) : gateOf(row));
   }
-
-  // ---- Tier 3: Pre-Release ----
-  if (tier === "release") {
-    steps.push(
-      // The archive check does not know the inspected standard library, a copy of packages/std
-      laneScoped("core", "release-oci", () => inspectorArchive() ?? run("release-oci", process.execPath, ["tools/build/release-oci.mjs", "--check"])),
-    );
-  }
-
-  if (process.platform === "win32") {
-    steps.push(laneScoped("core", "windows-e2e", scoped("tests", "windows-e2e", windowsE2e)));
-  }
-
   return steps;
 }
 
 let cleanupIssues;
-const lightGates = [
-  ...cleanupNames.map(name => named(name, () => {
+const LIGHT = {
+  ...Object.fromEntries(cleanupNames.map(name => [name, () => {
     const problems = (cleanupIssues ??= checkCleanup(root))[name];
     for (const problem of problems) console.error(name + ": " + problem);
     return { name, ok: problems.length === 0, why: problems.length + " problems" };
-  })),
-  named("macro-keys", () => run("macro-keys", process.execPath, ["tools/lapis/gen-macro-keys.mjs", "--check"])),
-  named("formal-stamp", () => run("formal-stamp", process.execPath, ["formal/stamp.mjs", "--check"])),
-  // (sys1): every tracked test file belongs to exactly one group and the acceptance records match (test-files.mjs).
-  named("test-discovery", () => testDiscovery(root)),
-  named("workspace-links", workspaceLinks),
-  named("oxlint", oxlintGate),
-  named("tsc", tsc),
-  named("docs", docs),
-  named("std-bindings", () => run("std-bindings", process.execPath, [join(root, "tools/codegen/std-bindings.mjs")])),
-  named("sab-generated", () => run("sab-generated", process.execPath, [join(root, "tools/gen.mjs"), "--only", "sab", "--check"])),
-  named("checker-generated", () => run("checker-generated", process.execPath, [join(root, "tools/gen.mjs"), "--only", "checker", "--check"])),
-  named("unsafe-boundary", () => run("unsafe-boundary", process.execPath, [join(root, "tools/gates/unsafe-boundary.mjs")])),
-  named("file-size", () => run("file-size", process.execPath, [join(root, "tools/gates/file-size.mjs")])),
-  named("rt-entries", () => run("rt-entries", process.execPath, [join(root, "tools/gates/rt-entries.mjs")])),
-  named("no-core-json", noCoreJson),
-  named("no-compiler-ffi-imports", noCompilerFfiImports),
-  named("boundaries", boundaries),
-  named("dbus-descriptions", dbusDescriptions),
-  named("lapis-ratchet", lapisRatchet),
-  named("object-isolate", objectIsolate),
-  named("passlist-history", passlistHistory),
-  named("corpus-reference", () => reference(isHeavyTier)),
-  named("no-decl-path-parsing", noDeclPathParsing),
-  named("emit-abi-literals", emitAbiLiterals),
-  named("type-entry-parity", typeEntryParity),
-  named("formal-owned", formalOwned),
-  named("privileged-surface", privilegedSurface),
-  named("std-top-level-let", stdLetRatchet),
-  named("repo-boundary", crossRoot),
-];
+  }])),
+  "macro-keys": () => run("macro-keys", process.execPath, ["tools/lapis/gen-macro-keys.mjs", "--check"]),
+  "formal-stamp": () => run("formal-stamp", process.execPath, ["formal/stamp.mjs", "--check"]),
+  // (sys1): every tracked test file belongs to exactly one suite and the acceptance records match (test-files.mjs).
+  "test-discovery": () => testDiscovery(root),
+  "workspace-links": workspaceLinks,
+  "oxlint": oxlintGate,
+  "tsc": tsc,
+  "docs": docs,
+  "std-bindings": () => run("std-bindings", process.execPath, [join(root, "tools/codegen/std-bindings.mjs")]),
+  "sab-generated": () => run("sab-generated", process.execPath, [join(root, "tools/gen.mjs"), "--only", "sab", "--check"]),
+  "checker-generated": () => run("checker-generated", process.execPath, [join(root, "tools/gen.mjs"), "--only", "checker", "--check"]),
+  "unsafe-boundary": () => run("unsafe-boundary", process.execPath, [join(root, "tools/gates/unsafe-boundary.mjs")]),
+  "file-size": () => run("file-size", process.execPath, [join(root, "tools/gates/file-size.mjs")]),
+  "rt-entries": () => run("rt-entries", process.execPath, [join(root, "tools/gates/rt-entries.mjs")]),
+  "no-core-json": noCoreJson,
+  "no-compiler-ffi-imports": noCompilerFfiImports,
+  "boundaries": boundaries,
+  "dbus-descriptions": dbusDescriptions,
+  "lapis-ratchet": lapisRatchet,
+  "object-isolate": objectIsolate,
+  "passlist-history": passlistHistory,
+  "corpus-reference": () => reference(isHeavyTier),
+  "no-decl-path-parsing": noDeclPathParsing,
+  "emit-abi-literals": emitAbiLiterals,
+  "type-entry-parity": typeEntryParity,
+  "formal-owned": formalOwned,
+  "privileged-surface": privilegedSurface,
+  "std-top-level-let": stdLetRatchet,
+  "repo-boundary": crossRoot,
+};
+const lightGates = SUITES.filter(row => row.light).map(row => gateOf(row, LIGHT[row.step]));
 
 const allGates = ratchetOnly ? [named("instruction-ratchet", instructionRatchet)] : tier === "windows-e2e" ? [named("windows-e2e", windowsE2e)] : [
   ...lightGates,
@@ -866,6 +890,23 @@ if (onlyStep !== undefined) {
 }
 const gates = selectedEntries.map(({ gate }) => gate);
 
+/** The suites a step stands for: their ids, for those of node-tests the ones that have a file in scope. */
+function idsOf(step) {
+  const rows = SUITES.filter(row => row.step === step);
+  if (step !== "node-tests") return rows.map(row => row.id);
+  const plan = nodePlan(root), files = filterNodeFiles([...plan["node-tests"], ...plan["node-watch"], ...plan["node-serial"]]);
+  return rows.filter(row => files.some(file => row.files.test(file))).map(row => row.id);
+}
+
+if (explain && json) {
+  console.log(JSON.stringify({ tier, steps: gates.map((g, idx) => {
+    const name = typeof g === "object" ? g.name : stepNameOf(g, idx);
+    return typeof g === "object" ? { name, ids: idsOf(name), run: false, why: g.why }
+      : { name, ids: idsOf(name), run: true, shards: Math.max(1, ...SUITES.filter(row => row.step === name).map(row => row.shards)) };
+  }) }));
+  process.exit(0);
+}
+
 if (explain) {
   console.log(`\n[gates --explain] tier=${tier} lane=${lane} changed=${changedBase ?? "(no pruning / full)"}${onlyStep ? ` step=${onlyStep}` : ""} hostOnly=${hostOnly}`);
   if (impact) {
@@ -886,7 +927,7 @@ if (explain) {
     if (typeof g === "object") {
       console.log(`    ${String(idx + 1).padStart(2)}. SKIP  ${g.name} (${g.why})`);
     } else {
-      console.log(`    ${String(idx + 1).padStart(2)}. RUN   ${stepNameOf(g, idx)}`);
+      console.log(`    ${String(idx + 1).padStart(2)}. RUN   ${stepNameOf(g, idx)}  [${idsOf(stepNameOf(g, idx)).join(" ")}]`);
     }
   });
   process.exit(0);
