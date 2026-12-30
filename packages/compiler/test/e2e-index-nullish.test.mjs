@@ -9,7 +9,7 @@ import { runLith } from "./support/lith.mjs";
 const root = resolve(import.meta.dirname, "../../..");
 const fixture = join(root, "tests/trace/own/index-nullish");
 
-async function run(source, mode) {
+async function run(source, mode, status = 0) {
   using dir = mkdtempDisposableSync(join(root, "index-nullish-"));
   const project = join(dir.path, "tsconfig.json");
   writeFileSync(join(dir.path, "package.json"), JSON.stringify({ name: "indexed", type: "module" }));
@@ -22,8 +22,8 @@ async function run(source, mode) {
   const build = await runLith(["build", mode, "--project", project, "-o", exe, "--jobs", "4"]);
   assert.equal(build.code, 0, build.output);
   const result = spawnSync(exe, { encoding: "utf8" });
-  assert.equal(result.status, 0, result.stderr);
-  return result.stdout;
+  assert.equal(result.status, status, result.stderr);
+  return status === 0 ? result.stdout : result.stderr;
 }
 
 // The dev half is the corpus case own/index-nullish (tests/pass-dev.txt), which mr runs; release corpus runs are daily.
@@ -31,7 +31,7 @@ test("--release tests indexed reads before unboxing", async () => {
   assert.equal(await run(readFileSync(fixture + ".ts", "utf8"), "--release"), readFileSync(fixture + ".expected", "utf8"));
 });
 
-test("only dev adds the throwing DefKey and source line to a caught TypeError", async () => {
+test("the message of a caught TypeError has no place, and dev names function and line in the stack of an uncaught one", async () => {
   const source = `function broken(values: number[]): number {
   const index = 0;
   return values[index]! + 1;
@@ -44,6 +44,8 @@ catch (e) { if (e instanceof TypeError) console.log(String(e)); }
 `;
   const missing = "expected a number, got undefined";
   const mismatch = "TypeError: value does not match its declared type";
-  assert.equal(await run(source, "--dev"), `${missing} @indexed:main.ts#broken:3\n${mismatch} @indexed:main.ts#读取:7\n`);
-  assert.equal(await run(source, "--release"), `${missing}\n${mismatch}\n`);
+  for (const mode of ["--dev", "--release"]) assert.equal(await run(source, mode), `${missing}\n${mismatch}\n`, mode);
+  const functions = source.split("\n").filter(line => !/^(try|catch)/.test(line)).join("\n");
+  assert.match(await run(`${functions}console.log(broken([]));\n`, "--dev", 1), /^Uncaught TypeError: expected a number, got undefined\n(?: +at .*\n)*? +at broken \(main\.ts:3:\d+\)$/m);
+  assert.match(await run(`${functions}console.log(读取(1));\n`, "--dev", 1), /^Uncaught TypeError: value does not match its declared type\n(?: +at .*\n)*? +at 读取 \(main\.ts:5:\d+\)$/m);
 });
