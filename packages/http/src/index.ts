@@ -1,4 +1,5 @@
-// @typelith/http23: HTTP/2 over byte streams (Unix sockets, a child's stdio, any native handle) and HTTP/3 over datagrams,
+// @typelith/http: the client and server for HTTP/2 and HTTP/3. The built-in lith:http is an HTTP/1.1 server, fetch an HTTP/1.1 client.
+// HTTP/2 runs over byte streams (Unix sockets, a child's stdio, any native handle) and HTTP/3 over datagrams,
 // with fetch's Request and Response on both sides (types.ts has the contract).
 import type { ConnectOptions, Connection, Handler, Listener, ServeOptions, Server, HttpTransport } from "./types.js";
 

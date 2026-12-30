@@ -1,4 +1,4 @@
-// The contract of @typelith/http23. One handler and one client interface for every carrier: a handler cannot tell h2 from
+// The contract of @typelith/http. One handler and one client interface for every carrier: a handler cannot tell h2 from
 // h3 except through `Peer`. The linker includes HTTP/3 only when the program reaches a QUIC dial or listen call.
 // Byte streams (including local sockets, pipes and stdio) and generateIdentity() need no QUIC endpoint.
 // HTTP/2 uses the byte stream as supplied. For TLS over TCP, the stream provider handles TLS.

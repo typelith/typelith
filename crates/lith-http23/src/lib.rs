@@ -1,5 +1,5 @@
 //! `lith:native:http23`: HTTP/2 over any byte stream and HTTP/3 over any datagram socket, client and server, on the
-//! runtime's tokio. TS: packages/http23.
+//! runtime's tokio. TS: packages/http.
 #![forbid(unsafe_code)]
 
 pub use lith_http23_base::{carrier, handoff};

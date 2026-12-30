@@ -1,5 +1,5 @@
 //! What HTTP runs over. Other crates implement a byte stream or datagram socket and hand
-//! an endpoint to `@typelith/http23` with [`crate::handoff`]; bytes and packets then never pass through TS.
+//! an endpoint to `@typelith/http` with [`crate::handoff`]; bytes and packets then never pass through TS.
 use std::{io, net::SocketAddr, task::{Context, Poll}};
 use tokio::io::{AsyncRead, AsyncWrite};
 

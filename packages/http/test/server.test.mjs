@@ -7,7 +7,7 @@ import { registerHooks } from "node:module";
 registerHooks({
   resolve(name, context, next) {
     if (name.startsWith("lith:")) return { url: "data:text/javascript,", shortCircuit: true };
-    return next(context.parentURL?.includes("/http23/src/") ? name.replace(/\.js$/, ".ts") : name, context);
+    return next(context.parentURL?.includes("/http/src/") ? name.replace(/\.js$/, ".ts") : name, context);
   },
 });
 const { NativeServer } = await import("../src/server.ts");

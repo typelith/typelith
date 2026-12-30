@@ -108,10 +108,10 @@ test("an Android application holds INTERNET exactly when the program reaches a n
   assert.deepEqual(await permissions('import { connectTcp } from "lith:net"; await connectTcp({ host: "a.example", port: 1 });'), internet);
 });
 
-test("an Android application holds INTERNET exactly when it reaches the QUIC half of @typelith/http23", async t => {
+test("an Android application holds INTERNET exactly when it reaches the QUIC half of @typelith/http", async t => {
   const { build, path, write } = fixture(t);
   mkdirSync(path("node_modules/@typelith"), { recursive: true });
-  symlinkSync(join(import.meta.dirname, "../../http23"), path("node_modules/@typelith/http23"), "dir");
+  symlinkSync(join(import.meta.dirname, "../../http"), path("node_modules/@typelith/http"), "dir");
   // The front end needs the declarations of lith:native:http23 only: the rows of the archive built for this machine
   const rows = scanArchiveManifest(readFileSync(factoryArchive()), "liblith.a").rows
     .filter(row => !["feature", "inline", "link"].includes(row.k))
@@ -123,11 +123,11 @@ test("an Android application holds INTERNET exactly when it reaches the QUIC hal
     return readFileSync(path("out/AndroidManifest.xml"), "utf8").match(/(?<=<uses-permission android:name=")[^"]+/g) ?? [];
   };
   const internet = ["android.permission.INTERNET"];
-  assert.deepEqual(await permissions('import { connect, local } from "@typelith/http23"; const c = await connect(local("/x")); console.log((await c.fetch("/")).status);'), []);
-  assert.deepEqual(await permissions('import { generateIdentity, listenLocal, serve } from "@typelith/http23"; console.log(generateIdentity().fingerprint); serve(await listenLocal("/x"), () => new Response("x"));'), []);
-  assert.deepEqual(await permissions('import type { QuicTarget } from "@typelith/http23"; const target: QuicTarget | null = null; console.log(target);'), []);
-  assert.deepEqual(await permissions('import { connect, quic } from "@typelith/http23"; const c = await connect(quic({ host: "a.example", port: 1, fingerprint: "x" })); console.log((await c.fetch("/")).status);'), internet);
-  assert.deepEqual(await permissions('import { generateIdentity, listenQuic, serve } from "@typelith/http23"; serve(await listenQuic({ identity: generateIdentity(), clients: "any" }), () => new Response("x"));'), internet);
+  assert.deepEqual(await permissions('import { connect, local } from "@typelith/http"; const c = await connect(local("/x")); console.log((await c.fetch("/")).status);'), []);
+  assert.deepEqual(await permissions('import { generateIdentity, listenLocal, serve } from "@typelith/http"; console.log(generateIdentity().fingerprint); serve(await listenLocal("/x"), () => new Response("x"));'), []);
+  assert.deepEqual(await permissions('import type { QuicTarget } from "@typelith/http"; const target: QuicTarget | null = null; console.log(target);'), []);
+  assert.deepEqual(await permissions('import { connect, quic } from "@typelith/http"; const c = await connect(quic({ host: "a.example", port: 1, fingerprint: "x" })); console.log((await c.fetch("/")).status);'), internet);
+  assert.deepEqual(await permissions('import { generateIdentity, listenQuic, serve } from "@typelith/http"; serve(await listenQuic({ identity: generateIdentity(), clients: "any" }), () => new Response("x"));'), internet);
 });
 
 test("PostgreSQL and MySQL need INTERNET on Android, SQLite does not", () => {

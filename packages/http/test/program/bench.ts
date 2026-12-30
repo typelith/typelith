@@ -1,6 +1,6 @@
 // Loopback figures between two processes: `bench-server <path>` serves a Unix socket and QUIC, `bench-client <path> <port>`
 // measures both. Run by test/bench.mjs.
-import { connect, generateIdentity, listenLocal, listenQuic, local, quic, serve, stdio, streams, type Connection, type HttpTransport } from "@typelith/http23";
+import { connect, generateIdentity, listenLocal, listenQuic, local, quic, serve, stdio, streams, type Connection, type HttpTransport } from "@typelith/http";
 import * as process from "lith:process";
 import { equal, sleep } from "../conformance.js";
 

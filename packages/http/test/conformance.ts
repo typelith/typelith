@@ -1,6 +1,6 @@
 // What a handler and a client may rely on, on every carrier: the same handler and the same checks run over a Unix socket,
 // stdio and QUIC (test/program/main.ts).
-import type { Connection, Peer } from "@typelith/http23";
+import type { Connection, Peer } from "@typelith/http";
 import { hrtime } from "lith:process";
 
 export function equal(actual: unknown, expected: unknown, what: string): void {

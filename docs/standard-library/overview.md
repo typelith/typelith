@@ -66,7 +66,9 @@ The declarations in `packages/std/src/lith/` are the reference for signatures.
 
 `JSON.parse<T>` and the codecs of `lith:serde` are specialized at compile time: the compiler generates a reader or writer for the concrete type and options. There is no run-time reflection behind them.
 
-Databases are in a separate package; see [databases](db.md). HTTP/2 and HTTP/3 are in `@typelith/http23`.
+Databases are in a separate package; see [databases](db.md).
+
+`@typelith/http` is the client and server for HTTP/2 and HTTP/3; the built-in `lith:http` is an HTTP/1.1 server, and `fetch` is an HTTP/1.1 client.
 
 ## Node APIs
 

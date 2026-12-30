@@ -1,4 +1,4 @@
-import { connect, listenLocal, local as dial, serve, stdio, streams, type Connection } from "@typelith/http23";
+import { connect, listenLocal, local as dial, serve, stdio, streams, type Connection } from "@typelith/http";
 import { open as open_, type FileHandle } from "lith:fs";
 import * as process from "lith:process";
 import { check, codeOf, conformance, equal, handler, sleep, until, within } from "../conformance.js";

@@ -60,7 +60,7 @@ impl Patience {
             });
             tx
         });
-        let _ = LINES.try_send(format!("http23: {} {what}", self.address));
+        let _ = LINES.try_send(format!("@typelith/http: {} {what}", self.address));
     }
 }
 

@@ -1,4 +1,4 @@
-// h2spec (RFC 7540/7541 server conformance) against @typelith/http23 over TCP. Run h2spec-prepare.sh first.
+// h2spec (RFC 7540/7541 server conformance) against @typelith/http over TCP. Run h2spec-prepare.sh first.
 //   node tools/ext-source/h2spec.mjs [--mode dev,release] [--sabotage]
 // Both programs run in a namespace of their own: loopback only, an empty /home, an empty environment.
 // --sabotage: the server closes every connection. The run has to complete with every case counted and turn red; the
@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { program } from "../../packages/http23/test/build.mjs";
+import { program } from "../../packages/http/test/build.mjs";
 import { fetchSource, root } from "./fetch.mjs";
 
 const { values: args } = parseArgs({ options: { mode: { type: "string" }, sabotage: { type: "boolean" } } });

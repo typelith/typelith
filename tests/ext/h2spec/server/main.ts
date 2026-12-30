@@ -1,5 +1,5 @@
 // The server h2spec talks to: h2c with prior knowledge. `main drop` closes every connection instead (the control run).
-import { serve, streams } from "@typelith/http23";
+import { serve, streams } from "@typelith/http";
 import { listenTcp } from "lith:net";
 import * as process from "lith:process";
 

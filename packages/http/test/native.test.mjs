@@ -57,7 +57,7 @@ for (const mode of ["dev", "release"]) {
     finally { child.kill("SIGTERM"); }
     assert.deepEqual([await closed, out], [0, "ready\nstopped\n"], err);
     // once for the whole shortage, once for its end
-    assert.match(err, /^http23: \S+ cannot accept: [^\n]*os error 24[^\n]*\nhttp23: \S+ accepts again\n$/);
+    assert.match(err, /^@typelith\/http: \S+ cannot accept: [^\n]*os error 24[^\n]*\n@typelith\/http: \S+ accepts again\n$/);
     assert.ok(err.includes(at));
   });
   test(`100 connections at a time (${mode})`, async () => {

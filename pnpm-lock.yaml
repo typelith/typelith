@@ -449,7 +449,7 @@ importers:
         specifier: ^8.23.2
         version: 8.23.2
 
-  packages/http23: {}
+  packages/http: {}
 
   packages/i18n:
     dependencies:
