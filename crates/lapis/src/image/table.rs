@@ -11,43 +11,30 @@ const SESSION_BYTES: usize = 256 << 20;
 #[derive(Debug)]
 pub(crate) struct Lease {
     used: Arc<AtomicUsize>,
-    bytes: usize,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    /// The image as the program knows it. The program can have let go of it while T0 or the device still has the picture.
+    pub(crate) owner: u64,
 }
 impl Lease {
     #[cfg(test)]
     pub(crate) fn reserve(used: &Arc<AtomicUsize>, pixels: usize) -> Result<Arc<Self>> {
-        Self::try_reserve(used, pixels)?.ok_or(Error(4))
+        Self::try_reserve(used, pixels as u32, 1)?.map(Arc::new).ok_or(Error(4))
     }
-    fn try_reserve(used: &Arc<AtomicUsize>, pixels: usize) -> Result<Option<Arc<Self>>> {
-        let bytes = pixels.checked_mul(16).filter(|&v| v <= SESSION_BYTES).ok_or(Error(4))?;
+    fn try_reserve(used: &Arc<AtomicUsize>, width: u32, height: u32) -> Result<Option<Self>> {
+        let bytes = Self::bytes(width, height).filter(|&v| v <= SESSION_BYTES).ok_or(Error(4))?;
         let reserved = used.try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
             (n <= SESSION_BYTES - bytes).then_some(n + bytes)
         });
-        Ok(reserved.ok().map(|_| Arc::new(Self { used: used.clone(), bytes })))
+        Ok(reserved.ok().map(|_| Self { used: used.clone(), width, height, owner: 0 }))
+    }
+    fn bytes(width: u32, height: u32) -> Option<usize> {
+        (width as usize).checked_mul(height as usize)?.checked_mul(16)
     }
 }
 impl Drop for Lease {
     fn drop(&mut self) {
-        self.used.fetch_sub(self.bytes, Ordering::Relaxed);
-    }
-}
-
-// Only T0 and its GPU cache share this renderer lease. The UI owns the
-// underlying reservation independently, so release on T1 cannot affect the
-// count of GPU references. The wrapper is absent from ordinary builds.
-#[cfg(lith_inspect)]
-#[derive(Debug)]
-pub(crate) struct RenderLease {
-    _reservation: Arc<Lease>,
-    pub(crate) owner: u64,
-}
-#[cfg(lith_inspect)]
-impl RenderLease {
-    pub(crate) const RESERVATION_BYTES: usize = size_of::<Lease>();
-
-    #[cfg(test)]
-    pub(crate) fn reserve(used: &Arc<AtomicUsize>, pixels: usize) -> Result<Arc<Self>> {
-        Ok(Arc::new(Self { _reservation: Lease::reserve(used, pixels)?, owner: 0 }))
+        if let Some(bytes) = Self::bytes(self.width, self.height) { self.used.fetch_sub(bytes, Ordering::Relaxed); }
     }
 }
 
@@ -100,12 +87,12 @@ impl ImageTable {
         self.used.clone()
     }
 
-    #[cfg(lith_inspect)]
-    pub(crate) fn inspect_resources(&self) -> Vec<lith_inspector::dev::Resource> {
-        self.keys.iter().flat_map(|(&handle, &id)| {
+    /// (id, pixels, handle) of every image the program has.
+    pub fn loaded(&self) -> impl Iterator<Item = (u32, usize, u64)> + '_ {
+        self.keys.iter().map(|(handle, &id)| {
             let e = &self.entries[(id & 65535) as usize];
-            crate::inspect::resources::image(id, e.width as usize * e.height as usize, handle.raw())
-        }).collect()
+            (id, e.width as usize * e.height as usize, handle.raw())
+        })
     }
     pub fn add(&mut self, image: Decoded) -> Result<u32> {
         match self.try_add(image)? {
@@ -123,7 +110,7 @@ impl ImageTable {
         {
             return Err(Error(11));
         }
-        let Some(lease) = Lease::try_reserve(&self.used, image.pixels.len())? else {
+        let Some(mut lease) = Lease::try_reserve(&self.used, image.width, image.height)? else {
             return Ok(Admission::Waiting(image));
         };
         if self.entries.is_empty() {
@@ -139,6 +126,7 @@ impl ImageTable {
             self.entries.len() - 1
         };
         let handle = self.handles.allocate().ok_or(Error(11))?;
+        lease.owner = handle.raw();
         let e = &mut self.entries[i];
         let generation = e.generation + 1;
         *e = Entry {
@@ -147,7 +135,7 @@ impl ImageTable {
             width: image.width,
             height: image.height,
             pixels: Some(Arc::new(image)),
-            lease: Some(lease),
+            lease: Some(Arc::new(lease)),
             refs: 0,
             uploaded: false,
             density: 1.0,
@@ -233,8 +221,6 @@ impl ImageTable {
         let idx = self.index(id)?;
         let image = self.entries[idx].pixels.as_ref()?.clone();
         let lease = self.entries[idx].lease.clone()?;
-        #[cfg(lith_inspect)]
-        let lease = Arc::new(RenderLease { _reservation: lease, owner: self.entries[idx].handle?.raw() });
         self.pending_uploads.insert(id);
         Some(Upload { id, image, lease })
     }
@@ -295,8 +281,8 @@ fn quota_follows_last_owner() {
     let lease = Lease::reserve(&used, MAX_PIXELS).unwrap();
     let queued = lease.clone();
     drop(lease);
-    assert!(Lease::try_reserve(&used, 1).unwrap().is_none());
-    assert_eq!(Lease::try_reserve(&used, MAX_PIXELS + 1).unwrap_err(), Error(4));
+    assert!(Lease::try_reserve(&used, 1, 1).unwrap().is_none());
+    assert_eq!(Lease::try_reserve(&used, MAX_PIXELS as u32 + 1, 1).unwrap_err(), Error(4));
     assert_eq!(Lease::reserve(&used, 1).unwrap_err(), Error(4));
     drop(queued);
     assert!(Lease::reserve(&used, MAX_PIXELS).is_ok());

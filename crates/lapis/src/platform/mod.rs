@@ -153,13 +153,16 @@ pub(crate) use lapis_host::input::push_input;
 /// T0 is the sole producer of UI events. Preserve the native clock even when
 /// a display tick contains several historical samples from the same contact.
 pub fn drain_input(comp: &mut crate::compositor::Comp) {
-    use crate::wire::{Input, InputKind, PointerFlag, PointerPhase};
+    use crate::{probe::cold, wire::{Input, InputKind, PointerFlag, PointerPhase}};
     use lapis_host::{IN_CANCEL, IN_DOWN, IN_MOVE, IN_UP, IN_WHEEL};
     for e in drain_inputs() {
         #[cfg(feature = "os-tester")]
         let _route = crate::telemetry::route(e.input_seq);
         let mut id = e.id;
-        let mut frame = 0; #[cfg(lith_inspect)] if e.kind == lapis_host::IN_KEYDOWN || e.kind == lapis_host::IN_KEYUP { crate::a11y::ui().inspect.record.push_key(e.kind, e.id, e.seq); }
+        let mut frame = 0;
+        if let Some(p) = comp.probe.as_deref().filter(|_| e.kind == lapis_host::IN_KEYDOWN || e.kind == lapis_host::IN_KEYUP) {
+            cold(|| p.key(e.kind, e.id, e.seq));
+        }
         let phase = match e.kind {
             IN_DOWN => PointerPhase::Down,
             IN_MOVE => PointerPhase::Move,
@@ -167,8 +170,7 @@ pub fn drain_input(comp: &mut crate::compositor::Comp) {
             IN_CANCEL => PointerPhase::Cancel,
             _ => 0,
         };
-        #[cfg(lith_inspect)]
-        if phase != 0 && (e.pointer.is_some() || id == 0) && crate::a11y::ui().inspect.consume(phase, e.a, e.b) {
+        if phase != 0 && (e.pointer.is_some() || id == 0) && comp.probe.as_deref().is_some_and(|p| cold(|| p.pointer(phase, e.a, e.b))) {
             if e.pointer.is_none() { comp.pointer = (e.a, e.b); }
             comp.dirty = true;
             continue;

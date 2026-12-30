@@ -20,6 +20,7 @@ pub mod fontdata;
 pub mod gesture;
 pub mod images;
 pub mod image;
+pub mod probe;
 pub mod fonts;
 /// Fonts an app ships: theme-declared families, CSS-like matching, bytes read from static URIs, WOFF / WOFF2 decompression, registration with the text backend.
 pub mod font_assets;
@@ -274,10 +275,7 @@ fn frame(inst: &Instance, comp: &mut Comp, dt: f64, gap_us: f64, suppress_notify
     let window_visible = true;
     // A backend that presents by itself (Metal in a window) reads back only on frames that need the pixels.
     let readback = want_sum || capture.is_some() || dump.is_some();
-    #[cfg(lith_inspect)]
-    let inspector = crate::a11y::ui().inspect.clone();
-    #[cfg(lith_inspect)]
-    let readback = readback || inspector.capture_pending() || !window_visible && inspector.present_pending();
+    let readback = readback || comp.probe.as_deref().is_some_and(|p| probe::cold(|| p.wants_pixels(window_visible)));
     comp.backend.set_readback(readback);
     if readback {
         comp.dirty = true;
@@ -313,7 +311,7 @@ fn frame(inst: &Instance, comp: &mut Comp, dt: f64, gap_us: f64, suppress_notify
     let submitted = outcome == backend::FrameOutcome::Submitted;
     #[cfg(feature = "os-tester")]
     if submitted {
-        inspector.telemetry.frame(comp.submitted_frame(), t0.elapsed().as_nanos() as u64);
+        a11y::ui().telemetry.frame(comp.submitted_frame(), t0.elapsed().as_nanos() as u64);
     }
     let idle = outcome == backend::FrameOutcome::Idle;
     if !window_visible && submitted {
@@ -321,11 +319,11 @@ fn frame(inst: &Instance, comp: &mut Comp, dt: f64, gap_us: f64, suppress_notify
         // window layer presents as soon as the window becomes visible again.
         comp.dirty = true;
     }
-    #[cfg(lith_inspect)]
     if submitted && comp.applied_seq != 0 {
-        inspector.presented(comp.applied_seq, comp.scale, readback, &mut comp.backend);
+        comp.with_probe(|p, c| p.presented(c, readback));
     }
-    let us = t0.elapsed().as_nanos() as f64 / 1000.0; #[cfg(lith_inspect)] inspector.record.frame_time(us);
+    let us = t0.elapsed().as_nanos() as f64 / 1000.0;
+    comp.with_probe(|p, _| p.frame_time(us));
     let (w, h) = comp.backend.size();
     #[cfg(lapis_window)]
     if let Some(path) = dump.as_ref().filter(|_| submitted) {
@@ -390,21 +388,22 @@ fn frame(inst: &Instance, comp: &mut Comp, dt: f64, gap_us: f64, suppress_notify
 
 // The compositor belongs exclusively to T0. Debug reads run between
 // frames, including when Step is idle. Channel sends never wait for T1.
-enum Query {
-    Pixel(i32, i32, std::sync::mpsc::Sender<u32>),
-    Paint(u32, u32, std::sync::mpsc::Sender<f64>),
-}
-fn query<T>(inst: &Instance, make: impl FnOnce(std::sync::mpsc::Sender<T>) -> Query) -> Result<T,String> {
+type Query = Box<dyn FnOnce(&mut Comp) + Send>;
+/// What `f` finds on T0. With a `limit` the caller goes on after that time, whatever T0 does.
+fn query<T: Send + 'static>(inst: &Instance, limit: Option<Duration>, f: impl FnOnce(&mut Comp) -> T + Send + 'static) -> Result<T, String> {
     let (tx, rx) = std::sync::mpsc::channel();
     {
         let mut ctl = inst.ctl.lock();
         if ctl.stop { return Err("lapis: session stopped".into()); }
-        ctl.queries.push(make(tx));
+        ctl.queries.push(Box::new(move |comp| { let _ = tx.send(f(comp)); }));
         inst.cv.notify_all();
     }
     #[cfg(lapis_window)]
     if let Some(w) = &inst.window { w.wake_vsync(); }
-    rx.recv().map_err(|_| "lapis: session stopped".into())
+    match limit {
+        Some(limit) => rx.recv_timeout(limit).map_err(|e| format!("lapis: {e}")),
+        None => rx.recv().map_err(|_| "lapis: session stopped".into()),
+    }
 }
 /// Before an idle T0 waits for the next vsync it asks the window to pause
 /// its clock. True: a wake raced the pause, so render one notified frame now.
@@ -481,10 +480,7 @@ fn main_loop(inst: &Instance, comp: &mut Comp) {
         let mut dt = 1000.0 / 60.0;
         let queries = std::mem::take(&mut inst.ctl.lock().queries);
         for query in queries {
-            match query {
-                Query::Pixel(x,y,tx) => { let _ = tx.send(pixel(comp,x,y)); }
-                Query::Paint(id,k,tx) => { let _ = tx.send(comp.debug_paint(id,k)); }
-            }
+            query(comp);
         }
         if inst.mode == wire::Mode::Step {
             let mut c = inst.ctl.lock();
@@ -658,9 +654,7 @@ fn start_side(side: transport::Side, headless: bool, fail_spawn: bool, display: 
             let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
                 if let Some(w) = weak.upgrade() { w.wake_vsync(); }
             });
-            session.set_wake(Some(wake.clone()));
-            #[cfg(lith_inspect)]
-            session.ui::<crate::a11y::SessionUi>().inspect.set_wake(Some(wake));
+            session.set_wake(Some(wake));
         }
         std::thread::Builder::new().name("lith-compositor".into()).spawn(move || {
         let _scope = lapis_host::session::enter(session);
@@ -753,11 +747,11 @@ fn platform_text_inst(inst: &Instance) -> bool {
 
 /// A pixel of the last frame buffer (little-endian u32 of R G B A in memory); 0 when out of bounds.
 fn pixel_inst(inst: &Instance, x: i32, y: i32) -> u32 {
-    query(inst, |tx| Query::Pixel(x, y, tx)).unwrap_or(0)
+    query(inst, None, move |comp| pixel(comp, x, y)).unwrap_or(0)
 }
 
 fn paint_inst(inst: &Instance, id: u32, k: u32) -> Result<f64,String> {
-    query(inst, |tx| Query::Paint(id,k,tx))
+    query(inst, None, move |comp| comp.debug_paint(id, k))
 }
 
 fn pixel(comp:&mut Comp, x:i32, y:i32) -> u32 {

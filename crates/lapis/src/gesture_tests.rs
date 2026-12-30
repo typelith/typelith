@@ -606,24 +606,37 @@ fn a_row_drag_inside_a_scroll_view_is_arbitrated_by_axis() {
     assert_eq!((sy(&t, LIST), c.debug_value(VX)), (0.0, -80.0));
 }
 
-#[cfg(lith_inspect)]
+/// A probe that only writes down what the platform sent, and takes what is right of x = 100 away from the program.
+#[derive(Default)]
+struct Seen(parking_lot::Mutex<Vec<(u32, f64, f64)>>);
+impl crate::probe::SessionProbe for Seen {
+    fn frame(&self, _: &mut Comp) -> bool { false }
+    fn wants_pixels(&self, _: bool) -> bool { false }
+    fn drawn(&self, _: &mut Comp, _: bool) {}
+    fn presented(&self, _: &mut Comp, _: bool) {}
+    fn frame_time(&self, _: f64) {}
+    fn pointer(&self, phase: u32, x: f64, y: f64) -> bool { self.0.lock().push((phase, x, y)); x > 100. }
+    fn key(&self, kind: u32, id: u64, _: u32) { self.0.lock().push((kind, id as f64, 0.)); }
+}
+
 #[test]
-fn touch_samples_reach_the_inspector_in_order() {
+fn a_probe_sees_touches_in_order_and_can_keep_them() {
     use lapis_host::input::{LithPointerSample, lith_platform_pointer};
-    use lith_inspector::Value;
     let _session = lapis_host::session::enter(Default::default());
-    let (_t, mut c) = scene();
-    for phase in [17, 18] {
-        lith_platform_pointer(LithPointerSample {
-            phase, flags: 1, pointer_id: 7, press_seq: 1, x_pt: 3., y_pt: 4., ..Default::default()
-        });
-    }
-    crate::platform::drain_input(&mut c);
-    let Value::Array(samples) = crate::a11y::ui().inspect.record.take_real() else { panic!() };
-    assert_eq!(samples.len(), 2);
-    for (sample, phase) in samples.iter().zip([PointerPhase::Down, PointerPhase::Up]) {
-        let Value::Array(fields) = sample else { panic!() };
-        assert!(matches!(fields.as_slice(), [Value::Uint(p), Value::Float(3.), Value::Float(4.), _] if *p == u64::from(phase)));
+    let (mut t, mut c) = scene();
+    let seen = std::sync::Arc::new(Seen::default());
+    c.probe = Some(seen.clone());
+    let told = |t: &mut Transport| std::iter::from_fn(|| t.poll()).filter(|e| matches!(e.kind, 17 | 18)).count();
+    told(&mut t);
+    for (x, reaches) in [(3., 2), (103., 0)] {
+        for phase in [17, 18] {
+            lith_platform_pointer(LithPointerSample {
+                phase, flags: 1, pointer_id: 7, press_seq: 1, x_pt: x, y_pt: 4., ..Default::default()
+            });
+        }
+        crate::platform::drain_input(&mut c);
+        assert_eq!(*std::mem::take(&mut *seen.0.lock()), [(PointerPhase::Down, f64::from(x), 4.), (PointerPhase::Up, f64::from(x), 4.)]);
+        assert_eq!(told(&mut t), reaches);
     }
 }
 

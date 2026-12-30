@@ -378,9 +378,8 @@ fn large_paths_are_culled_and_merged_without_changing_visible_pixels() {
 }
 
 // The recorder's settle test sees a finite animation and an exit as motion and an infinite loop as none.
-#[cfg(lith_inspect)]
 #[test]
-fn inspect_motion_counts_finite_animation_and_ignores_loops() {
+fn motion_counts_finite_animation_and_ignores_loops() {
     let (mut t, mut c) = scene();
     commit(&mut t, |tx| {
         base(tx);

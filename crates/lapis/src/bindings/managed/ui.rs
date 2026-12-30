@@ -1,4 +1,5 @@
 use super::LapisCompositor;
+use crate::probe::cold;
 use crate::ui::extras::Anchor;
 use crate::wire::AnchorFlag;
 use lith::{Pinned, Scope};
@@ -16,8 +17,9 @@ struct Observation {
 }
 
 impl LapisCompositor {
-    pub(crate) fn create_text_units(&mut self, units: Vec<u16>) -> f64 { #[cfg(lith_inspect)] if true { return self.inspect_created_text(units); }
-        self.ui.create_text(units) as f64
+    pub(crate) fn create_text_units(&mut self, units: Vec<u16>) -> f64 {
+        let h = self.ui.create_text(units);
+        self.created(h)
     }
 
     pub(crate) fn node_text_units(&self, node: f64) -> &[u16] {
@@ -115,8 +117,9 @@ impl LapisCompositor {
         let k = kind as i32;
         if !(1..=crate::ui::tree::K_MARKER as i32).contains(&k) || k == 4 || f64::from(k) != kind {
             return Err(lith::Error::Type { expected: "", actual: format!("lapis: unknown element kind {kind}") });
-        } #[cfg(lith_inspect)] if true { return Ok(self.inspect_created_element(k)); }
-        Ok(self.ui.create_element(k) as f64)
+        }
+        let h = self.ui.create_element(k);
+        Ok(self.created(h))
     }
 
     #[lith::fast]
@@ -162,7 +165,8 @@ impl LapisCompositor {
         self.ui.inline_rects(self.ui.index(node)).into_iter().flatten().collect()
     }
     #[lith::fast]
-    pub fn layout(&mut self, root: f64, width: f64, height: f64) { #[cfg(lith_inspect)] self.inspect.apply(&mut self.ui);
+    pub fn layout(&mut self, root: f64, width: f64, height: f64) {
+        if let Some(p) = self.probe.as_deref() { cold(|| p.before_layout(&mut self.ui)); }
         if self.host.take_fonts_changed() { self.ui.fonts_changed(); }
         self.ui.layout(root as i64, width, height);
         self.finish_edit_layout();
@@ -189,7 +193,8 @@ impl LapisCompositor {
     #[lith::fast]
     #[lith::inlinable]
     pub fn set_style(&mut self, node: f64, style: f64) {
-        self.ui.set_style(node as i64, style as i32); #[cfg(lith_inspect)] self.inspect_styled(node as i64);
+        self.ui.set_style(node as i64, style as i32);
+        if let Some(p) = self.probe.as_deref_mut() { cold(|| p.styled(&self.host, node as i64)); }
     }
     #[lith::fast]
     pub fn set_style_flag(&mut self, node: f64, style: f64, on: bool) {
@@ -358,25 +363,10 @@ fn checked_handle(value: f64) -> Result<i64, String> {
     Ok(value as i64)
 }
 
-/// Creation sites for the DOM domain's source table (inspect shard only).
-#[cfg(lith_inspect)]
 impl LapisCompositor {
-    fn inspect_created_text(&mut self, units: Vec<u16>) -> f64 {
-        let h = self.ui.create_text(units);
-        let host = self.inspect_host();
-        self.inspect.created(&host, h);
+    fn created(&mut self, h: i64) -> f64 {
+        if let Some(p) = self.probe.as_deref_mut() { cold(|| p.created(&self.host, h)); }
         h as f64
-    }
-    fn inspect_created_element(&mut self, k: i32) -> f64 {
-        let h = self.ui.create_element(k);
-        let host = self.inspect_host();
-        self.inspect.created(&host, h);
-        h as f64
-    }
-    /// A class style set inside its literal's site closure names the rule's `.tsx` source.
-    fn inspect_styled(&mut self, h: i64) {
-        let host = self.inspect_host();
-        self.inspect.styled(&host, h);
     }
 }
 

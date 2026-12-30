@@ -190,10 +190,10 @@ impl Drop for Transport {
 #[cfg(test)]
 mod tests;
 
-#[cfg(lith_inspect)]
 impl Transport {
-    /// T0's presented rows for the inspector's geometry (read from any thread).
-    pub(crate) fn inspect_geometry(&self) -> (Arc<presented::PresentedSab>, u32) {
+    /// The rows T0 presents, readable from any thread, and how many there can be.
+    #[allow(dead_code)] // only a debugger asks
+    pub(crate) fn presented_rows(&self) -> (Arc<presented::PresentedSab>, u32) {
         (self.region.presented_sab.clone(), self.region.config.max_slots)
     }
 }

@@ -1,18 +1,20 @@
-//! CDP inspector (inspect shard only).
+//! CDP inspector: the unit that a program has only with a debugger. It hangs into the UI through the table of `probe`, and nothing outside names it.
 //! T1 serves `DOM` / `Overlay` commands from the runtime pump, also while paused
 //! at a breakpoint. A scene only marks the immutable `DomSnapshot` as old; the
 //! next command, expanded document or element picker that needs it builds it. Geometry
 //! always comes from what T0 last presented (`PresentedSab` rows on T1, the
 //! render nodes on T0), so highlight and picking follow scrolling and animation
 //! while T1 is stopped. T0 reports picks itself through the connection `Sink`.
-use crate::transport::presented::PresentedSab;
 use crate::ui::extras::InlineItem;
 use crate::ui::style::StyleProps;
 use crate::ui::tree::{K_TEXT, IDX_MASK};
 use crate::ui::hit_test::{self, HitTree};
+use crate::{bindings::compositor::Session, compositor::Comp, probe::{DocumentProbe, Probes, Scene, SessionProbe, Source}};
 use lith_inspector::{value,Fields,Value};
 use lith_inspector::dev::{self as ui, Event, Location, UiDomains};
 type UiEvent = Event<'static>;
+use lapis_host::session::WindowHostEndpoint;
+use std::any::Any;
 use std::cell::Cell;
 use std::ptr::NonNull;
 use std::rc::Rc;
@@ -121,20 +123,22 @@ impl HitTree for Presented<'_> {
     }
 }
 
+pub(crate) static PROBES: Probes = Probes { session: || Arc::new(Shared::default()), document: || Box::new(Inspect::default()) };
+
 /// T1 ⇄ T0. Highlight and inspect mode are atomics; T0 only reads them.
 #[derive(Default)]
 pub(crate) struct Shared {
-    #[cfg(feature = "os-tester")]
-    pub(crate) telemetry: crate::telemetry::Telemetry,
+    /// A client of the UI domains is there. Without one a frame reads this, and `repaint`, and nothing else.
+    attached: AtomicBool,
+    /// How many atlas pages the last picture filled, coverage and color.
+    pages: [AtomicU32; 2],
     control: control::Control,
     /// The numbers the flight recorder polls (motion, scene commit, slowest frame).
     pub(crate) record: record::Record,
-    images: Mutex<Option<lith_inspector::dev::Snapshot>>,
-    textures: Mutex<Option<Arc<lith_inspector::dev::Snapshot>>>,
     highlight: AtomicU64,
     /// The client whose highlight is on screen: it leaves with the client.
     highlighter: Mutex<Option<String>>,
-    /// The highlight changed: a window at rest draws one more frame.
+    /// The highlight changed, or a client came: a window at rest draws one more frame.
     repaint: AtomicBool,
     content: AtomicU32,
     border: AtomicU32,
@@ -165,7 +169,67 @@ pub(crate) struct Shared {
     wake: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
 }
 
+impl SessionProbe for Shared {
+    /// Injected wheel ticks and pointer samples play here like those of the platform, also while T1 is paused or the window is covered.
+    fn frame(&self, comp: &mut Comp) -> bool {
+        if !self.watched() { return false; }
+        self.record.set_motion(comp.in_motion());
+        for [x, y, dx, dy] in self.take_wheels() {
+            comp.play_wheel(x, y, dx, dy);
+        }
+        // CDP mouse events and a drag play as platform pointer samples (the gesture track here, PointerEvents on T1).
+        let (samples, drag_done) = self.take_samples(comp.now);
+        for (phase, x, y, time) in samples {
+            self.inject(phase, x, y);
+            comp.play_pointer(phase, x, y, time);
+        }
+        if drag_done {
+            self.drag_done();
+        }
+        self.has_pending_work()
+    }
+    /// A screenshot, or a click or a key that waits to be shown: a window that is not seen draws the frame off screen for it.
+    fn wants_pixels(&self, visible: bool) -> bool {
+        self.watched() && (self.capture_pending() || !visible && self.present_pending())
+    }
+    /// Highlight and picks against the nodes of this picture.
+    fn drawn(&self, comp: &mut Comp, windowed: bool) {
+        // A heap snapshot asks for these later, also for a client that never looked at the UI
+        let (mono, color) = comp.full_pages();
+        self.pages[0].store(mono as u32, Ordering::Relaxed);
+        self.pages[1].store(color as u32, Ordering::Relaxed);
+        if !self.watched() { return; }
+        // Inspect mode follows the window's pointer (points) like Chrome's hover highlight.
+        let pointer = windowed.then_some(comp.pointer());
+        let mut marks = Vec::new();
+        self.render(&|h| comp.drawn_rect(h), pointer, &mut |rect, content, border| marks.push((rect, content, border)));
+        for (rect, content, border) in marks { comp.draw_over(rect, content, border); }
+    }
+    fn presented(&self, comp: &mut Comp, pixels: bool) {
+        if self.watched() { self.presented(comp.applied_seq, comp.scale, pixels, &mut comp.backend); }
+    }
+    fn frame_time(&self, us: f64) {
+        if self.watched() { self.record.frame_time(us); }
+    }
+    fn pointer(&self, phase: u32, x: f64, y: f64) -> bool { self.consume(phase, x, y) }
+    fn key(&self, kind: u32, id: u64, flags: u32) {
+        if self.attached.load(Ordering::Relaxed) { self.record.push_key(kind, id, flags); }
+    }
+}
+
 impl Shared {
+    /// Somebody looks, or has just gone and left something to draw away.
+    fn watched(&self) -> bool { self.attached.load(Ordering::Acquire) || self.repaint.load(Ordering::Acquire) }
+    /// The first client: what T0 and T1 left out without one is made up for in the frame that this asks for. Until then something
+    /// may be in motion, and an old tree is old.
+    fn attach(&self) {
+        if self.attached.load(Ordering::Acquire) { return; }
+        self.record.set_motion(true);
+        self.stale.store(true, Ordering::Release);
+        self.attached.store(true, Ordering::Release);
+        self.repaint.store(true, Ordering::Release);
+        self.wake();
+    }
     pub(crate) fn set_wake(&self, f: Option<Arc<dyn Fn() + Send + Sync>>) {
         *self.wake.lock() = f;
     }
@@ -210,7 +274,7 @@ impl Shared {
     pub(crate) fn consume(&self, phase: u32, x: f64, y: f64) -> bool {
         use crate::wire::PointerPhase;
         self.arbiter.lock().real(phase, x, y);
-        self.record.push_real(phase, x, y);
+        if self.attached.load(Ordering::Relaxed) { self.record.push_real(phase, x, y); }
         // A full click may be drained before render resolves its queued pick.
         if phase == PointerPhase::Up || phase == PointerPhase::Cancel {
             return self.swallow.swap(false, Ordering::AcqRel);
@@ -299,40 +363,40 @@ impl Shared {
     }
 }
 
-/// What a snapshot is built from.
-pub(crate) struct Scene<'a> {
-    pub(crate) ui: &'a crate::ui::tree::Ui,
-    pub(crate) root: i64,
-    pub(crate) semantics: Option<&'a crate::ui::semantics::Semantics>,
-    pub(crate) geometry: Option<(Arc<PresentedSab>, u32)>,
-    pub(crate) inspect: &'a Inspect,
-}
-/// The compositor, as the provider reads it.
-pub(crate) trait Source {
-    fn scene(&self) -> Scene<'_>;
-}
 /// Set by every scene, cleared when the compositor goes. The compositor and the provider share it, both on T1.
 type SourceCell = Rc<Cell<Option<NonNull<dyn Source>>>>;
+
+/// What this unit put into the slot of the session.
+fn shared_of(host: &WindowHostEndpoint) -> Arc<Shared> {
+    let probe: Arc<dyn Any + Send + Sync> = host.ui::<crate::a11y::SessionUi>().probe.0.clone().expect("a session of a program with a debugger");
+    probe.downcast().expect("one debugger in a program")
+}
 
 /// T1 side kept on the compositor. Registers its provider on first use, on T1.
 #[derive(Default)]
 pub(crate) struct Inspect(Option<Live>);
 impl Inspect {
-    fn live(&mut self, host: &Arc<lapis_host::session::WindowHostEndpoint>) -> &mut Live {
+    fn live(&mut self, host: &Arc<WindowHostEndpoint>) -> &mut Live {
         self.0.get_or_insert_with(|| {
             let _scope = lapis_host::session::enter(host.clone());
-            Live::new(host.ui::<crate::a11y::SessionUi>().inspect.clone(), host.clone())
+            Live::new(shared_of(host), host.clone())
         })
     }
-    pub(crate) fn created(&mut self, host: &Arc<lapis_host::session::WindowHostEndpoint>, handle: i64) {
-        self.live(host).created(handle);
+    /// Something to do only for a client.
+    fn watched(&self) -> Option<&Live> { self.0.as_ref().filter(|live| live.shared.attached.load(Ordering::Relaxed)) }
+}
+impl DocumentProbe for Inspect {
+    /// Before there is a client: one asks later where a node comes from, and nothing else knows it then.
+    fn created(&mut self, host: &Arc<WindowHostEndpoint>, handle: i64) { self.live(host).created(handle); }
+    fn styled(&mut self, host: &Arc<WindowHostEndpoint>, handle: i64) { self.live(host).styled(handle); }
+    fn cursor(&self, kind: u32) {
+        if let Some(live) = &self.0 { live.shared.set_cursor_kind(kind); }
     }
-    pub(crate) fn styled(&mut self, host: &Arc<lapis_host::session::WindowHostEndpoint>, handle: i64) {
-        self.live(host).styled(handle);
-    }
-    /// T1, before a layout: the `CSS.setStyleTexts` writes queued since the last one.
-    pub(crate) fn apply(&mut self, ui: &mut crate::ui::tree::Ui) {
-        let Some(live) = &self.0 else { return };
+    fn input(&self, events: &mut crate::segments::EventSeg) { self.drain_input(events); }
+    fn committed(&self, seq: u64) { self.commit_shown(seq); }
+    /// The `CSS.setStyleTexts` writes queued since the last layout.
+    fn before_layout(&self, ui: &mut crate::ui::tree::Ui) {
+        let Some(live) = self.watched() else { return };
         let writes = std::mem::take(&mut *live.shared.overrides.lock());
         for (h, prop, mode, v) in writes {
             let h = h as i64;
@@ -341,12 +405,7 @@ impl Inspect {
             }
         }
     }
-    pub(crate) fn publish(
-        &mut self,
-        host: &Arc<lapis_host::session::WindowHostEndpoint>,
-        ui: &crate::ui::tree::Ui,
-        source: NonNull<dyn Source>,
-    ) {
+    fn scene(&mut self, host: &Arc<WindowHostEndpoint>, ui: &crate::ui::tree::Ui, source: NonNull<dyn Source>) {
         self.live(host).publish(ui, source);
     }
 }
@@ -367,7 +426,10 @@ impl Live {
     fn new(shared: Arc<Shared>, host: Arc<lapis_host::session::WindowHostEndpoint>) -> Self {
         let epoch = host.id;
         #[cfg(feature = "os-tester")]
-        shared.telemetry.init(epoch);
+        host.ui::<crate::a11y::SessionUi>().telemetry.init(epoch);
+        // Weak: the session has what is shared, and that would have the session.
+        let session = Arc::downgrade(&host);
+        shared.set_wake(Some(Arc::new(move || if let Some(host) = session.upgrade() { host.wake(); })));
         let source = SourceCell::default();
         ui::register(Box::new(Provider::new(shared.clone(), source.clone(), host)));
         Self { shared, source, epoch, prune_at: 1024, sources: HashMap::new(), classes: HashMap::new(), sites: HashMap::new() }
@@ -388,14 +450,16 @@ impl Live {
             None => self.classes.remove(&(handle as u64)),
         };
     }
-    /// A new scene. Every commit pays for this, watched or not: nothing here may depend on the size of the tree.
+    /// A new scene. Nothing here may depend on the size of the tree.
     fn publish(&mut self, ui: &crate::ui::tree::Ui, source: NonNull<dyn Source>) {
         // The first tree, or a new compositor's instead of the one clients expanded. DevTools asks for it at once, and only once.
         let first = self.source.replace(Some(source)).is_none();
-        self.shared.stale.store(true, Ordering::Release);
-        // The element picker works on T0 with the old tree until T1 has the new one. Nobody else keeps it.
-        if !self.shared.picking.load(Ordering::Acquire) {
-            *self.shared.snapshot.lock() = None;
+        if self.shared.attached.load(Ordering::Relaxed) {
+            self.shared.stale.store(true, Ordering::Release);
+            // The element picker works on T0 with the old tree until T1 has the new one. Nobody else keeps it.
+            if !self.shared.picking.load(Ordering::Acquire) {
+                *self.shared.snapshot.lock() = None;
+            }
         }
         if self.sources.len().max(self.classes.len()) >= self.prune_at {
             self.sources.retain(|&h, _| ui.valid(h as i64));
@@ -422,8 +486,8 @@ impl Live {
             }
             let kind = ui.kind(h);
             let text = (kind == K_TEXT).then(|| String::from_utf16_lossy(ui.text(h)));
-            let (inline, style) = if kind == K_TEXT { (Vec::new(), None) } else { (ui.inspect_inline(h), Some(Box::new(ui.style(h).clone()))) };
-            let rule = self.classes.get(&(h as u64)).zip(ui.inspect_base(h)).map(|(site, (id, base))| {
+            let (inline, style) = if kind == K_TEXT { (Vec::new(), None) } else { (ui.inline_items(h), Some(Box::new(ui.style(h).clone()))) };
+            let rule = self.classes.get(&(h as u64)).zip(ui.class_style(h)).map(|(site, (id, base))| {
                 rules.entry((Arc::as_ptr(site), id)).or_insert_with(|| Arc::new(css::Rule::new(site.resolved(id), base))).clone()
             });
             let semantic = semantics.and_then(|s| s.record(h)).map(|r| {
@@ -593,6 +657,8 @@ struct Provider {
     clients: HashMap<String, Client>,
     /// Rule sheets announced to each client.
     sheets: HashMap<String, HashSet<String>>,
+    /// Who sent a command and has not left.
+    owners: HashSet<String>,
     /// Who reads roles and names. The accessibility tree, which costs as much as the rest of a frame, is kept only for them.
     readers: HashSet<String>,
 }
@@ -644,13 +710,14 @@ fn color(c: &ui::Value<'_>) -> u32 {
 impl Drop for Provider {
     fn drop(&mut self) {
         if !self.readers.is_empty() { self.a11y.inspect(false); }
+        self.shared.attached.store(false, Ordering::Release);
     }
 }
 
 impl Provider {
     /// In the session of `host`, whose accessibility it reads.
     fn new(shared: Arc<Shared>, source: SourceCell, host: Arc<lapis_host::session::WindowHostEndpoint>) -> Self {
-        Self { a11y: crate::a11y::host(), host, shared, source, clients: HashMap::new(), sheets: HashMap::new(), readers: HashSet::new() }
+        Self { a11y: crate::a11y::host(), host, shared, source, clients: HashMap::new(), sheets: HashMap::new(), owners: HashSet::new(), readers: HashSet::new() }
     }
     /// The tree comes with the next frame, so ask for one.
     fn read_roles(&mut self, owner: &str) {
@@ -676,14 +743,15 @@ impl Provider {
     fn snapshot(&self) -> Option<Arc<DomSnapshot>> {
         if self.shared.stale.swap(false, Ordering::AcqRel) {
             if let Some(scene) = self.scene() {
-                let built = scene.inspect.0.as_ref().map(|live| Arc::new(live.snapshot(&scene)));
+                let inspect = scene.probe.and_then(|probe| (probe as &dyn Any).downcast_ref::<Inspect>());
+                let built = inspect.and_then(|i| i.0.as_ref()).map(|live| Arc::new(live.snapshot(&scene)));
                 *self.shared.snapshot.lock() = built;
             }
         }
         self.shared.snapshot()
     }
     fn rect(&self) -> impl Fn(u64) -> Option<[f64; 4]> + '_ {
-        let geometry = self.scene().and_then(|scene| scene.geometry);
+        let geometry = self.scene().and_then(|scene| Some(scene.session?.read_transport().ok()?.presented_rows()));
         move |h| {
             let (sab, max) = geometry.as_ref()?;
             let p = sab.node_row(h as u32, *max)?;
@@ -724,6 +792,7 @@ impl From<Fail> for ui::RpcError {
 impl Provider {
     fn command(&mut self, owner: &str, method: &str, p: &ui::Value<'_>, events: &mut Vec<UiEvent>) -> Result<Value, Fail> {
         *self.shared.sink.lock() = ui::sink();
+        if self.owners.insert(owner.into()) { self.shared.attach(); }
         let once = p.field("once").as_bool() == Some(true);
         let roles = p.field("roles").as_bool() == Some(true);
         match method {
@@ -942,7 +1011,7 @@ impl UiDomains for Provider {
     fn command(&mut self, c: &ui::Command<'_>, events: &mut Vec<UiEvent>) -> ui::Reply {
         if matches!(c.method, "Lith.osWindow" | "Lith.osTelemetry" | "Lith.osMeasure" | "Lith.osOcclusion") {
             #[cfg(feature = "os-tester")]
-            return os_tester::command(&self.shared.telemetry, c)
+            return os_tester::command(&self.host.ui::<crate::a11y::SessionUi>().telemetry, c)
                 .map_err(|e| ui::RpcError::new(ui::ErrorCode::InvalidParams, e));
             #[cfg(not(feature = "os-tester"))]
             return Err(ui::RpcError::new(ui::ErrorCode::Unavailable, "os-tester feature not enabled"));
@@ -967,6 +1036,8 @@ impl UiDomains for Provider {
         self.sheets.remove(owner);
         self.leave_roles(owner);
         self.shared.release_overlay(owner);
+        self.owners.remove(owner);
+        if self.owners.is_empty() { self.shared.attached.store(false, Ordering::Release); }
     }
 }
 
@@ -1003,6 +1074,29 @@ mod tests {
 
     /// CR 2.2c: the RPC code says why a command failed (not every failure is -32602 InvalidParams).
     #[test]
+    fn a_frame_does_nothing_for_the_debugger_until_a_client_is_there() {
+        let host: Arc<WindowHostEndpoint> = Default::default();
+        let _scope = lapis_host::session::enter(host.clone());
+        let mut t = crate::transport::Transport::new(crate::transport::Config { width: 8, height: 8, ..Default::default() }).unwrap();
+        let mut comp = Comp::new(t.side(), Box::new(crate::backend::Backend::cpu(8, 8)));
+        let shared = shared_of(&host);
+        let play = |comp: &mut Comp| {
+            shared.key(lapis_host::IN_KEYDOWN, 1, 0);
+            shared.wheels.lock().push([1., 1., 0., 1.]);
+            comp.frame(16.);
+            (shared.record.take_keys() != value!([]), shared.take_wheels().is_empty())
+        };
+        assert_eq!(play(&mut comp), (false, false), "nothing recorded, nothing played");
+        shared.attach();
+        assert!(shared.has_pending_work(), "a page at rest draws once for it");
+        assert_eq!(play(&mut comp), (true, true));
+        assert!(!shared.has_pending_work());
+        shared.attached.store(false, Ordering::Release);
+        assert_eq!(play(&mut comp), (false, false), "and again nothing when it has left");
+        drop(t);
+    }
+
+    #[test]
     fn command_errors_carry_their_cause() {
         let mut p = Provider::new(Arc::default(), Default::default(), lapis_host::session::current());
         let mut events = Vec::new();
@@ -1030,7 +1124,7 @@ mod tests {
     impl Source for App {
         fn scene(&self) -> Scene<'_> {
             self.reads.set(self.reads.get() + 1);
-            Scene { ui: &self.ui, root: self.root, semantics: None, geometry: None, inspect: &self.inspect }
+            Scene { ui: &self.ui, root: self.root, semantics: None, session: None, probe: Some(&self.inspect) }
         }
     }
     /// The app at a fixed address, as a managed object is, and a provider that reads it.

@@ -1821,17 +1821,16 @@ impl Ui {
     }
 }
 
-#[cfg(lith_inspect)]
 impl Ui {
-    /// The node's own inline style values (inspect shard only).
-    pub(crate) fn inspect_inline(&self, h: i64) -> Vec<InlineItem> {
+    /// The node's own inline style values.
+    pub fn inline_items(&self, h: i64) -> Vec<InlineItem> {
         let x = self.nodes[self.need(h) as usize].extras;
         if x == 0 { Vec::new() } else { self.extras.inline(x).items().to_vec() }
     }
-    /// The record of the node's base (class) style before units resolve (inspect shard only).
-    pub(crate) fn inspect_base(&self, h: i64) -> Option<(u16, &StyleProps)> {
+    /// The record of the node's base (class) style before units resolve.
+    pub fn class_style(&self, h: i64) -> Option<(u16, &StyleProps)> {
         let base = self.nodes[self.need(h) as usize].base;
-        if base == 0 { None } else { self.styles.inspect_base(base).map(|style| (base, style)) }
+        if base == 0 { None } else { self.styles.unconditioned(base).map(|style| (base, style)) }
     }
 }
 
