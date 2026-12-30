@@ -167,7 +167,8 @@ export function packAll(root, options) {
     plainImports(files);
     files.set("package.json", Buffer.from(JSON.stringify(manifest, null, 2) + "\n"));
     files.set("README.md", existsSync(join(one.dir, "README.md")) ? readFileSync(join(one.dir, "README.md")) : Buffer.from(readme(one)));
-    files.set("LICENSE", readFileSync(join(root, "LICENSE")));
+    // LICENSING.md: a package can have another license than the repository
+    files.set("LICENSE", readFileSync(join(root, manifest.license === "MPL-2.0" ? "LICENSE" : `LICENSES/${manifest.license}.txt`)));
     if (existsSync(join(one.dir, "lith-native.json"))) files.set("lith-native.json", readFileSync(join(one.dir, "lith-native.json")));
     problems.push(...packageProblems(manifest, files, machine).map(problem => `${one.name}: ${problem}`));
     return { name: one.name, version: options.version, manifest, files };
