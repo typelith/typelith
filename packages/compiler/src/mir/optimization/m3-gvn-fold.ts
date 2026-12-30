@@ -22,7 +22,7 @@ import type { MirBody } from "../ir/body.ts";
 import { computeCfg, computeSplitCfg } from "../analysis/derived.ts";
 import { joinF64 } from "../../hir/tree/ops.ts";
 import {
-  EFF_CALL, EFF_PURE, EFF_WRITE, F_CHECK_AT_USE, F_ENTRY_CHECK, OP_BOOL_NOT, OP_CONST_BOOL, OP_INTRINSIC, OP_CONST_NUM, OP_CONVERT_CHECK, OP_NUM_BINOP, OP_NUM_CMP,
+  EFF_CALL, EFF_PURE, EFF_WRITE, F_CHECK_AT_USE, OP_BOOL_NOT, OP_CONST_BOOL, OP_INTRINSIC, OP_CONST_NUM, OP_CONVERT_CHECK, OP_NUM_BINOP, OP_NUM_CMP,
   OP_STR_CONCAT, OP_STR_JOIN, OP_STRICT_EQ, F_TDZ_EARLY, OP_TDZ_CHECK, OP_TRUTHY, SLOT_VAL, VALUE_READS, VK_INST, opInfo, OP_CONVERT_WIDEN,
   OP_ARR_NEW, OP_BOX_NEW, OP_CLOSURE_MAKE, OP_OBJ_NEW, OP_ARR_GET, OP_ARR_LEN, OP_GLOBAL_GET,
 } from "../ir/ops.ts";
@@ -94,7 +94,7 @@ export function gvnFold(body: MirBody, view: Pick<ProgramView, "types" | "subtyp
     return frozenRead !== undefined && d >= 0 && body.op(d) === OP_GLOBAL_GET && frozenRead(d) ? body.a(d) : -1;
   };
   const keyOf = (i: number): number => {
-    const parts: number[] = [body.op(i), body.subop(i), body.flags(i) & ~F_ENTRY_CHECK, body.valueType(body.result(i))];
+    const parts: number[] = [body.op(i), body.subop(i), body.flags(i), body.valueType(body.result(i))];
     body.forEachSlot(i, (kind, pos) => {
       const raw = body.readSlot(i, pos);
       parts.push(kind === SLOT_VAL ? body.resolve(raw) : raw);
@@ -325,8 +325,8 @@ function fold(body: MirBody, view: Pick<ProgramView, "types" | "subtypeCtx">, nu
         if (!ok) return false;
       }
       // The static type of a parameter, a field or an element only says that the value passed once; its elements may have been written
-      // since, out of sight. Only a check in this body vouches for them. The argument of an inlined call is asked no more than the call would.
-      if ((body.flags(i) & F_ENTRY_CHECK) === 0 && guardReadsElements(types, want) && !(body.valueKind(x) === VK_INST && body.op(body.valueDef(x)) === OP_CONVERT_CHECK && unwrittenSince(body, x, i, preds()))) return false;
+      // since, out of sight. Only a check in this body vouches for them.
+      if (guardReadsElements(types, want) && !(body.valueKind(x) === VK_INST && body.op(body.valueDef(x)) === OP_CONVERT_CHECK && unwrittenSince(body, x, i, preds()))) return false;
       // The uses were written for the target type, and a boxed one makes them check: only the test goes, not the conversion.
       if (have !== want && repOfType(types, have) !== repOfType(types, want)) {
         body.setOp(i, OP_CONVERT_WIDEN, 0);

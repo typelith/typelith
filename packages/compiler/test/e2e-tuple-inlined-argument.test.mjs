@@ -1,5 +1,4 @@
-// A tuple that has grown, passed to a function (deviation #71). A program of the corpus has one expected output for both modes, and here
-// they differ: a release build that inlines the call checks the argument against the whole tuple type, a real call does not.
+// A tuple that has grown, passed to a function. A release build inlines the call, and the copy may ask no more of the argument than the call.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -35,6 +34,6 @@ test("Node passes the tuple on", () => {
 test("a development build gives what Node gives", async () => {
   assert.equal(await run("--dev"), inNode);
 });
-test("a release build throws a TypeError that can be caught where it inlines the call", async () => {
-  assert.equal(await run("--release"), "read 3\nargument TypeError\n");
+test("a release build that inlines the call gives it, too", async () => {
+  assert.equal(await run("--release"), inNode);
 });

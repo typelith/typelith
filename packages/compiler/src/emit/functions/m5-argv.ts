@@ -102,7 +102,7 @@ export function emitPackRest(cg: CodeGen, view: ProgramView, restType: number, a
   };
   const store = (j: string, v: string, type: number, optional = false): void => {
     if (storage.rep === REP_VALUE) {
-      emitTypeCheckAndUnbox(cg, view.types, v, REP_VALUE, argumentType(view.types, type), REP_VALUE, optional);
+      emitTypeCheckAndUnbox(cg, view.types, v, REP_VALUE, argumentType(view.types, type), REP_VALUE, optional, true);
       const st = cg.assign(`call i32 ${cg.unit.useRt("lithrt_array_set_value")}(ptr ${cg.heap()}, ptr ${a}, i32 ${j}, ${cg.codec.word} ${v})`);
       cg.terminalIf(cg.assign(`icmp ne i32 ${st}, ${STATUS_OK}`), "lith_trap_array_init", "array literal initialization failed");
       return;

@@ -1,4 +1,4 @@
-// @deviation: #71 — a tuple that has grown or shrunk throws a TypeError where it is checked against its type again
+// A tuple that has grown or shrunk is not checked for its length where it is passed on, narrowed or read out of an array
 type Pair = [number, number];
 const grown: Pair = [1, 2];
 grown.push(3);
@@ -10,7 +10,6 @@ function attempt(name: string, f: () => unknown): void {
   try { console.log(name, f()); } catch (e) { console.log(name, e instanceof TypeError ? "TypeError" : e); }
 }
 
-// these ask nothing of the length: the value is the one of JavaScript
 function first() { return grown[0]; }
 function size() { return grown.length as number; }
 attempt("read", () => first() + size());

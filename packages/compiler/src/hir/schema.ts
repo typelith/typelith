@@ -417,6 +417,7 @@ export const TypeAssertKind = {
 export type TypeAssertKind = (typeof TypeAssertKind)[keyof typeof TypeAssertKind];
 
 // Node flags (the high 16 bits of w0)
+export const FLAG_CONVERT_ASSERTED = 1 as const; // HK_CONVERT of kind CHECK: the source asserts the type (`as`), so all of it is tested, the length of a tuple too
 export const FLAG_JOIN_EVAL_PAIR = 1 as const; // HK_STR_JOIN: evaluate both operands before converting either
 export const FLAG_PROP_SET_PRIVATE = 1 as const; // HK_PROP (written by t5), HK_PROP_SET: lexical #name
 export const FLAG_PROP_SET_STATIC_DATA = 4 as const; // HK_PROP target → HK_PROP_SET: writable constructor data

@@ -74,8 +74,6 @@ export const F_TDZ_EARLY = 1 << 21;
 export const F_TDZ_STATIC = 1 << 22;
 /** field.set through constructor self. Follows the instruction across CFG moves and inline copies. */
 export const F_CTOR_STORE = 1 << 23;
-/** convert.check of a direct call's argument, put there by the inliner: the call asks only of an argument that is not proven (the source asserts nothing). */
-export const F_ENTRY_CHECK = 1 << 24;
 /**
  * convert.widen: the result has the target's static type but keeps the operand's representation. An inlined direct call
  * types its result this way (m3-inline): as for the call itself, a boxed result is checked where it is used, not here.

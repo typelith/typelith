@@ -1482,4 +1482,7 @@
 {"name":"own/constructor-of-builtin","src":"c448aab5133c6c0c","exit":0}
 {"name":"own/function-members-structural","src":"7170ff2cd7cee7ed","exit":0}
 {"name":"own/in-array-members","src":"d3ff9eda62b49302","exit":0}
-{"name":"own/dev-tuple-length-checks","src":"6fe3c9bc65ea59a7","exit":0,"deviation":true}
+{"name":"own/tuple-length-checks","src":"49db7ab5342bc9b9","exit":0}
+{"name":"own/tuple-length-free","src":"bf5c0ef790df44ba","exit":0}
+{"name":"own/tuple-alias-stress","src":"78fe8ae1ff24799b","exit":0}
+{"name":"own/dev-await-tuple-length","src":"04b3b6ee0e26f8d3","exit":0,"deviation":true}

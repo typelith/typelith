@@ -34,6 +34,7 @@ import { readAs } from "./read-as.ts";
 import { FlowGraph } from "../facts/m2-extract-summary.ts";
 import { isSubclassOf, type CaptureFlow, type ClosedWorldPlan, type MemberKind, type ReceiverSet } from "../facts/m2-solve-tfa.ts";
 import { OP_CLASS_NEW, OP_CONST_STR, OP_CONVERT_WIDEN, OP_ENV_GET, OP_FIELD_GET, OP_PROP_HAS, shapeBase, MTY_UNDEFINED, OP_CALL, OP_CLOSURE_STATIC, OP_CONVERT_CHECK, OP_PROP_GET, OP_PROP_SET, OP_SEND, REP_VALUE, SEND_SPREAD, VK_INST, packWord0 } from "../ir/ops.ts";
+import { enters } from "../ir/enters.ts";
 import { findAccessor, subtypeCtxOf, type ProgramView } from "../ir/program-view.ts";
 import { classDefOf, funcSigOf, repOfType } from "../ir/type-class.ts";
 import { TY_TPARAM, TY_UNDEFINED, TY_UNION, TY_VOID } from "../../hir/types/types.ts";
@@ -148,7 +149,7 @@ export function specializeAccess(view: ProgramView, plan: ClosedWorldPlan, inst:
             sig.params.some(p => view.types.getType(p.type)?.tag === TY_TPARAM)) continue;
         const want = body.result(i) < 0 ? 0 : body.valueType(body.result(i));
         if (want !== 0 && (want < 0 || !isSubtypeOf(ctx, sig.ret, want))) continue;
-        const args = checkedClosureArgs(body, i, actual, sig.params);
+        const args = checkedClosureArgs(view, body, i, actual, sig.params);
         // Check the receiver where JS reads the method, before arguments.
         body.setOp(get, OP_CONVERT_CHECK, 0);
         body.setB(get, target);
@@ -359,9 +360,11 @@ function checkedArgs(view: ProgramView, ctx: TypeContext<number>, body: MirBody,
     out.push(a);
   }
   for (const p of pending) {
-    const ck = body.newValue(VK_INST, p.want, -1);
-    body.insertInstBefore(body.blockOf(i), i, packWord0(OP_CONVERT_CHECK), ck, p.arg, p.want, body.instSites.get(i));
-    out[p.slot] = ck;
+    out[p.slot] = enters(view.types, body, p.want, p.arg, (op, type, v) => {
+      const ck = body.newValue(VK_INST, type, -1);
+      body.insertInstBefore(body.blockOf(i), i, packWord0(op), ck, v, type, body.instSites.get(i));
+      return ck;
+    });
   }
   return out;
 }

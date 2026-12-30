@@ -4,9 +4,11 @@
 import { NO_BIND, NO_DEF, NO_NODE, NO_STR, NO_TYPE, asBindingId, asDefRef, asExprId, asLocalTypeId, asNodeId, asStmtId, asStrId, makeDefKey, type DefKey, type ExprId, type LocalTypeId, type NodeId, type StrId } from "../../hir/ids.ts";
 import { createHirEditor, mapChildrenInPlace, readBinaryLeft, readBinaryOp, readBinaryRight, readCondElse, readCondTest, readCondThen, readConvertExpr, readConvertKind, readGlobalGetDef, readIfCond, readIfElse, readIfThen, readLitBool, readLitStr, readLogicalOp, readPropNameId, readPropObject, readSliceAt, readSliceLen, readUnaryOp, readUnaryOperand, type HirEditor } from "../../hir/tree/ops.ts";
 import {
+  ASSERT_NON_NULL,
   ASSERT_SATISFIES,
   BOP_ADD,
   CONV_CHECK,
+  FLAG_CONVERT_ASSERTED,
   CONV_COERCE, CONV_COERCE_DEFAULT, type ConvKind, FLAG_JOIN_EVAL_PAIR,
   CONV_WIDEN,
   HK_BINARY,
@@ -535,7 +537,7 @@ export function runT3Normalize(work: WorkSeg, opts?: T3NormalizeOptions): void {
             work.rewriteNode(id, HK_CONVERT, 0, targetType, innerExpr, CONV_WIDEN);
             result = id;
           } else {
-            work.rewriteNode(id, HK_CONVERT, 0, targetType, innerExpr, CONV_CHECK);
+            work.rewriteNode(id, HK_CONVERT, assertKind === ASSERT_NON_NULL ? 0 : FLAG_CONVERT_ASSERTED, targetType, innerExpr, CONV_CHECK);
             result = id;
           }
         }

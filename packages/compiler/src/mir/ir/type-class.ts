@@ -110,6 +110,37 @@ export function guardReadsElements(types: TypeLookup, t: number): boolean {
   return atoms.tuples.length > 0 || atoms.intersections.length > 0;
 }
 
+const tupleGuardCache = new WeakMap<TypeLookup, Map<number, boolean>>(); // detour-ok: pure memoization of immutable types
+/**
+ * The guard of `t` would test the length and the elements of a tuple. TypeScript lets a tuple grow and shrink, so only a value that the source asserts to be
+ * one (`as`, a type predicate) or that comes from outside is tested that way, by convert.check. Where the source asserts nothing, the value goes through
+ * convert.widen: M4 makes a checked rep.unbox of it, which asks for an array, and each element is checked where it is used.
+ */
+export function guardsTuple(types: TypeLookup, t: number): boolean {
+  if (t <= 0) return false;
+  let cache = tupleGuardCache.get(types);
+  if (cache === undefined) tupleGuardCache.set(types, cache = new Map());
+  let known = cache.get(t);
+  if (known === undefined) {
+    const looks = (path: readonly number[], u: number, depth: number): boolean => {
+      const atoms = guardStorageAtoms(guardCtxOf(types), [...path], u);
+      return atoms.tuples.length > 0 || (depth < 8 && atoms.intersections.some((i) => i.members.some((m) => looks(i.path, m, depth + 1))));
+    };
+    cache.set(t, known = looks([], t, 0));
+  }
+  return known;
+}
+
+/** The static type `have` already says of a value which tuple it is, so narrowing it to `want` asserts nothing about that tuple. */
+export function claimsTuplesOf(types: TypeLookup, have: number, want: number): boolean {
+  const members = (t: number): readonly number[] => {
+    const e = types.getType(t);
+    return e?.tag === TY_UNION ? e.members : [t];
+  };
+  const known = new Set(members(have));
+  return members(want).every((m) => known.has(m) || !guardsTuple(types, m));
+}
+
 /**
  * The runtime guard of `t` tests callability and nothing else (its atoms are only `fn`: no class, tuple, literal, type id or
  * intersection requirement). Only then does a value known to be a closure pass the guard (refKindOf alone is no proof:

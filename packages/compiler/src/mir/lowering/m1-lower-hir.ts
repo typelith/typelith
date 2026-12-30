@@ -20,7 +20,7 @@ import {
 import {
   BOP_ADD, BOP_BIT_AND, BOP_BIT_OR, BOP_BIT_XOR, BOP_DIV, BOP_EQ, BOP_EXP, BOP_GE, BOP_GT, BOP_IN, BOP_INSTANCEOF,
   BOP_LE, BOP_LT, BOP_MOD, BOP_MUL, BOP_NE, BOP_SHL, BOP_SHR, BOP_SUB, BOP_USHR,
-  CONV_CHECK, CONV_COERCE, CONV_COERCE_DEFAULT, CONV_WIDEN, FLAG_JOIN_EVAL_PAIR, FLAG_CALL_SPREAD, FLAG_CALL_THIS, FLAG_SUPER_FRESH, FLAG_LOOP_DO_WHILE, FLAG_LOOP_FOR, FLAG_PROP_SET_PRIVATE, FLAG_TDZ_CHECK, FLAG_TDZ_EARLY,
+  FLAG_CONVERT_ASSERTED, CONV_CHECK, CONV_COERCE, CONV_COERCE_DEFAULT, CONV_WIDEN, FLAG_JOIN_EVAL_PAIR, FLAG_CALL_SPREAD, FLAG_CALL_THIS, FLAG_SUPER_FRESH, FLAG_LOOP_DO_WHILE, FLAG_LOOP_FOR, FLAG_PROP_SET_PRIVATE, FLAG_TDZ_CHECK, FLAG_TDZ_EARLY,
   HK_ARRAY_LIT, HK_AWAIT, HK_BINARY, HK_BLOCK, HK_BLOCK_EXPR, HK_BOX_GET, HK_BOX_NEW, HK_BOX_SET, HK_BREAK, HK_CALL_CLOSURE,
   HK_CALL_DIRECT, HK_CALL_METHOD, HK_CALL_SUPER, HK_CAPTURE_GET, HK_CLOSURE, HK_COND, HK_CONTINUE, HK_CONVERT,
   HK_ELEM, HK_ELEM_SET, HK_EXPR_STMT, HK_GLOBAL_GET, HK_GLOBAL_SET, HK_IF, HK_INSTANCEOF, HK_INTRINSIC, HK_LET, HK_LIT_BIGINT, HK_LIT_BOOL,
@@ -61,7 +61,8 @@ import {
   OP_NUM_UNOP, OP_OBJ_NEW, OP_PROP_GET, OP_PROP_HAS, OP_PROP_SET, OP_SEND, OP_STR_CMP, OP_STR_CONCAT, OP_STR_JOIN,
   OP_DBG_SAFEPOINT, OP_STRICT_EQ, OP_TDZ_CHECK, OP_TRUTHY, OP_TYPEOF, VK_BLOCK_PARAM, VK_INST, VK_PARAM, F_CHECK_AT_USE, F_PRIVATE_NAME, F_TDZ_EARLY, F_TDZ_STATIC, ARR_F64_LITERAL, REP_F64, REP_VALUE, REP_VOID, packWord0,
 } from "../ir/ops.ts";
-import { CLS_BIGINT, CLS_BOOLEAN, CLS_NUMBER, CLS_STRING, CLS_VOID, arrayElemOf, boxInnerOf, classCtorOf, classOf, classDefOf, funcSigOf, funcThisTypeOf, isArrayLike, repOfType } from "../ir/type-class.ts";
+import { enters } from "../ir/enters.ts";
+import { CLS_BIGINT, CLS_BOOLEAN, CLS_NUMBER, CLS_STRING, CLS_VOID, arrayElemOf, boxInnerOf, classCtorOf, classOf, classDefOf, funcSigOf, funcThisTypeOf, isArrayLike, repOfType, admitsNullish, claimsTuplesOf, guardsTuple } from "../ir/type-class.ts";
 
 /** Declaration path of the module initializer (`<module_init>`, DefKey = `<module key>#<init>`). */
 export const INIT_DECL_PATH = "<init>";
@@ -190,9 +191,11 @@ export class FuncLowerer {
       const needCheck = (isArrayLike(this.types, objTy) && !isArrayLike(this.types, valTy))
         || (body.op(inst) === OP_ELEM_GET && classOf(this.types, objTy) === CLS_STRING && classOf(this.types, valTy) !== CLS_STRING);
       if (!needCheck) continue;
-      const checked = body.newValue(VK_INST, objTy, -1);
-      body.insertInstBefore(b, inst, packWord0(OP_CONVERT_CHECK), checked, obj, objTy, body.instSites.get(inst));
-      body.setA(inst, checked);
+      body.setA(inst, enters(this.types, body, objTy, obj, (op, type, v) => {
+        const checked = body.newValue(VK_INST, type, -1);
+        body.insertInstBefore(b, inst, packWord0(op), checked, v, type, body.instSites.get(inst));
+        return checked;
+      }));
     }
   }
 
@@ -265,7 +268,7 @@ export class FuncLowerer {
     const type = this.body.valueType(v);
     if (repOfType(this.types, type) === REP_REF && classOf(this.types, type) !== CLS_STRING) return v;
     const own = classDefOf(this.types, this.retType);
-    if (own !== undefined && this.view.classInfo(own)?.superDef !== undefined) return this.check(v, this.retType);
+    if (own !== undefined && this.view.classInfo(own)?.superDef !== undefined) return this.check(v, this.retType, false);
     const done = this.newBlock(), object = this.newBlock(), ignored = this.newBlock();
     const result = this.b.addExplicitParam(done, this.retType);
     const next = (test: number, yes: number): void => {
@@ -285,7 +288,7 @@ export class FuncLowerer {
     this.b.jump(done, [this.ctorReceiver()]);
     this.b.sealBlock(object);
     this.b.cur = object;
-    this.b.jump(done, [this.check(v, this.retType)]);
+    this.b.jump(done, [this.check(v, this.retType, false)]);
     this.b.sealBlock(done);
     this.b.cur = done;
     return result;
@@ -311,9 +314,30 @@ export class FuncLowerer {
     this.b.declareVar(bind, this.seg.getBind(asBindingId(bind)).typeId);
   }
 
-  /** `v` as a value of type `ty`, checked. `void` drops the value and asks nothing of it (R1): what a `void` call returned stays. */
-  check(v: number, ty: number): number {
+  /**
+   * `v` as a value of type `ty`, checked. `void` drops the value and asks nothing of it (R1): what a `void` call returned stays.
+   * `asserted`: the source claims the type here. Otherwise a tuple is only unboxed (guardsTuple).
+   */
+  check(v: number, ty: number, asserted: boolean): number {
+    if (!asserted && classOf(this.types, ty) !== CLS_VOID) return enters(this.types, this.body, ty, v, (op, type, x) => this.emit(op, type, x, type));
     return this.emit(classOf(this.types, ty) === CLS_VOID ? OP_CONVERT_WIDEN : OP_CONVERT_CHECK, ty, v, ty);
+  }
+
+  /** `v!` where the type still has other members beside a tuple: such a value stays boxed, so null and undefined are tested here. */
+  private nonNull(v: number, ty: number): number {
+    if (repOfType(this.types, ty) === REP_REF || admitsNullish(this.types, ty) || !admitsNullish(this.types, this.body.valueType(v))) return this.check(v, ty, false);
+    const missing = this.newBlock(), present = this.newBlock(), join = this.newBlock();
+    const result = this.b.addExplicitParam(join, ty);
+    this.b.br(this.emit(OP_NULLISH_TEST, MTY_BOOLEAN, v, 0), missing, present);
+    this.b.sealBlock(missing);
+    this.b.sealBlock(present);
+    this.b.cur = missing;
+    this.b.jump(join, [this.check(v, ty, true)]); // throws
+    this.b.cur = present;
+    this.b.jump(join, [this.check(v, ty, false)]);
+    this.b.sealBlock(join);
+    this.b.cur = join;
+    return result;
   }
 
   /**
@@ -332,14 +356,14 @@ export class FuncLowerer {
       const slot = eh.slot;
       const stored = this.localSlots[slot]!;
       v = this.emit(OP_LOCAL_GET, stored, slot, 0);
-      if (stored !== declTy && type > 0) return this.check(v, type);
+      if (stored !== declTy && type > 0) return this.check(v, type, !claimsTuplesOf(this.types, declTy, type));
     }
     else {
       this.declare(bind);
       v = this.b.readVar(bind);
     }
     if (type > 0 && type !== declTy && type !== this.body.valueType(v)) {
-      const checked = this.check(v, type);
+      const checked = this.check(v, type, !claimsTuplesOf(this.types, declTy, type));
       if (eh !== undefined) eh.flowChecks.push(checked);
       return checked;
     }
@@ -741,7 +765,7 @@ export class FuncLowerer {
             || (classOf(this.types, objTy) === CLS_STRING && classOf(this.types, valTy) !== CLS_STRING)
           )
         ) {
-          obj = this.emit(OP_CONVERT_CHECK, objTy, obj, objTy);
+          obj = this.check(obj, objTy, false);
         }
         const res = this.emit(OP_ELEM_GET, ty, obj, idx);
         if (expectsElemRecv && this.body.valueKind(obj) === VK_BLOCK_PARAM) {
@@ -760,7 +784,7 @@ export class FuncLowerer {
         const v = this.expr(readElemSetValue(seg, node));
         // the check throws after what the index and the value do (evaluation order)
         if (expectsArray && !isArrayLike(this.types, this.body.valueType(obj))) {
-          obj = this.emit(OP_CONVERT_CHECK, objTy, obj, objTy);
+          obj = this.check(obj, objTy, false);
         }
         this.emit(OP_ELEM_SET, 0, obj, this.body.allocExtra([idx, v]));
         if (expectsArray && this.body.valueKind(obj) === VK_BLOCK_PARAM && this.b.cur >= 0) {
@@ -807,7 +831,10 @@ export class FuncLowerer {
         }
         const v = this.exprAs(src, ty);
         if (conv === CONV_COERCE_DEFAULT) return this.toStr(v, conv);
-        if (conv === CONV_CHECK) return this.check(v, ty);
+        if (conv === CONV_CHECK) {
+          if ((seg.flagsOf(n) & FLAG_CONVERT_ASSERTED) !== 0 || !guardsTuple(this.types, ty)) return this.check(v, ty, true);
+          return this.nonNull(v, ty);
+        }
         const code = conv === CONV_WIDEN ? OP_CONVERT_WIDEN : conv === CONV_COERCE ? OP_CONVERT_COERCE : -1;
         if (code < 0) throw this.ice(n, `unknown HK_CONVERT kind ${conv}`);
         return this.emit(code, ty, v, ty);
@@ -1063,7 +1090,7 @@ export class FuncLowerer {
         this.b.br(c, rhs, nonNull);
         this.b.sealBlock(nonNull);
         this.b.cur = nonNull;
-        const checked = this.emit(OP_CONVERT_CHECK, leftTy, l, leftTy);
+        const checked = this.check(l, leftTy, false);
         this.b.jump(join, [checked]);
       } else {
         this.b.br(c, rhs, join, [], [l]);

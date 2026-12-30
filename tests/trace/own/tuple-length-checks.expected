@@ -1,0 +1,9 @@
+read 4
+shrunk 1
+generic 2
+generic length 3
+closure 2
+narrowed 2
+element 2
+callback 2,9
+unchanged 24

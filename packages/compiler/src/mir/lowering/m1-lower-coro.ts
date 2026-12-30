@@ -244,8 +244,8 @@ export function lowerAwait(fl: FuncLowerer, n: NodeId, ty: number): number {
   const c = coroOf(fl, n, "await");
   if (c.kind === CORO_GEN) throw fl.ice(n, "await in a (sync) generator");
   const r = awaitValue(fl, fl.expr(asNodeId(fl.seg.slotA(n))));
-  // As the result of a call through a function type: checked here once, whatever is done to the value afterwards.
-  return fl.check(r, ty);
+  // Checked here once and as a whole, like a type that the source asserts: a value of a wrong type throws at the await, not at a later use.
+  return fl.check(r, ty, true);
 }
 
 export function lowerYield(fl: FuncLowerer, n: NodeId, ty: number): number {

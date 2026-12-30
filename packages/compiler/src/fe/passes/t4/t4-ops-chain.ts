@@ -424,7 +424,11 @@ class OpsChainDesugarer extends T4PassBase {
 
     if (!link.isOpt) {
       const nextExpr = withNodeOrigin(work, link.origNode, (): ExprId => {
-        if (link.kind === "check") return ed.convert(linkTy, CONV_CHECK, curExpr);
+        if (link.kind === "check") {
+          const check = ed.convert(linkTy, CONV_CHECK, curExpr);
+          work.setFlags(check, work.flagsOf(link.origNode));
+          return check;
+        }
         if (link.kind === "prop") {
           return ed.prop(linkTy, stored(curExpr), link.propStr);
         }

@@ -5,7 +5,7 @@ import { MirBody, POS_A, type MirFunc, type MirModule } from "./body.ts";
 import { intrinsicInfo } from "../lowering/intrinsics.ts";
 import { joinF64 } from "../../hir/tree/ops.ts";
 import {
-  F_CHECKED, F_CHECK_AT_USE, F_CTOR_STORE, F_ENTRY_CHECK, F_TDZ_STATIC, F_NO_THROW, F_PRIVATE_NAME, F_PROVEN, F_RT_COUNTS, F_SAT53, F_TDZ_EARLY, MTY_NAMES, OP_CONST_BOOL, OP_CONST_NUM,
+  F_CHECKED, F_CHECK_AT_USE, F_CTOR_STORE, F_TDZ_STATIC, F_NO_THROW, F_PRIVATE_NAME, F_PROVEN, F_RT_COUNTS, F_SAT53, F_TDZ_EARLY, MTY_NAMES, OP_CONST_BOOL, OP_CONST_NUM,
   OP_INTRINSIC, OP_NUM_BINOP, OP_STR_CMP, OP_NUM_CMP, OP_NUM_UNOP, OP_STRICT_EQ, REP_NAMES, REP_NONE,
   SLOT_DEF, SLOT_DEF_OPT, SLOT_IMM, SLOT_STR, SLOT_TYPE, SLOT_VAL, T_BR, T_JUMP, T_RETURN, T_SWITCH, T_THROW,
   T_UNREACHABLE, TERM_NAMES, opInfo, type SlotKind,
@@ -48,7 +48,6 @@ function flagText(flags: number): string {
   if ((flags & F_PRIVATE_NAME) !== 0) s += " !private";
   if ((flags & F_TDZ_STATIC) !== 0) s += " !static";
   if ((flags & F_CTOR_STORE) !== 0) s += " !ctorstore";
-  if ((flags & F_ENTRY_CHECK) !== 0) s += " !entry";
   return s;
 }
 
