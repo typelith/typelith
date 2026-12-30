@@ -666,6 +666,7 @@ own/lith-process-piped
 own/lith-process-piped-many
 own/lith-process-spawn
 own/llvm-fdiv-zero-sitofp
+own/local-class-outer-type-parameter
 own/local-declared-type
 own/local-free
 own/local-free-fresh-prims

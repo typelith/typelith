@@ -218,7 +218,7 @@ index 400c75a..620ceec 100644
      get_property_name_from_type_exported, is_distributed_type_parameter, is_tuple_type_exported,
 diff --git a/crates/tsrs_checker/src/lith.rs b/crates/tsrs_checker/src/lith.rs
 new file mode 100644
-index 0000000..1618943
+index 0000000..83c9521
 --- /dev/null
 +++ b/crates/tsrs_checker/src/lith.rs
 @@ -0,0 +1,529 @@
@@ -625,22 +625,22 @@ index 0000000..1618943
 +        self.create_array_type(element)
 +    }
 +
-+    /// One code (0 invariant, 1 covariant, 2 contravariant) per type parameter that the declaration of a class or interface
-+    /// lists itself. A measured variance counts only when the checker is sure of it; everything else is invariant.
-+    pub fn lith_own_type_param_variances(&mut self, declared: P<Type>) -> Vec<u32> {
++    /// One code (0 invariant, 1 covariant, 2 contravariant) per type parameter of a class or interface, those of the functions and
++    /// classes around the declaration first, as in its type arguments. A measured variance counts only when the checker is sure of it;
++    /// everything else is invariant.
++    pub fn lith_type_param_variances(&mut self, declared: P<Type>) -> Vec<u32> {
 +        if !declared.object_flags().intersects(ObjectFlags::ClassOrInterface) {
 +            return Vec::new();
 +        }
-+        let it = declared.as_interface_type();
-+        let local = it.local_type_parameters().len();
-+        if local == 0 {
++        let count = declared.as_interface_type().type_parameters().len();
++        if count == 0 {
 +            return Vec::new();
 +        }
 +        let all = self.get_variances(declared);
-+        if all.len() != it.type_parameters().len() {
-+            return vec![0; local];
++        if all.len() != count {
++            return vec![0; count];
 +        }
-+        all[all.len() - local..].iter().map(|&v| {
++        all.iter().map(|&v| {
 +            if v.intersects(VarianceFlags::AllowsStructuralFallback) {
 +                return 0;
 +            }

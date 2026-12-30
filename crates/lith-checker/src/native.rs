@@ -562,7 +562,7 @@ fn super_call(n: P<Node>) -> bool {
 #[lith::export]
 #[lith::fast]
 pub fn variances(x: f64, declared: u32) -> u32 {
-    let codes = cx(x).lith_own_type_param_variances(p(declared));
+    let codes = cx(x).lith_type_param_variances(p(declared));
     let list = &mut held(x).list;
     *list = codes;
     list.len() as u32
