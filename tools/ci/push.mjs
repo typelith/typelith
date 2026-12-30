@@ -1,14 +1,15 @@
-// Pushes an OCI layout (build/release-oci.mjs) to the registry under one tag. Blobs that the registry has are not sent again.
+// Pushes an OCI layout (build/release-oci.mjs) to the registry under one tag or more, set in the order given. Blobs that the
+// registry has are not sent again.
 //
-//   GITHUB_ACTOR=… GITHUB_TOKEN=… node tools/ci/push.mjs <layout> <tag>
+//   GITHUB_ACTOR=… GITHUB_TOKEN=… node tools/ci/push.mjs <layout> <tag>…
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_SOURCE } from "../../packages/compiler/src/host/commands/registry.ts";
 
-const [layout, tag] = process.argv.slice(2);
+const [layout, ...tags] = process.argv.slice(2);
 const { GITHUB_ACTOR: actor, GITHUB_TOKEN: secret } = process.env;
-if (!layout || !/^[\w][\w.-]{0,127}$/.test(tag ?? "") || !actor || !secret) throw Error("usage: GITHUB_ACTOR=… GITHUB_TOKEN=… node tools/ci/push.mjs <layout> <tag>");
+if (!layout || !tags.length || !tags.every(tag => /^[\w][\w.-]{0,127}$/.test(tag)) || !actor || !secret) throw Error("usage: GITHUB_ACTOR=… GITHUB_TOKEN=… node tools/ci/push.mjs <layout> <tag>…");
 
 const base = new URL(process.env.LITH_REGISTRY ?? DEFAULT_SOURCE.url), repository = base.pathname.slice("/v2/".length);
 // the secret goes over https, or to this machine
@@ -40,21 +41,24 @@ async function pushBlob(digest) {
 }
 
 const index = readFileSync(join(layout, "index.json")), sha = bytes => "sha256:" + createHash("sha256").update(bytes).digest("hex");
-const name = `${base.host}/${repository}:${tag}`;
 
 // A tag is what others have installed and pinned: it is never moved
-const there = await ask("GET", `${base.pathname}/manifests/${tag}`, [200, 404], { accept: JSON.parse(index).mediaType });
-if (there.status === 200) {
+const missing = [];
+for (const tag of tags) {
+  const there = await ask("GET", `${base.pathname}/manifests/${tag}`, [200, 404], { accept: JSON.parse(index).mediaType }), name = `${base.host}/${repository}:${tag}`;
+  if (there.status === 404) { missing.push(tag); continue; }
   const has = sha(Buffer.from(await there.arrayBuffer()));
   if (has !== sha(index)) throw Error(`${name} exists and is ${has}, not ${sha(index)}`);
   console.log(`${name} ${has} is already there`);
-  process.exit(0);
 }
+if (!missing.length) process.exit(0);
 
 for (const entry of JSON.parse(index).manifests) {
   const bytes = blob(entry.digest), manifest = JSON.parse(bytes);
   for (const { digest } of [manifest.config, ...manifest.layers]) await pushBlob(digest);
   await ask("PUT", `${base.pathname}/manifests/${entry.digest}`, [201], { body: bytes, type: manifest.mediaType });
 }
-await ask("PUT", `${base.pathname}/manifests/${tag}`, [201], { body: index, type: JSON.parse(index).mediaType });
-console.log(`${name} ${sha(index)}`);
+for (const tag of missing) {
+  await ask("PUT", `${base.pathname}/manifests/${tag}`, [201], { body: index, type: JSON.parse(index).mediaType });
+  console.log(`${base.host}/${repository}:${tag} ${sha(index)}`);
+}

@@ -1,5 +1,6 @@
 # After a merge: the toolchain of every platform is built from the one that main published before, and pushed as one release with
-# the tag main-<commit>. Pull requests start from it (pr.yml). Only the job `publish` may write packages.
+# its version and main-<commit> as tags. Pull requests start from it (pr.yml). Nothing is built or published when the newest release was
+# made of the same sources (tools/build/component-inputs.mjs). Only the job `publish` may write packages.
 name: main
 on:
   push:
@@ -12,7 +13,29 @@ concurrency:
   group: main-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      previous: ${{ steps.plan.outputs.previous }}
+      version: ${{ steps.plan.outputs.version }}
+      fits: ${{ steps.plan.outputs.fits }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - id: plan
+        env:
+          RUN: ${{ github.run_number }}
+        run: node tools/ci/plan.mjs --main "$GITHUB_SHA" "$RUN"
+
   build:
+    needs: prepare
+    # by hand on a branch it is built in any case
+    if: needs.prepare.outputs.build == 'true' || github.event_name == 'workflow_dispatch'
     name: build ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 350
@@ -52,11 +75,14 @@ jobs:
           node tools/build/linux-sysroot.mjs "$ARCH" "$HOME/sysroot"
           echo "LITH_LINUX_SYSROOT_${ARCH^^}=$HOME/sysroot" >> "$GITHUB_ENV"
       - name: Fetch the published toolchain
+        env:
+          PREVIOUS: ${{ needs.prepare.outputs.previous }}
         run: |
-          version=$(node tools/ci/plan.mjs --previous "$GITHUB_SHA^")
-          node tools/ci/toolchain.mjs fetch "$version" "$HOME/previous"
+          node tools/ci/toolchain.mjs fetch "$PREVIOUS" "$HOME/previous"
           echo "LITH_BOOTSTRAP=$HOME/previous" >> "$GITHUB_ENV"
-      - run: node tools/lith-native.mjs release "$RUNNER_TEMP/release" --version "main-$GITHUB_SHA" --llvm "$HOME/llvm"
+      - env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: node tools/lith-native.mjs release "$RUNNER_TEMP/release" --version "$VERSION" --llvm "$HOME/llvm"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ matrix.os }}
@@ -68,7 +94,7 @@ jobs:
         run: echo "The release for $OS failed, so nothing is published for this commit." >> "$GITHUB_STEP_SUMMARY"
 
   publish:
-    needs: build
+    needs: [prepare, build]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -84,8 +110,12 @@ jobs:
         with:
           pattern: release-*
           path: ${{ runner.temp }}/releases
-      - run: node tools/build/release-oci.mjs --join "main-$GITHUB_SHA" "$RUNNER_TEMP/joined" "$RUNNER_TEMP"/releases/release-*
+      - env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: node tools/build/release-oci.mjs --join "$VERSION" "$RUNNER_TEMP/joined" "$RUNNER_TEMP"/releases/release-*
+      # main-<commit> last: who finds it installs the version that its release.json names
       - name: Push
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node tools/ci/push.mjs "$RUNNER_TEMP/joined" "main-$GITHUB_SHA"
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: node tools/ci/push.mjs "$RUNNER_TEMP/joined" "$VERSION" "main-$GITHUB_SHA"

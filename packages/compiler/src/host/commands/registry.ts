@@ -54,7 +54,7 @@ export function client(): { download(url: string, accept?: string): Promise<Uint
   }
 
   async function attempt(start: URL, accept: string, signal: AbortSignal, waiting: () => void): Promise<Response> {
-    const repository = /^\/v2\/(.+)\/(?:manifests|blobs)\/[^/]+$/.exec(start.pathname)?.[1];
+    const repository = /^\/v2\/(.+)\/(?:manifests|blobs|tags)\/[^/]+$/.exec(start.pathname)?.[1];
     const key = start.origin + " " + repository;
     let url = start, redirects = 0, renewed = false;
     for (;;) {
