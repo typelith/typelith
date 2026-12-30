@@ -992,99 +992,82 @@ impl Comp {
     }
 }
 
-#[cfg(lith_inspect)]
+// For the probe of the session (probe.rs).
 impl Comp {
-    pub(super) fn inspect_resources(&mut self, pages: [usize; 2]) {
-        use crate::inspect::resources::allocation;
-        use lith_inspector::dev::ResourceKind::{GlyphAtlas, GpuTexture};
-        let Some(shared) = &self.inspect else { return };
-        let mut rows = self.images.inspect_resources();
-        // Only report device mirrors when presentation or a retained upload
-        // establishes GPU use. A reference frame has just the host atlas.
-        let gpu = self.backend.presents() || rows.iter().any(|r| r.kind == GpuTexture);
-        let mut atlas = |kind: u32, bytes: usize| {
-            rows.push(allocation(GlyphAtlas, kind, bytes, None));
-            if gpu {
-                for page in 0..=pages[kind as usize] {
-                    let mut mirror = allocation(GlyphAtlas, 2 + 2 * page as u32 + kind, bytes, None);
-                    mirror.estimated = true;
-                    rows.push(mirror);
-                }
-            }
-        };
-        atlas(0, self.atlas.pixels.len());
-        #[cfg(lapis_text)]
-        atlas(1, self.atlas.color.pixels.len());
-        shared.publish_textures(self.applied_seq, rows);
+    pub(crate) fn with_probe<R>(&mut self, f: impl FnOnce(&dyn crate::probe::SessionProbe, &mut Self) -> R) -> Option<R> {
+        self.probe.as_ref()?;
+        crate::probe::cold(|| {
+            let probe = self.probe.take()?;
+            let result = f(&*probe, self);
+            self.probe = Some(probe);
+            Some(result)
+        })
     }
+    pub fn images(&self) -> &Images { &self.images }
+    #[cfg(test)]
+    #[allow(dead_code)] // the tests of the debugger use it
+    pub(crate) fn images_mut(&mut self) -> &mut Images { &mut self.images }
+    pub fn atlas(&self) -> &Atlas { &self.atlas }
+    /// The atlas pages the last picture filled beside the current ones: (coverage, color). Only until the picture goes to the device.
+    pub fn full_pages(&self) -> (usize, usize) { (self.list.mono_pages.len(), self.list.color_pages.len()) }
+    /// Where the pointer of the window is, in points.
+    pub fn pointer(&self) -> (f64, f64) { self.pointer }
 
-    fn inspect_wheel(&mut self, x: f64, y: f64, dx: f64, dy: f64) {
+    /// A wheel tick as the platform's: it scrolls here, whatever T1 does, and T1 hears of it afterwards.
+    pub fn play_wheel(&mut self, x: f64, y: f64, dx: f64, dy: f64) {
         let id = self.wheel_at(x, y, dx, dy);
         self.side.emit(16, 0, 0, 0, x, y);
         self.side.emit_wide(19, id, (self.node_handle(id) >> 32) as u32, 0, 0, dx, dy);
         self.dirty = true;
     }
 
-    /// Drain injected inspect wheel & pointer samples even when the window is occluded.
-    pub(super) fn drain_inspect_inputs(&mut self) {
-        let shared = self.inspect.get_or_insert_with(|| crate::a11y::ui().inspect.clone()).clone();
-        shared.record.set_motion(self.in_motion());
-        // Injected wheel ticks scroll here like platform ones (T1 may be paused); T1 hears of them after.
-        for [x, y, dx, dy] in shared.take_wheels() {
-            self.inspect_wheel(x, y, dx, dy);
+    /// A mouse sample as `platform::drain_input` handles that of a window: the gesture recogniser sees it now and T1
+    /// is told through the event queue (a press carries its sequence number so a veto can name it).
+    pub fn play_pointer(&mut self, phase: u32, x: f64, y: f64, time: f64) {
+        use crate::wire::{Input, InputKind, PointerPhase};
+        self.pointer = (x, y);
+        let kind = match phase {
+            PointerPhase::Down => 17,
+            PointerPhase::Up => 18,
+            _ => 16,
+        };
+        let mut frame = 0;
+        if phase == PointerPhase::Down {
+            self.press = self.press.wrapping_add(1);
+            frame = self.press;
         }
-        // CDP mouse events and a drag play as platform pointer samples (the gesture track here, PointerEvents on T1).
-        let (samples, drag_done) = shared.take_samples(self.now);
-        if !samples.is_empty() {
-            self.dirty = true;
-        }
-        for (phase, x, y, time) in samples {
-            self.inspect_pointer(&shared, phase, x, y, time);
-        }
-        if drag_done {
-            shared.drag_done();
-        }
+        self.pointer_input(&Input { kind: InputKind::Pointer, id: 0, phase, press: self.press, time, dx: x, dy: y });
+        self.side.emit_wide(kind, 0, 0, frame, 0, x, y);
+        self.dirty = true;
     }
 
-    /// Highlight and picks against this frame's presented nodes, drawn on top.
-    pub(super) fn inspect_overlay(&mut self, windowed: bool) {
-        let shared = self.inspect.get_or_insert_with(|| crate::a11y::ui().inspect.clone()).clone();
-        // Inspect mode follows the window's pointer (points) like Chrome's hover highlight.
-        let pointer = windowed.then_some(self.pointer);
-        let scale = self.scale;
-        let mut draws = Vec::new();
-        {
-            let rect = |h: u64| -> Option<[f64; 4]> {
-                let slot = (h & 0xffffff) as u32;
-                if slot == 0 || slot >= self.max_slots {
-                    return None;
-                }
-                let i = self.slot_map[slot as usize];
-                let node = self.nodes.get(i as usize).filter(|n| i != 0 && n.id == h as u32)?;
-                if (node.flags & LIVE) == 0 || (node.flags & EXITING) != 0
-                    || self.node_high.get(&i).copied().unwrap_or(0) != (h >> 32) as u32 {
-                    return None;
-                }
-                Some([node.sx, node.sy, node.sw, node.sh].map(|v| f64::from(v) / scale))
-            };
-            shared.render(&rect, pointer, &mut |r, content, border| draws.push((r, content, border)));
+    /// Where the node `h` stands in the picture being drawn, in points.
+    pub fn drawn_rect(&self, h: u64) -> Option<[f64; 4]> {
+        let slot = (h & 0xffffff) as u32;
+        if slot == 0 || slot >= self.max_slots {
+            return None;
         }
-        if draws.is_empty() {
-            return;
+        let i = self.slot_map[slot as usize];
+        let node = self.nodes.get(i as usize).filter(|n| i != 0 && n.id == h as u32)?;
+        if (node.flags & LIVE) == 0 || (node.flags & EXITING) != 0
+            || self.node_high.get(&i).copied().unwrap_or(0) != (h >> 32) as u32 {
+            return None;
         }
-        let (cw, ch) = (self.clip.w, self.clip.h);
-        let p = self.clip.set(0, 0, cw, ch);
+        Some([node.sx, node.sy, node.sw, node.sh].map(|v| f64::from(v) / self.scale))
+    }
+
+    /// Marks a place on top of the picture being drawn.
+    pub fn draw_over(&mut self, rect: [f64; 4], content: u32, border: u32) {
+        let p = self.clip.set(0, 0, self.clip.w, self.clip.h);
         self.list.set_clip(p);
-        let scale = scale as f32;
-        for (rect, content, border) in draws {
-            let [x, y, w, h] = rect.map(|v| v as f32);
-            let (x0, y0, x1, y1) = (x * scale, y * scale, (x + w) * scale, (y + h) * scale);
-            if (content & 255) != 0 {
-                self.list.rect([x0, y0, x1, y1], [0.0; 4], content, 1.0, 0.0);
-            }
-            if (border & 255) != 0 {
-                self.list.rect([x0, y0, x1, y1], [0.0; 4], border, 1.0, scale);
-            }
+        let scale = self.scale as f32;
+        let [x, y, w, h] = rect.map(|v| v as f32);
+        let (x0, y0, x1, y1) = (x * scale, y * scale, (x + w) * scale, (y + h) * scale);
+        if (content & 255) != 0 {
+            self.list.rect([x0, y0, x1, y1], [0.0; 4], content, 1.0, 0.0);
+        }
+        if (border & 255) != 0 {
+            self.list.rect([x0, y0, x1, y1], [0.0; 4], border, 1.0, scale);
         }
     }
 }
@@ -1099,29 +1082,6 @@ impl Comp {
                 || n.anim.as_ref().is_some_and(|b| b.chans.iter().any(|(_, c)| c.active()))
                 || n.loops.as_ref().is_some_and(|l| l.iter().flatten().any(|t| t.pending)))
         })
-    }
-}
-
-#[cfg(lith_inspect)]
-impl Comp {
-    /// One injected mouse sample, as `platform::drain_input` handles a window's: the gesture recogniser sees it now and T1
-    /// is told through the event queue (a press carries its sequence number so a veto can name it).
-    fn inspect_pointer(&mut self, shared: &crate::inspect::Shared, phase: u32, x: f64, y: f64, time: f64) {
-        use crate::wire::{Input, InputKind, PointerPhase};
-        self.pointer = (x, y);
-        shared.inject(phase, x, y);
-        let kind = match phase {
-            PointerPhase::Down => 17,
-            PointerPhase::Up => 18,
-            _ => 16,
-        };
-        let mut frame = 0;
-        if phase == PointerPhase::Down {
-            self.press = self.press.wrapping_add(1);
-            frame = self.press;
-        }
-        self.pointer_input(&Input { kind: InputKind::Pointer, id: 0, phase, press: self.press, time, dx: x, dy: y });
-        self.side.emit_wide(kind, 0, 0, frame, 0, x, y);
     }
 }
 
@@ -1174,9 +1134,8 @@ fn unchanged_rows_share_pages_and_dropped_changes_are_not_published() {
     assert_eq!(old.0[0].as_ref().unwrap()[9].id, 9);
 }
 
-#[cfg(lith_inspect)]
 #[test]
-fn inspect_wheel_preserves_recycled_scroller_handle() {
+fn a_played_wheel_names_the_recycled_scroller() {
     use crate::{segments::NodeHandle, transport::{frame::Topology, Config, Transaction, Transport}};
 
     let mut t = Transport::new(Config { width: 100, height: 100, max_slots: 16, ..Config::default() }).unwrap();
@@ -1192,7 +1151,7 @@ fn inspect_wheel_preserves_recycled_scroller_handle() {
     t.commit(&mut tx).unwrap();
     c.frame(16.);
 
-    c.inspect_wheel(20., 30., 0., 10.);
+    c.play_wheel(20., 30., 0., 10.);
     let wheel = std::iter::from_fn(|| t.poll()).find(|e| e.kind == 19).unwrap();
     assert_eq!(u64::from(wheel.id) | (u64::from(wheel.high) << 32), handle.raw());
     assert_eq!((wheel.a, wheel.b), (0., 10.));

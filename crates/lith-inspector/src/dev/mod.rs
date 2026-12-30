@@ -106,8 +106,8 @@ pub fn registered() -> bool {
     UI.with_borrow(Option::is_some)
 }
 
-/// Freeze T1 first, then take only the matching immutable T0 publication.
-/// No UI and a temporarily unavailable T0 publication are distinct states.
+/// Freeze T1 first, then ask T0 for the same scene.
+/// No UI and a T0 that does not answer in time are distinct states.
 pub fn resource_snapshot() -> Result<Option<Snapshot>, SnapshotError> {
     UI.with_borrow(|ui| {
         let Some(provider) = ui.as_ref() else {

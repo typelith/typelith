@@ -41,7 +41,10 @@ pub(crate) struct SessionUi {
     watching: AtomicBool,
     host: OnceLock<Arc<Host>>,
     #[cfg(lapis_text)]
-    pub engine: OnceLock<crate::systext::Engine>, #[cfg(lith_inspect)] pub(crate) inspect: Arc<crate::inspect::Shared>,
+    pub engine: OnceLock<crate::systext::Engine>,
+    pub probe: crate::probe::SessionSlot,
+    #[cfg(feature = "os-tester")]
+    pub telemetry: crate::telemetry::Telemetry,
 }
 pub(crate) fn ui() -> Arc<SessionUi> {
     lapis_host::session::current().ui()
@@ -92,8 +95,7 @@ struct State {
     targets: HashMap<NodeId, i64>,
     /// The adapter is active (a screen reader has queried it)
     active: bool,
-    /// A client of the inspector reads the tree
-    #[cfg(lith_inspect)]
+    /// A client of a debugger reads the tree
     inspected: bool,
     /// The UI worker must send a full tree next frame (activation, adapter rebuilt)
     need_full: bool,
@@ -137,13 +139,10 @@ impl Host {
     /// it, or `LITH_UI_A11Y=1`.
     pub fn wanted(&self) -> bool {
         let s = self.state.lock();
-        #[cfg(lith_inspect)]
-        if s.inspected { return true; }
-        self.forced || s.active
+        self.forced || s.active || s.inspected
     }
-    /// The first client of the inspector came, or the last one left. Takes effect in the next frame.
-    #[cfg(lith_inspect)]
-    pub(crate) fn inspect(&self, on: bool) {
+    /// The first client that reads the tree came, or the last one left. Takes effect in the next frame.
+    pub fn inspect(&self, on: bool) {
         let mut s = self.state.lock();
         s.need_full |= on;
         s.inspected = on;
@@ -190,8 +189,7 @@ impl Host {
     }
     /// Inspect enters the same target-validated queue as an AT action. The
     /// event itself goes into T1's EventSeg, including in headless sessions.
-    #[cfg(lith_inspect)]
-    pub(crate) fn inspect_action(&self, handle: u64, action: accesskit::Action, value: Option<&str>) -> Option<crate::wire::Event> {
+    pub fn inspect_action(&self, handle: u64, action: accesskit::Action, value: Option<&str>) -> Option<crate::wire::Event> {
         let target_node = self.state.lock().targets.iter()
             .find_map(|(&id, &h)| (h as u64 == handle).then_some(id))?;
         let (id, seq, a, b) = self.enqueue_action(&ActionRequest {

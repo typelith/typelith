@@ -1,4 +1,4 @@
-//! Paused T1 pairs only with an immutable publication for the same scene.
+//! Paused T1 pairs only with what T0 has for the same scene.
 use std::{collections::BTreeMap, sync::Arc};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -26,7 +26,7 @@ pub struct Snapshot {
 
 pub trait ResourceSnapshots {
     fn t1_images(&self) -> Snapshot;
-    /// Nonblocking. None means not published or already evicted.
+    /// Asks T0 and waits for it, not for long: None when it does not have this scene by then. T1 waits here and holds nothing of the heap.
     fn t0_textures(&self, scene_seq: u64) -> Option<Arc<Snapshot>>;
 }
 

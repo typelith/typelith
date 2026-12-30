@@ -8,7 +8,7 @@ pub struct Image {
     pub w: u32,
     pub h: u32,
     pub refs: u32,
-    #[allow(dead_code)] // RAII lease held for Image lifetime; read when lith_inspect
+    /// Holds the quota, and says whose picture this is.
     pub(crate) lease: std::sync::Arc<crate::image::Lease>,
     base: std::sync::Arc<crate::image::Decoded>,
     levels: Vec<Option<Vec<u32>>>, // Levels 1.. (level 0 is base)
@@ -17,41 +17,10 @@ pub struct Image {
 #[derive(Default)]
 pub struct Images {
     table: std::collections::HashMap<u32, Image>,
-    // The cache can outlive the last scene reference until the next draw.
-    #[cfg(lith_inspect)]
-    retiring: Vec<(std::sync::Weak<crate::image::Lease>, [lith_inspector::dev::Resource; 2])>,
 }
 
 impl Images {
-    #[cfg(lith_inspect)]
-    pub(crate) fn inspect_resources(&mut self) -> Vec<lith_inspector::dev::Resource> {
-        use crate::inspect::resources::{allocation, image};
-        use lith_inspector::dev::ResourceKind::CpuImage;
-        let mut rows = Vec::new();
-        self.retiring.retain(|(lease, resources)| {
-            if lease.strong_count() == 0 { return false; }
-            rows.extend_from_slice(resources);
-            true
-        });
-        for (&id, entry) in &self.table {
-            let owner = entry.lease.owner;
-            let pixels = entry.base.pixels.len();
-            rows.extend(image(id, pixels, owner));
-            // GPU upload retains the renderer lease only after success. The
-            // UI has its own lease on the same reservation, even during exit.
-            if std::sync::Arc::strong_count(&entry.lease) > 1 {
-                rows.push(entry.texture());
-            }
-            for (i, level) in entry.levels.iter().enumerate() {
-                if let Some(mip) = level {
-                    let mut row = allocation(CpuImage, id, mip.len() * size_of::<u32>(), Some(owner));
-                    row.resource_id |= (i as u64 + 1) << 40;
-                    rows.push(row);
-                }
-            }
-        }
-        rows
-    }
+    pub fn all(&self) -> impl Iterator<Item = &Image> { self.table.values() }
 
     pub fn find(&self, id: u32) -> Option<&Image> {
         self.table.get(&id)
@@ -84,12 +53,6 @@ impl Images {
         let Some(entry) = self.table.get_mut(&id) else { return };
         entry.refs -= 1;
         if entry.refs == 0 {
-            #[cfg(lith_inspect)]
-            if std::sync::Arc::strong_count(&entry.lease) > 1 {
-                let lease = crate::inspect::resources::allocation(lith_inspector::dev::ResourceKind::Lease,
-                    id, crate::image::Lease::RESERVATION_BYTES, Some(entry.lease.owner));
-                self.retiring.push((std::sync::Arc::downgrade(&entry.lease), [entry.texture(), lease]));
-            }
             self.table.remove(&id);
         }
     }
@@ -116,18 +79,9 @@ impl Images {
 }
 
 impl Image {
-    #[cfg(lith_inspect)]
-    fn texture(&self) -> lith_inspector::dev::Resource {
-        // Both Metal and Vulkan upload the eager mip_chain.
-        let (mut w, mut h) = (self.w, self.h);
-        let mut pixels = 0;
-        for _ in 0..MAX_LEVELS {
-            pixels += w as usize * h as usize;
-            if w <= 1 || h <= 1 { break; }
-            (w, h) = level_size(w, h, 1);
-        }
-        crate::inspect::resources::allocation(lith_inspector::dev::ResourceKind::GpuTexture,
-            self.id, pixels * size_of::<u32>(), Some(self.lease.owner))
+    /// The pixels of this image and of each smaller copy made so far.
+    pub fn levels(&self) -> impl Iterator<Item = &[u32]> {
+        std::iter::once(&self.base.pixels[..]).chain(self.levels.iter().flatten().map(|level| &level[..]))
     }
 
     fn level_ref(&self, k: u32) -> &[u32] {

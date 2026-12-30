@@ -132,6 +132,8 @@ impl GpuBackend {
         (w as i32, h as i32)
     }
 
+    pub(super) fn uploads(&self) -> &Uploads { &self.uploads }
+
     pub(super) fn evict_images(&mut self, images: &crate::images::Images) {
         self.uploads.evict(&mut self.mt, images);
     }

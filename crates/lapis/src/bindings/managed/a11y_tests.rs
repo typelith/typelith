@@ -169,7 +169,6 @@ fn what_the_compositor_moves_is_where_it_is_shown_for_the_reader() {
 
 /// A client of the inspector reads the records and nobody the updates: none waits, and nothing is kept once the client left. The
 /// screen reader that comes later gets the whole tree.
-#[cfg(lith_inspect)]
 #[test]
 fn updates_wait_for_a_screen_reader_only() {
     let _serial = crate::SESSION_TEST_LOCK.lock();

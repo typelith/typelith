@@ -91,7 +91,7 @@ impl Uploads {
             }
             device.release_image(id);
             #[cfg(feature = "os-tester")]
-            crate::a11y::ui().inspect.telemetry.releases.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            crate::a11y::ui().telemetry.releases.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             false
         });
     }
@@ -131,7 +131,7 @@ impl Uploads {
                 device.upload_image(id, w, h, bytemuck::cast_slice(res.images.level(id, 0).expect("image base")))?;
                 entry.insert(lease);
                 #[cfg(feature = "os-tester")]
-                crate::a11y::ui().inspect.telemetry.uploads.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                crate::a11y::ui().telemetry.uploads.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
         }
         Ok(())
@@ -237,6 +237,16 @@ impl Backend {
                 result
             }
         }
+    }
+    /// The images the device has, some of them of no scene any more.
+    #[allow(dead_code)] // only a debugger asks
+    pub(crate) fn device_images(&self) -> impl Iterator<Item = (u32, &crate::image::Lease)> {
+        let uploads = match &self.0 {
+            Device::Cpu(_, uploads) => uploads,
+            #[cfg(any(all(target_vendor = "apple", feature = "gpu"), lapis_vulkan))]
+            Device::Gpu(g) => g.uploads(),
+        };
+        uploads.images.iter().map(|(&id, lease)| (id, &**lease))
     }
     /// Drops device images retired since the last frame, without waiting for the next draw.
     pub fn evict_images(&mut self, images: &Images) {

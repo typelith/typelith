@@ -74,7 +74,6 @@ pub(crate) fn route(seq: u64) -> Route {
 }
 fn routed(seq: u64, emitted: bool) {
     crate::a11y::ui()
-        .inspect
         .telemetry
         .routes
         .push([seq, now_ns(), emitted as u64, 0]);

@@ -116,6 +116,11 @@ impl CompositorSession {
             .map(AsRef::as_ref)
             .ok_or_else(|| "lapis: session stopped".into())
     }
+    /// What `f` finds on T0 between two frames, also while the picture rests or is stepped by hand. T0 needs nothing of the caller's
+    /// thread for it. None: no T0, or no answer within `limit`.
+    pub fn ask<T: Send + 'static>(&self, limit: std::time::Duration, f: impl FnOnce(&mut crate::compositor::Comp) -> T + Send + 'static) -> Option<T> {
+        crate::query(self.live().ok()?, Some(limit), f).ok()
+    }
     pub fn transport(&mut self) -> Result<&mut Transport, String> {
         self.live()?;
         Ok(self.transport.as_mut().unwrap())

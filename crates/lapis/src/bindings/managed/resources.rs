@@ -6,7 +6,7 @@ use lith::{Pinned, Scope};
 impl LapisCompositor {
     #[cfg(feature = "os-tester")]
     fn record_image_counts(&self) {
-        self.inspect_host().ui::<crate::a11y::SessionUi>().inspect.telemetry.images(
+        self.host.ui::<crate::a11y::SessionUi>().telemetry.images(
             self.assets.decoders.image_workers_occupied(), self.ui.pending_images().len());
     }
 

@@ -2,6 +2,7 @@ use super::{transport_error, word};
 use crate::{
     bindings::compositor::{Session, WakePort},
     icons::Icons,
+    probe::cold,
     transport::{Config, EventBatch, Transaction, Transport},
     ui::{
         producer::Producer,
@@ -49,7 +50,8 @@ pub struct LapisCompositor {
     /// Decode thread and cache directory of the session.
     pub(super) assets: crate::assets::Assets,
     /// Semantic records, geometry and AccessKit updates (a11y.rs).
-    pub(super) a11y: super::a11y::A11y, #[cfg(lith_inspect)] pub(super) inspect: crate::inspect::Inspect,
+    pub(super) a11y: super::a11y::A11y,
+    pub(super) probe: Option<Box<dyn crate::probe::DocumentProbe>>,
 }
 
 impl LapisCompositor {
@@ -90,8 +92,8 @@ impl LapisCompositor {
         #[cfg(feature = "os-tester")]
         {
             let ui = self.host.ui::<crate::a11y::SessionUi>();
-            ui.inspect.telemetry.init(self.host.id);
-            ui.inspect.telemetry.quota.set(self.ui.images.image_lease_bytes()).ok();
+            ui.telemetry.init(self.host.id);
+            ui.telemetry.quota.set(self.ui.images.image_lease_bytes()).ok();
         }
         let mut session = Session::prepare_for(config, self.host.clone())?;
         if let Some(wake) = wake {
@@ -192,7 +194,8 @@ impl LapisCompositor {
             edit: Default::default(),
             mv: super::values::Values::session(),
             assets: Default::default(),
-            a11y: Default::default(), #[cfg(lith_inspect)] inspect: Default::default(),
+            a11y: Default::default(),
+            probe: crate::probe::document(),
         }
     }
 }
@@ -463,10 +466,9 @@ impl LapisCompositor {
     #[lith::fast]
     pub fn set_cursor(&self, kind: f64) {
         let _ = kind;
-        // The inspector reports the shape the app asked for, window or not.
-        #[cfg(lith_inspect)]
-        if (0.0..256.0).contains(&kind) {
-            self.inspect_host().ui::<crate::a11y::SessionUi>().inspect.set_cursor_kind(kind as u32);
+        // A debugger reports the shape the app asked for, window or not.
+        if let Some(p) = self.probe.as_deref().filter(|_| (0.0..256.0).contains(&kind)) {
+            cold(|| p.cursor(kind as u32));
         }
         #[cfg(lapis_window)]
         if let Some(session) = &self.session {
@@ -582,12 +584,11 @@ impl LapisCompositor {
         let layout = self.tx.layout;
         let seq = session.commit(&mut self.tx)?;
         #[cfg(feature = "os-tester")]
-        self.host.ui::<crate::a11y::SessionUi>().inspect.telemetry.commit(if nonempty { seq } else { 0 });
+        self.host.ui::<crate::a11y::SessionUi>().telemetry.commit(if nonempty { seq } else { 0 });
         if let Some(m) = layout { self.sent_epoch = m.seq; }
         if let Some(next) = self.pending_scene.take() {
             self.acknowledge_scene(next, seq as u32);
-            #[cfg(lith_inspect)]
-            self.inspect.committed(seq);
+            if let Some(p) = self.probe.as_deref() { cold(|| p.committed(seq)); }
         }
         Ok(seq as f64)
     }
@@ -814,10 +815,3 @@ fn a_change_of_the_system_fonts_reaches_the_next_layout() {
     assert!(!layout(&mut app), "once");
 }
 
-#[cfg(lith_inspect)]
-impl LapisCompositor {
-    /// The session the inspector registers on (inspect shard only).
-    pub(super) fn inspect_host(&self) -> std::sync::Arc<lapis_host::session::WindowHostEndpoint> {
-        self.host.clone()
-    }
-}

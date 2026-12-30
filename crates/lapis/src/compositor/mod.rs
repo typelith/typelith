@@ -878,7 +878,9 @@ pub struct Comp {
     /// Overlay layers of text editing (selection, caret, composition underline), by node index.
     edit: crate::edit_layer::EditLayers,
     /// Backgrounds, decoration lines and focus rings of inline spans, by node index.
-    inline: crate::inline_layer::InlineLayers, #[cfg(lith_inspect)] inspect: Option<std::sync::Arc<crate::inspect::Shared>>,
+    inline: crate::inline_layer::InlineLayers,
+    /// That of the session.
+    pub(crate) probe: Option<std::sync::Arc<dyn crate::probe::SessionProbe>>,
     /// Whether the picture needs redrawing (an idle window VSync skips GPU submission to save CPU / GPU).
     pub(crate) dirty: bool,
     /// The frame being drawn shows an animation without an end, so the next one differs. What is not drawn does not count.
@@ -957,7 +959,8 @@ impl Comp {
             effect_window: Default::default(),
             press: 0,
             edit: Default::default(),
-            inline: Default::default(), #[cfg(lith_inspect)] inspect: None,
+            inline: Default::default(),
+            probe: crate::a11y::ui().probe.0.clone(),
             dirty: true,
             endless: Default::default(),
             project_cache: Default::default(),
@@ -1064,13 +1067,7 @@ impl Comp {
         {
             self.dirty = true;
         }
-        #[cfg(lith_inspect)]
-        {
-            self.drain_inspect_inputs();
-            if self.inspect.as_ref().is_some_and(|i| i.has_pending_work()) {
-                self.dirty = true;
-            }
-        }
+        self.dirty |= self.with_probe(|p, c| p.frame(c)).unwrap_or(false);
         let (w, h) = self.backend.size();
         let (slots, external) = slots::SlotFrame::begin(w, h);
         self.dirty |= self.external != external;
@@ -1103,7 +1100,8 @@ impl Comp {
         for i in 0..self.retiring.len() {
             let RetiringLayer { node, origin: [x, y], scale: [sx, sy], opacity, parent, .. } = self.retiring[i];
             if parent == 0 { self.render(node, x, y, sx, sy, opacity); }
-        } #[cfg(lith_inspect)] self.inspect_overlay(windowed);
+        }
+        self.with_probe(|p, c| p.drawn(c, windowed));
         *self.project_cache.borrow_mut() = None;
         self.edit.end_frame();
         // Keep the last successful pages until submission succeeds. A dropped
@@ -1115,8 +1113,6 @@ impl Comp {
                 [self.environment.width, self.environment.height, self.scale], revision, routing);
         }
         // recycle() discards the sealed page buffers after encoding.
-        #[cfg(lith_inspect)]
-        let pages = [self.list.mono_pages.len(), self.list.color_pages.len()];
         if self.backend.previous_complete() {
             self.reclaim_retired();
         }
@@ -1136,8 +1132,6 @@ impl Comp {
         if outcome != FrameOutcome::Submitted || !present(&mut self.backend) {
             return FrameOutcome::Dropped;
         }
-        #[cfg(lith_inspect)]
-        self.inspect_resources(pages);
         self.external = external;
         candidate.submit();
         // The presenter of macOS says it itself, when the picture can be shown.

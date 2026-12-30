@@ -49,8 +49,8 @@ impl Control {
 }
 
 impl Inspect {
-    pub(crate) fn drain_input(&self, events: &mut crate::segments::EventSeg) {
-        let Some(live) = &self.0 else { return };
+    pub(super) fn drain_input(&self, events: &mut crate::segments::EventSeg) {
+        let Some(live) = self.watched() else { return };
         let mut state = live.shared.control.state.lock();
         if matches!(state.pending, Some(Barrier::Input)) {
             for event in state.input.drain(..) {
@@ -60,8 +60,8 @@ impl Inspect {
         }
     }
 
-    pub(crate) fn committed(&self, seq: u64) {
-        let Some(live) = &self.0 else { return };
+    pub(super) fn commit_shown(&self, seq: u64) {
+        let Some(live) = self.watched() else { return };
         let mut state = live.shared.control.state.lock();
         if matches!(state.pending, Some(Barrier::Commit)) {
             state.pending = Some(Barrier::Present(seq));
@@ -313,7 +313,7 @@ mod tests {
         shared.control.state.lock().pending = Some(Barrier::Drag);
         // T1 draining or committing cannot open a drag that T0 has not finished.
         let inspect = Inspect(None);
-        inspect.committed(1);
+        inspect.commit_shown(1);
         assert!(matches!(shared.control.state.lock().pending, Some(Barrier::Drag)));
         shared.presented(9, 1., false, &mut backend);
         assert_eq!(shared.control.frame(), 0);

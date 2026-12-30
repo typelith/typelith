@@ -63,15 +63,14 @@ impl LapisCompositor {
             return self.events.as_mut().ok_or("lapis: missing event slot")?.publish_edits(batch);
         }
         #[cfg(feature = "os-tester")]
-        let ui = self.inspect_host().ui::<crate::a11y::SessionUi>();
+        let ui = self.host.ui::<crate::a11y::SessionUi>();
         #[cfg(feature = "os-tester")]
-        ui.inspect.telemetry.begin_turn();
+        ui.telemetry.begin_turn();
         let events = self.events.as_mut().ok_or("lapis: EventSeg not attached")?;
         if events.pending() != 0 { return events.publish(); }
         let mut left = events.capacity();
-        #[cfg(lith_inspect)]
-        {
-            self.inspect.drain_input(events);
+        if let Some(p) = self.probe.as_deref() {
+            crate::probe::cold(|| p.input(events));
             left -= events.pending();
         }
         let limit = if self.mode == Mode::Free { 64 } else { u32::MAX };
@@ -84,7 +83,7 @@ impl LapisCompositor {
                 break;
             };
             #[cfg(feature = "os-tester")]
-            ui.inspect.telemetry.poll();
+            ui.telemetry.poll();
             self.events.as_mut().unwrap().push(event);
             left -= 1;
         }

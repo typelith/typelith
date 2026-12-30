@@ -93,7 +93,8 @@ impl LapisCompositor {
         }
         self.pending_scene = Some(PendingScene {
             producer, paths, layers: self.edit.layers.len(), values, writes,
-        }); #[cfg(lith_inspect)] self.inspect_publish();
+        });
+        if self.probe.is_some() { crate::probe::cold(|| self.show_scene()); }
         Ok(())
     }
     pub fn format_tx(&self) -> String {
@@ -253,24 +254,21 @@ impl LapisCompositor {
     }
 }
 
-#[cfg(lith_inspect)]
 impl LapisCompositor {
-    /// Tell the inspector that there is a new scene and where to read it (inspect shard only).
-    fn inspect_publish(&mut self) {
-        let host = self.inspect_host();
-        let source: std::ptr::NonNull<dyn crate::inspect::Source> = std::ptr::NonNull::from(&mut *self);
-        self.inspect.publish(&host, &self.ui, source);
+    /// Tells the probe that there is a new scene and where to read it.
+    fn show_scene(&mut self) {
+        let source: std::ptr::NonNull<dyn crate::probe::Source> = std::ptr::NonNull::from(&mut *self);
+        if let Some(p) = self.probe.as_deref_mut() { p.scene(&self.host, &self.ui, source); }
     }
 }
-#[cfg(lith_inspect)]
-impl crate::inspect::Source for LapisCompositor {
-    fn scene(&self) -> crate::inspect::Scene<'_> {
-        crate::inspect::Scene {
+impl crate::probe::Source for LapisCompositor {
+    fn scene(&self) -> crate::probe::Scene<'_> {
+        crate::probe::Scene {
             ui: &self.ui,
             root: self.root,
             semantics: self.a11y.sem.as_ref(),
-            geometry: self.transport().map(crate::transport::Transport::inspect_geometry),
-            inspect: &self.inspect,
+            session: self.session.as_ref(),
+            probe: self.probe.as_deref(),
         }
     }
 }

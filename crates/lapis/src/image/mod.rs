@@ -1,10 +1,7 @@
 //! UI-side image decoding. Pixels are premultiplied RGBA8 (0xAABBGGRR).
 //! No managed heap or global state.
 #![forbid(unsafe_code)]
-#[cfg(not(lith_inspect))]
 pub(crate) use table::Lease;
-#[cfg(lith_inspect)]
-pub(crate) use table::RenderLease as Lease;
 mod table;
 #[cfg(feature = "rt")]
 pub(crate) mod workers;

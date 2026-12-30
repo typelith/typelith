@@ -992,10 +992,9 @@ pub(crate) fn paint_key(positioned: bool, z: f32) -> i64 {
 #[cfg(test)]
 mod incremental_tests;
 
-#[cfg(lith_inspect)]
 impl UiStyle {
-    /// A registered style's unconditioned record, as registered (inspect shard only).
-    pub(crate) fn inspect_base(&self, id: u16) -> Option<&StyleProps> {
+    /// A registered style's unconditioned record, as registered.
+    pub fn unconditioned(&self, id: u16) -> Option<&StyleProps> {
         let records = self.styles.get(id as usize)?;
         records.iter().find(|r| r.cond.req | r.cond.req2 | r.cond.req_container == 0).map(|r| &r.props)
     }
