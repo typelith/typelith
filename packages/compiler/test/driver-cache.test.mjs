@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { CacheVerifyError, Tier0Store, openTier0 } from "../src/driver/cache/store.ts";
+import { CacheVerifyError, HEADER, Tier0Store, openTier0 } from "../src/driver/cache/store.ts";
 import { nativeReachability } from "../src/driver/pipeline.ts";
 import { computeHirCacheKey } from "../src/fe/plan.ts";
 import { cacheVersions, objKey } from "../src/driver/cache/keys.ts";
@@ -43,7 +43,7 @@ describe("Tier0Store", () => {
       assert.equal(s.get("obj", KEY), undefined);
       s.write("obj", KEY, bytes("object"));
       assert.deepEqual([...s.get("obj", KEY)], [...bytes("object")]);
-      assert.deepEqual(s.stats.obj, { hits: 1, misses: 1, writes: 1, verified: 0, bytesRead: 26, bytesWritten: 26 });
+      assert.deepEqual(s.stats.obj, { hits: 1, misses: 1, writes: 1, verified: 0, bytesRead: HEADER + 6, bytesWritten: HEADER + 6 });
       const shard = join(dir, "lith-tier0", "v3", "cur", "obj", "ab");
       assert.deepEqual(readdirSync(shard), [KEY], "no temp files left behind");
       // a second store (another worker) sees the entry
@@ -507,7 +507,7 @@ it("promotes an old entry by link, recovers from corruption and verifies each bu
     assert.deepEqual(s.get(tier, KEY), bytes("one"));
     assert.equal(statSync(path("cur")).ino, inode);
     const bad = readFileSync(path("cur"));
-    bad[20] ^= 1;
+    bad[HEADER] ^= 1;
     writeFileSync(path("cur"), bad);
     const normal = openTier0(host, dir);
     normal.through(tier, KEY, () => tier, () => bytes("one"));
@@ -558,5 +558,5 @@ it("an entry brought back from the old generation counts toward the quota of the
   renameSync(join(s.root, "cur"), join(s.root, "old"));
   assert.ok(s.read("obj", KEY));
   const size = name => statSync(join(s.root, "cur", name), { throwIfNoEntry: false })?.size ?? 0;
-  assert.equal(size(".blocks") * 1024 + size(".tail"), 3020);
+  assert.equal(size(".blocks") * 1024 + size(".tail"), HEADER + 3000);
 });
