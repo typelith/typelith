@@ -23,6 +23,8 @@ A suite is a row of `tools/gates/catalogue.mjs`: what it proves, how it starts, 
 
 Two rules keep this honest, both in the check `inputs`: every tracked file is read by a suite or stands in the short list of files that nobody reads, and a path of which only a wide start is known has to say what it means. The tests of the selection itself read the whole repository, so they run for every change. A change of how suites are started runs one suite of each kind. A change of what every import is resolved with, such as a setting of the lock file, runs everything, and the summary says so in its first line.
 
+`--explain` with `--changed` also names, as `LATER`, the suites that read something changed but that only the daily run has. The summary of a pull request lists them too.
+
 ```sh
 node tools/gates/scope.mjs --explain <path>   # the suites that read a file, and the way there
 node tools/gates/trace.mjs [<suite>…]         # Linux: compares what the suites open with what the graph says

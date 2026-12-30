@@ -1,15 +1,14 @@
-// @lapisui/play-billing on Android: drift check + dev/release E2E verifying typed UNSUPPORTED_OS without Play Store.
+// @lapisui/play-billing on Android: dev/release E2E verifying typed UNSUPPORTED_OS without Play Store.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterPrefix, buildApk, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
+import { afterPrefix, buildApk, installAndStart, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2ebilling";
 const skip = skipReason();
-registerDriftTest(test, assert, PKG);
 
 for (const mode of ["dev", "release"]) {
   test(`a lith APK probes Play Store and returns typed UNSUPPORTED_OS without Google Play (${mode})`, { skip }, async () => {

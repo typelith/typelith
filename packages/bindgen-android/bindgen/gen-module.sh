@@ -9,8 +9,8 @@
 #   --module   the module name; it prefixes every JNI table id, and the tables of all the modules of one program share a bridge, so it is
 #              unique per package/subentry: `<package>_android` (e.g. device_android, keychain_biometric_android)
 #   --name     output stem (default `android` → `android.gen.ts` + `android.jni.gen.ts`; subentries use e.g. `android-alarm` or `android-biometric`)
-#   --dest     the two .ts files and the module's own lith-native.json row are written there (the drift check of the package's android
-#              test); without it the package's src/gen
+#   --dest     the two .ts files and the module's own lith-native.json row are written there (for
+#              packages/compiler/test/bindgen-android-packages.test.mjs); without it the package's src/gen
 #              is updated and the module's entry merged into lith-native.json
 #   --require  extra `requires` of the module (permissions, components, queries …): what the driver synthesizes the manifest from
 # Needs: a JDK (javac, jar), LITH_ANDROID_JAR (android-29/android.jar), ANDROID_HOME (android-35 for compiling the firmware classes).
@@ -40,7 +40,7 @@ done
 (cd "$w/slice" && [ ${#jar_files[@]} -gt 0 ] && jar xf "$LITH_ANDROID_JAR" "${jar_files[@]}"; cd "$w/slice" && jar cf "$w/slice.jar" .)
 "$(node "$lith/tools/lib/native-lith.mjs")" bindgen android "$w/slice.jar" --shared-runtime --no-batch --module "$module" -o "$w/out" --name "$stem.gen.ts" --jni-out "$w/jni" "$@"
 # bindgen writes a whole src/gen: take only the android pieces and merge the module's manifest row (with --dest, into a lith-native.json
-# there that holds this row alone: what the drift check compares with the package's)
+# there that holds this row alone: what that test compares with the package's)
 manifest=$pkg/lith-native.json
 if [ -n "$dest" ]; then manifest=$dest/lith-native.json; else dest=$pkg/src/gen; fi
 mkdir -p "$dest"; cp "$w/out/$stem.gen.ts" "$w/out/$stem.jni.gen.ts" "$dest/"

@@ -1,16 +1,14 @@
-// @lapisui/camera on Android (preview and scanner: scanner.android.test.mjs): drift check + dev/release E2E against real Camera2 HAL.
+// @lapisui/camera on Android (preview and scanner: scanner.android.test.mjs): dev/release E2E against real Camera2 HAL.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { adb, afterPrefix, answerPermission, buildApk, installAndStart, launch, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
+import { adb, afterPrefix, answerPermission, buildApk, installAndStart, launch, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2ecamera";
 const skip = skipReason();
-registerDriftTest(test, assert, PKG);
-registerDriftTest(test, assert, PKG, { stem: "android-scanner" });
 
 for (const mode of ["dev", "release"]) {
   test(`a lith APK opens Camera2 and captures a real JPEG frame through @lapisui/camera (${mode})`, { skip }, async () => {

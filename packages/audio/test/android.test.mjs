@@ -1,11 +1,11 @@
-// @lapisui/audio + /record on Android: drift checks + dev/release E2E against MediaPlayer, MediaSession, AudioManager, and MediaRecorder.
+// @lapisui/audio + /record on Android: dev/release E2E against MediaPlayer, MediaSession, AudioManager, and MediaRecorder.
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { adb, afterPrefix, apiLevel, answerPermission, buildApk, installAndStart, registerDriftTest, serveToApp, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
+import { adb, afterPrefix, apiLevel, answerPermission, buildApk, installAndStart, serveToApp, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2eaudio";
@@ -19,9 +19,6 @@ function focusStack() {
   assert.ok(stack, "missing Audio Focus stack in dumpsys audio");
   return stack[1];
 }
-
-registerDriftTest(test, assert, PKG);
-registerDriftTest(test, assert, PKG, { script: "bindgen/android/gen-record.sh", stem: "android-record" });
 
 for (const mode of ["dev", "release"]) {
   test(`a lith APK plays audio and publishes MediaSession metadata with 0 mic permissions (${mode})`, { skip }, async () => {

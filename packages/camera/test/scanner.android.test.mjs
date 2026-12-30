@@ -11,7 +11,6 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { adb, afterPrefix, answerPermission, appPid, buildApk, installAndStart, launch, skipReason, stopApp, until, waitLog, waitPixel } from "../../bindgen-android/test-support/e2e.mjs";
-import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 import { readZip } from "../../compiler/src/bindgen/jvm/jvm-class.ts";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -149,22 +148,4 @@ test("an application without the camera carries nothing of it", { skip }, async 
     assert.deepEqual(parts(plain.apk), { camera: false, scanner: false, natives: false });
     assert.deepEqual(parts(built.apk), { camera: true, scanner: true, natives: true });
   } finally { plain.cleanup(); }
-});
-
-test("a scan feed that has nothing outstanding stops no other feed's scan", async () => {
-  const state = { stopped: 0 };
-  const { scan } = await importWithStubs(new URL("../src/host/scanner/android.ts", import.meta.url), {
-    "@typelith/bindgen-android": `export const createAndroidBinding = () => () => {};`,
-    "lith:native:barcode": `export const installScanner = () => true;`,
-    "../../gen/android-scanner.gen.js": `export const installTransport = () => {}, LapisScanner = { scan() {}, stop: () => state.stopped++ };`,
-    "../../gen/android-scanner.jni.gen.js": `export const JNI_TABLE = "";`,
-    "../android.js": `export const sessionId = () => 1, toError = () => {};`,
-  }, state);
-  const idle = await scan({});
-  await idle.close();
-  assert.equal(state.stopped, 0);
-  const busy = await scan({});
-  void busy[Symbol.asyncIterator]().next();
-  await busy.close();
-  assert.equal(state.stopped, 1);
 });

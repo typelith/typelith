@@ -15,7 +15,7 @@ import { admitGateStep } from "./gates/admission.mjs";
 import { canSplit, inTier, missingOn, SUITES, suiteById, table } from "./gates/catalogue.mjs";
 import { changedFiles } from "./gates/change.mjs";
 import { childCpuSeconds, formatCost } from "./gates/cost.mjs";
-import { REPO_ROOT as root, select } from "./gates/scope.mjs";
+import { laterThan, REPO_ROOT as root, select } from "./gates/scope.mjs";
 import { parseShard } from "./gates/shard.mjs";
 import { end } from "./lib/end.mjs";
 import { capacity } from "./lib/joblock.mjs";
@@ -111,12 +111,14 @@ function leftOut(suite) {
 }
 const wanted = SUITES.filter(suite => (step ? suite.id === step : inTier(suite, tier)) && (!named || !leftOut(suite)));
 
+const later = selection && !step ? laterThan(tier, selection).map(suite => ({ id: suite.id, tier: suite.when, why: selection.why.get(suite.id) ?? filesOf(suite).map(file => selection.why.get(file)).find(Boolean) })) : [];
+
 if (explain && json) {
   const steps = wanted.map(suite => {
     const why = leftOut(suite), files = suite.tests && !suite.body ? filesOf(suite) : undefined;
     return { id: suite.id, run: why === undefined, why: why ?? selection?.why.get(suite.id) ?? files?.map(file => selection?.why.get(file)).find(Boolean), ...(files && { files, all: plan[suite.id] }) };
   });
-  console.log(JSON.stringify({ tier, all: selection?.all, steps }));
+  console.log(JSON.stringify({ tier, all: selection?.all, steps, later }));
   await end(0);
 }
 if (explain) {
@@ -124,6 +126,7 @@ if (explain) {
     const why = leftOut(suite), files = suite.tests ? filesOf(suite) : [], first = selection?.why.get(suite.id) ?? files.map(file => selection?.why.get(file)).find(Boolean);
     console.log(why === undefined ? `RUN   ${suite.id}${suite.tests ? ` (${files.length} of ${plan[suite.id].length} files)` : ""}${first ? `: ${first}` : ""}` : `SKIP  ${suite.id} (${why})`);
   }
+  for (const { id, tier, why } of later) console.log(`LATER ${id} (only --tier ${tier}): ${why}`);
   await end(0);
 }
 

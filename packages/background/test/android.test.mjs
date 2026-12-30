@@ -1,14 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
-import {
-  adb, appPid, buildApk, installAndStart, launch, logLines, registerDriftTest, shell, skipReason, stopApp, until, waitLog,
-} from "../../bindgen-android/test-support/e2e.mjs";
+import { adb, appPid, buildApk, installAndStart, launch, logLines, shell, skipReason, stopApp, until, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(import.meta.dirname, "..");
 const APP = "dev.typelith.e2ebg";
 const TASK = APP + ":task";
-registerDriftTest(test, assert, PKG);
 
 const line = text => waitLog(lines => lines.includes(text) || undefined, text);
 function command(...args) {

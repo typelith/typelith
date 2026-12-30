@@ -156,11 +156,12 @@ const reasons = steps => {
 async function forPullRequest(base) {
   if (git("diff", "--name-only", base, "HEAD", "--", PIN)) await checkPin(JSON.parse(readFileSync(join(ROOT, PIN), "utf8")));
   const release = await previous(base), had = release.inputs, here = componentInputs(ROOT);
-  const { all, steps } = explain(["--tier", "mr", "--changed", base]), split = built => jobsOf(steps.filter(({ id }) => needsBuild(suiteById(id)) === built));
-  const early = split(false), later = split(true);
-  const outputs = { previous: release.version, runtime: had.runtime !== here.runtime, lith: had.lith !== here.lith, early: { include: early.jobs }, early_tests: early.jobs.length > 0, build: later.jobs.length > 0 };
+  const { all, steps, later } = explain(["--tier", "mr", "--changed", base]), split = built => jobsOf(steps.filter(({ id }) => needsBuild(suiteById(id)) === built));
+  const early = split(false), rest = split(true);
+  const outputs = { previous: release.version, runtime: had.runtime !== here.runtime, lith: had.lith !== here.lith, early: { include: early.jobs }, early_tests: early.jobs.length > 0, build: rest.jobs.length > 0 };
   output(outputs, [everything(all), `Starts from ${release.version}; builds: ${["runtime", "lith"].filter(name => outputs.build && outputs[name]).join(", ") || "nothing"}.`,
-    table([...early.jobs, ...later.jobs]), outgrown([...early.jobs, ...later.jobs]), reasons(steps), list("Not run", [...early.notRun, ...later.notRun])]);
+    table([...early.jobs, ...rest.jobs]), outgrown([...early.jobs, ...rest.jobs]), reasons(steps), list("Not run", [...early.notRun, ...rest.notRun]),
+    list("Read something that this changes and run only every day on main", later.map(({ id, why }) => `${id}: ${why}`))]);
 }
 
 function afterBuild(base, file) {

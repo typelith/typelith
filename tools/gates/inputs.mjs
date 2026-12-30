@@ -57,6 +57,8 @@ const MEANS = new Map([
   ["packages/lapis-capability-types/test/programs.test.mjs", /^packages\/[^/]+\/test\/(?:android|linux|windows)\/[^/]+\.tsx?$/],
   // the scripts that generate the D-Bus bindings, what they read, and what they wrote
   ["packages/compiler/test/bindgen-dbus-packages.test.mjs", /^packages\/[^/]+\/(?:bindgen\/linux\/|src\/gen\/[^/]+\.dbus\.gen\.ts$|lith-native\.json$)/],
+  // the same for the Android bindings
+  ["packages/compiler/test/bindgen-android-packages.test.mjs", /^packages\/[^/]+\/(?:bindgen\/android\/|test-support\/gen\.sh$|(?:test-support\/)?(?:src\/gen\/[^/]+\.gen\.ts|lith-native\.json)$)/],
   // names in the same module say what they complete it with
   ["tools/gen.mjs", undefined], ["tools/test/gen-steps.test.mjs", undefined], ["tools/bench.mjs", undefined],
   ["packages/lapis-capability-types/test/support/browser.mjs", undefined], ["tests/lapis-probe/census.mjs", undefined], ["tools/test/test-results.test.mjs", undefined],

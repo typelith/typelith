@@ -154,6 +154,12 @@ export function select(changed, { root = REPO_ROOT, base, built } = {}) {
   return { all, suites, files, crates, packages: [...crates].filter(crate => inputs.workspace.has(crate)).sort(), why };
 }
 
+/**
+ * The suites that read something changed and that `tier` does not have: whoever makes the change has to know that nobody runs them before
+ * it is merged. None when everything is chosen, which says nothing about a suite.
+ */
+export const laterThan = (tier, { all, suites }) => all ? [] : SUITES.filter(suite => !inTier(suite, tier) && suites.has(suite.id));
+
 const BUILT_BEFORE = ["lith", "runtime"];
 /** The shortest units that, with the `chosen` suites, make one of each kind; with `machine`, one for each thing a machine installs. */
 function oneOfEachKind(units, chosen, machine) {

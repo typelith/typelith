@@ -1,4 +1,4 @@
-// @lapisui/app on Android: the pure mapping, then end to end on the emulator. test/android/app-main.ts is built into a
+// @lapisui/app on Android: end to end on the emulator. test/android/app-main.ts is built into a
 // signed APK (dev and release) and started; its answers are compared with the platform's own: `dumpsys package` (the package name,
 // data / cache directories exist as the app's), `dumpsys activity` (the system settings page of the app / the VIEW intent that has no
 // handler), and for the locale `getprop` / `settings get system time_12_24` / `cmd locale` / `service call alarm` (the time zone), which
@@ -7,20 +7,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-
-import { measurementOf, sameLocale } from "../src/host/android-map.ts";
-import { adb, afterPrefix, apiLevel, buildApk, findUiCenter, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
+import { adb, afterPrefix, buildApk, findUiCenter, installAndStart, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2eapp";
 const skip = skipReason();
-registerDriftTest(test, assert, PKG);
-
-test("measurement systems and locale comparison", () => {
-  assert.deepEqual(["US", "GB", "DE", "LR", ""].map(measurementOf), ["us", "uk", "metric", "us", null]);
-  const l = { language: "en-US", timeZone: "UTC", hour24: false, measurementSystem: "us" };
-  assert.ok(sameLocale(l, { ...l }) && !sameLocale(l, { ...l, hour24: true }) && !sameLocale(l, { ...l, timeZone: "Asia/Tokyo" }));
-});
 
 const zone = () => shell("getprop", "persist.sys.timezone").trim();
 

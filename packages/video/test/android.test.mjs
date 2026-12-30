@@ -6,11 +6,10 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { adb, afterPrefix, buildApk, installAndStart, registerDriftTest, serveToApp, shell, skipReason, stopApp, waitLog, waitPixel } from "../../bindgen-android/test-support/e2e.mjs";
+import { adb, afterPrefix, buildApk, installAndStart, serveToApp, shell, skipReason, stopApp, waitLog, waitPixel } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2evideo";
-registerDriftTest(test, assert, PKG);
 
 const javac = process.env.JAVAC ?? "javac";
 test("video surface, colour and transfer refusals on API 29–35", {

@@ -115,7 +115,7 @@ export const SUITES = [
   row("compiler/e2e", "end-to-end", "compiled programs behave as recorded", { tests: /^packages\/compiler\/test\/e2e-/ }, { needs: BUILT }),
   row("compiler/driver", "driver", "projects, caches, linking and watching", { tests: /^packages\/compiler\/test\/driver-/ }, { needs: BUILT }),
   row("compiler/fe", "compiler units and debugger", "the front end: TIR to HIR, diagnostics, incremental results", { tests: /^packages\/compiler\/test\/fe-/ }, { needs: BUILT }),
-  row("compiler/backend", "compiler units and debugger", "MIR, emit, HIR, resolution and the other compiler units", { tests: /^packages\/compiler\/test\/(?!e2e-|driver-|fe-)/ }, { needs: BUILT }),
+  row("compiler/backend", "compiler units and debugger", "MIR, emit, HIR, resolution and the other compiler units", { tests: /^packages\/compiler\/test\/(?!e2e-|driver-|fe-)/ }, { needs: [...BUILT, "android-sdk"] }),
   row("std/node", "std, data and tools", "the standard library's Node tests", inPackages("std"), { needs: BUILT }),
   row("lapis/node", "lapis", "Lapis runtime, kit, editor, JSX compiler, renderer and i18n", { tests: /^(?:packages\/(?:lapis|lapis-kit|lapis-editor|lapis-compiler|lapis-primitives|lapis-capability-types|i18n)|crates\/lapis)\// }, { needs: [...BUILT, "browser"] }),
   row("packages/data", "std, data and tools", "database, CRDT, HTTP/2 and 3, web and image packages", inPackages("db", "loro", "http", "web", "image"), { needs: BUILT }),

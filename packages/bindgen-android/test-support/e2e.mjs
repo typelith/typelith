@@ -280,24 +280,3 @@ export function ensureEmulatorFingerprint() {
   if (!enrolled) throw new Error("no fingerprint is enrolled after 30 steps; the wizard showed:\n  " + seen.join("\n  "));
   return true;
 }
-
-/**
- * The drift check every capability package registers: the committed src/gen/android.{gen,jni.gen}.ts equal a regeneration by the package's
- * bindgen/android/gen.sh from the real API 29 android.jar. NOT RUN (skipped with the reason) without the SDK / a JDK / LITH_HOME.
- */
-export function registerDriftTest(test, assert, pkgDir, { script = "bindgen/android/gen.sh", stem = "android" } = {}) {
-  const skip = !process.env.LITH_ANDROID_JAR || !process.env.ANDROID_HOME || !process.env.LITH_HOME || spawnSync("javac", ["-version"]).error
-    ? `NOT RUN: needs LITH_ANDROID_JAR (android-29), ANDROID_HOME (android-35), LITH_HOME and a JDK (source tools/platform-env/android-env.sh; bash ${script})` : false;
-  test(`the committed ${stem} bindings equal a regeneration from the real API 29 android.jar`, { skip }, () => {
-    const out = mkdtempSync(join(pkgDir, "test", ".gen-"));
-    try {
-      const r = spawnSync("bash", [join(pkgDir, script), out], { encoding: "utf8", timeout: 180000 });
-      assert.equal(r.status, 0, r.stderr);
-      for (const f of [`${stem}.gen.ts`, `${stem}.jni.gen.ts`]) assert.equal(readFileSync(join(out, f), "utf8"), readFileSync(join(pkgDir, "src/gen", f), "utf8"), `${f} drifted: bash ${script}`);
-      const row = (dir) => JSON.parse(readFileSync(join(dir, "lith-native.json"), "utf8")).modules[`src/gen/${stem}.gen.ts`];
-      assert.deepEqual(row(pkgDir), row(out), `lith-native.json drifted: bash ${script}`);
-    } finally {
-      rmSync(out, { recursive: true, force: true });
-    }
-  });
-}
