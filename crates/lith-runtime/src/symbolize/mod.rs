@@ -19,6 +19,7 @@
 //!
 //! The executable is read only when reporting a failure, never at throw or catch time.
 use std::string::String;
+use std::sync::atomic::{AtomicPtr, Ordering};
 use std::vec::Vec;
 
 mod dwarf;
@@ -33,6 +34,38 @@ pub struct Frame {
     pub file: String,
     pub line: u32,
     pub column: u32,
+}
+
+struct Loaded {
+    sections: [&'static [u8]; 7],
+    next: *const Loaded,
+}
+// Of code that was loaded while the program ran. A list that only grows, read while another thread adds to it.
+static LOADED: AtomicPtr<Loaded> = AtomicPtr::new(std::ptr::null_mut());
+
+/// For an object of such code: its DWARF sections, in the order of `DWARF_SECTIONS`. The code and they stay mapped, and
+/// no two objects share an address, so a return address is in the tables of one object at most.
+pub fn add_loaded(sections: [&'static [u8]; 7]) {
+    let node = Box::into_raw(Box::new(Loaded { sections, next: std::ptr::null() }));
+    let mut head = LOADED.load(Ordering::Relaxed);
+    loop {
+        // SAFETY: the node is not published yet.
+        unsafe { (*node).next = head; }
+        match LOADED.compare_exchange_weak(head, node, Ordering::Release, Ordering::Relaxed) {
+            Ok(_) => return,
+            Err(changed) => head = changed,
+        }
+    }
+}
+
+fn loaded() -> impl Iterator<Item = [&'static [u8]; 7]> {
+    let mut at: *const Loaded = LOADED.load(Ordering::Acquire);
+    std::iter::from_fn(move || {
+        // SAFETY: a published node is never changed or freed.
+        let node = unsafe { at.as_ref() }?;
+        at = node.next;
+        Some(node.sections)
+    })
 }
 
 /// `pcs` are return addresses (frames above the throw, innermost first). Frames with no line information (the
@@ -66,7 +99,7 @@ pub fn symbolize(pcs: &[usize]) -> Vec<Frame> {
         let _ = &bytes;
         None
     };
-    let patches: Vec<Tables> = lith_core::hot_hook::patch_dwarf()
+    let patches: Vec<Tables> = loaded()
         .filter_map(|[line, info, abbrev, str_, line_str, str_offsets, addr]| {
             // The addresses in them are where the patch was linked to.
             Tables::of_sections(&dwarf::Sections { line, info, abbrev, str_, line_str, str_offsets, addr }, None, false, 0)

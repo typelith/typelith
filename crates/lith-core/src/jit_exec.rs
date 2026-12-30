@@ -3,9 +3,13 @@
 //! before anything is sent. A committed batch is filled while writable, then sealed with
 //! its final protections. Committed pages stay mapped for the rest of the process:
 //! published slots may address any generation.
-use crate::hot_hook::{self, DWARF_SECTIONS};
 use core::ffi::c_void;
 use std::{io, ptr::NonNull};
+
+/// The DWARF sections of one object of a batch, in the order `.debug_line`, `_info`, `_abbrev`, `_str`, `_line_str`,
+/// `_str_offsets`, `_addr`: the order of their descriptors (`SEG_DWARF + i`).
+pub type ObjectDwarf = [&'static [u8]; DWARF_SECTIONS];
+pub const DWARF_SECTIONS: usize = 7;
 
 /// The section of `SEG_DWARF + i`, else None.
 fn dwarf_section(protection: u8) -> Option<usize> {
@@ -25,6 +29,7 @@ pub struct CodeArena {
 /// A committed batch: its entry address inside the arena.
 pub struct CodeBatch {
     entry: usize,
+    dwarf: Vec<ObjectDwarf>,
 }
 
 pub fn page_size() -> io::Result<usize> {
@@ -251,7 +256,7 @@ impl CodeArena {
     /// of the stream terminator before sealing or registering any unwind info.
     pub fn receive(&mut self, layout: &[Segment], entry: usize,
         fill: impl FnMut(Option<&mut [u8]>) -> io::Result<()>) -> io::Result<CodeBatch> {
-        let batch = self.install(layout, entry, None, fill)?;
+        let mut batch = self.install(layout, entry, None, fill)?;
         let mut tables = [[].as_slice(); DWARF_SECTIONS];
         for s in layout {
             let Some(i) = dwarf_section(s.protection) else { continue };
@@ -259,7 +264,7 @@ impl CodeArena {
             // arena is never unmapped.
             tables[i] = unsafe { std::slice::from_raw_parts(s.address as *const u8, s.size) };
             if i + 1 == DWARF_SECTIONS {
-                hot_hook::add_patch_dwarf(tables);
+                batch.dwarf.push(tables);
             }
         }
         Ok(batch)
@@ -412,7 +417,7 @@ impl CodeArena {
                 register_eh_frame(eh.address as *const u8, eh.size);
             }
         }
-        Ok(CodeBatch { entry })
+        Ok(CodeBatch { entry, dwarf: Vec::new() })
     }
 }
 
@@ -621,6 +626,8 @@ fn eval_sessions_release_reserved_pages() {
 }
 
 impl CodeBatch {
+    /// The debug sections of each object of a batch that `receive` committed.
+    pub fn dwarf(&self) -> &[ObjectDwarf] { &self.dwarf }
     pub fn entry(&self) -> *const u8 { self.entry as *const u8 }
 
     /// # Safety
