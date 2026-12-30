@@ -54,9 +54,7 @@ export function chooseToolchain(host: DispatchHost, args: readonly string[]): Di
   const home = host.env("LITH_HOME"), chosen = host.env("LITH_TOOLCHAIN");
   // LITH_HOME alone is the caller's own choice. With LITH_TOOLCHAIN another `lith` set both, and a project below may pin another.
   if (home && !chosen) return copy ? { exe: host.join(home, "bin", "lith" + host.exeSuffix), home, version: "" } : undefined;
-  const end = args.indexOf("--"), options = end < 0 ? args : args.slice(0, end);
-  // A project's own archive is not held to its pin
-  let wanted = options.some(a => a === "--lib" || a.startsWith("--lib=")) ? undefined : projectPin(host, host.cwd);
+  let wanted = projectPin(host, host.cwd);
   // Without a pin a `lith` started by another one stays with its version, and a copy takes the default
   if (home) wanted ??= chosen;
   else if (copy) {

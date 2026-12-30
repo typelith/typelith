@@ -38,9 +38,7 @@ test("the nearest pin chooses another installed version, newer or older", t => {
   for (const v of ["0.9.0", "2.0.0"]) {
     pin(v);
     assert.deepEqual(chooseToolchain(host(dir), ["build"]), chosen(v));
-    assert.deepEqual(chooseToolchain(host(dir), ["run", "main.ts", "--", "--lib"]), chosen(v), "--lib of the program is not ours");
-    assert.equal(chooseToolchain(host(dir), ["build", "--lib", "x.a"]), undefined);
-    assert.equal(chooseToolchain(host(dir), ["build", "--lib=x.a"]), undefined);
+    assert.deepEqual(chooseToolchain(host(dir), ["build", "--lib", "x.a"]), chosen(v), "a native module is linked with the runtime of the pinned version");
   }
   // a package.json without a pin does not hide one above it
   json("project/src/package.json", { name: "inner" });

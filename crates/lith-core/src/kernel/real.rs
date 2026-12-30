@@ -163,6 +163,15 @@ pub unsafe fn raise(iso: *mut abi::Isolate, error: Error) -> Status {
     if !matches!(converted, Ok(Ok(()))) { return abi::STATUS_INVALID_ARGUMENT; }
     abi::STATUS_EXCEPTION
 }
+/// Whether this build of the crate made the native function `value`: only then is there a [`Storage`] behind it.
+/// # Safety
+/// `value` is a live TYPE_NATIVE_FUNCTION.
+pub(super) unsafe fn made_here(value: abi::Value) -> bool {
+    // A Rust function closure keeps its native object in its only slot (lith-abi ClosureObject).
+    let object = unsafe { (*(value.0 as *const abi::ClosureObject<[abi::Slot; 1]>)).slots[0].value };
+    let vtable = unsafe { (*(object.0 as *const abi::NativeObject)).vtable };
+    unsafe { std::ptr::fn_addr_eq((*vtable).drop, dispose as abi::NativeDropFn) }
+}
 unsafe impl RuntimeBridge for Bridge {
     unsafe fn allocate_native(
         &self,

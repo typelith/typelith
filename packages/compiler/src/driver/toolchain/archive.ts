@@ -6,6 +6,7 @@ import { manifestSection, targetDescription, type ObjectFormat } from "./toolcha
 import { variantKeys, type ShardFlavor, type Flavors } from "./cas/slots.ts";
 import type { TargetSpec } from "../packaging/mobile.ts";
 import type { DriverHost } from "../host.ts";
+import type { NativeLibrary } from "./native-library.ts";
 
 export const SHARDS_STAMP = "shards.stamp.json";
 export function archiveStampPath(archive: string): string { return archive + ".stamp.json"; }
@@ -271,13 +272,19 @@ function cstring(d: Uint8Array, at: number, end: number, what: string): string {
   return new TextDecoder().decode(d.subarray(at, stop));
 }
 
-export function objectSymbols(d: Uint8Array): ObjectSymbols {
-  const defined: string[] = [];
-  const undefined_: string[] = [];
+/** A global symbol in the symbol table of an object. `nameAt` is where the entry holds the offset of its name in the string table; a COFF name
+ * of up to eight bytes is in the entry itself. A weak reference takes a definition that is there, but never extracts a member. */
+interface SymbolEntry {
+  readonly name: string;
+  readonly nameAt: number;
+  readonly kind: "defined" | "undefined" | "weak";
+}
+
+function visitSymbols(d: Uint8Array, visit: (symbol: SymbolEntry) => void): void {
   const format = objectFormat(d);
   if (format === "elf") {
     const view = elfView(d);
-    if (!view) return { defined, undefined: undefined_ };
+    if (!view) return;
     const { elf32, sh, shnum, offset, link } = view;
     for (let i = 1; i < shnum; i++) {
       if (u32(d, sh(i) + 4) !== 2) continue; // SHT_SYMTAB
@@ -291,9 +298,8 @@ export function objectSymbols(d: Uint8Array): ObjectSymbols {
         const info = d[at + (elf32 ? 12 : 4)]!, bind = info >> 4, type = info & 0xf;
         // GLOBAL, WEAK, GNU_UNIQUE; sections and files never resolve references.
         if ((bind !== 1 && bind !== 2 && bind !== 10) || type === 3 || type === 4) continue;
-        const name = cstring(d, strOff + u32(d, at), strEnd, "ELF symbol");
-        if (u16(d, at + (elf32 ? 14 : 6)) !== 0) defined.push(name);
-        else if (bind !== 2) undefined_.push(name);
+        visit({ name: cstring(d, strOff + u32(d, at), strEnd, "ELF symbol"), nameAt: at,
+          kind: u16(d, at + (elf32 ? 14 : 6)) !== 0 ? "defined" : bind === 2 ? "weak" : "undefined" });
       }
     }
   } else if (format === "macho") {
@@ -305,11 +311,9 @@ export function objectSymbols(d: Uint8Array): ObjectSymbols {
         for (let k = 0; k < nsyms; k++) {
           const s = symoff + k * 16, type = d[s + 4]!;
           if ((type & 0xe0) !== 0 || (type & 0x01) === 0) continue; // N_STAB, not N_EXT
-          const name = cstring(d, stroff + u32(d, s), strEnd, "Mach-O symbol");
-          const kind = type & 0x0e;
-          // N_UNDF with a value is a common definition; N_WEAK_REF (0x40) never extracts a member.
-          if (kind === 0 && u64(d, s + 8) === 0) { if ((u16(d, s + 6) & 0x40) === 0) undefined_.push(name); }
-          else defined.push(name);
+          // N_UNDF with a value is a common definition; 0x40 is N_WEAK_REF
+          visit({ name: cstring(d, stroff + u32(d, s), strEnd, "Mach-O symbol"), nameAt: s,
+            kind: (type & 0x0e) !== 0 || u64(d, s + 8) !== 0 ? "defined" : (u16(d, s + 6) & 0x40) !== 0 ? "weak" : "undefined" });
         }
       }
     }
@@ -322,15 +326,102 @@ export function objectSymbols(d: Uint8Array): ObjectSymbols {
       const s = symoff + k * entry;
       const section = big ? u32(d, s + 12) | 0 : (u16(d, s + 12) << 16) >> 16;
       const storage = d[s + (big ? 18 : 16)]!, aux = d[s + (big ? 19 : 17)]!;
-      if (storage === 2) { // IMAGE_SYM_CLASS_EXTERNAL; WEAK_EXTERNAL (105) never extracts a member
-        const name = u32(d, s) === 0 ? cstring(d, strOff + u32(d, s + 4), strEnd, "COFF symbol") : ascii(d, s, s + 8);
-        if (section !== 0 || u32(d, s + 8) !== 0) defined.push(name);
-        else undefined_.push(name);
+      if (storage === 2 || storage === 105) { // IMAGE_SYM_CLASS_EXTERNAL, WEAK_EXTERNAL
+        visit({ name: u32(d, s) === 0 ? cstring(d, strOff + u32(d, s + 4), strEnd, "COFF symbol") : ascii(d, s, s + 8), nameAt: s,
+          kind: storage === 105 ? "weak" : section !== 0 || u32(d, s + 8) !== 0 ? "defined" : "undefined" });
       }
       k += aux;
     }
   }
+}
+
+export function objectSymbols(d: Uint8Array): ObjectSymbols {
+  const defined: string[] = [];
+  const undefined_: string[] = [];
+  visitSymbols(d, ({ name, kind }) => {
+    if (kind === "defined") defined.push(name);
+    else if (kind === "undefined") undefined_.push(name);
+  });
   return { defined, undefined: undefined_ };
+}
+
+/** The object with other names for some of its global symbols, defined and referenced ones alike. The new names go behind a copy of the string
+ * table at the end of the file: names of sections and of other symbols may be in the old one, and names in it share their ends. */
+export function renameSymbols(d: Uint8Array, rename: (name: string) => string | undefined): Uint8Array {
+  const encoder = new TextEncoder();
+  const numbers = new Map<string, number>();
+  const names: Uint8Array[] = [];
+  const changes: [number, number][] = [];
+  let added = 0;
+  visitSymbols(d, ({ name, nameAt }) => {
+    const next = rename(name);
+    if (next === undefined) return;
+    let at = numbers.get(next);
+    if (at === undefined) {
+      at = added;
+      numbers.set(next, at);
+      const bytes = encoder.encode(next);
+      names.push(bytes);
+      added += bytes.length + 1;
+    }
+    changes.push([nameAt, at]);
+  });
+  if (changes.length === 0) return d;
+  const format = objectFormat(d);
+  const start = (d.length + 7) & ~7;
+  /** `[from, from + size)` moves to `start`; `head` of it are not strings. */
+  const moved = (from: number, size: number, head: number): DataView => {
+    const out = new Uint8Array(start + size + added);
+    out.set(d);
+    out.set(slice(d, from, size, "string table"), start);
+    let end = start + size;
+    for (const bytes of names) {
+      out.set(bytes, end);
+      end += bytes.length + 1;
+    }
+    const view = new DataView(out.buffer);
+    for (const [at, name] of changes) {
+      if (head === 0) view.setUint32(at, size + name, true);
+      else {
+        view.setUint32(start + at - from, 0, true);
+        view.setUint32(start + at - from + 4, size - head + name, true);
+      }
+    }
+    return view;
+  };
+  let view: DataView;
+  if (format === "elf") {
+    const elf = elfView(d)!;
+    const tables: number[] = [];
+    for (let i = 1; i < elf.shnum; i++) if (u32(d, elf.sh(i) + 4) === 2) tables.push(elf.link(i));
+    if (tables.length !== 1) throw new Error("ELF object with " + tables.length + " symbol tables");
+    const strings = tables[0]!, size = elf.size(strings), header = elf.sh(strings);
+    view = moved(elf.offset(strings), size, 0);
+    if (elf.elf32) {
+      view.setUint32(header + 16, start, true);
+      view.setUint32(header + 20, size + added, true);
+    } else {
+      view.setUint32(header + 24, start, true);
+      view.setUint32(header + 28, 0, true);
+      view.setUint32(header + 32, size + added, true);
+      view.setUint32(header + 36, 0, true);
+    }
+  } else if (format === "macho") {
+    const tables = machOView(d).filter(c => c.cmd === 0x2);
+    if (tables.length !== 1) throw new Error("Mach-O object with " + tables.length + " symbol tables");
+    const at = tables[0]!.at, size = u32(d, at + 20);
+    view = moved(u32(d, at + 16), size, 0);
+    view.setUint32(at + 16, start, true);
+    view.setUint32(at + 20, size + added, true);
+  } else {
+    // The strings follow the symbols, and no field says where: both move
+    const { big, symoff, nsyms, entry } = coffView(d);
+    const head = nsyms * entry, size = u32(d, symoff + head);
+    view = moved(symoff, head + size, head);
+    view.setUint32(big ? 48 : 8, start, true);
+    view.setUint32(start + head, size + added, true);
+  }
+  return new Uint8Array(view.buffer);
 }
 
 /** Manifest row: one JSON object per line, classified by `k`. */
@@ -424,6 +515,10 @@ interface Shard {
   /** Per-member symbol index (encodeSymbolIndex), the input of the link closure (prefix.ts linkShards). */
   readonly symbols?: string;
 }
+/** What a program can be linked with: a shard of the toolchain, or an archive of the project. */
+interface Linkable extends Shard {
+  readonly library?: NativeLibrary;
+}
 interface Index {
   glibc?: string;
   lithVersion: string;
@@ -440,9 +535,9 @@ export interface ShardIndex {
   version: string;
   dir: string;
   target: string;
-  slots: Map<string, Shard>;
+  slots: Map<string, Linkable>;
   keys: Map<string, string>;
-  descriptors: Record<string, Shard>;
+  descriptors: Record<string, Linkable>;
   flavors: Flavors;
   flavor: ShardFlavor;
   rows: ManifestRow[];

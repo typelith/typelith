@@ -119,8 +119,9 @@ export async function preflight(host: CliHost, plan: Plan, fe: BackendInput): Pr
   shardFiles(host, plan.index, slots, spec => providerOrigin(fe, spec));
 }
 
+/** `workDir`: where the objects of the project's libraries go. */
 export async function runtimeLink(host: CliHost, tc: Toolchain, plan: Plan,
-  fe: BackendInput, objects: readonly string[]) {
+  fe: BackendInput, objects: readonly string[], workDir: string) {
   const index = plan.index;
   if (!index) return { tc, links: plan.codegen.links, slots: plan.roots, members: undefined };
   const refs = objectReferences(objects.map(file => host.readFile(file)));
@@ -130,9 +131,21 @@ export async function runtimeLink(host: CliHost, tc: Toolchain, plan: Plan,
   await ensureShards(host, index, selected);
   const files = shardFiles(host, index, selected, spec => providerOrigin(fe, spec));
   const libs: string[] = [];
+  const own: string[] = [];
+  let count = 0;
+  for (const slot of selected.keys()) {
+    const library = index.slots.get(slot)!.library;
+    if (library === undefined) continue;
+    for (const member of [...members.get(slot)!].sort((a, b) => a - b)) {
+      const file = host.join(workDir, `library-${count}-${member}.o`);
+      host.writeFile(file, library.object(member));
+      own.push(file);
+    }
+    count++;
+  }
   for (const slot of selected.keys()) libs.push(...index.slots.get(slot)!.nativeLibs);
   const links = linkRows(index.rows.filter(r => selected.has(index.keys.get(r["shard"] as string)!)));
   const napiExports = plan.napi ? host.join(index.dir, "exports") : undefined;
-  return { tc: { ...tc, providerArchives: files.slice(1), systemLibs: libs, napiExports },
+  return { tc: { ...tc, providerArchives: [...own, ...files.slice(1)], systemLibs: libs, napiExports },
     links, slots: selected, members };
 }

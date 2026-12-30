@@ -64,12 +64,11 @@ extern "C" {{
     fs::write(out.join("layout.json"), &layout).unwrap();
     // liblith.a: lith-runtime calls `manifest_runtime!()`, which writes this line into the manifest section of its object file.
     // The compiler reads the triple, rustc / LLVM versions and layout from there when reading the .a. lith-abi does not expand it itself (no symbols).
-    fs::write(out.join("manifest.rs"), manifest_runtime(&layout, &abi)).unwrap();
+    fs::write(out.join("manifest.rs"), manifest_runtime(&layout, &abi) + &manifest_library(hash)).unwrap();
 }
 
-/// `manifest_runtime!()`: one `{"k":"runtime",…}` line into the manifest section (like lith-macros' asm(): ELF `.lith_manifest` ("e" = SHF_EXCLUDE),
-/// Mach-O `__LITH,__manifest` (debug attribute), COFF .lith_m (LNK_REMOVE); the linker does not put it into the program)
-fn manifest_runtime(layout: &str, abi: &str) -> String {
+/// What `rustc -vV` says after `key`.
+fn rustc_field(key: &str) -> String {
     println!("cargo:rerun-if-env-changed=RUSTC");
     let rustc = env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
     let vv = std::process::Command::new(&rustc)
@@ -77,7 +76,23 @@ fn manifest_runtime(layout: &str, abi: &str) -> String {
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         .unwrap_or_default();
-    let field = |k: &str| vv.lines().find_map(|l| l.strip_prefix(k)).unwrap_or("").trim().to_string();
+    vv.lines().find_map(|l| l.strip_prefix(key)).unwrap_or("").trim().to_string()
+}
+
+/// `manifest_library!()`: one `{"k":"library",…}` line that says what a static library without the runtime was built for. The compiler
+/// compares it with its own runtime before it links the two.
+fn manifest_library(hash: u64) -> String {
+    let row = format!(
+        "{{\"k\":\"library\",\"version\":{:?},\"triple\":{:?},\"rustc\":{:?},\"layoutHash\":\"{hash:016x}\"}}\n",
+        env::var("CARGO_PKG_VERSION").unwrap(),
+        env::var("TARGET").unwrap(),
+        rustc_field("release: "),
+    );
+    section_macro("manifest_library", &row)
+}
+
+/// `manifest_runtime!()`: one `{"k":"runtime",…}` line
+fn manifest_runtime(layout: &str, abi: &str) -> String {
     let compact: String = layout.lines().map(str::trim).collect();
     println!("cargo:rerun-if-changed=entries-escape.txt");
     println!("cargo:rerun-if-changed=manifest.rs");
@@ -85,11 +100,17 @@ fn manifest_runtime(layout: &str, abi: &str) -> String {
     let row = format!(
         "{{\"k\":\"runtime\",\"triple\":{:?},\"rustc\":{:?},\"llvm\":{:?},\"cpu\":{},\"features\":{},\"layout\":{compact},\"abi\":{abi}}}\n",
         env::var("TARGET").unwrap(),
-        field("release: "),
-        field("LLVM version: "),
+        rustc_field("release: "),
+        rustc_field("LLVM version: "),
         cpu.as_deref().map_or("null".to_string(), json_string),
         json_string(&features),
     );
+    section_macro("manifest_runtime", &row)
+}
+
+/// A macro that writes `row` into the manifest section (like lith-macros' asm(): ELF `.lith_manifest` ("e" = SHF_EXCLUDE),
+/// Mach-O `__LITH,__manifest` (debug attribute), COFF .lith_m (LNK_REMOVE); the linker does not put it into the program)
+fn section_macro(name: &str, row: &str) -> String {
     let mut esc = String::new();
     for b in row.bytes() {
         match b {
@@ -102,7 +123,7 @@ fn manifest_runtime(layout: &str, abi: &str) -> String {
     println!("cargo:rerun-if-changed=manifest_asm.rs");
     let (elf, macho, coff) = manifest_asm::sections(&esc);
     format!(
-        "#[macro_export]\nmacro_rules! manifest_runtime {{\n    () => {{\n        \
+        "#[macro_export]\nmacro_rules! {name} {{\n    () => {{\n        \
          #[cfg(not(any(target_os = \"macos\", target_os = \"ios\", windows)))]\n        ::core::arch::global_asm!({elf:?}, options(raw));\n        \
          #[cfg(any(target_os = \"macos\", target_os = \"ios\"))]\n        ::core::arch::global_asm!({macho:?}, options(raw));\n        #[cfg(windows)]\n        ::core::arch::global_asm!({coff:?}, options(raw));\n    }};\n}}\n"
     )
