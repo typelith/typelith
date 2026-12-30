@@ -75,7 +75,80 @@ console.log(addon.xxh32("hello"));
 
 ## Native modules in Rust
 
-A capability crate declares a module and exports safe Rust:
+### In your own project
+
+A native module is a crate that depends on [`typelith`](https://crates.io/crates/typelith), whose library is called `lith`. Nothing of this repository is needed.
+
+```toml
+[package]
+name = "greeter"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+typelith = "0.1"
+```
+
+```rust
+lith::native_module!(name = "greeter", owner = "my-app");
+
+#[lith::export]
+pub fn greet(name: String) -> String {
+    format!("hello {name}")
+}
+
+#[lith::export]
+pub async fn double(n: f64) -> lith::Result<f64> {
+    Ok(n * 2.0)
+}
+
+#[lith::class]
+#[repr(C)]
+pub struct Counter {
+    n: f64,
+}
+
+#[lith::methods]
+impl Counter {
+    #[lith(constructor)]
+    pub fn new(start: f64) -> Counter {
+        Counter { n: start }
+    }
+    pub fn add(&mut self, by: f64) -> f64 {
+        self.n += by;
+        self.n
+    }
+}
+```
+
+`cargo build --release` writes `target/release/libgreeter.a`. The project named by `owner` links it and imports the module; the compiler writes the declarations:
+
+```json
+{ "name": "my-app", "type": "module", "lith": { "lib": "../greeter/target/release/libgreeter.a" } }
+```
+
+```ts
+import { Counter, double, greet } from "lith:native:greeter";
+
+console.log(greet("world"), await double(21), new Counter(40).add(2));
+```
+
+- `lib` takes a path or a list, for several modules. `--lib <archive>` on the command line, which may repeat, takes its place. `${triple}` in a path is the Rust target.
+- The module is linked beside the runtime of the toolchain, so Lapis UI, databases and everything else work with it. A program that does not import it does not contain it.
+- An archive has its own copy of everything it depends on, the Rust standard library included. Its symbols are private, so two modules may contain different versions of the same crate or C library. Rust 1.88 or newer builds it.
+- For the same reason modules share no Rust statics. Each has its own Tokio runtime, started when its first `async` function is called. Strings, bytes, plain objects and functions pass from one module to another; a `#[lith::class]` is known to its own module only.
+- The archive has to have the ABI of the toolchain. Another one is refused with both versions named: build it again with the version of `typelith` that belongs to the toolchain.
+- A system library is named with `lith::manifest!(r#"{"k":"link","os":"linux","lib":"asound"}"#)`; `lith` does not see what a build script passes to Cargo.
+- An archive says nothing of the licences in it. Put them beside it as `LICENSES-<name>.txt`, in the [format](licenses.md#format) of the list; a release build warns when there is no such file.
+- `lith dev` reads the archive when it starts. After `cargo build`, start it again.
+- An Android program has its runtime in one archive, beside which no module can be linked.
+
+### In this repository
+
+A capability crate declares a module and exports safe Rust in the same way:
 
 ```rust
 lith::native_module!(name = "db_sqlite", owner = "@typelith/db");
@@ -96,7 +169,6 @@ lith::manifest!(r#"{"k":"link","os":"macos","lib":"sqlite3"}"#);
 - A capability crate uses the `lith` crate and can forbid `unsafe` code; see [unsafe boundary](../architecture/runtime.md#the-unsafe-boundary).
 - The collector traces the direct fields of a `#[lith::class]`, not containers nested in a field or closure captures: a cycle through those leaks.
 
-A project's own crate is built with Cargo as a static library and passed with `--lib` or `"lith": { "lib" }`.
 
 A package can list per-module requirements in `lith-native.json` (version 1): `platform`, `kind` and `requires`, such as Android permissions, frameworks, import libraries or Swift sources. Requirements of the reached modules are written by `lith build --requirements <file>`.
 

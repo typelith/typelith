@@ -129,7 +129,7 @@ lith build --release --project tsconfig.json -o motion
 | `--target <triple>` | Cross build or check |
 | `--all-targets` | Check every native platform |
 | `--project <tsconfig>` | Use an existing project; `build` then needs `-o` |
-| `--lib <archive>` | Runtime archive to link |
+| `--lib <archive>` | [Native module](toolchain/ffi-and-bindgen.md#native-modules-in-rust) to link; may repeat |
 | `--emit hir\|ll\|obj` | Stop after a stage |
 | `--jobs <n>`, `--cache-dir <dir>`, `--no-cache` | Parallelism and cache |
 | `--json` | Structured output |

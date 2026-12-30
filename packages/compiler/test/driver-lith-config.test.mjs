@@ -40,7 +40,7 @@ test('parseLithConfig validates lib, locales, the macro manifest, and rejects st
       macros: { 'my-macro': { debug: true } },
     },
   });
-  assert.equal(cfg.lib, './libs/custom.a');
+  assert.deepEqual(cfg.lib, ['./libs/custom.a']);
   assert.deepEqual(cfg.locales, ['en', 'zh-CN']);
   assert.equal(cfg.macro.entry, './src/macro.ts');
   assert.equal(cfg.macro.finalize, true);
