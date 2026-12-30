@@ -90,6 +90,7 @@
 {"name":"own/async-try-catch","src":"5a48a4043c43496f","exit":0}
 {"name":"own/async-unhandled","src":"50340617d2dc92c8","exit":1,"uncaught":"Uncaught Error: async failure"}
 {"name":"own/async-unhandled-value","src":"666988865fcfe72a","exit":1,"uncaught":"Uncaught (in promise) plain string reason","deviation":true}
+{"name":"own/devirt-narrower-result","src":"c1747e78b043e80d","exit":0}
 {"name":"own/devirt-receiver-unused","src":"eb19b4b57c699d1b","exit":0}
 {"name":"own/dictionary-calls","src":"b2ce1727ed4e1df1","exit":0}
 {"name":"own/dictionary-sinks","src":"a8b5ce5ec84d1464","exit":0}

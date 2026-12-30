@@ -29,11 +29,13 @@ import { checkedClosureArgs } from "./m3-inline.ts";
 import { computeUseCounts } from "../analysis/derived.ts";
 import { methodRead } from "../analysis/shape-uses.ts";
 import { fieldRead, foldKey } from "../legalization/m4-lower-open-poly.ts";
+import { returnsClaimedRef, slotRep } from "../legalization/m4-legalize-rep.ts";
+import { readAs } from "./read-as.ts";
 import { FlowGraph } from "../facts/m2-extract-summary.ts";
 import { isSubclassOf, type CaptureFlow, type ClosedWorldPlan, type MemberKind, type ReceiverSet } from "../facts/m2-solve-tfa.ts";
-import { OP_CLASS_NEW, OP_CONST_STR, OP_CONVERT_WIDEN, OP_ENV_GET, OP_FIELD_GET, OP_PROP_HAS, shapeBase, MTY_UNDEFINED, OP_CALL, OP_CLOSURE_STATIC, OP_CONVERT_CHECK, OP_PROP_GET, OP_PROP_SET, OP_SEND, SEND_SPREAD, VK_INST, packWord0 } from "../ir/ops.ts";
+import { OP_CLASS_NEW, OP_CONST_STR, OP_CONVERT_WIDEN, OP_ENV_GET, OP_FIELD_GET, OP_PROP_HAS, shapeBase, MTY_UNDEFINED, OP_CALL, OP_CLOSURE_STATIC, OP_CONVERT_CHECK, OP_PROP_GET, OP_PROP_SET, OP_SEND, REP_VALUE, SEND_SPREAD, VK_INST, packWord0 } from "../ir/ops.ts";
 import { findAccessor, subtypeCtxOf, type ProgramView } from "../ir/program-view.ts";
-import { classDefOf, funcSigOf } from "../ir/type-class.ts";
+import { classDefOf, funcSigOf, repOfType } from "../ir/type-class.ts";
 import { TY_TPARAM, TY_UNDEFINED, TY_UNION, TY_VOID } from "../../hir/types/types.ts";
 import { isSubtypeOf } from "../../hir/types/subtype-driver.ts";
 import type { TypeContext } from "../../hir/types/template-match.ts";
@@ -364,15 +366,21 @@ function checkedArgs(view: ProgramView, ctx: TypeContext<number>, body: MirBody,
   return out;
 }
 
-/** Subtype test on the whole-program type pool (hir/types/subtype.gen.ts): nominal inheritance follows the parent chain of the class table. */
+/**
+ * Turns instruction `i` into a direct call. Its result has the return type of the implementation, which an override may have narrowed
+ * down to a primitive; the uses go on at the type they were written for.
+ */
 function rewriteToCall(view: ProgramView, ctx: TypeContext<number>, mod: MirModule, body: MirBody, i: number, def: string, args: readonly number[]): void {
-  const result = body.result(i);
-  if (result >= 0) {
-    const ret = funcSigOf(view.types, view.decl(def)?.type ?? 0)?.ret;
-    const current = body.valueType(result);
-    if (ret !== undefined && current > 0 && ret !== current && isSubtypeOf(ctx, ret, current)) body.setValueType(result, ret);
-  }
   body.setA(i, mod.internDef(def));
   body.setB(i, body.allocExtra([args.length, ...args]));
   body.setOp(i, OP_CALL, 0);
+  const result = body.result(i);
+  const ret = funcSigOf(view.types, view.decl(def)?.type ?? 0)?.ret;
+  if (result < 0 || ret === undefined) return;
+  const current = body.valueType(result);
+  // An open return type (`T`) says less than the call site, whose type then checks the boxed result as for any direct call.
+  if (current <= 0 || ret === current || (!isSubtypeOf(ctx, ret, current) && (slotRep(repOfType(view.types, ret)) === REP_VALUE || returnsClaimedRef(view.types, ret)))) return;
+  const own = body.newValue(VK_INST, ret, i);
+  body.setResult(i, own);
+  readAs(view, body, body.instBlock(i), body.nextInst(i), result, own, body.instSites.get(i));
 }

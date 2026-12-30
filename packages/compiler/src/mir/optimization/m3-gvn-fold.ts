@@ -336,7 +336,8 @@ function fold(body: MirBody, view: Pick<ProgramView, "types" | "subtypeCtx">, nu
       if ((body.flags(i) & F_CHECK_AT_USE) === 0) return false;
       const x = body.stripWiden(body.a(i), (_, widen) => !canThrowAfterRepLegalize(view, body, widen, narrow));
       const have = body.valueType(x), want = body.valueType(r);
-      if (have !== want && !(have > 0 && want > 0 && narrow(x) && !isMachineRep(repOfType(types, have)) && !isMachineRep(repOfType(types, want)) &&
+      // Between two representations the view stays: a member access written for an object type has no lowering on a bare number.
+      if (have !== want && !(have > 0 && want > 0 && narrow(x) && repOfType(types, have) === repOfType(types, want) &&
           isSubtypeOf(subtypeCtxOf(view), have, want))) return false;
       body.makeAlias(r, x);
       body.removeInst(i);
