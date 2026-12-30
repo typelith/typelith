@@ -149,9 +149,9 @@ export function lowerOpenPoly(view: ProgramView, inst: MirInstance): void {
         case OP_PROP_HAS: body.setOp(i, OP_HAS_TABLE, 0); break;
         case OP_ELEM_GET: case OP_ELEM_SET: {
           const t = body.valueType(body.resolve(body.a(i)));
-          // A constant string subscript (`x["@@iterator"]`, std iter.ts) or a constant integer subscript on an object / class (`this[0]`, a field with a numeric name) is a property access
+          // A constant string subscript (`x["@@iterator"]`, std iter.ts) or a constant number as subscript of an object / class (`this[0]`, `o[1.5]`: a member with a numeric name) is a property access
           const keyOperand = code === OP_ELEM_GET ? body.b(i) : body.fixOperand(i, 0);
-          const key = constStringOf(mod, body, keyOperand) ?? (classOf(view.types, t) === CLS_STRING ? undefined : constIndexNameOf(body, keyOperand));
+          const key = constStringOf(mod, body, keyOperand) ?? (classOf(view.types, t) === CLS_STRING ? undefined : constNumberNameOf(body, keyOperand));
           if (!isArrayLike(view.types, t) && key !== undefined) {
             const k = mod.internString(key);
             if (code === OP_ELEM_GET) {
@@ -312,8 +312,8 @@ function constStringOf(mod: MirModule, body: MirBody, v0: number): string | unde
   return body.op(d) === OP_CONST_STR ? mod.string(body.a(d)) : undefined;
 }
 
-/** The property name of a constant non-negative integer subscript (`o[0]` reads and writes the numerically named member "0", CanonicalNumericString); undefined otherwise. */
-function constIndexNameOf(body: MirBody, v0: number): string | undefined {
+/** The property name of a constant number (`o[0]` is the member "0", `o[-1]` the member "-1": ToPropertyKey); undefined for any other value. */
+function constNumberNameOf(body: MirBody, v0: number): string | undefined {
   // m3-narrow-int may insert a widening at this use of a shared
   // constant. Only the literal value matters for the property key.
   const v = body.stripWiden(v0, () => true);
@@ -321,7 +321,5 @@ function constIndexNameOf(body: MirBody, v0: number): string | undefined {
   const d = body.valueDef(v);
   const op = body.op(d);
   if (op !== OP_CONST_NUM && op !== OP_CONST_I32) return undefined;
-  const n = op === OP_CONST_I32 ? body.a(d) : joinF64(body.a(d), body.b(d));
-  const name = String(n);
-  return arrayIndexKey(name) >= 0 ? name : undefined;
+  return String(op === OP_CONST_I32 ? body.a(d) : joinF64(body.a(d), body.b(d)));
 }
