@@ -434,9 +434,11 @@ console.log(fs.both({ mode: "r", flag: true, name: "n" }), fs.escaped({ mode: "r
       leaves.set(defKey.slice(0, defKey.indexOf("@")), [...refs].filter((r) => /Leaf$/.test(r)));
     }
     for (const leaf of ["predLeaf", "neLeaf", "typeLeaf", "setLeaf"]) assert.ok(reachable.has("lith:fs#" + leaf), leaf);
-    assert.deepEqual(leaves.get("lith:fs#predHash"), ["lith:fs#predLeaf"]);
-    assert.deepEqual(leaves.get("lith:fs#neHash"), ["lith:fs#neLeaf"]);
-    assert.deepEqual(leaves.get("lith:fs#typeHash"), ["lith:fs#typeLeaf"]);
+    // `===` compares the literal argument itself, whatever the checker narrowed it to there: it folds, although reachability, which goes
+    // by the narrowed type, keeps the leaf. A parameter that is assigned stays dynamic.
+    assert.deepEqual(leaves.get("lith:fs#predHash"), []);
+    assert.deepEqual(leaves.get("lith:fs#neHash"), []);
+    assert.deepEqual(leaves.get("lith:fs#typeHash"), []);
     assert.deepEqual(leaves.get("lith:fs#setHash"), ["lith:fs#setLeaf"]);
     assert.ok(!reachable.has("lith:fs#tagLeaf"));
     assert.deepEqual(leaves.get("lith:fs#tagHash"), []);

@@ -1122,6 +1122,7 @@ own/typedarray-to-reversed
 own/typedarray-to-sorted
 own/typedarray-valueof-lie
 own/typedarray-with
+own/typeof-narrowed-operand
 own/types-alias-func
 own/uint8-base64
 own/uint8-base64-early-stop

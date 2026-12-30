@@ -628,7 +628,8 @@ export class FuncLowerer {
     return undefined;
   }
 
-  expr(n: NodeId, read: "flow" | "equality" | "nullish" = "flow"): number {
+  /** `read` "raw": the consumer asks the value for no type, so a direct read of a local is not checked against the type narrowed there. */
+  expr(n: NodeId, read: "flow" | "raw" = "flow"): number {
     const seg = this.seg;
     const k = seg.kindOf(n);
     if (k === NK_NONE) throw this.ice(n, "missing expression node");
@@ -651,7 +652,7 @@ export class FuncLowerer {
       }
       case HK_LOCAL_GET: {
         const bind = readLocalGetBinding(seg, seg.at(n, HK_LOCAL_GET)) as number;
-        return this.readLocal(bind, read === "nullish" || (read === "equality" && this.ehSlots.has(bind)) ? 0 : ty);
+        return this.readLocal(bind, read === "raw" ? 0 : ty);
       }
       case HK_LOCAL_SET: {
         const node = seg.at(n, HK_LOCAL_SET);
@@ -969,8 +970,8 @@ export class FuncLowerer {
       this.expr(operand);
       return this.emit(OP_CONST_UNDEF, ty, 0, 0);
     }
-    if (op === UOP_TYPEOF) return this.emit(OP_TYPEOF, ty, this.expr(operand), 0);
-    if (op === UOP_IS_NULLISH) return this.emit(OP_NULLISH_TEST, MTY_BOOLEAN, this.expr(operand), 0);
+    if (op === UOP_TYPEOF) return this.emit(OP_TYPEOF, ty, this.expr(operand, "raw"), 0);
+    if (op === UOP_IS_NULLISH) return this.emit(OP_NULLISH_TEST, MTY_BOOLEAN, this.expr(operand, "raw"), 0);
     const v = this.expr(operand);
     const cls = classOf(this.types, this.body.valueType(v));
     if (op === UOP_POS || op === UOP_NEG || op === UOP_BIT_NOT) {
@@ -1004,7 +1005,7 @@ export class FuncLowerer {
     if (op === BOP_EQ || op === BOP_NE) {
       // Strict equality compares the Value in the slot directly (including an out-of-bounds undefined) and does not consume a flow-narrowed type.
       // This affects only direct local reads; an explicit HK_CONVERT is still checked.
-      return this.emit(OP_STRICT_EQ, MTY_BOOLEAN, this.expr(leftNode, "equality"), this.expr(rightNode, "equality"), op);
+      return this.emit(OP_STRICT_EQ, MTY_BOOLEAN, this.expr(leftNode, "raw"), this.expr(rightNode, "raw"), op);
     }
     let l = this.expr(leftNode);
     let r = this.expr(rightNode);
@@ -1051,7 +1052,7 @@ export class FuncLowerer {
     if (op === LOP_NULLISH) {
       // A narrowed local can still hold an out-of-bounds read. Check its
       // flow type only on the non-null edge below. Explicit casts still run.
-      const l = this.expr(leftNode, "nullish");
+      const l = this.expr(leftNode, "raw");
       const rhs = this.newBlock();
       const join = this.newBlock();
       const result = this.b.addExplicitParam(join, ty);
