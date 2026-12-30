@@ -31,7 +31,7 @@ import { entryProjectRoot, inferEntry } from "./project/entry-project.ts";
 import type { DriverHost, WorkerHost } from "./host.ts";
 import { exportMapText, forDev, linkProgram } from "./toolchain/link.ts";
 import { compileUnit, openObjCache, readInline, type MachineSpec, type ObjCache } from "./codegen/llvm-task.ts";
-import { discoverMacros, namedEntries, archivePath, projectDirOf, readProjectLithConfig, tooNewPackages, resolveProjectLib, type LithConfig, type PluginCommand } from "./project/lith-config.ts";
+import { discoverMacros, namedEntries, archivePath, projectDirOf, readProjectLithConfig, tooNewPackages, resolveProjectLibs, type LithConfig, type PluginCommand } from "./project/lith-config.ts";
 import { dispatchPluginCommand } from "./project/plugin-command.ts";
 import { BackendStageError, compileDevObjects, devEmitContext, emitDevUnits, emitting, llvmLevelForMode, llvmPipeline, liveInstances, refreshDevObjects, rtBindingsOf, type EmissionContext, type BackendInput, type DriverPool, type MirLowering } from "./pipeline.ts";
 import { inlinePool } from "./workers/worker-tasks.ts";
@@ -44,7 +44,7 @@ import { androidFirmware, darwinObjectVersion, mobileTarget, entryFormFor } from
 import { linuxGnu } from "./toolchain/toolchain.ts";
 import { quoteStr } from "./workers/macro-worker-program.ts";
 import { ALL_TARGET_TRIPLES, finishApkBuild, loadAppBundleConfig, resolveCrossTarget, writeAppBundle } from "./commands/mobile.ts";
-import { checkArchiveSources, installedIndex, linuxLinkInputs, linkShards, runtimeLibraries, sharedLibraries, objectReferences, manifestFromRows, selectShards, resolveCodegen, resolveLinker, rustTriple, cpuBaseline, locateLiblith, prefixTarget, readLiblithManifest, resolveToolchain, type LiblithManifest, type Toolchain, type ToolchainOverrides } from "./project/prefix.ts";
+import { checkArchiveSources, installedIndex, linuxLinkInputs, withArchives, linkShards, runtimeLibraries, sharedLibraries, objectReferences, manifestFromRows, selectShards, resolveCodegen, resolveLinker, rustTriple, cpuBaseline, locateLiblith, prefixTarget, readLiblithManifest, resolveToolchain, type LiblithManifest, type Toolchain, type ToolchainOverrides } from "./project/prefix.ts";
 import { intlDataProvider, type IntlDataProvider } from "./project/intl-data.ts";
 import { TaskPool, maxJobs } from "./workers/scheduler.ts";
 import { evalCompiler } from "./inspector/eval-jit.ts";
@@ -416,8 +416,7 @@ async function buildOrRun(host: CliHost, p: Parsed, timing: Map<string, number>,
     const entry = target.kind === "entry" ? target.entry : target.tsconfig;
     const live = await residentCheck(host.control, host.cwd(), host.watchSupport, entry, text => host.stderr(text));
     if (live) {
-      const lib = resolveProjectLib(host.frontendFs, entry, rustTriple(host.platform, host.arch));
-      if (lib !== undefined) checkArchiveSources(host, host.toolchainOverrides(), lib);
+      for (const lib of resolveProjectLibs(host.frontendFs, entry, rustTriple(host.platform, host.arch))) checkArchiveSources(host, host.toolchainOverrides(), lib);
       const { ok, diagnostics } = live.checked;
       if (p.result) {
         p.result.resident = true;
@@ -640,7 +639,7 @@ async function watchLoop(
       llvmLevel: 1,
     });
     phase?.("rebuild");
-    const plan = await runtimeLink(host, toolchain, candidate, fe, objects);
+    const plan = await runtimeLink(host, toolchain, candidate, fe, objects, buildDir);
     const swift = await buildSwift(host, candidateNative.needs, toolchain.darwin, buildDir);
     const linkTc = swift === undefined ? plan.tc : { ...plan.tc, systemLibs: [...plan.tc.systemLibs, ...swift.linkFlags] };
     const links = [...plan.links];
@@ -766,6 +765,7 @@ async function watchLoop(
     try {
       if (projectDirOf(host.frontendFs, targetFile) !== root) return undefined;
       if (settings(readProjectLithConfig(host.frontendFs, targetFile)?.config) !== startSettings) return undefined;
+      if (overrides.libraries?.some(library => !host.exists(library.file) || host.fileSha256(library.file) !== library.sha256)) return undefined;
       // Macros are told that this is an inspected build, which a check is not
       if (manifest.inspect && discoverMacros(host.frontendFs, targetFile).length > 0) return undefined;
       if (!round.ok) return { ok: false, diagnostics: round.diagnostics };
@@ -783,7 +783,8 @@ async function watchLoop(
   /** The macros that expand are older than their sources. */
   let macrosStale = false;
   const macrosCurrent = (): boolean => !macrosStale && macros.current();
-  const watchedFiles = (): ReadonlySet<string> => new Set([...sources, ...macroFiles, ...macroSources, ...nativeWatched, ...assetPaths(fe.assets)]);
+  const libraries = new Set((overrides.libraries ?? []).map(library => posixNormalize(library.file)));
+  const watchedFiles = (): ReadonlySet<string> => new Set([...sources, ...macroFiles, ...macroSources, ...nativeWatched, ...libraries, ...assetPaths(fe.assets)]);
   const nativeMissingDirs = (): string[] => [...nativeAbsent].map(posixDirname).filter(d => host.exists(d));
   const dirs = (): string[] => [...new Set([...watchedDirsOf(watchedFiles(), targetFile), ...missing, ...nativeMissingDirs()])].sort();
   const changes = ws.changes(dirs());
@@ -1032,6 +1033,7 @@ async function watchLoop(
       changes.update?.([...new Set([...previousDirs, ...dirs(), ...watchedDirsOf(updated.dependencies.watchedFiles, targetFile),
         ...updated.dependencies.missingCandidateDirs])]);
       for (const d of updated.warnings) host.stderr(`${formatDiag(d, "warning")}\n`);
+      for (const path of changedPaths) if (libraries.has(path)) host.stderr(`[hot-notice] ${path} changed; run lith watch again to apply this\n`);
       if ([...changedPaths].some(path => path.endsWith("/package.json"))) {
         let notice = "";
         try {
@@ -1270,26 +1272,29 @@ async function afterPoolStart(
   lowerMir: MirLowering | undefined,
   sources?: SourceReads,
 ): Promise<number> {
-  // Resolve `--lib` (CLI wins), else `package.json` `"lith": { "lib": "..." }`, else toolchain default.
+  // Resolve `--lib` (CLI wins), else `package.json` `"lith": { "lib": … }`, else toolchain default.
   const targetFile = target.kind === "entry" ? target.entry : target.tsconfig;
-  const explicitLib = str(p, "--lib");
-  const explicitPath = explicitLib !== undefined ? host.resolvePath(archivePath(explicitLib, "--lib")) : undefined;
-  if (explicitPath !== undefined && !host.exists(explicitPath)) throw new Error(`liblith.a not found: ${explicitPath}`);
+  const explicitLibs = p.libs?.map(path => host.resolvePath(archivePath(path, "--lib")));
+  for (const path of explicitLibs ?? []) if (!host.exists(path)) throw new Error(`archive not found: ${path}`);
   const mobile = target.mobile;
   const expected = mobile?.rust ?? rustTriple(host.platform, host.arch);
-  const customLib = explicitPath ?? resolveProjectLib(host.frontendFs, targetFile, expected);
-  let chosenLib = customLib;
   const inspect = p.flags.has("--inspect") || p.flags.has("--inspect-brk");
+  const archives = (explicitLibs ?? resolveProjectLibs(host.frontendFs, targetFile, expected)).map(path => {
+    // An archive with the runtime in it has another build for inspection beside it, or is that build itself
+    const variant = path + ".inspect.a";
+    return inspect && host.exists(variant) ? variant : path;
+  });
   const baseOverrides = host.toolchainOverrides();
   const flavor = inspect ? "inspect" : "plain";
   // Only a development program may receive code: it alone gets the hot ABI, whose entry points no other program names.
   const development = inspect || !(p.flags.has("--release") || p.command === "check");
-  const base = mobile ? { prefix: baseOverrides.prefix, mobile } : baseOverrides;
+  const base = withArchives(host, mobile ? { prefix: baseOverrides.prefix, mobile } : baseOverrides, archives);
+  let chosenLib = archives.length > 0 ? base.liblith : undefined;
   // Every program links these, and what comes next looks for them on disk
   const catalog = chosenLib === undefined ? installedIndex(host, base, flavor) : undefined;
   if (catalog && !frontEndOnly(p, emit)) await ensureShards(host, catalog, selectShards(catalog, new Set()));
   const linux = mobile && linuxGnu(mobile.rust) && p.command === "build" && emit === undefined
-    ? linuxLinkInputs(host, { ...base, liblith: chosenLib }, flavor) : undefined;
+    ? linuxLinkInputs(host, base, flavor) : undefined;
   const index = linux?.index ?? catalog;
   const project = readProjectLithConfig(host.frontendFs, targetFile);
   if (project?.config?.editorTypes) writeEditorTypes(host, project.dir, host.stdRoot);
@@ -1300,23 +1305,14 @@ async function afterPoolStart(
   }
   const tooNew = index ? tooNewPackages(host.frontendFs, targetFile, index.version) : [];
   if (tooNew.length > 0) throw new Error(tooNew.join("\n") + "\n  fix: a newer toolchain (lith toolchain use <version>), or an older version of the package");
-  if (inspect && !index) {
-    const base = chosenLib ?? locateLiblith(host, baseOverrides);
+  if (inspect && !index && chosenLib === undefined) {
+    const base = locateLiblith(host, baseOverrides);
     if (base === undefined) throw new Error("missing toolchain archive");
-    const dir = posixDirname(base);
-    // An explicit --lib may provide a sibling `<lib>.inspect.a` or be an inspect-enabled
-    // monolithic archive itself; line 989 verifies `manifest.inspect && manifest.hot`.
-    const variant = base + ".inspect.a";
-    if (chosenLib === undefined) {
-      chosenLib = variant;
-      if (!host.exists(chosenLib) || !host.exists(host.join(dir, "dev-inspect.a"))) {
-        throw new Error("missing inspect shards beside " + base + " (build with lith-native.mjs inspect-archive)");
-      }
-    } else if (host.exists(variant)) {
-      chosenLib = variant;
+    chosenLib = base + ".inspect.a";
+    if (!host.exists(chosenLib) || !host.exists(host.join(posixDirname(base), "dev-inspect.a"))) {
+      throw new Error("missing inspect shards beside " + base + " (build with lith-native.mjs inspect-archive)");
     }
   }
-  if (customLib !== undefined) checkArchiveSources(host, base, chosenLib!);
   const selected = chosenLib === undefined ? base : { ...base, liblith: chosenLib };
   const shards = index ? [host.join(index.dir, index.slots.get("core")!.path)] : [];
   const overrides = { ...selected, shards, index, ...linux };
@@ -1540,7 +1536,7 @@ async function backEnd(
       ? host.join(runDir, host.platform === "win32" ? "prog.exe" : "prog")
       : host.resolvePath(str(p, "-o") ?? defaultOutput(host, target.kind === "entry" ? target.entry : "a.out", target.os));
     t = host.now();
-    const resolved = await runtimeLink(host, resolveLinker(host, overrides, toolchain), plan, fe, objects);
+    const resolved = await runtimeLink(host, resolveLinker(host, overrides, toolchain), plan, fe, objects, workDir);
     const swift = await buildSwift(host, needs, toolchain.darwin, workDir);
     const tc = swift === undefined ? resolved.tc : { ...resolved.tc, systemLibs: [...resolved.tc.systemLibs, ...swift.linkFlags] };
     const links = [...resolved.links];

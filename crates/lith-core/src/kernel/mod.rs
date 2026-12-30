@@ -414,7 +414,11 @@ impl<'h> Managed<'h, Any> {
         // A TS closure has a compiler assigned type and no Rust payload. Its
         // argument/result codecs validate values at each call. Native closures
         // still get the stronger Rust signature check.
-        if T::is_function() && id != abi::TYPE_NATIVE_FUNCTION && id != abi::TYPE_OPAQUE {
+        // Another library in the program has its own build of this crate: its
+        // functions are native too, but what is behind them is not ours to read.
+        if T::is_function() && id != abi::TYPE_OPAQUE
+            && (id != abi::TYPE_NATIVE_FUNCTION || !unsafe { real::made_here(self.root.value) })
+        {
             return Ok(Managed {
                 root: self.root.clone(),
                 _type: PhantomData,

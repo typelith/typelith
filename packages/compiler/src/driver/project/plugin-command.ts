@@ -13,7 +13,7 @@ import { keyedDirs, madeFrom, programKey, programSources, sourceReads, type Prog
 import { openTier0 } from "../cache/store.ts";
 import { packageRootKey, posixRelative } from "../../fe/spec/module-keys.ts";
 import { ensureShards } from "./fetch-shards.ts";
-import { checkArchiveSources, installedIndex, resolveToolchain, rustTriple, selectShards } from "./prefix.ts";
+import { installedIndex, resolveToolchain, rustTriple, selectShards, withArchives } from "./prefix.ts";
 import { quoteStr } from "../workers/macro-worker-program.ts";
 import { findPluginCommand, type PluginCommand } from "./lith-config.ts";
 import type { CliHost } from "../cli.ts";
@@ -53,21 +53,20 @@ export async function dispatchPluginCommand(
   const cmd = findPluginCommand(host.frontendFs, cwd, command, triple);
   if (cmd === undefined) return undefined;
   if (!cmd.module.endsWith(".ts")) throw new Error(`${cmd.packageName}: "lith.commands.${command}" must name a .ts module (a command is a lith program)`);
-  const overrides = host.toolchainOverrides();
-  if (cmd.lib !== undefined) checkArchiveSources(host, overrides, cmd.lib);
+  const overrides = withArchives(host, host.toolchainOverrides(), cmd.libs);
   const versions = cacheVersions(host.cacheInputs("cmd", true));
-  const index = cmd.lib === undefined ? installedIndex(host, overrides, "plain") : undefined;
+  const index = installedIndex(host, overrides, "plain");
   const selected = index ? { ...overrides, shards: [host.join(index.dir, index.slots.get("core")!.path)] } : overrides;
   // Commands run locally. The host target identifies the cache partition, while
   // the actual build still selects its LLVM triple and versions.obj pins the library.
   if (index) await ensureShards(host, index, selectShards(index, new Set()));
-  const tc = resolveToolchain(host, triple,
-    cmd.lib === undefined ? selected : { ...overrides, liblith: cmd.lib });
+  const tc = resolveToolchain(host, triple, selected);
   const tree = host.treeHash(cmd.packageDir);
   const entry = `${packageRootKey(cmd.packageName, tree)}/${posixRelative(cmd.packageDir, cmd.module)}`;
   const key = programKey("cmd", versions, host.fileSha256(index ? host.join(index.dir, "manifest.json") : tc.liblith), tc,
     // The manifest (or archive) hash covers what else is linked
-    ["executable", tree, entry, host.fileSha256(tc.allocator), host.frontendFs.realpath(tc.linker), host.fileSha256(tc.linker)]);
+    ["executable", tree, entry, host.fileSha256(tc.allocator), host.frontendFs.realpath(tc.linker), host.fileSha256(tc.linker),
+      ...(overrides.libraries ?? []).map(library => library.sha256)]);
   const store = openTier0(host, host.defaultCacheDir(), text => host.stderr(text));
   const graph = programSources(host, cmd.packageDir, new Map([["@std", host.frontendFs.realpath(host.stdRoot)]]));
   const args = [cmd.root, cmd.packageJson, ...argv.slice(1)];
@@ -123,7 +122,8 @@ export async function dispatchPluginCommand(
     const tsconfig = host.join(dir, "tsconfig.json");
     host.writeFile(tsconfig, `{"extends":${quoteStr(host.baseTsconfig)},"compilerOptions":{"paths":{"command-entry":[${quoteStr(cmd.module)}]},"allowImportingTsExtensions":true,"noEmit":true},"files":["command_main.ts"]}`);
     const sources = sourceReads();
-    const status = await build(["build", ...(index ? [] : ["--lib", tc.liblith]), "--project", tsconfig, "-o", exe], sources, cmd);
+    const archives = cmd.libs.length > 0 ? cmd.libs : index ? [] : [tc.liblith];
+    const status = await build(["build", ...archives.flatMap(path => ["--lib", path]), "--project", tsconfig, "-o", exe], sources, cmd);
     if (status !== 0) return status;
     const captured = graph.capture(sources, keyedDirs(host, dir));
     // A source without the digest of what was compiled: run the program, but leave no entry that could match later.

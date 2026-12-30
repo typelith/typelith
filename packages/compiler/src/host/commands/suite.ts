@@ -98,7 +98,7 @@ export async function runSuite(io: SuiteIO, host: CliHost, command: string, argv
   compile: CommandServices["compile"], report?: (result: SuiteResult) => void, live = false): Promise<SuiteResult> {
   const { join, relative, sep, writeFileSync } = io;
   const bench = command === "bench";
-  const a = new Args(argv, bench ? [] : ["--release", "--watch"], ["--filter", "--jobs", ...(bench ? [] : ["--lib"])]);
+  const a = new Args(argv, bench ? [] : ["--release", "--watch"], ["--filter", "--jobs"], bench ? [] : ["--lib"]);
   const cwd = host.cwd();
   const filter = a.has("--filter") ? new RegExp(a.get("--filter")!) : undefined;
   const watch = a.has("--watch");
@@ -143,7 +143,7 @@ export async function runSuite(io: SuiteIO, host: CliHost, command: string, argv
         : testEntry(paths, jobs, skipped));
       const args = ["build", "-o", binary, "--project", project, "--jobs", String(jobs)];
       if (bench || a.has("--release")) args.push("--release");
-      if (a.has("--lib")) args.push("--lib", a.get("--lib")!);
+      for (const path of a.all("--lib")) args.push("--lib", path);
       const edits = watch ? editsOf(host, entry, watchKnown(entry, appeared), {
         dirs: new Set([...dirs].map(path => posixNormalize(host.frontendFs.realpath(path)))),
         matches: path => !ignored(io.basename(path)) && (testFile(path) || host.frontendFs.directoryExists(path)),

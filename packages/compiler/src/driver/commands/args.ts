@@ -6,7 +6,9 @@ export class UsageError extends Error {}
 export class Args {
   readonly words: string[] = [];
   private flags = new Map<string, string>();
-  constructor(argv: readonly string[], switches: string[], values: string[]) {
+  private lists = new Map<string, string[]>();
+  /** `repeated`: options with a value that may be given more than once. */
+  constructor(argv: readonly string[], switches: string[], values: string[], repeated: string[] = []) {
     let literal = false;
     for (let i = 0; i < argv.length; i++) {
       const word = argv[i]!;
@@ -21,11 +23,16 @@ export class Args {
         const value = eq < 0 ? argv[++i] : word.slice(eq + 1);
         if (!value || value.startsWith("--")) throw new UsageError("Expected value for " + key);
         this.flags.set(name, value);
+      } else if (repeated.includes(name)) {
+        const value = eq < 0 ? argv[++i] : word.slice(eq + 1);
+        if (!value || value.startsWith("--")) throw new UsageError("Expected value for " + key);
+        this.lists.set(name, [...this.all(name), value]);
       } else throw new UsageError("Unexpected option " + key);
     }
   }
   has(name: string): boolean { return this.flags.has(name); }
   get(name: string): string | undefined { return this.flags.get(name); }
+  all(name: string): readonly string[] { return this.lists.get(name) ?? []; }
   number(name: string): number | undefined {
     const value = this.get(name);
     return value === undefined ? undefined : integer(value);

@@ -70,5 +70,8 @@ extern "C" {
 }
 
 
+#[doc(hidden)]
+pub use lith_abi::manifest_library;
+
 #[cfg(lith_inspect)]
 pub mod mem_probe;

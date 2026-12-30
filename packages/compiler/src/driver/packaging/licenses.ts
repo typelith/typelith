@@ -30,12 +30,19 @@ function catalogOf(host: DriverHost, dir: string): Catalog | undefined {
   return readCatalog(new TextDecoder().decode(host.readFile(file)));
 }
 
+/** Notices beside an archive, in files LICENSES-<what>.txt. */
+function noticesBeside(host: LicenseHost, archive: string): LicensedComponent[] {
+  const dir = posixDirname(archive);
+  return host.assetDirectory(dir).filter(f => /^LICENSES-.+\.txt$/.test(f)).sort()
+    .flatMap(file => parseLicenses(new TextDecoder().decode(host.readFile(host.join(dir, file)))));
+}
+
 function shardComponents(catalog: Catalog, index: ShardIndex, members: ReadonlyMap<string, ReadonlySet<number>>): LicensedComponent[] {
   const packages = new Set<number>();
   for (const [key, slot] of index.keys) {
     const rows = catalog.shards[key];
     const linked = members.get(slot);
-    if (linked === undefined || linked.size === 0) continue;
+    if (linked === undefined || linked.size === 0 || index.slots.get(slot)!.library !== undefined) continue;
     if (rows === undefined) throw new Error("licenses.json has no shard " + key);
     for (const m of linked) for (const p of catalog.sets[rows[m]!]!) packages.add(p);
   }
@@ -83,14 +90,19 @@ export function programLicenses(host: LicenseHost, program: LinkedProgram): Prog
   const dir = index?.dir ?? prefixDir;
   const catalog = listed ?? (dir === undefined ? undefined : catalogOf(host, dir));
   if (catalog === undefined) problems.push("the licences of the runtime are not known: " + (dir ?? "the toolchain") + " has no licenses.json");
-  else if (index !== undefined && members !== undefined) out.push(...shardComponents(catalog, index, members));
+  else if (index !== undefined && members !== undefined) {
+    out.push(...shardComponents(catalog, index, members));
+    for (const [slot, linked] of members) {
+      if (linked.size === 0 || index.slots.get(slot)!.library === undefined) continue;
+      const notices = noticesBeside(host, slot);
+      if (notices.length === 0) problems.push("the licences of " + slot + " are not known: put them beside it as LICENSES-<name>.txt");
+      out.push(...notices);
+    }
+  }
   else if (listed !== undefined) out.push(...archiveComponents(host, catalog, symbols, program));
   // An archive nothing is known of: at most the whole runtime
   else out.push(...catalog.packages.map((_, n) => component(catalog, n)));
-  if (index === undefined && listed === undefined) {
-    // Additional notices shipped beside the archive in LICENSES-<what>.txt files.
-    for (const file of host.assetDirectory(beside).filter(f => /^LICENSES-.+\.txt$/.test(f)).sort()) out.push(...parseLicenses(read(host.join(beside, file))));
-  }
+  if (index === undefined && listed === undefined) out.push(...noticesBeside(host, archive));
   const reached = fe.program.reachableDefs;
   const executed: ReadonlySet<string> = fe.executedModules ?? runtimeNeeds(fe);
   const used = (key: ModuleKey, file: string) => ({

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { programLocales } from '../src/driver/project/intl-data.ts';
-import { discoverMacros, parseLithConfig, publishedFor, resolveProjectLib, tooNewPackages } from '../src/driver/project/lith-config.ts';
+import { discoverMacros, parseLithConfig, publishedFor, resolveProjectLibs, tooNewPackages } from '../src/driver/project/lith-config.ts';
 import { checkArchiveSources, resolveToolchain, rustTriple } from '../src/driver/project/prefix.ts';
 import { factoryArchive } from './support/factory-archive.mjs';
 import { runLith } from './support/lith.mjs';
@@ -172,13 +172,17 @@ test('programLocales consumes unified lith-config parser', () => {
 test('lith.lib expands every ${triple} relative to its package and rejects other placeholders', () => {
   const triple = 'aarch64-apple-ios-sim';
   const archive = '/proj/native/' + triple + '/lib-' + triple + '.a';
-  const resolveLib = lib => resolveProjectLib(memFs({
+  const resolveLib = lib => resolveProjectLibs(memFs({
     '/proj/package.json': JSON.stringify({ lith: { lib } }),
     '/proj/src/main.ts': '',
     [archive]: '',
   }), '/proj/src/main.ts', triple);
-  assert.equal(resolveLib('native/${triple}/lib-${triple}.a'), archive);
-  assert.equal(resolveLib(archive), archive);
+  assert.deepEqual(resolveLib('native/${triple}/lib-${triple}.a'), [archive]);
+  assert.deepEqual(resolveLib(archive), [archive]);
+  assert.deepEqual(resolveLib([archive, 'native/${triple}/lib-${triple}.a']), [archive, archive]);
+  assert.deepEqual(resolveLib(undefined), []);
+  assert.throws(() => resolveLib([archive, 'greeter']), /"lith\.lib" must be an explicit \.a archive path, got "greeter"/);
+  assert.throws(() => resolveLib([archive, 3]), /"lith\.lib"/);
   assert.throws(() => resolveLib('native/${triple}/${arch}/../lib.a'), /"lith\.lib" unknown placeholder \$\{arch\}/);
 });
 
@@ -273,7 +277,7 @@ test('e2e: package.json "lith": { "lib": "..." } works without CLI --lib, and CL
     // And CLI --lib overrides package.json "lith.lib" (pointing to a missing path fails with explicit --lib error).
     const override = await runLith(['build', entry, '--lib', join(dir, 'missing-override.a'), '--cache-dir', cache]);
     assert.equal(override.code, 1);
-    assert.match(override.stderr, /liblith\.a not found/);
+    assert.match(override.stderr, /archive not found/);
 
     const named = await runLith(['check', entry, '--lib', 'lapis']);
     assert.equal(named.code, 1);
