@@ -16,6 +16,7 @@ Each device creates its own ECDSA P-256 key. Register the public point with the 
 | Windows | Per-user CNG key named for the executable, export policy zero. The platform provider signs with the TPM when available, otherwise the software KSP signs. | `hardware` or `system` |
 | Linux | The default Secret Service collection stores PKCS#8 under `org.lapis.keychain.SigningKey`, scoped by sandbox id or program name. This package imports it into Web Crypto, wipes the buffer and signs. A locked collection must be unlocked first. | `keychain` |
 | Web | The origin's IndexedDB stores a non-extractable private CryptoKey. Browser Web Crypto signs. The browser may delete site data, including the key. | `system` |
-| iOS and macOS | Types only. Calls reject with `NOT_IMPLEMENTED`. | — |
+| macOS | Types only. Calls reject with `NOT_IMPLEMENTED`. | — |
+| iOS | Not supported yet, planned. Calls reject with `NOT_IMPLEMENTED`. | — |
 
 There is no application backup, sync or file fallback. Use a local, unsynced keyring and browser profile. Secret Service and IndexedDB do not let this package exclude data from external backups or enforce a screen lock. On Linux the keyring's access policy governs other clients of the same user.
