@@ -581,6 +581,9 @@ function missingLake(name) {
 function compareTyps() {
   const skip = missingLake("compare-typs");
   if (skip) return skip;
+  // It asks a program of the model, which the proofs leave behind only on the machine that ran them
+  const model = spawnSync("lake", ["build", "lith-formal-gen"], { cwd: join(root, "formal"), stdio: "inherit" });
+  if (model.status !== 0) return { name: "compare-typs", ok: false, why: `lake build lith-formal-gen: exit code ${model.status}` };
   const r = run("compare-typs", process.execPath, ["--no-warnings", join(root, "tools/corpus/check-corpus.mjs"), "--compare-typs"]);
   return r.why === "exit code 2" ? { ...r, ok: false, notRun: true, why: "missing tools, see the output above" } : r;
 }
