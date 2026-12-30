@@ -10,14 +10,17 @@ const workflow = readFileSync(join(resolve(import.meta.dirname, "../.."), ".gith
 const script = /<<'EOF'\n([\s\S]*?)\n +EOF\n/.exec(workflow)[1].replace(/^ {10}/gm, "");
 const LOST = "The job was not acquired by Runner of type hosted even after multiple attempts";
 
-/** What the script posted, for the jobs `[conclusion, annotation]` of run 7, when the newest run is `newest`. */
-async function posted(jobs, newest = 7) {
+/** What the script posted, for the jobs `[conclusion, annotation]` of run 7, when the newest run is `newest`. With `copied`, they
+ *  are what attempt 2 lists for the jobs of attempt 1, which alone have the annotations. */
+async function posted(jobs, newest = 7, copied = false) {
+  const listed = first => jobs.map(([conclusion], at) => ({ id: first + at, name: "job " + at, started_at: "s" + at, conclusion }));
   const posts = [];
   const server = createServer((request, response) => {
     const url = new URL(request.url, "http://api"), note = /check-runs\/(\d+)\/annotations/.exec(url.pathname);
     if (request.method === "POST") { posts.push(url.pathname); return response.writeHead(201).end(); }
-    const body = note ? [{ message: jobs[note[1]][1] }]
-      : url.pathname.endsWith("/jobs") ? { total_count: jobs.length, jobs: jobs.map(([conclusion], id) => ({ id, name: "job " + id, conclusion })) }
+    const all = url.searchParams.get("filter") === "all";
+    const body = note ? (copied && note[1] >= 100 ? [] : [{ message: jobs[note[1] % 100][1] }])
+      : url.pathname.endsWith("/jobs") ? { total_count: (all && copied ? 2 : 1) * jobs.length, jobs: !copied ? listed(0) : all ? [...listed(0), ...listed(100)] : listed(100) }
       : { workflow_runs: [{ id: newest }] };
     response.end(JSON.stringify(body));
   });
@@ -31,10 +34,13 @@ async function posted(jobs, newest = 7) {
   return posts;
 }
 
-test("only a run whose red jobs all found no machine is run again", async () => {
+test("a job that found no machine is run again, and a job that is red for another reason never", async () => {
   const again = ["/repos/o/r/actions/runs/7/rerun-failed-jobs"];
   assert.deepEqual(await posted([["success", ""], ["cancelled", LOST], ["failure", LOST], ["skipped", ""]]), again);
-  assert.deepEqual(await posted([["cancelled", LOST], ["failure", "Process completed with exit code 1."]]), []);
+  // beside a real red only the job itself
+  assert.deepEqual(await posted([["failure", "Process completed with exit code 1."], ["cancelled", LOST], ["cancelled", LOST]]), ["/repos/o/r/actions/jobs/1/rerun"]);
+  assert.deepEqual(await posted([["failure", "exit 1"], ["cancelled", LOST]], 7, true), ["/repos/o/r/actions/jobs/101/rerun"]);
+  assert.deepEqual(await posted([["failure", "Process completed with exit code 1."]]), []);
   assert.deepEqual(await posted([["cancelled", "The operation was canceled."]]), []);
   assert.deepEqual(await posted([["success", ""]]), []);
   assert.deepEqual(await posted([["cancelled", LOST]], 8), []);
