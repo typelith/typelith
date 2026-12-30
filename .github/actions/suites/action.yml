@@ -43,13 +43,13 @@ runs:
         if [ -n "$TOOLCHAIN" ]; then node tools/ci/toolchain.mjs unpack "$RUNNER_TEMP/toolchain.tar"
         else node tools/lith-native.mjs prefix
         fi
-        cargo fetch --locked # some tests build crates offline
     - if: contains(fromJSON(inputs.job).needs, 'qemu-arm')
       shell: bash
       run: |
         sudo apt-get update
         sudo apt-get install --yes --no-install-recommends qemu-system-arm
         rustup target add thumbv8m.main-none-eabihf
+        cargo fetch --locked # embedded32 builds offline
     # what of the capability packages needs no device: a private message bus, and for Android the JDK and two jars of the SDK
     - if: contains(fromJSON(inputs.job).needs, 'dbus') && runner.os == 'Linux'
       shell: bash
