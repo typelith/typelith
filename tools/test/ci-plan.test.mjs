@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 import { componentInputs } from "../build/component-inputs.mjs";
 import { GENERATED } from "../build/native-stamp.mjs";
 import { pack, secondsOf } from "../ci/pack.mjs";
-import { jobsOf, leftOut, needsBuild } from "../ci/plan.mjs";
+import { checkPin, jobsOf, leftOut, needsBuild } from "../ci/plan.mjs";
 import { differences, runWith } from "../ci/verdict.mjs";
 import { suiteById, SUITES } from "../gates/catalogue.mjs";
 
@@ -148,6 +148,13 @@ test("a release that is pushed is what a plan starts from, and equal inputs are 
   const said = readFileSync(outputs, "utf8");
   assert.match(said, /^previous=0\.1\.0-main\.7\.gabcdef0\nruntime=false\nlith=true\n/);
   assert.match(readFileSync(summary, "utf8"), /builds: lith\./);
+
+  // the release that a changed bootstrap.json names
+  const version = "0.1.0-main.7.gabcdef0", pin = { registry: server.url, version, digest: "sha256:" + createHash("sha256").update(server.manifests.get(version)).digest("hex") };
+  await checkPin(pin);
+  await assert.rejects(checkPin({ ...pin, version: "0.1.0-main.9.gabcdef0" }), /bootstrap\.json names 0\.1\.0-main\.9\.gabcdef0, which cannot be fetched/);
+  await assert.rejects(checkPin({ ...pin, digest: config.digest }), /with the digest sha256:.*, but .* has it with sha256:/);
+  await assert.rejects(checkPin({ ...pin, version: "0.0.1" }), /what .* has under this name is 0\.1\.0-main\.7\.gabcdef0/);
 
   // main: other sources are published, the same are not
   const mine = `0.1.0-main.8.g${head.slice(0, 7)}`, plan = async () => { writeFileSync(outputs, ""); await node("tools/ci/plan.mjs", "--main", head, "8"); return readFileSync(outputs, "utf8"); };
