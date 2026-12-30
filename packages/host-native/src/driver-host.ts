@@ -106,9 +106,11 @@ export function createNativeDriverHost(own: Own = start => start().result): Driv
     mkdirp: (path: string): void => {
       mkdirSync(path, { recursive: true });
     },
-    keepPrivate: (dir: string, own: string): void => {
+    keepPrivate: (dir: string, own: string): boolean => {
       const { uid, mode } = statSync(dir);
-      if (uid === statSync(own).uid && mode & 0o077) chmodSync(dir, 0o700);
+      if (uid !== statSync(own).uid) return false;
+      if (mode & 0o077) chmodSync(dir, 0o700);
+      return true;
     },
     run: runSync,
     runTool: (cmd, args, cwd) => own(() => startTool(cmd, args, cwd)),

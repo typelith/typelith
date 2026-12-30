@@ -56,7 +56,7 @@ test('blocks lith:ffi, #ffi, ffi-native/node, and all direct LLVM imports includ
     'packages/compiler/test/bad-index.mjs': 'export * from "../../llvm/src/index.ts";',
     'packages/compiler/src/driver/bad-type.ts': 'import type { Llvm } from "../../../llvm/src/index.ts";',
     'packages/compiler/src/driver/bad-alias.ts': 'import "@typelith/llvm";',
-    'packages/compiler/src/driver/bad-orc.ts': 'const f = () => import("../../../llvm/./src/orc.ts");',
+    'packages/compiler/src/driver/bad-orc.ts': 'const f = () => import("../../../llvm/./src/program.ts");',
     'packages/compiler/src/driver/bad-lith-ffi.ts': 'import { dlopen } from "lith:ffi";\nexport const x = dlopen;\n',
     'packages/compiler/src/driver/bad-hash-ffi.ts': 'import { open } from "#ffi";\nexport const x = open;\n',
     'packages/compiler/src/driver/bad-rel-host.ts': 'import { open } from "../../../llvm/src/host/ffi-native.ts";\nexport const x = open;\n',

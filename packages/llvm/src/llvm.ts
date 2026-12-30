@@ -101,7 +101,7 @@ export class Llvm {
     return new Llvm(loadCapi(libraryPath), gate, /\.dll$/i.test(libraryPath));
   }
 
-  /** For Module / TargetMachine / ProgramJit. */
+  /** For Module / TargetMachine. */
   get api(): Capi {
     if (this.closed) throw new LlvmError("Llvm has been closed");
     return this.loaded.api;
@@ -112,7 +112,7 @@ export class Llvm {
     this.borrowers += change;
   }
 
-  /** Fails, and stays open, while a Module, TargetMachine or ProgramJit is alive. */
+  /** Fails, and stays open, while a Module or TargetMachine is alive. */
   close(): void {
     if (this.closed) return;
     if (this.borrowers !== 0) throw new LlvmError(`Llvm is still in use by ${this.borrowers} undisposed object(s)`);

@@ -32,9 +32,10 @@ export interface ProgramWorker {
   on(event: "message" | "error" | "exit", listener: (arg: unknown) => void): void;
   terminate(): Promise<number>;
 }
-export interface ProgramJit {
-  loadProgram(symbols: bigint, objects: readonly { readonly name: string; readonly bytes: Uint8Array }[]): ProgramEntries;
-  dispose(): void;
+/** A program loaded into this process. Close it once no thread runs its code any more. */
+export interface LoadedProgram {
+  readonly entries: ProgramEntries;
+  close(): void;
 }
 export interface RemoteHotJit {
   beginBatch(base: bigint, size: bigint): void;

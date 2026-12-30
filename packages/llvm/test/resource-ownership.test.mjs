@@ -2,9 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { findLibLlvm } from '../../host-node/src/libllvm.mjs';
-import { defaultCacheDir } from '../../host-node/src/cache-root.mjs';
-import { remoteShim } from '../../host-node/src/remote-shim.mjs';
-import { Llvm, ProgramJit } from '../src/index.ts';
+import { Llvm } from '../src/index.ts';
 
 /** Opens LLVM with every native call logged. `faults[name]` replaces a call; it gets the real one and its arguments. */
 function open(faults = {}) {
@@ -30,7 +28,6 @@ function assertBalanced(count) {
   assert.equal(count('LLVMCreateTargetDataLayout'), count('LLVMDisposeTargetData'), 'data layouts');
   assert.equal(count('LLVMCreatePassBuilderOptions'), count('LLVMDisposePassBuilderOptions'), 'pass options');
 }
-const shim = () => remoteShim({ ...process.env, LITH_HOME: undefined }, defaultCacheDir());
 const SOURCE = Buffer.from('define i32 @answer() { ret i32 42 }');
 
 describe('handles are dead after dispose', () => {
@@ -83,8 +80,8 @@ describe('handles are dead after dispose', () => {
 
   test('Llvm stays open while something borrows it, and is dead once closed', () => {
     const { llvm, spec } = open();
-    const machine = llvm.targetMachine(spec), module = llvm.parse(SOURCE, 'a.ll'), jit = new ProgramJit(llvm, shim());
-    for (const borrower of [machine, module, jit]) {
+    const machine = llvm.targetMachine(spec), module = llvm.parse(SOURCE, 'a.ll');
+    for (const borrower of [machine, module]) {
       assert.throws(() => llvm.close(), /still in use/);
       assert.match(llvm.hostTriple(), /-/);
       borrower.dispose();
@@ -95,7 +92,6 @@ describe('handles are dead after dispose', () => {
     assert.throws(() => llvm.parse(SOURCE, 'b.ll'), /closed/);
     assert.throws(() => llvm.targetMachine(spec), /closed/);
     assert.throws(() => llvm.initTargets(spec.triple), /closed/, "a registered architecture");
-    assert.throws(() => new ProgramJit(llvm, shim()), /closed/);
   });
 });
 
@@ -124,20 +120,4 @@ describe('failures keep the balance', () => {
       assertBalanced(count);
     });
   }
-});
-
-test('a disposed program is dead, and one is loaded only once', () => {
-  const { llvm, spec } = open();
-  const machine = llvm.targetMachine(spec), module = llvm.parse(SOURCE, 'a.ll');
-  module.setTarget(machine);
-  const objects = [{ name: 'a.o', bytes: module.emitObject(machine) }], jit = new ProgramJit(llvm, shim());
-  module.dispose();
-  machine.dispose();
-  jit.load(new Map(), objects);
-  assert.notEqual(jit.lookup('answer'), 0n);
-  assert.throws(() => jit.load(new Map(), objects), /has a program/);
-  jit.dispose();
-  jit.dispose();
-  for (const use of [() => jit.lookup('answer'), () => jit.load(new Map(), objects)]) assert.throws(use, /disposed/);
-  llvm.close();
 });

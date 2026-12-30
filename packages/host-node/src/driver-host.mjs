@@ -147,7 +147,9 @@ export function createNodeDriverHost(env = process.env, own = (tool, result) => 
     },
     keepPrivate(dir, own) {
       const { uid, mode } = statSync(dir);
-      if (uid === statSync(own).uid && mode & 0o077) chmodSync(dir, 0o700);
+      if (uid !== statSync(own).uid) return false;
+      if (mode & 0o077) chmodSync(dir, 0o700);
+      return true;
     },
     run(cmd, args) {
       const r = spawnSync(cmd, args, { env, encoding: "utf8", maxBuffer: TOOL_OUTPUT_LIMIT });

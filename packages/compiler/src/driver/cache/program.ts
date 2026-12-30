@@ -3,6 +3,7 @@ import type { EntryForm } from "../../emit/runtime/m5-program-units.ts";
 import { isPathUnderDir, posixDirname, posixNormalize, posixRelative, posixResolve } from "../../fe/spec/module-keys.ts";
 import type { ReadonlyFileSystem } from "../../fe/base.ts";
 import { sha256Bytes, sha256Utf8 } from "../../hir/shared/hash.ts";
+import type { CliHost } from "../cli-host.ts";
 import type { DriverHost } from "../host.ts";
 import { nearestPackageDir, owningPackageDir } from "../project/lith-config.ts";
 import { graphHash } from "../workers/macro-worker-program.ts";
@@ -224,54 +225,77 @@ export function programSources(host: SourceHost, root: string, roots: ReadonlyMa
   };
 }
 
-export interface CachedMacroObject {
-  readonly name: string;
-  readonly key: Sha256Hex;
-  readonly bytes: Uint8Array;
-}
-
 export interface MacroProgram {
   readonly hasFinalizers: boolean;
-  readonly objects: readonly CachedMacroObject[];
+  /** SHA-256 of the program's library, which is also the name of its file ([`macroLibraryPath`]). */
+  readonly library: Sha256Hex;
   readonly graph: ProgramGraph;
 }
 
 /** What a macro program is, for the keys of the modules it expands: the program's key (compiler, libLLVM, runtime archive, the
- * packages' whole trees) and the machine code it was linked from. */
-export function macroProgramHash(key: Sha256Hex, objects: readonly CachedMacroObject[]): Sha256Hex {
-  return hashParts("lith:macro-program", [key, ...objects.map(o => o.key)]);
+ * packages' whole trees) and the machine code itself. */
+export function macroProgramHash(key: Sha256Hex, library: Sha256Hex): Sha256Hex {
+  return hashParts("lith:macro-program", [key, library]);
 }
 
-interface ProgramRecord {
-  readonly hasFinalizers: boolean;
-  readonly graph: ProgramGraph;
-  readonly refs: readonly { readonly name: string; readonly key: Sha256Hex }[];
+export function macroLibraryPath(host: Pick<DriverHost, "join">, store: Tier0Store, generation: string, digest: Sha256Hex): string {
+  return host.join(store.root, generation, "macro", digest + ".so");
 }
 
-function decodeProgram(bytes: Uint8Array): ProgramRecord {
+
+/**
+ * The file of a cached macro library that may be loaded: it is code, so its directory has to be ours and closed to others, and
+ * the file still has to be what was linked.
+ */
+export function findMacroLibrary(host: CliHost, store: Tier0Store, digest: Sha256Hex): string | undefined {
+  const own = host.makeTempDir("lith-own-");
+  try {
+    for (const generation of ["cur", "old"]) {
+      const file = macroLibraryPath(host, store, generation, digest);
+      try {
+        if (!host.exists(file) || !host.keepPrivate(posixDirname(file), own) || host.fileSha256(file) !== digest) continue;
+      } catch { continue; /* the generation rotated */ }
+      if (generation === "old") try { // the entry was promoted when it was read
+        host.mkdirp(host.join(store.root, "cur", "macro"));
+        host.cacheFs.link(file, macroLibraryPath(host, store, "cur", digest));
+      } catch { /* another process did, or the cache cannot be written */ }
+      return file;
+    }
+    return undefined;
+  } finally { host.removeDir(own); }
+}
+
+/** Whether the library is in the cache now. A cache that cannot be written, or is not ours, costs only the copy. */
+export function saveMacroLibrary(host: CliHost, store: Tier0Store, digest: Sha256Hex, bytes: Uint8Array): boolean {
+  const own = host.makeTempDir("lith-own-");
+  try {
+    const dir = host.join(store.root, "cur", "macro");
+    host.mkdirp(dir);
+    if (!host.keepPrivate(dir, own)) return false;
+    host.writeFileAtomic(macroLibraryPath(host, store, "cur", digest), bytes, true, 0o600);
+    store.account(bytes.byteLength);
+    return true;
+  } catch {
+    return false;
+  } finally { host.removeDir(own); }
+}
+
+function decodeProgram(bytes: Uint8Array): MacroProgram {
   const { strings, seg } = decodeFrontendEntry(bytes);
-  const { string, count, pairCount, digest, boolean, finish, invalid } = recordCursor(strings);
+  const { string, count, digest, boolean, finish, invalid } = recordCursor(strings);
   if (seg.byteLength !== 0) invalid();
   const hasFinalizers = boolean(true);
   const hash = digest(true);
   const files = recordRows(count(1), string);
   if (!hash && files.length !== 0) invalid();
-  const refs = recordRows(pairCount(), () => ({ name: string(), key: digest() }));
+  const library = digest();
   finish();
-  return { hasFinalizers, graph: { files, hash }, refs };
+  return { hasFinalizers, library, graph: { files, hash } };
 }
 
 export function loadProgram(store: Tier0Store, key: Sha256Hex): MacroProgram | undefined {
   if (store.verify) return undefined;
-  return store.getWith("macro", key, (bytes): MacroProgram => {
-    const { hasFinalizers, graph, refs } = decodeProgram(bytes);
-    const objects = refs.map(ref => {
-      const object = store.get("obj", ref.key);
-      if (object === undefined) throw new Error("macro program object missing");
-      return { ...ref, bytes: object };
-    });
-    return { hasFinalizers, objects, graph };
-  });
+  return store.getWith("macro", key, decodeProgram);
 }
 
 /** Whether the entry `bytes` was made from the sources there are now; one that does not decode was not. */
@@ -285,9 +309,7 @@ export function madeFrom(matches: (graph: ProgramGraph) => boolean, graphOf: (by
 
 export function saveProgram(store: Tier0Store, key: Sha256Hex, entry: MacroProgram, matches: (graph: ProgramGraph) => boolean): void {
   const { files, hash } = entry.graph;
-  const fields = [entry.hasFinalizers ? "1" : "0", hash, String(files.length), ...files];
-  for (const obj of entry.objects) fields.push(obj.name, obj.key);
-  const bytes = encodeFrontendEntry(fields, allocAligned8(0));
+  const bytes = encodeFrontendEntry([entry.hasFinalizers ? "1" : "0", hash, String(files.length), ...files, entry.library], allocAligned8(0));
   if (store.verify) store.check("macro", key, bytes, () => "macro program", madeFrom(matches, old => decodeProgram(old).graph));
   else store.write("macro", key, bytes);
 }

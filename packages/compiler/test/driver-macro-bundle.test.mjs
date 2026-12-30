@@ -61,21 +61,15 @@ test('#5: MacroBundleCache warm load takes < 5 ms with 0 the checker and 0 LLVM'
   for (const field of ['tir', 'hir', 'obj']) assert.notEqual(keyOf({ ...version, [field]: 'changed' }, 'deadbeef'), key);
   assert.notEqual(keyOf(version, 'archive2'), key);
   assert.equal(loadProgram(cache, key), undefined);
-  const objects = Array.from({ length: 20 }, (_, i) => ({
-    key: i.toString(16).padStart(64, "0"), name: `mod_${i}.o`,
-    bytes: new Uint8Array(2048).fill(i + 1),
-  }));
-  for (const obj of objects) cache.write("obj", obj.key, obj.bytes);
-  saveProgram(cache, key, { hasFinalizers: false, objects, graph: { files: [], hash: '' } }, () => true);
+  const entry = { hasFinalizers: false, library: 'ab'.repeat(32), graph: { files: [], hash: '' } };
+  saveProgram(cache, key, entry, () => true);
 
   const u0 = process.cpuUsage();
   const hit = loadProgram(cache, key);
   const { user, system } = process.cpuUsage(u0);
   const elapsedMs = (user + system) / 1000;
-  console.log(`macro-bundle warm load (20 objects): ${elapsedMs.toFixed(2)} ms CPU`);
-  assert.ok(hit !== undefined);
-  assert.equal(hit.objects.length, 20);
-  assert.deepEqual(hit.objects, objects);
+  console.log(`macro-bundle warm load: ${elapsedMs.toFixed(2)} ms CPU`);
+  assert.deepEqual(hit, entry);
   assert.ok(elapsedMs < 50, `warm macro-bundle load unexpectedly slow: ${elapsedMs.toFixed(2)} ms CPU`);
 });
 
@@ -526,6 +520,20 @@ test('on the native host the back end, libLLVM and a data file of a macro packag
   // The macro program is lowered as the native lith lowers it. It is never run, so LLVM is not asked to optimize its
   // hundred units again for each identity (e2e-macro-warning runs one on the native host).
   const module = { link() {}, setTarget() {}, verify() {}, runPasses() {}, emitObject: () => new Uint8Array([1]), dispose() {} };
+  // The program is linked for real, so the objects are: each defines the entries, weakly
+  const real = node.openLlvm();
+  const machine = real.targetMachine({ triple: real.hostTriple(), cpu: real.hostCpu(), features: real.hostFeatures(), level: 1 });
+  const empty = real.parse(Buffer.from(`
+    @lithprog_info = weak constant i64 0
+    define weak void @lithprog_init() { ret void }
+    define weak void @lithprog_checkpoint() { ret void }
+    define weak void @lithprog_report() { ret void }`), 'entries.ll');
+  empty.setTarget(machine);
+  const object = empty.emitObject(machine);
+  empty.dispose();
+  machine.dispose();
+  real.close();
+  module.emitObject = () => object;
   const openLlvm = () => new Proxy(node.openLlvm(), { get: (llvm, k) => {
     if (k === "parse") return () => module;
     const v = Reflect.get(llvm, k);
@@ -537,7 +545,7 @@ test('on the native host the back end, libLLVM and a data file of a macro packag
       openLlvm,
       cacheInputs: (...args) => ({ ...node.cacheInputs(...args), ...inputs }),
       runtimeSymbols: () => 0n,
-      macros: { kind: 'native', openJit: () => ({ loadProgram: () => ({}), dispose() {} }), start: () => { throw new Error('not run'); } },
+      macros: { kind: 'native', runtimeNames: () => new Set(), load: () => ({ entries: {}, close() {} }), start: () => { throw new Error('not run'); } },
     };
     const macros = await prepareMacros(host, tsconfig, join(root, 'cache'), undefined, 1, undefined, host.toolchainOverrides(), false, true, false, undefined);
     await macros.dispose();

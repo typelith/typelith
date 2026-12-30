@@ -1,17 +1,18 @@
-import type { ProgramJit } from "./codegen/backend.ts";
+import type { LoadedProgram } from "./codegen/backend.ts";
+import { linkProgramLibrary, loadLibrary } from "./toolchain/program-library.ts";
 import { TrackingReadonlyFs } from "../fe/session-graph.ts";
 import type { DependencySnapshot } from "../fe/session-types.ts";
 import { rootedOptions } from "../fe/macro-input.ts";
 import type { ProjectMacros } from "./project-macros.ts";
 import { generatedStdHint } from "./project/check-std-artifacts.ts";
-import type { DefKey, Sha256Hex } from "../hir/ids.ts";
+import { asSha256Hex, type DefKey, type Sha256Hex } from "../hir/ids.ts";
 import { verifyHirSeg } from "../hir/index.ts";
 import { InMemoryFrontendCacheStore, InlineSerialWorkerPool, NoopMacroRunner, createFrontendSession, type FrontendDiag, type FrontendSession, type FrontendSessionOptions, type FrontendSuccessOutput } from "../fe/index.ts";
 import { InProcessMacroExpander, macroImportTriggersOf, macroRegistryOf, type MacroEntry, type MacroExpander, type MacroProjectInfo } from "../fe/macro-worker.ts";
 import { isPathUnderDir, packageRootKey, posixDirname, posixNormalize, posixRelative } from "../fe/spec/module-keys.ts";
 import { encodeWtf8 } from "../hir/wire/wtf8.ts";
 import { cacheVersions, objKey, hashParts, type CacheVersions } from "./cache/keys.ts";
-import { digestReads, keyedDirs, loadProgram, macroProgramHash, saveProgram, programKey, programSources, sourceReads, type CachedMacroObject, type MacroProgram, type ProgramGraph, type SourceReads } from "./cache/program.ts";
+import { digestReads, keyedDirs, loadProgram, macroProgramHash, saveProgram, programKey, programSources, sourceReads, findMacroLibrary, saveMacroLibrary, type MacroProgram, type ProgramGraph, type SourceReads } from "./cache/program.ts";
 import type { WatchInputs } from "./watch/watch-paths.ts";
 import { openTier0 } from "./cache/store.ts";
 import { ENTRY_PROJECT_DESCRIBE, writeEntryProject } from "./project/entry-project.ts";
@@ -75,10 +76,10 @@ const MACRO_INTL_GROUPS: ReadonlySet<string> = new Set(["core", "plural"]);
 /**
  * Prepare discovered macro packages:
  * - The Node host (`host.macros.load`): imports packages in-process (`InProcessMacroExpander`).
- * - Native `lith`: checks `Tier0Store` (`macro`) first; on warm hit loads `.o`
- *   files directly into `ProgramJit.loadProgram` (0 the checker, 0 HIR/MIR/LL, `< 5 ms`!); on cold miss compiles
- *   `macro_worker_main.ts` as a standard closed-world program (ZERO `#ffi`, ZERO double the checker), persists `.o`
- *   files to `Tier0Store`, and spawns `MacroWorkerPool` (1..K independent isolates).
+ * - Native `lith`: checks `Tier0Store` (`macro`) first; on warm hit loads
+ *   its shared library into this process (0 the checker, 0 HIR/MIR/LL); on cold miss compiles
+ *   `macro_worker_main.ts` as a standard closed-world program (ZERO `#ffi`, ZERO double the checker), links it,
+ *   caches the library, and spawns `MacroWorkerPool` (1..K independent isolates).
  */
 export async function prepareMacros(
   host: CliHost,
@@ -168,12 +169,12 @@ export async function prepareMacros(
     };
   }
 
-  // Native lith path: ProgramJit.loadProgram + independent MacroWorkerPool with macro cache.
+  // Native lith path: the macro program is a shared library, loaded into this process for its MacroWorkerPool, and cached.
   const showTiming = host.env("LITH_TIMING") === "1";
   const tOpen0 = host.now();
   const llvm = host.openLlvm();
   const tOpen1 = host.now();
-  let orc: ProgramJit | undefined;
+  let program: LoadedProgram | undefined;
   let workerPool: MacroWorkerPool | undefined;
   try {
     const index = overrides.index ?? installedIndex(host, overrides, "plain");
@@ -193,6 +194,13 @@ export async function prepareMacros(
     // the key covers the packages' directories; the program also compiled the packages they import: still the same files?
     let cached: Omit<MacroProgram, "graph"> | undefined = saved !== undefined && sources.matches(saved.graph) ? saved : undefined;
     const tGet1 = host.now();
+    const native = host.macros;
+    // The library is code: it is loaded only if the file still is what was linked, from a directory that is ours
+    if (cached !== undefined && bundleCache !== undefined) {
+      const file = findMacroLibrary(host, bundleCache, cached.library);
+      if (file !== undefined) program = loadLibrary(host, path => native.load(path), file, cached.library);
+      if (program === undefined) cached = undefined;
+    }
     let graph: ProgramGraph | undefined = cached === undefined ? undefined : saved!.graph;
     /** The files read by a build whose graph cannot be told. */
     let untold: string[] = [];
@@ -249,54 +257,50 @@ export async function prepareMacros(
             );
           },
         });
-        const cachedObjects: CachedMacroObject[] = units.map((u, i) => {
-          const bytes = host.readFile(objPaths[i]!);
-          const { key } = objKey({ ...toolchain, objVersion: versions.obj, pipeline: llvmPipeline(1),
-            codegenLevel: 1, llBytes: u.llText === undefined ? host.readFile(host.join(objWorkDir, u.name + ".ll")) : encodeWtf8(u.llText), fastpath: "none" });
-          return { name: `${u.name}.o`, bytes, key };
-        });
+        const output = host.join(workDir, "macro.so");
+        await linkProgramLibrary(host, toolchain, objPaths, native.runtimeNames(), resolvedManifest.layoutSymbol, llvm.hostTriple(), workDir, output);
+        const digest = asSha256Hex(host.fileSha256(output));
+        program = loadLibrary(host, path => native.load(path), output, digest);
         const hasFinalizers = packages.some((p) => p.finalize);
         // the generated project (`macro_worker_main.ts`) is not a source of the program, and `versions` has the base config
         const keyed = keyedDirs(host, workDir);
         graph = sources.capture(reads, keyed);
         if (graph === undefined) untold = [...reads.files.keys()].filter(file => !keyed.some(dir => isPathUnderDir(posixNormalize(dir), posixNormalize(file))));
-        cached = { hasFinalizers, objects: cachedObjects };
-        if (bundleCache !== undefined && graph !== undefined) saveProgram(bundleCache, bKey, { ...cached, graph }, sources.matches);
+        cached = { hasFinalizers, library: digest };
+        if (bundleCache !== undefined && graph !== undefined) {
+          if (saveMacroLibrary(host, bundleCache, digest, host.readFile(output))) saveProgram(bundleCache, bKey, { ...cached, graph }, sources.matches);
+        }
       } finally {
         host.removeDir(workDir);
       }
     }
-    const tOrc0 = host.now();
+    const tLoaded = host.now();
 
-    orc = host.macros.openJit(llvm);
-    const programEntries = orc.loadProgram(host.runtimeSymbols(), cached.objects);
-    const tOrc1 = host.now();
     if (showTiming) {
       host.stderr(
-        `macro timing (${cold ? "cold" : "warm"}, ${cached.objects.length} objs): ` +
+        `macro timing (${cold ? "cold" : "warm"}): ` +
           `openLlvm ${Math.round(tOpen1 - tOpen0)}ms, ` +
           `cacheInputs ${Math.round(tInputs1 - tInputs0)}ms, ` +
           `bundleGet ${Math.round(tGet1 - tGet0)}ms` +
-          (cold ? `, coldBuild ${Math.round(tOrc0 - tCold0)}ms` : "") +
-          `, orcLoad ${Math.round(tOrc1 - tOrc0)}ms\n`,
+          `, ${cold ? "coldBuild" : "load"} ${Math.round(tLoaded - tCold0)}ms\n`,
       );
     }
     workerPool = new MacroWorkerPool(
-      programEntries, jobs, registry, cached.hasFinalizers, optionsByMacro, undefined, host.macros.start, importTriggers, project, readProjectFile, dirByMacro,
+      program!.entries, jobs, registry, cached.hasFinalizers, optionsByMacro, undefined, host.macros.start, importTriggers, project, readProjectFile, dirByMacro,
     );
-    const ownOrc = orc;
+    const ownProgram = program!;
     const ownPool = workerPool;
     return {
       expander: ownPool,
-      macroImplHash: macroEnvHash(macroProgramHash(bKey, cached.objects), project),
+      macroImplHash: macroEnvHash(macroProgramHash(bKey, cached.library), project),
       packages,
       sources: ownFiles(graph === undefined ? untold : sources.files(graph)),
       current: () => graph !== undefined && sources.matches(graph),
       dispose: async () => {
-        // If this fails, a MacroWorker may still be running code that ORC and LLVM own: leaking them is the safe outcome.
+        // If this fails, a MacroWorker may still be running the program's code: leaking them is the safe outcome.
         await ownPool.close();
         try {
-          ownOrc.dispose();
+          ownProgram.close();
         } finally {
           llvm.close();
         }
@@ -306,7 +310,7 @@ export async function prepareMacros(
     try {
       await workerPool?.close();
       try {
-        orc?.dispose();
+        program?.close();
       } finally {
         llvm.close();
       }

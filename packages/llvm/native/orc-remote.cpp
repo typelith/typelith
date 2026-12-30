@@ -1,5 +1,5 @@
-// The driver's use of JITLink, always into one reservation: that of the running program, whose addresses the child gives before it publishes
-// anything (hot patches), or one of this process (macro programs). Working memory of a patch belongs to the driver's LinkGraph.
+// The driver's use of JITLink for hot patches: into the one reservation of the running program, whose addresses the child gives before it
+// publishes anything. Working memory of a patch belongs to the driver's LinkGraph.
 #include "llvm/ExecutionEngine/JITLink/EHFrameSupport.h"
 #include "llvm/ExecutionEngine/JITLink/JITLink.h"
 #include "llvm/ADT/StringMap.h"
@@ -8,7 +8,6 @@
 #include "llvm/ExecutionEngine/Orc/ObjectLinkingLayer.h"
 #include "llvm/ExecutionEngine/Orc/ObjectFileInterface.h"
 #include "llvm/ExecutionEngine/Orc/ObjectTransformLayer.h"
-#include "llvm/Support/Process.h"
 #include "llvm/Support/TargetSelect.h"
 #include <cstddef>
 #include <cstring>
@@ -55,8 +54,6 @@ struct Batch {
   StringMap<uint64_t> absolute;
   std::unique_ptr<LLJIT> jit;
   std::string error;
-  /** Why the objects of a local program could not be linked: a lookup only says which symbols are missing for it. */
-  std::string reasons;
   Batch(unsigned page, unsigned ehFlag, unsigned dwarfFlag) : page(page), ehFlag(ehFlag), dwarfFlag(dwarfFlag) {}
   const char *fail(Error err) {
     error = toString(std::move(err));
@@ -197,21 +194,6 @@ public:
   }
 };
 
-// Objects refer to each other with 32-bit offsets. LLVM's default manager maps each object where the system has room, which can be more
-// than 2 GB away from the others; here a program has one range, or an error.
-class LocalMapper final : public InProcessMemoryMapper {
-  const size_t limit;
-  bool reserved = false;
-public:
-  LocalMapper(size_t page, size_t size) : InProcessMemoryMapper(page), limit(size) {}
-  void reserve(size_t size, OnReservedFunction done) override {
-    if (reserved || size > limit)
-      return done(createStringError(Twine("the program does not fit into its ") + Twine(limit >> 20) + " MiB of memory"));
-    reserved = true;
-    InProcessMemoryMapper::reserve(size, std::move(done));
-  }
-};
-
 // Keep addresses across batches, but only intern the symbols this patch asks
 // for in its fresh execution session. No process-symbol fallback.
 class ExecutorSymbols final : public DefinitionGenerator {
@@ -266,7 +248,6 @@ API Batch *lith_orc_connect(unsigned page, unsigned ehFlag, unsigned dwarfFlag) 
   return new Batch(page, ehFlag, dwarfFlag);
 }
 API const char *lith_orc_begin_batch(Batch *b, uint64_t base, uint64_t size) {
-  if (b->next == 1) return "the session has a program";
   if (!base || base % b->page || !size || size % b->page || size > UINT64_MAX - base)
     return "invalid remote reservation";
   if (b->next) b->jit.reset();
@@ -277,34 +258,6 @@ API const char *lith_orc_begin_batch(Batch *b, uint64_t base, uint64_t size) {
   b->end = base + size;
   b->open = true;
   if (auto err = prepareJit(b)) { b->open = false; return err; }
-  return nullptr;
-}
-// A program that runs in this process: `size` bytes for all of its objects. Everything but the memory manager is LLJIT's default.
-API const char *lith_orc_begin_local(Batch *b, uint64_t size) {
-  size_t page = sys::Process::getPageSizeEstimate();
-  if (b->jit || b->next) return "the session has a program";
-  if (!size || size % page || size > INT32_MAX) return "invalid size of a program";
-  LLJITBuilder builder;
-  builder.setMemoryManagerCreator([=](ExecutionSession &) -> Expected<std::unique_ptr<jitlink::JITLinkMemoryManager>> {
-    return std::make_unique<MapperJITLinkMemoryManager>(size, std::make_unique<LocalMapper>(page, size));
-  });
-#ifdef _WIN32
-  // LLJIT would take RuntimeDyld for COFF, which has a memory manager for each object.
-  builder.setObjectLinkingLayerCreator([b](ExecutionSession &es, jitlink::JITLinkMemoryManager &mm) -> Expected<std::unique_ptr<ObjectLayer>> {
-    auto layer = std::make_unique<ObjectLinkingLayer>(es, mm);
-    layer->addPlugin(std::make_shared<EHFrameCapturePlugin>(*b));
-    return layer;
-  });
-#endif
-  auto jit = builder.create();
-  if (!jit) return b->fail(jit.takeError());
-  b->jit = std::move(*jit);
-  b->jit->getExecutionSession().setErrorReporter([b](Error err) {
-    if (!b->reasons.empty()) b->reasons += "; ";
-    b->reasons += toString(std::move(err));
-  });
-  b->next = b->end = 1;
-  b->open = true;
   return nullptr;
 }
 API const char *lith_orc_define_absolute(Batch *b, const char *name, uint64_t addr) {
@@ -344,10 +297,7 @@ API const char *lith_orc_lookup(Batch *b, const char *name, uint64_t *address) {
   JITDylibSearchOrder order{{&b->jit->getMainJITDylib(), JITDylibLookupFlags::MatchAllSymbols}};
   auto found = b->jit->getExecutionSession().lookup(order, b->jit->mangleAndIntern(name));
   if (!found) {
-    b->fail(found.takeError());
-    if (!b->reasons.empty()) b->error = std::move(b->reasons);
-    b->reasons.clear();
-    return b->error.c_str();
+    return b->fail(found.takeError());
   }
   *address = found->getAddress().getValue();
   return nullptr;
