@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stripTsComments } from "./lex-strip.mjs";
+import { baseDependents, basePackages, changedSuites, lockChanges } from "./base.mjs";
 
 /** The repository. */
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -104,7 +105,8 @@ function importsOneOf(rel, files, seen = new Set()) {
 
 export function nodeFileInScope(rel, lane, impact) {
   // selected for what it is, imports or reads, whether or not its package is affected
-  const selected = impact !== undefined && (impact.changedTests.has(rel) || (impact.changedTests.size > 0 && importsOneOf(rel, impact.changedTests)) || (impact.corpusChanged && readsCorpus(rel)));
+  const selected = impact !== undefined && (impact.changedTests.has(rel) || (impact.changedTests.size > 0 && importsOneOf(rel, impact.changedTests)) || (impact.corpusChanged && readsCorpus(rel)) ||
+    impact.changedSuites.some(suite => suite.files && new RegExp(suite.files).test(rel)));
   if (rel.startsWith("packages/")) {
     const pkg = rel.split("/")[1];
     if (lane === "core" && LAPIS_PACKAGE_DIRS.has(pkg)) return false;
@@ -201,6 +203,9 @@ export function isDocsPath(p) {
   if (p.startsWith("tests/spine/")) return false;
   return p.startsWith("docs/") || p.endsWith(".md");
 }
+
+/** Lists of the gates themselves: they say how tests are spread over machines and which files are run by hand, not what a build does. */
+const GATE_DATA = new Set(["tools/gates/test-times.json", "tools/gates/stray-tests.mjs"]);
 
 function isInfraPath(p) {
   return INFRA_FILES.has(p) || p.startsWith("tools/gates/");
@@ -394,9 +399,48 @@ function transitiveClosure(seeds, revMap) {
 }
 
 /**
- * Computes a fine-grained impact report for a set of changed files (affected TS package closure, Rust crate closure, domain switches and whether to escalate to full).
+ * The changes that are judged against `base`: what they stand for is returned as changed packages and rows of the catalogue,
+ * and `judged` are their paths. What cannot be told is left to the rules on paths.
  */
-export function analyzeImpact(changed, lithRoot = REPO_ROOT) {
+function againstBase(changed, lithRoot, base, graph) {
+  const judged = new Set(), packages = new Set(), gone = new Set();
+  let suites = [];
+  if (base === undefined) return { judged, packages, gone, suites };
+  const removed = changed.filter(p => p.startsWith("packages/") && !graph.pkgRevDeps.has(p.split("/")[1]) && !existsSync(join(lithRoot, "packages", p.split("/")[1], "package.json")));
+  if (removed.length) {
+    const before = basePackages(lithRoot, base);
+    for (const p of removed) {
+      const dir = p.split("/")[1];
+      if (!before.has(dir)) continue;
+      judged.add(p);
+      gone.add(dir);
+      for (const user of baseDependents(before, dir)) if (graph.pkgRevDeps.has(user)) packages.add(user);
+    }
+  }
+  if (changed.includes("pnpm-lock.yaml") && existsSync(join(lithRoot, "pnpm-lock.yaml"))) {
+    const importers = lockChanges(lithRoot, base, readFileSync(join(lithRoot, "pnpm-lock.yaml"), "utf8"))?.map(path => ({ path, dir: /^packages\/([^/]+)$/.exec(path)?.[1] }));
+    // the root's own dependencies are the tools of every check
+    if (importers?.every(({ dir }) => dir !== undefined)) {
+      judged.add("pnpm-lock.yaml");
+      for (const { dir } of importers) if (graph.pkgRevDeps.has(dir)) packages.add(dir);
+    }
+  }
+  if (changed.includes("tools/gates/catalogue.mjs")) {
+    const rows = changedSuites(lithRoot, base);
+    // the steps of cargo are not selected by their rows
+    if (rows && !rows.some(row => row.cargo)) {
+      judged.add("tools/gates/catalogue.mjs");
+      suites = rows;
+    }
+  }
+  return { judged, packages, gone, suites };
+}
+
+/**
+ * Computes a fine-grained impact report for a set of changed files (affected TS package closure, Rust crate closure, domain switches and whether to escalate to full).
+ * With `base`, the commit the change is compared with, some files are read as data instead of judged by their names.
+ */
+export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined) {
   const graph = workspaceImpactGraph(lithRoot);
   const allPackages = new Set(graph.pkgRevDeps.keys());
   const allCrates = new Set(graph.crateRevDeps.keys());
@@ -407,12 +451,18 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT) {
   const directPkgs = new Set();
   const directCrates = new Set();
   let toolsChanged = false;
+  const read = againstBase(changed, lithRoot, base, graph);
+  for (const pkg of read.packages) directPkgs.add(pkg);
 
   const sortedCrateDirs = [...graph.crateDirToName.keys()].sort((a, b) => b.length - a.length);
 
   for (const p of changed) {
     // what a test file or a corpus program selects is in changedTests and corpusChanged
     if (isDocsPath(p) || isTestFile(p) || isCorpusPath(p)) continue;
+    if (read.judged.has(p) || GATE_DATA.has(p)) {
+      toolsChanged ||= p.startsWith("tools/");
+      continue;
+    }
     if (isInfraPath(p)) {
       fullFallback = true;
       fallbackReason ||= `touches root infrastructure ${p}`;
@@ -470,13 +520,19 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT) {
   }
 
 
+  // a test outside packages/ may still import what is gone
+  for (const dir of read.gone) affectedPackages.add(dir);
+
   const domains = {};
+  // A package that resolves differently counts like a change of its manifest
+  const paths = [...changed.filter(p => !read.judged.has(p) && !GATE_DATA.has(p)), ...[...read.packages].map(dir => `packages/${dir}/package.json`)];
   // Test files are no input of a build. Two kinds name them: the Node tests themselves, and the inspector's suite of its own
-  const inputs = changed.filter(p => !isTestFile(p));
+  const inputs = paths.filter(p => !isTestFile(p));
   for (const k of KNOWN_KINDS) {
-    const of = k === "tests" || k === "inspect" ? changed : inputs;
+    // which of the Node tests run is nodeFileInScope's decision: the step itself runs for any change that is not a document
+    const of = k === "tests" ? changed : k === "inspect" ? paths : inputs;
     domains[k] = fullFallback ? { run: true, why: `run all: ${fallbackReason}` }
-      : of.length ? scopeDecision(k, of) : { run: false, why: "only test files changed" };
+      : of.length ? scopeDecision(k, of) : { run: false, why: "no changed file is an input of it" };
   }
 
   return {
@@ -486,6 +542,7 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT) {
     toolsChanged: fullFallback || toolsChanged,
     changedTests: new Set(changed.filter(isTestFile)),
     corpusChanged: changed.some(isCorpusPath),
+    changedSuites: read.suites,
     affectedPackages,
     affectedCrates,
     domains,
@@ -532,7 +589,7 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
     console.error(`scope: cannot compute the change set (${e.message})`);
     process.exit(2);
   }
-  const d = analyzeImpact(changed.files).domains[kind];
+  const d = analyzeImpact(changed.files, REPO_ROOT, changed.mergeBase).domains[kind];
   console.log(`${kind}: ${d.run ? "run" : "NOT RUN (unaffected path)"}: ${d.why}; base ${base} merge base ${changed.mergeBase.slice(0, 12)}`);
   process.exit(d.run ? 0 : 3);
 }
