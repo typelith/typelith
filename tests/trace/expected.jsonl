@@ -1443,3 +1443,4 @@
 {"name":"own/union-class-method","src":"7f807d9ef01228ae","exit":0}
 {"name":"own/class-static-properties","src":"c6b7b66b3738167b","exit":0}
 {"name":"own/super-constructor","src":"0397a8c83650cafb","exit":0}
+{"name":"own/object-rest-excluded-getter","src":"af34df1bd87f1755","exit":0}
