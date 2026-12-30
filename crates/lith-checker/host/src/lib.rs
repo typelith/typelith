@@ -1,5 +1,7 @@
-//! `lith:native:compiler`: the Intl data generator and the start of another version of `lith`.
+//! `lith:native:compiler`: the Intl data generator, the start of another version of `lith`, and how `lith` ends.
 #![forbid(unsafe_code)]
+
+mod stop;
 
 use std::process::Command;
 

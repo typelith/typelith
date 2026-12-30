@@ -1364,6 +1364,8 @@ version = "0.1.0"
 dependencies = [
  "lith",
  "lith-intl-datagen",
+ "lith-io",
+ "parking_lot",
 ]
 
 [[package]]

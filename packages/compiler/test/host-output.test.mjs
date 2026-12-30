@@ -6,9 +6,10 @@ it("B5: native host preserves output bytes and drains them before exit", async (
   const hostUrl = new URL("../../host-native/src/cli-host.ts", import.meta.url).href;
   const stubs = new Map([
     ["../../llvm/src/index.ts", "export class Llvm {} export class ProgramJit {} export function runtimeSymbols() {} export function startProgramWorker() {}"],
-    ["lith:fs", "export const readdirSync = () => [], existsSync = () => true, mkdtempSync = () => '', realpathSync = x => x, rmSync = () => {}, watch = () => ({ close() {}, [Symbol.asyncIterator]() { return { next: async () => ({ done: true, value: undefined }) }; } });"],
+    ["lith:fs", "export const readdirSync = () => [], existsSync = () => true, mkdtempSync = () => '', realpathSync = x => x, watch = () => ({ close() {}, [Symbol.asyncIterator]() { return { next: async () => ({ done: true, value: undefined }) }; } });"],
     ["./host-path.ts", "export const dirname = x => x, join = (...x) => x.join('/'), resolve = x => x;"],
     ["./commands.ts", "export const commandIO = () => ({});"],
+    ["./live-work.ts", "export class LiveWork {}"],
     ["./control.ts", "export const controlIO = {};"],
     ["./cache-inputs.ts","export const sha256File = () => ''; export class NativeCacheInputs {} export const nativeDefaultCacheDir = () => '', nativeTreeHash = () => '';"],
     ["./driver-host.ts", "export const createNativeDriverHost = () => ({});"],
@@ -18,7 +19,6 @@ it("B5: native host preserves output bytes and drains them before exit", async (
     ["./prefix.ts", "export const locatePrefix = () => ({}), locateLibLlvm = () => '';"],
     ["./worker-pool.ts", "export const createNativeWorkerHost = () => ({}), checkerThreads = () => undefined;"],
     ["lith:process", `export const cwd = () => '/', env = {}, platform = 'linux', tmpdir = () => '/', signalNumber = () => 0, spawn = () => { throw Error('missing'); };
-      export const exit = () => { throw Error('missing'); }, onSignal = () => { throw Error('missing'); };
       export const output = [[], []];
       export const stdout = () => new WritableStream({ write(b) { output[0].push(Buffer.from(b)); } });
       export const stderr = () => new WritableStream({ write(b) { output[1].push(Buffer.from(b)); } });`],

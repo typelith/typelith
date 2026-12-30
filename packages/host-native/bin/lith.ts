@@ -1,9 +1,9 @@
 // The native lith's entry : the compiler's own command line (driver/cli.ts) on the native
 // host. `node tools/lith-native.mjs build` compiles this file into <prefix>/bin/lith.
 import { runCli } from "../../compiler/src/driver/cli.ts";
-import { argv, exit, stdin, stdout } from "lith:process";
+import { argv, stdin, stdout } from "lith:process";
 import { writeFileSync } from "lith:fs";
-import { intlData, runInstead } from "lith:native:compiler";
+import { exitNow, intlData, runInstead } from "lith:native:compiler";
 import { createNativeCliHost, stopLivePrograms } from "../src/cli-host.ts";
 import { SERVE_CHECKER } from "../../compiler/src/fe/checker/frames.ts";
 import { serveChecker } from "../../compiler/src/fe/checker/server.ts";
@@ -48,4 +48,4 @@ try {
 }
 // The driver stops what it started on every normal path; this covers a throw past it (the Node host's exit hook)
 stopLivePrograms();
-exit(code);
+exitNow(code);
