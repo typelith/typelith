@@ -1,11 +1,15 @@
-// The published release that a build of the continuous integration starts from.
+// The toolchain of the continuous integration: the published release that a build starts from, and the one that a job hands to the
+// jobs that run suites with it.
 //
 //   node tools/ci/toolchain.mjs fetch <version> <directory>   the whole toolchain; <directory> is then LITH_BOOTSTRAP
 //   node tools/ci/toolchain.mjs adopt <directory> [runtime] [lith]
+//   node tools/ci/toolchain.mjs pack <file.tar>     what this checkout has built
+//   node tools/ci/toolchain.mjs unpack <file.tar>   into another checkout of the same commit
 //
 // `adopt` puts the named components of that toolchain into the prefix of this checkout, after `lith-native.mjs prefix`, and stamps
 // them as built from it. Only for components whose inputs the release records as those of the checkout (build/component-inputs.mjs).
-import { cpSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, cpSync, existsSync, globSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { RELEASE_FILE, toolchain } from "../../packages/compiler/src/host/commands/toolchain.ts";
 import { rustTriple } from "../../packages/compiler/src/util/target.ts";
@@ -43,7 +47,28 @@ function adopt(directory, components) {
   }
 }
 
+// written by tools/ci/verdict.mjs for a pull request
+const VERDICT = "out/verdict.json";
+
+function pack(file) {
+  // with what the packages build, which git ignores
+  const built = execFileSync("git", ["ls-files", "--others", "--ignored", "--exclude-standard", "-z", "packages"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 })
+    .split("\0").filter(path => path && !path.split("/").includes("node_modules"));
+  const paths = ["out/toolchain", "out/package-outputs", ...existsSync(join(ROOT, VERDICT)) ? [VERDICT] : [],
+    ...globSync("target/*/lith/liblith_prebuild.a*", { cwd: ROOT }), ...built];
+  execFileSync("tar", ["-cf", resolve(file), "--null", "-T", "-"], { cwd: ROOT, input: paths.join("\0"), stdio: ["pipe", "inherit", "inherit"] });
+}
+
+function unpack(file) {
+  execFileSync("tar", ["-xf", resolve(file)], { cwd: ROOT, stdio: "inherit" });
+  // the links of the prefix lead to files of the machine that made it
+  execFileSync(process.execPath, ["tools/lith-native.mjs", "prefix"], { cwd: ROOT, stdio: "inherit" });
+  if (process.env.GITHUB_ENV && existsSync(join(ROOT, VERDICT))) appendFileSync(process.env.GITHUB_ENV, `LITH_BUILD_VERDICT=${VERDICT}\n`);
+}
+
 const [command, ...args] = process.argv.slice(2);
 if (command === "fetch" && args.length === 2) await fetchRelease(...args);
 else if (command === "adopt" && args.length) adopt(args[0], args.slice(1));
-else throw Error("usage: node tools/ci/toolchain.mjs fetch <version> <directory> | adopt <directory> [runtime] [lith]");
+else if (command === "pack" && args.length === 1) pack(args[0]);
+else if (command === "unpack" && args.length === 1) unpack(args[0]);
+else throw Error("usage: node tools/ci/toolchain.mjs fetch <version> <directory> | adopt <directory> [runtime] [lith] | pack|unpack <file.tar>");

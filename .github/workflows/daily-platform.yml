@@ -33,10 +33,7 @@ jobs:
           path: target/*/lith/liblith_prebuild.a*
           key: plain-runtime-${{ runner.os }}-${{ runner.arch }}-${{ steps.keys.outputs.plain }}
       - run: node tools/build/archive-check.mjs --build
-      # with what the packages build, which git ignores
-      - run: |
-          git ls-files --others --ignored --exclude-standard packages | grep -v node_modules > "$RUNNER_TEMP/built"
-          tar -cf "$RUNNER_TEMP/toolchain.tar" out/toolchain out/package-outputs target/*/lith/liblith_prebuild.a* -T "$RUNNER_TEMP/built"
+      - run: node tools/ci/toolchain.mjs pack "$RUNNER_TEMP/toolchain.tar"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: toolchain-${{ inputs.platform }}
@@ -65,8 +62,7 @@ jobs:
         with:
           name: toolchain-${{ inputs.platform }}
           path: ${{ runner.temp }}
-      # The links of the prefix lead to files of the machine that made it
-      - run: tar -xf "$RUNNER_TEMP/toolchain.tar" && node tools/lith-native.mjs prefix
+      - run: node tools/ci/toolchain.mjs unpack "$RUNNER_TEMP/toolchain.tar"
       - run: cargo fetch --locked # some tests build crates offline
       - if: contains(matrix.ids, 'runtime/embedded32')
         run: |
