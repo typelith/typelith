@@ -1,6 +1,6 @@
 // `lith watch` before it has a program: a save that lands while the first build still runs is not lost when that build fails.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -8,6 +8,17 @@ import { runCli } from '../src/driver/cli.ts';
 import { createNodeCliHost } from '../../host-node/src/cli-host.mjs';
 import { factoryArchive } from './support/factory-archive.mjs';
 import { watchCache, watchDir } from './support/watch-process.mjs';
+
+/**
+ * The decisions of the rounds in `events`, without needless ones. FSEvents reports what was saved just before a watch began as well: the
+ * driver has found that by itself, and the round for the event finds nothing to compile. No other system has such a round.
+ */
+function decisionsOf(events, log) {
+  const needless = events.filter(event => event.decision === 'unchanged');
+  assert.ok(process.platform === 'darwin' ? needless.length <= 1 : needless.length === 0, log);
+  assert.deepEqual(needless.filter(event => event.cache.workerCompiledModules !== 0), [], log);
+  return events.filter(event => !needless.includes(event)).map(event => event.decision).join();
+}
 
 for (const failing of ['back end', 'front end']) test(`a source saved while the ${failing} of the first build fails is built without another save`, { timeout: 150000 }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'lith-watch-first-'));
@@ -97,14 +108,13 @@ test('a missing import that is created before its directory is watched is built 
   writeFileSync(main, plain);
   const host = createNodeCliHost({ ...process.env, LITH_LIBLITH_A: factoryArchive() });
   let log = '', made = false, changes;
-  const { changes: watch } = host.watchSupport, decisions = [], needless = [];
+  const { changes: watch } = host.watchSupport, events = [];
   host.stderr = text => {
     log += text;
     if (text === '[hot-ready]\n' && !log.includes('TS2307')) writeFileSync(main, importing);
   };
   host.watchSupport.report = event => {
-    decisions.push(event.decision);
-    if (event.decision === 'unchanged') needless.push(event.cache.workerCompiledModules);
+    events.push(event);
     if (made && event.decision !== 'error') changes.close();
   };
   host.watchSupport.changes = dirs => {
@@ -119,9 +129,7 @@ test('a missing import that is created before its directory is watched is built 
     } };
   };
   assert.equal(await runCli(host, ['watch', '--run', main, '--jobs', '1', '--cache-dir', watchCache()]), 0, log);
-  // FSEvents may report what was created just before the watch began. The round for it finds nothing to compile
-  assert.match(decisions.join(), process.platform === 'darwin' ? /^error,(apply|restart)(,unchanged)?$/ : /^error,(apply|restart)$/, log);
-  assert.deepEqual(needless.filter(compiled => compiled !== 0), [], log);
+  assert.match(decisionsOf(events, log), /^error,(apply|restart)$/, log);
 
   rmSync(join(dir, 'generated/data'), { recursive: true });
   let rounds = 0;
@@ -140,16 +148,18 @@ for (const [when, text] of [['before it is watched', 'frontend phase reachabilit
   writeFileSync(main, source('function value(): number { return 41; }'));
   const host = createNodeCliHost({ ...process.env, LITH_LIBLITH_A: factoryArchive(), LITH_TIMING: '1' });
   let log = '', ready = false, saved = false, changes;
-  const decisions = [], { changes: watch } = host.watchSupport;
+  const events = [], { changes: watch } = host.watchSupport;
   host.watchSupport.changes = dirs => changes = watch(dirs);
   host.stderr = text2 => {
     log += text2;
     if (ready && !saved && text2.startsWith(text)) { saved = true; writeFileSync(value, 'export function value(): number { return 43; }\n'); }
     if (text2 === '[hot-ready]\n') { ready = true; writeFileSync(main, source('import { value } from "../other/value.js";')); setTimeout(() => changes.close(), 20000).unref(); }
   };
-  host.watchSupport.report = event => { decisions.push(event.decision); if (decisions.filter(d => d !== 'superseded').length === 2) changes.close(); };
+  host.watchSupport.report = event => { events.push(event); if (events.filter(({ decision }) => decision !== 'superseded' && decision !== 'unchanged').length === 2) changes.close(); };
   assert.equal(await runCli(host, ['watch', '--run', main, '--jobs', '1', '--cache-dir', watchCache()]), 0, log);
-  assert.match(decisions.join(), /^(superseded,(apply|restart)|(apply|restart),(apply|restart))$/, log);
+  assert.match(decisionsOf(events, log), /^(superseded,(apply|restart)|(apply|restart),(apply|restart))$/, log);
+  // the round that has the save
+  assert.ok(events.findLast(({ decision }) => decision !== 'unchanged').files.includes(realpathSync(value)), log);
 });
 
 test('a first build that still fails once its missing import is there waits for the next save', { timeout: 150000 }, async (t) => {
