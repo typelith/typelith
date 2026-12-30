@@ -1,0 +1,5 @@
+max parseFloat parseInt isArray keys fromCharCode
+[Function: parseFloat] [Function: sqrt] [Function: isArray]
+1,2 abs,trunc,isNaN
+min
+max trim push now resolve

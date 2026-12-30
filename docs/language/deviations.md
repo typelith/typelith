@@ -138,9 +138,9 @@ Programs: `tests/trace/own/object-delete-readd.ts`.
 
 No program: no test program covers it.
 
-### #63 `length` of some built-in classes
+### #63 `length` of some built-in classes and functions
 
-`Error.length`, `Map.length` and the `length` of some other built-in classes follow the parameters of their implementation, not the specification. For example `Error.length` is 2 instead of 1. The `length` of the classes and functions of a program is right.
+`Error.length`, `Map.length` and the `length` of some other built-in classes and functions follow the parameters of their implementation, not the specification. For example `Error.length` is 2 instead of 1, and `Math.min.length` is 0 instead of 2. The `length` of the classes and functions of a program is right.
 
 No program: no test program covers it.
 
