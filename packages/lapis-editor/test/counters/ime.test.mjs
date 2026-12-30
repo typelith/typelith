@@ -26,7 +26,7 @@ name = "ime"
 path = ${path("./ime.rs")}
 `,
   )
-  execFileSync("cargo", ["test", "--offline", "--manifest-path", manifest, "--test", "ime"], {
+  execFileSync("cargo", ["test", "--manifest-path", manifest, "--test", "ime"], {
     stdio: "inherit",
   })
 })
