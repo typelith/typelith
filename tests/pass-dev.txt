@@ -1048,6 +1048,7 @@ own/string-builder-loop
 own/string-concat-loop-memory
 own/string-conversion-hooks
 own/string-join-direct
+own/string-length-limit
 own/string-normalize
 own/string-pattern-open-match
 own/string-rust-case

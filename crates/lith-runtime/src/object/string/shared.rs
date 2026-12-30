@@ -65,12 +65,10 @@ unsafe fn copy(parts: &[StringPtr], mut out: *mut u8) {
 pub(super) unsafe fn join(heap: &mut Heap, parts: &[StringPtr], n: u32, birth: Birth) -> StringPtr {
     let first = parts[0];
     let len = (*first).length;
-    let max = u32::MAX - mem::size_of::<StringHeader>() as u32;
-    let max = max & !(mem::align_of::<Utf8String<[u8; 0]>>() as u32 - 1);
-    if (len as usize) < MIN || len < n / 2 || !heap.collects() || n > max {
-        if cfg!(target_pointer_width = "32") && n > max {
-            return ptr::null_mut();
-        }
+    if n as usize > MAX_LENGTH {
+        return ptr::null_mut();
+    }
+    if (len as usize) < MIN || len < n / 2 || !heap.collects() {
         let p = copy_payload(heap, TYPE_ASCII_STRING, n as usize, n as usize, birth);
         if !p.is_null() {
             copy(parts, p.add(1).cast());
@@ -87,7 +85,7 @@ pub(super) unsafe fn join(heap: &mut Heap, parts: &[StringPtr], n: u32, birth: B
             return view(heap, v.owner, v.start, n, v.appendable, birth);
         }
     }
-    let cap = n.checked_next_power_of_two().unwrap_or(max);
+    let cap = n.next_power_of_two().min(MAX_LENGTH as u32);
     let owner = new_ascii(heap, cap, Birth::NoZct);
     if owner.is_null() {
         return owner;
@@ -104,8 +102,8 @@ pub(super) unsafe fn join(heap: &mut Heap, parts: &[StringPtr], n: u32, birth: B
 
 #[cfg(target_pointer_width = "64")]
 #[test]
-fn maximum_ascii_length_reaches_the_flat_allocator() {
-    // Fail before copying so only the two input headers are needed.
+fn no_ascii_string_is_longer_than_the_limit() {
+    // The longest one reaches the allocator, which fails before the copy, so only the headers of the inputs are needed.
     let header = |length| StringHeader {
         header: ObjectHeader { ref_count: IMMORTAL_COUNT, type_and_flags: TYPE_ASCII_STRING.0 | HF_STATIC },
         length,
@@ -115,7 +113,11 @@ fn maximum_ascii_length_reaches_the_flat_allocator() {
         let mut heap = Heap::new(crate::heap::Mode::Isolate, ptr::null());
         let attempt = heap.allocator.allocation_requests + 1;
         heap.allocator.fail_at = Some(attempt);
-        assert!(concat(&mut heap, &mut header(1 << 31), &mut header((1 << 31) - 1), Birth::Normal).is_null());
+        let rest = MAX_LENGTH as u32 - (1 << 28);
+        assert!(concat(&mut heap, &mut header(1 << 28), &mut header(rest), Birth::Normal).is_null());
+        assert_eq!(heap.allocator.allocation_requests, attempt);
+        assert!(concat(&mut heap, &mut header(1 << 28), &mut header(rest + 1), Birth::Normal).is_null());
+        assert!(concat_n(&mut heap, &[&mut header(1 << 28), &mut header(rest), &mut header(1)], Birth::Normal).is_null());
         assert_eq!(heap.allocator.allocation_requests, attempt);
     }
 }

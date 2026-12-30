@@ -1,0 +1,9 @@
+repeat RangeError true
+padStart RangeError true
+join RangeError true
+join of wide RangeError true
+concatenation RangeError true
+template RangeError true
+replaceAll RangeError true
+the limit 536870888
++= RangeError true
