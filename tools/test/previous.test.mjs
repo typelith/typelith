@@ -108,7 +108,7 @@ test("a prefix names its commit only while its runtime is that of the commit", t
 
 test("an offline bundle is a previous generation, and is unpacked once", async t => {
   const { dir, read, source, find } = context(t), bundle = join(dir, "bundle.tar");
-  smallRelease(dir, triple, { lith: "old", source });
+  await smallRelease(dir, triple, { lith: "old", source });
   writeFileSync(bundle, bundleOf(join(dir, "oci")));
   process.env.LITH_BOOTSTRAP = bundle;
   const first = await find();
@@ -123,7 +123,7 @@ test("an offline bundle is a previous generation, and is unpacked once", async t
 });
 
 test("without LITH_BOOTSTRAP the named version is fetched from a registry that asks for a token and sends elsewhere, once", async t => {
-  const { dir, read, name, source, find } = context(t), digest = "sha256:" + smallRelease(dir, triple, { lith: "old", source }), seen = [];
+  const { dir, read, name, source, find } = context(t), digest = "sha256:" + await smallRelease(dir, triple, { lith: "old", source }), seen = [];
   delete process.env.LITH_BOOTSTRAP;
   const listen = handler => new Promise(done => {
     const server = createServer(handler).listen(0, "127.0.0.1", () => done("http://127.0.0.1:" + server.address().port));

@@ -4,9 +4,9 @@
 // bundle.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { constants, gzipSync, zstdCompressSync } from "node:zlib";
+import { Worker } from "node:worker_threads";
 import { NAPI_TABLES } from "../../packages/compiler/src/driver/toolchain/cas/napi-tables.ts";
 import { variantKeys } from "../../packages/compiler/src/driver/toolchain/cas/slots.ts";
 import { COMPONENTS, LAYER_MEDIA, open, platformOf, RELEASE_MEDIA } from "../../packages/compiler/src/host/commands/source.ts";
@@ -18,6 +18,23 @@ export const REPOSITORY = "https://github.com/typelith/typelith", REGISTRY = "ht
 const INDEX = "application/vnd.oci.image.index.v1+json", MANIFEST = "application/vnd.oci.image.manifest.v1+json";
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const json = value => Buffer.from(JSON.stringify(value));
+const compressed = (bytes, gzip) => new Promise((done, fail) => {
+  new Worker(new URL("./compress-worker.mjs", import.meta.url), { workerData: { bytes, gzip } }).once("message", done).once("error", fail)
+    .once("exit", code => fail(Error("the compression of a layer ended with " + code))); // of no effect after a message
+});
+
+/** `make` for each of `items`, at most `width` at a time; the results in the order of the items. */
+async function sideBySide(items, width, make) {
+  const results = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(width, items.length) }, async () => {
+    while (next < items.length) {
+      const at = next++;
+      results[at] = await make(items[at]);
+    }
+  }));
+  return results;
+}
 
 function checked(bytes, { digest, size }) {
   if (digest !== "sha256:" + hash(bytes) || size !== bytes.length) throw Error("digest or length mismatch " + digest);
@@ -71,20 +88,26 @@ function writeIndex(dir, version, manifests) {
 
 /** Writes the layout `dir` for one target and returns the hash of its index. `facts`: what release.json says besides the layers: version,
  * source, inputs, builtBy, llvm and checker. `components`: name -> files ({ path, from, executable }). `runtime`: from `runtimeOf`. */
-export function release(dir, facts, components, runtime) {
+export async function release(dir, facts, components, runtime) {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(facts.version)) throw Error("invalid version " + facts.version);
   mkdirSync(join(dir, "blobs/sha256"), { recursive: true });
-  const layers = [];
-  const layer = (title, files, gzip = false) => {
+  const { manifest } = runtime, keys = Object.keys(manifest.shards).sort();
+  const names = COMPONENTS.filter(name => name === "runtime" || components[name]);
+  const wanted = [...names.map(name => ({ title: name, files: name === "runtime" ? runtime.files : components[name], gzip: name === "lith" })),
+    ...keys.filter(key => runtime.shards.has(key)).map(key => ({ title: "runtime-" + key, files: runtime.shards.get(key) }))];
+  // Compressing is most of the time, one layer on each core. What is in a layer does not depend on that
+  const packed = await sideBySide(wanted, availableParallelism(), async ({ title, files, gzip = false }) => {
     const unpacked = tar(files.map(({ path, from, executable }) => ({ name: path, data: readFileSync(from), executable })));
-    const { mediaType, digest, size } = descriptor(dir, ...gzip ? [LAYER_MEDIA.gzip, gzipSync(unpacked, { level: 9 })]
-      : [LAYER_MEDIA.zstd, zstdCompressSync(unpacked, { params: { [constants.ZSTD_c_compressionLevel]: 19 } })]);
+    const bytes = await compressed(unpacked, gzip);
+    return { title, gzip, bytes, unpacked: "sha256:" + hash(unpacked) };
+  });
+  const layers = [], written = new Map(packed.map(({ title, gzip, bytes, unpacked }) => {
+    const { mediaType, digest, size } = descriptor(dir, gzip ? LAYER_MEDIA.gzip : LAYER_MEDIA.zstd, bytes);
     layers.push({ mediaType, digest, size, annotations: { "dev.typelith.component": title, "org.opencontainers.image.title": title + (gzip ? ".tar.gz" : ".tar.zst") } });
-    return { mediaType, digest, size, unpacked: "sha256:" + hash(unpacked) };
-  };
-  const made = COMPONENTS.filter(name => name === "runtime" || components[name]).map(name => ({ name, ...layer(name, name === "runtime" ? runtime.files : components[name], name === "lith") }));
-  const { manifest } = runtime, shards = Object.fromEntries(Object.keys(manifest.shards).sort().map(key => [key, { ...manifest.shards[key],
-    ...(runtime.shards.has(key) ? { layer: layer("runtime-" + key, runtime.shards.get(key)) } : {}) }]));
+    return [title, { mediaType, digest, size, unpacked }];
+  }));
+  const made = names.map(name => ({ name, ...written.get(name) }));
+  const shards = Object.fromEntries(keys.map(key => [key, { ...manifest.shards[key], ...(runtime.shards.has(key) ? { layer: written.get("runtime-" + key) } : {}) }]));
   const config = descriptor(dir, RELEASE_MEDIA, Buffer.from(JSON.stringify({ ...facts, components: made, runtime: { ...manifest, shards } }) + "\n"));
   const bytes = json({ schemaVersion: 2, mediaType: MANIFEST, config, layers, annotations: about(facts.version) });
   return writeIndex(dir, facts.version, [{ ...descriptor(dir, MANIFEST, bytes), platform: platformOf(manifest.target) }]);
@@ -144,7 +167,7 @@ if (import.meta.main && process.argv.includes("--check")) {
   const target = rustTriple(process.platform, process.arch), prefix = resolve("out/toolchain", target);
   using temp = mkdtempDisposableSync(join(tmpdir(), "release-oci-"));
   const dir = join(temp.path, "layout"), runtime = runtimeOf(prefix, target);
-  release(dir, { version: "check" }, {}, runtime);
+  await release(dir, { version: "check" }, {}, runtime);
   writeFileSync(dir + ".tar", tar(filesOf(dir).map(name => ({ name, data: readFileSync(join(dir, name)) }))));
   const from = open(toolchainIO, undefined, dir + ".tar"), { release: said } = await from.release("check", target);
   const same = async (layer, files) => {
