@@ -425,7 +425,7 @@ async function afterPoolStart(
     if (requirementsFile !== undefined) host.writeFile(host.resolvePath(requirementsFile), encodeRequirements(needs));
     if (target.app) {
       const output = host.resolvePath(str(p, "-o") ?? (emit ? host.cwd() : defaultOutput(host, targetFile, os)));
-      writeAppBundle(host, target.app, os, needs, overrides.prefix, output, emit, p.flags.has("--apk"));
+      await writeAppBundle(host, target.app, os, needs, overrides.prefix, output, emit, p.flags.has("--apk"));
     }
     if (emit === "hir") {
       writeHirSegments(host, host.resolvePath(str(p, "-o") ?? host.cwd()), fe);
@@ -561,7 +561,7 @@ async function backEnd(
     if (beside && !devAssets) host.writeFileAtomic(output + ".licenses.txt", new TextEncoder().encode(licenses!));
     timing.set("link", host.now() - t);
     if (apk !== undefined) {
-      parts.finishApk(host, apk, output, overrides.prefix, target.mobile!.rust, p.flags.has("--release"), needs, p.result, sharedLibraries(links, "android", tc.liblith), licenses);
+      await parts.finishApk(host, apk, output, overrides.prefix, target.mobile!.rust, p.flags.has("--release"), needs, p.result, sharedLibraries(links, "android", tc.liblith), licenses);
       return 0;
     }
     if (runDir === undefined) { if (p.result) p.result.output = output; return 0; }

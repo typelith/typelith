@@ -3,7 +3,10 @@
 // tools run in packages/device/test/android.test.mjs on an emulator.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { existsSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
@@ -101,7 +104,7 @@ function recorder(files = {}) {
       mkdirp() {},
       cacheFs: { temp: path => path + ".tmp", link: (from, to) => written.set(to, written.get(from)), remove: path => written.delete(path) },
       removeDir: path => calls.push(["removeDir", path]),
-      run(cmd, args) {
+      runTool(cmd, args) {
         calls.push([cmd, ...args]);
         if (cmd === "aapt2") written.set(args[args.indexOf("-o") + 1], writeStoredZip([{ name: "AndroidManifest.xml", data: new Uint8Array([9, 9]) }]));
         return { status: 0, stdout: "", stderr: "" };
@@ -110,14 +113,14 @@ function recorder(files = {}) {
   };
 }
 
-test("aapt2 compiles the media resource and removing the declaration restores the original APK inputs and bytes", () => {
+test("aapt2 compiles the media resource and removing the declaration restores the original APK inputs and bytes", async () => {
   const { host, calls, written } = recorder();
   const config = "res/xml/cleartext_media.xml";
   const resource = new Uint8Array([3, 4, 5]);
   const dirs = new Set();
   host.mkdirp = d => dirs.add(d);
   host.removeDir = file => written.delete(file);
-  host.run = (cmd, args) => {
+  host.runTool = (cmd, args) => {
     calls.push([cmd, ...args]);
     if (args[0] === "link") written.set("o.bundle/base.apk", writeStoredZip([
       { name: "AndroidManifest.xml", data: written.get("o.bundle/AndroidManifest.xml") },
@@ -125,35 +128,35 @@ test("aapt2 compiles the media resource and removing the declaration restores th
     ]));
     return { status: 0 };
   };
-  function pack(app) {
+  async function pack(app) {
     calls.length = 0;
-    writeAppBundle(host, app, "android", new Map(), undefined, "o", undefined, false);
-    buildApk(host, { bundleDir: "o.bundle", lib: "l", abi: "x86_64", out: "o", debuggable: true, callbacks: [] }, "fw.dex");
+    await writeAppBundle(host, app, "android", new Map(), undefined, "o", undefined, false);
+    await buildApk(host, { bundleDir: "o.bundle", lib: "l", abi: "x86_64", out: "o", debuggable: true, callbacks: [] }, "fw.dex");
     return written.get("o.bundle/unaligned.apk");
   }
-  const original = pack(app);
+  const original = await pack(app);
   const originalCalls = [...calls];
-  const withMedia = pack({ ...app, cleartextMedia: ["nas.local"] });
+  const withMedia = await pack({ ...app, cleartextMedia: ["nas.local"] });
   assert.ok(dirs.has("o.bundle/res/xml"));
   assert.deepEqual(calls[0], ["aapt2", "compile", "-o", "o.bundle", "o.bundle/" + config]);
   assert.equal(calls[1].at(-1), "o.bundle/xml_cleartext_media.xml.flat");
   assert.deepEqual(readZip(withMedia).find(e => e.name === config).data, resource);
   const xml = () => new TextDecoder().decode(written.get("o.bundle/" + config));
   assert.match(xml(), /<base-config cleartextTrafficPermitted="false"\/>\n<domain-config/);
-  const network = readZip(pack({ ...app, cleartextMedia: ["nas.local", "192.168.0.0/16"] }));
+  const network = readZip(await pack({ ...app, cleartextMedia: ["nas.local", "192.168.0.0/16"] }));
   assert.deepEqual(network.find(e => e.name === config).data, resource);
   assert.match(new TextDecoder().decode(network.find(e => e.name === "AndroidManifest.xml").data), /android:value="hosts:nas.local,192\.168\.0\.0\/16"/);
   assert.match(xml(), /<base-config cleartextTrafficPermitted="true"\/>/);
   assert.doesNotMatch(xml(), /domain-config/);
-  assert.deepEqual(pack({ ...app, cleartextMedia: ["nas.local"] }), withMedia);
+  assert.deepEqual(await pack({ ...app, cleartextMedia: ["nas.local"] }), withMedia);
   assert.match(xml(), /<base-config cleartextTrafficPermitted="false"\/>\n<domain-config/);
-  assert.deepEqual(pack(app), original);
+  assert.deepEqual(await pack(app), original);
   assert.deepEqual(calls, originalCalls);
 });
 
-test("buildApk runs aapt2, packs dex and the library, zipaligns for 16 KiB pages and signs", () => {
+test("buildApk runs aapt2, packs dex and the library, zipaligns for 16 KiB pages and signs", async () => {
   const { host, calls, written } = recorder({ "b/AndroidManifest.xml": new Uint8Array([1]), "b/libapp.so": new Uint8Array([7, 7, 7]), "fw.dex": new Uint8Array([5]) });
-  buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true, callbacks: [] }, "fw.dex");
+  await buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true, callbacks: [] }, "fw.dex");
   assert.deepEqual(calls.map(c => c[0]), ["aapt2", "zipalign", "apksigner"]);
   const [aapt2, zipalign, signer] = calls;
   assert.deepEqual(aapt2.slice(0, 5), ["aapt2", "link", "-o", "b/base.apk", "--manifest"]);
@@ -165,10 +168,10 @@ test("buildApk runs aapt2, packs dex and the library, zipaligns for 16 KiB pages
   const zip = readZip(written.get("b/unaligned.apk"));
   assert.deepEqual(zip.map(e => e.name), ["AndroidManifest.xml", "classes.dex", "lib/x86_64/libapp.so"]);
   assert.deepEqual([...zip[1].data], [5]);
-  buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true, callbacks: [], licenses: "==== a 1\n" }, "fw.dex");
+  await buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true, callbacks: [], licenses: "==== a 1\n" }, "fw.dex");
   assert.equal(new TextDecoder().decode(readZip(written.get("b/unaligned.apk")).find(e => e.name === "assets/licenses.txt").data), "==== a 1\n");
   const release = recorder({ "b/AndroidManifest.xml": new Uint8Array([1]) });
-  buildApk(release.host, { bundleDir: "b", lib: "b/libapp.so", abi: "arm64-v8a", out: "o.apk", debuggable: false, callbacks: [] }, "fw.dex");
+  await buildApk(release.host, { bundleDir: "b", lib: "b/libapp.so", abi: "arm64-v8a", out: "o.apk", debuggable: false, callbacks: [] }, "fw.dex");
   assert.ok(!release.calls[0].includes("--debug-mode"), "release builds are not debuggable");
   assert.ok(readZip(release.written.get("b/unaligned.apk")).some(e => e.name === "lib/arm64-v8a/libapp.so"));
 });
@@ -192,50 +195,50 @@ function elf(names) {
   return new Uint8Array(Buffer.concat([header, strings, dynamic, sections]));
 }
 
-test("a shared library beside the archive goes into the APK if the program needs it", () => {
+test("a shared library beside the archive goes into the APK if the program needs it", async () => {
   assert.deepEqual(neededLibraries(elf(["libc.so", "libextra.so"])), ["libc.so", "libextra.so"]);
   assert.throws(() => neededLibraries(new Uint8Array(100)), /ELF/);
   for (const [needs, there] of [[["libc.so", "libextra.so"], true], [["libc.so"], false]]) {
     const { host, written } = recorder({ "b/AndroidManifest.xml": new Uint8Array([1]), "b/libapp.so": elf(needs), "a/libextra.so": new Uint8Array([8]) });
-    buildApk(host, { bundleDir: "b", lib: "b/libapp.so", shared: ["a/libextra.so"], abi: "arm64-v8a", out: "o.apk", debuggable: false, callbacks: [] }, "fw.dex");
+    await buildApk(host, { bundleDir: "b", lib: "b/libapp.so", shared: ["a/libextra.so"], abi: "arm64-v8a", out: "o.apk", debuggable: false, callbacks: [] }, "fw.dex");
     assert.deepEqual(readZip(written.get("b/unaligned.apk")).filter(e => e.name.startsWith("lib/")).map(e => e.name),
       ["lib/arm64-v8a/libapp.so", ...(there ? ["lib/arm64-v8a/libextra.so"] : [])]);
   }
 });
 
-test("an APK carries an optional firmware class only when a module of the program requires it", () => {
-  const sources = (jvmClasses) => {
+test("an APK carries an optional firmware class only when a module of the program requires it", async () => {
+  const sources = async (jvmClasses) => {
     const { host, calls } = recorder({ "o.apk.bundle/AndroidManifest.xml": new Uint8Array([1]), "/pfx/lib/lith/android/firmware/firmware.json": new TextEncoder().encode(JSON.stringify(FIRMWARE)) });
-    finishApkBuild({ ...host, assetDirectory: () => ["LapisSigning.java", "LapisScanner.java", "LapisCamera.java", "LapisMedia.java", "LapisJobService.java", "LapisActivity.java", "LapisVideo.java", "LapisFrames.java"], stderr() {} },
+    await finishApkBuild({ ...host, assetDirectory: () => ["LapisSigning.java", "LapisScanner.java", "LapisCamera.java", "LapisMedia.java", "LapisJobService.java", "LapisActivity.java", "LapisVideo.java", "LapisFrames.java"], stderr() {} },
       "o.apk", "l.so", "/pfx", "aarch64-linux-android", false, new Map([["jvmClasses", jvmClasses]]));
     return calls.find(c => c[0].endsWith("javac")).filter(a => a.endsWith(".java")).map(f => f.slice(f.lastIndexOf("/") + 1));
   };
-  assert.deepEqual(sources([]), ["LapisActivity.java"]);
-  assert.deepEqual(sources(["lith/lapis/LapisSigning"]), ["LapisActivity.java", "LapisSigning.java"]);
-  assert.deepEqual(sources(["lith/lapis/LapisVideo", "lith/lapis/LapisFrames"]), ["LapisActivity.java", "LapisFrames.java", "LapisVideo.java"]);
-  assert.deepEqual(sources(["lith/lapis/LapisMedia"]), ["LapisActivity.java", "LapisMedia.java"]);
-  assert.deepEqual(sources(["lith/lapis/LapisJobService"]), ["LapisActivity.java", "LapisJobService.java"]);
-  assert.deepEqual(sources(["lith/lapis/LapisCamera", "lith/lapis/LapisHost", "lith/lapis/LapisFrames"]), ["LapisActivity.java", "LapisCamera.java", "LapisFrames.java"]);
-  assert.deepEqual(sources(["lith/lapis/LapisScanner", "lith/lapis/LapisCamera", "lith/lapis/LapisFrames"]), ["LapisActivity.java", "LapisCamera.java", "LapisFrames.java", "LapisScanner.java"]);
+  assert.deepEqual(await sources([]), ["LapisActivity.java"]);
+  assert.deepEqual(await sources(["lith/lapis/LapisSigning"]), ["LapisActivity.java", "LapisSigning.java"]);
+  assert.deepEqual(await sources(["lith/lapis/LapisVideo", "lith/lapis/LapisFrames"]), ["LapisActivity.java", "LapisFrames.java", "LapisVideo.java"]);
+  assert.deepEqual(await sources(["lith/lapis/LapisMedia"]), ["LapisActivity.java", "LapisMedia.java"]);
+  assert.deepEqual(await sources(["lith/lapis/LapisJobService"]), ["LapisActivity.java", "LapisJobService.java"]);
+  assert.deepEqual(await sources(["lith/lapis/LapisCamera", "lith/lapis/LapisHost", "lith/lapis/LapisFrames"]), ["LapisActivity.java", "LapisCamera.java", "LapisFrames.java"]);
+  assert.deepEqual(await sources(["lith/lapis/LapisScanner", "lith/lapis/LapisCamera", "lith/lapis/LapisFrames"]), ["LapisActivity.java", "LapisCamera.java", "LapisFrames.java", "LapisScanner.java"]);
 });
 
-test("a release APK signed with the debug key says so; a debug APK and an explicit keystore do not", () => {
-  const warned = (release, keystore) => {
+test("a release APK signed with the debug key says so; a debug APK and an explicit keystore do not", async () => {
+  const warned = async (release, keystore) => {
     const { host } = recorder({ "o.apk.bundle/AndroidManifest.xml": new Uint8Array([1]), "/pfx/lib/lith/android/firmware/firmware.json": new TextEncoder().encode(JSON.stringify(FIRMWARE)), ks: new Uint8Array([1]) });
     let text = "";
-    finishApkBuild({ ...host, env: k => k === "LITH_ANDROID_KEYSTORE" ? keystore : host.env(k), assetDirectory: () => ["A.java"], stderr: t => { text += t; } },
+    await finishApkBuild({ ...host, env: k => k === "LITH_ANDROID_KEYSTORE" ? keystore : host.env(k), assetDirectory: () => ["A.java"], stderr: t => { text += t; } },
       "o.apk", "l.so", "/pfx", "aarch64-linux-android", release, new Map());
     return text;
   };
-  assert.match(warned(true), /debug key/);
-  assert.equal(warned(false), "");
-  assert.equal(warned(true, "ks"), "");
+  assert.match(await warned(true), /debug key/);
+  assert.equal(await warned(false), "");
+  assert.equal(await warned(true, "ks"), "");
 });
 
-test("--apk with abstract callbacks finds android.jar and d8 in ANDROID_HOME, without LITH_ANDROID_JAR", () => {
+test("--apk with abstract callbacks finds android.jar and d8 in ANDROID_HOME, without LITH_ANDROID_JAR", async () => {
   const d8 = "/sdk/build-tools/35.0.0/d8";
   const { host, calls } = recorder({ "b/AndroidManifest.xml": new Uint8Array([1]), "b/woven/classes.dex": new Uint8Array([6]), [d8]: new Uint8Array([1]) });
-  buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true,
+  await buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true,
     callbacks: ["android/net/ConnectivityManager$NetworkCallback#onLost(Landroid/net/Network;)V"] }, "fw.dex");
   const [javac, dex] = calls;
   assert.deepEqual([javac[0], dex[0]], ["/jdk/bin/javac", d8]);
@@ -244,7 +247,7 @@ test("--apk with abstract callbacks finds android.jar and d8 in ANDROID_HOME, wi
   assert.ok(dex.includes("fw.dex"));
 });
 
-test("on Windows the SDK tools are found as .exe and the .bat wrappers (d8, apksigner) run their jars", () => {
+test("on Windows the SDK tools are found as .exe and the .bat wrappers (d8, apksigner) run their jars", async () => {
   const bt = "C:/sdk/build-tools/35.0.0";
   const env = { ANDROID_HOME: "C:/sdk", HOME: "C:/u", JAVAC: "C:/jdk/bin/javac.exe" };
   const present = new Set([`${bt}/aapt2.exe`, `${bt}/zipalign.exe`, `${bt}/lib/apksigner.jar`, `${bt}/lib/d8.jar`, "C:/sdk/platforms/android-35/android.jar", "C:/u/.android/lith-debug.keystore", "b/AndroidManifest.xml"]);
@@ -254,17 +257,17 @@ test("on Windows the SDK tools are found as .exe and the .bat wrappers (d8, apks
     exists: path => present.has(path) || written.has(path),
     readFile: path => written.get(path) ?? new Uint8Array([0]),
     writeFile: (path, data) => written.set(path, data),
-    run(cmd, args) {
+    runTool(cmd, args) {
       calls.push([cmd, ...args]);
       if (cmd.endsWith("aapt2.exe")) written.set(args[args.indexOf("-o") + 1], writeStoredZip([{ name: "AndroidManifest.xml", data: new Uint8Array([9]) }]));
       return { status: 0, stdout: "", stderr: "" };
     },
   };
-  buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true, callbacks: [] }, "fw.dex");
+  await buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true, callbacks: [] }, "fw.dex");
   assert.deepEqual(calls.map(c => c[0]), [`${bt}/aapt2.exe`, `${bt}/zipalign.exe`, "C:/jdk/bin/java.exe"]);
   assert.deepEqual(calls[2].slice(1, 4), ["-jar", `${bt}/lib/apksigner.jar`, "sign"]);
   calls.length = 0;
-  buildFirmwareDex(host, "C:/pfx", "w", ["A.java"]);
+  await buildFirmwareDex(host, "C:/pfx", "w", ["A.java"]);
   assert.deepEqual(calls.map(c => c.slice(0, 4)), [
     ["C:/jdk/bin/javac.exe", "--release", "8", "-proc:none"],
     ["C:/jdk/bin/jar.exe", "cf", "w/firmware.jar", "-C"],
@@ -272,26 +275,26 @@ test("on Windows the SDK tools are found as .exe and the .bat wrappers (d8, apks
   ]);
 });
 
-test("a failing SDK tool fails the build naming the tool and its output", () => {
+test("a failing SDK tool fails the build naming the tool and its output", async () => {
   const { host } = recorder({ "b/AndroidManifest.xml": new Uint8Array([1]) });
-  const failing = { ...host, run: (cmd, args) => cmd === "zipalign" ? { status: 1, stdout: "", stderr: "bad alignment" } : host.run(cmd, args) };
-  assert.throws(() => buildApk(failing, { bundleDir: "b", lib: "l", abi: "x86_64", out: "o", debuggable: true, callbacks: [] }, "d"), /zipalign failed.*bad alignment/s);
-  assert.throws(() => buildApk(host, { bundleDir: "missing", lib: "l", abi: "x86_64", out: "o", debuggable: true, callbacks: [] }, "d"), /AndroidManifest/);
+  const failing = { ...host, runTool: (cmd, args) => cmd === "zipalign" ? { status: 1, stdout: "", stderr: "bad alignment" } : host.runTool(cmd, args) };
+  await assert.rejects(() => buildApk(failing, { bundleDir: "b", lib: "l", abi: "x86_64", out: "o", debuggable: true, callbacks: [] }, "d"), /zipalign failed.*bad alignment/s);
+  await assert.rejects(() => buildApk(host, { bundleDir: "missing", lib: "l", abi: "x86_64", out: "o", debuggable: true, callbacks: [] }, "d"), /AndroidManifest/);
 });
 
-test("the firmware is compiled against android-35 and dexed from a jar; the debug key is generated once, locally", () => {
+test("the firmware is compiled against android-35 and dexed from a jar; the debug key is generated once, locally", async () => {
   const { host, calls } = recorder();
-  const dex = buildFirmwareDex(host, undefined, "w", ["fw/A.java", "fw/B.java"]);
+  const dex = await buildFirmwareDex(host, undefined, "w", ["fw/A.java", "fw/B.java"]);
   assert.equal(dex, "w/host-dex/classes.dex");
   // the classes of an earlier build go first: jar packs the whole directory
   assert.deepEqual(calls.shift(), ["removeDir", "w/firmware-classes"]);
   assert.deepEqual(calls.map(c => c[0]), ["/jdk/bin/javac", "/jdk/bin/jar", "d8"]);
   assert.ok(calls[0].includes("/sdk/platforms/android-35/android.jar") && calls[0].includes("fw/A.java"));
-  assert.throws(() => buildFirmwareDex(host, undefined, "w", []), /firmware sources/);
+  await assert.rejects(() => buildFirmwareDex(host, undefined, "w", []), /firmware sources/);
   const fresh = recorder();
   fresh.host.exists = () => false;
   const key = "/home/u/.android/lith-debug.keystore";
-  assert.equal(signingKeystore(fresh.host), key);
+  assert.equal(await signingKeystore(fresh.host), key);
   assert.equal(fresh.calls[0][0], "/jdk/bin/keytool");
   // made beside the key and then published, so that a second build sees a whole keystore or none
   assert.deepEqual(fresh.calls[0].slice(1, 4), ["-genkeypair", "-keystore", key + ".tmp"]);
@@ -300,30 +303,30 @@ test("the firmware is compiled against android-35 and dexed from a jar; the debu
   fresh.host.mkdirp = path => made.push(path);
   for (const home of ["/home/v", "C:\\Users\\u"]) {
     fresh.host.env = name => name === "HOME" ? undefined : name === "USERPROFILE" ? home : env(name);
-    assert.equal(signingKeystore(fresh.host), home + "/.android/lith-debug.keystore");
+    assert.equal(await signingKeystore(fresh.host), home + "/.android/lith-debug.keystore");
   }
   assert.deepEqual(made, ["/home/v/.android", "C:/Users/u/.android"]);
 });
 
-test("the user's keystore must exist, and its passwords stay out of the command line", () => {
-  const signer = (vars, files = { "b/AndroidManifest.xml": new Uint8Array([1]), "my.jks": new Uint8Array([1]) }) => {
+test("the user's keystore must exist, and its passwords stay out of the command line", async () => {
+  const signer = async (vars, files = { "b/AndroidManifest.xml": new Uint8Array([1]), "my.jks": new Uint8Array([1]) }) => {
     const { host, calls } = recorder(files);
     const { env } = host;
     host.env = name => vars[name] ?? env(name);
-    buildApk(host, { bundleDir: "b", lib: "l", abi: "x86_64", out: "o", debuggable: false, callbacks: [] }, "fw.dex");
+    await buildApk(host, { bundleDir: "b", lib: "l", abi: "x86_64", out: "o", debuggable: false, callbacks: [] }, "fw.dex");
     assert.ok(!calls.some(c => c[0].endsWith("keytool")), "no key is made");
     const args = calls.at(-1);
     return args.slice(args.indexOf("--ks"), args.indexOf("--v4-signing-enabled"));
   };
-  assert.throws(() => signer({ LITH_ANDROID_KEYSTORE: "release.jsk" }), /release\.jsk/);
+  await assert.rejects(() => signer({ LITH_ANDROID_KEYSTORE: "release.jsk" }), /release\.jsk/);
   const secrets = { LITH_ANDROID_KEYSTORE: "my.jks", LITH_ANDROID_KEYSTORE_PASSWORD: "s3cret-store", LITH_ANDROID_KEY_ALIAS: "upload", LITH_ANDROID_KEY_PASSWORD: "s3cret-key" };
-  assert.deepEqual(signer(secrets), ["--ks", "my.jks", "--ks-pass", "env:LITH_ANDROID_KEYSTORE_PASSWORD", "--key-pass", "env:LITH_ANDROID_KEY_PASSWORD", "--ks-key-alias", "upload"]);
+  assert.deepEqual(await signer(secrets), ["--ks", "my.jks", "--ks-pass", "env:LITH_ANDROID_KEYSTORE_PASSWORD", "--key-pass", "env:LITH_ANDROID_KEY_PASSWORD", "--ks-key-alias", "upload"]);
   // one password and no alias: a keystore with one key
-  assert.deepEqual(signer({ LITH_ANDROID_KEYSTORE: "my.jks", LITH_ANDROID_KEYSTORE_PASSWORD: "s3cret-store" }),
+  assert.deepEqual(await signer({ LITH_ANDROID_KEYSTORE: "my.jks", LITH_ANDROID_KEYSTORE_PASSWORD: "s3cret-store" }),
     ["--ks", "my.jks", "--ks-pass", "env:LITH_ANDROID_KEYSTORE_PASSWORD", "--key-pass", "env:LITH_ANDROID_KEYSTORE_PASSWORD"]);
   // without a keystore of one's own the variables are not the debug key's
   const { LITH_ANDROID_KEYSTORE: _, ...stray } = secrets;
-  assert.deepEqual(signer(stray, { "b/AndroidManifest.xml": new Uint8Array([1]) }),
+  assert.deepEqual(await signer(stray, { "b/AndroidManifest.xml": new Uint8Array([1]) }),
     ["--ks", "/home/u/.android/lith-debug.keystore", "--ks-pass", "pass:android", "--key-pass", "pass:android", "--ks-key-alias", "lithdebug"]);
 });
 
@@ -341,17 +344,36 @@ test("--apk is only for building an Android target from source", async () => {
   }
 });
 
-test("a reused bundle directory keeps nothing an earlier build generated", () => {
+test("a reused bundle directory keeps nothing an earlier build generated", async () => {
   const { host, written } = recorder();
   const removed = [];
   host.removeDir = path => removed.push(path);
   written.set("o.bundle/classes.dex", new Uint8Array(1));
-  writeAppBundle(host, app, "android", new Map(), undefined, "o", undefined, false);
+  await writeAppBundle(host, app, "android", new Map(), undefined, "o", undefined, false);
   assert.deepEqual(removed, ["o.bundle/classes.dex"]);
 });
 
-test("a tool that did not start says where it was looked for", () => {
+test("a tool that did not start says where it was looked for", async () => {
   const { host } = recorder({ "b/AndroidManifest.xml": new Uint8Array([1]) });
-  const missing = { ...host, run: () => ({ status: -1, stdout: "", stderr: "ENOENT" }) };
-  assert.throws(() => buildApk(missing, { bundleDir: "b", lib: "l", abi: "x86_64", out: "o", debuggable: true, callbacks: [] }, "d"), /ANDROID_HOME\/build-tools/);
+  const missing = { ...host, runTool: () => ({ status: -1, stdout: "", stderr: "ENOENT" }) };
+  await assert.rejects(() => buildApk(missing, { bundleDir: "b", lib: "l", abi: "x86_64", out: "o", debuggable: true, callbacks: [] }, "d"), /ANDROID_HOME\/build-tools/);
+});
+
+test("a signal to the driver ends a tool of the SDK that is running", { skip: process.platform === "win32" }, async t => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), "lith-apk-signal-"));
+  const file = name => join(dir.path, name), url = path => JSON.stringify(new URL(path, import.meta.url).href);
+  writeFileSync(file("javac"), `#!/bin/sh\necho $$ > "${file("pid.new")}"\nmv "${file("pid.new")}" "${file("pid")}"\nexec sleep 60\n`, { mode: 0o755 });
+  writeFileSync(file("android.jar"), "");
+  writeFileSync(file("run.mjs"), `import ${url("../../host-node/src/ts-loader.mjs")};
+    const { createNodeCliHost } = await import(${url("../../host-node/src/cli-host.mjs")}), { buildFirmwareDex } = await import(${url("../src/driver/packaging/apk.ts")});
+    await buildFirmwareDex(createNodeCliHost(process.env), undefined, ${JSON.stringify(dir.path)}, ["A.java"]);`);
+  const child = spawn(process.execPath, ["--no-warnings", file("run.mjs")], { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, JAVAC: file("javac"), LITH_ANDROID_COMPILE_JAR: file("android.jar") } });
+  let err = "";
+  child.stderr.setEncoding("utf8").on("data", text => { err += text; });
+  t.after(() => child.kill("SIGKILL"));
+  while (!existsSync(file("pid"))) { assert.equal(child.exitCode, null, err); await new Promise(resolve => setTimeout(resolve, 20)); }
+  child.kill("SIGTERM");
+  const [status] = await once(child, "close");
+  assert.equal(status, 143, err);
+  assert.throws(() => process.kill(Number(readFileSync(file("pid"), "utf8")), 0), { code: "ESRCH" });
 });

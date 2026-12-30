@@ -28,6 +28,7 @@ pub fn run_instead(exe: &str, args: Vec<String>, home: &str, version: &str) -> R
         use std::os::unix::process::CommandExt;
         Err(format!("{exe}: {}", command.exec()))
     }
+    // Not known: whether the child lives on when only this process is ended. It is in no list of `stop.rs`, and nobody has tried it on Windows
     #[cfg(not(unix))]
     command.status().map(|status| f64::from(status.code().unwrap_or(1))).map_err(|e| format!("{exe}: {e}"))
 }
