@@ -18,6 +18,8 @@ import { COLD_START_MS, spawnWatch, waitForMatch, watchCache, watchDir } from ".
 import { locateTools } from "./support/native-tools.mjs";
 
 const { clang } = locateTools(fileURLToPath(new URL("../../../", import.meta.url)));
+// lld under the name the host's toolchain has: it links ELF under every one of them with -flavor, while clang looks for ld.lld only
+const lld = execFileSync(clang, ["--print-prog-name=" + (process.platform === "darwin" ? "ld64.lld" : "ld.lld")], { encoding: "utf8" }).trim();
 const ABI = { triple: "x86_64-unknown-linux-gnu", layoutHash: "00000000000000aa", version: "2.0.0" };
 const library = (more = {}) => ({ k: "library", version: "2.0.0", triple: ABI.triple, layoutHash: ABI.layoutHash, ...more });
 const entry = (name, module = "lith:native:demo") => ({ k: "fn", rt: 1, m: module, sym: "lithapp_" + name, name, abi: "status-out", params: [], result: { kind: "void" } });
@@ -59,7 +61,7 @@ test("renamed symbols are the same symbols in every object format, and nothing e
     // Another reader agrees, about the weak reference too
     const file = join(dir.path, "renamed.o");
     writeFileSync(file, after);
-    const relocatable = target.includes("linux") ? execFileSync(clang, ["--target=" + target, "-fuse-ld=lld", "-nostdlib", "-r", file, "-o", file + ".r"]) : undefined;
+    const relocatable = target.includes("linux") ? execFileSync(lld, ["-flavor", "gnu", "-r", file, "-o", file + ".r"]) : undefined;
     if (relocatable !== undefined) assert.deepEqual(objectSymbols(readFileSync(file + ".r")).defined.toSorted(), renamed(old.defined).toSorted(), target);
     assert.equal(renameSymbols(before, () => undefined), before, "nothing to rename");
   }
