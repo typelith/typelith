@@ -1,0 +1,90 @@
+# The caches and artifacts of the workflows, who writes each and who reads it. A run of a pull request or of the merge queue can
+# write caches only for its own ref, and a run of main never reads those, so nothing that a pull request writes reaches main or a
+# publish.
+#   cache llvm-*           written by the job that misses it; read by the same ref and, when main wrote it, by all
+#   cache cargo-runtime-*  written by main.yml (build) alone; read by pr.yml (build) and the action runtime-list
+#   cache checker-*        written by main.yml (build) and pr.yml (build); read by pr.yml and by jobs that need checker-cache
+#   cache plain-runtime-*  written by pr.yml (build) and daily-platform.yml (build); read by the same two
+#   toolchain*             a build job hands it to the jobs of its own run
+#   results-*              daily test jobs, to the status job of their run
+#   release-*, npm, crates main.yml, from the job that makes them to the jobs that publish them, within one run
+#   tested-<tree>          pr.yml (ci) of a pull request; the merge queue takes it from a run of this repository only
+#   built-*                main.yml (built); pull requests take it from a push run of main only (tools/ci/verdict.mjs)
+name: suites
+description: Sets a machine up for a job of the plan (tools/ci/plan.mjs) and runs its suites. Needs the checkout only
+inputs:
+  job:
+    description: the row of the matrix, as JSON
+    required: true
+  tier:
+    default: mr
+  toolchain:
+    description: the artifact with the toolchain that a job of this run built; empty for suites that make their own
+    default: ""
+  results:
+    description: the name under which the results of the files are uploaded; empty for none
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup
+    - uses: ./.github/actions/llvm
+    - if: contains(fromJSON(inputs.job).needs, 'lean')
+      uses: ./.github/actions/lean
+    - id: keys
+      if: contains(fromJSON(inputs.job).needs, 'checker-cache')
+      shell: bash
+      run: node tools/ci/cache-key.mjs
+    - if: contains(fromJSON(inputs.job).needs, 'checker-cache')
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: out/checker
+        key: checker-module-${{ runner.os }}-${{ runner.arch }}-${{ steps.keys.outputs.checker }}
+        restore-keys: checker-${{ runner.os }}-${{ runner.arch }}-
+    - if: inputs.toolchain != ''
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ inputs.toolchain }}
+        path: ${{ runner.temp }}
+    - shell: bash
+      env:
+        TOOLCHAIN: ${{ inputs.toolchain }}
+      run: |
+        if [ -n "$TOOLCHAIN" ]; then node tools/ci/toolchain.mjs unpack "$RUNNER_TEMP/toolchain.tar"
+        else node tools/lith-native.mjs prefix
+        fi
+        cargo fetch --locked # some tests build crates offline
+    - if: contains(fromJSON(inputs.job).needs, 'qemu-arm')
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes --no-install-recommends qemu-system-arm
+        rustup target add thumbv8m.main-none-eabihf
+    # what of the capability packages needs no device: a private message bus, and for Android the JDK and two jars of the SDK
+    - if: contains(fromJSON(inputs.job).needs, 'dbus') && runner.os == 'Linux'
+      shell: bash
+      run: |
+        command -v dbus-daemon || { sudo apt-get update && sudo apt-get install --yes --no-install-recommends dbus-daemon; }
+        echo "LITH_HOME=$PWD/out/toolchain/$(uname -m)-unknown-linux-gnu" >> "$GITHUB_ENV"
+    # the arm64 machines come without the SDK; the tests that need it then say so
+    - if: contains(fromJSON(inputs.job).needs, 'android-sdk') && runner.os == 'Linux'
+      shell: bash
+      run: |
+        if [ -n "${ANDROID_HOME:-}" ] && [ -n "${JAVA_HOME:-}" ]; then
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-29" "platforms;android-35" > /dev/null
+          echo "JAVAC=$JAVA_HOME/bin/javac" >> "$GITHUB_ENV"
+          echo "LITH_ANDROID_JAR=$ANDROID_HOME/platforms/android-29/android.jar" >> "$GITHUB_ENV"
+        fi
+    - name: Run the suites
+      shell: bash
+      env:
+        JOB: ${{ inputs.job }}
+        TIER: ${{ inputs.tier }}
+      run: node tools/ci/suites.mjs "$TIER" "$RUNNER_TEMP/results"
+    - if: ${{ !cancelled() && inputs.results != '' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.results }}
+        path: ${{ runner.temp }}/results
+        retention-days: 3
+        if-no-files-found: ignore

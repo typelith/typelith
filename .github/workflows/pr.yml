@@ -24,6 +24,7 @@ jobs:
       early_tests: ${{ steps.plan.outputs.early_tests }}
       tree: ${{ steps.tree.outputs.tree }}
       tested: ${{ steps.tree.outputs.tested }}
+      build: ${{ steps.plan.outputs.build }} # false when no job needs the toolchain
     permissions:
       contents: read
       actions: read # whether a run of this repository has passed with the same tree
@@ -45,7 +46,7 @@ jobs:
 
   build:
     needs: prepare
-    if: needs.prepare.outputs.tested != 'true'
+    if: needs.prepare.outputs.tested != 'true' && needs.prepare.outputs.build != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     outputs:
@@ -94,22 +95,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/llvm
-      - if: matrix.lean
-        uses: ./.github/actions/lean
-      - run: node tools/lith-native.mjs prefix
-      - run: cargo fetch --locked # some tests build crates offline
-      - name: Run the suites
-        env:
-          IDS: ${{ matrix.ids }}
-          SHARD: ${{ matrix.shard }}
-        run: |
-          red=0
-          for id in $IDS; do
-            node tools/gates.mjs --tier mr --changed "$BASE" --step "$id" ${SHARD:+--shard "$SHARD"} || red=1
-          done
-          exit $red
+      - uses: ./.github/actions/suites
+        with:
+          job: ${{ toJSON(matrix) }}
 
   test:
     needs: build
@@ -119,42 +107,16 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      max-parallel: 18
       matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/llvm
-      - if: matrix.lean
-        uses: ./.github/actions/lean
-      # the key of the checker cache
-      - id: keys
-        run: node tools/ci/cache-key.mjs
-      - if: contains(matrix.ids, 'compiler/checker-module')
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/suites
         with:
-          path: out/checker
-          key: checker-module-${{ runner.os }}-${{ runner.arch }}-${{ steps.keys.outputs.checker }}
-          restore-keys: checker-${{ runner.os }}-${{ runner.arch }}-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: toolchain
-          path: ${{ runner.temp }}
-      - run: node tools/ci/toolchain.mjs unpack "$RUNNER_TEMP/toolchain.tar"
-      - run: cargo fetch --locked # some tests build crates offline
-      - name: Run the suites
-        env:
-          IDS: ${{ matrix.ids }}
-          SHARD: ${{ matrix.shard }}
-        run: |
-          red=0
-          for id in $IDS; do
-            node tools/gates.mjs --tier mr --changed "$BASE" --step "$id" ${SHARD:+--shard "$SHARD"} || red=1
-          done
-          exit $red
+          job: ${{ toJSON(matrix) }}
+          toolchain: toolchain
 
   ci:
     needs: [prepare, build, early, test]
@@ -170,11 +132,14 @@ jobs:
           PLANNED: ${{ needs.build.outputs.tests }}
           PLANNED_EARLY: ${{ needs.prepare.outputs.early_tests }}
           TESTED: ${{ needs.prepare.outputs.tested }}
+          NEEDS_BUILD: ${{ needs.prepare.outputs.build }}
           TREE: ${{ needs.prepare.outputs.tree }}
         run: |
           [ "$PREPARE" = success ] || exit 1
           [ "$TESTED" = true ] && exit 0
-          [ "$BUILD" = success ] && { [ "$TEST" = success ] || { [ "$PLANNED" = false ] && [ "$TEST" = skipped ]; }; } || exit 1
+          if [ "$NEEDS_BUILD" = false ]; then [ "$BUILD" = skipped ] && [ "$TEST" = skipped ] || exit 1
+          else [ "$BUILD" = success ] && { [ "$TEST" = success ] || { [ "$PLANNED" = false ] && [ "$TEST" = skipped ]; }; } || exit 1
+          fi
           [ "$EARLY" = success ] || { [ "$PLANNED_EARLY" = false ] && [ "$EARLY" = skipped ]; } || exit 1
           echo "$TREE" > tree
       # what the merge queue looks for
