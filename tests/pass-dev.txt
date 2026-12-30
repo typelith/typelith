@@ -804,6 +804,7 @@ own/okread-reflect
 own/optional-call-callable-object
 own/optional-call-void-callback
 own/optional-chain-array-receiver
+own/optional-chain-on-undefined
 own/optional-method-call-receiver
 own/own-entries-contextual-delete
 own/own-entries-getter-delete
