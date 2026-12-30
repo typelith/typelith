@@ -422,7 +422,9 @@ let changedInfo;
 if (changedBase !== undefined) {
   try {
     changedInfo = changedFiles(REPO_ROOT, changedBase);
-    impact = analyzeImpact(changedInfo.files, root, changedInfo.mergeBase);
+    // what tools/gates/built.mjs found between the builds of a base and of this checkout; it holds for that base only
+    const verdict = process.env.LITH_BUILD_VERDICT ? JSON.parse(readFileSync(process.env.LITH_BUILD_VERDICT, "utf8")) : undefined;
+    impact = analyzeImpact(changedInfo.files, root, changedInfo.mergeBase, verdict?.base === changedInfo.mergeBase ? verdict : undefined);
     console.log(`--changed ${changedBase}: merge base ${changedInfo.mergeBase.slice(0, 12)}, ${changedInfo.files.length} changed files; ` +
       `affected packages ${impact.fullFallback ? "all" : impact.affectedPackages.size}, affected crates ${impact.fullFallback ? "all" : impact.affectedCrates.size}`);
     if (impact.fullFallback) console.log(`cannot tell which gates are unaffected, running all: ${impact.fallbackReason}`);
