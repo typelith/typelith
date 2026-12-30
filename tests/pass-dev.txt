@@ -215,7 +215,9 @@ own/codegen-void
 own/collection-entry-objects
 own/computed-key-order
 own/concat-chain-order
+own/console-cell-width
 own/console-dir
+own/console-error-class
 own/console-error-values
 own/console-format
 own/console-json-errors
@@ -225,7 +227,9 @@ own/console-object-circular
 own/console-object-classes
 own/console-object-json
 own/console-object-nested
+own/console-promise-state
 own/console-regexp-identity
+own/console-symbol-keys
 own/console-typed-array-brand
 own/constant-index-union
 own/constructor-name-unnamed

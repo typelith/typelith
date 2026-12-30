@@ -1490,6 +1490,10 @@
 {"name":"own/worker-clone-rules","src":"70797789ea5e2e56","exit":0}
 {"name":"own/worker-listener-ref","src":"4341f6bf26ef1ad4","exit":0}
 {"name":"own/structured-clone-platform-objects","src":"09afb5c3e996d8cb","exit":0,"deviation":true}
+{"name":"own/console-cell-width","src":"6d084ce1d1934443","exit":0}
+{"name":"own/console-error-class","src":"cf56682147f5910b","exit":0}
+{"name":"own/console-promise-state","src":"258381b1b3b83e84","exit":0}
+{"name":"own/console-symbol-keys","src":"7998ffcf9532a2c1","exit":0}
 {"name":"own/date-no-negative-zero","src":"7bddab751b6c4688","exit":0}
 {"name":"own/decompression-trailing","src":"259b3d7c4d912aae","exit":0}
 {"name":"own/encode-uri","src":"311d18839a11ee19","exit":0}

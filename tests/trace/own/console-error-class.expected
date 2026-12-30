@@ -1,0 +1,48 @@
+Error: bad
+    at x
+[
+  Error: bad
+      at x
+]
+V [Error]: bad
+    at x
+[
+  V [Error]: bad
+      at x
+]
+V [Error]
+    at x
+[
+  V [Error]
+      at x
+]
+NotFoundError: bad
+    at x
+[
+  NotFoundError: bad
+      at x
+]
+W [TypeError]: bad
+    at x
+[
+  W [TypeError]: bad
+      at x
+]
+MyTypeError: bad
+    at x
+[
+  MyTypeError: bad
+      at x
+]
+Nope: bad
+    at x
+[
+  Nope: bad
+      at x
+]
+Custom: bad
+    at x
+[
+  Custom: bad
+      at x
+]

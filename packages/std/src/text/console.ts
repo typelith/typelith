@@ -1,4 +1,4 @@
-import { arr, big, bytes as storageBytes, is, f64, meta, str } from "lith:internal:core";
+import { arr, big, const as abi, bytes as storageBytes, is, f64, meta, str } from "lith:internal:core";
 // console.log / console.error: formats arguments like Node's util.format (a port of the
 // relevant parts of lib/internal/util/inspect.js with default options: depth 2,
 // breakLength 80, compact 3, maxArrayLength 100) and hands the line to the host.
@@ -10,9 +10,11 @@ import { __arrayJoin, __className, __weakBrand, __dateString, __regexpInspect, _
 import { __StrBuf, __strOfCode } from "../values/util.js";
 import { __numberToString, parseFloat, parseInt } from "../numbers/numconv.js";
 import { Math$round } from "../numbers/math.js";
+import { __cellWidth } from "./cell-width.js";
 import { String$padEnd, String$padStart } from "./string.js";
 import { Error, TypeError, __errorToString } from "../values/errors.js";
-import { __objAccessor, __objClassName, __objHas, __objKeys, __objValue } from "../values/object.js";
+import { __copyKeys, __objAccessor, __objClassName, __objHas, __objValue } from "../values/object.js";
+import { __promiseResult, type Promise } from "../async/promise.js";
 import { stringifyWithGap } from "../serialization/json.js";
 // One byte buffer: the UTF-8 of the message plus the newline, handed to the host in a single write.
 function log(level: number, message: string): void {
@@ -283,6 +285,45 @@ function indentLines(text: string, level: number): string {
   return out.done();
 }
 
+// Object.keys, then the members named by well-known symbols, as Node lists them.
+function inspectedKeys(v: unknown): string[] {
+  const keys = __copyKeys(v);
+  let symbols: string[] | null = null;
+  let n = 0;
+  for (let i = 0; i < arr.len(keys); i++) {
+    const k = arr.get(keys, i) as string;
+    if (isSymbolKey(k)) pushStr(symbols ??= [], k);
+    else arr.set(keys, n++, k);
+  }
+  if (symbols !== null) for (let i = 0; i < arr.len(symbols); i++) arr.set(keys, n + i, arr.get(symbols, i));
+  return keys;
+}
+function isSymbolKey(k: string): boolean {
+  if (str.len(k) < 2 || str.code(k, 0) !== 64) return false;
+  switch (k) {
+    case "@\x01iterator": case "@\x01asyncIterator": case "@\x01dispose": case "@\x01asyncDispose": case "@\x01toPrimitive": case "@\x01toStringTag":
+      return true;
+    default:
+      return false;
+  }
+}
+
+// Not String.prototype.endsWith, which knows RegExp and would bring it into every program that prints.
+function endsWithError(name: string): boolean {
+  const start = str.len(name) - 5;
+  return start >= 0 && str.equals(str.slice(name, start, start + 5), "Error");
+}
+
+// Node puts the name of the class before the text of an error that has a name of its base: `V [Error]: bad`, and
+// `NotFoundError: bad` where the name of the class says that it is an error.
+function errorHeader(text: string, name: string, cls: string): string {
+  const n = str.len(name);
+  if (str.equals(cls, name) || str.len(cls) === 0 || !endsWithError(name) || str.indexOf(text, name, 0) !== 0) return text;
+  const next = str.len(text) === n ? 58 : str.code(text, n);
+  if (next !== 58 && next !== 10) return text;
+  return cat(str.indexOf(cls, name, 0) >= 0 ? cls : cat(cat(cat(cls, " ["), name), "]"), str.slice(text, n, str.len(text)));
+}
+
 function formatObject(ctx: InspectCtx, v: unknown, recurseTimes: number): string {
   if (seenHas(ctx, v)) return circularRef(ctx, v);
   const cls = __objClassName(v);
@@ -290,14 +331,15 @@ function formatObject(ctx: InspectCtx, v: unknown, recurseTimes: number): string
   if (weak !== null) {
     return recurseTimes > ctx.depth ? cat(cat("[", weak), "]") : cat(weak, " { <items unknown> }");
   }
-  const keys = __objKeys(v);
+  const keys = inspectedKeys(v);
+  const promise = meta.stdBrand(v) === abi.BRAND_PROMISE;
   let header = cls;
   let visible = arr.len(keys);
   let multiline = false;
   if (v instanceof Error) {
     const stack = objectGetOwn(v, "stack");
     const hasStack = is.string(stack) && str.len(stack as string) > 0;
-    header = hasStack ? (stack as string) : __errorToString(v);
+    header = errorHeader(hasStack ? (stack as string) : __errorToString(v), v.name, cls);
     if (!hasStack && recurseTimes > 0) header = cat(cat("[", header), "]");
 
     // AggregateError.errors is an ordinary field here. Inspect it after cause, as Node does.
@@ -318,21 +360,29 @@ function formatObject(ctx: InspectCtx, v: unknown, recurseTimes: number): string
   }
   const n = arr.len(keys);
   const named = str.len(cls) > 0;
-  if (n === 0) return named ? cat(cls, " {}") : "{}";
+  if (n === 0 && !promise) return named ? cat(cls, " {}") : "{}";
   if (recurseTimes > ctx.depth) return named ? cat(cat("[", cls), "]") : "[Object]";
   recurseTimes += 1;
   pushSeen(ctx, v);
   ctx.currentDepth = recurseTimes;
   const output = arr.alloc(0) as string[];
+  if (promise) {
+    ctx.indentationLvl += 2;
+    const result = __promiseResult(v as Promise<unknown>);
+    pushStr(output, result === null ? "<pending>"
+      : cat(result.rejected ? "<rejected> " : "", formatValue(ctx, result.value, recurseTimes)));
+    ctx.indentationLvl -= 2;
+  }
   for (let i = 0; i < n; i++) {
     const k = arr.get(keys, i) as string;
     ctx.indentationLvl += 2;
     // An object literal's accessor : util.inspect shows the kind, not the value
     const acc = __objAccessor(v, k);
-    const str = acc === 0 ? formatValue(ctx, __objValue(v, keys, i), recurseTimes) : acc === 1 ? "[Getter]" : acc === 2 ? "[Setter]" : "[Getter/Setter]";
+    const text = acc === 0 ? formatValue(ctx, __objValue(v, keys, i), recurseTimes) : acc === 1 ? "[Getter]" : acc === 2 ? "[Setter]" : "[Getter/Setter]";
     ctx.indentationLvl -= 2;
-    const name = i >= visible ? cat(cat("[", k), "]") : isIdentifierKey(k) ? k : quoteString(k);
-    pushStr(output, cat(cat(name, ": "), str));
+    const name = i >= visible ? cat(cat("[", k), "]") : isIdentifierKey(k) ? k
+      : isSymbolKey(k) ? cat(cat("Symbol(Symbol.", str.slice(k, 2, str.len(k))), ")") : quoteString(k);
+    pushStr(output, cat(cat(name, ": "), text));
   }
   arr.setLen(ctx.seen, arr.len(ctx.seen) - 1);
   const open = str.len(header) > 0 ? cat(header, " {") : "{";
@@ -390,7 +440,7 @@ function groupArrayElements(ctx: InspectCtx, output: string[], value: unknown[] 
   const separatorSpace = 2;
   const dataLen = storageBytes.alloc(outputLength * 8);
   for (let i = 0; i < outputLength; i++) {
-    const len = str.len(arr.get(output, i) as string);
+    const len = __cellWidth(arr.get(output, i) as string);
     storageBytes.storeF64(dataLen, i * 8, len);
     totalLength += len + separatorSpace;
     if (maxLength < len) maxLength = len;
@@ -428,20 +478,21 @@ function groupArrayElements(ctx: InspectCtx, output: string[], value: unknown[] 
     }
     for (let i = 0; i < outputLength; i += columns) {
       const max = i + columns < outputLength ? i + columns : outputLength;
-      let str = "";
+      let line = "";
       let j = i;
       for (; j < max - 1; j++) {
-        const padding = storageBytes.loadF64(maxLineLength, (j - i) * 8);
         const cell = cat(arr.get(output, j) as string, ", ");
-        str = cat(str, padStart ? String$padStart(cell, padding, " ") : String$padEnd(cell, padding, " "));
+        // The width of the column in characters of this cell
+        const padding = storageBytes.loadF64(maxLineLength, (j - i) * 8) + str.len(cell) - storageBytes.loadF64(dataLen, j * 8) - separatorSpace;
+        line = cat(line, padStart ? String$padStart(cell, padding, " ") : String$padEnd(cell, padding, " "));
       }
       if (padStart) {
         const padding = storageBytes.loadF64(maxLineLength, (j - i) * 8) - separatorSpace;
-        str = cat(str, String$padStart(arr.get(output, j) as string, padding, " "));
+        line = cat(line, String$padStart(arr.get(output, j) as string, padding, " "));
       } else {
-        str = cat(str, arr.get(output, j) as string);
+        line = cat(line, arr.get(output, j) as string);
       }
-      pushStr(tmp, str);
+      pushStr(tmp, line);
     }
     if (MAX_ARRAY_LENGTH < outLen) pushStr(tmp, arr.get(output, outputLength) as string);
     return tmp;

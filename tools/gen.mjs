@@ -9,6 +9,7 @@
 //   rt              crates/lith-abi/abi.gen.json → packages/std/internal-runtime.d.ts + primitives.d.ts (tools/codegen/gen-rt-bindings.ts)
 //   internal-system the toolchain's abi-manifest.json → packages/std/internal-system.d.ts (skipped without that archive unless named)
 //   dts             implementations of the public platform modules (public entries of PLATFORM_MODULE_TABLE) → packages/std/lith-modules.d.ts (for editors; compilation does not read it)
+//   cell-width      the character widths of Node's util.inspect → packages/std/src/text/cell-width.gen.ts
 //   sab             tools/wire/sab-schemas.ts → the *.gen.ts of packages and *.gen.rs of crates (tools/wire/sab-codegen.ts)
 //   checker         crates/lith-checker/api.txt and the constants that the front end names → both sides of the native module of the checker (tools/wire/checker-gen.mjs); named, it asks Rust for the values
 //   checker-module  the archive of the native compiler → the declarations of lith:native:checker and lith:native:compiler for tsc (skipped without that archive unless named)
@@ -55,6 +56,13 @@ const STEPS = [
     run: async () => {
       const g = await import('./codegen/gen-dts.mjs');
       return new Map([[g.MODULES_DTS, await g.generateModulesDts()]]);
+    },
+  },
+  {
+    name: 'cell-width',
+    run: async () => {
+      const { cellWidthModule } = await import('./codegen/gen-cell-width.mjs');
+      return new Map([[r('packages/std/src/text/cell-width.gen.ts'), cellWidthModule()]]);
     },
   },
   {
