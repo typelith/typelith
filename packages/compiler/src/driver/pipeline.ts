@@ -306,6 +306,12 @@ export function llvmPipeline(level: LlvmOptLevel): string {
 }
 
 export type DriverPool = TaskPool<DriverTask, DriverReply>;
+/** What code generation asks of a pool: the shared one, or the calling thread in its place (inlinePool). */
+export interface CodegenPool {
+  readonly capacity: number;
+  newBatchId(): string;
+  run(task: DriverTask, cost: number): Promise<DriverReply>;
+}
 
 /** Back end failure, separated by stage (emission = ICE / internal error; LLVM = a unit rejected by LLVM, with the kept path and reproduction command in the message). */
 export class BackendStageError extends Error {
@@ -335,7 +341,7 @@ export interface CodegenInput {
   /** tier0 L6; without it LLVM runs every time. */
   readonly objCache?: ObjCache | undefined;
   /** Shared task pool; serial without it. */
-  readonly pool?: DriverPool | undefined;
+  readonly pool?: CodegenPool | undefined;
   /**
    * Replaces the whole-program MIR stage (release: M2 needs the whole program and `--opt-bisect-limit` numbers applications over the whole program, so it cannot be split into per-module Worker tasks). With it,
    * MIR and emission run serially on the main thread and the pool runs only LLVM per unit. Without it this is dev (the pool goes from HIR to .o per module).
@@ -432,7 +438,7 @@ function workerCache(input: CodegenInput): WorkerCacheSpec | undefined {
  * One emitted unit: the main thread probes L6 first; a hit produces the .o in place without a task, and only a miss enters the pool.
  * Returns the .o path and, if it entered the pool, the reply.
  */
-async function unitThroughPool(input: CodegenInput, pool: DriverPool, unit: EmittedUnit, inline: InlineBitcode | undefined): Promise<CodegenReply> {
+async function unitThroughPool(input: CodegenInput, pool: CodegenPool, unit: EmittedUnit, inline: InlineBitcode | undefined): Promise<CodegenReply> {
   const { host } = input;
   const settings = llvmSettings(input);
   const objPath = host.join(input.workDir, `${unit.name}.o`);
@@ -446,7 +452,7 @@ async function unitThroughPool(input: CodegenInput, pool: DriverPool, unit: Emit
 
 /** Keep at most two waves in flight. Drain every dispatched task even when
  * a later emitter fails, before its caller can remove the work directory. */
-async function compileUnitsPooled(input: CodegenInput, pool: DriverPool, plan: ReturnType<typeof emissionPlan>, archive?: InlineArchive): Promise<CodegenResult> {
+async function compileUnitsPooled(input: CodegenInput, pool: CodegenPool, plan: ReturnType<typeof emissionPlan>, archive?: InlineArchive): Promise<CodegenResult> {
   const units: CompiledUnit[] = [];
   const objects: string[] = [];
   const pending: Promise<CodegenReply>[] = [];
@@ -495,7 +501,7 @@ function sharedBackingOf(
 }
 
 /** Whole-program context shared by one batch of module tasks (each Worker receives the whole of it only once; see DRIVER_CONTEXT_SHARING in worker-tasks.ts). */
-function buildContextWire(fe: BackendInput, manifest: EmissionManifest, pool: DriverPool, hirSabCache?: CodegenInput["hirSabCache"]): BuildContextWire {
+function buildContextWire(fe: BackendInput, manifest: EmissionManifest, pool: CodegenPool, hirSabCache?: CodegenInput["hirSabCache"]): BuildContextWire {
   const hir = new Map<string, BuildContextWire["program"]>();
   for (const [k, seg] of fe.hirModules) hir.set(k, sharedBackingOf(seg, k, hirSabCache));
   return {
@@ -510,7 +516,7 @@ function buildContextWire(fe: BackendInput, manifest: EmissionManifest, pool: Dr
 }
 
 /** One task per module (from HIR to .o inside the Worker); replies follow the order of `keys`. */
-function moduleTasks(input: CodegenInput, pool: DriverPool, build: BuildContextWire, keys: readonly string[]): Promise<CodegenReply>[] {
+function moduleTasks(input: CodegenInput, pool: CodegenPool, build: BuildContextWire, keys: readonly string[]): Promise<CodegenReply>[] {
   const { host, frontend: fe } = input;
   const codegen = { ...llvmSettings(input), cache: workerCache(input), crashDir: crashDirOf(host, input.objCache) };
   const lt = input.manifest.lineTables === true;
@@ -525,7 +531,7 @@ function moduleTasks(input: CodegenInput, pool: DriverPool, build: BuildContextW
   });
 }
 
-async function compilePooled(input: CodegenInput, pool: DriverPool): Promise<CodegenResult> {
+async function compilePooled(input: CodegenInput, pool: CodegenPool): Promise<CodegenResult> {
   const { frontend: fe, manifest } = input;
   const ctx = emitting(() => devEmitContext(fe, manifest));
   const keys = fe.program.initOrder.filter(k => fe.hirModules.has(k));
