@@ -196,7 +196,7 @@ test("LLVM comes from its publisher, from a directory, or is the one that LITH_L
   assert.equal((await make({ LITH_LLVM: "/usr/bin" }).run("toolchain", "use", "1.2.3")).status, 0);
   assert.deepEqual([existsSync(join(prefix, "bin/clang")), asked.includes("llvm.conda")], [false, false]);
   assert.equal((await run("toolchain", "prepare", "--llvm-dev")).status, 0);
-  assert.deepEqual([read("bin/clang"), read("bin/llvm-ar")], ["llvm", "llvm-dev"]);
+  assert.deepEqual([read("bin/clang"), read("bin/llvm-ar"), read("include/llvm/ar.h")], ["llvm", "llvm-dev", "llvm-dev"]);
   // Without the packages an offline installation says which it needs
   rmSync(join(home, "toolchains"), { recursive: true });
   state.down = true;

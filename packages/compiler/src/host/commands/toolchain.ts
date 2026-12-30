@@ -98,7 +98,7 @@ function lay(io: ToolchainIO, prefix: string, name: string, listed: Omit<Listed,
   const files: Listed["files"] = {};
   const last = (path: string): boolean => path.endsWith(".a");
   for (const [path, { data, executable }] of [...members].sort(([a], [b]) => Number(last(a)) - Number(last(b)))) {
-    if (!/^(bin|lib|share)\//.test(path)) throw Error("Invalid toolchain path " + path);
+    if (!/^(bin|include|lib|share)\//.test(path)) throw Error("Invalid toolchain path " + path);
     const file = io.join(prefix, path);
     io.mkdir(io.dirname(file));
     io.write(file, data, executable ? 0o755 : 0o644);
