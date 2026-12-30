@@ -500,15 +500,15 @@ describe("static-vs-runtime narrowing invariants", () => {
     assert.match(supportLl, /0x7FF8000000000000/, supportLl);
   });
 
-  it("defers await / yield resume narrowing check until narrowed consumption", async () => {
+  it("checks the result of await once, where it is awaited, and that of yield where it is used", async () => {
     const out = await compileSource(`
-      export async function eqOnly(p: Promise<number>): Promise<boolean> {
-        const x = await p;
+      export function* eqOnly(): Generator<number, boolean, number> {
+        const x = yield 1;
         return (x as unknown) === undefined;
       }
-      export async function arithUse(p: Promise<number>): Promise<number> {
+      export async function awaited(p: Promise<number[]>): Promise<number> {
         const x = await p;
-        return x + 1;
+        return x.push(x.length);
       }
     `, { stdClosure: true });
     const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
@@ -519,9 +519,9 @@ describe("static-vs-runtime narrowing invariants", () => {
     assert.doesNotMatch(eqUndefText, /convert\.check/, eqUndefText);
     assert.doesNotMatch(eqUndefText, /rep\.unbox v3\b/, eqUndefText);
 
-    const arithStep = insts.find((i) => i.func.coroStep && i.defKey.includes("arithUse"));
-    const arithText = printFunc(mir1, arithStep.func);
-    assert.match(arithText, /rep\.unbox v3, .* !checked/, arithText);
+    const awaitStep = insts.find((i) => i.func.coroStep && i.defKey.includes("awaited"));
+    const awaitText = printFunc(mir1, awaitStep.func);
+    assert.equal([...awaitText.matchAll(/convert\.check|rep\.unbox v3\b/g)].length, 1, awaitText);
   });
 });
 
