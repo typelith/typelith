@@ -475,3 +475,10 @@ fn malformed_elf_and_dwarf_inputs_never_panic() {
     let img_bad_entries = elf_image(2, &[(".debug_line", unit)]);
     assert_eq!(symbolize_in(&img_bad_entries, 0, &[0x1005]), vec![]);
 }
+
+#[test]
+fn an_executable_without_line_tables_leaves_the_place_to_its_dsym() {
+    let exe = macho_image(Some([7; 16]), "__TEXT", &[]);
+    assert!(Tables::of_image(&exe, 0).is_none());
+    assert!(Tables::of_image(&dsym(Some([7; 16])), 0).is_some());
+}
