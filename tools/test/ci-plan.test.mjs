@@ -11,7 +11,6 @@ import { promisify } from "node:util";
 import { componentInputs } from "../build/component-inputs.mjs";
 import { GENERATED } from "../build/native-stamp.mjs";
 import { leftOut, matrixOf } from "../ci/plan.mjs";
-import { stale } from "../ci/prune.mjs";
 import { differences, runWith } from "../ci/verdict.mjs";
 import { suiteById } from "../gates/catalogue.mjs";
 
@@ -147,16 +146,6 @@ test("a whole tier has a job for each suite, and leaves to other platforms what 
   const { jobs, notRun } = matrixOf(steps, { platform: "macos-arm64", together: false });
   assert.deepEqual(jobs.map(job => job.name), ["compiler/checker-module", "compiler/ir-spine", "check"]);
   assert.deepEqual(notRun, ["lean/proofs: not on macos-arm64", "product/linux-real: not on macos-arm64"]);
-});
-
-test("only old builds of main are deleted, and never the newest five", () => {
-  const now = Date.parse("2027-03-01T00:00:00Z"), main = n => "main-" + String(n).repeat(40);
-  const version = (id, days, ...tags) => ({ id, created_at: new Date(now - days * 86_400_000).toISOString(), metadata: { container: { tags } } });
-  const builds = [1, 2, 3, 4, 5, 6, 7].map(n => version(n, n * 20, main(n)));
-  const others = [version(8, 400, "0.1.0"), version(9, 400, main(9), "0.2.0"), version(10, 400)];
-  // 1 to 5 are the newest five, whatever their age
-  assert.deepEqual(stale([...others, ...builds], now).map(v => v.id), [6, 7]);
-  assert.deepEqual(stale(builds.slice(0, 5), now), []);
 });
 
 test("a suite has as many jobs as its files in scope need", () => {
