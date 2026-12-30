@@ -8,6 +8,8 @@ declare module "lith:native:compiler" {
   export function release(): void;
   export function runInstead(exe: string, args: Array<string>, home: string, version: string): number;
   export function stopping(): boolean;
+  export function tell(): void;
+  export function told(): void;
   export function trackChild(pid: number, started: string, tree: boolean, in_terminal: boolean): void;
   export function trackDir(path: string): void;
 }

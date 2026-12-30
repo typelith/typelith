@@ -1,4 +1,4 @@
-import { forgetChild, forgetDir, hold, release, stopping, trackChild, trackDir } from "lith:native:compiler";
+import { forgetChild, forgetDir, hold, release, stopping, tell, told, trackChild, trackDir } from "lith:native:compiler";
 import { rmSync } from "lith:fs";
 import type { ProcessIdentity } from "lith:process";
 import type { Stoppable } from "../../compiler/src/driver/watch/stop-program.ts";
@@ -32,6 +32,15 @@ export class LiveWork {
   making<T>(make: () => T): T {
     hold();
     try { return make(); } finally { release(); }
+  }
+
+  /** `work` runs a program and writes what became of it. A signal meanwhile ends the driver only after that, or after a limited wait. */
+  async telling<T>(work: () => Promise<T>, written: () => Promise<void>): Promise<T> {
+    tell();
+    try { return await work(); } finally {
+      await written();
+      told();
+    }
   }
 
   /** `make` makes a directory and returns its path. */

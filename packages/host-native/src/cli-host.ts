@@ -71,6 +71,7 @@ export function createNativeCliHost(complete = true): NativeCliHost {
   const errStream = stderr();
   const err = errStream.getWriter();
   const encoder = new TextEncoder();
+  let written: Promise<void> = Promise.resolve();
   let libllvm: string | undefined;
   const libllvmPath = (): string => {
     const found = libllvm ?? locateLibLlvm(prefix);
@@ -133,7 +134,7 @@ export function createNativeCliHost(complete = true): NativeCliHost {
     macros: { kind: "native", openJit: (llvm: Llvm): ProgramJit => new ProgramJit(llvm, orcShim()), start: startProgramWorker },
     openRemoteJit: (path: string, page: number): RemoteHotJit => new RemoteHotJit(path, page),
     workers: pool.workers,
-    stdout: (text: string): void => { void out.write(encoder.encode(text)); },
+    stdout: (text: string): void => { written = out.write(encoder.encode(text)); },
     stderr: (text: string): void => { void err.write(encoder.encode(text)); },
     closeOutput: async (): Promise<void> => {
       await out.close();
@@ -160,6 +161,7 @@ export function createNativeCliHost(complete = true): NativeCliHost {
     makeTempDir: (name: string, parent?: string): string => live.addDir(() => parent === undefined ? realpathSync(mkdtempSync(join(tmpdir(), name))) : mkdtempSync(join(parent, name))),
     removeDir: (path: string): void => live.removeDir(path),
     start: startProgram,
+    telling: work => live.telling(work, () => written),
     watchSupport: {
       report: (event: unknown): void => { void err.write(encoder.encode(`[hot-revision] ${JSON.stringify(event)}\n`)); },
       library: orcShim,
