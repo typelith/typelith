@@ -1,5 +1,5 @@
 import { decodePacket, encodePacket } from "../../host/cdp.ts";
-import type { CliHost, CommandServices } from "../cli.ts";
+import type { CliHost, CommandServices } from "../cli-host.ts";
 import { Args, UsageError } from "./args.ts";
 import { packagesOf, scaffold, type Template } from "./project.ts";
 import { Tier0Store } from "../cache/store.ts";

@@ -1,6 +1,6 @@
 // Temporary project of a single-entry program: `lith build/run/check <entry.ts>` and the corpus runner generate the same project for one entry file.
 // This is the only place that writes it and the project description in the session options fingerprint. Equal descriptions let those tools share front end L1 / L2 (std is about 64 modules that would otherwise be cold-compiled per tool).
-import type { CliHost } from "../cli.ts";
+import type { CliHost } from "../cli-host.ts";
 import type { DriverHost } from "../host.ts";
 import { posixDirname } from "../../hir/tree/logical-path.ts";
 

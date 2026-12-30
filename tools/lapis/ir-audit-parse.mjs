@@ -192,7 +192,7 @@ export function resolveProgram(units) {
     for (const [k, v] of u.tyidConstants) tyids.set(k, v);
     const isModule = u.sourceFilename !== undefined && `${sym.moduleUnit(u.sourceFilename)}.ll` === u.file;
     if (!isModule) {
-      // Support units are named by the driver's `<unit name>.ll` (cli.ts emit ll); a stray mod_* file is an error.
+      // Support units are named by the driver's `<unit name>.ll` (build.ts emit ll); a stray mod_* file is an error.
       const name = u.file.slice(0, -".ll".length);
       if (u.subprograms.size > 0) throw new Error(`${u.file}: has debug subprograms but is not sym.moduleUnit(${u.sourceFilename})`);
       if (support.has(name)) throw new Error(`two support units named ${name}`);

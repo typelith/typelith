@@ -1,5 +1,5 @@
 import { fetchShards } from "../../host/commands/toolchain.ts";
-import type { CliHost } from "../cli.ts";
+import type { CliHost } from "../cli-host.ts";
 import type { ShardIndex } from "../toolchain/archive.ts";
 import { rustTriple } from "./prefix.ts";
 

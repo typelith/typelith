@@ -1,4 +1,4 @@
-import type { WatchChange, WatchChanges } from "../cli.ts";
+import type { WatchChange, WatchChanges } from "../cli-host.ts";
 
 interface DirectoryObserver {
   exists(path: string): boolean;

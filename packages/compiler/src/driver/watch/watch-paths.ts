@@ -1,10 +1,10 @@
-// Watch-loop decisions of `lith dev` / `lith watch` (driver/cli.ts): which file events matter to the session's dependencies
+// Watch-loop decisions of `lith dev` / `lith watch` (driver/watch/loop.ts): which file events matter to the session's dependencies
 //.
 
 import type { ReadonlyFileSystem } from "../../fe/base.ts";
 import { posixDirname, posixNormalize } from "../../fe/spec/module-keys.ts";
 import { physicalMacroInput } from "../../fe/macro-input.ts";
-import type { CliHost } from "../cli.ts";
+import type { CliHost } from "../cli-host.ts";
 import { projectDirOf } from "../project/lith-config.ts";
 
 /** What makes a round run again: a front end DependencySnapshot, or the lists a dev session answers `lith check` with. */

@@ -3,7 +3,7 @@ import { nativeModuleKey } from "../../fe/spec/module-keys.ts";
 import { programViewOf } from "../../mir/ir/program-view.ts";
 import { makeDefKey, makeModuleKey, splitModuleKey, splitDefKey, type DefKey } from "../../hir/ids.ts";
 import type { BackendInput } from "../pipeline.ts";
-import type { CliHost } from "../cli.ts";
+import type { CliHost } from "../cli-host.ts";
 import type { ShardIndex } from "../toolchain/archive.ts";
 import { FfiSurface } from "../commands/surface.ts";
 import { hashParts } from "../cache/keys.ts";

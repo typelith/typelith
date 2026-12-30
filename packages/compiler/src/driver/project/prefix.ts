@@ -15,7 +15,7 @@ import { fixedInteger, loadAbiManifest, type AbiManifestV1 } from "../../emit/ru
 import type { NativeAppClass, NativeAppFn, ScalarType } from "../../emit/runtime/m5-native-app.ts";
 import { appModulesOf, mentions, type AppModule, type AppType } from "./app-modules.ts";
 import { checkDistinct, readNativeLibrary, type NativeLibrary } from "../toolchain/native-library.ts";
-import type { CliHost } from "../cli.ts";
+import type { CliHost } from "../cli-host.ts";
 import { archiveStampPath, SHARDS_STAMP, readStamp, shardIndex, decodeSymbolIndex, type ShardIndex, scanArchiveManifest, objectSymbols, type InlineMember, type ManifestRow, type ObjectSymbols, type SymbolIndex } from "../toolchain/archive.ts";
 import type { DriverHost } from "../host.ts";
 import { mobileLinker, type DeploymentTarget, type TargetSpec } from "../packaging/mobile.ts";
