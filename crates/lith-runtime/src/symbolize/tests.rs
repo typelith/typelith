@@ -231,6 +231,10 @@ fn mach_o_dsym_belongs_to_the_executable_with_its_uuid() {
     assert!(!same_uuid(&exe, &dsym(Some([8; 16]))), "a stale dSYM");
     assert!(!same_uuid(&exe, &dsym(None)));
     assert!(!same_uuid(&macho_image(None, "__TEXT", &[]), &dsym(None)), "no UUID proves nothing");
+    // the loader has the header and the load commands only
+    let whole = dsym(Some([7; 16]));
+    let commands = u32::from_le_bytes(whole[20..24].try_into().expect("sizeofcmds")) as usize;
+    assert!(same_uuid(&whole[..32 + commands], &whole));
 }
 
 #[test]
