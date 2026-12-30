@@ -988,14 +988,7 @@ export class FuncEmitter {
           emitAtomsCheck(cg, boxed, atoms);
           this.aliasText.set(r, unboxTo(cg, boxed, REP_VALUE, boxed, body.valueRep(r)));
         } else {
-          const v = body.resolve(body.a(i));
-          // Rest parameters enter boxed. Their implicit unbox must accept the same
-          // argument count as the packer, without relaxing explicit tuple casts.
-          const fn = this.inst.func;
-          const params = body.valueKind(v) === VK_PARAM && fn.params.length > 0 && fn.params[fn.params.length - 1] === v
-            ? funcSigOf(this.view.types, fn.declType)?.params : undefined;
-          const packedRest = params !== undefined && params.length > 0 && params[params.length - 1]!.rest;
-          this.aliasText.set(r, this.checkedConversion(v, r, packedRest));
+          this.aliasText.set(r, this.checkedConversion(body.resolve(body.a(i)), r, true));
         }
         return;
       }
@@ -1569,7 +1562,8 @@ export class FuncEmitter {
     this.aliasText.set(r, this.checkedConversion(v, r));
   }
 
-  private checkedConversion(v: number, r: number, packedRest = false): string {
+  /** `held`: an implicit unboxing, which asks less than a conversion of the program (m5-type-check heldAtoms). */
+  private checkedConversion(v: number, r: number, held = false): string {
     const body = this.body;
     const cg = this.cg;
     const from = body.valueRep(v);
@@ -1583,7 +1577,7 @@ export class FuncEmitter {
       const boxed = cg.box(this.val(v), from);
       return emitTypeCheckAndUnbox(cg, this.view.types, boxed, REP_VALUE, target, to);
     }
-    return emitTypeCheckAndUnbox(cg, this.view.types, this.val(v), from, target, to, false, packedRest);
+    return emitTypeCheckAndUnbox(cg, this.view.types, this.val(v), from, target, to, false, held);
   }
 
   private closureMake(i: number): void {
