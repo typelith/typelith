@@ -75,7 +75,7 @@ it("native optional reads make a single read and propagate errors other than ENO
   const stubs = new Map([
     ["lith:fs", fs],
     ["./host-path.ts", "export const join = (...parts) => parts.join('/');"],
-    ["./cache-inputs.ts", "export const sha256File = () => '';"],
+    ["./cache-inputs.ts", "export const stableFileHash = () => '';"],
     ["lith:native:compiler", "export const intlData = () => {};"],
     ["lith:process", "export const arch = '', env = {}, execPath = '', pid = 1, platform = '', spawn = () => {}, spawnSync = () => {};"],
   ]);
