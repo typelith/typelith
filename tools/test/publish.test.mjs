@@ -16,11 +16,15 @@ import { npm } from "../ci/registries/npm.mjs";
 const text = value => Buffer.from(typeof value === "string" ? value : JSON.stringify(value));
 const temporary = t => { const dir = mkdtempDisposableSync(join(tmpdir(), "publish-test-")); t.after(() => dir[Symbol.dispose]()); return n => join(dir.path, String(n)); };
 
-/** A registry in memory. The content of a package is one text, `source` that of the checkout. */
+/** A registry in memory. The content of a package is one text, `source` that of the checkout. It shows an upload when it was asked `late` times. */
 function memory(source, published) {
   const files = (version, source) => new Map([["package", text({ version, source })]]), io = {
-    title: "memory", names: ["m", "t"], unknown: "ask somebody", source, had: published, packs: [], fails: undefined,
-    versions: async name => io.had[name] && { newest: io.newest(name), all: Object.keys(io.had[name]) },
+    title: "memory", names: ["m", "t"], unknown: "ask somebody", source, had: published, packs: [], fails: undefined, late: 0, hidden: new Map(), log: [],
+    async versions(name) {
+      const waits = io.hidden.get(name);
+      if (waits && waits.asks-- === 0) { io.hidden.delete(name); io.had[name][waits.version] = waits.source; io.log.push("shows " + name); }
+      return io.had[name] && { newest: io.newest(name), all: Object.keys(io.had[name]) };
+    },
     newest: name => Object.keys(io.had[name]).at(-1),
     published: async (name, version) => files(version, io.had[name][version]),
     async pack(directory, version, { toolchain }) {
@@ -31,13 +35,17 @@ function memory(source, published) {
       return set;
     },
     read: path => new Map([["package", readFileSync(path)]]),
+    needs: path => path.endsWith("t") ? ["m"] : [],
     uploader: directory => ({ [Symbol.dispose]() {}, publish({ name, version, file }) {
       if (io.fails === name) throw Error("refused");
-      io.had[name][version] = JSON.parse(readFileSync(join(directory, file))).source;
+      if (io.hidden.has(name) || io.had[name][version] !== undefined) throw Object.assign(Error("version exists"), { taken: true });
+      io.log.push("takes " + name);
+      io.hidden.set(name, { version, asks: io.late, source: JSON.parse(readFileSync(join(directory, file))).source });
     } }),
   };
   return io;
 }
+const soon = { limit: 60_000, every: 0 };
 const both = versions => ({ m: { ...versions }, t: { ...versions } });
 
 test("nothing is published while the content is that of the newest version", async t => {
@@ -64,6 +72,27 @@ test("an upload that stopped goes on, and other content is never taken for the s
   assert.deepEqual(await prepare(io, out(7), "0.1.0-main.7.gc", "lith"), []);
   io.had.m["0.1.0-main.5.ga"] = "other";
   await assert.rejects(upload(io, out(5)), /m 0\.1\.0-main\.5\.ga is at memory with another content: package/);
+});
+
+test("an upload waits until the registry shows it, and what others need is there before them", async t => {
+  const out = temporary(t), io = memory("one", both({ "0.0.0": "empty" }));
+  await prepare(io, out(5), "0.1.0-main.5.ga", "lith");
+  io.late = 3;
+  assert.deepEqual(await upload(io, out(5), soon), ["m", "t"]);
+  assert.deepEqual(io.log, ["takes m", "shows m", "takes t", "shows t"]);
+
+  io.source = "two"; io.late = Infinity;
+  await prepare(io, out(6), "0.1.0-main.6.gb", "lith");
+  await assert.rejects(upload(io, out(6), { limit: 0, every: 0 }), /memory does not show m 0\.1\.0-main\.6\.gb after 0 minutes\. 1 of 2 were published now; run this job again/);
+  // run again while it is still not shown: the registry has it, and it is not published by this run
+  io.log = []; io.late = 0; io.hidden.get("m").asks = 3;
+  assert.deepEqual(await upload(io, out(6), soon), ["t"]);
+  assert.deepEqual(io.log, ["shows m", "takes t", "shows t"]);
+
+  io.source = "three";
+  await prepare(io, out(7), "0.1.0-main.7.gc", "lith");
+  io.hidden.set("m", { version: "0.1.0-main.7.gc", asks: 3, source: "another" });
+  await assert.rejects(upload(io, out(7), soon), /m 0\.1\.0-main\.7\.gc is at memory with another content: package/);
 });
 
 test("an older run that is started again publishes nothing", async t => {
@@ -98,16 +127,20 @@ test("npm gets all packages in one version, and they ask for a newer toolchain o
     blobs.set(sha(bytes), bytes);
     return "ok";
   };
+  const uploaded = () => { for (const path of readFileSync(out("uploads"), "utf8").split("\n").filter(Boolean)) publish(readFileSync(path)); writeFileSync(out("uploads"), ""); };
   const url = await serve(t, (method, path, body) => {
     const name = path.split("/").at(-1);
     if (method === "PUT") return publish(body);
+    uploaded();
     return path.startsWith("/v2/") ? releases.get(name) ?? blobs.get(name) : path.startsWith("/files/") ? blobs.get(name) : packages.has(path.slice(1)) ? text(packages.get(path.slice(1))) : undefined;
   });
   mkdirSync(out("bin"));
+  writeFileSync(out("uploads"), "");
   // spawnSync holds the server of this process, so it is a file that takes the upload
   writeFileSync(out("bin/npm"), `#!/usr/bin/env node
 const args = process.argv.slice(2), fs = require("node:fs");
-if (args[0] !== "publish" || args.slice(2).join(" ") !== "--access public --tag latest --ignore-scripts") { console.error(args); process.exit(9); }
+if (args[0] !== "publish" || args.slice(2).join(" ") !== "--access public --tag latest --ignore-scripts --json") { console.error(args); process.exit(9); }
+if (process.env.REFUSED) { console.log(JSON.stringify({ error: { code: process.env.REFUSED } })); process.exit(1); }
 fs.appendFileSync(${JSON.stringify(out("uploads"))}, args[1] + "\\n");
 `);
   chmodSync(out("bin/npm"), 0o755);
@@ -119,7 +152,7 @@ fs.appendFileSync(${JSON.stringify(out("uploads"))}, args[1] + "\\n");
     releases.set(version, text({ manifests: [{ platform: { os: "linux", architecture: "amd64" }, ...put({ config: put({ version, interface: used }) }) }] }));
   };
   const registry = npm(url), latest = name => packages.get(name).versions[packages.get(name)["dist-tags"].latest];
-  const send = async n => { writeFileSync(out("uploads"), ""); const done = await upload(registry, out(n)); for (const path of readFileSync(out("uploads"), "utf8").split("\n").filter(Boolean)) publish(readFileSync(path)); return done; };
+  const send = n => upload(registry, out(n), soon);
 
   await assert.rejects(prepare(registry, out(4), "0.1.0-main.4.gaaaaaaa", "0.1.0-main.4.gaaaaaaa"), /npm does not know .*npm-names\.mjs/);
   for (const { name } of set) publish(tarball(new Map([["package.json", text({ name, version: "0.0.0" })]])));
@@ -129,6 +162,14 @@ fs.appendFileSync(${JSON.stringify(out("uploads"))}, args[1] + "\\n");
   assert.deepEqual(await send(5), set.map(p => p.name));
   for (const { name } of set) assert.deepEqual([latest(name).version, latest(name).engines.lith], ["0.1.0-main.5.gaaaaaaa", ">=0.1.0-main.5.gaaaaaaa"]);
   assert.deepEqual(await send(5), []);
+  const needs = registry.needs(join(out(5), JSON.parse(readFileSync(join(out(5), "set.json"))).find(p => p.name === "@typelith/loro").file));
+  assert.ok(needs.includes("@typelith/db") && needs.includes("@typelith/bindgen-runtime"), needs.join());
+  t.after(() => { delete process.env.REFUSED; });
+  for (const [code, taken] of [["E403", true], ["E409", true], ["E401", false], ["E422", false]]) {
+    process.env.REFUSED = code;
+    assert.throws(() => registry.uploader(out(5)).publish({ name: "x", version: "1.0.0", file: "x.tgz" }), error => error.taken === taken && error.message.includes(code));
+  }
+  delete process.env.REFUSED;
 
   // only the toolchain is new: nothing to publish, whatever its interface
   release("0.1.0-main.6.gbbbbbbb", "two");

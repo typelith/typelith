@@ -44,11 +44,19 @@ export function npm(url = process.env.NPM_CONFIG_REGISTRY ?? "https://registry.n
       return packInto(ROOT, directory, { version, lith: contract && contract === lithInterface && bound ? bound : toolchain, contract });
     },
     read: path => unpack(readFileSync(path)),
+    needs(path) {
+      const { dependencies, peerDependencies, optionalDependencies } = JSON.parse(unpack(readFileSync(path)).get("package.json").toString("utf8"));
+      return Object.keys({ ...dependencies, ...peerDependencies, ...optionalDependencies });
+    },
     uploader: directory => ({
-      publish({ file }) {
+      publish({ name, version, file }) {
         // Without a release there is no better version than the newest of main, and npm wants a tag said for such a version
-        const { status } = spawnSync("npm", ["publish", join(directory, file), "--access", "public", "--tag", "latest", "--ignore-scripts"], { stdio: "inherit" });
-        if (status !== 0) throw Error(`npm publish ended with ${status}`);
+        const { status, stdout } = spawnSync("npm", ["publish", join(directory, file), "--access", "public", "--tag", "latest", "--ignore-scripts", "--json"], { stdio: ["inherit", "pipe", "inherit"], encoding: "utf8" });
+        if (status === 0) return console.log(`+ ${name}@${version}`);
+        let code;
+        try { ({ code } = JSON.parse(stdout).error); } catch { /* npm ended before it could say one */ }
+        // For a version that is there npm has no code when the registry shows it, and otherwise passes on what the registry answers
+        throw Object.assign(Error(`npm publish ended with ${status} (${code ?? "no code"})`), { taken: ["E403", "E409"].includes(code) });
       },
       [Symbol.dispose]() {},
     }),
