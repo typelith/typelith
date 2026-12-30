@@ -1,6 +1,57 @@
 # @typelith/i18n
 
-Messages in ICU syntax with `.po` catalogs, compiled into the program. It works in native programs and with Vite.
+Messages in ICU syntax with `.po` catalogs, compiled into the program.
+
+## Install
+
+```sh
+npm install @typelith/i18n@latest
+```
+
+`lith`, the Typelith toolchain, compiles it: [Getting started](https://github.com/typelith/typelith/blob/main/docs/getting-started.md#installation) says how to install it. For the Web, install `vite` and add the plugin `@typelith/i18n/vite`.
+
+## Example
+
+```jsonc
+// package.json
+{ "lith": { "locales": ["en", "de"], "i18n": { "catalogs": "locales/{locale}.po" } } }
+```
+
+```po
+# locales/en.po
+msgid ""
+msgstr ""
+"Language: en\n"
+```
+
+```po
+# locales/de.po
+msgid ""
+msgstr ""
+"Language: de\n"
+
+msgid "Hello {name}"
+msgstr "Hallo {name}"
+```
+
+```ts
+// src/main.ts
+import { i18n } from "@typelith/i18n";
+import { t } from "@typelith/i18n/macro";
+
+const greet = (name: string): string => t`Hello ${name}`;
+console.log(greet("Ada"));
+await i18n.setLocale("de");
+console.log(greet("Ada"));
+```
+
+It prints `Hello Ada` and `Hallo Ada`.
+
+## Platforms
+
+Native programs are built and run from npm on Linux and macOS, and a Vite build takes the package. Android, iOS and Windows are not tested from npm.
+
+## How it works
 
 - **The locale belongs to a session.** `t` and the exported `translate` use the default session `i18n`. Several windows or requests can each create `new I18n()` and translate the same descriptor with `session.translate(descriptor)`. Read-only message tables load on first use of a locale and are shared by sessions.
 - **UI hookup on demand.** After importing `@typelith/i18n/lapis`, the locale of the default session is given to Lapis when the catalog is ready; a switch updates the locale first and then calls `refresh()`. Independent sessions can set their own refresh callback.

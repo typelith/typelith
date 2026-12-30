@@ -1,7 +1,34 @@
 # @typelith/loro
 
-Loro documents (a CRDT) for the block editor `@lapisui/editor`, with storage in SQLite. Natively the package
-uses the Rust library through `lith:native:loro`, elsewhere the WASM of `loro-crdt`.
+Loro documents (a CRDT), native in compiled programs and WebAssembly on the Web.
+
+## Install
+
+```sh
+npm install @typelith/loro@latest
+```
+
+`lith`, the Typelith toolchain, compiles it: [Getting started](https://github.com/typelith/typelith/blob/main/docs/getting-started.md#installation) says how to install it.
+
+## Example
+
+```ts
+// src/main.ts
+import { LoroDoc } from "@typelith/loro";
+
+const doc = new LoroDoc();
+doc.getText("body").insert(0, "native");
+console.log(doc.getText("body").toString());
+```
+
+It prints `native`.
+
+## Platforms
+
+Native programs are built and run from npm on Linux and macOS, and a Vite build takes the package. Android, iOS and Windows are not tested from npm.
+
+## With the editor
+
 Use one LoroDoc per document. `@typelith/loro/editor` reads and writes its structured content:
 
 ```ts
@@ -30,6 +57,3 @@ For timer ownership use new Autosave(draft, projection, onError), call changed()
 on edits and flush() before switching, history, restore or close. A thrown flush
 means that the changes are not saved: do not go on. An application with a timer of its own calls save directly.
 
-## Tests
-
-`node --test packages/loro/test/*.test.mjs` from the repository root, with the Loro archive installed. The tests with a mounted editor also need the Lapis archive.
