@@ -214,7 +214,22 @@ impl Random {
     }
 }
 
-/// No picture may end the program or keep it busy: a look goes on for at most [`TIME`] after the picture is prepared, and one step more. That
+/// The processor time of this thread, which is what a look costs: the reader runs on it alone and never waits, and other programs
+/// on the machine take none of it. Windows measures the clock.
+fn busy() -> Duration {
+    #[cfg(unix)]
+    {
+        let t = rustix::time::clock_gettime(rustix::time::ClockId::ThreadCPUTime);
+        Duration::new(t.tv_sec as u64, t.tv_nsec as u32)
+    }
+    #[cfg(not(unix))]
+    {
+        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        START.get_or_init(std::time::Instant::now).elapsed()
+    }
+}
+
+/// No picture may end the program or keep it busy: a look works for at most [`TIME`] after the picture is prepared, and one step more. That
 /// is little in the optimized build that programs get; without optimizations the test is only about the end.
 #[test]
 fn hostile_pictures() {
@@ -224,9 +239,9 @@ fn hostile_pictures() {
     let mut look_at = |name: String, p: &Picture| {
         let luma = Luma::new(&p.data, p.width, p.height, p.width).unwrap();
         for (i, &l) in LOOKS.as_flattened().iter().enumerate() {
-            let start = std::time::Instant::now();
+            let start = busy();
             let _ = look(&luma, l);
-            slowest = std::mem::take(&mut slowest).max((start.elapsed(), format!("{name}, look {i}")));
+            slowest = std::mem::take(&mut slowest).max((busy() - start, format!("{name}, look {i}")));
         }
     };
     for (width, height) in [(1, 1), (2, 2), (3, 1), (1, 720), (1280, 1), (5, 5), (12, 13), (20, 20), (41, 41), (4096, 3)] {
