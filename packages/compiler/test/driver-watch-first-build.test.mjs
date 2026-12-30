@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { runCli } from '../src/driver/cli.ts';
 import { createNodeCliHost } from '../../host-node/src/cli-host.mjs';
 import { factoryArchive } from './support/factory-archive.mjs';
-import { watchCache } from './support/watch-process.mjs';
+import { watchCache, watchDir } from './support/watch-process.mjs';
 
 for (const failing of ['back end', 'front end']) test(`a source saved while the ${failing} of the first build fails is built without another save`, { timeout: 150000 }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'lith-watch-first-'));
@@ -129,6 +129,27 @@ test('a missing import that is created before its directory is watched is built 
   checker.stderr = () => { rounds++; };
   checker.watchSupport.changes = () => ({ close() {}, async *[Symbol.asyncIterator]() {}, update() { if (rounds === 1) create(); rounds++; } });
   assert.equal(await runCli(checker, ['check', main, '--watch', '--jobs', '1', '--cache-dir', watchCache()]), 0);
+});
+
+// The round that first imports from a directory begins to watch it. Nothing else reports what is saved there meanwhile.
+for (const [when, text] of [['before it is watched', 'frontend phase reachability'], ['while the edit is applied', 'hot phase link']]) test(`a save in a directory that an edit has just begun to use reaches the program, ${when}`, { timeout: 150000 }, async (t) => {
+  const dir = watchDir(t, 'lith-watch-new-'), main = join(dir, 'app/main.ts'), value = join(dir, 'other/value.ts');
+  for (const made of ['app', 'other']) mkdirSync(join(dir, made));
+  const source = text => `${text}\nsetInterval(() => { if (value() < 0) console.log(value()); }, 100);\n`;
+  writeFileSync(value, 'export function value(): number { return 42; }\n');
+  writeFileSync(main, source('function value(): number { return 41; }'));
+  const host = createNodeCliHost({ ...process.env, LITH_LIBLITH_A: factoryArchive(), LITH_TIMING: '1' });
+  let log = '', ready = false, saved = false, changes;
+  const decisions = [], { changes: watch } = host.watchSupport;
+  host.watchSupport.changes = dirs => changes = watch(dirs);
+  host.stderr = text2 => {
+    log += text2;
+    if (ready && !saved && text2.startsWith(text)) { saved = true; writeFileSync(value, 'export function value(): number { return 43; }\n'); }
+    if (text2 === '[hot-ready]\n') { ready = true; writeFileSync(main, source('import { value } from "../other/value.js";')); setTimeout(() => changes.close(), 20000).unref(); }
+  };
+  host.watchSupport.report = event => { decisions.push(event.decision); if (decisions.filter(d => d !== 'superseded').length === 2) changes.close(); };
+  assert.equal(await runCli(host, ['watch', '--run', main, '--jobs', '1', '--cache-dir', watchCache()]), 0, log);
+  assert.match(decisions.join(), /^(superseded,(apply|restart)|(apply|restart),(apply|restart))$/, log);
 });
 
 test('a first build that still fails once its missing import is there waits for the next save', { timeout: 150000 }, async (t) => {

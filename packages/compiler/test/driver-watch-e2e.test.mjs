@@ -314,7 +314,7 @@ test('only the files of the running image stay, its debug bundle included', { ti
     return r;
   };
   const done = runCli(host, ['watch', '--run', main, '--jobs', '2', '--cache-dir', watchCache()]);
-  const images = () => readdirSync(work, { recursive: true }).filter(f => /prog-\d+(\.dSYM)?$/.test(f)).map(f => f.replace(/^.*\//, '')).sort();
+  const images = () => readdirSync(work, { recursive: true }).filter(f => /prog-\d+(\.dSYM)?$/.test(f) && !/\.dSYM[\\/]/.test(f)).map(f => f.replace(/^.*\//, '')).sort();
   try {
     await waitForMatch(() => log, /hot-ready/, COLD_START_MS);
     assert.deepEqual(images(), ['prog-0', 'prog-0.dSYM']);

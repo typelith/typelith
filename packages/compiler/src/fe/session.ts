@@ -306,6 +306,17 @@ export class FrontendSession {
     return undefined;
   }
 
+  /** A user source, or a project file that a macro read, that is not what the last round read. */
+  changedInput(): string | undefined {
+    const source = this.changedUserSource(), root = this.cachedFixedSpec?.resourceRoot;
+    if (source !== undefined || root === undefined) return source;
+    for (const [path, hash] of this.roundMacroInputs) {
+      const now = this.host.workers.readMacroInput?.(path).hash;
+      if (now !== undefined && now !== hash) return physicalMacroInput(root, path);
+    }
+    return undefined;
+  }
+
   /** What the checker's snapshot holds of each file; `stale` are those the session read differently. */
   private recordSyncedFileHashes(activeModules: readonly ResolvedModuleRecord[], stale?: ReadonlyMap<string, Sha256Hex>): void {
     this.lastSyncedFileHashes.clear();

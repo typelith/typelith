@@ -352,3 +352,31 @@ setInterval(() => { const text: Text = greeting("${file}"); console.error("text=
     rmSync(cache, { recursive: true, force: true });
   }
 }
+
+test('a file that a macro reads for the first time and that is saved before its directory is watched reaches the program', { timeout: 170000 }, async (t) => {
+  const app = mkdtempSync(join(tmpdir(), 'lith-macro-new-')), pkg = join(app, 'node_modules/new-macro'), text = join(app, 'texts/greeting.txt'), main = join(app, 'main.ts');
+  t.after(() => rmSync(app, { recursive: true, force: true }));
+  for (const dir of [pkg, join(app, 'texts')]) mkdirSync(dir, { recursive: true });
+  writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'new-macro', type: 'module', exports: { './api': './api.ts' }, lith: { macro: { entry: './macro.ts', triggers: ['new-macro:api.ts#greeting'] } } }));
+  writeFileSync(join(pkg, 'api.ts'), 'export function greeting(): string { return ""; }\n');
+  writeFileSync(join(pkg, 'macro.ts'), `interface Ctx { project: { readText(path: string): string | undefined }; editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
+export function macro(ctx: Ctx): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), ctx.project.readText("texts/greeting.txt") ?? "none")); }
+`);
+  writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'new-app', type: 'module', dependencies: { 'new-macro': '0.0.0' } }));
+  writeFileSync(text, 'old');
+  const source = (first, value) => `${first}\nfunction text(): string { return ${value}; }\nsetInterval(() => { if (text() === "") console.log(text()); }, 100);\n`;
+  writeFileSync(main, source('', '"plain"'));
+  const host = createNodeCliHost({ ...process.env, LITH_LIBLITH_A: factoryArchive(), LITH_TIMING: '1' });
+  let log = '', ready = false, saved = false, changes;
+  const reports = [], { changes: watch } = host.watchSupport;
+  host.watchSupport.changes = dirs => changes = watch(dirs);
+  host.stderr = line => {
+    log += line;
+    // The macros have run, and nothing watches texts/ yet
+    if (ready && !saved && line.startsWith('frontend phase reachability')) { saved = true; writeFileSync(text, 'new'); }
+    if (line === '[hot-ready]\n' && !ready) { ready = true; writeFileSync(main, source('import { greeting } from "new-macro/api";', 'greeting()')); setTimeout(() => changes.close(), 60000).unref(); }
+  };
+  host.watchSupport.report = event => { reports.push([event.decision, event.files.some(file => file.endsWith('texts/greeting.txt'))]); if (reports.at(-1)[1] || event.decision === 'error') changes.close(); };
+  assert.equal(await runCli(host, ['watch', '--run', main, '--jobs', '2', '--cache-dir', cache]), 0, log);
+  assert.match(String(reports.at(-1)), /^(apply|restart),true$/, log);
+});
