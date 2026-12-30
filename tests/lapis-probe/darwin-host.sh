@@ -20,7 +20,10 @@ fi
 echo 'PASS CLI has a launcher and zero GUI symbols'
 for archive in "$2" "$3" "$4"; do
     llvm-nm "$archive" > "$work/gui"
-    [[ $(grep -c ' T _lith_host_main$' "$work/gui") == 1 ]]
+    # the main of a program: the runtime's on macOS (main_thread.m, which the UI host registers with), the host's own on iOS
+    start=_lith_host_main
+    if [[ $archive == "$2" ]]; then start=_lith_main_thread; fi
+    [[ $(grep -c " T $start$" "$work/gui") == 1 ]]
     if grep -E ' _swift_' "$work/gui"; then exit 1; fi
     if [[ $archive == "$2" ]]; then
         for api in lith_darwin_register_main lith_mac_mount lith_mac_unmount; do
@@ -38,6 +41,10 @@ for archive in "$2" "$3" "$4"; do
 done
 # A static archive alone cannot show whether ld64 kept QA1490 classes.
 cat > "$work/entry.c" <<'C'
+#include <TargetConditionals.h>
+#if TARGET_OS_OSX
+#define lith_host_main lith_main_thread
+#endif
 extern int lith_host_main(int, char **, int (*)(int, char **));
 static int run(int argc, char **argv) { return 37; }
 int main(int argc, char **argv) { return lith_host_main(argc, argv, run); }
@@ -67,7 +74,7 @@ link_host iphoneos arm64-apple-ios17.0 "$3" -framework UIKit -framework GameCont
 link_host iphonesimulator arm64-apple-ios17.0-simulator "$4" -framework UIKit -framework GameController
 cd crates/lapis-host
 flags=(-target arm64-apple-macosx14.0 -std=c11 -fblocks -fobjc-arc)
-xcrun clang "${flags[@]}" -framework AppKit -framework CoreFoundation native/launcher.m tests/dormant_mac.m -o "$work/dormant"
+xcrun clang "${flags[@]}" -framework AppKit -framework CoreFoundation native/launcher.m ../lith-core/main_thread.m tests/dormant_mac.m -o "$work/dormant"
 "$work/dormant"
 xcrun clang "${flags[@]}" -framework Foundation -framework CoreGraphics -framework QuartzCore native/darwin_presenter.m tests/presenter.m -o "$work/presenter"
 "$work/presenter"
