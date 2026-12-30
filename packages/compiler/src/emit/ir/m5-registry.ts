@@ -487,8 +487,7 @@ function buildTable(): ReadonlyMap<string, Emit> {
   t.set("str.indexOf", (fe, _i, [s, n, from], res) => {
     // Registry convention: from past the length gives -1 (the empty string too); lithrt_string_index_of is String.prototype.indexOf, which clamps from to the length
     const cg = fe.cg;
-    const [f, len, past, k, r] = [u32(cg, from!), cg.tmp(), cg.tmp(), cg.tmp(), cg.tmp()];
-    cg.line(`${len} = call i32 ${rt(fe, "lithrt_string_length")}(ptr ${heap(fe)}, ptr ${s!})`);
+    const [f, len, past, k, r] = [u32(cg, from!), cg.stringLength(s!), cg.tmp(), cg.tmp(), cg.tmp()];
     cg.line(`${past} = icmp ugt i32 ${f}, ${len}`);
     cg.line(`${k} = call i32 ${rt(fe, "lithrt_string_index_of")}(ptr ${heap(fe)}, ptr ${s!}, ptr ${n!}, i32 ${f})`);
     cg.line(`${r} = select i1 ${past}, i32 -1, i32 ${k}`);
