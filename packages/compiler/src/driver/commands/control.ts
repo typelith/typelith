@@ -2,7 +2,7 @@ import type { WatchSupport } from "../cli-host.ts";
 import type { FrontendDiag } from "../../fe/base.ts";
 import type { WatchInputs } from "../watch/watch-paths.ts";
 import { decodePacket, encodePacket } from "../../host/cdp.ts";
-import { inspect, type Control } from "./inspect.ts";
+import type { Control } from "./inspect.ts";
 
 interface Channel {
   send(text: string): void;
@@ -94,10 +94,10 @@ export function discover(io: ControlIO, cwd: string, watch: WatchSupport): strin
 }
 
 /** For a command whose work is long: a replay, and the wait for a build. */
-const LONG_LIMIT_MS = 600000;
+export const LONG_LIMIT_MS = 600000;
 
 // Only outer JSON-RPC reaches the CLI. The gateway retains the TC-A0 HMAC keys.
-async function session(io: ControlIO, cwd: string, watch: WatchSupport, run: (control: Control) => Promise<unknown>,
+export async function session(io: ControlIO, cwd: string, watch: WatchSupport, run: (control: Control) => Promise<unknown>,
   timeout: number): Promise<unknown> {
   const url = discover(io, cwd, watch);
   const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
@@ -193,12 +193,6 @@ async function session(io: ControlIO, cwd: string, watch: WatchSupport, run: (co
     clearTimeout(deadline);
     socket.close();
   }
-}
-
-export function inspectCommand(io: ControlIO, cwd: string, watch: WatchSupport, args: readonly string[],
-  timeout = 30000): Promise<unknown> {
-  // A replay restarts the target and plays a whole tape: it is not a 30 s request.
-  return session(io, cwd, watch, control => inspect(control, args), args[0] === "replay" ? LONG_LIMIT_MS : timeout);
 }
 
 /** What a dev session of `entry` in this worktree says about its sources; undefined when there is none, or it cannot tell. */

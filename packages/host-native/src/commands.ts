@@ -8,7 +8,7 @@ import type { CommandIO } from "../../compiler/src/driver/commands/run.ts";
 import type { Template } from "../../compiler/src/driver/commands/project.ts";
 import { hash, toHex } from "lith:crypto";
 import { gunzipSync, zstdDecompressSync } from "lith:compress";
-import { type ToolchainIO } from "../../compiler/src/host/commands/toolchain.ts";
+import type { ToolchainIO } from "../../compiler/src/host/commands/installed.ts";
 import { type SuiteIO } from "../../compiler/src/host/commands/suite.ts";
 import { type CacheIO, directories } from "../../compiler/src/host/commands/cache.ts";
 

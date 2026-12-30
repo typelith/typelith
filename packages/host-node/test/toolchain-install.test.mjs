@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { runCli } from "../../compiler/src/driver/cli.ts";
 import { ensureShards } from "../../compiler/src/driver/project/fetch-shards.ts";
 import { installedIndex, selectShards } from "../../compiler/src/driver/project/prefix.ts";
-import { settings } from "../../compiler/src/host/commands/toolchain.ts";
+import { settings } from "../../compiler/src/host/commands/installed.ts";
 import { unpackMembers } from "../../compiler/src/host/commands/source.ts";
 import { createNodeCliHost } from "../src/cli-host.mjs";
 import { toolchainIO } from "../src/commands/toolchain.mjs";

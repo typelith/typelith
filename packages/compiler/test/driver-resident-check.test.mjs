@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { runCli } from "../src/driver/cli.ts";
-import { inspectCommand } from "../src/driver/commands/control.ts";
+import { inspectCommand } from "../src/driver/commands/inspect.ts";
 import { createNodeCliHost } from "../../host-node/src/cli-host.mjs";
 import { lockRefused } from "../src/driver/commands/control.ts";
 

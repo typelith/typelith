@@ -1,10 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { crossRootEscapes } from "../repo-boundary.mjs";
-import { bannedCrates } from "../boundaries.mjs";
+import { bannedCrates, checkCore, CORE, PARTS } from "../boundaries.mjs";
 import { toolTestFiles } from "../test-files.mjs";
 
 function repo(files, links = {}) {
@@ -98,5 +98,29 @@ describe("tool test discovery", () => {
     const found = new Set(toolTestFiles(root).map(f => f.slice(root.length + 1)));
     for (const f of ["tools/darwin/frame-pacing.test.mjs", "tools/test/formal-budget-log.test.mjs",
       "tools/test/joblock.test.mjs", "tools/test/bench-watch.test.mjs", "tools/ext-select/selection.test.mjs"]) assert.ok(found.has(f), f);
+  });
+});
+
+describe("the core of the compiler", () => {
+  const src = "packages/compiler/src/", found = files => {
+    const top = repo(Object.fromEntries(Object.entries(files).map(([path, text]) => [src + path, text])));
+    try { return checkCore(top); } finally { rmSync(top, { recursive: true }); }
+  };
+  const part = { "driver/watch/watch.ts": "export const LIMIT = 5;\nexport interface Plan { a: number }\n" };
+
+  it("imports nothing of a part, not even a constant and not by a detour", () => {
+    assert.match(found({ ...part, "driver/build.ts": 'import { LIMIT } from "./watch/watch.ts";\n' })[0], /build\.ts imports .*watch\.ts, which only some commands need/);
+    assert.match(found({ ...part, "driver/build.ts": 'import "../util/x.ts";\n', "util/x.ts": 'export { LIMIT } from "../driver/watch/watch.ts";\n' })[0], /\(driver\/build\.ts > util\/x\.ts > driver\/watch\/watch\.ts\)$/);
+    assert.equal(found({ ...part, "driver/build.ts": 'import { type Plan, LIMIT } from "./watch/watch.ts";\n' }).length, 1);
+    assert.equal(found({ ...part, "driver/build.ts": 'import * as watch from "./watch/watch.ts";\n' }).length, 1);
+  });
+
+  it("may name types of a part, and a part may import another", () => {
+    assert.deepEqual(found({ ...part, "driver/build.ts": 'import type { Plan } from "./watch/watch.ts";\nimport { type Plan as P } from "./watch/watch.ts";\n' }), []);
+    assert.deepEqual(found({ ...part, "driver/cli.ts": 'import { LIMIT } from "./watch/watch.ts";\nimport "./build.ts";\n', "driver/build.ts": "export {};\n" }), []);
+  });
+
+  it("and its parts are where the lists say", () => {
+    for (const path of [...CORE, ...PARTS]) assert.ok(existsSync(join(resolve(import.meta.dirname, "../../.."), path)), path);
   });
 });

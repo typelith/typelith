@@ -1,8 +1,7 @@
 // Rust archive identity and LLVM deployment triple are distinct (notably iOS simulator).
 import { parseFirmware, type AppConfig } from "../project/lith-config.ts";
 import { encodeRequirements, type NativeRequirements } from "../project/app-modules.ts";
-import { parseMethodType, type JType } from "../../bindgen/jvm/jvm-class.ts";
-import { shimClassName } from "../../bindgen/jvm/jvm-weave.ts";
+import { parseMethodType, shimClassName, type JType } from "../../util/jvm-signature.ts";
 import { linuxClang, linuxGnu, linuxMusl, targetDescription } from "../toolchain/toolchain.ts";
 import type { DriverHost } from "../host.ts";
 import { hashParts } from "../cache/keys.ts";

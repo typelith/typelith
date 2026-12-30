@@ -22,7 +22,7 @@
 //     registered callback; other methods of the interface (equals / hashCode / toString) are answered by the handler.
 import type { Closure } from "../closure.ts";
 import { IrError, declOf, type Decl, type Fn, type Native, type Type } from "../ir.ts";
-import { parseFieldType, type JType } from "./jvm-class.ts";
+import { parseFieldType, type JType } from "../../util/jvm-signature.ts";
 
 type Conv = string | { readonly [k: string]: unknown };
 

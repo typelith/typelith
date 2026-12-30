@@ -3,15 +3,12 @@
 // constructor takes the nested interface `Lith_<owner>$Listener` (one method per abstract method of the owner). This module makes
 // bindgen see that very subclass: it synthesizes the two class files (the shapes callbackSources writes), so the generated TS has
 // `Lith_<owner>.from(listener)` — a handle that is a `<owner>` — and the module's `requires.abstractCallbacks` lists what to weave.
-import { ACC, parseMethodType, type ClassFile, type Member } from "./jvm-class.ts";
+import { ACC, type ClassFile, type Member } from "./jvm-class.ts";
+import { parseMethodType, shimClassName } from "../../util/jvm-signature.ts";
 import { compareLex } from "../../hir/ids.ts";
 
 const PKG = "lith/callbacks/";
 
-/** The woven subclass of `owner` (internal name): the single spelling shared with driver/packaging/mobile.ts. */
-export function shimClassName(owner: string): string {
-  return "Lith_" + owner.replaceAll("_", "_1").replaceAll("/", "_").replaceAll("$", "_2");
-}
 export const isShimListener = (name: string): boolean => name.startsWith(PKG) && /\$Listener\d*$/.test(name);
 
 const member = (access: number, name: string, desc: string): Member => ({ access, name, desc, signature: undefined, annotations: [], paramAnnotations: [],

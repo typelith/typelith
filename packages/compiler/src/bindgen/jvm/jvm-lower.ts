@@ -1,7 +1,8 @@
 // Project Java / Kotlin declarations into wire types and handles. jni-emit.ts
 // consumes the native descriptors, owners and Kotlin continuation / companion facts.
 // Unless Kotlin metadata or a NonNull annotation says otherwise, references are optional.
-import { ACC, classTypeParams, descriptorOf, parseFieldType, parseMethodType, type Annotation, type ClassFile, type JType, type Member } from "./jvm-class.ts";
+import { ACC, type Annotation, type ClassFile, type Member } from "./jvm-class.ts";
+import { classTypeParams, descriptorOf, parseFieldType, parseMethodType, type JType } from "../../util/jvm-signature.ts";
 import { IrError, LEASE_MEMBERS, Unsupported, projection, skipUnsupported, type Projection, type IrType, ScopeNamer, isIdent } from "../ir.ts";
 import { isShimListener, simple } from "./jvm-weave.ts";
 import { kotlinMetadata, KotlinMetadataError, type KmClass, type KmFunction, type KmJvmSig, type KmPackage, type KmProperty, type KmType, type KotlinMetadata } from "./kotlin-metadata.ts";
