@@ -8,14 +8,14 @@
 //        - a file-header `// @deviation: #N — <what differs>` holds exactly when the manifest row says "deviation": true;
 //        - the numbers and programs of docs/language/deviations.md and of the headers agree, in both directions.
 //   node tools/corpus/reference.mjs --check --node [--base <ref> | --only <name,...>]
-//        also (the `--full` tier): every NEW or CHANGED non-deviation fixture (program, .expected, or manifest row differing from
+//        also (the tier `mr`): every NEW or CHANGED non-deviation fixture (program, .expected, or manifest row differing from
 //        the merge base) is run on the pinned Node (26.x) and its stdout and exit code must equal the committed .expected / row.
 //        Fixtures Node cannot run (lith:native: imports, node+native / constant / none suites) are listed with the reason, never skipped silently.
 //        A program that calls a lith:* API whose Node shim has no mapping (the shim prints shims.UNMAPPED_MARK to stderr, e.g.
 //        lith:ffi's fromPointer) is a finding: such a program is lith-only and needs `@deviation`.
 // Exit 0 pass, 1 a finding, 2 a tool is missing (not run; never a pass).
 
-import { mergeBase } from "../gates/scope.mjs";
+import { mergeBase } from "../gates/change.mjs";
 import { admit } from "../lib/joblock.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";

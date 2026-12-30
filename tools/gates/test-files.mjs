@@ -7,7 +7,7 @@ import { stripRustComments } from './lex-strip.mjs';
 
 import { byHand, checkStrayTests } from './stray-tests.mjs';
 import { tracked } from './tracked.mjs';
-import { SUITES } from './catalogue.mjs';
+import { SUITES, suiteById } from './catalogue.mjs';
 import { CHECKER_CRATE } from '../build/liblith-cas.mjs';
 export { tracked };
 
@@ -44,55 +44,43 @@ function formalTests(root) {
   return files;
 }
 
-/** The test files named on a command line, each of them one the step node-tests runs. */
+/** The test files named on a command line, each of them one that a suite of test files runs. */
 export function selectedTests(root, names, plan = nodePlan(root)) {
-  const steps = new Map(Object.entries(plan).flatMap(([step, files]) => files.map(f => [f, step])));
+  const owner = new Map(Object.entries(plan).flatMap(([id, files]) => files.map(file => [file, id])));
   return new Set(names.map(name => {
-    const file = relative(root, resolve(name)).replaceAll('\\', '/'), step = steps.get(file);
-    if (step === undefined) throw Error(file + ' is not a tracked Node test');
-    if (!['node-tests', 'node-watch', 'node-serial'].includes(step)) throw Error(file + ' belongs to another step: --step ' + step);
+    const file = relative(root, resolve(name)).replaceAll('\\', '/'), id = owner.get(file), suite = suiteById(id);
+    if (!suite) throw Error(file + ' is not a tracked Node test');
+    if (!suite.tests || suite.body) throw Error(file + ' runs with its whole suite: --step ' + id);
     return file;
   }));
 }
 
-/** The steps that are one test file of the compiler each. */
-/** The steps that are one test file of the compiler each. */
-export const canaries = {
-  'std-reachability-canaries': 'e2e-std-reachability',
-  'u8-hot-canary': 'e2e-typed-access',
-  'int32-hot-canary': 'e2e-int32-hot',
-};
 const compilerTest = name => 'packages/compiler/test/' + name + '.test.mjs';
-export const canaryFile = name => compilerTest(canaries[name]);
-// They run with each other, one per core, after the other tests: 5 rounds and 5 beside a load, all green. Among
+// They run with each other, one per core, after the other tests of their suite: 5 rounds and 5 beside a load, all green. Among
 // the other tests, which keep every core and the disk busy, nobody has tried them.
-export const watchTests = [
+export const WATCH = [
   'driver-macro-watch-e2e', 'driver-watch-e2e', 'driver-watch-hosts-e2e', 'driver-watch-hot-e2e', 'e2e-hot-call-member', 'e2e-lapis-hot', 'e2e-lapis-props-hot',
 ].map(compilerTest);
+/** One at a time: the first two measure how long an update and a wait in the queue take. */
+export const ALONE = [compilerTest('e2e-watch-bench'), 'tools/test/joblock.test.mjs', 'packages/os-tester/test/macos-e2e.test.mjs'];
 
+/** Test files as they run: beside each other, then those of WATCH, then one at a time. */
+export const groupsOf = files => [{ files: files.filter(file => !WATCH.includes(file) && !ALONE.includes(file)) }, { files: files.filter(file => WATCH.includes(file)) }, { files: files.filter(file => ALONE.includes(file)), alone: true }];
+
+/** The test files of each suite that has some, by its id. A tracked test file is in exactly one. */
 export function nodePlan(root, tree = tracked(root)) {
   const subprojects = tree.filter(f => /\/tests?\/.*\/package\.json$/.test(f)).map(f => f.slice(0, -'package.json'.length));
   const tsTests = tree.filter(f => /\.test\.[cm]?tsx?$/.test(f) && !/(^|\/)(fixtures|golden|trace)\//.test(f) &&
     !subprojects.some(dir => f.startsWith(dir)));
-  if (tsTests.length) throw Error('Node gate tests must use .test.mjs (found TypeScript test files that node-tests would skip): ' + tsTests.join(', '));
+  if (tsTests.length) throw Error('Node gate tests must use .test.mjs (found TypeScript test files that would not run): ' + tsTests.join(', '));
   // pnpm-workspace.yaml has a single packages/* glob. Git paths always use '/'.
-  const workspaces = new Set(readdirSync(join(root, 'packages'))
-    .filter(pkg => existsSync(join(root, 'packages', pkg, 'package.json'))));
-  const tests = tree.filter(f => f.endsWith('.test.mjs'));
-  // A suite that is a step of its own has its files to itself; every other file is in one suite of node-tests
-  const ofItsOwn = Object.fromEntries(SUITES.filter(s => s.files && s.step !== 'node-tests').map(s => [s.step, tests.filter(f => s.files.test(f))]));
-  const suites = SUITES.filter(s => s.step === 'node-tests');
-  const groups = { 'formal-lean': formalTests(root),
-    'node-watch': watchTests,
-    // One at a time: the first two measure how long an update and a wait in the queue take
-    'node-serial': [compilerTest('e2e-watch-bench'), 'tools/test/joblock.test.mjs', ...(tree.includes('packages/os-tester/test/macos-e2e.test.mjs') ? ['packages/os-tester/test/macos-e2e.test.mjs'] : [])],
-    ...ofItsOwn };
-  const dedicated = new Set(Object.values(groups).flat());
-  groups['node-tests'] = tests.filter(f => !dedicated.has(f) && suites.some(s => s.files.test(f)) &&
-    (!f.startsWith('packages/') || workspaces.has(f.split('/')[1])));
+  const workspaces = new Set(readdirSync(join(root, 'packages')).filter(pkg => existsSync(join(root, 'packages', pkg, 'package.json'))));
+  const tests = tree.filter(f => f.endsWith('.test.mjs') && (!f.startsWith('packages/') || workspaces.has(f.split('/')[1])));
+  // a suite of one file has it to itself, whatever the pattern of a larger one says
+  const groups = { 'lean/proofs': formalTests(root) }, suites = SUITES.filter(suite => suite.tests), single = suites.filter(suite => tests.filter(f => suite.tests.test(f)).length === 1 || suite.body);
+  const taken = new Set([...groups['lean/proofs'], ...single.flatMap(suite => tests.filter(f => suite.tests.test(f)))]);
+  for (const suite of suites) groups[suite.id] = tests.filter(f => suite.tests.test(f) && (single.includes(suite) || !taken.has(f)));
   exactlyOnce(tests, groups);
-  const shared = tests.filter(f => suites.filter(s => s.files.test(f)).length > 1);
-  if (shared.length) throw Error('in two suites of catalogue.mjs: ' + shared.join(', '));
   checkRecords(tree, groups);
   return groups;
 }
@@ -117,7 +105,6 @@ const extra = {
 };
 
 const CARGO_STEP_ORDER = ['default', 'members', 'api-tests', 'rt', 'loom', 'inspect', 'runtime-all', 'all'];
-const MR_CARGO_STEPS = new Set(['default', 'members', 'api-tests', 'rt', 'loom']);
 // The SAB models (lith-core src/sab/loom_tests.rs) exist only under this cfg. Its own target directory: other RUSTFLAGS
 // change every fingerprint.
 const LOOM_ARGS = ['test', '--locked', '-p', 'lith-core', '--release', '--target-dir', 'target/loom', '--lib', 'sab::loom'];
@@ -208,9 +195,8 @@ export function cargoPlan(metadata, profiles = extra) {
     if (!tests.length) continue;
     const loom = step === 'loom';
     const args = loom ? [...LOOM_ARGS] : cargoArgsFor(step, packages, { allDefault: step === 'default' });
-    const tier = MR_CARGO_STEPS.has(step) ? 'mr' : 'daily';
-    plan['cargo-test-' + step] = {
-      args, tests, packages, step, tier, ...loom && { rustflags: '--cfg lith_loom' },
+        plan['rust/' + step] = {
+      args, tests, packages, step, ...loom && { rustflags: '--cfg lith_loom' },
       ...underInspect(step) && { env: INSPECT_ENV },
     };
   }
@@ -218,17 +204,10 @@ export function cargoPlan(metadata, profiles = extra) {
   return plan;
 }
 
-// Narrow a discovered cargo group to the affected crates for `--changed` MR runs,
-// keeping `tests` aligned with `-p` so cargoTests still checks launched === tests.length.
-export function filterCargoGroup(group, affectedCrates, changedPaths = [], crateDirToName = new Map()) {
-  if (group.manifest && group.manifest !== 'Cargo.toml') {
-    const prefix = dirname(group.manifest) + '/';
-    if (changedPaths.some(p => p.startsWith(prefix))) return group;
-    const sortedDirs = [...crateDirToName.keys()].sort((a, b) => b.length - a.length);
-    const enclosingDir = sortedDirs.find(d => group.manifest === d || group.manifest.startsWith(d + '/'));
-    if (enclosingDir && affectedCrates.has(crateDirToName.get(enclosingDir))) return group;
-    return null;
-  }
+/** `group` for the affected crates alone, null when it has none of them. `tests` follow `-p`, so cargoTests still counts what was launched. */
+export function filterCargoGroup(group, affectedCrates) {
+  // the fixture of a crate is tested whole
+  if (group.manifest && group.manifest !== 'Cargo.toml') return [...affectedCrates].some(crate => group.manifest.startsWith('crates/' + crate + '/')) ? group : null;
   const selected = group.packages.filter(p => affectedCrates.has(p));
   if (selected.length === 0) return null;
   if (selected.length === group.packages.length) return group;
@@ -279,7 +258,7 @@ export function cargoTests(root, name, group) {
   const why = result.error?.message ?? ('rc=' + result.status + ' launched=' + launched + '/' + tests.length + ' passed=' + passed
     + (empty ? ' and no test passed' : '') + (problems.length ? ' unaccounted=' + problems.length : ''));
   for (const line of [...lines, ...problems]) console.log(line);
-  console.log('RESULT', name, why);
+  console.log('CARGO', name, why);
   return { name, ok, why, notRunTests: notRun };
 }
 
@@ -316,12 +295,13 @@ export function discoverCargo(root, tree = tracked(root)) {
     for (const [step, group] of Object.entries(cargoPlan(metadata))) {
       if (file !== 'Cargo.toml') group.args.push('--manifest-path', file);
       group.manifest = file;
-      entries.push([file === 'Cargo.toml' ? step : step + ':' + file, group]);
+      // a workspace of its own is one suite, named after its directory
+      entries.push([file === 'Cargo.toml' ? step : 'rust/' + dirname(file).split('/').at(-1), group]);
     }
   }
   exactlyOnce(manifests, owners);
-  const tierRank = g => (g.tier === 'mr' ? 0 : 1);
-  entries.sort(([, a], [, b]) => tierRank(a) - tierRank(b));
+  const missing = entries.filter(([id]) => !suiteById(id)).map(([id]) => id);
+  if (missing.length) throw Error('cargo tests without a row in catalogue.mjs: ' + missing.join(', '));
   return { cargo: Object.fromEntries(entries), members };
 }
 

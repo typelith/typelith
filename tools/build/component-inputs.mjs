@@ -10,8 +10,8 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { archiveSources, CHECKER_CRATE } from "./liblith-cas.mjs";
-import { contentHash, GENERATED, SOURCE_FILES, sourceFiles, sourceHash } from "./native-stamp.mjs";
+import { archiveSourceFiles, archiveSources, CHECKER_CRATE } from "./liblith-cas.mjs";
+import { contentHash, GENERATED, SOURCE_FILES, sourceFiles } from "./native-stamp.mjs";
 
 const LLVM_PIN = "tools/build/llvm.json";
 const COMPILER_DIRS = [...["compiler", "host-native", "llvm", "tsconfig"].map(name => "packages/" + name), CHECKER_CRATE, "tsrs", ".cargo"];
@@ -21,11 +21,16 @@ const SDK_FILES = ["packages/compiler/package.json", "share/lith/lith_format.py"
   ...["release-toolchain", "release-oci", "tar", "portable", "inspect-std", "inspect-archive", "licenses", "linux-sysroot", "component-inputs"].map(name => `tools/build/${name}.mjs`),
   "packages/host-node/src/remote-shim.mjs", LLVM_PIN];
 
+const lithFiles = root => sourceFiles(root, [...SOURCE_FILES, "rust-toolchain.toml", LLVM_PIN], COMPILER_DIRS);
+
+/** The files behind the hashes of the runtime and of lith. */
+export const componentFiles = root => ({ runtime: [...archiveSourceFiles(root), LLVM_PIN], lith: lithFiles(root) });
+
 export function componentInputs(root) {
   const pin = existsSync(join(root, LLVM_PIN)) ? contentHash(root, [LLVM_PIN]) : "";
   return {
     runtime: createHash("sha256").update(archiveSources(root)).update(pin).digest("hex"),
-    lith: sourceHash(root, [...SOURCE_FILES, "rust-toolchain.toml", LLVM_PIN], COMPILER_DIRS),
+    lith: contentHash(root, lithFiles(root)),
     sdk: contentHash(root, sourceFiles(root, [...SDK_FILES], SDK_DIRS, undefined, GENERATED)),
   };
 }

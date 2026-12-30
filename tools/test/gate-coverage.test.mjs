@@ -4,12 +4,12 @@ import { checkResults, records } from '../gates/acceptance.mjs';
 import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import * as ts from '../lib/typescript.mjs';
 import { nodePlan, cargoPlan, discoverCargo, exactlyOnce, selectedTests, testDiscovery, tracked } from '../gates/test-files.mjs';
-import { suiteById } from '../gates/catalogue.mjs';
-import { analyzeImpact, needsLapisDist, nodeFileInScope } from '../gates/scope.mjs';
+import { SUITES, suiteById } from '../gates/catalogue.mjs';
+import { needsLapisBuild } from '../gates/suites/node.mjs';
 import { byHand, checkStrayTests, strayTests } from '../gates/stray-tests.mjs';
 import { detourAlarms, readChanges } from '../check-detour-diff.mjs';
 import { check } from '../gates/unsafe-boundary.mjs';
@@ -35,12 +35,12 @@ test('a nested tracked test cannot disappear from the plan or run twice', () => 
   const path = process.env.PATH;
   try {
     process.env.PATH = dir.path;
-    assert.ok(nodePlan(root, tree)["node-tests"].includes("tools/test/gate-coverage.test.mjs"));
+    assert.ok(nodePlan(root, tree)["tools/node"].includes("tools/test/gate-coverage.test.mjs"));
     // gates.mjs --files: a name that would run nothing, or that another step runs, is an error
     const pick = name => [...selectedTests(root, [join(root, name)], nodePlan(root, tree))];
     for (const name of ["tools/test/gate-coverage.test.mjs", "packages/compiler/test/driver-watch-e2e.test.mjs"]) assert.deepEqual(pick(name), [name]);
     assert.throws(() => pick("tools/test/no-such.test.mjs"), /is not a tracked Node test/);
-    assert.throws(() => pick("tools/test/inspector-session.test.mjs"), /--step inspector-e2e/);
+    assert.throws(() => pick("tools/test/inspector-session.test.mjs"), /--step compiler\/inspector/);
   } finally { process.env.PATH = path; }
   const file = 'packages/p/test/ui/nested/new.test.mjs';
   write(dir.path, file, '');
@@ -51,17 +51,11 @@ test('a nested tracked test cannot disappear from the plan or run twice', () => 
   exactlyOnce(files, { node: files });
 });
 
-test('a contract test outside packages/ follows the packages it imports', () => {
-  const host = analyzeImpact(['packages/host-node/src/lith/cli.mjs']);
-  assert.equal(nodeFileInScope('tools/test/platform-contracts.test.mjs', 'all', host), true);
-  assert.equal(nodeFileInScope('tools/test/platform-contracts.test.mjs', 'all', analyzeImpact(['packages/clipboard/src/index.ts'])), false);
-});
-
 test('editor and camera tests each require the archive-derived Lapis declarations', () => {
   for (const file of ['packages/lapis-editor/test/engine.test.mjs', 'packages/camera/test/web.test.mjs']) {
-    assert.equal(needsLapisDist(file), true, file);
+    assert.equal(needsLapisBuild(file), true, file);
   }
-  assert.equal(needsLapisDist('packages/compiler/test/driver-cli.test.mjs'), false);
+  assert.equal(needsLapisBuild('packages/compiler/test/driver-cli.test.mjs'), false);
 });
 
 test('moving a golden and editing it at its new place both block', () => {
@@ -125,7 +119,7 @@ test('the plan does not read the manifest of the checker, whose sources a fresh 
 
 test('light discovery checks scripts without Cargo and heavy discovery checks Cargo features', () => {
   using dir = mkdtempDisposableSync(join(tmpdir(), 'gate-'));
-  const tree = ['Cargo.toml', 'crates/lith-db/Cargo.toml'], nodeFiles = () => ({ 'node-tests': ['a.test.mjs'] });
+  const tree = ['Cargo.toml', 'crates/lith-db/Cargo.toml'], nodeFiles = () => ({ 'a/a': ['a.test.mjs'] });
   const crate = features => write(dir.path, tree[1], `[package]\nname = "lith-db"\nversion = "0.0.0"\nedition = "2021"\n[features]\n${features}`);
   write(dir.path, tree[0], '[workspace]\nmembers = ["crates/*"]\nresolver = "2"\n');
   write(dir.path, 'crates/lith-db/src/lib.rs', '');
@@ -142,14 +136,7 @@ test('light discovery checks scripts without Cargo and heavy discovery checks Ca
   crate('test-codecs = []\nbrand-new = []\n');
   assert.throws(() => discoverCargo(dir.path, tree), /lith-db: unknown feature combination brand-new/);
   assert.match(testDiscovery(dir.path, [...tree, "tests/probe/lost.sh"], nodeFiles, {}).why, /^tests\/probe\/lost\.sh: nothing runs this script/);
-  const gates = readFileSync(new URL('../gates.mjs', import.meta.url), 'utf8');
-  const [, script] = /run\("linux-real", "bash", \["([^"]+)"\]/.exec(gates);
-  assert.ok(!Object.values(byHand).flat().includes(script));
-  assert.match(gates, /!existsSync\(environment\)\) return \{ ok: false, notRun: true,/, 'missing linux-real prerequisites must exit 2');
-  // test-discovery is a light row of the catalogue, the light gates are those rows, and its step calls testDiscovery
-  assert.equal(suiteById('check/test-discovery').light, true);
-  assert.match(gates, /const lightGates = SUITES\.filter\(row => row\.light\)\.map\(row => gateOf\(row, LIGHT\[row\.step\]\)\);/);
-  assert.match(gates.slice(gates.indexOf('const LIGHT = {'), gates.indexOf('\n};', gates.indexOf('const LIGHT = {'))), /"test-discovery": \(\) => testDiscovery\(root\),/);
+  assert.equal(suiteById('check/test-discovery').when, 'check');
 });
 
 test('the repository boundary check resolves inherited aliases, symlink targets and package dependencies', () => {
@@ -191,7 +178,7 @@ test('unsafe-boundary blocks cfg-disabled forbid, aliased FFI, asm!, nested brac
 
 test('assignment alone, skipped contracts and unchanged frames are not evidence', () => {
   const emit = records.find(r => r.issue === 91);
-  assert.throws(() => checkResults(emit, ['ASSIGN node-tests ' + emit.test]), /Missing/);
+  assert.throws(() => checkResults(emit, ['ASSIGN ' + emit.stack + ' ' + emit.test]), /Missing/);
   const result = { file: emit.test, success: true, passed: 4, skipped: 1 };
   assert.throws(() => checkResults(emit, ['RESULT ' + JSON.stringify(result)]), /failed/);
 });
@@ -295,12 +282,12 @@ test('fuzz-mir: more than one program in a hundred outside the subset is red, ho
   assert.deepEqual(outputMismatch('a', 'a\nb', null), { line: 2, actual: undefined, expected: 'b' });
 });
 
-test('gates.mjs wires missingLake, ensureShardsIfNeeded and lapis-ir-audit --escape', () => {
-  const gates = readFileSync(new URL('../gates.mjs', import.meta.url), 'utf8');
-  assert.match(gates, /function compareTyps\(\)\s*\{\s*const skip = missingLake\("compare-typs"\);/);
-  assert.match(gates, /missingLake\("guard-admission"\)\s*\?\?\s*run\("guard-admission"/);
-  assert.match(gates, /tools\/lapis\/lapis-ir-audit\.mjs"\),\s*"--escape",\s*"--check"/);
-  assert.match(gates, /ensureShardsIfNeeded\(\)\s*\?\?\s*run\("internal-system"/);
+test('every suite has one entry, and a body that says so has the suite', async () => {
+  for (const suite of SUITES) {
+    assert.equal([suite.script, suite.body ?? suite.tests].filter(Boolean).length, 1, suite.id);
+    if (suite.body) assert.equal(typeof (await import('../../' + suite.body)).suites[suite.id], 'function', suite.id);
+    if (suite.script) assert.ok(existsSync(join(import.meta.dirname, '../..', suite.script)), suite.id);
+  }
 });
 
 test('tracked includes non-ignored untracked files under the source roots and nodePlan rejects stray .test.ts files', () => {

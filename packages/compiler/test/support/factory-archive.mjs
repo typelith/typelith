@@ -1,5 +1,5 @@
 // The factory `liblith.a` a test links against. A missing archive is a test FAILURE (never a skip): the gate builds it first
-// (the `liblith` step of `tools/gates.mjs --full`), and a test never forges a stand-in archive or object.
+// (the suite `build/runtime`), and a test never forges a stand-in archive or object.
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +24,6 @@ export function factoryArchive(env = process.env) {
   if (env === process.env) refuseStale();
   const candidates = factoryArchiveCandidates(env);
   const found = candidates.find((c) => existsSync(c));
-  if (found === undefined) throw new Error(`factory liblith.a is not built; looked at:\n  ${candidates.join('\n  ')}\nbuild it first (the liblith step of tools/gates.mjs --full) - tests never skip or forge an archive`);
+  if (found === undefined) throw new Error(`factory liblith.a is not built; looked at:\n  ${candidates.join('\n  ')}\nbuild it first (node tools/lith-native.mjs archive) - tests never skip or forge an archive`);
   return found;
 }

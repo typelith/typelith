@@ -1,4 +1,4 @@
-// `--shard i/n`: a step that one machine would run too long is split over n machines. Every item is in exactly one shard, and
+// `--shard i/n`: a suite that one machine would run too long is split over n machines. Every item is in exactly one shard, and
 // each machine finds the same split from the same committed inputs.
 
 export function parseShard(text) {
@@ -27,24 +27,28 @@ export function timeWeights(times) {
 // The workers of a hosted runner. The split counts on these, not on what this machine has, so that every machine finds the same one.
 const WORKERS = 4;
 
+/** How long test files run on such a machine, as `groups` (see shardGroups). */
+export function spanOf(groups, weight) {
+  return groups.reduce((total, { files, alone }) => {
+    const workers = Array(alone ? 1 : WORKERS).fill(0);
+    for (const file of files.toSorted(longestFirst(weight))) workers[workers.indexOf(Math.min(...workers))] += weight(file);
+    return total + Math.max(...workers);
+  }, 0);
+}
+
+const longestFirst = weight => (a, b) => weight(b) - weight(a) || (a < b ? -1 : a > b ? 1 : 0);
+
 /**
- * The test files of one shard of the step node-tests. `groups` run one after the other, each `{ files, alone }`: the files of a
+ * The test files of one shard of a suite. `groups` run one after the other, each `{ files, alone }`: the files of a
  * group run side by side, longest first, or one at a time when `alone`. A shard's sum of times says little about how long it
  * runs, so the split by weight is only the start: a file leaves the shard that is expected to run longest, or changes places
  * with one of another, as long as that makes both shorter than that shard was.
  */
 export function shardGroups(groups, weight, { index, count }) {
-  const longest = (a, b) => weight(b) - weight(a) || (a < b ? -1 : a > b ? 1 : 0);
+  const longest = longestFirst(weight);
   const groupOf = new Map(groups.flatMap((group, i) => group.files.map(file => [file, i])));
   const files = [...groupOf.keys()];
-  const time = shard => {
-    const free = groups.map(group => Array(group.alone ? 1 : WORKERS).fill(0));
-    for (const file of shard.toSorted(longest)) {
-      const workers = free[groupOf.get(file)];
-      workers[workers.indexOf(Math.min(...workers))] += weight(file);
-    }
-    return free.reduce((total, workers) => total + Math.max(...workers), 0);
-  };
+  const time = shard => spanOf(groups.map(({ alone }, i) => ({ alone, files: shard.filter(file => groupOf.get(file) === i) })), weight);
   const shards = Array.from({ length: count }, (_, i) => shardOf(files, weight, { index: i + 1, count }).sort(longest));
   const times = shards.map(time);
   const improve = () => {

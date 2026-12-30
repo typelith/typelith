@@ -5,7 +5,7 @@
 // cold compiles round 0, then each round rewrites all files and compiles incrementally with changes (the checker goes through updateSnapshot, the checker carries state of earlier rounds); the last round's
 // content differs from all earlier rounds, so the resident process writes TIR for every file again in the last round. Then a new process and session cold compile the last round's content, comparing per file
 // the raw bytes of the lithEmitTir responses and the HIR sections (encodeTreeSeg). A run with the std program closure also guards that std files leaving this round's module graph
-// are not reported to the checker as deletions (which would leave the std export index incomplete every other round and drop std modules from HIR). Runs in the node-tests of gates.mjs --full; reports "NOT RUN" without the native lith.
+// are not reported to the checker as deletions (which would leave the std export index incomplete every other round and drop std modules from HIR). Reports "NOT RUN" without the native lith.
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";

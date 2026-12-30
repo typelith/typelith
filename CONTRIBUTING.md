@@ -14,12 +14,12 @@ node tools/gates.mjs               # the light checks: seconds, nothing is compi
 node tools/lith-native.mjs build   # the compiler, into out/toolchain/<triple>/bin/lith
 ```
 
-`node tools/gates.mjs --tier mr` runs what a change has to pass: Rust and Node tests, the corpus and the formal checks. A step that
+`node tools/gates.mjs --tier mr` runs what a change has to pass: Rust and Node tests, the corpus and the formal checks. A suite that
 cannot run on your machine is reported as not run, never as passed. `--list` prints every suite with its id and what it needs
-(tools/gates/catalogue.mjs); `--step <name or id>` runs one, and `--step node-tests --files <file>…` runs single test files.
+(tools/gates/catalogue.mjs); `--step <id>` runs one, and `--files <file>…` runs single test files.
 
-On a pull request GitHub runs the light checks (`check`) and, on Linux x64, the suites that the change concerns (`ci`,
-[pr.yml](.github/workflows/pr.yml)). For a change of a crate it compares the built runtime with that of the base and leaves
+On a pull request GitHub runs the light checks (`check`) and, on Linux x64, the suites that read a changed file (`ci`,
+[pr.yml](.github/workflows/pr.yml)), as many jobs as the work fills. For a change of a crate it compares the built runtime with that of the base and leaves
 out the tests that no difference can reach (`tools/ci/verdict.mjs`); the summary of the run names them, and the daily run
 leaves out nothing.
 

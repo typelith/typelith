@@ -31,8 +31,6 @@
     "spine": "node --import ./packages/host-node/src/ts-loader.mjs tools/ir-spine.mjs",
     "gate:mr": "node tools/gates.mjs --tier mr --changed origin/main",
     "gate:mr:full": "node tools/gates.mjs --tier mr",
-    "gate:core": "node tools/gates.mjs --tier mr --lane core --changed origin/main",
-    "gate:lapis": "node tools/gates.mjs --tier mr --lane lapis --changed origin/main",
     "gate:daily": "node tools/gates.mjs --tier daily",
     "gate:release": "node tools/gates.mjs --tier release"
   },

@@ -1,7 +1,7 @@
 [
   {
     "issue": 91,
-    "stack": "node-tests",
+    "stack": "tools/node",
     "tier": "emit",
     "entry": "packages/app/src/index.ts",
     "producer": "packages/compiler/src/fe/checker/emit.ts",
@@ -13,7 +13,7 @@
   },
   {
     "issue": 2,
-    "stack": "node-tests",
+    "stack": "compiler/fe",
     "tier": "dev + release",
     "entry": "tests/trace/own/dispatch/unrelated.ts",
     "producer": "packages/compiler/src/fe/passes/t5/t5-members.ts",
@@ -25,7 +25,7 @@
   },
   {
     "issue": 3,
-    "stack": "node-tests",
+    "stack": "compiler/fe",
     "tier": "dev + release",
     "entry": "tests/trace/own/dispatch/writes.ts",
     "producer": "packages/compiler/src/fe/passes/t5/t5-calls.ts",
@@ -37,7 +37,7 @@
   },
   {
     "issue": 5,
-    "stack": "node-tests",
+    "stack": "compiler/e2e",
     "tier": "dev + release",
     "entry": "packages/compiler/src/fe/passes/t2/serde/serde-options.ts",
     "producer": "packages/compiler/src/fe/passes/t2/serde/serde-free-vars.ts",
@@ -49,7 +49,7 @@
   },
   {
     "issue": 9,
-    "stack": "node-tests",
+    "stack": "compiler/fe",
     "tier": "dev + release",
     "entry": "tests/trace/own/dispatch/brand.ts",
     "producer": "packages/compiler/src/fe/checker/tir/classes.ts",
@@ -61,7 +61,7 @@
   },
   {
     "issue": 10,
-    "stack": "node-tests",
+    "stack": "compiler/fe",
     "tier": "dev + release",
     "entry": "tests/trace/own/dispatch/head.ts",
     "producer": "packages/compiler/src/fe/passes/t4/t4-patterns.ts",
@@ -73,7 +73,7 @@
   },
   {
     "issue": 67,
-    "stack": "node-tests",
+    "stack": "lapis/node",
     "tier": "native headless dev + release",
     "entry": "packages/lapis-compiler/src/lith-macro.ts",
     "producer": "packages/compiler/src/hir/macro/macro-api.ts",
@@ -85,7 +85,7 @@
   },
   {
     "issue": 35,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "Clang 23 cross IR and object emission, paired with lith-core winrt tests",
     "entry": "crates/lith-core/tests/fixtures/winrt/aggregate-abi.tsv",
     "producer": "packages/compiler/src/emit/runtime/m5-ffi.ts",
@@ -97,7 +97,7 @@
   },
   {
     "issue": 59,
-    "stack": "node-tests",
+    "stack": "compiler/driver",
     "tier": "COFF x64 and ARM64 cross assembly",
     "entry": "crates/lith-macros/src/lib.rs",
     "producer": "crates/lith-abi/manifest_asm.rs",
@@ -109,7 +109,7 @@
   },
   {
     "issue": 60,
-    "stack": "node-tests",
+    "stack": "compiler/driver",
     "tier": "optimized Rust cfg expansion for device and simulator",
     "entry": "packages/compiler/src/driver/toolchain/toolchain.ts",
     "producer": "crates/lith-runtime/src/lib.rs",
@@ -121,7 +121,7 @@
   },
   {
     "issue": 1,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "dev and release checker diagnostic",
     "entry": "packages/compiler/src/fe/checker/subset/calls.ts",
     "producer": "packages/compiler/src/fe/checker/subset/flow.ts",
@@ -133,7 +133,7 @@
   },
   {
     "issue": 4,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "frontend cache and bundle",
     "entry": "packages/compiler/src/fe/session.ts",
     "producer": "packages/compiler/src/fe/session-graph.ts",
@@ -145,7 +145,7 @@
   },
   {
     "issue": 6,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "native dev and release",
     "entry": "packages/compiler/src/fe/structure.ts",
     "producer": "packages/compiler/src/fe/passes/t2/serde/t2-serde.ts",
@@ -157,7 +157,7 @@
   },
   {
     "issue": 7,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "dev MIR and dispatch trace",
     "entry": "tests/trace/own/dispatch/relational-constraints.ts",
     "producer": "packages/compiler/src/fe/structure.ts",
@@ -169,7 +169,7 @@
   },
   {
     "issue": 11,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "native dev and release",
     "entry": "packages/std/src/lith/ffi.ts",
     "producer": "packages/compiler/src/fe/checker/tir/types.ts",
@@ -181,7 +181,7 @@
   },
   {
     "issue": 12,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "native dev and release with in-process binding",
     "entry": "packages/compiler/src/fe/structure.ts",
     "producer": "packages/compiler/src/fe/passes/t2/t2-ffi.ts",
@@ -193,7 +193,7 @@
   },
   {
     "issue": 13,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "frontend dependency snapshot",
     "entry": "packages/compiler/src/fe/session.ts",
     "producer": "packages/compiler/src/fe/spec/resources.ts",
@@ -205,7 +205,7 @@
   },
   {
     "issue": 24,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "MIR object layout",
     "entry": "packages/compiler/src/fe/structure.ts",
     "producer": "packages/compiler/src/mir/ir/object-layout.ts",
@@ -217,7 +217,7 @@
   },
   {
     "issue": 79,
-    "stack": "node-tests",
+    "stack": "compiler/fe",
     "tier": "native Lapis frontend and warm replay",
     "entry": "packages/lapis-compiler/src/lith-macro.ts",
     "producer": "packages/compiler/src/fe/macro-worker.ts",
@@ -229,7 +229,7 @@
   },
   {
     "issue": 19,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "MIR and inspect image",
     "entry": "packages/compiler/src/driver/pipeline.ts",
     "producer": "packages/compiler/src/mir/legalization/m4-legalize-rep.ts",
@@ -241,7 +241,7 @@
   },
   {
     "issue": 20,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "MIR and inspect image",
     "entry": "packages/compiler/src/driver/pipeline.ts",
     "producer": "formal/LithFormal/EngineMirCert/MirCertChecker.lean",
@@ -253,7 +253,7 @@
   },
   {
     "issue": 21,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "MIR and inspect image",
     "entry": "packages/compiler/src/driver/pipeline.ts",
     "producer": "packages/compiler/src/mir/lowering/m1-lower-ctl.ts",
@@ -265,7 +265,7 @@
   },
   {
     "issue": 22,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "MIR and inspect image",
     "entry": "packages/compiler/src/driver/pipeline.ts",
     "producer": "packages/compiler/src/mir/lowering/m1-lower-hir.ts",
@@ -277,7 +277,7 @@
   },
   {
     "issue": 25,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "optimized DWARF",
     "entry": "packages/compiler/src/driver/pipeline.ts",
     "producer": "packages/compiler/src/mir/optimization/m3-inline.ts",
@@ -289,7 +289,7 @@
   },
   {
     "issue": 26,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "MIR and inspect image",
     "entry": "packages/compiler/src/driver/pipeline.ts",
     "producer": "packages/compiler/src/mir/legalization/m4-legalize-rep.ts",
@@ -301,7 +301,7 @@
   },
   {
     "issue": 31,
-    "stack": "node-tests",
+    "stack": "compiler/backend",
     "tier": "MIR and inspect image",
     "entry": "packages/compiler/src/driver/pipeline.ts",
     "producer": "crates/lith-runtime/src/inspect_heap.rs",
@@ -313,7 +313,7 @@
   },
   {
     "issue": 44,
-    "stack": "node-tests",
+    "stack": "tools/node",
     "tier": "headless",
     "entry": "tools/build/release-oci.mjs",
     "producer": "tools/build/release-oci.mjs",
@@ -325,7 +325,7 @@
   },
   {
     "issue": 46,
-    "stack": "node-tests",
+    "stack": "tools/node",
     "tier": "headless",
     "entry": "tools/build/release-oci.mjs",
     "producer": "tools/build/release-oci.mjs",
@@ -337,7 +337,7 @@
   },
   {
     "issue": 47,
-    "stack": "node-tests",
+    "stack": "compiler/e2e",
     "tier": "headless",
     "entry": "packages/compiler/src/driver/cli.ts",
     "producer": "packages/compiler/src/driver/project/build-plan.ts",
@@ -349,7 +349,7 @@
   },
   {
     "issue": 49,
-    "stack": "node-watch",
+    "stack": "compiler/driver",
     "tier": "headless",
     "entry": "packages/compiler/src/driver/cli.ts",
     "producer": "packages/compiler/src/driver/project/build-plan.ts",
@@ -361,7 +361,7 @@
   },
   {
     "issue": 50,
-    "stack": "node-tests",
+    "stack": "compiler/e2e",
     "tier": "headless",
     "entry": "tests/trace/own/lith-ffi-addon.ts",
     "producer": "packages/host-node/src/lith/ffi.mjs",
@@ -373,7 +373,7 @@
   },
   {
     "issue": 51,
-    "stack": "node-tests",
+    "stack": "tools/node",
     "tier": "headless",
     "entry": "tools/test/inspect-init.test.mjs",
     "producer": "tools/inspector/inspect-launch.mjs",
@@ -385,7 +385,7 @@
   },
   {
     "issue": 54,
-    "stack": "node-tests",
+    "stack": "tools/node",
     "tier": "headless",
     "entry": "tools/darwin/frame-pacing.mjs",
     "producer": "tools/darwin/frame-pacing.mjs",
@@ -397,7 +397,7 @@
   },
   {
     "issue": 55,
-    "stack": "node-tests",
+    "stack": "compiler/driver",
     "tier": "headless",
     "entry": "tools/inspector/inspect-zero.sh",
     "producer": "tools/build/liblith-cas.mjs",
@@ -409,7 +409,7 @@
   },
   {
     "issue": 57,
-    "stack": "node-tests",
+    "stack": "compiler/driver",
     "tier": "headless",
     "entry": "packages/compiler/src/driver/cli.ts",
     "producer": "tools/darwin/shards.mjs",
@@ -421,7 +421,7 @@
   },
   {
     "issue": 58,
-    "stack": "node-watch",
+    "stack": "compiler/driver",
     "tier": "headless",
     "entry": "packages/compiler/src/driver/cli.ts",
     "producer": "packages/compiler/src/driver/watch/watch.ts",

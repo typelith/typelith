@@ -66,12 +66,12 @@ test("a NOT-RUN ratchet never waits behind a lease that does not end", { skip, t
   assert.doesNotMatch(r.stderr, /\[joblock\]/);
 });
 
-// gates.mjs runs the ratchet step without a lease of its own (bench takes the quiet window itself), so `gates --ratchet-only`
+// gates.mjs runs the ratchet step without a lease of its own (bench takes the quiet window itself), so `gates --step compiler/instructions`
 // on a box without perf is NOT-RUN at once instead of first waiting at the head of the FIFO for the box to drain.
 const GATES = fileURLToPath(new URL("../gates.mjs", import.meta.url));
 
 function gatesRatchetWithoutPerf(home, timeout) {
-  return spawnSync(process.execPath, [GATES, "--ratchet-only", home], { encoding: "utf8", env: privateEnv(home), timeout });
+  return spawnSync(process.execPath, [GATES, "--step", "compiler/instructions"], { encoding: "utf8", env: privateEnv(home), timeout });
 }
 
 function holdLease(t, home) {
@@ -89,25 +89,25 @@ function holdLease(t, home) {
   })();
 }
 
-test("gates --ratchet-only without perf reports NOT-RUN (never PASS) and leaves the admission state untouched", (t) => {
+test("gates --step compiler/instructions without perf reports NOT-RUN (never PASS) and leaves the admission state untouched", (t) => {
   const home = mkdtempSync(join(tmpdir(), "gates-ratchet-home-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const r = gatesRatchetWithoutPerf(home, 60000);
   assert.equal(r.status, 2, r.stderr);
   assert.match(r.stderr, /bench --ratchet NOT-RUN/);
-  assert.match(r.stdout, /NOT RUN\s+instruction-ratchet/);
-  assert.doesNotMatch(r.stdout, /PASS\s+instruction-ratchet/);
+  assert.match(r.stdout, /NOT RUN\s+compiler\/instructions/);
+  assert.doesNotMatch(r.stdout, /PASS\s+compiler\/instructions/);
   assert.equal(existsSync(join(home, ".cache/lith")), false, "gates queued the NOT-RUN ratchet step");
 });
 
-test("gates --ratchet-only without perf never waits behind a lease that does not end", { skip, timeout: 60000 }, async (t) => {
+test("gates --step compiler/instructions without perf never waits behind a lease that does not end", { skip, timeout: 60000 }, async (t) => {
   const home = mkdtempSync(join(tmpdir(), "gates-ratchet-queue-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   await holdLease(t, home);
   const r = gatesRatchetWithoutPerf(home, 20000);
   assert.equal(r.signal, null, `gates queued the ratchet step behind the holder:\n${r.stderr}`);
   assert.equal(r.status, 2, r.stderr);
-  assert.match(r.stdout, /NOT RUN\s+instruction-ratchet/);
+  assert.match(r.stdout, /NOT RUN\s+compiler\/instructions/);
   assert.doesNotMatch(r.stderr, /\[joblock\]/);
 });
 

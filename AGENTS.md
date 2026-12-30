@@ -54,8 +54,9 @@ Describe a change in an issue before you write it if it adds a compiler pass, an
 ## Checks
 
 - `node tools/gates.mjs` takes seconds and compiles nothing. Run it before every commit; it contains the type check.
-- `node tools/gates.mjs --tier mr` is what a change has to pass before it is merged. `--changed <base>` leaves out what the change cannot affect; `--explain` shows the plan. `--tier daily` and `--tier release` add the release corpus, the bootstrap, fuzzing and soak tests.
-- Run single Node tests with `node tools/gates.mjs --step node-tests --files <file>…`, not with `node --test`. The step limits the load of the machine, runs time-dependent files alone and names the kind of each failure.
+- `node tools/gates.mjs --tier mr` is what a change has to pass before it is merged. `--changed <base>` runs only the suites that read a changed file; `--explain` shows which and why. `--tier daily` and `--tier release` add the release corpus, the bootstrap, fuzzing and soak tests.
+- Run single Node tests with `node tools/gates.mjs --files <file>…`, not with `node --test`. The gates limit the load of the machine, run time-dependent files alone and name the kind of each failure.
+- What a suite reads follows from imports and from the paths in its sources ([how](docs/architecture/testing.md#what-a-change-runs)). Write a path of the repository so that it can be followed: from `import.meta.dirname`, in one piece. The check `inputs` fails for a file that no suite reads and for a path that only its start is known of.
 - `node tools/check-detour-diff.mjs <base> <head>` finds changes that need a maintainer's eye: names removed from the lists of passing programs, changed expectations, changes of the checks themselves. A maintainer releases a path with `--approve <path>`; nothing in a commit can.
 - The formal checks need Lean (see [formal/README.md](formal/README.md)). Without it they are reported as not run, and the tier does not pass.
 

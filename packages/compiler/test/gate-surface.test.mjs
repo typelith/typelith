@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { stripComments } from '../../../tools/gates/surface.mjs';
+import { stripTsComments as stripComments } from '../../../tools/gates/lex-strip.mjs';
 
 test('block delimiters in separate strings cannot hide intervening code', () => {
   const code = 'const a="/*"; const b=1; const c="*/";';

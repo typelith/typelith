@@ -9,12 +9,28 @@ What is checked and how to run it.
 ```sh
 node tools/gates.mjs                                  # light checks: seconds, nothing is compiled
 node tools/gates.mjs --tier mr                        # what a change has to pass before merge
-node tools/gates.mjs --tier mr --changed origin/main  # only what the change can affect
-node tools/gates.mjs --step node-tests --files <file>…
-node tools/gates.mjs --explain                        # show the plan
+node tools/gates.mjs --tier mr --changed origin/main  # only the suites that read a changed file
+node tools/gates.mjs --step <suite>                   # one suite; --list prints them
+node tools/gates.mjs --files <file>…                  # single Node test files
+node tools/gates.mjs --tier mr --explain              # what would run, and why
 ```
 
-`--tier daily` adds the release corpus, the bootstrap, fuzzing and soak tests; `--tier release` adds more of the same. A step whose prerequisite is missing is reported as not run, which is not a pass. Run single tests through the gate, not with `node --test`, which does not report skips or missing results. A `lith` that is not that of the checkout is built before the first test file, with all the cores of the step.
+`--tier daily` adds the release corpus, the bootstrap, fuzzing and soak tests; `--tier release` adds more of the same. A suite whose prerequisite is missing is reported as not run, which is not a pass. Run single tests through the gate, not with `node --test`, which does not report skips or missing results. A `lith` that is not that of the checkout is built before the first test file, with all the cores of the suite.
+
+## What a change runs
+
+A suite is a row of `tools/gates/catalogue.mjs`: what it proves, how it starts, what it needs of a machine, and the lightest tier that has it. With `--changed` it runs when a changed file is in what it reads. That is computed (`tools/gates/inputs.mjs`), not listed by hand: a test reads what it imports, what programs it compiles import, the files its sources name, and, when it starts `lith`, the compiler and the runtime. Imports of types alone do not count, because the suites that run code never see them; the type check runs for every change. Each test file is chosen for itself. The `reads` of a row name what no source says.
+
+Two rules keep this honest, both in the check `inputs`: every tracked file is read by a suite or stands in the short list of files that nobody reads, and a path of which only a wide start is known has to say what it means. A change of how suites are started runs one suite of each kind. A change of what every import is resolved with, such as a setting of the lock file, runs everything, and the summary says so in its first line.
+
+```sh
+node tools/gates/scope.mjs --explain <path>   # the suites that read a file, and the way there
+node tools/gates/trace.mjs [<suite>…]         # Linux: compares what the suites open with what the graph says
+```
+
+The daily run leaves out nothing. Its report names the pull requests that left a red suite out.
+
+How many jobs a run has follows from the work: `tools/ci/pack.mjs` packs the suites by the seconds in `tools/gates/test-times.json`. When a summary says that jobs took much longer or shorter than planned, `node tools/ci/times.mjs <run id>` writes the file again from a daily run.
 
 `node tools/check-detour-diff.mjs <base> <head>` lists changes that a maintainer has to look at, such as a test removed from a pass list, a changed expected output or a change to the checks themselves.
 
@@ -41,7 +57,7 @@ Never edit an existing expectation to make a run pass. A removal from the pass l
 
 `tests/ext` pins third-party suites that are run by hand. When one finds a defect, add a minimal program to `tests/trace`.
 
-Performance is guarded by instruction counts (`node tools/gates.mjs --ratchet-only`); `node tools/bench.mjs` measures.
+Performance is guarded by instruction counts (`node tools/gates.mjs --step compiler/instructions`); `node tools/bench.mjs` measures.
 
 ## Formal verification
 
