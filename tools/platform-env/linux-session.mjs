@@ -50,6 +50,12 @@ export function sessionSkip(services = ["notifications", "portal"]) {
   return missing.length > 0 ? `NOT RUN: no ${missing.join(", ")} (source ~/toolchains/linux-desktop/linux-desktop-env.sh)` : false;
 }
 
+// The portals' own data where the gcroots hold them, else the system's: without its schemas the gtk backend ends at once.
+function dataDirs() {
+  const own = [gcroot("xdg-desktop-portal-gtk/share"), gcroot("xdg-desktop-portal/share")].filter((d) => existsSync(d));
+  return own.length > 0 ? own.join(":") : "/usr/local/share:/usr/share";
+}
+
 async function until(what, ok, ms = 20000) {
   const end = Date.now() + ms;
   while (!(await ok())) {
@@ -83,7 +89,7 @@ export async function startSession(services = ["notifications", "portal"], scree
   const env = isolatedEnv({
     DBUS_SESSION_BUS_ADDRESS: address, XDG_RUNTIME_DIR: run, HOME: join(dir, "home"),
     XDG_CONFIG_HOME: join(dir, "cfg"), XDG_DATA_HOME: join(dir, "data"), XDG_STATE_HOME: join(dir, "state"),
-    XDG_DATA_DIRS: [gcroot("xdg-desktop-portal-gtk/share"), gcroot("xdg-desktop-portal/share")].join(":"), XDG_CURRENT_DESKTOP: "gnome",
+    XDG_DATA_DIRS: dataDirs(), XDG_CURRENT_DESKTOP: "gnome",
   });
   const children = [];
   const start = (cmd, args, stdio = ["ignore", "ignore", "ignore"]) => {
