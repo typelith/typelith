@@ -21,9 +21,7 @@ cannot run on your machine is reported as not run, never as passed. `--list` pri
 On a pull request GitHub runs the light checks (`check`) and, on Linux x64, the suites that the change concerns (`ci`,
 [pr.yml](.github/workflows/pr.yml)). For a change of a crate it compares the built runtime with that of the base and leaves
 out the tests that no difference can reach (`tools/ci/verdict.mjs`); the summary of the run names them, and the daily run
-leaves out nothing. The shards that compile the most (`warm` in the catalogue) start from the compile
-cache that `main` kept for the same compiler and standard library. The daily run compiles one of them again with
-`LITH_CACHE_VERIFY=1`.
+leaves out nothing.
 
 ## Single packages
 

@@ -22,7 +22,6 @@ jobs:
       previous: ${{ steps.plan.outputs.previous }}
       version: ${{ steps.plan.outputs.version }}
       fits: ${{ steps.plan.outputs.fits }}
-      warm: ${{ steps.plan.outputs.warm }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -311,45 +310,3 @@ jobs:
           name: ${{ steps.list.outputs.name }}
           path: ${{ runner.temp }}/list.json
           retention-days: 90
-
-  # The compile cache of the slowest shards, made with the toolchain that the next pull requests start from, built as they build it.
-  # They only read it, and lith checks every entry of it by its own key
-  warm:
-    needs: [prepare, publish]
-    if: github.ref == 'refs/heads/main' && !cancelled() && needs.prepare.result == 'success' && (needs.publish.result == 'success' || needs.prepare.outputs.build == 'false')
-    name: warm ${{ matrix.name }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.prepare.outputs.warm) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/toolchain
-        with:
-          previous: ${{ needs.prepare.outputs.fits }}
-          runtime: false
-          lith: false
-      - id: cache
-        uses: ./.github/actions/compile-cache
-        with:
-          step: ${{ matrix.ids }}
-          shard: ${{ matrix.shard }}
-          lookup-only: true
-      - if: steps.cache.outputs.hit != 'true'
-        run: cargo fetch --locked
-      - if: steps.cache.outputs.hit != 'true'
-        env:
-          ID: ${{ matrix.ids }}
-          SHARD: ${{ matrix.shard }}
-        run: node tools/gates.mjs --tier mr --step "$ID" --shard "$SHARD"
-      # what a red run compiled serves as well as what a green one did
-      - if: ${{ !cancelled() && steps.cache.outputs.hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/compile
-          key: ${{ steps.cache.outputs.key }}
