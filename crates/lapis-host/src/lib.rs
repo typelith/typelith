@@ -66,21 +66,14 @@ mod windows_touchpad;
 #[cfg(target_vendor = "apple")]
 pub mod text_font;
 
-#[cfg(feature = "launcher")]
-pub type Entry = extern "C" fn(i32, *const *const u8) -> i32;
-
-#[cfg(feature = "launcher")]
+/// The `main` of an iOS program: UIKit takes the main thread (native/ios.m). On other systems the runtime owns the symbol.
+#[cfg(all(feature = "launcher", target_os = "ios"))]
 #[no_mangle]
-pub unsafe extern "C" fn lith_host_main(argc: i32, argv: *const *const u8, entry: Entry) -> i32 {
-    #[cfg(target_vendor = "apple")]
-    unsafe {
-        extern "C" {
-            fn lith_darwin_main(argc: i32, argv: *const *const u8, entry: Entry) -> i32;
-        }
-        lith_darwin_main(argc, argv, entry)
+pub unsafe extern "C" fn lith_host_main(argc: i32, argv: *const *const u8, entry: extern "C" fn(i32, *const *const u8) -> i32) -> i32 {
+    extern "C" {
+        fn lith_darwin_main(argc: i32, argv: *const *const u8, entry: extern "C" fn(i32, *const *const u8) -> i32) -> i32;
     }
-    #[cfg(not(target_vendor = "apple"))]
-    entry(argc, argv)
+    lith_darwin_main(argc, argv, entry)
 }
 
 #[cfg(target_os = "macos")]

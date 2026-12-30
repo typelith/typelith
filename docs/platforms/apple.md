@@ -19,7 +19,7 @@ It contains no symbols that reach protected resources (camera, location, contact
 
 ### Threads and launch
 
-The process main thread belongs to the platform. A standalone program starts in `lith_darwin_main`, which creates a second thread (8 MiB stack) for the program and runs the AppKit or UIKit loop on the main thread. The isolate is created on the program thread and never migrates. Work for the main thread is queued, not called directly. The consumer detaches one request before running it, so AppKit may re-enter or run a nested loop.
+The process main thread belongs to the platform. A standalone program creates a second thread (8 MiB stack) for itself and runs a loop on the main thread. On macOS the runtime does this for every program (`lith_main_thread`, `crates/lith-core/main_thread.m`): it runs the run loop, which serves the main queue and the main actor, and a program with windows registers its AppKit loop with it (`lith_main_host`), so a program without windows links neither AppKit nor the UI archives. On iOS `lith_darwin_main` of the UI host does it and runs the UIKit loop. The isolate is created on the program thread and never migrates. Work for the main thread is queued, not called directly. The consumer detaches one request before running it, so AppKit may re-enter or run a nested loop.
 
 On macOS, Quit is routed through the same session shutdown as the close button. If the program sets no menu bar, the host installs a default menu.
 

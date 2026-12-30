@@ -17,9 +17,9 @@ lapis = { path = "../../lapis", features = ["runtime"] }
 lapis-camera = { path = "../../lapis-camera" }
 
 
-# Only Darwin has a distinct GUI main. Elsewhere the runtime already owns
-# the same caller-thread entry, including in console-only shard selections.
-[target.'cfg(target_vendor = "apple")'.dependencies]
+# Only an iOS program always has a UI host, which then owns its main. Everywhere else the runtime owns it, and on macOS the
+# host registers with it (lith-core/include/lith_main.h).
+[target.'cfg(target_os = "ios")'.dependencies]
 lith = { path = "../../lith", features = ["host-launcher"] }
 lapis-host = { path = "../../lapis-host", features = ["launcher"] }
 

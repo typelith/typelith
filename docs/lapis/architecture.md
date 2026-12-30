@@ -62,7 +62,7 @@ The same transform serves the native build (macro entry) and Vite (plugin). A pr
 | UI worker (T1) | The program: signals, components, `tree::Ui`, `producer::Producer`, layout | Application state |
 | Compositor (T0) | Animation, scrolling, momentum, drawing | A retained group tree |
 
-On macOS and iOS, `lith_darwin_main` keeps the main thread for the platform and runs the program on a second thread. On Android the program runs on the `lith-ui` thread. On Linux and Windows the program runs on the process main thread, and each window runs on its own thread (`lith-wayland`, `lith-x11`, `lith-win32`).
+On macOS and iOS the main thread belongs to the platform and the program runs on a second thread: the runtime does that on macOS (`crates/lith-core/main_thread.m`, which the UI host registers its AppKit loop with), `lith_darwin_main` on iOS. On Android the program runs on the `lith-ui` thread. On Linux and Windows the program runs on the process main thread, and each window runs on its own thread (`lith-wayland`, `lith-x11`, `lith-win32`).
 
 Ownership rules:
 
