@@ -98,6 +98,7 @@
 {"name":"own/dictionary-calls","src":"b2ce1727ed4e1df1","exit":0}
 {"name":"own/dictionary-sinks","src":"a8b5ce5ec84d1464","exit":0}
 {"name":"own/field-defined-again","src":"0f198b6b1fdb063c","exit":0}
+{"name":"own/generic-nullish-operand","src":"47fc5c9ccb48fbe3","exit":0,"deviation":true}
 {"name":"own/generic-one-nullish-excluded","src":"c7b97a2978b8e37e","exit":0}
 {"name":"own/literal-of-stale-read","src":"0f21a2d9168eb215","exit":0}
 {"name":"own/local-class-outer-type-parameter","src":"d225bb9ec833e654","exit":0}

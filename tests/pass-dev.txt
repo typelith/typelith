@@ -514,6 +514,7 @@ own/generic-inherit
 own/generic-list
 own/generic-map-utils
 own/generic-narrowing-intersections
+own/generic-nullish-operand
 own/generic-numbers
 own/generic-object-intersections
 own/generic-one-nullish-excluded
