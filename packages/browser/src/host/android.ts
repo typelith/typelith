@@ -1,4 +1,4 @@
-// Android: @lapisui/browser over the real JNI bridge (@typelith/android). The bindings (../gen/android.gen.ts) are
+// Android: @lapisui/browser over the real JNI bridge (@typelith/bindgen-android). The bindings (../gen/android.gen.ts) are
 // `lith bindgen android` of bindgen/android/gen.sh (android.jar API 29 + LapisIntents + LapisHost, no AndroidX).
 //   openInApp        http(s) only. Custom Tabs provider when present, else system browser when fallback: "external".
 //   openAuthSession  Custom Tabs (if present) or system browser + custom-scheme redirect via LapisIntents (the packager declares only the

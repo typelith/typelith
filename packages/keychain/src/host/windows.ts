@@ -7,7 +7,7 @@
 // every `accessibility` (never roaming to other machines); `interaction` has no meaning here (no prompt is ever shown).
 import type * as Contract from "../contract.ts";
 import { PlatformError, ownBytes, type Bytes } from "@lapisui/capability-types";
-import { NativeBlock, executableName, fromWide, lastError, readPointer, readU32, readWide, wide, writePointer, writeU32 } from "@typelith/windows/win32";
+import { NativeBlock, executableName, fromWide, lastError, readPointer, readU32, readWide, wide, writePointer, writeU32 } from "@typelith/bindgen-windows/win32";
 import { toBuffer } from "lith:ffi";
 import {
   CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CredDeleteW, CredFree, CredReadW, CredWriteW,

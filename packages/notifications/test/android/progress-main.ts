@@ -2,7 +2,7 @@
 // logged and then left on the screen while the test reads it from NotificationManagerService.
 import { cancel, show } from "@lapisui/notifications";
 import { icon } from "../icon-source.js";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function step(name: string): Promise<void> {
   logLine(name);

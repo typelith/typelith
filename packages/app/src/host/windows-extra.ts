@@ -9,7 +9,7 @@ import { argv } from "lith:process";
 import { existsSync, unlinkSync, writeFileSync } from "lith:fs";
 import { resolve } from "lith:path";
 import { Worker } from "lith:worker";
-import { NativeBlock, executableName, fromWide, lastError, readPointer, readU32, wide, writePointer, writeU32 } from "@typelith/windows/win32";
+import { NativeBlock, executableName, fromWide, lastError, readPointer, readU32, wide, writePointer, writeU32 } from "@typelith/bindgen-windows/win32";
 import {
   ACTCTXW, ActivateActCtx, AllowSetForegroundWindow, CloseHandle, CoInitializeEx, CoUninitialize, CreateActCtxW,
   CreateFileW, CreateMutexW, DeactivateActCtx, FlushFileBuffers, GetCurrentProcessId, GetLocaleInfoEx, GetNamedPipeServerProcessId,

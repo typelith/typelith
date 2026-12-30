@@ -1,13 +1,13 @@
 // Linux: the Secret Service (org.freedesktop.secrets) on the session bus: gnome-keyring, KWallet's ksecretd, KeePassXC.
 // The proxies come from ../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/org.freedesktop.secrets.xml) and run through
-// @typelith/dbus; a secret travels over a `dh-ietf1024-sha256-aes128-cbc-pkcs7` session (the key stays in Rust, lith-core's
+// @typelith/bindgen-dbus; a secret travels over a `dh-ietf1024-sha256-aes128-cbc-pkcs7` session (the key stays in Rust, lith-core's
 // platform::secret_service), `plain` only when the service refuses DH. Items live in the default collection (the `default`
 // alias), identified by the attributes service + account, with the schema attribute libsecret tools list them under. The default
 // service is the program's own (sandbox id, else program name); items an earlier version stored under "default" are not read.
 import type * as Contract from "../contract.ts";
 import { ownBytes, PlatformError, type Bytes, type PlatformErrorCode } from "@lapisui/capability-types";
-import { DBusTransport, SECRET_PLAIN, dbusErrorName, dbusServiceAbsent, platformCode, type SecretSession } from "@typelith/dbus";
-import { programName, sandboxId } from "@typelith/dbus/service";
+import { DBusTransport, SECRET_PLAIN, dbusErrorName, dbusServiceAbsent, platformCode, type SecretSession } from "@typelith/bindgen-dbus";
+import { programName, sandboxId } from "@typelith/bindgen-dbus/service";
 import { DBUS_MEMBERS } from "../gen/linux.dbus.gen.js";
 import { Collection, Item, Prompt, Service, installTransport, type DBusValue } from "../gen/linux.gen.js";
 

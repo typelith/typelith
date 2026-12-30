@@ -144,7 +144,7 @@ test("network/linux maps D-Bus errors via busError()", async () => {
   const { registerHooks } = await import("node:module");
   const { DBusRemoteError } = await import("@typelith/bindgen-runtime/transport");
   globalThis.__lithTestNmErr = new DBusRemoteError("org.freedesktop.DBus.Error.ServiceUnknown", "no NetworkManager");
-  const errorsUrl = new URL("../../dbus/src/errors.ts", import.meta.url).href;
+  const errorsUrl = new URL("../../bindgen-dbus/src/errors.ts", import.meta.url).href;
   const dbusStub = "data:text/javascript," + encodeURIComponent(`
     export { SYSTEM, busError } from ${JSON.stringify(errorsUrl)};
   `);

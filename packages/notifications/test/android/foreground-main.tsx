@@ -2,7 +2,7 @@
 import { Worker } from "lith:worker";
 import { View, render } from "@lapisui/core";
 import { startForeground, type ForegroundOptions, type ForegroundService } from "@lapisui/notifications/foreground";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const pause = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 const options = (type: ForegroundOptions["type"]): ForegroundOptions =>

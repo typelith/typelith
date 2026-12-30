@@ -2,7 +2,7 @@
 // time zone / time format of the device while the program runs (it logs "watching", then every watchLocale() snapshot).
 import { info, dirs, openUrl, openSettings, setBadge, autostartStatus } from "@lapisui/app";
 import { locale, watchLocale } from "@lapisui/app/locale";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function code(f: () => Promise<unknown>): Promise<unknown> {
   try { return await f(); } catch (e) { return (e as { code?: string }).code ?? String(e); }

@@ -1,10 +1,10 @@
 import { testBusRestart } from "../../lapis-capability-types/test/support/bus-restart.mjs";
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
-const wire = new URL("../../dbus/src/wire.ts", import.meta.url).href;
+const wire = new URL("../../bindgen-dbus/src/wire.ts", import.meta.url).href;
 async function start(bus) {
   const { createTray } = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-    "@typelith/dbus": `
+    "@typelith/bindgen-dbus": `
       export { Out } from ${JSON.stringify(wire)};
       export class DBusError extends Error {}
       export class DBusTransport {

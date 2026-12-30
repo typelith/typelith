@@ -3,7 +3,7 @@
 import { Worker } from "lith:worker";
 import { openAuthSession, type AuthSessionResult } from "@lapisui/browser";
 import { deepLinks } from "../../../app/src/host/android.js";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const signIn = (state: string): Promise<string> =>
   openAuthSession({ state, redirect: { kind: "fixed", uri: "lithauth://callback" }, authorizationUrl: () => "https://example.com/" + state })

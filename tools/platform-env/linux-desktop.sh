@@ -20,7 +20,7 @@ PKGS=(
   xvfb                  # X server for tests/lapis-probe/linux-window/xvfb-e2e.mjs and lapis-host --test linux_x11 / linux_xim
   weston                # headless Wayland compositor (weston --backend=headless) for the Wayland path
   cage                  # kiosk compositor (alternative Wayland host; wlroots headless backend)
-  dbus                  # dbus-daemon (private session buses: lith-dbus, packages/dbus e2e, atspi_daemon)
+  dbus                  # dbus-daemon (private session buses: lith-dbus, packages/bindgen-dbus e2e, atspi_daemon)
   at-spi2-core          # real at-spi-bus-launcher / at-spi2-registryd
   xdg-desktop-portal    # real org.freedesktop.portal.Desktop front end
   xdg-desktop-portal-gtk

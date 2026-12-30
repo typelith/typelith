@@ -1,7 +1,7 @@
 // The e2e program of test/android.test.mjs for @lapisui/clipboard: a fixed script of operations, each reported through android.util.Log
 // (tag LithE2E) as "step <n> <json>" and followed by a pause so the test can query the platform before the next step.
 import { clear, has, readHtml, readText, readImagePng, write, writeText } from "@lapisui/clipboard";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const pause = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 async function kinds(): Promise<string> {

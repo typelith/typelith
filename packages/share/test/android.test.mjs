@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { commonMimeType, sendExtras, shareable } from "../src/host/android-map.ts";
-import { afterPrefix, buildApk, installAndStart, registerDriftTest, shell, skipReason, stopApp, until, waitLog } from "../../android/test-support/e2e.mjs";
+import { afterPrefix, buildApk, installAndStart, registerDriftTest, shell, skipReason, stopApp, until, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2eshare";
@@ -80,7 +80,7 @@ for (const mode of ["dev", "release"]) {
   });
 }
 
-import { androidHost } from "../../android/test-support/host.mjs";
+import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("prepare closes Java FileOutputStream before releasing JNI handle when write throws", async () => {
   const { host, fixture } = await androidHost(new URL("../src/host/android.ts", import.meta.url), `

@@ -1,6 +1,6 @@
 import { PlatformError } from "@lapisui/capability-types";
-import { DBusError, type DBusExport, type ExportHandler, type ExportedCall } from "@typelith/dbus";
-import { republish } from "@typelith/dbus/service";
+import { DBusError, type DBusExport, type ExportHandler, type ExportedCall } from "@typelith/bindgen-dbus";
+import { republish } from "@typelith/bindgen-dbus/service";
 import { hash, toHex } from "lith:crypto";
 import { argv, cwd } from "lith:process";
 import type * as Contract from "../contract.d.ts";

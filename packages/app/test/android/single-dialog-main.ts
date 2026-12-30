@@ -1,7 +1,7 @@
 // E2E program for @lapisui/app single-instance activation handoff and @lapisui/app/dialog AlertDialog.
 import { acquireSingleInstance } from "@lapisui/app";
 import { alert, confirm } from "@lapisui/app/dialog";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function main(): Promise<void> {
   const inst = await acquireSingleInstance();

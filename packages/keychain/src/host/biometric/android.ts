@@ -1,4 +1,4 @@
-// Android: @lapisui/keychain/biometric over the real JNI bridge (@typelith/android): hardware-backed AndroidKeyStore
+// Android: @lapisui/keychain/biometric over the real JNI bridge (@typelith/bindgen-android): hardware-backed AndroidKeyStore
 // AES-256-GCM key created with setUserAuthenticationRequired(true) + setInvalidatedByBiometricEnrollment(true) and unlocked
 // per-operation through BiometricPrompt.CryptoObject(cipher). Isolated in android-biometric.gen.ts so @lapisui/keychain main
 // carries 0 biometric symbols and 0 USE_BIOMETRIC permission.

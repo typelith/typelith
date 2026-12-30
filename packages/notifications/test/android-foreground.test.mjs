@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
-import { adb, apiLevel, appPid, buildApk, findUiCenter, installAndStart, registerDriftTest, shell, skipReason, stopApp, until, waitLog } from "../../android/test-support/e2e.mjs";
+import { adb, apiLevel, appPid, buildApk, findUiCenter, installAndStart, registerDriftTest, shell, skipReason, stopApp, until, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2eforeground";

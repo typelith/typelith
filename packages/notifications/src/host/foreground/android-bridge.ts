@@ -1,4 +1,4 @@
-import { androidApplication, createAndroidBinding } from "@typelith/android";
+import { androidApplication, createAndroidBinding } from "@typelith/bindgen-android";
 import { JNI_TABLE } from "../../gen/android-foreground.jni.gen.js";
 import { LapisContext, installTransport } from "../../gen/android-foreground.gen.js";
 

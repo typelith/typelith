@@ -1,4 +1,4 @@
-import { requestRuntimePermissions } from "@typelith/android/resources";
+import { requestRuntimePermissions } from "@typelith/bindgen-android/resources";
 // Android @lapisui/speech/recognize (isolated module speech_recognize_android):
 // RECORD_AUDIO permission + strict API 31+ on-device verification (never silently falls back to cloud).
 import type * as Contract from "../../contract.d.ts";

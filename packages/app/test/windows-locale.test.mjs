@@ -7,7 +7,7 @@ test("on Windows watchLocale tells of a changed setting, once, until it is close
   const state = { clock: "HH:mm", asked: 0 };
   const names = "ACTCTXW, ActivateActCtx, AllowSetForegroundWindow, CloseHandle, CoInitializeEx, CoUninitialize, CreateActCtxW, CreateFileW, CreateMutexW, DeactivateActCtx, FlushFileBuffers, GetCurrentProcessId, ProcessIdToSessionId, GetNamedPipeServerProcessId, GetTempPathW, ILCreateFromPathW, ILFree, ReleaseActCtx, ReleaseMutex, SHOpenFolderAndSelectItems, WaitNamedPipeW, WriteFile";
   const { watchLocale } = await importWithStubs(new URL("../src/host/windows-extra.ts", import.meta.url), {
-    "@typelith/windows/win32": `
+    "@typelith/bindgen-windows/win32": `
       export const wide = text => new Uint8Array(Buffer.from(text + "\\0", "utf16le")), fromWide = bytes => Buffer.from(bytes).toString("utf16le").split("\\0")[0];
       export const NativeBlock = {}, executableName = () => "app.exe", lastError = () => 0, readPointer = () => 0n, readU32 = () => 0, writePointer = () => {}, writeU32 = () => {};`,
     "../gen/windows.gen.js": `

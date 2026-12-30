@@ -1,7 +1,7 @@
 // Built by ../android-handles.test.mjs: one notice of running work, shown again a thousand times.
 import { show } from "@lapisui/notifications";
 import { icon } from "../icon-source.js";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const pause = (ms: number): Promise<void> => new Promise<void>(resolve => setTimeout(resolve, ms));
 const refresh = (n: number): Promise<void> => show({

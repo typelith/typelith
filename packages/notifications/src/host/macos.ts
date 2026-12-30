@@ -1,11 +1,11 @@
 // macOS: UNUserNotificationCenter through `lith bindgen swift` (../gen/macos.gen.ts, bindgen/darwin/gen-swift.sh) and
-// @typelith/darwin. No channels (a channel is its importance: a low one is silent), no inline reply, no ongoing notice or
+// @typelith/bindgen-darwin. No channels (a channel is its importance: a low one is silent), no inline reply, no ongoing notice or
 // progress bar. A click that started the program is not delivered (notification cold start).
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { queuedFeed, type EventFeed } from "@lapisui/capability-types/feed";
 import { execPath } from "lith:process";
-import { swiftTransport } from "@typelith/darwin";
+import { swiftTransport } from "@typelith/bindgen-darwin";
 import * as UN from "../gen/macos.gen.js";
 import { shownActions } from "./actions.js";
 

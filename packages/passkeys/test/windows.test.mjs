@@ -7,7 +7,7 @@ import { importWithStubs } from "../../lapis-capability-types/test/support/stub-
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { consoleSession } from "../../windows/test-support/session.mjs";
+import { consoleSession } from "../../bindgen-windows/test-support/session.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const session = consoleSession();

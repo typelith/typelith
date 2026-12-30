@@ -1,5 +1,5 @@
-import { ContentUriSource } from "@typelith/android/document";
-// Android: @lapisui/app over the real JNI bridge (@typelith/android). The bindings (../gen/android.gen.ts) are
+import { ContentUriSource } from "@typelith/bindgen-android/document";
+// Android: @lapisui/app over the real JNI bridge (@typelith/bindgen-android). The bindings (../gen/android.gen.ts) are
 // `lith bindgen android` of bindgen/android/gen.sh (android.jar API 29 + LapisIntents + LapisDocument).
 //   info          the package name, packaging "apk"
 //   dirs          getFilesDir / getCacheDir / cacheDir/tmp (created)

@@ -6,7 +6,7 @@
 import { sleepSync } from "lith:process";
 import { parentPort } from "lith:worker";
 import { FfiCallback, toBuffer } from "lith:ffi";
-import { NativeBlock, hiWord, lastError, loWord, readI32, readU32, signedWord, wide, writePointer, writeU32, writeWideField } from "@typelith/windows/win32";
+import { NativeBlock, hiWord, lastError, loWord, readI32, readU32, signedWord, wide, writePointer, writeU32, writeWideField } from "@typelith/bindgen-windows/win32";
 import {
   AppendMenuW, CreateIconFromResourceEx, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyMenu,
   DestroyWindow, DispatchMessageW, GetDpiForMonitor, GetMessageW, GetModuleHandleW, MSG, MonitorFromRect, NOTIFYICONDATAW,

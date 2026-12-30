@@ -2,10 +2,10 @@
 # Regenerates src/gen/android-biometric.{gen,jni.gen}.ts of @lapisui/keychain/biometric (module keychain_biometric_android):
 # AndroidKeyStore AES-256-GCM key with setUserAuthenticationRequired(true) bound to BiometricPrompt.CryptoObject(cipher).
 # Isolated in its own module so @lapisui/keychain main stays 0-permission (no USE_BIOMETRIC).
-# See packages/android/bindgen/gen-module.sh. Usage: gen-biometric.sh [<dest dir>]
+# See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen-biometric.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../android/bindgen/gen-module.sh" --pkg "$pkg" --module keychain_biometric_android --name android-biometric ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module keychain_biometric_android --name android-biometric ${1:+--dest "$1"} \
   --require permissions=android.permission.USE_BIOMETRIC \
   --classes 'lith/lapis/LapisContext android/content/Context android/content/ContextWrapper android/view/ContextThemeWrapper android/app/Activity android/hardware/biometrics/BiometricManager android/hardware/biometrics/BiometricPrompt android/hardware/biometrics/BiometricPrompt$Builder android/hardware/biometrics/BiometricPrompt$AuthenticationCallback android/hardware/biometrics/BiometricPrompt$AuthenticationResult android/hardware/biometrics/BiometricPrompt$CryptoObject android/content/DialogInterface android/content/DialogInterface$OnClickListener android/os/CancellationSignal java/util/concurrent/Executor android/security/keystore/KeyGenParameterSpec android/security/keystore/KeyGenParameterSpec$Builder java/security/KeyStore java/security/Key java/security/spec/AlgorithmParameterSpec javax/crypto/KeyGenerator javax/crypto/SecretKey javax/crypto/Cipher javax/crypto/spec/GCMParameterSpec java/io/File java/nio/file/Path java/nio/file/Files java/nio/file/OpenOption java/io/InputStream java/io/FileOutputStream java/io/FileDescriptor' -- \
   --roots LapisContext,Context,Activity,BiometricManager,BiometricPrompt,BiometricPrompt_Builder,BiometricPrompt_AuthenticationCallback,BiometricPrompt_AuthenticationResult,BiometricPrompt_CryptoObject,DialogInterface,CancellationSignal,Executor,KeyGenParameterSpec,KeyGenParameterSpec_Builder,KeyStore,Key,AlgorithmParameterSpec,KeyGenerator,SecretKey,Cipher,GCMParameterSpec,File,FileOutputStream,FileDescriptor,Path,Files,OpenOption \

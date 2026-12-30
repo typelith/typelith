@@ -1,10 +1,10 @@
 // macOS @lapisui/location: CoreLocation through `lith bindgen swift` (../gen/macos.gen.ts, bindgen/darwin/gen-swift.sh)
-// and @typelith/darwin. Only requestForeground() shows the system's dialog: every other call checks the grant first.
+// and @typelith/bindgen-darwin. Only requestForeground() shows the system's dialog: every other call checks the grant first.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { latestFeed } from "@lapisui/capability-types/feed";
 import { execPath } from "lith:process";
-import { swiftTransport } from "@typelith/darwin";
+import { swiftTransport } from "@typelith/bindgen-darwin";
 import * as CL from "../gen/macos.gen.js";
 
 const DEFAULT_TIMEOUT_MS = 30000;

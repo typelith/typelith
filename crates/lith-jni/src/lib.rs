@@ -1,4 +1,4 @@
-//! `lith:native:jni`, the entry points the TS `AndroidTransport` (`packages/android`, the module's only importer)
+//! `lith:native:jni`, the entry points the TS `AndroidTransport` (`packages/bindgen-android`, the module's only importer)
 //! performs `lith bindgen android` modules through. The work is lith-core's generic JNI bridge (`lith_core::jni`, the one
 //! `unsafe` seam); this crate only adapts it to `#[lith::export]` (feature `native`) and has no `unsafe`.
 //!

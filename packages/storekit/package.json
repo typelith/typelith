@@ -10,7 +10,7 @@
   "dependencies": {
     "@lapisui/capability-types": "workspace:*",
     "@typelith/bindgen-runtime": "workspace:*",
-    "@typelith/darwin": "workspace:*"
+    "@typelith/bindgen-darwin": "workspace:*"
   },
   "imports": {
     "#host": {

@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { mediaIntentSpec, mimeTypesOf } from "../src/host/android-map.ts";
-import { adb, afterPrefix, buildApk, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../android/test-support/e2e.mjs";
+import { adb, afterPrefix, buildApk, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2epicker";
@@ -170,7 +170,7 @@ for (const mode of ["dev", "release"]) {
   });
 }
 
-import { androidHost, cursorHost } from "../../android/test-support/host.mjs";
+import { androidHost, cursorHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("Cursor closes before releasing the JNI handle on read failure", async () => {
   const { host, fixture } = await cursorHost(new URL("../src/host/android.ts", import.meta.url), "read");

@@ -1,12 +1,12 @@
 // Linux: org.freedesktop.Notifications on the session bus. The proxy comes from ../gen/linux.gen.ts (`lith
-// bindgen dbus` of bindgen/linux/org.freedesktop.Notifications.xml) and runs through @typelith/dbus. The specification has no
+// bindgen dbus` of bindgen/linux/org.freedesktop.Notifications.xml) and runs through @typelith/bindgen-dbus. The specification has no
 // permission model (always "granted" while a server is there; no server → UNSUPPORTED_OS), no channels (a channel is
 // its importance → the urgency hint), and no durable cold-start journal: an Interaction is delivered to the live feed
 // and `ack` only ends it. Inline replies have no spec equivalent: such an action is a plain button (reply null).
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { Notifications, type DBusMatch } from "../gen/linux.gen.js";
-import { programName } from "@typelith/dbus/service";
+import { programName } from "@typelith/bindgen-dbus/service";
 import { SESSION, busError } from "./linux-dbus.js";
 import { iconUrl } from "./icon-file.js";
 import { shownActions } from "./actions.js";

@@ -1,6 +1,6 @@
 // E2E program for @lapisui/bluetooth (BluetoothManager / BluetoothLeScanner permission gating + real BLE scan lifecycle).
 import { scan } from "@lapisui/bluetooth";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function main(): Promise<void> {
   const feed = await scan({ timeoutMs: 4000 });

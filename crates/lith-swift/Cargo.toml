@@ -1,6 +1,6 @@
 [package]
 name = "lith-swift"
-description = "lith:native:swift (SwiftTransport of @typelith/darwin calls the Swift dispatcher of lith-core through it; this crate has no unsafe)"
+description = "lith:native:swift (SwiftTransport of @typelith/bindgen-darwin calls the Swift dispatcher of lith-core through it; this crate has no unsafe)"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -13,7 +13,7 @@ doctest = false
 
 [features]
 default = []
-# lith:native:swift (src/export.rs): the #[lith::export] entries packages/darwin calls; lith-prebuild enables it on macOS.
+# lith:native:swift (src/export.rs): the #[lith::export] entries packages/bindgen-darwin calls; lith-prebuild enables it on macOS.
 native = ["dep:lith"]
 
 [dependencies]

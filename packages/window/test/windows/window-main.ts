@@ -5,7 +5,7 @@ import { View, render } from "@lapisui/core";
 import { currentLifecycle } from "@lapisui/core/window-runtime";
 import { currentWindow } from "@lapisui/window";
 import { argv } from "lith:process";
-import { readU32 } from "@typelith/windows/win32";
+import { readU32 } from "@typelith/bindgen-windows/win32";
 import { GetWindowDisplayAffinity } from "../../src/gen/windows.gen.js";
 
 const [title, holdMs] = argv.slice(2);

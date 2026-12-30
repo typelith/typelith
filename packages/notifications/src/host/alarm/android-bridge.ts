@@ -1,4 +1,4 @@
-import { androidApplication, createAndroidBinding } from "@typelith/android";
+import { androidApplication, createAndroidBinding } from "@typelith/bindgen-android";
 import { JNI_TABLE } from "../../gen/android-alarm.jni.gen.js";
 import { LapisContext, installTransport } from "../../gen/android-alarm.gen.js";
 

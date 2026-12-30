@@ -1,6 +1,6 @@
 //! Win32 COM through the dispatcher against the fake ole32 / shell classes (`fake_com.rs`): the shell
 //! golden's table (`tests/fixtures/winrt/shell.winrt.json`, `JSON.stringify` of `tests/bindgen/winmd/golden/shell/windows.winrt.gen.ts`,
-//! kept in step by packages/windows' loopback test).
+//! kept in step by packages/bindgen-windows' loopback test).
 use super::bridge::Bridge;
 use super::fake::{self, LIVE_STRINGS, LIVE_VIEWS};
 use super::fake_com::{LIVE_TASKMEM, TASKBAR_LOG};

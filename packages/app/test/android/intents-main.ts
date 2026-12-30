@@ -1,6 +1,6 @@
 // E2E program for @lapisui/app deepLinks + openItems (cold-start VIEW, unacked replay, warm onNewIntent VIEW, and SEND openItems).
 import { deepLinks, openItems } from "@lapisui/app";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function readTextStream(stream: ReadableStream<Uint8Array>): Promise<string> {
   const reader = stream.getReader();

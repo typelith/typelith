@@ -1,6 +1,6 @@
 // E2E test program for @lapisui/audio/record (isolated RECORD_AUDIO permission).
 import { PlatformError, microphonePermission, openPcmStream, record, type Source } from "@lapisui/audio/record";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));

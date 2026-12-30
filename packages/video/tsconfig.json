@@ -16,8 +16,8 @@
   },
   "files": [
     "../audio/types/lith-native-av.d.ts",
-    "../dbus/types/lith-native-dbus.d.ts",
-    "../android/types/lith-native-jni.d.ts",
+    "../bindgen-dbus/types/lith-native-dbus.d.ts",
+    "../bindgen-android/types/lith-native-jni.d.ts",
     "../camera/types/lith-native-camera.d.ts",
     "../std/lith-modules.d.ts",
     "../../tsconfig.hosts.d.ts",

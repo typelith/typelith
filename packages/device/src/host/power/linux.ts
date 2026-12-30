@@ -1,6 +1,6 @@
 // Linux: UPower's DisplayDevice on the system bus (org.freedesktop.UPower) for level and charging, and
 // power-profiles-daemon for the thermal hint; keepAwake is in linux-keepawake.ts (XDG Inhibit portal, no fd).
-// The proxies come from ../../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/*.xml) and run through @typelith/dbus.
+// The proxies come from ../../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/*.xml) and run through @typelith/bindgen-dbus.
 import type * as Contract from "../../power/contract.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { Device, PowerProfiles, Properties, type DBusValue } from "../../gen/linux.gen.js";

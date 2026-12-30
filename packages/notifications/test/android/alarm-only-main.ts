@@ -1,6 +1,6 @@
 // Built by ../android-alarm.test.mjs. It imports /alarm alone: what that entry declares must be enough for the notice to appear.
 import { scheduleExact } from "@lapisui/notifications/alarm";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function main(): Promise<void> {
   try {

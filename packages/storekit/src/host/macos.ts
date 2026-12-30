@@ -1,12 +1,12 @@
 // macOS @lapisui/storekit: StoreKit 2 through `lith bindgen swift` (../gen/macos.gen.ts, bindgen/darwin/gen-swift.sh) and
-// @typelith/darwin. The program needs an App Store record for anything to be on sale; without one products() is empty.
+// @typelith/bindgen-darwin. The program needs an App Store record for anything to be on sale; without one products() is empty.
 // sync() and purchase() may show the system's account dialog. No window is handed to the framework, so confirmIn and
 // refund requests are not implemented, nor are promotional offers.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { queuedFeed } from "@lapisui/capability-types/feed";
 import { execPath } from "lith:process";
-import { swiftTransport } from "@typelith/darwin";
+import { swiftTransport } from "@typelith/bindgen-darwin";
 import * as SK from "../gen/macos.gen.js";
 
 let installed = false;

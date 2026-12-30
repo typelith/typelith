@@ -1,5 +1,5 @@
 import { PlatformError, type Bytes } from "@lapisui/capability-types";
-import { executableName, readPointer, readU32, wide } from "@typelith/windows/win32";
+import { executableName, readPointer, readU32, wide } from "@typelith/bindgen-windows/win32";
 import { env } from "lith:process";
 import * as win from "../../gen/windows-signing.gen.js";
 import type { SigningKey } from "../../signing.ts";

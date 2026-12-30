@@ -4,7 +4,7 @@
 //! ends (so what they own can tell its owner). A method call addressed to us goes to the method handler
 //! ([`Client::set_method_handler`], e.g. [`crate::server::serve`]) and is answered with
 //! `org.freedesktop.DBus.Error.UnknownMethod` while none is set. This is what the `lith:native:dbus` exports
-//! (feature `native`, [`crate::export`]) and through them the TS `DBusTransport` (`packages/dbus`) run on.
+//! (feature `native`, [`crate::export`]) and through them the TS `DBusTransport` (`packages/bindgen-dbus`) run on.
 use crate::conn::{send_bytes, Connection, MatchRule, BUS_NAME, BUS_PATH};
 use crate::message::NO_REPLY_EXPECTED;
 use crate::wire::Value;

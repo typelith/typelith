@@ -9,7 +9,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { cfHtml, cfHtmlFragment } from "../src/host/windows-html.ts";
-import { consoleSession } from "../../windows/test-support/session.mjs";
+import { consoleSession } from "../../bindgen-windows/test-support/session.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const session = consoleSession();
@@ -91,7 +91,7 @@ for (const mode of ["dev", "release"]) {
 test("a failed GlobalLock frees the allocation, touches no memory and closes the clipboard", async () => {
   const log = [];
   const { write, writeText } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
-    "@typelith/windows/win32": `export const fromWide = String, lastError = () => 6, wide = (s) => Uint8Array.from(s, c => c.charCodeAt(0)), writeU32 = () => {};`,
+    "@typelith/bindgen-windows/win32": `export const fromWide = String, lastError = () => 6, wide = (s) => Uint8Array.from(s, c => c.charCodeAt(0)), writeU32 = () => {};`,
     "lith:ffi": `export const toBuffer = (pointer) => { state.push("toBuffer " + pointer); return new Uint8Array(64); };`,
     "./windows-png.js": "export const dibToPng = () => null;",
     "../gen/windows.gen.js": `
@@ -155,7 +155,7 @@ test("dibToPng rejects headerSize < 40, INT32_MIN height, and truncated BI_BITFI
 test("the marks of a secret are set before the secret, and a bitmap is encoded with the clipboard closed", async () => {
   const log = [];
   const { readImagePng, write } = await importWithStubs(new URL("../src/host/windows.ts?order", import.meta.url), {
-    "@typelith/windows/win32": `export const fromWide = String, lastError = () => 8, wide = () => new Uint8Array(2), writeU32 = () => {};`,
+    "@typelith/bindgen-windows/win32": `export const fromWide = String, lastError = () => 8, wide = () => new Uint8Array(2), writeU32 = () => {};`,
     "lith:ffi": `export const toBuffer = () => new Uint8Array(64);`,
     "./windows-png.js": `export const dibToPng = () => { state.push("encode"); return new Uint8Array(1); };`,
     "../gen/windows.gen.js": `

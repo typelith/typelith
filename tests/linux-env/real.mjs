@@ -7,15 +7,15 @@ import { join, resolve } from 'node:path';
 import { run } from 'node:test';
 
 const lith = resolve(import.meta.dirname, '../..');
-const packages = ['dbus', 'shortcut', 'notifications', 'clipboard', 'tray', 'keychain', 'picker', 'browser', 'app', 'window', 'share', 'device', 'biometrics',
+const packages = ['bindgen-dbus', 'shortcut', 'notifications', 'clipboard', 'tray', 'keychain', 'picker', 'browser', 'app', 'window', 'share', 'device', 'biometrics',
   'camera', 'bluetooth', 'sensors', 'location', 'passkeys'];
 const windowProbe = name => [name, () => command(process.execPath, ['--no-warnings', `tests/lapis-probe/linux-window/${name}.mjs`], /^(PASS|FAIL|NOT RUN)\s+(.*)$/)];
 const cargo = (name, ...args) => [name, () => command('cargo', ['test', '--locked', ...args], /^test (.*?) \.\.\. (ok|FAILED|ignored.*)$/)];
 const steps = [
-  ...packages.map(pkg => [pkg, () => nodeTests(globSync(`packages/${pkg}/test/${pkg === 'dbus' ? 'e2e' : 'linux'}*.test.mjs`, { cwd: lith }).sort())]),
+  ...packages.map(pkg => [pkg, () => nodeTests(globSync(`packages/${pkg}/test/${pkg === 'bindgen-dbus' ? 'e2e' : 'linux'}*.test.mjs`, { cwd: lith }).sort())]),
   ['picker saved-file', () => nodeTests(['packages/picker/test/saved-file.test.mjs'])],
   ['picker android-document', () => nodeTests(['packages/picker/test/android-document.test.mjs'])], // needs a JDK, no device
-  ['android input-connection', () => nodeTests(['packages/android/test/input-connection.test.mjs'])], // the same
+  ['bindgen-android input-connection', () => nodeTests(['packages/bindgen-android/test/input-connection.test.mjs'])], // the same
   cargo('lapis-host xkb', '-p', 'lapis-host', '--lib', '--', '--include-ignored', 'xkb'),
   ...['linux_x11', 'linux_x11_fake', 'linux_wayland_window', 'linux_xim', 'linux_clipboard', 'linux_clipboard_wayland', 'linux_scheme', 'linux_scheme_late', 'atspi_daemon'].map(t =>
     cargo('lapis-host ' + t, '-p', 'lapis-host', '--test', t, '--', '--include-ignored', '--test-threads=1')),

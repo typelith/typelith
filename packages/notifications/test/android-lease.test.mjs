@@ -1,7 +1,7 @@
 import "../../host-node/src/ts-loader.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { androidHost } from "../../android/test-support/host.mjs";
+import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("the lease of a foreground service that ended neither stops nor changes the next one", async () => {
   const { host, fixture } = await androidHost(new URL("../src/host/foreground/android.ts", import.meta.url), `

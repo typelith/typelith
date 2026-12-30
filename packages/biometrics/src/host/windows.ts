@@ -2,7 +2,7 @@
 //, projected from Windows.Security.winmd into ../gen/windows.gen.ts via `lith bindgen winmd`.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { winrtTransport } from "@typelith/windows";
+import { winrtTransport } from "@typelith/bindgen-windows";
 import * as TABLE from "../gen/windows.winrt.gen.js";
 import {
   UserConsentVerifier, installTransport,

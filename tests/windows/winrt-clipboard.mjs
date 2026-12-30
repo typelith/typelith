@@ -31,8 +31,8 @@ const gen = lith(["bindgen", "winmd", ...["ApplicationModel", "Foundation", "Sto
   "--roots", "Clipboard,DataPackage,DataPackageView", "--module", "clipboard", "--name", "clipboard.gen.ts", "-o", join(work, "gen")]);
 check("lith bindgen winmd over the real Windows.*.winmd", gen.status === 0 && existsSync(join(work, "gen", "clipboard.winrt.gen.ts")), `rc=${gen.status}`);
 
-// 2. the program (imports the @typelith/windows transport by relative path)
-const windowsPkg = relative(work, join(LITH, "packages/windows/src/index.ts")).replaceAll("\\", "/");
+// 2. the program (imports the @typelith/bindgen-windows transport by relative path)
+const windowsPkg = relative(work, join(LITH, "packages/bindgen-windows/src/index.ts")).replaceAll("\\", "/");
 writeFileSync(join(work, "main.ts"), readFileSync(join(LITH, "tests/windows/winrt-clipboard.main.ts"), "utf8").replace("@WINDOWS_PACKAGE@", windowsPkg));
 writeFileSync(join(work, "package.json"), '{"name":"winrt-clipboard","type":"module"}\n');
 writeFileSync(join(work, "tsconfig.json"), JSON.stringify({

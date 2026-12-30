@@ -1,4 +1,4 @@
-//! Exported objects whose methods are answered later, from any thread: what `@typelith/dbus` offers a TS
+//! Exported objects whose methods are answered later, from any thread: what `@typelith/bindgen-dbus` offers a TS
 //! program that must *be* a D-Bus service (portal-less callbacks such as MPRIS players, a StatusNotifierItem and its
 //! dbusmenu, a BlueZ agent, an `org.freedesktop.Secret.Prompt` listener).
 //!

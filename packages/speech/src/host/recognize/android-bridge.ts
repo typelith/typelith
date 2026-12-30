@@ -1,4 +1,4 @@
-import { androidApplication, createAndroidBinding } from "@typelith/android";
+import { androidApplication, createAndroidBinding } from "@typelith/bindgen-android";
 import { JNI_TABLE } from "../../gen/android-recognize.jni.gen.js";
 import { LapisContext, installTransport } from "../../gen/android-recognize.gen.js";
 

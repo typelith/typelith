@@ -7,7 +7,7 @@ import type { Operation } from "./windows.js";
 import type * as Contract from "../contract.ts";
 import { PlatformError, type Bytes } from "@lapisui/capability-types";
 import { toBuffer } from "lith:ffi";
-import { NativeArena, type NativeBlock, readPointer, readU32, readWide, wide, writePointer, writeU32 } from "@typelith/windows/win32";
+import { NativeArena, type NativeBlock, readPointer, readU32, readWide, wide, writePointer, writeU32 } from "@typelith/bindgen-windows/win32";
 import {
   GetDesktopWindow, GetForegroundWindow,
   WEBAUTHN_ASSERTION, WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS, WEBAUTHN_AUTHENTICATOR_MAKE_CREDENTIAL_OPTIONS,

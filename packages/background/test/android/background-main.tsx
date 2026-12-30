@@ -1,7 +1,7 @@
 import { View, render } from "@lapisui/core";
 import { existsSync, readFileSync } from "lith:fs";
 import { cancel, schedule } from "@lapisui/background";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const base = "dev.typelith.e2ebg.";
 const path = "/data/user/0/dev.typelith.e2ebg/task.txt";

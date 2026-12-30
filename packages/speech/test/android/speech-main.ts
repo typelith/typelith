@@ -1,7 +1,7 @@
 // E2E program for @lapisui/speech (TextToSpeech) and /recognize (strict onDeviceOnly + RECORD_AUDIO permission).
 import { listVoices, speak } from "@lapisui/speech";
 import { getPermissions, recognize } from "@lapisui/speech/recognize";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function code(f: () => Promise<unknown>): Promise<unknown> {
   try { await f(); return "ok"; } catch (e) { return (e as { code?: string }).code ?? String(e); }

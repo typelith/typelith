@@ -1,10 +1,10 @@
 // Windows (@lapisui/picker): classic COM IFileOpenDialog / IFileSaveDialog, projected from
 // Windows.Win32.winmd into ../gen/windows.gen.ts via `lith bindgen winmd` (roots in ../../bindgen/windows/com.roots)
-// and executed on the STA queue through @typelith/windows' WinRtTransport.
+// and executed on the STA queue through @typelith/bindgen-windows' WinRtTransport.
 import type * as Contract from "../contract.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { readdirSync, realpathSync, statSync } from "lith:fs";
-import { winrtTransport } from "@typelith/windows";
+import { winrtTransport } from "@typelith/bindgen-windows";
 import { desktopFile, selection } from "./desktop-file.js";
 import { currentLifecycle } from "@lapisui/core/window-runtime";
 import { GetWindow, PostMessageW } from "../gen/win32/windows.gen.js";

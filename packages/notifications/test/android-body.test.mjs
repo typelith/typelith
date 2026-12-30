@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { adb, buildApk, installAndStart, shell, skipReason, stopApp, until, waitLog } from "../../android/test-support/e2e.mjs";
+import { adb, buildApk, installAndStart, shell, skipReason, stopApp, until, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 import { findInNotice, screenshot } from "./android-ui.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");

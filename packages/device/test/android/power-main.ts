@@ -5,7 +5,7 @@
 //   awake held  keepAwake() took effect (the test reads `dumpsys window`); it is released when a snapshot with level 13 % arrives
 //   awake released closed / done
 import { powerStatus, watchPower, keepAwake } from "@lapisui/device/power";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function main(): Promise<void> {
   logLine("power " + JSON.stringify(await powerStatus()));

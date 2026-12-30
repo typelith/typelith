@@ -3,8 +3,8 @@
 // from ../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/*.xml).
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type PlatformErrorCode } from "@lapisui/capability-types";
-import { DBusTransport, dbusServiceAbsent, platformCode } from "@typelith/dbus";
-import { createPortalRequest } from "@typelith/dbus/portal";
+import { DBusTransport, dbusServiceAbsent, platformCode } from "@typelith/bindgen-dbus";
+import { createPortalRequest } from "@typelith/bindgen-dbus/portal";
 import { DBUS_MEMBERS } from "../gen/linux.dbus.gen.js";
 import { GlobalShortcuts, Request, Session, installTransport, type DBusValue } from "../gen/linux.gen.js";
 import { type Accelerator, normalize, triggerOf } from "./accel.js";

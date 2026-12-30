@@ -1,7 +1,7 @@
 // The e2e program of test/android.test.mjs for @lapisui/sensors:
 // real SensorManager accelerometer, gyroscope, attitude quaternion, pedometer permission/hardware check, and orientations().
 import { openAccelerometer, openAttitude, openGyroscope, orientations, pedometerSteps } from "@lapisui/sensors";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function code(f: () => Promise<unknown>): Promise<unknown> {
   try { await f(); return "ok"; } catch (e) { return (e as { code?: string }).code ?? String(e); }

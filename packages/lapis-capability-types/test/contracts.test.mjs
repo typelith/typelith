@@ -7,8 +7,8 @@ import { assertHost, CAP_TARGETS, listResolvedFiles } from "./support/contracts.
 const cwd = import.meta.dirname;
 const packages = ["app", "browser", "clipboard", "share"];
 // Linux / Android / Windows hosts that are real implementations, not NOT_IMPLEMENTED stubs: covered end to end by the
-// packages' own linux.test.mjs / android.test.mjs / windows.test.mjs (lith build + real services); their @typelith/dbus /
-// @typelith/android / @typelith/windows / lith:* imports exist only inside a lith build, so they are type-checked here and not
+// packages' own linux.test.mjs / android.test.mjs / windows.test.mjs (lith build + real services); their @typelith/bindgen-dbus /
+// @typelith/bindgen-android / @typelith/bindgen-windows / lith:* imports exist only inside a lith build, so they are type-checked here and not
 // imported under Node.
 const realLinux = new Set(["app", "browser", "share", "clipboard"]);
 const realAndroid = new Set(["app", "browser", "share", "clipboard"]);

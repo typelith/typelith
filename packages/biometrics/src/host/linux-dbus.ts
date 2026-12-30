@@ -1,5 +1,5 @@
-export { SESSION, SYSTEM, busError } from "@typelith/dbus/errors";
-import { DBusTransport } from "@typelith/dbus";
+export { SESSION, SYSTEM, busError } from "@typelith/bindgen-dbus/errors";
+import { DBusTransport } from "@typelith/bindgen-dbus";
 import { DBUS_MEMBERS } from "../gen/linux.dbus.gen.js";
 import { installTransport } from "../gen/linux.gen.js";
 

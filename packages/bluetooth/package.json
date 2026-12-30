@@ -9,10 +9,10 @@
   },
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*",
-    "@typelith/darwin": "workspace:*",
+    "@typelith/bindgen-darwin": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
-    "@typelith/android": "workspace:*",
-    "@typelith/dbus": "workspace:*"
+    "@typelith/bindgen-android": "workspace:*",
+    "@typelith/bindgen-dbus": "workspace:*"
   },
   "imports": {
     "#host": {

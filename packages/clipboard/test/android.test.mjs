@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterPrefix, apiLevel, buildApk, installAndStart, shell, skipReason, stopApp, waitLog, registerDriftTest } from "../../android/test-support/e2e.mjs";
+import { afterPrefix, apiLevel, buildApk, installAndStart, shell, skipReason, stopApp, waitLog, registerDriftTest } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2eclipboard";
@@ -84,7 +84,7 @@ for (const mode of ["dev", "release"]) {
   });
 }
 
-import { androidHost } from "../../android/test-support/host.mjs";
+import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("readImagePng closes Java InputStream before releasing JNI handle when readChunk throws", async () => {
   const { host, fixture } = await androidHost(new URL("../src/host/android.ts", import.meta.url), `

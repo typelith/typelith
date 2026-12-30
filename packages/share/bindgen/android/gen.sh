@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Regenerates src/gen/android.{gen,jni.gen}.ts of @lapisui/share (module share_android): ACTION_SEND / ACTION_SEND_MULTIPLE /
 # ACTION_SENDTO Intents, Intent.createChooser, ClipData URI grants, and LapisFileProvider staging.
-# See packages/android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
+# See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../android/bindgen/gen-module.sh" --pkg "$pkg" --module share_android ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module share_android ${1:+--dest "$1"} \
   --require 'components=provider:lith.lapis.LapisFileProvider:authorities=@PACKAGE@.lith.fileprovider;grantUriPermissions=true' \
   --classes 'lith/lapis/LapisContext lith/lapis/LapisFileProvider android/content/Context android/content/ContentResolver android/content/Intent android/content/ClipData android/content/ClipData$Item android/net/Uri android/os/Parcelable java/io/File java/io/FileOutputStream java/io/OutputStream' -- \
   --roots LapisContext,LapisFileProvider,Context,ContentResolver,Intent,ClipData,ClipData_Item,Uri,Parcelable,File,FileOutputStream,OutputStream \

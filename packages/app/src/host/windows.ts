@@ -13,7 +13,7 @@
 // what is not written here (setBadge, requestReview, the deepLinks and openItems cursors).
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { executableName, fromWide, lastError, readWide, readPointer, wide } from "@typelith/windows/win32";
+import { executableName, fromWide, lastError, readWide, readPointer, wide } from "@typelith/bindgen-windows/win32";
 import {
   CoTaskMemFree, FOLDERID_LocalAppData, FOLDERID_RoamingAppData, GetCurrentPackageFamilyName, GetModuleFileNameW,
   GetTempPathW, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW, SHGetKnownFolderPath, ShellExecuteW,

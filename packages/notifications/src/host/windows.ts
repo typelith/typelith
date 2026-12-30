@@ -4,7 +4,7 @@
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { type EventFeed, queuedFeed } from "@lapisui/capability-types/feed";
-import { winrtTransport } from "@typelith/windows";
+import { winrtTransport } from "@typelith/bindgen-windows";
 import * as TABLE from "../gen/windows-winrt.winrt.gen.js";
 import {
   ToastNotification, ToastNotificationManager, XmlDocument, installTransport,

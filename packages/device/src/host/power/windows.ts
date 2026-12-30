@@ -5,8 +5,8 @@
 // - keepAwake: acquires a handle-scoped PowerRequestDisplayRequired + PowerRequestSystemRequired power request.
 import type * as Contract from "../../power/contract.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { winrtTransport } from "@typelith/windows";
-import { NativeBlock, lastError, wide, writePointer, writeU32 } from "@typelith/windows/win32";
+import { winrtTransport } from "@typelith/bindgen-windows";
+import { NativeBlock, lastError, wide, writePointer, writeU32 } from "@typelith/bindgen-windows/win32";
 import {
   CloseHandle, GetSystemPowerStatus, POWER_REQUEST_TYPE, PowerClearRequest, PowerCreateRequest, PowerSetRequest,
   REASON_CONTEXT, SYSTEM_POWER_STATUS,

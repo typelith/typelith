@@ -1,7 +1,7 @@
 // Built by system-bars.test.mjs: a list that pads itself with the safe area and a button that switches the application's own scheme.
 import { Scroll, Text, Theme, View, Window, render, type Element } from "@lapisui/core";
 import { effect } from "@lapisui/core/signals";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const schemes = ["dark", "light", "system"] as const;
 let next = 0, edge = 0, top = 0, last: Element | undefined;

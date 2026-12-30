@@ -12,7 +12,7 @@ import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { Worker } from "lith:worker";
 import { PostMessageW } from "../gen/windows.gen.js";
-import { NativeBlock } from "@typelith/windows/win32";
+import { NativeBlock } from "@typelith/bindgen-windows/win32";
 import { WM_UPDATE, encodeUpdate, type TrayReply, type TrayThreadData } from "./windows-tray-protocol.js";
 
 const WM_CLOSE = 0x0010;

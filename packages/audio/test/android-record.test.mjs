@@ -5,7 +5,7 @@ import { importWithStubs } from "../../lapis-capability-types/test/support/stub-
 test("on Android a recording format it does not write is refused before the microphone is asked for", async () => {
   const state = { started: [], asked: 0 };
   const { record } = await importWithStubs(new URL("../src/host/record/android.ts", import.meta.url), {
-    "@typelith/android": `export const androidApplication = () => () => ({ checkSelfPermission: () => { state.asked++; return 0; } }), createAndroidBinding = () => ({});`,
+    "@typelith/bindgen-android": `export const androidApplication = () => () => ({ checkSelfPermission: () => { state.asked++; return 0; } }), createAndroidBinding = () => ({});`,
     "../../gen/android-record.jni.gen.js": `export const JNI_TABLE = {};`,
     "../../gen/android-record.gen.js": `
       export class Context {} export const LapisContext = { application: () => ({}) }, LapisHost = {}, installTransport = () => {};

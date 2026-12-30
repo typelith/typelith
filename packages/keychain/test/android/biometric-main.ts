@@ -1,6 +1,6 @@
 // E2E program for @lapisui/keychain/biometric: hardware AndroidKeyStore key bound to BiometricPrompt.CryptoObject(cipher).
 import { deleteItem, getPassword, setPassword } from "@lapisui/keychain/biometric";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function code(f: () => Promise<unknown>): Promise<unknown> {
   try { return await f(); } catch (e) { return (e as { code?: string }).code ?? String(e); }

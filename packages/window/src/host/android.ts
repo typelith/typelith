@@ -4,7 +4,7 @@
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { queuedFeed } from "@lapisui/capability-types/feed";
-import { androidApplication, createAndroidBinding } from "@typelith/android";
+import { androidApplication, createAndroidBinding } from "@typelith/bindgen-android";
 import type { WindowLifecycle } from "@lapisui/core/window-runtime";
 import { JNI_TABLE } from "../gen/android.jni.gen.js";
 import { LapisContext, LapisWindow, installTransport } from "../gen/android.gen.js";

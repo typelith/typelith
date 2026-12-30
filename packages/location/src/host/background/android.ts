@@ -1,4 +1,4 @@
-import { requestRuntimePermissions, unescapeTsvField } from "@typelith/android/resources";
+import { requestRuntimePermissions, unescapeTsvField } from "@typelith/bindgen-android/resources";
 // Android @lapisui/location/background (isolated module location_background_android):
 //   requestBackground  re-checks live foreground grant before requesting ACCESS_BACKGROUND_LOCATION
 //   watchBackground    NOT_IMPLEMENTED (needs a foreground service)

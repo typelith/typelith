@@ -1,5 +1,5 @@
 //! lith-core's WinRT dispatcher over the fake combase / runtime (`winrt::fake`), driven line by line through two
-//! FIFOs by `packages/windows/test/loopback.test.mjs` (the golden storage and shell [Win32 COM] modules running
+//! FIFOs by `packages/bindgen-windows/test/loopback.test.mjs` (the golden storage and shell [Win32 COM] modules running
 //! through `WinRtTransport`).
 //!
 //! Requests (one line each, answered by `ret …`; hex `-` is empty):

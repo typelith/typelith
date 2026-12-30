@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
 import {
   adb, appPid, buildApk, installAndStart, launch, logLines, registerDriftTest, shell, skipReason, stopApp, until, waitLog,
-} from "../../android/test-support/e2e.mjs";
+} from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(import.meta.dirname, "..");
 const APP = "dev.typelith.e2ebg";

@@ -241,7 +241,7 @@ describe("what tests reach without a dependency in package.json", () => {
   it("selects a test that builds a changed crate with cargo", () => {
     const verdict = { base: "c", all: null, keys: [], packages: [] };
     const impact = analyzeImpact(["crates/lith-dbus/src/message.rs"], REPO_ROOT, undefined, verdict);
-    assert.equal(nodeFileInScope("packages/dbus/test/e2e.test.mjs", "all", impact), true);
+    assert.equal(nodeFileInScope("packages/bindgen-dbus/test/e2e.test.mjs", "all", impact), true);
     assert.equal(nodeFileInScope("packages/camera/test/linux.test.mjs", "all", impact), true);
   });
 
@@ -262,11 +262,11 @@ describe("what tests read outside their package", () => {
 
   it("selects a test that imports or names a changed file of tests/ or examples/", () => {
     assert.equal(selects("tests/wpt/encoding/encodings.ts", "packages/std/test/wpt-encoding.test.mjs"), true);
-    assert.equal(selects("tests/bindgen/loopback.mjs", "packages/windows/test/loopback.test.mjs"), true);
+    assert.equal(selects("tests/bindgen/loopback.mjs", "packages/bindgen-windows/test/loopback.test.mjs"), true);
     assert.equal(selects("examples/tsconfig.base.json", "packages/compiler/test/driver-shards.test.mjs"), true);
   });
 
   it("selects a test that imports a changed helper of another package's tests", () => {
-    assert.equal(selects("packages/android/test-support/e2e.mjs", "packages/webview/test/android.test.mjs"), true);
+    assert.equal(selects("packages/bindgen-android/test-support/e2e.mjs", "packages/webview/test/android.test.mjs"), true);
   });
 });

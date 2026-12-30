@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { META_ALT_ON, META_CTRL_ON, META_META_ON, META_SHIFT_ON, parseAndroidAccelerator } from "../src/host/android-map.ts";
-import { adb, afterPrefix, buildApk, installAndStart, registerDriftTest, skipReason, stopApp, waitLog } from "../../android/test-support/e2e.mjs";
+import { adb, afterPrefix, buildApk, installAndStart, registerDriftTest, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2eshortcut";

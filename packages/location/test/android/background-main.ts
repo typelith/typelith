@@ -5,7 +5,7 @@ import { requestForeground } from "@lapisui/location";
 import { crossings, monitor, requestBackground, watchBackground } from "@lapisui/location/background";
 import { backgroundApplicationContext } from "../../src/host/background/android-bridge.js";
 import { LapisReceiver } from "../../src/gen/android-background.gen.js";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function code(f: () => Promise<unknown>): Promise<unknown> {
   try { await f(); return "ok"; } catch (e) { return (e as { code?: string }).code ?? String(e); }

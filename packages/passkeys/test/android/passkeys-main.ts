@@ -1,6 +1,6 @@
 // E2E program for @lapisui/passkeys on Android (CredentialManager probe + typed error when Play services absent).
 import { authenticatePasskey, createPasskey, isPasskeySupported } from "@lapisui/passkeys";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function code(f: () => Promise<unknown>): Promise<unknown> {
   try { await f(); return "ok"; } catch (e) { return (e as { code?: string }).code ?? String(e); }

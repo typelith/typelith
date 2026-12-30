@@ -1,5 +1,5 @@
-import { ensurePermissions } from "@typelith/android/resources";
-// Android: @lapisui/sensors over the real JNI bridge (@typelith/android).
+import { ensurePermissions } from "@typelith/bindgen-android/resources";
+// Android: @lapisui/sensors over the real JNI bridge (@typelith/bindgen-android).
 //   orientations       WindowManager.getDefaultDisplay().getRotation() (0 permissions)
 //   openAccelerometer  SensorManager TYPE_ACCELEROMETER (m/s², right-handed axes) via LapisSensors
 //   openGyroscope      SensorManager TYPE_GYROSCOPE (rad/s) via LapisSensors

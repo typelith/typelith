@@ -1,8 +1,8 @@
 // macOS text to speech: AVSpeechSynthesizer through `lith bindgen swift` (../gen/macos.gen.ts, bindgen/darwin/gen-swift.sh)
-// and @typelith/darwin. Recognition (the "./recognize" entry) is not implemented here.
+// and @typelith/bindgen-darwin. Recognition (the "./recognize" entry) is not implemented here.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { swiftTransport } from "@typelith/darwin";
+import { swiftTransport } from "@typelith/bindgen-darwin";
 import * as AV from "../gen/macos.gen.js";
 
 let installed = false;

@@ -2,9 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
-import { androidHost } from "../../android/test-support/host.mjs";
+import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
-import { adb, appPid, buildApk, installAndStart, shell, skipReason, stopApp, until, waitLog } from "../../android/test-support/e2e.mjs";
+import { adb, appPid, buildApk, installAndStart, shell, skipReason, stopApp, until, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 import { screenshot } from "./android-ui.mjs";
 
 const PKG = resolve(import.meta.dirname, "..");
@@ -34,7 +34,7 @@ test("a notice shown again keeps no handle", async () => {
 });
 
 test("the application's Context is asked for once", async () => {
-  const { androidApplication } = await importWithStubs(new URL("../../android/src/index.ts", import.meta.url), {
+  const { androidApplication } = await importWithStubs(new URL("../../bindgen-android/src/index.ts", import.meta.url), {
     "lith:native:jni": `export const Jni = {}, JniListener = {};`,
   }, {});
   let asked = 0, app;

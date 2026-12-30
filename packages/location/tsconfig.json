@@ -13,5 +13,5 @@
       "DOM.Iterable"
     ]
   },
-  "include": ["src/*.ts", "../dbus/types/lith-native-dbus.d.ts", "../std/lith-modules.d.ts"]
+  "include": ["src/*.ts", "../bindgen-dbus/types/lith-native-dbus.d.ts", "../std/lith-modules.d.ts"]
 }

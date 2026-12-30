@@ -1,6 +1,6 @@
 // Built by ../android-rows.test.mjs, which makes the contact "Dr. Grace Brewster Hopper Jr." of two raw contacts.
 import { getPermission, listContacts, updateContact } from "@lapisui/contacts/full";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function main(): Promise<void> {
   logLine("permission " + await getPermission());

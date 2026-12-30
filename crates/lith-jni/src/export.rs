@@ -6,7 +6,7 @@ use lith::__native::StaticCompletion;
 use lith::{Promise, Scope, SysError};
 use lith_core::jni;
 
-lith::native_module!(name = "jni", owner = "@typelith/android");
+lith::native_module!(name = "jni", owner = "@typelith/bindgen-android");
 
 fn failure(message: String) -> SysError {
     SysError::new("EJNI", "jni", message)

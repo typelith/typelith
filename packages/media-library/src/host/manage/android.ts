@@ -1,5 +1,5 @@
-import { ContentUriSource, documentCall } from "@typelith/android/document";
-import { requestRuntimePermissions } from "@typelith/android/resources";
+import { ContentUriSource, documentCall } from "@typelith/bindgen-android/document";
+import { requestRuntimePermissions } from "@typelith/bindgen-android/resources";
 // Android @lapisui/media-library/manage (isolated module media_library_manage_android):
 // Handles Android 14+ limited visual media selection (READ_MEDIA_VISUAL_USER_SELECTED), MediaStore list/open/delete.
 import type * as Contract from "../../contract.d.ts";

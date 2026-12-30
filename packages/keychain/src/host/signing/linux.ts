@@ -1,6 +1,6 @@
 import { PlatformError, type Bytes } from "@lapisui/capability-types";
-import { DBusTransport, SESSION } from "@typelith/dbus";
-import { programName, sandboxId } from "@typelith/dbus/service";
+import { DBusTransport, SESSION } from "@typelith/bindgen-dbus";
+import { programName, sandboxId } from "@typelith/bindgen-dbus/service";
 import { DBus, installTransport } from "../../gen/linux-signing.gen.js";
 import { DBUS_MEMBERS } from "../../gen/linux-signing.dbus.gen.js";
 import { readSecret, removeSecret, writeSecret } from "../linux.js";

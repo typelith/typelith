@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { findUiCenter, shell } from "../../android/test-support/e2e.mjs";
+import { findUiCenter, shell } from "../../bindgen-android/test-support/e2e.mjs";
 
 export function screenshot(name) {
   if (!process.env.LITH_SHOTS) return;

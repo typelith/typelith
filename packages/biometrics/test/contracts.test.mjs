@@ -14,10 +14,10 @@ const entries = {
 
 // Hosts that are real implementations (not NOT_IMPLEMENTED stubs) and what their entries do when called without the
 // platform service: they are covered end to end by linux.test.mjs of their package (lith build + the real services),
-// not here (their @typelith/dbus import only exists inside a lith build). `null` = not importable under Node.
+// not here (their @typelith/bindgen-dbus import only exists inside a lith build). `null` = not importable under Node.
 const implemented = {
   linux: { "audio/index": null, "biometrics/index": null, "notifications/index": null, "camera/index": null, "bluetooth/index": null, "location/index": null, "location/background": "UNSUPPORTED_OS" },
-  // Swift bindings, covered on a Mac by packages/darwin/test/packages.test.mjs
+  // Swift bindings, covered on a Mac by packages/bindgen-darwin/test/packages.test.mjs
   macos: { "biometrics/index": null, "notifications/index": null, "location/index": null, "bluetooth/index": null },
   windows: { "biometrics/index": null, "notifications/index": null },
   android: {
@@ -58,7 +58,7 @@ describe("#host resolution across targets", { concurrency: 4 }, () => {
             if (real === null) {
               // Real Linux hosts go through the generated D-Bus bindings; real Android hosts through JNI (packages/<pkg>/test/android.test.mjs).
               if (os === "linux") {
-                assert.ok(files.some(f => f.endsWith("/packages/dbus/src/index.ts")));
+                assert.ok(files.some(f => f.endsWith("/packages/bindgen-dbus/src/index.ts")));
                 const entry = pkg === "audio" ? "/src/host/mpris.ts" : "/src/gen/linux.gen.ts";
                 assert.ok(files.some(f => f.endsWith("/packages/" + pkg + entry)));
               }

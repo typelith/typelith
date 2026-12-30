@@ -1,5 +1,5 @@
 // Linux: fingerprint verification through fprintd (net.reactivated.Fprint on the system bus). The proxies come
-// from ../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/net.reactivated.Fprint.xml) and run through @typelith/dbus.
+// from ../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/net.reactivated.Fprint.xml) and run through @typelith/bindgen-dbus.
 // Without fprintd, a fingerprint device or enrolled prints the status is unavailable / not-enrolled and no prompt is
 // ever shown; authenticate then fails with HARDWARE_UNAVAILABLE. The policy cannot fall back to a password or a companion
 // device: fprintd only verifies fingers, so every policy is a fingerprint verification and a miss is "failed".

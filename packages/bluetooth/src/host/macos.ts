@@ -1,12 +1,12 @@
 // macOS @lapisui/bluetooth: CoreBluetooth through `lith bindgen swift` (../gen/macos.gen.ts, bindgen/darwin/gen-swift.sh)
-// and @typelith/darwin. The first scan() makes the central manager, which is when the system asks the user. A peripheral
+// and @typelith/bindgen-darwin. The first scan() makes the central manager, which is when the system asks the user. A peripheral
 // belongs to the manager that found it, so there is one; its delegate is there only while a scan or a connection is,
 // which is what lets the program end. A write asks for a response.
 import type { BleConnection, Characteristic, Device, scan as Scan } from "../contract.d.ts";
 import { ownBytes, PlatformError, type Bytes, type Feed } from "@lapisui/capability-types";
 import { queuedFeed } from "@lapisui/capability-types/feed";
 import { execPath } from "lith:process";
-import { swiftTransport } from "@typelith/darwin";
+import { swiftTransport } from "@typelith/bindgen-darwin";
 import * as CB from "../gen/macos.gen.js";
 import { GATT_TIMEOUT_MS } from "../gatt.js";
 import { uuid } from "../uuid.js";

@@ -1,6 +1,6 @@
 // E2E test program for @lapisui/shortcut on Android.
 import { PlatformError, registerShortcut } from "@lapisui/shortcut";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));

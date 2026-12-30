@@ -2,7 +2,7 @@
 //! it by the driver, each with the C entries `lith_bindgen_<Module>_*` that `swift-emit.ts` documents; they are found
 //! here by name, so liblith.a needs no Apple framework and no generated symbol.
 //!
-//! What crosses to TypeScript is one buffer (packages/darwin frames it the same way): u32 attachment count, then
+//! What crosses to TypeScript is one buffer (packages/bindgen-darwin frames it the same way): u32 attachment count, then
 //! u64 length + bytes for each attachment, then the Bincode-LE body.
 use crate::bincode::{envelope_err, envelope_ok, Fail, Reader, Writer};
 use crate::event_source::Sink;
@@ -202,7 +202,7 @@ pub fn release(handle: u64, main: bool) {
     unsafe { (module.release)(handle, main, complete, context(Box::new(|_| {}))) };
 }
 
-/// The listening threads by tag. A callback id carries its thread's tag in the upper half (packages/darwin puts it
+/// The listening threads by tag. A callback id carries its thread's tag in the upper half (packages/bindgen-darwin puts it
 /// there), because Swift calls back from any thread.
 static SINKS: Mutex<Vec<(u32, Arc<dyn Sink>)>> = Mutex::new(Vec::new());
 

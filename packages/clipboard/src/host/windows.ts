@@ -14,7 +14,7 @@
 //   Data placed without delayed rendering stays on the clipboard after the owner window is gone.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, ownBytes, type Bytes } from "@lapisui/capability-types";
-import { fromWide, lastError, wide, writeU32 } from "@typelith/windows/win32";
+import { fromWide, lastError, wide, writeU32 } from "@typelith/bindgen-windows/win32";
 import { toBuffer } from "lith:ffi";
 import {
   CF_DIB, CF_DIBV5, CF_UNICODETEXT, CloseClipboard, CreateWindowExW, DestroyWindow, EmptyClipboard, GMEM_MOVEABLE,

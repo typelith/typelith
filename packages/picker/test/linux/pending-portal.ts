@@ -1,7 +1,7 @@
-import { DBusTransport, Out, SESSION, type DBusExport } from "@typelith/dbus";
-import { $read_DBusValue } from "@typelith/dbus/codec";
+import { DBusTransport, Out, SESSION, type DBusExport } from "@typelith/bindgen-dbus";
+import { $read_DBusValue } from "@typelith/bindgen-dbus/codec";
 import { Reader, readMap, readStr } from "@typelith/bindgen-runtime/bincode-le";
-import { PORTAL, PORTAL_PATH } from "@typelith/dbus/portal";
+import { PORTAL, PORTAL_PATH } from "@typelith/bindgen-dbus/portal";
 import { DBus, installTransport } from "../../../app/src/gen/linux.gen.js";
 import { DBUS_MEMBERS } from "../../../app/src/gen/linux.dbus.gen.js";
 

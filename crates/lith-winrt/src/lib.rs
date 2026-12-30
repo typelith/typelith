@@ -1,4 +1,4 @@
-//! `lith:native:winrt`, the entry points the TS `WinRtTransport` (`packages/windows`, the module's only importer)
+//! `lith:native:winrt`, the entry points the TS `WinRtTransport` (`packages/bindgen-windows`, the module's only importer)
 //! performs `lith bindgen winmd` modules through. The work is lith-core's WinRT dispatcher (`lith_core::winrt`, the one
 //! `unsafe` seam: combase, vtable calls, HSTRING, the GenericWinRtDelegate, the STA queue); this crate only adapts it to
 //! `#[lith::export]` (feature `native`) and has no `unsafe`.

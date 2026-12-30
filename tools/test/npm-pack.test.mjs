@@ -120,7 +120,7 @@ test("a set is published when something changed, in one version, and a stopped u
   const first = await run(["prepare", out(1), "0.1.0-main.5.gaaaaaaa", "0.1.0-main.5.gaaaaaaa"]);
   assert.deepEqual([first.code, first.output], [0, "changed=true\n"], first.out);
   assert.equal(readdirSync(out(1)).length, set.length + 1);
-  const stopped = await run(["upload", out(1)], { FAIL: "typelith-dbus" });
+  const stopped = await run(["upload", out(1)], { FAIL: "typelith-bindgen-dbus" });
   assert.equal(stopped.code, 1);
   assert.match(stopped.out, /are published; run this job again to go on/);
   const again = await run(["upload", out(1)]);

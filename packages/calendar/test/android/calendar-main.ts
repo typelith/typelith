@@ -1,7 +1,7 @@
 // E2E program for @lapisui/calendar (0-perm ACTION_INSERT handoff) and /full (CalendarContract CRUD).
 import { presentAddEventDialog } from "@lapisui/calendar";
 import { createEvent, deleteEvent, getPermission, listEvents, updateEvent } from "@lapisui/calendar/full";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function code(f: () => Promise<unknown>): Promise<unknown> {
   try { await f(); return "ok"; } catch (e) { return (e as { code?: string }).code ?? String(e); }

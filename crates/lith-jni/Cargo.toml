@@ -1,6 +1,6 @@
 [package]
 name = "lith-jni"
-description = "lith:native:jni (the AndroidTransport of @typelith/android calls the generic JNI dispatcher of lith-core through it; this crate has no unsafe)"
+description = "lith:native:jni (the AndroidTransport of @typelith/bindgen-android calls the generic JNI dispatcher of lith-core through it; this crate has no unsafe)"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -13,7 +13,7 @@ doctest = false
 
 [features]
 default = []
-# lith:native:jni (src/export.rs): the #[lith::export] entries AndroidTransport of packages/android calls; lith-presentation enables it on Android.
+# lith:native:jni (src/export.rs): the #[lith::export] entries AndroidTransport of packages/bindgen-android calls; lith-presentation enables it on Android.
 native = ["dep:lith"]
 
 [dependencies]

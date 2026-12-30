@@ -4,7 +4,7 @@
 import { deleteItem, getBytes, getPassword, setBytes, setPassword } from "@lapisui/keychain";
 import { KeyStore } from "../../src/gen/android.gen.js";
 import { keyAlias } from "../../src/host/android-map.js";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const pause = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 async function code(f: () => Promise<unknown>): Promise<unknown> {

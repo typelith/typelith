@@ -6,9 +6,9 @@ import { importWithStubs } from "../../lapis-capability-types/test/support/stub-
 /** `fails`: the calls that are refused. */
 async function geoclue(...fails) {
   const state = { calls: [], stopped: [], clients: 0, open: 0, fails: new Set(fails), moved: undefined };
-  const errors = new URL("../../dbus/src/errors.ts", import.meta.url).href;
+  const errors = new URL("../../bindgen-dbus/src/errors.ts", import.meta.url).href;
   const host = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-    "@typelith/dbus": `export { dbusServiceAbsent, dbusErrorName, platformCode } from ${JSON.stringify(errors)}; export class DBusTransport {}`,
+    "@typelith/bindgen-dbus": `export { dbusServiceAbsent, dbusErrorName, platformCode } from ${JSON.stringify(errors)}; export class DBusTransport {}`,
     "lith:process": `export const execPath = "/usr/bin/app";`,
     "../gen/linux.dbus.gen.js": `export const DBUS_MEMBERS = {};`,
     "../gen/linux.gen.js": `

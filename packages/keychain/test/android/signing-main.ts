@@ -1,7 +1,7 @@
 import { getSigningKey, deleteSigningKey, PlatformError } from "@lapisui/keychain/signing";
 import { LapisSigning } from "../../src/gen/android-signing.gen.js";
 import { accountFile, java } from "../../src/host/android-map.js";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 import { concurrent, remove, roundTrip } from "../signing.js";
 
 async function main(): Promise<void> {

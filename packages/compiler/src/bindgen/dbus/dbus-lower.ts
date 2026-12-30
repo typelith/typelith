@@ -228,7 +228,7 @@ export function dbusExportDecl(iface: DInterface): string {
 
 /**
  * `<x>.dbus-export.gen.ts` (`lith bindgen dbus --export-decls`): the declaration text of each named interface, ready for
- * `DBusExporter.register` in @typelith/dbus, so a program that must *be* the service (an MPRIS player, a StatusNotifierItem, an
+ * `DBusExporter.register` in @typelith/bindgen-dbus, so a program that must *be* the service (an MPRIS player, a StatusNotifierItem, an
  * agent) states its interface from the same introspection XML the proxies come from. Keys are the D-Bus interface names.
  */
 export function emitDBusExportDecls(interfaces: readonly DInterface[], names: readonly string[]): string {
