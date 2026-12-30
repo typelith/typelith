@@ -320,7 +320,13 @@ unsafe fn new_wide(heap: &mut Heap, length: u32, birth: Birth) -> StringPtr {
 unsafe fn copy_payload(heap: &mut Heap, kind: TypeId, length: usize, bytes: usize, birth: Birth) -> StringPtr {
     payload(heap, kind, length, bytes, birth, true)
 }
+/// The longest string in UTF-16 units, as in V8. Every string gets its storage here or from `shared::view`, which only
+/// names part of one.
+pub(crate) const MAX_LENGTH: usize = (1 << 29) - 24;
 unsafe fn payload(heap: &mut Heap, kind: TypeId, length: usize, bytes: usize, birth: Birth, copy: bool) -> StringPtr {
+    if length > MAX_LENGTH {
+        return ptr::null_mut();
+    }
     let prefix = if kind == TYPE_UTF8_STRING { mem::size_of::<Utf8String<[u8; 0]>>() } else { mem::size_of::<StringHeader>() };
     let overwrite = if copy { prefix..prefix + bytes } else { 0..0 };
     let p = heap.allocate_for_copy(kind, allocation_size(prefix, bytes), birth, overwrite).cast::<StringHeader>();
@@ -591,7 +597,7 @@ pub unsafe fn concat(heap: &mut Heap, a: StringPtr, b: StringPtr, birth: Birth) 
 /// `parts[0] + parts[1] + …` in one allocation (the compiler fuses a chain of `+` on strings into one call).
 /// The result is exactly what the chain of binary `concat`s would give: ASCII when every non-empty part is ASCII,
 /// otherwise UTF-16; when at most one part is non-empty that part itself (all empty: the last part), as `concat` returns
-/// the other side of an empty one. Null when the length overflows or the allocation fails, like `concat`.
+/// the other side of an empty one. Null when the result is too long or the allocation fails, like `concat`.
 pub unsafe fn concat_n(heap: &mut Heap, parts: &[StringPtr], birth: Birth) -> StringPtr {
     if let &[a, b] = parts {
         return concat(heap, a, b, birth);

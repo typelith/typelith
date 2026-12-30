@@ -1498,6 +1498,7 @@
 {"name":"own/readdir-sorted","src":"5a86ed715c23779f","exit":0}
 {"name":"own/reflect-set-after-delete","src":"bfb12f974c24a548","exit":0}
 {"name":"own/set-ops-copy-order","src":"efdb3260a6e46935","exit":0}
+{"name":"own/string-length-limit","src":"fd366ebb87e0eb18","exit":0}
 {"name":"own/subtle-jwk-member-order","src":"5d993b2a20158c54","exit":0}
 {"name":"own/temporal-month-day-reference","src":"328ad262ccebd162","exit":0}
 {"name":"own/temporal-total-rounding","src":"d7120eef8e14a674","exit":0}

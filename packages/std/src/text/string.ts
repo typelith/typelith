@@ -6,7 +6,7 @@ import { arr, bytes as storageBytes, is, f64, str } from "lith:internal:core";
 // `s.foo(a)` -> `String$foo(s, a)`.
 
 import { RangeError, TypeError } from "../values/errors.js";
-import { __rt_toString, __textEncoderString } from "../values/core.js";
+import { __checkStringLength, __rt_toString, __textEncoderString } from "../values/core.js";
 import { stringToUpper as toUpper, stringToLower as toLower } from "lith:internal:runtime";
 import { __isWhiteSpace, __numberToString, __toIntegerOrInfinity } from "../numbers/numconv.js";
 import { __StrBuf, __relIndex } from "../values/util.js";
@@ -253,7 +253,7 @@ export function String$repeat(self: string, n: number): string {
   }
   const len = str.len(self);
   if (count === 0 || len === 0) return "";
-  if (len * count > 536870888) throw new RangeError("Invalid string length");
+  __checkStringLength(len * count);
   return repeatToString(self, len * count);
 }
 
@@ -293,7 +293,7 @@ function padString(s: string, maxLength: number, fill: string | undefined, atSta
   const flen = str.len(filler);
   if (flen === 0) return s;
   const fillLen = intMax - len;
-  if (intMax > 536870888) throw new RangeError("Invalid string length");
+  __checkStringLength(intMax);
   const pad = repeatToString(filler, fillLen);
   return atStart ? str.concat(pad, s) : str.concat(s, pad);
 }

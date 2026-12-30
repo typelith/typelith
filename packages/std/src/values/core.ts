@@ -46,6 +46,11 @@ export function Boolean$valueOf(self: boolean): boolean {
   return self;
 }
 
+// The longest string in UTF-16 units, as in V8. The runtime makes no longer one; this gives the error its text.
+export function __checkStringLength(length: number): void {
+  if (length > 536870888) throw new RangeError("Invalid string length");
+}
+
 // Generic: the caller passes its array with its own type; it is only read here
 export function __arrayJoin<T>(a: T[], sep: string, n = arr.len(a)): string {
   if (n === 0 || (activeArrays !== null && isActive(a as unknown[]))) return "";
@@ -90,6 +95,7 @@ export function __arrayJoin<T>(a: T[], sep: string, n = arr.len(a)): string {
   // Straight into a string of the final length (P-B): no byte buffer, no second copy. Nothing between the allocation
   // and the last write allocates or reads the result (the conversions above are done).
   if (total === 0) return "";
+  __checkStringLength(total);
   const out = ascii ? str.allocAscii(total) : str.allocUnits(total);
   let p = 0;
   for (let i = 0; i < n; i++) {

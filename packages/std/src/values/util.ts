@@ -4,6 +4,7 @@ import { bytes as storageBytes, is, str } from "lith:internal:core";
 // index keys, value classification, a code unit string builder, hex digit tables and the
 // "<type> <value>" description used in V8's TypeError messages.
 
+import { __checkStringLength } from "./core.js";
 import { __cachedNumberString, __numberToAscii, __numberToString, __toIntegerOrInfinity } from "../numbers/numconv.js";
 
 // RelativeIndex as in Array.prototype.slice / String.prototype.slice: ToIntegerOrInfinity(x),
@@ -160,6 +161,7 @@ export class __StrBuf {
     for (let k = digits - 1; k >= 0; k--) this.put(str.code(tbl, (v >> (4 * k)) & 15));
   }
   done(): string {
+    __checkStringLength(this.n);
     return this.wide ? str.fromCodeUnits(this.bytes, 0, this.n) : str.fromAscii(this.bytes, 0, this.n);
   }
 }
