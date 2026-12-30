@@ -238,6 +238,11 @@ describe("what tests reach without a dependency in package.json", () => {
     assert.equal(selects("packages/lapis-primitives/src/components/toggles.tsx", "packages/lapis/test/host/native-primitives.test.mjs"), true);
   });
 
+  it("selects a test that builds an example which imports a changed package", () => {
+    // examples/lapis-motion imports @lapisui/core
+    assert.equal(selects("packages/lapis/src/index.ts", "packages/compiler/test/driver-shards.test.mjs"), true);
+  });
+
   it("selects a test that builds a changed crate with cargo", () => {
     const verdict = { base: "c", all: null, keys: [], packages: [] };
     const impact = analyzeImpact(["crates/lith-dbus/src/message.rs"], REPO_ROOT, undefined, verdict);
