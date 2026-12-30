@@ -1,8 +1,8 @@
-import { View, Text, Input, Scroll, a11y } from "lapisui";
+import { View, Text, Input, Scroll, a11y } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, accessibility, focus, scrollTop } from "lapisui/native-test";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, accessibility, focus, scrollTop } from "@lapisui/core/native-test";
 // Accessibility on the native headless host (reference renderer): the TS semantic core sends changed records to Rust each frame, Rust adds geometry and builds the AccessKit TreeUpdate,
 // and the same increments are applied to a headless accesskit_consumer copy. Comparison: the snapshot TS records write under screen reader filtering equals the AccessKit copy's snapshot line by line.
 // Screen reader actions go through the platform input queue (kind 22, injectEvent playing the macOS ActionHandler) to the same route as perform() of the test host; a scroll container's offset is

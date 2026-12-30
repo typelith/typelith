@@ -1,8 +1,8 @@
-import { View, Text } from "lapisui";
+import { View, Text } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal, computed } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { dispatch, renderNativeTest, traceNodeCalls } from "lapisui/native-test";
+import { signal, computed } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { dispatch, renderNativeTest, traceNodeCalls } from "@lapisui/core/native-test";
 traceNodeCalls(true);
 let btn = 0;
 function Counter(props: {

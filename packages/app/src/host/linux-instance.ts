@@ -1,4 +1,4 @@
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { DBusError, type DBusExport, type ExportHandler, type ExportedCall } from "@typelith/dbus";
 import { republish } from "@typelith/dbus/service";
 import { hash, toHex } from "lith:crypto";
@@ -8,7 +8,7 @@ import { DBus, Instance } from "../gen/linux.gen.js";
 import { DBUS_EXPORT_DECLS } from "../gen/linux.dbus-export.gen.js";
 import { SESSION, transport, busError } from "./linux-dbus.js";
 import { appInfo, launchPath, launched } from "./linux-files.js";
-import { queuedFeed } from "@lapisui/core-types/feed";
+import { queuedFeed } from "@lapisui/capability-types/feed";
 
 // Encode the program's path for bare applications. Never collapse two punctuation characters to the same bus name.
 function identity(scope?: string): string {

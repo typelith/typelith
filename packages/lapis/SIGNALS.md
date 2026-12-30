@@ -1,4 +1,4 @@
-# lapisui/signals
+# @lapisui/core/signals
 
 The reactivity library of Lapis UI, in TypeScript. It has no run-time dependencies, works without the UI, uses standard decorators and no Proxy.
 
@@ -17,7 +17,7 @@ node --test --test-concurrency=4 --experimental-test-coverage --test-coverage-in
 ## Quick start
 
 ```ts
-import { signal, computed, effect, scope, defer, batch } from 'lapisui/signals';
+import { signal, computed, effect, scope, defer, batch } from '@lapisui/core/signals';
 
 using owner = scope();
 owner.run(() => {
@@ -136,10 +136,10 @@ Cancellation propagates through the AbortSignal; even if the task ignores it, ru
 
 ## Tracked fields and collections
 
-`lapisui/signals` also exports `tracked`, `cached` and `batched`. `tracked` is both a field decorator and a function with three factory properties. The object literal form `tracked({...})` and the old experimentalDecorators are not supported.
+`@lapisui/core/signals` also exports `tracked`, `cached` and `batched`. `tracked` is both a field decorator and a function with three factory properties. The object literal form `tracked({...})` and the old experimentalDecorators are not supported.
 
 ```ts
-import { tracked, cached, batched } from 'lapisui/signals';
+import { tracked, cached, batched } from '@lapisui/core/signals';
 
 class TodoList {
   readonly titles = tracked.Array<string>();
@@ -204,8 +204,8 @@ When replaying a Map, `set` an overwritten key without deleting it first, or its
 To run something only when a chosen value changes, write `computed(track).subscribe(run)`. To wait for the first time a condition holds:
 
 ```ts
-import { computed } from 'lapisui/signals';
-import type { Subscription } from 'lapisui/signals';
+import { computed } from '@lapisui/core/signals';
+import type { Subscription } from '@lapisui/core/signals';
 
 let sub: Subscription | undefined;
 let done = false;
@@ -224,7 +224,7 @@ A signal meets the store contract of Svelte. RxJS `from()` does not recognize it
 
 ```ts
 import { Observable } from 'rxjs';
-import { signal } from 'lapisui/signals';
+import { signal } from '@lapisui/core/signals';
 
 const count = signal(0);
 const count$ = new Observable<number>(observer => {

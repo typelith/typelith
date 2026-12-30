@@ -1,6 +1,6 @@
 // Boxes with padding and a border, laid out by the native engine (native/skins.tsx) and by a browser (web/page.js): the size a style
 // gives is that of the whole box on both.
-import { Image, Input, Link, Scroll, Text, TextArea, View, cls, type Child, type Element } from 'lapisui';
+import { Image, Input, Link, Scroll, Text, TextArea, View, cls, type Child, type Element } from '@lapisui/core';
 
 type Mark = (name: string) => (element: Element | undefined) => void;
 export function boxes(mark: Mark): Child {

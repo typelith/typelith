@@ -1,4 +1,4 @@
-/** `lapisui/svg`: hand-written `<Svg>` shape trees and gradient values.
+/** `@lapisui/core/svg`: hand-written `<Svg>` shape trees and gradient values.
  *
  *  `<Svg>` is a layout leaf (sized like `<Path>`: viewBox, preserveAspectRatio); its children are **shapes** that take no part in flex
  *  layout — `Path`, `Circle`, `Ellipse`, `Rect`, `Line`, `Polyline`, `Polygon` and `G` (grouping, `transform`, inherited fill / stroke).
@@ -87,7 +87,7 @@ export function Line(p: LineProps): Child {
 }
 export function Polyline(p: PolyProps): Child { return new ShapeView('svg:polyline', p, [['points', () => points(p.points)]]); }
 export function Polygon(p: PolyProps): Child { return new ShapeView('svg:polygon', p, [['points', () => points(p.points)]]); }
-/** The same `<Path>` as `lapisui`: inside `<Svg>` / `<G>` its coordinates are the parent's user units. */
+/** The same `<Path>` as `@lapisui/core`: inside `<Svg>` / `<G>` its coordinates are the parent's user units. */
 export function Path(props: PathProps): Child { return new PathView(props); }
 
 // ───────── gradients ─────────

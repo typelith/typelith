@@ -2,7 +2,7 @@ import { resolveTextResource, type ResourceReader } from "#resources";
 // Theme: our own Tailwind-style config, read at compile time and not part of the program. From the entry file's directory upward looks for
 // `lith.theme.ts` (up to the project root; the first found wins); without one the default scales apply. The file looks like:
 //
-//   import type { Theme } from "lapisui/native-test";         // optional: type checking in the editor
+//   import type { Theme } from "@lapisui/core/native-test";         // optional: type checking in the editor
 //   export default {
 //     colors: {
 //       brand: { 50: "#eef2ff", 500: "#6366f1" },    // bg-brand-50, text-brand-500 (a DEFAULT key gives bg-brand)
@@ -236,7 +236,7 @@ function mergeTheme(th: Theme, text: string, options: ParseThemeOptions, chain: 
         th.radius.set(name, x * (scale as number));
       th.radius.set("full", 9999);
     } else if (k === "colors") {
-      if (x instanceof TImport && imports.get(x.name) === "lapisui/compiler-contracts#semanticColors") {
+      if (x instanceof TImport && imports.get(x.name) === "@lapisui/core/compiler-contracts#semanticColors") {
         addSemanticColors(th.colors);
         continue;
       }
@@ -562,8 +562,8 @@ function parseDefaultExport(text: string): { value: TValue; imports: Map<string,
       const end = statement.test(text) ? statement.lastIndex : text.length;
       const m = /^\s+([A-Za-z_$][\w$]*)\s+from\s*(["'])([^"']+)\2\s*;?\s*$/.exec(text.slice(i, end));
       if (m !== null && m[1] !== "type") imports.set(m[1]!, m[3]!);
-      else if (/^\s*\{\s*semanticColors\s*\}\s*from\s*(["'])lapisui\/compiler-contracts\1\s*;?\s*$/.test(text.slice(i, end)))
-        imports.set("semanticColors", "lapisui/compiler-contracts#semanticColors");
+      else if (/^\s*\{\s*semanticColors\s*\}\s*from\s*(["'])@lapisui\/core\/compiler-contracts\1\s*;?\s*$/.test(text.slice(i, end)))
+        imports.set("semanticColors", "@lapisui/core/compiler-contracts#semanticColors");
       i = end;
       continue;
     }

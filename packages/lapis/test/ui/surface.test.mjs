@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Link, render, renderScenes } from 'lapisui';
-import { renderTest, renderNativeTest } from 'lapisui/testing';
-import * as registrations from 'lapisui/compiler-runtime';
+import { Link, render, renderScenes } from '@lapisui/core';
+import { renderTest, renderNativeTest } from '@lapisui/core/testing';
+import * as registrations from '@lapisui/core/compiler-runtime';
 
 test('web compiler-runtime exposes only compiler-emitted entry points (registrations, recipe decoder, the Web spread merge) and never substitutes a simulated native surface', () => {
   assert.deepEqual(Object.keys(registrations).sort(), ['componentChild', 'hostProps', 'mergeProps', 'recipeFromJSON', 'registerWebClasses', 'registerWebFonts', 'restProps']);

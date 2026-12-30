@@ -1,7 +1,7 @@
 /** Checkbox, Switch and RadioGroup: buttons with checked state, Space to toggle, data-state for styling. */
-import { createContext, Show, type Child, type ViewProps as BaseViewProps, type Element, type Event, type KeyboardEvent } from 'lapisui';
+import { createContext, Show, type Child, type ViewProps as BaseViewProps, type Element, type Event, type KeyboardEvent } from '@lapisui/core';
 import { type ButtonProps as BaseButtonProps } from './button.js';
-import { computed, defer, signal } from 'lapisui/signals';
+import { computed, defer, signal } from '@lapisui/core/signals';
 import { Controllable, renderPart, flag, later } from './shared.js';
 import { rovingFocus } from './behaviors.js';
 import type { RovingFocus } from './behaviors.js';

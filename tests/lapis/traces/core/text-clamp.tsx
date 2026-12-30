@@ -1,7 +1,7 @@
-import { View, Text } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, nodeW, nodeH, firstChildOf, nextSiblingOf, type TxRecord } from "lapisui/native-test";
+import { View, Text } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, nodeW, nodeH, firstChildOf, nextSiblingOf, type TxRecord } from "@lapisui/core/native-test";
 // line-clamp-1…6 / line-clamp-[n] / line-clamp-none and lineClamp in style. Only the first n lines are laid out and drawn; when more text follows,
 // the last line is cut as truncate does and gets an ellipsis ("..." shortened until it fits, surrogate pairs not split, no space before the ellipsis). Explicit newlines and CJK count as lines as usual.
 // Each text node prints its lines: line number (by y), glyph count, x of the first and last glyph, ASCII glyphs turned back into characters.

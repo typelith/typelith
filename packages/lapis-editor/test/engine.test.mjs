@@ -16,9 +16,9 @@ const hooks = registerHooks({
     return { format: "module", shortCircuit: true, source }
   },
   resolve(name, context, next) {
-    if (name === "lapisui" || name === "lapisui/bridge" || name === "lapisui/edit-surface")
+    if (name === "@lapisui/core" || name === "@lapisui/core/bridge" || name === "@lapisui/core/edit-surface")
       return { shortCircuit: true, url: new URL("./memory-surface.mjs", import.meta.url).href }
-    if (name === "lapisui/signals")
+    if (name === "@lapisui/core/signals")
       return { shortCircuit: true, url: new URL("../../lapis/src/signals/core.ts", import.meta.url).href }
     return next(name, context)
   },

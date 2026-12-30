@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Text, Link } from '../../lapis/dist/index.js';
 import { jsxDiagnostics, webComponent } from './support/jsx.mjs';
 
-const head = 'import { Text, Link } from "lapisui";\n';
+const head = 'import { Text, Link } from "@lapisui/core";\n';
 test('Link compiles to the built-in link element with href, disabled and onClick', async () => {
   const body = '<Text>see <Link href="/docs" disabled={false} class="underline" onClick={e=>e.preventDefault()}>docs</Link></Text>';
   assert.deepEqual(jsxDiagnostics(head + 'const A = () => ' + body), []);

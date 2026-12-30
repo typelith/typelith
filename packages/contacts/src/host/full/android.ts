@@ -2,7 +2,7 @@
 // READ_CONTACTS / WRITE_CONTACTS + ContactsContract full CRUD (RawContacts + Data rows). A create or an update is one batch, which the
 // provider applies whole or not at all.
 import type * as Contract from "../../contract.d.ts";
-import { closeOwned, PlatformError } from "@lapisui/core-types";
+import { closeOwned, PlatformError } from "@lapisui/capability-types";
 import { requestRuntimePermissions } from "@typelith/android/resources";
 import {
   ContentProviderOperation, ContentUris, ContentValues, LapisHost, Uri, type ContentProviderOperation_Builder, type ContentResolver, type Context, type Cursor,

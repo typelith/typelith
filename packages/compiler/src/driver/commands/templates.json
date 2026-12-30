@@ -13,10 +13,10 @@
   },
   "lapis": {
     "entry": "src/main.tsx",
-    "source": "import { Text, render } from \"lapisui\";\nconst app = render(() => <Text>Hello, Lith!</Text>, { width: 480, height: 320 });\nawait app.closed;",
+    "source": "import { Text, render } from \"@lapisui/core\";\nconst app = render(() => <Text>Hello, Lith!</Text>, { width: 480, height: 320 });\nawait app.closed;",
     "package": {
       "dependencies": {
-        "lapisui": "*"
+        "@lapisui/core": "*"
       },
       "lith": {
         "macros": {
@@ -26,7 +26,7 @@
     },
     "compilerOptions": {
       "jsx": "preserve",
-      "jsxImportSource": "lapisui",
+      "jsxImportSource": "@lapisui/core",
       "customConditions": ["typelith"]
     }
   }

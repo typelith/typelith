@@ -1,9 +1,9 @@
 // cursor-*: the window's mouse pointer is the effective cursor of the deepest element under the pointer (the capturing node while captured) (inherited as in CSS: text takes its element's,
 // a child's own overrides the inherited one); hover: variants and class switches take effect the next frame, and leaving the window returns to auto. NativeTestApp.cursor matches line by line between Node and native.
-import { View, Text } from "lapisui";
-import { signal } from "lapisui/signals";
+import { View, Text } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
 import { reg, h, nearest as nm } from "./trace-nodes.js";
-import { renderNativeTest, hitTest } from "lapisui/native-test";
+import { renderNativeTest, hitTest } from "@lapisui/core/native-test";
 const busy = signal(false);
 function App() {
     return (<View ref={reg("root")} class="flex flex-col gap-2 p-2 w-full h-full">

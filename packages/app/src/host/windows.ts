@@ -12,7 +12,7 @@
 // Single instance, alert / confirm, revealFile and locale are in ./windows-extra.ts; so are the NOT_IMPLEMENTED errors of
 // what is not written here (setBadge, requestReview, the deepLinks and openItems cursors).
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { executableName, fromWide, lastError, readWide, readPointer, wide } from "@typelith/windows/win32";
 import {
   CoTaskMemFree, FOLDERID_LocalAppData, FOLDERID_RoamingAppData, GetCurrentPackageFamilyName, GetModuleFileNameW,

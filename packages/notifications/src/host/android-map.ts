@@ -1,5 +1,5 @@
 // The pure part of @lapisui/notifications on Android (android.ts; unit-tested without a device).
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { unescapeTsvField } from "@typelith/android/resources";
 import type * as Contract from "../contract.d.ts";
 import { shownActions } from "./actions.js";

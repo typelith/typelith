@@ -5,7 +5,7 @@
 //   write*        ClipData.newPlainText / newHtmlText / newRawUri / ClipData.newUri (via LapisFileProvider.stageBytes for imagePng);
 //                 `sensitive` sets android.content.extra.IS_SENSITIVE (API 33+); localOnly and expiresInMs are UNSUPPORTED_OPTION
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, closeOwned, ownBytes, type Bytes } from "@lapisui/core-types";
+import { PlatformError, closeOwned, ownBytes, type Bytes } from "@lapisui/capability-types";
 import { BitmapFactory, Build_VERSION, ByteArrayOutputStream, ClipData, ClipData_Item, ClipboardManager, LapisFileProvider, PersistableBundle, Uri } from "../gen/android.gen.js";
 import { applicationContext } from "./android-bridge.js";
 

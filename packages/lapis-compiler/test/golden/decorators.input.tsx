@@ -1,4 +1,4 @@
-import { tracked as field, cached, batched } from 'lapisui/signals';
+import { tracked as field, cached, batched } from '@lapisui/core/signals';
 class Counter {
   @field accessor n: number = 0;
   @cached get twice(): number { return this.n * 2; }

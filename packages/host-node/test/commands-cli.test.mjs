@@ -46,9 +46,9 @@ test("offline explanations, unknown codes and reserved routes", async t => {
 test("scaffolds are independent and never overwrite existing source", async t => {
   const { dir, run, host } = context(t);
   // A template whose packages nobody can get makes no project
-  assert.match((await run("init", "lapis", "--template", "lapis")).error.message, /needs lapisui and @lapisui\/compiler, which are not on npm yet: .*checkout/);
+  assert.match((await run("init", "lapis", "--template", "lapis")).error.message, /needs @lapisui\/core and @lapisui\/compiler, which are not on npm yet: .*checkout/);
   assert.equal(existsSync(join(dir, "lapis")), false);
-  for (const name of ["lapisui", "@lapisui/compiler"]) {
+  for (const name of ["@lapisui/core", "@lapisui/compiler"]) {
     mkdirSync(join(dir, "node_modules", name), { recursive: true });
     writeFileSync(join(dir, "node_modules", name, "package.json"), "{}");
   }

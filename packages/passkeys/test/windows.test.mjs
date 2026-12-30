@@ -3,7 +3,7 @@
 // ceremonies are NOT-RUN in the VM without a FIDO2 / Windows Hello authenticator enrolled.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 

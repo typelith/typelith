@@ -1,14 +1,14 @@
-import { effect } from "lapisui/signals";
-import { setAttribute } from "lapisui/bridge";
-import { View, a11y } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
+import { effect } from "@lapisui/core/signals";
+import { setAttribute } from "@lapisui/core/bridge";
+import { View, a11y } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
 //
 // States derived from other nodes: group-* / named group / peer-* / focus-within / checked / first / last / odd / even /
 // empty, motion-reduce, and the commands compiled from static rotate / scale / translate and outline. Each frame prints the transaction and some effective style fields (native and Node
 // match line by line).
-import { For, Show } from "lapisui";
-import { renderNativeTest, styleField, nodeState2, setReducedMotion, focus, blur, screenX, screenY, nodeW, nodeH, type Node } from "lapisui/native-test";
+import { For, Show } from "@lapisui/core";
+import { renderNativeTest, styleField, nodeState2, setReducedMotion, focus, blur, screenX, screenY, nodeW, nodeH, type Node } from "@lapisui/core/native-test";
 const checked = signal(false);
 const items = signal<readonly number[]>([1, 2, 3]);
 const extra = signal(false);

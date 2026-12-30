@@ -1,7 +1,7 @@
 // What becomes of the GeoClue client and the proxies of @lapisui/location when a call of the service fails. The bus is stubbed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 /** `fails`: the calls that are refused. */
 async function geoclue(...fails) {

@@ -1,4 +1,4 @@
-import { attachments, View, type ViewProps, type Child } from 'lapisui';
+import { attachments, View, type ViewProps, type Child } from '@lapisui/core';
 import { carousel, type CarouselApi, type CarouselOptions } from '@lapisui/primitives/carousel';
 import { part } from './overrides.js';
 

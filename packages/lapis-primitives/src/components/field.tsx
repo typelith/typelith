@@ -1,6 +1,6 @@
-import { createContext, Input, type Child, type Event, type InputProps as BaseInputProps, type KeyboardEvent, type TextProps as BaseTextProps, type ViewProps as BaseViewProps, type InputElement, type Element } from 'lapisui';
-import { elementKind } from 'lapisui/bridge';
-import { signal } from 'lapisui/signals';
+import { createContext, Input, type Child, type Event, type InputProps as BaseInputProps, type KeyboardEvent, type TextProps as BaseTextProps, type ViewProps as BaseViewProps, type InputElement, type Element } from '@lapisui/core';
+import { elementKind } from '@lapisui/core/bridge';
+import { signal } from '@lapisui/core/signals';
 import { labelled, track } from './dialog.js';
 import { renderPart, later, uid } from './shared.js';
 

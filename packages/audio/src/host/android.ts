@@ -1,8 +1,8 @@
 // Android: @lapisui/audio main entry (0 microphone permissions).
 // Uses pure framework MediaPlayer, AudioManager focus/noisy coordinator, and android.media.session.MediaSession.
 import type * as Contract from "../contract.d.ts";
-import { mediaRequest, PlatformError, type MediaRequest, type Feed, type PlaybackStatus } from "@lapisui/core-types";
-import { latest, queuedFeed, type EventFeed } from "@lapisui/core-types/feed";
+import { mediaRequest, PlatformError, type MediaRequest, type Feed, type PlaybackStatus } from "@lapisui/capability-types";
+import { latest, queuedFeed, type EventFeed } from "@lapisui/capability-types/feed";
 import { androidApplication, createAndroidBinding } from "@typelith/android";
 import { JNI_TABLE } from "../gen/android.jni.gen.js";
 import { Context, LapisAudio, LapisContext, installTransport } from "../gen/android.gen.js";

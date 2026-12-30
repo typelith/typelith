@@ -1,6 +1,6 @@
-import { NavigationStack, Scroll, Single, View, type Element } from 'lapisui';
-import { tracked } from 'lapisui/signals';
-import { renderNativeTest } from 'lapisui/testing';
+import { NavigationStack, Scroll, Single, View, type Element } from '@lapisui/core';
+import { tracked } from '@lapisui/core/signals';
+import { renderNativeTest } from '@lapisui/core/testing';
 import { strictEqual } from 'lith:test';
 
 /** A page is covered while its scroll event is on the way: the event waits for the page to be back in the window. */

@@ -3,10 +3,10 @@
  * between options (rovingFocus), typing jumps (typeahead), Enter / Space / click choose one and close, Escape or an outside press
  * close, focus returns to the trigger. ArrowDown / ArrowUp / Enter / Space on the trigger open it with the chosen option focused.
  */
-import { createContext, Show, Portal, View, type Child, type TextProps as BaseTextProps, type ViewProps as BaseViewProps, type Element, type Event, type KeyboardEvent } from 'lapisui';
-import { expression } from 'lapisui/bridge';
+import { createContext, Show, Portal, View, type Child, type TextProps as BaseTextProps, type ViewProps as BaseViewProps, type Element, type Event, type KeyboardEvent } from '@lapisui/core';
+import { expression } from '@lapisui/core/bridge';
 import { type ButtonProps as BaseButtonProps } from './button.js';
-import { defer, effect, signal } from 'lapisui/signals';
+import { defer, effect, signal } from '@lapisui/core/signals';
 import { PopupList, PopupState, textOf } from './popup.js';
 import { Controllable, renderPart, flag, later, openState } from './shared.js';
 import { anchored, asWide, fitted } from './anchored.js';

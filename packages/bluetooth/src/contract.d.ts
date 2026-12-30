@@ -1,4 +1,4 @@
-import type { Bytes, Feed, Lease } from "@lapisui/core-types";
+import type { Bytes, Feed, Lease } from "@lapisui/capability-types";
 
 export interface Device { id: string; name: string | null; connect(): Promise<BleConnection> }
 export interface Characteristic { service: string; characteristic: string }

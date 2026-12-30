@@ -1,7 +1,7 @@
-import { View, Text } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, traceNodeCalls, nodeX, nodeY, nodeW, nodeH, firstChildOf, type TxRecord } from "lapisui/native-test";
+import { View, Text } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, traceNodeCalls, nodeX, nodeY, nodeW, nodeH, firstChildOf, type TxRecord } from "@lapisui/core/native-test";
 const progress = signal(10);
 const fade = signal(1);
 const shift = signal(0);

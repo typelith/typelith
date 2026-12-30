@@ -1,4 +1,4 @@
-// A type facade for `@typelith/dbus` in the checker-only contract test (the contracts.test.mjs suites of biometrics and lapis-core-types): packages/dbus/src/index.ts imports
+// A type facade for `@typelith/dbus` in the checker-only contract test (the contracts.test.mjs suites of biometrics and lapis-capability-types): packages/dbus/src/index.ts imports
 // `lith:native:dbus`, which only exists inside a `lith build`. The shapes below are the ones the generated modules
 // (src/gen/linux.gen.ts) and the Linux hosts use; the end-to-end tests build the real thing.
 declare module "@typelith/dbus" {

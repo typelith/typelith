@@ -1,8 +1,8 @@
 // Design language S4: restyling @lapisui/kit by recipe name. The core applies override layers (variants(), S3); this module is the one
 // place they come from: <UI.Overrides> in the ownership tree (portals included, since a context follows the owner scopes).
-import { createContext, type Child, type ClassValue, type RecipeOverride } from 'lapisui';
-import { lazyChild, sessionService } from 'lapisui/bridge';
-import { defer } from 'lapisui/signals';
+import { createContext, type Child, type ClassValue, type RecipeOverride } from '@lapisui/core';
+import { lazyChild, sessionService } from '@lapisui/core/bridge';
+import { defer } from '@lapisui/core/signals';
 import { buttonVariants, dialogVariants, parts, partsVariants } from './recipes.js';
 
 type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive';

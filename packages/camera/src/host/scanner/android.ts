@@ -1,6 +1,6 @@
 // Android: QR codes in the frames of a LapisCamera session, read by crates/lith-barcode on a thread of LapisScanner; without Google services.
 import type * as Contract from "../../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { createAndroidBinding } from "@typelith/android";
 import { installScanner } from "lith:native:barcode";
 import { LapisScanner, installTransport } from "../../gen/android-scanner.gen.js";

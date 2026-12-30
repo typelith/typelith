@@ -1,8 +1,8 @@
-import { View, Text, refresh } from "lapisui";
+import { View, Text, refresh } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal, defer } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, traceNodeCalls, dispatch } from "lapisui/native-test";
+import { signal, defer } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, traceNodeCalls, dispatch } from "@lapisui/core/native-test";
 // refresh(): rebuild the UI tree from the root. Component functions run again, defer cleanups of the old tree run and old nodes are removed; module-level signals are kept;
 // several calls within one microtask merge into one; after the rebuild a single child is still attached under the test UI root (the new node is visible in the frame).
 const store = signal(1);

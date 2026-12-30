@@ -2,13 +2,13 @@
 // Every shape is a compositor group (SetPath) whose box comes from geometry (not part of flex); fill / stroke / strokeLinecap inherit along <Svg> / <G>; a G transform is folded into
 // the shape's matrix; gradients are uploaded once by content (UploadGradient) and released when replaced (ReleaseGradient); <G clipPath> and clipPath of View are SetClip
 // (the subtree is drawn into a layer multiplied by the clip path coverage), and nothing is hit outside the clip; with strokeEnd of a shape bound to a MotionValue the trim runs on the compositor thread.
-import { View, linearGradient, radialGradient } from "lapisui";
-import { Svg, G, Circle, Line, Polyline, Path, Rect } from "lapisui/svg";
-import { nativeNode } from "lapisui/native";
-import { motionValue } from "lapisui/motion";
-import { signal } from "lapisui/signals";
-import { renderNativeTest, formatRecord, type TxRecord } from "lapisui/native-test";
-import { pixel } from "lapisui/compositor";
+import { View, linearGradient, radialGradient } from "@lapisui/core";
+import { Svg, G, Circle, Line, Polyline, Path, Rect } from "@lapisui/core/svg";
+import { nativeNode } from "@lapisui/core/native";
+import { motionValue } from "@lapisui/core/motion";
+import { signal } from "@lapisui/core/signals";
+import { renderNativeTest, formatRecord, type TxRecord } from "@lapisui/core/native-test";
+import { pixel } from "@lapisui/core/compositor";
 
 const orange = linearGradient({ x1: 0, y1: 0, x2: 0, y2: 1, stops: [[0, "#f97316ff"], [1, "#2563ebff"]] });
 const glow = radialGradient({ cx: 0.5, cy: 0.5, r: 0.5, stops: [[0, "#ffffffff"], [1, "#7c3aedff"]] });

@@ -1,4 +1,4 @@
-// Windows (@lapisui/window): wraps the active Lapis surface lifecycle (lapisui/window-runtime) and binds Win32
+// Windows (@lapisui/window): wraps the active Lapis surface lifecycle (@lapisui/core/window-runtime) and binds Win32
 // SetWindowDisplayAffinity / SetWindowTextW via ../gen/windows.gen.ts (`lith bindgen winmd` of Windows.Win32.winmd,
 // roots in ../../bindgen/windows/win32.roots).
 // - setCaptureProtection: calls SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE | WDA_NONE) on the Lapis HWND;
@@ -9,7 +9,7 @@
 //   application that did not pass the right on; then, and without a user action, the task bar button flashes (FlashWindowEx).
 // - openWindow: NOT_IMPLEMENTED, asDesktopWindow: null (multi-window orchestration is separate).
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { wide } from "@typelith/windows/win32";
 import { SetWindowDisplayAffinity, SetWindowTextW, WINDOW_DISPLAY_AFFINITY } from "../gen/windows.gen.js";
 import { activate, events, mounted } from "./lifecycle.js";

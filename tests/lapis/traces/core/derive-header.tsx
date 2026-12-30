@@ -3,11 +3,11 @@
 // Asserted: the mount frame uploads the program, creates the derived value and binds; afterwards scrollY.animateTo sends only one value-animate, the compositor shrinks, fades and moves the title frame by frame,
 // no transaction has a title command (0 from the UI thread); the presented scale equals bit for bit the value of the same function computed in TS (lithrt Math and the expression engine share one libm);
 // a boolean derived value is reported back once, only when it crosses the threshold.
-import { View } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import { motionValue, derive, compositorFn, interpolate } from "lapisui/motion";
-import { renderNativeTest, type TxRecord } from "lapisui/native-test";
-import { presented } from "lapisui/compositor";
+import { View } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import { motionValue, derive, compositorFn, interpolate } from "@lapisui/core/motion";
+import { renderNativeTest, type TxRecord } from "@lapisui/core/native-test";
+import { presented } from "@lapisui/core/compositor";
 
 const MIN = 0.5;                       // top-level constant: inlined by the macro
 const STOPS = [0, 120, 240] as const;

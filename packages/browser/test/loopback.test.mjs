@@ -22,7 +22,7 @@ test("Windows loopback allows undefined state (rejects only empty string) and Li
     resolve(specifier, context, next) {
       if (specifier === "lith:http") return { url: httpStub, shortCircuit: true };
       if (context.parentURL?.includes("/browser/src/host/linux.ts") &&
-          ["lapisui/window-runtime", "../gen/linux.gen.js", "./linux-dbus.js", "./linux-portal.js"].includes(specifier)) {
+          ["@lapisui/core/window-runtime", "../gen/linux.gen.js", "./linux-dbus.js", "./linux-portal.js"].includes(specifier)) {
         return { url: linuxStub, shortCircuit: true };
       }
       return next(specifier, context);
@@ -64,12 +64,12 @@ test("Windows loopback allows undefined state (rejects only empty string) and Li
 });
 
 test("a session aborted while its server starts opens no browser and closes the server", async () => {
-  const { importWithStubs } = await import("../../lapis-core-types/test/support/stub-host.mjs");
+  const { importWithStubs } = await import("../../lapis-capability-types/test/support/stub-host.mjs");
   for (const host of ["loopback", "linux", "android"]) {
     const state = { started: Promise.withResolvers(), log: [] };
     const nothing = `export const OpenURI = {}, SESSION = {}, PORTAL = "", PORTAL_PATH = "", busError = e => e, responseError = () => undefined, portalRequest = async () => { state.log.push("open"); return { code: 0 }; };`;
     const module = await importWithStubs(new URL(`../src/host/${host}.ts`, import.meta.url), {
-      "lapisui/window-runtime": "export const currentLifecycle = () => undefined;",
+      "@lapisui/core/window-runtime": "export const currentLifecycle = () => undefined;",
       "lith:http": `export const serve = async () => { await state.started.promise; return { port: 1, async close() { state.log.push("closed"); } }; };`,
       "../gen/linux.gen.js": nothing, "./linux-dbus.js": nothing, "./linux-portal.js": nothing,
       "./android-bridge.js": `export const applicationContext = () => ({ getPackageManager: () => ({ close() {}, resolveService: () => undefined, queryIntentServices: () => [] }), startActivity() { state.log.push("open"); } });`,
@@ -90,12 +90,12 @@ test("a session aborted while its server starts opens no browser and closes the 
 });
 
 test("Linux auth stops waiting for the redirect when its window closes or the caller aborts", async () => {
-  const { importWithStubs } = await import("../../lapis-core-types/test/support/stub-host.mjs");
+  const { importWithStubs } = await import("../../lapis-capability-types/test/support/stub-host.mjs");
   for (const source of ["window", "caller"]) {
     const window = new AbortController(), caller = new AbortController();
     const state = { owner: { mounted: true, closing: window.signal }, closed: 0, opened: Promise.withResolvers() };
     const linux = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-      "lapisui/window-runtime": "export const currentLifecycle = () => state.owner;",
+      "@lapisui/core/window-runtime": "export const currentLifecycle = () => state.owner;",
       "lith:http": "export const serve = async () => ({ port: 1, async close({ force }) { if (force) state.closed++; } });",
       "../gen/linux.gen.js": "export const OpenURI = {};",
       "./linux-dbus.js": "export const SESSION = {}, busError = e => e;",
@@ -124,11 +124,11 @@ test("Linux auth stops waiting for the redirect when its window closes or the ca
 });
 
 test("Windows auth stops waiting when its window closes, and openInApp refuses what is no URL", async () => {
-  const { importWithStubs } = await import("../../lapis-core-types/test/support/stub-host.mjs");
+  const { importWithStubs } = await import("../../lapis-capability-types/test/support/stub-host.mjs");
   const window = new AbortController();
   const state = { owner: { mounted: true, closing: window.signal } };
   const host = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
-    "lapisui/window-runtime": "export const currentLifecycle = () => state.owner;",
+    "@lapisui/core/window-runtime": "export const currentLifecycle = () => state.owner;",
     "@typelith/windows/win32": "export const wide = text => text;",
     "../gen/windows.gen.js": "export const ShellExecuteW = () => 33n;",
     "./loopback.js": `export const loopbackAuthSession = async opts => new Promise(resolve => opts.signal.addEventListener("abort", () => resolve({ status: "cancelled" })));`,
@@ -144,7 +144,7 @@ test("Windows auth stops waiting when its window closes, and openInApp refuses w
 });
 
 test("an Android loopback sign-in answers a wrong state and keeps waiting", async () => {
-  const { importWithStubs } = await import("../../lapis-core-types/test/support/stub-host.mjs");
+  const { importWithStubs } = await import("../../lapis-capability-types/test/support/stub-host.mjs");
   const state = {};
   const android = await importWithStubs(new URL("../src/host/android.ts?state", import.meta.url), {
     "lith:http": "export const serve = async (options, handler) => { state.handler = handler; return { port: 1, async close() {} }; };",
@@ -162,7 +162,7 @@ test("an Android loopback sign-in answers a wrong state and keeps waiting", asyn
 });
 
 test("desktop loopback guards malformed request targets with 400 and malformed authorizationUrl with PlatformError", async () => {
-  const { importWithStubs } = await import("../../lapis-core-types/test/support/stub-host.mjs");
+  const { importWithStubs } = await import("../../lapis-capability-types/test/support/stub-host.mjs");
   const state = { closed: 0 };
   const { loopbackAuthSession } = await importWithStubs(new URL("../src/host/loopback.ts?malformed", import.meta.url), {
     "lith:http": "export const serve = async (_opts, handler) => { state.handler = handler; return { port: 54321, async close() { state.closed++; } }; };",

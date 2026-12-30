@@ -6,7 +6,7 @@ import { ContentUriSource, documentCall } from "@typelith/android/document";
 //   exportFile     saveFile + streaming pipeTo
 //   pickMedia      Android 13+ Photo Picker (ACTION_PICK_IMAGES) for image/video; SAF ACTION_OPEN_DOCUMENT fallback for audio or API < 33
 import type * as Contract from "../contract.ts";
-import { closeOwned, PlatformError, type Bytes } from "@lapisui/core-types";
+import { closeOwned, PlatformError, type Bytes } from "@lapisui/capability-types";
 import { Build_VERSION, DocumentsContract, Intent, LapisDocument, LapisHost, type Context, type Uri } from "../gen/android.gen.js";
 import { applicationContext } from "./android-bridge.js";
 import { readAtMost } from "./read-bytes.js";

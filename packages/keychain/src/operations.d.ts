@@ -1,4 +1,4 @@
-import type { Bytes } from "@lapisui/core-types";
+import type { Bytes } from "@lapisui/capability-types";
 import type { KeychainOptions } from "./contract.ts";
 
 /** An empty account is refused with UNSUPPORTED_OPTION by every function here, on every platform that has a keychain. */

@@ -232,7 +232,7 @@ test("lapis-compiler theme, assets, and lith-macro produce identical logical res
         new Map([[`${root}/fonts/AppSans.ttf`, fontBytes]]),
       );
       const f = lapis("app:src/main.tsx");
-      const site = f.jsx("lapisui:src/dom/elements.ts#View", { class: f.str("flex p-4 bg-brand") });
+      const site = f.jsx("@lapisui/core:src/dom/elements.ts#View", { class: f.str("flex p-4 bg-brand") });
       const macroCtx = f.run(mods.lithMacro.macro, site, { options: {}, project: vp.project });
       assert.deepEqual(macroCtx.diagnostics, []);
 

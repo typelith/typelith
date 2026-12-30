@@ -1,4 +1,4 @@
-import { PlatformError, type Bytes } from "@lapisui/core-types";
+import { PlatformError, type Bytes } from "@lapisui/capability-types";
 import { DBusTransport, SESSION } from "@typelith/dbus";
 import { programName, sandboxId } from "@typelith/dbus/service";
 import { DBus, installTransport } from "../../gen/linux-signing.gen.js";

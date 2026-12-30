@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 test("on Windows an aborted keepAwake was closed by the program, not revoked by the system", async () => {
   const source = new URL("../src/host/power/windows.ts", import.meta.url), state = { closed: 0 };
@@ -35,7 +35,7 @@ test("on Windows a failed look at the network in a change callback is dropped, n
     "../../gen/windows-network.gen.js": `export const installTransport = () => {}, NetworkInformation = {
       getInternetConnectionProfile() { if (state.broken) throw new Error("gone"); },
       onNetworkStatusChanged(changed) { state.changed = changed; return 1; }, offNetworkStatusChanged() {} };`,
-    "@lapisui/core-types/feed": `export const latest = start => { const abort = new AbortController(); state.seen = []; void start(value => state.seen.push(value), abort.signal); return { close: () => abort.abort() }; };`,
+    "@lapisui/capability-types/feed": `export const latest = start => { const abort = new AbortController(); state.seen = []; void start(value => state.seen.push(value), abort.signal); return { close: () => abort.abort() }; };`,
     "./others.js": `export const nameOf = () => null, others = () => () => {};`,
   }, state);
   const feed = watchNetwork();

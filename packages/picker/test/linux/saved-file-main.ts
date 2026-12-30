@@ -1,7 +1,7 @@
 // Built and run by ../saved-file.test.mjs: argv[2] is a directory of old files the test checks afterwards.
 import { pickedFile } from "../../src/host/linux-files.js";
 import { exportTo, savedFile } from "../../src/host/saved-file.js";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import * as process from "lith:process";
 
 const dir = process.argv[2] ?? "";

@@ -1,15 +1,15 @@
-import { effect } from "lapisui/signals";
-import { setAttribute } from "lapisui/bridge";
-import { View, Text } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
+import { effect } from "@lapisui/core/signals";
+import { setAttribute } from "@lapisui/core/bridge";
+import { View, Text } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
 //
 // Frames of states derived from other nodes and of static transforms: group-hover cards (unnamed and named group), peer-checked
 // checkboxes and labels, the focus-within input frame (focus moved in by Tab, focus-visible:outline inside), odd / even / first / last rows (parity flips after inserting at the front),
 // rotate / scale / translate (hover zoom). The framebuffer checksums of several frame PNGs (out/frames/lapis-states-*.png) are compared with golden values;
 // effective styles are asserted too. Node and native output match line by line.
-import { For } from "lapisui";
-import { renderNativeTest, styleField, nodeState2, screenX, screenY, nodeW, nodeH, type Node } from "lapisui/native-test";
+import { For } from "@lapisui/core";
+import { renderNativeTest, styleField, nodeState2, screenX, screenY, nodeW, nodeH, type Node } from "@lapisui/core/native-test";
 const checked = signal(false);
 const rows = signal<readonly string[]>(["alpha", "beta", "gamma", "delta"]);
 let card!: Node;

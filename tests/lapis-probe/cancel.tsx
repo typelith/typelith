@@ -1,5 +1,5 @@
-import { View, press } from "lapisui";
-import { renderNativeTest } from "lapisui/native-test";
+import { View, press } from "@lapisui/core";
+import { renderNativeTest } from "@lapisui/core/native-test";
 
 let events = "";
 const app = renderNativeTest(() => <View class="h-20 w-20"

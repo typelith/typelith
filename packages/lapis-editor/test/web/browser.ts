@@ -1,5 +1,5 @@
 import { mount } from "../../src/web/mount.ts"
-import { View } from "lapisui"
+import { View } from "@lapisui/core"
 import { editor, type EditorView, type GetPos } from "../../src/web/index.ts"
 import { runContract } from "../contract/run.ts"
 import { Clock, writerSpec } from "../contract/protocol.ts"

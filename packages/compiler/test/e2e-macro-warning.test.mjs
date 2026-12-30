@@ -32,19 +32,19 @@ function writeApp(dir, mainText) {
     name: "warn-app",
     private: true,
     type: "module",
-    dependencies: { lapisui: `file:${join(root, "packages/lapis")}` },
+    dependencies: { "@lapisui/core": `file:${join(root, "packages/lapis")}` },
     lith: { macros: { "@lapisui/compiler": {} } },
   }));
   const lapisSrc = (p) => [join(root, "packages/lapis/src", p)];
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({
     extends: join(root, "packages/tsconfig/tsconfig.json"),
     compilerOptions: {
-      moduleDetection: "force", module: "NodeNext", customConditions: ["typelith", "lith"], jsx: "react-jsx", jsxImportSource: "lapisui",
+      moduleDetection: "force", module: "NodeNext", customConditions: ["typelith", "lith"], jsx: "react-jsx", jsxImportSource: "@lapisui/core",
       paths: {
         "@lapisui/compiler/style": [join(root, "packages/lapis-compiler/src/style.ts")],
-        lapisui: lapisSrc("index.ts"), "lapisui/signals": lapisSrc("signals/index.ts"),
-        "lapisui/native": lapisSrc("native.ts"), "lapisui/native-test": lapisSrc("host/testing/probe.ts"), "lapisui/jsx-runtime": lapisSrc("jsx-runtime.ts"),
-        "lapisui/components": lapisSrc("components/index.ts"),
+        "@lapisui/core": lapisSrc("index.ts"), "@lapisui/core/signals": lapisSrc("signals/index.ts"),
+        "@lapisui/core/native": lapisSrc("native.ts"), "@lapisui/core/native-test": lapisSrc("host/testing/probe.ts"), "@lapisui/core/jsx-runtime": lapisSrc("jsx-runtime.ts"),
+        "@lapisui/core/components": lapisSrc("components/index.ts"),
       },
     },
     files: ["main.tsx"],
@@ -52,12 +52,12 @@ function writeApp(dir, mainText) {
   writeFileSync(join(dir, "main.tsx"), mainText);
 }
 
-const BAD = `import { View, Text } from "lapisui";
+const BAD = `import { View, Text } from "@lapisui/core";
 export function Row() {
   return <View class="flex-row gap-2"><Text>a</Text><Text>b</Text></View>;
 }
 `;
-const GOOD = `import { View, Text } from "lapisui";
+const GOOD = `import { View, Text } from "@lapisui/core";
 export function Row() {
   return <View class="flex flex-row gap-2"><Text>a</Text><Text>b</Text></View>;
 }

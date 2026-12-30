@@ -1,5 +1,5 @@
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, unsupported, webError } from "@lapisui/core-types";
+import { PlatformError, unsupported, webError } from "@lapisui/capability-types";
 import { createChannel, interactions } from "./unsupported.js";
 import { iconBytes } from "./icon.js";
 import { shownActions } from "./actions.js";

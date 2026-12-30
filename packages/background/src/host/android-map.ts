@@ -1,4 +1,4 @@
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import type { ScheduleOptions, TaskEntry } from "../contract.d.ts";
 
 export function validId(id: string): void {

@@ -1,5 +1,5 @@
 // The driver of a native test: synthetic input, frame stepping and diagnostics over a running app (app.ts). Only
-// `#native-test` (lapisui/testing) and host/testing/probe.ts import this module; a product build never loads it.
+// `#native-test` (@lapisui/core/testing) and host/testing/probe.ts import this module; a product build never loads it.
 import { holding } from '../../runtime/callbacks.js';
 import { EditKind as K } from "../protocol/ui-commit.gen.js";
 import { getNativeHost, getNativeSession } from "./native.js";
@@ -23,7 +23,7 @@ export interface TxRecord {
   readonly v: number[];
 }
 
-/** NativeTestApp with the probes of `lapisui/native-test`. Nodes are native handles, coordinates are window coordinates. */
+/** NativeTestApp with the probes of `@lapisui/core/native-test`. Nodes are native handles, coordinates are window coordinates. */
 export interface NativeProbe extends NativeTestApp {
   /** Wall time blocked on the compositor in the last synchronous frame. */
   readonly stepMs: number;

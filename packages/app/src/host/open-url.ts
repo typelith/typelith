@@ -1,5 +1,5 @@
 // Which URLs openUrl hands to the system: all but those below, the same on every platform.
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 
 const REFUSED: readonly string[] = [
   // files and other applications' documents

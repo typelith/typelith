@@ -110,7 +110,7 @@ test("thirdPartyNotices() gives a program its own list", async t => {
 
 test("a Linux Lapis app without media costs the same with AV in the catalog or absent", async t => {
   if (process.platform !== "linux") return t.skip("NOT RUN: requires the Linux toolchain prefix");
-  const dir = program(t, { "main.ts": 'import { render, View } from "lapisui";\nrender(() => View({}), { width: 64, height: 64 }).close();\n' });
+  const dir = program(t, { "main.ts": 'import { render, View } from "@lapisui/core";\nrender(() => View({}), { width: 64, height: 64 }).close();\n' });
   const target = join(prefix, "lib/lith", rustTriple("linux", process.arch));
   const manifest = join(target, "manifest.json"), summary = join(target, "abi-manifest.json");
   const catalog = JSON.parse(readFileSync(manifest)), removed = new Set(["av"]);

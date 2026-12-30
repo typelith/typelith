@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 test("on Windows watchLocale tells of a changed setting, once, until it is closed", async t => {
   t.mock.timers.enable({ apis: ["setInterval"] });

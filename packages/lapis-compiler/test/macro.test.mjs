@@ -71,7 +71,7 @@ test('the standalone candidate scan and JSX transform read the same original lit
 
 test('Web preserves lexical component bindings for path imports and local imports', () => {
   const lapisIndex = join(ROOT, 'packages/lapis/src/index.ts');
-  const resolve = (spec, from) => (spec === 'lapisui' || spec === '../lapis/src/index.ts' ? lapisIndex : undefined);
+  const resolve = (spec, from) => (spec === '@lapisui/core' || spec === '../lapis/src/index.ts' ? lapisIndex : undefined);
   const viaPath = transform({ file: join(ROOT, 'packages/x/a.tsx'), text: 'import { View } from "../lapis/src/index.ts";\nconst v = <View/>;\n', resolve });
   assert.match(viaPath.code, /jsx\(View/);
   const unresolved = transform({ file: join(ROOT, 'packages/x/a.tsx'), text: 'import { View } from "./elsewhere.ts";\nconst v = <View/>;\n' });
@@ -120,7 +120,7 @@ test('Vite host: enforce pre, the same bytes as the Node host, collections as vi
   // With theme disabled, lapis-motion fails on animate-wiggle before it can
   // contribute animate-in. Exercise the extraction phase independently of sample order.
   const nativeFile = join(ROOT, 'native-animation.tsx');
-  const nativeText = 'import {View} from "lapisui"; const v = <View class="animate-in"/>;';
+  const nativeText = 'import {View} from "@lapisui/core"; const v = <View class="animate-in"/>;';
   const native = transform({file:nativeFile, text:nativeText, options:{collections:COLLECTIONS}});
   assert.ok(native.collections.some(item => item.kind === 'class' && item.literal === 'animate-in'));
   // (a plugin of its own: a class that turns up after the styles were emitted is an error of its own)
@@ -143,18 +143,18 @@ test('Vite dev: a file whose collection entries change invalidates the virtual m
   plugin.buildStart.call({ addWatchFile() {} });
   const hook = { error(m) { throw new Error(m); }, warn() {}, addWatchFile() {} };
   const file = join(ROOT, 'out', 'dev-app.tsx');
-  plugin.transform.call(hook, 'import { View } from "lapisui";\nconst v = <View class="p-2"/>;\n', file);
+  plugin.transform.call(hook, 'import { View } from "@lapisui/core";\nconst v = <View class="p-2"/>;\n', file);
   assert.deepEqual(invalidated, ['js', 'css']);
-  plugin.transform.call(hook, 'import { View } from "lapisui";\nconst v = <View class="p-2"/>; const n = 1;\n', file);
+  plugin.transform.call(hook, 'import { View } from "@lapisui/core";\nconst v = <View class="p-2"/>; const n = 1;\n', file);
   assert.deepEqual(invalidated, ['js', 'css'], 'same entries: no invalidation');
-  plugin.transform.call(hook, 'import { View } from "lapisui";\nconst v = <View class="p-4"/>;\n', file);
+  plugin.transform.call(hook, 'import { View } from "@lapisui/core";\nconst v = <View class="p-4"/>;\n', file);
   assert.deepEqual(invalidated, ['js', 'css', 'js', 'css']);
   assert.deepEqual(sent, ['full-reload', 'full-reload']);
   assert.match(plugin.load('/@lapisui/styles.css'), /padding-top:var\(--spacing-4/);
 });
 
 test('collections: contributions are plain data, ordered as found; the emitters own the target rules', () => {
-  const r = transform({ file: 'c.tsx', text: 'import { View, Icon } from "lapisui";\nimport { styleOf } from "lapisui/native-test";\nconst s = styleOf("p-2");\nconst v = <View class="flex"><Icon name="search"/></View>;\n' });
+  const r = transform({ file: 'c.tsx', text: 'import { View, Icon } from "@lapisui/core";\nimport { styleOf } from "@lapisui/core/native-test";\nconst s = styleOf("p-2");\nconst v = <View class="flex"><Icon name="search"/></View>;\n' });
   assert.deepEqual(JSON.parse(JSON.stringify(r.collections)), r.collections);
   assert.deepEqual(r.collections.map((c) => c.kind), ['candidates', 'class']);
   assert.deepEqual(r.collections[0].words, ['p-2', 'flex', 'search']);

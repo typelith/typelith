@@ -17,9 +17,9 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 
 const source = (site) => `
 import * as proc from "lith:process";
-import { View, Text } from "lapisui";
-import { signal } from "lapisui/signals";
-import { renderNativeTest } from "lapisui/native-test";
+import { View, Text } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { renderNativeTest } from "@lapisui/core/native-test";
 
 const suffix = signal("!");
 interface CardProps { label: string; tone?: string; size?: number; "data-note"?: string }
@@ -40,7 +40,7 @@ test('a value-only edit of a component site applies in place with its state; a s
   let child;
   try {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({
-      name: 'hot-props', type: 'module', dependencies: { lapisui: 'file:../../../packages/lapis' },
+      name: 'hot-props', type: 'module', dependencies: { "@lapisui/core": 'file:../../../packages/lapis' },
       lith: { macros: { '@lapisui/compiler': {} } },
     }));
     const project = join(dir, 'tsconfig.json');

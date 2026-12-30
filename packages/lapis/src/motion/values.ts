@@ -1,10 +1,10 @@
 /**
- * Values of lapisui/motion: two MotionValue backends.
+ * Values of @lapisui/core/motion: two MotionValue backends.
  *
  * - Native (CompositorCore): values live in the compositor's value table. TS writes (set / jump / animateTo / stop); the compositor advances animations, evaluates derived values and writes them into bound
  *   element channels; `subscribe` is delivered coalesced once per frame (nothing sent without subscribers); `.value` reads the value presented in the last frame and does not track. The host (host/native/values-native.ts)
  *   passes ValueChange / ValueEnd / ValueFault events to dispatchValueEvent.
- * - Script (ScriptCore): Web (rAF), lapisui/testing (virtual clock) and values given an explicit MotionClock. Animation uses Track (same formulas as anim.rs of the compositor);
+ * - Script (ScriptCore): Web (rAF), @lapisui/core/testing (virtual clock) and values given an explicit MotionClock. Animation uses Track (same formulas as anim.rs of the compositor);
  *   derived values call `fn` in TS.
  *
  * Binding (style={{ x: v }}) is bindStyle; only compositor properties can be bound (translate, scale, rotate, opacity, background color, border color); layout properties have no MotionValue in the types.
@@ -704,7 +704,7 @@ function numbers(r: unknown): number[] {
   for (const x of r as readonly unknown[]) out.push(typeof x === 'boolean' ? (x ? 1 : 0) : x as number);
   return out;
 }
-// In dev mode, script values (Web, lapisui/testing) also run the ir with the TS reference interpreter (vm.ts) and warn once when it differs from fn.
+// In dev mode, script values (Web, @lapisui/core/testing) also run the ir with the TS reference interpreter (vm.ts) and warn once when it differs from fn.
 // Both sides use the same engine's Math, so compare bit by bit (NaN equals NaN, −0 differs from 0). Production registers nothing and only calls fn.
 let irCheck: ((ir: readonly number[], args: readonly number[]) => number[]) | null = null;
 /** Registers (null turns off) the dev-mode ir / fn comparison: turned on by Web dev builds (registerWebClasses) and lapis/testing. */

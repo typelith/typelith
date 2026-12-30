@@ -1,4 +1,4 @@
-import type { Bytes, Lease } from "@lapisui/core-types";
+import type { Bytes, Lease } from "@lapisui/capability-types";
 
 // Native projects have no DOM constructors. Keep the browser element type when present.
 type WebElement = typeof globalThis extends { HTMLIFrameElement: { prototype: infer E } } ? E : never;

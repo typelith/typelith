@@ -1,6 +1,6 @@
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed, type UserAction } from "@lapisui/core-types";
-import { currentLifecycle, type WindowLifecycle } from "lapisui/window-runtime";
+import { PlatformError, type Feed, type UserAction } from "@lapisui/capability-types";
+import { currentLifecycle, type WindowLifecycle } from "@lapisui/core/window-runtime";
 
 export function fail(): never { throw new PlatformError("NOT_IMPLEMENTED"); }
 

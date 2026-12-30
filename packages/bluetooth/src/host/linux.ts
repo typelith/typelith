@@ -1,6 +1,6 @@
 // BlueZ associates the discovery filter with the caller. Only one scan may own it at a time.
-import { ownBytes, PlatformError, type Bytes, type Feed } from "@lapisui/core-types";
-import { queuedFeed } from "@lapisui/core-types/feed";
+import { ownBytes, PlatformError, type Bytes, type Feed } from "@lapisui/capability-types";
+import { queuedFeed } from "@lapisui/capability-types/feed";
 import { DBusTransport, dbusServiceAbsent, dbusErrorName, platformCode, fds } from "@typelith/dbus";
 import type { BleConnection, Characteristic, Device } from "../contract.d.ts";
 import { Adapter1, Device1, GattCharacteristic1, ObjectManager, installTransport, type DBusValue } from "../gen/linux.gen.js";

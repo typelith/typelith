@@ -1,6 +1,6 @@
 // The pure part of @lapisui/keychain on Android (android.ts; unit-tested without a device): names, the ciphertext envelope and the
 // mapping of the platform's exceptions onto the contract's error codes.
-import { PlatformError, type PlatformErrorCode } from "@lapisui/core-types";
+import { PlatformError, type PlatformErrorCode } from "@lapisui/capability-types";
 import type * as Contract from "../contract.ts";
 
 export const KEY_PURPOSE_ENCRYPT_DECRYPT = 3; // KeyProperties.PURPOSE_ENCRYPT | PURPOSE_DECRYPT

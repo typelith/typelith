@@ -69,12 +69,12 @@ lith bench                        # *.bench.ts
 The packages of Lapis UI are not on npm, so a project that uses them has to be inside a [checkout of the repository](#building-from-source) after `pnpm install`, for example in `out/`. There `lith init --template lapis` writes this entry:
 
 ```tsx
-import { Text, render } from "lapisui";
+import { Text, render } from "@lapisui/core";
 const app = render(() => <Text>Hello, Lith!</Text>, { width: 480, height: 320 });
 await app.closed;
 ```
 
-The `lapisui` packages are not on npm, so a directory outside the checkout cannot resolve them. Make the app a directory of `examples`, for instance `examples/hello`, with the entry above as `main.tsx`, the `package.json` of `examples/lapis-motion` without its `theme` and `unknownClass` options, and this `tsconfig.json`:
+The `@lapisui/core` packages are not on npm, so a directory outside the checkout cannot resolve them. Make the app a directory of `examples`, for instance `examples/hello`, with the entry above as `main.tsx`, the `package.json` of `examples/lapis-motion` without its `theme` and `unknownClass` options, and this `tsconfig.json`:
 
 ```json
 { "extends": "../tsconfig.base.json", "files": ["main.tsx"] }

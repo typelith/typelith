@@ -2,8 +2,8 @@ import { requestRuntimePermissions } from "@typelith/android/resources";
 // Android @lapisui/speech/recognize (isolated module speech_recognize_android):
 // RECORD_AUDIO permission + strict API 31+ on-device verification (never silently falls back to cloud).
 import type * as Contract from "../../contract.d.ts";
-import { PlatformError, type PlatformErrorCode } from "@lapisui/core-types";
-import { queuedFeed } from "@lapisui/core-types/feed";
+import { PlatformError, type PlatformErrorCode } from "@lapisui/capability-types";
+import { queuedFeed } from "@lapisui/capability-types/feed";
 import { LapisHost, LapisSpeech, type Context } from "../../gen/android-recognize.gen.js";
 import { recognizeApplicationContext } from "./android-bridge.js";
 

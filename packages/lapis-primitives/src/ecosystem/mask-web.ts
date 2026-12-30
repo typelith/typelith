@@ -1,8 +1,8 @@
 /** #mask, Web entry: @maskito/core directly on the DOM input. A non-DOM host (the testing host) uses the native pipeline. */
 import { Maskito } from '@maskito/core';
 import type { MaskitoOptions } from '@maskito/core';
-import { defer } from 'lapisui/signals';
-import type { Element } from 'lapisui';
+import { defer } from '@lapisui/core/signals';
+import type { Element } from '@lapisui/core';
 import { isDomInput } from './dom-web.js';
 import type { MaskOptions } from './mask.js';
 import { startMask as startHosted } from './mask-native.js';

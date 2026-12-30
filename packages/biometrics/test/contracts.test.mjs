@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { assertHost, CAP_TARGETS, listResolvedFiles } from "../../lapis-core-types/test/support/contracts.mjs";
+import { assertHost, CAP_TARGETS, listResolvedFiles } from "../../lapis-capability-types/test/support/contracts.mjs";
 
 const entries = {
   biometrics: ["index"],

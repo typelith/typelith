@@ -188,6 +188,9 @@ importers:
       '@lapisui/compiler':
         specifier: workspace:*
         version: link:packages/lapis-compiler
+      '@lapisui/core':
+        specifier: workspace:*
+        version: link:packages/lapis
       '@maskito/core':
         specifier: 5.6.1
         version: 5.6.1
@@ -215,9 +218,6 @@ importers:
       jsdom:
         specifier: 26.1.0
         version: 26.1.0
-      lapisui:
-        specifier: workspace:*
-        version: link:packages/lapis
       oxlint:
         specifier: ^1.98.0
         version: 1.98.0
@@ -233,9 +233,12 @@ importers:
 
   packages/app:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
+      '@lapisui/core':
+        specifier: workspace:*
+        version: link:../lapis
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -248,15 +251,12 @@ importers:
       '@typelith/windows':
         specifier: workspace:*
         version: link:../windows
-      lapisui:
-        specifier: workspace:*
-        version: link:../lapis
 
   packages/audio:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -269,9 +269,9 @@ importers:
 
   packages/background:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -283,9 +283,9 @@ importers:
 
   packages/biometrics:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -304,9 +304,9 @@ importers:
 
   packages/bluetooth:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -322,9 +322,12 @@ importers:
 
   packages/browser:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
+      '@lapisui/core':
+        specifier: workspace:*
+        version: link:../lapis
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -337,15 +340,12 @@ importers:
       '@typelith/windows':
         specifier: workspace:*
         version: link:../windows
-      lapisui:
-        specifier: workspace:*
-        version: link:../lapis
 
   packages/calendar:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -358,9 +358,12 @@ importers:
 
   packages/camera:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
+      '@lapisui/core':
+        specifier: workspace:*
+        version: link:../lapis
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -370,15 +373,15 @@ importers:
       '@typelith/dbus':
         specifier: workspace:*
         version: link:../dbus
-      lapisui:
-        specifier: workspace:*
-        version: link:../lapis
 
   packages/clipboard:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
+      '@lapisui/core':
+        specifier: workspace:*
+        version: link:../lapis
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -388,17 +391,14 @@ importers:
       '@typelith/windows':
         specifier: workspace:*
         version: link:../windows
-      lapisui:
-        specifier: workspace:*
-        version: link:../lapis
 
   packages/compiler: {}
 
   packages/contacts:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -425,9 +425,9 @@ importers:
 
   packages/device:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -453,7 +453,7 @@ importers:
 
   packages/i18n:
     dependencies:
-      lapisui:
+      '@lapisui/core':
         specifier: workspace:*
         version: link:../lapis
       typescript7:
@@ -472,9 +472,9 @@ importers:
 
   packages/keychain:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -494,9 +494,15 @@ importers:
         specifier: workspace:*
         version: link:../lapis-compiler
 
+  packages/lapis-capability-types:
+    dependencies:
+      '@typelith/bindgen-runtime':
+        specifier: workspace:*
+        version: link:../bindgen-runtime
+
   packages/lapis-compiler:
     dependencies:
-      lapisui:
+      '@lapisui/core':
         specifier: workspace:*
         version: link:../lapis
       typescript7:
@@ -507,26 +513,20 @@ importers:
         specifier: link:../compiler
         version: link:../compiler
 
-  packages/lapis-core-types:
-    dependencies:
-      '@typelith/bindgen-runtime':
-        specifier: workspace:*
-        version: link:../bindgen-runtime
-
   packages/lapis-editor:
     dependencies:
-      lapisui:
+      '@lapisui/core':
         specifier: workspace:*
         version: link:../lapis
 
   packages/lapis-kit:
     dependencies:
+      '@lapisui/core':
+        specifier: workspace:*
+        version: link:../lapis
       '@lapisui/primitives':
         specifier: workspace:*
         version: link:../lapis-primitives
-      lapisui:
-        specifier: workspace:*
-        version: link:../lapis
     devDependencies:
       '@lapisui/compiler':
         specifier: workspace:*
@@ -534,23 +534,23 @@ importers:
 
   packages/lapis-primitives:
     dependencies:
+      '@lapisui/core':
+        specifier: workspace:*
+        version: link:../lapis
       '@maskito/core':
         specifier: 5.6.1
         version: 5.6.1
       embla-carousel:
         specifier: 8.6.0
         version: 8.6.0
-      lapisui:
-        specifier: workspace:*
-        version: link:../lapis
 
   packages/llvm: {}
 
   packages/location:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -576,18 +576,18 @@ importers:
         specifier: 1.21.1
         version: 1.21.1
     devDependencies:
+      '@lapisui/core':
+        specifier: workspace:*
+        version: link:../lapis
       '@lapisui/editor':
         specifier: workspace:*
         version: link:../lapis-editor
-      lapisui:
-        specifier: workspace:*
-        version: link:../lapis
 
   packages/media-library:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -597,9 +597,9 @@ importers:
 
   packages/nfc:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -609,9 +609,9 @@ importers:
 
   packages/notifications:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -628,7 +628,7 @@ importers:
         specifier: workspace:*
         version: link:../windows
     optionalDependencies:
-      lapisui:
+      '@lapisui/core':
         specifier: workspace:*
         version: link:../lapis
 
@@ -636,9 +636,9 @@ importers:
 
   packages/passkeys:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -651,9 +651,12 @@ importers:
 
   packages/picker:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
+      '@lapisui/core':
+        specifier: workspace:*
+        version: link:../lapis
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -666,15 +669,12 @@ importers:
       '@typelith/windows':
         specifier: workspace:*
         version: link:../windows
-      lapisui:
-        specifier: workspace:*
-        version: link:../lapis
 
   packages/play-billing:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -684,9 +684,9 @@ importers:
 
   packages/sensors:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -699,9 +699,12 @@ importers:
 
   packages/share:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
+      '@lapisui/core':
+        specifier: workspace:*
+        version: link:../lapis
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -714,15 +717,15 @@ importers:
       '@typelith/windows':
         specifier: workspace:*
         version: link:../windows
-      lapisui:
-        specifier: workspace:*
-        version: link:../lapis
 
   packages/shortcut:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
+      '@lapisui/core':
+        specifier: workspace:*
+        version: link:../lapis
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -735,15 +738,12 @@ importers:
       '@typelith/windows':
         specifier: workspace:*
         version: link:../windows
-      lapisui:
-        specifier: workspace:*
-        version: link:../lapis
 
   packages/speech:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -758,9 +758,9 @@ importers:
 
   packages/storekit:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/bindgen-runtime':
         specifier: workspace:*
         version: link:../bindgen-runtime
@@ -770,9 +770,9 @@ importers:
 
   packages/tray:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@lapisui/window':
         specifier: workspace:*
         version: link:../window
@@ -796,18 +796,18 @@ importers:
       '@lapisui/camera':
         specifier: workspace:*
         version: link:../camera
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
+      '@lapisui/core':
+        specifier: workspace:*
+        version: link:../lapis
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
       '@typelith/bindgen-runtime':
         specifier: workspace:*
         version: link:../bindgen-runtime
-      lapisui:
-        specifier: workspace:*
-        version: link:../lapis
 
   packages/web:
     dependencies:
@@ -827,18 +827,21 @@ importers:
 
   packages/webview:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
       '@typelith/bindgen-runtime':
         specifier: workspace:*
         version: link:../bindgen-runtime
 
   packages/window:
     dependencies:
-      '@lapisui/core-types':
+      '@lapisui/capability-types':
         specifier: workspace:*
-        version: link:../lapis-core-types
+        version: link:../lapis-capability-types
+      '@lapisui/core':
+        specifier: workspace:*
+        version: link:../lapis
       '@typelith/android':
         specifier: workspace:*
         version: link:../android
@@ -848,9 +851,6 @@ importers:
       '@typelith/windows':
         specifier: workspace:*
         version: link:../windows
-      lapisui:
-        specifier: workspace:*
-        version: link:../lapis
 
   packages/windows:
     dependencies:

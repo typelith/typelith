@@ -1,7 +1,7 @@
 // macOS @lapisui/calendar/full: EventKit through `lith bindgen swift` (../../gen/macos.gen.ts, bindgen/darwin/gen-swift.sh)
 // and @typelith/darwin. Only requestPermission() shows the system's dialog: every other call checks the grant first.
 import type * as Contract from "../../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { execPath } from "lith:process";
 import { swiftTransport } from "@typelith/darwin";
 import * as EK from "../../gen/macos.gen.js";

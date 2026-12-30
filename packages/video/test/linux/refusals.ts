@@ -1,7 +1,7 @@
 import { argv } from "lith:process";
 import { openAudioPlayer } from "@lapisui/audio";
 import { openVideoPlayer, PlatformError } from "@lapisui/video";
-import type { UnsupportedMedia } from "@lapisui/core-types";
+import type { UnsupportedMedia } from "@lapisui/capability-types";
 
 const dir = argv[2]! + "/";
 const video = (mode: string) => openVideoPlayer(dir + mode, { muted: true });

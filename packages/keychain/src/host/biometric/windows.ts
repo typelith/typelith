@@ -3,7 +3,7 @@
 // this module only, not hardware protection: the secret is an ordinary credential that any program of the same user can read
 // with CredReadW. No key is bound to Windows Hello yet.
 import type * as Contract from "../../contract.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { winrtTransport } from "@typelith/windows";
 import { executableName } from "@typelith/windows/win32";
 import * as TABLE from "../../gen/windows-bio.winrt.gen.js";

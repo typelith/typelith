@@ -1,5 +1,5 @@
 // Synchronous implementation of the macro interface's resolve(spec, from): injected by the host; the macro uses it only to recognize trigger modules imported by path
-// (for example importing packages/lapis/src/index.ts directly is the same binding as importing `lapisui`). Resolves by package.json exports (in the given condition order) and relative paths,
+// (for example importing packages/lapis/src/index.ts directly is the same binding as importing `@lapisui/core`). Resolves by package.json exports (in the given condition order) and relative paths,
 // undefined when not found. The native host uses the typelith condition (the frontend's package resolution), the Vite host import / default.
 import * as sys from "#sys";
 import * as path from "#sys/path";

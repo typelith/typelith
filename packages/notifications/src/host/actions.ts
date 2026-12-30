@@ -1,5 +1,5 @@
 // The buttons of a notice, on every platform.
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import type { Notice } from "../contract.d.ts";
 
 /** The buttons to show: one that needs an unlocked device is left out where the platform cannot keep that promise. */

@@ -13,7 +13,7 @@ Lapis UI is the fine-grained reactive UI library of Typelith. This document is f
 
 | Package | Contents |
 | --- | --- |
-| `lapisui` | Elements, control flow, navigation, context, theme, `Window`, gestures, lists, `render`; subpaths `signals`, `motion`, `testing`, `web` |
+| `@lapisui/core` | Elements, control flow, navigation, context, theme, `Window`, gestures, lists, `render`; subpaths `signals`, `motion`, `testing`, `web` |
 | `@lapisui/compiler` | The compile-time transform: a native macro and a Vite plugin |
 | `@lapisui/primitives` | Headless components: behaviour, keyboard, focus, accessibility |
 | `@lapisui/kit` | Styled components, recipes and a theme preset ([styling.md](styling.md)) |
@@ -27,20 +27,20 @@ Capabilities such as camera or clipboard are separate packages ([platforms](../p
 
 ```json
 {
-  "dependencies": { "lapisui": "...", "@lapisui/primitives": "..." },
+  "dependencies": { "@lapisui/core": "...", "@lapisui/primitives": "..." },
   "lith": { "macros": { "@lapisui/compiler": {} } }
 }
 ```
 
 ```json
-{ "compilerOptions": { "jsx": "preserve", "jsxImportSource": "lapisui", "customConditions": ["typelith"] } }
+{ "compilerOptions": { "jsx": "preserve", "jsxImportSource": "@lapisui/core", "customConditions": ["typelith"] } }
 ```
 
 On the Web, use the Vite plugin from `@lapisui/compiler/vite` and import `virtual:lapisui/styles`.
 
 ```tsx
-import { Text, View, render } from "lapisui";
-import { signal } from "lapisui/signals";
+import { Text, View, render } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
 import { Button } from "@lapisui/primitives";
 
 function Counter() {
@@ -61,7 +61,7 @@ On the Web the second argument of `render` is a DOM element. On native targets i
 
 ## Signals
 
-`lapisui/signals` has no run-time dependency and uses no proxy. `lapisui` does not re-export it.
+`@lapisui/core/signals` has no run-time dependency and uses no proxy. `@lapisui/core` does not re-export it.
 
 | API | Behaviour |
 | --- | --- |
@@ -87,7 +87,7 @@ Dependencies are collected only from the synchronous part of a function; nothing
 
 ## Components and JSX
 
-Built-in elements are `View`, `Text`, `Image`, `Icon`, `Input`, `TextArea`, `Scroll`, `Link` and `Path`. They are real functions; the compiler recognises named imports from `lapisui` (and aliases of them). A re-export or a local component with the same name is an ordinary function. Lowercase HTML tags are an error in shared code; a Web-only file may import `lapisui/web` to use them.
+Built-in elements are `View`, `Text`, `Image`, `Icon`, `Input`, `TextArea`, `Scroll`, `Link` and `Path`. They are real functions; the compiler recognises named imports from `@lapisui/core` (and aliases of them). A re-export or a local component with the same name is an ordinary function. Lowercase HTML tags are an error in shared code; a Web-only file may import `@lapisui/core/web` to use them.
 
 Rules the compiler relies on:
 
@@ -157,12 +157,12 @@ An imported asset is a URI string. The same source works on the Web and natively
 
 ## Testing
 
-`lapisui/testing` has two hosts. `renderTest` uses an in-memory host with queries (`getByRole` and friends), input simulation and a virtual clock. `renderNativeTest` uses the real layout and compositor without a window.
+`@lapisui/core/testing` has two hosts. `renderTest` uses an in-memory host with queries (`getByRole` and friends), input simulation and a virtual clock. `renderNativeTest` uses the real layout and compositor without a window.
 
 ```tsx
-import { ref } from "lapisui";
+import { ref } from "@lapisui/core";
 import { Button } from "@lapisui/primitives";
-import { renderNativeTest } from "lapisui/testing";
+import { renderNativeTest } from "@lapisui/core/testing";
 
 const button = ref();
 using app = renderNativeTest(() => <Button ref={button}>OK</Button>);

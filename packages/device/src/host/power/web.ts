@@ -1,6 +1,6 @@
 import type * as Contract from "../../power/contract.ts";
-import { PlatformError } from "@lapisui/core-types";
-import { latest } from "@lapisui/core-types/feed";
+import { PlatformError } from "@lapisui/capability-types";
+import { latest } from "@lapisui/capability-types/feed";
 
 interface Battery extends EventTarget { level: number; charging: boolean }
 type BatteryNavigator = Navigator & { getBattery?(): Promise<Battery> };

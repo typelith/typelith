@@ -138,7 +138,7 @@ test('spring transitions hand timing to ScriptCore and complete the browser anim
  doc.defaultView.getComputedStyle=()=>({getPropertyValue:key=>key==='--lapis-spring-bounce'?'0.25':''});
  const host=new WebHost(root);
  const ctx=createContext();
- ctx.add(transform({file:'spring.tsx',text:'import {View} from "lapisui";const v=<View class="ease-spring"><View class="ease-linear"/></View>'}).collections);
+ ctx.add(transform({file:'spring.tsx',text:'import {View} from "@lapisui/core";const v=<View class="ease-spring"><View class="ease-linear"/></View>'}).collections);
  const {table,easing}=webAtoms(ctx);
  assert.match(ctx.cssModule(),/--lapis-spring-duration:initial;--lapis-ease:linear}/);
  assert.doesNotMatch(ctx.cssModule(),/--lapis-spring-bounce/);

@@ -1,6 +1,6 @@
-import { createContext, Input, Portal, Show, type Child, type Event, type Element, type InputElement, type InputProps as BaseInputProps, type KeyboardEvent, type ViewProps as BaseViewProps } from 'lapisui';
-import { expression } from 'lapisui/bridge';
-import { effect, signal, untracked } from 'lapisui/signals';
+import { createContext, Input, Portal, Show, type Child, type Event, type Element, type InputElement, type InputProps as BaseInputProps, type KeyboardEvent, type ViewProps as BaseViewProps } from '@lapisui/core';
+import { expression } from '@lapisui/core/bridge';
+import { effect, signal, untracked } from '@lapisui/core/signals';
 import { anchor, dismiss } from './behaviors.js';
 import { asWide } from './anchored.js';
 import { track } from './dialog.js';

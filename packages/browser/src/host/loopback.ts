@@ -2,7 +2,7 @@
 // authorization URL from the real redirect URI, open it in the system browser, and finish on the first request to the
 // redirect path that carries the expected `state`. Shared by the Windows and Linux hosts (only `open` differs).
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { serve } from "lith:http";
 
 const DONE = "<!doctype html><meta charset=utf-8><title>Signed in</title><p>You can close this window.</p>";

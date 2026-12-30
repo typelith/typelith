@@ -1,11 +1,11 @@
-import { Text, View } from "lapisui";
+import { Text, View } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal, defer, type Signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
+import { signal, defer, type Signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
 // <Show when> / <Else>: switching branches disposes the old branch (onCleanup) before removing nodes; when the value of when is unchanged (true → true)
 // the branch is not rebuilt; holes in a branch subscribe to their own signals and stop updating once the branch is disposed.
-import { Show, Else } from "lapisui";
-import { dispatch, renderNativeTest, traceNodeCalls } from "lapisui/native-test";
+import { Show, Else } from "@lapisui/core";
+import { dispatch, renderNativeTest, traceNodeCalls } from "@lapisui/core/native-test";
 traceNodeCalls(true);
 let toggle = 0;
 let bump = 0;

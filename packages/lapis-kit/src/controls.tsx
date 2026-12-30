@@ -1,6 +1,6 @@
-import { createContext, Icon, Input as BaseInput, TextArea as BaseTextArea, View, type InputProps as BaseInputProps, type TextAreaProps as BaseTextAreaProps } from 'lapisui';
-import type { Child, ClassValue } from 'lapisui';
-import { expression, lazyChild } from 'lapisui/bridge';
+import { createContext, Icon, Input as BaseInput, TextArea as BaseTextArea, View, type InputProps as BaseInputProps, type TextAreaProps as BaseTextAreaProps } from '@lapisui/core';
+import type { Child, ClassValue } from '@lapisui/core';
+import { expression, lazyChild } from '@lapisui/core/bridge';
 import * as P from '@lapisui/primitives';
 import { Button as BaseButton, type ButtonProps as BaseButtonProps } from '@lapisui/primitives';
 import type { PropsOf } from './props.js';

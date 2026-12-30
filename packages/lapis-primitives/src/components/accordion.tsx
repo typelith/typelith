@@ -3,9 +3,9 @@
  * again), "multiple" any number. Each trigger is a button with aria-expanded / aria-controls; each panel is role="region" labelled by
  * its trigger. Up / Down / Home / End move between triggers (Left / Right when horizontal).
  */
-import { createContext, Show, type Child, type Element, type ViewProps as BaseViewProps } from 'lapisui';
+import { createContext, Show, type Child, type Element, type ViewProps as BaseViewProps } from '@lapisui/core';
 import { type ButtonProps as BaseButtonProps } from './button.js';
-import { defer, signal, type Signal } from 'lapisui/signals';
+import { defer, signal, type Signal } from '@lapisui/core/signals';
 import { Controllable, renderPart, flag, hiddenWhen, later, openState, uid } from './shared.js';
 import { rovingFocus } from './behaviors.js';
 import type { RovingFocus } from './behaviors.js';

@@ -1,4 +1,4 @@
-// IME simulation, filter rules, uncontrolled inputs and element methods of the lapisui/testing memory host; attribute mapping and beforeinput filtering of the Web host.
+// IME simulation, filter rules, uncontrolled inputs and element methods of the @lapisui/core/testing memory host; attribute mapping and beforeinput filtering of the Web host.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Document} from './dom-fixture.mjs';

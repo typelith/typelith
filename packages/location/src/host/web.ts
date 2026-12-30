@@ -1,6 +1,6 @@
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, unsupported, webError, type Feed } from "@lapisui/core-types";
-import { latestFeed } from "@lapisui/core-types/feed";
+import { PlatformError, unsupported, webError, type Feed } from "@lapisui/capability-types";
+import { latestFeed } from "@lapisui/capability-types/feed";
 
 function geo() {
   return globalThis.navigator?.geolocation ?? unsupported();

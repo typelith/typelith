@@ -11,7 +11,7 @@
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*",
     "@typelith/darwin": "workspace:*",
-    "@lapisui/core-types": "workspace:*",
+    "@lapisui/capability-types": "workspace:*",
     "@typelith/android": "workspace:*",
     "@typelith/dbus": "workspace:*"
   },

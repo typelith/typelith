@@ -20,11 +20,11 @@ import {
 } from "@typelith/compiler/macro-sdk";
 import type { TirMacroContext, ExprId, LocalTypeId, NodeId, MacroObjectMember, ObjectMemberInput, TypeEntry } from "@typelith/compiler/macro-sdk";
 
-const COMMANDS = makeModuleKey("lapisui", "src/dom/commands.ts");
+const COMMANDS = makeModuleKey("@lapisui/core", "src/dom/commands.ts");
 export const DEF_COMPONENT = makeDefKey(COMMANDS, "component");
 export const DEF_COMPONENT_KEYED = makeDefKey(COMMANDS, "componentKeyed");
-const DEF_EXPRESSION = makeDefKey(makeModuleKey("lapisui", "src/runtime/runtime.ts"), "expression");
-const CONTROL = makeModuleKey("lapisui", "src/runtime/control.ts");
+const DEF_EXPRESSION = makeDefKey(makeModuleKey("@lapisui/core", "src/runtime/runtime.ts"), "expression");
+const CONTROL = makeModuleKey("@lapisui/core", "src/runtime/control.ts");
 export const DEF_SHOW = makeDefKey(CONTROL, "Show"), DEF_SWITCH = makeDefKey(CONTROL, "Switch");
 export const DEF_MATCH = makeDefKey(CONTROL, "Match"), DEF_ELSE = makeDefKey(CONTROL, "Else");
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "../../host-node/src/ts-loader.mjs";
 
-// The built lapis, so this is the instance `lapisui/window-runtime` resolves to.
+// The built lapis, so this is the instance `@lapisui/core/window-runtime` resolves to.
 const { WindowLifecycle, surfaceOwners } = await import("../../lapis/dist/host/window/window-lifecycle.js");
 const { clicked, hasWindow, manual, watchWindow } = await import("../src/host/click.ts");
 

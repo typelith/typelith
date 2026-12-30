@@ -1,2 +1,2 @@
 export type * from "./contract.ts";
-export { PlatformError } from "@lapisui/core-types";
+export { PlatformError } from "@lapisui/capability-types";

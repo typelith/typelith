@@ -10,7 +10,7 @@
 //   the UI thread converts by the box width when sending). Properties missing 0% / 100% get identity values (as in CSS, a missing end takes the element's own value). Color keyframes are not implemented
 //   (keyframes are additive / multiplicative offsets, colors need replace semantics) and are an error.
 
-import { parseEasing as easingOf, parseIterations, parseTime as timeOf } from "lapisui/compiler-contracts";
+import { parseEasing as easingOf, parseIterations, parseTime as timeOf } from "@lapisui/core/compiler-contracts";
 
 export class MotionError extends Error {}
 function bad(msg: string): never {

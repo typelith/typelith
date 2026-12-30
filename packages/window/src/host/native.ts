@@ -1,5 +1,5 @@
 import type * as Contract from "../contract.d.ts";
-import type { WindowLifecycle } from "lapisui/window-runtime";
+import type { WindowLifecycle } from "@lapisui/core/window-runtime";
 import { events, fail, mounted } from "./lifecycle.js";
 export { openWindow, asDesktopWindow } from "./lifecycle.js";
 

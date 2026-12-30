@@ -2,6 +2,6 @@
   "name": "os-tester-probe",
   "private": true,
   "type": "module",
-  "dependencies": { "lapisui": "file:../../../lapis" },
+  "dependencies": { "@lapisui/core": "file:../../../lapis" },
   "lith": { "macros": { "@lapisui/compiler": {} } }
 }

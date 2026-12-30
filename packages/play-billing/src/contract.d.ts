@@ -1,4 +1,4 @@
-import type { Feed, Lease } from "@lapisui/core-types";
+import type { Feed, Lease } from "@lapisui/capability-types";
 
 // Android BillingClient 9.x only. Other hosts, including browsers, are unsupported.
 // Not implemented yet: the Android host rejects createBillingClient with NOT_IMPLEMENTED (UNSUPPORTED_OS on a device without the

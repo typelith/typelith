@@ -1,4 +1,4 @@
-import type { Feed } from "@lapisui/core-types";
+import type { Feed } from "@lapisui/capability-types";
 import type { NetworkStatus } from "./contract.ts";
 
 export declare function networkStatus(): Promise<NetworkStatus>;

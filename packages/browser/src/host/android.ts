@@ -4,7 +4,7 @@
 //   openAuthSession  Custom Tabs (if present) or system browser + custom-scheme redirect via LapisIntents (the packager declares only the
 //                    schemes of the app, so an https app link is not delivered) OR loopback 127.0.0.1:0 redirect via lith:http; validates OAuth state; cancels on AbortSignal or resume.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { serve } from "lith:http";
 import { Bundle, Intent, LapisHost, LapisIntents, Uri, type Context } from "../gen/android.gen.js";
 import { applicationContext } from "./android-bridge.js";

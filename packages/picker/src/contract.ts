@@ -1,5 +1,5 @@
-import type { Bytes, Lease, OwnedSource, Source } from "@lapisui/core-types";
-export type { Lease, Source } from "@lapisui/core-types";
+import type { Bytes, Lease, OwnedSource, Source } from "@lapisui/capability-types";
+export type { Lease, Source } from "@lapisui/capability-types";
 
 export interface PickedFile extends OwnedSource, Lease {
   readBytes(maxBytes: number, opts?: { signal?: AbortSignal }): Promise<Bytes>;

@@ -1,4 +1,4 @@
-import { semanticColors } from 'lapisui/compiler-contracts';
+import { semanticColors } from '@lapisui/core/compiler-contracts';
 
 export default {
   colors: semanticColors,

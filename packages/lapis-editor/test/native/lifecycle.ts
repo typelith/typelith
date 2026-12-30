@@ -1,5 +1,5 @@
-import { Text, View } from "lapisui"
-import { renderNativeTest } from "lapisui/testing"
+import { Text, View } from "@lapisui/core"
+import { renderNativeTest } from "@lapisui/core/testing"
 import { editor, type GetPos } from "../../src/native/index.ts"
 import { MountedEditorView } from "../../src/core/view.ts"
 

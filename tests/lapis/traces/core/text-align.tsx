@@ -1,7 +1,7 @@
-import { View, Text } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, nodeX, nodeW, firstChildOf, type TxRecord } from "lapisui/native-test";
+import { View, Text } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, nodeX, nodeW, firstChildOf, type TxRecord } from "@lapisui/core/native-test";
 // text-left | center | right agree on the three targets. Each line's x offset = max(0, line box width - line width) × {0, ½, 1};
 // inheritance (written on an ancestor), multi-line wrapping, lines that do not fit (aligned to the start edge), switching class at run time.
 const flip = signal(false);

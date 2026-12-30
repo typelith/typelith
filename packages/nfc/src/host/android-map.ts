@@ -1,6 +1,6 @@
 // Pure NDEF message binary encoder / decoder for Android @lapisui/nfc.
 import type { NdefRecord } from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 
 const TNF_EMPTY = 0x00;
 const TNF_WELL_KNOWN = 0x01;

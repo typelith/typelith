@@ -1,9 +1,9 @@
 // Android: @lapisui/bluetooth over framework BluetoothManager / BluetoothLeScanner / BluetoothGatt via LapisBluetooth.
 // Implements per-connection-epoch serialized GATT command queue with timeout poisoning and forced gatt.close().
 import type * as Contract from "../contract.d.ts";
-import { ownBytes, PlatformError, type Bytes, type PlatformErrorCode } from "@lapisui/core-types";
+import { ownBytes, PlatformError, type Bytes, type PlatformErrorCode } from "@lapisui/capability-types";
 import { ensurePermissions } from "@typelith/android/resources";
-import { queuedFeed } from "@lapisui/core-types/feed";
+import { queuedFeed } from "@lapisui/capability-types/feed";
 import { Build_VERSION, LapisBluetooth, LapisHost, type Context } from "../gen/android.gen.js";
 import { GATT_TIMEOUT_MS } from "../gatt.js";
 import { applicationContext } from "./android-bridge.js";

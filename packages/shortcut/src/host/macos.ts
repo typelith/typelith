@@ -1,8 +1,8 @@
 // macOS shortcuts:
-// - scope "app" (default): window-local shortcuts via Lapis's narrow internal window-key hook (./app.ts -> lapisui/window-runtime).
+// - scope "app" (default): window-local shortcuts via Lapis's narrow internal window-key hook (./app.ts -> @lapisui/core/window-runtime).
 // - scope "global": not implemented yet -> NOT_IMPLEMENTED.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { registerAppShortcut } from "./app.js";
 
 export const registerShortcut: typeof Contract.registerShortcut = async (accelerator, handler, options) => {

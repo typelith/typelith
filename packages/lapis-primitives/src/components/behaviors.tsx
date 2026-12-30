@@ -1,12 +1,12 @@
-import { View, portal, exit, Window, type AnchorPlacement, type Attachment, type Child, type Element, type Event, type KeyboardEvent } from 'lapisui';
-import { bindBack, describe, sessionService, consumePointer, anchorElement, elementChildren, tabOrder, hitThrough, parsePlacement, type VirtualElement } from 'lapisui/bridge';
-export type { VirtualElement } from 'lapisui/bridge';
+import { View, portal, exit, Window, type AnchorPlacement, type Attachment, type Child, type Element, type Event, type KeyboardEvent } from '@lapisui/core';
+import { bindBack, describe, sessionService, consumePointer, anchorElement, elementChildren, tabOrder, hitThrough, parsePlacement, type VirtualElement } from '@lapisui/core/bridge';
+export type { VirtualElement } from '@lapisui/core/bridge';
 /**
  * Behaviour attachments of the headless components: dismiss, focusTrap, anchor, tooltip, rovingFocus, typeahead.
  * Each is an ordinary `use` attachment, so it can be added to any element of the user's own; the components use the same ones.
  * Escape and outside presses are handled here, not in Portal: one listener pair per window root, one stack of layers.
  */
-import { defer, effect, signal, untracked } from 'lapisui/signals';
+import { defer, effect, signal, untracked } from '@lapisui/core/signals';
 import { currentHost, setAttribute, uid } from './shared.js';
 
 // ───────── dismiss ─────────
@@ -89,7 +89,7 @@ class DismissStack {
       if (entry.options.modal && (target === null || target === this.root)) return;
       if (entry.options.outside !== false) entry.onDismiss('outside', event);
       // A press outside a modal layer (its overlay) never moves focus: closing gives it back to the opener.
-      if (entry.options.modal) { consumePointer((event as import('lapisui').PointerEvent).pointerId); event.preventDefault(); return; }
+      if (entry.options.modal) { consumePointer((event as import('@lapisui/core').PointerEvent).pointerId); event.preventDefault(); return; }
     }
   };
   readonly key = (event: Event): void => {
@@ -229,8 +229,8 @@ export interface TooltipOptions extends Omit<AnchorOptions, 'fit'> {
   /** Delay before showing on pointer hover in ms (default 700). Keyboard focus shows at once. */
   delay?: number | undefined;
   /** Extra props of the tooltip element (class, style, id). */
-  class?: import('lapisui').ClassValue;
-  style?: import('lapisui').CSSProperties | undefined;
+  class?: import('@lapisui/core').ClassValue;
+  style?: import('@lapisui/core').CSSProperties | undefined;
 }
 /** A tooltip for the element: shown on hover (after `delay`) or keyboard focus, hidden on leave, blur, press or Escape. Rendered in an
  *  automatic Portal layer, anchored to the element (default placement "top"), role="tooltip", not hit-testable; the element gets

@@ -48,7 +48,7 @@ test("Lith checks public entry points with the native standard library " + group
       { tsconfigPath, stdRoot: join(packages, "std"), appModules },
       { fs: createNodeReadonlyFs(), checker, cache,
         workers: new InlineSerialWorkerPool(), macros: new NoopMacroRunner() },
-      // As in a real program: @lapisui/core-types runs code too, which needs std's @lang items.
+      // As in a real program: @lapisui/capability-types runs code too, which needs std's @lang items.
       { stdClosure: true },
     );
     try {

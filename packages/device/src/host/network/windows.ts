@@ -8,7 +8,7 @@ import {
   NetworkInformation, installTransport,
   type NetworkConnectivityLevel, type NetworkCostType,
 } from "../../gen/windows-network.gen.js";
-import { latest } from "@lapisui/core-types/feed";
+import { latest } from "@lapisui/capability-types/feed";
 import { nameOf, others } from "./others.js";
 
 installTransport(winrtTransport(TABLE));

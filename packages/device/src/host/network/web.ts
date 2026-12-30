@@ -1,6 +1,6 @@
 import type * as Contract from "../../network/contract.ts";
-import { PlatformError } from "@lapisui/core-types";
-import { latest } from "@lapisui/core-types/feed";
+import { PlatformError } from "@lapisui/capability-types";
+import { latest } from "@lapisui/capability-types/feed";
 import { nameOf, others } from "./others.js";
 
 type NetworkNavigator = Navigator & { connection?: EventTarget & { metered?: boolean } };

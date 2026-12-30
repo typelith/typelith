@@ -117,10 +117,10 @@ const PREFIX = "compositor function: ";
 const MAX_PATHS = 4096;
 
 const HELPER_DEF_MAP = new Map<string, string>([
-  ["lapisui:src/motion/values.ts#clamp", "clamp"],
-  ["lapisui:src/motion/values.ts#mix", "mix"],
-  ["lapisui:src/motion/values.ts#mixColor", "mixColor"],
-  ["lapisui:src/motion/values.ts#interpolate", "interpolate"],
+  ["@lapisui/core:src/motion/values.ts#clamp", "clamp"],
+  ["@lapisui/core:src/motion/values.ts#mix", "mix"],
+  ["@lapisui/core:src/motion/values.ts#mixColor", "mixColor"],
+  ["@lapisui/core:src/motion/values.ts#interpolate", "interpolate"],
 ]);
 
 const LAPIS_OPS = new Map<string, readonly [number, number]>([
@@ -741,7 +741,7 @@ class TirLowering {
       fail(n, PREFIX + `method call '.${pv.name}()' is not on the allowed list`);
     }
     if (!this.reader.is(callee, TK_IDENT)) {
-      fail(n, PREFIX + "only Math.*, lapisui/motion helpers and compositor functions can be called");
+      fail(n, PREFIX + "only Math.*, @lapisui/core/motion helpers and compositor functions can be called");
     }
     const iv = this.reader.readIdent(callee);
     if (env.has(iv.binding)) fail(callee, PREFIX + `'${iv.name}' is a value, not a function`);

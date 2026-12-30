@@ -9,7 +9,7 @@ export function diagnostics(url, text) {
   const options = {
     strict: true, skipLibCheck: true, types: [], noEmit: true,
     target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.NodeNext,
-    jsx: ts.JsxEmit.ReactJSX, jsxImportSource: 'lapisui',
+    jsx: ts.JsxEmit.ReactJSX, jsxImportSource: '@lapisui/core',
     // as tsconfig.json: @typelith/compiler sources (fe/spec/resources) import their siblings by .ts
     rewriteRelativeImportExtensions: true,
   };

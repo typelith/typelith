@@ -6,7 +6,7 @@
     "lib": ["ES2023", "DOM", "ESNext.Disposable"],
     "paths": {
       "@lapisui/editor": ["../lapis-editor/src/api/index.ts"],
-      "lapisui": ["../lapis/src/runtime/attachments.ts"]
+      "@lapisui/core": ["../lapis/src/runtime/attachments.ts"]
     },
     "strict": true,
     "types": [],

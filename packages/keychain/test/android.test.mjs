@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { aad, accountFile, checkSize, codeOfJava, java, keyAlias, open, seal, serviceDir, serviceOf, unlockedOnly } from "../src/host/android-map.ts";
 import { adb, afterPrefix, buildApk, ensureEmulatorFingerprint, findUiCenter, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../android/test-support/e2e.mjs";
 

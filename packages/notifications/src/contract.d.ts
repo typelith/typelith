@@ -1,4 +1,4 @@
-import type { Feed, Lease, Source, UserAction } from "@lapisui/core-types";
+import type { Feed, Lease, Source, UserAction } from "@lapisui/capability-types";
 
 // iOS rejects with NOT_IMPLEMENTED. Limits that no error reports:
 // - Windows: createChannel does nothing, and channelId is ignored.

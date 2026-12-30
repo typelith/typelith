@@ -1,12 +1,12 @@
-import { View, Image } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
+import { View, Image } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
 //
 // <img>: a changed src loads at the start of the next frame, relayout by pixel size / aspect ratio, load / error (no bubbling), the destination rectangle of object-fit,
 // one image shared per src (uploaded once), changing src, release when no node uses it, data: URIs, a path outside the sandbox is error. Node interface calls, per-frame transactions (upload /
 // image / release) and events match line by line on both sides (Node only parses the header and validates the compressed stream).
-import { Show } from "lapisui";
-import { renderNativeTest, traceNodeCalls, imageState, nodeW, nodeH, type Node } from "lapisui/native-test";
+import { Show } from "@lapisui/core";
+import { renderNativeTest, traceNodeCalls, imageState, nodeW, nodeH, type Node } from "@lapisui/core/native-test";
 import photoPng from "./images/photo.png";
 import photoJpg from "./images/photo.jpg";
 import alpha from "./images/alpha.png";

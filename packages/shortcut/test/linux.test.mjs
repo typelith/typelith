@@ -17,7 +17,7 @@ import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 import { Session, build, find, missing, until } from "../../../tests/linux-env/harness.mjs";
 
@@ -281,7 +281,7 @@ async function waylandRegistration(window, between = false) {
       }) };`,
   }, state);
   const linux = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-    "lapisui/window-runtime": "export const currentLifecycle = () => state.owner;",
+    "@lapisui/core/window-runtime": "export const currentLifecycle = () => state.owner;",
     "lith:process": 'export const env = { WAYLAND_DISPLAY: "wayland-test" };',
     "./app.js": "export function registerAppShortcut() {}",
     "./x11.js": "export const CONTROL=0, LOCKS=[], LOCK_BITS=0, MOD1=0, MOD4=0, SHIFT=0, X11={}, X11Error=Error, displaySocket=()=>undefined;",

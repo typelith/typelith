@@ -224,7 +224,7 @@ test("current() always answers, and takes its listener off, whichever call fails
 });
 
 test("a fence is ended by the lease that has it, all of them are tried, and one that failed can be tried again", async () => {
-  const { importWithStubs } = await import("../../lapis-core-types/test/support/stub-host.mjs");
+  const { importWithStubs } = await import("../../lapis-capability-types/test/support/stub-host.mjs");
   const alerts = new Map(), refuse = new Set();
   let next = 0;
   const receiver = {

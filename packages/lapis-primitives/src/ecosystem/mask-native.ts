@@ -1,6 +1,6 @@
 /** #mask, native entry: the pipeline after each non-composing input, written back only over the value it read. */
-import { defer } from 'lapisui/signals';
-import type { Element, Event, InputElement, InputEvent } from 'lapisui';
+import { defer } from '@lapisui/core/signals';
+import type { Element, Event, InputElement, InputEvent } from '@lapisui/core';
 import type { MaskElementState, MaskOptions } from './mask.js';
 import { applyMask } from './mask-core.js';
 

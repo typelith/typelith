@@ -11,7 +11,7 @@ export function lapis(moduleKey) {
   const f = segment(moduleKey);
   const { tt, declare, fn, n, s, v, u } = f;
   const ns = tt.internArray(n), ss = tt.internArray(s);
-  const core = "lapisui:src/signals/core.ts";
+  const core = "@lapisui/core:src/signals/core.ts";
   const prevResolve = f.resolver.resolveExternalDecl.bind(f.resolver);
   const sigKey = T.makeDefKey(core, "signal"), compKey = T.makeDefKey(core, "computed");
   const batchKey = T.makeDefKey(core, "batch"), untrackKey = T.makeDefKey(core, "untracked");
@@ -48,10 +48,10 @@ export function lapis(moduleKey) {
     if (defKey === untrackKey) return { defKey, ...T.splitDefKey(defKey), kind: T.DECL_FUNC, localTypeId: untrackTy };
     return prevResolve(defKey);
   };
-  declare("lapisui:src/jsx-runtime.ts", { Fragment: [u, u] });
+  declare("@lapisui/core:src/jsx-runtime.ts", { Fragment: [u, u] });
   // Host commands (lapis/src/commands.ts): HostNode and the value types are unknown here; readers are () => unknown
   const read = fn(u);
-  declare("lapisui:src/dom/commands.ts", {
+  declare("@lapisui/core:src/dom/commands.ts", {
     hostElement: [u, n, fn(v, u)], hostElementAt: [u, n, fn(v, u), u, u],
     setAttr: [v, u, n, u], attrEffect: [v, u, n, read], attrNamed: [v, u, s, read], attrList: [v, u, u],
     filterEffect: [v, u, read], clipEffect: [v, u, read], srcEffect: [v, u, read],
@@ -61,21 +61,21 @@ export function lapis(moduleKey) {
     // Component sites: Child is unknown here
     component: [u, s, fn(u)], componentKeyed: [u, s, u, fn(u, s)],
   });
-  declare("lapisui:src/runtime/runtime.ts", { expression: [u, fn(u)], onMount: [v, u] });
-  declare("lapisui:src/a11y/attach.ts", { a11y: [u, u] });
+  declare("@lapisui/core:src/runtime/runtime.ts", { expression: [u, fn(u)], onMount: [v, u] });
+  declare("@lapisui/core:src/a11y/attach.ts", { a11y: [u, u] });
   declare(core, { effect: [u, u] });
-  declare("lapisui:src/dom/attr-ids.ts", { attrId: [n, s] });
-  declare("lapisui:src/host/native/session.ts", {
+  declare("@lapisui/core:src/dom/attr-ids.ts", { attrId: [n, s] });
+  declare("@lapisui/core:src/host/native/session.ts", {
     classStyle: [n, s], registerStyles: [v, ns], registerStyleSession: [v, u, fn(s)],
     registerClasses: [v, s, ns], registerClassMode: [v, tt.internPrimitive(T.TY_BOOLEAN)],
     registerClassLiterals: [v, ss, ns], registerFocusRing: [v, n, n], registerIcons: [v, s],
     registerFont: [v, s], registerFontFamilies: [v, s], registerAttrVariants: [v, ss], registerGroupVariants: [v, ns],
     registerSurfaceProgram: [v, fn(v)],
   });
-  declare("lapisui:src/host/native/adapter.ts", {
+  declare("@lapisui/core:src/host/native/adapter.ts", {
     iconIdOf: [n, s], keyframeIdOf: [n, s], registerRefresh: [v, s], iconNames: [v, s, ns], keyframeNames: [v, s, ns],
   });
-  declare("lapisui:src/styling/native-style.ts", { styleTable: [v, s, ns, s, ns] });
+  declare("@lapisui/core:src/styling/native-style.ts", { styleTable: [v, s, ns, s, ns] });
   declare("@lapisui/compiler:src/style.ts", { createStyleSession: [u, s, s] });
   return f;
 }

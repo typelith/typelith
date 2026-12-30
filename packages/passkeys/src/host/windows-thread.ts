@@ -5,7 +5,7 @@
 import { parentPort, workerData } from "lith:worker";
 import type { Operation } from "./windows.js";
 import type * as Contract from "../contract.ts";
-import { PlatformError, type Bytes } from "@lapisui/core-types";
+import { PlatformError, type Bytes } from "@lapisui/capability-types";
 import { toBuffer } from "lith:ffi";
 import { NativeArena, type NativeBlock, readPointer, readU32, readWide, wide, writePointer, writeU32 } from "@typelith/windows/win32";
 import {

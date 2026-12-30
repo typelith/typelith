@@ -1,7 +1,7 @@
-import { Scroll } from "lapisui";
-import { View } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
+import { Scroll } from "@lapisui/core";
+import { View } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
 //
 // Scroll interface: reading scrollTop / scrollLeft, scrollTo / scrollBy (clamped to the scrollable range, unwritten axes unchanged),
 // scrollIntoView (start / center / end / nearest, nested scroll containers, a row just added in the same handler is computed with the next frame's layout), onScroll (once per frame,
@@ -9,8 +9,8 @@ import { nativeNode } from "lapisui/native";
 // Node interface calls and per-frame transactions match line by line on both sides (the Node compositor is a stub: smooth scrolling goes straight to the target, so the smooth part prints no onScroll).
 // When For appends three rows at the end they are inserted in the new order, each before the following node.
 //
-import { For } from "lapisui";
-import { renderNativeTest, traceNodeCalls, scrollTop, scrollLeft, scrollTo, scrollBy, scrollIntoView, scrollHeight, scrollWidth, type Node } from "lapisui/native-test";
+import { For } from "@lapisui/core";
+import { renderNativeTest, traceNodeCalls, scrollTop, scrollLeft, scrollTo, scrollBy, scrollIntoView, scrollHeight, scrollWidth, type Node } from "@lapisui/core/native-test";
 const rows = signal<number[]>([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
 const tag = signal("a");
 let list!: Node;

@@ -1,5 +1,5 @@
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, unsupported, webError } from "@lapisui/core-types";
+import { PlatformError, unsupported, webError } from "@lapisui/capability-types";
 
 // The Web API cannot enumerate types without actually reading the clipboard.
 export async function has(): Promise<null> { return null; }

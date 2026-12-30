@@ -1,5 +1,5 @@
 // Classes that meet on one element or on a parent and its child (overlays.mjs reads what the browser computes).
-import { View } from 'lapisui';
+import { View } from '@lapisui/core';
 import { QrCode } from '@lapisui/kit/qr';
 
 export function Classes(p: { mark: (name: string) => (element: unknown) => void }) {

@@ -1,6 +1,6 @@
 // Run in a fresh process so package imports use the tested conditions.
 import assert from "node:assert/strict";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 
 const [, , entries] = process.argv;
 for (const [pkg, paths] of Object.entries(JSON.parse(entries))) {

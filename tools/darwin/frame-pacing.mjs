@@ -201,7 +201,7 @@ async function runFramePacing(values) {
     result.build = diagnostic ? "offscreen reload only, prebuilt " + triple : "checkout";
     env.LITH_HOME = prefix;
     json(join(work, "package.json"), { name: "frame-pacing", type: "module",
-      dependencies: { lapisui: "file:../packages/lapis" }, lith: { macros: { "@lapisui/compiler": {} } } });
+      dependencies: { "@lapisui/core": "file:../packages/lapis" }, lith: { macros: { "@lapisui/compiler": {} } } });
     using binaries = mkdtempDisposableSync(join(tmpdir(), "frame-pacing-"));
     const probe = join(work, "probe/window");
     mkdirSync(probe, { recursive: true });

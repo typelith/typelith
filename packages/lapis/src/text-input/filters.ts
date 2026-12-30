@@ -1,4 +1,4 @@
-// lapisui/input: declarative filter rules.
+// @lapisui/core/input: declarative filter rules.
 // Rules are plain data, sent with the session config to the platform-side EditCore (filter.rs of crates/lapis-edit) and run synchronously before the IME callback returns; Web and the in-memory test host
 // run applyFilters here (matching filter.rs rule by rule) on beforeinput. Order: single line, charset, letter case, mask, maxLength.
 //

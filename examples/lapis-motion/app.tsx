@@ -1,19 +1,19 @@
-import { exit, View } from "lapisui";
-import { signal, batch } from "lapisui/signals";
-import { setAttribute } from "lapisui/bridge";
-import { nativeNode } from "lapisui/native";
+import { exit, View } from "@lapisui/core";
+import { signal, batch } from "@lapisui/core/signals";
+import { setAttribute } from "@lapisui/core/bridge";
+import { nativeNode } from "@lapisui/core/native";
 // Commands and key-moment frames compiled from animation syntax at the class layer and the style layer.
 //   class: delay-*, ease-spring*, ease-[cubic-bezier(…)], animate-in / animate-out of tw-animate-css + fade / zoom / spin / slide, repeat / direction /
 //          fill-mode, starting:, theme keyframes (keyframes / animation of lith.theme.ts), exit (data-[state=closed]:animate-out, played on removal);
 //   style: transitionProperty / Duration / TimingFunction / Delay, animationName (keyframe object, keyframes({…}), theme name) / Duration /
 //          TimingFunction / Delay / IterationCount / Direction / FillMode; the compile-time and run-time paths agree field by field;
 //   reduced motion (setReducedMotion of lapis/compositor: transforms are immediate, opacity is unchanged).
-// Each check prints ok / FAIL; commands are read from app.lastTransaction() (Keyframes is op "keyframes", Delay is "delay", decoded by lapisui/native-test; only
+// Each check prints ok / FAIL; commands are read from app.lastTransaction() (Keyframes is op "keyframes", Delay is "delay", decoded by @lapisui/core/native-test; only
 // order and count are checked here, values through presented of lapis/compositor, the compositor thread's presentation state); key moments print the framebuffer checksum. tests/lapis-probe/run-traces.mjs compares with app.expected byte for byte.
-import { Show } from "lapisui";
-import type { CSSProperties } from "lapisui";
-import { renderNativeTest, styleField, nodeY, parentOf, type TxRecord } from "lapisui/native-test";
-import { presented, setReducedMotion } from "lapisui/compositor";
+import { Show } from "@lapisui/core";
+import type { CSSProperties } from "@lapisui/core";
+import { renderNativeTest, styleField, nodeY, parentOf, type TxRecord } from "@lapisui/core/native-test";
+import { presented, setReducedMotion } from "@lapisui/core/compositor";
 // animation fields of the effective style: styleField(node, 100 + j) is the (93 + j)th serialized one (FIELDS of lapis-compiler/src/style.mjs)
 const ANIM_FIELDS: string[] = [
     "mask3", "delay", "ex1", "ey1", "ex2", "ey2", "aDuration", "aDelay", "aEase", "ax1", "ay1", "ax2", "ay2", "aIter", "aDir", "aFill",

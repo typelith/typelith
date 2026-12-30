@@ -30,7 +30,7 @@ test('web padding resolves CSS environment variables without summing keyboard an
 });
 
 import { parseTheme } from '../dist/lapis-compiler/src/theme.js';
-import { semanticColors } from 'lapisui/compiler-contracts';
+import { semanticColors } from '@lapisui/core/compiler-contracts';
 
 test('semantic colors, presets and custom springs use the same scales as class literals', () => {
   assert.deepEqual(Object.keys(semanticColors),

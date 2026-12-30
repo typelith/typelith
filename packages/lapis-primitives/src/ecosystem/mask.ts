@@ -5,7 +5,7 @@
  * - Native: after each input that is not part of an IME composition, the pipeline runs on the new state and the result is written back
  *   only if the field still holds the value it read (the edit revision has not moved on); a composition is never rewritten.
  */
-import { type Attachment, type Element } from 'lapisui';
+import { type Attachment, type Element } from '@lapisui/core';
 import { startMask } from '#mask';
 
 export interface MaskElementState { readonly value: string; readonly selection: readonly [number, number] }

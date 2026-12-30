@@ -6,7 +6,7 @@
 // @hir-require: HK_ARRAY_LIT
 // @hir-require: classStyle
 
-import { cls, styleOf, keyframes, motionValue, derive, compositorFn } from "lapisui";
+import { cls, styleOf, keyframes, motionValue, derive, compositorFn } from "@lapisui/core";
 
 const fadeAnim = keyframes({
   from: { opacity: 0 },

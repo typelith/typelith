@@ -18,11 +18,11 @@ before(() => {
   const dir = mkdtempSync(join(root, 'tests/lapis-probe/hot-first-'));
   try {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({
-      name: 'hot-first', type: 'module', dependencies: { lapisui: 'file:../../../packages/lapis' },
+      name: 'hot-first', type: 'module', dependencies: { "@lapisui/core": 'file:../../../packages/lapis' },
       lith: { macros: { '@lapisui/compiler': {} } },
     }));
     writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({ extends: '../tsconfig.trace.json', files: ['main.tsx'], include: [] }));
-    writeFileSync(join(dir, 'main.tsx'), 'import { View } from "lapisui";\nimport { renderNativeTest } from "lapisui/native-test";\n' +
+    writeFileSync(join(dir, 'main.tsx'), 'import { View } from "@lapisui/core";\nimport { renderNativeTest } from "@lapisui/core/native-test";\n' +
       'renderNativeTest(() => <View class="p-2"/>, {width: 120, height: 120}).frame();\n');
     buildProgram(['--project', join(dir, 'tsconfig.json'), '--jobs', '4', '--no-line-tables', '-o', join(dir, 'app')], { cwd: root });
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -30,15 +30,15 @@ before(() => {
 
 
 test('watch remounts a component with its local signal after each applied edit', async () => {
-  // The probe reads renderer internals (lapisui/native, lapisui/native-test), which is sealed from apps: it uses the probe mapping.
+  // The probe reads renderer internals (@lapisui/core/native, @lapisui/core/native-test), which is sealed from apps: it uses the probe mapping.
   const dir = mkdtempSync(join(root, 'tests/lapis-probe/hot-counter-'));
   const file = join(dir, 'main.tsx');
   const source = `
 import * as proc from "lith:process";
-import { View } from "lapisui";
-import { signal } from "lapisui/signals";
-import { NativeElement } from "lapisui/native";
-import { renderNativeTest, styleOf, iconOf } from "lapisui/native-test";
+import { View } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { NativeElement } from "@lapisui/core/native";
+import { renderNativeTest, styleOf, iconOf } from "@lapisui/core/native-test";
 
 function Counter() {
   const count = signal(0);
@@ -61,7 +61,7 @@ setInterval(() => app.frame(), 50);
   let child;
   try {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({
-      name: 'hot-counter', type: 'module', dependencies: { lapisui: 'file:../../../packages/lapis' },
+      name: 'hot-counter', type: 'module', dependencies: { "@lapisui/core": 'file:../../../packages/lapis' },
       lith: { macros: { '@lapisui/compiler': {} } },
     }));
     const project = join(dir, 'tsconfig.json');
@@ -123,7 +123,7 @@ test('a theme edit restarts the program with its reason and changes the layout',
   let child;
   try {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({
-      name: 'hot-theme', type: 'module', dependencies: { lapisui: 'file:../../../packages/lapis' },
+      name: 'hot-theme', type: 'module', dependencies: { "@lapisui/core": 'file:../../../packages/lapis' },
       lith: { macros: { '@lapisui/compiler': {} } },
     }));
     const project = join(dir, 'tsconfig.json');
@@ -131,9 +131,9 @@ test('a theme edit restarts the program with its reason and changes the layout',
     const theme = width => writeFileSync(join(dir, 'lith.theme.ts'), `export default { spacing: { panel: ${width} } };\n`);
     theme(100);
     writeFileSync(join(dir, 'main.tsx'), `
-import { View } from "lapisui";
-import { NativeElement } from "lapisui/native";
-import { renderNativeTest } from "lapisui/native-test";
+import { View } from "@lapisui/core";
+import { NativeElement } from "@lapisui/core/native";
+import { renderNativeTest } from "@lapisui/core/native-test";
 
 let panel: NativeElement | undefined;
 const app = renderNativeTest(() => <View class="flex flex-row"><View class="h-2 w-panel" ref={el => {
@@ -175,10 +175,10 @@ test('an added reactive child keeps the process, the scroll position, the input 
   const file = join(dir, 'main.tsx');
   const source = (version, extra) => `
 import * as proc from "lith:process";
-import { View, Text, Input, Scroll } from "lapisui";
-import { signal } from "lapisui/signals";
-import { NativeElement, nativeNode } from "lapisui/native";
-import { renderNativeTest, activeElement } from "lapisui/native-test";
+import { View, Text, Input, Scroll } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { NativeElement, nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, activeElement } from "@lapisui/core/native-test";
 
 const version: string = "${version}";
 let list: NativeElement | undefined, field: NativeElement | undefined, typed = false;
@@ -210,7 +210,7 @@ setInterval(() => {
   let child;
   try {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({
-      name: 'hot-view', type: 'module', dependencies: { lapisui: 'file:../../../packages/lapis' },
+      name: 'hot-view', type: 'module', dependencies: { "@lapisui/core": 'file:../../../packages/lapis' },
       lith: { macros: { '@lapisui/compiler': {} } },
     }));
     const project = join(dir, 'tsconfig.json');

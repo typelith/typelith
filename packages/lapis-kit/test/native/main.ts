@@ -1,6 +1,6 @@
 import { argv } from 'lith:process';
-import { Theme, View, Text, cls, type Child, type Element,a11y} from 'lapisui';
-import { renderNativeTest } from 'lapisui/testing';
+import { Theme, View, Text, cls, type Child, type Element,a11y} from '@lapisui/core';
+import { renderNativeTest } from '@lapisui/core/testing';
 import * as U from '@lapisui/kit';
 import { Carousel } from '@lapisui/kit/carousel';
 import { MaskedInput } from '@lapisui/kit/mask';

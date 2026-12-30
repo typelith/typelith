@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 import { buildLinuxProgram, Session, find, missing } from "../../../tests/linux-env/harness.mjs";
 import { resolve } from "node:path";
 

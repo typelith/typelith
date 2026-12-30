@@ -1,7 +1,7 @@
 // Components that destructure their props, for both compilers: the Web transform (lapis-compiler/test/spec.test.mjs) and the native
 // macro (test/host/native-suite.ts) run `check` on them.
-import { View, Text, type Child, type TextProps } from 'lapisui';
-import { effect, signal } from 'lapisui/signals';
+import { View, Text, type Child, type TextProps } from '@lapisui/core';
+import { effect, signal } from '@lapisui/core/signals';
 
 const tone = signal<string | undefined>(undefined), total = signal(1), saved: string[] = [], seen: number[] = [];
 let mounted = 0;

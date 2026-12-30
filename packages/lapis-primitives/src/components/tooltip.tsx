@@ -1,4 +1,4 @@
-import type { Child, ClassValue, CSSProperties } from 'lapisui';
+import type { Child, ClassValue, CSSProperties } from '@lapisui/core';
 import { type ButtonProps } from './button.js';
 import { tooltip, type TooltipOptions } from './behaviors.js';
 import { renderPart, type PartProps } from './shared.js';

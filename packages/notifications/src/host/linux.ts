@@ -4,14 +4,14 @@
 // its importance → the urgency hint), and no durable cold-start journal: an Interaction is delivered to the live feed
 // and `ack` only ends it. Inline replies have no spec equivalent: such an action is a plain button (reply null).
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed } from "@lapisui/core-types";
+import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { Notifications, type DBusMatch } from "../gen/linux.gen.js";
 import { programName } from "@typelith/dbus/service";
 import { SESSION, busError } from "./linux-dbus.js";
 import { iconUrl } from "./icon-file.js";
 import { shownActions } from "./actions.js";
 import { clicked, hasWindow, manual, watchWindow } from "./click.js";
-import { type EventFeed, queuedFeed } from "@lapisui/core-types/feed";
+import { type EventFeed, queuedFeed } from "@lapisui/capability-types/feed";
 import { actionIdOf, actionList, bodyFor, hintsOf } from "./linux-map.js";
 
 const DEST = "org.freedesktop.Notifications";

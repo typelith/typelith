@@ -68,10 +68,10 @@
     "check": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.json"
   },
   "peerDependencies": {
-    "lapisui": "workspace:*"
+    "@lapisui/core": "workspace:*"
   },
   "peerDependenciesMeta": {
-    "lapisui": {
+    "@lapisui/core": {
       "optional": true
     }
   },

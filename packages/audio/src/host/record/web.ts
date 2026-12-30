@@ -1,6 +1,6 @@
 import type * as Contract from "../../contract.d.ts";
-import { PlatformError, unsupported, webError } from "@lapisui/core-types";
-import type { OwnedSource } from "@lapisui/core-types";
+import { PlatformError, unsupported, webError } from "@lapisui/capability-types";
+import type { OwnedSource } from "@lapisui/capability-types";
 import { openPcmStream } from "./unimplemented.js";
 
 // MediaRecorder cannot provide the native real-time SPSC guarantees.

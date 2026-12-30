@@ -1,4 +1,4 @@
-import { PlatformError, type PlaybackStatus, type UnsupportedMedia } from "@lapisui/core-types";
+import { PlatformError, type PlaybackStatus, type UnsupportedMedia } from "@lapisui/capability-types";
 
 /** Native players send a tab-separated header before the first colon. */
 export function parseError(raw: string): PlatformError {

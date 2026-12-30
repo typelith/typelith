@@ -1,13 +1,13 @@
-import { View, Text } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-// requestAnimationFrame / cancelAnimationFrame come from lapisui/native-test (scheduled by lapis's frame loop),
+import { View, Text } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+// requestAnimationFrame / cancelAnimationFrame come from @lapisui/core/native-test (scheduled by lapis's frame loop),
 // not from globals of the lith runtime.
 // requestAnimationFrame and size observation are part of the UI frame: rAF runs before layout with the frame's time, and signals written go into the same frame's transaction;
 // requests made inside a callback go to the next frame; cancellation. ResizeObserver reports content box / border box after layout, always on the first frame, not when unchanged, and again in the same frame when the callback changed layout
 // (two columns following the container width); unobserve / disconnect; removed nodes are no longer reported. Node calls, transactions and logs match line by line on both sides.
-import { Show } from "lapisui";
-import { renderNativeTest, traceNodeCalls, ResizeObserver, requestAnimationFrame, cancelAnimationFrame, type ResizeObserverEntry } from "lapisui/native-test";
+import { Show } from "@lapisui/core";
+import { renderNativeTest, traceNodeCalls, ResizeObserver, requestAnimationFrame, cancelAnimationFrame, type ResizeObserverEntry } from "@lapisui/core/native-test";
 const width = signal(100);
 const cols = signal(1);
 const label = signal("idle");

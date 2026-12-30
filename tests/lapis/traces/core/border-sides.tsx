@@ -1,9 +1,9 @@
 // single side borders border-{t,r,b,l,x,y}[-N]: a written side overrides the four-side border (regardless of order); content starts at each side's inner edge, auto sizes add each side,
 // the containing block of absolute positioning follows each side; a box with only a top border has the same pixels as one of the same size with a 4px color bar on top. Layout boxes and per-frame checksums match line by line between Node and native.
-import { View } from "lapisui";
-import { signal } from "lapisui/signals";
+import { View } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
 import { reg, h, absX, absY, dumpAbsolute as dump } from "./trace-nodes.js";
-import { renderNativeTest, nodeH } from "lapisui/native-test";
+import { renderNativeTest, nodeH } from "@lapisui/core/native-test";
 const wide = signal(true);
 const asBorder = signal(true);
 function App() {

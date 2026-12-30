@@ -3,7 +3,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import { jsxDiagnostics, webComponent } from "./support/jsx.mjs";
 import { Input, TextArea } from "../../lapis/dist/index.js";
 import { charset, mask } from "../../lapis/dist/text-input/filters.js";
-const head="import { View, Text, Input, TextArea } from 'lapisui';\nimport { charset, mask } from 'lapisui';\n";
+const head="import { View, Text, Input, TextArea } from '@lapisui/core';\nimport { charset, mask } from '@lapisui/core';\n";
 const props=['defaultValue="a"','inputMode="numeric"','enterKeyHint="done"','autoComplete="one-time-code"','autoCapitalize="none"','autoCorrect={false}','spellCheck={false}','passwordRules="minlength: 8;"',"filter={[charset('digits'), mask('###')]}",'onBeforeInput={e=>e.inputType}','onCompositionStart={e=>e.data}','onCompositionUpdate={e=>e.data}','onCompositionEnd={e=>e.data}','onSelectionChange={()=>0}','onCopy={()=>0}','onCut={()=>0}','onPaste={()=>0}','maxLength={6}'];
 test('Input and TextArea accept the editing props and pass them through', async () => {
   const bodies = ['Input', 'TextArea'].map(tag => `<${tag} ${props.join(' ')}/>`);

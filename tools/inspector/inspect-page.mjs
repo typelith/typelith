@@ -15,13 +15,13 @@ const { prefix: home } = toolchain();
 export async function launchPage(t, source, display) {
   const dir = probeDir("inspect-dom");
   writeFileSync(join(dir, "package.json"), JSON.stringify({
-    name: "inspect-dom", type: "module", dependencies: { lapisui: "file:../.." },
+    name: "inspect-dom", type: "module", dependencies: { "@lapisui/core": "file:../.." },
     lith: { macros: { "@lapisui/compiler": {} } },
   }));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const project = join(dir, "tsconfig.json");
   writeFileSync(project, JSON.stringify({ files: ["main.tsx"] }));
-  // The page sources read renderer internals (lapisui/native, lapisui/native-test), which is sealed from apps.
+  // The page sources read renderer internals (@lapisui/core/native, @lapisui/core/native-test), which is sealed from apps.
   probeProject(dir);
   writeFileSync(join(dir, "main.tsx"), source);
   const child = spawn(nativeLith(), ["dev", "--inspect-brk=0",

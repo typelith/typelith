@@ -1,6 +1,6 @@
-import { View, Text, Theme } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, traceNodeCalls, styleField, isDarkMode } from "lapisui/native-test";
+import { View, Text, Theme } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, traceNodeCalls, styleField, isDarkMode } from "@lapisui/core/native-test";
 // The theme is not reactive. Theme.colorScheme is a plain read; Theme.setColorScheme switches the host's light / dark (dark: and semantic colors are chosen by Rust from the flag,
 // both style sets are computed at compile time) and refresh() rebuilds from the root, which updates the text reading Theme.colorScheme.
 let renders = 0;

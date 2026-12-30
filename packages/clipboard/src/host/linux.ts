@@ -7,11 +7,11 @@
 // tool can still read the selection); `expiresInMs` is UNSUPPORTED_OPTION: there is no native expiry, and a timer that clears
 // the selection could delete what the user copied afterwards.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, ownBytes } from "@lapisui/core-types";
+import { PlatformError, ownBytes } from "@lapisui/capability-types";
 import {
   clipboardBackend, clipboardClear, clipboardHas, clipboardRead, clipboardWrite,
   CLIPBOARD_HTML, CLIPBOARD_PNG, CLIPBOARD_TEXT, CLIPBOARD_URL, type ClipboardItems, type ClipboardKind,
-} from "lapisui/clipboard-runtime";
+} from "@lapisui/core/clipboard-runtime";
 
 const utf8 = new TextDecoder("utf-8");
 

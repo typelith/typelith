@@ -2,7 +2,7 @@
 // answers the request with one Request.Response (code 0 inhibited, 2 the backend could not) right after the call; the
 // inhibition lasts until the Request is closed.
 import type * as Contract from "../../power/contract.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { Inhibit, Request, type DBusValue } from "../../gen/linux.gen.js";
 import { SESSION, busError, transport } from "../linux-dbus.js";
 

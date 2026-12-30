@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { registerHooks } from "node:module";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 const wire = new URL("../../dbus/src/wire.ts", import.meta.url).href;
 // linux-menu.ts and linux-wire.ts write through @typelith/dbus, whose index binds native modules that exist only inside a lith build; its wire format does not.

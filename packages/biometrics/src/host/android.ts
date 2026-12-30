@@ -1,7 +1,7 @@
 // Android: @lapisui/biometrics over the real JNI bridge (@typelith/android): framework BiometricManager +
 // BiometricPrompt (0 AndroidX; woven AuthenticationCallback).
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { BiometricPrompt_Builder, CancellationSignal, Lith_android_hardware_biometrics_BiometricPrompt_2AuthenticationCallback } from "../gen/android.gen.js";
 import { applicationContext, currentActivity } from "./android-bridge.js";
 import { outcomeOfError, statusOf } from "./android-map.js";

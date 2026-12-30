@@ -1,8 +1,8 @@
 // The request flow of org.freedesktop.portal.FileChooser: the portal answers a call with a Request object path and
 // delivers the outcome later as `Request.Response(code, results)`. The path is predictable from our unique name and the
 // `handle_token` we pass, so the Response match is added BEFORE the call (a fast answer cannot be missed).
-import { PlatformError, type PlatformErrorCode } from "@lapisui/core-types";
-import { currentLifecycle } from "lapisui/window-runtime";
+import { PlatformError, type PlatformErrorCode } from "@lapisui/capability-types";
+import { currentLifecycle } from "@lapisui/core/window-runtime";
 import { fileURLToPath } from "lith:path";
 import { DBusTransport, dbusErrorName, dbusServiceAbsent, platformCode } from "@typelith/dbus";
 import { DBUS_MEMBERS } from "../gen/linux.dbus.gen.js";

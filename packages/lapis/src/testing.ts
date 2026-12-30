@@ -208,7 +208,7 @@ class SemanticQueries implements Queries {
 }
 /** Queries scoped to `node`'s subtree. */
 export function within(node:TestNode):Queries {
-  if(!(node instanceof NodeHandle))throw new Error('within() takes a node from a lapisui/testing query');
+  if(!(node instanceof NodeHandle))throw new Error('within() takes a node from a @lapisui/core/testing query');
   return new SemanticQueries(node.host,node.id);
 }
 class TestApplication extends SemanticQueries implements TestApp {

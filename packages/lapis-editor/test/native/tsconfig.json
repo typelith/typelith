@@ -6,9 +6,9 @@
     "paths":{
       "@lapisui/editor":["../../src/native/index.ts"],
       "@lapisui/editor/extensions":["../../src/extensions/index.ts"],
-      "lapisui":["../../../lapis/src/index.ts"],
-      "lapisui/signals":["../../../lapis/src/signals/index.ts"],
-      "lapisui/*":["../../../lapis/src/*.ts"]
+      "@lapisui/core":["../../../lapis/src/index.ts"],
+      "@lapisui/core/signals":["../../../lapis/src/signals/index.ts"],
+      "@lapisui/core/*":["../../../lapis/src/*.ts"]
     }
   },
   "files":["../../../lapis/types/generated/app-lapis.d.ts","../../../std/lith-modules.d.ts","../../../std/lib/lith.web.d.ts"],

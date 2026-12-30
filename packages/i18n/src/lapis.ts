@@ -1,5 +1,5 @@
-import { refresh } from 'lapisui';
-import { setLanguage } from 'lapisui/bridge';
+import { refresh } from '@lapisui/core';
+import { setLanguage } from '@lapisui/core/bridge';
 import { i18n } from './index.js';
 
 // The compiled catalog can register before or after this module runs.

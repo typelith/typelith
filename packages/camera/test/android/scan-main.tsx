@@ -1,7 +1,7 @@
 // The application of ../scanner.android.test.mjs: a page with the camera's preview and a scanner, and a field for the code when there is no
 // camera to use. It logs what happens, never the text of a code.
-import { Input, View, ref, render } from "lapisui";
-import type { Element, InputElement } from "lapisui";
+import { Input, View, ref, render } from "@lapisui/core";
+import type { Element, InputElement } from "@lapisui/core";
 import { open, getPermission, type CameraSession } from "@lapisui/camera";
 import { showPreview } from "@lapisui/camera/preview";
 import { scan } from "@lapisui/camera/scanner";

@@ -1,8 +1,8 @@
 // Built for Windows by ../windows.test.mjs and run in the VM's console session with LITH_UI_WINDOW=1:
 // opens a real Lapis window, sets its title, toggles setCaptureProtection(true/false), and reads back
 // GetWindowDisplayAffinity from Win32 + lets PowerShell inspect the same HWND by title.
-import { View, render } from "lapisui";
-import { currentLifecycle } from "lapisui/window-runtime";
+import { View, render } from "@lapisui/core";
+import { currentLifecycle } from "@lapisui/core/window-runtime";
 import { currentWindow } from "@lapisui/window";
 import { argv } from "lith:process";
 import { readU32 } from "@typelith/windows/win32";

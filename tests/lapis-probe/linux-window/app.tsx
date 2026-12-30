@@ -2,10 +2,10 @@
 // a.png (initial) and b.png (after the toggle); in a window it prints "ready" once the first frames are on screen, toggles
 // when the real pointer (XTEST) clicks the button, prints "settled" once the new frame is up, and stops on "stop" in its
 // out directory or after 30 s.
-import { View } from "lapisui";
+import { View } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal } from "lapisui/signals";
-import { renderNativeTest } from "lapisui/native-test";
+import { signal } from "@lapisui/core/signals";
+import { renderNativeTest } from "@lapisui/core/native-test";
 import * as process from "lith:process";
 import { existsSync } from "lith:fs";
 

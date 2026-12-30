@@ -1,6 +1,6 @@
 // Android: @lapisui/speech main entry: zero-permission framework TextToSpeech via LapisSpeech.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type PlatformErrorCode } from "@lapisui/core-types";
+import { PlatformError, type PlatformErrorCode } from "@lapisui/capability-types";
 import { LapisSpeech } from "../gen/android.gen.js";
 import { applicationContext } from "./android-bridge.js";
 

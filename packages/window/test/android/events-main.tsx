@@ -1,6 +1,6 @@
 // E2E program for @lapisui/window on Android: prints every focus, blur and resize while its interface keeps drawing.
-import { Text, View, render } from "lapisui";
-import { signal } from "lapisui/signals";
+import { Text, View, render } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
 import { currentWindow } from "@lapisui/window";
 import { logLine } from "../../../android/test-support/log.js";
 

@@ -1,5 +1,5 @@
 import type * as Contract from "../../contract.d.ts";
-import { unsupported } from "@lapisui/core-types";
+import { unsupported } from "@lapisui/capability-types";
 
 // GeoClue2 has no background grant and no geofence service: a client lives while its connection does and the system decides
 // nothing about "always" access. This sub-entry is isolated, so on Linux it is the typed unsupported error, not a

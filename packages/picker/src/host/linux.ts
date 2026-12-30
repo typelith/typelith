@@ -2,7 +2,7 @@
 // (`lith bindgen dbus` of bindgen/linux/org.freedesktop.portal.FileChooser.xml) and run through @typelith/dbus; the dialog is the
 // desktop's own (the portal backend), so the app needs no file-system permission and a sandboxed app gets document-portal paths.
 import type * as Contract from "../contract.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import type { DBusValue } from "../gen/linux.gen.js";
 import { ask, chosenPaths, flag, text, type Options } from "./linux-portal.js";
 import { UNKNOWN_TYPE, baseName, pickedDirectory, pickedFile, selection } from "./linux-files.js";

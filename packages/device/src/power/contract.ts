@@ -1,4 +1,4 @@
-import type { Lease } from "@lapisui/core-types";
+import type { Lease } from "@lapisui/capability-types";
 
 export interface PowerStatus {
   readonly batteryLevel: number | null;

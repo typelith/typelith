@@ -1,7 +1,7 @@
 // Android foreground service (@lapisui/notifications/foreground, module notifications_foreground_android): the firmware's
 // LapisService keeps the process alive and shows the notification; its taps and actions arrive in interactions() like any other.
 import type * as Contract from "../../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { LapisService } from "../../gen/android-foreground.gen.js";
 import { checkNotice, encodeActionRow, thousandths } from "../android-map.js";
 import { iconBytes } from "../icon.js";

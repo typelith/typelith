@@ -1,6 +1,6 @@
 import { Av } from "lith:native:av";
-import { mediaRequest, PlatformError, type MediaRequest, type Source, type PlaybackStatus } from "@lapisui/core-types";
-import { latestFeed, queuedFeed, type EventFeed } from "@lapisui/core-types/feed";
+import { mediaRequest, PlatformError, type MediaRequest, type Source, type PlaybackStatus } from "@lapisui/capability-types";
+import { latestFeed, queuedFeed, type EventFeed } from "@lapisui/capability-types/feed";
 import type { AudioPlayer, PlaybackCommand } from "../contract.d.ts";
 import { Session } from "./mpris.js";
 import { parseError, statusOf } from "./playback.js";

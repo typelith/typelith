@@ -1,6 +1,6 @@
 // Android only so far. iOS, macOS and Windows reject with NOT_IMPLEMENTED, as does saveToLibrary on Linux. /manage on Linux (no media
 // store) and both entries on the Web reject with UNSUPPORTED_OS.
-import type { Lease, OwnedSource, Source } from "@lapisui/core-types";
+import type { Lease, OwnedSource, Source } from "@lapisui/capability-types";
 
 /** Add only. Android 10+ needs no runtime grant.
  * Stream once into a pending item, publishing on success or removing on failure. */

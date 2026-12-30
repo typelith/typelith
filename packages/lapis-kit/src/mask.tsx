@@ -1,4 +1,4 @@
-import { attachments, Input, type InputProps, type Child } from 'lapisui';
+import { attachments, Input, type InputProps, type Child } from '@lapisui/core';
 import { maskAttachment, type MaskOptions } from '@lapisui/primitives/mask';
 import { inputVariants } from './recipes.js';
 import { overridesOf } from './overrides.js';

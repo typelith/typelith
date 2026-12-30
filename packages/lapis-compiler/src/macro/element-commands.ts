@@ -11,15 +11,15 @@
 // children), so the host sees the same operation sequence as before.
 import { makeDefKey, makeModuleKey, TY_VOID, TY_NUMBER, TY_STRING, TY_BOOLEAN, TY_FUNC, ASSERT_AS, NO_NODE } from "@typelith/compiler/macro-sdk";
 import type { TirMacroContext, ExprId, LocalTypeId, DefKey } from "@typelith/compiler/macro-sdk";
-import { BindingSpec, ELEMENT_KINDS, EVENT_PROPS, FIXED_ATTR_NAMES } from "lapisui/compiler-contracts";
+import { BindingSpec, ELEMENT_KINDS, EVENT_PROPS, FIXED_ATTR_NAMES } from "@lapisui/core/compiler-contracts";
 import { NAMES } from "../style-props.js";
 
-const COMMANDS = makeModuleKey("lapisui", "src/dom/commands.ts");
+const COMMANDS = makeModuleKey("@lapisui/core", "src/dom/commands.ts");
 export const DEF_HOST_ELEMENT = makeDefKey(COMMANDS, "hostElement");
 export const DEF_HOST_ELEMENT_AT = makeDefKey(COMMANDS, "hostElementAt");
 const cmd = (name: string): DefKey => makeDefKey(COMMANDS, name);
-const DEF_CLASS_STYLE = makeDefKey(makeModuleKey("lapisui", "src/host/native/session.ts"), "classStyle");
-const DEF_ATTR_ID = makeDefKey(makeModuleKey("lapisui", "src/dom/attr-ids.ts"), "attrId");
+const DEF_CLASS_STYLE = makeDefKey(makeModuleKey("@lapisui/core", "src/host/native/session.ts"), "classStyle");
+const DEF_ATTR_ID = makeDefKey(makeModuleKey("@lapisui/core", "src/dom/attr-ids.ts"), "attrId");
 
 /** FNV-1a of a literal: the stable part of its prologue constant's name, and the boot data of finalize. */
 export function hashOf(text: string): string {

@@ -2,7 +2,7 @@
 // compositor's portal backend) decides the trigger, so the effective accelerator is what BindShortcuts reports back. Proxies
 // from ../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/*.xml).
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type PlatformErrorCode } from "@lapisui/core-types";
+import { PlatformError, type PlatformErrorCode } from "@lapisui/capability-types";
 import { DBusTransport, dbusServiceAbsent, platformCode } from "@typelith/dbus";
 import { createPortalRequest } from "@typelith/dbus/portal";
 import { DBUS_MEMBERS } from "../gen/linux.dbus.gen.js";

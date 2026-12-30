@@ -1,4 +1,4 @@
-import { type Child, type ViewProps as BaseViewProps } from 'lapisui';
+import { type Child, type ViewProps as BaseViewProps } from '@lapisui/core';
 import { renderPart } from './shared.js';
 export interface ProgressProps extends ViewProps { value?: number; max?: number }
 export function Progress(p: ProgressProps): Child {

@@ -5,7 +5,7 @@
 // alias), identified by the attributes service + account, with the schema attribute libsecret tools list them under. The default
 // service is the program's own (sandbox id, else program name); items an earlier version stored under "default" are not read.
 import type * as Contract from "../contract.ts";
-import { ownBytes, PlatformError, type Bytes, type PlatformErrorCode } from "@lapisui/core-types";
+import { ownBytes, PlatformError, type Bytes, type PlatformErrorCode } from "@lapisui/capability-types";
 import { DBusTransport, SECRET_PLAIN, dbusErrorName, dbusServiceAbsent, platformCode, type SecretSession } from "@typelith/dbus";
 import { programName, sandboxId } from "@typelith/dbus/service";
 import { DBUS_MEMBERS } from "../gen/linux.dbus.gen.js";

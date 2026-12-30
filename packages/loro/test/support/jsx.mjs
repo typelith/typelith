@@ -6,7 +6,7 @@ const { transform } = await import("../../../lapis-compiler/src/transform.ts")
 
 registerHooks({
   resolve(id, ctx, next) {
-    if (id === "lapisui/compiler-runtime")
+    if (id === "@lapisui/core/compiler-runtime")
       return next(new URL("../../../lapis/src/compiler-runtime-web.ts", import.meta.url).href, ctx)
     if (id.startsWith(".") && id.endsWith(".js")) {
       const file = new URL(id.slice(0, -3) + ".tsx", ctx.parentURL)

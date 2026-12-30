@@ -1,6 +1,6 @@
-import { attachments, createContext, onMount, ResizeObserver, View, type Child, type Element } from 'lapisui';
-import { hitThrough, isElementConnected, lazyChild, motionValue } from 'lapisui/bridge';
-import { defer, effect, signal } from 'lapisui/signals';
+import { attachments, createContext, onMount, ResizeObserver, View, type Child, type Element } from '@lapisui/core';
+import { hitThrough, isElementConnected, lazyChild, motionValue } from '@lapisui/core/bridge';
+import { defer, effect, signal } from '@lapisui/core/signals';
 import * as P from '@lapisui/primitives';
 import type { PropsOf } from './props.js';
 import { part } from './overrides.js';

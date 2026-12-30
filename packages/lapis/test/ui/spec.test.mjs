@@ -155,7 +155,7 @@ test('ARIA boolean attributes retain true/false instead of HTML presence semanti
  assert.equal(node.attributes.get('aria-checked'),'false');assert.equal(node.attributes.has('data-active'),false);
  checked.value=true;assert.equal(node.attributes.get('aria-checked'),'true');assert.equal(node.attributes.get('data-active'),'');t.dispose();
 });
-test("'lapisui/bridge' carries the low-level APIs the primitives and the UI library build on", async () => {
+test("'@lapisui/core/bridge' carries the low-level APIs the primitives and the UI library build on", async () => {
   const bridge = await import('../../dist/bridge.js');
   assert.deepEqual(Object.keys(bridge).sort(), ['lazyChild','elementPart','elementChildren','elementKind','setAttribute','hitThrough','anchorElement','anchorArrow','scrollLimit','translateX','tabOrder','interaction','sessionService','consumePointer','expression','childText','isElementMounted','isElementConnected','RetainedSlot','bindBack','parsePlacement','motionValue','boundToWindow','inWindow','describe','setLanguage'].sort());
   for (const name of ['lazyChild','setAttribute','interaction','isElementMounted','isElementConnected','RetainedSlot','bindBack','parsePlacement','motionValue']) assert.equal(name in UI, false, name);

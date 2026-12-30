@@ -1,4 +1,4 @@
-import type { Feed, Lease, MediaRequest, PlaybackStatus, Source } from "@lapisui/core-types";
+import type { Feed, Lease, MediaRequest, PlaybackStatus, Source } from "@lapisui/capability-types";
 
 // Native projects have no DOM constructors. Keep the browser element type when present.
 type WebElement = typeof globalThis extends { HTMLVideoElement: { prototype: infer E } } ? E : never;

@@ -1,11 +1,11 @@
 // A MotionValue lives in the compositor thread's value table and is bound to elements through JSX style.
 // The binding, derived value (transform) and color value commands are sent only in the mount frame; afterwards animateTo sends one value-animate and the compositor advances the bound properties frame by frame,
 // with no command for the element in any transaction (no UI thread round trip). subscribe reports at most once per frame; .value reads the presentation value table.
-import { View } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import { animate, motionValue, motionColor, transform } from "lapisui/motion";
-import { renderNativeTest, type TxRecord } from "lapisui/native-test";
-import { presented, paintState } from "lapisui/compositor";
+import { View } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import { animate, motionValue, motionColor, transform } from "@lapisui/core/motion";
+import { renderNativeTest, type TxRecord } from "@lapisui/core/native-test";
+import { presented, paintState } from "@lapisui/core/compositor";
 
 const x = motionValue(0);
 const fade = transform(x, [0, 100], [1, 0.25]);

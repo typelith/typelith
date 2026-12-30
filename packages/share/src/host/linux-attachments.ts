@@ -1,4 +1,4 @@
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { fds } from "@typelith/dbus";
 import { mkdtemp, rm } from "lith:fs";
 import { env } from "lith:process";

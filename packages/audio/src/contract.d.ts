@@ -1,4 +1,4 @@
-import type { Feed, Lease, MediaRequest, OwnedSource, PlaybackStatus } from "@lapisui/core-types";
+import type { Feed, Lease, MediaRequest, OwnedSource, PlaybackStatus } from "@lapisui/capability-types";
 
 // Playback: Android, Linux and the Web. Recording (/record): Android and the Web. Other hosts reject with
 // NOT_IMPLEMENTED, and openPcmStream does so everywhere. Playback never opens a microphone.

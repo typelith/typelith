@@ -1,7 +1,7 @@
-import * as _lapis_1 from "lapisui/jsx-runtime";
-import { hostProps as _hostProps_1, restProps as _restProps_1 } from "lapisui/compiler-runtime";
-import { View, Text, Button } from 'lapisui';
-import { Show, For } from 'lapisui';
+import * as _lapis_1 from "@lapisui/core/jsx-runtime";
+import { hostProps as _hostProps_1, restProps as _restProps_1 } from "@lapisui/core/compiler-runtime";
+import { View, Text, Button } from '@lapisui/core';
+import { Show, For } from '@lapisui/core';
 function Item(_props_1) {
     const rest = _restProps_1(_props_1, ["title", "count"]);
     const snapshot = { label: _props_1.title };

@@ -3,10 +3,10 @@
 //   networkStatus  getActiveNetwork() → getNetworkCapabilities(): the platform's own validation verdict (VALIDATED / CAPTIVE_PORTAL)
 //   watchNetwork, watchDefaultNetwork   registerDefaultNetworkCallback with a woven NetworkCallback (`--weave`): onCapabilitiesChanged / onLost
 import type * as Contract from "../../network/contract.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { Lith_android_net_ConnectivityManager_2NetworkCallback, type Network, type NetworkCapabilities, type ConnectivityManager, type Context } from "../../gen/android.gen.js";
 import { applicationContext } from "../android-bridge.js";
-import { latest } from "@lapisui/core-types/feed";
+import { latest } from "@lapisui/capability-types/feed";
 import { NET_CAPABILITY, statusOf } from "./android-map.js";
 import { others } from "./others.js";
 

@@ -1,7 +1,7 @@
 // Files the portal handed back (their paths: plain paths of the user's files, or `/run/user/<uid>/doc/...` document-portal
 // paths of a sandboxed app, both readable through the filesystem): PickedFile / PickedDirectory.
 import type * as Contract from "../contract.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { readdir, realpath, stat } from "lith:fs";
 import { desktopFile } from "./desktop-file.js";
 export { selection } from "./desktop-file.js";

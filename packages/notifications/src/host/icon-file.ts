@@ -1,5 +1,5 @@
 // Linux and Windows: the notification server reads the icon from a file after the notice was handed over.
-import type { Source } from "@lapisui/core-types";
+import type { Source } from "@lapisui/capability-types";
 import { hash } from "lith:crypto";
 import { chmod, mkdir, rename, stat, writeFile } from "lith:fs";
 import { homedir, tmpdir } from "lith:os";

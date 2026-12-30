@@ -1,7 +1,7 @@
 // Built by back.test.mjs: a page over a list. The page follows the back gesture; the first Back is declined (a question the page
 // would ask), the second one closes it. After that the list is the root.
-import { Show, Text, View, back, render } from "lapisui";
-import { signal } from "lapisui/signals";
+import { Show, Text, View, back, render } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
 import { logLine } from "../../../android/test-support/log.js";
 
 const open = signal(true), shift = signal(0);

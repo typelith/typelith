@@ -56,7 +56,7 @@ function decorate(mark, name, async = false) {
     members.push(b.objAccessor(w.internStr(name), func, setter));
   }
   w.addRoot(T.emitHeadSlice(w, T.TK_CLASS_DECL, T.NO_TYPE, ref, members));
-  const dec = imported("lapisui:src/signals/tracked.ts#" + mark, fn(v));
+  const dec = imported("@lapisui/core:src/signals/tracked.ts#" + mark, fn(v));
   const site = w.allocNode(T.TK_DECORATOR, 0, T.NO_TYPE, dec, member);
   w.addRoot(site);
   const { reader, diagnostics } = run(macro, site);
@@ -81,7 +81,7 @@ function checkStorage(reader, value, name) {
 
 test("@tracked accessor rewrites only the declaring storage, getter and setter", () => {
   const { reader, init, target, arg, body, returned, only, setterBody, param, w } = decorate("tracked", "count");
-  assert.equal(target(init), "lapisui:src/signals/core.ts#signal");
+  assert.equal(target(init), "@lapisui/core:src/signals/core.ts#signal");
   assert.equal(reader.readNum(arg(init, 0)), 10);
   checkStorage(reader, returned(body), "count$storage");
   const assign = w.slotA(only(setterBody));
@@ -92,7 +92,7 @@ test("@tracked accessor rewrites only the declaring storage, getter and setter",
 
 test("@cached moves the original getter into computed()", () => {
   const { reader, init, target, arg, body, returned, literal } = decorate("cached", "doubled");
-  assert.equal(target(init), "lapisui:src/signals/core.ts#computed");
+  assert.equal(target(init), "@lapisui/core:src/signals/core.ts#computed");
   assert.ok(reader.is(arg(init, 0), T.TK_ARROW_FN));
   assert.equal(returned(reader.readArrowFn(arg(init, 0)).body), literal);
   checkStorage(reader, returned(body), "doubled$storage");
@@ -102,9 +102,9 @@ test("@batched wraps sync and async method bodies in batch(() => untracked(...))
   for (const async of [false, true]) {
     const { reader, w, target, arg, body, returned, only, literal } = decorate("batched", "update", async);
     const batch = returned(body);
-    assert.equal(target(batch), "lapisui:src/signals/core.ts#batch");
+    assert.equal(target(batch), "@lapisui/core:src/signals/core.ts#batch");
     const untracked = returned(reader.readArrowFn(arg(batch, 0)).body);
-    assert.equal(target(untracked), "lapisui:src/signals/core.ts#untracked");
+    assert.equal(target(untracked), "@lapisui/core:src/signals/core.ts#untracked");
     const inner = reader.readArrowFn(arg(untracked, 0));
     assert.equal(inner.isAsync, async);
     assert.equal(w.slotA(only(inner.body)), literal);
@@ -136,11 +136,11 @@ test("@tracked supports constructor-initialized accessors (HK_LIT_UNDEF) and @tr
       b.objProp(w.internStr(field), undefInit, u),
       b.objAccessor(w.internStr("rot"), gFn, sFn),
     ]));
-    const site = w.allocNode(T.TK_DECORATOR, 0, T.NO_TYPE, imported("lapisui:src/signals/tracked.ts#tracked", fn(v)), getRef);
+    const site = w.allocNode(T.TK_DECORATOR, 0, T.NO_TYPE, imported("@lapisui/core:src/signals/tracked.ts#tracked", fn(v)), getRef);
     w.addRoot(site);
     const { reader, diagnostics } = run(macro, site);
     assert.deepEqual(diagnostics, []);
-    assert.equal(target(undefInit), "lapisui:src/signals/core.ts#signal");
+    assert.equal(target(undefInit), "@lapisui/core:src/signals/core.ts#signal");
     // The cell is Signal<number | undefined>: undefined goes in as itself (no `undefined as unknown as number`, a checked
     // conversion natively), and the getter narrows the cell's value to number.
     assert.ok(reader.is(arg(undefInit, 0), T.HK_LIT_UNDEF));
@@ -177,12 +177,12 @@ test("@tracked supports constructor-initialized accessors (HK_LIT_UNDEF) and @tr
     const boolTy = tt.internPrimitive(T.TY_BOOLEAN);
     const eqFn = input("eq", fn(boolTy, n, n));
     const opts = f.object({ equals: eqFn });
-    const decCall = b.call(fn(v), imported("lapisui:src/signals/tracked.ts#" + mark, fn(fn(v), u)), [opts]);
+    const decCall = b.call(fn(v), imported("@lapisui/core:src/signals/tracked.ts#" + mark, fn(fn(v), u)), [opts]);
     const site = w.allocNode(T.TK_DECORATOR, 0, T.NO_TYPE, decCall, getRef);
     w.addRoot(site);
     const { reader, diagnostics } = run(macro, site);
     assert.deepEqual(diagnostics, []);
-    assert.equal(target(init), mark === "tracked" ? "lapisui:src/signals/core.ts#signal" : "lapisui:src/signals/core.ts#computed");
+    assert.equal(target(init), mark === "tracked" ? "@lapisui/core:src/signals/core.ts#signal" : "@lapisui/core:src/signals/core.ts#computed");
     assert.equal(reader.readCallArgs(init).length, 2);
   }
 });
@@ -210,7 +210,7 @@ test("@tracked DX warnings: shallow mutable array/object, pure @batched, destruc
       b.objProp(w.internStr(field), b.arrayLit(arrTy, []), u),
       b.objAccessor(w.internStr("items"), gFn, sFn),
     ]));
-    const site = w.allocNode(T.TK_DECORATOR, 0, T.NO_TYPE, imported("lapisui:src/signals/tracked.ts#tracked", fn(v)), getRef);
+    const site = w.allocNode(T.TK_DECORATOR, 0, T.NO_TYPE, imported("@lapisui/core:src/signals/tracked.ts#tracked", fn(v)), getRef);
     w.addRoot(site);
     const { diagnostics } = run(macro, site);
     if (readonly) assert.deepEqual(diagnostics, []);
@@ -232,7 +232,7 @@ test("@tracked DX warnings: shallow mutable array/object, pure @batched, destruc
     const mFn = b.fnExpr(fn(n), mRef, b.block([b.returnStmt(b.litNum(n, 42))]), []);
     w.setDeclBody(mRef, mFn);
     w.addRoot(T.emitHeadSlice(w, T.TK_CLASS_DECL, T.NO_TYPE, ref, [T.NO_NODE, b.objMethod(w.internStr("readOnly"), mFn)]));
-    const site = w.allocNode(T.TK_DECORATOR, 0, T.NO_TYPE, imported("lapisui:src/signals/tracked.ts#batched", fn(v)), mRef);
+    const site = w.allocNode(T.TK_DECORATOR, 0, T.NO_TYPE, imported("@lapisui/core:src/signals/tracked.ts#batched", fn(v)), mRef);
     w.addRoot(site);
     const { diagnostics } = run(macro, site);
     assert.equal(diagnostics.length, 1);
@@ -262,7 +262,7 @@ test("@tracked DX warnings: shallow mutable array/object, pure @batched, destruc
       b.objProp(w.internStr(field), b.arrayLit(arrTy, []), u),
       b.objAccessor(w.internStr("items"), gFn, sFn),
     ]));
-    const site = w.allocNode(T.TK_DECORATOR, 0, T.NO_TYPE, imported("lapisui:src/signals/tracked.ts#tracked", fn(v)), getRef);
+    const site = w.allocNode(T.TK_DECORATOR, 0, T.NO_TYPE, imported("@lapisui/core:src/signals/tracked.ts#tracked", fn(v)), getRef);
     w.addRoot(site);
     const localBind = w.addBind("items", arrTy, T.BIND_CONST, T.NO_DEF);
     const patProp = T.emitStruct(w, T.TK_PAT_PROP, T.NO_TYPE, w.internStr("items"), [f.id(localBind), T.NO_NODE, T.NO_NODE]);
@@ -278,10 +278,10 @@ test("@tracked DX warnings: shallow mutable array/object, pure @batched, destruc
   for (const nullable of [false, true]) {
     const f = lapis();
     const { w, tt, b, n, u, fn, input } = f;
-    const sigIface = tt.internIface(T.makeDefKey("lapisui:src/signals/core.ts", "Signal"), [n]);
+    const sigIface = tt.internIface(T.makeDefKey("@lapisui/core:src/signals/core.ts", "Signal"), [n]);
     const ty = nullable ? tt.internUnion([sigIface, tt.internPrimitive(T.TY_UNDEFINED)]) : sigIface;
     const sigVal = input("flag", ty);
-    const impRef = w.addImport("lapisui:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, fn(u, u, u));
+    const impRef = w.addImport("@lapisui/core:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, fn(u, u, u));
     w.addRoot(b.ifStmt(sigVal, b.block([]), T.NO_NODE));
     const ctx = T.createTirMacroCtx({ work: w, importIndex: T.defRefIndex(impRef), expansionId: 1, typeTable: tt });
     macro(ctx);
@@ -297,7 +297,7 @@ test("@tracked DX warnings: shallow mutable array/object, pure @batched, destruc
 test("dev signal<State<string>> keeps the checked value type through signalAt, with or without the optional field", () => {
   for (const kind of ["omitted", "written", "instance", "concrete"]) {
     const { w, tt, b, s, u, fn, input, imported, object, resolver, declare, run, target, arg } = lapis();
-    const core = "lapisui:src/signals/core.ts", signal = T.makeDefKey(core, "signal");
+    const core = "@lapisui/core:src/signals/core.ts", signal = T.makeDefKey(core, "signal");
     declare(core, { signalAt: [resolver.resolveExternalDecl(signal).localTypeId, s, s] });
     const undef = tt.internPrimitive(T.TY_UNDEFINED), loading = tt.internLitString("loading");
     const state = T.makeDefKey(w.moduleKey, "State"), instance = T.makeDefKey(w.moduleKey, "Loading");
@@ -334,7 +334,7 @@ test("dev signal<State<string>> keeps the checked value type through signalAt, w
 test("JSX binds NavigationStack's generic call signature alongside static members, overloads and intersections", () => {
   for (const shape of ["object", "overloaded", "intersection"]) {
     const { w, tt, b, s, u, fn, id, imported, input, run, target, arg } = lapis();
-    const stack = "lapisui:src/window/navigation.ts#NavigationStack";
+    const stack = "@lapisui/core:src/window/navigation.ts#NavigationStack";
     const e = tt.internTParam(stack, 0, "E");
     const scene = t => fn(u, tt.internArray(t));
     const props = t => tt.internObject({ members: [
@@ -343,13 +343,13 @@ test("JSX binds NavigationStack's generic call signature alongside static member
     ] });
     const generic = { typeParams: [{ name: "E", paramId: e }], params: [{ type: props(e) }], returnType: u };
     const signatures = shape === "object" ? [generic] : [{ params: [], returnType: u }, generic];
-    const t = tt.internTParam("lapisui:src/window/navigation.ts#Single", 0, "E");
+    const t = tt.internTParam("@lapisui/core:src/window/navigation.ts#Single", 0, "E");
     const single = tt.internFunc([{ typeParams: [{ name: "E", paramId: t }], params: [{ type: tt.internArray(t) }], returnType: u }]);
     const members = [{ name: "Single", type: single }];
     const tagTy = shape === "intersection" ? tt.internIntersection([tt.internObject({ members }), tt.internFunc(signatures)])
       : tt.internObject({ members, callSignatures: signatures });
     const tag = imported(stack, tagTy);
-    const factory = w.addImport("lapisui:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, fn(u, u, u));
+    const factory = w.addImport("@lapisui/core:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, fn(u, u, u));
     const attr = (key, value) => T.emitUnary(w, T.TK_JSX_ATTR, T.NO_TYPE, value, w.internStr(key));
     const route = w.addBind("route", s, T.BIND_PARAM);
     const child = b.arrowFn(fn(u, s), T.NO_DEF, b.block([b.returnStmt(id(route))]), [id(route)]);
@@ -390,7 +390,7 @@ test("component children forward render expressions through getters and wrap onl
       : shape === "callable" ? read(tt.internObject({ members: [{ name: "id", type: s }], callSignatures: tt.getType(render).signatures }))
       : shape === "plain" ? read(child) : read();
     const plain = shape === "mixed" ? prop("other", child) : value;
-    const site = jsx("lapisui:src/runtime/control.ts#Show", {}, shape === "mixed" ? [value, plain] : [value]);
+    const site = jsx("@lapisui/core:src/runtime/control.ts#Show", {}, shape === "mixed" ? [value, plain] : [value]);
     const { reader, diagnostics } = run(macro, site);
     assert.deepEqual(diagnostics, [], shape);
     const getter = Array.from({ length: w.declCount }, (_, i) => w.getDecl(i)).find(d => d.name === "children" && d.kind === T.DECL_GETTER);
@@ -402,9 +402,9 @@ test("component children forward render expressions through getters and wrap onl
     if (shape !== "plain") assert.equal(items[0], value, shape);
     if (shape === "plain" || shape === "mixed") {
       const region = items.at(-1);
-      assert.equal(target(region), "lapisui:src/dom/commands.ts#component");
+      assert.equal(target(region), "@lapisui/core:src/dom/commands.ts#component");
       const view = returned(f.arg(region, 1));
-      assert.equal(target(view), "lapisui:src/runtime/runtime.ts#expression");
+      assert.equal(target(view), "@lapisui/core:src/runtime/runtime.ts#expression");
       assert.equal(returned(f.arg(view, 0)), plain);
     }
   }
@@ -415,10 +415,10 @@ test("a built-in element's dynamic attribute reads the outer this inside its rea
   const { w, tt, b, s, jsx, run, target } = f;
   const receiver = tt.internClass(T.makeDefKey(w.moduleKey, "Card"));
   const id = b.prop(s, b.thisExpr(receiver), w.internStr("name"));
-  const site = jsx("lapisui:src/dom/elements.ts#View", { id });
+  const site = jsx("@lapisui/core:src/dom/elements.ts#View", { id });
   const { reader, diagnostics } = run(macro, site);
   assert.deepEqual(diagnostics, []);
-  assert.equal(target(site), "lapisui:src/dom/commands.ts#hostElement");
+  assert.equal(target(site), "@lapisui/core:src/dom/commands.ts#hostElement");
   const [only] = commands(f, reader, site);
   assert.equal(only.name, "attrEffect");
   assert.equal(reader.readNum(only.args[0]), 1, "id is fixed attribute 1");
@@ -434,13 +434,13 @@ test("a built-in element lowers to host commands (no props object, no ElementVie
   const count = input("count", tt.internObject({ members: [{ name: "value", type: n }] }));
   const width = b.litNum(tt.internLitNumber(120), 120);
   const opacity = b.prop(n, input("fade", tt.internObject({ members: [{ name: "value", type: n }] })), w.internStr("value"));
-  const site = jsx("lapisui:src/dom/elements.ts#View", {
+  const site = jsx("@lapisui/core:src/dom/elements.ts#View", {
     class: b.litStr(tt.internLitString("p-4 flex"), "p-4 flex"), onClick: click,
     style: object({ width, opacity }), "data-id": str("card-1"), id: str("note"), "data-state": b.prop(n, count, w.internStr("value")),
   }, [str("Hello Lapis"), b.prop(n, input("count2", tt.internObject({ members: [{ name: "value", type: n }] })), w.internStr("value"))]);
   const { reader, diagnostics } = run(macro, site);
   assert.deepEqual(diagnostics, []);
-  assert.equal(target(site), "lapisui:src/dom/commands.ts#hostElement");
+  assert.equal(target(site), "@lapisui/core:src/dom/commands.ts#hostElement");
   assert.equal(reader.readNum(f.arg(site, 0)), 0, "view is kind 0");
   const list = commands(f, reader, site);
   // ElementView's order: style properties (style table order), attributes, handlers, a link's action, data-*, children
@@ -462,7 +462,7 @@ test("a built-in element lowers to host commands (no props object, no ElementVie
   const children = reader.readArrayElems(valueOf(f, reader, byName("children").args[0]));
   assert.equal(reader.readStr(children[0]), "Hello Lapis");
   // A dynamic child is a reactive region in a component boundary of its own, not jsx(Fragment, …)
-  assert.equal(target(children[1]), "lapisui:src/dom/commands.ts#component", "a dynamic child is component(\"\", () => expression(…))");
+  assert.equal(target(children[1]), "@lapisui/core:src/dom/commands.ts#component", "a dynamic child is component(\"\", () => expression(…))");
   assert.equal(reader.readStr(f.arg(children[1], 0)), "");
   const keys = w.collections().map(c => c.namespace + ":" + c.key);
   assert.ok(keys.includes("lapis:use:dynClass"));
@@ -473,7 +473,7 @@ test("a built-in element lowers to host commands (no props object, no ElementVie
 // finalize emits the per-surface registrations inside one trailing registerSurfaceProgram(() => { ... }) (every
 // compositor of the isolate re-runs the same setup), so the prelude's calls are the top-level ones with that closure's
 // statements spliced in place of it.
-const SURFACE_PROGRAM = "lapisui:src/host/native/session.ts#registerSurfaceProgram";
+const SURFACE_PROGRAM = "@lapisui/core:src/host/native/session.ts#registerSurfaceProgram";
 
 function prelude(collections, dev = true, project = { dev, dir: "", locales: ["en"], readText: () => undefined }) {
   const f = lapis("@lapisui/compiler:$finalize");
@@ -492,14 +492,14 @@ function prelude(collections, dev = true, project = { dev, dir: "", locales: ["e
 test("a program without any interface builds in a package that has a theme", () => {
   const files = new Map([["/virtual/app/package.json", "{\"name\":\"app\"}"], ["/virtual/app/lith.theme.ts", "export default { colors: { brand: \"#112233\" } };"]]);
   const f = lapis("@lapisui/compiler:$finalize"), known = f.resolver.resolveExternalDecl;
-  f.resolver.resolveExternalDecl = key => key.startsWith("lapisui:src/host/") ? undefined : known(key);
+  f.resolver.resolveExternalDecl = key => key.startsWith("@lapisui/core:src/host/") ? undefined : known(key);
   const project = { dir: "/virtual/app", dev: true, locales: ["en"], readText: p => files.get(p) };
   assert.deepEqual(f.run(finalize, T.NO_NODE, { collections: [], options: {}, project }).diagnostics, []);
   assert.equal(f.calls().length, 0);
 });
 
 function patch(fin) {
-  const call = fin.calls()[fin.emitted.indexOf("lapisui:src/host/native/session.ts#registerStyleSession")];
+  const call = fin.calls()[fin.emitted.indexOf("@lapisui/core:src/host/native/session.ts#registerStyleSession")];
   const block = fin.reader.readArrowFn(fin.arg(call, 1)).body;
   return JSON.parse(fin.reader.readStr(fin.reader.readReturn(fin.reader.readBlockStmts(block)[0])));
 }
@@ -511,7 +511,7 @@ test("a literal class given to a component is known word by word: the component 
   const { diagnostics } = run(macro, jsx("app:src/rows.ts#Row", { class: b.litStr(tt.internLitString(text), text) }), { project });
   assert.deepEqual(diagnostics, []);
   const fin = prelude(w.collections(), false, project);
-  const call = fin.calls()[fin.emitted.indexOf("lapisui:src/host/native/session.ts#registerClasses")];
+  const call = fin.calls()[fin.emitted.indexOf("@lapisui/core:src/host/native/session.ts#registerClasses")];
   const names = fin.reader.readStr(fin.arg(call, 0)).split(" ");
   assert.deepEqual(names.filter(n => text.split(" ").includes(n)).sort(), ["flex", "max-w-[560px]"]);
 });
@@ -533,7 +533,7 @@ test("dev and release assign keyframe IDs in first-use order across classes and 
   ].map(c => ({ namespace: "lapis", key: c.name ?? c.literal, payload: JSON.stringify(c) }));
   for (const dev of [false, true]) {
     const fin = prelude(collections, dev, { dir, dev, locales: ["en"], readText: p => files.get(p) });
-    const call = fin.calls()[fin.emitted.indexOf("lapisui:src/host/native/adapter.ts#keyframeNames")];
+    const call = fin.calls()[fin.emitted.indexOf("@lapisui/core:src/host/native/adapter.ts#keyframeNames")];
     assert.equal(fin.reader.readStr(fin.arg(call, 0)), "K_A K_B");
     const ids = fin.reader.readArrayElems(fin.arg(call, 1)).map(e => fin.reader.readNum(e));
     assert.deepEqual(ids, [17, 16], `dev=${dev}`);
@@ -548,7 +548,7 @@ test("the refresh registration changes with startup data only, not with classes 
     const collections = literals.map(literal => ({ kind: "class", literal }))
       .map(c => ({ namespace: "lapis", key: c.literal, payload: JSON.stringify(c) }));
     const fin = prelude(collections, true, { dir, dev: true, locales: ["en"], readText: p => files.get(p) });
-    return fin.reader.readStr(fin.arg(fin.calls()[fin.emitted.indexOf("lapisui:src/host/native/adapter.ts#registerRefresh")], 0));
+    return fin.reader.readStr(fin.arg(fin.calls()[fin.emitted.indexOf("@lapisui/core:src/host/native/adapter.ts#registerRefresh")], 0));
   };
   const first = digest(100, ["p-2 w-panel"]);
   assert.equal(digest(100, ["p-4", "animate-spin"]), first);
@@ -557,23 +557,23 @@ test("the refresh registration changes with startup data only, not with classes 
 
 test("styleOf, iconOf, keyframes, derive and dev/release finalize", () => {
   const { w, b, tt, n, u, fn, input, imported, str, num, object, call, run, target, id } = lapis();
-  const style = call("lapisui:src/host/native/session.ts#styleOf", n, [str("p-4")]);
+  const style = call("@lapisui/core:src/host/native/session.ts#styleOf", n, [str("p-4")]);
   assert.deepEqual(run(macro, style).diagnostics, []);
-  assert.equal(target(style), "lapisui:src/host/native/session.ts#classStyle");
-  const icon = call("lapisui:src/host/native/session.ts#iconOf", n, [str("check")]);
+  assert.equal(target(style), "@lapisui/core:src/host/native/session.ts#classStyle");
+  const icon = call("@lapisui/core:src/host/native/session.ts#iconOf", n, [str("check")]);
   assert.deepEqual(run(macro, icon).diagnostics, []);
-  assert.equal(target(icon), "lapisui:src/host/native/adapter.ts#iconIdOf");
+  assert.equal(target(icon), "@lapisui/core:src/host/native/adapter.ts#iconIdOf");
   const frames = object({ from: object({ opacity: num(0) }), to: object({ opacity: num(1) }) });
-  const keyframes = call("lapisui:src/motion/keyframes.d.ts#keyframes", n, [frames]);
+  const keyframes = call("@lapisui/core:src/motion/keyframes.d.ts#keyframes", n, [frames]);
   assert.deepEqual(run(macro, keyframes).diagnostics, []);
-  assert.equal(target(keyframes), "lapisui:src/host/native/adapter.ts#keyframeIdOf");
+  assert.equal(target(keyframes), "@lapisui/core:src/host/native/adapter.ts#keyframeIdOf");
 
   const y = w.addBind("y", n, T.BIND_PARAM);
   const mul = b.binary(n, T.BOP_MUL, id(y), num(2));
-  const clamp = call("lapisui:src/motion/values.ts#clamp", n, [mul, num(0), num(1)]);
+  const clamp = call("@lapisui/core:src/motion/values.ts#clamp", n, [mul, num(0), num(1)]);
   const arrow = b.arrowFn(fn(n, n), T.NO_DEF, clamp, [id(y)]);
   const values = b.arrayLit(tt.internArray(u), [input("scrollY", u)]);
-  const derive = b.call(u, imported("lapisui:src/motion/values.ts#derive", fn(u, w.typeOf(values), u)), [values, arrow]);
+  const derive = b.call(u, imported("@lapisui/core:src/motion/values.ts#derive", fn(u, w.typeOf(values), u)), [values, arrow]);
   const { reader, diagnostics } = run(macro, derive);
   assert.deepEqual(diagnostics, []);
   assert.ok(w.is(arrow, T.HK_OBJECT_LIT));
@@ -588,27 +588,27 @@ test("styleOf, iconOf, keyframes, derive and dev/release finalize", () => {
   assert.deepEqual(gathered, w.collections());
   const fin = prelude(gathered);
   const emittedCalls = fin.emitted;
-  assert.equal(emittedCalls.filter(key => key === "lapisui:src/host/native/adapter.ts#registerRefresh").length, 1);
-  const session = emittedCalls.indexOf("lapisui:src/host/native/session.ts#registerStyleSession");
+  assert.equal(emittedCalls.filter(key => key === "@lapisui/core:src/host/native/adapter.ts#registerRefresh").length, 1);
+  const session = emittedCalls.indexOf("@lapisui/core:src/host/native/session.ts#registerStyleSession");
   assert.ok(session >= 0);
   const registration = fin.calls()[session];
   assert.equal(fin.target(fin.arg(registration, 0)), "@lapisui/compiler:src/style.ts#createStyleSession");
   assert.ok(fin.w.is(fin.arg(registration, 1), T.TK_ARROW_FN));
-  assert.ok(emittedCalls.includes("lapisui:src/host/native/session.ts#registerClassMode"));
+  assert.ok(emittedCalls.includes("@lapisui/core:src/host/native/session.ts#registerClassMode"));
   const staticCalls = prelude(w.collections(), false).emitted;
-  assert.ok(!staticCalls.includes("lapisui:src/host/native/adapter.ts#registerRefresh"));
-  assert.ok(!staticCalls.includes("lapisui:src/host/native/session.ts#registerStyleSession"));
+  assert.ok(!staticCalls.includes("@lapisui/core:src/host/native/adapter.ts#registerRefresh"));
+  assert.ok(!staticCalls.includes("@lapisui/core:src/host/native/session.ts#registerStyleSession"));
   for (const name of ["registerStyles", "registerClasses", "registerClassLiterals"]) {
-    assert.ok(!emittedCalls.includes("lapisui:src/host/native/session.ts#" + name));
-    assert.ok(staticCalls.includes("lapisui:src/host/native/session.ts#" + name));
+    assert.ok(!emittedCalls.includes("@lapisui/core:src/host/native/session.ts#" + name));
+    assert.ok(staticCalls.includes("@lapisui/core:src/host/native/session.ts#" + name));
   }
   assert.ok(patch(fin).icons.length > 0);
   assert.ok(patch(fin).names.length > 0);
-  for (const key of ["lapisui:src/host/native/session.ts#registerIcons", "lapisui:src/host/native/adapter.ts#iconNames"]) {
+  for (const key of ["@lapisui/core:src/host/native/session.ts#registerIcons", "@lapisui/core:src/host/native/adapter.ts#iconNames"]) {
     assert.ok(!emittedCalls.includes(key));
     assert.ok(staticCalls.includes(key));
   }
-  assert.ok(emittedCalls.includes("lapisui:src/host/native/adapter.ts#keyframeNames"));
+  assert.ok(emittedCalls.includes("@lapisui/core:src/host/native/adapter.ts#keyframeNames"));
 });
 
 // The R1-R11 rules of the derive / compositorFn lowering (cfn/tir-lower.ts) on TIR. These replace the source-text cases of the
@@ -619,7 +619,7 @@ function derived(build, withParam = true) {
   const y = w.addBind("y", n, T.BIND_PARAM);
   const arrow = b.arrowFn(fn(u, n), T.NO_DEF, build({ w, b, n, str, num, id, y }), withParam ? [id(y)] : []);
   const values = b.arrayLit(tt.internArray(u), [input("scrollY", u)]);
-  const site = b.call(u, imported("lapisui:src/motion/values.ts#derive", fn(u, w.typeOf(values), u)), [values, arrow]);
+  const site = b.call(u, imported("@lapisui/core:src/motion/values.ts#derive", fn(u, w.typeOf(values), u)), [values, arrow]);
   return run(macro, site).diagnostics.map(d => d.message);
 }
 
@@ -635,9 +635,9 @@ test("lapis-compiler package.json macro config (NO storage field) and zero node:
   const pkg = JSON.parse(readFileSync(join(PKG_DIR, "package.json"), "utf8"));
   assert.equal(pkg.lith.macro.entry, "./src/lith-macro.ts");
   assert.equal(pkg.lith.macro.finalize, true);
-  assert.ok(pkg.lith.macro.triggers.includes("lapisui:src/signals/core.ts#signal"));
+  assert.ok(pkg.lith.macro.triggers.includes("@lapisui/core:src/signals/core.ts#signal"));
   assert.ok(Array.isArray(pkg.lith.macro.decorators));
-  assert.ok(pkg.lith.macro.decorators.includes("lapisui:src/signals/tracked.ts#tracked"));
+  assert.ok(pkg.lith.macro.decorators.includes("@lapisui/core:src/signals/tracked.ts#tracked"));
   assert.equal("storage" in pkg.lith.macro, false);
 
   for (const rel of ["src/lith-macro.ts", "src/cfn/tir-lower.ts"]) {
@@ -657,7 +657,7 @@ test("follow-up: the theme lookup reads every file through the project (recorded
   const project = { dir, dev: true, locales: ["en"], readText: (p) => { read.push(p); return files.get(p); } };
   const styleOfCall = (cls) => {
     const { run, call, n, str } = lapis();
-    return run(macro, call("lapisui:src/host/native/session.ts#styleOf", n, [str(cls)]), { project }).diagnostics;
+    return run(macro, call("@lapisui/core:src/host/native/session.ts#styleOf", n, [str(cls)]), { project }).diagnostics;
   };
   // `bg-brandx` exists only in the theme the project reader returned (the host fs has no /virtual/app)
   assert.deepEqual(styleOfCall("bg-brandx"), []);
@@ -680,7 +680,7 @@ test("the native style session receives only the selected build target's scale a
   ]);
   for (const [targetOs, height] of Object.entries({macos:28, windows:32, linux:34, ios:44, android:48})) {
     const fin = prelude([], true, { dir:"/@app", dev:true, locales:["en"], targetOs, readText:p => files.get(p) });
-    const call = fin.calls()[fin.emitted.indexOf("lapisui:src/host/native/session.ts#registerStyleSession")];
+    const call = fin.calls()[fin.emitted.indexOf("@lapisui/core:src/host/native/session.ts#registerStyleSession")];
     const config = JSON.parse(T.readLitStr(fin.w, fin.arg(fin.arg(call, 0), 0)));
     assert.deepEqual(config.spacing, [["row", height]]);
     assert.deepEqual(config.colors, [["success", {light:targetOs === "ios" ? 0x112233ff : 0xaabbccff}]]);
@@ -708,7 +708,7 @@ test("fix: native theme fonts resolve through the project's asset model (asset:/
     readAsset: p => { const bytes = fonts.get(p); if (bytes === undefined) return undefined; registered.push(p); return { uri: uriOf(p), bytes }; },
   };
   const fin = prelude([], true, project);
-  const call = fin.calls()[fin.emitted.indexOf("lapisui:src/host/native/session.ts#registerFontFamilies")];
+  const call = fin.calls()[fin.emitted.indexOf("@lapisui/core:src/host/native/session.ts#registerFontFamilies")];
   const families = JSON.parse(T.readLitStr(fin.w, fin.arg(call, 0)));
   assert.deepEqual(families.map(f => f.faces.map(x => [x.path, x.weight[0]])), [[[uriOf(`${dir}/fonts/AppSans-Regular.ttf`), 400], [uriOf(`${dir}/fonts/AppSans-Bold.woff2`), 700]]]);
   assert.ok(registered.includes(`${dir}/fonts/AppSans-Bold.woff2`), "every font is registered as an asset through the project");
@@ -718,7 +718,7 @@ test("fix: native theme fonts resolve through the project's asset model (asset:/
 
 function element(tag, name, value) {
   const { w, run, jsx, str } = lapis();
-  const ctx = run(macro, jsx("lapisui:src/dom/elements.ts#" + tag, { [name]: str(value) }));
+  const ctx = run(macro, jsx("@lapisui/core:src/dom/elements.ts#" + tag, { [name]: str(value) }));
   return { errors: ctx.diagnostics.map(d => d.message), keys: w.collections().map(c => c.key) };
 }
 
@@ -727,7 +727,7 @@ test("LAPIS-V2-1: dynamic <Icon name> registers literal types, rejects strings a
     const { w, tt, jsx, run, input, s, fn, b } = lapis();
     const type = words ? tt.internUnion(words.map(word => tt.internLitString(word))) : s;
     const name = b.call(type, input("filterIcon", fn(type)), []);
-    const ctx = run(macro, jsx("lapisui:src/dom/elements.ts#Icon", { name }));
+    const ctx = run(macro, jsx("@lapisui/core:src/dom/elements.ts#Icon", { name }));
     const entries = w.collections();
     const names = entries.filter(c => c.key.startsWith("icons:")).flatMap(c => JSON.parse(c.payload).words);
     return { entries, names, errors: ctx.diagnostics };
@@ -738,7 +738,7 @@ test("LAPIS-V2-1: dynamic <Icon name> registers literal types, rejects strings a
   assert.ok(good.entries.some(c => c.key === "use:dynIcons"));
   assert.deepEqual(patch(prelude(good.entries)).names.sort(), ["star", "text"]);
   const fin = prelude(good.entries, false);
-  const names = fin.calls()[fin.emitted.indexOf("lapisui:src/host/native/adapter.ts#iconNames")];
+  const names = fin.calls()[fin.emitted.indexOf("@lapisui/core:src/host/native/adapter.ts#iconNames")];
   assert.deepEqual(T.readLitStr(fin.w, fin.arg(names, 0)).split(" ").sort(), ["star", "text"]);
   const bad = icon();
   assert.equal(bad.errors.length, 1);
@@ -750,7 +750,7 @@ test("LAPIS-V2-1: dynamic <Icon name> registers literal types, rejects strings a
 test("a literal transform is refused where a variable is (lapis/test/host/lazy-native.test.mjs runs the same list)", () => {
   for (const [value, same] of TRANSFORMS) {
     const { w, run, jsx, object, str } = lapis();
-    const { diagnostics } = run(macro, jsx("lapisui:src/dom/elements.ts#View", { style: object({ transform: str(value) }) }));
+    const { diagnostics } = run(macro, jsx("@lapisui/core:src/dom/elements.ts#View", { style: object({ transform: str(value) }) }));
     assert.equal(diagnostics.length, same === null ? 1 : 0, value + ": " + diagnostics.map(d => d.message));
   }
 });
@@ -763,8 +763,8 @@ test("a spread registers the icons and the classes it can bring, as the written 
     const items = types.map((words, i) => T.emitUnary(w, T.TK_JSX_SPREAD, T.NO_TYPE,
       input("p" + i, words === undefined ? member(tt.internPrimitive(T.TY_STRING)) : tt.internUnion(words.map(word => member(lit(word)))))));
     if (later !== undefined) items.push(T.emitUnary(w, T.TK_JSX_ATTR, T.NO_TYPE, str(later), w.internStr("name")));
-    const factory = w.addImport("lapisui:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, fn(u, u, u));
-    const site = T.emitCallRecv(w, T.TK_JSX_ELEM, u, imported("lapisui:src/dom/elements.ts#Icon", fn(u, u)), factory, items);
+    const factory = w.addImport("@lapisui/core:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, fn(u, u, u));
+    const site = T.emitCallRecv(w, T.TK_JSX_ELEM, u, imported("@lapisui/core:src/dom/elements.ts#Icon", fn(u, u)), factory, items);
     const { diagnostics } = run(macro, site), entries = w.collections();
     return { errors: diagnostics.map(d => d.message), entries, names: diagnostics.length ? [] : patch(prelude(entries)).names.sort() };
   };
@@ -780,11 +780,11 @@ test("a spread registers the icons and the classes it can bring, as the written 
   const words = str("w-[137px]");
   w.addRoot(T.emitUnary(w, T.HK_EXPR_STMT, T.NO_TYPE, words));
   const spread = T.emitUnary(w, T.TK_JSX_SPREAD, T.NO_TYPE, input("p", tt.internObject({ members: [{ name: "class", type: s, flags: T.MEM_NONE }] })));
-  const factory = w.addImport("lapisui:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, fn(u, u, u));
-  const site = T.emitCallRecv(w, T.TK_JSX_ELEM, u, imported("lapisui:src/dom/elements.ts#View", fn(u, u)), factory, [spread]);
+  const factory = w.addImport("@lapisui/core:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, fn(u, u, u));
+  const site = T.emitCallRecv(w, T.TK_JSX_ELEM, u, imported("@lapisui/core:src/dom/elements.ts#View", fn(u, u)), factory, [spread]);
   assert.deepEqual(run(macro, site, { project: { dev: false, dir: "", locales: ["en"], readText: () => undefined } }).diagnostics, []);
   const fin = prelude(w.collections(), false);
-  const table = fin.calls()[fin.emitted.indexOf("lapisui:src/host/native/session.ts#registerClasses")];
+  const table = fin.calls()[fin.emitted.indexOf("@lapisui/core:src/host/native/session.ts#registerClasses")];
   assert.deepEqual(T.readLitStr(fin.w, fin.arg(table, 0)).split(/\s+/), ["w-[137px]"]);
 });
 
@@ -820,10 +820,10 @@ test("inspect anchors a dynamic class at the attribute and a literal at its quot
   for (const dynamic of [true, false]) {
     const { w, s, input, jsx, str, run, target, arg } = lapis();
     const value = w.withPosOrigin(21, T.NO_NODE, () => dynamic ? input("theme", s) : str("w-12"));
-    const site = w.withPosOrigin(15, T.NO_NODE, () => jsx("lapisui:src/dom/elements.ts#View", { class: value }));
+    const site = w.withPosOrigin(15, T.NO_NODE, () => jsx("@lapisui/core:src/dom/elements.ts#View", { class: value }));
     const project = { dir: "", dev: true, inspect: true, locales: ["en"], readText: () => undefined };
     assert.deepEqual(run(macro, site, { project }).diagnostics, []);
-    assert.equal(target(site), "lapisui:src/dom/commands.ts#hostElementAt");
+    assert.equal(target(site), "@lapisui/core:src/dom/commands.ts#hostElementAt");
     assert.equal(w.posOf(arg(site, 3)), dynamic ? 15 : 21);
   }
 });
@@ -837,7 +837,7 @@ test("a dev component site's identity uses local ordinals only without key; a ke
       inFunction: true, ordinal, jsxKeyed: keyed, ambiguous: false, typeKey: "row" };
     const { reader, diagnostics } = run(macro, site, { declaration });
     assert.deepEqual(diagnostics, []);
-    assert.equal(target(site), keyed ? "lapisui:src/dom/commands.ts#componentKeyed" : "lapisui:src/dom/commands.ts#component");
+    assert.equal(target(site), keyed ? "@lapisui/core:src/dom/commands.ts#componentKeyed" : "@lapisui/core:src/dom/commands.ts#component");
     if (keyed) {
       // the key is evaluated once, passed to the build closure, which passes it on as a prop
       assert.equal(reader.readStr(arg(site, 1)), "stable");
@@ -859,7 +859,7 @@ test("a dev literal-class props object is named by its site identity, not by the
     const { w, b, n, tt, input, jsx, run, arg } = lapis();
     const counter = tt.internObject({ members: [{ name: "value", type: n }] });
     const count = name => b.prop(n, input(name, counter), w.internStr("value"));
-    for (let i = 0; i < before; i++) run(macro, jsx("lapisui:src/dom/elements.ts#View", {}, [count("before" + i)]));
+    for (let i = 0; i < before; i++) run(macro, jsx("@lapisui/core:src/dom/elements.ts#View", {}, [count("before" + i)]));
     const site = jsx("app:src/rows.ts#Row", { class: b.litStr(tt.internLitString("p-4"), "p-4") }, [count("count")]);
     const declaration = { moduleKey: w.moduleKey, parent: "App", name: "", target: "app:src/rows.ts#Row",
       inFunction: true, ordinal, jsxKeyed: false, ambiguous: false, typeKey: "row" };
@@ -884,7 +884,7 @@ test("a dev literal-class props object is named by its site identity, not by the
 // The old cases ran on source text through the AST path and checked `line:column`; this macro runs on TIR, so a rejection is checked
 // as (message, anchor node id) and a program is checked by running its `ir` on the expression-engine reference interpreter.
 
-const VALUES = "lapisui:src/motion/values.ts#";
+const VALUES = "@lapisui/core:src/motion/values.ts#";
 const CF = "compositor function: ";
 const same = (x, y) => x === y || (x !== x && y !== y);
 
@@ -1341,7 +1341,7 @@ test("R7: imported constants and functions are rejected (the typed macro is not 
   }
 });
 
-test("R8: Math.*, the lapisui/motion helpers and other compositor functions", () => {
+test("R8: Math.*, the @lapisui/core/motion helpers and other compositor functions", () => {
   const rejected = (message, build) => {
     const k = cfnKit();
     const v = k.param("v");
@@ -1573,7 +1573,7 @@ test("+ Layer-0 unification: BaseProps accepts role/tabIndex/aria-label/aria-hid
   const { b, jsx, run, str, num } = f;
   // Layer-0 high-frequency accessibility & focus props compile with zero diagnostics
   {
-    const { diagnostics } = run(macro, jsx("lapisui:src/dom/elements.ts#View", {
+    const { diagnostics } = run(macro, jsx("@lapisui/core:src/dom/elements.ts#View", {
       role: str("region"),
       tabIndex: num(0),
       "aria-label": str("Toolbar"),
@@ -1589,7 +1589,7 @@ test("+ Layer-0 unification: BaseProps accepts role/tabIndex/aria-label/aria-hid
     ["keyboardAvoidance", str("dock"), /use=\{\[avoidKeyboard\(mode\)\]\}/],
     ["clipPath", str("M0 0"), /style=\{\{ clipPath \}\}/],
   ]) {
-    const { diagnostics } = run(macro, jsx("lapisui:src/dom/elements.ts#View", { [key]: value }, []));
+    const { diagnostics } = run(macro, jsx("@lapisui/core:src/dom/elements.ts#View", { [key]: value }, []));
     assert.equal(diagnostics.length, 1, key);
     assert.match(diagnostics[0].message, message, key);
   }
@@ -1601,11 +1601,11 @@ test("a11y({...}) auto-lowers dynamic properties to getters and effect/onMount w
     const f = lapis();
     const { b, tt, run, str, w, input, object, call } = f;
     const boolTy = tt.internPrimitive(T.TY_BOOLEAN);
-    const sigIface = tt.internIface(T.makeDefKey("lapisui:src/signals/core.ts", "Signal"), [boolTy]);
+    const sigIface = tt.internIface(T.makeDefKey("@lapisui/core:src/signals/core.ts", "Signal"), [boolTy]);
     const sigVar = input("on", sigIface);
     const dynChecked = b.prop(boolTy, sigVar, w.internStr("value"));
     const lit = object({ role: str("switch"), checked: dynChecked });
-    const site = call("lapisui:src/a11y/attach.ts#a11y", f.u, [lit]);
+    const site = call("@lapisui/core:src/a11y/attach.ts#a11y", f.u, [lit]);
     const { reader, diagnostics } = run(macro, site, {
       project: { dir: "", dev: false, locales: ["en"], readText: () => undefined },
     });
@@ -1616,13 +1616,13 @@ test("a11y({...}) auto-lowers dynamic properties to getters and effect/onMount w
 
     // Static a11y({ role: 'switch' }) in release remains a plain HK_OBJECT_LIT with zero wrapper
     const fs = lapis();
-    const staticSite = fs.call("lapisui:src/a11y/attach.ts#a11y", fs.u, [fs.object({ role: fs.str("switch") })]);
+    const staticSite = fs.call("@lapisui/core:src/a11y/attach.ts#a11y", fs.u, [fs.object({ role: fs.str("switch") })]);
     fs.run(macro, staticSite, { project: { dir: "", dev: false, locales: ["en"], readText: () => undefined } });
     assert.equal(fs.w.is(fs.arg(staticSite, 0), T.HK_OBJECT_LIT), true);
   }
 
   // 2. effect(() => () => cleanup()) and onMount(() => { return () => cleanup(); }) emit TSS0018 warnings, while concise void/number expressions do not
-  for (const target of ["lapisui:src/signals/core.ts#effect", "lapisui:src/runtime/runtime.ts#onMount"]) {
+  for (const target of ["@lapisui/core:src/signals/core.ts#effect", "@lapisui/core:src/runtime/runtime.ts#onMount"]) {
     const f1 = lapis();
     const cleanupTy1 = f1.fn(f1.v);
     const cleanupFn = f1.b.arrowFn(cleanupTy1, T.NO_DEF, f1.b.block([]));

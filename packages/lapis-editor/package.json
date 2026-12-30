@@ -17,6 +17,6 @@
     }
   },
   "dependencies": {
-    "lapisui": "workspace:*"
+    "@lapisui/core": "workspace:*"
   }
 }

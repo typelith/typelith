@@ -1,5 +1,5 @@
 // Window-level keyboard event channel for capability packages (@lapisui/shortcut scope: "app").
-// Pure TS with no compositor or DOM dependency so importing `lapisui/window-runtime` outside a render stays lightweight.
+// Pure TS with no compositor or DOM dependency so importing `@lapisui/core/window-runtime` outside a render stays lightweight.
 import { surfaceOwners } from '../window/window-lifecycle.js';
 import { guard, type CallbackOwner } from '../../runtime/callbacks.js';
 import { currentOwner } from '../../signals/core.js';

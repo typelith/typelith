@@ -118,7 +118,7 @@ The `focusRing` color styles the default outline that native hosts draw for keyb
 
 ## Variants
 
-`variants()` from `lapisui` builds a function from props to a class value.
+`variants()` from `@lapisui/core` builds a function from props to a class value.
 
 ```ts
 const button = variants({
@@ -135,7 +135,7 @@ With `slots`, the function returns one class value per slot. `extends` names a r
 
 ## `@lapisui/kit`
 
-Styled components over `@lapisui/primitives`: buttons, inputs, switches, checkboxes, sliders, dialogs, toasts, display parts and tabs, plus optional `carousel`, `mask` and `qr` entries. Use one copy of `lapisui` for the application and its components.
+Styled components over `@lapisui/primitives`: buttons, inputs, switches, checkboxes, sliders, dialogs, toasts, display parts and tabs, plus optional `carousel`, `mask` and `qr` entries. Use one copy of `@lapisui/core` for the application and its components.
 
 ```ts
 // lith.theme.ts of the application
@@ -153,7 +153,7 @@ To restyle by recipe name, for an app or a subtree:
 
 ```tsx
 import { UI, defineOverrides } from "@lapisui/kit";
-import { cls } from "lapisui";
+import { cls } from "@lapisui/core";
 
 <UI.Overrides value={defineOverrides({ Button: { base: cls("h-12") } })}>…</UI.Overrides>
 ```

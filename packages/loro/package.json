@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@lapisui/editor": "workspace:*",
-    "lapisui": "workspace:*"
+    "@lapisui/core": "workspace:*"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs"

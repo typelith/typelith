@@ -178,7 +178,7 @@ describe("path-based gate tiering", () => {
     const emitOnly = analyzeImpact(["packages/compiler/src/emit/ir/m5-mangle.ts"]);
     assert.equal(emitOnly.domains["cache-verify"].run, false);
     assert.ok(capOnly.affectedPackages.has("clipboard"));
-    assert.ok(capOnly.affectedPackages.has("lapis-core-types"), "clipboard contract test lives in lapis-core-types/test");
+    assert.ok(capOnly.affectedPackages.has("lapis-capability-types"), "clipboard contract test lives in lapis-capability-types/test");
     assert.equal(capOnly.affectedPackages.has("biometrics"), false, "1-hop testHostOf must not fan out to all capability packages");
     assert.equal(capOnly.affectedPackages.has("compiler"), false);
 
@@ -186,8 +186,8 @@ describe("path-based gate tiering", () => {
     assert.ok(camOnly.affectedPackages.has("camera"));
     assert.ok(camOnly.affectedPackages.has("biometrics"), "camera contract test lives in biometrics/test");
     for (const pkg of ["camera", "shortcut", "lapis"]) {
-      assert.ok(analyzeImpact(["packages/" + pkg + "/src/index.ts"]).affectedPackages.has("lapis-core-types"),
-        pkg + ": the platform programs are type-checked by lapis-core-types/test/programs.test.mjs");
+      assert.ok(analyzeImpact(["packages/" + pkg + "/src/index.ts"]).affectedPackages.has("lapis-capability-types"),
+        pkg + ": the platform programs are type-checked by lapis-capability-types/test/programs.test.mjs");
     }
 
     const lapisUi = analyzeImpact(["packages/lapis-primitives/src/index.ts"]);

@@ -1,7 +1,7 @@
 // Maps a parsed Accelerator (shared ./accel.ts) onto Win32 RegisterHotKey modifiers and virtual-key codes.
 // Meta is the Windows key (MOD_WIN). Keys: letters, digits, F1–F24, Space and the named keys below; anything else
 // is UNSUPPORTED_OPTION (never a guessed key code).
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { canonicalKey, normalize, parseAccelerator as parseSharedAccelerator } from "./accel.js";
 
 export interface Hotkey {

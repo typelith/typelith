@@ -30,7 +30,8 @@ for (const source of sources) {
   const app = join(ROOT, 'out', 'lith-i18n-vite', name);
   rmSync(app, { recursive: true, force: true });
   mkdirSync(join(app, 'node_modules', '@typelith'), { recursive: true });
-  symlinkSync(join(ROOT, 'packages', 'lapis'), join(app, 'node_modules', 'lapisui'), 'dir');
+  mkdirSync(join(app, 'node_modules', '@lapisui'), { recursive: true });
+  symlinkSync(join(ROOT, 'packages', 'lapis'), join(app, 'node_modules', '@lapisui/core'), 'dir');
   symlinkSync(join(ROOT, 'packages', 'i18n'), join(app, 'node_modules', '@typelith', 'i18n'), 'dir');
   // Copy programs and catalogs into the app directory, with the configuration of the suite's package.json
   cpSync(join(SUITE, 'locales'), join(app, 'locales'), { recursive: true });
@@ -68,14 +69,15 @@ for (const source of sources) {
   const app = join(ROOT, 'out', 'lith-i18n-vite', 'web');
   rmSync(app, { recursive: true, force: true });
   mkdirSync(join(app, 'node_modules', '@typelith'), { recursive: true });
-  symlinkSync(join(ROOT, 'packages', 'lapis'), join(app, 'node_modules', 'lapisui'), 'dir');
+  mkdirSync(join(app, 'node_modules', '@lapisui'), { recursive: true });
+  symlinkSync(join(ROOT, 'packages', 'lapis'), join(app, 'node_modules', '@lapisui/core'), 'dir');
   symlinkSync(join(ROOT, 'packages', 'i18n'), join(app, 'node_modules', '@typelith', 'i18n'), 'dir');
   cpSync(join(SUITE, 'locales'), join(app, 'locales'), { recursive: true });
   const suitePkg = JSON.parse(readFileSync(join(SUITE, 'package.json'), 'utf8'));
   writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'i18n-vite-web', private: true, type: 'module', lith: suitePkg.lith }, null, 2));
   const entry = join(app, 'main.tsx');
   writeFileSync(entry, [
-    'import { render, View, Text } from "lapisui";',
+    'import { render, View, Text } from "@lapisui/core";',
     'import "virtual:lapisui/styles";',
     'import { t, plural } from "@typelith/i18n/macro";',
     'import { i18n } from "@typelith/i18n";',

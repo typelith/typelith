@@ -8,7 +8,7 @@ import { transform, decodeMappings } from '../dist/lapis-compiler/src/transform.
 import { webComponent } from './support/jsx.mjs';
 
 const LINES = [
-  'import { View, Text } from "lapisui";',
+  'import { View, Text } from "@lapisui/core";',
   'const emoji = "🧵🪡"; const afterEmoji = 1;',
   'type Gone = { a: string };',
   'export function Page(p: { title: string }) {',

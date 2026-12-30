@@ -1,7 +1,7 @@
-import { Input, Scroll, View, type Element, type InputElement, type ScrollElement } from "lapisui";
-import { RetainedSlot } from "lapisui/bridge";
-import { NativeElement, nativeNode } from "lapisui/native";
-import { renderNativeTest, activeElement, nextSiblingOf, parentOf } from "lapisui/native-test";
+import { Input, Scroll, View, type Element, type InputElement, type ScrollElement } from "@lapisui/core";
+import { RetainedSlot } from "@lapisui/core/bridge";
+import { NativeElement, nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, activeElement, nextSiblingOf, parentOf } from "@lapisui/core/native-test";
 
 let target: Element, anchor: Element, page: ScrollElement, field: InputElement;
 const app = renderNativeTest(() =>

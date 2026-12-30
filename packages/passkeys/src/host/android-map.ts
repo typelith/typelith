@@ -1,6 +1,6 @@
 // Pure WebAuthn Level 3 JSON encoding/decoding for Android CredentialManager (unit-tested without a device).
 import type * as Contract from "../contract.ts";
-import { PlatformError, type Bytes } from "@lapisui/core-types";
+import { PlatformError, type Bytes } from "@lapisui/capability-types";
 
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 

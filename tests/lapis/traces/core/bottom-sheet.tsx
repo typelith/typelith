@@ -2,11 +2,11 @@
 // MotionValue, drag="y", constraints [OPEN, CLOSED], snap points OPEN / MID / CLOSED. The gesture is recognized and the value written on the compositor thread; on release the inertial rest point
 // (decayRest) picks the nearest snap point and a spring moves there with the release velocity; beyond a constraint it follows half by dragElastic (default 0.5). Frame by frame assertions: the UI thread sends no command during dragging and
 // the post-release animation; a slow drag that stops before release snaps to the nearest point; an upward fling snaps fully open; dragging past the top is elastic; a downward fling returns to closed.
-import { View, Text } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import { drag, motionValue } from "lapisui/motion";
-import { renderNativeTest, formatRecord } from "lapisui/native-test";
-import { presented } from "lapisui/compositor";
+import { View, Text } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import { drag, motionValue } from "@lapisui/core/motion";
+import { renderNativeTest, formatRecord } from "@lapisui/core/native-test";
+import { presented } from "@lapisui/core/compositor";
 
 const OPEN = 40;
 const MID = 170;

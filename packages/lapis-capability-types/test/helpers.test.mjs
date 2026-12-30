@@ -117,7 +117,7 @@ test("the caller's signal ends a subscription: a waiting reader, an unread event
   assert.equal(log.length, 4, "not started");
 });
 
-test("assertHost validates direct @lapisui/core-types root imports and rejects stray host branches", () => {
+test("assertHost validates direct @lapisui/capability-types root imports and rejects stray host branches", () => {
   const root = mkdtempSync(join(tmpdir(), "assert-host-"));
   try {
     const entry = (dir, text) => {
@@ -126,17 +126,17 @@ test("assertHost validates direct @lapisui/core-types root imports and rejects s
       writeFileSync(path, text);
       return path;
     };
-    const core = entry("lapis-core-types", "export {};\n");
-    const good = entry("device", 'export { PlatformError } from "@lapisui/core-types";\n');
+    const core = entry("lapis-capability-types", "export {};\n");
+    const good = entry("device", 'export { PlatformError } from "@lapisui/capability-types";\n');
     const clean = [good, core];
-    assert.equal(assertHost(clean, "device", null), "lapis-core-types/src/index.ts");
+    assert.equal(assertHost(clean, "device", null), "lapis-capability-types/src/index.ts");
     assert.throws(
       () => assertHost([...clean, join(root, "packages/device/src/host/linux.ts")], "device", null),
       /device\/src\/host\//,
     );
-    // another package pulling core-types into the graph must not satisfy the check
+    // another package pulling capability-types into the graph must not satisfy the check
     const bad = entry("device", 'export type * from "./contract.ts";\n');
-    assert.throws(() => assertHost([bad, core], "device", null), /imports @lapisui\/core-types directly/);
+    assert.throws(() => assertHost([bad, core], "device", null), /imports @lapisui\/capability-types directly/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

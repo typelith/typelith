@@ -1,6 +1,6 @@
 import { strictEqual } from 'lith:test';
-import { View } from 'lapisui';
-import { renderNativeTest } from 'lapisui/testing';
+import { View } from '@lapisui/core';
+import { renderNativeTest } from '@lapisui/core/testing';
 import { popupMenu } from '@lapisui/primitives';
 import { elementOf, firstChildOf, getAttribute, nextSiblingOf } from '../../../../lapis/src/host/testing/probe.js';
 

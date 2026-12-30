@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, test } from "node:test";
 import { promisify } from "node:util";
-import { listResolvedFiles } from "../../lapis-core-types/test/support/contracts.mjs";
+import { listResolvedFiles } from "../../lapis-capability-types/test/support/contracts.mjs";
 
 const cwd = import.meta.dirname;
 const entries = {

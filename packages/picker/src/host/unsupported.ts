@@ -1,5 +1,5 @@
 import type * as Contract from "../contract.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 
 export const openFiles: typeof Contract.openFiles = async () => { throw new PlatformError("UNSUPPORTED_OS"); };
 

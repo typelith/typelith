@@ -1,6 +1,6 @@
-import { NavigationStack, Single, View, VirtualList, type Element } from 'lapisui';
-import { tracked } from 'lapisui/signals';
-import { renderNativeTest } from 'lapisui/testing';
+import { NavigationStack, Single, View, VirtualList, type Element } from '@lapisui/core';
+import { tracked } from '@lapisui/core/signals';
+import { renderNativeTest } from '@lapisui/core/testing';
 import { strictEqual } from 'lith:test';
 
 export function stackList(): void {

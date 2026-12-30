@@ -1,10 +1,10 @@
 // Linux shortcuts:
-// - scope "app" (default): window-local shortcuts via Lapis's narrow internal window-key hook (./app.ts -> lapisui/window-runtime).
+// - scope "app" (default): window-local shortcuts via Lapis's narrow internal window-key hook (./app.ts -> @lapisui/core/window-runtime).
 // - scope "global": in a Wayland session org.freedesktop.portal.GlobalShortcuts (./portal.ts); in an X11 session XGrabKey on
 //   the root window, CapsLock / NumLock combinations included (./x11.ts). A system with neither is UNSUPPORTED_OS.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
-import { currentLifecycle } from "lapisui/window-runtime";
+import { PlatformError } from "@lapisui/capability-types";
+import { currentLifecycle } from "@lapisui/core/window-runtime";
 import * as process from "lith:process";
 import { type Accelerator, keysymOf, normalize, parseAccelerator } from "./accel.js";
 import { registerAppShortcut } from "./app.js";

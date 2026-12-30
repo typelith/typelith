@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 // after the loader above, which a static import would not wait for
 const { pickedDirectory, pickedFile } = await import("../src/host/linux-files.ts");
@@ -47,7 +47,7 @@ test("what the portal answers is a file of this machine or an error, never anoth
   for (const name of ["a.txt", "100%.txt", "b%2Fc.txt", "ä b.txt"]) writeFileSync(join(dir, name), name);
   const state = { response: 0 };
   const portal = await importWithStubs(new URL("../src/host/linux-portal.ts", import.meta.url), {
-    "lapisui/window-runtime": "export const currentLifecycle = () => undefined;",
+    "@lapisui/core/window-runtime": "export const currentLifecycle = () => undefined;",
     "@typelith/dbus/portal": `export const PORTAL = "", PORTAL_PATH = "", createPortalRequest = () => async () => ({ code: state.response, results: new Map([["uris", { kind: "array", items: state.uris.map(value => ({ kind: "string", value })) }]]) });`,
     "@typelith/dbus": `export class DBusTransport {} export const dbusErrorName = () => null, dbusServiceAbsent = () => false, platformCode = () => null;`,
     "../gen/linux.dbus.gen.js": `export const DBUS_MEMBERS = {};`,

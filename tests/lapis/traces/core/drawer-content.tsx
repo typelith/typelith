@@ -1,9 +1,9 @@
-import { signal } from "lapisui/signals";
-import { View, Scroll, For } from "lapisui";
+import { signal } from "@lapisui/core/signals";
+import { View, Scroll, For } from "@lapisui/core";
 import { Sheet } from "@lapisui/primitives";
-import { renderNativeTest, scrollTo } from "lapisui/native-test";
-import { nativeNode } from "lapisui/native";
-import { presented } from "lapisui/compositor";
+import { renderNativeTest, scrollTo } from "@lapisui/core/native-test";
+import { nativeNode } from "@lapisui/core/native";
+import { presented } from "@lapisui/core/compositor";
 let list = 0, sheet = 0;
 let progress!: { peek(): number };
 type Edge = "bottom" | "left" | "right" | "top";

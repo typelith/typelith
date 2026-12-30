@@ -11,7 +11,7 @@ const text = readFileSync(join(root, DOCUMENT), 'utf8');
 /** What is wrong with the given packages of the repository after `change`, each with its manifest. The rows of the others are left out. */
 function problems(names, change) {
   using work = mkdtempDisposableSync(join(tmpdir(), 'capabilities-'));
-  for (const name of [...names, 'lapis-core-types']) {
+  for (const name of [...names, 'lapis-capability-types']) {
     const to = join(work.path, 'packages', name), manifest = JSON.parse(readFileSync(join(root, 'packages', name, 'package.json'), 'utf8'));
     mkdirSync(to, { recursive: true });
     cpSync(join(root, 'packages', name, 'src'), join(to, 'src'), { recursive: true });
@@ -51,7 +51,7 @@ test('a public package works on Linux, macOS and Android', () => {
 });
 
 test('a stub is found by what it does, not by the name of its file', () => {
-  const linux = body => problems(['clipboard'], (manifest, dir) => { publish(manifest); manifest.imports['#host']['lith-linux'] = './src/host/other.ts'; writeFileSync(join(dir, 'src/host/other.ts'), 'import { PlatformError, unsupported } from "@lapisui/core-types";\n' + body); });
+  const linux = body => problems(['clipboard'], (manifest, dir) => { publish(manifest); manifest.imports['#host']['lith-linux'] = './src/host/other.ts'; writeFileSync(join(dir, 'src/host/other.ts'), 'import { PlatformError, unsupported } from "@lapisui/capability-types";\n' + body); });
   const missing = ['@lapisui/clipboard is not private, and clipboard is not implemented on Linux'], says = mark => `${DOCUMENT}: clipboard on Linux is "${mark}", and the table says "yes"`;
   assert.deepEqual(linux('export async function has() { throw new PlatformError("NOT_IMPLEMENTED"); }'), [says('no'), ...missing]);
   assert.deepEqual(linux('export { has } from "./unimplemented.js";\nexport const clear = async () => 1;'), [says('partial'), missing[0] + ' in full']);

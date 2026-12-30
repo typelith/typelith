@@ -204,7 +204,7 @@ export class TransformContext {
    * A class outside the table (same on both targets): dev warns once and ignores it, release throws. When dev is unset it follows the bundler's production flag:
    * release with `NODE_ENV=production` (set by Vite build and esbuild/webpack production), else dev.
    */
-  webModule(runtime: string = "lapisui/compiler-runtime", options?: WebModuleOptions): string {
+  webModule(runtime: string = "@lapisui/core/compiler-runtime", options?: WebModuleOptions): string {
     const dev = options?.dev ?? !isProduction();
     const css = options?.css;
     this.check();

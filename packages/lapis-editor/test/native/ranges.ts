@@ -1,5 +1,5 @@
 // What the system says an edit is about, from the platform's call to the document and back to the text the platform sees.
-import { renderNativeTest } from "lapisui/testing"
+import { renderNativeTest } from "@lapisui/core/testing"
 import { editor, type Node } from "../../src/native/index.ts"
 import { MountedEditorView } from "../../src/core/view.ts"
 import { cursor } from "../../src/core/transform.ts"

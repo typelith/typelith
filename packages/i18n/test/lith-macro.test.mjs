@@ -140,7 +140,7 @@ test("t`Hello ${name}`, msg`...` with plural, select, <Trans>, and finalize() pr
   const msgSite = tagged("msg", u, ["", ""], plural);
   assert.equal(target(msgSite), "@typelith/i18n:src/internal.ts#descriptorByKey");
 
-  const link = jsx("lapisui:src/dom/elements.ts#Link", {}, [str("the docs")]);
+  const link = jsx("@lapisui/core:src/dom/elements.ts#Link", {}, [str("the docs")]);
   const trans = jsx("@typelith/i18n:src/macro.d.ts#Trans", {}, [str("Read "), link, str(", "), input("name", s)]);
   const ctx = run(macro, trans, { root: inFunction(b, fn(v), trans), options, project });
   assert.deepEqual(ctx.diagnostics, []);

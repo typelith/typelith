@@ -1,5 +1,5 @@
 // Keep default parts on the intrinsic JSX path so native builds emit host commands.
-import { Input, Text, View, type Child, type ElementProps, type InputProps, type TextProps, type ViewProps } from 'lapisui';
+import { Input, Text, View, type Child, type ElementProps, type InputProps, type TextProps, type ViewProps } from '@lapisui/core';
 import type { PartKind } from './shared.js';
 
 type Attributes = Pick<ElementProps, 'partAttributes'>;

@@ -1,7 +1,7 @@
 // Real Lapis Win32 window e2e for `@lapisui/shortcut` scope: "app" (default) in the VM's console session.
 // Built with `lith build` (dev and release) by ../windows.test.mjs.
-import { render, View, Input } from "lapisui";
-import { currentLifecycle } from "lapisui/window-runtime";
+import { render, View, Input } from "@lapisui/core";
+import { currentLifecycle } from "@lapisui/core/window-runtime";
 import { registerShortcut } from "@lapisui/shortcut";
 import * as process from "lith:process";
 import { existsSync } from "lith:fs";

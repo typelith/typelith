@@ -1,12 +1,12 @@
 // <Path> on the native headless host (reference renderer).
 // A path is uploaded once, deduplicated by content (UploadPath); a group's SetPath is sent only on change; fill-* / stroke-* / stroke-N are style fields overriding element attributes;
 // with strokeEnd bound to a MotionValue the trim runs on the compositor thread (SetPath carries keep-trim and later frames have no command for the group); hit testing is by geometry.
-import { View, Path, path } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import { motionValue } from "lapisui/motion";
-import { signal } from "lapisui/signals";
-import { renderNativeTest, formatRecord, type TxRecord } from "lapisui/native-test";
-import { pixel } from "lapisui/compositor";
+import { View, Path, path } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import { motionValue } from "@lapisui/core/motion";
+import { signal } from "@lapisui/core/signals";
+import { renderNativeTest, formatRecord, type TxRecord } from "@lapisui/core/native-test";
+import { pixel } from "@lapisui/core/compositor";
 
 const ring = path().circle(50, 50, 40).toString();
 const progress = motionValue(0.25);

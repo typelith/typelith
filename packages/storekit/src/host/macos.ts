@@ -3,8 +3,8 @@
 // sync() and purchase() may show the system's account dialog. No window is handed to the framework, so confirmIn and
 // refund requests are not implemented, nor are promotional offers.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed } from "@lapisui/core-types";
-import { queuedFeed } from "@lapisui/core-types/feed";
+import { PlatformError, type Feed } from "@lapisui/capability-types";
+import { queuedFeed } from "@lapisui/capability-types/feed";
 import { execPath } from "lith:process";
 import { swiftTransport } from "@typelith/darwin";
 import * as SK from "../gen/macos.gen.js";

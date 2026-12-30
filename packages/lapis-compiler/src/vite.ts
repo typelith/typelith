@@ -27,9 +27,9 @@ export interface LapisViteOptions {
   include?: string[];
   /** path of lith.theme.ts (default: search upward from root; false: no theme) */
   theme?: string | false;
-  /** module of the JSX runtime (default lapisui/jsx-runtime) */
+  /** module of the JSX runtime (default @lapisui/core/jsx-runtime) */
   runtime?: string;
-  /** compiler runtime used by generated code (default lapisui/compiler-runtime: mergeProps / hostProps of JSX expansion) */
+  /** compiler runtime used by generated code (default @lapisui/core/compiler-runtime: mergeProps / hostProps of JSX expansion) */
   compilerRuntime?: string;
   /** dev checks of the class table (on under Vite serve by default) */
   dev?: boolean;
@@ -326,7 +326,7 @@ export default function lapis(options: LapisViteOptions = {}): LapisVitePlugin {
       if (id === RESOLVED) {
         const c = s.collection();
         s.emittedConstants = new Map(c.constants);
-        return options.dev === undefined ? c.webModule("lapisui/compiler-runtime", { css: CSS }) : c.webModule("lapisui/compiler-runtime", { css: CSS, dev: options.dev });
+        return options.dev === undefined ? c.webModule("@lapisui/core/compiler-runtime", { css: CSS }) : c.webModule("@lapisui/core/compiler-runtime", { css: CSS, dev: options.dev });
       }
       if (id === RESOLVED_CSS) {
         const c = s.collection();

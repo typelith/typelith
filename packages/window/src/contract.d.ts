@@ -1,4 +1,4 @@
-import type { Feed, Lease, UserAction } from "@lapisui/core-types";
+import type { Feed, Lease, UserAction } from "@lapisui/capability-types";
 
 /** Logical screen coordinates, also used by tray anchors. */
 export interface ScreenRect { x: number; y: number; width: number; height: number }

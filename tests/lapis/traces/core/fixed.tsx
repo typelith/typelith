@@ -1,10 +1,10 @@
 // fixed: the containing block is the window, however deeply nested in positioned / clipping ancestors or scroll containers; boxes are in window coordinates (nodeX/nodeY) and take no part in flow layout;
 // after the scroll container scrolls it stays put and is still hit (hitTest and click log); it is hit outside an overflow-hidden ancestor too (ancestors do not clip it); with all insets auto it sits at the parent's
 // content start; switched to absolute it returns to the relatively positioned ancestor. Layout boxes, hitTest and the click log match line by line between Node and native.
-import { View, Scroll } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, hitTest, scrollTo, scrollTop, type Node } from "lapisui/native-test";
+import { View, Scroll } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, hitTest, scrollTo, scrollTop, type Node } from "@lapisui/core/native-test";
 import { reg, h, nearest as nm, dumpRelative as dump } from "./trace-nodes.js";
 const pinned = signal(true);
 let list!: Node;

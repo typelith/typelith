@@ -25,7 +25,7 @@ export function nativeModule(ctx, { theme, unknownClass, readAsset } = {}) {
   if (diagnostics.length > 0) throw new Error(diagnostics.map(d => d.message).join("\n"));
   const calls = f.calls();
   if (calls.length === 0) return "";
-  assert.deepEqual(calls.map(f.target), ["lapisui:src/host/native/session.ts#registerSurfaceProgram"]);
+  assert.deepEqual(calls.map(f.target), ["@lapisui/core:src/host/native/session.ts#registerSurfaceProgram"]);
   const literal = e => {
     if (f.w.is(e, T.HK_LIT_STR)) return JSON.stringify(reader.readStr(e));
     if (f.w.is(e, T.HK_LIT_NUM)) return String(reader.readNum(e));

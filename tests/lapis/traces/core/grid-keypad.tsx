@@ -1,10 +1,10 @@
 // CSS grid (NATIVE-GRID-1): a calculator keypad as `grid grid-cols-4 gap-2` — even tracks, col-span-2 (the C and 0 keys), row-span-2 (the + key
 // takes the rows of 1-2-3 and 0-.), col-span-full (the history bar takes the whole row); switching to grid-cols-3 re-places every key.
 // Node and native print the same boxes, parent-relative.
-import { View } from "lapisui";
-import { signal } from "lapisui/signals";
+import { View } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
 import { reg, dumpRelative as dump } from "./trace-nodes.js";
-import { renderNativeTest } from "lapisui/native-test";
+import { renderNativeTest } from "@lapisui/core/native-test";
 const wide = signal(true);
 function App() {
     return (<View class="flex flex-col p-2 w-full h-full">

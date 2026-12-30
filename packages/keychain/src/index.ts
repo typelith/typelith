@@ -2,7 +2,7 @@ import type * as Contract from "./contract.ts";
 import * as host from "#host";
 
 export type * from "./contract.ts";
-export { PlatformError } from "@lapisui/core-types";
+export { PlatformError } from "@lapisui/capability-types";
 export const getPassword: typeof Contract.getPassword = host.getPassword;
 export const getBytes: typeof Contract.getBytes = host.getBytes;
 export const setPassword: typeof Contract.setPassword = host.setPassword;

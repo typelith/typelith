@@ -1,7 +1,7 @@
-import { View, Text } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, firstChildOf, nextSiblingOf, screenX, screenY, nodeW, type TxRecord } from "lapisui/native-test";
+import { View, Text } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, firstChildOf, nextSiblingOf, screenX, screenY, nodeW, type TxRecord } from "@lapisui/core/native-test";
 // Nested <Text> is an inline span. Each text node draws only its own pieces (glyph records in paragraph local coordinates,
 // without decoration bits); span backgrounds and the decoration lines of declaring elements are SetInlinePaint (inline lines in the trace), mixed font sizes follow CSS 2.1 line boxes;
 // vertical-align, line breaks (there is no `<Break/>`: write `{"\n"}` with `whitespace-pre-line`), the line-clamp ellipsis uses the paragraph owner's font; an event bubbles from the span the click landed on.

@@ -1,4 +1,4 @@
-import type { Feed, Lease, OwnedSource, Source } from "@lapisui/core-types";
+import type { Feed, Lease, OwnedSource, Source } from "@lapisui/capability-types";
 
 export interface AppInfo {
   id: string | null;

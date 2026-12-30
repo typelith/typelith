@@ -1,5 +1,5 @@
-import type { Element } from "lapisui";
-import { unsupported } from "@lapisui/core-types";
+import type { Element } from "@lapisui/core";
+import { unsupported } from "@lapisui/capability-types";
 import type { VideoView } from "../../contract.d.ts";
 
 export function show(player: VideoView, element: Element) {

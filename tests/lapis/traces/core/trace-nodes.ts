@@ -1,6 +1,6 @@
-import type { Element } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import { activeElement, nodeState, nodeX, nodeY, nodeW, nodeH, parentOf } from "lapisui/native-test";
+import type { Element } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import { activeElement, nodeState, nodeX, nodeY, nodeW, nodeH, parentOf } from "@lapisui/core/native-test";
 
 export const names: string[] = [];
 const handles: number[] = [];

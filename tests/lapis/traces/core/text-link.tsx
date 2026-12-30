@@ -1,8 +1,8 @@
-import { View, Text, Link } from "lapisui";
+import { View, Text, Link } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, firstChildOf, nextSiblingOf, screenX, screenY, nodeW, nodeH, inlineRects, type TxRecord } from "lapisui/native-test";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, firstChildOf, nextSiblingOf, screenX, screenY, nodeW, nodeH, inlineRects, type TxRecord } from "@lapisui/core/native-test";
 // <Link> is an inline span with link semantics: across lines there is one piece per line, both hit the same link,
 // both lines change color on hover and the pointer is pointer; after Tab focus each line draws its own focus ring (the ring in the inline line); Enter activates, Space does not;
 // an inline component (a button inside text) is its own subtree: clicking it hits it and the event bubbles to the enclosing span and paragraph owner; a component cut by line-clamp is not drawn, not hittable and not in Tab order.

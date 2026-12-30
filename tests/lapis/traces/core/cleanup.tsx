@@ -1,6 +1,6 @@
-import { Text, View } from "lapisui";
-import { signal, effect, defer, type Signal } from "lapisui/signals";
-import { renderNativeTest, traceNodeCalls } from "lapisui/native-test";
+import { Text, View } from "@lapisui/core";
+import { signal, effect, defer, type Signal } from "@lapisui/core/signals";
+import { renderNativeTest, traceNodeCalls } from "@lapisui/core/native-test";
 traceNodeCalls(true);
 const tick = signal(0);
 function Child(props: {

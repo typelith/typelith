@@ -1,7 +1,7 @@
-import { View, Text } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, nodeW, firstChildOf, type TxRecord } from "lapisui/native-test";
+import { View, Text } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, nodeW, firstChildOf, type TxRecord } from "@lapisui/core/native-test";
 // font-mono / font-sans agree on the three targets. The fontFamily field inherits as in CSS and is part of the font key and face key; the embedded monospace font lith-mono
 // (ASCII of Liberation Mono 2.x, each glyph 1229/2048 em) is linked on demand: only programs using font-mono register its outlines in the style module;
 // the macOS platform font uses the system monospace font.

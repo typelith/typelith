@@ -1,6 +1,6 @@
 // Android: @lapisui/contacts main entry: zero-permission single-field contact pickers via ACTION_PICK.
 import type * as Contract from "../contract.d.ts";
-import { closeOwned, PlatformError } from "@lapisui/core-types";
+import { closeOwned, PlatformError } from "@lapisui/capability-types";
 import { Intent, LapisHost, Uri } from "../gen/android.gen.js";
 import { applicationContext } from "./android-bridge.js";
 

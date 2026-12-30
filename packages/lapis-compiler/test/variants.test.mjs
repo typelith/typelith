@@ -97,7 +97,7 @@ test('S3 extends merges the parent statically, child keys win, and the manifest 
   assert.throws(()=>recipeManifest([{name:'A',extends:'Nope'}],createContext().reg),/extends unknown recipe Nope/);
   assert.throws(()=>variants({extends:'Popup'}),/resolved by the build/);
   // the Web transform resolves extends against the installed manifest's recipes
-  const source=`import {variants} from 'lapisui';\nexport const menu=variants({"name":"Menu.Content","extends":"Popup","slots":{"root":"bg-card"}});`;
+  const source=`import {variants} from '@lapisui/core';\nexport const menu=variants({"name":"Menu.Content","extends":"Popup","slots":{"root":"bg-card"}});`;
   const out=transform({file:'menu.ts',text:source,options:{recipes:()=>manifest.recipes}});
   assert.match(out.code,/bg-popover|size-2/);
   assert.match(out.code,/strict\W+true/);
@@ -124,7 +124,7 @@ test('S3 override layers apply after the compounds, outermost first, before clas
 });
 
 test('S3 a release plan ignores what an override names that the recipe does not have',async()=>{
-  const text=`import {variants} from 'lapisui';\nexport const v=variants({"name":"Thing","base":"flex","variants":{"size":{"sm":"p-2"}},"defaultVariants":{"size":"sm"}});`;
+  const text=`import {variants} from '@lapisui/core';\nexport const v=variants({"name":"Thing","base":"flex","variants":{"size":{"sm":"p-2"}},"defaultVariants":{"size":"sm"}});`;
   const dir=mkdtempSync(join(import.meta.dirname,'../../lapis/.s3-web-'));
   try {
     for (const release of [false,true]) {

@@ -2,7 +2,7 @@
 // files reach a Linux program as its command line (the .desktop file's %u / %F); those of a later launch while the
 // program runs come through the single instance (linux-instance.ts), so only a program that acquired it gets them.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed, type Lease, type OwnedSource, type Source } from "@lapisui/core-types";
+import { PlatformError, type Feed, type Lease, type OwnedSource, type Source } from "@lapisui/capability-types";
 import { existsSync, mkdirSync, statSync, file } from "lith:fs";
 import { homedir } from "lith:os";
 import { basename, join, resolve } from "lith:path";
@@ -10,7 +10,7 @@ import { argv, cwd, env, execPath } from "lith:process";
 import { programName, sandboxId } from "@typelith/dbus/service";
 import { FileManager1 } from "../gen/linux.gen.js";
 import { SESSION, busError } from "./linux-dbus.js";
-import { queuedFeed } from "@lapisui/core-types/feed";
+import { queuedFeed } from "@lapisui/capability-types/feed";
 import { entryName, fileUri, launchTargets, oldEntryName } from "./linux-map.js";
 
 /** The AppImage this program is in, or null. A program that one starts inherits the variables, but is not under its mount. */

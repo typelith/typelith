@@ -1,5 +1,5 @@
 import type * as Contract from "../../contract.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 
 export const getPassword: typeof Contract.getPassword = async () => { throw new PlatformError("NOT_IMPLEMENTED"); };
 

@@ -9,11 +9,11 @@
     ".": "./src/index.ts"
   },
   "peerDependencies": {
-    "lapisui": "workspace:*"
+    "@lapisui/core": "workspace:*"
   },
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*",
-    "@lapisui/core-types": "workspace:*",
+    "@lapisui/capability-types": "workspace:*",
     "@typelith/android": "workspace:*",
     "@typelith/windows": "workspace:*"
   },

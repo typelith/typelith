@@ -1,5 +1,5 @@
 import { Dialog, type DialogContentProps } from './dialog.js';
-import type { Child, Event } from 'lapisui';
+import type { Child, Event } from '@lapisui/core';
 export function AlertDialog(p: Parameters<typeof Dialog>[0]): Child {
   return Dialog({ get open() { return p.open; }, defaultOpen: p.defaultOpen, onOpenChange: p.onOpenChange,
     modal: true, get children() { return p.children; } });

@@ -2,7 +2,7 @@ import { requestRuntimePermissions } from "@typelith/android/resources";
 // Android @lapisui/calendar/full (isolated module calendar_full_android):
 // READ_CALENDAR / WRITE_CALENDAR + CalendarContract full CRUD.
 import type * as Contract from "../../contract.d.ts";
-import { closeOwned, PlatformError } from "@lapisui/core-types";
+import { closeOwned, PlatformError } from "@lapisui/capability-types";
 import { ContentUris, ContentValues, LapisHost, TimeZone, Uri, type ContentResolver, type Context } from "../../gen/android-full.gen.js";
 import { fullApplicationContext } from "./android-bridge.js";
 

@@ -1,4 +1,4 @@
-import { calcTerms, semanticColors, radiusSlots, shadowSlots } from "lapisui/compiler-contracts";
+import { calcTerms, semanticColors, radiusSlots, shadowSlots } from "@lapisui/core/compiler-contracts";
 export { calcTerms };
 import type { StyleLookup } from "./style-lookup.js";
 export type { StyleLookup } from "./style-lookup.js";

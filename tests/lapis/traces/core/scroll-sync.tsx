@@ -3,12 +3,12 @@
 // Step mode asserts frame by frame: during dragging (trackpad held), inertia after release, one wheel notch and a programmatic scrollTo (smooth), every row presented in each frame has scrollX
 // bit-identical to the header (no frame of misalignment); during scrolling the UI thread sends no commands to these rows (the compositor writes directly); set during inertia interrupts it; set while held is dropped and
 // animateTo ends with false; recycled and new rows align on their first frame. Read-only rows are Quiet (no scroll events).
-import { View, Text, Scroll, RecycleList, type Child } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import type { ReadonlySignal } from "lapisui/signals";
-import { motionValue, scrollRange } from "lapisui/motion";
-import { renderNativeTest, scrollTo, screenX, screenY, nodeW, nodeH, type Node } from "lapisui/native-test";
-import { presented } from "lapisui/compositor";
+import { View, Text, Scroll, RecycleList, type Child } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import type { ReadonlySignal } from "@lapisui/core/signals";
+import { motionValue, scrollRange } from "@lapisui/core/motion";
+import { renderNativeTest, scrollTo, screenX, screenY, nodeW, nodeH, type Node } from "@lapisui/core/native-test";
+import { presented } from "@lapisui/core/compositor";
 
 const DAYS = 21;
 const days = motionValue(10000); // write a large value first: each reader clamps to its own range (showing the rightmost "today"), a TS write is not clamped

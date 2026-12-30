@@ -1,5 +1,5 @@
-import { compileRecipe, ELEMENT_KINDS, ELEMENT_NAMES } from "lapisui/compiler-contracts";
-import type { Recipe } from "lapisui/compiler-contracts";
+import { compileRecipe, ELEMENT_KINDS, ELEMENT_NAMES } from "@lapisui/core/compiler-contracts";
+import type { Recipe } from "@lapisui/core/compiler-contracts";
 import { resolveLiteral } from "./recipes.js";
 export { recipeManifest, manifestRecipes } from "./recipes.js";
 // Web only: parse, edit the source text by position, then erase the types. The edits record gives the source map.
@@ -24,7 +24,7 @@ export type { SourceMap } from "../../i18n/compiler/edits.ts";
 export const COLLECTIONS = "virtual:lapisui/styles";
 export interface MacroOptions {
   runtime?: string;
-  /** The module of the generated code's helpers (default lapisui/compiler-runtime: recipes, the spread merges). */
+  /** The module of the generated code's helpers (default @lapisui/core/compiler-runtime: recipes, the spread merges). */
   compilerRuntime?: string;
   collections?: string;
   root?: string;
@@ -210,19 +210,19 @@ function lower(sf: ast.SourceFile, {file, text, resolve, options = {}}: Input): 
   for (const stmt of sf.statements) {
     if (!ast.isImportDeclaration(stmt) || !ast.isStringLiteral(stmt.moduleSpecifier)) continue;
     const mod = stmt.moduleSpecifier.text;
-    if (mod !== "lapisui" && mod !== "lapisui/signals") continue;
+    if (mod !== "@lapisui/core" && mod !== "@lapisui/core/signals") continue;
     const bindings = stmt.importClause?.namedBindings;
     if (bindings && ast.isNamedImports(bindings)) for (const spec of bindings.elements) {
       if (spec.isTypeOnly) continue;
       const imported = (spec.propertyName ?? spec.name).text;
-      if (mod === "lapisui") {
+      if (mod === "@lapisui/core") {
         if (imported === "variants") variantNames.add(spec.name.text);
         if (imported === "a11y") a11yNames.add(spec.name.text);
         if (imported === "onMount") lifecycleNames.set(spec.name.text, "onMount");
         if (imported === "Show" || imported === "Switch" || imported === "Match" || imported === "Else") controlNames.set(spec.name.text, imported);
         const k = (ELEMENT_NAMES as readonly string[]).indexOf(imported);
         if (k >= 0) builtins.set(spec.name.text, ELEMENT_KINDS[k]!);
-      } else if (mod === "lapisui/signals" && imported === "effect") {
+      } else if (mod === "@lapisui/core/signals" && imported === "effect") {
         lifecycleNames.set(spec.name.text, "effect");
       }
     }
@@ -336,8 +336,8 @@ function lower(sf: ast.SourceFile, {file, text, resolve, options = {}}: Input): 
     const source = ast.isImportDeclaration(n) || ast.isExportDeclaration(n) ? n.moduleSpecifier
       : ast.isCallExpression(n) && n.expression.kind === ast.SyntaxKind.ImportKeyword ? n.arguments[0]
       : ast.isImportTypeNode(n) && ast.isLiteralTypeNode(n.argument) ? n.argument.literal : undefined;
-    if (source && ast.isStringLiteralLikeNode(source) && source.text === "lapisui/compiler-runtime") {
-      fail(source, "lapisui/compiler-runtime is reserved for compiler-generated collections");
+    if (source && ast.isStringLiteralLikeNode(source) && source.text === "@lapisui/core/compiler-runtime") {
+      fail(source, "@lapisui/core/compiler-runtime is reserved for compiler-generated collections");
     }
     if (ast.isImportDeclaration(n)) { if (ast.isStringLiteral(n.moduleSpecifier)) assetImport(n, n.moduleSpecifier); }
     else if (ast.isJsxElement(n) || ast.isJsxSelfClosingElement(n) || ast.isJsxFragment(n)) element(n);
@@ -489,8 +489,8 @@ function lower(sf: ast.SourceFile, {file, text, resolve, options = {}}: Input): 
   const from = (module: string): string => ` from ${JSON.stringify(module)};\n`;
   edits.insert(ast.getShebang(text)?.length ?? 0, [
     ast.getShebang(text) !== undefined && "\n",
-    jsx && `import * as ${rt}` + from(options.runtime ?? "lapisui/jsx-runtime"),
-    helpers.length > 0 && `import { ${helpers.join(", ")} }` + from(options.compilerRuntime ?? "lapisui/compiler-runtime"),
+    jsx && `import * as ${rt}` + from(options.runtime ?? "@lapisui/core/jsx-runtime"),
+    helpers.length > 0 && `import { ${helpers.join(", ")} }` + from(options.compilerRuntime ?? "@lapisui/core/compiler-runtime"),
   ], null);
   const lowered = edits.render({source: file});
   const {code, mappings, problem} = eraseTypes(file, lowered.code);

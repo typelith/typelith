@@ -1,8 +1,8 @@
-import type { InputElement } from "lapisui";
-import { View, Text, Input, Window } from "lapisui";
+import type { InputElement } from "@lapisui/core";
+import { View, Text, Input, Window } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, focus, blur, screenX, screenY, nodeW, firstChildOf, getSelection, Modifier } from "lapisui/native-test";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, focus, blur, screenX, screenY, nodeW, firstChildOf, getSelection, Modifier } from "@lapisui/core/native-test";
 // Text selection on the native headless host (reference renderer): caret, selection and composition underline are compositor layers (EditLayer, not positioned nodes; the field's subtree is still
 // field → wrapper → text); a single-line input scrolls horizontally to keep the caret visible; static text selection is on by default (select-* is a record field: none unselectable, all selects the whole block on click,
 // the UA default of buttons is none), selections may cross blocks and copying across paragraphs yields newlines; window.getSelection() returns a DOM Selection in element form; caret-* colors the caret.

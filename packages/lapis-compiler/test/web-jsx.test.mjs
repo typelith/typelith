@@ -148,13 +148,13 @@ test('capturing a prop keeps awaited spreads and keys in evaluation order', asyn
 test('a spread stays live; a lapis built-in takes only its own props (hostProps), a component merges (mergeProps)', async () => {
   const { transform } = await import('../dist/lapis-compiler/src/transform.js');
   const { code } = transform({ file: 'part.tsx', text: `
-    import { View as B } from "lapisui";
+    import { View as B } from "@lapisui/core";
     export const a = (p, C) => <B {...p} id={p.id ?? "tab"}/>;
     export const b = (p, C) => <C {...p} id="x"/>;
     export const c = (p, C) => <C {...p}/>;
     export const d = (C) => <C {...{ id: "lit" }}/>;
   ` });
-  assert.match(code, /import \{ mergeProps as _mergeProps_\d+, hostProps as _hostProps_\d+ \} from "lapisui\/compiler-runtime";/);
+  assert.match(code, /import \{ mergeProps as _mergeProps_\d+, hostProps as _hostProps_\d+ \} from "@lapisui\/core\/compiler-runtime";/);
   assert.match(code, /jsx\(B, _hostProps_\d+\("view", p, \{ get "id"\(\) \{ return p\.id \?\? "tab"; \} \}\)\)/);
   assert.match(code, /jsx\(C, _mergeProps_\d+\(p, \{ "id": "x" \}\)\)/);
   assert.match(code, /jsx\(C, _mergeProps_\d+\(p\)\)/, 'a lone non-literal spread on a component merges safely for nullish inputs');
@@ -185,8 +185,8 @@ test('a spread stays live; a lapis built-in takes only its own props (hostProps)
 test('Web transform auto-lowers dynamic a11y({...}) properties to getters and warns on effect/onMount returned cleanup', async () => {
   const { transform } = await import('../dist/lapis-compiler/src/transform.js');
   const { code, warnings } = transform({ file: 'dx.tsx', text: `
-    import { View, a11y, onMount } from "lapisui";
-    import { signal, effect } from "lapisui/signals";
+    import { View, a11y, onMount } from "@lapisui/core";
+    import { signal, effect } from "@lapisui/core/signals";
     const on = signal(false);
     effect(() => () => {});
     onMount(() => { return () => {}; });
@@ -243,8 +243,8 @@ test('explicit undefined after spread overrides base prop on Web, and nullish sp
 test('shadowed local bindings are not mis-expanded as Lapis macros', async () => {
   const { transform } = await import('../dist/lapis-compiler/src/transform.js');
   const { code, warnings } = transform({ file: 'shadow.tsx', text: `
-    import { View, Show, Switch, Else, variants, a11y, onMount } from "lapisui";
-    import { effect } from "lapisui/signals";
+    import { View, Show, Switch, Else, variants, a11y, onMount } from "@lapisui/core";
+    import { effect } from "@lapisui/core/signals";
     export function run(variants: (n: number) => number, a11y: (x: { v: number }) => unknown, effect: (cb: () => () => void) => void, onMount: (cb: () => number) => number) {
       effect(() => () => {});
       const n = onMount(() => 1);
@@ -266,7 +266,7 @@ test('await and yield in JSX attributes, children, and a11y are evaluated in enc
   const lapisEntry = new URL('../../lapis/dist/index.js', import.meta.url).href;
   const plugin = lapis({ runtime, compilerRuntime });
   const { code } = plugin.transform(`
-    import { a11y } from "lapisui";
+    import { a11y } from "@lapisui/core";
     const View = "view";
     export default {
       async loadPage(load, flag) {
@@ -278,7 +278,7 @@ test('await and yield in JSX attributes, children, and a11y are evaluated in enc
     };
   `, 'suspend.tsx');
   assert.doesNotMatch(code, /get label\(\)/, 'await inside a11y must not be wrapped in a sync getter');
-  const resolved = code.replace('from "lapisui"', `from ${JSON.stringify(lapisEntry)}`);
+  const resolved = code.replace('from "@lapisui/core"', `from ${JSON.stringify(lapisEntry)}`);
   const fn = (await import('data:text/javascript,' + encodeURIComponent(resolved))).default;
   const calls = [];
   const view = await fn.loadPage(async (k) => { calls.push(k); return 'v:' + k; }, false);

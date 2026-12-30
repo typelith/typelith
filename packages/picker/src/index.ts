@@ -2,7 +2,7 @@ import type * as Contract from "./contract.ts";
 import * as host from "#host";
 
 export type * from "./contract.ts";
-export { PlatformError } from "@lapisui/core-types";
+export { PlatformError } from "@lapisui/capability-types";
 export const openFiles: typeof Contract.openFiles = host.openFiles;
 export const openDirectory: typeof Contract.openDirectory = host.openDirectory;
 export const saveFile: typeof Contract.saveFile = host.saveFile;

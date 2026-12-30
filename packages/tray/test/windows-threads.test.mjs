@@ -2,7 +2,7 @@
 // closed leaves its thread, window procedure and window class to the next one.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0]);
 const icon = { name: "i.png", mimeType: "image/png", size: png.length, replay: "reopen", openStream: async () => new Blob([png]).stream() };

@@ -1,4 +1,4 @@
-import { PlatformError, type Bytes } from "@lapisui/core-types";
+import { PlatformError, type Bytes } from "@lapisui/capability-types";
 
 /** All bytes of `stream`. It is cancelled as soon as they are more than `maxBytes`: what a file held when it was picked is no promise. */
 export async function readAtMost(stream: ReadableStream<Uint8Array>, maxBytes: number): Promise<Bytes> {

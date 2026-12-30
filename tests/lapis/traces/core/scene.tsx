@@ -1,13 +1,13 @@
-import { Scroll, View, Text } from "lapisui";
+import { Scroll, View, Text } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
 //
 // Scene building and frame loop: run mounts a button + list UI, the script injects clicks, hover and wheel and prints each frame's transaction
 // (Node uses the same scene building and compositor thread: commands and framebuffer checksums are identical). The transaction content is also asserted for several changes:
 // insert (entrance), remove (exit), move (position transition), style change (opacity transition, hover color), text change (only glyphs sent), hit testing after scrolling.
-import { For } from "lapisui";
-import { renderNativeTest, traceNodeCalls, nodeX, nodeY, nodeW, nodeH, parentOf, firstChildOf, nextSiblingOf, isValid, type TxRecord } from "lapisui/native-test";
+import { For } from "@lapisui/core";
+import { renderNativeTest, traceNodeCalls, nodeX, nodeY, nodeW, nodeH, parentOf, firstChildOf, nextSiblingOf, isValid, type TxRecord } from "@lapisui/core/native-test";
 class Item {
     readonly title;
     readonly done = signal(false);

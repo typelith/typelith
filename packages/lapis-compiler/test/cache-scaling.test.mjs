@@ -61,9 +61,9 @@ test("the macro caches: MacroValidator caches Theme, StyleRegistry and IconRegis
       currentMod = `app:src/mod${m}.tsx`;
       const seg = lapis(currentMod);
       for (let s = 0; s < SITES_PER_MOD; s++) {
-        const icon = seg.jsx("lapisui:src/dom/elements.ts#Icon", { name: seg.str("star") });
+        const icon = seg.jsx("@lapisui/core:src/dom/elements.ts#Icon", { name: seg.str("star") });
         assert.deepEqual(seg.run(macro, icon, { project }).diagnostics, []);
-        const view = seg.jsx("lapisui:src/dom/elements.ts#View", { class: seg.str("flex items-center p-4 bg-brandx w-panel") });
+        const view = seg.jsx("@lapisui/core:src/dom/elements.ts#View", { class: seg.str("flex items-center p-4 bg-brandx w-panel") });
         assert.deepEqual(seg.run(macro, view, { project }).diagnostics, []);
       }
       // Every module still records package.json + lith.theme.ts once for L2 HIR dependency tracking,
@@ -83,7 +83,7 @@ test("the macro caches: MacroValidator caches Theme, StyleRegistry and IconRegis
   currentMod = "app:src/after-edit.tsx";
   {
     const seg = lapis(currentMod);
-    const view = seg.jsx("lapisui:src/dom/elements.ts#View", { class: seg.str("bg-brandx") });
+    const view = seg.jsx("@lapisui/core:src/dom/elements.ts#View", { class: seg.str("bg-brandx") });
     assert.equal(seg.run(macro, view, { project }).diagnostics.length, 1);
   }
 
@@ -92,14 +92,14 @@ test("the macro caches: MacroValidator caches Theme, StyleRegistry and IconRegis
   currentMod = "app:src/after-delete.tsx";
   {
     const seg = lapis(currentMod);
-    const view = seg.jsx("lapisui:src/dom/elements.ts#View", { class: seg.str("bg-brandy") });
+    const view = seg.jsx("@lapisui/core:src/dom/elements.ts#View", { class: seg.str("bg-brandy") });
     assert.equal(seg.run(macro, view, { project }).diagnostics.length, 1);
   }
   files.set(`${dir}/lith.theme.ts`, `export default { colors: { brandy: "#10b981" } };`);
   currentMod = "app:src/after-recreate.tsx";
   {
     const seg = lapis(currentMod);
-    const view = seg.jsx("lapisui:src/dom/elements.ts#View", { class: seg.str("bg-brandy") });
+    const view = seg.jsx("@lapisui/core:src/dom/elements.ts#View", { class: seg.str("bg-brandy") });
     assert.deepEqual(seg.run(macro, view, { project }).diagnostics, []);
   }
 
@@ -109,16 +109,16 @@ test("the macro caches: MacroValidator caches Theme, StyleRegistry and IconRegis
   currentMod = "app:src/after-pkg-switch.tsx";
   {
     const seg = lapis(currentMod);
-    const okView = seg.jsx("lapisui:src/dom/elements.ts#View", { class: seg.str("bg-altbrand") });
+    const okView = seg.jsx("@lapisui/core:src/dom/elements.ts#View", { class: seg.str("bg-altbrand") });
     assert.deepEqual(seg.run(macro, okView, { project }).diagnostics, []);
-    const oldView = seg.jsx("lapisui:src/dom/elements.ts#View", { class: seg.str("bg-brandy") });
+    const oldView = seg.jsx("@lapisui/core:src/dom/elements.ts#View", { class: seg.str("bg-brandy") });
     assert.equal(seg.run(macro, oldView, { project }).diagnostics.length, 1);
   }
 
   // Cross-module / hot-reload attrVariants accumulation never falsely trips MAX_ATTR_VARIANTS (20)
   for (let i = 0; i < 28; i++) {
     const seg = lapis(`app:src/variant-${i}.tsx`);
-    const view = seg.jsx("lapisui:src/dom/elements.ts#View", { class: seg.str(`data-cache-${i}:p-2`) });
+    const view = seg.jsx("@lapisui/core:src/dom/elements.ts#View", { class: seg.str(`data-cache-${i}:p-2`) });
     assert.deepEqual(seg.run(macro, view).diagnostics, []);
   }
 });
@@ -126,7 +126,7 @@ test("the macro caches: MacroValidator caches Theme, StyleRegistry and IconRegis
 test("the macro caches: emitModuleCandidates scans a module's TIR once regardless of dynamic site count and re-scans on hot-reload segment rebuild", () => {
   function measureCandidateScans(K) {
     const seg = lapis(`app:src/dyn-${K}.tsx`);
-    seg.declare("lapisui:src/styling/variants.ts", { recipeFromJSON: [seg.u, seg.s] });
+    seg.declare("@lapisui/core:src/styling/variants.ts", { recipeFromJSON: [seg.u, seg.s] });
     const { w, b, s, tt, input, jsx, call, str, object } = seg;
     for (let i = 0; i < 30; i++) {
       w.addRoot(b.exprStmt(str(`flex p-${i % 8} bg-blue-500 text-sm`)));
@@ -135,23 +135,23 @@ test("the macro caches: emitModuleCandidates scans a module's TIR once regardles
     for (let k = 0; k < K; k++) {
       if (k % 4 === 0) {
         const dyn = input(`clsDyn${k}`, s);
-        const site = jsx("lapisui:src/dom/elements.ts#View", { class: dyn });
+        const site = jsx("@lapisui/core:src/dom/elements.ts#View", { class: dyn });
         w.addRoot(b.exprStmt(site));
         sites.push(site);
       } else if (k % 4 === 1) {
         const dyn = input(`clsCall${k}`, s);
-        const site = call("lapisui:src/styling/class.ts#cls", s, [dyn]);
+        const site = call("@lapisui/core:src/styling/class.ts#cls", s, [dyn]);
         w.addRoot(b.exprStmt(site));
         sites.push(site);
       } else if (k % 4 === 2) {
         const recipe = object({ base: str("p-2") });
-        const site = call("lapisui:src/styling/variants.ts#variants", seg.u, [recipe]);
+        const site = call("@lapisui/core:src/styling/variants.ts#variants", seg.u, [recipe]);
         w.addRoot(b.exprStmt(site));
         sites.push(site);
       } else {
         const iconUnion = tt.internUnion([tt.internLitString("star"), tt.internLitString("check")]);
         const dynIcon = b.call(iconUnion, input(`iconFn${k}`, seg.fn(iconUnion)), []);
-        const site = jsx("lapisui:src/dom/elements.ts#Icon", { name: dynIcon });
+        const site = jsx("@lapisui/core:src/dom/elements.ts#Icon", { name: dynIcon });
         w.addRoot(b.exprStmt(site));
         sites.push(site);
       }
@@ -195,13 +195,13 @@ test("the macro caches: emitModuleCandidates scans a module's TIR once regardles
   const sameKey = "app:src/hot-card.tsx";
   const seg1 = lapis(sameKey);
   seg1.w.addRoot(seg1.b.exprStmt(seg1.str("bg-red-500")));
-  assert.deepEqual(seg1.run(macro, seg1.jsx("lapisui:src/dom/elements.ts#View", { class: seg1.input("c1", seg1.s) })).diagnostics, []);
+  assert.deepEqual(seg1.run(macro, seg1.jsx("@lapisui/core:src/dom/elements.ts#View", { class: seg1.input("c1", seg1.s) })).diagnostics, []);
   const words1 = JSON.parse(seg1.w.collections().find(c => c.key === `cands:${sameKey}`).payload).words;
   assert.ok(words1.includes("bg-red-500") && !words1.includes("bg-emerald-600"));
 
   const seg2 = lapis(sameKey);
   seg2.w.addRoot(seg2.b.exprStmt(seg2.str("bg-emerald-600")));
-  assert.deepEqual(seg2.run(macro, seg2.jsx("lapisui:src/dom/elements.ts#View", { class: seg2.input("c2", seg2.s) })).diagnostics, []);
+  assert.deepEqual(seg2.run(macro, seg2.jsx("@lapisui/core:src/dom/elements.ts#View", { class: seg2.input("c2", seg2.s) })).diagnostics, []);
   const words2 = JSON.parse(seg2.w.collections().find(c => c.key === `cands:${sameKey}`).payload).words;
   assert.ok(words2.includes("bg-emerald-600"), "rebuilt WorkSeg with identical moduleKey must re-scan");
 });

@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Button } from '@lapisui/primitives';
-import { cls } from 'lapisui';
-import { signal } from 'lapisui/signals';
-import { renderTest } from 'lapisui/testing';
+import { cls } from '@lapisui/core';
+import { signal } from '@lapisui/core/signals';
+import { renderTest } from '@lapisui/core/testing';
 import * as U from '@lapisui/kit';
 
 const classes = n => n.element.attributes.get('class');

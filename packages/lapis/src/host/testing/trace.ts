@@ -1,5 +1,5 @@
 // The test-only trace text of the native host — the transaction record disassembler (driver.ts traceTransactions) and the
-// node-call log (session.ts, traceNodeCalls). Only the test-only 'lapisui/native-test' entry (host/testing/probe.ts) imports this module; a production
+// node-call log (session.ts, traceNodeCalls). Only the test-only '@lapisui/core/native-test' entry (host/testing/probe.ts) imports this module; a production
 // program never loads it, so none of this is in its build (the hooks it installs stay undefined there).
 import type { TxRecord } from "../native/driver.js";
 import { setNodeTrace, type NodeTraceArg } from "../native/session.js";

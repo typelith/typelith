@@ -1,9 +1,9 @@
 /**
  * The headless button: a `View` with role button. The role makes it a Tab stop and Enter / Space activate it
  * (`onClick`, the one activation event) on every host; `disabled` is the real disabled state (not focusable, not activated, the disabled:
- * variant), `autofocus` focuses it once mounted. It replaces the built-in `Button` element: apps import it from here instead of 'lapisui'.
+ * variant), `autofocus` focuses it once mounted. It replaces the built-in `Button` element: apps import it from here instead of '@lapisui/core'.
  */
-import { a11y, attachments, View, type Child, type ViewProps } from 'lapisui';
+import { a11y, attachments, View, type Child, type ViewProps } from '@lapisui/core';
 
 export interface ButtonProps extends ViewProps {
   disabled?: boolean | undefined;

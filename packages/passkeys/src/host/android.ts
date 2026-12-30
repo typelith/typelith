@@ -1,6 +1,6 @@
 // Android: @lapisui/passkeys over Android 14+ CredentialManager via LapisCredentials.
 import type * as Contract from "../contract.ts";
-import { PlatformError, type PlatformErrorCode } from "@lapisui/core-types";
+import { PlatformError, type PlatformErrorCode } from "@lapisui/capability-types";
 import { LapisCredentials } from "../gen/android.gen.js";
 import { applicationContext } from "./android-bridge.js";
 import { decodeAuthenticationResponse, decodeRegistrationResponse, encodeCreationOptions, encodeRequestOptions } from "./android-map.js";

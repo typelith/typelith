@@ -1,4 +1,4 @@
-import type { Feed, Lease, Source } from "@lapisui/core-types";
+import type { Feed, Lease, Source } from "@lapisui/capability-types";
 import type { ScreenRect } from "@lapisui/window";
 export type { ScreenRect };
 

@@ -7,9 +7,9 @@
 // @hir-forbid: TK_DECORATOR
 // @mir-require: count$storage
 // @mir-require: doubled$storage
-// @mir-require: lapisui:src/signals/core.ts#batch
+// @mir-require: @lapisui/core:src/signals/core.ts#batch
 
-import { tracked, cached, batched } from "lapisui/signals";
+import { tracked, cached, batched } from "@lapisui/core/signals";
 
 export class CounterStore {
   @tracked accessor count: number = 1;

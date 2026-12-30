@@ -2,8 +2,8 @@
 // native alert/confirm (TaskDialogIndirect with dynamic ComCtl32 v6 activation context), revealFile
 // (SHOpenFolderAndSelectItems), locale (GetUserDefaultLocaleName / GetLocaleInfoEx), and typed unsupported errors.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed, type Lease } from "@lapisui/core-types";
-import { latestFeed } from "@lapisui/core-types/feed";
+import { PlatformError, type Feed, type Lease } from "@lapisui/capability-types";
+import { latestFeed } from "@lapisui/capability-types/feed";
 import { digest, toHex } from "lith:crypto";
 import { argv } from "lith:process";
 import { existsSync, unlinkSync, writeFileSync } from "lith:fs";

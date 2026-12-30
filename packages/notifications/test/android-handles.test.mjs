@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
 import { androidHost } from "../../android/test-support/host.mjs";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 import { adb, appPid, buildApk, installAndStart, shell, skipReason, stopApp, until, waitLog } from "../../android/test-support/e2e.mjs";
 import { screenshot } from "./android-ui.mjs";
 

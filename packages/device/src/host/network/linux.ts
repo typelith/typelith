@@ -3,7 +3,7 @@
 // @typelith/dbus. Read-only: no probe is sent; "validated" only when NetworkManager's own connectivity check is on.
 import type * as Contract from "../../network/contract.ts";
 import { NetworkManager, Properties, type DBusValue } from "../../gen/linux.gen.js";
-import { latest } from "@lapisui/core-types/feed";
+import { latest } from "@lapisui/capability-types/feed";
 import { SYSTEM, busError } from "../linux-dbus.js";
 import { internetOf, meteredOf } from "./linux-map.js";
 import { others } from "./others.js";

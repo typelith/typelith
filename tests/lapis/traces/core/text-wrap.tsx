@@ -1,6 +1,6 @@
-import { View, Text } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, nodeW, nodeH, firstChildOf, type TxRecord } from "lapisui/native-test";
+import { View, Text } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, nodeW, nodeH, firstChildOf, type TxRecord } from "@lapisui/core/native-test";
 // whitespace-pre | pre-wrap | pre-line, break-normal | words | all | keep, wrap-break-word | anywhere | normal agree on the three targets.
 // Each text node prints its lines: line number (by y), glyph count, x of the first and last glyph, ASCII glyphs turned back into characters.
 let pre = 0;

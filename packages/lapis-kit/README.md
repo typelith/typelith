@@ -2,7 +2,7 @@
 
 Styled components over `@lapisui/primitives`. The theme preset, recipes and `UI.Overrides` are described in
 [styling](../../docs/lapis/styling.md), the behavior of the parts in the
-[lapisui reference](../lapis/README.md#components-lapisuiprimitives).
+[@lapisui/core reference](../lapis/README.md#components-lapisuiprimitives).
 
 The application extends the preset `@lapisui/kit/theme` in its `lith.theme.ts`. An app inside a repository, without
 node_modules, names the package by directory in package.json (`"@lapisui/kit": "file:../../packages/lapis-kit"`).

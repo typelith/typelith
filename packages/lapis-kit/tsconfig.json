@@ -13,7 +13,7 @@
     "declaration": true,
     "outDir": "dist",
     "rootDir": ".",
-    "types": [], "jsx": "preserve", "jsxImportSource": "lapisui"
+    "types": [], "jsx": "preserve", "jsxImportSource": "@lapisui/core"
   },
   "include": [
     "src/**/*.ts", "src/**/*.tsx",

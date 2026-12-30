@@ -1,8 +1,8 @@
 // The page overlays.mjs drives in a real browser: one overlay scene at a time, and what the browser made of it.
 import 'virtual:lapisui/styles';
-import { Portal, Show, View, mask, render } from 'lapisui';
-import { motionValue } from 'lapisui/motion';
-import { defer, signal } from 'lapisui/signals';
+import { Portal, Show, View, mask, render } from '@lapisui/core';
+import { motionValue } from '@lapisui/core/motion';
+import { defer, signal } from '@lapisui/core/signals';
 import { anchor } from '@lapisui/primitives';
 import { Button, Checkbox, Input, Popover, Select, Sheet } from '@lapisui/kit';
 import { App, check as follow } from '../../../lapis/test/fixtures/destructured.tsx';

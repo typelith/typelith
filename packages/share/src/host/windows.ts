@@ -1,7 +1,7 @@
 // Windows (@lapisui/share): invokes the native Windows Share UI via IDataTransferManagerInterop
 // (GetForWindow + ShowShareUIForWindow) on an STA worker with a deferred DataRequested handler.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { Worker } from "lith:worker";
 import type { ShareRequestData } from "./windows-share-thread.js";
 

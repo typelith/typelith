@@ -1,9 +1,9 @@
 # Lapis + i18n Multi-Macro: Custom Theme, Fonts, Icons, t`...` + <Trans> & $finalize
 
 ```tsx
-// @proves: lapis-compiler (with custom lith.theme.ts, mono font, icons, aria) and @typelith/i18n run together in one t2-macro pass and synthesize lapisui:$finalize registering compiled style tables, fonts, icons, and class literal IDs.
+// @proves: lapis-compiler (with custom lith.theme.ts, mono font, icons, aria) and @typelith/i18n run together in one t2-macro pass and synthesize @lapisui/core:$finalize registering compiled style tables, fonts, icons, and class literal IDs.
 // @macro: lapis+i18n
-// @module: lapisui:$finalize
+// @module: @lapisui/core:$finalize
 // @hir-require: registerStyles
 // @hir-require: registerClassLiterals
 // @hir-require: registerFont
@@ -21,8 +21,8 @@ msgid "Open <0>guide</0>"
 msgstr "打开<0>指南</0>"
 // @file: main.tsx
 
-import { View, Text, Icon, a11y } from "lapisui";
-import type { Child } from "lapisui";
+import { View, Text, Icon, a11y } from "@lapisui/core";
+import type { Child } from "@lapisui/core";
 import { t, plural, Trans } from "@typelith/i18n/macro";
 
 export function Greeting(user: string, count: number): Child {

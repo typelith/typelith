@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "lapisui": "file:../../../lapis",
+    "@lapisui/core": "file:../../../lapis",
     "@lapisui/kit": "file:../..",
     "@lapisui/compiler": "file:../../../lapis-compiler"
   },

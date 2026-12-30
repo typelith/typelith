@@ -2,7 +2,7 @@
 // status() only asks whether the policy could be evaluated and never shows anything; authenticate() shows the system's
 // dialog. The framework's NSError crosses as INTERNAL with its description, which carries the LAError code.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { swiftTransport } from "@typelith/darwin";
 import * as LA from "../gen/macos.gen.js";
 

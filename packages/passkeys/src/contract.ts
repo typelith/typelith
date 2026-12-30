@@ -1,4 +1,4 @@
-import type { Bytes } from "@lapisui/core-types";
+import type { Bytes } from "@lapisui/capability-types";
 
 export type AuthenticatorTransport = "ble" | "hybrid" | "internal" | "nfc" | "usb";
 export type Verification = "required" | "preferred" | "discouraged";

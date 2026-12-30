@@ -1,9 +1,9 @@
 import { macroKeys } from "./macro-keys.gen.js";
 import type { ResourceReader } from "#resources";
-import { compileRecipe, parseTransformFunctions, transformName } from "lapisui/compiler-contracts";
-import type { Recipe } from "lapisui/compiler-contracts";
+import { compileRecipe, parseTransformFunctions, transformName } from "@lapisui/core/compiler-contracts";
+import type { Recipe } from "@lapisui/core/compiler-contracts";
 import { manifestRecipes, recipeContributions, recipeSpecifier, resolveLiteral } from "./recipes.js";
-import { A11Y_KEYS, COMMON_ATTRS, ELEMENT_ATTRS, MOVED_ATTRS } from "lapisui/compiler-contracts";
+import { A11Y_KEYS, COMMON_ATTRS, ELEMENT_ATTRS, MOVED_ATTRS } from "@lapisui/core/compiler-contracts";
 // Lapis typed TIR macro for @typelith/compiler/macro-sdk t2-macro & MacroWorker.
 // Pure Typelith static-subset TS:
 // - Zero node:* imports, zero src/macro/* (edits/scope) imports, zero compiler-frontend imports.
@@ -120,10 +120,10 @@ import type {
 
 // ---- Canonical Lapis DefKeys ----
 
-const SIGNALS = makeModuleKey("lapisui", "src/signals/core.ts");
-const JSX_RUNTIME = makeModuleKey("lapisui", "src/jsx-runtime.ts");
-const DOM = makeModuleKey("lapisui", "src/host/native/session.ts");
-const ADAPTER = makeModuleKey("lapisui", "src/host/native/adapter.ts");
+const SIGNALS = makeModuleKey("@lapisui/core", "src/signals/core.ts");
+const JSX_RUNTIME = makeModuleKey("@lapisui/core", "src/jsx-runtime.ts");
+const DOM = makeModuleKey("@lapisui/core", "src/host/native/session.ts");
+const ADAPTER = makeModuleKey("@lapisui/core", "src/host/native/adapter.ts");
 
 const DEF_JSX = macroKeys.jsx as DefKey;
 const DEF_FRAGMENT = makeDefKey(JSX_RUNTIME, "Fragment");
@@ -151,20 +151,20 @@ const DEF_REG_FOCUS_RING = makeDefKey(DOM, "registerFocusRing");
 const DEF_REG_ICONS = makeDefKey(DOM, "registerIcons");
 const DEF_ICON_NAMES = makeDefKey(ADAPTER, "iconNames");
 const DEF_KEYFRAME_NAMES = makeDefKey(ADAPTER, "keyframeNames");
-const DEF_REG_IMAGES = makeDefKey(makeModuleKey("lapisui", "src/host/resources/image.ts"), "registerImages");
+const DEF_REG_IMAGES = makeDefKey(makeModuleKey("@lapisui/core", "src/host/resources/image.ts"), "registerImages");
 const DEF_REG_FONT = makeDefKey(DOM, "registerFont");
-const DEF_STYLE_TABLE = makeDefKey(makeModuleKey("lapisui", "src/styling/native-style.ts"), "styleTable");
+const DEF_STYLE_TABLE = makeDefKey(makeModuleKey("@lapisui/core", "src/styling/native-style.ts"), "styleTable");
 const DEF_REG_FONT_FAMILIES = makeDefKey(DOM, "registerFontFamilies");
 
 const BUILTIN_ELEMENT_DEFS = new Map<string, string>([
-  ["lapisui:src/dom/elements.ts#View", "view"],
-  ["lapisui:src/dom/elements.ts#Text", "text"],
-  ["lapisui:src/dom/elements.ts#Image", "image"],
-  ["lapisui:src/dom/elements.ts#Icon", "icon"],
-  ["lapisui:src/dom/elements.ts#Input", "input"],
-  ["lapisui:src/dom/elements.ts#TextArea", "textarea"],
-  ["lapisui:src/dom/elements.ts#Scroll", "scroll"],
-  ["lapisui:src/dom/elements.ts#Link", "link"],
+  ["@lapisui/core:src/dom/elements.ts#View", "view"],
+  ["@lapisui/core:src/dom/elements.ts#Text", "text"],
+  ["@lapisui/core:src/dom/elements.ts#Image", "image"],
+  ["@lapisui/core:src/dom/elements.ts#Icon", "icon"],
+  ["@lapisui/core:src/dom/elements.ts#Input", "input"],
+  ["@lapisui/core:src/dom/elements.ts#TextArea", "textarea"],
+  ["@lapisui/core:src/dom/elements.ts#Scroll", "scroll"],
+  ["@lapisui/core:src/dom/elements.ts#Link", "link"],
 ]);
 
 
@@ -960,7 +960,7 @@ function expandJsxElement(ctx: TirMacroContext, validator: MacroValidator): void
       const pv = reader.readProp(view.tag);
       if (pv.name === "Provider") {
         const objDef = reader.resolveTargetDef(pv.object);
-        if (objDef === "lapisui:src/styling/theme.ts#Theme") themeProvider = true;
+        if (objDef === "@lapisui/core:src/styling/theme.ts#Theme") themeProvider = true;
       }
     }
   }
@@ -1402,8 +1402,8 @@ function expandCall(ctx: TirMacroContext, validator: MacroValidator): void {
 function expandImportTrigger(ctx: TirMacroContext): void {
   const { reader } = ctx;
   const imp = reader.getImport(ctx.importIndex);
-  if (imp.moduleKey === "lapisui:src/compiler-runtime.ts") {
-    ctx.reportError(ctx.site, "lapisui/compiler-runtime is reserved for compiler-generated collections");
+  if (imp.moduleKey === "@lapisui/core:src/compiler-runtime.ts") {
+    ctx.reportError(ctx.site, "@lapisui/core/compiler-runtime is reserved for compiler-generated collections");
     return;
   }
   if (imp.defKey === DEF_JSX) {
@@ -1411,14 +1411,14 @@ function expandImportTrigger(ctx: TirMacroContext): void {
     checkModuleReactiveDx(ctx, true);
     return;
   }
-  if (imp.moduleKey === "lapisui:src/web.ts") {
+  if (imp.moduleKey === "@lapisui/core:src/web.ts") {
     emitContribution(ctx, `req:web:${reader.moduleKey}:import`, {
       kind: "requires",
       target: "web",
       file: reader.moduleKey,
       line: 1,
       column: 1,
-      message: "lapisui/web is unavailable on the native target",
+      message: "@lapisui/core/web is unavailable on the native target",
     });
     return;
   }

@@ -1,5 +1,5 @@
 import type { Doc, Mark, Node, Schema, Slice } from "./model.ts"
-import type { Attachment } from "lapisui"
+import type { Attachment } from "@lapisui/core"
 import type { Change, Command, Dispatch, State, Selection } from "./state.ts"
 
 export interface Transfer {

@@ -1,7 +1,7 @@
-import { View, Text } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, firstChildOf, type TxRecord } from "lapisui/native-test";
+import { View, Text } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, firstChildOf, type TxRecord } from "@lapisui/core/native-test";
 // italic and underline / line-through / overline agree on the three targets.
 // italic: inherited as in CSS; the embedded font has no italic face, so it is synthesized (glyph shear, advance unchanged), and the font of the glyph record carries the ITALIC bit.
 // Decorations: the font of the glyph record carries the decoration bit and each line ends with an end-of-line marker (glyph number 0xffffffff, x = line end); the compositor draws from the first glyph to the end.

@@ -6,10 +6,10 @@ import { ensurePermissions } from "@typelith/android/resources";
 //   openAttitude       SensorManager TYPE_GAME_ROTATION_VECTOR (fallback TYPE_ROTATION_VECTOR, quaternion) via LapisSensors
 //   pedometerSteps     SensorManager TYPE_STEP_COUNTER gated by ACTIVITY_RECOGNITION (never requested by IMU opens)
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { LapisHost, LapisSensors } from "../gen/android.gen.js";
 import { applicationContext } from "./android-bridge.js";
-import { latest } from "@lapisui/core-types/feed";
+import { latest } from "@lapisui/capability-types/feed";
 import { orientationOf } from "./android-map.js";
 
 const WINDOW_SERVICE = "window"; // Context.WINDOW_SERVICE

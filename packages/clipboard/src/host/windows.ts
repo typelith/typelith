@@ -13,7 +13,7 @@
 //   the clipboard owner with no message pump (EmptyClipboard of another program sends the owner WM_DESTROYCLIPBOARD).
 //   Data placed without delayed rendering stays on the clipboard after the owner window is gone.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, ownBytes, type Bytes } from "@lapisui/core-types";
+import { PlatformError, ownBytes, type Bytes } from "@lapisui/capability-types";
 import { fromWide, lastError, wide, writeU32 } from "@typelith/windows/win32";
 import { toBuffer } from "lith:ffi";
 import {

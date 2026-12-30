@@ -22,8 +22,8 @@ const { build } = await import(pathToFileURL(join(viteDir, vitePkg.exports?.['.'
 const source = resolve(ROOT, process.argv[2] ?? 'tests/lapis/fixtures/vite/states.tsx');
 const app = join(ROOT, 'out', 'lapis-vite', relative(ROOT, source).replace(/[\\/]/g, '_').replace(/\.tsx?$/, ''));
 rmSync(app, { recursive: true, force: true });
-mkdirSync(join(app, 'node_modules'), { recursive: true });
-symlinkSync(join(ROOT, 'packages', 'lapis'), join(app, 'node_modules', 'lapisui'), 'dir');
+mkdirSync(join(app, 'node_modules', '@lapisui'), { recursive: true });
+symlinkSync(join(ROOT, 'packages', 'lapis'), join(app, 'node_modules', '@lapisui/core'), 'dir');
 // the program is copied into the app directory, so that lapis resolves from the app's node_modules
 const example = join(app, 'src', relative(ROOT, source));
 mkdirSync(dirname(example), { recursive: true });

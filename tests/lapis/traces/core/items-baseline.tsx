@@ -1,9 +1,9 @@
 // items-baseline / self-baseline: in a row flex the first baselines of items align (text of different sizes, padded items, boxes without text synthesize from the bottom edge),
 // line height is the maximum above and below the baseline; self-baseline aligns only within the baseline group; columns use start; relayout on class switch. Node boxes match line by line between Node and native.
-import { View, Text } from "lapisui";
-import { signal } from "lapisui/signals";
+import { View, Text } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
 import { reg, dumpRelative as dump } from "./trace-nodes.js";
-import { renderNativeTest } from "lapisui/native-test";
+import { renderNativeTest } from "@lapisui/core/native-test";
 const based = signal(true);
 function App() {
     return (<View class="flex flex-col gap-2 p-2 w-full h-full">

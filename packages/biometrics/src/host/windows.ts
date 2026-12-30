@@ -1,7 +1,7 @@
 // Windows (@lapisui/biometrics): Windows Hello via WinRT Windows.Security.Credentials.UI.UserConsentVerifier
 //, projected from Windows.Security.winmd into ../gen/windows.gen.ts via `lith bindgen winmd`.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { winrtTransport } from "@typelith/windows";
 import * as TABLE from "../gen/windows.winrt.gen.js";
 import {

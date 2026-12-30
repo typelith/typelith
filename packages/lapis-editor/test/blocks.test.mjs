@@ -7,7 +7,7 @@ import { composer } from "../src/api/compose.ts"
 
 const hooks = registerHooks({
   resolve(name, context, next) {
-    if (name === "lapisui") return { shortCircuit: true, url: new URL("./memory-surface.mjs", import.meta.url).href }
+    if (name === "@lapisui/core") return { shortCircuit: true, url: new URL("./memory-surface.mjs", import.meta.url).href }
     return next(name, context)
   },
 })

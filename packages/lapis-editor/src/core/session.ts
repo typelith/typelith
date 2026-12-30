@@ -1,5 +1,5 @@
-import type { Attachment } from "lapisui"
-import { batch } from "lapisui/signals"
+import type { Attachment } from "@lapisui/core"
+import { batch } from "@lapisui/core/signals"
 import { hardBreak, isCode, leafText, markKeys } from "../extensions/shortcuts.ts"
 import { defaultBlockType, itemAt, tableDepth, exitBlock, tryDispatch } from "../api/structure.ts"
 import type {

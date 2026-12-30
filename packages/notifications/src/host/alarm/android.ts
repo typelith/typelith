@@ -4,7 +4,7 @@
 //                           for cold-start delivery + BOOT_COMPLETED recovery, schedules AlarmManager.setExactAndAllowWhileIdle
 //   cancelExact             removes persisted alarm + cancels matching PendingIntent on AlarmManager
 import type * as Contract from "../../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { AlarmManager, Build_VERSION, LapisReceiver, NotificationChannel, Process } from "../../gen/android-alarm.gen.js";
 import { alarmApplicationContext } from "./android-bridge.js";
 import { iconBytes } from "../icon.js";
