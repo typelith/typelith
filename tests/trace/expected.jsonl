@@ -97,6 +97,7 @@
 {"name":"own/devirt-receiver-unused","src":"eb19b4b57c699d1b","exit":0}
 {"name":"own/dictionary-calls","src":"b2ce1727ed4e1df1","exit":0}
 {"name":"own/dictionary-sinks","src":"a8b5ce5ec84d1464","exit":0}
+{"name":"own/field-defined-again","src":"0f198b6b1fdb063c","exit":0}
 {"name":"own/map-subclass","src":"e03776d87570b5de","exit":0}
 {"name":"own/bigint-basic","src":"2e151f193843a702","exit":0}
 {"name":"own/bigint-boundaries","src":"f43dd1d13c6f6fd0","exit":0}

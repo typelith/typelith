@@ -26,6 +26,10 @@ const CALL = 0;
  * functions, accessors, constructors and classes bind their own.
  */
 export function bodyUsesThis(c: Checker, fn: Node): boolean {
+  return parameters(fn).some((p) => usesThis(c, nodeName(p)) || usesThis(c, initializer(p))) || usesThis(c, body(fn)); // a default value or a computed key of a pattern
+}
+/** The same for an expression or a statement */
+export function usesThis(c: Checker, n: Node): boolean {
   const reads = (n: Node): boolean => kind(n) === K_ThisKeyword || kind(n) === K_SuperKeyword;
   const into = (n: Node): boolean => {
     switch (kind(n)) {
@@ -34,8 +38,7 @@ export function bodyUsesThis(c: Checker, fn: Node): boolean {
       default: return true;
     }
   };
-  const uses = (n: Node): boolean => n !== 0 && someNode(c, n, reads, into);
-  return parameters(fn).some((p) => uses(nodeName(p)) || uses(initializer(p))) || uses(body(fn)); // a default value or a computed key of a pattern
+  return n !== 0 && someNode(c, n, reads, into);
 }
 
 /** The receiver that a function value declares. */

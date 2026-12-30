@@ -10,14 +10,14 @@
 // not capture locals of that function (TSS1010).
 import * as q from "lith:native:checker";
 import {
-  baseTypesOf, body, declarations, declaredType, end, expression, fileOf, hasModifier, heritageClause, heritageTypes, initializer, isAssignable, isEntityName, isPartOfTypeNode, isSuperCall, kind, members as membersOf, modifierFlags,
+  baseTypesOf, body, combinedNodeFlags, declarations, declaredType, end, expression, fileOf, hasModifier, heritageClause, heritageTypes, initializer, isAssignable, isEntityName, isPartOfTypeNode, isSuperCall, kind, members as membersOf, modifierFlags,
   modifiers, nodeFlags, nodeName, parameters, parent, pos, propertyOf, signatureOf, staticBlock, statements, symbolAt, symbolFlags, symbolName, text, typeAt, typeFlags, typeNode, typeOfSymbol, typeSymbol, undefinedType, valueDeclaration,
   type Node, type Sym, type Type,
 } from "../checker.gen.ts";
 import {
-  K_ClassDeclaration, K_ClassStaticBlockDeclaration, K_Constructor, K_Decorator, K_ExpressionStatement, K_ExtendsKeyword, K_GetAccessor, K_Identifier, K_MethodDeclaration, K_Parameter, K_PrivateIdentifier, K_PropertyAccessExpression,
+  K_ClassDeclaration, K_ClassStaticBlockDeclaration, K_Constructor, K_Decorator, K_ExpressionStatement, K_ExtendsKeyword, K_GetAccessor, K_Identifier, K_MethodDeclaration, K_PrivateIdentifier, K_PropertyAccessExpression,
   K_PropertyDeclaration, K_SemicolonClassElement, K_SetAccessor, K_SourceFile, K_VariableDeclaration, MF_Abstract, MF_Accessor, MF_Ambient, MF_ParameterPropertyModifier, MF_Private, MF_Protected, MF_Readonly, MF_Static, NF_Ambient,
-  SF_Alias, SF_Class, SF_Function, SF_Variable, TF_Undefined, TF_Unknown,
+  SF_Alias, SF_Class, SF_Function, SF_Variable, TF_Undefined, TF_Unknown, TF_Void,
 } from "../flags.gen.ts";
 import {
   ASSERT_AS, HK_BLOCK, HK_EXPR_STMT, HK_LIT_BOOL, HK_LIT_UNDEF, HK_OBJ_ACCESSOR, HK_OBJ_PROP, HK_PROP, HK_RETURN, HK_THIS, TK_ASSIGN, TK_CLASS_EXPR, TK_DECORATOR, TK_FN_EXPR, TK_IDENT, TK_TYPE_ASSERT,
@@ -31,7 +31,7 @@ import { TY_BOOLEAN, TY_UNDEFINED, TY_UNKNOWN, TY_VOID } from "../../../hir/type
 import { decoratorTargets, isInternalFields } from "../decorators.ts";
 import { aliasedClass, children, isClassLike, isLocalTo, referenced, unalias, unionMembers } from "../nodes.ts";
 import { functionScope } from "../subset/context.ts";
-import { bodyUsesThis } from "../this.ts";
+import { bodyUsesThis, usesThis } from "../this.ts";
 import { expr } from "./expressions.ts";
 import { functionNode, predeclare } from "./functions.ts";
 import { aliasOf, getterPath, memberPath, setterPath, superPath } from "./names.ts";
@@ -238,18 +238,31 @@ function field(w: Writer, m: Node, cls: Node, ref: number, path: string, name: s
   const { u } = w, { seg } = u, sym = u.symbolOf(m), type = ambientMemberType(w, m, sym), fixed = flags & DECL_FLAG_STATIC, at = u.pos(m);
   const of = seg.addDecl(memberPath(path, name, fixed !== 0), name, DECL_FIELD, type, flags, ref);
   macroDecorators(w, m, of);
-  // Without an initializer a static field still defines a property here, and so does an instance field that a base class has written already.
-  if (!initializer(m) && (flags & DECL_FLAG_AMBIENT || fixed === 0 && !redefines(w, cls, m, sym))) return;
+  // Without an initializer a static field still defines a property here, and so does an instance field that may have been written already.
+  if (!initializer(m) && (flags & DECL_FLAG_AMBIENT || fixed === 0 && !redefines(w, cls, m, typeOfSymbol(u.c, sym)))) return;
   const v = initializer(m) ? expr(w, initializer(m)) : seg.node(HK_LIT_UNDEF, 0, u.types.prim(TY_UNDEFINED), 0, 0, at);
   members.push(seg.node(HK_OBJ_PROP, fixed, type, v, w.str(name), at));
 }
-/** A base class has a data field of the name, and the field may hold the undefined that defining it again stores. One that may not keeps the value of the base until the constructor assigns it. */
-function redefines(w: Writer, cls: Node, m: Node, sym: Sym): boolean {
-  const c = w.u.c, owner = w.u.symbolOf(cls);
-  if (!owner || kind(nodeName(m)) === K_PrivateIdentifier || !unionMembers(typeOfSymbol(c, sym)).some((t) => (typeFlags(t) & (TF_Undefined | TF_Unknown)) !== 0)) return false;
-  return baseTypesOf(c, declaredType(c, owner)).some((b) => {
-    const p = propertyOf(c, b, symbolName(sym));
-    return p !== 0 && declarations(p).some((d) => kind(d) === K_PropertyDeclaration || kind(d) === K_Parameter);
+/**
+ * Defining the field stores undefined over a value that is there already. The constructor of a base class writes a field of its own or runs a
+ * method of this class, and an initializer before the field can write it through `this`. A field that may not hold undefined keeps the value
+ * until the constructor assigns it.
+ */
+function redefines(w: Writer, cls: Node, m: Node, type: Type): boolean {
+  if (kind(nodeName(m)) === K_PrivateIdentifier || !unionMembers(type).some((t) => (typeFlags(t) & (TF_Undefined | TF_Void | TF_Unknown)) !== 0)) return false;
+  if (heritageClause(cls, K_ExtendsKeyword) && baseMayWrite(w, cls, symbolName(w.u.symbolOf(m)))) return true;
+  return membersOf(cls).some((o) => pos(o) < pos(m) && kind(o) === K_PropertyDeclaration && !hasModifier(o, MF_Static) && usesThis(w.u.c, initializer(o)));
+}
+
+/** Creating the base part of `cls` can write the field: a base class declares it, has a constructor or an initializer that uses `this`, or is not known. */
+function baseMayWrite(w: Writer, cls: Node, name: string): boolean {
+  const { u } = w, owner = u.symbolOf(cls), bases = owner ? baseTypesOf(u.c, declaredType(u.c, owner)) : [];
+  return bases.length === 0 || bases.some((b) => {
+    const sym = typeSymbol(b), d = sym ? valueDeclaration(sym) : 0 as Node;
+    if (!d || !isClassLike(d) || combinedNodeFlags(d) & NF_Ambient) return true;
+    if (membersOf(d).some((o) => kind(o) === K_Constructor
+      || kind(o) === K_PropertyDeclaration && !hasModifier(o, MF_Static) && (symbolName(u.symbolOf(o)) === name || usesThis(u.c, initializer(o))))) return true;
+    return heritageClause(d, K_ExtendsKeyword) !== 0 && baseMayWrite(w, d, name);
   });
 }
 
