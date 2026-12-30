@@ -112,7 +112,3 @@ export {
   JSON$value as __lib_JSON,
   Math$value as __lib_Math,
 };
-
-// ObjectConstructor exposes static members in the subset. Its first-class value is a constructor.
-class ObjectConstructor {}
-export { ObjectConstructor as __lib_Object };
