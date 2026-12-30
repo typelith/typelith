@@ -45,3 +45,9 @@ test("what cannot be searched is refused", () => {
   assert.equal(readable("x.dylib", macho("__debug_info")).length, 1);
   assert.throws(() => readable("x.dylib", macho("__zdebug_info")), /compressed debug information/);
 });
+
+test("without a host, text may hold any word, and paths and people are still found", () => {
+  const names = machineNames([], { host: "", user: "worker", temp: "/scratch/tmp" }), traces = text => machineTraces(Buffer.from(text), names);
+  assert.deepEqual(traces("a value cannot forge tags"), []);
+  assert.deepEqual(traces("built in /scratch/tmp/a by worker@builder"), ["/scratch/tmp/a", "worker@builder"]);
+});
