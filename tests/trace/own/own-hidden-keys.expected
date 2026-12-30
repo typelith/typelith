@@ -1,0 +1,17 @@
+regexp  {}  lastIndex lastIndex
+error  {}  message,cause message,cause
+error without text  {}   
+aggregate  {}  message,errors message,errors
+aggregate subclass extra {"extra":1} extra message,errors,extra message,errors,extra
+renamed name {"name":"Renamed"} name message,errors,name message,errors,name
+suppressed  {}  message,error,suppressed message,error,suppressed
+ {} AbortError 20
+reason {"reason":2} TimeoutError 23
+{} {} 2 true true
+{} e s 0
+{} 3 true false false
+true
+length,name
+length,name,prototype
+length,name,prototype
+2,length,name,prototype,b

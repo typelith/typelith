@@ -1,4 +1,4 @@
-import { is, str, internal } from "lith:internal:core";
+import { is, str, internal, nonEnumerable } from "lith:internal:core";
 import { objectGetOwn } from "lith:internal:runtime";
 // Promise, the microtask queue and the async-function driver (ECMAScript §27.2).
 //
@@ -307,7 +307,7 @@ export class Promise<T> extends __Settleable {
 }
 
 export class AggregateError extends Error {
-  errors: unknown[];
+  @nonEnumerable errors: unknown[];
   constructor(errors: unknown, message?: string, options?: ErrorOptions) {
     super(message, options);
     this.errors = __iterate(errors);

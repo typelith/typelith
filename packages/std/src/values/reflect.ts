@@ -16,6 +16,7 @@ import { arr, is, str } from "lith:internal:core";
 import { TypeError } from "./errors.js";
 import { Map, Set, __isMap, __isSet } from "../collections/collections.js";
 import { __copyKeys, __rejectArrayMethod, __arrayKeys, __objGet, __objHas, __rt_getProperty } from "./object.js";
+import { __withHiddenKeys } from "./object-names.js";
 import { __isPlainObject, __isTypedArray, __typedElementSet } from "./core.js";
 import { __rt_toString } from "./core.js";
 import { Function$length, Function$name } from "./function.js";
@@ -101,16 +102,10 @@ export function Reflect$has(o: unknown, key: unknown): boolean {
   return is.array(o) || __isPlainObject(o) ? __objHas(o, k) : reflHas(o, k);
 }
 
-// Reflect.ownKeys(o): keys and order of Object.keys; arrays add "length", functions give "length", "name"; objects include well-known symbol members
+// Reflect.ownKeys(o): the own keys in JS order, those that are not enumerable and the well-known symbols too. Of a class value the static methods and accessors are missing.
 export function Reflect$ownKeys(o: unknown): string[] {
   requireObject(o, "ownKeys");
-  if (is.function(o)) {
-    const r = arr.alloc(2) as string[];
-    arr.set(r, 0, "length");
-    arr.set(r, 1, "name");
-    return r;
-  }
-  return is.array(o) ? __arrayKeys(o as unknown[], true) : __copyKeys(o);
+  return is.array(o) ? __arrayKeys(o as unknown[], true) : __withHiddenKeys(o, __copyKeys(o));
 }
 
 // Reflect.deleteProperty(o, key): true when there is no such own property (as in JS: class accessors and methods are on the prototype, size of Map / Set is a prototype getter);

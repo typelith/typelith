@@ -1,5 +1,5 @@
 import { errorFrames, errorFramesText, objectGetProperty } from "lith:internal:runtime";
-import { is, str } from "lith:internal:core";
+import { is, nonEnumerable, str } from "lith:internal:core";
 // Error classes (packages/std/lib.d.ts: Error, TypeError, RangeError, SyntaxError, ReferenceError,
 // EvalError, URIError; AggregateError lives in promise.ts).
 // There is no prototype chain. `name`, `message` and `cause` are prototype-level defaults in JS: a
@@ -101,6 +101,8 @@ function legacyCode(name: string): number {
   return 0;
 }
 
+// In JS `name` and `code` are accessors of the prototype: no list of own keys has them.
+@nonEnumerable
 export class DOMException extends Error {
   readonly code: number;
   constructor(message?: string, name?: string) {
@@ -162,8 +164,8 @@ export class URIError extends Error {
 // SuppressedError (explicit resource management, ES2026): an error raised while disposing
 // that suppressed an earlier one.
 export class SuppressedError extends Error {
-  error: unknown;
-  suppressed: unknown;
+  @nonEnumerable error: unknown;
+  @nonEnumerable suppressed: unknown;
   constructor(error: unknown, suppressed: unknown, message?: string) {
     super(message);
     this.error = error;

@@ -860,6 +860,7 @@ own/optional-method-call-receiver
 own/own-dunder-members
 own/own-entries-contextual-delete
 own/own-entries-getter-delete
+own/own-hidden-keys
 own/param-nonnull
 own/params-headers-live-iteration
 own/parse-args-inline-negative

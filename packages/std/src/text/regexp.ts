@@ -2,7 +2,7 @@ import { substitute } from "../values/substitute.js";
 import { __PlatformObject } from "../values/platform.js";
 import type { Opaque } from "lith:internal:system";
 import { regexCreate, regexBits, regexSource, regexFlags, regexExec, regexFind, objectExtGet } from "lith:internal:runtime";
-import { internal, arr, is, f64, str } from "lith:internal:core";
+import { internal, nonEnumerable, arr, is, f64, str } from "lith:internal:core";
 import { __IteratorBase, type __IterResult } from "../collections/iter.js";
 import { SyntaxError, TypeError } from "../values/errors.js";
 import { __rt_toString } from "../values/core.js";
@@ -18,7 +18,7 @@ function invalidPattern(): never {
 
 export class RegExp extends __PlatformObject {
   readonly #handle: Opaque;
-  lastIndex: number = 0;
+  @nonEnumerable lastIndex: number = 0;
 
   constructor(pattern?: string | RegExp, flags?: string) {
     super();

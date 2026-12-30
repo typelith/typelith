@@ -21,7 +21,7 @@ import {
 import { SYM_ASYNC_DISPOSE, SYM_ASYNC_ITERATOR, SYM_DISPOSE, SYM_ITERATOR, SYM_TO_PRIMITIVE, SYM_TO_STRING_TAG } from "../../../hir/types/type-tags.ts";
 import { brandFieldName } from "../../../hir/tree/segment.ts";
 import { INTERNAL_KEY_PREFIX, isReservedKey } from "../../../hir/ids.ts";
-import { isInternalMark } from "../decorators.ts";
+import { isLibraryMark } from "../decorators.ts";
 import { INTERNAL_PREFIX, Tree, WELL_KNOWN_SYMBOLS, aliasedClass, isAmbientModule, isClassLike, isStdKey, literalKey, skipParens } from "../nodes.ts";
 import { functionScope, outermost, stripTypeOnly } from "../subset/context.ts";
 import { bodyUsesThis } from "../this.ts";
@@ -116,7 +116,7 @@ export class Names {
     if (known === undefined) this.internal.set(d, known = isStdKey(this.u.keyOf(d)) && (this.isMarked(d) || kind(d) === K_PropertyDeclaration && this.isMarked(cls) || this.implementsInternal(d, cls)));
     return known;
   }
-  private isMarked(n: Node): boolean { return modifiers(n).some((m) => kind(m) === K_Decorator && isInternalMark(this.u.c, m)); }
+  private isMarked(n: Node): boolean { return modifiers(n).some((m) => kind(m) === K_Decorator && isLibraryMark(this.u.c, m, "internal")); }
   private implementsInternal(d: Node, cls: Node): boolean {
     const { c } = this.u, sym = this.u.symbolOf(cls);
     if (sym === 0) return false;

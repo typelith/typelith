@@ -16,7 +16,7 @@ import { MirIce } from "../../mir/verification/ice.ts";
 import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
 import { classDefOf } from "../../mir/ir/type-class.ts";
 import { findAccessor, type AccessorView, type ClassView, type FieldDefault, type FieldView, type MethodView, type ProgramView, type StaticMemberView } from "../../mir/ir/program-view.ts";
-import { DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_FIELD, DECL_FLAG_HASH_PRIVATE, DECL_FLAG_READONLY } from "../../hir/tree/segment.ts";
+import { DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_FIELD, DECL_FLAG_HASH_PRIVATE, DECL_FLAG_NON_ENUMERABLE, DECL_FLAG_READONLY } from "../../hir/tree/segment.ts";
 import { MEMBER_GETTER, MEMBER_GLOBAL, MEMBER_HIDDEN, MEMBER_INHERITED, MEMBER_METHOD, MEMBER_NON_CONFIGURABLE, MEMBER_NON_ENUMERABLE, MEMBER_READONLY, MEMBER_SETTER, TYPE_ASCII_STRING, TYPE_BIGINT, TYPE_BOXED_I32, TYPE_BOXED_I64, TYPE_ID_MASK, TYPE_NATIVE_FUNCTION, TYPE_NUMBER_ARRAY, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
 import { loadNativeField, nativeFieldReadable, type NativeClasses, type NativeField } from "../runtime/m5-native-app.ts";
 import { METHOD_OWNERS, type MethodOwner } from "../../hir/shared/method-owners.ts";
@@ -213,6 +213,14 @@ export function defaultValueText(unit: UnitBuilder, d: FieldDefault): string {
 export const TO_PRIMITIVE_METHODS: readonly string[] = [`${WELLKNOWN_KEY_PREFIX}toPrimitive`, "toString", "valueOf"];
 
 
+/** The library marks the field, or a class between that of the instance and the one that declares it. */
+function isNonEnumerable(view: ProgramView, cls: ClassView, f: FieldView): boolean {
+  const marked = (def: string | undefined): boolean => def !== undefined && ((view.decl(def)?.flags ?? 0) & DECL_FLAG_NON_ENUMERABLE) !== 0;
+  if (marked(f.fieldDefKey)) return true;
+  for (let c: string | undefined = cls.defKey; c !== undefined; c = c === f.ownerDef ? undefined : superOf(view, c)) if (marked(c)) return true;
+  return false;
+}
+
 /**
  * Type row members of a class instance (TypeInfo.members): object literal classes list fields, methods and accessors by literalKeys (JS own key order); plain classes the visible fields
  * (slot order, the creation order at construction), then accessors and method values (MEMBER_HIDDEN); native classes the manifest-readable fields (in ownKeys order) and method values.
@@ -226,7 +234,8 @@ export function typeMembers(input: Pick<TableInput, "view" | "nativeClasses">, c
     // built-in Error: VAL_HOLE in the slot means it is absent and reading it gives the default (MemberInfo.value); own message / cause are not enumerable
     // Dynamic data writes consult this row even without a reflection trampoline.
     flags: flags | (f.fieldDefKey && ((view.decl(f.fieldDefKey)?.flags ?? 0) & DECL_FLAG_READONLY) ? MEMBER_READONLY : 0)
-      | (fieldDeletable(view, f) ? 0 : MEMBER_NON_CONFIGURABLE) | (f.inherited === undefined ? 0 : MEMBER_INHERITED | (f.inherited.enumerable ? 0 : MEMBER_NON_ENUMERABLE)),
+      | (fieldDeletable(view, f) ? 0 : MEMBER_NON_CONFIGURABLE) | (f.inherited === undefined ? 0 : MEMBER_INHERITED | (f.inherited.enumerable ? 0 : MEMBER_NON_ENUMERABLE))
+      | (isNonEnumerable(view, cls, f) ? MEMBER_NON_ENUMERABLE : 0),
     inherited: f.inherited?.value,
   });
   const accessor = (name: string, flags: number): TypeMember | undefined => {

@@ -21,7 +21,7 @@ function load(name, imports) {
   // The base class of platform objects has no part in the system.
   const base = name === "values/platform" ? {} : { "values/platform.js": load("values/platform", {}) };
   const seen = spec => spec.startsWith(".") ? posix.join(posix.dirname(name), spec) : spec;
-  Function("exports", "require", outputText)(result, spec => spec === "lith:internal:core" ? { internal() {}, ...imports[spec] } : imports[seen(spec)] ?? base[seen(spec)] ?? {});
+  Function("exports", "require", outputText)(result, spec => spec === "lith:internal:core" ? { internal() {}, nonEnumerable() {}, ...imports[spec] } : imports[seen(spec)] ?? base[seen(spec)] ?? {});
   return result;
 }
 

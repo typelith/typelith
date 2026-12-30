@@ -24,11 +24,11 @@ import {
 } from "../../../hir/schema.ts";
 import { BIND_CLASS, BIND_PARAM } from "../../../hir/shared/bind-kinds.ts";
 import {
-  DECL_CLASS, DECL_CTOR, DECL_FIELD, DECL_FLAG_ABSTRACT, DECL_FLAG_AMBIENT, DECL_FLAG_ANONYMOUS, DECL_FLAG_AUTO_ACCESSOR, DECL_FLAG_HASH_PRIVATE, DECL_FLAG_HIDDEN, DECL_FLAG_PRIVATE,
+  DECL_CLASS, DECL_CTOR, DECL_FIELD, DECL_FLAG_ABSTRACT, DECL_FLAG_AMBIENT, DECL_FLAG_ANONYMOUS, DECL_FLAG_AUTO_ACCESSOR, DECL_FLAG_HASH_PRIVATE, DECL_FLAG_HIDDEN, DECL_FLAG_NON_ENUMERABLE, DECL_FLAG_PRIVATE,
   DECL_FLAG_PROTECTED, DECL_FLAG_READONLY, DECL_FLAG_REFLECT, DECL_FLAG_STATIC, DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_SUPER, brandFieldName, storageFieldName,
 } from "../../../hir/tree/segment.ts";
 import { TY_BOOLEAN, TY_UNDEFINED, TY_UNKNOWN, TY_VOID } from "../../../hir/types/type-tags.ts";
-import { decoratorTargets } from "../decorators.ts";
+import { decoratorTargets, isLibraryMark } from "../decorators.ts";
 import { aliasedClass, children, isClassLike, isLocalTo, referenced, unalias, unionMembers } from "../nodes.ts";
 import { functionScope } from "../subset/context.ts";
 import { bodyUsesThis, usesThis } from "../this.ts";
@@ -125,6 +125,7 @@ function namesClass(w: Writer, e: Node): boolean {
 export function classNode(w: Writer, n: Node, as: number, type: number): number {
   const { u } = w, { c, seg, types } = u, ref = w.refs.get(n)!, path = seg.declPath(ref), self = seg.declType(ref), list = membersOf(n);
   if (hasModifier(n, MF_Abstract)) seg.addDeclFlags(ref, DECL_FLAG_ABSTRACT);
+  if (isNonEnumerable(w, n)) seg.addDeclFlags(ref, DECL_FLAG_NON_ENUMERABLE);
   let base = 0;
   const ext = heritageClause(n, K_ExtendsKeyword);
   for (const t of ext ? heritageTypes(ext) : []) {
@@ -158,7 +159,7 @@ export function classNode(w: Writer, n: Node, as: number, type: number): number 
       u.unsupported(m, "a computed or literal member name (other than a well-known symbol)");
       continue;
     }
-    const flags = memberFlags(m) | (isReflected(w, m) ? DECL_FLAG_REFLECT : 0), fixed = flags & DECL_FLAG_STATIC;
+    const flags = memberFlags(m) | (isReflected(w, m) ? DECL_FLAG_REFLECT : 0) | (isNonEnumerable(w, m) ? DECL_FLAG_NON_ENUMERABLE : 0), fixed = flags & DECL_FLAG_STATIC;
     switch (kind(m)) {
       case K_PropertyDeclaration:
         if (hasModifier(m, MF_Accessor)) {
@@ -350,6 +351,9 @@ function macroDecorators(w: Writer, m: Node, ref: number): void {
     w.decorators.push(w.u.seg.node(TK_DECORATOR, 0, 0, e, ref, w.u.pos(d)));
     w.u.seg.hasMacros = true;
   }
+}
+function isNonEnumerable(w: Writer, n: Node): boolean {
+  return modifiers(n).some((m) => kind(m) === K_Decorator && isLibraryMark(w.u.c, m, "nonEnumerable"));
 }
 /** The member has `@reflect` of lith:reflect, or overrides one that has it. */
 function isReflected(w: Writer, m: Node): boolean {

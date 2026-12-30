@@ -1540,3 +1540,4 @@
 {"name":"own/console-class-values","src":"cf0b841af1fd4d65","exit":0}
 {"name":"own/error-stack","src":"74d611602d44ab98","exit":0}
 {"name":"own/error-stack-differences","src":"7aab001438d3311e","exit":0,"deviation":true}
+{"name":"own/own-hidden-keys","src":"cf0fd49d47664e94","exit":0}
