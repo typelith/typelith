@@ -275,6 +275,41 @@ describe("lith test", () => {
     assert.deepEqual([status, out], [143, ""], err);
     assert.throws(() => process.kill(Number(readFileSync(join(cwd, "pid"), "utf8")), 0), { code: "ESRCH" });
   });
+  /** Runs lith and sends it a SIGTERM once the program has written the file `ready`. */
+  async function interrupted(t, cwd, args) {
+    const child = spawn(nativeLith(), args, { cwd, timeout: 240000 });
+    const watcher = watch(cwd, (_, name) => { if (name === "ready" && !child.killed) child.kill("SIGTERM"); });
+    t.after(() => watcher.close());
+    let out = "", err = "";
+    child.stdout.setEncoding("utf8").on("data", text => { out += text; });
+    child.stderr.setEncoding("utf8").on("data", text => { err += text; });
+    const [status] = await once(child, "close");
+    return { status, out, err };
+  }
+  // The second program takes the signal for its end, and lith is about to start the next sample
+  for (const [what, end] of [["a benchmark", ""], ["a benchmark whose program ends well", 'onSignal("SIGTERM", () => exit(0));']]) it("says in --json that " + what + " was interrupted", posixSignals, async t => {
+    const cwd = project(t, { "slow.bench.ts": `import { bench } from "lith:test";
+      import { writeFileSync } from "lith:fs";
+      import { exit, onSignal } from "lith:process";
+      ${end}
+      bench("one", () => {});
+      setTimeout(() => writeFileSync("ready", ""), 0);
+      setTimeout(() => {}, 60000);` });
+    const { status, out, err } = await interrupted(t, cwd, ["bench", "--json"]);
+    assert.equal(status, 143, err);
+    const packet = JSON.parse(out);
+    assert.deepEqual([packet.command, packet.status, packet.result.status, packet.result.benchmarks], ["bench", 143, 143, undefined]);
+  });
+  it("says in --json what an interrupted program had written", posixSignals, async t => {
+    const cwd = project(t, { "main.ts": `import { writeFileSync } from "lith:fs";
+      console.log("begun");
+      writeFileSync("ready", "");
+      setInterval(() => {}, 1000);` });
+    const { status, out, err } = await interrupted(t, cwd, ["run", "main.ts", "--json"]);
+    assert.equal(status, 143, err);
+    const packet = JSON.parse(out);
+    assert.deepEqual([packet.command, packet.status, packet.result.stdout], ["run", 143, "begun\n"]);
+  });
   it("does not wait for the slow timer after a short test", async t => {
     const cwd = project(t, { "fast.test.ts": fine });
     const child = spawn(nativeLith(), ["test"], { cwd, timeout: 240000 });

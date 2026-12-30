@@ -93,6 +93,8 @@ export interface Parsed {
   named?: Map<string, string>;
   session?: DevSession;
   result?: CommandResult;
+  /** Writes the result of a program that `run --json` ran, before a signal can end lith. */
+  ran?: (status: number) => void;
   readonly command: "build" | "run" | "check" | "watch";
   readonly entry: string | undefined;
   readonly flags: Map<string, string | true>;

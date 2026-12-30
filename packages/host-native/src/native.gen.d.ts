@@ -3,7 +3,7 @@ declare module "lith:native:compiler" {
   export function exitNow(code: number): void;
   export function forgetChild(pid: number, started: string): void;
   export function forgetDir(path: string): void;
-  export function hold(): void;
+  export function hold(): number;
   export function intlData(locales: Array<string>, groups: Array<string>): Uint8Array;
   export function release(): void;
   export function runInstead(exe: string, args: Array<string>, home: string, version: string): number;

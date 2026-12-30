@@ -140,14 +140,19 @@ export async function runCli(host: CliHost, argv: readonly string[], command?: P
     const run = async (): Promise<number> => {
       const result: CommandResult = { diagnostics: [], inputs: [] };
       p.result = result;
-      let code: number;
+      let code: number, said = false;
+      const say = (status: number): void => {
+        said = true;
+        host.stdout(resultPacket(action, status, { ...result, inputs: undefined, diagnostics: result.diagnostics.map(d => diagnostic(host, d)) }) + "\n");
+      };
+      if (json) p.ran = say;
       try {
         code = await buildOrRun(host, p, timing, PARTS, sources);
       } catch (e) {
         if (!json || !(e instanceof CompileFailure) || !result.diagnostics.length) throw e;
         code = 1;
       }
-      if (json) host.stdout(resultPacket(action, code, { ...result, inputs: undefined, diagnostics: result.diagnostics.map(d => diagnostic(host, d)) }) + "\n");
+      if (json && !said) say(code);
       return code;
     };
     if (!watch) return await run();
