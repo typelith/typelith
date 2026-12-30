@@ -38,7 +38,7 @@ import { compileUnitCached, crashDirOf, objFromL6, type MachineSpec, type ObjCac
 import type { LiblithManifest, Toolchain } from "./project/prefix.ts";
 import type { TaskPool } from "./workers/scheduler.ts";
 import type { BuildContextWire, CodegenReply, DriverReply, DriverTask, WorkerCacheSpec } from "./workers/worker-tasks.ts";
-import { compareLex } from "../hir/ids.ts";
+import { compareLex, type ModuleKey } from "../hir/ids.ts";
 
 export interface BackendInput {
   readonly assets?: ReadonlyMap<string, string> | undefined;
@@ -289,6 +289,7 @@ function emissionPlan(fe: BackendInput, manifest: EmissionManifest, lowerMir: Mi
     emitters.push(() => emitModuleUnit(ctx.view, mir1, byModule.get(mir1) ?? [], ctx.rt, ctx.native, {
       rootInstances, pruneDead: coff, exported: exportedDecls(fe.hirModules.get(mir1.moduleKey)), demand, numbering,
       hot: ctx.hot, framePointers: fp, lineTables: lt, sourceBytes: lt ? fe.sourceBytes?.get(mir1.moduleKey) : undefined,
+      sources: lt ? key => fe.sourceBytes?.get(key as ModuleKey) : undefined,
     }));
   }
   return { emitters, roots: (units: readonly CompiledUnit[]) => progRootUnit(ctx, manifest, keys, units, intl, numbering) };

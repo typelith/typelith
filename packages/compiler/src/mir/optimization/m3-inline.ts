@@ -3,7 +3,7 @@ import type { ParameterInfo } from "../ir/type-class.ts";
 import { BOP_EQ } from "../../hir/schema.ts";
 import { TY_NEVER } from "../../hir/types/types.ts";
 import { isSubtypeOf } from "../../hir/types/subtype-driver.ts";
-import { FK_CTOR, FK_METHOD, FK_NORMAL, type MirBody } from "../ir/body.ts";
+import { FK_CTOR, FK_METHOD, FK_NORMAL, type InlinedCall, type MirBody } from "../ir/body.ts";
 import { computeLoops } from "../analysis/derived.ts";
 import { foldLocalUnshadowedProbes, type MirInstance } from "./m3-instantiate.ts";
 import type { ClosedWorldPlan } from "../facts/m2-solve-tfa.ts";
@@ -358,8 +358,10 @@ function cloneCall(
         ? capture : body.newValue(VK_INST, t, -1));
     }
   }
-  const sameModule = caller.module.moduleKey === callee.module.moduleKey;
   const importSite = src.debugScopes || src.debugSSA ? body.importDebug(src, vals, callee.module) : undefined;
+  // The bindings of -g belong to the caller's own scope, so there a copy has a place in the caller's file.
+  const place = importSite === undefined ? copiedPlace(body, src, callee, site)
+    : (at: number) => at >= 0 && caller.module.moduleKey === callee.module.moduleKey ? at : site;
   for (const b of blocks) {
     const d = dest.get(b)!;
     for (const j of src.instsOf(b)) {
@@ -372,7 +374,7 @@ function cloneCall(
         argB = body.allocExtra(Array.from({ length: len }, (_, k) => src.extra.get(src.b(j) + k)));
       }
 
-      const instSite = sameModule && src.instSites.get(j) >= 0 ? src.instSites.get(j) : site;
+      const instSite = place(src.instSites.get(j));
       const argA = src.op(j) === OP_DBG_SAFEPOINT ? importSite!(src.a(j)) : src.a(j);
       const copy = body.appendInst(d, src.word0(j), src.result(j) < 0 ? -1 : value(src.result(j)), argA, argB, instSite);
       if (src.op(j) === OP_FIELD_SET && callee.func.kind === FK_CTOR && src.a(j) === callee.func.params[0])
@@ -411,12 +413,34 @@ function cloneCall(
       if (term === T_SWITCH)
         body.setSwitch(d, v, edges[0]!, src.switchCases(b).map((c, k) => ({ value: c, edge: edges[k + 1]! })));
       else body.setTerm(d, term, v, edges[0] ? body.encodeEdge(edges[0]) : -1, edges[1] ? body.encodeEdge(edges[1]) : -1);
-      const tSite = caller.module.moduleKey === callee.module.moduleKey && src.termSite(b) >= 0 ? src.termSite(b) : site;
+      const tSite = place(src.termSite(b));
       if (tSite >= 0) body.setTermSite(d, tSite);
     }
   }
   body.setTerm(block, T_JUMP, -1, body.encodeEdge({ target: dest.get(src.entryBlock)!, args: [] }), -1);
   return { calls };
+}
+
+/** Turns a site of `src`, the body of `callee`, into one of its copy in `body` for the call at `site`. */
+function copiedPlace(body: MirBody, src: MirBody, callee: MirInstance, site: number): (at: number) => number {
+  const call: InlinedCall = { defKey: callee.defKey, module: callee.module, site };
+  const places = new Map<number, number>(), calls = new Map<InlinedCall, InlinedCall>();
+  const place = (at: number): number => {
+    if (at < 0) return site;
+    let copy = places.get(at);
+    if (copy === undefined) {
+      const inner = src.inlinedSite(at);
+      copy = inner === undefined ? body.addInlinedSite(at, call) : body.addInlinedSite(inner.at, outer(inner.call));
+      places.set(at, copy);
+    }
+    return copy;
+  };
+  const outer = (inner: InlinedCall): InlinedCall => {
+    let copy = calls.get(inner);
+    if (copy === undefined) calls.set(inner, copy = { ...inner, site: place(inner.site) });
+    return copy;
+  };
+  return place;
 }
 
 /** Blocks plus live instructions (removed rows of an optimized body do not count). */

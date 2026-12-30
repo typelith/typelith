@@ -53,7 +53,33 @@ export interface DebugLocation {
   readonly guard: number; // boxed boolean after the visible prefix, or -1
 }
 
+/** A call that was replaced by a copy of its function (m3-inline.ts). */
+export interface InlinedCall {
+  readonly defKey: string;
+  readonly module: MirModule;
+  /** The site of the call in the body that holds the copy; it can be one of a copy itself. */
+  readonly site: number;
+}
+/** Sites from here on are numbers of `MirBody.inlinedSites`; a source position is always below. */
+const INLINED_SITE = 0x40000000;
+
 export class MirBody {
+  /** The places of copied instructions: a source position in the file of `call.module`, and the call that the copy stands for. */
+  readonly inlinedSites: { readonly at: number; readonly call: InlinedCall }[] = [];
+
+  addInlinedSite(at: number, call: InlinedCall): number {
+    return INLINED_SITE + this.inlinedSites.push({ at, call }) - 1;
+  }
+  /** The entry of a copied instruction, undefined for a position in the function's own file. */
+  inlinedSite(site: number): { readonly at: number; readonly call: InlinedCall } | undefined {
+    return site < INLINED_SITE ? undefined : this.inlinedSites[site - INLINED_SITE]!;
+  }
+  /** `site` in the function's own file: for a copy the place of the call. */
+  ownSite(site: number): number {
+    for (let s = this.inlinedSite(site); s !== undefined; s = this.inlinedSite(site)) site = s.call.site;
+    return site;
+  }
+
   debugSSA: Map<number, readonly number[]> | undefined;
   debugOrigins: Map<number, DebugOrigin> | undefined;
   debugLocations: Map<number, Map<number, DebugLocation>> | undefined;
@@ -87,7 +113,7 @@ export class MirBody {
   private readonly blockLast = new IntVec(8);
   private readonly blockNextOf = new IntVec(8);
   private readonly blockPrevOf = new IntVec(8);
-  /** Cold column: the site of each instruction (a source position of HIR, -1 = none). */
+  /** Cold column: the site of each instruction (a source position of HIR or a number of `inlinedSites`, -1 = none). */
   readonly instSites = new IntVec(16);
   /** Cold column: the site of each block's terminator, such as a `throw` statement (-1 = none). */
   readonly termSites = new IntVec(8);
@@ -105,6 +131,7 @@ export class MirBody {
       [out.blockPrevOf, this.blockPrevOf], [out.instSites, this.instSites], [out.termSites, this.termSites],
     ];
     for (const [dst, src] of pairs) for (let i = 0; i < src.length; i++) dst.push(src.get(i));
+    for (const s of this.inlinedSites) out.inlinedSites.push(s);
     out.debugSSA = this.debugSSA && new Map(this.debugSSA);
     out.debugCaught = this.debugCaught && new Set(this.debugCaught);
     out.debugOrigins = this.debugOrigins && new Map(this.debugOrigins);

@@ -36,7 +36,7 @@ import {
   SLOT_KIND_INT32, SLOT_KIND_NONE, SLOT_KIND_VALUE, STD_BRAND_GROUPS, STD_BRAND_STD_STATE, TYPE_FIRST_GENERATED,
   TYPE_FLAG_ANONYMOUS, TYPE_FLAG_INHERITED_SLOTS, TYPE_STD_BRAND_SHIFT,
 } from "../ir/m5-abi.gen.ts";
-import { DebugInfo } from "../debug/m5-debug.ts";
+import { DebugInfo, type SourceBytes } from "../debug/m5-debug.ts";
 import { FuncEmitter, scalarLeaf } from "../functions/m5-function.ts";
 import type { RtBindingTable } from "./rt-signature.ts";
 import { TO_PRIMITIVE_METHODS, closureProp, defaultValueText, methodValue, reflectMembers, staticThunkCall, staticTypeMembers, typeMembers, type StaticTypeMember, type ClassRow, type ReflectMember, type ShapeRow, type TableInput, type TypeMember } from "../objects/m5-members.ts";
@@ -153,6 +153,8 @@ export interface ThunkOptions {
   readonly lineTables?: boolean | undefined;
   /** Original UTF-8 source bytes for compile-time UTF-16 column conversion in DWARF `!DILocation`. */
   readonly sourceBytes?: Uint8Array | undefined;
+  /** The same for the other modules, whose functions a release build copies into this one. */
+  readonly sources?: SourceBytes | undefined;
 }
 
 /** A patch object and what it adds to the running image. `unresolved` lists references that neither the patch nor
@@ -579,7 +581,10 @@ export function emitModuleUnit(view: ProgramView, mod: MirModule, instances: rea
   const unit = new UnitBuilder(sym.moduleUnit(mod.moduleKey), rt, {
     numbering: thunks.numbering, dev: thunks.numbering === undefined, hot: thunks.hot === true, framePointers: fp,
   });
-  if (thunks.lineTables === true) unit.debug = new DebugInfo(mod.moduleKey, mod.lineStarts, thunks.sourceBytes);
+  if (thunks.lineTables === true) {
+    unit.debug = new DebugInfo(mod.moduleKey, mod.lineStarts, thunks.sourceBytes);
+    unit.debug.sources = thunks.sources;
+  }
   const entries = new Map<MirInstance, number[]>(); // detour-ok: share the single-block instruction list between ABI selection and emission
   if (thunks.numbering && !fp) {
     for (const inst of instances) if (scalarLeaf(view, inst, entries)) unit.scalarLeaves.add(inst.defKey);

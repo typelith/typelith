@@ -14,7 +14,7 @@
 import { splitDefKey, splitModuleKey, type DefKey, type ModuleKey } from "../../hir/ids.ts";
 import { utf8OffsetToUtf16LineCol } from "../../fe/diag.ts";
 import { OFF_ARRAY_DATA, OFF_ARRAY_LENGTH, OFF_BYTES_DATA, OFF_BYTES_LENGTH, OFF_CLOSURE_CODE, OFF_CLOSURE_EXT, OFF_CLOSURE_SLOTS, OFF_SLOTS, OFF_STRING_LENGTH, OFF_TYPE_AND_FLAGS } from "../ir/m5-abi.gen.ts";
-import type { DebugInline } from "../../mir/ir/body.ts";
+import type { DebugInline, MirBody } from "../../mir/ir/body.ts";
 import { llStr } from "../ir/m5-mangle.ts";
 
 // LLVM stores debug columns in 16 bits. Zero means the line is known
@@ -33,6 +33,9 @@ const ID_TYPES_EMPTY = FIRST_ID + 5;
 
 /** `-1` (no recorded source position) falls back to the previous known one, then to the function's first line. */
 export const NO_SITE = -1;
+
+/** The source text of a module, for columns in lines that are not ASCII. */
+export type SourceBytes = (moduleKey: string) => Uint8Array | undefined;
 
 /** The file that functions are from and how to turn their byte offsets into lines and columns. */
 interface DebugSource {
@@ -61,6 +64,10 @@ export class DebugInfo {
   private current: DebugSource;
   /** The source of each subprogram and lexical block, by its metadata id. */
   private readonly scopes = new Map<number, DebugSource>();
+  /** For the functions that were copied from other modules. */
+  sources: SourceBytes | undefined;
+  /** The subprograms of functions that were copied into others, by DefKey. */
+  private readonly inlined = new Map<string, number>();
   private readonly foreignScopes = new Map<number, { file: number; starts: Uint32Array | undefined }>();
 
   constructor(moduleKey: string, lineStarts: Uint32Array | undefined, sourceBytes?: Uint8Array | undefined) {
@@ -190,7 +197,7 @@ export class DebugInfo {
     return this.node(`distinct !DILocalVariable(name: ${llStr(name)}${index}, scope: !${scope}, file: !${source?.file ?? outer.file}, line: ${line}, type: !${this.types.get(type)!})`);
   }
 
-  /** A DISubprogram for a function: the declaration path of its DefKey is the TypeScript name. Returns its metadata id. */
+  /** A DISubprogram for a function: the declaration path of its DefKey is the TypeScript name. Returns its metadata id.
   subprogram(defKey: string, linkage: string, line: number, signature = ID_TYPE): number {
     const id = this.next++;
     const name = splitDefKey(defKey as DefKey).declPath;
@@ -203,15 +210,33 @@ export class DebugInfo {
   }
 
   /** The DILocation id for a source position inside a subprogram (1-based UTF-16 code unit column). */
-  location(scope: number, site: number): number {
+  location(scope: number, site: number, inlinedAt = 0): number {
     const { line, col } = this.position(site, this.scopes.get(scope) ?? this.current);
-    const key = `${scope}:${line}:${col}`;
+    const key = `${scope}:${line}:${col}:${inlinedAt}`;
     const hit = this.locs.get(key);
     if (hit !== undefined) return hit;
     const id = this.next++;
-    this.rows.push(`!${id} = !DILocation(line: ${line}, column: ${debugColumn(col)}, scope: !${scope})`);
+    this.rows.push(`!${id} = !DILocation(line: ${line}, column: ${debugColumn(col)}, scope: !${scope}${inlinedAt === 0 ? "" : `, inlinedAt: !${inlinedAt}`})`);
     this.locs.set(key, id);
     return id;
+  }
+
+  /** The DILocation id of a site of `body`. An instruction that m3-inline copied is in the scope of its own function, inlined at the call. */
+  placeOf(scope: number, body: MirBody, site: number): number {
+    const inlined = body.inlinedSite(site);
+    if (inlined === undefined) return this.location(scope, site);
+    const { defKey, module, site: call } = inlined.call;
+    const outer = this.placeOf(scope, body, call);
+    let callee = this.inlined.get(defKey);
+    if (callee === undefined) {
+      const current = this.current;
+      this.from(module.moduleKey, module.lineStarts, this.sources?.(module.moduleKey));
+      callee = this.node(`distinct !DISubprogram(name: ${llStr(splitDefKey(defKey as DefKey).declPath)}, scope: !${this.current.file}, file: !${this.current.file}, type: !${ID_TYPE}, spFlags: DISPFlagDefinition | DISPFlagOptimized, unit: !${ID_CU})`);
+      this.scopes.set(callee, this.current);
+      this.inlined.set(defKey, callee);
+      this.current = current;
+    }
+    return this.location(callee, inlined.at, outer);
   }
 
   /** Module-level named metadata plus every row allocated so far (appended after UNIT_METADATA). */
