@@ -1,4 +1,4 @@
-import { connect, generateIdentity, listenQuic, quic, serve } from "@typelith/http23";
+import { connect, generateIdentity, listenQuic, quic, serve } from "@typelith/http";
 import * as process from "lith:process";
 const identity = generateIdentity();
 const listener = await listenQuic({ identity, clients: "any" });

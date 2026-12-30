@@ -13,7 +13,7 @@ use std::{future::Future, sync::Arc, task::{Context, Poll}, time::Duration};
 use tokio::{io::DuplexStream, sync::mpsc};
 use tokio_util::sync::CancellationToken;
 
-lith::native_module!(name = "http23", owner = "@typelith/http23");
+lith::native_module!(name = "http23", owner = "@typelith/http");
 
 /// Bytes a TS byte stream may be ahead of HTTP/2, in each direction.
 const PIPE: usize = 64 << 10;

@@ -152,16 +152,16 @@ test("real DB imports select exactly the requested providers at the link boundar
 test("only a reachable QUIC client or listener links the HTTP/3 shard", async t => {
   const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
-  const dir = mkdtempSync(join(tmpdir(), "http23-shards-"));
+  const dir = mkdtempSync(join(tmpdir(), "http-shards-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const project = join(dir, "tsconfig.json");
-  writeFileSync(join(dir, "package.json"), '{"name":"http23-shards","type":"module"}');
+  writeFileSync(join(dir, "package.json"), '{"name":"http-shards","type":"module"}');
   writeFileSync(project, JSON.stringify({ extends: join(root, "examples/tsconfig.base.json"), files: ["main.ts"] }));
   for (const [name, release, quic, source] of [
-    ["local", true, false, readFileSync(join(root, "packages/http23/test/size/h2.ts"), "utf8")],
-    ["stdio", false, false, 'import { generateIdentity, serve, stdio } from "@typelith/http23"; const id = generateIdentity(); serve(await stdio(), () => new Response(id.fingerprint));'],
-    ["dial", false, true, 'import { connect, quic } from "@typelith/http23"; console.log((await connect(quic({ host: "localhost", port: 443, fingerprint: null }))).protocol);'],
-    ["listen", true, true, 'import { generateIdentity, listenQuic, serve } from "@typelith/http23"; serve(await listenQuic({ identity: generateIdentity(), clients: "any" }), () => new Response("ok"));'],
+    ["local", true, false, readFileSync(join(root, "packages/http/test/size/h2.ts"), "utf8")],
+    ["stdio", false, false, 'import { generateIdentity, serve, stdio } from "@typelith/http"; const id = generateIdentity(); serve(await stdio(), () => new Response(id.fingerprint));'],
+    ["dial", false, true, 'import { connect, quic } from "@typelith/http"; console.log((await connect(quic({ host: "localhost", port: 443, fingerprint: null }))).protocol);'],
+    ["listen", true, true, 'import { generateIdentity, listenQuic, serve } from "@typelith/http"; serve(await listenQuic({ identity: generateIdentity(), clients: "any" }), () => new Response("ok"));'],
   ]) {
     writeFileSync(join(dir, "main.ts"), source);
     const h = host();

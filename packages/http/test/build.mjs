@@ -10,7 +10,7 @@ const cwd = resolve(import.meta.dirname, "../../..");
 let prefix;
 
 /** @returns {{ exe: string, dir: string, done(): void }} a directory of its own with the program in it */
-export function program(mode, project = "packages/http23/test/program/tsconfig.json") {
+export function program(mode, project = "packages/http/test/program/tsconfig.json") {
   prefix ??= execFileSync(process.execPath, ["tools/lith-native.mjs", "prefix"], { cwd, encoding: "utf8" }).trim();
   const dir = mkdtempSync(join(tmpdir(), "h23-"));
   const exe = join(dir, "main");

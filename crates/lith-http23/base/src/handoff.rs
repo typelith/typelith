@@ -1,4 +1,4 @@
-//! Endpoints other crates offer to `@typelith/http23`. The offering crate returns [`Handoff::id`] to its own TS package,
+//! Endpoints other crates offer to `@typelith/http`. The offering crate returns [`Handoff::id`] to its own TS package,
 //! which wraps it as `{ handoff: id }`; TS passes that to `byteCarrier`, `byteListener`, `quic` or `listenQuic`, which
 //! takes the endpoint out, once.
 use crate::carrier::{Accept, ByteStream, Datagrams, Duplex, Peer};

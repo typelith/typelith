@@ -72,7 +72,7 @@ async function answer(exchange: Exchange, handler: Handler, ended: Promise<void>
       if (!(response instanceof Response) || response.type === "error") throw new TypeError("The handler must return a Response");
       if (response.bodyUsed || response.body?.locked === true) throw new TypeError("The response body was already used");
     } catch (error) {
-      if (!over) console.error("http23: the handler failed: " + told(error));
+      if (!over) console.error("@typelith/http: the handler failed: " + told(error));
       response = new Response("Internal Server Error", { status: 500 });
     }
   }
@@ -95,14 +95,14 @@ async function answer(exchange: Exchange, handler: Handler, ended: Promise<void>
     const sink = exchange.respond(response.status, headers, undefined)!;
     if (over) source.cancel(abort.signal.reason).catch(() => {});
     await pump(source, sink, reason => {
-      if (!over) console.error("http23: the response body failed: " + told(reason));
+      if (!over) console.error("@typelith/http: the response body failed: " + told(reason));
     }, content.next, content.first);
     return closed;
   } catch (error) {
     if (source !== null) source.cancel(error).catch(() => {});
     else response.body?.cancel(error).catch(() => {});
     // Native validation can reject the head before consuming the reply.
-    if (!over) console.error("http23: the response failed: " + told(error));
+    if (!over) console.error("@typelith/http: the response failed: " + told(error));
     exchange.respond(500, "", new Uint8Array(0));
     return closed;
   }

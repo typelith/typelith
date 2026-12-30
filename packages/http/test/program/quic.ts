@@ -1,4 +1,4 @@
-import { connect, generateIdentity, listenQuic, quic, serve } from "@typelith/http23";
+import { connect, generateIdentity, listenQuic, quic, serve } from "@typelith/http";
 import * as process from "lith:process";
 import { codeOf, conformance, equal, handler, sleep, within } from "../conformance.js";
 import { slowReaders } from "./local.js";
