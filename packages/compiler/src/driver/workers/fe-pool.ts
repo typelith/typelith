@@ -97,7 +97,7 @@ export class DriverFrontendPool implements WorkerPool<WorkerModulePayload, Worke
     const expanded = new Map<number, ExpandedModuleEnvelope>();
     const out: WorkerModuleTaskReply[] = new Array<WorkerModuleTaskReply>(tasks.length);
 
-    if (this.macros !== undefined) {
+    if (this.macros !== undefined && this.macros.registry.size > 0) {
       const program = ProgramIndex.fromBacking(programBacking, tirs);
       const macroTasks: MacroExpandTask[] = [];
       const macroTaskIndices: number[] = [];

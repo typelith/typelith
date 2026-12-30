@@ -111,6 +111,8 @@ Assets are registered for the build only when `readAsset` is called from `finali
 
 ## How macros run
 
+A macro package is loaded only when the program can use it: when its module graph holds a module of a package that one of the package's triggers, import triggers or decorators is declared in. A program with no such module has no site for the macro and nothing for `finalize`, so the build neither compiles nor loads it, and none of its cache keys depends on it. The same holds package by package: the macro program of a build links only the packages that can be used. Errors in the manifests (`lith.macro`, `lith.macros`) are reported by every build; an error in a macro's code is reported by the builds that load it. Under `lith watch`, the edit that brings in the first such module loads the macro.
+
 A macro never runs inside the compiler's own isolate. The project's macro packages are compiled with a generated main module, `macro_worker_main.ts`, into one closed-world program, run in a pool of Workers. The compiled program is cached. It is linked in memory, where it may take 2 GiB at most.
 
 The Workers receive `init`, `expand` and `finalize` messages through `postMessage`. The pool is at most as large as the job count. The macro program links only the HIR containers, the program index, the TIR verifier and `t2-macro`. A dependency on later passes would pull the compiler into every macro build.
