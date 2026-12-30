@@ -4,19 +4,19 @@ This document covers images, audio and video playback, recording and the camera:
 
 ## Support
 
-| Feature | Android | Linux | Web | macOS, iOS, Windows |
-| --- | --- | --- | --- | --- |
-| Audio playback | yes | yes | yes | no |
-| Audio recording | yes | no | yes | no |
-| PCM capture (`openPcmStream`) | no | no | no | no |
-| Video playback | yes | yes | yes | no |
-| Picture in picture | no | none | yes | no |
-| Camera capture | yes | permission query only | yes | no |
-| Camera preview | yes | no | yes | no |
-| Barcode scan | QR only | no | browser `BarcodeDetector` | no |
-| Image probe and resize | yes | yes | yes | yes |
+| Feature | Android | Linux | Web | macOS | iOS, Windows |
+| --- | --- | --- | --- | --- | --- |
+| Audio playback | yes | yes | yes | no | planned |
+| Audio recording | yes | no | yes | no | planned |
+| PCM capture (`openPcmStream`) | no | no | no | no | planned |
+| Video playback | yes | yes | yes | no | planned |
+| Picture in picture | no | none | yes | no | planned |
+| Camera capture | yes | permission query only | yes | no | planned |
+| Camera preview | yes | no | yes | no | planned |
+| Barcode scan | QR only | no | browser `BarcodeDetector` | no | planned |
+| Image probe and resize | yes | yes | yes | yes | yes |
 
-The rows are `@lapisui/audio`, `@lapisui/video`, `@lapisui/camera` and `@typelith/image`. "no" rejects with `NOT_IMPLEMENTED`, "none" with `UNSUPPORTED_OS`; [platforms](overview.md) defines both.
+The rows are `@lapisui/audio`, `@lapisui/video`, `@lapisui/camera` and `@typelith/image`. "no" and "planned" reject with `NOT_IMPLEMENTED`, "none" with `UNSUPPORTED_OS`; [platforms](overview.md) defines both.
 
 ## Images: `@typelith/image`
 

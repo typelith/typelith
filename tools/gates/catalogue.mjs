@@ -50,6 +50,7 @@ export const SUITES = [
   check("no-core-json", "the compiler core hands no data through JSON"),
   check("no-compiler-ffi-imports", "the compiler and std do not import lith:ffi"),
   check("boundaries", "packages import only what they may"),
+  check("capability-platforms", "the table of the platforms is true, and only finished capability packages are public"),
   check("dbus-descriptions", "D-Bus descriptions are complete"),
   check("lapis-ratchet", "driver and host do not know Lapis"),
   check("object-isolate", "object code does not read the current isolate"),
