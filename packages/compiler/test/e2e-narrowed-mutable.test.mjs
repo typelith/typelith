@@ -2,11 +2,12 @@
 // changes the property, element or captured local in between. Whatever follows must act on the value, not on that type.
 // One program holds every operand shape × operator × kind of change; Node says what each line must be.
 import assert from "node:assert/strict"
-import {spawnSync} from "node:child_process"
+import {execFile} from "node:child_process"
 import {mkdtempSync, rmSync, writeFileSync} from "node:fs"
-import {tmpdir} from "node:os"
+import {availableParallelism, tmpdir} from "node:os"
 import {join} from "node:path"
-import {it} from "node:test"
+import {describe, it} from "node:test"
+import {promisify} from "node:util"
 import {nativeLith} from "../../../tools/lib/native-lith.mjs"
 
 // Two shapes run all operators on all values, and the rest those that differ in how the operand is read.
@@ -174,25 +175,28 @@ ${lines.join("\n")}
 `
 }
 
-function same(t, source) {
+async function same(t, source) {
   const dir = mkdtempSync(join(tmpdir(), "narrowed-"))
   t.after(() => { rmSync(dir, {recursive: true, force: true}) })
   const main = join(dir, "main.ts")
   writeFileSync(main, source)
-  const run = (command, args) => {
-    const r = spawnSync(command, args, {encoding: "utf8", maxBuffer: 1 << 26})
-    assert.equal(r.status, 0, (r.stderr + r.stdout).slice(0, 4000))
+  const run = async (command, args) => {
+    const r = await promisify(execFile)(command, args, {encoding: "utf8", maxBuffer: 1 << 26})
+      .catch(e => assert.fail((e.stderr + e.stdout).slice(0, 4000)))
     return r.stdout.trimEnd().split("\n")
   }
-  const expected = run(process.execPath, ["--no-warnings", main]), actual = run(nativeLith(), ["run", main])
+  const [expected, actual] = await Promise.all([run(process.execPath, ["--no-warnings", main]), run(nativeLith(), ["run", main])])
   assert.equal(actual.length, expected.length)
   const wrong = expected.flatMap((e, i) => actual[i] === e || e.startsWith("(may throw)") && actual[i].includes(": threw TypeError") ? [] : [`${actual[i]}   (Node: ${e.slice(e.indexOf(": ") + 2)})`])
   assert.equal(wrong.length, 0, `${wrong.length} of ${expected.length} differ:\n${wrong.join("\n")}`)
 }
 
+// Every case is one build of its own program, which keeps about one core busy
+describe("narrowings that a write undoes", {concurrency: availableParallelism()}, () => {
+
 // `??` takes its right side whatever the left one is declared as, for an index can be out of bounds.
 it("the right side of ?? keeps its own type when the left one is never nullish by its type", t => {
-  same(t, `export {}
+  return same(t, `export {}
 const none: number[] = [], flags: boolean[] = [true]
 function pick(i: number, p: boolean): unknown[] { return [none[i] ?? "none", flags[i] ?? "none", p ?? "none", (p && flags[0]) ?? 7, String(none[i] ?? "none") === "none"] }
 console.log(String(pick(0, false)), String(pick(3, true)))
@@ -200,11 +204,11 @@ console.log(String(pick(0, false)), String(pick(3, true)))
 })
 
 for (const shape of shapes) it(`a change behind the checker's back is seen: ${shape.name}`, t => {
-  same(t, program([shape]))
+  return same(t, program([shape]))
 })
 
 it("a name taken out of a narrowed object, a let and an exported const keep what the place held", t => {
-  same(t, `export {}
+  return same(t, `export {}
 class Box { f: string | null = null; on = false; load() { this.f = "set"; this.on = true } }
 function taken(): unknown[] { const b = new Box(); b.f = null; b.on = false; b.load(); const { f, on } = b; return [f ?? "other", on || "other", f, on] }
 function renamed(): unknown[] { const b = new Box(); b.f = null; b.load(); const { f: g } = b; return [g ?? "other", g === null] }
@@ -220,7 +224,7 @@ for (const f of [taken, renamed, reassigned, captured, global, () => member(full
 })
 
 it("where the narrowed type is relied on, a value that is not of it throws a TypeError and is never taken for one", t => {
-  same(t, `export {}
+  return same(t, `export {}
 class Box { f: string | null = null; k: string | number = "s"; n: number | null = null; on = false; clear() { this.f = null; this.k = 7; this.n = null; this.on = true } }
 function line(name: string, f: () => unknown) { let r: string; try { r = String(f()) } catch (e) { r = "threw " + String(e) } console.log("(may throw) " + name + ": " + r) }
 line("non-null assertion", () => { const b = new Box(); b.f = "set"; b.clear(); return b.f! })
@@ -303,7 +307,7 @@ for (const [origin, o] of Object.entries(origins)) it(`an out-of-date read stays
     lines.push(`let ${g}: ${v.type} = ${v.other}`)
     add(`${v.name} module`, v, `${g} = ${o.read}; const r = ${g}; ${probe}`)
   }
-  same(t, `export {}
+  return same(t, `export {}
 class Box<T> { f: T; constructor(f: T) { this.f = f } w(f: T) { this.f = f } }
 function call(fn: () => void) { fn() }
 function wide<T>(x: T): T { return x }
@@ -318,3 +322,5 @@ function line(name: string, f: () => unknown) {
 ${lines.join("\n")}
 `)
 })
+
+}) // describe

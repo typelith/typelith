@@ -4,11 +4,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { after, describe, test } from "node:test";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
-import { buildProgram } from "./support/build-program.mjs";
+import { buildProgramAsync } from "./support/build-program.mjs";
 import { stopGroup } from "./support/process-group.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "lith-constructor-"));
@@ -19,9 +19,10 @@ function node(file) {
   writeFileSync(copy, readFileSync(file, "utf8").replace("/index.js", "/index.ts"));
   return execFileSync(process.execPath, ["--no-warnings", copy], { encoding: "utf8" });
 }
-function build(file, ...args) {
-  const exe = join(dir, "app.out");
-  buildProgram([file, "-o", exe, ...args], { cwd: dir });
+let built = 0;
+async function build(file, ...args) {
+  const exe = join(dir, `app${built++}.out`);
+  await buildProgramAsync([file, "-o", exe, ...args], { cwd: dir });
   return execFileSync(exe, { encoding: "utf8", timeout: 60000 });
 }
 
@@ -44,17 +45,26 @@ for (const s of shapes) console.log(${read});
 `;
 const READ = `s.constructor.name, (s.constructor as typeof Shape).count(), (s.constructor as typeof Shape).label, (s.constructor as typeof Square).side === undefined`;
 
-test("the static members of a class found through `constructor` link, also when its units come from the cache", () => {
-  const file = join(dir, "main.ts");
+// Each case builds files of its own
+describe("x.constructor", { concurrency: availableParallelism() }, () => {
+
+test("the static members of a class found through `constructor` link, also when its units come from the cache", async () => {
+  const file = join(dir, "main.ts"), fresh = join(dir, "fresh.ts");
   const cache = join(dir, "cache");
-  for (const mode of ["--dev", "--release"]) {
-    writeFileSync(file, main("s instanceof Square"));
-    assert.equal(build(file, mode, "--cache-dir", cache), "false\ntrue\n");
-    writeFileSync(file, main(READ));
-    assert.equal(node(file), "Shape 2 shape 2 true\nSquare 2 shape 2 false\n");
-    assert.equal(build(file, mode, "--cache-dir", cache), node(file), `${mode} after a build without the read`);
-    assert.equal(build(file, mode, "--no-cache"), node(file), `${mode} from nothing`);
-  }
+  writeFileSync(fresh, main(READ));
+  const expected = node(fresh);
+  assert.equal(expected, "Shape 2 shape 2 true\nSquare 2 shape 2 false\n");
+  // The builds from nothing share nothing with those through the cache, so they run beside them
+  const fromNothing = Promise.all(["--dev", "--release"].map(async mode => assert.equal(await build(fresh, mode, "--no-cache"), expected, `${mode} from nothing`)));
+  const throughCache = (async () => {
+    for (const mode of ["--dev", "--release"]) {
+      writeFileSync(file, main("s instanceof Square"));
+      assert.equal(await build(file, mode, "--cache-dir", cache), "false\ntrue\n");
+      writeFileSync(file, main(READ));
+      assert.equal(await build(file, mode, "--cache-dir", cache), expected, `${mode} after a build without the read`);
+    }
+  })();
+  await Promise.all([fromNothing, throughCache]);
 });
 
 const KEYS = `class Box { v = 1; }
@@ -87,12 +97,12 @@ const COMPUTED = `for (const x of xs) {
 }
 `;
 
-test("a key that names `constructor` reads the class or throws, never undefined", () => {
+test("a key that names `constructor` reads the class or throws, never undefined", async () => {
   const file = join(dir, "keys.ts");
   writeFileSync(file, KEYS);
   const expected = node(file) + "TypeError\n".repeat(4);
   writeFileSync(file, KEYS + COMPUTED);
-  for (const mode of ["--dev", "--release"]) assert.equal(build(file, mode), expected, mode);
+  await Promise.all(["--dev", "--release"].map(async mode => assert.equal(await build(file, mode), expected, mode)));
 });
 
 // Keys from outside the program: a dictionary answers for `constructor` as for any other word, before and after it is written.
@@ -111,13 +121,17 @@ const lookup = (o: Record<string, unknown>): string => { try { return typeof o[w
 console.log(lookup({ a: 1 }), lookup(JSON.parse("{}") as Record<string, unknown>), lookup([1] as unknown as Record<string, unknown>));
 `;
 
-test("a dictionary answers for a key from outside the program", () => {
+test("a dictionary answers for a key from outside the program", async () => {
   const file = join(dir, "words.ts");
   writeFileSync(file, WORDS);
   const counts = 'undefined {"a":2,"constructor":3}\n';
   const expected = counts + counts + counts + '4 {"constructor":7,"a":2}\n' + counts + "undefined undefined undefined\n";
-  for (const mode of ["--dev", "--release"]) assert.equal(build(file, mode), expected, mode);
+  await Promise.all(["--dev", "--release"].map(async mode => assert.equal(await build(file, mode), expected, mode)));
 });
+
+}); // describe
+
+// Not beside the builds: its waits are for one watch on a machine that does nothing else of this file
 
 test("a running program restarts for its first read of `constructor`, and for a class added after it", { timeout: 300000 }, async () => {
   const file = join(dir, "hot.ts");

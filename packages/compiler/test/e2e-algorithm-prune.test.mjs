@@ -6,12 +6,12 @@
 // Name-selected entries: a literal name (`hash("sha256", …)`, `createHash("sha256")`, `crypto.subtle.digest("SHA-256", …)`)
 // dispatches to the sigHash sub-entry, which reaches one algorithm leaf; a dynamic name keeps the merged entry and links all four.
 // Both programs of a name pair print what Node prints for the same calls.
-import { after, test } from "node:test";
+import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { promisify } from "node:util";
@@ -86,9 +86,12 @@ function buildAll(pair, mode) {
   return { output, symbols: allSymbols.get(exe) };
 }
 
+describe("algorithm pruning", { concurrency: availableParallelism() }, () => {
+// One program of each mode first: the others find std in the cache and do not all compile it at once
+before(() => Promise.allSettled(["dev", "release"].map((mode) => buildOnce("hash-one", mode))));
 for (const { pair, families, node, present, extraAbsent } of pairs) {
   for (const mode of ["dev", "release"]) {
-    test(`prune ${pair} (${mode})`, { concurrency: 4 }, async (t) => {
+    test(`prune ${pair} (${mode})`, async (t) => {
       const one = await buildOnce(pair + "-one", mode);
       const all = buildAll(pair, mode);
       assert.ok(one.output.length > 0 && all.output.length > 0);
@@ -131,7 +134,7 @@ test("release links regex and legacy decoding only for reachable operations", as
 });
 
 // The gzip round trip must drop even the other flate constructors.
-test("prune CompressionStream gzip (release)", { concurrency: 4 }, async (t) => {
+test("prune CompressionStream gzip (release)", async (t) => {
   const one = await buildOnce("stream-one", "release");
   const all = buildAll("stream", "release");
   assert.equal(one.output, "abc\n");
@@ -144,4 +147,5 @@ test("prune CompressionStream gzip (release)", { concurrency: 4 }, async (t) => 
     assert.ok(retained > 0, `missing ${pattern} in stream-all`);
     assert.deepEqual(hits, []);
   }
+});
 });
