@@ -34,6 +34,7 @@ pub unsafe fn invoke<R: ValueCodec>(
     })
 }
 /// Expansion is intentionally defined in the unsafe kernel, not in user code.
+#[doc(hidden)]
 #[macro_export]
 macro_rules! native_entry {
     ($name:ident, $symbol:literal, $argc:expr, $result:ty, $body:expr) => {
@@ -60,6 +61,7 @@ macro_rules! native_entry {
 /// native field read); a fast method neither re-enters TS nor allocates managed objects, so the object can neither be
 /// collected nor reached by another borrow during the call. An `Err` or a panic leaves the isolate's pending exception
 /// set and the flag at 1 ([`fast_failed`]); the result is then the type's default and is not read.
+#[doc(hidden)]
 #[macro_export]
 macro_rules! native_fast_entry {
     // the static arm first: a `ty` fragment cannot back out of a parenthesised argument list
@@ -133,6 +135,7 @@ pub unsafe fn fast_failed<T: Default>(failed: *mut u8, outcome: std::thread::Res
     }
     T::default()
 }
+#[doc(hidden)]
 #[macro_export]
 macro_rules! native_manifest {
     ($elf:literal, $macho:literal, $coff:literal $(, $arg:ident = $value:expr)* $(,)?) => {

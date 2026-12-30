@@ -38,7 +38,7 @@ unsafe fn words(base: *mut u8, size: usize, offset: usize, n: usize, mut visit: 
 /// Copy `[offset, offset + out.len())` of the block into `out`.
 ///
 /// # Safety
-/// As [`words`]: `base` 4-byte aligned, the window inside the live block of `size` bytes.
+/// As `words`: `base` 4-byte aligned, the window inside the live block of `size` bytes.
 pub unsafe fn read(base: *const u8, size: usize, offset: usize, out: &mut [u8]) {
     let base = base.cast_mut();
     let tail = words(base, size, offset, out.len(), |word, i, start, n| {

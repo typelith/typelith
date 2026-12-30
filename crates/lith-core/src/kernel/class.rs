@@ -212,6 +212,7 @@ impl<T: Class> Managed<'_, T> {
         Ok(result)
     }
 }
+#[doc(hidden)]
 #[macro_export]
 macro_rules! native_class {
     ($ty:ty, $name:literal, [$($field:ident),* $(,)?]) => {

@@ -70,6 +70,7 @@ pub(super) fn project<'h, R: Record>(
     Ok(scope.wrap(result))
 }
 
+#[doc(hidden)]
 #[macro_export]
 macro_rules! native_record_entry {
     ($name:ident, $symbol:literal, $argc:expr, $result:ty, $body:expr) => {
@@ -97,6 +98,7 @@ impl Projection {
     }
 }
 
+#[doc(hidden)]
 #[macro_export]
 macro_rules! native_record_port_entry {
     ($name:ident, $symbol:literal, $argc:expr, $result:ty, |$cb:ident| $body:expr) => {
