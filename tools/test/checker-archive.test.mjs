@@ -7,6 +7,9 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { createHash } from "node:crypto";
 import { hostTriple } from "../../packages/compiler/src/util/target.ts";
+import { readLiblithManifest } from "../../packages/compiler/src/driver/project/prefix.ts";
+import { ar, elf, enc } from "../../packages/compiler/test/support/archive-builder.mjs";
+import { checkerDeclarations } from "../gen.mjs";
 import { checkerArchive, checkerHash, declaringArchive, NAME } from "../build/checker-archive.mjs";
 
 const LITH = resolve(import.meta.dirname, "../.."), triple = hostTriple(process.platform, process.arch);
@@ -133,4 +136,19 @@ test("the declarations are read from the archive of stage 1 only while it has th
   assert.equal(declaringArchive(root), join(root, kept, NAME));
   put("crates/lith-checker/src/lib.rs", "fn other() {}");
   assert.equal(declaringArchive(root), undefined, "other sources of the checker");
+});
+
+test("the declarations are read whatever the ABI of the runtime in the archive is, and no compiler takes such an archive", async () => {
+  const names = ["lith:native:checker", "lith:native:compiler"], num = { kind: "number", repr: "u32" };
+  // As the crate has them: under a name of its own, and a row that says which module that is
+  const module = (m, name) => [{ k: "module", m, owner: "@typelith/x", source: "lith:native:x-" + name },
+    { k: "fn", m: "lith:native:x-" + name, rt: 1, abi: "status-out", sym: "lithapp_" + name, name, params: [], result: num }];
+  const archiveOf = (...rows) => ar(rows.map((row, i) => ({ name: i + ".o", data: elf([{ name: ".lith_manifest", data: enc(JSON.stringify(row) + "\n") }]) })));
+  const runtime = { k: "runtime", triple, layout: { layoutHash: "0123456789abcdef", layoutSymbol: "lith_layout_v0123456789abcdef" }, abi: {} };
+  const older = archiveOf(runtime, ...names.flatMap((m, i) => module(m, "f" + i)));
+  assert.throws(() => readLiblithManifest(older, "older.a"), /ABI layout 0123456789abcdef, this compiler needs/);
+  const files = [...await checkerDeclarations(older, "older.a")];
+  assert.deepEqual(files.map(([path]) => existsSync(path)), [true, true]);
+  names.forEach((m, i) => assert.match(files[i][1], new RegExp(`declare module "${m}" \\{\n  export function f${i}\\(\\): number;`)));
+  await assert.rejects(checkerDeclarations(archiveOf(runtime, ...module(names[0], "f")), "half.a"), /half\.a has no module lith:native:compiler/);
 });
