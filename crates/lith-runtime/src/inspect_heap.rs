@@ -307,7 +307,6 @@ pub(crate) unsafe fn properties(
 ) -> Option<Vec<(String, Value)>> {
     let p = object(heap, key)?.0 as *mut ObjectHeader;
     let mut result = Vec::new();
-    let mut record = VAL_NULL;
     if let Some(len) = array_length(heap, key) {
         for i in from..len.min(from.saturating_add(count)) {
             if let Some(v) = array::get_boxed(p, i as u32).filter(|&v| v != VAL_HOLE) {
@@ -318,50 +317,22 @@ pub(crate) unsafe fn properties(
             return Some(result);
         }
         result.push(("length".into(), Value::number(len as f64)));
-        record = (*p.cast::<ArrayObject<Value>>()).ext;
-    } else if (*p).type_id() == TYPE_RECORD {
-        record = Value(p as u64);
     } else if matches!((*p).type_id(), TYPE_MAP | TYPE_SET) {
         entries(Value(p as u64), &mut result);
     } else if let Some(ty) = metadata(heap, p) {
-        let table = collection(heap, Value(p as u64));
-        for m in ext::rows(ty) {
-            if m.name.0.is_null() || !ext::own(m) {
-                continue;
-            }
-            let value = if ext::is_slot(ty, m) {
-                ext::read(ty, p, m.slot)
-            } else if m.flags & MEMBER_GLOBAL != 0
-                && !heap.globals.is_null()
-                && m.slot < heap.globals_len
-            {
-                (*heap.globals.add(m.slot as usize)).value
-            } else {
-                continue;
-            };
-            if value != VAL_HOLE {
-                result.push((text(m.name.0), value));
-            }
-        }
-        if let Some(table) = table {
+        if let Some(table) = collection(heap, Value(p as u64)) {
             entries(table, &mut result);
         }
         binary(heap, ty, Value(p as u64), &mut result);
-        if ty.kind == ObjectKind::Object && ty.slot_count > OBJECT_EXT_SLOT {
-            record = ext::read(ty, p, OBJECT_EXT_SLOT);
-        } else if ty.kind == ObjectKind::Closure && ty.slot_count >= CLOSURE_PREFIX_SLOTS {
-            record = (*p.cast::<ClosureObject<[Slot; 0]>>()).ext;
-        }
     }
-    if owned(heap, record) && (*(record.0 as *mut ObjectHeader)).type_id() == TYPE_RECORD {
-        let table = &*(record.0 as *mut TableObject);
-        for i in 0..table.length as usize {
-            let e = *table.entries.add(i);
-            if let Some(name) = string(e.key) {
-                result.push((name, e.value));
-            }
-        }
-    }
+    let v = Value(p as u64);
+    let data = |ty: &TypeInfo, p, m: &MemberInfo| {
+        !m.name.0.is_null() && ext::own(m) && (m.flags & MEMBER_GLOBAL != 0 || ext::is_slot(ty, m) && ext::read(ty, p, m.slot) != VAL_HOLE)
+    };
+    ext::each_key(heap, v, data, |key| {
+        let value = ext::own_get(std::ptr::null_mut(), heap, v, ObjectPtr::from_header(key.0 as *mut ObjectHeader));
+        result.extend(string(key).map(|name| (name, value)));
+    });
     Some(result)
 }
 

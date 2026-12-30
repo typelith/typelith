@@ -1,0 +1,68 @@
+add: ok <- promise, map, set, weakmap, regexp, date, error, typed array, array buffer, url, headers, abort controller, event target, arrow, function, class, instance, subclass of map
+add symbol: ok <- promise, map, set, weakmap, regexp, date, error, typed array, array buffer, url, headers, abort controller, event target, arrow, function, class, instance, subclass of map
+read: 1,2,3,4,5 <- promise, map, set, weakmap, regexp, date, error, array buffer, url, headers, abort controller, event target, arrow, function, class, instance, subclass of map
+read: 1,2,,,5 <- typed array
+keys: 3,12,zeta,alpha <- promise, map, set, weakmap, regexp, date, error, array buffer, url, headers, abort controller, event target, arrow, function
+keys: 0,1,zeta,alpha <- typed array
+keys: 3,12,b,zeta,alpha <- class
+keys: 3,12,a,zeta,alpha <- instance
+keys: 3,12,own,zeta,alpha <- subclass of map
+values: number,number,number,number <- promise, map, set, weakmap, regexp, date, error, typed array, array buffer, url, headers, abort controller, event target, arrow, function
+values: number,number,number,number,number <- class, instance, subclass of map
+entries: 3,12,zeta,alpha <- promise, map, set, weakmap, regexp, date, error, array buffer, url, headers, abort controller, event target, arrow, function
+entries: 0,1,zeta,alpha <- typed array
+entries: 3,12,b,zeta,alpha <- class
+entries: 3,12,a,zeta,alpha <- instance
+entries: 3,12,own,zeta,alpha <- subclass of map
+names: 3,12,zeta,alpha <- promise, map, set, weakmap, regexp, date, error, array buffer, url, headers, abort controller, event target
+names: 0,1,zeta,alpha <- typed array
+names: 3,12,a,zeta,alpha <- instance
+names: 3,12,own,zeta,alpha <- subclass of map
+hasOwn: true,true,false <- promise, map, set, weakmap, regexp, date, error, array buffer, url, headers, abort controller, event target, arrow, function, class, instance, subclass of map
+hasOwn: true,false,false <- typed array
+in: true,true,false <- promise, map, set, weakmap, regexp, date, error, array buffer, url, headers, abort controller, event target, arrow, function, class, instance, subclass of map
+in: true,false,false <- typed array
+for-in: 3,12,zeta,alpha <- promise, map, set, weakmap, regexp, date, error, array buffer, url, headers, abort controller, event target, arrow, function
+for-in: 0,1,zeta,alpha <- typed array
+for-in: 3,12,b,zeta,alpha <- class
+for-in: 3,12,a,zeta,alpha <- instance
+for-in: 3,12,own,zeta,alpha <- subclass of map
+spread: 3,12,zeta,alpha|5 <- promise, map, set, weakmap, regexp, date, error, array buffer, url, headers, abort controller, event target, arrow, function
+spread: 0,1,zeta,alpha|5 <- typed array
+spread: 3,12,b,zeta,alpha|5 <- class
+spread: 3,12,a,zeta,alpha|5 <- instance
+spread: 3,12,own,zeta,alpha|5 <- subclass of map
+assign: 3,12,zeta,alpha <- promise, map, set, weakmap, regexp, date, error, array buffer, url, headers, abort controller, event target, arrow, function
+assign: 0,1,zeta,alpha <- typed array
+assign: 3,12,b,zeta,alpha <- class
+assign: 3,12,a,zeta,alpha <- instance
+assign: 3,12,own,zeta,alpha <- subclass of map
+json: {"3":4,"12":3,"zeta":1,"alpha":2} <- promise, map, set, weakmap, regexp, error, array buffer, headers, abort controller, event target
+json: "1970-01-01T00:00:00.000Z" <- date
+json: {"0":0,"1":0,"zeta":1,"alpha":2} <- typed array
+json: "http://a/" <- url
+json: {"3":4,"12":3,"a":1,"zeta":1,"alpha":2} <- instance
+json: {"3":4,"12":3,"own":1,"zeta":1,"alpha":2} <- subclass of map
+reflect: 1 <- typed array
+reflect: 2 <- promise, map, set, weakmap, regexp, date, error, array buffer, url, headers, abort controller, event target, arrow, function, class, instance, subclass of map
+delete: true,false,3,12,alpha <- promise, map, set, weakmap, regexp, date, error, array buffer, url, headers, abort controller, event target, arrow, function
+delete: true,false,0,1,alpha <- typed array
+delete: true,false,3,12,b,alpha <- class
+delete: true,false,3,12,a,alpha <- instance
+delete: true,false,3,12,own,alpha <- subclass of map
+add again: 3,12,alpha,zeta <- promise, map, set, weakmap, regexp, date, error, array buffer, url, headers, abort controller, event target, arrow, function
+add again: 0,1,alpha,zeta <- typed array
+add again: 3,12,b,alpha,zeta <- class
+add again: 3,12,a,alpha,zeta <- instance
+add again: 3,12,own,alpha,zeta <- subclass of map
+1,lastIndex,b 1,lastIndex,b 1,length,name,prototype,b
+Sx own own 1 own
+Wx own own 1 own
+Dx own own 1 own
+Ex own own 1 own
+Tx 0,own 0,own 2 0,own
+Bx own own 1 own
+Vx own own 1 own
+Hx own own 1 own
+Ux own own 1 own
+Ax own own 1 own

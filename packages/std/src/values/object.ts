@@ -1,4 +1,4 @@
-import { arr, const as abi, is, meta, str } from "lith:internal:core";
+import { arr, const as abi, is, str } from "lith:internal:core";
 // Object reflection on top of the runtime's own-property entries (object/ext.rs; TypeInfo.members is the single
 // source): Object.keys / values / entries, and the shared "own enumerable properties" view used by console.log and
 // JSON.stringify.
@@ -9,8 +9,8 @@ import { arr, const as abi, is, meta, str } from "lith:internal:core";
 //     keys added later (the object's ext table, insertion order); canonical array indices first, ascending
 //     (lithrt_object_own_keys). A class's methods and accessors are on the prototype in JS: not own,
 //   - arrays: the index strings "0".."n-1", then named extensions in insertion order,
-//   - Map / Set / WeakMap / WeakSet / Promise / RegExp: none (a RegExp's lastIndex is not enumerable, its other
-//     fields are prototype accessors in JS); an Error's own properties are the ones written (`message` / `cause` are not enumerable),
+//   - Map, Promise and the other classes of the library: the keys a program added, and the fields of its subclass. What such a class
+//     keeps for itself has no member row; an Error's own properties are the ones written (`message` / `cause` are not enumerable),
 //   - primitives and functions: none.
 
 import { Error, ReferenceError, TypeError } from "./errors.js";
@@ -31,12 +31,6 @@ export function __newObject(): Record<string, unknown> {
 }
 
 const NO_KEYS: string[] = [];
-
-function hasNoOwnProps(o: unknown): boolean {
-  const b = meta.stdBrand(o);
-  return b === abi.BRAND_REGEXP || b === abi.BRAND_PROMISE || b === abi.BRAND_WEAK_MAP
-    || b === abi.BRAND_MAP || b === abi.BRAND_SET || b === abi.BRAND_WEAK_SET;
-}
 
 // Array length was created before any named property and is non-enumerable.
 export function __arrayKeys(o: unknown[], includeLength: boolean): string[] {
@@ -70,7 +64,6 @@ export function __objKeys(o: unknown): string[] {
   if (__isPrimitive(o)) return NO_KEYS;
   if (is.array(o)) return __arrayKeys(o as unknown[], false);
   if (__isTypedArray(o)) return typedArrayKeys(o, objectOwnKeys(o) as string[]);
-  if (hasNoOwnProps(o)) return NO_KEYS;
   return objectOwnKeys(o) as string[];
 }
 
@@ -145,9 +138,9 @@ export function ObjectCtor$keys(o: unknown): string[] {
 }
 
 // An object with member rows: [k0, v0, k1, v1, …] from one runtime call (lithrt_object_own_entries: no lookup
-// per key); undefined where __objKeys answers itself (primitives, arrays, objects that show no properties).
+// per key); undefined where __objKeys answers itself (primitives, arrays).
 export function __ownEntriesFlat(o: unknown): unknown[] | undefined {
-  if (__isPrimitive(o) || is.array(o) || __isTypedArray(o) || hasNoOwnProps(o)) return undefined;
+  if (__isPrimitive(o) || is.array(o) || __isTypedArray(o)) return undefined;
   return objectOwnEntries(o);
 }
 
@@ -257,7 +250,7 @@ export function __objSet(o: unknown, key: string, value: unknown): void {
 // writing it. An earlier getter or target setter can change the next property.
 export function __copyKeys(source: unknown): string[] {
   if (is.string(source)) return stringKeys(source as string);
-  if (__isPrimitive(source) || is.array(source) || hasNoOwnProps(source)) return __objKeys(source);
+  if (__isPrimitive(source) || is.array(source)) return __objKeys(source);
   const keys = objectCopyKeys(source) as string[];
   return __isTypedArray(source) ? typedArrayKeys(source, keys) : keys;
 }

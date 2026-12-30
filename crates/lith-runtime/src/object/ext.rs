@@ -209,7 +209,7 @@ pub unsafe fn set_bound(heap: &mut Heap, object: Value, key: ObjectPtr<StringHea
     if !fits || !can_write_ext(heap, p, ty) {
         return false;
     }
-    ext_put(heap, p, ty, key, value, ty.member_count)
+    ext_put(heap, p, ty, key, value, after_rows(ty))
 }
 /// The per-instance value `set_bound` stored under `text` (`length` or `name`), None for every other closure.
 unsafe fn bound(heap: &Heap, object: Value, text: &[u8]) -> Option<Value> {
@@ -447,6 +447,10 @@ pub(crate) unsafe fn note_adopted(heap: &mut Heap, p: *mut ObjectHeader) {
     for i in (0..(*t).length).filter(|&i| table::live(t, i)) {
         note_shadow(heap, ty, ObjectPtr::from_header((*(*t).entries.add(i as usize)).key.as_ptr()));
     }
+}
+/// Where a key that a program adds goes: behind every property the object was born with (a class value's are its statics).
+unsafe fn after_rows(ty: &TypeInfo) -> u32 {
+    rows(ty).len() as u32
 }
 unsafe fn ext_put(heap: &mut Heap, p: *mut ObjectHeader, ty: &TypeInfo, key: ObjectPtr<StringHeader>, v: Value, preceding: u32) -> bool {
     if key.0.is_null() || v == VAL_HOLE {
@@ -726,7 +730,7 @@ pub unsafe fn set_property(
         }
         if ty.kind == ObjectKind::Closure && m.flags & (MEMBER_GLOBAL | MEMBER_METHOD) != 0 {
             return Ok(has_writable_property(heap, object, key)
-                && define_data(heap, object, key, v, ty.member_count));
+                && define_data(heap, object, key, v, after_rows(ty)));
         }
         if !is_slot(ty, m) || !can_write_ext(heap, p, ty) {
             return Ok(false);
@@ -740,7 +744,7 @@ pub unsafe fn set_property(
     if closure_name_key(ty, key) || !can_write_ext(heap, p, ty) {
         return Ok(false);
     }
-    Ok(ext_put(heap, p, ty, key, v, ty.member_count))
+    Ok(ext_put(heap, p, ty, key, v, after_rows(ty)))
 }
 /// `o[key] = v` for a dynamic data key (without an isolate for setter dispatch).
 pub unsafe fn own_set(heap: &mut Heap, object: Value, key: ObjectPtr<StringHeader>, v: Value) -> bool {
@@ -846,60 +850,53 @@ pub unsafe fn own_keys(heap: &mut Heap, object: Value, birth: Birth) -> *mut Arr
     enumerable_keys(heap, object, birth, false)
 }
 
-/// Merge TypeInfo rows with the ext insertion positions before applying
-/// OrdinaryOwnPropertyKeys. Numeric indices do not consume an insertion position.
-unsafe fn enumerable_keys(heap: &mut Heap, object: Value, birth: Birth, symbols: bool) -> *mut ArrayObject<Value> {
-    let typed = typed_of(heap, object);
-    let ext = typed.map_or(ptr::null_mut(), |(p, ty)| ext_table(heap, p, ty));
-    let statics = typed.into_iter().flat_map(|(p, ty)| {
-        rows(ty).iter().filter(move |m| listed(ty, p, m)).map(|m| m.name.value())
-    });
+/// Calls `each` with every own key: the rows that `row` takes and the keys of the extension, merged by insertion position. Index
+/// keys do not count as a position; whoever wants the order of JavaScript moves them to the front ([`enumerable_keys`]).
+pub(crate) unsafe fn each_key(heap: &Heap, object: Value, row: impl Fn(&TypeInfo, *mut ObjectHeader, &MemberInfo) -> bool, mut each: impl FnMut(Value)) {
+    let Some((p, ty)) = typed_of(heap, object) else { return };
+    let ext = ext_table(heap, p, ty);
     let length = if ext.is_null() { 0 } else { (*ext).length };
-    let closure = typed.is_some_and(|(_, ty)| ty.kind == ObjectKind::Closure);
-    // A function's `length` and `name` come before its other string keys: it is born with them.
-    let born = move |key: Value| {
-        let text = |t: &[u8]| is_text(ObjectPtr::from_header(key.as_ptr::<ObjectHeader>()), t);
-        if !closure { None } else if text(b"length") { Some(u64::MAX - 3) } else if text(b"name") { Some(u64::MAX - 2) } else { None }
-    };
-    // In the extension those two are `bind`'s own (`set_bound`), not listed; a class's static fields of those names are rows.
-    let dynamic = (0..length).filter(|&i| table::live(ext, i)).map(|i| {
-        let at = *(*ext).positions.add(i as usize) >> 32;
-        (at, (*(*ext).entries.add(i as usize)).key)
-    }).filter(move |&(_, key)| born(key).is_none());
-    let method = |key: Value| {
-        let key = ObjectPtr::from_header(key.as_ptr::<ObjectHeader>());
-        typed.is_some_and(|(_, ty)| find(ty, key).is_some_and(|m| own(m) && m.flags & MEMBER_METHOD != 0))
-    };
-    let visible = |key| (symbols || !symbol_key(key)) && !(closure && method(key));
-    let n = statics.clone().filter(|&k| visible(k)).count() + dynamic.clone().filter(|&(_, k)| visible(k)).count();
+    // In the extension a function's `length` and `name` are `bind`'s own (`set_bound`), not listed; a class's static fields of those names are rows.
+    let mut dynamic = (0..length).filter(|&i| table::live(ext, i)).map(|i| {
+        (*(*ext).positions.add(i as usize) >> 32, (*(*ext).entries.add(i as usize)).key)
+    }).filter(|&(_, key)| born(ty, key).is_none()).peekable();
+    let mut before = 0;
+    for key in rows(ty).iter().filter(|m| row(ty, p, m)).map(|m| m.name.value()) {
+        while let Some((_, added)) = dynamic.next_if(|&(at, _)| at <= before) {
+            each(added);
+        }
+        each(key);
+        if dynamic.peek().is_some() && rank(key) == u64::MAX {
+            before += 1;
+        }
+    }
+    dynamic.for_each(|(_, key)| each(key));
+}
+/// The place of a function's `length` and `name` before its other string keys: it is born with them.
+unsafe fn born(ty: &TypeInfo, key: Value) -> Option<u64> {
+    let key = ObjectPtr::from_header(key.as_ptr::<ObjectHeader>());
+    if closure_length_key(ty, key) { Some(u64::MAX - 3) } else if closure_name_key(ty, key) { Some(u64::MAX - 2) } else { None }
+}
+unsafe fn enumerable_keys(heap: &mut Heap, object: Value, birth: Birth, symbols: bool) -> *mut ArrayObject<Value> {
+    let closure = typed_of(heap, object).map(|(_, ty)| ty).filter(|ty| ty.kind == ObjectKind::Closure);
+    let method = |key: Value| closure.is_some_and(|ty| {
+        find(ty, ObjectPtr::from_header(key.as_ptr::<ObjectHeader>())).is_some_and(|m| own(m) && m.flags & MEMBER_METHOD != 0)
+    });
+    let visible = |key| (symbols || !symbol_key(key)) && !method(key);
+    let mut n = 0;
+    each_key(heap, object, |ty, p, m| listed(ty, p, m), |key| n += usize::from(visible(key)));
     let out = count::allocate_array(heap, TYPE_VALUE_ARRAY, n as u32, birth).cast::<ArrayObject<Value>>();
     if out.is_null() || n == 0 {
         return out;
     }
     let mut written = 0;
-    let mut push = |key| {
-        if visible(key) {
-            count::retain(key);
-            (*out).data.add(written).write(key);
-            written += 1;
-        }
-    };
-    let mut dynamic = dynamic.peekable();
-    let mut before = 0;
-    for key in statics {
-        while dynamic.peek().is_some_and(|&(at, _)| at <= before) {
-            push(dynamic.next().unwrap().1);
-        }
-        push(key);
-        if dynamic.peek().is_some() && rank(key) == u64::MAX {
-            before += 1;
-        }
-    }
-    for (_, key) in dynamic {
-        push(key);
-    }
+    each_key(heap, object, |ty, p, m| listed(ty, p, m), |key| if visible(key) {
+        count::retain(key);
+        (*out).data.add(written).write(key);
+        written += 1;
+    });
     let slice = core::slice::from_raw_parts_mut((*out).data, n);
-    let order = |key| if symbol_key(key) { u64::MAX } else { born(key).unwrap_or_else(|| rank(key).min(u64::MAX - 1)) };
+    let order = |key| if symbol_key(key) { u64::MAX } else { closure.and_then(|ty| born(ty, key)).unwrap_or_else(|| rank(key).min(u64::MAX - 1)) };
     if !slice.is_sorted_by_key(|&k| order(k)) {
         slice.sort_by_cached_key(|&k| order(k));
     }
