@@ -2,6 +2,7 @@
 # Maintained by tools/corpus-run.mjs. Grows only: --update only adds;
 # removal needs --remove <name> --reason "…", recorded in the history below. Do not edit by hand.
 # History:
+#   2026-12-30 removed own/dev-error-no-stack: errors have a stack now; own/error-stack-differences has what still differs
 
 awfy/bounce
 awfy/cd
@@ -324,7 +325,6 @@ own/dev-definite-unassigned
 own/dev-dynamic-import
 own/dev-dynamic-import-mod
 own/dev-error-message
-own/dev-error-no-stack
 own/dev-error-write-nonenumerable
 own/dev-event-target-spec
 own/dev-field-delete-release
@@ -430,6 +430,8 @@ own/enum-member-shape-fold
 own/enum-receiver-methods
 own/equality-same-kind
 own/error-message-ownness
+own/error-stack
+own/error-stack-differences
 own/error-subclass-ownness
 own/escape-summary
 own/esm-eval-order

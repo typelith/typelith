@@ -1259,7 +1259,7 @@ function raiseFn(unit: UnitBuilder, view: ProgramView): string {
 
 /** Format the exception once and write the complete line to stderr. */
 function reportFn(unit: UnitBuilder, view: ProgramView): string {
-  const toStr = view.langItem("toString");
+  const toStr = view.langItem("uncaughtText");
   const fallback = unit.strConst("undefined");
   const lines = ["entry:",
     `  %heap = ${unit.codec.heapAddress}`];

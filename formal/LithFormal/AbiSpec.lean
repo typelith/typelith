@@ -98,6 +98,7 @@ def TYPE_FLAG_INHERITED_SLOTS : BitVec 32 := 0x2
 def TYPE_STD_BRAND_SHIFT : BitVec 32 := 0x2
 def TYPE_STD_BRAND_MASK : BitVec 32 := 0x3c
 def FUNCTION_OWN_PROTOTYPE : BitVec 32 := 0x8
+def FUNCTION_CLASS : BitVec 32 := 0x10
 def TYPE_NATIVE_FUNCTION : BitVec 32 := 0xfffffe
 def NATIVE_SEND : BitVec 32 := 0x1
 def BIGINT_HEAP_TAG : BitVec 64 := 0x1
@@ -159,7 +160,7 @@ def stdBrands : List StdBrand := [
   ⟨"DATE", ["Date"]⟩, ⟨"REGEXP", ["RegExp"]⟩, ⟨"PROMISE", ["Promise"]⟩, ⟨"WEAK_MAP", ["WeakMap"]⟩,
   ⟨"WEAK_REF", ["WeakRef"]⟩, ⟨"FINALIZATION_REGISTRY", ["FinalizationRegistry"]⟩, ⟨"ARRAY_BUFFER", ["ArrayBuffer"]⟩,
   ⟨"MAP", ["Map"]⟩, ⟨"SET", ["Set"]⟩, ⟨"WEAK_SET", ["WeakSet"]⟩, ⟨"SHARED_ARRAY_BUFFER", ["SharedArrayBuffer"]⟩,
-  ⟨"DATA_VIEW", ["DataView"]⟩, ⟨"STD_STATE", ["BufferState", "TypedArrayState", "ViewState"]⟩]
+  ⟨"DATA_VIEW", ["DataView"]⟩, ⟨"STD_STATE", ["BufferState", "TypedArrayState", "ViewState"]⟩, ⟨"ERROR", ["Error"]⟩]
 
 structure Constant where
   name : String
@@ -257,6 +258,7 @@ def constants : List Constant := [
   ⟨"TYPE_STD_BRAND_SHIFT", "u32", TYPE_STD_BRAND_SHIFT.toNat, false⟩,
   ⟨"TYPE_STD_BRAND_MASK", "u32", TYPE_STD_BRAND_MASK.toNat, false⟩,
   ⟨"FUNCTION_OWN_PROTOTYPE", "u32", FUNCTION_OWN_PROTOTYPE.toNat, false⟩,
+  ⟨"FUNCTION_CLASS", "u32", FUNCTION_CLASS.toNat, false⟩,
   ⟨"TYPE_NATIVE_FUNCTION", "TypeId", TYPE_NATIVE_FUNCTION.toNat, false⟩,
   ⟨"NATIVE_SEND", "u32", NATIVE_SEND.toNat, false⟩,
   ⟨"BIGINT_HEAP_TAG", "u64", BIGINT_HEAP_TAG.toNat, true⟩,
@@ -519,7 +521,7 @@ def FunctionInfo : Layout := {
 }
 
 def TypeInfo : Layout := {
-  documentation := "/// name: The class name (a TYPE_FLAG_ANONYMOUS row — an object literal's class, a shape — has no JS class name).\n/// native_name: ObjectKind::Native: the lith-macros qualified type name lithrt_native_type finds the row by; null otherwise.\n"
+  documentation := "/// name: The class name (a TYPE_FLAG_ANONYMOUS row — an object literal's class, a shape — has no JS class name). A closure row has\n/// the name of the function's constructor (`Function`, `AsyncFunction` …), a FUNCTION_CLASS row that of the class it extends or null.\n/// native_name: ObjectKind::Native: the lith-macros qualified type name lithrt_native_type finds the row by; null otherwise.\n"
   name := "TypeInfo", declaration := "TypeInfo", rustInstance := "TypeInfo"
   fields := [
     ⟨"kind", "ObjectKind", "i32", 4, 4⟩,

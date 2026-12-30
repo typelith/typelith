@@ -18,7 +18,7 @@
 //! without panicking and falls back gracefully to function symbol names (`DW_TAG_subprogram` if uncompressed, else ELF
 //! `.symtab` `STT_FUNC`).
 //!
-//! The executable is read only when an error is printed or reported, never at throw or catch time.
+//! The executable is read when somebody asks for the text, never when an error is made, thrown or caught.
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::string::String;
@@ -37,7 +37,12 @@ pub struct Frame {
     pub file: String,
     pub line: u32,
     pub column: u32,
+    /// A constructor of an error and the like: `stack` begins below it.
+    pub makes_error: bool,
 }
+
+/// How many frames a trace shows, as in Node (`Error.stackTraceLimit`).
+const SHOWN: usize = 10;
 
 struct Loaded {
     sections: [&'static [u8]; 7],
@@ -103,7 +108,7 @@ fn read_frames(pcs: &[usize]) -> Vec<Frame> {
     let exe = std::env::current_exe().unwrap_or_default();
     let bytes = std::fs::read(&exe).unwrap_or_default();
     #[cfg(any(target_os = "linux", target_os = "android"))]
-    let own = Tables::of_image(&bytes, crate::platform::image::main_executable_slide().unwrap_or(0));
+    let own = Tables::of_image(&bytes, crate::platform::image::main_executable_slide().unwrap_or(0), pcs);
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     let dsym;
     #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -112,26 +117,28 @@ fn read_frames(pcs: &[usize]) -> Vec<Frame> {
         // build by now, so only the image in memory says what is running: a file is read only when it has that image's UUID.
         let slide = crate::platform::image::main_executable_slide().unwrap_or(0);
         let running = crate::platform::image::main_executable_commands().unwrap_or_default();
-        match Tables::of_image(&bytes, slide).filter(|_| same_uuid(running, &bytes)) {
+        match Tables::of_image(&bytes, slide, pcs).filter(|_| same_uuid(running, &bytes)) {
             Some(own) => Some(own),
             None => {
                 dsym = dsym_of(&exe).and_then(|p| std::fs::read(p).ok()).filter(|d| same_uuid(running, d)).unwrap_or_default();
-                Tables::of_image(&dsym, slide)
+                Tables::of_image(&dsym, slide, pcs)
             }
         }
     };
     #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "ios")))]
     let own: Option<Tables> = {
-        let _ = &bytes;
+        let _ = (&bytes, pcs);
         None
     };
     let patches: Vec<Tables> = loaded()
         .filter_map(|[line, info, abbrev, str_, line_str, str_offsets, addr]| {
-            // The addresses in them are where the patch was linked to.
-            Tables::of_sections(&dwarf::Sections { line, info, abbrev, str_, line_str, str_offsets, addr }, None, false, 0)
+            // The addresses in them are where the patch was linked to. A patch comes without the lists of ranges, so a call that was
+            // inlined in several pieces has no frame of its own.
+            let sections = dwarf::Sections { line, info, abbrev, str_, line_str, str_offsets, addr, ranges: &[], rnglists: &[] };
+            Tables::of_sections(&sections, None, false, 0, pcs)
         })
         .collect();
-    pcs.iter().filter_map(|&pc| own.iter().chain(&patches).find_map(|t| t.frame(pc))).collect()
+    pcs.iter().flat_map(|&pc| own.iter().chain(&patches).map(|t| t.frames(pc)).find(|f| !f.is_empty()).unwrap_or_default()).collect()
 }
 
 /// `<dir>/<name>.dSYM/Contents/Resources/DWARF/<name>`, dsymutil's default output for `<dir>/<name>`.
@@ -149,28 +156,29 @@ pub fn same_uuid(image: &[u8], file: &[u8]) -> bool {
     macho::uuid(image).is_some_and(|uuid| macho::uuid(file) == Some(uuid))
 }
 
-const DWARF_SECTIONS: [&str; 7] =
-    [".debug_line", ".debug_info", ".debug_abbrev", ".debug_str", ".debug_line_str", ".debug_str_offsets", ".debug_addr"];
+const DWARF_SECTIONS: [&str; 9] = [
+    ".debug_line", ".debug_info", ".debug_abbrev", ".debug_str", ".debug_line_str", ".debug_str_offsets", ".debug_addr", ".debug_ranges", ".debug_rnglists",
+];
 
 /// Same for an image already in memory, an ELF executable or a Mach-O executable / dSYM; `slide` is how far the loader
 /// moved the executable from its link-time addresses (lith-core `platform::image::main_executable_slide`).
 pub fn symbolize_in(image: &[u8], slide: u64, pcs: &[usize]) -> Vec<Frame> {
-    let Some(tables) = Tables::of_image(image, slide) else { return Vec::new() };
-    pcs.iter().filter_map(|&pc| tables.frame(pc)).collect()
+    let Some(tables) = Tables::of_image(image, slide, pcs) else { return Vec::new() };
+    pcs.iter().flat_map(|&pc| tables.frames(pc)).collect()
 }
 
-/// The line table and functions of one stretch of code.
+/// The line table and functions of one stretch of code, and the inlined calls around the addresses that were asked for.
 struct Tables<'a> {
     lines: Option<dwarf::LineTable>,
-    functions: Vec<dwarf::Function>,
+    functions: dwarf::Functions,
     elf: Option<elf::Elf<'a>>,
     compressed: bool,
     slide: u64,
 }
 
 impl<'a> Tables<'a> {
-    fn of_image(image: &'a [u8], slide: u64) -> Option<Self> {
-        let (found, compressed, elf): ([&[u8]; 7], bool, Option<elf::Elf<'a>>) = if let Some(elf) = elf::Elf::parse(image) {
+    fn of_image(image: &'a [u8], slide: u64, pcs: &[usize]) -> Option<Self> {
+        let (found, compressed, elf): ([&[u8]; 9], bool, Option<elf::Elf<'a>>) = if let Some(elf) = elf::Elf::parse(image) {
             let sections = DWARF_SECTIONS.map(|n| elf.section(n));
             let compressed = elf.has_compressed_debug();
             (sections, compressed, Some(elf))
@@ -181,43 +189,65 @@ impl<'a> Tables<'a> {
         } else {
             return None;
         };
-        let [line, info, abbrev, str_, line_str, str_offsets, addr] = found;
-        Self::of_sections(&dwarf::Sections { line, info, abbrev, str_, line_str, str_offsets, addr }, elf, compressed, slide)
+        let [line, info, abbrev, str_, line_str, str_offsets, addr, ranges, rnglists] = found;
+        let sections = dwarf::Sections { line, info, abbrev, str_, line_str, str_offsets, addr, ranges, rnglists };
+        Self::of_sections(&sections, elf, compressed, slide, pcs)
     }
 
-    fn of_sections(sections: &dwarf::Sections, elf: Option<elf::Elf<'a>>, compressed: bool, slide: u64) -> Option<Self> {
+    fn of_sections(sections: &dwarf::Sections, elf: Option<elf::Elf<'a>>, compressed: bool, slide: u64, pcs: &[usize]) -> Option<Self> {
         // No section is no table: the executable of a macOS program has none, and then its dSYM is read.
         let lines = if sections.line.is_empty() { None } else { dwarf::parse_lines(sections) };
         if lines.is_none() && !compressed {
             return None;
         }
-        let functions = dwarf::parse_functions(sections).unwrap_or_default();
+        let functions = dwarf::parse_functions(sections, &pcs.iter().filter_map(|&pc| address(pc, slide)).collect::<Vec<_>>()).unwrap_or_default();
         Some(Self { lines, functions, elf, compressed, slide })
     }
 
-    fn frame(&self, pc: usize) -> Option<Frame> {
-        // a return address points after the call: the call instruction is the byte before it
-        let addr = (pc as u64).checked_sub(1)?.checked_sub(self.slide)?;
-        let symbol = |addr| self.elf.as_ref().and_then(|e| e.symtab_function_at(addr));
-        if let Some(at) = self.lines.as_ref().and_then(|t| t.lookup(addr)) {
-            let function = dwarf::function_at(&self.functions, addr)
-                .or_else(|| self.compressed.then(|| symbol(addr)).flatten())
-                .unwrap_or("<anonymous>");
-            Some(Frame { function: function.into(), file: at.file.into(), line: at.line, column: at.col })
-        } else if self.compressed {
-            let function = dwarf::function_at(&self.functions, addr).or_else(|| symbol(addr))?;
-            Some(Frame { function: function.into(), file: String::new(), line: 0, column: 0 })
-        } else {
-            None
+    /// One address stands for a frame of each function that was inlined there, the innermost first; none when it is not of this code.
+    fn frames(&self, pc: usize) -> Vec<Frame> {
+        let mut frames = Vec::new();
+        let Some(addr) = address(pc, self.slide) else { return frames };
+        let symbol = || self.compressed.then(|| self.elf.as_ref()?.symtab_function_at(addr)).flatten();
+        let own = self.functions.at(addr).or_else(|| Some(dwarf::Name { text: symbol()?.into(), makes_error: false }));
+        let Some(mut at) = self.lines.as_ref().and_then(|t| t.lookup(addr)) else {
+            if let Some(own) = own.filter(|_| self.compressed) {
+                frames.push(Frame { function: own.text, file: String::new(), line: 0, column: 0, makes_error: false });
+            }
+            return frames;
+        };
+        let mut push = |name: dwarf::Name, at: &dwarf::Location| {
+            let function = if name.text.is_empty() { "<anonymous>".into() } else { name.text };
+            frames.push(Frame { function, file: at.file.into(), line: at.line, column: at.col, makes_error: name.makes_error });
+        };
+        // The line belongs to the innermost function, and each of the others has the place of the call.
+        for (name, call) in self.functions.inlined(addr) {
+            push(name, &at);
+            let Some(place) = self.lines.as_ref().and_then(|t| t.call(call)) else { break };
+            at = place;
         }
+        push(own.unwrap_or_default(), &at);
+        frames
     }
+}
+
+/// A return address points after the call: the call instruction is the byte before it.
+fn address(pc: usize, slide: u64) -> Option<u64> {
+    (pc as u64).checked_sub(1)?.checked_sub(slide)
+}
+
+/// The frames of the place where an error was made, which begin below the functions that made it.
+pub fn of_error(pcs: &[usize]) -> String {
+    let frames = symbolize(pcs);
+    let start = frames.iter().take_while(|f| f.makes_error).count();
+    format(&frames[start..])
 }
 
 /// `    at <function> (<file>:<line>:<column>)` lines, the form Node's stack traces use; symbol-only fallback frames
 /// (when debug line tables were compressed) print `    at <function>`.
 pub fn format(frames: &[Frame]) -> String {
     let mut out = String::new();
-    for f in frames {
+    for f in frames.iter().take(SHOWN) {
         if f.file.is_empty() && f.line == 0 && f.column == 0 {
             out.push_str(&std::format!("    at {}\n", f.function));
         } else {

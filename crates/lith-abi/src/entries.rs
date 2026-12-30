@@ -45,9 +45,10 @@ abi_entries! {
     LithrtIsolateRequestExitFn = fn lithrt_isolate_request_exit(reference: *mut IsolateReference, code: i32) -> ();
     [infallible] LithrtIsolateExceptionFn = fn lithrt_isolate_exception(iso: *mut Isolate) -> Value;
     LithrtIsolateSetExceptionFn = fn lithrt_isolate_set_exception(iso: *mut Isolate, value: Value) -> ();
-    LithrtIsolateCatchFn = fn lithrt_isolate_catch(iso: *mut Isolate) -> ();
-    #[managed(exceptionTrace)]
-    LithrtExceptionTraceFn = fn lithrt_exception_trace(iso: *mut Isolate, value: Value) -> ObjectPtr<StringHeader>;
+    #[managed(errorFrames)]
+    [infallible] LithrtErrorFramesFn = fn lithrt_error_frames(iso: *mut Isolate) -> Value;
+    #[managed(errorFramesText)]
+    [infallible] LithrtErrorFramesTextFn = fn lithrt_error_frames_text(iso: *mut Isolate, frames: Value) -> Value;
     LithrtValueIsStringFn = fn lithrt_value_is_string(value: Value) -> bool;
     LithrtValueIsArrayFn = fn lithrt_value_is_array(value: Value) -> bool;
     LithrtValueStrictEqualsFn = fn lithrt_value_strict_equals(heap: *mut Heap, left: Value, right: Value) -> bool;
@@ -393,6 +394,8 @@ abi_entries! {
     LithrtReflectFunctionNameFn = fn lithrt_reflect_function_name(iso: *mut Isolate, closure: ObjectPtr<ClosureObject>) -> ObjectPtr<StringHeader>;
     #[managed(reflectFunctionLength)]
     LithrtReflectFunctionLengthFn = fn lithrt_reflect_function_length(iso: *mut Isolate, closure: ObjectPtr<ClosureObject>) -> u32;
+    #[managed(reflectClassBase)]
+    [infallible] LithrtReflectClassBaseFn = fn lithrt_reflect_class_base(iso: *mut Isolate, value: Value) -> Value;
     #[managed(reflectFunctionSetBound)]
     LithrtReflectFunctionSetBoundFn = fn lithrt_reflect_function_set_bound(iso: *mut Isolate, closure: ObjectPtr<ClosureObject>, key: ObjectPtr<StringHeader>, value: Value) -> bool;
     #[managed(weakIsKey)]

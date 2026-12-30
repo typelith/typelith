@@ -181,6 +181,16 @@ pub unsafe extern "C" fn lithrt_reflect_function_length(iso: *mut Isolate, closu
     };
     ext::bound_length(&state.heap, closure.value()).unwrap_or(f.length)
 }
+/// For a class of the program as a value, the name of the class that it extends, or null; undefined for everything else.
+#[no_mangle]
+pub unsafe extern "C" fn lithrt_reflect_class_base(iso: *mut Isolate, value: Value) -> Value {
+    let Some(state) = iso.cast::<super::Isolate>().as_ref() else { return VAL_UNDEFINED };
+    match type_of(state.heap.program(), value).filter(|t| crate::object::ext::is_class(t)) {
+        Some(class) if class.name.0.is_null() => VAL_NULL,
+        Some(class) => class.name.value(),
+        None => VAL_UNDEFINED,
+    }
+}
 /// `Function.prototype.bind` sets the bound closure's own `length` (`key` is the string `length`, `value` a number) or `name`
 /// (`key` `name`, `value` a string); false when `closure` cannot hold it (object/ext.rs `set_bound`).
 #[no_mangle]
@@ -364,6 +374,7 @@ const _: LithrtReflectClassNameFn = lithrt_reflect_class_name;
 const _: LithrtOpaqueClassNameFn = lithrt_opaque_class_name;
 const _: LithrtReflectFunctionNameFn = lithrt_reflect_function_name;
 const _: LithrtReflectFunctionLengthFn = lithrt_reflect_function_length;
+const _: LithrtReflectClassBaseFn = lithrt_reflect_class_base;
 const _: LithrtReflectFunctionSetBoundFn = lithrt_reflect_function_set_bound;
 
 #[cfg(test)]

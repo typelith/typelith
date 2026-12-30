@@ -155,7 +155,7 @@ test("win32.resolve starts at the directory of the drive, or at its root", () =>
 });
 
 test("native errors retain their class and code", () => {
-  const classes = load("values/errors", { "lith:internal:core": { str: { equals: (a, b) => a === b } }, "lith:reflect": { reflect() {} } });
+  const classes = load("values/errors", { "lith:internal:core": { str: { equals: (a, b) => a === b } }, "lith:internal:runtime": { errorFrames: () => undefined }, "lith:reflect": { reflect() {} } });
   const make = classes.Error.fromNative;
   const range = make("bad", "RangeError", "ERR_OUT_OF_RANGE");
   assert.ok(range instanceof classes.RangeError);

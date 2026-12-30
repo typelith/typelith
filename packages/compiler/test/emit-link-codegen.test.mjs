@@ -41,7 +41,7 @@ it("never functions are cold noinline but retain the returning exception-sentine
     return llText.slice(start, llText.indexOf("\n}", start));
   };
   const fail = definition("fail");
-  assert.match(fail, /\) cold noinline "no-jump-tables"="true" \{/);
+  assert.match(fail, /\) cold noinline "no-jump-tables"="true" "disable-tail-calls"="true" \{/);
   assert.match(fail, /lithrt_isolate_set_exception/);
   assert.match(fail, /exc:\n  ret i64 /);
   assert.doesNotMatch(fail, /\bnoreturn\b/);

@@ -198,14 +198,15 @@ export class DebugInfo {
   }
 
   /** A DISubprogram for a function: the declaration path of its DefKey is the TypeScript name. Returns its metadata id.
-  subprogram(defKey: string, linkage: string, line: number, signature = ID_TYPE): number {
+   *  A function that makes an error for its caller is artificial: `stack` leaves it out (lith-runtime symbolize). */
+  subprogram(defKey: string, linkage: string, line: number, signature = ID_TYPE, makesErrors = false): number {
     const id = this.next++;
     const name = splitDefKey(defKey as DefKey).declPath;
     this.scopes.set(id, this.current);
     const file = this.current.file;
     // Under FullDebug with retained ABI types (-g / --inspect), omit non-demangleable `lithfn_*` linkageName so C11 LLDB/GDB index DW_AT_name directly.
     const linkAttr = this.retained !== "" ? "" : `linkageName: ${llStr(linkage)}, `;
-    this.rows.push(`!${id} = distinct !DISubprogram(name: ${llStr(name)}, ${linkAttr}scope: !${file}, file: !${file}, line: ${line}, type: !${signature}, scopeLine: ${line}, spFlags: DISPFlagDefinition | DISPFlagOptimized, unit: !${ID_CU})`);
+    this.rows.push(`!${id} = distinct !DISubprogram(name: ${llStr(name)}, ${linkAttr}scope: !${file}, file: !${file}, line: ${line}, type: !${signature}, scopeLine: ${line}, ${makesErrors ? "flags: DIFlagArtificial, " : ""}spFlags: DISPFlagDefinition | DISPFlagOptimized, unit: !${ID_CU})`);
     return id;
   }
 

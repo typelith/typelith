@@ -89,7 +89,22 @@ export function inlineSmall(
   };
   refreshLoops();
   let budget = CALLER_BUDGET;
-  let callerSize = liveSize(body);
+  // What makes errors stays a call, but counts as if it was copied: a check with a cold `throw new RangeError()` would be small
+  // enough otherwise, and hot callers would take in the code of the throw.
+  const sizes = new Map<MirInstance, number>(); // detour-ok: per-inlineSmall cache of immutable callee sizes
+  const sizeOf = (inst: MirInstance): number => {
+    let n = sizes.get(inst);
+    if (n !== undefined) return n;
+    sizes.set(inst, 0);
+    const src = inst.func.body;
+    n = liveSize(src, i => {
+      const made = src.op(i) === OP_CALL ? funcs.get(view.canonical(inst.module.def(src.a(i)))) : undefined;
+      return made !== undefined && view.makesErrors(made.defKey) ? sizeOf(made) : 0;
+    });
+    sizes.set(inst, n);
+    return n;
+  };
+  let callerSize = sizeOf(caller);
   let count = 0;
   interface CalleeFacts {
     readonly size: number;
@@ -97,10 +112,11 @@ export function inlineSmall(
     unsafeShape: boolean | undefined;
   }
   const calleeFacts = new Map<MirBody, CalleeFacts>(); // detour-ok: per-inlineSmall cache of immutable callee body metrics
-  const factsOf = (src: MirBody): CalleeFacts => {
+  const factsOf = (callee: MirInstance): CalleeFacts => {
+    const src = callee.func.body;
     let f = calleeFacts.get(src);
     if (f === undefined) {
-      f = { size: liveSize(src), valuelessReturn: undefined, unsafeShape: undefined };
+      f = { size: sizeOf(callee), valuelessReturn: undefined, unsafeShape: undefined };
       calleeFacts.set(src, f);
     }
     return f;
@@ -111,7 +127,7 @@ export function inlineSmall(
     if (!callee || callee.defKey === caller.defKey || chain.includes(callee.defKey)) return;
     const fn = callee.func;
     // Respect M5's cold noinline contract before cloning a throwing body into a loop.
-    if (view.types.getType(fn.retType)?.tag === TY_NEVER) return;
+    if (view.types.getType(fn.retType)?.tag === TY_NEVER || view.makesErrors(callee.defKey)) return;
     // A method's or constructor's receiver is its first parameter (the direct call passes it first, as m3-specialize-access and
     // the release pipeline's constructor lowering write the call)
     const plain = fn.kind === FK_NORMAL ? !fn.hasSelf : fn.kind === FK_METHOD || fn.kind === FK_CTOR;
@@ -123,7 +139,7 @@ export function inlineSmall(
         (summary.calledParamsMask & (1n << BigInt(k))) !== 0n && closureOf(view, body, v) >= 0)) return;
     }
     const src = fn.body;
-    const facts = factsOf(src);
+    const facts = factsOf(callee);
     const size = facts.size;
     // a cold site still takes a plain-size callee when an argument is a fresh array literal (a rest array): the copy lets
     // m3-sroa-array remove the allocation (`a.push(1)`, `Math.max(x, y)`)
@@ -443,12 +459,12 @@ function copiedPlace(body: MirBody, src: MirBody, callee: MirInstance, site: num
   return place;
 }
 
-/** Blocks plus live instructions (removed rows of an optimized body do not count). */
-export function liveSize(body: MirBody): number {
+/** Blocks plus live instructions (removed rows of an optimized body do not count), and what `extra` adds for an instruction. */
+export function liveSize(body: MirBody, extra?: (i: number) => number): number {
   let n = 0;
   for (const b of body.blockOrder()) {
     n++;
-    for (let i = body.firstInst(b); i >= 0; i = body.nextInst(i)) n++;
+    for (let i = body.firstInst(b); i >= 0; i = body.nextInst(i)) n += 1 + (extra?.(i) ?? 0);
   }
   return n;
 }

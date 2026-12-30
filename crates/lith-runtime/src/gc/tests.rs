@@ -264,21 +264,6 @@ fn resolve_interiors_boundaries_range_sorting_and_storage_owners() {
     }
 }
 #[test]
-fn caught_throw_keeps_first_stack_only_until_key_dies() {
-    unsafe {
-        let mut h = heap();
-        let target = value(node(&mut h, Birth::Normal));
-        weak::remember_throw(&mut h, target, &[42, 24]);
-        weak::remember_throw(&mut h, target, &[99]);
-        weak::remember_throw(&mut h, VAL_UNDEFINED, &[77]);
-        assert_eq!(weak::throw_pcs(&h, target).unwrap(), &[42, 24]);
-        assert_eq!(weak::throw_pcs(&h, VAL_UNDEFINED), None);
-        run(&mut h, Strength::Zct, &[]);
-        assert!(h.gc.weak.empty());
-        assert_eq!(h.gc.cyclic_live_bytes, 0);
-    }
-}
-#[test]
 fn weak_cells_keep_during_job_and_clear_after_collection() {
     unsafe {
         let mut h = heap();

@@ -254,7 +254,9 @@ export function typeMembers(input: Pick<TableInput, "view" | "nativeClasses">, c
     return out;
   } else {
     for (const f of cls.fields) if (!f.hidden) out.push(data(f, 0));
-    for (const name of new Set(cls.accessors.map((a) => a.name))) out.push(accessor(name, MEMBER_HIDDEN)!);
+    // As in V8, the accessor of the built-in Error (`stack`) is an own property of every error.
+    const own = new Set(cls.accessors.filter((a) => { const owner = view.decl(a.defKey)?.ownerDef, o = owner === undefined ? undefined : view.classInfo(owner); return o?.error === true && o.superDef === undefined; }).map((a) => a.name));
+    for (const name of new Set(cls.accessors.map((a) => a.name))) out.push(accessor(name, own.has(name) ? MEMBER_NON_ENUMERABLE : MEMBER_HIDDEN)!);
   }
   for (const m of cls.methods) if (methodValue(cls, m.name) === m) out.push({ kind: "method", name: m.name, method: m, flags: MEMBER_METHOD | MEMBER_HIDDEN });
   return out;

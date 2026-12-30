@@ -93,7 +93,11 @@ class Cloner {
       if (copy === null) cannotClone(v);
       return this.done(v, copy);
     }
-    if (v instanceof DOMException) return this.done(v, new DOMException(v.message, v.name));
+    if (v instanceof DOMException) {
+      const copy = new DOMException(v.message, v.name);
+      copy.stack = v.stack;
+      return this.done(v, copy);
+    }
     if (v instanceof Error) return this.error(v as Error);
     if (uncloneable(v)) cannotClone(v);
     // object literals, dictionaries, class instances: a plain object of the own enumerable properties
@@ -123,6 +127,7 @@ class Cloner {
     else if (str.equals(name, "URIError")) out = new URIError(msg);
     else out = new Error(msg);
     this.memo.set(e, out);
+    out.stack = e.stack;
     if (e.cause !== undefined) out.cause = this.clone(e.cause);
     return out;
   }

@@ -336,7 +336,7 @@ impl Host for Session {
             return;
         }
         self.isolate.uncaught = true;
-        let frames = self.isolate.format_trace(self.isolate.exception());
+        let frames = crate::symbolize::format(&crate::symbolize::symbolize(self.isolate.throw_trace.frames()));
         unsafe {
             let mut exception = self.isolate.exception();
             if exception == VAL_HOLE {

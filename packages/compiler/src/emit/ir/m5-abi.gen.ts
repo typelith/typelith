@@ -1,4 +1,4 @@
-// lith-formal sha256 a15f426273717f7aeaeb456d5d12ad0065b7932f2dfad34842bd6b4c2a5a45b4
+// lith-formal sha256 efd5071be2f792e4a75c60ad6cddf250277b98d99d886ae6b850e8ba5679d378
 // Generated from LithFormal/AbiSpec.lean; edit the specification.
 export const ABI_BOUNDARY_V1: readonly (readonly string[])[] = [
   ["AbiManifestV1", "1"],
@@ -120,6 +120,7 @@ export const TYPE_FLAG_INHERITED_SLOTS = 2;
 export const TYPE_STD_BRAND_SHIFT = 2;
 export const TYPE_STD_BRAND_MASK = 60;
 export const FUNCTION_OWN_PROTOTYPE = 8;
+export const FUNCTION_CLASS = 16;
 export const TYPE_NATIVE_FUNCTION = 16777214;
 export const NATIVE_SEND = 1;
 export const BIGINT_HEAP_TAG: bigint = 1n;
@@ -179,6 +180,7 @@ export const STD_BRAND_WEAK_SET = 11;
 export const STD_BRAND_SHARED_ARRAY_BUFFER = 12;
 export const STD_BRAND_DATA_VIEW = 13;
 export const STD_BRAND_STD_STATE = 14;
+export const STD_BRAND_ERROR = 15;
 export const RUNTIME_SYMBOL_SIZE = 24;
 export const OFF_RUNTIME_SYMBOL_NAME = 0;
 export const OFF_RUNTIME_SYMBOL_NAME_LEN = 8;
@@ -349,5 +351,6 @@ export const STD_BRAND_GROUPS: readonly (readonly [number, readonly string[]])[]
   [12, ["SharedArrayBuffer"]],
   [13, ["DataView"]],
   [14, ["BufferState", "TypedArrayState", "ViewState"]],
+  [15, ["Error"]],
 ];
 export const INT64_MIN: bigint = -(1n << 63n);

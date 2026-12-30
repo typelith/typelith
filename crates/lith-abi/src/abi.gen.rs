@@ -1,4 +1,4 @@
-// lith-formal sha256 75da95785356a59d9dc2e1204ed717f32ced5cc5a32903ba19df568f32f4b6d1
+// lith-formal sha256 62684bb7d405fa89717c988430b203624668420a588ecd6351275b1713618f5e
 // Generated from LithFormal/AbiSpec.lean; edit the specification.
 #[cfg(target_pointer_width = "64")]
 pub type JsFloat = f64;
@@ -108,6 +108,7 @@ pub const TYPE_FLAG_INHERITED_SLOTS: u32 = 2;
 pub const TYPE_STD_BRAND_SHIFT: u32 = 2;
 pub const TYPE_STD_BRAND_MASK: u32 = 60;
 pub const FUNCTION_OWN_PROTOTYPE: u32 = 8;
+pub const FUNCTION_CLASS: u32 = 16;
 pub const TYPE_NATIVE_FUNCTION: TypeId = TypeId(16777214);
 pub const NATIVE_SEND: u32 = 1;
 pub const BIGINT_HEAP_TAG: u64 = 1;
@@ -167,6 +168,7 @@ pub const STD_BRAND_WEAK_SET: u32 = 11;
 pub const STD_BRAND_SHARED_ARRAY_BUFFER: u32 = 12;
 pub const STD_BRAND_DATA_VIEW: u32 = 13;
 pub const STD_BRAND_STD_STATE: u32 = 14;
+pub const STD_BRAND_ERROR: u32 = 15;
 pub const RUNTIME_SYMBOL_SIZE: u32 = 24;
 pub const OFF_RUNTIME_SYMBOL_NAME: u32 = 0;
 pub const OFF_RUNTIME_SYMBOL_NAME_LEN: u32 = 8;
@@ -718,7 +720,8 @@ const _: () = {
     assert!(core::mem::offset_of!(FunctionInfo, flags) == 8);
 };
 
-/// name: The class name (a TYPE_FLAG_ANONYMOUS row — an object literal's class, a shape — has no JS class name).
+/// name: The class name (a TYPE_FLAG_ANONYMOUS row — an object literal's class, a shape — has no JS class name). A closure row has
+/// the name of the function's constructor (`Function`, `AsyncFunction` …), a FUNCTION_CLASS row that of the class it extends or null.
 /// native_name: ObjectKind::Native: the lith-macros qualified type name lithrt_native_type finds the row by; null otherwise.
 #[repr(C)]
 pub struct TypeInfo {

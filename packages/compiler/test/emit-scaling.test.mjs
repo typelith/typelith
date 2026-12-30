@@ -244,6 +244,7 @@ describe("M5 deterministic scaling and dead-code invariants", () => {
     let staticMembersCalls = 0;
     let declCalls = 0;
     const view = {
+      makesErrors: () => false,
       types,
       canonical: (d) => d,
       decl: (d) => {
@@ -280,7 +281,7 @@ describe("M5 deterministic scaling and dead-code invariants", () => {
     const types = new TypeTable();
     const unk = types.internUnknown();
     const fnTy = types.internFunc([{ typeParams: [], thisType: 0, params: [{ name: "x", type: unk, flags: 0 }], returnType: unk }]);
-    const view = { types, decl: () => ({ type: fnTy, kind: DECL_FUNC, flags: 0 }), canonical: (d) => d };
+    const view = { types, decl: () => ({ type: fnTy, kind: DECL_FUNC, flags: 0 }), canonical: (d) => d, makesErrors: () => false };
     const mod = new MirModule("test:unwind", types);
     const body = new MirBody();
 

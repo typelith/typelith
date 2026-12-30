@@ -25,7 +25,7 @@ function emit(dev, { kind = FK_NORMAL, coroStep = false, env = -1, voidResult = 
       ? { tag: TY_FUNC, signatures: [{ params: Array.from({ length: 10 }, () => ({ type: 2 })), returnType: 3, thisType: 0 }] }
       : { tag: id === 3 && voidResult ? TY_VOID : TY_NUMBER },
   };
-  const view = { types, decl: () => ({ type: 1, kind: DECL_FUNC, flags: 0 }), canonical: (d) => d };
+  const view = { types, decl: () => ({ type: 1, kind: DECL_FUNC, flags: 0 }), canonical: (d) => d, makesErrors: () => false };
   const module = new MirModule('test', types);
   const body = new MirBody();
   body.setTerm(body.newBlockIn(-1), T_UNREACHABLE, -1, -1, -1);
