@@ -6,9 +6,10 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { chmodSync, existsSync, mkdtempDisposableSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { delimiter, join, relative, resolve } from "node:path";
 import { packAll, packageProblems, sameContent, tarball, unpack } from "../build/npm-pack.mjs";
 import { npmSet } from "../build/npm-set.mjs";
+import { licenseOf } from "../lib/licensing.mjs";
 
 const root = resolve(import.meta.dirname, "../.."), set = npmSet(root), names = new Set(set.map(p => p.name));
 const text = value => Buffer.from(typeof value === "string" ? value : JSON.stringify(value));
@@ -29,7 +30,9 @@ test("every package is fit to be published, and the same sources give the same b
     assert.deepEqual([...unpack(tarball(files)).keys()].sort(), [...files.keys()].sort());
     assert.equal(manifest.engines.lith, ">=0.1.0-main.6.gabcdef0");
     assert.equal(JSON.stringify(manifest).includes("workspace:"), false, name);
-    assert.match(files.get("LICENSE").toString("utf8"), { "MPL-2.0": /^Mozilla Public License Version 2\.0\n/, MIT: /^MIT License\n/ }[manifest.license], name);
+    const license = licenseOf(root, relative(root, set[i].dir).replaceAll("\\", "/"));
+    assert.equal(manifest.license, license.id, name);
+    assert.ok(files.get("LICENSE").equals(license.text), name + ": LICENSE is not the text of " + license.id);
     for (const field of ["private", "scripts", "devDependencies"]) assert.equal(manifest[field], undefined, `${name} ${field}`);
     for (const [needed, range] of Object.entries({ ...manifest.dependencies, ...manifest.peerDependencies })) if (names.has(needed)) assert.equal(range, options.version);
   }

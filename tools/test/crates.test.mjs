@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import test from "node:test";
 import { cfg, CRATES, differences, moduleFiles, pack, stage } from "../build/crates.mjs";
+import { licenseOf } from "../lib/licensing.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 
@@ -20,12 +21,16 @@ test("the crates have the ABI of this checkout and nothing of the runtime", () =
   stage(dir.path, "1.2.3");
   const read = path => readFileSync(join(dir.path, path), "utf8");
   for (const name of ["types.rs", "abi.gen.rs", "entries.rs"]) assert.equal(read("typelith/src/lith_abi/" + name), readFileSync(join(ROOT, "crates/lith-abi/src", name), "utf8"), "the hash is of the bytes: " + name);
+  // Both are made of the sources of these
+  const [license, ...others] = ["lith", "lith-macros", "lith-core", "lith-abi"].map(name => licenseOf(ROOT, "crates/" + name));
+  for (const other of others) assert.deepEqual(other, license);
   for (const crate of CRATES) {
     const manifest = read(crate + "/Cargo.toml");
     assert.doesNotMatch(manifest, /\[features\]|lith-(?:runtime|io|hot|core|abi)\b/, crate);
     assert.match(manifest, /^version = "1\.2\.3"$/m);
-    assert.match(manifest, /^license = "MPL-2\.0"$/m);
-    assert.ok(read(crate + "/README.md").length > 0 && read(crate + "/LICENSE").includes("Mozilla Public License"));
+    assert.ok(manifest.split("\n").includes(`license = "${license.id}"`), crate);
+    assert.equal(read(crate + "/LICENSE"), license.text.toString("utf8"), crate);
+    assert.ok(read(crate + "/README.md").length > 0);
   }
   assert.match(read("typelith/Cargo.toml"), /^lith-macros = \{ package = "typelith-macros", version = "=1\.2\.3"/m);
   const sources = readdirSync(join(dir.path, "typelith/src"), { recursive: true });
