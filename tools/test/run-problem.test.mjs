@@ -9,10 +9,12 @@ test("a program is judged by the corpus rules, with or without an expected stdou
   const dir = mkdtempSync(join(tmpdir(), "run-problem-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const expectedFile = join(dir, "a.expected");
-  const judge = (outcome, run) => runProblem({ outcome, row: null, expectedFile },
+  const judge = (outcome, run, row = null) => runProblem({ outcome, row, expectedFile },
     { code: 0, signal: null, stderr: "", ...run, stdout: Buffer.from(run.stdout ?? "") });
   assert.equal(judge("ok", { stdout: "x" }), undefined);
   assert.match(judge("ok", { code: 3 }), /expected completion, got exit 3/);
+  assert.equal(judge("ok", { code: 13 }, { exit: 13 }), undefined);
+  assert.match(judge("ok", { code: 0 }, { exit: 13 }), /expected completion with exit 13, got exit 0/);
   assert.match(judge("ok", { code: 128, signal: "SIGSEGV" }), /SIGSEGV/);
   assert.match(judge("uncaught", { code: 0 }), /expected an uncaught exception, got exit 0/);
   assert.equal(judge("uncaught", { code: 1, stderr: "Uncaught Error: x\n" }), undefined);

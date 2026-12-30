@@ -105,6 +105,9 @@ own/async-try-catch
 own/async-unhandled
 own/async-unhandled-value
 own/await-checked-once
+own/await-unsettled-exit
+own/await-unsettled-inner
+own/await-unsettled-second
 own/bigint-basic
 own/bigint-boundaries
 own/bigint-compare-edges
@@ -1290,6 +1293,7 @@ own/web-storage
 own/wellknown-method-value-this
 own/widen-rep
 own/win32-basename-separators
+own/worker-await-unsettled
 own/worker-clone-rules
 own/worker-entry-order
 own/worker-eval-order

@@ -1,9 +1,9 @@
 // The "pass" judgment of corpus-run: exit status and output of one program against its expectation. Each dev program is its own process,
-// so completed ≡ the process exited normally with code 0.
+// so completed ≡ the process exited normally with the code of an ordinary end.
 //
 // Judging (outcome from the manifest row, see expectedOutcome in cases.mjs):
 //   timeout / killed by a signal → fail.
-//   ok: exit code 0.
+//   ok: exit code 0, or the one of the manifest row (13: a top-level await that is never settled).
 //   uncaught: exit code 1, stderr has a line /^Uncaught .*$/, and when the manifest row has uncaught that line equals it exactly.
 //   guard: a lith check stops earlier than Node. The row's guard says where: exit code 1, the Uncaught line equals guard.uncaught, and stdout is exactly the first guard.stdout bytes of the expected stdout. Any other TypeError or position does not pass.
 //   trap:<msg>: exit code 2, stderr has a line /^lith: trap:.*$/ containing <msg>.
@@ -16,12 +16,11 @@ export function compareRun(c, expected, run) {
   if (run.timedOut) return fail(`timeout after ${run.timeoutMs} ms`);
   if (run.signal) return fail(`terminated by ${run.signal}`);
   const { code, stdout, stderr } = run;
-  const completed = code === 0;
   const row = c.row;
+  const completed = code === (c.outcome === "ok" ? row?.exit ?? 0 : 0);
   const uncaught = /^Uncaught .*$/m.exec(stderr)?.[0];
   const trap = /^lith: trap:.*$/m.exec(stderr)?.[0];
   const reportMatches = row?.uncaught == null || uncaught === row.uncaught;
-  const ok = code === 0 && completed;
   const threw = code === 1 && !completed && uncaught !== undefined;
   const outcome = c.outcome;
   if (outcome === "guard") {
@@ -39,8 +38,8 @@ export function compareRun(c, expected, run) {
   } else if (outcome === "uncaught") {
     if (!threw) return fail(`expected an uncaught exception, got exit ${code}`);
     if (!reportMatches) return fail(`expected ${JSON.stringify(row.uncaught)}, got ${JSON.stringify(uncaught ?? null)}`);
-  } else if (!ok) {
-    return fail(`expected completion, got exit ${code}`);
+  } else if (!completed) {
+    return fail(`expected completion${row?.exit ? ` with exit ${row.exit}` : ""}, got exit ${code}`);
   }
   if (!expected.equals(stdout)) return fail(stdoutDiff(expected, stdout));
   return { pass: true, detail: "" };

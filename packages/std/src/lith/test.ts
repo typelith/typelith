@@ -7,8 +7,8 @@ import { Console$error, Console$log } from "../text/console.js";
 import { Performance$now } from "../crypto/crypto.js";
 import { queueMicrotask } from "../async/timers.js";
 import { ObjectCtor$is } from "../values/object.js";
-import { const as abi } from "lith:internal:core";
-import { exceptionTrace, objectGetOwn, portBind } from "lith:internal:runtime";
+import { exceptionTrace, objectGetOwn } from "lith:internal:runtime";
+import { onIdle } from "../async/module-start.js";
 import { gcAllocatedBytes } from "lith:internal:system";
 import { env, exit } from "./process.js";
 import { parentPort, workerData } from "./worker.js";
@@ -58,12 +58,12 @@ class Run {
     parentPort.postMessage({ lithTestFile: this.#file, passed: this.#passed, failed, skipped });
   }
   start(root: Suite): void {
-    portBind(abi.IDLE_PORT, () => {
+    onIdle(() => {
       this.#report(root);
       throw new Error(this.#step + " did not finish: its promise is still pending and nothing is left that could settle it");
-    }, 0);
+    });
     this.#suite(root, [], []).then(() => {
-      portBind(abi.IDLE_PORT, null, 0);
+      onIdle(null);
       if (parentPort !== null && typeof this.#file === "string") {
         this.#report();
       } else if (this.#failed > 0) {
@@ -71,7 +71,7 @@ class Run {
       }
       if (this.#failed > 0) exit(1);
     }, (error: unknown) => {
-      portBind(abi.IDLE_PORT, null, 0);
+      onIdle(null);
       this.#report(root);
       queueMicrotask(() => { throw error; });
     });

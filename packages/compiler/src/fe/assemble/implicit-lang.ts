@@ -19,6 +19,8 @@ export const CHECKPOINT_LIB_CLASSES: readonly string[] = ["WeakRef", "Finalizati
 
 /** Coroutine lang items the MIR lowering calls (mir/lowering/m1-lower-coro.ts) for async, generator and async generator bodies. */
 export const ASYNC_LANG: readonly string[] = ["asyncStart", "asyncAwait", "asyncReturn", "asyncThrow"];
+/** Runs the body of an entry module with a top-level await, which is an async body otherwise. */
+export const MODULE_START_LANG = "moduleStart";
 export const GENERATOR_LANG: readonly string[] = ["genStart", "genYield", "genReturn", "genThrow", "genDelegate", "iterOpen"];
 export const ASYNC_GENERATOR_LANG: readonly string[] = [
   "agStart", "asyncAwait", "agYield", "agReturn", "agThrow", "asyncIterOpen", "agDelegateCall", "agDelegateStep", "agDelegateNoThrow",
