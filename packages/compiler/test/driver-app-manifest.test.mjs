@@ -130,6 +130,24 @@ test("Android package visibility queries become <queries>", () => {
   assert.throws(() => bundleFiles(app, "android", new Map([["queries", ["service:x"]]])), /invalid query/);
 });
 
+// Without the declaration Android 11 and later answer as if the other application were not installed.
+test("a capability that asks for another application declares it, and only programs that use the capability do", async () => {
+  const declared = {
+    "browser/src/gen/android.gen.ts": '<intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent>',
+    "passkeys/src/gen/android.gen.ts": '<intent><action android:name="android.service.credentials.CredentialProviderService"/></intent>',
+    "play-billing/src/gen/android.gen.ts": '<package android:name="com.android.vending"/>',
+    "speech/src/gen/android.gen.ts": '<intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>',
+    "speech/src/gen/android-recognize.gen.ts": '<intent><action android:name="android.speech.RecognitionService"/></intent>',
+  };
+  for (const [module, query] of Object.entries(declared)) {
+    const [name, ...file] = module.split("/");
+    const { default: manifest } = await import(`../../${name}/lith-native.json`, { with: { type: "json" } });
+    const xml = bundleFiles(app, "android", new Map(Object.entries(manifest.modules[file.join("/")].requires))).get("AndroidManifest.xml");
+    assert.equal(/<queries>\n([^]*)\n<\/queries>/.exec(xml)?.[1], query, module);
+  }
+  assert.doesNotMatch(bundleFiles(app, "android", new Map()).get("AndroidManifest.xml"), /<queries>/);
+});
+
 test("Apple purpose keys are mandatory and privacy reasons grouped by API", () => {
   assert.throws(() => bundleFiles(app, "ios", new Map([["infoPlist", ["NSCameraUsageDescription"]]])), /missing purpose/);
   const files = bundleFiles(app, "ios", new Map([["requiredReasonUse", ["FileTime:A", "FileTime:B"]]]));
