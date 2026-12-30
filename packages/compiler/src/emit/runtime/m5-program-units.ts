@@ -112,6 +112,10 @@ export function thunkDemand(view: ProgramView, instances: readonly MirInstance[]
     for (const d of refs.classes) classValues.add(d);
   }
   for (const cls of unnamedClassValues(view, classes, selectors)) if (live(cls)) classValues.add(cls);
+  // The constructors of arrays and primitives are functions; the member tables refer to their closures as the program's own code does.
+  for (const m of view.stdOwnerMembers?.() ?? []) {
+    if (!m.takesSelf && selectors.get(m.name, "Get") !== undefined && live(m.defKey)) demand.add(sym.cthunk(m.defKey, REPKEY_DEFAULT_OPEN));
+  }
   for (const cls of classes) {
     const litSet = cls.literalKeys !== undefined ? new Set(cls.literalKeys) : undefined; // detour-ok: O(1) literalKeys membership for object-literal class
     for (const m of cls.methods) {
@@ -760,8 +764,14 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
     Number(jsName(a, 0) !== a) - Number(jsName(b, 0) !== b) || compareLex(a, b));
   for (const name of orderedStdNames) {
     for (const owner of METHOD_OWNERS) {
-      const def = view.stdPrototypeMethod(owner, name);
-      if (def === undefined || !live(def)) continue;
+      const member = view.stdPrototypeMethod(owner, name);
+      if (member === undefined || !live(member.defKey)) continue;
+      const def = member.defKey;
+      if (!member.takesSelf) {
+        staticClosures.add(def);
+        closureSlots.set(def, 0);
+        continue;
+      }
       const key = sym.stdMethodKey(def);
       if (stdMethodClosures.has(key)) continue;
       stdMethodClosures.set(key, { def, name: jsName(name, 0) });

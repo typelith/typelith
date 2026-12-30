@@ -227,6 +227,7 @@ own/console-regexp-identity
 own/console-typed-array-brand
 own/constant-index-union
 own/constructor-name-unnamed
+own/constructor-of-builtin
 own/constructor-return-ignored
 own/core-format-reachability
 own/coro-async-edge
@@ -481,6 +482,7 @@ own/fresh-site
 own/frozen-object-slots
 own/fs-async-arguments
 own/fs-handle-close-waits
+own/function-members-structural
 own/fuzz-assign-width
 own/fuzz-collection-ctor-adder
 own/fuzz-declare-field
@@ -526,6 +528,7 @@ own/ieee-negative-zero
 own/iface-as-primitive
 own/iface-guard
 own/iface-invalid-cast
+own/in-array-members
 own/in-class-members
 own/in-heap-primitive
 own/index-array-union-write

@@ -1,4 +1,5 @@
 import { sym } from "../../emit/ir/m5-mangle.ts";
+import type { LibItems } from "../../mir/ir/program-view.ts";
 import { decodeModule } from "../cache/module.ts";
 import type { InlineBitcode } from "../toolchain/liblith.ts";
 // @typelith/compiler/driver Worker side of the shared task pool: task protocol and handlers. The host (Node: driver-worker.mjs of
@@ -43,7 +44,7 @@ export interface BuildContextWire {
   readonly hir: ReadonlyMap<string, AlignedBuffer8>;
   readonly lang: ReadonlyMap<string, { readonly def: string }> | undefined;
   /** `@lib` table of std (needed for the `@reflect` global of the program root): the serial and pooled EmissionContext have the same shape. */
-  readonly lib: ReadonlyMap<string, { readonly def: string; readonly kind: string }> | undefined;
+  readonly lib: LibItems | undefined;
   readonly methodValueLang?: ReadonlyMap<string, { readonly def: string }> | undefined;
   readonly manifest: EmissionManifest;
 }

@@ -271,8 +271,8 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
       if (member !== undefined) {
         for (const owner of METHOD_OWNERS) {
           // A call on a number, a boolean or a bigint is bound by the type of the receiver (t5-stdbind.ts); only a read looks the function up by name.
-          if (access === "Call" && owner !== "Array" && owner !== "String") continue;
-          const builtin = std?.lib.get(`${owner}.prototype.${member}`);
+          if (access === "Call" && (owner === "Number" || owner === "Boolean" || owner === "BigInt")) continue;
+          const builtin = std?.members.get(owner)?.get(member);
           if (builtin?.kind === "function") add(builtin.def);
         }
       }

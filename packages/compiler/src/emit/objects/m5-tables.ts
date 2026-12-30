@@ -44,6 +44,7 @@ function readKey(view: ProgramView, typeId: number, read: MemberRead): string {
     case "getter": return `getter ${view.canonical(read.acc.defKey)}`;
     case "method": return `method ${view.canonical(read.method.defKey)} ${read.method.name}`;
     case "std-method": return `std ${read.defKey}`;
+    case "std-function": return `function ${read.defKey}`;
     case "constructor": return `ctor ${read.classValue}`;
     case "slot": return `slot ${read.slot} ${read.name}`;
     case "static": return `static ${read.member.kind} ${read.member.defKey} ${read.member.inherited}`;

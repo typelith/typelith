@@ -22,7 +22,15 @@ test("public std aliases identify canonical implementations, roles and well-know
   assert.deepEqual(index.methodValueLang.get("Array.prototype.join"), { def: "std:src/impl.ts#convert", kind: "function", file: "/std/src/impl.ts" });
   assert.deepEqual(index.methodValuesForMember("join").map((t) => t.def), ["std:src/impl.ts#convert"]);
   assert.deepEqual(StdIndex.fromWire(index.toWire()).methodValueLang.get("Array.prototype.join"), index.methodValueLang.get("Array.prototype.join"));
-  assert.deepEqual(index.lib.get("Number"), index.lib.get("Number call"));
+  const impl = { def: "std:src/impl.ts#convert", kind: "function", file: "/std/src/impl.ts" };
+  assert.deepEqual(index.lib.get("Number"), { ...impl, member: "Number" });
+  assert.deepEqual(index.lib.get("Number call"), { ...impl, member: "Number", role: "call" });
+  assert.deepEqual(index.lib.get("Intl.NumberFormat"), { ...impl, member: "NumberFormat" });
+  assert.deepEqual(index.lib.get("Array.prototype.map"), { ...impl, owner: "Array", member: "map" });
+  assert.deepEqual(index.lib.get("Array.prototype.@@iterator"), { ...impl, owner: "Array", member: "@@iterator", symbol: true });
+  // only a global that can be called without `new` is a constructor in the member table
+  assert.deepEqual([...index.members].map(([owner, members]) => [owner, [...members.keys()].sort()]).sort(),
+    [["Array", ["@@iterator", "map"]], ["Number", ["constructor"]]]);
   const owner = "Array.prototype.";
   assert.equal(index.lib.get(owner + libMemberName("@\x01iterator"))?.def, "std:src/impl.ts#convert");
   assert.equal(libMemberName("@@iterator"), undefined);

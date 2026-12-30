@@ -108,7 +108,7 @@ describe("m5-type-check: emission", () => {
     const cg = new CodeGen(arm);
     cg.startLabel("body");
     emitTypeCheckAndUnbox(cg, types, "%v", REP_VALUE, 21, REP_REF);
-    const has = propFn(arm, { view: {}, classes: [], shapes: [], classValueClosures: [], closures: [] }, "has.x", "has", "x");
+    const has = propFn(arm, { view: { stdPrototypeMethod: () => undefined }, classes: [], shapes: [], classValueClosures: [], closures: [] }, "has.x", "has", "x");
     assert.match(cg.lines.join("\n"), new RegExp(`icmp eq i32 %\\w+, ${TYPE_BOXED_I32}$`, "m"));
     assert.ok(has.includes(`i32 ${TYPE_BOXED_I32}, label %nonobj`), "in rejects boxed i32");
     const libllvm = findLibLlvm();

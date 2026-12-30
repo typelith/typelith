@@ -15,6 +15,7 @@ import type { TypeContext } from "../../hir/types/template-match.ts";
 import type { AssembledProgram } from "../../fe/assemble/program.ts";
 import { DECL_SHADOW } from "../../fe/assemble/decls.ts";
 import { libMemberName, stdLibKey } from "../../fe/assemble/stdlib.ts";
+import { METHOD_OWNERS, stdMembersOf, type StdBinding } from "../../hir/shared/method-owners.ts";
 import { REP_VALUE } from "./ops.ts";
 import { fieldDeletable, fieldStorageRep, objectFieldSlot } from "./object-layout.ts";
 import { funcSigOf, type TypeLookup } from "./type-class.ts";
@@ -191,6 +192,13 @@ export interface ModuleOverloads {
   readonly entries: Map<string, Set<string>>;
 }
 
+/** A std function found as a member by name. `takesSelf`: the receiver is its first parameter; `constructor` has none. */
+export interface StdMemberView {
+  readonly name: string;
+  readonly defKey: string;
+  readonly takesSelf: boolean;
+}
+
 export interface ProgramView {
   /** Undefined when the width is unknown: number passes then use binary64, and the MIR certificate rejects i32 boxing as quiet. */
   readonly target?: TargetFacts | undefined;
@@ -256,7 +264,10 @@ export interface ProgramView {
   stdGlobalClasses(this: void): ReadonlyMap<string, string>;
   /** Existing std lib binding, without interpreting implementation export names. */
   stdConstructor?(this: void, name: string): string | undefined;
-  stdPrototypeMethod(this: void, owner: string, name: string): string | undefined;
+  /** The std functions that a member table can call by name although no code refers to them (METHOD_OWNERS). */
+  stdOwnerMembers?(this: void): readonly StdMemberView[];
+  /** The std function that is the member `name` of the values of an owner (stdMembersOf). */
+  stdPrototypeMethod(this: void, owner: string, name: string): StdMemberView | undefined;
   /** Std method-value helper (`StdIndex.methodValueLang`, e.g. `("Array", "join")` -> `Array.prototype.join`), if present. */
   stdMethodValue?(this: void, owner: string, name: string): string | undefined;
 }
@@ -270,7 +281,7 @@ export interface ParamSeg extends ReadableSeg {
 export type LangItems = ReadonlyMap<string, { readonly def: string }>;
 
 /** The `@lib` table of the front-end output (`FrontendSuccessOutput.std.index.lib`: lib key -> implementation and kind). */
-export type LibItems = ReadonlyMap<string, { readonly def: string; readonly kind: string }>;
+export type LibItems = ReadonlyMap<string, StdBinding>;
 
 /** The subtype context to ask (ProgramView.subtypeCtx; the bare pool for a hand-written view without one). */
 export function subtypeCtxOf(view: Pick<ProgramView, "types" | "subtypeCtx">): TypeContext<number> {
@@ -419,6 +430,11 @@ export function programViewOf(
       if (item) inspectConsole.set(program.decls.canonicalDefKey(item.def as DefKey), level);
     }
   }
+  let memberTable: ReturnType<typeof stdMembersOf<StdBinding>> | undefined;
+  const stdMembers = (owner: string): ReadonlyMap<string, StdBinding> | undefined => (memberTable ??= stdMembersOf<StdBinding>(lib ?? new Map())).get(owner);
+  const stdMember = (name: string, target: StdBinding | undefined): StdMemberView | undefined =>
+    target?.kind !== "function" || view.decl(target.def) === undefined ? undefined
+      : { name, defKey: view.canonical(target.def), takesSelf: target.owner !== undefined };
   const view: ProgramView = {
     target, inspect,
     inspectConsole,
@@ -501,12 +517,13 @@ export function programViewOf(
       }
       return out;
     },
-    stdPrototypeMethod(owner: string, name: string): string | undefined {
+    stdOwnerMembers(): readonly StdMemberView[] {
+      return METHOD_OWNERS.flatMap((owner) => [...stdMembers(owner) ?? []].flatMap(([name, target]) => stdMember(name, target) ?? []));
+    },
+    stdPrototypeMethod(owner: string, name: string): StdMemberView | undefined {
       const member = libMemberName(name);
       if (member === undefined || member === "length") return undefined;
-      const target = lib?.get(`${owner}.prototype.${member}`);
-      if (target?.kind !== "function") return undefined;
-      return view.decl(target.def) === undefined ? undefined : view.canonical(target.def);
+      return stdMember(name, stdMembers(owner)?.get(member));
     },
     stdMethodValue(owner: string, name: string): string | undefined {
       const member = libMemberName(name);
@@ -704,6 +721,7 @@ export function overrideProgramView(base: ProgramView, overrides: ProgramViewOve
     staticMembers: (cls) => base.staticMembers(cls),
     stdGlobalClasses: overrides.stdGlobalClasses ?? (() => base.stdGlobalClasses()),
     stdConstructor: (name) => base.stdConstructor?.(name),
+    stdOwnerMembers: () => base.stdOwnerMembers?.() ?? [],
     stdPrototypeMethod: (owner, name) => base.stdPrototypeMethod(owner, name),
     stdMethodValue: (owner, name) => base.stdMethodValue?.(owner, name),
   };
