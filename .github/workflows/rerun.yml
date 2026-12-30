@@ -1,7 +1,9 @@
 # A run of main or daily in which GitHub found no machine for a job runs that job again, with those that need it, at most five
-# attempts in all. A job that is red for any other reason is never repeated by this. GitHub starts one job alone in an attempt, so
-# beside a real red the jobs without a machine come back one at a time. Such a job has waited for a quarter of an hour already, so the
-# pause is short: the publish of main waits for it. It reads no sources.
+# attempts in all. A job that is red for any other reason is never repeated by this. A run that a person cancelled is not started
+# again, also when some of its jobs found no machine: GitHub says "cancelled" of such a run, and "failure" of one that only lacked
+# machines, although those jobs read "cancelled" too. GitHub starts one job alone in an attempt, so beside a real red the jobs without
+# a machine come back one at a time. Such a job has waited for a quarter of an hour already, so the pause is short: the publish of
+# main waits for it. It reads no sources.
 name: rerun
 on:
   workflow_run:
@@ -19,12 +21,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.event.workflow_run.id }}
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           PAUSE_SECONDS: "60"
         run: |
           node --input-type=module <<'EOF'
-          const { GH_TOKEN, GITHUB_API_URL, GITHUB_REPOSITORY, RUN, ATTEMPT, WORKFLOW, BRANCH, PAUSE_SECONDS } = process.env;
+          const { GH_TOKEN, GITHUB_API_URL, GITHUB_REPOSITORY, RUN, ATTEMPT, CONCLUSION, WORKFLOW, BRANCH, PAUSE_SECONDS } = process.env;
           // what GitHub says of a job that no hosted machine took, and nothing else
           const LOST = "The job was not acquired by Runner of type hosted even after multiple attempts";
           async function api(path, method = "GET") {
@@ -41,7 +44,8 @@ jobs:
               if (!more.length || jobs.length >= total_count) return jobs;
             }
           }
-          const bad = (await jobsOf(`attempts/${ATTEMPT}/jobs?`)).filter(job => !["success", "skipped", "neutral"].includes(job.conclusion));
+          const stopped = CONCLUSION === "cancelled";
+          const bad = stopped ? [] : (await jobsOf(`attempts/${ATTEMPT}/jobs?`)).filter(job => !["success", "skipped", "neutral"].includes(job.conclusion));
           // An attempt lists a job that it did not run again as a copy, with its times but maybe without its annotations
           const every = bad.length ? await jobsOf("jobs?filter=all&") : [];
           const lost = [];
@@ -51,7 +55,7 @@ jobs:
               if (notes.some(note => note.message.includes(LOST))) { lost.push(job); break; }
             }
           }
-          let why = lost.length ? "" : "no job lacked a machine";
+          let why = stopped ? "the run was cancelled" : lost.length ? "" : "no job lacked a machine";
           // a newer run of the branch says what this one would
           if (!why && String((await api(`actions/workflows/${WORKFLOW}/runs?branch=${encodeURIComponent(BRANCH)}&per_page=1`)).workflow_runs[0].id) !== RUN) why = "a newer run exists";
           if (why) console.log(`Nothing is run again: ${why}.`);

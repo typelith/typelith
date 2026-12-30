@@ -11,8 +11,8 @@ const script = /<<'EOF'\n([\s\S]*?)\n +EOF\n/.exec(workflow)[1].replace(/^ {10}/
 const LOST = "The job was not acquired by Runner of type hosted even after multiple attempts";
 
 /** What the script posted, for the jobs `[conclusion, annotation]` of run 7, when the newest run is `newest`. With `copied`, they
- *  are what attempt 2 lists for the jobs of attempt 1, which alone have the annotations. */
-async function posted(jobs, newest = 7, copied = false) {
+ *  are what attempt 2 lists for the jobs of attempt 1, which alone have the annotations. `conclusion` is that of the run. */
+async function posted(jobs, newest = 7, copied = false, conclusion = "failure") {
   const listed = first => jobs.map(([conclusion], at) => ({ id: first + at, name: "job " + at, started_at: "s" + at, conclusion }));
   const posts = [];
   const server = createServer((request, response) => {
@@ -25,7 +25,7 @@ async function posted(jobs, newest = 7, copied = false) {
     response.end(JSON.stringify(body));
   });
   await new Promise(done => server.listen(0, "127.0.0.1", done));
-  const env = { ...process.env, GITHUB_API_URL: `http://127.0.0.1:${server.address().port}`, GITHUB_REPOSITORY: "o/r", GH_TOKEN: "t", RUN: "7", ATTEMPT: "1", WORKFLOW: "3", BRANCH: "main", PAUSE_SECONDS: "0" };
+  const env = { ...process.env, GITHUB_API_URL: `http://127.0.0.1:${server.address().port}`, GITHUB_REPOSITORY: "o/r", GH_TOKEN: "t", RUN: "7", ATTEMPT: "1", CONCLUSION: conclusion, WORKFLOW: "3", BRANCH: "main", PAUSE_SECONDS: "0" };
   const child = spawn(process.execPath, ["--input-type=module"], { env, stdio: ["pipe", "ignore", "inherit"] });
   child.stdin.end(script);
   const code = await new Promise(done => child.on("close", done));
@@ -44,4 +44,12 @@ test("a job that found no machine is run again, and a job that is red for anothe
   assert.deepEqual(await posted([["cancelled", "The operation was canceled."]]), []);
   assert.deepEqual(await posted([["success", ""]]), []);
   assert.deepEqual(await posted([["cancelled", LOST]], 8), []);
+});
+
+// Both runs have a job that found no machine. Only the conclusion of the run says that a person stopped the second.
+test("a run that a person cancelled is not started again, also when a job of it found no machine", async () => {
+  const jobs = [["cancelled", LOST], ["cancelled", "The run was canceled by @someone."], ["success", ""]];
+  assert.deepEqual(await posted(jobs, 7, false, "cancelled"), []);
+  assert.deepEqual(await posted([["cancelled", LOST]], 7, false, "cancelled"), []);
+  assert.deepEqual(await posted([["cancelled", LOST], ["success", ""]], 7, false, "failure"), ["/repos/o/r/actions/runs/7/rerun-failed-jobs"]);
 });
