@@ -786,6 +786,7 @@ const STEPS = {
   "wpt-corpus-release": wptCorpus("release"),
   "bootstrap": () => nativeLith("bootstrap", "gate"),
   "lapis-traces": () => run("lapis-traces", process.execPath, ["tests/lapis-probe/run-traces.mjs"]),
+  "crates": () => run("crates", process.execPath, ["--no-warnings", join(root, "tools/ci/crates-try.mjs")]),
   "npm-packages": () => run("npm-packages", process.execPath, ["--no-warnings", join(root, "tools/ci/npm-try.mjs")]),
   "linux-real": linuxReal,
   "installed-lapis": () => nodeFiles("installed-lapis", nodePlan(root)["installed-lapis"], 1, {}, undefined, WHOLE),
