@@ -16,32 +16,37 @@ import { differences, runWith } from "../ci/verdict.mjs";
 import { suiteById, SUITES } from "../gates/catalogue.mjs";
 
 const step = (id, more = {}) => ({ id, run: true, ...more });
-const work = (id, seconds, splits = false, needs = []) => ({ id, seconds, splits, needs });
+const work = (id, job, seconds, splits = false, needs = []) => ({ id, job, seconds, splits, needs });
 const shape = jobs => jobs.map(job => [job.name, job.minutes, job.runs.map(({ id, shard }) => id + (shard && " " + shard))]);
 
-test("suites of an area share jobs of the wanted length, and one that can be split fills them up", () => {
-  const jobs = pack([work("compiler/a", 600), work("compiler/b", 300), work("compiler/c", 900, true)], 600);
-  assert.equal(jobs.length, 3);
-  assert.deepEqual(jobs.map(({ minutes }) => minutes), [13, 10, 8]); // the parts of a suite are equal
-  assert.deepEqual(shape(jobs).flatMap(([, , runs]) => runs).sort(), ["compiler/a", "compiler/b", "compiler/c 1/2", "compiler/c 2/2"]);
-  assert.deepEqual(jobs.map(({ name }) => name), ["compiler 1/3", "compiler 2/3", "compiler 3/3"]);
+test("a job is what the rows name, whole, and short ones join in the order of the catalogue", () => {
+  const long = [work("a/a", "one", 1000), work("b/b", "two", 700), work("a/c", "one", 100, true), work("c/c", "three", 600)];
+  assert.deepEqual(shape(pack(long, { fill: 900 })), [["one", 18, ["a/a", "a/c"]], ["two", 12, ["b/b"]], ["three", 10, ["c/c"]]]);
+  const short = [work("a/a", "one", 300), work("b/b", "two", 800), work("c/c", "three", 600)];
+  assert.deepEqual(shape(pack(short, { fill: 900 })), [["one, three", 15, ["a/a", "c/c"]], ["two", 13, ["b/b"]]]);
+  assert.equal(pack([work("a/a", "one", 10), work("b/b", "two"), work("c/c", "three", 10)], { fill: 900 }).map(({ name }) => name).join("; "), "one, three; two");
+  assert.equal(pack([work("b/b", "two")], { fill: 900 })[0].minutes, undefined);
+  assert.deepEqual(pack([work("a/a", "one", 10, false, ["lith"]), work("b/b", "two", 10, false, ["browser", "lith"])], { fill: 900 })[0].needs, ["browser", "lith"]);
 });
 
-test("a small area joins another, a large one does not", () => {
-  assert.deepEqual(shape(pack([work("std/a", 60), work("compiler/a", 480), work("tools/a", 60)], 600)), [["std, compiler and tools", 10, ["std/a", "compiler/a", "tools/a"]]]);
-  assert.deepEqual(pack([work("std/a", 400), work("compiler/a", 500)], 600).map(({ name }) => name).sort(), ["compiler", "std"]);
+test("only a job over the limit is cut, and only then it has a number", () => {
+  const items = [work("a/a", "one", 600), work("a/b", "one", 1200, true)];
+  assert.deepEqual(shape(pack(items, { fill: 900, limit: 1800 })), [["one", 30, ["a/a", "a/b"]]]);
+  assert.deepEqual(shape(pack(items, { fill: 900, limit: 1000 })), [["one 1/2", 20, ["a/a", "a/b 1/2"]], ["one 2/2", 10, ["a/b 2/2"]]]);
+  assert.deepEqual(shape(pack([work("a/a", "one", 600)], { fill: 900, limit: 100 })), [["one", 10, ["a/a"]]]);
 });
 
 test("no job loses a run, gets one twice, or a machine without what its suites need", () => {
   const all = SUITES.filter(({ id, when }) => when !== "check" && !id.startsWith("build/")).map(({ id }) => step(id));
-  for (const [platform, target] of [["linux-x64", 600], ["linux-arm64", 3600], ["macos-arm64", 5400]]) {
-    const { jobs, notRun } = jobsOf(all, { platform, target }), parts = new Map();
+  for (const [platform, limit] of [["linux-x64", undefined], ["linux-arm64", 600], ["macos-arm64", 7200]]) {
+    const { jobs, notRun } = jobsOf(all, { platform, limit }), parts = new Map();
     for (const { runs, needs } of jobs) for (const { id, shard } of runs) {
       parts.set(id, [...parts.get(id) ?? [], shard]);
       for (const need of suiteById(id).needs) assert.ok(needs.includes(need), `${id} needs ${need}`);
     }
     for (const [id, shards] of parts) {
       const count = Number(shards[0].split("/")[1] ?? 1);
+      if (limit === undefined) assert.equal(count, 1, id);
       assert.deepEqual(shards.sort((a, b) => Number(a.split("/")[0]) - Number(b.split("/")[0])), count === 1 ? [""] : Array.from({ length: count }, (_, i) => `${i + 1}/${count}`), id);
     }
     // what a platform cannot run is named, not forgotten
@@ -49,7 +54,10 @@ test("no job loses a run, gets one twice, or a machine without what its suites n
     assert.equal(new Set(jobs.map(({ name }) => name)).size, jobs.length);
   }
   assert.ok(jobsOf([step("compiler/instructions")]).notRun[0].startsWith("compiler/instructions: no "));
-  assert.deepEqual(jobsOf(all), jobsOf(all));
+});
+
+test("the suites of a job all wait for the build of the toolchain, or none does", () => {
+  for (const [job, suites] of Map.groupBy(SUITES.filter(({ when, job }) => when === "mr" && job !== "build"), ({ job }) => job)) assert.equal(new Set(suites.map(needsBuild)).size, 1, job);
 });
 
 test("a job that starts beside the build has no suite that needs what it makes", () => {
@@ -59,13 +67,12 @@ test("a job that starts beside the build has no suite that needs what it makes",
   assert.deepEqual(jobsOf([step("check/tsc")], { checks: true }).jobs.map(({ runs }) => runs[0].id), ["check/tsc"]);
 });
 
-test("a suite is as long as recorded, one with fewer files shorter, and one without a record as the others", () => {
-  const times = { "a/a": 100, "b/b": 10, "c/c": 30, "x.test.mjs": 80, "y.test.mjs": 20 }, suites = ["a/a", "b/b", "c/c"].map(id => ({ id }));
-  assert.equal(secondsOf({ id: "a/a" }, times, suites), 100);
-  assert.equal(secondsOf({ id: "new/one" }, times, suites), 30);
-  const all = ["x.test.mjs", "y.test.mjs"];
-  assert.equal(secondsOf({ id: "a/a", files: all, all }, times, suites), 100);
-  assert.ok(secondsOf({ id: "a/a", files: ["y.test.mjs"], all }, times, suites) < 60);
+test("a suite is as long as recorded, one with fewer files shorter", () => {
+  const times = { "a/a": 100, "x.test.mjs": 80, "y.test.mjs": 20 }, all = ["x.test.mjs", "y.test.mjs"];
+  assert.equal(secondsOf({ id: "a/a" }, times), 100);
+  assert.equal(secondsOf({ id: "new/one", files: all, all }, times), undefined);
+  assert.equal(secondsOf({ id: "a/a", files: all, all }, times), 100);
+  assert.ok(secondsOf({ id: "a/a", files: ["y.test.mjs"], all }, times) < 60);
 });
 
 test("the components have a hash each, and they differ", () => {

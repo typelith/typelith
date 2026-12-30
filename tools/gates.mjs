@@ -12,7 +12,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { admitGateStep } from "./gates/admission.mjs";
-import { inTier, missingOn, SUITES, suiteById, table } from "./gates/catalogue.mjs";
+import { canSplit, inTier, missingOn, SUITES, suiteById, table } from "./gates/catalogue.mjs";
 import { changedFiles } from "./gates/change.mjs";
 import { childCpuSeconds, formatCost } from "./gates/cost.mjs";
 import { REPO_ROOT as root, select } from "./gates/scope.mjs";
@@ -45,7 +45,7 @@ function parseOptions(argv) {
   if (suite && !inTier(suite, options.tier)) return `--tier ${options.tier} does not have ${step}`;
   if (shard) {
     options.shard = parseShard(shard);
-    if (!options.shard || !suite || !(suite.splits || (suite.tests && !suite.body))) return `--shard <i>/<n> goes with --step and a suite that can be split`;
+    if (!options.shard || !suite || !canSplit(suite)) return `--shard <i>/<n> goes with --step and a suite that can be split`;
   }
   return options;
 }

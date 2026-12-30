@@ -2,6 +2,7 @@
 // new row here and nowhere else. gates.mjs runs the rows, scope.mjs finds which a change concerns, tools/ci/plan.mjs puts them on machines.
 //
 //   id      <area>/<name>, what `--step` and `--explain` speak of
+//   job     the task of the continuous integration that runs it, by the name that is read there. Suites of a job share what they build first
 //   proves  what a green run says
 //   when    check (each time, a few seconds), mr (before a merge), daily or release; each includes those before it
 //   needs   what has to be built or installed. Built here: runtime, inspect-runtime, lith. A machine has, or an action installs: llvm,
@@ -18,12 +19,12 @@
 //
 //   reads   inputs that neither imports nor names in the sources lead to: all that a body starts, and paths put together at run time.
 //           `apart`: nodes of the graph that are not followed, and why
-//   splits  the script takes `--shard i/n`; test files can always be split
+//   splits  the script takes `--shard i/n`; test files can always be split. Only a job of the daily run that is too long is
 //   cores   more would not be used; `lease`: "quiet" for a machine without other work, "own" when the script asks for it itself
 
 const BUILT = ["runtime", "lith", "llvm"];
-const row = (id, proves, entry, more = {}) => ({ id, proves, needs: [], when: "mr", ...entry, ...more });
-const check = (name, proves) => row("check/" + name, proves, { body: "tools/gates/suites/checks.mjs" }, { when: "check" });
+const row = (id, job, proves, entry, more = {}) => ({ id, job, proves, needs: [], when: "mr", ...entry, ...more });
+const check = (name, proves) => row("check/" + name, "checks", proves, { body: "tools/gates/suites/checks.mjs" }, { when: "check" });
 const inPackages = (...names) => ({ tests: new RegExp(`^packages/(?:${names.join("|")})/`) });
 const inCompiler = name => ({ tests: new RegExp(`^packages/compiler/test/${name}\\.test\\.`) });
 
@@ -82,74 +83,76 @@ export const SUITES = [
 
   // ---- Before a merge ----
   // Its stamps and the callers of the generated files are check/formal-stamp, for every change: they read all sources
-  row("lean/proofs", "the Lean proofs of ABI, types and certificates, and their canaries", { body: "tools/gates/suites/lean.mjs" },
+  row("lean/proofs", "lean", "the Lean proofs of ABI, types and certificates, and their canaries", { body: "tools/gates/suites/lean.mjs" },
     { needs: ["lean"], reads: ["formal/", "formal/check.sh"], apart: ["run:formal/stamp.mjs", "run:formal/consumers.mjs", "project:packages/compiler/src/"] }),
-  row("rust/clippy", "clippy on the Rust workspace", { body: "tools/gates/suites/rust.mjs" }, { reads: ["crates/", "clippy.toml", "crates/lith-checker/"] }),
-  row("build/runtime", "the runtime builds", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),
-  row("build/runtime-lapis", "the Lapis runtime shards build", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),
-  row("build/lith", "the previous generation builds the compiler of this checkout", { body: "tools/gates/suites/builds.mjs" }, { needs: ["runtime", "llvm"], reads: ["lith"] }),
-  row("build/internal-system", "the declarations read from the runtime are current", { script: "tools/gen.mjs", args: () => ["--only", "internal-system", "--check"] }, { needs: ["runtime"], reads: ["runtime"] }),
-  row("compiler/checker-module", "the native checker writes the TIR the Node host writes", { body: "tools/gates/suites/builds.mjs" }, { needs: [...BUILT, "checker-cache"], reads: ["lith"] }),
-  row("lean/types", "the type operations agree with the model", { body: "tools/gates/suites/lean.mjs" }, { needs: ["lean", ...BUILT], reads: [...MODEL, "tools/corpus/check-corpus.mjs", "tests/trace/", "lith"] }),
-  row("compiler/ir-spine", "fixed programs lower to the recorded IR", { script: "tools/ir-spine.mjs", args: () => ["--check"], env: verified }, { needs: BUILT, reads: ["tests/spine/"] }),
-  row("std/corpus", "the standard library compiles and behaves as recorded", { script: "tools/corpus/std-corpus.mjs" }, { needs: BUILT, cores: 4 }),
-  row("compiler/std-reachability", "a program links only the std it reaches", inCompiler("e2e-std-reachability"), { needs: BUILT }),
-  row("compiler/u8-hot", "typed array access stays fast", inCompiler("e2e-typed-access"), { needs: BUILT }),
-  row("compiler/int32-hot", "int32 arithmetic stays fast", inCompiler("e2e-int32-hot"), { needs: BUILT }),
+  row("rust/clippy", "rust", "clippy on the Rust workspace", { body: "tools/gates/suites/rust.mjs" }, { reads: ["crates/", "clippy.toml", "crates/lith-checker/"] }),
+  row("build/runtime", "build", "the runtime builds", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),
+  row("build/runtime-lapis", "build", "the Lapis runtime shards build", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),
+  row("build/lith", "build", "the previous generation builds the compiler of this checkout", { body: "tools/gates/suites/builds.mjs" }, { needs: ["runtime", "llvm"], reads: ["lith"] }),
+  row("build/internal-system", "build", "the declarations read from the runtime are current", { script: "tools/gen.mjs", args: () => ["--only", "internal-system", "--check"] }, { needs: ["runtime"], reads: ["runtime"] }),
+  row("compiler/checker-module", "compiler units", "the native checker writes the TIR the Node host writes", { body: "tools/gates/suites/builds.mjs" }, { needs: [...BUILT, "checker-cache"], reads: ["lith"] }),
+  row("lean/types", "std and tools", "the type operations agree with the model", { body: "tools/gates/suites/lean.mjs" }, { needs: ["lean", ...BUILT], reads: [...MODEL, "tools/corpus/check-corpus.mjs", "tests/trace/", "lith"] }),
+  row("compiler/ir-spine", "corpus", "fixed programs lower to the recorded IR", { script: "tools/ir-spine.mjs", args: () => ["--check"], env: verified }, { needs: BUILT, reads: ["tests/spine/"] }),
+  row("std/corpus", "corpus", "the standard library compiles and behaves as recorded", { script: "tools/corpus/std-corpus.mjs" }, { needs: BUILT, cores: 4 }),
+  row("compiler/std-reachability", "compiler units", "a program links only the std it reaches", inCompiler("e2e-std-reachability"), { needs: BUILT }),
+  row("compiler/u8-hot", "compiler units", "typed array access stays fast", inCompiler("e2e-typed-access"), { needs: BUILT }),
+  row("compiler/int32-hot", "compiler units", "int32 arithmetic stays fast", inCompiler("e2e-int32-hot"), { needs: BUILT }),
 
   // the groups of packages and features are found in the workspace (suites/cargo.mjs); each needs its row
-  ...["default", "members", "api-tests", "rt", "loom"].map(name => row("rust/" + name, `cargo tests, ${name}`, { body: "tools/gates/suites/cargo.mjs" }, { reads: ["crates/"] })),
-  row("rust/napi-addons", "the N-API addons of the tests of lith-core", { body: "tools/gates/suites/cargo.mjs" }, { reads: ["crates/lith-core/tests/napi-addons/", "crate:lith-core"] }),
-  ...["inspect", "runtime-all", "all"].map(name => row("rust/" + name, `cargo tests, features ${name}`, { body: "tools/gates/suites/cargo.mjs" }, { when: "daily", reads: ["crates/"] })),
+  ...["default", "members", "api-tests", "rt", "loom"].map(name => row("rust/" + name, "rust", `cargo tests, ${name}`, { body: "tools/gates/suites/cargo.mjs" }, { reads: ["crates/"] })),
+  row("rust/napi-addons", "rust", "the N-API addons of the tests of lith-core", { body: "tools/gates/suites/cargo.mjs" }, { reads: ["crates/lith-core/tests/napi-addons/", "crate:lith-core"] }),
+  ...["inspect", "runtime-all", "all"].map(name => row("rust/" + name, "rust", `cargo tests, features ${name}`, { body: "tools/gates/suites/cargo.mjs" }, { when: "daily", reads: ["crates/"] })),
 
-  row("lean/admission", "guards admit what the model admits", { body: "tools/gates/suites/lean.mjs" }, { needs: ["lean", ...BUILT], reads: ["formal/canaries/guard.sh", "formal/canaries/GuardCases.lean", ...MODEL, "lith"] }),
-  row("compiler/instructions", "instruction counts of fixed programs do not grow", { script: "tools/bench.mjs", args: () => ["--ratchet"] }, { needs: [...BUILT, "counters"], lease: "own" }),
-  row("lapis/ir-audit", "no new allocation or escape in the Lapis IR", { script: "tools/lapis/lapis-ir-audit.mjs", args: () => ["--escape", "--check", "--baseline", "tools/lapis/ir-audit-baseline.json"] }, { needs: BUILT }),
+  row("lean/admission", "std and tools", "guards admit what the model admits", { body: "tools/gates/suites/lean.mjs" }, { needs: ["lean", ...BUILT], reads: ["formal/canaries/guard.sh", "formal/canaries/GuardCases.lean", ...MODEL, "lith"] }),
+  row("compiler/instructions", "compiler units", "instruction counts of fixed programs do not grow", { script: "tools/bench.mjs", args: () => ["--ratchet"] }, { needs: [...BUILT, "counters"], lease: "own" }),
+  row("lapis/ir-audit", "lapis and debugger", "no new allocation or escape in the Lapis IR", { script: "tools/lapis/lapis-ir-audit.mjs", args: () => ["--escape", "--check", "--baseline", "tools/lapis/ir-audit-baseline.json"] }, { needs: BUILT }),
 
-  row("compiler/e2e", "compiled programs behave as recorded", { tests: /^packages\/compiler\/test\/e2e-/ }, { needs: BUILT }),
-  row("compiler/driver", "projects, caches, linking and watching", { tests: /^packages\/compiler\/test\/driver-/ }, { needs: BUILT }),
-  row("compiler/fe", "the front end: TIR to HIR, diagnostics, incremental results", { tests: /^packages\/compiler\/test\/fe-/ }, { needs: BUILT }),
-  row("compiler/backend", "MIR, emit, HIR, resolution and the other compiler units", { tests: /^packages\/compiler\/test\/(?!e2e-|driver-|fe-)/ }, { needs: BUILT }),
-  row("std/node", "the standard library's Node tests", inPackages("std"), { needs: BUILT }),
-  row("lapis/node", "Lapis runtime, kit, editor, JSX compiler, renderer and i18n", { tests: /^(?:packages\/(?:lapis|lapis-kit|lapis-editor|lapis-compiler|lapis-primitives|lapis-capability-types|i18n)|crates\/lapis)\// }, { needs: [...BUILT, "browser"] }),
-  row("packages/data", "database, CRDT, HTTP/2 and 3, web and image packages", inPackages("db", "loro", "http", "web", "image"), { needs: BUILT }),
-  row("tools/node", "hosts, LLVM bindings, build tools and the gates themselves", { tests: /^(?:tools\/|packages\/(?:host-node|host-native|llvm)\/)/ }, { needs: BUILT }),
+  row("compiler/e2e", "end-to-end", "compiled programs behave as recorded", { tests: /^packages\/compiler\/test\/e2e-/ }, { needs: BUILT }),
+  row("compiler/driver", "driver", "projects, caches, linking and watching", { tests: /^packages\/compiler\/test\/driver-/ }, { needs: BUILT }),
+  row("compiler/fe", "compiler units", "the front end: TIR to HIR, diagnostics, incremental results", { tests: /^packages\/compiler\/test\/fe-/ }, { needs: BUILT }),
+  row("compiler/backend", "compiler units", "MIR, emit, HIR, resolution and the other compiler units", { tests: /^packages\/compiler\/test\/(?!e2e-|driver-|fe-)/ }, { needs: BUILT }),
+  row("std/node", "std and tools", "the standard library's Node tests", inPackages("std"), { needs: BUILT }),
+  row("lapis/node", "lapis and debugger", "Lapis runtime, kit, editor, JSX compiler, renderer and i18n", { tests: /^(?:packages\/(?:lapis|lapis-kit|lapis-editor|lapis-compiler|lapis-primitives|lapis-capability-types|i18n)|crates\/lapis)\// }, { needs: [...BUILT, "browser"] }),
+  row("packages/data", "packages", "database, CRDT, HTTP/2 and 3, web and image packages", inPackages("db", "loro", "http", "web", "image"), { needs: BUILT }),
+  row("tools/node", "std and tools", "hosts, LLVM bindings, build tools and the gates themselves", { tests: /^(?:tools\/|packages\/(?:host-node|host-native|llvm)\/)/ }, { needs: BUILT }),
 
-  row("compiler/cache-verify", "cached results equal fresh ones", { body: "tools/gates/suites/cache-verify.mjs" }, { needs: BUILT, cores: 4, reads: ["tools/corpus-run.mjs"] }),
-  row("compiler/corpus-dev", "the trace corpus, development build, against Node", corpus("--bundled"), { needs: BUILT, reads: ["tests/trace/"] }),
-  row("std/wpt-dev", "Web Platform Tests, development build", webPlatform("dev"), { needs: BUILT }),
-  row("compiler/inspector", "debugging through the inspector", { tests: /^(?:packages\/compiler\/test\/inspector-record-e2e|tools\/test\/inspector-(?:debugger|session|network))\.test\./, body: "tools/gates/suites/inspector.mjs" },
+  row("compiler/cache-verify", "corpus", "cached results equal fresh ones", { body: "tools/gates/suites/cache-verify.mjs" }, { needs: BUILT, cores: 4, reads: ["tools/corpus-run.mjs"] }),
+  row("compiler/corpus-dev", "corpus", "the trace corpus, development build, against Node", corpus("--bundled"), { needs: BUILT, reads: ["tests/trace/"] }),
+  row("std/wpt-dev", "std and tools", "Web Platform Tests, development build", webPlatform("dev"), { needs: BUILT }),
+  row("compiler/inspector", "lapis and debugger", "debugging through the inspector", { tests: /^(?:packages\/compiler\/test\/inspector-record-e2e|tools\/test\/inspector-(?:debugger|session|network))\.test\./, body: "tools/gates/suites/inspector.mjs" },
     { needs: [...BUILT, "inspect-runtime"], cores: 8 }),
 
-  row("product/npm-packages", "the packed npm packages install into an empty project, and programs with them build", { script: "tools/ci/npm-try.mjs" }, { needs: BUILT }),
-  row("product/crates", "a native module built with the packed crates links into a program", { script: "tools/ci/crates-try.mjs" }, { needs: BUILT }),
+  row("product/npm-packages", "packages", "the packed npm packages install into an empty project, and programs with them build", { script: "tools/ci/npm-try.mjs" }, { needs: BUILT }),
+  row("product/crates", "packages", "a native module built with the packed crates links into a program", { script: "tools/ci/crates-try.mjs" }, { needs: BUILT }),
 
   // ---- Daily ----
-  row("packages/platform", "capability packages of the platforms", inPackages("app", "audio", "background", "bindgen-android", "bindgen-darwin", "bindgen-dbus",
+  row("packages/platform", "platform packages", "capability packages of the platforms", inPackages("app", "audio", "background", "bindgen-android", "bindgen-darwin", "bindgen-dbus",
     "bindgen-windows", "biometrics", "bluetooth", "browser", "calendar", "camera", "clipboard", "contacts", "device", "keychain", "location", "media-library",
     "nfc", "notifications", "os-tester", "passkeys", "picker", "play-billing", "sensors", "share", "shortcut", "speech", "storekit", "tray", "video", "webview", "window"),
   { when: "daily", needs: [...BUILT, "dbus", "android-sdk"] }),
-  row("compiler/corpus-release", "the trace corpus, release build", corpus("--release"), { when: "daily", needs: BUILT, reads: ["tests/trace/"] }),
-  row("std/wpt-release", "Web Platform Tests, release build", webPlatform("release"), { when: "daily", needs: BUILT }),
-  row("compiler/bootstrap", "three stages with the same bytes, and a moved prefix works", { body: "tools/gates/suites/builds.mjs" }, { when: "daily", needs: ["runtime", "llvm"], reads: ["lith"] }),
-  row("lapis/traces", "Lapis UI programs render the recorded frames", { script: "tests/lapis-probe/run-traces.mjs" }, { when: "daily", needs: BUILT, reads: ["examples/"] }),
-  row("product/linux-real", "Linux desktop services for real", { body: "tools/gates/suites/linux-real.mjs" }, { when: "daily", needs: [...BUILT, "desktop"], cores: 4, reads: ["tests/linux-env/", "tests/linux-env/real.sh"] }),
-  row("product/installed-lapis", "the Lapis template builds and runs on an installed toolchain", inCompiler("e2e-installed-lapis"), { when: "daily", needs: BUILT, limitMs: 3 * 60 * 60_000 }),
-  row("lapis/editor-random", "the editor under random edits", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/lapis-editor/test/engine.test.mjs"] }),
-  row("runtime/embedded32", "32-bit embedded builds", { script: "tests/embedded32/run.sh" }, { when: "daily", needs: ["llvm", "qemu-arm"], reads: ["runtime"] }),
-  row("compiler/fuzz-mir", "random MIR programs", { script: "tools/fuzz/fuzz-mir.mjs", args: ({ seeds, threads, tier }) => ["--seeds", seeds(tier === "release" ? 10000 : 2000), "--jobs", String(threads)], env: verified, splits: true }, { when: "daily", needs: BUILT }),
-  row("compiler/gc-count", "allocation counts do not grow", { script: "tools/gates/gc-count-gate.mjs" }, { when: "daily", needs: BUILT }),
-  row("runtime/gc-sab", "GC under shared-buffer stress", { script: "tools/stress/stress-gc-sab.mjs", args: () => ["--seeds", "0..3"] }, { when: "daily", needs: BUILT }),
-  row("runtime/warm-check", "a warm inspector session answers in time", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: [...BUILT, "inspect-runtime"], lease: "quiet", reads: ["tools/test/inspector-session.test.mjs"] }),
-  row("runtime/hot-soak", "many hot updates", { script: "tools/stress/hot-soak.mjs", args: ({ tier }) => [tier === "release" ? "10000" : "1000"] }, { when: "daily", needs: BUILT }),
-  row("compiler/aliased-values", "every value and container after an alias replaced it", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/e2e-aliased-value.test.mjs"] }),
-  row("compiler/fe-differential", "incremental front end equals a fresh one", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/fe-incremental-differential.test.mjs"] }),
+  row("compiler/corpus-release", "release corpus", "the trace corpus, release build", corpus("--release"), { when: "daily", needs: BUILT, reads: ["tests/trace/"] }),
+  row("std/wpt-release", "release corpus", "Web Platform Tests, release build", webPlatform("release"), { when: "daily", needs: BUILT }),
+  row("compiler/bootstrap", "bootstrap", "three stages with the same bytes, and a moved prefix works", { body: "tools/gates/suites/builds.mjs" }, { when: "daily", needs: ["runtime", "llvm"], reads: ["lith"] }),
+  row("lapis/traces", "lapis daily", "Lapis UI programs render the recorded frames", { script: "tests/lapis-probe/run-traces.mjs" }, { when: "daily", needs: BUILT, reads: ["examples/"] }),
+  row("product/linux-real", "platform packages", "Linux desktop services for real", { body: "tools/gates/suites/linux-real.mjs" }, { when: "daily", needs: [...BUILT, "desktop"], cores: 4, reads: ["tests/linux-env/", "tests/linux-env/real.sh"] }),
+  row("product/installed-lapis", "lapis daily", "the Lapis template builds and runs on an installed toolchain", inCompiler("e2e-installed-lapis"), { when: "daily", needs: BUILT, limitMs: 3 * 60 * 60_000 }),
+  row("lapis/editor-random", "lapis daily", "the editor under random edits", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/lapis-editor/test/engine.test.mjs"] }),
+  row("runtime/embedded32", "embedded", "32-bit embedded builds", { script: "tests/embedded32/run.sh" }, { when: "daily", needs: ["llvm", "qemu-arm"], reads: ["runtime"] }),
+  row("compiler/fuzz-mir", "fuzz", "random MIR programs", { script: "tools/fuzz/fuzz-mir.mjs", args: ({ seeds, threads, tier }) => ["--seeds", seeds(tier === "release" ? 10000 : 2000), "--jobs", String(threads)], env: verified, splits: true }, { when: "daily", needs: BUILT }),
+  row("compiler/gc-count", "stress and soak", "allocation counts do not grow", { script: "tools/gates/gc-count-gate.mjs" }, { when: "daily", needs: BUILT }),
+  row("runtime/gc-sab", "stress and soak", "GC under shared-buffer stress", { script: "tools/stress/stress-gc-sab.mjs", args: () => ["--seeds", "0..3"] }, { when: "daily", needs: BUILT }),
+  row("runtime/warm-check", "stress and soak", "a warm inspector session answers in time", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: [...BUILT, "inspect-runtime"], lease: "quiet", reads: ["tools/test/inspector-session.test.mjs"] }),
+  row("runtime/hot-soak", "stress and soak", "many hot updates", { script: "tools/stress/hot-soak.mjs", args: ({ tier }) => [tier === "release" ? "10000" : "1000"] }, { when: "daily", needs: BUILT }),
+  row("compiler/aliased-values", "fuzz", "every value and container after an alias replaced it", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/e2e-aliased-value.test.mjs"] }),
+  row("compiler/fe-differential", "fuzz", "incremental front end equals a fresh one", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/fe-incremental-differential.test.mjs"] }),
 
   // ---- Before a release, and on Windows ----
-  row("product/release-oci", "the release layout of a toolchain", { script: "tools/build/release-oci.mjs", args: () => ["--check"] }, { when: "release", needs: ["runtime", "inspect-runtime", "lith"] }),
-  row("product/windows", "Windows integration", { body: "tools/gates/suites/windows.mjs" }, { needs: [...BUILT, "windows"], reads: ["tests/windows/"] }),
+  row("product/release-oci", "release", "the release layout of a toolchain", { script: "tools/build/release-oci.mjs", args: () => ["--check"] }, { when: "release", needs: ["runtime", "inspect-runtime", "lith"] }),
+  row("product/windows", "windows", "Windows integration", { body: "tools/gates/suites/windows.mjs" }, { needs: [...BUILT, "windows"], reads: ["tests/windows/"] }),
 ];
 
+/** Whether `--shard` can take a part of a suite. */
+export const canSplit = suite => suite.splits === true || (suite.tests !== undefined && !suite.body);
 export const suiteById = id => SUITES.find(suite => suite.id === id);
 
 const TIERS = ["check", "mr", "daily", "release"];
@@ -160,7 +163,7 @@ export const inTier = (suite, tier) => TIERS.indexOf(suite.when) <= TIERS.indexO
 export const missingOn = (suite, platform) => suite.needs.filter(need => !["runtime", "inspect-runtime", "lith"].includes(need) && !MACHINES[platform].includes(need));
 
 export function table() {
-  const rows = [["id", "when", "needs", "proves"], ...SUITES.map(suite => [suite.id, suite.when, suite.needs.join(","), suite.proves])];
+  const rows = [["id", "job", "when", "needs", "proves"], ...SUITES.map(suite => [suite.id, suite.job, suite.when, suite.needs.join(","), suite.proves])];
   const width = rows[0].map((_, i) => Math.max(...rows.map(cells => cells[i].length)));
   return rows.map(cells => cells.map((cell, i) => i === cells.length - 1 ? cell : cell.padEnd(width[i])).join("  ")).join("\n");
 }
