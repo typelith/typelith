@@ -9,7 +9,7 @@ import type { CodeGen } from "../functions/m5-codegen.ts";
 import { atomsOf, unboxTo } from "../functions/m5-type-check.ts";
 import { NUM_TYID, type UnitBuilder } from "../ir/m5-unit.ts";
 import { RAISE_TYPE_ERROR } from "../ir/m5-support.ts";
-import { CG_INSTANCEOF, CG_RAISE, CG_TYPE_ERROR, HOT_RELAID, llGlobal } from "../ir/m5-mangle.ts";
+import { CG_INSTANCEOF, CG_RAISE, CG_TYPE_ERROR, HOT_PATCHED, llGlobal } from "../ir/m5-mangle.ts";
 
 const LAYOUT_ERROR = "lith_cg_layout_error";
 
@@ -70,11 +70,14 @@ export function fieldGuard(cg: CodeGen, stack: boolean, view: ProgramView, cls: 
   // of mixed layouts, so the ordinary slot and deletion checks apply.
   if (f.mixed) return undefined;
   const expected = cg.number(NUM_TYID, cls, "", cg.unit.sym.tyid(cls));
-  const fast = cg.newLabel("layout"), check = cg.newLabel("relaid"), slow = cg.newLabel("migrate"), done = cg.newLabel("field");
-  // Until a patch changes a layout, the receiver is what its static type says: the class or a subclass, whose fields begin with
-  // the same slots. So only then is its type number asked, and a subclass is as fast as the class itself
-  const relaid = cg.assign(`load i32, ptr ${cg.unit.useExternData(HOT_RELAID, "i32", true)}, align 4`);
-  const clean = cg.assign(`icmp eq i32 ${relaid}, 0`);
+  const fast = cg.newLabel("layout"), check = cg.newLabel("patched"), slow = cg.newLabel("migrate"), done = cg.newLabel("field");
+  // Until a patch is applied the program is the one that was type checked and the unboxes are those of a build without hot reload:
+  // the receiver is the class or a subclass, whose fields begin with the same slots, so its type number is not asked. A patch
+  // sets the flag before it publishes anything and nothing clears it: from then on every access asks, and one on a subclass
+  // looks the field up by name. A patch is applied between two turns of the main isolate, so no frame is between test and access,
+  // and beside live Workers it changes nothing they reach
+  const patched = cg.assign(`load i32, ptr ${cg.unit.useExternData(HOT_PATCHED, "i32", true)}, align 4`);
+  const clean = cg.assign(`icmp eq i32 ${patched}, 0`);
   cg.line(`br i1 ${clean}, label %${fast}, label %${check}`);
   cg.startLabel(check);
   const exact = cg.assign(`icmp eq i32 ${cg.typeId(obj)}, ${expected}`);
