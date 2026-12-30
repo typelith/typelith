@@ -1445,3 +1445,4 @@
 {"name":"own/super-constructor","src":"0397a8c83650cafb","exit":0}
 {"name":"own/object-rest-excluded-getter","src":"af34df1bd87f1755","exit":0}
 {"name":"own/optional-chain-on-undefined","src":"7438ac71f8d2d7fb","exit":0}
+{"name":"own/optional-member-call-parens","src":"9d352b8d6d43f019","exit":0}

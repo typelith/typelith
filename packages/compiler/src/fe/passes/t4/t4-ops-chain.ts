@@ -89,7 +89,7 @@ import {
   type LOp,
   type UpdateOp,
 } from "../../../hir/schema.ts";
-import type { WorkSeg } from "../../../hir/tree/segment.ts";
+import { BIND_LET, type WorkSeg } from "../../../hir/tree/segment.ts";
 import { TY_FUNC, TY_NULL, TY_OBJECT, TY_UNDEFINED, TY_UNION, TY_VOID, TypeTable } from "../../../hir/types/types.ts";
 import { desugarTaggedTemplate } from "./t4-template.ts";
 import { IS_RELATIONAL, dispatchNumeric, isNumberBigintUnion, numericKindsOf, widenTo } from "./t4-numeric-union.ts";
@@ -231,6 +231,8 @@ class OpsChainDesugarer extends T4PassBase {
     switch (kind) {
       case TK_OPT_CHAIN:
         return this.desugarOptChain(id);
+      case TK_CALL:
+        return this.desugarCall(id);
       case TK_ASSIGN: {
         const op = readAssignOp(this.work, this.work.at(id, TK_ASSIGN));
         if (op !== AOP_ASSIGN) {
@@ -275,7 +277,39 @@ class OpsChainDesugarer extends T4PassBase {
 
   // ---- 4.1 Optional chain desugaring (keeps the short-circuit range of the whole TK_OPT_CHAIN, single evaluation of the receiver of optional method calls, and this) ----
 
+  /**
+   * `(a?.b)(…)`: the parentheses end the short circuit, but the value is still a reference to the member and the call passes a as `this`. The last link stores its
+   * receiver in a variable; when the chain was left early the callee is undefined and the call throws.
+   */
+  private desugarCall(id: NodeId): NodeId {
+    const work = this.work;
+    let callee = asNodeId(work.slotA(id));
+    while (work.kindOf(callee) === HK_CONVERT) callee = asNodeId(work.slotA(callee));
+    const last = work.kindOf(callee) === TK_OPT_CHAIN ? work.kindOf(asNodeId(work.slotA(callee))) : NK_NONE;
+    if ((work.flagsOf(id) & FLAG_CALL_THIS) !== 0 || (last !== TK_OPT_PROP && last !== HK_PROP && last !== TK_OPT_ELEM && last !== HK_ELEM)) {
+      mapChildrenInPlace(work, id, this.visitChild);
+      return id;
+    }
+    const type = work.typeOf(id), args = copyCallArgs(work, id), targs = copyCallTypeArgs(work, id);
+    const unknownTy = this.typeTable.internUnknown(), undefTy = this.typeTable.internUndefined();
+    const receiver = this.newTemp("optRecv", unknownTy, BIND_LET);
+    this.memberReceiver = { chain: callee, receiver };
+    const fn = this.visitExpr(asExprId(work.slotA(id)));
+    const out = withNodeOrigin(work, id, (): ExprId => {
+      const call = this.tb.call(type, fn, [emitTempIdent(this.tb, receiver), ...this.desugarExprList(args)], targs);
+      work.setFlags(call, FLAG_CALL_THIS);
+      return this.ed.blockExpr(type, [this.ed.letStmt(receiver.bind, this.ed.litUndef(undefTy), VAR_LET)], call);
+    });
+    work.freeNode(id);
+    return out;
+  }
+
+  /** The chain whose last link, a member access, stores its receiver (desugarCall). */
+  private memberReceiver: { readonly chain: NodeId; readonly receiver: SynthBindInfo } | undefined;
+
   private desugarOptChain(chainId: NodeId): ExprId {
+    const receiver = this.memberReceiver?.chain === chainId ? this.memberReceiver.receiver : undefined;
+    if (receiver !== undefined) this.memberReceiver = undefined;
     const work = this.work;
     const chainType = work.typeOf(chainId);
     const innerRoot = asExprId(work.slotA(chainId));
@@ -353,7 +387,7 @@ class OpsChainDesugarer extends T4PassBase {
     }
 
     const loweredBase = this.visitExpr(cur);
-    const result = withNodeOrigin(work, chainId, () => this.buildChainStep(links, 0, loweredBase, chainType));
+    const result = withNodeOrigin(work, chainId, () => this.buildChainStep(links, 0, loweredBase, chainType, receiver));
 
     // Release the dismantled links and the TK_OPT_CHAIN shell so that no TK_OPT_* remains.
     for (let i = 0; i < links.length; i++) {
@@ -369,6 +403,7 @@ class OpsChainDesugarer extends T4PassBase {
     index: number,
     curExpr: ExprId,
     chainResultType: LocalTypeId,
+    receiver?: SynthBindInfo,
   ): ExprId {
     if (index >= links.length) return curExpr;
     const link = links[index]!;
@@ -381,24 +416,29 @@ class OpsChainDesugarer extends T4PassBase {
     const work = this.work;
     const ed = this.ed;
     const tb = this.tb;
+    const stored = (base: ExprId): ExprId => {
+      if (receiver === undefined || index !== links.length - 1) return base;
+      const type = inferExprType(work, base);
+      return ed.seq(type, tb.assign(type, AOP_ASSIGN, emitTempIdent(tb, receiver), base), emitTempIdent(tb, receiver, type));
+    };
 
     if (!link.isOpt) {
       const nextExpr = withNodeOrigin(work, link.origNode, (): ExprId => {
         if (link.kind === "check") return ed.convert(linkTy, CONV_CHECK, curExpr);
         if (link.kind === "prop") {
-          return ed.prop(linkTy, curExpr, link.propStr);
+          return ed.prop(linkTy, stored(curExpr), link.propStr);
         }
         if (link.kind === "priv") {
           return tb.privateName(linkTy, curExpr, link.privStr);
         }
         if (link.kind === "elem") {
-          return ed.elem(linkTy, curExpr, this.visitExpr(link.rawIndexExpr));
+          return ed.elem(linkTy, stored(curExpr), this.visitExpr(link.rawIndexExpr));
         }
         const args = this.desugarExprList(link.rawArgs);
         const calleeTy = stripNullishType(this.typeTable, work.typeOf(curExpr));
         return tb.call(this.innerCallType(index === links.length - 1, calleeTy, linkTy), curExpr, args, link.targs);
       });
-      return this.buildChainStep(links, index + 1, nextExpr, chainResultType);
+      return this.buildChainStep(links, index + 1, nextExpr, chainResultType, receiver);
     }
 
     const undefTy = this.typeTable.internUndefined();
@@ -419,12 +459,12 @@ class OpsChainDesugarer extends T4PassBase {
         if (isNullishType(this.typeTable, storedTy)) return ed.seq(chainResultType, curExpr, ed.litUndef(undefTy));
         const baseTemp = this.ensureStoredInTemp(curExpr, "opt", stmts);
         const nonNullTy = stripNullishType(this.typeTable, isNullishType(this.typeTable, receiverTy) ? storedTy : receiverTy);
-        const nonNullBase = emitTempIdent(tb, baseTemp, nonNullTy);
+        const nonNullBase = stored(emitTempIdent(tb, baseTemp, nonNullTy));
         const stepExpr: ExprId =
           link.kind === "prop"
             ? ed.prop(linkTy, nonNullBase, link.propStr)
             : ed.elem(linkTy, nonNullBase, this.visitExpr(link.rawIndexExpr));
-        const restExpr = this.buildChainStep(links, index + 1, stepExpr, chainResultType);
+        const restExpr = this.buildChainStep(links, index + 1, stepExpr, chainResultType, receiver);
         const cond = ed.cond(
           chainResultType,
           emitNullishTest(ed, tb, this.typeTable, baseTemp),
@@ -455,7 +495,7 @@ class OpsChainDesugarer extends T4PassBase {
         const callExpr = tb.call(this.innerCallType(index === links.length - 1, nonNullFnTy, linkTy), fn,
           [emitTempIdent(tb, recvTemp, nonNullRecvTy), ...args], link.targs);
         work.setFlags(callExpr, FLAG_CALL_THIS);
-        const restExpr = this.buildChainStep(links, index + 1, callExpr, chainResultType);
+        const restExpr = this.buildChainStep(links, index + 1, callExpr, chainResultType, receiver);
         const cond = ed.cond(
           chainResultType,
           emitNullishTest(ed, tb, this.typeTable, fnTemp),
@@ -470,7 +510,7 @@ class OpsChainDesugarer extends T4PassBase {
       const nonNullFnTy = stripNullishType(this.typeTable, fnTemp.typeId);
       const args = this.desugarExprList(link.rawArgs);
       const callExpr = tb.call(this.innerCallType(index === links.length - 1, nonNullFnTy, linkTy), emitTempIdent(tb, fnTemp, nonNullFnTy), args, link.targs);
-      const restExpr = this.buildChainStep(links, index + 1, callExpr, chainResultType);
+      const restExpr = this.buildChainStep(links, index + 1, callExpr, chainResultType, receiver);
       const cond = ed.cond(
         chainResultType,
         emitNullishTest(ed, tb, this.typeTable, fnTemp),
