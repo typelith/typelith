@@ -489,7 +489,7 @@ it("messages carry no place, and a dev build keeps one located call for each pla
   const manifest = { ...FAKE_LAYOUT, lineTables: true, debugInfo: true };
   const units = emitDevUnits(fe, { ...manifest, inspect: true, hot: true });
   const dev = userUnit(units).llText;
-  assert.match(dev, /lith_inspect_push/);
+  assert.match(dev, /lith_inspect_thread/);
   assert.match(dev, /call void @"lith_cg_raise".* cold nomerge, !dbg !\d+/);
   for (const unit of units) assert.doesNotMatch(unit.llText, /declared type @/);
   const release = emitDevUnits(fe, manifest, releaseLowering());

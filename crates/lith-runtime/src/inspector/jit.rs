@@ -36,7 +36,7 @@ impl Session {
         ))
     }
 
-    // No Heap, Isolate, SHADOW or OBJECTS reference can survive the call.
+    // No Heap, Isolate, frames or OBJECTS reference can survive the call.
     pub(super) unsafe fn evaluate(
         &mut self,
         iso: *mut Isolate,

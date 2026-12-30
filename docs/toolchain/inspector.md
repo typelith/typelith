@@ -17,6 +17,8 @@ Before the program ends, by running out of work, by an uncaught error, by `proce
 
 ## Profiles
 
+While a client takes a CPU profile, a timer says when a sample is due, each millisecond unless the client asks for another interval, and the next statement of the program takes it. A sample stands for the time until the next one, so a long call into the runtime counts for the statement before it. Without a profile there is no timer.
+
 | What | Bound | At the bound |
 | --- | --- | --- |
 | CPU samples | 65,536 | The oldest are left out |

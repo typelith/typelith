@@ -324,6 +324,135 @@ ${restart ? "setTimeout" : "setInterval"}(() => { const n = tick(); if (n < 0) c
   assert.doesNotMatch(stderr(), /"code":"startup_exit"/);
 });
 
+// The debugger walks records in the stack frames of the program. One that stays behind points into a dead frame, and would stand
+// in every stack from then on.
+test("every way out of a function takes its record along", { timeout: 180000 }, async t => {
+  const { call, packets, until, breakpoint, exit, stdout } = await attach(t, `function here(way: string): void {
+  console.log(way);
+}
+function check(n: number): number { if (n > 0) throw new Error("no"); return n; }
+function* numbers(): Generator<number> {
+  try { yield 1; yield 2; } finally { here("closing"); }
+}
+async function waits(fails: boolean): Promise<number> {
+  try { await null; return check(fails ? 1 : 0); } catch { await null; return 2; } finally { await null; }
+}
+async function* ticks(): AsyncGenerator<number> {
+  try { yield 1; yield 2; } finally { await null; }
+}
+const ways: [string, () => void | Promise<unknown>][] = [
+  ["a return", () => { check(0); }],
+  ["a throw", () => { check(1); }],
+  ["a throw through a sort", () => { [3, 1, 2].sort(() => check(1)); }],
+  ["a throw through a replacement", () => { "a-b".replace(/-/, () => String(check(1))); }],
+  ["a throw through a reviver", () => { JSON.parse("[1]", () => check(1)); }],
+  ["a generator closed early", () => { for (const n of numbers()) { check(0); break; } }],
+  ["a generator thrown into", () => { const g = numbers(); g.next(); g.throw(new Error("in")); }],
+  ["a wait inside a try", () => waits(false)],
+  ["a wait inside a try that fails", () => waits(true)],
+  ["an async generator closed early", async () => { for await (const n of ticks()) { check(0); break; } }],
+];
+async function main(): Promise<void> {
+  await null;
+  here("start");
+  for (const [way, leave] of ways) {
+    try { await leave(); } catch { await null; }
+    here(way);
+  }
+}
+main();
+`);
+  await breakpoint(1);
+  let seen = 0;
+  const stop = async method => {
+    await call(method);
+    const { callFrames } = await until(() => packets.filter(p => p.method === "Debugger.paused")[seen]?.params);
+    seen++;
+    const { result } = await call("Debugger.evaluateOnCallFrame", { callFrameId: callFrames[0].callFrameId, expression: "way", throwOnSideEffect: true });
+    return [result.value, callFrames.map(f => f.functionName)];
+  };
+  const [first, base] = await stop("Runtime.runIfWaitingForDebugger");
+  assert.equal(first, "start");
+  assert.deepEqual(base.slice(0, 2).map(name => name.split(/[.$@]/)[0]), ["here", "main"]);
+  for (const way of ["a return", "a throw", "a throw through a sort", "a throw through a replacement", "a throw through a reviver",
+    "closing", "a generator closed early", "closing", "a generator thrown into", "a wait inside a try", "a wait inside a try that fails",
+    "an async generator closed early"]) {
+    await t.test(way, async () => {
+      const [name, frames] = await stop("Debugger.resume");
+      assert.equal(name, way);
+      if (way === "closing") assert.ok(frames.length > base.length && frames.some(f => f.includes("numbers")), frames.join());
+      else assert.deepEqual(frames, base);
+    });
+  }
+  await call("Debugger.resume");
+  assert.deepEqual(await exit, [0, null]);
+  assert.match(stdout(), /an async generator closed early\s*$/);
+});
+
+test("a step over the end of a function stops in its caller, not in the next call from there", { timeout: 120000 }, async t => {
+  const { call, packets, until, breakpoint, exit } = await attach(t, `function f(): number {
+  const a = 1;
+  return a;
+}
+function g(): number {
+  const b = 2;
+  return b;
+}
+function sum(): void {
+  const s = f() + g();
+  console.log(s);
+}
+sum();
+`);
+  await breakpoint(2);
+  let seen = 0;
+  const stop = async method => {
+    await call(method);
+    return (await until(() => packets.filter(p => p.method === "Debugger.paused")[seen++]?.params ?? (seen--, undefined))).callFrames[0];
+  };
+  assert.equal((await stop("Runtime.runIfWaitingForDebugger")).location.lineNumber, 2);
+  const after = await stop("Debugger.stepOver");
+  assert.deepEqual([after.functionName, after.location.lineNumber], ["sum", 10]);
+  await call("Debugger.resume");
+  assert.deepEqual(await exit, [0, null]);
+});
+
+// A patch comes when no function runs, but a coroutine may wait: its old code goes on with the old description of itself.
+test("a coroutine of a replaced version keeps its own lines and variables", { timeout: 180000 }, async t => {
+  const version = lines => `${lines}const held: { go: () => void } = { go: () => {} };
+async function old(seed: number): Promise<void> {
+  await new Promise<void>(resolve => { held.go = resolve; });
+  const value = seed + ${lines.length + 1};
+  console.log("value", value);
+}
+function tick(): number { return ${lines.length}; }
+let started = false;
+const timer = setInterval(() => {
+  if (!started) { started = true; old(40); }
+  if (tick() > 0) { clearInterval(timer); held.go(); }
+}, 50);
+`;
+  const { call, packets, until, entry, file, breakpoint, stderr, stdout, exit } = await attach(t, version(""));
+  const parsed = () => packets.filter(p => p.method === "Debugger.scriptParsed" && p.params.url === file);
+  const first = parsed().at(-1).params.scriptId;
+  const bp = await call("Debugger.setBreakpoint", { location: { scriptId: first, lineNumber: 4 } });
+  await call("Runtime.runIfWaitingForDebugger");
+  await until(() => stderr().includes("[hot-ready]"));
+  await delay(300);
+  writeFileSync(entry, version("\n\n"));
+  const { callFrames, hitBreakpoints } = await until(() => packets.find(p => p.method === "Debugger.paused")?.params);
+  assert.doesNotMatch(stderr(), /hot-restart/);
+  assert.ok(parsed().length > 1);
+  assert.deepEqual(hitBreakpoints, [bp.breakpointId]);
+  assert.deepEqual([callFrames[0].location.scriptId, callFrames[0].location.lineNumber], [first, 4]);
+  assert.equal((await call("Debugger.evaluateOnCallFrame", {
+    callFrameId: callFrames[0].callFrameId, expression: "value", throwOnSideEffect: true,
+  })).result.value, 41);
+  await call("Debugger.resume");
+  assert.deepEqual(await exit, [0, null]);
+  assert.match(stdout(), /value 41/);
+});
+
 // With the one-byte poll a million iterations can finish before the stdout
 // notification makes a round trip. Keep a longer bounded loop and the same stop.
 test("Debugger.pause interrupts a tight loop at a back edge", { timeout: 90000 }, async t => {
@@ -670,8 +799,8 @@ setTimeout(() => { fail(7); }, 100);
   await call("Runtime.runIfWaitingForDebugger");
   const details = (await until(() => packets.find(p => p.method === "Runtime.exceptionThrown"))).params.exceptionDetails;
   t.diagnostic(JSON.stringify(details));
-  // Without recorded lines a frame names the first statement of its function, here the one that throws.
-  assert.ok(details.exception.description.startsWith(`RangeError: boom 7\n    at fail (${file}:2:3)\n`), details.exception.description);
+  // The statement that throws, which is not the first one of its function.
+  assert.ok(details.exception.description.startsWith(`RangeError: boom 7\n    at fail (${file}:2:14)\n`), details.exception.description);
   assert.deepEqual([details.url, details.lineNumber], [file, 1]);
   assert.equal(details.stackTrace.callFrames[0].functionName, "fail");
   await until(() => /the program exited with code 1;[^]*"code":"runtime_exit"/.test(stderr()));

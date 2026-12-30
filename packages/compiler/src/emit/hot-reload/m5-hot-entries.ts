@@ -18,17 +18,16 @@ export function layoutEntry(unit: UnitBuilder, name: keyof typeof layoutEntries)
 // Only statement and exception polls may service owner-thread requests. Entry, exit and console
 // observation must neither trigger a managed collection nor call user code.
 export const inspectEntries = {
-  lith_inspect_push: ["ptr", "Value", "i32", "Value", "Value", "Value", "Value", "i32", "i32", "i32", "i32"],
-  lith_inspect_gate: [],
-  lith_inspect_poll: ["ptr", "i32", "i32", "i32", "ptr", "i32"],
+  lith_inspect_thread: [],
+  lith_inspect_enter: ["ptr", "Value", "i32"],
+  lith_inspect_suspend: ["ptr"],
+  lith_inspect_poll: ["ptr", "i32", "ptr", "i32"],
   lith_inspect_exception: ["ptr", "i32"],
-  lith_inspect_resume: ["ptr", "i32"],
-  lith_inspect_pop: ["ptr", "i32"],
   lith_inspect_console: ["ptr", "i32", "Value"],
 } as const;
 
 export function inspectEntry(unit: UnitBuilder, name: keyof typeof inspectEntries): string {
-  return unit.useExternFn(name, name === "lith_inspect_gate" ? "ptr" : "void", inspectEntries[name].map(type => type === "Value" ? unit.codec.word : type));
+  return unit.useExternFn(name, name === "lith_inspect_thread" ? "ptr" : "void", inspectEntries[name].map(type => type === "Value" ? unit.codec.word : type));
 }
 
 // Keep the static read on the resident branch. No out-of-image id is

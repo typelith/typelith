@@ -42,9 +42,9 @@ struct Parser<'a> {
     /// The right side of a decided `&&` or `||` is parsed, not read.
     skip: bool,
     heap: &'a Heap,
-    frame: &'a DebugShadowFrame,
+    frame: &'a Detail,
 }
-fn parse(heap: &Heap, frame: &DebugShadowFrame, input: &str) -> Result<Operand, RpcError> {
+fn parse(heap: &Heap, frame: &Detail, input: &str) -> Result<Operand, RpcError> {
     if input.len() > 4096 {
         return Err(refuse());
     }
@@ -55,11 +55,11 @@ fn parse(heap: &Heap, frame: &DebugShadowFrame, input: &str) -> Result<Operand, 
     }
     Ok(result)
 }
-pub(super) fn read(heap: &Heap, frame: &DebugShadowFrame, input: &str) -> ResultValue {
+pub(super) fn read(heap: &Heap, frame: &Detail, input: &str) -> ResultValue {
     parse(heap, frame, input)?.value()
 }
 /// Whether a breakpoint condition holds.
-pub(super) fn test(heap: &Heap, frame: &DebugShadowFrame, input: &str) -> Result<bool, RpcError> {
+pub(super) fn test(heap: &Heap, frame: &Detail, input: &str) -> Result<bool, RpcError> {
     Ok(parse(heap, frame, input)?.truthy())
 }
 fn boolean(b: bool) -> Value {

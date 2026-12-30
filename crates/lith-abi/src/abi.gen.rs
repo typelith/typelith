@@ -1,4 +1,4 @@
-// lith-formal sha256 7f883bab3c7cd850931243fbf0e97ed7bd665dc1a5fbd3747e5a0c51a937adf7
+// lith-formal sha256 78696046f624b2a60abe22658026812a61d73f356f0bd173f5b2dd8d1b9ac0ea
 // Generated from LithFormal/AbiSpec.lean; edit the specification.
 #[cfg(target_pointer_width = "64")]
 pub type JsFloat = f64;
@@ -139,6 +139,11 @@ pub const STATUS_DATA_CLONE_ERROR: Status = Status(8);
 pub const REFERENCE_SCOPE_CURRENT: u32 = 0;
 pub const REFERENCE_SCOPE_CLOSED: u32 = 1;
 pub const REFERENCE_SCOPE_FOREIGN: u32 = 2;
+pub const INSPECT_TSX: u32 = 1;
+pub const INSPECT_COROUTINE: u32 = 2;
+pub const INSPECT_RAISED: u32 = 2147483648;
+pub const INSPECT_CHAINS: u8 = 1;
+pub const INSPECT_STATEMENTS: u8 = 2;
 pub const HOT_MAGIC: u64 = 3554553177771886924;
 pub const HOT_COMMIT: u64 = 2;
 pub const MAIN_ISOLATE_ONLY: u64 = 1;
@@ -225,6 +230,30 @@ pub const HOT_TABLE_SIZE: u32 = 16;
 pub const OFF_IDLE_ISOLATES: u32 = 8;
 #[cfg(target_pointer_width = "32")]
 pub const OFF_IDLE_ISOLATES: u32 = 4;
+#[cfg(target_pointer_width = "64")]
+pub const OFF_INSPECT_FRAME_FUNCTION: u32 = 8;
+#[cfg(target_pointer_width = "32")]
+pub const OFF_INSPECT_FRAME_FUNCTION: u32 = 4;
+#[cfg(target_pointer_width = "64")]
+pub const OFF_INSPECT_FRAME_COROUTINE: u32 = 16;
+#[cfg(target_pointer_width = "32")]
+pub const OFF_INSPECT_FRAME_COROUTINE: u32 = 8;
+#[cfg(target_pointer_width = "64")]
+pub const OFF_INSPECT_FRAME_DETAIL: u32 = 24;
+#[cfg(target_pointer_width = "32")]
+pub const OFF_INSPECT_FRAME_DETAIL: u32 = 12;
+#[cfg(target_pointer_width = "64")]
+pub const OFF_INSPECT_FRAME_SITE: u32 = 28;
+#[cfg(target_pointer_width = "32")]
+pub const OFF_INSPECT_FRAME_SITE: u32 = 16;
+#[cfg(target_pointer_width = "64")]
+pub const INSPECT_FRAME_SIZE: u32 = 32;
+#[cfg(target_pointer_width = "32")]
+pub const INSPECT_FRAME_SIZE: u32 = 20;
+#[cfg(target_pointer_width = "64")]
+pub const OFF_INSPECT_TOP: u32 = 8;
+#[cfg(target_pointer_width = "32")]
+pub const OFF_INSPECT_TOP: u32 = 4;
 #[cfg(target_pointer_width = "64")]
 pub const IDLE_CONTEXT_SIZE: u32 = 16;
 #[cfg(target_pointer_width = "32")]
@@ -1053,6 +1082,102 @@ const _: () = {
     assert!(core::mem::offset_of!(RuntimeSymbols, count) == 0);
     assert!(core::mem::offset_of!(RuntimeSymbols, rows) == 8);
     assert!(core::mem::offset_of!(RuntimeSymbols, platform) == 12);
+};
+
+/// What the debugger knows of a function of a program built for it: static, one for each compiled body. Its texts are string
+/// literals.
+#[repr(C)]
+pub struct InspectFunction {
+    pub rows: *const StringHeader,
+    pub module: *const StringHeader,
+    pub name: *const StringHeader,
+    pub image: u32,
+    pub def: u32,
+    pub line: u32,
+    pub column: u32,
+    pub flags: u32,
+}
+#[cfg(target_pointer_width = "64")]
+const _: () = {
+    assert!(core::mem::size_of::<InspectFunction>() == 48);
+    assert!(core::mem::align_of::<InspectFunction>() == 8);
+    assert!(core::mem::offset_of!(InspectFunction, rows) == 0);
+    assert!(core::mem::offset_of!(InspectFunction, module) == 8);
+    assert!(core::mem::offset_of!(InspectFunction, name) == 16);
+    assert!(core::mem::offset_of!(InspectFunction, image) == 24);
+    assert!(core::mem::offset_of!(InspectFunction, def) == 28);
+    assert!(core::mem::offset_of!(InspectFunction, line) == 32);
+    assert!(core::mem::offset_of!(InspectFunction, column) == 36);
+    assert!(core::mem::offset_of!(InspectFunction, flags) == 40);
+};
+
+#[cfg(target_pointer_width = "32")]
+const _: () = {
+    assert!(core::mem::size_of::<InspectFunction>() == 32);
+    assert!(core::mem::align_of::<InspectFunction>() == 4);
+    assert!(core::mem::offset_of!(InspectFunction, rows) == 0);
+    assert!(core::mem::offset_of!(InspectFunction, module) == 4);
+    assert!(core::mem::offset_of!(InspectFunction, name) == 8);
+    assert!(core::mem::offset_of!(InspectFunction, image) == 12);
+    assert!(core::mem::offset_of!(InspectFunction, def) == 16);
+    assert!(core::mem::offset_of!(InspectFunction, line) == 20);
+    assert!(core::mem::offset_of!(InspectFunction, column) == 24);
+    assert!(core::mem::offset_of!(InspectFunction, flags) == 28);
+};
+
+/// The record of a running function, in its own stack frame: linked at its entry, unlinked at each return. `detail` is the number
+/// of what the debugger keeps for it, 0 at the entry. `site` is 1 + the statement it is at, or 0; INSPECT_RAISED is set in it
+/// while an exception leaves the function it called. `coroutine` has a value only with INSPECT_COROUTINE.
+#[repr(C)]
+pub struct InspectFrame {
+    pub previous: *mut InspectFrame,
+    pub function: *const InspectFunction,
+    pub coroutine: Value,
+    pub detail: u32,
+    pub site: u32,
+}
+#[cfg(target_pointer_width = "64")]
+const _: () = {
+    assert!(core::mem::size_of::<InspectFrame>() == 32);
+    assert!(core::mem::align_of::<InspectFrame>() == 8);
+    assert!(core::mem::offset_of!(InspectFrame, previous) == 0);
+    assert!(core::mem::offset_of!(InspectFrame, function) == 8);
+    assert!(core::mem::offset_of!(InspectFrame, coroutine) == 16);
+    assert!(core::mem::offset_of!(InspectFrame, detail) == 24);
+    assert!(core::mem::offset_of!(InspectFrame, site) == 28);
+};
+
+#[cfg(target_pointer_width = "32")]
+const _: () = {
+    assert!(core::mem::size_of::<InspectFrame>() == 20);
+    assert!(core::mem::align_of::<InspectFrame>() == 4);
+    assert!(core::mem::offset_of!(InspectFrame, previous) == 0);
+    assert!(core::mem::offset_of!(InspectFrame, function) == 4);
+    assert!(core::mem::offset_of!(InspectFrame, coroutine) == 8);
+    assert!(core::mem::offset_of!(InspectFrame, detail) == 12);
+    assert!(core::mem::offset_of!(InspectFrame, site) == 16);
+};
+
+/// What a compiled function reads of the debugger: whether a statement has to call it, and the innermost record of the thread.
+#[repr(C)]
+pub struct InspectThread {
+    pub gate: core::sync::atomic::AtomicU8,
+    pub top: *mut InspectFrame,
+}
+#[cfg(target_pointer_width = "64")]
+const _: () = {
+    assert!(core::mem::size_of::<InspectThread>() == 16);
+    assert!(core::mem::align_of::<InspectThread>() == 8);
+    assert!(core::mem::offset_of!(InspectThread, gate) == 0);
+    assert!(core::mem::offset_of!(InspectThread, top) == 8);
+};
+
+#[cfg(target_pointer_width = "32")]
+const _: () = {
+    assert!(core::mem::size_of::<InspectThread>() == 8);
+    assert!(core::mem::align_of::<InspectThread>() == 4);
+    assert!(core::mem::offset_of!(InspectThread, gate) == 0);
+    assert!(core::mem::offset_of!(InspectThread, top) == 4);
 };
 // This registry is evaluated by rustc, shared by the build script and layout generator.
 // DST size is the allocation prefix; the final offset is the start of the tail.

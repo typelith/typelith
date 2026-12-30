@@ -122,8 +122,6 @@ const NODES: usize = if cfg!(test) { 64 } else { 65536 };
 
 pub struct Cpu {
     start: Instant,
-    interval: u64,
-    due: u64,
     /// The latest `CAPACITY` samples.
     samples: VecDeque<Sample>,
     dropped: u64,
@@ -131,22 +129,16 @@ pub struct Cpu {
 }
 
 impl Cpu {
-    pub fn new(interval_us: u64) -> Self {
+    pub fn new() -> Self {
         Self {
             samples: VecDeque::new(),
             dropped: 0,
-            interval: interval_us.max(1),
-            due: 0,
             start: Instant::now(),
             frames: HashMap::new(),
         }
     }
 
-    /// Ask before building the stack for `tick`.
-    pub fn due(&self) -> bool {
-        self.start.elapsed().as_micros() as u64 >= self.due
-    }
-
+    /// The owner decides when a sample is due.
     pub fn tick(&mut self, stack: &[Frame]) {
         self.tick_at(self.start.elapsed().as_micros() as u64, stack);
     }
@@ -157,7 +149,6 @@ impl Cpu {
     }
 
     fn idle_at(&mut self, now: u64) {
-        self.due = now;
         if self.samples.back().is_none_or(|s| !s.stack.is_empty()) {
             self.push(now, Vec::new());
         }
@@ -172,10 +163,9 @@ impl Cpu {
     }
 
     fn tick_at(&mut self, now: u64, stack: &[Frame]) {
-        if now < self.due || stack.is_empty() {
+        if stack.is_empty() {
             return;
         }
-        self.due = now.saturating_add(self.interval);
         self.forget();
         // Bound a pathological recursion sample while retaining the caller
         // chain nearest the executing leaf.
@@ -374,9 +364,9 @@ mod tests {
 
     #[test]
     fn cooperative_sampling_and_a_full_buffer() {
-        let mut cpu = Cpu::new(10);
+        let mut cpu = Cpu::new();
         cpu.tick_at(1, &[frame(2)]);
-        cpu.tick_at(3, &[frame(4)]);
+        cpu.tick_at(3, &[]);
         cpu.tick_at(11, &[frame(2), frame(9)]);
         assert_eq!(cpu.samples[0].timestamp_us, 1);
         assert_eq!(cpu.profile(12, Frame::call_frame).field("timeDeltas"), &value!([1, 10]));
@@ -408,7 +398,7 @@ mod tests {
 
     #[test]
     fn waiting_is_idle_time_not_the_last_functions() {
-        let mut cpu = Cpu::new(10);
+        let mut cpu = Cpu::new();
         cpu.tick_at(1, &[frame(2)]);
         cpu.idle_at(3);
         cpu.idle_at(4);
@@ -421,7 +411,7 @@ mod tests {
 
     #[test]
     fn positions_are_scoped_to_their_module() {
-        let mut cpu = Cpu::new(1);
+        let mut cpu = Cpu::new();
         let mut other = frame(1);
         other.url = "file:///other.ts".into();
         cpu.tick_at(1, &[frame(1)]);
@@ -436,7 +426,7 @@ mod tests {
 
     #[test]
     fn new_positions_push_out_old_samples_and_are_counted() {
-        let mut cpu = Cpu::new(1);
+        let mut cpu = Cpu::new();
         for site in 0..10 {
             cpu.tick_at(site.into(), &[frame(site)]);
         }

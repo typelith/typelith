@@ -73,7 +73,9 @@ it("only inspect images emit certified calls, with balanced return, unwind and s
   const fe = await compileSource(source, { stdClosure: true });
   const manifest = { layoutHash: 1n, layoutSymbol: "lith_layout_v1", abi: checkoutAbi, hot: true, lineTables: true };
   const plain = emitDevUnits(fe, manifest);
-  for (const u of plain) assert.doesNotMatch(u.llText, /lith_inspect_/);
+  // Neither `lith watch` nor a release has an instruction of it.
+  const release = emitDevUnits(fe, { ...manifest, hot: false }, releaseLowering());
+  for (const u of [...plain, ...release]) assert.doesNotMatch(u.llText, /lith_inspect|%dbg\./);
   let patch;
   const lower = (view, modules) => {
     const out = lowerProgramDev(view, modules);
@@ -98,8 +100,8 @@ it("only inspect images emit certified calls, with balanced return, unwind and s
   const units = emitDevUnits(fe, { ...manifest, inspect: true }, lower, undefined, false);
   const ll = units.find(u => u.name === sym.moduleUnit("demo:main.ts")).llText;
   const root = units.find(u => u.name === "prog_root").llText;
-  for (const symbol of ["push", "pop", "poll", "console", "exception", "resume"]) assert.ok(root.includes(`c"lith_inspect_${symbol}"`));
-  assert.match(patch, /call void @"lith_inspect_push"[^\n]*, i32 17, i32 1, i32 2,/);
+  for (const symbol of ["thread", "enter", "suspend", "poll", "console", "exception"]) assert.ok(root.includes(`c"lith_inspect_${symbol}"`));
+  assert.match(patch, /@"lith_inspect\.[^\n]* = private unnamed_addr constant [^\n]*, i32 17, i32 \d+, i32 1, i32 2, i32 0 \}/);
   const llvm = openLlvm();
   try {
     for (const ir of [ll, patch]) {
@@ -107,25 +109,30 @@ it("only inspect images emit certified calls, with balanced return, unwind and s
       try { mod.verify(); } finally { mod.dispose(); }
     }
   } finally { llvm.close(); }
-  assert.match(ll, /exc:\n  call void @"lith_inspect_exception"\(ptr %iso, i32 1\)\n  call void @"lith_inspect_pop"[^\n]*\n  ret /);
+  assert.match(ll, /exc:\n  call void @"lith_inspect_exception"\(ptr %iso, i32 1\)\n  store ptr %dbg\.previous, ptr %dbg\.top, align 8\n  ret /);
   assert.match(ll, /lp\d+:\n  call void @"lith_inspect_exception"\(ptr %iso, i32 0\)\n  %ex\d+ = call i64 @lithrt_isolate_exception/);
-  assert.match(ll, /call void @"lith_inspect_poll"\(ptr %iso, i32 \d+, i32 1, i32 2,/);
+  assert.match(ll, /call void @"lith_inspect_poll"\(ptr %iso, i32 \d+, ptr [^,]+, i32 \d+\)/);
   assert.ok(units.some(u => u.llText.includes('call void @"lith_inspect_console"')));
+  let linked = 0;
   for (const fn of ll.split("\ndefine ").slice(1)) {
     const body = fn.slice(0, fn.indexOf("\n}"));
-    if (!body.includes('call void @"lith_inspect_push"')) continue;
-    assert.equal(body.match(/call void @"lith_inspect_push"/g).length, 1);
-    // The host can return a terminal sentinel before the first frame exists.
-    // Check each block so an extra pop cannot mask a missing one elsewhere.
-    const beforePush = body.slice(0, body.indexOf('call void @"lith_inspect_push"'));
-    assert.match(beforePush, /br i1 %stk\.low, label %stk\.trap, label %(bb\d+)\nstk\.trap:\n  call void @"?lith_cg_stack_exhausted"?\(\)\n  ret [^\n]+\n\1:/);
-    assert.doesNotMatch(beforePush, /lith_inspect_pop/);
+    const link = "store ptr %dbg.frame, ptr %dbg.top,", unlink = "store ptr %dbg.previous, ptr %dbg.top,";
+    if (!body.includes(link)) continue;
+    linked++;
+    assert.equal(body.split(link).length, 2);
+    // The host can return a terminal sentinel before the record is linked.
+    // Each return has its own unlinking right in front of it, so that none can stand for another.
+    const before = body.slice(0, body.indexOf(link));
+    assert.match(before, /br i1 %stk\.low, label %stk\.trap, label %(bb\d+)\nstk\.trap:\n  call void @"?lith_cg_stack_exhausted"?\(\)\n  ret [^\n]+\n\1:/);
+    assert.ok(!before.includes(unlink));
     for (const block of body.split(/\n(?=[^ \n]+:\n)/)) {
       const returns = block.match(/^  ret /gm)?.length ?? 0;
-      const pops = block.match(/call void @"lith_inspect_pop"/g)?.length ?? 0;
-      assert.equal(pops, block.startsWith("stk.trap:") ? 0 : returns, block);
+      const unlinked = block.match(/^  store ptr %dbg\.previous, ptr %dbg\.top, align 8(?:, !dbg !\d+)?\n(?:  %\w+ = [^\n]+\n)*  ret /gm)?.length ?? 0;
+      assert.equal(unlinked, block.startsWith("stk.trap:") ? 0 : returns, block);
+      assert.equal(block.split(unlink).length - 1, unlinked, block);
     }
   }
+  assert.ok(linked >= 4, linked + " functions with a record");
 });
 
 it("a split moves the suspend exit in just the specialized instance", () => {

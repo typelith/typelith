@@ -257,5 +257,5 @@ void loop();
   assert.ok(m, "missing [inspect-stats] output:\n" + err);
   const stats = JSON.parse(m[1]);
   assert.ok(stats.pollFull <= 64, "GATE regressed to permanently armed in .ts: " + JSON.stringify(stats));
-  assert.ok(stats.strDecode <= 600, "lith_inspect_push regressed to per-call UTF-16 decode: " + JSON.stringify(stats));
+  assert.ok(stats.strDecode <= 600, "a call decodes the texts of its function: " + JSON.stringify(stats));
 });

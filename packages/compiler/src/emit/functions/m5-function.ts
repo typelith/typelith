@@ -4,7 +4,7 @@ import { slotWords, slotLayout } from "../objects/m5-slot-layout.ts";
 import { OPEN_RECEIVERS, type ProvenReceiverDemand } from "../../hir/types/receiver-demand.ts";
 import { receiverOf } from "../../mir/legalization/m4-references.ts";
 import { fieldGuard, instanceTest } from "../hot-reload/m5-hot-layout.ts";
-import { CLOSURE_PREFIX_SLOTS, F32_CANONICAL_NAN, STACK_SENTINEL, STATUS_OK } from "../ir/m5-abi.gen.ts";
+import { CLOSURE_PREFIX_SLOTS, F32_CANONICAL_NAN, INSPECT_COROUTINE, INSPECT_STATEMENTS, INSPECT_TSX, STACK_SENTINEL, STATUS_OK } from "../ir/m5-abi.gen.ts";
 import { guardObjectWrite, objectValueSlot } from "../objects/m5-object-slot.ts";
 // The function part of pass 19 `m5-emit-ll`: one MIRᵢ function -> LLVM IR text.
 // Pure translation: representations and conversions are fixed by M4. The direct entry has `ptr noalias nonnull %iso` first, and closures with a captured environment `ptr nonnull %env` second.
@@ -225,26 +225,48 @@ export class FuncEmitter {
     if (r >= 0) this.aliasText.set(r, text);
   }
 
-  private positionArgs(site: number): string {
-    const { line, col } = this.inspect!.position(site);
-    return `i32 ${line - 1}, i32 ${col - 1}`;
+  private frameField(field: "OFF_INSPECT_FRAME_FUNCTION" | "OFF_INSPECT_FRAME_COROUTINE" | "OFF_INSPECT_FRAME_DETAIL" | "OFF_INSPECT_FRAME_SITE"): string {
+    return this.cg.assign(`getelementptr inbounds i8, ptr %dbg.frame, i32 ${this.cg.codec.layout[field]}`);
   }
 
-  private pushFrame(epoch: number, site: number): void {
+  /** Runs `call` when the debugger asked for more than the record: the flag is off without a client. */
+  private whenArmed(call: () => void): void {
+    const cg = this.cg, slow = cg.newLabel("dbg.armed"), done = cg.newLabel("dbg.go");
+    const gate = cg.assign("load atomic i8, ptr %dbg.thread acquire, align 1");
+    cg.enterIf(cg.assign(`icmp ne i8 ${gate}, 0`), slow, done);
+    call();
+    cg.continueAt(done);
+  }
+
+  /** Links the record of this call (InspectFrame in AbiSpec.lean) into the list of the thread. `unlinkFrame` is in front of every
+   *  return: an exception leaves a function by one too. */
+  private linkFrame(symbol: string, epoch: number, site: number): void {
     const cg = this.cg;
-    const literal = (text: string): string => `${cg.codec.word} ptrtoint (ptr ${cg.unit.strConst(text)} to ${cg.codec.word})`;
-    const name = splitDefKey(this.inst.defKey as DefKey).declPath;
-    const push = inspectEntry(cg.unit, "lith_inspect_push");
-    const rows = debugRows(this.body, this.inspect!);
+    const { moduleKey } = this.inst.module, { line, col } = this.inspect!.position(site), coroutine = this.inst.func.coroStep === true;
+    const flags = (moduleKey.endsWith(".tsx") ? INSPECT_TSX : 0) | (coroutine ? INSPECT_COROUTINE : 0);
+    const texts = [debugRows(this.body, this.inspect!), moduleKey, splitDefKey(this.inst.defKey as DefKey).declPath];
+    const known = `lith_inspect.${symbol}`, fn = llGlobal(known);
+    cg.unit.defineGlobal(known, `${fn} = private unnamed_addr constant ${cg.codec.layout.LL_INSPECT_FUNCTION} { ${texts.map(text => `ptr ${cg.unit.strConst(text)}`).join(", ")}, ` +
+      `i32 ${epoch}, i32 ${this.inst.func.defIdx}, i32 ${line - 1}, i32 ${col - 1}, i32 ${flags} }, align 8`);
+    cg.prologue.push(`  %dbg.frame = alloca ${cg.codec.layout.LL_INSPECT_FRAME}, align 8`);
+    cg.line(`%dbg.thread = call ptr ${inspectEntry(cg.unit, "lith_inspect_thread")}()`);
+    cg.line(`%dbg.top = getelementptr inbounds i8, ptr %dbg.thread, i32 ${cg.codec.layout.OFF_INSPECT_TOP}`);
+    cg.line(`%dbg.previous = load ptr, ptr %dbg.top, align ${cg.codec.align}`);
+    cg.line(`store ptr %dbg.previous, ptr %dbg.frame, align ${cg.codec.align}`);
+    cg.line(`store ptr ${fn}, ptr ${this.frameField("OFF_INSPECT_FRAME_FUNCTION")}, align ${cg.codec.align}`);
+    if (coroutine) cg.line(`store ${cg.codec.word} ${this.boxed(this.inst.func.env)}, ptr ${this.frameField("OFF_INSPECT_FRAME_COROUTINE")}, align ${cg.codec.align}`);
+    // `detail` and `site`
+    cg.line(`store i64 0, ptr ${this.frameField("OFF_INSPECT_FRAME_DETAIL")}, align 4`);
+    cg.line(`store ptr %dbg.frame, ptr %dbg.top, align ${cg.codec.align}`);
     // __performThen registers one distinct reaction per branch. __runJob
     // receives the same job even when several branches share one promise.
     const promise = makeModuleKey("std", "src/async/promise.ts");
     const register = this.inst.defKey === makeDefKey(promise, "__performThen");
     const run = this.inst.defKey === makeDefKey(promise, "__runJob");
-    const job = register || run ? this.boxed(this.inst.func.params[register ? 1 : 0]!) : "0";
-    const coro = this.inst.func.coroStep ? this.boxed(this.inst.func.env) : "0";
-    cg.line(`call void ${push}(ptr %iso, ${cg.codec.word} ${job}, i32 ${register ? 1 : 0}, ${cg.codec.word} ${coro}, ${literal(rows)}, ${literal(this.inst.module.moduleKey)}, ${literal(name)}, i32 ${epoch}, ${this.positionArgs(site)}, i32 ${this.inst.func.defIdx})`);
-    cg.line(`%dbg.gate = call ptr ${inspectEntry(cg.unit, "lith_inspect_gate")}()`);
+    if (register || run || coroutine) this.whenArmed(() => {
+      const job = register || run ? this.boxed(this.inst.func.params[register ? 1 : 0]!) : "0";
+      cg.line(`call void ${inspectEntry(cg.unit, "lith_inspect_enter")}(ptr %iso, ${cg.codec.word} ${job}, i32 ${register ? 1 : 0})`);
+    });
     const kind = this.view.inspectConsole?.get(this.inst.defKey);
     if (kind !== undefined) {
       const args = this.inst.func.params[0];
@@ -254,14 +276,23 @@ export class FuncEmitter {
     }
   }
 
+  /** In front of the return that ends block `b`. */
+  private unlinkFrame(b: number): void {
+    const cg = this.cg;
+    if (this.body.debugSuspends?.has(b)) this.whenArmed(() => cg.line(`call void ${inspectEntry(cg.unit, "lith_inspect_suspend")}(ptr %iso)`));
+    cg.line(`store ptr %dbg.previous, ptr %dbg.top, align ${cg.codec.align}`);
+  }
+
   private poll(i: number): void {
     if (!this.inspect) throw this.ice("inspect poll outside an inspect image");
     const cg = this.cg;
+    // Whoever asks for a stack, also without a client, sees the line.
+    cg.line(`store i32 ${this.body.a(i) + 1}, ptr ${this.frameField("OFF_INSPECT_FRAME_SITE")}, align 4`);
     const values = this.body.listOperands(i);
     this.maxRoots = Math.max(this.maxRoots, values.length);
     const slow = cg.newLabel("dbg.poll"), done = cg.newLabel("dbg.next");
-    const flag = cg.assign(`load atomic i8, ptr %dbg.gate acquire, align 1`);
-    const armed = cg.assign(`icmp ne i8 ${flag}, 0`);
+    const flag = cg.assign(`load atomic i8, ptr %dbg.thread acquire, align 1`);
+    const armed = cg.assign(`icmp uge i8 ${flag}, ${INSPECT_STATEMENTS}`);
     cg.enterIf(armed, slow, done);
     // The certified prefix names the current lexical values. Keep their DWARF
     // ranges confined to this poll; user code can change them on resumption.
@@ -298,8 +329,7 @@ export class FuncEmitter {
       cg.line(`#dbg_value(${cg.codec.word} ${value}, !${id}, !DIExpression(), !${loc})`);
     });
     const poll = inspectEntry(cg.unit, "lith_inspect_poll");
-    const position = this.positionArgs(site);
-    cg.line(`call void ${poll}(ptr %iso, i32 ${this.body.a(i)}, ${position}, ptr ${values.length ? "%dbg.roots" : "null"}, i32 ${values.length})`);
+    cg.line(`call void ${poll}(ptr %iso, i32 ${this.body.a(i)}, ptr ${values.length ? "%dbg.roots" : "null"}, i32 ${values.length})`);
     // A write changes the certified root only while this poll is active.
     // The owner never retains a pointer into a generated stack frame.
     forBindings(this.body, this.body.a(i), (id, _name, k) => {
@@ -388,19 +418,12 @@ export class FuncEmitter {
       const loc = dbg.placeOf(scope, body, site);
       for (let k = from; k < cg.lines.length; k++) cg.lines[k] = withLocation(cg.lines[k]!, loc);
     };
-    const resumes = body.debugSuspends && new Set(body.debugSuspends.values());
     const incomingByTarget = new Map<number, { readonly label: string; readonly rawArgs?: readonly number[]; readonly versioned?: readonly string[] | undefined; readonly catchVal?: string }[]>(); // detour-ok: single-pass O(B+E) phi incoming index per function
     for (const b of order) {
       cg.lines.length = 0;
       cg.curLabel = `bb${b}`;
       if (this.inspect && b === body.entryBlock) {
-        this.pushFrame(imageEpoch, firstSite);
-        locate(0);
-      }
-      if (this.inspect && resumes?.has(b)) {
-        // Non-reentrant bookkeeping only. Confirm the actual dispatch arm,
-        // independently of the expected block recorded at suspend.
-        cg.line(`call void ${inspectEntry(cg.unit, "lith_inspect_resume")}(ptr %iso, i32 ${b})`);
+        this.linkFrame(symbol, imageEpoch, firstSite);
         locate(0);
       }
       if (body.debugSSA) {
@@ -504,8 +527,7 @@ export class FuncEmitter {
       out.push("exc:");
       if (this.inspect) {
         out.push(`  call void ${inspectEntry(cg.unit, "lith_inspect_exception")}(ptr %iso, i32 1)`);
-        const pop = `  call void ${inspectEntry(cg.unit, "lith_inspect_pop")}(ptr %iso, i32 -1)`;
-        out.push(dbg && scope !== undefined ? withLocation(pop, dbg.location(scope, firstSite)) : pop);
+        out.push(`  store ptr %dbg.previous, ptr %dbg.top, align ${cg.codec.align}`);
       }
       out.push(`  ret ${ret} ${cg.codec.exceptionResult(this.sig.ret)}`);
     }
@@ -627,8 +649,7 @@ export class FuncEmitter {
           `switch i32 ${this.val(tv)}, label ${otherwise!} [ ${arms.map((l, k) => `i32 ${cases[k]!}, label ${l}`).join(" ")} ]`);
       }
       case T_RETURN: {
-        // Includes suspend returns. Local unwind edges stay in this frame.
-        if (this.inspect) cg.line(`call void ${inspectEntry(cg.unit, "lith_inspect_pop")}(ptr %iso, i32 ${body.debugSuspends?.get(b) ?? -1})`);
+        if (this.inspect) this.unlinkFrame(b);
         const rep = this.sig.ret;
         if (cg.unit.scalarLeaves.has(this.inst.defKey)) cg.line(`ret ${cg.codec.numberType} ${this.val(tv)}`);
         else cg.returnDirect(rep, rep === REP_VOID ? "" : this.val(tv));

@@ -8,13 +8,14 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { getHeapSnapshot } from "node:v8";
 
+// Only the statement at which a sample is due calls the debugger, so the loop has to be long to be stopped in.
 const source = `class ProbeLeaf { marker = "唯一😀"; }
 class ProbeRoot { retained = new ProbeLeaf(); data = [10, 20, 30, 40]; extra: ProbeLeaf[] = []; }
 function fail(): void { throw new Error("caught"); }
 function sampleHere(): void {
   const root = new ProbeRoot();
   try { fail(); } catch { console.log("armed"); }
-  let n = 5000000;
+  let n = 1500000000;
   while (n > 0) { n--; }
   root.extra.push(new ProbeLeaf());
   console.log("intact", root.retained.marker, root.data[2], root);

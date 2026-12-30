@@ -1,6 +1,7 @@
 //! Only the isolate owner installs commands. Immutable site descriptions are
 //! shared by recursive invocations. The mutable bits belong to this Session.
 use super::*;
+use frames::Link;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -21,7 +22,7 @@ impl Scalar {
 }
 
 fn write_local(name: &str, value: Value) -> Result<(), RpcError> {
-    SHADOW.with_borrow_mut(|frames| {
+    frames::details(|frames| {
         let frame = frames
             .last_mut()
             .filter(|f| f.polling)
@@ -81,8 +82,8 @@ impl Binding {
 pub(super) struct DebugFrameDesc {
     bindings: Vec<Binding>,
     pub(super) handler: bool,
-    line: u32,
-    column: u32,
+    pub(super) line: u32,
+    pub(super) column: u32,
 }
 impl DebugFrameDesc {
     pub(super) fn binding(&self, roots: &[Value], name: &str) -> Option<(String, Vec<u8>)> {
@@ -128,7 +129,7 @@ pub(super) struct Function {
     bits: HashMap<u32, AtomicU8>,
 }
 impl Function {
-    fn decode(rows: &str) -> Self {
+    pub(super) fn decode(rows: &str) -> Self {
         let mut function = Function::default();
         for row in rows.lines() {
             let mut fields = row.split('\t');
@@ -191,14 +192,10 @@ impl Script {
         )
     }
 }
-#[derive(Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Token {
-    isolate: u32,
     invocation: u64,
-    coroutine: u64,
     suspend_seq: u64,
-    pub(super) resume_block: i32,
-    generation: u64,
 }
 #[derive(Clone)]
 pub(super) struct History {
@@ -215,7 +212,13 @@ struct Continuation {
 }
 struct Step {
     owner: String,
-    target: Option<Token>,
+    /// The first of these that still runs or waits is where to stop: the function, then who called it. None: anywhere.
+    targets: Option<Vec<Target>>,
+}
+struct Target {
+    token: Token,
+    at: Option<Link>,
+    identity: Option<u64>,
 }
 struct Breakpoint {
     owner: String,
@@ -227,14 +230,11 @@ struct Breakpoint {
 }
 #[derive(Default)]
 pub(super) struct Debugger {
-    pub thread: u32,
     context: u64,
     next: u64,
     scripts: HashMap<Key, Script>,
-    functions: HashMap<(Key, u32), Arc<Function>>,
-    /// Fast pointer-keyed cache `(image, module_str_ptr, def)` -> `Arc<Function>`
-    /// avoiding UTF-16 decoding and String hashing on every `lith_inspect_push`.
-    func_by_ptr: FastMap<(u32, u64, u32), Arc<Function>>,
+    /// How many functions were known when the breakpoints were last placed.
+    known: usize,
     enabled: HashSet<String>,
     disabled: HashSet<String>,
     breaks: Vec<Breakpoint>,
@@ -328,12 +328,11 @@ impl Debugger {
             return;
         }
         self.placed = false;
+        self.known = frames::known();
         for (key, script) in &self.scripts {
             let mut positions = BTreeMap::new();
-            for ((k, _), function) in &self.functions {
-                if k != key {
-                    continue;
-                }
+            let functions = frames::functions_of(&key.0, key.1);
+            for function in &functions {
                 for (id, site) in &function.sites {
                     let bit = &function.bits[id];
                     bit.store(0, Ordering::Relaxed);
@@ -376,62 +375,89 @@ impl Debugger {
             }
         }
     }
-    pub unsafe fn push(
-        &mut self,
-        connection: &mut Connection,
-        heap: &Heap,
-        image: u32,
-        module: Value,
-        def: u32,
-        coro: Value,
-        rows: Value,
-    ) -> DebugShadowFrame {
-        let ptr_key = (image, module.0, def);
-        let function = if let Some(func) = self.func_by_ptr.get(&ptr_key) {
-            Arc::clone(func)
-        } else {
-            let url = heap::string(module).unwrap_or_default();
-            let key = ((url.clone(), image.into()), def);
-            let func = if let Some(existing) = self.functions.get(&key) {
-                Arc::clone(existing)
-            } else {
-                let decoded = Arc::new(Function::decode(&heap::string(rows).unwrap_or_default()));
-                self.functions.insert(key, Arc::clone(&decoded));
-                if !self.breaks.is_empty() && self.scripts.contains_key(&(url, image.into())) {
-                    self.resolve(connection);
-                }
-                decoded
-            };
-            self.func_by_ptr.insert(ptr_key, Arc::clone(&func));
-            func
-        };
-        self.next += 1;
-        let identity = if coro.is_heap_ref() {
-            heap::id(heap, coro)
-        } else {
-            None
-        };
-        let mut token = Token {
-            isolate: self.thread,
-            invocation: self.next,
-            coroutine: coro.0,
-            generation: image.into(),
-            ..Default::default()
-        };
+    /// Breakpoints go into a function that the driver did not tell of.
+    pub(super) fn place(&mut self, connection: &mut Connection) {
+        if self.known != frames::known() {
+            self.resolve(connection);
+        }
+    }
+    /// Gives the record `at` its detail. A coroutine that went on has the token and the parents it had when it began to wait.
+    pub(super) fn remember(&mut self, heap: &Heap, at: Link) {
+        frames::remember(at, |function, coroutine| {
+            self.next += 1;
+            let mut token = Token { invocation: self.next, suspend_seq: 0 };
+            // SAFETY: the coroutine is an argument of a function that runs.
+            let identity = coroutine.and_then(|c| unsafe { heap::id(heap, c) });
+            let mut parents = Vec::new();
+            if let Some(saved) = identity.and_then(|id| self.suspended.remove(&id)) {
+                token = saved.token;
+                parents = saved.parents;
+            }
+            Detail { function, token, identity, parents, ..Default::default() }
+        });
+    }
+    /// The running functions from the `skip`th on, innermost first.
+    fn running(&mut self, heap: &Heap, skip: usize) -> Vec<Target> {
+        let targets = frames::links().skip(skip).map(|at| {
+            self.remember(heap, at);
+            frames::detail(at, |d| Target { token: d.token, at: Some(at), identity: d.identity }).unwrap()
+        });
+        targets.collect()
+    }
+    /// See `lith_inspect_enter`.
+    pub(super) fn enter(&mut self, heap: &Heap, job: Value, register: bool) {
+        let Some(at) = frames::links().next() else { return };
+        self.remember(heap, at);
+        // SAFETY: the job is an argument of the function that runs.
+        if let Some(id) = job.is_heap_ref().then(|| unsafe { heap::id(heap, job) }).flatten() {
+            self.reaction(heap, id, register, at);
+        }
+        // A step waits for this coroutine. Other functions called it now.
+        let token = frames::detail(at, |d| d.token);
+        if self.step.as_ref().and_then(|s| s.targets.as_ref()?.first()).is_some_and(|t| Some(t.token) == token) {
+            let targets = self.running(heap, 0);
+            self.step.as_mut().unwrap().targets = Some(targets);
+        }
+    }
+    /// See `lith_inspect_suspend`.
+    pub(super) fn suspend(&mut self, heap: &Heap) {
+        let Some(at) = frames::links().next() else { return };
+        self.remember(heap, at);
+        self.follow_step();
+        let Some(frame) = frames::take(at) else { return };
+        let Some(id) = frame.identity else { return };
+        let token = Token { suspend_seq: frame.token.suspend_seq + 1, ..frame.token };
+        for target in self.step.iter_mut().flat_map(|s| s.targets.iter_mut().flatten()) {
+            if target.token == frame.token {
+                target.token = token;
+            }
+        }
         let mut parents = Vec::new();
-        if let Some(saved) = identity.and_then(|id| self.suspended.remove(&id)) {
-            token.invocation = saved.token.invocation;
-            token.suspend_seq = saved.token.suspend_seq;
-            token.resume_block = -1;
-            parents = saved.parents;
+        if self.async_depth > 0 {
+            parents.push(self.history(heap, "await", 0));
+            parents.extend(frame.parents.into_iter().take(self.async_depth - 1));
         }
-        DebugShadowFrame {
-            function,
-            token,
-            identity,
-            parents,
-            ..Default::default()
+        // SAFETY: linked until the function returns.
+        let site = unsafe { Place::of(at) }.site().unwrap_or(u32::MAX);
+        self.suspended.insert(id, Continuation { token, parents, function: frame.function, site });
+    }
+    /// A step in a function that returned goes on in who called it.
+    fn follow_step(&mut self) {
+        let suspended = &self.suspended;
+        let Some(targets) = self.step.as_mut().and_then(|s| s.targets.as_mut()) else { return };
+        let gone = targets.iter().take_while(|t| {
+            let runs = t.at.is_some_and(|at| frames::detail(at, |d| d.token == t.token) == Some(true));
+            !runs && !t.identity.is_some_and(|id| suspended.get(&id).is_some_and(|c| c.token == t.token))
+        }).count();
+        targets.drain(..gone);
+        if targets.is_empty() {
+            self.step.as_mut().unwrap().targets = None;
         }
+    }
+    /// Nobody asks for async call chains any more.
+    pub(super) fn lose_chains(&mut self) {
+        self.suspended.clear();
+        self.reactions.clear();
     }
     pub(super) fn drain_retired(&mut self) {
         PENDING_RETIRED.with_borrow_mut(|pending| {
@@ -445,31 +471,25 @@ impl Debugger {
         self.reactions.remove(&id);
         self.suspended.remove(&id);
     }
-    fn history(&self, description: &str) -> History {
-        let materialized: Vec<Frame> = SAMPLES.with_borrow_mut(|s| unsafe { s.materialize_stack() });
-        let calls = materialized
-            .iter()
-            .rev()
-            .filter(|f| self.script(f).is_some())
-            .take(64)
-            .map(|f| self.call(f))
-            .collect::<Vec<_>>();
-        let waiting = SHADOW.with_borrow(|s| {
-            s.iter()
-                .zip(&materialized)
-                .rev()
-                .filter_map(|(f, row)| {
-                    self.script(row)?;
-                    Some((
-                        f.identity?,
-                        f.token.invocation,
-                        f.token.suspend_seq + 1,
-                        self.call(row),
-                    ))
-                })
-                .take(64)
-                .collect()
-        });
+    /// Where the program is, without its `skip` innermost calls. The innermost one never waits: it returns, or only registers.
+    fn history(&mut self, heap: &Heap, description: &str, skip: usize) -> History {
+        // SAFETY: links() yields linked records.
+        let coroutines: Vec<_> = frames::links().skip(1).filter(|&at| unsafe { frames::is_coroutine(at) }).collect();
+        for at in coroutines {
+            self.remember(heap, at);
+        }
+        let mut calls = Vec::new();
+        let mut waiting = Vec::new();
+        for (index, at) in frames::links().enumerate().skip(skip) {
+            // SAFETY: links() yields linked records.
+            let row = unsafe { Place::of(at) }.frame();
+            if self.script(&row).is_none() { continue; }
+            let row = self.call(&row);
+            if index > 0 && waiting.len() < 64 {
+                waiting.extend(frames::detail(at, |f| Some((f.identity?, f.token.invocation, f.token.suspend_seq + 1, row.clone()))).flatten());
+            }
+            if calls.len() < 64 { calls.push(row); }
+        }
         History {
             trace: value!({"description":description,"callFrames":calls}),
             waiting,
@@ -477,7 +497,7 @@ impl Debugger {
     }
     /// Whether a suspended caller of `frame`, known from when it called, now waits inside a `try`: after an `await`
     /// the callers are no longer on the stack that says whether a `throw` is caught.
-    pub(super) fn awaited_in_try(&self, frame: &DebugShadowFrame) -> bool {
+    pub(super) fn awaited_in_try(&self, frame: &Detail) -> bool {
         frame.parents.iter().flat_map(|h| &h.waiting).any(|(id, invocation, seq, _)| {
             self.suspended.get(id).is_some_and(|c| {
                 (c.token.invocation, c.token.suspend_seq) == (*invocation, *seq)
@@ -485,49 +505,28 @@ impl Debugger {
             })
         })
     }
-    pub fn reaction(&mut self, id: u64, register: bool, frame: &mut DebugShadowFrame) {
+    fn reaction(&mut self, heap: &Heap, id: u64, register: bool, at: Link) {
         if register && self.async_depth > 0 {
-            let mut chain = vec![self.history("Promise.then")];
-            SHADOW.with_borrow(|frames| {
+            let mut chain = vec![self.history(heap, "Promise.then", 1)];
+            frames::details(|frames| {
                 if let Some(parent) = frames.iter().rev().find(|f| !f.parents.is_empty()) {
                     chain.extend(parent.parents.iter().take(self.async_depth - 1).cloned());
                 }
             });
             self.reactions.insert(id, chain);
         } else if !register {
-            frame.parents = self.reactions.remove(&id).unwrap_or_default();
+            let parents = self.reactions.remove(&id).unwrap_or_default();
+            frames::detail(at, |frame| frame.parents = parents);
         }
     }
-    /// `site` is where the frame stopped: the shadow frame only knows its last full poll.
-    pub fn pop(&mut self, frame: DebugShadowFrame, site: u32, resume: i32) {
-        let mut token = frame.token;
-        if let Some(id) = frame.identity.filter(|_| resume >= 0) {
-            token.suspend_seq += 1;
-            token.resume_block = resume;
-            if let Some(step) = &mut self.step {
-                if step.target == Some(frame.token) {
-                    step.target = Some(token);
-                }
-            }
-            let mut parents = Vec::new();
-            if self.async_depth > 0 {
-                parents.push(self.history("await"));
-                parents.extend(frame.parents.into_iter().take(self.async_depth - 1));
-            }
-            self.suspended.insert(
-                id,
-                Continuation {
-                    token,
-                    parents,
-                    function: frame.function,
-                    site,
-                },
-            );
-        } else if let Some(step) = &mut self.step {
-            if step.target == Some(token) {
-                step.target = SHADOW.with_borrow(|s| s.last().map(|f| f.token));
-            }
-        }
+    /// Whether a `try` waits for what is thrown now; asked only when a client stops at exceptions.
+    pub(super) fn caught(&self) -> bool {
+        !self.exceptions.is_empty()
+            && (frames::links().any(|at| {
+                // SAFETY: links() yields linked records.
+                let place = unsafe { Place::of(at) };
+                place.site().is_some_and(|site| place.body().function.sites.get(&site).is_some_and(|d| d.handler))
+            }) || frames::details(|frames| frames.iter().any(|f| self.awaited_in_try(f))))
     }
     pub fn disconnect(&mut self, owner: &str, connection: &mut Connection) {
         self.enabled.remove(owner);
@@ -551,7 +550,7 @@ impl Debugger {
             .field("callFrameId")
             .as_str()
             .ok_or_else(|| invalid("Missing callFrameId"))?;
-        SHADOW.with_borrow(|s| {
+        frames::details(|s| {
             (0..s.len() + self.live.len())
                 .find(|i| self.frame_id(*i) == id)
                 .ok_or_else(|| unavailable("Stale callFrameId"))
@@ -569,9 +568,9 @@ impl Debugger {
         &self,
         heap: &Heap,
         index: usize,
-        read: impl FnOnce(&DebugShadowFrame) -> Result<T, RpcError>,
+        read: impl FnOnce(&Detail) -> Result<T, RpcError>,
     ) -> Result<T, RpcError> {
-        SHADOW.with_borrow(|s| {
+        frames::details(|s| {
             if let Some(f) = s.iter().rev().nth(index) {
                 return read(f);
             }
@@ -589,7 +588,7 @@ impl Debugger {
                 .get(&saved.site)
                 .ok_or_else(|| unavailable("Missing site"))?;
             let mut desc = DebugFrameDesc::default();
-            let mut frame = DebugShadowFrame::default();
+            let mut frame = Detail::default();
             for binding in &source.bindings {
                 // A suspended frame has no poll vector. Never expose a guarded
                 // value without its initialization witness.
@@ -620,17 +619,16 @@ impl Debugger {
     }
 
     /// `Debugger.stepInto` / `stepOver` / `stepOut` from where the program is paused.
-    fn arm_step(&mut self, method: &str, owner: &str) {
-        let target = SHADOW.with_borrow(|s| match method {
+    fn arm_step(&mut self, heap: &Heap, method: &str, owner: &str) {
+        let waits = frames::details(|s| s.last().is_some_and(|f| f.identity.is_some())) && !self.live.is_empty();
+        let targets = match method {
             "Debugger.stepInto" => None,
-            "Debugger.stepOut" if s.last().is_some_and(|f| f.identity.is_some()) && !self.live.is_empty() => {
-                self.suspended.get(&self.live[0]).map(|p| p.token)
-            }
-            "Debugger.stepOut" => s.iter().rev().nth(1).map(|f| f.token),
-            _ => s.last().map(|f| f.token),
-        });
+            "Debugger.stepOut" if waits => self.suspended.get(&self.live[0]).map(|p| vec![Target { token: p.token, at: None, identity: Some(self.live[0]) }]),
+            "Debugger.stepOut" => Some(self.running(heap, 1)).filter(|callers| !callers.is_empty()),
+            _ => Some(self.running(heap, 0)),
+        };
         // An absent target stops in any frame, so a step out with no caller arms nothing and only resumes.
-        self.step = (target.is_some() || method != "Debugger.stepOut").then(|| Step { owner: owner.into(), target });
+        self.step = (targets.is_some() || method != "Debugger.stepOut").then(|| Step { owner: owner.into(), targets });
     }
 
     pub fn stop(
@@ -639,37 +637,45 @@ impl Debugger {
         pause: &mut Option<String>,
         exception: Option<(Value, bool)>,
     ) -> Option<Event<'static>> {
-        SAMPLES.with_borrow_mut(|samples| {
-            SHADOW.with_borrow(|frames| self.probe(heap, pause, samples, frames, exception))
-        })
+        if exception.is_some() && self.exceptions.is_empty() {
+            return None;
+        }
+        let at = frames::links().next()?;
+        // SAFETY: links() yields linked records.
+        let top = unsafe { Place::of(at) };
+        let top_site = top.site()?;
+        self.remember(heap, at);
+        self.follow_step();
+        let (reason, hits) = frames::details(|frames| self.decide(heap, pause, top, top_site, frames.last()?, exception))?;
+        Some(self.pause(heap, pause, top, reason, hits, exception))
     }
 
-    fn probe(
+    /// Whether the program stops here: the reason and the breakpoints.
+    fn decide(
         &mut self,
         heap: &Heap,
         pause: &mut Option<String>,
-        samples: &mut Samples,
-        frames: &[DebugShadowFrame],
+        top: Place,
+        top_site: u32,
+        frame: &Detail,
         exception: Option<(Value, bool)>,
-    ) -> Option<Event<'static>> {
-        let top = *samples.stack.last()?;
-        let frame = frames.last()?;
-        let site = frame.function.sites.get(&top.site)?;
+    ) -> Option<(&'static str, Vec<String>)> {
+        let site = frame.function.sites.get(&top_site)?;
         if pause.is_none()
             && self.step.is_none()
             && exception.is_none()
-            && frame.function.bits[&top.site].load(Ordering::Acquire) == 0
+            && frame.function.bits[&top_site].load(Ordering::Acquire) == 0
         {
             return None;
         }
-        let top_url = unsafe { samples.url(top.module) };
-        let script = self.script_by_url(&top_url, top.image);
+        let body = top.body();
+        let script = self.script_by_url(&body.url, body.image);
         let mut reason = "other";
         let mut hits = Vec::new();
         let mut faults = Vec::new();
         if let Some((_, caught)) = exception {
             // An unpublished patch initializer must not publish a pause.
-            if top.image != 0 && script.is_none() {
+            if body.image != 0 && script.is_none() {
                 return None;
             }
             let (owner, _) = self.exceptions.iter().find(|(_, state)| {
@@ -679,7 +685,7 @@ impl Debugger {
             *pause = Some(owner.clone());
             reason = "exception";
         } else if let Some(script) = script {
-            if frame.function.bits[&top.site].load(Ordering::Acquire) != 0 {
+            if frame.function.bits[&top_site].load(Ordering::Acquire) != 0 {
                 for (index, b) in self.breaks.iter().enumerate() {
                     if self.disabled.contains(&b.owner)
                         || b.locations.get(&script.id) != Some(&(site.line, site.column))
@@ -711,7 +717,7 @@ impl Debugger {
             if let Some(step) = self
                 .step
                 .as_ref()
-                .filter(|s| pause.is_none() && s.target.is_none_or(|t| t == frame.token))
+                .filter(|s| pause.is_none() && s.targets.as_ref().is_none_or(|t| t.first().is_some_and(|t| t.token == frame.token)))
             {
                 reason = "step";
                 *pause = Some(step.owner.clone());
@@ -722,22 +728,40 @@ impl Debugger {
             self.breaks[index].faulted = true;
             self.faults.push(text);
         }
+        Some((reason, hits))
+    }
+
+    fn pause(
+        &mut self,
+        heap: &Heap,
+        pause: &Option<String>,
+        top: Place,
+        reason: &str,
+        hits: Vec<String>,
+        exception: Option<(Value, bool)>,
+    ) -> Event<'static> {
         self.step = None;
         self.serial += 1;
-        let materialized = unsafe { samples.materialize_stack() };
-        let mut calls = materialized
+        self.running(heap, 0);
+        let stack = frames::stack();
+        let mut calls = stack
             .iter()
             .rev()
             .enumerate()
             .map(|(i, f)| self.paused_call(i, &self.call(f), f.line, f.column))
             .collect::<Vec<_>>();
-        let history = frames
-            .iter()
-            .rev()
-            .find(|f| !f.parents.is_empty())
-            .unwrap_or(frame);
+        let history = frames::details(|frames| {
+            // Values of a statement before the present one are not shown as those of now.
+            for (frame, now) in frames.iter_mut().zip(&stack) {
+                if frame.site != now.site {
+                    frame.site = now.site;
+                    frame.roots.clear();
+                }
+            }
+            frames.iter().rev().find(|f| !f.parents.is_empty()).map(|f| f.parents.clone()).unwrap_or_default()
+        });
         self.live.clear();
-        for h in history.parents.iter().take(self.async_depth) {
+        for h in history.iter().take(self.async_depth) {
             for &(id, invocation, seq, ref row) in &h.waiting {
                 let Some(saved) = self.suspended.get(&id) else {
                     continue;
@@ -757,19 +781,20 @@ impl Debugger {
         }
         let mut params = value!({"reason":reason,"callFrames":calls,"hitBreakpoints":hits});
         if let Some((value, _)) = exception {
-            let context = self.script_by_url(&top_url, top.image).map_or(0, |s| s.context);
+            let body = top.body();
+            let context = self.script_by_url(&body.url, body.image).map_or(0, |s| s.context);
             *params.slot("data") = OBJECTS.with_borrow_mut(|o| unsafe {
                 o.remote(heap, pause.as_ref().unwrap(), context, "backtrace", value)
             });
         }
-        for h in history.parents.iter().take(self.async_depth).rev() {
+        for h in history.iter().take(self.async_depth).rev() {
             let mut parent = h.trace.clone();
             if let Some(old) = params.get("asyncStackTrace") {
                 *parent.slot("parent") = old.clone();
             }
             *params.slot("asyncStackTrace") = parent;
         }
-        Some(Event::new(None, "Debugger.paused", params))
+        Event::new(None, "Debugger.paused", params)
     }
 }
 
@@ -790,11 +815,7 @@ impl Session {
                     .field("generation")
                     .as_u64()
                     .ok_or_else(|| invalid("Missing generation"))?;
-                d.functions
-                    .retain(|((_, epoch), _), _| *epoch != generation);
-                d.func_by_ptr
-                    .retain(|&(epoch, _, _), _| epoch as u64 != generation);
-                SAMPLES.with_borrow_mut(Samples::clear_caches);
+                frames::discard(generation);
             }
             "image" => {
                 let key = p
@@ -840,9 +861,7 @@ impl Session {
                         .field("rows")
                         .as_str()
                         .ok_or_else(|| invalid("Missing rows"))?;
-                    d.functions
-                        .entry(((key.into(), generation), def))
-                        .or_insert_with(|| Arc::new(Function::decode(rows)));
+                    frames::know(key, generation, def, rows);
                 }
                 d.scripts.insert((key.into(), generation), script);
                 d.resolve(&mut self.connection);
@@ -878,10 +897,7 @@ impl Session {
                     })
                     .ok_or_else(|| unavailable("Unknown script"))?;
                 let mut rows = BTreeMap::new();
-                for ((k, _), func) in &d.functions {
-                    if k != key {
-                        continue;
-                    }
+                for func in frames::functions_of(&key.0, key.1) {
                     for site in func.sites.values() {
                         let at = (site.line, site.column);
                         if at >= start && at < end {
@@ -981,7 +997,7 @@ impl Session {
                 if !self.paused {
                     return Err(state("Not paused"));
                 }
-                d.arm_step(method, owner);
+                d.arm_step(heap, method, owner);
                 self.resume();
             }
             "Debugger.setVariableValue" => {
@@ -1076,9 +1092,11 @@ mod write_tests {
                 let p = array::new(&mut heap, lith_abi::TYPE_VALUE_ARRAY, 0, crate::gc::count::Birth::Normal);
                 let v = Value(p as u64);
                 let id = heap::id(&heap, v).unwrap();
-                let mut frame = DebugShadowFrame { identity: Some(id), ..Default::default() };
-                debug.reaction(id, true, &mut frame);
-                debug.pop(frame, 0, 0);
+                let coroutine = frames::tests::test_function(lith_abi::INSPECT_COROUTINE);
+                frames::tests::call(coroutine, v, |_| {
+                    debug.enter(&heap, v, true);
+                    debug.suspend(&heap);
+                });
                 assert!(debug.reactions.contains_key(&id) && debug.suspended.contains_key(&id));
                 heap::collect(&mut heap, true);
                 debug.drain_retired();
@@ -1102,16 +1120,81 @@ mod write_tests {
 
     #[test]
     fn step_out_of_the_only_frame_resumes() {
+        let heap = Heap::new(crate::heap::Mode::Isolate, core::ptr::null());
         let mut debug = Debugger::default();
-        for (depth, armed) in [(1, false), (2, true)] {
-            SHADOW.with_borrow_mut(|s| {
-                s.clear();
-                s.resize_with(depth, DebugShadowFrame::default);
+        let f = frames::tests::test_function(0);
+        let mut armed = || {
+            debug.arm_step(&heap, "Debugger.stepOut", "client");
+            debug.step.is_some()
+        };
+        frames::tests::call(f, Value(0), |_| {
+            assert!(!armed());
+            frames::tests::call(f, Value(0), |_| assert!(armed()));
+        });
+    }
+
+    /// `f() + g()`: `g` runs where `f` had its frame. A step over the last statement of `f` ends in the caller.
+    #[test]
+    fn a_step_over_a_return_ends_in_the_caller_and_not_in_the_next_call() {
+        let heap = Heap::new(crate::heap::Mode::Isolate, core::ptr::null());
+        let mut debug = Debugger::default();
+        let f = frames::tests::test_function(0);
+        let target = |debug: &mut Debugger| {
+            debug.follow_step();
+            debug.step.as_ref().unwrap().targets.as_ref().map(|t| t[0].at.unwrap())
+        };
+        frames::tests::call(f, Value(0), |caller| {
+            let mut places = Vec::new();
+            for call in ["f", "g"] {
+                frames::tests::call(f, Value(0), |at| {
+                    places.push(at);
+                    debug.remember(&heap, at);
+                    if call == "f" { debug.arm_step(&heap, "Debugger.stepOver", "client"); }
+                    assert_eq!(target(&mut debug), Some(if call == "f" { at } else { caller }), "{call}");
+                    // What the stepped function calls does not stop it.
+                    frames::tests::call(f, Value(0), |inner| {
+                        debug.remember(&heap, inner);
+                        assert_ne!(target(&mut debug), Some(inner));
+                    });
+                });
+            }
+            assert_eq!(places[0], places[1], "the case under test");
+        });
+        assert_eq!(target(&mut debug), None, "no caller is left: anywhere");
+    }
+
+    /// A step over an `await` waits for the coroutine, not for what runs in between, and then knows its new callers.
+    #[test]
+    fn a_step_follows_its_coroutine_over_a_wait() {
+        let mut heap = Heap::new(crate::heap::Mode::Isolate, core::ptr::null());
+        let mut debug = Debugger::default();
+        let (plain, step) = (frames::tests::test_function(0), frames::tests::test_function(lith_abi::INSPECT_COROUTINE));
+        let new = |heap: &mut Heap| unsafe { Value(array::new(heap, lith_abi::TYPE_VALUE_ARRAY, 0, crate::gc::count::Birth::Normal) as u64) };
+        let (one, other) = (new(&mut heap), new(&mut heap));
+        let first = |debug: &mut Debugger| {
+            debug.follow_step();
+            debug.step.as_ref().unwrap().targets.as_ref().map(|t| t[0].token)
+        };
+        frames::tests::call(step, one, |_| {
+            debug.enter(&heap, Value(0), false);
+            debug.arm_step(&heap, "Debugger.stepOver", "client");
+            debug.suspend(&heap);
+        });
+        let waiting = first(&mut debug).unwrap();
+        assert_eq!(waiting.suspend_seq, 1);
+        frames::tests::call(step, other, |_| {
+            debug.enter(&heap, Value(0), false);
+            assert_eq!(first(&mut debug), Some(waiting));
+        });
+        frames::tests::call(plain, Value(0), |job| {
+            frames::tests::call(step, one, |at| {
+                debug.enter(&heap, Value(0), false);
+                assert_eq!(first(&mut debug), Some(waiting));
+                assert_eq!(frames::detail(at, |d| d.token), Some(waiting));
             });
-            debug.arm_step("Debugger.stepOut", "client");
-            assert_eq!(debug.step.is_some(), armed, "{depth} frames");
-        }
-        SHADOW.with_borrow_mut(Vec::clear);
+            debug.follow_step();
+            assert_eq!(debug.step.as_ref().unwrap().targets.as_ref().unwrap()[0].at, Some(job), "it ended");
+        });
     }
 
     #[test]
@@ -1120,7 +1203,7 @@ mod write_tests {
         let caller = Function::decode("2\t0\t0\tcaught\n4\t0\t0\topen");
         let token = Token { invocation: 7, suspend_seq: 1, ..Default::default() };
         debug.suspended.insert(1, Continuation { site: 2, function: Arc::new(caller), token, parents: Vec::new() });
-        let waits = |seq| DebugShadowFrame {
+        let waits = |seq| Detail {
             parents: vec![History { trace: value!({}), waiting: vec![(1, 7, seq, value!({}))] }],
             ..Default::default()
         };
@@ -1134,7 +1217,7 @@ mod write_tests {
     fn a_condition_reads_the_length_of_a_string_in_utf16_units() {
         let mut heap = Heap::new(crate::heap::Mode::Isolate, core::ptr::null());
         let text = unsafe { crate::object::string::from_ascii(&mut heap, b"name", crate::gc::count::Birth::Normal) };
-        let frame = DebugShadowFrame {
+        let frame = Detail {
             function: Arc::new(Function::decode("2\t0\t0\topen\t+:s")),
             site: 2,
             roots: vec![Value(text as u64)],
@@ -1152,7 +1235,7 @@ mod write_tests {
             let p = unsafe {
                 allocate_array_prefix(&mut heap, lith_abi::TYPE_VALUE_ARRAY, len, 0, Birth::Normal)
             };
-            let frame = DebugShadowFrame {
+            let frame = Detail {
                 function: function.clone(),
                 site: 2,
                 roots: vec![Value(p as u64)],
@@ -1172,13 +1255,15 @@ mod write_tests {
     fn comparisons_read_and_only_assignment_writes() {
         let heap = Heap::new(crate::heap::Mode::Isolate, core::ptr::null());
         let d = Debugger::default();
-        SHADOW.with_borrow_mut(|s| s.push(DebugShadowFrame {
+        let frame = Detail {
             function: Arc::new(Function::decode("2\t0\t0\topen\t%i32:x")),
             site: 2,
             polling: true,
             roots: vec![Value::number(3.)],
             ..Default::default()
-        }));
+        };
+        frames::tests::call(frames::tests::test_function(0), Value(0), |at| {
+        frames::remember(at, |_, _| frame);
         for input in ["x <= 5", "x >= 2", "x === 3", "x !== 4"] {
             assert_eq!(d.assign(&heap, input).unwrap(), None);
             assert_eq!(d.with_frame(&heap, 0, |f| eval::read(&heap, f, input)).unwrap(), lith_abi::VAL_TRUE);
@@ -1198,12 +1283,13 @@ mod write_tests {
             assert!(test(input).is_err(), "{input}");
         }
         assert_eq!(d.assign(&heap, "x = x + 1").unwrap(), Some(Value::number(4.)));
-        SHADOW.with_borrow_mut(|s| assert_eq!(s.pop().unwrap().roots, [Value::number(4.)]));
+        frames::detail(at, |f| assert_eq!(f.roots, [Value::number(4.)])).unwrap();
+        });
     }
     #[test]
     fn write_only_live_scalar_slots_at_the_top_poll() {
         let function = Function::decode("2\t0\t0\topen\t-:future\t%i32:n\t+:ssa\t%bool:b\t%f64:x");
-        let frame = DebugShadowFrame {
+        let frame = Detail {
             function: Arc::new(function),
             site: 2,
             polling: true,
@@ -1215,7 +1301,8 @@ mod write_tests {
             ],
             ..Default::default()
         };
-        SHADOW.with_borrow_mut(|s| s.push(frame));
+        frames::tests::call(frames::tests::test_function(0), Value(0), |at| {
+        frames::remember(at, |_, _| frame);
         for name in ["future", "ssa", "missing"] {
             assert!(write_local(name, Value::number(1.)).is_err());
         }
@@ -1224,9 +1311,9 @@ mod write_tests {
         write_local("n", Value::number(-2.)).unwrap();
         write_local("b", lith_abi::VAL_TRUE).unwrap();
         write_local("x", Value::number(42.5)).unwrap();
-        SHADOW.with_borrow_mut(|s| {
+        frames::detail(at, |s| {
             assert_eq!(
-                s[0].roots,
+                s.roots,
                 [
                     Value::number(-2.),
                     Value::number(9.),
@@ -1234,9 +1321,9 @@ mod write_tests {
                     Value::number(42.5)
                 ]
             );
-            s[0].polling = false;
-        });
+            s.polling = false;
+        }).unwrap();
         assert!(write_local("x", Value::number(0.)).is_err());
-        SHADOW.with_borrow_mut(|s| s.clear());
+        });
     }
 }

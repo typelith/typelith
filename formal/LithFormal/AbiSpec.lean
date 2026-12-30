@@ -130,6 +130,12 @@ def STATUS_OUT_OF_MEMORY : BitVec 32 := 7
 def STATUS_DATA_CLONE_ERROR : BitVec 32 := 8
 -- Hot-reload wire protocol (LITH_HOT_FD, little-endian u64 words): magic "LITHHOT1", the executor's batch verbs and the
 -- final acknowledgement codes. The one place these numbers exist.
+def INSPECT_TSX : BitVec 32 := 1
+def INSPECT_COROUTINE : BitVec 32 := 2
+def INSPECT_RAISED : BitVec 32 := 0x80000000
+-- The gate of a thread: coroutines call the debugger from CHAINS on, statements only with STATEMENTS.
+def INSPECT_CHAINS : BitVec 8 := 1
+def INSPECT_STATEMENTS : BitVec 8 := 2
 def HOT_MAGIC : BitVec 64 := 0x31544f484854494c
 def HOT_COMMIT : BitVec 64 := 2
 -- Separate commit flags word, reserved until both peers support hot slot admission.
@@ -291,6 +297,11 @@ def constants : List Constant := [
   ⟨"REFERENCE_SCOPE_CURRENT", "u32", REFERENCE_SCOPE_CURRENT.toNat, false⟩,
   ⟨"REFERENCE_SCOPE_CLOSED", "u32", REFERENCE_SCOPE_CLOSED.toNat, false⟩,
   ⟨"REFERENCE_SCOPE_FOREIGN", "u32", REFERENCE_SCOPE_FOREIGN.toNat, false⟩,
+  ⟨"INSPECT_TSX", "u32", INSPECT_TSX.toNat, false⟩,
+  ⟨"INSPECT_COROUTINE", "u32", INSPECT_COROUTINE.toNat, false⟩,
+  ⟨"INSPECT_RAISED", "u32", INSPECT_RAISED.toNat, false⟩,
+  ⟨"INSPECT_CHAINS", "u8", INSPECT_CHAINS.toNat, false⟩,
+  ⟨"INSPECT_STATEMENTS", "u8", INSPECT_STATEMENTS.toNat, false⟩,
   ⟨"HOT_MAGIC", "u64", HOT_MAGIC.toNat, true⟩,
   ⟨"HOT_COMMIT", "u64", HOT_COMMIT.toNat, true⟩,
   ⟨"MAIN_ISOLATE_ONLY", "u64", MAIN_ISOLATE_ONLY.toNat, true⟩,
@@ -644,8 +655,41 @@ def IdleContext : Layout := {
   derives := "#[derive(Clone, Copy)]\n"
 }
 
+def InspectFunction : Layout := {
+  documentation := "/// What the debugger knows of a function of a program built for it: static, one for each compiled body. Its texts are string\n/// literals.\n"
+  name := "InspectFunction", declaration := "InspectFunction", rustInstance := "InspectFunction"
+  fields := [
+    ⟨"rows", "*const StringHeader", "ptr", 8, 8⟩,
+    ⟨"module", "*const StringHeader", "ptr", 8, 8⟩,
+    ⟨"name", "*const StringHeader", "ptr", 8, 8⟩,
+    ⟨"image", "u32", "i32", 4, 4⟩,
+    ⟨"def", "u32", "i32", 4, 4⟩,
+    ⟨"line", "u32", "i32", 4, 4⟩,
+    ⟨"column", "u32", "i32", 4, 4⟩,
+    ⟨"flags", "u32", "i32", 4, 4⟩]
+}
+
+def InspectFrame : Layout := {
+  documentation := "/// The record of a running function, in its own stack frame: linked at its entry, unlinked at each return. `detail` is the number\n/// of what the debugger keeps for it, 0 at the entry. `site` is 1 + the statement it is at, or 0; INSPECT_RAISED is set in it\n/// while an exception leaves the function it called. `coroutine` has a value only with INSPECT_COROUTINE.\n"
+  name := "InspectFrame", declaration := "InspectFrame", rustInstance := "InspectFrame"
+  fields := [
+    ⟨"previous", "*mut InspectFrame", "ptr", 8, 8⟩,
+    ⟨"function", "*const InspectFunction", "ptr", 8, 8⟩,
+    ⟨"coroutine", "Value", "i64", 8, 8⟩,
+    ⟨"detail", "u32", "i32", 4, 4⟩,
+    ⟨"site", "u32", "i32", 4, 4⟩]
+}
+
+def InspectThread : Layout := {
+  documentation := "/// What a compiled function reads of the debugger: whether a statement has to call it, and the innermost record of the thread.\n"
+  name := "InspectThread", declaration := "InspectThread", rustInstance := "InspectThread"
+  fields := [
+    ⟨"gate", "core::sync::atomic::AtomicU8", "i8", 1, 1⟩,
+    ⟨"top", "*mut InspectFrame", "ptr", 8, 8⟩]
+}
+
 def layouts : List Layout := [
-  ObjectHeader, SlotObject, ClosureObject, StringHeader, AsciiString, Utf16String, Utf8String, ExternalBytes, BytesObject, ArrayObject, TableEntry, TableObject, TableCursor, CapturedValueObject, CapturedScalarObject, BigIntObject, MemberInfo, MethodInfo, FunctionInfo, TypeInfo, EntryInfo, ProgramInfo, Message, Isolate, NativeObject, NativeVTable, HotSymbol, HotTable, IdleContext, RuntimeSymbol, RuntimeSymbols]
+  ObjectHeader, SlotObject, ClosureObject, StringHeader, AsciiString, Utf16String, Utf8String, ExternalBytes, BytesObject, ArrayObject, TableEntry, TableObject, TableCursor, CapturedValueObject, CapturedScalarObject, BigIntObject, MemberInfo, MethodInfo, FunctionInfo, TypeInfo, EntryInfo, ProgramInfo, Message, Isolate, NativeObject, NativeVTable, HotSymbol, HotTable, IdleContext, RuntimeSymbol, RuntimeSymbols, InspectFunction, InspectFrame, InspectThread]
 
 -- The shared header prefixes contain only fixed u32s. Pointer fields include
 -- nullable callbacks. AAPCS32 keeps eight-byte alignment for fixed u64s.
@@ -699,6 +743,12 @@ def offsetsFor (project : Layout → Layout) (word : Nat) : List (String × Nat)
   ("OFF_HOT_TABLE_SYMBOLS", atField HotTable 1),
   ("HOT_TABLE_SIZE", (project HotTable).size),
   ("OFF_IDLE_ISOLATES", atField IdleContext 1),
+  ("OFF_INSPECT_FRAME_FUNCTION", atField InspectFrame 1),
+  ("OFF_INSPECT_FRAME_COROUTINE", atField InspectFrame 2),
+  ("OFF_INSPECT_FRAME_DETAIL", atField InspectFrame 3),
+  ("OFF_INSPECT_FRAME_SITE", atField InspectFrame 4),
+  ("INSPECT_FRAME_SIZE", (project InspectFrame).size),
+  ("OFF_INSPECT_TOP", atField InspectThread 1),
   ("IDLE_CONTEXT_SIZE", (project IdleContext).size),
   ("CLOSURE_PREFIX_SLOTS", (atField ClosureObject 3 - atField SlotObject 1) / word),
   ("BIGINT_PREFIX_SLOTS", (atField BigIntObject 3 - atField SlotObject 1) / word)]
@@ -788,6 +838,10 @@ theorem hotTable_layout :
     emitted "HOT_SYMBOL_SIZE" = 24 ∧ emitted "OFF_HOT_SYMBOL_NAME_LEN" = 8 ∧ emitted "OFF_HOT_SYMBOL_ADDRESS" = 16 ∧
     emitted "HOT_TABLE_SIZE" = 16 ∧ emitted "OFF_HOT_TABLE_SYMBOLS" = 8 ∧ emitted "IDLE_CONTEXT_SIZE" = 16 ∧
     emitted "OFF_IDLE_ISOLATES" = 8 := by decide
+/-- One store clears `detail` and `site`: they share the last eight bytes of the record. -/
+theorem inspectFrame_layout :
+    InspectFrame.offsets = [0, 8, 16, 24, 28] ∧ InspectFrame.size = 32 ∧
+    offset InspectFrame.arm32 4 = offset InspectFrame.arm32 3 + 4 ∧ (offset InspectFrame.arm32 3) % 4 = 0 := by decide
 theorem runtimeSymbols_layout :
     RuntimeSymbol.offsets = [0, 8, 16] ∧ RuntimeSymbol.size = 24 ∧ RuntimeSymbol.alignment = 8 ∧
     RuntimeSymbols.offsets = [0, 8, 16] ∧ RuntimeSymbols.size = 24 ∧ RuntimeSymbols.alignment = 8 := by decide
