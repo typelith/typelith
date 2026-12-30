@@ -26,6 +26,7 @@ const CRATE_INPUTS = new Map([
   // crates/lapis-edit/src/filter.rs: the input mask decision table shared with TS
   ["packages/lapis/test/fixtures/mask-cases.tsv", "lapis-edit"],
   ["packages/lapis/test/fixtures/mask-edits.tsv", "lapis-edit"],
+  ["packages/lapis/test/fixtures/charset-cases.tsv", "lapis-edit"],
   // crates/lith-abi/tests/manifest.rs: the runtime layout hash recorded by the compiler must equal the one build.rs generates
   ["packages/compiler/src/driver/toolchain/layout-hash.gen.ts", "lith-abi"],
 ]);
