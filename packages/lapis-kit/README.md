@@ -1,12 +1,42 @@
 # @lapisui/kit
 
+Styled components of Lapis UI, and the theme they follow.
+
+## Install
+
+```sh
+npm install @lapisui/kit@latest @lapisui/primitives@latest @lapisui/core@latest @lapisui/compiler@latest
+```
+
+`lith`, the Typelith toolchain, compiles it: [Getting started](https://github.com/typelith/typelith/blob/main/docs/getting-started.md#installation) says how to install it.
+
+## Example
+
+```ts
+// lith.theme.ts
+export default { extends: ["@lapisui/kit/theme"] };
+```
+
+```tsx
+// src/main.tsx
+import { render } from "@lapisui/core";
+import { Button } from "@lapisui/kit";
+
+const app = render(() => <Button onClick={() => console.log("pressed")}>Hello</Button>, { width: 480, height: 320 });
+await app.closed;
+```
+
+## Platforms
+
+Built from npm on Linux and macOS, and for the Web with Vite. Android and iOS apps are not tested from npm. Windows: not supported yet, planned.
+
+## Components
+
 Styled components over `@lapisui/primitives`. The theme preset, recipes and `UI.Overrides` are described in
-[styling](../../docs/lapis/styling.md), the behavior of the parts in the
-[@lapisui/core reference](../lapis/README.md#components-lapisuiprimitives).
+[styling](https://github.com/typelith/typelith/blob/main/docs/lapis/styling.md), the behavior of the parts in the
+[@lapisui/core reference](https://github.com/typelith/typelith/blob/main/packages/lapis/README.md#components-lapisuiprimitives).
 
-The application extends the preset `@lapisui/kit/theme` in its `lith.theme.ts`. An app inside a repository, without
-node_modules, names the package by directory in package.json (`"@lapisui/kit": "file:../../packages/lapis-kit"`).
-
+The application extends the preset `@lapisui/kit/theme` in its `lith.theme.ts`. 
 ```tsx
 import { Button, Switch, Dialog, confirm } from '@lapisui/kit';
 
@@ -32,7 +62,7 @@ The small controls have `touch-target`. A dialog scrolls when it is too long for
 long part in a `<ScrollArea>` to keep the buttons below it in view. A radio item draws its circle and the values of
 a Select or Combobox their tick; the items of a menu show theirs with `<Menu.ItemIndicator />`.
 Use `@lapisui/kit/carousel` for `Carousel` and `Carousel.Slide`, and `@lapisui/kit/mask`
-for `MaskedInput`. See [the native gallery](test/native/main.ts) for examples.
+for `MaskedInput`. See [the native gallery](https://github.com/typelith/typelith/blob/main/packages/lapis-kit/test/native/main.ts) for examples.
 
 ### QR codes
 
@@ -51,8 +81,3 @@ Both APIs accept `errorCorrection` (L, M, Q or H, default M). They use the small
 Model 2 version (1–40) for a single numeric, alphanumeric or UTF-8 byte segment
 without ECI. On overflow, `RangeError` reports the byte-mode limit for the level.
 
-Build lapis-compiler, lapis and lapis-primitives first. Run `pnpm build` here to
-check the manifest and emit the precompiled Web recipes. After editing the JSON
-literals in src/recipes.ts, run `node build.mjs --generate` to refresh recipes.json.
-`pnpm test` runs the tests. `pnpm golden` compares pictures and accessibility trees of the native gallery; it needs the
-Lapis archive and the toolchain. `pnpm golden:record Form States` records those samples again, without names all of them.

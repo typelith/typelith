@@ -1,14 +1,32 @@
 # @lapisui/core
 
-The components, elements and hosts of Lapis UI: the DOM on the Web, and the Lapis Rust engine through `lith:native:lapis` natively. The package has no run-time dependencies. This is the reference of its API and of `@lapisui/primitives`. Start with the [overview](../../docs/lapis/overview.md); classes, themes and variants are in [styling](../../docs/lapis/styling.md), signals in [SIGNALS.md](SIGNALS.md).
+The components, elements and hosts of Lapis UI: the same program draws a native window, or a page on the Web.
+
+## Install
 
 ```sh
-pnpm --dir packages/lapis build
-pnpm --dir packages/lapis test
-pnpm --dir packages/lapis coverage
+npm install @lapisui/core@latest @lapisui/compiler@latest
 ```
 
-JSX needs `@lapisui/compiler` on both targets.
+JSX needs `@lapisui/compiler` on both targets. For native programs, [Getting started](https://github.com/typelith/typelith/blob/main/docs/getting-started.md#installation) says how to install `lith`; `lith init app --template lapis` writes a project.
+
+## Example
+
+```tsx
+// src/main.tsx
+import { render, Text } from "@lapisui/core";
+
+const app = render(() => <Text>Hello</Text>, { width: 480, height: 320 });
+await app.closed;
+```
+
+## Platforms
+
+Built from npm on Linux and macOS, and for the Web with Vite. Android and iOS apps are not tested from npm. Windows: not supported yet, planned.
+
+## Entries
+
+This is the reference of the API of this package and of `@lapisui/primitives`. Start with the [overview](https://github.com/typelith/typelith/blob/main/docs/lapis/overview.md); classes, themes and variants are in [styling](https://github.com/typelith/typelith/blob/main/docs/lapis/styling.md), signals in [SIGNALS.md](https://github.com/typelith/typelith/blob/main/packages/lapis/SIGNALS.md). The package has no run-time dependencies.
 
 | Entry | Contents |
 | --- | --- |
@@ -42,7 +60,7 @@ JSX needs `@lapisui/compiler` on both targets.
 | `drag`, `swipe`, `pinch`, `press` | Gesture attachments. |
 | `a11y`, `contextMenu`, `focusWithin`, `avoidKeyboard`, `back` | Attachments for accessibility, context menus, focus within a subtree, the soft keyboard and back navigation. |
 | `Window`, `Theme` | Static getters of the window and the theme, see "Window". |
-| `variants`, `cls` | Recipes and checked class values, see [styling](../../docs/lapis/styling.md). |
+| `variants`, `cls` | Recipes and checked class values, see [styling](https://github.com/typelith/typelith/blob/main/docs/lapis/styling.md). |
 | `setLanguage(tag)` | Language the app displays (BCP 47, such as `zh-Hans`), shared by all windows; an empty string follows the system again. CJK glyph choice (Linux, Android), the screen reader language (Linux) and `<html lang>` (Web) follow. `@typelith/i18n/lapis` calls it. |
 | `NavigationStack`, `Single`, `Sheet`, `ListDetail` | See "Navigation". |
 | `VirtualList`, `RecycleList` | See "Long lists". |
@@ -68,7 +86,7 @@ Common props are class, style, ref, use, id, role, tabIndex, aria-label, aria-hi
 
 Events bubble along the element tree. Each handler runs in its own batch and its reads are not tracked. `currentTarget` has the element's type and is null once the dispatch has returned. Elements support focus / blur, measuring, scrolling, pointer capture, `contains`, `addEventListener` / `removeEventListener`; inputs have value / selectionStart / selectionEnd. document, tagName, style and innerHTML are not exposed, and the element interfaces cannot be used with instanceof.
 
-A controlled input is value + onInput, an uncontrolled one defaultValue. beforeinput cannot be cancelled natively; reject synchronously with `filter={[…]}` ([text](../../docs/lapis/text-and-editing.md)).
+A controlled input is value + onInput, an uncontrolled one defaultValue. beforeinput cannot be cancelled natively; reject synchronously with `filter={[…]}` ([text](https://github.com/typelith/typelith/blob/main/docs/lapis/text-and-editing.md)).
 
 Width and height in class and style are of the whole box, padding and border included. On the Web the generated CSS sets `box-sizing: border-box` for elements of this library (`data-lapis`) in the `lapis-base` layer, which any page rule can override. zIndex orders siblings and creates no separate stacking context on either host. `overflowAnchor: 'end'` becomes auto on the Web. A style object literal takes no spread and no computed keys; `--xxx` custom properties are not supported.
 

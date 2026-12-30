@@ -25,6 +25,22 @@ leaves out nothing. The shards that compile the most (`warm` in the catalogue) s
 cache that `main` kept for the same compiler and standard library. The daily run compiles one of them again with
 `LITH_CACHE_VERIFY=1`.
 
+## Single packages
+
+```sh
+pnpm --dir packages/lapis build            # also: test, coverage
+node --test packages/loro/test/*.test.mjs  # needs the Loro archive; with a mounted editor the Lapis archive too
+```
+
+For `@lapisui/kit` build `lapis-compiler`, `lapis` and `lapis-primitives` first. In `packages/lapis-kit`, `pnpm build` checks the
+manifest and writes the precompiled Web recipes, and `node build.mjs --generate` refreshes `recipes.json` after an edit of the
+JSON literals in `src/recipes.ts`. `pnpm test` runs the tests. `pnpm golden` compares pictures and accessibility trees of the
+native gallery (it needs the Lapis archive and the toolchain); `pnpm golden:record Form States` records those samples again,
+without names all of them. An app of the repository, without `node_modules`, names a package by its directory
+(`"@lapisui/kit": "file:../../packages/lapis-kit"`).
+
+The example in the readme of a package is what npm shows, and `node tools/ci/npm-try.mjs` builds it as a user would.
+
 ## Rules
 
 [Testing](docs/architecture/testing.md) says how the gates and the corpus work.
