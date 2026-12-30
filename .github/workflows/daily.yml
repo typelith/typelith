@@ -1,7 +1,7 @@
 # Once a day everything of `--tier daily` on the three platforms, as in pr.yml: a build for each platform, then the suites of the
 # catalogue in shards, put together where a platform has few machines. The previous generation of the compiler is the release that tools/build/bootstrap.json pins, not one that
 # main published, so that a newcomer's build does not break unseen. Nothing runs when main has not moved since the last green
-# run. A red run opens an issue, or comments on the open one. On Mondays old builds of main are deleted from the package.
+# run. A red run opens an issue, or comments on the open one.
 name: daily
 on:
   # It takes most of the machines for hours, so it starts when few people work on pull requests
@@ -205,26 +205,3 @@ jobs:
           if [ -n "$open" ]; then gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$BODY"
           else gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
           fi
-
-  prune:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - id: day
-        run: |
-          if [ "$(date -u +%u)" = 1 ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then echo due=true >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.day.outputs.due == 'true'
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.day.outputs.due == 'true'
-        with:
-          node-version-file: mise.toml
-      - if: steps.day.outputs.due == 'true'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node tools/ci/prune.mjs "$GITHUB_REPOSITORY_OWNER" toolchain
