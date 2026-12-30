@@ -18,6 +18,7 @@ import { createNodeDriverHost } from "../../host-node/src/driver-host.mjs";
 import { findLibLlvm, openLlvm } from "../../host-node/src/libllvm.mjs";
 import { createNodeWorkerHost } from "../../host-node/src/driver-pool.mjs";
 import { TaskPool } from "../src/driver/workers/scheduler.ts";
+import { inlinePool } from "../src/driver/workers/worker-tasks.ts";
 
 const OBJ_VER = "c".repeat(64);
 
@@ -273,6 +274,44 @@ test("startup tree-hash memo: a warm process reads 0 files, and a same-size edit
   } finally {
     if (saved === undefined) delete process.env.LITH_CACHE_DIR;
     else process.env.LITH_CACHE_DIR = saved;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a dev build with one job (inlinePool) does not emit an unchanged module again, and links what the serial path does", async () => {
+  const libllvm = findLibLlvm();
+  assert.ok(libllvm, "requires libLLVM");
+  const dir = mkdtempSync(join(tmpdir(), "lith-inline-pool-"));
+  const host = createNodeDriverHost({});
+  const realLlvm = openLlvm(libllvm);
+  try {
+    const fe = await compileSource("export const x = 40 + 2;\nconsole.log(x);\n", { stdClosure: true });
+    const triple = realLlvm.hostTriple();
+    const stubLib = join(dir, "stub.a");
+    const stubAlloc = join(dir, "alloc.o");
+    writeFileSync(stubLib, "");
+    writeFileSync(stubAlloc, "");
+    const tc = resolveToolchain(host, triple, { liblith: stubLib, allocator: stubAlloc, linker: process.execPath });
+    const manifest = {
+      layoutHash: 1n, layoutSymbol: "lith_layout_v1", triple, cpu: tc.cpu, features: tc.features, abi: checkoutAbi, links: [], nativeFns: [],
+      entriesRs: readFileSync(new URL("../../../crates/lith-abi/src/entries.rs", import.meta.url), "utf8"),
+    };
+    const build = async (work, pooled) => {
+      const store = new Tier0Store(host, join(dir, "cache-" + pooled), false);
+      const out = await compileDevObjects({ frontend: fe, host, llvm: realLlvm, toolchain: tc, manifest, workDir: join(dir, work),
+        objCache: { store, cacheDir: join(dir, "cache-" + pooled), objVersion: OBJ_VER }, pool: pooled ? inlinePool(host, realLlvm) : undefined });
+      return { objects: out.objects.map((p) => readFileSync(p)), store };
+    };
+    const serial = await build("w0", false);
+    const cold = await build("w1", true);
+    const warm = await build("w2", true);
+    const moduleCount = fe.program.initOrder.filter((k) => fe.hirModules.has(k)).length;
+    assert.deepEqual(cold.objects, serial.objects);
+    assert.deepEqual(warm.objects, serial.objects);
+    assert.equal(warm.store.stats.emit.hits, moduleCount);
+    assert.equal(warm.store.stats.emit.misses, 0);
+  } finally {
+    realLlvm.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });

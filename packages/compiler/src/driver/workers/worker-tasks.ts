@@ -27,7 +27,7 @@ import { Tier0Store, type CacheDelta } from "../cache/store.ts";
 import type { DriverHost } from "../host.ts";
 import type { TirReply, TirTask } from "../../fe/checker/protocol.ts";
 import { compileUnitCached, type MachineSpec } from "../codegen/llvm-task.ts";
-import { devEmitContext, devModuleUnit, type EmissionContext, type EmissionManifest } from "../pipeline.ts";
+import { devEmitContext, devModuleUnit, type CodegenPool, type EmissionContext, type EmissionManifest } from "../pipeline.ts";
 
 /** L6 inside a Worker: it opens its own store from cacheDir (files are keys and writes are atomic, so Workers sharing a cache root need no lock). */
 export interface WorkerCacheSpec {
@@ -188,6 +188,20 @@ export function createDriverTaskHandler(env: DriverWorkerEnv): { handle(task: Dr
       opened?.close();
       opened = undefined;
     },
+  };
+}
+
+/**
+ * The calling thread as the pool of a dev build with one job: the same tasks, so that it looks a module up by its HIR before
+ * it emits it, as the Workers do, and an unchanged program is not emitted again only to find its objects.
+ */
+export function inlinePool(host: DriverHost, llvm: Llvm): CodegenPool {
+  // the caller owns llvm: the handler is never disposed
+  const handler = createDriverTaskHandler({ host, openLlvm: () => llvm });
+  return {
+    capacity: 1,
+    newBatchId(): string { return "inline"; },
+    run(task: DriverTask): Promise<DriverReply> { return Promise.resolve(handler.handle(task)); },
   };
 }
 

@@ -34,6 +34,7 @@ import { compileUnit, openObjCache, readInline, type MachineSpec, type ObjCache 
 import { discoverMacros, namedEntries, archivePath, projectDirOf, readProjectLithConfig, resolveProjectLib, type LithConfig, type PluginCommand } from "./project/lith-config.ts";
 import { dispatchPluginCommand } from "./project/plugin-command.ts";
 import { BackendStageError, compileDevObjects, devEmitContext, emitDevUnits, emitting, llvmLevelForMode, llvmPipeline, liveInstances, refreshDevObjects, rtBindingsOf, type EmissionContext, type BackendInput, type DriverPool, type MirLowering } from "./pipeline.ts";
+import { inlinePool } from "./workers/worker-tasks.ts";
 import { encodeRequirements, headlessClosure, nativeRequirements, type NativeRequirements, appModulesOf, writeAppModules, type AppModule } from "./project/app-modules.ts";
 import { buildSwift } from "./toolchain/swift.ts";
 import { FfiSurface } from "./commands/surface.ts";
@@ -1504,7 +1505,7 @@ async function backEnd(
     let objects: readonly string[];
     try {
       const built = await compileDevObjects({
-        frontend: fe, host, llvm, toolchain, manifest: buildManifest, workDir, objCache, pool, lowerMir, discardText: true, intlData, keepLl: keepWork || emit !== undefined,
+        frontend: fe, host, llvm, toolchain, manifest: buildManifest, workDir, objCache, pool: pool ?? (lowerMir ? undefined : inlinePool(host, llvm)), lowerMir, discardText: true, intlData, keepLl: keepWork || emit !== undefined,
         llvmLevel: llvmLevelForMode(p.flags.has("--release")),
       });
       objects = built.objects;
