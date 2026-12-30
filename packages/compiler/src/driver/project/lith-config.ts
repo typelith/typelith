@@ -10,6 +10,7 @@
 //     found by `findPluginCommand`, run by driver/project/plugin-command.ts on every host).
 // Zero duplicate `package.json` `"lith"` parsing anywhere else in the driver.
 
+import { compareVersions, neededToolchain } from "../../util/version.ts";
 import { compareLex, makeDefKey, makeModuleKey, type DefKey } from "../../hir/ids.ts";
 import type { ReadonlyFileSystem } from "../../fe/base.ts";
 import { isPathUnderDir, posixDirname, posixJoin, posixRelative, posixResolve } from "../../fe/spec/module-keys.ts";
@@ -307,58 +308,83 @@ function dependencyEntries(pkg: ParsedPackage, withDev: boolean): [string, unkno
 }
 
 /**
- * Discover every macro package installed for the project that owns `file`, sorted by package name.
- * Walks `dependencies` / `devDependencies` (root only) / `peerDependencies` transitively through every installed
- * package (a dependency without `"lith"` of its own, e.g. a component library, still brings its macro packages).
+ * Every package installed for `project`: `dependencies` / `devDependencies` (root only) / `peerDependencies`, transitively (a dependency
+ * without `"lith"` of its own, e.g. a component library, still brings its macro packages). Each once, the nearest first.
  */
+function installedPackages(fs: ReadonlyFileSystem, project: ParsedPackage): ParsedPackage[] {
+  const seen = new Set<string>([project.dir]), found: ParsedPackage[] = [];
+  const queue: { readonly pkg: ParsedPackage; readonly withDev: boolean }[] = [{ pkg: project, withDev: true }];
+  while (queue.length > 0) {
+    const { pkg, withDev } = queue.shift()!;
+    for (const [name, spec] of dependencyEntries(pkg, withDev)) {
+      const dir = resolveDependency(fs, pkg.dir, name, spec);
+      const dep = dir === undefined ? undefined : readPackage(fs, dir);
+      if (dep === undefined || seen.has(dep.dir)) continue;
+      seen.add(dep.dir);
+      found.push(dep);
+      queue.push({ pkg: dep, withDev: false });
+    }
+  }
+  return found;
+}
+
+/**
+ * The packages of the project that owns `file` that need a newer toolchain than `version` (their `engines.lith`), one line for each. They are
+ * compiled with the declarations of this toolchain, so without this the first thing it lacks would be a type error inside of them.
+ */
+export function tooNewPackages(fs: ReadonlyFileSystem, file: string, version: string): string[] {
+  const dir = owningPackageDir(fs, file);
+  if (dir === undefined) return [];
+  return installedPackages(fs, readPackage(fs, dir, true)!).flatMap(({ name, json }) => {
+    const needed = neededToolchain(json["engines"]);
+    if (needed === undefined || !((compareVersions(version, needed) ?? 0) < 0)) return [];
+    return [`${name} ${String(json["version"])} needs lith ${needed} or newer, and this is ${version}`];
+  });
+}
+
+/** The toolchain that the package owning `file` was published for, as a sentence; undefined for a file of a project. */
+export function publishedFor(fs: ReadonlyFileSystem, file: string): string | undefined {
+  const dir = owningPackageDir(fs, file), json = dir === undefined ? undefined : readPackage(fs, dir)?.json, needed = neededToolchain(json?.["engines"]);
+  return needed === undefined ? undefined : `${String(json!["name"])} ${String(json!["version"])} was made for lith ${needed}`;
+}
+
+/** Discover every macro package installed for the project that owns `file`, sorted by package name. */
 export function discoverMacros(fs: ReadonlyFileSystem, file: string): MacroPackage[] {
   const projectDir = owningPackageDir(fs, file);
   if (projectDir === undefined) return [];
   const project = readPackage(fs, projectDir, true)!;
   const options = project.lith?.macros ?? {};
-  const seen = new Set<string>([project.dir]);
   const found = new Map<string, MacroPackage>();
-  const queue: { readonly pkg: ParsedPackage; readonly withDev: boolean }[] = [{ pkg: project, withDev: true }];
-
-  while (queue.length > 0) {
-    const { pkg, withDev } = queue.shift()!;
-    for (const [name, spec] of dependencyEntries(pkg, withDev)) {
-      const dir = resolveDependency(fs, pkg.dir, name, spec);
-      if (dir === undefined) continue;
-      const dep = readPackage(fs, dir);
-      if (dep === undefined || seen.has(dep.dir)) continue;
-      seen.add(dep.dir);
-      queue.push({ pkg: dep, withDev: false });
-      const macro = dep.lith?.macro;
-      if (macro === undefined) continue;
-      const rawEntry = posixResolve(dep.dir, macro.entry);
-      if (!fs.fileExists(rawEntry)) {
-        throw new Error(`${dep.file}: "lith.macro.entry" ${macro.entry} does not exist`);
-      }
-      const entry = fs.realpath(rawEntry);
-      const rel = posixRelative(dep.dir, entry);
-      if (rel.startsWith("../")) {
-        throw new Error(`${dep.file}: "lith.macro.entry" ${macro.entry} is outside the package`);
-      }
-      const id = makeDefKey(makeModuleKey(dep.name, rel), "macro");
-      if (found.has(dep.name)) throw new Error(`two macro packages are named ${dep.name}`);
-      const imports = (macro.imports ?? []) as DefKey[];
-      const decorators = (macro.decorators ?? []) as DefKey[];
-      const explicitTriggers = macro.triggers ?? (imports.length > 0 || decorators.length > 0 ? [] : [id]);
-      const triggers = [...new Set([...(explicitTriggers as DefKey[]), ...imports, ...decorators])];
-      found.set(dep.name, {
-        name: dep.name,
-        dir: dep.dir,
-        entry,
-        id,
-        triggers,
-        imports,
-        decorators,
-        finalize: macro.finalize === true,
-        options: options[dep.name],
-        paths: macro.paths ?? [],
-      });
+  for (const dep of installedPackages(fs, project)) {
+    const macro = dep.lith?.macro;
+    if (macro === undefined) continue;
+    const rawEntry = posixResolve(dep.dir, macro.entry);
+    if (!fs.fileExists(rawEntry)) {
+      throw new Error(`${dep.file}: "lith.macro.entry" ${macro.entry} does not exist`);
     }
+    const entry = fs.realpath(rawEntry);
+    const rel = posixRelative(dep.dir, entry);
+    if (rel.startsWith("../")) {
+      throw new Error(`${dep.file}: "lith.macro.entry" ${macro.entry} is outside the package`);
+    }
+    const id = makeDefKey(makeModuleKey(dep.name, rel), "macro");
+    if (found.has(dep.name)) throw new Error(`two macro packages are named ${dep.name}`);
+    const imports = (macro.imports ?? []) as DefKey[];
+    const decorators = (macro.decorators ?? []) as DefKey[];
+    const explicitTriggers = macro.triggers ?? (imports.length > 0 || decorators.length > 0 ? [] : [id]);
+    const triggers = [...new Set([...(explicitTriggers as DefKey[]), ...imports, ...decorators])];
+    found.set(dep.name, {
+      name: dep.name,
+      dir: dep.dir,
+      entry,
+      id,
+      triggers,
+      imports,
+      decorators,
+      finalize: macro.finalize === true,
+      options: options[dep.name],
+      paths: macro.paths ?? [],
+    });
   }
 
   for (const name of Object.keys(options)) {

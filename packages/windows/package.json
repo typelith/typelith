@@ -4,6 +4,7 @@
   "license": "MPL-2.0",
   "private": false,
   "type": "module",
+  "files": ["src"],
   "lith": { "ffi": true },
   "description": "The Windows Transport of `lith bindgen winmd` modules: performs a .winrt.gen.ts dispatch table over lith:native:winrt (crates/lith-winrt, lith-core's WinRT dispatcher)",
   "dependencies": {

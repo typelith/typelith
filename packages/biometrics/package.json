@@ -2,8 +2,9 @@
   "name": "@lapisui/biometrics",
   "version": "0.0.0",
   "license": "MPL-2.0",
-  "private": true,
   "type": "module",
+  "description": "Asks the user for a fingerprint, a face or the like, for Lapis UI programs",
+  "files": ["src"],
   "exports": {
     ".": "./src/index.ts"
   },

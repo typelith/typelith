@@ -68,6 +68,21 @@ The compiler in it is stage 2. On Linux everything is linked against glibc 2.31.
 
 Packing fails when a program needs a newer glibc or a library outside the system and the toolchain, when a file names a path, the user or the host name of the machine (`tools/build/portable.mjs`), when a file has no notice, and when a package has no licence text. The notices are `bin/lith.licenses.txt`, `share/lith/licenses/` and the `licenses.json` of the target.
 
+## Publishing from `main`
+
+Every push to `main` runs `.github/workflows/main.yml`. It publishes under the version `<base>-main.<run number>.g<commit>`, whose base stands in `tools/ci/version.mjs`, and only what has changed:
+
+| What | When | How |
+| --- | --- | --- |
+| The toolchain, to ghcr.io | Its runtime, compiler or SDK was made of other sources than that of the nearest published ancestor (`tools/build/component-inputs.mjs`) | Built on the three platforms, pushed under its version and then as `main-<commit>` |
+| The npm packages, as one set | The packed content of one of them is not what npm has, versions aside | `tools/ci/npm-publish.mjs`, after `tools/ci/npm-try.mjs` has installed the tarballs in an empty project and built programs with them, on Linux and on macOS |
+
+The packages of the set are those without `"private": true`. `node tools/build/npm-pack.mjs` packs them. It refuses a package with a test, a missing file, an import that `package.json` does not name, or a name of the machine. A TypeScript module that a package's own JavaScript loads in Node is packed in JavaScript as well.
+
+`engines.lith` of the set rises when what the packages use of a toolchain changes: the declarations of the library and of the native modules, the macro interface, and the numbers of the protocols (`tools/build/npm-interface.mjs`).
+
+npm trusts the workflow and gets no token. That needs a package that exists, so a person runs `node tools/ci/npm-names.mjs` once for a new name. Until then the job `npm-pack` is red and says so. A failure takes nothing back, and running the failed job again goes on where it stopped. The upload stops at the first package that npm refuses, and the first one needs none of the others. With the repository variable `NPM_WITHOUT_PROVENANCE` set to `true` the upload has no statement of provenance.
+
 ## Why stage 1 has the previous runtime
 
 Compiled code and runtime agree on the layout of values and on the entries of the runtime, and a compiler refuses a runtime with another layout hash ([ABI](../architecture/runtime.md#abi)). The previous generation writes code for its own runtime, so stage 1 is linked with that one and compiled against that standard library.

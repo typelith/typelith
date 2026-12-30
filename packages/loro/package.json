@@ -2,8 +2,9 @@
   "name": "@typelith/loro",
   "version": "0.0.0",
   "license": "MPL-2.0",
-  "private": true,
   "type": "module",
+  "description": "Loro documents (CRDT) in Typelith: native in compiled programs, WebAssembly on the Web",
+  "files": ["src", "lith-licenses.json"],
   "exports": {
     ".": "./src/index.ts",
     "./editor": "./src/editor/index.ts",
@@ -14,6 +15,14 @@
     "@typelith/bindgen-runtime": "workspace:*",
     "@typelith/db": "workspace:*",
     "loro-crdt": "1.21.1"
+  },
+  "peerDependencies": {
+    "@lapisui/editor": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@lapisui/editor": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@lapisui/editor": "workspace:*",

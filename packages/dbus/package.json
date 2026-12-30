@@ -4,6 +4,7 @@
   "license": "MPL-2.0",
   "private": false,
   "type": "module",
+  "files": ["src"],
   "description": "The D-Bus Transport of `lith bindgen dbus` modules: performs a .dbus.gen.ts member table over lith:native:dbus (crates/lith-dbus)",
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*"

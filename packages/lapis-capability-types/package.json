@@ -4,6 +4,8 @@
   "license": "MPL-2.0",
   "private": false,
   "type": "module",
+  "description": "Types and errors that the capability packages of Lapis UI share",
+  "files": ["src"],
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*"
   },

@@ -2,7 +2,6 @@
   "name": "@typelith/i18n",
   "version": "0.0.0",
   "license": "MPL-2.0",
-  "private": true,
   "type": "module",
   "description": "Static ICU messages and PO catalogs: a compile-time macro turns t`…` / msg`…` / plural / select into per-locale formatting functions and dense integer ids; the runtime only switches locale and looks up tables; optional Lapis refresh adapter",
   "exports": {

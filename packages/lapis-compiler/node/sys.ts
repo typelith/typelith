@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import type * as C from "../src/host/sys.js";
+import type * as C from "#sys";
 
 export function readFileSync(p: string, encoding: "utf8"): string {
   return fs.readFileSync(p, encoding);
