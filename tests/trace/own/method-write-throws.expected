@@ -1,0 +1,12 @@
+alias TypeError
+parameter TypeError
+cast TypeError
+Reflect.set TypeError
+Reflect.set, computed TypeError
+Object.assign TypeError
+instance TypeError
+instance, computed TypeError
+1 1 2
+override TypeError
+1 3
+42 42

@@ -15,7 +15,7 @@ import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
 import { STATUS_OK, STATUS_EXCEPTION, OFF_CLOSURE_CODE, TYPE_NATIVE_FUNCTION, TYPE_ASCII_STRING, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_NUMBER_ARRAY, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
 import { emitStringAt } from "../ir/m5-registry.ts";
 import { CodeGen } from "../functions/m5-codegen.ts";
-import { callStdDef, langValue, classWritable, methodValue, emitExtGet, emitExtHas, emitReadMember, emitSlotPresent, ownRows, checkedReceiver, loadTypeId, prologue, stdMethodRead, readMayThrow, readableRows, shapeFieldsOf, staticMember, staticSlotPtr, staticThunkCall, type MemberRead, type TableInput } from "./m5-members.ts";
+import { boundLibraryRows, callStdDef, langValue, classWritable, methodValue, emitExtGet, emitExtHas, emitReadMember, emitSlotPresent, ownRows, checkedReceiver, loadTypeId, prologue, stdMethodRead, readMayThrow, readableRows, shapeFieldsOf, staticMember, staticSlotPtr, staticThunkCall, type MemberRead, type TableInput } from "./m5-members.ts";
 import { CG_ARRAY_GET, CG_ARRAY_SET, CG_CALL, CG_RAISE, CG_TYPE_ERROR, INSTANCEOF_VALUE_FN, TYPE_COUNT, llGlobal, sym } from "../ir/m5-mangle.ts";
 import { emitTypeCheck, emitTypeCheckAndUnbox } from "../functions/m5-type-check.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
@@ -458,7 +458,10 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
         cg.line(`ret i32 ${st}`);
       });
     }
+    const bound = boundLibraryRows(input, name);
+    for (const typeId of bound) add(typeId, () => raiseTypeError(cg, `cannot replace '${name}' of the standard library`, fail), "bound");
     for (const row of input.classes) {
+      if (bound.has(row.typeId)) continue;
       // Hidden fields and accessors without a setter are not writable (writing throws TypeError)
       const w = classWritable(input, row.cls, name);
       if (w === undefined) {
@@ -494,6 +497,7 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
       }, `field ${w.field.slot} ${rep} ${w.field.type}`);
     }
     for (const c of input.classValueClosures) {
+      if (bound.has(c.typeId)) continue;
       const cv = input.classValues.get(c.defKey);
       const m = cv === undefined ? undefined : staticMember(view, cv.cls, name, "set");
       if (m === undefined) continue;

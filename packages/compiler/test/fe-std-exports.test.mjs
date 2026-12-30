@@ -25,7 +25,7 @@ test("public std aliases identify canonical implementations, roles and well-know
   const impl = { def: "std:src/impl.ts#convert", kind: "function", file: "/std/src/impl.ts" };
   assert.deepEqual(index.lib.get("Number"), { ...impl, member: "Number" });
   assert.deepEqual(index.lib.get("Number call"), { ...impl, member: "Number", role: "call" });
-  assert.deepEqual(index.lib.get("Intl.NumberFormat"), { ...impl, member: "NumberFormat" });
+  assert.deepEqual(index.lib.get("Intl.NumberFormat"), { ...impl, member: "NumberFormat", holder: "Intl" });
   assert.deepEqual(index.lib.get("Array.prototype.map"), { ...impl, owner: "Array", member: "map" });
   assert.deepEqual(index.lib.get("Array.prototype.@@iterator"), { ...impl, owner: "Array", member: "@@iterator", symbol: true });
   // only a global that can be called without `new` is a constructor in the member table

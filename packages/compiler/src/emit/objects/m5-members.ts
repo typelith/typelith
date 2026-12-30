@@ -14,6 +14,7 @@ import { fieldDeletable, fieldStorageRep } from "../../mir/ir/object-layout.ts";
 import { calleeSig } from "../../mir/legalization/m4-legalize-rep.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
 import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
+import { classDefOf } from "../../mir/ir/type-class.ts";
 import { findAccessor, type AccessorView, type ClassView, type FieldDefault, type FieldView, type MethodView, type ProgramView, type StaticMemberView } from "../../mir/ir/program-view.ts";
 import { DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_FIELD, DECL_FLAG_HASH_PRIVATE, DECL_FLAG_INTERNAL_FIELDS, DECL_FLAG_READONLY } from "../../hir/tree/segment.ts";
 import { MEMBER_GETTER, MEMBER_GLOBAL, MEMBER_HIDDEN, MEMBER_INHERITED, MEMBER_METHOD, MEMBER_NON_CONFIGURABLE, MEMBER_NON_ENUMERABLE, MEMBER_READONLY, MEMBER_SETTER, TYPE_ASCII_STRING, TYPE_BIGINT, TYPE_BOXED_I32, TYPE_BOXED_I64, TYPE_ID_MASK, TYPE_NATIVE_FUNCTION, TYPE_NUMBER_ARRAY, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
@@ -496,6 +497,28 @@ export function ownRows(input: TableInput, name: string): OwnRow[] {
   for (const hit of shapeFieldsOf(input, name)) {
     out.push({ typeId: hit.typeId, slot: hit.slot });
   }
+  return out;
+}
+
+/**
+ * The type rows whose member `name` is a function of the library that no write can replace: a method of arrays or functions, and a static
+ * member of a library function, class or object. A call that sees the receiver's type is bound to the function and never asks the object.
+ */
+export function boundLibraryRows(input: TableInput, name: string): ReadonlySet<number> {
+  const out = new Set<number>(), { view } = input;
+  if (input.closedReceivers) return out;
+  if (view.stdPrototypeMethod("Array", name) !== undefined) for (const id of METHOD_OWNER_TYPES.Array) out.add(id);
+  const onFunctions = view.stdPrototypeMethod("CallableFunction", name) !== undefined, holders = view.stdStaticHolders?.(name);
+  if (onFunctions) out.add(TYPE_NATIVE_FUNCTION);
+  for (const c of input.closures) {
+    const cls = input.classValues.get(c.defKey)?.cls;
+    if (onFunctions && (cls === undefined || staticMember(view, cls, name, "set") === undefined) || holders?.has(cls ?? c.defKey)) out.add(c.typeId);
+  }
+  const objects = new Set([...holders ?? []].flatMap((def) => {
+    const d = view.decl(def);
+    return d === undefined ? [] : classDefOf(view.types, d.type) ?? [];
+  }));
+  for (const row of input.classes) if (objects.has(row.cls.defKey)) out.add(row.typeId);
   return out;
 }
 

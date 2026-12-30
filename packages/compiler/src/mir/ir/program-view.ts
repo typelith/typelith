@@ -268,6 +268,8 @@ export interface ProgramView {
   stdOwnerMembers?(this: void): readonly StdMemberView[];
   /** The std function that is the member `name` of the values of an owner (stdMembersOf). */
   stdPrototypeMethod(this: void, owner: string, name: string): StdMemberView | undefined;
+  /** The library functions, classes and objects that have the static member `name`. A use of it that names them (`Math.max(x)`) is bound at compile time. */
+  stdStaticHolders?(this: void, name: string): ReadonlySet<string>;
   /** Std method-value helper (`StdIndex.methodValueLang`, e.g. `("Array", "join")` -> `Array.prototype.join`), if present. */
   stdMethodValue?(this: void, owner: string, name: string): string | undefined;
 }
@@ -435,6 +437,20 @@ export function programViewOf(
   const stdMember = (name: string, target: StdBinding | undefined): StdMemberView | undefined =>
     target?.kind !== "function" || view.decl(target.def) === undefined ? undefined
       : { name, defKey: view.canonical(target.def), takesSelf: target.owner !== undefined };
+  let holderTable: Map<string, Set<string>> | undefined;
+  const stdHolders = (): Map<string, Set<string>> => {
+    if (holderTable !== undefined) return holderTable;
+    holderTable = new Map();
+    for (const target of lib?.values() ?? []) {
+      const holder = target.holder === undefined ? undefined : lib?.get(target.holder);
+      if (holder === undefined || target.member === undefined) continue;
+      let holders = holderTable.get(target.member);
+      if (holders === undefined) holderTable.set(target.member, holders = new Set());
+      holders.add(program.decls.canonicalDefKey(holder.def as DefKey));
+    }
+    return holderTable;
+  };
+  const NO_HOLDERS: ReadonlySet<string> = new Set();
   // A library function is called by the last name of its path (`Math.max`: "max"), not as std declares it.
   let stdNames: Map<string, string> | undefined;
   const stdName = (def: string): string | undefined => {
@@ -537,6 +553,10 @@ export function programViewOf(
       const member = libMemberName(name);
       if (member === undefined || member === "length") return undefined;
       return stdMember(name, stdMembers(owner)?.get(member));
+    },
+    stdStaticHolders(name: string): ReadonlySet<string> {
+      const member = libMemberName(name);
+      return (member === undefined ? undefined : stdHolders().get(member)) ?? NO_HOLDERS;
     },
     stdMethodValue(owner: string, name: string): string | undefined {
       const member = libMemberName(name);
@@ -736,6 +756,7 @@ export function overrideProgramView(base: ProgramView, overrides: ProgramViewOve
     stdConstructor: (name) => base.stdConstructor?.(name),
     stdOwnerMembers: () => base.stdOwnerMembers?.() ?? [],
     stdPrototypeMethod: (owner, name) => base.stdPrototypeMethod(owner, name),
+    stdStaticHolders: (name) => base.stdStaticHolders?.(name) ?? new Set(),
     stdMethodValue: (owner, name) => base.stdMethodValue?.(owner, name),
   };
 }

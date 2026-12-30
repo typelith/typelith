@@ -178,6 +178,19 @@ The output is that of JavaScript. A program can see the difference in the type o
 
 No program: the output does not differ; `tests/trace/own/union-keeps-classes-apart.ts`, `tests/trace/own/union-keeps-constructors-apart.ts` and `tests/trace/own/union-reduction-ordinary.ts` fix the types.
 
+### #74 A method cannot be replaced
+
+A call that names the class or sees the type of its receiver is bound at compile time, so a function written over the method would be used by some calls only. The write throws a `TypeError`, whether it goes through an alias of another type, a parameter, a computed key, `Reflect.set` or `Object.assign`. This holds for
+
+- a method of a class, on an instance;
+- a static method, on the class that declares it. A write to a subclass replaces the inherited method there, as in JavaScript;
+- the methods of arrays and functions;
+- the functions and classes in `Math`, `JSON`, `Intl` and the other objects of the library, and the static methods of its classes. Where the target is written out, as in `Date.now = f`, the compiler refuses it (diagnostic TSS1092).
+
+A field that holds a function can be written.
+
+Programs: `tests/trace/own/library-member-write.ts`, `tests/trace/own/method-write-throws.ts`.
+
 ### #28 `Reflect` is limited
 
 There is no `Proxy`, and `Reflect` has no `defineProperty`, `getPrototypeOf`, `setPrototypeOf` or `construct`.

@@ -124,7 +124,7 @@ export function emitRtCall(
     // Status ≠ 0: low-level entries do not necessarily set an exception; if none, set a JS error from the status, then take the exception exit
     const bad = cg.tmp();
     cg.line(`${bad} = icmp ne i32 ${raw}, 0`);
-    cg.failIf(bad, entry.symbol, raw, entry.symbol === "lithrt_reflect_get" ? REFLECT_GET_REFUSED : undefined);
+    cg.failIf(bad, entry.symbol, raw, REFLECT_REFUSED[entry.symbol]);
     if (outPtr === undefined) return "";
     return fromRust(fe, outPtr.type, loadOut(fe, outPtr), sig.ret, retType);
   }
@@ -138,8 +138,11 @@ export function emitRtCall(
   return fromRust(fe, fixedInteger(entry.ret.kind, pointerWidth), raw, sig.ret, retType);
 }
 
-/** What `lithrt_reflect_get` refuses, and what to write instead. */
-const REFLECT_GET_REFUSED = "a key computed at run time names a method, an accessor or `constructor` of a class: write the member itself (`x.constructor`), or mark it @reflect (lith:reflect)";
+/** What a reflective access refuses, and what to write instead. */
+const REFLECT_REFUSED: Readonly<Record<string, string>> = {
+  lithrt_reflect_set: "a key computed at run time, or one of Reflect.set, names a method, or a member that can only be written directly (`x.f = v`) or needs @reflect (lith:reflect)",
+  lithrt_reflect_get: "a key computed at run time names a method, an accessor or `constructor` of a class: write the member itself (`x.constructor`), or mark it @reflect (lith:reflect)",
+};
 
 /** LLVM type of the stack slot of `out: *mut T` (a bool slot is i8); handles are `ptr`, never stored as integers. */
 export function outSlotLl(t: string, word: string): string | undefined {
