@@ -945,11 +945,20 @@ function shardsOf(ids) {
   }));
 }
 
+/** Of each suite of node-tests how many of its files are in scope, and how many it has. */
+function filesOf(ids) {
+  const all = nodeTestFiles();
+  return Object.fromEntries(ids.map(suiteById).filter(suite => suite.step === "node-tests").map(suite => {
+    const files = all.filter(file => suite.files.test(file));
+    return [suite.id, [filterNodeFiles(files).length, files.length]];
+  }));
+}
+
 if (explain && json) {
   console.log(JSON.stringify({ tier, steps: gates.map((g, idx) => {
     const name = typeof g === "object" ? g.name : stepNameOf(g, idx);
     return typeof g === "object" ? { name, ids: idsOf(name), run: false, why: g.why }
-      : { name, ids: idsOf(name), run: true, shards: shardsOf(idsOf(name)) };
+      : { name, ids: idsOf(name), run: true, shards: shardsOf(idsOf(name)), files: filesOf(idsOf(name)) };
   }) }));
   process.exit(0);
 }

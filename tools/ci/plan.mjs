@@ -3,12 +3,13 @@
 //   runtime   true when the runtime of that release is not the one of this checkout, and so has to be built
 //   lith      the same for the compiler
 //   early     the test jobs that need nothing of the job `build`, which start beside it
-//   matrix    the others
 //
 //   node tools/ci/plan.mjs <base commit>
+//   node tools/ci/plan.mjs --built <base commit> <verdict.json>
 //   node tools/ci/plan.mjs --main <commit> <run number>
 //
-// The second form writes the outputs for main.yml, which publishes a toolchain only when one of its components was made of other sources:
+// The second form writes, once the toolchain is built, `matrix`: the other test jobs, without what the verdict on the build
+// (verdict.mjs) leaves out, which the summary of the run names. The third writes the outputs for main.yml, which publishes a toolchain only when one of its components was made of other sources:
 //   build     true when it has to
 //   previous  the version of the newest published release before the commit, or the pinned one
 //   version   the version of this run
@@ -19,12 +20,13 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { client, DEFAULT_SOURCE } from "../../packages/compiler/src/host/commands/registry.ts";
 import { componentInputs } from "../build/component-inputs.mjs";
+import { verdictText } from "../gates/built.mjs";
 import { suiteById } from "../gates/catalogue.mjs";
 import { mainVersion } from "./version.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
-const [first, second, third] = process.argv.slice(2), main = first === "--main", base = main ? second : first;
-if (import.meta.main && (!base || (main && !third))) throw Error("usage: node tools/ci/plan.mjs <commit> | --main <commit> <run number>");
+const [first, second, third] = process.argv.slice(2), main = first === "--main", built = first === "--built", base = main || built ? second : first;
+if (import.meta.main && (!base || ((main || built) && !third))) throw Error("usage: node tools/ci/plan.mjs <commit> | --built <commit> <verdict.json> | --main <commit> <run number>");
 const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 }).trim();
 const registry = client();
 const SOURCE = process.env.LITH_REGISTRY ?? DEFAULT_SOURCE.url;
@@ -129,8 +131,8 @@ export function matrixOf(steps, { platform = "linux-x64", together = true, times
   return { jobs: jobs.sort((a, b) => Math.sign(seconds(b) - seconds(a)) || 0).map(job => ({ ...job, lean: has(job, s => s.needs.includes("lean")), built: has(job, needsBuild), warm: has(job, s => s.warm === true) })), notRun };
 }
 
-function explain(...args) {
-  const explained = execFileSync(process.execPath, [join(ROOT, "tools/gates.mjs"), ...args, "--explain", "--json"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "inherit"] });
+function explain(args, verdict = "") {
+  const explained = execFileSync(process.execPath, [join(ROOT, "tools/gates.mjs"), ...args, "--explain", "--json"], { cwd: ROOT, env: { ...process.env, LITH_BUILD_VERDICT: verdict }, encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "inherit"] });
   return JSON.parse(explained.trimEnd().split("\n").at(-1)).steps;
 }
 
@@ -139,12 +141,20 @@ function output(outputs, summary) {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join("\n") + "\n");
 }
 
+/** What the steps `less` leave out of `steps`: whole suites, and of suites of Node tests the files. */
+export function leftOut(steps, less) {
+  const idsOf = steps => new Map(steps.filter(step => step.run).flatMap(step => step.ids.map(id => [id, step.files?.[id]])));
+  const now = idsOf(less);
+  return [...idsOf(steps)].flatMap(([id, files]) => !now.has(id) ? [files ? `${id}: all ${files[0]} files` : id] :
+    files && now.get(id)[0] < files[0] ? [`${id}: ${files[0] - now.get(id)[0]} of ${files[0]} files`] : []);
+}
+
 const unrun = notRun => notRun.length ? ["", "**Not run:**", ...notRun.map(line => "- " + line)] : [];
 
 /** The jobs of `--tier daily` on every platform. */
 function daily() {
   const times = JSON.parse(readFileSync(join(ROOT, "tools/gates/test-times.json"), "utf8"));
-  const steps = explain("--tier", "daily"), matrices = {}, counts = [], notRun = [];
+  const steps = explain(["--tier", "daily"]), matrices = {}, counts = [], notRun = [];
   for (const platform of PLATFORMS) {
     const matrix = matrixOf(steps, { platform, together: false, times, few: platform === "macos-arm64" });
     // a matrix of GitHub has at most 256 jobs
@@ -161,17 +171,26 @@ else if (import.meta.main && main) {
   const release = await previous(base), here = componentInputs(ROOT), version = mainVersion(ROOT, third, git("rev-parse", base));
   // A run that is repeated finds its own release, whose inputs are the same
   const other = Object.keys(here).filter(name => release.inputs[name] !== here[name]);
-  const warm = matrixOf(explain("--tier", "mr")).jobs.filter(job => job.warm);
+  const warm = matrixOf(explain(["--tier", "mr"])).jobs.filter(job => job.warm);
   output({ build: other.length > 0, previous: release.version, version, fits: other.length ? version : release.version, warm: JSON.stringify({ include: warm }) },
     [other.length ? `Publishes ${version}: other sources of ${other.join(", ")} than ${release.version}.` : `No toolchain is published: ${release.version} was made of the same sources.`]);
+}
+else if (import.meta.main && built) {
+  const args = ["--tier", "mr", "--changed", base], times = JSON.parse(readFileSync(join(ROOT, "tools/gates/test-times.json"), "utf8"));
+  const all = explain(args), steps = explain(args, resolve(third)), matrix = matrixOf(steps, { times }).jobs.filter(job => job.built);
+  // what no pull request runs is not left out by this one
+  const here = new Set(matrixOf(all).jobs.flatMap(job => job.ids.split(" ")));
+  const out = leftOut(all.map(step => ({ ...step, ids: step.ids.filter(id => here.has(id)) })), steps);
+  output({ matrix: JSON.stringify({ include: matrix }), tests: matrix.length > 0 }, [`The build says: ${verdictText(JSON.parse(readFileSync(third, "utf8")))}.`,
+    "", `${matrix.length} test jobs need it.`, ...out.length ? ["", "**Left out because of that**, and run every day on main:", ...out.map(line => "- " + line)] : []]);
 }
 else if (import.meta.main) {
   const release = await previous(base), had = release.inputs, here = componentInputs(ROOT);
   const times = JSON.parse(readFileSync(join(ROOT, "tools/gates/test-times.json"), "utf8"));
-  const { jobs, notRun } = matrixOf(explain("--tier", "mr", "--changed", base), { times });
-  const early = jobs.filter(job => !job.built), built = jobs.filter(job => job.built);
+  const { jobs, notRun } = matrixOf(explain(["--tier", "mr", "--changed", base]), { times });
+  const early = jobs.filter(job => !job.built);
   const outputs = { previous: release.version, runtime: had.runtime !== here.runtime, lith: had.lith !== here.lith,
-    early: JSON.stringify({ include: early }), early_tests: early.length > 0, matrix: JSON.stringify({ include: built }), tests: built.length > 0 };
+    early: JSON.stringify({ include: early }), early_tests: early.length > 0 };
   output(outputs, [`Starts from ${release.version}; builds: ${[outputs.runtime && "runtime", outputs.lith && "lith"].filter(Boolean).join(", ") || "nothing"}.`,
-    "", `${jobs.length} test jobs.`, ...unrun(notRun)]);
+    "", `${jobs.length} test jobs by the paths that changed.`, ...unrun(notRun)]);
 }

@@ -493,11 +493,10 @@ function againstBuild(changed, lithRoot, built, graph) {
   const imported = built.keys.flatMap(quoted);
   const importers = imported.length ? filesWith(lithRoot, imported, ["packages/*/src/*", "packages/*/lib/*"]) : [];
   for (const file of importers) packages.add(file.split("/")[1]);
-  for (const dir of built.packages) packages.add(dir);
   // every program may import the standard library
   if (packages.has("std") || packages.has("compiler")) return none;
   const names = [...packages].map(dir => JSON.parse(readFileSync(join(lithRoot, "packages", dir, "package.json"), "utf8")).name);
-  mentioned.push(...built.keys, ...names, ...dirs);
+  mentioned.push(...built.keys, ...names, ...dirs, ...(built.licenses ? ["licenses.json"] : []));
   return { judged, packages, crates, mentioned, corpus: mentioned.length > 0 && filesWith(lithRoot, mentioned, ["tests/trace"]).length > 0 };
 }
 

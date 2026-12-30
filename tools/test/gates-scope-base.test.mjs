@@ -8,7 +8,7 @@ import { dirname, join, relative, resolve } from "node:path";
 
 import { changedImporters } from "../gates/base.mjs";
 import { REPO_ROOT, TOOLS_APART, analyzeImpact, nodeFileInScope } from "../gates/scope.mjs";
-import { compareBuilds } from "../gates/built.mjs";
+import { compareBuilds, licensesOfShards } from "../gates/built.mjs";
 
 const lock = ({ dep = "1.0.0", deep = "sha512-a", settings = "false", pnpm = "12.0.0" } = {}) => `---
 lockfileVersion: '9.0'
@@ -181,44 +181,55 @@ describe("rules that paths alone decide", () => {
   });
 });
 
+const licenses = (db, name = "x") => ({ texts: ["t"], packages: [{ name: "own", texts: [0] }, { name, texts: [0] }], sets: [[0], [0, 1]], shards: { core: [0], intl: [0], db } });
 const build = (change = {}) => ({
-  commit: "c",
+  form: 1,
   triple: "t",
-  files: { "bin/lith": "l", "lib/lith/t/shards/core.a": "c", "lib/lith/t/shards/db.a": "d", "lib/lith/t/shards/intl.a": "i", "liblith.a": "p", ...change.files },
+  files: { "shards/core.a": "c", "shards/db.a": "d", "shards/intl.a": "i", "lithalloc.o": "l", ...change.files },
+  licenses: licensesOfShards(change.licenses ?? licenses([0])),
   manifest: { schemaVersion: 1, shards: {
     core: { always: true, requires: [], provides: ["lith:internal:core"], sha256: "c" },
     intl: { always: false, requires: ["core"], provides: [], sha256: "i" },
-    db: { always: false, requires: ["core"], provides: ["lith:native:db_sqlite"], sha256: change.files?.["lib/lith/t/shards/db.a"] ?? "d" },
+    db: { always: false, requires: ["core"], provides: ["lith:native:db_sqlite"], sha256: change.files?.["shards/db.a"] ?? "d" },
   } },
   abi: change.abi ?? [{ k: "fn", m: "lith:native:db_sqlite", shard: "db" }],
 });
+const compare = change => compareBuilds(build(), build(change), "c");
 
 describe("what two builds say", () => {
   it("narrows a change to the modules of the shards that differ", () => {
-    assert.deepEqual(compareBuilds(build(), build()), { base: "c", all: null, keys: [], packages: [] });
-    assert.deepEqual(compareBuilds(build(), build({ files: { "package-outputs/lapis.json": "o" } })).packages, ["lapis"]);
-    assert.deepEqual(compareBuilds(build(), build({ files: { "lib/lith/t/shards/db.a": "D", "liblith.a": "P" } })).keys, ["lith:native:db_sqlite"]);
-    assert.deepEqual(compareBuilds(build(), build({ abi: [{ k: "fn", m: "lith:native:db_sqlite", name: "n", shard: "db" }] })).keys, ["lith:native:db_sqlite"]);
+    assert.deepEqual(compare(), { base: "c", all: null, keys: [], licenses: false });
+    assert.deepEqual(compare({ files: { "shards/db.a": "D" } }).keys, ["lith:native:db_sqlite"]);
+    assert.deepEqual(compare({ abi: [{ k: "fn", m: "lith:native:db_sqlite", name: "n", shard: "db" }] }).keys, ["lith:native:db_sqlite"]);
   });
 
   it("narrows nothing for a difference that any program can meet", () => {
-    for (const path of ["bin/lith", "lib/lith/t/shards/core.a", "lib/lith/t/shards/intl.a", "lib/lith/t/licenses.json", "liblith.a"]) {
-      assert.notEqual(compareBuilds(build(), build({ files: { [path]: "x" } })).all, null, path);
-    }
-    assert.notEqual(compareBuilds(build(), build({ abi: [{ k: "abi", shard: "db" }] })).all, null);
+    for (const path of ["shards/core.a", "shards/intl.a", "lithalloc.o"]) assert.notEqual(compare({ files: { [path]: "x" } }).all, null, path);
+    assert.notEqual(compare({ abi: [{ k: "abi", shard: "db" }] }).all, null);
+    assert.notEqual(compareBuilds({ ...build(), form: 0 }, build(), "c").all, null);
+  });
+
+  it("takes the licences of a shard for a part of it, whatever their numbers", () => {
+    const { packages, ...rest } = licenses([0]);
+    const renumbered = { ...rest, packages: packages.toReversed(), sets: [[0, 1], [1]], shards: { core: [1], intl: [1], db: [1] } };
+    assert.deepEqual(compare({ licenses: renumbered }), { base: "c", all: null, keys: [], licenses: false });
+    const verdict = compare({ licenses: licenses([1]) });
+    assert.deepEqual(verdict, { base: "c", all: null, keys: ["lith:native:db_sqlite"], licenses: true });
+    const impact = analyzeImpact(["crates/lith-db-sqlite/src/lib.rs"], REPO_ROOT, undefined, verdict);
+    assert.equal(nodeFileInScope("packages/compiler/test/driver-licenses.test.mjs", "all", impact), true);
   });
 
   it("judges a crate by the verdict, but not one that users build their own crates with", () => {
-    const verdict = { base: "c", all: null, keys: ["lith:native:db_sqlite"], packages: [] };
+    const verdict = { base: "c", all: null, keys: ["lith:native:db_sqlite"], licenses: false };
     const narrow = analyzeImpact(["crates/lith-db-sqlite/src/lib.rs"], REPO_ROOT, undefined, verdict);
     assert.equal(narrow.affectedPackages.has("db"), true);
     assert.equal(narrow.affectedPackages.has("compiler"), false);
     assert.equal(narrow.domains.cargo.run, true);
-    const untouched = analyzeImpact(["crates/lith-db-sqlite/src/lib.rs"], REPO_ROOT, undefined, { base: "c", all: null, keys: [], packages: [] });
+    const untouched = analyzeImpact(["crates/lith-db-sqlite/src/lib.rs"], REPO_ROOT, undefined, { base: "c", all: null, keys: [], licenses: false });
     // its own cargo tests run whatever the build says
     assert.equal(untouched.affectedCrates.has("lith-db-sqlite"), true);
     // a file that is no compiled source stays with the rules on paths
-    assert.equal(analyzeImpact(["crates/lapis/style-fields.json"], REPO_ROOT, undefined, { base: "c", all: null, keys: [], packages: [] }).affectedPackages.has("lapis"), true);
+    assert.equal(analyzeImpact(["crates/lapis/style-fields.json"], REPO_ROOT, undefined, { base: "c", all: null, keys: [], licenses: false }).affectedPackages.has("lapis"), true);
     assert.equal(untouched.affectedPackages.size, 0);
     assert.equal(analyzeImpact(["crates/lith-core/src/lib.rs"], REPO_ROOT, undefined, verdict).affectedPackages.has("compiler"), true);
     // a verdict that proves nothing leaves the rules on paths as they are
@@ -244,7 +255,7 @@ describe("what tests reach without a dependency in package.json", () => {
   });
 
   it("selects a test that builds a changed crate with cargo", () => {
-    const verdict = { base: "c", all: null, keys: [], packages: [] };
+    const verdict = { base: "c", all: null, keys: [], licenses: false };
     const impact = analyzeImpact(["crates/lith-dbus/src/message.rs"], REPO_ROOT, undefined, verdict);
     assert.equal(nodeFileInScope("packages/bindgen-dbus/test/e2e.test.mjs", "all", impact), true);
     assert.equal(nodeFileInScope("packages/camera/test/linux.test.mjs", "all", impact), true);
@@ -252,7 +263,7 @@ describe("what tests reach without a dependency in package.json", () => {
 
   it("runs the tests of a package whose test programs import such a program of another one", () => {
     // packages/camera/test/read-qr.ts is such a program; a tsconfig of lapis-kit names a program that imports it
-    const verdict = { base: "c", all: null, keys: ["lith:native:barcode"], packages: [] };
+    const verdict = { base: "c", all: null, keys: ["lith:native:barcode"], licenses: false };
     const impact = analyzeImpact(["crates/lith-barcode/src/read.rs"], REPO_ROOT, undefined, verdict);
     assert.equal(nodeFileInScope("packages/lapis-kit/test/skins.test.mjs", undefined, impact), true);
   });

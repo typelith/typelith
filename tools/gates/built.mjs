@@ -1,24 +1,35 @@
 #!/usr/bin/env node
-// Which programs a change can alter, told by what the build made of it. `list` describes the build of a checkout, `compare` says
-// what differs between two such lists. A list is made on one machine and in one way, or the two say nothing about each other.
+// Which programs a change of the runtime can alter, told by what the build made of it. `list` describes the runtime that a checkout
+// has built, `compare` says what differs between two such lists. A list is made on one kind of machine and in one way (`listName`), or
+// the two say nothing about each other. tools/ci/verdict.mjs brings the lists of a pull request and of its base together.
 //
 //   node tools/gates/built.mjs list <list.json>
-//   node tools/gates/built.mjs compare <base list.json> <head list.json> [<verdict.json>]
+//   node tools/gates/built.mjs compare <base list.json> <head list.json> <base commit> [<verdict.json>]
 //
 // The verdict is {"all": reason} when any program may behave differently, or {"all": null, "keys": […]} with the native modules
 // whose implementation differs: only programs that import one of them link what changed.
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { rustTriple } from "../../packages/compiler/src/util/target.ts";
+import { componentInputs } from "../build/component-inputs.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
+const TRIPLE = rustTriple(process.platform, process.arch);
 
-// name the sources and the commit, which differ also where what is made of them does not
-const STAMPS = /(?:\.src-sha256|\.stamp\.json|[\\/]release\.json)$/;
+/** What a list looks like. Another number is another name, so that no list of an older form is read. */
+const FORM = 1;
+// Not the runtime: its stamps, which name sources; its form in one file, a link into target/ that not every build makes; and
+// std for inspected programs, a copy of packages/std
+const APART = /(?:\.src-sha256|\.stamp\.json)$|^liblith\.a$|^inspect-std\//;
+
+/** The name under which the list of a runtime is kept: what it is made of, for which machine, and in which way. ImageOS: the runner of GitHub. */
+export function listName(runtime) {
+  return "built-" + sha256(JSON.stringify([FORM, runtime, TRIPLE, process.env.ImageOS ?? "", "lith-native archive"]));
+}
 
 /** Regular files below `dir`. A link leads to the sources or to the LLVM, which the rules on paths see. */
 function filesBelow(dir) {
@@ -26,32 +37,31 @@ function filesBelow(dir) {
     entry.isDirectory() ? filesBelow(join(dir, entry.name)) : entry.isFile() ? [join(dir, entry.name)] : []);
 }
 
-/** The files of the built prefix and what the packages built, and the two manifests that say what a shard is. */
+/** licenses.json numbers its packages and sets over all shards: of each shard, what the numbers stand for. */
+export function licensesOfShards({ shards, sets, packages, texts }) {
+  const component = packages.map(({ texts: own, ...rest }) => JSON.stringify([rest, own.map(i => texts[i])]));
+  const row = sets.map(set => set.map(i => component[i]).sort());
+  return Object.fromEntries(Object.entries(shards).map(([name, members]) => [name, sha256(JSON.stringify(members.map(i => row[i])))]));
+}
+
+/** The files of the built runtime, and the manifests that say what a shard is. */
 export function listBuild(root = ROOT) {
-  const toolchains = join(root, "out/toolchain");
-  const [triple, ...others] = readdirSync(toolchains);
-  if (!triple || others.length) throw Error(`one prefix is expected in ${toolchains}`);
-  const prefix = join(toolchains, triple), lib = join(prefix, "lib/lith", triple), files = {};
-  const add = (name, bytes) => files[name] = sha256(bytes);
-  // the stamps name the sources, which differ also where what is made of them does not
-  for (const file of filesBelow(prefix)) if (!STAMPS.test(file)) add(file.slice(prefix.length + 1).split(sep).join("/"), readFileSync(file));
-  // the runtime in one file is a link into target/, and not every build makes it
-  if (existsSync(join(lib, "liblith.a"))) add("liblith.a", readFileSync(join(lib, "liblith.a")));
-  const outputs = join(root, "out/package-outputs");
-  for (const file of existsSync(outputs) ? filesBelow(outputs) : []) add("package-outputs/" + file.slice(outputs.length + 1), JSON.parse(readFileSync(file, "utf8")).outputs);
+  const lib = join(root, "out/toolchain", TRIPLE, "lib/lith", TRIPLE), files = {};
   const read = name => JSON.parse(readFileSync(join(lib, name), "utf8"));
-  const commit = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-  return { commit, triple, files, manifest: read("manifest.json"), abi: read("abi-manifest.json") };
+  for (const file of filesBelow(lib)) {
+    const name = file.slice(lib.length + 1).split(sep).join("/");
+    if (!APART.test(name) && name !== "licenses.json") files[name] = sha256(readFileSync(file));
+  }
+  return { form: FORM, inputs: componentInputs(root).runtime, triple: TRIPLE, files, licenses: licensesOfShards(read("licenses.json")), manifest: read("manifest.json"), abi: read("abi-manifest.json") };
 }
 
 const SHARD_FIELDS_OF_CONTENT = ["sha256", "size", "symbolsSha256"];
-const shardFile = /^lib\/lith\/[^/]+\/shards\/(.+?)(?:\.a|\.symbols\.bin)$/;
+const shardFile = /^shards\/(.+?)(?:\.a|\.symbols\.bin)$/;
 
-export function compareBuilds(base, head) {
-  const all = reason => ({ base: base.commit, all: reason, keys: [], packages: [] });
-  // what a package built is read by that package and by those that depend on it
-  const packages = new Set();
-  if (base.triple !== head.triple) return all("the builds are of different platforms");
+/** `commit`: the base, for which alone the verdict holds. */
+export function compareBuilds(base, head, commit) {
+  const all = reason => ({ base: commit, all: reason, keys: [], licenses: false });
+  if (base.form !== head.form || base.triple !== head.triple) return all("the builds are of different platforms or forms");
   const { shards: before, ...was } = base.manifest, { shards: after, ...is } = head.manifest;
   if (!isDeepStrictEqual(was, is)) return all("the runtime manifest differs outside its shards");
   const changed = new Set();
@@ -70,16 +80,14 @@ export function compareBuilds(base, head) {
     changed.add(shard);
     declared.add(m);
   }
-  const explained = new Set(["lib/lith/" + head.triple + "/manifest.json", "lib/lith/" + head.triple + "/abi-manifest.json"]);
-  // the runtime in one file holds what the shards hold
-  if (changed.size) explained.add("liblith.a");
+  // a program carries the licences of the shards it links
+  const licensed = [...new Set([...Object.keys(base.licenses), ...Object.keys(head.licenses)])].filter(name => base.licenses[name] !== head.licenses[name]);
+  for (const name of licensed) {
+    if (!after[name]) return all(`the licences of ${name} differ, which is no shard`);
+    changed.add(name);
+  }
   for (const path of new Set([...Object.keys(base.files), ...Object.keys(head.files)])) {
-    if (base.files[path] === head.files[path] || explained.has(path)) continue;
-    const output = /^package-outputs\/(.+)\.json$/.exec(path)?.[1];
-    if (output !== undefined) {
-      packages.add(output);
-      continue;
-    }
+    if (base.files[path] === head.files[path] || path === "manifest.json" || path === "abi-manifest.json") continue;
     const name = shardFile.exec(path)?.[1];
     if (name === undefined || !after[name]) return all(`${path} differs`);
     changed.add(name);
@@ -97,18 +105,20 @@ export function compareBuilds(base, head) {
       for (const key of shard.provides) keys.add(key);
     }
   }
-  return { base: base.commit, all: null, keys: [...keys].sort(), packages: [...packages].sort() };
+  return { base: commit, all: null, keys: [...keys].sort(), licenses: licensed.length > 0 };
 }
+
+export const verdictText = verdict => verdict.all === null ? `only programs that import these differ: ${verdict.keys.join(" ") || "(none: the builds are the same)"}` : `any program may differ: ${verdict.all}`;
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [command, ...args] = process.argv.slice(2), json = file => JSON.parse(readFileSync(file, "utf8"));
   if (command === "list" && args.length === 1) writeFileSync(args[0], JSON.stringify(listBuild()));
-  else if (command === "compare" && (args.length === 2 || args.length === 3)) {
-    const verdict = compareBuilds(json(args[0]), json(args[1]));
-    if (args[2]) writeFileSync(args[2], JSON.stringify(verdict));
-    console.log(verdict.all === null ? `only programs that import these differ: ${verdict.keys.join(" ") || "(none: the builds are the same)"}` : `any program may differ: ${verdict.all}`);
+  else if (command === "compare" && (args.length === 3 || args.length === 4)) {
+    const verdict = compareBuilds(json(args[0]), json(args[1]), args[2]);
+    if (args[3]) writeFileSync(args[3], JSON.stringify(verdict));
+    console.log(verdictText(verdict));
   } else {
-    console.error("usage: node tools/gates/built.mjs list <list.json> | compare <base> <head> [<verdict>]");
+    console.error("usage: node tools/gates/built.mjs list <list.json> | compare <base> <head> <base commit> [<verdict>]");
     process.exit(2);
   }
 }

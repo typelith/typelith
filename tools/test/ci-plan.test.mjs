@@ -10,8 +10,9 @@ import { test } from "node:test";
 import { promisify } from "node:util";
 import { componentInputs } from "../build/component-inputs.mjs";
 import { GENERATED } from "../build/native-stamp.mjs";
-import { matrixOf } from "../ci/plan.mjs";
+import { leftOut, matrixOf } from "../ci/plan.mjs";
 import { stale } from "../ci/prune.mjs";
+import { differences, runWith } from "../ci/verdict.mjs";
 import { suiteById } from "../gates/catalogue.mjs";
 
 const step = (ids, run = true) => ({ ids, run });
@@ -159,4 +160,29 @@ test("only old builds of main are deleted, and never the newest five", () => {
 test("a suite has as many jobs as its files in scope need", () => {
   const { jobs } = matrixOf([{ ids: ["compiler/e2e", "compiler/driver"], run: true, shards: { "compiler/e2e": 1, "compiler/driver": 2 } }]);
   assert.deepEqual(jobs.map(job => job.name), ["compiler/e2e", "compiler/driver 1/2", "compiler/driver 2/2"]);
+});
+
+test("the summary names what the verdict on the build leaves out", () => {
+  const files = own => ({ ids: ["compiler/fe", "std/node"], run: true, files: { "compiler/fe": own, "std/node": [4, 4] } });
+  assert.deepEqual(leftOut([files([9, 9]), step(["std/corpus"]), step(["rust/rt"], false)], [{ ...files([2, 9]), ids: ["compiler/fe"] }, step(["std/corpus"], false)]),
+    ["compiler/fe: 7 of 9 files", "std/node: all 4 files", "std/corpus"]);
+  assert.deepEqual(leftOut([files([9, 9])], [files([9, 9])]), []);
+});
+
+test("the list of a base is taken from a push run of main alone", () => {
+  const own = { id: 1, head_branch: "main", repository_id: 7, head_repository_id: 7 }, main = { event: "push", head_branch: "main", path: ".github/workflows/main.yml" };
+  const find = (artifact, run = {}) => runWith("built-x", path => path.startsWith("actions/artifacts?name=built-x&") ? { artifacts: artifact ? [{ expired: false, ...artifact }] : [] } : { ...main, ...run });
+  assert.equal(find({ workflow_run: own }), 1);
+  assert.equal(find(), undefined);
+  assert.equal(find({ workflow_run: own, expired: true }), undefined);
+  assert.equal(find({ workflow_run: { ...own, head_branch: "topic" } }), undefined);
+  assert.equal(find({ workflow_run: { ...own, head_repository_id: 8 } }), undefined); // the main of a fork
+  assert.equal(find({ workflow_run: own }, { event: "pull_request" }), undefined);
+  assert.equal(find({ workflow_run: own }, { path: ".github/workflows/pr.yml" }), undefined);
+});
+
+test("two lists of the same runtime are compared in all their parts", () => {
+  const list = { inputs: "i", files: { a: "1", b: "2" }, licenses: { s: "l" }, manifest: { shards: {} }, abi: [] };
+  assert.deepEqual(differences(list, structuredClone(list)), []);
+  assert.deepEqual(differences(list, { ...list, files: { a: "1", b: "3", c: "4" }, licenses: { s: "m" } }), ["b", "c", "licenses"]);
 });
