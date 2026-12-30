@@ -97,6 +97,20 @@ pub fn signal_marked(pid: i32, mark: &str, sig: i32, tree: bool) -> io::Result<b
     signal((e.group == pid).then_some(pid), &mut vec![(pid, e.started)], sig).map(|()| true)
 }
 
+/// Whether anything of the tree of the process `pid` that started at `mark` still runs, `known` as [`signal`] left it.
+pub fn lives(pid: i32, mark: &str, tree: bool, known: &[Known]) -> bool {
+    let leader = leader(pid, mark);
+    if !tree {
+        return leader.is_some() && matches!(entry(pid), Ok(Some(e)) if !e.zombie);
+    }
+    table().map_or(leader.is_some(), |t| !members(&t, leader, known).is_empty())
+}
+
+/// `pid`, if it is still the process that started at `mark`. A leader that has ended keeps its pid while its group has members.
+pub fn leader(pid: i32, mark: &str) -> Option<i32> {
+    started(pid).ok().flatten().is_some_and(|s| s == mark).then_some(pid)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

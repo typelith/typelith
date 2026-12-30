@@ -962,6 +962,40 @@ pub fn started(pid: i32) -> Option<String> {
     return lith_core::winproc::started(pid as u32).map(|t| t.to_string());
 }
 
+pub use lith_core::platform::exit_now;
+
+/// A child that is followed by its pid and the time it started at, for a thread that does not have its handle.
+pub struct Followed {
+    pid: i32,
+    started: String,
+    tree: bool,
+    #[cfg(unix)]
+    known: Vec<crate::process_tree::Known>,
+}
+
+impl Followed {
+    pub fn new(pid: i32, started: &str, tree: bool) -> Self {
+        Self { pid, started: started.into(), tree, #[cfg(unix)] known: Vec::new() }
+    }
+
+    /// One that is gone, or that may not be signalled, is left alone. With `tree` also what descends from it, after it has ended too.
+    pub fn signal(&mut self, signal: i32) {
+        #[cfg(unix)]
+        if self.tree {
+            let _ = crate::process_tree::signal(crate::process_tree::leader(self.pid, &self.started), &mut self.known, signal);
+            return;
+        }
+        let _ = signal_marked(self.pid, &self.started, signal, self.tree);
+    }
+
+    pub fn lives(&self) -> bool {
+        #[cfg(unix)]
+        return crate::process_tree::lives(self.pid, &self.started, self.tree, &self.known);
+        #[cfg(windows)]
+        return alive(self.pid) && started(self.pid).as_deref() == Some(&self.started);
+    }
+}
+
 /// Sends `signal` to the process `pid` that started at `started`; `false`, and nothing is signalled, when it is gone, even if
 /// another process has its pid now. `tree`: with its descendants (Unix; a Windows tree ended with the program that started it).
 pub fn signal_marked(pid: i32, started: &str, signal: i32, tree: bool) -> Result<bool, SysError> {
@@ -1415,6 +1449,32 @@ mod tests {
         ends(pids[0]);
         assert_eq!(rx.recv_timeout(T).unwrap(), Exit::Signal("SIGKILL".into()));
         assert!(!signal_marked(pid, &mark, 9, true).unwrap());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_followed_tree_is_signalled_as_a_whole_and_never_another_process() {
+        use std::os::unix::process::CommandExt;
+        // The leader ends on SIGTERM, what it started ignores it
+        let mut leader = std::process::Command::new("sh").args(["-c", "(trap '' TERM; while :; do sleep 0.05; done) & wait"]).process_group(0).spawn().unwrap();
+        let pid = leader.id() as i32;
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let mark = started(pid).unwrap();
+        let mut other = Followed::new(pid, "another start", true);
+        other.signal(signal_number("SIGKILL").unwrap());
+        assert!(!other.lives());
+        let mut tree = Followed::new(pid, &mark, true);
+        assert!(tree.lives() && leader.try_wait().unwrap().is_none());
+        tree.signal(signal_number("SIGTERM").unwrap());
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert!(tree.lives(), "what ignores the signal still runs");
+        tree.signal(signal_number("SIGKILL").unwrap());
+        for _ in 0..100 {
+            if !tree.lives() { break; }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(!tree.lives());
+        leader.wait().unwrap();
     }
 
     #[test]
