@@ -618,7 +618,8 @@ unsafe fn has_writable_property(heap: &Heap, object: Value, key: ObjectPtr<Strin
             (owner, class) = base;
         }
     }
-    !read_only(p, member) && has_resolved(heap, p, ty, key, member)
+    // A deleted slot takes the write that adds the property again.
+    !read_only(p, member) && (member.is_some_and(|m| own(m) && is_slot(ty, m)) || has_resolved(heap, p, ty, key, member))
 }
 
 /// `object[key]` including a class's methods (their static closures) and getters (called): the ToPrimitive method probe's

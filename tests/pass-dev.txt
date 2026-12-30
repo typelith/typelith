@@ -912,6 +912,7 @@ own/reflect-get-unannotated
 own/reflect-pair-annotated
 own/reflect-pair-unannotated
 own/reflect-resolve
+own/reflect-set-after-delete
 own/reflect-set-class-readonly
 own/reflect-set-failure
 own/reflect-set-typed-array
