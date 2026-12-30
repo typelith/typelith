@@ -180,18 +180,20 @@ export function lowerSwitch(fl: FuncLowerer, n: NodeId): void {
   fl.finishJoin(exit);
 }
 
-/** The M1 builder side of switch-dispatch.ts: each made block is sealed when the dispatcher starts filling it (its edges all exist). */
+/** The M1 builder side of switch-dispatch.ts: each block it makes is sealed when the dispatcher starts filling it (its edges all exist).
+ *  The block the dispatch starts in is not one of them: a loop header is still waiting for its backedges. */
 function m1DispatchSink(fl: FuncLowerer, disc: number, target: (dest: DispatchDest) => number): DispatchSink {
-  const sealed = new Set<number>();
+  const open = new Set<number>();
   const at = (block: number): void => {
-    if (fl.b.isSealed(block) === false && !sealed.has(block) && fl.b.predsOf(block).length > 0) {
-      fl.b.sealBlock(block);
-      sealed.add(block);
-    }
+    if (open.delete(block)) fl.b.sealBlock(block);
     fl.b.cur = block;
   };
   return {
-    block: () => fl.newBlock(),
+    block: () => {
+      const block = fl.newBlock();
+      open.add(block);
+      return block;
+    },
     param: (block, kind) => fl.b.addExplicitParam(block, kind === "string" ? MTY_STRING : MTY_I32),
     hash: (block) => { at(block); return fl.emit(OP_INTRINSIC, MTY_I32, IN_STR_HASH, fl.list([disc])); },
     str: (block, key) => { at(block); return fl.emit(OP_CONST_STR, MTY_STRING, fl.mod.internString(key), 0); },
