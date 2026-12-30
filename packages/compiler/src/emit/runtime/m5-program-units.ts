@@ -44,7 +44,7 @@ import { emitNativeStub, intlDataDefs, PLATFORM_SYMBOLS, platformSymbolDefs, loa
 import { closureCallFn, dispatchFn, emitHotAdapters, emitPatchSelectors, instanceofValueFn, propFn } from "../objects/m5-tables.ts";
 import { emitClosureThunk, emitMethodClosureThunk, emitMethodThunk } from "../functions/m5-thunks.ts";
 import { constructorClasses, emitNoCtorThunk, NO_CTOR_THUNK, reflectGlobalRows, reflectGlobals, reflectInstanceMembers, reflectReadNames, reflectStaticRows, type ReflectRow } from "../objects/m5-reflect.ts";
-import { CG_CALL, CG_RAISE, HOT_RELAID, INSTANCEOF_VALUE_FN, TYPE_COUNT, TYPE_INFOS, llGlobal, llStr, patchSymbols, sym } from "../ir/m5-mangle.ts";
+import { CG_CALL, CG_RAISE, HOT_PATCHED, INSTANCEOF_VALUE_FN, TYPE_COUNT, TYPE_INFOS, llGlobal, llStr, patchSymbols, sym } from "../ir/m5-mangle.ts";
 import {
   NUM_GOFF, NUM_GOFF_TDZ, NUM_PRE, NUM_PRE_END, NUM_SLOT, NUM_TYID, UnitBuilder, staticStringDef, llBytes,
   type ClassValueRef, type EmittedUnit, type ShapeRef, type UnitSymbolTable,
@@ -192,8 +192,8 @@ export function emitReplacementUnit(
   const unit = new UnitBuilder(`patch$v${epoch}`, rt, { dev: true, remote: true, hot: true, generations });
   const apply = `lith_patch_apply$v${epoch}`;
   const lines = ["entry:"];
-  // Before anything is published: from here on a receiver may have another layout than its type says, for good
-  if (layouts?.size) lines.push(`  store i32 1, ptr ${unit.useExternData(HOT_RELAID, "i32", true)}, align 4`);
+  // Before anything is published: from here on a receiver may differ from what its static type says, for good
+  lines.push(`  store i32 1, ptr ${unit.useExternData(HOT_PATCHED, "i32", true)}, align 4`);
   const added: string[] = [];
   const initializers: string[] = [];
   const publish: { slot: string; replacement: string }[] = [];
@@ -1124,8 +1124,8 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
 
   // Publish the complete hot class numbering, including rows with no epoch-0 references.
   if (unit.hot) {
-    unit.defineGlobal(HOT_RELAID, `${llGlobal(HOT_RELAID)} = hidden global i32 0, align 4`);
-    hotMembers.push(HOT_RELAID);
+    unit.defineGlobal(HOT_PATCHED, `${llGlobal(HOT_PATCHED)} = hidden global i32 0, align 4`);
+    hotMembers.push(HOT_PATCHED);
   }
   if (unit.hot) for (const cls of classes) {
     if (!cls.literalKeys) {

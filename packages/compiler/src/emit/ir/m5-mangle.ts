@@ -118,8 +118,8 @@ export const CG_RAISE = "lith_cg_raise";
 export const CG_STACK_EXHAUSTED = "lith_cg_stack_exhausted";
 export const CG_TYPEOF = "lith_cg_typeof";
 export const CG_INSTANCEOF = "lith_cg_instanceof";
-/** Hot programs: nonzero once a patch changed the layout of any class (see fieldGuard). */
-export const HOT_RELAID = "lith_hot_relaid";
+/** Hot programs: nonzero once a patch has been applied (see fieldGuard). */
+export const HOT_PATCHED = "lith_hot_patched";
 export const CG_CALL = "lith_cg_call";
 export const CG_ARRAY_SET = "lith_cg_array_set";
 export const CG_ARRAY_PUSH = "lith_cg_array_push";
