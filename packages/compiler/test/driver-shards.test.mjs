@@ -285,14 +285,18 @@ async function checkPlainRelease(t, fixture, expected, crypto = false) {
   const why = shardReasons(h);
   const run = h.runTool;
   const trace = join(dir, "members.tsv");
+  let linked = false;
   h.runTool = (cmd, args) => {
-    if (!args.includes(exe)) return run(cmd, args);
+    // The link only: macOS also runs dsymutil on the program.
+    if (args[args.indexOf("-o") + 1] !== exe) return run(cmd, args);
+    linked = true;
     const shards = args.filter(a => a.endsWith(".a")).map(a => a.split("/").at(-1));
     assert.deepEqual(shards.sort(), ["core.a", "vendor.a"], why());
     return run(cmd, process.platform === "linux" ? [...args, "-Wl,--why-extract=" + trace] : args);
   };
   assert.equal(await runCli(h, ["build", join(root, "tests/trace", fixture + ".ts"), "--release",
     "--jobs", "2", "--no-cache", "-o", exe]), 0, why());
+  assert.ok(linked, "no link command was seen");
   assert.equal(execFileSync(exe, { encoding: "utf8" }), expected);
   if (process.platform === "linux") {
     const members = readFileSync(trace, "utf8");
