@@ -1,6 +1,7 @@
 # A run of main or daily in which GitHub found no machine for a job runs that job again, with those that need it, at most five
 # attempts in all. A job that is red for any other reason is never repeated by this. GitHub starts one job alone in an attempt, so
-# beside a real red the jobs without a machine come back one at a time. It reads no sources.
+# beside a real red the jobs without a machine come back one at a time. Such a job has waited for a quarter of an hour already, so the
+# pause is short: the publish of main waits for it. It reads no sources.
 name: rerun
 on:
   workflow_run:
@@ -20,7 +21,7 @@ jobs:
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
-          PAUSE_SECONDS: "600"
+          PAUSE_SECONDS: "60"
         run: |
           node --input-type=module <<'EOF'
           const { GH_TOKEN, GITHUB_API_URL, GITHUB_REPOSITORY, RUN, ATTEMPT, WORKFLOW, BRANCH, PAUSE_SECONDS } = process.env;
