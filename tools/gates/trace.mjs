@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+// Checks the inputs of suites against what they open (inputs.mjs). A preloaded library writes down every file of the repository that
+// a process of the run opens, lists or looks for; each tracked file among them has to be in what the graph says the unit reads. A
+// file that is not is a hole: a change of it would not run the unit. Linux only, and
+// what a machine cannot run it cannot check; nor what a body (suites/) reads in the process of the gates, which is little.
+//
+//   node tools/gates/trace.mjs [--tier mr|daily] [<suite>…]     without a suite: all of the tier
+//
+// Exit code 1: holes. The build of the toolchain has to be current, or its own reads would count for the first suite.
+import { spawnSync } from "node:child_process";
+import { mkdtempDisposableSync, readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, normalize } from "node:path";
+import { inTier, SUITES, suiteById } from "./catalogue.mjs";
+import { reached, within } from "./inputs.mjs";
+import { HARNESS_FILE, inputsOf, LOADED, NOBODY, REPO_ROOT as root, RESOLUTION, units } from "./scope.mjs";
+import { nativeLith } from "../lib/native-lith.mjs";
+
+/** A process that lists one of these walks the repository, to look at names or to find what it reads: only what it opens is compared. */
+const WIDE = ["packages", "crates", "tools", "tests"];
+const walks = lines => WIDE.find(dir => lines.includes(`D+${dir}`) || lines.includes(`D+${dir}/`));
+
+/** The tracked files that `lines` of the library say were read, each with how: opened, or below a directory that was listed. */
+export function readsOf(lines, inputs) {
+  const found = new Map(), wide = walks(lines) !== undefined;
+  for (const line of new Set(lines)) {
+    const path = normalize(line.slice(2) || ".").replace(/\/$/, ""), kind = line[0];
+    if (line[1] !== "+") continue;
+    if (kind === "O" && inputs.files.has(path)) found.set(path, "opened");
+    // a name in a directory that is listed is read, the content only when it is opened
+    if (kind === "D" && path !== "." && !wide) for (const file of inputs.below(path + "/")) if (!file.slice(path.length + 1).includes("/") && !found.has(file)) found.set(file, `listed with ${path}/`);
+  }
+  return found;
+}
+
+/** What of `reads` is not in the closure of `unit`. Tests that a listing shows are no input (within). */
+export function holesOf(unit, reads, inputs) {
+  const from = reached(inputs, [...unit.starts, ...LOADED]), many = [...from.keys()].filter(node => /^(?:below|project):/.test(node)), nodes = new Set([...from.keys()].map(node => node.replace(/^(?:run|program|loads|code|manifest):/, "")));
+  return [...reads].filter(([file, how]) => !nodes.has(file) && !many.some(node => within(node, file)) && !HARNESS_FILE.test(file) && !RESOLUTION.includes(file) && !NOBODY.some(pattern => pattern.test(file)) && !(how !== "opened" && file.endsWith(".test.mjs")));
+}
+
+if (import.meta.main) {
+  if (process.platform !== "linux") throw Error("only on Linux");
+  const args = process.argv.slice(2), tier = args[0] === "--tier" ? args.splice(0, 2)[1] : "mr";
+  const chosen = args.length ? args.map(id => suiteById(id) ?? (() => { throw Error(`no suite ${id}`); })()) : SUITES.filter(suite => suite.when !== "check" && inTier(suite, tier) && !suite.id.startsWith("build/"));
+  nativeLith();
+  using dir = mkdtempDisposableSync(join(tmpdir(), "gates-trace-"));
+  const library = join(dir.path, "trace.so");
+  const built = spawnSync(process.env.CC ?? "cc", ["-shared", "-fPIC", "-O1", "-o", library, join(import.meta.dirname, "trace.c"), "-ldl"], { stdio: "inherit" });
+  if (built.status !== 0) throw Error("cannot build the library that traces");
+  const inputs = inputsOf(), all = units(inputs), notCovered = [];
+  let holes = 0;
+  for (const suite of chosen) {
+    const out = mkdtempDisposableSync(join(dir.path, "run-"));
+    const run = spawnSync(process.execPath, ["--no-warnings", join(root, "tools/gates.mjs"), "--tier", tier, "--step", suite.id], { cwd: root, stdio: ["ignore", "ignore", "ignore"],
+      env: { ...process.env, LD_PRELOAD: library, LITH_TRACE_ROOT: root, LITH_TRACE_OUT: out.path, LITH_TRACE_UNIT: "gates", LITH_STALE_ARCHIVES: "fail" } });
+    const logs = new Map(readdirSync(out.path).filter(name => name !== "gates").map(name => [name.replaceAll("+", "/"), readFileSync(join(out.path, name), "utf8").split("\n").filter(Boolean)]));
+    const mine = all.filter(unit => unit.suite === suite), files = mine.filter(({ file }) => file);
+    if (run.status === 2) notCovered.push(`${suite.id}: could not run here`);
+    let count = 0;
+    for (const unit of mine) {
+      const lines = unit.file ? logs.get(unit.file) : [...logs.values()].flat();
+      if (!lines) { if (run.status !== 2) notCovered.push(`${unit.file}: left no trace`); continue; }
+      const reads = readsOf(lines, inputs), walked = walks(lines);
+      if (walked) notCovered.push(`${unit.file ?? suite.id}: it lists all of ${walked}/, so only the files it opens are compared`);
+      count += reads.size;
+      for (const [file, how] of holesOf(unit, reads, inputs)) { holes++; console.log(`HOLE ${unit.file ?? suite.id} reads ${file} (${how})`); }
+    }
+    console.log(`${suite.id}: ${files.length ? `${files.length} test files, ` : ""}${count} reads of tracked files${run.status ? ` (the suite ended with ${run.status})` : ""}`);
+    out[Symbol.dispose]();
+  }
+  inputs.save();
+  for (const line of notCovered) console.log(`NOT COVERED ${line}`);
+  console.log(`${holes} holes, ${notCovered.length} not covered`);
+  process.exitCode = holes ? 1 : 0;
+}
