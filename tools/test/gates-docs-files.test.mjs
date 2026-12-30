@@ -65,3 +65,9 @@ it("a source that names a document which does not exist is a finding", t => {
   r.add();
   assert.deepEqual(missingDocs(r.lab), ["missing document: tools/x.mjs:2 names docs/old/b.md"]);
 });
+
+it("a link to a file of the repository on GitHub is checked like a relative one", t => {
+  const at = "https://github.com/typelith/typelith/blob/main/";
+  const r = repo(t, { "packages/a/README.md": `[there](${at}docs/a.md#part) [gone](${at}docs/b.md) [another](https://example.org/x.md)\n`, "docs/a.md": "a\n" });
+  assert.deepEqual(brokenLinks(r.lab), [`broken link: packages/a/README.md → ${at}docs/b.md`]);
+});

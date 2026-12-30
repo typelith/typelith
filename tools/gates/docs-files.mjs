@@ -38,13 +38,17 @@ export function linksOf(text) {
   return links;
 }
 
-/** One line per relative link whose target does not exist, over every repository doc under `root`. */
+// How a document that is read elsewhere, such as the readme of a package on npm, names a file of this repository
+const HERE = /^https:\/\/github\.com\/typelith\/typelith\/(?:blob|tree)\/main\//;
+
+/** One line per link to a file of the repository that does not exist, over every repository doc under `root`. */
 export function brokenLinks(root, files = mdFiles(root)) {
   const problems = [];
   for (const file of files) {
     for (const link of linksOf(readFileSync(file, 'utf8'))) {
-      if (/^[a-z][a-z0-9+.-]*:/i.test(link) || link.startsWith('#')) continue;
-      if (!existsSync(resolve(dirname(file), link.split('#')[0]))) problems.push(`broken link: ${relative(root, file)} → ${link}`);
+      if (link.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(link) && !HERE.test(link)) continue;
+      const path = link.replace(HERE, '').split('#')[0];
+      if (!existsSync(resolve(HERE.test(link) ? root : dirname(file), path))) problems.push(`broken link: ${relative(root, file)} → ${link}`);
     }
   }
   return problems;
