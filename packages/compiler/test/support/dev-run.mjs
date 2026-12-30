@@ -9,7 +9,7 @@ import { readLiblithManifest, resolveToolchain, rustTriple } from "../../src/dri
 import { createNodeDriverHost } from "../../../host-node/src/driver-host.mjs";
 import { openLlvm } from "../../../host-node/src/libllvm.mjs";
 import { compileSource } from "./front-end.mjs";
-import { plainArchive } from "../../../host-node/src/checkout-archive.mjs";
+import { checkoutArchive } from "../../../host-node/src/checkout-archive.mjs";
 import { compileAllocator } from "../../../host-node/src/allocator.mjs";
 
 const LITH = resolve(new URL("../../../..", import.meta.url).pathname);
@@ -17,7 +17,7 @@ const file = process.argv[2];
 const keep = process.argv.indexOf("--keep") > 0 ? process.argv[process.argv.indexOf("--keep") + 1] : undefined;
 const dirs = [process.env.LITH_LLVM, "/opt/homebrew/opt/llvm@23/bin"].filter(Boolean);
 const clang = join(dirs.find((d) => existsSync(join(d, "clang"))), "clang");
-const liblith = process.env.LITH_LIBLITH_A ?? plainArchive(LITH, rustTriple(process.platform, process.arch));
+const liblith = process.env.LITH_LIBLITH_A ?? checkoutArchive(LITH, rustTriple(process.platform, process.arch));
 const work = keep !== undefined ? (mkdirSync(keep, { recursive: true }), keep) : mkdtempSync(join(tmpdir(), "lith-devrun-"));
 const llvm = openLlvm();
 const manifest = readLiblithManifest(new Uint8Array(readFileSync(liblith)));

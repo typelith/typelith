@@ -1,10 +1,10 @@
 // The factory `liblith.a` a test links against. A missing archive is a test FAILURE (never a skip): the gate builds it first
 // (the suite `build/runtime`), and a test never forges a stand-in archive or object.
 import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { refuseStale } from '../../../../tools/build/archive-check.mjs';
-import { plainArchive } from '../../../host-node/src/checkout-archive.mjs';
+import { checkoutArchive } from '../../../host-node/src/checkout-archive.mjs';
 import { rustTriple } from '../../src/driver/project/prefix.ts';
 
 const LITH = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -14,8 +14,7 @@ export function factoryArchiveCandidates(env = process.env) {
   return [
     env.LITH_LIBLITH_A,
     env.LITH_HOME ? join(env.LITH_HOME, 'lib/lith', triple, 'liblith.a') : undefined,
-    plainArchive(LITH, triple, env),
-    resolve(LITH, 'out/toolchain', triple, 'lib/lith', triple, 'liblith.a'),
+    checkoutArchive(LITH, triple),
   ].filter((c) => c !== undefined && c !== '');
 }
 

@@ -115,7 +115,6 @@ function assemblePrefix() {
   // the Android firmware (crates/lapis-host/android: firmware.json + the .java sources it lists): `lith build --apk` reads the descriptor and compiles them (driver/packaging/apk.ts)
   link(join(LITH, "crates/lapis-host/android"), join(prefix, "lib/lith/android/firmware"));
   const dir = join(prefix, "lib/lith", rt);
-  if (existsSync(tools.liblith)) link(resolve(tools.liblith), join(dir, "liblith.a"));
   for (const file of NAPI_TABLES)
     publishCopy(join(LITH, "crates/lith-core/src/napi/exports", file), join(dir, "exports", file));
   link(tools.libllvm, join(prefix, "lib", basename(tools.libllvm)));

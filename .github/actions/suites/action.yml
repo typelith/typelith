@@ -4,7 +4,6 @@
 #   cache llvm-*           written by the job that misses it; read by the same ref and, when main wrote it, by all
 #   cache cargo-runtime-*  written by main.yml (build) alone; read by pr.yml (build) and the action runtime-list
 #   cache checker-*        written by main.yml (build) and pr.yml (build); read by pr.yml (build)
-#   cache plain-runtime-*  written by pr.yml (build) and daily-platform.yml (build); read by the same two
 #   toolchain*             a build job hands it to the jobs of its own run
 #   results-*              daily test jobs, to the status job of their run
 #   release-*, npm, crates main.yml, from the job that makes them to the jobs that publish them, within one run

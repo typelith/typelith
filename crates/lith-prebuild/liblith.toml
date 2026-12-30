@@ -1,7 +1,7 @@
 # Cargo settings of liblith.a: a plain `cargo build` plus `--config <this file>`, with no packaging tool and no post-build step.
 #
 #   cargo build -p lith-prebuild --profile lith --target <triple> --config crates/lith-prebuild/liblith.toml
-#   → target/<triple>/lith/liblith_prebuild.a (npm run build / the toolchain prefix installs it as lib/lith/<triple>/liblith.a)
+#   → target/<triple>/lith/liblith_prebuild.a
 #
 # A user's own staticlib crate copies this file and [profile.lith] of the root Cargo.toml (or writes the same settings in its own release profile).
 # The manifest and the inlinable function records are written by each crate at compile time into the object file's manifest section (manifest! / #[inlinable] of lith-macros, manifest_runtime! of lith-abi);

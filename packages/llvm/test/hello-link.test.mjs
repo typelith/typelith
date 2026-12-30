@@ -1,5 +1,5 @@
 // Gate: a hand-written .ll (written only against the contract between runtime and program, without any front end) is compiled to an object file through ffi, linked with lld against liblith.a and the allocator, and its output is correct.
-// Needs libLLVM 23, clang + lld (the bin directory of LITH_LLVM, or Homebrew's llvm@23) and a built liblith.a (LITH_LIBLITH_A, default target/<triple>/lith/liblith_prebuild.a).
+// Needs libLLVM 23, clang + lld (the bin directory of LITH_LLVM, or Homebrew's llvm@23) and a built liblith.a (LITH_LIBLITH_A, default that of the checkout).
 // Anything missing fails the whole test with a message; nothing is skipped.
 import { rustTriple } from "../../compiler/src/util/target.ts";
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { after, before, describe, test } from 'node:test';
 import { findLibLlvm } from '../../host-node/src/libllvm.mjs';
 import { Llvm } from '../src/index.ts';
-import { plainArchive } from '../../host-node/src/checkout-archive.mjs';
+import { checkoutArchive } from '../../host-node/src/checkout-archive.mjs';
 import { compileAllocator } from '../../host-node/src/allocator.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -42,7 +42,7 @@ describe('hello: hand-written .ll → ffi → lld → run', () => {
   // TypeInfo 88 → 80 B and MethodInfo 16 → 8 B. A program still carrying the layout guard of the
   // older tables (`lith_layout_v40f2181bddc33566`) must not link against the current liblith.a.
   for (const wrong of ['lith_layout_v0123456789abcdef', 'lith_layout_v40f2181bddc33566']) test(`a program built against another layout (${wrong}) does not link`, () => {
-    const archive = need(process.env.LITH_LIBLITH_A ?? plainArchive(root, RUST_TRIPLE), 'liblith.a');
+    const archive = need(process.env.LITH_LIBLITH_A ?? checkoutArchive(root, RUST_TRIPLE), 'liblith.a');
     const names = execFileSync(llvmBin('llvm-nm'), ['--defined-only', '--extern-only', archive], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
     assert.ok(!names.includes(wrong), `liblith.a still defines ${wrong}`);
     const source = readFileSync(new URL('./hello.ll.in', import.meta.url), 'utf8')
@@ -66,7 +66,7 @@ describe('hello: hand-written .ll → ffi → lld → run', () => {
   });
 
   test('prints the line and exits 0', () => {
-    const archive = need(process.env.LITH_LIBLITH_A ?? plainArchive(root, RUST_TRIPLE), 'liblith.a (first node tools/build/archive-check.mjs --build)');
+    const archive = need(process.env.LITH_LIBLITH_A ?? checkoutArchive(root, RUST_TRIPLE), 'liblith.a (first node tools/build/archive-check.mjs --build)');
     // Layout guard symbol lith_layout_v<hash>: the program must reference it, and the hash is also written into ProgramInfo; linking fails when the layout is broken
     const names = execFileSync(llvmBin('llvm-nm'), ['--defined-only', '--extern-only', archive], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
     const layout = names.match(/lith_layout_v([0-9a-f]{16})/);

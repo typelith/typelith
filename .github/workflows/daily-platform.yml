@@ -25,14 +25,6 @@ jobs:
           node tools/lith-native.mjs archive
           node tools/build/package-outputs.mjs # they are sources of lith
           node tools/lith-native.mjs build
-      - id: keys
-        run: node tools/ci/cache-key.mjs
-      # The runtime in one file, which many tests link. Its stamp says what it was made of, so an old one is never used
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/*/lith/liblith_prebuild.a*
-          key: plain-runtime-${{ runner.os }}-${{ runner.arch }}-${{ steps.keys.outputs.plain }}
-      - run: node tools/build/archive-check.mjs --build
       - run: node tools/ci/toolchain.mjs pack "$RUNNER_TEMP/toolchain.tar"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
