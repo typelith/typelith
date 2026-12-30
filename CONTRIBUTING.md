@@ -19,7 +19,9 @@ cannot run on your machine is reported as not run, never as passed. `--list` pri
 (tools/gates/catalogue.mjs); `--step <name or id>` runs one, and `--step node-tests --files <file>…` runs single test files.
 
 On a pull request GitHub runs the light checks (`check`) and, on Linux x64, the suites that the change concerns (`ci`,
-[pr.yml](.github/workflows/pr.yml)).
+[pr.yml](.github/workflows/pr.yml)). The shards that compile the most (`warm` in the catalogue) start from the compile
+cache that `main` kept for the same compiler and standard library. The daily run compiles one of them again with
+`LITH_CACHE_VERIFY=1`.
 
 ## Rules
 

@@ -56,51 +56,16 @@ jobs:
     if: needs.prepare.outputs.tested != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    env:
-      PREVIOUS: ${{ needs.prepare.outputs.previous }}
-      RUNTIME: ${{ needs.prepare.outputs.runtime }}
-      LITH: ${{ needs.prepare.outputs.lith }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - uses: ./.github/actions/llvm
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/toolchain
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: cargo-runtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-      - name: Fetch the published toolchain
-        run: |
-          node tools/ci/toolchain.mjs fetch "$PREVIOUS" "$HOME/previous"
-          echo "LITH_BOOTSTRAP=$HOME/previous" >> "$GITHUB_ENV"
-      # The checker linked into lith, five minutes of Cargo. Its stamp says what it was made of, so an old one is never used
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: out/checker
-          key: checker-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/**', 'tsrs/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/**', 'tools/build/checker-archive.mjs', 'tools/build/liblith-cas.mjs') }}
-          restore-keys: checker-${{ runner.os }}-${{ runner.arch }}-
-      - name: Build or take the runtime and lith
-        run: |
-          node tools/lith-native.mjs prefix
-          if [ "$RUNTIME" = true ]; then node tools/lith-native.mjs archive
-          else node tools/ci/toolchain.mjs adopt "$HOME/previous" runtime
-          fi
-          node tools/build/package-outputs.mjs --twice # they are sources of lith
-          if [ "$LITH" = true ]; then node tools/lith-native.mjs build
-          else
-            node tools/ci/toolchain.mjs adopt "$HOME/previous" lith
-            node tools/lith-native.mjs build --release
-          fi
-      # The runtime in one file, which many tests link. Its stamp says what it was made of, so an old one is never used
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/*/lith/liblith_prebuild.a*
-          key: plain-runtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/**', 'crates/**', 'tools/build/liblith-cas.mjs', 'tools/build/licenses.mjs') }}
-      - run: node tools/build/archive-check.mjs --build
+          previous: ${{ needs.prepare.outputs.previous }}
+          runtime: ${{ needs.prepare.outputs.runtime }}
+          lith: ${{ needs.prepare.outputs.lith }}
       # with what the packages build, which git ignores
       - run: |
           git ls-files --others --ignored --exclude-standard packages | grep -v node_modules > "$RUNNER_TEMP/built"
@@ -176,6 +141,11 @@ jobs:
       # The links of the prefix lead to files of the machine that made it
       - run: tar -xf "$RUNNER_TEMP/toolchain.tar" && node tools/lith-native.mjs prefix
       - run: cargo fetch --locked # some tests build crates offline
+      - if: matrix.warm
+        uses: ./.github/actions/compile-cache
+        with:
+          step: ${{ matrix.ids }}
+          shard: ${{ matrix.shard }}
       - name: Run the suites
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}

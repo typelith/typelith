@@ -13,6 +13,7 @@
 //   previous  the version of the newest published release before the commit, or the pinned one
 //   version   the version of this run
 //   fits      the release that this commit is served by: `version` when `build`, else `previous`
+//   warm      the test jobs whose compile cache main keeps
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -124,7 +125,7 @@ export function matrixOf(steps, { platform = "linux-x64", together = true, times
   }
   const seconds = job => job.ids.includes(" ") || !(job.ids in times) ? times[job.name] ?? Infinity : times[job.ids] / suiteById(job.ids).shards;
   const has = (job, test) => job.ids.split(" ").some(id => test(suiteById(id)));
-  return { jobs: jobs.sort((a, b) => Math.sign(seconds(b) - seconds(a)) || 0).map(job => ({ ...job, lean: has(job, s => s.needs.includes("lean")), built: has(job, needsBuild) })), notRun };
+  return { jobs: jobs.sort((a, b) => Math.sign(seconds(b) - seconds(a)) || 0).map(job => ({ ...job, lean: has(job, s => s.needs.includes("lean")), built: has(job, needsBuild), warm: has(job, s => s.warm === true) })), notRun };
 }
 
 function explain(...args) {
@@ -159,7 +160,8 @@ else if (import.meta.main && main) {
   const release = await previous(base), here = componentInputs(ROOT), version = mainVersion(ROOT, third, git("rev-parse", base));
   // A run that is repeated finds its own release, whose inputs are the same
   const other = Object.keys(here).filter(name => release.inputs[name] !== here[name]);
-  output({ build: other.length > 0, previous: release.version, version, fits: other.length ? version : release.version },
+  const warm = matrixOf(explain("--tier", "mr")).jobs.filter(job => job.warm);
+  output({ build: other.length > 0, previous: release.version, version, fits: other.length ? version : release.version, warm: JSON.stringify({ include: warm }) },
     [other.length ? `Publishes ${version}: other sources of ${other.join(", ")} than ${release.version}.` : `No toolchain is published: ${release.version} was made of the same sources.`]);
 }
 else if (import.meta.main) {
