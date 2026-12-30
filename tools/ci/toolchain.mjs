@@ -54,7 +54,8 @@ export function pack(file, root = ROOT) {
   // with what the packages build, which git ignores
   const built = execFileSync("git", ["ls-files", "--others", "--ignored", "--exclude-standard", "-z", "packages"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 })
     .split("\0").filter(path => path && !path.split("/").includes("node_modules"));
-  const paths = ["out/toolchain", "out/package-outputs", ...existsSync(join(root, VERDICT)) ? [VERDICT] : [],
+  // out/checker/stage1: a test job reads the declarations of the checker from it
+  const paths = ["out/toolchain", "out/package-outputs", ...existsSync(join(root, "out/checker/stage1")) ? ["out/checker/stage1"] : [], ...existsSync(join(root, VERDICT)) ? [VERDICT] : [],
     ...globSync("target/*/lith/liblith_prebuild.a*", { cwd: root }), ...built];
   // the options first: the tar of macOS takes a -T after a file name for another file name
   execFileSync("tar", ["-cf", resolve(file), "--null", "-T", "-"], { cwd: root, input: paths.join("\0"), stdio: ["pipe", "inherit", "inherit"] });

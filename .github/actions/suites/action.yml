@@ -3,7 +3,7 @@
 # publish.
 #   cache llvm-*           written by the job that misses it; read by the same ref and, when main wrote it, by all
 #   cache cargo-runtime-*  written by main.yml (build) alone; read by pr.yml (build) and the action runtime-list
-#   cache checker-*        written by main.yml (build) and pr.yml (build); read by pr.yml and by jobs that need checker-cache
+#   cache checker-*        written by main.yml (build) and pr.yml (build); read by pr.yml (build)
 #   cache plain-runtime-*  written by pr.yml (build) and daily-platform.yml (build); read by the same two
 #   toolchain*             a build job hands it to the jobs of its own run
 #   results-*              daily test jobs, to the status job of their run
@@ -31,16 +31,6 @@ runs:
     - uses: ./.github/actions/llvm
     - if: contains(fromJSON(inputs.job).needs, 'lean')
       uses: ./.github/actions/lean
-    - id: keys
-      if: contains(fromJSON(inputs.job).needs, 'checker-cache')
-      shell: bash
-      run: node tools/ci/cache-key.mjs
-    - if: contains(fromJSON(inputs.job).needs, 'checker-cache')
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: out/checker
-        key: checker-module-${{ runner.os }}-${{ runner.arch }}-${{ steps.keys.outputs.checker }}
-        restore-keys: checker-${{ runner.os }}-${{ runner.arch }}-
     - if: inputs.toolchain != ''
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:

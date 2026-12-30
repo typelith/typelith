@@ -1,5 +1,6 @@
 // The suites that build the toolchain. Their order in catalogue.mjs is that in which each finds what it needs.
 import { join } from "node:path";
+import { declaringArchive } from "../../build/checker-archive.mjs";
 import { hostTriple, root, run, script } from "./shared.mjs";
 
 /** `build`: the compiler, by the previous generation; `gate`: all three stages. */
@@ -13,9 +14,9 @@ export const suites = {
   "build/runtime-lapis": () => script("tools/lith-native.mjs", ["lapis-archive"]),
   "build/lith": () => native("build"),
   "compiler/bootstrap": () => native("gate"),
-  // The declarations of lith:native:checker are read from the checker archive, which a build of lith alone does not leave
+  // The declarations of lith:native:checker are read from a checker archive: that of stage 1, or else one built for this
   "compiler/checker-module": () => {
-    const archive = run(process.execPath, [join(root, "tools/build/checker-archive.mjs")]);
+    const archive = declaringArchive(root) ? { ok: true } : run(process.execPath, [join(root, "tools/build/checker-archive.mjs")]);
     return archive.ok ? run(process.execPath, [join(root, "tools/gen.mjs"), "--only", "checker-module", "--check"]) : archive;
   },
 };
