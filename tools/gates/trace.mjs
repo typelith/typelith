@@ -10,7 +10,7 @@
 import { spawnSync } from "node:child_process";
 import { closeSync, mkdirSync, mkdtempDisposableSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, normalize } from "node:path";
+import { basename, dirname, join, normalize } from "node:path";
 import { inTier, SUITES, suiteById } from "./catalogue.mjs";
 import { reached } from "./inputs.mjs";
 import { HARNESS_FILE, inputsOf, LOADED, NOBODY, REPO_ROOT as root, RESOLUTION, units } from "./scope.mjs";
@@ -30,7 +30,8 @@ export function readsOf(lines, inputs) {
   for (const line of new Set(lines)) {
     const path = normalize(line.slice(2) || ".").replace(/\/$/, ""), kind = line[0];
     if (line[1] !== "+") {
-      if (!/^(?:out|target|\.git)(?:\/|$)|(?:^|\/)(?:node_modules|dist)(?:\/|$)/.test(path) && inputs.below(dirname(path) + "/").length) found.set(path, "looked for");
+      // the nearest package.json is looked for in each directory above a module, and the graph finds a new one in the same way
+      if (basename(path) !== "package.json" && !/^(?:out|target|\.git)(?:\/|$)|(?:^|\/)(?:node_modules|dist)(?:\/|$)/.test(path) && inputs.below(dirname(path) + "/").length) found.set(path, "looked for");
       continue;
     }
     if (kind === "O" && inputs.files.has(path)) found.set(path, "opened");
@@ -41,9 +42,11 @@ export function readsOf(lines, inputs) {
 }
 
 /** What of `reads` is not in the closure of `unit`. The tests in a directory are no input of who lists or
- *  copies it (`within`), and what a unit reads through `apart` its row says itself. */
+ *  copies it (`within`), what a unit reads through `apart` its row says itself,
+ *  and what it reads through a check of every change (surface.mjs) is checked there. */
 export function holesOf(unit, reads, inputs) {
-  const from = reached(inputs, [...unit.starts, ...LOADED, ...unit.apart ?? []]), many = [...from.keys()].filter(node => /^(?:below|project):/.test(node)), nodes = new Set([...from.keys()].map(node => node.replace(/^(?:run|program|loads|code|config|manifest):/, "")));
+  const own = reached(inputs, [...unit.starts, ...LOADED]), checks = [...own.keys()].filter(node => node.startsWith("run:")).flatMap(node => inputs.readByCheck(node.slice(4)));
+  const from = reached(inputs, [...own.keys(), ...unit.apart ?? [], ...checks]), many = [...from.keys()].filter(node => /^(?:below|project):/.test(node)), nodes = new Set([...from.keys()].map(node => node.replace(/^(?:run|program|loads|code|config|manifest):/, "")));
   return [...reads].filter(([file, how]) => !nodes.has(file) && !HARNESS_FILE.test(file) && !RESOLUTION.includes(file) && !NOBODY.some(pattern => pattern.test(file)) && !many.some(node => file.startsWith(node.slice(node.indexOf(":") + 1))) && !(how !== "opened" && file.endsWith(".test.mjs")));
 }
 
