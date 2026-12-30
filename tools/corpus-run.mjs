@@ -360,7 +360,9 @@ for (const n of passList.names) {
   }
   else if (!passed.has(n)) {
     const r = results.find((x) => x.name === n);
-    regressions.push(`${n}: ${r.category} ${bucketOf(r)}`);
+    // wrong output: the first differing line, on the one line that the summary of a job takes
+    const difference = r.category === "wrong-output" ? r.detail.replace(/^stdout differs/, "").replace("\n- ", "; expected ").replace("\n+ ", ", got ") : "";
+    regressions.push(`${n}: ${r.category} ${bucketOf(r)}${difference}`);
   }
 }
 if (mode !== "report" && skippedByFilter > 0) console.log(`NOT RUN  the other ${skippedByFilter} programs of the pass list (not selected by --only / --filter / --shard)`);
