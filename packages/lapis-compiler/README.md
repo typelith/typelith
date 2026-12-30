@@ -1,6 +1,31 @@
 # @lapisui/compiler
 
-The compile step of Lapis UI: a macro for native builds and a Vite plugin for the Web. Classes and theme files are described in [styling](../../docs/lapis/styling.md).
+The compile step of Lapis UI: a macro for native builds and a Vite plugin for the Web.
+
+## Install
+
+```sh
+npm install @lapisui/compiler@latest @lapisui/core@latest
+```
+
+A native project needs nothing else: `lith` runs the macro. [Getting started](https://github.com/typelith/typelith/blob/main/docs/getting-started.md#installation) says how to install it. For the Web, install `vite` too.
+
+## Example
+
+```js
+// vite.config.mjs
+import lapis from "@lapisui/compiler/vite";
+
+export default { plugins: [lapis({ include: ["src"] })] };
+```
+
+## Platforms
+
+The macro is run from npm on Linux and macOS, the plugin with Vite. Android and iOS apps are not tested from npm. Windows: not supported yet, planned.
+
+## What it does
+
+Classes and theme files are described in [styling](https://github.com/typelith/typelith/blob/main/docs/lapis/styling.md).
 
 A native project that depends on `@lapisui/core` and this package gets the macro without further setup. It checks and compiles classes, icons, fonts and JSX for the whole program.
 
