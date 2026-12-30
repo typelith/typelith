@@ -2,6 +2,7 @@
 //! Roots and sampling state stay independently accessible during Full GC.
 mod debugger;
 mod eval;
+mod frames;
 #[cfg(any(unix, windows))]
 mod jit;
 mod memory;
@@ -12,12 +13,13 @@ use crate::{
     isolate::{Isolate, Reference},
     object::array,
 };
-use lith_abi::{ArrayObject, Value};
+use lith_abi::{ArrayObject, Value, INSPECT_CHAINS, INSPECT_STATEMENTS};
 use lith_inspector::{
     dev::{self, ErrorCode, Event, RpcError, SnapshotError},
     profile::{Allocations, Cpu, Frame},
     value, Connection, Fields, Value as Packet,
 };
+use frames::{Detail, Place};
 use objects::Objects;
 use std::{
     cell::RefCell,
@@ -26,13 +28,13 @@ use std::{
     io,
     sync::{
         atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering},
-        Arc,
+        mpsc, Arc,
     },
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 /// Fast non-cryptographic hasher for internal pointer/integer caches on the
-/// `lith_inspect_push` hot path (avoids SipHash-1-3 on every function entry).
+/// addresses (avoids SipHash-1-3 on every statement of a program that is watched).
 #[derive(Default)]
 pub(super) struct FastHasher(u64);
 impl Hasher for FastHasher {
@@ -73,209 +75,63 @@ fn refused(message: &'static str) -> RpcError {
     RpcError::new(ErrorCode::Refused, message)
 }
 
-#[derive(Default)]
-struct DebugShadowFrame {
-    roots: Vec<Value>,
-    propagating: bool,
-    polling: bool,
-    function: Arc<debugger::Function>,
-    site: u32,
-    token: debugger::Token,
-    identity: Option<u64>,
-    parents: Vec<debugger::History>,
-}
-
-const GATE_OFF: u8 = 0;
-/// Only the current line: creation sites in `.tsx` frames, and async call chains.
-const GATE_LOCATE: u8 = 1;
-const GATE_FULL: u8 = 2;
-
 static POLL_FULL_COUNT: AtomicU64 = AtomicU64::new(0);
-/// Of the isolates that ended: a running one counts in its `Samples`.
-static POLL_TSX_COUNT: AtomicU64 = AtomicU64::new(0);
 static STR_DECODE_COUNT: AtomicU64 = AtomicU64::new(0);
 static STATS_EMITTED: AtomicBool = AtomicBool::new(false);
 
-pub fn inspect_counters() -> (u64, u64, u64) {
-    (
-        POLL_FULL_COUNT.load(Ordering::Relaxed),
-        POLL_TSX_COUNT.load(Ordering::Relaxed),
-        STR_DECODE_COUNT.load(Ordering::Relaxed),
-    )
-}
-
 // The inspector module is private. Expose its process counters through the public heap API.
 impl Heap {
-    pub fn inspect_counters() -> (u64, u64, u64) {
-        inspect_counters()
+    /// Statements that called the debugger, and texts of functions that were decoded.
+    pub fn inspect_counters() -> (u64, u64) {
+        (POLL_FULL_COUNT.load(Ordering::Relaxed), STR_DECODE_COUNT.load(Ordering::Relaxed))
     }
 }
 
 fn emit_stats_if_requested() {
-    let polled = SAMPLES.with_borrow_mut(|s| std::mem::take(&mut s.polled));
-    POLL_TSX_COUNT.fetch_add(polled, Ordering::Relaxed);
     if std::env::var_os("LITH_INSPECT_STATS").is_some_and(|v| v == "1")
         && !STATS_EMITTED.swap(true, Ordering::AcqRel)
     {
         eprintln!(
-            "[inspect-stats] {{\"pollFull\":{},\"pollTsx\":{},\"strDecode\":{}}}",
+            "[inspect-stats] {{\"pollFull\":{},\"strDecode\":{}}}",
             POLL_FULL_COUNT.load(Ordering::Relaxed),
-            POLL_TSX_COUNT.load(Ordering::Relaxed),
             STR_DECODE_COUNT.load(Ordering::Relaxed),
         );
     }
 }
 
-#[derive(Clone, Copy)]
-pub(super) struct RawFrame {
-    pub(super) image: u64,
-    pub(super) def: u32,
-    pub(super) site: u32,
-    pub(super) line: u32,
-    pub(super) column: u32,
-    pub(super) module: Value,
-    pub(super) name: Value,
-    pub(super) is_tsx: bool,
-}
-
 #[derive(Default)]
 struct Samples {
-    stack: Vec<RawFrame>,
-    /// Cached static `strConst` module pointers -> (decoded URL, ends_with(".tsx")).
-    modules: FastMap<u64, (String, bool)>,
-    /// Cached static `strConst` function name pointers -> decoded name.
-    names: FastMap<u64, String>,
-    /// 1-entry inline cache for the most recent module pointer.
-    last_module: (u64, bool),
-    /// Every frame reports its line, not only the `.tsx` ones.
-    tracing: bool,
-    /// Statements that recorded their line. Not an atomic: on a busy machine one costs several times the rest of the poll.
-    polled: u64,
     cpu: Option<Cpu>,
     allocations: Option<Allocations>,
-    /// The latest exception (its heap ID) and the frames that raised it first, for `uncaught`. A frame knows the first
-    /// statement of its function; the current one only while lines are recorded.
-    thrown: (Option<u64>, Vec<RawFrame>),
-}
-impl Samples {
-    unsafe fn is_tsx(&mut self, module: Value) -> bool {
-        let raw = module.0;
-        if raw == 0 {
-            return false;
-        }
-        if self.last_module.0 == raw {
-            return self.last_module.1;
-        }
-        let tsx = if let Some(&(_, tsx)) = self.modules.get(&raw) {
-            tsx
-        } else {
-            STR_DECODE_COUNT.fetch_add(1, Ordering::Relaxed);
-            let url = heap::string(module).unwrap_or_default();
-            let tsx = url.ends_with(".tsx");
-            self.modules.insert(raw, (url, tsx));
-            tsx
-        };
-        self.last_module = (raw, tsx);
-        tsx
-    }
-
-    unsafe fn url(&mut self, module: Value) -> String {
-        let raw = module.0;
-        if raw == 0 {
-            return String::new();
-        }
-        if let Some((u, _)) = self.modules.get(&raw) {
-            return u.clone();
-        }
-        STR_DECODE_COUNT.fetch_add(1, Ordering::Relaxed);
-        let url = heap::string(module).unwrap_or_default();
-        let tsx = url.ends_with(".tsx");
-        self.modules.insert(raw, (url.clone(), tsx));
-        self.last_module = (raw, tsx);
-        url
-    }
-
-    unsafe fn name(&mut self, name: Value) -> String {
-        let raw = name.0;
-        if raw == 0 {
-            return String::new();
-        }
-        if let Some(n) = self.names.get(&raw) {
-            return n.clone();
-        }
-        STR_DECODE_COUNT.fetch_add(1, Ordering::Relaxed);
-        let text = heap::string(name).unwrap_or_default();
-        self.names.insert(raw, text.clone());
-        text
-    }
-
-    pub(super) unsafe fn materialize_one(&mut self, raw: &RawFrame) -> Frame {
-        let url = self.url(raw.module);
-        let name = self.name(raw.name);
-        Frame {
-            image: raw.image,
-            def: raw.def,
-            site: raw.site,
-            line: raw.line,
-            column: raw.column,
-            name,
-            url,
-        }
-    }
-
-    unsafe fn materialize_stack(&mut self) -> Vec<Frame> {
-        let mut out = Vec::with_capacity(self.stack.len());
-        for i in 0..self.stack.len() {
-            let raw = self.stack[i];
-            out.push(self.materialize_one(&raw));
-        }
-        out
-    }
-
-    fn clear_caches(&mut self) {
-        self.modules.clear();
-        self.names.clear();
-        self.last_module = (0, false);
-    }
-
-    /// Whether the innermost frame must report its line.
-    fn locating(&self) -> bool {
-        self.tracing || self.stack.last().is_some_and(|f| f.is_tsx)
-    }
-
-    unsafe fn tick(&mut self) {
-        if self.cpu.as_ref().is_some_and(Cpu::due) {
-            let frames = self.materialize_stack();
-            self.cpu.as_mut().unwrap().tick(&frames);
-        }
-    }
+    /// The latest exception (its heap ID) and the frames that raised it first, for `uncaught`.
+    thrown: (Option<u64>, Vec<Place>),
 }
 
-#[inline]
-fn sync_locate_gate(prev: bool, next: bool) {
-    if prev == next {
-        return;
+/// Says when the next sample of the CPU profile is due: it opens the gate, and the next statement takes the sample.
+struct Ticker {
+    due: Arc<AtomicBool>,
+    stop: Option<mpsc::Sender<()>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+impl Ticker {
+    fn start(interval: Duration) -> io::Result<Self> {
+        let due = Arc::new(AtomicBool::new(true));
+        let (stop, stopped) = mpsc::channel();
+        let (thread, flag) = (frames::thread(), due.clone());
+        thread.arm();
+        let thread = std::thread::Builder::new().name("lith-profile".into()).spawn(move || {
+            while stopped.recv_timeout(interval) == Err(mpsc::RecvTimeoutError::Timeout) {
+                flag.store(true, Ordering::Release);
+                thread.arm();
+            }
+        })?;
+        Ok(Self { due, stop: Some(stop), thread: Some(thread) })
     }
-    if next {
-        if dev::registered() {
-            GATE.with(|g| {
-                let _ = g.compare_exchange(
-                    GATE_OFF,
-                    GATE_LOCATE,
-                    Ordering::Relaxed,
-                    Ordering::Relaxed,
-                );
-            });
-        }
-    } else {
-        GATE.with(|g| {
-            let _ = g.compare_exchange(
-                GATE_LOCATE,
-                GATE_OFF,
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-            );
-        });
+}
+impl Drop for Ticker {
+    fn drop(&mut self) {
+        self.stop = None;
+        let _ = self.thread.take().unwrap().join();
     }
 }
 struct Session {
@@ -289,19 +145,17 @@ struct Session {
     interval: u64,
     profiler: Option<String>,
     sampler: Option<String>,
+    /// While a client takes a CPU profile.
+    ticker: Option<Ticker>,
     // Drop frame and connection owners before executable storage.
     #[cfg(any(unix, windows))]
     arena: Option<lith_core::jit_exec::EvalArena>,
 }
 thread_local! {
-    // Lives as long as the owner thread, even if the session detaches
-    // halfway through a generated frame. The reader only arms this byte.
-    static GATE: Arc<AtomicU8> = Arc::new(AtomicU8::new(0));
     static EVALUATING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static SESSION: RefCell<Option<Session>> = const { RefCell::new(None) };
     // GC can retire objects while pump holds SESSION across a command.
     static PENDING_RETIRED: RefCell<Vec<u64>> = const { RefCell::new(Vec::new()) };
-    static SHADOW: RefCell<Vec<DebugShadowFrame>> = const { RefCell::new(Vec::new()) };
     static SAMPLES: RefCell<Samples> = RefCell::new(Samples::default());
     static OBJECTS: RefCell<Objects> = RefCell::new(Objects::default());
 }
@@ -309,12 +163,7 @@ thread_local! {
 pub(crate) fn roots() -> (Vec<Value>, Vec<Value>) {
     (
         OBJECTS.with_borrow(Objects::roots),
-        SHADOW.with_borrow(|frames| {
-            frames
-                .iter()
-                .flat_map(|f| f.roots.iter().copied())
-                .collect()
-        }),
+        frames::roots(),
     )
 }
 
@@ -324,9 +173,8 @@ pub(crate) fn roots() -> (Vec<Value>, Vec<Value>) {
 #[cold]
 pub(crate) unsafe fn allocated(p: *mut lith_abi::ObjectHeader, bytes: usize) {
     SAMPLES.with_borrow_mut(|s| {
-        if s.allocations.as_mut().is_some_and(|a| a.due(bytes)) {
-            let frames = s.materialize_stack();
-            s.allocations.as_mut().unwrap().record(heap::number(p), bytes, &frames);
+        if let Some(a) = s.allocations.as_mut().and_then(|a| a.due(bytes).then_some(a)) {
+            a.record(heap::number(p), bytes, &frames::stack());
         }
     });
 }
@@ -369,16 +217,15 @@ impl Guard {
 impl Drop for Guard {
     fn drop(&mut self) {
         emit_stats_if_requested();
-        GATE.with(|g| g.store(GATE_OFF, Ordering::Release));
         lith_inspector::dev::set_sink(None);
         lith_inspector::dev::unregister();
         dev::set_locator(None);
-        SHADOW.set(Vec::new());
         OBJECTS.set(Objects::default());
         SAMPLES.set(Samples::default());
         heap::forget();
         // Drop the session (including its eval arena) after all thread-local roots.
         SESSION.set(None);
+        frames::forget();
         PENDING_RETIRED.set(Vec::new());
     }
 }
@@ -387,9 +234,9 @@ pub(crate) fn attach(
     reference: Arc<Reference>,
     heap: &mut Heap,
 ) -> io::Result<Option<Guard>> {
-    let gate = GATE.with(Arc::clone);
+    let shared = frames::thread();
     let Some(connection) = lith_inspector::attach(thread, move || {
-        gate.store(GATE_FULL, Ordering::Release);
+        shared.arm();
         reference.wake()
     })?
     else {
@@ -397,7 +244,6 @@ pub(crate) fn attach(
     };
     let guard = Guard;
     POLL_FULL_COUNT.store(0, Ordering::Relaxed);
-    POLL_TSX_COUNT.store(0, Ordering::Relaxed);
     STR_DECODE_COUNT.store(0, Ordering::Relaxed);
     STATS_EMITTED.store(false, Ordering::Relaxed);
     lith_inspector::dev::set_sink(Some(connection.sink()));
@@ -415,10 +261,10 @@ pub(crate) fn attach(
         interval: 1000,
         profiler: None,
         sampler: None,
+        ticker: None,
     }));
     SESSION.with_borrow_mut(|s| {
         let session = s.as_mut().unwrap();
-        session.debug.thread = thread;
         session.pump(heap, std::ptr::null_mut(), None)
     })?;
     Ok(Some(guard))
@@ -437,28 +283,20 @@ pub(crate) fn idle(heap: &mut Heap) {
     pump(heap, std::ptr::null_mut(), None);
 }
 
-// Creation sites: the innermost user `.tsx` frame on the certified
-// shadow stack. UI libraries call this from managed calls, never from pump.
+// Creation sites. UI libraries call this from managed calls, never from pump.
 fn locate() -> Option<dev::Location> {
-    let (raw, url) = SAMPLES
-        .try_with(|s| {
-            let mut s = s.try_borrow_mut().ok()?;
-            let raw = *s.stack.iter().rev().find(|f| f.is_tsx)?;
-            let url = unsafe { s.url(raw.module) };
-            Some((raw, url))
-        })
-        .ok()??;
+    let frame = frames::element_place()?;
     let (script_id, url) = SESSION
         .try_with(|s| {
             let s = s.try_borrow().ok()?;
-            s.as_ref()?.debug.script_of_url(&url, raw.image)
+            s.as_ref()?.debug.script_of_url(&frame.url, frame.image)
         })
         .ok()??;
     Some(dev::Location {
         script_id,
         url,
-        line: raw.line,
-        column: raw.column,
+        line: frame.line,
+        column: frame.column,
     })
 }
 fn source_line(script_id: &str, line: u32) -> Option<String> {
@@ -471,13 +309,12 @@ fn pump(heap: *mut Heap, iso: *mut Isolate, exception: Option<(Value, bool)>) {
         if let Some(s) = session {
             if s.pump(heap, iso, exception).is_err() {
                 *session = None;
-                GATE.with(|g| g.store(GATE_OFF, Ordering::Release));
+                frames::set_gate(frames::GATE_OFF);
                 lith_inspector::dev::set_sink(None);
                 dev::set_locator(None);
                 OBJECTS.set(Objects::default());
                 if let Some(heap) = unsafe { heap.as_mut() } { heap.allocator.sampled = false; }
                 SAMPLES.with_borrow_mut(|samples| {
-                    samples.tracing = false;
                     samples.cpu = None;
                     samples.allocations = None;
                 });
@@ -498,169 +335,79 @@ pub unsafe extern "C" fn lith_inspect_exception(iso: *mut Isolate, escaping: u32
     if value == lith_abi::VAL_HOLE {
         return;
     }
-    let observation = SHADOW.with_borrow_mut(|frames| {
-        let depth = frames.len();
-        let seen = std::mem::take(&mut frames.last_mut()?.propagating);
-        if escaping != 0 && depth > 1 {
-            frames[depth - 2].propagating = true;
-        }
-        if seen {
-            return None;
-        }
-        let caught = frames
-            .iter()
-            .any(|f| f.function.sites.get(&f.site).is_some_and(|d| d.handler));
-        let caught = caught
-            || SESSION.with_borrow(|s| s.as_ref().is_some_and(|s| frames.iter().any(|f| s.debug.awaited_in_try(f))));
-        Some((value, caught))
-    });
-    if observation.is_some() {
-        let id = heap::read_id(&(*iso).heap, value);
-        SAMPLES.with_borrow_mut(|s| {
-            // The library's callers catch and throw again.
-            if id.is_none() || id != s.thrown.0 {
-                s.thrown.0 = id;
-                s.thrown.1.clear();
-                s.thrown.1.extend(s.stack.iter().rev().take(32));
-            }
-        });
-        pump(std::ptr::addr_of_mut!((*iso).heap), iso, observation);
+    if !frames::raised(escaping != 0) {
+        return;
     }
+    let id = heap::read_id(&(*iso).heap, value);
+    SAMPLES.with_borrow_mut(|s| {
+        // The library's callers catch and throw again.
+        if id.is_none() || id != s.thrown.0 {
+            s.thrown = (id, frames::links().take(32).map(|at| Place::of(at)).collect());
+        }
+    });
+    let caught = SESSION.with_borrow_mut(|s| s.as_mut().is_some_and(|s| s.debug.caught()));
+    pump(std::ptr::addr_of_mut!((*iso).heap), iso, Some((value, caught)));
 }
 
-// Only a statement or exception poll may enter the command loop. Push, pop and console never invoke
+// Only a statement or exception poll may enter the command loop. The other calls never invoke
 // managed code or GC, even during exception sentinel propagation.
+
+/// A coroutine starts or goes on (`job` is 0), or one of the two functions of a promise that link a reaction to who asked for it.
+#[cold]
 #[no_mangle]
-pub unsafe extern "C" fn lith_inspect_push(
-    iso: *mut Isolate,
-    job: Value,
-    register: u32,
-    coro: Value,
-    rows: Value,
-    module: Value,
-    name: Value,
-    image: u32,
-    line: u32,
-    column: u32,
-    def: u32,
-) {
+pub unsafe extern "C" fn lith_inspect_enter(iso: *mut Isolate, job: Value, register: u32) {
     if EVALUATING.get() {
         return;
     }
-    let shadow = SESSION.with_borrow_mut(|session| {
-        if let Some(s) = session.as_mut() {
-            let mut shadow =
-                s.debug
-                    .push(&mut s.connection, &(*iso).heap, image, module, def, coro, rows);
-            if job.is_heap_ref() {
-                if let Some(id) = heap::id(&(*iso).heap, job) {
-                    s.debug.reaction(id, register != 0, &mut shadow);
-                }
-            }
-            shadow
-        } else {
-            DebugShadowFrame::default()
+    SESSION.with_borrow_mut(|s| {
+        if let Some(s) = s {
+            s.debug.enter(&(*iso).heap, job, register != 0);
         }
     });
-    SHADOW.with_borrow_mut(|frames| frames.push(shadow));
-    let (prev, next) = SAMPLES.with_borrow_mut(|s| {
-        let prev = s.locating();
-        let is_tsx = s.is_tsx(module);
-        s.stack.push(RawFrame {
-            image: image.into(),
-            def,
-            site: u32::MAX,
-            line,
-            column,
-            module,
-            name,
-            is_tsx,
-        });
-        s.tick();
-        (prev, s.locating())
-    });
-    sync_locate_gate(prev, next);
 }
+/// A coroutine is about to return to wait.
+#[cold]
 #[no_mangle]
-pub extern "C" fn lith_inspect_resume(_: *mut Isolate, block: i32) {
-    if !EVALUATING.get() {
-        SHADOW.with_borrow_mut(|s| s.last_mut().unwrap().token.resume_block = block);
-    }
-}
-#[no_mangle]
-pub unsafe extern "C" fn lith_inspect_pop(_: *mut Isolate, resume: i32) {
+pub unsafe extern "C" fn lith_inspect_suspend(iso: *mut Isolate) {
     if EVALUATING.get() {
         return;
     }
-    let frame = SHADOW.with_borrow_mut(|s| s.pop().expect("unbalanced shadow pop"));
-    if (resume >= 0 && frame.identity.is_some())
-        || GATE.with(|g| g.load(Ordering::Relaxed)) == GATE_FULL
-    {
-        SESSION.with_borrow_mut(|session| {
-            if let Some(s) = session {
-                let site = SAMPLES.with_borrow(|s| s.stack.last().map_or(frame.site, |f| f.site));
-                s.debug.pop(frame, site, resume)
-            }
-        });
-    }
-    let (prev, next) = SAMPLES.with_borrow_mut(|s| {
-        s.tick();
-        let prev = s.locating();
-        s.stack.pop().expect("unbalanced inspector pop");
-        (prev, s.locating())
+    SESSION.with_borrow_mut(|s| {
+        if let Some(s) = s {
+            s.debug.suspend(&(*iso).heap);
+        }
     });
-    sync_locate_gate(prev, next);
-}
-#[no_mangle]
-pub extern "C" fn lith_inspect_gate() -> *const AtomicU8 {
-    GATE.with(Arc::as_ptr)
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn lith_inspect_poll(
-    iso: *mut Isolate,
-    site: u32,
-    line: u32,
-    column: u32,
-    values: *mut Value,
-    count: u32,
-) {
-    if EVALUATING.get() {
+pub unsafe extern "C" fn lith_inspect_poll(iso: *mut Isolate, site: u32, values: *mut Value, count: u32) {
+    // A coroutine wants to be heard, and its statements do not.
+    if EVALUATING.get() || frames::gate() != INSPECT_STATEMENTS {
         return;
     }
-    if GATE.with(|g| g.load(Ordering::Acquire)) == GATE_LOCATE {
-        SAMPLES.with_borrow_mut(|s| {
-            s.polled += 1;
-            let top = s.stack.last_mut().unwrap();
-            top.site = site;
-            top.line = line;
-            top.column = column;
-        });
-        return;
-    }
+    let Some(at) = frames::links().next() else { return };
+    (*at.as_ptr()).site = site + 1;
     POLL_FULL_COUNT.fetch_add(1, Ordering::Relaxed);
-    SHADOW.with_borrow_mut(|s| {
-        let frame = s.last_mut().unwrap();
+    SESSION.with_borrow_mut(|s| match s {
+        Some(s) => {
+            if s.ticker.as_ref().is_some_and(|t| t.due.swap(false, Ordering::AcqRel)) {
+                SAMPLES.with_borrow_mut(|s| if let Some(cpu) = &mut s.cpu { cpu.tick(&frames::stack()); });
+            }
+            s.debug.remember(&(*iso).heap, at);
+            s.debug.place(&mut s.connection);
+        }
+        None => frames::set_gate(frames::GATE_OFF),
+    });
+    frames::detail(at, |frame| {
         frame.polling = true;
-        frame.propagating = false;
         frame.site = site;
         frame.roots.clear();
         if count != 0 {
-            frame
-                .roots
-                .extend_from_slice(std::slice::from_raw_parts(values, count as usize));
+            frame.roots.extend_from_slice(std::slice::from_raw_parts(values, count as usize));
         }
     });
-    SAMPLES.with_borrow_mut(|s| {
-        let top = s.stack.last_mut().unwrap();
-        top.site = site;
-        top.line = line;
-        top.column = column;
-        s.tick();
-    });
     pump(std::ptr::addr_of_mut!((*iso).heap), iso, None);
-    SHADOW.with_borrow_mut(|s| {
-        let frame = s.last_mut().unwrap();
+    frames::detail(at, |frame| {
         frame.polling = false;
         if count != 0 {
             // SAFETY: the emitter owns this many writable root words until
@@ -711,11 +458,9 @@ pub unsafe extern "C" fn lith_inspect_console(iso: *mut Isolate, kind: u32, args
 pub(crate) unsafe fn uncaught(heap: &Heap, value: Value) {
     SESSION.with_borrow(|session| {
         let Some(s) = session.as_ref().filter(|s| !s.runtime.is_empty()) else { return };
-        let calls = SAMPLES.with_borrow_mut(|samples| {
-            let (raised, frames) = std::mem::take(&mut samples.thrown);
-            let frames = if raised == heap::read_id(heap, value) { frames } else { Vec::new() };
-            frames.iter().map(|f| s.debug.call(&samples.materialize_one(f))).collect::<Vec<_>>()
-        });
+        let (raised, frames) = SAMPLES.with_borrow_mut(|samples| std::mem::take(&mut samples.thrown));
+        let frames = if raised == heap::read_id(heap, value) { frames } else { Vec::new() };
+        let calls: Vec<_> = frames.into_iter().map(|f| s.debug.call(&f.frame())).collect();
         let text = heap::error_text(heap, value).map(|mut text| {
             for c in &calls {
                 let at = |key| c.field(key).as_u64().unwrap_or(0) + 1;
@@ -780,23 +525,14 @@ impl Session {
             }
             // Disarm before the queue check. A racing enqueue is either
             // consumed here or leaves the byte armed for the next poll.
-            let full_active = self.debug.observing()
-                || self.pause.is_some()
-                || self.profiler.is_some()
-                || self.sampler.is_some();
-            let tracing = self.debug.tracing();
-            let locating = SAMPLES.with_borrow_mut(|s| {
-                s.tracing = tracing;
-                s.locating()
-            });
-            let desired = if full_active {
-                GATE_FULL
-            } else if locating && (tracing || dev::registered()) {
-                GATE_LOCATE
+            frames::set_gate(if self.debug.observing() || self.pause.is_some() {
+                INSPECT_STATEMENTS
+            } else if self.debug.tracing() {
+                INSPECT_CHAINS
             } else {
-                GATE_OFF
-            };
-            GATE.with(|g| g.swap(desired, Ordering::AcqRel));
+                self.debug.lose_chains();
+                frames::GATE_OFF
+            });
             let Some(cmd) = self.connection.next_command(self.waiting || self.paused)? else {
                 return Ok(());
             };
@@ -1021,6 +757,7 @@ impl Session {
                     && self.profiler.as_deref() == Some(owner)
                 {
                     self.profiler = None;
+                    self.ticker = None;
                     SAMPLES.with_borrow_mut(|s| s.cpu = None);
                 }
                 if matches!(method, "disconnect" | "HeapProfiler.disable")
@@ -1054,14 +791,17 @@ impl Session {
                 if self.profiler.is_some() {
                     return Err(state("Profiler already running"));
                 }
+                self.ticker = Some(Ticker::start(Duration::from_micros(self.interval))
+                    .map_err(|e| RpcError::new(ErrorCode::Internal, e.to_string()))?);
                 self.profiler = Some(owner.into());
-                SAMPLES.with_borrow_mut(|s| s.cpu = Some(Cpu::new(self.interval)));
+                SAMPLES.with_borrow_mut(|s| s.cpu = Some(Cpu::new()));
             }
             "Profiler.stop" => {
                 if self.profiler.as_deref() != Some(owner) {
                     return Err(state("Profiler not running"));
                 }
                 self.profiler = None;
+                self.ticker = None;
                 let cpu = SAMPLES.with_borrow_mut(|s| s.cpu.take().unwrap());
                 if cpu.lost() > 0 {
                     let _ = self.connection.lost(owner, cpu.lost(), "CPU samples");
@@ -1168,32 +908,32 @@ mod gate_tests {
     }
 
     #[test]
-    fn locate_gate_transitions_never_clobber_full_gate() {
-        GATE.with(|g| g.store(GATE_FULL, Ordering::Release));
-        // Leaving a `.tsx` frame while GATE_FULL is armed must NOT disarm it.
-        sync_locate_gate(true, false);
-        assert_eq!(GATE.with(|g| g.load(Ordering::Acquire)), GATE_FULL);
-        // Entering a `.tsx` frame while GATE_FULL is armed must NOT downgrade it.
-        sync_locate_gate(false, true);
-        assert_eq!(GATE.with(|g| g.load(Ordering::Acquire)), GATE_FULL);
-
-        // Leaving a `.tsx` frame when only GATE_LOCATE is armed disarms to GATE_OFF.
-        GATE.with(|g| g.store(GATE_LOCATE, Ordering::Release));
-        sync_locate_gate(true, false);
-        assert_eq!(GATE.with(|g| g.load(Ordering::Acquire)), GATE_OFF);
+    fn the_end_of_a_session_closes_the_gate() {
+        frames::thread().arm();
+        assert_eq!(frames::gate(), INSPECT_STATEMENTS);
+        drop(Guard);
+        assert_eq!(frames::gate(), frames::GATE_OFF);
     }
 
+    /// The timer lives as long as the profile.
     #[test]
-    fn guard_drop_resets_thread_local_gate_and_locator() {
-        GATE.with(|g| g.store(GATE_FULL, Ordering::Release));
-        dev::set_locator(Some(dev::Locator { here: locate, line: source_line }));
-        drop(Guard);
-        assert_eq!(GATE.with(|g| g.load(Ordering::Acquire)), GATE_OFF);
-        // With locator cleared and GATE_OFF, entering a `.tsx` frame will not arm GATE_LOCATE unless a UI dev handler is registered.
-        sync_locate_gate(false, true);
-        if !dev::registered() {
-            assert_eq!(GATE.with(|g| g.load(Ordering::Acquire)), GATE_OFF);
+    fn a_profile_opens_the_gate_when_a_sample_is_due_and_not_after_its_end() {
+        let ticker = Ticker::start(Duration::from_millis(1)).unwrap();
+        for _ in 0..3 {
+            let start = std::time::Instant::now();
+            while !(ticker.due.load(Ordering::Acquire) && frames::gate() == INSPECT_STATEMENTS) {
+                assert!(start.elapsed() < Duration::from_secs(10));
+                std::thread::yield_now();
+            }
+            frames::set_gate(frames::GATE_OFF);
+            ticker.due.store(false, Ordering::Release);
         }
-        GATE.with(|g| g.store(GATE_OFF, Ordering::Release));
+        let due = ticker.due.clone();
+        drop(ticker);
+        assert_eq!(Arc::strong_count(&due), 1, "the thread has ended");
+        due.store(false, Ordering::Release);
+        frames::set_gate(frames::GATE_OFF);
+        std::thread::sleep(Duration::from_millis(20));
+        assert!(!due.load(Ordering::Acquire) && frames::gate() == frames::GATE_OFF);
     }
 }

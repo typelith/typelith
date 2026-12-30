@@ -133,7 +133,7 @@ pub(crate) struct Baseline {
 }
 impl Baseline {
     pub fn latch() -> Self {
-        let (full, _, decode) = lith::runtime::heap::Heap::inspect_counters();
+        let (full, decode) = lith::runtime::heap::Heap::inspect_counters();
         Self {
             time: now_ns(),
             cpu: os::process_cpu_ns(),

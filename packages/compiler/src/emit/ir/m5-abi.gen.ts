@@ -1,4 +1,4 @@
-// lith-formal sha256 50d7d3c403a3b18207989844b79b513d644d97f585f7fdb9fda6824c6d7e4bc6
+// lith-formal sha256 101221278ef398dffd68cb722268d29b67e5794cf394514175128cfb52c84e61
 // Generated from LithFormal/AbiSpec.lean; edit the specification.
 export const ABI_BOUNDARY_V1: readonly (readonly string[])[] = [
   ["AbiManifestV1", "1"],
@@ -151,6 +151,11 @@ export const STATUS_DATA_CLONE_ERROR = 8;
 export const REFERENCE_SCOPE_CURRENT = 0;
 export const REFERENCE_SCOPE_CLOSED = 1;
 export const REFERENCE_SCOPE_FOREIGN = 2;
+export const INSPECT_TSX = 1;
+export const INSPECT_COROUTINE = 2;
+export const INSPECT_RAISED = 2147483648;
+export const INSPECT_CHAINS = 1;
+export const INSPECT_STATEMENTS = 2;
 export const HOT_MAGIC: bigint = 3554553177771886924n;
 export const HOT_COMMIT: bigint = 2n;
 export const MAIN_ISOLATE_ONLY: bigint = 1n;
@@ -210,6 +215,12 @@ export const HOT_SYMBOL_SIZE = 24;
 export const OFF_HOT_TABLE_SYMBOLS = 8;
 export const HOT_TABLE_SIZE = 16;
 export const OFF_IDLE_ISOLATES = 8;
+export const OFF_INSPECT_FRAME_FUNCTION = 8;
+export const OFF_INSPECT_FRAME_COROUTINE = 16;
+export const OFF_INSPECT_FRAME_DETAIL = 24;
+export const OFF_INSPECT_FRAME_SITE = 28;
+export const INSPECT_FRAME_SIZE = 32;
+export const OFF_INSPECT_TOP = 8;
 export const IDLE_CONTEXT_SIZE = 16;
 export const CLOSURE_PREFIX_SLOTS = 2;
 export const BIGINT_PREFIX_SLOTS = 1;
@@ -267,6 +278,9 @@ export const LL_HOT_TABLE = "{ i64, ptr }";
 export const LL_IDLE_CONTEXT = "{ ptr, ptr }";
 export const LL_RUNTIME_SYMBOL = "{ ptr, i64, ptr }";
 export const LL_RUNTIME_SYMBOLS = "{ i64, ptr, ptr }";
+export const LL_INSPECT_FUNCTION = "{ ptr, ptr, ptr, i32, i32, i32, i32, i32 }";
+export const LL_INSPECT_FRAME = "{ ptr, ptr, i64, i32, i32 }";
+export const LL_INSPECT_THREAD = "{ i8, ptr }";
 export const ABI32 = {
   VAL_NULL: 0,
   VAL_UNDEFINED: 4,
@@ -302,6 +316,12 @@ export const ABI32 = {
   OFF_HOT_TABLE_SYMBOLS: 8,
   HOT_TABLE_SIZE: 16,
   OFF_IDLE_ISOLATES: 4,
+  OFF_INSPECT_FRAME_FUNCTION: 4,
+  OFF_INSPECT_FRAME_COROUTINE: 8,
+  OFF_INSPECT_FRAME_DETAIL: 12,
+  OFF_INSPECT_FRAME_SITE: 16,
+  INSPECT_FRAME_SIZE: 20,
+  OFF_INSPECT_TOP: 4,
   IDLE_CONTEXT_SIZE: 8,
   CLOSURE_PREFIX_SLOTS: 2,
   BIGINT_PREFIX_SLOTS: 2,
@@ -336,6 +356,9 @@ export const ABI32 = {
   LL_IDLE_CONTEXT: "{ ptr, ptr }",
   LL_RUNTIME_SYMBOL: "{ ptr, i64, ptr }",
   LL_RUNTIME_SYMBOLS: "{ i64, ptr, ptr }",
+  LL_INSPECT_FUNCTION: "{ ptr, ptr, ptr, i32, i32, i32, i32, i32 }",
+  LL_INSPECT_FRAME: "{ ptr, ptr, i32, i32, i32 }",
+  LL_INSPECT_THREAD: "{ i8, ptr }",
 } as const;
 export const STD_BRAND_GROUPS: readonly (readonly [number, readonly string[]])[] = [
   [1, ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float32Array", "Float64Array"]],

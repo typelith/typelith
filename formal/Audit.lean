@@ -332,7 +332,7 @@ audit_exports
     LithFormal.Abi.stdBrands_fit,
     LithFormal.Abi.stdBrands_unique,
     LithFormal.Abi.stdBrandField_disjoint,
-    LithFormal.Abi.hotTable_layout,
+    LithFormal.Abi.hotTable_layout, LithFormal.Abi.inspectFrame_layout,
     LithFormal.Abi.runtimeSymbols_layout,
     LithFormal.Abi.isolate_images,
     LithFormal.Abi.hotProtocol_distinct,
