@@ -23,6 +23,9 @@ On a pull request GitHub runs the light checks (`check`) and, on Linux x64, the 
 out the tests that no difference can reach (`tools/ci/verdict.mjs`); the summary of the run names them, and the daily run
 leaves out nothing.
 
+Only a pull request into `main` has a `ci`. A stacked one that is moved to `main` has none, and cannot be merged, until something
+is pushed to it or it is reopened.
+
 ## Single packages
 
 ```sh
