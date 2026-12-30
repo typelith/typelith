@@ -163,7 +163,7 @@ export const deleteAsset: typeof Contract.deleteAsset = async id => {
   requireReadable(app);
   const { uri } = parseAssetId(id);
   try {
-    await documentCall(done => LapisMedia.remove(app, uri, done));
+    await documentCall(done => LapisMedia.deleteRow(app, uri, done));
   } finally {
     void uri.close();
   }

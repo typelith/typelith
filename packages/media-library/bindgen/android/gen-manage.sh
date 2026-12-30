@@ -10,7 +10,7 @@ exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module 
   --roots LapisContext,LapisHost,LapisDocument,LapisMedia,Context,ContentUris,Uri,Build_VERSION \
   --members LapisHost=requestRuntimePermissions,permissionAsked \
   --members LapisDocument=at,open,read,stat,readAt,release \
-  --members LapisMedia=original,query,remove \
+  --members LapisMedia=original,query,deleteRow \
   --members Context=checkSelfPermission \
   --members ContentUris=withAppendedId \
   --members Uri=parse,toString \

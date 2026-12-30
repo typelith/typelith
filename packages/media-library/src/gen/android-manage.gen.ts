@@ -117,12 +117,12 @@ export class LapisMedia extends $Handle {
     $b.writeOpt($w, p0, $writeHandle);
     return $binding.call("media_library_manage_android:LapisMedia.original", $w, (($r: $b.Reader): Uri | undefined => $b.readOpt($r, (($r: $b.Reader): Uri => new Uri($readHandle($r))))));
   }
-  static remove(p0: Context | undefined, p1: Uri | undefined, p2: ((p0: Uint8Array | undefined, p1: string | undefined, p2: string | undefined) => void | Promise<void>)): void {
+  static deleteRow(p0: Context | undefined, p1: Uri | undefined, p2: ((p0: Uint8Array | undefined, p1: string | undefined, p2: string | undefined) => void | Promise<void>)): void {
     const $w = new $b.Writer();
     $b.writeOpt($w, p0, $writeHandle);
     $b.writeOpt($w, p1, $writeHandle);
     (($w: $b.Writer, $f: ((p0: Uint8Array | undefined, p1: string | undefined, p2: string | undefined) => void | Promise<void>)) => $b.writeLate($w, () => $transport().callback("async", ($bytes, $att) => { try { const $r = new $b.Reader($bytes, $att); const $a0 = $b.readOpt($r, $b.readBytes); const $a1 = $b.readOpt($r, $b.readStr); const $a2 = $b.readOpt($r, $b.readStr); $r.end(); return Promise.resolve($f($a0, $a1, $a2)).then(($x) => $ok($writeVoid, $x), $fail); } catch ($e) { return $fail($e); } })))($w, p2);
-    return $binding.call("media_library_manage_android:LapisMedia.remove", $w, $readVoid);
+    return $binding.call("media_library_manage_android:LapisMedia.deleteRow", $w, $readVoid);
   }
   static query(p0: Context | undefined, p1: bigint, p2: bigint, p3: number, p4: ((p0: Uint8Array | undefined, p1: string | undefined, p2: string | undefined) => void | Promise<void>)): void {
     const $w = new $b.Writer();
