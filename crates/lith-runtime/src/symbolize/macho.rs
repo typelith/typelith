@@ -29,29 +29,49 @@ fn name16(b: &[u8], at: usize) -> Option<&[u8]> {
     Some(&field[..field.iter().position(|&c| c == 0).unwrap_or(16)])
 }
 
+/// The load commands of a thin 64-bit little-endian Mach-O, each with its number and all its bytes; `None` for anything
+/// else, fat files included, or when the commands run past the end of `file`.
+fn load_commands(file: &[u8]) -> Option<Vec<(u32, &[u8])>> {
+    if u32_at(file, 0)? != MH_MAGIC_64 {
+        return None;
+    }
+    let ncmds = u32_at(file, 16)? as usize;
+    let sizeofcmds = u32_at(file, 20)? as usize;
+    let commands = file.get(32..32usize.checked_add(sizeofcmds)?)?;
+    let mut found = Vec::new();
+    let mut at = 0usize;
+    for _ in 0..ncmds {
+        let cmd = u32_at(commands, at)?;
+        let size = u32_at(commands, at.checked_add(4)?)? as usize;
+        if size < 8 {
+            return None;
+        }
+        let next = at.checked_add(size)?;
+        found.push((cmd, commands.get(at..next)?));
+        at = next;
+    }
+    Some(found)
+}
+
+fn uuid_command(body: &[u8]) -> Option<[u8; 16]> {
+    body.get(8..24)?.try_into().ok()
+}
+
+/// `LC_UUID` of the image that starts with these bytes.
+pub fn uuid(image: &[u8]) -> Option<[u8; 16]> {
+    load_commands(image)?.into_iter().find(|(cmd, _)| *cmd == LC_UUID).and_then(|(_, body)| uuid_command(body))
+}
+
 impl<'a> MachO<'a> {
     /// `None` for anything that is not a thin 64-bit little-endian Mach-O (fat files included) or whose load commands
     /// run out of the file.
     pub fn parse(file: &'a [u8]) -> Option<MachO<'a>> {
-        if u32_at(file, 0)? != MH_MAGIC_64 {
-            return None;
-        }
-        let ncmds = u32_at(file, 16)? as usize;
-        let sizeofcmds = u32_at(file, 20)? as usize;
-        let commands = file.get(32..32usize.checked_add(sizeofcmds)?)?;
+        let commands = load_commands(file)?;
         let mut uuid = None;
         let mut sections = Vec::new();
-        let mut at = 0usize;
-        for _ in 0..ncmds {
-            let cmd = u32_at(commands, at)?;
-            let size = u32_at(commands, at.checked_add(4)?)? as usize;
-            if size < 8 {
-                return None;
-            }
-            let next = at.checked_add(size)?;
-            let body = commands.get(at..next)?;
+        for (cmd, body) in commands {
             match cmd {
-                LC_UUID => uuid = Some(body.get(8..24)?.try_into().ok()?),
+                LC_UUID => uuid = Some(uuid_command(body)?),
                 LC_SEGMENT_64 => {
                     let segment = name16(body, 8)?;
                     let nsects = u32_at(body, 64)? as usize;
@@ -71,7 +91,6 @@ impl<'a> MachO<'a> {
                 }
                 _ => {}
             }
-            at = next;
         }
         Some(MachO { uuid, sections })
     }

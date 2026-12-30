@@ -1,4 +1,4 @@
-//! Where the loader put the running executable, so link-time addresses (its debug information) can be matched to
+//! Where the loader put the running executable, and its load commands on Apple systems, so link-time addresses (its debug information) can be matched to
 //! return addresses (the stack trace path, lith-runtime's symbolize/).
 
 /// How far the loader moved the main executable from its link-time addresses (ASLR):
@@ -38,6 +38,21 @@ pub fn main_executable_slide() -> Option<u64> {
     {
         None
     }
+}
+
+/// The Mach header and load commands of the running executable, as dyld mapped them: what says which build is running
+/// when the file it was loaded from is gone or replaced.
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub fn main_executable_commands() -> Option<&'static [u8]> {
+    extern "C" {
+        fn _dyld_get_image_header(image_index: u32) -> *const libc::mach_header_64;
+    }
+    // SAFETY: dyld's image list always has the main executable at index 0; the call only reads loader state.
+    let header = unsafe { _dyld_get_image_header(0) };
+    // SAFETY: a non-null entry points at a mapped header, which stays for the life of the process.
+    let commands = unsafe { header.as_ref() }?.sizeofcmds as usize;
+    // SAFETY: the header is mapped together with the `sizeofcmds` bytes of load commands that follow it.
+    Some(unsafe { core::slice::from_raw_parts(header.cast(), size_of::<libc::mach_header_64>() + commands) })
 }
 
 #[cfg(test)]

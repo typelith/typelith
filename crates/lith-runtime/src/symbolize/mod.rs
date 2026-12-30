@@ -6,8 +6,9 @@
 //! - macOS: the linker leaves DWARF in the object files, so the driver runs dsymutil after the link
 //!   (packages/compiler/src/driver/toolchain/link.ts) and the DWARF lives in `<exe>.dSYM/Contents/Resources/DWARF/<exe name>`,
 //!   a Mach-O whose `__DWARF` segment holds the same sections. The executable's own `__DWARF` segment is read first
-//!   when it has one; a dSYM whose UUID is not the executable's is stale and ignored. Without either the trace is left
-//!   out.
+//!   when it has one; a dSYM whose UUID is not the executable's is stale and ignored. A file is taken only for the
+//!   UUID of the image in memory: with the dSYM in place, the frames are named after the executable was removed. A program
+//!   whose executable and dSYM were both replaced by another build, or that has neither file, has no trace.
 //!
 //! Columns: M5 writes 1-based UTF-16 code unit columns directly into DWARF `!DILocation` at compile time (AD71-20), so
 //! symbolization never reads `.ts` source files from disk and produces identical stack traces regardless of whether the
@@ -107,12 +108,14 @@ fn read_frames(pcs: &[usize]) -> Vec<Frame> {
     let dsym;
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     let own = {
-        // The executable's own `__DWARF` segment, else its dSYM's (when the UUIDs match).
+        // The executable's own `__DWARF` segment, else its dSYM's. The file at the executable's path may be gone or be another
+        // build by now, so only the image in memory says what is running: a file is read only when it has that image's UUID.
         let slide = crate::platform::image::main_executable_slide().unwrap_or(0);
-        match Tables::of_image(&bytes, slide) {
+        let running = crate::platform::image::main_executable_commands().unwrap_or_default();
+        match Tables::of_image(&bytes, slide).filter(|_| same_uuid(running, &bytes)) {
             Some(own) => Some(own),
             None => {
-                dsym = dsym_of(&exe).and_then(|p| std::fs::read(p).ok()).filter(|d| same_uuid(&bytes, d)).unwrap_or_default();
+                dsym = dsym_of(&exe).and_then(|p| std::fs::read(p).ok()).filter(|d| same_uuid(running, d)).unwrap_or_default();
                 Tables::of_image(&dsym, slide)
             }
         }
@@ -140,12 +143,10 @@ fn dsym_of(exe: &std::path::Path) -> Option<std::path::PathBuf> {
     Some(exe.with_file_name(bundle).join("Contents/Resources/DWARF").join(name))
 }
 
-/// The dSYM belongs to this executable: both carry the same `LC_UUID`.
-pub fn same_uuid(exe: &[u8], dsym: &[u8]) -> bool {
-    match (macho::MachO::parse(exe), macho::MachO::parse(dsym)) {
-        (Some(a), Some(b)) => a.uuid.is_some() && a.uuid == b.uuid,
-        _ => false,
-    }
+/// Both are one build: they carry the same `LC_UUID`. Only header and load commands are read, so either may be the start of
+/// an image, as the loader has it in memory.
+pub fn same_uuid(image: &[u8], file: &[u8]) -> bool {
+    macho::uuid(image).is_some_and(|uuid| macho::uuid(file) == Some(uuid))
 }
 
 const DWARF_SECTIONS: [&str; 7] =

@@ -181,7 +181,7 @@ test("without line tables the report is the Uncaught line only", async () => {
   assert.deepEqual(frames(withoutSource.stderr), []);
 });
 
-test("a program whose file was removed or replaced while it ran still names its frames", { skip: process.platform !== "linux" && "/proc/self/exe" }, async () => {
+test("a program whose file was removed while it ran still names its frames", { skip: process.platform === "win32" && "requires Linux or macOS: Windows keeps the file of a running program" }, async () => {
   const { extra } = await buildAndRunPaired({ release: false, lineTables: true }, [
     'console.log("start");',
     'setTimeout(() => { throw new Error("late"); }, 500);',
