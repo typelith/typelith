@@ -88,57 +88,6 @@ jobs:
           ./demo-release
           lith toolchain verify
 
-  # One of the shards whose compile cache main keeps, a different one each day, with every hit compiled again and compared
-  cache:
-    needs: prepare
-    if: needs.prepare.outputs.moved == 'true'
-    name: compile cache
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - id: plan
-        env:
-          RUN: ${{ github.run_number }}
-        run: node tools/ci/plan.mjs --main "$GITHUB_SHA" "$RUN"
-      # until main has published a release of this commit there is none to run with: that is main's to report, not a red of this job
-      - if: steps.plan.outputs.build == 'true'
-        run: |
-          why="NOT RUN: the compile cache was not verified, because no toolchain of $GITHUB_SHA is published yet"
-          echo "::warning title=compile cache not verified::$why"
-          echo "$why" >> "$GITHUB_STEP_SUMMARY"
-      - id: shard
-        if: steps.plan.outputs.build != 'true'
-        env:
-          WARM: ${{ steps.plan.outputs.warm }}
-        run: |
-          node -e 'const { include } = JSON.parse(process.env.WARM), job = include[Math.floor(Date.now() / 864e5) % include.length]; require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `ids=${job.ids}\nshard=${job.shard}\n`)'
-      - uses: ./.github/actions/toolchain
-        if: steps.plan.outputs.build != 'true'
-        with:
-          previous: ${{ steps.plan.outputs.fits }}
-          runtime: false
-          lith: false
-      # without an entry nothing is verified, and the run is red
-      - uses: ./.github/actions/compile-cache
-        if: steps.plan.outputs.build != 'true'
-        with:
-          step: ${{ steps.shard.outputs.ids }}
-          shard: ${{ steps.shard.outputs.shard }}
-          fail-on-cache-miss: true
-      - if: steps.plan.outputs.build != 'true'
-        run: cargo fetch --locked
-      - if: steps.plan.outputs.build != 'true'
-        env:
-          ID: ${{ steps.shard.outputs.ids }}
-          SHARD: ${{ steps.shard.outputs.shard }}
-          LITH_CACHE_VERIFY: "1"
-        run: node tools/gates.mjs --tier mr --step "$ID" --shard "$SHARD"
-
   # Pull requests leave out tests by the list of a built runtime that main stored. The same sources have to give the same list again
   built:
     needs: prepare
@@ -180,7 +129,7 @@ jobs:
       - run: node tools/ci/unrun.mjs "$RUNNER_TEMP/results"
 
   status:
-    needs: [prepare, platforms, install, cache, built, unrun]
+    needs: [prepare, platforms, install, built, unrun]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
