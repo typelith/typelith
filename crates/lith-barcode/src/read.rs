@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 /// Of the finder patterns in a picture only the largest are looked at. A code has three; noise makes some dozens of small ones.
 const MAX_PATTERNS: usize = 128;
-/// After this time [`look`] begins with no other candidate.
+/// After this time [`look`] begins with no other candidate. A camera sends the next frame soon; a picture that takes longer is dropped.
 const TIME: Duration = Duration::from_millis(100);
 /// 4096 × 4096: more than any picture a caller has a reason to pass; a scanner uses about 1280 × 720.
 const MAX_SIDE: usize = 4096;
@@ -85,26 +85,32 @@ const fn both(scale: Scale) -> [Look; 2] {
 /// A camera's frames get these by turns, a pair each.
 pub const LOOKS: [[Look; 2]; 3] = [both(Scale::HalfLightest), both(Scale::Full), both(Scale::HalfDarkest)];
 
-pub fn look(luma: &Luma, Look { scale, light_code }: Look) -> Option<String> {
+#[cfg(any(target_os = "android", test))]
+pub fn look(luma: &Luma, how: Look) -> Option<String> {
+    look_within(luma, how, TIME)
+}
+
+/// [`look`] with another time to try the candidates in; the tests of what is read set none, so that a busy machine reads the same.
+fn look_within(luma: &Luma, Look { scale, light_code }: Look, time: Duration) -> Option<String> {
     let flip = if light_code { 0xff } else { 0 };
     let (pixels, width, height, smallest) = match scale {
         Scale::Full => (luma.full(flip), luma.width, luma.height, 2),
         half => (luma.half(matches!(half, Scale::HalfLightest), flip), luma.width / 2, luma.height / 2, 1),
     };
-    let text = catch_unwind(AssertUnwindSafe(|| find(pixels, width as u32, height as u32, smallest))).ok()??;
+    let text = catch_unwind(AssertUnwindSafe(|| find(pixels, width as u32, height as u32, smallest, time))).ok()??;
     (!text.is_empty() && text.encode_utf16().count() <= MAX_TEXT).then_some(text)
 }
 
 /// `smallest`: a module's size in pixels. The time to find the patterns grows with the square of their number, and a picture has room for
 /// four times as many of one pixel as of two, which no camera shows sharply enough to be read.
-fn find(pixels: Vec<u8>, width: u32, height: u32, smallest: u32) -> Option<String> {
+fn find(pixels: Vec<u8>, width: u32, height: u32, smallest: u32, time: Duration) -> Option<String> {
     let start = Instant::now();
     let picture = BinaryBitmap::new(HybridBinarizer::new(Luma8LuminanceSource::new(pixels, width, height).ok()?));
     let bits = picture.get_black_matrix();
     let mut patterns = FindFinderPatterns(bits, true, smallest);
     patterns.sort_by_key(|p| Reverse(p.size));
     patterns.truncate(MAX_PATTERNS);
-    GenerateFinderPatternSets(&mut patterns).iter().take_while(|_| start.elapsed() < TIME).find_map(|set| {
+    GenerateFinderPatternSets(&mut patterns).iter().take_while(|_| start.elapsed() < time).find_map(|set| {
         let code = SampleQR(bits, set).ok()?;
         let read = Decode(code.getBits()).ok().filter(|r| r.isValid())?;
         Some(read.text().to_string())
@@ -112,7 +118,11 @@ fn find(pixels: Vec<u8>, width: u32, height: u32, smallest: u32) -> Option<Strin
 }
 
 pub fn read(luma: &Luma) -> Option<String> {
-    LOOKS.as_flattened().iter().find_map(|&l| look(luma, l))
+    read_within(luma, TIME)
+}
+
+fn read_within(luma: &Luma, time: Duration) -> Option<String> {
+    LOOKS.as_flattened().iter().find_map(|&l| look_within(luma, l, time))
 }
 
 #[cfg(test)]

@@ -5,6 +5,11 @@ use super::*;
 const LINK: (&str, &str) = (include_str!("../../tests/fixtures/link.txt"),
     "example-link://pair?host=box-1.example.local:8443&key=Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4&code=493817");
 
+/// Every candidate is tried: what a picture holds does not depend on how busy the machine is.
+fn read_all(luma: &Luma) -> Option<String> {
+    read_within(luma, Duration::MAX)
+}
+
 struct Picture {
     width: usize,
     height: usize,
@@ -16,7 +21,7 @@ impl Picture {
         Self { width, height, data }
     }
     fn read(&self) -> Option<String> {
-        read(&Luma::new(&self.data, self.width, self.height, self.width).unwrap())
+        read_all(&Luma::new(&self.data, self.width, self.height, self.width).unwrap())
     }
     /// The mean over (2r + 1)² pixels, twice.
     fn blurred(&self, r: usize) -> Self {
@@ -180,11 +185,19 @@ fn a_plane_with_padding_and_a_short_last_row() {
     let p = frame(LINK.0, 5., INK, flat);
     let mut plane: Vec<u8> = p.data.chunks(1280).flat_map(|row| row.iter().copied().chain([0xa5; 64])).collect();
     plane.truncate(plane.len() - 64);
-    assert_eq!(read(&Luma::new(&plane, 1280, 720, 1344).unwrap()).as_deref(), Some(LINK.1));
+    assert_eq!(read_all(&Luma::new(&plane, 1280, 720, 1344).unwrap()).as_deref(), Some(LINK.1));
     for (len, width, height, stride) in [(plane.len() - 1, 1280, 720, 1344), (100, 0, 10, 10), (100, 10, 0, 10), (100, 10, 10, 9), (1 << 20, 5000, 1, 5000),
         (100, usize::MAX, usize::MAX, usize::MAX)] {
         assert!(Luma::new(&vec![0; len], width, height, stride).is_none(), "{len} {width} {height} {stride}");
     }
+}
+
+#[test]
+fn no_candidate_is_begun_after_the_time() {
+    let p = frame(LINK.0, 8., INK, flat);
+    let luma = Luma::new(&p.data, p.width, p.height, p.width).unwrap();
+    assert_eq!(read_all(&luma).as_deref(), Some(LINK.1));
+    assert_eq!(read_within(&luma, Duration::ZERO), None);
 }
 
 /// xorshift: the same pictures every time
