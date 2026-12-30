@@ -72,6 +72,8 @@ async function releaseOf(index) {
 const elsewhere = id => id.startsWith("build/") || id.startsWith("check/");
 /** Whether a suite needs what the job `build` of pr.yml makes. LLVM and Lean every job installs for itself. */
 const needsBuild = suite => suite.needs.some(need => ["runtime", "inspect-runtime", "lith"].includes(need));
+// A shared job of a platform with few machines that is recorded to take longer is two jobs: it shall end within 90 minutes there
+const SHARED_SECONDS = 2700;
 // What a hosted runner does not have
 const MISSING = ["emulator", "counters"];
 
@@ -82,7 +84,8 @@ const PLATFORMS = ["linux-x64", "linux-arm64", "macos-arm64"];
  * The test jobs of `steps` on `platform`: one for each suite and each of its shards. With `together`, for a pull request, the steps
  * of an area that are neither Node tests nor `alone` run one after the other in one job; a whole tier is too long for that.
  * With `few`, for a platform with few machines, a suite has half its shards, and what is not split shares one job for its area;
- * areas of fewer than four suites share one. `built` says that a job needs what the build of the toolchain makes. The longest jobs of `times` (seconds of a suite, or of the
+ * areas of fewer than four suites share one, and a long one
+ * is two, by `times`. `built` says that a job needs what the build of the toolchain makes. The longest jobs of `times` (seconds of a suite, or of the
  * shared job of an area) come first, so that the one that waits for a machine is short; one without a record goes before them.
  */
 export function matrixOf(steps, { platform = "linux-x64", together = true, times = {}, few = false } = {}) {
@@ -105,7 +108,20 @@ export function matrixOf(steps, { platform = "linux-x64", together = true, times
     }
   }
   // the two jobs of an area need different names
-  for (const [key, { area, suites }] of areas) jobs.push({ name: areas.has(area) ? key : area, ids: suites.map(s => s.id).join(" "), shard: "" });
+  for (const [key, { area, suites }] of areas) {
+    const name = areas.has(area) ? key : area, parts = [{ suites, seconds: 0 }];
+    if (few && suites.reduce((sum, s) => sum + (times[s.id] ?? 0), 0) > SHARED_SECONDS) {
+      parts.push({ suites: [], seconds: 0 });
+      parts[0].suites = [];
+      // each to the shorter one, the longest first
+      for (const s of suites.toSorted((a, b) => (times[b.id] ?? 0) - (times[a.id] ?? 0))) {
+        const part = parts[0].seconds <= parts[1].seconds ? parts[0] : parts[1];
+        part.suites.push(s);
+        part.seconds += times[s.id] ?? 0;
+      }
+    }
+    parts.forEach((part, i) => jobs.push({ name: parts.length > 1 ? `${name} ${i + 1}/${parts.length}` : name, ids: part.suites.map(s => s.id).join(" "), shard: "" }));
+  }
   const seconds = job => job.ids.includes(" ") || !(job.ids in times) ? times[job.name] ?? Infinity : times[job.ids] / suiteById(job.ids).shards;
   const has = (job, test) => job.ids.split(" ").some(id => test(suiteById(id)));
   return { jobs: jobs.sort((a, b) => Math.sign(seconds(b) - seconds(a)) || 0).map(job => ({ ...job, lean: has(job, s => s.needs.includes("lean")), built: has(job, needsBuild) })), notRun };
@@ -125,9 +141,10 @@ const unrun = notRun => notRun.length ? ["", "**Not run:**", ...notRun.map(line 
 
 /** The jobs of `--tier daily` on every platform. */
 function daily() {
+  const times = JSON.parse(readFileSync(join(ROOT, "tools/gates/test-times.json"), "utf8"));
   const steps = explain("--tier", "daily"), matrices = {}, counts = [], notRun = [];
   for (const platform of PLATFORMS) {
-    const matrix = matrixOf(steps, { platform, together: false, few: platform === "macos-arm64" });
+    const matrix = matrixOf(steps, { platform, together: false, times, few: platform === "macos-arm64" });
     // a matrix of GitHub has at most 256 jobs
     if (matrix.jobs.length > 256) throw Error(`${matrix.jobs.length} jobs of ${platform} are more than one matrix holds`);
     matrices[platform] = { include: matrix.jobs };
