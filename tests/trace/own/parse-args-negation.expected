@@ -1,0 +1,21 @@
+--no-x true true
+--no-x false {"x":false} 
+--no-x true {"x":false} 
+--no-x false {"x":false} 
+--no-x true true
+--no-x false {"x":false} 
+--no-x true {"x":false} 
+--no-x false {"x":false} 
+--no-x true {"x":false} 
+--no-x false {"x":false} 
+--no-x=1 true true
+--no-x=1 false {"no-x":"1"} 
+--no-x v true {"no-x":"v"} 
+--no-x v false {"no-x":"v"} 
+-n true {"x":false} 
+-n false {"x":false} 
+--no-x --x --no-x true {"x":[false,true,false]} 
+--no-x --x --no-x false {"x":[false,true,false]} 
+--no-x --no-y true {"x":false,"y":false,"z":true} 
+--no-x --no-y false {"x":false,"y":false,"z":true} 
+{"no-x":true}

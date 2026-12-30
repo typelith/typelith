@@ -1493,6 +1493,7 @@
 {"name":"own/date-no-negative-zero","src":"7bddab751b6c4688","exit":0}
 {"name":"own/decompression-trailing","src":"259b3d7c4d912aae","exit":0}
 {"name":"own/intl-era-width","src":"8ed7bf1f2a71327b","exit":0}
+{"name":"own/parse-args-negation","src":"b8ec291dc1720daa","exit":0}
 {"name":"own/subtle-jwk-member-order","src":"5d993b2a20158c54","exit":0}
 {"name":"own/temporal-month-day-reference","src":"328ad262ccebd162","exit":0}
 {"name":"own/temporal-total-rounding","src":"d7120eef8e14a674","exit":0}

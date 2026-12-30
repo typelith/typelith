@@ -78,34 +78,36 @@ export function parseArgs(config: ParseArgsConfig = {}): ParsedArgs {
       const raw = long ? arg.slice(2, eq < 0 ? arg.length : eq) : arg.charAt(j);
       const name = long ? raw : short[raw] ?? raw;
       const rawName = (long ? "--" : "-") + raw;
-      const negative = long && config.allowNegative === true && name.startsWith("no-") &&
-        !__objHas(options, name) && options[name.slice(3)]?.type === "boolean";
-      const key = negative ? name.slice(3) : name;
-      const opt = __objHas(options, key) ? options[key] : undefined;
-      if (!opt && strict) throw new TypeError("Unknown option '" + rawName + "'");
+      const own = __objHas(options, name) ? options[name] : undefined;
+      const negatable = config.allowNegative === true && name.startsWith("no-");
+      const base = negatable && __objHas(options, name.slice(3)) ? options[name.slice(3)] : undefined;
+      if (strict && !own && base?.type !== "boolean") throw new TypeError("Unknown option '" + rawName + "'");
       let value: string | undefined;
       let inlineValue: boolean | undefined;
       if (eq >= 0) {
-        if (strict && opt?.type === "boolean") throw new TypeError(rawName + " does not take an argument");
+        if (strict && (own ?? base)?.type === "boolean") throw new TypeError(rawName + " does not take an argument");
         value = arg.slice(eq + 1);
         inlineValue = true;
-      } else if (opt?.type === "string") {
+      } else if (own?.type === "string") {
         inlineValue = !long && j + 1 < arg.length;
         value = inlineValue ? arg.slice(j + 1) : args[++i];
         if (strict && (value === undefined || (!inlineValue && value.startsWith("-") && value !== "-"))) {
           throw new TypeError("Expected argument for " + rawName);
         }
       }
+      // Without a value "no-x" always means x: false, also where the options declare neither or "no-x" itself.
+      const negative = negatable && value === undefined;
+      const key = negative ? name.slice(3) : name;
       tokens.push({ kind: "option", name: key, rawName, index, value, inlineValue });
       const result = value ?? !negative;
-      if (key !== "__proto__") {
-        if (opt?.multiple) {
+      if (name !== "__proto__") {
+        if ((negative ? base : own)?.multiple) {
           const list = values[key] as (string | boolean)[] | undefined;
           if (list === undefined) values[key] = [result];
           else list.push(result);
         } else values[key] = result;
       }
-      if (long || opt?.type === "string") break;
+      if (long || own?.type === "string") break;
     }
   }
   for (const name of names) {
