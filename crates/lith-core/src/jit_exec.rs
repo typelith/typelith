@@ -3,22 +3,9 @@
 //! before anything is sent. A committed batch is filled while writable, then sealed with
 //! its final protections. Committed pages stay mapped for the rest of the process:
 //! published slots may address any generation.
+use crate::hot_hook::{self, DWARF_SECTIONS};
 use core::ffi::c_void;
 use std::{io, ptr::NonNull};
-
-/// The DWARF sections of one object of a patch, in the order `.debug_line`, `_info`, `_abbrev`, `_str`, `_line_str`,
-/// `_str_offsets`, `_addr`: the order of their descriptors (`SEG_DWARF + i`).
-pub type PatchDwarf = [&'static [u8]; DWARF_SECTIONS];
-pub const DWARF_SECTIONS: usize = 7;
-
-/// Of every batch that `CodeArena::receive` committed. Their pages stay mapped like the code they describe, and no two
-/// batches share an address, so a return address is in the tables of one object at most.
-static PATCH_DWARF: std::sync::Mutex<Vec<PatchDwarf>> = std::sync::Mutex::new(Vec::new());
-
-/// What stack traces of patched code are made from.
-pub fn patch_dwarf() -> Vec<PatchDwarf> {
-    PATCH_DWARF.lock().map(|tables| tables.clone()).unwrap_or_default()
-}
 
 /// The section of `SEG_DWARF + i`, else None.
 fn dwarf_section(protection: u8) -> Option<usize> {
@@ -272,7 +259,7 @@ impl CodeArena {
             // arena is never unmapped.
             tables[i] = unsafe { std::slice::from_raw_parts(s.address as *const u8, s.size) };
             if i + 1 == DWARF_SECTIONS {
-                if let Ok(mut all) = PATCH_DWARF.lock() { all.push(tables); }
+                hot_hook::add_patch_dwarf(tables);
             }
         }
         Ok(batch)

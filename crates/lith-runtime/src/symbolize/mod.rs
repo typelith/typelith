@@ -66,10 +66,7 @@ pub fn symbolize(pcs: &[usize]) -> Vec<Frame> {
         let _ = &bytes;
         None
     };
-    #[cfg(not(any(unix, windows)))]
-    let patches: Vec<Tables> = Vec::new();
-    #[cfg(any(unix, windows))]
-    let patches: Vec<Tables> = lith_core::jit_exec::patch_dwarf().into_iter()
+    let patches: Vec<Tables> = lith_core::hot_hook::patch_dwarf().into_iter()
         .filter_map(|[line, info, abbrev, str_, line_str, str_offsets, addr]| {
             // The addresses in them are where the patch was linked to.
             Tables::of_sections(&dwarf::Sections { line, info, abbrev, str_, line_str, str_offsets, addr }, None, false, 0)
