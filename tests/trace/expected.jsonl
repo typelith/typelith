@@ -978,6 +978,7 @@
 {"name":"own/typedarray-tostring-override-reject-probe","src":"8c7f401f931df52a","exit":0}
 {"name":"own/typedarray-with","src":"585fc192b12a4b81","exit":0}
 {"name":"own/typedarray-with-this-probe","src":"8833b1eee6dd56fc","exit":0}
+{"name":"own/typeof-narrowed-operand","src":"24619a76240317b2","exit":0}
 {"name":"own/types-alias-func","src":"81ead1f3306102bc","exit":0}
 {"name":"own/uint8-base64","src":"17b841051d80b756","exit":0}
 {"name":"own/uint8-base64-early-stop","src":"64c2eaaf7192f254","exit":0,"deviation":true}
