@@ -3,16 +3,20 @@
 //! (`inspect`), which nothing outside it names.
 //!
 //! A slot is filled when its structure is made, never in a frame: `SessionUi` and `Comp` have the probe of their session, a
-//! `LapisCompositor` that of its document.
+//! `LapisCompositor` that of its document, which is there only with the managed exports (feature `rt`).
 use crate::compositor::Comp;
+#[cfg(feature = "rt")]
 use crate::ui::{semantics::Semantics, tree::Ui};
-use std::{any::Any, ptr::NonNull, sync::{Arc, OnceLock}};
+#[cfg(feature = "rt")]
+use std::ptr::NonNull;
+use std::{any::Any, sync::{Arc, OnceLock}};
 
 /// The one table of a debugger.
 pub struct Probes {
     /// Once for each session. T0 and the threads of the platform use it.
     pub session: fn() -> Arc<dyn SessionProbe>,
     /// Once for each `LapisCompositor`, on T1.
+    #[cfg(feature = "rt")]
     pub document: fn() -> Box<dyn DocumentProbe>,
 }
 static PROBES: OnceLock<&'static Probes> = OnceLock::new();
@@ -27,6 +31,7 @@ fn table() -> Option<&'static Probes> {
     PROBES.get_or_init(|| &crate::inspect::PROBES);
     PROBES.get().copied()
 }
+#[cfg(feature = "rt")]
 pub(crate) fn document() -> Option<Box<dyn DocumentProbe>> {
     table().map(|p| (p.document)())
 }
@@ -56,6 +61,7 @@ pub trait SessionProbe: Any + Send + Sync {
 }
 
 /// What happens to the document of a `LapisCompositor`. All on T1.
+#[cfg(feature = "rt")]
 pub trait DocumentProbe: Any {
     /// The program made this node, in the statement that runs.
     fn created(&mut self, host: &Arc<lapis_host::session::WindowHostEndpoint>, node: i64);
@@ -72,6 +78,7 @@ pub trait DocumentProbe: Any {
 }
 
 /// The document as a debugger reads it between two statements of the program.
+#[cfg(feature = "rt")]
 pub struct Scene<'a> {
     pub ui: &'a Ui,
     pub root: i64,
@@ -79,6 +86,7 @@ pub struct Scene<'a> {
     pub session: Option<&'a crate::bindings::compositor::Session>,
     pub probe: Option<&'a dyn DocumentProbe>,
 }
+#[cfg(feature = "rt")]
 pub trait Source {
     fn scene(&self) -> Scene<'_>;
 }
