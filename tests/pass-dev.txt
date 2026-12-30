@@ -64,6 +64,7 @@ own/array-join-cycle
 own/array-keep-storage
 own/array-keep-storage-split
 own/array-keep-storage-wide
+own/array-length-alias
 own/array-length-grow
 own/array-literal-narrowed-read
 own/array-map-storage
