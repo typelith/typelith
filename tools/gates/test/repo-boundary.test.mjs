@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { crossRootEscapes } from "../repo-boundary.mjs";
-import { bannedCrates, checkCore, CORE, PARTS } from "../boundaries.mjs";
+import { bannedCrates, checkCore } from "../boundaries.mjs";
+import { CORE, PARTS } from "../parts.mjs";
 import { toolTestFiles } from "../test-files.mjs";
 
 function repo(files, links = {}) {

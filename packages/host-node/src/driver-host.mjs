@@ -10,7 +10,7 @@ import { join } from "node:path";
 
 import { loadRegexValidator } from "../../llvm/src/host/ffi-node.mjs";
 import { readIfExists } from "../../compiler/src/driver/project/host-support.ts";
-import { OUTPUT_GRACE_MS } from "../../compiler/src/driver/watch/stop-program.ts";
+import { OUTPUT_GRACE_MS } from "../../compiler/src/driver/started-program.ts";
 import { tempPathFor, writeFileAtomicSync } from "./atomic-file.mjs";
 import { fileSha256 } from "./file-hash.mjs";
 import { INTL_DATA } from "../../compiler/src/driver/project/intl-data.ts";

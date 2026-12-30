@@ -1,4 +1,5 @@
-import { stopProgram, type Stoppable } from "../../compiler/src/driver/watch/stop-program.ts";
+import type { Stoppable } from "../../compiler/src/driver/started-program.ts";
+import { stopProgram } from "../../compiler/src/driver/watch/stop-program.ts";
 
 /** A signal ends the driver within two seconds: what a program or a tool of the build gets of them before SIGKILL. */
 const INTERRUPT_GRACE_MS = 1500;

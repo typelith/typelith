@@ -2,7 +2,7 @@
 // found, or one that must not be there.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
@@ -140,9 +140,18 @@ describe("what a changed file reaches", () => {
     doesNot(src + "bindgen/jvm/jvm-lower.ts", "compiler/corpus-dev", "rust/default");
   });
 
-  it("a source of a command that a build imports too belongs to every program", () => {
-    does(src + "bindgen/jvm/jvm-class.ts", "compiler/corpus-dev", test("bindgen-dbus-packages")); // the packaging for Android reads class files with it
-    doesNot(src + "bindgen/dbus/dbus-lower.ts", "compiler/corpus-dev");
+  it("a source of a command runs what starts the command, with what it imports of another; what the host of every lith loads, everything", () => {
+    does(src + "bindgen/jvm/jvm-class.ts", test("driver-apk"), test("bindgen-dbus-packages")); // the packaging for Android reads archives with it
+    for (const file of ["bindgen/jvm/jvm-class.ts", "bindgen/dbus/dbus-lower.ts", "driver/packaging/apk.ts", "driver/watch/loop.ts", "driver/hot-reload/hot-channel.ts", "host/commands/suite.ts"]) {
+      assert.ok(existsSync(join(inputsOf().root, src + file)), file);
+      doesNot(src + file, "compiler/corpus-dev");
+    }
+    does(src + "driver/watch/loop.ts", test("driver-watch-stop"), "compiler/inspector");
+    does(src + "host/commands/suite.ts", "packages/std/test/unfinished-tests.test.mjs", test("driver-lith-config")); // `reject(project, "b", "test", entry)`
+    does(src + "host/commands/suite.ts", "packages/host-node/test/commands-cli.test.mjs"); // `runCommand(host, "test", …)`
+    does(src + "host/commands/npm.ts", "packages/host-node/test/commands-cli.test.mjs"); // `lith init` asks npm
+    does(src + "driver/inspector/endpoint.ts", "compiler/corpus-dev"); // host-native/src/inspector-worker.ts
+    does(src + "driver/build.ts", "compiler/corpus-dev", test("driver-apk"));
   });
 
   it("what is published runs the packing, and its programs", () => {

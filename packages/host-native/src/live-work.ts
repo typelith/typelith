@@ -1,7 +1,7 @@
 import { forgetChild, forgetDir, hold, release, stopping, tell, told, trackChild, trackDir } from "lith:native:compiler";
 import { rmSync } from "lith:fs";
 import type { ProcessIdentity } from "lith:process";
-import type { Stoppable } from "../../compiler/src/driver/watch/stop-program.ts";
+import type { Stoppable } from "../../compiler/src/driver/started-program.ts";
 
 /** A child as the thread of the signals has to know it; without an identity it had ended before anybody could ask. */
 export interface NativeChild extends Stoppable {

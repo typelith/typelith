@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { constants } from 'node:os';
-import { fromTerminal, OUTPUT_GRACE_MS } from '../../compiler/src/driver/watch/stop-program.ts';
+import { fromTerminal, OUTPUT_GRACE_MS } from '../../compiler/src/driver/started-program.ts';
 
 export function startHotProgram(path, args, env = process.env, write) {
   const child = spawn(path, args, { env, stdio: write ? ["inherit", "pipe", "inherit"] : "inherit" });

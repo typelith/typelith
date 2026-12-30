@@ -15,6 +15,7 @@ import { dirname, join, posix } from "node:path";
 import { writeFileAtomicSync } from "../../packages/host-node/src/atomic-file.mjs";
 import { componentFiles } from "../build/component-inputs.mjs";
 import { factsOf } from "./facts.mjs";
+import { COMMANDS } from "./parts.mjs";
 import { tracked } from "./tracked.mjs";
 
 /** Whoever imports or starts one of these gets what it builds, and not all that its code names. */
@@ -26,20 +27,15 @@ const BUILDS = new Map([["tools/lib/native-lith.mjs", ["lith"]], ["tools/lith-na
 // It loads the body of the one suite that it runs, which that suite's row leads to
 const GATES = "tools/gates.mjs";
 // Cargo.toml and the lock file are lists of what others are. The last three are static checks, which run for every change, and lend their functions
-const NAMES = new Set(["Cargo.toml", "pnpm-lock.yaml", "tools/gates/catalogue.mjs", "tools/gates/scope.mjs", "tools/gates/inputs.mjs", "tools/ci/verdict.mjs", "tools/test/gates-scope.test.mjs", "tools/test/gates-base.test.mjs",
+const NAMES = new Set(["Cargo.toml", "pnpm-lock.yaml", "tools/gates/catalogue.mjs", "tools/gates/scope.mjs", "tools/gates/inputs.mjs", "tools/gates/parts.mjs", "tools/ci/verdict.mjs", "tools/test/gates-scope.test.mjs", "tools/test/gates-base.test.mjs",
   "tools/gates/test-files.mjs", "tools/gates/surface.mjs", "tools/gates/unsafe-boundary.mjs", "tools/gates/stray-tests.mjs"]);
 
-/**
- * The commands of lith that no build of a program goes through, and their sources. The command line imports them all, so no graph
- * can tell them apart. A script or test that has such a command among its strings reads them.
- */
-const COMMANDS = {
-  bindgen: ["packages/compiler/src/bindgen/"],
-  init: ["packages/compiler/src/driver/commands/project.ts", "packages/compiler/src/driver/commands/templates.json"],
-  npm: ["packages/compiler/src/host/commands/npm.ts"],
-};
-/** These call the commands. Whatever else imports a source of one makes that source, and what it imports, a part of every build. */
-const CALLERS = new Set(["packages/compiler/src/driver/cli.ts", "packages/compiler/src/driver/commands/run.ts"]);
+const SOURCES = "packages/compiler/src", TYPED_MACRO = "packages/host-node/src/typed-macro.mjs"; // it gives a macro the modules that lith gives one
+/** Commands that are a word of their own; the others are common words, and count only where a program is told to do something. */
+const DISTINCT = new Set(["bindgen", "init", "npm"]);
+/** These pass a command on. Whatever else of lith imports a source of one makes that source, and what it imports, a part of every build. */
+const CALLERS = new Set([...["cli.ts", "commands/run.ts"].map(name => `${SOURCES}/driver/${name}`), ...["cli-host.ts", "commands.ts", "inspector.ts"].map(name => "packages/host-native/src/" + name),
+  ...["cli-host.mjs", "inspector.mjs", "commands/index.mjs", "commands/suite.mjs", "commands/toolchain.mjs", "commands/cache.mjs", "commands/control.mjs"].map(name => "packages/host-node/src/" + name)]);
 /**
  * Paths of which the text says only the start, so high up that everything below it says nothing: what each stands for, by the module
  * that has it. One that is not here, and that no name in the same module completes, is an error of the check `inputs`.
@@ -130,7 +126,7 @@ export class Inputs {
 
   facts(file) {
     if (this.#facts.has(file)) return this.#facts.get(file);
-    let facts = { imports: [], paths: [], tokens: [], words: [], exports: {} };
+    let facts = { imports: [], paths: [], tokens: [], words: [], commands: [], told: [], exports: {} };
     if (this.files.has(file) && lstatSync(join(this.root, file), { throwIfNoEntry: false })?.isFile()) {
       const bytes = readFileSync(join(this.root, file)), key = this.#hash(file + "\0" + this.#hash(bytes));
       if (!this.#cache.facts[key]) {
@@ -249,7 +245,7 @@ export class Inputs {
     const target = this.#target(kind === "file" ? node : name);
     if (target !== undefined) return [kind === "file" ? target : name, ...kind === "file" ? [] : [`${kind}:${target}`]];
     switch (kind) {
-      case "file": return node === "runtime" ? this.#runtime() : node === "lith" ? this.#lith() : [];
+      case "file": return node === "runtime" ? this.#runtime() : node === "lith" ? this.#lith() : node === "core" ? this.#core() : [];
       case "run": return [name, ...this.#fileEdges(name, false)];
       case "loads": return [name, ...this.#fileEdges(name, false, true)];
       case "config": return [name, ...this.#configEdges(name)];
@@ -257,7 +253,12 @@ export class Inputs {
       case "program": return [name, ...this.#fileEdges(name, true)];
       case "below": return this.below(name).filter(file => within(node, file));
       case "project": return this.below(name).filter(file => within(node, file)).map(file => SOURCE.test(file) ? "program:" + file : file === name + "tsconfig.json" || file.endsWith(".sh") ? "run:" + file : file);
-      case "lith": return [...COMMANDS[name].flatMap(path => path.endsWith("/") ? this.below(path) : [path])];
+      case "lith": {
+        if (name === "sources") return this.component.lith;
+        const files = new Set(COMMANDS[name].flatMap(path => path.endsWith("/") ? this.below(path) : [path]));
+        for (const file of files) if (SOURCE.test(file)) for (const to of this.#commandImports(file)) files.add(to);
+        return [...files];
+      }
       case "module": return [...this.modules.get(name) ?? []].map(crate => "crate:" + crate);
       case "crate": return this.#crate(name);
       default: return [];
@@ -265,18 +266,21 @@ export class Inputs {
   }
 
   #inCommand = file => Object.values(COMMANDS).flat().some(path => path.endsWith("/") ? file.startsWith(path) : file === path);
+  /** The sources of commands that a source of lith loads. */
+  #commandImports = from => this.facts(from).imports.filter(([specifier, onlyTypes]) => !onlyTypes && specifier.startsWith(".")).map(([specifier]) => this.#module(posix.dirname(from), specifier)).filter(this.#inCommand);
   #shared;
   /** Whether a file belongs to a command that no build goes through. */
   commandSources(file) {
     if (!this.#inCommand(file)) return false;
     if (!this.#shared) {
-      const imports = from => this.facts(from).imports.filter(([specifier, onlyTypes]) => !onlyTypes && specifier.startsWith(".")).map(([specifier]) => this.#module(posix.dirname(from), specifier)).filter(this.#inCommand);
-      this.#shared = new Set(this.component.lith.filter(from => SOURCE.test(from) && !this.#inCommand(from) && !CALLERS.has(from)).flatMap(imports));
-      for (const from of this.#shared) for (const to of imports(from)) this.#shared.add(to);
+      this.#shared = new Set(this.component.lith.filter(from => SOURCE.test(from) && !this.#inCommand(from) && !CALLERS.has(from)).flatMap(this.#commandImports));
+      for (const from of this.#shared) for (const to of this.#commandImports(from)) this.#shared.add(to);
     }
     return !this.#shared.has(file);
   }
 
+  /** The compiler sources that every build can read. */
+  #core() { return this.component.lith.filter(file => file.startsWith("packages/compiler/") && !this.commandSources(file)); }
   /** A program that lith builds is the compiler, the standard library and the runtime. */
   #lith() {
     const configs = this.below("packages/std/").filter(isConfig).map(file => "config:" + file);
@@ -316,7 +320,8 @@ export class Inputs {
     if (isConfig(file)) return [...this.#configEdges(file), ...this.#projectEdges(posix.dirname(file)), ...this.facts(file).tokens.flatMap(token => this.#token(posix.dirname(file), token))];
     if (BUILDS.has(file)) return ["code:" + file, ...BUILDS.get(file)];
     const { imports, paths, tokens, words } = this.facts(file), here = posix.dirname(file), own = this.#manifestOf(here), edges = own ? ["manifest:" + own] : [];
-    for (const [specifier, onlyTypes] of imports) if (asProgram || !onlyTypes) edges.push(...this.#import(file, specifier, asProgram));
+    for (const [specifier, onlyTypes] of imports) if (asProgram || !onlyTypes) edges.push(...this.#import(file, specifier, asProgram).filter(to => !CALLERS.has(file) || !this.commandSources(to.slice(to.indexOf(":") + 1))));
+    if (CALLERS.has(file)) return [...edges, ...paths.some(({ path }) => path === SOURCES) ? ["core"] : []];
     // JSX imports its runtime without saying so
     if (asProgram && file.endsWith(".tsx")) edges.push(...this.#import(file, JSX, true));
     // what a build reads of a package that a program has a file of
@@ -330,6 +335,7 @@ export class Inputs {
     const openStarts = [], beside = [], cargo = tokens.includes("cargo");
     for (const fact of paths) for (const { path, open } of this.#located(file, fact)) {
       if (path.startsWith("..") || path.startsWith("/")) continue;
+      if (file === TYPED_MACRO && path.replace(/\/$/, "") === SOURCES) { edges.push("core"); continue; }
       if (!open && this.files.has(path)) {
         if (!fact.guess || path.includes("/")) edges.push(...this.#named(path));
         // the manifest of a program that a test has stands for the program
@@ -353,6 +359,8 @@ export class Inputs {
     // the sources of a package name others in what they write, for a program that is not theirs
     const speaks = !/^packages\/[^/]+\/src\//.test(file);
     if (speaks) for (const token of tokens) edges.push(...this.#token(here, token, { openStarts, beside, cargo, starts: /\.(?:mjs|sh)$/.test(file) }));
+    if (speaks && /\.(?:mjs|sh)$/.test(file)) for (const command of this.facts(file).commands) if (Object.hasOwn(COMMANDS, command)) edges.push("lith:" + command);
+    for (const [specifier, command] of this.facts(file).told) if (Object.hasOwn(COMMANDS, command) && CALLERS.has(this.#module(here, specifier))) edges.push("lith:" + command);
     if (speaks) for (const word of words) edges.push(...this.#token(here, word).filter(node => !node.startsWith("run:")));
     if (MEANS.has(file)) return [...edges, ...MEANS.get(file) ? this.#sorted.filter(name => typeof MEANS.get(file) === "function" ? MEANS.get(file)(name, this) : MEANS.get(file).test(name)).map(name => COPIES.has(file) ? name : mode(name)) : []];
     // names in the same module may say what an open path is completed with
@@ -424,7 +432,7 @@ export class Inputs {
   #token(here, token, { openStarts = [], beside = [], cargo = false, starts = false } = {}) {
     if (token.startsWith("lith:native:")) return ["module:" + token.slice(12)];
     if (cargo && this.crates.has(token)) return ["crate:" + token];
-    if (Object.hasOwn(COMMANDS, token)) return starts ? ["lith:" + token] : [];
+    if (DISTINCT.has(token)) return starts ? ["lith:" + token] : [];
     if (token.startsWith("@")) {
       const name = token.split("/").slice(0, 2).join("/"), found = this.packages.get(name);
       return found ? this.#targets(found, "exports", "." + token.slice(name.length), file => (SOURCE.test(file) ? "program:" : "run:") + file) : [];
