@@ -86,7 +86,11 @@ test('JITLink captures and emits relocated .eh_frame range for objects with unwi
     const owner = segments.find(s => (s.protection === 1 || s.protection === 3) && eh.address >= s.address && eh.address + eh.size <= s.address + s.size);
     assert.ok(owner, 'SEG_EH_FRAME range must lie inside a committed non-executable data segment');
     assert.equal(owner.protection, 1);
-    assert.ok(Buffer.from(owner.content).includes('eh-rodata-check'), 'frame and constant share the read-only segment');
+    // The constants and the frame share the read-only segment. Of a Mach-O object JITLink makes every section that is not code
+    // writable, its constants too: there they lie in the writable segment, and the frame stays read-only.
+    const constant = segments.find(s => Buffer.from(s.content).includes('eh-rodata-check'));
+    if (process.platform === 'darwin') assert.equal(constant?.protection, 3, 'the constant of a Mach-O object is in the writable segment');
+    else assert.equal(constant, owner, 'frame and constant share the read-only segment');
     // Walk DWARF CIE/FDE records inside the relocated data segment and verify CIE, FDE, and 4-byte null terminator.
     const rel = Number(eh.address - owner.address);
     const size = Number(eh.size);
