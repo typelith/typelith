@@ -95,10 +95,10 @@ describe("path-based gate tiering", () => {
     assert.equal(nodeFileInScope("tools/test/gates-shard.test.mjs", "all", corpus), false);
   });
 
-  it("no module imports a test file, so a change of one reaches no other test", () => {
-    const tracked = execFileSync("git", ["-C", REPO_ROOT, "ls-files", "-z", "*.ts", "*.mjs"], { encoding: "utf8", maxBuffer: 1 << 26 }).split("\0").filter(Boolean);
-    const importing = tracked.filter(file => /(?:\bfrom\s+|^\s*import\s+|\bimport\s*\(\s*)["']\.[^"']*\.test\.mjs["']/m.test(readFileSync(join(REPO_ROOT, file), "utf8")));
-    assert.deepEqual(importing, []);
+  it("a changed test file also reaches the test that imports it", () => {
+    const impact = analyzeImpact(["packages/lapis/test/ui/text-input-filters.test.mjs"]);
+    assert.equal(nodeFileInScope("packages/lapis/test/signals/lpf-source.test.mjs", "all", impact), true);
+    assert.equal(nodeFileInScope("packages/lapis/test/ui/text-input-filters.test.mjs", "all", impact), true);
   });
 
   it("empty set of changes: no tiering, run everything", () => {
