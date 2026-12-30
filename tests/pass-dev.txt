@@ -662,6 +662,7 @@ own/json-stringify-escape-keys
 own/json-stringify-indent
 own/json-stringify-objects
 own/json-stringify-primitives
+own/json-stringify-value
 own/json-tojson-replacer-reviver
 own/json-typed-stringify
 own/json-untyped-shape-read
