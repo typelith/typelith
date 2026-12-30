@@ -77,13 +77,13 @@ The archives also carry rows in a manifest section of their objects: the runtime
 
 ## Using your own archive
 
-```json
-{ "lith": { "lib": "path/to/liblith.a" } }
-```
+`"lith": { "lib": … }`, or `--lib <path>` on the command line, which takes precedence, names archives that a program is linked with. The paths are relative to the `package.json` that declares them. What an archive is, its manifest says:
 
-or `--lib <path>` on the command line, which takes precedence. A custom archive replaces the shards as a whole; a project that uses several Rust packages builds one static library that re-exports them. It is how a project links its own Rust capabilities: build a static library with Cargo and pass it in. The path is relative to the `package.json` that declares it. An archive built against a different toolchain version is rejected.
+- **A native module** holds the crate `lith` without the runtime. It becomes one more shard, selected by the modules it declares; see [native modules](ffi-and-bindgen.md#in-your-own-project). Its `library` row has the target and the hash of the ABI it was built for, which have to be those of the toolchain. Only the entries named in its rows keep their symbols; the driver renames all others in the objects it links, so that no two archives can meet in one.
+- **An archive with a runtime in it** has a `runtime` row, replaces the shards as a whole and allows no other archive beside it. The compiler itself is linked with one, and so are Android programs.
 
-`lith dev --inspect` needs the archive built with the inspector compiled in, saved beside it as `<name>.inspect.a`: the same Cargo build with `--config 'target.<triple>.rustflags=["--cfg", "lith_inspect"]'` added. The cfg is for the whole build; it is not a Cargo feature. An archive built without it is refused for inspection with `incompatible inspect archive`, and one built with it is refused by every other command.
+For an archive with a runtime,
+`lith dev --inspect` needs one built with the inspector compiled in, saved beside it as `<name>.inspect.a`: the same Cargo build with `--config 'target.<triple>.rustflags=["--cfg", "lith_inspect"]'` added. The cfg is for the whole build; it is not a Cargo feature. An archive built without it is refused for inspection with `incompatible inspect archive`, and one built with it is refused by every other command.
 
 ## Allocator and linking
 
@@ -132,7 +132,7 @@ lith toolchain verify                                # compare the files with th
 
 Versions live under `~/.lith` (or `LITH_DATA_DIR`), in `toolchains/<version>`. `lith toolchain use` puts a link to the version's `lith` into `bin/` there (a copy where links cannot be made); put that directory on `PATH`.
 
-A project that pins a version is built by it: `lith` starts `toolchains/<version>/bin/lith` with the same arguments when the pin is another version than its own, and says how to install one that is missing. `lith toolchain` then runs in the `lith` that was called, so that it can install it. `--lib` leaves the pin aside, and so does `LITH_HOME` set by hand.
+A project that pins a version is built by it: `lith` starts `toolchains/<version>/bin/lith` with the same arguments when the pin is another version than its own, and says how to install one that is missing. `lith toolchain` then runs in the `lith` that was called, so that it can install it. `LITH_HOME` set by hand leaves the pin aside.
 
 An installation has the runtime shards that every program links. A build fetches another one when it first links it, and the first inspected build fetches the inspected runtime. `prepare --all` and `use --all` get them all, for a machine that will have no network; an offline bundle brings them too. The files of LLVM are not in a bundle: download those that `release.json` names for the platform, and give their directory with `--llvm`. `--llvm-dev` adds the LLVM tools and headers that only a build of `lith` itself needs.
 
@@ -167,7 +167,7 @@ The `"lith"` object. An unknown key in the project's own object is an error.
 
 | Key | Meaning |
 | --- | --- |
-| `lib` | A custom `liblith.a`; `${triple}` is replaced by the target (see above) |
+| `lib` | An archive or a list of them: native modules, or one with a runtime; `${triple}` is replaced by the target (see above) |
 | `locales` | Languages of the `Intl` data, default `["en"]` |
 | `editorTypes` | `true`: `lith` keeps `.lith/types.d.ts`, which leads the editor to the declarations of the library in the toolchain in use; `tsconfig.json` includes it |
 | `toolchain` | The toolchain version the project is pinned to |

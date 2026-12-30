@@ -44,7 +44,8 @@ Each text is preceded by one line `==== <name> <version>` per component it cover
 | npm packages | `LICENSE*`, `NOTICE*`, `COPYING*` of a non-private package in `node_modules` whose module is in the program |
 | Code built outside Cargo | A crate's build script writes `LICENSES-<name>.txt` in `OUT_DIR`; listed when the program links that crate |
 | Android runtime | An archive without shards, with `liblith.symbols.bin` and `licenses.json` beside it (`tools/platform-env/android-prefix.sh`) |
-| Your own `--lib` archive | With `licenses.json` and `liblith.symbols.bin` beside it, listed by link. Without them the whole runtime is listed, plus any `LICENSES-*.txt` beside the archive |
+| A native module of your own | The `LICENSES-*.txt` beside its archive, when the program links it. Without one the build warns |
+| An archive with a runtime | With `licenses.json` and `liblith.symbols.bin` beside it, listed by link. Without them the whole runtime is listed, plus any `LICENSES-*.txt` beside the archive |
 | Linux audio and video | `liblapis_av.so` is copied beside the program only when needed, with its notices. See [media](../platforms/media.md) |
 
 The crate attribution errs on the side of listing more: it uses the symbols and source paths found in each object, and code that was fully inlined is charged to the crate that depends on it. Procedural macros, build dependencies and test dependencies are not listed.
