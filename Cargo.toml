@@ -37,7 +37,7 @@ repository = "https://github.com/typelith/typelith"
 improper_ctypes = "deny"
 # lith::sab loom models (crates/lith-core/src/kernel/sab/loom_tests.rs): RUSTFLAGS="--cfg lith_loom"
 # The inspector build of the runtime: LITH_INSPECT=1, see crates/inspect-cfg.rs.
-unexpected_cfgs = { level = "deny", check-cfg = ["cfg(lith_loom)", "cfg(lith_inspect)"] }
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(lith_loom)"] }
 unused_must_use = "deny"
 
 [workspace.lints.clippy]
