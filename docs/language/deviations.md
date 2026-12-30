@@ -195,6 +195,12 @@ There is no `Proxy`, and `Reflect` has no `defineProperty`, `getPrototypeOf`, `s
 
 Programs: `tests/trace/own/dev-reflect-annot.ts`, `tests/trace/own/dev-reflect-as.ts`, `tests/trace/own/dev-reflect.ts`, `tests/trace/own/deviation-class-new-key.ts`, `tests/trace/own/jsongap-computed.ts`, `tests/trace/own/okread-denied.ts`, `tests/trace/own/reflect-get-unannotated.ts`, `tests/trace/own/reflect-pair-unannotated.ts`, `tests/trace/own/reflect-trampoline.ts`, `tests/trace/own/unit-migrations/native-only/reflection-abi.ts`.
 
+### #69 The text of a function
+
+`String(f)` and a function in a template or a concatenation give `function () { [native code] }`. The executable does not hold the source of the program.
+
+Programs: `tests/trace/own/deviation-string-of-function.ts`.
+
 ## Arrays and generators
 
 ### #3 Arrays are dense
@@ -216,6 +222,18 @@ Programs: `tests/trace/own/dev-generator-missing-next.ts`.
 The template object of a tagged template and its `raw` array are typed as read-only, but they are not frozen. A write through a cast to a mutable array takes effect; JavaScript throws. The same call site still gives the same object each time.
 
 Programs: `tests/trace/own/dev-template-object-frozen.ts`.
+
+### #73 The order after a sort with a contradictory comparator
+
+`sort` and `toSorted` use another algorithm than V8. A comparator that never answers with a negative number, as in `(x, y) => x > y ? 1 : 0`, or that contradicts itself gives another arrangement; the specification leaves it to the implementation. The number and the order of the calls of the comparator differ too. With a consistent comparator the result is the same.
+
+Programs: `tests/trace/own/deviation-sort-inconsistent-comparator.ts`.
+
+### #68 The methods of a subclass of a typed array
+
+`slice`, `map`, `filter` and `subarray` of a class that extends a typed array give an array of the built-in class, because there is no `Symbol.species`. In JavaScript they make an instance of the subclass.
+
+Programs: `tests/trace/own/deviation-typedarray-species.ts`.
 
 ## Errors and control flow
 
@@ -242,6 +260,12 @@ Programs: `tests/trace/own/dev-error-no-stack.ts`.
 `new Error()` followed by `e.message = "x"` makes an enumerable property in JavaScript. Here it stays non-enumerable.
 
 Programs: `tests/trace/own/dev-error-write-nonenumerable.ts`.
+
+### #72 The order of overdue timers
+
+Timers whose time has passed run in the order of their times, and among equal times in the order in which they were set. Node keeps a list for each duration and runs all overdue timers of one list before the next list. The difference shows only when the program was busy longer than the timers wait.
+
+Programs: `tests/trace/own/deviation-timer-order-durations.ts`.
 
 ## Modules
 
@@ -301,6 +325,12 @@ Programs: `tests/trace/own/regex-dfz-fold-word.ts`, `tests/trace/own/regex-dfz-r
 The functions of the Rust `libm` differ from V8 by one unit in the last place for some arguments, for example `Math.sinh(710)`, `Math.cosh(-1)` and `Math.log10(3.993208408355713)`. The shortest decimal output differs accordingly.
 
 Programs: `tests/trace/own/math-transcendental-ulp.ts`, `tests/trace/own/num-format-math.ts`.
+
+### #70 The message for an invalid regular expression
+
+The `SyntaxError` for a pattern that is not valid says `Invalid regular expression` without the pattern and the reason.
+
+Programs: `tests/trace/own/deviation-regexp-syntax-error-text.ts`.
 
 ## Internationalization
 
@@ -477,3 +507,15 @@ No program: `tests/wpt/sse-ws/loopback.ts` checks it with the Web Platform Tests
 An object that HTML does not declare serializable throws a `DataCloneError`, in `structuredClone` and in a message to a worker. Node does so only for some of them. An `EventTarget`, an `Event`, an `AbortSignal`, a `TextEncoder`, a `CompressionStream` and a few others become an empty object there.
 
 Programs: `tests/trace/own/structured-clone-platform-objects.ts`.
+
+### R18 The order of `abort` events of signals that follow each other
+
+An aborted signal first runs its own listeners and then aborts the signals that depend on it, such as the signal of a `Request` or of `AbortSignal.any`, as the DOM standard says. In Node the signal of a `Request` follows as a listener of the source, in the order of registration.
+
+Programs: `tests/trace/own/abort-dependent-signal-order.ts`.
+
+### R19 A file with an empty name in a multipart body
+
+A part whose header has `filename=""` is a `File` with an empty name, as the Fetch standard says for every part with a file name. Node gives its content as a string.
+
+Programs: `tests/trace/own/form-data-empty-filename.ts`.

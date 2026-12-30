@@ -19,6 +19,7 @@ float-shortest
 own/abi-random
 own/abort-any-order
 own/abort-combine
+own/abort-dependent-signal-order
 own/abort-listeners
 own/abort-timeout-alone
 own/abort-timeout-beside
@@ -377,10 +378,15 @@ own/deviation-let-before-write
 own/deviation-lith-crypto-digest
 own/deviation-numbering-system
 own/deviation-private-early
+own/deviation-regexp-syntax-error-text
+own/deviation-sort-inconsistent-comparator
 own/deviation-status-text
+own/deviation-string-of-function
 own/deviation-temporal-gregorian-only
 own/deviation-temporal-restored-calendar
+own/deviation-timer-order-durations
 own/deviation-typedarray-nonnull
+own/deviation-typedarray-species
 own/devirt-narrower-result
 own/devirt-receiver-unused
 own/devirt-unproven-receiver
@@ -484,6 +490,7 @@ own/fn-prototype-own
 own/fn-value-identity
 own/for-head-tdz-assign
 own/for-in
+own/form-data-empty-filename
 own/formal-bounded-index
 own/formal-dynamic-overload
 own/formal-exact-literals

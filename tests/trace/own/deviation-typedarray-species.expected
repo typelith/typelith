@@ -1,0 +1,5 @@
+slice 2,3 true false
+map 1,2,3 true false
+filter 1,2,3 true false
+subarray 2,3 true false
+true

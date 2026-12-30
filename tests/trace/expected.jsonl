@@ -1520,3 +1520,10 @@
 {"name":"own/await-unsettled-inner","src":"36b4ab20860d1138","exit":0}
 {"name":"own/await-unsettled-second","src":"2680ce907222f6aa","exit":13}
 {"name":"own/worker-await-unsettled","src":"d12e1aed2a9869b4","exit":0}
+{"name":"own/abort-dependent-signal-order","src":"e290c3f8299cf6e8","exit":0,"deviation":true}
+{"name":"own/deviation-regexp-syntax-error-text","src":"061f60dd6df89765","exit":0,"deviation":true}
+{"name":"own/deviation-sort-inconsistent-comparator","src":"0716b817cee7a7d5","exit":0,"deviation":true}
+{"name":"own/deviation-string-of-function","src":"9a87bb9cc97fe774","exit":0,"deviation":true}
+{"name":"own/deviation-timer-order-durations","src":"cfde51d92b62eaff","exit":0,"deviation":true}
+{"name":"own/deviation-typedarray-species","src":"22ec015286831895","exit":0,"deviation":true}
+{"name":"own/form-data-empty-filename","src":"fa1fe489ab06c79e","exit":0,"deviation":true}
