@@ -230,6 +230,9 @@ test('an app callback that throws stops nothing else: onError or the caller of t
   for (let i = 0; i < 12; i++) guard(() => { throw error; });
   assert.equal(report.mock.callCount(), 2);
   assert.match(report.mock.calls[1].arguments[1], /10 times/);
+  // The same message at another place is another failure.
+  guard(() => { throw new Error('frame'); });
+  assert.equal(report.mock.callCount(), 3);
 });
 
 test('For: TrackedArray mutation and reactive re-subscription in the same batch keep every item without remounting unchanged NaN rows', () => {

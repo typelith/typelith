@@ -7,14 +7,15 @@ import { callbackFailed, currentOwner } from '../signals/core.js';
 
 export type CallbackOwner = ReturnType<typeof currentOwner>;
 let held: unknown[] | undefined;
-/** How often each error has been printed: a callback that fails every frame prints at the 1st, 10th, 100th … time. */
+/** How often an error of each place has been printed: a callback that fails every frame prints at the 1st, 10th, 100th … time. */
 const printed = new Map<string, number>();
 
 function failed(error: unknown, owner: CallbackOwner): void {
   try { callbackFailed(owner, error); return; }
   catch (failure) {
     if (held !== undefined) { held.push(failure); return; }
-    const key = String(failure);
+    // `stack` tells failures with the same message in different callbacks apart
+    const key = (failure instanceof Error ? failure.stack : undefined) ?? String(failure);
     const count = (printed.get(key) ?? 0) + 1;
     if (printed.size >= 256) printed.clear();
     printed.set(key, count);
