@@ -36,8 +36,8 @@ async function context(t) {
   await new Promise(done => server.listen(0, "127.0.0.1", done));
   t.after(() => { server.closeAllConnections(); server.close(); });
   const url = "http://127.0.0.1:" + server.address().port;
-  smallRelease(dir, target, { llvm: smallLlvm(join(dir, "packages"), url, target) });
-  smallRelease(dir, other, { out: join(dir, "oci-other"), host: false });
+  await smallRelease(dir, target, { llvm: smallLlvm(join(dir, "packages"), url, target) });
+  await smallRelease(dir, other, { out: join(dir, "oci-other"), host: false });
   joinReleases([join(dir, "oci"), join(dir, "oci-other")], join(dir, "all"), "1.2.3");
   const make = env => {
     const output = [], errors = [];

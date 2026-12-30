@@ -17,16 +17,22 @@ function scratch(t) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
-const layout = (dir, target, options = {}) => {
+const layout = async (dir, target, options = {}) => {
   const out = join(dir, "oci-" + target);
-  smallRelease(dir, target, { out, lith: target, ...options });
+  await smallRelease(dir, target, { out, lith: target, ...options });
   return out;
+};
+// one after the other: they are made in one directory
+const layoutsOf = async (dir, of = targets) => {
+  const made = [];
+  for (const target of of) made.push(await layout(dir, target));
+  return made;
 };
 const json = file => JSON.parse(readFileSync(file, "utf8"));
 const blob = (dir, d) => json(join(dir, "blobs/sha256", d.digest.slice(7)));
 
 test("three layouts become one index, which a client of each target reads", async t => {
-  const dir = scratch(t), layouts = targets.map(target => layout(dir, target)), out = join(dir, "all");
+  const dir = scratch(t), layouts = await layoutsOf(dir), out = join(dir, "all");
   const digest = joinReleases(layouts, out, "1.2.3"), raw = readFileSync(join(out, "index.json")), index = JSON.parse(raw);
   assert.equal(createHash("sha256").update(raw).digest("hex"), digest);
   assert.deepEqual(index.manifests.map(m => m.platform), [{ os: "darwin", architecture: "arm64" }, { os: "linux", architecture: "amd64" }, { os: "linux", architecture: "arm64" }]);
@@ -55,28 +61,31 @@ test("three layouts become one index, which a client of each target reads", asyn
   }
 });
 
-test("a layer says what it is, and what is the same for all targets is there once", t => {
-  const dir = scratch(t), [a, b] = targets.map(target => layout(dir, target)).map(out => blob(out, json(join(out, "index.json")).manifests[0]));
+test("a layer says what it is, and what is the same for all targets is there once", async t => {
+  const dir = scratch(t), [a, b] = (await layoutsOf(dir)).map(out => blob(out, json(join(out, "index.json")).manifests[0]));
   assert.deepEqual(a.layers.map(l => l.annotations["dev.typelith.component"]), ["lith", "sdk", "runtime", "runtime-core-inspect", "runtime-dev-inspect"]);
   // install.sh unpacks the first one with tar alone
   assert.deepEqual(a.layers.slice(0, 2).map(l => [l.annotations["org.opencontainers.image.title"], l.mediaType.split("+")[1]]), [["lith.tar.gz", "gzip"], ["sdk.tar.zst", "zstd"]]);
   assert.equal(a.layers[1].digest, b.layers[1].digest);
 });
 
-test("a joined index has each platform once, one version of one commit, and only blobs that are what they say", t => {
-  const dir = scratch(t), [one, two, three] = targets, first = layout(dir, one);
+test("a joined index has each platform once, one version of one commit, and only blobs that are what they say", async t => {
+  const dir = scratch(t), [one, two, three] = targets, first = await layout(dir, one);
   assert.throws(() => joinReleases([first, first], join(dir, "twice"), "1.2.3"), /two releases for linux\/amd64/);
-  assert.throws(() => joinReleases([first, layout(dir, two, { version: "1.2.4" })], join(dir, "mixed"), "1.2.3"), /is version 1\.2\.4, not 1\.2\.3/);
+  const later = await layout(dir, two, { version: "1.2.4" });
+  assert.throws(() => joinReleases([first, later], join(dir, "mixed"), "1.2.3"), /is version 1\.2\.4, not 1\.2\.3/);
   const other = { repo: "https://example.invalid", commit: "f".repeat(40) };
-  assert.throws(() => joinReleases([first, layout(dir, three, { source: other })], join(dir, "commits"), "1.2.3"), /several commits/);
-  assert.throws(() => joinReleases([first, layout(dir, two, { std: "other" })], join(dir, "std"), "1.2.3"), /component sdk of linux\/arm64 has other files/);
+  const elsewhere = await layout(dir, three, { source: other });
+  assert.throws(() => joinReleases([first, elsewhere], join(dir, "commits"), "1.2.3"), /several commits/);
+  const changed = await layout(dir, two, { std: "other" });
+  assert.throws(() => joinReleases([first, changed], join(dir, "std"), "1.2.3"), /component sdk of linux\/arm64 has other files/);
   const layer = blob(first, json(join(first, "index.json")).manifests[0]).layers[0].digest.slice(7);
   writeFileSync(join(first, "blobs/sha256", layer), "other");
   assert.throws(() => joinReleases([first], join(dir, "changed"), "1.2.3"), /digest or length mismatch/);
 });
 
 test("a config that is no release.json for the target, or names another tar, is refused", async t => {
-  const dir = scratch(t), out = layout(dir, targets[0]), bundle = join(dir, "bundle.tar");
+  const dir = scratch(t), out = await layout(dir, targets[0]), bundle = join(dir, "bundle.tar");
   const put = value => { const data = Buffer.from(JSON.stringify(value)), sha = createHash("sha256").update(data).digest("hex"); writeFileSync(join(out, "blobs/sha256", sha), data); return { digest: "sha256:" + sha, size: data.length }; };
   const index = json(join(out, "index.json")), manifest = blob(out, index.manifests[0]), said = blob(out, manifest.config);
   const read = (release, config = {}) => {

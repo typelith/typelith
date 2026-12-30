@@ -30,7 +30,7 @@ async function listen(t, handler) {
 async function ghcr(t, target = "aarch64-unknown-linux-gnu", lith = undefined) {
   const dir = mkdtempSync(join(tmpdir(), "lith-registry-release-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  smallRelease(dir, target, { version: "1.0.0", lith });
+  await smallRelease(dir, target, { version: "1.0.0", lith });
   const index = readFileSync(join(dir, "oci/index.json")), store = join(dir, "oci/blobs/sha256");
   const blobs = new Map(readdirSync(store).map(name => ["sha256:" + name, readFileSync(join(store, name))]));
   const layer = JSON.parse(blobs.get(JSON.parse(index).manifests[0].digest)).layers[0];

@@ -16,7 +16,7 @@ const SHARDS = { vendor: [], core: ["ffi", "hot"], "core-inspect": ["ffi", "hot"
 
 /** Writes the prefix `dir`/prefix with the runtime of `target`, and the layout `dir`/oci of the release `version`. Returns the hash of its
  * index. `lith`: what bin/lith holds; `source`: that of release.json. */
-export function smallRelease(dir, target, { version = "1.2.3", lith = "example host", source = { repo: "https://example.invalid", commit: COMMIT }, out = join(dir, "oci"), host = true, std = "old", llvm = { version: "1", files: [] } } = {}) {
+export async function smallRelease(dir, target, { version = "1.2.3", lith = "example host", source = { repo: "https://example.invalid", commit: COMMIT }, out = join(dir, "oci"), host = true, std = "old", llvm = { version: "1", files: [] } } = {}) {
   const prefix = join(dir, "prefix-" + target), base = "lib/lith/" + target + "/";
   const put = (path, data) => { mkdirSync(dirname(join(prefix, path)), { recursive: true }); writeFileSync(join(prefix, path), data); return { path, from: join(prefix, path) }; };
   const symbols = encodeSymbolIndex([]), shards = {};
