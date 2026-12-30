@@ -88,7 +88,9 @@ export function linuxArchive(target, prefix) {
   const resource = run(join(prefix, "bin/clang"), ["-print-resource-dir"]);
   const sysroot = resolve(root.path), flags = ["--target=" + target, "--sysroot=" + sysroot];
   // The clang of Nix writes no loader into a program.
-  return { clang, glibc: root.glibc, cflags: [...flags, "-resource-dir=" + resource, `-ffile-prefix-map=${sysroot}=/sysroot`], ldflags: [...flags, "-fuse-ld=lld", "-Wl,--dynamic-linker=" + linuxGnu(target).interpreter] };
+  return { clang, glibc: root.glibc, cflags: [...flags, "-resource-dir=" + resource, `-ffile-prefix-map=${sysroot}=/sysroot`,
+    // debug information names the headers of clang as well
+    `-ffile-prefix-map=${resource}=/llvm/lib/clang`], ldflags: [...flags, "-fuse-ld=lld", "-Wl,--dynamic-linker=" + linuxGnu(target).interpreter] };
 }
 
 /** `inspect` compiles the inspector in: --cfg lith_inspect, which changes what the code that reads it compiles to and no symbol name. */

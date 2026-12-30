@@ -4,11 +4,12 @@ name: main
 on:
   push:
     branches: [main]
+  workflow_dispatch: # on a branch it builds the three platforms and publishes nothing
 permissions:
   contents: read
 # the newest waits, and none is stopped half way
 concurrency:
-  group: main
+  group: main-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   build:
@@ -62,6 +63,7 @@ jobs:
 
   publish:
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
