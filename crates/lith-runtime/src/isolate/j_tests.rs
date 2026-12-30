@@ -379,7 +379,8 @@ fn console_host_preserves_thread_arguments_and_status() {
         if OWNER.get() && !argv.is_null() { argc + 37 } else { -1 }
     }
     OWNER.set(true);
-    assert_eq!(lith_host_main(1, [c"demo".as_ptr().cast()].as_ptr(), start), 38);
+    // SAFETY: one argument, as a C `main` passes it.
+    assert_eq!(unsafe { lith_host_main(1, [c"demo".as_ptr().cast()].as_ptr(), start) }, 38);
 }
 
 unsafe extern "C" fn exit_ready(reference: *mut IsolateReference, _: *mut c_void) {

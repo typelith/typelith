@@ -27,6 +27,7 @@ typedef struct {
 static pthread_mutex_t inbox = PTHREAD_MUTEX_INITIALIZER;
 static Launch *standalone;
 static BOOL embedded;
+static Launch *launched(void);
 
 int lith_darwin_register_main(void) {
   if (!pthread_main_np()) return 0;

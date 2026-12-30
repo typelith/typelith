@@ -373,6 +373,8 @@ pub fn memory_bytes(free: bool) -> io::Result<f64> {
 }
 
 #[cfg(target_vendor = "apple")]
+// libc points to the mach2 crate for the two Mach calls; they are stable and not worth a dependency.
+#[allow(deprecated)]
 pub fn memory_bytes(free: bool) -> io::Result<f64> {
     // SAFETY: both queries provide an output of the requested size, with no new value.
     unsafe {
