@@ -8,6 +8,8 @@
 // - A brand is its primitive (brand.ts). An intersection of object types is one merged object type, by the checker's own resolution of its
 //   members. An intersection of one type parameter with tag domains (`T & null` after `x === null`, `T & {}` from `x!`) or with one object
 //   type stays an intersection; so does one of tag domains (`string & unknown[]`).
+// - `T & {}` with a T that admits both null and undefined is written as T. The checker gives it for `x !== null` too, where x can still be
+//   undefined, so it proves neither. Only `x!` asserts both (`ofNonNull`).
 // - An interface of the library that extends Array (TemplateStringsArray, RegExpExecArray) is the array type with the key of the interface.
 // - The machine types are recognized by their brand property, which only declaration files of std declare.
 import {
@@ -92,6 +94,16 @@ export class Types {
     }
     this.u.report(this.u.at, id.code, message);
     return this.u.types.prim(TY_UNKNOWN);
+  }
+  /** The type that `x!` asserts: here `T & {}` excludes null and undefined. */
+  ofNonNull(t: Type): number {
+    const param = this.unproven(t);
+    return param === 0 ? this.of(t) : this.u.types.intersection([this.of(param), this.nonNullish()]);
+  }
+  /** The T of `T & {}` when T admits both null and undefined; 0 for any other type */
+  unproven(t: Type): Type {
+    const parts = typeFlags(t) & TF_Intersection ? typeMembers(t) : [];
+    return parts.length === 2 && parts.some((m) => this.isTop(m)) ? parts.find((m) => this.admitsBothNullish(m)) ?? 0 as Type : 0 as Type;
   }
   attempt(t: Type): number | TypeRejected { return this.guard(() => this.map(t)); }
   /** The structural body of an interface */
@@ -413,12 +425,14 @@ export class Types {
     const parts = typeMembers(t);
     const neither = (): TypeRejected => this.unsupported(t, "this intersection is neither one object type nor a type parameter narrowed by primitive types; write the combined type");
     if (parts.every((m) => (typeFlags(m) & TF_Object) !== 0 && !isArrayType(c, m) && !isTuple(m))) return this.merged(t, parts);
+    const unproven = this.unproven(t);
+    if (unproven !== 0) return this.map(unproven);
     const ids: number[] = [];
     let params = 0, shapes = 0, domains = 0, tops = 0, others = 0;
     for (const m of parts) {
       if (this.isTop(m)) {
         // The `{}` of `T & {}` stands for everything that is not nullish.
-        ids.push(w.union([TY_STRING, TY_NUMBER, TY_BOOLEAN, TY_BIGINT, TY_OBJECT_KW].map((tag) => w.prim(tag))));
+        ids.push(this.nonNullish());
         tops++;
         continue;
       }
@@ -436,6 +450,13 @@ export class Types {
     const narrowed = params === 1 && others === 0 && (shapes === 0 ? tops + domains > 0 : shapes === 1 && tops + domains === 0);
     if (narrowed || params === 0 && tops === 0 && shapes <= 1) return w.intersection(ids);
     throw neither();
+  }
+  private nonNullish(): number { return this.u.types.union([TY_STRING, TY_NUMBER, TY_BOOLEAN, TY_BIGINT, TY_OBJECT_KW].map((tag) => this.u.types.prim(tag))); }
+  /** A type parameter whose constraint names both null and undefined */
+  private admitsBothNullish(t: Type): boolean {
+    if (!(typeFlags(t) & TF_TypeParameter)) return false;
+    const bound = baseConstraint(this.u.c, t), all = bound !== 0 && typeFlags(bound) & TF_Union ? typeMembers(bound) : [];
+    return all.some((m) => (typeFlags(m) & TF_Null) !== 0) && all.some((m) => (typeFlags(m) & TF_Undefined) !== 0);
   }
   /** The `{}` of the checker */
   private isTop(t: Type): boolean {
