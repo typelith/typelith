@@ -79,9 +79,9 @@ export function dirname(path: string): string {
 }
 
 /** The last segment of `path` (trailing slashes ignored), with `suffix` removed when it ends the name (and is not the whole name). */
-export function basename(path: string, suffix?: string): string {
-  const end = componentEnd(path, 0, false);
-  const start = componentStart(path, end, 0, false);
+export function basename(path: string, suffix?: string, windows = false): string {
+  const end = componentEnd(path, 0, windows);
+  const start = componentStart(path, end, 0, windows);
   if (suffix !== undefined && suffix.length > 0 && suffix.length <= path.length) {
     if (suffix === path) return "";
     const cut = end - suffix.length;
@@ -250,7 +250,7 @@ export class win32 {
 
   static basename(path: string, suffix?: string): string {
     if (suffix === path) return "";
-    return basename(slashes(drive(path) ? path.slice(2) : path), suffix);
+    return basename(drive(path) ? path.slice(2) : path, suffix, true);
   }
 
   static dirname(path: string): string {

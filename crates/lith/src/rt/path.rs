@@ -49,8 +49,8 @@ impl Path {
         }
     }
 
-    /// Escape literal filename characters that would be consumed before the
-    /// URL parser reaches its path state (query, fragment, whitespace, etc.).
+    /// Escape the characters of a file name as Node does: those that would end the path in the URL parser, and those that
+    /// the parser leaves alone. It escapes what is not ASCII.
     pub fn path_to_file_url(path: String, windows: bool) -> Result<String, SysError> {
         use std::fmt::Write;
         let path = if windows { path.replace('\\', "/") } else { path };
@@ -71,7 +71,7 @@ impl Path {
         };
         for ch in tail.chars() {
             match ch {
-                '%' | '\\' | '#' | '?' | '\0'..=' ' => write!(url, "%{:02X}", ch as u8).unwrap(),
+                '\0'..=' ' | '"' | '#' | '%' | '<' | '>' | '?' | '['..='^' | '`' | '{'..='\x7f' => write!(url, "%{:02X}", ch as u8).unwrap(),
                 _ => url.push(ch),
             }
         }
@@ -97,6 +97,8 @@ mod tests {
         assert_eq!(Path::file_url_to_path("host".into(), "/share/%C3%A9".into(), true).unwrap(), r"\\host\share\é");
         assert_eq!(Path::path_to_file_url(r"\\host\share\a#b?".into(), true).unwrap(), "file://host/share/a%23b%3F");
         assert_eq!(Path::path_to_file_url(r"C:\%\a".into(), true).unwrap(), "file:///C:/%25/a");
+        assert_eq!(Path::path_to_file_url("/~ \"<>[]^`{|}\x7f!$&'()*+,;=@_".into(), false).unwrap(),
+            "file:///%7E%20%22%3C%3E%5B%5D%5E%60%7B%7C%7D%7F!$&'()*+,;=@_");
         assert_eq!(Path::file_url_to_path("host".into(), "/share".into(), false).unwrap_err().code, "ERR_INVALID_FILE_URL_HOST");
     }
 }

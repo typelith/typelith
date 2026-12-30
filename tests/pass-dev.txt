@@ -839,6 +839,7 @@ own/param-nonnull
 own/params-headers-live-iteration
 own/parse-args-inline-negative
 own/parse-args-negation
+own/path-to-file-url-escapes
 own/perf-bool-array
 own/perf-int32-typed
 own/perf-narrow-int
@@ -1279,6 +1280,7 @@ own/web-crypto-subtle
 own/web-storage
 own/wellknown-method-value-this
 own/widen-rep
+own/win32-basename-separators
 own/worker-clone-rules
 own/worker-entry-order
 own/worker-eval-order
