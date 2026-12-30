@@ -16,12 +16,12 @@ import { suiteById } from "../gates/catalogue.mjs";
 const step = (ids, run = true) => ({ ids, run });
 
 test("a sharded suite has a job for each shard, the other steps of an area share one, and what cannot run is named", () => {
-  const { jobs, notRun } = matrixOf([step(["check/tsc"]), step(["build/lith"]), step(["compiler/checker-module"]), step(["compiler/ir-spine"]),
+  const { jobs, notRun } = matrixOf([step(["check/tsc"]), step(["build/lith"]), step(["compiler/checker-module"]), step(["compiler/ir-spine"]), step(["compiler/u8-hot"]), step(["compiler/instructions"]),
     step(["compiler/e2e", "std/node", "packages/platform"]), step(["rust/rt"], false)]);
   const e2e = suiteById("compiler/e2e").shards;
-  assert.deepEqual(jobs.map(job => job.name), [...Array.from({ length: e2e }, (_, i) => `compiler/e2e ${i + 1}/${e2e}`), "std/node", "compiler"]);
-  assert.equal(jobs.at(-1).ids, "compiler/checker-module compiler/ir-spine");
-  assert.deepEqual(notRun, ["packages/platform: no emulator here"]);
+  assert.deepEqual(jobs.map(job => job.name), ["compiler/checker-module", ...Array.from({ length: e2e }, (_, i) => `compiler/e2e ${i + 1}/${e2e}`), "std/node", "compiler"]);
+  assert.equal(jobs.at(-1).ids, "compiler/ir-spine compiler/u8-hot");
+  assert.deepEqual(notRun, ["compiler/instructions: no counters here", "packages/platform: no emulator here"]);
 });
 
 test("only the jobs with a suite that needs Lean install it", () => {

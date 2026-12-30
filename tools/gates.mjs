@@ -625,6 +625,12 @@ function wptCorpus(mode) {
 // Both CLI commands call installShards, including the inspector std. A scoped
 // or core-only run can skip the Lapis gate, so reuse only an actual success.
 let inspectorArchiveReady = false;
+/** Whether the prefix has the shards of this checkout, built here or taken from a release of the same sources. */
+function shardsCurrent() {
+  if (!hostTriple) return false;
+  const shards = join(root, "out/toolchain", hostTriple, "lib/lith", hostTriple);
+  return existsSync(join(shards, "abi-manifest.json")) && existsSync(join(shards, "manifest.json")) && !shardsProblem(shards, archiveSources(root));
+}
 function lapisArchive() {
   const result = run("liblith-lapis", process.execPath, ["--no-warnings", join(root, "tools/lith-native.mjs"), "lapis-archive"]);
   inspectorArchiveReady = result.ok;
@@ -632,7 +638,7 @@ function lapisArchive() {
 }
 
 function inspectorArchive() {
-  if (inspectorArchiveReady) return;
+  if (inspectorArchiveReady || shardsCurrent()) return;
   const arch = run("inspect-archive", process.execPath, ["--no-warnings", join(root, "tools/lith-native.mjs"), "inspect-archive"]);
   inspectorArchiveReady = arch.ok;
   if (!arch.ok) return arch.status === 2 ? { ...arch, ok: false, notRun: true, why: "missing tools, see the output above" } : arch;
@@ -641,11 +647,6 @@ function inspectorArchive() {
 function ensureShardsIfNeeded() {
   if (inspectorArchiveReady || !hostTriple) return;
   if (impact && !impact.fullFallback && !impact.domains.cargo.run && !impact.domains.compiler.run) return;
-  const shards = join(root, "out/toolchain", hostTriple, "lib/lith", hostTriple);
-  if (existsSync(join(shards, "abi-manifest.json")) && existsSync(join(shards, "manifest.json")) && !shardsProblem(shards, archiveSources(root))) {
-    inspectorArchiveReady = true;
-    return;
-  }
   return inspectorArchive();
 }
 

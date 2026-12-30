@@ -53,14 +53,14 @@ async function inputsOf(index) {
 // Built by the job `build`, or run by check.yml
 const elsewhere = id => id.startsWith("build/") || id.startsWith("check/");
 // What a hosted runner does not have
-const MISSING = ["emulator"];
+const MISSING = ["emulator", "counters"];
 
 /** The runner of each platform of the catalogue. */
 export const RUNNERS = { "linux-x64": "ubuntu-24.04", "linux-arm64": "ubuntu-24.04-arm", "macos-arm64": "macos-15" };
 
 /**
  * The test jobs of `steps` on `platform`: one for each suite and each of its shards. With `together`, for a pull request, the steps
- * of an area that are not the Node tests run one after the other in one job; a whole tier is too long for that.
+ * of an area that are neither Node tests nor `alone` run one after the other in one job; a whole tier is too long for that.
  */
 export function matrixOf(steps, { platform = "linux-x64", together = true } = {}) {
   const jobs = [], areas = new Map(), notRun = [];
@@ -72,7 +72,7 @@ export function matrixOf(steps, { platform = "linux-x64", together = true } = {}
     else if (suite.tier === "own") notRun.push(`${id}: on machines of ours only`);
     else if (missing.length) notRun.push(`${id}: no ${missing.join(", ")} here`);
     else if (suite.shards > 1) for (let i = 1; i <= suite.shards; i++) jobs.push({ name: `${id} ${i}/${suite.shards}`, ids: id, shard: `${i}/${suite.shards}` });
-    else if (!id.startsWith("check/") && (!together || suite.step === "node-tests")) jobs.push({ name: id, ids: id, shard: "" });
+    else if (!id.startsWith("check/") && (!together || suite.alone || suite.step === "node-tests")) jobs.push({ name: id, ids: id, shard: "" });
     else {
       const area = id.split("/")[0];
       areas.set(area, [...areas.get(area) ?? [], suite]);
