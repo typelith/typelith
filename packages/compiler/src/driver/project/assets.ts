@@ -75,7 +75,8 @@ export async function assetObjects(host: CliHost, tc: Toolchain, dir: string, as
   const end = section.local + "assetsEnd";
   const source = host.join(dir, "assets.s");
   const obj = host.join(dir, "assets.o");
-  host.writeFile(source, [section.start, section.align, `.globl ${symbol}`, symbol + ":",
+  // An asset stays in the program also when nothing in it reads the table. Mach-O says so on the symbol, ELF in the script below.
+  host.writeFile(source, [section.start, section.align, `.globl ${symbol}`, ...section.format === "macho" ? [`.no_dead_strip ${symbol}`] : [], symbol + ":",
     `.quad ${end}-${symbol}`, `.long ${dev ? 1 : 0}, ${rows.length}`, ...rows, ...data, end + ":", ""].join("\n"));
   const result = await host.runTool(tc.linker, ["--target=" + tc.triple, "-c", source, "-o", obj]);
   if (result.status !== 0) throw new Error("Asset assembly failed: " + result.stderr);
