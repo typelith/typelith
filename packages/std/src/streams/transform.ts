@@ -324,7 +324,7 @@ export class TransformStreamDefaultController<O> {
   }
 
   // the transform / flush / cancel algorithms
-  __transform(chunk: unknown): Promise<unknown> {
+  @internal __transform(chunk: unknown): Promise<unknown> {
     const f = this.__transformFn;
     if (is.undefined(f)) {
       try {
@@ -336,12 +336,12 @@ export class TransformStreamDefaultController<O> {
     }
     return __sInvokeRaw2(this.__transformer, f, chunk, this);
   }
-  __flush(): Promise<unknown> {
+  @internal __flush(): Promise<unknown> {
     const f = this.__flushFn;
     if (is.undefined(f)) return __sResolved(undefined);
     return __sInvoke1(this.__transformer, f, this);
   }
-  __cancel(reason: unknown): Promise<unknown> {
+  @internal __cancel(reason: unknown): Promise<unknown> {
     const f = this.__cancelFn;
     if (is.undefined(f)) return __sResolved(undefined);
     return __sInvoke1(this.__transformer, f, reason);

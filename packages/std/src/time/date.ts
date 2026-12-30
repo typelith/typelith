@@ -1,6 +1,6 @@
 import { __isWhiteSpace } from "../numbers/numconv.js";
 import { __PlatformObject } from "../values/platform.js";
-import { is } from "lith:internal:core";
+import { internal, is } from "lith:internal:core";
 // Date: ECMAScript time values and calendar algorithms (ECMA-262 §21.4), local time zone,
 // Date.parse (following V8's DateParser: the ES date time format, else V8's "legacy" rules) and the toString family (V8's formats).
 // toLocale* and Intl are in intl/datetime.ts.
@@ -859,7 +859,7 @@ export class Date extends __PlatformObject {
   getUTCMilliseconds(): number { const t = this.#t; return t === t ? __date_msFromTime(t) : NaN; }
 
   // V8: (t − LocalTime(t)) / 60000 truncated toward zero to whole minutes
-  override __clone(): Date { return new Date(this.getTime()); }
+  @internal override __clone(): Date { return new Date(this.getTime()); }
 
   getTimezoneOffset(): number {
     const t = this.#t;

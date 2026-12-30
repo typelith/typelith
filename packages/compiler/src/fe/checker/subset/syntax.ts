@@ -19,7 +19,7 @@ import {
   TF_Intersection, TF_Never, TF_NonPrimitive, TF_Number, TF_NumberLiteral, TF_Object, TF_String, TF_StringLiteral, TF_TypeParameter, TF_UniqueESSymbol, TF_Union, TF_Unknown,
 } from "../flags.gen.ts";
 import { brandPrimitive, primitiveAdmissions, primitiveMember } from "../brand.ts";
-import { decoratorTargets, isInternalFields } from "../decorators.ts";
+import { decoratorTargets, isInternalMark } from "../decorators.ts";
 import {
   WELL_KNOWN_SYMBOLS, aliasedClass, isAmbientModule, isClassLike, isComputedDataKey, isForInOrOf, isLocalTo, isStdKey, isStringDictKey, isStringLiteral, isWorkerClass, literalKey, skipParens, someNode, unalias, unionMembers, workerUrl,
 } from "../nodes.ts";
@@ -367,8 +367,8 @@ function decorator(s: Subset, d: Node): void {
     switch (kind(nodeName(m))) { case K_Identifier: case K_StringLiteral: case K_NumericLiteral: return; }
     return why("a macro decorator goes on a member with a plain name");
   }
-  if (isInternalFields(s.c, d)) {
-    if (kind(m) !== K_ClassDeclaration || !isStdKey(s.keyOf(d))) s.report(d, "decorator");
+  if (isInternalMark(s.c, d)) {
+    if (kind(m) !== K_ClassDeclaration && !member || !isStdKey(s.keyOf(d))) s.report(d, "decorator");
     return;
   }
   const e = expression(d), name = kind(e) === K_Identifier ? e : kind(e) === K_PropertyAccessExpression ? nodeName(e) : 0 as Node;

@@ -99,10 +99,12 @@
 {"name":"own/dictionary-calls","src":"b2ce1727ed4e1df1","exit":0}
 {"name":"own/dictionary-proto-key","src":"491923fe88215169","exit":0,"deviation":true}
 {"name":"own/dictionary-sinks","src":"a8b5ce5ec84d1464","exit":0}
+{"name":"own/event-constants","src":"a337870bf9476db4","exit":0}
 {"name":"own/field-defined-again","src":"0f198b6b1fdb063c","exit":0}
 {"name":"own/enum-checks-kept","src":"b61011562a97e807","exit":0,"deviation":true}
 {"name":"own/enum-flags","src":"b4e40809093e7af9","exit":0}
 {"name":"own/enum-fraction-member","src":"eb65f74a40a1f067","exit":0}
+{"name":"own/frozen-std-objects","src":"d6c45b1b364c704d","exit":0}
 {"name":"own/generic-class-static-this","src":"d7367ecb2e3233cb","exit":0}
 {"name":"own/generic-nullish-operand","src":"47fc5c9ccb48fbe3","exit":0,"deviation":true}
 {"name":"own/generic-one-nullish-excluded","src":"c7b97a2978b8e37e","exit":0}
@@ -245,11 +247,13 @@
 {"name":"own/new-target","src":"9db3fa6b095f223f","exit":0}
 {"name":"own/numeric-member-names","src":"bf8e5c3ac7e006f8","exit":0}
 {"name":"own/object-literal-generic-member","src":"3c02be088b5ba8ca","exit":0}
+{"name":"own/own-dunder-members","src":"d5a44107c4563a3d","exit":0}
 {"name":"own/proto-key-accepted","src":"b5c68068938ddae8","exit":0}
 {"name":"own/proto-key-literal","src":"c8fd14b81f309889","exit":0}
 {"name":"own/replaced-value-types","src":"27217d92059dd729","exit":0}
 {"name":"own/side-effects-false","src":"73ee76cd9205b36d","exit":0,"deviation":true}
 {"name":"own/static-method-shadow","src":"1e80d07f90aca7ae","exit":0}
+{"name":"own/std-internal-members","src":"f4c846ac11c72ace","exit":0}
 {"name":"own/switch-chain-two-entries","src":"b5145d1dadf1939c","exit":0}
 {"name":"own/tuple-changed-by-alias","src":"cca83cfc1697d520","exit":0}
 {"name":"own/nullish-of-void","src":"d86bdd675dce0420","exit":0}

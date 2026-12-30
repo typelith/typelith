@@ -8,7 +8,7 @@ import { guardObjectWrite, objectValueSlot } from "./m5-object-slot.ts";
 // Values and results are codec words (`cg.codec.word`). Class fields are boxed / checked-unboxed by slot kind; shape slots are always Value. Dev reads type numbers through symbols of the defining unit; release keeps whole-program immediates.
 // Which members each type row shows and how to read them is defined only in m5-members.ts (shared with the program root's TypeInfo.members).
 
-import { fieldStorageRep } from "../../mir/ir/object-layout.ts";
+import { isUnreachableByName, fieldStorageRep } from "../../mir/ir/object-layout.ts";
 import { arrayIndexKey } from "../../mir/lowering/m1-lower-hir.ts";
 import { calleeSig } from "../../mir/legalization/m4-legalize-rep.ts";
 import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
@@ -480,7 +480,7 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
       }
       const rep = fieldStorageRep(view, w.field);
       add(row.typeId, () => {
-        guardObjectWrite(cg, "%p");
+        if (!isUnreachableByName(w.field)) guardObjectWrite(cg, "%p");
         const p = cg.objectSlot("%p", w.field.slot);
         if (rep === REP_F64 || rep === REP_BOOL) {
           const u = emitTypeCheckAndUnbox(cg, view.types, "%v", REP_VALUE, w.field.type, rep);

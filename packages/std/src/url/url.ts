@@ -114,7 +114,7 @@ export class URL extends __PlatformObject {
 
   // A nonempty list only needs serialization when the query becomes observable.
   // Removing the last pair can immediately change an opaque pathname.
-  __paramsChanged(empty: boolean): void {
+  @internal __paramsChanged(empty: boolean): void {
     this.__dirty = !empty;
     if (empty) {
       this.__rec.query = null;
@@ -122,14 +122,14 @@ export class URL extends __PlatformObject {
     }
   }
 
-  __flushParams(): void {
+  @internal __flushParams(): void {
     if (this.__dirty) {
       this.__rec.query = this.__params!.toString();
       this.__dirty = false;
     }
   }
 
-  __syncParams(): void {
+  @internal __syncParams(): void {
     this.__dirty = false;
     const sp = this.__params;
     if (sp !== null) sp.__list = parseUrlencoded(this.__rec.query === null ? "" : this.__rec.query!);

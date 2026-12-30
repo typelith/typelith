@@ -7,12 +7,12 @@
 // alias that it initializes, else "$class"; a function value is "$fn"; an object literal that is a class (literal-class.ts) is "$obj", and its
 // accessors and `this` methods are named as members of a class. "$<n>" keeps paths unique in the file.
 import {
-  body, declarations, declaredType, end, expression, fileOf, hasModifier, heritageClause, initializer, kind, left, members, modifierFlags, nodeFlags, nodeName, operator, parent, pos,
-  prefixOperand, properties, propertyOf, right, shorthandDefault, symbolAt, symbolFlags, symbolName, symbolParent, templateSpans, text, typeAt, typeNode, typeOfSymbol, valueDeclaration, type Node, type Sym, type Type,
+  baseTypesOf, body, declarations, declaredType, end, expression, fileOf, hasModifier, heritageClause, initializer, kind, left, members, modifierFlags, modifiers, nodeFlags, nodeName, operator, parent, pos,
+  prefixOperand, properties, propertiesOf, propertyOf, right, shorthandDefault, symbolAt, symbolFlags, symbolName, symbolParent, templateSpans, text, typeAt, typeNode, typeOfSymbol, typeSymbol, valueDeclaration, type Node, type Sym, type Type,
 } from "../checker.gen.ts";
 import {
   K_AmpersandAmpersandEqualsToken, K_ArrowFunction, K_AsExpression, K_BarBarEqualsToken, K_BinaryExpression, K_BindingElement, K_Block, K_ClassDeclaration, K_ClassExpression, K_ClassStaticBlockDeclaration, K_ComputedPropertyName,
-  K_Constructor, K_EnumDeclaration, K_EqualsToken, K_ExportAssignment, K_ExtendsKeyword, K_FalseKeyword, K_FunctionDeclaration, K_FunctionExpression, K_GetAccessor, K_Identifier, K_InterfaceDeclaration, K_MethodDeclaration,
+  K_Constructor, K_Decorator, K_EnumDeclaration, K_EqualsToken, K_ExportAssignment, K_ExtendsKeyword, K_FalseKeyword, K_FunctionDeclaration, K_FunctionExpression, K_GetAccessor, K_Identifier, K_InterfaceDeclaration, K_MethodDeclaration,
   K_MethodSignature, K_ModuleBlock, K_ModuleDeclaration, K_NoSubstitutionTemplateLiteral, K_NonNullExpression, K_NullKeyword, K_NumericLiteral, K_ObjectLiteralExpression, K_Parameter, K_ParenthesizedExpression,
   K_PrefixUnaryExpression, K_PrivateIdentifier, K_PropertyAccessExpression, K_PropertyAssignment, K_PropertyDeclaration, K_PropertySignature, K_QuestionQuestionEqualsToken, K_SatisfiesExpression, K_SetAccessor,
   K_ShorthandPropertyAssignment, K_SourceFile, K_StringLiteral, K_TemplateExpression, K_TrueKeyword, K_TypeAliasDeclaration, K_TypeAssertionExpression, K_TypeLiteral, K_VariableDeclaration, K_VariableDeclarationList,
@@ -20,7 +20,9 @@ import {
 } from "../flags.gen.ts";
 import { SYM_ASYNC_DISPOSE, SYM_ASYNC_ITERATOR, SYM_DISPOSE, SYM_ITERATOR, SYM_TO_PRIMITIVE, SYM_TO_STRING_TAG } from "../../../hir/types/type-tags.ts";
 import { brandFieldName } from "../../../hir/tree/segment.ts";
-import { INTERNAL_PREFIX, Tree, WELL_KNOWN_SYMBOLS, aliasedClass, isAmbientModule, isClassLike, literalKey, skipParens } from "../nodes.ts";
+import { INTERNAL_KEY_PREFIX } from "../../../hir/ids.ts";
+import { isInternalMark } from "../decorators.ts";
+import { INTERNAL_PREFIX, Tree, WELL_KNOWN_SYMBOLS, aliasedClass, isAmbientModule, isClassLike, isStdKey, literalKey, skipParens } from "../nodes.ts";
 import { functionScope, outermost, stripTypeOnly } from "../subset/context.ts";
 import { bodyUsesThis } from "../this.ts";
 import type { Unit } from "./unit.ts";
@@ -84,6 +86,7 @@ export class Names {
   private readonly u: Unit;
   private readonly tables = new Map<Node, ReadonlyMap<Node, string>>();
   private readonly late = new Map<Node, ReadonlySet<Node>>();
+  private readonly internal = new Map<Node, boolean>();
 
   constructor(u: Unit) { this.u = u; }
 
@@ -101,9 +104,46 @@ export class Names {
     const symbol = this.u.isUser || !name.startsWith("@@") ? undefined : SYMBOL_CODES.get(name.slice(2));
     return symbol === undefined ? { name, symbol: 0 } : { name: SYMBOL_KEY + name.slice(2), symbol };
   }
+  /**
+   * The member of a class is internal to the library: it has the mark `@internal`, is a field of a class that has it, or implements an
+   * internal member of a base class. The class of a program that has a member of the same name declares another one.
+   */
+  isInternal(d: Node): boolean {
+    const cls = parent(d);
+    if (!cls || kind(cls) !== K_ClassDeclaration || !nodeName(d) || kind(nodeName(d)) !== K_Identifier || kind(d) !== K_PropertyDeclaration && kind(d) !== K_MethodDeclaration && kind(d) !== K_GetAccessor && kind(d) !== K_SetAccessor) return false;
+    let known = this.internal.get(d);
+    if (known === undefined) this.internal.set(d, known = isStdKey(this.u.keyOf(d)) && (this.isMarked(d) || kind(d) === K_PropertyDeclaration && this.isMarked(cls) || this.implementsInternal(d, cls)));
+    return known;
+  }
+  private isMarked(n: Node): boolean { return modifiers(n).some((m) => kind(m) === K_Decorator && isInternalMark(this.u.c, m)); }
+  private implementsInternal(d: Node, cls: Node): boolean {
+    const { c } = this.u, sym = this.u.symbolOf(cls);
+    if (sym === 0) return false;
+    const isStatic = (modifierFlags(d) & MF_Static) !== 0, name = text(nodeName(d));
+    return baseTypesOf(c, declaredType(c, sym)).some((b) => {
+      const base = typeSymbol(b), of = isStatic && base ? typeOfSymbol(c, base) : b, p = propertyOf(c, of, name);
+      return p !== 0 && declarations(p).some((o) => o !== d && this.isInternal(o));
+    });
+  }
+  /** The key of the property `sym` that is written `name`. `at` is where it is used: all of its declarations have to agree on what it is. */
+  keyOf(sym: Sym, name: string, at: Node): string {
+    const all = sym ? declarations(sym) : [], internal = all.filter((d) => this.isInternal(d)).length;
+    if (internal === 0) return name;
+    if (internal < all.length) this.u.unsupported(at, `the member ${name}, which is @internal in one type of the union and not in another`);
+    return INTERNAL_KEY_PREFIX + name;
+  }
+  /** An assertion of the library must not turn an internal member into a public one of that name, which the object does not have. */
+  checkAssertion(from: Type, to: Type, at: Node): void {
+    if (this.u.isUser || !from || !to) return;
+    for (const p of propertiesOf(this.u.c, to)) {
+      const of = declarations(p).some((d) => this.isInternal(d)) ? 0 as Sym : propertyOf(this.u.c, from, symbolName(p));
+      if (of && declarations(of).some((d) => this.isInternal(d))) this.u.unsupported(at, `an assertion to a type whose member ${symbolName(p)} is not @internal as it is in the value`);
+    }
+  }
   /** The name of a property of a type; undefined for another unique symbol as the key */
   propertyKey(p: Sym): MemberKey | undefined {
     const name = symbolName(p);
+    if (declarations(p).some((d) => this.isInternal(d))) return { name: INTERNAL_KEY_PREFIX + name, symbol: 0 };
     if (!name.startsWith(INTERNAL_PREFIX + "@")) return this.stringKey(name);
     const symbol = name.slice(2).split("@", 1)[0]!, code = SYMBOL_CODES.get(symbol);
     return code === undefined ? undefined : { name: SYMBOL_KEY + symbol, symbol: code };
@@ -114,7 +154,7 @@ export class Names {
     switch (kind(name)) {
       case K_StringLiteral: case K_NoSubstitutionTemplateLiteral: return this.stringKey(text(name)).name;
       case K_PrivateIdentifier: return this.privateName(name);
-      case K_Identifier: return text(name);
+      case K_Identifier: return this.isInternal(parent(name)) ? INTERNAL_KEY_PREFIX + text(name) : text(name);
       case K_NumericLiteral: return String(Number(text(name)));
       case K_ComputedPropertyName: {
         const symbol = this.wellKnownSymbol(expression(name));
@@ -133,7 +173,7 @@ export class Names {
   functionName(name: Node): string {
     if (kind(name) === K_StringLiteral || kind(name) === K_NoSubstitutionTemplateLiteral) return text(name);
     const symbol = kind(name) === K_ComputedPropertyName ? this.wellKnownSymbol(expression(name)) : undefined;
-    return symbol !== undefined ? `[Symbol.${symbol}]` : this.memberName(name) ?? "";
+    return symbol !== undefined ? `[Symbol.${symbol}]` : kind(name) === K_Identifier ? text(name) : this.memberName(name) ?? "";
   }
   /** The `name` of a function or class expression: its own, else the one that its position gives it (NamedEvaluation); "" without one */
   evaluationName(n: Node): string {

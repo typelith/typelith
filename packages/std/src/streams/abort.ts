@@ -6,6 +6,7 @@ import { is, internal } from "lith:internal:core";
 // non-null assignment, as an event handler IDL attribute does); every listener gets an Event of type "abort". Internal abort
 // algorithms run first. DOMException carries just name / message / code.
 
+import { reflect } from "lith:reflect";
 import { __PlatformObject } from "../values/platform.js";
 import { weakCell, weakDeref } from "lith:internal:runtime";
 import { Console$error } from "../text/console.js";
@@ -86,14 +87,14 @@ export class AbortSignal extends EventTarget {
     this.__retain();
   }
 
-  override __retain(): void {
+  @internal override __retain(): void {
     const link = this.__link;
     if (link === null) return;
     const observed = this.__watched > 0 || this.__algorithms.length > 0 || this.__hasAbortListener();
     if (observed !== (link.observed !== null)) this.__observe(link, observed);
   }
 
-  __observe(link: Dependent, observed: boolean): void {
+  @internal __observe(link: Dependent, observed: boolean): void {
     link.observed = observed ? this : null;
     if (this.__sources === null) return;
     for (const source of this.__sources) {
@@ -102,7 +103,7 @@ export class AbortSignal extends EventTarget {
     }
   }
 
-  __unfollow(): void {
+  @internal __unfollow(): void {
     const link = this.__link;
     if (link !== null && this.__sources !== null) {
       for (const source of this.__sources) {
@@ -119,14 +120,14 @@ export class AbortSignal extends EventTarget {
   }
 
   // The first reason stays.
-  __mark(reason: unknown): void {
+  @internal __mark(reason: unknown): void {
     this.__aborted = true;
     this.__reason = reason;
     this.__unfollow();
   }
 
   // Marks every signal made from this one with any(), before a callback of any of them runs. Those have no dependents themselves.
-  __markDependents(): AbortSignal[] | null {
+  @internal __markDependents(): AbortSignal[] | null {
     const deps = this.__dependents;
     this.__dependents = null;
     if (deps === null) return null;
@@ -141,7 +142,7 @@ export class AbortSignal extends EventTarget {
   }
 
   // "run the abort steps"
-  __runAbort(): void {
+  @internal __runAbort(): void {
     const algorithms = this.__algorithms;
     this.__algorithms = [];
     for (let i = 0; i < algorithms.length; i++) {
@@ -242,9 +243,10 @@ export function __abortSignalAbort(s: AbortSignal, reason: unknown): void {
 
 @internal
 export class AbortController extends __PlatformObject {
-  readonly signal: AbortSignal = new AbortSignal();
+  readonly __signal: AbortSignal = new AbortSignal();
+  @reflect get signal(): AbortSignal { return this.__signal; }
   abort(reason?: unknown): void {
-    __abortSignalAbort(this.signal, reason);
+    __abortSignalAbort(this.__signal, reason);
   }
 }
 

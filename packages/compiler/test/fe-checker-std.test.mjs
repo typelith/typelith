@@ -55,6 +55,18 @@ function formatDiags(diags) {
 }
 
 describe("real checker: std-internal globals and object-literal receivers", () => {
+  it("keeps the members that a std class marks as internal under a key of their own", async () => {
+    const box = 'import { internal } from "lith:internal:core";\n@internal export class Box { __n: number = 1; @internal __get(): number { return this.__n; } @internal static __of(b: Box): number { const { __n } = b; return __n; } }\n'
+      + "export class Lid { @internal __n: number = 2; open: number = 3; }\nexport class Open { __n: number = 4; }\n";
+    const compileWith = async (line) => {
+      const { root, app } = makeRoot('console.log("x");\n', { "src/probe.ts": box + `export function probe(b: Box, l: Lid, o: Open): unknown { return ${line}; }\n` });
+      try { return await compile(app, join(root, "std")); } finally { rmSync(root, { recursive: true }); }
+    };
+    const messages = async (line) => formatDiags((await compileWith(line)).diagnostics);
+    assert.equal(await messages("[b.__n, b.__get(), Box.__of(b), b?.__n, (b as Box | Lid).__n, o.__n, (l as { open: number }).open]"), "");
+    assert.match(await messages("(b as Box | Open).__n"), /the member __n, which is @internal in one type of the union and not in another/);
+    assert.match(await messages("(b as { __n: number }).__n"), /an assertion to a type whose member __n is not @internal as it is in the value/);
+  });
   it("binds std's private imports to their declaration keys and HIR intrinsics", async () => {
     const probe = 'import { is, str, meta } from "lith:internal:core";\n' + "export function kind(x: unknown): number { return is.string(x) ? str.len(x as string) : meta.stdBrand(x); }\n";
     const { root, app } = makeRoot('console.log("x");\n', { "src/probe.ts": probe });

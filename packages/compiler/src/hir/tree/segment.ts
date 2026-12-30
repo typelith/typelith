@@ -229,8 +229,6 @@ export const DECL_FLAGS = {
   AUTO_ACCESSOR: 4194304,
   /** DECL_CTOR: the constructor stores `this.name` (fe/passes/t6/t6-definite-init.ts). The own-key order of errors needs it. */
   STORES_NAME: 8388608,
-  /** DECL_CLASS: a std class marked `@internal` (lith:internal:core): its own fields are internal, not enumerable. */
-  INTERNAL_FIELDS: 16777216,
 } as const;
 
 /** The hidden storage field of an auto-accessor or decorated getter `member` (DECL_FLAG_HIDDEN). */
@@ -243,7 +241,6 @@ export function brandFieldName(member: string): string {
   return `@brand${member}`;
 }
 
-export const DECL_FLAG_INTERNAL_FIELDS = DECL_FLAGS.INTERNAL_FIELDS;
 export const DECL_FLAG_NO_SIDE_EFFECTS = DECL_FLAGS.NO_SIDE_EFFECTS;
 export const DECL_FLAG_AMBIENT = DECL_FLAGS.AMBIENT;
 export const DECL_FLAG_STATIC = DECL_FLAGS.STATIC;

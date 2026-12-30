@@ -1,6 +1,7 @@
 // CryptoKey and what each algorithm does with one. A key carries its algorithm's code (Material), so sign, verify, encrypt, decrypt,
 // deriveBits and exportKey name no algorithm; only making a key does (subtle.ts), and a program links the algorithms it makes keys of.
 // Secrets live in a native object that clears them when it is released; they are never part of an error.
+import { internal } from "lith:internal:core";
 import {
   WebCrypto, type CipherKey, type DerivationKey, type MacKey, type PrivateKey,
 } from "lith:internal:system";
@@ -136,7 +137,7 @@ export class CryptoKey {
   get extractable(): boolean { return this.#extractable; }
   get algorithm(): object { return this.#algorithm; }
   get usages(): string[] { return this.#usages.slice(); }
-  static __materialOf(key: unknown): Material {
+  @internal static __materialOf(key: unknown): Material {
     if (!(key instanceof CryptoKey)) throw new TypeError("key is not of type 'CryptoKey'");
     return key.#material;
   }

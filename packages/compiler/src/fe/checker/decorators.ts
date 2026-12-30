@@ -34,7 +34,7 @@ function specifierTarget(c: Checker, n: Node, params: ModuleParams): string {
 }
 
 /** `internal` of lith:internal:core. */
-export function isInternalFields(c: Checker, d: Node): boolean {
+export function isInternalMark(c: Checker, d: Node): boolean {
   const x = expression(d);
   if (kind(x) !== K_Identifier) return false;
   const sym = unalias(c, symbolAt(c, x)), first = sym && symbolName(sym) === "internal" ? declarations(sym)[0] : undefined;

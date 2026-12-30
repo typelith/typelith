@@ -1,4 +1,4 @@
-import { arr, big, bytes, is, str, f64, f32, i32, i64 } from "lith:internal:core";
+import { internal, arr, big, bytes, is, str, f64, f32, i32, i64 } from "lith:internal:core";
 import { bytesNew, bytesNewShared, type Bytes, stringEncodeUtf8, stringUtf8Units, stringDecodeUtf8,
 } from "lith:internal:runtime";
 import { RangeError, TypeError } from "../values/errors.js";
@@ -40,7 +40,7 @@ export class ViewState {
 
 export class ArrayBuffer {
   #state: BufferState | null = null;
-  static __stateOf(value: unknown): BufferState | null {
+  @internal static __stateOf(value: unknown): BufferState | null {
     return value instanceof ArrayBuffer ? value.#state : null;
   }
   static isView(value: unknown): boolean {
@@ -74,7 +74,7 @@ export class ArrayBuffer {
 // of a SharedArrayBuffer (worker messages) is another SharedArrayBuffer over the same memory. Never detached.
 export class SharedArrayBuffer {
   #state: BufferState;
-  static __stateOf(value: unknown): BufferState | null {
+  @internal static __stateOf(value: unknown): BufferState | null {
     return value instanceof SharedArrayBuffer ? value.#state : null;
   }
   constructor(byteLength?: unknown) {
@@ -116,7 +116,7 @@ export class DataView {
   #offset: number;
   #length: number;
   #state: ViewState;
-  static __stateOf(value: unknown): ViewState | null {
+  @internal static __stateOf(value: unknown): ViewState | null {
     return value instanceof DataView ? value.#state : null;
   }
   constructor(buffer: unknown, byteOffset?: unknown, byteLength?: unknown) {
@@ -286,10 +286,10 @@ export class __TypedArray {
   #offset: i32 = 0 as i32;
   #length: i32 = 0 as i32;
   #state: TypedArrayState | null = null;
-  static __stateOf(value: unknown): TypedArrayState | null {
+  @internal static __stateOf(value: unknown): TypedArrayState | null {
     return value instanceof __TypedArray ? value.#state : null;
   }
-  static __init(v: __TypedArray, state: TypedArrayState): void {
+  @internal static __init(v: __TypedArray, state: TypedArrayState): void {
     v.#buffer = requireBuffer(state.buffer).token;
     v.#offset = f64.satToI32S(state.start);
     v.#length = f64.satToI32S(state.count);
@@ -299,18 +299,18 @@ export class __TypedArray {
   // [[ArrayLength]] (NaN, fractions and negative numbers are not; -0 is index 0). The window's end is checked against the
   // storage's current byte length, which is 0 once the buffer is detached: that one comparison rejects a detached buffer
   // and keeps every load inside the storage (bytes.* do not check).
-  static __at(v: __TypedArray, k: number, size: number): number {
+  @internal static __at(v: __TypedArray, k: number, size: number): number {
     const index = k | 0;
     if (index !== k || index < 0 || index >= v.#length) return -1;
     const at = v.#offset + index * size;
     return at + size > bytes.len(v.#buffer) ? -1 : at;
   }
   // The storage of v (read with a position from __at).
-  static __bytes(v: __TypedArray): Bytes { return v.#buffer; }
+  @internal static __bytes(v: __TypedArray): Bytes { return v.#buffer; }
   // [[ArrayLength]]: 0 once the buffer is detached.
-  static __length(v: __TypedArray): number { return bytes.isDetached(v.#buffer) ? 0 : v.#length; }
+  @internal static __length(v: __TypedArray): number { return bytes.isDetached(v.#buffer) ? 0 : v.#length; }
   // Deep equality compares the visible bytes of two validated views.
-  static __iterElement(v: __TypedArray, k: number): number {
+  @internal static __iterElement(v: __TypedArray, k: number): number {
     const x = __rt_typedArrayGet(v, k);
     if (x === undefined) throw new TypeError("Typed array element is undefined");
     return x;

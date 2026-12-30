@@ -142,7 +142,7 @@ export class __Body extends __PlatformObject {
   __hasBody: boolean = false;
   __bytes: Uint8Array | null = null;
   __blob: Blob | null = null;
-  __fileRange(): __FileRange | null {
+  @internal __fileRange(): __FileRange | null {
     if (this.__blob === null || this.__used) return null;
     // Inspecting response.body must not bypass the native check of an announced interval.
     if (this.__stream !== null && this.__blob.__selectedRange === null) return null;
@@ -177,14 +177,14 @@ export class __Body extends __PlatformObject {
   }
   // Only an untouched asset is an immutable snapshot. Files still need
   // their usual stream observation, and a materialized body may be locked.
-  __takeAsset(): Blob | null {
+  @internal __takeAsset(): Blob | null {
     if (this.__blob === null || !this.__blob.__isAsset() || this.__stream !== null || this.__used) return null;
     this.__used = true;
     this.__open = null;
     return this.__blob;
   }
   // The body's bytes; not to be mutated when they are this.__bytes.
-  __consume(limit = MAX_BODY): Promise<unknown> {
+  @internal __consume(limit = MAX_BODY): Promise<unknown> {
     if (!this.__hasBody) return __sResolved(new Uint8Array(0));
     let s = this.__stream;
     if (this.bodyUsed || (s !== null && s.__reader !== null)) return __sRejected(new TypeError("Body is unusable: Body has already been read"));
@@ -204,7 +204,7 @@ export class __Body extends __PlatformObject {
     return __sResolved(this.__bytes);
   }
   // Set the body from a BodyInit; the result is the default Content-Type.
-  __init(body: unknown): string | null {
+  @internal __init(body: unknown): string | null {
     if (body === undefined || body === null) return null;
     this.__hasBody = true;
     if (__isReadableStream(body)) {
@@ -231,7 +231,7 @@ export class __Body extends __PlatformObject {
     return "text/plain;charset=UTF-8";
   }
   // Clone the body into `to`: a stream tees, keeping one branch here.
-  __cloneInto(to: __Body): void {
+  @internal __cloneInto(to: __Body): void {
     to.__hasBody = this.__hasBody;
     if (!this.__hasBody) return;
     // A materialized byte stream still has a reusable source for redirects.
@@ -248,7 +248,7 @@ export class __Body extends __PlatformObject {
     this.__stream = branches[0]!;
     to.__stream = branches[1]!;
   }
-  __unusable(): boolean {
+  @internal __unusable(): boolean {
     const s = this.__stream;
     return this.bodyUsed || (s !== null && s.__reader !== null);
   }

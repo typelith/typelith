@@ -155,7 +155,6 @@
     "GENERATOR",
     "HASH_PRIVATE",
     "HIDDEN",
-    "INTERNAL_FIELDS",
     "LITERAL",
     "NO_SIDE_EFFECTS",
     "PRIVATE",

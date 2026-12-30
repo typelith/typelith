@@ -1,3 +1,4 @@
+import { isUnreachableByName } from "../../mir/ir/object-layout.ts";
 import { OPEN_RECEIVERS, SelectorDemands, type AccessKind } from "../../hir/types/receiver-demand.ts";
 import { emitLayoutError } from "../hot-reload/m5-hot-layout.ts";
 import { inspectEntry, inspectEntries, layoutEntry, layoutEntries } from "../hot-reload/m5-hot-entries.ts";
@@ -984,11 +985,11 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
     const nativeSym = typeName === undefined ? "null" : `@class.native.${k}`;
     if (typeName !== undefined) defs.push(staticStringDef(nativeSym, typeName, "private unnamed_addr"));
     const members = typeMembers({ view, nativeClasses: input.nativeClasses ?? new Map() }, cls, unit.hot);
-    // Cross-program clones also need the names of private backing slots (e.g. #state).
+    // Cross-program clones and the debugger also need the names of private and internal backing slots (e.g. #state).
     // Hidden data rows are metadata only, never JS properties.
     const brand = brandOf(cls);
     if (brand !== 0) {
-      for (const f of cls.fields) if (f.hidden) {
+      for (const f of cls.fields) if (isUnreachableByName(f)) {
         members.push({ kind: "data", name: f.name, slot: f.slot, flags: MEMBER_HIDDEN, valueType: undefined });
       }
     }

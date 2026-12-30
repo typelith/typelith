@@ -1,4 +1,4 @@
-import { is, str } from "lith:internal:core";
+import { internal, is, str } from "lith:internal:core";
 import { weakIsKey as isWeakKey, weakCell, weakDeref, weakFinAdd, weakFinRemove, weakClearKept, weakFinRegistry, weakFinTake } from "lith:internal:runtime";
 import { TypeError } from "../values/errors.js";
 import { __rt_toString } from "../values/core.js";
@@ -24,7 +24,7 @@ export class WeakRef<T> {
 export class FinalizationRegistry<T> {
   // hidden (#): no own properties, as in JS; the brand hook below names the class for display
   #cleanup: (held: T) => void;
-  static __cleanupOf(r: unknown): (held: unknown) => void {
+  @internal static __cleanupOf(r: unknown): (held: unknown) => void {
     return (r as FinalizationRegistry<unknown>).#cleanup;
   }
 

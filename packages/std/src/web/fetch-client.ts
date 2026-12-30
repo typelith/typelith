@@ -97,7 +97,7 @@ export class __Fetch {
     this.__url = request.__url;
     this.__body = null;
   }
-  __start(): void {
+  @internal __start(): void {
     const scheme = this.__url.__rec.scheme;
     if (scheme === "data" && this.__redirects === 0) {
       const uri = this.__url.__rec.serialize(true);
@@ -182,14 +182,14 @@ export class __Fetch {
       this.__reject(__fetchFailed(e));
     }
   }
-  __cancel(reason: unknown): void {
+  @internal __cancel(reason: unknown): void {
     const source = this.__upload;
     this.__upload = null;
     if (source !== null && __rsIsReadable(source)) __sSetHandled(__rsCancel(source, reason));
     if (this.__transfer !== null) this.__transfer.cancel();
     this.__transfer = null;
   }
-  __reject(e: unknown): void {
+  @internal __reject(e: unknown): void {
     if (this.__settled) return;
     this.__settled = true;
     if (this.__held !== null) this.__held.inspectReject();
@@ -197,7 +197,7 @@ export class __Fetch {
     this.__finish();
     __sReject(this.__promise, e);
   }
-  __finish(): void {
+  @internal __finish(): void {
     // fetch always owns a fresh Request, including when its input was a Request.
     this.__request.signal.__unfollow();
     this.__response = null;
@@ -211,7 +211,7 @@ export class __Fetch {
     if (this.__upload !== null) this.__cancel(undefined);
   }
   // Follow, stop on or hand out the head that arrived.
-  __head(native: HttpResponseHead, transfer: HttpTransfer): void {
+  @internal __head(native: HttpResponseHead, transfer: HttpTransfer): void {
     const status = native.status;
     const r = new Response();
     if (native.watched) {

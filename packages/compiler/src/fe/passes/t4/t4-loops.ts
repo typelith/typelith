@@ -7,7 +7,7 @@ import { T4PassBase } from "./t4-base.ts";
 // 4) runT4Desugar(work, typeTable, helpers) is the unified entry (removes all 18 target TK_* kinds and compound TK_ASSIGN).
 // No node:* dependency, no TS enum, no constructor parameter properties, no mutable module state.
 
-import {
+import { INTERNAL_KEY_PREFIX,
   NO_NODE,
   NO_TYPE,
   asBindingId,
@@ -847,7 +847,7 @@ class LoopAndUsingDesugarer extends T4PassBase {
       };
       const nextStr = work.internStr("next");
       const doneStr = work.internStr("done");
-      const valueStr = work.internStr("value");
+      const valueStr = work.internStr(isAwait ? INTERNAL_KEY_PREFIX + "value" : "value"); // `for await` reads the record of the library
 
       const setupStmts: StmtId[] = [];
       const srcTemp = this.newTemp("iterable", inferExprType(work, iterExpr));
@@ -887,7 +887,7 @@ class LoopAndUsingDesugarer extends T4PassBase {
       );
 
       const asyncClose = () => ed.ifStmt(asyncCall("asyncIterReturn", [iter()]), ed.block([
-        ed.exprStmt(asyncCall("asyncIterCloseCheck", [ed.awaitExpr(unknownTy, ed.prop(unknownTy, iter(), work.internStr("result")))])),
+        ed.exprStmt(asyncCall("asyncIterCloseCheck", [ed.awaitExpr(unknownTy, ed.prop(unknownTy, iter(), work.internStr(INTERNAL_KEY_PREFIX + "result")))])),
       ]));
       const cleanup = iteratorCleanup(this.helperCtx(), this.counter, iterTemp, () => emitTempIdent(tb, needCloseTemp),
         undefined, isAwait ? asyncClose : undefined);

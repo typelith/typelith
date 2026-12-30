@@ -125,22 +125,22 @@ export class Blob extends __PlatformObject {
   __selectedRange: __FileRange | null = null;
   #external: ByteSource | null = null;
 
-  static __fromAsset(handle: StaticAsset): Blob {
+  @internal static __fromAsset(handle: StaticAsset): Blob {
     const blob = new Blob([], { type: "application/octet-stream" });
     blob.#external = new AssetSource(handle);
     return blob;
   }
 
-  __isAsset(): boolean { return this.#external instanceof AssetSource; }
+  @internal __isAsset(): boolean { return this.#external instanceof AssetSource; }
 
-  static __attachBytes(value: unknown, source: ByteSource): void {
+  @internal static __attachBytes(value: unknown, source: ByteSource): void {
     if (!(value instanceof Blob)) throw new TypeError("Expected a file");
     value.#external = new CallbackSource(source);
   }
 
   // FsFile inherits the ambient File type seen by user code. The implementation
   // owns the internal slot, which is deliberately absent from the public lib.
-  static __attachFile(value: unknown, source: __FileSource): void {
+  @internal static __attachFile(value: unknown, source: __FileSource): void {
     if (!(value instanceof Blob)) throw new TypeError("Expected a file");
     value.__source = source;
   }
@@ -173,11 +173,11 @@ export class Blob extends __PlatformObject {
   get type(): string { return this.#type; }
 
   /** Whether some of the bytes are still in a file. */
-  __onDisk(): boolean {
+  @internal __onDisk(): boolean {
     return this.__source !== null || this.#hasDiskPart;
   }
   /** For structuredClone; null: not possible. */
-  override __clone(): Blob | null { return this.__onDisk() ? null : this.slice(0, undefined, this.#type); }
+  @internal override __clone(): Blob | null { return this.__onDisk() ? null : this.slice(0, undefined, this.#type); }
 
   // Keep relative indices until observation, so even negative and chained
   // fs.file(...).slice(...) calls require no stat or open at construction.
@@ -242,7 +242,7 @@ export class Blob extends __PlatformObject {
   // is observed once and every enclosing slice windows that same number. A path
   // that is not a regular file is not a body (the source throws), and so is a
   // slice of one.
-  __fileRange(): __FileRange | null {
+  @internal __fileRange(): __FileRange | null {
     if (this.__selectedRange !== null) return this.__selectedRange;
     const slices: Blob[] = [];
     let blob: Blob = this;
@@ -346,7 +346,7 @@ export class File extends Blob {
     const modified = time === undefined ? Date.now() : +time;
     this.#modified = Number.isNaN(modified) ? 0 : modified;
   }
-  override __clone(): Blob | null {
+  @internal override __clone(): Blob | null {
     return this.__onDisk() ? null : new File([this], this.#name, { type: this.type, lastModified: this.lastModified });
   }
   get name(): string { return this.#name; }
@@ -421,7 +421,7 @@ export class FormData extends __PlatformObject {
 
   // Snapshot the entry list at Request/Response construction. Binary parts
   // retain their Blob source; filenames cannot inject MIME headers.
-  __multipart(): Blob {
+  @internal __multipart(): Blob {
     const boundary = "----lith-" + Crypto$randomUUID();
     const parts: (string | Blob)[] = [];
     for (const entry of this.#entries) {

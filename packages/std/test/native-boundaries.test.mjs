@@ -288,19 +288,24 @@ test("long abort deadlines, fetch signal cleanup and directory upload errors", (
   writeFileSync(file, `
     import { exit } from "lith:process";
     import { file } from "lith:fs";
+    const source = new AbortController();
+    async function upload(): Promise<WeakRef<object>> {
+      const body = file(".");
+      try {
+        await fetch("http://localhost/", { signal: source.signal, body, method: "POST" });
+      } catch (e) { console.log((e as { code: string }).code); }
+      return new WeakRef<object>(body);
+    }
     async function run(): Promise<void> {
       const long = AbortSignal.timeout(4294967295);
-      const source = new AbortController();
-      try {
-        await fetch("http://localhost/", { signal: source.signal, body: file("."), method: "POST" });
-      } catch (e) { console.log((e as { code: string }).code); }
-      console.log((source.signal as unknown as { __algorithms: unknown[] }).__algorithms.length);
-      setTimeout(() => { console.log(long.aborted); exit(0); }, 25);
+      const body = await upload();
+      // The signal lives on; what it holds of the failed request would keep the body alive.
+      setTimeout(() => { console.log(body.deref() === undefined, source.signal.aborted, long.aborted); exit(0); }, 25);
     }
     run();
   `);
   const output = execFileSync(nativeLith(), ["run", file], { cwd: dir.path, encoding: "utf8", timeout: 180000 });
-  assert.equal(output.trim(), "EISDIR\n0\nfalse");
+  assert.equal(output.trim(), "EISDIR\ntrue false false");
 });
 
 // The objects of std's Web classes, as a program makes them: none has an own enumerable property, as in Node.
@@ -734,14 +739,38 @@ test("a std class keeps its internal fields out of Object.keys, JSON, spread, fo
   assert.doesNotMatch(logged, /__\w+:|secret-token/);
 });
 
-test("every std class with a __ field is marked @internal", () => {
+const isMarked = node => [...node.modifiers ?? []].some(m => ts.isDecorator(m) && m.expression.getText() === "internal");
+const isMember = node => ts.isPropertyDeclaration(node) || ts.isMethodDeclaration(node) || ts.isGetAccessorDeclaration(node) || ts.isSetAccessorDeclaration(node);
+const isInternal = node => isMember(node) && (isMarked(node) || ts.isPropertyDeclaration(node) && isMarked(node.parent));
+
+// The compiler refuses to mix a marked and an unmarked member where it sees both. A value of unknown type tells it nothing: a type of the
+// library that declares the name without the mark would read a member that no object has.
+test("a type of std does not declare the name of an internal member without its mark", () => {
+  const root = new URL("../", import.meta.url), internal = new Set(), open = [], isPublic = new Set();
+  for (const file of readdirSync(root, { recursive: true }).filter(name => name.endsWith(".ts") && !/(^|\/)(node_modules|test)\//.test(name))) {
+    const tree = ts.parse(file, readFileSync(new URL(file, root), "utf8"));
+    const visit = node => {
+      const name = node.name?.getText(tree);
+      if (isInternal(node)) internal.add(name);
+      else if (ts.isPropertySignatureDeclaration(node) || ts.isMethodSignatureDeclaration(node) || isMember(node)) {
+        if (file.endsWith(".d.ts")) isPublic.add(name);
+        else if (!isMember(node)) open.push([name, file]);
+      }
+      node.forEachChild(visit);
+    };
+    visit(tree);
+  }
+  assert.ok(internal.size > 100 && isPublic.size > 100);
+  assert.deepEqual(open.filter(([name]) => internal.has(name) && !isPublic.has(name)), []);
+});
+
+test("every std class with a __ member marks it @internal", () => {
   const src = new URL("../src/", import.meta.url);
   const unmarked = [];
   for (const file of readdirSync(src, { recursive: true }).filter(name => name.endsWith(".ts"))) {
     const tree = ts.parse(file, readFileSync(new URL(file, src), "utf8"));
     const visit = node => {
-      if (ts.isClassDeclaration(node) && node.members.some(m => ts.isPropertyDeclaration(m) && m.name.getText(tree).startsWith("__"))
-        && !node.modifiers?.some(m => ts.isDecorator(m) && m.expression.getText(tree) === "internal")) unmarked.push(`${file}: ${node.name?.text}`);
+      if (isMember(node) && ts.isClassDeclaration(node.parent) && node.name.getText(tree).startsWith("__") && !isInternal(node)) unmarked.push(`${file}: ${node.name.getText(tree)}`);
       node.forEachChild(visit);
     };
     visit(tree);
