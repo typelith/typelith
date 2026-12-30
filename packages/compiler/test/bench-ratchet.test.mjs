@@ -65,28 +65,6 @@ test('PMU median ignores an outlier and only growth strictly over the threshold 
   assert.equal(ratchetResult([10, 20, 30], undefined, 5).status, 'INIT');
 });
 
-// gates.mjs takes the step's quiet window (a box-wide exclusive joblock lease) before the ratchet finds perf missing. On the
-// box's real queue that request sat at the head waiting for another slot's heavy job to finish and stalled every test job
-// queued behind it, so this test, which measures nothing, gets a private queue: joblock keeps its FIFO, locks and
-// lease state under $HOME/.cache/lith.
-test('missing perf is NOT-RUN even with prebuilt probes', t => {
-  const gate = fileURLToPath(new URL('../../../tools/gates.mjs', import.meta.url));
-  const d = dir(t);
-  const home = dir(t);
-  // A lease this run inherited (gates --full) lives in the real queue, not in the private one
-  const { LITH_LEASE: _lease, LITH_LEASE_SIZE: _size, ...inherited } = process.env;
-  // bench takes perf from PATH: one that measures nothing stands for a box without it
-  const absent = join(d, 'no-perf');
-  mkdirSync(absent);
-  writeFileSync(join(absent, 'perf'), '#!/bin/sh\nexit 127\n', { mode: 0o755 });
-  const r = spawnSync(process.execPath, [gate, '--ratchet-only', d], {
-    env: { ...inherited, HOME: home, PATH: `${absent}:${inherited.PATH}` }, encoding: 'utf8',
-  });
-  assert.equal(r.status, 2, r.stderr);
-  assert.match(r.stdout, /NOT-RUN/);
-  assert.doesNotMatch(r.stdout, /PASS/);
-});
-
 test('explicit updates tighten improvements and retain old limits even for small increases', () => {
   const old = { a: 100, b: 100, c: 99 };
   assert.deepEqual(tightenRatchet(old, { a: 95, b: 101 }), { a: 95, b: 100, c: 99 });

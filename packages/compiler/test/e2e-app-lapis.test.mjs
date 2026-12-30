@@ -26,8 +26,8 @@ test("default hello is GUI-free and shard selection exposes the Lapis manifest",
     return manifestFromRows(index.rows.filter(r => slots.has(index.keys.get(r.shard))), libDir);
   }
   const lapis = provider("lapis-core");
-  // The archive is built once by `gates.mjs --full` (tools/lith-native.mjs lapis-archive, after liblith); a test never runs cargo.
-  assert.ok(existsSync(lapis), `${lapis} is missing: run node tools/lith-native.mjs lapis-archive (gates --full does it before the tests)`);
+  // The archive is built once by the gates (tools/lith-native.mjs lapis-archive, after liblith); a test never runs cargo.
+  assert.ok(existsSync(lapis), `${lapis} is missing: run node tools/lith-native.mjs lapis-archive (the gates do it before the tests)`);
   const manifest = readLiblithManifest(readFileSync(standard), standard);
   assert.equal(manifest.hot, true, "default/liblith.a must enable hot");
   assert.ok(!manifest.appModules.some((mod) => mod.specifier === "lith:native:lapis"));

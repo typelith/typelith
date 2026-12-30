@@ -31,6 +31,7 @@ export const DEFAULT_RATCHET_BASELINE = join(LITH, "tools/bench/ratchet-baseline
 import { exec } from "./lib/exec.mjs";
 import { median, summarizeStats } from "./lib/stats.mjs";
 import { watchFixtureSource, WATCH_FUNCTION_COUNT } from "./lib/watch.mjs";
+import { shards } from "./gates/suites/archives.mjs";
 import { loadRatchetBaseline, parseInstructions, ratchetResult, tightenRatchet } from "./lib/ratchet.mjs";
 
 export { summarizeStats, watchFixtureSource, WATCH_FUNCTION_COUNT, loadRatchetBaseline, ratchetResult, tightenRatchet };
@@ -271,6 +272,8 @@ async function runRatchet() {
   const baselineMap = loaded.map;
   if (!prebuilt) {
     try {
+      const failed = shards();
+      if (failed) return notRun(failed.why);
       lith = nativeLith();
     } catch (e) {
       return notRun(e.message);

@@ -3,7 +3,7 @@
 // - F10:      type-entry-parity (hir/types/types.ts Id fields vs formal/LithFormal/EngineTypes/TypeEntry.lean TypeId fields)
 // - F12:      formal-owned (module top-level declarations only; local names inside functions never false-positive)
 // - no-core-json extended to packages/compiler/src/driver/** (watch.ts strictly covered, never whitelisted)
-// - the order of the heavy tiers: compare-typs after formal-lean, the native lith before what starts it
+// - the order of the catalogue: what builds lith before what starts it
 // - all 7 check-detour-diff bypass sets blocked even with Coordinator-Approved commit trailer, lifted only by CLI --approve
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,6 +22,7 @@ import {
   topLevelDeclaredNames,
 } from '../../../tools/gates/surface.mjs';
 import { detourAlarms, readChanges } from '../../../tools/check-detour-diff.mjs';
+import { SUITES, suiteById } from '../../../tools/gates/catalogue.mjs';
 
 const LITH_ROOT = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 
@@ -247,19 +248,13 @@ test('blocks JSON.stringify/parse in driver/watch/watch.ts and driver/cli.ts whi
   assert.ok(problems.some(p => p.includes('driver/cli.ts')), 'driver/cli.ts must be blocked');
 });
 
-// ---- compare-typs runs only in the heavy tiers ----
+// ---- the order of the catalogue ----
 
-test('gates.mjs runs compare-typs after formal-lean in the heavy tiers only, and the native lith before what starts it', () => {
-  const plan = (...args) => {
-    const r = spawnSync(process.execPath, [join(LITH_ROOT, 'tools/gates.mjs'), ...args, '--explain'], { cwd: LITH_ROOT, encoding: 'utf8' });
-    assert.equal(r.status, 0, r.stderr);
-    return r.stdout;
-  };
-  assert.equal(plan().includes('compare-typs'), false);
-  const full = plan('--full'), lean = full.indexOf('RUN   formal-lean'), compare = full.indexOf('RUN   compare-typs');
-  const native = full.indexOf('RUN   lith-native');
-  assert.ok(lean >= 0 && compare > lean);
-  for (const step of ['compare-typs', 'ir-spine', 'std-corpus', 'guard-admission', 'node-tests']) assert.ok(native > 0 && full.indexOf('RUN   ' + step) > native, step + ' starts the native lith');
+test('the suites that need lith come after its build, and those that need Lean run in no light tier', () => {
+  const at = id => SUITES.findIndex(suite => suite.id === id);
+  for (const { id, needs } of SUITES) if (needs.includes('lith')) assert.ok(at(id) > at('build/lith'), id + ' starts the native lith');
+  for (const id of ['lean/proofs', 'lean/types', 'lean/admission']) assert.equal(suiteById(id).when, 'mr');
+  assert.ok(at('lean/types') > at('lean/proofs'));
 });
 
 // ---- all 7 bypass sets blocked in real git repo even with Coordinator-Approved commit trailer ----

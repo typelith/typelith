@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { componentInputs } from "../build/component-inputs.mjs";
 import { compareBuilds, listBuild, listName, verdictText } from "../gates/built.mjs";
-import { mergeBase } from "../gates/scope.mjs";
+import { mergeBase } from "../gates/change.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const REPOSITORY = process.env.GITHUB_REPOSITORY;

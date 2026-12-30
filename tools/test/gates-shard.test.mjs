@@ -4,7 +4,6 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { nodePlan } from "../gates/test-files.mjs";
-import { SUITES } from "../gates/catalogue.mjs";
 import { parseShard, shardGroups, shardOf, timeWeights } from "../gates/shard.mjs";
 
 test("the shards hold every item once, and the long ones are spread", () => {
@@ -41,14 +40,13 @@ test("a shard outside 1..n is refused", () => {
 
 test("the recorded times name most of the test files, so that the shards are even", () => {
   const root = resolve(import.meta.dirname, "../.."), times = JSON.parse(readFileSync(join(root, "tools/gates/test-times.json"), "utf8"));
-  const plan = nodePlan(root), files = [...plan["node-tests"], ...plan["node-watch"], ...plan["node-serial"]];
+  const files = Object.values(nodePlan(root)).flat();
   assert.ok(files.filter(file => file in times).length > files.length * 0.8);
 });
 
-test("the gates take a shard of every suite that the catalogue splits", () => {
-  const split = SUITES.filter(suite => suite.shards > 1);
-  for (const { id, shards } of [...split, { id: "compiler/bootstrap", shards: 2 }]) {
-    const run = spawnSync(process.execPath, ["--no-warnings", "tools/gates.mjs", "--tier", "daily", "--step", id, "--shard", `2/${shards}`, "--explain"], { cwd: resolve(import.meta.dirname, "../.."), encoding: "utf8" });
-    assert.equal(run.status === 0, split.some(suite => suite.id === id), `${id}: ${run.stdout}${run.stderr}`);
+test("the gates take a shard of every suite that can be split, and of no other", () => {
+  for (const [id, can] of [["compiler/e2e", true], ["compiler/corpus-dev", true], ["compiler/fuzz-mir", true], ["compiler/bootstrap", false], ["compiler/inspector", false]]) {
+    const run = spawnSync(process.execPath, ["--no-warnings", "tools/gates.mjs", "--tier", "daily", "--step", id, "--shard", "2/3", "--explain"], { cwd: resolve(import.meta.dirname, "../.."), encoding: "utf8" });
+    assert.equal(run.status === 0, can, `${id}: ${run.stdout}${run.stderr}`);
   }
 });

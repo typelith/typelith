@@ -1,5 +1,5 @@
 // 200-function watch latency & structural restarts against the real factory `liblith.a`
-// (ZERO fake `hot.o`, ZERO hardcoded `/opt/homebrew` paths, non-flaky under concurrent `node-tests`).
+// (ZERO fake `hot.o`, ZERO hardcoded `/opt/homebrew` paths, non-flaky under concurrent tests).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';

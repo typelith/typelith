@@ -3,9 +3,8 @@
 
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { stripComments as stripTsComments } from './surface.mjs';
+import * as ts from '../lib/typescript.mjs';
 
-export { stripTsComments };
 
 /** Find matching closing delimiter starting at `openIdx` (where `text[openIdx] === openCh`), or `-1` if unbalanced. */
 export function balancedEnd(text, openIdx, openCh = '{', closeCh = '}') {
@@ -169,4 +168,49 @@ export function stripMarkdownCode(md) {
   // 2. Blank out inline code spans (`...` or ``...``) without crossing blank lines
   text = text.replace(/(`+)([^`]|(?!\1)`)*?\1/g, (m) => m.replace(/[^\n]/g, ' '));
   return text;
+}
+
+// One gates.mjs process strips the same file for several gates (cleanup, ratchet, declPath, emit-abi, repo-boundary).
+const stripped = new Map();
+export function stripTsComments(text) {
+  if (!text.includes('//') && !text.includes('/*')) return text;
+  if (!stripped.has(text)) stripped.set(text, strip(text));
+  return stripped.get(text);
+}
+
+function strip(text) {
+  const K = ts.SyntaxKind;
+  const scanner = ts.createScanner(false, ts.LanguageVariant.Standard, text);
+  // Only the parser knows whether / starts a regexp or } resumes a template.
+  // Parse lazily and tolerate diagnostics: gates also scan fragments and Go sources.
+  let spans;
+  function contextualEnd(start) {
+    if (!spans) {
+      spans = new Map();
+      const source = ts.parse('input.ts', text);
+      function visit(node) {
+        if (node.kind === K.RegularExpressionLiteral || node.kind === K.TemplateMiddle || node.kind === K.TemplateTail) {
+          spans.set(node.getStart(source), node.end);
+        } else {
+          node.forEachChild(visit);
+        }
+      }
+      visit(source);
+    }
+    return spans.get(start);
+  }
+
+  let result = '', cursor = 0;
+  let sawTemplateHead = false;
+  for (let kind = ts.nextToken(scanner); kind !== K.EndOfFile; kind = ts.nextToken(scanner)) {
+    if (kind === K.TemplateHead) sawTemplateHead = true;
+    if (kind === K.SlashToken || kind === K.SlashEqualsToken || (sawTemplateHead && kind === K.CloseBraceToken)) {
+      const end = contextualEnd(scanner.getTokenStart());
+      if (end !== undefined) scanner.resetTokenState(end);
+    } else if (kind === K.SingleLineCommentTrivia || kind === K.MultiLineCommentTrivia) {
+      result += text.slice(cursor, scanner.getTokenStart()) + scanner.getTokenText().replace(/[^\r\n\u2028\u2029]/g, ' ');
+      cursor = scanner.getTokenEnd();
+    }
+  }
+  return result + text.slice(cursor);
 }

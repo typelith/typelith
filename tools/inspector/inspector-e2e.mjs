@@ -32,7 +32,7 @@ export function inspectorSuite(jobs) {
   } finally {
     rmSync(warm, { recursive: true, force: true });
   }
-  return runNodeFiles(root, [...nodePlan(root)["inspector-e2e"], "tools/stress/commands-e2e.mjs"],
+  return runNodeFiles(root, [...nodePlan(root)["compiler/inspector"], "tools/stress/commands-e2e.mjs"],
     { workers: jobs, env });
 }
 if (import.meta.main) {

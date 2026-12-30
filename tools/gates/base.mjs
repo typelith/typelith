@@ -1,23 +1,17 @@
 // What a change means where its paths do not say it: the files that are compared as data with those of the base commit.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
-const git = (root, ...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 1 << 26 });
+const git = (root, ...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "ignore"] });
 
 /** The workspace packages of `base`: directory under packages/ → its package.json. */
 export function basePackages(root, base) {
   const files = git(root, "ls-tree", "-r", "-z", "--name-only", base, "--", "packages").split("\0").filter(file => /^packages\/[^/]+\/package\.json$/.test(file));
   return new Map(files.map(file => [file.split("/")[1], JSON.parse(git(root, "show", `${base}:${file}`))]));
-}
-
-/** The packages of `base` that named `dir` as a dependency. */
-export function baseDependents(packages, dir) {
-  const name = packages.get(dir).name;
-  return [...packages].filter(([, meta]) => ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"].some(kind => meta[kind]?.[name] !== undefined)).map(([other]) => other);
 }
 
 /** The maps of a pnpm lock file, one object for each of its YAML documents. A scalar, a list item or `{…}` stays the text it is. */
@@ -73,8 +67,23 @@ export function changedImporters(before, after) {
 }
 
 /** `changedImporters` of the lock file of `base` and the one in the working tree. */
-export function lockChanges(root, base, after) {
-  return changedImporters(git(root, "show", `${base}:pnpm-lock.yaml`), after);
+export function lockChanges(root, base) {
+  return changedImporters(git(root, "show", `${base}:pnpm-lock.yaml`), readFileSync(join(root, "pnpm-lock.yaml"), "utf8"));
+}
+
+/** Whether the manifest of the root differs only in what people start by hand. */
+export function onlyScripts(root, base) {
+  const [was, is] = [git(root, "show", `${base}:package.json`), readFileSync(join(root, "package.json"), "utf8")].map(text => ({ ...JSON.parse(text), scripts: undefined }));
+  return isDeepStrictEqual(was, is);
+}
+
+/** Fields of a package.json that decide what an import of the package loads, and how. The others are for people and registries. */
+const RESOLVED = ["name", "type", "main", "types", "exports", "imports", "lith", "sideEffects", "dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
+
+/** Whether the manifest `file` says the same as in `base` to who resolves an import. */
+export function resolvesAlike(root, base, file) {
+  const read = text => { const all = JSON.parse(text); return RESOLVED.map(field => all[field]); };
+  try { return isDeepStrictEqual(read(git(root, "show", `${base}:${file}`)), read(readFileSync(join(root, file), "utf8"))); } catch { return false; } // new, gone or no JSON
 }
 
 // run in a process of its own: two catalogues have the same module names
