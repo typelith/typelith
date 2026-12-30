@@ -71,7 +71,8 @@ export async function startGnome(session, shell) {
   await session.waitName(NAME, 60000);
   // The bus would start it on demand: this program takes the notices of other applications and hands them to the shell.
   const service = readFileSync(join(realpathSync(shell), "../../share/dbus-1/services/org.gnome.Shell.Notifications.service"), "utf8");
-  session.start(/^Exec=(.*)$/m.exec(service)[1]);
+  const [command, ...args] = /^Exec=(.*)$/m.exec(service)[1].split(" "); // some distributions start it through gjs
+  session.start(command, args);
   await session.waitName("org.freedesktop.Notifications");
   env.WAYLAND_DISPLAY = "wayland-lith";
   const call = (method) => {

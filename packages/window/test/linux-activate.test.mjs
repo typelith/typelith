@@ -10,6 +10,7 @@ import { after, test } from "node:test";
 import { Session, build, find, library, missing, until } from "../../../tests/linux-env/harness.mjs";
 import { startGnome } from "../../../tests/linux-env/gnome.mjs";
 import { VirtualPointer } from "../../../tests/lapis-probe/linux-window/wayland.mjs";
+import { X11 } from "../../../tests/lapis-probe/linux-window/x11.mjs";
 
 const PKG = resolve(import.meta.dirname, "..");
 const LITH = resolve(PKG, "../..");
@@ -116,7 +117,12 @@ test("a click on a notice brings a minimized X11 window to the front", { skip: s
       await until("the notice", () => session.run(tool.dunstctl, ["count", "displayed"]).stdout.trim() === "1");
       session.run(tool.dunstctl, ["action", "0"]);
     },
-    quit: async () => xdo("windowquit", await id("app")),
+    // as a window manager asks a window to close; `xdotool windowquit` is not in every release of it
+    async quit() {
+      const x = await X11.open(session.env.DISPLAY);
+      await x.closeWindow(Number(await id("app")));
+      x.close();
+    },
     attention: async () => session.run(tool.xprop, ["-id", await id("app"), "_NET_WM_STATE"]).stdout.includes("DEMANDS_ATTENTION"),
   };
 }));
