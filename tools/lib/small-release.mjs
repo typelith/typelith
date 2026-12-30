@@ -58,9 +58,9 @@ function conda(files) {
 export function smallLlvm(dir, url, target) {
   mkdirSync(dir, { recursive: true });
   const { os, architecture } = platformOf(target);
-  return { version: "1", files: [["llvm", "bin/clang"], ["llvm-dev", "bin/llvm-ar"]].map(([group, path]) => {
-    const data = conda({ [path]: [group, true] }), name = group + ".conda";
+  return { version: "1", files: [["llvm", ["bin/clang"]], ["llvm-dev", ["bin/llvm-ar", "include/llvm/ar.h"]]].map(([group, paths]) => {
+    const data = conda(Object.fromEntries(paths.map(path => [path, [group, true]]))), name = group + ".conda";
     writeFileSync(join(dir, name), data);
-    return { platform: os + "/" + architecture, url: url + "/" + name, sha256: digest(data), size: data.length, group, take: { [path]: path } };
+    return { platform: os + "/" + architecture, url: url + "/" + name, sha256: digest(data), size: data.length, group, take: Object.fromEntries(paths.map(path => [path, path])) };
   }) };
 }
