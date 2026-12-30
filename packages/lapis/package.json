@@ -2,7 +2,6 @@
   "name": "@lapisui/core",
   "version": "0.0.0",
   "license": "MPL-2.0",
-  "private": true,
   "type": "module",
   "description": "Lapis UI: fine-grained reactivity and a DOM layer with plain JSX; the host uses Rust layout and compositor through lith:native:lapis",
   "exports": {

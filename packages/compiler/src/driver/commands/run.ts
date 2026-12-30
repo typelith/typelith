@@ -1,4 +1,4 @@
-import { encodePacket } from "../../host/cdp.ts";
+import { decodePacket, encodePacket } from "../../host/cdp.ts";
 import type { CliHost, CommandServices } from "../cli.ts";
 import { Args, UsageError } from "./args.ts";
 import { packagesOf, scaffold, type Template } from "./project.ts";
@@ -6,7 +6,8 @@ import { Tier0Store } from "../cache/store.ts";
 import { writeEditorTypes } from "../project/editor-types.ts";
 import { llvmClang, rustTriple } from "../project/prefix.ts";
 import { missingLinkMessage, missingLinkPackages } from "../toolchain/toolchain.ts";
-import { settings, health, toolchain, type ToolchainIO } from "../../host/commands/toolchain.ts";
+import { settings, health, RELEASE_FILE, toolchain, type ToolchainIO } from "../../host/commands/toolchain.ts";
+import { fittingVersion } from "../../host/commands/npm.ts";
 import { runSuite, type SuiteIO, type SuiteResult } from "../../host/commands/suite.ts";
 import { manageCache, type CacheIO } from "../../host/commands/cache.ts";
 
@@ -22,7 +23,28 @@ export interface CommandIO {
   create(path: string, text: string): void;
 }
 
-function init(host: CliHost, argv: string[]) {
+/** The version of the installed toolchain that runs; a compiler in a checkout has none. */
+function toolchainVersion(host: CliHost): string {
+  const { manager, prefix = host.env("LITH_HOME") } = host.commands, file = prefix === undefined ? undefined : manager.join(prefix, RELEASE_FILE);
+  return file !== undefined && manager.exists(file) ? (decodePacket(new TextDecoder().decode(manager.read(file))) as { version: string }).version : "dev";
+}
+
+/** The versions of `names` that a new project asks npm for, and what to say when npm could not be asked. */
+async function npmVersions(host: CliHost, names: readonly string[]): Promise<{ versions: Record<string, string>; note?: string }> {
+  if (names.length === 0) return { versions: {} };
+  const toolchain = toolchainVersion(host), all = (version: string): Record<string, string> => Object.fromEntries(names.map(name => [name, version]));
+  let version: string | undefined;
+  try {
+    version = await fittingVersion(names, toolchain, host.env("NPM_CONFIG_REGISTRY"));
+  } catch (error) {
+    return { versions: all("latest"),
+      note: "npm could not be asked for the versions that fit this toolchain (" + (error instanceof Error ? error.message : String(error)) + "): package.json says latest" };
+  }
+  if (version === undefined) throw Error("No version of " + names.join(" and ") + " at npm fits lith " + toolchain + ". Update the toolchain: lith toolchain use <version>");
+  return { versions: all(version) };
+}
+
+async function init(host: CliHost, argv: string[]) {
   const io = host.commands;
   const { resolve, basename, dirname, join, existsSync } = io.suite;
   const a = new Args(argv, [], ["--template"]);
@@ -31,7 +53,8 @@ function init(host: CliHost, argv: string[]) {
   const template = a.get("--template") ?? "cli";
   const templates = io.templates();
   if (!Object.hasOwn(templates, template)) throw Error("Unknown template " + template);
-  const generated = scaffold(basename(dir).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "app", templates[template]!);
+  const chosen = templates[template]!;
+  const generated = scaffold(basename(dir).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "app", chosen);
   const editorOnly = !a.has("--template") && existsSync(join(dir, "package.json"));
   const installed = (name: string): boolean => {
     for (let at = dir; ; at = dirname(at)) {
@@ -39,8 +62,12 @@ function init(host: CliHost, argv: string[]) {
       if (at === dirname(at)) return false;
     }
   };
-  const lacking = editorOnly ? [] : packagesOf(templates[template]!).filter(name => !installed(name));
-  if (lacking.length > 0) throw Error("The template " + template + " needs " + lacking.join(" and ") + ", which " + (lacking.length > 1 ? "are" : "is") + " not on npm yet: create the project inside a checkout of https://github.com/typelith/typelith, after `pnpm install`");
+  const lacking = editorOnly ? [] : packagesOf(chosen).filter(name => !installed(name));
+  const { versions, note } = await npmVersions(host, lacking);
+  if (lacking.length > 0) {
+    const pkg = generated["package.json"] as { dependencies?: Record<string, string> };
+    pkg.dependencies = { ...pkg.dependencies, ...versions };
+  }
   const files: Record<string, string | object> = editorOnly ? { ".vscode/launch.json": generated[".vscode/launch.json"]! } : generated;
   for (const name of Object.keys(files)) {
     if (io.lstat(join(dir, name))) throw Error("Already exists " + name);
@@ -56,7 +83,7 @@ function init(host: CliHost, argv: string[]) {
     io.create(join(dir, name), text);
   }
   if (!editorOnly) writeEditorTypes(host, dir, host.stdRoot);
-  return { dir, template, files: Object.keys(files) };
+  return { dir, template, files: Object.keys(files), ...(lacking.length > 0 ? { next: "npm install" } : {}), ...(note === undefined ? {} : { note }) };
 }
 
 async function manage(host: CliHost, command: string, argv: string[], services: CommandServices): Promise<object> {
@@ -112,7 +139,7 @@ export async function runCommand(host: CliHost, command: string, rest: string[],
       const result = await runSuite(host.commands.suite, host, command, rest, (args, build) => services.compile(args, build), report, !json);
       return result.status;
     }
-    const result = command === "init" ? init(host, rest) : await manage(host, command, rest, services);
+    const result = command === "init" ? await init(host, rest) : await manage(host, command, rest, services);
     const data = result as { status?: number; ok?: boolean };
     const status = data.status ?? (data.ok === false ? 1 : 0);
     if (json) host.stdout(resultPacket(command, status, result) + "\n");

@@ -107,6 +107,8 @@ export const SUITES = [
   row("compiler/inspector", "inspector-e2e", "debugging through the inspector", { alone: true, needs: [...BUILT, "inspect-runtime"], domain: "inspect", lane: "core",
     files: /^(?:packages\/compiler\/test\/inspector-record-e2e|tools\/test\/inspector-(?:debugger|session|network))\.test\./ }),
 
+  row("product/npm-packages", "npm-packages", "the packed npm packages install into an empty project, and programs with them build", { alone: true, needs: BUILT, domain: "npm" }),
+
   // ---- Daily ----
   row("compiler/corpus-release", "corpus-release", "the trace corpus, release build", { needs: BUILT, lane: "core", tier: "daily", shards: 4 }),
   row("std/wpt-release", "wpt-corpus-release", "Web Platform Tests, release build", { needs: BUILT, lane: "core", tier: "daily" }),

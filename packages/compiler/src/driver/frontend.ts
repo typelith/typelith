@@ -17,7 +17,7 @@ import { openTier0 } from "./cache/store.ts";
 import { ENTRY_PROJECT_DESCRIBE, writeEntryProject } from "./project/entry-project.ts";
 import { Tier0FrontendCacheStore, sessionOptionsFingerprint, withTier0Versions } from "./cache/frontend-store.ts";
 import { openObjCache } from "./codegen/llvm-task.ts";
-import { type AppConfig, discoverMacros, nearerManifests, projectDirOf, type MacroPackage } from "./project/lith-config.ts";
+import { type AppConfig, discoverMacros, nearerManifests, projectDirOf, publishedFor, type MacroPackage } from "./project/lith-config.ts";
 import { MacroWorkerPool } from "./workers/macro-worker-pool.ts";
 import { graphHash, macroSourcesFingerprint, writeMacroWorkerProject } from "./workers/macro-worker-program.ts";
 import { compileDevObjects, llvmPipeline, nativeReachability, type DriverPool } from "./pipeline.ts";
@@ -463,6 +463,9 @@ export async function frontEnd(
       result?.inputs?.push(out.dependencies);
       if (!out.ok) {
         for (const d of out.diagnostics) { result?.diagnostics.push(d); host.stderr(`${formatDiag(d)}\n`); }
+        // An error in a package from npm is not the user's: a newer toolchain may have changed what the package uses
+        const packages = new Set(out.diagnostics.map(d => d.file && publishedFor(host.frontendFs, d.file)).filter(text => text !== undefined && text !== ""));
+        for (const text of packages) host.stderr(`note: ${text}. If this toolchain is newer, take a newer version of the package\n`);
         throw new CompileFailure(`${out.diagnostics.length} diagnostics`);
       }
       for (const d of out.warnings) { result?.diagnostics.push(d); host.stderr(`${formatDiag(d, "warning")}\n`); }

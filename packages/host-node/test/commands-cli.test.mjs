@@ -2,6 +2,7 @@ import "../src/ts-loader.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { runCli } from "../../compiler/src/driver/cli.ts";
@@ -45,9 +46,6 @@ test("offline explanations, unknown codes and reserved routes", async t => {
 
 test("scaffolds are independent and never overwrite existing source", async t => {
   const { dir, run, host } = context(t);
-  // A template whose packages nobody can get makes no project
-  assert.match((await run("init", "lapis", "--template", "lapis")).error.message, /needs @lapisui\/core and @lapisui\/compiler, which are not on npm yet: .*checkout/);
-  assert.equal(existsSync(join(dir, "lapis")), false);
   for (const name of ["@lapisui/core", "@lapisui/compiler"]) {
     mkdirSync(join(dir, "node_modules", name), { recursive: true });
     writeFileSync(join(dir, "node_modules", name, "package.json"), "{}");
@@ -70,6 +68,36 @@ test("scaffolds are independent and never overwrite existing source", async t =>
   }
   const named = await run("init", "项目", "--template", "cli");
   assert.equal(JSON.parse(readFileSync(join(named.result.dir, "package.json"))).name, "app");
+});
+
+test("the packages of a template are asked for in the newest version that this toolchain can compile", async t => {
+  const { dir, run, host } = context(t), asked = [];
+  let versions = { "0.0.0": {}, "0.1.0-main.9.gaaaaaaa": { engines: { lith: ">=0.1.0-main.8.g0000000" } }, "0.1.0-main.12.gbbbbbbb": { engines: { lith: ">=0.1.0-main.8.g0000000" } },
+    "0.1.0-main.30.gccccccc": { engines: { lith: ">=0.1.0-main.21.gddddddd" } } };
+  const server = createServer((request, response) => { asked.push(request.url); versions ? response.end(JSON.stringify({ versions: request.url.endsWith("compiler") ? { ...versions, "0.1.0-main.13.g1111111": versions["0.1.0-main.12.gbbbbbbb"] } : versions })) : response.writeHead(500).end(); });
+  await new Promise(done => server.listen(0, "127.0.0.1", done));
+  t.after(() => server.close());
+  const prefix = join(dir, "prefix"), env = host.env;
+  mkdirSync(join(prefix, "share/lith"), { recursive: true });
+  host.commands.prefix = prefix;
+  host.env = name => name === "NPM_CONFIG_REGISTRY" ? `http://127.0.0.1:${server.address().port}/` : env(name);
+  const project = async (name, toolchain) => {
+    writeFileSync(join(prefix, "share/lith/release.json"), JSON.stringify({ version: toolchain }));
+    const { result, error } = await run("init", name, "--template", "lapis");
+    return { result, error, dependencies: result?.dir && JSON.parse(readFileSync(join(result.dir, "package.json"))).dependencies };
+  };
+  const both = version => ({ "@lapisui/core": version, "@lapisui/compiler": version });
+  const older = await project("older", "0.1.0-main.20.geeeeeee");
+  assert.deepEqual(older.dependencies, both("0.1.0-main.12.gbbbbbbb"));
+  assert.equal(older.result.next, "npm install");
+  assert.deepEqual(asked.sort().reverse(), ["/@lapisui%2fcore", "/@lapisui%2fcompiler"]);
+  assert.deepEqual((await project("newer", "0.1.0-main.21.gddddddd")).dependencies, both("0.1.0-main.30.gccccccc"));
+  assert.match((await project("oldest", "0.1.0-alpha.1")).error.message, /No version of @lapisui\/core and @lapisui\/compiler at npm fits lith 0\.1\.0-alpha\.1\. Update/);
+  assert.equal(existsSync(join(dir, "oldest")), false);
+  versions = undefined;
+  const alone = await project("alone", "0.1.0-main.21.gddddddd");
+  assert.deepEqual(alone.dependencies, both("latest"));
+  assert.match(alone.result.note, /could not be asked .*HTTP 500/);
 });
 
 test("cache drops the old generation first", async t => {

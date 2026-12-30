@@ -1,6 +1,7 @@
 # After a merge: the toolchain of every platform is built from the one that main published before, and pushed as one release with
 # its version and main-<commit> as tags. Pull requests start from it (pr.yml). Nothing is built or published when the newest release was
 # made of the same sources (tools/build/component-inputs.mjs). Only the job `publish` may write packages.
+# The npm packages follow with the same version when the content of one of them changed (tools/ci/npm-publish.mjs).
 name: main
 on:
   push:
@@ -119,3 +120,84 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: node tools/ci/push.mjs "$RUNNER_TEMP/joined" "$VERSION" "main-$GITHUB_SHA"
+
+  # After the toolchain, which the packages may need, or alone when none had to be built. A failure from here on takes nothing back
+  npm-pack:
+    needs: [prepare, publish]
+    if: github.ref == 'refs/heads/main' && !cancelled() && needs.prepare.result == 'success' && (needs.publish.result == 'success' || needs.prepare.outputs.build == 'false')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      changed: ${{ steps.pack.outputs.changed }}
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      FITS: ${{ needs.prepare.outputs.fits }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Fetch the toolchain that serves this commit
+        run: |
+          node tools/ci/toolchain.mjs fetch "$FITS" "$HOME/toolchain"
+          echo "LITH_BOOTSTRAP=$HOME/toolchain" >> "$GITHUB_ENV"
+      - run: node tools/build/package-outputs.mjs
+      - id: pack
+        run: node tools/ci/npm-publish.mjs prepare "$RUNNER_TEMP/npm" "$VERSION" "$FITS"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.pack.outputs.changed == 'true'
+        with:
+          name: npm
+          path: ${{ runner.temp }}/npm
+          retention-days: 3
+
+  npm-try:
+    needs: [prepare, npm-pack]
+    if: ${{ !cancelled() && needs.npm-pack.outputs.changed == 'true' }}
+    name: npm-try ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    env:
+      FITS: ${{ needs.prepare.outputs.fits }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm
+          path: ${{ runner.temp }}/npm
+      - run: node tools/ci/toolchain.mjs fetch "$FITS" "$HOME/toolchain"
+      - name: Install the packages and build programs with them
+        run: node tools/ci/npm-try.mjs --packed "$RUNNER_TEMP/npm" --toolchain "$HOME/toolchain"
+
+  # There is no token: npm trusts this workflow (tools/ci/npm-names.mjs). Run again, it goes on where it stopped
+  npm-publish:
+    needs: [npm-pack, npm-try]
+    if: ${{ !cancelled() && needs.npm-pack.outputs.changed == 'true' && needs.npm-try.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm
+          path: ${{ runner.temp }}/npm
+      # npm adds a statement of provenance to an upload without a token. Should it refuse ours, which names a commit of 64 digits, it does so
+      # at the first package, before anything is out. A person may then set the variable of the repository and run this job again
+      - env:
+          WITHOUT_PROVENANCE: ${{ vars.NPM_WITHOUT_PROVENANCE }}
+        run: |
+          if [ "$WITHOUT_PROVENANCE" = true ]; then export NPM_CONFIG_PROVENANCE=false; echo "Published without provenance." >> "$GITHUB_STEP_SUMMARY"; fi
+          node tools/ci/npm-publish.mjs upload "$RUNNER_TEMP/npm"

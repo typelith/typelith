@@ -8,6 +8,7 @@ import { remoteShim } from "../../packages/host-node/src/remote-shim.mjs";
 import { archiveBuild, linuxArchive } from "./liblith-cas.mjs";
 import { machineNames, machineTraces, readable, SYSTEM_LIBRARIES } from "./portable.mjs";
 import { componentInputs } from "./component-inputs.mjs";
+import { npmInterface } from "./npm-interface.mjs";
 import { filesOf, release, REPOSITORY, runtimeOf } from "./release-oci.mjs";
 import { tar } from "./tar.mjs";
 
@@ -107,7 +108,7 @@ export function releaseToolchain({ root, prefix, compiler, version, builtBy, llv
     rmSync(dir, { recursive: true, force: true });
     const checker = { repo: "https://github.com/oxc-project/tsrs", commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: join(root, "out/tsrs"), encoding: "utf8" }).trim() };
     const components = Object.groupBy(files, file => file.component);
-    const index = release(dir, { version, source: { repo: REPOSITORY, commit }, inputs: componentInputs(root), builtBy, llvm: record, checker }, components, runtime);
+    const index = release(dir, { version, source: { repo: REPOSITORY, commit }, inputs: componentInputs(root), interface: npmInterface(root, prefix, target), builtBy, llvm: record, checker }, components, runtime);
     writeFileSync(dir + ".tar", tar(filesOf(dir).map(name => ({ name, data: readFileSync(join(dir, name)) }))));
     const manifest = JSON.parse(readFileSync(join(dir, "index.json"), "utf8")).manifests[0], { config, layers } = JSON.parse(readFileSync(join(dir, "blobs/sha256", manifest.digest.slice(7)), "utf8"));
     for (const { size, annotations } of layers) console.log(`${(size / 1048576).toFixed(1).padStart(8)} MB  ${annotations["dev.typelith.component"]}`);

@@ -2,16 +2,17 @@
   "name": "@lapisui/editor",
   "version": "0.0.0",
   "license": "MPL-2.0",
-  "private": true,
   "type": "module",
+  "description": "A rich text editor for Lapis UI, on the Web and in native programs",
+  "files": ["src", "!src/web/tsconfig.json"],
   "scripts": {
     "test": "node --test test/*.test.mjs test/*/*.test.mjs"
   },
   "exports": {
     "./extensions": "./src/extensions/index.ts",
     ".": {
-      "types": "./src/web/public.d.ts",
       "lith": "./src/native/index.ts",
+      "types": "./src/web/public.d.ts",
       "browser": "./src/web/index.ts",
       "default": "./src/web/index.ts"
     }

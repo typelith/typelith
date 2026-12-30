@@ -140,6 +140,12 @@ Downloads come from the registry in `LITH_REGISTRY`, else from the source in `~/
 
 A source is `"source": { "kind": "oci", "url": "https://<host>/v2/<name>" }`, or `kind` `https` for a static mirror. A registry that asks for a token gets an anonymous one for pulling that repository; it is sent to the registry's own host only. Redirects are followed over HTTPS. Plain HTTP is taken from this machine only. The index of a version is the one file read by name: `use <version>@sha256:<digest>` also checks its digest.
 
+### Packages from npm
+
+The packages `@lapisui/*` and `@typelith/*` are TypeScript, which the installed toolchain compiles together with the program. All of them are published as one set in one version, and they need each other in exactly that version.
+
+`engines.lith` in their `package.json` names the oldest toolchain that can compile them. An older one refuses the project, with the name of the package and both versions. Either install a newer toolchain or an older version of the packages; `lith init` picks a version that fits. A newer toolchain is not refused, and may have changed an interface that an old package uses: that is a type error in the package, and a newer version of the package is the remedy.
+
 ### The form of a release
 
 A version is a tag that names an OCI index with a manifest for each platform. Each layer is a tar with paths relative to the prefix, compressed with zstd. Only `lith` is gzip: `install.sh` in the root of the repository fetches that layer, which needs nothing but `curl` and `tar`, and lets the `lith` in it install the rest:

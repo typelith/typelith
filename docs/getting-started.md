@@ -66,7 +66,14 @@ lith bench                        # *.bench.ts
 
 ## First Lapis UI app
 
-The packages of Lapis UI are not on npm, so a project that uses them has to be inside a [checkout of the repository](#building-from-source) after `pnpm install`, for example in `out/`. There `lith init --template lapis` writes this entry:
+```sh
+lith init hello --template lapis
+cd hello
+npm install
+lith watch --run -- --window
+```
+
+This is the entry that it writes:
 
 ```tsx
 import { Text, render } from "@lapisui/core";
@@ -74,16 +81,7 @@ const app = render(() => <Text>Hello, Lith!</Text>, { width: 480, height: 320 })
 await app.closed;
 ```
 
-The `@lapisui/core` packages are not on npm, so a directory outside the checkout cannot resolve them. Make the app a directory of `examples`, for instance `examples/hello`, with the entry above as `main.tsx`, the `package.json` of `examples/lapis-motion` without its `theme` and `unknownClass` options, and this `tsconfig.json`:
-
-```json
-{ "extends": "../tsconfig.base.json", "files": ["main.tsx"] }
-```
-
-```sh
-cd examples/hello
-lith watch --run --project tsconfig.json -- --window
-```
+`lith init` writes the newest versions of the packages that the installed toolchain can compile into `package.json`. [Packages and toolchains](toolchain/native-toolchain.md#packages-from-npm) says how the two fit together. In a [checkout of the repository](#building-from-source) the packages of the checkout are taken.
 
 `watch --run` recompiles on save and patches the running program between frames. See [Lapis UI](lapis/overview.md) and [the development session](#the-development-session).
 

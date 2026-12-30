@@ -31,7 +31,7 @@ import { entryProjectRoot, inferEntry } from "./project/entry-project.ts";
 import type { DriverHost, WorkerHost } from "./host.ts";
 import { exportMapText, forDev, linkProgram } from "./toolchain/link.ts";
 import { compileUnit, openObjCache, readInline, type MachineSpec, type ObjCache } from "./codegen/llvm-task.ts";
-import { discoverMacros, namedEntries, archivePath, projectDirOf, readProjectLithConfig, resolveProjectLib, type LithConfig, type PluginCommand } from "./project/lith-config.ts";
+import { discoverMacros, namedEntries, archivePath, projectDirOf, readProjectLithConfig, tooNewPackages, resolveProjectLib, type LithConfig, type PluginCommand } from "./project/lith-config.ts";
 import { dispatchPluginCommand } from "./project/plugin-command.ts";
 import { BackendStageError, compileDevObjects, devEmitContext, emitDevUnits, emitting, llvmLevelForMode, llvmPipeline, liveInstances, refreshDevObjects, rtBindingsOf, type EmissionContext, type BackendInput, type DriverPool, type MirLowering } from "./pipeline.ts";
 import { inlinePool } from "./workers/worker-tasks.ts";
@@ -1298,6 +1298,8 @@ async function afterPoolStart(
     const pin = project?.config?.toolchain;
     if (pin !== undefined && pin !== index.version) throw new Error("lith.toolchain requires " + pin + ", installed " + index.version);
   }
+  const tooNew = index ? tooNewPackages(host.frontendFs, targetFile, index.version) : [];
+  if (tooNew.length > 0) throw new Error(tooNew.join("\n") + "\n  fix: a newer toolchain (lith toolchain use <version>), or an older version of the package");
   if (inspect && !index) {
     const base = chosenLib ?? locateLiblith(host, baseOverrides);
     if (base === undefined) throw new Error("missing toolchain archive");

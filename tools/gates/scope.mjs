@@ -243,7 +243,7 @@ function isCheckerPath(p) {
   return p.startsWith("tsrs/") || p.startsWith("crates/lith-checker/");
 }
 
-const KNOWN_KINDS = new Set(["cargo", "tests", "release", "formal", "compiler", "std-wpt", "lapis", "inspect", "cache-verify"]);
+const KNOWN_KINDS = new Set(["cargo", "tests", "release", "formal", "compiler", "std-wpt", "lapis", "inspect", "cache-verify", "npm"]);
 
 /**
  * Whether a class of gates needs to run for this change set.
@@ -304,6 +304,9 @@ export function scopeDecision(kind, changed) {
       p === "packages/compiler/test/inspector-record-e2e.test.mjs" ||
       p.startsWith("tools/test/inspector-") || p.startsWith("tools/inspector/") || p === "tools/stress/commands-e2e.mjs"
     ));
+  } else if (kind === "npm") {
+    // what is packed and how; whether the packages work is what their own tests say
+    hit = changed.find((p) => /^packages\/[^/]+\/package\.json$/.test(p) || /^tools\/(?:build|ci)\/npm-[^/]*\.mjs$/.test(p) || p === "pnpm-workspace.yaml" || p === "packages/compiler/src/driver/commands/run.ts");
   } else if (kind === "cache-verify") {
     hit = changed.find((p) => !isDocsPath(p) && (
       isInfraPath(p) || p.startsWith("tools/corpus") ||

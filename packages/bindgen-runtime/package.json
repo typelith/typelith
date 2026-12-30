@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "license": "MIT",
   "type": "module",
+  "description": "What the modules that `lith bindgen` writes need at run time: the codec and the transport",
+  "files": ["src"],
   "exports": {
     ".": "./src/index.ts",
     "./bincode-le": "./src/bincode-le.ts",

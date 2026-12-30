@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { programLocales } from '../src/driver/project/intl-data.ts';
-import { discoverMacros, parseLithConfig, resolveProjectLib } from '../src/driver/project/lith-config.ts';
+import { discoverMacros, parseLithConfig, publishedFor, resolveProjectLib, tooNewPackages } from '../src/driver/project/lith-config.ts';
 import { checkArchiveSources, resolveToolchain, rustTriple } from '../src/driver/project/prefix.ts';
 import { factoryArchive } from './support/factory-archive.mjs';
 import { runLith } from './support/lith.mjs';
@@ -320,4 +320,20 @@ test('"lith.db" (generator config) and "lith.commands" are schema keys; their sh
 test("the project can pin its installed toolchain version", () => {
   assert.equal(parseLithConfig("package.json", { lith: { toolchain: "1.2.0" } }).toolchain, "1.2.0");
   assert.throws(() => parseLithConfig("package.json", { lith: { toolchain: " " } }), /lith.toolchain/);
+});
+
+test("packages that need a newer toolchain are named, through others and not by the project's own word", () => {
+  const pkg = (name, lith, dependencies = {}) => JSON.stringify({ name, version: "2.0.0", engines: { node: ">=20", ...(lith && { lith }) }, dependencies });
+  const fs = memFs({
+    "/proj/package.json": pkg("app", ">=9.0.0", { ui: "*", plain: "*" }), "/proj/src/main.ts": "",
+    "/proj/node_modules/ui/package.json": pkg("ui", ">=0.1.0-main.8.gaaaaaaa", { base: "*" }), "/proj/node_modules/ui/src/index.ts": "",
+    "/proj/node_modules/base/package.json": pkg("base", ">=0.1.0-main.10.gbbbbbbb"),
+    "/proj/node_modules/plain/package.json": pkg("plain"), "/proj/node_modules/plain/index.ts": "",
+  });
+  const tooNew = version => tooNewPackages(fs, "/proj/src/main.ts", version);
+  assert.deepEqual(tooNew("0.1.0-main.9.gccccccc"), ["base 2.0.0 needs lith 0.1.0-main.10.gbbbbbbb or newer, and this is 0.1.0-main.9.gccccccc"]);
+  assert.equal(tooNew("0.1.0-alpha.1").length, 2);
+  for (const version of ["0.1.0-main.10.gbbbbbbb", "0.1.0", "dev"]) assert.deepEqual(tooNew(version), []);
+  assert.equal(publishedFor(fs, "/proj/node_modules/ui/src/index.ts"), "ui 2.0.0 was made for lith 0.1.0-main.8.gaaaaaaa");
+  assert.equal(publishedFor(fs, "/proj/node_modules/plain/index.ts"), undefined);
 });

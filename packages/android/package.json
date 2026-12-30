@@ -4,6 +4,7 @@
   "license": "MPL-2.0",
   "private": false,
   "type": "module",
+  "files": ["src"],
   "description": "The Android Transport of `lith bindgen android` modules: performs a .jni.gen.ts call table over lith:native:jni (crates/lith-jni, lith-core's generic JNI bridge)",
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*"

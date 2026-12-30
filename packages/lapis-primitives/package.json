@@ -2,8 +2,9 @@
   "name": "@lapisui/primitives",
   "version": "0.0.0",
   "license": "MPL-2.0",
-  "private": true,
   "type": "module",
+  "description": "Components of Lapis UI without a look of their own: buttons, dialogs, menus, fields and lists, with keyboard and screen reader support",
+  "files": ["src", "dist"],
   "sideEffects": false,
   "peerDependencies": {
     "@lapisui/core": "workspace:*"

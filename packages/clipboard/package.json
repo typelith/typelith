@@ -2,8 +2,9 @@
   "name": "@lapisui/clipboard",
   "version": "0.0.0",
   "license": "MPL-2.0",
-  "private": true,
   "type": "module",
+  "description": "Text, HTML and images on the system clipboard, for Lapis UI programs",
+  "files": ["src"],
   "lith": { "ffi": true },
   "exports": {
     ".": "./src/index.ts"

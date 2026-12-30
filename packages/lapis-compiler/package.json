@@ -2,7 +2,6 @@
   "name": "@lapisui/compiler",
   "version": "0.0.0",
   "license": "MPL-2.0",
-  "private": true,
   "type": "module",
   "description": "Lapis TIR macros, style and asset collections, and the Vite JSX transform",
   "exports": {
@@ -89,8 +88,7 @@
     "dist",
     "data",
     "client.d.ts",
-    "licenses",
-    "tsconfig.json"
+    "licenses"
   ],
   "lith": {
     "macro": {
