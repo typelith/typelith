@@ -1477,3 +1477,4 @@
 {"name":"own/constructor-of-builtin","src":"c448aab5133c6c0c","exit":0}
 {"name":"own/function-members-structural","src":"7170ff2cd7cee7ed","exit":0}
 {"name":"own/in-array-members","src":"d3ff9eda62b49302","exit":0}
+{"name":"own/dev-tuple-length-checks","src":"6fe3c9bc65ea59a7","exit":0,"deviation":true}
