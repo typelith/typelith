@@ -139,6 +139,7 @@ mod io;
 
 #[cfg(feature = "compress")]
 mod compress;
+#[cfg(any(feature = "io", feature = "encoding"))]
 extern crate lith_bytes_rt;
 // lith:ffi's entries are in lith-core (kernel/ffi_exports.rs): they call unsafe fns.
 #[cfg(all(feature = "fs", feature = "tokio"))]

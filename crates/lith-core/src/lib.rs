@@ -62,13 +62,10 @@ pub mod fake_support;
 // the Android JNI bridge of `lith bindgen android` (compiled everywhere; tested against a fake env).
 pub mod jni;
 
-// The native embed API accepts immediate, byte and detached payloads. Only
-// detached handles cross the managed compiler ABI.
 #[cfg(any(feature = "rt", feature = "embed"))]
-extern "C" {
-    pub fn lith_post(reference: *mut lith_abi::IsolateReference, message: lith_abi::Message);
-}
-
+mod post;
+#[cfg(any(feature = "rt", feature = "embed"))]
+pub use post::lith_post;
 
 #[doc(hidden)]
 pub use lith_abi::manifest_library;
