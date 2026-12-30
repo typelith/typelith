@@ -3,15 +3,9 @@ set -euo pipefail
 ulimit -c 0
 cd "$(dirname "$0")/../.."
 config=$(node tools/embedded32/embedded32.mjs check)
-# The tools of LLVM are those of LITH_LLVM, as everywhere; without it those of PATH.
-tool() {
-  local path=${LITH_LLVM:+$LITH_LLVM/}$1
-  command -v "$path" > /dev/null || { echo "embedded32: no $1 in ${LITH_LLVM:-PATH}; set LITH_LLVM to the bin of an LLVM (tools/build/llvm-release.mjs)" >&2; exit 1; }
-  echo "$path"
-}
-clang=$(tool clang)
-readelf=$(tool llvm-readelf)
-nm=$(tool llvm-nm)
+clang=${LITH_LLVM:+$LITH_LLVM/}clang
+readelf=${LITH_LLVM:+$LITH_LLVM/}llvm-readelf
+nm=${LITH_LLVM:+$LITH_LLVM/}llvm-nm
 # Only preflight can report NOT-RUN. A tool exiting 2 during the build is a failure.
 trap 'rc=$?; if [[ $rc == 2 ]]; then exit 1; fi; exit "$rc"' EXIT
 { IFS= read -r target; IFS= read -r root; IFS= read -r sdk; } <<< "$config"

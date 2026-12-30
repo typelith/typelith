@@ -86,12 +86,17 @@ if (action === "setup") {
 
 const sysroot = std && join(cache, std.sha256);
 const sdk = emulator && join(cache, emulator.sha256);
+// The tools of LLVM are those of LITH_LLVM, as everywhere; without it those of PATH. `setup` stages none of them.
+const llvmDirs = process.env.LITH_LLVM ? [process.env.LITH_LLVM] : process.env.PATH.split(delimiter);
+const llvm = action === "check" ? ["clang", "llvm-readelf", "llvm-nm"].filter(tool => !llvmDirs.some(dir => executable(join(dir, tool)))) : [];
 const missing = [];
 if (!installed && !(sysroot && hasCore(sysroot))) missing.push(`rust-std (${target})`);
 if (!onPath && !(sdk && hasQemu(sdk))) missing.push("qemu-system-arm");
-if (missing.length) {
+if (missing.length + llvm.length) {
+  const advice = [...missing.length ? ["run node tools/embedded32/embedded32.mjs setup"] : [],
+    ...llvm.length ? ["set LITH_LLVM to the bin of an LLVM (tools/build/llvm-release.mjs)"] : []];
   if (action === "setup") throw Error(`cannot stage ${missing.join(", ")}: need a rustup distribution manifest and Linux arm64 for bundled QEMU`);
-  console.error(`NOT-RUN embedded32: missing ${missing.join(", ")}; run node tools/embedded32/embedded32.mjs setup`);
+  console.error(`NOT-RUN embedded32: missing ${[...missing, ...llvm].join(", ")}; ${advice.join("; ")}`);
   process.exitCode = 2;
 } else if (action === "check") {
   console.log([target, sysroot ?? host, onPath ? "-" : sdk].join("\n"));

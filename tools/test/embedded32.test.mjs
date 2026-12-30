@@ -27,11 +27,15 @@ test("embedded32 reports exactly the missing prerequisites before building offli
       env: { PATH: dir, LITH_CACHE_DIR: dir },
     });
   }
-  function check(missing) {
+  const setup = "run node tools/embedded32/embedded32.mjs setup";
+  const llvm = "set LITH_LLVM to the bin of an LLVM (tools/build/llvm-release.mjs)";
+  function check(missing, advice = setup) {
     const r = run();
     assert.equal(r.status, 2, r.stderr);
-    assert.equal(r.stderr.trim(), `NOT-RUN embedded32: missing ${missing}; run node tools/embedded32/embedded32.mjs setup`);
+    assert.equal(r.stderr.trim(), `NOT-RUN embedded32: missing ${missing}; ${advice}`);
   }
+  check(`rust-std (${target}), qemu-system-arm, clang, llvm-readelf, llvm-nm`, `${setup}; ${llvm}`);
+  for (const tool of ["clang", "llvm-readelf", "llvm-nm"]) symlinkSync(process.execPath, join(dir, tool));
   check(`rust-std (${target}), qemu-system-arm`);
   symlinkSync(process.execPath, join(dir, "qemu-system-arm"));
   check(`rust-std (${target})`);
@@ -39,8 +43,11 @@ test("embedded32 reports exactly the missing prerequisites before building offli
   writeFileSync(join(lib, "libcore-test.rlib"), "");
   check("qemu-system-arm");
 
-  // Status 2 is reserved for preflight, even if a compiler also exits 2.
   symlinkSync(process.execPath, join(dir, "qemu-system-arm"));
+  rmSync(join(dir, "llvm-nm"));
+  check("llvm-nm", llvm);
+  symlinkSync(process.execPath, join(dir, "llvm-nm"));
+  // Status 2 is reserved for preflight, even if a compiler also exits 2.
   writeFileSync(join(dir, "rustc"), `#!/bin/sh
 if [ "$*" = "--print sysroot" ]; then echo "$LITH_CACHE_DIR"; exit 0; fi
 echo "error: probe compilation failed" >&2
