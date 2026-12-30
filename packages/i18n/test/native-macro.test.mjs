@@ -73,15 +73,20 @@ msgstr "razem {total, number}"
 });
 
 test("native: a locale without plural rules does not stop the build of a project with macros", (t) => {
-  const { args, exe } = project(t, { locales: ["en", "la"] }, { "main.ts": "console.log(1);\n" });
+  const { args, exe } = project(t, { locales: ["en", "la"] }, {
+    // a macro program is loaded only for a program with a module of the package that declares a trigger
+    "main.ts": 'import { t } from "@typelith/i18n/macro";\nconsole.log(t`one`);\n',
+  });
   buildProgram(args);
-  assert.equal(runProgram(exe), "1\n");
+  assert.equal(runProgram(exe), "one\n");
 });
 
 test("native: a macro that needs other Intl data while it compiles is refused", (t) => {
   const { dir, args } = project(t, { locales: ["en"] }, {
-    "main.ts": "console.log(1);\n",
-    "node_modules/formats/package.json": JSON.stringify({ name: "formats", type: "module", lith: { macro: { entry: "./macro.ts" } } }),
+    "main.ts": 'import { format } from "formats/api";\nconsole.log(format());\n',
+    "node_modules/formats/package.json": JSON.stringify({ name: "formats", type: "module", exports: { "./api": "./api.ts" },
+      lith: { macro: { entry: "./macro.ts", triggers: ["formats:api.ts#format"] } } }),
+    "node_modules/formats/api.ts": 'export function format(): string { return ""; }\n',
     "node_modules/formats/macro.ts": "export function macro(_context: object): void { console.log(new Intl.NumberFormat(\"en\").format(1)); }\n",
   });
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "i18n-native", private: true, type: "module", dependencies: { formats: "*" }, lith: { locales: ["en"] } }));
