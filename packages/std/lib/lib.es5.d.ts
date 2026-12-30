@@ -330,6 +330,12 @@ interface JSON {
     replacer?: ((this: unknown, key: string, value: unknown) => unknown) | readonly (string | number)[] | null,
     space?: number | string,
   ): V extends undefined | ((...args: never[]) => unknown) ? undefined : string;
+  // The type of the function as a value, which has no V. A call never gets here: the overload above takes every argument.
+  stringify(
+    value: unknown,
+    replacer?: ((this: unknown, key: string, value: unknown) => unknown) | readonly (string | number)[] | null,
+    space?: number | string,
+  ): string;
 }
 
 declare var JSON: JSON;

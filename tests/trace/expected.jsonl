@@ -107,6 +107,7 @@
 {"name":"own/generic-nullish-operand","src":"47fc5c9ccb48fbe3","exit":0,"deviation":true}
 {"name":"own/generic-one-nullish-excluded","src":"c7b97a2978b8e37e","exit":0}
 {"name":"own/json-import","src":"51c30c61eb643821","exit":1}
+{"name":"own/json-stringify-value","src":"ec7b48d569b36ffe","exit":0}
 {"name":"own/library-function-write","src":"6090d9124df1a21c","exit":0}
 {"name":"own/library-member-write","src":"3736e87d2b730040","exit":0,"deviation":true}
 {"name":"own/library-value-identity","src":"366ee2cb7a1b4144","exit":0}

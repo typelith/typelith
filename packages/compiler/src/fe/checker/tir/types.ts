@@ -381,7 +381,15 @@ export class Types {
 
   // ---- signatures
 
-  private signatures(t: Type, of: number): Signature[] { return signaturesOf(this.u.c, t, of).map((s) => this.signature(s, 0)); }
+  /**
+   * The signatures of a function type. Of an overloaded one those outside the type model are left out when the last is inside: the value then
+   * claims less, and the last is the one TypeScript goes by where it needs a single signature.
+   */
+  private signatures(t: Type, of: number): Signature[] {
+    const all = signaturesOf(this.u.c, t, of).map((s) => this.attemptSignature(s)), last = all.at(-1);
+    if (last instanceof TypeRejected) throw all.find((s) => s instanceof TypeRejected)!;
+    return all.filter((s): s is Signature => !(s instanceof TypeRejected));
+  }
   /** The entry of the type of a parameter, a receiver or a result: nothing generic may stand inside it. */
   private inside(t: Type): number {
     const id = this.map(t);
