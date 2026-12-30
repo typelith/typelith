@@ -21,7 +21,7 @@ const sourcesOf = (root, name, others) => sourceFiles(root, ["tools/lapis/gen-st
 
 /** The built files one of them has now. */
 function outputsOf(root, name) {
-  const dirs = [`packages/${name}/dist`, ...(name === "lapis" ? ["packages/lapis/types/generated"] : [])];
+  const dirs = [`packages/${name}/dist`, ...(name === "lapis" ? ["packages/lapis/types/generated", "packages/lapis/src/generated"] : [])];
   return dirs.filter(dir => existsSync(join(root, dir))).flatMap(dir => readdirSync(join(root, dir), { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile()).map(entry => join(entry.parentPath, entry.name)));
 }
@@ -42,6 +42,9 @@ export function outputsProblem(root) {
     if (have.outputs !== now.outputs) return `what packages/${name} built has changed since`;
   }
 }
+
+/** Whether every one of them is built, from the sources of this checkout. */
+export const outputsBuilt = root => Object.keys(packages).every(name => outputsOf(root, name).length > 0) && outputsProblem(root) === undefined;
 
 export function stampOutputs(root, name) {
   mkdirSync(dirname(outputStamp(root, name)), { recursive: true });
