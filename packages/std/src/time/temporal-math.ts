@@ -256,6 +256,15 @@ export function calendarAnnotation(id: string, mode: string): string {
   return "[u-ca=" + id + "]";
 }
 
+/** `num / den` (`den` > 0) as the nearest number, rounded once. */
+export function ratio(num: bigint, den: bigint): number {
+  if (num < 0n) return -ratio(-num, den);
+  // At least 55 bits of the quotient, the last of which says whether anything follows, then the exact power of two.
+  const scaled = num << 128n;
+  const q = scaled / den;
+  return Number(scaled % den === 0n ? q : q | 1n) / 340282366920938463463374607431768211456;
+}
+
 export function roundBigInt(value: bigint, quantum: bigint, mode: string, unsignedTie: boolean): bigint {
   return roundRational(value, 1n, quantum, mode, unsignedTie);
 }

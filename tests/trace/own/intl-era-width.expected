@@ -1,0 +1,10 @@
+long 2024 Anno Domini | 44 Before Christ long
+long March 5, 2024 Anno Domini | March 5, 44 Before Christ long
+long 3/5/2024 Anno Domini | 3/5/44 Before Christ long
+short 2024 AD | 44 BC short
+short March 5, 2024 AD | March 5, 44 BC short
+short 3/5/2024 AD | 3/5/44 BC short
+narrow 2024 A | 44 B narrow
+narrow March 5, 2024 A | March 5, 44 B narrow
+narrow 3/5/2024 A | 3/5/44 B narrow
+year=2024,literal= ,era=Anno Domini

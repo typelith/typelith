@@ -312,3 +312,21 @@ fn zone_transition_handles_pre_1970_negative_seconds_with_positive_subsec_nanos(
     assert_eq!(prev, Some(-5_767_200.0));
     assert_eq!(next, Some(9_961_200.0));
 }
+
+/// The yearly rules go on after the year 9999, and a zone without them keeps its last offset.
+#[test]
+fn zones_after_the_last_year_of_jiff() {
+    use lith_intl::datetime::{zone_offset, zone_transition};
+    let intl = common::intl(&["en"], &["datetime"]);
+    const Y100000: f64 = 3_093_527_980_800.0; // +100000-01-01T00:00Z
+    let offset = |zone: &str, secs: f64| zone_offset(&intl, zone, secs * 1000.0).unwrap().unwrap();
+    assert_eq!(offset("Asia/Kathmandu", Y100000), 20_700);
+    assert_eq!(offset("Europe/London", Y100000), 0);
+    assert_eq!(offset("Europe/London", Y100000 + 182.0 * 86_400.0), 3600);
+    assert_eq!(offset("Europe/London", -3_217_846_694_400.0), -75);
+    let near = |zone: &str, next: bool| zone_transition(&intl, zone, Y100000, 0, next).unwrap();
+    assert_eq!(near("Asia/Kathmandu", true), None);
+    assert_eq!(near("Asia/Kathmandu", false), Some(504_901_800.0));
+    assert_eq!(near("Europe/London", true), Some(Y100000 + 85.0 * 86_400.0 + 3600.0));
+    assert_eq!(near("Europe/London", false), Some(Y100000 - 62.0 * 86_400.0 + 3600.0));
+}

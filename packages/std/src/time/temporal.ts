@@ -17,12 +17,12 @@ import {
   bigintSign, calendarAnnotation, field, fieldWithOverflow, timeFieldWithOverflow, floorDiv, formatFraction, formatOffsetNanos, roundOffsetToMinute,
   integer, monthLength, nanos, pad, parseCalendarName, parseDiffOptions, parseDisambiguation,
   parseOffsetNanos, parseOffsetOption, parseOverflow, parseShowOffset, parseTimeZoneName,
-  parseToStringPrecision, parseUnit, precisionIncrement, rankSize, rejectCalendarOrTimeZone,
+  parseToStringPrecision, parseUnit, precisionIncrement, rankSize, ratio, rejectCalendarOrTimeZone,
   roundBigInt, roundRational, roundTime, sign, validateIncrement, validateRoundingMode, yearText,
   type DifferenceOptions, type RoundOptions,
 } from "./temporal-math.js";
 import {
-  MIN_DAY, MAX_DAY, calAddDate, calDateUntil, calEpochFromFields, checkDayRange, isoDay, isoMonth, isoYear, nudgeDateDuration,
+  MIN_DAY, MAX_DAY, calAddDate, calDateUntil, calEpochFromFields, calReferenceDay, checkDayRange, isoDay, isoMonth, isoYear, nudgeDateDuration,
   positiveDateField, resolveIsoMonth, roundRelativeDateDuration, totalDateDuration, totalRelativeDateDuration,
   type DateFieldBag,
 } from "./temporal-calendar.js";
@@ -262,7 +262,7 @@ export class Duration extends __PlatformObject {
       if (rank >= U_HOUR) {
         const diff = end.epochNanoseconds - rel.zdt.epochNanoseconds;
         const u = rankSize(rank);
-        return Number(diff / u) + Number(diff % u) / Number(u);
+        return ratio(diff, u);
       }
       return totalZonedDuration(rel.zdt, end, rank);
     }
@@ -272,7 +272,7 @@ export class Duration extends __PlatformObject {
       if (rank >= U_HOUR) {
         const diff = localEpoch(end.toPlainDate(), end.toPlainTime()) - BigInt(dateEpochDay(rel.date)) * DAY;
         const u = rankSize(rank);
-        return Number(diff / u) + Number(diff % u) / Number(u);
+        return ratio(diff, u);
       }
       return totalRelativeDateDuration(
         rel.date.calendarId,
@@ -284,7 +284,7 @@ export class Duration extends __PlatformObject {
     if (rank <= U_WEEK) throw new RangeError("Calendar unit needs relativeTo");
     const u = rankSize(rank);
     const n = fixed(this);
-    return Number(n / u) + Number(n % u) / Number(u);
+    return ratio(n, u);
   }
   round(options: string | RoundOptions): Duration {
     const isStr = typeof options === "string";
@@ -533,8 +533,7 @@ export class PlainDate extends __PlatformObject {
     return new PlainYearMonth(isoYear(first), isoMonth(first), this.calendarId, isoDay(first));
   }
   toPlainMonthDay(): PlainMonthDay {
-    const iso = this.withCalendar("iso8601");
-    return new PlainMonthDay(iso.month, iso.day, this.calendarId, this.#fields ? iso.year : 1972);
+    return this.#fields ? monthDayOf(this.calendarId, this.monthCode, this.day, false) : new PlainMonthDay(this.month, this.day);
   }
   toZonedDateTime(item: string | { timeZone: string; plainTime?: PlainTime | PlainTimeLike | string }): ZonedDateTime {
     if (typeof item === "string") return this.toPlainDateTime().toZonedDateTime(item);
@@ -1005,6 +1004,11 @@ export class PlainYearMonth extends __PlatformObject {
   valueOf(): never { return incomparable(); }
 }
 
+function monthDayOf(calendar: string, monthCode: string, day: number, reject: boolean): PlainMonthDay {
+  const iso = dateAt(calReferenceDay(calendar, monthCode, day, reject), "iso8601");
+  return new PlainMonthDay(iso.month, iso.day, calendar, iso.year);
+}
+
 export class PlainMonthDay extends __PlatformObject {
   #date: PlainDate;
   constructor(month: number, day: number, calendar = "iso8601", referenceYear = 1972) {
@@ -1032,6 +1036,11 @@ export class PlainMonthDay extends __PlatformObject {
       const d = fieldWithOverflow(day, 1, monthLength(y, m), reject);
       return new PlainMonthDay(m, d, "iso8601", 1972);
     }
+    if (value.year === undefined && value.era === undefined && value.eraYear === undefined && value.monthCode !== undefined && value.month === undefined) {
+      const day = positiveDateField(value.day);
+      if (day === undefined) throw new TypeError("Missing day");
+      return monthDayOf(cal, value.monthCode, day, reject);
+    }
     const epoch = calEpochFromFields(cal, value, reject);
     return dateAt(epoch, cal).toPlainMonthDay();
   }
@@ -1052,6 +1061,11 @@ export class PlainMonthDay extends __PlatformObject {
         : fieldWithOverflow(this.day, 1, monthLength(y, m), reject);
       return new PlainMonthDay(m, d, "iso8601", 1972);
     }
+    if (fields.year === undefined && fields.era === undefined && fields.eraYear === undefined) {
+      if (fields.month !== undefined) throw new TypeError("Missing year: the number of a month needs one in this calendar");
+      const day = fields.day === undefined ? this.day : positiveDateField(fields.day)!;
+      return monthDayOf(this.calendarId, fields.monthCode ?? this.monthCode, day, reject);
+    }
     const epoch = mergeDateFields(this.calendarId, this.#date.year, this.#date.month, this.monthCode, this.day, fields, reject);
     return dateAt(epoch, this.calendarId).toPlainMonthDay();
   }
@@ -1062,7 +1076,9 @@ export class PlainMonthDay extends __PlatformObject {
   get day(): number { return this.#date.day; }
   get calendarId(): string { return this.#date.calendarId; }
   toPlainDate(fields: { year: number }): PlainDate {
-    return this.#date.add({ years: integer(fields.year) - this.#date.year });
+    if (fields.year === undefined) throw new TypeError("Missing year");
+    const { calendarId, monthCode, day } = this;
+    return dateAt(calEpochFromFields(calendarId, { year: fields.year, monthCode, day }, false), calendarId);
   }
   toString(options?: CalendarToStringOptions): string {
     const calName = parseCalendarName(options);
