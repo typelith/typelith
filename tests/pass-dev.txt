@@ -246,6 +246,7 @@ own/ctrl-logical
 own/ctrl-nested-loops
 own/ctrl-recursion
 own/ctrl-switch
+own/ctrl-switch-loop-header
 own/ctrl-switch-string
 own/ctrl-truthy
 own/ctrl-while
