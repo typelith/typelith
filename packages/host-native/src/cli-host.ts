@@ -11,7 +11,7 @@ import { listenInspector } from "./inspector.ts";
 // - libLLVM through lith:ffi (packages/llvm);
 // - typed HIR macros run in independent MacroWorkers (driver/workers/macro-worker-pool.ts).
 
-import type { CliHost, ProgramCapture, RunningProgram, WatchChanges } from "../../compiler/src/driver/cli.ts";
+import type { CliHost, ProgramCapture, RunningProgram, WatchChanges } from "../../compiler/src/driver/cli-host.ts";
 import type { CacheInputs } from "../../compiler/src/driver/cache/keys.ts";
 import { fromTerminal, OUTPUT_GRACE_MS } from "../../compiler/src/driver/watch/stop-program.ts";
 import type { ToolchainOverrides } from "../../compiler/src/driver/project/prefix.ts";

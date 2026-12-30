@@ -46,7 +46,7 @@ const PHASE = /^(?:frontend (?:phase|cache)|object cache|lith (?:timing|build st
 
 /**
  * Why a build did not give an executable: { category, detail, diags?, ice?, full? } with the categories of corpus-run.
- * Undefined when it did. Read from the text of the command line (driver/cli.ts failureText, driver/frontend.ts).
+ * Undefined when it did. Read from the text of the command line (driver/build.ts failureText, driver/frontend.ts).
  */
 export function buildFailure(r) {
   const lines = r.stderr.split("\n").filter(line => !PHASE.test(line));

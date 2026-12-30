@@ -3,7 +3,7 @@ import type { InlineBitcode } from "../toolchain/liblith.ts";
 // @typelith/compiler/driver unit compilation: each .ll unit gets a new LLVMContext → parse → link inline bitcode →
 // set target → LLVMVerifyModule → run the optimization pipeline → emit .o bytes → release at once. The serial path and the Worker pool (worker-tasks.ts) call the same function, so the output does not depend on the thread.
 // On failure the .ll stays on disk (copied to <cacheDir>/crash/ with tier0, else the one in the work directory), and the error names the path and a verbatim-runnable
-// `lith build --from ll` reproduction command (--from ll in cli.ts runs this same function).
+// `lith build --from ll` reproduction command (--from ll in build.ts runs this same function).
 // With tier0 (L6 `obj/`), objects are addressed by .ll content, target and LLVM version; a hit does not run LLVM.
 
 import type { Llvm, Module, TargetMachine } from "./backend.ts";
@@ -59,7 +59,7 @@ export class LlvmUnitError extends Error {
 const shellQuote = (s: string, windows: boolean): string => (/^[A-Za-z0-9_./:=@+-]+$/.test(s) ? s
   : windows ? `"${s.replaceAll('"', '\\"')}"` : `'${s.replaceAll("'", "'\\''")}'`);
 
-/** Reproduction command: the same .ll, target and pipeline, running only the LLVM step (`build --from ll` in cli.ts). */
+/** Reproduction command: the same .ll, target and pipeline, running only the LLVM step (`build --from ll` in build.ts). */
 export function reproduceCommand(llPath: string, spec: MachineSpec, pipeline: string, inlineDir?: string, platform?: string): string {
   return ["lith", "build", "--from", "ll", llPath, "-o", `${llPath}.o`, "--target", spec.triple, "--cpu", spec.cpu,
     "--features", spec.features, "--llvm-pipeline", pipeline, "--codegen-level", String(spec.level), ...(inlineDir !== undefined ? ["--inline-bitcode", inlineDir] : [])].map(word => shellQuote(word, platform === "win32")).join(" ");

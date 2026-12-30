@@ -363,7 +363,7 @@ export type NativeRequirements = Map<string, string[]>;
  * Manifest version 1 keys each generated module by its path inside the package (the relPath of its ModuleKey), so a
  * generated module has its row there. A handwritten module has one when it needs something of a system itself, such as a
  * permission for the sockets its native calls open. A headless entry may not reach a row whose `kind` is foreground / ui /
- * gpu: that is the one check for modules of a package (liblith's own modules are checked by their shard `feature` rows, cli.ts).
+ * gpu: that is the one check for modules of a package (liblith's own modules are checked by their shard `feature` rows, build.ts).
  */
 export function nativeRequirements(host: DriverHost,
   modules: ReadonlyMap<ModuleKey, { readonly file: string; readonly packageDir: string | undefined }>,

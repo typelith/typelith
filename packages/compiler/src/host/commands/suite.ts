@@ -1,4 +1,4 @@
-import type { CliHost, CommandServices, ProgramCapture } from "../../driver/cli.ts";
+import type { CliHost, CommandServices, ProgramCapture } from "../../driver/cli-host.ts";
 import { Args } from "../../driver/commands/args.ts";
 import type { CommandResult } from "../../driver/commands/build-args.ts";
 import { entryProjectRoot } from "../../driver/project/entry-project.ts";

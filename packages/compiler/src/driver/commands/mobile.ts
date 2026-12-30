@@ -1,4 +1,4 @@
-// Mobile target resolution, app-bundle emission, and Android APK packaging glue for `driver/cli.ts`.
+// Mobile target resolution, app-bundle emission, and Android APK packaging glue for `driver/build.ts`.
 import type { ReadonlyFileSystem } from "../../fe/index.ts";
 import { packageApk } from "../packaging/apk.ts";
 import type { NativeRequirements } from "../project/app-modules.ts";

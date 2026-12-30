@@ -192,7 +192,7 @@ test("release hello for both Linux architectures has a distribution ELF ABI", as
 });
 
 test("the default output is named for what the target runs, not for the host that builds it", async () => {
-  const { defaultOutput } = await import("../src/driver/cli.ts");
+  const { defaultOutput } = await import("../src/driver/build.ts");
   const name = (platform, os) => defaultOutput({ platform, cwd: () => "/w", join: (...p) => p.join("/"), frontendFs: { readFileUtf8: () => undefined, exists: () => false, fileExists: () => false, realpath: p => p } }, "/w/app.ts", os);
   assert.deepEqual([name("win32", "android"), name("win32", undefined), name("linux", undefined), name("linux", "windows")],
     ["/w/dist/app", "/w/dist/app.exe", "/w/dist/app", "/w/dist/app.exe"]);

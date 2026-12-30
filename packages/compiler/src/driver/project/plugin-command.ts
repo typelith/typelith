@@ -16,7 +16,7 @@ import { ensureShards } from "./fetch-shards.ts";
 import { installedIndex, resolveToolchain, rustTriple, selectShards, withArchives } from "./prefix.ts";
 import { quoteStr } from "../workers/macro-worker-program.ts";
 import { findPluginCommand, type PluginCommand } from "./lith-config.ts";
-import type { CliHost } from "../cli.ts";
+import type { CliHost } from "../cli-host.ts";
 
 /** What `lith <command>` handles itself; every other first word that is not an option is looked up in the dependencies. */
 const BUILTIN_COMMANDS: ReadonlySet<string> = new Set(["inspect", "bench", "doctor", "cache", "toolchain", "explain", "init", "bindgen", "build", "run", "test", "check", "dev", "watch", "help", "version"]);

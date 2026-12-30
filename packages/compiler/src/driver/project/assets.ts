@@ -1,7 +1,7 @@
 // Native static imports. The assembler reads payloads directly from disk.
 // Every offset is section-relative so the loader never relocates asset pages.
 import { readOnlyDataSection } from "../toolchain/toolchain.ts";
-import type { CliHost } from "../cli.ts";
+import type { CliHost } from "../cli-host.ts";
 import type { Toolchain } from "./prefix.ts";
 import { posixBasename, posixDirname, posixNormalize } from "../../fe/spec/module-keys.ts";
 

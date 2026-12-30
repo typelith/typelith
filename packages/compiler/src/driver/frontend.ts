@@ -28,7 +28,7 @@ import { ensureShards } from "./project/fetch-shards.ts";
 import { installedIndex, manifestFromRows, rustTriple, readLiblithManifest, resolveToolchain, selectShards, type LiblithManifest, type ToolchainOverrides } from "./project/prefix.ts";
 import { programLocales } from "./project/intl-data.ts";
 import { DriverFrontendPool } from "./workers/fe-pool.ts";
-import type { CliHost } from "./cli.ts";
+import type { CliHost } from "./cli-host.ts";
 import type { CommandResult } from "./commands/build-args.ts";
 import { tripleOs, type TargetOs } from "../util/target.ts";
 

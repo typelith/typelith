@@ -1,4 +1,4 @@
-import type { WatchSupport } from "../cli.ts";
+import type { WatchSupport } from "../cli-host.ts";
 import type { FrontendDiag } from "../../fe/base.ts";
 import type { WatchInputs } from "../watch/watch-paths.ts";
 import { decodePacket, encodePacket } from "../../host/cdp.ts";
