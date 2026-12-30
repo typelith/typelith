@@ -37,6 +37,13 @@ test("a platform with few machines splits less, and shares a job among what is n
   assert.deepEqual(jobs.flatMap(job => job.shard ? [job.ids] : job.ids.split(" ")).toSorted(), [...ids, "compiler/e2e"].toSorted());
 });
 
+test("a shared job that is recorded to be long is two", () => {
+  const ids = ["compiler/backend", "compiler/inspector", "compiler/ir-spine", "compiler/u8-hot"];
+  const times = { "compiler/backend": 1000, "compiler/inspector": 1900, "compiler/ir-spine": 900 };
+  const { jobs } = matrixOf([step(ids)], { together: false, few: true, times });
+  assert.deepEqual(jobs.map(job => [job.name, job.ids]), [["compiler 1/2", "compiler/inspector compiler/u8-hot"], ["compiler 2/2", "compiler/backend compiler/ir-spine"]]);
+});
+
 test("only the jobs with a suite that needs Lean install it", () => {
   const { jobs } = matrixOf([step(["lean/proofs"]), step(["rust/rt"])]);
   assert.deepEqual(jobs.map(job => [job.name, job.lean]), [["lean", true], ["rust", false]]);
