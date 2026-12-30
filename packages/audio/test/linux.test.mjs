@@ -41,8 +41,10 @@ test("Pulse monitor has no gap on automatic advance and reports device position"
   if (!m) return;
   const s = m.session;
   const socket = join(s.env.XDG_RUNTIME_DIR, "native");
+  // A sink that rewinds when a stream starts has by then given its monitor what it will render again: a recorder with a short
+  // latency lost the first 20 ms, of paplay as of a player of ours.
   const pulse = s.start("pulseaudio", ["-n", "--daemonize=no", "--exit-idle-time=-1", "--use-pid-file=no",
-    "-L", "module-native-protocol-unix socket=" + socket, "-L", "module-null-sink sink_name=test rate=48000 channels=2"]);
+    "-L", "module-native-protocol-unix socket=" + socket, "-L", "module-null-sink sink_name=test rate=48000 channels=2 norewinds=1"]);
   s.env.PULSE_SERVER = "unix:" + socket;
   try {
     await until("private PulseAudio", () => pulse.exitCode !== null || s.run("pactl", ["info"]).status === 0, 6000);
