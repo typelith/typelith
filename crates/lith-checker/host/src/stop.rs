@@ -129,16 +129,20 @@ fn arm(live: &mut Live) -> Result<(), String> {
     Ok(())
 }
 
-/// Before a child is started or a directory made: until `release`, a signal does not end the process without them.
+/// Before a child is started or a directory made: until `release`, a signal does not end the process without them. After a signal nothing
+/// is started: what still has a result to write gets the number of the signal for it, and 0 otherwise.
 #[lith::export]
-pub fn hold() -> Result<(), String> {
+pub fn hold() -> Result<i32, String> {
     let mut live = live();
     arm(&mut live)?;
-    if live.signal.is_some() {
-        wait_for_the_end(live);
+    if let Some(signal) = live.signal {
+        if live.telling == 0 {
+            wait_for_the_end(live);
+        }
+        return Ok(signal);
     }
     live.held += 1;
-    Ok(())
+    Ok(0)
 }
 
 #[lith::export]

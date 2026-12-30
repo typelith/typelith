@@ -567,7 +567,11 @@ async function backEnd(
     if (runDir === undefined) { if (p.result) p.result.output = output; return 0; }
     t = host.now();
     const code = p.flags.has("--json")
-      ? await host.start(output, p.programArgs, false, text => { if (p.result) p.result.stdout = (p.result.stdout ?? "") + text; }).exited
+      ? await host.telling(async () => {
+        const status = await host.start(output, p.programArgs, false, text => { if (p.result) p.result.stdout = (p.result.stdout ?? "") + text; }).exited;
+        p.ran?.(status);
+        return status;
+      })
       : await runProgram(host, output, p.programArgs);
     timing.set("run", host.now() - t);
     return code;

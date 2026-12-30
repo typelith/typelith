@@ -28,9 +28,13 @@ export class LiveWork {
   /** Those `lith watch` runs and the tools of a build: they end with the driver. */
   private readonly watched = new Set<Stoppable>();
 
-  /** Starts a child or makes a directory, and has it tracked before a signal can end the driver. */
-  making<T>(make: () => T): T {
-    hold();
+  /** Starts a child or makes a directory, and has it tracked before a signal can end the driver. After one, `stopped` stands for it inside of `telling`. */
+  making<T>(make: () => T, stopped?: (signal: number) => T): T {
+    const signal = hold();
+    if (signal !== 0) {
+      if (stopped !== undefined) return stopped(signal);
+      throw new Error("lith was ended by signal " + signal);
+    }
     try { return make(); } finally { release(); }
   }
 

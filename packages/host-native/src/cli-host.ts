@@ -125,7 +125,7 @@ export function createNativeCliHost(complete = true): NativeCliHost {
     return live.track({ exited: done, kill: (signal?: string): void => {
       if (!fromTerminal(signal, errStream.isTTY)) child.kill(signal ?? "SIGTERM");
     }, identity: child.identity, inTerminal: errStream.isTTY }, dev !== undefined);
-  });
+  }, signal => ({ exited: Promise.resolve(128 + signal), kill: (): void => {} }));
   return {
     ...base,
     runtimeSymbols,
