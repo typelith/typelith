@@ -70,7 +70,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends qemu-system-arm
-          node tools/embedded32/embedded32.mjs setup
+          rustup target add thumbv8m.main-none-eabihf
       - name: Run the suites
         env:
           RUNS: ${{ matrix.ids }}
