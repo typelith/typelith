@@ -28,7 +28,7 @@ const redIn = line => {
 /** Text for the summary of a red suite. Without a test that is named, the first error that was printed says more than an exit code. */
 export function summaryOf(id, why, lines) {
   const plain = lines.map(stripVTControlCharacters), reds = plain.map(redIn).filter(Boolean), error = plain.find(line => /^(?:error(?:\[\w+\])?: |(?:\w*Error|NOT RUN|FAIL)(?: \[\w+\])?: )/.test(line));
-  const code = text => "`" + text.slice(0, 300).replaceAll("`", "'") + "`";
+  const code = text => "`" + text.slice(0, 600).replaceAll("`", "'") + "`";
   return [`**${id} is red**${reds.length ? `: ${reds.length} ${reds.length === 1 ? "failure" : "failures"}` : `: ${error ? code(error) : why}`}`, "", ...reds.slice(0, NAMED).map(red => "- " + code(red)), ...reds.length > NAMED ? [`- and ${reds.length - NAMED} more, see the log`] : [], ""].join("\n");
 }
 

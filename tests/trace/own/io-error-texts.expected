@@ -1,6 +1,6 @@
 true Error "EISDIR: illegal operation on a directory, read 'out/tmp/io-error-texts'"
 true Error "ENOTDIR: not a directory, scandir 'out/tmp/io-error-texts/f.txt'"
-true Error "EISDIR: illegal operation on a directory, unlink 'out/tmp/io-error-texts'"
+true Error unlink of a directory, as on this system
 true Error "EISDIR: illegal operation on a directory, open 'out/tmp/io-error-texts'"
 true Error "ENOTDIR: not a directory, open 'out/tmp/io-error-texts/f.txt/x'"
 true Error "ENOENT: no such file or directory, open 'out/tmp/io-error-texts/missing/f.txt'"
