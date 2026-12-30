@@ -602,6 +602,12 @@ function corpusDev({ threads }) {
   return r.why === "exit code 2" ? { ...r, ok: false, notRun: true, why: "missing tools, see the output above" } : r;
 }
 
+/** The seeds 1..n, or the part of them that this shard runs. */
+function seedsOf(n) {
+  const { index, count } = shard ?? { index: 1, count: 1 };
+  return `${Math.floor(n * (index - 1) / count) + 1}..${Math.floor(n * index / count)}`;
+}
+
 const corpusShard = () => shard ? ["--shard", `${shard.index}/${shard.count}`] : [];
 
 function corpusRelease({ threads }) {
@@ -787,7 +793,7 @@ const STEPS = {
     const r = run("embedded32", "bash", ["tests/embedded32/run.sh"]);
     return r.status === 2 ? { ...r, notRun: true, why: "NOT-RUN, see the output above" } : r;
   },
-  "fuzz-mir": ({ threads }) => run("fuzz-mir", process.execPath, ["--no-warnings", join(root, "tools/fuzz/fuzz-mir.mjs"), "--seeds", tier === "release" ? "10000" : "2000", "--jobs", String(threads)], VERIFY_IR_ENV()),
+  "fuzz-mir": ({ threads }) => run("fuzz-mir", process.execPath, ["--no-warnings", join(root, "tools/fuzz/fuzz-mir.mjs"), "--seeds", seedsOf(tier === "release" ? 10000 : 2000), "--jobs", String(threads)], VERIFY_IR_ENV()),
   "gc-count-ratchet": () => run("gc-count-ratchet", process.execPath, ["--no-warnings", join(root, "tools/gates/gc-count-gate.mjs")]),
   "stress-gc-sab": () => {
     console.log('stress-gc-sab: node tools/stress/stress-gc-sab.mjs --seeds 0..3');

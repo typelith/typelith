@@ -117,7 +117,7 @@ export const SUITES = [
     files: /^packages\/compiler\/test\/e2e-installed-lapis\./ }),
   row("lapis/editor-random", "editor-random", "the editor under random edits", { needs: BUILT, lane: "lapis", tier: "daily" }),
   row("runtime/embedded32", "embedded32", "32-bit embedded builds", { needs: ["llvm"], lane: "core", tier: "daily", platforms: ["linux-x64"] }),
-  row("compiler/fuzz-mir", "fuzz-mir", "random MIR programs", { needs: BUILT, lane: "core", tier: "daily" }),
+  row("compiler/fuzz-mir", "fuzz-mir", "random MIR programs", { needs: BUILT, lane: "core", tier: "daily", shards: 4 }),
   row("compiler/gc-count", "gc-count-ratchet", "allocation counts do not grow", { needs: BUILT, lane: "core", tier: "daily" }),
   row("runtime/gc-sab", "stress-gc-sab", "GC under shared-buffer stress", { needs: BUILT, lane: "core", tier: "daily" }),
   row("runtime/warm-check", "warm-check", "a warm inspector session answers in time", { needs: [...BUILT, "inspect-runtime"], lane: "core", tier: "daily" }),
