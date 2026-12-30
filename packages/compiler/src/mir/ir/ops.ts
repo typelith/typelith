@@ -155,6 +155,8 @@ export const IN_CORO_ASYNC_ITER_OPEN = 114 as const;
 export const IN_CORO_AG_DELEGATE_CALL = 115 as const;
 export const IN_CORO_AG_DELEGATE_STEP = 116 as const;
 export const IN_CORO_AG_DELEGATE_NO_THROW = 117 as const;
+// The body of an entry module with a top-level await
+export const IN_CORO_MODULE_START = 118 as const;
 /** `s[i]`: index read of a string (a one code unit string for an integer index in range, else undefined); m4-lower-open-poly turns elem.get on a string into it. */
 export const IN_STRING_AT = 120 as const;
 /** The string buffer of m3-string-builder: new(s0) makes it, append(buf, x) appends (RangeError above 2^32 - 1 length), string(buf) builds the string. */

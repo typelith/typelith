@@ -13,7 +13,7 @@ import { INTR_REGISTRY_BASE } from "../../fe/shared/registry.ts";
 import type { IntRange } from "../optimization/opt-rules.gen.ts";
 import {
   IN_CORO_AG_RETURN, IN_CORO_AG_START, IN_CORO_AG_THROW, IN_CORO_AG_YIELD, IN_CORO_ASYNC_AWAIT, IN_CORO_ASYNC_RETURN,
-  IN_CORO_ASYNC_START, IN_CORO_ASYNC_THROW, IN_CORO_GEN_DELEGATE, IN_CORO_GEN_RETURN, IN_CORO_GEN_START, IN_CORO_GEN_THROW,
+  IN_CORO_ASYNC_START, IN_CORO_ASYNC_THROW, IN_CORO_GEN_DELEGATE, IN_CORO_GEN_RETURN, IN_CORO_GEN_START, IN_CORO_GEN_THROW, IN_CORO_MODULE_START,
   IN_CORO_GEN_YIELD, IN_CORO_ITER_OPEN, IN_CORO_ASYNC_ITER_OPEN, IN_CORO_AG_DELEGATE_CALL, IN_CORO_AG_DELEGATE_STEP,
   IN_CORO_AG_DELEGATE_NO_THROW, IN_STRING_AT, IN_STRBUF_APPEND, IN_STRBUF_NEW, IN_STRBUF_STRING, IN_STR_CODE_UNITS, IN_STR_HASH, REP_BOOL, REP_F32, REP_F64, REP_I32, REP_I64,
   REP_NONE, REP_REF, REP_VALUE, REP_VOID,
@@ -58,6 +58,7 @@ const V = REP_VALUE;
 const LIST: readonly IntrinsicInfo[] = [
   // Coroutines (m1-corosplit): implemented by language items only, so these representations are never used
   coro(IN_CORO_ASYNC_START, "coro.async_start", "asyncStart", [REP_REF], REP_REF),
+  coro(IN_CORO_MODULE_START, "coro.module_start", "moduleStart", [REP_REF], REP_VOID),
   coro(IN_CORO_ASYNC_AWAIT, "coro.async_await", "asyncAwait", [V, V], REP_VOID),
   coro(IN_CORO_ASYNC_RETURN, "coro.async_return", "asyncReturn", [V, V], REP_VOID),
   coro(IN_CORO_ASYNC_THROW, "coro.async_throw", "asyncThrow", [V, V], REP_VOID),

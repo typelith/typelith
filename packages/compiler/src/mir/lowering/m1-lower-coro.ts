@@ -17,7 +17,7 @@ import type { FuncLowerer } from "./m1-lower-hir.ts";
 import { coroSplit } from "./m1-corosplit.ts";
 import {
   F_CHECK_AT_USE, IN_CORO_AG_DELEGATE_CALL, IN_CORO_AG_DELEGATE_NO_THROW, IN_CORO_AG_DELEGATE_STEP, IN_CORO_AG_START, IN_CORO_ASYNC_ITER_OPEN,
-  IN_CORO_ASYNC_START, IN_CORO_GEN_DELEGATE, IN_CORO_GEN_START, IN_CORO_ITER_OPEN, MTY_BOOLEAN, MTY_I32, MTY_NUMBER,
+  IN_CORO_ASYNC_START, IN_CORO_GEN_DELEGATE, IN_CORO_GEN_START, IN_CORO_ITER_OPEN, IN_CORO_MODULE_START, MTY_BOOLEAN, MTY_I32, MTY_NUMBER,
   MTY_UNDEFINED, MTY_UNKNOWN, MTY_VOID, OP_CLOSURE_MAKE, OP_CONST_NUM, OP_CONST_UNDEF, OP_CONVERT_WIDEN, OP_CORO_LOAD_MODE, OP_CORO_LOAD_VALUE, OP_CORO_SAVE, packWord0,
   OP_ENV_GET, OP_INTRINSIC, OP_NUM_TO_I32, OP_PROP_GET, IN_CORO_AG_YIELD, IN_CORO_ASYNC_AWAIT, IN_CORO_GEN_YIELD, VK_PARAM,
 } from "../ir/ops.ts";
@@ -105,7 +105,7 @@ export function lowerCoroutine(make: (kind: FuncKind) => FuncLowerer, declIdx: n
   return [start, step];
 }
 
-/** Top-level await is permitted in the entry module. The scheduler owns its pending work after init returns. */
+/** Top-level await is permitted in the entry module. std keeps its promise: a program that ends before it is settled fails. */
 export function lowerAsyncInit(make: (kind: FuncKind) => FuncLowerer, initIdx: number, path: string): MirFunc[] {
   const fl = make(FK_NORMAL);
   const roots = Array.from(fl.seg.roots, asNodeId);
@@ -176,7 +176,7 @@ function lowerStart(fl: FuncLowerer, defIdx: number, declIdx: number, hasSelf: b
   slots.push(fl.emit(OP_CONST_NUM, MTY_NUMBER, 0, 0));
   while (slots.length < frameSize) slots.push(fl.emit(OP_CONST_UNDEF, MTY_UNDEFINED, 0, 0));
   const frame = fl.emit(OP_CLOSURE_MAKE, MTY_UNKNOWN, stepIdx, fl.list(slots, [fl.birth]));
-  const result = fl.emit(OP_INTRINSIC, fl.kind === FK_INIT ? MTY_UNKNOWN : retType, START_INTRINSIC[kind], fl.list([frame]));
+  const result = fl.emit(OP_INTRINSIC, retType, fl.kind === FK_INIT ? IN_CORO_MODULE_START : START_INTRINSIC[kind], fl.list([frame]));
   fl.b.ret(fl.kind === FK_INIT ? -1 : result);
   const declType = declIdx < 0 ? 0 : fl.seg.getDecl(declIdx).typeId as number;
   return { defIdx, kind: fl.kind, params, hasSelf, env: fl.env, localSlots: fl.localSlots, declType, retType, body };

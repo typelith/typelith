@@ -15,7 +15,7 @@ import { pureInit } from "./pure-init.ts";
 import { ShadowWrites, shadowWriteOp, type ShadowWriteNames } from "./shadow-writes.ts";
 import { literalFacts, liveChildren, type LiteralFacts } from "./overload-facts.ts";
 import {
-  ASYNC_GENERATOR_LANG, ASYNC_LANG, CHECKPOINT_LANG, CHECKPOINT_LIB_CLASSES, ENTRY_LANG, GENERATOR_LANG,
+  ASYNC_GENERATOR_LANG, ASYNC_LANG, CHECKPOINT_LANG, CHECKPOINT_LIB_CLASSES, ENTRY_LANG, GENERATOR_LANG, MODULE_START_LANG,
   RUNTIME_CALLED_MEMBERS,
 } from "./implicit-lang.ts";
 import { FLAG_CALL_OPEN_KEY, FLAG_SELECTOR_KEY, HK_LIT_NUM, HK_AWAIT, HK_LOCAL_GET, HK_LOCAL_SET, HK_LIT_STR, HK_BLOCK, HK_CALL_DIRECT, HK_CALL_METHOD, HK_CALL_SUPER, HK_CLOSURE, HK_GLOBAL_GET, HK_GLOBAL_SET, HK_INSTANCEOF, HK_NEW_DIRECT, HK_PROP, HK_PROP_SET, HK_SUPER_CTOR } from "../../hir/schema.ts";
@@ -329,6 +329,7 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
       seen.add(n);
       const k = seg.kindOf(n);
       if (moduleBody && k === HK_AWAIT) {
+        hook(MODULE_START_LANG, seg.moduleKey);
         for (const name of ASYNC_LANG) hook(name, seg.moduleKey);
         hook(CHECKPOINT_LANG, seg.moduleKey);
       }

@@ -56,6 +56,7 @@ export interface REQUIRED_RT_ITEMS {
   __rt_iterStep: (it: __Iter, readValue?: boolean) => boolean;
   __rt_iterToArray: (x: unknown) => unknown[];
   __rt_moduleNamespace: (key: string, build: () => unknown, buildLazy: () => unknown) => unknown;
+  __rt_moduleStart: (step: (co: __AsyncCo, mode: number, value: unknown) => void) => void;
   __rt_nativeStream: (link: unknown) => unknown;
   __rt_nativeReader: (link: unknown) => unknown;
   __rt_nativeSink: (link: unknown) => unknown;

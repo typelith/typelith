@@ -19,6 +19,7 @@ export * from "./values/object-names.js";
 export * from "./serialization/json.js";
 export * from "./text/console.js";
 export * from "./async/promise.js";
+export { __rt_moduleStart } from "./async/module-start.js";
 export * from "./async/timers.js";
 export * from "./values/function.js";
 export * from "./values/tdz.js";

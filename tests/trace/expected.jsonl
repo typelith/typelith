@@ -1516,3 +1516,7 @@
 {"name":"own/uncaught-listener-jobs","src":"2456b37f529275cb","exit":1,"uncaught":"Uncaught Error: listener"}
 {"name":"own/uncaught-timer-jobs","src":"2369247dc2d6c2d7","exit":1,"uncaught":"Uncaught TypeError: timer"}
 {"name":"own/win32-basename-separators","src":"1b1c5600d21490fa","exit":0}
+{"name":"own/await-unsettled-exit","src":"0946fbbbb16cca44","exit":13}
+{"name":"own/await-unsettled-inner","src":"36b4ab20860d1138","exit":0}
+{"name":"own/await-unsettled-second","src":"2680ce907222f6aa","exit":13}
+{"name":"own/worker-await-unsettled","src":"d12e1aed2a9869b4","exit":0}

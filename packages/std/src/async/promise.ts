@@ -616,7 +616,12 @@ class __Rejections {
   // module, whose evaluation is a job itself.
   reported: unknown[] = [];
   readonly entry: boolean;
-  constructor(entry: boolean) { this.entry = entry; }
+  // The promise of an entry module with a top-level await
+  body: Promise<unknown> | null;
+  constructor(entry: boolean, body: Promise<unknown> | null = null) {
+    this.entry = entry;
+    this.body = body;
+  }
 }
 
 let __pendingRejections: __Rejections = new __Rejections(true);
@@ -684,7 +689,7 @@ export function __rt_rustCheckpoint(): void {
   }
   const { list } = now;
   if (list.length === 0 && !now.entry) return;
-  __pendingRejections = new __Rejections(false);
+  __pendingRejections = new __Rejections(false, now.body);
   for (let i = 0; i < list.length; i++) {
     const p = list[i]!;
     if (p.__handled) continue;
@@ -717,6 +722,17 @@ export class __AsyncCo extends __Job {
   resume(mode: number, value: unknown): void {
     this.step(this, mode, value);
   }
+}
+
+/** Runs the body of an entry module with a top-level await; false while its promise is not settled. */
+export function __startEntry(step: (co: __AsyncCo, mode: number, value: unknown) => void): boolean {
+  __pendingRejections.body = __rt_asyncStart(step);
+  return __entrySettled();
+}
+
+export function __entrySettled(): boolean {
+  const { body } = __pendingRejections;
+  return body === null || body.__state !== P_PENDING;
 }
 
 // Creates the async function's promise and runs its body up to the first await.
