@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stripTsComments } from "./lex-strip.mjs";
+import { SOURCE_DIRS } from "../build/native-stamp.mjs";
 import { baseDependents, basePackages, changedSuites, lockChanges } from "./base.mjs";
 
 /** The repository. */
@@ -63,7 +64,15 @@ const INFRA_FILES = new Set([
 
 export const LAPIS_PACKAGE_DIRS = new Set(["lapis", "lapis-compiler", "lapis-primitives", "lapis-kit", "lapis-core-types", "i18n", "os-tester"]);
 export const LAPIS_CRATE_DIRS = new Set(["lapis", "lapis-gpu", "lapis-path", "lapis-edit", "lapis-host", "lapis-os-tester"]);
-const COMPILER_PACKAGE_DIRS = new Set(["compiler", "llvm", "host-node", "host-native", "std", "tsconfig"]);
+/**
+ * What every program is built with: the packages that the build of lith reads, and those that the support code of the compiler's
+ * tests imports. Tests of any package build programs, so a change of one of these can turn any of them red.
+ */
+const COMPILER_PACKAGE_DIRS = new Set([...SOURCE_DIRS, ...readdirSync(join(REPO_ROOT, "packages/compiler/test/support"))
+  .flatMap(file => [...readFileSync(join(REPO_ROOT, "packages/compiler/test/support", file), "utf8").matchAll(/["'](?:\.\.\/){3}([a-z0-9-]+)\//g)].map(m => "packages/" + m[1]))]
+  .flatMap(dir => /^packages\/([^/]+)/.exec(dir)?.[1] ?? []));
+/** Parts of tools/ that no build and no test outside tools/ reads (gates-scope-base.test.mjs checks that none imports them). */
+const TOOLS_APART = ["tools/test/", "tools/ci/"];
 
 /**
  * A test file of a package or of the tools. No build reads it, so a change of it affects itself and the tests that import it.
@@ -269,7 +278,8 @@ export function scopeDecision(kind, changed) {
     ));
   } else if (kind === "inspect") {
     hit = changed.find((p) => !isDocsPath(p) && (
-      isInfraPath(p) || p.startsWith("crates/lith-inspector/") ||
+      // cfg(lith_inspect) code is in many crates
+      isInfraPath(p) || p.startsWith("crates/") ||
       p.startsWith("packages/compiler/src/driver/inspector") ||
       p.startsWith("packages/compiler/src/driver/watch") ||
       p.startsWith("packages/host-node/src/commands/") ||
@@ -494,6 +504,11 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined) {
     }
     if (p.startsWith("tools/")) {
       toolsChanged = true;
+      // builds and the tests of packages import the rest, or run it by its path
+      if (!TOOLS_APART.some(dir => p.startsWith(dir))) {
+        fullFallback = true;
+        fallbackReason ||= `touches a tool that builds or tests use: ${p}`;
+      }
       continue;
     }
     if (p.startsWith("examples/") || p.startsWith("tests/lapis/")) {
@@ -512,8 +527,12 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined) {
   for (const crate of affectedCrates) {
     for (const pkg of CRATE_TO_PACKAGES.get(crate) ?? allPackages) directPkgs.add(pkg);
   }
-  const affectedPackages = fullFallback ? allPackages : transitiveClosure(directPkgs, graph.pkgRevDeps);
-  if (!fullFallback) {
+  // package.json does not say that a program is built with these; `tests/` and `formal/` put `compiler` there too, but change no build
+  const toolchain = !fullFallback && ([...affectedCrates].some(crate => (CRATE_TO_PACKAGES.get(crate) ?? ["compiler"]).includes("compiler")) ||
+    changed.some(p => !isDocsPath(p) && !isTestFile(p) && !read.judged.has(p) && (isCheckerPath(p) || COMPILER_PACKAGE_DIRS.has(/^packages\/([^/]+)\//.exec(p)?.[1]))) ||
+    [...read.packages].some(dir => COMPILER_PACKAGE_DIRS.has(dir)));
+  const affectedPackages = fullFallback || toolchain ? allPackages : transitiveClosure(directPkgs, graph.pkgRevDeps);
+  if (!fullFallback && !toolchain) {
     for (const pkg of [...affectedPackages]) {
       for (const hostPkg of graph.testHostOf.get(pkg) ?? []) affectedPackages.add(hostPkg);
     }
@@ -534,6 +553,8 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined) {
     domains[k] = fullFallback ? { run: true, why: `run all: ${fallbackReason}` }
       : of.length ? scopeDecision(k, of) : { run: false, why: "no changed file is an input of it" };
   }
+  // what is built or run with the toolchain follows it, whichever paths changed
+  if (toolchain) for (const k of ["compiler", "release", "lapis", "std-wpt"]) domains[k] = { run: true, why: "what every program is built with changed" };
 
   return {
     fullFallback,
