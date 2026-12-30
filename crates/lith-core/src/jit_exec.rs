@@ -744,6 +744,32 @@ mod tests {
         (a, sz, info.protection, info.flags)
     }
 
+    /// Whether the page at `address`, mapped with `protection`, is of a `MAP_JIT` mapping. The kernel says so in the region's
+    /// flags from macOS 26 on; before, those bytes are padding and read as zero. A mapping made here with `MAP_JIT` tells which
+    /// kernel this is. An older one is asked by what it does: it refuses to change the protection of a `MAP_JIT` page.
+    #[cfg(target_os = "macos")]
+    fn mapped_with_jit(address: usize, page: usize, protection: i32) -> bool {
+        const VM_REGION_FLAG_JIT_ENABLED: u16 = 0x1;
+        // SAFETY: a new private mapping, unmapped again below.
+        let known = unsafe { libc::mmap(std::ptr::null_mut(), page, reserve_protection(), flags(), -1, 0) };
+        assert_ne!(known, libc::MAP_FAILED, "a MAP_JIT page: {}", io::Error::last_os_error());
+        let reported = macos_region_info(known as usize).3 & VM_REGION_FLAG_JIT_ENABLED != 0;
+        // SAFETY: the mapping made above.
+        assert_eq!(unsafe { libc::munmap(known, page) }, 0);
+        if reported {
+            return macos_region_info(address).3 & VM_REGION_FLAG_JIT_ENABLED != 0;
+        }
+        // SAFETY: a live page of the arena under test, which no thread runs or writes now; a change that succeeds is undone.
+        unsafe {
+            if libc::mprotect(address as *mut _, page, libc::PROT_READ) == 0 {
+                assert_eq!(libc::mprotect(address as *mut _, page, protection), 0);
+                return false;
+            }
+        }
+        assert_eq!(io::Error::last_os_error().raw_os_error(), Some(libc::EACCES));
+        true
+    }
+
     #[test]
     fn jit_exec_commits_and_executes() {
         #[cfg(target_arch = "aarch64")]
@@ -823,19 +849,18 @@ mod tests {
         let batch = arena.commit(vec![segment(base, 5, BYTES), segment(base + page, 3, &[1, 2, 3, 4]), segment(base + 2 * page, 1, &[9])], base).unwrap();
         #[cfg(target_os = "macos")]
         {
-            const VM_REGION_FLAG_JIT_ENABLED: u16 = 0x1;
-            let (rx_base, rx_sz, rx_prot, rx_flags) = macos_region_info(base);
-            let (rw_base, rw_sz, rw_prot, rw_flags) = macos_region_info(base + page);
-            let (ro_base, ro_sz, ro_prot, ro_flags) = macos_region_info(base + 2 * page);
+            let (rx_base, rx_sz, rx_prot, _) = macos_region_info(base);
+            let (rw_base, rw_sz, rw_prot, _) = macos_region_info(base + page);
+            let (ro_base, ro_sz, ro_prot, _) = macos_region_info(base + 2 * page);
             // On macOS Apple Silicon, XNU forbids mprotect on MAP_JIT pages (EACCES), so the
             // Mach VM region protection stays RWX (7) while hardware APRR (pthread_jit_write_protect_np)
             // enforces per-thread W^X.
             assert_eq!((rx_base as usize, rx_sz as usize, rx_prot), (base, page, 7));
             assert_eq!((rw_base as usize, rw_sz as usize, rw_prot), (base + page, page, 3));
             assert_eq!((ro_base as usize, ro_sz as usize, ro_prot), (base + 2 * page, page, 1));
-            assert_ne!(rx_flags & VM_REGION_FLAG_JIT_ENABLED, 0, "RX code page must remain MAP_JIT");
-            assert_eq!(rw_flags & VM_REGION_FLAG_JIT_ENABLED, 0, "RW data page must be plain non-MAP_JIT mmap");
-            assert_eq!(ro_flags & VM_REGION_FLAG_JIT_ENABLED, 0, "RO data page must be plain non-MAP_JIT mmap");
+            assert!(mapped_with_jit(base, page, 7), "RX code page must remain MAP_JIT");
+            assert!(!mapped_with_jit(base + page, page, 3), "RW data page must be plain non-MAP_JIT mmap");
+            assert!(!mapped_with_jit(base + 2 * page, page, 1), "RO data page must be plain non-MAP_JIT mmap");
         }
         let (entry, data) = (batch.entry() as usize, base + page);
         std::thread::spawn(move || {
@@ -855,13 +880,10 @@ mod tests {
         let batch2 = arena.commit(vec![segment(base + 3 * page, 5, BYTES), segment(base + 4 * page, 3, &[5])], base + 3 * page).unwrap();
         #[cfg(target_os = "macos")]
         {
-            const VM_REGION_FLAG_JIT_ENABLED: u16 = 0x1;
-            let (_, _, rx2_prot, rx2_flags) = macos_region_info(base + 3 * page);
-            let (_, _, rw2_prot, rw2_flags) = macos_region_info(base + 4 * page);
-            assert_eq!(rx2_prot, 7);
-            assert_ne!(rx2_flags & VM_REGION_FLAG_JIT_ENABLED, 0);
-            assert_eq!(rw2_prot, 3);
-            assert_eq!(rw2_flags & VM_REGION_FLAG_JIT_ENABLED, 0);
+            assert_eq!(macos_region_info(base + 3 * page).2, 7);
+            assert!(mapped_with_jit(base + 3 * page, page, 7));
+            assert_eq!(macos_region_info(base + 4 * page).2, 3);
+            assert!(!mapped_with_jit(base + 4 * page, page, 3));
         }
         assert_eq!(unsafe { std::mem::transmute::<*const u8, extern "C" fn() -> u32>(batch2.entry())() }, 42);
     }
