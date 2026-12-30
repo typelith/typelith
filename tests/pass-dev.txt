@@ -655,6 +655,7 @@ own/layout-inherit
 own/layout-lie
 own/layout-widen
 own/let-receiver-order
+own/library-value-identity
 own/licm-inlined-global-init
 own/licm-refine
 own/literal-of-stale-read

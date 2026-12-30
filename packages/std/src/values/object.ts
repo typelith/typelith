@@ -197,6 +197,13 @@ export function __rt_in(key: string, o: unknown): boolean {
   return objectHasProperty(o, key) || (key === "constructor" && !is.function(o) && !__isPlainObject(o));
 }
 
+// `Object` as a value. It is a function like `Array`, so every read gives the same one; `Object(x)` is not in the declarations.
+function ObjectCtor$call(value?: unknown): unknown {
+  if (is.undefined(value) || is.null(value)) return {};
+  if (__isPrimitive(value)) throw new TypeError("Object() of a primitive value is not supported");
+  return value;
+}
+
 // Lith's empty dictionary already has no prototype chain. Only the
 // null-prototype overload is supported, with no property descriptors.
 export function ObjectCtor$create<T>(prototype: null): Record<string, T> {
@@ -426,6 +433,7 @@ export function __lib_Object$prototype(): {
 }
 
 export {
+  ObjectCtor$call as __lib_Object,
   ObjectCtor$create as __lib_Object$create,
   ObjectCtor$entries as __lib_Object$entries,
   ObjectCtor$freeze as __lib_Object$freeze,

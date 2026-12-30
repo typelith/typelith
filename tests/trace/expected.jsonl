@@ -107,6 +107,7 @@
 {"name":"own/generic-one-nullish-excluded","src":"c7b97a2978b8e37e","exit":0}
 {"name":"own/json-import","src":"51c30c61eb643821","exit":1}
 {"name":"own/library-function-write","src":"6090d9124df1a21c","exit":0}
+{"name":"own/library-value-identity","src":"366ee2cb7a1b4144","exit":0}
 {"name":"own/literal-of-stale-read","src":"0f21a2d9168eb215","exit":0}
 {"name":"own/local-class-outer-type-parameter","src":"d225bb9ec833e654","exit":0}
 {"name":"own/map-subclass","src":"e03776d87570b5de","exit":0}
