@@ -108,4 +108,4 @@ own/json-import TSS1093 pending
 own/enum-fraction-member TSS8001 pending
 
 ## `new.target`
-own/new-target TSS1094 pending
+own/new-target TSS1094 approved

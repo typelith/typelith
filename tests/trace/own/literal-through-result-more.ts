@@ -16,6 +16,7 @@ class Task {
   each() { this.state = "idle"; this.start(); return ["a", "b"].map(() => this.state); }
   sum() { this.retry = 0; this.start(); return [1, 2].reduce((all, n) => all + n, this.retry); }
   known(): S { this.state = "idle"; this.start(); return same(this.state); }
+  annotated(): S { this.state = "idle"; this.start(); return this.state; }
   explicit() { this.state = "idle"; this.start(); return same<S>(this.state); }
   async wait() { this.state = "idle"; this.start(); return await Promise.resolve(this.state); }
   branch() { this.state = "idle"; this.start(); if (this.retry === 2) return "late"; return this.state; }
@@ -23,7 +24,7 @@ class Task {
 }
 function same<T extends string>(x: T): T { return x; }
 const t = (): Task => new Task();
-console.log(t().status, t().each().join(), t().sum(), t().known(), t().explicit(), await t().wait(), t().branch(), t().recurse(1), t().recurse(0));
+console.log(t().status, t().each().join(), t().sum(), t().known(), t().annotated(), t().explicit(), await t().wait(), t().branch(), t().recurse(1), t().recurse(0));
 // What is one value stays that value: the narrow type can be used where only it is allowed.
 function pick() { return "only" as const; }
 const only: "only" = pick();
