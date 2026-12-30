@@ -247,7 +247,7 @@ pub unsafe fn set_flags(heap: &mut Heap, mut flags: u32) {
     if flags & VERIFY != 0 {
         flags |= VERIFY_CANDIDATES;
     }
-    heap.allocator.set_guarded_large(flags & VERIFY_STACK != 0);
+    heap.allocator.set_guarded(flags & VERIFY_STACK != 0);
     heap.gc.flags = flags;
     heap.gc.zct_limit = if flags & VERIFY_STACK != 0 {
         heap.gc

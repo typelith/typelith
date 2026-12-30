@@ -164,10 +164,33 @@ fn detach_attach_preserves_addresses_and_free_lists() {
 }
 
 #[test]
+fn guarded_pages_have_padding_and_transfer() {
+    let mut a = Allocator::new();
+    a.set_guarded(true);
+    let guarded = object(&mut a, 16);
+    let region = &a.regions[0];
+    let page = page_of(guarded) as usize;
+    assert!(page - region.as_ptr() as usize >= 4096);
+    assert!(region.as_ptr() as usize + region.len() - (page + PAGE_SIZE) >= 4096);
+    a.set_guarded(false);
+    let mut b = Allocator::new();
+    b.attach(a.detach());
+    assert!(b.owns_object(guarded));
+    let more: Vec<_> = (0..KEEP_EMPTY_PAGES + 2).map(|_| object(&mut b, 512)).collect();
+    unsafe {
+        b.free(guarded);
+        more.into_iter().for_each(|p| b.free(p));
+    }
+    b.trim_empty_pages();
+    assert_eq!(b.objects().count(), 0);
+    assert_eq!(b.regions.len(), b.page_count());
+}
+
+#[test]
 fn guarded_large_padding_retirement_and_transfer() {
     let mut a = Allocator::new();
     let ordinary = object(&mut a, 600);
-    a.set_guarded_large(true);
+    a.set_guarded(true);
     let guarded = object(&mut a, 700);
     let key = guarded as usize - LARGE_PREFIX;
     let region = &a.large_regions[&key];
@@ -176,7 +199,7 @@ fn guarded_large_padding_retirement_and_transfer() {
     unsafe {
         assert_eq!(a.allocation_size(guarded), 700);
     }
-    a.set_guarded_large(false);
+    a.set_guarded(false);
     let pages = a.detach();
     let mut b = Allocator::new();
     b.attach(pages);
@@ -200,7 +223,7 @@ fn retired_large_access_faults() {
     use std::os::unix::process::ExitStatusExt;
     if std::env::var_os("LITH_TEST_RETIRED_CHILD").is_some() {
         let mut a = Allocator::new();
-        a.set_guarded_large(true);
+        a.set_guarded(true);
         let p = object(&mut a, 1024);
         unsafe {
             a.free(p);
