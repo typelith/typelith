@@ -144,6 +144,11 @@ export class Promise<T> {
     return cap;
   }
 
+  /** What the promise was settled with, for console.log; null while it is pending. */
+  __settled(): { rejected: boolean; value: unknown } | null {
+    return this.__state === P_PENDING ? null : { rejected: this.__state === P_REJECTED, value: this.__value };
+  }
+
   catch(onRejected?: unknown): Promise<unknown> {
     return this.then(undefined, onRejected);
   }
@@ -458,11 +463,6 @@ function __performThen(p: Promise<unknown>, r: __Job): void {
     __enqueueReaction(r, true, p.__value);
   }
   p.__handled = true;
-}
-
-/** What a promise was settled with, for console.log; null while it is pending. */
-export function __promiseResult(p: Promise<unknown>): { rejected: boolean; value: unknown } | null {
-  return p.__state === P_PENDING ? null : { rejected: p.__state === P_REJECTED, value: p.__value };
 }
 
 // ---- async context (packages/std/src/async/asynccontext.ts) ----------------------------------------
