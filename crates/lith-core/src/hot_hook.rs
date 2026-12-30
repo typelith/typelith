@@ -1,6 +1,6 @@
 //! The idle hook's C boundary. Runtime scheduling remains safe Rust.
 use lith_abi::{IdleContext, IdleHook};
-use std::sync::{Mutex, atomic::{AtomicPtr, AtomicU64, Ordering}};
+use std::sync::atomic::{AtomicPtr, AtomicU64, Ordering};
 
 // Read by isolate handshakes, including Workers started after the first patch.
 // The main idle hook is the sole writer and publishes only successful applies.
@@ -13,18 +13,38 @@ pub fn applied() { EPOCH.fetch_add(1, Ordering::Release); }
 pub type PatchDwarf = [&'static [u8]; DWARF_SECTIONS];
 pub const DWARF_SECTIONS: usize = 7;
 
+struct PatchTables {
+    tables: PatchDwarf,
+    next: *const PatchTables,
+}
 // Kept here and not beside the patch memory: the symbolizer of every program reads this, `jit_exec` is linked into few.
-static PATCH_DWARF: Mutex<Vec<PatchDwarf>> = Mutex::new(Vec::new());
+// A list that only grows, read while the receiver thread adds to it.
+static PATCH_DWARF: AtomicPtr<PatchTables> = AtomicPtr::new(std::ptr::null_mut());
 
 /// For the object of a committed patch. Its pages stay mapped like the code they describe, and no two patches share an
 /// address, so a return address is in the tables of one object at most.
 pub fn add_patch_dwarf(tables: PatchDwarf) {
-    if let Ok(mut all) = PATCH_DWARF.lock() { all.push(tables); }
+    let node = Box::into_raw(Box::new(PatchTables { tables, next: std::ptr::null() }));
+    let mut head = PATCH_DWARF.load(Ordering::Relaxed);
+    loop {
+        // SAFETY: the node is not published yet.
+        unsafe { (*node).next = head; }
+        match PATCH_DWARF.compare_exchange_weak(head, node, Ordering::Release, Ordering::Relaxed) {
+            Ok(_) => return,
+            Err(changed) => head = changed,
+        }
+    }
 }
 
-/// What stack traces of patched code are made from.
-pub fn patch_dwarf() -> Vec<PatchDwarf> {
-    PATCH_DWARF.lock().map(|all| all.clone()).unwrap_or_default()
+/// What stack traces of patched code are made from, the latest patch first.
+pub fn patch_dwarf() -> impl Iterator<Item = PatchDwarf> {
+    let mut at: *const PatchTables = PATCH_DWARF.load(Ordering::Acquire);
+    std::iter::from_fn(move || {
+        // SAFETY: a published node is never changed or freed.
+        let node = unsafe { at.as_ref() }?;
+        at = node.next;
+        Some(node.tables)
+    })
 }
 
 /// Environment private to the explicitly launched target, never its children.
