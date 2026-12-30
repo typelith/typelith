@@ -96,7 +96,7 @@ test("two libraries with the same symbols keep their own, and only the members a
   execFileSync(exe);
 });
 
-test("edits apply to a running program with two libraries, a Worker calls them, and a new archive is announced", { timeout: 200_000, skip: process.platform !== "linux" && "requires Linux" }, async t => {
+test("edits apply to a running program with two libraries, a Worker calls them, and a new archive is announced", { timeout: COLD_START_MS + 110000, skip: process.platform !== "linux" && "requires Linux" }, async t => {
   const dir = watchDir(t, "native-watch-");
   // A scalar entry is a plain C function: the first argument is where it would say that it failed
   const build = (name, factor) => {

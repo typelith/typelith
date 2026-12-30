@@ -157,7 +157,7 @@ test("watch follows a source directory that is replaced and one that is created 
   await waitForMatch(w.getStderr, /value five;/);
 });
 
-test("restarts on first Intl use and a changed FFI signature", { timeout: 240000 }, async t => {
+test("restarts on first Intl use and a changed FFI signature", { timeout: COLD_START_MS * 2 + 60000 }, async t => {
   const dir = watchDir(t, "watch-requirements-");
   const main = join(dir, "main.ts");
   writeFileSync(join(dir, "package.json"), '{"name":"watch-requirements","type":"module"}');
