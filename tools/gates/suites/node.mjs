@@ -40,7 +40,7 @@ function prepare(files, suite) {
 
 /** The files of `suite` that are in `files`, or in the part of them that `shard` is. */
 export function runTests({ suite, files, shard, workers }) {
-  let groups = groupsOf(files);
+  let groups = suite.single ? [{ files, alone: true }] : groupsOf(files);
   if (shard) {
     const times = JSON.parse(readFileSync(join(root, "tools/gates/test-times.json"), "utf8"));
     const mine = new Set(shardGroups(groups, timeWeights(times), shard));

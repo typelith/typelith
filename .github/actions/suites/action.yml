@@ -6,6 +6,7 @@
 #   cache checker-*        written by main.yml (build) and pr.yml (build); read by pr.yml (build)
 #   toolchain*             a build job hands it to the jobs of its own run
 #   results-*              daily test jobs, to the status job of their run
+#   android                the screen and the log of each red test on the emulator, for people
 #   release-*, npm, crates main.yml, from the job that makes them to the jobs that publish them, within one run
 #   tested-<tree>          pr.yml (ci) of a pull request; the merge queue takes it from a run of this repository only
 #   built-*                main.yml (built); pull requests take it from a push run of main only (tools/ci/verdict.mjs)
@@ -81,12 +82,21 @@ runs:
         node tools/build/linux-sysroot.mjs "${target%%-*}" "$LITH_HOME/lib/lith/$target/sysroot"
         node tools/lith-native.mjs archive --target "$target"
         node crates/lapis-av/native/build.mjs "$target"
+    - if: contains(fromJSON(inputs.job).needs, 'android-emulator')
+      uses: ./.github/actions/android-emulator
     - name: Run the suites
       shell: bash
       env:
         JOB: ${{ inputs.job }}
         TIER: ${{ inputs.tier }}
       run: node tools/ci/suites.mjs "$TIER" "$RUNNER_TEMP/results"
+    - if: ${{ failure() && contains(fromJSON(inputs.job).needs, 'android-emulator') }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: android
+        path: ${{ runner.temp }}/android
+        retention-days: 7
+        if-no-files-found: ignore
     - if: ${{ !cancelled() && inputs.results != '' }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:

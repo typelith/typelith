@@ -76,8 +76,8 @@ export function nodePlan(root, tree = tracked(root)) {
   // pnpm-workspace.yaml has a single packages/* glob. Git paths always use '/'.
   const workspaces = new Set(readdirSync(join(root, 'packages')).filter(pkg => existsSync(join(root, 'packages', pkg, 'package.json'))));
   const tests = tree.filter(f => f.endsWith('.test.mjs') && (!f.startsWith('packages/') || workspaces.has(f.split('/')[1])));
-  // a suite of one file has it to itself, whatever the pattern of a larger one says
-  const groups = { 'lean/proofs': formalTests(root) }, suites = SUITES.filter(suite => suite.tests), single = suites.filter(suite => tests.filter(f => suite.tests.test(f)).length === 1 || suite.body);
+  // a suite of one file has it to itself, whatever the pattern of a larger one says, and so has one that says `own`
+  const groups = { 'lean/proofs': formalTests(root) }, suites = SUITES.filter(suite => suite.tests), single = suites.filter(suite => suite.own || suite.body || tests.filter(f => suite.tests.test(f)).length === 1);
   const taken = new Set([...groups['lean/proofs'], ...single.flatMap(suite => tests.filter(f => suite.tests.test(f)))]);
   for (const suite of suites) groups[suite.id] = tests.filter(f => suite.tests.test(f) && (single.includes(suite) || !taken.has(f)));
   exactlyOnce(tests, groups);

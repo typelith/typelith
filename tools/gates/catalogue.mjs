@@ -6,8 +6,8 @@
 //   proves  what a green run says
 //   when    check (each time, a few seconds), mr (before a merge), daily or release; each includes those before it
 //   needs   what has to be built or installed. Built here: runtime, lith. A machine has, or an action installs: llvm,
-//           lean, browser, qemu-arm, dbus, android-sdk, desktop-services (display and desktop services that a test starts
-//           privately), counters (the processor counts instructions for us), desktop (a real session), windows. A suite runs
+//           lean, browser, qemu-arm, dbus, android-sdk, android-emulator (a booted one, and the runtime for it),
+//           desktop-services (display and desktop services that a test starts privately), counters (the processor counts instructions for us), desktop (a real session), windows. A suite runs
 //           where all of it is (MACHINES)
 //
 // and one entry, which leads to what runs and to all that it reads (inputs.mjs):
@@ -20,6 +20,8 @@
 //
 //   reads   inputs that neither imports nor names in the sources lead to: all that a body starts, and paths put together at run time.
 //           `apart`: nodes of the graph that are not followed, and why. REPOSITORY: every file, so each change runs the suite
+//   own     no other suite has its test files, whatever the pattern of that one says
+//   single  its test files run one at a time, each with all the cores
 //   splits  the script takes `--shard i/n`; test files can always be split. Only a job of the daily run that is too long is
 //   cores   more would not be used; `lease`: "quiet" for a machine without other work, "own" when the script asks for it itself
 
@@ -33,7 +35,7 @@ const inCompiler = name => ({ tests: new RegExp(`^packages/compiler/test/${name}
 
 /** What the machines of the continuous integration have, or get from an action. What none has runs on machines of ours. */
 export const MACHINES = {
-  "linux-x64": ["llvm", "lean", "browser", "qemu-arm", "dbus", "android-sdk", "desktop-services"],
+  "linux-x64": ["llvm", "lean", "browser", "qemu-arm", "dbus", "android-sdk", "desktop-services", "android-emulator"],
   "linux-arm64": ["llvm", "lean", "browser", "dbus", "android-sdk", "desktop-services"],
   "macos-arm64": ["llvm", "browser", "dbus", "android-sdk", "desktop-services"],
 };
@@ -135,6 +137,9 @@ export const SUITES = [
     "bindgen-windows", "biometrics", "bluetooth", "browser", "calendar", "camera", "clipboard", "contacts", "device", "keychain", "location", "media-library",
     "nfc", "notifications", "os-tester", "passkeys", "picker", "play-billing", "sensors", "share", "shortcut", "speech", "storekit", "tray", "video", "webview", "window"),
   { when: "daily", needs: [...BUILT, "dbus", "android-sdk", "desktop-services"] }),
+  // the emulator has one screen
+  row("packages/android", "android", "capability packages and Lapis on an Android emulator", { tests: /^packages\/(?:[^/]+\/test\/(?:scanner\.)?android(?:-(?:alarm|body|foreground|handles|lock|rows))?|lapis\/test\/android\/[^/]+|compiler\/test\/driver-android-weave)\.test\./ },
+    { when: "daily", needs: [...BUILT, "android-emulator"], own: true, single: true }),
   row("compiler/corpus-single", "single corpus", "the trace corpus, development build, each program compiled by itself and not in a bundle with others", corpus(), { when: "daily", needs: BUILT, reads: ["tests/trace/"] }),
   row("compiler/corpus-release", "release corpus", "the trace corpus, release build", corpus("--release"), { when: "daily", needs: BUILT, reads: ["tests/trace/"] }),
   row("std/wpt-release", "release corpus", "Web Platform Tests, release build", webPlatform("release"), { when: "daily", needs: BUILT }),
