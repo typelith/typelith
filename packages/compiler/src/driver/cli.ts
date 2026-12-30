@@ -1251,6 +1251,7 @@ async function watchLoop(
       delete gateway.sourcesCurrent;
       delete gateway.checked;
       delete gateway.inputs;
+      await gateway.ended();
       if (lease.promote && !manifest.inspect) gateway.restart();
     }
   }
