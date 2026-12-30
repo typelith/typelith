@@ -128,7 +128,7 @@ export function matrixOf(steps, { platform = "linux-x64", together = true, times
   }
   const seconds = job => job.ids.includes(" ") || !(job.ids in times) ? times[job.name] ?? Infinity : times[job.ids] / suiteById(job.ids).shards;
   const has = (job, test) => job.ids.split(" ").some(id => test(suiteById(id)));
-  return { jobs: jobs.sort((a, b) => Math.sign(seconds(b) - seconds(a)) || 0).map(job => ({ ...job, lean: has(job, s => s.needs.includes("lean")), built: has(job, needsBuild), warm: has(job, s => s.warm === true) })), notRun };
+  return { jobs: jobs.sort((a, b) => Math.sign(seconds(b) - seconds(a)) || 0).map(job => ({ ...job, needs: [...new Set(job.ids.split(" ").flatMap(id => suiteById(id).needs))].sort(), lean: has(job, s => s.needs.includes("lean")), built: has(job, needsBuild), warm: has(job, s => s.warm === true) })), notRun };
 }
 
 function explain(args, verdict = "") {

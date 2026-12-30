@@ -51,6 +51,8 @@ test("a shared job that is recorded to be long is two", () => {
 test("only the jobs with a suite that needs Lean install it", () => {
   const { jobs } = matrixOf([step(["lean/proofs"]), step(["rust/rt"])]);
   assert.deepEqual(jobs.map(job => [job.name, job.lean]), [["lean", true], ["rust", false]]);
+  const shared = matrixOf([step(["compiler/checker-module", "compiler/ir-spine", "compiler/inspector"])], { few: true }).jobs;
+  assert.deepEqual(shared.map(job => job.needs), [["checker-cache", "inspect-runtime", "lith", "llvm", "runtime"]]);
 });
 
 test("the components have a hash each, and they differ", () => {
