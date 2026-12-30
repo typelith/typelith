@@ -34,6 +34,13 @@ const ID_TYPES_EMPTY = FIRST_ID + 5;
 /** `-1` (no recorded source position) falls back to the previous known one, then to the function's first line. */
 export const NO_SITE = -1;
 
+/** The file that functions are from and how to turn their byte offsets into lines and columns. */
+interface DebugSource {
+  readonly file: number;
+  readonly starts: Uint32Array | undefined;
+  readonly bytes: Uint8Array | undefined;
+}
+
 /** A physical parameter, including the hidden isolate and optional environment. */
 export interface DebugParam {
   readonly name: string;
@@ -44,28 +51,44 @@ export interface DebugParam {
 export class DebugInfo {
   private readonly types = new Map<string, number>();
   private retained = "";
-  private readonly lineStarts: Uint32Array | undefined;
-  private readonly sourceBytes: Uint8Array | undefined;
   private readonly rows: string[] = [];
   private readonly locs = new Map<string, number>();
   private next = FIRST_ID + 6;
   private readonly fileText: string;
 
   private readonly files = new Map<string, number>();
+  /** Of the functions added from here on; a module unit has one, a hot patch one for each module it takes from. */
+  private current: DebugSource;
+  /** The source of each subprogram and lexical block, by its metadata id. */
+  private readonly scopes = new Map<number, DebugSource>();
   private readonly foreignScopes = new Map<number, { file: number; starts: Uint32Array | undefined }>();
 
   constructor(moduleKey: string, lineStarts: Uint32Array | undefined, sourceBytes?: Uint8Array | undefined) {
     this.files.set(moduleKey, ID_FILE);
-    this.lineStarts = lineStarts;
-    this.sourceBytes = sourceBytes;
+    this.current = { file: ID_FILE, starts: lineStarts, bytes: sourceBytes };
     const { pkg, relPath } = splitModuleKey(moduleKey as ModuleKey);
     this.fileText = `!DIFile(filename: ${llStr(relPath)}, directory: ${llStr(pkg === "" ? "." : pkg)})`;
   }
 
-  position(site: number): { line: number; col: number } {
-    return this.lineStarts === undefined || site < 0
+  private fileOf(moduleKey: string): number {
+    let file = this.files.get(moduleKey);
+    if (file === undefined) {
+      const { pkg, relPath } = splitModuleKey(moduleKey as ModuleKey);
+      file = this.node(`!DIFile(filename: ${llStr(relPath)}, directory: ${llStr(pkg || ".")})`);
+      this.files.set(moduleKey, file);
+    }
+    return file;
+  }
+
+  /** The functions added after this call are from `moduleKey`. */
+  from(moduleKey: string, starts: Uint32Array | undefined, bytes: Uint8Array | undefined): void {
+    this.current = { file: this.fileOf(moduleKey), starts, bytes };
+  }
+
+  position(site: number, source = this.current): { line: number; col: number } {
+    return source.starts === undefined || site < 0
       ? { line: 1, col: 1 }
-      : utf8OffsetToUtf16LineCol(this.lineStarts, this.sourceBytes, site);
+      : utf8OffsetToUtf16LineCol(source.starts, source.bytes, site);
   }
 
   /** The 1-based line of a source position (1 when the module carries no line table). */
@@ -147,41 +170,41 @@ export class DebugInfo {
   }
 
   lexicalScope(scope: number, site: number, source: DebugInline): number {
-    let file = this.files.get(source.moduleKey);
-    if (file === undefined) {
-      const { pkg, relPath } = splitModuleKey(source.moduleKey as ModuleKey);
-      file = this.node(`!DIFile(filename: ${llStr(relPath)}, directory: ${llStr(pkg || ".")})`);
-      this.files.set(source.moduleKey, file);
-    }
+    const outer = this.scopes.get(scope) ?? this.current;
+    const file = this.fileOf(source.moduleKey);
     const starts = source.lineStarts;
-    const { line, col } = file === ID_FILE ? this.position(site) : starts && site >= 0
+    const { line, col } = file === outer.file ? this.position(site, outer) : starts && site >= 0
       ? utf8OffsetToUtf16LineCol(starts, undefined, site) : { line: 1, col: 1 };
     const block = this.node(`distinct !DILexicalBlock(scope: !${scope}, file: !${file}, line: ${line}, column: ${debugColumn(col)})`);
-    if (file !== ID_FILE) this.foreignScopes.set(block, { file, starts });
+    if (file !== outer.file) this.foreignScopes.set(block, { file, starts });
+    this.scopes.set(block, outer);
     return block;
   }
 
   variable(scope: number, site: number, name: string, type: string, arg = 0): number {
     const index = arg === 0 ? "" : `, arg: ${arg}`;
     const source = this.foreignScopes.get(scope);
-    const line = !source ? this.lineOf(site) : source.starts && site >= 0
+    const outer = this.scopes.get(scope) ?? this.current;
+    const line = !source ? this.position(site, outer).line : source.starts && site >= 0
       ? utf8OffsetToUtf16LineCol(source.starts, undefined, site).line : 1;
-    return this.node(`distinct !DILocalVariable(name: ${llStr(name)}${index}, scope: !${scope}, file: !${source?.file ?? ID_FILE}, line: ${line}, type: !${this.types.get(type)!})`);
+    return this.node(`distinct !DILocalVariable(name: ${llStr(name)}${index}, scope: !${scope}, file: !${source?.file ?? outer.file}, line: ${line}, type: !${this.types.get(type)!})`);
   }
 
   /** A DISubprogram for a function: the declaration path of its DefKey is the TypeScript name. Returns its metadata id. */
   subprogram(defKey: string, linkage: string, line: number, signature = ID_TYPE): number {
     const id = this.next++;
     const name = splitDefKey(defKey as DefKey).declPath;
+    this.scopes.set(id, this.current);
+    const file = this.current.file;
     // Under FullDebug with retained ABI types (-g / --inspect), omit non-demangleable `lithfn_*` linkageName so C11 LLDB/GDB index DW_AT_name directly.
     const linkAttr = this.retained !== "" ? "" : `linkageName: ${llStr(linkage)}, `;
-    this.rows.push(`!${id} = distinct !DISubprogram(name: ${llStr(name)}, ${linkAttr}scope: !${ID_FILE}, file: !${ID_FILE}, line: ${line}, type: !${signature}, scopeLine: ${line}, spFlags: DISPFlagDefinition | DISPFlagOptimized, unit: !${ID_CU})`);
+    this.rows.push(`!${id} = distinct !DISubprogram(name: ${llStr(name)}, ${linkAttr}scope: !${file}, file: !${file}, line: ${line}, type: !${signature}, scopeLine: ${line}, spFlags: DISPFlagDefinition | DISPFlagOptimized, unit: !${ID_CU})`);
     return id;
   }
 
   /** The DILocation id for a source position inside a subprogram (1-based UTF-16 code unit column). */
   location(scope: number, site: number): number {
-    const { line, col } = this.position(site);
+    const { line, col } = this.position(site, this.scopes.get(scope) ?? this.current);
     const key = `${scope}:${line}:${col}`;
     const hit = this.locs.get(key);
     if (hit !== undefined) return hit;

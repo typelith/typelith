@@ -847,7 +847,7 @@ export class HotImageState {
     };
     const effect = unsafeInitializer(ctx.view, lib, changed.filter(i => i.func.kind === FK_INIT && !constants.has(i.defKey)), find);
     if (effect !== undefined) return barrier("module_init_effect", effect);
-    const unit = refresh || changed.length || fresh.size ? emitReplacementUnit(ctx.view, changed, epoch, ctx.rt, ctx.native, newSlots, known, generations, this.generations, fresh, globals, ctx.sourceBytes, refresh) : undefined;
+    const unit = refresh || changed.length || fresh.size ? emitReplacementUnit(ctx.view, changed, epoch, ctx.rt, ctx.native, newSlots, known, generations, this.generations, fresh, globals, ctx.sourceBytes, refresh, ctx.lineTables) : undefined;
     const missing = unit?.unresolved[0];
     if (missing !== undefined) return barrier("missing_symbol", missing.symbol);
     if (unit?.constructorIssue !== undefined) return barrier("constructor_read", unit.constructorIssue);

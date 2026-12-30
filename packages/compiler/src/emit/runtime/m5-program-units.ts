@@ -187,9 +187,11 @@ export function emitReplacementUnit(
   // A watched resource change needs the normal refresh step even when
   // all function bodies and layouts are unchanged.
   refresh = false,
+  // Of a program with line tables: the patched functions get theirs, and keep frame pointers.
+  lineTables = false,
 ): ReplacementUnit {
   if (!Number.isSafeInteger(epoch) || epoch <= 0 || (!refresh && changed.length === 0 && !layouts?.size)) throw new Error("invalid replacement batch");
-  const unit = new UnitBuilder(`patch$v${epoch}`, rt, { dev: true, remote: true, hot: true, generations });
+  const unit = new UnitBuilder(`patch$v${epoch}`, rt, { dev: true, remote: true, hot: true, generations, framePointers: lineTables });
   const apply = `lith_patch_apply$v${epoch}`;
   const lines = ["entry:"];
   // Before anything is published: from here on a receiver may differ from what its static type says, for good
@@ -205,6 +207,11 @@ export function emitReplacementUnit(
   }
   for (const inst of changed) {
     const newSlot = newSlots?.has(inst.defKey) === true;
+    if (lineTables) {
+      const bytes = sourceBytes?.get(inst.module.moduleKey);
+      unit.debug ??= new DebugInfo(inst.module.moduleKey, inst.module.lineStarts, bytes);
+      unit.debug.from(inst.module.moduleKey, inst.module.lineStarts, bytes);
+    }
     const emitter = new FuncEmitter(unit, view, inst, native, sourceBytes?.get(inst.module.moduleKey));
     if (inst.func.coroStep) {
       emitter.emit(true, 0, false, epoch);
