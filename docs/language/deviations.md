@@ -251,7 +251,7 @@ Programs: `tests/trace/own/async-unhandled-value.ts`, `tests/trace/own/io-unhand
 
 ### #51 Errors have no `stack`
 
-An `Error` has no own property `stack`, and reading it gives `undefined`. For the same reason `console.trace` prints one line. `console` prints a `stack` string that the program assigned. The report of an uncaught exception can show native stack frames; they are not part of the error object.
+An `Error` has no own property `stack`, and reading it gives `undefined`. For the same reason `console.trace` prints one line. `console` prints a `stack` string that the program assigned. Without one it prints below the header the frames of the place where the error was thrown first, in a development build. An error that was never thrown and one that a release build caught have only the header. The report of an uncaught exception shows the frames in both.
 
 Programs: `tests/trace/own/dev-error-no-stack.ts`.
 

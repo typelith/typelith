@@ -3,7 +3,7 @@ import { arr, big, const as abi, bytes as storageBytes, is, f64, meta, str } fro
 // relevant parts of lib/internal/util/inspect.js with default options: depth 2,
 // breakLength 80, compact 3, maxArrayLength 100) and hands the line to the host.
 
-import { hostWrite, objectGetOwn, objectHasProperty, stringEncodeUtf8, stringUtf8Length, tableCursor, tableNextKey, tableNextValue, tableSize, tableStep } from "lith:internal:runtime";
+import { exceptionTrace, hostWrite, objectGetOwn, objectHasProperty, stringEncodeUtf8, stringUtf8Length, tableCursor, tableNextKey, tableNextValue, tableSize, tableStep } from "lith:internal:runtime";
 import { Function$name } from "../values/function.js";
 import { Map, Set, __isMap, __isSet } from "../collections/collections.js";
 import { __arrayJoin, __className, __weakBrand, __dateString, __regexpInspect, __toNumber, __rt_toString, __typedArrayInspect } from "../values/core.js";
@@ -351,8 +351,15 @@ function formatObject(ctx: InspectCtx, v: unknown, recurseTimes: number): string
   let multiline = false;
   if (v instanceof Error) {
     const stack = objectGetOwn(v, "stack");
-    const hasStack = is.string(stack) && str.len(stack as string) > 0;
-    header = errorHeader(hasStack ? (stack as string) : __errorToString(v), v.name, cls);
+    let text = is.string(stack) ? stack as string : "";
+    let hasStack = str.len(text) > 0;
+    if (!hasStack) {
+      text = __errorToString(v);
+      const frames = is.undefined(stack) ? exceptionTrace(v) : "";
+      hasStack = str.len(frames) > 0;
+      if (hasStack) text = cat(cat(text, "\n"), str.slice(frames, 0, str.len(frames) - 1)); // without the last line feed
+    }
+    header = errorHeader(text, v.name, cls);
     if (!hasStack && recurseTimes > 0) header = cat(cat("[", header), "]");
 
     // AggregateError.errors is an ordinary field here. Inspect it after cause, as Node does.

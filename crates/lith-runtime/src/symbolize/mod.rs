@@ -17,7 +17,9 @@
 //! without panicking and falls back gracefully to function symbol names (`DW_TAG_subprogram` if uncompressed, else ELF
 //! `.symtab` `STT_FUNC`).
 //!
-//! The executable is read only when reporting a failure, never at throw or catch time.
+//! The executable is read only when an error is printed or reported, never at throw or catch time.
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::string::String;
 use std::sync::atomic::{AtomicPtr, Ordering};
 use std::vec::Vec;
@@ -28,7 +30,7 @@ mod macho;
 #[cfg(test)]
 mod tests;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Frame {
     pub function: String,
     pub file: String,
@@ -72,6 +74,27 @@ fn loaded() -> impl Iterator<Item = [&'static [u8]; 7]> {
 /// runtime's own, the support functions) are left out; no debug information at all gives an empty list. A frame of
 /// patched code is found in the tables that came with its patch.
 pub fn symbolize(pcs: &[usize]) -> Vec<Frame> {
+    // Reading the executable takes tens of milliseconds, and a callback that fails at every frame of an animation asks for
+    // the same trace each time. A patch brings its tables when it is committed, so what was read before does not count.
+    // One per thread: LLVM merges a static with others of the crate, and a release program would keep those of hot reload.
+    std::thread_local! { static KNOWN: RefCell<BTreeMap<(usize, Box<[usize]>), Vec<Frame>>> = const { RefCell::new(BTreeMap::new()) }; }
+    let key = (loaded().count(), pcs.into());
+    let remembered = KNOWN.try_with(|known| {
+        let mut known = known.borrow_mut();
+        if let Some(frames) = known.get(&key) {
+            return frames.clone();
+        }
+        if known.len() == 64 {
+            known.clear();
+        }
+        let frames = read_frames(pcs);
+        known.insert(key, frames.clone());
+        frames
+    });
+    remembered.unwrap_or_else(|_| read_frames(pcs)) // the thread is ending
+}
+
+fn read_frames(pcs: &[usize]) -> Vec<Frame> {
     // Linux's link opens the running image even after its path was replaced or removed; the path it spells does not.
     #[cfg(any(target_os = "linux", target_os = "android"))]
     let exe = std::path::PathBuf::from("/proc/self/exe");

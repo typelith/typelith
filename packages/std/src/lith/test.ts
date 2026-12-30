@@ -80,7 +80,7 @@ class Run {
     const frames = exceptionTrace(error);
     const location = frames !== "" ? "\n" + frames.trimEnd() : typeof this.#file === "string" ? "\n    in " + this.#file : "";
     // A throwing property getter must not abort cleanup or the remaining tests.
-    try { return "\n" + inspect(error) + location; }
+    try { return "\n" + inspect(error) + (frames !== "" && error instanceof Error ? "" : location); } // inspect prints the frames of an error
     catch { return "\nUnable to inspect thrown value" + location; }
   }
   async #hooks(kind: string, suite: Suite, hooks: TestFunction[]): Promise<string> {

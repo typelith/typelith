@@ -154,11 +154,13 @@ describe("lith test", () => {
     assert.equal(r.stdout, multi
       ? "start\nend\nok films.test.ts: first\nstart\nend\nstart\nend\nok films.test.ts: last\nfinish\nok next.test.ts: fine\n"
       : "start\nend\nok first\nstart\nend\nstart\nend\nok last\nfinish\n");
-    assert.match(r.stderr, multi ? /^not ok films\.test\.ts: duplicate film\nConflict: conflict \{/m : /^not ok duplicate film\nConflict: conflict \{/m);
+    assert.match(r.stderr, multi ? /^not ok films\.test\.ts: duplicate film\nConflict: conflict(?: \{)?$/m : /^not ok duplicate film\nConflict: conflict(?: \{)?$/m);
     assert.match(r.stderr, /code: 'E_CONFLICT'/);
     assert.match(r.stderr, /\[cause\]: 'duplicate title'/);
     if (process.platform === "linux" || process.platform === "darwin") {
-      assert.match(r.stderr, /films\.test\.ts:15:[1-9]\d*\)/);
+      // As in Node the frames stand between the message and the fields, and only there.
+      assert.match(r.stderr, /^Conflict: conflict\n    at \S+ \(films\.test\.ts:15:[1-9]\d*\)\n(?:    at .*\n)*    at .* \{\n  code:/m);
+      assert.equal(r.stderr.split("films.test.ts:15:").length, 2, r.stderr);
     } else if (process.platform === "win32") {
       assert.match(r.stderr, /    in .*films\.test\.ts/);
     }
