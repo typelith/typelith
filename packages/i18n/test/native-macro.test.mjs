@@ -75,7 +75,7 @@ msgstr "razem {total, number}"
 test("native: a locale without plural rules does not stop the build of a project with macros", (t) => {
   const { args, exe } = project(t, { locales: ["en", "la"] }, {
     // a macro program is loaded only for a program with a module of the package that declares a trigger
-    "main.ts": 'import { t } from "@typelith/i18n/macro";\nconsole.log(t`one`);\n',
+    "main.ts": 'import { t } from "@typelith/i18n/macro";\nfunction show(): void { console.log(t`one`); }\nshow();\n',
   });
   buildProgram(args);
   assert.equal(runProgram(exe), "one\n");
