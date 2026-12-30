@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import * as ts from '../lib/typescript.mjs';
+import { CORE, PARTS } from './parts.mjs';
 import { tracked } from './tracked.mjs';
 
 // TLS is rustls on every platform. A dependency must not bring a second TLS library in (openssl-probe only finds certificates).
@@ -61,13 +62,6 @@ export function lapisBoundary(path, source) {
   return handWrittenWire(path, source)?.[0] ?? null;
 }
 
-const COMPILER = 'packages/compiler/src/';
-/** One compilation of `lith build | run | check`, and what the workers of the compiler and the checker run. */
-export const CORE = ['driver/build.ts', 'driver/workers/worker-tasks.ts', 'driver/workers/macro-worker-program.ts', 'fe/checker/server.ts'].map(file => COMPILER + file);
-/** What only watching, inspecting or another command needs. The selection of tests leaves out who uses none of it, so the core imports none of it. */
-export const PARTS = ['bindgen/', 'driver/cli.ts', 'driver/watch/', 'driver/hot-reload/', 'driver/inspector/', 'driver/packaging/apk.ts', 'driver/commands/inspect.ts', 'driver/commands/project.ts',
-  'driver/commands/record-cli.ts', 'driver/commands/replay.ts', 'driver/commands/run.ts', 'host/commands/cache.ts', 'host/commands/llvm.ts', 'host/commands/npm.ts', 'host/commands/suite.ts', 'host/commands/toolchain.ts'].map(path => COMPILER + path);
-
 /** The modules that `entries` load, each with the one that imports it. An import of types alone loads nothing. */
 export function loaded(root, entries) {
   const from = new Map(entries.map(entry => [entry, undefined]));
@@ -92,7 +86,7 @@ export function checkCore(root) {
   return [...from].filter(([file, by]) => isPart(file) && !isPart(by ?? '')).map(([file, by]) => {
     const way = [file];
     for (let at = by; at; at = from.get(at)) way.push(at);
-    return `${by} imports ${file}, which only some commands need: hand it in, or move what the core needs of it (${way.reverse().map(x => x.slice(COMPILER.length)).join(' > ')})`;
+    return `${by} imports ${file}, which only some commands need: hand it in, or move what the core needs of it (${way.reverse().map(x => x.slice('packages/compiler/src/'.length)).join(' > ')})`;
   });
 }
 

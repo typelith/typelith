@@ -13,7 +13,7 @@ import { listenInspector } from "./inspector.ts";
 
 import type { CliHost, ProgramCapture, RunningProgram, WatchChanges } from "../../compiler/src/driver/cli-host.ts";
 import type { CacheInputs } from "../../compiler/src/driver/cache/keys.ts";
-import { fromTerminal, OUTPUT_GRACE_MS } from "../../compiler/src/driver/watch/stop-program.ts";
+import { fromTerminal, OUTPUT_GRACE_MS } from "../../compiler/src/driver/started-program.ts";
 import type { ToolchainOverrides } from "../../compiler/src/driver/project/prefix.ts";
 import type { DriverPool } from "../../compiler/src/driver/pipeline.ts";
 import { CheckerClient } from "../../compiler/src/fe/checker/client.ts";

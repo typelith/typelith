@@ -26,7 +26,7 @@ import { compileAllocator } from "./allocator.mjs";
 import { listenInspector } from "./inspector.mjs";
 import { startHotProgram } from "./hot-program.mjs";
 import { LiveWork } from "./live-work.ts";
-import { fromTerminal } from "../../compiler/src/driver/watch/stop-program.ts";
+import { fromTerminal } from "../../compiler/src/driver/started-program.ts";
 import { remoteShim } from "./remote-shim.mjs";
 import { loadNodeTypedMacro } from "./typed-macro.mjs";
 
