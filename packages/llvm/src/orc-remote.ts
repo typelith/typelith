@@ -1,11 +1,11 @@
 import { dlopen, toBuffer, toString } from "#ffi";
 import type { DynamicLibrary, FfiDefinition, FfiFunctions } from "#ffi";
-import { SEG_EH_FRAME } from "../../compiler/src/emit/ir/m5-abi.gen.ts";
+import { SEG_DWARF, SEG_EH_FRAME } from "../../compiler/src/emit/ir/m5-abi.gen.ts";
 import { OutPtr } from "./capi.ts";
 
 // The ORC remote shim's C API (liblith_orc_remote): a static table, one direct C call per function on lith.
 const ORC_REMOTE_DEFS = {
-  lith_orc_connect: { arguments: ["uint32", "uint32"], return: "pointer" },
+  lith_orc_connect: { arguments: ["uint32", "uint32", "uint32"], return: "pointer" },
   lith_orc_begin_batch: { arguments: ["pointer", "uint64", "uint64"], return: "pointer" },
   lith_orc_define_absolute: { arguments: ["pointer", "string", "uint64"], return: "pointer" },
   lith_orc_add_object: { arguments: ["pointer", "buffer", "uint64"], return: "pointer" },
@@ -29,11 +29,12 @@ export class RemoteHotJit {
   private readonly orc: FfiFunctions<typeof ORC_REMOTE_DEFS>;
   private handle: bigint;
 
-  constructor(path: string, pageSize: number) {
+  /** `traces`: whether the executor gets the debug sections, from which it makes the stack traces of this code. */
+  constructor(path: string, pageSize: number, traces: boolean) {
     const { lib, functions } = dlopen(path, ORC_REMOTE_DEFS);
     this.lib = lib;
     this.orc = functions;
-    this.handle = functions.lith_orc_connect(pageSize, SEG_EH_FRAME);
+    this.handle = functions.lith_orc_connect(pageSize, SEG_EH_FRAME, traces ? SEG_DWARF : 0);
     if (this.handle === 0n) {
       lib.close();
       throw new Error("invalid executor page size");

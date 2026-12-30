@@ -36,7 +36,7 @@ export async function readHello(channel: HotChannel): Promise<HotHello> {
   const epoch = uint(hello["hotEpoch"]);
   await channel.write({ version: 1, type: "dev.ready" });
   const frame = await channel.read();
-  if (!frame || frame["version"] !== 1 || frame["type"] !== "dev.hotArena" || frame["hotVersion"] !== 1) {
+  if (!frame || frame["version"] !== 1 || frame["type"] !== "dev.hotArena" || frame["hotVersion"] !== 2) {
     throw new Error("invalid executor arena");
   }
   const page = Number(uint(frame["page"]));
@@ -77,7 +77,7 @@ export async function transfer(channel: HotChannel, id: number, epoch: bigint, f
     entry: bigint, segments: Segment[]): Promise<void> {
   segments.sort((a, b) => a.address < b.address ? -1 : a.address > b.address ? 1 : 0);
   const layout = segments.map(s => [s.address, s.size, s.protection, s.content.byteLength]);
-  await channel.write({ version: 1, type: "dev.hotBegin", hotVersion: 1, id, hotEpoch: epoch, flags, entry, segments: layout });
+  await channel.write({ version: 1, type: "dev.hotBegin", hotVersion: 2, id, hotEpoch: epoch, flags, entry, segments: layout });
   let offset = 0;
   for (const segment of segments) {
     const bytes = segment.content;
@@ -93,7 +93,7 @@ export async function transfer(channel: HotChannel, id: number, epoch: bigint, f
 export function receipt(reply: Record<string, unknown> | undefined, id: number, epoch: bigint, next: bigint): number | undefined {
   if (reply === undefined) return undefined;
   const status = uint(reply["status"]);
-  if (reply["version"] !== 1 || reply["type"] !== "dev.hotReceipt" || reply["hotVersion"] !== 1 ||
+  if (reply["version"] !== 1 || reply["type"] !== "dev.hotReceipt" || reply["hotVersion"] !== 2 ||
       reply["id"] !== id || status > HOT_ABORTED_INIT || uint(reply["next"]) !== next ||
       uint(reply["hotEpoch"]) !== epoch + (status === HOT_APPLIED ? 1n : 0n)) {
     throw new Error("invalid hot/1 commit receipt");

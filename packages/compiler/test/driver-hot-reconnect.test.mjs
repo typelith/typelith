@@ -14,7 +14,7 @@ function connect(g, epoch = 0) {
   const peer = { send: f => sent.push(f), close() { this.closed = true; } };
   const child = g.child(peer);
   child.message({ version: 1, type: "dev.hello", role: "hot", hotEpoch: epoch });
-  const arena = (fields = {}) => child.message({ version: 1, type: "dev.hotArena", hotVersion: 1,
+  const arena = (fields = {}) => child.message({ version: 1, type: "dev.hotArena", hotVersion: 2,
     page: 4096, base, next: base, size: 1 << 20, symbols: [symbol, [Uint8Array.of(98), next]], ...fields });
   return { peer, child, sent, arena };
 }
@@ -51,7 +51,7 @@ test("bad arena, symbols or epoch leave A available for C and D", async t => {
   const patch = conn.commit(new Uint8Array(), "apply");
   await flush();
   assert.equal(c.sent.at(-1).event, "finished");
-  c.child.message({ version: 1, type: "dev.hotReceipt", hotVersion: 1, status: 0, id: 1, hotEpoch: 1, next });
+  c.child.message({ version: 1, type: "dev.hotReceipt", hotVersion: 2, status: 0, id: 1, hotEpoch: 1, next });
   assert.deepEqual(await patch, { applied: true });
   c.child.closed();
   const d = connect(g, 1);
@@ -123,7 +123,7 @@ for (const applied of [true, false]) test("lost ACK replays only untouched data,
   b.arena({ next: applied ? next : base });
   await flush();
   assert.equal(b.sent.filter(f => f.type === "dev.hotBegin").length, applied ? 0 : 1);
-  if (!applied) b.child.message({ version: 1, type: "dev.hotReceipt", hotVersion: 1, status: 0, id: 1, hotEpoch: 1, next });
+  if (!applied) b.child.message({ version: 1, type: "dev.hotReceipt", hotVersion: 2, status: 0, id: 1, hotEpoch: 1, next });
   assert.deepEqual(await patch, { applied: true });
 });
 

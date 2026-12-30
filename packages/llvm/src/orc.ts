@@ -55,7 +55,7 @@ export interface ProgramEntries {
 
 // The shim's C API (liblith_orc_remote) for a program in this process: a static table, one direct C call per function on lith.
 const PROGRAM_DEFS = {
-  lith_orc_connect: { arguments: ["uint32", "uint32"], return: "pointer" },
+  lith_orc_connect: { arguments: ["uint32", "uint32", "uint32"], return: "pointer" },
   lith_orc_begin_local: { arguments: ["pointer", "uint64"], return: "pointer" },
   lith_orc_define_absolute: { arguments: ["pointer", "string", "uint64"], return: "pointer" },
   lith_orc_add_object: { arguments: ["pointer", "buffer", "uint64"], return: "pointer" },
@@ -87,7 +87,7 @@ export class ProgramJit {
     const { lib, functions } = dlopen(library, PROGRAM_DEFS);
     this.lib = lib;
     this.orc = functions;
-    this.handle = functions.lith_orc_connect(4096, 0);
+    this.handle = functions.lith_orc_connect(4096, 0, 0);
     llvm.borrow(1);
   }
 

@@ -132,6 +132,8 @@ def HOT_COMMIT : BitVec 64 := 2
 -- Separate commit flags word, reserved until both peers support hot slot admission.
 def MAIN_ISOLATE_ONLY : BitVec 64 := 1
 def SEG_EH_FRAME : BitVec 8 := 8
+-- The kind of the descriptor of DWARF section i of an object is SEG_DWARF + i, in the order of the symbolizer.
+def SEG_DWARF : BitVec 8 := 16
 def HOT_APPLIED : BitVec 64 := 0
 def HOT_RESTART_ISOLATES : BitVec 64 := 1
 def HOT_ABORTED_TYPES : BitVec 64 := 2
@@ -288,6 +290,7 @@ def constants : List Constant := [
   ⟨"HOT_COMMIT", "u64", HOT_COMMIT.toNat, true⟩,
   ⟨"MAIN_ISOLATE_ONLY", "u64", MAIN_ISOLATE_ONLY.toNat, true⟩,
   ⟨"SEG_EH_FRAME", "u8", SEG_EH_FRAME.toNat, false⟩,
+  ⟨"SEG_DWARF", "u8", SEG_DWARF.toNat, false⟩,
   ⟨"HOT_APPLIED", "u64", HOT_APPLIED.toNat, true⟩,
   ⟨"HOT_RESTART_ISOLATES", "u64", HOT_RESTART_ISOLATES.toNat, true⟩,
   ⟨"HOT_ABORTED_TYPES", "u64", HOT_ABORTED_TYPES.toNat, true⟩,

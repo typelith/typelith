@@ -153,6 +153,7 @@ export const HOT_MAGIC: bigint = 3554553177771886924n;
 export const HOT_COMMIT: bigint = 2n;
 export const MAIN_ISOLATE_ONLY: bigint = 1n;
 export const SEG_EH_FRAME = 8;
+export const SEG_DWARF = 16;
 export const HOT_APPLIED: bigint = 0n;
 export const HOT_RESTART_ISOLATES: bigint = 1n;
 export const HOT_ABORTED_TYPES: bigint = 2n;

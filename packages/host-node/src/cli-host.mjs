@@ -95,7 +95,7 @@ export function createNodeCliHost(env = process.env) {
     ...base,
     commands: commandIO, control: controlIO,
     runtimeSymbols,
-    openRemoteJit: (path, page) => new RemoteHotJit(path, page),
+    openRemoteJit: (path, page, traces) => new RemoteHotJit(path, page, traces),
     workers: createNodeWorkerHost(),
     stdout: (t) => process.stdout.write(t),
     stderr: (t) => process.stderr.write(t),

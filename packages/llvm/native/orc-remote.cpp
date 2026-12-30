@@ -25,9 +25,30 @@ struct Segment {
 struct EHFrameRange {
   uint64_t address, size;
 };
+// The DWARF sections the symbolizer of the executor reads (crates/lith-runtime/src/symbolize, DWARF_SECTIONS), in that
+// order. A descriptor of section i has the kind `dwarfFlag + i`; an object's descriptors come together, all of them.
+static const char *const DwarfNames[] = {"line", "info", "abbrev", "str", "line_str", "str_offsets", "addr"};
+constexpr size_t DwarfSections = sizeof(DwarfNames) / sizeof(*DwarfNames);
+struct ObjectDwarf {
+  std::vector<char> section[DwarfSections];
+};
+
+/** The index in DwarfNames of an ELF or Mach-O debug section, else -1. A Mach-O name is cut off at 16 characters. */
+static int dwarfSection(StringRef name) {
+  bool macho = name.consume_front("__DWARF,__debug_");
+  if (!macho && !name.consume_front(".debug_")) return -1;
+  for (size_t i = 0; i < DwarfSections; ++i)
+    if (name == (macho ? StringRef(DwarfNames[i]).take_front(8) : StringRef(DwarfNames[i]))) return i;
+  return -1;
+}
+
 struct Batch {
   uint64_t next = 0, end = 0;
   unsigned page, ehFlag;
+  /** Zero: the debug sections are dropped, the executor makes no stack traces of this code. */
+  unsigned dwarfFlag;
+  std::vector<ObjectDwarf> dwarf;
+  std::vector<char> dwarfBytes;
   bool open = false;
   std::vector<Segment> segments;
   std::vector<EHFrameRange> ehFrames;
@@ -36,7 +57,7 @@ struct Batch {
   std::string error;
   /** Why the objects of a local program could not be linked: a lookup only says which symbols are missing for it. */
   std::string reasons;
-  Batch(unsigned page, unsigned ehFlag) : page(page), ehFlag(ehFlag) {}
+  Batch(unsigned page, unsigned ehFlag, unsigned dwarfFlag) : page(page), ehFlag(ehFlag), dwarfFlag(dwarfFlag) {}
   const char *fail(Error err) {
     error = toString(std::move(err));
     return error.c_str();
@@ -85,6 +106,48 @@ public:
         if (!SR.empty())
           batch.ehFrames.push_back({SR.getStart().getValue(), SR.getSize()});
       }
+      return Error::success();
+    });
+  }
+  Error notifyFailed(MaterializationResponsibility &) override {
+    return Error::success();
+  }
+  Error notifyRemovingResources(JITDylib &, ResourceKey) override {
+    return Error::success();
+  }
+  void notifyTransferringResources(JITDylib &, ResourceKey, ResourceKey) override {}
+};
+
+// Keeps each object's debug sections through the link and takes them once their code addresses are filled in. They are
+// no memory of the graph, so their references to each other stay offsets; seal() gives them a segment of the batch.
+class DwarfCapturePlugin final : public LinkGraphLinkingLayer::Plugin {
+  Batch &batch;
+public:
+  explicit DwarfCapturePlugin(Batch &b) : batch(b) {}
+  void modifyPassConfig(MaterializationResponsibility &, jitlink::LinkGraph &,
+                        jitlink::PassConfiguration &Config) override {
+    Config.PrePrunePasses.push_back([](jitlink::LinkGraph &G) -> Error {
+      for (auto &Sec : G.sections()) {
+        if (dwarfSection(Sec.getName()) < 0) continue;
+        std::vector<jitlink::Block *> blocks(Sec.blocks().begin(), Sec.blocks().end());
+        for (auto *B : blocks) G.addAnonymousSymbol(*B, 0, 0, false, true);
+      }
+      return Error::success();
+    });
+    Config.PostFixupPasses.push_back([this](jitlink::LinkGraph &G) -> Error {
+      ObjectDwarf object;
+      for (auto &Sec : G.sections()) {
+        int i = dwarfSection(Sec.getName());
+        if (i < 0) continue;
+        std::vector<jitlink::Block *> blocks(Sec.blocks().begin(), Sec.blocks().end());
+        llvm::sort(blocks, [](const jitlink::Block *a, const jitlink::Block *b) { return a->getAddress() < b->getAddress(); });
+        for (auto *B : blocks) {
+          auto content = B->getContent();
+          object.section[i].insert(object.section[i].end(), content.begin(), content.end());
+        }
+      }
+      // .debug_line: without line tables there is nothing to keep.
+      if (!object.section[0].empty()) batch.dwarf.push_back(std::move(object));
       return Error::success();
     });
   }
@@ -180,6 +243,7 @@ const char *prepareJit(Batch *b) {
           b->page, std::make_unique<RemoteMapper>(*b));
       auto layer = std::make_unique<ObjectLinkingLayer>(es, std::move(mm));
       layer->addPlugin(std::make_shared<EHFrameCapturePlugin>(*b));
+      if (b->dwarfFlag) layer->addPlugin(std::make_shared<DwarfCapturePlugin>(*b));
       return layer;
     }).create();
   if (!jit) { b->open = false; return b->fail(jit.takeError()); }
@@ -195,11 +259,11 @@ const char *prepareJit(Batch *b) {
 #else
 #define API extern "C" __attribute__((visibility("default")))
 #endif
-API Batch *lith_orc_connect(unsigned page, unsigned ehFlag) {
+API Batch *lith_orc_connect(unsigned page, unsigned ehFlag, unsigned dwarfFlag) {
   if (!isPowerOf2_32(page)) return nullptr;
   InitializeNativeTarget();
   InitializeNativeTargetAsmPrinter();
-  return new Batch(page, ehFlag);
+  return new Batch(page, ehFlag, dwarfFlag);
 }
 API const char *lith_orc_begin_batch(Batch *b, uint64_t base, uint64_t size) {
   if (b->next == 1) return "the session has a program";
@@ -208,6 +272,7 @@ API const char *lith_orc_begin_batch(Batch *b, uint64_t base, uint64_t size) {
   if (b->next) b->jit.reset();
   b->segments.clear();
   b->ehFrames.clear();
+  b->dwarf.clear();
   b->next = base;
   b->end = base + size;
   b->open = true;
@@ -294,12 +359,32 @@ static_assert(sizeof(SegmentView) == 40 && offsetof(SegmentView, contentSize) ==
               offsetof(SegmentView, content) == 32 && sizeof(size_t) == 8, "segment ABI");
 API const char *lith_orc_seal(Batch *b, SegmentView *out, size_t capacity, size_t *count) {
   if (!b->open) return "no remote batch";
-  *count = b->segments.size() + b->ehFrames.size();
+  // All the debug sections of the batch are one read-only segment after its code.
+  uint64_t dwarfSize = 0;
+  for (const auto &object : b->dwarf)
+    for (const auto &section : object.section) dwarfSize += section.size();
+  uint64_t dwarfAt = (b->next + b->page - 1) / b->page * b->page;
+  if (dwarfSize && (dwarfAt > b->end || dwarfSize > b->end - dwarfAt)) return "remote reservation too small";
+  *count = b->segments.size() + b->ehFrames.size() + (dwarfSize ? 1 + b->dwarf.size() * DwarfSections : 0);
   if (capacity < *count) return nullptr;
   for (const auto &s : b->segments)
     *out++ = {s.address, s.size, s.protection, s.bytes.size(), s.bytes.data()};
   for (const auto &eh : b->ehFrames)
     *out++ = {eh.address, eh.size, b->ehFlag, 0, nullptr};
+  if (dwarfSize) {
+    b->dwarfBytes.clear();
+    b->dwarfBytes.reserve(dwarfSize);
+    for (const auto &object : b->dwarf)
+      for (const auto &section : object.section)
+        b->dwarfBytes.insert(b->dwarfBytes.end(), section.begin(), section.end());
+    *out++ = {dwarfAt, dwarfSize, static_cast<uint64_t>(MemProt::Read), dwarfSize, b->dwarfBytes.data()};
+    uint64_t at = dwarfAt;
+    for (const auto &object : b->dwarf)
+      for (size_t i = 0; i < DwarfSections; ++i) {
+        *out++ = {at, object.section[i].size(), b->dwarfFlag + i, 0, nullptr};
+        at += object.section[i].size();
+      }
+  }
   b->open = false;
   return nullptr;
 }

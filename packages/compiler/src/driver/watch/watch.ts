@@ -150,10 +150,10 @@ export class HotConnection {
     });
   }
 
-  static async open(channel: HotChannel, library: string, openJit: (path: string, page: number) => RemoteHotJit): Promise<HotConnection> {
+  static async open(channel: HotChannel, library: string, openJit: (path: string, page: number, traces: boolean) => RemoteHotJit): Promise<HotConnection> {
     const hello = await readHello(channel);
     const symbols = new Map<string, bigint>(hello.symbols);
-    const jit = openJit(library, hello.page);
+    const jit = openJit(library, hello.page, true);
     try {
       for (const [name, address] of symbols) jit.defineAbsolute(name, address);
       await channel.write({ version: 1, type: "dev.run" });

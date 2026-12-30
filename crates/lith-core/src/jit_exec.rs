@@ -6,6 +6,26 @@
 use core::ffi::c_void;
 use std::{io, ptr::NonNull};
 
+/// The DWARF sections of one object of a patch, in the order `.debug_line`, `_info`, `_abbrev`, `_str`, `_line_str`,
+/// `_str_offsets`, `_addr`: the order of their descriptors (`SEG_DWARF + i`).
+pub type PatchDwarf = [&'static [u8]; DWARF_SECTIONS];
+pub const DWARF_SECTIONS: usize = 7;
+
+/// Of every batch that `CodeArena::receive` committed. Their pages stay mapped like the code they describe, and no two
+/// batches share an address, so a return address is in the tables of one object at most.
+static PATCH_DWARF: std::sync::Mutex<Vec<PatchDwarf>> = std::sync::Mutex::new(Vec::new());
+
+/// What stack traces of patched code are made from.
+pub fn patch_dwarf() -> Vec<PatchDwarf> {
+    PATCH_DWARF.lock().map(|tables| tables.clone()).unwrap_or_default()
+}
+
+/// The section of `SEG_DWARF + i`, else None.
+fn dwarf_section(protection: u8) -> Option<usize> {
+    let i = protection.checked_sub(lith_abi::SEG_DWARF)? as usize;
+    (i < DWARF_SECTIONS).then_some(i)
+}
+
 /// The executor's patch address range; batches fill it from the front, never twice.
 pub struct CodeArena {
     base: NonNull<c_void>,
@@ -244,7 +264,18 @@ impl CodeArena {
     /// of the stream terminator before sealing or registering any unwind info.
     pub fn receive(&mut self, layout: &[Segment], entry: usize,
         fill: impl FnMut(Option<&mut [u8]>) -> io::Result<()>) -> io::Result<CodeBatch> {
-        self.install(layout, entry, None, fill)
+        let batch = self.install(layout, entry, None, fill)?;
+        let mut tables = [[].as_slice(); DWARF_SECTIONS];
+        for s in layout {
+            let Some(i) = dwarf_section(s.protection) else { continue };
+            // SAFETY: install checked that the range lies in a data segment of this batch, which it sealed; an executor
+            // arena is never unmapped.
+            tables[i] = unsafe { std::slice::from_raw_parts(s.address as *const u8, s.size) };
+            if i + 1 == DWARF_SECTIONS {
+                if let Ok(mut all) = PATCH_DWARF.lock() { all.push(tables); }
+            }
+        }
+        Ok(batch)
     }
 
     fn install(&mut self, layout: &[Segment], entry: usize,
@@ -254,7 +285,9 @@ impl CodeArena {
         let page = page_size()?;
         // Filtered on each pass: a `Vec` of these would put its grow routine among the units every program links.
         let eh_frames = || layout.iter().enumerate().filter(|(_, s)| s.protection == lith_abi::SEG_EH_FRAME);
-        let mem_segments = || layout.iter().enumerate().filter(|(_, s)| s.protection != lith_abi::SEG_EH_FRAME);
+        let mem_segments = || layout.iter().enumerate()
+            .filter(|(_, s)| s.protection != lith_abi::SEG_EH_FRAME && dwarf_section(s.protection).is_none());
+        let dwarf = || layout.iter().filter_map(|s| dwarf_section(s.protection).map(|i| (i, s)));
         let mut last = self.used;
         let mut executable = false;
         for (_, s) in mem_segments() {
@@ -278,6 +311,18 @@ impl CodeArena {
                 validate_eh_frame(src[i].content, eh.address - owner.address, eh.size)?;
             }
         }
+        // Each object's sections come together and in order, inside a data segment.
+        let mut next = 0;
+        for (i, d) in dwarf() {
+            let end = d.address.checked_add(d.size).ok_or_else(invalid)?;
+            if i != next || d.bytes != 0 || !mem_segments().any(|(_, s)| {
+                s.protection == 1 && d.address >= s.address && end <= s.address + s.size
+            }) {
+                return Err(invalid());
+            }
+            next = (i + 1) % DWARF_SECTIONS;
+        }
+        if next != 0 { return Err(invalid()); }
         let new_used = last.div_ceil(page) * page;
         // Consume the entire span before the first fallible write. A truncated
         // or unauthenticated batch can never supply a later zero-fill tail.

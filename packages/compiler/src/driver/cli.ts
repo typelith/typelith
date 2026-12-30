@@ -154,7 +154,7 @@ export interface CliHost extends DriverHost {
   readonly libllvm: string;
   openLlvm(): Llvm;
   runtimeSymbols(): bigint;
-  readonly openRemoteJit: (path: string, page: number) => RemoteHotJit;
+  readonly openRemoteJit: (path: string, page: number, traces: boolean) => RemoteHotJit;
   /** Toolchain sources outside LITH_HOME (the Node host supplies liblith.a, the allocator and clang from a checkout); undefined items are found under LITH_HOME. */
   toolchainOverrides(): ToolchainOverrides;
   /** Cache root (when --cache-dir is not given) and the inputs of the tier0 version items. */
@@ -842,7 +842,7 @@ async function watchLoop(
         host.writeFile(llPath, llText);
         return compileUnit(host, llvm, { unit: { name: "eval", llText }, spec: patchSpec,
           pipeline: patchPipeline, llPath, crashDir: undefined });
-      }, page => host.openRemoteJit(ws.library(), page));
+      }, page => host.openRemoteJit(ws.library(), page, false));
     }
     const initial = await buildAndStart();
     gateway.status = { revision, entry: targetFile, state: "ready", diagnostics: fe.warnings };
