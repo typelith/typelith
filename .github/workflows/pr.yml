@@ -20,6 +20,8 @@ jobs:
       lith: ${{ steps.plan.outputs.lith }}
       matrix: ${{ steps.plan.outputs.matrix }}
       tests: ${{ steps.plan.outputs.tests }}
+      early: ${{ steps.plan.outputs.early }}
+      early_tests: ${{ steps.plan.outputs.early_tests }}
       tree: ${{ steps.tree.outputs.tree }}
       tested: ${{ steps.tree.outputs.tested }}
     permissions:
@@ -109,6 +111,47 @@ jobs:
           path: ${{ runner.temp }}/toolchain.tar
           retention-days: 3
 
+  # The suites that need nothing of `build`: Cargo and the proofs make their own
+  early:
+    needs: prepare
+    if: needs.prepare.outputs.early_tests == 'true'
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.early) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/llvm
+      # the paths of main's entry, or it is not found
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-runtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - if: matrix.lean
+        uses: ./.github/actions/lean
+      - run: node tools/lith-native.mjs prefix
+      - run: cargo fetch --locked # some tests build crates offline
+      - name: Run the suites
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          IDS: ${{ matrix.ids }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          red=0
+          for id in $IDS; do
+            node tools/gates.mjs --tier mr --changed "$BASE" --step "$id" ${SHARD:+--shard "$SHARD"} || red=1
+          done
+          exit $red
+
   test:
     needs: [prepare, build]
     if: needs.prepare.outputs.tests == 'true'
@@ -160,7 +203,7 @@ jobs:
           exit $red
 
   ci:
-    needs: [prepare, build, test]
+    needs: [prepare, build, early, test]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -169,13 +212,16 @@ jobs:
           PREPARE: ${{ needs.prepare.result }}
           BUILD: ${{ needs.build.result }}
           TEST: ${{ needs.test.result }}
+          EARLY: ${{ needs.early.result }}
           PLANNED: ${{ needs.prepare.outputs.tests }}
+          PLANNED_EARLY: ${{ needs.prepare.outputs.early_tests }}
           TESTED: ${{ needs.prepare.outputs.tested }}
           TREE: ${{ needs.prepare.outputs.tree }}
         run: |
           [ "$PREPARE" = success ] || exit 1
           [ "$TESTED" = true ] && exit 0
           [ "$BUILD" = success ] && { [ "$TEST" = success ] || { [ "$PLANNED" = false ] && [ "$TEST" = skipped ]; }; } || exit 1
+          [ "$EARLY" = success ] || { [ "$PLANNED_EARLY" = false ] && [ "$EARLY" = skipped ]; } || exit 1
           echo "$TREE" > tree
       # what the merge queue looks for
       - if: github.event_name == 'pull_request'
