@@ -960,6 +960,7 @@ own/staticeval-static-members
 own/std-builtin-names
 own/std-equality-splice
 own/std-hasown-deleteproperty
+own/std-method-as-value
 own/std-namespace-alias
 own/std-namespace-instanceof
 own/std-own-entries-onepass

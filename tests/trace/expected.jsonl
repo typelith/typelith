@@ -1439,3 +1439,4 @@
 {"name":"own/spread-tuple-length","src":"86d215f683fbcd3f","exit":0}
 {"name":"own/element-literal-key","src":"e7c07afa2c559467","exit":0}
 {"name":"own/element-typed-array-union","src":"36ada184aa458afd","exit":0}
+{"name":"own/std-method-as-value","src":"1a7d94d652fa6553","exit":0}

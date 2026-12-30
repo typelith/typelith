@@ -77,6 +77,12 @@ function ownerTestOf(owner: string): number | undefined {
   }
 }
 
+/**
+ * The members of primitives, arrays and functions that std implements as a function computing the value (`O.prototype.m` in lib is a property). Every other function under `O.prototype` is a
+ * method: reading it gives the function. The type of the read does not tell: with a key of a union type it covers several members.
+ */
+const LIB_ACCESSORS: ReadonlySet<string> = new Set(["length", "name", "raw"]);
+
 /** Primitive owners (primitiveTypeOf yields their primitive type) */
 function isPrimitiveOwner(owner: string): boolean {
   return owner === "String" || owner === "Number" || owner === "Boolean" || owner === "BigInt";
@@ -301,9 +307,7 @@ export class StdBinder {
       const parts = partsOf();
       const owner = parts !== undefined && parts.size === 1 ? parts.keys().next().value : undefined;
       const memberKey = owner !== undefined ? `${owner}.prototype.${key}` : undefined;
-      t = memberKey !== undefined && this.isFunctionType(resTy) && this.index.methodValueLang.has(memberKey)
-        ? this.index.methodValueLang.get(memberKey)
-        : memberKey !== undefined ? this.index.lib.get(memberKey) : undefined;
+      t = memberKey === undefined ? undefined : this.index.methodValueLang.get(memberKey) ?? this.index.lib.get(memberKey);
       withRecv = true;
     }
     if (t === undefined || t.kind === "class") return undefined;
@@ -313,13 +317,14 @@ export class StdBinder {
     if (t.kind === "const" || t.kind === "let") return { kind: "global", impl, withRecv };
     // Static lib method as a value (`indirect(Math.min)`, `[…].map(Math.sqrt)`): the implementation's static closure, not a call.
     if (!withRecv && t.kind === "function" && this.isFunctionType(resTy)) return { kind: "closure", impl, withRecv };
-    if (withRecv && partsOf()?.has("Array") === true && this.isFunctionType(resTy)) return { kind: "method", impl, withRecv };
+    if (withRecv && !LIB_ACCESSORS.has(key)) return { kind: "method", impl, withRecv };
     return { kind: withRecv ? "getter" : "static-getter", impl, withRecv };
   }
 
-  /** Function type (TY_FUNC, or object type with call signatures): a lib member reading a function value */
+  /** Function type (TY_FUNC, an object type with call signatures, or a union of them): a lib member reading a function value */
   private isFunctionType(t: LocalTypeId): boolean {
     const e = this.types.getType(TypeTable.unwrapLocalType(this.types, t));
+    if (e?.tag === TY_UNION) return e.members.every(m => this.isFunctionType(m));
     return e?.tag === TY_FUNC || (e?.tag === TY_OBJECT && e.callSignatures.length > 0);
   }
 
@@ -394,7 +399,7 @@ export class StdBinder {
   dispatchPropRead(resTy: LocalTypeId, recv: () => ExprId, name: string, parts: Map<string, LocalTypeId[]>, objectPart: (recv: ExprId) => ExprId): ExprId | undefined {
     if (!parts.has(OBJECT_PART)) return undefined;
     const key = libMemberName(name);
-    if (key === undefined) return undefined;
+    if (key === undefined || !LIB_ACCESSORS.has(key)) return undefined; // a method as a value is found by the property tables
     const getter = (owner: string): StdImpl | undefined => {
       const t = this.index.lib.get(`${owner}.prototype.${key}`);
       return t === undefined || t.kind !== "function" ? undefined : this.implOf(t);

@@ -15,7 +15,7 @@ import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
 import { STATUS_OK, STATUS_EXCEPTION, OFF_CLOSURE_CODE, TYPE_NATIVE_FUNCTION, TYPE_ASCII_STRING, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_NUMBER_ARRAY, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
 import { emitStringAt } from "../ir/m5-registry.ts";
 import { CodeGen } from "../functions/m5-codegen.ts";
-import { callStdDef, langValue, classWritable, methodValue, emitExtGet, emitExtHas, emitReadMember, emitSlotPresent, ownRows, checkedReceiver, loadTypeId, prologue, readMayThrow, readableRows, shapeFieldsOf, staticMember, staticSlotPtr, staticThunkCall, type MemberRead, type TableInput } from "./m5-members.ts";
+import { callStdDef, langValue, classWritable, methodValue, emitExtGet, emitExtHas, emitReadMember, emitSlotPresent, ownRows, checkedReceiver, loadTypeId, prologue, stdMethodRead, readMayThrow, readableRows, shapeFieldsOf, staticMember, staticSlotPtr, staticThunkCall, type MemberRead, type TableInput } from "./m5-members.ts";
 import { CG_ARRAY_GET, CG_ARRAY_SET, CG_CALL, CG_RAISE, CG_TYPE_ERROR, INSTANCEOF_VALUE_FN, TYPE_COUNT, llGlobal, sym } from "../ir/m5-mangle.ts";
 import { emitTypeCheck, emitTypeCheckAndUnbox } from "../functions/m5-type-check.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
@@ -595,7 +595,17 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
     cg.line(`%nullish = ${cg.codec.nullish(cg, "%self")}`);
     cg.line("br i1 %nullish, label %nullerr, label %prim");
     cg.startLabel("prim");
-    cg.line(`ret ${cg.codec.word} ${cg.codec.undef}`);
+    const immediate = (owner: "Number" | "Boolean"): string => {
+      const read = stdMethodRead(input, owner, name);
+      return read === undefined ? cg.codec.undef : emitReadMember(cg, input, read);
+    };
+    const onNumber = immediate("Number"), onBoolean = immediate("Boolean");
+    if (onNumber === onBoolean) cg.line(`ret ${cg.codec.word} ${onNumber}`);
+    else {
+      const isTrue = cg.assign(`icmp eq ${cg.codec.word} %self, ${cg.codec.yes}`), isFalse = cg.assign(`icmp eq ${cg.codec.word} %self, ${cg.codec.no}`);
+      const isBoolean = cg.assign(`or i1 ${isTrue}, ${isFalse}`);
+      cg.line(`ret ${cg.codec.word} ${cg.assign(`select i1 ${isBoolean}, ${cg.codec.word} ${onBoolean}, ${cg.codec.word} ${onNumber}`)}`);
+    }
     cg.startLabel("nullerr");
   }
   typeError(cg, fail);

@@ -16,8 +16,9 @@ import { MirIce } from "../../mir/verification/ice.ts";
 import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
 import { findAccessor, type AccessorView, type ClassView, type FieldDefault, type FieldView, type MethodView, type ProgramView } from "../../mir/ir/program-view.ts";
 import { DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_FIELD, DECL_FLAG_INTERNAL_FIELDS, DECL_FLAG_READONLY } from "../../hir/tree/segment.ts";
-import { MEMBER_GETTER, MEMBER_GLOBAL, MEMBER_HIDDEN, MEMBER_INHERITED, MEMBER_METHOD, MEMBER_NON_CONFIGURABLE, MEMBER_NON_ENUMERABLE, MEMBER_READONLY, MEMBER_SETTER, TYPE_ASCII_STRING, TYPE_ID_MASK, TYPE_NUMBER_ARRAY, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
+import { MEMBER_GETTER, MEMBER_GLOBAL, MEMBER_HIDDEN, MEMBER_INHERITED, MEMBER_METHOD, MEMBER_NON_CONFIGURABLE, MEMBER_NON_ENUMERABLE, MEMBER_READONLY, MEMBER_SETTER, TYPE_ASCII_STRING, TYPE_BIGINT, TYPE_BOXED_I32, TYPE_BOXED_I64, TYPE_ID_MASK, TYPE_NUMBER_ARRAY, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
 import { loadNativeField, nativeFieldReadable, type NativeClasses, type NativeField } from "../runtime/m5-native-app.ts";
+import { METHOD_OWNERS, type MethodOwner } from "../../hir/shared/method-owners.ts";
 import type { CodeGen } from "../functions/m5-codegen.ts";
 import { CG_RAISE, sym } from "../ir/m5-mangle.ts";
 import { emitTypeCheckAndUnbox } from "../functions/m5-type-check.ts";
@@ -402,16 +403,27 @@ export function shapeFieldsOf(input: TableInput, name: string): readonly ShapeFi
   return idx.get(name) ?? [];
 }
 
+/** The headers of the values of each owner. A boolean and most numbers have none: their reads are the branch for immediate values (propFn in m5-tables.ts). */
+const METHOD_OWNER_TYPES: Readonly<Record<MethodOwner, readonly number[]>> = {
+  Array: [TYPE_NUMBER_ARRAY, TYPE_VALUE_ARRAY],
+  String: [TYPE_ASCII_STRING, TYPE_UTF16_STRING, TYPE_UTF8_STRING],
+  Number: [TYPE_BOXED_I32],
+  Boolean: [],
+  BigInt: [TYPE_BIGINT, TYPE_BOXED_I64],
+};
+
+/** The method `name` of an owner as a value, when the program root has its closure. */
+export function stdMethodRead(input: TableInput, owner: MethodOwner, name: string): MemberRead | undefined {
+  const defKey = input.closedReceivers ? undefined : input.view.stdPrototypeMethod(owner, name);
+  return defKey === undefined || input.stdMethodClosures?.has(sym.stdMethodKey(defKey)) === false ? undefined : { kind: "std-method", defKey };
+}
+
 /** Every type row that has the member when reading `o.name` (classes, closures / class values, shapes, in this order). */
 export function readableRows(input: TableInput, name: string): MemberRow[] {
   const out: MemberRow[] = [];
-  const arrayBuiltin = input.closedReceivers ? undefined : input.view.stdPrototypeMethod("Array", name);
-  if (arrayBuiltin !== undefined) {
-    for (const typeId of [TYPE_NUMBER_ARRAY, TYPE_VALUE_ARRAY]) out.push({ typeId, read: { kind: "std-method", defKey: arrayBuiltin } });
-  }
-  const stringBuiltin = input.closedReceivers ? undefined : input.view.stdPrototypeMethod("String", name);
-  if (stringBuiltin !== undefined) {
-    for (const typeId of [TYPE_ASCII_STRING, TYPE_UTF16_STRING, TYPE_UTF8_STRING]) out.push({ typeId, read: { kind: "std-method", defKey: stringBuiltin } });
+  for (const owner of METHOD_OWNERS) {
+    const read = stdMethodRead(input, owner, name);
+    if (read !== undefined) for (const typeId of METHOD_OWNER_TYPES[owner]) out.push({ typeId, read });
   }
   for (const row of input.classes) {
     const read = classMember(input, row.cls, name);

@@ -50,6 +50,7 @@ import {
   type ClassValueRef, type EmittedUnit, type ShapeRef, type UnitSymbolTable,
 } from "../ir/m5-unit.ts";
 import { pushAll } from "../../hir/tree/arrays.ts";
+import { METHOD_OWNERS } from "../../hir/shared/method-owners.ts";
 import { compareLex } from "../../hir/ids.ts";
 import { reportPending } from "../ir/m5-support.ts";
 
@@ -758,9 +759,9 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
   const orderedStdNames = [...stdMethodNames].sort((a, b) =>
     Number(jsName(a, 0) !== a) - Number(jsName(b, 0) !== b) || compareLex(a, b));
   for (const name of orderedStdNames) {
-    for (const owner of ["Array", "String"] as const) {
+    for (const owner of METHOD_OWNERS) {
       const def = view.stdPrototypeMethod(owner, name);
-      if (def === undefined) continue;
+      if (def === undefined || !live(def)) continue;
       const key = sym.stdMethodKey(def);
       if (stdMethodClosures.has(key)) continue;
       stdMethodClosures.set(key, { def, name: jsName(name, 0) });

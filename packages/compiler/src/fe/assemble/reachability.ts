@@ -2,6 +2,7 @@ import { SelectorDemands, type AccessKind } from "../../hir/types/receiver-deman
 // Post-t6 DefKey closure. Declaration lookup keeps the complete cached HIR universe;
 // only executable references contribute edges and initialization order.
 import { PLATFORM_MODULE_TABLE } from "../spec/module-keys.ts";
+import { METHOD_OWNERS } from "../../hir/shared/method-owners.ts";
 import { CheckedNameHashes } from "../../hir/shared/hash.ts";
 import { writeTypeEntryWords } from "../../hir/wire/type-wire.ts";
 import { asLocalTypeId, asDefRef, asNodeId, asStrId, splitDefKey, splitModuleKey, type DefKey, type ModuleKey, type NodeId } from "../../hir/ids.ts";
@@ -268,7 +269,9 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
     if (builtinDispatch) {
       const member = libMemberName(name);
       if (member !== undefined) {
-        for (const owner of ["Array", "String"] as const) {
+        for (const owner of METHOD_OWNERS) {
+          // A call on a number, a boolean or a bigint is bound by the type of the receiver (t5-stdbind.ts); only a read looks the function up by name.
+          if (access === "Call" && owner !== "Array" && owner !== "String") continue;
           const builtin = std?.lib.get(`${owner}.prototype.${member}`);
           if (builtin?.kind === "function") add(builtin.def);
         }
