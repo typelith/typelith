@@ -22,11 +22,11 @@ const HARMLESS = new Map([
   ["//www.currency-iso.org/en/home/tables/table-a1.html", "a link in a comment of the library of TypeScript"],
 ]);
 
-/** The expression for all of it. `dirs`: more directories of this build. */
+/** The expression for all of it. `dirs`: more directories of this build. `host` "" where text that people wrote may hold the same word. */
 export function machineNames(dirs = [], { host = hostname(), user = userInfo().username, temp = tmpdir() } = {}) {
   const real = dir => { try { return realpathSync(dir); } catch { return dir; } };
   const paths = ["/nix/store/", "/opt/homebrew/", "/Volumes/", "/private/tmp", "/private/var", "/root/", ...[...dirs, temp].flatMap(dir => [dir, real(dir)]).filter(dir => dir !== "/tmp")];
-  const names = [host, host.split(".")[0]].map(name => `(?<![A-Za-z0-9_-])${escaped(name)}(?![A-Za-z0-9_-])`);
+  const names = [host, host.split(".")[0]].filter(Boolean).map(name => `(?<![A-Za-z0-9_-])${escaped(name)}(?![A-Za-z0-9_-])`);
   return new RegExp([...new Set(paths)].map(escaped).concat("/(?:home|Users)/[A-Za-z0-9._-]", names, `(?<![A-Za-z0-9._-])${escaped(user)}@`, `/${escaped(user)}(?=/)`).join("|"), "g");
 }
 

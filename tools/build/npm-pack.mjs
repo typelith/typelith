@@ -18,6 +18,9 @@ import { outputsBuilt } from "./package-outputs.mjs";
 import { machineNames, machineTraces } from "./portable.mjs";
 import { tar } from "./tar.mjs";
 
+/** A package is text that people wrote, and what tsc made of it: no build puts the name of a machine there, and a machine may be called like any word. */
+const WRITTEN = { host: "" };
+
 const REPOSITORY = "https://github.com/typelith/typelith";
 // A package that is published has none of these: tests, their fixtures, what generates its sources
 const UNWANTED = /(^|\/)(test|tests|test-support|fixtures|bench|bindgen|node_modules)\/|\.test\.|(^|\/)tsconfig[^/]*\.json$|\.tsbuildinfo$|(^|\/)\./;
@@ -128,7 +131,7 @@ const targets = value => typeof value === "string" ? [value] : value && typeof v
 const PROVIDED = "@typelith/compiler";
 const packageOf = text => /^(?:\.|#|\/|[a-z]+:)/.test(text) ? undefined : text.split("/").slice(0, text.startsWith("@") ? 2 : 1).join("/");
 /** What is wrong with the files of a package: a map path -> bytes. */
-export function packageProblems(manifest, files, names = machineNames()) {
+export function packageProblems(manifest, files, names = machineNames([], WRITTEN)) {
   const problems = [], declared = new Set([PROVIDED, ...["dependencies", "peerDependencies", "optionalDependencies"].flatMap(field => Object.keys(manifest[field] ?? {}))]);
   for (const path of files.keys()) if (UNWANTED.test(path)) problems.push(`${path} is not for users`);
   for (const wanted of ["package.json", "README.md", "LICENSE"]) if (!files.has(wanted)) problems.push(`no ${wanted}`);
@@ -152,7 +155,7 @@ export function packageProblems(manifest, files, names = machineNames()) {
 /** [{ name, version, manifest, files }] of the whole set; throws when a package is not fit to be published. */
 export function packAll(root, options) {
   if (!outputsBuilt(root)) throw Error("the packages are not built from these sources: node tools/build/package-outputs.mjs");
-  const set = npmSet(root), names = new Set(set.map(p => p.name)), machine = machineNames([root]), problems = [];
+  const set = npmSet(root), names = new Set(set.map(p => p.name)), machine = machineNames([root], WRITTEN), problems = [];
   const packed = set.map(one => {
     if (!one.manifest.files) throw Error(`${one.name} does not say its \`files\``);
     const manifest = published(one, names, options), files = new Map();
