@@ -2,7 +2,7 @@
 // Path and dependency graph based classification of gates (coarse buckets + domain routing + reverse dependency closure of packages / crates).
 // Only for incremental MR checks; the full MR / daily / release runs before merging never pass --changed.
 //
-//   node tools/gates/scope.mjs <cargo|tests|release|formal|compiler|std-wpt|lapis|inspect> --changed <base>
+//   node tools/gates/scope.mjs <cargo|tests|release|formal|types|compiler|std-wpt|lapis|inspect> --changed <base>
 //     Exit code 0: this class of gates must run (prints the reason: the first file hit); 3: unaffected path, prints "NOT RUN (unaffected path)"; 2: the change set cannot be computed (no guessing).
 
 import { spawnSync } from "node:child_process";
@@ -11,6 +11,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stripTsComments } from "./lex-strip.mjs";
 import { SOURCE_DIRS } from "../build/native-stamp.mjs";
+import { readByProofs, readByTypes } from "./reads.mjs";
 import { baseDependents, basePackages, changedSuites, lockChanges } from "./base.mjs";
 
 /** The repository. */
@@ -239,12 +240,15 @@ function isInfraPath(p) {
   return INFRA_FILES.has(p) || p.startsWith("tools/gates/");
 }
 
+/** How a job with Lean is started. */
+const LEAN_RUN = new Set(["tools/gates.mjs", ".github/workflows/pr.yml", ".github/actions/setup/action.yml", ".github/actions/llvm/action.yml", ".github/actions/lean/action.yml"]);
+
 /** The checker that only the native compiler links: a workspace of its own, no part of the runtime */
 function isCheckerPath(p) {
   return p.startsWith("tsrs/") || p.startsWith("crates/lith-checker/");
 }
 
-const KNOWN_KINDS = new Set(["cargo", "tests", "release", "formal", "compiler", "std-wpt", "lapis", "inspect", "cache-verify", "npm", "crates"]);
+const KNOWN_KINDS = new Set(["cargo", "tests", "release", "formal", "types", "compiler", "std-wpt", "lapis", "inspect", "cache-verify", "npm", "crates"]);
 
 /**
  * Whether a class of gates needs to run for this change set.
@@ -263,13 +267,12 @@ export function scopeDecision(kind, changed) {
   } else if (kind === "release") {
     hit = changed.find((p) => !isDocsPath(p) && (RELEASE_FILES.has(p) || frontendImportedByBackend().has(p) || RELEASE_PREFIXES.some((d) => p.startsWith(d))));
   } else if (kind === "formal") {
-    hit = changed.find((p) => !isDocsPath(p) && (
-      isInfraPath(p) || p.startsWith("formal/") || isCheckerPath(p) || p.startsWith("packages/compiler/src/fe/checker/") ||
-      /^packages\/compiler\/src\/(?:hir|mir|emit|driver)\//.test(p) ||
-      p === "packages/compiler/src/fe/passes/t2/serde/json-union.ts" || p.startsWith("packages/compiler/src/fe/assemble/") ||
-      p.startsWith("crates/lith-abi/") || /^crates\/lith-runtime\/src\/(?:gc|object|isolate|detached)\//.test(p) ||
-      p.startsWith("tools/corpus/")
-    ));
+    // gc/ is copied and compiled as a directory. The consumers of the generated files are a light check, for every change
+    hit = changed.find((p) => !isDocsPath(p) && (LEAN_RUN.has(p) || p.startsWith("formal/") || readByProofs(REPO_ROOT).has(p) ||
+      p.startsWith("crates/lith-abi/") || p.startsWith("crates/lith-runtime/src/gc/")));
+  } else if (kind === "types") {
+    hit = changed.find((p) => !isDocsPath(p) && (LEAN_RUN.has(p) || p.startsWith("formal/") || readByTypes(REPO_ROOT).has(p) ||
+      isCheckerPath(p) || p.startsWith("packages/compiler/src/fe/checker/")));
   } else if (kind === "compiler") {
     hit = changed.find((p) => !isDocsPath(p) && (
       isInfraPath(p) || isCheckerPath(p) || p.startsWith("formal/") ||
@@ -650,7 +653,7 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined, b
   // a test outside packages/ may still import what is gone
   for (const dir of read.gone) affectedPackages.add(dir);
 
-  const domains = {};
+  const domains = {}, LEAN_KINDS = new Set(["formal", "types"]);
   // A package that resolves differently counts like a change of its manifest
   const paths = [...changed.filter(p => !judged.has(p) && !GATE_DATA.has(p)), ...[...new Set([...read.packages, ...proved.packages])].map(dir => `packages/${dir}/package.json`)];
   // Test files are no input of a build. Two kinds name them: the Node tests themselves, and the inspector's suite of its own
@@ -658,8 +661,9 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined, b
   for (const k of KNOWN_KINDS) {
     // which of the Node tests run is nodeFileInScope's decision: the step itself runs for any change that is not a document.
     // What cargo checks and what the model covers is in the sources, whatever the build made of them
-    const of = k === "tests" ? changed : k === "inspect" ? paths : k === "cargo" || k === "formal" ? [...inputs, ...proved.judged] : inputs;
-    domains[k] = fullFallback ? { run: true, why: `run all: ${fallbackReason}` }
+    const of = k === "tests" ? changed : k === "inspect" ? paths : k === "cargo" || LEAN_KINDS.has(k) ? [...inputs, ...proved.judged] : inputs;
+    // what Lean reads is known from its scripts, so a path that no rule knows is none of it
+    domains[k] = fullFallback && !(LEAN_KINDS.has(k) && changed.length) ? { run: true, why: `run all: ${fallbackReason}` }
       : of.length ? scopeDecision(k, of) : { run: false, why: "no changed file is an input of it" };
   }
   // what is built or run with the toolchain follows it, whichever paths changed

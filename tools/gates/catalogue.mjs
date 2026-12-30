@@ -74,7 +74,7 @@ export const SUITES = [
   row("build/lith", "lith-native", "the previous generation builds the compiler of this checkout", { needs: ["runtime", "llvm"], domain: "compiler", lane: "core" }),
   row("build/internal-system", "internal-system", "the declarations read from the runtime are current", { needs: ["runtime"], domain: "compiler", lane: "core" }),
   row("compiler/checker-module", "checker-module", "the native checker writes the TIR the Node host writes", { alone: true, needs: BUILT, domain: "compiler", lane: "core" }),
-  row("lean/types", "compare-typs", "the type operations agree with the model", { needs: ["lean", "lith"], domain: "formal", lane: "core", platforms: LINUX }),
+  row("lean/types", "compare-typs", "the type operations agree with the model", { needs: ["lean", "lith"], domain: "types", lane: "core", platforms: LINUX }),
   row("compiler/ir-spine", "ir-spine", "fixed programs lower to the recorded IR", { needs: BUILT }),
   row("std/corpus", "std-corpus", "the standard library compiles and behaves as recorded", { needs: BUILT, domain: "compiler", lane: "core" }),
   row("compiler/std-reachability", "std-reachability-canaries", "a program links only the std it reaches", { needs: BUILT, domain: "compiler", lane: "core", files: /^packages\/compiler\/test\/e2e-std-reachability\./ }),
@@ -86,7 +86,7 @@ export const SUITES = [
   row("rust/napi-addons", "cargo-test-default:crates/lith-core/tests/napi-addons/Cargo.toml", "the N-API addons of the tests of lith-core", { cargo: true }),
   ...["inspect", "dispatch", "runtime-all", "all"].map(name => row("rust/" + name, "cargo-test-" + name, `cargo tests, features ${name}`, { cargo: true, tier: "daily" })),
 
-  row("lean/admission", "guard-admission", "guards admit what the model admits", { needs: ["lean"], domain: "formal", lane: "core", platforms: LINUX }),
+  row("lean/admission", "guard-admission", "guards admit what the model admits", { needs: ["lean", ...BUILT], domain: "formal", lane: "core", platforms: LINUX }),
   row("compiler/instructions", "instruction-ratchet", "instruction counts of fixed programs do not grow", { needs: [...BUILT, "counters"], domain: "compiler", lane: "core", platforms: ["linux-x64"] }),
   row("lapis/ir-audit", "lapis-ir-audit", "no new allocation or escape in the Lapis IR", { needs: BUILT, domain: "lapis", lane: "lapis" }),
 
