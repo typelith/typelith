@@ -6,13 +6,18 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { factoryArchive } from './support/factory-archive.mjs';
 import { stopGroup } from './support/process-group.mjs';
 import { COLD_START_MS } from './support/watch-process.mjs';
 import { runCli } from '../src/driver/cli.ts';
 import { createNodeCliHost } from '../../host-node/src/cli-host.mjs';
 import { nativeLith } from '../../../tools/lib/native-lith.mjs';
+
+// One cache for the file, so that std is compiled once. Each program here has macros and modules of its own; the recovery
+// tests keep a cache each, because what a cache gives back is their subject.
+const cache = mkdtempSync(join(tmpdir(), 'lith-macro-watch-cache-'));
+after(() => rmSync(cache, { recursive: true, force: true }));
 
 async function waitForMatch(getter, regex, timeoutMs = 60000) {
   const deadline = performance.now() + timeoutMs;
@@ -26,7 +31,6 @@ async function waitForMatch(getter, regex, timeoutMs = 60000) {
 test('lith watch: editing a project file a macro read re-expands its call sites without restarting watch', { timeout: COLD_START_MS + 170000 }, async (t) => {
   const REAL_LIBLITH = factoryArchive();
   const root = mkdtempSync(join(tmpdir(), 'lith-macro-watch-'));
-  const cache = mkdtempSync(join(tmpdir(), 'lith-macro-watch-cache-'));
   try {
     const app = join(root, 'app');
     const pkg = join(app, 'node_modules', 'greet-macro');
@@ -79,13 +83,11 @@ setInterval(() => { console.error("text=" + greeting()); }, 10);
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
-    rmSync(cache, { recursive: true, force: true });
   }
 });
 
 test('lith watch: the edit that first imports a macro loads it; before that a broken macro does not matter', { timeout: COLD_START_MS * 2 + 170000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'lith-macro-lazy-'));
-  const cache = mkdtempSync(join(tmpdir(), 'lith-macro-lazy-cache-'));
   try {
     const app = join(root, 'app');
     const pkg = join(app, 'node_modules', 'greet-macro');
@@ -126,14 +128,12 @@ export function macro(ctx: Ctx): void {
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
-    rmSync(cache, { recursive: true, force: true });
   }
 });
 
 test('lith watch: a file a macro looked for above the project does not make the other files there its sources', { timeout: 170000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'lith-macro-above-'));
-  const cache = mkdtempSync(join(tmpdir(), 'lith-macro-above-cache-'));
-  t.after(() => { for (const dir of [root, cache]) rmSync(dir, { recursive: true, force: true }); });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   const app = join(root, 'app'), pkg = join(app, 'node_modules', 'above-macro');
   mkdirSync(pkg, { recursive: true });
   writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'above-macro', type: 'module', exports: { './api': './api.ts' },
@@ -175,8 +175,7 @@ test('lith check agrees with --no-cache after an inspect-only finalizer failure'
 // A macro package of the project's own workspace, where people edit macros: a link in node_modules to a directory beside it
 test('lith watch: an edit of a macro expands its call sites again, and a macro that does not build is not replaced', { timeout: COLD_START_MS * 2 + 170000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'lith-macro-edit-'));
-  const cache = mkdtempSync(join(tmpdir(), 'lith-macro-edit-cache-'));
-  t.after(() => { for (const dir of [root, cache]) rmSync(dir, { recursive: true, force: true }); });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   const app = join(root, 'app'), pkg = join(app, 'packages', 'greet-macro');
   mkdirSync(pkg, { recursive: true });
   mkdirSync(join(app, 'node_modules'));
