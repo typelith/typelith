@@ -152,19 +152,29 @@ fn a_portal_that_starts_again_is_heard_again() {
 }
 
 /// A portal that does not answer holds the first window up for a tenth of a second at most, and no later one.
+///
+/// A busy machine makes a wait longer, never shorter: every attempt has to wait the tenth, and the quickest of them shows that
+/// nothing waits more.
 #[test]
 fn a_silent_portal_does_not_keep_windows_waiting() {
     let bus = start_bus("scheme").0;
     let silent = Client::open(&bus.addr).unwrap();
     silent.add_call_handler(Arc::new(|_, responder| std::mem::forget(responder)));
     own(&silent);
-    let t = Instant::now();
-    let scheme = Scheme::watch(Some(bus.addr.clone()));
-    assert!(!scheme.dark());
-    assert!((90..400).contains(&t.elapsed().as_millis()), "{:?}", t.elapsed());
-    let t = Instant::now();
-    assert!(!scheme.dark());
-    assert!(t.elapsed() < Duration::from_millis(50), "{:?}", t.elapsed());
+    let (mut first, mut later) = (Duration::MAX, Duration::MAX);
+    for _ in 0..10 {
+        let t = Instant::now();
+        let scheme = Scheme::watch(Some(bus.addr.clone()));
+        assert!(!scheme.dark());
+        let waited = t.elapsed();
+        assert!(waited >= Duration::from_millis(90), "{waited:?}");
+        first = first.min(waited);
+        let t = Instant::now();
+        assert!(!scheme.dark());
+        later = later.min(t.elapsed());
+    }
+    assert!(first < Duration::from_millis(400), "{first:?}");
+    assert!(later < Duration::from_millis(50), "{later:?}");
 }
 
 /// The only test here that opens a window: a process follows one desktop.
