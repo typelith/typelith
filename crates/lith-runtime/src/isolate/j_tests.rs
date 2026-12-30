@@ -569,14 +569,14 @@ fn failed_init_returns_nonzero_and_records_reference_exit_code() {
     INIT_STATUS.with(|s| s.set(STATUS_OK));
     assert_eq!(code, 1);
     assert_eq!(reference.exit_code.load(Ordering::Acquire), 1);
-    EVENTS.with(|e| assert_eq!(*e.borrow(), ["init", "report"]));
+    EVENTS.with(|e| assert_eq!(*e.borrow(), ["init", "checkpoint", "report"]));
     drop(session);
     assert!(!reference.alive.load(Ordering::Acquire));
     assert!(reference.mailbox.is_closed());
 }
 
 #[test]
-fn failed_macrotask_still_runs_checkpoint_and_safepoint() {
+fn failed_macrotask_ends_the_program_before_its_jobs() {
     let mut session = Session::new(0, Vec::new()).unwrap();
     unsafe {
         init_immediate(current().cast());
@@ -586,7 +586,7 @@ fn failed_macrotask_still_runs_checkpoint_and_safepoint() {
     INVOKE_STATUS.with(|s| s.set(STATUS_INVALID_ARGUMENT));
     assert_eq!(scheduler::run::run(&mut session), 1);
     INVOKE_STATUS.with(|s| s.set(STATUS_OK));
-    EVENTS.with(|e| assert_eq!(*e.borrow(), ["call", "report", "checkpoint", "gc"]));
+    EVENTS.with(|e| assert_eq!(*e.borrow(), ["call", "report", "gc"]));
 }
 
 #[test]

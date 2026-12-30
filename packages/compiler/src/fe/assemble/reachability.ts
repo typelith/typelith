@@ -519,8 +519,14 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
   // The DFS walks the whole source module graph and keeps only compiled modules: a module that is not compiled (a re-export-only
   // index of a sideEffects:false package, whose re-exported definitions resolve to their declaring modules) still requests its
   // modules in source order, as in ES, so cutting the walk there would order what it requests after its importers.
-  const orderFrom = (starts: readonly ModuleKey[]): ModuleKey[] =>
+  const inOrder = (starts: readonly ModuleKey[]): ModuleKey[] =>
     moduleEvalOrder(starts, depsOf, (mod) => segments.has(mod)).filter((mod) => active.has(mod));
+  // The checkpoint also runs after an entry whose first module throws, so the state of its module comes before all others.
+  const checkpointModule = checkpointDef === undefined ? undefined : splitDefKey(checkpointDef).moduleKey;
+  const orderFrom = (starts: readonly ModuleKey[]): ModuleKey[] => {
+    const order = inOrder(starts);
+    return checkpointModule !== undefined && order.includes(checkpointModule) ? inOrder([checkpointModule, ...starts]) : order;
+  };
   const workers = program.entryModules.slice(1);
   const mainEntries = entries.filter(mod => !workers.includes(mod));
   const prelude = preludeModules ?? [];

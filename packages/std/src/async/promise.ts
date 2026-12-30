@@ -607,9 +607,14 @@ export function __capture(): ((error: unknown) => void) | null { return __captur
 class __Rejections {
   list: Promise<unknown>[] = [];
   handled: number = 0;
+  // What listeners threw. Node throws it again on the next tick: before the jobs of a task, and after those of the entry
+  // module, whose evaluation is a job itself.
+  reported: unknown[] = [];
+  readonly entry: boolean;
+  constructor(entry: boolean) { this.entry = entry; }
 }
 
-let __pendingRejections: __Rejections = new __Rejections();
+let __pendingRejections: __Rejections = new __Rejections(true);
 
 function __trackRejection(p: Promise<unknown>): void {
   __pendingRejections.list.push(p);
@@ -638,49 +643,55 @@ function __rejectionMessage(reason: unknown): string {
 
 // ---- checkpoints ---------------------------------------------------
 
+export function __reportError(error: unknown): void {
+  __pendingRejections.reported.push(error);
+}
+
+function __throwUncaught(error: unknown): void {
+  const capture = __capture();
+  if (capture === null) throw error;
+  capture(error); // one that throws ends the program, as in Node
+}
+
+function __throwReported(): void {
+  const { reported } = __pendingRejections;
+  while (reported.length > 0) __throwUncaught(reported.shift());
+}
+
 export function __rt_rustCheckpoint(): void {
-  // Drain each cleanup as its own job, even if the preceding callback threw.
-  // The first abrupt completion has priority. Include rejection diagnostics
-  // in the same report so the host can terminate after a single checkpoint.
-  let failed = false;
-  let failure: unknown = undefined;
+  const now = __pendingRejections;
+  if (!now.entry) __throwReported();
+  // Each cleanup is a job of its own. What a job throws ends the program there, as in Node: neither the jobs behind it
+  // nor the rejections that nobody handles are looked at any more.
   let more = true;
-  try {
-    while (more) {
-      try {
-        __runMicrotasks();
-        more = __weakJobEnd();
-      } catch (error) {
-        const capture = __capture();
-        if (capture !== null) capture(error); // one that throws ends the program, as in Node
-        else if (!failed) {
-          failure = error;
-          failed = true;
-        }
-      }
+  while (more) {
+    try {
+      __runMicrotasks();
+      more = __weakJobEnd();
+    } catch (error) {
+      __throwUncaught(error);
+      continue;
     }
-  } finally {
-    if (__pendingRejections.list.length > 0) {
-      const list = __pendingRejections.list;
-      __pendingRejections = new __Rejections();
-      for (let i = 0; i < list.length; i++) {
-        const p = list[i]!;
-        if (!p.__handled) {
-          const capture = __capture();
-          if (capture !== null) {
-            capture(p.__value instanceof Error ? p.__value : new Error(__rejectionMessage(p.__value)));
-            continue;
-          }
-          // Keep the original Error (and its throw site) through the checkpoint.
-          if (!failed && p.__value instanceof Error) throw p.__value;
-          const message = __rejectionMessage(p.__value);
-          if (failed) throw str.concat(str.concat(__errorMessage(failure), "\n"), message);
-          throw message;
-        }
-      }
+    if (!more && now.reported.length > 0) {
+      __throwReported();
+      more = true;
     }
   }
-  if (failed) throw failure;
+  const { list } = now;
+  if (list.length === 0 && !now.entry) return;
+  __pendingRejections = new __Rejections(false);
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i]!;
+    if (p.__handled) continue;
+    const capture = __capture();
+    if (capture !== null) {
+      capture(p.__value instanceof Error ? p.__value : new Error(__rejectionMessage(p.__value)));
+      continue;
+    }
+    // Keep the original Error (and its throw site) through the checkpoint.
+    if (p.__value instanceof Error) throw p.__value;
+    throw __rejectionMessage(p.__value);
+  }
 }
 
 // ---- async functions ------------------------------------------------------------------------

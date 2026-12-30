@@ -73,8 +73,7 @@ fn initialize_and_run(session: &mut Session) -> i32 {
         return code;
     }
     if status != STATUS_OK {
-        session.report(status);
-        return 1;
+        return session.fail_entry(status);
     }
     let status = session.checkpoint();
     if status != STATUS_OK {

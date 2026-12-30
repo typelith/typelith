@@ -292,6 +292,19 @@ impl Isolate {
         count::release(&mut self.heap, self.pending_exception);
         self.pending_exception = value;
     }
+    /// Sets the pending exception and its trace aside, with its count, while other code runs.
+    pub(super) fn take_exception(&mut self) -> (Value, throw_trace::ThrowTrace) {
+        (
+            core::mem::replace(&mut self.pending_exception, VAL_HOLE),
+            core::mem::replace(&mut self.throw_trace, throw_trace::ThrowTrace::EMPTY),
+        )
+    }
+    /// # Safety
+    /// `taken` comes from `take_exception` of this isolate and is given back once.
+    pub(super) unsafe fn restore_exception(&mut self, taken: (Value, throw_trace::ThrowTrace)) {
+        self.replace_exception(VAL_HOLE);
+        (self.pending_exception, self.throw_trace) = taken;
+    }
 }
 /// Stack left below the last check. Generated code checks on entry to every
 /// function (frame address >= Isolate::stack_limit), so the reserve covers one

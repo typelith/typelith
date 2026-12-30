@@ -185,6 +185,23 @@ impl Session {
         let entry = self.isolate.entry;
         unsafe { (self.program.init)(self.raw(), entry) }
     }
+    /// The entry module threw. Its evaluation is a promise that is rejected, so the jobs it had queued run before the
+    /// report, and the first of them that throws is reported instead.
+    pub(crate) fn fail_entry(&mut self, status: Status) -> i32 {
+        let thrown = self.isolate.take_exception();
+        let jobs = self.checkpoint();
+        let code = self.termination_code();
+        if code.is_some() || jobs != STATUS_OK {
+            unsafe { count::release(&mut self.isolate.heap, thrown.0) };
+            if code.is_none() {
+                self.report(jobs);
+            }
+        } else {
+            unsafe { self.isolate.restore_exception(thrown) };
+            self.report(status);
+        }
+        code.unwrap_or(1)
+    }
     /// Prediction for the idle hook (gc::collect::idle skips an unobservable
     /// final collection): run() stops after this safepoint unless a producer
     /// posts meanwhile. Staged messages for a bound, non-keep-alive port are
@@ -337,8 +354,7 @@ impl Host for Session {
         if !frames.is_empty() {
             self.isolate.output.write(2, frames.as_bytes());
         }
-        // A diagnostic is not successful completion. Finish this task's
-        // checkpoint/safepoint, then stop before another macrotask can run.
+        // A diagnostic is not successful completion: stop before another macrotask can run.
         self.isolate.reference.request_exit(1);
     }
     fn keep_alive(&self) -> bool {

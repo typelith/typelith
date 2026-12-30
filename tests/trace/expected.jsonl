@@ -1490,3 +1490,9 @@
 {"name":"own/worker-clone-rules","src":"70797789ea5e2e56","exit":0}
 {"name":"own/worker-listener-ref","src":"4341f6bf26ef1ad4","exit":0}
 {"name":"own/structured-clone-platform-objects","src":"09afb5c3e996d8cb","exit":0,"deviation":true}
+{"name":"own/uncaught-entry-job-first","src":"079a86bb9215423c","exit":1,"uncaught":"Uncaught Error: job"}
+{"name":"own/uncaught-entry-jobs","src":"70d6104c71706249","exit":1,"uncaught":"Uncaught Error: entry"}
+{"name":"own/uncaught-job-order","src":"bf7796093fc9828d","exit":1,"uncaught":"Uncaught RangeError: job"}
+{"name":"own/uncaught-listener-entry","src":"ab76da800aba9547","exit":1,"uncaught":"Uncaught Error: listener"}
+{"name":"own/uncaught-listener-jobs","src":"2456b37f529275cb","exit":1,"uncaught":"Uncaught Error: listener"}
+{"name":"own/uncaught-timer-jobs","src":"2369247dc2d6c2d7","exit":1,"uncaught":"Uncaught TypeError: timer"}
