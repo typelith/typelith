@@ -10,8 +10,6 @@ const ZEROFILL: [u32; 3] = [0x1, 0xc, 0x12];
 const SECTION_TYPE: u32 = 0xff;
 
 pub struct MachO<'a> {
-    /// `LC_UUID`, when present: the linker's identity of this image, copied into its dSYM by dsymutil.
-    pub uuid: Option<[u8; 16]>,
     /// (segment name, section name, contents).
     sections: Vec<(&'a [u8], &'a [u8], &'a [u8])>,
 }
@@ -53,13 +51,9 @@ fn load_commands(file: &[u8]) -> Option<Vec<(u32, &[u8])>> {
     Some(found)
 }
 
-fn uuid_command(body: &[u8]) -> Option<[u8; 16]> {
-    body.get(8..24)?.try_into().ok()
-}
-
-/// `LC_UUID` of the image that starts with these bytes.
+/// `LC_UUID` of the image that starts with these bytes: the linker's identity of a build, copied into its dSYM by dsymutil.
 pub fn uuid(image: &[u8]) -> Option<[u8; 16]> {
-    load_commands(image)?.into_iter().find(|(cmd, _)| *cmd == LC_UUID).and_then(|(_, body)| uuid_command(body))
+    load_commands(image)?.into_iter().find(|(cmd, _)| *cmd == LC_UUID).and_then(|(_, body)| body.get(8..24)?.try_into().ok())
 }
 
 impl<'a> MachO<'a> {
@@ -67,32 +61,27 @@ impl<'a> MachO<'a> {
     /// run out of the file.
     pub fn parse(file: &'a [u8]) -> Option<MachO<'a>> {
         let commands = load_commands(file)?;
-        let mut uuid = None;
         let mut sections = Vec::new();
         for (cmd, body) in commands {
-            match cmd {
-                LC_UUID => uuid = Some(uuid_command(body)?),
-                LC_SEGMENT_64 => {
-                    let segment = name16(body, 8)?;
-                    let nsects = u32_at(body, 64)? as usize;
-                    for i in 0..nsects {
-                        let s = 72usize.checked_add(i.checked_mul(80)?)?;
-                        let name = name16(body, s)?;
-                        let sec_size = usize::try_from(u64_at(body, s.checked_add(40)?)?).ok()?;
-                        let offset = u32_at(body, s.checked_add(48)?)? as usize;
-                        let flags = u32_at(body, s.checked_add(64)?)?;
-                        let data = if ZEROFILL.contains(&(flags & SECTION_TYPE)) {
-                            &file[..0]
-                        } else {
-                            file.get(offset..offset.checked_add(sec_size)?)?
-                        };
-                        sections.push((segment, name, data));
-                    }
+            if cmd == LC_SEGMENT_64 {
+                let segment = name16(body, 8)?;
+                let nsects = u32_at(body, 64)? as usize;
+                for i in 0..nsects {
+                    let s = 72usize.checked_add(i.checked_mul(80)?)?;
+                    let name = name16(body, s)?;
+                    let sec_size = usize::try_from(u64_at(body, s.checked_add(40)?)?).ok()?;
+                    let offset = u32_at(body, s.checked_add(48)?)? as usize;
+                    let flags = u32_at(body, s.checked_add(64)?)?;
+                    let data = if ZEROFILL.contains(&(flags & SECTION_TYPE)) {
+                        &file[..0]
+                    } else {
+                        file.get(offset..offset.checked_add(sec_size)?)?
+                    };
+                    sections.push((segment, name, data));
                 }
-                _ => {}
             }
         }
-        Some(MachO { uuid, sections })
+        Some(MachO { sections })
     }
 
     /// The contents of `segment,section`; empty when absent.

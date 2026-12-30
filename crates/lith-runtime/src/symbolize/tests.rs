@@ -226,7 +226,7 @@ fn mach_o_section_names_are_cut_to_sixteen_bytes() {
 #[test]
 fn mach_o_dsym_belongs_to_the_executable_with_its_uuid() {
     let exe = macho_image(Some([7; 16]), "__TEXT", &[]);
-    assert_eq!(macho::MachO::parse(&exe).expect("parse").uuid, Some([7; 16]));
+    assert_eq!(macho::uuid(&exe), Some([7; 16]));
     assert!(same_uuid(&exe, &dsym(Some([7; 16]))));
     assert!(!same_uuid(&exe, &dsym(Some([8; 16]))), "a stale dSYM");
     assert!(!same_uuid(&exe, &dsym(None)));
