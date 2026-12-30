@@ -36,12 +36,12 @@ test('macroGraphHash covers content and absence of every file; the bundle manife
   assert.notEqual(macroGraphHash(host, [a, b]), h1, 'a removed file changes the hash');
 
   const cache = openTier0(host, join(dir, 'cache'));
-  saveProgram(cache, 'k', { hasFinalizers: false, objects: [], graph: { files: ["@app/a.ts", "@app/b.ts"], hash: h1 } }, () => true);
+  saveProgram(cache, 'k', { hasFinalizers: false, library: 'ab'.repeat(32), graph: { files: ["@app/a.ts", "@app/b.ts"], hash: h1 } }, () => true);
   assert.deepEqual(loadProgram(cache, 'k').graph, { files: ["@app/a.ts", "@app/b.ts"], hash: h1 });
 
   // VERIFY compares programs of the same sources; the entry of sources edited since is replaced
   const verify = openTier0({ ...host, env: name => name === 'LITH_CACHE_VERIFY' ? '1' : host.env(name) }, join(dir, 'cache'));
-  const program = (hasFinalizers, hash) => ({ hasFinalizers, objects: [], graph: { files: ["@app/a.ts"], hash } });
+  const program = (hasFinalizers, hash) => ({ hasFinalizers, library: 'ab'.repeat(32), graph: { files: ["@app/a.ts"], hash } });
   saveProgram(verify, 'k', program(false, h0), graph => graph.hash === h0);
   assert.equal(loadProgram(cache, 'k').graph.hash, h0);
   assert.throws(() => saveProgram(verify, 'k', program(true, h0), graph => graph.hash === h0), /first difference/);

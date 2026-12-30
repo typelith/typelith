@@ -1,7 +1,7 @@
 // What the command line of `lith` needs of the program that hosts it: the native one and Node have their own.
 import type { CommandIO } from "./commands/run.ts";
 import type { ControlIO } from "./commands/control.ts";
-import type { ProgramJit, Llvm, RemoteHotJit, ProgramWorker, ProgramEntries } from "./codegen/backend.ts";
+import type { LoadedProgram, Llvm, RemoteHotJit, ProgramWorker, ProgramEntries } from "./codegen/backend.ts";
 import type { FileChange, ReadonlyFileSystem, TirClient, TirClientOptions } from "../fe/index.ts";
 import type { MacroEntry } from "../fe/macro-worker.ts";
 import type { CacheInputs } from "./cache/keys.ts";
@@ -57,7 +57,7 @@ export interface WatchSupport {
 export interface CommandServices {
   compile(args: readonly string[], result?: CommandResult): Promise<number>;
 }
-type MacroExecution = { kind: "native"; openJit(llvm: Llvm): ProgramJit; start: (program: ProgramEntries) => ProgramWorker } | {
+type MacroExecution = { kind: "native"; runtimeNames(): ReadonlySet<string>; load(path: string): LoadedProgram; start: (program: ProgramEntries) => ProgramWorker } | {
   kind: "in-process";
   load(entry: string): Promise<{
     readonly macro: MacroEntry["macro"];

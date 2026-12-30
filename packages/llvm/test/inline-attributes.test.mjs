@@ -4,9 +4,14 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { dlopen, toBuffer, toString } from 'node:ffi';
 import { findLibLlvm } from '../../host-node/src/libllvm.mjs';
-import { defaultCacheDir } from '../../host-node/src/cache-root.mjs';
-import { remoteShim } from '../../host-node/src/remote-shim.mjs';
-import { Llvm, ProgramJit } from '../src/index.ts';
+import { execFileSync } from 'node:child_process';
+import { mkdtempDisposableSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { locateTools } from '../../../tools/corpus/toolchain.mjs';
+import { Llvm } from '../src/index.ts';
+
+const ROOT = join(import.meta.dirname, '../../..');
 
 const inspect = dlopen(findLibLlvm(), {
   LLVMGetNamedFunction: { arguments: ['pointer', 'string'], return: 'pointer' },
@@ -142,16 +147,22 @@ describe('extractInlinable keeps the ABI of the functions it does not select', (
     const program = parse(`declare void @hot(ptr)
       define i32 @entry(ptr %a, ptr %b) { call void @hot(ptr %a) ret i32 0 }`);
     program.link(extract(member, ['hot']).bytes, 'inline.bc', true);
-    const jit = new ProgramJit(llvm, remoteShim({ ...process.env, LITH_HOME: undefined }, defaultCacheDir()));
     const libc = dlopen(process.platform === 'darwin' ? '/usr/lib/libSystem.B.dylib' : 'libc.so.6', {
       qsort: { arguments: ['buffer', 'uint64', 'uint64', 'pointer'], return: 'void' },
     });
+    using dir = mkdtempDisposableSync(join(tmpdir(), 'lith-inline-'));
+    const objects = [compile(parse(member)), compile(program)].map((bytes, i) => {
+      writeFileSync(join(dir.path, i + '.o'), bytes);
+      return join(dir.path, i + '.o');
+    });
+    const library = join(dir.path, 'program.so');
+    execFileSync(locateTools(ROOT, process.env, { archive: false }).clang, ['-shared', '-nostdlib', '-fuse-ld=lld', '-o', library, ...objects, ...(process.platform === 'darwin' ? ['-lSystem'] : [])]);
+    const { lib } = dlopen(library);
     try {
-      jit.load(new Map(), [{ name: 'archive.o', bytes: compile(parse(member)) }, { name: 'program.o', bytes: compile(program) }]);
       const rows = new BigInt64Array([-3n, 20n, 300n, -3n, 20n, 300n]);
-      libc.functions.qsort(rows, 2n, 24n, jit.lookup('entry'));
+      libc.functions.qsort(rows, 2n, 24n, lib.getSymbol('entry'));
       assert.ok(rows.includes(-3n + 20n + 300n - 3n), `rows ${rows}`);
-    } finally { jit.dispose(); libc.lib.close(); }
+    } finally { lib.close(); libc.lib.close(); }
   });
 
   test('a call through an alias becomes a call to the external symbol with the same contract', () => {

@@ -19,8 +19,9 @@ import type { DriverPool } from "../../compiler/src/driver/pipeline.ts";
 import { CheckerClient } from "../../compiler/src/fe/checker/client.ts";
 import type { TirClient, TirClientOptions } from "../../compiler/src/fe/checker/snapshot-client.ts";
 import { acquireDevSession, RemoteHotJit } from "../../llvm/src/orc-remote.ts";
-import { Llvm, ProgramJit, runtimeSymbols, startProgramWorker } from "../../llvm/src/index.ts";
-import { readdirSync, existsSync, mkdtempSync, realpathSync, watch } from "lith:fs";
+import { Llvm, hostNames, loadProgramLibrary, runtimeSymbols, startProgramWorker } from "../../llvm/src/index.ts";
+import type { LoadedProgram } from "../../llvm/src/index.ts";
+import { readdirSync, existsSync, mkdtempSync, realpathSync, rmSync, watch } from "lith:fs";
 import { stdout, stderr } from "lith:process";
 import { dirname, join, resolve } from "./host-path.ts";
 import { cwd, env, platform, signalNumber, spawn, tmpdir, type ChildProcess } from "lith:process";
@@ -131,7 +132,12 @@ export function createNativeCliHost(complete = true): NativeCliHost {
     runtimeSymbols,
     control: controlIO,
     commands: commandIO(base, prefix.root, prefix.compilerSrc),
-    macros: { kind: "native", openJit: (llvm: Llvm): ProgramJit => new ProgramJit(llvm, orcShim()), start: startProgramWorker },
+    macros: {
+      kind: "native",
+      runtimeNames: (): ReadonlySet<string> => hostNames(runtimeSymbols()),
+      load: (path: string): LoadedProgram => loadProgramLibrary(path, runtimeSymbols(), base.platform),
+      start: startProgramWorker,
+    },
     openRemoteJit: (path: string, page: number, traces: boolean): RemoteHotJit => new RemoteHotJit(path, page, traces),
     workers: pool.workers,
     stdout: (text: string): void => { written = out.write(encoder.encode(text)); },

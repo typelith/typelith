@@ -46,8 +46,8 @@ export interface DriverHost {
    */
   readonly writeFileAtomic: (path: string, data: Uint8Array, durable?: boolean, mode?: number) => void;
   readonly mkdirp: (path: string) => void;
-  /** Take away what group and others may do in `dir`, if it belongs to whoever owns `own`, a file this process just wrote. */
-  readonly keepPrivate: (dir: string, own: string) => void;
+  /** Take away what group and others may do in `dir`, if it belongs to whoever owns `own`, a file or directory this process just made. False: it is not ours. */
+  readonly keepPrivate: (dir: string, own: string) => boolean;
   readonly run: (cmd: string, args: readonly string[]) => RunResult;
   /** `run` beside the event loop, for a tool that may take long (the linker): a signal meanwhile ends the driver and the tool. `cwd`: where it runs (default: the directory of the driver). */
   readonly runTool: (cmd: string, args: readonly string[], cwd?: string) => Promise<RunResult>;

@@ -63,20 +63,19 @@ test("checksummed HIR rejects malformed counts, warning positions and dependency
   assert.deepEqual((await fe.getHir(key, false)).macroInputs, [{ path: "@app/x", hash: "" }]);
 });
 
-test("checksummed macro records require exact flags, bounded files and complete object references", t => {
+test("checksummed macro records require exact flags, bounded files and a library digest", t => {
   const store = storeFor(t);
   const prefix = ["1", key];
   for (const fields of [
     ...invalidCounts.map(n => [...prefix, n]),
-    [...prefix.with(0, "true"), "0"], [...prefix.with(1, "bad"), "0"],
-    [...prefix, "0", "a.o"], [...prefix, "0", "a.o", "bad"], [...prefix, "0", "a.o", key],
+    [...prefix.with(0, "true"), "0", key], [...prefix.with(1, "bad"), "0", key],
+    [...prefix, "0"], [...prefix, "0", "bad"], [...prefix, "0", key, key],
   ]) {
     store.write("macro", key, record(fields));
     assert.equal(loadProgram(store, key), undefined, fields.join("|"));
   }
-  assert.equal(store.stats.obj.misses, 1, "only a valid reference may access the object store");
-  store.write("obj", key, Uint8Array.of(42));
-  assert.equal(loadProgram(store, key).objects[0].bytes[0], 42);
+  store.write("macro", key, record([...prefix, "0", key]));
+  assert.equal(loadProgram(store, key).library, key);
 });
 
 test("L5 rejects noncanonical integers, unexpected segments and trailing data", () => {

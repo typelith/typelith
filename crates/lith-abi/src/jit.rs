@@ -28,7 +28,7 @@ unsafe impl Send for RuntimeSymbols {}
 
 abi_entries! {
     JIT;
-    // the address of the runtime's RuntimeSymbols (lith:ffi runtimeSymbols, packages/llvm/src/orc.ts).
+    // the address of the runtime's RuntimeSymbols (lith:ffi runtimeSymbols, packages/llvm/src/program.ts).
     #[managed(runtimeSymbols)]
     LithrtRuntimeSymbolsFn = fn lithrt_runtime_symbols() -> u64;
     // lith:worker's Worker for a JIT-linked closed-world program (lith:ffi startProgramWorker): as lithrt_worker_start,

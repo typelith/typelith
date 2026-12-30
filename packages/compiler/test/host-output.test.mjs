@@ -5,8 +5,8 @@ import { registerHooks } from "node:module";
 it("B5: native host preserves output bytes and drains them before exit", async () => {
   const hostUrl = new URL("../../host-native/src/cli-host.ts", import.meta.url).href;
   const stubs = new Map([
-    ["../../llvm/src/index.ts", "export class Llvm {} export class ProgramJit {} export function runtimeSymbols() {} export function startProgramWorker() {}"],
-    ["lith:fs", "export const readdirSync = () => [], existsSync = () => true, mkdtempSync = () => '', realpathSync = x => x, watch = () => ({ close() {}, [Symbol.asyncIterator]() { return { next: async () => ({ done: true, value: undefined }) }; } });"],
+    ["../../llvm/src/index.ts", "export class Llvm {} export function loadProgramLibrary() {} export function hostNames() {} export function runtimeSymbols() {} export function startProgramWorker() {}"],
+    ["lith:fs", "export const readdirSync = () => [], existsSync = () => true, mkdtempSync = () => '', realpathSync = x => x, rmSync = () => {}, watch = () => ({ close() {}, [Symbol.asyncIterator]() { return { next: async () => ({ done: true, value: undefined }) }; } });"],
     ["./host-path.ts", "export const dirname = x => x, join = (...x) => x.join('/'), resolve = x => x;"],
     ["./commands.ts", "export const commandIO = () => ({});"],
     ["./live-work.ts", "export class LiveWork {}"],
