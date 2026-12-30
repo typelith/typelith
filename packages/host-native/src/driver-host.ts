@@ -6,7 +6,7 @@ import { appendFile, appendFileSync, chmodSync, rename, rm, statSync, linkSync, 
 import { join } from "./host-path.ts";
 import { arch, env, execPath, pid, platform, spawn, spawnSync } from "lith:process";
 import { intlData } from "lith:native:compiler";
-import { sha256File } from "./cache-inputs.ts";
+import { stableFileHash } from "./cache-inputs.ts";
 
 import type { Stoppable } from "../../compiler/src/driver/watch/stop-program.ts";
 import { readIfExists, TempNames } from "../../compiler/src/driver/project/host-support.ts";
@@ -15,7 +15,7 @@ import { readIfExists, TempNames } from "../../compiler/src/driver/project/host-
 function intlDataOfThis(): DriverHost["intlData"] {
   let self: string | undefined;
   return {
-    id: () => self ??= sha256File(execPath),
+    id: () => self ??= stableFileHash(execPath),
     generate: (locales, groups) => intlData([...locales], [...groups]),
   };
 }

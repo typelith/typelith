@@ -7,13 +7,14 @@
 
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { writeFileAtomicSync } from "./atomic-file.mjs";
 import { defaultCacheDir } from "./cache-root.mjs";
 import { fileSha256 } from "./file-hash.mjs";
 import { stdLibDtsHash, treeFiles, treeHash as driverTreeHash } from "../../compiler/src/driver/cache/tree-hash.ts";
+import { statMemo } from "../../compiler/src/driver/cache/stat-memo.ts";
 
 const PACKAGES = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
@@ -30,66 +31,26 @@ export { defaultCacheDir, fileSha256 };
 
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 
-/**
- * Startup memo of tree hashes: the key is the path and stat fingerprint (size, mtime, ctime, inode, device) of every file under the trees, the value is the result of treeHash.
- * A hit reads no source file (each CLI start would otherwise read and hash several hundred compiler source files). Reliability rests on ctime: changing content updates ctime, and
- * user tools cannot set ctime back (`touch -r`, `cp -p` and tar restore only mtime). If any file's mtime / ctime is within
- * RACY_MS of the start, the result is not memoized (the file could change again within the same clock tick without a stat change, like git's racy handling). One in-process layer and one under
- * host-hashes/ in the cache root; without a usable cache root only the in-process layer remains. The hash itself is always the hash of the content.
- */
-const RACY_MS = 2000n;
-const treeMemo = new Map();
-export const treeMemoStats = { hits: 0, misses: 0, fileReads: 0 };
-
-function treeMemoDir() {
+/** driver/cache/stat-memo.ts over node:fs: a hit reads no source file, where each start would read and hash several hundred. */
+export const treeMemoStats = { fileReads: 0 };
+const memoTree = statMemo({
+  stat: (path) => statSync(path),
+  read: (path) => { try { return readFileSync(path, "utf8"); } catch { return undefined; } },
+  write: (path, text) => {
+    try {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileAtomicSync(path, text);
+    } catch { /* a cache root that cannot be written costs only the record */ }
+  },
+  sha256: (text) => sha256(text),
+  now: () => Date.now(),
+}, () => {
   try {
     return join(defaultCacheDir(), "host-hashes");
   } catch {
     return undefined;
   }
-}
-
-function memoTree(base, files, compute) {
-  const start = BigInt(Date.now()) * 1000000n;
-  let fingerprint = `lith:tree-memo:v2\0${base}\0`;
-  let racy = false;
-  for (const f of files) {
-    const st = statSync(join(base, f), { bigint: true });
-    fingerprint += `${f}\0${st.size}\0${st.mtimeNs}\0${st.ctimeNs}\0${st.ino}\0${st.dev}\n`;
-    if (st.mtimeNs > start - RACY_MS * 1000000n || st.ctimeNs > start - RACY_MS * 1000000n) racy = true;
-  }
-  const key = sha256(fingerprint);
-  const known = racy ? undefined : treeMemo.get(key);
-  if (known !== undefined) {
-    treeMemoStats.hits++;
-    return known;
-  }
-  const dir = racy ? undefined : treeMemoDir();
-  const file = dir === undefined ? undefined : join(dir, `tree-${key}`);
-  if (file !== undefined) {
-    try {
-      const record = readFileSync(file, "utf8");
-      const saved = record.slice(0, 64);
-      if (/^[0-9a-f]{64}$/.test(saved) && record.slice(64) === sha256(key + saved)) {
-        treeMemoStats.hits++;
-        treeMemo.set(key, saved);
-        return saved;
-      }
-    } catch { /* no memo: computed below */ }
-  }
-  treeMemoStats.misses++;
-  const hash = compute();
-  if (!racy) {
-    treeMemo.set(key, hash);
-    if (file !== undefined) {
-      try {
-        mkdirSync(dir, { recursive: true });
-        writeFileAtomicSync(file, hash + sha256(key + hash));
-      } catch { /* cache root not writable: only one memo layer less */ }
-    }
-  }
-  return hash;
-}
+});
 
 /** The driver's TreeFs (driver/cache/tree-hash.ts) over node:fs. */
 export const NODE_TREE_FS = {

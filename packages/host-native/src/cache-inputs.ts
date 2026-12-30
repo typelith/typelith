@@ -10,8 +10,9 @@
 import type { CacheInputs } from "../../compiler/src/driver/cache/keys.ts";
 import { stdLibDtsHash, treeHash, type TreeFs } from "../../compiler/src/driver/cache/tree-hash.ts";
 import { hash, toHex } from "lith:crypto";
-import { readdirSync, readFileSync, realpathSync, statSync } from "lith:fs";
-import { join, resolve } from "./host-path.ts";
+import { statMemo, type StatMemo } from "../../compiler/src/driver/cache/stat-memo.ts";
+import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "lith:fs";
+import { dirname, join, resolve } from "./host-path.ts";
 import { env, execPath, platform } from "lith:process";
 import { compilerSources, type CompilerSources } from "./compiler-sources.ts";
 import type { NativePrefix } from "./prefix.ts";
@@ -23,6 +24,25 @@ export function nativeDefaultCacheDir(): string {
 }
 
 export const sha256File = (path: string): string => toHex(hash("sha256", readFileSync(path)));
+
+/** A change time that no tool can set: Windows has none here, so there every start hashes again. LITH_CACHE_VERIFY trusts no record. */
+const memo: StatMemo | undefined = platform === "win32" || env["LITH_CACHE_VERIFY"] === "1" ? undefined : statMemo({
+  stat: (path: string) => statSync(path),
+  read: (path: string): string | undefined => { try { return readFileSync(path, "utf8"); } catch { return undefined; } },
+  write: (path: string, text: string): void => {
+    try {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, text, { atomic: true });
+    } catch { /* a cache root that cannot be written costs only the record */ }
+  },
+  sha256: (text: string): string => toHex(hash("sha256", text)),
+  now: () => Date.now(),
+}, () => join(nativeDefaultCacheDir(), "host-hashes"));
+
+/** sha256File, not taken again while the file is unchanged: for the large files that every command names. */
+export function stableFileHash(path: string): string {
+  return memo === undefined ? sha256File(path) : memo("", [path], () => sha256File(path));
+}
 
 const TREE_FS: TreeFs = {
   entries: (dir: string) => readdirSync(dir, { withFileTypes: true }).map((e) => {
@@ -40,6 +60,7 @@ const TREE_FS: TreeFs = {
   },
   fileSha256: sha256File,
   sha256: (text: string): string => toHex(hash("sha256", text)),
+  memoTree: memo,
 };
 
 /** CliHost.treeHash: the content hash of a directory tree (node_modules skipped). */
@@ -59,7 +80,7 @@ export class NativeCacheInputs {
   }
 
   inputs(options: string, libllvm: string | undefined): CacheInputs {
-    const self = this.#self ?? sha256File(execPath);
+    const self = this.#self ?? stableFileHash(execPath);
     this.#self = self;
     const sources = this.#sources ?? compilerSources(self,
       readIfExists((path: string) => readFileSync(path, "utf8"), execPath + ".src-sha256"));
@@ -67,7 +88,7 @@ export class NativeCacheInputs {
     let llvm = "(no libLLVM: front end only)";
     if (libllvm !== undefined) {
       const real = realpathSync(libllvm);
-      llvm = sha256File(real);
+      llvm = stableFileHash(real);
       const selected = this.#llvm;
       if (selected !== undefined && (selected.real !== real || selected.digest !== llvm))
         throw new Error("libLLVM changed, restart the compiler");
