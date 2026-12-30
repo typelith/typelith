@@ -728,7 +728,8 @@ class T5Binder extends T5Containers {
     }
     return withNodeOrigin(this.work, id, (): ExprId => {
       const ref = r.impl.ref;
-      if (r.kind === "method") return this.ed.prop(resTy, this.visitExpr(rawObj), propStr);
+      // The function of a method is found by the property tables, which take any receiver; a primitive has no property access of its own.
+      if (r.kind === "method") return this.ed.prop(resTy, this.ed.convert(this.typeTable.internUnknown(), CONV_WIDEN, this.visitExpr(rawObj)), propStr);
       if (r.kind === "getter") return this.ed.callDirect(resTy, ref, [this.visitExpr(rawObj)]);
       // Receiver dropped: the alias root of the lib path is still evaluated; for instance constants (bound by owner) a receiver that is not a lib path is still evaluated.
       const root = std.aliasRoot(rawObj);
