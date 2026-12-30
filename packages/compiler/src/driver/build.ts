@@ -51,14 +51,6 @@ export interface Parts {
   finishApk: typeof finishApkBuild;
 }
 
-/** The standard library that inspected programs are compiled with, from the installed toolchain. */
-export function inspectedStd(host: CliHost, index: ShardIndex): string {
-  const dir = host.join(index.dir, "inspect-std");
-  if (!host.exists(host.join(dir, "internal-system.d.ts"))) throw new Error("error[LITH-TC-002]: missing " + dir + ", which inspected programs are compiled with"
-    + "\n  fix: run `lith toolchain prepare`");
-  return dir;
-}
-
 /** `LITH_BUILD_STATS=1`: a line that says what the release passes did, for the tools that add it up over many programs. */
 function releaseStats(host: CliHost): ((r: ReleaseResult) => void) | undefined {
   if (host.env("LITH_BUILD_STATS") !== "1") return undefined;
@@ -362,22 +354,11 @@ async function afterPoolStart(
       ? (ctx: WatchCallbackContext) => parts.loop(host, p, target, cacheDir, pool, manifest, overrides, ctx, projectMacros)
       : undefined;
 
-    const inspectStdDir = (() => {
-      if (!inspect) return host.stdRoot;
-      const beside = host.join(index?.dir ?? posixDirname(chosenLib!), "inspect-std");
-      if (host.exists(beside)) return beside;
-      const defaultLib = locateLiblith(host, baseOverrides);
-      if (defaultLib !== undefined) {
-        const prefixStd = host.join(posixDirname(defaultLib), "inspect-std");
-        if (host.exists(prefixStd)) return prefixStd;
-      }
-      return index ? inspectedStd(host, index) : beside;
-    })();
     let built: Awaited<ReturnType<typeof frontEnd>>;
     try {
       built = await frontEnd(
         host, target, cacheDir, pool, !frontEndOnly(p, emit), apps, manifest?.nativeFns ?? [], projectMacros, watchFn, inspect,
-        inspectStdDir, p.result,
+        host.stdRoot, p.result,
       );
     } finally {
       // What `check --watch` and a first build that fails wait for also has the macros own sources

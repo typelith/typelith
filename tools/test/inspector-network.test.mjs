@@ -158,3 +158,68 @@ main();`);
   }
   assert.ok(events("loadingFailed").some(e => e.requestId === id("/cancel") && e.canceled));
 });
+
+test("a client that enables the Network domain later sees nothing half, and a long message says that it was cut", { timeout: 180000 }, async t => {
+  let held;
+  const server = createServer((req, res) => {
+    if (req.url === "/held") { res.write("first"); held = res; }
+    else res.end("after");
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const base = "http://127.0.0.1:" + server.address().port;
+  const { entry } = project(t, "inspect-network-late", `
+import { serve, upgradeWebSocket } from "lith:http";
+async function open(port: number): Promise<WebSocket> {
+  const socket = new WebSocket("ws://127.0.0.1:" + port + "/echo");
+  await new Promise<void>(resolve => { socket.onopen = () => resolve(); });
+  return socket;
+}
+async function echo(socket: WebSocket, text: string): Promise<number> {
+  return new Promise<number>(resolve => {
+    socket.onmessage = e => resolve((e.data as string).length);
+    socket.send(text);
+  });
+}
+async function main(): Promise<void> {
+  const server = await serve({ port: 0 }, req => {
+    const upgraded = upgradeWebSocket(req);
+    upgraded.socket.onmessage = event => upgraded.socket.send(event.data);
+    return upgraded.response;
+  });
+  const early = await open(server.port);
+  const running = await fetch("${base}/held");
+  console.log(await running.text());
+  console.log(await (await fetch("${base}/after")).text());
+  console.log(await echo(early, "from before"));
+  early.close();
+  const late = await open(server.port);
+  console.log(await echo(late, "y".repeat((1 << 20) + 5)));
+  late.close();
+  await server.close();
+  console.log("end");
+  setTimeout(() => {}, 2000);
+}
+main();`);
+  const { call, packets, until, stdout, exit } = await attachTarget(t, entry);
+  const events = name => packets.filter(p => p.method === "Network." + name).map(p => p.params);
+  await call("Runtime.enable");
+  await call("Log.enable");
+  await call("Runtime.runIfWaitingForDebugger");
+  await until(() => held);
+  await call("Network.enable");
+  held.end("second");
+  await until(() => stdout().includes("end"));
+  assert.deepEqual(await exit, [0, null]);
+  assert.match(stdout(), /firstsecond\nafter\n11\n1048581\n/);
+  assert.deepEqual(events("requestWillBeSent").map(e => e.request.url), [base + "/after"]);
+  for (const name of ["responseReceived", "dataReceived", "loadingFinished"]) {
+    assert.ok(events(name).length > 0 && events(name).every(e => e.requestId === events("requestWillBeSent")[0].requestId), name);
+  }
+  assert.equal(events("webSocketCreated").length, 2, "both ends of the socket that was opened later");
+  const frames = [...events("webSocketFrameSent"), ...events("webSocketFrameReceived")];
+  assert.deepEqual(frames.map(e => e.response.payloadData.length), [1 << 20, 1 << 20, 1 << 20, 1 << 20]);
+  const warnings = packets.filter(p => p.method === "Log.entryAdded").map(p => p.params.entry.text);
+  assert.equal(warnings.filter(text => text === "5 bytes of WebSocket messages lost").length, 4, warnings.join("\n"));
+});

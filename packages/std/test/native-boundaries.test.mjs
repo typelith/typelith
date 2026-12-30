@@ -196,7 +196,7 @@ test("EventSource requests a zero-delay task for each queued event", async () =>
     "url/url.js": { URL },
     "web/headers.js": { Headers },
     "async/timers.js": timers,
-    "web/fetch.js": { fetch: async () => new Response(body, { headers: { "content-type": "text/event-stream" } }) },
+    "web/fetch.js": { fetch: async () => Object.assign(new Response(body, { headers: { "content-type": "text/event-stream" } }), { __watch: null }) },
     "streams/queue.js": load("streams/queue", {}),
   });
   const source = new EventSource("http://localhost/");

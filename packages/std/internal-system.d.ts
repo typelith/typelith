@@ -52,8 +52,9 @@ declare module "lith:internal:system" {
     status: number;
     headers: ArrayBuffer;
     bytes?: ArrayBuffer;
+    watched: boolean;
   }
-  function __project$HttpResponseHead(v0: number, v1: ArrayBuffer, v2: ArrayBuffer | undefined): HttpResponseHead;
+  function __project$HttpResponseHead(v0: number, v1: ArrayBuffer, v2: ArrayBuffer | undefined, v3: boolean): HttpResponseHead;
   import type { StatFs } from "lith:fs";
   function __project$StatFs(v0: number, v1: number, v2: number, v3: number, v4: number, v5: number, v6: number): StatFs;
   import type { Stats } from "lith:fs";
@@ -289,6 +290,7 @@ declare module "lith:internal:system" {
     static fetch(method: string, url: string, block: (ArrayBuffer | Uint8Array), body: ((ArrayBuffer | Uint8Array) | undefined)): HttpTransfer;
     static fetchFile(method: string, url: string, block: (ArrayBuffer | Uint8Array), path: string, offset: number, length: number): HttpTransfer;
     static fetchStream(method: string, url: string, block: (ArrayBuffer | Uint8Array)): HttpTransfer;
+    static inspectRedirect(next: HttpTransfer, previous: HttpTransfer): void;
     static listen(host: string, port: number, connections: number, body: number, cert: (string | undefined), key: (string | undefined)): HttpListener;
   }
   export class HttpExchange {
@@ -316,7 +318,9 @@ declare module "lith:internal:system" {
     private constructor();
     body(): (ReadableStream<Uint8Array> | undefined);
     cancel(): void;
-    head(): Promise<HttpResponseHead>;
+    head(redirect: number): Promise<HttpResponseHead>;
+    inspectEvent(name: string, event_id: string, data: string): void;
+    inspectReject(): void;
     upload(): (WritableStream<Uint8Array> | undefined);
   }
   export class Intl {

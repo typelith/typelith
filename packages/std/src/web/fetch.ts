@@ -1,3 +1,4 @@
+import type { HttpTransfer } from "lith:internal:system";
 import { str, internalFields } from "lith:internal:core";
 import { __PlatformObject } from "../values/platform.js";
 import { Http, type HttpExchange, type HttpListener } from "lith:internal:system";
@@ -297,6 +298,8 @@ export class Response extends __Body {
   __type: string = "default";
   __url: string = "";
   __redirected: boolean = false;
+  // Its transfer, while a client of the inspector watches it.
+  __watch: HttpTransfer | null = null;
 
   constructor(body?: unknown, init?: unknown) {
     super();

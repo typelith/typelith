@@ -24,7 +24,7 @@ const TRIPLE = rustTriple(process.platform, process.arch);
 const FORM = 1;
 // Not the runtime: its stamps, which name sources; its form in one file, which is put together from the shards; and
 // std for inspected programs, a copy of packages/std
-const APART = /(?:\.src-sha256|\.stamp\.json)$|^liblith\.a$|^inspect-std\//;
+const APART = /(?:\.src-sha256|\.stamp\.json)$|^liblith\.a$/;
 
 /** The name under which the list of a runtime is kept: what it is made of, for which machine, and in which way. ImageOS: the runner of GitHub. */
 export function listName(runtime) {

@@ -81,6 +81,8 @@ export class __Fetch {
   __file: __FileRange | null = null;
   __redirects: number = 0;
   __transfer: HttpTransfer | null = null;
+  // The redirect that the inspector watches, until it is followed or rejected.
+  __held: HttpTransfer | null = null;
   __upload: ReadableStream<unknown> | null = null;
   __oneShot: boolean = false;
   // Cloning replaces the response's stream with a branch. Abort still owns the tee's source.
@@ -153,7 +155,12 @@ export class __Fetch {
         : file !== null ? Http.fetchFile(this.__method, url, block, file.path, file.offset, file.length)
         : Http.fetch(this.__method, url, block, b === null ? undefined : b);
       this.__transfer = transfer;
-      const pending = transfer.head();
+      if (this.__held !== null) {
+        Http.inspectRedirect(transfer, this.__held);
+        this.__held = null;
+      }
+      const redirect = this.__request.__redirect;
+      const pending = transfer.head(redirect === "follow" ? 1 : redirect === "error" ? 2 : 0);
       __sUpon(pending as Promise<unknown>, (head: unknown): unknown => {
         if (this.__settled || transfer !== this.__transfer) { transfer.cancel(); return undefined; }
         try { this.__head(head as HttpResponseHead, transfer); }
@@ -185,6 +192,7 @@ export class __Fetch {
   __reject(e: unknown): void {
     if (this.__settled) return;
     this.__settled = true;
+    if (this.__held !== null) this.__held.inspectReject();
     this.__cancel(e);
     this.__finish();
     __sReject(this.__promise, e);
@@ -206,6 +214,10 @@ export class __Fetch {
   __head(native: HttpResponseHead, transfer: HttpTransfer): void {
     const status = native.status;
     const r = new Response();
+    if (native.watched) {
+      r.__watch = transfer;
+      this.__held = transfer;
+    }
     r.__status = status;
     r.__statusText = __reasonPhrase(status);
     r.__type = "basic";

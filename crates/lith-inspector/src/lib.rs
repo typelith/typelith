@@ -289,6 +289,43 @@ mod network_tests {
             2
         );
     }
+
+    #[test]
+    fn a_client_that_comes_during_a_request_sees_nothing_of_it() {
+        let (listener, endpoint) = setup();
+        let task = std::thread::spawn(move || {
+            let mut peer = accept(listener, 45);
+            run(&mut peer);
+            let mut events = Vec::new();
+            loop {
+                let packet = receive(&mut peer);
+                if packet.field("type").as_str() == Some("dev.exit") {
+                    close(&mut peer);
+                    return events;
+                }
+                events.push(packet);
+            }
+        });
+        let connection = rpc::connect(&endpoint, 45, || {}).unwrap();
+        connection.next_command(true).unwrap();
+        let n = &connection.network;
+        let begin = || Capture::begin(None, "GET", "http://localhost/", &[], "follow".into());
+        assert!(begin().is_none(), "nobody listens");
+        n.command("early", "Network.enable", &value!({})).unwrap();
+        let mut request = begin().unwrap();
+        n.command("late", "Network.enable", &value!({})).unwrap();
+        request.head(200, "OK", value!({}));
+        request.data(b"body");
+        let message = request.messages();
+        request.finish();
+        message("message".into(), "1".into(), "of the request".into());
+        drop(connection);
+        let events = task.join().unwrap();
+        assert!(events.len() >= 5);
+        for event in &events {
+            assert_eq!(event.field("owner"), &value!(["early"]), "{:?}", event.field("method"));
+        }
+    }
 }
 
 #[cfg(test)]

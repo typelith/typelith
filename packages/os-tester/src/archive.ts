@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 
@@ -32,33 +32,6 @@ export function ensureOsTesterArtifacts({ lithRoot }: { lithRoot: string }) {
     execFileSync("cargo", ["build", ...args, "-p", "lith-prebuild", "--lib", "--features", "os-tester"],
       { cwd, env: { ...env, CARGO_TARGET_DIR: target }, stdio: "inherit" });
     publishIfNewer(join(target, triple, "lith/liblith_prebuild.a"), archive);
-  }
-  const inspectStdDir = join(dirname(archive), "inspect-std");
-  if (!skipBuild || !existsSync(inspectStdDir)) {
-    const { inspectStd } = createRequire(import.meta.url)(join(cwd, "tools/build/inspect-std.mjs"));
-    const tmp = mkdtempSync(join(dirname(archive), ".inspect-std-"));
-    try {
-      const std = join(tmp, "inspect-std");
-      const source = join(cwd, "packages/std");
-      const skip = new Set(["node_modules", "rt", "test"].map(name => join(source, name)));
-      cpSync(source, std, { recursive: true, filter: p => !skip.has(p) && !p.endsWith(".md") });
-      inspectStd(std);
-      const req = createRequire(import.meta.url);
-      const { archiveManifest } = req(join(cwd, "packages/compiler/src/driver/toolchain/archive.ts")) as {
-        archiveManifest: (buf: Uint8Array, file: string) => { m?: string }[];
-      };
-      const { appDeclarations, appModulesOf } = req(join(cwd, "packages/compiler/src/driver/project/app-modules.ts")) as {
-        appModulesOf: (rows: unknown[]) => unknown[];
-        appDeclarations: (mod: unknown) => string;
-      };
-      const rows = archiveManifest(readFileSync(archive), archive);
-      const [system] = appModulesOf(rows.filter(row => row.m === "lith:internal:system"));
-      if (system) writeFileSync(join(std, "internal-system.d.ts"), appDeclarations(system));
-      rmSync(inspectStdDir, { recursive: true, force: true });
-      renameSync(std, inspectStdDir);
-    } finally {
-      rmSync(tmp, { recursive: true, force: true });
-    }
   }
   if (!skipBuild || !existsSync(helper)) {
     execFileSync("cargo", ["build", "--locked", "-p", "lapis-os-tester", "--release", "--target", triple],

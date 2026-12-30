@@ -58,8 +58,7 @@ export function runtimeOf(prefix, target) {
   const base = "lib/lith/" + target + "/", file = path => ({ path, from: join(prefix, path) });
   const manifest = JSON.parse(readFileSync(join(prefix, base, "manifest.json"), "utf8"));
   if (manifest.target !== target || manifest.schemaVersion !== 1) throw Error("wrong target manifest");
-  const variants = variantKeys(manifest.flavors), [inspected] = manifest.flavors.inspect.add, std = base + "inspect-std";
-  if (inspected && !existsSync(join(prefix, std, "internal-system.d.ts"))) throw Error("release without " + std);
+  const variants = variantKeys(manifest.flavors);
   // The manifest itself is in release.json
   const files = [manifest.abiSummaryFile, "licenses.json", "lithalloc.o", ...NAPI_TABLES.map(name => "exports/" + name)].map(path => file(base + path)), shards = new Map();
   for (const [key, shard] of Object.entries(manifest.shards)) {
@@ -69,8 +68,7 @@ export function runtimeOf(prefix, target) {
     files.push(file(base + shard.symbols));
     // A variant is linked always in its flavor, and only there
     if (shard.always && !variants.has(key)) files.push(archive);
-    // Inspected programs are compiled with a standard library of their own. It comes with a shard that all of them link
-    else shards.set(key, [...key === inspected ? filesOf(join(prefix, std)).map(name => file(std + "/" + name)) : [], archive]);
+    else shards.set(key, [archive]);
   }
   return { manifest, files, shards };
 }

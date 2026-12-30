@@ -36,7 +36,7 @@ import { formatDiag, CompileFailure, type CompilationInput, type WatchCallbackCo
 import { ProjectMacros } from "../project-macros.ts";
 import { tripleOs } from "../../util/target.ts";
 import type { RunningProgram, WatchChange, ProgramEnd, CliHost } from "../cli-host.ts";
-import { failureText, inspectedStd } from "../build.ts";
+import { failureText } from "../build.ts";
 
 /** What the first build of a watch is doing: a line at once, and another for every ten seconds it goes on. */
 function buildProgress(host: CliHost, entry: string): { step(what: string): void; done(): void } {
@@ -523,7 +523,6 @@ async function watchLoop(
         const index = installedIndex(host, overrides, "inspect");
         if (!index) throw Error("Missing inspection catalog");
         await preflight(host, runtimePlan(index, manifestFromRows(index.rows, index.dir), fe, surface), fe);
-        inspectedStd(host, index);
         lease.promote = true;
         request(true);
       };

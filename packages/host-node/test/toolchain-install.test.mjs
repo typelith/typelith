@@ -72,15 +72,15 @@ test("use installs what every program needs, and a build fetches the other shard
   const plain = index("plain");
   await ensureShards(host, plain, selectShards(plain, new Set()));
   assert.deepEqual([read(base + "shards/core.a"), read(base + "shards/vendor.a"), asked], ["core", "vendor", []]);
-  assert.equal(existsSync(join(prefix, base, "inspect-std")), false);
-  // The first inspected build gets its shards, and the library that inspected programs are compiled with
+  assert.equal(existsSync(join(prefix, base, "shards/dev-inspect.a")), false);
+  // The first inspected build gets its shards
   const inspect = index("inspect");
   // Without a network the message has the command
   state.down = true;
   await assert.rejects(ensureShards(host, inspect, selectShards(inspect, new Set())), /LITH-TC-002.*lacks core-inspect.*cannot be fetched: .*403\n.*lith toolchain prepare --all`.*lith toolchain import/);
   state.down = false;
   await ensureShards(host, inspect, selectShards(inspect, new Set()));
-  assert.equal(read(base + "inspect-std/src/lith/fs.ts"), "source");
+  assert.equal(read(base + "shards/core-inspect.a"), "core-inspect");
   assert.match(errors.join(""), /fetching the runtime shard core-inspect for aarch64-unknown-linux-gnu/);
   asked.length = 0;
   await ensureShards(host, inspect, selectShards(inspect, new Set()));
@@ -144,7 +144,7 @@ test("an offline bundle brings all shards", { skip: windows }, async t => {
   const made = await run("toolchain", "import", "offline.tar", "--llvm", "../packages");
   assert.equal(made.status, 0, made.error?.message);
   assert.deepEqual([(await run("toolchain", "list")).result.versions, asked], [["1.2.3"], []]);
-  assert.equal(existsSync(join(prefix, base, "inspect-std/internal-system.d.ts")), true);
+  assert.equal(existsSync(join(prefix, base, "shards/dev-inspect.a")), true);
   // Another blob under the same name
   const manifest = JSON.parse(readFileSync(join(dir, "all/index.json"))).manifests.find(m => m.platform.architecture === "arm64").digest.slice(7);
   const layer = JSON.parse(readFileSync(join(dir, "all/blobs/sha256", manifest))).layers[0].digest.slice(7);
