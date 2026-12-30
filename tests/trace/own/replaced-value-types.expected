@@ -1,0 +1,23 @@
+check of a number true
+check of a string true
+inlined identity true
+inlined result true
+inlined argument true
+object field true
+object field, joined true
+object field, primitive true
+object field, printable true
+instance field true
+instance method true
+capture true
+captured variable true
+loop true
+frame slot true
+exhausted, returned true
+exhausted, passed true
+exhausted, assigned true
+suspended true
+suspended, narrowed true
+suspended, field true
+suspended, number true
+generated true

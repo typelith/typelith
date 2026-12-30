@@ -327,6 +327,13 @@ function fold(body: MirBody, view: Pick<ProgramView, "types" | "subtypeCtx">, nu
       // The static type of a parameter, a field or an element only says that the value passed once; its elements may have been written
       // since, out of sight. Only a check in this body vouches for them. The argument of an inlined call is asked no more than the call would.
       if ((body.flags(i) & F_ENTRY_CHECK) === 0 && guardReadsElements(types, want) && !(body.valueKind(x) === VK_INST && body.op(body.valueDef(x)) === OP_CONVERT_CHECK && unwrittenSince(body, x, i, preds()))) return false;
+      // The uses were written for the target type, and a boxed one makes them check: only the test goes, not the conversion.
+      if (have !== want && repOfType(types, have) !== repOfType(types, want)) {
+        body.setOp(i, OP_CONVERT_WIDEN, 0);
+        body.setFlags(i, 0);
+        body.setA(i, x);
+        return true;
+      }
       body.makeAlias(r, x);
       body.removeInst(i);
       return true;

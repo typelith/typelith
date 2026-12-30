@@ -907,6 +907,7 @@ own/regexp-string
 own/relational-isless-matrix
 own/relational-number-bigint-union
 own/relational-primitive-union
+own/replaced-value-types
 own/request-body-moves
 own/ret-nan-sentinel
 own/rust-abi-values
