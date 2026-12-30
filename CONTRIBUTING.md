@@ -45,6 +45,8 @@ The example in the readme of a package is what npm shows, and `node tools/ci/npm
 
 [AGENTS.md](AGENTS.md) holds the engineering rules: the red lines, the design rules, the checks and the generators of
 generated files. They apply to people too. A bug fix comes with a test that fails without it.
+Whoever changes `crates/lith-checker/host/src` runs `node tools/build/checker-archive.mjs` and `node tools/gen.mjs --only checker-module`, and
+commits what that writes: the checks without a build cannot see that it is missing.
 
 The [code of conduct](CODE_OF_CONDUCT.md) applies everywhere in the project.
 
