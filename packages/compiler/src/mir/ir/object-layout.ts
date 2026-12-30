@@ -1,4 +1,5 @@
 import { OBJECT_FIRST_FIELD } from "../../emit/ir/m5-abi.gen.ts";
+import { isInternalKey } from "../../hir/ids.ts";
 import { REP_BOOL, REP_F64, REP_I32, REP_I64, REP_U32, REP_VALUE } from "./ops.ts";
 import type { ClassView, ProgramView } from "./program-view.ts";
 import { allowsUndefined } from "../../fe/structure.ts";
@@ -33,6 +34,12 @@ export function classSlotReps(view: ProgramView, cls: ClassView): number[] {
 }
 
 /**
+ * No key of a program finds the field: a `#x`, a capture of a literal class or an internal member of the library. Compiled code reaches it by
+ * its slot, `delete` cannot take it away and Object.freeze leaves it writable.
+ */
+export const isUnreachableByName = (field: { readonly name: string; readonly hidden: boolean }): boolean => field.hidden || isInternalKey(field.name);
+
+/**
  * Whether `delete` may remove the field, so that its slot may hold VAL_HOLE (absent). A visible Value-storage
  * field with a built-in Error default (absent from construction), whose type admits undefined (TS deletes
  * only optional / undefined-admitting properties; after a delete the property reads undefined) or whose slot is shared by
@@ -42,17 +49,17 @@ export function classSlotReps(view: ProgramView, cls: ClassView): number[] {
  * MEMBER_NON_CONFIGURABLE in TypeInfo.members: the runtime never deletes it (`delete` throws TypeError, as strict mode does
  * for a non-configurable property; Reflect.deleteProperty returns false).
  */
-export function fieldDeletable(view: ProgramView, field: Parameters<typeof fieldStorageRep>[1] & { readonly hidden: boolean }): boolean {
-  if (field.hidden || fieldStorageRep(view, field) !== REP_VALUE) return false;
+export function fieldDeletable(view: ProgramView, field: Parameters<typeof fieldStorageRep>[1] & { readonly name: string; readonly hidden: boolean }): boolean {
+  if (isUnreachableByName(field) || fieldStorageRep(view, field) !== REP_VALUE) return false;
   return field.mixed || field.inherited !== undefined || allowsUndefined(view.types, field.type, true, id => {
     const atoms = guardAtomsOf(guardCtxOf(view.types), [], id);
     return atoms.errors.length > 0 || atoms.flags.includes("undef") || atoms.flags.includes("any");
   });
 }
 
-/** Field `name` of class `cls` is a #private one, which Object.freeze leaves writable. */
+/** Field `name` of class `cls` is a #private or an internal one, which Object.freeze leaves writable. */
 export function hiddenField(view: ProgramView, cls: string, name: string): boolean {
-  return view.classInfo(cls)?.fields.some((x) => x.name === name && x.hidden) === true;
+  return view.classInfo(cls)?.fields.some((x) => x.name === name && isUnreachableByName(x)) === true;
 }
 
 /** The deletable field `name` of class `cls` (fieldDeletable), undefined when it is not one. */

@@ -77,14 +77,14 @@ function scan(raw: Uint8Array, key: string | null, names: string[], values: stri
 @internal
 export class Headers extends __PlatformObject {
   #rawBlock: Uint8Array | null = null;
-  __receive(block: Uint8Array): void { this.#sorted.length = 0; this.#rawBlock = block; }
-  __materialize(): void {
+  @internal __receive(block: Uint8Array): void { this.#sorted.length = 0; this.#rawBlock = block; }
+  @internal __materialize(): void {
     const raw = this.#rawBlock;
     if (raw === null) return;
     scan(raw, null, this.__names, this.__values, false);
     this.#rawBlock = null;
   }
-  __block(): Uint8Array {
+  @internal __block(): Uint8Array {
     if (this.#rawBlock !== null) return this.#rawBlock;
     const count = this.__names.length;
     let size = 2 + count * 6;
@@ -137,13 +137,13 @@ export class Headers extends __PlatformObject {
     const keys = __objKeys(init);
     for (let i = 0; i < keys.length; i++) this.__add(keys[i]!, __rt_toString(__objValue(init, keys, i)));
   }
-  __add(name: string, value: string): void {
+  @internal __add(name: string, value: string): void {
     const v = __headerValue(value);
     this.__names.push(__headerName(name));
     this.__values.push(v);
     this.#sorted.length = 0;
   }
-  __checkMutable(): void {
+  @internal __checkMutable(): void {
     if (this.__immutable) throw new TypeError("immutable");
     this.__materialize();
     this.#sorted.length = 0;
@@ -169,7 +169,7 @@ export class Headers extends __PlatformObject {
     const lower = __headerName(__rt_toString(name));
     return this.__lookup(lower);
   }
-  __lookup(lower: string): string | null {
+  @internal __lookup(lower: string): string | null {
     if (this.#rawBlock !== null) {
       const values: string[] = [];
       return scan(this.#rawBlock, lower, [], values, false) ? values.join(", ") : null;
@@ -209,7 +209,7 @@ export class Headers extends __PlatformObject {
     this.__values = values;
   }
   // "sort and combine": sorted lower-case names, set-cookie values stay separate
-  __sorted(): string[][] {
+  @internal __sorted(): string[][] {
     this.__materialize();
     const out = this.#sorted;
     if (out.length !== 0 || this.__names.length === 0) return out;

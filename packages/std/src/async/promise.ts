@@ -19,6 +19,7 @@ import { objectGetOwn } from "lith:internal:runtime";
 import { reflect } from "lith:reflect";
 import { Error, TypeError, type ErrorOptions } from "../values/errors.js";
 import { __isPrimitive } from "../values/core.js";
+import { __Settleable } from "../values/platform.js";
 import { __errorMessage } from "../values/core.js";
 import { __iterate } from "../collections/collections.js";
 import { __Iter, __rt_iterOpen, __iterStep } from "../collections/iter.js";
@@ -108,7 +109,7 @@ export function __isPromise(x: unknown): x is Promise<unknown> {
 }
 
 @internal
-export class Promise<T> {
+export class Promise<T> extends __Settleable {
   __state: number;
   __value: unknown;
   // the reactions of a pending promise, in order
@@ -117,6 +118,7 @@ export class Promise<T> {
   __handled: boolean;
 
   constructor(executor?: (resolve: (value: unknown) => void, reject: (reason: unknown) => void) => void) {
+    super();
     this.__state = P_PENDING;
     this.__value = undefined;
     this.__first = null;
@@ -144,8 +146,7 @@ export class Promise<T> {
     return cap;
   }
 
-  /** What the promise was settled with, for console.log; null while it is pending. */
-  __settled(): { rejected: boolean; value: unknown } | null {
+  @internal override __settled(): { rejected: boolean; value: unknown } | null {
     return this.__state === P_PENDING ? null : { rejected: this.__state === P_REJECTED, value: this.__value };
   }
 

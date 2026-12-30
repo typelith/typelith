@@ -1,5 +1,5 @@
 import { reflect } from "lith:reflect";
-import { is, str } from "lith:internal:core";
+import { internal, is, str } from "lith:internal:core";
 // EventTarget / Event / CustomEvent (DOM §2): the target-only part (no tree, so no capturing / bubbling path:
 // dispatch runs the listeners of the target itself, eventPhase AT_TARGET). User classes may extend all three.
 //
@@ -149,20 +149,20 @@ export class Event extends __PlatformObject {
   }
 
   // ---- dispatch (EventTarget.dispatchEvent) ----
-  static __begin(e: Event, target: EventTarget): void {
+  @internal static __begin(e: Event, target: EventTarget): void {
     if (e.#dispatching) throw new DOMException("The event is already being dispatched.", "InvalidStateError");
     e.#dispatching = true;
     e.#target = target;
     e.#current = target;
     e.#phase = AT_TARGET;
   }
-  static __stopped(e: Event): boolean {
+  @internal static __stopped(e: Event): boolean {
     return e.#stopImmediate;
   }
-  static __passive(e: Event, on: boolean): void {
+  @internal static __passive(e: Event, on: boolean): void {
     e.#inPassive = on;
   }
-  static __end(e: Event): boolean {
+  @internal static __end(e: Event): boolean {
     e.#dispatching = false;
     e.#current = null;
     e.#phase = NONE;
@@ -197,13 +197,13 @@ function captureOf(options: unknown): boolean {
 export class EventTarget extends __PlatformObject {
   #listeners: __Listener[] = [];
 
-  __hasAbortListener(): boolean {
+  @internal __hasAbortListener(): boolean {
     for (const listener of this.#listeners) if (listener.type === "abort") return true;
     return false;
   }
 
   /** A listener is gone (AbortSignal: it may be let go of). */
-  __retain(): void {}
+  @internal __retain(): void {}
 
   constructor() { super(); }
 

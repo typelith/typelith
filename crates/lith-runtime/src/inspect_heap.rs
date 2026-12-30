@@ -326,8 +326,7 @@ pub(crate) unsafe fn properties(
     } else if let Some(ty) = metadata(heap, p) {
         let table = collection(heap, Value(p as u64));
         for m in ext::rows(ty) {
-            // A Map or Set lists its entries below, not the table that holds them.
-            if m.name.0.is_null() || !ext::own(m) || table.is_some() && ext::is_text(m.name, b"table") {
+            if m.name.0.is_null() || !ext::own(m) {
                 continue;
             }
             let value = if ext::is_slot(ty, m) {
@@ -677,6 +676,9 @@ pub(crate) unsafe fn graph(heap: &Heap) -> Snapshot {
 }
 
 /// Only compiler-branded collection wrappers may expose their backing tables.
+/// The key of the internal field `table` of a Map or Set of std (INTERNAL_KEY_PREFIX of the compiler's hir/ids.ts).
+const COLLECTION_TABLE: &[u8] = b"@\x02table";
+
 /// Re-check the actual table header since a property value need not be a table.
 pub(crate) unsafe fn collection(heap: &Heap, v: Value) -> Option<Value> {
     let p = v.0 as *mut ObjectHeader;
@@ -691,7 +693,7 @@ pub(crate) unsafe fn collection(heap: &Heap, v: Value) -> Option<Value> {
     };
     let member = ext::rows(ty)
         .iter()
-        .find(|m| !m.name.0.is_null() && ext::is_slot(ty, m) && ext::is_text(m.name, b"table"))?;
+        .find(|m| !m.name.0.is_null() && ext::is_slot(ty, m) && ext::is_text(m.name, COLLECTION_TABLE))?;
     let table = ext::read(ty, p, member.slot);
     (owned(heap, table) && (*(table.0 as *const ObjectHeader)).type_id() == expected).then_some(table)
 }

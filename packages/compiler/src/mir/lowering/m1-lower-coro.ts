@@ -7,7 +7,7 @@
 // The frame (the environment of the step closure, all SlotKind::Value): [captures 0..nc), self (methods), parameters…, locals of parameter
 // initializers…, state, local slots…, values live across a suspension…]. Captures come first, so the slots of HK_CAPTURE_GET stay valid.
 
-import { asBindingId, asNodeId, makeDefKey, type NodeId } from "../../hir/ids.ts";
+import { INTERNAL_KEY_PREFIX, asBindingId, asNodeId, makeDefKey, type NodeId } from "../../hir/ids.ts";
 import { forEachChild, splitF64 } from "../../hir/tree/ops.ts";
 import { FLAG_YIELD_DELEGATE, HK_CAPTURE_GET, HK_LET } from "../../hir/schema.ts";
 import { FK_INIT, FK_NORMAL, type FuncKind, type MirFunc } from "../ir/body.ts";
@@ -289,7 +289,7 @@ function yieldStar(fl: FuncLowerer, c: CoroCtx, operand: NodeId): number {
   const [r, m] = emitSuspendSplit(fl);
   fl.b.jump(head, [m, r]);
   fl.b.sealBlock(head);
-  const value = fl.mod.internString("value");
+  const value = fl.mod.internString(INTERNAL_KEY_PREFIX + "value");
   fl.b.sealBlock(rb);
   fl.b.cur = rb;
   lowerReturn(fl, fl.emit(OP_PROP_GET, MTY_UNKNOWN, it, value));
@@ -312,7 +312,7 @@ function yieldStar(fl: FuncLowerer, c: CoroCtx, operand: NodeId): number {
  */
 function asyncYieldStar(fl: FuncLowerer, operand: NodeId): number {
   const it = fl.emit(OP_INTRINSIC, MTY_UNKNOWN, IN_CORO_ASYNC_ITER_OPEN, fl.list([fl.expr(operand)]));
-  const value = fl.mod.internString("value");
+  const value = fl.mod.internString(INTERNAL_KEY_PREFIX + "value");
   const head = fl.newBlock();
   const pm = fl.b.addExplicitParam(head, MTY_NUMBER);
   const pv = fl.b.addExplicitParam(head, MTY_UNKNOWN);
@@ -328,7 +328,7 @@ function asyncYieldStar(fl: FuncLowerer, operand: NodeId): number {
   lowerReturn(fl, awaitValue(fl, pv));
   fl.b.sealBlock(call);
   fl.b.cur = call;
-  const r = awaitValue(fl, fl.emit(OP_PROP_GET, MTY_UNKNOWN, it, fl.mod.internString("result")));
+  const r = awaitValue(fl, fl.emit(OP_PROP_GET, MTY_UNKNOWN, it, fl.mod.internString(INTERNAL_KEY_PREFIX + "result")));
   const step = fl.newBlock();
   const noThrow = fl.newBlock();
   fl.b.switchTo(k, step, [{ value: 3, target: noThrow }]);

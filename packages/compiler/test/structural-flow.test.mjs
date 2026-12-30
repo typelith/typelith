@@ -7,6 +7,7 @@ import { programViewOf } from "../src/mir/ir/program-view.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compileSource } from "./support/front-end.mjs";
+import { INTERNAL_KEY_PREFIX } from "../src/hir/ids.ts";
 import { TypeTable } from "../src/hir/types/types.ts";
 import { fieldDeletable } from "../src/mir/ir/object-layout.ts";
 
@@ -63,10 +64,11 @@ test("an explicit assertion is the escape for its own conversion, not for a late
 test("a field admits deletion only if every intersection member admits undefined", () => {
   const types = new TypeTable();
   const u = types.internUndefined(), n = types.internNumber(), s = types.internString();
-  const canDelete = (a, b) => fieldDeletable({ types }, { type: types.internIntersection([a, b]),
+  const canDelete = (a, b, name = "field") => fieldDeletable({ types }, { name, type: types.internIntersection([a, b]),
     hidden: false, mixed: false, mayBeUninitialized: true });
   assert.equal(canDelete(types.internUnion([n,u]), types.internUnion([s,u])), true);
   assert.equal(canDelete(types.internUnion([n,u]), types.internUnion([s,types.internNull()])), false);
+  assert.equal(canDelete(types.internUnion([n,u]), types.internUnion([s,u]), INTERNAL_KEY_PREFIX + "field"), false, "no key of a program names it");
 });
 
 test("mixed constraints and throwing operands lower through the real dev pipeline", async () => {

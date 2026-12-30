@@ -1,5 +1,5 @@
 import { objectValueSlot } from "./m5-object-slot.ts";
-import { WELLKNOWN_KEY_PREFIX } from "../../hir/ids.ts";
+import { isInternalKey, WELLKNOWN_KEY_PREFIX } from "../../hir/ids.ts";
 // @typelith/compiler/emit: the single source of truth for runtime object members. All tables in the program root dispatched by ObjectHeader.type_id (property read / write / in
 // (`@lith_pg/ps/ph`, m5-tables.ts), selector dispatch (`@lith_ds`)) and the `.rodata` TypeInfo.members (typeMembers: the runtime's own keys, own reads, descriptors and
 // ToPrimitive probes) ask only here which members a type row shows and how to read each.
@@ -10,13 +10,13 @@ import { WELLKNOWN_KEY_PREFIX } from "../../hir/ids.ts";
 // Convention of the emitted read code: `%iso`, `%self` (the object Value) and `%p` (the object pointer) are in scope; the result is an i64 Value, VAL_EXCEPTION when a getter throws
 // (checked by the caller).
 
-import { fieldDeletable, fieldStorageRep } from "../../mir/ir/object-layout.ts";
+import { isUnreachableByName, fieldDeletable, fieldStorageRep } from "../../mir/ir/object-layout.ts";
 import { calleeSig } from "../../mir/legalization/m4-legalize-rep.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
 import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
 import { classDefOf } from "../../mir/ir/type-class.ts";
 import { findAccessor, type AccessorView, type ClassView, type FieldDefault, type FieldView, type MethodView, type ProgramView, type StaticMemberView } from "../../mir/ir/program-view.ts";
-import { DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_FIELD, DECL_FLAG_HASH_PRIVATE, DECL_FLAG_INTERNAL_FIELDS, DECL_FLAG_READONLY } from "../../hir/tree/segment.ts";
+import { DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_FIELD, DECL_FLAG_HASH_PRIVATE, DECL_FLAG_READONLY } from "../../hir/tree/segment.ts";
 import { MEMBER_GETTER, MEMBER_GLOBAL, MEMBER_HIDDEN, MEMBER_INHERITED, MEMBER_METHOD, MEMBER_NON_CONFIGURABLE, MEMBER_NON_ENUMERABLE, MEMBER_READONLY, MEMBER_SETTER, TYPE_ASCII_STRING, TYPE_BIGINT, TYPE_BOXED_I32, TYPE_BOXED_I64, TYPE_ID_MASK, TYPE_NATIVE_FUNCTION, TYPE_NUMBER_ARRAY, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
 import { loadNativeField, nativeFieldReadable, type NativeClasses, type NativeField } from "../runtime/m5-native-app.ts";
 import { METHOD_OWNERS, type MethodOwner } from "../../hir/shared/method-owners.ts";
@@ -154,7 +154,7 @@ export function visibleField(cls: ClassView, name: string): FieldView | undefine
  * plain classes the non-hidden fields (slot order, the creation order at construction). lith has no prototype chain, so methods and accessors of plain classes are not own properties.
  */
 export function ownKeys(input: Pick<TableInput, "view" | "nativeClasses">, cls: ClassView): readonly string[] {
-  const keys = cls.literalKeys ?? cls.fields.filter((f) => !f.hidden).map((f) => f.name);
+  const keys = cls.literalKeys ?? cls.fields.filter((f) => !isUnreachableByName(f)).map((f) => f.name);
   // Native classes: only the fields the manifest can read are visible own keys (an opaque handle has none)
   const native = input.nativeClasses.get(input.view.canonical(cls.defKey));
   if (native === undefined) return keys;
@@ -216,6 +216,7 @@ export const TO_PRIMITIVE_METHODS: readonly string[] = [`${WELLKNOWN_KEY_PREFIX}
 /**
  * Type row members of a class instance (TypeInfo.members): object literal classes list fields, methods and accessors by literalKeys (JS own key order); plain classes the visible fields
  * (slot order, the creation order at construction), then accessors and method values (MEMBER_HIDDEN); native classes the manifest-readable fields (in ownKeys order) and method values.
+ * Internal members of the library have no row: whoever reads the rows looks for the names of a program.
  */
 export function typeMembers(input: Pick<TableInput, "view" | "nativeClasses">, cls: ClassView, hot = false): TypeMember[] {
   const { view } = input;
@@ -225,8 +226,7 @@ export function typeMembers(input: Pick<TableInput, "view" | "nativeClasses">, c
     // built-in Error: VAL_HOLE in the slot means it is absent and reading it gives the default (MemberInfo.value); own message / cause are not enumerable
     // Dynamic data writes consult this row even without a reflection trampoline.
     flags: flags | (f.fieldDefKey && ((view.decl(f.fieldDefKey)?.flags ?? 0) & DECL_FLAG_READONLY) ? MEMBER_READONLY : 0)
-      | (fieldDeletable(view, f) ? 0 : MEMBER_NON_CONFIGURABLE) | (f.inherited === undefined ? 0 : MEMBER_INHERITED | (f.inherited.enumerable ? 0 : MEMBER_NON_ENUMERABLE))
-      | ((view.decl(f.ownerDef)?.flags ?? 0) & DECL_FLAG_INTERNAL_FIELDS ? MEMBER_NON_ENUMERABLE : 0),
+      | (fieldDeletable(view, f) ? 0 : MEMBER_NON_CONFIGURABLE) | (f.inherited === undefined ? 0 : MEMBER_INHERITED | (f.inherited.enumerable ? 0 : MEMBER_NON_ENUMERABLE)),
     inherited: f.inherited?.value,
   });
   const accessor = (name: string, flags: number): TypeMember | undefined => {
@@ -253,12 +253,12 @@ export function typeMembers(input: Pick<TableInput, "view" | "nativeClasses">, c
     }
     return out;
   } else {
-    for (const f of cls.fields) if (!f.hidden) out.push(data(f, 0));
+    for (const f of cls.fields) if (!isUnreachableByName(f)) out.push(data(f, 0));
     // As in V8, the accessor of the built-in Error (`stack`) is an own property of every error.
     const own = new Set(cls.accessors.filter((a) => { const owner = view.decl(a.defKey)?.ownerDef, o = owner === undefined ? undefined : view.classInfo(owner); return o?.error === true && o.superDef === undefined; }).map((a) => a.name));
-    for (const name of new Set(cls.accessors.map((a) => a.name))) out.push(accessor(name, own.has(name) ? MEMBER_NON_ENUMERABLE : MEMBER_HIDDEN)!);
+    for (const name of new Set(cls.accessors.map((a) => a.name))) if (!isInternalKey(name)) out.push(accessor(name, own.has(name) ? MEMBER_NON_ENUMERABLE : MEMBER_HIDDEN)!);
   }
-  for (const m of cls.methods) if (methodValue(cls, m.name) === m) out.push({ kind: "method", name: m.name, method: m, flags: MEMBER_METHOD | MEMBER_HIDDEN });
+  for (const m of cls.methods) if (!isInternalKey(m.name) && methodValue(cls, m.name) === m) out.push({ kind: "method", name: m.name, method: m, flags: MEMBER_METHOD | MEMBER_HIDDEN });
   return out;
 }
 
@@ -279,6 +279,7 @@ export function staticTypeMembers(view: ProgramView, cls: string): StaticTypeMem
     const accessors = new Map<string, { getter: string | undefined; setter: string | undefined }>();
     const own: StaticTypeMember[] = [];
     for (const m of propertyStatics(view, c)) {
+      if (isInternalKey(m.name)) continue;
       const defKey = view.canonical(m.decl.defKey);
       if (m.decl.kind === DECL_GETTER || m.decl.kind === DECL_SETTER) {
         const kind = m.decl.kind === DECL_GETTER ? "getter" : "setter";
@@ -324,12 +325,12 @@ export interface ReflectMember {
  */
 export function reflectMembers(view: ProgramView, cls: ClassView): ReflectMember[] {
   // Fields whose compiled reads do not check VAL_HOLE cannot be deleted (MEMBER_NON_CONFIGURABLE, object-layout.ts fieldDeletable)
-  const out: ReflectMember[] = [...cls.fields].filter((f) => !f.hidden)
+  const out: ReflectMember[] = [...cls.fields].filter((f) => !isUnreachableByName(f))
     .map((f) => ({ name: f.name, slot: f.slot, valueType: fieldStorageRep(view, f) === REP_VALUE ? f.type : undefined, flags: fieldDeletable(view, f) ? 0 : MEMBER_NON_CONFIGURABLE, defKey: f.fieldDefKey }));
-  for (const a of cls.accessors) {
+  for (const a of cls.accessors) if (!isInternalKey(a.name)) {
     out.push({ name: a.name, slot: 0, flags: a.kind === "getter" ? MEMBER_GETTER : MEMBER_SETTER, defKey: view.canonical(a.defKey) });
   }
-  for (const m of cls.methods) if (methodValue(cls, m.name) === m) out.push({ name: m.name, slot: 0, flags: MEMBER_METHOD, defKey: view.canonical(m.defKey) });
+  for (const m of cls.methods) if (!isInternalKey(m.name) && methodValue(cls, m.name) === m) out.push({ name: m.name, slot: 0, flags: MEMBER_METHOD, defKey: view.canonical(m.defKey) });
   return out;
 }
 

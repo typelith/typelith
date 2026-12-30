@@ -34,8 +34,8 @@ function exportedNames(path, moduleName) {
     }
   };
   for (const s of mod.body.statements) {
-    // A class decorator is a mark for the front end, not an operation.
-    if (ts.isFunctionDeclaration(s) && s.parameters.at(-1)?.type?.getText(file) === "ClassDecoratorContext") continue;
+    // A decorator is a mark for the front end, not an operation.
+    if (ts.isFunctionDeclaration(s) && s.parameters.at(-1)?.type?.getText(file) === "DecoratorContext") continue;
     if (ts.isFunctionDeclaration(s)) names.push(s.name.text);
     else if (ts.isVariableStatement(s)) for (const d of s.declarationList.declarations) members(d.name.text, d.type);
   }

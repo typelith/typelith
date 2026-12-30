@@ -2,7 +2,7 @@ import { substitute } from "../values/substitute.js";
 import { __PlatformObject } from "../values/platform.js";
 import type { Opaque } from "lith:internal:system";
 import { regexCreate, regexBits, regexSource, regexFlags, regexExec, regexFind, objectExtGet } from "lith:internal:runtime";
-import { arr, is, f64, str } from "lith:internal:core";
+import { internal, arr, is, f64, str } from "lith:internal:core";
 import { __IteratorBase, type __IterResult } from "../collections/iter.js";
 import { SyntaxError, TypeError } from "../values/errors.js";
 import { __rt_toString } from "../values/core.js";
@@ -42,10 +42,10 @@ export class RegExp extends __PlatformObject {
   get unicodeSets(): boolean { return (regexBits(this.#handle) & 64) !== 0; }
   get sticky(): boolean { return (regexBits(this.#handle) & 128) !== 0; }
 
-  static execAt(re: RegExp, s: string, from: number): Match | null {
+  @internal static execAt(re: RegExp, s: string, from: number): Match | null {
     return from > str.len(s) ? null : regexExec(re.#handle, s, from) as Match | null;
   }
-  static search(re: RegExp, s: string): number { return regexFind(re.#handle, s, 0, false); }
+  @internal static search(re: RegExp, s: string): number { return regexFind(re.#handle, s, 0, false); }
 
   exec(s: string): Match | null {
     const stateful = this.global || this.sticky;
@@ -62,7 +62,7 @@ export class RegExp extends __PlatformObject {
     return end >= 0;
   }
 
-  override __clone(): RegExp { return new RegExp(this); }
+  @internal override __clone(): RegExp { return new RegExp(this); }
 
   toString(): string { return "/" + this.source + "/" + this.flags; }
   static escape(s: string): string { return escapeString(s); }

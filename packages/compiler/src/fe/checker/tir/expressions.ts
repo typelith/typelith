@@ -157,6 +157,7 @@ function write(w: Writer, n: Node): number {
 
 function assertion(w: Writer, n: Node, as: number): number {
   const operand = expr(w, expression(n));
+  if (as === ASSERT_AS || as === ASSERT_ANGLE) w.names.checkAssertion(typeAt(w.u.c, expression(n)), typeAt(w.u.c, n), n);
   return w.u.seg.node(TK_TYPE_ASSERT, 0, w.typeAt(n), operand, as, w.u.pos(n));
 }
 function update(w: Writer, n: Node, operand: Node, op: number, flags: number): number {
@@ -208,7 +209,7 @@ function access(w: Writer, n: Node): number {
   if (named) {
     const name = nodeName(n);
     if (kind(name) === K_PrivateIdentifier) return seg.node(TK_PRIVATE_NAME, 0, w.memberValue(n), object, w.str(w.names.memberName(name)!), p);
-    return member(w, n, object, text(name), false);
+    return member(w, n, object, w.names.keyOf(symbolAt(c, name), text(name), n), false);
   }
   const key = argumentExpression(n);
   if (isStringLiteral(key)) return member(w, n, object, text(key), false);
@@ -229,7 +230,7 @@ function dataWrite(w: Writer, n: Node, key: string): number {
 /** `super.x`, `super[k]`: the receiver is the `this` of the class around */
 function superAccess(w: Writer, n: Node): number {
   const { u } = w, { c, seg } = u, p = u.pos(n), named = kind(n) === K_PropertyAccessExpression, writes = isWriteTarget(n);
-  const arg = named ? 0 as Node : argumentExpression(n), key = named ? text(nodeName(n)) : writes ? literalKey(typeAt(c, arg)) : w.names.elementKey(arg);
+  const arg = named ? 0 as Node : argumentExpression(n), key = named ? w.names.keyOf(symbolAt(c, nodeName(n)), text(nodeName(n)), n) : writes ? literalKey(typeAt(c, arg)) : w.names.elementKey(arg);
   if (key === undefined && !writes) return w.unsupported(n, "`super[k]` with a non-constant key");
   const cls = containingClass(n), sym = cls ? u.symbolOf(cls) : 0 as Sym, type = sym ? w.declaredType(sym) : 0;
   if (!cls) u.unsupported(n, "`super.x` outside a class");
@@ -460,7 +461,7 @@ function chain(w: Writer, n: Node): number {
     case K_NonNullExpression: link = expr(w, expression(n)); break;
     case K_PropertyAccessExpression:
       if (kind(nodeName(n)) === K_PrivateIdentifier) return w.unsupported(n, "a private name in an optional chain");
-      link = member(w, n, expr(w, expression(n)), text(nodeName(n)), optional);
+      link = member(w, n, expr(w, expression(n)), w.names.keyOf(symbolAt(u.c, nodeName(n)), text(nodeName(n)), n), optional);
       break;
     case K_ElementAccessExpression: {
       const object = expr(w, expression(n)), key = argumentExpression(n);

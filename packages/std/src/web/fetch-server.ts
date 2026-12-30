@@ -35,7 +35,7 @@ class __Exchange {
     this.__method = method;
     this.__signal = new AbortController();
   }
-  __watch(): void {
+  @internal __watch(): void {
     __sUpon(this.__native.closed() as Promise<unknown>, (): unknown => {
       this.__done();
       return undefined;
@@ -45,7 +45,7 @@ class __Exchange {
     });
   }
   // The response is complete (or abandoned): the exchange no longer counts for the server's finished.
-  __done(): void {
+  @internal __done(): void {
     if (this.__final) return;
     this.__final = true;
     this.__server.__exchangeDone(this);
@@ -53,7 +53,7 @@ class __Exchange {
   // The exchange failed (the client went away, the server stopped): the request's signal aborts with `e`, a request body
   // still being read fails with it (unless that body's own failure is reporting it: `bodyFailing`), the response body is
   // cancelled with it and its writer aborted (the host aborts the connection and drops the body).
-  __failed(e: unknown, bodyFailing: boolean): void {
+  @internal __failed(e: unknown, bodyFailing: boolean): void {
     if (this.__final) return;
     // final first: a response body cancelled below is not a complete response
     this.__final = true;
@@ -73,16 +73,16 @@ class __Exchange {
   }
   // The request body failed with `e` (the native stream's error, mapped to what the reader sees): when the connection
   // failed, so does the exchange, with the same value; once the exchange has failed the body fails with its reason.
-  __bodyError(e: unknown): unknown {
+  @internal __bodyError(e: unknown): unknown {
     if (!this.__final && this.__native.failed()) this.__failed(e, true);
     const signal = this.__signal.signal;
     return signal.aborted ? signal.reason : e;
   }
-  __internalError(e: unknown): void {
+  @internal __internalError(e: unknown): void {
     Console$error(str.concat("serve: the handler failed: ", __rt_toString(e)));
     this.__respond(new Response("Internal Server Error", { status: 500 }));
   }
-  __respond(result: unknown): void {
+  @internal __respond(result: unknown): void {
     if (this.__final || this.__responded) return;
     if (!(result instanceof Response) || result.__type === "error") {
       this.__internalError(new TypeError("The handler must return a Response"));
@@ -236,7 +236,7 @@ export class Server extends __ServerState {
     }
     return this.__finished;
   }
-  __end(e: unknown): void {
+  @internal __end(e: unknown): void {
     if (this.__final) return;
     this.__final = true;
     this.__listener = null;
@@ -245,18 +245,18 @@ export class Server extends __ServerState {
     else if (!this.__closing) this.__error = new Error("The server was aborted");
     this.__settle();
   }
-  __exchangeDone(exchange: __Exchange): void {
+  @internal __exchangeDone(exchange: __Exchange): void {
     const live = this.__live;
     const i = live.indexOf(exchange);
     if (i >= 0) live.splice(i, 1);
     this.__settle();
   }
-  __settle(): void {
+  @internal __settle(): void {
     if (!this.__final || this.__live.length !== 0) return;
     if (this.__error !== undefined) __sReject(this.__finished, this.__error);
     else __sResolve(this.__finished, undefined);
   }
-  __dispatch(native: HttpExchange): void {
+  @internal __dispatch(native: HttpExchange): void {
     const method = native.method();
     const exchange = new __Exchange(this, native, method);
     this.__live.push(exchange);

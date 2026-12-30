@@ -13,7 +13,7 @@ import { BIND_CATCH, BIND_TEMP } from "../../../hir/tree/segment.ts";
 import { AOP_ASSIGN, FLAG_CALL_THIS, UOP_NOT, VAR_CONST, VAR_LET } from "../../../hir/schema.ts";
 import { emitNullishTest, emitTempIdent, type SynthBindInfo, type SynthTempCounter } from "./t4-ops-chain.ts";
 import type { T4HelperEmitCtx } from "./t4-patterns.ts";
-import { NO_NODE, NO_TYPE, type ExprId, type LocalTypeId, type StmtId } from "../../../hir/ids.ts";
+import { INTERNAL_KEY_PREFIX, NO_NODE, NO_TYPE, type ExprId, type LocalTypeId, type StmtId } from "../../../hir/ids.ts";
 import type { HirEditor } from "../../../hir/tree/ops.ts";
 import type { WorkSeg } from "../../../hir/tree/segment.ts";
 import { LIT_STRING, TY_FUNC, TY_LIT, TY_STRING, TY_TEMPLATE, TypeTable } from "../../../hir/types/types.ts";
@@ -90,9 +90,9 @@ export class IterProtocol {
     return this.ed.callDirect(this.table.internBoolean(), this.stepFn.item.ref, args);
   }
 
-  /** The value of the last successful step (read as `type`, unknown by default; the method protocol reads `step.value` the same way). */
+  /** The value of the last successful step (an internal field of the record, read as `type`, unknown by default). */
   value(it: ExprId, type?: LocalTypeId): ExprId {
-    return this.ed.prop(type ?? this.table.internUnknown(), it, this.work.internStr("value"));
+    return this.ed.prop(type ?? this.table.internUnknown(), it, this.work.internStr(INTERNAL_KEY_PREFIX + "value"));
   }
 
   /** IteratorClose on an early exit by break / return / continue to an outer label: an error from return() propagates. */

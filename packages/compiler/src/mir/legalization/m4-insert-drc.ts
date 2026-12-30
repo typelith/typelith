@@ -4,7 +4,7 @@ import { FK_CTOR, type MirFunc, type MirModule } from "../ir/body.ts";
 import { BORROW, type EscapeSummary } from "../facts/m2-escape.ts";
 import { MirIce } from "../verification/ice.ts";
 import { fieldWriteTier } from "./drc-plan.gen.ts";
-import { fieldDeletable, objectFieldSlot } from "../ir/object-layout.ts";
+import { isUnreachableByName, fieldDeletable, objectFieldSlot } from "../ir/object-layout.ts";
 import { fieldNamed, type ProgramView } from "../ir/program-view.ts";
 import type { MirInstance } from "../optimization/m3-instantiate.ts";
 import { arrayStorage } from "./m4-legalize-rep.ts";
@@ -42,9 +42,9 @@ export function fieldTier(view: ProgramView | undefined, mod: MirModule, fn: Mir
     const cls = view.classInfo(view.canonical(mod.def(body.fixOperand(i, 0))));
     const f = cls === undefined ? undefined : fieldNamed(cls, mod.string(body.fixOperand(i, 1)));
     fixed = f !== undefined && !fieldDeletable(view, f);
-    // Object.freeze does not reach #private fields, and nothing else makes an instance read-only: only strings, bigints and
+    // Object.freeze does not reach #private and internal fields, and nothing else makes an instance read-only: only strings, bigints and
     // closures are emitted into constant storage (emit-members.test.mjs).
-    hidden = f?.hidden === true;
+    hidden = f !== undefined && isUnreachableByName(f);
   }
   return fieldWriteTier(stack, fixed, fixed && (hidden || writable(fn, i, obj)));
 }

@@ -2,7 +2,7 @@
 //   TK_PAT_OBJECT [TK_PAT_PROP(key, [target, default, computed key])]   TK_PAT_ARRAY [TK_PAT_ELEM(target, default)], a hole is (0, 0)
 // with FLAG_PAT_REST for `...rest`. The type is that of the value taken apart, 0 when it is not known. A target is another pattern, the
 // identifier of a new binding, or in an assignment any place.
-import { bindingKey, bindingRest, elements, expression, forInitializer, forOfElementType, initializer, kind, left, nodeName, operator, properties, right, shorthandDefault, shorthandValue, text, typeFlags, type Node } from "../checker.gen.ts";
+import { bindingKey, bindingRest, elements, expression, forInitializer, forOfElementType, initializer, kind, left, nodeName, operator, properties, propertyOf, right, shorthandDefault, shorthandValue, text, typeAt, typeFlags, type Node } from "../checker.gen.ts";
 import {
   K_ArrayLiteralExpression, K_BinaryExpression, K_ComputedPropertyName, K_EqualsToken, K_Identifier, K_ObjectBindingPattern, K_ObjectLiteralExpression, K_OmittedExpression, K_PrivateIdentifier, K_PropertyAssignment,
   K_ShorthandPropertyAssignment, K_SpreadAssignment, K_SpreadElement, TF_Any,
@@ -44,7 +44,7 @@ function boundTarget(w: Writer, e: Node, as: number): number {
 interface PatternKey { readonly name: number; readonly computed: number }
 const NO_KEY: PatternKey = { name: 0, computed: 0 };
 function patternKey(w: Writer, pattern: Node, key: Node): PatternKey | undefined {
-  const name = w.names.memberName(key);
+  const plain = w.names.memberName(key), name = kind(key) === K_Identifier ? w.names.keyOf(propertyOf(w.u.c, typeAt(w.u.c, pattern), text(key)), text(key), key) : plain;
   if (kind(key) === K_ComputedPropertyName && (name === undefined || !w.names.isPlainKey(key)) && isStringDictKey(w.u.c, pattern, key)) return { name: 0, computed: expr(w, expression(key)) };
   if (name !== undefined && kind(key) !== K_PrivateIdentifier) return { name: w.str(name), computed: 0 };
   w.u.unsupported(key, "a non-constant computed key in a destructuring pattern");
@@ -88,7 +88,7 @@ export function assignPattern(w: Writer, n: Node, type: number): number {
       }
       case K_ShorthandPropertyAssignment: {
         const to = reference(w, nodeName(m), shorthandValue(u.c, m)), init = shorthandDefault(m) ? expr(w, shorthandDefault(m)) : 0;
-        items.push(seg.struct(TK_PAT_PROP, 0, 0, w.str(text(nodeName(m))), [to, init, 0], at));
+        items.push(seg.struct(TK_PAT_PROP, 0, 0, patternKey(w, n, nodeName(m))!.name, [to, init, 0], at));
         break;
       }
       case K_SpreadAssignment: items.push(seg.struct(TK_PAT_PROP, FLAG_PAT_REST, 0, 0, [assignedTarget(w, expression(m)), 0, 0], at)); break;

@@ -1,6 +1,6 @@
 import { Utf8Sequence, resetSequence, utf8Step, INVALID, PENDING, RECONSUME } from "./utf8-sequence.js";
 import { __PlatformObject } from "../values/platform.js";
-import { bytes as storageBytes, is, str } from "lith:internal:core";
+import { internal, bytes as storageBytes, is, str } from "lith:internal:core";
 import { TypeError, RangeError } from "../values/errors.js";
 import { Uint8Array, ViewState, __utf8Encode, __utf8Into, __utf8DefaultString, __validateDecodeSource, __decodeView, __byteAt, __decodeString, __decodeUnits } from "../binary/buffer.js";
 import { StringCtor$fromCodePoint } from "./string.js";
@@ -60,7 +60,7 @@ function utf8Label(label: string): boolean {
 export class TextDecoder extends __PlatformObject {
   // hidden (#): the decoder's options and pending sequence; no own properties
   #state: DecoderState;
-  static __stateOf(value: unknown): DecoderState | null {
+  @internal static __stateOf(value: unknown): DecoderState | null {
     return value instanceof TextDecoder ? value.#state : null;
   }
   constructor(label?: unknown, options?: unknown) {

@@ -47,7 +47,7 @@ describe("registry intrinsics (dev)", () => {
       const source = readFileSync(new URL("../../std/" + path, import.meta.url), "utf8");
       const file = ts.parse(path, source);
       function visit(node) {
-        if (ts.isFunctionDeclaration(node) && node.parameters.at(-1)?.type?.getText(file) !== "ClassDecoratorContext") declarations.set(node.name.text, source.slice(node.name.end, node.end).trim().replace(/;$/, ""));
+        if (ts.isFunctionDeclaration(node) && node.parameters.at(-1)?.type?.getText(file) !== "DecoratorContext") declarations.set(node.name.text, source.slice(node.name.end, node.end).trim().replace(/;$/, ""));
         if (ts.isVariableDeclaration(node)) members(node.name.text, node.type, file);
         node.forEachChild(visit);
       }

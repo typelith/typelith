@@ -10,6 +10,7 @@ import { __arrayJoin, __className, __weakBrand, __dateString, __regexpInspect, _
 import { __StrBuf, __strOfCode } from "../values/util.js";
 import { __numberToString, parseFloat, parseInt } from "../numbers/numconv.js";
 import { Math$round } from "../numbers/math.js";
+import { __Settleable } from "../values/platform.js";
 import { __cellWidth } from "./cell-width.js";
 import { String$padEnd, String$padStart } from "./string.js";
 import { Error, ReferenceError, TypeError, __errorToString } from "../values/errors.js";
@@ -400,8 +401,7 @@ function formatObject(ctx: InspectCtx, v: unknown, recurseTimes: number, classTe
   const output = arr.alloc(0) as string[];
   if (promise) {
     ctx.indentationLvl += 2;
-    // By the name of the method and not by an import: a program without promises does not link their module.
-    const result = (v as { __settled: (this: unknown) => { rejected: boolean; value: unknown } | null }).__settled.call(v);
+    const result = (v as __Settleable).__settled();
     pushStr(output, result === null ? "<pending>"
       : cat(result.rejected ? "<rejected> " : "", formatValue(ctx, result.value, recurseTimes)));
     ctx.indentationLvl -= 2;

@@ -8,6 +8,10 @@ import json
 import struct
 
 
+# The key of the internal field of a Map or Set of std, as `string` prints it (inspect_heap::COLLECTION_TABLE).
+COLLECTION_TABLE = json.dumps("@\x02table")
+
+
 class Preview:
     def __init__(self, read, symbol):
         self.read = read
@@ -86,19 +90,23 @@ class Preview:
         fields = []
         for i in range(min(count, 32)):
             member = members + 56 * i
-            slot = self.uint(member + 8)
-            if not 0 < slot < slots or self.uint(member + 12) & 0x10e:
-                continue  # hidden, method or accessor
+            slot, flags = self.uint(member + 8), self.uint(member + 12)
+            if not 0 < slot < slots or flags & 0xe:
+                continue  # method or accessor
             name = self.heap(self.word(member), depth + 1)
+            if flags & 0x100 and name != COLLECTION_TABLE:
+                continue  # hidden
             rep = self.uint(kinds + slot, 1)
             address = p + 8 + slot * 8
             if rep == 0:
                 bits = self.word(address)
                 # Match the std Map/Set wrapper only when its backing table
                 # agrees with the runtime brand (inspect_heap::collection).
-                if brand in (9, 10) and name == '"table"' and 4096 <= bits < 1 << 49:
+                if brand in (9, 10) and name == COLLECTION_TABLE and 4096 <= bits < 1 << 49:
                     if self.uint(bits + 4) & 0xffffff == brand + 8:
                         return self.heap(bits, depth)
+                if flags & 0x100:
+                    continue
                 val = self.value(bits, depth + 1)
             elif rep == 1:
                 val = self.number(self.word(address))

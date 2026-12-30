@@ -317,6 +317,6 @@ declare module "lith:internal:core" {
     callPointer(signature: string, pointer: unknown, args: readonly unknown[]): unknown;
   };
 
-  // A std class so marked keeps every field it declares out of Object.keys, JSON and spread, as a Web class does.
-  export function internal(value: unknown, context: ClassDecoratorContext): void;
+  // On a std class: the fields it declares are internal. On a member of one: that member is. No program finds an internal member by its name.
+  export function internal(value: unknown, context: DecoratorContext): void;
 }

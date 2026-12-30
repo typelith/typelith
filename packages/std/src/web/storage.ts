@@ -81,7 +81,7 @@ export class Storage {
     this.__local = local;
   }
 
-  __data(): StorageData {
+  @internal __data(): StorageData {
     let d = this.__d;
     if (d === null) {
       d = new StorageData();

@@ -1,8 +1,9 @@
+import { isUnreachableByName } from "../../mir/ir/object-layout.ts";
 import { classLayout } from "../objects/m5-slot-layout.ts";
 import { splitF64 } from "../../hir/tree/ops.ts";
 import { layoutEntry } from "./m5-hot-entries.ts";
 import { missingFieldSeed } from "../../mir/pipeline/hot-layout.gen.ts";
-import { fieldNamed, type FieldView, type ProgramView } from "../../mir/ir/program-view.ts";
+import { fieldNamed, jsName, type FieldView, type ProgramView } from "../../mir/ir/program-view.ts";
 import { REP_F64, REP_VALUE } from "../../mir/ir/ops.ts";
 import { HF_READ_ONLY, OFF_TYPE_AND_FLAGS, VAL_NULL } from "../ir/m5-abi.gen.ts";
 import type { CodeGen } from "../functions/m5-codegen.ts";
@@ -99,12 +100,12 @@ export function fieldGuard(cg: CodeGen, stack: boolean, view: ProgramView, cls: 
   };
   const raw = cg.tmp(), ok = cg.tmp();
   const value = store ? store() : seed();
-  cg.line(`${raw} = call ${cg.codec.word} ${layoutEntry(cg.unit, "lith_hot_field")}(ptr ${cg.heap()}, ptr ${obj}, i32 ${expected}, ptr ${cg.unit.strConst(name)}, i32 ${f.hidden ? f.slot : 0}, i32 ${store ? 1 : 0}, ${cg.codec.word} ${value})`);
+  cg.line(`${raw} = call ${cg.codec.word} ${layoutEntry(cg.unit, "lith_hot_field")}(ptr ${cg.heap()}, ptr ${obj}, i32 ${expected}, ptr ${cg.unit.strConst(name)}, i32 ${isUnreachableByName(f) ? f.slot : 0}, i32 ${store ? 1 : 0}, ${cg.codec.word} ${value})`);
   cg.line(`${ok} = icmp ne ${cg.codec.word} ${raw}, ${cg.codec.exception}`);
   const pass = cg.newLabel("compatible"), fail = cg.newLabel("stale");
   cg.line(`br i1 ${ok}, label %${pass}, label %${fail}`);
   cg.startLabel(fail);
-  cg.line(`call void ${cg.unit.useExternFn(LAYOUT_ERROR, "void", ["ptr", "ptr", "ptr"])}(ptr %iso, ptr ${cg.unit.errorText(`incompatible field ${name}`)}, ptr ${store ? obj : "null"})`);
+  cg.line(`call void ${cg.unit.useExternFn(LAYOUT_ERROR, "void", ["ptr", "ptr", "ptr"])}(ptr %iso, ptr ${cg.unit.errorText(`incompatible field ${jsName(name, 0)}`)}, ptr ${store ? obj : "null"})`);
   cg.gotoExc();
   cg.startLabel(pass);
   const converted = store ? "" : unboxTo(cg, raw, REP_VALUE, raw, rep);

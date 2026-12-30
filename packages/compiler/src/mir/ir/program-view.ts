@@ -5,7 +5,7 @@ import type { TargetFacts } from "../../util/target.ts";
 
 import { mayShadowUnder } from "../../fe/assemble/shadow-writes.ts";
 import { CertScratch } from "../verification/cert-scratch.ts";
-import { compareLex, WELLKNOWN_KEY_PREFIX, asGlobalDeclId, asLocalTypeId, splitDefKey, type DefKey, type ModuleKey, type ProgramTypeId } from "../../hir/ids.ts";
+import { compareLex, INTERNAL_KEY_PREFIX, isInternalKey, WELLKNOWN_KEY_PREFIX, asGlobalDeclId, asLocalTypeId, splitDefKey, type DefKey, type ModuleKey, type ProgramTypeId } from "../../hir/ids.ts";
 import { HK_LIT_BOOL, HK_LIT_NULL, HK_LIT_NUM, HK_LIT_STR } from "../../hir/schema.ts";
 import { readLitBool, readLitNum, readLitStr } from "../../hir/tree/ops.ts";
 import type { TypeEntry } from "../../hir/types/types.ts";
@@ -158,6 +158,7 @@ export interface ClassView {
  */
 export function jsName(name: string, flags: number): string {
   if ((flags & DECL_FLAG_ANONYMOUS) !== 0) return "";
+  if (isInternalKey(name)) return name.slice(INTERNAL_KEY_PREFIX.length);
   // Members keyed by a well-known symbol (property key encoded as WELLKNOWN_KEY_PREFIX + name): JS names the function `[Symbol.<name>]`
   return name.startsWith(WELLKNOWN_KEY_PREFIX) ? `[Symbol.${name.slice(WELLKNOWN_KEY_PREFIX.length)}]` : name;
 }

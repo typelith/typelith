@@ -246,7 +246,7 @@ export class URLSearchParams extends __PlatformObject {
     for (let i = 0; i < keys.length; i++) this.__list.push([usv(keys[i]!), usv(__objValue(init, keys, i))]);
   }
 
-  __update(): void {
+  @internal __update(): void {
     const u = this.__url;
     if (u !== null) u.__paramsChanged(this.__list.length === 0);
   }

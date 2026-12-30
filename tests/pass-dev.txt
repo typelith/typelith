@@ -445,6 +445,7 @@ own/eval-order-reexport
 own/eval-order-synthetic-import
 own/eval-order-type-call
 own/evaluation
+own/event-constants
 own/event-target
 own/event-target-throw
 own/eventsource
@@ -508,6 +509,7 @@ own/forof-structural-iterable
 own/free-fast-kinds
 own/fresh-site
 own/frozen-object-slots
+own/frozen-std-objects
 own/fs-async-arguments
 own/fs-handle-close-waits
 own/function-members-structural
@@ -854,6 +856,7 @@ own/optional-chain-array-receiver
 own/optional-chain-on-undefined
 own/optional-member-call-parens
 own/optional-method-call-receiver
+own/own-dunder-members
 own/own-entries-contextual-delete
 own/own-entries-getter-delete
 own/param-nonnull
@@ -1020,6 +1023,7 @@ own/staticeval-static-members
 own/std-builtin-names
 own/std-equality-splice
 own/std-hasown-deleteproperty
+own/std-internal-members
 own/std-method-as-value
 own/std-namespace-alias
 own/std-namespace-instanceof
@@ -1085,9 +1089,9 @@ own/structured-clone-brands
 own/structured-clone-class
 own/structured-clone-graph
 own/structured-clone-platform
-own/super-constructor
 own/structured-clone-platform-objects
 own/subtle-jwk-member-order
+own/super-constructor
 own/super-optional-call
 own/super-surface
 own/sweep-array-bounds

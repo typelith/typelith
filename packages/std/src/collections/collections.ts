@@ -1,4 +1,4 @@
-import { const as abi } from "lith:internal:core";
+import { internal, const as abi } from "lith:internal:core";
 import { arr, is, str } from "lith:internal:core";
 import {
   tableNew, tableGet, tableGetOrInsert, tableHas, tableSet, tableDelete, tableClear, tableSize,
@@ -94,7 +94,7 @@ class SetRecord<T> {
 }
 
 export class Map<K, V> {
-  table: Table;
+  @internal table: Table;
 
   get size(): number {
     return tableSize(this.table);
@@ -217,7 +217,7 @@ export function __isSet(x: unknown): x is Set<unknown> {
 }
 
 export class Set<T> {
-  table: Table;
+  @internal table: Table;
 
   get size(): number {
     return tableSize(this.table);
