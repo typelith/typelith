@@ -102,13 +102,18 @@ export function readsCorpus(rel, seen = new Set()) {
   return reads;
 }
 
+/** What tests read beside the sources of packages: their helpers and data, and the examples. The corpus has its own readers. */
+const isSupportPath = p => /^(?:tests\/(?!trace\/)|examples\/|packages\/[^/]+\/test(?:-support)?\/)/.test(p);
+/** A directory of such files, in which an import is followed further. */
+const SUPPORT_DIR = /(?:^|\/)(?:tests?|test-support|examples)\//;
+
 /** Whether a module imports one of `files`, itself or through what it imports from its own tree. */
 function importsOneOf(rel, files, seen = new Set()) {
   seen.add(rel);
   const file = join(REPO_ROOT, rel);
   return existsSync(file) && [...readFileSync(file, "utf8").matchAll(IMPORT_RE)].some(m => {
     const next = relative(REPO_ROOT, resolve(dirname(file), m[1])).split(sep).join("/");
-    return files.has(next) || (/(?:^|\/)test\//.test(next) && !seen.has(next) && importsOneOf(next, files, seen));
+    return files.has(next) || (SUPPORT_DIR.test(next) && !seen.has(next) && importsOneOf(next, files, seen));
   });
 }
 
@@ -120,13 +125,13 @@ function mentions(rel, words, seen = new Set()) {
   const text = readFileSync(file, "utf8");
   return words.some(word => text.includes(word)) || [...text.matchAll(IMPORT_RE)].some(m => {
     const next = relative(REPO_ROOT, resolve(dirname(file), m[1])).split(sep).join("/");
-    return /(?:^|\/)test\//.test(next) && !seen.has(next) && mentions(next, words, seen);
+    return SUPPORT_DIR.test(next) && !seen.has(next) && mentions(next, words, seen);
   });
 }
 
 export function nodeFileInScope(rel, lane, impact) {
   // selected for what it is, imports or reads, whether or not its package is affected
-  const selected = impact !== undefined && (impact.changedTests.has(rel) || (impact.changedTests.size > 0 && importsOneOf(rel, impact.changedTests)) || (impact.corpusChanged && readsCorpus(rel)) ||
+  const selected = impact !== undefined && (impact.changedTests.has(rel) || (impact.changedSupport.size > 0 && importsOneOf(rel, impact.changedSupport)) || (impact.corpusChanged && readsCorpus(rel)) ||
     impact.changedSuites.some(suite => suite.files && new RegExp(suite.files).test(rel)) || mentions(rel, impact.mentioned) ||
     mentions(rel, impact.programs.filter(file => file.split("/")[1] === rel.split("/")[1]).map(file => basename(file))));
   if (rel.startsWith("packages/")) {
@@ -636,9 +641,10 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined, b
     docsOnly,
     toolsChanged: fullFallback || toolsChanged,
     changedTests: new Set(changed.filter(isTestFile)),
+    changedSupport: new Set(changed.filter(isSupportPath)),
     corpusChanged: proved.corpus || changed.some(isCorpusPath),
-    // a test that reads a file of a crate names it
-    mentioned: [...proved.mentioned, ...reached, ...cargoBuilt, ...changed.filter(p => p.startsWith("crates/") && !isDocsPath(p)).map(p => basename(p))],
+    // a test that reads a file of a crate, of tests/ or of the examples names it, whatever package it is in
+    mentioned: [...proved.mentioned, ...reached, ...cargoBuilt, ...changed.filter(p => /^(?:crates|tests|examples)\//.test(p) && !isCorpusPath(p) && !isDocsPath(p)).map(p => basename(p))],
     programs,
     changedSuites: read.suites,
     affectedPackages,
