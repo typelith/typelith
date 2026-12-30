@@ -203,6 +203,7 @@ pub const ROWS: &[(&str, u32, u32)] = &[
     ("NF_BlockScoped", NodeFlags::BlockScoped.bits(), 7),
     ("NF_Const", NodeFlags::Const.bits(), 2),
     ("NF_Constant", NodeFlags::Constant.bits(), 6),
+    ("NF_JsonFile", NodeFlags::JsonFile.bits(), 33554432),
     ("NF_Let", NodeFlags::Let.bits(), 1),
     ("NF_Using", NodeFlags::Using.bits(), 4),
     ("OF_Anonymous", ObjectFlags::Anonymous.bits(), 16),

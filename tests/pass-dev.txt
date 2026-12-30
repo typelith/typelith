@@ -380,6 +380,7 @@ own/dictionary-calls
 own/dictionary-destructure-check
 own/dictionary-destructure-defaults
 own/dictionary-destructure-string
+own/dictionary-proto-key
 own/dictionary-sinks
 own/direct-call-optional-undefined
 own/dispatch-cha-closed
@@ -866,6 +867,7 @@ own/promise-try-argv
 own/promise-try-throwing
 own/promise-unhandled
 own/promise-unhandled-late
+own/proto-key-accepted
 own/pure-cross-write
 own/pure-let-chain
 own/pure-reexport-order

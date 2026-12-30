@@ -93,3 +93,15 @@ own/web-crypto-random/float32 TSS1024 approved
 
 ## The message about a parameter behind the last element of a rest tuple, where the checker failed
 own/rest-tuple-parameter-name TS2345 pending
+
+## `__proto__: v` in an object literal
+own/proto-key-literal TSS1091 pending
+
+## A write to a function of the standard library
+own/library-function-write TSS1092 pending
+
+## An import of a JSON file
+own/json-import TSS1093 pending
+
+## A numeric enum member that is no safe integer
+own/enum-fraction-member TSS8001 pending

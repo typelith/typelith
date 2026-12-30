@@ -43,9 +43,9 @@ Programs: `tests/trace/own/dev-array-method-value-receiver.ts`.
 
 ### #18 Dictionaries have no prototype
 
-A `Record<string, T>` or an object with an index signature has no `toString` or other member of `Object.prototype`. A value that is read from a dictionary of unknown origin is checked against `T`.
+A `Record<string, T>` or an object with an index signature has no `toString` or other member of `Object.prototype`. A value that is read from a dictionary of unknown origin is checked against `T`. `__proto__` is a key like any other: `d["__proto__"] = v` adds an entry, where JavaScript changes the prototype or does nothing. An object literal with `__proto__: v` is refused (diagnostic TSS1091).
 
-Programs: `tests/trace/own/dev-record-dictionary.ts`.
+Programs: `tests/trace/own/dev-record-dictionary.ts`, `tests/trace/own/dictionary-proto-key.ts`.
 
 ### #22 The polymorphic `this` type is checked
 

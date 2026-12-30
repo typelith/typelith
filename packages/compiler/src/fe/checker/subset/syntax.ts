@@ -2,20 +2,20 @@
 import * as q from "lith:native:checker";
 import {
   argumentExpression, argumentsOf, assignmentTarget, awaitModifier, bigintType, bindingKey, bindingRest, body, booleanType, caseBlock, clauses, baseConstraint, combinedNodeFlags, contextualType, declarationList,
-  declarations, elements, end, exportClause, exportLocalTarget, exportModule, exportSpecifierTypeOnly, exportTypeOnly, exportsOf, expression, fileOf, hasModifier, hasStaticModifier, heritageToken, initializer, isAssignable,
-  isDeclarationFile, isPartOfTypeNode, isTypeOnlyImport, kind, left, nodeFlags, nodeName, numberType, operator, operatorToken, parent, pos, prefixOperand, prefixOperator, properties, right, statements, stringType,
+  declarations, elements, end, exportClause, exportLocalTarget, exportModule, exportSpecifierTypeOnly, exportTypeOnly, exportsOf, expression, fileOf, hasModifier, hasStaticModifier, heritageToken, importClause, initializer, isAssignable,
+  isDeclarationFile, isPartOfTypeNode, isTypeOnlyImport, kind, left, nodeFlags, nodeName, nonNullable, numberType, operator, operatorToken, parent, pos, prefixOperand, prefixOperator, properties, propertyOf, right, statements, stringType,
   symbolAt, symbolFlags, symbolName, templateSpans, text, typeAt, typeFlags, typeMembers, typeNode, valueDeclaration, whenFalse, whenTrue, type Node, type Sym, type Type,
 } from "../checker.gen.ts";
 import {
   K_AmpersandAmpersandToken, K_AnyKeyword, K_ArrayLiteralExpression, K_ArrowFunction, K_AsExpression, K_AwaitExpression, K_BarBarToken, K_BinaryExpression, K_BindingElement, K_CallExpression, K_ClassDeclaration,
   K_ClassExpression, K_CommaToken, K_ComputedPropertyName, K_ConditionalExpression, K_Constructor, K_Decorator, K_DoStatement, K_ElementAccessExpression, K_EnumDeclaration, K_EnumMember, K_EqualsEqualsToken, K_EqualsToken,
   K_ExclamationEqualsToken, K_ExportDeclaration, K_ExportSpecifier, K_ExpressionStatement, K_ExpressionWithTypeArguments, K_ExtendsKeyword, K_ForInStatement, K_ForOfStatement, K_ForStatement, K_FunctionDeclaration,
-  K_FunctionExpression, K_GetAccessor, K_HeritageClause, K_Identifier, K_IfStatement, K_ImportClause, K_ImportEqualsDeclaration, K_ImportKeyword, K_ImportSpecifier, K_InterfaceDeclaration, K_LabeledStatement, K_MetaProperty,
+  K_FunctionExpression, K_GetAccessor, K_HeritageClause, K_Identifier, K_IfStatement, K_ImportClause, K_ImportDeclaration, K_ImportEqualsDeclaration, K_ImportKeyword, K_ImportSpecifier, K_InterfaceDeclaration, K_LabeledStatement, K_MetaProperty,
   K_MethodDeclaration, K_MethodSignature, K_MinusToken, K_ModuleBlock, K_ModuleDeclaration, K_NamespaceExport, K_NamespaceImport, K_NewExpression, K_NoSubstitutionTemplateLiteral, K_NullKeyword, K_NumericLiteral,
   K_ObjectBindingPattern, K_ObjectLiteralExpression, K_OmittedExpression, K_Parameter, K_ParenthesizedType, K_PlusToken, K_PrefixUnaryExpression, K_PrivateIdentifier, K_PropertyAccessExpression, K_PropertyAssignment,
   K_PropertyDeclaration, K_PropertySignature, K_QualifiedName, K_QuestionQuestionToken, K_RegularExpressionLiteral, K_SatisfiesExpression, K_SetAccessor, K_ShorthandPropertyAssignment, K_SourceFile, K_SpreadAssignment,
   K_StringLiteral, K_SuperKeyword, K_SwitchStatement, K_TemplateExpression, K_ThisType, K_TypeAliasDeclaration, K_TypeParameter, K_UnionType, K_VariableDeclaration, K_VariableDeclarationList, K_VariableStatement,
-  K_WhileStatement, K_WithStatement, MF_Ambient, MF_Export, NF_Ambient, NF_AwaitUsing, NF_BlockScoped, NF_Constant, NF_Let, NF_Using, SF_Class, SF_EnumMember, SF_Function, SF_Variable, TF_Any, TF_BigInt, TF_Boolean,
+  K_WhileStatement, K_WithStatement, MF_Ambient, MF_Export, NF_Ambient, NF_AwaitUsing, NF_BlockScoped, NF_Constant, NF_JsonFile, NF_Let, NF_Using, SF_Class, SF_EnumMember, SF_Function, SF_Variable, TF_Any, TF_BigInt, TF_Boolean,
   TF_Intersection, TF_Never, TF_NonPrimitive, TF_Number, TF_NumberLiteral, TF_Object, TF_String, TF_StringLiteral, TF_TypeParameter, TF_UniqueESSymbol, TF_Union, TF_Unknown,
 } from "../flags.gen.ts";
 import { brandPrimitive, primitiveAdmissions, primitiveMember } from "../brand.ts";
@@ -23,8 +23,9 @@ import { decoratorTargets, isInternalFields } from "../decorators.ts";
 import {
   WELL_KNOWN_SYMBOLS, aliasedClass, isAmbientModule, isClassLike, isComputedDataKey, isForInOrOf, isLocalTo, isStdKey, isStringDictKey, isStringLiteral, isWorkerClass, literalKey, skipParens, someNode, unalias, unionMembers, workerUrl,
 } from "../nodes.ts";
+import { isStaticSide } from "../this.ts";
 import { ffiEscape, isStatic } from "./calls.ts";
-import { extendsExpression, functionScope, isAssignmentPattern, outermost, stripTypeOnly, type Subset } from "./context.ts";
+import { extendsExpression, functionScope, isAssignmentPattern, isMethod, isWriteTarget, outermost, stripTypeOnly, type Subset } from "./context.ts";
 
 const LITERAL = TF_StringLiteral | TF_NumberLiteral;
 
@@ -96,16 +97,22 @@ export function syntaxRules(s: Subset, n: Node): void {
       }
       return regExpConstruction(s, n);
     case K_MetaProperty: return importMeta(s, n);
+    case K_StringLiteral: return jsonImport(s, n);
     case K_PropertyAccessExpression:
+      libraryWrite(s, n, text(nodeName(n)));
       staticMember(s, n);
       return brandRead(s, n, typeAt(c, expression(n)), nodeName(n), true);
     case K_ElementAccessExpression:
+      if (isStringLiteral(argumentExpression(n))) libraryWrite(s, n, text(argumentExpression(n)));
       staticMember(s, n);
       return brandRead(s, n, typeAt(c, expression(n)), argumentExpression(n), false);
     case K_BindingElement:
       if (kind(parent(n)) === K_ObjectBindingPattern && !bindingRest(n)) brandPattern(s, n, typeAt(c, parent(n)), bindingKey(n) || nodeName(n));
       return;
-    case K_PropertyAssignment: case K_ShorthandPropertyAssignment: return brandPattern(s, n, s.patternSource(parent(n)), nodeName(n));
+    case K_PropertyAssignment:
+      if (propertyName(n) === "__proto__" && !isAssignmentPattern(parent(n))) s.report(nodeName(n), "protoKey");
+      return brandPattern(s, n, s.patternSource(parent(n)), nodeName(n));
+    case K_ShorthandPropertyAssignment: return brandPattern(s, n, s.patternSource(parent(n)), nodeName(n));
     case K_InterfaceDeclaration: case K_EnumDeclaration: return merging(s, n);
     case K_FunctionDeclaration:
       switch (kind(parent(n))) {
@@ -138,6 +145,27 @@ export function syntaxRules(s: Subset, n: Node): void {
       return;
     case K_Constructor: return usingBeforeSuper(s, n);
   }
+}
+
+/** An assignment to `Date.now`, `Math["max"]`, … An object of the program that has the type of an interface of the library is its own. */
+function libraryWrite(s: Subset, n: Node, key: string): void {
+  if (s.inRuntime || !isWriteTarget(n)) return;
+  let of = skipParens(expression(n));
+  for (let i = 0; i < 8 && kind(of) === K_Identifier; i++) { // `const M = Math`
+    const init = constInitializer(unalias(s.c, s.sym(of)));
+    if (!init) break;
+    of = skipParens(init);
+  }
+  if (!isStaticSide(s.c, of, true, (sym) => s.isLibSymbol(sym))) return;
+  const sym = propertyOf(s.c, nonNullable(s.c, typeAt(s.c, expression(n))), key);
+  if (isMethod(sym) && s.isLibSymbol(sym)) s.report(n, "libraryWrite");
+}
+/** The specifier of an import or export that loads a JSON file; one of types only loads nothing. */
+function jsonImport(s: Subset, n: Node): void {
+  const p = parent(n), k = kind(p);
+  if (k === K_ImportDeclaration ? importClause(p) !== 0 && isTypeOnlyImport(importClause(p)) : k === K_ExportDeclaration ? exportTypeOnly(p) : k !== K_CallExpression || kind(expression(p)) !== K_ImportKeyword) return;
+  const sym = symbolAt(s.c, n), file = sym ? valueDeclaration(sym) : 0 as Node;
+  if (file && kind(file) === K_SourceFile && nodeFlags(file) & NF_JsonFile) s.report(n, "jsonImport");
 }
 
 function awaits(s: Subset, n: Node): void {
@@ -284,7 +312,7 @@ function namesClass(s: Subset, e: Node): boolean {
   return false;
 }
 function constInitializer(sym: Sym): Node {
-  const d = valueDeclaration(sym);
+  const d = sym ? valueDeclaration(sym) : 0 as Node;
   return d && kind(d) === K_VariableDeclaration && kind(parent(d)) === K_VariableDeclarationList && nodeFlags(parent(d)) & NF_Constant ? initializer(d) : 0 as Node;
 }
 
