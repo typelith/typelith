@@ -186,3 +186,8 @@ test("two lists of the same runtime are compared in all their parts", () => {
   assert.deepEqual(differences(list, structuredClone(list)), []);
   assert.deepEqual(differences(list, { ...list, files: { a: "1", b: "3", c: "4" }, licenses: { s: "m" } }), ["b", "c", "licenses"]);
 });
+
+test("a suite that runs programs with lith waits for the build", () => {
+  const { jobs } = matrixOf([step(["lean/proofs"]), step(["lean/types"]), step(["lean/admission"])]);
+  assert.deepEqual(jobs.map(job => [job.name, job.ids, job.built]), [["lean", "lean/proofs", false], ["lean built", "lean/types lean/admission", true]]);
+});

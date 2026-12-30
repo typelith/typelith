@@ -228,19 +228,23 @@ it("a crate that is a member only because a member names it by path is in the cr
   assert.ok(analyzeImpact(["crates/lith-http23/base/src/exchange.rs"]).affectedCrates.has("lith-http23-base"));
 });
 
-it("formal covers generated consumers and ABI literal checks", () => {
-  for (const file of ["packages/compiler/src/mir/verification/verify.ts", "packages/compiler/src/emit/functions/m5-codegen.ts",
-    "packages/compiler/src/driver/watch/watch.ts", "packages/compiler/src/fe/passes/t2/serde/json-union.ts",
-    "crates/lith-runtime/src/gc/graph.rs", "crates/lith-runtime/src/isolate/units.rs",
-    "crates/lith-runtime/src/detached/tests.rs", "crates/lith-abi/src/types.rs", "tools/corpus/fe-worker.mjs"]) {
-    assert.equal(scopeDecision("formal", [file]).run, true, file);
-  }
+it("Lean runs for what it reads, also when everything else runs", () => {
+  const runs = (...changed) => { const { domains, fullFallback } = analyzeImpact(changed); return [domains.formal.run, domains.types.run, fullFallback]; };
+  const src = "packages/compiler/src/";
+  for (const file of ["formal/LithFormal/AbiSpec.lean", ".github/workflows/pr.yml", ".github/actions/lean/action.yml"]) assert.deepEqual(runs(file).slice(0, 2), [true, true], file);
+  // the certificates and the canaries run these
+  for (const file of [src + "mir/verification/verify.ts", src + "emit/functions/m5-type-check.ts", src + "driver/hot-reload/hot-admit.gen.ts", "crates/lith-abi/src/types.rs", "crates/lith-runtime/src/gc/solver.rs", "tools/gates/lex-strip.mjs"]) assert.equal(runs(file)[0], true, file);
+  for (const file of [src + "fe/checker/emit.ts", "crates/lith-checker/src/lib.rs", "tools/corpus/fe-worker.mjs", src + "hir/types/types.ts"]) assert.equal(runs(file)[1], true, file);
+  for (const file of [src + "driver/packaging/licenses.ts", src + "driver/commands/project.ts", "crates/lith-io/src/lib.rs"]) assert.deepEqual(runs(file).slice(0, 2), [false, false], file);
+  // everything else runs for these
+  for (const file of [".github/actions/runtime-list/action.yml", "Cargo.toml", "crates/inspect-cfg.rs", "tools/gates/scope.mjs", "nobody-knows-this"]) assert.deepEqual(runs(file), [false, false, true], file);
+  assert.deepEqual(runs(), [true, true, true]);
 });
 
-it("unrecognized paths: every gate kind runs; changing the script of a step runs that step", () => {
+it("unrecognized paths: every gate kind runs but Lean; changing the script of a step runs that step", () => {
   for (const path of ["mise.toml", "share/x", ".gitignore"]) {
     const { domains } = analyzeImpact([path]);
-    for (const [kind, d] of Object.entries(domains)) assert.equal(d.run, true, `${path} ${kind}`);
+    for (const [kind, d] of Object.entries(domains)) assert.equal(d.run, !["formal", "types"].includes(kind), `${path} ${kind}`);
     assert.match(domains.compiler.why, /run all/);
   }
   // A path that no longer exists would let its check be skipped, so each has to be in the tree.
