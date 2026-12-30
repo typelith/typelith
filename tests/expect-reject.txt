@@ -90,3 +90,6 @@ soundness/x25b_function_type_num TSS1001 approved
 
 # getRandomValues accepts integer views only at the typed call site.
 own/web-crypto-random/float32 TSS1024 approved
+
+## The message about a parameter behind the last element of a rest tuple, where the checker failed
+own/rest-tuple-parameter-name TS2345 pending
