@@ -51,6 +51,13 @@ function processes(mark) {
   return rows;
 }
 
+// Who they are, for the message: names without arguments or environment, which can hold secrets.
+function named(pids) {
+  const ps = spawnSync('ps', ['-o', 'pid=,ppid=,stat=,comm=', '-p', pids.join()], { encoding: 'utf8', timeout: 5000, killSignal: 'SIGKILL' });
+  const lines = (ps.stdout ?? '').split('\n').map(line => line.trim()).filter(Boolean);
+  return lines.join('; ') || `pid ${pids.join()}, gone or unreadable`;
+}
+
 // A missing or failed ps must not strand even a detached orphan on Linux.
 function procRows() {
   const rows = [];
@@ -146,7 +153,8 @@ function supervise(file, dir) {
       if (settling && groups.size) return setTimeout(() => check(new Set([...previous, ...groups])), 100);
       for (const group of previous) {
         if (!groups.has(group) && rows.some(p => p.group === group)) {
-          const problem = `cannot prove ownership of surviving process group ${group}, left untouched`;
+          const members = rows.filter(p => p.group === group).map(p => p.pid);
+          const problem = `cannot prove ownership of surviving process group ${group}, left untouched: ${named(members)}`;
           if (closed) leak = leak ? leak + '; ' + problem : problem;
           else console.error(`${file}: ${problem}`);
           code ||= 1;
