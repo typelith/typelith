@@ -185,10 +185,10 @@ function exported(format: string, key: unknown): Uint8Array | JsonWebKey {
   if (material.name === "HKDF" || material.name === "PBKDF2") throw notSupported("Unable to export a " + material.name + " key");
   if (!k.extractable) throw invalidAccess("key is not extractable");
   if (format !== "jwk") return material.bytes(format);
-  const jwk = material.jwk();
-  jwk.key_ops = k.usages;
-  jwk.ext = true;
-  return jwk;
+  // The order of the members is that of Node.
+  const parts = material.jwk(), jwk: JsonWebKey = { key_ops: k.usages, ext: true };
+  if (parts.alg !== undefined) jwk.alg = parts.alg;
+  return Object.assign(jwk, parts);
 }
 export function exportKey(format: unknown, key: unknown): Promise<ArrayBuffer | JsonWebKey> {
   return attempt(() => {

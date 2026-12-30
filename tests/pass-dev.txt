@@ -1060,6 +1060,7 @@ own/structured-clone-graph
 own/structured-clone-platform
 own/super-constructor
 own/structured-clone-platform-objects
+own/subtle-jwk-member-order
 own/super-optional-call
 own/super-surface
 own/sweep-array-bounds

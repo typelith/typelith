@@ -577,7 +577,7 @@ export function ecdsaCurve(namedCurve: unknown): EcdsaCurve {
 function ecdsaScheme(curve: EcdsaCurve): Scheme {
   const { size } = curve;
   const half = (point: Uint8Array, i: number): string => toBase64url(point.subarray(1 + i * size, 1 + (i + 1) * size));
-  const jwk = (point: Uint8Array): JsonWebKey => ({ kty: "EC", crv: curve.name, x: half(point, 0), y: half(point, 1) });
+  const jwk = (point: Uint8Array): JsonWebKey => ({ kty: "EC", x: half(point, 0), y: half(point, 1), crv: curve.name });
   return {
     name: "ECDSA",
     algorithm: () => ({ name: "ECDSA", namedCurve: curve.name }),
