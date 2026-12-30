@@ -20,10 +20,7 @@ jobs:
         with:
           fetch-depth: 0 # the lists of passing programs are compared with an earlier commit
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: mise.toml
-      - name: Install pnpm in the version of package.json
-        run: npm install --global "$(node -p 'require("./package.json").packageManager')"
-      - run: pnpm install --frozen-lockfile
+          rust: false
       - run: node tools/gates.mjs
