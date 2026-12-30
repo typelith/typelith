@@ -73,7 +73,7 @@ test("a cache entry is renamed into place without a flush, every other published
     for (const tier of TIERS) store.write(tier, ${JSON.stringify(KEY)}, new Uint8Array(9));
     host.writeFileAtomic(${JSON.stringify(join(dir, "published"))}, new Uint8Array(9));
     console.log(calls.join(" "));`], { encoding: "utf8", timeout: 60000 });
-  assert.equal(r.stdout.trim(), "rename ".repeat(8) + "fsync rename", r.stderr);
+  assert.equal(r.stdout.trim(), "rename ".repeat(9) + "fsync rename", r.stderr);
 });
 
 test("a build over damaged tier0 entries takes each for a miss, succeeds and writes the same bytes again", (t) => {

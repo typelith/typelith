@@ -380,7 +380,8 @@ export async function compileDevObjects(input: CodegenInput): Promise<CodegenRes
   let archive: InlineArchive | undefined;
   if (input.lowerMir && input.toolchain.liblith !== undefined) {
     if (!input.llvm) throw new Error("release bitcode preparation requires the build LLVM context");
-    archive = new InlineArchive(input.llvm, input.manifest.inlineMembers ?? input.host.readFile(input.toolchain.liblith), llvmSettings(input).spec);
+    archive = new InlineArchive(input.llvm, input.manifest.inlineMembers ?? input.host.readFile(input.toolchain.liblith), llvmSettings(input).spec,
+      input.objCache && { store: input.objCache.store, version: input.objCache.objVersion });
   }
   const plan = emitting(() => emissionPlan(input.frontend, input.manifest, input.lowerMir ?? lowerProgramDev,
     { provider: input.intlData, workDir: input.workDir }, input.linker === "orc" || !!input.lowerMir));
