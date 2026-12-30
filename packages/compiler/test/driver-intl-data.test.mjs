@@ -123,7 +123,7 @@ describe("Intl data package: feature groups, languages, cache and program root",
     assert.throws(() => programLocales(host, "/repo/bad/c.ts"), /must be a non-empty list of BCP 47 language tags/);
   });
 
-  it("intlDataFile: one generation per (generator, language, groups); the generator writes in the work directory, the result is cached; another generator changes the key", () => {
+  it("intlDataFile: one generation per (generator, language, groups); the generator writes in the work directory, the result is cached; another generator changes the key and not the name of equal data", () => {
     const host = fakeHost({});
     const a = intlDataFile(host, "/cache", ["en"], ["number", "plural"], "/work");
     assert.deepEqual(host.runs, [["en", "number,plural"]]);
@@ -136,12 +136,22 @@ describe("Intl data package: feature groups, languages, cache and program root",
     assert.deepEqual(host.readFile(again.path), host.readFile(a.path));
     host.generator = "gen-2";
     const other = intlDataFile(host, "/cache", ["en"], ["number", "plural"], "/work");
-    assert.notEqual(other.path, a.path);
+    assert.equal(other.path, a.path, "the name is that of the data, which is equal");
     assert.equal(host.runs.length, 2);
     assert.equal([...host.fs.keys()].filter(path => path.startsWith("/cache/lith-tier0/v3/cur/intl/")).length, 2);
     host.env = key => key === "LITH_CACHE_VERIFY" ? "1" : undefined;
     intlDataFile(host, "/cache", ["en"], ["plural", "number"], "/work3");
     assert.equal(host.runs.length, 3, "VERIFY regenerates even on a hit");
+  });
+
+  it("the data file is named by what it holds: other data, another name, whatever generated it", () => {
+    const host = fakeHost({});
+    const name = (generator, data) => {
+      Object.assign(host, { generator, intlData: { id: () => generator, generate: () => new TextEncoder().encode(data) } });
+      return intlDataFile(host, undefined, ["en"], ["number"], "/work").path;
+    };
+    assert.equal(name("gen-1", "a"), name("gen-2", "a"));
+    assert.notEqual(name("gen-1", "a"), name("gen-1", "b"));
   });
 
   it("intlDataProvider: languages are taken once per entry; the same data selects the section by target across hosts", () => {
