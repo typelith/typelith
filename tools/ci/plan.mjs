@@ -58,18 +58,22 @@ const needsBuild = suite => suite.needs.some(need => ["runtime", "inspect-runtim
 // What a hosted runner does not have
 const MISSING = ["emulator", "counters"];
 
-/** The runner of each platform of the catalogue. */
-export const RUNNERS = { "linux-x64": "ubuntu-24.04", "linux-arm64": "ubuntu-24.04-arm", "macos-arm64": "macos-15" };
+/** The platforms of the daily run; daily.yml says on which runners. */
+const PLATFORMS = ["linux-x64", "linux-arm64", "macos-arm64"];
 
 /**
  * The test jobs of `steps` on `platform`: one for each suite and each of its shards. With `together`, for a pull request, the steps
  * of an area that are neither Node tests nor `alone` run one after the other in one job; a whole tier is too long for that.
- * `built` says that a job needs what the build of the toolchain makes. The longest jobs of `times` (seconds of a suite, or of the
+ * With `few`, for a platform with few machines, a suite has half its shards, and what is not split shares one job for its area;
+ * areas of fewer than four suites share one. `built` says that a job needs what the build of the toolchain makes. The longest jobs of `times` (seconds of a suite, or of the
  * shared job of an area) come first, so that the one that waits for a machine is short; one without a record goes before them.
  */
-export function matrixOf(steps, { platform = "linux-x64", together = true, times = {} } = {}) {
+export function matrixOf(steps, { platform = "linux-x64", together = true, times = {}, few = false } = {}) {
   const jobs = [], areas = new Map(), notRun = [];
-  for (const [id, shards] of steps.filter(step => step.run).flatMap(step => step.ids.map(id => [id, step.shards?.[id] ?? suiteById(id).shards]))) {
+  const planned = steps.filter(step => step.run).flatMap(step => step.ids.map(id => [id, step.shards?.[id] ?? suiteById(id).shards]));
+  const size = area => planned.filter(([id]) => id.startsWith(area + "/") && suiteById(id).platforms.includes(platform)).length;
+  for (const [id, all] of planned) {
+    const shards = few ? Math.ceil(all / 2) : all;
     const suite = suiteById(id), missing = suite.needs.filter(need => MISSING.includes(need));
     // the light checks of a pull request are those of check.yml
     if (id.startsWith("build/") || (together && id.startsWith("check/"))) continue;
@@ -77,9 +81,9 @@ export function matrixOf(steps, { platform = "linux-x64", together = true, times
     else if (suite.tier === "own") notRun.push(`${id}: on machines of ours only`);
     else if (missing.length) notRun.push(`${id}: no ${missing.join(", ")} here`);
     else if (shards > 1) for (let i = 1; i <= shards; i++) jobs.push({ name: `${id} ${i}/${shards}`, ids: id, shard: `${i}/${shards}` });
-    else if (!id.startsWith("check/") && (!together || suite.alone || suite.step === "node-tests")) jobs.push({ name: id, ids: id, shard: "" });
+    else if (!few && !id.startsWith("check/") && (!together || suite.alone || suite.step === "node-tests")) jobs.push({ name: id, ids: id, shard: "" });
     else {
-      const area = id.split("/")[0], key = area + (needsBuild(suite) ? " built" : "");
+      const own = id.split("/")[0], area = few && size(own) < 4 ? "other" : own, key = area + (!few && needsBuild(suite) ? " built" : "");
       areas.set(key, { area, suites: [...areas.get(key)?.suites ?? [], suite] });
     }
   }
@@ -104,15 +108,16 @@ const unrun = notRun => notRun.length ? ["", "**Not run:**", ...notRun.map(line 
 
 /** The jobs of `--tier daily` on every platform. */
 function daily() {
-  const steps = explain("--tier", "daily"), include = [], notRun = [];
-  for (const [platform, os] of Object.entries(RUNNERS)) {
-    const matrix = matrixOf(steps, { platform, together: false });
-    include.push(...matrix.jobs.map(job => ({ ...job, name: `${platform} ${job.name}`, platform, os })));
+  const steps = explain("--tier", "daily"), matrices = {}, counts = [], notRun = [];
+  for (const platform of PLATFORMS) {
+    const matrix = matrixOf(steps, { platform, together: false, few: platform === "macos-arm64" });
+    // a matrix of GitHub has at most 256 jobs
+    if (matrix.jobs.length > 256) throw Error(`${matrix.jobs.length} jobs of ${platform} are more than one matrix holds`);
+    matrices[platform] = { include: matrix.jobs };
+    counts.push(`${platform} ${matrix.jobs.length}`);
     notRun.push(...matrix.notRun.map(line => `${platform} ${line}`));
   }
-  // a matrix of GitHub has at most 256 jobs
-  if (include.length > 256) throw Error(`${include.length} jobs are more than one matrix holds`);
-  output({ matrix: JSON.stringify({ include }) }, [`${include.length} test jobs.`, ...unrun(notRun)]);
+  output({ matrix: JSON.stringify(matrices) }, [`Test jobs: ${counts.join(", ")}.`, ...unrun(notRun)]);
 }
 
 if (import.meta.main && first === "--daily") daily();

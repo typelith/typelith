@@ -1,0 +1,56 @@
+# A run of main or daily in which GitHub found no machine for a job is run again, its failed jobs only, at most five times in all.
+# A job that is red for any other reason is never repeated by this: then nothing is run again. It reads no sources.
+name: rerun
+on:
+  workflow_run:
+    workflows: [main, daily]
+    types: [completed]
+permissions:
+  actions: write
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          PAUSE_SECONDS: "600"
+        run: |
+          node --input-type=module <<'EOF'
+          const { GH_TOKEN, GITHUB_API_URL, GITHUB_REPOSITORY, RUN, ATTEMPT, WORKFLOW, BRANCH, PAUSE_SECONDS } = process.env;
+          // what GitHub says of a job that no hosted machine took, and nothing else
+          const LOST = "The job was not acquired by Runner of type hosted even after multiple attempts";
+          async function api(path, method = "GET") {
+            const response = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/${path}`,
+              { method, headers: { authorization: `Bearer ${GH_TOKEN}`, accept: "application/vnd.github+json" } });
+            if (!response.ok) throw Error(`${method} ${path}: ${response.status}`);
+            return method === "GET" ? response.json() : undefined;
+          }
+          async function red() {
+            const jobs = [];
+            for (let page = 1; ; page++) {
+              const { total_count, jobs: more } = await api(`actions/runs/${RUN}/attempts/${ATTEMPT}/jobs?per_page=100&page=${page}`);
+              jobs.push(...more);
+              if (!more.length || jobs.length >= total_count) return jobs.filter(job => !["success", "skipped", "neutral"].includes(job.conclusion));
+            }
+          }
+          const bad = await red();
+          let why = bad.length ? "" : "no job is red";
+          for (const job of bad) {
+            const notes = await api(`check-runs/${job.id}/annotations?per_page=100`);
+            if (!notes.some(note => note.message.includes(LOST))) { why = `${job.name} is red for another reason`; break; }
+          }
+          // a newer run of the branch says what this one would
+          if (!why && String((await api(`actions/workflows/${WORKFLOW}/runs?branch=${encodeURIComponent(BRANCH)}&per_page=1`)).workflow_runs[0].id) !== RUN) why = "a newer run exists";
+          if (why) console.log(`Nothing is run again: ${why}.`);
+          else {
+            console.log(`No machine for ${bad.map(job => job.name).join(", ")}. Run again in ${PAUSE_SECONDS} s.`);
+            await new Promise(done => setTimeout(done, PAUSE_SECONDS * 1000));
+            await api(`actions/runs/${RUN}/rerun-failed-jobs`, "POST");
+          }
+          EOF
