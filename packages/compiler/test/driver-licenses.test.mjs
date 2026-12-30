@@ -1,5 +1,5 @@
 // What `lith build` says about third-party code, with the prefix of this checkout.
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -13,6 +13,10 @@ import { createNodeCliHost } from "../../host-node/src/cli-host.mjs";
 const LITH = resolve(import.meta.dirname, "../../..");
 const prefix = join(LITH, "out/toolchain", rustTriple(process.platform, process.arch));
 
+// One cache for the file, so that std is compiled once per profile. Each program has a directory and modules of its own.
+const cacheDir = mkdtempSync(join(tmpdir(), "lith-driver-licenses-cache-"));
+after(() => rmSync(cacheDir, { recursive: true, force: true }));
+
 function program(t, files) {
   const dir = mkdtempSync(join(tmpdir(), "lith-driver-licenses-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -25,7 +29,7 @@ function program(t, files) {
   return dir;
 }
 async function build(dir, out, args = [], change = h => h, expected = 0) {
-  const h = change(createNodeCliHost({ ...process.env, LITH_HOME: prefix, LITH_CACHE_DIR: join(dir, "cache") }));
+  const h = change(createNodeCliHost({ ...process.env, LITH_HOME: prefix, LITH_CACHE_DIR: cacheDir }));
   let said = "";
   h.stdout = h.stderr = s => { said += s; };
   assert.equal(await runCli(h, ["build", "--project", join(dir, "tsconfig.json"), "--entry", "main=" + join(dir, "main.ts"), "-o", join(dir, out), "--jobs", "2", ...args]), expected, said);

@@ -14,6 +14,11 @@ import { macroGraphHash } from '../src/driver/workers/macro-worker-program.ts';
 import { createNodeCliHost } from '../../host-node/src/cli-host.mjs';
 import { nativeLith } from '../../../tools/lib/native-lith.mjs';
 
+// One cache for the file, so that the machine code of the compiler's sources is made once. The macro programs differ, and
+// the versions of the packages in the last tests keep theirs apart.
+const cacheDir = mkdtempSync(join(tmpdir(), 'lith-macro-graph-cache-'));
+after(() => rmSync(cacheDir, { recursive: true, force: true }));
+
 test('macroGraphHash covers content and absence of every file; the bundle manifest round-trips the graph', () => {
   const host = createNodeCliHost();
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'lith-macro-graph-'));
@@ -160,7 +165,6 @@ test('a package the macro imports is part of its fingerprint: editing it re-expa
   const host = createNodeCliHost();
   const liblith = factoryArchive();
   const root = mkdtempSync(join(tmpdir(), 'lith-macro-graph-app-'));
-  const cacheDir = mkdtempSync(join(tmpdir(), 'lith-macro-graph-cache-'));
   try {
     const app = join(root, 'app');
     const modules = join(app, 'node_modules');
@@ -204,13 +208,9 @@ export function macro(ctx: Ctx): void {
     assert.equal(await build(join(root, 'a3')), 'v2\n');
   } finally {
     rmSync(root, { recursive: true, force: true });
-    rmSync(cacheDir, { recursive: true, force: true });
   }
 });
 
-// One cache for both, so the machine code of the compiler's sources is made once; the versions keep their programs apart
-const depthCache = mkdtempSync(join(tmpdir(), 'lith-macro-depth-cache-'));
-after(() => rmSync(depthCache, { recursive: true, force: true }));
 for (const layout of ['linked from a workspace', 'copied into node_modules']) {
   test(`one macro program serves projects at every depth: packages ${layout}`, { timeout: 300000 }, () => {
     const host = createNodeCliHost();
@@ -255,7 +255,7 @@ export function macro(ctx: Ctx): void {
         writeFileSync(join(app, 'main.ts'), 'import { tagged } from "tag-macro/api";\nconsole.log(tagged());\n');
       }
       const out = join(app, 'out');
-      const done = spawnSync(nativeLith(), ['build', '--project', join(app, 'tsconfig.json'), '-o', out, '--cache-dir', depthCache, '--jobs', '4'],
+      const done = spawnSync(nativeLith(), ['build', '--project', join(app, 'tsconfig.json'), '-o', out, '--cache-dir', cacheDir, '--jobs', '4'],
         { encoding: 'utf8', env: { ...process.env, LITH_LIBLITH_A: factoryArchive(), LITH_TIMING: '1', TMPDIR: join(root, 'tmp'), TEMP: join(root, 'tmp') } });
       assert.equal(done.status, 0, done.stderr);
       return [/^macro timing \((\w+)/m.exec(done.stderr)?.[1], spawnSync(out, [], { encoding: 'utf8' }).stdout];
