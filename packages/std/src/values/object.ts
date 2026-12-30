@@ -282,11 +282,12 @@ export function __rt_spreadSet(target: unknown, key: string, value: unknown, pre
   if (!objectSpreadSet(target, key, value, preceding)) throw new TypeError(str.concat("Cannot define property ", key));
 }
 
-export function __rt_copyDataProperties(target: unknown, source: unknown, preceding = -1): void {
+export function __rt_copyDataProperties(target: unknown, source: unknown, preceding = -1, excluded?: string[]): void {
   if (is.null(source) || is.undefined(source)) return;
   const keys = __copyKeys(source);
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i]!;
+    if (excluded !== undefined && excluded.includes(key)) continue; // not even read: its getter must not run
     if (!is.string(source) && !__objHas(source, key)) continue;
     const value = is.string(source) ? str.slice(source as string, i, i + 1) : __objValue(source, keys, i);
     if (preceding < 0) __objSet(target, key, value);
@@ -357,20 +358,7 @@ export function __rt_setElement(o: unknown, i: number, value: unknown): unknown 
 export function __rt_objectRest(source: unknown, excluded: string[]): Record<string, unknown> {
   // a literal, not __newObject(): the shadow-write analysis sees the copy's target is fresh
   const result: Record<string, unknown> = {};
-  const flat = __ownEntriesFlat(source);
-  if (flat !== undefined) {
-    const m = arr.len(flat);
-    for (let i = 0; i < m; i += 2) {
-      const key = arr.get(flat, i) as string;
-      if (!excluded.includes(key)) __objSet(result, key, arr.get(flat, i + 1));
-    }
-    return result;
-  }
-  const keys = __objKeys(source);
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i]!;
-    if (!excluded.includes(key)) __objSet(result, key, __objValue(source, keys, i));
-  }
+  __rt_copyDataProperties(result, source, -1, excluded);
   return result;
 }
 

@@ -793,6 +793,7 @@ own/object-member-write-guards
 own/object-own-names
 own/object-record-unified
 own/object-reflect-members
+own/object-rest-excluded-getter
 own/objlit-accessors
 own/objlit-accessors-props
 own/objlit-symkey-async

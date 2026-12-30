@@ -1,13 +1,14 @@
 # Lapis TSX Macro: Keyed Component Calls, Lazy Props Destructuring & Spread
 
 ```tsx
-// @proves: lapis-compiler lowers component JSX sites with key and spread attributes into getter-backed macro props classes, and m3-inline inlines lazy signal prop reads directly into the component body while preserving __rt_objectRest for ...rest.
+// @proves: lapis-compiler lowers component JSX sites with key and spread attributes into getter-backed macro props classes, and m3-inline inlines lazy signal prop reads directly into the component body while keeping the copy of ...rest (__rt_objectRest, inlined to its __rt_copyDataProperties).
 // @macro: lapis
 // @tir-require: TK_JSX_ELEM
 // @hir-forbid: TK_JSX_ELEM
 // @hir-forbid: TK_JSX_SPREAD
 // @mir-require: $obj$macro
-// @mir-require: __rt_objectRest
+// @hir-require: __rt_objectRest
+// @mir-require: __rt_copyDataProperties
 
 import { View, Text } from "@lapisui/core";
 import type { Child } from "@lapisui/core";

@@ -31,7 +31,7 @@ export interface REQUIRED_RT_ITEMS {
   __rt_asyncThrow: (co: __AsyncCo, e: unknown) => void;
   __rt_boundFunction: <T>(bound: T, target: unknown, count: number, spread?: unknown[]) => T;
   __rt_compare: (x: unknown, y: unknown) => number;
-  __rt_copyDataProperties: (target: unknown, source: unknown, preceding?: number) => void;
+  __rt_copyDataProperties: (target: unknown, source: unknown, preceding?: number, excluded?: string[]) => void;
   __rt_shadowRead: (o: unknown, key: string, fallback: unknown) => unknown;
   __rt_shadowed: (o: unknown, key: string) => boolean;
   __rt_staticDataSet: (receiver: unknown, key: string, value: unknown, base: unknown) => void;
