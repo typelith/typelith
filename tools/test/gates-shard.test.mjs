@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { nodePlan } from "../gates/test-files.mjs";
-import { parseShard, shardOf, timeWeights } from "../gates/shard.mjs";
+import { parseShard, shardGroups, shardOf, timeWeights } from "../gates/shard.mjs";
 
 test("the shards hold every item once, and the long ones are spread", () => {
   const times = { a: 900, b: 800, c: 100, d: 90, e: 80 };
@@ -13,6 +13,23 @@ test("the shards hold every item once, and the long ones are spread", () => {
   assert.deepEqual(shards.map(s => s.filter(f => f === "a" || f === "b").length), [1, 1, 0]);
   // the split does not depend on the order the items are found in
   assert.deepEqual(shardOf(items.toReversed(), timeWeights(times), { index: 3, count: 3 }).toSorted(), shards[2].toSorted());
+});
+
+test("every shard of the node tests computes the same split, with no file twice or left out", () => {
+  const names = Array.from({ length: 30 }, (_, i) => "f" + i);
+  const weight = name => (Number(name.slice(1)) * 37) % 101 + 1;
+  const groups = order => [{ files: order(names.slice(0, 20)) }, { files: order(names.slice(20, 27)) }, { files: order(names.slice(27)), alone: true }];
+  const split = order => [1, 2, 3, 4].map(index => shardGroups(groups(order), weight, { index, count: 4 }).toSorted());
+  const shards = split(files => files);
+  assert.deepEqual(shards.flat().toSorted(), names.toSorted());
+  assert.deepEqual(split(files => files.toReversed()), shards);
+});
+
+test("a shard is judged by how long it runs, not by the sum of its files", () => {
+  // the sums alone would put b and the watch file c on one machine, which then runs them one after the other
+  const times = { a: 100, b: 95, c: 90 };
+  const shard = index => shardGroups([{ files: ["a", "b"] }, { files: ["c"] }], timeWeights(times), { index, count: 2 }).toSorted();
+  assert.deepEqual([shard(1), shard(2)].toSorted(), [["a", "b"], ["c"]]);
 });
 
 test("a shard outside 1..n is refused", () => {
