@@ -168,6 +168,7 @@ own/class-static-instance-same-name
 own/class-static-name
 own/class-static-not-own-key
 own/class-static-private-in
+own/class-static-properties
 own/class-static-super
 own/class-static-this
 own/class-static-this-inherited
