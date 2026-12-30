@@ -226,3 +226,26 @@ describe("what two builds say", () => {
     assert.deepEqual(analyzeImpact(path, REPO_ROOT, undefined, { ...verdict, all: "x" }).affectedPackages, analyzeImpact(path).affectedPackages);
   });
 });
+
+describe("what tests reach without a dependency in package.json", () => {
+  const selects = (changed, test) => nodeFileInScope(test, "all", analyzeImpact([changed]));
+
+  it("selects a test that imports or names a changed package", () => {
+    assert.equal(selects("packages/lapis-primitives/src/components/toggles.tsx", "packages/lapis/test/ui/components-controls.test.mjs"), true);
+    assert.equal(selects("packages/db/src/index.ts", "packages/compiler/test/e2e-app-lapis.test.mjs"), true);
+    assert.equal(selects("packages/db/src/index.ts", "packages/compiler/test/driver-watch-e2e.test.mjs"), false);
+    // it builds test/host/native-primitives.ts, which imports the package
+    assert.equal(selects("packages/lapis-primitives/src/components/toggles.tsx", "packages/lapis/test/host/native-primitives.test.mjs"), true);
+  });
+
+  it("selects a test that builds a changed crate with cargo", () => {
+    const verdict = { base: "c", all: null, keys: [], packages: [] };
+    const impact = analyzeImpact(["crates/lith-dbus/src/message.rs"], REPO_ROOT, undefined, verdict);
+    assert.equal(nodeFileInScope("packages/dbus/test/e2e.test.mjs", "all", impact), true);
+    assert.equal(nodeFileInScope("packages/camera/test/linux.test.mjs", "all", impact), true);
+  });
+
+  it("runs the inspector's suites for a change of what programs are built with", () => {
+    assert.equal(analyzeImpact(["packages/compiler/src/emit/debug/m5-debug.ts"]).domains.inspect.run, true);
+  });
+});

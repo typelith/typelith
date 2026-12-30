@@ -127,7 +127,8 @@ function mentions(rel, words, seen = new Set()) {
 export function nodeFileInScope(rel, lane, impact) {
   // selected for what it is, imports or reads, whether or not its package is affected
   const selected = impact !== undefined && (impact.changedTests.has(rel) || (impact.changedTests.size > 0 && importsOneOf(rel, impact.changedTests)) || (impact.corpusChanged && readsCorpus(rel)) ||
-    impact.changedSuites.some(suite => suite.files && new RegExp(suite.files).test(rel)) || mentions(rel, impact.mentioned));
+    impact.changedSuites.some(suite => suite.files && new RegExp(suite.files).test(rel)) || mentions(rel, impact.mentioned) ||
+    mentions(rel, impact.programs.filter(file => file.split("/")[1] === rel.split("/")[1]).map(file => basename(file))));
   if (rel.startsWith("packages/")) {
     const pkg = rel.split("/")[1];
     if (lane === "core" && LAPIS_PACKAGE_DIRS.has(pkg)) return false;
@@ -420,6 +421,14 @@ function transitiveClosure(seeds, revMap) {
   return out;
 }
 
+const quoted = word => [`"${word}"`, `'${word}'`];
+
+/** The words by which a test reaches a workspace package: an import or a path, whether or not its package.json says so. */
+function packageWords(lithRoot, dir) {
+  const { name = dir } = JSON.parse(readFileSync(join(lithRoot, "packages", dir, "package.json"), "utf8"));
+  return [...quoted(name), `"${name}/`, `'${name}/`, `/${dir}/src/`, `/${dir}/dist/`, `packages/${dir}/`];
+}
+
 /** Files below `dirs` of the repository that contain one of `words`. */
 function filesWith(lithRoot, words, dirs) {
   const r = spawnSync("git", ["-C", lithRoot, "grep", "-l", "-z", "-F", ...words.flatMap(word => ["-e", word]), "--", ...dirs], { encoding: "utf8" });
@@ -448,8 +457,8 @@ function againstBuild(changed, lithRoot, built, graph) {
     }
   }
   if (judged.size === 0) return none;
-  const quoted = built.keys.flatMap(key => [`"${key}"`, `'${key}'`]);
-  const importers = quoted.length ? filesWith(lithRoot, quoted, ["packages/*/src/*", "packages/*/lib/*"]) : [];
+  const imported = built.keys.flatMap(quoted);
+  const importers = imported.length ? filesWith(lithRoot, imported, ["packages/*/src/*", "packages/*/lib/*"]) : [];
   for (const file of importers) packages.add(file.split("/")[1]);
   for (const dir of built.packages) packages.add(dir);
   // every program may import the standard library
@@ -596,6 +605,13 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined, b
   }
 
 
+  // Tests reach packages that package.json does not name, and build crates of their own with cargo. With everything affected
+  // there is nothing to add.
+  const reached = fullFallback || toolchain ? [] : [...affectedPackages].filter(dir => graph.pkgRevDeps.has(dir)).flatMap(dir => packageWords(lithRoot, dir));
+  // a program in a test tree is built by a test of its package, which names the file and not what the program imports
+  const programs = reached.length ? filesWith(lithRoot, reached, ["packages/*/test/*"]).filter(file => !isTestFile(file)) : [];
+  const cargoBuilt = fullFallback ? [] : [...affectedCrates].flatMap(quoted);
+
   // a test outside packages/ may still import what is gone
   for (const dir of read.gone) affectedPackages.add(dir);
 
@@ -612,7 +628,7 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined, b
       : of.length ? scopeDecision(k, of) : { run: false, why: "no changed file is an input of it" };
   }
   // what is built or run with the toolchain follows it, whichever paths changed
-  if (toolchain) for (const k of ["compiler", "release", "lapis", "std-wpt"]) domains[k] = { run: true, why: "what every program is built with changed" };
+  if (toolchain) for (const k of ["compiler", "release", "lapis", "std-wpt", "inspect"]) domains[k] = { run: true, why: "what every program is built with changed" };
 
   return {
     fullFallback,
@@ -622,7 +638,8 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined, b
     changedTests: new Set(changed.filter(isTestFile)),
     corpusChanged: proved.corpus || changed.some(isCorpusPath),
     // a test that reads a file of a crate names it
-    mentioned: [...proved.mentioned, ...changed.filter(p => p.startsWith("crates/") && !isDocsPath(p)).map(p => basename(p))],
+    mentioned: [...proved.mentioned, ...reached, ...cargoBuilt, ...changed.filter(p => p.startsWith("crates/") && !isDocsPath(p)).map(p => basename(p))],
+    programs,
     changedSuites: read.suites,
     affectedPackages,
     affectedCrates,
