@@ -1,9 +1,9 @@
 //! TC-A0 target half. Only the reader owns rx, only the writer owns tx.
 //! Materialize owned command leaves on the isolate thread, including bstr.
+use super::queue::{Body, Owners, Queue};
 use super::{ErrorCode, Event, Owner, Reply, Value as V, VERSION};
 use crate::{Fields, ToValue, Value};
 use lith_dev_transport::transport::{Endpoint, Transport, MAX_BODY};
-use parking_lot::Mutex;
 use std::{
     io,
     sync::Arc,
@@ -44,24 +44,32 @@ fn kind<'a>(v: &'a V<'_>) -> io::Result<&'a str> {
 }
 
 #[derive(Default)]
-pub(crate) struct Output(Mutex<Option<Transport>>);
+pub(crate) struct Output {
+    queue: Queue,
+    /// Held also by a snapshot that is on its way: one at a time, as each holds a graph of the heap.
+    snapshot: Arc<()>,
+}
 impl Output {
-    fn write(&self, kind: &str, fields: V<'_>) -> io::Result<()> {
-        self.send(&frame(kind, fields)?)
+    fn send(&self, data: Vec<u8>) -> io::Result<()> {
+        let size = data.len();
+        self.queue.push(Body::Frame(data), size, None)
     }
-    fn send(&self, data: &[u8]) -> io::Result<()> {
-        self.0
-            .lock()
-            .as_mut()
-            .ok_or(io::ErrorKind::BrokenPipe)?
-            .send(data)
+    /// What `make` writes when its turn comes; for work that the program's thread need not do.
+    pub(crate) fn later(
+        &self,
+        make: impl FnOnce(&mut dyn FnMut(Vec<u8>) -> io::Result<()>) -> io::Result<()> + Send + 'static,
+    ) -> io::Result<()> {
+        self.queue.push(Body::Later(Box::new(make)), 256, None)
     }
     pub(crate) fn end(&self, code: i32) {
-        if let Some(mut tx) = self.0.lock().take() {
-            let _ = tx.send(&frame("dev.exit", map([("code", code.to_value())])).unwrap());
-            let _ = tx.send(&frame("dev.close", map([])).unwrap());
-            let _ = tx.close();
-        }
+        self.queue.end([
+            frame("dev.exit", map([("code", code.to_value())])).unwrap(),
+            frame("dev.close", map([])).unwrap(),
+        ]);
+    }
+    /// A warning on the console of those who enabled it.
+    pub(crate) fn lost(&self, owner: &str, count: u64, what: &str) -> io::Result<()> {
+        self.send(lost_frame(Some(owner), count, what)?)
     }
     pub(crate) fn reply(&self, owner: &str, id: u64, result: Reply) -> io::Result<()> {
         let packet = |payload| {
@@ -91,70 +99,99 @@ impl Output {
         if data.len() > MAX_BODY {
             data = refused("The result is too large to be sent")?;
         }
-        self.send(&data)
+        self.send(data)
     }
     pub(crate) fn snapshot(
         &self,
         owner: &str,
         id: u64,
-        graph: &crate::snapshot::Snapshot,
+        graph: crate::snapshot::Snapshot,
         progress: bool,
     ) -> io::Result<()> {
-        let stream = |event: &str, fields: Vec<(&'static str, V<'_>)>| {
-            self.write(
-                "dev.stream",
-                map([
-                    ("owner", text(owner)),
-                    ("id", V::Uint(id)),
-                    ("kind", text("heapSnapshot")),
-                    ("event", text(event)),
-                ]
-                .into_iter()
-                .chain(fields)),
-            )
-        };
-        let mut offset = 0;
-        graph.stream(|s| {
-            for bytes in s.as_bytes().chunks(super::CHUNK_SIZE) {
-                stream(
-                    "chunk",
-                    vec![
-                        ("offset", V::Uint(offset)),
-                        ("data", V::Bytes(bytes.into())),
-                    ],
-                )?;
-                offset += bytes.len() as u64;
-            }
-            Ok(())
-        })?;
-        if progress {
-            stream(
-                "progress",
-                vec![("done", V::Uint(1)), ("total", V::Uint(1))],
-            )?;
+        if Arc::strong_count(&self.snapshot) > 1 {
+            return Err(io::ErrorKind::ResourceBusy.into());
         }
-        stream("finished", vec![("bytes", V::Uint(offset))])
+        let (owner, pending) = (owner.to_owned(), self.snapshot.clone());
+        self.later(move |send| {
+            let _pending = pending;
+            let mut stream = |event: &str, fields: Vec<(&'static str, V<'_>)>| {
+                send(frame(
+                    "dev.stream",
+                    map([
+                        ("owner", text(&owner)),
+                        ("id", V::Uint(id)),
+                        ("kind", text("heapSnapshot")),
+                        ("event", text(event)),
+                    ]
+                    .into_iter()
+                    .chain(fields)),
+                )?)
+            };
+            let mut offset = 0;
+            graph.stream(|s| {
+                for bytes in s.as_bytes().chunks(super::CHUNK_SIZE) {
+                    stream(
+                        "chunk",
+                        vec![
+                            ("offset", V::Uint(offset)),
+                            ("data", V::Bytes(bytes.into())),
+                        ],
+                    )?;
+                    offset += bytes.len() as u64;
+                }
+                Ok(())
+            })?;
+            if progress {
+                stream(
+                    "progress",
+                    vec![("done", V::Uint(1)), ("total", V::Uint(1))],
+                )?;
+            }
+            stream("finished", vec![("bytes", V::Uint(offset))])
+        })
     }
+    /// An event that has to arrive: it changes what the client shows as the state of the program.
     pub(crate) fn event(&self, event: Event<'_>) -> io::Result<()> {
-        let owner = match event.owner {
-            Owner::One(s) => V::Text(s),
-            Owner::Many(ids) => V::Array(ids.into_iter().map(V::Text).collect()),
-            Owner::All => V::Null,
+        self.queue_event(event, false)
+    }
+    /// One event of a stream, such as a line of the console: the oldest are left out when the client falls behind.
+    pub(crate) fn stream_event(&self, event: Event<'_>) -> io::Result<()> {
+        self.queue_event(event, true)
+    }
+    fn queue_event(&self, event: Event<'_>, lossy: bool) -> io::Result<()> {
+        let owners: Owners = match &event.owner {
+            Owner::One(s) => vec![Some(s.to_string())],
+            Owner::Many(ids) => ids.iter().map(|s| Some(s.to_string())).collect(),
+            Owner::All => vec![None],
         };
-        let data = frame(
-            "dev.event",
-            map([
-                ("owner", owner),
-                ("method", V::Text(event.method)),
-                ("params", event.params),
-            ]),
-        )?;
+        let data = event_frame(event)?;
         // An event past the transport's limit is left out, for the same reason as in `reply`.
         if data.len() > MAX_BODY {
+            self.queue.lost(owners);
             return Ok(());
         }
-        self.send(&data)
+        let size = data.len();
+        self.queue.push(Body::Frame(data), size, lossy.then_some(owners))
     }
+}
+pub(crate) fn event_frame(event: Event<'_>) -> io::Result<Vec<u8>> {
+    let owner = match event.owner {
+        Owner::One(s) => V::Text(s),
+        Owner::Many(ids) => V::Array(ids.into_iter().map(V::Text).collect()),
+        Owner::All => V::Null,
+    };
+    frame(
+        "dev.event",
+        map([
+            ("owner", owner),
+            ("method", V::Text(event.method)),
+            ("params", event.params),
+        ]),
+    )
+}
+fn lost_frame(owner: Option<&str>, count: u64, what: &str) -> io::Result<Vec<u8>> {
+    let owner = owner.map_or(V::Null, text);
+    frame("dev.lost", map([("owner", owner), ("count", V::Uint(count)), ("what", text(what))]))
 }
 pub(crate) fn connect(
     endpoint: &Endpoint,
@@ -178,8 +215,13 @@ pub(crate) fn connect(
         return Err(invalid());
     }
     let mut rx = tx.take_reader()?;
-    let out = Arc::new(Output(Mutex::new(Some(tx))));
+    let out = Arc::new(Output::default());
+    out.queue.open(tx.stopper()?);
     let writer = out.clone();
+    let sending = out.clone();
+    std::thread::Builder::new()
+        .name("inspect-send".into())
+        .spawn(move || sending.queue.send_all(tx, |owner, count| lost_frame(owner, count, "events")))?;
     let network = crate::network::Network::install(thread, writer.clone())?;
     let (sender, commands) = std::sync::mpsc::sync_channel(16);
     std::thread::Builder::new()
@@ -202,7 +244,7 @@ pub(crate) fn connect(
                 }
                 wake();
             }
-            out.0.lock().take();
+            out.queue.close();
             drop(sender);
             wake();
         })?;
@@ -420,7 +462,7 @@ mod tests {
             cmd.field("method"),
             &crate::value!("HeapProfiler.takeHeapSnapshot")
         );
-        c.snapshot("x", 7, &crate::snapshot::Snapshot::new(), false)
+        c.snapshot("x", 7, crate::snapshot::Snapshot::new(), false)
             .unwrap();
         c.reply("x", 7, Ok(map([]))).unwrap();
         assert_eq!(c.next_command(true).unwrap().unwrap().as_str(), Some("run"));

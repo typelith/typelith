@@ -607,3 +607,20 @@ test("step reports the locals that changed, not every object for its new handle"
   const out = await inspect({ call, waitPaused: async () => ({ target: { thread: 0 } }) }, ["step", "over"]);
   assert.deepEqual(out.changes.map(c => c.name), ["n"]);
 });
+
+test("what a target left out is a warning on the console of the client it was for", async t => {
+  const gateway = await InspectorGateway.open(async () => ({ controlToken: "secret", close: async () => {} }),
+    0, "", "file:///entry.ts", true, false);
+  t.after(() => gateway.close());
+  let command;
+  const child = gateway.child({ send: m => { command = m; }, close() {} });
+  child.message(hello(0));
+  const sent = [[], []];
+  const [one] = sent.map(packets => gateway.client("/page", { send: m => packets.push(JSON.parse(m)), close() {} }));
+  one.message(JSON.stringify({ id: 1, method: "Runtime.enable" }));
+  child.message({ version: 1, type: "dev.lost", owner: command.owner, count: 7, what: "events" });
+  const { method, params } = sent[0].at(-1);
+  assert.equal(method, "Log.entryAdded");
+  assert.deepEqual([params.entry.level, params.entry.text], ["warning", "7 events lost"]);
+  assert.deepEqual(sent[1], []);
+});

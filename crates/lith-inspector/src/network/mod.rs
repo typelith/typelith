@@ -13,7 +13,7 @@ use parking_lot::Mutex;
 use std::{
     cell::RefCell,
     io,
-    sync::{mpsc, Arc, LazyLock},
+    sync::{Arc, LazyLock},
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -35,31 +35,22 @@ fn wall() -> f64 {
         .as_secs_f64()
 }
 
-type Job = Box<dyn FnOnce(&Output) + Send>;
 #[derive(Clone)]
 pub struct Network(Arc<Mutex<State>>);
 struct State {
     isolate: u32,
     seq: u64,
     owners: Vec<String>,
-    sender: Option<mpsc::Sender<Job>>,
+    writer: Option<Arc<Output>>,
     rules: conditions::Rules,
 }
 impl Network {
     pub(super) fn install(isolate: u32, writer: Arc<Output>) -> io::Result<Self> {
-        let (sender, rx) = mpsc::channel::<Job>();
-        std::thread::Builder::new()
-            .name("inspect-network".into())
-            .spawn(move || {
-                for job in rx {
-                    job(&writer)
-                }
-            })?;
         let n = Self(Arc::new(Mutex::new(State {
             isolate,
             seq: 0,
             owners: vec![],
-            sender: Some(sender),
+            writer: Some(writer),
             rules: Default::default(),
         })));
         CURRENT.set(Some(n.clone()));
@@ -67,13 +58,7 @@ impl Network {
     }
     pub(super) fn close(&self) {
         let _ = CURRENT.try_with(|n| n.replace(None));
-        let (tx, rx) = mpsc::channel();
-        if let Some(sender) = self.0.lock().sender.take() {
-            let _ = sender.send(Box::new(move |_| {
-                let _ = tx.send(());
-            }));
-        }
-        let _ = rx.recv();
+        self.0.lock().writer = None;
     }
     pub fn disable(&self, owner: &str) {
         let mut s = self.0.lock();
@@ -112,23 +97,21 @@ impl Network {
             _ => s.rules.command(owner, method, p),
         }
     }
-    fn submit(&self, job: impl FnOnce(&Output, Vec<String>) + Send + 'static) {
+    /// Enqueues under the lock, so that the events of all threads keep their order. Nothing without a client that enabled
+    /// the domain.
+    fn submit(&self, job: impl FnOnce(&Output, Vec<String>)) {
         let s = self.0.lock();
-        if let Some(tx) = &s.sender {
-            let owners = s.owners.clone();
-            let _ = tx.send(Box::new(move |w| job(w, owners)));
+        if let Some(writer) = s.writer.as_ref().filter(|_| !s.owners.is_empty()) {
+            job(writer, s.owners.clone());
         }
     }
-    fn event(&self, method: &'static str, params: Value) {
-        self.submit(move |w, owners| emit(w, &owners, method, params));
-    }
 }
-fn emit(writer: &Output, owners: &[String], method: &str, params: Value) {
-    let _ = writer.event(crate::dev::Event {
+fn event(owners: &[String], method: &str, params: Value) -> crate::dev::Event<'static> {
+    crate::dev::Event {
         owner: owners.into(),
         method: format!("Network.{method}").into(),
         params,
-    });
+    }
 }
 
 #[derive(Clone)]
@@ -148,10 +131,23 @@ impl Request {
         drop(s);
         Some(Self { net, id })
     }
-    fn event(&self, method: &'static str, mut params: Value) {
+    fn stamp(&self, params: &mut Value) {
         *params.slot("requestId") = value!(self.id);
         *params.slot("timestamp") = value!(now());
-        self.net.event(method, params)
+    }
+    /// What happens while a request runs; a client that falls behind loses the oldest.
+    fn event(&self, method: &'static str, mut params: Value) {
+        self.stamp(&mut params);
+        self.net.submit(|w, owners| {
+            let _ = w.stream_event(event(&owners, method, params));
+        });
+    }
+    /// The end of a request, which is never left out.
+    fn end(&self, method: &'static str, mut params: Value) {
+        self.stamp(&mut params);
+        self.net.submit(|w, owners| {
+            let _ = w.event(event(&owners, method, params));
+        });
     }
 }
 pub fn sse(id: String, name: String, event_id: String, data: String) {
@@ -314,13 +310,16 @@ impl Capture {
             now(),
         );
         self.req.net.submit(move |writer, owners| {
-            let len = body::finish(&id, &encoding, text);
-            if total > 0 && !encoding.is_empty() && encoding != "identity" {
-                let data = value!({"requestId":id,"timestamp":time,"dataLength":len,"encodedDataLength":total});
-                emit(writer, &owners, "dataReceived", data);
-            }
-            let end = value!({"requestId":id,"timestamp":time,"encodedDataLength":total});
-            emit(writer, &owners, "loadingFinished", end);
+            // The sender thread inflates the body.
+            let _ = writer.later(move |send| {
+                let len = body::finish(&id, &encoding, text);
+                if total > 0 && !encoding.is_empty() && encoding != "identity" {
+                    let data = value!({"requestId":id,"timestamp":time,"dataLength":len,"encodedDataLength":total});
+                    send(crate::dev::rpc::event_frame(event(&owners, "dataReceived", data))?)?;
+                }
+                let end = value!({"requestId":id,"timestamp":time,"encodedDataLength":total});
+                send(crate::dev::rpc::event_frame(event(&owners, "loadingFinished", end))?)
+            });
         })
     }
     pub fn fail(mut self, error: &str) {
@@ -331,7 +330,7 @@ impl Capture {
         body::POOL
             .lock()
             .fail(&self.req.id, "Response failed or canceled");
-        self.req.event(
+        self.req.end(
             "loadingFailed",
             value!({"errorText":error,"canceled":canceled,"type":self.kind}),
         );
@@ -349,8 +348,11 @@ pub struct Socket(Request, Conditions);
 impl Socket {
     pub fn new(url: &str, headers: Value) -> Option<Self> {
         let req = Request::new()?;
-        req.net
-            .event("webSocketCreated", value!({"requestId":req.id,"url":url}));
+        // The one event of a request that has no time.
+        req.net.submit(|w, owners| {
+            let params = value!({"requestId":req.id,"url":url});
+            let _ = w.stream_event(event(&owners, "webSocketCreated", params));
+        });
         req.event(
             "webSocketWillSendHandshakeRequest",
             value!({"wallTime":wall(),"request":{"headers":headers}}),
@@ -389,7 +391,7 @@ impl Socket {
 }
 impl Drop for Socket {
     fn drop(&mut self) {
-        self.0.event("webSocketClosed", value!({}))
+        self.0.end("webSocketClosed", value!({}))
     }
 }
 
@@ -423,7 +425,7 @@ impl FileTransfer {
         );
         if self.remaining == 0 && !self.capture.terminal {
             self.capture.terminal = true;
-            self.capture.req.event(
+            self.capture.req.end(
                 "loadingFinished",
                 value!({"encodedDataLength":self.capture.total}),
             );

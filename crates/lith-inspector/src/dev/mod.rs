@@ -1,4 +1,5 @@
 //! TC-A0 target-side domains and wire types.
+mod queue;
 mod resources;
 pub(crate) mod rpc;
 pub use crate::ui::{locate, set_locator, source_line, Location, Locator};

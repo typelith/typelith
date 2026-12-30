@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use std::io::{self, Write};
-use std::rc::Rc;
+use std::sync::Arc;
 
 // V8 14.6 HeapSnapshotJSONSerializer::SerializeSnapshot without allocation
 // traces. Sampling is exported separately as SamplingHeapProfile.
@@ -82,8 +82,8 @@ pub struct Snapshot {
     nodes: Vec<Node>,
     ordinals: HashMap<u64, usize>,
     edges: HashMap<u64, Vec<Edge>>,
-    strings: Vec<Rc<str>>,
-    interned: HashMap<Rc<str>, usize>,
+    strings: Vec<Arc<str>>,
+    interned: HashMap<Arc<str>, usize>,
 }
 
 impl Default for Snapshot {
@@ -120,7 +120,7 @@ impl Snapshot {
             return index;
         }
         let index = self.strings.len();
-        let text: Rc<str> = Rc::from(text);
+        let text: Arc<str> = Arc::from(text);
         self.strings.push(text.clone());
         self.interned.insert(text, index);
         index
