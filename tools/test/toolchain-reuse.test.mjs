@@ -43,8 +43,10 @@ test("the native lith is kept only for the same toolchain, profile and binary", 
   using dir = tree({ "bin/lith": "binary", "bin/clang": "clang", "lib/libLLVM.so": "llvm" });
   const at = name => join(dir.path, name);
   assert.equal(nativeIsCurrent(root, dir.path, false), false, "no stamp");
-  stampNativeBuild(root, dir.path, nativeBuildInputs(root, dir.path, false));
-  assert.equal(nativeIsCurrent(root, dir.path, false), true);
+  for (const stage of [1, 2]) {
+    stampNativeBuild(root, dir.path, nativeBuildInputs(root, dir.path, false), stage);
+    assert.equal(nativeIsCurrent(root, dir.path, false), true, "stage " + stage);
+  }
   assert.equal(nativeIsCurrent(root, dir.path, true), false, "a dev binary is not the release one");
   for (const name of ["bin/lith", "bin/clang", "lib/libLLVM.so"]) {
     const body = readFileSync(at(name));

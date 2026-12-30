@@ -43,7 +43,7 @@ function adopt(directory, components) {
     // a published compiler is a release build, and the stamp says so
     const before = nativeBuildInputs(ROOT, prefix, true), binary = join(prefix, "bin/lith.adopted");
     cpSync(join(from, "bin/lith"), binary);
-    stampNativeBuild(ROOT, prefix, before, binary);
+    stampNativeBuild(ROOT, prefix, before, 2, binary); // what a release has
   }
 }
 

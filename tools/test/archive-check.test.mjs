@@ -381,7 +381,7 @@ function nativeCheckout() {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
   }
-  stampNativeBuild(root, prefix, nativeBuildInputs(root, prefix, false));
+  stampNativeBuild(root, prefix, nativeBuildInputs(root, prefix, false), 1);
   return { root, binary, core, types, [Symbol.dispose]: () => dir[Symbol.dispose]() };
 }
 
