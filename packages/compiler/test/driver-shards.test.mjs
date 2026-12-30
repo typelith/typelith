@@ -19,6 +19,14 @@ const dbCombinations = [
   ["sqlite", "postgres"], ["sqlite", "mysql"], ["postgres", "mysql"], ["sqlite", "postgres", "mysql"],
 ];
 const host = () => createNodeCliHost({ ...process.env, LITH_HOME: prefix });
+/** Makes `h` say why each shard is linked, and returns what it wrote to stderr: the message of a failed comparison. */
+function shardReasons(h) {
+  let said = "";
+  const { env } = h;
+  h.env = name => name === "LITH_BUILD_STATS" ? "1" : env(name);
+  h.stderr = text => { said += text; };
+  return () => said;
+}
 
 test("check with real macros and a native import opens no archives", async () => {
   const h = host();
@@ -129,6 +137,7 @@ test("real DB imports select exactly the requested providers at the link boundar
       linked.push(...args.filter(a => a.endsWith(".a")).map(a => a.split("/").at(-1)));
       return run(cmd, args);
     };
+    const why = shardReasons(h);
     const release = names.length === 3;
     const index = installedIndex(h, {}, "plain");
     if (names.length === 1 && names[0] === "postgres") {
@@ -145,7 +154,7 @@ test("real DB imports select exactly the requested providers at the link boundar
     assert.equal(await runCli(h, args), 0, names.join(","));
     assert.deepEqual(archives, release ? [join(prefix, "lib/lith", triple, "shards/core.a")] : []);
     assert.ok(!linked.includes(index.slots.get("intl").path.split("/").at(-1)));
-    assert.deepEqual(linked.sort(), ["core", "vendor", ...names].map(n => index.slots.get(n).path.split("/").at(-1)).sort());
+    assert.deepEqual(linked.sort(), ["core", "vendor", ...names].map(n => index.slots.get(n).path.split("/").at(-1)).sort(), why());
   }
 });
 
@@ -273,16 +282,17 @@ async function checkPlainRelease(t, fixture, expected, crypto = false) {
   const name = fixture.split("/").at(-1);
   const exe = join(dir, name);
   const h = host();
+  const why = shardReasons(h);
   const run = h.runTool;
   const trace = join(dir, "members.tsv");
   h.runTool = (cmd, args) => {
     if (!args.includes(exe)) return run(cmd, args);
     const shards = args.filter(a => a.endsWith(".a")).map(a => a.split("/").at(-1));
-    assert.deepEqual(shards.sort(), ["core.a", "vendor.a"]);
+    assert.deepEqual(shards.sort(), ["core.a", "vendor.a"], why());
     return run(cmd, process.platform === "linux" ? [...args, "-Wl,--why-extract=" + trace] : args);
   };
   assert.equal(await runCli(h, ["build", join(root, "tests/trace", fixture + ".ts"), "--release",
-    "--jobs", "2", "--no-cache", "-o", exe]), 0);
+    "--jobs", "2", "--no-cache", "-o", exe]), 0, why());
   assert.equal(execFileSync(exe, { encoding: "utf8" }), expected);
   if (process.platform === "linux") {
     const members = readFileSync(trace, "utf8");
