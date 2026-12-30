@@ -192,3 +192,11 @@ test("two lists of the same runtime are compared in all their parts", () => {
   assert.deepEqual(differences(list, structuredClone(list)), []);
   assert.deepEqual(differences(list, { ...list, files: { a: "1", b: "3", c: "4" }, licenses: { s: "m" } }), ["b", "c", "licenses"]);
 });
+
+test("on a Mac the job with the release corpus is asked for last", () => {
+  const steps = ["compiler/corpus-release", "compiler/e2e", "compiler/fuzz-mir"].map(id => ({ id, run: true }));
+  const times = { "compiler/corpus-release": 9000, "compiler/e2e": 9000, "compiler/fuzz-mir": 9000 };
+  const order = platform => jobsOf(steps, { platform, times }).jobs.map(({ runs }) => runs[0].id);
+  assert.equal(order("macos-arm64").at(-1), "compiler/corpus-release");
+  assert.notEqual(order("linux-x64").at(-1), "compiler/corpus-release");
+});
