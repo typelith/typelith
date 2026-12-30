@@ -1286,3 +1286,53 @@ test('Vite build: a class first seen after the styles were emitted stops the bui
   const hook = { error: message => { throw new Error(message); }, warn() {}, addWatchFile() {} };
   assert.throws(() => plugin.transform.call(hook, 'import { View } from "@lapisui/core";\nexport const v = () => <View class="w-13"/>;\n', '/elsewhere/B.tsx'), /"w-13" after the styles were emitted; in vite\.config write lapis\(\{ include: \["\.","\.\.\/elsewhere"\] \}\)/);
 });
+
+test('lengths: every unit reaches the record of the native layout and the Web declaration as itself', () => {
+  // class, then the mode and value of the record (UNIT), then the declaration on the Web
+  const rows = [
+    ['w-13', 'w', 1, 52, 'width:3.25rem'],
+    ['h-[12px]', 'h', 1, 12, 'height:12px'],
+    ['h-[1rem]', 'h', 1, 16, 'height:1rem'],
+    ['h-[2dpx]', 'h', 1, 2, 'height:calc(2px / var(--lapis-dpr, 1))'],
+    ['w-1/2', 'w', 2, 0.5, 'width:50%'],
+    ['h-[50%]', 'h', 2, 0.5, 'height:50%'],
+    ['w-fit', 'w', 3, 0, 'width:fit-content'],
+    ['w-screen', 'w', 4, 1, 'width:100vw'],
+    ['h-screen', 'h', 5, 1, 'height:100vh'],
+    ...['vw', 'dvw', 'svw', 'lvw'].map(unit => [`h-[50${unit}]`, 'h', 4, 0.5, 'height:50vw']),
+    ...['vh', 'dvh', 'svh', 'lvh'].map(unit => [`w-[50${unit}]`, 'w', 5, 0.5, 'width:50vh']),
+    ['w-dvw', 'w', 4, 1, 'width:100vw'],
+    ['h-dvh', 'h', 5, 1, 'height:100vh'],
+    ['w-min', 'w', 6, 0, 'width:min-content'],
+    ['w-max', 'w', 7, 0, 'width:max-content'],
+    ['min-h-screen', 'minH', 5, 1, 'min-height:100vh'],
+    ['max-w-[50vw]', 'maxW', 4, 0.5, 'max-width:50vw'],
+    ['top-[10vh]', 'insetT', 5, 0.1, 'top:10vh'],
+    ['-mt-[10vh]', 'marT', 5, -0.1, 'margin-top:-10vh'],
+    ['mx-[10vw]', 'marL', 4, 0.1, 'margin-right:10vw;margin-left:10vw'],
+    ['p-[10vh]', 'padT', 5, 0.1, 'padding-top:10vh;padding-right:10vh;padding-bottom:10vh;padding-left:10vh'],
+    ['gap-[10vw]', 'gapX', 4, 0.1, 'column-gap:10vw;row-gap:10vw'],
+  ];
+  // calc: the terms are px, percent, vw, vh and rem
+  const sums = [
+    ['h-[calc(10vw+2px)]', [2, 0, 0.1, 0, 0], 'height:calc(2px + 10vw)'],
+    ['h-[calc(50vh-1rem)]', [0, 0, 0, 0.5, -16], 'height:calc(50vh + -1rem)'],
+    ['h-[calc(100%-10vh)]', [0, 1, 0, -0.1, 0], 'height:calc(100% + -10vh)'],
+  ];
+  const compiled = name => {
+    const ctx = createContext();
+    tx(`const v=<View class="${name}"/>;`, ctx);
+    const css = ctx.cssModule();
+    const atoms = webAtoms(ctx).table[name].filter((_, i) => i % 2);
+    const web = atoms.map(atom => css.match(new RegExp('\\.' + atom + '\\{([^}]*)\\}'))[1]).join(';');
+    return { props: ctx.reg.resolve(name)[0].props, calcs: ctx.reg.calcs.list, web };
+  };
+  for (const [name, field, mode, value, declaration] of rows) {
+    const { props, web } = compiled(name);
+    assert.deepEqual([props[field + 'Mode'], props[field], web], [mode, value, declaration], name);
+  }
+  for (const [name, terms, declaration] of sums) {
+    const { props, calcs, web } = compiled(name);
+    assert.deepEqual([props.hMode, calcs[props.h], web], [8, terms, declaration], name);
+  }
+});
