@@ -1491,6 +1491,7 @@
 {"name":"own/worker-listener-ref","src":"4341f6bf26ef1ad4","exit":0}
 {"name":"own/structured-clone-platform-objects","src":"09afb5c3e996d8cb","exit":0,"deviation":true}
 {"name":"own/date-no-negative-zero","src":"7bddab751b6c4688","exit":0}
+{"name":"own/decompression-trailing","src":"259b3d7c4d912aae","exit":0}
 {"name":"own/intl-era-width","src":"8ed7bf1f2a71327b","exit":0}
 {"name":"own/temporal-month-day-reference","src":"328ad262ccebd162","exit":0}
 {"name":"own/temporal-total-rounding","src":"d7120eef8e14a674","exit":0}

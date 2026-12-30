@@ -1,0 +1,15 @@
+deflate done expected output
+deflate zero byte: TypeError after "expected output"
+deflate zero byte in a chunk of its own: TypeError after "expected output"
+deflate twice: TypeError after "expected output"
+deflate cut: true
+deflate-raw done expected output
+deflate-raw zero byte: TypeError after "expected output"
+deflate-raw zero byte in a chunk of its own: TypeError after "expected output"
+deflate-raw twice: TypeError after "expected output"
+deflate-raw cut: true
+gzip done expected output
+gzip zero byte: TypeError after "expected output"
+gzip zero byte in a chunk of its own: TypeError after "expected output"
+gzip twice: TypeError after "expected output"
+gzip cut: true

@@ -57,40 +57,9 @@ macro_rules! filter {
     };
 }
 filter!(GzEncoder);
+filter!(GzDecoder);
 filter!(ZlibEncoder);
 filter!(DeflateEncoder);
-
-struct MultiGz {
-    member: bufread::GzDecoder<Feed>,
-    between_members: bool,
-}
-impl MultiGz {
-    fn new() -> Self {
-        Self { member: bufread::GzDecoder::new(Feed::default()), between_members: false }
-    }
-}
-impl Filter for MultiGz {
-    fn feed(&mut self) -> &mut Feed { self.member.get_mut() }
-}
-impl Read for MultiGz {
-    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
-        loop {
-            if !self.between_members {
-                let n = self.member.read(out)?;
-                if n != 0 || out.is_empty() {
-                    return Ok(n);
-                }
-                self.between_members = true;
-            }
-            if self.member.get_mut().fill_buf()?.is_empty() {
-                return Ok(0);
-            }
-            let feed = std::mem::take(self.member.get_mut());
-            self.member = bufread::GzDecoder::new(feed);
-            self.between_members = false;
-        }
-    }
-}
 
 impl Filter for zstd::stream::read::Encoder<'static, Feed> {
     fn feed(&mut self) -> &mut Feed { self.get_mut() }
@@ -139,8 +108,9 @@ impl CompressionState {
         Self::filter(bufread::GzEncoder::new(Feed::default(), Compression::default()))
     }
 
+    /// One gzip member, as Compression Streams asks: another one behind it is trailing data.
     pub fn gunzip() -> Self {
-        Self::filter(MultiGz::new())
+        Self::filter(bufread::GzDecoder::new(Feed::default()))
     }
 
     pub fn deflate() -> Self {
@@ -215,7 +185,7 @@ impl ByteCodec for CompressionState {
         if output.is_empty() { return Err(invalid("empty codec output window")); }
         let limit = output.len().min(WINDOW);
         let output = &mut output[..limit];
-        let (consumed, produced, state) = match &mut self.0 {
+        let (consumed, produced, mut state) = match &mut self.0 {
             Some(step) => step(input, output, eof)?,
             None => (0, 0, Finished),
         };
@@ -224,7 +194,10 @@ impl ByteCodec for CompressionState {
         }
         if state == Finished {
             self.0 = None;
-            if consumed != input.len() { return Err(invalid("trailing compressed bytes")); }
+            if consumed != input.len() {
+                if produced == 0 { return Err(invalid("trailing compressed bytes")); }
+                state = NeedOutput; // the output comes first; the next step finds what is left over
+            }
         }
         Ok(CodecProgress { consumed, produced, state })
     }
@@ -301,25 +274,37 @@ mod tests {
         assert_eq!(run("gunzip", &compressed, compressed.len(), 257).unwrap(), data);
     }
 
+    /// The end of the data and what follows it can come in one input: the output is delivered, then the error.
     #[test]
-    fn concatenated_gzip_members_and_trailing_validation() {
-        let mut multi = crate::compress::gzip(b"hello ", 1);
-        multi.extend(crate::compress::gzip(b"", 6));
-        multi.extend(crate::compress::gzip(b"world", 9));
-        assert_eq!(run("gunzip", &multi, 1, 1).unwrap(), b"hello world");
-        assert_eq!(run("gunzip", &multi, WINDOW, WINDOW).unwrap(), b"hello world");
-
-        // Empty input, trailing garbage, and truncated second member must all error.
-        assert!(run("gunzip", &[], 1, 1).is_err());
-        for suffix in [&b"junk"[..], &[0x00][..], &[0x1f][..], &[0x1f, 0x8b, 0x08][..]] {
-            let mut bad = multi.clone();
-            bad.extend_from_slice(suffix);
-            assert!(run("gunzip", &bad, 1, 1).is_err(), "accepted suffix {suffix:?} (1-byte)");
-            assert!(run("gunzip", &bad, WINDOW, WINDOW).is_err(), "accepted suffix {suffix:?} (window)");
+    fn trailing_bytes_fail_after_the_output() {
+        let two = [crate::compress::gzip(b"hello", 1), crate::compress::gzip(b"world", 9)].concat();
+        let mut inputs = vec![("gunzip", two)];
+        for (enc, dec) in [("gzip", "gunzip"), ("deflate", "inflate"), ("deflateRaw", "inflateRaw"), ("brotli", "unbrotli"), ("zstd", "unzstd")] {
+            let mut bytes = run(enc, b"hello", WINDOW, WINDOW).unwrap();
+            bytes.push(0);
+            inputs.push((dec, bytes));
         }
-        let part2 = crate::compress::gzip(b"tail", 1);
-        let mut trunc_member = multi.clone();
-        trunc_member.extend_from_slice(&part2[..part2.len() - 1]);
-        assert!(run("gunzip", &trunc_member, 1, 1).is_err());
+        for ((format, input), chunk) in inputs.iter().flat_map(|input| [(input, 1), (input, WINDOW)]) {
+            let mut codec = match *format {
+                "gunzip" => CompressionState::gunzip(),
+                "unbrotli" => CompressionState::unbrotli(),
+                "unzstd" => CompressionState::unzstd().unwrap(),
+                _ => CompressionState::inflate(*format == "inflate"),
+            };
+            let (mut pos, mut all, mut out) = (0, Vec::new(), [0; 64]);
+            while pos < input.len() {
+                let end = input.len().min(pos + chunk);
+                match codec.step(&input[pos..end], &mut out, end == input.len()) {
+                    Ok(p) => {
+                        all.extend_from_slice(&out[..p.produced]);
+                        pos += p.consumed;
+                    }
+                    Err(_) => break,
+                }
+            }
+            assert!(pos < input.len(), "{format}: accepted what follows the data ({chunk})");
+            assert_eq!(all, b"hello", "{format} ({chunk})");
+        }
+        assert!(run("gunzip", &[], 1, 1).is_err());
     }
 }
