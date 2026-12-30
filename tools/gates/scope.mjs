@@ -133,7 +133,7 @@ export function nodeFileInScope(rel, lane, impact) {
   // selected for what it is, imports or reads, whether or not its package is affected
   const selected = impact !== undefined && (impact.changedTests.has(rel) || (impact.changedSupport.size > 0 && importsOneOf(rel, impact.changedSupport)) || (impact.corpusChanged && readsCorpus(rel)) ||
     impact.changedSuites.some(suite => suite.files && new RegExp(suite.files).test(rel)) || mentions(rel, impact.mentioned) ||
-    mentions(rel, impact.programs.filter(file => file.split("/")[1] === rel.split("/")[1]).map(file => basename(file))));
+    impact.programPackages.has(rel.split("/")[1]));
   if (rel.startsWith("packages/")) {
     const pkg = rel.split("/")[1];
     if (lane === "core" && LAPIS_PACKAGE_DIRS.has(pkg)) return false;
@@ -451,6 +451,24 @@ function filesWith(lithRoot, words, dirs) {
 }
 
 /**
+ * The packages with a program in a test tree that contains one of `words`, and those whose test trees import such a program.
+ * A test builds such a program by a name that no word leads to: through another program, a tsconfig or a joined path.
+ */
+function packagesOfPrograms(lithRoot, words) {
+  const found = new Set(filesWith(lithRoot, words, ["packages/*/test/*"]).filter(file => !isTestFile(file)));
+  const tree = found.size ? git(lithRoot, "ls-files", "-z", "--", "packages/*/test/*").split("\0").filter(file => /\.[cm]?[jt]sx?$/.test(file)) : [];
+  const imports = tree.filter(file => existsSync(join(lithRoot, file))).map(file => [file, [...readFileSync(join(lithRoot, file), "utf8").matchAll(IMPORT_RE)]
+    .map(m => relative(lithRoot, resolve(lithRoot, dirname(file), m[1])).split(sep).join("/"))]);
+  // an import of `x.js` is one of the source `x.ts` or `x.tsx`
+  const holds = to => [to, ...[".ts", ".tsx"].map(ext => to.replace(/\.jsx?$/, ext))].some(file => found.has(file));
+  for (let size = -1; size !== found.size;) {
+    size = found.size;
+    for (const [file, targets] of imports) if (targets.some(holds)) found.add(file);
+  }
+  return new Set([...found].map(file => file.split("/")[1]));
+}
+
+/**
  * What the build proved about the crates (tools/gates/built.mjs): the paths that need no rule of their own, the packages that
  * import a native module whose implementation differs, and the words by which a test names what changed.
  */
@@ -622,8 +640,9 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined, b
   // Tests reach packages that package.json does not name, and build crates of their own with cargo. With everything affected
   // there is nothing to add.
   const reached = fullFallback || toolchain ? [] : [...affectedPackages].filter(dir => graph.pkgRevDeps.has(dir)).flatMap(dir => packageWords(lithRoot, dir));
-  // a program in a test tree is built by a test of its package, which names the file and not what the program imports
-  const programs = reached.length ? filesWith(lithRoot, reached, ["packages/*/test/*"]).filter(file => !isTestFile(file)) : [];
+  // a program in a test tree is built by a test of its package or of one that imports it
+  const words = [...proved.mentioned, ...reached];
+  const programPackages = words.length ? packagesOfPrograms(lithRoot, words) : new Set();
   const cargoBuilt = fullFallback ? [] : [...affectedCrates].flatMap(quoted);
 
   // a test outside packages/ may still import what is gone
@@ -654,7 +673,7 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined, b
     corpusChanged: proved.corpus || changed.some(isCorpusPath),
     // a test that reads a file of a crate, of tests/ or of the examples names it, whatever package it is in
     mentioned: [...proved.mentioned, ...reached, ...cargoBuilt, ...changed.filter(p => /^(?:crates|tests|examples)\//.test(p) && !isCorpusPath(p) && !isDocsPath(p)).map(p => basename(p))],
-    programs,
+    programPackages,
     changedSuites: read.suites,
     affectedPackages,
     affectedCrates,
