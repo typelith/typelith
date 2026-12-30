@@ -10,23 +10,26 @@ import { cpSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, wri
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { rustTriple } from "../../packages/compiler/src/util/target.ts";
 import { CRATES, pack } from "../build/crates.mjs";
+import { nativeLith } from "../lib/native-lith.mjs";
+import { mainVersion } from "./version.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const { values } = parseArgs({ options: { packed: { type: "string" }, toolchain: { type: "string" }, rust: { type: "string" } } });
-const prefix = resolve(values.toolchain ?? join(ROOT, "out/toolchain", rustTriple(process.platform, process.arch)));
+const prefix = values.toolchain === undefined ? resolve(nativeLith(), "../..") : resolve(values.toolchain);
 const rust = values.rust ?? readFileSync(join(ROOT, "rust-toolchain.toml"), "utf8").match(/^channel = "(.+)"$/m)[1];
 
 using temp = mkdtempDisposableSync(join(tmpdir(), "crates-try-"));
 const put = (path, text) => { mkdirSync(dirname(join(temp.path, path)), { recursive: true }); writeFileSync(join(temp.path, path), text); };
 const packed = resolve(values.packed ?? join(temp.path, "packed"));
-if (values.packed === undefined) pack("0.0.1", packed);
+if (values.packed === undefined) pack(mainVersion(ROOT, "1", "0".repeat(40)), packed);
 const files = CRATES.map(name => execFileSync("ls", [packed], { encoding: "utf8" }).split("\n").find(file => file.startsWith(name + "-") && /^\d/.test(file.slice(name.length + 1))));
 const version = files[1].slice("typelith-".length, -".crate".length);
 mkdirSync(join(temp.path, "crates"));
 for (const file of files) execFileSync("tar", ["-xzf", join(packed, file), "-C", join(temp.path, "crates")]);
 
+// The requirement that the README tells a user. It has to find what main publishes, which is a version before a release
+const [, requirement] = readFileSync(join(temp.path, "crates", `typelith-${version}`, "README.md"), "utf8").match(/^typelith = "(.+)"$/m);
 // What a user writes; only the place of the crates is another, since they are not published yet
 const crate = (name, source) => {
   put(name + "/Cargo.toml", `[package]
@@ -38,7 +41,7 @@ edition = "2021"
 crate-type = ["staticlib"]
 
 [dependencies]
-typelith = "=${version}"
+typelith = "${requirement}"
 
 [patch.crates-io]
 ${CRATES.map(crate => `${crate} = { path = "../crates/${crate}-${version}" }`).join("\n")}
@@ -104,7 +107,12 @@ pub async fn half(n: f64) -> lith::Result<f64> {
 const env = { ...process.env, RUSTUP_TOOLCHAIN: rust, CARGO_TARGET_DIR: join(temp.path, "target"), LITH_HOME: prefix, LITH_CACHE_DIR: join(temp.path, "cache") };
 for (const name of ["CARGO_ENCODED_RUSTFLAGS", "RUSTFLAGS", "LITH_TOOLCHAIN"]) delete env[name];
 const run = (dir, command, ...args) => execFileSync(command, args, { cwd: join(temp.path, dir), env, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 64 << 20 });
-for (const name of ["greeter", "second"]) run(name, "cargo", "build", "--release");
+for (const name of ["greeter", "second"]) {
+  run(name, "cargo", "build", "--release");
+  // with a source it would be a published one, and the packed crates were not tried
+  const lock = readFileSync(join(temp.path, name, "Cargo.lock"), "utf8");
+  for (const crate of CRATES) if (!lock.includes(`name = "${crate}"\nversion = "${version}"\n`) || lock.includes(`name = "${crate}"\nversion = "${version}"\nsource`)) throw Error(`Cargo did not take the packed ${crate} ${version} for "${requirement}"`);
+}
 
 const lith = join(prefix, "bin/lith");
 run(".", lith, "init", "my-app", "--template", "cli");
