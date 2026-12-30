@@ -1,0 +1,13 @@
+RangeError true false SyntaxError false true
+P 1 Q 2
+P R
+TypeError,RangeError,EvalError
+RangeError r
+SyntaxError s
+Error e
+RangeError URIError true
+false false P
+true false P
+false true P
+true true 1
+false true

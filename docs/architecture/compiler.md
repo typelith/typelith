@@ -6,7 +6,7 @@ The design of the compiler, stage by stage. The sources are in `packages/compile
 
 The type checker is linked into the compiler. It is the only reader of `tsconfig.json` and the only module resolver. The compiler never turns a checker option on in memory, because the editor and `lith` must see the same program; a project that lacks a required option is told so.
 
-tsrs is an upstream checker at a pinned commit plus one patch (`tsrs/prepare.sh` makes the source tree). `crates/lith-checker` puts the subset rules and the writer of the typed tree on top of it.
+tsrs is an upstream checker at a pinned commit plus one patch (`tsrs/prepare.sh` makes the source tree). The patch keeps the upstream rules of the language with one exception: classes are nominal where the checker reduces and narrows unions ([deviation #65](../language/deviations.md#65-no-type-of-the-same-shape-becomes-a-class)). `crates/lith-checker` puts the subset rules and the writer of the typed tree on top of it.
 
 Each module is lowered on its own, from TIR to HIR. What it may know about other modules is collected once, in a small program index. A cached result therefore holds nothing that depends on the rest of the program. A module's dependents are redone only when its *visible surface* changes, not when a function body changes. Code that starts to read a body across modules must add that fact to the surface hash, or stale results are reused.
 

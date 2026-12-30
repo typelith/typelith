@@ -150,6 +150,14 @@ No program: no test program covers it.
 
 No program: no test program covers it.
 
+### #65 No type of the same shape becomes a class
+
+TypeScript reduces a union whose members are alike to one of them, also to a class: `c ? new A() : p` can have the type `A` when `p` is an interface with the members of `A`, and `c ? RangeError : SyntaxError` has the type of one of the two. Here only an instance of `A` or of a subclass has the type `A`. The first expression has the type of the interface, the second is the union of both constructors, and the same holds for the types of members, elements and results. A predicate `x is A` narrows a value of the interface to `A`, where TypeScript leaves the interface. Unions of other types are inferred as in TypeScript.
+
+The output is that of JavaScript. A program can see the difference in the type of an expression without an annotation, and a use of the value as an `A` is refused (`TSS1024`).
+
+No program: the output does not differ; `tests/trace/own/union-keeps-classes-apart.ts`, `tests/trace/own/union-keeps-constructors-apart.ts` and `tests/trace/own/union-reduction-ordinary.ts` fix the types.
+
 ### #28 `Reflect` is limited
 
 There is no `Proxy`, and `Reflect` has no `defineProperty`, `getPrototypeOf`, `setPrototypeOf` or `construct`.

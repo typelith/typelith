@@ -1161,12 +1161,15 @@ own/union-discriminant-class
 own/union-enum
 own/union-eqnull
 own/union-instanceof
+own/union-keeps-classes-apart
+own/union-keeps-constructors-apart
 own/union-nullish
 own/union-optchain
 own/union-optchain-nonnullish
 own/union-optional
 own/union-optional-params
 own/union-receivers
+own/union-reduction-ordinary
 own/union-split-number
 own/union-strnum
 own/union-typeof
