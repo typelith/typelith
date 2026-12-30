@@ -247,6 +247,7 @@ export function __rt_deleteProperty(o: unknown, key: string): boolean {
 // key that cannot be written (a read-only object, a method / accessor, a number / boolean slot given another kind of
 // value) throws TypeError.
 export function __objSet(o: unknown, key: string, value: unknown): void {
+  if (is.array(o)) __rejectArrayMethod(key);
   if (!objectSet(o, key, value)) {
     throw new TypeError(str.concat(str.concat(str.concat("Cannot assign to property '", key), "' of "), __rt_toString(o)));
   }
@@ -386,6 +387,11 @@ export {
   Function$bind as __lib_CallableFunction$prototype$bind,
   Function$call as __lib_CallableFunction$prototype$call,
 };
+
+/** A call `a.pop()` on an array is bound to the library's function, so an own property of that name would be seen by some calls only. */
+export function __rejectArrayMethod(key: string): void {
+  if (isArrayMethod(key)) throw new TypeError(str.concat(str.concat("Cannot replace the array method '", key), "'"));
+}
 
 /** `key in array`: the methods of an array by name (the literal form asks the bindings of the compiler). */
 function isArrayMethod(key: string): boolean {

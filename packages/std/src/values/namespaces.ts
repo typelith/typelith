@@ -99,11 +99,11 @@ class AsyncContextNamespace {
   toString(): string { return "[object AsyncContext]"; }
 }
 
-export const Math$value: unknown = new MathNamespace();
-export const JSON$value: unknown = new JSONNamespace();
-export const Atomics$value: unknown = new AtomicsNamespace();
-export const Intl$value: unknown = new IntlNamespace();
-export const AsyncContext$value: unknown = new AsyncContextNamespace();
+export const Math$value: MathNamespace = new MathNamespace();
+export const JSON$value: JSONNamespace = new JSONNamespace();
+export const Atomics$value: AtomicsNamespace = new AtomicsNamespace();
+export const Intl$value: IntlNamespace = new IntlNamespace();
+export const AsyncContext$value: AsyncContextNamespace = new AsyncContextNamespace();
 
 export {
   AsyncContext$value as __lib_AsyncContext,

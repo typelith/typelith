@@ -108,6 +108,7 @@
 {"name":"own/generic-one-nullish-excluded","src":"c7b97a2978b8e37e","exit":0}
 {"name":"own/json-import","src":"51c30c61eb643821","exit":1}
 {"name":"own/library-function-write","src":"6090d9124df1a21c","exit":0}
+{"name":"own/library-member-write","src":"3736e87d2b730040","exit":0,"deviation":true}
 {"name":"own/library-value-identity","src":"366ee2cb7a1b4144","exit":0}
 {"name":"own/literal-of-stale-read","src":"0f21a2d9168eb215","exit":0}
 {"name":"own/local-class-outer-type-parameter","src":"d225bb9ec833e654","exit":0}
@@ -237,6 +238,7 @@
 {"name":"own/cv-identity","src":"83bfced537c0f9d5","exit":0}
 {"name":"own/cv-static-inherit","src":"64fba7b026c61910","exit":0}
 {"name":"own/guard-fail-missing","src":"0559b705a366f23c","exit":0,"expect":"guard","guard":{"stdout":6,"uncaught":"Uncaught TypeError: expected a number, got undefined"}}
+{"name":"own/method-write-throws","src":"f06cb7d49f3dc8cc","exit":0,"deviation":true}
 {"name":"own/never-value","src":"d75c7af754e4cdf1","exit":0}
 {"name":"own/numeric-member-names","src":"bf8e5c3ac7e006f8","exit":0}
 {"name":"own/object-literal-generic-member","src":"3c02be088b5ba8ca","exit":0}
@@ -244,6 +246,7 @@
 {"name":"own/proto-key-literal","src":"c8fd14b81f309889","exit":0}
 {"name":"own/replaced-value-types","src":"27217d92059dd729","exit":0}
 {"name":"own/side-effects-false","src":"73ee76cd9205b36d","exit":0,"deviation":true}
+{"name":"own/static-method-shadow","src":"1e80d07f90aca7ae","exit":0}
 {"name":"own/switch-chain-two-entries","src":"b5145d1dadf1939c","exit":0}
 {"name":"own/tuple-changed-by-alias","src":"cca83cfc1697d520","exit":0}
 {"name":"own/nullish-of-void","src":"d86bdd675dce0420","exit":0}

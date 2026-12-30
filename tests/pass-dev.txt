@@ -656,6 +656,7 @@ own/layout-inherit
 own/layout-lie
 own/layout-widen
 own/let-receiver-order
+own/library-member-write
 own/library-value-identity
 own/licm-inlined-global-init
 own/licm-refine
@@ -720,6 +721,7 @@ own/math-rust-specials
 own/math-transcendental-ulp
 own/member-closure
 own/method-assign-rejected
+own/method-write-throws
 own/mir-merge-opaque
 own/mix-bank
 own/mix-expr-eval
@@ -978,6 +980,7 @@ own/stack-alloc
 own/stack-alloc-class
 own/stack-alloc-wide
 own/stack-borrow/read
+own/static-method-shadow
 own/static-shadow-undefined
 own/static-values
 own/static-via-subclass

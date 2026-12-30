@@ -718,6 +718,11 @@ pub unsafe fn set_property(
                 Ok(true)
             };
         }
+        // A call `A.f()` that names the declaring class is bound to the method and never asks the class value, so replacing
+        // an own static method would be seen by some calls only. An inherited one is shadowed: those calls probe for it.
+        if ty.kind == ObjectKind::Closure && m.flags & MEMBER_METHOD != 0 && own(m) {
+            return Ok(false);
+        }
         if ty.kind == ObjectKind::Closure && m.flags & (MEMBER_GLOBAL | MEMBER_METHOD) != 0 {
             return Ok(has_writable_property(heap, object, key)
                 && define_data(heap, object, key, v, ty.member_count));

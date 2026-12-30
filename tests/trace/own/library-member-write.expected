@@ -1,0 +1,25 @@
+Date TypeError
+Object TypeError
+Array TypeError
+Number TypeError
+String TypeError
+BigInt TypeError
+Promise TypeError
+Map TypeError
+URL TypeError
+Math TypeError
+JSON TypeError
+Intl TypeError
+Atomics TypeError
+Reflect TypeError
+console TypeError
+performance TypeError
+true 0 false false A 2 1
+array TypeError
+array, parameter TypeError
+array, Reflect.set TypeError
+array, Reflect.set, computed TypeError
+array, computed TypeError
+function TypeError
+3 2
+1 42

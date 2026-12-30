@@ -13,6 +13,8 @@ export interface StdBinding {
   readonly role?: "call" | "new" | undefined;
   /** The I of an instance member `I.prototype.m`, whose function takes the receiver first. Absent for a global and a static member. */
   readonly owner?: string | undefined;
+  /** The global or namespace that a static member belongs to (`Math.max`: "Math"), by its own path. Absent for a global and an instance member. */
+  readonly holder?: string | undefined;
   /** The last name of the path (`Math.max`: "max"), `@@x` for a well-known symbol. Absent for a runtime item. */
   readonly member?: string | undefined;
   /** The member is a well-known symbol, so the path gives the function no name. */

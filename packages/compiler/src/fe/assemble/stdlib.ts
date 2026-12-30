@@ -50,6 +50,7 @@ export interface StdIndexEntryInput {
   /** Structured metadata: when a `__rt_value_<Owner>$prototype$<member>` export supplies a method-value substitute. */
   readonly methodValueFor?: string | undefined;
   readonly owner?: string | undefined;
+  readonly holder?: string | undefined;
   readonly member?: string | undefined;
   readonly symbol?: boolean | undefined;
   readonly def: DefKey;
@@ -58,7 +59,7 @@ export interface StdIndexEntryInput {
 }
 
 /** Grammar of public export names; aliases are resolved independently by GlobalDeclTable. */
-export function stdBindingName(name: string): Pick<StdIndexEntryInput, "tag" | "value" | "role" | "methodValueFor" | "owner" | "member" | "symbol"> | undefined {
+export function stdBindingName(name: string): Pick<StdIndexEntryInput, "tag" | "value" | "role" | "methodValueFor" | "owner" | "holder" | "member" | "symbol"> | undefined {
   if (name.startsWith("__rt_")) {
     const value = name.slice(5);
     if (value.startsWith("value_")) {
@@ -82,7 +83,7 @@ export function stdBindingName(name: string): Pick<StdIndexEntryInput, "tag" | "
   const parts = names.split("$");
   if (symbol !== undefined) parts.push("@@" + symbol);
   return { tag: "lib", value: parts.join("."), role, member: parts.at(-1)!,
-    ...(parts.length === 3 && parts[1] === "prototype" ? { owner: parts[0]! } : {}), ...(symbol === undefined ? {} : { symbol: true }) };
+    ...(parts.length === 3 && parts[1] === "prototype" ? { owner: parts[0]! } : parts.length > 1 ? { holder: parts.slice(0, -1).join(".") } : {}), ...(symbol === undefined ? {} : { symbol: true }) };
 }
 
 /** TIR encodes well-known property keys separately from user strings such as "@@iterator". */
@@ -169,7 +170,7 @@ export class StdIndex {
       const e = entries[i]!;
       const target: StdBindTarget = { def: e.def, kind: e.kind, file: e.file ?? "",
         ...(e.member === undefined ? {} : { member: e.member }), ...(e.role === undefined ? {} : { role: e.role }),
-        ...(e.owner === undefined ? {} : { owner: e.owner }), ...(e.symbol === undefined ? {} : { symbol: e.symbol }) };
+        ...(e.owner === undefined ? {} : { owner: e.owner }), ...(e.holder === undefined ? {} : { holder: e.holder }), ...(e.symbol === undefined ? {} : { symbol: e.symbol }) };
       const table = e.tag === "lib" ? lib : lang;
       const key = e.tag === "lib" ? stdLibKey(e.value, e.role) : e.value;
       const prev = table.get(key);
