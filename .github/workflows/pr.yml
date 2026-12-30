@@ -3,7 +3,9 @@
 # (node tools/gates.mjs --list). `ci` is the one status that a merge requires, next to `check`.
 name: pr
 on:
+  # Only into main: what a pull request into another branch was tested against is not what its base can be changed to later
   pull_request:
+    branches: [main]
   merge_group:
 permissions:
   contents: read
