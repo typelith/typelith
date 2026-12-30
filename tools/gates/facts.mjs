@@ -8,6 +8,8 @@ import * as ts from "../lib/typescript.mjs";
 const SCRIPT = /\.[cm]?[jt]sx?$/, CONFIGURES = /(?:\.(?:sh|ya?ml|toml|nix|gradle|html|ps1|lean)|(?:^|\/)(?:tsconfig[\w.-]*|lith-native|suite)\.json)$/;
 // In a string: a native module, a scoped package, a path, a file name
 const TOKEN = /\blith:native:\w+|@[\w-]+\/[\w./-]*\w|(?:\.{0,2}\/)?[\w.@-]+(?:\/[\w.@-]+)+\/?|[\w-]+(?:\.[\w-]+)*\.\w{1,6}\b/g;
+// In a shell script: the command that a program in quotes is given, `"$lith" bindgen swift`
+const COMMAND = /(?<=^\s*(?:exec )?"\$(?:\w+|\(.*\))" )[a-z]+(?= )/gm;
 const JOIN = new Set(["join", "resolve"]), SAME = new Set(["fileURLToPath", "pathToFileURL", "realpathSync", "String", "normalize"]);
 // These list a directory
 const LIST = new Set(["readdirSync", "readdir", "opendirSync", "opendir", "globSync", "glob"]);
@@ -28,7 +30,7 @@ export function factsOf(file, text) {
   // the start of `"$here/../x"` is not known: it can be the directory of the script, or the root
   if (file.endsWith(".sh")) text = text.replace(/\$(?:\w+|\{\w+\})\//g, "./");
   const code = !CONFIGURES.test(file) ? "" : /\.(?:json|html)$/.test(file) ? text : text.replace(/(?<=^|\s)(?:#|--\s).*/gm, "");
-  return { imports: [], paths: [], tokens: [...tokensIn(code)], words: [], exports: {} };
+  return { imports: [], paths: [], tokens: [...tokensIn(code), ...file.endsWith(".sh") ? code.match(COMMAND) ?? [] : []], words: [], exports: {} };
 }
 
 const tokensIn = text => new Set(text.match(TOKEN));
