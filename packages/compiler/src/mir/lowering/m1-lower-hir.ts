@@ -31,7 +31,7 @@ import {
   type NodeKind,
 } from "../../hir/schema.ts";
 import {
-  BIND_CONST, BIND_IMPORT, BIND_FLAG_CAPTURED, BIND_FLAG_TDZ, DECL_CTOR, DECL_FUNC, DECL_GETTER, DECL_GLOBAL, DECL_METHOD, DECL_SETTER, defRefIndex, isLocalDefRef,
+  BIND_CONST, BIND_IMPORT, BIND_FLAG_CAPTURED, BIND_FLAG_TDZ, DECL_CTOR, DECL_FLAG_HIDDEN, DECL_FUNC, DECL_GETTER, DECL_GLOBAL, DECL_METHOD, DECL_SETTER, defRefIndex, isLocalDefRef, makeLocalDefRef,
   type ReadableSeg,
   DECL_FIELD,
   DECL_FLAG_ASYNC,
@@ -1399,6 +1399,11 @@ export function lowerModuleHirToMir1(seg: ReadableSeg, view: ProgramView, select
     const e = seg.getExport(i);
     if (e.reexportModule !== undefined || !isLocalDefRef(e.targetDef)) continue;
     if (seg.getDecl(defRefIndex(e.targetDef)).kind === DECL_GLOBAL) mod.tdzGlobals.add(seg.resolveDefKey(e.targetDef));
+  }
+  // The same for the slots that say a class has been declared (the only hidden globals, t6-classes.ts): an importer checks the one of an exported class.
+  for (let i = 0; i < seg.declCount; i++) {
+    const d = seg.getDecl(i);
+    if (d.kind === DECL_GLOBAL && (d.flags & DECL_FLAG_HIDDEN) !== 0) mod.tdzGlobals.add(seg.resolveDefKey(makeLocalDefRef(i)));
   }
   for (let i = 0; i < seg.declCount; i++) {
     const decl = seg.getDecl(i);
