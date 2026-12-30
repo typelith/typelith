@@ -1,5 +1,5 @@
 // AUTO-GENERATED from tools/wire/checker-gen.mjs; do not edit.
-use tsrs_ast::{FlowFlags, FunctionFlags, Kind, ModifierFlags, NodeFlags, SymbolFlags};
+use tsrs_ast::{FunctionFlags, Kind, ModifierFlags, NodeFlags, SymbolFlags};
 use tsrs_checker::{ElementFlags, ObjectFlags, SignatureFlags, TypeFlags};
 
 /// The name, the value here, and the value in packages/compiler/src/fe/checker/flags.gen.ts.
@@ -9,12 +9,6 @@ pub const ROWS: &[(&str, u32, u32)] = &[
     ("EF_Rest", ElementFlags::Rest.bits(), 4),
     ("EF_Variable", ElementFlags::Variable.bits(), 12),
     ("EF_Variadic", ElementFlags::Variadic.bits(), 8),
-    ("FF_ArrayMutation", FlowFlags::ArrayMutation.bits(), 256),
-    ("FF_Assignment", FlowFlags::Assignment.bits(), 16),
-    ("FF_BranchLabel", FlowFlags::BranchLabel.bits(), 4),
-    ("FF_Call", FlowFlags::Call.bits(), 512),
-    ("FF_Condition", FlowFlags::Condition.bits(), 96),
-    ("FF_TrueCondition", FlowFlags::TrueCondition.bits(), 32),
     ("GF_Abstract", SignatureFlags::Abstract.bits(), 8),
     ("GF_IsSignatureCandidateForOverloadFailure", SignatureFlags::IsSignatureCandidateForOverloadFailure.bits(), 256),
     ("K_AmpersandAmpersandEqualsToken", Kind::AmpersandAmpersandEqualsToken as u32, 76),

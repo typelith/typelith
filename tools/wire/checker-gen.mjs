@@ -7,8 +7,8 @@ import { join } from "node:path";
 
 const root = join(import.meta.dirname, "../..");
 const CRATE = "crates/lith-checker", FRONT = "packages/compiler/src/fe/checker";
-const HANDLES = new Set(["Node", "Type", "Sym", "Sig", "Index", "Flow"]);
-const RUST = { Node: "Node", Type: "Type", Sym: "Symbol", Sig: "Signature", Index: "IndexInfo", Flow: "FlowNode" };
+const HANDLES = new Set(["Node", "Type", "Sym", "Sig", "Index"]);
+const RUST = { Node: "Node", Type: "Type", Sym: "Symbol", Sig: "Signature", Index: "IndexInfo" };
 const snake = (s) => s.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
 
 function apiFiles() {
@@ -51,13 +51,12 @@ function apiFiles() {
 // Handles into the arena of the checker in this process; 0 is none. A handle of one kind is not one of another.
 import * as q from "lith:native:checker";
 
-declare const NODE: unique symbol, TYPE: unique symbol, SYM: unique symbol, SIG: unique symbol, INDEX: unique symbol, FLOW: unique symbol, CHECKER: unique symbol;
+declare const NODE: unique symbol, TYPE: unique symbol, SYM: unique symbol, SIG: unique symbol, INDEX: unique symbol, CHECKER: unique symbol;
 export type Node = number & { readonly [NODE]: true };
 export type Type = number & { readonly [TYPE]: true };
 export type Sym = number & { readonly [SYM]: true };
 export type Sig = number & { readonly [SIG]: true };
 export type Index = number & { readonly [INDEX]: true };
-export type Flow = number & { readonly [FLOW]: true };
 /** A checker that this thread holds. */
 export type Checker = number & { readonly [CHECKER]: true };
 
@@ -65,7 +64,7 @@ ${ts.join("\n")}
 `]];
 }
 
-const PREFIX = { K: "Kind", TF: "TypeFlags", OF: "ObjectFlags", SF: "SymbolFlags", NF: "NodeFlags", MF: "ModifierFlags", EF: "ElementFlags", GF: "SignatureFlags", FF: "FlowFlags", UF: "FunctionFlags" };
+const PREFIX = { K: "Kind", TF: "TypeFlags", OF: "ObjectFlags", SF: "SymbolFlags", NF: "NodeFlags", MF: "ModifierFlags", EF: "ElementFlags", GF: "SignatureFlags", UF: "FunctionFlags" };
 
 /** The names of constants in the sources of the front end. */
 function usedConstants(dir = join(root, FRONT), used = new Set()) {
@@ -80,7 +79,7 @@ function usedConstants(dir = join(root, FRONT), used = new Set()) {
 function flagFiles(names, values) {
   const row = (w) => { const at = w.indexOf("_"), of = PREFIX[w.slice(0, at)]; return `    ("${w}", ${of}::${w.slice(at + 1)}${of === "Kind" ? " as u32" : ".bits()"}, ${values.get(w) ?? 0}),`; };
   return [[CRATE + "/src/flags.gen.rs", `// AUTO-GENERATED from tools/wire/checker-gen.mjs; do not edit.
-use tsrs_ast::{FlowFlags, FunctionFlags, Kind, ModifierFlags, NodeFlags, SymbolFlags};
+use tsrs_ast::{FunctionFlags, Kind, ModifierFlags, NodeFlags, SymbolFlags};
 use tsrs_checker::{ElementFlags, ObjectFlags, SignatureFlags, TypeFlags};
 
 /// The name, the value here, and the value in packages/compiler/src/fe/checker/flags.gen.ts.

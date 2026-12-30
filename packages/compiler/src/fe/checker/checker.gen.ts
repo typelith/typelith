@@ -2,13 +2,12 @@
 // Handles into the arena of the checker in this process; 0 is none. A handle of one kind is not one of another.
 import * as q from "lith:native:checker";
 
-declare const NODE: unique symbol, TYPE: unique symbol, SYM: unique symbol, SIG: unique symbol, INDEX: unique symbol, FLOW: unique symbol, CHECKER: unique symbol;
+declare const NODE: unique symbol, TYPE: unique symbol, SYM: unique symbol, SIG: unique symbol, INDEX: unique symbol, CHECKER: unique symbol;
 export type Node = number & { readonly [NODE]: true };
 export type Type = number & { readonly [TYPE]: true };
 export type Sym = number & { readonly [SYM]: true };
 export type Sig = number & { readonly [SIG]: true };
 export type Index = number & { readonly [INDEX]: true };
-export type Flow = number & { readonly [FLOW]: true };
 /** A checker that this thread holds. */
 export type Checker = number & { readonly [CHECKER]: true };
 
@@ -284,10 +283,6 @@ export const isUndefinedSymbol = (c: Checker, s: Sym): boolean => q.isUndefinedS
 export const isUnassignedLet = (c: Checker, d: Node): boolean => q.isUnassignedLet(c, d) !== 0;
 export const isWriteOnly = (n: Node): boolean => q.isWriteOnly(n) !== 0;
 export const isOutermostChain = (n: Node): boolean => q.isOutermostChain(n) !== 0;
-export const flowOf = (n: Node): Flow => q.flowOf(n) as Flow;
-export const flowFlags = (f: Flow): number => q.flowFlags(f);
-export const flowNode = (f: Flow): Node => q.flowNode(f) as Node;
-export const flowAntecedent = (f: Flow): Flow => q.flowAntecedent(f) as Flow;
 export const questionDot = (n: Node): Node => q.questionDot(n) as Node;
 export const templateHead = (n: Node): Node => q.templateHead(n) as Node;
 export const spanLiteral = (n: Node): Node => q.spanLiteral(n) as Node;

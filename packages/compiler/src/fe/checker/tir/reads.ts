@@ -1,35 +1,53 @@
-// Identifiers. A read of a binding has the checker's flow type, except where the narrowing is a collapse of structure and no nominal fact:
-// where control flow merges, subtype reduction picks one of several types with the same members, as `A | B | Shape` becomes the class A, while
-// the value may be a B. There the declared type is written, which is assignable both ways. A narrowing to a class is kept only when the flow
-// graph proves it: a positive `instanceof` or an assignment of an instance dominates the read. The back end checks every narrowed read, so a
-// wrong flow fact throws a TypeError and never misreads.
+// Identifiers. A read of a binding has the checker's flow type. The back end checks every narrowed read, so a wrong flow fact throws a TypeError
+// and never misreads.
 import {
-  declarations, declaredType, exportSymbol, fileOf, flowAntecedent, flowFlags, flowNode, flowOf, initializer, isAssignable, isDeclarationFile, isUndefinedSymbol, isWriteOnly, kind, left, nodeName, nonNullable,
-  operator, parent, prefixOperand, prefixOperator, right, shorthandValue, symbolAt, symbolFlags, symbolName, symbolOfDeclaration, text, typeAt, typeFlags, typeOfSymbol, typeSymbol, valueDeclaration, type Flow, type Node,
-  type Sym, type Type,
+  declarations, exportSymbol, expression, fileOf, isDeclarationFile, isUndefinedSymbol, isWriteOnly, kind, nodeName, operator, parent, prefixOperator, readSymbol, shorthandValue, symbolAt, symbolFlags, symbolName, text, typeAt, typeFlags, typeOfSymbol, valueDeclaration,
+  type Node, type Sym, type Type,
 } from "../checker.gen.ts";
 import {
-  FF_ArrayMutation, FF_Assignment, FF_BranchLabel, FF_Call, FF_Condition, FF_TrueCondition, K_BinaryExpression, K_BindingElement, K_EqualsToken, K_ExclamationToken, K_ForInStatement, K_Identifier, K_InstanceOfKeyword, K_Parameter,
-  K_PrefixUnaryExpression, K_VariableDeclaration, K_VariableDeclarationList, SF_Alias, SF_Class, TF_Any, TF_Never,
+  K_AmpersandAmpersandEqualsToken, K_AmpersandAmpersandToken, K_BarBarEqualsToken, K_BarBarToken, K_BinaryExpression, K_BindingElement, K_CallExpression, K_CommaToken, K_ElementAccessExpression, K_EqualsEqualsEqualsToken,
+  K_EqualsEqualsToken, K_EqualsToken, K_ExclamationEqualsEqualsToken, K_ExclamationEqualsToken, K_ExclamationToken, K_ForInStatement, K_Identifier, K_NewExpression, K_Parameter, K_ParenthesizedExpression,
+  K_PostfixUnaryExpression, K_PrefixUnaryExpression, K_PropertyAccessExpression, K_QuestionQuestionEqualsToken, K_QuestionQuestionToken, K_VariableDeclaration, SF_Alias, TF_Never,
 } from "../flags.gen.ts";
 import { HK_LIT_STR, HK_LIT_UNDEF, TK_IDENT } from "../../../hir/schema.ts";
 import { BIND_IMPORT, BIND_LET } from "../../../hir/shared/bind-kinds.ts";
 import { IMP_TYPE } from "../../../hir/tree/segment.ts";
 import { TY_STRING, TY_UNDEFINED, TY_UNKNOWN } from "../../../hir/types/type-tags.ts";
-import { isClassType, isStdInternalKey, nonNullish, refTarget, skipParens, unalias } from "../nodes.ts";
-import { outermost } from "../subset/context.ts";
-import { derivesFrom } from "../subset/receivers.ts";
+import { isStdInternalKey } from "../nodes.ts";
 import { isAllUnits } from "./stored.ts";
 import { kindText } from "./unit.ts";
 import type { Writer } from "./writer.ts";
 
-/** More flow nodes than any function has: the walk back over them ends. */
-const FLOW_STEPS = 100_000;
+/** The value of the read `n` goes on as it is: it is no receiver, callee or operand of arithmetic, which null and undefined do not fit. */
+function passesValue(n: Node): boolean {
+  if (kind(n) !== K_Identifier && kind(n) !== K_PropertyAccessExpression && kind(n) !== K_ElementAccessExpression) return false;
+  let top = n;
+  while (kind(parent(top)) === K_ParenthesizedExpression) top = parent(top);
+  const p = parent(top);
+  switch (kind(p)) {
+    case K_PropertyAccessExpression: case K_ElementAccessExpression: case K_CallExpression: case K_NewExpression: return expression(p) !== top;
+    case K_PrefixUnaryExpression: return prefixOperator(p) === K_ExclamationToken;
+    case K_PostfixUnaryExpression: return false;
+    case K_BinaryExpression: return VALUE_OPERATORS.has(operator(p));
+    default: return true;
+  }
+}
+const VALUE_OPERATORS: ReadonlySet<number> = new Set([
+  K_EqualsToken, K_CommaToken, K_EqualsEqualsToken, K_ExclamationEqualsToken, K_EqualsEqualsEqualsToken, K_ExclamationEqualsEqualsToken, K_AmpersandAmpersandToken, K_BarBarToken, K_QuestionQuestionToken,
+  K_AmpersandAmpersandEqualsToken, K_BarBarEqualsToken, K_QuestionQuestionEqualsToken,
+]);
 
 /** A read, or an assignment that passes one on, narrowed to single values is written without them: the back end would check for them. */
 export function widen(w: Writer, n: Node): void {
   const t = typeAt(w.u.c, n);
-  if (!t || w.override.has(n) || !isAllUnits(t)) return;
+  if (!t || w.override.has(n)) return;
+  // The checker reads a place of type `T & {}` as the constraint of T without null and undefined, which is no more proved than the `{}`.
+  const sym = passesValue(n) ? readSymbol(w.u.c, n) : 0 as Sym, param = sym ? w.types.unproven(typeOfSymbol(w.u.c, sym)) : 0 as Type;
+  if (param) {
+    w.override.set(n, w.u.within(n, () => w.types.of(param)));
+    return;
+  }
+  if (!isAllUnits(t)) return;
   const stored = w.stored.typeOf(n);
   if (stored !== t) w.override.set(n, w.types.of(w.stored.sameKind(t, stored)));
 }
@@ -97,56 +115,5 @@ function flowType(w: Writer, n: Node, sym: Sym): number {
   if (w.override.has(n) || !flow || !declared) return w.typeAt(n);
   // The checker thinks that this path is never taken, but an unchecked index or a call between can take it: the value is unknown there.
   if (typeFlags(flow) & TF_Never && !(typeFlags(declared) & TF_Never)) return w.u.types.prim(TY_UNKNOWN);
-  if ((typeFlags(flow) | typeFlags(declared)) & TF_Any) return w.typeAt(n);
-  for (const t of [declared, nonNullable(c, declared)]) {
-    if (t !== flow && isAssignable(c, t, flow) && isAssignable(c, flow, t) && (isCollapsed(w, flow, t) || !isProven(w, n, sym, typeSymbol(refTarget(nonNullish(flow)[0]!))))) return w.u.within(n, () => w.types.of(t));
-  }
   return w.typeAt(n);
-}
-/** The flow type singles out no class within the declared type: unless it is one class, related to each class that the declared type names. */
-function isCollapsed(w: Writer, flow: Type, declared: Type): boolean {
-  const [only, ...more] = nonNullish(flow);
-  if (only === undefined || more.length > 0 || !isClassType(only)) return true;
-  return nonNullish(declared).some((d) => !isClassType(d) || !derivesFrom(w.u.c, only, typeSymbol(refTarget(d))) && !derivesFrom(w.u.c, d, typeSymbol(refTarget(only))));
-}
-/** Back along single predecessors of the read, the first fact about `sym` says that it is an instance of `cls`. */
-function isProven(w: Writer, n: Node, sym: Sym, cls: Sym): boolean {
-  const c = w.u.c;
-  let f: Flow = flowOf(n);
-  for (let steps = 0; f && steps < FLOW_STEPS; steps++) {
-    const flags = flowFlags(f);
-    if (flags & FF_Assignment) {
-      const value = assignedTo(w, flowNode(f), sym);
-      if (value !== undefined) {
-        const all = value ? nonNullish(typeAt(c, value)) : [];
-        return all.length > 0 && all.every((m) => isClassType(m) && derivesFrom(c, m, cls));
-      }
-    } else if (flags & FF_Condition) {
-      if (isInstanceTest(w, flowNode(f), sym, (flags & FF_TrueCondition) !== 0, cls)) return true;
-    } else if (!(flags & (FF_BranchLabel | FF_Call | FF_ArrayMutation))) return false;
-    f = flowAntecedent(f); // none where several branches meet
-  }
-  return false;
-}
-/** What an assignment writes to `sym`: 0 when it is not one expression; undefined when it writes something else */
-function assignedTo(w: Writer, target: Node, sym: Sym): Node | undefined {
-  const c = w.u.c, none = 0 as Node;
-  if (!target) return undefined;
-  if (kind(target) === K_VariableDeclaration) {
-    if (symbolOfDeclaration(c, target) !== sym) return undefined;
-    return kind(nodeName(target)) === K_Identifier && kind(parent(target)) === K_VariableDeclarationList ? initializer(target) : none;
-  }
-  if (symbolAt(c, target) !== sym) return undefined;
-  const p = kind(target) === K_Identifier ? parent(outermost(target)) : none;
-  return p && kind(p) === K_BinaryExpression && operator(p) === K_EqualsToken && skipParens(left(p)) === target ? right(p) : none;
-}
-function isInstanceTest(w: Writer, test: Node, sym: Sym, holds: boolean, cls: Sym): boolean {
-  const c = w.u.c;
-  let e = skipParens(test), positive = holds;
-  for (; kind(e) === K_PrefixUnaryExpression && prefixOperator(e) === K_ExclamationToken; e = skipParens(prefixOperand(e))) positive = !positive;
-  if (!positive || kind(e) !== K_BinaryExpression || operator(e) !== K_InstanceOfKeyword) return false;
-  const value = skipParens(left(e));
-  if (kind(value) !== K_Identifier || symbolAt(c, value) !== sym) return false;
-  const of = unalias(c, symbolAt(c, skipParens(right(e))));
-  return of !== 0 && (symbolFlags(of) & SF_Class) !== 0 && derivesFrom(c, declaredType(c, of), cls);
 }

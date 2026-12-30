@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use rustc_hash::FxHashMap;
 use tsrs_api::session::SnapshotData;
-use tsrs_ast::{self as ast, Diagnostic, FlowNode, Kind, ModifierFlags, Node, SourceFile, Symbol};
+use tsrs_ast::{self as ast, Diagnostic, Kind, ModifierFlags, Node, SourceFile, Symbol};
 use tsrs_checker::*;
 use tsrs_compiler::Program;
 use tsrs_core::{P, arena::{Region, RegionScope}, ScriptTarget, context::Context, json::Value};
@@ -526,13 +526,6 @@ pub fn push(x: f64, handle: u32) {
 pub fn literal_type(x: f64, like: u32) -> u32 {
     let elements: Vec<P<Type>> = held(x).pushed.drain(..).map(p).collect();
     h(cx(x).lith_literal_type(p(like), &elements))
-}
-/// The node before `f` in the flow; none where several branches meet.
-fn single_antecedent(f: P<FlowNode>) -> Option<P<FlowNode>> {
-    match f.antecedents() {
-        Some(l) => l.next.get().is_none().then_some(l.flow),
-        None => f.antecedent(),
-    }
 }
 /// The value of a numeric literal as the scanner reads it.
 #[lith::export]
