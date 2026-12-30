@@ -3,6 +3,15 @@ set -euo pipefail
 ulimit -c 0
 cd "$(dirname "$0")/../.."
 config=$(node tools/embedded32/embedded32.mjs check)
+# The tools of LLVM are those of LITH_LLVM, as everywhere; without it those of PATH.
+tool() {
+  local path=${LITH_LLVM:+$LITH_LLVM/}$1
+  command -v "$path" > /dev/null || { echo "embedded32: no $1 in ${LITH_LLVM:-PATH}; set LITH_LLVM to the bin of an LLVM (tools/build/llvm-release.mjs)" >&2; exit 1; }
+  echo "$path"
+}
+clang=$(tool clang)
+readelf=$(tool llvm-readelf)
+nm=$(tool llvm-nm)
 # Only preflight can report NOT-RUN. A tool exiting 2 during the build is a failure.
 trap 'rc=$?; if [[ $rc == 2 ]]; then exit 1; fi; exit "$rc"' EXIT
 { IFS= read -r target; IFS= read -r root; IFS= read -r sdk; } <<< "$config"
@@ -28,12 +37,13 @@ while IFS= read -r input; do inputs+=("$input"); done < out/embedded32/inputs
 out=${inputs[0]}
 build() {
   local module=$1 runtime=$2 elf=$3
-  llc -mtriple="$target" -mcpu=cortex-m33 -float-abi=hard -O2 -filetype=obj \
+  # the code generator alone, without the passes of clang, which could remove an operation that the check below looks for
+  "$clang" --target="$target" -mcpu=cortex-m33 -mfloat-abi=hard -O2 -Xclang -disable-llvm-passes -c \
     "out/embedded32/$module.ll" -o "out/embedded32/$module.o"
   rustc --sysroot "$root" --edition 2021 --target "$target" "${inputs[@]:1}" \
     -C panic=abort -C opt-level=2 -C link-arg=-Ttests/embedded32/mps2.ld \
     -C link-arg="out/embedded32/$module.o" "tests/embedded32/$runtime.rs" -o "$elf"
-  llvm-readelf -h "$elf"
+  "$readelf" -h "$elf"
 }
 qemu=(qemu-system-arm)
 if [[ $sdk != - ]]; then
@@ -52,7 +62,7 @@ for mode in --dev --release; do
   LITH_TS_ENTRY=$(cat out/embedded32/entry)
   export LITH_TS_ENTRY
   build firmware firmware out/app.elf
-  llvm-nm out/app.elf > out/embedded32/symbols
+  "$nm" out/app.elf > out/embedded32/symbols
   if grep -E '__aeabi_(d|f2d|[ui]+2d)' out/embedded32/symbols; then
     echo "unexpected software double operation" >&2
     exit 1
