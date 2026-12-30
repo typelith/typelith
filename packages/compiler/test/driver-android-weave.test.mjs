@@ -46,19 +46,19 @@ const PROBE = `public class Probe {
 }
 `;
 
-function build(root) {
+async function build(root) {
   const h = createNodeCliHost({ ...process.env, LITH_ANDROID_JAR: jar });
   const sources = readdirSync(join(firmware, "lith/lapis")).filter(f => f.endsWith(".java")).sort().map(f => join(firmware, "lith/lapis", f));
-  const hostDex = buildFirmwareDex(h, undefined, join(root, "fw"), sources);
+  const hostDex = await buildFirmwareDex(h, undefined, join(root, "fw"), sources);
   const woven = join(root, "woven");
-  weaveCallbacks(h, woven, SPECS, hostDex);
+  await weaveCallbacks(h, woven, SPECS, hostDex);
   return { woven, hostDex };
 }
 
-test("abstract-class callbacks: javac + d8 weave the shim into the firmware dex (real android.jar API 29)", { skip: skipTools }, () => {
+test("abstract-class callbacks: javac + d8 weave the shim into the firmware dex (real android.jar API 29)", { skip: skipTools }, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-weave-"));
   const root = tmp.path;
-  const { woven } = build(root);
+  const { woven } = await build(root);
   assert.ok(existsSync(join(woven, "classes.dex")));
   const name = [...callbackSources(SPECS).keys()][0];
   for (const c of [`${name}.class`, `${name}$Listener.class`]) assert.ok(existsSync(join(woven, "lith/callbacks", c)), c);
@@ -67,10 +67,10 @@ test("abstract-class callbacks: javac + d8 weave the shim into the firmware dex 
   assert.ok(dex.includes("Llith/lapis/LapisActivity;") && dex.includes("Llith/callbacks/" + name + ";"));
 });
 
-test("abstract-class callbacks: ART loads the woven shim and it forwards every override to its Listener", { skip: skipDevice }, () => {
+test("abstract-class callbacks: ART loads the woven shim and it forwards every override to its Listener", { skip: skipDevice }, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-weave-"));
   const root = tmp.path;
-  const { woven } = build(root);
+  const { woven } = await build(root);
   mkdirSync(join(root, "probe"));
   writeFileSync(join(root, "Probe.java"), PROBE);
   const javac = spawnSync("javac", ["--release", "8", "-proc:none", "-nowarn", "-classpath", `${jar}:${woven}`, "-d", join(root, "probe"), join(root, "Probe.java")], { encoding: "utf8" });

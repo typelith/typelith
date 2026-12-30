@@ -99,7 +99,7 @@ export function loadAppBundleConfig(
   return parseAppConfig(file, host.frontendFs.readFileUtf8(file)!);
 }
 
-export function writeAppBundle(
+export async function writeAppBundle(
   host: MobileCliHost,
   app: AppConfig,
   os: TargetOs,
@@ -108,7 +108,7 @@ export function writeAppBundle(
   outputPath: string,
   emit: string | undefined,
   apk: boolean,
-): void {
+): Promise<void> {
   const dir = emit ? outputPath : outputPath + ".bundle";
   const files = bundleFiles(app, os, needs, androidFirmware(host, prefix, os === "android" && apk));
   host.mkdirp(dir);
@@ -119,5 +119,5 @@ export function writeAppBundle(
     if (!files.has(stale) && host.exists(path)) host.removeDir(path);
   }
   for (const [file, data] of files) host.writeFile(host.join(dir, file), data);
-  if (!emit && os === "android" && !apk) weaveCallbacks(host, dir, needs.get("abstractCallbacks") ?? []);
+  if (!emit && os === "android" && !apk) await weaveCallbacks(host, dir, needs.get("abstractCallbacks") ?? []);
 }

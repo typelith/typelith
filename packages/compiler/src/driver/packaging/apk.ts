@@ -100,16 +100,17 @@ export interface ApkRequest {
 /** What removes an output directory of an earlier build. */
 export type ApkHost = DriverHost & { removeDir(path: string): void };
 
-function must(host: DriverHost, what: string, command: string | readonly string[], args: readonly string[]): void {
+/** Each of these runs for seconds: as a tool of the build it ends with `lith` when a signal comes. */
+async function must(host: DriverHost, what: string, command: string | readonly string[], args: readonly string[]): Promise<void> {
   const [cmd, ...pre] = typeof command === "string" ? [command] : command;
-  const r = host.run(cmd!, [...pre, ...args]);
+  const r = await host.runTool(cmd!, [...pre, ...args]);
   // Status -1: the program did not start, so none of the places a tool is looked for had it
   const looked = r.status < 0 ? "Searched ANDROID_BUILD_TOOLS, ANDROID_HOME/build-tools/<ANDROID_BUILD_TOOLS_VERSION, default 35.0.0> and PATH; D8 / AAPT2 / ZIPALIGN / APKSIGNER / JAVAC / KEYTOOL also name a tool directly.\n" : "";
   if (r.status !== 0) throw new Error(`${what} failed (${cmd}, exit code ${r.status}):\n${looked}${r.stderr ?? ""}${r.stdout ?? ""}`);
 }
 
 /** javac + d8 of the firmware: `<dir>/host.dex`. The firmware's sources come from the toolchain prefix (or LITH_ANDROID_FIRMWARE). */
-export function buildFirmwareDex(host: ApkHost, prefix: string | undefined, dir: string, firmwareSources: readonly string[]): string {
+export async function buildFirmwareDex(host: ApkHost, prefix: string | undefined, dir: string, firmwareSources: readonly string[]): Promise<string> {
   const compileJar = host.env("LITH_ANDROID_COMPILE_JAR") ??
     (host.env("ANDROID_HOME") ? host.join(host.env("ANDROID_HOME")!, "platforms", `android-${ANDROID_COMPILE_SDK}`, "android.jar") : undefined);
   if (!compileJar || !host.exists(compileJar)) throw new Error(`APK needs android.jar of android-${ANDROID_COMPILE_SDK} (ANDROID_HOME or LITH_ANDROID_COMPILE_JAR)`);
@@ -118,23 +119,23 @@ export function buildFirmwareDex(host: ApkHost, prefix: string | undefined, dir:
   // The jar takes the whole directory: a class of a source that is gone must not stay in it.
   host.removeDir(classes);
   host.mkdirp(classes);
-  must(host, "javac (firmware)", jdkTool(host, "javac"), ["--release", "8", "-proc:none", "-nowarn", "-classpath", compileJar, "-d", classes, ...firmwareSources]);
+  await must(host, "javac (firmware)", jdkTool(host, "javac"), ["--release", "8", "-proc:none", "-nowarn", "-classpath", compileJar, "-d", classes, ...firmwareSources]);
   // d8 reads a jar, so nested classes (Outer$Inner) need no listing
   const jar = host.join(dir, "firmware.jar");
-  must(host, "jar (firmware)", jdkTool(host, "jar"), ["cf", jar, "-C", classes, "."]);
+  await must(host, "jar (firmware)", jdkTool(host, "jar"), ["cf", jar, "-C", classes, "."]);
   const out = host.join(dir, "host-dex");
   host.mkdirp(out);
-  must(host, "d8 (firmware)", sdkTool(host, "D8", "d8"), ["--min-api", String(ANDROID_API), "--lib", compileJar, "--output", out, jar]);
+  await must(host, "d8 (firmware)", sdkTool(host, "D8", "d8"), ["--min-api", String(ANDROID_API), "--lib", compileJar, "--output", out, jar]);
   return host.join(out, "classes.dex");
 }
 
-export function buildApk(host: DriverHost, r: ApkRequest, firmwareDex: string): void {
+export async function buildApk(host: DriverHost, r: ApkRequest, firmwareDex: string): Promise<void> {
   const manifest = host.join(r.bundleDir, "AndroidManifest.xml");
   if (!host.exists(manifest)) throw new Error("APK needs the AndroidManifest.xml of --bundle-app: " + manifest);
   let dex = firmwareDex;
   if (r.callbacks.length) {
     const woven = host.join(r.bundleDir, "woven");
-    weaveCallbacks(host, woven, r.callbacks, firmwareDex);
+    await weaveCallbacks(host, woven, r.callbacks, firmwareDex);
     dex = host.join(woven, "classes.dex");
   }
   const compileJar = host.env("LITH_ANDROID_COMPILE_JAR") ?? host.join(host.env("ANDROID_HOME") ?? "", "platforms", `android-${ANDROID_COMPILE_SDK}`, "android.jar");
@@ -143,10 +144,10 @@ export function buildApk(host: DriverHost, r: ApkRequest, firmwareDex: string): 
   const config = host.join(r.bundleDir, MEDIA_CONFIG);
   const resources: string[] = [];
   if (host.exists(config)) {
-    must(host, "aapt2 compile", aapt, ["compile", "-o", r.bundleDir, config]);
+    await must(host, "aapt2 compile", aapt, ["compile", "-o", r.bundleDir, config]);
     resources.push(host.join(r.bundleDir, "xml_cleartext_media.xml.flat"));
   }
-  must(host, "aapt2 link", aapt, ["link", "-o", base, "--manifest", manifest, "-I", compileJar,
+  await must(host, "aapt2 link", aapt, ["link", "-o", base, "--manifest", manifest, "-I", compileJar,
     "--min-sdk-version", String(ANDROID_API), "--target-sdk-version", String(ANDROID_COMPILE_SDK), ...(r.debuggable ? ["--debug-mode"] : []), "--auto-add-overlay", ...resources]);
   const entries: { name: string; data: Uint8Array; deflate?: boolean }[] = readZip(host.readFile(base), base).filter(e => !e.name.endsWith("/")).map(e => ({ name: e.name, data: e.data }));
   const app = host.readFile(r.lib);
@@ -160,9 +161,9 @@ export function buildApk(host: DriverHost, r: ApkRequest, firmwareDex: string): 
   const unaligned = host.join(r.bundleDir, "unaligned.apk");
   host.writeFile(unaligned, writeStoredZip(entries));
   const aligned = host.join(r.bundleDir, "aligned.apk");
-  must(host, "zipalign", sdkTool(host, "ZIPALIGN", "zipalign"), ["-f", "-P", "16", "4", unaligned, aligned]);
-  const keystore = signingKeystore(host);
-  must(host, "apksigner", sdkTool(host, "APKSIGNER", "apksigner"), ["sign", "--ks", keystore, ...keyArgs(host), "--v4-signing-enabled", "false", "--out", r.out, aligned]);
+  await must(host, "zipalign", sdkTool(host, "ZIPALIGN", "zipalign"), ["-f", "-P", "16", "4", unaligned, aligned]);
+  const keystore = await signingKeystore(host);
+  await must(host, "apksigner", sdkTool(host, "APKSIGNER", "apksigner"), ["sign", "--ks", keystore, ...keyArgs(host), "--v4-signing-enabled", "false", "--out", r.out, aligned]);
 }
 
 /**
@@ -182,7 +183,7 @@ function keyArgs(host: DriverHost): string[] {
  * The keystore that signs: LITH_ANDROID_KEYSTORE, which must exist (a mistyped path must not sign with a new debug key), else the
  * local debug key `$HOME/.android/lith-debug.keystore` (`%USERPROFILE%` on Windows), generated with keytool on first use.
  */
-export function signingKeystore(host: DriverHost): string {
+export async function signingKeystore(host: DriverHost): Promise<string> {
   const explicit = host.env("LITH_ANDROID_KEYSTORE");
   if (explicit !== undefined) {
     if (host.exists(explicit)) return explicit;
@@ -196,7 +197,7 @@ export function signingKeystore(host: DriverHost): string {
   // Builds that start together each make a key of their own; the first one published is the one all of them sign with.
   const temp = host.cacheFs.temp(path);
   const keytool = host.env("KEYTOOL") ?? jdkTool(host, "keytool");
-  must(host, "keytool (generate debug key)", keytool, ["-genkeypair", "-keystore", temp, "-storepass", "android", "-keypass", "android", "-alias", "lithdebug",
+  await must(host, "keytool (generate debug key)", keytool, ["-genkeypair", "-keystore", temp, "-storepass", "android", "-keypass", "android", "-alias", "lithdebug",
     "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000", "-dname", "CN=Lith Debug,O=Lith,C=US"]);
   try { host.cacheFs.link(temp, path); }
   catch (e) { if (!host.exists(path)) throw e; }
@@ -220,16 +221,16 @@ export interface ApkJob {
 }
 
 /** The tail of `lith build --apk` after the library link: firmware dex (its sources, listed by firmware.json) and buildApk. */
-export function packageApk(host: ApkHost & { assetDirectory(dir: string): string[] }, job: ApkJob): void {
+export async function packageApk(host: ApkHost & { assetDirectory(dir: string): string[] }, job: ApkJob): Promise<void> {
   const dir = job.apk + ".bundle";
   const left = job.firmware.optional.filter(c => !job.jvmClasses.includes(c)).map(c => c + ".java");
   const sources = job.firmware.sources.flatMap(d => host.assetDirectory(host.join(job.firmware.dir, d)).filter(f => f.endsWith(".java")).sort()
     .filter(f => !left.includes(d + "/" + f)).map(f => host.join(job.firmware.dir, d, f)));
-  const dex = buildFirmwareDex(host, job.prefix, dir, sources);
-  buildApk(host, { bundleDir: dir, lib: job.lib, ...(job.shared ? { shared: job.shared } : {}), abi: ANDROID_ABI[job.rust]!, out: job.apk, debuggable: !job.release, callbacks: job.callbacks, licenses: job.licenses }, dex);
+  const dex = await buildFirmwareDex(host, job.prefix, dir, sources);
+  await buildApk(host, { bundleDir: dir, lib: job.lib, ...(job.shared ? { shared: job.shared } : {}), abi: ANDROID_ABI[job.rust]!, out: job.apk, debuggable: !job.release, callbacks: job.callbacks, licenses: job.licenses }, dex);
 }
 
-export function finishApkBuild(
+export async function finishApkBuild(
   host: MobileCliHost,
   apk: string,
   lib: string,
@@ -240,8 +241,8 @@ export function finishApkBuild(
   result?: { output?: string },
   shared: readonly string[] = [],
   licenses?: string,
-): void {
-  packageApk(host, {
+): Promise<void> {
+  await packageApk(host, {
     apk,
     lib,
     shared,

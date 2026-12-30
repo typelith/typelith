@@ -412,7 +412,7 @@ export function jdkTool(host: DriverHost, name: string): string {
 }
 
 /** android.jar defaults to the SDK's API 29 platform, the baseline the callbacks were bound against. */
-export function weaveCallbacks(host: DriverHost, dir: string, callbacks: readonly string[], hostDex?: string): void {
+export async function weaveCallbacks(host: DriverHost, dir: string, callbacks: readonly string[], hostDex?: string): Promise<void> {
   if (!callbacks.length) return;
   const home = host.env("ANDROID_HOME");
   const jar = host.env("LITH_ANDROID_JAR") ?? (home ? host.join(home, "platforms", `android-${ANDROID_API}`, "android.jar") : undefined);
@@ -430,9 +430,9 @@ export function weaveCallbacks(host: DriverHost, dir: string, callbacks: readonl
     const extra = (source.match(/public interface Listener\d+ /g) ?? []).map((_, i) => `$Listener${i}.class`);
     for (const suffix of [".class", "$Listener.class", ...extra, ...(extra.length > 0 ? ["$Fan.class"] : [])]) classes.push(host.join(dir, "lith", "callbacks", name + suffix));
   }
-  const compile = host.run(jdkTool(host, "javac"), ["--release", "8", "-proc:none", "-classpath", jar, "-d", dir, ...java]);
+  const compile = await host.runTool(jdkTool(host, "javac"), ["--release", "8", "-proc:none", "-classpath", jar, "-d", dir, ...java]);
   if (compile.status !== 0) throw new Error("javac: " + compile.stderr);
   const [d8, ...pre] = sdkTool(host, "D8", "d8");
-  const merged = host.run(d8!, [...pre, "--min-api", String(ANDROID_API), "--lib", jar, "--output", dir, dex, ...classes]);
+  const merged = await host.runTool(d8!, [...pre, "--min-api", String(ANDROID_API), "--lib", jar, "--output", dir, dex, ...classes]);
   if (merged.status !== 0 || !host.exists(host.join(dir, "classes.dex"))) throw new Error("d8: " + merged.stderr);
 }
