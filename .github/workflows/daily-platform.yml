@@ -1,0 +1,93 @@
+# One platform of daily.yml: its toolchain, then its suites. A platform whose toolchain was not built runs none of them, and the
+# others are not held up by it.
+name: daily-platform
+on:
+  workflow_call:
+    inputs:
+      platform: { type: string, required: true }
+      os: { type: string, required: true }
+      parallel: { type: number, required: true }
+      matrix: { type: string, required: true }
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/llvm
+      - run: |
+          node tools/lith-native.mjs prefix
+          node tools/lith-native.mjs archive
+          node tools/build/package-outputs.mjs # they are sources of lith
+          node tools/lith-native.mjs build
+      # The runtime in one file, which many tests link. Its stamp says what it was made of, so an old one is never used
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/*/lith/liblith_prebuild.a*
+          key: plain-runtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/**', 'crates/**', 'tools/build/liblith-cas.mjs', 'tools/build/licenses.mjs') }}
+      - run: node tools/build/archive-check.mjs --build
+      # with what the packages build, which git ignores
+      - run: |
+          git ls-files --others --ignored --exclude-standard packages | grep -v node_modules > "$RUNNER_TEMP/built"
+          tar -cf "$RUNNER_TEMP/toolchain.tar" out/toolchain out/package-outputs target/*/lith/liblith_prebuild.a* -T "$RUNNER_TEMP/built"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: toolchain-${{ inputs.platform }}
+          path: ${{ runner.temp }}/toolchain.tar
+          retention-days: 3
+
+  test:
+    needs: build
+    name: ${{ matrix.name }}
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ inputs.parallel }}
+      matrix: ${{ fromJSON(inputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/llvm
+      - if: matrix.lean
+        uses: ./.github/actions/lean
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: toolchain-${{ inputs.platform }}
+          path: ${{ runner.temp }}
+      # The links of the prefix lead to files of the machine that made it
+      - run: tar -xf "$RUNNER_TEMP/toolchain.tar" && node tools/lith-native.mjs prefix
+      - run: cargo fetch --locked # some tests build crates offline
+      - if: contains(matrix.ids, 'runtime/embedded32')
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends qemu-system-arm
+          node tools/embedded32/embedded32.mjs setup
+      - name: Run the suites
+        env:
+          RUNS: ${{ matrix.ids }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          red=0
+          for run in $RUNS; do
+            node tools/gates.mjs --tier daily --step "$run" ${SHARD:+--shard "$SHARD"} || red=1
+          done
+          exit $red
+
+  not-run:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result != 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          PLATFORM: ${{ inputs.platform }}
+        run: echo "**Not run:** every suite of $PLATFORM, because its toolchain was not built." >> "$GITHUB_STEP_SUMMARY"

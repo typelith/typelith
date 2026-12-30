@@ -29,6 +29,13 @@ test("a suite that needs the toolchain waits for it, and the longest jobs come f
   assert.deepEqual(jobs.map(job => [job.name, job.built]), [["tools/node", true], ["lean built", true], ["rust", false], ["std/node", true], ["compiler/fe 1/2", true], ["compiler/fe 2/2", true], ["lean", false]]);
 });
 
+test("a platform with few machines splits less, and shares a job among what is not split", () => {
+  const ids = ["rust/rt", "rust/loom", "compiler/e2e", "compiler/fe", "compiler/backend", "compiler/inspector", "compiler/ir-spine", "std/node", "tools/node"];
+  const { jobs } = matrixOf([step(ids)], { together: false, few: true });
+  assert.deepEqual(jobs.map(job => job.name), ["compiler/e2e 1/2", "compiler/e2e 2/2", "other", "compiler"]);
+  assert.deepEqual(jobs.flatMap(job => job.shard ? [job.ids] : job.ids.split(" ")).toSorted(), [...ids, "compiler/e2e"].toSorted());
+});
+
 test("only the jobs with a suite that needs Lean install it", () => {
   const { jobs } = matrixOf([step(["lean/proofs"]), step(["rust/rt"])]);
   assert.deepEqual(jobs.map(job => [job.name, job.lean]), [["lean", true], ["rust", false]]);

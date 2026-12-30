@@ -1,5 +1,5 @@
 # Once a day everything of `--tier daily` on the three platforms, as in pr.yml: a build for each platform, then the suites of the
-# catalogue in shards. The previous generation of the compiler is the release that tools/build/bootstrap.json pins, not one that
+# catalogue in shards, put together where a platform has few machines. The previous generation of the compiler is the release that tools/build/bootstrap.json pins, not one that
 # main published, so that a newcomer's build does not break unseen. Nothing runs when main has not moved since the last green
 # run. A red run opens an issue, or comments on the open one. On Mondays old builds of main are deleted from the package.
 name: daily
@@ -41,88 +41,24 @@ jobs:
         if: steps.moved.outputs.moved == 'true'
         run: node tools/ci/plan.mjs --daily
 
-  build:
+  # A toolchain and then the suites, each platform on its own (daily-platform.yml)
+  platforms:
     needs: prepare
     if: needs.prepare.outputs.moved == 'true'
-    name: build ${{ matrix.platform }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
+    name: ${{ matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { platform: linux-x64, os: ubuntu-24.04 }
-          - { platform: linux-arm64, os: ubuntu-24.04-arm }
-          - { platform: macos-arm64, os: macos-15 }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/llvm
-      - run: |
-          node tools/lith-native.mjs prefix
-          node tools/lith-native.mjs archive
-          node tools/build/package-outputs.mjs # they are sources of lith
-          node tools/lith-native.mjs build
-      # The runtime in one file, which many tests link. Its stamp says what it was made of, so an old one is never used
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/*/lith/liblith_prebuild.a*
-          key: plain-runtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/**', 'crates/**', 'tools/build/liblith-cas.mjs', 'tools/build/licenses.mjs') }}
-      - run: node tools/build/archive-check.mjs --build
-      # with what the packages build, which git ignores
-      - run: |
-          git ls-files --others --ignored --exclude-standard packages | grep -v node_modules > "$RUNNER_TEMP/built"
-          tar -cf "$RUNNER_TEMP/toolchain.tar" out/toolchain out/package-outputs target/*/lith/liblith_prebuild.a* -T "$RUNNER_TEMP/built"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: toolchain-${{ matrix.platform }}
-          path: ${{ runner.temp }}/toolchain.tar
-          retention-days: 3
-
-  test:
-    needs: [prepare, build]
-    # the platforms that built are tested even when another one did not
-    if: ${{ !cancelled() && needs.prepare.outputs.moved == 'true' }}
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 350
-    strategy:
-      fail-fast: false
-      max-parallel: 10 # pull requests need machines at the same time
-      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/llvm
-      - if: matrix.lean
-        uses: ./.github/actions/lean
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: toolchain-${{ matrix.platform }}
-          path: ${{ runner.temp }}
-      # The links of the prefix lead to files of the machine that made it
-      - run: tar -xf "$RUNNER_TEMP/toolchain.tar" && node tools/lith-native.mjs prefix
-      - run: cargo fetch --locked # some tests build crates offline
-      - if: contains(matrix.ids, 'runtime/embedded32')
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends qemu-system-arm
-          node tools/embedded32/embedded32.mjs setup
-      - name: Run the suites
-        env:
-          IDS: ${{ matrix.ids }}
-          SHARD: ${{ matrix.shard }}
-        run: |
-          red=0
-          for id in $IDS; do
-            node tools/gates.mjs --tier daily --step "$id" ${SHARD:+--shard "$SHARD"} || red=1
-          done
-          exit $red
+        include: # pull requests need machines at the same time, and there are few Macs
+          - { platform: linux-x64, os: ubuntu-24.04, parallel: 5 }
+          - { platform: linux-arm64, os: ubuntu-24.04-arm, parallel: 4 }
+          - { platform: macos-arm64, os: macos-15, parallel: 3 }
+    uses: ./.github/workflows/daily-platform.yml
+    with:
+      platform: ${{ matrix.platform }}
+      os: ${{ matrix.os }}
+      parallel: ${{ matrix.parallel }}
+      matrix: ${{ toJSON(fromJSON(needs.prepare.outputs.matrix)[matrix.platform]) }}
 
   # What a newcomer does, with the release that install.sh takes: no checkout, no login, no package
   install:
@@ -151,7 +87,7 @@ jobs:
           lith toolchain verify
 
   status:
-    needs: [prepare, build, test, install]
+    needs: [prepare, platforms, install]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -169,7 +105,6 @@ jobs:
           if [ -n "$open" ]; then gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$BODY"
           else gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
           fi
-          exit 1
 
   prune:
     runs-on: ubuntu-24.04
