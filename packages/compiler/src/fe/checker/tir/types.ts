@@ -529,6 +529,7 @@ export class Types {
       if (kind(n) !== K_Identifier && kind(n) !== K_StringLiteral) throw outside(`enum ${name} has a member with a computed name`);
       const value = this.constant(m);
       if (value === undefined) throw outside(`enum member ${name}.${text(n)} is not a constant (computed enum members are not supported)`);
+      if (typeof value === "number" && !Number.isSafeInteger(value)) throw outside(`enum member ${name}.${text(n)} is ${value}: a numeric enum member must be a whole number between -(2 ** 53 - 1) and 2 ** 53 - 1; use a const for this value`);
       return { name: text(n), value };
     });
     this.enums.set(sym, known = { def, members: list });

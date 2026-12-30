@@ -175,9 +175,12 @@ See [macros](macros.md).
 | `TSS1084` | `import.meta.url` outside `new Worker(new URL(...))`. |
 | `TSS1087` | A Worker not written as `new Worker(new URL("./module.ts", import.meta.url))`. |
 | `TSS1090` | Nesting beyond 1300 levels of expressions, statements and types (`a + b + c + …` of 1300 terms is 1300 levels, and so is a chain of 1300 member accesses), or beyond 128 array and object literals inside each other. JavaScript engines accept more: split the expression with variables or functions. |
+| `TSS1091` | `__proto__: v` in an object literal. It would set the prototype. |
+| `TSS1092` | An assignment to a function of the standard library, such as `Date.now = …`. |
+| `TSS1093` | An import of a JSON file. |
 | `TSS8001` | A construct or type that the compiler does not support. The message names it. |
 
-Examples of `TSS8001`: `instanceof` with a non-class right side, access to `prototype`, a computed member access that needs a literal key, an enum object used as a value, a non-constant enum member, `using` directly in a `switch` case, and a type that expands without bound.
+Examples of `TSS8001`: `instanceof` with a non-class right side, access to `prototype`, a computed member access that needs a literal key, an enum object used as a value, an enum member that is not constant or is a number but no safe integer, `using` directly in a `switch` case, and a type that expands without bound.
 
 ### FFI
 

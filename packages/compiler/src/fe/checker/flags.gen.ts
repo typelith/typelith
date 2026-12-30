@@ -197,6 +197,7 @@ export const NF_AwaitUsing = 6;
 export const NF_BlockScoped = 7;
 export const NF_Const = 2;
 export const NF_Constant = 6;
+export const NF_JsonFile = 33554432;
 export const NF_Let = 1;
 export const NF_Using = 4;
 export const OF_Anonymous = 16;
