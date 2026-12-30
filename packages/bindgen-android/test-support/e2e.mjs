@@ -6,7 +6,8 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { afterEach } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { runLith } from "../../compiler/test/support/lith.mjs";
@@ -103,9 +104,26 @@ export function launch(appId) {
   const start = adb("shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", `${appId}/lith.lapis.LapisActivity`);
   if (start.status !== 0) throw new Error(`am start: ${start.stdout}${start.stderr}`);
 }
+/**
+ * The screen of a test that is red: a test stops its application before anybody knows that it is. With LITH_SHOTS=<dir> each red test
+ * leaves its screen and the log of the device there.
+ */
+let lastScreen;
+const shots = emulator && process.env.LITH_SHOTS;
+const screen = () => shots ? spawnSync("adb", ["exec-out", "screencap", "-p"], { timeout: 60000, maxBuffer: 64 << 20 }).stdout : undefined;
+if (shots) afterEach(t => {
+  if (!t.passed) {
+    const file = process.argv[1].startsWith(LITH) ? relative(join(LITH, "packages"), process.argv[1]) : basename(process.argv[1]);
+    const name = join(shots, `red ${file.replace(/\.test\.mjs$/, "")} ${t.name}`.replaceAll(/[^\w.]+/g, "-").slice(0, 150));
+    mkdirSync(shots, { recursive: true });
+    writeFileSync(name + ".png", lastScreen ?? screen());
+    writeFileSync(name + ".log", adb("logcat", "-d", "-t", "5000").stdout);
+  }
+  lastScreen = undefined;
+});
 /** The app's process id, "" when it has none. */
 export const appPid = (appId) => shell("pidof", appId).trim();
-export const stopApp = (appId) => { adb("shell", "am", "force-stop", appId); adb("uninstall", appId); };
+export const stopApp = (appId) => { lastScreen = screen(); adb("shell", "am", "force-stop", appId); adb("uninstall", appId); };
 
 export const logLines = () => [...adb("logcat", "-d", "-s", "LithE2E:I").stdout.matchAll(/LithE2E\s*: (.*)/g)].map(m => m[1]);
 
@@ -178,12 +196,13 @@ export function answerPermission(allow) {
   adb("shell", "input", "tap", String(at.x), String(at.y));
 }
 
+/** What is on the screen, "" when Android cannot say. The file of an earlier call is not taken for it. */
+const dumpUi = () => shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml > /dev/null; cat /sdcard/ui.xml");
+
 /** Finds the center (x, y) of a UI node matching `pattern` via `uiautomator dump`. */
 export function findUiCenter(pattern, tries = 18) {
   for (let i = 0; i < tries; i++) {
-    shell("uiautomator", "dump", "/sdcard/ui.xml");
-    const ui = shell("cat", "/sdcard/ui.xml");
-    const m = pattern.exec(ui);
+    const ui = dumpUi(), m = pattern.exec(ui);
     if (m) {
       const b = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m[0]);
       if (b) return { x: Math.round((Number(b[1]) + Number(b[3])) / 2), y: Math.round((Number(b[2]) + Number(b[4])) / 2), ui };
@@ -232,10 +251,11 @@ export function ensureEmulatorFingerprint() {
   if (hasEnrolledFingerprint()) return true;
   adb("shell", "locksettings", "set-pin", PIN);
   shell("am", "start", "-a", "android.settings.FINGERPRINT_ENROLL");
+  const seen = [];
   for (let step = 0; step < 30; step++) {
     if (hasEnrolledFingerprint()) break;
-    shell("uiautomator", "dump", "/sdcard/ui-fp.xml");
-    const ui = shell("cat", "/sdcard/ui-fp.xml");
+    const ui = dumpUi(), texts = [...ui.matchAll(/ text="([^"]+)"/g)].map(m => m[1].slice(0, 80)).join(" | ") || "nothing";
+    if (seen.at(-1) !== texts) seen.push(texts);
     if (/Enter your PIN|Confirm your PIN|Re-enter your PIN/i.test(ui)) {
       shell("input", "text", PIN);
       shell("input", "keyevent", "KEYCODE_ENTER");
@@ -254,8 +274,11 @@ export function ensureEmulatorFingerprint() {
     adb("emu", "finger", "touch", "1");
     shell("sleep", "0.8");
   }
+  const enrolled = hasEnrolledFingerprint();
+  if (!enrolled) lastScreen = screen();
   shell("input", "keyevent", "KEYCODE_HOME");
-  return hasEnrolledFingerprint();
+  if (!enrolled) throw new Error("no fingerprint is enrolled after 30 steps; the wizard showed:\n  " + seen.join("\n  "));
+  return true;
 }
 
 /**
