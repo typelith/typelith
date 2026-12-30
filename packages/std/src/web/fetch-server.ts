@@ -1,4 +1,4 @@
-import { str, internalFields } from "lith:internal:core";
+import { str, internal } from "lith:internal:core";
 import { type HttpListener, type HttpExchange } from "lith:internal:system";
 import { Error, TypeError } from "../values/errors.js";
 import { Promise } from "../async/promise.js";
@@ -19,7 +19,7 @@ import { __rsPipeTo } from "../streams/pipe.js";
 
 export type __ServeHandler = (request: unknown, info: { address: string; port: number }) => unknown;
 
-@internalFields
+@internal
 class __Exchange {
   __server: Server;
   __native: HttpExchange;
@@ -169,7 +169,7 @@ class __Exchange {
 }
 
 // The requests of a server, one read at a time.
-@internalFields
+@internal
 export class __AcceptRequest extends __ReadRequest {
   __server: Server;
   __reader: ReadableStreamDefaultReader<unknown>;
@@ -193,7 +193,7 @@ export class __AcceptRequest extends __ReadRequest {
 }
 
 // The server's own state apart from address and port, the two fields a program may enumerate.
-@internalFields
+@internal
 class __ServerState {
   __handler: __ServeHandler;
   __finished: Promise<void>;

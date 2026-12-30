@@ -1,4 +1,4 @@
-import { internalFields } from "lith:internal:core";
+import { internal } from "lith:internal:core";
 import { __PlatformObject } from "../values/platform.js";
 import { TypeError } from "../values/errors.js";
 import { SET_USERINFO, encodeString, parseUrlencoded, usv, URLSearchParams } from "./url-search-params.js";
@@ -89,7 +89,7 @@ function urlString(x: unknown): string {
   return x instanceof URL ? x.href : usv(x);
 }
 
-@internalFields
+@internal
 export class URL extends __PlatformObject {
   __rec: UrlRecord;
   __dirty = false;

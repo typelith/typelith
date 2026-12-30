@@ -1,4 +1,4 @@
-import { bytes as storageBytes, str, internalFields } from "lith:internal:core";
+import { bytes as storageBytes, str, internal } from "lith:internal:core";
 import { __PlatformObject } from "../values/platform.js";
 import { DataView, Uint8Array } from "../binary/buffer.js";
 import { TypeError } from "../values/errors.js";
@@ -74,7 +74,7 @@ function scan(raw: Uint8Array, key: string | null, names: string[], values: stri
   return values.length !== 0;
 }
 
-@internalFields
+@internal
 export class Headers extends __PlatformObject {
   #rawBlock: Uint8Array | null = null;
   __receive(block: Uint8Array): void { this.#sorted.length = 0; this.#rawBlock = block; }

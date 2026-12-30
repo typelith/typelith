@@ -54,7 +54,7 @@ function coreDeclaration(): string {
   lines.push(
     "",
     "  // A std class so marked keeps every field it declares out of Object.keys, JSON and spread, as a Web class does.",
-    "  export function internalFields(value: unknown, context: ClassDecoratorContext): void;",
+    "  export function internal(value: unknown, context: ClassDecoratorContext): void;",
   );
   lines.push("}", "");
   return lines.join("\n");

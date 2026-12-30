@@ -1,4 +1,4 @@
-import { str, internalFields } from "lith:internal:core";
+import { str, internal } from "lith:internal:core";
 import type { WritableStream } from "../streams/writable.js";
 import { Blob, type __FileRange } from "../binary/blob.js";
 import { Http, StaticAsset, type HttpResponseHead, type HttpTransfer } from "lith:internal:system";
@@ -71,7 +71,7 @@ function __terminated(cause: unknown): unknown {
   return new TypeError("terminated", { cause: cause });
 }
 
-@internalFields
+@internal
 export class __Fetch {
   __promise: Promise<unknown>;
   __request: Request;

@@ -1,4 +1,4 @@
-import { is, str, internalFields } from "lith:internal:core";
+import { is, str, internal } from "lith:internal:core";
 // TextEncoderStream / TextDecoderStream (WHATWG Encoding §7.4, §7.5) on top of TextEncoder /
 // TextDecoder (packages/std/src/text/text-encoding.ts): transform streams whose transformer is internal.
 
@@ -52,7 +52,7 @@ function requireEncoderStream(v: unknown): TextEncoderStream {
   return v;
 }
 
-@internalFields
+@internal
 export class TextEncoderStream extends __PlatformObject {
   __transform: TransformStream<unknown, unknown>;
   constructor() {
@@ -93,7 +93,7 @@ function requireDecoderStream(v: unknown): TextDecoderStream {
   return v;
 }
 
-@internalFields
+@internal
 export class TextDecoderStream extends __PlatformObject {
   __decoder: TextDecoder;
   __transform: TransformStream<unknown, unknown>;

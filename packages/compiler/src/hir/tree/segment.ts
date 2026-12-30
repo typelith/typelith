@@ -229,7 +229,7 @@ export const DECL_FLAGS = {
   AUTO_ACCESSOR: 4194304,
   /** DECL_CTOR: the constructor stores `this.name` (fe/passes/t6/t6-definite-init.ts). The own-key order of errors needs it. */
   STORES_NAME: 8388608,
-  /** DECL_CLASS: a std class marked `@internalFields` (lith:internal:core): its own fields are internal, not enumerable. */
+  /** DECL_CLASS: a std class marked `@internal` (lith:internal:core): its own fields are internal, not enumerable. */
   INTERNAL_FIELDS: 16777216,
 } as const;
 

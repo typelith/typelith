@@ -1,4 +1,4 @@
-import { is, str, internalFields } from "lith:internal:core";
+import { is, str, internal } from "lith:internal:core";
 import { objectGetOwn } from "lith:internal:runtime";
 // Promise, the microtask queue and the async-function driver (ECMAScript §27.2).
 //
@@ -36,7 +36,7 @@ const JOB_AWAIT = 3;
 
 // Everything that can sit in the microtask queue. The queue and a pending promise's
 // reactions are intrusive lists through __qnext: a job is on at most one list at a time, so neither list allocates.
-@internalFields
+@internal
 export class __Job {
   __qkind: number;
   __qnext: __Job | null;
@@ -107,7 +107,7 @@ export function __isPromise(x: unknown): x is Promise<unknown> {
   return x instanceof Promise;
 }
 
-@internalFields
+@internal
 export class Promise<T> {
   __state: number;
   __value: unknown;
@@ -706,7 +706,7 @@ export function __rt_rustCheckpoint(): void {
 
 // ---- async functions ------------------------------------------------------------------------
 
-@internalFields
+@internal
 export class __AsyncCo extends __Job {
   // The lowered body: a closure whose own environment slots are the coroutine frame.
   readonly step: (co: __AsyncCo, mode: number, value: unknown) => void;

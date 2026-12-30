@@ -1,4 +1,4 @@
-import { is, str, internalFields } from "lith:internal:core";
+import { is, str, internal } from "lith:internal:core";
 // CountQueuingStrategy / ByteLengthQueuingStrategy (WHATWG Streams §7.2, §7.3). The size functions
 // are one shared function object each (per realm), named "size", that do not check `this`.
 
@@ -22,7 +22,7 @@ function initHighWaterMark(init: unknown, who: string): number {
 const __countSize = { size: (): number => 1 }.size;
 const __byteLengthSize = { size: (chunk?: unknown): unknown => (chunk as __ByteLengthView).byteLength }.size;
 
-@internalFields
+@internal
 export class CountQueuingStrategy {
   __highWaterMark: number;
   constructor(init: unknown) {
@@ -36,7 +36,7 @@ export class CountQueuingStrategy {
   }
 }
 
-@internalFields
+@internal
 export class ByteLengthQueuingStrategy {
   __highWaterMark: number;
   constructor(init: unknown) {

@@ -1,4 +1,4 @@
-import { internalFields } from "lith:internal:core";
+import { internal } from "lith:internal:core";
 import type { ReadableStreamBYOBReader } from "./byob.js";
 import { RingQueue } from "./queue.js";
 import { TypeError } from "../values/errors.js";
@@ -201,7 +201,7 @@ class __AsyncIterReadRequest extends __ReadRequest {
   }
 }
 
-@internalFields
+@internal
 export class __ReadableStreamAsyncIterator {
   __reader: ReadableStreamDefaultReader<unknown>;
   __preventCancel: boolean;

@@ -9,7 +9,7 @@
 //     __runMicrotasks installs each job's __qctx around it (a coroutine resumes only in JOB_AWAIT, so the coroutine frame does not store the context).
 //   - Generators follow Node's ALS: nothing is captured at creation and the body runs in the context of each next(); queued requests of async generators record it at next().
 
-import { internalFields } from "lith:internal:core";
+import { internal } from "lith:internal:core";
 import { __ac_current, __ac_enter, __ac_leave } from "./promise.js";
 
 class __AcFrame {
@@ -33,7 +33,7 @@ export interface __VariableOptions<T> {
   defaultValue?: T;
 }
 
-@internalFields
+@internal
 export class Variable<T> {
   __name: string;
   __default: T | undefined;
@@ -61,7 +61,7 @@ export class Variable<T> {
   }
 }
 
-@internalFields
+@internal
 export class Snapshot {
   __ctx: __AcFrame | null;
   constructor() {

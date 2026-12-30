@@ -8,7 +8,7 @@ import { generateModulesDts } from '../../../tools/codegen/gen-dts.mjs';
 
 function loadStdTs(relPath, mocks) {
   const fullPath = new URL('../../std/src/' + relPath, import.meta.url);
-  const src = readFileSync(fullPath, 'utf8').replace(/@internalFields\s*/g, '');
+  const src = readFileSync(fullPath, 'utf8').replace(/@internal\s*/g, '');
   const { outputText } = ts.transpile(src, { fileName: relPath, module: ts.ModuleKind.CommonJS });
   const exports = {};
   const module = { exports };

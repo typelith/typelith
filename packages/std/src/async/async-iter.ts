@@ -1,4 +1,4 @@
-import { is, str, internalFields } from "lith:internal:core";
+import { is, str, internal } from "lith:internal:core";
 // Async iteration (ECMAScript §27.1.4–§27.1.5, §27.6 AsyncGenerator objects, §14.7.5.6 for-await,
 // §15.5.5 yield* in async generators).
 //
@@ -59,7 +59,7 @@ function iterResult(value: unknown, done: boolean): unknown {
   return { value: value, done: done };
 }
 
-@internalFields
+@internal
 export class __AsyncGenerator extends __AsyncCo {
   state: number;
   signal: number;

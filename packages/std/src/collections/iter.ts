@@ -1,4 +1,4 @@
-import { arr, is, str, internalFields } from "lith:internal:core";
+import { arr, is, str, internal } from "lith:internal:core";
 import { tableStep, tableCursor, tableNextKey, tableNextValue } from "lith:internal:runtime";
 import type { Table, TableCursor } from "lith:internal:runtime";
 // The iteration protocol (ECMAScript §7.4) and generator objects (§27.5).
@@ -143,7 +143,7 @@ const GS_YIELD = 1;
 const GS_RUNNING = 2;
 const GS_DONE = 3;
 
-@internalFields
+@internal
 export class __Generator extends __IteratorBase {
   // The lowered body: a closure whose own environment slots are the generator frame.
   readonly step: (co: __Generator, mode: number, value: unknown) => void;
@@ -282,7 +282,7 @@ type __ReturnView = { return: unknown };
 type __ThrowView = { throw: unknown };
 type __ResultView = { done: unknown; value: unknown };
 
-@internalFields
+@internal
 export class __Iter extends __IteratorBase {
   kind: number;
   arr: unknown[] | null;

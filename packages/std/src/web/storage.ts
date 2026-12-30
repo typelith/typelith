@@ -6,7 +6,7 @@
 //   Without it (a program that never calls it) the data lives only until the process ends, like sessionStorage.
 // - No property-style access (localStorage.foo) and no storage event (there is only one window).
 
-import { internalFields } from "lith:internal:core";
+import { internal } from "lith:internal:core";
 import { DOMException } from "../values/errors.js";
 import { __queueMicrotask } from "../async/promise.js";
 import { __rt_toString } from "../values/core.js";
@@ -72,7 +72,7 @@ function quotaExceeded(): DOMException {
   return new DOMException("Setting the value exceeded the quota", "QuotaExceededError");
 }
 
-@internalFields
+@internal
 export class Storage {
   __d: StorageData | null = null;
   __local: boolean;
