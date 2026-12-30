@@ -1,2 +1,2 @@
 // Written by lith-abi/build.rs; tests/manifest.rs says how to refresh it.
-export const LAYOUT_HASH = { 32: "f411eb29b3e4fd3c", 64: "c93d0ccc387574d4" } as const;
+export const LAYOUT_HASH = { 32: "1d3c6a39eba15bf2", 64: "b7677bd65e5d710a" } as const;

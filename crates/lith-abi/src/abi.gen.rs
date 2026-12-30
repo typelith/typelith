@@ -1,4 +1,4 @@
-// lith-formal sha256 62684bb7d405fa89717c988430b203624668420a588ecd6351275b1713618f5e
+// lith-formal sha256 7f883bab3c7cd850931243fbf0e97ed7bd665dc1a5fbd3747e5a0c51a937adf7
 // Generated from LithFormal/AbiSpec.lean; edit the specification.
 #[cfg(target_pointer_width = "64")]
 pub type JsFloat = f64;
