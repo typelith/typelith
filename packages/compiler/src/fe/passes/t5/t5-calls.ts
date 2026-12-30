@@ -1601,8 +1601,9 @@ class T5Binder extends T5Containers {
     if (op === BOP_IN) {
       if (work.kindOf(rawLeft) === TK_PRIVATE_NAME) return this.lowerPrivateInBrandCheck(id, rawLeft, rawRight);
       // Computed key (`k in o`): std `@lang in(ToPropertyKey(k), o)` (it decides array indices, length, class fields, static slots and ext keys);
-      // constant string keys are left to the backend's prop.has (by name table; names not in the row check the object's ext table).
-      if (work.kindOf(rawLeft) !== HK_LIT_STR) {
+      // constant string keys are left to the backend's prop.has (by name table; names not in the row check the object's ext table), which does not list the elements of a typed array.
+      if (work.kindOf(rawLeft) !== HK_LIT_STR ||
+          (typedArrayIndexString(readLitStr(work, work.at(rawLeft, HK_LIT_STR))) !== undefined && this.std !== undefined && this.mayHoldTypedArray(inferExprType(work, rawRight)))) {
         const out = withNodeOrigin(work, id, (): ExprId => {
           const boolTy = work.typeOf(id) !== NO_TYPE ? work.typeOf(id) : this.typeTable.internBoolean();
           const key = this.ensureStringExpr(this.visitExpr(rawLeft));
@@ -1713,6 +1714,8 @@ class T5Binder extends T5Containers {
       work.freeNode(id);
       return out;
     }
+    const element = this.indexNameAccess(id, obj, propName, resTy, rhs);
+    if (element !== undefined) { work.freeNode(id); return element; }
     const bound = this.lowerStaticProperty(id, obj, resolution, rhs);
     if (bound !== undefined) return bound;
     const setter = this.privateInstanceMember(obj, propName, "setter");
@@ -1856,6 +1859,9 @@ class T5Binder extends T5Containers {
 
     const stdRead = this.tryStdPropRead(id, rawObj, propName, propStr, resTy);
     if (stdRead !== undefined) { work.freeNode(id); return stdRead; }
+
+    const element = this.indexNameAccess(id, rawObj, propName, resTy);
+    if (element !== undefined) { work.freeNode(id); return element; }
 
     const resolution = this.memberAt(rawObj, propName);
     const bound = this.lowerStaticProperty(id, rawObj, resolution);

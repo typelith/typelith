@@ -49,6 +49,7 @@ export interface REQUIRED_RT_ITEMS {
   __rt_genYield: (co: __Generator, v: unknown) => void;
   __rt_importResolved: (ns: unknown) => StdPromise<unknown>;
   __rt_in: (key: string, o: unknown) => boolean;
+  __rt_isTypedArray: (x: unknown) => boolean;
   __rt_iterClose: (it: __Iter) => void;
   __rt_iterCloseQuiet: (it: __Iter) => void;
   __rt_iterOpen: (x: unknown) => __Iter;
