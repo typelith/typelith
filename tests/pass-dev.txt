@@ -225,6 +225,7 @@ own/console-regexp-identity
 own/console-typed-array-brand
 own/constant-index-union
 own/constructor-name-unnamed
+own/constructor-return-ignored
 own/core-format-reachability
 own/coro-async-edge
 own/coro-binding-default

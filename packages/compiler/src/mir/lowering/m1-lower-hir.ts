@@ -53,7 +53,7 @@ import { lowerBreak, lowerReturn, lowerSwitch, lowerTry, type FinallyCtx, type J
 import { CTOR_RECEIVER, bodyUsesThis, captureSlots, findEhSharedLocals, scanModule, type ModuleScan } from "./m1-scan.ts";
 import { CORO_AGEN, awaitValue, lowerAwait, lowerAsyncInit, lowerCoroutine, lowerYield, type CoroCtx } from "./m1-lower-coro.ts";
 import {
-  REP_I32, REP_U32, BIRTH_REGISTER_ZCT, CALLC_SPREAD, CALLC_THIS, SEND_SPREAD, MTY_BOOLEAN, MTY_NUMBER, MTY_STRING, MTY_UNDEFINED, MTY_UNKNOWN, MTY_VOID,
+  REP_I32, REP_U32, REP_REF, BIRTH_REGISTER_ZCT, CALLC_SPREAD, CALLC_THIS, SEND_SPREAD, MTY_BOOLEAN, MTY_NUMBER, MTY_STRING, MTY_UNDEFINED, MTY_UNKNOWN, MTY_VOID,
   OP_ARR_GET, OP_ARR_SET, OP_ARR_LEN, OP_ARR_NEW, OP_BOOL_NOT, OP_BOX_GET, OP_BOX_NEW, OP_BOX_SET, OP_CALL, OP_CALL_CLOSURE, OP_CLASS_NEW,
   OP_CLOSURE_MAKE, OP_CLOSURE_STATIC, OP_CONST_BOOL, OP_CONST_NULL, OP_CONST_NUM, OP_CONST_STR, OP_CONST_UNDEF,
   OP_CONVERT_CHECK, OP_CONVERT_COERCE, OP_CONVERT_WIDEN, OP_ELEM_GET, OP_ELEM_SET, OP_ENV_GET, OP_ENV_SET, OP_GLOBAL_GET,
@@ -253,6 +253,42 @@ export class FuncLowerer {
   private ctorReceiver(): number {
     const eh = this.ehSlots.get(CTOR_RECEIVER);
     return eh ? this.emit(OP_LOCAL_GET, this.retType, eh.slot, 0) : this.b.readVar(CTOR_RECEIVER);
+  }
+
+  /**
+   * What `return e` of a constructor makes the result of `new`: an object replaces the receiver, and a base class takes no notice of any
+   * other value. In a derived class such a value is a TypeError, which the conversion to the class gives.
+   */
+  private ctorResult(e: NodeId): number {
+    if (e === 0) return this.ctorReceiver();
+    const v = this.exprAs(e, this.retType);
+    const type = this.body.valueType(v);
+    if (repOfType(this.types, type) === REP_REF && classOf(this.types, type) !== CLS_STRING) return v;
+    const own = classDefOf(this.types, this.retType);
+    if (own !== undefined && this.view.classInfo(own)?.superDef !== undefined) return this.check(v, this.retType);
+    const done = this.newBlock(), object = this.newBlock(), ignored = this.newBlock();
+    const result = this.b.addExplicitParam(done, this.retType);
+    const next = (test: number, yes: number): void => {
+      const no = this.newBlock();
+      this.b.br(test, yes, no);
+      this.b.sealBlock(no);
+      this.b.cur = no;
+    };
+    next(this.emit(OP_NULLISH_TEST, MTY_BOOLEAN, v, 0), ignored);
+    const kind = this.emit(OP_TYPEOF, MTY_STRING, v, 0);
+    const is = (name: string): number =>
+      this.emit(OP_STRICT_EQ, MTY_BOOLEAN, kind, this.emit(OP_CONST_STR, MTY_STRING, this.mod.internString(name), 0), BOP_EQ);
+    next(is("function"), object);
+    this.b.br(is("object"), object, ignored);
+    this.b.sealBlock(ignored);
+    this.b.cur = ignored;
+    this.b.jump(done, [this.ctorReceiver()]);
+    this.b.sealBlock(object);
+    this.b.cur = object;
+    this.b.jump(done, [this.check(v, this.retType)]);
+    this.b.sealBlock(done);
+    this.b.cur = done;
+    return result;
   }
 
   isVoidReturn(): boolean {
@@ -1251,7 +1287,7 @@ export class FuncLowerer {
       case HK_BREAK: case HK_CONTINUE: lowerBreak(this, n, k === HK_BREAK); return;
       case HK_RETURN: {
         const e = asNodeId(seg.slotA(n));
-        const v = e !== 0 ? this.exprAs(e, this.retType) : this.kind === FK_CTOR ? this.ctorReceiver() : -1;
+        const v = this.kind === FK_CTOR ? this.ctorResult(e) : e !== 0 ? this.exprAs(e, this.retType) : -1;
         // `return v` in an async generator awaits v first (ECMAScript ReturnStatement evaluation)
         lowerReturn(this, v >= 0 && this.coro?.kind === CORO_AGEN ? awaitValue(this, v) : v);
         return;
