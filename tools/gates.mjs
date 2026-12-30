@@ -41,7 +41,7 @@ function parseOptions(argv) {
   if (files && (!files.length || changed || shard)) return "--files takes test files, and neither --changed nor --shard";
   const suite = step && suiteById(step);
   if (step && !suite) return `no suite ${step}: see --list`;
-  options.tier ??= suite?.when ?? (files ? "mr" : "check");
+  options.tier ??= suite?.when ?? (files ? undefined : "check"); // that of the files, once their suites are known
   if (suite && !inTier(suite, options.tier)) return `--tier ${options.tier} does not have ${step}`;
   if (shard) {
     options.shard = parseShard(shard);
@@ -55,7 +55,8 @@ if (typeof options === "string") {
   console.error(`gates: ${options}\n${readFileSync(import.meta.filename, "utf8").split("\n").slice(3, 11).map(line => line.slice(3)).join("\n")}`);
   await end(2);
 }
-const { tier, changed: changedBase, step, shard, explain, json } = options;
+let { tier } = options;
+const { changed: changedBase, step, shard, explain, json } = options;
 if (options.list) {
   console.log(table());
   await end(0);
@@ -90,6 +91,14 @@ let named;
 try { named = options.files && (await tests()).selectedTests(root, options.files, plan); } catch (error) {
   console.error(`gates --files: ${error.message}`);
   await end(2);
+}
+if (named) {
+  const theirs = SUITES.filter(suite => filesOf(suite).length > 0);
+  tier ??= ["mr", "daily", "release"].find(tier => theirs.every(suite => inTier(suite, tier)));
+  for (const suite of theirs) if (!inTier(suite, tier)) {
+    console.error(`gates --files: ${filesOf(suite).join(", ")}: --tier ${tier} does not have ${suite.id}, --tier ${suite.when} does`);
+    await end(2);
+  }
 }
 const platform = `${{ darwin: "macos", win32: "windows" }[process.platform] ?? process.platform}-${process.arch}`;
 

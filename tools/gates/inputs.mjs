@@ -26,7 +26,7 @@ const BUILDS = new Map([["tools/lib/native-lith.mjs", ["lith"]], ["tools/lith-na
 // It loads the body of the one suite that it runs, which that suite's row leads to
 const GATES = "tools/gates.mjs";
 // Cargo.toml and the lock file are lists of what others are. The last three are static checks, which run for every change, and lend their functions
-const NAMES = new Set(["Cargo.toml", "pnpm-lock.yaml", "tools/gates/catalogue.mjs", "tools/gates/scope.mjs", "tools/gates/inputs.mjs", "tools/ci/verdict.mjs", "tools/test/gates-scope.test.mjs",
+const NAMES = new Set(["Cargo.toml", "pnpm-lock.yaml", "tools/gates/catalogue.mjs", "tools/gates/scope.mjs", "tools/gates/inputs.mjs", "tools/ci/verdict.mjs", "tools/test/gates-scope.test.mjs", "tools/test/gates-base.test.mjs",
   "tools/gates/test-files.mjs", "tools/gates/surface.mjs", "tools/gates/unsafe-boundary.mjs", "tools/gates/stray-tests.mjs"]);
 
 /**

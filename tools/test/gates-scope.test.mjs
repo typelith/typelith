@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { resolvesAlike } from "../gates/base.mjs";
 import { changedFiles, mergeBase } from "../gates/change.mjs";
-import { inputsOf, REPO_ROOT, select as selected, unfollowed, unread } from "../gates/scope.mjs";
+import { inputsOf, linksUnbuilt, REPO_ROOT, select as selected, unfollowed, unread } from "../gates/scope.mjs";
 
 const src = "packages/compiler/src/", test = name => `packages/compiler/test/${name}.test.mjs`;
 /** What a change runs besides the tests of the selection, which every change runs. */
@@ -210,6 +210,12 @@ describe("how suites are started", () => {
 
 describe("the graph", () => {
   it("every tracked file is read by a suite, or named as read by none", () => assert.deepEqual(unread(), []));
+
+  it("a test that links programs is in a suite that needs the runtime", () => {
+    assert.deepEqual(linksUnbuilt(), []);
+    const suite = { id: "a/b", needs: [] }, file = test("e2e-dev");
+    assert.deepEqual(linksUnbuilt(REPO_ROOT, [{ suite, file, starts: ["run:" + file] }]), [{ suite: "a/b", file }]);
+  });
 
   it("follows every path that leads into too much, or a suite says what is meant", () => {
     assert.deepEqual(unfollowed(), []);
