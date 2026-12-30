@@ -46,7 +46,8 @@ export function runTests({ suite, files, shard, workers }) {
     const mine = new Set(shardGroups(groups, timeWeights(times), shard));
     groups = groups.map(group => ({ ...group, files: group.files.filter(file => mine.has(file)) }));
   }
-  // files that need no build have no archives to compare with the sources, whatever words are in what they import (archive-seen.mjs)
+  // files that need no build have no archives to compare with the sources, whatever words are in what they import (archive-seen.mjs); the
+  // check `inputs` refuses one that links programs all the same
   const built = suite.needs.includes("runtime") ? {} : { LITH_ARCHIVES_CHECKED: root };
   const chosen = groups.flatMap(({ files }) => files);
   if (!chosen.length) return { ok: false, why: "no Node test file selected" };

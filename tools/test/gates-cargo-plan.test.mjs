@@ -98,3 +98,10 @@ echo 'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
     if (CARGO_TERM_VERBOSE === undefined) delete process.env.CARGO_TERM_VERBOSE; else process.env.CARGO_TERM_VERBOSE = CARGO_TERM_VERBOSE;
   }
 });
+
+test("a named test file runs in the tier that has its suite, and another tier says so", () => {
+  const daily = "packages/app/test/linux.test.mjs", run = (...args) => spawnSync(process.execPath, [GATES, ...args, "--explain", "--files", daily], { cwd: LITH_ROOT, encoding: "utf8" });
+  const own = run(), light = run("--tier", "mr");
+  assert.match(own.stdout, /^RUN {3}packages\/platform \(1 of \d+ files\)$/m, own.stderr);
+  assert.deepEqual([light.status, light.stderr.trim()], [2, `gates --files: ${daily}: --tier mr does not have packages/platform, --tier daily does`]);
+});

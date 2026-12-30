@@ -37,7 +37,7 @@
  "compiler/backend": 281,
  "compiler/bootstrap": 790,
  "compiler/cache-verify": 123,
- "compiler/checker-module": 12,
+ "compiler/checker-module": 3,
  "compiler/corpus-dev": 667,
  "compiler/corpus-release": 3682,
  "compiler/corpus-single": 1924,

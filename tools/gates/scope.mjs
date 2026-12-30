@@ -185,6 +185,15 @@ export function unfollowed(root = REPO_ROOT) {
   return [...new Map(inputsOf(root).vague.map(found => [found.file + "\0" + found.path, found])).values()];
 }
 
+/**
+ * The test files that link programs in a suite that does not say it needs the runtime. Nothing would build it for them, and suites/node.mjs
+ * does not compare an archive that happens to be there with its sources. What chooses and
+ * starts the suites hashes the sources of the runtime and links nothing.
+ */
+export function linksUnbuilt(root = REPO_ROOT, all = units(inputsOf(root))) {
+  return all.filter(({ suite, file, starts }) => file && !suite.needs.includes("runtime") && reached(inputsOf(root), starts, node => HARNESS_FILE.test(node.replace(/^\w+:/, ""))).has("runtime")).map(({ suite, file }) => ({ suite: suite.id, file }));
+}
+
 if (import.meta.main) {
   const [flag, path] = process.argv.slice(2);
   if (flag !== "--explain" || !path) {
