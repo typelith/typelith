@@ -40,3 +40,12 @@ checkpoint("merged", a)
 a.revertTo(at)
 check(run.toString() === "甲👩‍💻乙", "restore")
 checkpoint("restored", a)
+
+// an update that comes before the one it builds on waits for it, and the import says so
+const early = new LoroDoc(3), late = new LoroDoc(4)
+early.getText("body").insert(0, "一")
+const first = early.export({mode: "snapshot"}), from = early.version()
+early.getText("body").insert(1, "二")
+check(late.import(early.export({mode: "update", from})).pending, "an import that waits")
+check(!late.import(first).pending, "an import that waits for nothing")
+check(late.getText("body").toString() === "一二", "what waited is applied")

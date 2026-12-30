@@ -80,3 +80,29 @@ fn tree_and_list() -> lith::Result<()> {
     assert_eq!(d.list_length(&list)?, 0);
     Ok(())
 }
+
+#[test]
+fn an_import_says_whether_the_version_moved_and_whether_some_of_it_waits() -> lith::Result<()> {
+    const MOVED: u32 = 1;
+    const WAITS: u32 = 2;
+    let (a, b, other) = (Document::new(), Document::new(), Document::new());
+    let id = a.text_root("body");
+    a.text_insert(&id, 0, "一")?;
+    a.commit();
+    let (first, from) = (a.snapshot()?, a.version());
+    a.text_insert(&id, 1, "二")?;
+    a.commit();
+    let second = a.updates(&from)?;
+    assert_eq!(b.ingest(&second)?, WAITS);
+    assert_eq!(b.ingest(&first)?, MOVED);
+    assert_eq!(b.text_content(&b.text_root("body"))?, "一二");
+    assert_eq!(b.ingest(&first)?, 0);
+    // a peer's own change applies beside one that waits for what this document has not seen
+    let note = other.text_root("note");
+    other.text_insert(&note, 0, "三")?;
+    other.commit();
+    a.ingest(&other.snapshot()?)?;
+    let c = Document::new();
+    assert_eq!(c.ingest(&a.updates(&from)?)?, MOVED | WAITS);
+    Ok(())
+}
