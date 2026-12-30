@@ -3,8 +3,8 @@
 use super::*;
 use std::vec::Vec;
 use core::ffi::{c_char, c_void, CStr};
-/// Console archives run the TS entry on the caller's thread. A launcher archive
-/// supplies this symbol instead, before an isolate or stack bounds have been created.
+/// The `main` of every program, before an isolate or stack bounds have been created: the TS entry runs on the caller's thread,
+/// on macOS on a second one (lith-core main_thread.m). On iOS the UI host owns the symbol instead (feature `host-launcher`).
 #[cfg(not(feature = "host-launcher"))]
 #[no_mangle]
 pub extern "C" fn lith_host_main(
@@ -14,6 +14,9 @@ pub extern "C" fn lith_host_main(
 ) -> i32 {
     #[cfg(windows)]
     lith_core::platform::parent_console();
+    #[cfg(target_os = "macos")]
+    return lith_core::platform::main_thread(argc, argv, entry);
+    #[cfg(not(target_os = "macos"))]
     entry(argc, argv)
 }
 

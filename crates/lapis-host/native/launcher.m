@@ -2,10 +2,10 @@
 // belongs to a session, including when an embedding application owns NSApp.
 #import <AppKit/AppKit.h>
 #include "../include/lith_lapis_macos.h"
+#include "../../lith-core/include/lith_main.h"
 #include <pthread.h>
 #include <stdlib.h>
 
-typedef int (*Entry)(int, const char *const *);
 typedef struct Request {
   void (*perform)(void *);
   void *payload;
@@ -13,11 +13,7 @@ typedef struct Request {
   bool inside; // launcher.rs, Turn
 } Request;
 typedef struct {
-  Entry entry;
-  int argc;
-  const char *const *argv;
-  int result;
-  CFRunLoopSourceRef requests, finished;
+  CFRunLoopSourceRef requests;
   Request *head, *tail;
   __strong id<NSApplicationDelegate> delegate;
   __strong NSTimer *retry;
@@ -43,7 +39,7 @@ int lith_darwin_register_main(void) {
 int lith_mac_post(void (*perform)(void *), void *payload, bool inside) {
   CFRunLoopRef main = CFRunLoopGetMain();
   pthread_mutex_lock(&inbox);
-  Launch *launch = standalone;
+  Launch *launch = launched();
   if (!launch) {
     BOOL available = embedded;
     pthread_mutex_unlock(&inbox);
@@ -82,6 +78,25 @@ static void drain(Launch *launch, bool inside) {
   }
 }
 static void deliver(void *info) { drain(info, false); }
+
+static void turn(void);
+static void finish(void);
+static void retire(void);
+static const LithMainHost host = {.turn = turn, .stop = finish, .end = retire};
+
+// With `inbox` held. A standalone program gets its launch with the first thing asked of Main; nothing else runs AppKit.
+static Launch *launched(void) {
+  if (standalone || embedded || !lith_main_standalone()) return standalone;
+  static Launch launch;
+  launch = (Launch){0};
+  CFRunLoopSourceContext context = {.info = &launch, .perform = deliver};
+  launch.requests = CFRunLoopSourceCreate(NULL, 0, &context);
+  if (!launch.requests) return NULL;
+  CFRunLoopAddSource(CFRunLoopGetMain(), launch.requests, kCFRunLoopCommonModes);
+  standalone = &launch;
+  lith_main_host(&host);
+  return standalone;
+}
 
 // Main, inside a callback of AppKit that waits: what other threads have asked for so far, in its order. False: the rest is for the
 // run loop alone.
@@ -164,8 +179,13 @@ static void stop_app(void) {
   [NSApp postEvent:wake atStart:YES];
 }
 
-static void finish(void *info) {
-  Launch *launch = info;
+static void turn(void) {
+  if (standalone->running) [NSApp run];
+  else CFRunLoopRun();
+}
+
+static void finish(void) {
+  Launch *launch = standalone;
   launch->stopping = YES;
   if (!launch->running || !NSApp.isRunning) {
     CFRunLoopStop(CFRunLoopGetMain());
@@ -183,57 +203,15 @@ static void finish(void *info) {
   }
 }
 
-static void *worker(void *info) {
-  Launch *launch = info;
-  pthread_setname_np("lith-ui");
-  @autoreleasepool { launch->result = launch->entry(launch->argc, launch->argv); }
-  CFRunLoopSourceSignal(launch->finished);
-  CFRunLoopWakeUp(CFRunLoopGetMain());
-  return NULL;
-}
-
-int lith_darwin_main(int argc, const char *const *argv, Entry entry) {
-  if (!pthread_main_np() || standalone || !entry) return 1;
-  @autoreleasepool {
-    Launch launch = {.entry = entry, .argc = argc, .argv = argv, .result = 1};
-    CFRunLoopRef main = CFRunLoopGetMain();
-    CFRunLoopSourceContext ctx = {.info = &launch, .perform = finish};
-    launch.finished = CFRunLoopSourceCreate(NULL, 1, &ctx);
-    if (!launch.finished) return 1;
-    ctx.perform = deliver;
-    launch.requests = CFRunLoopSourceCreate(NULL, 0, &ctx);
-    if (!launch.requests) {
-      CFRelease(launch.finished);
-      return 1;
-    }
-    CFRunLoopAddSource(main, launch.requests, kCFRunLoopCommonModes);
-    CFRunLoopAddSource(main, launch.finished, kCFRunLoopCommonModes);
-    pthread_mutex_lock(&inbox);
-    standalone = &launch;
-    pthread_mutex_unlock(&inbox);
-    pthread_attr_t attr;
-    pthread_t thread;
-    int error = pthread_attr_init(&attr);
-    if (!error) {
-      error = pthread_attr_setstacksize(&attr, 8 * 1024 * 1024);
-      if (!error) error = pthread_create(&thread, &attr, worker, &launch);
-      pthread_attr_destroy(&attr);
-    }
-    if (!error) {
-      while (!launch.running && !launch.stopping) CFRunLoopRun();
-      while (!launch.stopping) [NSApp run];
-      pthread_join(thread, NULL);
-    }
-    pthread_mutex_lock(&inbox);
-    standalone = NULL;
-    pthread_mutex_unlock(&inbox);
-    deliver(&launch);
-    [launch.retry invalidate];
-    if (launch.delegate) NSApp.delegate = nil;
-    CFRunLoopSourceInvalidate(launch.requests);
-    CFRelease(launch.requests);
-    CFRunLoopSourceInvalidate(launch.finished);
-    CFRelease(launch.finished);
-    return launch.result;
-  }
+static void retire(void) {
+  pthread_mutex_lock(&inbox);
+  Launch *launch = standalone;
+  standalone = NULL;
+  pthread_mutex_unlock(&inbox);
+  deliver(launch);
+  [launch->retry invalidate];
+  if (launch->delegate) NSApp.delegate = nil;
+  CFRunLoopSourceInvalidate(launch->requests);
+  CFRelease(launch->requests);
+  *launch = (Launch){0};
 }

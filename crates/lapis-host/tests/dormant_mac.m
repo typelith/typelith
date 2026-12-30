@@ -1,11 +1,11 @@
-// Link against native/launcher.m. No window server or permission required.
+// Link against native/launcher.m and ../lith-core/main_thread.m. No window server or permission required.
 #import <AppKit/AppKit.h>
 #include "../include/lith_lapis_macos.h"
+#include "../../lith-core/include/lith_main.h"
 #include <assert.h>
 #include <pthread.h>
 #include <unistd.h>
 
-int lith_darwin_main(int argc, const char *const *argv, int (*entry)(int,const char *const *));
 int lith_mac_post(void (*perform)(void *),void *payload,bool inside);
 bool lith_mac_serve(void);
 
@@ -47,7 +47,7 @@ int main(void) {
     int calls = 0;
     const char *argv[] = {(char *)&calls,"--help",NULL};
     assert(!lith_mac_post(check_main,&calls,false));
-    assert(lith_darwin_main(2,argv,run)==37);
+    assert(lith_main_thread(2,argv,run)==37);
     assert(!NSApp && calls==128 && !strcmp(order, "ab-Wc"));
   }
   // An embedding host owns Main. Its run loop services posted callbacks

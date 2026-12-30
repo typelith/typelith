@@ -13,6 +13,9 @@ lith_macros::manifest!(
     r#"{"k":"link","os":"macos","lib":"System"}"#,
     r#"{"k":"link","os":"macos","lib":"c"}"#,
     r#"{"k":"link","os":"macos","lib":"m"}"#,
+    // lith-core's main_thread.m
+    r#"{"k":"link","os":"macos","framework":"CoreFoundation"}"#,
+    r#"{"k":"link","os":"macos","lib":"objc"}"#,
     r#"{"k":"link","os":"ios","lib":"iconv"}"#,
     r#"{"k":"link","os":"ios","lib":"System"}"#,
     r#"{"k":"link","os":"ios","lib":"c"}"#,

@@ -162,6 +162,21 @@ pub fn protect_until_first_unlock(path: &str) -> std::io::Result<()> {
     Ok(())
 }
 
+/// The TS entry, as the program's C `main` names it.
+#[cfg(target_os = "macos")]
+pub type Entry = extern "C" fn(i32, *const *const u8) -> i32;
+
+/// Runs a program on a second thread while the main thread runs its run loop (main_thread.m); off the main thread it is a
+/// plain call.
+#[cfg(target_os = "macos")]
+pub fn main_thread(argc: i32, argv: *const *const u8, entry: Entry) -> i32 {
+    unsafe extern "C" {
+        fn lith_main_thread(argc: i32, argv: *const *const u8, entry: Entry) -> i32;
+    }
+    // SAFETY: `argv` is only handed on to `entry`, which gets what the C `main` got; `entry` is a function of this image.
+    unsafe { lith_main_thread(argc, argv, entry) }
+}
+
 /// A GUI program (a release build with windows of its own) started from a terminal attaches to it, so what it prints
 /// shows there. Windows fills the standard handles that are not redirected.
 #[cfg(windows)]
