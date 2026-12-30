@@ -45,14 +45,18 @@ pub fn main_executable_slide() -> Option<u64> {
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub fn main_executable_commands() -> Option<&'static [u8]> {
     extern "C" {
-        fn _dyld_get_image_header(image_index: u32) -> *const libc::mach_header_64;
+        // the header as its 32-bit words: `sizeofcmds` is the sixth of the eight of a `mach_header_64`
+        fn _dyld_get_image_header(image_index: u32) -> *const u32;
     }
     // SAFETY: dyld's image list always has the main executable at index 0; the call only reads loader state.
     let header = unsafe { _dyld_get_image_header(0) };
+    if header.is_null() {
+        return None;
+    }
     // SAFETY: a non-null entry points at a mapped header, which stays for the life of the process.
-    let commands = unsafe { header.as_ref() }?.sizeofcmds as usize;
+    let commands = unsafe { header.add(5).read() } as usize;
     // SAFETY: the header is mapped together with the `sizeofcmds` bytes of load commands that follow it.
-    Some(unsafe { core::slice::from_raw_parts(header.cast(), size_of::<libc::mach_header_64>() + commands) })
+    Some(unsafe { core::slice::from_raw_parts(header.cast(), 32 + commands) })
 }
 
 #[cfg(test)]

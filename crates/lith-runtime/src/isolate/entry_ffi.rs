@@ -5,9 +5,12 @@ use std::vec::Vec;
 use core::ffi::{c_char, c_void, CStr};
 /// The `main` of every program, before an isolate or stack bounds have been created: the TS entry runs on the caller's thread,
 /// on macOS on a second one (lith-core main_thread.m). On iOS the UI host owns the symbol instead (feature `host-launcher`).
+///
+/// # Safety
+/// `argc` and `argv` are what the C `main` of the program got.
 #[cfg(not(feature = "host-launcher"))]
 #[no_mangle]
-pub extern "C" fn lith_host_main(
+pub unsafe extern "C" fn lith_host_main(
     argc: i32,
     argv: *const *const u8,
     entry: extern "C" fn(i32, *const *const u8) -> i32,
@@ -15,7 +18,8 @@ pub extern "C" fn lith_host_main(
     #[cfg(windows)]
     lith_core::platform::parent_console();
     #[cfg(target_os = "macos")]
-    return lith_core::platform::main_thread(argc, argv, entry);
+    // SAFETY: the caller's contract.
+    return unsafe { lith_core::platform::main_thread(argc, argv, entry) };
     #[cfg(not(target_os = "macos"))]
     entry(argc, argv)
 }

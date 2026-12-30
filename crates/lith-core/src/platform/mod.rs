@@ -168,12 +168,15 @@ pub type Entry = extern "C" fn(i32, *const *const u8) -> i32;
 
 /// Runs a program on a second thread while the main thread runs its run loop (main_thread.m); off the main thread it is a
 /// plain call.
+///
+/// # Safety
+/// `argc` and `argv` are what the C `main` of the program got.
 #[cfg(target_os = "macos")]
-pub fn main_thread(argc: i32, argv: *const *const u8, entry: Entry) -> i32 {
+pub unsafe fn main_thread(argc: i32, argv: *const *const u8, entry: Entry) -> i32 {
     unsafe extern "C" {
         fn lith_main_thread(argc: i32, argv: *const *const u8, entry: Entry) -> i32;
     }
-    // SAFETY: `argv` is only handed on to `entry`, which gets what the C `main` got; `entry` is a function of this image.
+    // SAFETY: by the contract above `argv` is valid; it is only handed on to `entry`.
     unsafe { lith_main_thread(argc, argv, entry) }
 }
 
