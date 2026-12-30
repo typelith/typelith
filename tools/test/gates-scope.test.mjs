@@ -138,6 +138,23 @@ describe("what a changed file reaches", () => {
     doesNot(src + "bindgen/dbus/dbus-lower.ts", "compiler/corpus-dev");
   });
 
+  it("what is published runs the packing, and its programs", () => {
+    for (const path of ["packages/loro/src/store/writer.ts", "packages/i18n/compiler/cli.mjs", "packages/image/package.json"]) does(path, "product/npm-packages", "tools/test/npm-pack.test.mjs");
+    doesNot("packages/app/src/dialog.ts", "product/npm-packages"); // private
+    does("packages/app/src/dialog.ts", "packages/lapis-compiler/test/packed-contracts.test.mjs");
+    does("crates/lith-http23/base/src/exchange.rs", "product/npm-packages"); // its readme has a program
+    doesNot("crates/lith-http23/base/src/exchange.rs", "tools/test/npm-pack.test.mjs");
+  });
+
+  it("what a build reads beside the sources runs the tests of the program", () => {
+    does("packages/i18n/test/fixtures/basic/src/locales/ru.po", "packages/i18n/test/order.test.mjs", "packages/i18n/test/trans.test.mjs");
+    does("packages/window/src/host/web.ts", "packages/lapis-capability-types/test/conditions.test.mjs");
+    does("crates/lith-runtime/allocator/lithalloc.h", "packages/llvm/test/hello-link.test.mjs");
+    does("crates/lapis/src/wire_sab.gen.rs", "packages/lapis/test/motion/ui-wire.test.mjs");
+    does("packages/loro/test/core.ts", "packages/loro/test/core.test.mjs", "packages/loro/test/native.test.mjs");
+    does("packages/i18n/compiler/edits.ts", "packages/web/test/cases.test.mjs"); // a program in a string imports it
+  });
+
   it("the scripts and descriptions of the D-Bus bindings run the test that finds them by a pattern", () => {
     for (const path of ["packages/keychain/bindgen/linux/gen.sh", "packages/clipboard/src/gen/new.dbus.gen.ts"]) does(path, test("bindgen-dbus-packages"));
   });
