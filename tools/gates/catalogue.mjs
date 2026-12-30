@@ -4,12 +4,14 @@
 //   id         <area>/<name>, what `--step` and `--explain` speak of
 //   step       the gate step that runs it (several Node suites are parts of the step node-tests)
 //   files      the Node test files of the suite
-//   needs      what has to be built or installed: runtime, inspect-runtime, lith, llvm, lean, browser, emulator
+//   needs      what has to be built or installed: runtime, inspect-runtime, lith, llvm, lean, browser, emulator,
+//              counters (the processor counts instructions for us)
 //   domain     the part of scope.mjs that says whether a change concerns it (absent: never left out)
 //   lane       core or lapis; absent: both
 //   tier       pr, daily, release, or own (on machines of ours, no hosted runner)
 //   platforms  where it runs
 //   shards     the number of machines the continuous integration splits it over
+//   alone      takes so long that a pull request gives it a job of its own
 import { cleanupNames } from "./cleanup.mjs";
 
 const ANY = ["linux-x64", "linux-arm64", "macos-arm64"];
@@ -68,7 +70,7 @@ export const SUITES = [
   row("build/runtime-lapis", "liblith-lapis", "the Lapis runtime shards build", { domain: "lapis", lane: "lapis" }),
   row("build/lith", "lith-native", "the previous generation builds the compiler of this checkout", { needs: ["runtime", "llvm"], domain: "compiler", lane: "core" }),
   row("build/internal-system", "internal-system", "the declarations read from the runtime are current", { needs: ["runtime"], domain: "compiler", lane: "core" }),
-  row("compiler/checker-module", "checker-module", "the native checker writes the TIR the Node host writes", { needs: BUILT, domain: "compiler", lane: "core" }),
+  row("compiler/checker-module", "checker-module", "the native checker writes the TIR the Node host writes", { alone: true, needs: BUILT, domain: "compiler", lane: "core" }),
   row("lean/types", "compare-typs", "the type operations agree with the model", { needs: ["lean", "lith"], domain: "formal", lane: "core", platforms: LINUX }),
   row("compiler/ir-spine", "ir-spine", "fixed programs lower to the recorded IR", { needs: BUILT }),
   row("std/corpus", "std-corpus", "the standard library compiles and behaves as recorded", { needs: BUILT, domain: "compiler", lane: "core" }),
@@ -82,7 +84,7 @@ export const SUITES = [
   ...["inspect", "dispatch", "runtime-all", "all"].map(name => row("rust/" + name, "cargo-test-" + name, `cargo tests, features ${name}`, { cargo: true, tier: "daily" })),
 
   row("lean/admission", "guard-admission", "guards admit what the model admits", { needs: ["lean"], domain: "formal", lane: "core", platforms: LINUX }),
-  row("compiler/instructions", "instruction-ratchet", "instruction counts of fixed programs do not grow", { needs: BUILT, domain: "compiler", lane: "core", platforms: ["linux-x64"] }),
+  row("compiler/instructions", "instruction-ratchet", "instruction counts of fixed programs do not grow", { needs: [...BUILT, "counters"], domain: "compiler", lane: "core", platforms: ["linux-x64"] }),
   row("lapis/ir-audit", "lapis-ir-audit", "no new allocation or escape in the Lapis IR", { needs: BUILT, domain: "lapis", lane: "lapis" }),
 
   // ---- The step node-tests, split by path ----
@@ -98,10 +100,10 @@ export const SUITES = [
     "play-billing", "sensors", "share", "shortcut", "speech", "storekit", "tray", "video", "webview", "window", "windows"), { needs: [...BUILT, "emulator"] }),
   node("tools/node", "hosts, LLVM bindings, build tools and the gates themselves", /^(?:tools\/|packages\/(?:host-node|host-native|llvm)\/)/),
 
-  row("compiler/cache-verify", "cache-verify-canary", "cached results equal fresh ones", { needs: BUILT, domain: "cache-verify", lane: "core" }),
-  row("compiler/corpus-dev", "corpus-dev", "the trace corpus, development build, against Node", { needs: BUILT, domain: "compiler", lane: "core", shards: 2 }),
+  row("compiler/cache-verify", "cache-verify-canary", "cached results equal fresh ones", { alone: true, needs: BUILT, domain: "cache-verify", lane: "core" }),
+  row("compiler/corpus-dev", "corpus-dev", "the trace corpus, development build, against Node", { needs: BUILT, domain: "compiler", lane: "core", shards: 4 }),
   row("std/wpt-dev", "wpt-corpus-dev", "Web Platform Tests, development build", { needs: BUILT, domain: "std-wpt", lane: "core" }),
-  row("compiler/inspector", "inspector-e2e", "debugging through the inspector", { needs: [...BUILT, "inspect-runtime"], domain: "inspect", lane: "core",
+  row("compiler/inspector", "inspector-e2e", "debugging through the inspector", { alone: true, needs: [...BUILT, "inspect-runtime"], domain: "inspect", lane: "core",
     files: /^(?:packages\/compiler\/test\/inspector-record-e2e|tools\/test\/inspector-(?:debugger|session|network))\.test\./ }),
 
   // ---- Daily ----
