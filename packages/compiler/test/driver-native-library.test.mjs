@@ -11,7 +11,10 @@ import { fileURLToPath } from "node:url";
 import { objectSection, objectSymbols, renameSymbols } from "../src/driver/toolchain/archive.ts";
 import { checkDistinct, readNativeLibrary } from "../src/driver/toolchain/native-library.ts";
 import { extractMembers } from "../src/driver/project/prefix.ts";
+import { LAYOUT_HASH } from "../src/driver/toolchain/layout-hash.gen.ts";
+import { rustTriple } from "../src/util/target.ts";
 import { ar, elf, enc } from "./support/archive-builder.mjs";
+import { COLD_START_MS, spawnWatch, waitForMatch, watchCache, watchDir } from "./support/watch-process.mjs";
 import { locateTools } from "./support/native-tools.mjs";
 
 const { clang } = locateTools(fileURLToPath(new URL("../../../", import.meta.url)));
@@ -91,6 +94,41 @@ test("two libraries with the same symbols keep their own, and only the members a
   const exe = join(dir.path, "main");
   execFileSync(clang, ["-fuse-ld=lld", join(dir.path, "main.o"), ...objects, "-o", exe]);
   execFileSync(exe);
+});
+
+test("edits apply to a running program with two libraries, a Worker calls them, and a new archive is announced", { timeout: 200_000, skip: process.platform !== "linux" && "requires Linux" }, async t => {
+  const dir = watchDir(t, "native-watch-");
+  // A scalar entry is a plain C function: the first argument is where it would say that it failed
+  const build = (name, factor) => {
+    const file = join(dir, name + ".a"), number = { kind: "number", repr: "f64" };
+    const rows = [library({ triple: rustTriple(process.platform, process.arch), layoutHash: LAYOUT_HASH[64] }),
+      { k: "module", m: "lith:native:" + name, owner: "watch-test", source: "lith:native:" + name },
+      { ...entry(name, "lith:native:" + name), name: "times", abi: "scalar", params: [{ name: "n", type: number }], result: number }];
+    writeFileSync(file, ar([{ name: "o.o", data: compile(dir, name, `${section(rows)}
+      double helper(double n) { return n * ${factor}; } double lithapp_${name}(unsigned char *failed, double n) { return helper(n); }`) }]));
+    return file;
+  };
+  const files = [build("one", 10), build("two", 100)];
+  const main = join(dir, "main.ts");
+  const source = value => `import { Worker } from "lith:worker";
+import { times as one } from "lith:native:one";
+import { times as two } from "lith:native:two";
+const value = (): number => ${value};
+let last = 0;
+setInterval(() => { const v = value(); if (v !== last) { last = v; console.error("value=" + v); } }, 10);
+new Worker(new URL("./worker.ts", import.meta.url)).on("message", (m: unknown) => console.error("worker=" + String(m)));
+`;
+  writeFileSync(join(dir, "worker.ts"), 'import { parentPort } from "lith:worker";\nimport { times as one } from "lith:native:one";\nimport { times as two } from "lith:native:two";\nparentPort!.postMessage(one(3) + two(3));\n');
+  writeFileSync(main, source("one(1) + two(1)"));
+  await using w = spawnWatch(main, watchCache(), files.flatMap(file => ["--lib", file]));
+  await waitForMatch(w.getStderr, /value=110\b/, COLD_START_MS);
+  await waitForMatch(w.getStderr, /worker=330\b/);
+  await waitForMatch(w.getStderr, /\[hot-ready\]/);
+  writeFileSync(main, source("one(2) + two(1)"));
+  await waitForMatch(w.getStderr, /value=120\b/);
+  assert.doesNotMatch(w.getStderr(), /\[hot-restart\]/);
+  build("two", 1000);
+  await waitForMatch(w.getStderr, /\[hot-notice\] .*two\.a changed; run lith watch again/);
 });
 
 test("an archive that does not fit is refused with the reason", () => {
