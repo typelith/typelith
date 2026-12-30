@@ -10,6 +10,10 @@ const SCRIPT = /\.[cm]?[jt]sx?$/, CONFIGURES = /(?:\.(?:sh|ya?ml|toml|nix|gradle
 const TOKEN = /\blith:native:\w+|@[\w-]+\/[\w./-]*\w|(?:\.{0,2}\/)?[\w.@-]+(?:\/[\w.@-]+)+\/?|[\w-]+(?:\.[\w-]+)*\.\w{1,6}\b/g;
 // In a shell script: the command that a program in quotes is given, `"$lith" bindgen swift`
 const COMMAND = /(?<=^\s*(?:exec )?"\$(?:\w+|\(.*\))" )[a-z]+(?= )/gm;
+// `include!("x.rs")`, `#include "x.h"`
+const INCLUDE = /(?<=\binclude(?:_str|_bytes)?!\(\s*"|^\s*#\s*include ")[^"]+(?=")/gm;
+// A package that a program in a string imports: `node --input-type=module -e`
+const IMPORTED = /(?<=\b(?:from|import)\s*\(?\s*["'])@[\w./-]+(?=["'])/g;
 const JOIN = new Set(["join", "resolve"]), SAME = new Set(["fileURLToPath", "pathToFileURL", "realpathSync", "String", "normalize"]);
 // These list a directory
 const LIST = new Set(["readdirSync", "readdir", "opendirSync", "opendir", "globSync", "glob"]);
@@ -29,7 +33,10 @@ export function factsOf(file, text) {
   if (/(?:^|\/)tsconfig[\w.-]*\.json$/.test(file)) text = text.replace(/"paths"\s*:\s*\{[^{}]*\}|"(?:extends|jsxImportSource)"\s*:\s*(?:"[^"]*"|\[[^\]]*\])/g, "");
   // the start of `"$here/../x"` is not known: it can be the directory of the script, or the root
   if (file.endsWith(".sh")) text = text.replace(/\$(?:\w+|\{\w+\})\//g, "./");
-  const code = !CONFIGURES.test(file) ? "" : /\.(?:json|html)$/.test(file) ? text : text.replace(/(?<=^|\s)(?:#|--\s).*/gm, "");
+  if (/\.(?:rs|c|h|m)$/.test(file)) return { imports: [], paths: [], tokens: text.match(INCLUDE) ?? [], words: [], exports: {} };
+  // a tsconfig of another name
+  const configures = CONFIGURES.test(file) || (file.endsWith(".json") && /^\s*\{\s*"extends"\s*:\s*"[^"]*tsconfig/.test(text));
+  const code = !configures ? "" : /\.(?:json|html)$/.test(file) ? text : text.replace(/(?<=^|\s)(?:#|--\s).*/gm, "");
   return { imports: [], paths: [], tokens: [...tokensIn(code), ...file.endsWith(".sh") ? code.match(COMMAND) ?? [] : []], words: [], exports: {} };
 }
 
@@ -170,6 +177,7 @@ function scriptFacts(file, text) {
     if (found.length && (ts.isCallExpression(node) || ts.isNewExpression(node))) { visit(node.expression); return; }
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
       for (const token of tokensIn(node.text)) (/\s/.test(node.text.trim()) ? words : tokens).add(token);
+      if (/\s/.test(node.text)) for (const specifier of node.text.match(IMPORTED) ?? []) imports.push([specifier, false]);
       if (/^[a-z][\w-]{2,40}$/.test(node.text)) tokens.add(node.text); // a crate, a command of lith
     }
     // `{ camera: ["index"] }`: the keys of a table can be names of directories

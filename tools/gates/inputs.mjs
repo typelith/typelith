@@ -45,8 +45,18 @@ const CALLERS = new Set(["packages/compiler/src/driver/cli.ts", "packages/compil
  * that has it. One that is not here, and that no name in the same module completes, is an error of the check `inputs`.
  */
 const MEANS = new Map([
+  // which packages are published, their manifests say
+  ["tools/build/npm-set.mjs", /^packages\/[^/]+\/package\.json$/],
   // a package on npm is what its `files` name, with the readme, whose examples npm-try.mjs builds
-  ["tools/build/npm-pack.mjs", /^packages\/[^/]+\/README\.md$/],
+  ["tools/build/npm-pack.mjs", (file, inputs) => inputs.isPublished(file)], ["tools/ci/npm-try.mjs", (file, inputs) => inputs.isPublished(file)],
+  // it packs packages of the workspace with everything they need; those that are private have no `files`
+  ["packages/lapis-compiler/test/packed-contracts.test.mjs", (file, inputs) => inputs.isPublished(file) || /^(?:LICENSE$|packages\/(?:app\/|[^/]+\/package\.json$))/.test(file)],
+  ["packages/lapis-capability-types/test/conditions.test.mjs", /^packages\/[^/]+\/src\/(?:host\/.*(?:web|unsupported|unimplemented)|playback-web)\.ts$/],
+  ["packages/loro/test/compare.mjs", /^packages\/loro\/test\/(?:[^/]+\.ts|sync-web\.mjs)$/],
+  // the plugin looks for the tsconfig above the file it transforms
+  ["packages/web/test/serde.test.mjs", /^packages\/web\/tsconfig\.json$/],
+  // cargo reads the manifests of the whole workspace
+  ["tools/build/crates.mjs", /^crates\/(?:[^/]+\/)+Cargo\.toml$/],
   // the programs of the platforms, found by a pattern
   ["packages/lapis-capability-types/test/programs.test.mjs", /^packages\/[^/]+\/test\/(?:android|linux|windows)\/[^/]+\.tsx?$/],
   // the scripts that generate the D-Bus bindings, what they read, and what they wrote
@@ -65,6 +75,8 @@ const MEANS = new Map([
   ["formal/stamp.mjs", /^(?:crates|packages\/compiler\/src)\/.*\.gen\.(?:rs|ts)$/],
   ["tools/gates/file-size.mjs", undefined], ["tools/gates/rt-entries.mjs", undefined], ["formal/consumers.mjs", undefined],
 ]);
+/** These copy the files of MEANS and build none of them. */
+const COPIES = new Set(["tools/build/npm-pack.mjs", "packages/lapis-compiler/test/packed-contracts.test.mjs"]);
 /** A crate that is linked with a native module and declares none. */
 const LINKED_WITH = new Map([["lith-presentation", "lapis"]]);
 
@@ -289,6 +301,12 @@ export class Inputs {
   }
   get crateDirs() { return new Set([...this.crates.values()].map(({ dir }) => dir)); }
 
+  /** Whether a file is in its package on npm, as `files` says, or is the readme. */
+  isPublished(file) {
+    const [, dir, path] = /^(packages\/[^/]+)\/(.+)$/.exec(file) ?? [], manifest = dir && this.packages.values().find(one => one.dir === dir)?.manifest;
+    return manifest !== undefined && !manifest.private && ["README.md", "package.json", "lith-native.json", ...manifest.files ?? []].some(name => path === name || path.startsWith(name + "/"));
+  }
+
   /** What the checks among NAMES read for themselves: each of them runs for every change. */
   readByCheck(file) { return NAMES.has(file) ? this.#fileEdges(file, false, false) : []; }
 
@@ -301,6 +319,12 @@ export class Inputs {
     for (const [specifier, onlyTypes] of imports) if (asProgram || !onlyTypes) edges.push(...this.#import(file, specifier, asProgram));
     // JSX imports its runtime without saying so
     if (asProgram && file.endsWith(".tsx")) edges.push(...this.#import(file, JSX, true));
+    // what a build reads of a package that a program has a file of
+    if (asProgram && own && this.files.has(posix.join(posix.dirname(own), "lith-native.json"))) edges.push(posix.join(posix.dirname(own), "lith-native.json"));
+    // the macros of i18n read the catalogues of the program
+    if (asProgram && imports.some(([specifier]) => /^@typelith\/i18n(?:\/|$)/.test(specifier))) {
+      for (let dir = here; dir.includes("/"); dir = posix.dirname(dir)) edges.push(...this.below(dir + "/locales/").filter(name => name.endsWith(".po")));
+    }
     if (only) return edges;
     // the name of a crate is one where Cargo is started, and a common word elsewhere
     const openStarts = [], beside = [], cargo = tokens.includes("cargo");
@@ -308,6 +332,8 @@ export class Inputs {
       if (path.startsWith("..") || path.startsWith("/")) continue;
       if (!open && this.files.has(path)) {
         if (!fact.guess || path.includes("/")) edges.push(...this.#named(path));
+        // the manifest of a program that a test has stands for the program
+        if (posix.basename(path) === "package.json" && path.includes("/") && !this.packages.values().some(({ dir }) => dir === posix.dirname(path))) edges.push(`project:${posix.dirname(path)}/`);
       } else if (!open && this.#isDirectory(path || "/") && path !== "") {
         if (fact.use === "start" || (fact.guess && !path.includes("/"))) continue;
         if (cargo && this.#crateAt(path)) edges.push(this.#crateAt(path));
@@ -328,7 +354,7 @@ export class Inputs {
     const speaks = !/^packages\/[^/]+\/src\//.test(file);
     if (speaks) for (const token of tokens) edges.push(...this.#token(here, token, { openStarts, beside, cargo, starts: /\.(?:mjs|sh)$/.test(file) }));
     if (speaks) for (const word of words) edges.push(...this.#token(here, word).filter(node => !node.startsWith("run:")));
-    if (MEANS.has(file)) return [...edges, ...MEANS.get(file) ? this.#sorted.filter(name => MEANS.get(file).test(name)).map(name => mode(name)) : []];
+    if (MEANS.has(file)) return [...edges, ...MEANS.get(file) ? this.#sorted.filter(name => typeof MEANS.get(file) === "function" ? MEANS.get(file)(name, this) : MEANS.get(file).test(name)).map(name => COPIES.has(file) ? name : mode(name)) : []];
     // names in the same module may say what an open path is completed with
     for (const start of new Set(openStarts)) {
       if (![...tokens, ...words].some(token => this.files.has(start + token) || (start && this.#isDirectory(start + token)))) this.vague.push({ file, path: start });
