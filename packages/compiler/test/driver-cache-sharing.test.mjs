@@ -8,7 +8,7 @@ import test from "node:test";
 import { createNodeCliHost } from "../../host-node/src/cli-host.mjs";
 // @requires-archives
 import { runCli } from "../src/driver/cli.ts";
-import { openTier0 } from "../src/driver/cache/store.ts";
+import { HEADER, openTier0 } from "../src/driver/cache/store.ts";
 import { decodeFrontendEntry, Tier0FrontendCacheStore } from "../src/driver/cache/frontend-store.ts";
 import { decodeTreeSeg } from "../src/hir/wire/wire.ts";
 import { sym } from "../src/emit/ir/m5-mangle.ts";
@@ -55,7 +55,7 @@ test("worktree and package hits, stable whole-module object, no checkout bytes",
         const raw = host.readFileIfExists(path);
         if (raw && path.startsWith(cache + "/")) {
           const bucket = path.split("/").at(-3);
-          const bytes = raw.subarray(20);
+          const bytes = raw.subarray(HEADER);
           if (bucket === "obj") objects.push(Buffer.from(bytes));
           if (bucket === "tir" || bucket === "hir") {
             const { seg } = decodeFrontendEntry(bytes);
@@ -123,7 +123,7 @@ test("VERIFY keys shared serde HIR by the declarations of implicit std imports",
     env: k => k === "LITH_CACHE_VERIFY" ? "1" : host.env(k),
     writeFileAtomic(path, data) {
       if (path.startsWith(cache + "/") && path.includes("/hir/")) {
-        const { seg } = decodeFrontendEntry(data.subarray(20));
+        const { seg } = decodeFrontendEntry(data.subarray(HEADER));
         if (seg.byteLength && decodeTreeSeg(seg).moduleKey === "std:src/lith/serde-cursor.ts") keys.push(path.split("/").at(-1));
       }
       host.writeFileAtomic(path, data);

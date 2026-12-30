@@ -5,6 +5,7 @@ export interface CacheDelta {
 }
 
 // LT0B: immutable checked entries. Only promotion and writes touch metadata.
+import { crc32 } from "#compress";
 import type { Sha256Hex } from "../../hir/ids.ts";
 import type { DriverHost } from "../host.ts";
 
@@ -14,19 +15,14 @@ export const TIER_NAMES: Readonly<Record<Tier, string>> = { tir: "tir", hir: "hi
 
 const LAYOUT = "v3";
 const MAGIC = 0x4230544c; // "LT0B" little-endian
-const FORMAT = 2;
-export const HEADER = 20;
+const FORMAT = 3;
+/** Magic, format, payload length, checksum. */
+export const HEADER = 16;
 
-/** Payload checksum: two FNV-1a 32 passes with different seeds, forming 64 bits. It only catches a bad disk or a truncated file whose length still matches. It is not a cryptographic hash (the key is a content hash). */
-export function payloadChecksum(p: Uint8Array): readonly [number, number] {
-  let a = 0x811c9dc5;
-  let b = 0x01000193 ^ 0x5bd1e995;
-  for (let i = 0; i < p.length; i++) {
-    const x = p[i]!;
-    a = Math.imul(a ^ x, 0x01000193);
-    b = Math.imul(b ^ x ^ (i & 0xff), 0x01000193);
-  }
-  return [a >>> 0, b >>> 0];
+/** Payload checksum: CRC-32, by the host's native code, since every entry that is read goes through it. It only catches a bad disk or a truncated
+ * file whose length still matches. It is not a cryptographic hash (the key is a content hash). */
+export function payloadChecksum(p: Uint8Array): number {
+  return crc32(p);
 }
 
 export interface TierStats {
@@ -133,10 +129,7 @@ export class Tier0Store {
       return null;
     }
     const payload = raw.subarray(HEADER);
-    const [a, b] = payloadChecksum(payload);
-    if (dv.getUint32(12, true) !== a || dv.getUint32(16, true) !== b) {
-      return null;
-    }
+    if (dv.getUint32(12, true) !== payloadChecksum(payload)) return null;
     this.stats[tier].bytesRead += raw.byteLength;
     return payload;
   }
@@ -148,9 +141,7 @@ export class Tier0Store {
     dv.setUint32(0, MAGIC, true);
     dv.setUint32(4, FORMAT, true);
     dv.setUint32(8, payload.byteLength, true);
-    const [a, b] = payloadChecksum(payload);
-    dv.setUint32(12, a, true);
-    dv.setUint32(16, b, true);
+    dv.setUint32(12, payloadChecksum(payload), true);
     out.set(payload, HEADER);
     for (let attempt = 0; ; attempt++) {
       try {
