@@ -117,7 +117,7 @@ export const SUITES = [
   row("tools/node", "std and tools", "hosts, LLVM bindings, build tools and the gates themselves", { tests: /^(?:tools\/|packages\/(?:host-node|host-native|llvm)\/)/ }, { needs: BUILT }),
 
   row("compiler/cache-verify", "corpus", "cached results equal fresh ones", { body: "tools/gates/suites/cache-verify.mjs" }, { needs: BUILT, cores: 4, reads: ["tools/corpus-run.mjs"] }),
-  row("compiler/corpus-dev", "corpus", "the trace corpus, development build, against Node", corpus("--bundled"), { needs: BUILT, reads: ["tests/trace/"] }),
+  row("compiler/corpus-dev", "corpus", "the trace corpus, development build in bundles, against Node", corpus("--bundled"), { needs: BUILT, reads: ["tests/trace/"] }),
   row("std/wpt-dev", "std and tools", "Web Platform Tests, development build", webPlatform("dev"), { needs: BUILT }),
   row("compiler/inspector", "lapis and debugger", "debugging through the inspector", { tests: /^(?:packages\/compiler\/test\/inspector-record-e2e|tools\/test\/inspector-(?:debugger|session|network))\.test\./, body: "tools/gates/suites/inspector.mjs" },
     { needs: [...BUILT, "inspect-runtime"], cores: 8 }),
@@ -130,6 +130,7 @@ export const SUITES = [
     "bindgen-windows", "biometrics", "bluetooth", "browser", "calendar", "camera", "clipboard", "contacts", "device", "keychain", "location", "media-library",
     "nfc", "notifications", "os-tester", "passkeys", "picker", "play-billing", "sensors", "share", "shortcut", "speech", "storekit", "tray", "video", "webview", "window"),
   { when: "daily", needs: [...BUILT, "dbus", "android-sdk"] }),
+  row("compiler/corpus-single", "single corpus", "the trace corpus, development build, each program compiled by itself and not in a bundle with others", corpus(), { when: "daily", needs: BUILT, reads: ["tests/trace/"] }),
   row("compiler/corpus-release", "release corpus", "the trace corpus, release build", corpus("--release"), { when: "daily", needs: BUILT, reads: ["tests/trace/"] }),
   row("std/wpt-release", "release corpus", "Web Platform Tests, release build", webPlatform("release"), { when: "daily", needs: BUILT }),
   row("compiler/bootstrap", "bootstrap", "three stages with the same bytes, and a moved prefix works", { body: "tools/gates/suites/builds.mjs" }, { when: "daily", needs: ["runtime", "llvm"], reads: ["lith"] }),
