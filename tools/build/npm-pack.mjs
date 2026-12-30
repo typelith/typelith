@@ -6,7 +6,7 @@
 // --lith     the oldest toolchain that can compile them (`engines.lith`)
 //
 // The same sources give the same bytes. A tarball has what `files` of the package names, a README, the licence, and a package.json that
-// says nothing of this checkout. Uploading is the work of tools/ci/npm-publish.mjs.
+// says nothing of this checkout. Uploading is the work of tools/ci/publish.mjs.
 import { stripTypeScriptTypes } from "node:module";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, posix, resolve } from "node:path";
@@ -183,14 +183,18 @@ export function unpack(bytes) {
   return files;
 }
 
-/** Whether two versions of a package have the same content: versions, and what follows from the toolchain of that day, aside. */
-export function sameContent(a, b, set) {
-  const plain = files => {
-    const { version: _version, engines, lithInterface: _interface, ...manifest } = JSON.parse(files.get("package.json").toString("utf8")), { lith: _lith, ...others } = engines ?? {};
-    for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) for (const name of Object.keys(manifest[field] ?? {})) if (set.has(name)) manifest[field][name] = "";
-    return JSON.stringify({ manifest, others });
-  };
-  return a.size === b.size && plain(a) === plain(b) && [...a].every(([path, data]) => path === "package.json" || b.get(path)?.equals(data));
+/** Writes the tarballs and set.json, [{ name, version, file }] in the order in which they can be installed. */
+export function packInto(root, directory, options) {
+  const packed = packAll(root, options);
+  mkdirSync(directory, { recursive: true });
+  const set = packed.map(({ name, version, files }) => {
+    const file = `${name.replace("@", "").replace("/", "-")}-${version}.tgz`, bytes = tarball(files);
+    writeFileSync(join(directory, file), bytes);
+    console.log(`${(bytes.length / 1024).toFixed(0).padStart(6)} KB ${String(files.size).padStart(4)} files  ${name}`);
+    return { name, version, file };
+  });
+  writeFileSync(join(directory, "set.json"), JSON.stringify(set, null, 2) + "\n");
+  return set;
 }
 
 if (import.meta.main) {
@@ -198,14 +202,5 @@ if (import.meta.main) {
   if (positionals.length !== 1 || !values.version || !values.lith) throw Error("usage: node tools/build/npm-pack.mjs <directory> --version <version> --lith <version> [--interface <hash>]");
   const root = resolve(import.meta.dirname, "../.."), out = resolve(positionals[0]);
   if (existsSync(out)) throw Error(out + " exists");
-  const packed = packAll(root, { version: values.version, lith: values.lith, contract: values.interface });
-  mkdirSync(out, { recursive: true });
-  const index = packed.map(({ name, version, files }) => {
-    const file = name.replace("@", "").replace("/", "-") + "-" + version + ".tgz", bytes = tarball(files);
-    writeFileSync(join(out, file), bytes);
-    console.log(`${(bytes.length / 1024).toFixed(0).padStart(6)} KB ${String(files.size).padStart(4)} files  ${name}`);
-    return { name, version, file };
-  });
-  // in the order in which they can be installed
-  writeFileSync(join(out, "set.json"), JSON.stringify(index, null, 2) + "\n");
+  packInto(root, out, { version: values.version, lith: values.lith, contract: values.interface });
 }

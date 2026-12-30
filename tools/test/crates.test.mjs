@@ -1,11 +1,10 @@
 // tools/build/crates.mjs: what goes into the crates for crates.io. A user's use of them is the suite product/crates (tools/ci/crates-try.mjs).
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdtempDisposableSync, readFileSync, readdirSync } from "node:fs";
+import { mkdtempDisposableSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import test from "node:test";
-import { cfg, CRATES, differences, moduleFiles, pack, stage } from "../build/crates.mjs";
+import { cfg, contents, CRATES, moduleFiles, pack, stage } from "../build/crates.mjs";
 import { licenseOf } from "../lib/licensing.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -39,17 +38,10 @@ test("the crates have the ABI of this checkout and nothing of the runtime", () =
   assert.ok(files.includes("codec.rs"), "a file that another one includes");
 });
 
-test("the same sources give the same crates, and a changed file is found", () => {
+test("the same sources give the same crates", () => {
   using dir = mkdtempDisposableSync(join(tmpdir(), "crates-pack-"));
-  const first = join(dir.path, "first"), again = join(dir.path, "again");
-  const packed = pack("0.0.1", first, false);
-  assert.deepEqual(packed.map(file => relative(first, file)), CRATES.map(name => name + "-0.0.1.crate"));
+  const [first, again] = ["first", "again"].map(name => pack("0.0.1", join(dir.path, name), false).map(({ file }) => [file, contents(join(dir.path, name, file))]));
+  assert.deepEqual(first.map(([file]) => file), CRATES.map(name => name + "-0.0.1.crate"));
   // Not the times and the place decide, but the content
-  for (const [n, file] of pack("0.0.1", again, false).entries()) assert.deepEqual(differences(packed[n], file), []);
-  const tree = join(dir.path, "tree");
-  execFileSync("mkdir", [tree]);
-  execFileSync("tar", ["-xzf", packed[1], "-C", tree]);
-  appendFileSync(join(tree, "typelith-0.0.1/src/exec.rs"), "// changed\n");
-  execFileSync("tar", ["-czf", join(dir.path, "changed.crate"), "-C", tree, "typelith-0.0.1"]);
-  assert.deepEqual(differences(packed[1], join(dir.path, "changed.crate")), ["src/exec.rs"]);
+  assert.deepEqual(first, again);
 });

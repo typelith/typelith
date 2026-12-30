@@ -1,6 +1,6 @@
 // Writes native modules as a user does, with the packed crates, and builds a program that uses them: `cargo build`, `lith build`.
 //
-//   node tools/ci/crates-try.mjs [--packed <directory of crates.mjs pack>] [--toolchain <prefix>] [--rust <toolchain of rustup>]
+//   node tools/ci/crates-try.mjs [--packed <directory of crates.mjs>] [--toolchain <prefix>] [--rust <toolchain of rustup>]
 //
 // Without the options it packs this checkout, and takes its toolchain and its Rust.
 //
@@ -23,10 +23,9 @@ using temp = mkdtempDisposableSync(join(tmpdir(), "crates-try-"));
 const put = (path, text) => { mkdirSync(dirname(join(temp.path, path)), { recursive: true }); writeFileSync(join(temp.path, path), text); };
 const packed = resolve(values.packed ?? join(temp.path, "packed"));
 if (values.packed === undefined) pack(mainVersion(ROOT, "1", "0".repeat(40)), packed);
-const files = CRATES.map(name => execFileSync("ls", [packed], { encoding: "utf8" }).split("\n").find(file => file.startsWith(name + "-") && /^\d/.test(file.slice(name.length + 1))));
-const version = files[1].slice("typelith-".length, -".crate".length);
+const set = JSON.parse(readFileSync(join(packed, "set.json"), "utf8")), [{ version }] = set;
 mkdirSync(join(temp.path, "crates"));
-for (const file of files) execFileSync("tar", ["-xzf", join(packed, file), "-C", join(temp.path, "crates")]);
+for (const { file } of set) execFileSync("tar", ["-xzf", join(packed, file), "-C", join(temp.path, "crates")]);
 
 // The requirement that the README tells a user. It has to find what main publishes, which is a version before a release
 const [, requirement] = readFileSync(join(temp.path, "crates", `typelith-${version}`, "README.md"), "utf8").match(/^typelith = "(.+)"$/m);

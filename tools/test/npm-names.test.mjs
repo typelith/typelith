@@ -25,7 +25,7 @@ async function world(t) {
   const said = () => readFileSync(state, "utf8").split("\n").filter(Boolean);
   const server = createServer((request, response) => {
     const name = decodeURIComponent(request.url.slice(1));
-    response.writeHead(said().some(line => line.startsWith(`publish ${name} `)) ? 200 : 404).end("{}");
+    response.writeHead(said().some(line => line.startsWith(`publish ${name} `)) ? 200 : 404).end(JSON.stringify({ name, "dist-tags": { latest: "0.0.0" }, versions: { "0.0.0": {} } }));
   }).listen(0, "127.0.0.1");
   await new Promise(done => server.once("listening", done));
   t.after(() => { server.close(); dir[Symbol.dispose](); });
