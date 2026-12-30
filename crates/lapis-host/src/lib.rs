@@ -76,6 +76,10 @@ pub unsafe extern "C" fn lith_host_main(argc: i32, argv: *const *const u8, entry
     lith_darwin_main(argc, argv, entry)
 }
 
+// native/launcher.m calls lith-core's main_thread.m, and no Rust code of this crate names lith-core on macOS: cargo links a
+// dependency for its native code only when the crate is named.
+#[cfg(target_os = "macos")]
+use lith_core as _;
 #[cfg(target_os = "macos")]
 mod launcher;
 #[cfg(target_os = "macos")]
