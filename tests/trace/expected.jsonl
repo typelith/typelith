@@ -1442,3 +1442,4 @@
 {"name":"own/std-method-as-value","src":"1a7d94d652fa6553","exit":0}
 {"name":"own/union-class-method","src":"7f807d9ef01228ae","exit":0}
 {"name":"own/class-static-properties","src":"c6b7b66b3738167b","exit":0}
+{"name":"own/super-constructor","src":"0397a8c83650cafb","exit":0}

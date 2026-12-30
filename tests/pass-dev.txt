@@ -1025,6 +1025,7 @@ own/structured-clone-brands
 own/structured-clone-class
 own/structured-clone-graph
 own/structured-clone-platform
+own/super-constructor
 own/super-optional-call
 own/super-surface
 own/sweep-array-bounds
