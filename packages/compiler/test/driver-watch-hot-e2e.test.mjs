@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import { refreshDevObjects } from '../src/driver/pipeline.ts';
 import { readLiblithManifest, resolveToolchain } from '../src/driver/project/prefix.ts';
 import { openObjCache } from '../src/driver/codegen/llvm-task.ts';
@@ -154,6 +155,10 @@ setInterval(() => {
     llvm.close();
   }
 });
+
+// The first test filled the cache of the file; each of the others has a project and a process of its own and spends most of its
+// time in one thread
+describe('edits of a running program', { concurrency: Math.max(1, availableParallelism() - 1) }, () => {
 
 test('watch swaps a dependency body and matches an uncached cold run', { timeout: 210000 }, async (t) => {
   const dir = watchDir(t, 'lith-watch-parity-');
@@ -627,3 +632,5 @@ test('a new initializer that can mutate a resident object requires restart befor
   assert.match(log, /\[hot-restart\].*module_init_effect/);
   assert.doesNotMatch(log, /resident=9/);
 });
+
+}); // describe
