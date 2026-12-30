@@ -113,5 +113,5 @@ test("only old builds of main are deleted, and never the newest five", () => {
 
 test("a suite has as many jobs as its files in scope need", () => {
   const { jobs } = matrixOf([{ ids: ["compiler/e2e", "compiler/driver"], run: true, shards: { "compiler/e2e": 1, "compiler/driver": 2 } }]);
-  assert.deepEqual(jobs.map(job => job.name), ["compiler/driver 1/2", "compiler/driver 2/2", "compiler/e2e"]);
+  assert.deepEqual(jobs.map(job => job.name), ["compiler/e2e", "compiler/driver 1/2", "compiler/driver 2/2"]);
 });

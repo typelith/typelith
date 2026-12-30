@@ -65,8 +65,7 @@ export const LAPIS_CRATE_DIRS = new Set(["lapis", "lapis-gpu", "lapis-path", "la
 const COMPILER_PACKAGE_DIRS = new Set(["compiler", "llvm", "host-node", "host-native", "std", "tsconfig"]);
 
 /**
- * A test file of a package or of the tools. It is read by no build and by no other test, so a change of it affects what it tests
- * and nothing else: itself (tools/test/gates-scope.test.mjs checks that no module imports one).
+ * A test file of a package or of the tools. No build reads it, so a change of it affects itself and the tests that import it.
  */
 export function isTestFile(p) {
   return /^(?:packages\/[^/]+\/test|tools\/test)\/.*\.test\.mjs$/.test(p);
@@ -93,9 +92,19 @@ export function readsCorpus(rel, seen = new Set()) {
   return reads;
 }
 
+/** Whether a module imports one of `files`, itself or through what it imports from its own tree. */
+function importsOneOf(rel, files, seen = new Set()) {
+  seen.add(rel);
+  const file = join(REPO_ROOT, rel);
+  return existsSync(file) && [...readFileSync(file, "utf8").matchAll(IMPORT_RE)].some(m => {
+    const next = relative(REPO_ROOT, resolve(dirname(file), m[1])).split(sep).join("/");
+    return files.has(next) || (/(?:^|\/)test\//.test(next) && !seen.has(next) && importsOneOf(next, files, seen));
+  });
+}
+
 export function nodeFileInScope(rel, lane, impact) {
-  // selected for what it is or reads, whether or not its package is affected
-  const selected = impact !== undefined && (impact.changedTests.has(rel) || (impact.corpusChanged && readsCorpus(rel)));
+  // selected for what it is, imports or reads, whether or not its package is affected
+  const selected = impact !== undefined && (impact.changedTests.has(rel) || (impact.changedTests.size > 0 && importsOneOf(rel, impact.changedTests)) || (impact.corpusChanged && readsCorpus(rel)));
   if (rel.startsWith("packages/")) {
     const pkg = rel.split("/")[1];
     if (lane === "core" && LAPIS_PACKAGE_DIRS.has(pkg)) return false;
