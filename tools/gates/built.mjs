@@ -8,9 +8,6 @@
 //
 // The verdict is {"all": reason} when any program may behave differently, or {"all": null, "keys": […]} with the native modules
 // whose implementation differs: only programs that import one of them link what changed.
-//
-// Only the shards are compared. A test that links the archive in one piece (liblith_prebuild) gets the default features, and a change
-// that shows only there is left out until the daily run.
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
@@ -25,7 +22,7 @@ const TRIPLE = rustTriple(process.platform, process.arch);
 
 /** What a list looks like. Another number is another name, so that no list of an older form is read. */
 const FORM = 1;
-// Not the runtime: its stamps, which name sources; its form in one file, a link into target/ that not every build makes; and
+// Not the runtime: its stamps, which name sources; its form in one file, which is put together from the shards; and
 // std for inspected programs, a copy of packages/std
 const APART = /(?:\.src-sha256|\.stamp\.json)$|^liblith\.a$|^inspect-std\//;
 

@@ -9,13 +9,13 @@
 // `adopt` puts the named components of that toolchain into the prefix of this checkout, after `lith-native.mjs prefix`, and stamps
 // them as built from it. Only for components whose inputs the release records as those of the checkout (build/component-inputs.mjs).
 import { execFileSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, globSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { RELEASE_FILE, toolchain } from "../../packages/compiler/src/host/commands/toolchain.ts";
 import { rustTriple } from "../../packages/compiler/src/util/target.ts";
 import { toolchainIO } from "../../packages/host-node/src/commands/toolchain.mjs";
 import { componentInputs } from "../build/component-inputs.mjs";
-import { archiveSources, stampShards } from "../build/liblith-cas.mjs";
+import { archiveSources, singleArchive, stampShards } from "../build/liblith-cas.mjs";
 import { nativeBuildInputs, stampNativeBuild } from "../build/native-stamp.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -36,6 +36,7 @@ function adopt(directory, components) {
     const shards = join("lib/lith", triple), dest = join(prefix, shards);
     rmSync(dest, { recursive: true, force: true });
     cpSync(join(from, shards), dest, { recursive: true });
+    singleArchive(dest); // a release has the shards alone
     const files = readdirSync(dest, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).map(entry => relative(dest, join(entry.parentPath, entry.name)));
     stampShards(dest, "published", {}, files, archiveSources(ROOT));
   }
@@ -55,8 +56,7 @@ export function pack(file, root = ROOT) {
   const built = execFileSync("git", ["ls-files", "--others", "--ignored", "--exclude-standard", "-z", "packages"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 })
     .split("\0").filter(path => path && !path.split("/").includes("node_modules"));
   // out/checker/stage1: a test job reads the declarations of the checker from it
-  const paths = ["out/toolchain", "out/package-outputs", ...existsSync(join(root, "out/checker/stage1")) ? ["out/checker/stage1"] : [], ...existsSync(join(root, VERDICT)) ? [VERDICT] : [],
-    ...globSync("target/*/lith/liblith_prebuild.a*", { cwd: root }), ...built];
+  const paths = ["out/toolchain", "out/package-outputs", ...existsSync(join(root, "out/checker/stage1")) ? ["out/checker/stage1"] : [], ...existsSync(join(root, VERDICT)) ? [VERDICT] : [], ...built];
   // the options first: the tar of macOS takes a -T after a file name for another file name
   execFileSync("tar", ["-cf", resolve(file), "--null", "-T", "-"], { cwd: root, input: paths.join("\0"), stdio: ["pipe", "inherit", "inherit"] });
 }

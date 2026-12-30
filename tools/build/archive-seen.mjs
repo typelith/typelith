@@ -15,7 +15,7 @@ export function seen(root) {
   try { return Object(JSON.parse(readFileSync(seenFile(root), "utf8"))); } catch { return {}; }
 }
 /** Which archives a record is about. */
-export const seenFor = (root, env) => JSON.stringify([2, realpathSync(root), process.platform, process.arch, env.CARGO_TARGET_DIR]);
+export const seenFor = root => JSON.stringify([3, realpathSync(root), process.platform, process.arch]);
 
 export function statOf(file, cutoff) {
   const s = statSync(file, { bigint: true, throwIfNoEntry: false });
@@ -23,9 +23,9 @@ export function statOf(file, cutoff) {
   return s ? [s.dev, s.ino, s.size, s.mtimeNs, s.ctimeNs].join(" ") : "absent";
 }
 /** Only snapshots outside the filesystem timestamp window can establish an unchanged tree. */
-export function seenCurrent(root, env) {
+export function seenCurrent(root) {
   const record = seen(root), stats = Object.entries(record.stats ?? {});
-  return record.for === seenFor(root, env) && stats.length > 0 && stats.every(([file, was]) => statOf(file) === was);
+  return record.for === seenFor(root) && stats.length > 0 && stats.every(([file, was]) => statOf(file) === was);
 }
 
 /** Archives named by hand from outside `root` are not this checkout's to check. */
@@ -57,6 +57,6 @@ export function usesArchives(testFile) {
 export async function beforeTest(file) {
   const { env } = process;
   if (env.LITH_ARCHIVES_CHECKED === ROOT || otherArchives(ROOT, env) || !usesArchives(file)) return;
-  if (seenCurrent(ROOT, env)) env.LITH_ARCHIVES_CHECKED = ROOT;
+  if (seenCurrent(ROOT)) env.LITH_ARCHIVES_CHECKED = ROOT;
   else (await import("./archive-check.mjs")).ensureArchives();
 }

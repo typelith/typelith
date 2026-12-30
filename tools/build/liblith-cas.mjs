@@ -96,6 +96,23 @@ export function linuxArchive(target, prefix) {
 /** Where a path really is, also one that does not exist yet. */
 const realPath = path => existsSync(path) ? realpathSync(path) : join(realPath(dirname(path)), basename(path));
 
+/**
+ * Writes liblith.a in `dir`, the runtime in one file for what links an archive and not shards: the members of the shards that the
+ * manifest there names in `single`. Nothing is compiled for it.
+ */
+export function singleArchive(dir) {
+  const { shards, single } = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+  execFileSync("llvm-ar", ["-M"], { cwd: dir, stdio: ["pipe", "inherit", "inherit"],
+    input: ["create liblith.a.new", ...single.map(key => "addlib " + shards[key].path), "save", "end", ""].join("\n") });
+  renameSync(join(dir, "liblith.a.new"), join(dir, "liblith.a"));
+}
+
+/** The slots of what a build of lith-prebuild without features has, by the dependencies that Cargo then resolves. */
+function defaultSlots(target, platform, extensions) {
+  const metadata = JSON.parse(run("cargo", ["metadata", "--locked", "--format-version", "1", "--filter-platform", target]));
+  return new Set(packageSlots(metadata, platform, extensions).values());
+}
+
 /** `inspect` compiles the inspector in: LITH_INSPECT=1, which the build scripts of the crates that read it turn into
  *  cfg(lith_inspect). Those crates and the ones above them differ then, and no symbol name does. */
 export function archiveBuild(target, linux, inspect = false) {
@@ -617,8 +634,10 @@ export function produce(target, prefix, lithVersion, extensions = {}, { testProb
     }
     const runtime = entries.find(e => e.k === "runtime");
     if (!runtime) throw Error("missing runtime ABI");
+    // shards of the plain flavor only: the inspector is a dependency of every build, and empty in this one
+    const defaults = defaultSlots(target, platform, extensions), single = Object.keys(plain.shards).filter(slot => defaults.has(slot)).sort();
     const manifest = { schemaVersion: 1, lithVersion, target, glibc: linux?.glibc, rustcCommit: run("rustc", ["--version"]),
-      cpuBaseline: runtime.cpu, abiSummaryFile: "abi-manifest.json", shards, flavors };
+      cpuBaseline: runtime.cpu, abiSummaryFile: "abi-manifest.json", shards, flavors, single };
     mkdirSync(join(dest, "exports"), { recursive: true });
     for (const name of NAPI_TABLES) {
       writeFileSync(join(temp, name), readFileSync(join("crates/lith-core/src/napi/exports", name)));
@@ -632,7 +651,8 @@ export function produce(target, prefix, lithVersion, extensions = {}, { testProb
       writeFileSync(join(temp, name), JSON.stringify(data, null, 2) + "\n");
       renameSync(join(temp, name), join(dest, name));
     }
-    stampShards(dest, tools, digestsOf, ["manifest.json", "abi-manifest.json", "licenses.json", ...NAPI_TABLES.map(name => "exports/" + name),
+    singleArchive(dest);
+    stampShards(dest, tools, digestsOf, ["manifest.json", "abi-manifest.json", "licenses.json", "liblith.a", ...NAPI_TABLES.map(name => "exports/" + name),
       ...Object.values(shards).flatMap(shard => [shard.path, shard.symbols])], sources);
     return manifest;
   } finally {

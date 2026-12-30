@@ -2,7 +2,7 @@ import { emitNativeStub } from "../src/emit/runtime/m5-native-app.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { plainArchive } from "../../host-node/src/checkout-archive.mjs";
+import { checkoutArchive } from "../../host-node/src/checkout-archive.mjs";
 import { test } from "node:test";
 import { archiveManifest } from "../src/driver/toolchain/archive.ts";
 import { readLiblithManifest, rustTriple } from "../src/driver/project/prefix.ts";
@@ -17,7 +17,7 @@ import { checkoutAbi } from "./support/rt-table.mjs";
 
 test("real runtime row is the checked V1 projection without Rust or escape source", () => {
   const triple = rustTriple(process.platform, process.arch);
-  const path = process.env.LITH_LIBLITH_A ?? plainArchive(resolve(import.meta.dirname, "../../.."), triple);
+  const path = process.env.LITH_LIBLITH_A ?? checkoutArchive(resolve(import.meta.dirname, "../../.."), triple);
   const bytes = readFileSync(path);
   const rows = archiveManifest(bytes, path);
   assert.doesNotMatch(JSON.stringify(rows), /abi_entries!|lithrt_table_get table=nocapture/);

@@ -22,7 +22,6 @@ import { findLibLlvm } from "./libllvm.mjs";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
 import { openChecker } from "../../../tools/lib/checker.mjs";
 import { publishFileSync, publishedFileExists, tempPathFor } from "./atomic-file.mjs";
-import { plainArchive } from "./checkout-archive.mjs";
 import { compileAllocator } from "./allocator.mjs";
 import { listenInspector } from "./inspector.mjs";
 import { startHotProgram } from "./hot-program.mjs";
@@ -39,7 +38,7 @@ function checkoutToolchain(env, cacheDir) {
   const triple = rustTriple(process.platform, process.arch);
   const prefix = join(LITH, "out/toolchain", triple);
   const installed = existsSync(join(prefix, "lib/lith", triple, "manifest.json"));
-  const liblith = env.LITH_LIBLITH_A ?? (installed ? undefined : plainArchive(LITH, triple, env));
+  const liblith = env.LITH_LIBLITH_A;
   const exe = process.platform === "win32" ? ".exe" : "";
   const clangDir = [env.LITH_LLVM, "/opt/homebrew/opt/llvm@23/bin"].filter(Boolean).find((d) => existsSync(join(d, "clang" + exe)));
   const linker = clangDir !== undefined ? join(clangDir, "clang" + exe) : undefined;

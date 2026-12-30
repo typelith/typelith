@@ -9,7 +9,7 @@ repository.workspace = true
 
 # Packaging is a plain cargo build:
 #   cargo build -p lith-prebuild --profile lith --target <triple> --config crates/lith-prebuild/liblith.toml
-# → target/<triple>/lith/liblith_prebuild.a; npm run build installs it as lib/lith/<triple>/liblith.a of the toolchain prefix. The manifest and the inlinable function records are in each member's
+# → target/<triple>/lith/liblith_prebuild.a. (The liblith.a of a checkout is put together from the shards of the prefix, tools/build/liblith-cas.mjs.) The manifest and the inlinable function records are in each member's
 # manifest section (written at compile time); the compiler merges them and takes bitcode when reading the .a. To assemble your own capabilities, write a staticlib crate like this one (depending on a subset of lith features
 # and naming the app crates needed), with liblith.toml and the settings of profile lith. No other crate depends on this one; the rlib is also used by the slicer to check the root members.
 [lib]
