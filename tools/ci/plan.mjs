@@ -2,7 +2,8 @@
 //   previous  the published release that the build starts from: that of the nearest ancestor of the base, or the pinned one
 //   runtime   true when the runtime of that release is not the one of this checkout, and so has to be built
 //   lith      the same for the compiler
-//   matrix    the test jobs
+//   early     the test jobs that need nothing of the job `build`, which start beside it
+//   matrix    the others
 //
 //   node tools/ci/plan.mjs <base commit>
 //   node tools/ci/plan.mjs --previous <commit>   only prints that release
@@ -52,6 +53,8 @@ async function inputsOf(index) {
 
 // Built by the job `build`, or run by check.yml
 const elsewhere = id => id.startsWith("build/") || id.startsWith("check/");
+/** Whether a suite needs what the job `build` of pr.yml makes. LLVM and Lean every job installs for itself. */
+const needsBuild = suite => suite.needs.some(need => ["runtime", "inspect-runtime", "lith"].includes(need));
 // What a hosted runner does not have
 const MISSING = ["emulator", "counters"];
 
@@ -61,8 +64,10 @@ export const RUNNERS = { "linux-x64": "ubuntu-24.04", "linux-arm64": "ubuntu-24.
 /**
  * The test jobs of `steps` on `platform`: one for each suite and each of its shards. With `together`, for a pull request, the steps
  * of an area that are neither Node tests nor `alone` run one after the other in one job; a whole tier is too long for that.
+ * `built` says that a job needs what the build of the toolchain makes. The longest jobs of `times` (seconds of a suite, or of the
+ * shared job of an area) come first, so that the one that waits for a machine is short; one without a record goes before them.
  */
-export function matrixOf(steps, { platform = "linux-x64", together = true } = {}) {
+export function matrixOf(steps, { platform = "linux-x64", together = true, times = {} } = {}) {
   const jobs = [], areas = new Map(), notRun = [];
   for (const [id, shards] of steps.filter(step => step.run).flatMap(step => step.ids.map(id => [id, step.shards?.[id] ?? suiteById(id).shards]))) {
     const suite = suiteById(id), missing = suite.needs.filter(need => MISSING.includes(need));
@@ -74,12 +79,15 @@ export function matrixOf(steps, { platform = "linux-x64", together = true } = {}
     else if (shards > 1) for (let i = 1; i <= shards; i++) jobs.push({ name: `${id} ${i}/${shards}`, ids: id, shard: `${i}/${shards}` });
     else if (!id.startsWith("check/") && (!together || suite.alone || suite.step === "node-tests")) jobs.push({ name: id, ids: id, shard: "" });
     else {
-      const area = id.split("/")[0];
-      areas.set(area, [...areas.get(area) ?? [], suite]);
+      const area = id.split("/")[0], key = area + (needsBuild(suite) ? " built" : "");
+      areas.set(key, { area, suites: [...areas.get(key)?.suites ?? [], suite] });
     }
   }
-  for (const [area, suites] of areas) jobs.push({ name: area, ids: suites.map(s => s.id).join(" "), shard: "" });
-  return { jobs: jobs.map(job => ({ ...job, lean: job.ids.split(" ").some(id => suiteById(id).needs.includes("lean")) })), notRun };
+  // the two jobs of an area need different names
+  for (const [key, { area, suites }] of areas) jobs.push({ name: areas.has(area) ? key : area, ids: suites.map(s => s.id).join(" "), shard: "" });
+  const seconds = job => job.ids.includes(" ") || !(job.ids in times) ? times[job.name] ?? Infinity : times[job.ids] / suiteById(job.ids).shards;
+  const has = (job, test) => job.ids.split(" ").some(id => test(suiteById(id)));
+  return { jobs: jobs.sort((a, b) => Math.sign(seconds(b) - seconds(a)) || 0).map(job => ({ ...job, lean: has(job, s => s.needs.includes("lean")), built: has(job, needsBuild) })), notRun };
 }
 
 function explain(...args) {
@@ -111,8 +119,11 @@ if (import.meta.main && first === "--daily") daily();
 else if (import.meta.main && only) console.log((await previous(base)).version);
 else if (import.meta.main) {
   const release = await previous(base), had = await inputsOf(release.index), here = componentInputs(ROOT);
-  const { jobs, notRun } = matrixOf(explain("--tier", "mr", "--changed", base));
-  const outputs = { previous: release.version, runtime: had.runtime !== here.runtime, lith: had.lith !== here.lith, matrix: JSON.stringify({ include: jobs }), tests: jobs.length > 0 };
+  const times = JSON.parse(readFileSync(join(ROOT, "tools/gates/test-times.json"), "utf8"));
+  const { jobs, notRun } = matrixOf(explain("--tier", "mr", "--changed", base), { times });
+  const early = jobs.filter(job => !job.built), built = jobs.filter(job => job.built);
+  const outputs = { previous: release.version, runtime: had.runtime !== here.runtime, lith: had.lith !== here.lith,
+    early: JSON.stringify({ include: early }), early_tests: early.length > 0, matrix: JSON.stringify({ include: built }), tests: built.length > 0 };
   output(outputs, [`Starts from ${release.version}; builds: ${[outputs.runtime && "runtime", outputs.lith && "lith"].filter(Boolean).join(", ") || "nothing"}.`,
     "", `${jobs.length} test jobs.`, ...unrun(notRun)]);
 }

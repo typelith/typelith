@@ -24,6 +24,11 @@ test("a sharded suite has a job for each shard, the other steps of an area share
   assert.deepEqual(notRun, ["compiler/instructions: no counters here", "packages/platform: no emulator here"]);
 });
 
+test("a suite that needs the toolchain waits for it, and the longest jobs come first", () => {
+  const { jobs } = matrixOf([step(["lean/proofs", "lean/types"]), step(["rust/rt", "std/node", "compiler/fe", "tools/node"])], { times: { "std/node": 300, "compiler/fe": 100, rust: 500, lean: 50 } });
+  assert.deepEqual(jobs.map(job => [job.name, job.built]), [["tools/node", true], ["lean built", true], ["rust", false], ["std/node", true], ["compiler/fe 1/2", true], ["compiler/fe 2/2", true], ["lean", false]]);
+});
+
 test("only the jobs with a suite that needs Lean install it", () => {
   const { jobs } = matrixOf([step(["lean/proofs"]), step(["rust/rt"])]);
   assert.deepEqual(jobs.map(job => [job.name, job.lean]), [["lean", true], ["rust", false]]);
