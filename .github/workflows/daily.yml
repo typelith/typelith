@@ -119,8 +119,34 @@ jobs:
           done
           exit $red
 
+  # What a newcomer does, with the release that install.sh takes: no checkout, no login, no package
+  install:
+    needs: prepare
+    if: needs.prepare.outputs.moved == 'true'
+    name: install ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    steps:
+      - name: Install, make a project and run it
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/install.sh" | sh
+          export PATH="$HOME/.lith/bin:$PATH"
+          lith --version
+          lith doctor
+          lith init demo
+          cd demo
+          lith run
+          lith build --release -o demo-release
+          ./demo-release
+          lith toolchain verify
+
   status:
-    needs: [prepare, build, test]
+    needs: [prepare, build, test, install]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
