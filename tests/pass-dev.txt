@@ -938,6 +938,7 @@ own/shape-flow/specialize-generic
 own/shape-key
 own/spread-args
 own/spread-method-shorthand
+own/spread-tuple-length
 own/sroa-array
 own/sroa-object/capture
 own/sroa-object/effects

@@ -434,6 +434,16 @@ class T5Binder extends T5Containers {
     return isSubtypeOf(this.typeCtx, elemReadTy, paramTy) ? CONV_WIDEN : CONV_CHECK;
   }
 
+  /**
+   * The number of parameters of the callee when no argument past it can be observed. Flat arguments go to a callee that is found at run time (a closure, a method that a
+   * subclass overrides) or to a library function, whose implementation can have more parameters than the signature of the call site.
+   */
+  private knownParamCount(sig: LocalTypeId, rest: RestMode): number | undefined {
+    if (rest === REST_FLAT) return undefined;
+    const plan = extractExpandedSigPlan(this.typeTable, sig);
+    return plan === undefined || plan.hasRest ? undefined : plan.fixedParamTypes.length;
+  }
+
   protected lowerCallArguments(
     callSiteId: NodeId,
     rawArgs: readonly ExprId[],
@@ -458,7 +468,7 @@ class T5Binder extends T5Containers {
       return { setupStmts: [], args: packed(plain) };
     }
 
-    const { pieces, hasDynSpread } = this.classifySpreadPieces(rawArgs, restParamOf(this.typeTable, calleeSigTypeId) !== undefined);
+    const { pieces, hasDynSpread } = this.classifySpreadPieces(rawArgs, this.knownParamCount(calleeSigTypeId, rest));
     if (!hasDynSpread) {
       return withNodeOrigin(work, callSiteId, () => {
         const { setupStmts, flatExprs } = this.flattenStaticSpreadPieces(pieces);
@@ -932,7 +942,7 @@ class T5Binder extends T5Containers {
     const work = this.work, table = this.typeTable;
     const unknownTy = table.internUnknown();
     const arrTy = table.internArray(unknownTy, false);
-    const { pieces, hasDynSpread } = this.classifySpreadPieces(rawBoundArgs, false);
+    const { pieces, hasDynSpread } = this.classifySpreadPieces(rawBoundArgs, undefined);
     const fixed: SynthLocal[] = [];
     let bound: SynthLocal | undefined;
     // The bound function's own `length` is per instance (std `__rt_boundFunction`): max(0, target.length - bound argument count).

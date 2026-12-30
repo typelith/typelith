@@ -972,8 +972,13 @@ describe("fe/passes/t5-bind — 9. TK_SPREAD (array/tuple/iterable) + HK_TUPLE_L
 
     // 1. static tuple without spread [1, "hi"] -> HK_TUPLE_LIT
     const plainTupleLit = ed.arrayLit(pairTupleTy, [ed.litNum(numTy, 1), ed.litStr(strTy, "hi")]);
-    // 2. with a fixed-length tuple spread [...pair, 99] (static type tripleTupleTy) -> laid out by constant indexes and upgraded to HK_TUPLE_LIT
+    // 2. with an array literal spread in place [...[1, "hi"], 99] (static type tripleTupleTy) -> laid out by constant indexes and upgraded to HK_TUPLE_LIT
     const unrolledTupleLit = ed.arrayLit(tripleTupleTy, [
+      tb.spread(pairTupleTy, ed.arrayLit(pairTupleTy, [ed.litNum(numTy, 1), ed.litStr(strTy, "hi")])),
+      ed.litNum(numTy, 99),
+    ]);
+    // 2b. a tuple variable [...pair, 99]: its length at run time may differ from its type (push, pop) -> arrayConcat
+    const tupleVarLit = ed.arrayLit(tripleTupleTy, [
       tb.spread(pairTupleTy, tb.ident(pairTupleTy, pairBind)),
       ed.litNum(numTy, 99),
     ]);
@@ -988,6 +993,7 @@ describe("fe/passes/t5-bind — 9. TK_SPREAD (array/tuple/iterable) + HK_TUPLE_L
       ed.exprStmt(plainTupleLit),
       ed.exprStmt(unrolledTupleLit),
       ed.exprStmt(dynSpreadArr),
+      ed.exprStmt(tupleVarLit),
     ]);
     work.setTypeWords(tt.toWords(work.strings));
     const program = assembleProgramIndex([work]);
@@ -1005,6 +1011,7 @@ describe("fe/passes/t5-bind — 9. TK_SPREAD (array/tuple/iterable) + HK_TUPLE_L
     assert.equal(readCallArgCount(work, concatExpr), 2, "arrayConcat(a, ...items): the items are packed into one array");
     assert.equal(work.kindOf(readCallArgAt(work, concatExpr, 1)), HK_ARRAY_LIT);
     assert.equal(langCalls(work, "iterToArray").length, 1);
+    assert.equal(langCalls(work, "arrayConcat").length, 2, "the tuple variable is concatenated by its length, too");
 
     finalizeMockT6AndVerifyHir(work, tt);
   });
