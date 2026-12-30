@@ -1608,7 +1608,10 @@ int lith_mac_a11y_selftest(int stage, char *out, int cap) {
 int lith_mac_text_input_selftest(char *out, int cap) {
   if (!pthread_main_np()) return -1;
   @autoreleasepool {
+    // As lith_mac_open gives each view: one without a surface has lost its window and drops every key. The views do not keep it.
+    __attribute__((objc_precise_lifetime)) LithCtx *surface = [[LithCtx alloc] init];
     LithMacView *v = [[LithMacView alloc] initWithFrame:NSMakeRect(0, 0, 200, 100)];
+    v.surface = surface;
     NSMutableString *log = [NSMutableString string];
     NSRange r, act = NSMakeRange(0, 0);
     [log appendFormat:@"conforms %d\n", [v conformsToProtocol:@protocol(NSTextInputClient)] ? 1 : 0];
@@ -1635,6 +1638,7 @@ int lith_mac_text_input_selftest(char *out, int cap) {
     // own: a view keeps the keys behind a shortcut until the program has answered it, and there is none here.
     for (NSArray *k in @[@[@"ф", @(kVK_ANSI_A)], @[@"q", @(kVK_ANSI_A)], @[@"a", @(kVK_ANSI_Q)]]) {
       LithMacView *one = [[LithMacView alloc] initWithFrame:v.frame];
+      one.surface = surface;
       [one doCommandBySelector:@selector(moveLeft:)];
       [one keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand timestamp:0 windowNumber:0 context:nil characters:k[0] charactersIgnoringModifiers:k[0] isARepeat:NO keyCode:[k[1] unsignedShortValue]]];
       r = one.selectedRange;
