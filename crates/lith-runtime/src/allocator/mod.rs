@@ -101,7 +101,8 @@ pub struct Allocator {
     /// Cumulative GC block charges on this allocator. Reuse counts again,
     /// adoption and frees do not count as allocations.
     pub(crate) allocated_bytes: u64,
-    #[cfg(lith_inspect)] pub(crate) ids: crate::inspect_heap::ObjectIdTracker,
+    /// A client of the inspector samples the births of this heap.
+    #[cfg(lith_inspect)] pub(crate) sampled: bool,
     #[cfg(test)]
     pub(crate) allocation_requests: usize,
     #[cfg(test)]
@@ -130,7 +131,7 @@ impl Allocator {
             zct_invalidated: false,
             live_bytes: 0,
             allocated_bytes: 0,
-            #[cfg(lith_inspect)] ids: crate::inspect_heap::ObjectIdTracker::new(),
+            #[cfg(lith_inspect)] sampled: false,
             #[cfg(test)]
             allocation_requests: 0,
             #[cfg(test)]
@@ -268,8 +269,7 @@ impl Allocator {
                 64 => ptr::write_bytes(payload, 0, 56),
                 _ => ptr::write_bytes(payload, 0, block_size - mem::size_of::<ObjectHeader>()),
             }
-            #[cfg(lith_inspect)]
-            self.ids.allocate(object, block_size);
+            #[cfg(lith_inspect)] if self.sampled { crate::inspector::allocated(object, block_size); }
             (object, block_size)
         }
     }
@@ -427,7 +427,7 @@ impl Allocator {
             (*object).type_and_flags = HF_LARGE_BLOCK;
             self.live_bytes += size;
             self.allocated_bytes = self.allocated_bytes.wrapping_add(size as u64);
-            #[cfg(lith_inspect)] self.ids.allocate(object, size);
+            #[cfg(lith_inspect)] if self.sampled { crate::inspector::allocated(object, size); }
             object
         }
     }
@@ -440,7 +440,7 @@ impl Allocator {
         if flags & HF_STATIC != 0 {
             return;
         }
-        #[cfg(lith_inspect)] self.ids.retire(object);
+        #[cfg(lith_inspect)] if flags & lith_abi::HF_NUMBERED != 0 { crate::inspect_heap::retire(object); }
         if flags & lith_abi::HF_IN_ZCT != 0 {
             self.zct_invalidated = true;
         }
@@ -573,13 +573,9 @@ impl Allocator {
                 node = (*node).next;
             }
         }
-        #[cfg(lith_inspect)]
-        self.ids.detach();
         PageSet(mem::take(self))
     }
     pub fn attach(&mut self, pages: PageSet) {
-        #[cfg(lith_inspect)]
-        self.ids.adopt(pages.objects());
         let mut other = pages.0;
         self.zct_invalidated |= other.zct_invalidated;
         unsafe {

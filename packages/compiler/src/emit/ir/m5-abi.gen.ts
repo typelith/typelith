@@ -47,6 +47,7 @@ export const HF_HAS_WEAK = 33554432;
 export const HF_LARGE_BLOCK = 67108864;
 export const HF_SHARED_ASCII = 134217728;
 export const HF_IN_ZCT = 268435456;
+export const HF_NUMBERED = 536870912;
 export const HF_STATIC = 1073741824;
 export const OBJECT_EXT_SLOT = 0;
 export const OBJECT_FIRST_FIELD = 1;

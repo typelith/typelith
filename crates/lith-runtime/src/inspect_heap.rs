@@ -12,80 +12,78 @@ use crate::{
 };
 use lith_abi::*;
 use lith_inspector::snapshot::{EdgeKind, NodeKind, Root, Snapshot};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-// V8 reserves odd IDs for managed objects. The following even ID is available
-// for their native storage. Never recycle IDs on adoption or address reuse.
-static NEXT_ID: AtomicU64 = AtomicU64::new(7);
-pub(crate) struct ObjectIdTracker {
-    ids: BTreeMap<usize, u64>,
-    addresses: BTreeMap<u64, usize>,
-    stack: Vec<u64>,
+/// The numbers of the objects that somebody looked at. An object gets its number then, not at birth, and `HF_NUMBERED` in its header
+/// says that it has one: only such an object is looked up when it dies. So a number says nothing about the order of births.
+/// One table for the thread is enough. Its isolate has one heap, and into a heap whose pages go to another thread nobody looks.
+#[derive(Default)]
+struct Numbers {
+    ids: HashMap<usize, u64>,
+    addresses: HashMap<u64, usize>,
+    literals: BTreeMap<usize, u64>,
+    blocks: BTreeMap<SharedBlockId, u64>,
+    /// What the stack held in the collection before the snapshot.
+    stack: Vec<usize>,
     snapshot_requested: bool,
-    literals: std::cell::RefCell<BTreeMap<usize, u64>>,
-    shared: BTreeMap<SharedBlockId, u64>,
+}
+thread_local! { static NUMBERS: RefCell<Numbers> = RefCell::default(); }
+
+// V8 reserves odd IDs for managed objects. The following even ID is available
+// for their native storage. A number is never used again.
+static NEXT_ID: AtomicU64 = AtomicU64::new(7);
+fn next_id() -> u64 {
+    NEXT_ID.fetch_add(2, Ordering::Relaxed)
 }
 
-impl Drop for ObjectIdTracker {
-    fn drop(&mut self) {
-        // Whole-heap destruction disposes private resources in bulk without
-        // calling Allocator::free for each managed block.
-        for &id in self.ids.values() {
-            inspector::freed(id);
+/// # Safety
+/// `p` is a block of this thread's isolate, live or being born. The heap is not borrowed by this and nothing is allocated in it.
+pub(crate) unsafe fn number(p: *mut ObjectHeader) -> u64 {
+    NUMBERS.with_borrow_mut(|n| {
+        let known = (*p).type_and_flags & HF_NUMBERED != 0;
+        // The session that numbered it may have ended, and its table with it.
+        if let Some(&id) = n.ids.get(&(p as usize)).filter(|_| known) {
+            return id;
         }
-    }
-}
-
-impl ObjectIdTracker {
-    pub(crate) const fn new() -> Self {
-        Self {
-            ids: BTreeMap::new(),
-            addresses: BTreeMap::new(),
-            stack: Vec::new(),
-            snapshot_requested: false,
-            literals: std::cell::RefCell::new(BTreeMap::new()),
-            shared: BTreeMap::new(),
+        (*p).type_and_flags |= HF_NUMBERED;
+        let id = next_id();
+        // A heap that is dropped as a whole leaves its entries.
+        if let Some(old) = n.ids.insert(p as usize, id) {
+            n.addresses.remove(&old);
         }
-    }
-
-    pub(crate) fn shared_block(&mut self, key: SharedBlockId, adding: bool) {
-        if adding {
-            self.shared
-                .insert(key, NEXT_ID.fetch_add(2, Ordering::Relaxed) + 1);
-        } else {
-            self.shared.remove(&key);
-        }
-    }
-
-    fn insert(&mut self, p: *mut ObjectHeader) -> u64 {
-        let id = NEXT_ID.fetch_add(2, Ordering::Relaxed);
-        assert!(self.ids.insert(p as usize, id).is_none());
-        self.addresses.insert(id, p as usize);
+        n.addresses.insert(id, p as usize);
         id
-    }
+    })
+}
 
-    pub(crate) fn allocate(&mut self, p: *mut ObjectHeader, bytes: usize) {
-        inspector::allocated(self.insert(p), bytes);
+/// A numbered object dies. Quarantine and deferred large frees say so here before the block is free.
+#[cold]
+pub(crate) unsafe fn retire(p: *mut ObjectHeader) {
+    (*p).type_and_flags &= !HF_NUMBERED;
+    let id = NUMBERS.try_with(|n| {
+        let mut n = n.borrow_mut();
+        let id = n.ids.remove(&(p as usize))?;
+        n.addresses.remove(&id);
+        Some(id)
+    });
+    if let Ok(Some(id)) = id {
+        inspector::freed(id);
     }
+}
 
-    pub(crate) fn retire(&mut self, p: *mut ObjectHeader) {
-        // Quarantine and deferred large frees pass here again at physical free.
-        if let Some(id) = self.ids.remove(&(p as usize)) {
-            self.addresses.remove(&id);
-            inspector::freed(id);
-        }
-    }
+fn block_number(key: SharedBlockId) -> u64 {
+    NUMBERS.with_borrow_mut(|n| *n.blocks.entry(key).or_insert_with(|| next_id() + 1))
+}
+/// The last buffer of this isolate over the block is gone, and another block may get its address.
+pub(crate) fn retire_block(key: SharedBlockId) {
+    let _ = NUMBERS.try_with(|n| n.borrow_mut().blocks.remove(&key));
+}
 
-    pub(crate) fn detach(&mut self) {
-        *self = Self::new();
-    }
-
-    pub(crate) fn adopt(&mut self, objects: impl Iterator<Item = *mut ObjectHeader>) {
-        for p in objects {
-            self.insert(p);
-        }
-    }
+/// The session is over.
+pub(crate) fn forget() {
+    NUMBERS.set(Numbers::default());
 }
 
 /// The heap owner calls this inside *every* collection, before the ZCT drain.
@@ -94,21 +92,17 @@ impl ObjectIdTracker {
 pub(crate) unsafe fn add_roots(heap: &mut Heap, roots: &mut RootSnapshot) {
     let (handles, shadow) = inspector::roots();
     for v in shadow {
-        if id(heap, v).is_some() {
+        if owned(heap, v) {
             roots.mark(v.0 as *mut ObjectHeader);
         }
     }
-    let tracker = &mut heap.allocator.ids;
-    if tracker.snapshot_requested {
-        tracker.stack.extend(
-            roots
-                .objects
-                .iter()
-                .filter_map(|&p| tracker.ids.get(&(p as usize)).copied()),
-        );
-    }
+    NUMBERS.with_borrow_mut(|n| {
+        if n.snapshot_requested {
+            n.stack.extend(roots.objects.iter().map(|&p| p as usize));
+        }
+    });
     for v in handles {
-        if id(heap, v).is_some() {
+        if owned(heap, v) {
             roots.mark(v.0 as *mut ObjectHeader);
         }
     }
@@ -118,21 +112,28 @@ pub(crate) unsafe fn add_roots(heap: &mut Heap, roots: &mut RootSnapshot) {
 /// `idle` is only valid at an empty job boundary. A parked statement must
 /// spill registers and scan the stack. Transitional states call graph directly.
 pub(crate) unsafe fn collect(heap: &mut Heap, idle: bool) {
-    heap.allocator.ids.stack.clear();
-    heap.allocator.ids.snapshot_requested = true;
+    NUMBERS.with_borrow_mut(|n| {
+        n.stack.clear();
+        n.snapshot_requested = true;
+    });
     if idle {
         let trace = CompiledTrace::new(heap);
         collect::collect_with_roots(heap, &trace, Strength::Full, RootSnapshot::default());
     } else {
         collect::collect_stack(heap, Strength::Full);
     }
-    heap.allocator.ids.snapshot_requested = false;
+    NUMBERS.with_borrow_mut(|n| n.snapshot_requested = false);
+}
+
+/// Whether `value` is a live object of this heap that a client may see. It gets no number by this.
+pub(crate) unsafe fn owned(heap: &Heap, value: Value) -> bool {
+    let p = value.0 as *const ObjectHeader;
+    heap.allocator.owns_object(p) && (*p).type_id() != TYPE_ARRAY_STORAGE
 }
 
 pub(crate) unsafe fn id(heap: &Heap, value: Value) -> Option<u64> {
-    let id = *heap.allocator.ids.ids.get(&(value.0 as usize))?;
-    let p = value.0 as *mut ObjectHeader;
-    (!matches!((*p).type_id(), TYPE_NONE | TYPE_ARRAY_STORAGE)).then_some(id)
+    debug_assert!(heap.collects(), "the pages of a detached heap go to another thread");
+    owned(heap, value).then(|| number(value.0 as *mut ObjectHeader))
 }
 
 /// Only call with a live, initialized Value. Image literals have stable
@@ -149,27 +150,16 @@ pub(crate) unsafe fn read_id(heap: &Heap, value: Value) -> Option<u64> {
     if header.flags() & HF_STATIC == 0 || header.ref_count != IMMORTAL_COUNT {
         return None;
     }
-    Some(
-        *heap
-            .allocator
-            .ids
-            .literals
-            .borrow_mut()
-            .entry(value.0 as usize)
-            .or_insert_with(|| NEXT_ID.fetch_add(2, Ordering::Relaxed)),
-    )
+    Some(NUMBERS.with_borrow_mut(|n| *n.literals.entry(value.0 as usize).or_insert_with(next_id)))
 }
 
 pub(crate) unsafe fn object(heap: &Heap, key: u64) -> Option<Value> {
-    let ids = &heap.allocator.ids;
-    if let Some(&addr) = ids.addresses.get(&key) {
-        let v = Value(addr as u64);
-        return id(heap, v).map(|_| v);
-    }
-    ids.literals
-        .borrow()
-        .iter()
-        .find_map(|(&addr, &id)| (id == key).then_some(Value(addr as u64)))
+    let (address, literal) = NUMBERS.with_borrow(|n| (n.addresses.get(&key).copied(),
+        n.literals.iter().find_map(|(&address, &id)| (id == key).then_some(address))));
+    let v = Value(address.or(literal)? as u64);
+    // The heap may have been dropped as a whole since.
+    let numbered = || (*(v.0 as *const ObjectHeader)).type_and_flags & HF_NUMBERED != 0;
+    (address.is_none() || owned(heap, v) && numbered()).then_some(v)
 }
 
 pub(crate) unsafe fn bigint_text(v: Value) -> Option<String> {
@@ -364,7 +354,7 @@ pub(crate) unsafe fn properties(
             record = (*p.cast::<ClosureObject<[Slot; 0]>>()).ext;
         }
     }
-    if id(heap, record).is_some() && (*(record.0 as *mut ObjectHeader)).type_id() == TYPE_RECORD {
+    if owned(heap, record) && (*(record.0 as *mut ObjectHeader)).type_id() == TYPE_RECORD {
         let table = &*(record.0 as *mut TableObject);
         for i in 0..table.length as usize {
             let e = *table.entries.add(i);
@@ -404,7 +394,7 @@ unsafe fn binary(heap: &Heap, ty: &TypeInfo, v: Value, out: &mut Vec<(String, Va
         out.extend((0..length.min(LISTED)).map_while(|i| Some((i.to_string(), typed_element(heap, v, i)?))));
     } else if matches!(crate::object::std_brand(ty), STD_BRAND_ARRAY_BUFFER | STD_BRAND_SHARED_ARRAY_BUFFER) {
         let Some(token) = bytes::buffer_token(heap.program(), v) else { return };
-        if id(heap, token).is_none() || (*(token.0 as *const ObjectHeader)).type_id() != TYPE_BYTES {
+        if !owned(heap, token) || (*(token.0 as *const ObjectHeader)).type_id() != TYPE_BYTES {
             return;
         }
         let buffer = token.0 as *mut BytesObject;
@@ -444,7 +434,8 @@ unsafe impl Visitor for Edges<'_> {
         if !value.is_heap_ref() {
             return;
         }
-        let target = if let Some(&target) = self.heap.allocator.ids.ids.get(&(value.0 as usize)) {
+        let target = if self.heap.allocator.owns_object(value.0 as *const _) {
+            let target = number(value.0 as *mut _);
             *self.incoming.entry(target).or_default() += 1;
             target
         } else {
@@ -566,14 +557,13 @@ pub(crate) fn add_resources(
 /// its serializer retains a managed pointer beyond this owner's pause.
 pub(crate) unsafe fn graph(heap: &Heap) -> Snapshot {
     let trace = CompiledTrace::new(heap);
-    let tracker = &heap.allocator.ids;
     let mut graph = Snapshot::new();
     let mut incoming = HashMap::<u64, u64>::new();
     let mut literals = std::collections::HashSet::new();
     let mut blocks = std::collections::HashSet::new();
     let mut external = heap.gc.external_bytes;
     for p in heap.allocator.objects() {
-        let key = tracker.ids[&(p as usize)];
+        let key = number(p);
         let (kind, name) = describe(heap, p);
         let mut size = heap.allocator.allocation_size(p);
         let mut data = core::ptr::null::<u8>();
@@ -581,7 +571,7 @@ pub(crate) unsafe fn graph(heap: &Heap) -> Snapshot {
             TYPE_BYTES => {
                 let bytes = &*p.cast::<BytesObject>();
                 let (native, n) = match &bytes.source {
-                    BytesSource::Shared(e) => (tracker.shared[&SharedBlockId::of(e)], e.length),
+                    BytesSource::Shared(e) => (block_number(SharedBlockId::of(e)), e.length),
                     BytesSource::Owned { capacity } => (key + 1, *capacity),
                     BytesSource::External(e) => (key + 1, e.length),
                     BytesSource::Inline => {
@@ -612,7 +602,7 @@ pub(crate) unsafe fn graph(heap: &Heap) -> Snapshot {
                         key,
                         EdgeKind::Internal,
                         "elements",
-                        tracker.ids[&(storage as usize)],
+                        number(storage),
                     );
                 }
             }
@@ -665,16 +655,16 @@ pub(crate) unsafe fn graph(heap: &Heap) -> Snapshot {
         }
     });
     for p in heap.allocator.objects() {
-        let key = tracker.ids[&(p as usize)];
+        let key = number(p);
         if (*p).type_id() != TYPE_ARRAY_STORAGE
             && (*p).ref_count as u64 > incoming.get(&key).copied().unwrap_or(0)
         {
             graph.root(Root::Global, key);
         }
     }
-    for &key in &tracker.stack {
-        if tracker.addresses.contains_key(&key) {
-            graph.root(Root::Stack, key);
+    for p in NUMBERS.with_borrow(|n| n.stack.clone()) {
+        if heap.allocator.owns_object(p as *const _) {
+            graph.root(Root::Stack, number(p as *mut _));
         }
     }
     let (handles, _) = inspector::roots();
@@ -703,8 +693,7 @@ pub(crate) unsafe fn collection(heap: &Heap, v: Value) -> Option<Value> {
         .iter()
         .find(|m| !m.name.0.is_null() && ext::is_slot(ty, m) && ext::is_text(m.name, b"table"))?;
     let table = ext::read(ty, p, member.slot);
-    id(heap, table)?;
-    ((*(table.0 as *const ObjectHeader)).type_id() == expected).then_some(table)
+    (owned(heap, table) && (*(table.0 as *const ObjectHeader)).type_id() == expected).then_some(table)
 }
 
 /// Read a numeric TypedArray without evaluating its length/index accessors.
@@ -754,6 +743,7 @@ mod tests {
     use crate::heap::Mode;
 
     fn isolated() -> Heap {
+        forget();
         Heap::new(Mode::Isolate, core::ptr::null())
     }
 
@@ -769,7 +759,7 @@ mod tests {
         let v = Value(core::ptr::addr_of!(literal.0) as u64);
         unsafe {
             assert_eq!(read_id(&heap, v), None);
-            assert!(heap.allocator.ids.literals.borrow().is_empty());
+            NUMBERS.with_borrow(|n| assert!(n.literals.is_empty()));
             static IMAGE: Literal = Literal(ObjectHeader {
                 type_and_flags: TYPE_ASCII_STRING.0 | HF_STATIC,
                 ref_count: IMMORTAL_COUNT,
@@ -864,7 +854,7 @@ mod tests {
             assert_eq!((*p).ref_count, 0);
             for _ in 0..10 {
                 collect(&mut h, false);
-                assert!(h.allocator.ids.stack.contains(&key));
+                NUMBERS.with_borrow(|n| assert!(n.stack.contains(&(p as usize))));
                 let mut json = String::new();
                 graph(&h)
                     .stream(|part| {
@@ -890,23 +880,170 @@ mod tests {
     }
 
     #[test]
-    fn growth_and_page_transfer_retire_old_ids() {
+    fn growth_retires_the_number_of_the_old_storage() {
         unsafe {
-            let mut h = Heap::detached();
+            let mut h = isolated();
             let a = array::new(&mut h, TYPE_NUMBER_ARRAY, 512, Birth::Normal);
             let old = (*a.cast::<ArrayObject<Value>>()).storage.0;
             let key = id(&h, Value(a as u64)).unwrap();
-            let storage = h.allocator.ids.ids[&(old as usize)];
+            let storage = number(old);
             assert_eq!(array::reserve(&mut h, a, 4096), STATUS_OK);
-            assert!(!h.allocator.ids.addresses.contains_key(&storage));
+            NUMBERS.with_borrow(|n| assert!(!n.addresses.contains_key(&storage)));
             assert_eq!(object(&h, key), Some(Value(a as u64)));
-            let pages = h.allocator.detach();
+        }
+    }
+
+    fn numbered() -> usize {
+        NUMBERS.with_borrow(|n| {
+            assert_eq!(n.ids.len(), n.addresses.len());
+            n.ids.len()
+        })
+    }
+
+    /// Births, deaths and looks in any order, with free blocks used again at once or after a quarantine. The model knows which object
+    /// is which: an object keeps its number, and no other one ever has it.
+    #[test]
+    fn a_number_is_of_one_object() {
+        for flags in [0, debug::VERIFY_STACK] {
+            unsafe {
+                let mut h = isolated();
+                debug::set_flags(&mut h, flags);
+                let mut seed = 88172645463325252u64;
+                let mut next = |n: usize| {
+                    seed ^= seed << 13;
+                    seed ^= seed >> 7;
+                    seed ^= seed << 17;
+                    (seed % n as u64) as usize
+                };
+                // (object, its number once somebody looked)
+                let mut live: Vec<(*mut ObjectHeader, Option<u64>)> = Vec::new();
+                let (mut given, mut places, mut reused) = (std::collections::HashSet::new(), std::collections::HashSet::new(), 0);
+                for _ in 0..20_000 {
+                    match next(4) {
+                        0 | 1 if live.len() < 400 => {
+                            let size = if next(100) == 0 { 9000 } else { 16 + next(6) * 16 };
+                            live.push((h.allocate(TYPE_CAPTURED_SCALAR, size, Birth::NoZct), None));
+                        }
+                        2 if !live.is_empty() => {
+                            let (p, number) = live.swap_remove(next(live.len()));
+                            debug::retire(&mut h, p);
+                            if let Some(number) = number { assert_eq!(object(&h, number), None); }
+                        }
+                        _ if !live.is_empty() => {
+                            let at = next(live.len());
+                            let (p, number) = &mut live[at];
+                            let now = id(&h, Value(*p as u64)).unwrap();
+                            match number {
+                                Some(number) => assert_eq!(*number, now),
+                                None => {
+                                    assert!(given.insert(now), "a number of another object");
+                                    reused += usize::from(!places.insert(*p as usize));
+                                    *number = Some(now);
+                                }
+                            }
+                            assert_eq!(object(&h, now), Some(Value(*p as u64)));
+                        }
+                        _ => {}
+                    }
+                }
+                assert_eq!(numbered(), live.iter().filter(|(_, number)| number.is_some()).count());
+                assert!(flags != 0 || reused > 1000, "{reused} looks at an address used before");
+                for (p, _) in live { debug::retire(&mut h, p); }
+                assert_eq!(numbered(), 0);
+            }
+        }
+    }
+
+    #[test]
+    fn only_a_look_at_a_live_object_gives_a_number() {
+        unsafe {
+            let mut h = isolated();
+            let p = h.allocate(TYPE_CAPTURED_SCALAR, 64, Birth::NoZct);
+            let v = Value(p as u64);
+            assert!(owned(&h, v));
+            for other in [v.0 + 8, v.0 + 64, 0, VAL_UNDEFINED.0, Value::number(1.5).0] {
+                assert!(!owned(&h, Value(other)) && id(&h, Value(other)).is_none());
+            }
+            assert_eq!((numbered(), (*p).type_and_flags & HF_NUMBERED), (0, 0));
+            let key = id(&h, v).unwrap();
+            assert_eq!((numbered(), read_id(&h, v)), (1, Some(key)));
+            h.allocator.free(p);
+            assert!(!owned(&h, v) && object(&h, key).is_none());
+            // The session ends and another one looks: the bit is still there, the number is not.
+            let p = h.allocate(TYPE_CAPTURED_SCALAR, 64, Birth::NoZct);
+            let key = id(&h, Value(p as u64)).unwrap();
+            forget();
             assert_eq!(object(&h, key), None);
-            let mut receiver = isolated();
-            receiver.allocator.attach(pages);
-            assert_ne!(id(&receiver, Value(a as u64)).unwrap(), key);
-            assert!(object(&receiver, key).is_none());
-            graph(&receiver).stream(|_| Ok(())).unwrap();
+            assert_ne!(id(&h, Value(p as u64)).unwrap(), key);
+            h.allocator.free(p);
+            assert_eq!(numbered(), 0);
+        }
+    }
+
+    /// The objects of a message are others than the ones it was made from, and no page brings a number with it.
+    #[test]
+    fn adopted_objects_get_numbers_of_their_own() {
+        use crate::{detached::clone::clone_value, gc::adopt};
+        unsafe {
+            let mut h = isolated();
+            let a = array::new(&mut h, TYPE_VALUE_ARRAY, 512, Birth::Normal);
+            let name = string::from_ascii(&mut h, b"known leaf", Birth::Normal);
+            assert_eq!(array::set_boxed(&mut h, a, 0, Value(name as u64)), STATUS_OK);
+            graph(&h).stream(|_| Ok(())).unwrap();
+            let before = numbered();
+            assert_eq!(before, h.allocator.objects().count());
+            let copy = clone_value(&mut h, Value(a as u64), &[]).unwrap();
+            assert_eq!(numbered(), before);
+            let b = adopt::adopt(&mut h, copy).unwrap();
+            let fresh: Vec<_> = h.allocator.objects().filter(|&p| (*p).type_and_flags & HF_NUMBERED == 0).collect();
+            assert!(fresh.contains(&(b.0 as *mut ObjectHeader)));
+            assert_eq!(fresh.len(), h.allocator.objects().count() - before);
+            assert_ne!(id(&h, b), id(&h, Value(a as u64)));
+            graph(&h).stream(|_| Ok(())).unwrap();
+            assert_eq!(numbered(), h.allocator.objects().count());
+            collect(&mut h, true);
+            assert_eq!(numbered(), h.allocator.objects().count());
+        }
+    }
+
+    #[test]
+    fn a_shared_block_keeps_its_number_until_its_last_buffer_goes() {
+        unsafe {
+            let mut h = isolated();
+            let mut given = std::collections::HashSet::new();
+            for _ in 0..50 {
+                let p = crate::object::shared::new_shared(&mut h, 4096, Birth::Normal);
+                let BytesSource::Shared(e) = &(*p).source else { unreachable!() };
+                let key = SharedBlockId::of(e);
+                let number = block_number(key);
+                assert_eq!((number % 2, block_number(key)), (0, number));
+                assert!(given.insert(number), "a number of another block");
+                collect(&mut h, true);
+                NUMBERS.with_borrow(|n| assert!(n.blocks.is_empty()));
+            }
+        }
+    }
+
+    /// The sampler numbers an object while it is born: before it has a type.
+    #[test]
+    fn a_sampled_birth_keeps_its_number() {
+        unsafe {
+            let mut h = isolated();
+            h.allocator.sampled = true;
+            inspector::sample_every(1);
+            let p = h.allocate(TYPE_CAPTURED_SCALAR, 32, Birth::NoZct);
+            let a = array::new(&mut h, TYPE_NUMBER_ARRAY, 4096, Birth::Normal);
+            let storage = (*a.cast::<ArrayObject<Value>>()).storage.0;
+            for p in [p, a, storage] { assert_ne!((*p).type_and_flags & HF_NUMBERED, 0); }
+            assert_eq!((numbered(), inspector::sampled()), (3, 3));
+            debug::retire(&mut h, p);
+            assert_eq!((numbered(), inspector::sampled()), (2, 2));
+            h.allocator.sampled = false;
+            h.allocate(TYPE_CAPTURED_SCALAR, 32, Birth::NoZct);
+            assert_eq!(numbered(), 2);
+            collect(&mut h, true);
+            assert_eq!(inspector::sampled(), 0);
+            inspector::sample_every(0);
         }
     }
 
