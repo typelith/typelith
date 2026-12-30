@@ -31,7 +31,7 @@ import {
   TY_FUNC, TY_IFACE, TY_LIT, TY_NEVER, TY_NULL, TY_NUMBER, TY_OBJECT, TY_OBJECT_KW, TY_STRING, TY_TPARAM, TY_TUPLE, TY_UNDEFINED, TY_UNKNOWN, TY_VOID,
 } from "../../../hir/types/type-tags.ts";
 import { brandParts, brandPrimitive, primitiveAdmissions } from "../brand.ts";
-import { isStdInternalKey, memberText, refTarget } from "../nodes.ts";
+import { isStdInternalKey, memberText, refTarget, wholeEnums } from "../nodes.ts";
 import { RULES } from "../subset/rules.ts";
 import type { Names } from "./names.ts";
 import type { EnumMember, Member, Param, Signature, TupleElement, TypeParam } from "./type-words.ts";
@@ -185,7 +185,10 @@ export class Types {
     if (f & TF_NumberLiteral) return w.number(q.literalNumber(t));
     if (f & TF_BooleanLiteral) return w.boolean(literalText(t) === "true");
     if (f & TF_BigIntLiteral) return w.bigint(literalText(t));
-    if (f & TF_Union) return w.union(typeMembers(t).map((m) => this.map(m)), t);
+    if (f & TF_Union) {
+      const all = typeMembers(t), whole = wholeEnums(c, all);
+      return w.union([...all.filter((m) => !whole.some((e) => typeMembers(e).includes(m))), ...whole].map((m) => this.map(m)), t);
+    }
     if (f & TF_IndexedAccess) {
       const id = this.memberAccess(t);
       if (id !== 0) return id;

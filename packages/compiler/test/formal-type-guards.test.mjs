@@ -71,7 +71,7 @@ test("substituting a closed row key selects its field, including optional undefi
   assert.equal(index(t.internLitString("absent")).resolved, 0);
 });
 
-test("deep finite guards preserve literals and enum members keep their own value", async () => {
+test("deep finite guards preserve literals; a numeric enum takes any number and a member of it its own value", async () => {
   const { TY_DELAYED, TY_LIT, LIT_NUMBER } = await import("../src/hir/types/types.ts");
   const pool = { getType: id => id === 20
     ? {tag: TY_LIT, lit: {kind: LIT_NUMBER, value: 17}}
@@ -82,10 +82,11 @@ test("deep finite guards preserve literals and enum members keep their own value
   const members = [{name: "A", kind: LIT_NUMBER, numValue: 1}, {name: "B", kind: LIT_NUMBER, numValue: 2}];
   const all = t.internEnum("m#E", members);
   const a = t.internEnum("m#E", members, "A");
-  assert.deepEqual([0, 1, 2].filter(v => matches(atomsOf(t, all), v)), [1, 2]);
+  assert.deepEqual([0, 1, 2, 3, "a"].filter(v => matches(atomsOf(t, all), v)), [0, 1, 2, 3]);
   assert.deepEqual([0, 1, 2].filter(v => matches(atomsOf(t, a), v)), [1]);
   const { LIT_STRING } = await import("../src/hir/types/types.ts");
   const mixed = [members[0], {name: "Text", kind: LIT_STRING, strValue: "a"}];
+  assert.deepEqual([0, 1, 2].filter(v => matches(atomsOf(t, t.internEnum("m#Mixed", mixed)), v)), [1]);
   assert.equal(repOfType(t, t.internEnum("m#Mixed", mixed)), REP_VALUE);
   assert.equal(repOfType(t, t.internEnum("m#Mixed", mixed, "A")), REP_F64);
   assert.equal(repOfType(t, t.internEnum("m#Mixed", mixed, "Text")), REP_REF);

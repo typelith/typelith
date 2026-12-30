@@ -285,7 +285,10 @@ private ts_def atomsAt (fuel : Nat) (ctx : GuardCtx) (path : List Int) (t : Int)
         | .func _ => atomsWith [GuardFlag.fn]
         | .objectKw => atomsWith [GuardFlag.nonPrimitive]
         | .lit lit => GuardAtoms.mk [] [lit] [] [] [] [] []
-        | .enum _ memberName members => GuardAtoms.mk [] (enumLiterals memberName members) [] [] [] [] []
+        | .enum _ memberName members =>
+          -- TypeScript gives `F.A | F.B` and any other arithmetic the type F of a numeric enum. A member type keeps its literal.
+          if memberName.isEmpty && enumClass memberName members == CLS_NUMBER then atomsWith [GuardFlag.num]
+          else GuardAtoms.mk [] (enumLiterals memberName members) [] [] [] [] []
         | .tparam _ _ constraint _ => atomsAt n ctx inner constraint
         | .delayed spec resolved =>
           if resolved != 0 then atomsAt n ctx inner resolved
@@ -1323,11 +1326,18 @@ private theorem atomsAt_complete {ctx c tid} (ag : Agrees ctx c tid) :
     case objectKw => exact flag_row (f := .nonPrimitive) (by simp) hs
     case lit lit => exact .inr (.inl ⟨lit, by simp, hs⟩)
     case enum d name ms =>
+      have hclass := enumClass_holds (c := c) hs
       obtain ⟨m, hm, hname, hv⟩ := hs
       have hfilt : (name.isEmpty || m.name == name) = true := by
         rcases hname with rfl | rfl
         · rfl
         · simp
+      simp only []
+      split
+      · rename_i whole
+        simp only [Bool.and_eq_true, beq_iff_eq] at whole
+        rw [whole.2] at hclass
+        exact flag_row (f := .num) (by simp) (by simpa [ClassHolds, CLS_NUMBER, FlagHolds] using hclass)
       refine .inr (.inl ⟨memberLiteral m, ?_, ?_⟩)
       · exact enumLiterals_member.mpr ⟨m, hm, hfilt, rfl⟩
       · cases m <;> exact hv

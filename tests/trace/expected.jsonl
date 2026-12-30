@@ -99,6 +99,8 @@
 {"name":"own/dictionary-proto-key","src":"491923fe88215169","exit":0,"deviation":true}
 {"name":"own/dictionary-sinks","src":"a8b5ce5ec84d1464","exit":0}
 {"name":"own/field-defined-again","src":"0f198b6b1fdb063c","exit":0}
+{"name":"own/enum-checks-kept","src":"b61011562a97e807","exit":0,"deviation":true}
+{"name":"own/enum-flags","src":"b4e40809093e7af9","exit":0}
 {"name":"own/enum-fraction-member","src":"eb65f74a40a1f067","exit":0}
 {"name":"own/generic-class-static-this","src":"d7367ecb2e3233cb","exit":0}
 {"name":"own/generic-nullish-operand","src":"47fc5c9ccb48fbe3","exit":0,"deviation":true}

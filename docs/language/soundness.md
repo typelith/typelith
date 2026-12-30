@@ -50,6 +50,7 @@ The M4 certificate (`mir/verification/mir-cert-verify.gen.ts`, generated from th
 | Method parameter bivariance | the adapter entry checks arguments; a devirtualized direct call checks arguments that are not subtypes of the parameter |
 | A call through a function type | the normal result is checked against the static return type of the call site |
 | The result of `await` | checked once against its static type, at the await |
+| Arithmetic on a numeric enum (`F.A \| F.B` has the type `F`) | the check for the whole enum accepts any number; one for a single member, or for an enum with strings, accepts its values only. The type itself still means its members and is a subtype of their union, so a value such as `F.A \| F.B` can enter `F.A \| F.B` as a type without a check |
 | Array covariance | checked where a value is consumed as a narrower type |
 | `arr[i]` out of bounds | yields `undefined`, which fails a later check if used as a number |
 | Missing optional argument through a closure | filled with `undefined`, checked like any argument |
