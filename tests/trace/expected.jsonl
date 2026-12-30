@@ -1527,3 +1527,4 @@
 {"name":"own/deviation-timer-order-durations","src":"cfde51d92b62eaff","exit":0,"deviation":true}
 {"name":"own/deviation-typedarray-species","src":"22ec015286831895","exit":0,"deviation":true}
 {"name":"own/form-data-empty-filename","src":"fa1fe489ab06c79e","exit":0,"deviation":true}
+{"name":"own/console-module-namespace","src":"60722e2963196b24","exit":0}

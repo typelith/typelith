@@ -1,0 +1,39 @@
+[Module: null prototype] { late: <uninitialized> }
+[Module: null prototype] {
+  alpha: 'a',
+  default: 5,
+  f: [Function: f],
+  zeta: 1
+}
+[Module: null prototype] {  } [
+  1,
+  [Module: null prototype] {
+    alpha: 'a',
+    default: 5,
+    f: [Function: f],
+    zeta: 1
+  }
+] {
+  a: {
+    b: {
+      c: [Object: null prototype] [Module],
+      d: [Object: null prototype] [Module]
+    }
+  }
+}
+[Module: null prototype] {
+  inner: [Module: null prototype] {
+    alpha: 'a',
+    default: 5,
+    f: [Function: f],
+    zeta: 1
+  },
+  own: [ 1 ]
+}
+true [Module: null prototype] {
+  alpha: 'a',
+  default: 5,
+  f: [Function: f],
+  zeta: 1
+}
+{ alpha: 'a', zeta: 1 }

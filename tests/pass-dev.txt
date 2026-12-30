@@ -225,6 +225,7 @@ own/console-error-class
 own/console-error-values
 own/console-format
 own/console-json-errors
+own/console-module-namespace
 own/console-object-basic
 own/console-object-breaking
 own/console-object-circular

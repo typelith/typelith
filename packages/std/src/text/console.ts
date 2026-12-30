@@ -12,8 +12,8 @@ import { __numberToString, parseFloat, parseInt } from "../numbers/numconv.js";
 import { Math$round } from "../numbers/math.js";
 import { __cellWidth } from "./cell-width.js";
 import { String$padEnd, String$padStart } from "./string.js";
-import { Error, TypeError, __errorToString } from "../values/errors.js";
-import { __copyKeys, __objAccessor, __objClassName, __objHas, __objValue } from "../values/object.js";
+import { Error, ReferenceError, TypeError, __errorToString } from "../values/errors.js";
+import { __copyKeys, __isModuleNamespace, __objAccessor, __objClassName, __objHas, __objValue } from "../values/object.js";
 import { __promiseResult, type Promise } from "../async/promise.js";
 import { stringifyWithGap } from "../serialization/json.js";
 // One byte buffer: the UTF-8 of the message plus the newline, handed to the host in a single write.
@@ -324,6 +324,18 @@ function errorHeader(text: string, name: string, cls: string): string {
   return cat(str.indexOf(cls, name, 0) >= 0 ? cls : cat(cat(cat(cls, " ["), name), "]"), str.slice(text, n, str.len(text)));
 }
 
+// A namespace object can read its exports through getters, and before the module has run they throw.
+function moduleMember(ctx: InspectCtx, ns: unknown, keys: string[], i: number, recurseTimes: number): string {
+  let value: unknown;
+  try {
+    value = __objValue(ns, keys, i);
+  } catch (e) {
+    if (e instanceof ReferenceError) return "<uninitialized>";
+    throw e;
+  }
+  return formatValue(ctx, value, recurseTimes);
+}
+
 function formatObject(ctx: InspectCtx, v: unknown, recurseTimes: number): string {
   if (seenHas(ctx, v)) return circularRef(ctx, v);
   const cls = __objClassName(v);
@@ -333,7 +345,8 @@ function formatObject(ctx: InspectCtx, v: unknown, recurseTimes: number): string
   }
   const keys = inspectedKeys(v);
   const promise = meta.stdBrand(v) === abi.BRAND_PROMISE;
-  let header = cls;
+  const module = str.len(cls) === 0 && __isModuleNamespace(v);
+  let header = module ? "[Module: null prototype]" : cls;
   let visible = arr.len(keys);
   let multiline = false;
   if (v instanceof Error) {
@@ -360,6 +373,10 @@ function formatObject(ctx: InspectCtx, v: unknown, recurseTimes: number): string
   }
   const n = arr.len(keys);
   const named = str.len(cls) > 0;
+  if (module) {
+    if (recurseTimes > ctx.depth) return "[Object: null prototype] [Module]";
+    if (n === 0) return cat(header, " {  }");
+  }
   if (n === 0 && !promise) return named ? cat(cls, " {}") : "{}";
   if (recurseTimes > ctx.depth) return named ? cat(cat("[", cls), "]") : "[Object]";
   recurseTimes += 1;
@@ -377,8 +394,8 @@ function formatObject(ctx: InspectCtx, v: unknown, recurseTimes: number): string
     const k = arr.get(keys, i) as string;
     ctx.indentationLvl += 2;
     // An object literal's accessor : util.inspect shows the kind, not the value
-    const acc = __objAccessor(v, k);
-    const text = acc === 0 ? formatValue(ctx, __objValue(v, keys, i), recurseTimes) : acc === 1 ? "[Getter]" : acc === 2 ? "[Setter]" : "[Getter/Setter]";
+    const acc = module ? 0 : __objAccessor(v, k);
+    const text = module ? moduleMember(ctx, v, keys, i, recurseTimes) : acc === 0 ? formatValue(ctx, __objValue(v, keys, i), recurseTimes) : acc === 1 ? "[Getter]" : acc === 2 ? "[Setter]" : "[Getter/Setter]";
     ctx.indentationLvl -= 2;
     const name = i >= visible ? cat(cat("[", k), "]") : isIdentifierKey(k) ? k
       : isSymbolKey(k) ? cat(cat("Symbol(Symbol.", str.slice(k, 2, str.len(k))), ")") : quoteString(k);
