@@ -13,5 +13,10 @@ lith-core = { path = "../lith-core", default-features = false, features = ["toki
 # Only the QR reader. encoding_rs: codes whose text is not UTF-8.
 rxing = { version = "=0.9.4", default-features = false, features = ["qrcode", "decoders", "encoding_rs"] }
 
+
+[target.'cfg(unix)'.dev-dependencies]
+# the processor time of a thread
+rustix = { version = "1", default-features = false, features = ["std", "time"] }
+
 [lints]
 workspace = true
