@@ -229,6 +229,7 @@
 {"name":"own/replaced-value-types","src":"27217d92059dd729","exit":0}
 {"name":"own/switch-chain-two-entries","src":"b5145d1dadf1939c","exit":0}
 {"name":"own/tuple-changed-by-alias","src":"cca83cfc1697d520","exit":0}
+{"name":"own/nullish-of-void","src":"d86bdd675dce0420","exit":0}
 {"name":"own/typed-missing-member","src":"b8dbc5237127e8fb","exit":0,"expect":"guard","guard":{"stdout":10,"uncaught":"Uncaught TypeError: expected a number, got undefined"}}
 {"name":"own/typedarray-valueof-lie","src":"31d2732ff9a52aa1","exit":0,"expect":"guard","guard":{"stdout":2,"uncaught":"Uncaught TypeError: value does not match its declared type"}}
 {"name":"own/layout-basic","src":"450fd3f8d0d51bf3","exit":0}

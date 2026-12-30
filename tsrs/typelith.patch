@@ -218,10 +218,10 @@ index 400c75a..620ceec 100644
      get_property_name_from_type_exported, is_distributed_type_parameter, is_tuple_type_exported,
 diff --git a/crates/tsrs_checker/src/lith.rs b/crates/tsrs_checker/src/lith.rs
 new file mode 100644
-index 0000000..212d76f
+index 0000000..1618943
 --- /dev/null
 +++ b/crates/tsrs_checker/src/lith.rs
-@@ -0,0 +1,523 @@
+@@ -0,0 +1,529 @@
 +//! Typelith: what its subset rules and its TIR writer ask the checker, over state that is private to this crate. Two functions
 +//! change what the checker answers: `lith_is_stranger_to_class`, and `lith_std_class_pair` on a checker that was given std aliases.
 +use crate::*;
@@ -495,7 +495,9 @@ index 0000000..212d76f
 +    pub fn lith_logical_facts(&mut self, op: Kind, left: P<Type>, right: P<Type>) -> LithLogicalFacts {
 +        let truthy = self.has_type_facts(left, TypeFacts::Truthy);
 +        let falsy = self.has_type_facts(left, TypeFacts::Falsy);
-+        let non_nullish = self.has_type_facts(left, TypeFacts::NEUndefinedOrNull);
++        // Plain `void` says nothing about the value.
++        let is_void = left == self.void_type;
++        let non_nullish = is_void || self.has_type_facts(left, TypeFacts::NEUndefinedOrNull);
 +        let mut widened = false;
 +        let result = match op {
 +            Kind::AmpersandAmpersandToken => {
@@ -517,6 +519,10 @@ index 0000000..212d76f
 +                let l = self.remove_definitely_falsy_types(left);
 +                let l = self.get_non_nullable_type(l);
 +                self.lith_union(&[l, right])
++            }
++            _ if is_void => {
++                widened = right != left;
++                if widened { self.unknown_type } else { left }
 +            }
 +            _ => {
 +                let l = self.get_non_nullable_type(left);

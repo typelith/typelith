@@ -733,6 +733,7 @@ own/nonnull-method-call
 own/ns-import-enum
 own/ns-reexport
 own/ns-value
+own/nullish-of-void
 own/num-arith
 own/num-bitwise
 own/num-compare
