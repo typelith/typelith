@@ -609,6 +609,7 @@ own/json-parse-errors
 own/json-parse-keys
 own/json-parse-mismatch
 own/json-parse-mismatch-typed
+own/json-parse-missing-key
 own/json-parse-numbers
 own/json-parse-objects
 own/json-parse-optional
