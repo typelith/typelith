@@ -75,8 +75,8 @@ const STEPS = [
     name: 'checker-module',
     run: async ({ explicit = false } = {}) => {
       const { hostTriple } = await import('../packages/compiler/src/util/target.ts');
-      const { NAME } = await import('./build/checker-archive.mjs');
-      const archive = r(join('out/checker', hostTriple(process.platform, process.arch) ?? 'none', NAME));
+      const { declaringArchive, NAME } = await import('./build/checker-archive.mjs');
+      const archive = declaringArchive() ?? r(join('out/checker', hostTriple(process.platform, process.arch) ?? 'none', NAME));
       if (!explicit && !existsSync(archive)) return new Map();
       const { appDeclarations } = await import('../packages/compiler/src/driver/project/app-modules.ts');
       const { readLiblithManifest } = await import('../packages/compiler/src/driver/project/prefix.ts');

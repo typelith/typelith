@@ -99,4 +99,15 @@ export function stage1Archive(runtime) {
   return join(kept, NAME);
 }
 
+/**
+ * An archive with the checker of this checkout, for what reads only the declarations of its modules: the one that stage 1 was linked
+ * with, over the runtime of the previous generation. Undefined when there is none.
+ */
+export function declaringArchive(root = ROOT) {
+  const kept = join(root, "out/checker/stage1", triple), stamp = join(kept, "stamp.json");
+  if (!existsSync(stamp)) return undefined;
+  const { runtime, checker } = JSON.parse(readFileSync(stamp, "utf8"));
+  return checker === checkerHash(root) && isStamped(kept, { runtime, checker }) ? join(kept, NAME) : undefined;
+}
+
 if (import.meta.main) console.log(checkerArchive(join(ROOT, "out/toolchain", triple)));

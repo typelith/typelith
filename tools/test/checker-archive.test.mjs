@@ -5,8 +5,9 @@ import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempDisposableSync
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import test from "node:test";
+import { createHash } from "node:crypto";
 import { hostTriple } from "../../packages/compiler/src/util/target.ts";
-import { checkerArchive, NAME } from "../build/checker-archive.mjs";
+import { checkerArchive, checkerHash, declaringArchive, NAME } from "../build/checker-archive.mjs";
 
 const LITH = resolve(import.meta.dirname, "../.."), triple = hostTriple(process.platform, process.arch);
 const skip = process.platform === "win32" && "shell fixtures";
@@ -119,4 +120,17 @@ esac
     process.chdir(cwd);
     for (const [key, value] of Object.entries(saved)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
   }
+});
+
+test("the declarations are read from the archive of stage 1 only while it has the checker of this checkout", () => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), "checker-declares-"));
+  const root = dir.path, put = writer(root), kept = "out/checker/stage1/" + triple;
+  put("crates/lith-checker/src/lib.rs", "fn check() {}");
+  for (const file of ["tsrs/prepare.sh", "tsrs/typelith.patch"]) put(file, "p");
+  assert.equal(declaringArchive(root), undefined, "none was built");
+  put(kept + "/" + NAME, "archive");
+  put(kept + "/stamp.json", JSON.stringify({ runtime: "previous", checker: checkerHash(root), files: { [NAME]: createHash("sha256").update("archive").digest("hex") } }));
+  assert.equal(declaringArchive(root), join(root, kept, NAME));
+  put("crates/lith-checker/src/lib.rs", "fn other() {}");
+  assert.equal(declaringArchive(root), undefined, "other sources of the checker");
 });

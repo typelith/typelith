@@ -18,6 +18,8 @@ test("the archive holds what was built, and of the packages only what git ignore
   write("packages/a/node_modules/dep/index.js");
   write("out/toolchain/bin/lith");
   write("out/package-outputs/a.json");
+  write("out/checker/stage1/triple/stamp.json");
+  write("out/checker/triple/other");
   write("out/other");
   write("target/triple/lith/liblith_prebuild.a");
   write("target/triple/lith/other");
@@ -26,7 +28,7 @@ test("the archive holds what was built, and of the packages only what git ignore
     pack(archive, root);
     return execFileSync("tar", ["-tf", archive], { encoding: "utf8" }).split("\n").filter(path => path && !path.endsWith("/")).sort();
   };
-  const files = ["out/package-outputs/a.json", "out/toolchain/bin/lith", "packages/a/built/with a space.js", "target/triple/lith/liblith_prebuild.a"];
+  const files = ["out/checker/stage1/triple/stamp.json", "out/package-outputs/a.json", "out/toolchain/bin/lith", "packages/a/built/with a space.js", "target/triple/lith/liblith_prebuild.a"];
   assert.deepEqual(held(), files);
   write("out/verdict.json");
   assert.deepEqual(held(), [...files, "out/verdict.json"].sort());

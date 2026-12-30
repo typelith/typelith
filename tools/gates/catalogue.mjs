@@ -6,7 +6,7 @@
 //   proves  what a green run says
 //   when    check (each time, a few seconds), mr (before a merge), daily or release; each includes those before it
 //   needs   what has to be built or installed. Built here: runtime, inspect-runtime, lith. A machine has, or an action installs: llvm,
-//           lean, browser, qemu-arm, dbus, android-sdk, checker-cache (out/checker of an earlier run), counters (the processor counts
+//           lean, browser, qemu-arm, dbus, android-sdk, counters (the processor counts
 //           instructions for us), desktop (display and desktop services), windows. A suite runs where all of it is (MACHINES)
 //
 // and one entry, which leads to what runs and to all that it reads (inputs.mjs):
@@ -30,9 +30,9 @@ const inCompiler = name => ({ tests: new RegExp(`^packages/compiler/test/${name}
 
 /** What the machines of the continuous integration have, or get from an action. What none has runs on machines of ours. */
 export const MACHINES = {
-  "linux-x64": ["llvm", "lean", "browser", "qemu-arm", "dbus", "android-sdk", "checker-cache"],
-  "linux-arm64": ["llvm", "lean", "browser", "dbus", "android-sdk", "checker-cache"],
-  "macos-arm64": ["llvm", "browser", "dbus", "android-sdk", "checker-cache"],
+  "linux-x64": ["llvm", "lean", "browser", "qemu-arm", "dbus", "android-sdk"],
+  "linux-arm64": ["llvm", "lean", "browser", "dbus", "android-sdk"],
+  "macos-arm64": ["llvm", "browser", "dbus", "android-sdk"],
 };
 
 const CLEANUP = {
@@ -90,7 +90,7 @@ export const SUITES = [
   row("build/runtime-lapis", "build", "the Lapis runtime shards build", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),
   row("build/lith", "build", "the previous generation builds the compiler of this checkout", { body: "tools/gates/suites/builds.mjs" }, { needs: ["runtime", "llvm"], reads: ["lith"] }),
   row("build/internal-system", "build", "the declarations read from the runtime are current", { script: "tools/gen.mjs", args: () => ["--only", "internal-system", "--check"] }, { needs: ["runtime"], reads: ["runtime"] }),
-  row("compiler/checker-module", "compiler units", "the native checker writes the TIR the Node host writes", { body: "tools/gates/suites/builds.mjs" }, { needs: [...BUILT, "checker-cache"], reads: ["lith"] }),
+  row("compiler/checker-module", "compiler units", "the native checker writes the TIR the Node host writes", { body: "tools/gates/suites/builds.mjs" }, { needs: BUILT, reads: ["lith"] }),
   row("lean/types", "std and tools", "the type operations agree with the model", { body: "tools/gates/suites/lean.mjs" }, { needs: ["lean", ...BUILT], reads: [...MODEL, "tools/corpus/check-corpus.mjs", "tests/trace/", "lith"] }),
   row("compiler/ir-spine", "corpus", "fixed programs lower to the recorded IR", { script: "tools/ir-spine.mjs", args: () => ["--check"], env: verified }, { needs: BUILT, reads: ["tests/spine/"] }),
   row("std/corpus", "corpus", "the standard library compiles and behaves as recorded", { script: "tools/corpus/std-corpus.mjs" }, { needs: BUILT, cores: 4 }),
