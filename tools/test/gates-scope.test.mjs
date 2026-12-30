@@ -101,6 +101,11 @@ describe("what a changed file reaches", () => {
     does("packages/location/lith-native.json", test("driver-app-manifest")); // `import("../../" + name + "/lith-native.json")`
   });
 
+  it("a constant of a module that is loaded late, and the paths of a shell script, are followed", () => {
+    does("packages/compiler/test/fixtures/checker/hello.ts", test("emit-type-check")); // `const { FIXTURES } = await import("./x")`
+    does("tools/platform-env/linux-bindgen.mjs", test("bindgen-dbus-packages")); // `node "$pkg/../../tools/…"`
+  });
+
   it("what a program finds beside it runs its test", () => {
     does("examples/lapis-motion/lith.theme.ts", test("driver-shards")); // its package.json names it
     does("tests/lapis-probe/tsconfig.trace.json", test("e2e-lapis-hot")); // the program is made in a directory next to it
@@ -115,6 +120,7 @@ describe("what a changed file reaches", () => {
     does("tests/trace/own/gone.ts", "compiler/corpus-dev");
     assert.equal(select(["packages/lapis/test/fixtures/gone.json"]).files.size > 0, true);
     assert.deepEqual([...select([test("gone")]).files], []);
+    does("tools/corpus/package.json", "compiler/corpus-dev"); // it said of what kind the modules below it are
   });
 
   it("the scripts and descriptions of the D-Bus bindings run the test that finds them by a pattern", () => {

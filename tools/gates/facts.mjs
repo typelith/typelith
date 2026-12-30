@@ -25,6 +25,8 @@ export function factsOf(file, text) {
   if (SCRIPT.test(file)) return scriptFacts(file, text);
   // `paths` of a tsconfig is a table: what an import resolves to is found at the import. inputs.mjs reads what is inherited
   if (/(?:^|\/)tsconfig[\w.-]*\.json$/.test(file)) text = text.replace(/"paths"\s*:\s*\{[^{}]*\}|"(?:extends|jsxImportSource)"\s*:\s*(?:"[^"]*"|\[[^\]]*\])/g, "");
+  // the start of `"$here/../x"` is not known: it can be the directory of the script, or the root
+  if (file.endsWith(".sh")) text = text.replace(/\$(?:\w+|\{\w+\})\//g, "./");
   const code = !CONFIGURES.test(file) ? "" : /\.(?:json|html)$/.test(file) ? text : text.replace(/(?<=^|\s)(?:#|--\s).*/gm, "");
   return { imports: [], paths: [], tokens: [...tokensIn(code)], words: [], exports: {} };
 }
@@ -54,15 +56,24 @@ function concat(parts) {
 
 function scriptFacts(file, text) {
   const tree = ts.parse(file, text), here = posix.dirname(file) === "." ? "" : posix.dirname(file);
-  const constants = new Map(), functions = new Map(), imported = new Map();
+  const constants = new Map(), functions = new Map(), imported = new Map(), modules = new Map();
+  /** The module of `await import("./x")`. */
+  const loaded = value => {
+    const call = ts.isAwaitExpression(value) ? value.expression : value, first = ts.isCallExpression(call) && call.expression.kind === ts.SyntaxKind.ImportKeyword && call.arguments[0];
+    return first && ts.isStringLiteral(first) ? first.text : undefined;
+  };
   (function declare(node) {
     if (ts.isVariableDeclaration(node) && node.initializer && ts.isIdentifier(node.name)) {
       const value = node.initializer;
-      if (ts.isArrowFunction(value) && !ts.isBlock(value.body)) functions.set(node.name.text, value);
+      if (loaded(value)) modules.set(node.name.text, loaded(value));
+      else if (ts.isArrowFunction(value) && !ts.isBlock(value.body)) functions.set(node.name.text, value);
       else constants.set(node.name.text, [...constants.get(node.name.text) ?? [], value]);
+    } else if (ts.isVariableDeclaration(node) && node.initializer && ts.isObjectBindingPattern(node.name) && loaded(node.initializer)) {
+      for (const { name, propertyName } of node.name.elements) if (ts.isIdentifier(name)) imported.set(name.text, [loaded(node.initializer), (propertyName ?? name).text]);
     } else if (ts.isImportDeclaration(node)) {
       const bindings = node.importClause?.namedBindings;
       if (bindings && ts.isNamedImports(bindings)) for (const { name, propertyName } of bindings.elements) imported.set(name.text, [node.moduleSpecifier.text, (propertyName ?? name).text]);
+      if (bindings && ts.isNamespaceImport(bindings)) modules.set(bindings.name.text, node.moduleSpecifier.text);
     }
     node.forEachChild(declare);
   })(tree);
@@ -82,6 +93,7 @@ function scriptFacts(file, text) {
     if (ts.isPropertyAccessExpression(node)) {
       if (ts.isMetaProperty(node.expression)) return node.name.text === "dirname" ? [{ path: here, open: false }]
         : ["filename", "url"].includes(node.name.text) ? [{ path: file, open: false, file: true }] : [];
+      if (ts.isIdentifier(node.expression) && modules.has(node.expression.text)) return [{ path: "", open: false, from: [modules.get(node.expression.text), node.name.text] }];
       return ["href", "pathname"].includes(node.name.text) ? next(node.expression) : [];
     }
     if (ts.isTemplateExpression(node)) return concat([[{ text: node.head.text, open: false }], ...node.templateSpans.flatMap(span => [next(span.expression), [{ text: span.literal.text, open: false }]])]);

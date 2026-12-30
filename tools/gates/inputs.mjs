@@ -49,7 +49,7 @@ const MEANS = new Map([
   // the programs of the platforms, found by a pattern
   ["packages/lapis-capability-types/test/programs.test.mjs", /^packages\/[^/]+\/test\/(?:android|linux|windows)\/[^/]+\.tsx?$/],
   // the scripts that generate the D-Bus bindings, what they read, and what they wrote
-  ["packages/compiler/test/bindgen-dbus-packages.test.mjs", /^packages\/[^/]+\/(?:bindgen\/linux\/|src\/gen\/[^/]+\.dbus\.gen\.ts$)/],
+  ["packages/compiler/test/bindgen-dbus-packages.test.mjs", /^packages\/[^/]+\/(?:bindgen\/linux\/|src\/gen\/[^/]+\.dbus\.gen\.ts$|lith-native\.json$)/],
   // names in the same module say what they complete it with
   ["tools/gen.mjs", undefined], ["tools/test/gen-steps.test.mjs", undefined], ["tools/bench.mjs", undefined],
   ["packages/lapis-capability-types/test/support/browser.mjs", undefined], ["tests/lapis-probe/census.mjs", undefined], ["tools/test/test-results.test.mjs", undefined],
@@ -83,7 +83,7 @@ export function within(node, file) {
 }
 
 export class Inputs {
-  #facts = new Map(); #edges = new Map(); #cache; #cacheFile; #fresh = false; #sorted;
+  #facts = new Map(); #edges = new Map(); #manifests = new Map(); #cache; #cacheFile; #fresh = false; #sorted;
   /** Paths that lead to too much, by the module that has them: { file, path }. */
   vague = [];
 
@@ -214,6 +214,12 @@ export class Inputs {
     return found.filter(name => this.files.has(name)).map(name => SCRIPT.test(name) ? "program:" + name : name);
   }
 
+  /** The nearest package.json above a file, below the root: Node reads there of what kind a module is. */
+  #manifestOf(dir) {
+    if (!this.#manifests.has(dir)) this.#manifests.set(dir, dir === "." ? undefined : this.files.has(dir + "/package.json") ? dir + "/package.json" : this.#manifestOf(posix.dirname(dir)));
+    return this.#manifests.get(dir);
+  }
+
   /** Where a symbolic link of the repository points. */
   #target(file) {
     const path = join(this.root, file);
@@ -269,12 +275,15 @@ export class Inputs {
   }
   get crateDirs() { return new Set([...this.crates.values()].map(({ dir }) => dir)); }
 
+  /** What the checks among NAMES read for themselves: each of them runs for every change. */
+  readByCheck(file) { return NAMES.has(file) ? this.#fileEdges(file, false, false) : []; }
+
   #fileEdges(file, asProgram, only = NAMES.has(file)) {
     const mode = name => (SOURCE.test(name) ? "program:" : "run:") + name;
     if (file === GATES) return ["code:" + file];
     if (isConfig(file)) return [...this.#configEdges(file), ...this.#projectEdges(posix.dirname(file)), ...this.facts(file).tokens.flatMap(token => this.#token(posix.dirname(file), token))];
     if (BUILDS.has(file)) return ["code:" + file, ...BUILDS.get(file)];
-    const { imports, paths, tokens, words } = this.facts(file), here = posix.dirname(file), own = /^packages\/[^/]+\//.exec(file)?.[0] + "package.json", edges = this.files.has(own) ? ["manifest:" + own] : [];
+    const { imports, paths, tokens, words } = this.facts(file), here = posix.dirname(file), own = this.#manifestOf(here), edges = own ? ["manifest:" + own] : [];
     for (const [specifier, onlyTypes] of imports) if (asProgram || !onlyTypes) edges.push(...this.#import(file, specifier, asProgram));
     // JSX imports its runtime without saying so
     if (asProgram && file.endsWith(".tsx")) edges.push(...this.#import(file, JSX, true));
