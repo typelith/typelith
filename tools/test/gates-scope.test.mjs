@@ -79,6 +79,28 @@ describe("path-based gate tiering", () => {
     }
   });
 
+  it("a changed test file affects itself alone, and a corpus program the tests that reach the corpus", () => {
+    const test = "packages/compiler/test/fe-t6-super-twice.test.mjs", other = "packages/compiler/test/driver-licenses.test.mjs";
+    const impact = analyzeImpact([test]);
+    assert.deepEqual([impact.fullFallback, impact.affectedPackages.size, impact.toolsChanged], [false, 0, false]);
+    for (const k of ["cargo", "compiler", "formal", "lapis", "release"]) assert.equal(impact.domains[k].run, false, k);
+    assert.equal(impact.domains.tests.run, true);
+    assert.deepEqual([test, other, "tools/test/gates-shard.test.mjs"].map(file => nodeFileInScope(file, "all", impact)), [true, false, false]);
+    // with a source file beside it the package is affected as before
+    assert.equal(nodeFileInScope(other, "all", analyzeImpact([test, "packages/compiler/src/mir/verification/verify.ts"])), true);
+
+    const corpus = analyzeImpact(["tests/trace/own/this-probes.ts"]);
+    assert.deepEqual([corpus.affectedPackages.size, corpus.domains.compiler.run], [0, true]);
+    assert.equal(nodeFileInScope("packages/compiler/test/corpus-reference.test.mjs", "all", corpus), true);
+    assert.equal(nodeFileInScope("tools/test/gates-shard.test.mjs", "all", corpus), false);
+  });
+
+  it("no module imports a test file, so a change of one reaches no other test", () => {
+    const tracked = execFileSync("git", ["-C", REPO_ROOT, "ls-files", "-z", "*.ts", "*.mjs"], { encoding: "utf8", maxBuffer: 1 << 26 }).split("\0").filter(Boolean);
+    const importing = tracked.filter(file => /(?:\bfrom\s+|^\s*import\s+|\bimport\s*\(\s*)["']\.[^"']*\.test\.mjs["']/m.test(readFileSync(join(REPO_ROOT, file), "utf8")));
+    assert.deepEqual(importing, []);
+  });
+
   it("empty set of changes: no tiering, run everything", () => {
     for (const k of ["cargo", "tests", "release"]) assert.equal(scopeDecision(k, []).run, true);
     assert.throws(() => scopeDecision("nope", ["a"]), /unknown gate kind/);

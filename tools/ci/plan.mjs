@@ -64,14 +64,14 @@ export const RUNNERS = { "linux-x64": "ubuntu-24.04", "linux-arm64": "ubuntu-24.
  */
 export function matrixOf(steps, { platform = "linux-x64", together = true } = {}) {
   const jobs = [], areas = new Map(), notRun = [];
-  for (const id of steps.filter(step => step.run).flatMap(step => step.ids)) {
+  for (const [id, shards] of steps.filter(step => step.run).flatMap(step => step.ids.map(id => [id, step.shards?.[id] ?? suiteById(id).shards]))) {
     const suite = suiteById(id), missing = suite.needs.filter(need => MISSING.includes(need));
     // the light checks of a pull request are those of check.yml
     if (id.startsWith("build/") || (together && id.startsWith("check/"))) continue;
     if (!suite.platforms.includes(platform)) notRun.push(`${id}: not on ${platform}`);
     else if (suite.tier === "own") notRun.push(`${id}: on machines of ours only`);
     else if (missing.length) notRun.push(`${id}: no ${missing.join(", ")} here`);
-    else if (suite.shards > 1) for (let i = 1; i <= suite.shards; i++) jobs.push({ name: `${id} ${i}/${suite.shards}`, ids: id, shard: `${i}/${suite.shards}` });
+    else if (shards > 1) for (let i = 1; i <= shards; i++) jobs.push({ name: `${id} ${i}/${shards}`, ids: id, shard: `${i}/${shards}` });
     else if (!id.startsWith("check/") && (!together || suite.alone || suite.step === "node-tests")) jobs.push({ name: id, ids: id, shard: "" });
     else {
       const area = id.split("/")[0];
