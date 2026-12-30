@@ -22,6 +22,11 @@ pub use value::{Fields, ToValue, Value};
 
 use dev::rpc::{self, Output};
 
+/// For an end of the process that drops no `Connection`, such as `process.exit()`: writes what waits for any client.
+pub fn flush() {
+    rpc::flush();
+}
+
 pub struct Connection {
     thread: u32,
     exit_code: i32,
@@ -107,9 +112,24 @@ mod tests {
         (listener, Endpoint::parse(&addr, &"07".repeat(32)).unwrap())
     }
 
+    /// The next packet but for the question whether everything was read, which is answered.
+    pub(super) fn next(peer: &mut Transport) -> Option<Value> {
+        loop {
+            let bytes = peer.receive().ok()??;
+            let packet = dev::Value::decode(&bytes).unwrap().to_value();
+            if packet.field("type").as_str() != Some("dev.sync") {
+                return Some(packet);
+            }
+            answer(peer, "dev.synced");
+        }
+    }
+    pub(super) fn answer(peer: &mut Transport, kind: &str) {
+        // The program may have gone in the meantime.
+        let _ = peer.send(&value!({"version":1,"type":kind}).encode().unwrap());
+    }
+
     pub(super) fn receive(peer: &mut Transport) -> Value {
-        let bytes = peer.receive().unwrap().unwrap();
-        dev::Value::decode(&bytes).unwrap().to_value()
+        next(peer).unwrap()
     }
 
     pub(super) fn accept(listener: TcpListener, thread: u32) -> Transport {
@@ -147,11 +167,13 @@ mod tests {
         run(&mut peer);
         let connection = task.join().unwrap();
         let sink = connection.sink();
-        drop(connection);
+        // The end waits for the peer, which this thread is.
+        let dropping = std::thread::spawn(move || drop(connection));
         let exit = receive(&mut peer);
         assert_eq!(exit.field("type").as_str(), Some("dev.exit"));
         assert_eq!(exit.field("code").as_i64(), Some(0));
         close(&mut peer);
+        dropping.join().unwrap();
         assert!(sink
             .send(dev::Event::new(None, "late", value!({})))
             .is_err());

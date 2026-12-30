@@ -1,5 +1,5 @@
 //! A client that stops reading: the program goes on, what arrives is in order, and what was left out is counted.
-use super::tests::{accept, receive, run, setup};
+use super::tests::{accept, answer, next, run, setup};
 use super::*;
 use crate::dev::Event;
 use lith_dev_transport::transport::Transport;
@@ -35,11 +35,7 @@ fn stalled(
 }
 
 fn everything(peer: &mut Transport) -> Vec<Value> {
-    let mut packets = Vec::new();
-    while let Ok(Some(bytes)) = peer.receive() {
-        packets.push(dev::Value::decode(&bytes).unwrap().to_value());
-    }
-    packets
+    std::iter::from_fn(|| next(peer)).collect()
 }
 
 fn line(seq: u64) -> Event<'static> {
@@ -107,4 +103,34 @@ fn replies_that_do_not_fit_close_the_connection() {
     // Nothing after the gap: no reply was left out of a connection that went on.
     let ids: Vec<_> = packets.iter().map(|p| p.field("id").as_u64().unwrap()).collect();
     assert_eq!(ids, (1..=ids.len() as u64).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_flush_and_a_panic_return_when_the_client_has_read_everything() {
+    let (listener, endpoint) = setup();
+    let (read, replies) = mpsc::channel();
+    let peer = std::thread::spawn(move || {
+        let mut peer = accept(listener, 5);
+        run(&mut peer);
+        while let Some(packet) = next(&mut peer) {
+            if packet.field("id").as_u64().is_some() {
+                // Slower than the program, which therefore has to wait. It answers each with a command, as a client that
+                // releases what it was handed does; the program takes none of them.
+                std::thread::sleep(Duration::from_millis(5));
+                answer(&mut peer, "dev.command");
+                read.send(()).unwrap();
+            }
+        }
+    });
+    let connection = rpc::connect(&endpoint, 5, || {}).unwrap();
+    connection.next_command(true).unwrap();
+    let answer = |id| connection.reply("x", id, Ok(dev::Value::Text("y".repeat(100_000).into()))).unwrap();
+    (1..=60).for_each(&answer);
+    flush();
+    assert_eq!(replies.try_iter().count(), 60);
+    (61..=120).for_each(&answer);
+    assert!(std::panic::catch_unwind(|| panic!("a bug of the runtime")).is_err());
+    assert_eq!(replies.try_iter().count(), 60);
+    drop(connection);
+    peer.join().unwrap();
 }
