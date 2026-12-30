@@ -245,6 +245,13 @@ describe("what tests reach without a dependency in package.json", () => {
     assert.equal(nodeFileInScope("packages/camera/test/linux.test.mjs", "all", impact), true);
   });
 
+  it("runs the tests of a package whose test programs import such a program of another one", () => {
+    // packages/camera/test/read-qr.ts is such a program; a tsconfig of lapis-kit names a program that imports it
+    const verdict = { base: "c", all: null, keys: ["lith:native:barcode"], packages: [] };
+    const impact = analyzeImpact(["crates/lith-barcode/src/read.rs"], REPO_ROOT, undefined, verdict);
+    assert.equal(nodeFileInScope("packages/lapis-kit/test/skins.test.mjs", undefined, impact), true);
+  });
+
   it("runs the inspector's suites for a change of what programs are built with", () => {
     assert.equal(analyzeImpact(["packages/compiler/src/emit/debug/m5-debug.ts"]).domains.inspect.run, true);
   });
