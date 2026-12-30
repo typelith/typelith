@@ -97,12 +97,16 @@ test('a missing import that is created before its directory is watched is built 
   writeFileSync(main, plain);
   const host = createNodeCliHost({ ...process.env, LITH_LIBLITH_A: factoryArchive() });
   let log = '', made = false, changes;
-  const { changes: watch } = host.watchSupport, decisions = [];
+  const { changes: watch } = host.watchSupport, decisions = [], needless = [];
   host.stderr = text => {
     log += text;
     if (text === '[hot-ready]\n' && !log.includes('TS2307')) writeFileSync(main, importing);
   };
-  host.watchSupport.report = event => { decisions.push(event.decision); if (made && event.decision !== 'error') changes.close(); };
+  host.watchSupport.report = event => {
+    decisions.push(event.decision);
+    if (event.decision === 'unchanged') needless.push(event.cache.workerCompiledModules);
+    if (made && event.decision !== 'error') changes.close();
+  };
   host.watchSupport.changes = dirs => {
     const { update, ...rest } = changes = watch(dirs);
     return { ...rest, [Symbol.asyncIterator]: () => changes[Symbol.asyncIterator](), update: next => {
@@ -115,7 +119,9 @@ test('a missing import that is created before its directory is watched is built 
     } };
   };
   assert.equal(await runCli(host, ['watch', '--run', main, '--jobs', '1', '--cache-dir', watchCache()]), 0, log);
-  assert.match(decisions.join(), /^error,(apply|restart)$/, log);
+  // FSEvents may report what was created just before the watch began. The round for it finds nothing to compile
+  assert.match(decisions.join(), process.platform === 'darwin' ? /^error,(apply|restart)(,unchanged)?$/ : /^error,(apply|restart)$/, log);
+  assert.deepEqual(needless.filter(compiled => compiled !== 0), [], log);
 
   rmSync(join(dir, 'generated/data'), { recursive: true });
   let rounds = 0;

@@ -88,7 +88,7 @@ test("a save replaces a program that never gets to its event loop", { timeout: C
 test("watch applies one edit of a number after another", { timeout: COLD_START_MS + 60000 }, async (t) => {
   const dir = watchDir(t, 'lith-watch-number-');
   const main = join(dir, 'main.ts');
-  const edit = n => writeFileSync(main, `let last = "";\nsetInterval(() => { const s = "v=" + ${n}; if (s !== last) { last = s; console.error(s); } }, 20);\n`);
+  const edit = (n, file = main) => writeFileSync(file, `let last = "";\nsetInterval(() => { const s = "v=" + ${n}; if (s !== last) { last = s; console.error(s); } }, 20);\n`);
   writeFileSync(join(dir, 'package.json'), '{"name":"watch-number","type":"module"}');
   edit(1);
   await using w = spawnWatch(main, watchCache(), []);
@@ -98,6 +98,10 @@ test("watch applies one edit of a number after another", { timeout: COLD_START_M
   await waitForMatch(w.getStderr, /v=2/);
   edit(3.5);
   await waitForMatch(w.getStderr, /v=3\.5/);
+  // An editor that writes beside the file and renames
+  edit(4, main + '.tmp');
+  renameSync(main + '.tmp', main);
+  await waitForMatch(w.getStderr, /v=4/);
   assert.doesNotMatch(w.getStderr(), /\[hot-(restart|rollback|error)\]/);
 });
 

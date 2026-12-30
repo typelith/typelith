@@ -1,9 +1,9 @@
 // What `lith watch` decides, without a watch process: hot-reload plans, the reachability and epochs behind them, the hot channel,
 // which changed paths count and when a restart is due.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempDisposableSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempDisposableSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { isIgnoredWatchPath, isMissingCandidateChange, isRelevantDependencyChange, isRelevantWatchChange, sourceDirsOf, watchedDirsOf } from '../src/driver/cli.ts';
 import { devEmitContext, emitDevUnits } from '../src/driver/pipeline.ts';
@@ -150,11 +150,12 @@ test('a directory on the way to a source reports its replacement, and only the p
 
 /** What the Node host's watcher delivers for `dirs`, as paths below `root`; `until` waits for one of them. */
 function watched(t, root, dirs) {
+  const real = realpathSync(root);
   const changes = createNodeCliHost().watchSupport.changes(dirs.map(dir => join(root, dir)));
   t.after(() => changes.close());
   const seen = [];
   let polls = 0, delivered = 0;
-  void (async () => { for await (const c of changes) { delivered++; seen.push(`${c.kind} ${c.path.slice(root.length + 1)}`); } })();
+  void (async () => { for await (const c of changes) { delivered++; seen.push(`${c.kind} ${relative(real, c.path)}`); } })();
   return { changes, seen, until: async text => {
     // The count of polls tells a change that got lost from a process that hardly ran
     await waitForMatch(() => { polls++; return `${seen.join('\n')}\n(${delivered} changes, ${polls} polls)\n`; }, new RegExp(`^${text}$`, 'm'));
