@@ -55,3 +55,9 @@ export async function stopGroup(child, { signal = 'SIGTERM', graceMs = STOP_GRAC
   await closedWithin(child, graceMs);
   throw new Error(`process group ${pgid} ${closed ? 'closed but kept members' : "never closed"} ${graceMs} ms after ${signal}:\n${left.join('\n')}`);
 }
+
+/**
+ * `await using _ = stopping(child)` stops the group where the block ends. In a `finally` an error of stopping takes the place of the one
+ * that ended the block, and the report then says nothing of what went wrong first; this way it has both.
+ */
+export const stopping = child => ({ [Symbol.asyncDispose]: () => stopGroup(child) });

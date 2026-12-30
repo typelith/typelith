@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline';
 import { nativeLith } from '../../../tools/lib/native-lith.mjs';
-import { stopGroup } from './support/process-group.mjs';
+import { stopping } from './support/process-group.mjs';
 
 test('200-function watch latency and structural restarts', { timeout: 115000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'lith-watch-accept-'));
@@ -54,6 +54,7 @@ if (${calls} < 0) console.log(0);
     return `${line.value}\n`;
   };
   try {
+    await using _watch = stopping(child);
     await read(0);
     const deadline = performance.now() + 15000;
     while (!errors.includes('[hot-ready]') && performance.now() < deadline) await new Promise((r) => setTimeout(r, 5));
@@ -98,11 +99,10 @@ if (${calls} < 0) console.log(0);
 
     const coldParity = async (expected) => {
       const cold = spawn(nativeLith(), ['run', src, '--jobs', '4', '--cache-dir', cache], { env, stdio: ['ignore', 'ignore', 'pipe'], detached: true });
-      try {
+      {
+        await using _watch = stopping(cold);
         const report = await reports(cold.stderr).next();
         assert.deepEqual(Buffer.from(`${report.value}\n`), Buffer.from(expected));
-      } finally {
-        await stopGroup(cold);
       }
     };
     await coldParity(last);
@@ -155,9 +155,7 @@ if (${calls} < 0) console.log(0);
     assert.match(errors.slice(incompatible), /\[hot-restart\] class 'Counter'/);
     await read(23);
   } finally {
-    await stopGroup(child).finally(() => {
-      rmSync(dir, { recursive: true, force: true });
-      rmSync(cache, { recursive: true, force: true });
-    });
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(cache, { recursive: true, force: true });
   }
 });

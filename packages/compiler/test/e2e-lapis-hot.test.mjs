@@ -7,26 +7,12 @@ import { before, test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { nativeLith } from '../../../tools/lib/native-lith.mjs';
-import { buildProgram } from './support/build-program.mjs';
-import { stopGroup } from './support/process-group.mjs';
+import { buildFirstLapis } from './support/first-lapis.mjs';
+import { stopping } from './support/process-group.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
-// The first Lapis program of an empty cache takes minutes of its own: the macro program, std and Lapis. It is built here, under
-// the limit of a build, so that the waits of the tests are for the watch and its edits.
-before(() => {
-  const dir = mkdtempSync(join(root, 'tests/lapis-probe/hot-first-'));
-  try {
-    writeFileSync(join(dir, 'package.json'), JSON.stringify({
-      name: 'hot-first', type: 'module', dependencies: { "@lapisui/core": 'file:../../../packages/lapis' },
-      lith: { macros: { '@lapisui/compiler': {} } },
-    }));
-    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({ extends: '../tsconfig.trace.json', files: ['main.tsx'], include: [] }));
-    writeFileSync(join(dir, 'main.tsx'), 'import { View } from "@lapisui/core";\nimport { renderNativeTest } from "@lapisui/core/native-test";\n' +
-      'renderNativeTest(() => <View class="p-2"/>, {width: 120, height: 120}).frame();\n');
-    buildProgram(['--project', join(dir, 'tsconfig.json'), '--jobs', '4', '--no-line-tables', '-o', join(dir, 'app')], { cwd: root });
-  } finally { rmSync(dir, { recursive: true, force: true }); }
-});
+before(buildFirstLapis);
 
 
 test('watch remounts a component with its local signal after each applied edit', async () => {
@@ -58,7 +44,6 @@ const app = renderNativeTest(() => <Counter/>, {width: 120, height: 120});
 app.frame();
 setInterval(() => app.frame(), 50);
 `;
-  let child;
   try {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({
       name: 'hot-counter', type: 'module', dependencies: { "@lapisui/core": 'file:../../../packages/lapis' },
@@ -69,10 +54,11 @@ setInterval(() => app.frame(), 50);
     writeFileSync(file, source);
     // Before the watch starts: files written while it runs may arrive as two changes, and each change is a revision.
     writeFileSync(join(dir, 'bad.ts'), 'throw new Error("abort tables"); export function bad() { return 1; }');
-    child = spawn(nativeLith(), ['watch', '--run',
+    const child = spawn(nativeLith(), ['watch', '--run',
       '--project', project, '--jobs', '4', '--no-line-tables'],
     { cwd: root, env: { ...process.env, LITH_UI_WINDOW: '0', LITH_UI_RENDERER: 'reference' },
       detached: true, stdio: ['ignore', 'inherit', 'pipe'] });
+    await using _watch = stopping(child);
     const lines = [], renders = [], revisions = [], layouts = [], tables = [];
     createInterface({ input: child.stderr }).on('line', line => {
       lines.push(line);
@@ -113,14 +99,12 @@ setInterval(() => app.frame(), 50);
     assert.equal(tables[0][0], tables[2][0]);
     assert.deepEqual(layouts, ['ab', 'ab', 'ab']);
   } finally {
-    if (child) await stopGroup(child);
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
 test('a theme edit restarts the program with its reason and changes the layout', async () => {
   const dir = mkdtempSync(join(root, 'tests/lapis-probe/hot-theme-'));
-  let child;
   try {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({
       name: 'hot-theme', type: 'module', dependencies: { "@lapisui/core": 'file:../../../packages/lapis' },
@@ -146,10 +130,11 @@ setInterval(() => {
   if (width !== last) { last = width; console.error("[width] " + width); }
 }, 20);
 `);
-    child = spawn(nativeLith(), ['watch', '--run',
+    const child = spawn(nativeLith(), ['watch', '--run',
       '--project', project, '--jobs', '4', '--no-line-tables'],
     { cwd: root, env: { ...process.env, LITH_UI_RENDERER: 'reference' },
       detached: true, stdio: ['ignore', 'inherit', 'pipe'] });
+    await using _watch = stopping(child);
     let log = '';
     child.stderr.on('data', chunk => { log += chunk; });
     const until = async pattern => {
@@ -165,7 +150,6 @@ setInterval(() => {
     await until(/\[width\] 200\n/);
     assert.match(log, /\[hot-restart\] module .* initialization changed/);
   } finally {
-    if (child) await stopGroup(child);
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -207,7 +191,6 @@ setInterval(() => {
   console.error("[view] " + JSON.stringify([proc.pid, version, list!.scrollTop, field!.value, activeElement() === nativeNode(field!)]));
 }, 50);
 `;
-  let child;
   try {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({
       name: 'hot-view', type: 'module', dependencies: { "@lapisui/core": 'file:../../../packages/lapis' },
@@ -216,10 +199,11 @@ setInterval(() => {
     const project = join(dir, 'tsconfig.json');
     writeFileSync(project, JSON.stringify({ extends: '../tsconfig.trace.json', files: ['main.tsx'], include: [] }));
     writeFileSync(file, source('first', ''));
-    child = spawn(nativeLith(), ['watch', '--run',
+    const child = spawn(nativeLith(), ['watch', '--run',
       '--project', project, '--jobs', '4', '--no-line-tables'],
     { cwd: root, env: { ...process.env, LITH_UI_WINDOW: '0', LITH_UI_RENDERER: 'reference' },
       detached: true, stdio: ['ignore', 'inherit', 'pipe'] });
+    await using _watch = stopping(child);
     const lines = [], views = [];
     createInterface({ input: child.stderr }).on('line', line => {
       if (line.startsWith('[view] ')) views.push(JSON.parse(line.slice(7)));
@@ -242,7 +226,6 @@ setInterval(() => {
     assert.deepEqual(last('second'), [pid, 'second', 40, 'batch 46', true]);
     assert.ok(!lines.some(line => line.includes('[hot-restart]')), lines.join('\n'));
   } finally {
-    if (child) await stopGroup(child);
     rmSync(dir, { recursive: true, force: true });
   }
 });

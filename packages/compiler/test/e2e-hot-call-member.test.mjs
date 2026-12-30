@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { nativeLith } from '../../../tools/lib/native-lith.mjs';
-import { stopGroup } from './support/process-group.mjs';
+import { stopping } from './support/process-group.mjs';
 
 // A union of class receivers makes `r.run()` a selector call (an interface member, an optional member or a getter reads the
 // property and calls the closure instead). v1 never calls `.run`, so the patch's `run` selector is fresh and its stub
@@ -61,14 +61,13 @@ test('A01 hot member call on a missing or non-function property throws TypeError
     let stderr = '';
     child.stderr.on('data', b => { stderr += b; });
     child.stdout.on('data', b => { stderr += b; });
-    try {
+    {
+      await using _watch = stopping(child);
       await waitFor(() => stderr, /probe=v1/, child);
       await waitFor(() => stderr, /\[hot-ready\]/, child);
       writeFileSync(main, PRELUDE + CALL + LOOP);
       await waitFor(() => stderr, new RegExp(`probe=${expected.replaceAll('|', '\\|')}`), child);
       assert.doesNotMatch(stderr, /\[hot-(restart|rollback)\]/, 'the edit must apply as a hot patch');
-    } finally {
-      await stopGroup(child);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
