@@ -185,7 +185,8 @@ impl<'a> Tables<'a> {
     }
 
     fn of_sections(sections: &dwarf::Sections, elf: Option<elf::Elf<'a>>, compressed: bool, slide: u64) -> Option<Self> {
-        let lines = dwarf::parse_lines(sections);
+        // No section is no table: the executable of a macOS program has none, and then its dSYM is read.
+        let lines = if sections.line.is_empty() { None } else { dwarf::parse_lines(sections) };
         if lines.is_none() && !compressed {
             return None;
         }
