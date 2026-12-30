@@ -54,7 +54,8 @@ execFileSync("tar", ["-xJf", "-", "--no-same-owner", "-C", temp.path], { input: 
 
 // configure records its arguments in the library. Give even a Nix toolchain local, reproducible names.
 symlinkSync(resolve(clang), join(cwd, "clang"));
-const local = cflags.map(flag => {
+// The prefix maps of cflags name no file of their own, and hide what the local names already do.
+const local = cflags.filter(flag => !flag.startsWith("-ffile-prefix-map=")).map(flag => {
   if (flag.startsWith("--target=")) return flag;
   const at = flag.indexOf("="), name = flag.slice(0, at).replace(/^-+/, "");
   symlinkSync(flag.slice(at + 1), join(cwd, name));
