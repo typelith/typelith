@@ -21,7 +21,7 @@ import { ensureArchives } from "./build/archive-check.mjs";
 import { outputsBuilt } from "./build/package-outputs.mjs";
 import { prepareChecker } from "./build/checker-archive.mjs";
 import { archiveSources, CHECKER_CRATE, shardsProblem } from "./build/liblith-cas.mjs";
-import { parseShard, shardOf, timeWeights } from "./gates/shard.mjs";
+import { parseShard, shardGroups, timeWeights } from "./gates/shard.mjs";
 import { SUITES, suiteById, table } from "./gates/catalogue.mjs";
 import { execFile, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
@@ -500,7 +500,7 @@ function nodeTests({ workers }) {
   let watch = filterNodeFiles(plan["node-watch"]), alone = filterNodeFiles(plan["node-serial"]);
   if (shard) {
     const times = JSON.parse(readFileSync(join(root, "tools/gates/test-times.json"), "utf8"));
-    const mine = new Set(shardOf([...rest, ...watch, ...alone], timeWeights(times), shard));
+    const mine = new Set(shardGroups([{ files: rest }, { files: watch }, { files: alone, alone: true }], timeWeights(times), shard));
     [rest, watch, alone] = [rest, watch, alone].map(group => group.filter(file => mine.has(file)));
   }
   const files = [...rest, ...watch, ...alone];
