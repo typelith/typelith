@@ -3,18 +3,19 @@
 // daemon and the no-backup files). Ground truth: the platform's own file system (`run-as` on the debuggable dev build: the item files are
 // under noBackupFilesDir, hold no plaintext, and a byte appended behind the app's back is CORRUPT), the AndroidKeyStore (the program asks
 // KeyStore.containsAlias; deleting the entry makes the item KEY_INVALIDATED), and process death (a second process decrypts the first's items).
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PlatformError } from "@lapisui/capability-types";
 import { aad, accountFile, checkSize, codeOfJava, java, keyAlias, open, seal, serviceDir, serviceOf, unlockedOnly } from "../src/host/android-map.ts";
-import { adb, afterPrefix, buildApk, ensureEmulatorFingerprint, findUiCenter, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
+import { adb, afterPrefix, buildApk, clearPin, ensureEmulatorFingerprint, findUiCenter, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2ekeychain";
 const skip = skipReason();
+after(() => { if (!skip) clearPin(); });
 registerDriftTest(test, assert, PKG);
 registerDriftTest(test, assert, PKG, { script: "bindgen/android/gen-biometric.sh", stem: "android-biometric" });
 registerDriftTest(test, assert, PKG, { script: "bindgen/android/gen-signing.sh", stem: "android-signing" });

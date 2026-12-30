@@ -1,14 +1,13 @@
 // `authenticationRequired` on a locked Android device: the test sets a PIN, presses the buttons on the lock screen and enters the PIN or gives up.
-// A PIN that the emulator already has (1234) is taken off for the first part and set again; fingerprints go with it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { adb, apiLevel, appPid, buildApk, findUiCenter, installAndStart, launch, logLines, shell, skipReason, stopApp, until, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
+import { adb, apiLevel, appPid, buildApk, clearPin, findUiCenter, installAndStart, launch, logLines, PIN, shell, skipReason, stopApp, until, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 import { findInNotice, screenshot, tap } from "./android-ui.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const APP = "dev.typelith.e2elock", PIN = "1234"; // the PIN of ensureEmulatorFingerprint
+const APP = "dev.typelith.e2elock";
 const SHOWN = ["lock_screen_show_notifications", "lock_screen_allow_private_notifications"];
 
 const locked = () => shell("dumpsys", "trust").includes("deviceLocked=1") || undefined;
@@ -39,10 +38,8 @@ function press(title, button) {
 test("a button that requires authentication answers only after the unlock", { skip: skipReason() || (apiLevel < 31 ? "NOT RUN: emulator below API 31" : false) }, async () => {
   const built = await buildApk({ pkgDir: PKG, mainTs: join(PKG, "test/android/lock-main.ts"), appId: APP, name: "E2ELock", mode: "release" });
   const before = SHOWN.map(key => shell("settings", "get", "secure", key).trim());
-  const hadPin = /CredentialType: PIN/.test(shell("dumpsys", "lock_settings"));
   let noLockScreen = "false";
   try {
-    if (hadPin) assert.match(shell("locksettings", "clear", "--old", PIN), /cleared/);
     noLockScreen = shell("locksettings", "get-disabled").trim();
     shell("locksettings", "set-disabled", "false"); // swipe to open
     for (const key of SHOWN) shell("settings", "put", "secure", key, "1");
@@ -111,9 +108,8 @@ test("a button that requires authentication answers only after the unlock", { sk
     assert.equal(waitLog(ls => ls.find(l => l.startsWith("interaction ")), "the kept press"), "interaction shown allow");
   } finally {
     stopApp(APP);
-    shell("locksettings", "clear", "--old", PIN);
+    clearPin();
     shell("locksettings", "set-disabled", noLockScreen);
-    if (hadPin) shell("locksettings", "set-pin", PIN);
     SHOWN.forEach((key, i) => { if (before[i] === "null") shell("settings", "delete", "secure", key); else shell("settings", "put", "secure", key, before[i]); });
     shell("input", "keyevent", "KEYCODE_WAKEUP");
     shell("wm", "dismiss-keyguard");
