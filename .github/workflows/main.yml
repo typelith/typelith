@@ -138,10 +138,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: Fetch the toolchain that serves this commit
+      - uses: ./.github/actions/llvm
+      # The packages are built with declarations that come from the runtime of this checkout
+      - name: Take the runtime of the toolchain that serves this commit
         run: |
           node tools/ci/toolchain.mjs fetch "$FITS" "$HOME/toolchain"
-          echo "LITH_BOOTSTRAP=$HOME/toolchain" >> "$GITHUB_ENV"
+          node tools/lith-native.mjs prefix
+          node tools/ci/toolchain.mjs adopt "$HOME/toolchain" runtime
       - run: node tools/build/package-outputs.mjs
       - id: pack
         run: node tools/ci/npm-publish.mjs prepare "$RUNNER_TEMP/npm" "$VERSION" "$FITS"
