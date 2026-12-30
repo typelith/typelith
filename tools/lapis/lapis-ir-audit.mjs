@@ -57,6 +57,7 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { METRICS, RT, addInto, callsTo, defKey, functionMetrics, parseUnit, resolveProgram, splitModuleKey, zeroMetrics } from "./ir-audit-parse.mjs";
 import { nativeLith } from "../lib/native-lith.mjs";
+import { end } from "../lib/end.mjs";
 
 const LITH = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const MARKER = ".lapis-ir-audit";
@@ -338,7 +339,7 @@ async function main() {
   const bad = report.targets.filter(r => r.status === "FAIL" || r.status === "REGRESSED");
   const open = report.targets.filter(r => r.status !== "MET" && !bad.includes(r));
   console.log(`\n${report.targets.length - bad.length - open.length} MET, ${open.length} PENDING/NOT-AVAILABLE/NOT-MEASURABLE (not passed), ${bad.length} FAIL/REGRESSED`);
-  if (o.check && bad.length > 0) process.exit(1);
+  if (o.check && bad.length > 0) await end(1);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

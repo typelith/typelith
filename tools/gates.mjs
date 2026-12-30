@@ -17,6 +17,7 @@ import { changedFiles } from "./gates/change.mjs";
 import { childCpuSeconds, formatCost } from "./gates/cost.mjs";
 import { REPO_ROOT as root, select } from "./gates/scope.mjs";
 import { parseShard } from "./gates/shard.mjs";
+import { end } from "./lib/end.mjs";
 import { capacity } from "./lib/joblock.mjs";
 
 function parseOptions(argv) {
@@ -52,11 +53,9 @@ function parseOptions(argv) {
 const options = parseOptions(process.argv.slice(2));
 if (typeof options === "string") {
   console.error(`gates: ${options}\n${readFileSync(import.meta.filename, "utf8").split("\n").slice(3, 11).map(line => line.slice(3)).join("\n")}`);
-  process.exit(2);
+  await end(2);
 }
 const { tier, changed: changedBase, step, shard, explain, json } = options;
-/** A pipe may still have output queued behind Node: it is written before the process ends. */
-const end = async code => { await new Promise(done => process.stdout.write("", done)); process.exit(code); };
 if (options.list) {
   console.log(table());
   await end(0);
@@ -78,7 +77,7 @@ if (changedBase) {
     console.log(`--changed ${changedBase}: ${files.length} files since ${mergeBase.slice(0, 12)}${selection.all ? `; everything runs: ${selection.all}` : ""}`);
   } catch (error) {
     console.error(`gates --changed: cannot find what is changed: ${error.message}`);
-    process.exit(2);
+    await end(2);
   }
 }
 
@@ -90,7 +89,7 @@ const filesOf = suite => (plan[suite.id] ?? []).filter(file => named ? named.has
 let named;
 try { named = options.files && (await tests()).selectedTests(root, options.files, plan); } catch (error) {
   console.error(`gates --files: ${error.message}`);
-  process.exit(2);
+  await end(2);
 }
 const platform = `${{ darwin: "macos", win32: "windows" }[process.platform] ?? process.platform}-${process.arch}`;
 
@@ -130,7 +129,8 @@ async function start(suite, lease) {
   // one that asks for its cores itself does so once it knows that it can run, and builds what it needs after that
   const failed = suite.lease === "own" ? undefined : atWidth(budget, () => prepare(suite));
   if (failed) return failed;
-  const context = { suite, tier, threads, workers, changedBase, crates: selection && !selection.all ? selection.crates : undefined };
+  const { crates, packages } = selection && !selection.all ? selection : {};
+  const context = { suite, tier, threads, workers, changedBase, crates, packages };
   if (suite.body) {
     const body = (await import(join(root, suite.body))).suites[suite.id];
     if (!body) throw Error(`${suite.body} has no ${suite.id}`);
@@ -187,4 +187,4 @@ for (const r of results) {
 }
 if (!results.length) console.log("NOT RUN: nothing was chosen");
 const failures = results.filter(r => !r.ok);
-process.exit(failures.length ? failures.every(r => r.notRun) ? 2 : 1 : results.length ? 0 : 2);
+await end(failures.length ? failures.every(r => r.notRun) ? 2 : 1 : results.length ? 0 : 2);

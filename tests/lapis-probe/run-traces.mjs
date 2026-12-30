@@ -38,6 +38,7 @@ import { lapisArchive } from "./archive.mjs";
 import { nativeLith } from "../../tools/lib/native-lith.mjs";
 import { discoverMacros } from "../../packages/compiler/src/driver/project/lith-config.ts";
 import { createReadonlyFs } from "../../packages/compiler/src/driver/project/readonly-fs.ts";
+import { end } from "../../tools/lib/end.mjs";
 
 const PROBE_DIR = dirname(fileURLToPath(import.meta.url));
 const LITH_DIR = resolve(PROBE_DIR, "../..");
@@ -596,7 +597,7 @@ async function main() {
     );
   }
 
-  process.exit(failed === 0 ? 0 : 1);
+  await end(failed === 0 ? 0 : 1);
 }
 
 await main();

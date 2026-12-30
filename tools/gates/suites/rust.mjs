@@ -5,10 +5,9 @@ import { CHECKER_CRATE } from "../../build/liblith-cas.mjs";
 import { root, run } from "./shared.mjs";
 
 export const suites = {
-  "rust/clippy": ({ crates }) => {
+  "rust/clippy": ({ packages }) => {
     prepareChecker(root);
-    const which = crates ? [...crates].sort().flatMap(crate => ["-p", crate]) : ["--workspace"];
-    const own = crates?.size === 0 ? { ok: true } : run("cargo", ["clippy", ...which, "--all-targets", "--locked"]);
+    const own = packages?.length === 0 ? { ok: true } : run("cargo", ["clippy", ...packages?.flatMap(name => ["-p", name]) ?? ["--workspace"], "--all-targets", "--locked"]);
     return own.ok ? run("cargo", ["clippy", "--manifest-path", CHECKER_CRATE + "/Cargo.toml", "--all-targets", "--locked"]) : own;
   },
 };

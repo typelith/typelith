@@ -15,15 +15,19 @@ export function commands(job, tier, base) {
     args: ["tools/gates.mjs", "--tier", tier, ...base ? ["--changed", base] : [], "--step", id, ...shard ? ["--shard", shard] : []] }));
 }
 
-/** The exit code of `node ...args`, whose output is passed on, the lines about files also to `results`. */
-async function run(args, results) {
+/** Why `node ...args` failed, or undefined. Its output is passed on, the lines about suites and files also to `results`. */
+export async function run(args, results) {
   const child = spawn(process.execPath, args, { stdio: ["inherit", "pipe", "inherit"] });
   const closed = new Promise(done => child.on("close", done));
+  let said = false;
   for await (const line of createInterface({ input: child.stdout })) {
     process.stdout.write(line + "\n");
+    said ||= line.startsWith("SUITE ");
     if (/^(RESULT|NOT-RUN|SUITE) /.test(line)) appendFileSync(results, line + "\n");
   }
-  return closed;
+  const code = await closed;
+  // without the line nobody can tell what the suite did, whatever the exit code says
+  return code !== 0 ? `exit code ${code}` : said ? undefined : "it ended without its SUITE line";
 }
 
 if (import.meta.main) {
@@ -31,7 +35,9 @@ if (import.meta.main) {
   if (!tier || !results || !process.env.JOB) throw Error("usage: JOB=<job of the plan> node tools/ci/suites.mjs <tier> <results file>");
   writeFileSync(results, "");
   for (const { id, args } of commands(JSON.parse(process.env.JOB), tier, process.env.BASE)) {
-    if (await run(args, results) === 0) continue;
+    const why = await run(args, results);
+    if (!why) continue;
+    console.log(`RED ${id}: ${why}`);
     appendFileSync(results, `RED ${id}\n`);
     process.exitCode = 1;
   }

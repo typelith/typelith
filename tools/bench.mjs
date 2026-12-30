@@ -32,6 +32,7 @@ import { exec } from "./lib/exec.mjs";
 import { median, summarizeStats } from "./lib/stats.mjs";
 import { watchFixtureSource, WATCH_FUNCTION_COUNT } from "./lib/watch.mjs";
 import { shards } from "./gates/suites/archives.mjs";
+import { end } from "./lib/end.mjs";
 import { loadRatchetBaseline, parseInstructions, ratchetResult, tightenRatchet } from "./lib/ratchet.mjs";
 
 export { summarizeStats, watchFixtureSource, WATCH_FUNCTION_COUNT, loadRatchetBaseline, ratchetResult, tightenRatchet };
@@ -90,7 +91,7 @@ if (!ratchet && modes.some((m) => m !== "node")) {
 }
 if (!ratchet) jobs = admit({ workers: jobs, quiet: true }).workers;
 
-if (ratchet) process.exit(await runRatchet());
+if (ratchet) await end(await runRatchet());
 
 // programs: name → source file (awfy bench sources are written into <out>/src)
 const srcDir = join(outDir, "src");
@@ -205,7 +206,7 @@ if (modes.includes("node") && ratioModes.length > 0) {
 console.log(lines.join("\n"));
 writeFileSync(join(outDir, "summary.md"), lines.join("\n") + "\n");
 if (jsonOut !== undefined) writeFileSync(resolve(jsonOut), JSON.stringify({ runs, scale, pin, releaseArgs, results }, null, 1));
-process.exit(bad ? 1 : 0);
+await end(bad ? 1 : 0);
 
 // Only hardware retired user instructions are comparable to the PMU baseline.
 async function runRatchet() {

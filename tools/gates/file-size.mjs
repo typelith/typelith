@@ -44,5 +44,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const problems = check();
   for (const p of problems) console.error(p);
   console.log(problems.length === 0 ? `PASS  no file over ${LIMIT} lines` : `FAIL  ${problems.length} problems`);
-  process.exit(problems.length === 0 ? 0 : 1);
+  process.exitCode = problems.length === 0 ? 0 : 1;
 }
