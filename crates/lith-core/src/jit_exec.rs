@@ -993,6 +993,17 @@ mod tests {
             lith_abi::HotSegment { address: ro_addr, size: page, protection: 1, content: &ro_bytes },
             lith_abi::HotSegment { address: eh_addr, size: 8, protection: lith_abi::SEG_EH_FRAME, content: &[] },
         ], code_addr).is_err(), "truncated SEG_EH_FRAME record must be rejected");
+        // The debug sections of an object come whole, in order, inside a data segment.
+        for (sections, address) in [(6, ro_addr), (7, code_addr)] {
+            let mut segments = vec![
+                lith_abi::HotSegment { address: code_addr, size: page, protection: 5, content: CODE },
+                lith_abi::HotSegment { address: ro_addr, size: page, protection: 1, content: &ro_bytes },
+            ];
+            segments.extend((0..sections).map(|i| lith_abi::HotSegment {
+                address, size: 4, protection: lith_abi::SEG_DWARF + i, content: &[],
+            }));
+            assert!(arena.commit(segments, code_addr).is_err(), "{sections} debug sections at {address:#x}");
+        }
         assert_eq!(arena.remaining(), 4 * page);
 
         // SAFETY: both calls finish before the evaluation arena is dropped.
