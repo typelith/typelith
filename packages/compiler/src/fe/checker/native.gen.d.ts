@@ -25,6 +25,7 @@ declare module "lith:native:checker" {
   export function blockOf(n: number): number;
   export function body(n: number): number;
   export function booleanType(x: number): number;
+  export function callbackParameter(x: number, s: number, argument: number, j: number): number;
   export function caseBlock(n: number): number;
   export function catchClause(n: number): number;
   export function children(x: number, n: number): number;
@@ -99,7 +100,7 @@ declare module "lith:native:checker" {
   export function indexValueType(i: number): number;
   export function inheritedTypes(x: number, t: number): number;
   export function initializer(n: number): number;
-  export function instantiation(x: number, call: number): number;
+  export function instantiation(x: number, call: number, signature: number): number;
   export function isArrayType(x: number, t: number): number;
   export function isAssignable(x: number, source: number, target: number): number;
   export function isAssignmentTarget(n: number): number;
@@ -279,6 +280,8 @@ declare module "lith:native:checker" {
   export function variances(x: number, declared: number): number;
   export function whenFalse(n: number): number;
   export function whenTrue(n: number): number;
+  export function widenedCall(x: number, call: number, on: number): number;
+  export function widenedReturnType(x: number, s: number, more: number): number;
   export function withUndefined(x: number, t: number): number;
   export function writtenReturnType(x: number, s: number): number;
 }

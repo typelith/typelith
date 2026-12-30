@@ -172,6 +172,8 @@
 #[lith::export] #[lith::fast] pub fn export_symbol(x: f64, s: u32) -> u32 { let c = cx(x); let s: P<Symbol> = p(s); c.get_export_symbol_of_symbol(s).word() }
 #[lith::export] #[lith::fast] pub fn signature_of(x: f64, n: u32) -> u32 { let c = cx(x); let n: P<Node> = p(n); c.get_signature_from_declaration(n).word() }
 #[lith::export] #[lith::fast] pub fn written_return_type(x: f64, s: u32) -> u32 { let c = cx(x); let s: P<Signature> = p(s); c.lith_return_type_of_signature(s).word() }
+#[lith::export] #[lith::fast] pub fn widened_return_type(x: f64, s: u32, more: u32) -> u32 { let c = cx(x); let s: P<Signature> = p(s); let more: P<Type> = p(more); c.lith_widened_return_type(s, more).word() }
+#[lith::export] #[lith::fast] pub fn callback_parameter(x: f64, s: u32, argument: u32, j: u32) -> u32 { let c = cx(x); let s: P<Signature> = p(s); let argument: P<Node> = p(argument); c.lith_callback_parameter(s, argument, j as usize).word() }
 #[lith::export] #[lith::fast] pub fn constraint_of(x: f64, t: u32) -> u32 { let c = cx(x); let t: P<Type> = p(t); c.get_constraint_of_type_parameter(t).word() }
 #[lith::export] #[lith::fast] pub fn default_of(x: f64, t: u32) -> u32 { let c = cx(x); let t: P<Type> = p(t); c.get_default_from_type_parameter(t).word() }
 #[lith::export] #[lith::fast] pub fn awaited_operand(x: f64, t: u32) -> u32 { let c = cx(x); let t: P<Type> = p(t); c.lith_awaited_operand(t).word() }

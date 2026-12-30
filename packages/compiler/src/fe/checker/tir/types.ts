@@ -15,8 +15,8 @@
 import {
   accessKey, accessObject, aliased, awaitedOperand, baseConstraint, constraintOf, declarations, declaredType, defaultOf, deferredOfThis, fileOf, hasRestParameter, hasSignatures, indexInfosOf, indexIsReadonly,
   indexKeyType, indexValueType, inheritedTypes, initializer, isArrayType, isDeclarationFile, isGenericMapped, isReadonlySymbol, isReadonlyTuple, isThisType, isTuple, hasModifier, kind, literalText, members, noInferOperand, nodeName,
-  objectFlags, ownerTypeParameters, parent, pos, propertiesOf, propertyOf, questionToken, reducedType, signatureDeclaration, signatureParameters, signatureTypeParameters, signaturesOf, symbolFlags, symbolName, symbolParent, text,
-  thisParameter, tupleElementCount, tupleElementFlags, tupleLabel, typeArgumentsOf, typeFlags, typeMembers, typeNode, typeOfSymbol, typeParameters, typeSymbol, typeTarget, typeText, valueDeclaration, writtenReturnType, type Node, type Sig,
+  objectFlags, ownerTypeParameters, parent, pos, propertiesOf, propertyOf, questionToken, reducedType, signatureDeclaration, signatureParameters, signatureTypeParameters, signaturesOf, symbolFlags, symbolName, symbolOfDeclaration, symbolParent, text,
+  thisParameter, tupleElementCount, tupleElementFlags, tupleLabel, typeArgumentsOf, typeFlags, typeMembers, typeNode, typeOfSymbol, typeParameters, typeSymbol, typeTarget, typeText, valueDeclaration, type Node, type Sig,
   type Sym, type Type,
 } from "../checker.gen.ts";
 import {
@@ -34,6 +34,7 @@ import { brandParts, brandPrimitive, primitiveAdmissions } from "../brand.ts";
 import { isStdInternalKey, memberText, refTarget, wholeEnums } from "../nodes.ts";
 import { RULES } from "../subset/rules.ts";
 import type { Names } from "./names.ts";
+import type { Stored } from "./stored.ts";
 import type { EnumMember, Member, Param, Signature, TupleElement, TypeParam } from "./type-words.ts";
 import { declarationSite, type Unit } from "./unit.ts";
 
@@ -74,12 +75,14 @@ const SCALAR_BRANDS: ReadonlyMap<string, number> = new Map<string, number>([["sc
 export class Types {
   private readonly u: Unit;
   private readonly names: Names;
+  private readonly stored: Stored;
   /** The members of an enum with its key */
   private readonly enums = new Map<Sym, { readonly def: string; readonly members: readonly EnumMember[] }>();
 
-  constructor(u: Unit, names: Names) {
+  constructor(u: Unit, names: Names, stored: Stored) {
     this.u = u;
     this.names = names;
+    this.stored = stored;
   }
 
   /** The entry of a type; a type outside the model is reported where the writer stands and written as `unknown`. */
@@ -419,12 +422,12 @@ export class Types {
     const receiver = selfType && !(typeFlags(selfType) & TF_Void) ? this.inside(selfType) : 0; // `this: void` is a plain function
     const all = signatureParameters(s), rest = hasRestParameter(s);
     const params = all.map((p, i): Param => {
-      const t = typeOfSymbol(c, p), d = valueDeclaration(p);
+      const d = valueDeclaration(p), of = this.stored.callbackParameter(p), t = of && symbolOfDeclaration(c, d) === p ? of : typeOfSymbol(c, p);
       const type = this.traced(() => this.inside(t), () => this.isBareAny(t) ? `parameter ${symbolName(p)} of ${this.signatureName(s)} is \`any\`` : "");
       return { name: symbolName(p), type, optional: d !== 0 && kind(d) === K_Parameter && (questionToken(d) !== 0 || initializer(d) !== 0), rest: rest && i === all.length - 1 };
     });
     if (result !== 0) return { typeParams, params, result, receiver };
-    const t = writtenReturnType(c, s);
+    const t = this.stored.resultOf(s);
     const written = this.traced(() => {
       const id = this.map(t);
       this.checkRank(t, id, !w.isFunc(id)); // a result may be a generic function value

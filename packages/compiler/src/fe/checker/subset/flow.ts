@@ -129,7 +129,7 @@ function classSink(s: Subset, e: Node): void {
 /** A type argument bounded by a class must be that class or a subclass, nominally. */
 function typeArgumentBounds(s: Subset, call: Node): void {
   const words: number[] = [];
-  for (let i = 0, n = q.instantiation(s.c, call); i < n; i++) words.push(q.outAt(s.c, i));
+  for (let i = 0, n = q.instantiation(s.c, call, resolvedSignature(s.c, call)); i < n; i++) words.push(q.outAt(s.c, i));
   const count = words[1]!;
   for (let i = 0; 2 + count + i < words.length; i++) {
     const bound = words[2 + count + i]! as Type, arg = words[2 + i]! as Type;

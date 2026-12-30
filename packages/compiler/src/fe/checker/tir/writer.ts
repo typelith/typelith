@@ -2,7 +2,7 @@
 // types that a node is written with instead of the checker's.
 import * as q from "lith:native:checker";
 import {
-  body, declarations, declaredType, exportSymbol, expression, hasModifier, initializer, isDeclarationFile, isUnassignedLet, kind, nodeFlags, nodeName, parent, pos, propertiesOf, resolvedSignature, signatureDeclaration,
+  body, declarations, declaredType, exportSymbol, expression, hasModifier, initializer, isDeclarationFile, isUnassignedLet, kind, nodeFlags, nodeName, parent, pos, propertiesOf, signatureDeclaration,
   signatureOf, signatureTarget, symbolAt, symbolFlags, symbolName, tag, text, typeArguments, typeAt, typeFlags, typeOfSymbol, typeText, valueDeclaration, declarationsOf, declarationList, type Node, type Sig, type Sym, type Type,
 } from "../checker.gen.ts";
 import {
@@ -73,8 +73,8 @@ export class Writer {
   constructor(u: Unit) {
     this.u = u;
     this.names = new Names(u);
-    this.types = new Types(u, this.names);
     this.stored = new Stored(u);
+    this.types = new Types(u, this.names, this.stored);
     this.receivers = new ThisAnalysis(u.c);
   }
 
@@ -163,8 +163,8 @@ export class Writer {
 
   /** The type arguments of a call: written ones keep their place for diagnostics, only inferred ones of an ambient callee may be left out. */
   typeArguments(call: Node): number[] {
-    const c = this.u.c, written = typeArguments(call), signature = resolvedSignature(c, call);
-    q.instantiation(c, call);
+    const c = this.u.c, written = typeArguments(call), signature = this.stored.callOf(call);
+    q.instantiation(c, call, signature);
     if (q.outAt(c, 0) !== 0) this.u.unsupported(call, "a generic call whose type arguments cannot be inferred (write them out)");
     const args = Array.from({ length: q.outAt(c, 1) }, (_, i) => q.outAt(c, i + 2) as Type), out: number[] = [];
     for (const [i, t] of args.entries()) {

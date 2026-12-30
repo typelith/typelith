@@ -117,6 +117,8 @@
 {"name":"own/library-object-members","src":"a22634ecf36459ef","exit":0}
 {"name":"own/library-value-identity","src":"366ee2cb7a1b4144","exit":0}
 {"name":"own/literal-of-stale-read","src":"0f21a2d9168eb215","exit":0}
+{"name":"own/literal-through-result","src":"ecacc31d89abf932","exit":0}
+{"name":"own/literal-through-result-more","src":"e504a2388048e543","exit":0}
 {"name":"own/local-class-outer-type-parameter","src":"d225bb9ec833e654","exit":0}
 {"name":"own/map-subclass","src":"e03776d87570b5de","exit":0}
 {"name":"own/bigint-basic","src":"2e151f193843a702","exit":0}

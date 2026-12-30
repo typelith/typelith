@@ -430,11 +430,11 @@ pub fn source_slice(file: u32, from: u32, to: u32) -> String {
 /// The type arguments of a call and the constraints they have to satisfy: [incomplete, count, arguments…, bounds…].
 #[lith::export]
 #[lith::fast]
-pub fn instantiation(x: f64, call: u32) -> u32 {
+pub fn instantiation(x: f64, call: u32, signature: u32) -> u32 {
     let c = cx(x);
     let call: P<Node> = p(call);
     let explicit: Vec<P<Type>> = call.type_arguments().iter().map(|n| c.get_type_from_type_node_exported(*n)).collect();
-    let signature = c.get_resolved_signature_exported(call);
+    let signature: P<Signature> = p(signature);
     let r = c.lith_signature_type_arguments(Some(signature), &explicit);
     let list = &mut held(x).list;
     list.clear();
@@ -540,6 +540,13 @@ fn pushed_pairs(x: f64) -> Vec<(u32, P<Type>)> {
 pub fn literal_elements(x: f64, like: u32) -> u32 {
     let more: Vec<_> = pushed_pairs(x).into_iter().map(|(place, t)| (place as usize, t)).collect();
     h(cx(x).lith_literal_elements(p(like), &more))
+}
+/// The signature of a call that takes in what its arguments and the object `on` (0 for none) can hold; 0 when that adds nothing. Pushed for each argument, or value of a JSX attribute: its node and the type, that of its result for a function expression.
+#[lith::export]
+#[lith::fast]
+pub fn widened_call(x: f64, call: u32, on: u32) -> u32 {
+    let held: Vec<_> = pushed_pairs(x).into_iter().map(|(argument, t)| (p(argument), t)).collect();
+    cx(x).lith_widened_call(p(call), (on != 0).then(|| p(on)), &held).word()
 }
 /// The type of an object literal like `like` whose properties can have more types. Pushed for each: the property of `like`, 0 for a
 /// computed key, and the type.

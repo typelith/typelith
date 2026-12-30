@@ -7,20 +7,21 @@
 // every read of the variable out of date, and of whatever it is then assigned to.
 import * as q from "lith:native:checker";
 import {
-  argumentExpression, assignedType, awaitedType, baseOfLiteral, bindingKey, bindingRest, declarationsOf, elements, expression, fileOf, flowStorageType, forInitializer, initializer, isAssignable, isDeclarationFile, isTuple, kind, left, memberTypeOf,
-  nodeName, nonNullable, operator, placeType, prefixOperand, prefixOperator, properties, propertyOf, readSymbol, right, shorthandDefault, shorthandValue, symbolAt, symbolName, symbolOfDeclaration, text, typeAt, typeFlags, typeMembers, typeNode, typeOfSymbol, unionOf, valueDeclaration,
-  whenFalse, whenTrue, type Node, type Sym, type Type,
+  argumentExpression, argumentsOf, assignedType, callbackParameter, awaitedType, baseOfLiteral, bindingKey, bindingRest, body, declarations, declarationsOf, elements, expression, fileOf, flowStorageType, forInitializer, initializer, isAssignable, isDeclarationFile, isFunctionLike, isOptionalChain, isTuple, jsxAttributes, kind, left, memberTypeOf,
+  nodeName, nonNullable, operator, parameters, parent, placeType, prefixOperand, prefixOperator, properties, propertyOf, readSymbol, resolvedSignature, right, shorthandDefault, shorthandValue, signatureDeclaration, signatureTarget, signatureTypeParameters, symbolAt, symbolName, symbolOfDeclaration, text, typeArguments, typeAt, typeFlags, typeMembers, typeNode, typeOfSymbol, unionOf, valueDeclaration,
+  whenFalse, whenTrue, widenedReturnType, writtenReturnType, type Node, type Sig, type Sym, type Type,
 } from "../checker.gen.ts";
 import {
-  K_AmpersandAmpersandEqualsToken, K_AmpersandAmpersandToken, K_ArrayBindingPattern, K_ArrayLiteralExpression, K_AwaitExpression, K_BarBarEqualsToken, K_BarBarToken, K_BinaryExpression, K_BindingElement, K_CommaToken,
-  K_ConditionalExpression, K_ElementAccessExpression, K_EqualsToken, K_ExclamationToken, K_ForOfStatement, K_Identifier, K_NonNullExpression, K_NumericLiteral, K_ObjectBindingPattern, K_ObjectLiteralExpression, K_OmittedExpression,
-  K_Parameter, K_ParenthesizedExpression, K_PrefixUnaryExpression, K_PropertyAccessExpression, K_PropertyAssignment, K_QuestionQuestionEqualsToken, K_QuestionQuestionToken, K_SatisfiesExpression, K_ShorthandPropertyAssignment,
-  K_SpreadElement, K_StringLiteral, K_VariableDeclaration, K_VariableDeclarationList, TF_Any, TF_BigIntLiteral, TF_BooleanLike, TF_EnumLiteral, TF_Never, TF_Null, TF_NumberLiteral, TF_StringLiteral, TF_Undefined,
+  K_AmpersandAmpersandEqualsToken, K_AmpersandAmpersandToken, K_ArrayBindingPattern, K_ArrayLiteralExpression, K_ArrowFunction, K_AwaitExpression, K_BarBarEqualsToken, K_BarBarToken, K_BinaryExpression, K_BindingElement, K_Block, K_CallExpression, K_CommaToken,
+  K_ConditionalExpression, K_Constructor, K_ElementAccessExpression, K_EqualsToken, K_ExclamationToken, K_ForOfStatement, K_FunctionExpression, K_GetAccessor, K_Identifier, K_JsxAttribute, K_JsxExpression, K_JsxOpeningElement, K_JsxSelfClosingElement, K_NewExpression, K_NonNullExpression, K_NumericLiteral, K_ObjectBindingPattern, K_ObjectLiteralExpression, K_OmittedExpression,
+  K_Parameter, K_ParenthesizedExpression, K_PrefixUnaryExpression, K_PropertyAccessExpression, K_PropertyAssignment, K_QuestionQuestionEqualsToken, K_QuestionQuestionToken, K_ReturnStatement, K_SatisfiesExpression, K_SetAccessor, K_ShorthandPropertyAssignment,
+  K_SpreadElement, K_StringLiteral, K_TaggedTemplateExpression, K_VariableDeclaration, K_VariableDeclarationList, TF_Any, TF_BigIntLiteral, TF_BooleanLike, TF_EnumLiteral, TF_Never, TF_Null, TF_NumberLiteral, TF_StringLiteral, TF_Undefined,
 } from "../flags.gen.ts";
-import { type Tree, unionMembers, wholeEnums } from "../nodes.ts";
+import { isClassLike, skipParens, someNode, type Tree, unionMembers, wholeEnums } from "../nodes.ts";
 import type { Unit } from "./unit.ts";
 
 const NONE = 0 as Type;
+const isFunctionValue = (n: Node): boolean => kind(n) === K_ArrowFunction || kind(n) === K_FunctionExpression;
 const isAny = (t: Type): boolean => (typeFlags(t) & TF_Any) !== 0;
 const isNullish = (t: Type): boolean => (typeFlags(t) & (TF_Null | TF_Undefined)) !== 0;
 
@@ -43,6 +44,11 @@ export const isAllUnits = (t: Type): boolean => {
 /** The property that a name in a pattern or a literal stands for; "" for a computed one */
 const keyText = (name: Node): string => kind(name) === K_Identifier || kind(name) === K_StringLiteral || kind(name) === K_NumericLiteral ? text(name) : "";
 
+/** The expressions that the attributes of a JSX element have as their values */
+const attributeValues = (n: Node): Node[] => properties(jsxAttributes(n)).flatMap((a) => {
+  const value = kind(a) === K_JsxAttribute ? initializer(a) : 0 as Node;
+  return value && kind(value) === K_JsxExpression && expression(value) ? [expression(value)] : [];
+});
 /** The value of `n` is an array or object literal, or can be one. */
 export function holdsLiteral(n: Node): boolean {
   switch (kind(n)) {
@@ -73,6 +79,8 @@ export class Stored {
   private readonly u: Unit;
   private readonly types = new Map<Node, Type>();
   private readonly places = new Map<Node, boolean>();
+  private readonly results = new Map<Node, Type>();
+  private readonly calls = new Map<Node, Sig>();
   private readonly held = new Map<Sym, Held>();
   private readonly files = new Set<Node>();
   private readonly writes: Write[] = [];
@@ -109,7 +117,8 @@ export class Stored {
     if (!flow || isAny(flow)) return flow;
     switch (kind(n)) {
       case K_PropertyAccessExpression: case K_ElementAccessExpression: {
-        const own = this.variable(readSymbol(c, n)).type || placeType(c, n) || flow, object = expression(n), key = this.saysMore(object) ? accessedKey(n) : "";
+        const place = this.variable(readSymbol(c, n)).type || placeType(c, n) || flow;
+        const own = kind(n) === K_PropertyAccessExpression ? this.accessor(symbolAt(c, nodeName(n)), place) : place, object = expression(n), key = this.saysMore(object) ? accessedKey(n) : "";
         const more = key === "" ? NONE : memberTypeOf(c, this.typeOf(object), key);
         return more && !isAny(more) ? unionOf(c, own, more) : own;
       }
@@ -117,6 +126,14 @@ export class Stored {
       case K_ArrayLiteralExpression: case K_ObjectLiteralExpression: return this.literal(n, flow);
       case K_ParenthesizedExpression: case K_SatisfiesExpression: return this.typeOf(expression(n)) && this.saysMore(expression(n)) ? this.typeOf(expression(n)) : flow;
       case K_NonNullExpression: return this.saysMore(expression(n)) ? nonNullable(c, this.typeOf(expression(n))) : flow;
+      case K_CallExpression: case K_NewExpression: case K_TaggedTemplateExpression: {
+        const s = this.callOf(n);
+        if (!s || s === resolvedSignature(c, n) && !this.returnsBeyond(signatureDeclaration(s))) return flow;
+        const t = this.resultOf(s);
+        if (t === flow || isAny(t) || isAssignable(c, t, flow)) return flow;
+        const missing = unionMembers(flow).filter(isNullish).reduce((all, m) => unionOf(c, all, m), t);
+        return isOptionalChain(n) ? missing : t;
+      }
       case K_AwaitExpression: return this.saysMore(expression(n)) ? awaitedType(c, this.typeOf(expression(n))) : flow;
       case K_PrefixUnaryExpression: return prefixOperator(n) === K_ExclamationToken && this.isThroughPlace(prefixOperand(n)) ? baseOfLiteral(c, flow) : flow;
       case K_ConditionalExpression: {
@@ -136,6 +153,104 @@ export class Stored {
       }
       default: return flow;
     }
+  }
+
+  // ---- calls
+
+  /**
+   * The signature of a call. Where an argument, or the object whose method is called, can hold more than its narrowed type says, the inferred
+   * type arguments take that in. The results of callbacks come second: the types of their parameters follow from the rest.
+   */
+  callOf(n: Node): Sig {
+    const known = this.calls.get(n);
+    if (known !== undefined) return known;
+    const { c } = this.u, resolved = resolvedSignature(c, n);
+    this.calls.set(n, resolved); // a call in its own argument
+    const isCall = kind(n) === K_CallExpression || kind(n) === K_NewExpression;
+    if (!resolved || !isCall && kind(n) !== K_JsxOpeningElement && kind(n) !== K_JsxSelfClosingElement) return resolved;
+    const target = signatureTarget(resolved);
+    if (!target) return resolved; // nothing was inferred for it
+    const args = isCall ? argumentsOf(n) : attributeValues(n), callee = isCall ? skipParens(expression(n)) : 0 as Node;
+    const on = callee && kind(callee) === K_PropertyAccessExpression && this.saysMore(expression(callee)) ? this.typeOf(expression(callee)) : NONE;
+    const beyond = (callbacks: boolean): Type[] => args.map((a) => {
+      const isCallback = isFunctionValue(skipParens(a));
+      return kind(a) === K_SpreadElement ? NONE : !isCallback ? this.heldBeyond(a) : callbacks ? this.returnsBeyond(skipParens(a)) : NONE;
+    });
+    const isGeneric = signatureTypeParameters(target).length > 0;
+    let held = isGeneric ? beyond(false) : [], s = resolved;
+    const settle = (): void => {
+      for (const [i, t] of held.entries()) if (t !== NONE) {
+        q.push(c, args[i]!);
+        q.push(c, t);
+      }
+      s = q.widenedCall(c, n, on) as Sig || resolved;
+      this.calls.set(n, s);
+    };
+    if (on || held.some((t) => t !== NONE)) settle();
+    if (isGeneric && args.some((a) => isFunctionValue(skipParens(a)))) {
+      held = beyond(true);
+      if (held.some((t) => t !== NONE)) settle();
+    }
+    this.calls.set(n, s); // meeting the writes of a file on the way forgets what was known
+    return s;
+  }
+  /** The type of a parameter without a written type, in a function that is the argument of a call which takes in more than the checker inferred; 0 elsewhere */
+  callbackParameter(sym: Sym): Type {
+    const d = valueDeclaration(sym), fn = d && kind(d) === K_Parameter ? parent(d) : 0 as Node;
+    if (!fn || !isFunctionValue(fn) || typeNode(d) || initializer(d)) return NONE;
+    let arg = fn;
+    while (kind(parent(arg)) === K_ParenthesizedExpression) arg = parent(arg);
+    let n = parent(arg);
+    if (kind(n) === K_JsxExpression && kind(parent(n)) === K_JsxAttribute) n = parent(parent(parent(n)));
+    else if (kind(n) !== K_CallExpression && kind(n) !== K_NewExpression || !argumentsOf(n).includes(arg)) return NONE;
+    const s = this.callOf(n);
+    if (s === resolvedSignature(this.u.c, n)) return NONE;
+    const t = callbackParameter(this.u.c, s, arg, parameters(fn).indexOf(d)), believed = typeOfSymbol(this.u.c, sym);
+    return t && !isAny(t) && !isAssignable(this.u.c, t, believed) ? t : NONE;
+  }
+  /** The result type of a signature: what the checker infers from the body, and what the body can return beyond that */
+  resultOf(s: Sig): Type {
+    const { c } = this.u, d = signatureDeclaration(s), more = d ? this.returnsBeyond(d) : NONE;
+    return more ? widenedReturnType(c, s, more) : writtenReturnType(c, s);
+  }
+  /** What a function without a written result type can return beyond the type that the checker infers from narrowed reads; 0 for nothing */
+  returnsBeyond(d: Node): Type {
+    if (!d || typeNode(d) || !body(d)) return NONE;
+    let t = this.results.get(d);
+    if (t !== undefined) return t;
+    const k = kind(d);
+    if (!isFunctionLike(d) || k === K_Constructor || k === K_SetAccessor) t = NONE;
+    else {
+      this.results.set(d, NONE); // it may call itself
+      const all: Node[] = [];
+      if (kind(body(d)) !== K_Block) all.push(body(d));
+      else someNode(this.u.c, body(d), (n) => {
+        if (kind(n) === K_ReturnStatement && expression(n)) all.push(expression(n));
+        return false;
+      }, (n) => !isFunctionLike(n) && !isClassLike(n));
+      t = all.reduce((sum, e) => {
+        const more = this.heldBeyond(e);
+        return !more ? sum : sum ? unionOf(this.u.c, sum, more) : more;
+      }, NONE);
+    }
+    this.results.set(d, t);
+    return t;
+  }
+  /** What reading a property gives: `flow`, and for a getter without a written type what its body can return beyond that */
+  private accessor(sym: Sym, flow: Type): Type {
+    const get = sym ? declarations(sym).find((d) => kind(d) === K_GetAccessor) : undefined, more = get === undefined ? NONE : this.returnsBeyond(get);
+    return more && !isAssignable(this.u.c, more, flow) ? unionOf(this.u.c, flow, more) : flow;
+  }
+  /** What `n` can yield, where the checker narrowed it to single values that may be out of date; 0 elsewhere: any other read is checked itself */
+  private heldBeyond(n: Node): Type {
+    const c = this.u.c, believed = typeAt(c, n);
+    if (!believed) return NONE;
+    const isUnits = isAllUnits(believed);
+    if (!isUnits && !holdsLiteral(n)) return NONE;
+    const t = this.typeOf(n);
+    if (!t || t === believed || isAny(t) || isAssignable(c, t, believed)) return NONE;
+    const more = isUnits ? this.sameKind(believed, t) : t;
+    return isAssignable(c, more, believed) ? NONE : more;
   }
 
   /** The type of a literal in which an element or a property is a read narrowed to single values that its place does not keep */
@@ -237,7 +352,10 @@ export class Stored {
         this.solve();
       }
     }
-    return this.held.get(sym) ?? NOTHING;
+    const held = this.held.get(sym);
+    if (held?.type || k !== K_Parameter) return held ?? NOTHING;
+    const type = this.callbackParameter(sym);
+    return type ? { type, through: true } : held ?? NOTHING;
   }
 
   /** Applies the writes until nothing grows: values pass from one variable to the next, backwards in a loop. A file met on the way adds its writes. */
@@ -246,16 +364,17 @@ export class Stored {
     this.solving = true;
     for (let changed = true; changed;) {
       changed = false;
-      this.types.clear();
-      this.places.clear();
+      this.forget();
       for (let i = 0; i < this.writes.length; i++) {
         const w = this.writes[i]!;
         if (this.apply(w, w.from, w.path)) changed = true;
       }
     }
-    this.types.clear();
-    this.places.clear();
+    this.forget();
     this.solving = false;
+  }
+  private forget(): void {
+    for (const known of [this.types, this.places, this.results, this.calls]) known.clear();
   }
 
   /** Takes in what `path` takes of `from`: of the literal that is written out there, else of the type that `from` can have. */

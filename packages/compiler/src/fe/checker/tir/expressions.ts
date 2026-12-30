@@ -149,7 +149,7 @@ function write(w: Writer, n: Node): number {
     case K_AsExpression: return assertion(w, n, ASSERT_AS);
     case K_TypeAssertionExpression: return assertion(w, n, ASSERT_ANGLE);
     case K_SatisfiesExpression: return assertion(w, n, ASSERT_SATISFIES);
-    case K_AwaitExpression: { const type = w.typeAt(n); return seg.node(HK_AWAIT, 0, type, expr(w, expression(n)), 0, p); }
+    case K_AwaitExpression: { widenCall(w, n); const type = w.typeAt(n); return seg.node(HK_AWAIT, 0, type, expr(w, expression(n)), 0, p); }
     case K_YieldExpression: return yields(w, n);
     default: return w.unsupported(n, "expression of the form " + kindText(n));
   }
@@ -361,9 +361,15 @@ function call(w: Writer, n: Node): number {
   }
 }
 function resolvedCall(w: Writer, n: Node, optional: boolean): number {
+  widenCall(w, n);
   calleeType(w, n, skipParens(expression(n)), optional);
   const callee = expr(w, expression(n)), args = exprs(w, argumentsOf(n)), flags = w.hint(n, "__PURE__", FLAG_PURE_CALL), type = w.typeAt(n);
   return checkThisResult(w, n, w.u.seg.call(optional ? TK_OPT_CALL : TK_CALL, flags, type, callee, args, w.typeArguments(n), w.u.pos(n)));
+}
+/** The value of a call, or of one that is awaited, can be more than the checker says, when the result or a type argument was inferred from a narrowed read. */
+function widenCall(w: Writer, n: Node): void {
+  const t = w.stored.typeOf(n);
+  if (t && t !== typeAt(w.u.c, n) && !w.override.has(n)) w.override.set(n, w.u.within(n, () => w.types.of(t)));
 }
 function construction(w: Writer, n: Node): number {
   const { u } = w, p = u.pos(n), url = workerUrl(n), args = argumentsOf(n);
@@ -373,6 +379,7 @@ function construction(w: Writer, n: Node): number {
     const callee = expr(w, expression(n)), module = u.seg.node(HK_LIT_STR, 0, u.types.prim(TY_STRING), w.str(u.keyOf(file)), 0, u.pos(url)), rest = exprs(w, args.slice(1)), type = w.typeAt(n);
     return u.seg.call(TK_NEW, FLAG_WORKER_ENTRY, type, callee, [module, ...rest], w.typeArguments(n), p);
   }
+  widenCall(w, n);
   calleeType(w, n, skipParens(expression(n)), false);
   const callee = expr(w, expression(n)), list = exprs(w, args), flags = w.hint(n, "__PURE__", FLAG_PURE_CALL), type = w.typeAt(n);
   return u.seg.call(TK_NEW, flags, type, callee, list, w.typeArguments(n), p);
@@ -385,7 +392,7 @@ const LITERAL_TYPE = TF_StringLiteral | TF_NumberLiteral | TF_BigIntLiteral | TF
  * overload that was chosen; elsewhere `new` keeps the type of the class.
  */
 function calleeType(w: Writer, n: Node, callee: Node, optional: boolean): void {
-  const { c, types } = w.u, signature = resolvedSignature(c, n);
+  const { c, types } = w.u, signature = w.stored.callOf(n);
   if (!signature) return;
   if (kind(n) === K_NewExpression) {
     const d = signatureDeclaration(signature);
