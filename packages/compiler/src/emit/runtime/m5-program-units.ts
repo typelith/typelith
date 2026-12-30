@@ -27,7 +27,7 @@ import { BIRTH_REGISTER_ZCT, REP_BOOL, REP_F64, REP_I32, REP_I64, REP_NONE, REP_
 import { fieldNamed, jsName, overrideProgramView, type ClassView, type MethodView, type ProgramView } from "../../mir/ir/program-view.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
 import {
-  FUNCTION_OWN_PROTOTYPE, HF_READ_ONLY, HOT_ABORTED_IMAGE, HOT_ABORTED_INIT, HOT_ABORTED_TYPES, HOT_APPLIED,
+  FUNCTION_CLASS, FUNCTION_OWN_PROTOTYPE, HF_READ_ONLY, HOT_ABORTED_IMAGE, HOT_ABORTED_INIT, HOT_ABORTED_TYPES, HOT_APPLIED,
   LL_ENTRY_INFO, LL_FUNCTION_INFO, LL_HOT_SYMBOL, LL_HOT_TABLE, LL_PROGRAM_INFO, LL_TYPE_INFO,
   MEMBER_INFO_VALUE_FIELD, MEMBER_INFO_GETTER_FIELD, MEMBER_INFO_SETTER_FIELD,
   MEMBER_GETTER, MEMBER_GLOBAL, MEMBER_HIDDEN, MEMBER_INHERITED, MEMBER_METHOD, MEMBER_NON_ENUMERABLE, MEMBER_REFLECT,
@@ -51,7 +51,7 @@ import {
 } from "../ir/m5-unit.ts";
 import { pushAll } from "../../hir/tree/arrays.ts";
 import { METHOD_OWNERS } from "../../hir/shared/method-owners.ts";
-import { compareLex } from "../../hir/ids.ts";
+import { compareLex, splitModuleKey, type ModuleKey } from "../../hir/ids.ts";
 import { reportPending } from "../ir/m5-support.ts";
 
 const UTF8_ENCODER = new TextEncoder();
@@ -473,7 +473,7 @@ function patchData(unit: UnitBuilder, view: ProgramView, known: (symbol: string)
   for (const c of closures.values()) {
     const info = view.fnInfo(c.defKey);
     const fn = array(`patch.fn.${rows.length}`, LL_FUNCTION_INFO, [`${LL_FUNCTION_INFO} { ptr ${unit.strConst(info?.name ?? "")}, i32 ${closureProp({ view, classValues: new Map(), stdMethodClosures: new Map() }, c.defKey, "length")?.num ?? 0}, i32 ${info?.ownPrototype ? FUNCTION_OWN_PROTOTYPE : 0} }`]);
-    rows.push(closureTypeRow(c.captures, kinds([SLOT_KIND_NONE, ...Array<number>(CLOSURE_PREFIX_SLOTS - 1 + c.captures).fill(SLOT_KIND_VALUE)]), unit.strConst("Function"), -1, 0, "null", fn));
+    rows.push(closureTypeRow(c.captures, kinds([SLOT_KIND_NONE, ...Array<number>(CLOSURE_PREFIX_SLOTS - 1 + c.captures).fill(SLOT_KIND_VALUE)]), unit.strConst(info?.constructorName ?? "Function"), -1, 0, "null", fn));
     ids.push(unit.sym.tyid(c.defKey));
   }
   const globalsRow = rows.length;
@@ -1000,7 +1000,6 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
   });
   let pre = counter;
   defs.push(staticStringDef("@shape.name", "Object", "private unnamed_addr"));
-  defs.push(staticStringDef("@closure.name", "Function", "private unnamed_addr"));
   shapeRows.forEach((sh, k) => {
     const kptr = kindsArray(`shape.kinds.${k}`, Array<number>(sh.slotCount).fill(SLOT_KIND_VALUE));
     const m = membersArray(`shape.members.${k}`, sh.fields.map(({ name, slot }) => ({ kind: "data", name, slot, flags: 0, valueType: undefined })));
@@ -1016,8 +1015,14 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
     const name = closureProp(fnInput, c.defKey, "name")?.str ?? "";
     const length = closureProp(fnInput, c.defKey, "length")?.num ?? 0;
     const cv = classValues.get(c.defKey);
-    const ownPrototype = cv !== undefined || view.fnInfo(c.defKey)?.ownPrototype === true;
-    defs.push(`${fn} = private constant ${LL_FUNCTION_INFO} { ptr ${memberName(name)}, i32 ${length}, i32 ${ownPrototype ? FUNCTION_OWN_PROTOTYPE : 0} }`);
+    const info = view.fnInfo(c.defKey);
+    const ownPrototype = cv !== undefined || info?.ownPrototype === true;
+    // Library classes are functions of the engine in JavaScript, not classes.
+    const cls = cv === undefined ? undefined : view.classInfo(cv.cls);
+    const isClass = cls !== undefined && splitModuleKey(cls.moduleKey as ModuleKey).pkg !== "std";
+    const baseName = isClass && cls.superDef !== undefined ? view.classInfo(cls.superDef)?.name : undefined;
+    const typeName = !isClass ? memberName(info?.constructorName ?? "Function") : baseName ? memberName(baseName) : "null";
+    defs.push(`${fn} = private constant ${LL_FUNCTION_INFO} { ptr ${memberName(name)}, i32 ${length}, i32 ${(ownPrototype ? FUNCTION_OWN_PROTOTYPE : 0) | (isClass ? FUNCTION_CLASS : 0)} }`);
     // statics of the class-value row: static members of the class (staticTypeMembers); `@reflect` static methods also get reflect trampolines (lithrt_reflect_call, m5-reflect.ts)
     const rows = staticRows.get(c.defKey);
     const statics = rows === undefined ? [] : staticItems(rows, reflectStaticRows(unit, view, defs, rows, k, needProp), `closure.statics.${k}`);
@@ -1032,7 +1037,7 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
     }
     const sptr = statics.length === 0 ? "null" : `@closure.statics.${k}`;
     if (statics.length > 0) defs.push(`${sptr} = private constant [${statics.length} x ${unit.codec.layout.LL_MEMBER_INFO}] [${statics.join(", ")}]`);
-    typeRows[c.typeId] = closureTypeRow(c.captures, kptr, "@closure.name", pre, statics.length, sptr, fn);
+    typeRows[c.typeId] = closureTypeRow(c.captures, kptr, typeName, pre, statics.length, sptr, fn);
     pre++;
   });
   if (nextStaticExtSlot !== staticExtBase + staticClosures.size) {

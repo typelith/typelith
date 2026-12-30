@@ -3,7 +3,7 @@ import { arr, big, const as abi, bytes as storageBytes, is, f64, meta, str } fro
 // relevant parts of lib/internal/util/inspect.js with default options: depth 2,
 // breakLength 80, compact 3, maxArrayLength 100) and hands the line to the host.
 
-import { hostWrite, objectGetOwn, objectHasProperty, stringEncodeUtf8, stringUtf8Length, tableCursor, tableNextKey, tableNextValue, tableSize, tableStep } from "lith:internal:runtime";
+import { hostWrite, objectGetOwn, objectHasProperty, reflectClassBase, stringEncodeUtf8, stringUtf8Length, tableCursor, tableNextKey, tableNextValue, tableSize, tableStep } from "lith:internal:runtime";
 import { Function$name } from "../values/function.js";
 import { Map, Set, __isMap, __isSet } from "../collections/collections.js";
 import { __arrayJoin, __className, __weakBrand, __dateString, __regexpInspect, __toNumber, __rt_toString, __typedArrayInspect } from "../values/core.js";
@@ -164,6 +164,17 @@ function remainingText(remaining: number): string {
   return cat(cat("... ", __numberToString(remaining)), remaining > 1 ? " more items" : " more item");
 }
 
+function functionHeader(v: unknown): string {
+  const name = Function$name(v);
+  return cat(cat("[", __className(v)), str.equals(name, "") ? " (anonymous)]" : cat(cat(": ", name), "]"));
+}
+function classHeader(v: unknown, base: unknown): string {
+  const own = objectGetOwn(v, "name"); // a static member
+  const name = is.string(own) ? own as string : Function$name(v);
+  const header = cat("[class ", str.equals(name, "") ? "(anonymous)" : name);
+  return cat(is.string(base) && str.len(base as string) > 0 ? cat(cat(header, " extends "), base as string) : header, "]");
+}
+
 function formatValue(ctx: InspectCtx, v: unknown, recurseTimes: number): string {
   if (is.string(v)) return quoteString(v as string);
   if (is.number(v)) return formatNumber(v as number);
@@ -172,8 +183,8 @@ function formatValue(ctx: InspectCtx, v: unknown, recurseTimes: number): string 
   if (is.undefined(v)) return "undefined";
   if (is.null(v)) return "null";
   if (is.function(v)) {
-    const name = Function$name(v);
-    return str.equals(name, "") ? "[Function (anonymous)]" : cat(cat("[Function: ", name), "]");
+    const base = reflectClassBase(v);
+    return is.undefined(base) ? functionHeader(v) : formatObject(ctx, v, recurseTimes, classHeader(v, base));
   }
   const typed = __typedArrayInspect(v, MAX_ARRAY_LENGTH + 1);
   if (typed !== null) {
@@ -336,7 +347,7 @@ function moduleMember(ctx: InspectCtx, ns: unknown, keys: string[], i: number, r
   return formatValue(ctx, value, recurseTimes);
 }
 
-function formatObject(ctx: InspectCtx, v: unknown, recurseTimes: number): string {
+function formatObject(ctx: InspectCtx, v: unknown, recurseTimes: number, classText = ""): string {
   if (seenHas(ctx, v)) return circularRef(ctx, v);
   const cls = __objClassName(v);
   const weak = __weakBrand(v);
@@ -373,6 +384,11 @@ function formatObject(ctx: InspectCtx, v: unknown, recurseTimes: number): string
   }
   const n = arr.len(keys);
   const named = str.len(cls) > 0;
+  if (str.len(classText) > 0) {
+    if (n === 0) return classText;
+    if (recurseTimes > ctx.depth) return "[Function]";
+    header = classText;
+  }
   if (module) {
     if (recurseTimes > ctx.depth) return "[Object: null prototype] [Module]";
     if (n === 0) return cat(header, " {  }");

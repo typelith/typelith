@@ -221,6 +221,7 @@ own/collection-entry-objects
 own/computed-key-order
 own/concat-chain-order
 own/console-cell-width
+own/console-class-values
 own/console-dir
 own/console-error-class
 own/console-error-values

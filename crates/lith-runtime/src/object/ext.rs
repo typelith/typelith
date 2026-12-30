@@ -981,8 +981,8 @@ pub unsafe fn own_entries(iso: *mut lith_abi::Isolate, heap: &mut Heap, object: 
 pub(crate) unsafe fn is_class(ty: &TypeInfo) -> bool {
     ty.kind == ObjectKind::Closure && ty.function.as_ref().is_some_and(|f| f.flags & FUNCTION_CLASS != 0)
 }
-/// The JS class name of `object` (`o.constructor.name` of a class instance), undefined for object literals, shapes and
-/// everything that is not a class instance. Opaque handles answer with their Rust type name.
+/// The JS class name of `object` (`o.constructor.name` of a class instance or a function), undefined for object literals,
+/// shapes, classes and everything that has no class. Opaque handles answer with their Rust type name.
 pub unsafe fn class_name(heap: &mut Heap, object: Value) -> Value {
     if !object.is_heap_ref() {
         return VAL_UNDEFINED;
@@ -993,7 +993,7 @@ pub unsafe fn class_name(heap: &mut Heap, object: Value) -> Value {
         return if name.0.is_null() { VAL_UNDEFINED } else { name.value() };
     }
     match type_info(heap.program(), (*p).type_id()) {
-        Some(ty) if matches!(ty.kind, ObjectKind::Object | ObjectKind::Native) && ty.flags & TYPE_FLAG_ANONYMOUS == 0 && !ty.name.0.is_null() => ty.name.value(),
+        Some(ty) if matches!(ty.kind, ObjectKind::Object | ObjectKind::Native | ObjectKind::Closure) && !is_class(ty) && ty.flags & TYPE_FLAG_ANONYMOUS == 0 && !ty.name.0.is_null() => ty.name.value(),
         _ => VAL_UNDEFINED,
     }
 }
