@@ -18,6 +18,7 @@ import { is, str, internalFields } from "lith:internal:core";
 // (__afsNext / __afsReturn / __afsThrow) over the runtime's sync iteration state __Iter.
 // Async generators of our own are called directly (their methods cannot be replaced).
 
+import { __PlatformObject } from "../values/platform.js";
 import { TypeError } from "../values/errors.js";
 import { RingQueue } from "../streams/queue.js";
 import { __isPrimitive } from "../values/core.js";
@@ -238,7 +239,7 @@ type __ReturnView = { return: unknown };
 type __ThrowView = { throw: unknown };
 type __ResultView = { done: unknown; value: unknown };
 
-export class __AsyncIter {
+export class __AsyncIter extends __PlatformObject {
   // a user async iterator (obj + its cached next method), one of our async generators, or a sync
   // iterator behind an Async-from-Sync iterator
   obj: unknown;
@@ -251,6 +252,7 @@ export class __AsyncIter {
   result: unknown;
 
   constructor() {
+    super();
     this.obj = undefined;
     this.nextMethod = undefined;
     this.gen = null;

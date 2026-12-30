@@ -2,6 +2,7 @@ import { is, internalFields } from "lith:internal:core";
 // TransformStream (WHATWG Streams §6, platform plan S1).
 // Spec snapshot: https://streams.spec.whatwg.org/commit-snapshots/312b67e396a8511a2a984eb90ce4b2e00283c366/
 
+import { __PlatformObject } from "../values/platform.js";
 import { RangeError, TypeError } from "../values/errors.js";
 import { Promise } from "../async/promise.js";
 import {
@@ -17,7 +18,7 @@ import { WritableStream, WritableStreamDefaultController, __WritableSink, __wsCo
 type __TransformerView = { cancel: unknown; flush: unknown; readableType: unknown; start: unknown; transform: unknown; writableType: unknown };
 
 @internalFields
-export class TransformStream<I, O> {
+export class TransformStream<I, O> extends __PlatformObject {
   __readable: ReadableStream<unknown>;
   __writable: WritableStream<unknown>;
   __backpressure: boolean = false;
@@ -30,6 +31,7 @@ export class TransformStream<I, O> {
   __controller: TransformStreamDefaultController<unknown>;
 
   constructor(transformer?: unknown, writableStrategy?: unknown, readableStrategy?: unknown) {
+    super();
     // arguments: the strategies are converted first (Web IDL), then the Transformer dictionary
     // (members in order: cancel, flush, readableType, start, transform, writableType)
     const ws = __sStrategy(writableStrategy);

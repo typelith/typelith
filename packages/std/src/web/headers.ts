@@ -1,4 +1,5 @@
 import { bytes as storageBytes, str, internalFields } from "lith:internal:core";
+import { __PlatformObject } from "../values/platform.js";
 import { DataView, Uint8Array } from "../binary/buffer.js";
 import { TypeError } from "../values/errors.js";
 import { __rt_toString, __isPrimitive } from "../values/core.js";
@@ -74,7 +75,7 @@ function scan(raw: Uint8Array, key: string | null, names: string[], values: stri
 }
 
 @internalFields
-export class Headers {
+export class Headers extends __PlatformObject {
   #rawBlock: Uint8Array | null = null;
   __receive(block: Uint8Array): void { this.#sorted.length = 0; this.#rawBlock = block; }
   __materialize(): void {
@@ -110,6 +111,7 @@ export class Headers {
   #sorted: string[][] = [];
 
   constructor(init?: unknown) {
+    super();
     if (init === undefined || init === null) {
       if (init === null) throw new TypeError("Headers: init must be a sequence or a record");
       return;

@@ -502,7 +502,7 @@ impl CompiledRegExp {
 }
 
 mod bindings;
-pub(crate) use bindings::AsciiMatches;
+pub(crate) use bindings::{is_handle, share, AsciiMatches};
 mod sets;
 mod fold;
 

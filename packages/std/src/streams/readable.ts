@@ -1,4 +1,5 @@
 import { RingQueue } from "./queue.js";
+import { __PlatformObject } from "../values/platform.js";
 import { is, str, internalFields } from "lith:internal:core";
 import { RangeError, TypeError } from "../values/errors.js";
 import { __isPrimitive, __rt_toString } from "../values/core.js";
@@ -68,7 +69,7 @@ export function __isReadableStream(x: unknown): x is ReadableStream<unknown> {
 }
 
 @internalFields
-export class ReadableStream<R> {
+export class ReadableStream<R> extends __PlatformObject {
   __state: number = R_READABLE;
   __reader: ReadableStreamDefaultReader<unknown> | ReadableStreamBYOBReader | null = null;
   __storedError: unknown = undefined;
@@ -78,6 +79,7 @@ export class ReadableStream<R> {
   __byteController: ReadableByteStreamController | null = null;
 
   constructor(underlyingSource?: unknown, strategy?: unknown) {
+    super();
     // InitializeReadableStream
     if (underlyingSource === __kInternal) return;
     // the strategy argument (QueuingStrategy), then the UnderlyingSource dictionary, members in order
@@ -185,12 +187,13 @@ export class ReadableStream<R> {
 // ---- readers ---------------------------------------------------------------------------------
 
 @internalFields
-export class ReadableStreamDefaultReader<R> {
+export class ReadableStreamDefaultReader<R> extends __PlatformObject {
   __stream: ReadableStream<unknown> | null = null;
   __closedPromise: Promise<unknown>;
   __readRequests: RingQueue<__ReadRequest>;
 
   constructor(stream: unknown) {
+    super();
     if (!__isReadableStream(stream)) throw new TypeError("ReadableStreamDefaultReader: the argument must be a ReadableStream");
     this.__closedPromise = __sNewPromise();
     this.__readRequests = new RingQueue<__ReadRequest>();

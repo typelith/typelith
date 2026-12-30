@@ -18,8 +18,10 @@ function load(name, imports) {
   const source = readFileSync(new URL("../src/" + name + ".ts", import.meta.url), "utf8");
   const { outputText } = ts.transpile(source, { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS });
   const result = {};
+  // The base class of platform objects has no part in the system.
+  const base = name === "values/platform" ? {} : { "values/platform.js": load("values/platform", {}) };
   const seen = spec => spec.startsWith(".") ? posix.join(posix.dirname(name), spec) : spec;
-  Function("exports", "require", outputText)(result, spec => spec === "lith:internal:core" ? { internalFields() {}, ...imports[spec] } : imports[seen(spec)] ?? {});
+  Function("exports", "require", outputText)(result, spec => spec === "lith:internal:core" ? { internalFields() {}, ...imports[spec] } : imports[seen(spec)] ?? base[seen(spec)] ?? {});
   return result;
 }
 

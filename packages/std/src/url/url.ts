@@ -1,4 +1,5 @@
 import { internalFields } from "lith:internal:core";
+import { __PlatformObject } from "../values/platform.js";
 import { TypeError } from "../values/errors.js";
 import { SET_USERINFO, encodeString, parseUrlencoded, usv, URLSearchParams } from "./url-search-params.js";
 import {
@@ -89,13 +90,14 @@ function urlString(x: unknown): string {
 }
 
 @internalFields
-export class URL {
+export class URL extends __PlatformObject {
   __rec: UrlRecord;
   __dirty = false;
   __params: URLSearchParams | null = null;
 
   // URL.parse passes the record it has already parsed (one parse, one stringification of each argument).
   constructor(url: unknown, base?: unknown) {
+    super();
     const r = url instanceof UrlRecord ? url : parseApi(urlString(url), base === undefined ? undefined : urlString(base));
     if (r === null) throw new TypeError("Invalid URL");
     this.__rec = r;

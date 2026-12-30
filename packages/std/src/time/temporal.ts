@@ -1,5 +1,6 @@
 // TC39 Temporal API: ISO-8601 arithmetic in pure TS + bigint (i128 fast path),
 // non-ISO calendars and IANA time zones via lith:internal:system (ICU4X / jiff).
+import { __PlatformObject } from "../values/platform.js";
 import { daysFromCivil, __date_yearFromTime, __date_monthFromTime, __date_dateFromTime } from "./date.js";
 import { __temporal_toLocaleString } from "../intl/datetime.js";
 import { __durationToLocaleString } from "../intl/duration.js";
@@ -179,7 +180,7 @@ function durationFields(v: DurationInput, base?: Duration): Duration {
     ms ?? base?.milliseconds, us ?? base?.microseconds, ns ?? base?.nanoseconds);
 }
 
-export class Duration {
+export class Duration extends __PlatformObject {
   readonly years: number; readonly months: number; readonly weeks: number; readonly days: number;
   readonly hours: number; readonly minutes: number; readonly seconds: number; readonly milliseconds: number;
   readonly microseconds: number; readonly nanoseconds: number;
@@ -187,6 +188,7 @@ export class Duration {
     years = 0, months = 0, weeks = 0, days = 0, hours = 0, minutes = 0, seconds = 0, milliseconds = 0,
     microseconds = 0, nanoseconds = 0,
   ) {
+    super();
     // + 0: a Duration has no -0 field (negated(), a "-PT1H" string)
     this.years = years + 0; this.months = months + 0; this.weeks = weeks + 0; this.days = days + 0;
     this.hours = hours + 0; this.minutes = minutes + 0; this.seconds = seconds + 0; this.milliseconds = milliseconds + 0;
@@ -440,11 +442,12 @@ function calendarFields(id: string, day: number): CalendarDate | undefined {
   return fields;
 }
 
-export class PlainDate {
+export class PlainDate extends __PlatformObject {
   #epoch: number;
   #fields: CalendarDate | undefined;
   readonly calendarId: string;
   constructor(year: number, month: number, day: number, calendar = "iso8601") {
+    super();
     const y = field(year, -271821, 275760);
     const m = field(month, 1, 12);
     this.#epoch = checkDayRange(daysFromCivil(y, m, field(day, 1, monthLength(y, m))));
@@ -569,7 +572,7 @@ function formatTimeParts(t: PlainTime, digits: number): string {
   return pad(t.hour) + ":" + pad(t.minute) + ":" + pad(t.second) +
     formatFraction(t.millisecond * 1000000 + t.microsecond * 1000 + t.nanosecond, digits);
 }
-export class PlainTime {
+export class PlainTime extends __PlatformObject {
   readonly hour: number;
   readonly minute: number;
   readonly second: number;
@@ -577,6 +580,7 @@ export class PlainTime {
   readonly microsecond: number;
   readonly nanosecond: number;
   constructor(hour?: number, minute?: number, second?: number, millisecond?: number, microsecond?: number, nanosecond?: number) {
+    super();
     this.hour = field(hour ?? 0, 0, 23);
     this.minute = field(minute ?? 0, 0, 59);
     this.second = field(second ?? 0, 0, 59);
@@ -696,7 +700,7 @@ function diffPlainDateTime(
   return new Duration(y, m, w, d, h, min, s, ms, us, ns);
 }
 
-export class PlainDateTime {
+export class PlainDateTime extends __PlatformObject {
   #date: PlainDate;
   #time: PlainTime;
   constructor(
@@ -704,6 +708,7 @@ export class PlainDateTime {
     hour?: number, minute?: number, second?: number, millisecond?: number, microsecond?: number, nanosecond?: number,
     calendar?: string,
   ) {
+    super();
     this.#date = new PlainDate(year, month, day, calendar);
     this.#time = new PlainTime(hour, minute, second, millisecond, microsecond, nanosecond);
     if (year <= -271821 && dateEpochDay(this.#date) === MIN_DAY && timeValue(this.#time) === 0n) return invalid();
@@ -826,9 +831,10 @@ function parseInstant(s: string): bigint {
   return isoWall(r) - r.offset!;
 }
 
-export class Instant {
+export class Instant extends __PlatformObject {
   readonly epochNanoseconds: bigint;
   constructor(epochNanoseconds: bigint) {
+    super();
     if (typeof epochNanoseconds !== "bigint") throw new TypeError("Expected a bigint");
     if (epochNanoseconds < -LIMIT || epochNanoseconds > LIMIT) throw new RangeError("Instant out of range");
     this.epochNanoseconds = epochNanoseconds;
@@ -883,13 +889,14 @@ export class Instant {
   valueOf(): never { return incomparable(); }
 }
 
-export class PlainYearMonth {
+export class PlainYearMonth extends __PlatformObject {
   // ISOYearMonthWithinLimits admits the complete first and last months,
   // including reference dates outside PlainDate's day range.
   #epoch: number;
   #fields: CalendarDate | undefined;
   readonly calendarId: string;
   constructor(year: number, month: number, calendar = "iso8601", referenceDay = 1) {
+    super();
     const y = field(year, -271821, 275760);
     const m = field(month, 1, 12);
     const length = monthLength(y, m);
@@ -998,9 +1005,10 @@ export class PlainYearMonth {
   valueOf(): never { return incomparable(); }
 }
 
-export class PlainMonthDay {
+export class PlainMonthDay extends __PlatformObject {
   #date: PlainDate;
   constructor(month: number, day: number, calendar = "iso8601", referenceYear = 1972) {
+    super();
     this.#date = new PlainDate(referenceYear, month, day, calendar);
   }
   get "@@toStringTag"(): string { return "Temporal.PlainMonthDay"; }
@@ -1216,12 +1224,13 @@ function totalZonedDuration(start: ZonedDateTime, end: ZonedDateTime, unitRank: 
   );
 }
 
-export class ZonedDateTime {
+export class ZonedDateTime extends __PlatformObject {
   #instant: Instant;
   #local: PlainDateTime;
   readonly timeZoneId: string;
   readonly offsetNanoseconds: number;
   constructor(epochNanoseconds: bigint, timeZone: string, calendar = "iso8601") {
+    super();
     this.#instant = new Instant(epochNanoseconds);
     this.timeZoneId = zoneId(timeZone);
     const delta = zoneOffsetNanos(this.timeZoneId, epochNanoseconds);

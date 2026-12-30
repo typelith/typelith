@@ -30,18 +30,32 @@ static TABLE: VTable = VTable(NativeVTable {
     size: mem::size_of::<Handle>(),
     align: mem::align_of::<Handle>(),
     data_offset: mem::offset_of!(Handle, compiled),
-    flags: 0,
+    // The program is immutable and in an Arc.
+    flags: NATIVE_SEND,
     trace,
     drop: dispose,
     call: None,
 });
 
+pub(crate) unsafe fn is_handle(object: *const ObjectHeader) -> bool {
+    (*object).type_id() == TYPE_OPAQUE && ptr::eq((*object.cast::<Handle>()).header.vtable, &TABLE.0)
+}
+
+/// Another handle of the same immutable program, for a clone. Null when memory runs out.
+pub(crate) unsafe fn share(heap: &mut RuntimeHeap, source: *const ObjectHeader) -> *mut ObjectHeader {
+    debug_assert!(is_handle(source));
+    let target = heap.allocate(TYPE_OPAQUE, mem::size_of::<Handle>(), count::Birth::NoZct);
+    if !target.is_null() {
+        let to = target.cast::<Handle>();
+        ptr::addr_of_mut!((*to).header.vtable).write(&TABLE.0);
+        ptr::addr_of_mut!((*to).compiled).write((*source.cast::<Handle>()).compiled.clone());
+    }
+    target
+}
+
 unsafe fn get<'a>(v: Value) -> Option<&'a Arc<CompiledRegExp>> {
     let p = v.as_ptr::<Handle>();
-    if !v.is_heap_ref()
-        || (*p.cast::<ObjectHeader>()).type_id() != TYPE_OPAQUE
-        || !ptr::eq((*p).header.vtable, &TABLE.0)
-    {
+    if !v.is_heap_ref() || !is_handle(p.cast()) {
         return None;
     }
     Some(&(*p).compiled)
@@ -386,5 +400,29 @@ fn detached_wide_search_does_not_retain_subject() {
             }
             assert_eq!((*p).header.ref_count, before + u32::from(heap.collects()));
         }
+    }
+}
+
+#[test]
+fn a_clone_shares_the_compiled_program() {
+    use crate::{detached::clone::clone_value, gc::adopt::adopt, heap::Mode};
+    let _turnover = super::TURNOVER.lock(); // the pool holds one of the counted references
+    unsafe {
+        let re = compile(&"a(b)".encode_utf16().collect::<Vec<_>>(), &[b'g' as u16]).unwrap();
+        let before = Arc::strong_count(&re);
+        let mut source = RuntimeHeap::new(Mode::Isolate, ptr::null());
+        let handle = native::lithrt_native_new((&mut source as *mut RuntimeHeap).cast(), TYPE_OPAQUE, &TABLE.0);
+        ptr::addr_of_mut!((*handle.0.cast::<Handle>()).compiled).write(re.clone());
+        let payload = clone_value(&mut source, handle.value(), &[]).unwrap();
+        assert_eq!(Arc::strong_count(&re), before + 2);
+        std::thread::spawn(move || {
+            let mut receiver = RuntimeHeap::new(Mode::Isolate, ptr::null());
+            let copy = adopt(&mut receiver, payload).unwrap();
+            assert_eq!(get(copy).unwrap().flags.as_ref(), "g");
+            count::dispose(&mut receiver, copy.0 as *mut ObjectHeader, &crate::gc::trace::CompiledTrace::EMPTY,
+                &crate::gc::roots::RootSnapshot::default());
+            assert_eq!(receiver.allocator.live_bytes, 0);
+        }).join().unwrap();
+        assert_eq!(Arc::strong_count(&re), before + 1);
     }
 }

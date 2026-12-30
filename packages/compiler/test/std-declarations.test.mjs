@@ -18,6 +18,7 @@ function loadStdTs(relPath, mocks) {
     require(id) {
       const seen = id.startsWith('.') ? posix.join(posix.dirname(relPath), id) : id; // mocks are named by their path in src
       if (Object.hasOwn(mocks, seen)) return mocks[seen];
+      if (seen === 'values/platform.js') return loadStdTs('values/platform.ts', {}); // the base class of platform objects is the real one
       throw new Error(`Unmocked import ${id} in ${relPath}`);
     },
     Number,
@@ -69,7 +70,6 @@ test('std runtime regressions: worker Listeners, ListFormat IteratorClose, Compr
   const workerMod = loadStdTs('lith/worker.ts', {
     'lith:internal:core': { const: { STATUS_OK: 0, STATUS_EXCEPTION: 1, STATUS_CLOSED: 2, STATUS_OUT_OF_MEMORY: 3, PORT_KEEP_ALIVE: 1, MESSAGE_PORT: 1, MESSAGE_ERROR_PORT: 2 } },
     'lith:internal:runtime': {
-      detachClone: (v) => v,
       isolateReferenceRelease() {},
       isolateRequestExit() {},
       portBind() {},
@@ -82,6 +82,8 @@ test('std runtime regressions: worker Listeners, ListFormat IteratorClose, Compr
       workerStart: () => ({}),
       workerThreadId: () => 0,
     },
+    'values/clone.js': { __detach: (v) => v },
+    'async/timers.js': { setTimeout },
     'values/errors.js': { Error },
   });
   const w = new workerMod.Worker(0);

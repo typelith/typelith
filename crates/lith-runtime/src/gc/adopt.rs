@@ -12,6 +12,7 @@ use crate::{
     heap::Heap,
     isolate::Isolate,
     object::{ext, slot, string, table},
+    text::regex,
 };
 use core::{mem, ptr};
 use std::{collections::BTreeMap, vec::Vec};
@@ -230,6 +231,13 @@ impl Transcoder {
                     dst,
                 });
                 dst.cast()
+            }
+            TYPE_OPAQUE if regex::is_handle(src) => {
+                let dst = regex::share(&mut self.scope.heap, src);
+                if dst.is_null() {
+                    return Err(Error::OutOfMemory);
+                }
+                dst
             }
             _ if id.0 >= TYPE_FIRST_GENERATED.0 => {
                 if self.src_program.is_null() || id.0 >= (*self.src_program).type_count {

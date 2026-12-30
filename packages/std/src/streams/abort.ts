@@ -6,6 +6,7 @@ import { is, internalFields } from "lith:internal:core";
 // non-null assignment, as an event handler IDL attribute does); every listener gets an Event of type "abort". Internal abort
 // algorithms run first. DOMException carries just name / message / code.
 
+import { __PlatformObject } from "../values/platform.js";
 import { weakCell, weakDeref } from "lith:internal:runtime";
 import { Console$error } from "../text/console.js";
 import { __abortTimeout } from "../async/timers.js";
@@ -240,7 +241,7 @@ export function __abortSignalAbort(s: AbortSignal, reason: unknown): void {
 }
 
 @internalFields
-export class AbortController {
+export class AbortController extends __PlatformObject {
   readonly signal: AbortSignal = new AbortSignal();
   abort(reason?: unknown): void {
     __abortSignalAbort(this.signal, reason);

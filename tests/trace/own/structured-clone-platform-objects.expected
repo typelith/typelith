@@ -1,0 +1,24 @@
+EventTarget DataCloneError true
+Event DataCloneError true
+AbortController DataCloneError true
+AbortSignal DataCloneError true
+TextEncoder DataCloneError true
+TextDecoder DataCloneError true
+TextEncoderStream DataCloneError true
+ReadableStreamDefaultReader DataCloneError true
+CompressionStream DataCloneError true
+ReadableStream DataCloneError true
+Headers DataCloneError true
+URL DataCloneError true
+URLSearchParams DataCloneError true
+Request DataCloneError true
+Response DataCloneError true
+FormData DataCloneError true
+WeakRef DataCloneError true
+array iterator DataCloneError true
+generator DataCloneError true
+async generator DataCloneError true
+Intl.NumberFormat DataCloneError true
+Intl.DateTimeFormat DataCloneError true
+Temporal.PlainDate DataCloneError true
+Temporal.Duration DataCloneError true
