@@ -87,7 +87,7 @@ jobs:
           if [ "$RUNTIME" = true ]; then node tools/lith-native.mjs archive
           else node tools/ci/toolchain.mjs adopt "$HOME/previous" runtime
           fi
-          node tools/build/package-outputs.mjs # they are sources of lith
+          node tools/build/package-outputs.mjs --twice # they are sources of lith
           if [ "$LITH" = true ]; then node tools/lith-native.mjs build
           else
             node tools/ci/toolchain.mjs adopt "$HOME/previous" lith

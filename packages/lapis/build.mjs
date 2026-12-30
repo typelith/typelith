@@ -1,10 +1,6 @@
 import {copyFileSync} from 'node:fs';
 for (const file of ['dom/dom.d.ts','jsx-types.d.ts','motion/keyframes.d.ts']) copyFileSync(new URL('src/'+file,import.meta.url),new URL('dist/'+file,import.meta.url));
 import {readFileSync,writeFileSync} from 'node:fs';
-// The compiler data file is the sole checked-in Lucide source.
-const data=readFileSync(new URL('../lapis-compiler/data/lucide.txt',import.meta.url),'utf8');
-writeFileSync(new URL('dist/host/native/icon-data.js',import.meta.url),'export const lucideData = '+JSON.stringify('\n'+data.trim()+'\n')+';\n');
-writeFileSync(new URL('src/host/native/icon-data.ts',import.meta.url),'// Generated from the compiler Lucide source; do not edit.\nexport const lucideData = '+JSON.stringify('\n'+data.trim()+'\n')+';\n');
 writeFileSync(new URL('dist/package.json',import.meta.url),JSON.stringify({type:'module',imports:{'#keyframes':'./host/web/values-web.js','#host':'./host/web/web.js','#native-test':'./host/web/web.js','#values-backend':{lith:'./host/native/values-native.js',default:'./host/web/values-web.js'}}})+'\n');
 import {readdirSync,mkdirSync,renameSync} from 'node:fs';
 import {dirname,join} from 'node:path';
