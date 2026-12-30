@@ -12,12 +12,12 @@ import { EFF_CALL, EFF_WRITE, OP_CALL, OP_CLASS_NEW, OP_DBG_SAFEPOINT, OP_FIELD_
 import { FK_INIT, type MirModule } from "../../mir/ir/body.ts";
 import { canonicalKeys, constantPatch } from "../hot-reload/hot-constants.ts";
 import { mirFuncDigest } from "../../mir/analysis/body-hash.ts";
-import { type ModuleMirInstances, instantiateModuleDev, lowerModuleMir1 } from "../../mir/pipeline/dev-pipeline.ts";
+import { instantiateModuleDev, lowerModuleMir1 } from "../../mir/pipeline/dev-pipeline.ts";
 import { fieldStorageRep } from "../../mir/ir/object-layout.ts";
 import type { ClassView, FieldView, LibItems, ProgramView } from "../../mir/ir/program-view.ts";
 import { typeEntryChildren } from "../../hir/types/type-walk.gen.ts";
 import { TY_BOOLEAN, TY_IFACE, TY_LIT, TY_NULL, TY_NUMBER, TY_STRING, TY_UNDEFINED, TY_UNION } from "../../hir/types/types.ts";
-import { makeDefKey } from "../../hir/ids.ts";
+import { asProgramTypeId, makeDefKey, splitDefKey } from "../../hir/ids.ts";
 import type { ReadableSeg } from "../../hir/tree/segment.ts";
 import {
   HOT_ABORTED_IMAGE, HOT_ABORTED_INIT, HOT_ABORTED_TYPES, HOT_APPLIED, HOT_RESTART_ISOLATES, MAIN_ISOLATE_ONLY,
@@ -25,7 +25,7 @@ import {
 import { missingFieldAction } from "../../emit/hot-reload/m5-hot-layout.ts";
 import { repSlotKind, emitReplacementUnit, type ReplacementUnit } from "../../emit/runtime/m5-program-units.ts";
 import type { RemoteHotJit } from "../codegen/backend.ts";
-import { liveInstances, type EmissionContext } from "../pipeline.ts";
+import { devModuleKeys, liveInstances, type EmissionContext } from "../pipeline.ts";
 import { pushAll } from "../../hir/tree/arrays.ts";
 
 /** Keep human diagnostics on one line. Structured symbol identities are left untouched. */
@@ -287,10 +287,10 @@ interface ModuleSnapshot {
   readonly view: ProgramView;
 }
 
-function moduleSnapshot(ctx: EmissionContext, key: string, types: HotTypes, index: (def: string) => number, previous?: ModuleSnapshot, initial?: ModuleMirInstances): ModuleSnapshot {
+function moduleSnapshot(ctx: EmissionContext, key: string, types: HotTypes, index: (def: string) => number, previous?: ModuleSnapshot): ModuleSnapshot {
   const seg = ctx.hirModules.get(key)!;
   const overloads = ctx.view.overloads?.get(seg.moduleKey);
-  const mir = initial?.mir1 ?? lowerModuleMir1(seg, ctx.view);
+  const mir = lowerModuleMir1(seg, ctx.view);
   const keys = canonicalKeys(seg, mir);
   const rows = new Map<string, number>();
   for (let i = 0; i < seg.declCount; i++) {
@@ -324,7 +324,7 @@ function moduleSnapshot(ctx: EmissionContext, key: string, types: HotTypes, inde
     }
     selected.add(def);
   }
-  const compiled = initial?.instances ?? instantiateModuleDev(ctx.view, mir, selected);
+  const compiled = instantiateModuleDev(ctx.view, mir, selected);
   const live = liveInstances(ctx.view, compiled.concat([...instances.values()].map(item => item.inst)),
     inst => instances.get(inst.defKey)?.refs ?? referencesOf(ctx.view, inst).defs);
   const generic = new Map(mir.funcs.map(fn => [fn.defIdx, fn]));
@@ -491,7 +491,7 @@ function changedCollection(ctx: EmissionContext, modules: ReadonlyMap<string, Mo
 // Diagnostics remain visible on abort. Unresolved calls and shared writes
 // must run in a fresh process, even when a later module is the one to throw.
 function unsafeInitializer(view: ProgramView, lib: LibItems | undefined, roots: readonly MirInstance[],
-    current: ReadonlyMap<string, InstanceSnapshot>): string | undefined {
+    find: (def: string) => InstanceSnapshot | undefined): string | undefined {
   if (!roots.length) return;
   const fresh = new Set(roots.map(inst => inst.module.moduleKey));
   const error = view.stdGlobalClasses().get("Error");
@@ -515,7 +515,7 @@ function unsafeInitializer(view: ProgramView, lib: LibItems | undefined, roots: 
       if (target === diagnostic) continue;
       // Error(message, options) may read a user-defined cause getter.
       if (target === errorCtor && body.listOperands(i).length <= 2) continue;
-      const callee = current.get(target);
+      const callee = find(target);
       if (!callee) return target;
       queue.add(callee.inst);
     }
@@ -535,6 +535,10 @@ export interface HotPlanResult {
   readonly accept?: (() => void) | undefined;
 }
 
+/** The running image could not be read: there is nothing to compare an edit with. */
+class ImageError extends Error {}
+
+/** The state of the running image. A module is read when a plan first needs it, so that no save waits for the whole program. */
 export class HotImageState {
   private readonly guarded: boolean;
   private readonly modules = new Map<string, ModuleSnapshot>();
@@ -564,21 +568,64 @@ export class HotImageState {
     }
   }
 
-  constructor(ctx: EmissionContext, initial?: readonly ModuleMirInstances[]) {
-    const byKey = new Map(initial?.map(m => [m.mir1.moduleKey, m]));
+  private readonly image: { readonly ctx: EmissionContext; readonly types: HotTypes };
+  private readonly known: ReadonlySet<string>;
+  private readonly unread: Set<string>;
+  private dependents: Map<string, string[]> | undefined;
+
+  /** `ctx` is the image's own: nothing may change it later. */
+  constructor(ctx: EmissionContext) {
     this.guarded = ctx.hot;
     this.workers = new WorkerReachability(ctx.entryInitOrders);
     this.reachable = ctx.view.reachableDefs;
     this.types = new HotTypes(ctx);
-    for (const key of ctx.view.initOrder) if (ctx.hirModules.has(key)) {
-      const state = moduleSnapshot(ctx, key, this.types, this.index, undefined, byKey.get(key));
+    this.image = { ctx, types: this.types };
+    this.known = new Set(devModuleKeys(ctx));
+    this.unread = new Set(this.known);
+  }
+
+  private read(key: string): ModuleSnapshot | undefined {
+    if (!this.unread.has(key)) return undefined;
+    try {
+      const state = moduleSnapshot(this.image.ctx, key, this.image.types, this.index);
       this.modules.set(key, state);
       this.indexCalls(state, true);
+      this.unread.delete(key);
+      return state;
+    } catch (e) {
+      throw new ImageError(e instanceof Error ? e.message : String(e));
     }
+  }
+
+  /** The modules of the image that can name a definition of `moduleKey`: they import from it or have one of its types, directly or through others. */
+  private dependentsOf(moduleKey: string): Iterable<string> {
+    if (this.dependents === undefined) {
+      const { program, hirModules } = this.image.ctx;
+      this.dependents = new Map();
+      for (const key of this.known) {
+        const seg = hirModules.get(key)!;
+        const names = new Set<string>();
+        for (let i = 0; i < seg.importCount; i++) names.add(seg.getImport(i).moduleKey);
+        const local = program.types.localToGlobalMapOf(seg.moduleKey);
+        for (let i = 1; local !== undefined && i < local.length; i++) {
+          const type = program.types.getType(asProgramTypeId(local[i]!));
+          if (type && "def" in type) names.add(splitDefKey(type.def).moduleKey);
+        }
+        for (const name of names) {
+          const list = this.dependents.get(name);
+          if (list) list.push(key);
+          else this.dependents.set(name, [key]);
+        }
+      }
+    }
+    const found = new Set([moduleKey]);
+    for (const key of found) for (const user of this.dependents.get(key) ?? []) found.add(user);
+    return found;
   }
 
   /** The same certified bodies used by the hot admission check. */
   inspectBodies(): MirInstance[] {
+    for (const key of this.unread) this.read(key);
     const result: MirInstance[] = [];
     for (const module of this.modules.values()) {
       for (const { inst } of module.instances.values()) result.push(inst);
@@ -587,12 +634,22 @@ export class HotImageState {
   }
 
   plan(ctx: EmissionContext, reused: ReadonlySet<string>, epoch: number, known?: (symbol: string) => boolean, phase?: (name: string) => void, lib?: LibItems, refresh = false): HotPlanResult {
+    try {
+      return this.compare(ctx, reused, epoch, known, phase, lib, refresh);
+    } catch (e) {
+      if (!(e instanceof ImageError)) throw e;
+      const restart = `[hot-restart] cannot read the running program (${e.message})`;
+      return { restart, issue: { code: "no_image", symbol: "", message: restart, before: null, after: null } };
+    }
+  }
+
+  private compare(ctx: EmissionContext, reused: ReadonlySet<string>, epoch: number, known?: (symbol: string) => boolean, phase?: (name: string) => void, lib?: LibItems, refresh = false): HotPlanResult {
     const barrier = (code: string, symbol: string): HotPlanResult => {
       const restart = `[hot-restart] ${code} for ${quoted(symbol)}`;
       return { restart, issue: { code, symbol, message: restart, before: null, after: null } };
     };
     if (!this.workers.compatible(ctx.entryInitOrders)) return barrier("worker_entries", "Worker");
-    const dirty = new Set(ctx.view.initOrder.filter(k => ctx.hirModules.has(k) && (!reused.has(k) || !this.modules.has(k))));
+    const dirty = new Set(ctx.view.initOrder.filter(k => ctx.hirModules.has(k) && (!reused.has(k) || !(this.known.has(k) || this.modules.has(k)))));
     if (this.reachable !== ctx.view.reachableDefs) for (const def of ctx.view.reachableDefs ?? []) {
       if (this.reachable?.has(def)) continue;
       const mod = ctx.view.decl(def)?.moduleKey;
@@ -620,10 +677,21 @@ export class HotImageState {
         }
       }
     };
-    for (const [key, state] of this.modules) {
+    const resident = (key: string, state: ModuleSnapshot) => {
       for (const [def, item] of state.instances) old.set(def, item);
       if (!dirty.has(key)) for (const [def, item] of state.instances) current.set(def, item);
-    }
+    };
+    const need = (key: string) => {
+      const state = this.read(key);
+      if (state) resident(key, state);
+    };
+    // Whoever can call or read what an edit changes has to be there before the callers are looked up
+    const needUsers = (def: string) => {
+      const owner = ctx.view.decl(def)?.moduleKey;
+      if (owner !== undefined) for (const key of this.dependentsOf(owner)) need(key);
+    };
+    for (const key of dirty) this.read(key);
+    for (const [key, state] of this.modules) resident(key, state);
     for (const key of dirty) {
       const previous = this.modules.get(key);
       const state = moduleSnapshot(ctx, key, types, this.index, previous);
@@ -661,6 +729,7 @@ export class HotImageState {
     }
     // An already executed importer may have taken a snapshot of the value.
     // Same-module literal reads are folded by M1 and compared in the body digest.
+    for (const global of globals) needUsers(global);
     for (const global of globals) for (const caller of callersOf(global)) {
       const item = current.get(caller);
       if (!item || !old.has(caller)) continue;
@@ -735,6 +804,8 @@ export class HotImageState {
         item = { ...item, inst, refs: referencesOf(ctx.view, inst).defs, certificate: types.body(ctx, inst, this.index(def)) };
         state.instances.set(def, item);
       }
+      // Nothing that runs can name a definition that the image does not have
+      if (prior) needUsers(def);
       const refs = [...callersOf(def)];
       const generation = reserved.get(def) ?? 0;
       let fork = item.inst.func.coroStep === true;
@@ -769,7 +840,12 @@ export class HotImageState {
     }
     const live = [...retained].map((body, i) => types.replay(body, this.indices.size + i, ctx.view, pending, generations));
     if (!checkHotPatch({ ctx: types.ctx, slots, fields, retained: live, changed: bodies })) return barrier("hot_certificate", "M4");
-    const effect = unsafeInitializer(ctx.view, lib, changed.filter(i => i.func.kind === FK_INIT && !constants.has(i.defKey)), current);
+    const find = (def: string) => {
+      const owner = ctx.view.decl(def)?.moduleKey;
+      if (owner !== undefined) need(owner);
+      return current.get(def);
+    };
+    const effect = unsafeInitializer(ctx.view, lib, changed.filter(i => i.func.kind === FK_INIT && !constants.has(i.defKey)), find);
     if (effect !== undefined) return barrier("module_init_effect", effect);
     const unit = refresh || changed.length || fresh.size ? emitReplacementUnit(ctx.view, changed, epoch, ctx.rt, ctx.native, newSlots, known, generations, this.generations, fresh, globals, ctx.sourceBytes, refresh) : undefined;
     const missing = unit?.unresolved[0];

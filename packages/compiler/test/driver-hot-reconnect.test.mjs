@@ -136,6 +136,7 @@ test("a resident mixed field reader permits a body edit but rejects moving its s
     console.log(read(new B()) + edit());`, { stdClosure: true }),
     { layoutHash: 1n, layoutSymbol: "lith_layout_v1", hot: true, abi: checkoutAbi });
   const image = new HotImageState(await context(1));
+  image.inspectBodies(); // reads the whole image, for the looks at its state below
   const mod = image.modules.get("demo:main.ts");
   assert.ok([...mod.classes.values()].some(c => c.fields.some(f => f.name === "x" && f.mixed)));
   const reader = [...mod.instances.values()].find(i => i.inst.defKey.endsWith("#read"));
