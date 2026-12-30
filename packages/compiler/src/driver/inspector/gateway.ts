@@ -148,6 +148,7 @@ export class InspectorGateway {
   recorder?: Recorder;
   private beat?: ReturnType<typeof setInterval>;
   private watchdog?: ReturnType<typeof setInterval>;
+  private readonly emptied: (() => void)[] = [];
   private logged = 0;
   /** When the latest frame from a target reached the message handler (after the transport decoded and verified it). */
   private arrivedAt = 0;
@@ -1052,6 +1053,7 @@ export class InspectorGateway {
   private remove(t: Target): void {
     if (t.thread === 0) this.recorder?.mark("target-exit");
     this.targets.delete(t.thread);
+    if (this.targets.size === 0) for (const done of this.emptied.splice(0)) done();
     if (this.focus === t.thread) this.focus = 0;
     for (const [ticket, route] of this.pending) {
       if (route.target !== t) continue;
@@ -1081,6 +1083,17 @@ export class InspectorGateway {
       this.remove(t);
       t.peer.close();
     }
+  }
+
+  /** Call when the program's process has ended and before [`close`]. Its exit and the last records of its connections are seen in no fixed order, and
+   * closing first answers a request whose reply is still on the way with "Target exited". Resolves when every isolate's connection has ended. */
+  ended(): Promise<void> {
+    if (this.targets.size === 0) return Promise.resolve();
+    return new Promise(resolve => {
+      // A connection that outlives its process must not hold up the exit.
+      const limit = setTimeout(resolve, 5000);
+      this.emptied.push(() => { clearTimeout(limit); resolve(); });
+    });
   }
 
   async close(): Promise<void> {

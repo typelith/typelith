@@ -236,3 +236,18 @@ test("a pause that takes effect after its request timed out leaves both sides pa
   assert.equal(state(), false);
   assert.equal(replies.filter(r => r.id === 1).length, 1);
 });
+
+test("a reply sent before the program exited is delivered when the exit is seen first", async t => {
+  const { g, ask, reply, commands, replies, target } = await setup(t);
+  ask(1, "Debugger.resume");
+  let ended = false;
+  // The process has exited; its connection has not been read to the end yet.
+  const over = g.ended().then(() => { ended = true; });
+  await flush();
+  assert.equal(ended, false);
+  reply(commands.at(-1), {});
+  target.message({ version: 1, type: "dev.exit", code: 0 });
+  target.message({ version: 1, type: "dev.close" });
+  await over;
+  assert.deepEqual(replies.filter(r => r.id === 1), [{ id: 1, result: {} }]);
+});
