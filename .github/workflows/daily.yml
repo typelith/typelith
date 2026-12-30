@@ -108,6 +108,11 @@ jobs:
       # The links of the prefix lead to files of the machine that made it
       - run: tar -xf "$RUNNER_TEMP/toolchain.tar" && node tools/lith-native.mjs prefix
       - run: cargo fetch --locked # some tests build crates offline
+      - if: contains(matrix.ids, 'runtime/embedded32')
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends qemu-system-arm
+          node tools/embedded32/embedded32.mjs setup
       - name: Run the suites
         env:
           IDS: ${{ matrix.ids }}
