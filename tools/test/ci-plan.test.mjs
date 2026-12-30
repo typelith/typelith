@@ -22,7 +22,10 @@ test("a sharded suite has a job for each shard, the other steps of an area share
   const e2e = suiteById("compiler/e2e").shards;
   assert.deepEqual(jobs.map(job => job.name), ["compiler/checker-module", ...Array.from({ length: e2e }, (_, i) => `compiler/e2e ${i + 1}/${e2e}`), "std/node", "compiler"]);
   assert.equal(jobs.at(-1).ids, "compiler/ir-spine compiler/u8-hot");
-  assert.deepEqual(notRun, ["compiler/instructions: no counters here", "packages/platform: no emulator here"]);
+  assert.deepEqual(notRun, ["compiler/instructions: no counters here", "packages/platform: in the daily run only"]);
+  const daily = matrixOf([step(["packages/platform"])], { together: false });
+  assert.deepEqual(daily.jobs.map(job => job.name), ["packages/platform 1/2", "packages/platform 2/2"]);
+  assert.deepEqual(daily.notRun, []);
 });
 
 test("a suite that needs the toolchain waits for it, and the longest jobs come first", () => {

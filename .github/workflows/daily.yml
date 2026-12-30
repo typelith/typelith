@@ -137,8 +137,26 @@ jobs:
           LITH_CACHE_VERIFY: "1"
         run: node tools/gates.mjs --tier mr --step "$ID" --shard "$SHARD"
 
+  # What no job of any platform ran is not green, and is said
+  unrun:
+    needs: [prepare, platforms]
+    if: ${{ !cancelled() && needs.prepare.outputs.moved == 'true' }}
+    name: files that ran nowhere
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: results-*
+          path: ${{ runner.temp }}/results
+      - run: node tools/ci/unrun.mjs "$RUNNER_TEMP/results"
+
   status:
-    needs: [prepare, platforms, install, cache]
+    needs: [prepare, platforms, install, cache, unrun]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

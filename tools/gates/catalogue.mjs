@@ -4,7 +4,7 @@
 //   id         <area>/<name>, what `--step` and `--explain` speak of
 //   step       the gate step that runs it (several Node suites are parts of the step node-tests)
 //   files      the Node test files of the suite
-//   needs      what has to be built or installed: runtime, inspect-runtime, lith, llvm, lean, browser, emulator,
+//   needs      what has to be built or installed: runtime, inspect-runtime, lith, llvm, lean, browser,
 //              counters (the processor counts instructions for us)
 //   domain     the part of scope.mjs that says whether a change concerns it (absent: never left out)
 //   lane       core or lapis; absent: both
@@ -12,6 +12,7 @@
 //   platforms  where it runs
 //   shards     the number of machines the continuous integration splits it over
 //   alone      takes so long that a pull request gives it a job of its own
+//   hosted     "daily": the continuous integration runs it once a day and not for a pull request
 //   warm       compiles so much that main keeps the compile cache of each shard for pull requests
 import { cleanupNames } from "./cleanup.mjs";
 
@@ -99,7 +100,7 @@ export const SUITES = [
   node("packages/data", "database, CRDT, HTTP/2 and 3, web and image packages", inPackages("db", "loro", "http", "web", "image"), { shards: 2 }),
   node("packages/platform", "capability packages of the platforms", inPackages("app", "audio", "background", "bindgen-android", "bindgen-darwin", "bindgen-dbus",
     "bindgen-windows", "biometrics", "bluetooth", "browser", "calendar", "camera", "clipboard", "contacts", "device", "keychain", "location", "media-library",
-    "nfc", "notifications", "os-tester", "passkeys", "picker", "play-billing", "sensors", "share", "shortcut", "speech", "storekit", "tray", "video", "webview", "window"), { needs: [...BUILT, "emulator"] }),
+    "nfc", "notifications", "os-tester", "passkeys", "picker", "play-billing", "sensors", "share", "shortcut", "speech", "storekit", "tray", "video", "webview", "window"), { hosted: "daily", shards: 2 }),
   node("tools/node", "hosts, LLVM bindings, build tools and the gates themselves", /^(?:tools\/|packages\/(?:host-node|host-native|llvm)\/)/),
 
   row("compiler/cache-verify", "cache-verify-canary", "cached results equal fresh ones", { alone: true, needs: BUILT, domain: "cache-verify", lane: "core" }),

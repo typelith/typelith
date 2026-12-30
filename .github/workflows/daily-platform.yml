@@ -71,16 +71,36 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends qemu-system-arm
           rustup target add thumbv8m.main-none-eabihf
+      # what of the capability packages needs no device: a private message bus, and for Android the JDK and two jars of the SDK
+      - if: contains(matrix.ids, 'packages/platform') && runner.os == 'Linux'
+        run: |
+          command -v dbus-daemon || { sudo apt-get update && sudo apt-get install --yes --no-install-recommends dbus-daemon; }
+          # the arm64 machines come without the SDK; the tests that need it then say so
+          if [ -n "${ANDROID_HOME:-}" ] && [ -n "${JAVA_HOME:-}" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-29" "platforms;android-35" > /dev/null
+            echo "JAVAC=$JAVA_HOME/bin/javac" >> "$GITHUB_ENV"
+            echo "LITH_ANDROID_JAR=$ANDROID_HOME/platforms/android-29/android.jar" >> "$GITHUB_ENV"
+          fi
+          echo "LITH_HOME=$PWD/out/toolchain/$(uname -m)-unknown-linux-gnu" >> "$GITHUB_ENV"
       - name: Run the suites
         env:
           RUNS: ${{ matrix.ids }}
           SHARD: ${{ matrix.shard }}
         run: |
+          set -o pipefail
           red=0
           for run in $RUNS; do
-            node tools/gates.mjs --tier daily --step "$run" ${SHARD:+--shard "$SHARD"} || red=1
+            node tools/gates.mjs --tier daily --step "$run" ${SHARD:+--shard "$SHARD"} | tee -a "$RUNNER_TEMP/output" || red=1
           done
+          grep -E '^(RESULT|NOT-RUN) ' "$RUNNER_TEMP/output" > "$RUNNER_TEMP/results" || true
           exit $red
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ inputs.platform }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/results
+          retention-days: 3
+          if-no-files-found: ignore
 
   not-run:
     needs: build
