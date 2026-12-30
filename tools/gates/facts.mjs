@@ -23,8 +23,8 @@ const LIST = new Set(["readdirSync", "readdir", "opendirSync", "opendir", "globS
  */
 export function factsOf(file, text) {
   if (SCRIPT.test(file)) return scriptFacts(file, text);
-  // `paths` of a tsconfig is a table: what an import resolves to is found at the import
-  if (/(?:^|\/)tsconfig[\w.-]*\.json$/.test(file)) text = text.replace(/"paths"\s*:\s*\{[^{}]*\}/, "");
+  // `paths` of a tsconfig is a table: what an import resolves to is found at the import. inputs.mjs reads what is inherited
+  if (/(?:^|\/)tsconfig[\w.-]*\.json$/.test(file)) text = text.replace(/"paths"\s*:\s*\{[^{}]*\}|"(?:extends|jsxImportSource)"\s*:\s*(?:"[^"]*"|\[[^\]]*\])/g, "");
   const code = !CONFIGURES.test(file) ? "" : /\.(?:json|html)$/.test(file) ? text : text.replace(/(?<=^|\s)(?:#|--\s).*/gm, "");
   return { imports: [], paths: [], tokens: [...tokensIn(code)], words: [], exports: {} };
 }

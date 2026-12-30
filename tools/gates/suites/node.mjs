@@ -51,7 +51,7 @@ export function runTests({ suite, files, shard, workers }) {
   const failed = atWidth(workers, () => prepare(chosen, suite));
   if (failed) return failed;
   // each group also runs after a red one: a known red must not hide that the others never ran
-  const results = groups.filter(({ files }) => files.length).map(({ files, alone }) => [files, alone ? nodeFiles(files, 1, { env: widthEnv(workers) }) : nodeFiles(files, workers)]);
+  const results = groups.filter(({ files }) => files.length).map(({ files, alone }) => [files, alone ? nodeFiles(files, 1, { env: widthEnv(workers), limitMs: suite.limitMs }) : nodeFiles(files, workers, { limitMs: suite.limitMs })]);
   const bad = results.filter(([, r]) => !r.ok), counts = results.map(([, r]) => r.notRunTests).filter(Boolean);
   const notRunTests = counts.length ? Object.fromEntries(Object.keys(counts[0]).map(kind => [kind, counts.reduce((sum, count) => sum + count[kind], 0)])) : undefined;
   return { ...(bad[0] ?? results[0])[1], notRunTests, why: bad.map(([, r]) => r.why).join("; ") };

@@ -4,7 +4,7 @@
 //   node tools/gates/scope.mjs --explain <path>    one line for each suite that reads the file: the way that leads there
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { basePackages, changedSuites, lockChanges, onlyScripts, resolvesAlike } from "./base.mjs";
+import { basePackages, cargoChanges, changedSuites, lockChanges, onlyScripts, resolvesAlike } from "./base.mjs";
 import { inTier, MACHINES, SUITES } from "./catalogue.mjs";
 import { Inputs, reached, within } from "./inputs.mjs";
 import { nodePlan } from "./test-files.mjs";
@@ -17,40 +17,49 @@ export const LOADED = ["code:packages/host-node/src/ts-loader.mjs", "code:tools/
  * How suites are started, in a pull request and by hand. A change here can break the start of any suite and the result of none, so
  * it runs its own tests and one suite of every kind.
  */
-const HARNESS = [...LOADED, "run:tools/gates.mjs", "run:tools/ci/plan.mjs", "run:tools/ci/verdict.mjs", "run:.github/workflows/pr.yml"];
+const WORKFLOW = "run:.github/workflows/pr.yml";
+const HARNESS = [...LOADED, "run:tools/gates.mjs", "run:tools/ci/plan.mjs", "run:tools/ci/verdict.mjs", WORKFLOW];
 /** Its modules. A suite that shares one is none the worse for it, but the tests that load one test it. */
 export const HARNESS_FILE = /^tools\/(?:gates\.mjs$|gates\/|ci\/)/;
 /** Old numbers here cost balance between machines, never a result. */
 const HARMLESS = new Set(["tools/gates/test-times.json"]);
 
 /** Read by no suite: by people, by GitHub, by an editor, by git, or by a check that runs for every change. */
-export const NOBODY = [/\.md$/, /^docs\//, /(?:^|\/)\.git(?:ignore|attributes)$/, /^\.oxlintrc\.json$/, /^\.github\/(?:ISSUE_TEMPLATE|workflows)\//,
+export const NOBODY = [/\.md$/, /^docs\//, /(?:^|\/)\.git(?:ignore|attributes)$/, /^\.oxlintrc\.json$/, /^\.github\/(?:ISSUE_TEMPLATE|workflows|actions\/runtime-list)\//,
   // tools that a person starts, most of them on a device or with sources from elsewhere
   /^tools\/(?:ext-source|ext-select|platform-env|ui-soak|bench\/operations|intl-dfz|regex-dfz|inspector)\//, /^tools\/(?:dfz|stress\/measure-resident-check|corpus\/corpus-fetch|fuzz\/fuzz-graph|fuzz\/fuzz-mutate|lapis\/gen-ui-(?:font|icons))\.mjs$/,
-  /^packages\/(?:http\/test\/(?:bench\.mjs|size\/)|lapis-editor\/test\/(?:web|native)\/|(?:i18n|lapis-compiler)\/test\/vite-build\.mjs|db\/test\/server\/|loro\/test\/sync|camera\/test\/android\/scene\.png|bindgen-android\/test-support\/(?:gen\.sh|lith-native\.json))/, /^tools\/darwin\/audit\.mjs$/, /^examples\/ios-todolist\//];
+  /^packages\/(?:http\/test\/(?:bench\.mjs|size\/)|lapis-editor\/test\/(?:web|native)\/|(?:i18n|lapis-compiler)\/test\/vite-build\.mjs|db\/test\/server\/|loro\/test\/sync|camera\/test\/android\/scene\.png|bindgen-android\/test-support\/(?:gen\.sh|lith-native\.json)|bindgen-windows\/bindgen\/windows\/win32\.roots$)/, /^tools\/darwin\/audit\.mjs$/, /^examples\/ios-todolist\//];
+/** The type check of every change reads these; suites that run code know no types. */
+const TYPE_CHECKED = /^packages\/[^/]+\/(?:src\/.*\.tsx?|tsconfig\.json)$/;
 /** What every import of every module is resolved with. */
 export const RESOLUTION = ["pnpm-lock.yaml", "package.json", "pnpm-workspace.yaml"];
+/** What every suite runs on. */
+const MACHINE = ["mise.toml"];
 
 const isTest = file => file.endsWith(".test.mjs");
 let shared;
-/** The graph of the checkout. One for a process. */
-export const inputsOf = (root = REPO_ROOT) => shared?.root === root ? shared : shared = new Inputs(root);
+/** The graph of the checkout, with the files `gone` that a change removes. The last one is kept. */
+export const inputsOf = (root = REPO_ROOT, gone = []) => shared?.root === root && shared.gone.size === gone.length && gone.every(file => shared.gone.has(file)) ? shared : shared = new Inputs(root, gone);
 
 /** Where a suite, or a test file of one, starts to read. */
 export function startsOf(suite, inputs) {
   const nodes = (suite.reads ?? []).flatMap(path => {
-    if (path === "crates/") return [...inputs.crates.keys()].map(crate => "crate:" + crate);
+    if (path === "crates/") return [...[...inputs.crates.keys()].map(crate => "crate:" + crate), LINTS];
     return path.endsWith("/") ? ["project:" + path] : inputs.files.has(path) ? ["run:" + path] : [path];
   });
+  const args = suite.args?.({ tier: suite.when, threads: 1, seeds: () => "" }) ?? [];
   // a body can be that of several suites: what each of them reads stands in its row
-  return [...nodes, ...suite.script ? ["run:" + suite.script] : [], ...suite.body ? ["loads:" + suite.body] : []];
+  return [...nodes, ...args.filter(arg => inputs.files.has(arg)), ...suite.script ? ["run:" + suite.script] : [], ...suite.body ? ["loads:" + suite.body] : []];
 }
+
+/** The lints of the root manifest: a program is the same with others, but the crates may no longer compile. */
+const LINTS = "cargo:lints";
 
 const known = new WeakMap();
 /** Everything that runs by itself: each test file, and each other suite. The checks of every change are not among them. */
 export function units(inputs) {
   if (known.has(inputs)) return known.get(inputs);
-  const all = [], plan = nodePlan(inputs.root, [...inputs.files]);
+  const all = [], plan = nodePlan(inputs.root, [...inputs.files].filter(file => !inputs.gone.has(file)));
   known.set(inputs, all);
   for (const suite of SUITES) {
     if (suite.when === "check") continue;
@@ -77,7 +86,8 @@ function closureOf(inputs, unit, untilRuntime) {
  * chose a suite or a test file.
  */
 export function select(changed, { root = REPO_ROOT, base, built } = {}) {
-  const inputs = inputsOf(root), seeds = new Map(), rows = new Set();
+  const now = inputsOf(root), removed = changed.filter(path => !now.files.has(path) || now.gone.has(path));
+  const inputs = inputsOf(root, removed), seeds = new Map(), rows = new Set();
   const suites = new Set(), files = new Set(), crates = new Set(), why = new Map();
   let all = changed.length ? undefined : "nothing is changed, so there is nothing to choose by";
   const verdict = built?.all === null ? built : undefined;
@@ -94,12 +104,18 @@ export function select(changed, { root = REPO_ROOT, base, built } = {}) {
         for (const importer of importers) seeds.set(importer === "." ? "package.json" : `manifest:${importer}/package.json`, "pnpm-lock.yaml");
       }
     }
+    const cargo = seeds.has("Cargo.toml") ? cargoChanges(root, base) : undefined;
+    if (cargo) {
+      seeds.delete("Cargo.toml");
+      if (cargo.length) seeds.set(LINTS, "Cargo.toml");
+    }
     if (seeds.has("package.json") && onlyScripts(root, base)) seeds.delete("package.json");
     if (seeds.has("tools/gates/catalogue.mjs")) for (const row of changedSuites(root, base) ?? []) rows.add(row.id);
-    const gone = changed.filter(path => /^packages\/[^/]+\/package\.json$/.test(path) && !inputs.files.has(path));
+    const gone = changed.filter(path => /^packages\/[^/]+\/package\.json$/.test(path) && inputs.gone.has(path));
     if (gone.length) for (const [dir, { name }] of basePackages(root, base)) if (gone.includes(`packages/${dir}/package.json`)) seeds.set("npm:" + name, `packages/${dir}/package.json`);
   }
   for (const path of RESOLUTION) if (seeds.has(path)) all ??= `${path} decides what every module resolves to`;
+  for (const path of MACHINE) if (seeds.has(path)) all ??= `${path} says which Node runs every suite`;
   if (verdict) for (const key of verdict.keys) if (key.startsWith("lith:native:")) seeds.set("module:" + key.slice(12), "the built runtime");
   if (verdict?.licenses) seeds.set("tools/build/licenses.mjs", "the built runtime");
 
@@ -125,7 +141,9 @@ export function select(changed, { root = REPO_ROOT, base, built } = {}) {
 
   // One suite of every kind: how it is started, whether it waits for the build, and what a machine installs for it
   const started = all ? undefined : cause({ starts: HARNESS, apart: new Set(BUILT_BEFORE) });
-  if (started) for (const unit of oneOfEachKind(every, suites, started.startsWith(".github/"))) take(unit, `${started}, which starts every suite`);
+  // what sets a machine up is read by the workflow, but not through the scripts that choose and start the suites
+  const machine = started && cause({ starts: [WORKFLOW], apart: new Set([...BUILT_BEFORE, ...HARNESS.filter(node => node !== WORKFLOW)]) });
+  if (started) for (const unit of oneOfEachKind(every, suites, machine !== undefined)) take(unit, `${started}, which starts every suite`);
   inputs.save();
   return { all, suites, files, crates, why };
 }
@@ -150,9 +168,15 @@ function oneOfEachKind(units, chosen, machine) {
 /** The tracked files that no suite reads and that NOBODY does not name. */
 export function unread(root = REPO_ROOT) {
   const inputs = inputsOf(root), seen = new Set(), starts = [...HARNESS, ...units(inputs).flatMap(({ starts }) => starts), ...SUITES.filter(({ when }) => when === "check").map(({ body }) => "run:" + body), ...RESOLUTION];
-  for (const node of reached(inputs, starts).keys()) seen.add(node.replace(/^(?:run|program|loads|code|manifest):/, ""));
+  for (const node of reached(inputs, starts).keys()) seen.add(node.replace(/^(?:run|program|loads|code|config|manifest):/, ""));
   inputs.save();
-  return [...inputs.files].filter(file => !seen.has(file) && !NOBODY.some(pattern => pattern.test(file))).sort();
+  return [...inputs.files].filter(file => !seen.has(file) && !TYPE_CHECKED.test(file) && !NOBODY.some(pattern => pattern.test(file))).sort();
+}
+
+/** The paths that lead into too much, `{ file, path }`, once for each module that has one. */
+export function unfollowed(root = REPO_ROOT) {
+  unread(root); // it goes through the whole graph
+  return [...new Map(inputsOf(root).vague.map(found => [found.file + "\0" + found.path, found])).values()];
 }
 
 if (import.meta.main) {

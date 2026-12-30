@@ -16,7 +16,7 @@ import { lapisHits, ratchetReport, walkFiles } from "../ratchet.mjs";
 import { crossRootEscapes } from "../repo-boundary.mjs";
 import { mergeBase } from "../change.mjs";
 import { stripTsComments } from "../lex-strip.mjs";
-import { unread } from "../scope.mjs";
+import { unfollowed, unread } from "../scope.mjs";
 import {
   checkCoreJsonExemptList, checkFormalOwned, checkNoCompilerFfiImports, checkNoCoreJson, checkTypeEntryParity,
   letRatchet, snapshotSurface, sourceFiles, surfaceDiff, topLevelLets, topLevelMutableSlots,
@@ -230,7 +230,8 @@ export const suites = Object.fromEntries(Object.entries({
   "macro-keys": node("tools/lapis/gen-macro-keys.mjs", "--check"),
   "formal-stamp": node("formal/stamp.mjs", "--check"),
   "test-discovery": () => testDiscovery(root),
-  "inputs": lists(() => unread().map(file => `${file}: no suite reads it. Let one name it, or say in tools/gates/scope.mjs that nobody does`)),
+  "inputs": lists(() => [...unread().map(file => `${file}: no suite reads it. Let one name it, or say in tools/gates/scope.mjs that nobody does`),
+    ...unfollowed().map(({ file, path }) => `${file}: only the start of a path is known, ${path || "the whole repository"}. Write more of it in one piece, or say in tools/gates/inputs.mjs what it means`)]),
   "workspace-links": workspaceLinks,
   "oxlint": oxlintGate,
   "tsc": tsc,

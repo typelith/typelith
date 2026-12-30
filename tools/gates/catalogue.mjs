@@ -40,6 +40,8 @@ const CLEANUP = {
   "rust-sync": "Rust lists that have to agree with TypeScript do",
   "config-and-env-sync": "environment variables and settings are documented and read in one place",
 };
+/** What `lake build` takes. */
+const MODEL = ["formal/LithFormal/", "formal/LithFormal.lean", "formal/lakefile.toml", "formal/lake-manifest.json", "formal/lean-toolchain"];
 const verified = { LITH_VERIFY_MIR: "1", LITH_VERIFY_HIR: "1" };
 const corpus = (...mode) => ({ script: "tools/corpus-run.mjs", args: ({ shard, threads }) => [...mode, "--check", "--listed", ...shard ? ["--shard", shard] : [], "--jobs", String(threads)], env: verified, splits: true });
 const webPlatform = mode => ({ script: "tests/wpt/temporal/run-corpus.mjs", args: () => ["--mode", mode] });
@@ -88,7 +90,7 @@ export const SUITES = [
   row("build/lith", "the previous generation builds the compiler of this checkout", { body: "tools/gates/suites/builds.mjs" }, { needs: ["runtime", "llvm"], reads: ["lith"] }),
   row("build/internal-system", "the declarations read from the runtime are current", { script: "tools/gen.mjs", args: () => ["--only", "internal-system", "--check"] }, { needs: ["runtime"], reads: ["runtime"] }),
   row("compiler/checker-module", "the native checker writes the TIR the Node host writes", { body: "tools/gates/suites/builds.mjs" }, { needs: [...BUILT, "checker-cache"], reads: ["lith"] }),
-  row("lean/types", "the type operations agree with the model", { body: "tools/gates/suites/lean.mjs" }, { needs: ["lean", ...BUILT], reads: ["formal/LithFormal/", "tools/corpus/check-corpus.mjs", "tests/trace/", "lith"] }),
+  row("lean/types", "the type operations agree with the model", { body: "tools/gates/suites/lean.mjs" }, { needs: ["lean", ...BUILT], reads: [...MODEL, "tools/corpus/check-corpus.mjs", "tests/trace/", "lith"] }),
   row("compiler/ir-spine", "fixed programs lower to the recorded IR", { script: "tools/ir-spine.mjs", args: () => ["--check"], env: verified }, { needs: BUILT, reads: ["tests/spine/"] }),
   row("std/corpus", "the standard library compiles and behaves as recorded", { script: "tools/corpus/std-corpus.mjs" }, { needs: BUILT, cores: 4 }),
   row("compiler/std-reachability", "a program links only the std it reaches", inCompiler("e2e-std-reachability"), { needs: BUILT }),
@@ -100,7 +102,7 @@ export const SUITES = [
   row("rust/napi-addons", "the N-API addons of the tests of lith-core", { body: "tools/gates/suites/cargo.mjs" }, { reads: ["crates/lith-core/tests/napi-addons/", "crate:lith-core"] }),
   ...["inspect", "runtime-all", "all"].map(name => row("rust/" + name, `cargo tests, features ${name}`, { body: "tools/gates/suites/cargo.mjs" }, { when: "daily", reads: ["crates/"] })),
 
-  row("lean/admission", "guards admit what the model admits", { script: "formal/canaries/guard.sh" }, { needs: ["lean", ...BUILT], reads: ["formal/LithFormal/"] }),
+  row("lean/admission", "guards admit what the model admits", { body: "tools/gates/suites/lean.mjs" }, { needs: ["lean", ...BUILT], reads: ["formal/canaries/guard.sh", ...MODEL, "lith"] }),
   row("compiler/instructions", "instruction counts of fixed programs do not grow", { script: "tools/bench.mjs", args: () => ["--ratchet"] }, { needs: [...BUILT, "counters"], lease: "own" }),
   row("lapis/ir-audit", "no new allocation or escape in the Lapis IR", { script: "tools/lapis/lapis-ir-audit.mjs", args: () => ["--escape", "--check", "--baseline", "tools/lapis/ir-audit-baseline.json"] }, { needs: BUILT }),
 
@@ -132,7 +134,7 @@ export const SUITES = [
   row("compiler/bootstrap", "three stages with the same bytes, and a moved prefix works", { body: "tools/gates/suites/builds.mjs" }, { when: "daily", needs: ["runtime", "llvm"], reads: ["lith"] }),
   row("lapis/traces", "Lapis UI programs render the recorded frames", { script: "tests/lapis-probe/run-traces.mjs" }, { when: "daily", needs: BUILT, reads: ["examples/"] }),
   row("product/linux-real", "Linux desktop services for real", { body: "tools/gates/suites/linux-real.mjs" }, { when: "daily", needs: [...BUILT, "desktop"], cores: 4, reads: ["tests/linux-env/", "tests/linux-env/real.sh"] }),
-  row("product/installed-lapis", "the Lapis template builds and runs on an installed toolchain", inCompiler("e2e-installed-lapis"), { when: "daily", needs: BUILT }),
+  row("product/installed-lapis", "the Lapis template builds and runs on an installed toolchain", inCompiler("e2e-installed-lapis"), { when: "daily", needs: BUILT, limitMs: 3 * 60 * 60_000 }),
   row("lapis/editor-random", "the editor under random edits", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/lapis-editor/test/engine.test.mjs"] }),
   row("runtime/embedded32", "32-bit embedded builds", { script: "tests/embedded32/run.sh" }, { when: "daily", needs: ["llvm", "qemu-arm"], reads: ["runtime"] }),
   row("compiler/fuzz-mir", "random MIR programs", { script: "tools/fuzz/fuzz-mir.mjs", args: ({ seeds, threads, tier }) => ["--seeds", seeds(tier === "release" ? 10000 : 2000), "--jobs", String(threads)], env: verified, splits: true }, { when: "daily", needs: BUILT }),

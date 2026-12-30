@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { changedImporters, changedSuites } from "../gates/base.mjs";
+import { cargoChanges, changedImporters, changedSuites } from "../gates/base.mjs";
 import { REPO_ROOT, select } from "../gates/scope.mjs";
 import { compareBuilds, licensesOfShards } from "../gates/built.mjs";
 
@@ -86,6 +86,21 @@ describe("the lock file as data", () => {
     const text = readFileSync(join(REPO_ROOT, "pnpm-lock.yaml"), "utf8");
     assert.deepEqual(changedImporters(text, text), []);
   });
+});
+
+it("lints of the root manifest of Cargo are told from what a crate is built with", () => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), "gates-cargo-"));
+  const file = join(dir.path, "Cargo.toml"), git = (...args) => execFileSync("git", ["-C", dir.path, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" });
+  const manifest = '[workspace]\nmembers = ["a"]\n\n[workspace.lints.rust]\nunused = "deny"\n\n[profile.release]\nlto = true\n';
+  writeFileSync(file, manifest);
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "base");
+  for (const [text, expected] of [["# a comment\n" + manifest, []], [manifest.replace("deny", "warn"), ["workspace.lints.rust"]], [manifest.replace("true", "false"), undefined],
+    [manifest.replace("deny", "warn").replace('"a"', '"a", "b"'), undefined]]) {
+    writeFileSync(file, text);
+    assert.deepEqual(cargoChanges(dir.path, "HEAD"), expected, text);
+  }
 });
 
 it("a row of the catalogue concerns its own suite", () => {

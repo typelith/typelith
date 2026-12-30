@@ -6,10 +6,11 @@
 // Nodes: a file is its path, and stands for its content alone. `run:<file>` is loaded by Node, started or read as a project, with
 // all it leads to; `program:<file>` is compiled by lith, for which types count too. All names with a common
 // start, such as a directory, are `below:<start>`; as a project, whose programs are compiled, `project:<start>`. `loads:<file>` is
-// a module without the files it names, `code:<file>` one for whose imports that is true as well. `manifest:<file>` is what a
+// a module without the files it names, `code:<file>` one for whose imports that is true as well, `config:<file>` a tsconfig that
+// another one extends. `manifest:<file>` is what a
 // package.json says to who resolves an import. The others are `lith`, `lith:<command>`, `runtime`, `module:<name>`, `crate:<name>` and `npm:<name>`.
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { writeFileAtomicSync } from "../../packages/host-node/src/atomic-file.mjs";
 import { componentFiles } from "../build/component-inputs.mjs";
@@ -17,18 +18,20 @@ import { factsOf } from "./facts.mjs";
 import { tracked } from "./tracked.mjs";
 
 /** Whoever imports or starts one of these gets what it builds, and not all that its code names. */
-const BUILDS = new Map([["tools/lib/native-lith.mjs", "lith"], ["tools/lith-native.mjs", "lith"],
-  ["tools/build/liblith-cas.mjs", "runtime"], ["tools/build/archive-check.mjs", "runtime"], ["tools/build/checker-archive.mjs", "lith"],
-  ["tools/build/archive-seen.mjs", undefined]]); // notes what the others found, and names them
+const BUILDS = new Map([["tools/lib/native-lith.mjs", ["lith"]], ["tools/lith-native.mjs", ["lith"]],
+  ["tools/build/liblith-cas.mjs", ["runtime"]], ["tools/build/archive-check.mjs", ["runtime"]], ["tools/build/checker-archive.mjs", ["runtime", "below:crates/lith-checker/", "below:tsrs/"]],
+  ["tools/build/archive-seen.mjs", []]]); // notes what the others found, and names them
 
 /** These name files of the repository to talk about them. What they import is read, what they name is not. */
-// The last three are static checks, which run for every change, and lend their functions
-const NAMES = new Set(["tools/gates/catalogue.mjs", "tools/gates/scope.mjs", "tools/gates/inputs.mjs", "tools/ci/verdict.mjs", "tools/test/gates-scope.test.mjs",
-  "tools/gates/surface.mjs", "tools/gates/unsafe-boundary.mjs", "tools/gates/stray-tests.mjs"]);
+// It loads the body of the one suite that it runs, which that suite's row leads to
+const GATES = "tools/gates.mjs";
+// Cargo.toml and the lock file are lists of what others are. The last three are static checks, which run for every change, and lend their functions
+const NAMES = new Set(["Cargo.toml", "pnpm-lock.yaml", "tools/gates/catalogue.mjs", "tools/gates/scope.mjs", "tools/gates/inputs.mjs", "tools/ci/verdict.mjs", "tools/test/gates-scope.test.mjs",
+  "tools/gates/test-files.mjs", "tools/gates/surface.mjs", "tools/gates/unsafe-boundary.mjs", "tools/gates/stray-tests.mjs"]);
 
 /**
  * The commands of lith that no build of a program goes through, and their sources. The command line imports them all, so no graph
- * can tell them apart. A test that has such a command among its strings reads them.
+ * can tell them apart. A script or test that has such a command among its strings reads them.
  */
 const COMMANDS = {
   bindgen: ["packages/compiler/src/bindgen/"],
@@ -41,10 +44,14 @@ const COMMANDS = {
  * that has it. One that is not here, and that no name in the same module completes, is an error of the check `inputs`.
  */
 const MEANS = new Map([
+  // a package on npm is what its `files` name, with the readme, whose examples npm-try.mjs builds
+  ["tools/build/npm-pack.mjs", /^packages\/[^/]+\/README\.md$/],
   // the programs of the platforms, found by a pattern
   ["packages/lapis-capability-types/test/programs.test.mjs", /^packages\/[^/]+\/test\/(?:android|linux|windows)\/[^/]+\.tsx?$/],
-  // it names all it expects to find
-  ["packages/compiler/test/bindgen-dbus-packages.test.mjs", undefined], ["tools/gen.mjs", undefined], ["tools/test/gen-steps.test.mjs", undefined], ["tools/bench.mjs", undefined],
+  // the scripts that generate the D-Bus bindings, what they read, and what they wrote
+  ["packages/compiler/test/bindgen-dbus-packages.test.mjs", /^packages\/[^/]+\/(?:bindgen\/linux\/|src\/gen\/[^/]+\.dbus\.gen\.ts$)/],
+  // names in the same module say what they complete it with
+  ["tools/gen.mjs", undefined], ["tools/test/gen-steps.test.mjs", undefined], ["tools/bench.mjs", undefined],
   ["packages/lapis-capability-types/test/support/browser.mjs", undefined], ["tests/lapis-probe/census.mjs", undefined], ["tools/test/test-results.test.mjs", undefined],
   // .git
   ["packages/host-node/src/cache-root.mjs", undefined],
@@ -56,15 +63,19 @@ const MEANS = new Map([
 /** A crate that is linked with a native module and declares none. */
 const LINKED_WITH = new Map([["lith-presentation", "lapis"]]);
 
+/** `jsxImportSource` of every program with JSX. */
+const JSX = "@lapisui/core";
 const SCRIPT = /\.[cm]?[jt]sx?$/, SOURCE = /\.tsx?$/;
 /** The large directories at the root. "Everything below" one of them says nothing. */
 const wide = start => ["", "packages", "crates", "tools", "tests", "formal"].includes(start.replace(/\/$/, ""));
 
-/** Whether `file` is in a node `below:…` or `project:…`. A test is no part of what it lies in, nor are the tests of a package of its sources. */
+const isConfig = file => /(?:^|\/)tsconfig[\w.-]*\.json$/.test(file);
+
+/** Whether `file` is in a node `below:…` or `project:…`. A test is no part of what it lies in, nor are the tests of a package and its readme of its sources. */
 export function within(node, file) {
   if (!/^(?:below|project):/.test(node)) return false;
   const start = node.slice(node.indexOf(":") + 1);
-  return file.startsWith(start) && !file.endsWith(".test.mjs") && !(/^packages\/[^/]+\/$/.test(start) && /^(?:test|test-support|bench)\//.test(file.slice(start.length)));
+  return file.startsWith(start) && !file.endsWith(".test.mjs") && !/^packages\/[^/]+\/README\.md$/.test(file) && !(/^packages\/[^/]+\/$/.test(start) && /^(?:test|test-support|bench)\//.test(file.slice(start.length)));
 }
 
 export class Inputs {
@@ -72,9 +83,11 @@ export class Inputs {
   /** Paths that lead to too much, by the module that has them: { file, path }. */
   vague = [];
 
-  constructor(root, files = tracked(root)) {
+  /** `gone`: files that a change removes. What would read them is found as if they were still there. */
+  constructor(root, gone = []) {
     this.root = root;
-    this.files = new Set(files);
+    this.gone = new Set(gone);
+    this.files = new Set([...tracked(root), ...gone]);
     this.#sorted = [...this.files].sort();
     this.#cacheFile = join(root, "out/gates-facts.json");
     // the facts follow from the text, the name and the two modules that make them
@@ -84,7 +97,8 @@ export class Inputs {
     this.packages = new Map([...this.files].filter(file => /^packages\/[^/]+\/package\.json$/.test(file) && existsSync(join(root, file)))
       .map(file => [posix.dirname(file), JSON.parse(readFileSync(join(root, file), "utf8"))]).map(([dir, manifest]) => [manifest.name, { dir, manifest }]));
     this.#readCrates();
-    this.component = componentFiles(root);
+    const lists = componentFiles(root);
+    this.component = Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, [...list, ...gone.filter(file => this.#wasIn(list, file))]]));
   }
 
   #hash = bytes => createHash("sha256").update(bytes).digest("hex").slice(0, 32);
@@ -118,6 +132,13 @@ export class Inputs {
     const found = [];
     while (this.#sorted[low]?.startsWith(start)) found.push(this.#sorted[low++]);
     return found;
+  }
+  /** Whether the nearest directory above a file that is gone has others of `list`, which is made by going through directories. */
+  #wasIn(list, file) {
+    for (let dir = posix.dirname(file); dir !== "."; dir = posix.dirname(dir)) {
+      if (this.below(dir + "/").some(other => !this.gone.has(other))) return list.some(other => other.startsWith(dir + "/"));
+    }
+    return false;
   }
   #isDirectory = path => this.below(path.endsWith("/") ? path : path + "/").length > 0;
 
@@ -155,7 +176,28 @@ export class Inputs {
     return [...this.crates].filter(([, { dir }]) => file.startsWith(dir + "/")).sort((a, b) => b[1].dir.length - a[1].dir.length)[0]?.[0];
   }
 
+  /** The crate of a directory, which leads to those it depends on. */
+  #crateAt(dir) {
+    const name = this.crateOf(dir + "/");
+    return name && this.crates.get(name).dir === dir.replace(/\/$/, "") ? "crate:" + name : undefined;
+  }
+
   // ---- Edges ----
+
+  #config(file) {
+    try { return JSON.parse(readFileSync(join(this.root, file), "utf8").replace(/^\s*\/\/.*$/gm, "").replace(/,(?=\s*[}\]])/g, "")); } catch { return {}; } // gone, or for a test of the error
+  }
+  /** What a tsconfig passes on to those that extend it: its options. The programs that it names are its own. */
+  #configEdges(file) {
+    const { extends: base } = this.#config(file), named = [base ?? []].flat().map(name => posix.join(posix.dirname(file), name));
+    return [...named.filter(name => this.files.has(name)).map(name => "config:" + name)];
+  }
+
+  /** Where a symbolic link of the repository points. */
+  #target(file) {
+    const path = join(this.root, file);
+    return this.files.has(file) && lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() ? posix.join(posix.dirname(file), readlinkSync(path)) : undefined;
+  }
 
   edges(node) {
     if (!this.#edges.has(node)) this.#edges.set(node, [...new Set(this.#find(node))].filter(to => to !== node));
@@ -164,10 +206,13 @@ export class Inputs {
 
   #find(node) {
     const at = node.indexOf(":"), kind = at < 0 ? "file" : node.slice(0, at), name = node.slice(at + 1);
+    const target = this.#target(kind === "file" ? node : name);
+    if (target !== undefined) return [kind === "file" ? target : name, ...kind === "file" ? [] : [`${kind}:${target}`]];
     switch (kind) {
       case "file": return node === "runtime" ? this.#runtime() : node === "lith" ? this.#lith() : [];
       case "run": return [name, ...this.#fileEdges(name, false)];
       case "loads": return [name, ...this.#fileEdges(name, false, true)];
+      case "config": return [name, ...this.#configEdges(name)];
       case "code": return [name, ...this.facts(name).imports.filter(([, onlyTypes]) => !onlyTypes).flatMap(([specifier]) => this.#import(name, specifier, false)).map(to => to.replace(/^run:/, "code:"))];
       case "program": return [name, ...this.#fileEdges(name, true)];
       case "below": return this.below(name).filter(file => within(node, file));
@@ -196,24 +241,32 @@ export class Inputs {
     const outside = own.filter(file => /\.(?:rs|toml)$/.test(file) && existsSync(join(this.root, file)))
       .flatMap(file => [...readFileSync(join(this.root, file), "utf8").matchAll(/"((?:\.?\/)?(?:\.\.\/)+[^"\s]+)"/g)].flatMap(([, path]) => [posix.join(posix.dirname(file), path), posix.join(dir, "./" + path)]))
       .flatMap(path => this.files.has(path) ? [path] : !wide(path) && !path.startsWith("..") && this.#isDirectory(path) && !this.crateDirs.has(path) ? [`below:${path}/`] : []);
-    return [...own, ...outside, ...deps.map(dep => "crate:" + dep), "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ...this.below(".cargo/")];
+    // a cargo test can start a script of its crate
+    const scripts = own.filter(file => file.endsWith(".mjs") && !file.endsWith(".test.mjs")).map(file => "run:" + file);
+    return [...own, ...scripts, ...outside, ...deps.map(dep => "crate:" + dep), "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ...this.below(".cargo/")];
   }
   get crateDirs() { return new Set([...this.crates.values()].map(({ dir }) => dir)); }
 
   #fileEdges(file, asProgram, only = NAMES.has(file)) {
     const mode = name => (SOURCE.test(name) ? "program:" : "run:") + name;
-    if (BUILDS.has(file)) return ["code:" + file, ...[BUILDS.get(file)].filter(Boolean)];
+    if (file === GATES) return ["code:" + file];
+    if (isConfig(file)) return [...this.#configEdges(file), ...[posix.join(posix.dirname(file), "package.json")].filter(name => this.files.has(name)), ...this.facts(file).tokens.flatMap(token => this.#token(posix.dirname(file), token))];
+    if (BUILDS.has(file)) return ["code:" + file, ...BUILDS.get(file)];
     const { imports, paths, tokens, words } = this.facts(file), here = posix.dirname(file), own = /^packages\/[^/]+\//.exec(file)?.[0] + "package.json", edges = this.files.has(own) ? ["manifest:" + own] : [];
     for (const [specifier, onlyTypes] of imports) if (asProgram || !onlyTypes) edges.push(...this.#import(file, specifier, asProgram));
+    // JSX imports its runtime without saying so
+    if (asProgram && file.endsWith(".tsx")) edges.push(...this.#import(file, JSX, true));
     if (only) return edges;
-    const openStarts = [];
+    // the name of a crate is one where Cargo is started, and a common word elsewhere
+    const openStarts = [], cargo = tokens.includes("cargo");
     for (const fact of paths) for (const { path, open } of this.#located(file, fact)) {
       if (path.startsWith("..") || path.startsWith("/")) continue;
       if (!open && this.files.has(path)) {
         if (!fact.guess || path.includes("/")) edges.push(...this.#named(path));
       } else if (!open && this.#isDirectory(path || "/") && path !== "") {
         if (fact.use === "start" || (fact.guess && !path.includes("/"))) continue;
-        if (!wide(path)) edges.push(`${fact.use === "listed" ? "below" : "project"}:${path.replace(/\/$/, "")}/`);
+        if (cargo && this.#crateAt(path)) edges.push(this.#crateAt(path));
+        else if (!wide(path)) edges.push(`${fact.use === "listed" ? "below" : "project"}:${path.replace(/\/$/, "")}/`);
         else if (fact.use !== "given") openStarts.push(path + "/");
       } else if (open && !fact.guess) {
         if (wide(path) && (path === "" || path.endsWith("/"))) openStarts.push(path);
@@ -223,9 +276,7 @@ export class Inputs {
     }
     // the sources of a package name others in what they write, for a program that is not theirs
     const speaks = !/^packages\/[^/]+\/src\//.test(file);
-    // the name of a crate is one where Cargo is started, and a common word elsewhere
-    const cargo = tokens.includes("cargo");
-    if (speaks) for (const token of tokens) edges.push(...this.#token(here, token, { openStarts, cargo, starts: /(?:^|\/)tests?\/.*\.mjs$/.test(file) }));
+    if (speaks) for (const token of tokens) edges.push(...this.#token(here, token, { openStarts, cargo, starts: file.endsWith(".mjs") }));
     if (speaks) for (const word of words) edges.push(...this.#token(here, word).filter(node => !node.startsWith("run:")));
     if (MEANS.has(file)) return [...edges, ...MEANS.get(file) ? this.#sorted.filter(name => MEANS.get(file).test(name)).map(name => mode(name)) : []];
     // names in the same module may say what an open path is completed with
@@ -282,13 +333,15 @@ export class Inputs {
       if (pattern === key) take(value, "");
       else if (after !== undefined && key.startsWith(before) && key.endsWith(after)) take(value, key.slice(before.length, key.length - after.length));
     }
+    // data that a package exports is there for a macro of another one, which reads it while it compiles whoever imports the package
+    const data = field === "exports" ? Object.values(table).filter(value => typeof value === "string" && value.endsWith(".json")).map(value => posix.join(dir, value)).filter(file => this.files.has(file)) : [];
     const native = this.files.has(dir + "/lith-native.json") ? [dir + "/lith-native.json"] : [];
     const macro = manifest.lith ? Object.values(manifest.lith).flatMap(part => typeof part === "object" && part?.entry ? [posix.join(dir, part.entry)] : []) : [];
-    return [`manifest:${dir}/package.json`, ...native, ...macro, ...(found.length ? found.map(path => this.files.has(path) ? mode(path) : `project:${dir}/src/`) : [`project:${dir}/src/`])];
+    return [`manifest:${dir}/package.json`, ...native, ...data, ...macro, ...(found.length ? found.map(path => this.files.has(path) ? mode(path) : `project:${dir}/src/`) : [`project:${dir}/src/`])];
   }
 
-  /** A file that is named is started, compiled or read, by its kind. */
-  #named = file => [(SOURCE.test(file) ? "program:" : "run:") + file];
+  /** A file that is named is started, compiled or read, by its kind; a workflow only read, for no test can start one. */
+  #named = file => [file.startsWith(".github/") ? file : (SOURCE.test(file) ? "program:" : "run:") + file];
 
   #token(here, token, { openStarts = [], cargo = false, starts = false } = {}) {
     if (token.startsWith("lith:native:")) return ["module:" + token.slice(12)];
@@ -304,7 +357,7 @@ export class Inputs {
     return [...new Set(candidates)].flatMap((name, i, all) => {
       if (this.files.has(name)) return this.#named(name);
       if (!(path.includes("/") || i >= all.length - openStarts.length) || wide(name) || name.startsWith("..") || !this.#isDirectory(name)) return [];
-      return this.files.has(name + "/action.yml") ? ["run:" + name + "/action.yml"] : [`project:${name}/`];
+      return this.files.has(name + "/action.yml") ? ["run:" + name + "/action.yml"] : [cargo && this.#crateAt(name) || `project:${name}/`];
     });
   }
 }
