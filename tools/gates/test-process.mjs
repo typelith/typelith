@@ -45,7 +45,8 @@ function processes(mark) {
     const pid = Number(m[1]);
     if (pid === ps.pid) continue; // our own transient child, in the gate's process group
     const marked = mac && line.split(/\s+/).includes(mark);
-    rows.push({ pid, parent: Number(m[2]), group: Number(m[3]), marked });
+    // macOS: E in the state is a process that is exiting. Its memory is gone already, and with it the environment the mark is in.
+    rows.push({ pid, parent: Number(m[2]), group: Number(m[3]), marked, ending: mac && m[4].includes('E') });
   }
   if (!rows.some(p => p.pid === process.pid)) throw Error('incomplete ps output');
   return rows;
@@ -147,6 +148,12 @@ function supervise(file, dir) {
       }
       const groups = ownedGroups(rows, child.pid, exited, Boolean(reap));
       groups.delete(rows.find(p => p.pid === process.pid)?.group);
+      // A group that only holds processes in exit is no survivor yet: a big one takes the kernel a while to take apart.
+      const unowned = [...previous].filter(group => !groups.has(group)).flatMap(group => rows.filter(p => p.group === group));
+      if (unowned.length > 0 && unowned.every(p => p.ending)) {
+        endingBy ??= performance.now() + GRACE_MS;
+        if (performance.now() < endingBy) return setTimeout(() => check(previous, settling), 50);
+      }
       // The live leader was spawned detached. Its group is known even without a process list.
       if (psFailed && !exited && child.pid > 1) groups.add(child.pid);
       // Children that close on EOF can briefly outlive the file. Confirm the leak before failing it.
