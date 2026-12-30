@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 
 import { changedImporters } from "../gates/base.mjs";
 import { REPO_ROOT, analyzeImpact, nodeFileInScope } from "../gates/scope.mjs";
@@ -150,3 +150,32 @@ describe("changes read against the base", () => {
   });
 });
 
+
+describe("rules that paths alone decide", () => {
+  it("runs the inspect suites for a change of any crate", () => {
+    assert.equal(analyzeImpact(["crates/lith-runtime/src/inspector/debugger.rs"]).domains.inspect.run, true);
+  });
+
+  it("runs everything for a tool that builds or tests use", () => {
+    for (const path of ["tools/lib/native-lith.mjs", "tools/build/liblith-cas.mjs", "tools/platform-env/x.sh", "tools/bench.mjs"]) {
+      assert.equal(analyzeImpact([path]).fullFallback, true, path);
+    }
+    assert.equal(analyzeImpact(["tools/ci/plan.mjs", "tools/test/ci-plan.test.mjs"]).fullFallback, false);
+    // nothing outside the parts that stand apart imports them
+    const files = execFileSync("git", ["-C", REPO_ROOT, "ls-files", "-z", "packages/*.mjs", "packages/*.ts", "tools/*.mjs"], { encoding: "utf8", maxBuffer: 1 << 26 }).split("\0")
+      .filter(file => file && !/^tools\/(?:test|ci)\//.test(file));
+    const users = files.filter(file => [...readFileSync(join(REPO_ROOT, file), "utf8").matchAll(/^\s*(?:import|export)\b[^"'\n]*["'](\.[^"']+)["']/gm)]
+      .some(m => /^tools\/(?:test|ci)\//.test(relative(REPO_ROOT, resolve(REPO_ROOT, dirname(file), m[1])))));
+    assert.deepEqual(users, []);
+  });
+
+  it("selects every package for a change of what programs are built with", () => {
+    for (const path of ["packages/std/src/text/hex.ts", "packages/compiler/src/fe/diag.ts", "packages/host-node/src/cache-root.mjs", "crates/lith-http23/src/h3.rs", "crates/lith-core/src/kernel/io.rs"]) {
+      const impact = analyzeImpact([path]);
+      for (const pkg of ["compiler", "std", "db", "http", "image", "web", "lapis"]) assert.equal(impact.affectedPackages.has(pkg), true, `${path} → ${pkg}`);
+      assert.equal(impact.domains.lapis.run, true, path);
+    }
+    assert.equal(analyzeImpact(["packages/db/src/index.ts"]).affectedPackages.has("compiler"), false);
+    assert.equal(analyzeImpact(["tests/ext/h2spec/server/main.ts"]).affectedPackages.has("db"), false);
+  });
+});
