@@ -751,6 +751,21 @@ index 0000000..83c9521
 +        self.target_tuple_type().element_infos()
 +    }
 +}
+diff --git a/crates/tsrs_checker/src/relater_1.rs b/crates/tsrs_checker/src/relater_1.rs
+index f763b6e..c0d6176 100644
+--- a/crates/tsrs_checker/src/relater_1.rs
++++ b/crates/tsrs_checker/src/relater_1.rs
+@@ -3941,7 +3941,9 @@ impl Checker {
+         let rest_type = self.get_type_of_symbol(rest_parameter);
+         if is_tuple_type(rest_type) {
+             let index = pos - param_count;
+-            let element_info = rest_type.target_tuple_type().element_infos()[index];
++            // Typelith: a tuple that ends in a rest element has no info for the parameters after it.
++            let infos = rest_type.target_tuple_type().element_infos();
++            let element_info = infos.get(index).copied().unwrap_or_default();
+             return Self::get_tuple_element_label(element_info, Some(rest_parameter), index);
+         }
+         rest_parameter.name().to_string()
 diff --git a/crates/tsrs_checker/src/relater_2.rs b/crates/tsrs_checker/src/relater_2.rs
 index aa3f486..984ea1b 100644
 --- a/crates/tsrs_checker/src/relater_2.rs
