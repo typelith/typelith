@@ -96,6 +96,12 @@ describe("what a changed file reaches", () => {
     does("packages/tsconfig/tsconfig.json", "packages/db/test/e2e-sqlite.test.mjs");
   });
 
+  it("what a program finds beside it runs its test", () => {
+    does("tests/lapis-probe/tsconfig.trace.json", test("e2e-lapis-hot")); // the program is made in a directory next to it
+    does("packages/lapis/licenses/lucide.txt", test("e2e-app-lapis"));
+    does("tsconfig.subset.json", test("e2e-algorithm-prune")); // the standard library extends it
+  });
+
   it("a file that is removed runs what read it", () => {
     // each of them is one of a listed directory, or of a list that is made by going through directories
     does("crates/lith-io/src/gone.rs", "rust/default", "compiler/corpus-dev", "build/runtime");

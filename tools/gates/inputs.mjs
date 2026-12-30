@@ -58,6 +58,7 @@ const MEANS = new Map([
   // it starts the script of a row, which the row leads to
   ["tools/gates.mjs", undefined], ["tools/gates/suites/shared.mjs", undefined],
   // static checks of the whole repository, which run for every change
+  ["formal/stamp.mjs", /^(?:crates|packages\/compiler\/src)\/.*\.gen\.(?:rs|ts)$/],
   ["tools/gates/file-size.mjs", undefined], ["tools/gates/rt-entries.mjs", undefined], ["formal/consumers.mjs", undefined],
 ]);
 /** A crate that is linked with a native module and declares none. */
@@ -227,7 +228,8 @@ export class Inputs {
   /** A program that lith builds is the compiler, the standard library and the runtime. */
   #lith() {
     const apart = Object.values(COMMANDS).flat();
-    return ["runtime", "below:packages/std/", ...this.component.lith.filter(file => !apart.some(path => path.endsWith("/") ? file.startsWith(path) : file === path))];
+    const configs = this.below("packages/std/").filter(isConfig).map(file => "config:" + file);
+    return ["runtime", "below:packages/std/", ...configs, ...this.component.lith.filter(file => !apart.some(path => path.endsWith("/") ? file.startsWith(path) : file === path))];
   }
 
   #runtime() {
@@ -258,7 +260,7 @@ export class Inputs {
     if (asProgram && file.endsWith(".tsx")) edges.push(...this.#import(file, JSX, true));
     if (only) return edges;
     // the name of a crate is one where Cargo is started, and a common word elsewhere
-    const openStarts = [], cargo = tokens.includes("cargo");
+    const openStarts = [], beside = [], cargo = tokens.includes("cargo");
     for (const fact of paths) for (const { path, open } of this.#located(file, fact)) {
       if (path.startsWith("..") || path.startsWith("/")) continue;
       if (!open && this.files.has(path)) {
@@ -272,11 +274,16 @@ export class Inputs {
         if (wide(path) && (path === "" || path.endsWith("/"))) openStarts.push(path);
         else if (!/^(?:out|target|node_modules)\//.test(path)) edges.push(this.#output(path) ?? (fact.use === "listed" ? "below:" : "project:") + path);
       } else if (!open && fact.use === "listed" && path === "" && !fact.guess) openStarts.push("");
-      else if (!open && !fact.guess && path.includes("/")) edges.push(this.#output(path) ?? path); // looked for, and not there
+      else if (!open && !fact.guess && path.includes("/")) {
+        edges.push(this.#output(path) ?? path); // looked for, and not there
+        // `mkdtempSync(join(root, "tests/x/run-"))`: what is made there can name its neighbours
+        const above = posix.dirname(path);
+        if (!wide(above) && this.#isDirectory(above)) beside.push(above + "/made");
+      }
     }
     // the sources of a package name others in what they write, for a program that is not theirs
     const speaks = !/^packages\/[^/]+\/src\//.test(file);
-    if (speaks) for (const token of tokens) edges.push(...this.#token(here, token, { openStarts, cargo, starts: file.endsWith(".mjs") }));
+    if (speaks) for (const token of tokens) edges.push(...this.#token(here, token, { openStarts, beside, cargo, starts: file.endsWith(".mjs") }));
     if (speaks) for (const word of words) edges.push(...this.#token(here, word).filter(node => !node.startsWith("run:")));
     if (MEANS.has(file)) return [...edges, ...MEANS.get(file) ? this.#sorted.filter(name => MEANS.get(file).test(name)).map(name => mode(name)) : []];
     // names in the same module may say what an open path is completed with
@@ -335,7 +342,9 @@ export class Inputs {
     }
     // data that a package exports is there for a macro of another one, which reads it while it compiles whoever imports the package
     const data = field === "exports" ? Object.values(table).filter(value => typeof value === "string" && value.endsWith(".json")).map(value => posix.join(dir, value)).filter(file => this.files.has(file)) : [];
-    const native = this.files.has(dir + "/lith-native.json") ? [dir + "/lith-native.json"] : [];
+    // a build takes these beside the sources: the native modules, and the licenses of what the package has from others
+    const native = [dir + "/lith-native.json", dir + "/lith-licenses.json"].filter(file => this.files.has(file));
+    if (this.files.has(dir + "/lith-licenses.json")) native.push(`below:${dir}/licenses/`);
     const macro = manifest.lith ? Object.values(manifest.lith).flatMap(part => typeof part === "object" && part?.entry ? [posix.join(dir, part.entry)] : []) : [];
     return [`manifest:${dir}/package.json`, ...native, ...data, ...macro, ...(found.length ? found.map(path => this.files.has(path) ? mode(path) : `project:${dir}/src/`) : [`project:${dir}/src/`])];
   }
@@ -343,7 +352,7 @@ export class Inputs {
   /** A file that is named is started, compiled or read, by its kind; a workflow only read, for no test can start one. */
   #named = file => [file.startsWith(".github/") ? file : (SOURCE.test(file) ? "program:" : "run:") + file];
 
-  #token(here, token, { openStarts = [], cargo = false, starts = false } = {}) {
+  #token(here, token, { openStarts = [], beside = [], cargo = false, starts = false } = {}) {
     if (token.startsWith("lith:native:")) return ["module:" + token.slice(12)];
     if (cargo && this.crates.has(token)) return ["crate:" + token];
     if (Object.hasOwn(COMMANDS, token)) return starts ? ["lith:" + token] : [];
@@ -353,7 +362,7 @@ export class Inputs {
     }
     const path = token.replace(/\/$/, ""), own = /^packages\/[^/]+(?=\/)/.exec(here + "/")?.[0];
     // from the file, from its package, from the root; a workflow starts at the root
-    const candidates = [posix.join(here, path), ...(path.includes("/") || here.startsWith(".github") ? [path.replace(/^(?:\.{0,2}\/)+/, ""), ...own ? [posix.join(own, path)] : []] : []), ...openStarts.map(start => posix.join(start || ".", path))];
+    const candidates = [posix.join(here, path), ...(path.includes("/") || here.startsWith(".github") ? [path.replace(/^(?:\.{0,2}\/)+/, ""), ...own ? [posix.join(own, path)] : []] : []), ...beside.filter(() => path.startsWith("../")).map(start => posix.join(start, path)), ...openStarts.map(start => posix.join(start || ".", path))];
     return [...new Set(candidates)].flatMap((name, i, all) => {
       if (this.files.has(name)) return this.#named(name);
       if (!(path.includes("/") || i >= all.length - openStarts.length) || wide(name) || name.startsWith("..") || !this.#isDirectory(name)) return [];

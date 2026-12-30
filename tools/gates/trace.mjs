@@ -12,13 +12,16 @@ import { mkdtempDisposableSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, normalize } from "node:path";
 import { inTier, SUITES, suiteById } from "./catalogue.mjs";
-import { reached, within } from "./inputs.mjs";
+import { reached } from "./inputs.mjs";
 import { HARNESS_FILE, inputsOf, LOADED, NOBODY, REPO_ROOT as root, RESOLUTION, units } from "./scope.mjs";
 import { nativeLith } from "../lib/native-lith.mjs";
 
 /** A process that lists one of these walks the repository, to look at names or to find what it reads: only what it opens is compared. */
 const WIDE = ["packages", "crates", "tools", "tests"];
 const walks = lines => WIDE.find(dir => lines.includes(`D+${dir}`) || lines.includes(`D+${dir}/`));
+
+/** Whoever opens more than these of the sources of the toolchain, and has no use for them, looked whether it is current. */
+const HASHED = 30;
 
 /** The tracked files that `lines` of the library say were read, each with how: opened, or below a directory that was listed. */
 export function readsOf(lines, inputs) {
@@ -33,10 +36,11 @@ export function readsOf(lines, inputs) {
   return found;
 }
 
-/** What of `reads` is not in the closure of `unit`. Tests that a listing shows are no input (within). */
+/** What of `reads` is not in the closure of `unit`. The tests in a directory are no input of who lists or
+ *  copies it (`within`), and what a unit reads through `apart` its row says itself. */
 export function holesOf(unit, reads, inputs) {
-  const from = reached(inputs, [...unit.starts, ...LOADED]), many = [...from.keys()].filter(node => /^(?:below|project):/.test(node)), nodes = new Set([...from.keys()].map(node => node.replace(/^(?:run|program|loads|code|config|manifest):/, "")));
-  return [...reads].filter(([file, how]) => !nodes.has(file) && !many.some(node => within(node, file)) && !HARNESS_FILE.test(file) && !RESOLUTION.includes(file) && !NOBODY.some(pattern => pattern.test(file)) && !(how !== "opened" && file.endsWith(".test.mjs")));
+  const from = reached(inputs, [...unit.starts, ...LOADED, ...unit.apart ?? []]), many = [...from.keys()].filter(node => /^(?:below|project):/.test(node)), nodes = new Set([...from.keys()].map(node => node.replace(/^(?:run|program|loads|code|config|manifest):/, "")));
+  return [...reads].filter(([file, how]) => !nodes.has(file) && !HARNESS_FILE.test(file) && !RESOLUTION.includes(file) && !NOBODY.some(pattern => pattern.test(file)) && !many.some(node => file.startsWith(node.slice(node.indexOf(":") + 1))) && !(how !== "opened" && file.endsWith(".test.mjs")));
 }
 
 if (import.meta.main) {
@@ -48,7 +52,7 @@ if (import.meta.main) {
   const library = join(dir.path, "trace.so");
   const built = spawnSync(process.env.CC ?? "cc", ["-shared", "-fPIC", "-O1", "-o", library, join(import.meta.dirname, "trace.c"), "-ldl"], { stdio: "inherit" });
   if (built.status !== 0) throw Error("cannot build the library that traces");
-  const inputs = inputsOf(), all = units(inputs), notCovered = [];
+  const inputs = inputsOf(), all = units(inputs), notCovered = [], toolchain = new Set(Object.values(inputs.component).flat());
   let holes = 0;
   for (const suite of chosen) {
     const out = mkdtempDisposableSync(join(dir.path, "run-"));
@@ -64,7 +68,13 @@ if (import.meta.main) {
       const reads = readsOf(lines, inputs), walked = walks(lines);
       if (walked) notCovered.push(`${unit.file ?? suite.id}: it lists all of ${walked}/, so only the files it opens are compared`);
       count += reads.size;
-      for (const [file, how] of holesOf(unit, reads, inputs)) { holes++; console.log(`HOLE ${unit.file ?? suite.id} reads ${file} (${how})`); }
+      let found = holesOf(unit, reads, inputs);
+      const made = found.filter(([file, how]) => how === "opened" && toolchain.has(file));
+      if (made.length > HASHED) {
+        found = found.filter(([file]) => !toolchain.has(file));
+        notCovered.push(`${unit.file ?? suite.id}: it hashed the sources of the toolchain, to see whether that is current, so what it reads of them besides is not known`);
+      }
+      for (const [file, how] of found) { holes++; console.log(`HOLE ${unit.file ?? suite.id} reads ${file} (${how})`); }
     }
     console.log(`${suite.id}: ${files.length ? `${files.length} test files, ` : ""}${count} reads of tracked files${run.status ? ` (the suite ended with ${run.status})` : ""}`);
     out[Symbol.dispose]();
