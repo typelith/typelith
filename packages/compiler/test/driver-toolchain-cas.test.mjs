@@ -135,3 +135,10 @@ test("inspect-zero and a nested shard factory share the production flags", () =>
     }
   }
 });
+
+test("the two flavors differ in where they build and in LITH_INSPECT, not in what Cargo is told", () => {
+  const plain = archiveBuild("aarch64-unknown-linux-gnu"), inspect = archiveBuild("aarch64-unknown-linux-gnu", undefined, true);
+  assert.deepEqual(inspect.args, plain.args);
+  assert.equal(inspect.env.CARGO_TARGET_DIR, plain.env.CARGO_TARGET_DIR + "-inspect");
+  assert.deepEqual([plain.env.LITH_INSPECT, inspect.env.LITH_INSPECT], [undefined, "1"]);
+});

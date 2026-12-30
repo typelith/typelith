@@ -1,4 +1,5 @@
 [package]
+build = "../inspect-cfg.rs"
 name = "lith-inspector"
 version.workspace = true
 edition.workspace = true

@@ -36,8 +36,7 @@ repository = "https://github.com/typelith/typelith"
 [workspace.lints.rust]
 improper_ctypes = "deny"
 # lith::sab loom models (crates/lith-core/src/kernel/sab/loom_tests.rs): RUSTFLAGS="--cfg lith_loom"
-# The inspector build of the runtime: RUSTFLAGS="--cfg lith_inspect". A cfg, not a Cargo feature: a feature changes the
-# symbol names of every crate above the one that has it, a cfg only the code that reads it.
+# The inspector build of the runtime: LITH_INSPECT=1, see crates/inspect-cfg.rs.
 unexpected_cfgs = { level = "deny", check-cfg = ["cfg(lith_loom)", "cfg(lith_inspect)"] }
 unused_must_use = "deny"
 

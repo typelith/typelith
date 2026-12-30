@@ -3,7 +3,11 @@ use std::env;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+#[path = "../inspect-cfg.rs"]
+mod inspect_cfg;
+
 fn main() {
+    inspect_cfg::main();
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
     for f in ["fontdata.json", "style-fields.json"] {

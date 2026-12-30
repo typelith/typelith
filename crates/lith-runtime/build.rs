@@ -1,7 +1,11 @@
 use std::{env, fs, path::PathBuf};
 
+#[path = "../inspect-cfg.rs"]
+mod inspect_cfg;
+
 /// Emit the immutable runtime rows for the MacroWorker JIT from the ABI entry declarations.
 fn main() {
+    inspect_cfg::main();
     let manifest_dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
     let abi_src = manifest_dir.join("../lith-abi/src");
     let entries_path = abi_src.join("entries.rs");

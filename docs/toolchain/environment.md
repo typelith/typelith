@@ -53,6 +53,7 @@ The SDK and the JDK are found through `ANDROID_HOME`, `ANDROID_NDK_HOME` or `AND
 | --- | --- |
 | `LITH_DEV_HOT=0` | Do not receive hot updates. See [the development session](../getting-started.md#the-development-session) |
 | `LITH_RECORD_PROFILE` | Recording profile of the inspector |
+| `LITH_INSPECT=1` | Build time: compile the inspector into the runtime ([custom archives](native-toolchain.md)) |
 | `LITH_INSPECT_STATS=1` | Collect inspector statistics in the runtime |
 
 ## Lapis UI

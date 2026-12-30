@@ -18,7 +18,7 @@ name = "lapis"
 rt = ["dep:lith", "lith/rt", "lith/tokio", "lith-core/tokio"]
 # The entries that need the runtime itself, not only its kernel: a program root has them, a library test does not.
 runtime = ["rt", "lith/runtime"]
-# The tester drives an inspected UI: build it with --cfg lith_inspect.
+# The tester drives an inspected UI: build it with LITH_INSPECT=1.
 os-tester = ["runtime", "lapis-host/os-tester"]
 default = ["gpu", "vector"]
 # Vector drawing: tessellation of <Path> (lyon, through the tess feature of lapis-path). On by default; without it a program carries no lyon and the compositor

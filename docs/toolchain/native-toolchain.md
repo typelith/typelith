@@ -83,7 +83,7 @@ The archives also carry rows in a manifest section of their objects: the runtime
 - **An archive with a runtime in it** has a `runtime` row, replaces the shards as a whole and allows no other archive beside it. The compiler itself is linked with one, and so are Android programs.
 
 For an archive with a runtime,
-`lith dev --inspect` needs one built with the inspector compiled in, saved beside it as `<name>.inspect.a`: the same Cargo build with `--config 'target.<triple>.rustflags=["--cfg", "lith_inspect"]'` added. The cfg is for the whole build; it is not a Cargo feature. An archive built without it is refused for inspection with `incompatible inspect archive`, and one built with it is refused by every other command.
+`lith dev --inspect` needs one built with the inspector compiled in, saved beside it as `<name>.inspect.a`: the same Cargo build with `LITH_INSPECT=1` in its environment, best in a target directory of its own (`--target-dir`). The build scripts of the crates that read it turn the variable into a `cfg`; it is not a Cargo feature. An archive built without it is refused for inspection with `incompatible inspect archive`, and one built with it is refused by every other command.
 
 ## Allocator and linking
 
