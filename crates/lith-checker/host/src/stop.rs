@@ -1,12 +1,14 @@
 //! How `lith` ends. A signal is answered on the thread that takes it: the main thread of the compiler is busy for many seconds at a time, and
 //! until it is free the children would live on and the user would wait. The driver says here what it started and what it made.
 use lith::Scope;
-use lith_io::process::{exit_now as end, on_signal, signal_number, Followed};
+use lith_io::process::{exit_now as end, on_signal, signal_number, started, Followed};
 use parking_lot::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 /// What a program or a tool of the build gets of the signal before SIGKILL. `lith` ends within two seconds.
 const GRACE: Duration = Duration::from_millis(1500);
+/// How long `lith` waits for what it has killed. A process that the kernel holds is not worth more.
+const REAPING: Duration = Duration::from_millis(500);
 
 struct Child {
     id: (i32, String),
@@ -38,6 +40,12 @@ impl Child {
         if !(self.in_terminal && signal_number("SIGINT") == Some(signal)) {
             self.process.signal(signal);
         }
+    }
+
+    /// Nothing of it is left, not even an entry in the process table: a thread of the runtime waits for each child and reaps it. Until then
+    /// a killed process can still have its ports and its files. On Windows an open handle keeps the entry, and what has ended has let go.
+    fn gone(&self) -> bool {
+        !self.process.lives() && (cfg!(windows) || started(self.id.0).as_deref() != Some(&self.id.1))
     }
 }
 
@@ -71,6 +79,10 @@ fn stop(signal: i32) -> ! {
     let mut live = live();
     for child in &mut live.children {
         child.process.signal(signal_number("SIGKILL").unwrap_or(9));
+    }
+    let until = Instant::now() + REAPING;
+    while Instant::now() < until && !live.children.iter().all(Child::gone) {
+        std::thread::sleep(Duration::from_millis(2));
     }
     for dir in &live.dirs {
         // A thread of the compiler can still write into it
