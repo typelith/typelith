@@ -3,7 +3,7 @@
 // A literal with an accessor or with a method that uses `this` is an instance of an anonymous final class: a DECL_CLASS "<around>.$obj"
 // (DECL_FLAG_LITERAL), whose TK_CLASS_DECL joins the roots of the module, and the literal is `new $obj(v1, …, vn)`.
 //   - A property, a shorthand and a method without `this` are fields: their values are arguments of the constructor, evaluated where the literal
-//     stands. The other members are methods and accessors of the class. Each own key has DECL_FLAG_ENUMERABLE, so that the order of the
+//     stands. A generic function, which no parameter can be, is passed as `unknown` and checked. The other members are methods and accessors of the class. Each own key has DECL_FLAG_ENUMERABLE, so that the order of the
 //     declarations is the key order of the literal.
 //   - `this` in the members has the class as its type. A member body names the locals around it as they are: t6-closures makes the instance
 //     carry the captures.
@@ -16,12 +16,12 @@ import {
   K_ComputedPropertyName, K_GetAccessor, K_MethodDeclaration, K_PropertyAssignment, K_SetAccessor, K_ShorthandPropertyAssignment, K_SpreadAssignment, TF_Object, TF_String,
 } from "../flags.gen.ts";
 import {
-  FLAG_OBJECT_DICT, HK_BLOCK, HK_EXPR_STMT, HK_LIT_STR, HK_OBJECT_LIT, HK_OBJ_ACCESSOR, HK_OBJ_PROP, HK_PROP, HK_SEQ, HK_THIS, TK_ASSIGN, TK_CLASS_DECL, TK_FN_EXPR, TK_IDENT, TK_NEW, TK_OBJ_COMPUTED, TK_OBJ_METHOD,
-  TK_OBJ_SHORTHAND, TK_OBJ_SPREAD,
+  ASSERT_AS, FLAG_OBJECT_DICT, HK_BLOCK, HK_EXPR_STMT, HK_LIT_STR, HK_OBJECT_LIT, HK_OBJ_ACCESSOR, HK_OBJ_PROP, HK_PROP, HK_SEQ, HK_THIS, TK_ASSIGN, TK_CLASS_DECL, TK_FN_EXPR, TK_IDENT, TK_NEW, TK_OBJ_COMPUTED, TK_OBJ_METHOD,
+  TK_OBJ_SHORTHAND, TK_OBJ_SPREAD, TK_TYPE_ASSERT,
 } from "../../../hir/schema.ts";
 import { BIND_CLASS, BIND_PARAM } from "../../../hir/shared/bind-kinds.ts";
 import { DECL_CLASS, DECL_CTOR, DECL_FIELD, DECL_FLAG_ENUMERABLE, DECL_FLAG_LITERAL, DECL_METHOD } from "../../../hir/tree/segment.ts";
-import { TY_STRING } from "../../../hir/types/type-tags.ts";
+import { TY_STRING, TY_UNKNOWN } from "../../../hir/types/type-tags.ts";
 import { isComputedDataKey } from "../nodes.ts";
 import { accessor } from "./classes.ts";
 import { expr } from "./expressions.ts";
@@ -183,7 +183,7 @@ function literalClass(w: Writer, n: Node): number {
       continue;
     }
     if (ordered) entries.push(seg.node(HK_OBJ_PROP, 0, written, v, w.str(key), at));
-    else params.push({ name: key, type: written, value: v, pos: at });
+    else params.push({ name: key, type: types.higherRank(written, true) === undefined ? written : types.prim(TY_UNKNOWN), value: v, pos: at });
     field(key, written, at);
   }
   u.at = around;
@@ -197,7 +197,8 @@ function literalClass(w: Writer, n: Node): number {
     slots.push(seg.node(TK_IDENT, 0, a.type, b, w.str(a.name), a.pos));
   }
   if (!ordered) for (const f of fields.values()) {
-    const a = params[f.parameter]!, from = seg.node(TK_IDENT, 0, a.type, binds[f.parameter]!, w.str(a.name), f.pos), to = seg.node(HK_PROP, 0, f.type, seg.node(HK_THIS, 0, type, 0, 0, f.pos), w.str(f.key), f.pos);
+    const a = params[f.parameter]!, value = seg.node(TK_IDENT, 0, a.type, binds[f.parameter]!, w.str(a.name), f.pos);
+    const from = a.type === f.type || types.tag(a.type) !== TY_UNKNOWN ? value : seg.node(TK_TYPE_ASSERT, 0, f.type, value, ASSERT_AS, f.pos), to = seg.node(HK_PROP, 0, f.type, seg.node(HK_THIS, 0, type, 0, 0, f.pos), w.str(f.key), f.pos);
     statements.push(seg.node(HK_EXPR_STMT, 0, 0, seg.node(TK_ASSIGN, 0, f.type, to, from, f.pos), 0, f.pos));
   }
   const code = seg.headSlice(TK_FN_EXPR, 0, ctorType, ctor, [seg.slice(HK_BLOCK, 0, 0, statements, p), ...slots], p);
