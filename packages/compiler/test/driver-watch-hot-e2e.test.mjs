@@ -480,6 +480,42 @@ setInterval(() => {
   assert.doesNotMatch(w.getStderr(), /seen=bad|\[hot-(restart|rollback)\]/);
 });
 
+// A field read on an instance of a subclass asks its type number only after a patch has changed a layout. This starts before any
+// such patch and moves fields under a live instance, in the base and in the subclass.
+test('a base class and its subclass change their fields under a live instance', { timeout: 220000 }, async (t) => {
+  const dir = watchDir(t, 'lith-hot-subclass-');
+  const main = join(dir, 'main.ts');
+  writeFileSync(join(dir, 'package.json'), '{"name":"subclass-layout","type":"module"}');
+  const source = (base, leaf, body) => `
+class Base { ${base} }
+class Leaf extends Base { ${leaf} }
+const old = new Leaf();
+function inspect(x: Base, y: Leaf): string {
+  ${body}
+}
+let last = "";
+setInterval(() => {
+  try {
+    const msg = inspect(old, old);
+    if (last !== msg) { last = msg; console.error("seen=" + msg); }
+  } catch (e) { console.error("caught=" + String(e)); }
+}, 25);`;
+  writeFileSync(main, source('a: number = 1; b: number = 2;', 'c: number = 3;', 'x.a = 10; x.b = 20; y.c = 30; return "start";'));
+  await using w = spawnWatch(main, watchCache());
+  await waitForMatch(w.getStderr, /seen=start/, COLD_START_MS);
+  await waitForMatch(w.getStderr, /\[hot-ready\]/);
+  writeFileSync(main, source('a: number = 1; b: number = 2;', 'c: number = 3;', 'return "same/" + x.a + "/" + x.b + "/" + y.c;'));
+  await waitForMatch(w.getStderr, /seen=same\/10\/20\/30/);
+  writeFileSync(main, source('n: number = 5; b: number = 2; a: number = 1;', 'c: number = 3;', 'return "base/" + x.a + "/" + x.b + "/" + x.n + "/" + y.c;'));
+  await waitForMatch(w.getStderr, /seen=base\/10\/20\/5\/30/);
+  writeFileSync(main, source('n: number = 5; b: number = 2; a: number = 1;', 'd: number = 7; c: number = 3;',
+    'x.b = 21; return "leaf/" + x.a + "/" + y.b + "/" + y.c + "/" + y.d;'));
+  await waitForMatch(w.getStderr, /seen=leaf\/10\/21\/30\/7/);
+  writeFileSync(main, source('a: number = 1; b: number = 2;', 'c: number = 3;', 'return "removed/" + x.a + "/" + x.b + "/" + y.c;'));
+  await waitForMatch(w.getStderr, /seen=removed\/10\/21\/30/);
+  assert.doesNotMatch(w.getStderr(), /caught=|\[hot-(restart|rollback)\]/);
+});
+
 test('H4 imported slots and folded reads update together, roll back and recover before a real restart',
   { timeout: 150000 }, async (t) => {
     const dir = watchDir(t, 'lith-hot-constants-');
