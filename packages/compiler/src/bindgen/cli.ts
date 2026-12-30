@@ -17,6 +17,7 @@ import { emitWinRtTable, lowerWinmd, WinmdRootError, type WinRtLowered } from ".
 import { lowerImports } from "./windows/win32.ts";
 import { emitData, lowerData, type DataDecl } from "./windows/win32-data.ts";
 import { readWinmd, WinmdFormatError, type Winmd } from "./windows/winmd-read.ts";
+import { NATIVE_KINDS, type NativeKind } from "../util/native-kind.ts";
 
 export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its package declares it, else gets its own runtime/ copy; --shared-runtime / --vendor-runtime force either. Usage:
   --no-batch omits the batch call class. --members Class=method,… selects WinMD and D-Bus members by projected name (including get/set/on).
@@ -442,9 +443,6 @@ function relativeTo(from: string, file: string): string {
   return [...a.slice(n).map(() => ".."), ...b.slice(n)].join("/");
 }
 
-/** What a generated module needs from the foreground: lith-native.json row `kind` (`--kind`); a row without one may run headless. */
-export const NATIVE_KINDS = ["foreground", "ui", "gpu"] as const;
-export type NativeKind = (typeof NATIVE_KINDS)[number];
 interface NativeEntry {
   readonly platform: string;
   readonly module: string;

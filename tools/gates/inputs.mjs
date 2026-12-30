@@ -37,8 +37,9 @@ const COMMANDS = {
   bindgen: ["packages/compiler/src/bindgen/"],
   init: ["packages/compiler/src/driver/commands/project.ts", "packages/compiler/src/driver/commands/templates.json"],
   npm: ["packages/compiler/src/host/commands/npm.ts"],
-  toolchain: ["packages/compiler/src/host/commands/toolchain.ts", "packages/compiler/src/host/commands/registry.ts"],
 };
+/** These call the commands. Whatever else imports a source of one makes that source, and what it imports, a part of every build. */
+const CALLERS = new Set(["packages/compiler/src/driver/cli.ts", "packages/compiler/src/driver/commands/run.ts"]);
 /**
  * Paths of which the text says only the start, so high up that everything below it says nothing: what each stands for, by the module
  * that has it. One that is not here, and that no name in the same module completes, is an error of the check `inputs`.
@@ -243,7 +244,7 @@ export class Inputs {
       case "code": return [name, ...this.facts(name).imports.filter(([, onlyTypes]) => !onlyTypes).flatMap(([specifier]) => this.#import(name, specifier, false)).map(to => to.replace(/^run:/, "code:"))];
       case "program": return [name, ...this.#fileEdges(name, true)];
       case "below": return this.below(name).filter(file => within(node, file));
-      case "project": return this.below(name).filter(file => within(node, file)).map(file => SOURCE.test(file) ? "program:" + file : file === name + "tsconfig.json" ? "run:" + file : file);
+      case "project": return this.below(name).filter(file => within(node, file)).map(file => SOURCE.test(file) ? "program:" + file : file === name + "tsconfig.json" || file.endsWith(".sh") ? "run:" + file : file);
       case "lith": return [...COMMANDS[name].flatMap(path => path.endsWith("/") ? this.below(path) : [path])];
       case "module": return [...this.modules.get(name) ?? []].map(crate => "crate:" + crate);
       case "crate": return this.#crate(name);
@@ -251,11 +252,23 @@ export class Inputs {
     }
   }
 
+  #inCommand = file => Object.values(COMMANDS).flat().some(path => path.endsWith("/") ? file.startsWith(path) : file === path);
+  #shared;
+  /** Whether a file belongs to a command that no build goes through. */
+  commandSources(file) {
+    if (!this.#inCommand(file)) return false;
+    if (!this.#shared) {
+      const imports = from => this.facts(from).imports.filter(([specifier, onlyTypes]) => !onlyTypes && specifier.startsWith(".")).map(([specifier]) => this.#module(posix.dirname(from), specifier)).filter(this.#inCommand);
+      this.#shared = new Set(this.component.lith.filter(from => SOURCE.test(from) && !this.#inCommand(from) && !CALLERS.has(from)).flatMap(imports));
+      for (const from of this.#shared) for (const to of imports(from)) this.#shared.add(to);
+    }
+    return !this.#shared.has(file);
+  }
+
   /** A program that lith builds is the compiler, the standard library and the runtime. */
   #lith() {
-    const apart = Object.values(COMMANDS).flat();
     const configs = this.below("packages/std/").filter(isConfig).map(file => "config:" + file);
-    return ["runtime", "below:packages/std/", ...configs, ...this.component.lith.filter(file => !apart.some(path => path.endsWith("/") ? file.startsWith(path) : file === path))];
+    return ["runtime", "below:packages/std/", ...configs, ...this.component.lith.filter(file => !this.commandSources(file))];
   }
 
   #runtime() {
@@ -270,7 +283,8 @@ export class Inputs {
       .flatMap(file => [...readFileSync(join(this.root, file), "utf8").matchAll(/"((?:\.?\/)?(?:\.\.\/)+[^"\s]+)"/g)].flatMap(([, path]) => [posix.join(posix.dirname(file), path), posix.join(dir, "./" + path)]))
       .flatMap(path => this.files.has(path) ? [path] : !wide(path) && !path.startsWith("..") && this.#isDirectory(path) && !this.crateDirs.has(path) ? [`below:${path}/`] : []);
     // a cargo test can start a script of its crate
-    const scripts = own.filter(file => file.endsWith(".mjs") && !file.endsWith(".test.mjs")).map(file => "run:" + file);
+    const tests = own.filter(file => /\/tests\/.*\.rs$/.test(file) && existsSync(join(this.root, file))).map(file => readFileSync(join(this.root, file), "utf8")).join("\n");
+    const scripts = own.filter(file => file.endsWith(".mjs") && tests.includes(`"${posix.basename(file)}"`)).map(file => "run:" + file);
     return [...own, ...scripts, ...outside, ...deps.map(dep => "crate:" + dep), "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ...this.below(".cargo/")];
   }
   get crateDirs() { return new Set([...this.crates.values()].map(({ dir }) => dir)); }
@@ -312,7 +326,7 @@ export class Inputs {
     }
     // the sources of a package name others in what they write, for a program that is not theirs
     const speaks = !/^packages\/[^/]+\/src\//.test(file);
-    if (speaks) for (const token of tokens) edges.push(...this.#token(here, token, { openStarts, beside, cargo, starts: file.endsWith(".mjs") }));
+    if (speaks) for (const token of tokens) edges.push(...this.#token(here, token, { openStarts, beside, cargo, starts: /\.(?:mjs|sh)$/.test(file) }));
     if (speaks) for (const word of words) edges.push(...this.#token(here, word).filter(node => !node.startsWith("run:")));
     if (MEANS.has(file)) return [...edges, ...MEANS.get(file) ? this.#sorted.filter(name => MEANS.get(file).test(name)).map(name => mode(name)) : []];
     // names in the same module may say what an open path is completed with

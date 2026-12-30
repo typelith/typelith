@@ -2,7 +2,7 @@
 // found, or one that must not be there.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
@@ -121,6 +121,21 @@ describe("what a changed file reaches", () => {
     assert.equal(select(["packages/lapis/test/fixtures/gone.json"]).files.size > 0, true);
     assert.deepEqual([...select([test("gone")]).files], []);
     does("tools/corpus/package.json", "compiler/corpus-dev"); // it said of what kind the modules below it are
+  });
+
+  it("the generator of Android bindings runs each test that compares with it", () => {
+    const { files, root } = inputsOf(), drift = [...files].filter(file => file.startsWith("packages/") && file.endsWith(".test.mjs") && readFileSync(join(root, file), "utf8").includes("registerDriftTest("));
+    assert.ok(drift.length > 20);
+    for (const path of ["packages/bindgen-android/bindgen/gen-module.sh", src + "bindgen/jvm/jvm-lower.ts"]) {
+      const chosen = select([path]).files;
+      assert.deepEqual(drift.filter(file => !chosen.has(file)), [], path);
+    }
+    doesNot(src + "bindgen/jvm/jvm-lower.ts", "compiler/corpus-dev", "rust/default");
+  });
+
+  it("a source of a command that a build imports too belongs to every program", () => {
+    does(src + "bindgen/jvm/jvm-class.ts", "compiler/corpus-dev", test("bindgen-dbus-packages")); // the packaging for Android reads class files with it
+    doesNot(src + "bindgen/dbus/dbus-lower.ts", "compiler/corpus-dev");
   });
 
   it("the scripts and descriptions of the D-Bus bindings run the test that finds them by a pattern", () => {

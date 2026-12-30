@@ -18,7 +18,7 @@ import { PLATFORM_MODULE_TABLE, isAppSpecifier, posixNormalize, type AppModuleFi
 import type { ReadonlyFileSystem } from "../../fe/base.ts";
 import type { ManifestRow } from "../toolchain/archive.ts";
 import type { DriverHost } from "../host.ts";
-import { NATIVE_KINDS } from "../../bindgen/cli.ts";
+import { NATIVE_KINDS } from "../../util/native-kind.ts";
 import type { TargetOs } from "../../util/target.ts";
 
 /** Boundary type in the manifest (the `kind` vocabulary of lith-macros native.rs). An unknown kind is an error. */
