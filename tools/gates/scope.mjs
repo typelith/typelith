@@ -643,6 +643,8 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined, b
   // a program in a test tree is built by a test of its package or of one that imports it
   const words = [...proved.mentioned, ...reached];
   const programPackages = words.length ? packagesOfPrograms(lithRoot, words) : new Set();
+  // a test builds an example by the name of its directory
+  const examples = words.length ? [...new Set(filesWith(lithRoot, words, ["examples/*/*"]).map(file => file.split("/")[1]))] : [];
   const cargoBuilt = fullFallback ? [] : [...affectedCrates].flatMap(quoted);
 
   // a test outside packages/ may still import what is gone
@@ -672,7 +674,7 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined, b
     changedSupport: new Set(changed.filter(isSupportPath)),
     corpusChanged: proved.corpus || changed.some(isCorpusPath),
     // a test that reads a file of a crate, of tests/ or of the examples names it, whatever package it is in
-    mentioned: [...proved.mentioned, ...reached, ...cargoBuilt, ...changed.filter(p => /^(?:crates|tests|examples)\//.test(p) && !isCorpusPath(p) && !isDocsPath(p)).map(p => basename(p))],
+    mentioned: [...proved.mentioned, ...reached, ...examples, ...cargoBuilt, ...changed.filter(p => /^(?:crates|tests|examples)\//.test(p) && !isCorpusPath(p) && !isDocsPath(p)).map(p => basename(p))],
     programPackages,
     changedSuites: read.suites,
     affectedPackages,
