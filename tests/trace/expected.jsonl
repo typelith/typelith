@@ -1451,3 +1451,4 @@
 {"name":"own/tdz-extends-imported-class","src":"38d6e66aa34018c2","exit":1}
 {"name":"own/namespace-object-value","src":"d943f10e8829343d","exit":0}
 {"name":"own/json-parse-missing-key","src":"9b9e307bc015efa1","exit":0}
+{"name":"own/regexp-call","src":"aa35bd24a980f371","exit":0}
