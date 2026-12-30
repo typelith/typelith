@@ -1,3 +1,0 @@
-rex is a dog rex
-tom cast failed true
-bigint cast failed true value does not match its declared type @typelith-workspace:tests/trace/own/dev-as-cast.ts#<init>:24

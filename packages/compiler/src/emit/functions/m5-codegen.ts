@@ -10,9 +10,8 @@ import {
 } from "../../mir/ir/ops.ts";
 import { VAL32_TAG_MASK, JS_FLOAT, ARRAY_OBJECT_CAPACITY_FIELD, HF_READ_ONLY, OFF_ARRAY_DATA, OFF_ARRAY_LENGTH, TYPE_ID_MASK, CANONICAL_NAN, DOUBLE_OFFSET, HF_STATIC, IMMORTAL_COUNT, OFF_BOX_VALUE, OFF_SLOTS, OFF_STRING_LENGTH, OFF_TYPE_AND_FLAGS, STATUS_OK, TYPE_ASCII_STRING, TYPE_UTF8_STRING, TYPE_BOXED_I32, TYPE_BOXED_I64 } from "../ir/m5-abi.gen.ts";
 import type { ValueCodec } from "../ir/m5-value-codec.ts";
-import { CG_RAISE, CG_RAISE_AT, CG_STATUS_ERROR, CG_STATUS_ERROR_AT, CG_TYPE_ERROR } from "../ir/m5-mangle.ts";
+import { CG_RAISE, CG_STATUS_ERROR, CG_TYPE_ERROR } from "../ir/m5-mangle.ts";
 import { RAISE_TYPE_ERROR } from "../ir/m5-support.ts";
-import { utf8OffsetToLineCol } from "../../fe/diag.ts";
 import type { UnitBuilder } from "../ir/m5-unit.ts";
 
 type GuardMessage = string | { boxed: string; ifUndefined: string };
@@ -258,17 +257,8 @@ export class CodeGen {
     this.line(`br i1 ${cond}, label %${fail}, label %${ok}, !prof !0`);
     this.startLabel(fail);
     if (status !== undefined && status !== "-1") {
-      const site = this.errorSite();
-      const type = this.unit.errorText(why);
-      const range = this.unit.errorText(`${entry} failed`);
-      if (site === undefined) {
-        const helper = this.unit.useExternFn(CG_STATUS_ERROR, "void", ["ptr", "i32", "ptr", "ptr"]);
-        this.line(`call void ${helper}(ptr %iso, i32 ${status}, ptr ${type}, ptr ${range}) cold`);
-      } else {
-        const helper = this.unit.useExternFn(CG_STATUS_ERROR_AT, "void", ["ptr", "i32", "ptr", "i32", "i32", "i32"]);
-        const errors = this.unit.errors;
-        this.line(`call void ${helper}(ptr %iso, i32 ${status}, ptr ${errors.table}, i32 ${errors.message(type)}, i32 ${errors.message(range)}, i32 ${site}) cold`);
-      }
+      const helper = this.unit.useExternFn(CG_STATUS_ERROR, "void", ["ptr", "i32", "ptr", "ptr"]);
+      this.line(`call void ${helper}(ptr %iso, i32 ${status}, ptr ${this.unit.errorText(why)}, ptr ${this.unit.errorText(`${entry} failed`)}) ${this.raiseAttributes()}`);
       this.gotoExc();
       this.startLabel(ok);
       return;
@@ -315,41 +305,26 @@ export class CodeGen {
   }
 
   /** Source offsets come from the MIR instruction or terminator, independently of DWARF. */
-  where = "";
-  lineStarts: Uint32Array | undefined;
-  site = -1;
-
-  private errorSite(): number | undefined {
-    if (!this.unit.dev || !this.lineStarts || this.site < 0) return undefined;
-    const { line } = utf8OffsetToLineCol(this.lineStarts, undefined, this.site);
-    return this.unit.errors.place(this.unit, this.where, line);
+  /** A development build keeps one call for each place, so that the report of an uncaught error names the line. */
+  private raiseAttributes(): string {
+    return this.unit.debug !== undefined && this.unit.dev ? "cold nomerge" : "cold";
   }
 
   /** Sets an error (kind: RAISE_* of m5-support.ts; message includes the error name prefix) and jumps to the exception target. */
   raise(kind: number, message: GuardMessage): void {
-    const site = this.errorSite();
-    if (kind === RAISE_TYPE_ERROR && message === TYPE_MISMATCH && site === undefined) {
-      this.line(`call void ${this.unit.useExternFn(CG_TYPE_ERROR, "void", ["ptr"])}(ptr %iso) cold`);
+    if (kind === RAISE_TYPE_ERROR && message === TYPE_MISMATCH) {
+      this.line(`call void ${this.unit.useExternFn(CG_TYPE_ERROR, "void", ["ptr"])}(ptr %iso) ${this.raiseAttributes()}`);
       this.gotoExc();
       return;
     }
-    const operand = (text: string): string => {
-      const ref = this.unit.errorText(text.slice(RAISE_PREFIX[kind]!.length));
-      return site === undefined ? ref : String(this.unit.errors.message(ref));
-    };
-    const type = site === undefined ? "ptr" : "i32";
+    const operand = (text: string): string => this.unit.errorText(text.slice(RAISE_PREFIX[kind]!.length));
     let msg = operand(typeof message === "string" ? message : TYPE_MISMATCH);
     if (typeof message !== "string") {
       // Only inspect the offending value on the exceptional edge.
       const missing = this.assign(`icmp eq ${this.codec.word} ${message.boxed}, ${this.codec.undef}`);
-      msg = this.assign(`select i1 ${missing}, ${type} ${operand(message.ifUndefined)}, ${type} ${msg}`);
+      msg = this.assign(`select i1 ${missing}, ptr ${operand(message.ifUndefined)}, ptr ${msg}`);
     }
-    if (site === undefined) {
-      this.line(`call void ${this.unit.useExternFn(CG_RAISE, "void", ["ptr", "i32", "ptr"])}(ptr %iso, i32 ${kind}, ptr ${msg}) cold`);
-    } else {
-      const helper = this.unit.useExternFn(CG_RAISE_AT, "void", ["ptr", "i32", "ptr", "i32", "i32"]);
-      this.line(`call void ${helper}(ptr %iso, i32 ${kind}, ptr ${this.unit.errors.table}, i32 ${msg}, i32 ${site}) cold`);
-    }
+    this.line(`call void ${this.unit.useExternFn(CG_RAISE, "void", ["ptr", "i32", "ptr"])}(ptr %iso, i32 ${kind}, ptr ${msg}) ${this.raiseAttributes()}`);
     this.gotoExc();
   }
 

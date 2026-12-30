@@ -1,3 +1,0 @@
-ReferenceError: Cannot access 'box' before initialization @typelith-workspace:tests/trace/own/dev-definite-unassigned.ts#readBox:9
-ReferenceError: Cannot access 'handle' before initialization @typelith-workspace:tests/trace/own/dev-definite-unassigned.ts#<init>:18
-7 7 42

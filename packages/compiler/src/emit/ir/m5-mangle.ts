@@ -110,8 +110,6 @@ export const CG_TO_NUMBER = "lith_cg_to_number";
 export const CG_ARRAY_GET = "lith_cg_array_get";
 export const CG_TYPE_ERROR = "lith_cg_type_error";
 export const CG_STATUS_ERROR = "lith_cg_status_error";
-export const CG_STATUS_ERROR_AT = "lith_cg_status_error_at";
-export const CG_RAISE_AT = "lith_cg_raise_at";
 /** `arr.setLen` failed: a TypeError for a frozen array, otherwise a RangeError (m5-support.ts). */
 export const CG_ARRAY_LENGTH_ERROR = "lith_cg_array_length_error";
 /** Sets a TypeError / ReferenceError / RangeError: defined by the program root, which calls the std language item to build a std Error object (m5-program-units.ts). */

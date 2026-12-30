@@ -473,66 +473,28 @@ it("failed Status and plain type guards share cold helpers and keep the local ha
   assert.match(helper, /done:\n  ret void/);
 
   const dev = new CodeGen(new UnitBuilder("located", rt, { dev: true }));
-  dev.where = "demo.ts#read";
-  dev.lineStarts = new Uint32Array([0, 10]);
-  dev.site = 11;
   dev.excLabel = "lp7";
   dev.failIf("%failed", "lithrt_reflect_get", "%status", "refused");
   dev.guard("%valid");
-  dev.site = 12;
   dev.guard("%number", 0, { boxed: "%v", ifUndefined: "TypeError: expected a number, got undefined" });
   const calls = dev.lines.join("\n");
-  assert.match(calls, /call void @"lith_cg_status_error_at"\(ptr %iso, i32 %status, ptr @"lith_error_table\.located", i32 0, i32 1, i32 0\) cold\n  br label %lp7/);
-  assert.match(calls, /call void @"lith_cg_raise_at"\(ptr %iso, i32 0, ptr @"lith_error_table\.located", i32 2, i32 0\) cold\n  br label %lp7/);
-  assert.match(calls, /(%t\d+) = select i1 %t\d+, i32 3, i32 2\n  call void @"lith_cg_raise_at"\(ptr %iso, i32 0, ptr @"lith_error_table\.located", i32 \1, i32 0\)/);
+  assert.match(calls, /call void @"lith_cg_status_error"\(ptr %iso, i32 %status, ptr @"[^"]+", ptr @"[^"]+"\) cold\n  br label %lp7/);
+  assert.match(calls, /call void @"lith_cg_type_error"\(ptr %iso\) cold\n  br label %lp7/);
+  assert.match(calls, /(%t\d+) = select i1 %t\d+, ptr @"[^"]+", ptr @"[^"]+"\n  call void @"lith_cg_raise"\(ptr %iso, i32 0, ptr \1\) cold/);
   assert.doesNotMatch(calls, /lithrt_string_|lithrt_number_to_string/);
-  const messages = dev.unit.finish("").llText;
-  assert.match(messages, /@"lith_places\.located" = private constant \[1 x \{ i32, i32 \}\] \[\{ i32, i32 \} \{ i32 0, i32 2 \}\]/);
-  const texts = ["refused", "lithrt_reflect_get failed", "value does not match its declared type", "expected a number, got undefined"];
-  const refs = texts.map(text => 'ptr @"lith_error.' + hash16(text) + '"');
-  assert.ok(messages.includes('@"lith_messages.located" = private constant [4 x ptr] [' + refs.join(", ") + "]"));
-  for (const text of [...texts, " @demo.ts", "#read:"]) assert.equal(messages.split('c"' + text + '"').length, 2);
-  const located = support.match(/define hidden void @"lith_cg_status_error_at"[^}]+}/)?.[0];
-  assert.match(located, /br i1 %has, label %done, label %classify/);
-  assert.match(located, /range:\n  tail call void @"lith_cg_raise_at"\(ptr %iso, i32 2, ptr %table, i32 %rangeMsg, i32 %site\)/);
-  assert.match(located, /type:\n  tail call void @"lith_cg_raise_at"\(ptr %iso, i32 0, ptr %table, i32 %typeMsg, i32 %site\)/);
 });
 
-it("one sentence serves many lines, with a single file and one name per function", () => {
-  const cg = new CodeGen(new UnitBuilder("many", checkoutRtBindings(), { dev: true }));
-  cg.lineStarts = Uint32Array.from({ length: 70000 }, (_, i) => i);
-  for (const name of ["read", "write"]) {
-    cg.where = "demo:main.ts#" + name;
-    for (const offset of [0, 65535, 69999, 0]) {
-      cg.site = offset;
-      cg.guard("%ok");
-    }
-  }
-  const ir = cg.unit.finish("").llText;
-  assert.match(ir, /@"lith_places\.many" = private constant \[6 x \{ i32, i32 \}\]/);
-  assert.match(ir, /@"lith_names\.many" = private constant \[2 x \{ ptr, ptr \}\]/);
-  assert.match(ir, /@"lith_messages\.many" = private constant \[1 x ptr\]/);
-  for (const text of [" @demo:main.ts", "#read:", "#write:", "value does not match its declared type"]) {
-    assert.equal(ir.split('c"' + text + '"').length, 2);
-  }
-  assert.doesNotMatch(ir, /declared type @/);
-  const rows = [...ir.matchAll(/\{ i32 (\d+), i32 (\d+) \}/g)].map(m => [+m[1], +m[2]]);
-  assert.deepEqual(rows, [[0, 1], [0, 65536], [0, 70000], [1, 1], [1, 65536], [1, 70000]]);
-});
-
-it("debug line tables leave release messages unlocated and dev messages indexed", async () => {
+it("messages carry no place, and a dev build keeps one located call for each place", async () => {
   const fe = await compileSource("function read(xs: number[]) { return xs[0]! + 1; }\nconsole.log(read([]));", { stdClosure: true });
   const manifest = { ...FAKE_LAYOUT, lineTables: true, debugInfo: true };
   const units = emitDevUnits(fe, { ...manifest, inspect: true, hot: true });
   const dev = userUnit(units).llText;
   assert.match(dev, /lith_inspect_push/);
-  assert.match(dev, /call void @"lith_cg_raise_at".* cold, !dbg !\d+/);
-  const root = units.find(u => u.name === "prog_root").llText;
-  assert.match(root, /c"lith_cg_raise_at"/);
-  assert.match(root, /c"lith_cg_status_error_at"/);
+  assert.match(dev, /call void @"lith_cg_raise".* cold nomerge, !dbg !\d+/);
+  for (const unit of units) assert.doesNotMatch(unit.llText, /declared type @/);
   const release = emitDevUnits(fe, manifest, releaseLowering());
   assert.match(userUnit(release).llText, /!DILocation/);
-  for (const unit of release) assert.doesNotMatch(unit.llText, /lith_places\.|lith_cg_raise_at|lith_cg_status_error_at|declared type @/);
+  for (const unit of release) assert.doesNotMatch(unit.llText, /nomerge|declared type @/);
   const text = "value does not match its declared type";
   const definitions = release.flatMap(u => u.llText.split("\n").filter(l => l.includes('c"' + text + '"') && l.includes("lith_error.")));
   assert.ok(definitions.length > 0);

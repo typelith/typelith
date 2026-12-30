@@ -16,7 +16,7 @@ const SHARED = /^(?:process|globalThis|setTimeout|setInterval|queueMicrotask|Pro
 /** Why `c` cannot share a process, or undefined. */
 export function isolationReason(c, source, verbatim = false) {
   const d = c.directives;
-  if (c.outcome !== "ok" || c.expectedFile.endsWith(".located.dev.expected")) return "process outcome";
+  if (c.outcome !== "ok") return "process outcome";
   if (!verbatim && (d.deviation || c.expectedFile.endsWith(".dev.expected"))) return "non-Node outcome";
   if (c.io || c.ffiLibrary || d.isolate || d.internals || d.includes.length || d.tz || d.maxVmMb) return "process settings";
   if (existsSync(join(dirname(c.file), "package.json"))) return "own package";

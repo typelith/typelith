@@ -167,8 +167,6 @@ export class FuncEmitter {
       }
     }
     this.cg = new CodeGen(unit);
-    this.cg.where = inst.defKey;
-    this.cg.lineStarts = inst.module.lineStarts;
     this.view = view;
     this.native = native;
     this.sig = calleeSig(view, inst.defKey, inst.func);
@@ -420,7 +418,6 @@ export class FuncEmitter {
         const from = cg.lines.length;
         const at = body.instSites.get(i);
         if (at >= 0) site = at;
-        cg.site = site;
         this.instr(i, cfg.preds);
         if (body.debugSSA) this.debugValue(body.result(i), site);
         locate(from);
@@ -429,7 +426,6 @@ export class FuncEmitter {
       if (keepThrowSites && body.termOp(b) === T_THROW) throwsDirectly = true;
       const termAt = body.termSite(b);
       if (termAt >= 0) site = termAt;
-      cg.site = site;
       const versioned = cg.unit.numbering && !dbg ? numberArrayLoop(this, cfg, b) ?? byteLoop(this, cfg, b) : undefined;
       const outEdges = this.term(b);
       locate(termFrom);

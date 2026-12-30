@@ -9,7 +9,6 @@ import { IMMORTAL_COUNT, HF_READ_ONLY, HF_STATIC, TYPE_ASCII_STRING, TYPE_UTF16_
 import { rtDecl, type RtBindingTable } from "../runtime/rt-signature.ts";
 import { DebugInfo } from "../debug/m5-debug.ts";
 import { hash16, llBytes, llGlobal, llStr, patchSymbols, sym } from "./m5-mangle.ts";
-import { ErrorSites } from "../functions/m5-error-sites.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
 import { stringHash } from "../../mir/lowering/switch-dispatch.ts";
 import { compareLex } from "../../hir/ids.ts";
@@ -166,7 +165,6 @@ export class UnitBuilder {
   private readonly staticClosures = new Set<string>();
   private readonly classValues = new Map<string, ClassValueRef>();
   private readonly strings = new Map<string, string>();
-  readonly errors: ErrorSites;
   private readonly stringDefs: string[] = [];
   private readonly defined: string[] = [];
   private readonly definedSet = new Set<string>();
@@ -200,7 +198,6 @@ export class UnitBuilder {
     this.sym = options.generations === undefined ? sym : patchSymbols(options.generations);
     this.numbering = options.numbering;
     this.name = name;
-    this.errors = new ErrorSites(name);
     this.dev = options.dev === true;
     this.remote = options.remote === true;
     this.hot = (options.hot ?? options.remote ?? false) && options.numbering === undefined;
@@ -428,7 +425,6 @@ export class UnitBuilder {
     const text = [
       header,
       ...this.stringDefs,
-      ...this.errors.definitions(),
       ...this.globals,
       ...decls,
       "",

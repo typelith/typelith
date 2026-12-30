@@ -1,8 +1,0 @@
-stack: disposed false, use returns same true, adopt 42, deferred, adopted 42, dispose r1, disposed true
-checks: ReferenceError:Cannot call DisposableStack.prototype.use on an already-disposed DisposableStack, ReferenceError:Cannot call DisposableStack.prototype.defer on an already-disposed DisposableStack, ReferenceError:Cannot call DisposableStack.prototype.adopt on an already-disposed DisposableStack, ReferenceError:Cannot call DisposableStack.prototype.move on an already-disposed DisposableStack, TypeError:value does not match its declared type @typelith-workspace:tests/trace/own/using-stacks.ts#<init>@step:43, TypeError:Symbol(Symbol.dispose) is not a function
-move: a true b false, after a, moved resource
-errors: dispose third, dispose first, Suppressed(Error:d-first over Error:second)
-using a stack: body, dispose in block, block exit, returned, kept
-async stack: disposed false, defer async, defer sync, t1, adopt v, t2, dispose sync use, t3, async use, t4, t5, t6, t7, t8, t9, t10, disposed true
-async stack 2: dispose ok, Suppressed(Error:x1 over Error:x2), ReferenceError:Cannot call AsyncDisposableStack.prototype.use on an already-disposed DisposableStack, as3 true, moved async, t1, t2, t3, null only, await using stack
-0
