@@ -22,7 +22,7 @@ import { resolveRawDiag, sortDiagnostics } from "./diag.ts";
 import { NoopMacroRunner, type FrontendCacheStore, type FrontendHost, snapshotHirRecord, type HirCacheEntry, type HirSegmentEntry, type MacroBatch, type TirCacheEntry, type WorkerModulePayload } from "./host.ts";
 import type { MacroInput } from "./macro-input.ts";
 import { booleanPlatformConsts, compileModuleTirToHir, type ModuleCompileInput, type ModuleCompileSuccess, type WorkerHandlerEnv, type WorkerModuleTaskPayload, type WorkerModuleTaskReply } from "./worker/compile-module.ts";
-import { DEFAULT_LIB_FILES, buildProjectSpec, classifyFileRole, isPathUnderDir, projectConfigHash, stdRootsOf, posixNormalize, type ProjectSpec, type ResolveProjectSpecOptions } from "./spec/module-keys.ts";
+import { DEFAULT_LIB_FILES, buildProjectSpec, classifyFileRole, isPathUnderDir, projectConfigHash, stdRootsOf, posixBasename, posixDirname, posixJoin, posixNormalize, type ProjectSpec, type ResolveProjectSpecOptions } from "./spec/module-keys.ts";
 import { checkRequiredCompilerOptions, defaultCompilerOptions } from "./spec/required-options.ts";
 import { type ProjectHandle, type SnapshotId, type TirClient } from "./checker/snapshot-client.ts";
 import { assembleDecls } from "./assemble/decls.ts";
@@ -205,8 +205,13 @@ export class FrontendSession {
     this.cachedFixedSpec = undefined;
     this.configFileDigests = undefined;
     const input = this.specInput;
+    // A project can be reached through a linked directory. The checker resolves `paths` and `include` against the directory of
+    // the config as it is given, and a file has one identity, that of its real path: so the directory is given as it really is.
+    const given = input.tsconfigPath;
+    const tsconfigPath = given === undefined || !this.host.fs.fileExists(given) ? given
+      : posixJoin(posixNormalize(this.host.fs.realpath(posixDirname(given))), posixBasename(given));
     const config = await this.checker.projectConfig({
-      tsconfigPath: input.tsconfigPath,
+      tsconfigPath,
       libDir: stdRootsOf(input.stdRoot, this.host.fs).stdLibDir,
       defaultLibs: DEFAULT_LIB_FILES,
     });

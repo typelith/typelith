@@ -4,7 +4,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempDisposableSync, mkdtempSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, mkdtempSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -261,6 +261,27 @@ describe("the checker is the configuration and module resolution authority (real
       });
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("a project reached through a linked directory compiles: a file that `paths` and a relative import name is one module", async () => {
+    using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-spec-"));
+    const root = realpathSync(tmp.path);
+    writeTree(root, {
+      "real/package.json": JSON.stringify({ name: "demo", type: "module" }),
+      "real/tsconfig.json": JSON.stringify({ extends: LITH_TSCONFIG, compilerOptions: { moduleDetection: "force", paths: { "#shared": ["./shared.ts"] } }, files: ["main.ts"] }),
+      "real/shared.ts": "export const one = 1;\n",
+      "real/other.ts": 'export { one as two } from "./shared.js";\n',
+      "real/main.ts": 'import { one } from "#shared";\nimport { two } from "./other.js";\nconsole.log(one + two);\n',
+    });
+    // a junction needs no privilege on Windows; elsewhere the type is ignored
+    symlinkSync(join(root, "real"), join(root, "link"), "junction");
+    const session = openFresh(join(root, "link"), { stdRoot: STD_ROOT });
+    try {
+      const out = await session.compile();
+      assert.equal(out.ok, true, JSON.stringify(out.diagnostics));
+    } finally {
+      await session.dispose();
     }
   });
 
