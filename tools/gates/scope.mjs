@@ -385,28 +385,30 @@ export function workspaceImpactGraph(lithRoot = REPO_ROOT) {
     testHostOf.set(dir, (testHostOf.get(dir) ?? new Set()).add(programHost));
   }
 
-  // 2. Rust crates (from root Cargo.toml workspace.members)
+  // 2. Rust crates: the members of the root workspace. Cargo makes a crate a member also when a member names it by path
   const crateDirToName = new Map(); // "crates/..." -> cargo pkg name
   const crateRevDeps = new Map();   // pkgName -> Set<dependent pkgName>
   const crateTomls = new Map();
   const rootCargo = join(lithRoot, "Cargo.toml");
   if (existsSync(rootCargo)) {
     const text = readFileSync(rootCargo, "utf8");
-    const m = text.match(/members\s*=\s*\[([^\]]+)\]/);
-    const members = m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : [];
-    for (const mDir of members) {
+    const list = key => [...(text.match(new RegExp(`^${key}\\s*=\\s*\\[([^\\]]+)\\]`, "m"))?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+    const excluded = list("exclude"), queue = list("members"), pathDeps = new Map();
+    for (const mDir of queue) { // grows while it is walked
       const tomlPath = join(lithRoot, mDir, "Cargo.toml");
-      if (!existsSync(tomlPath)) continue;
+      if (pathDeps.has(mDir) || !existsSync(tomlPath)) continue;
       const t = readFileSync(tomlPath, "utf8");
       const nm = t.match(/^\s*name\s*=\s*"([^"]+)"/m);
       const pkgName = nm ? nm[1] : mDir.split("/").pop();
       crateDirToName.set(mDir, pkgName);
       crateRevDeps.set(pkgName, new Set());
       crateTomls.set(pkgName, { dir: mDir, text: t });
+      const deps = [...t.matchAll(/path\s*=\s*"([^"]+)"/g)].map(pm => relative(lithRoot, resolve(lithRoot, mDir, pm[1])).split(sep).join("/"));
+      pathDeps.set(mDir, deps);
+      queue.push(...deps.filter(dep => !dep.startsWith("..") && !excluded.some(out => dep === out || dep.startsWith(out + "/"))));
     }
-    for (const [pkgName, { dir, text: t }] of crateTomls) {
-      for (const pm of t.matchAll(/path\s*=\s*"([^"]+)"/g)) {
-        const depRel = relative(lithRoot, resolve(lithRoot, dir, pm[1])).split(sep).join("/");
+    for (const [pkgName, { dir }] of crateTomls) {
+      for (const depRel of pathDeps.get(dir)) {
         const depPkg = crateDirToName.get(depRel);
         if (depPkg && depPkg !== pkgName) crateRevDeps.get(depPkg)?.add(pkgName);
       }

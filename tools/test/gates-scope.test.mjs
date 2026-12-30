@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
-import { REPO_ROOT, analyzeImpact, changedFiles, mergeBase, frontendImportedByBackend, nodeFileInScope, scopeDecision } from "../gates/scope.mjs";
+import { REPO_ROOT, analyzeImpact, changedFiles, mergeBase, frontendImportedByBackend, nodeFileInScope, scopeDecision, workspaceImpactGraph } from "../gates/scope.mjs";
 
 describe("path-based gate tiering", () => {
   it("cargo: looks only at crates, Cargo manifests, cargo configuration and toolchain files", () => {
@@ -219,6 +219,13 @@ describe("path-based gate tiering", () => {
     }
     assert.equal(nodeFileInScope("packages/db/test/sqlite.test.mjs", "lapis", undefined), true);
   });
+});
+
+it("a crate that is a member only because a member names it by path is in the crate graph", () => {
+  const metadata = JSON.parse(execFileSync("cargo", ["metadata", "--locked", "--no-deps", "--format-version", "1"], { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 1 << 26 }));
+  const members = metadata.packages.map(p => p.name).sort();
+  assert.deepEqual([...workspaceImpactGraph().crateDirToName.values()].sort(), members);
+  assert.ok(analyzeImpact(["crates/lith-http23/base/src/exchange.rs"]).affectedCrates.has("lith-http23-base"));
 });
 
 it("formal covers generated consumers and ABI literal checks", () => {
