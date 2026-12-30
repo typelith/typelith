@@ -1,7 +1,7 @@
 // Host modules in a real browser, headless and with its own profile. $CHROME names it.
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -42,9 +42,16 @@ export async function inBrowser(t, flags, body) {
     }
     if (request.url === "/") return response.setHeader("content-type", "text/html").end(page);
     try {
-      const source = stripTypeScriptTypes(readFileSync(join(packages, new URL(request.url, "http://localhost").pathname), "utf8"));
+      const asked = join(packages, new URL(request.url, "http://localhost").pathname);
+      // As in TypeScript, an import of ./x.js names x.ts.
+      const file = existsSync(asked) ? asked : asked.replace(/\.js$/, ".ts");
+      const source = stripTypeScriptTypes(readFileSync(file, "utf8"));
       response.setHeader("content-type", "text/javascript").end(source);
-    } catch { response.writeHead(404).end(); }
+    } catch (e) {
+      response.writeHead(404).end();
+      // A module that is not there leaves the page without a script, and the test would only run out of time.
+      if (/\.[jt]s$/.test(request.url)) answer.reject(new Error(`the page asked for ${request.url}: ${e.message}`));
+    }
   });
   await new Promise(done => server.listen(0, "127.0.0.1", done));
   const profile = mkdtempSync(join(tmpdir(), "lith-audio-web-"));
