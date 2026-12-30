@@ -147,6 +147,7 @@ impl StaticCompletion {
     }
 }
 
+#[doc(hidden)]
 #[macro_export]
 macro_rules! native_completion_entry {
     ($name:ident, $symbol:literal, $argc:expr, $result:ty, |$cb:ident| $body:expr) => {

@@ -35,6 +35,7 @@ pub const LAYOUT_HASH: u64 = calculate_layout_hash();
 pub const LAYOUT_SYMBOL: &str = "lith_layout_v{hash:016x}";
 const _: () = assert!(LAYOUT_HASH == {hash}, "build host and target ABI layouts disagree");
 // The ABI crate stays symbol-free; only the runtime invokes this macro.
+#[doc(hidden)]
 #[macro_export]
 macro_rules! define_layout_version {{
     () => {{
@@ -123,7 +124,7 @@ fn section_macro(name: &str, row: &str) -> String {
     println!("cargo:rerun-if-changed=manifest_asm.rs");
     let (elf, macho, coff) = manifest_asm::sections(&esc);
     format!(
-        "#[macro_export]\nmacro_rules! {name} {{\n    () => {{\n        \
+        "#[doc(hidden)]\n#[macro_export]\nmacro_rules! {name} {{\n    () => {{\n        \
          #[cfg(not(any(target_os = \"macos\", target_os = \"ios\", windows)))]\n        ::core::arch::global_asm!({elf:?}, options(raw));\n        \
          #[cfg(any(target_os = \"macos\", target_os = \"ios\"))]\n        ::core::arch::global_asm!({macho:?}, options(raw));\n        #[cfg(windows)]\n        ::core::arch::global_asm!({coff:?}, options(raw));\n    }};\n}}\n"
     )
