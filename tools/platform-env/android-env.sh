@@ -3,7 +3,7 @@
 export ANDROID_HOME=${ANDROID_HOME:-$HOME/toolchains/android/libexec/android-sdk}
 export ANDROID_SDK_ROOT=$ANDROID_HOME ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018
 export LITH_ANDROID_JAR=$ANDROID_HOME/platforms/android-29/android.jar   # the binding baseline (bindgen, callback weaving)
-export D8=$ANDROID_HOME/build-tools/35.0.0/d8 JAVAC=$HOME/toolchains/jdk21/bin/javac
+export D8=$ANDROID_HOME/build-tools/35.0.0/d8 JAVAC=${JAVAC:-$HOME/toolchains/jdk21/bin/javac}
 export PATH=$HOME/toolchains/android/bin:$ANDROID_HOME/build-tools/35.0.0:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$HOME/toolchains/jdk21/bin:$PATH
 export ANDROID_EMULATOR_HOME=$HOME/.android ANDROID_AVD_HOME=$HOME/.android/avd
 # A physical phone may be attached as well: every adb command here targets the emulator only; tests refuse non-emulator serials.
