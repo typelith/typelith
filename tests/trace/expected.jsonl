@@ -49,6 +49,7 @@
 {"name":"own/array-keep-storage","src":"be2c740110fd0cbe","exit":0}
 {"name":"own/array-keep-storage-split","src":"0499e96cb949402f","exit":0}
 {"name":"own/array-keep-storage-wide","src":"c411055cecb42af9","exit":0}
+{"name":"own/array-length-alias","src":"6516dd0d9645c0d4","exit":0}
 {"name":"own/array-length-grow","src":"47b07f1dc36c73dd","exit":0}
 {"name":"own/array-literal-narrowed-read","src":"0c8263768101d667","exit":0}
 {"name":"own/array-map-storage","src":"af6de1b14e34c693","exit":0}

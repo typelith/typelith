@@ -297,10 +297,10 @@ function lowerProp(view: ProgramView, mod: MirModule, body: MirBody, i: number, 
     }
   }
   const rc = classOf(view.types, t);
-  if (rc === CLS_STRING || rc === CLS_NUMBER || rc === CLS_BOOLEAN || (code === OP_PROP_SET && isArrayLike(view.types, t))) {
-    throw ice(i, `unsupported in dev: property "${name}" of a primitive / array t${t} (needs std)`);
+  if (rc === CLS_STRING || rc === CLS_NUMBER || rc === CLS_BOOLEAN) {
+    throw ice(i, `unsupported in dev: property "${name}" of a primitive t${t} (needs std)`);
   }
-  // Arrays and structural objects share the property-read dispatch table; array intersection types can also read non-built-in properties.
+  // Arrays and structural objects share the property dispatch tables; array intersection types can also read non-built-in properties.
   body.setOp(i, code === OP_PROP_GET ? OP_GET_TABLE : OP_SET_TABLE, 0);
 }
 
