@@ -12,6 +12,7 @@
 //   platforms  where it runs
 //   shards     the number of machines the continuous integration splits it over
 //   alone      takes so long that a pull request gives it a job of its own
+//   warm       compiles so much that main keeps the compile cache of each shard for pull requests
 import { cleanupNames } from "./cleanup.mjs";
 
 const ANY = ["linux-x64", "linux-arm64", "macos-arm64"];
@@ -94,7 +95,7 @@ export const SUITES = [
   node("compiler/fe", "the front end: TIR to HIR, diagnostics, incremental results", /^packages\/compiler\/test\/fe-/, { shards: 2 }),
   node("compiler/backend", "MIR, emit, HIR, resolution and the other compiler units", /^packages\/compiler\/test\/(?!e2e-|driver-|fe-)/),
   node("std/node", "the standard library's Node tests", inPackages("std")),
-  node("lapis/node", "Lapis runtime, kit, editor, JSX compiler, renderer and i18n", /^(?:packages\/(?:lapis|lapis-kit|lapis-editor|lapis-compiler|lapis-primitives|lapis-capability-types|i18n)|crates\/lapis)\//, { needs: [...BUILT, "browser"], shards: 2 }),
+  node("lapis/node", "Lapis runtime, kit, editor, JSX compiler, renderer and i18n", /^(?:packages\/(?:lapis|lapis-kit|lapis-editor|lapis-compiler|lapis-primitives|lapis-capability-types|i18n)|crates\/lapis)\//, { needs: [...BUILT, "browser"], shards: 2, warm: true }),
   node("packages/data", "database, CRDT, HTTP/2 and 3, web and image packages", inPackages("db", "loro", "http", "web", "image"), { shards: 2 }),
   node("packages/platform", "capability packages of the platforms", inPackages("android", "app", "audio", "background", "biometrics", "bluetooth", "browser", "calendar",
     "camera", "clipboard", "contacts", "darwin", "dbus", "device", "keychain", "location", "media-library", "nfc", "notifications", "os-tester", "passkeys", "picker",
@@ -102,7 +103,7 @@ export const SUITES = [
   node("tools/node", "hosts, LLVM bindings, build tools and the gates themselves", /^(?:tools\/|packages\/(?:host-node|host-native|llvm)\/)/),
 
   row("compiler/cache-verify", "cache-verify-canary", "cached results equal fresh ones", { alone: true, needs: BUILT, domain: "cache-verify", lane: "core" }),
-  row("compiler/corpus-dev", "corpus-dev", "the trace corpus, development build, against Node", { needs: BUILT, domain: "compiler", lane: "core", shards: 4 }),
+  row("compiler/corpus-dev", "corpus-dev", "the trace corpus, development build, against Node", { needs: BUILT, domain: "compiler", lane: "core", shards: 4, warm: true }),
   row("std/wpt-dev", "wpt-corpus-dev", "Web Platform Tests, development build", { needs: BUILT, domain: "std-wpt", lane: "core" }),
   row("compiler/inspector", "inspector-e2e", "debugging through the inspector", { alone: true, needs: [...BUILT, "inspect-runtime"], domain: "inspect", lane: "core",
     files: /^(?:packages\/compiler\/test\/inspector-record-e2e|tools\/test\/inspector-(?:debugger|session|network))\.test\./ }),

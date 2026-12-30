@@ -1,0 +1,59 @@
+name: toolchain
+description: The toolchain of this checkout, started from a published release. Needs the action setup
+inputs:
+  previous:
+    description: the version of the release
+    required: true
+  runtime:
+    description: true when the runtime of the release is not that of this checkout, and so is built
+    required: true
+  lith:
+    description: the same for the compiler
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/llvm
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: cargo-runtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+    - name: Fetch the published toolchain
+      shell: bash
+      env:
+        PREVIOUS: ${{ inputs.previous }}
+      run: |
+        node tools/ci/toolchain.mjs fetch "$PREVIOUS" "$HOME/previous"
+        echo "LITH_BOOTSTRAP=$HOME/previous" >> "$GITHUB_ENV"
+    # The checker linked into lith, five minutes of Cargo. Its stamp says what it was made of, so an old one is never used
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: out/checker
+        key: checker-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/**', 'tsrs/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/**', 'tools/build/checker-archive.mjs', 'tools/build/liblith-cas.mjs') }}
+        restore-keys: checker-${{ runner.os }}-${{ runner.arch }}-
+    - name: Build or take the runtime and lith
+      shell: bash
+      env:
+        RUNTIME: ${{ inputs.runtime }}
+        LITH: ${{ inputs.lith }}
+      run: |
+        node tools/lith-native.mjs prefix
+        if [ "$RUNTIME" = true ]; then node tools/lith-native.mjs archive
+        else node tools/ci/toolchain.mjs adopt "$HOME/previous" runtime
+        fi
+        node tools/build/package-outputs.mjs --twice # they are sources of lith
+        if [ "$LITH" = true ]; then node tools/lith-native.mjs build
+        else
+          node tools/ci/toolchain.mjs adopt "$HOME/previous" lith
+          node tools/lith-native.mjs build --release
+        fi
+    # The runtime in one file, which many tests link. Its stamp says what it was made of, so an old one is never used
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: target/*/lith/liblith_prebuild.a*
+        key: plain-runtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/**', 'crates/**', 'tools/build/liblith-cas.mjs', 'tools/build/licenses.mjs') }}
+    - shell: bash
+      run: node tools/build/archive-check.mjs --build

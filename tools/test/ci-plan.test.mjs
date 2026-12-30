@@ -125,12 +125,14 @@ test("a release that is pushed is what a plan starts from, and equal inputs are 
 
   // main: other sources are published, the same are not
   const mine = `0.1.0-main.8.g${head.slice(0, 7)}`, plan = async () => { writeFileSync(outputs, ""); await node("tools/ci/plan.mjs", "--main", head, "8"); return readFileSync(outputs, "utf8"); };
-  assert.equal(await plan(), `build=true\nprevious=0.1.0-main.7.gabcdef0\nversion=${mine}\nfits=${mine}\n`);
+  const warm = `warm=${JSON.stringify({ include: ["lapis/node", "compiler/corpus-dev"].flatMap(id => matrixOf([step([id])]).jobs) })}\n`;
+  assert.equal(await plan(), `build=true\nprevious=0.1.0-main.7.gabcdef0\nversion=${mine}\nfits=${mine}\n${warm}`);
+  assert.ok(warm.includes('"name":"compiler/corpus-dev 1/4"'));
   const same = put("application/json", { version: "0.1.0-main.7.gabcdef0", inputs: componentInputs(ROOT) }), blob = d => readFileSync(join(layout, "blobs/sha256", d.digest.slice(7)));
   const now = put("application/vnd.oci.image.manifest.v1+json", { schemaVersion: 2, config: same, layers: [] });
   server.blobs.set(same.digest, blob(same));
   server.manifests.set(now.digest, blob(now)).set("main-" + head, Buffer.from(JSON.stringify({ manifests: [{ ...now, platform: { os: "linux", architecture: "amd64" } }] })));
-  assert.equal(await plan(), `build=false\nprevious=0.1.0-main.7.gabcdef0\nversion=${mine}\nfits=0.1.0-main.7.gabcdef0\n`);
+  assert.equal(await plan(), `build=false\nprevious=0.1.0-main.7.gabcdef0\nversion=${mine}\nfits=0.1.0-main.7.gabcdef0\n${warm}`);
   assert.match(readFileSync(summary, "utf8"), /No toolchain is published: 0\.1\.0-main\.7\.gabcdef0 was made of the same sources/);
 });
 

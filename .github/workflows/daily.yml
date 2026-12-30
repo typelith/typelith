@@ -86,8 +86,48 @@ jobs:
           ./demo-release
           lith toolchain verify
 
+  # One of the shards whose compile cache main keeps, a different one each day, with every hit compiled again and compared
+  cache:
+    needs: prepare
+    if: needs.prepare.outputs.moved == 'true'
+    name: compile cache
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - id: plan
+        env:
+          RUN: ${{ github.run_number }}
+        run: node tools/ci/plan.mjs --main "$GITHUB_SHA" "$RUN"
+      - id: shard
+        env:
+          WARM: ${{ steps.plan.outputs.warm }}
+        run: |
+          node -e 'const { include } = JSON.parse(process.env.WARM), job = include[Math.floor(Date.now() / 864e5) % include.length]; require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `ids=${job.ids}\nshard=${job.shard}\n`)'
+      - uses: ./.github/actions/toolchain
+        with:
+          previous: ${{ steps.plan.outputs.fits }}
+          runtime: false
+          lith: false
+      # without an entry nothing is verified, and the run is red
+      - uses: ./.github/actions/compile-cache
+        with:
+          step: ${{ steps.shard.outputs.ids }}
+          shard: ${{ steps.shard.outputs.shard }}
+          fail-on-cache-miss: true
+      - run: cargo fetch --locked
+      - env:
+          ID: ${{ steps.shard.outputs.ids }}
+          SHARD: ${{ steps.shard.outputs.shard }}
+          LITH_CACHE_VERIFY: "1"
+        run: node tools/gates.mjs --tier mr --step "$ID" --shard "$SHARD"
+
   status:
-    needs: [prepare, platforms, install]
+    needs: [prepare, platforms, install, cache]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
