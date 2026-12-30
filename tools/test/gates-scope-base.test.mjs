@@ -249,3 +249,17 @@ describe("what tests reach without a dependency in package.json", () => {
     assert.equal(analyzeImpact(["packages/compiler/src/emit/debug/m5-debug.ts"]).domains.inspect.run, true);
   });
 });
+
+describe("what tests read outside their package", () => {
+  const selects = (changed, test) => nodeFileInScope(test, "all", analyzeImpact([changed]));
+
+  it("selects a test that imports or names a changed file of tests/ or examples/", () => {
+    assert.equal(selects("tests/wpt/encoding/encodings.ts", "packages/std/test/wpt-encoding.test.mjs"), true);
+    assert.equal(selects("tests/bindgen/loopback.mjs", "packages/windows/test/loopback.test.mjs"), true);
+    assert.equal(selects("examples/tsconfig.base.json", "packages/compiler/test/driver-shards.test.mjs"), true);
+  });
+
+  it("selects a test that imports a changed helper of another package's tests", () => {
+    assert.equal(selects("packages/android/test-support/e2e.mjs", "packages/webview/test/android.test.mjs"), true);
+  });
+});
