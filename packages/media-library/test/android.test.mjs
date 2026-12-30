@@ -119,7 +119,7 @@ const manage = tag => androidHost(new URL(`../src/host/manage/android.ts?${tag}`
   export const ContentUris = { withAppendedId: (base, id) => Uri.parse(base.path + "/" + id) };
   export const LapisDocument = {};
   export const LapisMedia = {
-    remove(app, uri, done) { state.removed = uri.path; done(undefined, state.kept ? "USER_CANCELLED" : undefined, "kept"); },
+    deleteRow(app, uri, done) { state.removed = uri.path; done(undefined, state.kept ? "USER_CANCELLED" : undefined, "kept"); },
     query(app, id, added, limit, done) {
       state.queries.push([id, added, limit]);
       done(new TextEncoder().encode(JSON.stringify(state.rows)));
@@ -214,7 +214,7 @@ const FAKES = {
           android.content.Context app = new android.content.Context();
           String[] answer = {"none"};
           LapisHost.asked = null;
-          LapisMedia.remove(app, new android.net.Uri(), (chunk, code, message) -> answer[0] = String.valueOf(code));
+          LapisMedia.deleteRow(app, new android.net.Uri(), (chunk, code, message) -> answer[0] = String.valueOf(code));
           app.resolver.granted = agree;
           LapisHost.asked.onResult(agree ? -1 : 0, null, null);
           System.out.println(sdk + " " + agree + " " + answer[0] + " " + app.resolver.deletes);
@@ -222,7 +222,7 @@ const FAKES = {
         // the question itself cannot be made: the caller still gets its one answer
         android.provider.MediaStore.broken = true;
         java.util.List<String> answers = new java.util.ArrayList<>();
-        LapisMedia.remove(new android.content.Context(), new android.net.Uri(), (chunk, code, message) -> answers.add(code));
+        LapisMedia.deleteRow(new android.content.Context(), new android.net.Uri(), (chunk, code, message) -> answers.add(code));
         System.out.println("broken " + answers);
       } }`,
 };

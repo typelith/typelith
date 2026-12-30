@@ -29,11 +29,11 @@ public final class LapisMedia {
      * Deletes a row. Media another application added needs the user's consent, which the system asks for itself: from API 30 it
      * then deletes, on API 29 the consent only allows the application to.
      */
-    public static void remove(Context app, Uri uri, LapisDocument.Callback done) {
-        LapisDocument.IO.execute(() -> remove(app, uri, done, true));
+    public static void deleteRow(Context app, Uri uri, LapisDocument.Callback done) {
+        LapisDocument.IO.execute(() -> deleteRow(app, uri, done, true));
     }
 
-    private static void remove(Context app, Uri uri, LapisDocument.Callback done, boolean mayAsk) {
+    private static void deleteRow(Context app, Uri uri, LapisDocument.Callback done, boolean mayAsk) {
         // two levels: making the question, inside the SecurityException handler, can fail too
         try {
             try {
@@ -54,7 +54,7 @@ public final class LapisMedia {
                     if (error != null) done.onResult(null, "INTERNAL", error);
                     else if (result != Activity.RESULT_OK) done.onResult(null, "USER_CANCELLED", "the user kept the media");
                     else if (Build.VERSION.SDK_INT >= 30) done.onResult(null, null, null);
-                    else LapisDocument.IO.execute(() -> remove(app, uri, done, false));
+                    else LapisDocument.IO.execute(() -> deleteRow(app, uri, done, false));
                 });
                 if (!asked) done.onResult(null, "PERMISSION_DENIED", "no activity to ask the user from");
             }
