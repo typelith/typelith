@@ -1,7 +1,8 @@
 // Runs Node test files, each in its own process, for tools/gates.mjs and tools/inspector/inspector-e2e.mjs.
 //   runNodeFiles(root, files, { workers, env, limitMs }) -> { status, error, notRun, reds }
-// The slowest files of the previous run start first (out/gate-times.json, kept per checkout; a file without a record goes
-// before them), so that no long file is left to run alone at the end. The order never decides which files run: every
+// The slowest files start first: by the previous run (out/gate-times.json, kept per checkout), else by the times committed for
+// the shards (tools/gates/test-times.json), so that a new checkout does so too. A file without a record goes before them,
+// so that no long file is left to run alone at the end. The order never decides which files run: every
 // planned file must report, and the verdict of test-results.mjs must arrive.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync } from 'node:fs';
@@ -18,8 +19,14 @@ const FILE_LIMIT_MS = 30 * 60_000;
 
 const timesFile = root => join(root, 'out/gate-times.json');
 
-export function readTimes(root) {
-  try { return JSON.parse(readFileSync(timesFile(root), 'utf8')); } catch { return {}; } // no record, or a cut one: only the order
+const readJson = file => {
+  try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return {}; } // no record, or a cut one: only the order
+};
+
+/** What the files of this checkout are ordered by, in milliseconds: its own runs, else the committed seconds. */
+export function startTimes(root) {
+  const committed = Object.entries(readJson(join(root, 'tools/gates/test-times.json'))).map(([file, s]) => [normalize(file), s * 1000]);
+  return { ...Object.fromEntries(committed), ...readJson(timesFile(root)) };
 }
 
 export function longestFirst(files, times) {
@@ -37,7 +44,7 @@ export function runNodeFiles(root, files, { workers, env = {}, limitMs = FILE_LI
     ], { stdio: 'inherit' });
     if (build.status !== 0) return { status: 1, error: build.error ?? Error('cannot build the test subreaper'), reds: {} };
   }
-  const times = readTimes(root);
+  const times = startTimes(root);
   const r = spawnSync(process.execPath, ['--no-warnings',
     '--import', join(root, 'packages/host-node/src/ts-loader.mjs'), '--import', join(root, 'tools/gates/test-process.mjs'),
     self, String(workers), ...(pattern ? [pattern] : [])], { cwd: root, stdio: 'inherit',
@@ -45,7 +52,7 @@ export function runNodeFiles(root, files, { workers, env = {}, limitMs = FILE_LI
   const summary = join(dir.path, 'summary');
   const { ms = {}, notRun, reds = {}, failed = 0, problems = 1 } = existsSync(summary) ? JSON.parse(readFileSync(summary, 'utf8')) : {};
   mkdirSync(dirname(timesFile(root)), { recursive: true });
-  writeFileAtomicSync(timesFile(root), JSON.stringify({ ...times, ...ms }, null, 1));
+  writeFileAtomicSync(timesFile(root), JSON.stringify({ ...readJson(timesFile(root)), ...ms }, null, 1)); // its own runs only
   return { status: r.status === 0 && failed + problems > 0 ? 1 : r.status, error: r.error, notRun, reds };
 }
 

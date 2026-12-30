@@ -2,7 +2,7 @@
 // test-process.mjs, test-skips.mjs), driven over fixture files: what they print and when they fail.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempDisposableSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -15,9 +15,14 @@ const lith = join(import.meta.dirname, "../..");
 const T = 'import test from "node:test";\n';
 
 // runNodeFiles inherits our stdout: call it in a child, from a directory that looks like lith/.
-function runFiles(files, { planned = Object.keys(files), workers = 1, times, limitMs, testEnv = {}, pattern } = {}) {
+function runFiles(files, { planned = Object.keys(files), workers = 1, times, committed, limitMs, testEnv = {}, pattern } = {}) {
   using dir = mkdtempDisposableSync(join(realpathSync(tmpdir()), "gate-results-"));
-  for (const name of ["packages", "tools"]) symlinkSync(join(lith, name), join(dir.path, name));
+  for (const name of ["packages", ...committed ? [] : ["tools"]]) symlinkSync(join(lith, name), join(dir.path, name));
+  if (committed) { // a checkout with times of its own for the shards
+    mkdirSync(join(dir.path, "tools/gates"), { recursive: true });
+    symlinkSync(join(lith, "tools/gates/test-process.mjs"), join(dir.path, "tools/gates/test-process.mjs"));
+    writeFileSync(join(dir.path, "tools/gates/test-times.json"), JSON.stringify(committed));
+  }
   for (const [name, body] of Object.entries(files)) writeFileSync(join(dir.path, name), body);
   const out = join(dir.path, "result.json");
   const program = `
@@ -67,6 +72,17 @@ test("the slowest files of the last run start first, after files without a recor
   assert.deepEqual(r.results.map(x => x.file), order);
   assert.equal(r.times["gone.test.mjs"], 7, "a partial run keeps the other records");
   assert.ok(r.times["b.test.mjs"] < 9000);
+});
+
+test("a checkout without its own record starts by the committed times, and its own record wins", () => {
+  const files = Object.fromEntries(["a", "b", "c", "d"].map(n => [n + ".test.mjs", T + 'test("t", () => {});']));
+  const committed = { "a.test.mjs": 1, "b.test.mjs": 90, "c.test.mjs": 5 };
+  const fresh = runFiles(files, { committed });
+  assert.equal(fresh.status, 0, fresh.log);
+  assert.deepEqual(fresh.results.map(x => x.file), ["d.test.mjs", "b.test.mjs", "c.test.mjs", "a.test.mjs"]);
+  assert.deepEqual(Object.keys(fresh.times).sort(), Object.keys(files), "the committed times are not copied into the record");
+  const again = runFiles(files, { committed, times: { "a.test.mjs": 100_000 } });
+  assert.deepEqual(again.results.map(x => x.file), ["d.test.mjs", "a.test.mjs", "b.test.mjs", "c.test.mjs"]);
 });
 
 test("a failing test, a file that crashes and a file that never reports fail the step", () => {
