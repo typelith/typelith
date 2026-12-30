@@ -802,6 +802,7 @@ own/object-integer-keys-ext
 own/object-intersections
 own/object-is-frozen
 own/object-keyword
+own/object-literal-generic-member
 own/object-member-write-guards
 own/object-own-names
 own/object-record-unified
