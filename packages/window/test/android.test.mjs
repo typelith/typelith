@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { adb, afterPrefix, appPid, buildApk, installAndStart, launch, logLines, registerDriftTest, shell, skipReason, stopApp, until, waitLog } from "../../android/test-support/e2e.mjs";
+import { adb, afterPrefix, appPid, buildApk, installAndStart, launch, logLines, registerDriftTest, shell, skipReason, stopApp, until, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2ewindow";

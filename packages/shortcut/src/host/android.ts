@@ -4,7 +4,7 @@
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { queuedFeed } from "@lapisui/capability-types/feed";
-import { createAndroidBinding } from "@typelith/android";
+import { createAndroidBinding } from "@typelith/bindgen-android";
 import { JNI_TABLE } from "../gen/android.jni.gen.js";
 import { LapisShortcuts, installTransport } from "../gen/android.gen.js";
 import { parseAndroidAccelerator } from "./android-map.js";

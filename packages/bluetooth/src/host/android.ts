@@ -2,7 +2,7 @@
 // Implements per-connection-epoch serialized GATT command queue with timeout poisoning and forced gatt.close().
 import type * as Contract from "../contract.d.ts";
 import { ownBytes, PlatformError, type Bytes, type PlatformErrorCode } from "@lapisui/capability-types";
-import { ensurePermissions } from "@typelith/android/resources";
+import { ensurePermissions } from "@typelith/bindgen-android/resources";
 import { queuedFeed } from "@lapisui/capability-types/feed";
 import { Build_VERSION, LapisBluetooth, LapisHost, type Context } from "../gen/android.gen.js";
 import { GATT_TIMEOUT_MS } from "../gatt.js";

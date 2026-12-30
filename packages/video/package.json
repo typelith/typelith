@@ -12,7 +12,7 @@
   "dependencies": {
     "@lapisui/audio": "workspace:*",
     "@lapisui/camera": "workspace:*",
-    "@typelith/android": "workspace:*",
+    "@typelith/bindgen-android": "workspace:*",
     "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/capability-types": "workspace:*"
   },

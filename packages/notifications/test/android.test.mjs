@@ -7,9 +7,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { IMPORTANCE, checkAlarmTime, checkNotice, decodeInteractionLine, encodeActionRow, permissionOf, requireChannel } from "../src/host/android-map.ts";
-import { androidHost } from "../../android/test-support/host.mjs";
+import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 import { icon, notIcon } from "./icon-source.ts";
-import { adb, afterPrefix, appPid, until, apiLevel, buildApk, findUiCenter, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../android/test-support/e2e.mjs";
+import { adb, afterPrefix, appPid, until, apiLevel, buildApk, findUiCenter, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2enotifications";

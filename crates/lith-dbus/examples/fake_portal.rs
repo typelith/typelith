@@ -1,4 +1,4 @@
-//! A fake `org.freedesktop.portal.Desktop` for the D-Bus Transport end-to-end test (packages/dbus/test/e2e.test.mjs):
+//! A fake `org.freedesktop.portal.Desktop` for the D-Bus Transport end-to-end test (packages/bindgen-dbus/test/e2e.test.mjs):
 //! `FileChooser.OpenFile` answers with the request object path the portal spec derives from the caller's unique name and
 //! the `handle_token` option, then emits `org.freedesktop.portal.Request.Response` on that path (response 0, `uris` =
 //! the URI given as the first argument). Prints `ready` once it owns the name. Usage: `fake_portal <bus address> <uri>`.

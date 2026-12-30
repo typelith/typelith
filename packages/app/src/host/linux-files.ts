@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, statSync, file } from "lith:fs";
 import { homedir } from "lith:os";
 import { basename, join, resolve } from "lith:path";
 import { argv, cwd, env, execPath } from "lith:process";
-import { programName, sandboxId } from "@typelith/dbus/service";
+import { programName, sandboxId } from "@typelith/bindgen-dbus/service";
 import { FileManager1 } from "../gen/linux.gen.js";
 import { SESSION, busError } from "./linux-dbus.js";
 import { queuedFeed } from "@lapisui/capability-types/feed";

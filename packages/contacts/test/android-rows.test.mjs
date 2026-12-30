@@ -4,8 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { adb, buildApk, installAndStart, shell, skipReason, stopApp, waitLog } from "../../android/test-support/e2e.mjs";
-import { androidHost } from "../../android/test-support/host.mjs";
+import { adb, buildApk, installAndStart, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
+import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 import { MIME_EMAIL, MIME_NAME, MIME_PHONE, editsOf } from "../src/host/full/android-rows.ts";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");

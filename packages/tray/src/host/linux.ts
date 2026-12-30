@@ -1,6 +1,6 @@
 // Linux: a StatusNotifierItem on the session bus. The program *is* the service: it owns a bus name
 // `org.kde.StatusNotifierItem-<pid>-<n>`, exports /StatusNotifierItem (org.kde.StatusNotifierItem) and /MenuBar
-// (com.canonical.dbusmenu) through @typelith/dbus `exportObjects`, and registers the name with org.kde.StatusNotifierWatcher.
+// (com.canonical.dbusmenu) through @typelith/bindgen-dbus `exportObjects`, and registers the name with org.kde.StatusNotifierWatcher.
 // Interface texts and the watcher / bus proxies come from ../gen/linux.* (`lith bindgen dbus --export-decls` of
 // bindgen/linux/org.kde.StatusNotifier.xml). The watcher (the desktop's tray host) may come later than the
 // program, which is started with the session, or be restarted: the item is registered with every one that appears. No session bus is
@@ -14,8 +14,8 @@
 // One tray per program: the exporter is one per connection.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed, type PlatformErrorCode } from "@lapisui/capability-types";
-import { DBusError, DBusTransport, Out, dbusServiceAbsent, platformCode, type DBusExport, type ExportHandler, type ExportedCall } from "@typelith/dbus";
-import { programName, republish } from "@typelith/dbus/service";
+import { DBusError, DBusTransport, Out, dbusServiceAbsent, platformCode, type DBusExport, type ExportHandler, type ExportedCall } from "@typelith/bindgen-dbus";
+import { programName, republish } from "@typelith/bindgen-dbus/service";
 import * as fs from "lith:fs";
 import * as process from "lith:process";
 import { DBUS_MEMBERS } from "../gen/linux.dbus.gen.js";

@@ -6,7 +6,7 @@ import { importWithStubs } from "../../lapis-capability-types/test/support/stub-
 const files = (execPath, env) => importWithStubs(new URL("../src/host/linux-files.ts", import.meta.url), {
   "lith:process": `export const { execPath, env } = state, argv = [], cwd = () => "/";`,
   "lith:os": `export const homedir = () => "/home/u", tmpdir = () => "/tmp";`,
-  "@typelith/dbus/service": `export const sandboxId = () => null, programName = () => state.execPath.split("/").at(-1);`,
+  "@typelith/bindgen-dbus/service": `export const sandboxId = () => null, programName = () => state.execPath.split("/").at(-1);`,
   "../gen/linux.gen.js": `export const FileManager1 = {};`,
   "./linux-dbus.js": `export const SESSION = {}, busError = e => e;`,
 }, { execPath, env });

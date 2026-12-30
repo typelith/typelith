@@ -1,10 +1,10 @@
-import { ensurePermissions } from "@typelith/android/resources";
+import { ensurePermissions } from "@typelith/bindgen-android/resources";
 // Android: @lapisui/audio/record (isolated RECORD_AUDIO module audio_record_android).
 // Uses pure framework MediaRecorder for record(); openPcmStream is NOT_IMPLEMENTED
 // because the optional real-time AAudio audio-rt SPSC micro-shard is not linked.
 import type * as Contract from "../../contract.d.ts";
 import { ownBytes, PlatformError, type Bytes, type OwnedSource, type PlatformErrorCode } from "@lapisui/capability-types";
-import { androidApplication, createAndroidBinding } from "@typelith/android";
+import { androidApplication, createAndroidBinding } from "@typelith/bindgen-android";
 import { JNI_TABLE } from "../../gen/android-record.jni.gen.js";
 import { Context, LapisAudio, LapisContext, LapisHost, installTransport } from "../../gen/android-record.gen.js";
 

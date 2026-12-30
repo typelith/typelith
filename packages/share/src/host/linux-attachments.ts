@@ -1,5 +1,5 @@
 import { PlatformError } from "@lapisui/capability-types";
-import { fds } from "@typelith/dbus";
+import { fds } from "@typelith/bindgen-dbus";
 import { mkdtemp, rm } from "lith:fs";
 import { env } from "lith:process";
 import type { SharePayload } from "../contract.d.ts";

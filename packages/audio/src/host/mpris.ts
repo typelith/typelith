@@ -1,6 +1,6 @@
-import { DBusTransport, Out, SESSION, type DBusExport } from "@typelith/dbus";
-import { programName } from "@typelith/dbus/service";
-import { type DBusValue, $write_DBusValue } from "@typelith/dbus/codec";
+import { DBusTransport, Out, SESSION, type DBusExport } from "@typelith/bindgen-dbus";
+import { programName } from "@typelith/bindgen-dbus/service";
+import { type DBusValue, $write_DBusValue } from "@typelith/bindgen-dbus/codec";
 import { Writer, writeMap, writeStr } from "@typelith/bindgen-runtime/bincode-le";
 import { mkdtemp, rm, writeFile } from "lith:fs";
 import { env, pid } from "lith:process";

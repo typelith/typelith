@@ -1,7 +1,7 @@
 // A directory opened under another on Android has a lease of its own.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { androidHost } from "../../android/test-support/host.mjs";
+import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("a directory is read after the one it was opened under is closed", async () => {
   const { host, fixture } = await androidHost(new URL("../src/host/android.ts?directory", import.meta.url), `

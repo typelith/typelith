@@ -18,6 +18,7 @@ function $write_DBusBus($w: $b.Writer, $v: DBusBus): void {
     case "system": $b.writeTag($w, 1); return;
     case "address": $b.writeTag($w, 2); $b.writeStr($w, $v.address); return;
   }
+  throw new RangeError("bincode: invalid DBusBus kind");
 }
 function $read_DBusBus($r: $b.Reader): DBusBus {
   const $tag = $b.readTag($r);

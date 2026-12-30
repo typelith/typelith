@@ -2,7 +2,7 @@
 import { saveToLibrary } from "@lapisui/media-library";
 import { type AssetInfo, assetInfo, deleteAsset, getPermission, listAssets, openAsset } from "@lapisui/media-library/manage";
 import type { Source } from "@lapisui/capability-types";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 // Real 1x1 red PNG (69 bytes)
 const PNG_BYTES = new Uint8Array([

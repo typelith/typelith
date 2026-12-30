@@ -5,9 +5,9 @@ import { readdirSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
-const wire = new URL("../../dbus/src/wire.ts", import.meta.url).href;
-// linux-menu.ts and linux-wire.ts write through @typelith/dbus, whose index binds native modules that exist only inside a lith build; its wire format does not.
-registerHooks({ resolve: (specifier, context, next) => specifier === "@typelith/dbus" && context.parentURL?.includes("/tray/src/host/linux-") ? { url: "data:text/javascript," + encodeURIComponent(`export * from ${JSON.stringify(wire)}; export class DBusError extends Error {}`), shortCircuit: true } : next(specifier, context) });
+const wire = new URL("../../bindgen-dbus/src/wire.ts", import.meta.url).href;
+// linux-menu.ts and linux-wire.ts write through @typelith/bindgen-dbus, whose index binds native modules that exist only inside a lith build; its wire format does not.
+registerHooks({ resolve: (specifier, context, next) => specifier === "@typelith/bindgen-dbus" && context.parentURL?.includes("/tray/src/host/linux-") ? { url: "data:text/javascript," + encodeURIComponent(`export * from ${JSON.stringify(wire)}; export class DBusError extends Error {}`), shortCircuit: true } : next(specifier, context) });
 const text = bytes => new TextDecoder().decode(bytes);
 const icon = name => ({ mimeType: "image/png", openStream: async () => new Blob([name]).stream() });
 
@@ -24,8 +24,8 @@ async function bus() {
     export class DBusTransport { exportObjects() { return state.exporter; } async close() {} }
     export const dbusServiceAbsent = () => false, platformCode = () => null;`;
   const { createTray } = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-    "@typelith/dbus": dbus,
-    "@typelith/dbus/service": `export const programName = () => "app", republish = async () => {};`,
+    "@typelith/bindgen-dbus": dbus,
+    "@typelith/bindgen-dbus/service": `export const programName = () => "app", republish = async () => {};`,
     "../gen/linux.dbus.gen.js": `export const DBUS_MEMBERS = {};`,
     "../gen/linux.dbus-export.gen.js": `export const DBUS_EXPORT_DECLS = {};`,
     "../gen/linux.gen.js": `export const DBus = { proxy: () => ({ async onNameOwnerChanged() {}, async requestName() { return 1; }, async nameHasOwner() { return false; }, async releaseName() {} }) }, StatusNotifierWatcher = {}, installTransport = () => {};`,

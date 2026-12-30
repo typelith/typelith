@@ -5,7 +5,7 @@ import type { Element, InputElement } from "@lapisui/core";
 import { open, getPermission, type CameraSession } from "@lapisui/camera";
 import { showPreview } from "@lapisui/camera/preview";
 import { scan } from "@lapisui/camera/scanner";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const EXPECTED = "example-link://pair?host=box.example.net:8443&code=493817";
 const page = ref<Element>(), field = ref<InputElement>();

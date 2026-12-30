@@ -1,6 +1,6 @@
 // E2E program for @lapisui/browser openAuthSession (fixed custom-scheme redirect, loopback redirect, cancel & ephemeral refusal).
 import { openAuthSession } from "@lapisui/browser";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function code(f: () => Promise<unknown>): Promise<unknown> {
   try { await f(); return "ok"; } catch (e) { return (e as { code?: string }).code ?? String(e); }

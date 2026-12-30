@@ -1,7 +1,7 @@
 import { View, ref, render, type Element } from "@lapisui/core";
 import { openVideoPlayer, PlatformError, type VideoPlayer } from "@lapisui/video";
 import { showVideo } from "@lapisui/video/preview";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 import { checkStream, openStream } from "../stream.js";
 
 const page = ref<Element>();

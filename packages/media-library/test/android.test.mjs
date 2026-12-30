@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { androidHost } from "../../android/test-support/host.mjs";
-import { adb, afterPrefix, apiLevel, buildApk, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../android/test-support/e2e.mjs";
+import { androidHost } from "../../bindgen-android/test-support/host.mjs";
+import { adb, afterPrefix, apiLevel, buildApk, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2emedialib";

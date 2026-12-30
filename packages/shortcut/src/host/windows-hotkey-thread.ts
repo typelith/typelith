@@ -3,7 +3,7 @@
 // The main thread talks to it by PostThreadMessageW (the queue exists before "ready" is posted); it answers and reports
 // presses through parentPort. WM_QUIT (posted when the last registration closes) ends the loop and the worker.
 import { parentPort } from "lith:worker";
-import { lastError, readPointer, readU32 } from "@typelith/windows/win32";
+import { lastError, readPointer, readU32 } from "@typelith/bindgen-windows/win32";
 import {
   GetCurrentThreadId, GetMessageW, HOT_KEY_MODIFIERS, MSG, PEEK_MESSAGE_REMOVE_TYPE, PeekMessageW, RegisterHotKey, UnregisterHotKey,
 } from "../gen/windows.gen.js";

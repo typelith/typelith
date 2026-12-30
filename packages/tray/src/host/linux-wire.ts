@@ -1,9 +1,9 @@
 // The Bincode-LE of what a StatusNotifierItem / dbusmenu service answers, by hand: the exporter hands a method's result back
-// as the Bincode of its declared out-signature (packages/dbus/src/export.ts), and the recursive dbusmenu layout `(ia{sv}av)`
+// as the Bincode of its declared out-signature (packages/bindgen-dbus/src/export.ts), and the recursive dbusmenu layout `(ia{sv}av)`
 // has no generated writer. `v` is the `DBusValue` enum (u32 case index + fields: crates/lith-dbus src/bincode.rs
 // VARIANT_CASES): a typed `a{sv}` value or `av` element is the case of its content, and inside a DBusValue (the layout
 // children) a dict of value signature `v` holds each value as the `variant` case (16) wrapping its content.
-import { Out, skipValue, type Cursor } from "@typelith/dbus";
+import { Out, skipValue, type Cursor } from "@typelith/bindgen-dbus";
 export { skipValue };
 
 const BOOL = 0, INT32 = 4, UINT32 = 5, STRING = 9, ARRAY = 13, DICT = 14, STRUCT = 15, VARIANT = 16;

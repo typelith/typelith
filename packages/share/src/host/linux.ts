@@ -1,5 +1,5 @@
 // XDG Email portal. Stage streams in private per-attachment directories and send attachment_fds (ah).
-import { fds } from "@typelith/dbus";
+import { fds } from "@typelith/bindgen-dbus";
 import { currentLifecycle } from "@lapisui/core/window-runtime";
 import { Attachments, validFiles } from "./linux-attachments.js";
 import type * as Contract from "../contract.d.ts";

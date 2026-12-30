@@ -11,7 +11,7 @@
 //!   and signals to a handler, and method calls addressed to us to a method handler.
 //! * [`server`] (unix): exporting objects — declared interfaces, argument checking, `Properties`, `Introspectable`,
 //!   `Peer` (the AT-SPI2 adapter of `lapis-host` runs on it).
-//! * `export` (feature `native`, Linux): the `lith:native:dbus` entry points the TS `DBusTransport` (`packages/dbus`)
+//! * `export` (feature `native`, Linux): the `lith:native:dbus` entry points the TS `DBusTransport` (`packages/bindgen-dbus`)
 //!   calls; the only part that depends on `lith`.
 //! * [`bincode`]: the signature-driven conversion between a `lith bindgen` Bincode-LE buffer (what a generated `.gen.ts`
 //!   writes and reads) and a D-Bus body, so a new system API needs no rebuilt `.a`: the TS side sends the signature.

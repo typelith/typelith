@@ -5,7 +5,7 @@
 import { fromPointer, toBuffer } from "lith:ffi";
 import { existsSync } from "lith:fs";
 import { PlatformError } from "@lapisui/capability-types";
-import { NativeBlock, executableName, fromWide, guid, lastError, readPointer, readWide, wide, writePointer, writeU32 } from "@typelith/windows/win32";
+import { NativeBlock, executableName, fromWide, guid, lastError, readPointer, readWide, wide, writePointer, writeU32 } from "@typelith/bindgen-windows/win32";
 import {
   CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, FOLDERID_Programs, GetCurrentPackageFamilyName,
   GetModuleFileNameW, SHGetKnownFolderPath, SetCurrentProcessExplicitAppUserModelID,

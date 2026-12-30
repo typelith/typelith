@@ -1,4 +1,4 @@
-import { swiftTransport } from "@typelith/darwin";
+import { swiftTransport } from "@typelith/bindgen-darwin";
 import { installTransport, PlatformError, Thing, live, twice, refuse, later, each, reverse, onMain, slow, startsWith, matches, ticks } from "./src/gen/macos.gen.ts";
 
 installTransport(swiftTransport("Probe"));

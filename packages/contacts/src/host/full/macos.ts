@@ -1,10 +1,10 @@
 // macOS @lapisui/contacts/full: the Contacts framework through `lith bindgen swift` (../../gen/macos.gen.ts,
-// bindgen/darwin/gen-swift.sh) and @typelith/darwin. Only requestPermission() shows the system's dialog: every other call
+// bindgen/darwin/gen-swift.sh) and @typelith/bindgen-darwin. Only requestPermission() shows the system's dialog: every other call
 // checks the grant first. Reading a property that was not fetched raises, so only the keys in KEYS are read.
 import type * as Contract from "../../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { execPath } from "lith:process";
-import { swiftTransport } from "@typelith/darwin";
+import { swiftTransport } from "@typelith/bindgen-darwin";
 import * as CN from "../../gen/macos.gen.js";
 import { keptRows } from "./macos-rows.js";
 

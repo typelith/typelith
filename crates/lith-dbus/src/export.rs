@@ -1,4 +1,4 @@
-//! `lith:native:dbus` (feature `native`): the entry points the TS `DBusTransport` (`packages/dbus`, the module's only
+//! `lith:native:dbus` (feature `native`): the entry points the TS `DBusTransport` (`packages/bindgen-dbus`, the module's only
 //! importer) performs a `lith bindgen dbus` member table through. Flat scalars and bytes only: the TS side keeps the
 //! member table, the proxy handles and the match bookkeeping.
 //!
@@ -35,7 +35,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use parking_lot::Mutex;
 use std::sync::Arc;
 
-lith::native_module!(name = "dbus", owner = "@typelith/dbus");
+lith::native_module!(name = "dbus", owner = "@typelith/bindgen-dbus");
 
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 

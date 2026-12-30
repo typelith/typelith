@@ -165,10 +165,10 @@ for (const name of LAPIS_CRATE_DIRS) CRATE_TO_PACKAGES.set(name, ["lapis", "lapi
 CRATE_TO_PACKAGES.set("lith-presentation", ["lapis", "lapis-compiler"]);
 for (const name of ["lith-db", "lith-db-mysql", "lith-db-postgres", "lith-db-sqlite"]) CRATE_TO_PACKAGES.set(name, ["db"]);
 CRATE_TO_PACKAGES.set("lith-inspector", ["compiler", "host-node"]);
-CRATE_TO_PACKAGES.set("lith-dbus", ["dbus"]);
-CRATE_TO_PACKAGES.set("lith-jni", ["android"]);
-CRATE_TO_PACKAGES.set("lith-winrt", ["windows"]);
-CRATE_TO_PACKAGES.set("lith-swift", ["darwin"]);
+CRATE_TO_PACKAGES.set("lith-dbus", ["bindgen-dbus"]);
+CRATE_TO_PACKAGES.set("lith-jni", ["bindgen-android"]);
+CRATE_TO_PACKAGES.set("lith-winrt", ["bindgen-windows"]);
+CRATE_TO_PACKAGES.set("lith-swift", ["bindgen-darwin"]);
 CRATE_TO_PACKAGES.set("lith-loro", ["loro"]);
 CRATE_TO_PACKAGES.set("lith-image", ["image"]);
 CRATE_TO_PACKAGES.set("lith-barcode", ["barcode"]);

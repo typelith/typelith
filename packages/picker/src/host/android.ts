@@ -1,5 +1,5 @@
-import { ContentUriSource, documentCall } from "@typelith/android/document";
-// Android: @lapisui/picker over the real JNI bridge (@typelith/android): 0 permissions.
+import { ContentUriSource, documentCall } from "@typelith/bindgen-android/document";
+// Android: @lapisui/picker over the real JNI bridge (@typelith/bindgen-android): 0 permissions.
 //   openFiles      ACTION_OPEN_DOCUMENT via LapisHost.launchIntentForResult -> content:// URIs wrapped as PickedFile (ContentResolver streams)
 //   openDirectory  ACTION_OPEN_DOCUMENT_TREE via LapisHost.launchIntentForResult -> DocumentsContract tree traversal (opaque IDs)
 //   saveFile       ACTION_CREATE_DOCUMENT via LapisHost.launchIntentForResult -> a WritableStream into a LapisDocument, which replaces the document on close

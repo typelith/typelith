@@ -3,7 +3,7 @@
 import type * as Contract from "../contract.d.ts";
 import { mediaRequest, PlatformError, type MediaRequest, type Feed, type PlaybackStatus } from "@lapisui/capability-types";
 import { latest, queuedFeed, type EventFeed } from "@lapisui/capability-types/feed";
-import { androidApplication, createAndroidBinding } from "@typelith/android";
+import { androidApplication, createAndroidBinding } from "@typelith/bindgen-android";
 import { JNI_TABLE } from "../gen/android.jni.gen.js";
 import { Context, LapisAudio, LapisContext, installTransport } from "../gen/android.gen.js";
 import { parseError, statusOf } from "./playback.js";

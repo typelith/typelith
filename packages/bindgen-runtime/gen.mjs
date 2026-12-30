@@ -6,4 +6,4 @@ import { emitCodec } from "../compiler/src/bindgen/emit-ts.ts";
 import { parseIr } from "../compiler/src/bindgen/ir.ts";
 
 const codec = reachable(parseIr(lowerDBus([], "codec").doc), ["DBusValue"]);
-writeFileSync(new URL("../dbus/src/codec.ts", import.meta.url), emitCodec(codec));
+writeFileSync(new URL("../bindgen-dbus/src/codec.ts", import.meta.url), emitCodec(codec));

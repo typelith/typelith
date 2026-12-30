@@ -1,4 +1,4 @@
-import { createAndroidBinding } from "@typelith/android";
+import { createAndroidBinding } from "@typelith/bindgen-android";
 import { PlatformError } from "@lapisui/capability-types";
 import type * as Contract from "../contract.d.ts";
 import { LapisJobService, installTransport } from "../gen/android.gen.js";

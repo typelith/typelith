@@ -14,8 +14,8 @@
     ]
   },
   "files": [
-    "../android/types/lith-native-jni.d.ts",
-    "../windows/types/lith-native-winrt.d.ts",
+    "../bindgen-android/types/lith-native-jni.d.ts",
+    "../bindgen-windows/types/lith-native-winrt.d.ts",
     "../std/lith-modules.d.ts"
   ],
   "include": [

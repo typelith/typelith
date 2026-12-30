@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import {
   decodeAuthenticationResponse, decodeRegistrationResponse, encodeCreationOptions, encodeRequestOptions, fromBase64Url, toBase64Url,
 } from "../src/host/android-map.ts";
-import { afterPrefix, buildApk, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../android/test-support/e2e.mjs";
+import { afterPrefix, buildApk, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2epasskeys";

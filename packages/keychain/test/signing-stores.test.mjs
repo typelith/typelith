@@ -5,7 +5,7 @@ import { importWithStubs } from "../../lapis-capability-types/test/support/stub-
 test("Android distinguishes a locked device, invalidated key and missing provider", async () => {
   const state = { closed: 0 };
   const api = await importWithStubs(new URL("../src/host/signing/android.ts", import.meta.url), {
-    "@typelith/android": "export const createAndroidBinding = () => () => {};",
+    "@typelith/bindgen-android": "export const createAndroidBinding = () => () => {};",
     "../../gen/android-signing.jni.gen.js": "export const JNI_TABLE = '';",
     "../../gen/android-signing.gen.js": `
       export function installTransport() {}
@@ -29,8 +29,8 @@ test("Android distinguishes a locked device, invalidated key and missing provide
 test("Linux wipes every PKCS#8 buffer, including failed import and storage", async () => {
   const state = { writes: 0, bytes: null, busy: false, buffers: [] };
   const api = await importWithStubs(new URL("../src/host/signing/linux.ts", import.meta.url), {
-    "@typelith/dbus": "export class DBusTransport {} export const SESSION = {};",
-    "@typelith/dbus/service": 'export const sandboxId = () => null, programName = () => "app";',
+    "@typelith/bindgen-dbus": "export class DBusTransport {} export const SESSION = {};",
+    "@typelith/bindgen-dbus/service": 'export const sandboxId = () => null, programName = () => "app";',
     "../../gen/linux-signing.dbus.gen.js": "export const DBUS_MEMBERS = {};",
     "../../gen/linux-signing.gen.js": `
       export function installTransport() {}
@@ -82,7 +82,7 @@ test("Windows probes both KSPs, preserves the software key, and never requests p
   const state = { keys: new Map(), tpm: false, busy: false, creates: [], freed: [], locked: false, mutexes: new Set() };
   const api = await importWithStubs(new URL("../src/host/signing/windows.ts", import.meta.url), {
     "lith:process": 'export const env = { USERDOMAIN: "PC", USERNAME: "me" };',
-    "@typelith/windows/win32": `
+    "@typelith/bindgen-windows/win32": `
       export const wide = text => text, executableName = () => "agent";
       export const readPointer = b => BigInt(b[0]), readU32 = (b, i) => new DataView(b.buffer).getUint32(i, true);`,
     "../../gen/windows-signing.gen.js": `
@@ -158,14 +158,14 @@ test("Windows probes both KSPs, preserves the software key, and never requests p
 test("Linux keeps each program's secrets apart, and sends one in clear only to a service without DH", async () => {
   const state = { opened: [], refused: null, services: [] };
   const api = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-    "@typelith/dbus": `
+    "@typelith/bindgen-dbus": `
       export class DBusTransport { async openSecretSession(bus, algorithm = "dh") {
         state.opened.push(algorithm);
         if (algorithm === "dh" && state.refused !== null) throw new Error(state.refused + ": no");
         return { path: "/s", algorithm, close() {} };
       } }
       export const SECRET_PLAIN = "plain", dbusErrorName = e => String(e.message).split(": ")[0], dbusServiceAbsent = () => false, platformCode = () => null;`,
-    "@typelith/dbus/service": 'export const sandboxId = () => null, programName = () => "myapp";',
+    "@typelith/bindgen-dbus/service": 'export const sandboxId = () => null, programName = () => "myapp";',
     "../gen/linux.dbus.gen.js": "export const DBUS_MEMBERS = {};",
     "../gen/linux.gen.js": `
       export function installTransport() {}

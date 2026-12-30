@@ -6,7 +6,7 @@ use lith::__native::StaticCompletion;
 use lith::{Promise, Scope, SysError};
 use lith_core::winrt;
 
-lith::native_module!(name = "winrt", owner = "@typelith/windows");
+lith::native_module!(name = "winrt", owner = "@typelith/bindgen-windows");
 
 /// Runs an issued call off the JS thread: its reply envelope.
 async fn answered(call: winrt::Issued) -> lith::Result<Vec<u8>> {

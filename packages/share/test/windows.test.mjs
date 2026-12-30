@@ -7,7 +7,7 @@ import { importWithStubs } from "../../lapis-capability-types/test/support/stub-
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { consoleSession } from "../../windows/test-support/session.mjs";
+import { consoleSession } from "../../bindgen-windows/test-support/session.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const session = consoleSession();
@@ -46,7 +46,7 @@ async function shareThread(state) {
     "lith:ffi": `
       export class FfiCallback { pointer = BigInt(++state.callbacks); closed = false; constructor(signature, call) { (state.fns ??= []).push(call); (state.cbs ??= []).push(this); } close() { this.closed = true; } }
       export const fromPointer = () => (...args) => state.onCall ? state.onCall(...args) : 0, toBuffer = (pointer, size) => new Uint8Array(size);`,
-    "@typelith/windows/win32": `
+    "@typelith/bindgen-windows/win32": `
       const block = (size) => { const b = { address: 1n, freed: false, view: () => new Uint8Array(size), free() { this.freed = true; } }; (state.blocks ??= []).push(b); return b; };
       export const NativeBlock = { alloc: block, of: () => block(0) }, guid = () => new Uint8Array(16), lastError = () => 0, readPointer = () => 1n,
         wide = (text) => text, writePointer = () => {}, writeU32 = () => {};`,

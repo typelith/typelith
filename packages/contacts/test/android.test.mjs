@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { adb, afterPrefix, buildApk, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../android/test-support/e2e.mjs";
+import { adb, afterPrefix, buildApk, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2econtacts";
@@ -65,7 +65,7 @@ for (const mode of ["dev", "release"]) {
   });
 }
 
-import { cursorHost } from "../../android/test-support/host.mjs";
+import { cursorHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("Cursor closes before releasing the JNI handle on close failure", async () => {
   const { host, fixture } = await cursorHost(new URL("../src/host/android.ts", import.meta.url), "close");
@@ -74,7 +74,7 @@ test("Cursor closes before releasing the JNI handle on close failure", async () 
 });
 
 test("a chosen entry that cannot be read is an error, not a cancelled pick", async () => {
-  const { androidHost } = await import("../../android/test-support/host.mjs");
+  const { androidHost } = await import("../../bindgen-android/test-support/host.mjs");
   const picker = (tag, cursor, code = -1) => androidHost(new URL("../src/host/android.ts?" + tag, import.meta.url), `
     const close = async () => {}, uri = { close };
     const cursor = { close, close_() {}, getColumnIndex: () => 0, ${cursor ?? ""} };
@@ -92,7 +92,7 @@ test("a chosen entry that cannot be read is an error, not a cancelled pick", asy
 });
 
 test("contacts and calendar are read with the read permission alone", async () => {
-  const { androidHost } = await import("../../android/test-support/host.mjs");
+  const { androidHost } = await import("../../bindgen-android/test-support/host.mjs");
   for (const [pkg, list] of [["contacts", "listContacts"], ["calendar", "listEvents"]]) {
     const { host, fixture } = await androidHost(new URL(`../../${pkg}/src/host/full/android.ts?read`, import.meta.url), `
       export let granted = "READ";

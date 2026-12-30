@@ -1,6 +1,6 @@
 import type { TaskContext } from "@lapisui/background";
 import { writeFile } from "lith:fs";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 export default async (context: TaskContext): Promise<void> => {
   // An unrelated live timer must not hold the service open after settlement.

@@ -5,8 +5,8 @@ import { importWithStubs } from "../../lapis-capability-types/test/support/stub-
 test("on Windows an aborted keepAwake was closed by the program, not revoked by the system", async () => {
   const source = new URL("../src/host/power/windows.ts", import.meta.url), state = { closed: 0 };
   const { keepAwake } = await importWithStubs(source, {
-    "@typelith/windows": `export const winrtTransport = () => ({});`,
-    "@typelith/windows/win32": `const none = () => {}; export const NativeBlock = { of: () => ({ address: 1n, free() {} }) }, lastError = () => 0, wide = none, writePointer = none, writeU32 = none, readU32 = () => 0;`,
+    "@typelith/bindgen-windows": `export const winrtTransport = () => ({});`,
+    "@typelith/bindgen-windows/win32": `const none = () => {}; export const NativeBlock = { of: () => ({ address: 1n, free() {} }) }, lastError = () => 0, wide = none, writePointer = none, writeU32 = none, readU32 = () => 0;`,
     "../../gen/windows.gen.js": `
       const one = () => 1, field = { offset: 0 };
       export const GetSystemPowerStatus = one, PowerClearRequest = one, PowerSetRequest = one, PowerCreateRequest = () => 5n, CloseHandle = () => { state.closed++; return 1; };
@@ -30,7 +30,7 @@ test("on Windows an aborted keepAwake was closed by the program, not revoked by 
 test("on Windows a failed look at the network in a change callback is dropped, not left unhandled", async () => {
   const state = { broken: false };
   const { watchNetwork } = await importWithStubs(new URL("../src/host/network/windows.ts", import.meta.url), {
-    "@typelith/windows": `export const winrtTransport = () => ({});`,
+    "@typelith/bindgen-windows": `export const winrtTransport = () => ({});`,
     "../../gen/windows-network.winrt.gen.js": ``,
     "../../gen/windows-network.gen.js": `export const installTransport = () => {}, NetworkInformation = {
       getInternetConnectionProfile() { if (state.broken) throw new Error("gone"); },

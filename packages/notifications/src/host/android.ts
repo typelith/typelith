@@ -1,5 +1,5 @@
-import { requestRuntimePermissions } from "@typelith/android/resources";
-// Android: @lapisui/notifications over the real JNI bridge (@typelith/android). NotificationManager via Context.getSystemService
+import { requestRuntimePermissions } from "@typelith/bindgen-android/resources";
+// Android: @lapisui/notifications over the real JNI bridge (@typelith/bindgen-android). NotificationManager via Context.getSystemService
 // (`--cast`), channels (API 26+), Notification.Builder + Action.Builder + RemoteInput.Builder + LapisReceiver PendingIntents,
 // runtime permission flow via LapisHost.requestRuntimePermissions, and durable at-least-once interactions() via LapisReceiver.
 import type * as Contract from "../contract.d.ts";

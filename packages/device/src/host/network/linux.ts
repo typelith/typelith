@@ -1,6 +1,6 @@
 // Linux: NetworkManager on the system bus (org.freedesktop.NetworkManager). The proxies come from
 // ../../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/org.freedesktop.NetworkManager.xml) and run through
-// @typelith/dbus. Read-only: no probe is sent; "validated" only when NetworkManager's own connectivity check is on.
+// @typelith/bindgen-dbus. Read-only: no probe is sent; "validated" only when NetworkManager's own connectivity check is on.
 import type * as Contract from "../../network/contract.ts";
 import { NetworkManager, Properties, type DBusValue } from "../../gen/linux.gen.js";
 import { latest } from "@lapisui/capability-types/feed";

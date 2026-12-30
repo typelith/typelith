@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { permissionOf, providerPriority } from "../src/host/android-map.ts";
-import { adb, afterPrefix, buildApk, findUiCenter, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../android/test-support/e2e.mjs";
+import { adb, afterPrefix, buildApk, findUiCenter, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2elocation";
@@ -137,7 +137,7 @@ for (const mode of ["dev", "release"]) {
   });
 }
 
-import { androidHost } from "../../android/test-support/host.mjs";
+import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("watch finishes pending reads even when releasing the listener fails", async () => {
   const { host, fixture } = await androidHost(new URL("../src/host/android.ts", import.meta.url), `

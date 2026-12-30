@@ -1,7 +1,7 @@
 import { PlatformError } from "@lapisui/capability-types";
 import { currentLifecycle } from "@lapisui/core/window-runtime";
-import { DBusTransport, dbusErrorName, dbusServiceAbsent, fds, platformCode } from "@typelith/dbus";
-import { createPortalRequest } from "@typelith/dbus/portal";
+import { DBusTransport, dbusErrorName, dbusServiceAbsent, fds, platformCode } from "@typelith/bindgen-dbus";
+import { createPortalRequest } from "@typelith/bindgen-dbus/portal";
 import type { CameraSession } from "../contract.d.ts";
 import { DBUS_MEMBERS } from "../gen/linux.dbus.gen.js";
 import { Camera, Request, installTransport } from "../gen/linux.gen.js";

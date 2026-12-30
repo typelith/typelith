@@ -1,6 +1,6 @@
 // E2E program for @lapisui/biometrics on Android: status() + authenticate() (finger touch -> authenticated, negative button -> cancelled).
 import { authenticate, status } from "@lapisui/biometrics";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function main(): Promise<void> {
   logLine("status " + JSON.stringify(await status()));

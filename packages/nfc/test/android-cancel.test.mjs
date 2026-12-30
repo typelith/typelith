@@ -41,7 +41,7 @@ test("a write is called off until it begins, and a session ends only its own rea
 test("a write that has begun is answered by what comes of it, not by the cancelling", async () => {
   const state = { begun: true };
   const host = await importWithStubs(new URL("../src/host/android.ts", import.meta.url), {
-    "@typelith/android": `export const androidApplication = () => () => ({}), createAndroidBinding = () => ({});`,
+    "@typelith/bindgen-android": `export const androidApplication = () => () => ({}), createAndroidBinding = () => ({});`,
     "../gen/android.jni.gen.js": `export const JNI_TABLE = "{}";`,
     "../gen/android.gen.js": `export const Context = {}, LapisContext = {}, installTransport = () => {};
       export const LapisNfc = { readingAvailable: () => true, writeNdef(app, bytes, done) { state.done = done; return 1; }, cancelWrite: () => !state.begun, closeSession() {} };`,

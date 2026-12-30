@@ -212,7 +212,7 @@ describe("path-based gate tiering", () => {
     assert.equal(http23Crate.domains.compiler.run, true);
     assert.equal(http23Crate.domains["std-wpt"].run, true);
 
-    for (const [crate, pkg] of [["lith-dbus", "dbus"], ["lith-jni", "android"], ["lith-winrt", "windows"], ["lith-swift", "darwin"]]) {
+    for (const [crate, pkg] of [["lith-dbus", "bindgen-dbus"], ["lith-jni", "bindgen-android"], ["lith-winrt", "bindgen-windows"], ["lith-swift", "bindgen-darwin"]]) {
       const imp = analyzeImpact([`crates/${crate}/src/lib.rs`]);
       assert.equal(imp.fullFallback, false, crate);
       assert.ok(imp.affectedPackages.has(pkg), `${crate} -> ${pkg}`);

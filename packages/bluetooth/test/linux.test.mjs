@@ -39,7 +39,7 @@ test("GATT writes share one acquired channel, which closes once with the connect
   }).map(([at, interfaces]) => [at, new Map(Object.entries(interfaces).map(([name, props]) => [name, new Map(Object.entries(props))]))]));
   const log = [];
   const { scan } = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-    "@typelith/dbus": `
+    "@typelith/bindgen-dbus": `
       export class DBusTransport {}
       export const dbusServiceAbsent = () => false, dbusErrorName = () => undefined, platformCode = () => undefined;
       export const fds = {
@@ -83,7 +83,7 @@ test("a refused request fails alone, a write with response is used where there i
   });
   const state = { objects, log: [], error: undefined };
   const { scan } = await importWithStubs(new URL("../src/host/linux.ts?refused", import.meta.url), {
-    "@typelith/dbus": `
+    "@typelith/bindgen-dbus": `
       export class DBusTransport {}
       export const dbusServiceAbsent = () => false, dbusErrorName = error => error.dbus, platformCode = () => undefined, fds = {};`,
     "../gen/linux.dbus.gen.js": "export const DBUS_MEMBERS = {};",

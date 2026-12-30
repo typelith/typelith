@@ -1,5 +1,5 @@
 // Linux: org.freedesktop.portal.FileChooser through xdg-desktop-portal. The proxies come from ../gen/linux.gen.ts
-// (`lith bindgen dbus` of bindgen/linux/org.freedesktop.portal.FileChooser.xml) and run through @typelith/dbus; the dialog is the
+// (`lith bindgen dbus` of bindgen/linux/org.freedesktop.portal.FileChooser.xml) and run through @typelith/bindgen-dbus; the dialog is the
 // desktop's own (the portal backend), so the app needs no file-system permission and a sandboxed app gets document-portal paths.
 import type * as Contract from "../contract.ts";
 import { PlatformError } from "@lapisui/capability-types";

@@ -4,11 +4,11 @@
 import { PlatformError, type PlatformErrorCode } from "@lapisui/capability-types";
 import { currentLifecycle } from "@lapisui/core/window-runtime";
 import { fileURLToPath } from "lith:path";
-import { DBusTransport, dbusErrorName, dbusServiceAbsent, platformCode } from "@typelith/dbus";
+import { DBusTransport, dbusErrorName, dbusServiceAbsent, platformCode } from "@typelith/bindgen-dbus";
 import { DBUS_MEMBERS } from "../gen/linux.dbus.gen.js";
 import { FileChooser, Request, installTransport, type DBusValue } from "../gen/linux.gen.js";
 
-import { createPortalRequest, PORTAL as NAME, PORTAL_PATH } from "@typelith/dbus/portal";
+import { createPortalRequest, PORTAL as NAME, PORTAL_PATH } from "@typelith/bindgen-dbus/portal";
 const BUS = { kind: "session" } as const;
 
 const transport = new DBusTransport({ "portal:Request.dbusClose": { ...DBUS_MEMBERS["portal:Request.dbusClose"]!, noReply: true } }, DBUS_MEMBERS);

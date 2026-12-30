@@ -2,7 +2,7 @@
 // without blocking the main JS event loop. The parent thread activates a ComCtl32 v6 activation context
 // before spawning this worker so COMCTL32.dll v6 (TaskDialogIndirect) is bound cleanly even without an embedded manifest.
 import { parentPort, workerData } from "lith:worker";
-import { NativeBlock, readI32, wide, writePointer, writeU32 } from "@typelith/windows/win32";
+import { NativeBlock, readI32, wide, writePointer, writeU32 } from "@typelith/bindgen-windows/win32";
 import {
   TASKDIALOGCONFIG, TASKDIALOG_COMMON_BUTTON_FLAGS, TaskDialogIndirect,
 } from "../gen/dialog/windows.gen.js";

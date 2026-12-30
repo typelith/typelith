@@ -5,7 +5,7 @@ import * as passwords from "@lapisui/keychain";
 import * as apple from "../src/host/signing/unimplemented.ts";
 import * as web from "../src/host/signing/web.ts";
 import { rawSignature } from "../src/host/signing/der.ts";
-import { platformCode } from "@typelith/dbus/errors";
+import { platformCode } from "@typelith/bindgen-dbus/errors";
 
 test("signing has its own entry and preserves platform errors", async () => {
   const names = ["createSigningKey", "deleteSigningKey", "getSigningKey", "sign"];

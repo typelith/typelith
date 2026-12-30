@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { adb, afterPrefix, answerPermission, appPid, buildApk, installAndStart, launch, skipReason, stopApp, until, waitLog, waitPixel } from "../../android/test-support/e2e.mjs";
+import { adb, afterPrefix, answerPermission, appPid, buildApk, installAndStart, launch, skipReason, stopApp, until, waitLog, waitPixel } from "../../bindgen-android/test-support/e2e.mjs";
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 import { readZip } from "../../compiler/src/bindgen/jvm/jvm-class.ts";
 
@@ -136,7 +136,7 @@ test("without the permission, also when Android no longer asks, the code can be 
 });
 
 test("an application without the camera carries nothing of it", { skip }, async () => {
-  const plain = await buildApk({ pkgDir: join(PKG, "../android"), mainTs: join(PKG, "../android/test/android/ui-main.tsx"), appId: APP + ".plain", name: "E2EPlain", mode: "dev" });
+  const plain = await buildApk({ pkgDir: join(PKG, "../bindgen-android"), mainTs: join(PKG, "../bindgen-android/test/android/ui-main.tsx"), appId: APP + ".plain", name: "E2EPlain", mode: "dev" });
   try {
     const parts = apk => {
       const all = readZip(readFileSync(apk), apk), text = name => Buffer.from(all.find(e => e.name.endsWith(name)).data).toString("latin1");
@@ -154,7 +154,7 @@ test("an application without the camera carries nothing of it", { skip }, async 
 test("a scan feed that has nothing outstanding stops no other feed's scan", async () => {
   const state = { stopped: 0 };
   const { scan } = await importWithStubs(new URL("../src/host/scanner/android.ts", import.meta.url), {
-    "@typelith/android": `export const createAndroidBinding = () => () => {};`,
+    "@typelith/bindgen-android": `export const createAndroidBinding = () => () => {};`,
     "lith:native:barcode": `export const installScanner = () => true;`,
     "../../gen/android-scanner.gen.js": `export const installTransport = () => {}, LapisScanner = { scan() {}, stop: () => state.stopped++ };`,
     "../../gen/android-scanner.jni.gen.js": `export const JNI_TABLE = "";`,

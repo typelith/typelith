@@ -40,7 +40,7 @@ const gen = module(`
   };
   export const CredDeleteW = name => globalThis.__lithStuck === fromWide(name) ? setError(5) : store.delete(fromWide(name).toLowerCase()) ? 1 : setError(1168);
 `);
-const replaced = { "@typelith/windows/win32": win32, "lith:ffi": win32, "../gen/windows.gen.js": gen };
+const replaced = { "@typelith/bindgen-windows/win32": win32, "lith:ffi": win32, "../gen/windows.gen.js": gen };
 const hook = registerHooks({
   resolve(specifier, context, next) {
     if (context.parentURL?.includes("/keychain/src/host/windows.ts") && Object.hasOwn(replaced, specifier)) return { url: replaced[specifier], shortCircuit: true };

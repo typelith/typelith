@@ -2,7 +2,7 @@
 import { existsSync } from "lith:fs";
 import { canShare, prepare, share } from "@lapisui/share";
 import type { Source } from "@lapisui/capability-types";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const pause = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 

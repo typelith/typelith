@@ -3,7 +3,7 @@
 // provider applies whole or not at all.
 import type * as Contract from "../../contract.d.ts";
 import { closeOwned, PlatformError } from "@lapisui/capability-types";
-import { requestRuntimePermissions } from "@typelith/android/resources";
+import { requestRuntimePermissions } from "@typelith/bindgen-android/resources";
 import {
   ContentProviderOperation, ContentUris, ContentValues, LapisHost, Uri, type ContentProviderOperation_Builder, type ContentResolver, type Context, type Cursor,
 } from "../../gen/android-full.gen.js";

@@ -1,4 +1,4 @@
-import { requestRuntimePermissions } from "@typelith/android/resources";
+import { requestRuntimePermissions } from "@typelith/bindgen-android/resources";
 // Android @lapisui/calendar/full (isolated module calendar_full_android):
 // READ_CALENDAR / WRITE_CALENDAR + CalendarContract full CRUD.
 import type * as Contract from "../../contract.d.ts";

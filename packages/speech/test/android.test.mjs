@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { adb, afterPrefix, buildApk, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../android/test-support/e2e.mjs";
+import { adb, afterPrefix, buildApk, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2espeech";
@@ -45,7 +45,7 @@ for (const mode of ["dev", "release"]) {
   });
 }
 
-import { androidHost } from "../../android/test-support/host.mjs";
+import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("recognize feed drains queued transcripts, throws error once, then returns done", async () => {
   const { host } = await androidHost(new URL("../src/host/recognize/android.ts?test=r2-feed", import.meta.url), `

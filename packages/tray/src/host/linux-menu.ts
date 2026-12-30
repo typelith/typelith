@@ -1,6 +1,6 @@
 // The dbusmenu model of a tray's menu (com.canonical.dbusmenu): TrayMenuItem[] → flat items under the root 0, and the
 // answers of the interface's methods (GetLayout, GetGroupProperties, GetProperty, Event, EventGroup, AboutToShow*).
-import { DBusError, Out, type ExportedCall } from "@typelith/dbus";
+import { DBusError, Out, type ExportedCall } from "@typelith/bindgen-dbus";
 import type { TrayMenuItem } from "../contract.d.ts";
 import { flag, int32, skipValue, text, writeLeaf, writeProps, type MenuProp } from "./linux-wire.js";
 

@@ -1,6 +1,6 @@
 // E2E program for @lapisui/location on Android: runtime permission dialog + current() + watch() driven by `adb emu geo fix`.
 import { current, getPermission, requestForeground, watch } from "@lapisui/location";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function code(f: () => Promise<unknown>): Promise<string> {
   try { await f(); return "ok"; } catch (e) { return (e as { code?: string }).code ?? String(e); }

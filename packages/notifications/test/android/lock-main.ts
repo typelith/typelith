@@ -1,7 +1,7 @@
 // Built by ../android-lock.test.mjs, which presses the buttons on the lock screen.
 import { canRequireAuthentication, createChannel, interactions, show } from "@lapisui/notifications";
 import { canScheduleExactAlarms, scheduleExact } from "@lapisui/notifications/alarm";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const actions = [{ id: "allow", title: "Allow", authenticationRequired: true }, { id: "later", title: "Later" }];
 

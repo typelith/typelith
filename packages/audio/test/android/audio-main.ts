@@ -1,7 +1,7 @@
 // E2E test program for @lapisui/audio main entry (0 microphone permissions).
 import { PlatformError, openAudioPlayer } from "@lapisui/audio";
 import { existsSync, writeFile } from "lith:fs";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));

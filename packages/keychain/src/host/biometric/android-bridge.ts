@@ -1,4 +1,4 @@
-import { androidApplication, createAndroidBinding } from "@typelith/android";
+import { androidApplication, createAndroidBinding } from "@typelith/bindgen-android";
 import { JNI_TABLE } from "../../gen/android-biometric.jni.gen.js";
 import { LapisContext, installTransport } from "../../gen/android-biometric.gen.js";
 

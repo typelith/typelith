@@ -4,8 +4,8 @@
 // with CredReadW. No key is bound to Windows Hello yet.
 import type * as Contract from "../../contract.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { winrtTransport } from "@typelith/windows";
-import { executableName } from "@typelith/windows/win32";
+import { winrtTransport } from "@typelith/bindgen-windows";
+import { executableName } from "@typelith/bindgen-windows/win32";
 import * as TABLE from "../../gen/windows-bio.winrt.gen.js";
 import {
   KeyCredentialManager, UserConsentVerifier, installTransport,

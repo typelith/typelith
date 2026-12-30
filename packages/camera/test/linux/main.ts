@@ -1,6 +1,6 @@
 import { getPermission } from "@lapisui/camera";
 import { openRemote } from "../../src/host/linux.js";
-import { DBusTransport, Out, fds } from "@typelith/dbus";
+import { DBusTransport, Out, fds } from "@typelith/bindgen-dbus";
 
 console.log(await getPermission());
 const handle = await openRemote();

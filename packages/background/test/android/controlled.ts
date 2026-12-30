@@ -1,5 +1,5 @@
 import type { TaskContext } from "@lapisui/background";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 export async function runSync({ id, signal }: TaskContext): Promise<void> {
   if (id === "dev.typelith.e2ebg.throw") {

@@ -47,14 +47,14 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
       Projects from D-Bus Introspection XML (interface → class, method / property / signal → Promise): the same .gen.ts and other outputs, plus the member table
       <file>.dbus.gen.ts (the D-Bus Transport sends and receives by signature through the built-in Wire core; no native code); members that cannot be projected are listed one by one.
       With a single interface in the file the module name defaults to its class name; otherwise --module is needed.
-      --export-decls: also writes <file>.dbus-export.gen.ts (DBUS_EXPORT_DECLS: the export declaration text of each root interface, passed to DBusExporter.register of @typelith/dbus,
+      --export-decls: also writes <file>.dbus-export.gen.ts (DBUS_EXPORT_DECLS: the export declaration text of each root interface, passed to DBusExporter.register of @typelith/bindgen-dbus,
       so the program can act as the server).
   lith bindgen android <.jar|.aar|.class> --roots <name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>] [--jni-out <directory>]
                        [--members <class>=<member,…>]… [--cast <class>.<method>=<target class>]…
                        [--weave <abstract class>]…
       Projects from JVM class files (including Kotlin @kotlin.Metadata nullability / suspend / properties / companion): the same .gen.ts and other outputs, plus the JNI
       call table <jni-out>/<module>.gen.jni.json (read by the generic Call*MethodA dispatcher of lith-core; jni-out defaults to <output directory>/android) and, with the same text,
-      <file>.jni.gen.ts (JNI_TABLE, passed to AndroidTransport of @typelith/android);
+      <file>.jni.gen.ts (JNI_TABLE, passed to AndroidTransport of @typelith/bindgen-android);
       declarations that cannot be projected are listed one by one. The module name defaults to the input file name.
       --members (repeatable) narrows a class to the listed method / field names (constructors are written <init>) and reads no other members: for classes with a thousand members such as Context or Intent,
       project only the few the package uses, so the output stays within the source file line gate. Class names are internal, dotted or unique simple names; a name that does not match is an error (typos are not silent).

@@ -22,10 +22,10 @@ ffi = ["rt", "dep:libloading"]
 # Node-API runtime (versions 1 to 10) (src/napi/): only for programs that use Node-API
 napi = ["rt", "tokio"]
 # the fake JavaVM / JNIEnv of src/jni/fake.rs outside lith-core's own tests (the jni_loopback example that
-# packages/android/test drives). Never in production.
+# packages/bindgen-android/test drives). Never in production.
 jni-fake = []
 # the fake combase / WinRT runtime of src/winrt/fake.rs outside lith-core's own tests (the winrt_loopback
-# example that packages/windows' loopback test drives, and lith-winrt's tests). Never in production.
+# example that packages/bindgen-windows' loopback test drives, and lith-winrt's tests). Never in production.
 winrt-fake = []
 # Test-only probes: seg_wire_touched_take and its TLS counter. Enabled only by the lith-runtime kernel tests; never in production.
 test-probes = []

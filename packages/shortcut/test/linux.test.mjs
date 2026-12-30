@@ -254,7 +254,7 @@ async function waylandRegistration(window, between = false) {
     },
   };
   state.portal = await importWithStubs(new URL("../src/host/portal.ts", import.meta.url), {
-    "@typelith/dbus": `
+    "@typelith/bindgen-dbus": `
       export const dbusServiceAbsent = () => false, platformCode = () => null;
       export class DBusTransport {
         constructor(table) { state.closeMember = table["shortcuts:Request.dbusClose"]; }

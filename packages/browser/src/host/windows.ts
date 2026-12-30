@@ -4,7 +4,7 @@
 // (`lith bindgen winmd` of Windows.Win32.winmd, roots in ../../bindgen/windows/win32.roots).
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, unsupported } from "@lapisui/capability-types";
-import { wide } from "@typelith/windows/win32";
+import { wide } from "@typelith/bindgen-windows/win32";
 import { currentLifecycle } from "@lapisui/core/window-runtime";
 import { ShellExecuteW } from "../gen/windows.gen.js";
 import { loopbackAuthSession } from "./loopback.js";

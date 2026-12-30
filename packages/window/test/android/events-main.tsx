@@ -2,7 +2,7 @@
 import { Text, View, render } from "@lapisui/core";
 import { signal } from "@lapisui/core/signals";
 import { currentWindow } from "@lapisui/window";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function main(): Promise<void> {
   const ticks = signal(0);

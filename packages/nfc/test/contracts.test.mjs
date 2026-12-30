@@ -33,7 +33,7 @@ describe("#host resolution across targets", { concurrency: 4 }, () => {
           assert.ok(files.some(f => f.endsWith("/packages/audio/src/host/linux.ts")));
           assert.ok(files.some(f => f.endsWith("/packages/video/src/host/preview/android.ts")));
         }
-        // the Swift binding (packages/darwin/test/packages.test.mjs runs it) and the real halves are not called here
+        // the Swift binding (packages/bindgen-darwin/test/packages.test.mjs runs it) and the real halves are not called here
         if (os !== "unimplemented" && os !== "unsupported") continue;
         const api = await import(new URL("src/index.ts", root));
         const host = await import(new URL("../../" + path, import.meta.url));

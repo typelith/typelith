@@ -17,10 +17,10 @@ const LITH = resolve(import.meta.dirname, "../../../..");
 
 const CROSS_HOST_DECLS = [
   { specifier: "lith:native:av", ownerPackage: "@lapisui/audio", file: join(LITH, "packages/audio/types/lith-native-av.d.ts") },
-  { specifier: "lith:native:dbus", ownerPackage: "@typelith/dbus", file: join(LITH, "packages/dbus/types/lith-native-dbus.d.ts") },
-  { specifier: "lith:native:winrt", ownerPackage: "@typelith/windows", file: join(LITH, "packages/windows/types/lith-native-winrt.d.ts") },
-  { specifier: "lith:native:swift", ownerPackage: "@typelith/darwin", file: join(LITH, "packages/darwin/types/lith-native-swift.d.ts") },
-  { specifier: "lith:native:jni", ownerPackage: "@typelith/android", file: join(LITH, "packages/android/types/lith-native-jni.d.ts") },
+  { specifier: "lith:native:dbus", ownerPackage: "@typelith/bindgen-dbus", file: join(LITH, "packages/bindgen-dbus/types/lith-native-dbus.d.ts") },
+  { specifier: "lith:native:winrt", ownerPackage: "@typelith/bindgen-windows", file: join(LITH, "packages/bindgen-windows/types/lith-native-winrt.d.ts") },
+  { specifier: "lith:native:swift", ownerPackage: "@typelith/bindgen-darwin", file: join(LITH, "packages/bindgen-darwin/types/lith-native-swift.d.ts") },
+  { specifier: "lith:native:jni", ownerPackage: "@typelith/bindgen-android", file: join(LITH, "packages/bindgen-android/types/lith-native-jni.d.ts") },
 ];
 
 /** @returns {{ specifier: string, ownerPackage?: string, file: string, hash: string }[]} the driver's AppModuleFile list */

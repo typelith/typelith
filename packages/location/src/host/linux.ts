@@ -1,5 +1,5 @@
 // Linux: GeoClue2 on the system bus (org.freedesktop.GeoClue2). The proxies come from ../gen/linux.gen.ts
-// (`lith bindgen dbus` of bindgen/linux/org.freedesktop.GeoClue2.xml) and run through @typelith/dbus.
+// (`lith bindgen dbus` of bindgen/linux/org.freedesktop.GeoClue2.xml) and run through @typelith/bindgen-dbus.
 //
 // GeoClue has no "may this app locate" query: a Client is authorised when Start() is accepted (its configuration's app list or
 // the user's agent decides, AccessDenied otherwise), and there is no prompt call on the bus. So getPermission() probes with a real
@@ -10,7 +10,7 @@
 // highAccuracy requests EXACT (8); otherwise NEIGHBORHOOD (5): GeoClue caps both at what the user's setting allows.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed, type PlatformErrorCode } from "@lapisui/capability-types";
-import { DBusTransport, dbusErrorName, dbusServiceAbsent, platformCode } from "@typelith/dbus";
+import { DBusTransport, dbusErrorName, dbusServiceAbsent, platformCode } from "@typelith/bindgen-dbus";
 import * as process from "lith:process";
 import { DBUS_MEMBERS } from "../gen/linux.dbus.gen.js";
 import { Client, Location, Manager, installTransport } from "../gen/linux.gen.js";

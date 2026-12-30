@@ -1,6 +1,6 @@
 // E2E test program for @lapisui/nfc on Android.
 import { PlatformError, openSession, readingAvailable, writeNdef } from "@lapisui/nfc";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function main(): Promise<void> {
   try {

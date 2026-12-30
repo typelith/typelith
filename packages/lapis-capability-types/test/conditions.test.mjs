@@ -41,7 +41,7 @@ test("native stubs fail explicitly through the public entries", () => {
       import assert from "node:assert/strict";
       for (const entry of ${JSON.stringify(entries)}) {
         const [pkg, sub = "index"] = entry.split("/");
-        // Real Linux / Android / Windows hosts need a lith build (their gen modules import .js specifiers and @typelith/dbus / @typelith/android / @typelith/windows / lith:*):
+        // Real Linux / Android / Windows hosts need a lith build (their gen modules import .js specifiers and @typelith/bindgen-dbus / @typelith/bindgen-android / @typelith/bindgen-windows / lith:*):
         // packages/<pkg>/test/{linux,android,windows}*.test.mjs run them against the real platform services.
         if (${JSON.stringify(target)} === "linux" && (pkg === "device" || pkg === "picker" || pkg === "keychain")) continue;
         if (${JSON.stringify(target)} === "android") continue;

@@ -7,7 +7,7 @@
 import { createChannel, interactions, getPermission, requestPermission, show } from "@lapisui/notifications";
 import { canScheduleExactAlarms, cancelExact, scheduleExact } from "@lapisui/notifications/alarm";
 import { icon } from "../icon-source.js";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const pause = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 async function code(f: () => Promise<unknown>): Promise<unknown> {

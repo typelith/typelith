@@ -37,7 +37,7 @@ async function cameraHost(owner) {
   const state = { owner, calls: [], closed: [], matches: new Map(), remotes: 0 };
   const host = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
     "@lapisui/core/window-runtime": "export const currentLifecycle = () => state.owner;",
-    "@typelith/dbus": `
+    "@typelith/bindgen-dbus": `
       export const fds = {}, dbusErrorName = () => null, dbusServiceAbsent = () => false, platformCode = () => null;
       export class DBusTransport {
         constructor(table) { state.closeMember = table["camera:Request.dbusClose"]; }

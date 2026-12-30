@@ -52,7 +52,7 @@ test("without a runtime directory the temporary directory is in the user's cache
     "lith:os": `export const homedir = () => state.home, tmpdir = () => "/tmp";`,
     "lith:path": `export { basename, join, resolve } from "node:path";`,
     "lith:process": `export const env = {}, execPath = "/opt/app", argv = [], cwd = () => "/";`,
-    "@typelith/dbus/service": `export const sandboxId = () => null, programName = () => "app";`,
+    "@typelith/bindgen-dbus/service": `export const sandboxId = () => null, programName = () => "app";`,
     "../gen/linux.gen.js": `export const FileManager1 = {};`,
     "./linux-dbus.js": `export const SESSION = {}, busError = e => e;`,
   }, { home });

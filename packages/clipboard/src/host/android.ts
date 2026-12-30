@@ -1,4 +1,4 @@
-// Android: @lapisui/clipboard over the real JNI bridge (@typelith/android) on ClipboardManager (Context.getSystemService
+// Android: @lapisui/clipboard over the real JNI bridge (@typelith/bindgen-android) on ClipboardManager (Context.getSystemService
 // through bindgen's `--cast`; no permission) and LapisFileProvider for image/png clips.
 //   has           ClipboardManager.getPrimaryClipDescription().hasMimeType() (never reads content)
 //   read*         getPrimaryClip().getItemAt(0); readImagePng reads ContentResolver.openInputStream(uri) and transcodes non-PNG bitmaps

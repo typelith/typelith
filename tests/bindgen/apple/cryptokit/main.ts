@@ -1,4 +1,4 @@
-import { swiftTransport } from "@typelith/darwin";
+import { swiftTransport } from "@typelith/bindgen-darwin";
 import { installTransport, SHA256 } from "./src/gen/macos.gen.ts";
 
 installTransport(swiftTransport("CryptoKit"));

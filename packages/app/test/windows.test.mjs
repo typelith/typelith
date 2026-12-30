@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { consoleSession } from "../../windows/test-support/session.mjs";
+import { consoleSession } from "../../bindgen-windows/test-support/session.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const session = consoleSession();
@@ -194,7 +194,7 @@ test("N-06 first named pipe instance rejects peers over 64 KiB", async () => {
       return n ? 1 : 0;
     }`);
   const hook = registerHooks({ resolve(s, c, next) {
-    return ["lith:worker", "@typelith/windows/win32", "../gen/windows.gen.js"].includes(s) ? { url: stub, shortCircuit: true } : next(s, c);
+    return ["lith:worker", "@typelith/bindgen-windows/win32", "../gen/windows.gen.js"].includes(s) ? { url: stub, shortCircuit: true } : next(s, c);
   } });
   try {
     await import("../src/host/windows-single-instance-thread.ts");
@@ -225,7 +225,7 @@ test("Windows watchLocale reads locale lazily on first next(), never before", as
     export const COINIT_APARTMENTTHREADED = 0, ERROR_ALREADY_EXISTS = 0, FILE_SHARE_READ = 0, FILE_SHARE_WRITE = 0;
     export const GENERIC_WRITE = 0, INVALID_HANDLE_VALUE = -1n, LOCALE_IMEASURE = 0, LOCALE_SSHORTTIME = 0, OPEN_EXISTING = 0;
   `);
-  const mocked = new Set(["lith:crypto", "lith:process", "lith:fs", "lith:worker", "@typelith/windows/win32", "../gen/windows.gen.js"]);
+  const mocked = new Set(["lith:crypto", "lith:process", "lith:fs", "lith:worker", "@typelith/bindgen-windows/win32", "../gen/windows.gen.js"]);
   const hook = registerHooks({
     resolve(specifier, context, next) {
       if (context.parentURL?.includes("/app/src/host/windows-extra.ts") && mocked.has(specifier)) {

@@ -10,7 +10,7 @@
 // - openWindow: NOT_IMPLEMENTED, asDesktopWindow: null (multi-window orchestration is separate).
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { wide } from "@typelith/windows/win32";
+import { wide } from "@typelith/bindgen-windows/win32";
 import { SetWindowDisplayAffinity, SetWindowTextW, WINDOW_DISPLAY_AFFINITY } from "../gen/windows.gen.js";
 import { activate, events, mounted } from "./lifecycle.js";
 export { openWindow, asDesktopWindow } from "./lifecycle.js";

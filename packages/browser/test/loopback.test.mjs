@@ -129,7 +129,7 @@ test("Windows auth stops waiting when its window closes, and openInApp refuses w
   const state = { owner: { mounted: true, closing: window.signal } };
   const host = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
     "@lapisui/core/window-runtime": "export const currentLifecycle = () => state.owner;",
-    "@typelith/windows/win32": "export const wide = text => text;",
+    "@typelith/bindgen-windows/win32": "export const wide = text => text;",
     "../gen/windows.gen.js": "export const ShellExecuteW = () => 33n;",
     "./loopback.js": `export const loopbackAuthSession = async opts => new Promise(resolve => opts.signal.addEventListener("abort", () => resolve({ status: "cancelled" })));`,
   }, state);

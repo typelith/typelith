@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { chargingOf, levelOf, snapshotOf, thermalOf } from "../src/host/power/android-map.ts";
 import { NET_CAPABILITY, statusOf } from "../src/host/network/android-map.ts";
-import { adb, afterPrefix, buildApk, installAndStart, registerDriftTest, shell, skipReason, stopApp, until, waitLog } from "../../android/test-support/e2e.mjs";
+import { adb, afterPrefix, buildApk, installAndStart, registerDriftTest, shell, skipReason, stopApp, until, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -167,7 +167,7 @@ for (const mode of ["dev", "release"]) {
   });
 }
 
-import { androidHost } from "../../android/test-support/host.mjs";
+import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("keepAwake() removes its AbortSignal listener when closed normally", async () => {
   const { host } = await androidHost(new URL("../src/host/power/android.ts", import.meta.url), `

@@ -1,7 +1,7 @@
 // The e2e program of test/android.test.mjs for @lapisui/device/network: one networkStatus(), then every watchNetwork() snapshot
 // (the first is the current state) until the test stops the app. Reports through android.util.Log (tag LithE2E).
 import { networkStatus, watchDefaultNetwork, watchNetwork } from "@lapisui/device/network";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function main(): Promise<void> {
   logLine("net " + JSON.stringify(await networkStatus()));

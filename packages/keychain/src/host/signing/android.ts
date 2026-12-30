@@ -1,4 +1,4 @@
-import { createAndroidBinding } from "@typelith/android";
+import { createAndroidBinding } from "@typelith/bindgen-android";
 import { PlatformError, type Bytes } from "@lapisui/capability-types";
 import { installTransport, LapisSigning } from "../../gen/android-signing.gen.js";
 import { JNI_TABLE } from "../../gen/android-signing.jni.gen.js";

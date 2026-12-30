@@ -1,4 +1,4 @@
-// Android: @lapisui/keychain over the real JNI bridge (@typelith/android): an AES-256-GCM key per service in the AndroidKeyStore
+// Android: @lapisui/keychain over the real JNI bridge (@typelith/bindgen-android): an AES-256-GCM key per service in the AndroidKeyStore
 // (never exported), the ciphertext of each item in its own file under Context.getNoBackupFilesDir() (not in the cloud / device-transfer
 // backup: a restored copy of the ciphertext without its key would never decrypt), written to a temp file and renamed (atomic). The GCM tag
 // authenticates the item's slot (service + account). A missing / invalidated key with a ciphertext present is KEY_INVALIDATED, a tampered

@@ -4,7 +4,7 @@ import { importWithStubs } from "../../lapis-capability-types/test/support/stub-
 
 testBusRestart("the primary instance", async bus => {
   const { acquireSingleInstance } = await importWithStubs(new URL("../src/host/linux-instance.ts", import.meta.url), {
-    "@typelith/dbus": `export class DBusError extends Error {}`,
+    "@typelith/bindgen-dbus": `export class DBusError extends Error {}`,
     "lith:crypto": `export const hash = () => { throw new Error("unexpected hash of a valid app id"); }, toHex = String;`,
     "../gen/linux.gen.js": `export const DBus = { proxy: () => state }, Instance = {};`,
     "../gen/linux.dbus-export.gen.js": `export const DBUS_EXPORT_DECLS = {};`,

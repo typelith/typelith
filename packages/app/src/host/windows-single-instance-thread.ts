@@ -1,7 +1,7 @@
 // Worker thread for @lapisui/app acquireSingleInstance on Windows: listens on a per-app Win32 named pipe
 // (`\\.\pipe\LithSingleInstance_<name>`) and forwards secondary-instance argv payloads to parentPort.
 import { parentPort, workerData } from "lith:worker";
-import { lastError, readU32, wide } from "@typelith/windows/win32";
+import { lastError, readU32, wide } from "@typelith/bindgen-windows/win32";
 import { CloseHandle, ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, ReadFile } from "../gen/windows.gen.js";
 
 const PIPE_ACCESS_INBOUND = 0x00000001;

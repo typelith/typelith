@@ -15,7 +15,7 @@ const load = state => importWithStubs(new URL("../src/host/windows-extra.ts", im
       unref() { state.unref = true; }
       got(text) { if (text === "__LITH_CLOSE__") this.#on.exit(); else this.#on.message({ type: "activation", args: JSON.parse(text).args }); }
     }`,
-  "@typelith/windows/win32": `
+  "@typelith/bindgen-windows/win32": `
     const view = b => new DataView(b.buffer, b.byteOffset);
     export const wide = text => text, fromWide = String, lastError = () => state.error, readU32 = (b, at) => view(b).getUint32(at, true);
     export const NativeBlock = {}, executableName = () => "app.exe", readPointer = () => 0n, writePointer = () => {}, writeU32 = () => {};`,
@@ -72,7 +72,7 @@ test("two dialogs take turns, so their activation contexts leave in the order th
   const host = await importWithStubs(new URL("../src/host/windows-extra.ts", import.meta.url), {
     "lith:fs": "export const writeFileSync = () => {}, unlinkSync = () => {}, existsSync = () => false;",
     "lith:worker": `export class Worker { #on = {}; constructor() { state.workers.push(() => this.#on.message({ ok: true, accepted: true })); } on(e, f) { this.#on[e] = f; } }`,
-    "@typelith/windows/win32": `
+    "@typelith/bindgen-windows/win32": `
       export const wide = text => text, fromWide = () => "C:\\\\t", lastError = () => 0, readU32 = () => 0, executableName = () => "app.exe";
       export const NativeBlock = { of: () => ({ free() {} }) }, writePointer = () => {}, writeU32 = () => {};
       export const readPointer = b => new DataView(b.buffer).getBigUint64(0, true);`,
@@ -98,7 +98,7 @@ test("an autostart command longer than the Run key takes is refused", async () =
   const state = { written: 0 };
   const registry = "RegDeleteKeyValueW, RegGetValueW, CoTaskMemFree, GetCurrentPackageFamilyName, GetTempPathW, SHGetKnownFolderPath, ShellExecuteW";
   const host = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
-    "@typelith/windows/win32": `
+    "@typelith/bindgen-windows/win32": `
       export const wide = text => text, fromWide = String, readWide = String, lastError = () => 0, readPointer = () => 0n, executableName = () => "app";`,
     "../gen/windows.gen.js": `
       export const ${registry.split(", ").map(n => n + " = () => 2").join(", ")};
@@ -127,7 +127,7 @@ test("windows-single-instance-thread pre-creates overlapping pipe instances with
     "lith:worker": `
       export const workerData = { pipeName: "\\\\\\\\.\\\\pipe\\\\LithSingleInstance_1_app" };
       export const parentPort = { postMessage(m) { state.messages.push(m); }, close() { state.portClosed = true; } };`,
-    "@typelith/windows/win32": `
+    "@typelith/bindgen-windows/win32": `
       export const wide = (t) => t, lastError = () => 0, readU32 = (b, at) => new DataView(b.buffer, b.byteOffset).getUint32(at, true);`,
     "../gen/windows.gen.js": `
       export function CreateNamedPipeW(_name, openMode, _pipeMode, maxInstances) {

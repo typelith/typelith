@@ -1,6 +1,6 @@
 // E2E program for @lapisui/camera (CameraX-free Camera2 open + still JPEG capture).
 import { open, getPermission, type CameraSession } from "@lapisui/camera";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function readAll(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];

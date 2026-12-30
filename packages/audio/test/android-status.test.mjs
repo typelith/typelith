@@ -65,7 +65,7 @@ test("a watch is told what the application, the system and the player itself do,
 test("status() and changes() of a player, and what closing it ends", async () => {
   const state = { status: "paused", watches: new Map(), next: 0 };
   const { openAudioPlayer } = await importWithStubs(new URL("../src/host/android.ts", import.meta.url), {
-    "@typelith/android": `export const androidApplication = () => () => ({}), createAndroidBinding = () => ({});`,
+    "@typelith/bindgen-android": `export const androidApplication = () => () => ({}), createAndroidBinding = () => ({});`,
     "../gen/android.jni.gen.js": `export const JNI_TABLE = "{}";`,
     "../gen/android.gen.js": `export const Context = {}, LapisContext = {}, installTransport = () => {};
       export const LapisAudio = {

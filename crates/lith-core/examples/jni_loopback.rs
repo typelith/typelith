@@ -1,5 +1,5 @@
 //! lith-core's JNI bridge against the fake JavaVM / JNIEnv (src/jni/fake.rs, the `sensors` probe of
-//! tests/bindgen/android), driven line by line over two FIFOs by packages/android/test/loopback.test.mjs, which runs the
+//! tests/bindgen/android), driven line by line over two FIFOs by packages/bindgen-android/test/loopback.test.mjs, which runs the
 //! golden `.gen.ts` and AndroidTransport against it. Build: `cargo build -p lith-core --no-default-features --features
 //! jni-fake --example jni_loopback`; run: `jni_loopback <in-fifo> <out-fifo>`.
 //!

@@ -89,7 +89,7 @@ test("GeoClue2 AccessDenied maps to PERMISSION_DENIED and denied getPermission()
   const { registerHooks } = await import("node:module");
   const { DBusRemoteError } = await import("@typelith/bindgen-runtime/transport");
   globalThis.__lithTestGeoClueErr = new DBusRemoteError("org.freedesktop.DBus.Error.AccessDenied", "access denied");
-  const errorsUrl = new URL("../../dbus/src/errors.ts", import.meta.url).href;
+  const errorsUrl = new URL("../../bindgen-dbus/src/errors.ts", import.meta.url).href;
   const dbusStub = "data:text/javascript," + encodeURIComponent(`
     export { dbusServiceAbsent, dbusErrorName, platformCode } from ${JSON.stringify(errorsUrl)};
     export class DBusTransport { constructor() {} }
@@ -121,7 +121,7 @@ test("GeoClue2 AccessDenied maps to PERMISSION_DENIED and denied getPermission()
   const hook = registerHooks({
     resolve(specifier, context, next) {
       if (context.parentURL?.includes("/location/src/host/linux.ts")) {
-        if (specifier === "@typelith/dbus") return { url: dbusStub, shortCircuit: true };
+        if (specifier === "@typelith/bindgen-dbus") return { url: dbusStub, shortCircuit: true };
         if (specifier === "lith:process") return { url: procStub, shortCircuit: true };
         if (specifier === "../gen/linux.gen.js") return { url: genStub, shortCircuit: true };
       }

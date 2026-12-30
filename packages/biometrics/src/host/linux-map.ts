@@ -1,4 +1,4 @@
-import { dbusErrorName } from "@typelith/dbus/errors";
+import { dbusErrorName } from "@typelith/bindgen-dbus/errors";
 // fprintd (net.reactivated.Fprint) → the @lapisui/biometrics contract; no bus, unit-tested.
 import type { BiometricOutcome, BiometricStatus } from "../contract.d.ts";
 

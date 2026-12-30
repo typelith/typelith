@@ -3,7 +3,7 @@ import { owned } from "./lifetime.js";
 import { mediaRequest, PlatformError, type MediaRequest, type Source } from "@lapisui/capability-types";
 import { androidPlayer, parseError } from "@lapisui/audio/android-runtime";
 import { installFrames } from "@lapisui/camera/android-frames";
-import { createAndroidBinding } from "@typelith/android";
+import { createAndroidBinding } from "@typelith/bindgen-android";
 import { writeStream, unlink } from "lith:fs";
 import { JNI_TABLE } from "../gen/android.jni.gen.js";
 import { LapisVideo, installTransport } from "../gen/android.gen.js";

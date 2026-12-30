@@ -13,7 +13,7 @@ doctest = false
 
 [features]
 default = []
-# lith:native:dbus (src/export.rs, built only on Linux): the #[lith::export] entries packages/dbus's DBusTransport calls; only it depends on lith,
+# lith:native:dbus (src/export.rs, built only on Linux): the #[lith::export] entries packages/bindgen-dbus's DBusTransport calls; only it depends on lith,
 # wire / message / bincode stay dependency free. lith-prebuild enables it on Linux.
 native = ["dep:lith"]
 

@@ -1,7 +1,7 @@
 // Built by ../android-body.test.mjs, which looks at the notices in every form Android gives them.
 import { createChannel, show } from "@lapisui/notifications";
 import { scheduleExact } from "@lapisui/notifications/alarm";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const actions = [{ id: "allow", title: "Allow" }, { id: "deny", title: "Deny" }];
 const pause = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));

@@ -1,9 +1,9 @@
-// macOS: LAContext through `lith bindgen swift` (../gen/macos.gen.ts, bindgen/darwin/gen-swift.sh) and @typelith/darwin.
+// macOS: LAContext through `lith bindgen swift` (../gen/macos.gen.ts, bindgen/darwin/gen-swift.sh) and @typelith/bindgen-darwin.
 // status() only asks whether the policy could be evaluated and never shows anything; authenticate() shows the system's
 // dialog. The framework's NSError crosses as INTERNAL with its description, which carries the LAError code.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { swiftTransport } from "@typelith/darwin";
+import { swiftTransport } from "@typelith/bindgen-darwin";
 import * as LA from "../gen/macos.gen.js";
 
 let installed = false;

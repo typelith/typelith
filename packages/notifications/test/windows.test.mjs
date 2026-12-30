@@ -9,7 +9,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { icon } from "./icon-source.ts";
-import { consoleSession } from "../../windows/test-support/session.mjs";
+import { consoleSession } from "../../bindgen-windows/test-support/session.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const session = consoleSession();
@@ -78,7 +78,7 @@ for (const mode of ["dev", "release"]) {
 test("a toast activation reaches the feed with its action and the typed reply", async () => {
   const state = { toasts: [] };
   const { interactions, show } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
-    "@typelith/windows": "export const winrtTransport = () => ({});",
+    "@typelith/bindgen-windows": "export const winrtTransport = () => ({});",
     "../gen/windows-winrt.winrt.gen.js": "export {};",
     "./icon-file.js": "export const iconUrl = undefined;",
     "./windows-aumid.js": "export const ensureAumid = () => ({ packaged: true });",
@@ -112,7 +112,7 @@ test("a toast activation reaches the feed with its action and the typed reply", 
 test("an id names one toast in every channel, cancel removes it, and the icon goes into the toast", async () => {
   const state = { calls: [], xml: [], packaged: false, missing: false };
   const { cancel, canRequireAuthentication, show } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
-    "@typelith/windows": "export const winrtTransport = () => ({});",
+    "@typelith/bindgen-windows": "export const winrtTransport = () => ({});",
     "../gen/windows-winrt.winrt.gen.js": "export {};",
     "./icon-file.js": `export const iconUrl = async icon => "file:///C:/a&b/" + icon.name;`,
     "./windows-aumid.js": "export const ensureAumid = () => ({ packaged: state.packaged, aumid: 'Typelith.app' });",
@@ -175,7 +175,7 @@ test("an id names one toast in every channel, cancel removes it, and the icon go
 test("a character XML cannot hold is left out, and a toast the user dismissed shows again", async () => {
   const state = { xml: [], quiet: [], toasts: [] };
   const { interactions, show } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
-    "@typelith/windows": "export const winrtTransport = () => ({});",
+    "@typelith/bindgen-windows": "export const winrtTransport = () => ({});",
     "../gen/windows-winrt.winrt.gen.js": "export {};",
     "./icon-file.js": "export const iconUrl = undefined;",
     "./windows-aumid.js": "export const ensureAumid = () => ({ packaged: true });",
@@ -215,7 +215,7 @@ test("a Start menu shortcut that is another program's is left as it is", async (
           if (at === 3) { state.paths.push(args[1]); }
           if (at === 6 && args.length === 3 && typeof args[1] === "string") state.saved.push(args[1]);
           return 0; }; };`,
-      "@typelith/windows/win32": `
+      "@typelith/bindgen-windows/win32": `
         export const wide = text => text, executableName = () => "app", lastError = () => 0, guid = () => new Uint8Array(16), writePointer = () => {}, writeU32 = () => {};
         export const NativeBlock = { of: () => ({ free() {} }) }, readPointer = b => BigInt(b[0]), readWide = () => "C:\\\\Programs";
         export const fromWide = (b, length) => length === undefined ? state.target : "C:\\\\bin\\\\app.exe";`,

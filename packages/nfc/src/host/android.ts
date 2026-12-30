@@ -2,7 +2,7 @@
 // Reports readingAvailable() === false and typed HARDWARE_UNAVAILABLE when NFC hardware is absent or disabled.
 import type * as Contract from "../contract.d.ts";
 import { ownBytes, PlatformError, type Bytes, type PlatformErrorCode } from "@lapisui/capability-types";
-import { androidApplication, createAndroidBinding } from "@typelith/android";
+import { androidApplication, createAndroidBinding } from "@typelith/bindgen-android";
 import { JNI_TABLE } from "../gen/android.jni.gen.js";
 import { Context, LapisContext, LapisNfc, installTransport } from "../gen/android.gen.js";
 import { decodeNdefFrame, encodeNdefMessage } from "./android-map.js";

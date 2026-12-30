@@ -315,7 +315,7 @@ test("IR errors of a lowered document are IrErrors (nothing downstream re-valida
   assert.throws(() => reachable(parseIr(lowerDBus(parseIntrospection(read("xdg-portal.xml")), "portal").doc), ["Nope"]), IrError);
 });
 
-test("--export-decls writes the declaration text @typelith/dbus's DBusExporter.register takes", async () => {
+test("--export-decls writes the declaration text @typelith/bindgen-dbus's DBusExporter.register takes", async () => {
   using tmp = mkdtempDisposableSync(join(LITH, "lith-bindgen-dbus-exp-"));
   const root = tmp.path;
   const one = join(root, "player.xml");

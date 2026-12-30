@@ -257,7 +257,7 @@ test("lith bindgen android writes the .gen.ts, its runtime, lith-native.json and
   assert.equal(readFileSync(join(gen, "android.gen.ts"), "utf8"), verify("android/sensors/android.gen.ts", generate(PROBES[1]).ts), "module name from the file");
   assert.equal(readFileSync(join(gen, "android/sensors.gen.jni.json"), "utf8"), verify("android/sensors/sensors.gen.jni.json", generate(PROBES[1]).jni));
   assert.ok(existsSync(join(gen, "runtime/bincode-le.ts")) && existsSync(join(gen, "runtime/transport.ts")));
-  // the same table as a TS module for @typelith/android's AndroidTransport
+  // the same table as a TS module for @typelith/bindgen-android's AndroidTransport
   const tableModule = await import(pathToFileURL(join(gen, "android.jni.gen.ts")).href);
   assert.equal(tableModule.JNI_TABLE, verify("android/sensors/sensors.gen.jni.json", generate(PROBES[1]).jni));
   assert.deepEqual(JSON.parse(readFileSync(join(gen, "lith-native.json"), "utf8")).modules["android.gen.ts"].requires.jvmClasses,

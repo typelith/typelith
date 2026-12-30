@@ -1,4 +1,4 @@
-// The package-owned Swift module of packages/darwin/test/roundtrip.test.mjs: one of each shape that crosses.
+// The package-owned Swift module of packages/bindgen-darwin/test/roundtrip.test.mjs: one of each shape that crosses.
 import Foundation
 
 public final class Thing {

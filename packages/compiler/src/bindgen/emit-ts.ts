@@ -252,8 +252,8 @@ export function emitTs(closure: Closure, roots: readonly string[], shared = fals
     'function $transport(): $Transport { return $binding.transport(); }',
   ];
   const codec = shared && dbus && closure.decls.some(d => d.name === "DBusValue");
-  if (codec) out.push('import { type DBusValue, type DBusEntry, $read_DBusValue, $write_DBusValue, $read_DBusEntry, $write_DBusEntry } from "@typelith/dbus/codec";',
-    'export type { DBusValue, DBusEntry } from "@typelith/dbus/codec";');
+  if (codec) out.push('import { type DBusValue, type DBusEntry, $read_DBusValue, $write_DBusValue, $read_DBusEntry, $write_DBusEntry } from "@typelith/bindgen-dbus/codec";',
+    'export type { DBusValue, DBusEntry } from "@typelith/bindgen-dbus/codec";');
   for (const d of closure.decls) {
     if (codec && (d.name === "DBusValue" || d.name === "DBusEntry")) continue;
     out.push("");

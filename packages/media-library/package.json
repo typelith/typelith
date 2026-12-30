@@ -11,7 +11,7 @@
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
-    "@typelith/android": "workspace:*"
+    "@typelith/bindgen-android": "workspace:*"
   },
   "imports": {
     "#host": {

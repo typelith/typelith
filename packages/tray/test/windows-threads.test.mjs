@@ -22,7 +22,7 @@ test("icons that follow one another share a thread, icons at the same time do no
         if (data.tooltip === "bad") this.emit("message", { type: "closed" });
       }); } }`,
     "../gen/windows.gen.js": `export const PostMessageW = (hwnd, message) => { setTimeout(() => state.threads[Number(hwnd) - 1].emit("message", { type: "closed" })); return 1; };`,
-    "@typelith/windows/win32": `export const NativeBlock = {};`,
+    "@typelith/bindgen-windows/win32": `export const NativeBlock = {};`,
   }, state);
   for (let i = 0; i < 20; i++) {
     const tray = await createTray({ icon });
@@ -52,7 +52,7 @@ test("the thread keeps its window procedure and its class for the next icon", as
     "lith:ffi": `export class FfiCallback { pointer = BigInt(40 + ++state.callbacks); constructor(type, run) { state.proc = run; } close() { state.log.push("callback closed"); } }
       export const toBuffer = () => new Uint8Array(0);`,
     "lith:process": `export const sleepSync = ms => { state.slept = (state.slept ?? 0) + ms; };`,
-    "@typelith/windows/win32": `const none = () => 0; export const NativeBlock = { of: () => ({ address: 1n, free() {} }) }, wide = text => text, lastError = () => 5,
+    "@typelith/bindgen-windows/win32": `const none = () => 0; export const NativeBlock = { of: () => ({ address: 1n, free() {} }) }, wide = text => text, lastError = () => 5,
       hiWord = none, loWord = value => Number(value & 0xffffn), readI32 = none, readU32 = none, signedWord = none, writePointer = none, writeU32 = none, writeWideField = none;`,
     "../gen/windows.gen.js": `
       const at = new Proxy({}, { get: () => ({ offset: 0 }) }), type = { size: 8, fields: at }, none = () => 1;

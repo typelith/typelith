@@ -10,7 +10,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { colorOf, validateState } from "../src/host/android-map.ts";
-import { adb, afterPrefix, buildApk, installAndStart, logLines, shell, skipReason, stopApp, waitLog, registerDriftTest } from "../../android/test-support/e2e.mjs";
+import { adb, afterPrefix, buildApk, installAndStart, logLines, shell, skipReason, stopApp, waitLog, registerDriftTest } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2ebrowser";

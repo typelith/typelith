@@ -2,7 +2,7 @@
 // projected from Windows.Networking.winmd into ../../gen/windows-network.gen.ts via `lith bindgen winmd`.
 // Read-only: queries Windows NCSI connectivity level and connection cost without sending network probes.
 import type * as Contract from "../../network/contract.ts";
-import { winrtTransport } from "@typelith/windows";
+import { winrtTransport } from "@typelith/bindgen-windows";
 import * as TABLE from "../../gen/windows-network.winrt.gen.js";
 import {
   NetworkInformation, installTransport,

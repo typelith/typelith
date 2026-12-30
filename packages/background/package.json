@@ -9,7 +9,7 @@
     "./entry": { "lith-android": "./src/host/android.ts" }
   },
   "dependencies": {
-    "@typelith/android": "workspace:*",
+    "@typelith/bindgen-android": "workspace:*",
     "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/capability-types": "workspace:*"
   },

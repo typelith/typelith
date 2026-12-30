@@ -1,5 +1,5 @@
 // Contract values ↔ org.freedesktop.Notifications (Desktop Notifications Specification 1.2); no bus, unit-tested.
-import type { DBusValue } from "@typelith/dbus/codec";
+import type { DBusValue } from "@typelith/bindgen-dbus/codec";
 import type { Channel, Notice } from "../contract.d.ts";
 
 /** Channel importance → the `urgency` hint: 0 low, 1 normal, 2 critical. */

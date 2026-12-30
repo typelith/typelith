@@ -97,9 +97,9 @@ export const SUITES = [
   node("std/node", "the standard library's Node tests", inPackages("std")),
   node("lapis/node", "Lapis runtime, kit, editor, JSX compiler, renderer and i18n", /^(?:packages\/(?:lapis|lapis-kit|lapis-editor|lapis-compiler|lapis-primitives|lapis-capability-types|i18n)|crates\/lapis)\//, { needs: [...BUILT, "browser"], shards: 2, warm: true }),
   node("packages/data", "database, CRDT, HTTP/2 and 3, web and image packages", inPackages("db", "loro", "http", "web", "image"), { shards: 2 }),
-  node("packages/platform", "capability packages of the platforms", inPackages("android", "app", "audio", "background", "biometrics", "bluetooth", "browser", "calendar",
-    "camera", "clipboard", "contacts", "darwin", "dbus", "device", "keychain", "location", "media-library", "nfc", "notifications", "os-tester", "passkeys", "picker",
-    "play-billing", "sensors", "share", "shortcut", "speech", "storekit", "tray", "video", "webview", "window", "windows"), { needs: [...BUILT, "emulator"] }),
+  node("packages/platform", "capability packages of the platforms", inPackages("app", "audio", "background", "bindgen-android", "bindgen-darwin", "bindgen-dbus",
+    "bindgen-windows", "biometrics", "bluetooth", "browser", "calendar", "camera", "clipboard", "contacts", "device", "keychain", "location", "media-library",
+    "nfc", "notifications", "os-tester", "passkeys", "picker", "play-billing", "sensors", "share", "shortcut", "speech", "storekit", "tray", "video", "webview", "window"), { needs: [...BUILT, "emulator"] }),
   node("tools/node", "hosts, LLVM bindings, build tools and the gates themselves", /^(?:tools\/|packages\/(?:host-node|host-native|llvm)\/)/),
 
   row("compiler/cache-verify", "cache-verify-canary", "cached results equal fresh ones", { alone: true, needs: BUILT, domain: "cache-verify", lane: "core" }),

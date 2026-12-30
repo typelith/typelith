@@ -4,7 +4,7 @@ use lith::__native::StaticCompletion;
 use lith::{Promise, Scope, SysError};
 use lith_core::swift;
 
-lith::native_module!(name = "swift", owner = "@typelith/darwin");
+lith::native_module!(name = "swift", owner = "@typelith/bindgen-darwin");
 
 /// The process Swift dispatcher (lith-core).
 #[lith::class]

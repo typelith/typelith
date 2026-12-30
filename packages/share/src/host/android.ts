@@ -1,4 +1,4 @@
-// Android: @lapisui/share over the real JNI bridge (@typelith/android): ACTION_SEND / ACTION_SEND_MULTIPLE in the system
+// Android: @lapisui/share over the real JNI bridge (@typelith/bindgen-android): ACTION_SEND / ACTION_SEND_MULTIPLE in the system
 // chooser (`Intent.createChooser`), 0 permissions. Files are streamed into `LapisFileProvider` (`cacheDir/lith-shared/<token>/`)
 // and handed to the chooser with `ClipData.newUri` + `FLAG_GRANT_READ_URI_PERMISSION`; staged files outlive `share()` so slow
 // receiver apps finish reading.

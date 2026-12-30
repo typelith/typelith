@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { consoleSession } from "../../windows/test-support/session.mjs";
+import { consoleSession } from "../../bindgen-windows/test-support/session.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const session = consoleSession();
@@ -219,7 +219,7 @@ const stubs = new Map([
     export const rename = (from, to) => (globalThis.__pickerWindows.rename ?? promises.rename)(from, to);
     export const writeStream = (path, options) => Writable.toWeb(fs.createWriteStream(path, { flags: options?.append ? "a" : "w" }));
   `)],
-  ["@typelith/windows", js("export const winrtTransport = () => ({});")],
+  ["@typelith/bindgen-windows", js("export const winrtTransport = () => ({});")],
   ["@lapisui/core/window-runtime", js("export const currentLifecycle = () => undefined;")],
   ["../gen/win32/windows.gen.js", js("export const GetWindow = () => 0n, PostMessageW = () => 0;")],
   ["../gen/windows.winrt.gen.js", js("export const dummy = 0;")],
@@ -404,7 +404,7 @@ test("on Windows too, what leads out of a chosen directory is not in it", async 
   const { openDirectory } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
     "lith:fs": `export const readdirSync = () => ["a.txt", "in", "out", "self", "beside"], statSync = () => ({ size: 1, isDirectory: () => false });
       export const realpathSync = path => state.real[path];`,
-    "@typelith/windows": `export const winrtTransport = () => ({});`,
+    "@typelith/bindgen-windows": `export const winrtTransport = () => ({});`,
     "@lapisui/core/window-runtime": `export const currentLifecycle = () => undefined;`,
     "./desktop-file.js": `export const desktopFile = (path, name) => ({ path, name }), selection = () => {};`,
     "./saved-file.js": `export const exportTo = 0, savedFile = 0;`,

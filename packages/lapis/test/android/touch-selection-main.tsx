@@ -2,7 +2,7 @@
 // It prints where they are (device pixels), what is selected and what was clicked.
 import { Link, Scroll, Text, View, Window, press, render } from "@lapisui/core";
 import type { Element } from "@lapisui/core";
-import { logLine } from "../../../android/test-support/log.js";
+import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const at = new Map<string, Element>();
 let scale = 1, selection = (): string => "";

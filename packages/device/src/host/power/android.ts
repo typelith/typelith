@@ -1,4 +1,4 @@
-// Android: @lapisui/device/power over the real JNI bridge (@typelith/android). The bindings (../../gen/android.gen.ts) are
+// Android: @lapisui/device/power over the real JNI bridge (@typelith/bindgen-android). The bindings (../../gen/android.gen.ts) are
 // `lith bindgen android` of bindgen/android/gen.sh (android.jar API 29 + lith.lapis.LapisContext).
 //   powerStatus  the sticky ACTION_BATTERY_CHANGED broadcast (`registerReceiver(null, filter)` registers nothing, 0 permissions)
 //                + PowerManager.getCurrentThermalStatus (Context.getSystemService through bindgen's `--cast`)

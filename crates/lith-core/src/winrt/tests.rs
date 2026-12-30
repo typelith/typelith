@@ -1,6 +1,6 @@
 //! The WinRT dispatcher against the fake combase / runtime (`fake.rs`): the storage golden's table
 //! (`tests/fixtures/winrt/storage.winrt.json`, `JSON.stringify` of `tests/bindgen/winmd/golden/storage/windows.winrt.gen.ts`, kept
-//! in step by packages/windows' loopback test) and a test table for what that golden lacks.
+//! in step by packages/bindgen-windows' loopback test) and a test table for what that golden lacks.
 use super::bridge::{Bridge, Sink};
 use super::call::{self, Arg, Flavor};
 use super::fake::{self, LIVE_STRINGS, LIVE_VIEWS};
