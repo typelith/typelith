@@ -1077,7 +1077,7 @@ mod tests {
     fn a_frame_does_nothing_for_the_debugger_until_a_client_is_there() {
         let host: Arc<WindowHostEndpoint> = Default::default();
         let _scope = lapis_host::session::enter(host.clone());
-        let mut t = crate::transport::Transport::new(crate::transport::Config { width: 8, height: 8, ..Default::default() }).unwrap();
+        let t = crate::transport::Transport::new(crate::transport::Config { width: 8, height: 8, ..Default::default() }).unwrap();
         let mut comp = Comp::new(t.side(), Box::new(crate::backend::Backend::cpu(8, 8)));
         let shared = shared_of(&host);
         let play = |comp: &mut Comp| {
