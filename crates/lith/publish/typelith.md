@@ -12,10 +12,10 @@ edition = "2021"
 crate-type = ["staticlib"]
 
 [dependencies]
-typelith = "0.1"
+typelith = "0.1.0-main"
 ```
 
-The library is called `lith`:
+Until 0.1.0 is released every version is one of `main`, which Cargo takes only when the requirement names it as above. The library is called `lith`:
 
 ```rust
 lith::native_module!(name = "greeter", owner = "my-app");
