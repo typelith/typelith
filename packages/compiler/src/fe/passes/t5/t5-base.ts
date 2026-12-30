@@ -770,6 +770,14 @@ export abstract class T5Base {
     const propName = work.strings.get(asStrId(work.slotB(id)));
     const enclosing = this.currentEnclosingClassDef();
     const { targetId, decl } = this.resolveSuperMemberTarget(propName, "getter");
+    // The `constructor` of the base prototype is no declared member. (In a static member `super` is the base class, whose `constructor` is Function.)
+    const base = enclosing === undefined ? undefined : this.program.classes.getClass(enclosing)?.superDef;
+    if (propName === "constructor" && decl === undefined && base !== undefined && this.classStack[this.classStack.length - 1]?.staticMember !== true) {
+      const value = withNodeOrigin(work, id, () => this.ed.convert(resTy, CONV_WIDEN, this.classValueExpr(base)));
+      if (rawRecv !== NO_NODE) work.freeNode(rawRecv);
+      work.freeNode(id);
+      return value;
+    }
     if (decl?.kind === DECL_METHOD) {
       const value = withNodeOrigin(work, id, () => this.staticSuperValue(decl, resTy, this.ed.closure(resTy, this.ensureDefRefForDecl(decl), [])));
       if (rawRecv !== NO_NODE) work.freeNode(rawRecv);
