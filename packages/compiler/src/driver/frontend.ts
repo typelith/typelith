@@ -377,13 +377,7 @@ export async function frontEnd(
       let versions: CacheVersions | undefined;
       if (cacheDir !== undefined) {
         const inputs = host.cacheInputs(sessionOptionsFingerprint(opts, describe), withLlvm);
-        // Inspect std implementations have their own source hashes. Its generated
-        // declarations belong in the same TIR dependency as ordinary std declarations.
-        versions = cacheVersions(inspect ? {
-          ...inputs,
-          stdLibDts: hashParts("lith:inspect-std", [inputs.stdLibDts,
-            new TextDecoder().decode(host.readFile(host.join(stdRoot, "internal-system.d.ts")))]),
-        } : inputs, inspect);
+        versions = cacheVersions(inputs, inspect);
         store = new Tier0FrontendCacheStore(openTier0(host, cacheDir, text => host.stderr(text)), versions.describe);
         sessionOpts = withTier0Versions(opts, versions);
       }

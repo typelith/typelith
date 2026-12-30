@@ -12,10 +12,11 @@ use crate::http_common::{dial, err, inline_body, take_ready, AbortOnDrop};
 mod pool;
 pub use pool::Pool;
 use pool::{Connection, Lease, Origin};
-#[cfg(lith_inspect)]
-pub mod inspect;
+pub use crate::probe::{Watched, REDIRECT_ERROR, REDIRECT_FOLLOW, REDIRECT_MANUAL};
+use crate::probe::RequestProbe;
 
-use std::{collections::VecDeque, pin::Pin};
+use futures_util::future::Either;
+use std::{collections::VecDeque, future::Future, pin::Pin};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
@@ -44,7 +45,8 @@ impl Default for Timeouts {
 
 /// One request. `headers` must not hold the framing headers (connection, transfer-encoding, content-length, upgrade).
 pub struct Request {
-    #[cfg(lith_inspect)] pub trace: inspect::Slot,
+    /// Set while a client of the inspector watches the request.
+    pub trace: Option<Watched>,
     pub method: String,
     pub url: String,
     pub headers: hyper::HeaderMap,
@@ -52,11 +54,10 @@ pub struct Request {
 }
 impl Request {
     pub fn get(url: String, headers: hyper::HeaderMap) -> Self {
-        Self { method: "GET".into(), url, headers, body: None, #[cfg(lith_inspect)] trace: inspect::Slot::default() }
+        Self { method: "GET".into(), url, headers, body: None, trace: None }
     }
 }
 pub struct Response {
-    #[cfg(lith_inspect)] head: inspect::Head,
     pub status: u16,
     pub headers: Vec<u8>,
     pub body: Body,
@@ -190,19 +191,98 @@ pub async fn fetch(req: Request) -> Result<Response, NetError> {
 }
 
 impl Pool {
-    pub async fn fetch(&self, req: Request) -> Result<Response, NetError> {
-        #[cfg(lith_inspect)]
-        return inspect::fetch(self, req).await;
-        #[cfg(not(lith_inspect))]
-        exchange(self, req, Timeouts::default()).await
+    // Not an `async fn`: that would keep the request a second time beside the future that runs it, and every byte of this
+    // future is copied when a caller spawns it.
+    pub fn fetch(&self, req: Request) -> impl Future<Output = Result<Response, NetError>> + Send + '_ {
+        if req.trace.is_some() {
+            return Either::Right(Box::pin(watched(self, req)));
+        }
+        Either::Left(exchange(self, req, Timeouts::default(), None))
+    }
+}
+
+async fn watched(pool: &Pool, mut request: Request) -> Result<Response, NetError> {
+    let watch = request.trace.take();
+    let Some((watch, mut probe)) = watch.and_then(|w| w.take().map(|p| (w, p))) else {
+        return exchange(pool, request, Timeouts::default(), None).await;
+    };
+    let Some((latency, upload)) = probe.before() else {
+        probe.fail("net::ERR_INTERNET_DISCONNECTED");
+        return Err(err("ENETUNREACH", "fetch", "", "Network offline"));
+    };
+    if !latency.is_zero() {
+        tokio::time::sleep(latency).await;
+    }
+    if let Some(body) = &mut request.body {
+        body.throttle(upload);
+    }
+    let mut seen = Seen { probe: probe.as_mut(), held: false };
+    let sent = exchange(pool, request, Timeouts::default(), Some(&mut seen)).await;
+    let held = seen.held;
+    let mut response = match sent {
+        Ok(response) => response,
+        Err(e) => {
+            probe.fail(&e.to_string());
+            return Err(e);
+        }
+    };
+    if held {
+        watch.put(probe);
+        return Ok(response);
+    }
+    match &mut response.body {
+        Body::Empty => probe.finish(),
+        Body::Bytes(bytes) => {
+            tokio::time::sleep(probe.delay(bytes.len())).await;
+            probe.data(bytes);
+            probe.finish();
+        }
+        Body::Stream(reader) => {
+            for early in &reader.0.early {
+                probe.data(early);
+            }
+            reader.0.trace = Some(Box::new(Trace { probe, delay: None }));
+        }
+    }
+    Ok(response)
+}
+
+/// What a probe learns from the response head, and whether it holds the request for the hop that may follow.
+struct Seen<'a> {
+    probe: &'a mut dyn RequestProbe,
+    held: bool,
+}
+
+/// What the probe of a body that is still to come keeps.
+struct Trace {
+    probe: Box<dyn RequestProbe>,
+    delay: Option<Pin<Box<tokio::time::Sleep>>>,
+}
+impl Trace {
+    #[cold]
+    fn ready(&mut self, cx: &mut Context<'_>, len: usize) -> Poll<()> {
+        let held = self.probe.delay(len);
+        if held.is_zero() {
+            return Poll::Ready(());
+        }
+        self.delay.get_or_insert_with(|| Box::pin(tokio::time::sleep(held))).as_mut().poll(cx)
+    }
+    #[cold]
+    fn data(&mut self, bytes: &[u8]) {
+        self.probe.data(bytes);
     }
 }
 
 pub async fn fetch_with_timeouts(req: Request, timeouts: Timeouts) -> Result<Response, NetError> {
-    exchange(&Pool::default(), req, timeouts).await
+    exchange(&Pool::default(), req, timeouts, None).await
 }
 
-async fn exchange(pool: &Pool, req: Request, timeouts: Timeouts) -> Result<Response, NetError> {
+async fn exchange(
+    pool: &Pool,
+    req: Request,
+    timeouts: Timeouts,
+    seen: Option<&mut Seen<'_>>,
+) -> Result<Response, NetError> {
     let (host, response, connection) = open(pool, req, timeouts).await?;
     let raw = response.headers();
     if raw.len() > MAX_HEADERS || raw.iter().map(|(k, v)| k.as_str().len() + v.as_bytes().len() + 4).sum::<usize>() > MAX_HEADER_BYTES {
@@ -210,11 +290,13 @@ async fn exchange(pool: &Pool, req: Request, timeouts: Timeouts) -> Result<Respo
     }
     let headers = headers::encode(raw);
     let status = response.status().as_u16();
-    #[cfg(lith_inspect)] let head = inspect::Head::new(&response);
+    if let Some(seen) = seen {
+        seen.held = seen.probe.head(&response);
+    }
     let mut incoming = response.into_body();
     if incoming.is_end_stream() {
         connection.complete();
-        return Ok(Response { #[cfg(lith_inspect)] head, status, headers, body: Body::Empty });
+        return Ok(Response { status, headers, body: Body::Empty });
     }
     let mut early = VecDeque::new(); let mut total = 0;
     if incoming.size_hint().exact().is_some_and(|n| n <= INLINE as u64) {
@@ -223,12 +305,13 @@ async fn exchange(pool: &Pool, req: Request, timeouts: Timeouts) -> Result<Respo
         if complete {
             connection.complete();
             let all = inline_body(got);
-            return Ok(Response { #[cfg(lith_inspect)] head, status, headers, body: Body::Bytes(all) });
+            return Ok(Response { status, headers, body: Body::Bytes(all) });
         }
         early = got.into();
     }
     let reader = BodyReader(Box::new(StreamState {
-        early, #[cfg(lith_inspect)] trace: None,
+        early,
+        trace: None,
         current: Bytes::new(),
         incoming: Some(incoming),
         connection: Some(connection),
@@ -239,7 +322,7 @@ async fn exchange(pool: &Pool, req: Request, timeouts: Timeouts) -> Result<Respo
         waiting: false,
         host,
     }));
-    Ok(Response { #[cfg(lith_inspect)] head, status, headers, body: Body::Stream(reader) })
+    Ok(Response { status, headers, body: Body::Stream(reader) })
 }
 /// A response body being read: frames are taken from the connection only when the reader is polled.
 pub struct BodyReader(Box<StreamState>);
@@ -251,7 +334,7 @@ impl BodyReader {
     }
 }
 struct StreamState {
-    #[cfg(lith_inspect)] trace: Option<inspect::Stream>,
+    trace: Option<Box<Trace>>,
     early: VecDeque<Bytes>,
     current: Bytes,
     incoming: Option<Incoming>,
@@ -269,7 +352,9 @@ impl StreamState {
         self.connection = None;
     }
     fn fail(&mut self, e: NetError) -> Poll<std::io::Result<()>> {
-        #[cfg(lith_inspect)] if let Some(trace) = self.trace.take() { trace.capture.fail(&e.to_string()); }
+        if let Some(trace) = self.trace.take() {
+            trace.probe.fail(&e.to_string());
+        }
         self.end();
         Poll::Ready(Err(e.into()))
     }
@@ -279,11 +364,12 @@ impl AsyncRead for BodyReader {
         let this = &mut *self.0;
         loop {
             if !this.current.is_empty() {
-                #[cfg(lith_inspect)] if let Some(t) = &mut this.trace { std::task::ready!(t.ready(cx, this.current.len())); }
+                if let Some(t) = &mut this.trace {
+                    std::task::ready!(t.ready(cx, this.current.len()));
+                }
                 let n = this.current.len().min(buf.remaining());
                 buf.put_slice(&this.current[..n]);
                 this.current.advance(n);
-                #[cfg(lith_inspect)]
                 if let Some(trace) = this.trace.as_mut().filter(|t| t.delay.is_some() && this.current.is_empty()) {
                     trace.delay = None;
                 }
@@ -311,8 +397,9 @@ impl AsyncRead for BodyReader {
             match polled {
                 Poll::Pending => unreachable!("handled above"),
                 Poll::Ready(None) => {
-                    #[cfg(lith_inspect)]
-                    if let Some(trace) = this.trace.take() { trace.capture.finish(); }
+                    if let Some(trace) = this.trace.take() {
+                        trace.probe.finish();
+                    }
                     if let Some(lease) = this.connection.take() { lease.complete(); }
                     this.end();
                     return Poll::Ready(Ok(()));
@@ -330,8 +417,9 @@ impl AsyncRead for BodyReader {
                                 return this.fail(e);
                             }
                         }
-                        #[cfg(lith_inspect)]
-                        if let Some(trace) = &mut this.trace { trace.capture.data(&data); }
+                        if let Some(trace) = &mut this.trace {
+                            trace.data(&data);
+                        }
                         this.current = data;
                     }
                 }
@@ -339,8 +427,6 @@ impl AsyncRead for BodyReader {
         }
     }
 }
-
-use std::future::Future as _;
 
 fn timed_out(host: &str) -> NetError {
     err("ETIMEDOUT", "http", host, "request deadline exceeded")

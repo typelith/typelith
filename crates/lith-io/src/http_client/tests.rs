@@ -41,7 +41,7 @@ fn refused_port() -> (socket2::Socket, u16) {
 }
 
 fn get(port: u16) -> Request {
-    Request { #[cfg(lith_inspect)] trace: Default::default(), method: "GET".into(), url: format!("http://127.0.0.1:{port}/"), headers: Default::default(), body: None }
+    Request { trace: None, method: "GET".into(), url: format!("http://127.0.0.1:{port}/"), headers: Default::default(), body: None }
 }
 
 fn runtime() -> tokio::runtime::Runtime {

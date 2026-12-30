@@ -457,7 +457,8 @@ impl Exchange {
             _ if no_body => (Outgoing::full(Bytes::new()), None),
             ResponseSource::Bytes(bytes) => (Outgoing::full(bytes), None),
             ResponseSource::File(file) => (Outgoing {
-                #[cfg(lith_inspect)] file_trace: lith_inspector::network::FileTransfer::new(&self.method, &self.target, status, file.remaining),
+                file_trace: crate::probe::table().and_then(|t| (t.file)(&crate::probe::FileParts {
+                    method: &self.method, target: &self.target, status, length: file.remaining })),
                 file: Some(Box::new(file)), ..Outgoing::default() }, None),
             ResponseSource::Stream => {
                 let (body, writer) = Outgoing::channel();
@@ -619,8 +620,9 @@ enum Chunk {
 /// the body fail, so the connection aborts instead of ending the response early.
 #[derive(Default)]
 pub struct Outgoing {
-    #[cfg(lith_inspect)] pub(crate) throttle: Throttle,
-    #[cfg(lith_inspect)] file_trace: Option<lith_inspector::network::FileTransfer>,
+    /// The upload rate that a client of the inspector asked for.
+    throttle: Option<Box<Throttle>>,
+    file_trace: Option<Box<dyn crate::probe::FileProbe>>,
     framed: Option<CancellationToken>,
     progress: Option<Arc<tokio::sync::Notify>>,
     full: Option<Bytes>,
@@ -648,7 +650,9 @@ impl Body for Outgoing {
     type Data = Bytes;
     type Error = std::io::Error;
     fn poll_frame(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Result<Frame<Bytes>, std::io::Error>>> {
-        #[cfg(lith_inspect)] if self.throttle.rate > 0.0 { return self.poll_throttled(cx); }
+        if self.throttle.is_some() {
+            return self.poll_throttled(cx);
+        }
         let frame = std::task::ready!(self.as_mut().next_frame(cx));
         if let Some(progress) = &self.progress { progress.notify_one(); }
         if self.is_end_stream() && !matches!(frame, Some(Err(_))) {
@@ -657,7 +661,9 @@ impl Body for Outgoing {
         Poll::Ready(frame)
     }
     fn is_end_stream(&self) -> bool {
-        #[cfg(lith_inspect)] if self.throttle.delayed.is_some() { return false; }
+        if self.throttle.as_ref().is_some_and(|t| t.delayed.is_some()) {
+            return false;
+        }
         self.file.as_ref().is_none_or(|f| f.remaining == 0) && self.rx.is_none() && self.full.as_ref().is_none_or(|b| b.is_empty())
     }
     fn size_hint(&self) -> hyper::body::SizeHint {
@@ -686,7 +692,7 @@ impl Outgoing {
             let result = std::task::ready!(file.poll_chunk(cx));
             if result.is_err() { self.file = None; }
             // Userspace path (any OS, or no sendfile handoff): the same metadata-only transfer; a handoff takes the trace first.
-            #[cfg(lith_inspect)] if let (Ok(chunk), Some(trace)) = (&result, self.file_trace.as_mut()) { trace.sent(chunk.len()); }
+            if let (Ok(chunk), Some(trace)) = (&result, self.file_trace.as_mut()) { trace.sent(chunk.len()); }
             return Poll::Ready(Some(result.map(Frame::data)));
         }
         if let Some(b) = self.full.take() {
@@ -739,28 +745,33 @@ impl AsyncWrite for ResponseWriter {
     }
 }
 
-#[cfg(lith_inspect)]
-#[derive(Default)]
-pub(crate) struct Throttle {
-    pub rate: f64,
+struct Throttle {
+    rate: f64,
     delayed: Option<(Pin<Box<tokio::time::Sleep>>, Frame<Bytes>)>,
 }
 
-#[cfg(lith_inspect)]
 impl Outgoing {
+    pub(crate) fn throttle(&mut self, rate: f64) {
+        self.throttle = (rate > 0.0).then(|| Box::new(Throttle { rate, delayed: None }));
+    }
+    #[cold]
     fn poll_throttled(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Result<Frame<Bytes>, std::io::Error>>> {
-        if self.throttle.delayed.is_none() {
+        if self.throttle.as_ref().is_some_and(|t| t.delayed.is_none()) {
             let frame = match std::task::ready!(self.as_mut().next_frame(cx)) {
                 Some(Ok(frame)) => frame,
                 other => return Poll::Ready(other),
             };
-            let delay = lith_inspector::network::Conditions::delay(self.throttle.rate, frame.data_ref().map_or(0, Bytes::len));
-            self.throttle.delayed = Some((Box::pin(tokio::time::sleep(delay)), frame));
+            let throttle = self.throttle.as_mut().expect("checked");
+            let bytes = frame.data_ref().map_or(0, Bytes::len);
+            // At most a day, which also keeps a rate near zero within what a `Duration` holds.
+            let delay = std::time::Duration::from_secs_f64((bytes as f64 / throttle.rate).min(86400.));
+            throttle.delayed = Some((Box::pin(tokio::time::sleep(delay)), frame));
         }
-        let (delay, _) = self.throttle.delayed.as_mut().unwrap();
+        let throttle = self.throttle.as_mut().expect("checked");
+        let (delay, _) = throttle.delayed.as_mut().expect("set above");
         std::task::ready!(delay.as_mut().poll(cx));
         if let Some(progress) = &self.progress { progress.notify_one(); }
-        Poll::Ready(self.throttle.delayed.take().map(|(_, frame)| Ok(frame)))
+        Poll::Ready(self.throttle.as_mut().and_then(|t| t.delayed.take()).map(|(_, frame)| Ok(frame)))
     }
 }
 

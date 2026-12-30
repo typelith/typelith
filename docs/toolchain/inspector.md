@@ -31,6 +31,13 @@ When a profile is read, the console warns with the number: "N CPU samples lost" 
 
 An object that the client was shown is not freed while the client can still ask about it. Objects that the client expanded stay until it releases them or their group (the console's group also when the console is cleared or `Runtime` is disabled), or until it disconnects. Those of a pause are released when the program resumes. Of the arguments of console messages, the last 1,000 for each client are kept.
 
-## Network bodies
+## The network
 
-Bodies of responses are kept up to 8 MB each and 64 MB in all; the least recently used go first, and asking for one that is gone is an error.
+`fetch`, the servers and WebSocket have one code in an inspected program and in a shipped one. Where a debugger can look, they call it behind one branch, and nothing is copied for a client before one has enabled the `Network` domain. A client sees what starts from then on: nothing of a request or a socket that was there before, also not its later messages.
+
+| What | Bound | At the bound |
+| --- | --- | --- |
+| Response bodies | 8 MB each, 64 MB in all | A longer body is not kept, and asking for it says so. The least recently used go first |
+| One WebSocket or `EventSource` message | 1 MiB | It is cut, and the console warns: "N bytes of WebSocket messages lost" |
+
+Request bodies are not kept.

@@ -1,6 +1,7 @@
 //! Shared frame engine. Retain Hyper's buffered Upgraded on both ends.
 //! The two directions get their own Tungstenite context over one split transport,
 //! so a peer `Close` never refuses data frames that were queued before it.
+use crate::probe::{table, SocketParts, SocketProbe};
 use std::future::Future;
 use crate::net::NetError;
 use hyper::{Request, body::Incoming, header::{HeaderMap, HeaderValue}};
@@ -50,7 +51,7 @@ async fn upgrade<S: AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static>(
 
 impl Socket {
     pub fn connect(url: String, offered: String) -> Result<Self, NetError> {
-        #[cfg(lith_inspect)] let target = url.clone();
+        let target = table().map(|_| url.clone());
         let mut request = url.into_client_request().map_err(failure)?;
         let uri = request.uri();
         let secure = match uri.scheme_str() {
@@ -64,27 +65,31 @@ impl Socket {
             protocols(&offered).ok_or_else(|| failure("invalid protocols"))?;
             request.headers_mut().insert(PROTOCOL, HeaderValue::from_str(&offered).map_err(failure)?);
         }
-        #[cfg(lith_inspect)] let trace = socket_trace(&target, request.headers(), Role::Client);
+        let probe = target.and_then(|url| {
+            let headers = request.headers();
+            table().and_then(|t| (t.socket)(&SocketParts { url: &url, headers, client: true }))
+        });
+        let watching = probe.clone();
         let abort = Arc::new(Notify::new());
         let aborted = abort.clone();
         let mut socket = Self::start(MAX_MESSAGE, async move {
             let open = async {
                 let stream = crate::http_common::dial(&host, port, secure).await?;
-                client(stream, request, offered).await
+                client(stream, request, offered, watching).await
             };
             // WHATWG: close() while connecting fails the connection instead of waiting for the handshake.
             tokio::select! {
                 opened = tokio::time::timeout(crate::http_common::TIMEOUT, open) => opened.map_err(failure)?,
                 _ = aborted.notified() => Err(failure("closed while connecting")),
             }
-        }, #[cfg(lith_inspect)] trace);
+        }, probe);
         socket.abort = Some(abort);
         Ok(socket)
     }
 }
 
 async fn client<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
-    stream: S, request: Request<()>, offered: String,
+    stream: S, request: Request<()>, offered: String, probe: Probe,
 ) -> Result<(Frames, String), NetError> {
     let accept = derive_accept_key(request.headers()["sec-websocket-key"].as_bytes());
     let mut response = upgrade(stream, request).await.map_err(failure)?;
@@ -100,26 +105,14 @@ async fn client<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
         None if offered.is_empty() && !headers.contains_key(PROTOCOL) => String::new(),
         _ => return Err(failure("invalid negotiated protocol")),
     };
-    #[cfg(lith_inspect)]
-    observe_response(headers);
+    if let Some(probe) = &probe {
+        probe.opened(headers);
+    }
     Ok((frames(hyper::upgrade::on(&mut response), Role::Client, MAX_MESSAGE).await?, protocol))
 }
 
-#[cfg(lith_inspect)]
-pub(crate) fn socket_trace(url: &str, headers: &HeaderMap, role: Role) -> Option<(lith_inspector::network::Socket, Role)> {
-    let fields = lith_inspector::network::headers(headers.iter().map(|(k,v)| (k.as_str(),v.as_bytes())));
-    lith_inspector::network::Socket::new(url, fields).map(|socket| (socket, role))
-}
-
-#[cfg(lith_inspect)]
-pub(crate) fn observe_response(headers: &HeaderMap) {
-    let _ = crate::ws::TRACE.try_with(|trace| {
-        if let Some((socket, _)) = trace {
-            socket.handshake(101, "Switching Protocols",
-                lith_inspector::network::headers(headers.iter().map(|(k,v)| (k.as_str(),v.as_bytes()))));
-        }
-    });
-}
+/// Set while a client of the inspector watches the socket.
+pub(crate) type Probe = Option<Arc<dyn SocketProbe>>;
 
 pub(crate) struct Frames<S = TokioIo<hyper::upgrade::Upgraded>> {
     io: S,
@@ -199,7 +192,7 @@ impl Socket {
     pub(super) fn start<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
         max: usize,
         connect: impl Future<Output = Result<(Frames<S>, String), NetError>> + Send + 'static,
-        #[cfg(lith_inspect)] trace: Option<(lith_inspector::network::Socket, Role)>,
+        probe: Probe,
     ) -> Self {
         let (commands, rx) = mpsc::channel(command_slots(max) + 1);
         let (tx, events) = mpsc::channel(16);
@@ -209,10 +202,13 @@ impl Socket {
         let deadline = closing.clone();
         lith_core::exec::shared_runtime().spawn(async move {
             let run = async {
+                if let Some(p) = &probe {
+                    started(p.as_ref()).await?;
+                }
                 let (frames, protocol) = connect.await?;
                 tx.send(Ok((Event::Open(protocol), None, None))).await.map_err(failure)?;
-                drive(frames, rx, &tx, pending, deadline).await
-            }; #[cfg(lith_inspect)] let run = traced(trace, run);
+                drive(frames, rx, &tx, pending, deadline, probe.as_deref()).await
+            };
             tokio::select! {
                 _ = tx.closed() => (),
                 result = run => if let Err(e) = result { let _ = tx.send(Err(e)).await; }
@@ -327,17 +323,60 @@ enum Exit {
     // A Close frame was written, or the transport failed.
     Done,
 }
-#[cfg(not(lith_inspect))]
-async fn put<S: AsyncRead + AsyncWrite + Unpin>(sink: &mut WebSocketStream<S>, message: Message) -> Result<(), NetError> {
+async fn put<S: AsyncRead + AsyncWrite + Unpin>(
+    sink: &mut WebSocketStream<S>, message: Message, probe: Option<&dyn SocketProbe>,
+) -> Result<(), NetError> {
+    if let Some(p) = probe {
+        return Box::pin(put_watched(sink, message, p)).await;
+    }
     match sink.send(message).await {
         Ok(()) | Err(Error::ConnectionClosed) => Ok(()),
         Err(e) => Err(failure(e)),
     }
 }
 
+#[cold]
+async fn put_watched<S: AsyncRead + AsyncWrite + Unpin>(
+    sink: &mut WebSocketStream<S>, message: Message, probe: &dyn SocketProbe,
+) -> Result<(), NetError> {
+    tokio::time::sleep(probe.delay(true, message.len())).await;
+    let sent = message.clone();
+    match sink.send(message).await {
+        Ok(()) => {
+            observe(probe, &sent, true);
+            Ok(())
+        }
+        Err(Error::ConnectionClosed) => Ok(()),
+        Err(e) => Err(failure(e)),
+    }
+}
+
+/// Only complete messages of the program are reported, and what it sends only after it left.
+fn observe(probe: &dyn SocketProbe, message: &Message, sent: bool) {
+    let bytes: &[u8] = match message {
+        Message::Text(text) => text.as_bytes(),
+        Message::Binary(bytes) => bytes,
+        _ => return,
+    };
+    probe.message(sent, message.is_binary(), bytes);
+}
+
+#[cold]
+async fn started(probe: &dyn SocketProbe) -> Result<(), NetError> {
+    let Some(latency) = probe.start() else { return Err(failure("Network offline")) };
+    tokio::time::sleep(latency).await;
+    Ok(())
+}
+
+#[cold]
+async fn received(probe: &dyn SocketProbe, message: &Message) {
+    tokio::time::sleep(probe.delay(false, message.len())).await;
+    observe(probe, message, false);
+}
+
 // Write one queued command. Returns true once it was the local Close.
 async fn write<S: AsyncRead + AsyncWrite + Unpin>(
-    sink: &mut WebSocketStream<S>, command: Command, buffered: &AtomicUsize, handshake: &Notify,
+    sink: &mut WebSocketStream<S>, command: Command, buffered: &AtomicUsize, handshake: &Notify, probe: Option<&dyn SocketProbe>,
 ) -> Result<bool, NetError> {
     let message = match command.message {
         Payload::Ready(m) => m,
@@ -346,7 +385,7 @@ async fn write<S: AsyncRead + AsyncWrite + Unpin>(
     let close = message.is_close();
     if close { handshake.notify_one(); }
     let len = message.len();
-    put(sink, message).await?;
+    put(sink, message, probe).await?;
     if !close { buffered.fetch_sub(len, Ordering::Relaxed); }
     Ok(close)
 }
@@ -359,6 +398,7 @@ fn blob(bytes: Result<Vec<u8>, oneshot::error::RecvError>, len: usize) -> Result
 
 async fn drive<S: AsyncRead + AsyncWrite + Unpin + Send>(
     frames: Frames<S>, mut commands: mpsc::Receiver<Command>, tx: &mpsc::Sender<Delivery>, buffered: Arc<AtomicUsize>, closing: Arc<Notify>,
+    probe: Option<&dyn SocketProbe>,
 ) -> Result<(), NetError> {
     let Frames { io, role, max } = frames;
     let (input, output) = tokio::io::split(io);
@@ -396,20 +436,20 @@ async fn drive<S: AsyncRead + AsyncWrite + Unpin + Send>(
                 _ = async { if let Some((_, seen)) = peer.as_mut() { let _ = seen.await; } }, if peer.is_some() => {
                     let (reply, _) = peer.take().unwrap();
                     for command in head.take().into_iter().chain(std::iter::from_fn(|| commands.try_recv().ok())) {
-                        if write(&mut sink, command, &buffered, handshake).await? { return Ok(Exit::Done); }
+                        if write(&mut sink, command, &buffered, handshake, probe).await? { return Ok(Exit::Done); }
                         progress.notify_one();
                     }
                     handshake.notify_one();
-                    put(&mut sink, Message::Close(reply)).await?;
+                    put(&mut sink, Message::Close(reply), probe).await?;
                     return Ok(Exit::Done);
                 }
                 signal = flush.recv(), if peer.is_none() => match signal {
-                    Some(Control::Pong(data)) => put(&mut sink, Message::Pong(data)).await?,
+                    Some(Control::Pong(data)) => put(&mut sink, Message::Pong(data), probe).await?,
                     Some(Control::PeerClose(reply, seen)) => peer = Some((reply, seen)),
                     Some(Control::Fail(code)) => {
                         if let Some(code) = code {
                             handshake.notify_one();
-                            put(&mut sink, Message::Close(Some(CloseFrame { code, reason: "".into() }))).await?;
+                            put(&mut sink, Message::Close(Some(CloseFrame { code, reason: "".into() })), probe).await?;
                         }
                         return Ok(Exit::Done);
                     }
@@ -422,14 +462,14 @@ async fn drive<S: AsyncRead + AsyncWrite + Unpin + Send>(
                     }
                 }, if head.is_some() => {
                     let Some(Command { message: Payload::Blob(_, len), _credit }) = head.take() else { unreachable!() };
-                    put(&mut sink, blob(bytes, len)?).await?;
+                    put(&mut sink, blob(bytes, len)?, probe).await?;
                     buffered.fetch_sub(len, Ordering::Relaxed);
                     progress.notify_one();
                 }
                 command = commands.recv(), if head.is_none() => {
                     let Some(command) = command else { return Ok(Exit::Abandoned); };
                     if matches!(command.message, Payload::Blob(..)) { head = Some(command); continue; }
-                    if write(&mut sink, command, &buffered, handshake).await? { return Ok(Exit::Done); }
+                    if write(&mut sink, command, &buffered, handshake, probe).await? { return Ok(Exit::Done); }
                     progress.notify_one();
                 }
             }
@@ -468,8 +508,9 @@ async fn drive<S: AsyncRead + AsyncWrite + Unpin + Send>(
                     return Err((failure(e), linger));
                 }
             };
-            #[cfg(lith_inspect)]
-            receive_message(&message).await;
+            if let Some(p) = probe {
+                received(p, &message).await;
+            }
             let event = match message {
                 Message::Text(text) => Event::Text(text.to_string()),
                 Message::Binary(bytes) => Event::Binary(bytes.to_vec()),
@@ -542,7 +583,7 @@ mod tests {
 
     #[test]
     fn outbound_over_budget_closes_instead_of_failing() {
-        let start = || Socket::start(MAX_MESSAGE, std::future::pending::<Result<(Frames<tokio::io::DuplexStream>, String), NetError>>(), #[cfg(lith_inspect)] None);
+        let start = || Socket::start(MAX_MESSAGE, std::future::pending::<Result<(Frames<tokio::io::DuplexStream>, String), NetError>>(), None);
         let socket = start();
         for _ in 0..200 { socket.text("x".into()).unwrap(); }
         assert!(!socket.closing(), "many small messages fit");
@@ -556,7 +597,7 @@ mod tests {
         socket.text("ab".into()).unwrap();
         assert_eq!(socket.buffered_amount() as usize, MAX_MESSAGE - 14 + 2);
         // a server may set a smaller one
-        let small = Socket::start(100, std::future::pending::<Result<(Frames<tokio::io::DuplexStream>, String), NetError>>(), #[cfg(lith_inspect)] None);
+        let small = Socket::start(100, std::future::pending::<Result<(Frames<tokio::io::DuplexStream>, String), NetError>>(), None);
         small.binary(vec![0; 101]).unwrap();
         assert!(small.closing());
     }
@@ -575,7 +616,7 @@ mod tests {
             let (_send, commands) = mpsc::channel(1);
             peer.write_all(&frame).await.unwrap();
             let result = tokio::time::timeout(Duration::from_secs(3),
-                drive(ws, commands, &tx, Arc::default(), Arc::default())).await.unwrap();
+                drive(ws, commands, &tx, Arc::default(), Arc::default(), None)).await.unwrap();
             assert!(result.is_err());
             assert_eq!(peer.read_u16().await.unwrap(), 0x8802);
             assert_eq!(peer.read_u16().await.unwrap(), code);
@@ -592,7 +633,7 @@ mod tests {
         let (send, commands) = mpsc::channel(1);
         let buffered = Arc::new(AtomicUsize::new(1));
         let pending = buffered.clone();
-        let driver = tokio::spawn(async move { drive(ws, commands, &tx, pending, Arc::default()).await });
+        let driver = tokio::spawn(async move { drive(ws, commands, &tx, pending, Arc::default(), None).await });
         let test = async {
             for id in 0..2 {
                 peer.send(Message::Binary(vec![id; MAX].into())).await.unwrap();
@@ -625,7 +666,7 @@ mod tests {
             let closing = Arc::new(Notify::new());
             closing.notify_one();
             let started = tokio::time::Instant::now();
-            let driver = tokio::spawn(async move { drive(Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, commands, &tx, Arc::default(), closing).await });
+            let driver = tokio::spawn(async move { drive(Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, commands, &tx, Arc::default(), closing, None).await });
             // reads the Close; tungstenite queues the answer, which goes out with the next flush
             assert!(matches!(peer.next().await.unwrap().unwrap(), Message::Close(_)));
             if answers {
@@ -654,7 +695,7 @@ mod tests {
         let closing = Arc::new(Notify::new());
         closing.notify_one();
         let driver = tokio::spawn(async move {
-            drive(Frames { io, role: Role::Server, max: MAX_MESSAGE }, commands, &tx, Arc::new(AtomicUsize::new(2)), closing).await
+            drive(Frames { io, role: Role::Server, max: MAX_MESSAGE }, commands, &tx, Arc::new(AtomicUsize::new(2)), closing, None).await
         });
         for (i, bytes) in [first, second].into_iter().enumerate() {
             tokio::time::sleep(DRAIN_TIMEOUT - Duration::from_secs(1)).await;
@@ -680,7 +721,7 @@ mod tests {
                 closing.notify_one();
             }
             let driver = tokio::spawn(async move {
-                drive(Frames { io, role: Role::Server, max: MAX_MESSAGE }, commands, &tx, Arc::default(), closing).await
+                drive(Frames { io, role: Role::Server, max: MAX_MESSAGE }, commands, &tx, Arc::default(), closing, None).await
             });
             if passive {
                 peer.write_all(&[0x88, 0x80, 1, 2, 3, 4]).await.unwrap();
@@ -705,7 +746,7 @@ mod tests {
     async fn peer_close_waits_for_reply_flush() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let (io, mut peer) = tokio::io::duplex(1);
-        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, #[cfg(lith_inspect)] None);
+        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, None);
         let test = async {
             assert!(matches!(socket.receive().await.unwrap(), Event::Open(_)));
             peer.write_all(&[0x88, 0x80, 1, 2, 3, 4]).await.unwrap();
@@ -745,7 +786,7 @@ mod tests {
         }
         peer.send(Message::Close(Some(CloseFrame { code: CloseCode::Normal, reason: "bye".into() }))).await.unwrap();
         let pending = buffered.clone();
-        let driver = tokio::spawn(async move { drive(Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, commands, &tx, pending, Arc::default()).await });
+        let driver = tokio::spawn(async move { drive(Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, commands, &tx, pending, Arc::default(), None).await });
         let test = async {
             tokio::time::sleep(Duration::from_millis(50)).await;
             late.send(vec![1, 2, 3]).unwrap();
@@ -780,7 +821,7 @@ mod tests {
         send.try_send(ready(Message::Text("after".into()))).ok().unwrap();
         let buffered = Arc::new(AtomicUsize::new(8));
         let pending = buffered.clone();
-        let driver = tokio::spawn(async move { drive(Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, commands, &tx, pending, Arc::default()).await });
+        let driver = tokio::spawn(async move { drive(Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, commands, &tx, pending, Arc::default(), None).await });
         let test = async {
             peer.send(Message::Ping(vec![9].into())).await.unwrap();
             assert_eq!(peer.next().await.unwrap().unwrap(), Message::Pong(vec![9].into()));
@@ -802,7 +843,7 @@ mod tests {
     #[tokio::test]
     async fn closing_with_a_full_unread_mailbox_still_closes() {
         let (a, b) = tokio::io::duplex(1 << 16);
-        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, #[cfg(lith_inspect)] None);
+        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, None);
         let mut peer = WebSocketStream::from_raw_socket(b, Role::Client, None).await;
         let test = async {
             assert!(matches!(socket.receive().await.unwrap(), Event::Open(p) if p.is_empty()));
@@ -836,7 +877,7 @@ mod tests {
     async fn send_after_peer_close_is_sealed_and_never_transmitted() {
         let (a, b) = tokio::io::duplex(64);
         let mut peer = WebSocketStream::from_raw_socket(b, Role::Client, None).await;
-        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, #[cfg(lith_inspect)] None);
+        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, None);
         let test = async {
             assert!(matches!(socket.receive().await.unwrap(), Event::Open(_)));
             socket.binary(vec![7; 4096]).unwrap();
@@ -864,7 +905,7 @@ mod tests {
     async fn failed_reply_keeps_the_peer_close_code_and_reason() {
         use tokio::io::AsyncWriteExt;
         let (a, mut peer) = tokio::io::duplex(64);
-        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, #[cfg(lith_inspect)] None);
+        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, None);
         let test = async {
             assert!(matches!(socket.receive().await.unwrap(), Event::Open(_)));
             // masked Close(1000, "bye"), then the peer vanishes.
@@ -885,10 +926,10 @@ mod tests {
     // close() is a strict no-op once called, and after the connection is gone.
     #[tokio::test]
     async fn close_is_idempotent() {
-        let socket = Socket::start(MAX_MESSAGE, std::future::pending::<Result<(Frames<tokio::io::DuplexStream>, String), NetError>>(), #[cfg(lith_inspect)] None);
+        let socket = Socket::start(MAX_MESSAGE, std::future::pending::<Result<(Frames<tokio::io::DuplexStream>, String), NetError>>(), None);
         for _ in 0..(MAX_COMMANDS + 3) { socket.close(1000, String::new()).unwrap(); }
         assert_eq!(socket.commands.capacity(), MAX_COMMANDS);
-        let gone = Socket::start(MAX_MESSAGE, async { Err::<(Frames<tokio::io::DuplexStream>, String), _>(failure("refused")) }, #[cfg(lith_inspect)] None);
+        let gone = Socket::start(MAX_MESSAGE, async { Err::<(Frames<tokio::io::DuplexStream>, String), _>(failure("refused")) }, None);
         assert!(gone.receive().await.is_err());
         gone.close(1000, String::new()).unwrap();
         gone.close(3000, "x".into()).unwrap();
@@ -902,7 +943,7 @@ mod tests {
     async fn discarded_buffered_amount_preserves_counts_past_u32_max() {
         use tokio::io::AsyncWriteExt;
         let (a, mut peer) = tokio::io::duplex(64);
-        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, #[cfg(lith_inspect)] None);
+        let socket = Socket::start(MAX_MESSAGE, async move { Ok((Frames { io: a, role: Role::Server, max: MAX_MESSAGE }, String::new())) }, None);
         let test = async {
             assert!(matches!(socket.receive().await.unwrap(), Event::Open(_)));
             // Masked Close(1000) seals the socket once received.
@@ -922,66 +963,4 @@ mod tests {
         };
         tokio::time::timeout(Duration::from_secs(5), test).await.unwrap();
     }
-}
-
-// One logical socket per drive future, independent of Tokio thread migration.
-// Observe complete messages only, and only after a successful sink flush.
-#[cfg(lith_inspect)]
-tokio::task_local! {
-    pub(crate) static TRACE: Option<(lith_inspector::network::Socket, Role)>;
-}
-#[cfg(lith_inspect)]
-fn observe(message: &Message, sent: bool) {
-    let bytes: &[u8] = match message {
-        Message::Text(text) => text.as_bytes(),
-        Message::Binary(bytes) => bytes,
-        _ => return,
-    };
-    let _ = TRACE.try_with(|trace| {
-        if let Some((socket, role)) = trace {
-            socket.message(sent, sent == (*role == Role::Client), message.is_binary(), bytes);
-        }
-    });
-}
-
-#[cfg(lith_inspect)]
-async fn put<S: AsyncRead + AsyncWrite + Unpin>(sink: &mut WebSocketStream<S>, message: Message) -> Result<(), NetError> {
-    throttle(true, message.len()).await;
-    let sent = message.clone();
-    match sink.send(message).await {
-        Ok(()) => { observe(&sent, true); Ok(()) }
-        Err(Error::ConnectionClosed) => Ok(()),
-        Err(e) => Err(failure(e)),
-    }
-}
-
-#[cfg(lith_inspect)]
-async fn traced(
-    trace: Option<(lith_inspector::network::Socket, Role)>,
-    run: impl Future<Output = Result<(), NetError>>,
-) -> Result<(), NetError> {
-    if let Some((socket, Role::Client)) = &trace {
-        if socket.conditions().offline {
-            socket.error("net::ERR_INTERNET_DISCONNECTED");
-            return Err(failure("Network offline"));
-        }
-        if !socket.conditions().latency.is_zero() { tokio::time::sleep(socket.conditions().latency).await; }
-    }
-    TRACE.scope(trace, run).await
-}
-
-#[cfg(lith_inspect)]
-async fn throttle(sent: bool, len: usize) {
-    let rate = TRACE.try_with(|trace| match trace {
-        Some((socket, Role::Client)) if sent => socket.conditions().upload,
-        Some((socket, Role::Client)) => socket.conditions().download,
-        _ => 0.0,
-    }).unwrap_or_default();
-    if rate > 0.0 { tokio::time::sleep(lith_inspector::network::Conditions::delay(rate, len)).await; }
-}
-
-#[cfg(lith_inspect)]
-async fn receive_message(message: &Message) {
-    throttle(false, message.len()).await;
-    observe(message, false);
 }

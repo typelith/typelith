@@ -31,12 +31,15 @@ pub struct HttpResponseHead {
     status: u32,
     headers: OwnedBytes,
     bytes: Option<OwnedBytes>,
+    /// A client of the inspector watches this request.
+    watched: bool,
 }
 
 #[lith::class]
 #[repr(C)]
 pub struct HttpTransfer {
-    #[cfg(lith_inspect)] trace: http_client::inspect::Slot,
+    /// Set while a client of the inspector watches the request.
+    trace: Option<http_client::Watched>,
     request: Option<http_client::Request>,
     upload: Option<http_server::ResponseWriter>,
     reader: Arc<Mutex<Option<http_client::BodyReader>>>,
@@ -55,8 +58,16 @@ impl HttpTransfer {
     }
     #[lith(receiver)]
     #[lith(record)]
-    pub fn head(this: Pinned<HttpTransfer>, scope: &mut Scope<'_>, completion: StaticCompletion) -> Result<Promise<HttpResponseHead>> {
-        let (request, cancel, reader) = this.get(scope)?.with_mut(scope, |t| (t.request.take(), t.cancel.clone(), t.reader.clone()))?;
+    pub fn head(this: Pinned<HttpTransfer>, scope: &mut Scope<'_>, completion: StaticCompletion, redirect: u32) -> Result<Promise<HttpResponseHead>> {
+        let (request, cancel, reader, watched) = this.get(scope)?.with_mut(scope, |t| {
+            let mut request = t.request.take();
+            if let Some(r) = &mut request {
+                // One load and a branch that is not taken while no client watches.
+                r.trace = http_client::Watched::begin(t.trace.take(), &r.method, &r.url, &r.headers, redirect);
+                t.trace.clone_from(&r.trace);
+            }
+            (request, t.cancel.clone(), t.reader.clone(), t.trace.is_some())
+        })?;
         let request = request.ok_or_else(|| Error::Message("request already sent".into()))?;
         let pool = client(scope)?;
         completion.record(scope, async move {
@@ -71,7 +82,7 @@ impl HttpTransfer {
                     None
                 }
             };
-            Ok(HttpResponseHead { status: response.status.into(), headers: OwnedBytes::from_vec(response.headers), bytes })
+            Ok(HttpResponseHead { status: response.status.into(), headers: OwnedBytes::from_vec(response.headers), bytes, watched })
         })
     }
 }
@@ -85,10 +96,9 @@ fn file_interval(offset: f64, length: f64) -> Result<(u64, u64)> {
 
 fn transfer(method: String, url: String, block: Vec<u8>, body: Option<http_server::Outgoing>, upload: Option<http_server::ResponseWriter>) -> Result<HttpTransfer> {
     let headers = headers::outbound(&block).map_err(SysError::from)?;
-    #[cfg(lith_inspect)] let trace = http_client::inspect::Slot::default();
     Ok(HttpTransfer {
-        request: Some(http_client::Request { method, url, headers, body, #[cfg(lith_inspect)] trace: trace.clone() }),
-        #[cfg(lith_inspect)] trace,
+        request: Some(http_client::Request { method, url, headers, body, trace: None }),
+        trace: None,
         upload,
         reader: Arc::default(),
         cancel: http_server::CancellationToken::new(),
@@ -316,23 +326,26 @@ impl WebSocketHandle {
         Ok(self.socket.close(code as u16, reason).map_err(crate::SysError::from)?)
     }
 }
-#[cfg(lith_inspect)]
+/// What std calls only for a request that a client of the inspector watches.
 #[lith::methods]
 impl Http {
-    pub fn inspect_start(scope: &mut Scope<'_>, next: Pinned<HttpTransfer>, previous: Pinned<HttpTransfer>, mode: String) -> Result<String> {
-        let old = previous.get(scope)?.with(scope, |t| t.trace.take())?;
-        next.get(scope)?.with(scope, |t| t.trace.begin(t.request.as_ref(), old, mode))
-    }
-
-    pub fn inspect_event(id: String, name: String, event_id: String, data: String) {
-        http_client::inspect::sse(id, name, event_id, data);
+    pub fn inspect_redirect(scope: &mut Scope<'_>, next: Pinned<HttpTransfer>, previous: Pinned<HttpTransfer>) -> Result<()> {
+        let held = previous.get(scope)?.with_mut(scope, |t| t.trace.take())?;
+        next.get(scope)?.with_mut(scope, |t| t.trace = held)?;
+        Ok(())
     }
 }
 
-#[cfg(lith_inspect)]
 #[lith::methods]
 impl HttpTransfer {
     pub fn inspect_reject(&self) {
-        if let Some(trace) = self.trace.take() { trace.fail("Redirect rejected"); }
+        if let Some(watched) = &self.trace {
+            watched.reject();
+        }
+    }
+    pub fn inspect_event(&self, name: String, event_id: String, data: String) {
+        if let Some(watched) = &self.trace {
+            watched.event(name, event_id, data);
+        }
     }
 }

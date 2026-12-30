@@ -18,7 +18,7 @@ const COMPILER_DIRS = [...["compiler", "host-native", "llvm", "tsconfig"].map(na
 
 const SDK_DIRS = ["packages/std", "packages/tsconfig", "packages/compiler/src", "packages/llvm", "crates/lapis-host/android", "LICENSES"];
 const SDK_FILES = ["packages/compiler/package.json", "share/lith/lith_format.py", "LICENSE",
-  ...["release-toolchain", "release-oci", "tar", "portable", "inspect-std", "inspect-archive", "licenses", "linux-sysroot", "component-inputs"].map(name => `tools/build/${name}.mjs`),
+  ...["release-toolchain", "release-oci", "tar", "portable", "licenses", "linux-sysroot", "component-inputs"].map(name => `tools/build/${name}.mjs`),
   "packages/host-node/src/remote-shim.mjs", LLVM_PIN];
 
 const lithFiles = root => sourceFiles(root, [...SOURCE_FILES, "rust-toolchain.toml", LLVM_PIN], COMPILER_DIRS);

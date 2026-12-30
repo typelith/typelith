@@ -9,6 +9,7 @@
 // - Not here: withCredentials has no effect (there are no cookies), and the event handler attributes are plain setters
 //   (no handler-on-element reflection).
 
+import type { HttpTransfer } from "lith:internal:system";
 import { str } from "lith:internal:core";
 import { Event, EventTarget } from "../async/events.js";
 import { MessageEvent } from "./websocket.js";
@@ -49,6 +50,7 @@ function allDigits(s: string): boolean {
 const WAITING_TASKS = 256;
 
 export class EventSource extends EventTarget {
+  #watch: HttpTransfer | null = null;
   static readonly CONNECTING = CONNECTING;
   static readonly OPEN = OPEN;
   static readonly CLOSED = CLOSED;
@@ -190,6 +192,7 @@ export class EventSource extends EventTarget {
   }
 
   #opened(response: Response, abort: AbortController): void {
+    this.#watch = response.__watch;
     if (this.#abort !== abort || this.#state === CLOSED) return;
     if (response.status !== 200 || !isEventStream(response.headers.get("content-type")) || response.body === null) {
       this.#fail();
@@ -337,6 +340,7 @@ export class EventSource extends EventTarget {
     const event = new MessageEvent(type, { data, origin: this.#origin, lastEventId: this.#lastEventId });
     this.#queue((): void => {
       if (this.#state === CLOSED) return;
+      if (this.#watch !== null) this.#watch.inspectEvent(event.type, event.lastEventId, event.data as string);
       this.dispatchEvent(event);
     });
   }

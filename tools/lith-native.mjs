@@ -362,7 +362,6 @@ async function release() {
 
 async function installShards(version = "dev") {
   const { produce } = await import("./build/liblith-cas.mjs");
-  const { inspectArchive } = await import("./build/inspect-archive.mjs");
   const { prefix, triple: host, clang } = assemblePrefix();
   const triple = opts.target ?? host;
   const linux = opts.target && linuxArchive(triple, prefix);
@@ -374,9 +373,8 @@ async function installShards(version = "dev") {
   if (linux) installAllocator(join(prefix, "lib/lith", triple), linux.clang, linux.cflags);
   produce(triple, prefix, version, {}, { testProbes, linux });
   if (!linux) installAllocator(join(prefix, "lib/lith", triple), clang);
-  // The library of inspected programs is a copy of std, with the declarations that a fresh checkout does not have
+  // The declarations of std, which a fresh checkout does not have
   await generate(["rt", "dts"]);
-  inspectArchive(LITH, prefix, triple);
   return prefix;
 }
 

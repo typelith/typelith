@@ -78,8 +78,9 @@ export async function releaseToolchain({ root, prefix, compiler, version, builtB
     add("lith", "lib/" + basename(shim), shim, [OURS, LLVM]);
 
     const runtime = runtimeOf(prefix, target), catalog = `lib/lith/${target}/licenses.json`;
-    // Both libraries, that of inspected programs too, have the declarations that tools/gen.mjs writes
-    for (const std of [join(root, "packages/std"), join(prefix, "lib/lith", target, "inspect-std")]) for (const name of ["internal-runtime.d.ts", "lith-modules.d.ts"])
+    // The library has the declarations that tools/gen.mjs writes
+    const std = join(root, "packages/std");
+    for (const name of ["internal-runtime.d.ts", "lith-modules.d.ts"])
       if (!existsSync(join(std, name))) throw Error(join(std, name) + " is missing: it is generated, and has to be there before the library is copied");
     add("sdk", "share/lith/lith_format.py", join(root, "share/lith/lith_format.py"), [OURS]);
     // The catalogues name what they have no text for, and a program's notices are made from them. bin/lith has those of the checker

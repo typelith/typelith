@@ -56,8 +56,7 @@ test("three layouts become one index, which a client of each target reads", asyn
     assert.deepEqual(always.filter(path => path.endsWith(".a")), ["core", "vendor"].map(name => base + "shards/" + name + ".a"));
     assert.equal(always.includes(base + "manifest.json"), false);
     assert.deepEqual([...await read(shards["core-inspect"].layer)], [[base + "shards/core-inspect.a", ["core-inspect", false]]]);
-    // The library of inspected programs comes with their shard
-    assert.deepEqual([...(await read(shards["dev-inspect"].layer)).keys()], ["inspect-std/internal-system.d.ts", "inspect-std/src/lith/fs.ts", "shards/dev-inspect.a"].map(name => base + name));
+    assert.deepEqual([...(await read(shards["dev-inspect"].layer)).keys()], [base + "shards/dev-inspect.a"]);
   }
 });
 

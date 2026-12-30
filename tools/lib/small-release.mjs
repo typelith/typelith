@@ -31,8 +31,6 @@ export async function smallRelease(dir, target, { version = "1.2.3", lith = "exa
   put(base + "abi-manifest.json", JSON.stringify(Object.entries(SHARDS).flatMap(([shard, names]) => names.map(name => ({ k: "feature", name, shard })))));
   put(base + "licenses.json", "{}");
   put(base + "lithalloc.o", "allocator");
-  put(base + "inspect-std/internal-system.d.ts", "declarations");
-  put(base + "inspect-std/src/lith/fs.ts", "source");
   for (const name of NAPI_TABLES) put(base + "exports/" + name, "table");
   const components = !host ? {} : {
     lith: [{ ...put("bin/lith" + EXE, lith), executable: true }, put("bin/README", "not a program")],

@@ -2,19 +2,18 @@
 //! Tungstenite owns framing, fragmentation and UTF-8; `ws::drive` orders the control replies.
 use super::*;
 use hyper::header::HeaderValue;
-#[cfg(lith_inspect)]
 use hyper::HeaderMap;
 use tokio_tungstenite::tungstenite::{handshake::server::create_response, protocol::Role};
 use crate::ws::{failure, frames, protocols, single, MAX_MESSAGE, PROTOCOL};
 
 /// What a server may set as the limit of a message at most.
 const LARGEST_MESSAGE: usize = 1 << 30;
-#[cfg(lith_inspect)]
-use crate::ws::{observe_response, socket_trace};
+use crate::probe::{table, SocketParts};
 pub use crate::ws::{BinaryWrite, Event, Socket};
 
 pub(super) struct Upgrade {
-    #[cfg(lith_inspect)] request: (String, HeaderMap),
+    /// URL and headers of the request, kept while a client of the inspector watches.
+    watched: Option<Box<(String, HeaderMap)>>,
     pending: hyper::upgrade::OnUpgrade,
     response: Response<Outgoing>,
     offered: Vec<String>,
@@ -49,7 +48,7 @@ pub(super) fn handshake(request: &mut Request<Incoming>) -> Option<Upgrade> {
     *head.headers_mut()? = headers.clone();
     let response = create_response(&head.body(()).ok()?).ok()?;
     Some(Upgrade {
-        #[cfg(lith_inspect)] request: (format!("ws://{}{}", single(headers, "host").unwrap_or_default(), request.uri()), headers.clone()),
+        watched: table().map(|_| Box::new((format!("ws://{}{}", single(headers, "host").unwrap_or_default(), request.uri()), headers.clone()))),
         pending: hyper::upgrade::on(request),
         response: response.map(|_| Outgoing::full(Bytes::new())),
         offered, commit: None,
@@ -67,12 +66,17 @@ impl Exchange {
             upgrade.response.headers_mut().insert(PROTOCOL, HeaderValue::from_str(&protocol).map_err(failure)?);
         }
         let (tx, rx) = oneshot::channel(); upgrade.commit = Some(tx);
-        #[cfg(lith_inspect)] let response = upgrade.response.headers().clone();
+        let probe = upgrade.watched.as_deref().and_then(|(url, headers)| {
+            table().and_then(|t| (t.socket)(&SocketParts { url, headers, client: false }))
+        });
+        let opened = probe.clone().map(|p| (p, upgrade.response.headers().clone()));
         Ok(Socket::start(max, async move {
             let pending = rx.await.map_err(failure)?;
-            #[cfg(lith_inspect)] observe_response(&response);
+            if let Some((probe, response)) = &opened {
+                probe.opened(response);
+            }
             Ok((frames(pending, Role::Server, max).await?, protocol))
-        }, #[cfg(lith_inspect)] socket_trace(&upgrade.request.0, &upgrade.request.1, Role::Server)))
+        }, probe))
     }
     pub fn finish_upgrade(&mut self, commit: bool) -> Result<(), NetError> {
         let upgrade = self.upgrade.take();

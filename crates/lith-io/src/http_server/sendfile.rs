@@ -5,7 +5,7 @@ use super::*;
 use tokio::net::TcpStream;
 use std::io;
 pub(super) struct Interval {
-    #[cfg(lith_inspect)] trace: Option<lith_inspector::network::FileTransfer>,
+    trace: Option<Box<dyn crate::probe::FileProbe>>,
     input: FileInput,
     offset: i64,
     count: u64,
@@ -16,7 +16,7 @@ pub(super) fn prepare(mut response: Response<Outgoing>, tx: mpsc::Sender<Interva
     if let Some(file) = response.body_mut().file.as_mut().filter(|f| f.remaining != 0) {
         let input = std::mem::replace(&mut file.input, FileInput::Socket);
         assert!(matches!(input, FileInput::Path(_) | FileInput::Open(_)), "fresh response");
-        let interval = Interval { input, offset: file.offset as i64, count: file.remaining, framed: response.body().framed.clone(), #[cfg(lith_inspect)] trace: response.body_mut().file_trace.take() };
+        let interval = Interval { input, offset: file.offset as i64, count: file.remaining, framed: response.body().framed.clone(), trace: response.body_mut().file_trace.take() };
         response.headers_mut().insert("connection", hyper::header::HeaderValue::from_static("close"));
         tx.try_send(interval).expect("one file handoff per connection");
     }
@@ -67,7 +67,7 @@ impl AsyncWrite for Transport {
 }
 
 pub(super) async fn transfer(socket: &TcpStream, interval: Interval, exchanges: &flush::Exchanges) -> io::Result<()> {
-    let Interval { input, mut offset, mut count, framed, #[cfg(lith_inspect)] mut trace } = interval;
+    let Interval { input, mut offset, mut count, framed, mut trace } = interval;
     let file = match input {
         FileInput::Open(file) => file,
         FileInput::Path(path) => tokio::task::spawn_blocking(move || std::fs::File::open(path)).await??,
@@ -83,7 +83,6 @@ pub(super) async fn transfer(socket: &TcpStream, interval: Interval, exchanges: 
             Ok(0) => return Err(io::ErrorKind::UnexpectedEof.into()),
             Ok(n) => {
                 count -= n as u64;
-                #[cfg(lith_inspect)]
                 if let Some(t) = &mut trace { t.sent(n); }
                 exchanges.progress();
             }
@@ -111,7 +110,7 @@ mod tests {
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let mut client = TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
             let (socket, _) = listener.accept().await.unwrap();
-            let interval = |offset| Interval { #[cfg(lith_inspect)] trace: None, input: FileInput::Path(path.to_string_lossy().into_owned()), offset, count: 2, framed: None };
+            let interval = |offset| Interval { trace: None, input: FileInput::Path(path.to_string_lossy().into_owned()), offset, count: 2, framed: None };
             let exchanges = flush::Exchanges::default();
             transfer(&socket, interval(1), &exchanges).await.unwrap();
             let error = transfer(&socket, interval(4), &exchanges).await.unwrap_err();

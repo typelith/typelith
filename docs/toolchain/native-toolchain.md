@@ -22,7 +22,6 @@ This document describes the files `lith` needs to compile and link a program: th
       shards/<key>.a, <key>.symbols.bin
       lithalloc.o
       licenses.json
-      inspect-std/                 standard library for inspector sessions
 ```
 
 The executable uses `LITH_HOME` if set, else the parent of the directory that holds its real path. The prefix must contain `lib/lith/std`. A copy that follows symbolic links (`cp -RL`) works anywhere. The files of a prefix are only read; `lith` writes to its cache and to the project's `.lith/`.
@@ -155,7 +154,7 @@ A version is a tag that names an OCI index with a manifest for each platform. Ea
 | `lith` | `bin/lith`, the remote ORC library, notices |
 | `sdk` | Standard library, base tsconfig, compiler sources and LLVM bindings that macros are compiled with, Android sources. The same on every platform |
 | `runtime` | What every program needs, and what the selection of shards reads: manifests, symbol indexes, allocator, licences, the shards that are always linked |
-| `runtime-<shard>` | One other shard. `inspect-std/` comes with the first shard that inspection adds |
+| `runtime-<shard>` | One other shard. |
 
 `release.json`, the config of a manifest, says what each layer is, with its digest, its size and the hash of its unpacked tar; the annotations of the layers are only for people. It also has the version, the source repository and commit, hashes of the sources of the runtime and of the compiler (`tools/build/component-inputs.mjs`), the generation that built it and the commit of the checker. The LLVM is in no layer: `release.json` names the files that its publisher serves, and an installer fetches them from there.
 

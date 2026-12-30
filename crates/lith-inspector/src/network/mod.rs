@@ -13,9 +13,16 @@ use parking_lot::Mutex;
 use std::{
     cell::RefCell,
     io,
-    sync::{Arc, LazyLock},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, LazyLock,
+    },
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
+
+/// Set from the first client that enables the domain on. The transports look at nothing else before that.
+/// Set by the first client that enables the domain.
+pub static WATCHED: AtomicBool = AtomicBool::new(false);
 
 thread_local! {static CURRENT:RefCell<Option<Network>>=const{RefCell::new(None)};}
 static EPOCH: LazyLock<u128> = LazyLock::new(|| {
@@ -45,6 +52,22 @@ struct State {
     rules: conditions::Rules,
 }
 impl Network {
+    fn left_out(&self, owners: &[String], count: usize, what: &'static str) {
+        self.submit(owners, |w, owners| {
+            for owner in owners {
+                let _ = w.lost(&owner, count as u64, what);
+            }
+        });
+    }
+    /// The first `MESSAGE` bytes of a message; its clients are told how much is left out.
+    fn cut(&self, owners: &[String], mut data: String, what: &'static str) -> String {
+        if data.len() > MESSAGE {
+            let end = data.floor_char_boundary(MESSAGE);
+            self.left_out(owners, data.len() - end, what);
+            data.truncate(end);
+        }
+        data
+    }
     pub(super) fn install(isolate: u32, writer: Arc<Output>) -> io::Result<Self> {
         let n = Self(Arc::new(Mutex::new(State {
             isolate,
@@ -76,6 +99,7 @@ impl Network {
                 if !s.owners.iter().any(|o| o == owner) {
                     s.owners.push(owner.into())
                 }
+                WATCHED.store(true, Ordering::Relaxed);
                 Ok(value!({}))
             }
             "Network.getResponseBody" => {
@@ -97,12 +121,13 @@ impl Network {
             _ => s.rules.command(owner, method, p),
         }
     }
-    /// Enqueues under the lock, so that the events of all threads keep their order. Nothing without a client that enabled
-    /// the domain.
-    fn submit(&self, job: impl FnOnce(&Output, Vec<String>)) {
+    /// Enqueues under the lock, so that the events of all threads keep their order. For those of `owners` that still have
+    /// the domain enabled.
+    fn submit(&self, owners: &[String], job: impl FnOnce(&Output, Vec<String>)) {
         let s = self.0.lock();
-        if let Some(writer) = s.writer.as_ref().filter(|_| !s.owners.is_empty()) {
-            job(writer, s.owners.clone());
+        let owners: Vec<_> = owners.iter().filter(|o| s.owners.contains(o)).cloned().collect();
+        if let Some(writer) = s.writer.as_ref().filter(|_| !owners.is_empty()) {
+            job(writer, owners);
         }
     }
 }
@@ -118,6 +143,8 @@ fn event(owners: &[String], method: &str, params: Value) -> crate::dev::Event<'s
 struct Request {
     net: Network,
     id: String,
+    /// The clients that were there when it started. One that comes later sees nothing of it.
+    owners: Arc<[String]>,
 }
 impl Request {
     fn new() -> Option<Self> {
@@ -128,8 +155,9 @@ impl Request {
         }
         s.seq += 1;
         let id = format!("{}.{}.{}", *EPOCH, s.isolate, s.seq);
+        let owners = s.owners.as_slice().into();
         drop(s);
-        Some(Self { net, id })
+        Some(Self { net, id, owners })
     }
     fn stamp(&self, params: &mut Value) {
         *params.slot("requestId") = value!(self.id);
@@ -138,29 +166,21 @@ impl Request {
     /// What happens while a request runs; a client that falls behind loses the oldest.
     fn event(&self, method: &'static str, mut params: Value) {
         self.stamp(&mut params);
-        self.net.submit(|w, owners| {
+        self.net.submit(&self.owners, |w, owners| {
             let _ = w.stream_event(event(&owners, method, params));
         });
     }
     /// The end of a request, which is never left out.
     fn end(&self, method: &'static str, mut params: Value) {
         self.stamp(&mut params);
-        self.net.submit(|w, owners| {
+        self.net.submit(&self.owners, |w, owners| {
             let _ = w.event(event(&owners, method, params));
         });
     }
 }
-pub fn sse(id: String, name: String, event_id: String, data: String) {
-    if id.is_empty() {
-        return;
-    }
-    if let Some(net) = CURRENT.with_borrow(Clone::clone) {
-        Request { net, id }.event(
-            "eventSourceMessageReceived",
-            value!({"eventName":name,"eventId":event_id,"data":data}),
-        );
-    }
-}
+/// What one message may bring into the queue of a client.
+const MESSAGE: usize = 1 << 20;
+
 /// HTTP fields and reason phrases preserve each octet as one code point,
 /// including obs-text (the same ByteString mapping used by Fetch).
 pub fn header_text(bytes: &[u8]) -> String {
@@ -243,6 +263,14 @@ impl Capture {
     pub fn id(&self) -> String {
         self.req.id.clone()
     }
+    /// Tells of the messages of an `EventSource` response, also after it has ended, to the clients that saw it start.
+    pub fn messages(&self) -> impl Fn(String, String, String) + Send + Sync + 'static {
+        let req = self.req.clone();
+        move |name, event_id, data| {
+            let data = req.net.cut(&req.owners, data, "bytes of EventSource messages");
+            req.event("eventSourceMessageReceived", value!({"eventName":name,"eventId":event_id,"data":data}));
+        }
+    }
     /// True when std owns the next decision (follow or reject).
     pub fn head(&mut self, status: u16, reason: &str, headers: Value) -> bool {
         let mime = headers.field("content-type").as_str().unwrap_or_default();
@@ -309,7 +337,7 @@ impl Capture {
             self.total,
             now(),
         );
-        self.req.net.submit(move |writer, owners| {
+        self.req.net.submit(&self.req.owners, move |writer, owners| {
             // The sender thread inflates the body.
             let _ = writer.later(move |send| {
                 let len = body::finish(&id, &encoding, text);
@@ -349,7 +377,7 @@ impl Socket {
     pub fn new(url: &str, headers: Value) -> Option<Self> {
         let req = Request::new()?;
         // The one event of a request that has no time.
-        req.net.submit(|w, owners| {
+        req.net.submit(&req.owners, |w, owners| {
             let params = value!({"requestId":req.id,"url":url});
             let _ = w.stream_event(event(&owners, "webSocketCreated", params));
         });
@@ -374,6 +402,10 @@ impl Socket {
         );
     }
     pub fn message(&self, sent: bool, mask: bool, binary: bool, data: &[u8]) {
+        if data.len() > MESSAGE {
+            self.0.net.left_out(&self.0.owners, data.len() - MESSAGE, "bytes of WebSocket messages");
+        }
+        let data = &data[..data.len().min(MESSAGE)];
         let payload = if binary {
             STANDARD.encode(data)
         } else {
