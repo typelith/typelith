@@ -50,11 +50,16 @@ public final class LapisSpeech {
     public static void listVoices(final Context ctx, final VoicesCallback cb) {
         final TextToSpeech[] ref = new TextToSpeech[1];
         try {
+            // Without an engine there is no voice. An engine that is there and does not start is an error.
+            if (ctx.getPackageManager().queryIntentServices(new Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE), 0).isEmpty()) {
+                cb.onResult(new String[0], null);
+                return;
+            }
             ref[0] = new TextToSpeech(ctx, status -> {
                 TextToSpeech tts = ref[0];
                 try {
                     if (status != TextToSpeech.SUCCESS || tts == null) {
-                        cb.onResult(new String[0], "HARDWARE_UNAVAILABLE:no TTS engine available");
+                        cb.onResult(new String[0], "HARDWARE_UNAVAILABLE:the TTS engine does not start");
                         return;
                     }
                     List<String> rows = new ArrayList<>();
