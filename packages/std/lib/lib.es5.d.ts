@@ -269,6 +269,8 @@ declare function isFinite(x: number): boolean;
 
 declare function encodeURIComponent(uriComponent: string | number | boolean): string;
 declare function decodeURIComponent(encodedURIComponent: string): string;
+declare function encodeURI(uri: string): string;
+declare function decodeURI(encodedURI: string): string;
 declare function parseInt(s: string, radix?: number): number;
 
 declare function parseFloat(s: string): number;

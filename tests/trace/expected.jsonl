@@ -1492,6 +1492,7 @@
 {"name":"own/structured-clone-platform-objects","src":"09afb5c3e996d8cb","exit":0,"deviation":true}
 {"name":"own/date-no-negative-zero","src":"7bddab751b6c4688","exit":0}
 {"name":"own/decompression-trailing","src":"259b3d7c4d912aae","exit":0}
+{"name":"own/encode-uri","src":"311d18839a11ee19","exit":0}
 {"name":"own/intl-era-width","src":"8ed7bf1f2a71327b","exit":0}
 {"name":"own/parse-args-negation","src":"b8ec291dc1720daa","exit":0}
 {"name":"own/path-to-file-url-escapes","src":"443b4b7df653b8ab","exit":0}

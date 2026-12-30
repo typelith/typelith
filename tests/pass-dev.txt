@@ -405,6 +405,7 @@ own/e32/embedded-scalars
 own/element-literal-key
 own/element-typed-array-union
 own/empty-interface-primitives
+own/encode-uri
 own/encoding-buffer-tags
 own/entry-export
 own/enum-array-import
