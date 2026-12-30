@@ -74,10 +74,6 @@ declare module "lith:native:checker" {
   export function fileName(file: number): string;
   export function fileOf(n: number): number;
   export function finallyBlock(n: number): number;
-  export function flowAntecedent(f: number): number;
-  export function flowFlags(f: number): number;
-  export function flowNode(f: number): number;
-  export function flowOf(n: number): number;
   export function flowStorageType(x: number, s: number): number;
   export function forCondition(n: number): number;
   export function forIncrementor(n: number): number;

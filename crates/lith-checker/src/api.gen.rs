@@ -189,10 +189,6 @@
 #[lith::export] #[lith::fast] pub fn is_unassigned_let(x: f64, d: u32) -> u32 { let c = cx(x); let d: P<Node> = p(d); c.lith_unassigned_let(d).word() }
 #[lith::export] #[lith::fast] #[lith::inlinable] pub fn is_write_only(n: u32) -> u32 { let n: P<Node> = p(n); lith_is_write_only_reference(n).word() }
 #[lith::export] #[lith::fast] #[lith::inlinable] pub fn is_outermost_chain(n: u32) -> u32 { let n: P<Node> = p(n); ast::is_outermost_optional_chain(n).word() }
-#[lith::export] #[lith::fast] #[lith::inlinable] pub fn flow_of(n: u32) -> u32 { let n: P<Node> = p(n); n.flow_node().word() }
-#[lith::export] #[lith::fast] #[lith::inlinable] pub fn flow_flags(f: u32) -> u32 { let f: P<FlowNode> = p(f); f.flags().bits().word() }
-#[lith::export] #[lith::fast] #[lith::inlinable] pub fn flow_node(f: u32) -> u32 { let f: P<FlowNode> = p(f); f.node().word() }
-#[lith::export] #[lith::fast] #[lith::inlinable] pub fn flow_antecedent(f: u32) -> u32 { let f: P<FlowNode> = p(f); single_antecedent(f).word() }
 #[lith::export] #[lith::fast] #[lith::inlinable] pub fn question_dot(n: u32) -> u32 { let n: P<Node> = p(n); n.question_dot_token().word() }
 #[lith::export] #[lith::fast] #[lith::inlinable] pub fn template_head(n: u32) -> u32 { let n: P<Node> = p(n); n.as_template_expression().head().word() }
 #[lith::export] #[lith::fast] #[lith::inlinable] pub fn span_literal(n: u32) -> u32 { let n: P<Node> = p(n); n.as_template_span().literal().word() }
