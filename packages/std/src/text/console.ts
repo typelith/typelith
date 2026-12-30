@@ -14,7 +14,6 @@ import { __cellWidth } from "./cell-width.js";
 import { String$padEnd, String$padStart } from "./string.js";
 import { Error, ReferenceError, TypeError, __errorToString } from "../values/errors.js";
 import { __copyKeys, __isModuleNamespace, __objAccessor, __objClassName, __objHas, __objValue } from "../values/object.js";
-import { __promiseResult, type Promise } from "../async/promise.js";
 import { stringifyWithGap } from "../serialization/json.js";
 // One byte buffer: the UTF-8 of the message plus the newline, handed to the host in a single write.
 function log(level: number, message: string): void {
@@ -401,7 +400,8 @@ function formatObject(ctx: InspectCtx, v: unknown, recurseTimes: number, classTe
   const output = arr.alloc(0) as string[];
   if (promise) {
     ctx.indentationLvl += 2;
-    const result = __promiseResult(v as Promise<unknown>);
+    // By the name of the method and not by an import: a program without promises does not link their module.
+    const result = (v as { __settled: (this: unknown) => { rejected: boolean; value: unknown } | null }).__settled.call(v);
     pushStr(output, result === null ? "<pending>"
       : cat(result.rejected ? "<rejected> " : "", formatValue(ctx, result.value, recurseTimes)));
     ctx.indentationLvl -= 2;

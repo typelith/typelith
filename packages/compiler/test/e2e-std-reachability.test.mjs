@@ -21,6 +21,11 @@ it("empty.ts links at most two std modules", async (t) => {
   t.diagnostic(`empty.ts std modules=${modules.length}: ${modules.join(", ")}`);
   assert.ok(modules.length <= 2, `empty.ts links ${modules.length} std modules: ${modules.join(", ")}`);
 });
+it("console.log does not link the promises it can print", async () => {
+  const modules = async source => (await compileSource(source, { stdClosure: true })).std.modules;
+  assert.ok(!(await modules(`console.log("hello");`)).includes("std:src/async/promise.ts"));
+  assert.ok((await modules("console.log(Promise.resolve(1));")).includes("std:src/async/promise.ts"));
+});
 it("fixed tuple destructuring does not link iter.ts", async () => {
   assert.ok(!(await modulesOf("destruct")).includes("std:src/collections/iter.ts"));
 });
