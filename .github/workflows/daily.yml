@@ -135,4 +135,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GREEN: ${{ needs.prepare.outputs.green }}
-        run: node tools/ci/daily.mjs report
+        run: node tools/ci/daily.mjs report "$RUNNER_TEMP/results"
