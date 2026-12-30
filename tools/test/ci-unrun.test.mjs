@@ -10,3 +10,10 @@ test("a file is listed when no job of any platform ran a test of it, with every 
   assert.deepEqual([...unrun(["a.test.mjs", "b.test.mjs", "c.test.mjs"], [linux.join("\n"), mac.join("\n")])],
     [["Linux only | NOT RUN: no sway", ["a.test.mjs"]], ["no job ran it", ["c.test.mjs"]]]);
 });
+
+test("the files of a suite that runs them in a script of its own count as run when the suite passed", () => {
+  const suite = state => 'SUITE {"id":"lean/proofs","shard":"","state":"' + state + '","seconds":1}';
+  const left = state => [...unrun(["formal/a.test.mjs"], [suite(state)], { "lean/proofs": ["formal/a.test.mjs"] }).values()].flat();
+  assert.deepEqual(left("PASS"), []);
+  for (const state of ["FAIL", "NOT RUN"]) assert.deepEqual(left(state), ["formal/a.test.mjs"]);
+});
