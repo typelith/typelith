@@ -8,6 +8,7 @@ import {
   HK_BREAK,
   HK_CAPTURE_GET,
   HK_CONTINUE,
+  FLAG_CONVERT_ASSERTED,
   HK_CONVERT,
   HK_GLOBAL_GET,
   HK_GLOBAL_SET,
@@ -279,7 +280,7 @@ function dumpNode(seg: ReadableSeg, id: NodeId, indent: string, opts: DumpOption
 
     case SH_UNARY: {
       if (kind === HK_UNARY) head += ` op=${uopName(b)}`;
-      else if (kind === HK_CONVERT) head += ` conv=${convName(b)}`;
+      else if (kind === HK_CONVERT) head += ` conv=${convName(b)}${(seg.flagsOf(id) & FLAG_CONVERT_ASSERTED) !== 0 ? " asserted" : ""}`;
       else if (kind === HK_LET || kind === HK_LOCAL_SET) head += ` ${formatBindRef(seg, asBindingId(b))}`;
       else if (kind === HK_GLOBAL_SET || kind === HK_INSTANCEOF) head += ` ${formatDefRef(seg, asDefRef(b))}`;
       else if (b !== 0) head += ` b=${b}`;

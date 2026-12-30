@@ -134,10 +134,10 @@ function paramTypes(view: ProgramView, defKey: string, n: number): readonly (Par
 
 /**
  * Checks a boxed argument of an adapter entry against the declared parameter type and unboxes it into the direct entry's representation (R1 / R1', the single entry for this; REP_VALUE parameters
- * (optional, nullable, union) are checked by the full type too). Without a declared type (synthesized functions) only the representation is checked.
+ * (optional, nullable, union) are checked by the full type too). A tuple is only asked to be an array: the caller asserts nothing (guardsTuple). Without a declared type (synthesized functions) only the representation is checked.
  */
 function unboxParam(cg: CodeGen, view: ProgramView, text: string, rep: number, p: ParameterInfo | undefined): string {
-  return emitTypeCheckAndUnbox(cg, view.types, text, REP_VALUE, argumentType(view.types, p?.type ?? 0), rep, p?.optional, p?.rest);
+  return emitTypeCheckAndUnbox(cg, view.types, text, REP_VALUE, argumentType(view.types, p?.type ?? 0), rep, p?.optional, true);
 }
 
 /** this_val of a class method value: an instance of the implementing class (or a subclass) (R1: heap pointer + preorder interval). */

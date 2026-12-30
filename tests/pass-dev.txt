@@ -304,6 +304,7 @@ own/dev-array-length-grow
 own/dev-as-cast
 own/dev-asynccontext
 own/dev-asynccontext-alias
+own/dev-await-tuple-length
 own/dev-class-expr-identity
 own/dev-class-value-type-lie
 own/dev-ctor-early-field-read
@@ -347,7 +348,6 @@ own/dev-stack-mutual-trap
 own/dev-template-object-frozen
 own/dev-this-type-lie
 own/dev-tostring-accessor
-own/dev-tuple-length-checks
 own/dev-using-for-head
 own/dev-weakref-cycle
 own/dev-weakref-release
@@ -1123,7 +1123,10 @@ own/top-level-await-reject
 own/trial-inline
 own/truthy-split
 own/try-uninitialized-local
+own/tuple-alias-stress
 own/tuple-changed-by-alias
+own/tuple-length-checks
+own/tuple-length-free
 own/tuple-multireturn
 own/type-import-unevaluated
 own/type-predicate-param-push

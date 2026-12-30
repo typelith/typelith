@@ -19,7 +19,7 @@ The reference is Node 26.12.1. "Node" below means that version.
 
 - The check comes before the value is used. For `(f as (x: number) => void)(arg())` it comes before `arg()` is evaluated, and `x as Disposable` fails before the resource is registered.
 - A target of literal types is checked for its literals. An invalid `Intl` option or digest name that is hidden behind `as` fails at the cast, not as a `RangeError` in the library.
-- A target of a tuple type is checked for its length and its elements, a class for the class of the instance, `bigint` for a bigint.
+- `as`, a type predicate and `await` check a tuple for its length and its elements. Everywhere else a tuple may have grown or shrunk, as TypeScript allows, and each element is checked where it is used. The same conversion checks a class for the class of the instance, `bigint` for a bigint.
 - A method checks its receiver: calling it on `null` or on an object of another class throws at its entry.
 - An array of a class can hold an object of a sister class, put there through an array of the base class. A method call on such an element runs the object's own method, as in Node, or throws: a release build may have made the call direct to the class of the array.
 - A variable without an annotation holds every type that is written to it. Using it as the type that narrowing promises is checked, because a closure may have written another type.
@@ -35,18 +35,11 @@ After `this.s = "idle"; this.go()` TypeScript still gives `this.s` the type `"id
 
 No program: the two modes differ, which a program of the corpus cannot express; `packages/compiler/test/e2e-stale-literal.test.mjs` fixes both.
 
-### #71 A tuple that has grown or shrunk can throw
+### #71 `await` checks the length of a tuple
 
-TypeScript lets `push` and `pop` change the length of a tuple. Reading such a tuple gives what is there, as in JavaScript. Some places check it against its whole type again, the length included, and throw a `TypeError` although every type in the program is right:
+The result of `await` is checked as a whole. A tuple that has grown or shrunk before (`push`, `pop`) throws a `TypeError` there. A promise of an array type (`Promise<number[]>`) accepts every length.
 
-- the argument of a call through a function value (`const f = (p: [number, number]) => …; f(t)`), callbacks such as that of `map` included;
-- the use of an optional parameter after `undefined` was excluded;
-- an element that is read out of an array of tuples (`list[0]!`);
-- in a release build, the argument of a call that was inlined. A development build passes the tuple on; `packages/compiler/test/e2e-tuple-inlined-argument.test.mjs` fixes both.
-
-A parameter of an array type (`number[]`) accepts every length.
-
-Programs: `tests/trace/own/dev-tuple-length-checks.ts`.
+Programs: `tests/trace/own/dev-await-tuple-length.ts`.
 
 ### #2 There is no prototype chain
 

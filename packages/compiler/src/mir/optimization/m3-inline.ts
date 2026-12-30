@@ -10,13 +10,14 @@ import type { ClosedWorldPlan } from "../facts/m2-solve-tfa.ts";
 import { calleeSig, isMachineRep, returnsClaimedRef, slotRep } from "../legalization/m4-legalize-rep.ts";
 import {
   F_CHECK_AT_USE, F_CTOR_STORE, OP_FIELD_SET, OP_PROP_GET, OP_PROP_HAS, OP_PROP_SET, OP_ELEM_GET, OP_ELEM_SET, OP_SEND, OP_BOX_NEW,
-  OP_FIELD_GET, shapeBase, MTY_BOOLEAN, OP_STRICT_EQ, T_BR, MTY_UNDEFINED, MTY_UNKNOWN, OP_DBG_SAFEPOINT, OP_ENV_GET, OP_ENV_SET, OP_CALL_CLOSURE, OP_CLOSURE_MAKE, OP_CONST_UNDEF, F_ENTRY_CHECK, OP_CONVERT_CHECK, OP_ARR_NEW, OP_CALL, OP_CLASS_NEW, OP_CLOSURE_STATIC, OP_CONVERT_WIDEN, OP_OBJ_NEW,
+  OP_FIELD_GET, shapeBase, MTY_BOOLEAN, OP_STRICT_EQ, T_BR, MTY_UNDEFINED, MTY_UNKNOWN, OP_DBG_SAFEPOINT, OP_ENV_GET, OP_ENV_SET, OP_CALL_CLOSURE, OP_CLOSURE_MAKE, OP_CONST_UNDEF, OP_CONVERT_CHECK, OP_ARR_NEW, OP_CALL, OP_CLASS_NEW, OP_CLOSURE_STATIC, OP_CONVERT_WIDEN, OP_OBJ_NEW,
   REP_REF, REP_VALUE, REP_VOID, SLOT_DEF, SLOT_DEF_OPT, SLOT_EXTRA, SLOT_STR, SLOT_VAL, F_TDZ_EARLY,
   CALLC_THIS, T_JUMP, T_RETURN, T_SWITCH, VK_BLOCK_PARAM, VK_INST, VK_PARAM, opInfo, packWord0,
 } from "../ir/ops.ts";
+import { enters } from "../ir/enters.ts";
 import { subtypeCtxOf, type ProgramView } from "../ir/program-view.ts";
 import type { ProvenNarrow } from "../facts/release-facts.ts";
-import { funcSigOf, guardReadsElements, isArrayLike, isPureCallableGuard, repOfType } from "../ir/type-class.ts";
+import { funcSigOf, guardReadsElements, guardsTuple, isArrayLike, isPureCallableGuard, repOfType } from "../ir/type-class.ts";
 import { unconstrainedReturn } from "../verification/verify.ts";
 
 // Check both the initial shape trial and later inline candidates. Otherwise
@@ -150,7 +151,7 @@ export function inlineSmall(
     }
     // The direct entry converts each argument to its parameter's representation, with a check when the argument is not
     // proven to have it already. The copy keeps that check where the call was: such an argument enters
-    // through convert.check to the parameter type (the same check M4 puts on the call), never later or dropped.
+    // through a check of the parameter type (the same check M4 puts on the call), never later or dropped.
     const checked = args.map((v, k) => {
       const need = sig.params[k];
       if (need === REP_VALUE) return false;
@@ -278,9 +279,11 @@ function cloneCall(
   // A closure's result is checked at each return, except when one lies in a try of the callee: its handlers must not catch the
   // call site's check.
   const returnsInTry = (): boolean => src.blockOrder().some(b => src.termOp(b) === T_RETURN && src.unwindBlock(b) >= 0);
-  const atJoin = !keepCallType || returnFits ? 0 : env >= 0 ? (!voidCallee && returnsInTry() ? packWord0(OP_CONVERT_CHECK) : 0) :
-    returnsClaimedRef(view.types, retType) && !returnsArgument() ? packWord0(OP_CONVERT_CHECK) : packWord0(OP_CONVERT_WIDEN, 0, F_CHECK_AT_USE);
-  const toCall = !keepCallType || atJoin !== 0 ? 0 : returnFits ? OP_CONVERT_WIDEN : OP_CONVERT_CHECK;
+  // The source asserts nothing of a result: a tuple is only unboxed, from a boxed value (enters).
+  const tuple = guardsTuple(view.types, callType), check = tuple ? OP_CONVERT_WIDEN : OP_CONVERT_CHECK;
+  const atJoin = !keepCallType || returnFits ? 0 : env >= 0 ? (!voidCallee && returnsInTry() ? packWord0(check) : 0) :
+    returnsClaimedRef(view.types, retType) && !returnsArgument() ? packWord0(check) : packWord0(OP_CONVERT_WIDEN, 0, F_CHECK_AT_USE);
+  const toCall = !keepCallType || atJoin !== 0 ? 0 : returnFits ? OP_CONVERT_WIDEN : check;
   if (result >= 0) body.setValueType(result, keepCallType ? callType : retType);
   body.removeInst(i);
   const returnsValue = result >= 0 && !voidCallee;
@@ -290,7 +293,7 @@ function cloneCall(
     const undef = body.insertInstBefore(tail, body.firstInst(tail), packWord0(OP_CONST_UNDEF), raw, 0, 0, site);
     if (toCall !== 0) body.insertInstAfter(undef, packWord0(toCall), result, raw, callType, site);
   } else if (result >= 0) {
-    const joined = atJoin !== 0 ? body.newValue(VK_BLOCK_PARAM, env < 0 ? retType : MTY_UNKNOWN, tail) : result;
+    const joined = atJoin !== 0 ? body.newValue(VK_BLOCK_PARAM, env < 0 && !(tuple && atJoin === packWord0(check)) ? retType : MTY_UNKNOWN, tail) : result;
     if (atJoin !== 0) {
       body.setValueKind(result, VK_INST);
       body.insertInstBefore(tail, body.firstInst(tail), atJoin, result, joined, callType, site);
@@ -332,7 +335,7 @@ function cloneCall(
   const vals = new Map(callee.func.params.map((p, k) => {
     const arg = args[k]!;
     const t = src.valueType(p);
-    if (checked[k] === true) return [p, body.emitValue(block, packWord0(OP_CONVERT_CHECK, 0, F_ENTRY_CHECK), t, arg, t, site)];
+    if (checked[k] === true) return [p, enters(view.types, body, t, arg, (op, type, v) => body.emitValue(block, packWord0(op), type, v, type, site))];
     return [p, body.valueType(arg) === t ? arg : body.emitValue(block, packWord0(OP_CONVERT_WIDEN), t, arg, t, site)];
   }));
   if (callee.func.env >= 0) vals.set(callee.func.env, env);
@@ -456,12 +459,12 @@ function inlineCallback(view: ProgramView, caller: MirInstance, target: MirInsta
   const all = body.listOperands(call);
   const args = (body.subop(call) & CALLC_THIS) !== 0 ? all.slice(1) : all;
   if (sig.params.length > args.length || fn.params.length !== sig.params.length) return 0;
-  const checked = checkedClosureArgs(body, call, args, sig.params);
+  const checked = checkedClosureArgs(view, body, call, args, sig.params);
   cloneCall(view, caller, target, call, checked, env, voidCallee, [], copied);
   return cost;
 }
 
-export function checkedClosureArgs(body: MirBody, call: number, args: readonly number[], params: readonly ParameterInfo[]): number[] {
+export function checkedClosureArgs(view: ProgramView, body: MirBody, call: number, args: readonly number[], params: readonly ParameterInfo[]): number[] {
   // The closure thunk checks every boxed argument, including union-typed Value slots.
   const block = body.instBlock(call);
   const site = body.instSites.get(call);
@@ -469,8 +472,10 @@ export function checkedClosureArgs(body: MirBody, call: number, args: readonly n
     const arg = args[k]!;
     const boxed = body.newValue(VK_INST, MTY_UNKNOWN, -1);
     body.insertInstBefore(block, call, packWord0(OP_CONVERT_WIDEN), boxed, arg, MTY_UNKNOWN, site);
-    const result = body.newValue(VK_INST, t, -1);
-    body.insertInstBefore(block, call, packWord0(OP_CONVERT_CHECK), result, boxed, t, site);
-    return result;
+    return enters(view.types, body, t, boxed, (op, type, v) => {
+      const result = body.newValue(VK_INST, type, -1);
+      body.insertInstBefore(block, call, packWord0(op), result, v, type, site);
+      return result;
+    });
   });
 }

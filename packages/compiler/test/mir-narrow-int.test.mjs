@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  MTY_BOOLEAN, MTY_NUMBER, OP_ARR_LEN, OP_CONVERT_CHECK, OP_FIELD_GET, OP_INTRINSIC, OP_NUM_BINOP, OP_NUM_CMP, OP_NUM_IS_I32, OP_NUM_UNOP, VK_PARAM, F_CTOR_STORE, F_ENTRY_CHECK, F_TDZ_STATIC,
+  MTY_BOOLEAN, MTY_NUMBER, OP_ARR_LEN, OP_CONVERT_CHECK, OP_FIELD_GET, OP_INTRINSIC, OP_NUM_BINOP, OP_NUM_CMP, OP_NUM_IS_I32, OP_NUM_UNOP, VK_PARAM, F_CTOR_STORE, F_TDZ_STATIC,
 } from "../src/mir/ir/ops.ts";
 import { printFunc } from "../src/mir/ir/print.ts";
 import { STAGE_OPT, verifyFunc } from "../src/mir/verification/verify.ts";
@@ -314,6 +314,6 @@ it("an unsigned parameter has the u32 range, and every flag of an instruction is
   narrowInts(t.body, { types: u32 });
   assert.equal(t.body.valueType(t.body.resolve(out)), MTY_NUMBER);
   const inst = t.body.valueDef(out);
-  t.body.setFlags(inst, t.body.flags(inst) | F_CTOR_STORE | F_ENTRY_CHECK | F_TDZ_STATIC);
-  assert.match(printFunc(t.mod, t.fn), /!static !ctorstore !entry/);
+  t.body.setFlags(inst, t.body.flags(inst) | F_CTOR_STORE | F_TDZ_STATIC);
+  assert.match(printFunc(t.mod, t.fn), /!static !ctorstore/);
 });

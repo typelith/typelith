@@ -25,7 +25,8 @@ import { narrowFieldOracle, narrowStoreProven, narrowStoreType, unconstrainedRet
 import { type DeclView, fieldNamed, subtypeCtxOf, type ProgramView } from "../ir/program-view.ts";
 import { intLoadRange, intrinsicInfo, intrinsicParamRep, isIndexParam, isIntStoreValue } from "../lowering/intrinsics.ts";
 import { guardCaptureRep } from "../analysis/type-guards.gen.ts";
-import { RT_BINDINGS_MODULE, CLS_NUMBER, CLS_STRING, isPureCallableGuard, arrayElemOf, boxInnerOf, classDefOf, classOf, funcSigOf, funcThisTypeOf, repOfType, type TypeLookup } from "../ir/type-class.ts";
+import { enters } from "../ir/enters.ts";
+import { RT_BINDINGS_MODULE, CLS_NUMBER, CLS_STRING, guardsTuple, isPureCallableGuard, arrayElemOf, boxInnerOf, classDefOf, classOf, funcSigOf, funcThisTypeOf, repOfType, type TypeLookup } from "../ir/type-class.ts";
 
 export interface DirectSig {
   /** Parameter representations (self first for functions with self: always REP_REF for methods / constructors, by T for `function (this: T)`). */
@@ -259,6 +260,15 @@ export function legalizeRep(view: ProgramView, inst: MirInstance): void {
 
   // R1: the call site's selected return contract checks the raw boxed result.
   // Devirtualised calls are OP_CALL; unresolved closures retain their identity.
+  /** What the call `i` hands back enters the type of its result. */
+  const entersAfter = (i: number, raw: number, type: number, result: number): void => {
+    let last = i;
+    enters(view.types, body, type, raw, (op, t, v) => {
+      const r = t === type ? result : body.newValue(VK_INST, t, -1);
+      last = body.insertInstAfter(last, packWord0(op), r, v, t, body.instSites.get(i));
+      return r;
+    });
+  };
   if (closureCalls.length > 0) {
     const unconstrained = unconstrainedReturn(view.types);
     for (const i of closureCalls) {
@@ -282,7 +292,7 @@ export function legalizeRep(view: ProgramView, inst: MirInstance): void {
       }
       const raw = body.newValue(VK_INST, MTY_UNKNOWN, i);
       body.setResult(i, raw);
-      body.insertInstAfter(i, packWord0(OP_CONVERT_CHECK), result, raw, type, body.instSites.get(i));
+      entersAfter(i, raw, type, result);
     }
   }
 
@@ -292,7 +302,7 @@ export function legalizeRep(view: ProgramView, inst: MirInstance): void {
     if (rawType(type) || isSubtypeOf(subtypeCtxOf(view), ret, type) || unconstrainedReturn(view.types)(type)) continue;
     const raw = body.newValue(VK_INST, ret, i);
     body.setResult(i, raw);
-    body.insertInstAfter(i, packWord0(OP_CONVERT_CHECK), result, raw, type, body.instSites.get(i));
+    entersAfter(i, raw, type, result);
   }
 
   // Block order can visit a higher slot first. Keep the write lists dense.
@@ -438,10 +448,15 @@ export function legalizeRep(view: ProgramView, inst: MirInstance): void {
   const narrowStored = (v: number, i: number, block: number): number => {
     const type = narrowStoreType(view, mod, body, i);
     if (type === undefined || narrowStoreProven(view, mod, body, v, type)) return v;
-    const checked = body.newValue(VK_INST, type, -1);
-    body.setValueRep(checked, REP_REF);
-    body.insertInstBefore(block, i, packWord0(OP_CONVERT_CHECK), checked, v, type, body.instSites.get(i));
-    return checked;
+    // The representations are settled here, so a widening is written as the conversion it stands for
+    return enters(view.types, body, type, v, (op, t, x) => {
+      if (op === OP_CONVERT_WIDEN && t !== type) return conv(x, REP_VALUE, block, i, i);
+      const stored = body.newValue(VK_INST, type, -1);
+      body.setValueRep(stored, REP_REF);
+      if (op === OP_CONVERT_CHECK) body.insertInstBefore(block, i, packWord0(op), stored, x, type, body.instSites.get(i));
+      else body.insertInstBefore(block, i, packWord0(OP_REP_UNBOX, 0, F_CHECKED), stored, conv(x, REP_VALUE, block, i, i), -1, body.instSites.get(i));
+      return stored;
+    });
   };
   for (const b of blocks) {
     for (const i of body.instsOf(b)) {
@@ -467,6 +482,13 @@ export function legalizeRep(view: ProgramView, inst: MirInstance): void {
         const to = body.valueRep(r);
         if (body.valueRep(v) === REP_VALUE && (to === REP_REF || to === REP_F64 || to === REP_BOOL) &&
             !exactFieldRead(v, body.valueType(r))) {
+          // The source asserts nothing here, so a tuple is only asked to be an array (guardsTuple)
+          if (guardsTuple(view.types, body.valueType(r))) {
+            body.setOp(i, OP_REP_UNBOX, 0);
+            body.setFlags(i, F_CHECKED);
+            body.setB(i, -1);
+            continue;
+          }
           body.setOp(i, OP_CONVERT_CHECK);
           body.setB(i, body.valueType(r));
           continue;

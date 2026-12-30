@@ -106,6 +106,8 @@ test("an inlined direct call keeps its call site's type and leaves the check at 
     export function kept(p: Sub): string { return keep(p).extra; }
     function spoil<T extends unknown[]>(x: T, alias: unknown[]): T { alias[0] = "bad"; return x; }
     export function identity(t: [number]): boolean { return spoil(t, t) === t; }
+    function pretend<T extends object>(x: object): T { log.push("p"); return x as T; }
+    export function pretended(x: object): number { return pretend<[number]>(x).length; }
   `, m => { main = m; });
   const called = build({ disabled: new Set(["m3-inline-small"]) });
   assert.match(called("P.@static.proven"), /call @"demo:main\.ts#note"/);
@@ -126,9 +128,15 @@ test("an inlined direct call keeps its call site's type and leaves the check at 
   // A returned `T extends P` is a reference, which no use unboxes: it is checked where the call returned it.
   assert.match(receiver("lowered", "extra"), /convert\.check|!checked/);
   assert.equal(receiver("kept", "extra"), "v0");
-  // The argument still has the same identity after the write. Its elements must be checked on return.
+  // The argument is an array and has the same identity after the write. Nobody asserts its elements, so they are not looked at.
   assert.doesNotMatch(opt("identity"), /call @"demo:main\.ts#spoil"/);
-  for (const text of [called("identity"), opt("identity")]) assert.match(text, /(?:#spoil"|arr\.set)[\s\S]*convert\.check[\s\S]*strict\.eq/, text);
+  for (const text of [called("identity"), opt("identity")]) {
+    assert.match(text, /(?:#spoil"|arr\.set)[\s\S]*strict\.eq/, text);
+    assert.doesNotMatch(text, /convert\.check/, text);
+  }
+  // A pointer that is only said to be a tuple is asked to be an array right before its header is read: by its unboxing, or by the parameter of an inlined `length`.
+  assert.doesNotMatch(opt("pretended"), /call @"demo:main\.ts#pretend"/);
+  for (const text of [called("pretended"), opt("pretended")]) assert.match(text, /(v\d+): t\d+ ref = (?:rep\.unbox v\d+.*!checked|convert\.check v\d+, t\d+)\n.*(?:arr\.len|\$length",) \1\b/, text);
   // Without the inliner (and in development) the call itself hands back the reference: checked at once, for the call site's type.
   assert.match(called("lowered"), /v1: t\d+ ref = convert\.check v\d+, t\d+\n.*field\.get v1, .*"extra"/);
 

@@ -26,6 +26,7 @@ import { strictEqSense } from "./opt-rules.gen.ts";
 import { foldBooleanOperand, toBool } from "./m3-gvn-fold.ts";
 import { foldConstBranches, simplifyCfg } from "./m3-simplify-cfg.ts";
 import { OP_CALL, OP_CONST_NUM, OP_TYPEOF, T_RETURN, REP_VALUE, REP_VOID, MTY_UNDEFINED, OP_PROP_GET, OP_CONVERT_CHECK, OP_CONST_BOOL, OP_CONST_STR, OP_CONST_UNDEF, OP_STRICT_EQ, OP_TRUTHY, OP_NULLISH_TEST, VK_PARAM, VK_INST, packWord0, SLOT_TYPE } from "../ir/ops.ts";
+import { enters } from "../ir/enters.ts";
 import { findAccessor, overrideProgramView, type DeclView, subtypeCtxOf, type ProgramView } from "../ir/program-view.ts";
 import { isSubtypeOf } from "../../hir/types/subtype-driver.ts";
 
@@ -490,9 +491,11 @@ function specialize(view: ProgramView, mod: MirModule, fn: MirFunc, defKey: stri
       body.appendInst(b, packWord0(OP_CONST_UNDEF), v, 0, 0);
     }
     if (repOfType(view.types, body.valueType(v)) === ret) continue;
-    const checked = body.newValue(VK_INST, sig.ret, -1);
-    body.appendInst(b, packWord0(OP_CONVERT_CHECK), checked, v, sig.ret);
-    body.setTermVal(b, checked);
+    body.setTermVal(b, enters(view.types, body, sig.ret, v, (op, type, x) => {
+      const checked = body.newValue(VK_INST, type, -1);
+      body.appendInst(b, packWord0(op), checked, x, type);
+      return checked;
+    }));
   }
   return { ...fn, declType, params: fn.params.slice(0, sig.params.length), retType: sig.ret };
 }

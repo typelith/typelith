@@ -490,7 +490,7 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
             cg.line(`store i32 ${x}, ptr ${p}, align 4`);
           }
         } else {
-          emitTypeCheckAndUnbox(cg, view.types, "%v", REP_VALUE, w.field.type, REP_VALUE);
+          emitTypeCheckAndUnbox(cg, view.types, "%v", REP_VALUE, w.field.type, REP_VALUE, false, true);
           objectValueSlot(cg, p, "%self", name, "%v");
         }
         cg.line("ret i32 0");
@@ -506,7 +506,7 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
           // Global slots of static fields are always Value: checked by the field's declared type too
           const decl = view.decl(m.defKey);
           if (decl === undefined) throw new MirIce("prog_root", -1, `static field ${m.defKey} has no declaration`);
-          emitTypeCheck(cg, view.types, "%v", REP_VALUE, decl.type, REP_VALUE);
+          emitTypeCheck(cg, view.types, "%v", REP_VALUE, decl.type, REP_VALUE, false, true);
           if (m.inherited) {
             cg.line("br label %miss"); // a new property of this class value, in its ext table
             return;
