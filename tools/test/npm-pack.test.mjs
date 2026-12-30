@@ -143,6 +143,13 @@ test("a set is published when something changed, in one version, and a stopped u
   const raised = await run(["prepare", out(4), "0.1.0-main.8.gddddddd", "0.1.0-main.8.gddddddd"]);
   assert.match(raised.out, /for lith 0\.1\.0-main\.8\.gddddddd or newer/);
 
+  // an older run that is started again does not take `latest` back
+  assert.equal((await run(["upload", out(4)])).code, 0);
+  const late = await run(["upload", out(3)]);
+  assert.equal(late.code, 1);
+  assert.match(late.out, /which is newer than 0\.1\.0-main\.7\.gccccccc: run the newest run again/);
+  assert.equal(latest("@typelith/http").version, "0.1.0-main.8.gddddddd");
+
   // a version that is there with another content is never replaced
   assert.equal((await run(["upload", out(4)])).code, 0);
   const other = structuredClone(latest("@typelith/db"));

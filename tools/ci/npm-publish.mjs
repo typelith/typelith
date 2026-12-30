@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { client, DEFAULT_SOURCE } from "../../packages/compiler/src/host/commands/registry.ts";
-import { neededToolchain } from "../../packages/compiler/src/util/version.ts";
+import { compareVersions, neededToolchain } from "../../packages/compiler/src/util/version.ts";
 import { packAll, sameContent, tarball, unpack } from "../build/npm-pack.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../.."), NPM = (process.env.NPM_CONFIG_REGISTRY ?? "https://registry.npmjs.org").replace(/\/$/, "");
@@ -79,6 +79,11 @@ async function prepare(directory, version, toolchain) {
 
 async function upload(directory) {
   const set = JSON.parse(readFileSync(join(directory, "set.json"), "utf8")), names = new Set(set.map(p => p.name)), done = [];
+  // The run of an older commit, started again after a newer one has published, would make its version `latest`
+  for (const { name, version } of set) {
+    const latest = (await packument(name))?.["dist-tags"]?.latest;
+    if (latest !== undefined && compareVersions(latest, version) > 0) throw Error(`npm has ${name} ${latest}, which is newer than ${version}: run the newest run again, not this one`);
+  }
   for (const { name, version, file } of set) {
     const there = (await packument(name))?.versions?.[version], path = join(directory, file);
     if (there) {
