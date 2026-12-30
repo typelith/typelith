@@ -40,7 +40,7 @@ export function spawnWatch(src, cache, extraArgs = [], { env = {} } = {}) {
 // CPU-bound: under a full `node --test packages/compiler/test/` run it shares the cores with every other suite and has taken more
 // than the 30 s an edit gets (seen on a loaded machine). Only that first wait gets this budget; every edit / hot-reload wait keeps
 // the 30 s default, and each test's own timeout grows by the same amount, so a hang still fails.
-export const COLD_START_MS = 90000;
+export const COLD_START_MS = 180000;
 export async function waitForMatch(getter, regex, timeoutMs = 30000) {
   const deadline = performance.now() + timeoutMs;
   while (performance.now() < deadline) {

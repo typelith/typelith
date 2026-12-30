@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { nativeLith } from '../../../tools/lib/native-lith.mjs';
 import { stopping } from './support/process-group.mjs';
+import { COLD_START_MS } from './support/watch-process.mjs';
 
 const source = (body, extra = '') => `interface Named { name(): string }
 class Root { name(): string { return "root"; } }
@@ -21,8 +22,6 @@ let last = "";
 setInterval(() => { kept.mask(); const s = call(kept) + "," + call(new A()); if (s !== last) { last = s; console.error("probe=" + s + ";"); } }, 10);
 `;
 
-// The first output follows a cold dev build, which shares the cores with every other suite (driver-watch-e2e COLD_START_MS).
-const COLD_START_MS = 90000;
 async function waitFor(get, text, child, ms = 30000) {
   const deadline = performance.now() + ms;
   while (performance.now() < deadline) {
@@ -33,7 +32,7 @@ async function waitFor(get, text, child, ms = 30000) {
   throw new Error(`timeout or exit (${child.exitCode ?? child.signalCode}) waiting for ${text}; output:\n${get()}`);
 }
 
-test('a type-parameter call reaches a hot-replaced method and an own property a patch adds', { timeout: 240000 }, async t => {
+test('a type-parameter call reaches a hot-replaced method and an own property a patch adds', { timeout: COLD_START_MS + 150000 }, async t => {
   const dir = mkdtempSync(join(tmpdir(), 'lith-hot-type-param-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(join(dir, 'package.json'), '{"name":"hot-type-param","type":"module"}');

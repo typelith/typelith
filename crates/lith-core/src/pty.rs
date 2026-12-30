@@ -99,15 +99,16 @@ mod tests {
         let _inside = runtime.enter();
         let (_ours, theirs) = open(Size { columns: 80, rows: 24 }).unwrap();
         let mut command = Command::new("sh");
-        command.args(["-c", "kill -USR2 $$; exit 3"]).stdin(theirs);
+        command.args(["-c", "kill -VTALRM $$; exit 3"]).stdin(theirs);
         control(&mut command);
-        // SAFETY: nothing in the tests handles SIGUSR2; the previous setting comes back.
+        // SAFETY: the previous setting comes back. The setting is that of the whole process, so the signal is one that no other
+        // test of this crate handles or sends.
         let status = unsafe {
-            let old = libc::signal(libc::SIGUSR2, libc::SIG_IGN);
+            let old = libc::signal(libc::SIGVTALRM, libc::SIG_IGN);
             let status = command.status().unwrap();
-            libc::signal(libc::SIGUSR2, old);
+            libc::signal(libc::SIGVTALRM, old);
             status
         };
-        assert_eq!(status.signal(), Some(libc::SIGUSR2));
+        assert_eq!(status.signal(), Some(libc::SIGVTALRM));
     }
 }

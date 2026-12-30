@@ -349,7 +349,7 @@ test('a package.json that comes nearer to the entry is noticed: watch says to st
   }
 });
 
-test("watch recovers when a missing dependency appears below a new directory", { timeout: 180000 }, async (t) => {
+test("watch recovers when a missing dependency appears below a new directory", { timeout: COLD_START_MS + 90000 }, async (t) => {
   factoryArchive();
   const root = watchDir(t, "lith-watch-negative-");
   const main = join(root, "app/main.ts");
@@ -376,7 +376,7 @@ setInterval(() => {
   await waitForMatch(w.getStderr, /result=43/);
 });
 
-test('watch names settings it read once when package.json changes them', { timeout: 150000 }, async (t) => {
+test('watch names settings it read once when package.json changes them', { timeout: COLD_START_MS + 60000 }, async (t) => {
   const dir = watchDir(t, 'lith-watch-settings-');
   const main = join(dir, 'main.ts'), pkg = join(dir, 'package.json');
   const settings = lith => writeFileSync(pkg, JSON.stringify({ name: 'watch-settings', type: 'module', lith }));
@@ -391,7 +391,7 @@ test('watch names settings it read once when package.json changes them', { timeo
   await waitForMatch(w.getStderr, /\[hot-notice\] the "lith" settings in .*package\.json changed; run lith watch again/);
 });
 
-test('files of one save that arrive as separate changes end at the saved program, after an error and after a rollback', { timeout: 150000 }, async (t) => {
+test('files of one save that arrive as separate changes end at the saved program, after an error and after a rollback', { timeout: COLD_START_MS + 60000 }, async (t) => {
   const dir = watchDir(t, 'lith-watch-split-');
   const main = join(dir, 'main.ts'), value = join(dir, 'value.ts'), bad = join(dir, 'bad.ts');
   const source = (head, expr) => `${head}\nfunction show(): string { return ${expr}; }\nsetInterval(() => console.error("now=" + show()), 25);\n`;

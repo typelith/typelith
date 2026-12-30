@@ -10,6 +10,7 @@ import { after, describe, test } from "node:test";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
 import { buildProgramAsync } from "./support/build-program.mjs";
 import { stopping } from "./support/process-group.mjs";
+import { COLD_START_MS } from "./support/watch-process.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "lith-constructor-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -133,7 +134,7 @@ test("a dictionary answers for a key from outside the program", async () => {
 
 // Not beside the builds: its waits are for one watch on a machine that does nothing else of this file
 
-test("a running program restarts for its first read of `constructor`, and for a class added after it", { timeout: 300000 }, async () => {
+test("a running program restarts for its first read of `constructor`, and for a class added after it", { timeout: COLD_START_MS + 210000 }, async () => {
   const file = join(dir, "hot.ts");
   const program = (body, extra = "") => `class Cat { v = 1; }
 ${extra}function probe(): string { return ${body}; }
@@ -147,8 +148,8 @@ setInterval(() => { const s = probe(); if (s !== last) { last = s; console.error
   child.stderr.on("data", b => { log += b; });
   child.stdout.on("data", b => { log += b; });
   // Text after `from` only: every step must show its own output.
-  const until = async (re, from) => {
-    for (const end = performance.now() + 90000; performance.now() < end; await new Promise(r => setTimeout(r, 20))) {
+  const until = async (re, from, ms = 90000) => {
+    for (const end = performance.now() + ms; performance.now() < end; await new Promise(r => setTimeout(r, 20))) {
       if (re.test(log.slice(from))) return;
       if (child.exitCode !== null) break;
     }
@@ -156,7 +157,7 @@ setInterval(() => { const s = probe(); if (s !== last) { last = s; console.error
   };
   {
     await using _watch = stopping(child);
-    await until(/probe=v1/, 0);
+    await until(/probe=v1/, 0, COLD_START_MS);
     await until(/\[hot-ready\]/, 0);
     for (const [source, value] of [
       [program('new Cat().constructor.name'), "Cat"],

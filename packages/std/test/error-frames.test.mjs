@@ -30,6 +30,8 @@ try { throw own; } catch (e) { console.log(e); }
 function output(...flags) {
   using dir = mkdtempDisposableSync(join(tmpdir(), "error-frames-"));
   const main = join(dir.path, "main.ts"), program = join(dir.path, "main");
+  // The files are named from the package, which would otherwise be one that lies above the temporary directory.
+  writeFileSync(join(dir.path, "package.json"), '{"name":"error-frames","type":"module"}');
   writeFileSync(main, SOURCE);
   execFileSync(nativeLith(), ["build", ...flags, main, "-o", program], { stdio: ["ignore", "ignore", "inherit"] });
   return execFileSync(program, { encoding: "utf8" });

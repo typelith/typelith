@@ -15,7 +15,7 @@ import { compileSource } from './support/front-end.mjs';
 import { nativeLith } from '../../../tools/lib/native-lith.mjs';
 import { COLD_START_MS, spawnWatch, waitForMatch, watchCache, watchDir } from './support/watch-process.mjs';
 
-test('end-to-end watch hot reload: init order, throwing init rollback, cross-dir edit, and stuck-child restart', { timeout: 175000 }, async (t) => {
+test('end-to-end watch hot reload: init order, throwing init rollback, cross-dir edit, and stuck-child restart', { timeout: COLD_START_MS + 85000 }, async (t) => {
   factoryArchive();
   const rootDir = watchDir(t, 'lith-watch-e2e-');
   const appDir = join(rootDir, 'app');
@@ -160,7 +160,7 @@ setInterval(() => {
 // time in one thread
 describe('edits of a running program', { concurrency: Math.max(1, availableParallelism() - 1) }, () => {
 
-test('watch swaps a dependency body and matches an uncached cold run', { timeout: 210000 }, async (t) => {
+test('watch swaps a dependency body and matches an uncached cold run', { timeout: COLD_START_MS * 2 + 30000 }, async (t) => {
   const dir = watchDir(t, 'lith-watch-parity-');
   const main = join(dir, 'main.ts');
   const dep = join(dir, 'color.ts');
@@ -197,7 +197,7 @@ setInterval(() => {
 
 // An error object has no `stack` (deviation #51): the frames are in the report of an uncaught one, which ends the
 // program. So each number of patches has a run of its own.
-test('compiler errors follow the replacement body across hot generations', { timeout: 400000 }, async t => {
+test('compiler errors follow the replacement body across hot generations', { timeout: COLD_START_MS * 3 + 130000 }, async t => {
   for (const [edits, line] of [[[], 2], [[2], 4], [[2, 1], 3]]) {
     const dir = watchDir(t, 'lith-hot-errors-');
     const main = join(dir, 'main.ts');
@@ -231,7 +231,7 @@ setInterval(() => {
   }
 });
 
-test('watch follows an edit of the export clause alone', { timeout: 210000 }, async (t) => {
+test('watch follows an edit of the export clause alone', { timeout: COLD_START_MS * 2 + 30000 }, async (t) => {
   const dir = watchDir(t, 'lith-watch-export-');
   const main = join(dir, 'main.ts');
   const dep = join(dir, 'color.ts');
@@ -254,7 +254,7 @@ setInterval(() => {
   await waitForMatch(w.getStderr, /color=blue/, COLD_START_MS);
 });
 
-test('a newly registered literal stays plain across watch and postMessage', { timeout: 150000 }, async (t) => {
+test('a newly registered literal stays plain across watch and postMessage', { timeout: COLD_START_MS + 60000 }, async (t) => {
   const dir = watchDir(t, 'lith-watch-plain-');
   const main = join(dir, 'main.ts');
   writeFileSync(join(dir, 'package.json'), '{"name":"watch-plain","type":"module"}');
@@ -297,7 +297,7 @@ const timer = setInterval(() => {
 });
 
 test('H-3: main-only slots and globals can change with a live Worker, its shared import requires restart',
-  { timeout: 190000 }, async (t) => {
+  { timeout: COLD_START_MS + 100000 }, async (t) => {
     const dir = watchDir(t, 'lith-hot-worker-');
     const main = join(dir, 'main.ts'), view = join(dir, 'view.ts'), shared = join(dir, 'shared.ts');
     writeFileSync(join(dir, 'package.json'), '{"name":"hot-worker","type":"module"}');
@@ -347,7 +347,7 @@ setInterval(() => {
   });
 
 test('a function a patch adds takes properties of its own; one a live Worker could reach requires restart (BE-11)',
-  { timeout: 190000 }, async (t) => {
+  { timeout: COLD_START_MS + 100000 }, async (t) => {
     const dir = watchDir(t, 'lith-hot-new-function-');
     const main = join(dir, 'main.ts'), view = join(dir, 'view.ts'), shared = join(dir, 'shared.ts');
     writeFileSync(join(dir, 'package.json'), '{"name":"hot-new-function","type":"module"}');
@@ -390,7 +390,7 @@ setInterval(() => {
   });
 
 test('H1 old closures retain the original environment while fresh calls and selectors bind new code',
-  { timeout: 180000 }, async (t) => {
+  { timeout: COLD_START_MS + 90000 }, async (t) => {
     const dir = watchDir(t, 'lith-hot-generations-');
     const main = join(dir, 'main.ts');
     writeFileSync(join(dir, 'package.json'), '{"name":"generations","type":"module"}');
@@ -423,7 +423,7 @@ setInterval(() => {
     assert.doesNotMatch(w.getStderr(), /\[hot-(restart|rollback)\]/);
   });
 
-test('H1 literal getter captures are private to their original tid', { timeout: 150000 }, async (t) => {
+test('H1 literal getter captures are private to their original tid', { timeout: COLD_START_MS + 60000 }, async (t) => {
   const dir = watchDir(t, 'lith-hot-literal-');
   const main = join(dir, 'main.ts');
   writeFileSync(join(dir, 'package.json'), '{"name":"literal-environments","type":"module"}');
@@ -446,7 +446,7 @@ setInterval(() => {
   assert.doesNotMatch(w.getStderr(), /\[hot-(restart|rollback)\]/);
 });
 
-test('H3 live singleton keeps its slots, defaults and class across layout generations', { timeout: 220000 }, async (t) => {
+test('H3 live singleton keeps its slots, defaults and class across layout generations', { timeout: COLD_START_MS + 130000 }, async (t) => {
   const dir = watchDir(t, 'lith-hot-layout-');
   const main = join(dir, 'main.ts');
   writeFileSync(join(dir, 'package.json'), '{"name":"layout","type":"module"}');
@@ -494,7 +494,7 @@ setInterval(() => {
 
 // A field read on an instance of a subclass asks its type number only after a patch has changed a layout. This starts before any
 // such patch and moves fields under a live instance, in the base and in the subclass.
-test('a base class and its subclass change their fields under a live instance', { timeout: 220000 }, async (t) => {
+test('a base class and its subclass change their fields under a live instance', { timeout: COLD_START_MS + 130000 }, async (t) => {
   const dir = watchDir(t, 'lith-hot-subclass-');
   const main = join(dir, 'main.ts');
   writeFileSync(join(dir, 'package.json'), '{"name":"subclass-layout","type":"module"}');
@@ -529,7 +529,7 @@ setInterval(() => {
 });
 
 test('H4 imported slots and folded reads update together, roll back and recover before a real restart',
-  { timeout: 150000 }, async (t) => {
+  { timeout: COLD_START_MS + 60000 }, async (t) => {
     const dir = watchDir(t, 'lith-hot-constants-');
     const main = join(dir, 'main.ts'), config = join(dir, 'config.ts');
     writeFileSync(join(dir, 'package.json'), '{"name":"constants","type":"module"}');
@@ -577,7 +577,7 @@ setInterval(() => console.error("reading=" + offset + "/" + folded()), 30);`);
     assert.deepEqual(record.phases.slice(-5).map(p => p.name), ['rebuild', 'relink', 'preflight', 'stop', 'start']);
   });
 
-test('asset-only edits notify the live process and subsequent fetch reads new bytes', { timeout: 150000 }, async (t) => {
+test('asset-only edits notify the live process and subsequent fetch reads new bytes', { timeout: COLD_START_MS + 60000 }, async (t) => {
   const dir = watchDir(t, 'lith-watch-asset-');
   const main = join(dir, 'main.ts');
   const image = join(dir, 'a.png');
@@ -609,7 +609,7 @@ test('asset-only edits notify the live process and subsequent fetch reads new by
   assert.doesNotMatch(w.getStderr(), /\[hot-(restart|rollback)\]/);
 });
 
-test('an asset link that leads to another file is in the program after the next edit', { timeout: 150000 }, async (t) => {
+test('an asset link that leads to another file is in the program after the next edit', { timeout: COLD_START_MS + 60000 }, async (t) => {
   const dir = watchDir(t, 'lith-watch-asset-link-');
   const main = join(dir, 'main.ts');
   const link = name => { rmSync(join(dir, 'logo.bin'), { force: true }); symlinkSync(join(dir, name), join(dir, 'logo.bin')); };
@@ -634,7 +634,7 @@ test('an asset link that leads to another file is in the program after the next 
   assert.doesNotMatch(text, /asset 2=bytes of a/);
 });
 
-test('writing a frozen object is the same TypeError before and after its class changes', { timeout: 150000 }, async (t) => {
+test('writing a frozen object is the same TypeError before and after its class changes', { timeout: COLD_START_MS + 60000 }, async (t) => {
   const dir = watchDir(t, 'lith-hot-frozen-');
   const main = join(dir, 'main.ts');
   writeFileSync(join(dir, 'package.json'), '{"name":"frozen","type":"module"}');
@@ -661,7 +661,7 @@ test('writing a frozen object is the same TypeError before and after its class c
   assert.doesNotMatch(w.getStderr(), /\[hot-restart\]/);
 });
 
-test('a new initializer that can mutate a resident object requires restart before publication', { timeout: 150000 }, async (t) => {
+test('a new initializer that can mutate a resident object requires restart before publication', { timeout: COLD_START_MS + 60000 }, async (t) => {
   const dir = watchDir(t, 'lith-hot-effects-');
   const main = join(dir, 'main.ts');
   writeFileSync(join(dir, 'package.json'), '{"name":"effects","type":"module"}');
