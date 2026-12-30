@@ -39,7 +39,7 @@ export const statement = (w: Writer, n: Node): number[] => w.u.within(n, () => w
 function write(w: Writer, n: Node): number[] {
   const { u } = w, { seg } = u, p = u.pos(n);
   switch (kind(n)) {
-    case K_ImportDeclaration: case K_ExportDeclaration: case K_InterfaceDeclaration: case K_TypeAliasDeclaration: case K_EmptyStatement: return [];
+    case K_ImportDeclaration: case K_ExportDeclaration: case K_InterfaceDeclaration: case K_ModuleDeclaration: case K_TypeAliasDeclaration: case K_EmptyStatement: return [];
     case K_ExportAssignment: {
       const bind = defaultDeclaration(w, n) === 0 ? w.binds.get(u.symbolOf(n)) : undefined;
       if (bind === undefined) return [];
@@ -104,9 +104,6 @@ function write(w: Writer, n: Node): number[] {
     }
     case K_EnumDeclaration:
       declareEnum(w, n);
-      return [];
-    case K_ModuleDeclaration:
-      u.report(n, "TSS1025", "`namespace` / `declare global` / `declare module` are not allowed");
       return [];
     case K_DebuggerStatement: return refused(w, n, "`debugger`");
     default: return refused(w, n, "statement of the form " + kindText(n));

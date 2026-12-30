@@ -15,7 +15,7 @@ import {
   K_ObjectBindingPattern, K_ObjectLiteralExpression, K_OmittedExpression, K_Parameter, K_ParenthesizedType, K_PlusToken, K_PrefixUnaryExpression, K_PrivateIdentifier, K_PropertyAccessExpression, K_PropertyAssignment,
   K_PropertyDeclaration, K_PropertySignature, K_QualifiedName, K_QuestionQuestionToken, K_RegularExpressionLiteral, K_SatisfiesExpression, K_SetAccessor, K_ShorthandPropertyAssignment, K_SourceFile, K_SpreadAssignment,
   K_StringLiteral, K_SuperKeyword, K_SwitchStatement, K_TemplateExpression, K_ThisType, K_TypeAliasDeclaration, K_TypeParameter, K_UnionType, K_VariableDeclaration, K_VariableDeclarationList, K_VariableStatement,
-  K_WhileStatement, K_WithStatement, MF_Ambient, MF_Export, NF_Ambient, NF_AwaitUsing, NF_BlockScoped, NF_Constant, NF_JsonFile, NF_Let, NF_Using, SF_Class, SF_EnumMember, SF_Function, SF_Variable, TF_Any, TF_BigInt, TF_Boolean,
+  K_WhileStatement, K_WithStatement, MF_Export, NF_Ambient, NF_AwaitUsing, NF_BlockScoped, NF_Constant, NF_JsonFile, NF_Let, NF_Using, SF_Class, SF_EnumMember, SF_Function, SF_Variable, TF_Any, TF_BigInt, TF_Boolean,
   TF_Intersection, TF_Never, TF_NonPrimitive, TF_Number, TF_NumberLiteral, TF_Object, TF_String, TF_StringLiteral, TF_TypeParameter, TF_UniqueESSymbol, TF_Union, TF_Unknown,
 } from "../flags.gen.ts";
 import { brandPrimitive, primitiveAdmissions, primitiveMember } from "../brand.ts";
@@ -339,9 +339,9 @@ function isThisTypeAllowed(of: Node): boolean {
   }
 }
 
-/** `declare namespace N { interface …; type … }`: only types, nothing to evaluate. */
+/** `namespace N { interface …; type … }`, with or without `declare`: only types, nothing to evaluate. */
 function isTypeNamespace(d: Node): boolean {
-  if (kind(nodeName(d)) !== K_Identifier || !hasModifier(d, MF_Ambient) && kind(parent(d)) !== K_ModuleBlock) return false;
+  if (kind(nodeName(d)) !== K_Identifier) return false;
   return body(d) !== 0 && kind(body(d)) === K_ModuleBlock && statements(body(d)).every((st) => {
     const k = kind(st);
     return k === K_InterfaceDeclaration || k === K_TypeAliasDeclaration || k === K_ModuleDeclaration && isTypeNamespace(st);

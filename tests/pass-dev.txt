@@ -756,6 +756,7 @@ own/n8-live-metadata
 own/named-evaluation-fn-class
 own/named-evaluation-symbol-keys
 own/namespace-object-value
+own/namespace-types-only
 own/nan-sentinel-arrays
 own/nested-dict-roundtrip
 own/never-value
