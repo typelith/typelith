@@ -21,6 +21,7 @@ jobs:
       actions: read # the last green run of this workflow
     outputs:
       moved: ${{ steps.moved.outputs.moved }}
+      green: ${{ steps.moved.outputs.green }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - id: moved
@@ -29,7 +30,7 @@ jobs:
         run: |
           last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs?status=success&branch=main&per_page=1" --jq '.workflow_runs[0].head_sha // ""')
           if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$last" = "$GITHUB_SHA" ]; then moved=false; else moved=true; fi
-          echo "moved=$moved" >> "$GITHUB_OUTPUT"
+          printf 'moved=%s\ngreen=%s\n' "$moved" "$last" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.moved.outputs.moved == 'true'
         with:
@@ -137,6 +138,28 @@ jobs:
           LITH_CACHE_VERIFY: "1"
         run: node tools/gates.mjs --tier mr --step "$ID" --shard "$SHARD"
 
+  # Pull requests leave out tests by the list of a built runtime that main stored. The same sources have to give the same list again
+  built:
+    needs: prepare
+    if: needs.prepare.outputs.moved == 'true'
+    name: the same runtime twice
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read # the list that main stored
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/runtime-list
+        with:
+          file: ${{ runner.temp }}/list.json
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/ci/verdict.mjs again "$RUNNER_TEMP/list.json"
+
   # What no job of any platform ran is not green, and is said
   unrun:
     needs: [prepare, platforms]
@@ -156,11 +179,12 @@ jobs:
       - run: node tools/ci/unrun.mjs "$RUNNER_TEMP/results"
 
   status:
-    needs: [prepare, platforms, install, cache, unrun]
+    needs: [prepare, platforms, install, cache, built, unrun]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      contents: read # what was merged since the last green run
       issues: write
     steps:
       - name: Report a red run
@@ -168,8 +192,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: The daily run is red
+          GREEN: ${{ needs.prepare.outputs.green }}
           BODY: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} at ${{ github.sha }}"
         run: |
+          # a pull request may have left a test out (tools/ci/verdict.mjs), so any of these can be the cause
+          if [ -n "$GREEN" ]; then
+            since=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GREEN...$GITHUB_SHA" --jq '.commits[].commit.message | "- " + split("\n")[0]') || since="(not known)"
+            BODY="$BODY"$'\n\nMerged since the last green run:\n'"$since"
+          fi
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number,title --jq "map(select(.title == env.TITLE)) | .[0].number // \"\"")
           if [ -n "$open" ]; then gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$BODY"
           else gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
