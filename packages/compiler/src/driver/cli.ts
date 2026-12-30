@@ -75,6 +75,8 @@ export interface RunningProgram {
 
 export interface ProgramCapture {
   readonly cwd: string;
+  /** Beside the environment of the driver. */
+  readonly env?: Readonly<Record<string, string>>;
   stdout: string;
   stderr: string;
   signal: string | null;
