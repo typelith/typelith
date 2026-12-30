@@ -1140,6 +1140,7 @@ own/uncaught-subclass-name
 own/unhandled-rejection-reason
 own/unhandled-rejection-value
 own/union-bool-num
+own/union-class-method
 own/union-discriminant
 own/union-discriminant-class
 own/union-enum

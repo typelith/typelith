@@ -1440,3 +1440,4 @@
 {"name":"own/element-literal-key","src":"e7c07afa2c559467","exit":0}
 {"name":"own/element-typed-array-union","src":"36ada184aa458afd","exit":0}
 {"name":"own/std-method-as-value","src":"1a7d94d652fa6553","exit":0}
+{"name":"own/union-class-method","src":"7f807d9ef01228ae","exit":0}
