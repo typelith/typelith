@@ -14,7 +14,7 @@ node tools/gates.mjs --step node-tests --files <file>…
 node tools/gates.mjs --explain                        # show the plan
 ```
 
-`--tier daily` adds the release corpus, the bootstrap, fuzzing and soak tests; `--tier release` adds more of the same. A step whose prerequisite is missing is reported as not run, which is not a pass. Run single tests through the gate, not with `node --test`, which does not report skips or missing results.
+`--tier daily` adds the release corpus, the bootstrap, fuzzing and soak tests; `--tier release` adds more of the same. A step whose prerequisite is missing is reported as not run, which is not a pass. Run single tests through the gate, not with `node --test`, which does not report skips or missing results. A `lith` that is not that of the checkout is built before the first test file, with all the cores of the step.
 
 `node tools/check-detour-diff.mjs <base> <head>` lists changes that a maintainer has to look at, such as a test removed from a pass list, a changed expected output or a change to the checks themselves.
 

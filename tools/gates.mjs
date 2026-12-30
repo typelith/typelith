@@ -17,6 +17,7 @@ import { hostTriple as targetOfHost } from "../packages/compiler/src/util/target
 import { checkCleanup, cleanupNames } from "./gates/cleanup.mjs";
 import { capacity } from "./lib/joblock.mjs";
 import { admitGateStep } from "./gates/admission.mjs";
+import { atWidth, needsLith, widthEnv } from "./gates/node-prepare.mjs";
 import { ensureArchives } from "./build/archive-check.mjs";
 import { outputsBuilt } from "./build/package-outputs.mjs";
 import { prepareChecker } from "./build/checker-archive.mjs";
@@ -487,9 +488,16 @@ function lapisPackages(gate) {
   lapisPackagesBuilt = true;
 }
 
+/** Builds the native lith unless it is that of the checkout; costs a look at the times of its inputs when it is. */
+function currentLith() {
+  if (!hostTriple || process.env.LITH_STALE_ARCHIVES === "fail") return;
+  const built = run("node-tests", process.execPath, ["--no-warnings", join(root, "tools/lib/native-lith.mjs")]);
+  if (!built.ok) return built;
+}
+
 function nodeTests({ workers }) {
   if (!onlyFiles) {
-    const shardsErr = ensureShardsIfNeeded();
+    const shardsErr = atWidth(workers, ensureShardsIfNeeded);
     if (shardsErr) return shardsErr;
   }
   const gen = run("node-tests", process.execPath, [join(root, "tools/gen.mjs"), "--only", "rt,dts"]);
@@ -508,9 +516,11 @@ function nodeTests({ workers }) {
     ? { name: "node-tests", ok: true, pathSkipped: true, why: "no affected Node test suite" }
     : { name: "node-tests", ok: false, why: "no Node test file selected" };
 
-  if (!onlyFiles || files.some(needsLapisDist)) {
-    // Programs of the compiler's tests use them too. Their declarations are read out of the shards, which a fresh checkout does not have
-    const failed = ensureShardsIfNeeded() ?? lapisPackages("node-tests");
+  const lith = needsLith(files);
+  if (!onlyFiles || lith || files.some(needsLapisDist)) {
+    // Programs of the compiler's tests use them too. Their declarations are read out of the shards, which a fresh checkout does not have.
+    // All of it before the first file, and with every core of the step: a test that needs it would build it with one job
+    const failed = atWidth(workers, () => ensureShardsIfNeeded() ?? lapisPackages("node-tests") ?? (lith ? currentLith() : undefined));
     if (failed) return failed;
   }
   if (files.some(needsLapisDist)) {
@@ -527,15 +537,7 @@ function nodeTests({ workers }) {
     .filter(([, group]) => group.length > 0).map(([name, group, width, env]) => [name, nodeFiles("node-tests", group, width, env)]);
   if (alone.length > 0) {
     // One file at a time; hand the full pinned lease width to the checker / compiler workers.
-    const w = String(workers);
-    results.push(["serial group", nodeFiles("node-tests", alone, 1, {
-      ...(process.env.LITH_LEASE ? { LITH_LEASE_SIZE: w } : {}),
-      LITH_MAX_JOBS: w,
-      CARGO_BUILD_JOBS: w,
-      GOMAXPROCS: w,
-      RUST_TEST_THREADS: w,
-      RAYON_NUM_THREADS: w,
-    })]);
+    results.push(["serial group", nodeFiles("node-tests", alone, 1, widthEnv(workers))]);
   }
   const bad = results.filter(([, r]) => !r.ok), counts = results.map(([, r]) => r.notRunTests).filter(Boolean);
   const notRunTests = counts.length === 0 ? undefined : Object.fromEntries(Object.keys(counts[0]).map(k => [k, counts.reduce((n, c) => n + c[k], 0)]));
@@ -989,7 +991,7 @@ async function timed({ gate, light }, index) {
     t0 = performance.now();
     cpu0 = childCpuSeconds();
     // Before the first step that links programs. The steps in front of it build the archives or need none.
-    if (!light && !/^(formal-|guard-admission|cargo-|liblith|embedded32)/.test(rawName)) ensureArchives(root);
+    if (!light && !/^(formal-|guard-admission|cargo-|liblith|embedded32)/.test(rawName)) atWidth(lease.workers * lease.threads || budget, () => ensureArchives(root));
     r = await gate(lease);
   } catch (e) {
     console.error(e);
