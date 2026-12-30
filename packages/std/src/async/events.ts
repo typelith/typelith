@@ -1,3 +1,4 @@
+import { reflect } from "lith:reflect";
 import { is, str } from "lith:internal:core";
 // EventTarget / Event / CustomEvent (DOM §2): the target-only part (no tree, so no capturing / bubbling path:
 // dispatch runs the listeners of the target itself, eventPhase AT_TARGET). User classes may extend all three.
@@ -84,10 +85,10 @@ export class Event extends __PlatformObject {
   static readonly CAPTURING_PHASE: number = CAPTURING_PHASE;
   static readonly AT_TARGET: number = AT_TARGET;
   static readonly BUBBLING_PHASE: number = BUBBLING_PHASE;
-  readonly NONE: number = NONE;
-  readonly CAPTURING_PHASE: number = CAPTURING_PHASE;
-  readonly AT_TARGET: number = AT_TARGET;
-  readonly BUBBLING_PHASE: number = BUBBLING_PHASE;
+  @reflect get NONE(): number { return NONE; }
+  @reflect get CAPTURING_PHASE(): number { return CAPTURING_PHASE; }
+  @reflect get AT_TARGET(): number { return AT_TARGET; }
+  @reflect get BUBBLING_PHASE(): number { return BUBBLING_PHASE; }
 
   #type: string;
   #bubbles: boolean;
