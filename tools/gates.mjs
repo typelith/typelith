@@ -422,7 +422,7 @@ let changedInfo;
 if (changedBase !== undefined) {
   try {
     changedInfo = changedFiles(REPO_ROOT, changedBase);
-    impact = analyzeImpact(changedInfo.files, root);
+    impact = analyzeImpact(changedInfo.files, root, changedInfo.mergeBase);
     console.log(`--changed ${changedBase}: merge base ${changedInfo.mergeBase.slice(0, 12)}, ${changedInfo.files.length} changed files; ` +
       `affected packages ${impact.fullFallback ? "all" : impact.affectedPackages.size}, affected crates ${impact.fullFallback ? "all" : impact.affectedCrates.size}`);
     if (impact.fullFallback) console.log(`cannot tell which gates are unaffected, running all: ${impact.fallbackReason}`);
@@ -663,7 +663,7 @@ function inspectorArchive() {
 
 function ensureShardsIfNeeded() {
   if (inspectorArchiveReady || !hostTriple) return;
-  if (impact && !impact.fullFallback && !impact.domains.cargo.run && !impact.domains.compiler.run && !impact.changedTests.size && !impact.corpusChanged) return;
+  if (impact && !impact.fullFallback && !impact.domains.cargo.run && !impact.domains.compiler.run && !impact.changedTests.size && !impact.corpusChanged && !impact.changedSuites.length) return;
   return inspectorArchive();
 }
 
@@ -821,7 +821,7 @@ function gateOf(row, gate = STEPS[row.step]) {
   if (!gate) throw new Error(`gates: nothing runs the step ${row.step} of ${row.id}`);
   if (row.light) return named(row.step, gate);
   // a step that is a test file of its own also runs when that file changed
-  const itself = row.files && [...impact?.changedTests ?? []].some(file => row.files.test(file));
+  const itself = impact?.changedSuites.some(suite => suite.step === row.step) || (row.files && [...impact?.changedTests ?? []].some(file => row.files.test(file)));
   const byChange = row.domain && !itself ? scoped(row.domain, row.step, gate) : gate;
   return row.lane ? laneScoped(row.lane, row.step, byChange) : typeof byChange === "function" ? named(row.step, byChange) : byChange;
 }
