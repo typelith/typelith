@@ -5,7 +5,9 @@ import { loadNative } from './load-native.mjs';
 import { LapisCompositor, hotReloadCallback } from './native-double.mjs';
 
 const log = [];
-const record = name => function (...args) { log.push([this, name, ...args]); return name === 'a11yWanted' ? 1 : name === 'setPathData' || name === 'setClipPath' ? -1 : name === 'valueGet' ? NaN : 0; };
+/** Whether somebody reads the accessibility tree. */
+let read = true;
+const record = name => function (...args) { log.push([this, name, ...args]); return name === 'a11yWanted' ? Number(read) : name === 'setPathData' || name === 'setClipPath' ? -1 : name === 'valueGet' ? NaN : 0; };
 Object.setPrototypeOf(LapisCompositor.prototype, new Proxy({}, { get: (_, name) => typeof name === 'string' ? record(name) : undefined }));
 /** What a window's compositor was asked, by name; the log is emptied. */
 const taken = (session, ...names) => log.splice(0).filter(([host, name]) => host === session.compositor && names.includes(name)).map(([, ...call]) => call);
@@ -137,6 +139,29 @@ test('the frame of a window sends its own accessibility tree', () => {
   withSurface(b, a11yFrame);
   assert.equal(taken(b, 'a11yCommit').length, 1);
   close();
+});
+
+test('the accessibility tree goes with its last reader and comes back whole', t => {
+  const [a, , close] = windows();
+  t.after(() => { read = true; close(); });
+  withSurface(a, () => {
+    const root = getNativeHost().createElement(1); I.inputState().root = root;
+    const { a11y } = new NativeHost(root);
+    const frame = now => { log.length = 0; a11yFrame(now); return log.map(([, name, , , full]) => name === 'beginSemantics' ? full : name); };
+    read = false;
+    assert.deepEqual([frame(1), a11y.semantics], [['a11yWanted'], undefined]);
+    read = true;
+    frame(2);
+    const first = a11y.semantics;
+    assert.ok(first);
+    frame(3);
+    assert.equal(a11y.semantics, first, 'kept from frame to frame');
+    read = false;
+    assert.deepEqual([frame(4), a11y.semantics], [['a11yWanted'], undefined]);
+    read = true;
+    frame(5);
+    assert.ok(a11y.semantics !== undefined && a11y.semantics !== first);
+  });
 });
 
 test('a window keeps a resize observer only while it observes', () => {

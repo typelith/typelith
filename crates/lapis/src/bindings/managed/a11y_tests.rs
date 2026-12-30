@@ -47,6 +47,7 @@ fn a_list_that_goes_while_it_scrolls_is_not_corrected() {
         session.begin().unwrap();
         host.session = Some(session);
         let _scope = host.enter_host();
+        a11y::host().activate();
         let (root, list) = (host.ui.create_element(1), host.ui.create_element(1));
         for size in [0, 1] { host.ui.set_style_value(list, size, 1, 16.); }
         host.ui.insert(root, list, 0);
@@ -126,6 +127,7 @@ fn what_the_compositor_moves_is_where_it_is_shown_for_the_reader() {
     let mut p = Page::new();
     let shared = p.host.host.clone();
     let _scope = lapis_host::session::enter(shared);
+    a11y::host().activate();
     let root = p.root;
     p.host.begin_scene(root as f64).unwrap();
     let panel = p.at(root, [10., 10., 60., 40.]);
@@ -162,6 +164,34 @@ fn what_the_compositor_moves_is_where_it_is_shown_for_the_reader() {
     for _ in 0..4 { p.frame(); }
     let bound = p.host.ui.moves(p.host.ui.index(panel)).is_some();
     assert_eq!((bound, p.place(button)[1]), (false, 15.));
+    p.host.shut_down();
+}
+
+/// A client of the inspector reads the records and nobody the updates: none waits, and nothing is kept once the client left. The
+/// screen reader that comes later gets the whole tree.
+#[cfg(lith_inspect)]
+#[test]
+fn updates_wait_for_a_screen_reader_only() {
+    let _serial = crate::SESSION_TEST_LOCK.lock();
+    let mut p = Page::new();
+    let _scope = lapis_host::session::enter(p.host.host.clone());
+    let root = p.root;
+    p.host.begin_scene(root as f64).unwrap();
+    let list = p.at(root, [0., 0., 50., 50.]);
+    let page = |p: &mut Page| {
+        p.host.apply_semantics(true, root, root, vec![], vec![record(root, Role::Window, &[list]), record(list, Role::ScrollView, &[])]);
+        p.host.a11y_commit(0.)
+    };
+    assert!(!p.host.a11y_wanted());
+    a11y::host().inspect(true);
+    assert!(p.host.a11y_wanted() && page(&mut p) && a11y::watching());
+    a11y::host().announce("saved".into(), false);
+    assert!(a11y::host().take(0.).is_empty());
+    a11y::host().inspect(false);
+    assert!(!p.host.a11y_wanted() && p.host.a11y.sem.is_none() && !a11y::watching());
+    a11y::host().activate();
+    assert!(p.host.a11y_wanted() && page(&mut p));
+    assert!(matches!(&a11y::host().take(0.)[..], [Delivery::Update(u)] if u.tree.is_some()));
     p.host.shut_down();
 }
 
@@ -202,6 +232,7 @@ fn records(ui: &Ui, h: i64, roles: &HashMap<i64, (Role, u32)>, hidden: &HashSet<
 fn any_change_of_the_page_fits_the_tree_of_the_reader() {
     for seed in 1..=60u64 {
         let _scope = lapis_host::session::enter(Arc::default());
+        a11y::host().activate();
         let mut rng = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15));
         let mut ui = Ui::default();
         let root = ui.create_element(1);

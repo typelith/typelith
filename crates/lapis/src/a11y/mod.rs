@@ -92,6 +92,9 @@ struct State {
     targets: HashMap<NodeId, i64>,
     /// The adapter is active (a screen reader has queried it)
     active: bool,
+    /// A client of the inspector reads the tree
+    #[cfg(lith_inspect)]
+    inspected: bool,
     /// The UI worker must send a full tree next frame (activation, adapter rebuilt)
     need_full: bool,
     mailbox: VecDeque<Delivery>,
@@ -130,9 +133,32 @@ pub fn host() -> Arc<Host> {
 }
 
 impl Host {
-    /// UI worker: whether to (keep) maintaining the semantic tree: a screen reader has activated it, or `LITH_UI_A11Y=1`.
+    /// UI worker: whether to (keep) maintaining the semantic tree: a screen reader has activated it, a client of the inspector reads
+    /// it, or `LITH_UI_A11Y=1`.
     pub fn wanted(&self) -> bool {
-        self.forced || self.state.lock().active
+        let s = self.state.lock();
+        #[cfg(lith_inspect)]
+        if s.inspected { return true; }
+        self.forced || s.active
+    }
+    /// The first client of the inspector came, or the last one left. Takes effect in the next frame.
+    #[cfg(lith_inspect)]
+    pub(crate) fn inspect(&self, on: bool) {
+        let mut s = self.state.lock();
+        s.need_full |= on;
+        s.inspected = on;
+    }
+    /// UI worker: nobody wants the tree any more, and what was kept of it goes.
+    pub(crate) fn forget(&self) {
+        {
+            let mut s = self.state.lock();
+            s.targets.clear();
+            s.runs.clear();
+            s.scrolls.clear();
+            s.set_values.clear();
+            s.focus = None;
+        }
+        watch(Vec::new());
     }
     /// UI worker: the adapter wants a full tree (takes the flag).
     pub fn take_need_full(&self) -> bool {
@@ -148,7 +174,8 @@ impl Host {
             s.runs = out.runs;
             s.focus = Some(out.update.focus);
             s.scrolls = out.scrolls.into_iter().map(|info| (info.id, info)).collect();
-            s.mailbox.push_back(Delivery::Update(out.update));
+            // Without a screen reader nothing empties the mailbox. The one that comes later is sent the whole tree.
+            if self.forced || s.active { s.mailbox.push_back(Delivery::Update(out.update)); }
             let mut g: Vec<u64> = s.scrolls.values().map(|i| i.handle).collect();
             g.sort_unstable();
             g.dedup();
@@ -158,7 +185,8 @@ impl Host {
     }
     /// UI worker: one announcement, queued after the updates already in the mailbox.
     pub fn announce(&self, text: String, assertive: bool) {
-        self.state.lock().mailbox.push_back(Delivery::Announce { text, assertive });
+        let mut s = self.state.lock();
+        if self.forced || s.active { s.mailbox.push_back(Delivery::Announce { text, assertive }); }
     }
     /// Inspect enters the same target-validated queue as an AT action. The
     /// event itself goes into T1's EventSeg, including in headless sessions.
@@ -499,6 +527,7 @@ mod tests {
     #[test]
     fn scroll_corrections_are_rate_limited_and_settle() {
         let h = fresh();
+        h.activate();
         let id = NodeId(9);
         let mut node = Node::new(Role::ScrollView);
         let logical = Rect::new(0.0, 100.0, 200.0, 300.0);
