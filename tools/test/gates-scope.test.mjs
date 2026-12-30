@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { resolvesAlike } from "../gates/base.mjs";
 import { changedFiles, mergeBase } from "../gates/change.mjs";
-import { inputsOf, REPO_ROOT, select, unread } from "../gates/scope.mjs";
+import { inputsOf, REPO_ROOT, select, unfollowed, unread } from "../gates/scope.mjs";
 
 const src = "packages/compiler/src/", test = name => `packages/compiler/test/${name}.test.mjs`;
 /** Whether a change of `path` runs `what`, a suite or a test file. */
@@ -37,6 +37,7 @@ describe("what a changed file reaches", () => {
   it("a command of lith that no build goes through runs its tests, not every program", () => {
     doesNot(src + "driver/commands/templates.json", "compiler/corpus-dev", "packages/db/test/e2e-sqlite.test.mjs");
     doesNot(src + "host/commands/npm.ts", "compiler/corpus-dev");
+    does(src + "driver/commands/templates.json", "product/crates");
   });
 
   it("a crate of one native module runs the programs that import it", () => {
@@ -44,12 +45,13 @@ describe("what a changed file reaches", () => {
     doesNot("crates/lith-image/src/resize.rs", "packages/db/test/e2e-sqlite.test.mjs", "compiler/corpus-dev");
     does("crates/lith-db-sqlite/src/lib.rs", "packages/db/test/e2e-sqlite.test.mjs");
     does("crates/lith-http23/base/src/exchange.rs", "packages/http/test/native.test.mjs");
+    does("crates/lapis-path/src/lib.rs", "packages/lapis-editor/test/counters/ime.test.mjs"); // it names the directory of lapis-edit, for cargo
     does("crates/lapis-host/src/lib.rs", "packages/lapis/test/host/native-primitives.test.mjs");
     for (const [path, crate] of [["crates/lith-http23/base/src/exchange.rs", "lith-http23-base"], ["crates/lith-abi/src/lib.rs", "lith-core"], ["crates/inspect-cfg.rs", "lith-io"]]) assert.equal(select([path]).crates.has(crate), true, `${path} → ${crate}`);
   });
 
   it("a file outside the crates that one includes runs its cargo tests", () => {
-    for (const [path, crate] of [["packages/std/src/intl/text.ts", "lith-intl"], ["packages/lapis/test/fixtures/mask-cases.tsv", "lapis-edit"], ["packages/lapis/test/fixtures/gesture-cases.json", "lapis"],
+    for (const [path, crate] of [["packages/std/src/intl/text.ts", "lith-intl"], ["packages/lapis/test/fixtures/mask-cases.tsv", "lapis-edit"], ["packages/lapis/test/fixtures/gesture-cases.json", "lapis"], ["packages/bindgen-runtime/src/bincode-le.ts", "lith-bindgen-conformance"],
       ["packages/compiler/src/driver/toolchain/layout-hash.gen.ts", "lith-abi"]]) assert.equal(select([path]).crates.has(crate), true, `${path} → ${crate}`);
   });
 
@@ -69,6 +71,8 @@ describe("what a changed file reaches", () => {
   });
 
   it("data of tests runs the tests that read it", () => {
+    does("tools/lapis/ir-audit-baseline.json", "lapis/ir-audit"); // an argument of its row
+    does("packages/lapis-kit/recipes.json", "lapis/ir-audit"); // a macro reads it
     does("tests/trace/own/this-probes.ts", "compiler/corpus-dev", test("corpus-reference"));
     doesNot("tests/trace/own/this-probes.ts", "tools/test/gates-shard.test.mjs", "packages/db/test/e2e-sqlite.test.mjs");
     does("crates/lith-barcode/tests/fixtures/chinese.txt", "packages/lapis-kit/test/qr.test.mjs");
@@ -79,6 +83,30 @@ describe("what a changed file reaches", () => {
   it("a manifest counts for who resolves an import only when it says something else to them", () => {
     does("packages/db/package.json", "packages/db/test/e2e-sqlite.test.mjs", "product/npm-packages");
     for (const path of ["pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json"]) assert.match(select([path]).all, /decides what every module resolves to/);
+  });
+
+  it("what a shared file only lists is no input of all that read it", () => {
+    doesNot("packages/lapis/src/styling/color.ts", "packages/db/test/e2e-sqlite.test.mjs");
+    doesNot(src + "fe/diag.ts", "rust/clippy");
+    doesNot("packages/lapis-kit/src/tabs.tsx", "packages/compiler/test/gate-boundaries.test.mjs");
+    doesNot("packages/clipboard/src/index.ts", "tools/test/ci-plan.test.mjs", "tools/test/gates-base.test.mjs");
+    doesNot("crates/lith-db-sqlite/src/lib.rs", "packages/compiler/test/driver-target.test.mjs");
+    does("packages/http/README.md", "product/npm-packages");
+    doesNot("packages/http/README.md", "packages/compiler/test/driver-multi-entry.test.mjs");
+    does("packages/tsconfig/tsconfig.json", "packages/db/test/e2e-sqlite.test.mjs");
+  });
+
+  it("a file that is removed runs what read it", () => {
+    // each of them is one of a listed directory, or of a list that is made by going through directories
+    does("crates/lith-io/src/gone.rs", "rust/default", "compiler/corpus-dev", "build/runtime");
+    does(src + "driver/watch/gone.ts", "build/lith", "compiler/corpus-dev");
+    does("tests/trace/own/gone.ts", "compiler/corpus-dev");
+    assert.equal(select(["packages/lapis/test/fixtures/gone.json"]).files.size > 0, true);
+    assert.deepEqual([...select([test("gone")]).files], []);
+  });
+
+  it("the scripts and descriptions of the D-Bus bindings run the test that finds them by a pattern", () => {
+    for (const path of ["packages/keychain/bindgen/linux/gen.sh", "packages/clipboard/src/gen/new.dbus.gen.ts"]) does(path, test("bindgen-dbus-packages"));
   });
 
   it("an empty change is nothing to choose by", () => assert.match(select([]).all, /nothing is changed/));
@@ -99,6 +127,9 @@ describe("how suites are started", () => {
     const { suites } = select([".github/workflows/pr.yml"]);
     assert.ok([...suites].some(id => id.startsWith("lean/")) && [...suites].some(id => id.startsWith("rust/")) && suites.size < 14, [...suites].join(" "));
     assert.ok(kinds(".github/workflows/pr.yml").length > 0);
+    // what an action runs to set a machine up, too
+    assert.ok([...select(["tools/build/llvm-release.mjs"]).suites].some(id => id.startsWith("compiler/") || id.startsWith("lapis/")));
+    assert.match(select(["mise.toml"]).all, /which Node/);
   });
   it("a workflow of main or daily runs what reads it, and no more", () => {
     for (const path of [".github/workflows/daily.yml", ".github/workflows/main.yml"]) assert.ok(select([path]).suites.size <= 1, path);
@@ -121,8 +152,7 @@ describe("the graph", () => {
   });
 
   it("follows every path that leads into too much, or a suite says what is meant", () => {
-    unread();
-    assert.deepEqual([...new Set(inputsOf().vague.map(({ file, path }) => `${file}: ${path || "the whole repository"}`))].sort(), []);
+    assert.deepEqual(unfollowed(), []);
   });
 });
 

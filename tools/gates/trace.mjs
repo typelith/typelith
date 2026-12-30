@@ -35,7 +35,7 @@ export function readsOf(lines, inputs) {
 
 /** What of `reads` is not in the closure of `unit`. Tests that a listing shows are no input (within). */
 export function holesOf(unit, reads, inputs) {
-  const from = reached(inputs, [...unit.starts, ...LOADED]), many = [...from.keys()].filter(node => /^(?:below|project):/.test(node)), nodes = new Set([...from.keys()].map(node => node.replace(/^(?:run|program|loads|code|manifest):/, "")));
+  const from = reached(inputs, [...unit.starts, ...LOADED]), many = [...from.keys()].filter(node => /^(?:below|project):/.test(node)), nodes = new Set([...from.keys()].map(node => node.replace(/^(?:run|program|loads|code|config|manifest):/, "")));
   return [...reads].filter(([file, how]) => !nodes.has(file) && !many.some(node => within(node, file)) && !HARNESS_FILE.test(file) && !RESOLUTION.includes(file) && !NOBODY.some(pattern => pattern.test(file)) && !(how !== "opened" && file.endsWith(".test.mjs")));
 }
 

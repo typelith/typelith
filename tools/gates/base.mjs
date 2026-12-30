@@ -77,6 +77,26 @@ export function onlyScripts(root, base) {
   return isDeepStrictEqual(was, is);
 }
 
+/** The sections of a Cargo.toml, without comments. A `#` in a string would only keep more of a line than is needed. */
+function sectionsOf(text) {
+  const sections = new Map([["", []]]);
+  let section = sections.get("");
+  for (const line of text.split("\n").map(line => line.replace(/^\s*#.*$/, "").trim()).filter(Boolean)) {
+    const [, header] = /^\[([^\]]+)\]/.exec(line) ?? [];
+    if (header !== undefined) sections.set(header, section = sections.get(header) ?? []);
+    else section.push(line);
+  }
+  return sections;
+}
+
+/** The sections of lints that differ in the root manifest of Cargo, or undefined when something else does as well. */
+export function cargoChanges(root, base) {
+  let was, now;
+  try { was = sectionsOf(git(root, "show", base + ":Cargo.toml")); now = sectionsOf(readFileSync(join(root, "Cargo.toml"), "utf8")); } catch { return undefined; } // new or gone
+  const changed = [...new Set([...was.keys(), ...now.keys()])].filter(name => !isDeepStrictEqual(was.get(name), now.get(name)));
+  return changed.every(name => name.startsWith("workspace.lints.")) ? changed : undefined;
+}
+
 /** Fields of a package.json that decide what an import of the package loads, and how. The others are for people and registries. */
 const RESOLVED = ["name", "type", "main", "types", "exports", "imports", "lith", "sideEffects", "dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 

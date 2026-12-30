@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { gateResultOf } from "../../../formal/budget.mjs";
-import { root, script } from "./shared.mjs";
+import { orNotRun, root, run, script } from "./shared.mjs";
 
 export function missingLake() {
   if (spawnSync("lake", ["--version"], { stdio: "ignore" }).error?.code === "ENOENT") return { ok: false, notRun: true, why: "missing lake: this machine has no Lean" };
@@ -15,6 +15,7 @@ export const suites = {
     const r = spawnSync("bash", ["formal/check.sh"], { cwd: root, stdio: "inherit" });
     return r.error ? { ok: false, why: `cannot run bash: ${r.error.message}` } : gateResultOf(r.status);
   },
+  "lean/admission": () => missingLake() ?? orNotRun(run("bash", ["formal/canaries/guard.sh"])),
   "lean/types": () => {
     const missing = missingLake();
     if (missing) return missing;
