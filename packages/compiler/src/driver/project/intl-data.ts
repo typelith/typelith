@@ -11,6 +11,7 @@ import type { IntlDataFile } from "../../emit/runtime/m5-native-app.ts";
 import type { ReadonlyFileSystem } from "../../fe/base.ts";
 import { openTier0 } from "../cache/store.ts";
 import { hashParts } from "../cache/keys.ts";
+import { Sha256 } from "../../hir/shared/hash.ts";
 import type { DriverHost } from "../host.ts";
 import { readProjectLithConfig } from "./lith-config.ts";
 
@@ -49,14 +50,17 @@ export function intlDataFile(
   locales = [...locales].sort();
   groups = [...groups].sort();
   const key = hashParts("intl:v1", [host.intlData.id(), locales.join(","), groups.join(",")]);
-  const file = host.join(workDir, `intl-data-${key}.bin`);
+  // Named by what it holds: the program root names the file, not its bytes, so the name has to change when they do and only then
+  const fileOf = (bytes: Uint8Array): string => host.join(workDir, `intl-data-${new Sha256().updateBytes(bytes).digestHex()}.bin`);
   const generate = (): Uint8Array => host.intlData.generate(locales, groups);
   if (cacheDir === undefined) {
     const bytes = generate();
+    const file = fileOf(bytes);
     host.writeFileAtomic(file, bytes);
     return { path: file, size: bytes.byteLength };
   }
   const bytes = openTier0(host, cacheDir, host.stderr).through("intl", key, () => "ICU data", generate);
+  const file = fileOf(bytes);
   host.writeFileAtomic(file, bytes); // .incbin consumes the unwrapped bytes
   return { path: file, size: bytes.byteLength };
 }
