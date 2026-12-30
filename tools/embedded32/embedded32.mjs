@@ -7,7 +7,8 @@ import { defaultCacheDir } from "../../packages/host-node/src/cache-root.mjs";
 import emulators from "./embedded32.json" with { type: "json" };
 
 const target = "thumbv8m.main-none-eabihf";
-const cache = join(defaultCacheDir(), "embedded32");
+// Not LITH_CACHE_DIR: a step of the gates runs with one of its own, and has to find what `setup` put there without it
+const cache = join(defaultCacheDir({}), "embedded32");
 const emulator = emulators[`${process.platform}-${process.arch}`];
 const host = execFileSync("rustc", ["--print", "sysroot"], { encoding: "utf8" }).trim();
 
