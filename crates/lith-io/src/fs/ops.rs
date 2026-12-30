@@ -216,7 +216,6 @@ pub async fn remove_file(p: &Path, guest: &str) -> Result<(), FsError> {
     tokio::fs::remove_file(p).await.map_err(|e| io_error(&e, "unlink", guest))
 }
 
-/// Entries are not sorted.
 pub async fn read_dir(p: &Path, guest: &str) -> Result<Vec<DirEntry>, FsError> {
     let e = |x: io::Error| io_error(&x, "scandir", guest);
     let mut rd = tokio::fs::read_dir(p).await.map_err(e)?;
@@ -230,6 +229,7 @@ pub async fn read_dir(p: &Path, guest: &str) -> Result<Vec<DirEntry>, FsError> {
         };
         out.push(DirEntry { name: entry.file_name().to_string_lossy().into_owned(), kind });
     }
+    super::blocking::sort_entries(&mut out);
     Ok(out)
 }
 
