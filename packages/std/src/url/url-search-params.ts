@@ -1,6 +1,6 @@
 import { Utf8Sequence, utf8Step, PENDING, RECONSUME } from "../text/utf8-sequence.js";
 import { __PlatformObject } from "../values/platform.js";
-import { str, internalFields } from "lith:internal:core";
+import { str, internal } from "lith:internal:core";
 import { TypeError, URIError } from "../values/errors.js";
 import { __rt_toString, __isPrimitive } from "../values/core.js";
 import { __PairIterator } from "../collections/iter.js";
@@ -207,7 +207,7 @@ export function usv(x: unknown): string {
   return String$toWellFormed(__rt_toString(x));
 }
 
-@internalFields
+@internal
 export class URLSearchParams extends __PlatformObject {
   __list: string[][] = [];
   __url: URL | null = null;

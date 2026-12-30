@@ -1,6 +1,6 @@
 import { RingQueue } from "./queue.js";
 import { __PlatformObject } from "../values/platform.js";
-import { is, str, internalFields } from "lith:internal:core";
+import { is, str, internal } from "lith:internal:core";
 import { RangeError, TypeError } from "../values/errors.js";
 import { __isPrimitive, __rt_toString } from "../values/core.js";
 import { Uint8Array as __RtUint8Array, __isDetachedBuffer, __viewByteOffset } from "../binary/buffer.js";
@@ -68,7 +68,7 @@ export function __isReadableStream(x: unknown): x is ReadableStream<unknown> {
   return x instanceof ReadableStream;
 }
 
-@internalFields
+@internal
 export class ReadableStream<R> extends __PlatformObject {
   __state: number = R_READABLE;
   __reader: ReadableStreamDefaultReader<unknown> | ReadableStreamBYOBReader | null = null;
@@ -186,7 +186,7 @@ export class ReadableStream<R> extends __PlatformObject {
 
 // ---- readers ---------------------------------------------------------------------------------
 
-@internalFields
+@internal
 export class ReadableStreamDefaultReader<R> extends __PlatformObject {
   __stream: ReadableStream<unknown> | null = null;
   __closedPromise: Promise<unknown>;
@@ -276,7 +276,7 @@ export function __rsIsErrored(stream: ReadableStream<unknown>): boolean {
 
 // ---- the default controller (§4.6, §4.9.4) -----------------------------------------------------
 
-@internalFields
+@internal
 export class ReadableStreamDefaultController<R> {
   __stream: ReadableStream<unknown>;
   __queue: __SizedQueue = new __SizedQueue();
@@ -404,7 +404,7 @@ export abstract class __ByteSource {
 
 // ---- ReadableByteStreamController (§4.7) -----------------------------------------------------------
 
-@internalFields
+@internal
 export class ReadableByteStreamController {
   __stream: ReadableStream<unknown>;
   __autoAllocateChunkSize: unknown;

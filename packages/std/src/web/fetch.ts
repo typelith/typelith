@@ -1,5 +1,5 @@
 import type { HttpTransfer } from "lith:internal:system";
-import { str, internalFields } from "lith:internal:core";
+import { str, internal } from "lith:internal:core";
 import { __PlatformObject } from "../values/platform.js";
 import { Http, type HttpExchange, type HttpListener } from "lith:internal:system";
 import { RangeError, TypeError } from "../values/errors.js";
@@ -33,7 +33,7 @@ const MAX_BODY = 1073741824;
 // ---- bodies ---------------------------------------------------------------------------------------------------------------
 
 // A body held as bytes, when somebody asks for it as a stream. Each stream gets its own copy (clones share the bytes).
-@internalFields
+@internal
 class MemoryByteSource extends __ByteSource {
   __bytes: Uint8Array | null;
   __offset = 0;
@@ -98,7 +98,7 @@ class ProxyRequest extends __ReadRequest {
 
 // Only explicit whole-body consumers collect. Yield between synchronous
 // reads so that a pre-filled queue cannot grow the call stack.
-@internalFields
+@internal
 class __CollectRequest extends __ReadRequest {
   __reader: ReadableStreamDefaultReader<unknown>;
   __promise: Promise<unknown>;
@@ -136,7 +136,7 @@ class __CollectRequest extends __ReadRequest {
   }
 }
 
-@internalFields
+@internal
 export class __Body extends __PlatformObject {
   __headers: Headers = new Headers();
   __hasBody: boolean = false;
@@ -291,7 +291,7 @@ function responseStatus(value: unknown): number { return __toNumber(value) & 0xf
 
 export type __ResponseInit = { headers: unknown; status: unknown; statusText: unknown };
 
-@internalFields
+@internal
 export class Response extends __Body {
   __status: number = 200;
   __statusText: string = "";
@@ -389,7 +389,7 @@ function __normalizeMethod(m: string): string {
 
 type __RequestInit = { method: unknown; headers: unknown; body: unknown; redirect: unknown; signal: unknown; duplex: unknown };
 
-@internalFields
+@internal
 export class Request extends __Body {
   __exchange: HttpExchange | null = null;
   __upgrade: Response | null = null;

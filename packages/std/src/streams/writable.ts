@@ -1,6 +1,6 @@
 import { RingQueue } from "./queue.js";
 import { __PlatformObject } from "../values/platform.js";
-import { is, internalFields } from "lith:internal:core";
+import { is, internal } from "lith:internal:core";
 // WritableStream (WHATWG Streams §5, platform plan S1).
 // Spec snapshot: https://streams.spec.whatwg.org/commit-snapshots/312b67e396a8511a2a984eb90ce4b2e00283c366/
 //
@@ -78,7 +78,7 @@ export function __isWritableStream(x: unknown): x is WritableStream<unknown> {
   return x instanceof WritableStream;
 }
 
-@internalFields
+@internal
 export class WritableStream<W> extends __PlatformObject {
   __state: number = W_WRITABLE;
   __storedError: unknown = undefined;
@@ -145,7 +145,7 @@ export function __wsCreate(sink: __WritableSink, hwm: number, size: unknown): Wr
 
 // ---- writers ---------------------------------------------------------------------------------
 
-@internalFields
+@internal
 export class WritableStreamDefaultWriter<W> extends __PlatformObject {
   __stream: WritableStream<unknown> | null;
   __readyPromise: Promise<unknown>;
@@ -529,7 +529,7 @@ export function __wsIsClosed(stream: WritableStream<unknown>): boolean {
 
 // ---- the default controller (§5.4, §5.5.4) -----------------------------------------------------
 
-@internalFields
+@internal
 export class WritableStreamDefaultController<W> {
   __stream: WritableStream<unknown>;
   __queue: __SizedQueue = new __SizedQueue();

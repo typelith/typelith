@@ -2,7 +2,7 @@
 // slices retain their byte source, including a file that has not been opened.
 import { __PlatformObject } from "../values/platform.js";
 import { Os, type StaticAsset } from "lith:internal:system";
-import { f64, internalFields } from "lith:internal:core";
+import { f64, internal } from "lith:internal:core";
 import { __bytesOfBufferSource, __utf8Encode } from "./buffer.js";
 import { __rt_toString } from "../values/core.js";
 import { Crypto$randomUUID } from "../crypto/crypto.js";
@@ -114,7 +114,7 @@ class __PlanReader {
   }
 }
 
-@internalFields
+@internal
 export class Blob extends __PlatformObject {
   #parts: (Uint8Array | Blob)[] = [];
   #hasDiskPart = false;

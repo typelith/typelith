@@ -21,7 +21,7 @@ function load(name, imports) {
   // The base class of platform objects has no part in the system.
   const base = name === "values/platform" ? {} : { "values/platform.js": load("values/platform", {}) };
   const seen = spec => spec.startsWith(".") ? posix.join(posix.dirname(name), spec) : spec;
-  Function("exports", "require", outputText)(result, spec => spec === "lith:internal:core" ? { internalFields() {}, ...imports[spec] } : imports[seen(spec)] ?? base[seen(spec)] ?? {});
+  Function("exports", "require", outputText)(result, spec => spec === "lith:internal:core" ? { internal() {}, ...imports[spec] } : imports[seen(spec)] ?? base[seen(spec)] ?? {});
   return result;
 }
 
@@ -734,14 +734,14 @@ test("a std class keeps its internal fields out of Object.keys, JSON, spread, fo
   assert.doesNotMatch(logged, /__\w+:|secret-token/);
 });
 
-test("every std class with a __ field is marked @internalFields", () => {
+test("every std class with a __ field is marked @internal", () => {
   const src = new URL("../src/", import.meta.url);
   const unmarked = [];
   for (const file of readdirSync(src, { recursive: true }).filter(name => name.endsWith(".ts"))) {
     const tree = ts.parse(file, readFileSync(new URL(file, src), "utf8"));
     const visit = node => {
       if (ts.isClassDeclaration(node) && node.members.some(m => ts.isPropertyDeclaration(m) && m.name.getText(tree).startsWith("__"))
-        && !node.modifiers?.some(m => ts.isDecorator(m) && m.expression.getText(tree) === "internalFields")) unmarked.push(`${file}: ${node.name?.text}`);
+        && !node.modifiers?.some(m => ts.isDecorator(m) && m.expression.getText(tree) === "internal")) unmarked.push(`${file}: ${node.name?.text}`);
       node.forEachChild(visit);
     };
     visit(tree);

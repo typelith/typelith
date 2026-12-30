@@ -1,6 +1,6 @@
 import { __rsReaderGenericInitialize, __rsReaderGenericRelease } from "./iteration.js";
 import { RingQueue } from "./queue.js";
-import { is, str, internalFields } from "lith:internal:core";
+import { is, str, internal } from "lith:internal:core";
 import { RangeError, TypeError } from "../values/errors.js";
 import { __toNumber } from "../values/core.js";
 import { ArrayBuffer as __RtArrayBuffer, __isDetachedBuffer, __viewByteOffset } from "../binary/buffer.js";
@@ -156,7 +156,7 @@ export function __rbsRespondInternal(c: ReadableByteStreamController, bytesWritt
 
 // ---- ReadableStreamBYOBRequest (§4.8) -------------------------------------------------------------
 
-@internalFields
+@internal
 export class ReadableStreamBYOBRequest {
   __controller: ReadableByteStreamController | null;
   __view: unknown;
@@ -189,7 +189,7 @@ export class ReadableStreamBYOBRequest {
 
 // ---- ReadableStreamBYOBReader (§4.5) --------------------------------------------------------------
 
-@internalFields
+@internal
 export class ReadableStreamBYOBReader {
   __stream: ReadableStream<unknown> | null = null;
   __closedPromise: Promise<unknown>;

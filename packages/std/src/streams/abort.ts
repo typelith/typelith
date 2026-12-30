@@ -1,4 +1,4 @@
-import { is, internalFields } from "lith:internal:core";
+import { is, internal } from "lith:internal:core";
 // AbortController / AbortSignal (DOM §3.1–3.2), the part the streams need: a signal with an abort
 // reason, internal abort algorithms (pipeTo's signal, WritableStreamDefaultController.signal),
 // `aborted`, `reason`, `throwIfAborted()`, `AbortSignal.abort()`. AbortSignal is an EventTarget (DOM §3.2): addEventListener /
@@ -38,7 +38,7 @@ function expire(link: Dependent): void {
   __abortSignalAbort(signal, new DOMException("The operation was aborted due to timeout", "TimeoutError"));
 }
 
-@internalFields
+@internal
 export class AbortSignal extends EventTarget {
   __sources: AbortSignal[] | null = null;
   __link: Dependent | null = null;
@@ -240,7 +240,7 @@ export function __abortSignalAbort(s: AbortSignal, reason: unknown): void {
   if (dependents !== null) for (const d of dependents) d.__runAbort();
 }
 
-@internalFields
+@internal
 export class AbortController extends __PlatformObject {
   readonly signal: AbortSignal = new AbortSignal();
   abort(reason?: unknown): void {

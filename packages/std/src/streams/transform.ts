@@ -1,4 +1,4 @@
-import { is, internalFields } from "lith:internal:core";
+import { is, internal } from "lith:internal:core";
 // TransformStream (WHATWG Streams §6, platform plan S1).
 // Spec snapshot: https://streams.spec.whatwg.org/commit-snapshots/312b67e396a8511a2a984eb90ce4b2e00283c366/
 
@@ -17,7 +17,7 @@ import { WritableStream, WritableStreamDefaultController, __WritableSink, __wsCo
 
 type __TransformerView = { cancel: unknown; flush: unknown; readableType: unknown; start: unknown; transform: unknown; writableType: unknown };
 
-@internalFields
+@internal
 export class TransformStream<I, O> extends __PlatformObject {
   __readable: ReadableStream<unknown>;
   __writable: WritableStream<unknown>;
@@ -285,7 +285,7 @@ function __tsUnblockWrite(ts: TransformStream<unknown, unknown>): void {
 
 // ---- the controller (§6.3, §6.4.2) ------------------------------------------------------------
 
-@internalFields
+@internal
 export class TransformStreamDefaultController<O> {
   __stream: TransformStream<unknown, unknown>;
   __transformer: unknown;
