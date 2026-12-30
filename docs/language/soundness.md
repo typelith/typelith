@@ -48,6 +48,7 @@ The M4 certificate (`mir/verification/mir-cert-verify.gen.ts`, generated from th
 | `unknown` to a concrete type | always checked |
 | Method parameter bivariance | the adapter entry checks arguments; a devirtualized direct call checks arguments that are not subtypes of the parameter |
 | A call through a function type | the normal result is checked against the static return type of the call site |
+| The result of `await` | checked once against its static type, at the await |
 | Array covariance | checked where a value is consumed as a narrower type |
 | `arr[i]` out of bounds | yields `undefined`, which fails a later check if used as a number |
 | Missing optional argument through a closure | filled with `undefined`, checked like any argument |

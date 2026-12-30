@@ -90,6 +90,7 @@
 {"name":"own/async-try-catch","src":"5a48a4043c43496f","exit":0}
 {"name":"own/async-unhandled","src":"50340617d2dc92c8","exit":1,"uncaught":"Uncaught Error: async failure"}
 {"name":"own/async-unhandled-value","src":"666988865fcfe72a","exit":1,"uncaught":"Uncaught (in promise) plain string reason","deviation":true}
+{"name":"own/await-checked-once","src":"ff0fb298e6bcc282","exit":0}
 {"name":"own/constructor-return-ignored","src":"fa5961242b066a57","exit":0}
 {"name":"own/ctrl-switch-loop-header","src":"a7637579524c727f","exit":0}
 {"name":"own/devirt-narrower-result","src":"c1747e78b043e80d","exit":0}

@@ -187,7 +187,7 @@ function coroOf(fl: FuncLowerer, n: NodeId, what: string): CoroCtx {
   return fl.coro;
 }
 
-/** A resumed value stays a Value; the check of its type happens where the type is needed (F_CHECK_AT_USE). */
+/** What `yield` gives stays a Value: `next()` may always be called without one. The check of its type happens where the type is needed (F_CHECK_AT_USE). */
 function narrow(fl: FuncLowerer, r: number, ty: number): number {
   const cls = classOf(fl.types, ty);
   if (ty === 0 || ty === MTY_UNKNOWN || cls === CLS_OTHER || cls === CLS_VOID) return r;
@@ -243,7 +243,9 @@ export function awaitValue(fl: FuncLowerer, v: number): number {
 export function lowerAwait(fl: FuncLowerer, n: NodeId, ty: number): number {
   const c = coroOf(fl, n, "await");
   if (c.kind === CORO_GEN) throw fl.ice(n, "await in a (sync) generator");
-  return narrow(fl, awaitValue(fl, fl.expr(asNodeId(fl.seg.slotA(n)))), ty);
+  const r = awaitValue(fl, fl.expr(asNodeId(fl.seg.slotA(n))));
+  // As the result of a call through a function type: checked here once, whatever is done to the value afterwards.
+  return fl.check(r, ty);
 }
 
 export function lowerYield(fl: FuncLowerer, n: NodeId, ty: number): number {

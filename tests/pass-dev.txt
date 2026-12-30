@@ -103,6 +103,7 @@ own/async-ticks
 own/async-try-catch
 own/async-unhandled
 own/async-unhandled-value
+own/await-checked-once
 own/bigint-basic
 own/bigint-boundaries
 own/bigint-compare-edges
