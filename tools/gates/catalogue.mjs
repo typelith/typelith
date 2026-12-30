@@ -109,6 +109,7 @@ export const SUITES = [
     files: /^(?:packages\/compiler\/test\/inspector-record-e2e|tools\/test\/inspector-(?:debugger|session|network))\.test\./ }),
 
   row("product/npm-packages", "npm-packages", "the packed npm packages install into an empty project, and programs with them build", { alone: true, needs: BUILT, domain: "npm" }),
+  row("product/crates", "crates", "a native module built with the packed crates links into a program", { needs: BUILT, domain: "crates" }),
 
   // ---- Daily ----
   row("compiler/corpus-release", "corpus-release", "the trace corpus, release build", { needs: BUILT, lane: "core", tier: "daily", shards: 4 }),
