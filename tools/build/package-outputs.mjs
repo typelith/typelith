@@ -3,6 +3,7 @@
 // archive-check.mjs asks next to the archives.
 //
 //   node tools/build/package-outputs.mjs                    build them, in the order they need each other
+//   node tools/build/package-outputs.mjs --twice            build them twice; fail if the second time changes a file
 //   node tools/build/package-outputs.mjs --stamp <package>  the last step of that package's build
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
@@ -29,6 +30,15 @@ function outputsOf(root, name) {
 /** Every path whose change can change what `outputsProblem` says. */
 export const outputPaths = (root, others) => Object.keys(packages).flatMap(name =>
   [...sourcesOf(root, name, others).map(file => join(root, file)), outputStamp(root, name), ...outputsOf(root, name)]);
+
+/** Every file of the packages that git ignores, with the hash of its content: the outputs and the generated sources. */
+function ignoredFiles(root) {
+  const r = spawnSync("git", ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", ...Object.keys(packages).map(name => "packages/" + name)],
+    { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 });
+  if (r.status !== 0) throw new Error("git ls-files: " + (r.stderr || r.error));
+  return new Map(r.stdout.split("\0").filter(file => file && !file.split("/").includes("node_modules"))
+    .map(file => [file, contentHash(root, [file])]));
+}
 
 const hashes = (root, name) => ({ sources: contentHash(root, sourcesOf(root, name)), outputs: contentHash("", outputsOf(root, name)) });
 
@@ -58,9 +68,23 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // Their type checks read these, and a new checkout does not have them
     const { generate } = await import("../gen.mjs");
     await generate(["rt", "dts"]);
-    for (const name of Object.keys(packages)) {
-      const r = spawnSync(process.execPath, ["--run", "build"], { cwd: join(root, "packages", name), stdio: "inherit" });
-      if (r.status !== 0) process.exit(r.status ?? 1);
+    const build = () => {
+      for (const name of Object.keys(packages)) {
+        const r = spawnSync(process.execPath, ["--run", "build"], { cwd: join(root, "packages", name), stdio: "inherit" });
+        if (r.status !== 0) process.exit(r.status ?? 1);
+      }
+    };
+    build();
+    // A build that reads what one of its later steps writes gives other files the second time
+    if (process.argv[2] === "--twice") {
+      const first = ignoredFiles(root);
+      build();
+      const second = ignoredFiles(root);
+      const changed = [...new Set([...first.keys(), ...second.keys()])].filter(file => first.get(file) !== second.get(file));
+      if (changed.length) {
+        console.error("The second build changed:\n  " + changed.sort().join("\n  "));
+        process.exit(1);
+      }
     }
   }
 }

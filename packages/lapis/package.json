@@ -107,7 +107,7 @@
     }
   },
   "scripts": {
-    "build": "node gen-app-types.mjs && node ../../tools/lapis/gen-style-fields.mjs && node ../../node_modules/typescript7/bin/tsc -p tsconfig.json && node build.mjs && node ../../tools/build/package-outputs.mjs --stamp lapis",
+    "build": "node gen-app-types.mjs && node gen-icon-data.mjs && node ../../tools/lapis/gen-style-fields.mjs && node ../../node_modules/typescript7/bin/tsc -p tsconfig.json && node build.mjs && node ../../tools/build/package-outputs.mjs --stamp lapis",
     "test": "node --run build && node --test --test-concurrency=4 test/signals/*.test.mjs test/ui/*.test.mjs test/motion/*.test.mjs test/host/*.test.mjs test/a11y/*.test.mjs test/sab/*.test.mjs",
     "coverage": "node --test --test-concurrency=4 --experimental-test-coverage --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-include='dist/signals/**/*.js' --test-coverage-include='dist/{index,jsx-runtime,web,motion,testing}.js' --test-coverage-include='dist/{runtime,dom,interaction,styling,collections,window}/*.js' --test-coverage-include='dist/host/{web/{web,web-window,web-classes},testing/testing,native/icons,protocol/contract}.js' --test-coverage-include='../lapis-primitives/dist/components/*.js' test/signals/*.test.mjs test/ui/*.test.mjs test/motion/*.test.mjs"
   },
