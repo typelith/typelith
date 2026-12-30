@@ -41,13 +41,6 @@ function published({ dir, manifest }, set, { version, lith, contract }) {
     homepage: REPOSITORY + "#readme", bugs: REPOSITORY + "/issues", engines: { ...engines, lith: ">=" + lith }, ...(contract ? { lithInterface: contract } : {}), ...rest };
 }
 
-const readme = ({ name, manifest }) => `# ${name}
-
-${manifest.description}.
-
-A package of [Typelith](${REPOSITORY}), which compiles TypeScript to native programs. It is published from every change of \`main\`; interfaces are not stable yet.
-`;
-
 /** Paths of the files below `path`, in no order. */
 function below(dir, path) {
   const full = join(dir, path);
@@ -166,7 +159,7 @@ export function packAll(root, options) {
     addNodeTwins(manifest, files);
     plainImports(files);
     files.set("package.json", Buffer.from(JSON.stringify(manifest, null, 2) + "\n"));
-    files.set("README.md", existsSync(join(one.dir, "README.md")) ? readFileSync(join(one.dir, "README.md")) : Buffer.from(readme(one)));
+    if (existsSync(join(one.dir, "README.md"))) files.set("README.md", readFileSync(join(one.dir, "README.md")));
     // LICENSING.md: a package can have another license than the repository
     files.set("LICENSE", readFileSync(join(root, manifest.license === "MPL-2.0" ? "LICENSE" : `LICENSES/${manifest.license}.txt`)));
     if (existsSync(join(one.dir, "lith-native.json"))) files.set("lith-native.json", readFileSync(join(one.dir, "lith-native.json")));

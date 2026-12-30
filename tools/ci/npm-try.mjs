@@ -1,4 +1,5 @@
 // Installs the packed npm packages as a user gets them, and builds a program of each kind: `lith init`, `npm install`, `lith build`.
+// The examples of the readmes are among these programs.
 //
 //   node tools/ci/npm-try.mjs [--packed <directory of npm-pack.mjs>] [--toolchain <prefix>] [name…]
 //
@@ -21,35 +22,41 @@ import { nativeLith } from "../lib/native-lith.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../.."), { positionals: only, values } = parseArgs({ allowPositionals: true, options: { packed: { type: "string" }, toolchain: { type: "string" } } });
 const target = rustTriple(process.platform, process.arch), prefix = values.toolchain === undefined ? resolve(nativeLith(), "../..") : resolve(values.toolchain);
-const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAE0lEQVR4nGP8z8Dwn4GBgYEJRAAADigCAXyDTmgAAAAASUVORK5CYII=";
-
 const KIT = { "lith.theme.ts": 'export default { extends: ["@lapisui/kit/theme"] };\n' };
-/** Each: the template of `lith init`, packages besides those of the template, files, and what the program prints; or a build with Vite. */
+/** A readme is the source of the example of its package: in its section Example each block whose first line names a file is that file (`// src/main.ts`,
+ * `# locales/de.po`, `<!-- peer.xml -->`), its `npm install` line says what is installed, and its `lith bindgen` lines are run. */
+function example(readme) {
+  const files = {}, section = /^## Example\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(readme)?.[1];
+  if (section === undefined) throw Error("a readme without a section Example");
+  for (const [, block, path] of section.matchAll(/^```\w+\n((?:\/\/|#|<!--) ([\w./-]+\.\w+)(?: -->)?\n[\s\S]*?)^```$/gm)) files[path] = block;
+  const { "package.json": json, ...rest } = files;
+  return { files: rest, manifest: json === undefined ? {} : JSON.parse(json.slice(json.indexOf("\n"))),
+    needs: /^npm install (.+)$/m.exec(readme)?.[1].split(" ") ?? [], commands: [...section.matchAll(/^lith (bindgen [^<>\n]+)$/gm)].map(match => match[1].split(" ")) };
+}
+
+/** Each: the template of `lith init`, the package whose readme is the program, and what it prints; or packages and files of its own. */
 const programs = {
   cli: { template: "cli", prints: "Hello, Lith!\n" },
   lapis: { template: "lapis" },
-  components: { template: "lapis", needs: ["@lapisui/kit", "@lapisui/primitives"], files: { ...KIT,
-    "src/main.tsx": 'import { render } from "@lapisui/core";\nimport { Button } from "@lapisui/kit";\nconst app = render(() => <Button onClick={() => console.log("pressed")}>Hello</Button>, { width: 480, height: 320 });\nawait app.closed;\n' } },
-  editor: { template: "lapis", needs: ["@lapisui/editor"], files: {
-    "src/main.tsx": 'import { render, Text } from "@lapisui/core";\nimport { editor } from "@lapisui/editor";\nconsole.log(typeof editor);\nconst app = render(() => <Text>editor</Text>, { width: 480, height: 320 });\nawait app.closed;\n' } },
-  capabilities: { template: "lapis", needs: ["@lapisui/clipboard", "@lapisui/biometrics"], files: {
-    "src/main.tsx": 'import { render, Text } from "@lapisui/core";\nimport { writeText } from "@lapisui/clipboard";\nimport * as biometrics from "@lapisui/biometrics";\nconsole.log(typeof biometrics);\nconst app = render(() => <Text onClick={() => { void writeText("x"); }}>copy</Text>, { width: 480, height: 320 });\nawait app.closed;\n' } },
-  http: { template: "cli", needs: ["@typelith/http"], files: {
-    "src/main.ts": 'import { connect, listenLocal, local, serve } from "@typelith/http";\nconst server = serve(await listenLocal("./s"), () => new Response("over HTTP/2"));\nconst c = await connect(local("./s"));\nconsole.log(await (await c.fetch("/")).text());\nawait c.close();\nawait server.close();\n' },
-    prints: "over HTTP/2\n" },
+  core: { template: "lapis", readme: "@lapisui/core" },
+  kit: { template: "lapis", readme: "@lapisui/kit" },
+  primitives: { template: "lapis", readme: "@lapisui/primitives" },
+  editor: { template: "lapis", readme: "@lapisui/editor" },
+  clipboard: { template: "lapis", readme: "@lapisui/clipboard" },
+  biometrics: { template: "lapis", readme: "@lapisui/biometrics" },
+  "capability-types": { template: "cli", readme: "@lapisui/capability-types", prints: "UNSUPPORTED_OS\n" },
+  http: { template: "cli", readme: "@typelith/http", prints: "over HTTP/2\n" },
   // a package that this toolchain is too old for
   older: { template: "cli", needs: ["@typelith/http"], files: { "src/main.ts": 'import { serve } from "@typelith/http";\nconsole.log(typeof serve);\n' }, wants: "999.0.0" },
-  db: { template: "cli", needs: ["@typelith/db"], files: {
-    "src/main.ts": 'import { defineSchema, query } from "@typelith/db";\nimport { openSync } from "@typelith/db/sqlite";\nconst schema = defineSchema({ dialect: "sqlite", migrations: [{ version: 1, name: "init", sql: "create table notes (id integer primary key, body text not null);\\n" }] });\nconst db = openSync("./n.sqlite", { schema });\ndb.close();\nconsole.log("opened");\nvoid query;\n' },
-    prints: "opened\n" },
-  image: { template: "cli", needs: ["@typelith/image"], files: {
-    "src/main.ts": `import { probeImage } from "@typelith/image";\nconst info = await probeImage(Uint8Array.fromBase64("${PNG}"));\nconsole.log(info.width, info.height);\n` }, prints: "2 3\n" },
-  i18n: { template: "cli", needs: ["@typelith/i18n"], manifest: { lith: { locales: ["en", "de"], i18n: { catalogs: "locales/{locale}.po" } } }, files: {
-    "locales/en.po": 'msgid ""\nmsgstr ""\n"Language: en\\n"\n', "locales/de.po": 'msgid ""\nmsgstr ""\n"Language: de\\n"\n\nmsgid "Hello {name}"\nmsgstr "Hallo {name}"\n',
-    "src/main.ts": 'import { i18n } from "@typelith/i18n";\nimport { t } from "@typelith/i18n/macro";\nconst greet = (name: string): string => t`Hello ${name}`;\nconsole.log(greet("Ada"));\nawait i18n.setLocale("de");\nconsole.log(greet("Ada"));\n' }, prints: "Hello Ada\nHallo Ada\n" },
-  loro: { template: "cli", needs: ["@typelith/loro"], files: {
-    "src/main.ts": 'import { LoroDoc } from "@typelith/loro";\nconst doc = new LoroDoc();\ndoc.getText("t").insert(0, "native");\nconsole.log(doc.getText("t").toString());\n' }, prints: "native\n" },
+  db: { template: "cli", readme: "@typelith/db", prints: "opened\n" },
+  image: { template: "cli", readme: "@typelith/image", prints: "2 3\n" },
+  i18n: { template: "cli", readme: "@typelith/i18n", prints: "Hello Ada\nHallo Ada\n" },
+  loro: { template: "cli", readme: "@typelith/loro", prints: "native\n" },
+  // needs a session bus to run
+  dbus: { template: "cli", readme: "@typelith/bindgen-dbus", on: "linux" },
   "web-http": { vite: ["@typelith/http"], files: { "index.html": '<script type="module" src="/src/main.ts"></script>\n', "src/main.ts": 'import { serve } from "@typelith/http";\nconsole.log(serve);\n' }, contains: "only in native programs" },
+  "web-compiler": { vite: [], readme: "@lapisui/compiler", files: { "index.html": '<!doctype html><div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
+    "src/main.tsx": 'import "virtual:lapisui/styles";\nimport { render, Text } from "@lapisui/core";\nrender(() => <Text class="p-2">Hello</Text>);\n' } },
   // The Web: what a Vite project gets of the same packages
   "web-lapis": { vite: ["@lapisui/core", "@lapisui/compiler", "@lapisui/kit", "@lapisui/primitives", "@lapisui/editor", "@typelith/i18n", "@typelith/loro", "@typelith/image", "@lapisui/clipboard"], files: { ...KIT,
     "index.html": '<!doctype html><div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
@@ -90,17 +97,24 @@ const run = (cwd, command, ...args) => new Promise((done, failed) => {
   child.on("close", code => code === 0 ? done(out) : failed(Error(`${command} ${args.join(" ")} ended with ${code}\n${all.slice(-3000)}`)));
 });
 
-const failed = [];
+/** Their examples need the SDK of another system, or the package is only what a generated module imports. */
+const NO_PROGRAM = ["@typelith/bindgen-runtime", "@typelith/bindgen-android", "@typelith/bindgen-darwin", "@typelith/bindgen-windows"];
+const failed = [], readmes = new Map(set.map(({ name, file }) => [name, unpack(readFileSync(join(packed, file))).get("README.md").toString("utf8")]));
+for (const name of readmes.keys()) if (!NO_PROGRAM.includes(name) && !Object.values(programs).some(program => program.readme === name)) throw Error("no program is the example of " + name);
 for (const name of only) if (!(name in programs)) throw Error("there is no program " + name);
-for (const [name, { template, needs = [], files = {}, manifest = {}, prints, vite, contains, wants }] of Object.entries(programs)) {
+for (const [name, program] of Object.entries(programs)) {
   if (only.length && !only.includes(name)) continue;
+  const { template, prints, vite, contains, wants, readme, on } = program, shown = readme === undefined ? {} : example(readmes.get(readme));
+  if (on !== undefined && on !== process.platform) { console.log(`NOT RUN  ${name}: only on ${on}`); continue; }
+  const needs = [...new Set([...program.needs ?? [], ...(shown.needs ?? []).map(need => need.replace(/@latest$/, ""))])], files = { ...program.files, ...shown.files }, manifest = shown.manifest ?? program.manifest ?? {};
   const dir = join(temp.path, name), start = Date.now(), read = () => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
   try {
     if (template) await run(temp.path, lith, "init", name, "--template", template);
     else { mkdirSync(dir); writeFileSync(join(dir, "package.json"), JSON.stringify({ name, private: true, type: "module" })); }
     for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), text); }
     writeFileSync(join(dir, "package.json"), JSON.stringify({ ...read(), ...manifest, lith: { ...read().lith, ...manifest.lith } }, null, 2));
-    await run(dir, "npm", "install", ...(vite ? [...vite, "vite@8.4.3"] : needs));
+    await run(dir, "npm", "install", ...(vite ? [...vite, ...needs, "vite@8.4.3"] : needs));
+    for (const args of shown.commands ?? []) await run(dir, lith, ...args);
     if (vite) {
       await run(dir, "npx", "vite", "build");
       if (!existsSync(join(dir, "dist/index.html"))) throw Error("vite build wrote no page");
