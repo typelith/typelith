@@ -73,7 +73,7 @@ test('watch reports an error of the compiler itself and compiles the next save w
 });
 
 test('watch keeps the live image when an in-place save finishes during restart preparation', { timeout: 150000 }, async (t) => {
-  const dir = watchDir(t, 'lith-watch-save-');
+  const dir = realpathSync(watchDir(t, 'lith-watch-save-')); // the changes below are made up, with the paths that a watcher reports
   const main = join(dir, 'main.ts');
   const old = join(dir, 'old');
   mkdirSync(old);

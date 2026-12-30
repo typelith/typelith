@@ -1,6 +1,6 @@
 // A real `lith watch --run` and what the driver-watch-*-e2e tests wait for in its output.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after } from 'node:test';
@@ -18,9 +18,11 @@ export const watchCache = () => cache ??= mkdtempSync(join(tmpdir(), 'lith-watch
 
 // Its own package: without one, a package.json above the temporary directory makes every such test the same project, and a
 // project has one watch at a time (<project>/.lith/dev.lock).
+// The path leads through a link, as every temporary directory of macOS does (/var is /private/var): the system reports real paths.
 export function watchDir(t, prefix) {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const real = mkdtempSync(join(tmpdir(), prefix)), dir = real + '-link';
+  symlinkSync(real, dir, 'junction');
+  t.after(() => { for (const path of [dir, real]) rmSync(path, { recursive: true, force: true }); });
   writeFileSync(join(dir, 'package.json'), '{"name":"watch-test","type":"module"}');
   return dir;
 }

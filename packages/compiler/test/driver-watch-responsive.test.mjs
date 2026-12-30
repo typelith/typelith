@@ -28,10 +28,9 @@ test('a file event and a signal that come while the first build compiles its mod
     host.validateRegExp = (pattern, flags) => {
       if (pattern.startsWith('slow-')) {
         checked++;
-        if (checked === 1) {
-          watch(main, () => { seen ??= checked; });
-          writeFileSync(main, ${JSON.stringify(source)} + '// saved\\n');
-        }
+        // On macOS the watch of a file begins when the event loop runs next: a save in the same turn has no event
+        if (checked === 1) watch(main, () => { seen ??= checked; });
+        if (checked === 2) writeFileSync(main, ${JSON.stringify(source)} + '// saved\\n');
         if (checked === ${SIGNAL_AT}) process.kill(process.pid, 'SIGTERM');
         for (const end = performance.now() + 60; performance.now() < end;);
       }
@@ -48,5 +47,5 @@ test('a file event and a signal that come while the first build compiles its mod
   assert.equal(child.exitCode, 143, err);
   const { seen, checked } = JSON.parse(out.trim().split('\n').at(-1));
   assert.ok(checked <= SIGNAL_AT + 2, `the signal waited for ${checked - SIGNAL_AT} modules`);
-  assert.ok(seen <= 4, `the file event came after ${seen} modules`);
+  assert.ok(seen <= 5, `the file event came after ${seen} modules`);
 });

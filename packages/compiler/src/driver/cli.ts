@@ -786,7 +786,7 @@ async function watchLoop(
   /** The macros that expand are older than their sources. */
   let macrosStale = false;
   const macrosCurrent = (): boolean => !macrosStale && macros.current();
-  const libraries = new Set((overrides.libraries ?? []).map(library => posixNormalize(library.file)));
+  const libraries = new Set((overrides.libraries ?? []).map(library => posixNormalize(host.frontendFs.realpath(library.file)))); // as a watcher reports it
   const watchedFiles = (): ReadonlySet<string> => new Set([...sources, ...macroFiles, ...macroSources, ...nativeWatched, ...libraries, ...assetPaths(fe.assets)]);
   const nativeMissingDirs = (): string[] => [...nativeAbsent].map(posixDirname).filter(d => host.exists(d));
   const dirs = (): string[] => [...new Set([...watchedDirsOf(watchedFiles(), targetFile), ...missing, ...nativeMissingDirs()])].sort();
