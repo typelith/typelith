@@ -46,7 +46,7 @@ function readKey(view: ProgramView, typeId: number, read: MemberRead): string {
     case "std-method": return `std ${read.defKey}`;
     case "constructor": return `ctor ${read.classValue}`;
     case "slot": return `slot ${read.slot} ${read.name}`;
-    case "static": return `static ${read.member.kind} ${read.member.defKey}`;
+    case "static": return `static ${read.member.kind} ${read.member.defKey} ${read.member.inherited}`;
     case "const": return `const ${read.num ?? ""} ${read.str === undefined ? "-" : `${read.str.length} ${read.str}`}`;
     case "native": return `native ${typeId}`;
   }
@@ -284,11 +284,17 @@ export function dispatchFn(unit: UnitBuilder, input: TableInput, symbol: string,
       continue;
     }
     if (read.kind === "static" && read.member.kind === "method") {
-      // Static method call `k.m(…)` on a class value: through the static method's closure entry, this_val is the class value
+      // Static method call `k.m(…)` on a class value: through the static method's closure entry, this_val is the class value.
+      // Once a class value of the heap has a property of its own that can hide the method, the value is read first.
       if (!spread) argvUsed = true;
       cases.push({ typeId, label });
       bodies.push(() => {
         cg.startLabel(label);
+        const any = cg.assign(`call zeroext i1 ${unit.useRt("lithrt_object_shadows_any")}(ptr ${cg.heap()})`);
+        cg.enterIf(any, `${label}h`, `${label}p`);
+        const found = cg.assign(`call ${cg.codec.word} ${unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(selector)})`);
+        cg.line(`ret ${cg.codec.word} ${cgCall(found)}`);
+        cg.startLabel(`${label}p`);
         if (!spread) {
           cg.line(`ret ${cg.codec.word} ${staticThunkCall(cg, read.member.defKey, "%argv", argc)}`);
           return;
@@ -488,7 +494,6 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
     }
     for (const c of input.classValueClosures) {
       const cv = input.classValues.get(c.defKey);
-      // Static member on a class value: the write lands in the global slot of the declaring class (JS would create an own slot on the subclass; dev differs here)
       const m = cv === undefined ? undefined : staticMember(view, cv.cls, name, "set");
       if (m === undefined) continue;
       add(c.typeId, () => {
@@ -497,6 +502,10 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
           const decl = view.decl(m.defKey);
           if (decl === undefined) throw new MirIce("prog_root", -1, `static field ${m.defKey} has no declaration`);
           emitTypeCheck(cg, view.types, "%v", REP_VALUE, decl.type, REP_VALUE);
+          if (m.inherited) {
+            cg.line("br label %miss"); // a new property of this class value, in its ext table
+            return;
+          }
           storeValue(cg, staticSlotPtr(cg, input, m.defKey));
           cg.line("ret i32 0");
           return;
@@ -507,7 +516,7 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
         const bad = cg.assign(`icmp eq ${cg.codec.word} ${r}, ${cg.codec.exception}`);
         const st = cg.assign(`zext i1 ${bad} to i32`);
         cg.line(`ret i32 ${st}`);
-      }, `static ${m.defKey}`);
+      }, `static ${m.defKey} ${m.inherited}`);
     }
     for (const hit of shapeFieldsOf(input, name)) {
       add(hit.typeId, () => {

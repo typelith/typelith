@@ -14,8 +14,8 @@ import { fieldDeletable, fieldStorageRep } from "../../mir/ir/object-layout.ts";
 import { calleeSig } from "../../mir/legalization/m4-legalize-rep.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
 import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
-import { findAccessor, type AccessorView, type ClassView, type FieldDefault, type FieldView, type MethodView, type ProgramView } from "../../mir/ir/program-view.ts";
-import { DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_FIELD, DECL_FLAG_INTERNAL_FIELDS, DECL_FLAG_READONLY } from "../../hir/tree/segment.ts";
+import { findAccessor, type AccessorView, type ClassView, type FieldDefault, type FieldView, type MethodView, type ProgramView, type StaticMemberView } from "../../mir/ir/program-view.ts";
+import { DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_FIELD, DECL_FLAG_HASH_PRIVATE, DECL_FLAG_INTERNAL_FIELDS, DECL_FLAG_READONLY } from "../../hir/tree/segment.ts";
 import { MEMBER_GETTER, MEMBER_GLOBAL, MEMBER_HIDDEN, MEMBER_INHERITED, MEMBER_METHOD, MEMBER_NON_CONFIGURABLE, MEMBER_NON_ENUMERABLE, MEMBER_READONLY, MEMBER_SETTER, TYPE_ASCII_STRING, TYPE_BIGINT, TYPE_BOXED_I32, TYPE_BOXED_I64, TYPE_ID_MASK, TYPE_NUMBER_ARRAY, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
 import { loadNativeField, nativeFieldReadable, type NativeClasses, type NativeField } from "../runtime/m5-native-app.ts";
 import { METHOD_OWNERS, type MethodOwner } from "../../hir/shared/method-owners.ts";
@@ -74,6 +74,8 @@ export interface ShapeFieldHit {
 export interface StaticMember {
   readonly kind: "field" | "method" | "getter" | "setter";
   readonly defKey: string;
+  /** Declared by a parent: a data property of the class value itself (in its ext table) hides it. */
+  readonly inherited: boolean;
 }
 
 function superOf(view: ProgramView, cls: string): string | undefined {
@@ -81,18 +83,25 @@ function superOf(view: ProgramView, cls: string): string | undefined {
   return up === undefined ? undefined : view.canonical(up);
 }
 
+/** The static members that are properties of the class value: a `#x` is none, compiled code reaches it by its declaration. */
+function propertyStatics(view: ProgramView, cls: string): readonly StaticMemberView[] {
+  return view.staticMembers(cls).filter((m) => (m.decl.flags & DECL_FLAG_HASH_PRIVATE) === 0);
+}
+
 /**
  * A static member read / written / called by name on a class value: the first declaring class from `cls` up the parent chain (ProgramView.staticMembers: plain property names,
  * accessors told apart by declaration kind).
  */
 export function staticMember(view: ProgramView, cls: string, name: string, want: "get" | "set" | "call"): StaticMember | undefined {
-  for (let c: string | undefined = view.canonical(cls); c !== undefined; c = superOf(view, c)) {
-    const own = view.staticMembers(c).filter((m) => m.name === name).map((m) => m.decl);
+  const self = view.canonical(cls);
+  for (let c: string | undefined = self; c !== undefined; c = superOf(view, c)) {
+    const inherited = c !== self;
+    const own = propertyStatics(view, c).filter((m) => m.name === name).map((m) => m.decl);
     const f = own.find((d) => d.kind === DECL_FIELD || d.kind === DECL_METHOD);
-    if (f !== undefined && f.kind === DECL_FIELD) return { kind: "field", defKey: view.canonical(f.defKey) };
-    if (f !== undefined) return want === "set" ? undefined : { kind: "method", defKey: view.canonical(f.defKey) };
+    if (f !== undefined && f.kind === DECL_FIELD) return { kind: "field", defKey: view.canonical(f.defKey), inherited };
+    if (f !== undefined) return want === "set" ? undefined : { kind: "method", defKey: view.canonical(f.defKey), inherited };
     const acc = own.find((d) => d.kind === (want === "set" ? DECL_SETTER : DECL_GETTER));
-    if (acc !== undefined && want !== "call") return { kind: want === "set" ? "setter" : "getter", defKey: view.canonical(acc.defKey) };
+    if (acc !== undefined && want !== "call") return { kind: want === "set" ? "setter" : "getter", defKey: view.canonical(acc.defKey), inherited };
     if (own.length > 0) return undefined;
   }
   return undefined;
@@ -266,7 +275,7 @@ export function staticTypeMembers(view: ProgramView, cls: string): StaticTypeMem
   for (let c: string | undefined = view.canonical(cls), hidden = 0; c !== undefined; c = superOf(view, c), hidden = MEMBER_HIDDEN) {
     const accessors = new Map<string, { getter: string | undefined; setter: string | undefined }>();
     const own: StaticTypeMember[] = [];
-    for (const m of view.staticMembers(c)) {
+    for (const m of propertyStatics(view, c)) {
       const defKey = view.canonical(m.decl.defKey);
       if (m.decl.kind === DECL_GETTER || m.decl.kind === DECL_SETTER) {
         const kind = m.decl.kind === DECL_GETTER ? "getter" : "setter";
@@ -337,7 +346,7 @@ export type MemberRead =
   /** A field of a native class: read at the manifest offset and width (loadNativeField); undefined `field` means the manifest lacks it or cannot read it, and reading throws TypeError. */
   | { readonly kind: "native"; readonly name: string; readonly field: NativeField | undefined }
   /** A static member on a class value (a static getter may throw). */
-  | { readonly kind: "static"; readonly member: StaticMember }
+  | { readonly kind: "static"; readonly member: StaticMember; readonly name: string }
   /** Compile-time constant: `name` / `length` of closures / class values. */
   | { readonly kind: "const"; readonly str?: string; readonly num?: number };
 
@@ -372,7 +381,7 @@ export function classMember(input: TableInput, cls: ClassView, name: string): Me
 function closureMember(input: TableInput, defKey: string, name: string): MemberRead | undefined {
   const cv = input.classValues.get(defKey);
   const m = cv === undefined ? undefined : staticMember(input.view, cv.cls, name, "get");
-  if (m !== undefined) return { kind: "static", member: m };
+  if (m !== undefined) return { kind: "static", member: m, name };
   const v = closureProp(input, defKey, name);
   return v === undefined ? undefined : { kind: "const", ...v };
 }
@@ -593,6 +602,24 @@ function scloValue(unit: UnitBuilder, defKey: string): string {
   return `ptrtoint (ptr ${unit.useExternData(unit.sym.sclo(defKey), "i8")} to ${unit.codec.word})`;
 }
 
+/** A static data member of a parent, and a static method of the class itself, can be hidden by a data property that a write has made on the class value. */
+export function staticMayBeHidden(m: StaticMember): boolean {
+  return m.kind === "method" || (m.kind === "field" && m.inherited);
+}
+
+/** The value of a static that can be hidden: the runtime looks the name up along the chain once any class value of the heap has such a property. */
+function emitShadowedStatic(cg: CodeGen, name: string, declared: () => string): string {
+  const any = cg.assign(`call zeroext i1 ${cg.unit.useRt("lithrt_object_shadows_any")}(ptr ${cg.heap()})`);
+  const hidden = cg.newLabel("static.hidden"), plain = cg.newLabel("static.plain"), done = cg.newLabel("static.value");
+  cg.enterIf(any, hidden, plain);
+  const found = cg.assign(`call ${cg.codec.word} ${cg.unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${cg.unit.strConst(name)})`);
+  cg.line(`br label %${done}`);
+  cg.startLabel(plain);
+  const value = declared();
+  cg.continueAt(done);
+  return cg.assign(`phi ${cg.codec.word} [ ${found}, %${hidden} ], [ ${value}, %${plain} ]`);
+}
+
 /** Emits the read of one member; the result is an i64 Value (VAL_EXCEPTION when a getter throws). */
 export function emitReadMember(cg: CodeGen, input: TableInput, read: MemberRead): string {
   const { view } = input;
@@ -642,11 +669,10 @@ export function emitReadMember(cg: CodeGen, input: TableInput, read: MemberRead)
     }
     case "static": {
       const m = read.member;
-      if (m.kind === "method") return scloValue(cg.unit, m.defKey);
-      if (m.kind === "field") {
-        const p = staticSlotPtr(cg, input, m.defKey);
-        return cg.assign(`load ${cg.codec.word}, ptr ${p}, align ${cg.codec.align}`);
-      }
+      const value = (): string => m.kind === "method" ? scloValue(cg.unit, m.defKey)
+        : cg.assign(`load ${cg.codec.word}, ptr ${staticSlotPtr(cg, input, m.defKey)}, align ${cg.codec.align}`);
+      if (staticMayBeHidden(m)) return emitShadowedStatic(cg, read.name, value);
+      if (m.kind === "field") return value();
       const argv = cg.assign(`alloca ${cg.codec.word}, align ${cg.codec.align}`);
       return staticThunkCall(cg, m.defKey, argv, 0);
     }
