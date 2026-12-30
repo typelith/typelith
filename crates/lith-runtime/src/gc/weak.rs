@@ -48,8 +48,6 @@ struct NativeWeakTable {
 }
 #[derive(Default)]
 struct Record {
-    // First caught throw, with no managed edge. Released with the key by on_free.
-    throw_pcs: Box<[usize]>,
     table: Option<u64>,
     memberships: HashSet<u64>,
     cell: Option<Value>,
@@ -163,32 +161,12 @@ pub unsafe fn is_key(value: Value, program: *const ProgramInfo) -> bool {
     // Native functions (lithrt_native_function_new, e.g. Node-API's) carry a fixed id above every program's range.
     id == TYPE_NATIVE_FUNCTION || !(id.0 >= TYPE_FIRST_GENERATED.0 && !program.is_null() && id.0 >= (*program).type_count)
 }
-pub(crate) unsafe fn remember_throw(heap: &mut Heap, value: Value, pcs: &[usize]) {
-    if pcs.is_empty() || !is_key(value, heap.program()) {
-        return;
-    }
-    let record = ensure(heap, value);
-    if record.throw_pcs.is_empty() {
-        record.throw_pcs = pcs.into();
-        heap.gc.resize_charge(0, mem::size_of_val(pcs));
-    }
-}
-
-pub(crate) fn throw_pcs(heap: &Heap, value: Value) -> Option<&[usize]> {
-    if !value.is_heap_ref() {
-        return None;
-    }
-    let pcs = heap.gc.weak.records.get(&(value.0 as usize))?.throw_pcs.as_ref();
-    (!pcs.is_empty()).then_some(pcs)
-}
-
 // Empty metadata is removed even if a singleton key outlives every table.
 unsafe fn prune(heap: &mut Heap, addr: usize) {
     let Some(r) = heap.gc.weak.records.get(&addr) else {
         return;
     };
-    if r.throw_pcs.is_empty()
-        && r.table.is_none()
+    if r.table.is_none()
         && r.memberships.is_empty()
         && r.cell.is_none()
         && r.targets.is_empty()
@@ -467,7 +445,6 @@ pub unsafe fn on_free(heap: &mut Heap, p: *mut ObjectHeader) {
     let Some(r) = heap.gc.weak.records.remove(&addr) else {
         return;
     };
-    heap.gc.resize_charge(mem::size_of_val(&*r.throw_pcs), 0);
     if let Some(c) = r.cell {
         let cell = c.0 as *mut Cell;
         heap.gc.weak.cells.remove(&((*cell).id as usize));

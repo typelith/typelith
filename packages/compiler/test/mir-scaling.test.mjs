@@ -404,6 +404,7 @@ describe("M1–M4 algorithmic complexity & soundness regressions", () => {
       classInfo: () => undefined,
       langDefs: () => new Set(),
       langItem: () => undefined,
+      makesErrors: () => false,
       toGlobalType: (_m, t) => t,
     };
     const calleeInst = instantiateDefault(view, mod, calleeFn);

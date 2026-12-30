@@ -165,6 +165,21 @@ export function __rt_toString(x: unknown): string {
   return ordinaryString(x);
 }
 
+/** What is reported of an uncaught value: its text, and for an error the frames of its `stack` below. */
+export function __rt_uncaughtText(x: unknown): string {
+  const text = __rt_toString(x);
+  if (!(x instanceof Error)) return text;
+  try {
+    const stack = x.stack;
+    return stack === undefined ? text : withFrames(text, stack);
+  } catch { return text; } // an accessor of the program
+}
+
+function withFrames(text: string, stack: string): string {
+  const at = str.indexOf(stack, "\n    at ", 0);
+  return at < 0 ? text : str.concat(text, str.slice(stack, at, str.len(stack)));
+}
+
 function ordinaryString(x: unknown): string {
   if (is.array(x)) return __arrayJoin(x as unknown[], ",");
   if (is.function(x)) return "function () { [native code] }";

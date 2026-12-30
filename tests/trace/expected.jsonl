@@ -200,7 +200,7 @@
 {"name":"own/closure-untyped-let-callback","src":"912d23d50b6d4df8","exit":0}
 {"name":"own/computed-key-order","src":"738000396e579d56","exit":0}
 {"name":"own/concat-chain-order","src":"a95abbe1b368f5a0","exit":0}
-{"name":"own/console-error-values","src":"02ad36240e1b7b00","exit":0}
+{"name":"own/console-error-values","src":"0cdc2c444aaf0434","exit":0}
 {"name":"own/console-json-errors","src":"9e9af082b8c0d975","exit":0}
 {"name":"own/console-object-basic","src":"e40b5ef11d22389e","exit":0}
 {"name":"own/console-object-breaking","src":"ef70205e18c0d214","exit":0}
@@ -310,7 +310,6 @@
 {"name":"own/dev-definite-unassigned","src":"6b35f10558e9df2c","exit":0,"deviation":true}
 {"name":"own/dev-dynamic-import","src":"576628b9132ee1ca","exit":0,"deviation":true}
 {"name":"own/dev-dynamic-import-export-let-probe","src":"093db14400684a0e","exit":0}
-{"name":"own/dev-error-no-stack","src":"46252f3f3a3ae28c","exit":0,"deviation":true}
 {"name":"own/dev-dynamic-import-mod","src":"afa3ad4186c0061b","exit":0}
 {"name":"own/dev-error-write-nonenumerable","src":"7a523f84d057f8b4","exit":0,"deviation":true}
 {"name":"own/dev-event-target-spec","src":"d8bc9e92a0fa9bfb","exit":0,"deviation":true}
@@ -1531,3 +1530,5 @@
 {"name":"own/deviation-typedarray-species","src":"22ec015286831895","exit":0,"deviation":true}
 {"name":"own/form-data-empty-filename","src":"fa1fe489ab06c79e","exit":0,"deviation":true}
 {"name":"own/console-module-namespace","src":"60722e2963196b24","exit":0}
+{"name":"own/error-stack","src":"74d611602d44ab98","exit":0}
+{"name":"own/error-stack-differences","src":"7aab001438d3311e","exit":0,"deviation":true}

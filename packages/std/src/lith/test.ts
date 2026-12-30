@@ -7,7 +7,7 @@ import { Console$error, Console$log } from "../text/console.js";
 import { Performance$now } from "../crypto/crypto.js";
 import { queueMicrotask } from "../async/timers.js";
 import { ObjectCtor$is } from "../values/object.js";
-import { exceptionTrace, objectGetOwn } from "lith:internal:runtime";
+import { objectGetOwn } from "lith:internal:runtime";
 import { onIdle } from "../async/module-start.js";
 import { gcAllocatedBytes } from "lith:internal:system";
 import { env, exit } from "./process.js";
@@ -77,11 +77,10 @@ class Run {
     });
   }
   #diagnostic(error: unknown): string {
-    const frames = exceptionTrace(error);
-    const location = frames !== "" ? "\n" + frames.trimEnd() : typeof this.#file === "string" ? "\n    in " + this.#file : "";
+    const file = typeof this.#file === "string" ? "\n    in " + this.#file : "";
     // A throwing property getter must not abort cleanup or the remaining tests.
-    try { return "\n" + inspect(error) + (frames !== "" && error instanceof Error ? "" : location); } // inspect prints the frames of an error
-    catch { return "\nUnable to inspect thrown value" + location; }
+    try { return "\n" + inspect(error) + (error instanceof Error && error.stack?.includes("\n    at ") === true ? "" : file); }
+    catch { return "\nUnable to inspect thrown value" + file; }
   }
   async #hooks(kind: string, suite: Suite, hooks: TestFunction[]): Promise<string> {
     let failures = "";

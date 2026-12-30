@@ -1,8 +1,8 @@
-import { objectGetProperty } from "lith:internal:runtime";
-import { str } from "lith:internal:core";
+import { errorFrames, errorFramesText, objectGetProperty } from "lith:internal:runtime";
+import { is, str } from "lith:internal:core";
 // Error classes (packages/std/lib.d.ts: Error, TypeError, RangeError, SyntaxError, ReferenceError,
 // EvalError, URIError; AggregateError lives in promise.ts).
-// There is no prototype chain or stack. `name`, `message` and `cause` are prototype-level defaults in JS: a
+// There is no prototype chain. `name`, `message` and `cause` are prototype-level defaults in JS: a
 // field is own only once written; the constructor writes `message` and `cause` only when they are given (and not
 // enumerable, as V8 defines them), `name` is never written by it (ProgramView derives each built-in default).
 
@@ -17,9 +17,25 @@ export class Error {
   declare name: string;
   declare message: string;
   cause?: unknown;
+  // Where the error was made: the return addresses, and from the first read on the text, or what the program assigned.
+  #stack: unknown = errorFrames();
   constructor(message?: string, options?: ErrorOptions) {
     if (message !== undefined) this.message = message;
     if (options !== undefined && "cause" in options) this.cause = objectGetProperty(options, "cause");
+  }
+
+  /** As in V8 the header is that of the first read. */
+  get stack(): string | undefined {
+    const stack = this.#stack;
+    if (is.undefined(stack) || is.string(stack)) return stack as string | undefined;
+    const frames = errorFramesText(stack);
+    if (!is.string(frames)) return stack as string; // assigned through a type that allows anything
+    const text = str.concat(__errorToString(this), frames as string);
+    this.#stack = text;
+    return text;
+  }
+  set stack(stack: string | undefined) {
+    this.#stack = stack;
   }
 
   @reflect

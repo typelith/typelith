@@ -55,6 +55,11 @@ unsafe fn type_info<'a>(program: *const ProgramInfo, id: TypeId) -> Option<&'a T
         Some(&*(*program).types.add(id.0 as usize))
     }
 }
+/// An instance of the built-in Error or of a class that extends it.
+pub(crate) unsafe fn is_error(heap: &Heap, value: Value) -> bool {
+    value.is_heap_ref()
+        && type_info(heap.program(), (*value.as_ptr::<ObjectHeader>()).type_id()).is_some_and(|ty| std_brand(ty) == STD_BRAND_ERROR)
+}
 #[inline]
 unsafe fn replace(heap: &mut Heap, slot: *mut Value, value: Value) {
     count::retain(value);

@@ -147,6 +147,8 @@ export interface ClassView {
    * (DECL_FLAG_LITERAL); undefined for ordinary classes (their instances' own keys are the non-hidden fields).
    */
   readonly literalKeys: readonly string[] | undefined;
+  /** The built-in Error or a class that extends it. */
+  readonly error: boolean;
   readonly index: ClassIndex;
 }
 
@@ -249,6 +251,11 @@ export interface ProgramView {
    * undefined if the declaration is not in the table. `ownPrototype`: the value has its own `prototype` (`function` declaration / expression, DECL_FLAG_FN_PROTOTYPE; arrows and methods do not).
    */
   fnInfo(this: void, defKey: string): { readonly name: string; readonly length: number; readonly ownPrototype: boolean } | undefined;
+  /**
+   * `defKey` makes an error for its caller: a constructor of an error class, or a function of the module of the built-in Error. As in V8
+   * the `stack` of the error leaves such frames out, so the functions are marked in the debug data and never copied into a caller.
+   */
+  makesErrors(this: void, defKey: string): boolean;
   /** Closed world only: the `void` function `defKey` returns nothing (m2-void-returns.ts). Absent: not known of any function. */
   readonly returnsNothing?: ((this: void, defKey: string) => boolean) | undefined;
   /**
@@ -534,6 +541,12 @@ export function programViewOf(
         type: view.toGlobalType(e.moduleKey, e.localTypeId as number),
       };
     },
+    makesErrors(defKey: string): boolean {
+      const d = view.decl(defKey);
+      if (d === undefined || errorOwner === undefined) return false;
+      return d.moduleKey === splitDefKey(errorOwner as DefKey).moduleKey
+        || (d.kind === DECL_CTOR && d.ownerDef !== undefined && view.classInfo(d.ownerDef)?.error === true);
+    },
     staticMembers(cls: string): readonly StaticMemberView[] {
       const owner = program.decls.resolveAndGet(program.decls.canonicalDefKey(cls as DefKey));
       if (owner === undefined) return [];
@@ -678,6 +691,7 @@ export function programViewOf(
           methods,
           accessors,
           literalKeys: literal ? info.literalKeys : undefined,
+          error: errorName !== undefined,
           index: classIndexOf(fields, methods, accessors),
         };
       }
@@ -751,6 +765,7 @@ export function overrideProgramView(base: ProgramView, overrides: ProgramViewOve
     langDefs: () => base.langDefs(),
     fnInfo: overrides.fnInfo ?? ((defKey) => base.fnInfo(defKey)),
     returnsNothing: overrides.returnsNothing ?? base.returnsNothing,
+    makesErrors: (defKey) => base.makesErrors(defKey),
     staticMembers: (cls) => base.staticMembers(cls),
     stdGlobalClasses: overrides.stdGlobalClasses ?? (() => base.stdGlobalClasses()),
     stdConstructor: (name) => base.stdConstructor?.(name),

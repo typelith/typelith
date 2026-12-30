@@ -1,0 +1,11 @@
+true true 0 {} 0
+string Error: m true
+Error: m Error: changed
+Late: second
+Named: a|Field: b|Named: c|Error|Error: two
+lines|AbortError: d
+mine 0 Error: own
+Error: frozen
+true true
+undefined true
+SyntaxError RangeError RangeError URIError

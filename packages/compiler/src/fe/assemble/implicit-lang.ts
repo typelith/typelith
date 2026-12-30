@@ -8,8 +8,8 @@ import { WELLKNOWN_KEY_PREFIX } from "../../hir/ids.ts";
 /** Members the Rust runtime calls by name on any object (ToPrimitive, Promise resolution of thenables: lith-core kernel/function.rs). */
 export const RUNTIME_CALLED_MEMBERS: readonly string[] = ["toString", "valueOf", `${WELLKNOWN_KEY_PREFIX}toPrimitive`, "then"];
 
-/** Lang items every entry needs: the backend raises TypeError / ReferenceError / RangeError and stringifies uncaught values. */
-export const ENTRY_LANG: readonly string[] = ["throwTypeError", "throwReferenceError", "throwRangeError", "toString"];
+/** Lang items every entry needs: the backend raises TypeError / ReferenceError / RangeError and makes the text of uncaught values. */
+export const ENTRY_LANG: readonly string[] = ["throwTypeError", "throwReferenceError", "throwRangeError", "toString", "uncaughtText"];
 
 /** The job-end checkpoint (microtasks, finalizers); also kept whenever its own module runs. */
 export const CHECKPOINT_LANG = "rustCheckpoint";

@@ -977,6 +977,10 @@ pub unsafe fn own_entries(iso: *mut lith_abi::Isolate, heap: &mut Heap, object: 
     (*out).length = (2 * written) as u32;
     out
 }
+/// The row of a class of the program as a value; its name is that of the class it extends.
+pub(crate) unsafe fn is_class(ty: &TypeInfo) -> bool {
+    ty.kind == ObjectKind::Closure && ty.function.as_ref().is_some_and(|f| f.flags & FUNCTION_CLASS != 0)
+}
 /// The JS class name of `object` (`o.constructor.name` of a class instance), undefined for object literals, shapes and
 /// everything that is not a class instance. Opaque handles answer with their Rust type name.
 pub unsafe fn class_name(heap: &mut Heap, object: Value) -> Value {

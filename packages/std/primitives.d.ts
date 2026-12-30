@@ -33,6 +33,7 @@ declare module "lith:internal:core" {
     BRAND_ARRAY_BUFFER = 8,
     BRAND_DATA_VIEW = 13,
     BRAND_DATE = 2,
+    BRAND_ERROR = 15,
     BRAND_FINALIZATION_REGISTRY = 7,
     BRAND_MAP = 9,
     BRAND_PROMISE = 4,

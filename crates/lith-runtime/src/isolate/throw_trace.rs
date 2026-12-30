@@ -1,48 +1,61 @@
-//! The native stack at the latest throw, kept as raw return addresses for exception reports
-//! (`symbolize` turns them into `at <function> (<file>:<line>:<column>)`).
+//! The native stack as raw return addresses (`symbolize` turns them into `at <function> (<file>:<line>:<column>)`).
 //!
-//! Exceptions travel as sentinel returns : by the time the scheduler reports one, every frame has
-//! returned, so the stack is recorded where the exception is raised (`Isolate::set_exception`). Compiled functions keep
-//! frame pointers when line tables are on (m5-debug.ts, `"frame-pointer"="all"`), and so does this crate in the
-//! liblith.a build (`-C force-frame-pointers`, crates/lith-prebuild/liblith.toml), so the chain of saved
+//! An error records it when it is made: std's Error keeps the addresses in a field of its own (`lithrt_error_frames`) until
+//! somebody asks for the text (`lithrt_error_frames_text`). They are a bytes object without references, so the collector has
+//! nothing to do. For any other value that is thrown the isolate records the stack of the throw while the exception is in
+//! flight, for the report of an uncaught one: exceptions travel as sentinel returns, and every frame is gone by then.
+//!
+//! Compiled functions keep frame pointers when line tables are on (m5-debug.ts, `"frame-pointer"="all"`), and so does this
+//! crate in the liblith.a build (`-C force-frame-pointers`, crates/lith-prebuild/liblith.toml), so the chain of saved
 //! frame pointers is the whole stack. The walk stays inside the thread's stack and never follows a link that does not
 //! climb; a broken chain just ends the trace early.
 use crate::platform::stack::Bounds;
-use crate::{gc::weak, object::string, symbolize};
-use lith_abi::{LithrtExceptionTraceFn, LithrtIsolateCatchFn, ObjectPtr, StringHeader, Value, VAL_HOLE};
+use crate::{object::{bytes, string}, symbolize};
+use lith_abi::{BytesObject, LithrtErrorFramesFn, LithrtErrorFramesTextFn, ObjectHeader, Value, TYPE_BYTES, VAL_UNDEFINED};
 use super::{Birth, Isolate};
 
-pub const MAX_FRAMES: usize = 32;
+/// A trace shows ten frames; the others are for the constructors of the error, which it leaves out.
+pub const MAX_FRAMES: usize = 16;
 
-/// Dev landing pads have already read the value and ruled out cooperative exit.
-/// The first stack survives rethrows of the same object, including rejected awaits.
+/// The stack of the caller as a value that only `lithrt_error_frames_text` reads; undefined where it is not known.
+///
+/// # Safety
+/// `iso` is the isolate of the calling thread.
 #[no_mangle]
-pub unsafe extern "C" fn lithrt_isolate_catch(iso: *mut lith_abi::Isolate) {
+pub unsafe extern "C" fn lithrt_error_frames(iso: *mut lith_abi::Isolate) -> Value {
     let iso = &mut *iso.cast::<Isolate>();
-    let value = iso.exception();
-    weak::remember_throw(&mut iso.heap, value, iso.throw_trace.frames());
-    iso.set_exception(VAL_HOLE);
-}
-const _: LithrtIsolateCatchFn = lithrt_isolate_catch;
-
-impl Isolate {
-    pub(super) fn format_trace(&self, value: Value) -> String {
-        let pcs = weak::throw_pcs(&self.heap, value).unwrap_or_else(|| {
-            if value == self.exception() { self.throw_trace.frames() } else { &[] }
-        });
-        if pcs.is_empty() { return String::new(); }
-        symbolize::format(&symbolize::symbolize(pcs))
+    let mut trace = ThrowTrace::EMPTY;
+    trace.walk(frame_pointer(), iso.stack_bounds);
+    let pcs = trace.frames();
+    let p = if pcs.is_empty() { core::ptr::null_mut() } else { bytes::new(&mut iso.heap, size_of_val(pcs), Birth::Normal) };
+    if p.is_null() {
+        return VAL_UNDEFINED;
     }
+    core::ptr::copy_nonoverlapping(pcs.as_ptr().cast(), (*p).data, size_of_val(pcs));
+    Value::from_ptr(p)
 }
+const _: LithrtErrorFramesFn = lithrt_error_frames;
 
-/// Symbolize only when a caught exception is actually reported.
+/// The lines `\n    at …` for what `lithrt_error_frames` gave (empty without line tables), undefined for any other value.
+///
+/// # Safety
+/// As `lithrt_error_frames`; a bytes object reaches this function only from there.
 #[no_mangle]
-pub unsafe extern "C" fn lithrt_exception_trace(iso: *mut lith_abi::Isolate, value: Value) -> ObjectPtr<StringHeader> {
+pub unsafe extern "C" fn lithrt_error_frames_text(iso: *mut lith_abi::Isolate, frames: Value) -> Value {
     let iso = &mut *iso.cast::<Isolate>();
-    let text = iso.format_trace(value);
-    ObjectPtr::from_header(string::from_utf8(&mut iso.heap, text.as_bytes(), Birth::Normal).cast())
+    if !frames.is_heap_ref() || (*frames.as_ptr::<ObjectHeader>()).type_id() != TYPE_BYTES {
+        return VAL_UNDEFINED;
+    }
+    let object = frames.as_ptr::<BytesObject>();
+    let mut trace = ThrowTrace::EMPTY;
+    trace.len = ((*object).length / size_of::<usize>()).min(MAX_FRAMES);
+    core::ptr::copy_nonoverlapping((*object).data, trace.pcs.as_mut_ptr().cast(), trace.len * size_of::<usize>());
+    let lines = symbolize::of_error(trace.frames());
+    let text = if lines.is_empty() { lines } else { std::format!("\n{}", lines.trim_end()) };
+    let p = string::from_utf8(&mut iso.heap, text.as_bytes(), Birth::Normal);
+    if p.is_null() { VAL_UNDEFINED } else { Value::from_ptr(p) }
 }
-const _: LithrtExceptionTraceFn = lithrt_exception_trace;
+const _: LithrtErrorFramesTextFn = lithrt_error_frames_text;
 
 #[derive(Clone, Copy)]
 pub struct ThrowTrace {

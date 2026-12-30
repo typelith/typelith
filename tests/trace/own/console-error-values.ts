@@ -14,7 +14,7 @@ console.log([withoutFrames(new Error("")), withoutFrames(renamed)]);
 class FileError extends Error {
   override name = "FileError";
   code = "ENOENT";
-  stack = this.toString() + "\n    at read (file.ts:1:1)";
+  override stack = this.toString() + "\n    at read (file.ts:1:1)";
 }
 const missing = new FileError("missing", { cause: "gone" });
 console.log(missing);
@@ -28,6 +28,6 @@ console.log(loop);
 
 class BatchError extends AggregateError {
   override name = "BatchError";
-  stack = this.toString() + "\n    at batch (file.ts:2:1)";
+  override stack = this.toString() + "\n    at batch (file.ts:2:1)";
 }
 console.log(new BatchError([1, "two"], "failed", { cause: 0 }));

@@ -118,7 +118,7 @@ fn elf_image(kind: u16, sections: &[(&str, Vec<u8>)]) -> Vec<u8> {
 }
 
 fn frame(line: u32, column: u32) -> Frame {
-    Frame { function: "run".into(), file: "main.ts".into(), line, column }
+    Frame { function: "run".into(), file: "main.ts".into(), line, column, makes_error: false }
 }
 
 #[test]
@@ -131,6 +131,66 @@ fn return_addresses_map_to_their_call_line_in_dwarf_4_and_5() {
         // the end of the sequence and addresses below it have no line
         assert_eq!(symbolize_in(&image, 0, &[0x1021, 0x1000, 0x10]), vec![], "version {version}");
     }
+}
+
+/// `run` at 0x1000 with a call of `middle` at line 20 inlined, and in that one a call of `Fault`, which makes an error, at line 30.
+fn inlined_info() -> (Vec<u8>, Vec<u8>) {
+    let mut abbrev = vec![1u8, 0x11, 1, 0x10, 0x17, 0, 0]; // CU: stmt_list
+    abbrev.extend([2u8, 0x2e, 0, 0x03, 0x08, 0, 0]); // abstract function: name
+    abbrev.extend([3u8, 0x2e, 0, 0x03, 0x08, 0x34, 0x19, 0, 0]); // the same, artificial
+    abbrev.extend([4u8, 0x2e, 1, 0x31, 0x13, 0x11, 0x01, 0x12, 0x06, 0, 0]); // instance: abstract_origin, low_pc, high_pc
+    // inlined: abstract_origin, low_pc, high_pc, call_file, call_line, call_column
+    abbrev.extend([5u8, 0x1d, 1, 0x31, 0x13, 0x11, 0x01, 0x12, 0x06, 0x58, 0x0b, 0x59, 0x0b, 0x57, 0x0b, 0, 0]);
+    abbrev.extend([6u8, 0x1d, 0, 0x31, 0x13, 0x55, 0x17, 0x58, 0x0b, 0x59, 0x0b, 0x57, 0x0b, 0, 0, 0]); // the same with ranges
+    let mut body = Vec::new();
+    body.extend(4u16.to_le_bytes());
+    body.extend(0u32.to_le_bytes()); // abbrev offset
+    body.push(8);
+    body.push(1);
+    body.extend(0u32.to_le_bytes());
+    let mut names = Vec::new();
+    for (abbreviation, name) in [(2u8, &b"run\0"[..]), (2, b"middle\0"), (3, b"Fault\0")] {
+        names.push(body.len() as u32 + 4); // counted from the length field
+        body.push(abbreviation);
+        body.extend(name);
+    }
+    body.push(4);
+    body.extend(names[0].to_le_bytes());
+    body.extend(0x1000u64.to_le_bytes());
+    body.extend(0x20u32.to_le_bytes());
+    body.push(5);
+    body.extend(names[1].to_le_bytes());
+    body.extend(0x1000u64.to_le_bytes());
+    body.extend(0x10u32.to_le_bytes());
+    body.extend([1u8, 20, 2]);
+    body.push(6);
+    body.extend(names[2].to_le_bytes());
+    body.extend(0u32.to_le_bytes());
+    body.extend([1u8, 30, 3]);
+    body.extend([0u8, 0, 0]);
+    let mut info = (body.len() as u32).to_le_bytes().to_vec();
+    info.extend(body);
+    (abbrev, info)
+}
+
+#[test]
+fn an_inlined_call_has_a_frame_and_the_place_of_the_call() {
+    let (abbrev, info) = inlined_info();
+    let ranges = [0x1000u64, 0x1008, 0, 0].iter().flat_map(|a| a.to_le_bytes()).collect();
+    let image = elf_image(2, &[(".debug_line", line_section(4)), (".debug_abbrev", abbrev), (".debug_info", info), (".debug_ranges", ranges)]);
+    let at = |function: &str, line, column, makes_error| Frame { function: function.into(), makes_error, ..frame(line, column) };
+    assert_eq!(symbolize_in(&image, 0, &[0x1005, 0x100c, 0x1011]), vec![
+        at("Fault", 3, 5, true), at("middle", 30, 3, false), at("run", 20, 2, false),
+        at("middle", 3, 5, false), at("run", 20, 2, false),
+        at("run", 7, 9, false),
+    ]);
+    // DWARF 5 keeps the ranges in lists of another form
+    let mut lists = vec![4u8]; // offset pair
+    lists.extend(uleb(0x1000));
+    lists.extend(uleb(0x1008));
+    lists.push(0);
+    let s = dwarf::Sections { line: &[], info: &[], abbrev: &[], str_: &[], line_str: &[], str_offsets: &[], addr: &[], ranges: &[], rnglists: &lists };
+    assert_eq!([0x1005, 0x1008].map(|a| dwarf::in_list(&s, 0, 8, 0, 8, a)), [Some(true), Some(false)]);
 }
 
 #[test]
@@ -375,8 +435,8 @@ fn compile_time_utf16_columns_are_returned_verbatim_without_source_files() {
     assert_eq!(
         frames,
         vec![
-            Frame { function: "run".into(), file: missing_ts.into(), line: 2, column: 12 },
-            Frame { function: "run".into(), file: missing_ts.into(), line: 2, column: 20 },
+            Frame { function: "run".into(), file: missing_ts.into(), line: 2, column: 12, makes_error: false },
+            Frame { function: "run".into(), file: missing_ts.into(), line: 2, column: 20, makes_error: false },
         ]
     );
     assert_eq!(
@@ -401,7 +461,7 @@ fn compressed_debug_sections_fall_back_to_symbol_names_without_panicking() {
         ],
     );
     let f1 = symbolize_in(&img_line_compressed, 0, &[0x1005]);
-    assert_eq!(f1, vec![Frame { function: "run".into(), file: String::new(), line: 0, column: 0 }]);
+    assert_eq!(f1, vec![Frame { function: "run".into(), file: String::new(), line: 0, column: 0, makes_error: false }]);
     assert_eq!(format(&f1), "    at run\n");
 
     // Case 2: Both `.debug_line` and `.debug_info` are SHF_COMPRESSED -> falls back to ELF `.symtab` STT_FUNC name.
@@ -417,7 +477,7 @@ fn compressed_debug_sections_fall_back_to_symbol_names_without_panicking() {
         ],
     );
     let f2 = symbolize_in(&img_all_compressed, 0, &[0x1005]);
-    assert_eq!(f2, vec![Frame { function: "run".into(), file: String::new(), line: 0, column: 0 }]);
+    assert_eq!(f2, vec![Frame { function: "run".into(), file: String::new(), line: 0, column: 0, makes_error: false }]);
     assert_eq!(format(&f2), "    at run\n");
 
     // Case 3: GNU `.zdebug_line` -> detected as compressed debug, falls back to `.symtab`.
@@ -483,6 +543,6 @@ fn malformed_elf_and_dwarf_inputs_never_panic() {
 #[test]
 fn an_executable_without_line_tables_leaves_the_place_to_its_dsym() {
     let exe = macho_image(Some([7; 16]), "__TEXT", &[]);
-    assert!(Tables::of_image(&exe, 0).is_none());
-    assert!(Tables::of_image(&dsym(Some([7; 16])), 0).is_some());
+    assert!(Tables::of_image(&exe, 0, &[0x1005]).is_none());
+    assert!(Tables::of_image(&dsym(Some([7; 16])), 0, &[0x1005]).is_some());
 }

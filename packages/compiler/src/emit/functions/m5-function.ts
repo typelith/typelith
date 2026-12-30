@@ -341,8 +341,6 @@ export class FuncEmitter {
     // Emitted in reverse post-order (definitions before uses, which alias texts rely on): layout order has no meaning, and blocks unreachable from the entry are not emitted
     const cfg = computeCfg(body), order = cfg.rpo;
     const dbg = cg.unit.debug;
-    const keepThrowSites = dbg !== undefined && cg.unit.dev;
-    let throwsDirectly = false;
     const firstSite = dbg === undefined && !cg.unit.dev ? NO_SITE : this.firstSite(order);
     // -g carries variables without an inspector frame or runtime polls.
     const ret = cg.codec.llRetType(this.sig.ret);
@@ -356,7 +354,8 @@ export class FuncEmitter {
       });
     }
     const signature = args.length ? dbg!.signature(debugType(this.sig.ret, ret), args) : undefined;
-    const scope = dbg?.subprogram(this.inst.defKey, symbol, dbg.lineOf(firstSite), signature);
+    const makesErrors = this.view.makesErrors(this.inst.defKey);
+    const scope = dbg?.subprogram(this.inst.defKey, symbol, dbg.lineOf(firstSite), signature, makesErrors);
     if (dbg && scope !== undefined && signature !== undefined) {
       this.dwarf = { scope, bindings: new Map() };
       args.forEach((param, k) => {
@@ -423,7 +422,6 @@ export class FuncEmitter {
         locate(from);
       }
       const termFrom = cg.lines.length;
-      if (keepThrowSites && body.termOp(b) === T_THROW) throwsDirectly = true;
       const termAt = body.termSite(b);
       if (termAt >= 0) site = termAt;
       const versioned = cg.unit.numbering && !dbg ? numberArrayLoop(this, cfg, b) ?? byteLoop(this, cfg, b) : undefined;
@@ -454,12 +452,13 @@ export class FuncEmitter {
     }
     const out: string[] = [];
     // A never function still returns the exception result to its caller; do not mark it noreturn.
-    // The runtime resolves physical frames only. Keep the thrower's own subprogram in dev.
-    const attrs = this.view.types.getType(fn.retType)?.tag === TY_NEVER ? " cold noinline" : throwsDirectly ? " noinline" : "";
+    // The frame of a function that makes errors is recognized by its mark, so it has to exist.
+    const attrs = this.view.types.getType(fn.retType)?.tag === TY_NEVER ? " cold noinline" : makesErrors ? " noinline" : "";
     // Dev objects retain bodies whose descriptors are absent from the current root.
     // On x86 ELF, relocations from shared jump tables can keep those sections alive
     // through --gc-sections. Keep branch targets local to each discardable body.
-    const branches = cg.unit.dev ? ' "no-jump-tables"="true"' : "";
+    // A call in tail position would take the frame of its caller out of the `stack` of an error.
+    const branches = cg.unit.dev ? ' "no-jump-tables"="true" "disable-tail-calls"="true"' : "";
     out.push("entry:");
     pushAll(out, cg.prologueText());
     if (this.maxRoots) out.push(`  %dbg.roots = alloca ${cg.codec.word}, i32 ${this.maxRoots}, align ${cg.codec.align}`);
@@ -498,9 +497,7 @@ export class FuncEmitter {
       cg.excTargets.add("exc");
       out.push(`  %terminal${b} = icmp eq ${cg.codec.word} %ex${b}, ${cg.codec.exception}`);
       out.push(`  br i1 %terminal${b}, label %exc, label %catch${b}`, `catch${b}:`);
-      // In dev, preserve the throw site before a catch (including an async step's implicit rejection handler).
-      if (keepThrowSites) out.push(`  call void ${cg.unit.useRt("lithrt_isolate_catch")}(ptr %iso)`);
-      else out.push(`  call void ${cg.unit.useRt("lithrt_isolate_set_exception")}(ptr %iso, ${cg.codec.word} ${cg.codec.hole})`);
+      out.push(`  call void ${cg.unit.useRt("lithrt_isolate_set_exception")}(ptr %iso, ${cg.codec.word} ${cg.codec.hole})`);
       out.push(`  br label %bb${b}`);
     }
     if (cg.excTargets.has("exc")) {

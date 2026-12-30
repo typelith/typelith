@@ -128,7 +128,7 @@ pub struct Isolate {
     pub arguments: std::vec::Vec<std::vec::Vec<u8>>,
     pub reference: Arc<Reference>,
     pending_exception: Value,
-    /// The native stack at the latest throw (throw_trace.rs), for the uncaught-exception report.
+    /// The native stack at the throw of a value that is no error (throw_trace.rs), for the uncaught-exception report.
     pub(crate) throw_trace: throw_trace::ThrowTrace,
     owner: usize,
     /// Types registered by JIT-loaded macro units (units.rs); empty for every AOT program.
@@ -276,7 +276,7 @@ impl Isolate {
     // Capture in the calling frame: the C entry itself now occupies one of the bounded trace's frames.
     #[inline(always)]
     pub unsafe fn set_exception(&mut self, value: Value) {
-        if value != VAL_HOLE {
+        if value != VAL_HOLE && !crate::object::is_error(&self.heap, value) {
             let bounds = self.stack_bounds;
             self.throw_trace.capture(bounds);
         }

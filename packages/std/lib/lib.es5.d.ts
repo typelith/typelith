@@ -341,6 +341,8 @@ interface JSON {
 declare var JSON: JSON;
 
 declare class Error {
+  /** The error as text, and below it the places of the calls that led to `new`. An own property, made at the first read. */
+  stack?: string;
   constructor(message?: string, options?: ErrorOptions);
   name: string;
   message: string;

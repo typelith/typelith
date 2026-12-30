@@ -1,30 +1,47 @@
-// console prints the frames of an error below its header, as Node does with its `stack`. The corpus compares with Node, whose
-// paths differ, so the text is checked here.
+// The frames of `stack` and what console prints of them. The corpus compares with Node, whose paths differ, so the text is
+// checked here.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
 
-const SOURCE = `function deep(n: number): number {
-  if (n > 0) return deep(n - 1) + 1;
-  throw new RangeError("bad");
+const SOURCE = `function deep(n: number): Error {
+  if (n > 0) return deep(n - 1);
+  return new RangeError("bad");
 }
 class Mine extends Error {}
+class Mine2 extends Mine { constructor() { super("two\\nlines"); } }
 class Holder {
-  run(): void { deep(1); }
+  run(kind: number): Error {
+    const made = kind === 0 ? deep(1) : kind === 1 ? new Mine2() : Error("called");
+    return made;
+  }
 }
-try { new Holder().run(); } catch (e) {
+const first = new Holder().run(0);
+try { throw first; } catch (e) {
   console.log(e);
   console.log("caught", { inner: e });
 }
-try { throw new Mine("two\\nlines"); } catch (e) { console.log(e); }
-console.log(new Error("never thrown"), [new Error("nested")]);
+console.log(new Holder().run(1));
+console.log(new Holder().run(2));
+try { const n: unknown = 1; (n as string[]).push("x"); } catch (e) { console.log(e); }
 const own = new Error("own");
-(own as { stack?: string }).stack = "a text of its own";
-try { throw own; } catch (e) { console.log(e); }
+own.stack = "a text of its own";
+console.log(own);
+console.log(deep(50).stack!.split("\\n").length);
+async function inner(): Promise<never> {
+  await 0;
+  throw new Error("late");
+}
+async function outer(): Promise<void> { await inner(); }
+outer().catch((error: unknown) => {
+  const stack = (error as Error).stack!;
+  console.log(stack.includes("at inner"), stack.includes("at outer"));
+});
+setTimeout(() => { throw new Holder().run(2); }, 1);
 `;
 
 function output(...flags) {
@@ -34,31 +51,50 @@ function output(...flags) {
   writeFileSync(join(dir.path, "package.json"), '{"name":"error-frames","type":"module"}');
   writeFileSync(main, SOURCE);
   execFileSync(nativeLith(), ["build", ...flags, main, "-o", program], { stdio: ["ignore", "ignore", "inherit"] });
-  return execFileSync(program, { encoding: "utf8" });
+  const { status, stdout, stderr } = spawnSync(program, { encoding: "utf8" });
+  assert.equal(status, 1); // of the last error, which nobody catches
+  return stdout + stderr;
 }
 
-test("a caught error is printed with the frames of its throw", () => {
-  assert.equal(output(), `RangeError: bad
-    at deep (main.ts:3:9)
+const DEV = `RangeError: bad
+    at deep (main.ts:3:10)
     at deep (main.ts:2:21)
-    at Holder.run (main.ts:7:17)
-    at <init> (main.ts:9:7)
+    at Holder.run (main.ts:9:31)
+    at <init> (main.ts:13:15)
 caught {
   inner: RangeError: bad
-      at deep (main.ts:3:9)
+      at deep (main.ts:3:10)
       at deep (main.ts:2:21)
-      at Holder.run (main.ts:7:17)
-      at <init> (main.ts:9:7)
+      at Holder.run (main.ts:9:31)
+      at <init> (main.ts:13:15)
 }
-Mine [Error]: two
+Mine2 [Error]: two
 lines
-    at <init> (main.ts:13:13)
-Error: never thrown [ [Error: nested] ]
-a text of its own
-`);
+    at Holder.run (main.ts:9:54)
+    at <init> (main.ts:18:13)
+Error: called
+    at Holder.run (main.ts:9:68)
+    at <init> (main.ts:19:13)
+TypeError: value does not match its declared type
+    at <init> (main.ts:20:30)
+[a text of its own]
+11
+true false
+Uncaught Error: called
+    at Holder.run (main.ts:9:68)
+    at $arrow1 (main.ts:34:26)
+    at __addTimer.$arrow0 (src/async/timers.ts:33:7)
+`;
+
+test("an error is printed with the frames that led to `new`", () => {
+  assert.equal(output(), DEV);
+});
+
+test("a release build has the same frames, those of functions that were copied into their callers too", () => {
+  assert.equal(output("--release"), DEV);
 });
 
 test("without line tables only the header is printed", () => {
-  assert.equal(output("--no-line-tables").split("\n")[0], "RangeError: bad");
+  assert.equal(output("--no-line-tables").split("\n")[0], "[RangeError: bad]");
   assert.doesNotMatch(output("--no-line-tables"), / at /);
 });

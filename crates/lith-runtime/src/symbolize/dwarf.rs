@@ -1,7 +1,8 @@
 //! A small DWARF 4 / 5 reader for the stack trace path: the line-number program (address → file:line:column) and the
-//! `DW_TAG_subprogram` names (address → function). It reads only what the compiler's line-tables-only metadata
+//! `DW_TAG_subprogram` and `DW_TAG_inlined_subroutine` entries (address → functions). It reads only what the compiler's line-tables-only metadata
 //! (packages/compiler/src/emit/debug/m5-debug.ts) and rustc's tables contain; anything else makes the parse return `None`.
-use std::string::{String, ToString};
+use std::collections::BTreeMap;
+use std::string::String;
 use std::vec::Vec;
 
 pub struct Sections<'a> {
@@ -12,6 +13,14 @@ pub struct Sections<'a> {
     pub line_str: &'a [u8],
     pub str_offsets: &'a [u8],
     pub addr: &'a [u8],
+    pub ranges: &'a [u8],
+    pub rnglists: &'a [u8],
+}
+impl Sections<'_> {
+    fn address(&self, base: u64, index: u64) -> Option<u64> {
+        let at = usize::try_from(base.checked_add(index.checked_mul(8)?)?).ok()?;
+        Some(u64::from_le_bytes(self.addr.get(at..at.checked_add(8)?)?.try_into().ok()?))
+    }
 }
 
 struct Reader<'a> {
@@ -161,6 +170,8 @@ pub struct LineRow {
 pub struct LineTable {
     rows: Vec<LineRow>,
     files: Vec<String>,
+    /// Where in `.debug_line` each unit starts, and the index of its file 0 in `files`.
+    units: Vec<(usize, u32)>,
 }
 
 pub struct Location<'a> {
@@ -179,6 +190,11 @@ impl LineTable {
         }
         Some(Location { file: self.files.get(row.file as usize)?, line: row.line, col: row.col })
     }
+    /// The place of a call that was inlined, whose file is numbered in the line table of its unit.
+    pub fn call(&self, i: &Inlined) -> Option<Location<'_>> {
+        let (_, base) = self.units[self.units.binary_search_by_key(&i.lines, |u| u.0).ok()?];
+        Some(Location { file: self.files.get((u64::from(base) + i.file) as usize)?, line: i.line, col: i.col })
+    }
 }
 
 /// Parse every unit of `.debug_line`.
@@ -186,7 +202,9 @@ pub fn parse_lines(s: &Sections) -> Option<LineTable> {
     let mut r = Reader::new(s.line, 0);
     let mut rows: Vec<LineRow> = Vec::new();
     let mut files: Vec<String> = Vec::new();
+    let mut units = Vec::new();
     while !r.at_end() {
+        let start = r.pos;
         let length = r.u32()? as usize;
         if length == 0xffff_ffff {
             return None; // 64-bit DWARF
@@ -215,6 +233,7 @@ pub fn parse_lines(s: &Sections) -> Option<LineTable> {
         let opcode_base = r.u8()?;
         let lengths = r.bytes(opcode_base.saturating_sub(1) as usize)?.to_vec();
         let base = u32::try_from(files.len()).ok()?;
+        units.push((start, base));
         let dirs = read_entries(&mut r, version, s, true)?;
         let names = read_entries(&mut r, version, s, false)?;
         if r.pos > program {
@@ -282,7 +301,7 @@ pub fn parse_lines(s: &Sections) -> Option<LineTable> {
     }
     // at one address an ending sequence sorts before the one that starts there
     rows.sort_by_key(|r| (r.addr, !r.end as u8));
-    Some(LineTable { rows, files })
+    Some(LineTable { rows, files, units })
 }
 
 struct State {
@@ -349,10 +368,38 @@ fn read_entries(r: &mut Reader, version: u16, s: &Sections, dirs: bool) -> Optio
     Some(out)
 }
 
-pub struct Function {
-    pub low: u64,
-    pub high: u64,
-    pub name: String,
+struct Function {
+    low: u64,
+    high: u64,
+    die: usize,
+}
+
+/// A call that was replaced by the code of its function.
+pub struct Inlined {
+    die: usize,
+    /// Its unit's place in `.debug_line`, which numbers `file`.
+    lines: usize,
+    file: u64,
+    line: u32,
+    col: u32,
+}
+
+/// What the compiler says of a function.
+#[derive(Clone, Default)]
+pub struct Name {
+    pub text: String,
+    /// It makes an error for its caller (`DW_AT_artificial`, m5-debug.ts).
+    pub makes_error: bool,
+}
+
+/// The functions of the program, and for the addresses that were asked for the inlined calls around them.
+#[derive(Default)]
+pub struct Functions {
+    functions: Vec<Function>,
+    /// By the place of the entry in `.debug_info`. An entry with an origin takes the name from there.
+    names: BTreeMap<usize, (Name, Option<usize>)>,
+    /// `(address, call)`, the outer call first.
+    inlined: Vec<(u64, Inlined)>,
 }
 
 struct Abbrev {
@@ -370,7 +417,7 @@ fn parse_abbrevs(data: &[u8], offset: usize) -> Option<Vec<(u64, Abbrev)>> {
             return Some(out);
         }
         let tag = r.uleb()?;
-        r.u8()?; // has-children flag: a subprogram's nested DIEs are skipped like any other
+        r.u8()?; // has-children flag: the reader takes the entries one after the other
         let mut attrs = Vec::new();
         loop {
             let (at, form) = (r.uleb()?, r.uleb()?);
@@ -386,19 +433,33 @@ fn parse_abbrevs(data: &[u8], offset: usize) -> Option<Vec<(u64, Abbrev)>> {
 
 
 const DW_TAG_SUBPROGRAM: u64 = 0x2e;
+const DW_TAG_INLINED_SUBROUTINE: u64 = 0x1d;
 const DW_TAG_COMPILE_UNIT: u64 = 0x11;
 const DW_AT_STR_OFFSETS_BASE: u64 = 0x72;
 const DW_AT_ADDR_BASE: u64 = 0x73;
+const DW_AT_RNGLISTS_BASE: u64 = 0x74;
 const DW_AT_NAME: u64 = 0x03;
+const DW_AT_STMT_LIST: u64 = 0x10;
 const DW_AT_LOW_PC: u64 = 0x11;
 const DW_AT_HIGH_PC: u64 = 0x12;
+const DW_AT_ABSTRACT_ORIGIN: u64 = 0x31;
+const DW_AT_ARTIFICIAL: u64 = 0x34;
+const DW_AT_SPECIFICATION: u64 = 0x47;
+const DW_AT_RANGES: u64 = 0x55;
+const DW_AT_CALL_COLUMN: u64 = 0x57;
+const DW_AT_CALL_FILE: u64 = 0x58;
+const DW_AT_CALL_LINE: u64 = 0x59;
+const DW_FORM_FLAG_PRESENT: u64 = 0x19;
+const DW_FORM_REF_ADDR: u64 = 0x10;
+const DW_FORM_RNGLISTX: u64 = 0x23;
 
-/// Every subprogram with a name and an address range, sorted by address. Ranges at address 0 belong to functions the
-/// linker dropped; they are left out.
-pub fn parse_functions(s: &Sections) -> Option<Vec<Function>> {
+/// Every subprogram with an address range, sorted by address, and the inlined calls around each of `addrs`. Ranges at
+/// address 0 belong to functions the linker dropped; they are left out.
+pub fn parse_functions(s: &Sections, addrs: &[u64]) -> Option<Functions> {
     let mut r = Reader::new(s.info, 0);
-    let mut out: Vec<Function> = Vec::new();
+    let mut out = Functions::default();
     while !r.at_end() {
+        let start = r.pos;
         let length = r.u32()? as usize;
         if length == 0xffff_ffff {
             return None;
@@ -428,25 +489,33 @@ pub fn parse_functions(s: &Sections) -> Option<Vec<Function>> {
         }
         let abbrevs = parse_abbrevs(s.abbrev, abbrev_offset)?;
         // the unit's bases default to the end of the table headers (8 bytes) until its first DIE says otherwise
-        let (mut str_base, mut addr_base) = (8u64, 8u64);
+        let (mut str_base, mut addr_base, mut lists_base) = (8u64, 8u64, 12u64);
+        let (mut unit_low, mut lines) = (0, 0);
         while r.pos < end {
+            let die = r.pos;
             let code = r.uleb()?;
             if code == 0 {
                 continue;
             }
             let ab = &abbrevs[abbrevs.binary_search_by_key(&code, |(c, _)| *c).ok()?].1;
             let (mut name, mut low, mut high, mut high_is_addr) = (None, None, None, false);
+            let (mut origin, mut ranges, mut makes_error) = (None, None, false);
+            let mut call = Inlined { die, lines, file: 0, line: 0, col: 0 };
             for &(at, form, implicit) in &ab.attrs {
                 let v = if form == DW_FORM_IMPLICIT_CONST { Value::Num(implicit as u64) } else { read_form(&mut r, form, addr_size, s)? };
                 if ab.tag == DW_TAG_COMPILE_UNIT {
                     match (at, v) {
                         (DW_AT_STR_OFFSETS_BASE, Value::Num(b)) => str_base = b,
                         (DW_AT_ADDR_BASE, Value::Num(b)) => addr_base = b,
+                        (DW_AT_RNGLISTS_BASE, Value::Num(b)) => lists_base = b,
+                        (DW_AT_LOW_PC, Value::Num(b)) => unit_low = b,
+                        (DW_AT_LOW_PC, Value::AddrX(i)) => unit_low = s.address(addr_base, i).unwrap_or(0),
+                        (DW_AT_STMT_LIST, Value::Num(b)) => lines = usize::try_from(b).ok()?,
                         _ => {}
                     }
                     continue;
                 }
-                if ab.tag != DW_TAG_SUBPROGRAM {
+                if !matches!(ab.tag, DW_TAG_SUBPROGRAM | DW_TAG_INLINED_SUBROUTINE) {
                     continue;
                 }
                 let v = match v {
@@ -462,17 +531,10 @@ pub fn parse_functions(s: &Sections) -> Option<Vec<Function>> {
                             None => Value::Other,
                         }
                     }
-                    Value::AddrX(i) => {
-                        let entry = i
-                            .checked_mul(addr_size as u64)
-                            .and_then(|d| addr_base.checked_add(d))
-                            .and_then(|at| usize::try_from(at).ok())
-                            .and_then(|at| s.addr.get(at..at.checked_add(8)?));
-                        match entry {
-                            Some(b) if addr_size == 8 => Value::Num(u64::from_le_bytes(b.try_into().unwrap_or([0; 8]))),
-                            _ => Value::Other,
-                        }
-                    }
+                    Value::AddrX(i) => match s.address(addr_base, i) {
+                        Some(a) if addr_size == 8 => Value::Num(a),
+                        _ => Value::Other,
+                    },
                     other => other,
                 };
                 match (at, v) {
@@ -482,26 +544,113 @@ pub fn parse_functions(s: &Sections) -> Option<Vec<Function>> {
                         high = Some(a);
                         high_is_addr = form == DW_FORM_ADDR;
                     }
+                    (DW_AT_ABSTRACT_ORIGIN | DW_AT_SPECIFICATION, Value::Num(o)) => {
+                        // a reference counts from the start of its unit, except this one form
+                        let o = usize::try_from(o).ok()?;
+                        origin = if form == DW_FORM_REF_ADDR { Some(o) } else { start.checked_add(o) };
+                    }
+                    (DW_AT_RANGES, Value::Num(o)) if form == DW_FORM_RNGLISTX => ranges = list_at(s, lists_base, o),
+                    (DW_AT_RANGES, Value::Num(o)) => ranges = usize::try_from(o).ok(),
+                    (DW_AT_ARTIFICIAL, _) => makes_error = form == DW_FORM_FLAG_PRESENT,
+                    (DW_AT_CALL_FILE, Value::Num(n)) => call.file = n,
+                    (DW_AT_CALL_LINE, Value::Num(n)) => call.line = u32::try_from(n).ok()?,
+                    (DW_AT_CALL_COLUMN, Value::Num(n)) => call.col = u32::try_from(n).ok()?,
                     _ => {}
                 }
             }
-            if let (Some(name), Some(low), Some(high)) = (name, low, high) {
-                if low != 0 {
-                    if let Some(end_pc) = if high_is_addr { Some(high) } else { low.checked_add(high) } {
-                        out.push(Function { low, high: end_pc, name: name.to_string() });
+            let whole = low.zip(high).and_then(|(low, high)| Some((low, if high_is_addr { high } else { low.checked_add(high)? })));
+            if ab.tag == DW_TAG_SUBPROGRAM {
+                if name.is_some() || origin.is_some() {
+                    out.names.insert(die, (Name { text: name.unwrap_or_default(), makes_error }, origin));
+                    if let Some((low, high)) = whole.filter(|w| w.0 != 0) {
+                        out.functions.push(Function { low, high, die });
+                    }
+                }
+            } else if ab.tag == DW_TAG_INLINED_SUBROUTINE {
+                let Some(function) = origin else { continue };
+                for &addr in addrs {
+                    if whole.is_some_and(|(low, high)| low <= addr && addr < high)
+                        || ranges.is_some_and(|at| if version < 5 { in_ranges(s.ranges, at, addr_size, unit_low, addr) } else {
+                            in_list(s, at, addr_size, unit_low, addr_base, addr).unwrap_or(false)
+                        })
+                    {
+                        out.inlined.push((addr, Inlined { die: function, ..call }));
                     }
                 }
             }
         }
         r.pos = end;
     }
-    out.sort_by_key(|f| f.low);
+    out.functions.sort_by_key(|f| f.low);
     Some(out)
 }
 
-/// The function whose range contains `addr`.
-pub fn function_at(functions: &[Function], addr: u64) -> Option<&str> {
-    let i = functions.partition_point(|f| f.low <= addr).checked_sub(1)?;
-    let f = &functions[i];
-    (addr < f.high).then_some(f.name.as_str())
+/// Where the list with this index starts in `.debug_rnglists`.
+fn list_at(s: &Sections, base: u64, index: u64) -> Option<usize> {
+    let base = usize::try_from(base).ok()?;
+    let at = base.checked_add(usize::try_from(index).ok()?.checked_mul(4)?)?;
+    base.checked_add(Reader::new(s.rnglists, at).u32()? as usize)
+}
+
+/// Whether `addr` lies in the list of `.debug_rnglists` (DWARF 5) at `at`.
+pub(super) fn in_list(s: &Sections, at: usize, addr_size: usize, mut base: u64, addr_base: u64, addr: u64) -> Option<bool> {
+    let mut r = Reader::new(s.rnglists, at);
+    loop {
+        let (from, to) = match r.u8()? {
+            0 => return Some(false),
+            1 => { base = s.address(addr_base, r.uleb()?)?; continue }
+            2 => (s.address(addr_base, r.uleb()?)?, s.address(addr_base, r.uleb()?)?),
+            3 => { let from = s.address(addr_base, r.uleb()?)?; (from, from.checked_add(r.uleb()?)?) }
+            4 => (base.checked_add(r.uleb()?)?, base.checked_add(r.uleb()?)?),
+            5 => { base = r.uint(addr_size)?; continue }
+            6 => (r.uint(addr_size)?, r.uint(addr_size)?),
+            7 => { let from = r.uint(addr_size)?; (from, from.checked_add(r.uleb()?)?) }
+            _ => return None,
+        };
+        if from <= addr && addr < to {
+            return Some(true);
+        }
+    }
+}
+
+/// Whether `addr` lies in the list of `.debug_ranges` at `at`.
+fn in_ranges(section: &[u8], at: usize, addr_size: usize, mut base: u64, addr: u64) -> bool {
+    let mut r = Reader::new(section, at);
+    while let (Some(from), Some(to)) = (r.uint(addr_size), r.uint(addr_size)) {
+        if from == 0 && to == 0 {
+            return false;
+        }
+        if from == u64::MAX {
+            base = to;
+        } else if base.wrapping_add(from) <= addr && addr < base.wrapping_add(to) {
+            return true;
+        }
+    }
+    false
+}
+
+impl Functions {
+    fn name(&self, mut die: usize) -> Option<Name> {
+        let mut makes_error = false;
+        // an instance, its abstract function and that one's declaration
+        for _ in 0..4 {
+            let (name, origin) = self.names.get(&die)?;
+            makes_error |= name.makes_error;
+            if !name.text.is_empty() {
+                return Some(Name { text: name.text.clone(), makes_error });
+            }
+            die = (*origin)?;
+        }
+        None
+    }
+    /// The function whose range contains `addr`.
+    pub fn at(&self, addr: u64) -> Option<Name> {
+        let i = self.functions.partition_point(|f| f.low <= addr).checked_sub(1)?;
+        let f = &self.functions[i];
+        (addr < f.high).then(|| self.name(f.die)).flatten()
+    }
+    /// The calls that were inlined around `addr`, the innermost first, with the name of the function each one calls.
+    pub fn inlined(&self, addr: u64) -> impl Iterator<Item = (Name, &Inlined)> {
+        self.inlined.iter().rev().filter(move |(a, _)| *a == addr).map(|(_, i)| (self.name(i.die).unwrap_or_default(), i))
+    }
 }

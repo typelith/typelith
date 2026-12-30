@@ -249,11 +249,16 @@ It is formatted differently. A rejection with a value that is not an `Error` is 
 
 Programs: `tests/trace/own/async-unhandled-value.ts`, `tests/trace/own/io-unhandled.ts`, `tests/trace/own/unhandled-rejection-value.ts`.
 
-### #51 Errors have no `stack`
+### #51 The `stack` of an error
 
-An `Error` has no own property `stack`, and reading it gives `undefined`. For the same reason `console.trace` prints one line. `console` prints a `stack` string that the program assigned. Without one it prints below the header the frames of the place where the error was thrown first, in a development build. An error that was never thrown and one that a release build caught have only the header. The report of an uncaught exception shows the frames in both.
+`stack` begins with the error as text and then names the functions that led to `new`, ten at most, as in Node. What differs:
 
-Programs: `tests/trace/own/dev-error-no-stack.ts`.
+- `delete e.stack` throws a `TypeError`.
+- After an `await` the callers of an async function are missing; Node lists them as `at async f`. The frames of the standard library that run the jobs are listed.
+- A program that is built with `--no-line-tables` has only the first line.
+- `Error.captureStackTrace` and `Error.stackTraceLimit` do not exist, so using them is a compile error. `console.trace` prints one line.
+
+Programs: `tests/trace/own/error-stack-differences.ts`.
 
 ### #52 `message` and `cause` of an error are never enumerable
 
