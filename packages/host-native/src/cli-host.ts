@@ -13,7 +13,6 @@ import { listenInspector } from "./inspector.ts";
 
 import type { CliHost, ProgramCapture, RunningProgram, WatchChanges } from "../../compiler/src/driver/cli.ts";
 import type { CacheInputs } from "../../compiler/src/driver/cache/keys.ts";
-import { LiveWork } from "../../compiler/src/driver/watch/live-work.ts";
 import { fromTerminal, OUTPUT_GRACE_MS } from "../../compiler/src/driver/watch/stop-program.ts";
 import type { ToolchainOverrides } from "../../compiler/src/driver/project/prefix.ts";
 import type { DriverPool } from "../../compiler/src/driver/pipeline.ts";
@@ -21,13 +20,14 @@ import { CheckerClient } from "../../compiler/src/fe/checker/client.ts";
 import type { TirClient, TirClientOptions } from "../../compiler/src/fe/checker/snapshot-client.ts";
 import { acquireDevSession, RemoteHotJit } from "../../llvm/src/orc-remote.ts";
 import { Llvm, ProgramJit, runtimeSymbols, startProgramWorker } from "../../llvm/src/index.ts";
-import { readdirSync, existsSync, mkdtempSync, realpathSync, rmSync, watch } from "lith:fs";
+import { readdirSync, existsSync, mkdtempSync, realpathSync, watch } from "lith:fs";
 import { stdout, stderr } from "lith:process";
 import { dirname, join, resolve } from "./host-path.ts";
-import { cwd, env, exit, onSignal, platform, signalNumber, spawn, tmpdir, type ChildProcess } from "lith:process";
+import { cwd, env, platform, signalNumber, spawn, tmpdir, type ChildProcess } from "lith:process";
 import { sha256File, NativeCacheInputs, nativeDefaultCacheDir, nativeTreeHash } from "./cache-inputs.ts";
 import { createNativeDriverHost } from "./driver-host.ts";
 import { createNativeReadonlyFs } from "./frontend-host.ts";
+import { LiveWork } from "./live-work.ts";
 import { locateLibLlvm, locatePrefix } from "./prefix.ts";
 import { checkerThreads, createNativeWorkerHost } from "./worker-pool.ts";
 
@@ -35,7 +35,7 @@ export interface NativeCliHost extends CliHost {
   closeOutput(): Promise<void>;
 }
 
-const live = new LiveWork({ onSignal, signalNumber, exit, removeDir: (dir: string): void => rmSync(dir, { recursive: true, force: true }) });
+const live = new LiveWork();
 
 /** Ends every program the driver started that is still running (bin/lith.ts calls it before any exit). */
 export function stopLivePrograms(): void {
@@ -63,7 +63,7 @@ function nativeWatchChanges(target: string | readonly string[]): WatchChanges {
 
 /** `complete`: whether the command needs the standard library of the prefix. */
 export function createNativeCliHost(complete = true): NativeCliHost {
-  const base = createNativeDriverHost((tool, result) => live.tool(tool, result));
+  const base = createNativeDriverHost(start => live.tool(start));
   const pool = createNativeWorkerHost();
   const prefix = locatePrefix(complete);
   const cache = new NativeCacheInputs(prefix);
@@ -83,7 +83,7 @@ export function createNativeCliHost(complete = true): NativeCliHost {
     return path;
   };
   const startProgram = (path: string, args: readonly string[], propagateSpawnError = false,
-    output?: ((text: string) => void) | ProgramCapture, dev?: Record<string, string>): RunningProgram => {
+    output?: ((text: string) => void) | ProgramCapture, dev?: Record<string, string>): RunningProgram => live.making((): RunningProgram => {
     const capture = typeof output === "object" ? output : undefined;
     let child: ChildProcess;
     try {
@@ -123,8 +123,8 @@ export function createNativeCliHost(complete = true): NativeCliHost {
     } else if (typeof output === "function") done = drain(child.stdout!, output).then(() => exited);
     return live.track({ exited: done, kill: (signal?: string): void => {
       if (!fromTerminal(signal, errStream.isTTY)) child.kill(signal ?? "SIGTERM");
-    } }, dev !== undefined);
-  };
+    }, identity: child.identity, inTerminal: errStream.isTTY }, dev !== undefined);
+  });
   return {
     ...base,
     runtimeSymbols,
@@ -157,7 +157,7 @@ export function createNativeCliHost(complete = true): NativeCliHost {
     toolchainOverrides: (): ToolchainOverrides => ({ prefix: prefix.root }),
     defaultCacheDir: (): string => nativeDefaultCacheDir(),
     cacheInputs: (options: string, withLlvm: boolean): CacheInputs => cache.inputs(options, withLlvm ? libllvmPath() : undefined),
-    makeTempDir: (name: string, parent?: string): string => live.addDir(parent === undefined ? realpathSync(mkdtempSync(join(tmpdir(), name))) : mkdtempSync(join(parent, name))),
+    makeTempDir: (name: string, parent?: string): string => live.addDir(() => parent === undefined ? realpathSync(mkdtempSync(join(tmpdir(), name))) : mkdtempSync(join(parent, name))),
     removeDir: (path: string): void => live.removeDir(path),
     start: startProgram,
     watchSupport: {

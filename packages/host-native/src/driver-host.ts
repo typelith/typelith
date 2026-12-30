@@ -8,7 +8,7 @@ import { arch, env, execPath, pid, platform, spawn, spawnSync } from "lith:proce
 import { intlData } from "lith:native:compiler";
 import { stableFileHash } from "./cache-inputs.ts";
 
-import type { Stoppable } from "../../compiler/src/driver/watch/stop-program.ts";
+import type { StartedTool } from "./live-work.ts";
 import { readIfExists, TempNames } from "../../compiler/src/driver/project/host-support.ts";
 
 /** The data generator linked into this `lith`, named by the executable. */
@@ -38,22 +38,22 @@ async function textOf(stream: ReadableStream<Uint8Array>): Promise<string> {
   }
 }
 
-type Own = (tool: Stoppable, result: Promise<RunResult>) => Promise<RunResult>;
+type Own = (start: () => StartedTool<RunResult>) => Promise<RunResult>;
 
 /** A tool with its whole tree (clang starts lld, and both have to end). Its result comes once nothing holds its output. */
-function runTool(cmd: string, args: readonly string[], own: Own, cwd?: string): Promise<RunResult> {
+function startTool(cmd: string, args: readonly string[], cwd?: string): StartedTool<RunResult> {
   let child: ReturnType<typeof spawn>;
   try { child = spawn(cmd, [...args], { stdio: ["ignore", "pipe", "pipe"], group: true, ...(cwd === undefined ? {} : { cwd }) }); }
-  catch (e) { return Promise.resolve({ status: -1, stdout: "", stderr: String(e) }); }
+  catch (e) { return { tool: undefined, result: Promise.resolve({ status: -1, stdout: "", stderr: String(e) }) }; }
   const result = (async (): Promise<RunResult> => {
     const [out, err, st] = await Promise.all([textOf(child.stdout!), textOf(child.stderr!), child.exited]);
     return { status: st.status === null ? -1 : st.status, stdout: out, stderr: err };
   })();
-  return own({ exited: result.then((r): number => r.status), kill: (signal?: string): void => { child.kill(signal ?? "SIGTERM", { tree: true }); } }, result);
+  return { tool: { exited: result.then((r): number => r.status), kill: (signal?: string): void => { child.kill(signal ?? "SIGTERM", { tree: true }); }, identity: child.identity, tree: true }, result };
 }
 
-/** `own` waits for the result of a tool; a host that answers signals ends the tool with itself (LiveWork.tool). */
-export function createNativeDriverHost(own: Own = (_tool, result) => result): DriverHost {
+/** `own` starts a tool and waits for its result; a host that answers signals ends the tool with itself (LiveWork.tool). */
+export function createNativeDriverHost(own: Own = start => start().result): DriverHost {
   const temps = new TempNames(pid);
   return {
     validateRegExp: (pattern: string, flags: string) => { new RegExp(pattern, flags); },
@@ -111,7 +111,7 @@ export function createNativeDriverHost(own: Own = (_tool, result) => result): Dr
       if (uid === statSync(own).uid && mode & 0o077) chmodSync(dir, 0o700);
     },
     run: runSync,
-    runTool: (cmd, args, cwd) => runTool(cmd, args, own, cwd),
+    runTool: (cmd, args, cwd) => own(() => startTool(cmd, args, cwd)),
     join: (...parts: string[]): string => join(...parts),
   };
 }

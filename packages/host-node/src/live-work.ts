@@ -1,4 +1,4 @@
-import { stopProgram, type Stoppable } from "./stop-program.ts";
+import { stopProgram, type Stoppable } from "../../compiler/src/driver/watch/stop-program.ts";
 
 /** A signal ends the driver within two seconds: what a program or a tool of the build gets of them before SIGKILL. */
 const INTERRUPT_GRACE_MS = 1500;
@@ -17,8 +17,8 @@ export interface ProcessControl {
  * directories) and the programs it started that have not ended yet. A signal ends the driver before the `finally` that
  * removes / stops them runs, so the signal handler does it: otherwise the program outlives `lith watch`
  * and keeps every pipe it inherited open, which is how a test harness waiting for the watch's 'close' hung for 40
- * minutes. The handler runs only when the main thread is free, so LLVM runs on the workers
- * and the linker beside the event loop (`tool`).
+ * minutes. The handler runs only when the main thread is free. The native host has the same in Rust, on the thread of the signal
+ * (crates/lith-checker/host/src/stop.rs).
  */
 export class LiveWork {
   private readonly process: ProcessControl;

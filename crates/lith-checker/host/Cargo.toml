@@ -20,4 +20,6 @@ correctness = { level = "deny", priority = -1 }
 
 [dependencies]
 lith = { path = "../../lith", default-features = false, features = ["runtime"] }
+lith-io = { path = "../../lith-io" }
 lith-intl-datagen = { path = "../../lith-intl-datagen" }
+parking_lot = "0.12"

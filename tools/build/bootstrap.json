@@ -1,5 +1,5 @@
 {
   "registry": "https://ghcr.io/v2/typelith/toolchain",
-  "version": "0.1.0-alpha.1",
-  "digest": "sha256:649e646c87667e6316eaa0af457b25220bd33a4864a6407d598ad2a849aa5f3e"
+  "version": "0.1.0-main.8.gc73c407",
+  "digest": "sha256:71f3a3ddc79c28d1eb8323e38816d209e0420b55637317ae94eec4fd4eb08054"
 }

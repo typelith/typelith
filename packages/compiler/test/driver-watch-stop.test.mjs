@@ -1,11 +1,11 @@
 // A SIGTERM to `lith watch` before it has a program to run: whatever the first build is doing, the watch ends at once and
 // takes the tools of the build with it.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { chmodSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { LiveWork } from '../src/driver/watch/live-work.ts';
+import { LiveWork } from '../../host-node/src/live-work.ts';
 import { closedWithin, groupMembers, stopGroup, STOP_GRACE_MS } from './support/process-group.mjs';
 import { nativeLith } from '../../../tools/lib/native-lith.mjs';
 import { COLD_START_MS, spawnWatch, waitForMatch, watchCache, watchDir } from './support/watch-process.mjs';
@@ -81,4 +81,91 @@ test('a lith test that is interrupted leaves no directory behind in the project'
   process.kill(child.pid, 'SIGINT');
   assert.ok(await closedWithin(child, STOP_GRACE_MS));
   assert.deepEqual(left(), []);
+});
+
+// The compiler keeps its main thread busy for seconds. A file that never ends holds it for certain: a FIFO that nobody writes to.
+test('a SIGTERM is answered while the main thread of lith is held', { timeout: COLD_START_MS + 60000, skip: process.platform === 'win32' }, async (t) => {
+  const dir = watchDir(t, 'lith-watch-held-'), main = join(dir, 'main.ts'), pipe = join(dir, 'pipe'), temp = join(dir, 'temp');
+  mkdirSync(temp);
+  writeFileSync(main, 'setInterval(() => {}, 1000);\n');
+  await using w = spawnWatch(main, watchCache(), [], { env: { TMPDIR: temp } });
+  await waitForMatch(w.getStderr, /\[hot-ready\]/, COLD_START_MS);
+  execFileSync('mkfifo', [pipe]);
+  renameSync(pipe, main);
+  let writer;
+  t.after(() => { if (writer !== undefined) closeSync(writer); });
+  for (const deadline = performance.now() + 30000; writer === undefined; await new Promise(resolve => setTimeout(resolve, 20))) {
+    assert.ok(performance.now() < deadline && w.child.exitCode === null, 'the edit was not read: ' + w.getStderr());
+    // Opens only once somebody reads
+    try { writer = openSync(main, constants.O_WRONLY | constants.O_NONBLOCK); } catch (e) { if (e.code !== 'ENXIO') throw e; }
+  }
+  process.kill(w.child.pid, 'SIGTERM');
+  assert.ok(await closedWithin(w.child, STOP_GRACE_MS), 'it waited for the main thread');
+  assert.equal(w.child.exitCode, 143, w.getStderr());
+  assert.deepEqual(readdirSync(temp).filter(name => name.startsWith('lith-')), []);
+});
+
+// LLVM works on other threads when lith ends, and its exit handlers take apart what they use: lith then crashed in one of five stops
+test('lith ends without the exit handlers of the libraries it has loaded', { timeout: COLD_START_MS + 60000, skip: process.platform !== 'linux' && 'preloads an ELF library' }, async (t) => {
+  const dir = watchDir(t, 'lith-exit-'), code = join(dir, 'mark.c'), library = join(dir, 'mark.so'), marks = join(dir, 'marks');
+  mkdirSync(marks);
+  writeFileSync(code, `int getpid(void), creat(const char *, unsigned), snprintf(char *, unsigned long, const char *, ...);
+static void mark(const char *when) { char path[4096]; snprintf(path, sizeof path, "${marks}/%s-%d", when, getpid()); creat(path, 0600); }
+__attribute__((constructor)) static void loaded(void) { mark("loaded"); }
+__attribute__((destructor)) static void ended(void) { mark("ended"); }
+`);
+  execFileSync(join(nativeLith(), '../clang'), ['-shared', '-fPIC', '-nostdlib', '-o', library, code]);
+  const env = { ...process.env, LD_PRELOAD: library }, marksOf = pid => readdirSync(marks).filter(name => name.endsWith('-' + pid));
+  const main = join(dir, 'main.ts');
+  writeFileSync(main, 'setInterval(() => {}, 1000);\n');
+  const usual = spawn(nativeLith(), ['build', main, '-o', join(dir, 'program'), '--jobs', '2', '--cache-dir', watchCache()], { env, stdio: 'ignore', detached: true });
+  t.after(() => stopGroup(usual));
+  assert.ok(await closedWithin(usual, COLD_START_MS));
+  assert.deepEqual([usual.exitCode, marksOf(usual.pid)], [0, ['loaded-' + usual.pid]]);
+  await using w = spawnWatch(main, watchCache(), [], { env });
+  await waitForMatch(w.getStderr, /\[hot-ready\]/, COLD_START_MS);
+  process.kill(w.child.pid, 'SIGTERM');
+  assert.ok(await closedWithin(w.child, STOP_GRACE_MS));
+  assert.deepEqual([w.child.exitCode, marksOf(w.child.pid)], [143, ['loaded-' + w.child.pid]]);
+});
+
+// How long the program lives is what the signals decide; how long lith then takes to clean up is up to the machine.
+test('a second signal ends the time that the first one gives a program', { timeout: COLD_START_MS + 60000, skip: process.platform === 'win32' }, async (t) => {
+  const dir = watchDir(t, 'lith-second-'), main = join(dir, 'main.ts');
+  writeFileSync(main, 'import { onSignal, pid } from "lith:process";\nonSignal("SIGTERM", () => { console.log("not yet"); });\nconsole.log("runs " + pid);\nsetInterval(() => { console.log("alive"); }, 20);\n');
+  const stop = async signals => {
+    await using w = spawnWatch(main, watchCache());
+    const program = Number((await waitForMatch(() => w.getStdout() + w.getStderr(), /runs (\d+)/, COLD_START_MS)).match(/runs (\d+)/)[1]);
+    await waitForMatch(w.getStderr, /\[hot-ready\]/);
+    let seen;
+    w.child.stdout.on('data', () => { seen = performance.now(); });
+    const start = performance.now();
+    process.kill(w.child.pid, 'SIGTERM');
+    await waitForMatch(() => w.getStdout() + w.getStderr(), /not yet/);
+    for (let i = 1; i < signals; i++) process.kill(w.child.pid, 'SIGTERM');
+    assert.ok(await closedWithin(w.child, STOP_GRACE_MS));
+    assert.equal(w.child.exitCode, 143);
+    assert.throws(() => process.kill(program, 0), { code: 'ESRCH' });
+    return seen - start;
+  };
+  const one = await stop(1), two = await stop(2);
+  assert.ok(one >= 1200, `one signal: the program had ${one.toFixed(0)} ms`);
+  assert.ok(two < 1000, `two signals: the program had ${two.toFixed(0)} ms`);
+});
+
+test('lith writes out everything before it ends, also into a pipe that is full and read slowly', { timeout: COLD_START_MS + 60000 }, async (t) => {
+  const dir = watchDir(t, 'lith-output-'), main = join(dir, 'main.ts'), count = 6000;
+  writeFileSync(main, Array.from({ length: count }, (_, i) => `export const wrong_${i}: string = ${i};\n`).join(''));
+  const child = spawn(nativeLith(), ['check', main, '--cache-dir', watchCache()], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  t.after(() => stopGroup(child));
+  let text = '';
+  child.stdout.resume();
+  child.stderr.setEncoding('utf8');
+  // The pipe is full long before anybody reads, and then it is emptied in small steps
+  await new Promise(resolve => setTimeout(resolve, 8000));
+  for await (const part of child.stderr) { text += part; await new Promise(resolve => setTimeout(resolve, 5)); }
+  assert.ok(await closedWithin(child, STOP_GRACE_MS));
+  assert.equal(child.exitCode, 1);
+  assert.equal(text.match(/error TS2322/g).length, count);
+  assert.match(text, new RegExp(`lith: compilation failed \\(${count} diagnostics\\)\\n$`));
 });
