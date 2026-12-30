@@ -1447,3 +1447,5 @@
 {"name":"own/optional-chain-on-undefined","src":"7438ac71f8d2d7fb","exit":0}
 {"name":"own/optional-member-call-parens","src":"9d352b8d6d43f019","exit":0}
 {"name":"own/dev-error-message","src":"8acec390027ba6d1","exit":0}
+{"name":"own/tdz-imported-class","src":"c3f9c2cb31ab9c14","exit":0}
+{"name":"own/tdz-extends-imported-class","src":"38d6e66aa34018c2","exit":1}

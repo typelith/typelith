@@ -74,7 +74,7 @@ import {
   DECL_FUNC,
   DECL_GLOBAL,
   IMP_CLASS, IMP_FUNC, IMP_VALUE,
-  DECL_FLAG_ANONYMOUS, DECL_FLAG_HIDDEN, DECL_FLAG_LITERAL,
+  BIND_IMPORT, DECL_FLAG_ANONYMOUS, DECL_FLAG_HIDDEN, DECL_FLAG_LITERAL,
   NO_OWNER_DECL,
   defRefIndex,
   isImportDefRef,
@@ -95,7 +95,7 @@ import {
   type FuncParamInput,
   type FuncTypeParam,
 } from "../../../hir/types/types.ts";
-import { DECL_SUPER } from "../../assemble/decls.ts";
+import { DECL_SUPER, NO_GLOBAL_DECL, type GlobalDeclEntry } from "../../assemble/decls.ts";
 import type { ProgramIndex } from "../../assemble/program.ts";
 import { isModuleInert, mayBeEnteredEarly } from "./t6-tdz.ts";
 import { stdLibKey, type StdIndex } from "../../assemble/stdlib.ts";
@@ -193,6 +193,7 @@ class T6ClassesPass {
 
   /** A class that may be used before its declaration completed, by its declaration's index: the root that declares it and the check's flags. */
   private readonly tdzClasses = new Map<number, { readonly root: number; readonly flags: number }>();
+  private enteredEarly = false;
   private readonly rewrittenParamInits = new Set<number>();
   /** While rewriting: the root being rewritten (-1: a function body, which may run at any time) and the class that owns it. */
   private rootIndex = -1;
@@ -207,7 +208,7 @@ class T6ClassesPass {
     if (splitModuleKey(work.moduleKey).pkg === "std") return;
     // Code that only another module could have run first (an import cycle) is checked with FLAG_TDZ_EARLY, which release
     // drops when the module is in no cycle, as for variables.
-    const early = mayBeEnteredEarly(work);
+    const early = this.enteredEarly = mayBeEnteredEarly(work);
     let ran = false;
     const inert = (id: NodeId): boolean => {
       const kind = work.kindOf(id);
@@ -257,14 +258,24 @@ class T6ClassesPass {
 
   /** The class of `tdzClasses` this node uses (constructs, names, or reads a static member of), where it may be too early. */
   private earlyClassUse(id: NodeId): { readonly ready: DefRef; readonly flags: number } | undefined {
-    if (this.tdzClasses.size === 0 || id === NO_NODE) return undefined;
+    if (id === NO_NODE || (this.tdzClasses.size === 0 && !this.enteredEarly)) return undefined;
     const work = this.work, kind = work.kindOf(id);
     let ref: DefRef = NO_DEF;
     if (kind === HK_NEW_DIRECT || kind === HK_CALL_DIRECT || kind === HK_GLOBAL_GET) ref = asDefRef(work.slotA(id));
     else if (kind === HK_GLOBAL_SET) ref = asDefRef(work.slotB(id));
     else if (kind === TK_IDENT) ref = this.staticClassDefOfExpr(id);
     else if (kind === HK_BINARY && work.flagsOf(id) === BOP_INSTANCEOF) ref = this.staticClassDefOfExpr(asNodeId(work.slotB(id)));
-    if (ref === NO_DEF || !isLocalDefRef(ref)) return undefined;
+    // t5 has flagged the class of a namespace import; its check is the guard of the class value.
+    if (isImportDefRef(ref) && kind !== HK_BINARY && (work.flagsOf(id) & FLAG_TDZ_CHECK) !== 0) return undefined;
+    return this.earlyClass(ref);
+  }
+
+  /** The slot to check where a class, or a static member of one, is used by its declaration. */
+  private earlyClass(ref: DefRef): { readonly ready: DefRef; readonly flags: number } | undefined {
+    const work = this.work;
+    if (ref === NO_DEF) return undefined;
+    if (isImportDefRef(ref)) return this.importedClassUse(ref);
+    if (!isLocalDefRef(ref)) return undefined;
     let cls = defRefIndex(ref);
     const decl = work.getDecl(cls);
     if (decl.kind !== DECL_CLASS) {
@@ -275,6 +286,43 @@ class T6ClassesPass {
     const found = this.tdzClasses.get(cls);
     if (found === undefined || this.rootIndex >= found.root || this.insideClass === cls) return undefined;
     return { ready: this.classMetaByDef.get(makeLocalDefRef(cls))!.ready!, flags: found.flags };
+  }
+
+  /**
+   * A class of another module, named or used through a static member: in an import cycle the module may not have run yet. Every exported class has the slot (indexDeclaredClassesAndBinds),
+   * and release drops the check when the program has no such cycle, as for imported variables. std imports no other package.
+   */
+  private importedClassUse(ref: DefRef): { readonly ready: DefRef; readonly flags: number } | undefined {
+    const decls = this.program?.decls;
+    if (decls === undefined || !this.enteredEarly) return undefined;
+    let decl = decls.resolveAndGet(this.work.resolveDefKey(ref));
+    if (decl !== undefined && decl.kind !== DECL_CLASS) {
+      const isStatic = decl.kind === DECL_GLOBAL || (decl.flags & DECL_FLAG_STATIC) !== 0;
+      decl = isStatic && (decl.ownerId as number) !== (NO_GLOBAL_DECL as number) ? decls.getDecl(decl.ownerId) : undefined;
+    }
+    if (decl?.kind !== DECL_CLASS || (decl.flags & (DECL_FLAG_AMBIENT | DECL_FLAG_LITERAL)) !== 0 || decl.moduleKey === this.work.moduleKey ||
+        splitModuleKey(decl.moduleKey).pkg === "std" || !this.exportedClass(decl)) return undefined;
+    let ready = this.importedReady.get(decl.id as number);
+    if (ready === undefined) {
+      ready = this.work.addImport(decl.moduleKey, classReadyPath(decl.declPath), IMP_VALUE, this.unknownTy());
+      this.work.addBind(decl.name, this.unknownTy(), BIND_IMPORT, ready as number); // the name in the message of the check
+      this.importedReady.set(decl.id as number, ready);
+    }
+    return { ready, flags: FLAG_TDZ_CHECK | FLAG_TDZ_EARLY };
+  }
+
+  private readonly importedReady = new Map<number, DefRef>(); // detour-ok: the slots this module imports, by class
+  private readonly exportedClasses = new Map<number, boolean>(); // detour-ok: memo of the export lookup, per class used by this module
+
+  /** An exported class itself; its parent, whose static member was named through it, need not be exported and has no slot then. */
+  private exportedClass(decl: GlobalDeclEntry): boolean {
+    let known = this.exportedClasses.get(decl.id as number);
+    if (known === undefined) {
+      const decls = this.program!.decls;
+      known = decls.moduleExportNames(decl.moduleKey).some((name) => decls.resolveExport(decl.moduleKey, name) === decl.id);
+      this.exportedClasses.set(decl.id as number, known);
+    }
+    return known;
   }
 
   /** The slot holds undefined until the declaration completes. Test its truthiness without unboxing it as a boolean. */
@@ -1298,11 +1346,16 @@ class T6ClassesPass {
         const meta = this.ensureClassMetaForNode(id);
         if (!meta.processedClassNode) this.prepareClassAstNode(id);
         const replacement = withNodeOrigin(work, id, () => {
+          const steps: StmtId[] = [];
+          const base = this.earlyClass(meta.superDefRef);
+          if (base !== undefined) steps.push(this.ed.exprStmt(this.ed.globalGet(this.unknownTy(), base.ready, base.flags)));
           const init = this.staticInitializer(meta);
-          if (meta.ready === undefined) return init ?? this.ed.block([]);
-          const bool = this.typeTable.internBoolean();
-          const mark = this.ed.exprStmt(this.ed.globalSet(bool, meta.ready, this.ed.litBool(bool, true)));
-          return init === undefined ? mark : this.ed.block([init, mark]);
+          if (init !== undefined) steps.push(init);
+          if (meta.ready !== undefined) {
+            const bool = this.typeTable.internBoolean();
+            steps.push(this.ed.exprStmt(this.ed.globalSet(bool, meta.ready, this.ed.litBool(bool, true))));
+          }
+          return steps.length === 1 ? steps[0]! : this.ed.block(steps);
         });
         work.freeNode(id);
         return replacement;

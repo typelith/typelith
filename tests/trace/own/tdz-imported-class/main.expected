@@ -1,0 +1,12 @@
+static: ReferenceError Cannot access 'A' before initialization
+method: ReferenceError Cannot access 'A' before initialization
+new: ReferenceError Cannot access 'A' before initialization
+instanceof: ReferenceError Cannot access 'A' before initialization
+value: ReferenceError Cannot access 'A' before initialization
+constant: ReferenceError Cannot access 'Only' before initialization
+class expression: ReferenceError Cannot access 'Expr' before initialization
+function: make
+ReferenceError
+static,m,1,false,function,3,2,1 1 true
+1 2 true
+main static 1

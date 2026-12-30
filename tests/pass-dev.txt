@@ -1042,6 +1042,8 @@ own/tagged-template
 own/tagged-template-forms
 own/tdz
 own/tdz-closure-before-decl
+own/tdz-extends-imported-class
+own/tdz-imported-class
 own/tdz-module-cycle
 own/tdz-switch-cases
 own/temporal-algorithms
