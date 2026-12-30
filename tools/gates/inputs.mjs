@@ -56,7 +56,7 @@ const MEANS = new Map([
   // the plugin looks for the tsconfig above the file it transforms
   ["packages/web/test/serde.test.mjs", /^packages\/web\/tsconfig\.json$/],
   // cargo reads the manifests of the whole workspace
-  ["tools/build/crates.mjs", /^crates\/(?:[^/]+\/)+Cargo\.toml$/],
+  ...["tools/build/crates.mjs", "tools/test/gates-crates.test.mjs"].map(file => [file, /(?:^|\/)Cargo\.toml$/]),
   // the programs of the platforms, found by a pattern
   ["packages/lapis-capability-types/test/programs.test.mjs", /^packages\/[^/]+\/test\/(?:android|linux|windows)\/[^/]+\.tsx?$/],
   // the scripts that generate the D-Bus bindings, what they read, and what they wrote
@@ -294,9 +294,9 @@ export class Inputs {
     const outside = own.filter(file => /\.(?:rs|toml)$/.test(file) && existsSync(join(this.root, file)))
       .flatMap(file => [...readFileSync(join(this.root, file), "utf8").matchAll(/"((?:\.?\/)?(?:\.\.\/)+[^"\s]+)"/g)].flatMap(([, path]) => [posix.join(posix.dirname(file), path), posix.join(dir, "./" + path)]))
       .flatMap(path => this.files.has(path) ? [path] : !wide(path) && !path.startsWith("..") && this.#isDirectory(path) && !this.crateDirs.has(path) ? [`below:${path}/`] : []);
-    // a cargo test can start a script of its crate
-    const tests = own.filter(file => /\/tests\/.*\.rs$/.test(file) && existsSync(join(this.root, file))).map(file => readFileSync(join(this.root, file), "utf8")).join("\n");
-    const scripts = own.filter(file => file.endsWith(".mjs") && tests.includes(`"${posix.basename(file)}"`)).map(file => "run:" + file);
+    // a cargo test, in tests/ or beside the source, can start a script of its crate
+    const rust = own.filter(file => file.endsWith(".rs") && existsSync(join(this.root, file))).map(file => readFileSync(join(this.root, file), "utf8")).join("\n");
+    const scripts = own.filter(file => file.endsWith(".mjs") && rust.includes(`"${posix.basename(file)}"`)).map(file => "run:" + file);
     return [...own, ...scripts, ...outside, ...deps.map(dep => "crate:" + dep), "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ...this.below(".cargo/")];
   }
   get crateDirs() { return new Set([...this.crates.values()].map(({ dir }) => dir)); }

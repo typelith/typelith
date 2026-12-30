@@ -37,7 +37,8 @@ test("only a job over the limit is cut, and only then it has a number", () => {
 });
 
 test("no job loses a run, gets one twice, or a machine without what its suites need", () => {
-  const all = SUITES.filter(({ id, when }) => when !== "check" && !id.startsWith("build/")).map(({ id }) => step(id));
+  // check.yml runs the job `checks`
+  const all = SUITES.filter(({ id, job }) => job !== "checks" && !id.startsWith("build/")).map(({ id }) => step(id));
   for (const [platform, limit] of [["linux-x64", undefined], ["linux-arm64", 600], ["macos-arm64", 7200]]) {
     const { jobs, notRun } = jobsOf(all, { platform, limit }), parts = new Map();
     for (const { runs, needs } of jobs) for (const { id, shard } of runs) {

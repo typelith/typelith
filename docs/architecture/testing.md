@@ -21,12 +21,14 @@ node tools/gates.mjs --tier mr --explain              # what would run, and why
 
 A suite is a row of `tools/gates/catalogue.mjs`: what it proves, how it starts, what it needs of a machine, and the lightest tier that has it. With `--changed` it runs when a changed file is in what it reads. That is computed (`tools/gates/inputs.mjs`), not listed by hand: a test reads what it imports, what programs it compiles import, the files its sources name, and, when it starts `lith`, the compiler and the runtime. Imports of types alone do not count, because the suites that run code never see them; the type check runs for every change. Each test file is chosen for itself. The `reads` of a row name what no source says.
 
-Two rules keep this honest, both in the check `inputs`: every tracked file is read by a suite or stands in the short list of files that nobody reads, and a path of which only a wide start is known has to say what it means. A change of how suites are started runs one suite of each kind. A change of what every import is resolved with, such as a setting of the lock file, runs everything, and the summary says so in its first line.
+Two rules keep this honest, both in the check `inputs`: every tracked file is read by a suite or stands in the short list of files that nobody reads, and a path of which only a wide start is known has to say what it means. The tests of the selection itself read the whole repository, so they run for every change. A change of how suites are started runs one suite of each kind. A change of what every import is resolved with, such as a setting of the lock file, runs everything, and the summary says so in its first line.
 
 ```sh
 node tools/gates/scope.mjs --explain <path>   # the suites that read a file, and the way there
 node tools/gates/trace.mjs [<suite>…]         # Linux: compares what the suites open with what the graph says
 ```
+
+The trace has one limit: some tests hash all sources of the toolchain to see whether it is current, or list a whole directory such as `packages/`. What else such a test reads there cannot be told from that, and the trace names it as `NOT COVERED`.
 
 The daily run leaves out nothing. Its report names the pull requests that left a red suite out.
 

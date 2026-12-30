@@ -71,9 +71,10 @@ export function lockChanges(root, base) {
   return changedImporters(git(root, "show", `${base}:pnpm-lock.yaml`), readFileSync(join(root, "pnpm-lock.yaml"), "utf8"));
 }
 
+const ON_INSTALL = ["preinstall", "install", "postinstall", "prepare"];
 /** Whether the manifest of the root differs only in what people start by hand. */
 export function onlyScripts(root, base) {
-  const [was, is] = [git(root, "show", `${base}:package.json`), readFileSync(join(root, "package.json"), "utf8")].map(text => ({ ...JSON.parse(text), scripts: undefined }));
+  const [was, is] = [git(root, "show", `${base}:package.json`), readFileSync(join(root, "package.json"), "utf8")].map(text => JSON.parse(text)).map(({ scripts = {}, ...rest }) => ({ ...rest, onInstall: ON_INSTALL.map(name => scripts[name]) }));
   return isDeepStrictEqual(was, is);
 }
 

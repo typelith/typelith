@@ -46,12 +46,14 @@ export function runTests({ suite, files, shard, workers }) {
     const mine = new Set(shardGroups(groups, timeWeights(times), shard));
     groups = groups.map(group => ({ ...group, files: group.files.filter(file => mine.has(file)) }));
   }
+  // files that need no build have no archives to compare with the sources, whatever words are in what they import (archive-seen.mjs)
+  const built = suite.needs.includes("runtime") ? {} : { LITH_ARCHIVES_CHECKED: root };
   const chosen = groups.flatMap(({ files }) => files);
   if (!chosen.length) return { ok: false, why: "no Node test file selected" };
   const failed = atWidth(workers, () => prepare(chosen, suite));
   if (failed) return failed;
   // each group also runs after a red one: a known red must not hide that the others never ran
-  const results = groups.filter(({ files }) => files.length).map(({ files, alone }) => [files, alone ? nodeFiles(files, 1, { env: widthEnv(workers), limitMs: suite.limitMs }) : nodeFiles(files, workers, { limitMs: suite.limitMs })]);
+  const results = groups.filter(({ files }) => files.length).map(({ files, alone }) => [files, alone ? nodeFiles(files, 1, { env: { ...widthEnv(workers), ...built }, limitMs: suite.limitMs }) : nodeFiles(files, workers, { env: built, limitMs: suite.limitMs })]);
   const bad = results.filter(([, r]) => !r.ok), counts = results.map(([, r]) => r.notRunTests).filter(Boolean);
   const notRunTests = counts.length ? Object.fromEntries(Object.keys(counts[0]).map(kind => [kind, counts.reduce((sum, count) => sum + count[kind], 0)])) : undefined;
   return { ...(bad[0] ?? results[0])[1], notRunTests, why: bad.map(([, r]) => r.why).join("; ") };

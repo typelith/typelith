@@ -2,7 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -116,6 +116,19 @@ it("a row of the catalogue concerns its own suite", () => {
   git("commit", "-qm", "base");
   writeFileSync(file, catalogue(["a/a", "a"], ["b/b", "c"], ["d/d", "d"]));
   assert.deepEqual(changedSuites(dir.path, "HEAD").map(({ id }) => id), ["b/b", "d/d"]);
+});
+
+it("a change of the catalogue that cannot be told by its rows runs everything", () => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), "gates-catalogue-"));
+  const root = join(dir.path, "tree"), file = join(root, "tools/gates/catalogue.mjs");
+  execFileSync("git", ["clone", "-q", "--shared", REPO_ROOT, root]);
+  symlinkSync(join(REPO_ROOT, "node_modules"), join(root, "node_modules"), "junction");
+  const text = readFileSync(file, "utf8"), row = text.replace("the type operations agree with the model", "another text");
+  const choose = changed => { writeFileSync(file, changed); return select(["tools/gates/catalogue.mjs"], { root, base: "HEAD" }); };
+  assert.notEqual(row, text);
+  const one = choose(row);
+  assert.deepEqual([one.all, one.why.get("lean/types")], [undefined, "its row in the catalogue"]);
+  assert.match(choose(row + "\nexport const ANOTHER = 1;\n").all, /more than its rows/);
 });
 
 const licenses = (db, name = "x") => ({ texts: ["t"], packages: [{ name: "own", texts: [0] }, { name, texts: [0] }], sets: [[0], [0, 1]], shards: { core: [0], intl: [0], db } });

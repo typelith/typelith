@@ -24,3 +24,5 @@ jobs:
         with:
           rust: false
       - run: node tools/gates.mjs
+      # its tests read the whole repository, so they run for every change
+      - run: node tools/gates.mjs --step tools/selection

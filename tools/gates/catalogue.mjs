@@ -18,10 +18,12 @@
 // Rarely:
 //
 //   reads   inputs that neither imports nor names in the sources lead to: all that a body starts, and paths put together at run time.
-//           `apart`: nodes of the graph that are not followed, and why
+//           `apart`: nodes of the graph that are not followed, and why. REPOSITORY: every file, so each change runs the suite
 //   splits  the script takes `--shard i/n`; test files can always be split. Only a job of the daily run that is too long is
 //   cores   more would not be used; `lease`: "quiet" for a machine without other work, "own" when the script asks for it itself
 
+/** What the tests of the selection read. It is no node of the graph, or every file would count as read by a suite. */
+export const REPOSITORY = "the whole repository";
 const BUILT = ["runtime", "lith", "llvm"];
 const row = (id, job, proves, entry, more = {}) => ({ id, job, proves, needs: [], when: "mr", ...entry, ...more });
 const check = (name, proves) => row("check/" + name, "checks", proves, { body: "tools/gates/suites/checks.mjs" }, { when: "check" });
@@ -114,7 +116,9 @@ export const SUITES = [
   row("std/node", "std, data and tools", "the standard library's Node tests", inPackages("std"), { needs: BUILT }),
   row("lapis/node", "lapis", "Lapis runtime, kit, editor, JSX compiler, renderer and i18n", { tests: /^(?:packages\/(?:lapis|lapis-kit|lapis-editor|lapis-compiler|lapis-primitives|lapis-capability-types|i18n)|crates\/lapis)\// }, { needs: [...BUILT, "browser"] }),
   row("packages/data", "std, data and tools", "database, CRDT, HTTP/2 and 3, web and image packages", inPackages("db", "loro", "http", "web", "image"), { needs: BUILT }),
-  row("tools/node", "std, data and tools", "hosts, LLVM bindings, build tools and the gates themselves", { tests: /^(?:tools\/|packages\/(?:host-node|host-native|llvm)\/)/ }, { needs: BUILT }),
+  // check.yml runs it for every pull request, after the light checks
+  row("tools/selection", "checks", "a change runs what reads it", { tests: /^tools\/test\/gates-(?:scope|base)\.test\./ }, { reads: [REPOSITORY] }),
+  row("tools/node", "std, data and tools", "hosts, LLVM bindings, build tools and the gates themselves", { tests: /^(?:tools\/(?!test\/gates-(?:scope|base)\.)|packages\/(?:host-node|host-native|llvm)\/)/ }, { needs: BUILT }),
 
   row("compiler/cache-verify", "corpus", "cached results equal fresh ones", { body: "tools/gates/suites/cache-verify.mjs" }, { needs: BUILT, cores: 4, reads: ["tools/corpus-run.mjs"] }),
   row("compiler/corpus-dev", "corpus", "the trace corpus, development build in bundles, against Node", corpus("--bundled"), { needs: BUILT, reads: ["tests/trace/"] }),

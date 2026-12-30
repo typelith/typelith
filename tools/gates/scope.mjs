@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { basePackages, cargoChanges, changedSuites, lockChanges, onlyScripts, resolvesAlike } from "./base.mjs";
-import { inTier, MACHINES, SUITES } from "./catalogue.mjs";
+import { inTier, MACHINES, REPOSITORY, SUITES } from "./catalogue.mjs";
 import { Inputs, reached, within } from "./inputs.mjs";
 import { nodePlan } from "./test-files.mjs";
 
@@ -91,7 +91,8 @@ export function select(changed, { root = REPO_ROOT, base, built } = {}) {
   const inputs = inputsOf(root, removed), seeds = new Map(), rows = new Set();
   const suites = new Set(), files = new Set(), crates = new Set(), why = new Map();
   let all = changed.length ? undefined : "nothing is changed, so there is nothing to choose by";
-  const verdict = built?.all === null ? built : undefined;
+  // it speaks of native modules only: for anything else that a shard provides, the paths decide
+  const verdict = built?.all === null && built.keys.every(key => key.startsWith("lith:native:")) ? built : undefined;
   for (const path of changed) if (!HARMLESS.has(path)) {
     seeds.set(path, path);
     if (path.endsWith("/package.json") && !(base !== undefined && resolvesAlike(root, base, path))) seeds.set("manifest:" + path, path);
@@ -111,13 +112,17 @@ export function select(changed, { root = REPO_ROOT, base, built } = {}) {
       if (cargo.length) seeds.set(LINTS, "Cargo.toml");
     }
     if (seeds.has("package.json") && onlyScripts(root, base)) seeds.delete("package.json");
-    if (seeds.has("tools/gates/catalogue.mjs")) for (const row of changedSuites(root, base) ?? []) rows.add(row.id);
+    if (seeds.has("tools/gates/catalogue.mjs")) {
+      const differ = changedSuites(root, base);
+      if (differ) for (const row of differ) rows.add(row.id);
+      else all ??= "tools/gates/catalogue.mjs changed in more than its rows";
+    }
     const gone = changed.filter(path => /^packages\/[^/]+\/package\.json$/.test(path) && inputs.gone.has(path));
     if (gone.length) for (const [dir, { name }] of basePackages(root, base)) if (gone.includes(`packages/${dir}/package.json`)) seeds.set("npm:" + name, `packages/${dir}/package.json`);
   }
   for (const path of RESOLUTION) if (seeds.has(path)) all ??= `${path} decides what every module resolves to`;
   for (const path of MACHINE) if (seeds.has(path)) all ??= `${path} says which Node runs every suite`;
-  if (verdict) for (const key of verdict.keys) if (key.startsWith("lith:native:")) seeds.set("module:" + key.slice(12), "the built runtime");
+  if (verdict) for (const key of verdict.keys) seeds.set("module:" + key.slice(12), "the built runtime");
   if (verdict?.licenses) seeds.set("tools/build/licenses.mjs", "the built runtime");
 
   /** The first changed input of a unit. With a verdict the sources of the runtime say nothing: what was built of them does. */
@@ -134,7 +139,7 @@ export function select(changed, { root = REPO_ROOT, base, built } = {}) {
   for (const unit of every) {
     if (all) { take(unit, all); continue; }
     if (rows.has(unit.suite.id)) { take(unit, "its row in the catalogue"); continue; }
-    const found = cause(unit);
+    const found = unit.suite.reads?.includes(REPOSITORY) ? changed[0] : cause(unit);
     if (found) take(unit, found);
   }
   // cargo tests a crate for its sources, whatever was built of them
