@@ -42,6 +42,11 @@ struct State {
     ending: bool,
     done: bool,
     written: u64,
+    /// Questions whether everything was read, and answers to them.
+    asked: u64,
+    answered: u64,
+    /// The program is about to end: nothing it is asked to do will be done.
+    leaving: bool,
     refusal: Option<&'static str>,
     socket: Option<Stopper>,
 }
@@ -132,6 +137,38 @@ impl Queue {
     pub(crate) fn close(&self) {
         self.state.lock().close();
         self.changed.notify_all();
+    }
+
+    /// Waits until the client has read all that was queued before, which its answer to `question` says. Writing it is not
+    /// enough: a client that sends something to a process that has ended loses what it has not read. False: it took
+    /// nothing for `STALL` while something was left to write, or the lock is one that the thread ending the process holds itself.
+    pub(crate) fn drain(&self, question: Vec<u8>) -> bool {
+        let Some(mut s) = self.state.try_lock_for(STALL) else { return false };
+        if !s.open || s.ending {
+            return true;
+        }
+        s.leaving = true;
+        s.asked += 1;
+        let mine = s.asked;
+        s.append(Body::Frame(question), 0, None);
+        self.changed.notify_all();
+        while s.open && s.answered < mine {
+            let written = s.written;
+            if self.changed.wait_for(&mut s, STALL).timed_out() && s.written == written {
+                // A client that took all but does not answer still gets the last records.
+                return s.kept.is_empty() && s.lossy.is_empty();
+            }
+        }
+        true
+    }
+
+    pub(crate) fn answered(&self) {
+        self.state.lock().answered += 1;
+        self.changed.notify_all();
+    }
+
+    pub(crate) fn leaving(&self) -> bool {
+        self.state.lock().leaving
     }
 
     /// Takes `frames` as the last ones and waits until the sender has written everything.

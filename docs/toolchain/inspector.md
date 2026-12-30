@@ -8,12 +8,12 @@ It holds 8 MB, and always at least one message.
 
 | What | When the queue is full |
 | --- | --- |
-| Events of a stream: console messages, uncaught errors, log entries, and the events of a network request while it runs | The oldest are left out |
-| Replies, pauses and resumes, the end of a network request, scripts, breakpoints and changes of the UI tree | Nothing is left out. When 8 MB of these wait, the program closes the connection and says so on its standard error |
+| Events of a stream: console messages, log entries, and the events of a network request while it runs | The oldest are left out |
+| Replies, uncaught errors, pauses and resumes, the end of a network request, scripts, breakpoints and changes of the UI tree | Nothing is left out. When 8 MB of these wait, the program closes the connection and says so on its standard error |
 
 The number of events left out is sent before the next message, and the console of the client shows a warning "N events lost". An event larger than one message (16 MB) is counted in the same way. A heap snapshot is made into messages one at a time as they are written, so it need not fit into the queue; while one is on its way, another request for one fails.
 
-At the end of the program the queue is written out. A client that reads nothing for 10 seconds is given up. A program that crashes loses what still waited.
+Before the program ends, by running out of work, by an uncaught error, by `process.exit()` or by a trap or panic of the runtime, it waits until `lith` says that it has read everything. Writing it is not enough: `lith` answers some messages, and an answer to a program that is gone would discard what was not read yet. A client that takes nothing for 10 seconds is given up. A program that a signal such as `SIGSEGV` or `SIGKILL` ends loses what had not been read.
 
 ## Profiles
 

@@ -680,6 +680,28 @@ setTimeout(() => { fail(7); }, 100);
   await exit;
 });
 
+for (const [how, end, code, thrown] of [
+  ["process.exit()", "exit(3);", 3, 0],
+  ["an uncaught error", "throw new RangeError(\"last\");", 1, 1],
+]) test(`${how} ends the program only after its client has all that was said`, { timeout: 120000 }, async t => {
+  const { call, until, packets, stderr, proc, exit } = await attach(t, `import { exit } from "lith:process";
+setTimeout(() => {
+  for (let i = 0; i < 1500; i++) console.log(i, "y".repeat(1000));
+  ${end}
+}, 100);
+if (Date.now() < 0) exit(0);
+`);
+  await call("Runtime.enable");
+  await call("Runtime.runIfWaitingForDebugger");
+  await until(() => new RegExp(`the program exited with code ${code};`).test(stderr()));
+  await until(() => packets.some(p => p.method === "Runtime.executionContextsCleared"));
+  const said = packets.filter(p => p.method === "Runtime.consoleAPICalled").map(p => p.params.args[0].value);
+  assert.deepEqual(said, Array.from({ length: 1500 }, (_, i) => i));
+  assert.equal(packets.filter(p => p.method === "Runtime.exceptionThrown").length, thrown);
+  proc.kill();
+  await exit;
+});
+
 test("a debugger stays connected while the program is gone and stops in the one the next save starts", { timeout: 120000 }, async t => {
   const source = end => `let n = 0;
 setInterval(() => {

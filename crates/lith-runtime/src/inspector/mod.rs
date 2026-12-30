@@ -737,7 +737,7 @@ pub(crate) unsafe fn uncaught(heap: &Heap, value: Value) {
                 }
                 *details.slot("stackTrace") = value!({"callFrames":calls});
             }
-            let _ = s.connection.stream_event(Event::new(
+            let _ = s.connection.event(Event::new(
                 Some(owner),
                 "Runtime.exceptionThrown",
                 value!({"timestamp":timestamp(),"exceptionDetails":details}),

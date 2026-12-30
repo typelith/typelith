@@ -3,10 +3,10 @@
 use super::queue::{Body, Owners, Queue};
 use super::{ErrorCode, Event, Owner, Reply, Value as V, VERSION};
 use crate::{Fields, ToValue, Value};
-use lith_dev_transport::transport::{Endpoint, Transport, MAX_BODY};
+use lith_dev_transport::transport::{Endpoint, MAX_BODY};
 use std::{
     io,
-    sync::Arc,
+    sync::{mpsc::TrySendError, Arc, Once, Weak},
 };
 
 fn invalid() -> io::Error {
@@ -61,7 +61,14 @@ impl Output {
     ) -> io::Result<()> {
         self.queue.push(Body::Later(Box::new(make)), 256, None)
     }
+    pub(crate) fn drain(&self) -> bool {
+        frame("dev.sync", map([])).is_ok_and(|question| self.queue.drain(question))
+    }
     pub(crate) fn end(&self, code: i32) {
+        if !self.drain() {
+            self.queue.close();
+            return;
+        }
         self.queue.end([
             frame("dev.exit", map([("code", code.to_value())])).unwrap(),
             frame("dev.close", map([])).unwrap(),
@@ -193,6 +200,35 @@ fn lost_frame(owner: Option<&str>, count: u64, what: &str) -> io::Result<Vec<u8>
     let owner = owner.map_or(V::Null, text);
     frame("dev.lost", map([("owner", owner), ("count", V::Uint(count)), ("what", text(what))]))
 }
+/// The connections of this process.
+static OPEN: parking_lot::Mutex<Vec<Weak<Output>>> = parking_lot::Mutex::new(Vec::new());
+
+fn remember(out: &Arc<Output>) {
+    static PANIC: Once = Once::new();
+    // A panic in a function that generated code calls ends the process; say first what led to it.
+    PANIC.call_once(|| {
+        let report = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            report(info);
+            if !matches!(std::thread::current().name(), Some("inspect-send" | "dev-control")) {
+                flush();
+            }
+        }));
+    });
+    let mut open = OPEN.lock();
+    open.retain(|o| o.strong_count() > 0);
+    open.push(Arc::downgrade(out));
+}
+
+/// Everything that waits for a client is written, or the client takes nothing.
+pub(crate) fn flush() {
+    let Some(open) = OPEN.try_lock_for(std::time::Duration::from_secs(1)) else { return };
+    let open: Vec<_> = open.iter().filter_map(Weak::upgrade).collect();
+    for out in open {
+        out.drain();
+    }
+}
+
 pub(crate) fn connect(
     endpoint: &Endpoint,
     thread: u32,
@@ -218,6 +254,7 @@ pub(crate) fn connect(
     let out = Arc::new(Output::default());
     out.queue.open(tx.stopper()?);
     let writer = out.clone();
+    remember(&out);
     let sending = out.clone();
     std::thread::Builder::new()
         .name("inspect-send".into())
@@ -228,7 +265,7 @@ pub(crate) fn connect(
         .name("dev-control".into())
         .spawn(move || {
             let mut running = false;
-            while let Ok(Some(bytes)) = rx.receive() {
+            'receive: while let Ok(Some(mut bytes)) = rx.receive() {
                 let Ok(v) = V::decode(&bytes) else { break };
                 match kind(&v) {
                     Ok("dev.close") => {
@@ -237,10 +274,23 @@ pub(crate) fn connect(
                     }
                     Ok("dev.run") if !running => running = true,
                     Ok("dev.command") => {}
+                    Ok("dev.synced") => {
+                        out.queue.answered();
+                        continue;
+                    }
                     _ => break,
                 }
-                if sender.send(bytes).is_err() {
-                    break;
+                // The answer that an ending program waits for comes after commands that it will not take any more.
+                loop {
+                    match sender.try_send(bytes) {
+                        Ok(()) => break,
+                        Err(TrySendError::Disconnected(_)) => break 'receive,
+                        Err(TrySendError::Full(_)) if out.queue.leaving() => break,
+                        Err(TrySendError::Full(back)) => {
+                            bytes = back;
+                            std::thread::sleep(std::time::Duration::from_millis(1));
+                        }
+                    }
                 }
                 wake();
             }
@@ -299,7 +349,9 @@ pub(crate) fn command(bytes: &[u8], thread: u32) -> io::Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lith_dev_transport::transport::Side;
+    use lith_dev_transport::transport::{Side, Transport};
+    // A panic in any test asks every connection of the process whether all was read.
+    use crate::tests::next;
     #[test]
     fn private_evaluation_and_context_are_separate_from_client_parameters() {
         let request = |id, method: &'static str| {
@@ -364,10 +416,9 @@ mod tests {
             tx.receive().unwrap().unwrap();
             tx.send(&frame("dev.ready", map([])).unwrap()).unwrap();
             for (id, outcome) in [(7, "error"), (8, "result"), (9, "error"), (10, "result")] {
-                let bytes = tx.receive().unwrap().unwrap();
-                let reply = V::decode(&bytes).unwrap();
-                assert_eq!(reply.field("id"), &V::Uint(id));
-                assert!(matches!(reply.field(outcome), V::Map(_)));
+                let reply = next(&mut tx).unwrap();
+                assert_eq!(reply.field("id").as_u64(), Some(id));
+                assert!(matches!(reply.field(outcome), crate::Value::Map(_)));
             }
         });
         let c = connect(&endpoint, 42, || {}).unwrap();
@@ -393,7 +444,13 @@ mod tests {
         let peer = std::thread::spawn(move || {
             let mut tx =
                 Transport::handshake(listener.accept().unwrap().0, Side::Server, &[7; 32]).unwrap();
-            let recv = |tx: &mut Transport| tx.receive().unwrap().unwrap();
+            let recv = |tx: &mut Transport| loop {
+                let bytes = tx.receive().unwrap().unwrap();
+                if kind(&V::decode(&bytes).unwrap()).unwrap() != "dev.sync" {
+                    break bytes;
+                }
+                tx.send(&frame("dev.synced", map([])).unwrap()).unwrap();
+            };
             let hello = recv(&mut tx);
             let hello = V::decode(&hello).unwrap();
             assert_eq!(kind(&hello).unwrap(), "dev.hello");

@@ -1006,6 +1006,8 @@ export class InspectorGateway {
             return;
           }
           if (inbox) inbox.push(frame);
+          // Everything before it was read here; the program waits for that before it ends.
+          else if (type === "dev.sync") peer.send({ version: 1, type: "dev.synced" });
           else this.receive(target!, frame);
           return;
         }
