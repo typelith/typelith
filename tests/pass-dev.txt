@@ -65,6 +65,7 @@ own/array-keep-storage
 own/array-keep-storage-split
 own/array-keep-storage-wide
 own/array-length-grow
+own/array-literal-narrowed-read
 own/array-map-storage
 own/array-method-value
 own/array-range

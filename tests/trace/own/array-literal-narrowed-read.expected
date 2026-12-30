@@ -1,0 +1,22 @@
+field of another class true
+field of a subclass true
+method of another class true
+string as number true
+number as string true
+boolean as number true
+number as class true
+undefined as number true
+string as array true
+second element true
+field, index 0 true
+number, index 0 true
+field, index 1 true
+number, index 1 true
+field, index 2 true
+number, index 2 true
+field, index 3 true
+number, index 3 true
+Z8falsef4
+rest function rest string object
+none true none 2
+46

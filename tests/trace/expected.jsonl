@@ -50,6 +50,7 @@
 {"name":"own/array-keep-storage-split","src":"0499e96cb949402f","exit":0}
 {"name":"own/array-keep-storage-wide","src":"c411055cecb42af9","exit":0}
 {"name":"own/array-length-grow","src":"47b07f1dc36c73dd","exit":0}
+{"name":"own/array-literal-narrowed-read","src":"0c8263768101d667","exit":0}
 {"name":"own/array-map-storage","src":"af6de1b14e34c693","exit":0}
 {"name":"own/array-method-value","src":"579b3e185088ade2","exit":0}
 {"name":"own/array-range","src":"72cbef654f1a8684","exit":0}
