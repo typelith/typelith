@@ -35,6 +35,19 @@ After `this.s = "idle"; this.go()` TypeScript still gives `this.s` the type `"id
 
 No program: the two modes differ, which a program of the corpus cannot express; `packages/compiler/test/e2e-stale-literal.test.mjs` fixes both.
 
+### #71 A tuple that has grown or shrunk can throw
+
+TypeScript lets `push` and `pop` change the length of a tuple. Reading such a tuple gives what is there, as in JavaScript. Some places check it against its whole type again, the length included, and throw a `TypeError` although every type in the program is right:
+
+- the argument of a call through a function value (`const f = (p: [number, number]) => …; f(t)`), callbacks such as that of `map` included;
+- the use of an optional parameter after `undefined` was excluded;
+- an element that is read out of an array of tuples (`list[0]!`);
+- in a release build, the argument of a call that was inlined. A development build passes the tuple on; `packages/compiler/test/e2e-tuple-inlined-argument.test.mjs` fixes both.
+
+A parameter of an array type (`number[]`) accepts every length.
+
+Programs: `tests/trace/own/dev-tuple-length-checks.ts`.
+
 ### #2 There is no prototype chain
 
 `Object.getPrototypeOf` does not exist. `key in obj` sees own data members, the methods, accessors and `constructor` of the class, inherited ones included, the methods of an array, and `call`, `apply` and `bind` of a function. It does not see the members of `Object.prototype`: `"toString" in { a: 1 }` is `false`, and so is `"toLocaleString"` for an array. Static accessors of a class are fixed and cannot be deleted.

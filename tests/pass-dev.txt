@@ -346,6 +346,7 @@ own/dev-stack-mutual-trap
 own/dev-template-object-frozen
 own/dev-this-type-lie
 own/dev-tostring-accessor
+own/dev-tuple-length-checks
 own/dev-using-for-head
 own/dev-weakref-cycle
 own/dev-weakref-release
