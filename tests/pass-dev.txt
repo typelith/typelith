@@ -904,6 +904,7 @@ own/regex-quantified-assertions
 own/regex-sticky-wide-loop
 own/regex-string-methods
 own/regexp-basic
+own/regexp-call
 own/regexp-dynamic
 own/regexp-flat
 own/regexp-match-fields

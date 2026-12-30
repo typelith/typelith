@@ -66,6 +66,13 @@ export class RegExp {
 
 export { RegExp as __lib_RegExp };
 
+/** `RegExp(pattern, flags)` without `new`: a regular expression without other flags is returned as it is. */
+function RegExp$call(pattern?: string | RegExp, flags?: string): RegExp {
+  return pattern instanceof RegExp && flags === undefined ? pattern : new RegExp(pattern, flags);
+}
+
+export { RegExp$call as __lib_call_RegExp };
+
 export function __rt_regexFromPattern(pattern?: string | RegExp, flags?: string): RegExp {
   return new RegExp(pattern, flags);
 }

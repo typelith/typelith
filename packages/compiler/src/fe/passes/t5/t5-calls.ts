@@ -774,6 +774,9 @@ class T5Binder extends T5Containers {
         return rawArgs.length < 2 ? undefined : this.tryInvocation(callId, rawArgs[0]!, "apply", rawArgs.slice(1), resTy);
       case "regex-ctor": {
         if (rawArgs.some((a) => work.kindOf(a) !== HK_LIT_STR)) {
+          // `RegExp(x)` is no construction: std has a function for the call.
+          const called = work.kindOf(callId) === TK_CALL ? this.tryStdCallValue(callId, asExprId(work.slotA(callId)), rawArgs, calleeSigTy, resTy) : undefined;
+          if (called !== undefined) return called;
           // `new RegExp(...pair)`: cut the spread into pattern and flags like any call's
           const strTy = this.typeTable.internUnion([this.typeTable.internUnknown(), this.typeTable.internUndefined()]);
           const param = (name: string) => ({ name, type: strTy, optional: true, rest: false });
