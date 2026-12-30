@@ -775,6 +775,7 @@
  "tools/test/gates-base.test.mjs": 1.8,
  "tools/test/gates-capability-platforms.test.mjs": 2.3,
  "tools/test/gates-cargo-plan.test.mjs": 3.5,
+ "tools/test/gates-crates.test.mjs": 3,
  "tools/test/gates-cost.test.mjs": 0,
  "tools/test/gates-dbus-descriptions.test.mjs": 0,
  "tools/test/gates-docs-files.test.mjs": 0.1,

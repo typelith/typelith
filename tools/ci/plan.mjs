@@ -112,7 +112,7 @@ export function jobsOf(steps, { platform = "linux-x64", limit, checks = false, t
   const work = [], notRun = [];
   for (const { id, run, files, all } of steps) {
     const suite = suiteById(id), missing = missingOn(suite, platform);
-    if (!run || id.startsWith("build/") || (suite.when === "check" && !checks)) continue;
+    if (!run || id.startsWith("build/") || (suite.job === "checks" && !checks)) continue;
     if (missing.length) notRun.push(`${id}: no ${missing.join(", ")} on ${platform}`);
     else work.push({ id, job: suite.job, seconds: secondsOf({ id, files, all }, times), splits: canSplit(suite), needs: suite.needs });
   }

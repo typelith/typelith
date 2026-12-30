@@ -8,9 +8,16 @@ import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { resolvesAlike } from "../gates/base.mjs";
 import { changedFiles, mergeBase } from "../gates/change.mjs";
-import { inputsOf, REPO_ROOT, select, unfollowed, unread } from "../gates/scope.mjs";
+import { inputsOf, REPO_ROOT, select as selected, unfollowed, unread } from "../gates/scope.mjs";
 
 const src = "packages/compiler/src/", test = name => `packages/compiler/test/${name}.test.mjs`;
+/** What a change runs besides the tests of the selection, which every change runs. */
+function select(changed, options) {
+  const found = selected(changed, options);
+  found.suites.delete("tools/selection");
+  for (const name of ["scope", "base"]) found.files.delete(`tools/test/gates-${name}.test.mjs`);
+  return found;
+}
 /** Whether a change of `path` runs `what`, a suite or a test file. */
 const runs = (path, what, options) => { const { suites, files } = select([path], options); return what.endsWith(".mjs") ? files.has(what) : suites.has(what); };
 const does = (path, ...all) => { for (const what of all) assert.equal(runs(path, what), true, `${path} → ${what}`); };
@@ -155,6 +162,15 @@ describe("what a changed file reaches", () => {
     does("packages/i18n/compiler/edits.ts", "packages/web/test/cases.test.mjs"); // a program in a string imports it
   });
 
+  it("a manifest runs the test that compares the graph with Cargo", () => does("crates/lith-dbus/Cargo.toml", "tools/test/gates-crates.test.mjs"));
+
+  it("every change runs the tests that read the whole repository", () => {
+    for (const path of ["docs/README.md", "packages/app/src/dialog.ts", "crates/lith-io/src/lib.rs"]) {
+      const { suites, files } = selected([path]);
+      assert.deepEqual([suites.has("tools/selection"), files.has("tools/test/gates-scope.test.mjs"), files.has("tools/test/gates-base.test.mjs")], [true, true, true], path);
+    }
+  });
+
   it("the scripts and descriptions of the D-Bus bindings run the test that finds them by a pattern", () => {
     for (const path of ["packages/keychain/bindgen/linux/gen.sh", "packages/clipboard/src/gen/new.dbus.gen.ts"]) does(path, test("bindgen-dbus-packages"));
   });
@@ -194,16 +210,6 @@ describe("how suites are started", () => {
 
 describe("the graph", () => {
   it("every tracked file is read by a suite, or named as read by none", () => assert.deepEqual(unread(), []));
-
-  it("knows the crates that Cargo knows", () => {
-    const metadata = JSON.parse(execFileSync("cargo", ["metadata", "--locked", "--no-deps", "--format-version", "1"], { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 1 << 26 }));
-    const { crates, workspace } = inputsOf(), members = metadata.packages.map(({ name }) => name).sort();
-    assert.deepEqual([...workspace].sort(), members);
-    // Cargo is given no package that its workspace does not have
-    assert.ok(["lith-checker", "napi2-addon"].every(name => crates.has(name) && !workspace.has(name)));
-    for (const path of ["Cargo.toml", "Cargo.lock"]) assert.deepEqual(select([path]).packages, members, path);
-    assert.deepEqual(select(["crates/lith-checker/src/lib.rs"]).packages, []);
-  });
 
   it("follows every path that leads into too much, or a suite says what is meant", () => {
     assert.deepEqual(unfollowed(), []);
