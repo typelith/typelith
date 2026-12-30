@@ -64,18 +64,49 @@ export const LAPIS_PACKAGE_DIRS = new Set(["lapis", "lapis-compiler", "lapis-pri
 export const LAPIS_CRATE_DIRS = new Set(["lapis", "lapis-gpu", "lapis-path", "lapis-edit", "lapis-host", "lapis-os-tester"]);
 const COMPILER_PACKAGE_DIRS = new Set(["compiler", "llvm", "host-node", "host-native", "std", "tsconfig"]);
 
+/**
+ * A test file of a package or of the tools. It is read by no build and by no other test, so a change of it affects what it tests
+ * and nothing else: itself (tools/test/gates-scope.test.mjs checks that no module imports one).
+ */
+export function isTestFile(p) {
+  return /^(?:packages\/[^/]+\/test|tools\/test)\/.*\.test\.mjs$/.test(p);
+}
+
+/** A program of the trace corpus or a module of one. */
+const isCorpusPath = p => p.startsWith("tests/trace/");
+// How a test reaches the corpus: by its directory, or through the tools that run it
+const CORPUS_RE = /tests\/trace|["'`]trace["'`]|corpus-run|tools\/corpus/;
+const corpusReaders = new Map();
+
+/** Whether a module, or one that it imports from its own tree, names the corpus. */
+export function readsCorpus(rel, seen = new Set()) {
+  if (corpusReaders.has(rel)) return corpusReaders.get(rel);
+  seen.add(rel);
+  const file = join(REPO_ROOT, rel);
+  if (!existsSync(file)) return false;
+  const text = readFileSync(file, "utf8");
+  const reads = CORPUS_RE.test(text) || [...text.matchAll(IMPORT_RE)].some(m => {
+    const next = relative(REPO_ROOT, resolve(dirname(file), m[1])).split(sep).join("/");
+    return CORPUS_RE.test(next) || (/(?:^|\/)test\//.test(next) && !seen.has(next) && readsCorpus(next, seen));
+  });
+  if (reads || seen.size === 1) corpusReaders.set(rel, reads);
+  return reads;
+}
+
 export function nodeFileInScope(rel, lane, impact) {
+  // selected for what it is or reads, whether or not its package is affected
+  const selected = impact !== undefined && (impact.changedTests.has(rel) || (impact.corpusChanged && readsCorpus(rel)));
   if (rel.startsWith("packages/")) {
     const pkg = rel.split("/")[1];
     if (lane === "core" && LAPIS_PACKAGE_DIRS.has(pkg)) return false;
     if (lane === "lapis" && !LAPIS_PACKAGE_DIRS.has(pkg) && ["compiler", "llvm", "host-node", "host-native", "std"].includes(pkg)) return false;
-    return !impact || impact.fullFallback || impact.affectedPackages.has(pkg);
+    return !impact || impact.fullFallback || selected || impact.affectedPackages.has(pkg);
   }
   // A test outside packages/ also runs when a package it imports is affected.
   const imports = () => [...readFileSync(join(REPO_ROOT, rel), "utf8").matchAll(IMPORT_RE)]
     // the product sources only: a host triple or a test helper is not what such a test checks
     .some((m) => impact.affectedPackages.has(/\/packages\/([^/]+)\/src\/(?!util\/)/.exec(m[1])?.[1]));
-  return lane !== "lapis" && (!impact || impact.fullFallback || impact.toolsChanged || imports());
+  return lane !== "lapis" && (!impact || impact.fullFallback || impact.toolsChanged || selected || imports());
 }
 
 export const LAPIS_PROJECTS = ["packages/lapis/test/ui/tsconfig.json", "packages/lapis-editor/tsconfig.json", "packages/camera/tsconfig.json"];
@@ -371,7 +402,8 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT) {
   const sortedCrateDirs = [...graph.crateDirToName.keys()].sort((a, b) => b.length - a.length);
 
   for (const p of changed) {
-    if (isDocsPath(p)) continue;
+    // what a test file or a corpus program selects is in changedTests and corpusChanged
+    if (isDocsPath(p) || isTestFile(p) || isCorpusPath(p)) continue;
     if (isInfraPath(p)) {
       fullFallback = true;
       fallbackReason ||= `touches root infrastructure ${p}`;
@@ -430,13 +462,21 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT) {
 
 
   const domains = {};
-  for (const k of KNOWN_KINDS) domains[k] = fullFallback ? { run: true, why: `run all: ${fallbackReason}` } : scopeDecision(k, changed);
+  // Test files are no input of a build. Two kinds name them: the Node tests themselves, and the inspector's suite of its own
+  const inputs = changed.filter(p => !isTestFile(p));
+  for (const k of KNOWN_KINDS) {
+    const of = k === "tests" || k === "inspect" ? changed : inputs;
+    domains[k] = fullFallback ? { run: true, why: `run all: ${fallbackReason}` }
+      : of.length ? scopeDecision(k, of) : { run: false, why: "only test files changed" };
+  }
 
   return {
     fullFallback,
     fallbackReason,
     docsOnly,
     toolsChanged: fullFallback || toolsChanged,
+    changedTests: new Set(changed.filter(isTestFile)),
+    corpusChanged: changed.some(isCorpusPath),
     affectedPackages,
     affectedCrates,
     domains,

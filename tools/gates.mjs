@@ -112,7 +112,8 @@ async function tsc({ threads }) {
   const projects = ['tsconfig.json', 'tsconfig.erasable.json', 'tsconfig.hosts.json', 'tsconfig.hosts-web.json', 'packages/std/tsconfig.declarations.json'];
   for (const pkg of readdirSync(join(root, 'packages')).sort()) {
     if (ARCHIVE_BOUND_TSCONFIGS.has(pkg)) continue;
-    if (impact && !impact.fullFallback && !impact.affectedPackages.has(pkg)) continue;
+    // a changed test file is type checked with its package
+    if (impact && !impact.fullFallback && !impact.affectedPackages.has(pkg) && ![...impact.changedTests].some(file => file.startsWith(`packages/${pkg}/`))) continue;
     const cfg = `packages/${pkg}/tsconfig.json`;
     if (existsSync(join(root, cfg))) projects.push(cfg);
   }
@@ -646,7 +647,7 @@ function inspectorArchive() {
 
 function ensureShardsIfNeeded() {
   if (inspectorArchiveReady || !hostTriple) return;
-  if (impact && !impact.fullFallback && !impact.domains.cargo.run && !impact.domains.compiler.run) return;
+  if (impact && !impact.fullFallback && !impact.domains.cargo.run && !impact.domains.compiler.run && !impact.changedTests.size && !impact.corpusChanged) return;
   return inspectorArchive();
 }
 
@@ -803,7 +804,9 @@ const inTier = row => row.step === "windows-e2e" ? process.platform === "win32" 
 function gateOf(row, gate = STEPS[row.step]) {
   if (!gate) throw new Error(`gates: nothing runs the step ${row.step} of ${row.id}`);
   if (row.light) return named(row.step, gate);
-  const byChange = row.domain ? scoped(row.domain, row.step, gate) : gate;
+  // a step that is a test file of its own also runs when that file changed
+  const itself = row.files && [...impact?.changedTests ?? []].some(file => row.files.test(file));
+  const byChange = row.domain && !itself ? scoped(row.domain, row.step, gate) : gate;
   return row.lane ? laneScoped(row.lane, row.step, byChange) : typeof byChange === "function" ? named(row.step, byChange) : byChange;
 }
 
@@ -898,15 +901,32 @@ const gates = selectedEntries.map(({ gate }) => gate);
 function idsOf(step) {
   const rows = SUITES.filter(row => row.step === step);
   if (step !== "node-tests") return rows.map(row => row.id);
-  const plan = nodePlan(root), files = filterNodeFiles([...plan["node-tests"], ...plan["node-watch"], ...plan["node-serial"]]);
+  const files = filterNodeFiles(nodeTestFiles());
   return rows.filter(row => files.some(file => row.files.test(file))).map(row => row.id);
+}
+
+function nodeTestFiles() {
+  const plan = nodePlan(root);
+  return [...plan["node-tests"], ...plan["node-watch"], ...plan["node-serial"]];
+}
+
+/** Of each suite the number of machines for what is in scope: its shards in the catalogue are for all of its files. */
+function shardsOf(ids) {
+  const weight = timeWeights(JSON.parse(readFileSync(join(root, "tools/gates/test-times.json"), "utf8")));
+  const sum = files => files.reduce((total, file) => total + weight(file), 0);
+  return Object.fromEntries(ids.map(id => {
+    const suite = suiteById(id);
+    if (suite.step !== "node-tests" || suite.shards === 1) return [id, suite.shards];
+    const all = nodeTestFiles().filter(file => suite.files.test(file)), mine = filterNodeFiles(all);
+    return [id, Math.max(1, Math.min(suite.shards, mine.length, Math.ceil(sum(mine) / (sum(all) / suite.shards))))];
+  }));
 }
 
 if (explain && json) {
   console.log(JSON.stringify({ tier, steps: gates.map((g, idx) => {
     const name = typeof g === "object" ? g.name : stepNameOf(g, idx);
     return typeof g === "object" ? { name, ids: idsOf(name), run: false, why: g.why }
-      : { name, ids: idsOf(name), run: true, shards: Math.max(1, ...SUITES.filter(row => row.step === name).map(row => row.shards)) };
+      : { name, ids: idsOf(name), run: true, shards: shardsOf(idsOf(name)) };
   }) }));
   process.exit(0);
 }
