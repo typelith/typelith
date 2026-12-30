@@ -195,31 +195,37 @@ setInterval(() => {
     }
 });
 
-// The message and the frame the throw is in: function, file, line and column of the version that runs.
-const thrownAt = line => new RegExp(`expected a number, got undefined[^\\n]*\\n +at read \\(\\S*read\\.ts:${line}:\\d+\\)`);
-
-test('compiler errors follow the replacement body across hot generations', { timeout: 190000 }, async t => {
-  const dir = watchDir(t, 'lith-hot-errors-');
-  const main = join(dir, 'main.ts');
-  const edit = n => writeFileSync(join(dir, 'read.ts'), `export function read(xs: number[]): number {
+// An error object has no `stack` (deviation #51): the frames are in the report of an uncaught one, which ends the
+// program. So each number of patches has a run of its own.
+test('compiler errors follow the replacement body across hot generations', { timeout: 400000 }, async t => {
+  for (const [edits, line] of [[[], 2], [[2], 4], [[2, 1], 3]]) {
+    const dir = watchDir(t, 'lith-hot-errors-');
+    const main = join(dir, 'main.ts'), go = join(dir, 'go');
+    // Each version reads another element, on another line.
+    const edit = n => writeFileSync(join(dir, 'read.ts'), `export function read(xs: number[]): number {
 ${"\n".repeat(n)}  return xs[${n}]! + 1;
 }`);
-  edit(0);
-  writeFileSync(main, `import { read } from "./read.js";
-let last = "";
+    edit(0);
+    writeFileSync(main, `import { existsSync } from "node:fs";
+import { read } from "./read.js";
+let last = 0;
 setInterval(() => {
-  try { read([]); } catch (e) {
-    if (e instanceof TypeError && last !== e.stack) { last = e.stack!; console.error(last); }
-  }
+  if (existsSync(${JSON.stringify(go)})) read([]);
+  const version = read([0, 1, 2]);
+  if (version !== last) { last = version; console.error("version=" + version); }
 }, 10);`);
-  await using w = spawnWatch(main, watchCache());
-  await waitForMatch(w.getStderr, thrownAt(2), COLD_START_MS);
-  await waitForMatch(w.getStderr, /\[hot-ready\]/);
-  edit(2);
-  await waitForMatch(w.getStderr, thrownAt(4));
-  edit(1);
-  await waitForMatch(w.getStderr, thrownAt(3));
-  assert.doesNotMatch(w.getStderr(), /\[hot-(restart|rollback)\]/);
+    await using w = spawnWatch(main, watchCache());
+    await waitForMatch(w.getStderr, /version=1\b/, COLD_START_MS);
+    await waitForMatch(w.getStderr, /\[hot-ready\]/);
+    for (const n of edits) {
+      edit(n);
+      await waitForMatch(w.getStderr, new RegExp(`version=${n + 1}\\b`));
+    }
+    assert.doesNotMatch(w.getStderr(), /\[hot-(restart|rollback)\]/);
+    writeFileSync(go, '');
+    // Function, file, line and column of the version that runs.
+    await waitForMatch(w.getStderr, new RegExp(`expected a number, got undefined[\\s\\S]*\\n +at read \\(\\S*read\\.ts:${line}:\\d+\\)`));
+  }
 });
 
 test('watch follows an edit of the export clause alone', { timeout: 210000 }, async (t) => {
