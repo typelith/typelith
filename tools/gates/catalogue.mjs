@@ -4,8 +4,8 @@
 //   id         <area>/<name>, what `--step` and `--explain` speak of
 //   step       the gate step that runs it (several Node suites are parts of the step node-tests)
 //   files      the Node test files of the suite
-//   needs      what has to be built or installed: runtime, inspect-runtime, lith, llvm, lean, browser,
-//              counters (the processor counts instructions for us)
+//   needs      what has to be built or installed: runtime, inspect-runtime, lith, llvm, lean, browser, qemu-arm, dbus,
+//              android-sdk, checker-cache (out/checker of an earlier run), counters (the processor counts instructions for us)
 //   domain     the part of scope.mjs that says whether a change concerns it (absent: never left out)
 //   lane       core or lapis; absent: both
 //   tier       pr, daily, release, or own (on machines of ours, no hosted runner)
@@ -73,7 +73,7 @@ export const SUITES = [
   row("build/runtime-lapis", "liblith-lapis", "the Lapis runtime shards build", { domain: "lapis", lane: "lapis" }),
   row("build/lith", "lith-native", "the previous generation builds the compiler of this checkout", { needs: ["runtime", "llvm"], domain: "compiler", lane: "core" }),
   row("build/internal-system", "internal-system", "the declarations read from the runtime are current", { needs: ["runtime"], domain: "compiler", lane: "core" }),
-  row("compiler/checker-module", "checker-module", "the native checker writes the TIR the Node host writes", { alone: true, needs: BUILT, domain: "compiler", lane: "core" }),
+  row("compiler/checker-module", "checker-module", "the native checker writes the TIR the Node host writes", { alone: true, needs: [...BUILT, "checker-cache"], domain: "compiler", lane: "core" }),
   row("lean/types", "compare-typs", "the type operations agree with the model", { needs: ["lean", "lith"], domain: "types", lane: "core", platforms: LINUX }),
   row("compiler/ir-spine", "ir-spine", "fixed programs lower to the recorded IR", { needs: BUILT }),
   row("std/corpus", "std-corpus", "the standard library compiles and behaves as recorded", { needs: BUILT, domain: "compiler", lane: "core" }),
@@ -100,7 +100,7 @@ export const SUITES = [
   node("packages/data", "database, CRDT, HTTP/2 and 3, web and image packages", inPackages("db", "loro", "http", "web", "image"), { shards: 2 }),
   node("packages/platform", "capability packages of the platforms", inPackages("app", "audio", "background", "bindgen-android", "bindgen-darwin", "bindgen-dbus",
     "bindgen-windows", "biometrics", "bluetooth", "browser", "calendar", "camera", "clipboard", "contacts", "device", "keychain", "location", "media-library",
-    "nfc", "notifications", "os-tester", "passkeys", "picker", "play-billing", "sensors", "share", "shortcut", "speech", "storekit", "tray", "video", "webview", "window"), { hosted: "daily", shards: 2 }),
+    "nfc", "notifications", "os-tester", "passkeys", "picker", "play-billing", "sensors", "share", "shortcut", "speech", "storekit", "tray", "video", "webview", "window"), { needs: [...BUILT, "dbus", "android-sdk"], hosted: "daily", shards: 2 }),
   node("tools/node", "hosts, LLVM bindings, build tools and the gates themselves", /^(?:tools\/|packages\/(?:host-node|host-native|llvm)\/)/),
 
   row("compiler/cache-verify", "cache-verify-canary", "cached results equal fresh ones", { alone: true, needs: BUILT, domain: "cache-verify", lane: "core" }),
@@ -121,7 +121,7 @@ export const SUITES = [
   row("product/installed-lapis", "installed-lapis", "the Lapis template builds and runs on an installed toolchain", { needs: BUILT, lane: "lapis", tier: "daily",
     files: /^packages\/compiler\/test\/e2e-installed-lapis\./ }),
   row("lapis/editor-random", "editor-random", "the editor under random edits", { needs: BUILT, lane: "lapis", tier: "daily" }),
-  row("runtime/embedded32", "embedded32", "32-bit embedded builds", { needs: ["llvm"], lane: "core", tier: "daily", platforms: ["linux-x64"] }),
+  row("runtime/embedded32", "embedded32", "32-bit embedded builds", { needs: ["llvm", "qemu-arm"], lane: "core", tier: "daily", platforms: ["linux-x64"] }),
   row("compiler/fuzz-mir", "fuzz-mir", "random MIR programs", { needs: BUILT, lane: "core", tier: "daily", shards: 4 }),
   row("compiler/gc-count", "gc-count-ratchet", "allocation counts do not grow", { needs: BUILT, lane: "core", tier: "daily" }),
   row("runtime/gc-sab", "stress-gc-sab", "GC under shared-buffer stress", { needs: BUILT, lane: "core", tier: "daily" }),
