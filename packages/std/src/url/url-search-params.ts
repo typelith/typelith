@@ -26,7 +26,8 @@ export function lowerAscii(c: number): number { return c >= 0x41 && c <= 0x5a ? 
 export function hexVal(c: number): number { return c <= 0x39 ? c - 0x30 : (c | 0x20) - 0x61 + 10; }
 
 
-// Percent-encode sets (§1.3): 1 C0 control, 2 fragment, 3 query, 4 special-query, 5 path, 6 userinfo, 7 component, 8 urlencoded
+// Percent-encode sets (§1.3): 1 C0 control, 2 fragment, 3 query, 4 special-query, 5 path, 6 userinfo, 7 component, 8 urlencoded,
+// and 9 what encodeURI encodes
 export const SET_C0 = 1;
 export const SET_FRAGMENT = 2;
 export const SET_QUERY = 3;
@@ -35,6 +36,13 @@ export const SET_PATH = 5;
 export const SET_USERINFO = 6;
 const SET_COMPONENT = 7;
 const SET_FORM = 8;
+const SET_URI = 9;
+
+// The separators of a URI (; / ? : @ & = + $ , #): encodeURI leaves them, and decodeURI leaves their escapes.
+function isUriReserved(c: number): boolean {
+  return (c >= 0x23 && c <= 0x24) || c === 0x26 || (c >= 0x2b && c <= 0x2c) || c === 0x2f || (c >= 0x3a && c <= 0x3b) || c === 0x3d ||
+    (c >= 0x3f && c <= 0x40);
+}
 
 function inSet(c: number, set: number): boolean {
   if (c < 0x20 || c > 0x7e) return true;
@@ -53,6 +61,7 @@ function inSet(c: number, set: number): boolean {
   // component: userinfo + $ % & + ,
   const k = u || (c >= 0x24 && c <= 0x26) || c === 0x2b || c === 0x2c;
   if (set === SET_COMPONENT) return k;
+  if (set === SET_URI) return k && !isUriReserved(c);
   // application/x-www-form-urlencoded: component + ! ' ( ) ~
   return k || c === 0x21 || (c >= 0x27 && c <= 0x29) || c === 0x7e;
 }
@@ -131,15 +140,19 @@ export function utf8Decode(b: number[], fatal = false): string {
   return out.done();
 }
 
-// ECMA-262 Encode/Decode for URI components. Raw UTF-16 code units
+// ECMA-262 Encode/Decode. Raw UTF-16 code units
 // survive decode unchanged. Only percent runs are decoded as strict UTF-8.
-export function encodeURIComponent(value: string | number | boolean): string {
+function encodeUri(value: string | number | boolean, set: number): string {
   const s = __rt_toString(value);
   if (!String$isWellFormed(s)) throw new URIError("URI malformed");
-  return encodeString(s, SET_COMPONENT, false);
+  return encodeString(s, set, false);
 }
+export function encodeURIComponent(value: string | number | boolean): string { return encodeUri(value, SET_COMPONENT); }
+export function encodeURI(value: string): string { return encodeUri(value, SET_URI); }
+export function decodeURIComponent(value: string): string { return decodeUri(value, false); }
+export function decodeURI(value: string): string { return decodeUri(value, true); }
 
-export function decodeURIComponent(value: string): string {
+function decodeUri(value: string, keepReserved: boolean): string {
   const s = __rt_toString(value);
   const out = new __StrBuf(s.length);
   for (let i = 0; i < s.length;) {
@@ -149,8 +162,13 @@ export function decodeURIComponent(value: string): string {
       if (i + 2 >= s.length) throw new URIError("URI malformed");
       const hi = s.charCodeAt(i + 1), lo = s.charCodeAt(i + 2);
       if (!isAsciiHex(hi) || !isAsciiHex(lo)) throw new URIError("URI malformed");
-      bytes.push(hexVal(hi) * 16 + hexVal(lo));
+      const byte = hexVal(hi) * 16 + hexVal(lo);
       i += 3;
+      if (keepReserved && isUriReserved(byte)) {
+        out.puts(utf8Decode(bytes, true));
+        bytes.length = 0;
+        out.range(s, i - 3, i);
+      } else bytes.push(byte);
     } while (i < s.length && s.charCodeAt(i) === 0x25);
     out.puts(utf8Decode(bytes, true));
   }

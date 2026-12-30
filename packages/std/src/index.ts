@@ -43,7 +43,9 @@ export * from "./intl/number.js";
 export * from "./intl/datetime.js";
 export * from "./intl/text.js";
 export * from "./url/url.js";
-export { encodeURIComponent as __lib_encodeURIComponent, decodeURIComponent as __lib_decodeURIComponent } from "./url/url-search-params.js";
+export {
+  encodeURI as __lib_encodeURI, decodeURI as __lib_decodeURI, encodeURIComponent as __lib_encodeURIComponent, decodeURIComponent as __lib_decodeURIComponent,
+} from "./url/url-search-params.js";
 export * from "./values/clone.js";
 export * from "./async/events.js";
 export * from "./values/reflect.js";
