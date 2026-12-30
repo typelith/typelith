@@ -60,6 +60,11 @@ pub async fn double(n: f64) -> lith::Result<f64> {
     Ok(n * 2.0)
 }
 
+#[lith::export]
+pub fn adder(scope: &mut lith::Scope<'_>, by: f64) -> lith::Result<lith::Pinned<lith::Function<f64, f64>>> {
+    lith::Function::new(scope, move |n: f64| Ok(n + by))?.pin()
+}
+
 #[lith::class]
 #[repr(C)]
 pub struct Counter {
@@ -87,6 +92,11 @@ pub fn greet(name: String) -> String {
 }
 
 #[lith::export]
+pub fn apply(scope: &mut lith::Scope<'_>, f: lith::Pinned<lith::Function<f64, f64>>, n: f64) -> lith::Result<f64> {
+    f.get(scope)?.call(scope, n)
+}
+
+#[lith::export]
 pub async fn half(n: f64) -> lith::Result<f64> {
     Ok(n / 2.0)
 }
@@ -101,8 +111,8 @@ run(".", lith, "init", "my-app", "--template", "cli");
 const manifest = JSON.parse(readFileSync(join(temp.path, "my-app/package.json"), "utf8"));
 put("my-app/package.json", JSON.stringify({ ...manifest, lith: { ...manifest.lith, lib: ["greeter", "second"].map(name => `../target/release/lib${name}.a`) } }, null, 2));
 cpSync(join(ROOT, "packages/db"), join(temp.path, "my-app/node_modules/@typelith/db"), { recursive: true, filter: path => !/[\\/](?:node_modules|test)$/.test(path) });
-put("my-app/src/main.ts", `import { Counter, double, greet } from "lith:native:greeter";
-import { greet as leave, half } from "lith:native:second";
+put("my-app/src/main.ts", `import { adder, Counter, double, greet } from "lith:native:greeter";
+import { apply, greet as leave, half } from "lith:native:second";
 import { defineSchema } from "@typelith/db";
 import { openSync } from "@typelith/db/sqlite";
 
@@ -110,13 +120,13 @@ console.log(greet("world"), leave("world"));
 console.log(await double(21), await half(21));
 const counter = new Counter(40);
 counter.add(1);
-console.log(counter.add(1));
+console.log(counter.add(1), apply(adder(5), 1), apply(n => n * 3, 2));
 try { greet(""); } catch (error) { console.log(error instanceof Error ? error.message : "no Error"); }
 const schema = defineSchema({ dialect: "sqlite", migrations: [{ version: 1, name: "init", sql: "create table notes (id integer primary key);\\n" }] });
 openSync("./notes.sqlite", { schema }).close();
 console.log("a database beside them", new Intl.NumberFormat("en").format(1234.5));
 `);
-const wanted = "hello world bye world\n42 10.5\n42\nnobody to greet\na database beside them 1,234.5\n";
+const wanted = "hello world bye world\n42 10.5\n42 6 6\nnobody to greet\na database beside them 1,234.5\n";
 run("my-app", lith, "check");
 for (const mode of ["--dev", "--release"]) {
   run("my-app", lith, "build", mode, "-o", "program");
