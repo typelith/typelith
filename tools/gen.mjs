@@ -86,13 +86,7 @@ const STEPS = [
       const { declaringArchive, NAME } = await import('./build/checker-archive.mjs');
       const archive = declaringArchive() ?? r(join('out/checker', hostTriple(process.platform, process.arch) ?? 'none', NAME));
       if (!explicit && !existsSync(archive)) return new Map();
-      const { appDeclarations } = await import('../packages/compiler/src/driver/project/app-modules.ts');
-      const { readLiblithManifest } = await import('../packages/compiler/src/driver/project/prefix.ts');
-      const { appModules } = readLiblithManifest(readFileSync(archive), archive);
-      return new Map(Object.entries({
-        'lith:native:checker': 'packages/compiler/src/fe/checker/native.gen.d.ts',
-        'lith:native:compiler': 'packages/host-native/src/native.gen.d.ts',
-      }).map(([specifier, file]) => [r(file), appDeclarations(appModules.find(m => m.specifier === specifier))]));
+      return checkerDeclarations(readFileSync(archive), archive);
     },
   },
 ];
@@ -106,6 +100,23 @@ export const scripts = {
   'ui-font': 'lapis/gen-ui-font',
   'ui-icons': 'lapis/gen-ui-icons',
 };
+
+/**
+ * The declaration files of the modules in an archive with the checker, and their texts. The archive can be that of stage 1, which has the
+ * runtime of the previous generation and so perhaps another ABI. Nothing is linked with it here: the row of the runtime is not looked at,
+ * whose layout readLiblithManifest checks for everybody who compiles or links.
+ */
+export async function checkerDeclarations(archive, file) {
+  const { appDeclarations, appModulesOf } = await import('../packages/compiler/src/driver/project/app-modules.ts');
+  const { archiveManifest } = await import('../packages/compiler/src/driver/toolchain/archive.ts');
+  const files = { 'lith:native:checker': 'packages/compiler/src/fe/checker/native.gen.d.ts', 'lith:native:compiler': 'packages/host-native/src/native.gen.d.ts' };
+  const modules = appModulesOf(archiveManifest(archive, file));
+  return new Map(Object.entries(files).map(([specifier, path]) => {
+    const module = modules.find(m => m.specifier === specifier);
+    if (module === undefined) throw new Error(`${file} has no module ${specifier}`);
+    return [r(path), appDeclarations(module)];
+  }));
+}
 
 export async function generate(only, check = false, inputs = {}) {
   for (const name of only ?? []) {
