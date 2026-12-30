@@ -30,7 +30,7 @@ test("a guard program passes only with its recorded TypeError at its recorded pl
   const judge = (guard, stdout, stderr, code = 1) => runProblem({ outcome: "guard", row: { guard }, expectedFile }, { code, signal: null, stderr, stdout: Buffer.from(stdout) });
   const guard = { stdout: 4, uncaught: lied };
   assert.equal(judge(guard, "one\n", `${lied}\n`), undefined);
-  assert.equal(judge(guard, "one\n", `${lied} @typelith-workspace:a.ts#f:3\n`), undefined);
+  assert.match(judge(guard, "one\n", `${lied} @typelith-workspace:a.ts#f:3\n`), /expected "Uncaught TypeError: value/);
   assert.match(judge(guard, "", `${lied}\n`), /stdout differs/);
   assert.match(judge(guard, "one\ntwo\n", `${lied}\n`), /stdout differs/);
   assert.match(judge(guard, "one\n", "Uncaught TypeError: x is not a function\n"), /expected "Uncaught TypeError: value/);

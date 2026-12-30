@@ -1,15 +1,15 @@
 fn-ok fn 20
-fn-number threw TypeError: value does not match its declared type @demo:main.ts#$arrow1:30
+fn-number threw TypeError: value does not match its declared type
 point-ok point 3
 point-class point 1
-point-number threw TypeError: value does not match its declared type @demo:main.ts#$arrow4:33
+point-number threw TypeError: value does not match its declared type
 point-string point undefined
 point-fn point undefined
 box-ok box 7
 box-null null box
-box-number threw TypeError: value does not match its declared type @demo:main.ts#$arrow9:38
-box-true threw TypeError: value does not match its declared type @demo:main.ts#$arrow10:39
+box-number threw TypeError: value does not match its declared type
+box-true threw TypeError: value does not match its declared type
 opt-missing no box
 opt-null null box
-opt-number threw TypeError: value does not match its declared type @demo:main.ts#$arrow13:42
+opt-number threw TypeError: value does not match its declared type
 opt-fn box undefined

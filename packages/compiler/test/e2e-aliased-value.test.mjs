@@ -180,10 +180,10 @@ export function macro(ctx: Ctx): void {
 `)
   write("package.json", {name: "aliased", type: "module", dependencies: {"store-macro": "0.0.0"}})
   write("tsconfig.json", {extends: fileURLToPath(new URL("../../tsconfig/tsconfig.json", import.meta.url)), compilerOptions: {moduleResolution: "bundler"}, files: ["main.ts", "worker.ts"]})
-  write("shared.ts", `export class S { v: string = "old"; #w: string = "old"; put(s: readonly [string], alias: unknown[]): void { alias[0] = 7;
+  write("shared.ts", `import * as process from "lith:process"; export class S { v: string = "old"; #w: string = "old"; put(s: readonly [string], alias: unknown[]): void { alias[0] = 7;
   this.#w = s[0];
 } get w(): string { return this.#w; } }
-export function refused(what: string, f: () => void): string { try { f(); return what + " stored"; } catch (e) { return what + " " + String(e instanceof TypeError) + " " + (e as Error).message; } }
+export function refused(what: string, f: () => void): string { if (process.argv[3] === what) f(); try { f(); return what + " stored"; } catch (e) { return what + " " + String(e instanceof TypeError) + " " + (e as Error).message; } }
 `)
   write("worker.ts", `import { parentPort } from "lith:worker";
 import { S, refused } from "./shared.js";
@@ -250,12 +250,18 @@ for (const mode of ["--dev", "--release"]) it(`a value an alias has replaced is 
     })
     assert.equal(wrong.length, 0, `${wrong.length} of ${expected.length} differ:\n${wrong.join("\n")}`)
   })
-  // the store is where the value is found out: the error names its line, and the field still holds what it held
+  // the store is where the value is found out: an uncaught error names its line, and the field still holds what it held
   await t.test("a refused store names its line and changes nothing", () => {
     const got = spawnSync(bin, ["paths"], {encoding: "utf8", cwd: dir, timeout: 60000}), out = got.stdout.trimEnd().split("\n").filter(line => line !== "end")
     assert.equal(out.length, 10, got.stdout + got.stderr)
     const refusals = [["private", 2], ["field", 9], ["destructured", 12], ["compound", 15], ["macro", 18], ["text", 22]].map(([what, line], i) => [out[i], what, line])
-    for (const [line, what, at] of [...refusals, [out[8], "worker", 8]]) assert.ok(line.startsWith(`${what} true `) && line.endsWith(mode === "--dev" ? `:${at}` : ""), line)
+    for (const [line, what] of [...refusals, [out[8], "worker"]]) assert.ok(/^\w+ true (?:value does not match its declared type|expected an? \w+, got \w+)$/.test(line) && line.startsWith(`${what} `), line)
+    if (mode === "--dev") for (const [, what, at] of refusals) {
+      const {status, stderr} = spawnSync(bin, ["paths", what], {encoding: "utf8", cwd: dir, timeout: 60000})
+      assert.equal(status, 1, `${what}: ${stderr}`)
+      const file = what === "private" ? "shared" : "paths", frame = stderr.split("\n").find(l => l.includes(`${file}.ts:`))
+      assert.match(frame ?? stderr, new RegExp(`${file}\\.ts:${at}:\\d+\\)$`), what)
+    }
     assert.deepEqual([out[6], out[7], out[9]], ["old 3 old 3", "new true true", "new 3"])
   })
 })

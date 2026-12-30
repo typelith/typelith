@@ -5,8 +5,7 @@
 //   timeout / killed by a signal → fail.
 //   ok: exit code 0.
 //   uncaught: exit code 1, stderr has a line /^Uncaught .*$/, and when the manifest row has uncaught that line equals it exactly.
-//   guard: a lith check stops earlier than Node. The row's guard says where: exit code 1, the Uncaught line equals guard.uncaught (the ` @source position`
-//          the dev build appends is not compared), and stdout is exactly the first guard.stdout bytes of the expected stdout. Any other TypeError or position does not pass.
+//   guard: a lith check stops earlier than Node. The row's guard says where: exit code 1, the Uncaught line equals guard.uncaught, and stdout is exactly the first guard.stdout bytes of the expected stdout. Any other TypeError or position does not pass.
 //   trap:<msg>: exit code 2, stderr has a line /^lith: trap:.*$/ containing <msg>.
 //   Then stdout is byte-identical to the expected file. stderr is not compared apart from the two lines above; nothing is normalized (newlines, whitespace, colors).
 
@@ -28,7 +27,7 @@ export function compareRun(c, expected, run) {
   if (outcome === "guard") {
     const g = row?.guard;
     if (g === undefined) return fail("a guard program needs `guard` in its manifest row");
-    if (!threw || (uncaught !== g.uncaught && !uncaught.startsWith(`${g.uncaught} @`))) return fail(`expected ${JSON.stringify(g.uncaught)}, got ${JSON.stringify(uncaught ?? null)} (exit ${code})`);
+    if (!threw || uncaught !== g.uncaught) return fail(`expected ${JSON.stringify(g.uncaught)}, got ${JSON.stringify(uncaught ?? null)} (exit ${code})`);
     const prefix = expected.subarray(0, g.stdout);
     if (!prefix.equals(stdout)) return fail(stdoutDiff(prefix, stdout));
     return { pass: true, detail: "guard TypeError" };

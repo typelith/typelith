@@ -1,8 +1,8 @@
-obj-as-array-set threw TypeError: value does not match its declared type @demo:main.ts#$arrow0:17
-obj-as-array-get threw TypeError: value does not match its declared type @demo:main.ts#$arrow1:20
-str-as-array threw TypeError: value does not match its declared type @demo:main.ts#$arrow2:25
-str-as-func threw TypeError: value does not match its declared type @demo:main.ts#$arrow3:29
-obj-as-func threw TypeError: value does not match its declared type @demo:main.ts#$arrow4:33
+obj-as-array-set threw TypeError: value does not match its declared type
+obj-as-array-get threw TypeError: value does not match its declared type
+str-as-array threw TypeError: value does not match its declared type
+str-as-func threw TypeError: value does not match its declared type
+obj-as-func threw TypeError: value does not match its declared type
 closure-param-array threw TypeError: value does not match its declared type
 closure-param-func threw TypeError: value does not match its declared type
 closure-param-class threw TypeError: value does not match its declared type
