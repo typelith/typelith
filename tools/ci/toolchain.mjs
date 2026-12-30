@@ -50,13 +50,14 @@ function adopt(directory, components) {
 // written by tools/ci/verdict.mjs for a pull request
 const VERDICT = "out/verdict.json";
 
-function pack(file) {
+export function pack(file, root = ROOT) {
   // with what the packages build, which git ignores
-  const built = execFileSync("git", ["ls-files", "--others", "--ignored", "--exclude-standard", "-z", "packages"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 })
+  const built = execFileSync("git", ["ls-files", "--others", "--ignored", "--exclude-standard", "-z", "packages"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 })
     .split("\0").filter(path => path && !path.split("/").includes("node_modules"));
-  const paths = ["out/toolchain", "out/package-outputs", ...existsSync(join(ROOT, VERDICT)) ? [VERDICT] : [],
-    ...globSync("target/*/lith/liblith_prebuild.a*", { cwd: ROOT }), ...built];
-  execFileSync("tar", ["-cf", resolve(file), "--null", "-T", "-"], { cwd: ROOT, input: paths.join("\0"), stdio: ["pipe", "inherit", "inherit"] });
+  const paths = ["out/toolchain", "out/package-outputs", ...existsSync(join(root, VERDICT)) ? [VERDICT] : [],
+    ...globSync("target/*/lith/liblith_prebuild.a*", { cwd: root }), ...built];
+  // the options first: the tar of macOS takes a -T after a file name for another file name
+  execFileSync("tar", ["-cf", resolve(file), "--null", "-T", "-"], { cwd: root, input: paths.join("\0"), stdio: ["pipe", "inherit", "inherit"] });
 }
 
 function unpack(file) {
@@ -66,9 +67,11 @@ function unpack(file) {
   if (process.env.GITHUB_ENV && existsSync(join(ROOT, VERDICT))) appendFileSync(process.env.GITHUB_ENV, `LITH_BUILD_VERDICT=${VERDICT}\n`);
 }
 
-const [command, ...args] = process.argv.slice(2);
-if (command === "fetch" && args.length === 2) await fetchRelease(...args);
-else if (command === "adopt" && args.length) adopt(args[0], args.slice(1));
-else if (command === "pack" && args.length === 1) pack(args[0]);
-else if (command === "unpack" && args.length === 1) unpack(args[0]);
-else throw Error("usage: node tools/ci/toolchain.mjs fetch <version> <directory> | adopt <directory> [runtime] [lith] | pack|unpack <file.tar>");
+if (import.meta.main) {
+  const [command, ...args] = process.argv.slice(2);
+  if (command === "fetch" && args.length === 2) await fetchRelease(...args);
+  else if (command === "adopt" && args.length) adopt(args[0], args.slice(1));
+  else if (command === "pack" && args.length === 1) pack(args[0]);
+  else if (command === "unpack" && args.length === 1) unpack(args[0]);
+  else throw Error("usage: node tools/ci/toolchain.mjs fetch <version> <directory> | adopt <directory> [runtime] [lith] | pack|unpack <file.tar>");
+}
