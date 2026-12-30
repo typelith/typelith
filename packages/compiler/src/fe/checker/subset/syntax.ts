@@ -3,7 +3,7 @@ import * as q from "lith:native:checker";
 import {
   argumentExpression, argumentsOf, assignmentTarget, awaitModifier, bigintType, bindingKey, bindingRest, body, booleanType, caseBlock, clauses, baseConstraint, combinedNodeFlags, contextualType, declarationList,
   declarations, elements, end, exportClause, exportLocalTarget, exportModule, exportSpecifierTypeOnly, exportTypeOnly, exportsOf, expression, fileOf, hasModifier, hasStaticModifier, heritageToken, importClause, initializer, isAssignable,
-  isDeclarationFile, isPartOfTypeNode, isTypeOnlyImport, kind, left, nodeFlags, nodeName, nonNullable, numberType, operator, operatorToken, parent, pos, prefixOperand, prefixOperator, properties, propertyOf, right, statements, stringType,
+  isDeclarationFile, isPartOfTypeNode, isTypeOnlyImport, kind, left, metaKeyword, nodeFlags, nodeName, nonNullable, numberType, operator, operatorToken, parent, pos, prefixOperand, prefixOperator, properties, propertyOf, right, statements, stringType,
   symbolAt, symbolFlags, symbolName, templateSpans, text, typeAt, typeFlags, typeMembers, typeNode, valueDeclaration, whenFalse, whenTrue, type Node, type Sym, type Type,
 } from "../checker.gen.ts";
 import {
@@ -96,7 +96,7 @@ export function syntaxRules(s: Subset, n: Node): void {
         if (args.length !== 1 || !isStringLiteral(args[0]!)) s.report(n, "dynamicImport");
       }
       return regExpConstruction(s, n);
-    case K_MetaProperty: return importMeta(s, n);
+    case K_MetaProperty: return metaKeyword(n) === K_ImportKeyword ? importMeta(s, n) : s.report(n, "newTarget");
     case K_StringLiteral: return jsonImport(s, n);
     case K_PropertyAccessExpression:
       libraryWrite(s, n, text(nodeName(n)));
