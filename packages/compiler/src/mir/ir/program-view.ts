@@ -9,7 +9,7 @@ import { compareLex, WELLKNOWN_KEY_PREFIX, asGlobalDeclId, asLocalTypeId, splitD
 import { HK_LIT_BOOL, HK_LIT_NULL, HK_LIT_NUM, HK_LIT_STR } from "../../hir/schema.ts";
 import { readLitBool, readLitNum, readLitStr } from "../../hir/tree/ops.ts";
 import type { TypeEntry } from "../../hir/types/types.ts";
-import { BIND_FLAG_HAS_DEFAULT, DECL_CTOR, DECL_FLAG_AMBIENT, DECL_FLAG_ANONYMOUS, DECL_FLAG_DEFINITELY_INIT, DECL_FLAG_STORES_NAME, DECL_GLOBAL, type ReadableSeg, DECL_FIELD, DECL_FLAG_ABSTRACT, DECL_FLAG_FN_PROTOTYPE, DECL_FLAG_LITERAL, DECL_FLAG_STATIC } from "../../hir/tree/segment.ts";
+import { BIND_FLAG_HAS_DEFAULT, DECL_CTOR, DECL_FLAG_AMBIENT, DECL_FLAG_ANONYMOUS, DECL_FLAG_ASYNC, DECL_FLAG_DEFINITELY_INIT, DECL_FLAG_STORES_NAME, DECL_GLOBAL, type ReadableSeg, DECL_FIELD, DECL_FLAG_ABSTRACT, DECL_FLAG_FN_PROTOTYPE, DECL_FLAG_GENERATOR, DECL_FLAG_LITERAL, DECL_FLAG_STATIC } from "../../hir/tree/segment.ts";
 import type { BindingId } from "../../hir/ids.ts";
 import type { TypeContext } from "../../hir/types/template-match.ts";
 import type { AssembledProgram } from "../../fe/assemble/program.ts";
@@ -249,8 +249,9 @@ export interface ProgramView {
    * `name` and `length` of a function value (front-end data): name is the name in the declaration record (t6-synthesized function values
    * get the name inferred from the binding, "" if anonymous); length counts parameters up to the first rest or defaulted one (BIND_FLAG_HAS_DEFAULT).
    * undefined if the declaration is not in the table. `ownPrototype`: the value has its own `prototype` (`function` declaration / expression, DECL_FLAG_FN_PROTOTYPE; arrows and methods do not).
+   * `constructorName`: the class of the function value, such as `AsyncFunction`.
    */
-  fnInfo(this: void, defKey: string): { readonly name: string; readonly length: number; readonly ownPrototype: boolean } | undefined;
+  fnInfo(this: void, defKey: string): { readonly name: string; readonly length: number; readonly ownPrototype: boolean; readonly constructorName: string } | undefined;
   /**
    * `defKey` makes an error for its caller: a constructor of an error class, or a function of the module of the built-in Error. As in V8
    * the `stack` of the error leaves such frames out, so the functions are marked in the debug data and never copied into a caller.
@@ -502,12 +503,12 @@ export function programViewOf(
       }
       return out;
     },
-    fnInfo(defKey: string): { readonly name: string; readonly length: number; readonly ownPrototype: boolean } | undefined {
+    fnInfo(defKey: string): { readonly name: string; readonly length: number; readonly ownPrototype: boolean; readonly constructorName: string } | undefined {
       const e = program.decls.resolveAndGet(program.decls.canonicalDefKey(defKey as DefKey));
       if (e === undefined) return undefined;
       const sig = funcSigOf(types, view.toGlobalType(e.moduleKey, e.localTypeId as number));
       if (sig === undefined) return undefined;
-      if (e.kind === DECL_CTOR && (e.flags & DECL_FLAG_ANONYMOUS) !== 0) return { name: "", length: 0, ownPrototype: false };
+      if (e.kind === DECL_CTOR && (e.flags & DECL_FLAG_ANONYMOUS) !== 0) return { name: "", length: 0, ownPrototype: false, constructorName: "Function" };
       const binds = segments?.get(e.moduleKey)?.declParamsOf?.(e.declIndex);
       const seg = segments?.get(e.moduleKey);
       let n = 0;
@@ -517,7 +518,8 @@ export function programViewOf(
         n++;
       }
       // Anonymous function values and synthesized functions (`@new`, `@static_init`, t6 closures) carry DECL_FLAG_ANONYMOUS: they have no name in JS
-      return { name: stdName(view.canonical(defKey)) ?? jsName(e.name, e.flags), length: n, ownPrototype: (e.flags & DECL_FLAG_FN_PROTOTYPE) !== 0 };
+      return { name: stdName(view.canonical(defKey)) ?? jsName(e.name, e.flags), length: n, ownPrototype: (e.flags & DECL_FLAG_FN_PROTOTYPE) !== 0,
+        constructorName: `${(e.flags & DECL_FLAG_ASYNC) !== 0 ? "Async" : ""}${(e.flags & DECL_FLAG_GENERATOR) !== 0 ? "Generator" : ""}Function` };
     },
     switchKey(defKey: string): number | string | undefined {
       const e = program.decls.resolveAndGet(program.decls.canonicalDefKey(defKey as DefKey));

@@ -1,0 +1,8 @@
+[class A] [class B extends A] { z: 3 } [ [class B extends A] { z: 3 } ] [class C] {
+  nested: { q: { r: [Object] } },
+  list: [ [class B extends A] { z: 3 }, [class A] ]
+}
+{ a: { b: { c: [Function], d: [class A] } } } [class Unnamed] [ [class (anonymous)], [class (anonymous) extends A] ] [class M extends Map] [class E extends TypeError]
+[Function: Map] [Function: Date]
+[Function: arrow] [AsyncFunction: wait] [GeneratorFunction: count] [AsyncGeneratorFunction: later] [AsyncFunction: lazy] [ [AsyncFunction (anonymous)], [GeneratorFunction (anonymous)] ] [Function: bound arrow]
+text 1 [class B extends A] { z: 3 }

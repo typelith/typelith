@@ -1530,5 +1530,6 @@
 {"name":"own/deviation-typedarray-species","src":"22ec015286831895","exit":0,"deviation":true}
 {"name":"own/form-data-empty-filename","src":"fa1fe489ab06c79e","exit":0,"deviation":true}
 {"name":"own/console-module-namespace","src":"60722e2963196b24","exit":0}
+{"name":"own/console-class-values","src":"cf0b841af1fd4d65","exit":0}
 {"name":"own/error-stack","src":"74d611602d44ab98","exit":0}
 {"name":"own/error-stack-differences","src":"7aab001438d3311e","exit":0,"deviation":true}
