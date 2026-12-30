@@ -281,7 +281,7 @@ export function accessor(w: Writer, m: Node, owner: number, path: string, name: 
 /** A static member that uses `this` or `super` takes the class value as its receiver: a caller passes the class that it calls it through. */
 function staticReceiver(w: Writer, m: Node, flags: number, type: number): number {
   if (!(flags & DECL_FLAG_STATIC) || type === 0 || !isClassLike(parent(m)) || !bodyUsesThis(w.u.c, m)) return type;
-  return w.u.types.withReceiver(type, w.typeOfSymbol(w.u.symbolOf(parent(m))));
+  return w.u.types.withReceiver(type, w.types.classReceiver(w.u.symbolOf(parent(m))));
 }
 
 /**
@@ -295,7 +295,7 @@ function autoAccessor(w: Writer, m: Node, cls: Node, owner: number, path: string
   if (initializer(m)) members.push(seg.node(HK_OBJ_PROP, fixed, held, expr(w, initializer(m)), w.str(slot), p));
   else if (decorated || isAssignable(c, undefinedType(c), t)) members.push(seg.node(HK_OBJ_PROP, fixed, held, seg.node(HK_LIT_UNDEF, 0, types.prim(TY_UNDEFINED), 0, 0, p), w.str(slot), p));
 
-  const receiver = fixed !== 0 ? w.typeOfSymbol(u.symbolOf(cls)) : self;
+  const receiver = fixed !== 0 ? w.types.classReceiver(u.symbolOf(cls)) : self;
   let getter = types.func([{ typeParams: [], params: [], result: type, receiver: 0 }]), setter = types.func([{ typeParams: [], params: [{ name: "v", type, optional: false, rest: false }], result: types.prim(TY_VOID), receiver: 0 }]);
   if (fixed !== 0) {
     getter = types.withReceiver(getter, receiver);
