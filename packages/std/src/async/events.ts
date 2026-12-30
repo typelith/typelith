@@ -24,7 +24,7 @@ import { __PlatformObject } from "../values/platform.js";
 import { DOMException, TypeError } from "../values/errors.js";
 import { AbortSignal, __abortSignalAdd, __abortSignalRemove } from "../streams/abort.js";
 import { Performance$now } from "../crypto/crypto.js";
-import { queueMicrotask } from "./timers.js";
+import { __reportError } from "./promise.js";
 
 const NONE = 0;
 const CAPTURING_PHASE = 1;
@@ -281,9 +281,7 @@ export class EventTarget extends __PlatformObject {
         else (cb as EventListenerObject).handleEvent(event);
       } catch (e) {
         // reported, not propagated (DOM "report an exception"; Node rethrows it on the next tick)
-        queueMicrotask(() => {
-          throw e;
-        });
+        __reportError(e);
       }
       if (l.passive) Event.__passive(event, false);
       if (Event.__stopped(event)) break;

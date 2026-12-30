@@ -1175,7 +1175,13 @@ own/uint8-base64-early-stop
 own/unary-number-coercions
 own/unary-plus-string
 own/unary-union-numeric
+own/uncaught-entry-job-first
+own/uncaught-entry-jobs
+own/uncaught-job-order
+own/uncaught-listener-entry
+own/uncaught-listener-jobs
 own/uncaught-subclass-name
+own/uncaught-timer-jobs
 own/unhandled-rejection-reason
 own/unhandled-rejection-value
 own/union-bool-num

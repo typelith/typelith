@@ -39,10 +39,8 @@ pub fn run(host: &mut impl Host) -> i32 {
             task = host.before_end();
         }
         if let Some(status) = task {
-            if status != lith_abi::STATUS_OK {
-                host.report(status);
-            }
-            let status = host.checkpoint();
+            // What a task throws ends the program there: the jobs that it queued do not run.
+            let status = if status == lith_abi::STATUS_OK { host.checkpoint() } else { status };
             if status != lith_abi::STATUS_OK {
                 host.report(status);
             }
