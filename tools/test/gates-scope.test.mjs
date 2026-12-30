@@ -96,7 +96,13 @@ describe("what a changed file reaches", () => {
     does("packages/tsconfig/tsconfig.json", "packages/db/test/e2e-sqlite.test.mjs");
   });
 
+  it("an import that only names types loads its module, unless it is `import type`", () => {
+    does(src + "fe/macro-worker.ts", test("driver-hot-channel")); // `import { type X } from` becomes `import {} from`
+    does("packages/location/lith-native.json", test("driver-app-manifest")); // `import("../../" + name + "/lith-native.json")`
+  });
+
   it("what a program finds beside it runs its test", () => {
+    does("examples/lapis-motion/lith.theme.ts", test("driver-shards")); // its package.json names it
     does("tests/lapis-probe/tsconfig.trace.json", test("e2e-lapis-hot")); // the program is made in a directory next to it
     does("packages/lapis/licenses/lucide.txt", test("e2e-app-lapis"));
     does("tsconfig.subset.json", test("e2e-algorithm-prune")); // the standard library extends it

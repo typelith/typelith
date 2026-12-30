@@ -115,9 +115,7 @@ function scriptFacts(file, text) {
   };
   const onlyTypes = clause => {
     if (!clause) return false;
-    const names = clause.namedBindings;
-    return clause.isTypeOnly === true || clause.phaseModifier === ts.SyntaxKind.TypeKeyword ||
-      (!clause.name && names !== undefined && ts.isNamedImports(names) && names.elements.length > 0 && names.elements.every(element => element.isTypeOnly));
+    return clause.isTypeOnly === true || clause.phaseModifier === ts.SyntaxKind.TypeKeyword;
   };
   const useOf = ({ parent }) => {
     if (ts.isVariableDeclaration(parent) || (ts.isPropertyAssignment(parent) && parent.name.text === "cwd")) return "start";
@@ -137,6 +135,13 @@ function scriptFacts(file, text) {
       if (node.expression.kind === ts.SyntaxKind.ImportKeyword && first && (ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first))) {
         imports.push([first.text, false]);
         return;
+      }
+      // a module whose name is put together: from this file when it starts with a dot, and anything when nothing of it is known
+      if (node.expression.kind === ts.SyntaxKind.ImportKeyword && first) for (const value of values(first)) {
+        if (isPath(value)) add(value, "given");
+        else if (/^\.{1,2}\//.test(value.text)) add({ path: posix.join(here, value.text), open: value.open }, "given");
+        else if (value.open && value.text.startsWith("@")) imports.push([value.text + "*", false]);
+        else if (value.open && value.text === "") add({ path: "", open: true }, "given");
       }
       if (!JOIN.has(name) && !SAME.has(name) && name !== "dirname") for (const argument of node.arguments) {
         if (ts.isIdentifier(argument) || (ts.isPropertyAccessExpression(argument) && ts.isMetaProperty(argument.expression))) for (const value of values(argument)) if (isPath(value)) add(value, LIST.has(name) ? "listed" : "given");

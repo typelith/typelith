@@ -53,6 +53,9 @@ const MEANS = new Map([
   // names in the same module say what they complete it with
   ["tools/gen.mjs", undefined], ["tools/test/gen-steps.test.mjs", undefined], ["tools/bench.mjs", undefined],
   ["packages/lapis-capability-types/test/support/browser.mjs", undefined], ["tests/lapis-probe/census.mjs", undefined], ["tools/test/test-results.test.mjs", undefined],
+  // modules that the test writes, or that whoever starts it names
+  ...["packages/compiler/test/host-output.test.mjs", "packages/lapis-compiler/test/spec.test.mjs", "packages/bindgen-android/test-support/host.mjs", "packages/app/test/windows.test.mjs",
+    "packages/background/test/calls.mjs", "packages/bindgen-dbus/test/e2e.test.mjs", "packages/clipboard/test/linux.test.mjs"].map(file => [file, undefined]),
   // .git
   ["packages/host-node/src/cache-root.mjs", undefined],
   // it starts the script of a row, which the row leads to
@@ -200,6 +203,17 @@ export class Inputs {
     return [...named.filter(name => this.files.has(name)).map(name => "config:" + name)];
   }
 
+  /** What a build finds beside the tsconfig of a program: its manifest, the files that the settings of lith there name, and the theme. */
+  #projectEdges(dir) {
+    const manifest = posix.join(dir, "package.json"), found = [posix.join(dir, "lith.theme.ts")];
+    if (this.files.has(manifest)) {
+      const take = value => typeof value === "string" ? found.push(posix.join(dir, value)) : Object.values(value ?? {}).forEach(take);
+      take(this.#config(manifest).lith);
+      found.push(manifest);
+    }
+    return found.filter(name => this.files.has(name)).map(name => SCRIPT.test(name) ? "program:" + name : name);
+  }
+
   /** Where a symbolic link of the repository points. */
   #target(file) {
     const path = join(this.root, file);
@@ -258,7 +272,7 @@ export class Inputs {
   #fileEdges(file, asProgram, only = NAMES.has(file)) {
     const mode = name => (SOURCE.test(name) ? "program:" : "run:") + name;
     if (file === GATES) return ["code:" + file];
-    if (isConfig(file)) return [...this.#configEdges(file), ...[posix.join(posix.dirname(file), "package.json")].filter(name => this.files.has(name)), ...this.facts(file).tokens.flatMap(token => this.#token(posix.dirname(file), token))];
+    if (isConfig(file)) return [...this.#configEdges(file), ...this.#projectEdges(posix.dirname(file)), ...this.facts(file).tokens.flatMap(token => this.#token(posix.dirname(file), token))];
     if (BUILDS.has(file)) return ["code:" + file, ...BUILDS.get(file)];
     const { imports, paths, tokens, words } = this.facts(file), here = posix.dirname(file), own = /^packages\/[^/]+\//.exec(file)?.[0] + "package.json", edges = this.files.has(own) ? ["manifest:" + own] : [];
     for (const [specifier, onlyTypes] of imports) if (asProgram || !onlyTypes) edges.push(...this.#import(file, specifier, asProgram));

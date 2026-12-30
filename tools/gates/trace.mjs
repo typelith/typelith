@@ -8,9 +8,9 @@
 //
 // Exit code 1: holes. The build of the toolchain has to be current, or its own reads would count for the first suite.
 import { spawnSync } from "node:child_process";
-import { mkdtempDisposableSync, readdirSync, readFileSync } from "node:fs";
+import { closeSync, mkdirSync, mkdtempDisposableSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, normalize } from "node:path";
+import { dirname, join, normalize } from "node:path";
 import { inTier, SUITES, suiteById } from "./catalogue.mjs";
 import { reached } from "./inputs.mjs";
 import { HARNESS_FILE, inputsOf, LOADED, NOBODY, REPO_ROOT as root, RESOLUTION, units } from "./scope.mjs";
@@ -23,12 +23,16 @@ const walks = lines => WIDE.find(dir => lines.includes(`D+${dir}`) || lines.incl
 /** Whoever opens more than these of the sources of the toolchain, and has no use for them, looked whether it is current. */
 const HASHED = 30;
 
-/** The tracked files that `lines` of the library say were read, each with how: opened, or below a directory that was listed. */
+/** What `lines` of the library say was read, each with how: tracked files that were opened, or are in a directory that was listed, and
+ *  names that were looked for in a directory of the repository and are not there: a new file of that name would be read. */
 export function readsOf(lines, inputs) {
   const found = new Map(), wide = walks(lines) !== undefined;
   for (const line of new Set(lines)) {
     const path = normalize(line.slice(2) || ".").replace(/\/$/, ""), kind = line[0];
-    if (line[1] !== "+") continue;
+    if (line[1] !== "+") {
+      if (!/^(?:out|target|\.git)(?:\/|$)|(?:^|\/)(?:node_modules|dist)(?:\/|$)/.test(path) && inputs.below(dirname(path) + "/").length) found.set(path, "looked for");
+      continue;
+    }
     if (kind === "O" && inputs.files.has(path)) found.set(path, "opened");
     // a name in a directory that is listed is read, the content only when it is opened
     if (kind === "D" && path !== "." && !wide) for (const file of inputs.below(path + "/")) if (!file.slice(path.length + 1).includes("/") && !found.has(file)) found.set(file, `listed with ${path}/`);
@@ -56,8 +60,12 @@ if (import.meta.main) {
   let holes = 0;
   for (const suite of chosen) {
     const out = mkdtempDisposableSync(join(dir.path, "run-"));
-    const run = spawnSync(process.execPath, ["--no-warnings", join(root, "tools/gates.mjs"), "--tier", tier, "--step", suite.id], { cwd: root, stdio: ["ignore", "ignore", "ignore"],
+    const log = join(root, "out/trace", suite.id.replace("/", "-") + ".log");
+    mkdirSync(dirname(log), { recursive: true });
+    const output = openSync(log, "w");
+    const run = spawnSync(process.execPath, ["--no-warnings", join(root, "tools/gates.mjs"), "--tier", tier, "--step", suite.id], { cwd: root, stdio: ["ignore", output, output],
       env: { ...process.env, LD_PRELOAD: library, LITH_TRACE_ROOT: root, LITH_TRACE_OUT: out.path, LITH_TRACE_UNIT: "gates", LITH_STALE_ARCHIVES: "fail" } });
+    closeSync(output);
     const logs = new Map(readdirSync(out.path).filter(name => name !== "gates").map(name => [name.replaceAll("+", "/"), readFileSync(join(out.path, name), "utf8").split("\n").filter(Boolean)]));
     const mine = all.filter(unit => unit.suite === suite), files = mine.filter(({ file }) => file);
     if (run.status === 2) notCovered.push(`${suite.id}: could not run here`);
@@ -76,7 +84,7 @@ if (import.meta.main) {
       }
       for (const [file, how] of found) { holes++; console.log(`HOLE ${unit.file ?? suite.id} reads ${file} (${how})`); }
     }
-    console.log(`${suite.id}: ${files.length ? `${files.length} test files, ` : ""}${count} reads of tracked files${run.status ? ` (the suite ended with ${run.status})` : ""}`);
+    console.log(`${suite.id}: ${files.length ? `${files.length} test files, ` : ""}${count} reads of tracked files${run.status ? ` (the suite ended with ${run.status}: ${log})` : ""}`);
     out[Symbol.dispose]();
   }
   inputs.save();
