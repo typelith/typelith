@@ -41,6 +41,7 @@ Start with [getting started](getting-started.md) to use Typelith, or with the [a
 ## Toolchain
 
 - [Native toolchain](toolchain/native-toolchain.md)
+- [What an inspected program keeps](toolchain/inspector.md)
 - [Environment variables](toolchain/environment.md)
 - [Foreign functions and bindgen](toolchain/ffi-and-bindgen.md)
 - [Self-hosting](toolchain/self-hosting.md)

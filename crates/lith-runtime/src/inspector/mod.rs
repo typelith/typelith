@@ -696,7 +696,7 @@ pub unsafe extern "C" fn lith_inspect_console(iso: *mut Isolate, kind: u32, args
                     .map(|v| o.console(&(*iso).heap, owner, *context, v))
                     .collect::<Vec<_>>()
             });
-            let _ = s.connection.event(Event::new(
+            let _ = s.connection.stream_event(Event::new(
                 Some(owner),
                 "Runtime.consoleAPICalled",
                 value!({
@@ -737,7 +737,7 @@ pub(crate) unsafe fn uncaught(heap: &Heap, value: Value) {
                 }
                 *details.slot("stackTrace") = value!({"callFrames":calls});
             }
-            let _ = s.connection.event(Event::new(
+            let _ = s.connection.stream_event(Event::new(
                 Some(owner),
                 "Runtime.exceptionThrown",
                 value!({"timestamp":timestamp(),"exceptionDetails":details}),
@@ -929,7 +929,7 @@ impl Session {
 
     fn log_entry(&self, level: &str, source: &str, text: &str) {
         for subscriber in &self.log {
-            let _ = self.connection.event(Event::new(
+            let _ = self.connection.stream_event(Event::new(
                 Some(subscriber),
                 "Log.entryAdded",
                 value!({"entry":{"level":level,"source":source,"timestamp":timestamp(),"text":text}}),
@@ -1063,6 +1063,9 @@ impl Session {
                 }
                 self.profiler = None;
                 let cpu = SAMPLES.with_borrow_mut(|s| s.cpu.take().unwrap());
+                if cpu.lost() > 0 {
+                    let _ = self.connection.lost(owner, cpu.lost(), "CPU samples");
+                }
                 return Ok(value!({"profile":cpu.finish(|f| self.debug.call(f))}));
             }
             "HeapProfiler.startSampling" => {
@@ -1078,8 +1081,13 @@ impl Session {
                 if self.sampler.as_deref() != Some(owner) {
                     return Err(state("Allocation sampler not running"));
                 }
-                let profile = SAMPLES
-                    .with_borrow(|s| s.allocations.as_ref().unwrap().profile(|f| self.debug.call(f)));
+                let (profile, cut) = SAMPLES.with_borrow(|s| {
+                    let a = s.allocations.as_ref().unwrap();
+                    (a.profile(|f| self.debug.call(f)), a.lost())
+                });
+                if cut > 0 {
+                    let _ = self.connection.lost(owner, cut, "allocation stack tails");
+                }
                 if method == "HeapProfiler.stopSampling" {
                     self.sampler = None;
                     heap.allocator.sampled = false;
@@ -1105,7 +1113,7 @@ impl Session {
                         .snapshot(
                             owner,
                             id.as_u64().ok_or_else(|| invalid("Missing id"))?,
-                            &graph,
+                            graph,
                             p.field("reportProgress").as_bool() == Some(true),
                         )
                         .map_err(|_| {

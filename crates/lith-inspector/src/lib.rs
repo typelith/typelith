@@ -59,11 +59,19 @@ impl Connection {
     pub fn event(&self, event: dev::Event<'static>) -> io::Result<()> {
         self.writer.event(event)
     }
+    /// An event of a stream; see `Output::stream_event`.
+    pub fn stream_event(&self, event: dev::Event<'static>) -> io::Result<()> {
+        self.writer.stream_event(event)
+    }
+    /// Says on the console of `owner` that `count` of `what` were not kept.
+    pub fn lost(&self, owner: &str, count: u64, what: &str) -> io::Result<()> {
+        self.writer.lost(owner, count, what)
+    }
     pub fn snapshot(
         &self,
         owner: &str,
         id: u64,
-        graph: &snapshot::Snapshot,
+        graph: snapshot::Snapshot,
         progress: bool,
     ) -> io::Result<()> {
         self.writer.snapshot(owner, id, graph, progress)
@@ -258,3 +266,6 @@ mod network_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod stall_tests;

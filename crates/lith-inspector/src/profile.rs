@@ -52,13 +52,18 @@ fn call_frame(node: &Node, index: usize, call: &impl Fn(&Frame) -> Value) -> Val
 
 // CDP uses 1-based node IDs, distinct from script IDs and site IDs.
 struct Tree {
+    /// A stack that would need more nodes ends at its deepest caller that has one.
+    limit: usize,
+    cut: u64,
     nodes: Vec<Node>,
     children: HashMap<(usize, Position), usize>,
 }
 
 impl Tree {
-    fn new() -> Self {
+    fn new(limit: usize) -> Self {
         Self {
+            limit,
+            cut: 0,
             nodes: vec![Node {
                 frame: None,
                 children: Vec::new(),
@@ -82,6 +87,10 @@ impl Tree {
             let key = (parent, frame.position());
             parent = match self.children.get(&key) {
                 Some(&index) => index,
+                None if self.nodes.len() >= self.limit => {
+                    self.cut += 1;
+                    break;
+                }
                 None => {
                     let index = self.nodes.len();
                     self.children.insert(key, index);
@@ -106,6 +115,10 @@ struct Sample {
 
 /// More than a minute at 1 kHz; an older sample gives way.
 const CAPACITY: usize = if cfg!(test) { 2 } else { 65536 };
+/// Positions in the code that a CPU profile tells apart at one time; older samples give way for new ones.
+const POSITIONS: usize = if cfg!(test) { 4 } else { 65536 };
+/// Nodes of the tree of allocation stacks.
+const NODES: usize = if cfg!(test) { 64 } else { 65536 };
 
 pub struct Cpu {
     start: Instant,
@@ -113,7 +126,7 @@ pub struct Cpu {
     due: u64,
     /// The latest `CAPACITY` samples.
     samples: VecDeque<Sample>,
-    dropped: bool,
+    dropped: u64,
     frames: HashMap<Position, Arc<Frame>>,
 }
 
@@ -121,7 +134,7 @@ impl Cpu {
     pub fn new(interval_us: u64) -> Self {
         Self {
             samples: VecDeque::new(),
-            dropped: false,
+            dropped: 0,
             interval: interval_us.max(1),
             due: 0,
             start: Instant::now(),
@@ -153,7 +166,7 @@ impl Cpu {
     fn push(&mut self, timestamp_us: u64, stack: Vec<Arc<Frame>>) {
         if self.samples.len() == CAPACITY {
             self.samples.pop_front();
-            self.dropped = true;
+            self.dropped += 1;
         }
         self.samples.push_back(Sample { timestamp_us, stack });
     }
@@ -163,6 +176,7 @@ impl Cpu {
             return;
         }
         self.due = now.saturating_add(self.interval);
+        self.forget();
         // Bound a pathological recursion sample while retaining the caller
         // chain nearest the executing leaf.
         let stack = stack[stack.len().saturating_sub(128)..]
@@ -177,13 +191,32 @@ impl Cpu {
         self.push(now, stack);
     }
 
+    /// Keeps the positions that the samples name within `POSITIONS`.
+    fn forget(&mut self) {
+        while self.frames.len() >= POSITIONS {
+            self.frames.retain(|_, frame| Arc::strong_count(frame) > 1);
+            if self.frames.len() < POSITIONS {
+                break;
+            }
+            let old = self.samples.len().div_ceil(4);
+            self.samples.drain(..old);
+            self.dropped += old as u64;
+        }
+    }
+
+    /// Samples that gave way to later ones.
+    pub fn lost(&self) -> u64 {
+        self.dropped
+    }
+
     pub fn finish(self, call: impl Fn(&Frame) -> Value) -> Value {
         let end = self.start.elapsed().as_micros() as u64;
         self.profile(end, call)
     }
 
     fn profile(&self, end: u64, call: impl Fn(&Frame) -> Value) -> Value {
-        let mut tree = Tree::new();
+        // As large as the samples, which are bounded.
+        let mut tree = Tree::new(usize::MAX);
         let mut samples = Vec::new();
         let mut deltas = Vec::new();
         let mut start = 0;
@@ -191,7 +224,7 @@ impl Cpu {
         let mut idle = None;
         for sample in &self.samples {
             // Dropped history must not appear as time in the first leaf.
-            if samples.is_empty() && self.dropped {
+            if samples.is_empty() && self.dropped > 0 {
                 start = sample.timestamp_us;
                 previous = start;
             }
@@ -239,7 +272,7 @@ impl Allocations {
             random: RandomState::new(),
             ordinal: 0,
             live: HashMap::new(),
-            tree: Tree::new(),
+            tree: Tree::new(NODES),
         };
         sampler.remaining = sampler.gap();
         sampler
@@ -292,6 +325,11 @@ impl Allocations {
         if let Some(sample) = self.live.remove(&id) {
             self.tree.nodes[sample.leaf].weight -= sample.size;
         }
+    }
+
+    /// Samples whose stack the tree could not take in full.
+    pub fn lost(&self) -> u64 {
+        self.tree.cut
     }
 
     pub fn profile(&self, call: impl Fn(&Frame) -> Value) -> Value {
@@ -394,6 +432,27 @@ mod tests {
             profile.field("nodes").at(2).field("callFrame").field("url"),
             &value!("file:///other.ts")
         );
+    }
+
+    #[test]
+    fn new_positions_push_out_old_samples_and_are_counted() {
+        let mut cpu = Cpu::new(1);
+        for site in 0..10 {
+            cpu.tick_at(site.into(), &[frame(site)]);
+        }
+        assert!(cpu.frames.len() <= POSITIONS);
+        assert_eq!(cpu.samples.len() as u64 + cpu.lost(), 10);
+    }
+
+    #[test]
+    fn a_full_tree_of_stacks_cuts_the_rest_and_counts_it() {
+        let mut a = Allocations::new(1);
+        for site in 0..100 {
+            a.record(site.into(), 8, &[frame(site)]);
+        }
+        assert_eq!(a.tree.nodes.len(), NODES);
+        assert_eq!(a.lost(), 100 - (NODES as u64 - 1));
+        assert_eq!(a.profile(Frame::call_frame).field("samples").as_array().unwrap().len(), 100);
     }
 
     #[test]

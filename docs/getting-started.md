@@ -101,6 +101,7 @@ lith build --release --project tsconfig.json -o motion
 - When a change cannot be applied to the running state, for example a different field layout or method set of a class, the program restarts and prints `[hot-restart] <reason>`. State is lost.
 - The inspector needs the inspect archives (`node tools/lith-native.mjs inspect-archive` in a checkout). A release build has no inspector; use a native debugger, with `-g`.
 - A program on another device connects to the driver with `LITH_DEV_ENDPOINT` and `LITH_DEV_KEY`. The connection is authenticated but not encrypted: use it only on a network you trust.
+- The program never waits for a client that reads slowly: [what it keeps, and for how long](toolchain/inspector.md).
 
 ## Commands
 

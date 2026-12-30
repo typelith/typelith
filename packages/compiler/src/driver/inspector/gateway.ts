@@ -491,6 +491,12 @@ export class InspectorGateway {
       }
       return this.finish(packet.id!, packet.result, error);
     }
+    if (packet.type === "dev.lost") {
+      // The target fell behind the client, or a buffer of it was full: said where the client reads warnings.
+      const { count, what } = frame as { count: number; what: string };
+      return this.receive(t, { type: "dev.event", owner: packet.owner, method: "Log.entryAdded",
+        params: { entry: { source: "other", level: "warning", text: `${count} ${what} lost`, timestamp: Date.now() } } });
+    }
     if (packet.type !== "dev.event" || typeof packet.method !== "string") throw new Error("invalid event");
     if (packet.method === "Lith.osMeasured") {
       const { id, result } = packet.params as { id: number; result: unknown };

@@ -132,6 +132,14 @@ pub struct Transport {
     closed: bool,
 }
 
+pub struct Stopper(TcpStream);
+
+impl Stopper {
+    pub fn stop(&self) {
+        let _ = self.0.shutdown(Shutdown::Both);
+    }
+}
+
 /// Unique receive direction. No key or nonce state is duplicated.
 pub struct Reader {
     socket: TcpStream,
@@ -205,6 +213,11 @@ impl Transport {
             rx: Some(rx),
             closed: false,
         })
+    }
+
+    /// Ends the connection from another thread, also while a write waits.
+    pub fn stopper(&self) -> io::Result<Stopper> {
+        self.socket.try_clone().map(Stopper)
     }
 
     pub fn take_reader(&mut self) -> io::Result<Reader> {
