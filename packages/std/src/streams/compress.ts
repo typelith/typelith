@@ -1,4 +1,5 @@
 // The Web surface over the bounded CompressionState.
+import { __PlatformObject } from "../values/platform.js";
 import {
   compressionGzip, compressionGunzip, compressionDeflate, compressionDeflateRaw, compressionInflate,
   compressionInflateRaw, compressionBrotli, compressionUnbrotli, compressionZstd, compressionUnzstd,
@@ -54,9 +55,10 @@ function pump(state: Opaque, data: Uint8Array, eof: boolean, c: TransformStreamD
 // What the stream has produced, and the most it may.
 interface Output { length: number; max: number }
 
-class CodecStream {
+class CodecStream extends __PlatformObject {
   #stream: TransformStream<unknown, Uint8Array>;
   constructor(state: Opaque, max: number) {
+    super();
     const output: Output = { length: 0, max };
     this.#stream = new TransformStream<unknown, Uint8Array>({
       transform(chunk: unknown, controller: TransformStreamDefaultController<Uint8Array>): Promise<unknown> {

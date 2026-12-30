@@ -4,6 +4,7 @@ use crate::{
     allocator::{Allocator, PageSet},
     gc::trace::{CompiledTrace, Trace, Visitor},
     heap::{Heap, Mode},
+    text::regex,
 };
 use std::{boxed::Box, vec::Vec};
 use lith_abi::*;
@@ -135,7 +136,8 @@ unsafe fn literal(allocator: &Allocator, p: *const ObjectHeader) -> Result<bool,
 enum Admission { Clone, Move }
 
 /// Whole pages include unreachable objects. A move may carry backing storage,
-/// closures with local captures, and Send native resources. Cloning may not.
+/// closures with local captures, and Send native resources. Cloning may not,
+/// except a compiled regular expression, which clones share.
 unsafe fn admit(program: *const ProgramInfo, object: *mut ObjectHeader, mode: Admission) -> Result<(), Error> {
     let moving = mode == Admission::Move;
     let allowed = match (*object).type_id() {
@@ -144,7 +146,7 @@ unsafe fn admit(program: *const ProgramInfo, object: *mut ObjectHeader, mode: Ad
         | TYPE_MAP | TYPE_SET | TYPE_RECORD | TYPE_BIGINT => true,
         TYPE_CAPTURED_SCALAR => (*object).type_and_flags & HF_HAS_WEAK == 0,
         TYPE_NATIVE_FUNCTION | TYPE_ARRAY_STORAGE => moving,
-        TYPE_OPAQUE => moving && native::transferable(object),
+        TYPE_OPAQUE => native::transferable(object) && (moving || regex::is_handle(object)),
         id if id.0 >= TYPE_FIRST_GENERATED.0 => {
             if program.is_null() || id.0 >= (*program).type_count {
                 return Err(Error::InvalidArgument);

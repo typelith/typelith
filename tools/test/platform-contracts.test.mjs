@@ -45,7 +45,7 @@ test("an idle composite never roots itself via its sources", async () => {
   const { outputText } = ts.transpile(src, { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS });
   const lib = {};
   Function("exports", "require", outputText)(lib, () => ({
-    internalFields: () => {}, EventTarget: class extends EventTarget { __hasAbortListener() { return true; } },
+    internalFields: () => {}, __PlatformObject: class {}, EventTarget: class extends EventTarget { __hasAbortListener() { return true; } },
     Error, Event, DOMException, weakCell: v => new WeakRef(v), weakDeref: c => c.deref(), is: { undefined: v => v === undefined },
   }));
   const a = new lib.AbortController(), b = new lib.AbortController();

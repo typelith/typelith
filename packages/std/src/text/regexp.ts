@@ -1,4 +1,5 @@
 import { substitute } from "../values/substitute.js";
+import { __PlatformObject } from "../values/platform.js";
 import type { Opaque } from "lith:internal:system";
 import { regexCreate, regexBits, regexSource, regexFlags, regexExec, regexFind, objectExtGet } from "lith:internal:runtime";
 import { arr, is, f64, str } from "lith:internal:core";
@@ -15,11 +16,12 @@ function invalidPattern(): never {
   throw new SyntaxError("Invalid regular expression");
 }
 
-export class RegExp {
+export class RegExp extends __PlatformObject {
   readonly #handle: Opaque;
   lastIndex: number = 0;
 
   constructor(pattern?: string | RegExp, flags?: string) {
+    super();
     if (pattern instanceof RegExp && flags === undefined) {
       this.#handle = pattern.#handle;
       return;
@@ -59,6 +61,8 @@ export class RegExp {
     if (stateful) this.lastIndex = end < 0 ? 0 : end;
     return end >= 0;
   }
+
+  override __clone(): RegExp { return new RegExp(this); }
 
   toString(): string { return "/" + this.source + "/" + this.flags; }
   static escape(s: string): string { return escapeString(s); }

@@ -1,4 +1,5 @@
 import { RingQueue } from "./queue.js";
+import { __PlatformObject } from "../values/platform.js";
 import { is, internalFields } from "lith:internal:core";
 // WritableStream (WHATWG Streams §5, platform plan S1).
 // Spec snapshot: https://streams.spec.whatwg.org/commit-snapshots/312b67e396a8511a2a984eb90ce4b2e00283c366/
@@ -78,7 +79,7 @@ export function __isWritableStream(x: unknown): x is WritableStream<unknown> {
 }
 
 @internalFields
-export class WritableStream<W> {
+export class WritableStream<W> extends __PlatformObject {
   __state: number = W_WRITABLE;
   __storedError: unknown = undefined;
   __writer: WritableStreamDefaultWriter<unknown> | null = null;
@@ -91,6 +92,7 @@ export class WritableStream<W> {
   __backpressure: boolean = false;
 
   constructor(underlyingSink?: unknown, strategy?: unknown) {
+    super();
     // InitializeWritableStream
     this.__writeRequests = new RingQueue<__WriteRequest>();
     if (underlyingSink === __kInternal) return;
@@ -144,7 +146,7 @@ export function __wsCreate(sink: __WritableSink, hwm: number, size: unknown): Wr
 // ---- writers ---------------------------------------------------------------------------------
 
 @internalFields
-export class WritableStreamDefaultWriter<W> {
+export class WritableStreamDefaultWriter<W> extends __PlatformObject {
   __stream: WritableStream<unknown> | null;
   __readyPromise: Promise<unknown>;
   __closedPromise: Promise<unknown>;
@@ -152,6 +154,7 @@ export class WritableStreamDefaultWriter<W> {
   __readyHook: (() => void) | null;
 
   constructor(stream: unknown) {
+    super();
     if (!__isWritableStream(stream)) throw new TypeError("WritableStreamDefaultWriter: the argument must be a WritableStream");
     // SetUpWritableStreamDefaultWriter
     if (stream.__writer !== null) throw new TypeError("WritableStreamDefaultWriter: the stream is locked");

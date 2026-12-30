@@ -1,0 +1,28 @@
+workerData: {pattern:RegExp d(?<n>\d) giu 0 false,at:Date 5}
+primitives -> [1,-0,NaN,"é😀",12345678901234567890n,true,null,undefined] | [1,-0,NaN,"é😀",12345678901234567890n,true,null,undefined]
+regexp -> RegExp ab gi 0 true | RegExp ab gi 0 true
+regexp inside -> {list:[RegExp a  0 false,RegExp a  0 false],map:Map "k"=>RegExp b y 0 false} | {list:[RegExp a  0 false,RegExp a  0 false],map:Map "k"=>RegExp b y 0 false}
+date -> Date 86400000 | Date 86400000
+map and set -> Map {k:1}=>Set 1,"a","b"=>[2] | Map {k:1}=>Set 1,"a","b"=>[2]
+error -> TypeError wrong cause {why:1} | TypeError wrong cause {why:1}
+error subclass -> RangeError own cause undefined | RangeError own cause undefined
+exception -> DOMException AbortError gone 20 | DOMException AbortError gone 20
+bytes -> Uint8Array 1,2,3 | Uint8Array 1,2,3
+floats -> Float64Array 0.5,-1 | Float64Array 0.5,-1
+buffer -> ArrayBuffer 8 | ArrayBuffer 8
+getter -> {n:1,only:undefined} | {n:1,only:undefined} reads 1
+instance -> {x:1} | {x:1}
+one buffer: 9 1 9 2
+cycle: true true cycle
+blob: 4 text/plain abcd
+function -> DataCloneError true false
+function inside -> DataCloneError true false
+class -> DataCloneError true false
+promise -> DataCloneError true false
+weak map -> DataCloneError true false
+url -> DataCloneError true false
+headers -> DataCloneError true false
+search params -> DataCloneError true false
+throwing getter -> RangeError from the getter
+in the worker: DataCloneError,DataCloneError,DataCloneError,DataCloneError,DataCloneError,DataCloneError,DataCloneError,DataCloneError
+exit 0

@@ -1056,6 +1056,7 @@ own/structured-clone-class
 own/structured-clone-graph
 own/structured-clone-platform
 own/super-constructor
+own/structured-clone-platform-objects
 own/super-optional-call
 own/super-surface
 own/sweep-array-bounds
@@ -1263,10 +1264,12 @@ own/web-crypto-subtle
 own/web-storage
 own/wellknown-method-value-this
 own/widen-rep
+own/worker-clone-rules
 own/worker-entry-order
 own/worker-eval-order
 own/worker-exit
 own/worker-exit-network
+own/worker-listener-ref
 own/worker-ns-reexport-order
 own/worker-once-and-on
 own/worker-sab

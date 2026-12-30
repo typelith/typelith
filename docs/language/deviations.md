@@ -471,3 +471,9 @@ Programs: `tests/trace/own/wpt-streams-transform-reflip.ts`.
 `send()` after `close()` increases `bufferedAmount`. Node leaves it at 0.
 
 No program: `tests/wpt/sse-ws/loopback.ts` checks it with the Web Platform Tests.
+
+### R17 `structuredClone` of platform objects
+
+An object that HTML does not declare serializable throws a `DataCloneError`, in `structuredClone` and in a message to a worker. Node does so only for some of them. An `EventTarget`, an `Event`, an `AbortSignal`, a `TextEncoder`, a `CompressionStream` and a few others become an empty object there.
+
+Programs: `tests/trace/own/structured-clone-platform-objects.ts`.

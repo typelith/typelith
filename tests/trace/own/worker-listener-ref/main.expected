@@ -1,0 +1,15 @@
+none: 
+on: echo hello, alive
+unref on: echo hello, alive
+on unref: 
+on unref on: 
+on off: 
+error only: 
+ref: alive
+once: echo hello
+once unref: 
+closed port: DataCloneError
+closed: 
+once 0, later, on 1, job 1, on 2, job 2, on 3, job 3, on end, job end
+main done
+late message 1

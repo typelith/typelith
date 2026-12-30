@@ -189,7 +189,7 @@ export function refused(what: string, f: () => void): string { if (process.argv[
 import { S, refused } from "./shared.js";
 const port = parentPort!;
 port.on("message", (m: unknown) => {
-  const s = m as S, raw: unknown[] = ["ok"], t = raw as unknown as readonly [string];
+  const s = new S(), raw: unknown[] = ["ok"], t = raw as unknown as readonly [string]; s.v = (m as { v: string }).v;
   raw[0] = 7;
   const said = refused("worker", () => {
     s.v = t[0];

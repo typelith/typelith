@@ -1,4 +1,5 @@
 import { isCurrencyCode, sanctionedUnits, isUnicodeType, unicodeKeyword, dropUnicodeKeyword, withUnicodeKeyword } from "./options.js";
+import { __PlatformObject } from "../values/platform.js";
 import { is } from "lith:internal:core";
 // Intl.Collator, ListFormat, DisplayNames, Segmenter, Locale, getCanonicalLocales, supportedValuesOf, String#localeCompare and
 // toLocaleUpperCase / toLocaleLowerCase: options are read and validated per ECMA-402 (with V8's error messages);
@@ -101,7 +102,7 @@ function asciiFastLocale(locale: string): boolean {
   return lang.length >= 2 && ` ${ASCII_ROOT_LANGS} `.indexOf(` ${lang} `) >= 0;
 }
 
-export class Collator {
+export class Collator extends __PlatformObject {
   #h: Opaque;
   #locale: string;
   #usage: string;
@@ -115,6 +116,7 @@ export class Collator {
   #fast: boolean;
 
   constructor(locales?: unknown, options?: unknown) {
+    super();
     const req = __intl_requestedLocales(locales);
     const has = __intl_optionsObject(options);
     const o = has ? options as {
@@ -238,13 +240,14 @@ export function String$normalize(self: string, form?: string): string {
 
 const LF = "Intl.ListFormat";
 
-export class ListFormat {
+export class ListFormat extends __PlatformObject {
   #h: Opaque;
   #locale: string;
   #type: string;
   #style: string;
 
   constructor(locales?: unknown, options?: unknown) {
+    super();
     const req = __intl_requestedLocales(locales);
     const has = __intl_optionsObject(options);
     const o = has ? options as { localeMatcher?: unknown; type?: unknown; style?: unknown } : {};
@@ -312,7 +315,7 @@ export class ListFormat {
 
 const DN = "Intl.DisplayNames";
 
-export class DisplayNames {
+export class DisplayNames extends __PlatformObject {
   #locale: string;
   #style: string;
   #type: string;
@@ -320,6 +323,7 @@ export class DisplayNames {
   #languageDisplay: string;
 
   constructor(locales?: unknown, options?: unknown) {
+    super();
     const req = __intl_requestedLocales(locales);
     if (is.undefined(options)) throw new TypeError("invalid_argument");
     const has = __intl_optionsObject(options);
@@ -402,12 +406,13 @@ class SegmentIterator {
   }
 }
 
-export class Segments {
+export class Segments extends __PlatformObject {
   #input: string;
   #bounds: Uint32Array;
   #words: Uint8Array;
 
   constructor(input: string, segments: IntlSegments) {
+    super();
     this.#input = input;
     this.#bounds = new Uint32Array(segments.utf16Bounds);
     this.#words = new Uint8Array(segments.wordLikeBits);
@@ -441,11 +446,12 @@ export class Segments {
   }
 }
 
-export class Segmenter {
+export class Segmenter extends __PlatformObject {
   #locale: string;
   #granularity: string;
 
   constructor(locales?: unknown, options?: unknown) {
+    super();
     const req = __intl_requestedLocales(locales);
     const has = __intl_optionsObject(options);
     const o = has ? options as { localeMatcher?: unknown; granularity?: unknown } : {};
@@ -474,11 +480,12 @@ export class Segmenter {
 
 // ---- Intl.Locale -----------------------------------------------------------------------------------------
 
-export class Locale {
+export class Locale extends __PlatformObject {
   #tag: string;
   #info: IntlLocaleInfo;
 
   constructor(tag: unknown, options?: unknown) {
+    super();
     if (!(is.string(tag) || tag instanceof Locale)) {
       throw new TypeError("First argument to Intl.Locale constructor can't be empty or missing");
     }

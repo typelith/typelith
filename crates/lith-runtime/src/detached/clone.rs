@@ -9,6 +9,7 @@ use crate::{
     },
     heap::Heap,
     isolate::Isolate,
+    text::regex,
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -141,6 +142,13 @@ impl Copier<'_> {
                 self.transfers.contains(&(source as usize)),
             )?,
             TYPE_MAP | TYPE_SET | TYPE_RECORD => self.table(source.cast())?,
+            TYPE_OPAQUE => {
+                let target = regex::share(&mut self.scope.heap, source);
+                if target.is_null() {
+                    return Err(Error::OutOfMemory);
+                }
+                target
+            }
             _ => {
                 let size = self.source.allocator.allocation_size(source);
                 let target = self.scope.heap.allocate(id, size, Birth::NoZct);

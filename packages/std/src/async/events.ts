@@ -20,6 +20,7 @@ import { is, str } from "lith:internal:core";
 // Not here: capturing / bubbling through a tree (there is none), generic `on<type>` handler attributes (AbortSignal alone has
 // `onabort`, which registers one listener of its own in streams/abort.ts).
 
+import { __PlatformObject } from "../values/platform.js";
 import { DOMException, TypeError } from "../values/errors.js";
 import { AbortSignal, __abortSignalAdd, __abortSignalRemove } from "../streams/abort.js";
 import { Performance$now } from "../crypto/crypto.js";
@@ -78,7 +79,7 @@ class __Listener {
   }
 }
 
-export class Event {
+export class Event extends __PlatformObject {
   static readonly NONE: number = NONE;
   static readonly CAPTURING_PHASE: number = CAPTURING_PHASE;
   static readonly AT_TARGET: number = AT_TARGET;
@@ -103,6 +104,7 @@ export class Event {
   #timeStamp: number;
 
   constructor(type: string, eventInitDict?: EventInit) {
+    super();
     this.#type = __eventString(type);
     this.#bubbles = eventInitDict !== undefined && eventInitDict.bubbles === true;
     this.#cancelable = eventInitDict !== undefined && eventInitDict.cancelable === true;
@@ -191,7 +193,7 @@ function captureOf(options: unknown): boolean {
   return (options as EventListenerOptions).capture === true;
 }
 
-export class EventTarget {
+export class EventTarget extends __PlatformObject {
   #listeners: __Listener[] = [];
 
   __hasAbortListener(): boolean {
@@ -202,7 +204,7 @@ export class EventTarget {
   /** A listener is gone (AbortSignal: it may be let go of). */
   __retain(): void {}
 
-  constructor() {}
+  constructor() { super(); }
 
   addEventListener(type: string, callback: Listener | null, options?: AddEventListenerOptions | boolean): void {
     if (callback === null || is.undefined(callback)) return;

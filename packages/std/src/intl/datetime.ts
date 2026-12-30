@@ -1,4 +1,5 @@
 import { isUnicodeType, unicodeKeyword, dropUnicodeKeyword, resolveNumberingSystem } from "./options.js";
+import { __PlatformObject } from "../values/platform.js";
 import { is } from "lith:internal:core";
 // Intl.DateTimeFormat, Intl.RelativeTimeFormat and Date.prototype.toLocale*: options are read and validated per ECMA-402
 // (CreateDateTimeFormat; required / defaults of ToDateTimeOptions), with V8's error messages. Formatting is in Rust (crates/lith-intl:
@@ -275,11 +276,12 @@ function resolveTemporalFormat(st: DateTimeState, value: unknown): [Opaque, numb
   return undefined;
 }
 
-export class DateTimeFormat {
+export class DateTimeFormat extends __PlatformObject {
   #h: Opaque;
   #st: DateTimeState;
 
   constructor(locales?: unknown, options?: unknown) {
+    super();
     const r = createDateTimeFormat(locales, options, 0, 0);
     this.#h = r[0];
     this.#st = r[1];
@@ -457,7 +459,7 @@ function singularUnit(unit: unknown): string {
   throw new RangeError(`Invalid unit argument for ${RTF}.prototype.format() '${s}'`);
 }
 
-export class RelativeTimeFormat {
+export class RelativeTimeFormat extends __PlatformObject {
   #h: Opaque;
   #locale: string;
   #style: string;
@@ -465,6 +467,7 @@ export class RelativeTimeFormat {
   #numberingSystem: string;
 
   constructor(locales?: unknown, options?: unknown) {
+    super();
     const req = __intl_requestedLocales(locales);
     const has = __intl_optionsObject(options);
     const o = has ? options as { localeMatcher?: unknown; numberingSystem?: unknown; style?: unknown; numeric?: unknown } : {};

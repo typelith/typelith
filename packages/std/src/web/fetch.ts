@@ -1,4 +1,5 @@
 import { str, internalFields } from "lith:internal:core";
+import { __PlatformObject } from "../values/platform.js";
 import { Http, type HttpExchange, type HttpListener } from "lith:internal:system";
 import { RangeError, TypeError } from "../values/errors.js";
 import { Promise, __queueMicrotask } from "../async/promise.js";
@@ -135,7 +136,7 @@ class __CollectRequest extends __ReadRequest {
 }
 
 @internalFields
-export class __Body {
+export class __Body extends __PlatformObject {
   __headers: Headers = new Headers();
   __hasBody: boolean = false;
   __bytes: Uint8Array | null = null;

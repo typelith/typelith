@@ -1,4 +1,5 @@
 import { isCurrencyCode, sanctionedUnits, isUnicodeType, resolveNumberingSystem } from "./options.js";
+import { __PlatformObject } from "../values/platform.js";
 import { is } from "lith:internal:core";
 // Intl.NumberFormat, Intl.PluralRules and Number.prototype.toLocaleString: options are read, validated and defaulted per ECMA-402
 // (ES2023), with V8's error messages; formatting and plural rules are in Rust (crates/lith-intl, ICU4X + CLDR).
@@ -41,7 +42,7 @@ function roundingResolved(o: Record<string, unknown>, d: IntlDigitOptions): void
 
 // ---- PluralRules -----------------------------------------------------------------------------------------
 
-export class PluralRules {
+export class PluralRules extends __PlatformObject {
   #h: Opaque;
   #locale: string;
   #type: string;
@@ -51,6 +52,7 @@ export class PluralRules {
   #categories: string[];
 
   constructor(locales?: unknown, options?: unknown) {
+    super();
     const req = __intl_requestedLocales(locales);
     let type = "cardinal";
     let notation = "standard";
@@ -139,7 +141,7 @@ function currencyCode(s: string): string {
   return s.toUpperCase();
 }
 
-export class NumberFormat {
+export class NumberFormat extends __PlatformObject {
   #h: Opaque;
   #locale: string;
   #numberingSystem: string;
@@ -157,6 +159,7 @@ export class NumberFormat {
   #digits: IntlDigitOptions;
 
   constructor(locales?: unknown, options?: unknown) {
+    super();
     const req = __intl_requestedLocales(locales);
     const has = __intl_optionsObject(options);
     const o = has ? options as NumberOptions : ({} as NumberOptions);

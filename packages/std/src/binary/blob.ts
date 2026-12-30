@@ -1,5 +1,6 @@
 // Web File API. Copy mutable BufferSources once at construction. Nested blobs and
 // slices retain their byte source, including a file that has not been opened.
+import { __PlatformObject } from "../values/platform.js";
 import { Os, type StaticAsset } from "lith:internal:system";
 import { f64, internalFields } from "lith:internal:core";
 import { __bytesOfBufferSource, __utf8Encode } from "./buffer.js";
@@ -114,7 +115,7 @@ class __PlanReader {
 }
 
 @internalFields
-export class Blob {
+export class Blob extends __PlatformObject {
   #parts: (Uint8Array | Blob)[] = [];
   #hasDiskPart = false;
   #type: string;
@@ -145,6 +146,7 @@ export class Blob {
   }
 
   constructor(parts?: Iterable<unknown>, options?: BlobPropertyBag) {
+    super();
     const endings = options?.endings;
     if (endings !== undefined && endings !== "transparent" && endings !== "native") {
       throw new TypeError("Invalid Blob endings");
@@ -175,7 +177,7 @@ export class Blob {
     return this.__source !== null || this.#hasDiskPart;
   }
   /** For structuredClone; null: not possible. */
-  __clone(): Blob | null { return this.__onDisk() ? null : this.slice(0, undefined, this.#type); }
+  override __clone(): Blob | null { return this.__onDisk() ? null : this.slice(0, undefined, this.#type); }
 
   // Keep relative indices until observation, so even negative and chained
   // fs.file(...).slice(...) calls require no stat or open at construction.
@@ -372,7 +374,7 @@ function quoteName(name: string): string {
   return name.replaceAll("\r", "%0D").replaceAll("\n", "%0A").replaceAll('"', "%22");
 }
 
-export class FormData {
+export class FormData extends __PlatformObject {
   #entries: Entry[] = [];
   append(name: string, value: string | Blob, fileName?: string): void {
     this.#entries.push([usv(name), field(value, fileName)]);

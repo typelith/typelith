@@ -2,6 +2,7 @@ import { is, str, internalFields } from "lith:internal:core";
 // TextEncoderStream / TextDecoderStream (WHATWG Encoding §7.4, §7.5) on top of TextEncoder /
 // TextDecoder (packages/std/src/text/text-encoding.ts): transform streams whose transformer is internal.
 
+import { __PlatformObject } from "../values/platform.js";
 import { TypeError } from "../values/errors.js";
 import { __rt_toString } from "../values/core.js";
 import { TextDecoder, TextEncoder } from "../text/text-encoding.js";
@@ -52,9 +53,10 @@ function requireEncoderStream(v: unknown): TextEncoderStream {
 }
 
 @internalFields
-export class TextEncoderStream {
+export class TextEncoderStream extends __PlatformObject {
   __transform: TransformStream<unknown, unknown>;
   constructor() {
+    super();
     this.__transform = new TransformStream<unknown, unknown>(new __EncoderTransformer());
   }
   get encoding(): string {
@@ -92,10 +94,11 @@ function requireDecoderStream(v: unknown): TextDecoderStream {
 }
 
 @internalFields
-export class TextDecoderStream {
+export class TextDecoderStream extends __PlatformObject {
   __decoder: TextDecoder;
   __transform: TransformStream<unknown, unknown>;
   constructor(label?: unknown, options?: unknown) {
+    super();
     const d = new TextDecoder(label, options);
     this.__decoder = d;
     this.__transform = new TransformStream<unknown, unknown>(new __DecoderTransformer(d));

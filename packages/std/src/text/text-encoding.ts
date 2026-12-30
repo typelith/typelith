@@ -1,4 +1,5 @@
 import { Utf8Sequence, resetSequence, utf8Step, INVALID, PENDING, RECONSUME } from "./utf8-sequence.js";
+import { __PlatformObject } from "../values/platform.js";
 import { bytes as storageBytes, is, str } from "lith:internal:core";
 import { TypeError, RangeError } from "../values/errors.js";
 import { Uint8Array, ViewState, __utf8Encode, __utf8Into, __utf8DefaultString, __validateDecodeSource, __decodeView, __byteAt, __decodeString, __decodeUnits } from "../binary/buffer.js";
@@ -9,7 +10,7 @@ import { Encoding } from "lith:internal:system";
 function requireEncoder(receiver: unknown): void {
   if (!(receiver instanceof TextEncoder)) throw new TypeError("Incompatible TextEncoder receiver");
 }
-export class TextEncoder {
+export class TextEncoder extends __PlatformObject {
   get encoding(): string { requireEncoder(this); return "utf-8"; }
   encode(input?: unknown): Uint8Array {
     requireEncoder(this);
@@ -56,13 +57,14 @@ function utf8Label(label: string): boolean {
   const normalized = str.fromCodeUnits(codes, 0, last - first);
   return normalized === "utf-8" || normalized === "utf8" || normalized === "unicode-1-1-utf-8" || normalized === "unicode11utf8" || normalized === "unicode20utf8" || normalized === "x-unicode20utf8";
 }
-export class TextDecoder {
+export class TextDecoder extends __PlatformObject {
   // hidden (#): the decoder's options and pending sequence; no own properties
   #state: DecoderState;
   static __stateOf(value: unknown): DecoderState | null {
     return value instanceof TextDecoder ? value.#state : null;
   }
   constructor(label?: unknown, options?: unknown) {
+    super();
     const name = is.undefined(label) ? "utf-8" : __textEncoderString(label, __utf8DefaultString);
     let fatal = false;
     let ignoreBOM = false;

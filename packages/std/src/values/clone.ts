@@ -1,4 +1,4 @@
-import { objectOwnKeys, objectGetOwn } from "lith:internal:runtime";
+import { detachClone, objectOwnKeys, objectGetOwn, type Detached } from "lith:internal:runtime";
 import { arr, const as abi, is, meta, str } from "lith:internal:core";
 // structuredClone (HTML §2.7.3 StructuredSerialize / Deserialize in one pass). The lib declares it
 // `structuredClone<T>(value: T): T`; the frontend checks the result against T at the call (like `as T`: a mismatch
@@ -16,44 +16,28 @@ import { arr, const as abi, is, meta, str } from "lith:internal:core";
 //     same offset and length), Error and its standard subclasses (a new error of the same standard kind — the others
 //     become Error — with the message, and `cause` when it is not undefined);
 //   - Blob and File (the byte source is shared; one that reads a file on disk is refused, as in Node) and DOMException;
-//   - everything else throws DOMException "DataCloneError": functions (also class values), Promise, WeakMap, WeakSet
-//     and the platform objects of the runtime that are not serializable in JS (streams, AbortSignal, TextEncoder …,
-//     identified by internal brands and nominal platform types).
+//   - everything else throws DOMException "DataCloneError": functions (also class values), promises, weak collections,
+//     iterators (identified by internal brands and classes) and the platform objects that HTML does not let serialize
+//     (streams, AbortSignal, TextEncoder, URL, Temporal and Intl objects …: __PlatformObject).
+// lith:worker sends the same copy (__detach).
 // Not here: the `transfer` option (accepted and ignored only when empty), ImageData, boxed
 // primitives, symbols (none of them exist in the runtime).
 
 import { DOMException, Error, EvalError, RangeError, ReferenceError, SyntaxError, TypeError, URIError } from "./errors.js";
 import { Map, Set, __isMap, __isSet } from "../collections/collections.js";
-import { Blob, FormData } from "../binary/blob.js";
-import { Date } from "../time/date.js";
-import { RegExp } from "../text/regexp.js";
-import { __newObject, __objKeys, __objSet, __objValue } from "./object.js";
-import { AbortController, AbortSignal } from "../streams/abort.js";
-import { ReadableStream, ReadableStreamDefaultReader } from "../streams/readable.js";
-import { WritableStream, WritableStreamDefaultWriter } from "../streams/writable.js";
-import { TransformStream } from "../streams/transform.js";
-import { TextEncoderStream, TextDecoderStream } from "../streams/text.js";
-import { TextEncoder, TextDecoder } from "../text/text-encoding.js";
-import { Headers } from "../web/headers.js";
-import { Request, Response } from "../web/fetch.js";
-import { URL } from "../url/url.js";
-import { URLSearchParams } from "../url/url-search-params.js";
-import { Event, EventTarget } from "../async/events.js";
+import { __PlatformObject } from "./platform.js";
+import { __IteratorBase } from "../collections/iter.js";
+import { __AsyncGenerator } from "../async/async-iter.js";
+import { __objKeys, __objSet, __objValue } from "./object.js";
 import { ArrayBuffer, DataView, SharedArrayBuffer, __TypedArray, __sharedAlias, type __BufferLike } from "../binary/buffer.js";
 import { typedView } from "../binary/buffer-codec.js";
 import { __rt_toString } from "./core.js";
 
-// Platform classes without an ABI brand have nominal identity, including their subclasses.
 function uncloneable(v: unknown): boolean {
   const b = meta.stdBrand(v);
   return b === abi.BRAND_PROMISE || b === abi.BRAND_WEAK_MAP || b === abi.BRAND_WEAK_SET ||
     b === abi.BRAND_WEAK_REF || b === abi.BRAND_FINALIZATION_REGISTRY ||
-    v instanceof ReadableStream || v instanceof WritableStream || v instanceof TransformStream ||
-    v instanceof ReadableStreamDefaultReader || v instanceof WritableStreamDefaultWriter ||
-    v instanceof AbortSignal || v instanceof AbortController || v instanceof TextEncoder || v instanceof TextDecoder ||
-    v instanceof TextEncoderStream || v instanceof TextDecoderStream || v instanceof Headers ||
-    v instanceof Request || v instanceof Response || v instanceof URL || v instanceof URLSearchParams ||
-    v instanceof EventTarget || v instanceof Event || v instanceof FormData;
+    v instanceof __IteratorBase || v instanceof __AsyncGenerator;
 }
 
 function cannotClone(v: unknown): never {
@@ -82,11 +66,6 @@ class Cloner {
       }
       return out;
     }
-    if (v instanceof Date) return this.done(v, new Date((v as Date).getTime()));
-    if (v instanceof RegExp) {
-      const re = v as RegExp;
-      return this.done(v, new RegExp(re));
-    }
     if (__isMap(v)) {
       const out = new Map<unknown, unknown>();
       this.memo.set(v, out);
@@ -109,7 +88,7 @@ class Cloner {
     if (dv !== null) return this.done(v, new DataView(this.clone(dv.buffer) as __BufferLike, dv.start, dv.size));
     const t = __TypedArray.__stateOf(v);
     if (t !== null) return this.done(v, typedView(t.kind, this.clone(t.buffer) as __BufferLike, t.start, t.length));
-    if (v instanceof Blob) {
+    if (v instanceof __PlatformObject) {
       const copy = v.__clone();
       if (copy === null) cannotClone(v);
       return this.done(v, copy);
@@ -118,7 +97,7 @@ class Cloner {
     if (v instanceof Error) return this.error(v as Error);
     if (uncloneable(v)) cannotClone(v);
     // object literals, dictionaries, class instances: a plain object of the own enumerable properties
-    const out = __newObject();
+    const out: Record<string, unknown> = {}; // a literal, not __newObject(): the shadow-write analysis sees that it is fresh
     this.memo.set(v, out);
     const keys = __objKeys(v);
     const n = arr.len(keys);
@@ -156,6 +135,18 @@ export function structuredClone(value: unknown, options?: unknown): unknown {
     if (t !== undefined && arr.len(t) > 0) throw new DOMException("Transferring is not supported", "DataCloneError");
   }
   return new Cloner().clone(value);
+}
+
+/** A structured clone of `value` for another isolate. The runtime copies plain data; the rules are those above. */
+export function __detach(value: unknown): Detached {
+  const copy = new Cloner().clone(value);
+  try {
+    return detachClone(copy);
+  } catch (e) {
+    // A Blob over bytes that only this isolate can read. Running out of memory is a RangeError.
+    if (e instanceof TypeError) cannotClone(value);
+    throw e;
+  }
 }
 
 export {

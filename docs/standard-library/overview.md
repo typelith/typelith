@@ -120,7 +120,7 @@ The built-ins follow ECMAScript within the [language subset](../language/subset.
 
 ## Workers
 
-`lith:worker` is a subset of `node:worker_threads` with the same names: `Worker`, `MessagePort`, `parentPort`, `workerData`, `isMainThread` and `threadId`. Each worker has its own heap, globals and event loop. Only a `SharedArrayBuffer` is shared; a message is a structured clone.
+`lith:worker` is a subset of `node:worker_threads` with the same names: `Worker`, `MessagePort`, `parentPort`, `workerData`, `isMainThread` and `threadId`. Each worker has its own heap, globals and event loop. Only a `SharedArrayBuffer` is shared; a message is a structured clone, made by the rules of `structuredClone`: getters are read by the sender, and a value that cannot be cloned throws a `DataCloneError` there.
 
 ```ts
 import { Worker } from "lith:worker";
@@ -131,11 +131,12 @@ w.on("message", (m: unknown) => console.log(m));
 
 This form, with a literal `new URL(…, import.meta.url)`, is the only one: every worker entry is compiled into the executable. A module shared by two entries is initialized once in each worker.
 
+As in Node, an instance of a class arrives as a plain object with its own data properties: without its methods, accessors and private fields, and `instanceof` is false. Send plain data and make the instance from it in the receiver, or put state that both sides change into a `SharedArrayBuffer`.
+
 Differences from Node:
 
 - An uncaught exception in a worker is printed there. The parent gets `error` with the message `Worker terminated by an uncaught exception`, not the thrown value, then `exit` with code 1.
 - `process.exit` in a worker ends only that worker.
-- Class instances arrive as class instances.
 - `terminate()` asks the worker to end and interrupts `Atomics.wait`, but does not preempt running code.
 - The order of output of different threads is unspecified.
 
