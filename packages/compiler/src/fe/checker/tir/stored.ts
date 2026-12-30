@@ -7,8 +7,8 @@
 // every read of the variable out of date, and of whatever it is then assigned to.
 import * as q from "lith:native:checker";
 import {
-  assignedType, awaitedType, baseOfLiteral, bindingKey, bindingRest, declarationsOf, elements, expression, fileOf, flowStorageType, forInitializer, initializer, isAssignable, isDeclarationFile, kind, left, memberTypeOf,
-  nodeName, nonNullable, operator, placeType, prefixOperand, prefixOperator, properties, readSymbol, right, shorthandDefault, shorthandValue, symbolAt, text, typeAt, typeFlags, typeNode, typeOfSymbol, unionOf, valueDeclaration,
+  argumentExpression, assignedType, awaitedType, baseOfLiteral, bindingKey, bindingRest, declarationsOf, elements, expression, fileOf, flowStorageType, forInitializer, initializer, isAssignable, isDeclarationFile, isTuple, kind, left, memberTypeOf,
+  nodeName, nonNullable, operator, placeType, prefixOperand, prefixOperator, properties, propertyOf, readSymbol, right, shorthandDefault, shorthandValue, symbolAt, symbolName, symbolOfDeclaration, text, typeAt, typeFlags, typeNode, typeOfSymbol, unionOf, valueDeclaration,
   whenFalse, whenTrue, type Node, type Sym, type Type,
 } from "../checker.gen.ts";
 import {
@@ -42,6 +42,21 @@ export const isAllUnits = (t: Type): boolean => {
 };
 /** The property that a name in a pattern or a literal stands for; "" for a computed one */
 const keyText = (name: Node): string => kind(name) === K_Identifier || kind(name) === K_StringLiteral || kind(name) === K_NumericLiteral ? text(name) : "";
+
+/** The value of `n` is an array or object literal, or can be one. */
+export function holdsLiteral(n: Node): boolean {
+  switch (kind(n)) {
+    case K_ArrayLiteralExpression: case K_ObjectLiteralExpression: return true;
+    case K_ParenthesizedExpression: case K_SatisfiesExpression: return holdsLiteral(expression(n));
+    case K_ConditionalExpression: return holdsLiteral(whenTrue(n)) || holdsLiteral(whenFalse(n));
+    default: return false;
+  }
+}
+/** The constant key of `o.key`, `o["key"]` and `o[0]`; "" for any other */
+const accessedKey = (n: Node): string => {
+  const key = kind(n) === K_PropertyAccessExpression ? nodeName(n) : argumentExpression(n);
+  return kind(n) === K_PropertyAccessExpression || kind(key) === K_StringLiteral || kind(key) === K_NumericLiteral ? text(key) : "";
+};
 
 /** What a variable or parameter can hold, from everything that is written to it */
 interface Held {
@@ -80,7 +95,13 @@ export class Stored {
     const c = this.u.c, flow = typeAt(c, n);
     if (!flow || isAny(flow)) return flow;
     switch (kind(n)) {
-      case K_Identifier: case K_PropertyAccessExpression: case K_ElementAccessExpression: return this.variable(readSymbol(c, n)).type || placeType(c, n) || flow;
+      case K_PropertyAccessExpression: case K_ElementAccessExpression: {
+        const own = this.variable(readSymbol(c, n)).type || placeType(c, n) || flow, object = expression(n), key = this.saysMore(object) ? accessedKey(n) : "";
+        const more = key === "" ? NONE : memberTypeOf(c, this.typeOf(object), key);
+        return more && !isAny(more) ? unionOf(c, own, more) : own;
+      }
+      case K_Identifier: return this.variable(readSymbol(c, n)).type || placeType(c, n) || flow;
+      case K_ArrayLiteralExpression: case K_ObjectLiteralExpression: return this.literal(n, flow);
       case K_ParenthesizedExpression: case K_SatisfiesExpression: return this.typeOf(expression(n)) && this.saysMore(expression(n)) ? this.typeOf(expression(n)) : flow;
       case K_NonNullExpression: return this.saysMore(expression(n)) ? nonNullable(c, this.typeOf(expression(n))) : flow;
       case K_AwaitExpression: return this.saysMore(expression(n)) ? awaitedType(c, this.typeOf(expression(n))) : flow;
@@ -102,6 +123,38 @@ export class Stored {
       }
       default: return flow;
     }
+  }
+
+  /** The type of a literal in which an element or a property is a read narrowed to single values that its place does not keep */
+  private literal(n: Node, flow: Type): Type {
+    const c = this.u.c, isArray = kind(n) === K_ArrayLiteralExpression;
+    let found = false;
+    const part = (of: number, value: Node): void => {
+      const believed = typeAt(c, value);
+      let t = this.typeOf(value);
+      if (!believed || t === believed) return;
+      if (isAllUnits(believed)) t = this.sameKind(believed, t);
+      else if (!holdsLiteral(value)) return; // a read narrowed to anything else is checked itself
+      if (isAny(t) || isAssignable(c, t, believed)) return;
+      q.push(c, of);
+      q.push(c, t);
+      found = true;
+    };
+    if (isArray) {
+      const all = elements(n);
+      if (isTuple(flow) && all.some((e) => kind(e) === K_SpreadElement)) return flow; // the places after it are not known
+      // The types come first: finding one may ask for a literal inside this one.
+      for (const e of all) this.typeOf(e);
+      for (const [i, e] of all.entries()) if (kind(e) !== K_SpreadElement && kind(e) !== K_OmittedExpression) part(i, e);
+      return found ? q.literalElements(c, flow) as Type : flow;
+    }
+    const all = properties(n).flatMap((p) => kind(p) === K_PropertyAssignment ? [[p, initializer(p)] as const] : kind(p) === K_ShorthandPropertyAssignment ? [[p, nodeName(p)] as const] : []);
+    for (const [, value] of all) this.typeOf(value);
+    for (const [p, value] of all) {
+      const sym = symbolOfDeclaration(c, p);
+      part(sym ? propertyOf(c, flow, symbolName(sym)) : 0, value);
+    }
+    return found ? q.literalMembers(c, flow) as Type : flow;
   }
 
   /**

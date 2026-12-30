@@ -20,7 +20,7 @@ import { checkCaptures, classNode } from "./classes.ts";
 import { expr } from "./expressions.ts";
 import { functionNode, predeclare } from "./functions.ts";
 import { defaultDeclaration } from "./module.ts";
-import { bindingPattern, loopTarget, widenLiteral } from "./patterns.ts";
+import { bindingPattern, loopTarget } from "./patterns.ts";
 import { TypeRejected } from "./types.ts";
 import { kindText } from "./unit.ts";
 import { isBrandKeys, isOverload, type Writer } from "./writer.ts";
@@ -155,7 +155,6 @@ function variables(w: Writer, list: Node): number[] {
     const [as, bindAs] = w.variableKinds(d), name = nodeName(d), init = initializer(d), cls = aliasedClass(d);
     if (kind(name) !== K_Identifier) {
       const pattern = bindingPattern(w, name, bindAs);
-      if (init) widenLiteral(w, init);
       out.push(seg.node(TK_VAR_STMT, as, 0, pattern, init ? expr(w, init) : 0, u.pos(d)));
       continue;
     }

@@ -514,18 +514,30 @@ pub fn logical_facts(x: f64, op: u32, left: u32, right: u32) -> u32 {
     out(x, [f.result]);
     u32::from(f.truthy) | u32::from(f.falsy) << 1 | u32::from(f.non_nullish) << 2 | u32::from(f.widened) << 3
 }
-/// One more element for `literal_type`.
+/// One more word for `literal_elements` or `literal_members`.
 #[lith::export]
 #[lith::fast]
 pub fn push(x: f64, handle: u32) {
     held(x).pushed.push(handle);
 }
-/// The type of an array literal like `like` whose elements have the types that were pushed.
+fn pushed_pairs(x: f64) -> Vec<(u32, P<Type>)> {
+    let words = std::mem::take(&mut held(x).pushed);
+    words.chunks_exact(2).map(|pair| (pair[0], p(pair[1]))).collect()
+}
+/// The type of an array literal like `like` whose elements can have more types. Pushed for each: its place and the type.
 #[lith::export]
 #[lith::fast]
-pub fn literal_type(x: f64, like: u32) -> u32 {
-    let elements: Vec<P<Type>> = held(x).pushed.drain(..).map(p).collect();
-    h(cx(x).lith_literal_type(p(like), &elements))
+pub fn literal_elements(x: f64, like: u32) -> u32 {
+    let more: Vec<_> = pushed_pairs(x).into_iter().map(|(place, t)| (place as usize, t)).collect();
+    h(cx(x).lith_literal_elements(p(like), &more))
+}
+/// The type of an object literal like `like` whose properties can have more types. Pushed for each: the property of `like`, 0 for a
+/// computed key, and the type.
+#[lith::export]
+#[lith::fast]
+pub fn literal_members(x: f64, like: u32) -> u32 {
+    let more: Vec<_> = pushed_pairs(x).into_iter().map(|(of, t)| ((of != 0).then(|| p(of)), t)).collect();
+    h(cx(x).lith_literal_members(p(like), &more))
 }
 /// The value of a numeric literal as the scanner reads it.
 #[lith::export]

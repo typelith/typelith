@@ -10,7 +10,7 @@
 //   - With a spread, the entries stay in order on an HK_OBJECT_LIT with the type of the class: t5 allocates the receiver once and copies each
 //     source at its turn, and the constructor only establishes the identity of the class.
 import {
-  contextualType, expression, indexInfosOf, indexKeyType, initializer, kind, nodeName, nonNullable, properties, propertyOf, text, typeAt, typeFlags, typeOfSymbol, type Node, type Sym, type Type,
+  contextualType, expression, indexInfosOf, indexKeyType, initializer, kind, nodeName, nonNullable, properties, propertyOf, symbolName, text, typeAt, typeFlags, typeOfSymbol, type Node, type Sym, type Type,
 } from "../checker.gen.ts";
 import {
   K_ComputedPropertyName, K_GetAccessor, K_MethodDeclaration, K_PropertyAssignment, K_SetAccessor, K_ShorthandPropertyAssignment, K_SpreadAssignment, TF_Object, TF_String,
@@ -110,7 +110,12 @@ function literalClass(w: Writer, n: Node): number {
   if (path === "") return w.unsupported(n, "an object literal with accessors or `this` methods in this position");
   const type = types.classOf(`${u.keyOf(n)}#${path}`, []), ref = seg.addDecl(path, "$obj", DECL_CLASS, type, DECL_FLAG_LITERAL), bind = w.bind(0 as Sym, "$obj", type, BIND_CLASS, ref);
   w.literalClasses.set(n, type);
-  const own = typeAt(c, n), context = contextualType(c, n), ordered = all.some((m) => kind(m) === K_SpreadAssignment);
+  const own = w.stored.typeOf(n), context = contextualType(c, n), ordered = all.some((m) => kind(m) === K_SpreadAssignment);
+  /** The type of the value that `m` writes */
+  const writtenType = (m: Node): number => {
+    const sym = u.symbolOf(m), wider = own === typeAt(c, n) || !sym ? 0 : propertyOf(c, own, symbolName(sym));
+    return w.typeOfSymbol(wider || sym);
+  };
   const entries: number[] = [], params: Parameter[] = [], fields = new Map<string, Field>(), methods = new Set<string>(), members: number[] = [], accessors = new Map<string, number>();
   let before = 0, afterSpread = false; // `before` counts the static members that are no indices: the runtime moves indices to the front
   /** The field of a key is declared at its first writer, with the type of its context when there is one. */
@@ -156,11 +161,11 @@ function literalClass(w: Writer, n: Node): number {
     }
     let written: number, v: number;
     if (kind(m) === K_PropertyAssignment) {
-      written = w.typeOfSymbol(u.symbolOf(m));
+      written = writtenType(m);
       const computed = computedEntry(w, n, m, true);
       v = computed === undefined ? expr(w, initializer(m)) : seg.node(HK_SEQ, 0, seg.typeOf(computed[1]), ...computed, at); // evaluating the key can have effects
     } else if (kind(m) === K_ShorthandPropertyAssignment) {
-      written = w.typeOfSymbol(u.symbolOf(m));
+      written = writtenType(m);
       v = shorthand(w, m);
     } else if (kind(m) === K_MethodDeclaration) {
       written = w.typeAt(m);

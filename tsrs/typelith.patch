@@ -218,10 +218,10 @@ index 400c75a..620ceec 100644
      get_property_name_from_type_exported, is_distributed_type_parameter, is_tuple_type_exported,
 diff --git a/crates/tsrs_checker/src/lith.rs b/crates/tsrs_checker/src/lith.rs
 new file mode 100644
-index 0000000..83c9521
+index 0000000..9946d67
 --- /dev/null
 +++ b/crates/tsrs_checker/src/lith.rs
-@@ -0,0 +1,529 @@
+@@ -0,0 +1,554 @@
 +//! Typelith: what its subset rules and its TIR writer ask the checker, over state that is private to this crate. Two functions
 +//! change what the checker answers: `lith_is_stranger_to_class`, and `lith_std_class_pair` on a checker that was given std aliases.
 +use crate::*;
@@ -616,13 +616,38 @@ index 0000000..83c9521
 +            && self.marked_assignment_symbol_links.get(sym).last_assignment_pos.get() == LastAssignmentPosition::BeyondAll
 +    }
 +
-+    /// The type of an array literal of type `like` whose elements have the types given.
-+    pub fn lith_literal_type(&mut self, like: P<Type>, elements: &[P<Type>]) -> P<Type> {
-+        if is_tuple_type(like) {
-+            return self.create_tuple_type(elements);
++    /// The type of an array literal of type `like` whose elements at the places given can also have these types.
++    pub fn lith_literal_elements(&mut self, like: P<Type>, more: &[(usize, P<Type>)]) -> P<Type> {
++        let mut types = self.get_type_arguments(like).to_vec();
++        for &(place, t) in more {
++            let i = if is_tuple_type(like) { place } else { 0 };
++            types[i] = self.lith_union(&[types[i], t]);
 +        }
-+        let element = self.lith_union(elements);
-+        self.create_array_type(element)
++        self.create_type_reference(like.target().unwrap(), &types)
++    }
++
++    /// The type of an object literal of type `like` whose properties can also have these types. `None` stands for the computed keys.
++    pub fn lith_literal_members(&mut self, like: P<Type>, more: &[(Option<P<Symbol>>, P<Type>)]) -> P<Type> {
++        let with = |of: Option<P<Symbol>>, own: P<Type>| -> Vec<P<Type>> {
++            std::iter::once(own).chain(more.iter().filter(|m| m.0 == of).map(|m| m.1)).collect()
++        };
++        let members = SymbolTable::new();
++        for prop in self.get_properties_of_type(like).to_vec() {
++            let types = with(Some(prop), self.get_type_of_symbol(prop));
++            let member = if types.len() == 1 {
++                prop
++            } else {
++                let t = self.lith_union(&types);
++                self.create_symbol_with_type(prop, Some(t))
++            };
++            members.set(prop.name(), member);
++        }
++        let mut indexes = Vec::new();
++        for info in self.get_index_infos_of_type(like).to_vec() {
++            let value = self.lith_union(&with(None, info.value_type()));
++            indexes.push(Self::new_index_info(info.key_type(), value, info.is_readonly(), info.declaration(), info.components.get()));
++        }
++        self.new_anonymous_type(like.symbol(), Some(members), &[], &[], &indexes)
 +    }
 +
 +    /// One code (0 invariant, 1 covariant, 2 contravariant) per type parameter of a class or interface, those of the functions and

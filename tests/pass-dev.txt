@@ -650,6 +650,7 @@ own/layout-widen
 own/let-receiver-order
 own/licm-inlined-global-init
 own/licm-refine
+own/literal-of-stale-read
 own/lith-compress-system
 own/lith-crypto-digest
 own/lith-ffi-struct-abi/roundtrip
