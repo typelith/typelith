@@ -130,10 +130,45 @@ index 3b39d6c..833602b 100644
              return None;
          }
 diff --git a/crates/tsrs_checker/src/checker_14.rs b/crates/tsrs_checker/src/checker_14.rs
-index 91da41d..1ab0976 100644
+index 91da41d..76523ca 100644
 --- a/crates/tsrs_checker/src/checker_14.rs
 +++ b/crates/tsrs_checker/src/checker_14.rs
-@@ -1986,7 +1986,7 @@ impl Checker {
+@@ -528,8 +528,10 @@ impl Checker {
+         &mut self,
+         t: P<Type>,
+     ) -> Option<P<Type>> {
++        // Typelith: only for interfaces that extend interfaces. A class that adds nothing to its base is still another class, and an
++        // interface that adds nothing to a class is none.
+         if !t.object_flags().intersects(ObjectFlags::Reference)
+-            || !t.object_target().unwrap().object_flags().intersects(ObjectFlags::ClassOrInterface)
++            || !t.object_target().unwrap().object_flags().intersects(ObjectFlags::Interface)
+         {
+             return None;
+         }
+@@ -550,19 +552,10 @@ impl Checker {
+         }
+         t.object_flags.set(object_flags | ObjectFlags::IdenticalBaseTypeCalculated);
+         let target = t.object_target().unwrap();
+-        if target.object_flags().intersects(ObjectFlags::Class) {
+-            let base_type_node = get_base_type_node_of_class(target);
+-            // A base type expression may circularly reference the class itself (e.g. as an argument to function call), so we only
+-            // check for base types specified as simple qualified names.
+-            if let Some(base_type_node) = base_type_node {
+-                let expression = base_type_node.expression().unwrap();
+-                if !is_identifier(expression) && !is_property_access_expression(expression) {
+-                    return None;
+-                }
+-            }
+-        }
+         let bases = self.get_base_types(target);
+-        if bases.len() != 1 {
++        if bases.len() != 1
++            || Self::get_target_type(bases[0]).unwrap().object_flags().intersects(ObjectFlags::Class)
++        {
+             return None;
+         }
+         if self.get_members_of_symbol(t.symbol().unwrap()).map_or(0, |m| m.len()) != 0 {
+@@ -1986,7 +1979,7 @@ impl Checker {
      }
  
      // checker.go:29584
@@ -183,12 +218,12 @@ index 400c75a..620ceec 100644
      get_property_name_from_type_exported, is_distributed_type_parameter, is_tuple_type_exported,
 diff --git a/crates/tsrs_checker/src/lith.rs b/crates/tsrs_checker/src/lith.rs
 new file mode 100644
-index 0000000..8eb00ea
+index 0000000..212d76f
 --- /dev/null
 +++ b/crates/tsrs_checker/src/lith.rs
-@@ -0,0 +1,516 @@
-+//! Typelith: what its subset rules and its TIR writer ask the checker, over state that is private to this crate. Only
-+//! `lith_std_class_pair` changes what the checker answers, and only on a checker that was given std aliases.
+@@ -0,0 +1,523 @@
++//! Typelith: what its subset rules and its TIR writer ask the checker, over state that is private to this crate. Two functions
++//! change what the checker answers: `lith_is_stranger_to_class`, and `lith_std_class_pair` on a checker that was given std aliases.
 +use crate::*;
 +use tsrs_ast as ast;
 +
@@ -663,6 +698,13 @@ index 0000000..8eb00ea
 +        a == b || self.lith_std_classes.get(&a) == Some(&b) || self.lith_std_classes.get(&b) == Some(&a)
 +    }
 +
++    /// `target` is an instance type of a class, and `source` is none of that class or of one derived from it. An interface that
++    /// extends the class is a stranger too: an object literal can have its type.
++    pub(crate) fn lith_is_stranger_to_class(&mut self, source: P<Type>, target: P<Type>) -> bool {
++        let is_class = |t: P<Type>| Self::get_target_type(t).unwrap().object_flags().intersects(ObjectFlags::Class);
++        is_class(target) && !(is_class(source) && self.is_type_derived_from(source, target))
++    }
++
 +    /// Compares a std class with its lib declaration through the type parameters and the variance of the latter.
 +    pub(crate) fn lith_std_class_pair(&mut self, source: P<Type>, target: P<Type>) -> (P<Type>, P<Type>) {
 +        if self.lith_std_classes.is_empty() {
@@ -704,7 +746,7 @@ index 0000000..8eb00ea
 +    }
 +}
 diff --git a/crates/tsrs_checker/src/relater_2.rs b/crates/tsrs_checker/src/relater_2.rs
-index aa3f486..712cf68 100644
+index aa3f486..984ea1b 100644
 --- a/crates/tsrs_checker/src/relater_2.rs
 +++ b/crates/tsrs_checker/src/relater_2.rs
 @@ -203,8 +203,9 @@ impl Relater {
@@ -726,6 +768,18 @@ index aa3f486..712cf68 100644
                  if source == target {
                      return Ternary::TRUE;
                  }
+@@ -2847,6 +2849,11 @@ impl Relater {
+             {
+                 return Ternary::FALSE;
+             }
++            // Typelith: classes are nominal. Unions are reduced and narrowed by this relation, and neither may take an object of
++            // the same shape for an instance of the class.
++            if self.rel() == c.strict_subtype_relation && c.lith_is_stranger_to_class(source, target) {
++                return Ternary::FALSE;
++            }
+             // Even if relationship doesn't hold for unions, intersections, or generic type references,
+             // it may hold in a structural comparison.
+             // In a check of the form X = A & B, we will have previously checked if A relates to X or B relates
 diff --git a/crates/tsrs_core/Cargo.toml b/crates/tsrs_core/Cargo.toml
 index 28040b5..3b9094b 100644
 --- a/crates/tsrs_core/Cargo.toml

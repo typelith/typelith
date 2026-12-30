@@ -997,12 +997,15 @@
 {"name":"own/union-enum","src":"d7a61d4504a56024","exit":0}
 {"name":"own/union-eqnull","src":"8bad09e07e734a2b","exit":0}
 {"name":"own/union-instanceof","src":"61a157286910b75a","exit":0}
+{"name":"own/union-keeps-classes-apart","src":"fc03b161eb67ec16","exit":0}
+{"name":"own/union-keeps-constructors-apart","src":"596769a3e47e640a","exit":0}
 {"name":"own/union-nullish","src":"8c2a6bf646e4de5c","exit":0}
 {"name":"own/union-optchain","src":"60cef691f126910c","exit":0}
 {"name":"own/union-optchain-nonnullish","src":"a3ee3fadfe7bffdc","exit":0}
 {"name":"own/union-optional","src":"1cb2025382fcc801","exit":0}
 {"name":"own/union-optional-params","src":"4f78c9265affd4e6","exit":0}
 {"name":"own/union-receivers","src":"611ad56ffd3f8af6","exit":0}
+{"name":"own/union-reduction-ordinary","src":"952a680963103957","exit":0}
 {"name":"own/union-split-number","src":"c4a3e7c601d3a580","exit":0}
 {"name":"own/union-strnum","src":"89ff4d68228d5380","exit":0}
 {"name":"own/union-typeof","src":"4dd51a646806a478","exit":0}
