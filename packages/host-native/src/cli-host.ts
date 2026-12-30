@@ -132,7 +132,7 @@ export function createNativeCliHost(complete = true): NativeCliHost {
     control: controlIO,
     commands: commandIO(base, prefix.root, prefix.compilerSrc),
     macros: { kind: "native", openJit: (llvm: Llvm): ProgramJit => new ProgramJit(llvm, orcShim()), start: startProgramWorker },
-    openRemoteJit: (path: string, page: number): RemoteHotJit => new RemoteHotJit(path, page),
+    openRemoteJit: (path: string, page: number, traces: boolean): RemoteHotJit => new RemoteHotJit(path, page, traces),
     workers: pool.workers,
     stdout: (text: string): void => { written = out.write(encoder.encode(text)); },
     stderr: (text: string): void => { void err.write(encoder.encode(text)); },

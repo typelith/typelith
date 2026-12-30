@@ -84,7 +84,7 @@ mod dev {
     fn text(s: &'static str) -> V<'static> { Text(s.into()) }
     fn frame<'a>(kind: &'static str, fields: impl IntoIterator<Item = (&'static str, V<'a>)>) -> io::Result<Vec<u8>> {
         let mut items = vec![("version".into(), Uint(1)), ("type".into(), text(kind))];
-        if kind.starts_with("dev.hot") { items.push(("hotVersion".into(), Uint(1))); }
+        if kind.starts_with("dev.hot") { items.push(("hotVersion".into(), Uint(2))); }
         items.extend(fields.into_iter().map(|(k, v)| (k.into(), v)));
         Map(items).encode().map_err(|_| invalid())
     }
@@ -140,7 +140,7 @@ mod dev {
             let id = number(&begin, "id")?;
             let flags = number(&begin, "flags")?;
             if field(&begin, "type")? != &text("dev.hotBegin") || number(&begin, "version")? != 1 ||
-                number(&begin, "hotVersion")? != 1 || number(&begin, "hotEpoch")? != *epoch ||
+                number(&begin, "hotVersion")? != 2 || number(&begin, "hotEpoch")? != *epoch ||
                 previous.is_some_and(|last| id <= last) || flags & !MAIN_ISOLATE_ONLY != 0 {
                 return Err(invalid());
             }

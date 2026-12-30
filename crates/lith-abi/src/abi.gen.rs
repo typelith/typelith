@@ -141,6 +141,7 @@ pub const HOT_MAGIC: u64 = 3554553177771886924;
 pub const HOT_COMMIT: u64 = 2;
 pub const MAIN_ISOLATE_ONLY: u64 = 1;
 pub const SEG_EH_FRAME: u8 = 8;
+pub const SEG_DWARF: u8 = 16;
 pub const HOT_APPLIED: u64 = 0;
 pub const HOT_RESTART_ISOLATES: u64 = 1;
 pub const HOT_ABORTED_TYPES: u64 = 2;

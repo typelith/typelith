@@ -9,7 +9,7 @@ const page = 4096;
 function session(hotEpoch = 0, next = base) {
   const input = [
     { type: "dev.hello", version: 1, role: "hot", hotEpoch },
-    { type: "dev.hotArena", hotVersion: 1, version: 1, page, base, size: 64 * 1024 * 1024, next,
+    { type: "dev.hotArena", hotVersion: 2, version: 1, page, base, size: 64 * 1024 * 1024, next,
       symbols: [[Uint8Array.of(97), base + 1n]] },
   ];
   const output = [];
@@ -29,7 +29,7 @@ test("hot/1 checks role, versions, cursor and 64-bit symbol addresses", async ()
   const initial = session();
   assert.deepEqual((await readHello(initial)).symbols, [["a", base + 1n]]);
   for (const [index, field, value] of [[0, "role", "isolate"], [0, "version", 2], [1, "next", base + 1n],
-    [1, "hotVersion", 2], [1, "page", 0], [1, "symbols", [["a", 7]]]]) {
+    [1, "hotVersion", 1], [1, "page", 0], [1, "symbols", [["a", 7]]]]) {
     const peer = session();
     peer.input[index][field] = value;
     await assert.rejects(readHello(peer), /invalid executor/);
@@ -60,7 +60,7 @@ test("hot/1 sorts segments and independently chunks each into authenticated bstr
 
 test("hot/1 accepts rejection only with unchanged epoch and consumed pages", () => {
   const next = base + 4096n;
-  const packet = { type: "dev.hotReceipt", version: 1, hotVersion: 1, id: 9, status: 4, hotEpoch: 17, next };
+  const packet = { type: "dev.hotReceipt", version: 1, hotVersion: 2, id: 9, status: 4, hotEpoch: 17, next };
   assert.equal(receipt(packet, 9, 17n, next), 4);
   for (const bad of [{ id: 8 }, { status: 5 }, { next: base }, { status: 0 }, { hotEpoch: 18 }]) {
     assert.throws(() => receipt({ ...packet, ...bad }, 9, 17n, next), /receipt/);
@@ -81,7 +81,7 @@ test("hot/1 reconnect recovers a lost receipt without replay, retries only untou
     const peer = session();
     const next = base + 4096n;
     const successor = session(state === "committed" ? 1 : 0, state === "untouched" ? base : next);
-    successor.input.push({ type: "dev.hotReceipt", version: 1, hotVersion: 1, id: 1, status: 0, hotEpoch: 1, next });
+    successor.input.push({ type: "dev.hotReceipt", version: 1, hotVersion: 2, id: 1, status: 0, hotEpoch: 1, next });
     const jit = {
       defineAbsolute() {}, beginBatch() {}, addObject() {}, dispose() {}, lookup() { return base; },
       seal() { return [{ address: base, size: 4096n, protection: 5, content: Uint8Array.of(1) }]; },

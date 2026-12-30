@@ -75,7 +75,7 @@ export async function devClient(endpoint, key) {
 }
 
 export const hotHello = { version: 1, type: "dev.hello", role: "hot", hotEpoch: 0 };
-export const hotArena = { version: 1, type: "dev.hotArena", hotVersion: 1, base: 4096, size: 4096,
+export const hotArena = { version: 1, type: "dev.hotArena", hotVersion: 2, base: 4096, size: 4096,
   page: 4096, next: 4096, symbols: [] };
 
 export async function echoHot() {

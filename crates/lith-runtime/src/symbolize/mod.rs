@@ -36,38 +36,46 @@ pub struct Frame {
 }
 
 /// `pcs` are return addresses (frames above the throw, innermost first). Frames with no line information (the
-/// runtime's own, the support functions) are left out; no debug information at all gives an empty list.
+/// runtime's own, the support functions) are left out; no debug information at all gives an empty list. A frame of
+/// patched code is found in the tables that came with its patch.
 pub fn symbolize(pcs: &[usize]) -> Vec<Frame> {
     // Linux's link opens the running image even after its path was replaced or removed; the path it spells does not.
     #[cfg(any(target_os = "linux", target_os = "android"))]
     let exe = std::path::PathBuf::from("/proc/self/exe");
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
-    let Some(exe) = std::env::current_exe().ok() else { return Vec::new() };
-    let Ok(bytes) = std::fs::read(&exe) else { return Vec::new() };
+    let exe = std::env::current_exe().unwrap_or_default();
+    let bytes = std::fs::read(&exe).unwrap_or_default();
     #[cfg(any(target_os = "linux", target_os = "android"))]
-    let frames = symbolize_in(&bytes, crate::platform::image::main_executable_slide().unwrap_or(0), pcs);
+    let own = Tables::of_image(&bytes, crate::platform::image::main_executable_slide().unwrap_or(0));
     #[cfg(any(target_os = "macos", target_os = "ios"))]
-    let frames = symbolize_apple(&exe, &bytes, pcs);
-    #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "ios")))]
-    let frames: Vec<Frame> = {
-        let _ = (&bytes, pcs);
-        Vec::new()
+    let dsym;
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    let own = {
+        // The executable's own `__DWARF` segment, else its dSYM's (when the UUIDs match).
+        let slide = crate::platform::image::main_executable_slide().unwrap_or(0);
+        match Tables::of_image(&bytes, slide) {
+            Some(own) => Some(own),
+            None => {
+                dsym = dsym_of(&exe).and_then(|p| std::fs::read(p).ok()).filter(|d| same_uuid(&bytes, d)).unwrap_or_default();
+                Tables::of_image(&dsym, slide)
+            }
+        }
     };
-    frames
-}
-
-/// The executable's own `__DWARF` segment, else its dSYM's (when the UUIDs match).
-#[cfg(any(target_os = "macos", target_os = "ios"))]
-fn symbolize_apple(exe: &std::path::Path, bytes: &[u8], pcs: &[usize]) -> Vec<Frame> {
-    let slide = crate::platform::image::main_executable_slide().unwrap_or(0);
-    let own = symbolize_in(bytes, slide, pcs);
-    if !own.is_empty() {
-        return own;
-    }
-    match dsym_of(exe).and_then(|p| std::fs::read(p).ok()) {
-        Some(dsym) if same_uuid(bytes, &dsym) => symbolize_in(&dsym, slide, pcs),
-        _ => Vec::new(),
-    }
+    #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "ios")))]
+    let own: Option<Tables> = {
+        let _ = &bytes;
+        None
+    };
+    #[cfg(not(any(unix, windows)))]
+    let patches: Vec<Tables> = Vec::new();
+    #[cfg(any(unix, windows))]
+    let patches: Vec<Tables> = lith_core::jit_exec::patch_dwarf().into_iter()
+        .filter_map(|[line, info, abbrev, str_, line_str, str_offsets, addr]| {
+            // The addresses in them are where the patch was linked to.
+            Tables::of_sections(&dwarf::Sections { line, info, abbrev, str_, line_str, str_offsets, addr }, None, false, 0)
+        })
+        .collect();
+    pcs.iter().filter_map(|&pc| own.iter().chain(&patches).find_map(|t| t.frame(pc))).collect()
 }
 
 /// `<dir>/<name>.dSYM/Contents/Resources/DWARF/<name>`, dsymutil's default output for `<dir>/<name>`.
@@ -93,8 +101,22 @@ const DWARF_SECTIONS: [&str; 7] =
 /// Same for an image already in memory, an ELF executable or a Mach-O executable / dSYM; `slide` is how far the loader
 /// moved the executable from its link-time addresses (lith-core `platform::image::main_executable_slide`).
 pub fn symbolize_in(image: &[u8], slide: u64, pcs: &[usize]) -> Vec<Frame> {
-    let (found, has_compressed_debug, parsed_elf): ([&[u8]; 7], bool, Option<elf::Elf<'_>>) =
-        if let Some(elf) = elf::Elf::parse(image) {
+    let Some(tables) = Tables::of_image(image, slide) else { return Vec::new() };
+    pcs.iter().filter_map(|&pc| tables.frame(pc)).collect()
+}
+
+/// The line table and functions of one stretch of code.
+struct Tables<'a> {
+    lines: Option<dwarf::LineTable>,
+    functions: Vec<dwarf::Function>,
+    elf: Option<elf::Elf<'a>>,
+    compressed: bool,
+    slide: u64,
+}
+
+impl<'a> Tables<'a> {
+    fn of_image(image: &'a [u8], slide: u64) -> Option<Self> {
+        let (found, compressed, elf): ([&[u8]; 7], bool, Option<elf::Elf<'a>>) = if let Some(elf) = elf::Elf::parse(image) {
             let sections = DWARF_SECTIONS.map(|n| elf.section(n));
             let compressed = elf.has_compressed_debug();
             (sections, compressed, Some(elf))
@@ -103,33 +125,37 @@ pub fn symbolize_in(image: &[u8], slide: u64, pcs: &[usize]) -> Vec<Frame> {
             let compressed = macho.has_compressed_debug();
             (sections, compressed, None)
         } else {
-            return Vec::new();
+            return None;
         };
-    let [line, info, abbrev, str_, line_str, str_offsets, addr] = found;
-    let sections = dwarf::Sections { line, info, abbrev, str_, line_str, str_offsets, addr };
-    let lines = dwarf::parse_lines(&sections);
-    if lines.is_none() && !has_compressed_debug {
-        return Vec::new();
+        let [line, info, abbrev, str_, line_str, str_offsets, addr] = found;
+        Self::of_sections(&dwarf::Sections { line, info, abbrev, str_, line_str, str_offsets, addr }, elf, compressed, slide)
     }
-    let functions = dwarf::parse_functions(&sections).unwrap_or_default();
-    let mut frames = Vec::new();
-    for &pc in pcs {
+
+    fn of_sections(sections: &dwarf::Sections, elf: Option<elf::Elf<'a>>, compressed: bool, slide: u64) -> Option<Self> {
+        let lines = dwarf::parse_lines(sections);
+        if lines.is_none() && !compressed {
+            return None;
+        }
+        let functions = dwarf::parse_functions(sections).unwrap_or_default();
+        Some(Self { lines, functions, elf, compressed, slide })
+    }
+
+    fn frame(&self, pc: usize) -> Option<Frame> {
         // a return address points after the call: the call instruction is the byte before it
-        let Some(addr) = (pc as u64).checked_sub(1).and_then(|a| a.checked_sub(slide)) else { continue };
-        if let Some(at) = lines.as_ref().and_then(|t| t.lookup(addr)) {
-            let function = dwarf::function_at(&functions, addr)
-                .or_else(|| has_compressed_debug.then(|| parsed_elf.as_ref().and_then(|e| e.symtab_function_at(addr))).flatten())
+        let addr = (pc as u64).checked_sub(1)?.checked_sub(self.slide)?;
+        let symbol = |addr| self.elf.as_ref().and_then(|e| e.symtab_function_at(addr));
+        if let Some(at) = self.lines.as_ref().and_then(|t| t.lookup(addr)) {
+            let function = dwarf::function_at(&self.functions, addr)
+                .or_else(|| self.compressed.then(|| symbol(addr)).flatten())
                 .unwrap_or("<anonymous>");
-            frames.push(Frame { function: function.into(), file: at.file.into(), line: at.line, column: at.col });
-        } else if has_compressed_debug {
-            if let Some(function) = dwarf::function_at(&functions, addr)
-                .or_else(|| parsed_elf.as_ref().and_then(|e| e.symtab_function_at(addr)))
-            {
-                frames.push(Frame { function: function.into(), file: String::new(), line: 0, column: 0 });
-            }
+            Some(Frame { function: function.into(), file: at.file.into(), line: at.line, column: at.col })
+        } else if self.compressed {
+            let function = dwarf::function_at(&self.functions, addr).or_else(|| symbol(addr))?;
+            Some(Frame { function: function.into(), file: String::new(), line: 0, column: 0 })
+        } else {
+            None
         }
     }
-    frames
 }
 
 /// `    at <function> (<file>:<line>:<column>)` lines, the form Node's stack traces use; symbol-only fallback frames

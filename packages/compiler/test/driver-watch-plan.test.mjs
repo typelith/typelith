@@ -105,7 +105,7 @@ test('H2 fresh leaf, literal and selector patch without replacing the old hierar
 function hotHandshake(base) {
   return [
     { version: 1, type: 'dev.hello', role: 'hot', hotEpoch: 0 },
-    { version: 1, type: 'dev.hotArena', hotVersion: 1, page: 4096, base, next: base, size: 64 * 1024 * 1024, symbols: [] },
+    { version: 1, type: 'dev.hotArena', hotVersion: 2, page: 4096, base, next: base, size: 64 * 1024 * 1024, symbols: [] },
   ];
 }
 
