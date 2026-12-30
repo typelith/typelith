@@ -1,8 +1,8 @@
 // Tailwind v4 spacing: any number x 4px base (h-13, gap-4.5, max-w-20), negative margins (-ml-1, -mt-2) and arbitrary radii (rounded-[6px])
 // resolve at compile time to the same boxes on Node and native.
-import { View } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, nodeX, nodeY, nodeW, nodeH } from "lapisui/native-test";
+import { View } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, nodeX, nodeY, nodeW, nodeH } from "@lapisui/core/native-test";
 let a = 0;
 let b = 0;
 let c = 0;

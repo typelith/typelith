@@ -1,9 +1,9 @@
 // visible / invisible: invisible nodes keep their layout space but do not paint themselves (background, border, text) and are not hit; visibility inherits as in CSS,
 // and a child writing visible paints and hits as usual. Layout boxes, hitTest, the click log and per-frame pixel checksums match line by line between Node and native.
-import { View, Text } from "lapisui";
-import { signal } from "lapisui/signals";
+import { View, Text } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
 import { reg, h, nearest as nm, absX, absY } from "./trace-nodes.js";
-import { renderNativeTest, hitTest, nodeW, nodeH } from "lapisui/native-test";
+import { renderNativeTest, hitTest, nodeW, nodeH } from "@lapisui/core/native-test";
 const hidden = signal(false);
 const keepBadge = signal(false);
 const faded = signal(false);

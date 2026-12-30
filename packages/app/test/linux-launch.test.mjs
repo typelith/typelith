@@ -1,7 +1,7 @@
 // An AppImage on Linux is mounted somewhere else at every start: what starts it again is the image.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 const files = (execPath, env) => importWithStubs(new URL("../src/host/linux-files.ts", import.meta.url), {
   "lith:process": `export const { execPath, env } = state, argv = [], cwd = () => "/";`,

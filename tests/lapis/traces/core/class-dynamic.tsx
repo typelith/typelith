@@ -1,13 +1,13 @@
-import { View, a11y } from "lapisui";
+import { View, a11y } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import type { ClassValue } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
+import type { ClassValue } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
 //
 // Classes assembled at run time (including class arrays): tokens built from arrays, conditions and variables, classes passed down by components (appended after the component's own); a class not in the table warns once (stderr)
 // and is ignored; the same string hits the cache the second time. Variants: active: (pressed), disabled: with disabled not taking clicks, aria-* / data-* (attributes), dark:, breakpoints
 // (sm: md: max-md:), color opacity, ring. Node interface calls, per-frame transactions and style fields match line by line between Node (hosted layer on V8) and native.
-import { renderNativeTest, traceNodeCalls, styleField, setDarkMode, getAttribute, nodeState, setNodeState, NodeState, nodeX, nodeY, parentOf, type TxRecord } from "lapisui/native-test";
+import { renderNativeTest, traceNodeCalls, styleField, setDarkMode, getAttribute, nodeState, setNodeState, NodeState, nodeX, nodeY, parentOf, type TxRecord } from "@lapisui/core/native-test";
 // A bg-<tone>-500 built from a variable must appear in some literal (like Tailwind's scanning): blue and red are here, green is not.
 // A template literal with ${…} written directly in class is a compile error: tokens can only be assembled through variables, and unknown ones still warn once at run time.
 const TONES = ["bg-blue-500", "bg-red-500"];

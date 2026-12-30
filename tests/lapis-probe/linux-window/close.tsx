@@ -1,8 +1,8 @@
 // The window close-e2e.mjs types into and closes. What is typed reaches the draft as it does in an app: an effect copies the
 // signal that onInput sets. The app says what the draft holds each time it is asked to close (LITH_E2E_CASE: how it behaves).
-import { TextArea, View, type TextAreaElement } from "lapisui";
-import { requestAnimationFrame } from "lapisui/native-test";
-import { effect, signal } from "lapisui/signals";
+import { TextArea, View, type TextAreaElement } from "@lapisui/core";
+import { requestAnimationFrame } from "@lapisui/core/native-test";
+import { effect, signal } from "@lapisui/core/signals";
 import { currentLifecycle } from "../../../packages/lapis/src/host/window/window-lifecycle.js";
 import { getNativeHost } from "../../../packages/lapis/src/host/native/native.js";
 import { mountSurface } from "../../../packages/lapis/src/native.js";

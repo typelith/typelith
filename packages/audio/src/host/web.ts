@@ -1,7 +1,7 @@
 import type * as Contract from "../contract.d.ts";
-import { mediaRequest, PlatformError, unsupported, webError, type MediaRequest, type PlaybackStatus } from "@lapisui/core-types";
-import { latest, queuedFeed, type EventFeed } from "@lapisui/core-types/feed";
-import { connectionOf, progressOf, statusOf } from "@lapisui/core-types/playback-web";
+import { mediaRequest, PlatformError, unsupported, webError, type MediaRequest, type PlaybackStatus } from "@lapisui/capability-types";
+import { latest, queuedFeed, type EventFeed } from "@lapisui/capability-types/feed";
+import { connectionOf, progressOf, statusOf } from "@lapisui/capability-types/playback-web";
 
 let owner: (() => void) | undefined;
 

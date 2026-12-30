@@ -45,7 +45,7 @@ function handWrittenWire(path, source) {
 
 const INTERNAL = 'native|native-test|host|compositor|text-input|input|components|ecosystem';
 const privateExport = new RegExp(String.raw`^\./(?:${INTERNAL})(?:/|$)|^\./\*`);
-const internalImport = new RegExp(String.raw`['"]lapisui/(?:${INTERNAL})(?:/|['"])|['"](?:\.\./)+(?:packages/)?lapis/src/`);
+const internalImport = new RegExp(String.raw`['"]@lapisui/core/(?:${INTERNAL})(?:/|['"])|['"](?:\.\./)+(?:packages/)?lapis/src/`);
 
 /** What crosses a boundary of Lapis in one source file, or null. */
 export function lapisBoundary(path, source) {

@@ -12,13 +12,13 @@ import {lapis, T, macro, contributions, commands} from './support/lapis-segment.
 
 const { parse } = ts;
 const dir=fileURLToPath(new URL('../../../out/compiler/test/',import.meta.url));
-mkdirSync(dir+'/node_modules',{recursive:true});
-if(!existsSync(dir+'/node_modules/lapisui'))symlinkSync(fileURLToPath(new URL('../../lapis/',import.meta.url)),dir+'/node_modules/lapisui','dir');
-const runtime='lapisui/jsx-runtime';
-const signals='lapisui/signals';
+mkdirSync(dir+'/node_modules/@lapisui',{recursive:true});
+if(!existsSync(dir+'/node_modules/@lapisui/core'))symlinkSync(fileURLToPath(new URL('../../lapis/',import.meta.url)),dir+'/node_modules/@lapisui/core','dir');
+const runtime='@lapisui/core/jsx-runtime';
+const signals='@lapisui/core/signals';
 let serial=0;
 async function execute(source) {
-  const text="import { View, Text, Input, TextArea, Image, Icon, Scroll } from 'lapisui';\n"+source;
+  const text="import { View, Text, Input, TextArea, Image, Icon, Scroll } from '@lapisui/core';\n"+source;
   const transformed=transform({file:'test.tsx',text,options:{runtime}});
   const code=ts.transpile(transformed.code,{target:ts.ScriptTarget.ES2022}).outputText;
   const file=dir+'/case'+(serial++)+'.mjs';
@@ -34,7 +34,7 @@ function checkTypes(name, text, exact=false) {
   writeFileSync(file,text);
   const tsc=fileURLToPath(new URL('../../../node_modules/typescript7/bin/tsc',import.meta.url));
   return execFileSync(process.execPath,[tsc,'--ignoreConfig','--strict',...(exact?['--exactOptionalPropertyTypes']:[]),
-    '--jsx','react-jsx','--jsxImportSource','lapisui','--noEmit','--target','es2022','--module','nodenext',
+    '--jsx','react-jsx','--jsxImportSource','@lapisui/core','--noEmit','--target','es2022','--module','nodenext',
     '--lib','es2023,esnext.disposable,esnext.decorators','--skipLibCheck',file],{encoding:'utf8'});
 }
 
@@ -71,7 +71,7 @@ test('destructuring defaults stay live, aliases/shorthands/shadowing, events are
  }
  export const app=renderTest(()=><Button title={value.value} onClick={()=>saved++}/>);`);
  assert.equal(module.app.find('view').text,'fallback');module.value.value='new';assert.equal(module.app.find('view').text,'new');module.app.find('view').click();assert.equal(module.saved,1);module.app.dispose();
- const code=transform({text:"import { View } from 'lapisui'; const App=()=> <View onClick={()=>props.click()} ref={box} id=\"x\"/>",file:'a.tsx'}).code;
+ const code=transform({text:"import { View } from '@lapisui/core'; const App=()=> <View onClick={()=>props.click()} ref={box} id=\"x\"/>",file:'a.tsx'}).code;
  assert.match(code,/"onClick": \(\) => props\.click\(\)/);assert.doesNotMatch(code,/get "onClick"/);assert.match(code,/props\.click/);
  const dynamic=await execute(`export const props={click:()=>1}; export const button=<View onClick={props.click}/>;`);
  assert.equal(dynamic.button.props.onClick,dynamic.props.click);
@@ -79,7 +79,7 @@ test('destructuring defaults stay live, aliases/shorthands/shadowing, events are
  assert.equal(dynamic.button.props.onClick,dynamic.props.click);
 });
 test('decorators preserve independent instances, computed caching, this, return, batching and async boundary',async()=>{
- const module=await execute(`import {tracked,cached,batched} from 'lapisui/signals';import {effect} from ${JSON.stringify(signals)};
+ const module=await execute(`import {tracked,cached,batched} from '@lapisui/core/signals';import {effect} from ${JSON.stringify(signals)};
  export let evaluations=0; export const seen:number[]=[];
  export class Counter { @tracked accessor n=0; @cached get twice(){evaluations++;return this.n*2;} @batched add(x:number){this.n++;this.n+=x;return this.twice;} @batched async later(){this.n++;await Promise.resolve();this.n++;} }
  export const a=new Counter(),b=new Counter();export const watcher=effect(()=>seen.push(a.n));`);
@@ -118,16 +118,16 @@ test('native typed spread: the keys the source type declares, guarded by \'k\' i
    const type=name==='TextArea'?tt.internObject({members:[opt('rows',n)]})
      :tt.internObject({members:[opt('maxLength',n),opt('value',s),opt('children',u),opt('nope',n)]});
    const spread=T.emitUnary(w,T.TK_JSX_SPREAD,T.NO_TYPE,input('src',type));
-   const factory=w.addImport('lapisui:src/jsx-runtime.ts','jsx',T.IMP_FUNC,fn(u,u,u));
+   const factory=w.addImport('@lapisui/core:src/jsx-runtime.ts','jsx',T.IMP_FUNC,fn(u,u,u));
    const items=[spread];
    if(name==='Input')for(const key of ['id','value'])items.push(T.emitUnary(w,T.TK_JSX_ATTR,T.NO_TYPE,str(key),w.internStr(key)));
-   const tag=imported(name==='B'?'app:src/view.ts#B':'lapisui:src/dom/elements.ts#'+name,fn(u,u));
+   const tag=imported(name==='B'?'app:src/view.ts#B':'@lapisui/core:src/dom/elements.ts#'+name,fn(u,u));
    const site=T.emitCallRecv(w,T.TK_JSX_ELEM,u,tag,factory,items);
    const {diagnostics,reader}=run(macro,site);
    assert.deepEqual(diagnostics,[]);
-   if(name==='B') { assert.equal(f.target(site),'lapisui:src/dom/commands.ts#component'); continue; }
+   if(name==='B') { assert.equal(f.target(site),'@lapisui/core:src/dom/commands.ts#component'); continue; }
    // a spread of a binding (here an import) reads it where it forwards a key: no IIFE
-   assert.equal(f.target(site),'lapisui:src/dom/commands.ts#hostElement');
+   assert.equal(f.target(site),'@lapisui/core:src/dom/commands.ts#hostElement');
    const list=commands(f,reader,site);
    const ids={id:1,maxLength:15,value:11,rows:16};
    for(const key of keys){
@@ -141,8 +141,8 @@ test('native typed spread: the keys the source type declares, guarded by \'k\' i
 });
 
 test('unsupported elements, styles and decorators give located diagnostics',()=>{
- const bad=`import { View } from 'lapisui';
- import { tracked, cached, batched } from 'lapisui/signals';
+ const bad=`import { View } from '@lapisui/core';
+ import { tracked, cached, batched } from '@lapisui/core/signals';
  const a=<div/>;
  const b=<View style="x"/>;
  declare function getName():string; class C {
@@ -174,7 +174,7 @@ test('native signal decorators validate declaration kind, initializer, static an
    const cls=w.addDecl('C','C',T.DECL_CLASS,tt.internClass(T.makeDefKey(w.moduleKey,'C')));
    const member=w.addDecl('C.x','x',kind,fn(v),flags,T.NO_NODE,T.defRefIndex(cls));
    if(kind===T.DECL_METHOD) w.setDeclBody(member,b.fnExpr(fn(v),member,b.block([]),[],T.FLAG_FN_GENERATOR));
-   const site=w.allocNode(T.TK_DECORATOR,0,T.NO_TYPE,imported('lapisui:src/signals/tracked.ts#'+mark,fn(v)),member);
+   const site=w.allocNode(T.TK_DECORATOR,0,T.NO_TYPE,imported('@lapisui/core:src/signals/tracked.ts#'+mark,fn(v)),member);
    w.addRoot(site);
    const {diagnostics}=run(macro,site);
    assert.equal(diagnostics.length,1);
@@ -186,30 +186,30 @@ test('native signal decorators validate declaration kind, initializer, static an
 test('the Web import is a native-only diagnostic',()=>{
  const web=createContext();
  const file='app:src/web.ts';
- const text="import { registerWebClasses } from 'lapisui/web';";
+ const text="import { registerWebClasses } from '@lapisui/core/web';";
  assert.equal(transform({file,text}).code,text);
  const {w,fn,v}=lapis(file);
- const ref=w.addImport('lapisui:src/web.ts','registerWebClasses',T.IMP_FUNC,fn(v));
+ const ref=w.addImport('@lapisui/core:src/web.ts','registerWebClasses',T.IMP_FUNC,fn(v));
  const ctx=T.createTirMacroCtx({work:w,importIndex:T.defRefIndex(ref),expansionId:1});
  macro(ctx);
  assert.deepEqual(ctx.diagnostics,[]);
  web.add(contributions(w));
- assert.throws(()=>nativeModule(web),/app:src\/web\.ts:1:1: lapisui\/web is unavailable on the native target/);
+ assert.throws(()=>nativeModule(web),/app:src\/web\.ts:1:1: @lapisui\/core\/web is unavailable on the native target/);
  assert.doesNotThrow(()=>web.webModule());
 });
 test('plain TS, imports, collision-free names, function expressions and nested block shadowing',()=>{
  assert.equal(transform({text:'const n = 1;',file:'a.ts'}).code,'const n = 1;');
- assert.match(transform({text:"import { View, Text, Input, TextArea } from 'lapisui';\n"+'import {tracked, type TrackedArray} from "lapisui/signals";const a=tracked.Array();',file:'a.ts'}).code,/tracked/);
- const code=transform({text:"import { View, Text, Input, TextArea } from 'lapisui';\n"+'const _lapis_1=1; const A=function({a}:P){ { const a=2; console.log(a); } function a(){} return <Text>{a}</Text>};',file:'a.tsx'}).code;
+ assert.match(transform({text:"import { View, Text, Input, TextArea } from '@lapisui/core';\n"+'import {tracked, type TrackedArray} from "@lapisui/core/signals";const a=tracked.Array();',file:'a.ts'}).code,/tracked/);
+ const code=transform({text:"import { View, Text, Input, TextArea } from '@lapisui/core';\n"+'const _lapis_1=1; const A=function({a}:P){ { const a=2; console.log(a); } function a(){} return <Text>{a}</Text>};',file:'a.tsx'}).code;
  assert.match(code,/_lapis_2/);assert.match(code,/console.log\(a\)/);
- assert.match(transform({text:"import { View, Text, Input, TextArea } from 'lapisui';\n"+'const A=function Name({a}:P){return <Text>{a}</Text>};',file:'a.tsx'}).code,/function Name/);
- assert.match(transform({text:"import { View, Text, Input, TextArea } from 'lapisui';\n"+'const A=()=> <View>{/*comment*/} {null} <Text/> </View>;',file:'a.tsx'}).code,/null/);
- assert.match(transform({text:"import { View, Text, Input, TextArea } from 'lapisui';\n"+'function A(props:P){const child=()=>{const {a}=props;return a;};return <Text/>}',file:'a.tsx'}).code,/const \{ a \} = props/);
+ assert.match(transform({text:"import { View, Text, Input, TextArea } from '@lapisui/core';\n"+'const A=function Name({a}:P){return <Text>{a}</Text>};',file:'a.tsx'}).code,/function Name/);
+ assert.match(transform({text:"import { View, Text, Input, TextArea } from '@lapisui/core';\n"+'const A=()=> <View>{/*comment*/} {null} <Text/> </View>;',file:'a.tsx'}).code,/null/);
+ assert.match(transform({text:"import { View, Text, Input, TextArea } from '@lapisui/core';\n"+'function A(props:P){const child=()=>{const {a}=props;return a;};return <Text/>}',file:'a.tsx'}).code,/const \{ a \} = props/);
 });
 test('TSX preserves contextual callback types and optional rest properties under strict tsc',async()=>{
- const base='lapisui';
- const dom='lapisui';
- const source=`import { View, Text, Input, TextArea } from 'lapisui';
+ const base='@lapisui/core';
+ const dom='@lapisui/core';
+ const source=`import { View, Text, Input, TextArea } from '@lapisui/core';
 import type {} from ${JSON.stringify(dom)}; import {For,Show,ErrorBoundary} from ${JSON.stringify(base)}; import type {InputProps} from ${JSON.stringify(base)};
  const items = ['x'];
  function App({id, ...rest}: {id:string; value?:string}) {return <View><Input {...rest} id={id} onInput={e=>{const v:string=e.currentTarget.value;}} ref={el=>el.focus()}/><For each={items}>{(item,index)=><Text>{item.toUpperCase()}{index.value}</Text>}</For><Show when={items[0]}>{value=><Text>{value.value.toUpperCase()}</Text>}</Show><ErrorBoundary fallback={(err,reset)=><View onClick={reset}>{String(err)}</View>}><Text>safe</Text></ErrorBoundary></View>;}
@@ -246,12 +246,12 @@ test('defaults may refer to preceding destructured props',async()=>{
  assert.equal(module.app.find('text').text,'ok');module.app.dispose();
 });
 test('syntax errors, lexical catch/loop bindings, ordinary helpers and private storage collisions',async()=>{
- const broken="import { View } from 'lapisui';\nconst broken = <View>";
+ const broken="import { View } from '@lapisui/core';\nconst broken = <View>";
  const sf=parse('broken.tsx',broken);
  const diagnostic=ts.transpile(broken,{fileName:'broken.tsx',jsx:ts.JsxEmit.Preserve}).diagnostics.find(d=>d.code===17008);
  assert.equal(sf.getLineAndCharacterOfPosition(diagnostic.pos).line,1);
  assert.throws(()=>transform({text:broken,file:'broken.tsx'}),e=>e instanceof TransformError&&e.message===diagnostic.text);
- const plain=transform({text:"import { View, Text, Input, TextArea } from 'lapisui';\n"+'function helper({a}:{a:number}) {return a;}',file:'plain.ts'}).code;assert.equal(plain,"import { View, Text, Input, TextArea } from 'lapisui';\n"+'function helper({a}:{a:number}) {return a;}');
+ const plain=transform({text:"import { View, Text, Input, TextArea } from '@lapisui/core';\n"+'function helper({a}:{a:number}) {return a;}',file:'plain.ts'}).code;assert.equal(plain,"import { View, Text, Input, TextArea } from '@lapisui/core';\n"+'function helper({a}:{a:number}) {return a;}');
  const ui=fileURLToPath(new URL('../../lapis/dist/testing.js',import.meta.url));
  const module=await execute(`import {renderTest} from ${JSON.stringify(ui)};
  function A({a}: {a:string}) {
@@ -270,8 +270,8 @@ test('syntax errors, lexical catch/loop bindings, ordinary helpers and private s
 });
 
 test('only an eager exit argument reattaches on signal changes, callback literals read at exit',async()=>{
- const m=await execute(`import {exit as leave, Show} from 'lapisui'; import {renderTest} from 'lapisui/testing';
- import {signal} from 'lapisui/signals';
+ const m=await execute(`import {exit as leave, Show} from '@lapisui/core'; import {renderTest} from '@lapisui/core/testing';
+ import {signal} from '@lapisui/core/signals';
  export const values=[],n=signal(1),open=signal(true);
  function make(value){return ()=>{values.push('eager:'+value)}}
  export const app=renderTest(()=><Show when={open.value}><View>
@@ -290,7 +290,7 @@ test('only an eager exit argument reattaches on signal changes, callback literal
 });
 
 test('style property getters bind independently',async()=>{
- const m=await execute(`import {signal} from 'lapisui/signals';
+ const m=await execute(`import {signal} from '@lapisui/core/signals';
  export const w=signal(10), o=signal(0.5); export let widths=0, opacities=0;
  function width(){widths++;return w.value} function opacity(){opacities++;return o.value}
  export const tree=<View style={{get width(){return width()},get opacity(){return opacity()},display:'flex'}}/>;`);
@@ -305,11 +305,11 @@ test('native rejects opaque styles, Web preserves shorthand and literal keys',()
    [f=>f.b.objectLit(f.u,[f.b.objAccessor(f.w.internStr('width'),f.b.fnExpr(f.fn(f.n),T.NO_DEF,f.b.block([f.b.returnStmt(f.num(2))]),[]),T.NO_NODE)]),/style literals require named properties/],
  ]) {
    const f=lapis();
-   const site=f.jsx('lapisui:src/dom/elements.ts#View',{style:value(f)});
+   const site=f.jsx('@lapisui/core:src/dom/elements.ts#View',{style:value(f)});
    assert.match(f.run(macro,site).diagnostics[0].message,reason);
  }
- assert.throws(()=>checkTypes('style',"import {View} from 'lapisui'; const name='madeUp'; const el=<View style={{[name]:2}}/>;"),e=>/madeUp|\[name\]/.test(e.stdout));
- const result=transform({text:"import {View} from 'lapisui';const width=2;const el=<View style={{width,'opacity':0.5}}/>;",file:'style.tsx'});
+ assert.throws(()=>checkTypes('style',"import {View} from '@lapisui/core'; const name='madeUp'; const el=<View style={{[name]:2}}/>;"),e=>/madeUp|\[name\]/.test(e.stdout));
+ const result=transform({text:"import {View} from '@lapisui/core';const width=2;const el=<View style={{width,'opacity':0.5}}/>;",file:'style.tsx'});
  assert.match(result.code,/"style": \{ width, 'opacity': 0.5 \}/);
 });
 test('UI metadata derives from the compiler schema and preserves every property and enum',async()=>{
@@ -318,7 +318,7 @@ test('UI metadata derives from the compiler schema and preserves every property 
  for(const [name,entry] of NAMES){assert.equal(styleTable[name].level,entry.level);if(entry.kind===KIND.enum)assert.deepEqual(styleTable[name].values,Object.keys(ENUMS[PROPS[entry.props[0]][0]]));}
 });
 test('JSX tag and exit references resolve to the original lexical bindings',()=>{
- const source=`import {View,exit} from 'lapisui';
+ const source=`import {View,exit} from '@lapisui/core';
  const a=<View/>;
  function A(View:()=>unknown){return <View/>}
  function B(){ {const View=custom; const b=<View/>;} return <View/>}
@@ -353,34 +353,34 @@ test('JSX tag and exit references resolve to the original lexical bindings',()=>
  assert.deepEqual(counts,{View:2,exit:1});
 });
 test('Await aliases, resource values, catch and style retain strict contextual typing',async()=>{
- const source=`import { Await as Waiting, View, Text } from 'lapisui';
- import { computed } from 'lapisui/signals';
+ const source=`import { Await as Waiting, View, Text } from '@lapisui/core';
+ import { computed } from '@lapisui/core/signals';
  const resource=computed.async(async()=>({name:'ready'}));
  const App=()=> <><Waiting of={resource} catch={error=><Text>{String(error)}</Text>}>{(value,pending)=><View style={{width:pending.value?10:20,display:'flex'}}>{value.value.name.toUpperCase()}</View>}</Waiting><Waiting of={Promise.resolve(3)}>{value=><Text>{value.value.toFixed()}</Text>}</Waiting></>;`;
  checkTypes('await',source);
 });
 test('Theme.Provider colorScheme is a compile-time error: the color scheme is set only at the root',()=>{
  for(const [name,text] of [
-   ['scheme',"import { Theme, View } from 'lapisui';\nconst a=<Theme.Provider value={{colors:{},colorScheme:'dark'}}><View/></Theme.Provider>;"],
-   ['alias',"import { Theme as T, View } from 'lapisui';\nconst colorScheme='dark';const a=<T.Provider value={{colorScheme}}><View/></T.Provider>;"],
+   ['scheme',"import { Theme, View } from '@lapisui/core';\nconst a=<Theme.Provider value={{colors:{},colorScheme:'dark'}}><View/></Theme.Provider>;"],
+   ['alias',"import { Theme as T, View } from '@lapisui/core';\nconst colorScheme='dark';const a=<T.Provider value={{colorScheme}}><View/></T.Provider>;"],
  ]) {
    assert.throws(()=>checkTypes(name,text),e=>e.stdout.includes(name+'.tsx(2,'+(text.split('\n')[1].lastIndexOf('colorScheme')+1)+')')&&/colorScheme.*ThemeOverride/.test(e.stdout));
  }
- checkTypes('mine',"import { View } from 'lapisui';\nconst Theme={Provider:(props:{value:{colorScheme:string};children:unknown})=><View/>};const a=<Theme.Provider value={{colorScheme:'dark'}}><View/></Theme.Provider>;");
- checkTypes('ok',"import { Theme, View } from 'lapisui';\nconst a=<Theme.Provider value={{colors:{'brand-500':'red'}}}><View/></Theme.Provider>;");
+ checkTypes('mine',"import { View } from '@lapisui/core';\nconst Theme={Provider:(props:{value:{colorScheme:string};children:unknown})=><View/>};const a=<Theme.Provider value={{colorScheme:'dark'}}><View/></Theme.Provider>;");
+ checkTypes('ok',"import { Theme, View } from '@lapisui/core';\nconst a=<Theme.Provider value={{colors:{'brand-500':'red'}}}><View/></Theme.Provider>;");
 });
 
 test('native rejects colorScheme and recommends the app-wide setting',()=>{
  const {w,u,fn,b,imported,object,str,run}=lapis();
- const tag=b.prop(u,imported('lapisui:src/styling/theme.ts#Theme',u),w.internStr('Provider'));
+ const tag=b.prop(u,imported('@lapisui/core:src/styling/theme.ts#Theme',u),w.internStr('Provider'));
  const attr=T.emitUnary(w,T.TK_JSX_ATTR,T.NO_TYPE,object({colorScheme:str('dark')}),w.internStr('value'));
- const factory=w.addImport('lapisui:src/jsx-runtime.ts','jsx',T.IMP_FUNC,fn(u,u,u));
+ const factory=w.addImport('@lapisui/core:src/jsx-runtime.ts','jsx',T.IMP_FUNC,fn(u,u,u));
  const site=T.emitCallRecv(w,T.TK_JSX_ELEM,u,tag,factory,[attr]);
  assert.equal(run(macro,site).diagnostics[0].message,"Theme.Provider: colorScheme is app-wide; call Theme.setColorScheme('light' | 'dark' | 'system') at the app root");
 });
 
 test('props are object literals: getters for reactive values, plain fields for events and callbacks, no hoisted classes',()=>{
- const {code}=transform({file:'shape.tsx',text:`import { View, Text, For, Show } from 'lapisui';
+ const {code}=transform({file:'shape.tsx',text:`import { View, Text, For, Show } from '@lapisui/core';
 const items=['x'];
 export const a=<View class={cls.value} onClick={()=>go()} style={{width:w.value,display:'flex'}}><For each={items} exitMode="wait">{(item,index)=><Text>{item}{index.value}</Text>}</For><Show when={maybe.value}>{v=><Text>{v.value}</Text>}</Show></View>;`});
  assert.doesNotMatch(code,/\bclass\s|\bnew\s/);
@@ -411,8 +411,8 @@ test('lexical this, super and arguments stay bound in reactive children and call
  assert.equal(m.event.children.call(m.c),m.c);
 });
 test('object-literal props keep contextual callback types for every generic control-flow tag under strict tsc',async()=>{
- const source=`import { View, Text, Show, Else, Match, Switch, For, Await, ErrorBoundary } from 'lapisui';
-import { tracked } from 'lapisui/signals';
+ const source=`import { View, Text, Show, Else, Match, Switch, For, Await, ErrorBoundary } from '@lapisui/core';
+import { tracked } from '@lapisui/core/signals';
 const mixed: (string | number)[] = ['a', 2];
 const words = ['a']; const nums = tracked.Array<number>(); let maybe: number | undefined = 1;
 export const App=()=> <View>
@@ -427,14 +427,14 @@ export const App=()=> <View>
  <View data-k={words[0]} style={{display:'flex',flexDirection:'row'}} />
 </View>;`;
  checkTypes('objlit',source);
- const wrong=`import { For, Text } from 'lapisui';\nconst words=['a'];\nexport const A=()=> <For each={words}>{w=>{const n:number=w;return <Text>{n}</Text>;}}</For>;`;
+ const wrong=`import { For, Text } from '@lapisui/core';\nconst words=['a'];\nexport const A=()=> <For each={words}>{w=>{const n:number=w;return <Text>{n}</Text>;}}</For>;`;
  assert.throws(()=>checkTypes('wrong',wrong),e=>/TS2322: Type 'string' is not assignable to type 'number'/.test(e.stdout));
 });
 test('getter return types of optional props type-check with and without exactOptionalPropertyTypes',async()=>{
  // motion's exit?: MotionTarget has no explicit | undefined (under exactOptionalPropertyTypes the undefined carried by P["exit"] cannot be assigned back);
  // View's class?: … | undefined allows undefined explicitly (a possibly undefined value must still be passable)
- const source=`import { View, Text } from 'lapisui';
-import { animate } from 'lapisui/motion';
+ const source=`import { View, Text } from '@lapisui/core';
+import { animate } from '@lapisui/core/motion';
 const maybe: string | undefined = undefined as string | undefined;
 let n = 0;
 export const A=()=> <View class={maybe} id={maybe} style={{width:n}}>
@@ -444,7 +444,7 @@ export const A=()=> <View class={maybe} id={maybe} style={{width:n}}>
  for(const exact of [true,false])checkTypes('optional',source,exact);
 });
 test('capitalized elements bind data hooks and a11y() reactively for native and web hosts',async()=>{
- const module=await execute(`import {signal} from 'lapisui/signals';import {renderTest} from 'lapisui/testing';import {a11y} from 'lapisui';
+ const module=await execute(`import {signal} from '@lapisui/core/signals';import {renderTest} from '@lapisui/core/testing';import {a11y} from '@lapisui/core';
  export const state=signal('closed'),selected=signal(false);
  export const app=renderTest(()=><View data-state={state.value} use={[a11y({ get selected() { return selected.value; } })]}/>);`);
  const node=module.app.find('view').element;
@@ -455,7 +455,7 @@ test('capitalized elements bind data hooks and a11y() reactively for native and 
 });
 
 test('intrinsic spreads preserve earlier props for absent keys and override present undefined',async()=>{
- const module=await execute(`import {renderTest} from 'lapisui/testing';
+ const module=await execute(`import {renderTest} from '@lapisui/core/testing';
  export let kept=0,overridden=0;
  const sparse={style:{width:12}},clear={ref:undefined,id:undefined};
  export const app=renderTest(()=><View><View id="kept" ref={()=>kept++} {...sparse}/><View id="cleared" ref={()=>overridden++} {...clear}/></View>);`);

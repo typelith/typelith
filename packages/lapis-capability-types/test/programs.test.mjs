@@ -19,9 +19,9 @@ describe("platform end-to-end programs", { concurrency: 3 }, () => {
       const { stdout, code = 0 } = await withTargetConfig(import.meta.dirname, os, {
         extends: join(packages, "tsconfig/tsconfig.json"),
         compilerOptions: { target: "ESNext", module: "NodeNext", moduleDetection: "force", types: [], noEmit: true,
-          allowImportingTsExtensions: true, skipLibCheck: true, jsx: "react-jsx", jsxImportSource: "lapisui",
+          allowImportingTsExtensions: true, skipLibCheck: true, jsx: "react-jsx", jsxImportSource: "@lapisui/core",
           // the harnesses hand lapis to the program, whether or not its package depends on it
-          paths: { lapisui: [lapis + "/index.d.ts"], "lapisui/*": [lapis + "/*.d.ts", lapis + "/*/index.d.ts"] } },
+          paths: { "@lapisui/core": [lapis + "/index.d.ts"], "@lapisui/core/*": [lapis + "/*.d.ts", lapis + "/*/index.d.ts"] } },
         files: programs,
       }, dir => tsc(["-p", dir]));
       assert.equal(code, 0, stdout);

@@ -24,7 +24,7 @@ export { View, Text, Image, Icon, Input, TextArea, Scroll, Link } from './dom/el
 // vector paths
 export { Path, path, PathBuilder, Gradient } from './graphics/path.js';
 export type { PathProps, PathNumber, TransformObject } from './graphics/path.js';
-// gradient values (the <Svg> shapes are in 'lapisui/svg')
+// gradient values (the <Svg> shapes are in '@lapisui/core/svg')
 export { linearGradient, radialGradient } from './svg.js';
 export type { LinearGradientSpec, RadialGradientSpec, GradientStop } from './svg.js';
 export type { PathElement } from './dom/dom-types.js';
@@ -79,5 +79,5 @@ export type { ElementProps } from './runtime/runtime.js';
 export type { MotionValue } from './motion/values.js';
 export type { Navigation } from './dom/dom-types.js';
 export { ResizeObserver } from './runtime/resize.js';
-// `letterCase` is the filter's public name: `transform` is the motion helper in 'lapisui/motion'.
+// `letterCase` is the filter's public name: `transform` is the motion helper in '@lapisui/core/motion'.
 export { charset, mask, maxLength, singleLine, letterCase } from './text-input/filters.js';

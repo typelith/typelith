@@ -1,7 +1,7 @@
 // `lith test` runs each of several test files in a Worker: a window opened there has the classes, icons and fonts of the program.
-import { Icon, Text, View, type Element } from 'lapisui';
-import { renderNativeTest } from 'lapisui/testing';
-import { motionValue } from 'lapisui/motion';
+import { Icon, Text, View, type Element } from '@lapisui/core';
+import { renderNativeTest } from '@lapisui/core/testing';
+import { motionValue } from '@lapisui/core/motion';
 import { strictEqual } from 'lith:test';
 import { iconArt, iconOf } from '../../../../lapis/src/host/testing/probe.js';
 

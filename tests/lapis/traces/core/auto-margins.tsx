@@ -1,9 +1,9 @@
 // auto margins: the flex main axis takes the remaining space (ml-auto pushes to the end, several autos share equally, justify has no effect), centering / bottom alignment without stretching on the cross axis,
 // mx-auto / mt-auto in columns, mx-auto centering a fixed-width child in a block container, inset-0 m-auto centering an absolute one; relayout on class switch. Node boxes match line by line between Node and native.
-import { View } from "lapisui";
-import { signal } from "lapisui/signals";
+import { View } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
 import { reg, dumpRelative as dump } from "./trace-nodes.js";
-import { renderNativeTest } from "lapisui/native-test";
+import { renderNativeTest } from "@lapisui/core/native-test";
 const pushed = signal(true);
 function App() {
     return (<View class="flex flex-col gap-2 p-2 w-full h-full">

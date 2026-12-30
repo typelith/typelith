@@ -1,4 +1,4 @@
-import { View, render } from "lapisui";
+import { View, render } from "@lapisui/core";
 import { existsSync, readFileSync } from "lith:fs";
 import { cancel, schedule } from "@lapisui/background";
 import { logLine } from "../../../android/test-support/log.js";

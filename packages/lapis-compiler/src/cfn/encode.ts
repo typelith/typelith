@@ -5,7 +5,7 @@
 // - The constant pool is ordered by first use in instructions, one entry per bit pattern (−0 differs from 0); Interp tables are contiguous in the pool [n, flags, xs…, ys…].
 // - Limits: instructions ≤ 256, registers ≤ 128, constants ≤ 128, parameters ≤ 16, outputs ≤ 8. Over a limit reports `compositor function is too large: …`.
 //   The Rust loader validates again; this only produces legal programs (vm_tests of crates/lapis checks against the frozen corpus vm-vectors.json; test/lith-macro.test.mjs checks the macro rules).
-import { ProgramBuilder, TooLarge } from 'lapisui/compiler-contracts';
+import { ProgramBuilder, TooLarge } from '@lapisui/core/compiler-contracts';
 import { TRANSCENDENTAL } from './ops.js';
 import type { GraphNode } from './graph.js';
 export { TooLarge };

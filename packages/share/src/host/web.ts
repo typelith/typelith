@@ -1,5 +1,5 @@
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, unsupported, webError } from "@lapisui/core-types";
+import { PlatformError, unsupported, webError } from "@lapisui/capability-types";
 import { bodyOf, hasContent } from "./linux-map.js";
 
 function dataFor(payload: Contract.SharePayload, files: File[]): ShareData {

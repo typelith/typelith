@@ -61,7 +61,7 @@ test("the declarations the package tests take are not read from a prefix of othe
   c.put("crates/lith-abi/src/types.rs", "struct Value(u32);");
   const env = { ...apart(c.root), LITH_STALE_ARCHIVES: "fail" };
   delete env.LITH_HOME;
-  const modules = new URL("../../packages/lapis-core-types/test/support/native-modules.mjs", import.meta.url).href;
+  const modules = new URL("../../packages/lapis-capability-types/test/support/native-modules.mjs", import.meta.url).href;
   const r = spawnSync(process.execPath, ["--no-warnings", "--import", join(LITH, "packages/host-node/src/ts-loader.mjs"), "--input-type=module", "-e",
     `const { nativeAppModules } = await import(${JSON.stringify(modules)}); nativeAppModules(${JSON.stringify(c.root)});`], { env, encoding: "utf8" });
   assert.notEqual(r.status, 0);

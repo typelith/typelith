@@ -1,5 +1,5 @@
 // What a native window tells a screen reader, and what takes the keyboard, as its tree changes; platformTree() is what the platform was sent.
-import { Show, a11y, type Child, type Element } from 'lapisui';
+import { Show, a11y, type Child, type Element } from '@lapisui/core';
 import { View, Text, Button, nativeNode, signal, Host, InputHost } from './native-components-fixture.js';
 import { defer } from '../../src/signals/index.js';
 import * as assert from './native-assert.js';

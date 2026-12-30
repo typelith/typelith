@@ -62,16 +62,16 @@ export const e2eProfile = {
 };
 
 /**
- * Create a temporary pure-TS lapis runtime shim package (named "lapisui") that uses the REAL packages/lapis/src/signals/*
+ * Create a temporary pure-TS lapis runtime shim package (named "@lapisui/core") that uses the REAL packages/lapis/src/signals/*
  * and packages/lapis/src/styling/class.ts while providing pure-TS runtime implementations of JSX / dom / adapter / values
  * (exact signatures of packages/lapis/src/*) so JSX + finalize + @typelith/i18n can be BOTH verified AND executed natively
  * without requiring a GPU / lith:native:lapis native crate.
  */
 export function writePureLapisRuntime(dir, profile) {
-  const lapisDir = join(dir, "node_modules", "lapisui");
+  const lapisDir = join(dir, "node_modules", "@lapisui/core");
   for (const part of ["styling", "motion", "dom", "runtime", "host/native", "host/resources"]) mkdirSync(join(lapisDir, "src", part), { recursive: true });
 
-  writeFileSync(join(lapisDir, "package.json"), JSON.stringify({ name: "lapisui", version: "0.0.0", type: "module" }));
+  writeFileSync(join(lapisDir, "package.json"), JSON.stringify({ name: "@lapisui/core", version: "0.0.0", type: "module" }));
   // Copy the REAL signals implementation and class.ts verbatim from packages/lapis/src!
   cpSync(join(LAPIS_SRC, "signals"), join(lapisDir, "src", "signals"), { recursive: true });
   copyFileSync(join(LAPIS_SRC, "styling/class.ts"), join(lapisDir, "src", "styling", "class.ts"));

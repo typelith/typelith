@@ -1,5 +1,5 @@
-import type { Source } from "@lapisui/core-types";
-import { PlatformError } from "@lapisui/core-types";
+import type { Source } from "@lapisui/capability-types";
+import { PlatformError } from "@lapisui/capability-types";
 
 const PNG = [0x89, 0x50, 0x4e, 0x47];
 

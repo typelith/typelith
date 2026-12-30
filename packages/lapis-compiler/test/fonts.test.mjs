@@ -70,7 +70,7 @@ function project(tag, theme) {
 }
 
 const THEME = [
-  'import type { Theme } from "lapisui/native-test";',
+  'import type { Theme } from "@lapisui/core/native-test";',
   'import regular from "./fonts/AppSans-Regular.ttf";',
   'import bold from "./fonts/AppSans-Bold.woff2";',
   "import italic from './fonts/AppSans-Italic.woff';",
@@ -118,7 +118,7 @@ test('theme fonts: imports resolve next to the theme, family numbers, Web stacks
   bad('import x from "./fonts/bad.ttf";\nexport default { fonts: { sans: [x] } };', /bad\.ttf is not a TrueType/);
   assert.throws(() => parseTheme('import x from "./fonts/Mono.ttf";\nexport default { fonts: { sans: [x] } };'), /font imports need the theme file's path/);
   // a theme without fonts is unaffected (imported names are only used in fonts)
-  assert.equal(parseTheme('import type { Theme } from "lapisui/native-test";\nexport default { spacing: { 18: 72 } } satisfies Theme;\n').fonts.size, 0);
+  assert.equal(parseTheme('import type { Theme } from "@lapisui/core/native-test";\nexport default { spacing: { 18: 72 } } satisfies Theme;\n').fonts.size, 0);
 });
 
 test('the styles module registers the theme font families; the Web module writes @font-face with URL handles', () => {
@@ -133,8 +133,8 @@ test('the styles module registers the theme font families; the Web module writes
   assert.deepEqual(families[2].faces[0].weight, [100, 900], 'variable range');
   assert.deepEqual(families[4].faces.map((f) => [f.path, f.index, f.weight[0]]), [['/fonts/Pair.ttc', 0, 400], ['/fonts/Pair.ttc', 1, 700]]);
   assert.ok(!nativeModule(createContext(parseTheme('export default {};')), { theme: 'export default {};' }).includes('registerFontFamilies'), 'no theme fonts, no registration');
-  const web = createContext(th).webModule('lapisui/web', { dev: true });
-  assert.match(web, /^import \{ registerWebClasses, registerWebFonts \} from "lapisui\/web";$/m);
+  const web = createContext(th).webModule('@lapisui/core/web', { dev: true });
+  assert.match(web, /^import \{ registerWebClasses, registerWebFonts \} from "@lapisui\/core\/web";$/m);
   assert.ok(web.includes(`import __lapis_asset0 from ${JSON.stringify(p.file('fonts/AppSans-Regular.ttf') + '?url')};`), web);
   const call = web.split('\n').find((l) => l.startsWith('registerWebFonts('));
   assert.match(call, /\{ family: "lith-font-sans", src: __lapis_asset0, format: "truetype", weight: "400", style: "normal", stretch: "100%" \}/);
@@ -144,7 +144,7 @@ test('the styles module registers the theme font families; the Web module writes
   assert.ok(!call.includes('Pair.ttc') && !call.includes('lith-font-pair'), 'TTC is not usable on the Web');
   // a theme with sans: it is also the page default font
   assert.ok(call.endsWith(`], ${JSON.stringify(th.fonts && new StyleRegistry(th).scales.fontFamily.get('sans'))});`), call);
-  assert.ok(!createContext(parseTheme('export default {};')).webModule('lapisui/web').includes('registerWebFonts'));
+  assert.ok(!createContext(parseTheme('export default {};')).webModule('@lapisui/core/web').includes('registerWebFonts'));
 });
 
 test('font imports expose URLs and retain face metadata at compile time', () => {
@@ -155,7 +155,7 @@ test('font imports expose URLs and retain face metadata at compile time', () => 
   const ctx = createContext();
   ctx.add(r.collections);
   const native = nativeModule(ctx);
-  const web = ctx.webModule('lapisui/web', { dev: true });
+  const web = ctx.webModule('@lapisui/core/web', { dev: true });
   for (const { asset, name } of r.collections.filter(c => c.kind === 'asset')) {
     assert.equal(name, assetConstName(asset.path));
     assert.ok(!native.includes(name), 'native keeps the import itself; the prelude registers nothing for it');
@@ -226,7 +226,7 @@ test('Vite: a changed theme or preset is what the next build and the running ser
   const manifest = p.put('node_modules/kit/package.json', '{"name":"kit","exports":{"./theme":"./theme.ts"}}');
   const js = p.put('node_modules/kit/theme.js', 'export default { colors: { base: "#ffeedd" } };');
   const preset = p.put('node_modules/kit/theme.ts', 'export default { colors: { base: "#445566" } };');
-  const main = p.put('src/main.tsx', 'import {View} from "lapisui";\nexport const v = <View class="bg-brand border-base"/>;\n');
+  const main = p.put('src/main.tsx', 'import {View} from "@lapisui/core";\nexport const v = <View class="bg-brand border-base"/>;\n');
   const { watched, sent, hook, theme, css, start, cold, server } = viteFixture(p);
   const build = start('build'), serve = start('serve', server);
   assert.ok(watched.has(theme) && watched.has(preset));
@@ -241,7 +241,7 @@ test('Vite: a changed theme or preset is what the next build and the running ser
     for (const [plug, command] of [[build, 'build'], [serve, 'serve']]) assert.deepEqual([plug.load.call(hook, css), plug.load.call(hook, '\0virtual:lapisui/styles')], cold(command));
   }
   assert.match(serve.load.call(hook, css), /#fedcbaff/);
-  const use = name => serve.transform.call(hook, `import {View} from "lapisui";\nexport const v = <View class="bg-${name}"/>;\n`, main);
+  const use = name => serve.transform.call(hook, `import {View} from "@lapisui/core";\nexport const v = <View class="bg-${name}"/>;\n`, main);
   assert.ok(use('added'));
   p.put('lith.theme.ts', 'export default { colors: { oops');serve.watchChange(theme);assert.throws(() => use('brand'));
   p.put('lith.theme.ts', 'export default { colors: { brand: "#112233" } };');serve.watchChange(theme);
@@ -253,7 +253,7 @@ test('Vite: creating a higher-priority preset makes a warm build match a cold bu
   const p = project('vite-preset-create', 'export default { extends: ["kit/theme"] };');
   p.put('node_modules/kit/package.json', '{"name":"kit"}');
   p.put('node_modules/kit/theme.js', 'export default { colors: { base: "#445566" } };');
-  p.put('src/main.tsx', 'import {View} from "lapisui";\nexport const v = <View class="bg-base"/>;\n');
+  p.put('src/main.tsx', 'import {View} from "@lapisui/core";\nexport const v = <View class="bg-base"/>;\n');
   const { watched, hook, css, start, cold } = viteFixture(p);
   const build = start('build');
   assert.match(build.load.call(hook, css), /--color-base:#445566ff/);
@@ -267,7 +267,7 @@ test('Vite: creating a higher-priority preset makes a warm build match a cold bu
 
 test('Vite: a discovered theme is still watched after loading CSS without it', () => {
   const p = project('vite-theme-recreate', 'export default { colors: { white: "#112233" } };');
-  p.put('src/main.tsx', 'import {View} from "lapisui";\nexport const v = <View class="bg-white"/>;\n');
+  p.put('src/main.tsx', 'import {View} from "@lapisui/core";\nexport const v = <View class="bg-white"/>;\n');
   const { watched, sent, hook, theme, css, start, server } = viteFixture(p);
   const serve = start('serve', server);
   assert.match(serve.load.call(hook, css), /--color-white:#112233ff/);

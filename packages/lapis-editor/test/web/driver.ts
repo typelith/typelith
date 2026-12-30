@@ -1,5 +1,5 @@
 import { mount } from "../../src/web/mount.ts"
-import { type Child } from "lapisui"
+import { type Child } from "@lapisui/core"
 import { editor, type EditorView, type GetPos, type State, type Decoration } from "../../src/web/index.ts"
 import {
   writerSpec,

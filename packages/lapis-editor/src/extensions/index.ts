@@ -1,5 +1,5 @@
 import { hardBreak, markKeys } from "./shortcuts.ts"
-import type { Child } from "lapisui"
+import type { Child } from "@lapisui/core"
 import type { Attrs, Command, Extension, NodeViewFactory, SlashItem } from "../api/index.ts"
 import {
   cellNewline,

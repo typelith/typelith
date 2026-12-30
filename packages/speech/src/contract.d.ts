@@ -1,6 +1,6 @@
 // Synthesis: Android and macOS. Recognition: Android. Elsewhere NOT_IMPLEMENTED, except recognition on Linux, which has no system
 // recognizer: UNSUPPORTED_OS.
-import type { Feed, Lease } from "@lapisui/core-types";
+import type { Feed, Lease } from "@lapisui/capability-types";
 
 /** Synthesis needs no microphone or recognition grant. */
 export interface Voice {

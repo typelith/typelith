@@ -16,7 +16,7 @@ lith build hello.ts --release -o hello
 ```
 
 ```tsx
-import { Text, render } from "lapisui";
+import { Text, render } from "@lapisui/core";
 
 const app = render(() => <Text>Hello</Text>, { width: 480, height: 320 });
 await app.closed;
@@ -57,7 +57,7 @@ This installs `lith` for your user, on Linux and on macOS with Apple silicon. [G
 | `formal` | The Lean model and the generators |
 | `tests`, `tools` | Test programs; build scripts and checks |
 
-The npm packages are `@typelith/*`, `lapisui` and `@lapisui/*`. The command, the crates and the built-in modules are called `lith`.
+The npm packages are `@typelith/*`, `@lapisui/core` and `@lapisui/*`. The command, the crates and the built-in modules are called `lith`.
 
 ## Documentation
 

@@ -1,6 +1,6 @@
-import type { Bytes } from "@lapisui/core-types";
+import type { Bytes } from "@lapisui/capability-types";
 import * as host from "#host/signing";
-export { PlatformError } from "@lapisui/core-types";
+export { PlatformError } from "@lapisui/capability-types";
 
 /** Device-local ECDSA P-256. Browsers may evict the origin's IndexedDB, including this key. */
 export interface SigningKey {

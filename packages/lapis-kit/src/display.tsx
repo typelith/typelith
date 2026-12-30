@@ -1,5 +1,5 @@
 import * as P from '@lapisui/primitives';
-import { Icon, View, Image, Text, type ImageProps, type ScrollProps, type SwipeOptions, type TextProps, type ViewProps, type Child, type ClassValue } from 'lapisui';
+import { Icon, View, Image, Text, type ImageProps, type ScrollProps, type SwipeOptions, type TextProps, type ViewProps, type Child, type ClassValue } from '@lapisui/core';
 import type { PropsOf } from './props.js';
 import { part } from './overrides.js';
 

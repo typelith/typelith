@@ -4,7 +4,7 @@
 // - thermal: Windows user-mode APIs do not expose a standardized thermal level, reported honestly as "unknown".
 // - keepAwake: acquires a handle-scoped PowerRequestDisplayRequired + PowerRequestSystemRequired power request.
 import type * as Contract from "../../power/contract.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { winrtTransport } from "@typelith/windows";
 import { NativeBlock, lastError, wide, writePointer, writeU32 } from "@typelith/windows/win32";
 import {
@@ -13,7 +13,7 @@ import {
 } from "../../gen/windows.gen.js";
 import * as TABLE from "../../gen/windows-power.winrt.gen.js";
 import { PowerManager, installTransport } from "../../gen/windows-power.gen.js";
-import { latest } from "@lapisui/core-types/feed";
+import { latest } from "@lapisui/capability-types/feed";
 
 installTransport(winrtTransport(TABLE));
 

@@ -2,12 +2,12 @@
 // View drag="x" with constraints [-240, 0], dragElastic 0.2, snapping to 0 or -80 (revealing delete). Arbitration: a vertical touch drag scrolls the list (the scroll container is a touch candidate,
 // the row's drag="x" accepts only mostly horizontal movement), a horizontal one drags the row; a vertical mouse drag does nothing. Releasing halfway snaps to -80; a fast left fling (velocity.x < -800 in onEnd)
 // deletes the row: TS gets one callback at the end, then animates the value out and removes the item. During dragging and snapping the UI thread sends no commands.
-import { View, Text, Scroll, For } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { drag, motionValue, type MotionValue } from "lapisui/motion";
-import { renderNativeTest, formatRecord } from "lapisui/native-test";
-import { presented } from "lapisui/compositor";
+import { View, Text, Scroll, For } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { drag, motionValue, type MotionValue } from "@lapisui/core/motion";
+import { renderNativeTest, formatRecord } from "@lapisui/core/native-test";
+import { presented } from "@lapisui/core/compositor";
 
 const items = signal<number[]>([0, 1, 2, 3, 4, 5, 6, 7]);
 const rows = new Map<number, number>();

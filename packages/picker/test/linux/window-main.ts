@@ -1,4 +1,4 @@
-import { render, View } from "lapisui";
+import { render, View } from "@lapisui/core";
 import { openFiles, saveFile } from "@lapisui/picker";
 import { argv } from "lith:process";
 import { existsSync } from "lith:fs";

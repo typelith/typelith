@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 test("Android distinguishes a locked device, invalidated key and missing provider", async () => {
   const state = { closed: 0 };

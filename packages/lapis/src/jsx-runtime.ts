@@ -23,5 +23,5 @@ export type { JSX } from './jsx-types.js';
 
 export { expression } from './runtime/runtime.js';
 // Lapis-compiler lowers native built-in JSX elements to these host commands; the re-export keeps commands.ts in every
-// program that has JSX (the macro imports the commands by their canonical keys, lapisui:src/dom/commands.ts#…).
+// program that has JSX (the macro imports the commands by their canonical keys, @lapisui/core:src/dom/commands.ts#…).
 export { hostElement, hostElementAt, component, componentKeyed } from './dom/commands.js';

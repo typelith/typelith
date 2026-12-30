@@ -1,7 +1,7 @@
 // A device-independent bitmap (CF_DIB / CF_DIBV5: BITMAPINFOHEADER or BITMAPV5HEADER + pixels) as PNG, for
 // readImagePng when the clipboard holds no "PNG" format (screenshots, Paint). 24- and 32-bit BI_RGB / BI_BITFIELDS
 // bitmaps only (what Windows itself synthesizes); anything else is null, not a guess.
-import type { Bytes } from "@lapisui/core-types";
+import type { Bytes } from "@lapisui/capability-types";
 import { crc32, deflateSync } from "lith:compress";
 
 const BI_RGB = 0;

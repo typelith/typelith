@@ -1,12 +1,12 @@
-import { Text, View } from "lapisui";
+import { Text, View } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal, type Signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
+import { signal, type Signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
 // `<Ctx.Provider value={…}>` lets components built under it get the value through useContext(Ctx) (nearest Provider, otherwise the
 // default). Not tracked: the value may be a signal, and reading it is an ordinary read; it may also be an object holding signals. A nested Provider shadows outer ones; Show branches and For rows
 // built under a Provider find it too; event handlers have no context and get the default. Context follows the code (a reaction remembers the context it was created in), not the owner tree.
-import { createContext, Show, For } from "lapisui";
-import { renderNativeTest, dispatch, traceNodeCalls } from "lapisui/native-test";
+import { createContext, Show, For } from "@lapisui/core";
+import { renderNativeTest, dispatch, traceNodeCalls } from "@lapisui/core/native-test";
 traceNodeCalls(true);
 const Theme = createContext<string>("light");
 const zero = signal(0);

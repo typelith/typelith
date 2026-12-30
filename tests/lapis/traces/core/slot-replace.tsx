@@ -1,6 +1,6 @@
-import { View, Text } from "lapisui";
-import { signal, type Signal } from "lapisui/signals";
-import { renderNativeTest, traceNodeCalls } from "lapisui/native-test";
+import { View, Text } from "@lapisui/core";
+import { signal, type Signal } from "@lapisui/core/signals";
+import { renderNativeTest, traceNodeCalls } from "@lapisui/core/native-test";
 traceNodeCalls(true);
 const a = signal(1);
 const b = signal(2);

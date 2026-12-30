@@ -1,7 +1,7 @@
 // The single instance on Windows with its kernel objects in memory.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 const names = "ACTCTXW, ActivateActCtx, AllowSetForegroundWindow, CoInitializeEx, CoUninitialize, CreateActCtxW, DeactivateActCtx, GetLocaleInfoEx, GetTempPathW, GetUserDefaultLocaleName, ILCreateFromPathW, ILFree, ReleaseActCtx, SHOpenFolderAndSelectItems";
 /** `state.gaps`: how often the pipe is not there when it is opened. */

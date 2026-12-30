@@ -1,7 +1,7 @@
 import * as P from '@lapisui/primitives';
-import { attachments, Icon, View, type Child, type ViewProps, type ClassValue } from 'lapisui';
+import { attachments, Icon, View, type Child, type ViewProps, type ClassValue } from '@lapisui/core';
 import { Button, type ButtonProps } from '@lapisui/primitives';
-import { inWindow } from 'lapisui/bridge';
+import { inWindow } from '@lapisui/core/bridge';
 import type { PropsOf } from './props.js';
 import { buttonVariants, dialogVariants, partsVariants, toastVariants } from './recipes.js';
 import { buttonClass, dialogSlots, overridesOf, part, windowOverridesOf } from './overrides.js';

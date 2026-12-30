@@ -1,7 +1,7 @@
 // The window idle-e2e.mjs watches: nothing happens in it but what a single timer starts (LITH_E2E_CASE).
-import { Show, View, render, type ScrollElement, Scroll } from "lapisui";
-import { motionValue } from "lapisui/motion";
-import { signal } from "lapisui/signals";
+import { Show, View, render, type ScrollElement, Scroll } from "@lapisui/core";
+import { motionValue } from "@lapisui/core/motion";
+import { signal } from "@lapisui/core/signals";
 import * as process from "lith:process";
 import { existsSync } from "lith:fs";
 

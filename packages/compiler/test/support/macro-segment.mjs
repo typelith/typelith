@@ -25,7 +25,7 @@ export function segment(moduleKey = "app:src/main.tsx") {
     return b.objectLit(tt.internObject({ members }), members.map(({name, type}) => b.objProp(w.internStr(name), props[name], type)));
   };
   const jsx = (key, attrs, children = []) => {
-    const factory = w.addImport("lapisui:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, fn(u, u, u));
+    const factory = w.addImport("@lapisui/core:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, fn(u, u, u));
     const items = Object.entries(attrs).map(([name, value]) => T.emitUnary(w, T.TK_JSX_ATTR, T.NO_TYPE, value, w.internStr(name)));
     return T.emitCallRecv(w, T.TK_JSX_ELEM, u, imported(key, fn(u, u)), factory, [...items, ...children]);
   };

@@ -1,10 +1,10 @@
 // pointer-events-none / pointer-events-auto: hit testing skips nodes whose effective value is none (CSS semantics: inherited, a child writing auto restores it),
 // clicks pass through to siblings and parents below; switching class changes hits accordingly. The event log and hitTest results match line by line between Node and native.
-import { View } from "lapisui";
+import { View } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal } from "lapisui/signals";
+import { signal } from "@lapisui/core/signals";
 import { reg, h, nearest as nm, absX, absY } from "./trace-nodes.js";
-import { renderNativeTest, hitTest, nodeW, nodeH } from "lapisui/native-test";
+import { renderNativeTest, hitTest, nodeW, nodeH } from "@lapisui/core/native-test";
 const passThrough = signal(true);
 function App() {
     return (<View ref={reg("root")} onClick={() => console.log("  root clicked")} class="relative w-full h-full">

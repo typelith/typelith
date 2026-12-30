@@ -1,5 +1,5 @@
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, unsupported, webError, type Feed } from "@lapisui/core-types";
+import { PlatformError, unsupported, webError, type Feed } from "@lapisui/capability-types";
 
 function handle(target: Window, owned: boolean): Contract.AppWindow {
   const lifetime = new AbortController();

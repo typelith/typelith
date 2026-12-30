@@ -1,12 +1,12 @@
-import { Text, View, render, type Element } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import { signal, defer, type Signal } from "lapisui/signals";
+import { Text, View, render, type Element } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import { signal, defer, type Signal } from "@lapisui/core/signals";
 // Fragments <>…</>: a fragment among element children is flattened into the parent; a fragment returned by a component, a Show branch (several children),
 // a For row and the top level of mount are all "several sibling roots", handled one by one on insert, move and remove; an empty fragment inserts nothing. Dynamic text in a fragment is one text node as usual.
 // When For reorders rows of two nodes, each is inserted before the first following node that does not move;
 // the line-number texts update in that order.
-import { Show, Else, For } from "lapisui";
-import { renderNativeTest, traceNodeCalls, firstChildOf, nextSiblingOf, kindOf, textOf } from "lapisui/native-test";
+import { Show, Else, For } from "@lapisui/core";
+import { renderNativeTest, traceNodeCalls, firstChildOf, nextSiblingOf, kindOf, textOf } from "@lapisui/core/native-test";
 traceNodeCalls(true);
 function dump(n: number, depth: number): void {
     const pad = "  ".repeat(depth);

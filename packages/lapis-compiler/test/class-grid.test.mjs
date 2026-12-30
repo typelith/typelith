@@ -31,7 +31,7 @@ test("grid, grid-cols-N, grid-rows-N, col-span-N, gap-*: native fields, no Web-o
 
 test("web: the same fields are written as real CSS grid declarations", () => {
   const ctx = createContext();
-  ctx.add(transform({text: 'import {View} from "lapisui";const v = <View class="grid grid-cols-4 grid-rows-none col-span-2 row-span-full"/>;', file: "a.tsx"}).collections);
+  ctx.add(transform({text: 'import {View} from "@lapisui/core";const v = <View class="grid grid-cols-4 grid-rows-none col-span-2 row-span-full"/>;', file: "a.tsx"}).collections);
   webAtoms(ctx);
   const css = ctx.cssModule();
   for (const decl of ["display:grid", "grid-template-columns:repeat(4, minmax(0, 1fr))", "grid-template-rows:none", "grid-column:span 2 / span 2", "grid-row:1 / -1"]) {

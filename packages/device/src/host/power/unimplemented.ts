@@ -1,5 +1,5 @@
 import type * as Contract from "../../power/contract.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 
 export const powerStatus: typeof Contract.powerStatus = async () => { throw new PlatformError("NOT_IMPLEMENTED"); };
 

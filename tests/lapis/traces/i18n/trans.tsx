@@ -1,6 +1,6 @@
-import { View, Text } from "lapisui";
+import { View, Text } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { renderNativeTest, traceNodeCalls } from "lapisui/native-test";
+import { renderNativeTest, traceNodeCalls } from "@lapisui/core/native-test";
 import { Trans, plural } from "@typelith/i18n/macro";
 import { i18n } from "@typelith/i18n/lapis";
 // <Trans> rich text. One message for the whole sentence, elements numbered as tags (<0>…</0> / <0/>), and translations may move the tags; elements stay at the call site,

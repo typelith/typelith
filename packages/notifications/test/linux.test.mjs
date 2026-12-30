@@ -12,7 +12,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 import { actionIdOf, actionList, bodyFor, hintsOf, urgencyOf } from "../src/host/linux-map.ts";
 import { buildLinuxProgram, busMonitor, until } from "../../../tests/linux-env/harness.mjs";

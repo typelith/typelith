@@ -4,7 +4,7 @@
 // ever shown; authenticate then fails with HARDWARE_UNAVAILABLE. The policy cannot fall back to a password or a companion
 // device: fprintd only verifies fingers, so every policy is a fingerprint verification and a miss is "failed".
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { Device, Manager } from "../gen/linux.gen.js";
 import { SYSTEM, busError } from "./linux-dbus.js";
 import { errorName, outcomeOf, statusOfError } from "./linux-map.js";

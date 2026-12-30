@@ -18,7 +18,7 @@ function collect(ctx, text, file) {
 
 // Style and icon validation runs on typed JSX in the native macro.
 function nativeElement(f, tag, props, options) {
-  const site = f.jsx('lapisui:src/dom/elements.ts#' + tag, props);
+  const site = f.jsx('@lapisui/core:src/dom/elements.ts#' + tag, props);
   return f.run(macro, site, options);
 }
 
@@ -43,8 +43,8 @@ test('generated style identities derive from Rust schema, including masks and ne
 
 test('class and icon registration share the existing parser and target the compiler registration entry', () => {
   const ctx = createContext();
-  const { code } = collect(ctx, 'import {View,Icon} from "lapisui"; const element=<View class="flex gap-2 hover:bg-blue-500"><Icon name="search"/></View>;', 'a.tsx');
-  assert.match(code, /lapisui\/jsx-runtime/);
+  const { code } = collect(ctx, 'import {View,Icon} from "@lapisui/core"; const element=<View class="flex gap-2 hover:bg-blue-500"><Icon name="search"/></View>;', 'a.tsx');
+  assert.match(code, /@lapisui\/core\/jsx-runtime/);
   assert.match(code, /"flex gap-2 hover:bg-blue-500"/);
   const f = lapis();
   assert.deepEqual(nativeElement(f, 'View', {class: f.str('flex gap-2 hover:bg-blue-500')}).diagnostics, []);
@@ -55,7 +55,7 @@ test('class and icon registration share the existing parser and target the compi
   assert.match(module, /registerClasses\("flex gap-2 hover:bg-blue-500", \[2, 3, 4\]\)/);
   assert.match(module, /iconNames\("search", \[1\]\)/);
   assert.match(module, /registerIcons\(/);
-  assert.throws(() => transform({text:'import {View} from "lapisui";const n=<View class="no-such-class"/>;', file:'bad.tsx'}), TransformError);
+  assert.throws(() => transform({text:'import {View} from "@lapisui/core";const n=<View class="no-such-class"/>;', file:'bad.tsx'}), TransformError);
   const bad = lapis();
   const {diagnostics} = nativeElement(bad, 'Icon', {name: bad.str('no-such-icon')});
   assert.equal(diagnostics.length, 1);
@@ -63,7 +63,7 @@ test('class and icon registration share the existing parser and target the compi
 });
 
 test('style literals validate through the shared parser; the Web emits object-literal getters, native one command per property', () => {
-  const source = 'import {View} from "lapisui";const n=<View style={{width:32,opacity:state.opacity,padding:"1rem"}}/>;';
+  const source = 'import {View} from "@lapisui/core";const n=<View style={{width:32,opacity:state.opacity,padding:"1rem"}}/>;';
   const {code} = transform({text: source, file: 'a.tsx'});
   assert.match(code, /get "style"\(\) \{ return \{ width: 32, opacity: state\.opacity, padding: "1rem" \}; \}/);
   const sf = ts.parse('output.ts',code);
@@ -78,7 +78,7 @@ test('style literals validate through the shared parser; the Web emits object-li
   // Natively a style literal is one command per property (style table index), no props / style literal class
   const decls = Array.from({length:f.w.declCount}, (_, i) => f.w.getDecl(i));
   assert.deepEqual(decls.filter(d => d.kind === T.DECL_GETTER).map(d => d.name), []);
-  const host = f.calls().filter(c => f.w.is(c, T.TK_CALL) && f.target(c) === 'lapisui:src/dom/commands.ts#hostElement').at(-1);
+  const host = f.calls().filter(c => f.w.is(c, T.TK_CALL) && f.target(c) === '@lapisui/core:src/dom/commands.ts#hostElement').at(-1);
   const keys = [...NAMES.keys()];
   assert.deepEqual(commands(f, native.reader, host).map(c => [c.name, c.args.length ? keys[native.reader.readNum(c.args[0])] : undefined]),
     ['width', 'opacity', 'padding'].sort((a, b) => keys.indexOf(a) - keys.indexOf(b)).map(k => ['setStyleProp', k]));
@@ -98,7 +98,7 @@ test('style literals validate through the shared parser; the Web emits object-li
 });
 
 test('source maps preserve untouched positions and map JSX calls back to their source', () => {
-  const source='import {View} from "lapisui";\nconst n=1;\nconst v=<View>{n}</View>;\nconsole.log(n);\n';
+  const source='import {View} from "@lapisui/core";\nconst n=1;\nconst v=<View>{n}</View>;\nconsole.log(n);\n';
   const result=transform({text:source, file:'/x/a.tsx'});
   const map=result.map;
   assert.equal(map.sourcesContent[0],source);assert.deepEqual(map.sources,['/x/a.tsx']);
@@ -111,7 +111,7 @@ test('source maps preserve untouched positions and map JSX calls back to their s
 
 test('Web stylesheet derives layout, colors, state/media and theme variables from the native class records', () => {
   const ctx=createContext();
-  collect(ctx, 'import {View} from "lapisui";const v=<View class="flex p-2 w-1/2 hover:bg-blue-500 sm:flex-col dark:text-white group-hover:opacity-50 aria-checked:p-4"/>;', 'web.tsx');
+  collect(ctx, 'import {View} from "@lapisui/core";const v=<View class="flex p-2 w-1/2 hover:bg-blue-500 sm:flex-col dark:text-white group-hover:opacity-50 aria-checked:p-4"/>;', 'web.tsx');
   const css=ctx.cssModule();
   assert.match(css,/\.l[0-9a-z]+\{display:flex\}/);
   for(const side of ["top","right","bottom","left"])assert.match(css,new RegExp("\\.l[0-9a-z]+\\{padding-"+side+":var\\(--spacing-2, 0\\.5rem\\)\\}"));
@@ -129,7 +129,7 @@ test('Web stylesheet rejects unsupported animation records rather than silently 
   const theme = 'export default { keyframes: { fade: { "0%": { opacity: 0 }, "100%": { opacity: 1 } } }, animation: { fade: "fade 1s linear" } };';
   const ctx = createContext(parseTheme(theme));
   const f = lapis('app:animate.tsx');
-  const site = f.w.withPosOrigin(42, T.NO_NODE, () => f.jsx('lapisui:src/dom/elements.ts#View', {class:f.str('animate-fade')}));
+  const site = f.w.withPosOrigin(42, T.NO_NODE, () => f.jsx('@lapisui/core:src/dom/elements.ts#View', {class:f.str('animate-fade')}));
   const project = { dev: false, dir: '/app', locales: ['en'], readText: file => file === '/app/lith.theme.ts' ? theme : undefined };
   assert.deepEqual(f.run(macro, site, { project }).diagnostics, []);
   ctx.add(contributions(f.w));
@@ -141,7 +141,7 @@ test('Web stylesheet rejects unsupported animation records rather than silently 
 
 test('dynamic icon candidates and data hooks preserve registration and reactive props', () => {
   const ctx = createContext();
-  const result = collect(ctx, 'import {Icon,View} from "lapisui";const names=["search","check"];const icon=<Icon name={names[index.value]}/>;const row=<View data-state={state.value} data-selected={selected.value}/>;', 'hooks.tsx');
+  const result = collect(ctx, 'import {Icon,View} from "@lapisui/core";const names=["search","check"];const icon=<Icon name={names[index.value]}/>;const row=<View data-state={state.value} data-selected={selected.value}/>;', 'hooks.tsx');
   assert.match(result.code, /get "name"\(\) \{ return names\[index\.value\]; \}/);
   assert.match(result.code, /get "data-state"\(\) \{ return state\.value; \}/);
   assert.match(result.code, /get "data-selected"\(\) \{ return selected\.value; \}/);
@@ -153,7 +153,7 @@ test('dynamic icon candidates and data hooks preserve registration and reactive 
   assert.deepEqual(diagnostics, []);
   // Each data-* hook is one attrEffect on its fixed attribute id, reading the original expression
   // a plain binding is read once at mount (a getter of it could never rerun either); data-state / data-selected are fixed ids
-  const site = f.calls().filter(c => f.w.is(c, T.TK_CALL) && f.target(c) === 'lapisui:src/dom/commands.ts#hostElement').at(-1);
+  const site = f.calls().filter(c => f.w.is(c, T.TK_CALL) && f.target(c) === '@lapisui/core:src/dom/commands.ts#hostElement').at(-1);
   assert.deepEqual(commands(f, reader, site).filter(c => c.name !== 'behaviors').map(c => [c.name, reader.readNum(c.args[0]), valueOf(f, reader, c.args[1])]),
     [['setAttr', 31, attributes['data-state']], ['setAttr', 38, attributes['data-selected']]]);
   ctx.add(contributions(f.w));
@@ -164,7 +164,7 @@ test('template candidates retain whole static words and exclude interpolation fr
  // a template literal directly in class={…} is a compile error (dx-checks.test.mjs); one assembled in a variable
  // still contributes its whole static words to the module's candidates
  const ctx=createContext();
- collect(ctx, 'import {View} from "lapisui";const cls=`p-2 ${active.value?"bg-blue-500":"bg-white"} gap-2 w-${size.value}`;const v=<View class={cls}/>;','template.tsx');
+ collect(ctx, 'import {View} from "@lapisui/core";const cls=`p-2 ${active.value?"bg-blue-500":"bg-white"} gap-2 w-${size.value}`;const v=<View class={cls}/>;','template.tsx');
  const registered=nativeModule(ctx);
  assert.match(registered,/registerClasses\("bg-blue-500 bg-white gap-2 p-2", \[/);
  assert.equal(ctx.cands.has('w-'),false);
@@ -180,7 +180,7 @@ test('native keyframe IDs and declarations lower to registered keys, and Web rej
   assert.match(invalid.diagnostics[0].message, /no keyframes with this name/);
 
   const themed = lapis('app:animation.tsx');
-  const site = themed.w.withPosOrigin(49, T.NO_NODE, () => themed.jsx('lapisui:src/dom/elements.ts#View', {class:themed.str('animate-wiggle')}));
+  const site = themed.w.withPosOrigin(49, T.NO_NODE, () => themed.jsx('@lapisui/core:src/dom/elements.ts#View', {class:themed.str('animate-wiggle')}));
   assert.deepEqual(themed.run(macro, site, {project}).diagnostics, []);
   const animation = createContext(theme);
   animation.add(contributions(themed.w));
@@ -202,7 +202,7 @@ test('native keyframe IDs and declarations lower to registered keys, and Web rej
     const animationName = input(f);
     const {reader, diagnostics} = nativeElement(f, 'View', {style:f.object({animationName})}, {project});
     assert.deepEqual(diagnostics, []);
-    const site = f.calls().find(c => f.w.is(c, T.TK_CALL) && f.target(c) === 'lapisui:src/dom/commands.ts#hostElement');
+    const site = f.calls().find(c => f.w.is(c, T.TK_CALL) && f.target(c) === '@lapisui/core:src/dom/commands.ts#hostElement');
     const [style] = commands(f, reader, site);
     assert.ok(style.name === 'setStyleProp' || style.name === 'styleEffect', style.name);
     const value = valueOf(f, reader, style.args[1]);
@@ -210,7 +210,7 @@ test('native keyframe IDs and declarations lower to registered keys, and Web rej
     ctx.add(contributions(f.w));
     const module = nativeModule(ctx, { theme: text });
     if (kind === 'theme' || kind === 'object') {
-      assert.equal(f.target(value), 'lapisui:src/host/native/adapter.ts#keyframeIdOf');
+      assert.equal(f.target(value), '@lapisui/core:src/host/native/adapter.ts#keyframeIdOf');
       const key = reader.readStr(f.arg(value, 0));
       assert.match(key, /^K_[0-9a-f]{16}$/);
       assert.ok(module.includes('keyframeNames("' + key + '", [16]);'));
@@ -229,10 +229,10 @@ test('native keyframe IDs and declarations lower to registered keys, and Web rej
   }
 
   const f = lapis();
-  const call = f.call('lapisui:src/motion/keyframes.d.ts#keyframes', f.n, [frames(f)]);
+  const call = f.call('@lapisui/core:src/motion/keyframes.d.ts#keyframes', f.n, [frames(f)]);
   const {reader, diagnostics} = f.run(macro, call);
   assert.deepEqual(diagnostics, []);
-  assert.equal(f.target(call), 'lapisui:src/host/native/adapter.ts#keyframeIdOf');
+  assert.equal(f.target(call), '@lapisui/core:src/host/native/adapter.ts#keyframeIdOf');
   const key = reader.readStr(f.arg(call, 0));
   assert.match(key, /^K_[0-9a-f]{16}$/);
   const ctx = createContext();
@@ -263,7 +263,7 @@ test('Web stylesheet maps container queries, sticky, z-index, field sizing and o
     assert.throws(()=>parseTheme('export default '+bad+';\n'),e=>e instanceof ThemeError&&/containers/.test(e.message),bad);
   assert.throws(()=>parseTheme('export default { containers: {'+Array.from({length:19},(_,i)=>'c'+i+': '+i).join(', ')+'} };\n'),/at most 31/);
   const ctx=createContext(theme);
-  collect(ctx, 'import {View} from "lapisui";const v=<View class={["@container sticky top-0 z-10 field-sizing-content overflow-anchor-end @md:flex-row @max-card:p-1", "-z-[3]"]}/>;', 'web.tsx');
+  collect(ctx, 'import {View} from "@lapisui/core";const v=<View class={["@container sticky top-0 z-10 field-sizing-content overflow-anchor-end @md:flex-row @max-card:p-1", "-z-[3]"]}/>;', 'web.tsx');
   const css=ctx.cssModule();
   assert.match(css,/\.l[0-9a-z]+\{container-type:inline-size\}/);
   assert.match(css,/\.l[0-9a-z]+\{position:sticky\}/);
@@ -273,11 +273,11 @@ test('Web stylesheet maps container queries, sticky, z-index, field sizing and o
   assert.match(css,/overflow-anchor:auto/);
   assert.match(css,/@container \(min-width: 420px\)\{[^{}]*\{flex-direction:row\}\}/);
   assert.match(css,/@container \(width < 300px\)\{[^{}]*\{padding-top:/);
-  assert.throws(()=>transform({text:'import {View} from "lapisui";const v=<View class="z-15"/>;', file:'bad.tsx'}),TransformError);
+  assert.throws(()=>transform({text:'import {View} from "@lapisui/core";const v=<View class="z-15"/>;', file:'bad.tsx'}),TransformError);
 });
 
 test('the theme focusRing color registers the default focus ring color; without it nothing is emitted', () => {
-  const source = 'import {View} from "lapisui"; const element=<View class="p-2"/>;';
+  const source = 'import {View} from "@lapisui/core"; const element=<View class="p-2"/>;';
   const plain = createContext();
   collect(plain, source, 'a.tsx');
   assert.doesNotMatch(nativeModule(plain), /registerFocusRing/);

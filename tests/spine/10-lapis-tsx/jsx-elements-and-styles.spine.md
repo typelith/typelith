@@ -10,9 +10,9 @@
 // @hir-require: setClassStyle
 // @hir-require: expression
 
-import { View, Text } from "lapisui";
-import type { Child } from "lapisui";
-import { signal } from "lapisui/signals";
+import { View, Text } from "@lapisui/core";
+import type { Child } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
 
 export function renderCard(label: string, widthPx: number, onTap: () => void): Child {
   const count = signal(1);

@@ -1,7 +1,7 @@
-import { View, Text, Show } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, nodeW, nodeH, nodeX, nodeY, firstChildOf, nextSiblingOf, type TxRecord } from "lapisui/native-test";
+import { View, Text, Show } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, nodeW, nodeH, nodeX, nodeY, firstChildOf, nextSiblingOf, type TxRecord } from "@lapisui/core/native-test";
 // Adjacent text children under one <Text> are inline as on the Web: collapsed and wrapped as one run
 // (consecutive text in a flex container is one anonymous flex item). Each text node shares the box of the run start and draws only its own piece.
 // Each text node prints its lines: line number (by y), glyph count, x of the first and last glyph, ASCII glyphs turned back into characters.

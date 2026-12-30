@@ -1,4 +1,4 @@
-import { View, ref, render, type Element } from "lapisui";
+import { View, ref, render, type Element } from "@lapisui/core";
 import { openVideoPlayer, PlatformError, type VideoPlayer } from "@lapisui/video";
 import { showVideo } from "@lapisui/video/preview";
 import { logLine } from "../../../android/test-support/log.js";

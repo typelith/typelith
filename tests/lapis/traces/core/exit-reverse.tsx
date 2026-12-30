@@ -1,8 +1,8 @@
-import { View, Show } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, isValid } from "lapisui/native-test";
-import { presented } from "lapisui/compositor";
+import { View, Show } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, isValid } from "@lapisui/core/native-test";
+import { presented } from "@lapisui/core/compositor";
 
 const open = signal(true);
 let node = 0, mounted = 0, exited = 0;

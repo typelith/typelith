@@ -1,8 +1,8 @@
-import { Image, View } from "lapisui";
-import { For } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, imageState, type Node } from "lapisui/native-test";
+import { Image, View } from "@lapisui/core";
+import { For } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, imageState, type Node } from "@lapisui/core/native-test";
 // An element rebuilt around the same Blob shows the decoded image in its first frame. A Blob nobody shows is let go.
 const encoded = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const blob = (): Blob => new Blob([Uint8Array.from(atob(encoded), c => c.charCodeAt(0))], { type: "image/png" });

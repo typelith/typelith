@@ -6,7 +6,7 @@
 // CRED_MAX_CREDENTIAL_BLOB_SIZE (2,560 bytes): larger values are TOO_LARGE. Persistence is CRED_PERSIST_LOCAL_MACHINE for
 // every `accessibility` (never roaming to other machines); `interaction` has no meaning here (no prompt is ever shown).
 import type * as Contract from "../contract.ts";
-import { PlatformError, ownBytes, type Bytes } from "@lapisui/core-types";
+import { PlatformError, ownBytes, type Bytes } from "@lapisui/capability-types";
 import { NativeBlock, executableName, fromWide, lastError, readPointer, readU32, readWide, wide, writePointer, writeU32 } from "@typelith/windows/win32";
 import { toBuffer } from "lith:ffi";
 import {

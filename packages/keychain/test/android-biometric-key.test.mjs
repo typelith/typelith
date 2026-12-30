@@ -1,7 +1,7 @@
 // Both Android keychains with a key store and files in memory. Each item uses its own key, with one prompt for biometric items.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 const state = { files: new Map(), keys: new Set(), asked: 0, log: [] };
 // A file system whose names are at most 255 bytes.

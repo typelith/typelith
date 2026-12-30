@@ -5,7 +5,7 @@
 // blob CORRUPT. 0 permissions; `interaction: "allow"` has no prompt to show here (biometric gating is @lapisui/keychain/biometric).
 // `whenUnlocked*` uses setUnlockedDeviceRequired (a separate key); `*ThisDeviceOnly` is what the no-backup directory already gives.
 import type * as Contract from "../contract.ts";
-import { PlatformError, ownBytes, type Bytes } from "@lapisui/core-types";
+import { PlatformError, ownBytes, type Bytes } from "@lapisui/capability-types";
 import { Cipher, File, FileOutputStream, Files, GCMParameterSpec, KeyGenParameterSpec_Builder, KeyGenerator, KeyStore, type Context, type Key } from "../gen/android.gen.js";
 import { applicationContext } from "./android-bridge.js";
 import { DECRYPT_MODE, ENCRYPT_MODE, GCM_TAG_BITS, KEY_PURPOSE_ENCRYPT_DECRYPT, aad, accountFile, checkSize, deleteFile, java, keyAlias, open, seal, serviceDir, serviceOf, unlockedOnly, withEitherKey } from "./android-map.js";

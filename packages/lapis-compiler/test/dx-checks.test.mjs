@@ -7,7 +7,7 @@ import { transform } from "../dist/lapis-compiler/src/transform.js";
 import { dxMessages, dynamicClassMessage, controlMessages } from "../dist/lapis-compiler/src/dx-messages.js";
 import { TransformError } from "../dist/lapis-compiler/src/errors.js";
 
-const TEXT = "lapisui:src/dom/elements.ts#Text", VIEW = "lapisui:src/dom/elements.ts#View";
+const TEXT = "@lapisui/core:src/dom/elements.ts#Text", VIEW = "@lapisui/core:src/dom/elements.ts#View";
 
 /** Native: the warning messages of one JSX site built by `build(f)`. */
 function native(build) {
@@ -17,7 +17,7 @@ function native(build) {
 }
 /** Web: the warnings of one module. */
 function web(body) {
-  const text = `import { View, Text } from "lapisui";\ndeclare const c: boolean, xs: number[], p: Promise<void>, other: { currentTarget: unknown };\nexport const App = () => ${body};\n`;
+  const text = `import { View, Text } from "@lapisui/core";\ndeclare const c: boolean, xs: number[], p: Promise<void>, other: { currentTarget: unknown };\nexport const App = () => ${body};\n`;
   return transform({ text, file: "app.tsx" }).warnings.map(w => ({ code: w.code, message: w.message }));
 }
 const only = (list, w) => assert.deepEqual(list, [{ code: w.code, message: w.message }]);
@@ -101,14 +101,14 @@ test("rule 2 natively: a template literal with substitutions in class (also in a
 });
 
 test("rule 2 on the Web: the same forms fail the transform; literal forms pass", () => {
-  const run = body => transform({ text: `import { View } from "lapisui";\ndeclare const n: number, c: boolean;\nexport const App = () => ${body};\n`, file: "app.tsx" });
+  const run = body => transform({ text: `import { View } from "@lapisui/core";\ndeclare const n: number, c: boolean;\nexport const App = () => ${body};\n`, file: "app.tsx" });
   for (const bad of ["<View class={`w-${n}`}/>", "<View class={['p-2', `w-${n}`]}/>", "<View class={c ? `w-${n}` : 'w-2'}/>"])
     assert.throws(() => run(bad), e => e instanceof TransformError && e.message.includes(dynamicClassMessage), bad);
   for (const good of ["<View class='p-2 w-4'/>", "<View class={['p-2', 'w-4']}/>", "<View class={c ? 'w-4' : 'w-2'}/>", "<View class={`p-2 w-4`}/>"])
     assert.doesNotThrow(() => run(good), good);
 });
 
-const SHOW = "lapisui:src/runtime/control.ts#Show", SWITCH = "lapisui:src/runtime/control.ts#Switch", MATCH = "lapisui:src/runtime/control.ts#Match", ELSE = "lapisui:src/runtime/control.ts#Else";
+const SHOW = "@lapisui/core:src/runtime/control.ts#Show", SWITCH = "@lapisui/core:src/runtime/control.ts#Switch", MATCH = "@lapisui/core:src/runtime/control.ts#Match", ELSE = "@lapisui/core:src/runtime/control.ts#Else";
 const controlTexts = new Set(Object.values(controlMessages));
 /** Native: the rule-1 errors of a JSX site (other diagnostics of these synthetic sites are not this rule's). */
 function controlErrors(build) {
@@ -135,7 +135,7 @@ test("rule 1 natively: <Else> only once, last, inside <Show>/<Switch> and not wi
 });
 
 test("rule 1 on the Web: the same cases fail the transform with the same messages", () => {
-  const run = body => transform({ text: `import { View, Text, Show, Switch, Match, Else } from "lapisui";\ndeclare const c: boolean;\nexport const App = () => ${body};\n`, file: "app.tsx" });
+  const run = body => transform({ text: `import { View, Text, Show, Switch, Match, Else } from "@lapisui/core";\ndeclare const c: boolean;\nexport const App = () => ${body};\n`, file: "app.tsx" });
   const bad = [
     ["<View><Else><Text>x</Text></Else></View>", controlMessages.elseOutside],
     ["<Show when={c}><Else><Text>x</Text></Else><Text>y</Text></Show>", controlMessages.elseNotLast],
@@ -157,6 +157,6 @@ test("native control flow keeps the expanded Else marker visible to its parent",
     const {reader, diagnostics} = f.run(macro, site);
     assert.deepEqual(diagnostics, []);
     for (let i = 0; i < reader.importCount(); i++)
-      assert.notEqual(reader.getImport(i).defKey, "lapisui:src/runtime/runtime.ts#expression");
+      assert.notEqual(reader.getImport(i).defKey, "@lapisui/core:src/runtime/runtime.ts#expression");
   }
 });

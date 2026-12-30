@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 
 const state = globalThis.__lithFile = { exists: false, deletes: true, vanishes: false };
 const gen = "data:text/javascript," + encodeURIComponent(`

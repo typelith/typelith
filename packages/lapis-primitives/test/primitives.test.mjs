@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Input, Show, TextArea, View, a11y, exit, onMount, render } from 'lapisui';
+import { Input, Show, TextArea, View, a11y, exit, onMount, render } from '@lapisui/core';
 import { Button } from '@lapisui/primitives';
-import { expression } from 'lapisui/bridge';
-import { renderTest } from 'lapisui/testing';
-import { effect, signal } from 'lapisui/signals';
+import { expression } from '@lapisui/core/bridge';
+import { renderTest } from '@lapisui/core/testing';
+import { effect, signal } from '@lapisui/core/signals';
 import * as primitives from '@lapisui/primitives';
 import { Document } from '../../lapis/test/ui/dom-fixture.mjs';
 const { Dialog, Sheet, Select, Slider, Toaster, toasts, Form, Field, Combobox, Switch, Menu } = primitives;

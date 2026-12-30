@@ -5,13 +5,13 @@
     "noEmit": true, "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true,
     // @typelith/dbus imports lith:native:dbus, which only exists inside a lith build: the contract tests' type facade stands in for the checker
-    "paths": { "@typelith/dbus": ["../lapis-core-types/test/support/dbus.d.ts"] }
+    "paths": { "@typelith/dbus": ["../lapis-capability-types/test/support/dbus.d.ts"] }
   },
   "include": [
     "src/**/*.ts",
     "../android/types/lith-native-jni.d.ts",
     "../dbus/types/lith-native-dbus.d.ts",
-    "../lapis-core-types/test/support/dbus.d.ts",
+    "../lapis-capability-types/test/support/dbus.d.ts",
     "../windows/types/lith-native-winrt.d.ts",
     "../std/lith-modules.d.ts"
   ]

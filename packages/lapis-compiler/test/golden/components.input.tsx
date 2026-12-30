@@ -1,5 +1,5 @@
-import { View, Text, Button } from 'lapisui';
-import { Show, For } from 'lapisui';
+import { View, Text, Button } from '@lapisui/core';
+import { Show, For } from '@lapisui/core';
 function Item({ title: label, count = 1, ...rest }: Props) {
   const snapshot = {label};
   return <View {...rest} class="flex-row"><Text>{label}: {count}</Text><Button onClick={save}>Go &amp; stop</Button></View>;

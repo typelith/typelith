@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*",
-    "@lapisui/core-types": "workspace:*",
+    "@lapisui/capability-types": "workspace:*",
     "@typelith/android": "workspace:*",
     "@typelith/dbus": "workspace:*"
   },

@@ -1,6 +1,6 @@
 // Saving in the desktop hosts, whose dialogs answer a path (Linux portal, Windows IFileOpenDialog / IFileSaveDialog).
 import type * as Contract from "../contract.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { chmod, lstat, open, realpath, rename, rm, stat, writeFile, writeStream } from "lith:fs";
 
 const DENIED: readonly (string | undefined)[] = ["EACCES", "EPERM", "EROFS"];

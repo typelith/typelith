@@ -1,7 +1,7 @@
 // The order of a desktop save: what was written is on the disk before the new file takes the old one's name.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 test("a save syncs its file before the rename, and a failed sync leaves the target alone", async () => {
   for (const broken of [false, true]) {

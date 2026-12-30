@@ -2,7 +2,7 @@
 import { openAudioPlayer } from "../src/host/web.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inBrowser, skip } from "../../lapis-core-types/test/support/browser.mjs";
+import { inBrowser, skip } from "../../lapis-capability-types/test/support/browser.mjs";
 
 const watched = `
   const seen = [];

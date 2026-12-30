@@ -1,7 +1,7 @@
-import { Input, Scroll, View, refresh, type InputElement } from "lapisui";
-import { computed, defer, signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { activeElement, renderNativeTest, scrollTo, scrollTop } from "lapisui/native-test";
+import { Input, Scroll, View, refresh, type InputElement } from "@lapisui/core";
+import { computed, defer, signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { activeElement, renderNativeTest, scrollTo, scrollTop } from "@lapisui/core/native-test";
 
 let input!: InputElement;
 let list = 0;

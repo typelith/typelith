@@ -3,7 +3,7 @@ import { requestRuntimePermissions } from "@typelith/android/resources";
 // Android @lapisui/media-library/manage (isolated module media_library_manage_android):
 // Handles Android 14+ limited visual media selection (READ_MEDIA_VISUAL_USER_SELECTED), MediaStore list/open/delete.
 import type * as Contract from "../../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { Build_VERSION, ContentUris, LapisDocument, LapisHost, LapisMedia, Uri, type Context } from "../../gen/android-manage.gen.js";
 import { manageApplicationContext } from "./android-bridge.js";
 

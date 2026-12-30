@@ -1,5 +1,5 @@
 // Keep arguments JSON literals so the manifest builder never executes package code.
-import { variants, type ClassValue, type RecipeOverrides } from 'lapisui';
+import { variants, type ClassValue, type RecipeOverrides } from '@lapisui/core';
 import type { CheckboxClasses, SliderClasses, SwitchClasses, ButtonProps } from './controls.js';
 
 interface Overrides { class?: ClassValue }

@@ -10,7 +10,7 @@ window.Range.prototype.getClientRects = () => document.body.getClientRects()
 window.Range.prototype.getBoundingClientRect = () => document.body.getBoundingClientRect()
 window.Element.prototype.scrollIntoView = () => {}
 
-const { render } = await import("lapisui")
+const { render } = await import("@lapisui/core")
 export const { editor } = await import("@lapisui/editor")
 export const settle = () => new Promise(resolve => setTimeout(resolve, 35))
 

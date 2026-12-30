@@ -1,4 +1,4 @@
-import { ref } from 'lapisui';
+import { ref } from '@lapisui/core';
 import { Button } from '@lapisui/primitives';
 import { renderNativeTest } from '../../src/testing.js';
 import type { ButtonElement } from '../../src/dom/dom-types.js';

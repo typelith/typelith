@@ -1,9 +1,9 @@
 /** Compose the part once so the default element and the render callback see the same bindings. */
 import { partElement } from './part-element.js';
-import { a11y, attachments as layers, type A11yOptions, type ElementProps, type Attachment, type BaseProps, type Child, type CSSProperties, type Element, type Event } from 'lapisui';
-import { lazyChild, setAttribute } from 'lapisui/bridge';
-export { interaction as currentHost, setAttribute } from 'lapisui/bridge';
-import { effect, signal, type Signal } from 'lapisui/signals';
+import { a11y, attachments as layers, type A11yOptions, type ElementProps, type Attachment, type BaseProps, type Child, type CSSProperties, type Element, type Event } from '@lapisui/core';
+import { lazyChild, setAttribute } from '@lapisui/core/bridge';
+export { interaction as currentHost, setAttribute } from '@lapisui/core/bridge';
+import { effect, signal, type Signal } from '@lapisui/core/signals';
 
 let nextId = 0;
 /** A document-unique id for aria-* links between parts. */

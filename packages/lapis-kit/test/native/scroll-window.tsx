@@ -1,8 +1,8 @@
 // The window that scroll-window-e2e.mjs drives: a ScrollArea over all of it, that says where it stands.
 import * as process from 'lith:process';
 import { existsSync } from 'lith:fs';
-import { For, View, render } from 'lapisui';
-import { motionValue } from 'lapisui/motion';
+import { For, View, render } from '@lapisui/core';
+import { motionValue } from '@lapisui/core/motion';
 import * as U from '@lapisui/kit';
 
 const out = process.env['LITH_E2E_OUT'] ?? '.', offset = motionValue(0);

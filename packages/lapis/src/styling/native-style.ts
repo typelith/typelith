@@ -238,7 +238,7 @@ export class NodeStyle {
   }
 }
 
-// ───────── Types (the style property of lapisui/jsx-runtime; a subset of React's CSSProperties) ─────────
+// ───────── Types (the style property of @lapisui/core/jsx-runtime; a subset of React's CSSProperties) ─────────
 
 /** Absolute length: numbers are px; strings are px / rem / dpx. */
 export type AbsLength = number | `${number}px` | `${number}rem` | `${number}dpx`;

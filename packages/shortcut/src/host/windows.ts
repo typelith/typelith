@@ -1,5 +1,5 @@
 // Windows shortcuts:
-// - scope "app" (default): window-local shortcuts via Lapis's narrow internal window-key hook (./app.ts -> lapisui/window-runtime).
+// - scope "app" (default): window-local shortcuts via Lapis's narrow internal window-key hook (./app.ts -> @lapisui/core/window-runtime).
 // - scope "global": user32 RegisterHotKey / UnregisterHotKey (zero permissions, no keyboard hook), bound by ../gen/windows.gen.ts
 //   (`lith bindgen winmd` of Windows.Win32.winmd, roots in ../../bindgen/windows/win32.roots). The registrations live on one
 //   hotkey thread (windows-hotkey-thread.ts, a lith:worker blocked in GetMessageW) that is started by the first registration and
@@ -7,7 +7,7 @@
 //   `changes()` yields nothing and ends on close. A chord another program already holds is SYSTEM_POLICY
 //   (ERROR_HOTKEY_ALREADY_REGISTERED).
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed } from "@lapisui/core-types";
+import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { Worker } from "lith:worker";
 import { PostThreadMessageW } from "../gen/windows.gen.js";
 import { registerAppShortcut } from "./app.js";

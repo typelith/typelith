@@ -60,7 +60,7 @@
         "no-restricted-imports": [
           "error",
           {
-            "patterns": ["lapisui", "lapisui/*", "@lapisui/*"]
+            "patterns": ["@lapisui/core", "@lapisui/core/*", "@lapisui/*"]
           }
         ]
       }
@@ -72,7 +72,7 @@
           "error",
           {
             "paths": ["lith:ffi", "lith:internal:jit", "node:ffi", "#ffi"],
-            "patterns": ["lapisui", "lapisui/*", "@lapisui/*", "**/packages/llvm/src/host/**"]
+            "patterns": ["@lapisui/core", "@lapisui/core/*", "@lapisui/*", "**/packages/llvm/src/host/**"]
           }
         ]
       }

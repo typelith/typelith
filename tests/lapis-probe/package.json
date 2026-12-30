@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "lapisui": "file:../../packages/lapis",
+    "@lapisui/core": "file:../../packages/lapis",
     "@typelith/i18n": "file:../../packages/i18n"
   },
   "lith": {

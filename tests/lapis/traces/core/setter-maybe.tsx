@@ -1,6 +1,6 @@
-import { Text, View } from "lapisui";
-import { signal, effect } from "lapisui/signals";
-import { renderNativeTest, traceNodeCalls } from "lapisui/native-test";
+import { Text, View } from "@lapisui/core";
+import { signal, effect } from "@lapisui/core/signals";
+import { renderNativeTest, traceNodeCalls } from "@lapisui/core/native-test";
 traceNodeCalls(true);
 type MaybeAccessor<T> = T | (() => T);
 function read<T>(v: MaybeAccessor<T>): T {

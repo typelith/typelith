@@ -1,9 +1,9 @@
 // Long press: press({ onLongPress }) on the native host (gestures.ts; long press after 500 ms, cancelled by moving more than 8 px).
 // The timer is a host timer (event loop), so after pressing let the event loop run long enough (waitIoAsync). After a long press the pointer's release and click are swallowed; dragging cancels it.
 // A tap is onClick; a tap that must be pointer-only and not a drag is for the app to decide (detail and press point).
-import { View, press } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, screenX, screenY, nodeW, nodeH } from "lapisui/native-test";
+import { View, press } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, screenX, screenY, nodeW, nodeH } from "@lapisui/core/native-test";
 
 const log: string[] = [];
 let cell = 0;

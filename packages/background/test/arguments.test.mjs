@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { jobOptions, taskEntry, validId } from "../src/host/android-map.ts";
 
 const unsupported = error => error instanceof PlatformError && error.code === "UNSUPPORTED_OPTION";

@@ -1,6 +1,6 @@
-import { cls, Image, Text } from "lapisui"
+import { cls, Image, Text } from "@lapisui/core"
 import type { Node } from "../api/index.ts"
-import type { ClassValue, Child } from "lapisui"
+import type { ClassValue, Child } from "@lapisui/core"
 type LapisSpec = { class?: ClassValue; component?: () => Child }
 
 export function basicNode(node: Node): LapisSpec {

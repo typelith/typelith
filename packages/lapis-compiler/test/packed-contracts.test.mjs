@@ -46,7 +46,7 @@ function project(cwd, entry) {
   writeFileSync(join(cwd, "tsconfig.json"), JSON.stringify({
     compilerOptions: { strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, noImplicitReturns: true, noImplicitOverride: true,
       useDefineForClassFields: true, isolatedModules: true, verbatimModuleSyntax: true, module: "NodeNext",
-      moduleDetection: "force", customConditions: ["typelith", "lith"], jsx: "react-jsx", jsxImportSource: "lapisui" },
+      moduleDetection: "force", customConditions: ["typelith", "lith"], jsx: "react-jsx", jsxImportSource: "@lapisui/core" },
     files: [entry],
   }));
 }
@@ -62,7 +62,7 @@ test("a packed i18n installation needs no UI peer", t => {
     import { i18n } from "@typelith/i18n";
     import "@typelith/i18n/compiler";
     assert.ok(i18n);
-    assert.throws(() => import.meta.resolve("lapisui"), { code: "ERR_MODULE_NOT_FOUND" });
+    assert.throws(() => import.meta.resolve("@lapisui/core"), { code: "ERR_MODULE_NOT_FOUND" });
   `, true);
   project(cwd, "main.ts");
   writeFileSync(join(cwd, "main.ts"), `
@@ -77,10 +77,10 @@ test("a packed i18n installation needs no UI peer", t => {
 });
 
 test("packed aliases catch the same platform errors", t => {
-  const cwd = consumer(t, ["@lapisui/core-types", "@lapisui/app", "@lapisui/clipboard"]);
+  const cwd = consumer(t, ["@lapisui/capability-types", "@lapisui/app", "@lapisui/clipboard"]);
   probe(cwd, `
     import assert from "node:assert/strict";
-    import { PlatformError } from "@lapisui/core-types";
+    import { PlatformError } from "@lapisui/capability-types";
     import { PlatformError as App } from "@lapisui/app";
     import { PlatformError as Clipboard } from "@lapisui/clipboard";
     assert.equal(App, PlatformError);
@@ -91,30 +91,30 @@ test("packed aliases catch the same platform errors", t => {
 });
 
 test("packed motion alias and variants expand through the installed compiler", t => {
-  const cwd = consumer(t, ["lapisui", "@lapisui/compiler"]);
+  const cwd = consumer(t, ["@lapisui/core", "@lapisui/compiler"]);
   probe(cwd, `
     import assert from "node:assert/strict";
     import { transform } from "@lapisui/compiler";
     import "@lapisui/compiler/vite";
     import "@lapisui/compiler/theme";
-    import { tracked } from "lapisui/signals";
-    import { tracked as alias } from "lapisui/signals";
-    import { derive } from "lapisui/motion";
+    import { tracked } from "@lapisui/core/signals";
+    import { tracked as alias } from "@lapisui/core/signals";
+    import { derive } from "@lapisui/core/motion";
     assert.equal(tracked, alias);
     assert.equal(typeof derive, "function");
-    assert.match(transform({file:"a.ts",text:'import { variants } from "lapisui"; const x = variants({base:"flex"});'}).code, /recipeFromJSON/);
+    assert.match(transform({file:"a.ts",text:'import { variants } from "@lapisui/core"; const x = variants({base:"flex"});'}).code, /recipeFromJSON/);
   `);
   project(cwd, "main.tsx");
   const file = join(cwd, "main.tsx");
-  // The module of the keyframes has no other import: what their macro calls must come with `lapisui/motion`.
+  // The module of the keyframes has no other import: what their macro calls must come with `@lapisui/core/motion`.
   writeFileSync(join(cwd, "fade.ts"), `
-    import { keyframes as frames } from "lapisui/motion";
+    import { keyframes as frames } from "@lapisui/core/motion";
     export const fade = frames({from:{opacity:0},to:{opacity:1}});
   `);
   writeFileSync(file, `
     import { fade } from "./fade.js";
-    import { variants, View } from "lapisui";
-    import { renderNativeTest } from "lapisui/testing";
+    import { variants, View } from "@lapisui/core";
+    import { renderNativeTest } from "@lapisui/core/testing";
     const recipe = variants({base:"flex"});
     const app = renderNativeTest(() => <View class={recipe()} style={{animationName:fade,animationDuration:200}}/>);
     app.frame();
@@ -126,7 +126,7 @@ test("packed motion alias and variants expand through the installed compiler", t
     buildProgram([mode, "--project", join(cwd, "tsconfig.json"), "--jobs", "4", "-o", exe], { cwd });
     assert.equal(execFileSync(exe, [], { ...options, cwd, env: { ...process.env, LITH_UI_WINDOW: "0", LITH_UI_RENDERER: "reference" } }).trim(), "true");
   }
-  writeFileSync(file, 'import { keyframes as frames } from "lapisui/motion"; const value = {from:{opacity:0}}; console.log(frames(value));');
+  writeFileSync(file, 'import { keyframes as frames } from "@lapisui/core/motion"; const value = {from:{opacity:0}}; console.log(frames(value));');
   const rejected = spawnSync(nativeLith(), ["check", "--project", join(cwd, "tsconfig.json")], { ...options, cwd });
   assert.equal(rejected.status, 1);
   assert.match(rejected.stdout + rejected.stderr, /keyframes takes one object literal/);

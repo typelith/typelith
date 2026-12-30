@@ -1,5 +1,5 @@
 // E2E program for @lapisui/window on Android: an application with a surface. The first close request is declined, the second is not.
-import { View, render } from "lapisui";
+import { View, render } from "@lapisui/core";
 import { PlatformError, asDesktopWindow, currentWindow, openWindow } from "@lapisui/window";
 import { logLine } from "../../../android/test-support/log.js";
 

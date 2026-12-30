@@ -1,16 +1,16 @@
-import { View, Text } from "lapisui";
+import { View, Text } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
 // ref and children.
 //   - `let el!: number; ref={el}`: transformed into an assignment (properties too); `ref={(n) => …}` is called; the node handle is the ref (focus(el) works).
-//   - ref on a component is an ordinary property: the component declares `ref?: (n: import("lapisui").Element) => void` and forwards it to an element (`ref={props.ref}` is a call, not an assignment); a component that does not declare it
+//   - ref on a component is an ordinary property: the component declares `ref?: (n: import("@lapisui/core").Element) => void` and forwards it to an element (`ref={props.ref}` is a call, not an assignment); a component that does not declare it
 //     receives nothing.
 //   - children is a function returning child nodes (`children?: Child`), used as `{props.children}` in the component; undefined without children. Render props are passed as they are.
 // children is a function evaluated inside the component, so the children are built after the component's own elements; a ref on a component must be forwarded by it.
 //
-import { For, type Child } from "lapisui";
-import { renderNativeTest, traceNodeCalls, focus, activeElement, firstChildOf, nextSiblingOf, kindOf, textOf } from "lapisui/native-test";
+import { For, type Child } from "@lapisui/core";
+import { renderNativeTest, traceNodeCalls, focus, activeElement, firstChildOf, nextSiblingOf, kindOf, textOf } from "@lapisui/core/native-test";
 traceNodeCalls(true);
 function show(n: number): string {
     const k = kindOf(n);
@@ -27,7 +27,7 @@ function show(n: number): string {
 }
 function Card(props: {
     title: string;
-    ref?: (n: import("lapisui").Element) => void;
+    ref?: (n: import("@lapisui/core").Element) => void;
     children?: Child;
 }) {
     return (<View ref={props.ref} class="p-2">
@@ -37,7 +37,7 @@ function Card(props: {
 }
 // ref declared: forwarded to the button inside
 function Fancy(props: {
-    ref?: (n: import("lapisui").Element) => void;
+    ref?: (n: import("@lapisui/core").Element) => void;
     children?: Child;
 }) {
     const kids = props.children;
@@ -48,7 +48,7 @@ function Fancy(props: {
     </View>);
 }
 function Pair(props: {
-    ref?: (n: import("lapisui").Element) => void;
+    ref?: (n: import("@lapisui/core").Element) => void;
 }) {
     return <><Text ref={props.ref}>first</Text><Text>second</Text></>;
 }

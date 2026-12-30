@@ -1,5 +1,5 @@
-import { View, Text } from "lapisui";
-import { renderNativeTest, traceNodeCalls } from "lapisui/native-test";
+import { View, Text } from "@lapisui/core";
+import { renderNativeTest, traceNodeCalls } from "@lapisui/core/native-test";
 import { t, msg, plural, select, selectOrdinal, num } from "@typelith/i18n/macro";
 import { i18n, translate } from "@typelith/i18n/lapis";
 // The language is not reactive. t`…` is compiled per language into functions and the call site keeps only a dense id; after i18n.setLocale installs the catalog, refresh() rebuilds from the root,

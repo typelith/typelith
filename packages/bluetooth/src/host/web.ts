@@ -1,5 +1,5 @@
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, unsupported, webError, type Feed } from "@lapisui/core-types";
+import { PlatformError, unsupported, webError, type Feed } from "@lapisui/capability-types";
 import { GATT_TIMEOUT_MS } from "../gatt.js";
 import { uuid } from "../uuid.js";
 

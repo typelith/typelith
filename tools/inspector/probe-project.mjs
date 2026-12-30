@@ -12,15 +12,15 @@ export function probeDir(name) {
 }
 
 /**
- * Puts `dir/tsconfig.json` on the paths of the examples. The pages also read renderer internals (lapisui/native,
- * lapisui/native-test, lapisui/compositor), which are sealed from apps, so those are mapped as the probe maps them.
+ * Puts `dir/tsconfig.json` on the paths of the examples. The pages also read renderer internals (@lapisui/core/native,
+ * @lapisui/core/native-test, @lapisui/core/compositor), which are sealed from apps, so those are mapped as the probe maps them.
  */
 export function probeProject(dir) {
   const config = file => JSON.parse(readFileSync(join(lith, file), "utf8"));
   const from = (base, paths) => Object.fromEntries(Object.entries(paths).map(([key, list]) =>
     [key, list.map(path => relative(dir, resolve(lith, base, path)))]));
   const probe = config("tests/lapis-probe/tsconfig.trace.json").compilerOptions.paths;
-  const sealed = Object.fromEntries(["lapisui/native", "lapisui/native-test", "lapisui/compositor"].map(key => [key, probe[key]]));
+  const sealed = Object.fromEntries(["@lapisui/core/native", "@lapisui/core/native-test", "@lapisui/core/compositor"].map(key => [key, probe[key]]));
   const project = JSON.parse(readFileSync(join(dir, "tsconfig.json"), "utf8"));
   project.extends = relative(dir, join(lith, "examples/tsconfig.base.json"));
   project.compilerOptions = { ...project.compilerOptions,

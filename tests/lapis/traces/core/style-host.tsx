@@ -1,8 +1,8 @@
-import { Theme, Portal, View, Input } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, styleField } from "lapisui/native-test";
-import { presented } from "lapisui/compositor";
+import { Theme, Portal, View, Input } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, styleField } from "@lapisui/core/native-test";
+import { presented } from "@lapisui/core/compositor";
 
 const outer = signal("#ff0000"), fixed = signal(true), go = signal(false);
 let parent = 0, child = 0, portal = 0, input = 0;

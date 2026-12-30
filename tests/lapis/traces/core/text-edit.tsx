@@ -1,9 +1,9 @@
-import type { Event, InputEvent, CompositionEvent, InputElement } from "lapisui";
-import { View, Text, Input, TextArea } from "lapisui";
-import { signal } from "lapisui/signals";
-import { charset } from "lapisui/input";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, focus, blur, activeElement, screenX, screenY, firstChildOf, getSelection, Modifier } from "lapisui/native-test";
+import type { Event, InputEvent, CompositionEvent, InputElement } from "@lapisui/core";
+import { View, Text, Input, TextArea } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { charset } from "@lapisui/core/input";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, focus, blur, activeElement, screenX, screenY, firstChildOf, getSelection, Modifier } from "@lapisui/core/native-test";
 // <Input> / <TextArea> are built on EditCore; in the headless runtime a virtual platform plays T0.
 // IME composition (pinyin, Japanese conversion, Korean), event order (compositionstart → (beforeinput → compositionupdate → input)* → compositionend),
 // controlled value reconciliation and rebase (version conflicts made by delay), filter rules (skipped while composing, applied on commit), uncontrolled (defaultValue), click positioning / drag selection / double-click word selection,

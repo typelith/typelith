@@ -13,7 +13,7 @@
 // host's, not a screen rectangle the contract can vouch for). iconAsTemplate has no Linux counterpart and is ignored.
 // One tray per program: the exporter is one per connection.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed, type PlatformErrorCode } from "@lapisui/core-types";
+import { PlatformError, type Feed, type PlatformErrorCode } from "@lapisui/capability-types";
 import { DBusError, DBusTransport, Out, dbusServiceAbsent, platformCode, type DBusExport, type ExportHandler, type ExportedCall } from "@typelith/dbus";
 import { programName, republish } from "@typelith/dbus/service";
 import * as fs from "lith:fs";
@@ -21,7 +21,7 @@ import * as process from "lith:process";
 import { DBUS_MEMBERS } from "../gen/linux.dbus.gen.js";
 import { DBUS_EXPORT_DECLS } from "../gen/linux.dbus-export.gen.js";
 import { DBus, StatusNotifierWatcher, installTransport } from "../gen/linux.gen.js";
-import { type EventFeed, queuedFeed } from "@lapisui/core-types/feed";
+import { type EventFeed, queuedFeed } from "@lapisui/capability-types/feed";
 import { MenuModel } from "./linux-menu.js";
 
 const BUS = { kind: "session" } as const;

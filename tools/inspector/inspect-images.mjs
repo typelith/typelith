@@ -7,9 +7,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { startPage } from "./inspect-page.mjs";
 
-const source = `import { View, Image } from "lapisui";
-import { renderNativeTest } from "lapisui/native-test";
-import { signal } from "lapisui/signals";
+const source = `import { View, Image } from "@lapisui/core";
+import { renderNativeTest } from "@lapisui/core/native-test";
+import { signal } from "@lapisui/core/signals";
 const wide = signal(true);
 const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 function App() {

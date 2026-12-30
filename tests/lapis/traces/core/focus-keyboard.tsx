@@ -1,13 +1,13 @@
 import { Dialog } from "@lapisui/primitives";
-import { View, Input, Show, a11y } from "lapisui";
+import { View, Input, Show, a11y } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal } from "lapisui/signals";
+import { signal } from "@lapisui/core/signals";
 // Keyboard focus: Tab / Shift+Tab order (positive tabIndex first, 0 in document order, -1 / disabled /
 // hidden skipped, aria-disabled kept), a scroll container that overflows without focusable content enters Tab order, the default focus ring appears only under focus-visible (the author's outline / ring and
 // outline-none turn it off), focus() and Tab scroll the focused node into view (preventScroll does not), aria-disabled is not activated by Enter / Space / click, keyboard scrolling of scroll containers
 // (arrows, PageUp / PageDown, Home / End, space; not inside inputs; not when preventDefault was called), a modal Dialog traps Tab.
 import { reg, h, exact as nm, state, absX, absY } from "./trace-nodes.js";
-import { renderNativeTest, focus, blur, tabOrder, isFocusable, styleField, Modifier } from "lapisui/native-test";
+import { renderNativeTest, focus, blur, tabOrder, isFocusable, styleField, Modifier } from "@lapisui/core/native-test";
 // outline width, offset and color and ring width of the resolved style (styleField indices: the order of fields in crates/lapis/style-fields.json)
 const OUTLINE_W = 76;
 const OUTLINE_OFFSET = 77;

@@ -190,7 +190,7 @@ async function lithBuild(project, mode, exe) {
 /** `lith build` of `root/main.ts` (dev or release, platform condition lith-linux): the executable path; throws with the compiler output on failure. */
 export async function build(root, lith, mode, exeName = "program", options = {}) {
   const project = join(root, "tsconfig.json");
-  // `options.extends`: a tsconfig of the repo to build on (a Lapis program: tests/lapis-probe/tsconfig.trace.json, which maps lapisui/*); `options.main`: the entry
+  // `options.extends`: a tsconfig of the repo to build on (a Lapis program: tests/lapis-probe/tsconfig.trace.json, which maps @lapisui/core/*); `options.main`: the entry
   writeFileSync(project, JSON.stringify({
     extends: options.extends ?? join(lith, "packages/tsconfig/tsconfig.json"),
     compilerOptions: options.extends === undefined ? { lib: ["esnext", "lith.web", "lith"] } : {}, files: [options.main ?? "main.ts"], ...(options.extends === undefined ? {} : { include: [] }),

@@ -52,7 +52,7 @@ export interface TextFieldProps<T extends InputElement> extends BaseProps<T> {
   autoCorrect?: boolean | undefined; spellCheck?: boolean | undefined;
   /** iOS UITextInputPasswordRules description (other platforms ignore it). */
   passwordRules?: string | undefined;
-  /** Declarative synchronous filters (`lapisui/input`). */
+  /** Declarative synchronous filters (`@lapisui/core/input`). */
   filter?: readonly InputFilter[] | undefined;
   /** Not cancelable natively; browser semantics on the Web. */
   onBeforeInput?: ((event: InputEvent<T>) => void) | undefined;

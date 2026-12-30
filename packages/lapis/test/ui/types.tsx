@@ -1,6 +1,6 @@
-import { View, Text, Input } from 'lapisui';
-import type { PointerEvent, InputElement, Element, Navigation, Event } from 'lapisui';
-import {signal} from 'lapisui/signals';
+import { View, Text, Input } from '@lapisui/core';
+import type { PointerEvent, InputElement, Element, Navigation, Event } from '@lapisui/core';
+import {signal} from '@lapisui/core/signals';
 import {Dialog,Menu,Tabs,Checkbox,tooltip,toast,Toaster} from '@lapisui/primitives';
 // @lapisui/primitives: compound statics in JSX, controlled props, attachments
 const checked=signal<boolean|'indeterminate'>(false);
@@ -19,8 +19,8 @@ const components=<View>
 void components;void toast('saved',{duration:1000}).dismiss;
 // @ts-expect-error placement is one of the 12 sides / alignments
 const badPlacement=<Menu.Content placement="middle"/>;void badPlacement;
-import {ref,For,Show,createContext} from 'lapisui';
-import type {Child,ClassValue,InputProps,ViewProps} from 'lapisui';
+import {ref,For,Show,createContext} from '@lapisui/core';
+import type {Child,ClassValue,InputProps,ViewProps} from '@lapisui/core';
 const input=ref<InputElement>();
 const props:InputProps={ref:input,onInput:e=>{const value:string=e.currentTarget.value;void value;}};
 const context=createContext('x');
@@ -53,10 +53,10 @@ void new PointerEvent('pointerdown');
 input.value?.innerHTML;
 // @ts-expect-error Context value is readonly
 context.value='x';
-import {onMount} from 'lapisui';
+import {onMount} from '@lapisui/core';
 
-import {Await,Suspense,Theme,Window} from 'lapisui';
-import {ResizeObserver} from 'lapisui';
+import {Await,Suspense,Theme,Window} from '@lapisui/core';
+import {ResizeObserver} from '@lapisui/core';
 const asyncUI=<Suspense fallback={<Text>loading</Text>}><Await of={Promise.resolve('ok')} catch={error=><Text>{String(error)}</Text>}>{(value,pending)=><Text>{value.value.toUpperCase()}{pending.value}</Text>}</Await></Suspense>;
 const theme=<Theme.Provider value={{colors:{'brand-500':'red'}}}><View style={{width:Window.innerWidth/2,height:Window.innerHeight}}/></Theme.Provider>;
 // @ts-expect-error unknown theme token
@@ -83,9 +83,9 @@ new Theme();
 const resize=new ResizeObserver(entries=>{const width:number=entries[0]!.contentRect.width;void width;});
 resize.disconnect();void asyncUI;void theme;
 
-import {VirtualList, RecycleList} from 'lapisui';
-import type {VirtualListProps, RecycleListProps, VirtualListElement} from 'lapisui';
-import {tracked} from 'lapisui/signals';
+import {VirtualList, RecycleList} from '@lapisui/core';
+import type {VirtualListProps, RecycleListProps, VirtualListElement} from '@lapisui/core';
+import {tracked} from '@lapisui/core/signals';
 const listRef = ref<VirtualListElement>();
 const items = tracked.Array([{id:1,kind:'message'}]);
 const lists = <View><VirtualList each={items} by={x=>x.id} size={(item,index)=>item.id+index+20} ref={listRef} columns={width=>width>500?2:1} anchor="end" group={x=>x.kind} header={key=><Text>{String(key)}</Text>} stickyHeaders horizontal overscan={40} endThreshold={80} onStartReached={()=>{}} onEndReached={()=>{}}>{(item,index)=><Text>{item.id}{index.value}</Text>}</VirtualList><RecycleList each={items} estimateSize={20} itemType={x=>x.kind}>{(item,index)=><Text>{item.value.id}{index.value}</Text>}</RecycleList></View>;
@@ -102,8 +102,8 @@ const badRecycle: RecycleListProps<number> = {each:[1],size:2,children:item=>{it
 listRef.value?.scrollToIndex(1,{align:'middle'});
 void lists; void top;
 
-import {Portal,portal} from 'lapisui';
-import type {PortalHandle} from 'lapisui';
+import {Portal,portal} from '@lapisui/core';
+import type {PortalHandle} from '@lapisui/core';
 const layered=<Portal modal><Text>auto</Text></Portal>;
 const topmost=<Portal target={Window.topLayer} modal><Text>top</Text></Portal>;
 // @ts-expect-error the old mount prop is gone
@@ -113,8 +113,8 @@ async function closeLater(){await using closing=portal(()=><Text>bye</Text>);voi
 const listened=(el:Element)=>{const fn=(e:Event)=>void e.type;el.addEventListener('pointerdown',fn);el.removeEventListener('pointerdown',fn);return el.contains(Window.root);};
 void layered;void topmost;void oldPortal;void closeLater;void listened;
 
-import {NavigationStack,Single,ListDetail} from 'lapisui';
-import type {Scene,NavigationEntries} from 'lapisui';
+import {NavigationStack,Single,ListDetail} from '@lapisui/core';
+import type {Scene,NavigationEntries} from '@lapisui/core';
 type Route={kind:'list'}|{kind:'mail';id:string};
 function Routes(){
   const stack:NavigationEntries<Route>=NavigationStack.entries<Route>({initial:[{kind:'list'}],url:{encode:es=>'/'+es.length,decode:()=>[{kind:'list'}]}});
@@ -133,7 +133,7 @@ function Routes(){
 const nav2:Navigation=Window.navigation;nav2.addEventListener('navigate',e=>{if(e.canIntercept)e.intercept({handler:async()=>{}});});void nav2.back().finished;void Routes;
 
 import {buttonVariants} from './button-recipe.js';
-import {variants} from 'lapisui';
+import {variants} from '@lapisui/core';
 const buttonStyle = buttonVariants({variant:'ghost',size:'sm',class:'p-1'});
 // @ts-expect-error undeclared size
 buttonVariants({size:'tiny'});
@@ -149,8 +149,8 @@ toggled({on:true});
 // @ts-expect-error not a boolean axis
 buttonVariants({variant:true});
 // Handlers see their own element as currentTarget; one standalone handler serves Input and TextArea without casts
-import {TextArea, Scroll} from 'lapisui';
-import type {InputEvent, KeyboardEvent as KeyEvent, ScrollElement} from 'lapisui';
+import {TextArea, Scroll} from '@lapisui/core';
+import type {InputEvent, KeyboardEvent as KeyEvent, ScrollElement} from '@lapisui/core';
 function onFieldInput(e: InputEvent<InputElement>): void { const v: string = e.currentTarget.value; void v; }
 const fields=<View><Input onInput={onFieldInput}/><TextArea onInput={onFieldInput}/><Scroll onScroll={(e: Event<ScrollElement>)=>{const top:number=e.currentTarget.scrollTop;void top;}}/></View>;
 const keys=<View onKeyDown={(e: KeyEvent<Element>)=>e.currentTarget.focus()}/>;

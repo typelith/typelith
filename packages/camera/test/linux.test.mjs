@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 import { buildLinuxProgram, find, missing } from "../../../tests/linux-env/harness.mjs";
 import { sessionSkip, startSession } from "../../../tools/platform-env/linux-session.mjs";
 import { resolve } from "node:path";
@@ -36,7 +36,7 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 async function cameraHost(owner) {
   const state = { owner, calls: [], closed: [], matches: new Map(), remotes: 0 };
   const host = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-    "lapisui/window-runtime": "export const currentLifecycle = () => state.owner;",
+    "@lapisui/core/window-runtime": "export const currentLifecycle = () => state.owner;",
     "@typelith/dbus": `
       export const fds = {}, dbusErrorName = () => null, dbusServiceAbsent = () => false, platformCode = () => null;
       export class DBusTransport {

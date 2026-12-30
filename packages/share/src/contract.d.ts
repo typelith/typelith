@@ -1,4 +1,4 @@
-import type { Lease, Source } from "@lapisui/core-types";
+import type { Lease, Source } from "@lapisui/capability-types";
 
 export interface SharePayload {
   title?: string;

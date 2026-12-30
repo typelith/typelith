@@ -1,6 +1,6 @@
 // Built by ../android-foreground.test.mjs, which reads the service and its notification from the system after each line.
 import { Worker } from "lith:worker";
-import { View, render } from "lapisui";
+import { View, render } from "@lapisui/core";
 import { startForeground, type ForegroundOptions, type ForegroundService } from "@lapisui/notifications/foreground";
 import { logLine } from "../../../android/test-support/log.js";
 

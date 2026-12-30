@@ -1,6 +1,6 @@
 // Android: @lapisui/calendar main entry: zero-permission ACTION_INSERT handoff to the system calendar editor.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { Intent, Uri } from "../gen/android.gen.js";
 import { applicationContext } from "./android-bridge.js";
 

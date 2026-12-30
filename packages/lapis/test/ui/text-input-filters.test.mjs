@@ -1,4 +1,4 @@
-// Filter rules of lapisui/input (data, encoding) and their TS execution (same cases as the tests of crates/lapis-edit/src/filter.rs).
+// Filter rules of @lapisui/core/input (data, encoding) and their TS execution (same cases as the tests of crates/lapis-edit/src/filter.rs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';

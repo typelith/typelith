@@ -3,7 +3,7 @@
  * shortcuts share. `enabled` as a string means disabled, with the reason. `resolveMenu` turns a menu into the host's native menu items
  * (LH-1 `NativeMenuItem`: only ids cross to the host) and the lookup from an id back to its command.
  */
-import type { NativeMenuItem } from 'lapisui';
+import type { NativeMenuItem } from '@lapisui/core';
 
 export interface Command {
   readonly kind?: 'command';

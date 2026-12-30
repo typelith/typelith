@@ -1,8 +1,8 @@
-import { Text, View, a11y } from "lapisui";
+import { Text, View, a11y } from "@lapisui/core";
 import { Button as LapisButton } from "@lapisui/primitives/button";
-import { signal, type Signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, dispatch, traceNodeCalls, firstChildOf, nextSiblingOf, kindOf, textOf, getAttribute } from "lapisui/native-test";
+import { signal, type Signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, dispatch, traceNodeCalls, firstChildOf, nextSiblingOf, kindOf, textOf, getAttribute } from "@lapisui/core/native-test";
 traceNodeCalls(true);
 function dump(n: number, depth: number): void {
     const pad = "  ".repeat(depth);
@@ -22,10 +22,10 @@ function dump(n: number, depth: number): void {
 interface ButtonProps {
     label: () => string;
     class?: string;
-    onClick?: (e: import("lapisui").MouseEvent) => void;
-    use?: readonly import("lapisui").Attachment<import("lapisui").Element>[];
+    onClick?: (e: import("@lapisui/core").MouseEvent) => void;
+    use?: readonly import("@lapisui/core").Attachment<import("@lapisui/core").Element>[];
     disabled?: boolean;
-    ref?: (n: import("lapisui").Element) => void;
+    ref?: (n: import("@lapisui/core").Element) => void;
 }
 // remaining properties spread onto the element (the splitProps idiom)
 function Button({ label, ...rest }: ButtonProps) {

@@ -1,6 +1,6 @@
 import type * as Contract from "../contract.d.ts";
-import { mediaRequest, PlatformError, unsupported, webError } from "@lapisui/core-types";
-import { connectionOf, progressOf, statusChanges, statusOf } from "@lapisui/core-types/playback-web";
+import { mediaRequest, PlatformError, unsupported, webError } from "@lapisui/capability-types";
+import { connectionOf, progressOf, statusChanges, statusOf } from "@lapisui/capability-types/playback-web";
 
 export const openVideoPlayer: typeof Contract.openVideoPlayer = async (source, options = {}) => {
   const doc = globalThis.document ?? unsupported();

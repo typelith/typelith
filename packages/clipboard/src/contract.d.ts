@@ -1,4 +1,4 @@
-import type { Bytes } from "@lapisui/core-types";
+import type { Bytes } from "@lapisui/capability-types";
 
 export interface ClipboardWriteOptions {
   sensitive?: boolean;

@@ -66,20 +66,20 @@ export const GROUPS = [
   { id: "@lapisui/primitives", packages: ["@lapisui/primitives"] },
   { id: "@lapisui/kit", packages: ["@lapisui/kit"] },
   { id: "gallery", packages: ["lapis-ui-gallery"] },
-  { id: "lapis", packages: ["lapisui"] },
-  { id: "lapis-related", packages: ["@lapisui/primitives", "@lapisui/kit", "lapis-ui-gallery", "lapisui", "@lapisui/compiler"], modules: ["lith:native:lapis"] },
+  { id: "lapis", packages: ["@lapisui/core"] },
+  { id: "lapis-related", packages: ["@lapisui/primitives", "@lapisui/kit", "lapis-ui-gallery", "@lapisui/core", "@lapisui/compiler"], modules: ["lith:native:lapis"] },
 ];
 const SCOPE = GROUPS.find(g => g.id === "lapis-related");
 const GALLERY = GROUPS.find(g => g.id === "gallery");
 const SHARED = "@lapisui/primitives:src/components/shared.ts";
-const DOM = "lapisui:src/host/native/session.ts";
+const DOM = "@lapisui/core:src/host/native/session.ts";
 /** Functions reported individually. */
 export const WATCHED = [defKey(SHARED, "part"), defKey(SHARED, "mergeStyle"), defKey(SHARED, "ariaProps"), defKey(DOM, "applyPredicates")];
 export const CDP = defKey("std:src/values/object.ts", "__rt_copyDataProperties");
-export const ELEMENT_VIEW = defKey("lapisui:src/runtime/runtime.ts", "ElementView");
+export const ELEMENT_VIEW = defKey("@lapisui/core:src/runtime/runtime.ts", "ElementView");
 const SUBSTRING = defKey("std:src/text/string.ts", "String$substring");
 /** Effect constructors whose call sites the audit tracks (lapis adds them); matched by package + declaration path. */
-export const EFFECTS = [{ pkg: "lapisui", declPath: "attrEffect" }, { pkg: "lapisui", declPath: "styleEffect" }];
+export const EFFECTS = [{ pkg: "@lapisui/core", declPath: "attrEffect" }, { pkg: "@lapisui/core", declPath: "styleEffect" }];
 const ALLOWED_PROPS_HEAP = new Set(["dynamic-component", "shape-cap", "stored-to-heap"]);
 const FATES = ["sroa", "removed", "stack", "heap"], KINDS = ["object-literal", "class-new", "array-literal", "closure", "object-rest"];
 const REASONS = ["escapes", "cap-exceeded", "materialized-rest", "not-eligible", "not-analyzed"];

@@ -1,5 +1,5 @@
 // Pure helpers for @lapisui/picker on Android (android.ts; unit-tested without a device).
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import type * as Contract from "../contract.ts";
 
 /** Collects unique MIME types from FileType filters; returns empty array when unconstrained. */

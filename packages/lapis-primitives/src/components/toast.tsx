@@ -1,10 +1,10 @@
 /** toast() and <Toaster>: a session queue of notifications, shown in window.topLayer above every layer and modal.
  *  The first-order API follows sonner (toast.success / .error / .info / .warning / .loading / .promise, stacking with an expanded state,
  *  swipe to dismiss) without React: the same headless parts on the Web and the native host. */
-import { a11y, focusWithin, For, Portal, Text, View, Window, type ClassValue, type Child, type ViewProps as BaseViewProps, type MouseEvent, swipe } from 'lapisui';
-import { inWindow, sessionService } from 'lapisui/bridge';
+import { a11y, focusWithin, For, Portal, Text, View, Window, type ClassValue, type Child, type ViewProps as BaseViewProps, type MouseEvent, swipe } from '@lapisui/core';
+import { inWindow, sessionService } from '@lapisui/core/bridge';
 import { Button } from './button.js';
-import { computed, defer, effect, signal, untracked } from 'lapisui/signals';
+import { computed, defer, effect, signal, untracked } from '@lapisui/core/signals';
 import { currentHost, renderPart, later, uid } from './shared.js';
 import { dismissBranch } from './behaviors.js';
 

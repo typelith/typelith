@@ -1,11 +1,11 @@
-// Android (@lapisui/window): the Lapis surface lifecycle (lapisui/window-runtime) owns closing, as on every native platform: Back asks
+// Android (@lapisui/window): the Lapis surface lifecycle (@lapisui/core/window-runtime) owns closing, as on every native platform: Back asks
 // the guards, and a closed window finishes the Activity. LapisWindow (crates/lapis-host/android) adds the title, FLAG_SECURE and
 // focus / blur / resize. An application has one window: openWindow is NOT_IMPLEMENTED until a second Activity can show a surface.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed } from "@lapisui/core-types";
-import { queuedFeed } from "@lapisui/core-types/feed";
+import { PlatformError, type Feed } from "@lapisui/capability-types";
+import { queuedFeed } from "@lapisui/capability-types/feed";
 import { androidApplication, createAndroidBinding } from "@typelith/android";
-import type { WindowLifecycle } from "lapisui/window-runtime";
+import type { WindowLifecycle } from "@lapisui/core/window-runtime";
 import { JNI_TABLE } from "../gen/android.jni.gen.js";
 import { LapisContext, LapisWindow, installTransport } from "../gen/android.gen.js";
 import { mounted } from "./lifecycle.js";

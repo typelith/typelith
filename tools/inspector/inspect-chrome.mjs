@@ -21,8 +21,8 @@ function findChrome() {
   return files.find(file => { try { accessSync(file, constants.X_OK); return true; } catch { return false; } });
 }
 
-const program = (base, size) => `import { View } from "lapisui";
-import { renderNativeTest } from "lapisui/native-test";
+const program = (base, size) => `import { View } from "@lapisui/core";
+import { renderNativeTest } from "@lapisui/core/native-test";
 function App() {
   return <View class="w-full h-full bg-white p-4"><View class="size-${size} bg-blue-500"/></View>;
 }

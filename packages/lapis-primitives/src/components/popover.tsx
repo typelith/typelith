@@ -1,8 +1,8 @@
 /** Popover: non-modal content anchored to its trigger, in an automatic Portal layer. */
-import { createContext, Show, Portal, type Child, type ViewProps as BaseViewProps, type Element, type Event } from 'lapisui';
+import { createContext, Show, Portal, type Child, type ViewProps as BaseViewProps, type Element, type Event } from '@lapisui/core';
 import { type ButtonProps as BaseButtonProps } from './button.js';
-import { anchorArrow } from 'lapisui/bridge';
-import { defer, effect, signal, untracked } from 'lapisui/signals';
+import { anchorArrow } from '@lapisui/core/bridge';
+import { defer, effect, signal, untracked } from '@lapisui/core/signals';
 import { Controllable, renderPart, later, openState, uid } from './shared.js';
 import { anchored, fitted } from './anchored.js';
 import { dismiss, focusTrap, returnFocus } from './behaviors.js';

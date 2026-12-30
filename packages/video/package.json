@@ -8,13 +8,13 @@
     ".": "./src/index.ts",
     "./preview": "./src/preview.ts"
   },
-  "peerDependencies": { "lapisui": "workspace:*" },
+  "peerDependencies": { "@lapisui/core": "workspace:*" },
   "dependencies": {
     "@lapisui/audio": "workspace:*",
     "@lapisui/camera": "workspace:*",
     "@typelith/android": "workspace:*",
     "@typelith/bindgen-runtime": "workspace:*",
-    "@lapisui/core-types": "workspace:*"
+    "@lapisui/capability-types": "workspace:*"
   },
   "imports": {
     "#preview": {

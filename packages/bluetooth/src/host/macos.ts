@@ -3,8 +3,8 @@
 // belongs to the manager that found it, so there is one; its delegate is there only while a scan or a connection is,
 // which is what lets the program end. A write asks for a response.
 import type { BleConnection, Characteristic, Device, scan as Scan } from "../contract.d.ts";
-import { ownBytes, PlatformError, type Bytes, type Feed } from "@lapisui/core-types";
-import { queuedFeed } from "@lapisui/core-types/feed";
+import { ownBytes, PlatformError, type Bytes, type Feed } from "@lapisui/capability-types";
+import { queuedFeed } from "@lapisui/capability-types/feed";
 import { execPath } from "lith:process";
 import { swiftTransport } from "@typelith/darwin";
 import * as CB from "../gen/macos.gen.js";

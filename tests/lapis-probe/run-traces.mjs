@@ -269,7 +269,7 @@ function writeD60SuitePackageJson(suiteDir, tempDir) {
   }
 
   // Only declare `lapis` directly so `lapis-compiler` is discovered transitively via the macro field (`packages/lapis/package.json`).
-  const deps = { lapisui: `file:${join(LITH_DIR, "packages/lapis")}` };
+  const deps = { "@lapisui/core": `file:${join(LITH_DIR, "packages/lapis")}` };
   const macros = {
     "@lapisui/compiler": theme === undefined ? lapisOpts : { ...lapisOpts, theme: resolve(suiteDir, theme) },
   };

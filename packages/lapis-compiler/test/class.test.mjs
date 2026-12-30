@@ -11,7 +11,7 @@ import { parseColor as styleColor } from '../dist/lapis-compiler/src/style-props
 import { lapis, T, macro, contributions } from './support/lapis-segment.mjs';
 import { createContext, nativeModule } from './support/native-module.mjs';
 import { assertTargetRejected } from './support/transform-options.mjs';
-const head = 'import {View,Text} from "lapisui";';
+const head = 'import {View,Text} from "@lapisui/core";';
 function tx(body, ctx = createContext()) {
   const result = transform({ file: 'c.tsx', text: head + body, options: { theme: ctx.theme } });
   ctx.add(result.collections);
@@ -23,7 +23,7 @@ function tx(body, ctx = createContext()) {
 function viewClass(value, theme) {
   const f = lapis('app:c.tsx');
   const expr = typeof value === 'string' ? f.str(value) : value(f);
-  const site = f.w.withPosOrigin(42, T.NO_NODE, () => f.jsx('lapisui:src/dom/elements.ts#View', { class: expr }));
+  const site = f.w.withPosOrigin(42, T.NO_NODE, () => f.jsx('@lapisui/core:src/dom/elements.ts#View', { class: expr }));
   const project = { dev: false, dir: '/app', locales: ['en'], readText: file => file === '/app/lith.theme.ts' ? theme : undefined };
   const { diagnostics } = f.run(macro, site, { project });
   return { diagnostics, entries: contributions(f.w) };
@@ -79,7 +79,7 @@ test('conflicts inside one literal are compile errors; refinements, variants and
   }
   assert.throws(() => tx('const v=<View class="text-sm text-base"/>;'), /class 'text-base' conflicts with 'text-sm' .*both set font-size/);
   const f = lapis();
-  const style = f.call('lapisui:src/host/native/session.ts#styleOf', f.n, [f.str('m-1 m-2')]);
+  const style = f.call('@lapisui/core:src/host/native/session.ts#styleOf', f.n, [f.str('m-1 m-2')]);
   assert.match(f.run(macro, style).diagnostics[0].message, /conflicts with 'm-1'/);
   for (const literal of ['p-4 pl-2', 'inset-0 top-2', 'flex-1 basis-0', 'truncate whitespace-normal', 'hover:bg-blue-500 bg-red-500', 'sm:p-2 p-4', 'px-4 py-2', 'group group/row', 'text-sm leading-6', 'border border-red-500', 'dark:bg-black bg-white']) {
     assert.doesNotThrow(() => tx(`const v=<View class="${literal}"/>;`), literal);
@@ -119,9 +119,9 @@ test('web atoms: one class per (variants, property, value), keyed like the nativ
   assert.doesNotMatch(css, /\.p-4|\.px-8|\.bg-red-500/);
   assert.equal(webAtoms(ctx).table['p-4'].join(), table['p-4'].join());
   const module = ctx.webModule();
-  assert.match(module, /^import \{ registerWebClasses \} from "lapisui\/compiler-runtime";\nregisterWebClasses\(\{.*"px-8":\[/s);
+  assert.match(module, /^import \{ registerWebClasses \} from "@lapisui\/core\/compiler-runtime";\nregisterWebClasses\(\{.*"px-8":\[/s);
   assert.match(module, /, true\);\n$/);
-  assert.match(ctx.webModule('lapisui/compiler-runtime', { dev: false }), /, false\);\n$/);
+  assert.match(ctx.webModule('@lapisui/core/compiler-runtime', { dev: false }), /, false\);\n$/);
   // without an explicit dev the bundler's production flag decides
   const saved = process.env.NODE_ENV;
   try {
@@ -226,7 +226,7 @@ test('both color schemes are compiled; Theme.setColorScheme selects one with a r
 
 // P-04: class constants are validated at build time, not at the first release screen.
 const bad = 'focus-visible:-outline-offset-2';
-const clsHead = 'import { cls, View, type ClassValue } from "lapisui";\n';
+const clsHead = 'import { cls, View, type ClassValue } from "@lapisui/core";\n';
 test('cls() validates ClassValue initializers at build time (P-04)', () => {
   // Web collects candidate words. Native validation runs on cls calls, so
   // provide their typed arguments explicitly, including the initializer shapes
@@ -242,7 +242,7 @@ test('cls() validates ClassValue initializers at build time (P-04)', () => {
     const node = w.withPosOrigin(pos, T.NO_NODE, () => str(literal));
     const list = elems => b.arrayLit(tt.internArray(s), elems);
     const on = input('on', tt.internPrimitive(T.TY_BOOLEAN));
-    const site = f.call('lapisui:src/styling/class.ts#cls', s, args({ b, s, str, list, on, node, input }));
+    const site = f.call('@lapisui/core:src/styling/class.ts#cls', s, args({ b, s, str, list, on, node, input }));
     const { diagnostics } = f.run(macro, site);
     return { web, entries: contributions(w), diagnostics, pos };
   }
@@ -1273,7 +1273,7 @@ test('only a written class can fail the CSS extraction; max-*-none, max-w steps 
 });
 
 test('theme: an import without a semicolon does not swallow what follows it', () => {
-  const theme = parseTheme('import type { Theme } from "lapisui/native-test"\nimport {\n  semanticColors,\n} from "lapisui/compiler-contracts"\nexport default { spacing: { gutter: 18 } };\n');
+  const theme = parseTheme('import type { Theme } from "@lapisui/core/native-test"\nimport {\n  semanticColors,\n} from "@lapisui/core/compiler-contracts"\nexport default { spacing: { gutter: 18 } };\n');
   assert.equal(theme.spacing.get('gutter'), 18);
 });
 
@@ -1284,5 +1284,5 @@ test('Vite build: a class first seen after the styles were emitted stops the bui
   plugin.buildStart.call({});
   plugin.load.call({}, plugin.resolveId('virtual:lapisui/styles.css'));
   const hook = { error: message => { throw new Error(message); }, warn() {}, addWatchFile() {} };
-  assert.throws(() => plugin.transform.call(hook, 'import { View } from "lapisui";\nexport const v = () => <View class="w-13"/>;\n', '/elsewhere/B.tsx'), /"w-13" after the styles were emitted; in vite\.config write lapis\(\{ include: \["\.","\.\.\/elsewhere"\] \}\)/);
+  assert.throws(() => plugin.transform.call(hook, 'import { View } from "@lapisui/core";\nexport const v = () => <View class="w-13"/>;\n', '/elsewhere/B.tsx'), /"w-13" after the styles were emitted; in vite\.config write lapis\(\{ include: \["\.","\.\.\/elsewhere"\] \}\)/);
 });

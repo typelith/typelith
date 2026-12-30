@@ -1,6 +1,6 @@
-import { NavigationStack, Single, View } from 'lapisui';
-import { signal, tracked } from 'lapisui/signals';
-import { renderNativeTest } from 'lapisui/testing';
+import { NavigationStack, Single, View } from '@lapisui/core';
+import { signal, tracked } from '@lapisui/core/signals';
+import { renderNativeTest } from '@lapisui/core/testing';
 import { strictEqual } from 'lith:test';
 import { Tabs } from '@lapisui/kit';
 import { elementOf, firstChildOf, getAttribute, nextSiblingOf } from '../../../../lapis/src/host/testing/probe.js';

@@ -1,16 +1,16 @@
 import { Dialog, anchor, dismiss } from "@lapisui/primitives";
-import { hitThrough } from "lapisui/bridge";
-import { View, Text } from "lapisui";
+import { hitThrough } from "@lapisui/core/bridge";
+import { View, Text } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
 //
 // Overlays: Portal (top level, later ones on top), Popover (anchored, flipping, edge clamping, following scroll; close requests from an outside press / Escape,
 // pressing the anchor is not outside), a non-interactive tooltip (hit testing passes through), Dialog (modal: outside is inert, Tab trapped inside, Escape, clicking the backdrop, focus restored on close),
 // a Popover inside a dialog (Escape closes only the topmost). Node interface calls, per-frame transactions and the event log match line by line on both sides.
 // Uses an explicit Portal and a focusable Dialog.Popup and records layer nodes, attributes and focus changes.
-import { For, Show, Portal } from "lapisui";
-import { renderNativeTest, traceNodeCalls, screenX, screenY, activeElement, scrollTo, type Node, elementOf } from "lapisui/native-test";
+import { For, Show, Portal } from "@lapisui/core";
+import { renderNativeTest, traceNodeCalls, screenX, screenY, activeElement, scrollTo, type Node, elementOf } from "@lapisui/core/native-test";
 const menu = signal(false);
 const low = signal(false);
 const edge = signal(false);

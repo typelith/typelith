@@ -4,7 +4,7 @@
  * native entry measures the slides and binds a compositor-thread horizontal drag with snapping (drag.ts), with no DOM dependency.
  * `containScroll` takes false, "trimSnaps" or "keepSnaps"; the `true` of older embla versions is rejected at run time.
  */
-import { type Attachment, type Element } from 'lapisui';
+import { type Attachment, type Element } from '@lapisui/core';
 import { startCarousel } from '#carousel';
 
 export interface CarouselOptions {

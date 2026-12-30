@@ -1,6 +1,6 @@
 import * as fs from "lith:fs";
 import { env } from "lith:process";
-import { render } from "lapisui";
+import { render } from "@lapisui/core";
 import { TodoApp, TodoController } from "./todo-app.js";
 
 async function main(): Promise<void> {

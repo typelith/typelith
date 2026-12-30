@@ -1,7 +1,7 @@
-import { renderNativeTest } from "lapisui/testing"
+import { renderNativeTest } from "@lapisui/core/testing"
 import { editor, nativePlatform, type Node } from "../../src/native/index.ts"
 import { MountedEditorView } from "../../src/core/view.ts"
-import type { EditableSurfaceSession } from "lapisui/edit-surface"
+import type { EditableSurfaceSession } from "@lapisui/core/edit-surface"
 
 export function counters(): void {
   const schema = editor.schema({

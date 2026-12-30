@@ -1,5 +1,5 @@
-import { testBusRestart } from "../../lapis-core-types/test/support/bus-restart.mjs";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { testBusRestart } from "../../lapis-capability-types/test/support/bus-restart.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 const wire = new URL("../../dbus/src/wire.ts", import.meta.url).href;
 async function start(bus) {

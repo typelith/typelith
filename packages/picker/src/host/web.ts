@@ -1,5 +1,5 @@
 import type * as Contract from "../contract.ts";
-import { PlatformError, webError, type Bytes } from "@lapisui/core-types";
+import { PlatformError, webError, type Bytes } from "@lapisui/capability-types";
 
 type Directory = FileSystemDirectoryHandle;
 type Browser = typeof globalThis & {

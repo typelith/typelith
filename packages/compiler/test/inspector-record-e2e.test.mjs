@@ -18,10 +18,10 @@ import { decodePng } from "../src/driver/inspector/png.ts";
 const { createNodeCliHost } = await import("../../host-node/src/cli-host.mjs");
 const { runCli } = await import("../src/driver/cli.ts");
 
-const page = spin => `import { View, Text } from "lapisui";
+const page = spin => `import { View, Text } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
 import { kill, pid } from "lith:process";
-import { renderNativeTest } from "lapisui/native-test";
+import { renderNativeTest } from "@lapisui/core/native-test";
 function App() {
   return <View class="flex flex-col w-full h-full bg-white">
     ${spin ? '<View class="w-4 h-4 bg-green-500 animate-spin" />' : ""}
@@ -48,7 +48,7 @@ void loop();
 async function launch(t, name, spin) {
   const dir = probeDir(name);
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name, type: "module",
-    dependencies: { lapisui: "file:../.." }, lith: { macros: { "@lapisui/compiler": {} } } }));
+    dependencies: { "@lapisui/core": "file:../.." }, lith: { macros: { "@lapisui/compiler": {} } } }));
   const project = join(dir, "tsconfig.json");
   writeFileSync(project, JSON.stringify({ files: ["main.tsx"] }));
   probeProject(dir);
@@ -170,7 +170,7 @@ test("dev --inspect hot path keeps GATE disarmed in .ts and wakes frame_done on 
   const dir = probeDir("inspect-perf");
   writeFileSync(join(dir, "package.json"), JSON.stringify({
     name: "inspect-perf", type: "module",
-    dependencies: { lapisui: "file:../.." }, lith: { macros: { "@lapisui/compiler": {} } },
+    dependencies: { "@lapisui/core": "file:../.." }, lith: { macros: { "@lapisui/compiler": {} } },
   }));
   const project = join(dir, "tsconfig.json");
   writeFileSync(project, JSON.stringify({ files: ["work.ts", "main.tsx"] }));
@@ -182,10 +182,10 @@ export function runHeavy(n: number): number {
   return acc;
 }
 `);
-  writeFileSync(join(dir, "main.tsx"), `import { View, Text, Show } from "lapisui";
-import { signal } from "lapisui/signals";
+  writeFileSync(join(dir, "main.tsx"), `import { View, Text, Show } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
 import { Button } from "@lapisui/primitives/button";
-import { renderNativeTest } from "lapisui/native-test";
+import { renderNativeTest } from "@lapisui/core/native-test";
 import { runHeavy } from "./work.js";
 const open = signal(false);
 const result = signal(0);

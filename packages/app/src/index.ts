@@ -2,7 +2,7 @@ import type * as Contract from "./contract.d.ts";
 import * as host from "#host";
 
 export type { AppInfo, AppDirs, DeepLink, OpenItemSelection, OpenItems, Activation, Consumer, Instance, AutostartStatus, Locale } from "./contract.d.ts";
-export { PlatformError, type Lease, type Source, type Feed } from "@lapisui/core-types";
+export { PlatformError, type Lease, type Source, type Feed } from "@lapisui/capability-types";
 export const info: typeof Contract.info = host.info;
 export const dirs: typeof Contract.dirs = host.dirs;
 export const openUrl: typeof Contract.openUrl = host.openUrl;

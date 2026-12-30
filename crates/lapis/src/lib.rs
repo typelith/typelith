@@ -3,7 +3,7 @@
 #![deny(unsafe_code)]
 
 #[cfg(feature = "rt")]
-lith::native_module!(name = "lapis", owner = "lapisui");
+lith::native_module!(name = "lapis", owner = "@lapisui/core");
 
 // The compositor (T0) side of accessibility: the adapter's mailbox, action queuing, scroll corrections. Unsafe code is only in lapis-host.
 pub mod a11y;

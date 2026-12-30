@@ -1,5 +1,5 @@
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, unsupported, webError, type Feed } from "@lapisui/core-types";
+import { PlatformError, unsupported, webError, type Feed } from "@lapisui/capability-types";
 import { checkUrl } from "./open-url.js";
 import {
   openSettings, revealFile, deepLinks, openItems, acquireSingleInstance,

@@ -8,13 +8,13 @@ import { lapis, T, commands } from "./support/lapis-segment.mjs";
 
 const RELEASE = { dir: "", dev: false, locales: ["en"], readText: () => undefined, readAsset: () => undefined };
 const DEV = { ...RELEASE, dev: true };
-const VIEW = "lapisui:src/dom/elements.ts#View";
-const COMPONENT = "lapisui:src/dom/commands.ts#component";
+const VIEW = "@lapisui/core:src/dom/elements.ts#View";
+const COMPONENT = "@lapisui/core:src/dom/commands.ts#component";
 
 /** A JSX element with spreads: `items` are ["name", value] attributes or { spread: expr }. */
 function element(f, key, items, children = []) {
   const { w, u, fn, imported } = f;
-  const factory = w.addImport("lapisui:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, fn(u, u, u));
+  const factory = w.addImport("@lapisui/core:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, fn(u, u, u));
   const nodes = items.map((it) => Array.isArray(it)
     ? T.emitUnary(w, T.TK_JSX_ATTR, T.NO_TYPE, it[1], w.internStr(it[0]))
     : T.emitUnary(w, T.TK_JSX_SPREAD, T.NO_TYPE, it.spread, 0));
@@ -63,15 +63,15 @@ test("release hoists class literals and custom data-* names into the module prol
   assert.deepEqual(roots.slice(0, 2), prologue);
   const inits = prologue.map((st) => reader.readVarStmt(st));
   const byTarget = new Map(inits.map((v) => [target(v.decls[0].init), v.decls[0].binding]));
-  assert.ok(byTarget.has("lapisui:src/host/native/session.ts#classStyle") && byTarget.has("lapisui:src/dom/attr-ids.ts#attrId"));
+  assert.ok(byTarget.has("@lapisui/core:src/host/native/session.ts#classStyle") && byTarget.has("@lapisui/core:src/dom/attr-ids.ts#attrId"));
   for (const site of [first, second]) {
     const cls = commands(f, reader, site).find((c) => c.name === "setClassStyle");
     assert.ok(cls, "a literal class is set by its prologue style id");
-    assert.equal(reader.readIdent(cls.args[1]).binding, byTarget.get("lapisui:src/host/native/session.ts#classStyle"));
+    assert.equal(reader.readIdent(cls.args[1]).binding, byTarget.get("@lapisui/core:src/host/native/session.ts#classStyle"));
   }
   const attr = commands(f, reader, first).find((c) => c.name === "setAttr" && w.is(c.args[0], T.TK_IDENT));
   assert.ok(attr, "a custom data-* attribute is set by its prologue id");
-  assert.equal(reader.readIdent(attr.args[0]).binding, byTarget.get("lapisui:src/dom/attr-ids.ts#attrId"));
+  assert.equal(reader.readIdent(attr.args[0]).binding, byTarget.get("@lapisui/core:src/dom/attr-ids.ts#attrId"));
 });
 
 test("dev keeps class literals and custom attribute names at the site (a prologue edit would restart)", () => {
@@ -116,7 +116,7 @@ test("an all-static props literal is a plain object literal (no class), and a 0-
   // a component with no props parameter
   const g = lapis();
   const none = g.imported("app:src/ui.ts#Spacer", g.fn(g.u));
-  const factory = g.w.addImport("lapisui:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, g.fn(g.u, g.u, g.u));
+  const factory = g.w.addImport("@lapisui/core:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, g.fn(g.u, g.u, g.u));
   const zero = T.emitCallRecv(g.w, T.TK_JSX_ELEM, g.u, none, factory, []);
   const ctx = g.run(macro, zero, { project: RELEASE });
   assert.deepEqual(ctx.diagnostics, []);
@@ -182,7 +182,7 @@ test("a spread on a component whose props type is a union forwards the keys of e
   const { w, tt, s, n, u, fn, input, imported } = f;
   const single = tt.internObject({ members: [optional("tone", s)] }), multiple = tt.internObject({ members: [optional("size", n)] });
   const src = tt.internObject({ members: [optional("tone", s), optional("size", n), optional("other", s)] });
-  const factory = w.addImport("lapisui:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, fn(u, u, u));
+  const factory = w.addImport("@lapisui/core:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, fn(u, u, u));
   const spread = T.emitUnary(w, T.TK_JSX_SPREAD, T.NO_TYPE, input("p", src), 0);
   const site = T.emitCallRecv(w, T.TK_JSX_ELEM, u, imported("app:src/ui.ts#Accordion", fn(u, tt.internUnion([single, multiple]))), factory, [spread]);
   w.addRoot(T.createTirBuilder(w).exprStmt(site));
@@ -338,7 +338,7 @@ test("nullable and union spreads guard nullish sources and union colliding/absen
     ],
   });
   const cardFn = f.fn(f.u, cardTy);
-  const factory = w.addImport("lapisui:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, f.fn(f.u, f.u, f.u));
+  const factory = w.addImport("@lapisui/core:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, f.fn(f.u, f.u, f.u));
   const spNode = T.emitUnary(w, T.TK_JSX_SPREAD, T.NO_TYPE, input("p", unionNullable), 0);
   const compSite = T.emitCallRecv(w, T.TK_JSX_ELEM, f.u, f.imported("app:src/ui.ts#UnionCard", cardFn), factory, [spNode]);
   const viewSite = element(f, VIEW, [{ spread: input("q", tt.internUnion([tt.internObject({ members: [optional("id", s)] }), undef])) }]);
@@ -355,7 +355,7 @@ test("overloaded component spread resolves against the matching overload signatu
   const sigA = { params: [{ name: "p", type: tt.internObject({ members: [{ name: "a", type: s, flags: 0 }] }) }], returnType: u };
   const sigB = { params: [{ name: "p", type: tt.internObject({ members: [{ name: "b", type: n, flags: 0 }] }) }], returnType: u };
   const overloaded = tt.internFunc([sigA, sigB]);
-  const factory = w.addImport("lapisui:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, f.fn(u, u, u));
+  const factory = w.addImport("@lapisui/core:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, f.fn(u, u, u));
   const spread = T.emitUnary(w, T.TK_JSX_SPREAD, T.NO_TYPE, input("p", tt.internObject({ members: [{ name: "b", type: n, flags: 0 }] })), 0);
   const site = T.emitCallRecv(w, T.TK_JSX_ELEM, u, imported("app:src/ui.ts#Over", overloaded), factory, [spread]);
   w.addRoot(b.exprStmt(site));

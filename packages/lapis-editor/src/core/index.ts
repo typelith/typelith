@@ -1,4 +1,4 @@
-import type { Child } from "lapisui"
+import type { Child } from "@lapisui/core"
 import { composer } from "../api/compose.ts"
 import type { EditorAPI } from "../api/index.ts"
 import { commands } from "./commands.ts"

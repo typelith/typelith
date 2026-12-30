@@ -1,5 +1,5 @@
-import { createContext, type Child, type Element, type ViewProps as BaseViewProps } from 'lapisui';
-import { defer } from 'lapisui/signals';
+import { createContext, type Child, type Element, type ViewProps as BaseViewProps } from '@lapisui/core';
+import { defer } from '@lapisui/core/signals';
 import { type ButtonProps as BaseButtonProps } from './button.js';
 import { rovingFocus } from './behaviors.js';
 import { Controllable, renderPart, later } from './shared.js';

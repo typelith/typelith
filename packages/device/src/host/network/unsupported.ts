@@ -1,5 +1,5 @@
 import type * as Contract from "../../network/contract.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 
 export const networkStatus: typeof Contract.networkStatus = async () => { throw new PlatformError("UNSUPPORTED_OS"); };
 

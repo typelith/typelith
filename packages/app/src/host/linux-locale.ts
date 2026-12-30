@@ -3,10 +3,10 @@
 // from org.gnome.desktop.interface clock-format through the XDG Settings portal, else the language's convention
 // (clockFor). watchLocale follows timedate1's Timezone and the portal's SettingChanged.
 import type * as Contract from "../contract.d.ts";
-import type { Feed } from "@lapisui/core-types";
+import type { Feed } from "@lapisui/capability-types";
 import { env } from "lith:process";
 import { Properties, Settings, locale1, timedate1, type DBusMatch, type DBusValue } from "../gen/linux.gen.js";
-import { latest } from "@lapisui/core-types/feed";
+import { latest } from "@lapisui/capability-types/feed";
 import { SESSION, SYSTEM } from "./linux-dbus.js";
 import { clockFor, clockOf, languageOf, measurementOf, zoneOf } from "./linux-map.js";
 

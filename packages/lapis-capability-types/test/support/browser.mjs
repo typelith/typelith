@@ -10,7 +10,7 @@ const chrome = process.env.CHROME;
 export const skip = chrome ? false : "NOT RUN: $CHROME names no browser";
 const packages = resolve(import.meta.dirname, "../../..");
 const imports = {
-  "@lapisui/core-types": "/lapis-core-types/src/index.ts", "@lapisui/core-types/feed": "/lapis-core-types/src/feed.ts", "@lapisui/core-types/playback-web": "/lapis-core-types/src/playback-web.ts",
+  "@lapisui/capability-types": "/lapis-capability-types/src/index.ts", "@lapisui/capability-types/feed": "/lapis-capability-types/src/feed.ts", "@lapisui/capability-types/playback-web": "/lapis-capability-types/src/playback-web.ts",
   "@typelith/bindgen-runtime/transport": "/bindgen-runtime/src/transport.ts", "@typelith/bindgen-runtime/bytes": "/bindgen-runtime/src/bytes.ts",
 };
 

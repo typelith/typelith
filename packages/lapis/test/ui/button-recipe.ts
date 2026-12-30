@@ -1,4 +1,4 @@
-import { variants } from "lapisui";
+import { variants } from "@lapisui/core";
 export const buttonVariants = variants({
   base: "flex flex-row items-center justify-center gap-2 font-medium transition duration-150 ease-spring-snappy active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
   variants: {

@@ -1,7 +1,7 @@
 /** #carousel, native entry (`lith` condition): slides measured through the host, compositor drag with snapping (drag.ts). */
-import { defer, effect, signal, untracked } from 'lapisui/signals';
-import { ResizeObserver, type Element, drag } from 'lapisui';
-import { elementChildren, translateX, motionValue } from 'lapisui/bridge';
+import { defer, effect, signal, untracked } from '@lapisui/core/signals';
+import { ResizeObserver, type Element, drag } from '@lapisui/core';
+import { elementChildren, translateX, motionValue } from '@lapisui/core/bridge';
 import type { CarouselApi, CarouselOptions } from './carousel.js';
 import { snapOffsets } from './carousel-snaps.js';
 

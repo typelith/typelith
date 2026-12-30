@@ -1,7 +1,7 @@
 // The Lapis application of ../android.test.mjs: a full-window sky-800 view with one Input. It logs a run id (a new process or a
 // second lith_ts_main shows as another id), a beat, and the keys and values the Input reports.
-import { Input, View, render } from "lapisui";
-import { signal } from "lapisui/signals";
+import { Input, View, render } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
 import { logLine } from "../../../android/test-support/log.js";
 
 const id = Math.floor(Math.random() * 1e9);

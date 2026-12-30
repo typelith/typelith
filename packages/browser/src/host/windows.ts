@@ -3,9 +3,9 @@
 // with the system browser. The browser is started by shell32 ShellExecuteW, bound by ../gen/windows.gen.ts
 // (`lith bindgen winmd` of Windows.Win32.winmd, roots in ../../bindgen/windows/win32.roots).
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, unsupported } from "@lapisui/core-types";
+import { PlatformError, unsupported } from "@lapisui/capability-types";
 import { wide } from "@typelith/windows/win32";
-import { currentLifecycle } from "lapisui/window-runtime";
+import { currentLifecycle } from "@lapisui/core/window-runtime";
 import { ShellExecuteW } from "../gen/windows.gen.js";
 import { loopbackAuthSession } from "./loopback.js";
 

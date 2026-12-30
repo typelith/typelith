@@ -10,11 +10,11 @@
   },
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*",
-    "@lapisui/core-types": "workspace:*",
+    "@lapisui/capability-types": "workspace:*",
     "@typelith/android": "workspace:*",
     "@typelith/dbus": "workspace:*",
     "@typelith/windows": "workspace:*",
-    "lapisui": "workspace:*"
+    "@lapisui/core": "workspace:*"
   },
   "scripts": {
     "test": "node --test --test-concurrency=1 test/*.test.mjs"

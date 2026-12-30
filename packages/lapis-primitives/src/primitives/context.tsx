@@ -4,9 +4,9 @@
  * arrow keys, typeahead, one level of sub menus with the safe triangle, Escape closes and focus returns. Resolves to whether a command
  * ran. Open it from the core `contextMenu()` attachment: `use={[contextMenu({ onOpen: at => popupMenu(items(), at) })]}`.
  */
-import { portal, Text, type Child, type NativeMenuItem } from 'lapisui';
-import { boundToWindow, interaction, inWindow } from 'lapisui/bridge';
-import { defer } from 'lapisui/signals';
+import { portal, Text, type Child, type NativeMenuItem } from '@lapisui/core';
+import { boundToWindow, interaction, inWindow } from '@lapisui/core/bridge';
+import { defer } from '@lapisui/core/signals';
 import { Menu } from '../components/menu.js';
 import { resolveMenu, type Command, type MenuItem } from './command.js';
 

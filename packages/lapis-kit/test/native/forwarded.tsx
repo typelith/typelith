@@ -1,7 +1,7 @@
 // A native component spread writes every key its source type declares, so a component between the app and a part hands it
 // `role: undefined`. The part's own default must still reach the element; a value the app gives must win.
-import { View, type Child, type Element } from 'lapisui';
-import { renderNativeTest } from 'lapisui/testing';
+import { View, type Child, type Element } from '@lapisui/core';
+import { renderNativeTest } from '@lapisui/core/testing';
 import * as U from '@lapisui/kit';
 import { Carousel, type CarouselProps } from '@lapisui/kit/carousel';
 

@@ -1,4 +1,4 @@
-import type { Feed } from "@lapisui/core-types";
+import type { Feed } from "@lapisui/capability-types";
 
 // StoreKit 2, implemented on macOS only. iOS rejects with NOT_IMPLEMENTED; other platforms and the Web reject with
 // UNSUPPORTED_OS. There is no other checkout fallback.

@@ -1,9 +1,9 @@
 // The window typing-e2e.mjs types into: several text areas, the shortcuts and buttons that move the focus between them,
 // and shortcuts that keep this thread busy, wait for ever or destroy the field. Prints every field's text once "stop" exists
 // and no more input comes.
-import { For, TextArea, View, render, type TextAreaElement } from "lapisui";
+import { For, TextArea, View, render, type TextAreaElement } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal } from "lapisui/signals";
+import { signal } from "@lapisui/core/signals";
 import * as process from "lith:process";
 import { existsSync } from "lith:fs";
 

@@ -1,5 +1,5 @@
 // theme of the app in this directory: read at compile time, not part of the program; trace does not take it as a case.
-import type { Theme } from "lapisui/native-test";
+import type { Theme } from "@lapisui/core/native-test";
 
 export default {
   colors: {

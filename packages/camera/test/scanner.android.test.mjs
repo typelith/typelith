@@ -11,7 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { adb, afterPrefix, answerPermission, appPid, buildApk, installAndStart, launch, skipReason, stopApp, until, waitLog, waitPixel } from "../../android/test-support/e2e.mjs";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 import { readZip } from "../../compiler/src/bindgen/jvm/jvm-class.ts";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");

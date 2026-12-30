@@ -222,10 +222,10 @@ test('rejects handwritten segment access and abbreviated types in both consumers
 
 test('the internals of Lapis stay private to the libraries on top', () => {
   const kit = 'packages/lapis-kit/src/button.tsx';
-  const probe = "import { renderNativeTest } from 'lapisui/native-test'";
+  const probe = "import { renderNativeTest } from '@lapisui/core/native-test'";
   assert.equal(lapisBoundary('tests/lapis/traces/core/view.tsx', probe), null);
   for (const code of [probe, "import {} from '../../lapis/src/dom/elements.ts'"]) assert.ok(lapisBoundary(kit, code), code);
-  assert.equal(lapisBoundary(kit, "import {} from 'lapisui/bridge'"), null);
+  assert.equal(lapisBoundary(kit, "import {} from '@lapisui/core/bridge'"), null);
   assert.equal(lapisBoundary('packages/lapis/package.json', '{"exports":{"./signals":"./src/signals/index.ts"}}'), null);
   for (const key of ['./native-test', './host/window', './*'])
     assert.ok(lapisBoundary('packages/lapis/package.json', JSON.stringify({ exports: { [key]: './src/x.ts' } })), key);

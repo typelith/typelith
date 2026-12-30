@@ -6,9 +6,9 @@
 // A feed whose service is not there fails with UNSUPPORTED_OS, one whose machine has no accelerometer with
 // HARDWARE_UNAVAILABLE. The proxies come from ../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/).
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed } from "@lapisui/core-types";
+import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { Properties, SensorProxy, type DBusValue } from "../gen/linux.gen.js";
-import { latest } from "@lapisui/core-types/feed";
+import { latest } from "@lapisui/capability-types/feed";
 import { SYSTEM, busError } from "./linux-dbus.js";
 import { orientationOf } from "./linux-map.js";
 

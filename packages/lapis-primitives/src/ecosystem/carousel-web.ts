@@ -2,8 +2,8 @@
  *  path's measurement and snapping. */
 import EmblaCarousel from 'embla-carousel';
 import type { EmblaCarouselType, EmblaOptionsType } from 'embla-carousel';
-import { defer } from 'lapisui/signals';
-import type { Element } from 'lapisui';
+import { defer } from '@lapisui/core/signals';
+import type { Element } from '@lapisui/core';
 import { isDom } from './dom-web.js';
 import type { CarouselApi, CarouselOptions } from './carousel.js';
 import { startCarousel as startHosted } from './carousel-native.js';

@@ -1,5 +1,5 @@
 // Built by ../linux.test.mjs and run under Xvfb: sets the window's title and prints its events and closes it once resized.
-import { View, render } from "lapisui";
+import { View, render } from "@lapisui/core";
 import { currentWindow } from "@lapisui/window";
 import { argv } from "lith:process";
 

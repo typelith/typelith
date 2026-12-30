@@ -9,12 +9,12 @@
 // DesktopId is the executable's base name (GeoClue matches it against its app list and the .desktop files).
 // highAccuracy requests EXACT (8); otherwise NEIGHBORHOOD (5): GeoClue caps both at what the user's setting allows.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed, type PlatformErrorCode } from "@lapisui/core-types";
+import { PlatformError, type Feed, type PlatformErrorCode } from "@lapisui/capability-types";
 import { DBusTransport, dbusErrorName, dbusServiceAbsent, platformCode } from "@typelith/dbus";
 import * as process from "lith:process";
 import { DBUS_MEMBERS } from "../gen/linux.dbus.gen.js";
 import { Client, Location, Manager, installTransport } from "../gen/linux.gen.js";
-import { latest } from "@lapisui/core-types/feed";
+import { latest } from "@lapisui/capability-types/feed";
 
 const NAME = "org.freedesktop.GeoClue2";
 const MANAGER = "/org/freedesktop/GeoClue2/Manager";

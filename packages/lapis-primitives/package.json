@@ -6,7 +6,7 @@
   "type": "module",
   "sideEffects": false,
   "peerDependencies": {
-    "lapisui": "workspace:*"
+    "@lapisui/core": "workspace:*"
   },
   "dependencies": {
     "@maskito/core": "5.6.1",

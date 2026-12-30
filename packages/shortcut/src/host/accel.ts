@@ -1,6 +1,6 @@
 // The accelerator syntax of the contract ("Ctrl+Alt+K": Ctrl, Alt, Shift, Meta and a KeyboardEvent.key joined by "+";
 // "Space" names the space key) as modifiers and an X11 keysym / an XDG shortcuts trigger string. Pure: no native import.
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 
 export interface Accelerator {
   readonly ctrl: boolean;

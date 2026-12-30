@@ -1,4 +1,4 @@
-import { Text, View, type Child } from "lapisui"
+import { Text, View, type Child } from "@lapisui/core"
 import type { NodeViewFactory } from "../api/index.ts"
 
 function control(label: string, click: () => void) {

@@ -12,7 +12,7 @@ import { tracked } from "./tracked.mjs";
 
 const infrastructure = new Set([
   "compiler", "std", "host-node", "host-native", "llvm", "i18n", "bindgen-runtime", "tsconfig",
-  "lapis", "lapis-compiler", "lapis-core-types", "lapis-editor", "lapis-primitives", "lapis-kit",
+  "lapis", "lapis-compiler", "lapis-capability-types", "lapis-editor", "lapis-primitives", "lapis-kit",
 ]);
 
 const queues = new Set([

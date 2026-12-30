@@ -1,7 +1,7 @@
 // The page touch-selection.test.mjs selects on: two messages, a code block, a link and an element with a long press of its own.
 // It prints where they are (device pixels), what is selected and what was clicked.
-import { Link, Scroll, Text, View, Window, press, render } from "lapisui";
-import type { Element } from "lapisui";
+import { Link, Scroll, Text, View, Window, press, render } from "@lapisui/core";
+import type { Element } from "@lapisui/core";
 import { logLine } from "../../../android/test-support/log.js";
 
 const at = new Map<string, Element>();

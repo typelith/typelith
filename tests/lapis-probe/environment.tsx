@@ -1,8 +1,8 @@
 // Headless sessions have zero system insets. Give every edge a distinct nonzero
 // extra length so dropping a mode or swapping an edge in the style table fails.
-import { View, Scroll, Window, avoidKeyboard } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, nodeX, nodeY, nodeW, nodeH } from "lapisui/native-test";
+import { View, Scroll, Window, avoidKeyboard } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, nodeX, nodeY, nodeW, nodeH } from "@lapisui/core/native-test";
 
 let inner = 0;
 let dock = 0;
@@ -37,7 +37,7 @@ console.log("environment padding OK");
 // The same program can mount two live scenes on one isolate. Their UI
 // handles may overlap numerically while layout, timers and owners differ.
 import { createNativeWindowSession, withSurface } from "../../packages/lapis/src/host/native/native.js";
-import { requestAnimationFrame } from "lapisui/native-test";
+import { requestAnimationFrame } from "@lapisui/core/native-test";
 import { currentWindow } from "../../packages/window/src/host/native.js";
 import { getNativeSession } from "../../packages/lapis/src/host/native/native.js";
 const windowHandle = currentWindow();

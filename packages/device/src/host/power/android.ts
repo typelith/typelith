@@ -6,10 +6,10 @@
 //                TS function); a new snapshot per broadcast, thermal read at that time (thermal alone does not wake the feed)
 //   keepAwake    the window's FLAG_KEEP_SCREEN_ON while any lease is open (0 permissions): the screen stays on, as on every platform
 import type * as Contract from "../../power/contract.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { Intent, IntentFilter, LapisWindow, Lith_android_content_BroadcastReceiver, type Context } from "../../gen/android.gen.js";
 import { applicationContext } from "../android-bridge.js";
-import { latest } from "@lapisui/core-types/feed";
+import { latest } from "@lapisui/capability-types/feed";
 import { snapshotOf } from "./android-map.js";
 
 // Every native object is a GlobalRef until its handle is closed (a Lease; closing is a synchronous JNI release): the temporaries

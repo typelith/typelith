@@ -1,5 +1,5 @@
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, unsupported, webError } from "@lapisui/core-types";
+import { PlatformError, unsupported, webError } from "@lapisui/capability-types";
 
 interface Reader extends EventTarget {
   scan(options: { signal: AbortSignal }): Promise<void>;

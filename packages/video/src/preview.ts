@@ -1,4 +1,4 @@
-import type { Element } from "lapisui";
+import type { Element } from "@lapisui/core";
 import type { VideoView } from "./contract.d.ts";
 import { show } from "#preview";
 

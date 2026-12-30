@@ -1,5 +1,5 @@
 import { argv } from "lith:process";
-import { View, ref, render, type Element } from "lapisui";
+import { View, ref, render, type Element } from "@lapisui/core";
 import { openVideoPlayer, PlatformError, type Source } from "@lapisui/video";
 import { showVideo } from "@lapisui/video/preview";
 import { checkStream, openStream } from "../stream.js";

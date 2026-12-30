@@ -1,7 +1,7 @@
-import { For, Image, Show, Text, View } from "lapisui";
-import type { WheelEvent } from "lapisui";
-import { signal } from "lapisui/signals";
-import { renderNativeTest } from "lapisui/native-test";
+import { For, Image, Show, Text, View } from "@lapisui/core";
+import type { WheelEvent } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { renderNativeTest } from "@lapisui/core/native-test";
 
 const delivered = {
   click: 0,

@@ -8,9 +8,9 @@
  *   dragged past the last one by more than `closeThreshold` (default 0.25) of the size or flung (≥ 0.5 px/ms) towards the edge;
  * - `onDrag(progress)` reports 0 (closed) … 1 (fully open) while dragging, for scaling the background (the app's own element).
  */
-import { ResizeObserver, createContext, drag, exit, type Child, type Element, type PointerEvent } from 'lapisui';
-import { elementChildren, motionValue } from 'lapisui/bridge';
-import { batch, defer, effect, signal } from 'lapisui/signals';
+import { ResizeObserver, createContext, drag, exit, type Child, type Element, type PointerEvent } from '@lapisui/core';
+import { elementChildren, motionValue } from '@lapisui/core/bridge';
+import { batch, defer, effect, signal } from '@lapisui/core/signals';
 import { Dialog, closeDialog, dialogContent } from './dialog.js';
 import type { DialogContentProps, DialogProps } from './dialog.js';
 import { currentHost, later } from './shared.js';
@@ -19,7 +19,7 @@ export type SheetDirection = 'bottom' | 'top' | 'left' | 'right';
 export interface SheetProgress {
   get(): number;
   peek(): number;
-  subscribe(fn: (value: number) => void): import('lapisui/signals').Subscription;
+  subscribe(fn: (value: number) => void): import('@lapisui/core/signals').Subscription;
 }
 export interface SheetProps extends DialogProps {
   direction?: SheetDirection;

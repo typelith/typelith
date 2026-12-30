@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { testBusRestart } from "../../lapis-core-types/test/support/bus-restart.mjs";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { testBusRestart } from "../../lapis-capability-types/test/support/bus-restart.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 testBusRestart("the primary instance", async bus => {
   const { acquireSingleInstance } = await importWithStubs(new URL("../src/host/linux-instance.ts", import.meta.url), {

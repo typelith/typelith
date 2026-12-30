@@ -1,5 +1,5 @@
 // The pure part of @lapisui/browser on Android (android.ts; unit-tested without a device).
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 
 /** "#rgb" / "#rrggbb" → the signed ARGB int Android takes (opaque). */
 export function colorOf(css: string): number {

@@ -23,10 +23,10 @@ export function assertHost(files, pkg, expected, sub = "") {
     assert.deepEqual(matches, [], dir);
     const entry = files.find(file => file.endsWith("/packages/" + pkg + "/src/" + (sub || "index") + ".ts"));
     assert.ok(entry, pkg + " entry is in the graph");
-    // The graph alone is satisfied by any other package pulling core-types in: the entry itself must import it.
-    assert.match(readFileSync(entry, "utf8"), /from\s+"@lapisui\/core-types"/, pkg + " imports @lapisui/core-types directly");
-    assert.ok(files.some(file => file.endsWith("/packages/lapis-core-types/src/index.ts")), pkg + " -> @lapisui/core-types");
-    return "lapis-core-types/src/index.ts";
+    // The graph alone is satisfied by any other package pulling capability-types in: the entry itself must import it.
+    assert.match(readFileSync(entry, "utf8"), /from\s+"@lapisui\/capability-types"/, pkg + " imports @lapisui/capability-types directly");
+    assert.ok(files.some(file => file.endsWith("/packages/lapis-capability-types/src/index.ts")), pkg + " -> @lapisui/capability-types");
+    return "lapis-capability-types/src/index.ts";
   }
   // Where a platform has no own half, #host is the package's stub itself. A real half may import from it too.
   if (expected === "native") {

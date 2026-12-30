@@ -2,8 +2,8 @@
 // Registers app-scoped shortcuts for LapisActivity.dispatchKeyEvent and onProvideKeyboardShortcuts (Meta+/ panel).
 // Rejects scope: "global" with UNSUPPORTED_OPTION.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed } from "@lapisui/core-types";
-import { queuedFeed } from "@lapisui/core-types/feed";
+import { PlatformError, type Feed } from "@lapisui/capability-types";
+import { queuedFeed } from "@lapisui/capability-types/feed";
 import { createAndroidBinding } from "@typelith/android";
 import { JNI_TABLE } from "../gen/android.jni.gen.js";
 import { LapisShortcuts, installTransport } from "../gen/android.gen.js";

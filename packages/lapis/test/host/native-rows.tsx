@@ -1,5 +1,5 @@
-import { Show, Text, type Child, type Element } from 'lapisui';
-import type { ReadonlySignal } from 'lapisui/signals';
+import { Show, Text, type Child, type Element } from '@lapisui/core';
+import type { ReadonlySignal } from '@lapisui/core/signals';
 
 function Rows<T extends object>(p: { each: T[]; children: (item: ReadonlySignal<T>) => Child }): Child {
   return <Show when={p.each[0]}>{p.children}</Show>;

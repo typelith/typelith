@@ -5,7 +5,7 @@ import "../../host-node/src/ts-loader.mjs";
 
 // Imported after the loader is in place, so that a bare `node --test` works too.
 const { currentWindow } = await import("../src/host/native.ts");
-// The built lapis, so this is the instance `lapisui/window-runtime` (what ../src/host/native.ts imports) resolves to.
+// The built lapis, so this is the instance `@lapisui/core/window-runtime` (what ../src/host/native.ts imports) resolves to.
 const { WindowLifecycle, surfaceOwners } = await import("../../lapis/dist/host/window/window-lifecycle.js");
 
 test("veto is synchronous, async confirmation closes only its original surface", async () => {

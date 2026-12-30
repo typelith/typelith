@@ -1,8 +1,8 @@
-import { View, Text } from "lapisui";
+import { View, Text } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, traceNodeCalls, styleField, setDarkMode, isDarkMode, nodeX, nodeY, parentOf } from "lapisui/native-test";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, traceNodeCalls, styleField, setDarkMode, isDarkMode, nodeX, nodeY, parentOf } from "@lapisui/core/native-test";
 const variant = signal("primary");
 let card = 0;
 let title = 0;

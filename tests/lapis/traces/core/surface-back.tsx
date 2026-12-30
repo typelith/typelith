@@ -1,6 +1,6 @@
-import { Input, View, type Element, type InputElement } from "lapisui";
-import { bindBack } from "lapisui/bridge";
-import { renderNativeTest } from "lapisui/native-test";
+import { Input, View, type Element, type InputElement } from "@lapisui/core";
+import { bindBack } from "@lapisui/core/bridge";
+import { renderNativeTest } from "@lapisui/core/native-test";
 
 let root: Element, nested: Element, dialog: Element, field: InputElement;
 const app = renderNativeTest(() =>

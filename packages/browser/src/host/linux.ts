@@ -5,8 +5,8 @@
 // app link) needs a registered URL handler plus a second-instance hand-over and is UNSUPPORTED_OPTION.
 import type * as Contract from "../contract.d.ts";
 import { serve } from "lith:http";
-import { currentLifecycle } from "lapisui/window-runtime";
-import { PlatformError } from "@lapisui/core-types";
+import { currentLifecycle } from "@lapisui/core/window-runtime";
+import { PlatformError } from "@lapisui/capability-types";
 import { OpenURI } from "../gen/linux.gen.js";
 import { SESSION, busError } from "./linux-dbus.js";
 import { PORTAL, PORTAL_PATH, portalRequest, responseError } from "./linux-portal.js";

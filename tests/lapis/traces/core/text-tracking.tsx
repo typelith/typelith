@@ -1,7 +1,7 @@
-import { View, Text } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, nodeW, nodeH, firstChildOf, type TxRecord } from "lapisui/native-test";
+import { View, Text } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, nodeW, nodeH, firstChildOf, type TxRecord } from "@lapisui/core/native-test";
 // tracking-* agrees on the three targets. letter-spacing is added after each code point (as in CSS; a surrogate pair is one code point),
 // consistent across measurement, wrapping and glyph positions; inherited with the font key (written on an ancestor), children may override; combined with text-center and truncate; class switched at run time.
 const flip = signal(false);

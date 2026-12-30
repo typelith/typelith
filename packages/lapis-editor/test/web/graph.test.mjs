@@ -29,7 +29,7 @@ function imports(file) {
   return result
 }
 test("no npm runtime dependency besides the workspace Lapis package", () => {
-  assert.deepEqual(manifest.dependencies, { lapisui: "workspace:*" })
+  assert.deepEqual(manifest.dependencies, { "@lapisui/core": "workspace:*" })
 })
 test("one kernel: both entries share core/, neither reaches the other platform, no ProseMirror", () => {
   const entry = manifest.exports["."]
@@ -66,8 +66,8 @@ test("one kernel: both entries share core/, neither reaches the other platform, 
       paths: {
         "@lapisui/compiler/*": [resolve(root, "../lapis-compiler/src/*.ts")],
         lapis: [resolve(root, "../lapis/src/index.ts")],
-        "lapisui/signals": [resolve(root, "../lapis/src/signals/index.ts")],
-        "lapisui/*": [resolve(root, "../lapis/src/*.ts")],
+        "@lapisui/core/signals": [resolve(root, "../lapis/src/signals/index.ts")],
+        "@lapisui/core/*": [resolve(root, "../lapis/src/*.ts")],
       },
     }
     function walk(file) {

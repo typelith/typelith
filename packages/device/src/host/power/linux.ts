@@ -2,9 +2,9 @@
 // power-profiles-daemon for the thermal hint; keepAwake is in linux-keepawake.ts (XDG Inhibit portal, no fd).
 // The proxies come from ../../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/*.xml) and run through @typelith/dbus.
 import type * as Contract from "../../power/contract.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { Device, PowerProfiles, Properties, type DBusValue } from "../../gen/linux.gen.js";
-import { latest } from "@lapisui/core-types/feed";
+import { latest } from "@lapisui/capability-types/feed";
 import { SYSTEM, busError } from "../linux-dbus.js";
 import { chargingOf, levelOf, thermalOf } from "./linux-map.js";
 import { keepAwake } from "./linux-keepawake.js";

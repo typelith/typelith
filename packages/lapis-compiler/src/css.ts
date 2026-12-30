@@ -1,4 +1,4 @@
-import { WEB_SHADOW, shadowSlots } from "lapisui/compiler-contracts";
+import { WEB_SHADOW, shadowSlots } from "@lapisui/core/compiler-contracts";
 // Browser styles from the same resolved records used by the Rust host.
 import { ENUMS } from "./style-props.js";
 import { DISPLAY, CURSOR, OVERSCROLL, OVERFLOW_WRAP, WORD_BREAK, TEXT_ALIGN, TEXT_DECORATION, FONT_VARIANT_NUMERIC, PAD_MODE, BIT, BIT2, BIT3, BIT4, STATE, STATE2, SCREEN_NAMES, ATTR_BIT0, GROUP_BIT0, propertyBits, onlyBit, conditionKey, webOf, VERTICAL_ALIGN, DECORATION_STYLE, UNDERLINE_OFFSET_AUTO, spacingClass, MAX_W } from "./style.js";

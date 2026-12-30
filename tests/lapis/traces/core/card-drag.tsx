@@ -2,11 +2,11 @@
 // the position presented in the frame where the threshold is crossed already follows the pointer (0 frames); during the drag the UI thread sends no command (the compositor writes the value); after release
 // the spring back runs on the compositor thread with the release velocity (the first frame still moves forward: velocity is continuous). TS only gets onStart / onEnd.
 // Pressing a card that is springing back catches it; when the UI thread's PointerDown calls preventDefault the press is vetoed and the value returns to its starting value.
-import { View } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import { drag, motionValue } from "lapisui/motion";
-import { renderNativeTest, formatRecord } from "lapisui/native-test";
-import { presented } from "lapisui/compositor";
+import { View } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import { drag, motionValue } from "@lapisui/core/motion";
+import { renderNativeTest, formatRecord } from "@lapisui/core/native-test";
+import { presented } from "@lapisui/core/compositor";
 
 const cx = motionValue(0);
 const cy = motionValue(0);

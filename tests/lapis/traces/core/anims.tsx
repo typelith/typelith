@@ -1,7 +1,7 @@
-import { View, Icon, Text } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, firstChildOf, setDarkMode, nodeX, nodeY, nodeW, nodeH, parentOf, type TxRecord } from "lapisui/native-test";
+import { View, Icon, Text } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, firstChildOf, setDarkMode, nodeX, nodeY, nodeW, nodeH, parentOf, type TxRecord } from "@lapisui/core/native-test";
 const mode = signal(0);
 const ringed = signal(false);
 let button = 0;

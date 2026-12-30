@@ -292,7 +292,7 @@ function transformSource(input, config, options, sf) {
     if (elements !== undefined) {
       pieces.unshift(braces ? '{' : '', `${rt}.rich(`);
       pieces.push('), [', elements.flatMap((x, i) => (i ? [', ', x] : [x])));
-      tail = ['], (value: string | readonly import("lapisui").Child[]) => value)', braces ? '}' : ''];
+      tail = ['], (value: string | readonly import("@lapisui/core").Child[]) => value)', braces ? '}' : ''];
     }
     // Same line count: add as many newlines as the replaced text had (before the last closing parenthesis).
     const pad = newlines(site.getStart(sf), site.end) - linesOf(pieces);
@@ -396,10 +396,10 @@ function transformSource(input, config, options, sf) {
           // Element attributes may contain call sites (t`…`).
           each(open.attributes, visit);
           if (ast.isJsxSelfClosingElement(c)) {
-            elements[index] = ['(', param, `: import("lapisui").Child) => `, span(c)];
+            elements[index] = ['(', param, `: import("@lapisui/core").Child) => `, span(c)];
             out.push({ type: 'tag', index, children: null });
           } else {
-            elements[index] = ['(', param, `: import("lapisui").Child) => `, span(c.openingElement), '{', param, '}', span(c.closingElement)];
+            elements[index] = ['(', param, `: import("@lapisui/core").Child) => `, span(c.openingElement), '{', param, '}', span(c.closingElement)];
             out.push({ type: 'tag', index, children: children(c.children) });
           }
         } else fail(c, 'I18N005', 'unexpected content in <Trans>');

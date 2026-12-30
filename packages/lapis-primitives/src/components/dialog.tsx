@@ -1,8 +1,8 @@
 /** Dialog and the imperative confirm() / alert() built on the same parts. */
-import { a11y, createContext, Presence, exit, Portal, portal, Scroll, Text, View, type Child, type TextProps as BaseTextProps, type ViewProps as BaseViewProps, type ClassValue, type Element, type Event, type PointerEvent } from 'lapisui';
-import { inWindow, setAttribute } from 'lapisui/bridge';
+import { a11y, createContext, Presence, exit, Portal, portal, Scroll, Text, View, type Child, type TextProps as BaseTextProps, type ViewProps as BaseViewProps, type ClassValue, type Element, type Event, type PointerEvent } from '@lapisui/core';
+import { inWindow, setAttribute } from '@lapisui/core/bridge';
 import { Button, type ButtonProps as BaseButtonProps } from './button.js';
-import { defer, signal, type Signal } from 'lapisui/signals';
+import { defer, signal, type Signal } from '@lapisui/core/signals';
 import { Controllable, currentHost, renderPart, later, openState, uid } from './shared.js';
 import type { Own } from './shared.js';
 import { dismiss, focusTrap } from './behaviors.js';

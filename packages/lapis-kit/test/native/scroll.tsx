@@ -1,8 +1,8 @@
 // The scrollbar of a ScrollArea as the native engine moves it: under the pointer, over rows of any height, and gone when not wanted.
-import { effect, signal } from 'lapisui/signals';
+import { effect, signal } from '@lapisui/core/signals';
 import { argv } from 'lith:process';
-import { For, ref, Text, Theme, View, type ScrollElement } from 'lapisui';
-import { derive, motionValue } from 'lapisui/motion';
+import { For, ref, Text, Theme, View, type ScrollElement } from '@lapisui/core';
+import { derive, motionValue } from '@lapisui/core/motion';
 import { currentRoot } from '../../../lapis/src/window/window.js';
 import * as U from '@lapisui/kit';
 import { elementOf, firstChildOf, getAttribute, nextSiblingOf, nodeH, renderNativeTest } from '../../../lapis/src/host/testing/probe.js';

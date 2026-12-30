@@ -5,8 +5,8 @@ import { requestRuntimePermissions, unescapeTsvField } from "@typelith/android/r
 //   monitor            LocationManager.addProximityAlert geofences routed to LapisReceiver
 //   crossings          durable at-least-once crossing feed persisted by LapisReceiver until ack()
 import type * as Contract from "../../contract.d.ts";
-import { PlatformError, type Lease } from "@lapisui/core-types";
-import { queuedFeed } from "@lapisui/core-types/feed";
+import { PlatformError, type Lease } from "@lapisui/capability-types";
+import { queuedFeed } from "@lapisui/capability-types/feed";
 import {
   LapisHost, LapisReceiver, type Context,
 } from "../../gen/android-background.gen.js";

@@ -1,7 +1,7 @@
 import type * as Contract from "../contract.d.ts";
 import { owned } from "./lifetime.js";
 import { linuxPlayer } from "@lapisui/audio/linux-runtime";
-import { unsupported } from "@lapisui/core-types";
+import { unsupported } from "@lapisui/capability-types";
 
 export const openVideoPlayer: typeof Contract.openVideoPlayer = async (source, options = {}) => {
   const { player, snapshot, rate } = await linuxPlayer(source, true, options.muted ?? false);

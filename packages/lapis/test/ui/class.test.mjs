@@ -14,7 +14,7 @@ import {webAtoms} from '../../../lapis-compiler/dist/lapis-compiler/src/css.js';
 
 function program(source){
  const ctx=createContext();
- ctx.add(transform({file:'app.tsx',text:'import {View} from "lapisui";'+source}).collections);
+ ctx.add(transform({file:'app.tsx',text:'import {View} from "@lapisui/core";'+source}).collections);
  return {ctx,table:webAtoms(ctx).table,css:ctx.cssModule()};
 }
 const atomsOf=(table,token)=>table[token].filter((_,i)=>i%2===1);

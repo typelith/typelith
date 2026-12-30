@@ -1,5 +1,5 @@
 // Pure accelerator parser for Android @lapisui/shortcut (KeyEvent.KEYCODE_* + META_*_ON).
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 
 export const META_SHIFT_ON = 0x1;
 export const META_ALT_ON = 0x2;

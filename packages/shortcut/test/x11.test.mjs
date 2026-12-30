@@ -1,7 +1,7 @@
 // The global shortcuts of an X11 session with the server played by the test: what the real one does in an order a test cannot force.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 import { parseAccelerator, triggerOf } from "../src/host/accel.ts";
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -14,7 +14,7 @@ test("the wish told to the portal has the XKB names of the keys", () => {
 async function x11Host() {
   const state = { connections: [], grabbed: [] };
   const host = await importWithStubs(new URL(`../src/host/linux.ts?x11=${Math.random()}`, import.meta.url), {
-    "lapisui/window-runtime": "export const currentLifecycle = () => undefined;",
+    "@lapisui/core/window-runtime": "export const currentLifecycle = () => undefined;",
     "lith:process": `export const env = { DISPLAY: ":99" };`,
     "./app.js": "export const registerAppShortcut = undefined;",
     "./portal.js": "export const portalHasGlobalShortcuts = undefined, registerPortal = undefined;",

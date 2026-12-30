@@ -1,4 +1,4 @@
-import type { Feed, Lease } from "@lapisui/core-types";
+import type { Feed, Lease } from "@lapisui/capability-types";
 
 // Implemented on Android and the Web; Linux has orientations only. iOS and Windows reject with NOT_IMPLEMENTED. macOS has no motion
 // sensor or step counter API (UNSUPPORTED_OS); its orientations is NOT_IMPLEMENTED. Browsers have no step counter (UNSUPPORTED_OS).

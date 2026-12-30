@@ -1,4 +1,4 @@
-import type { Feed, Lease } from "@lapisui/core-types";
+import type { Feed, Lease } from "@lapisui/capability-types";
 
 export interface ShortcutOptions {
   /** Defaults to app. Global uses desktop hotkey APIs without accessibility

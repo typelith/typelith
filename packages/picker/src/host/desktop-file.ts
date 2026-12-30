@@ -1,6 +1,6 @@
 // Both desktop dialogs hand back paths. Keep each host's name and MIME rules.
 import type * as Contract from "../contract.ts";
-import { PlatformError, ownBytes, type Bytes } from "@lapisui/core-types";
+import { PlatformError, ownBytes, type Bytes } from "@lapisui/capability-types";
 import { file, readStream, statSync } from "lith:fs";
 import { readAtMost } from "./read-bytes.js";
 import { Saves } from "./saved-file.js";

@@ -1,6 +1,6 @@
 // WebAuthn displays modal UI and blocks the calling thread until the user responds.
 import type * as Contract from "../contract.ts";
-import { PlatformError, type PlatformErrorCode } from "@lapisui/core-types";
+import { PlatformError, type PlatformErrorCode } from "@lapisui/capability-types";
 import { Worker } from "lith:worker";
 
 export type Operation =

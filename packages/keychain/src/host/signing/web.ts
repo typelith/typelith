@@ -1,4 +1,4 @@
-import { PlatformError, webError, type Bytes } from "@lapisui/core-types";
+import { PlatformError, webError, type Bytes } from "@lapisui/capability-types";
 import type { SigningKey } from "../../signing.ts";
 
 const store = "keys";

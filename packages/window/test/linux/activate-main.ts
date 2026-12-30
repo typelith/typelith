@@ -1,7 +1,7 @@
 // Built by ../linux-activate.test.mjs. argv: a title and a mode: "default" (this program does nothing about clicks), "buttons" (the same, and
 // it prints a pressed button), "manual" (clicks one after another: nothing, activate(), activate(userAction)), or "other" (no notice: the
 // window the user works in).
-import { View, render } from "lapisui";
+import { View, render } from "@lapisui/core";
 import { currentWindow } from "@lapisui/window";
 import { createChannel, interactions, show } from "../../../notifications/src/index.js";
 import { argv } from "lith:process";

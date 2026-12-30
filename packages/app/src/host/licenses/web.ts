@@ -1,4 +1,4 @@
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 
 export async function notices(): Promise<string> {
   // The Vite plugin's licenses.txt lies at the root of the site

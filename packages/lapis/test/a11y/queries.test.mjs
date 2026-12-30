@@ -1,5 +1,5 @@
 // @lith-internals
-// Accessibility A0: the query API of lapisui/testing, the action router,
+// Accessibility A0: the query API of @lapisui/core/testing, the action router,
 // activation, incremental batches and VirtualList positions.
 import test from 'node:test';import assert from 'node:assert/strict';
 import { View, Text, Input, Scroll, Show, For, VirtualList, a11y, contextMenu } from '../../dist/index.js';

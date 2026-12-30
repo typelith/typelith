@@ -2,7 +2,7 @@ import type * as Contract from "./contract.d.ts";
 import * as host from "#host/licenses";
 
 export type { License } from "./contract.d.ts";
-export { PlatformError } from "@lapisui/core-types";
+export { PlatformError } from "@lapisui/capability-types";
 
 /** The text that `lith build` and the Vite plugin write (packages/compiler/src/util/licenses.ts): lines `==== <name> <version>` of the
  * components a text is for, then the text. A component may have several. */

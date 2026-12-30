@@ -1,4 +1,4 @@
-import { PlatformError, type Bytes } from "@lapisui/core-types";
+import { PlatformError, type Bytes } from "@lapisui/capability-types";
 
 /** P-256 uses only short DER lengths. A leading zero is mandatory exactly when the magnitude has its high bit set. */
 export function rawSignature(der: Uint8Array): Bytes {

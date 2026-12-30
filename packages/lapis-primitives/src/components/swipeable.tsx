@@ -1,4 +1,4 @@
-import { swipe, type SwipeOptions, type Child, type ViewProps as BaseViewProps } from 'lapisui';
+import { swipe, type SwipeOptions, type Child, type ViewProps as BaseViewProps } from '@lapisui/core';
 import { renderPart } from './shared.js';
 export function Swipeable(p: ViewProps & SwipeOptions): Child {
   const use = [swipe(p)];

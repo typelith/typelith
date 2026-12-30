@@ -1,7 +1,7 @@
 // Android: @lapisui/nfc over NfcAdapter.enableReaderMode + IsoDep off UI thread.
 // Reports readingAvailable() === false and typed HARDWARE_UNAVAILABLE when NFC hardware is absent or disabled.
 import type * as Contract from "../contract.d.ts";
-import { ownBytes, PlatformError, type Bytes, type PlatformErrorCode } from "@lapisui/core-types";
+import { ownBytes, PlatformError, type Bytes, type PlatformErrorCode } from "@lapisui/capability-types";
 import { androidApplication, createAndroidBinding } from "@typelith/android";
 import { JNI_TABLE } from "../gen/android.jni.gen.js";
 import { Context, LapisContext, LapisNfc, installTransport } from "../gen/android.gen.js";

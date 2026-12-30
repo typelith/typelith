@@ -1,7 +1,7 @@
 import { ensurePermissions } from "@typelith/android/resources";
 // Android: Camera2 through LapisCamera; its frames reach the interface through lith:native:camera.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Bytes, type OwnedSource, type PlatformErrorCode } from "@lapisui/core-types";
+import { PlatformError, type Bytes, type OwnedSource, type PlatformErrorCode } from "@lapisui/capability-types";
 import { LapisCamera, LapisHost } from "../gen/android.gen.js";
 import { installFrames } from "../android-frames.js";
 import { applicationContext } from "./android-bridge.js";

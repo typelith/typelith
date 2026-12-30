@@ -1,5 +1,5 @@
 // The pure part of @lapisui/share on Android (android.ts; unit-tested without a device): a SharePayload → the Intent extras and MIME.
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import type * as Contract from "../contract.d.ts";
 
 export interface SendExtras {

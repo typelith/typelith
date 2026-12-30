@@ -2,7 +2,7 @@
 // Not written yet: probes the Google Play Store (com.android.vending) and the optional com.android.billingclient:billing:9.x AAR
 // via LapisBilling. A device without the Play Store has no Play Billing (UNSUPPORTED_OS); elsewhere NOT_IMPLEMENTED.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { androidApplication, createAndroidBinding } from "@typelith/android";
 import { JNI_TABLE } from "../gen/android.jni.gen.js";
 import { Context, LapisBilling, LapisContext, installTransport } from "../gen/android.gen.js";

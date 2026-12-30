@@ -1,4 +1,4 @@
-import type { Bytes, Lease } from "@lapisui/core-types";
+import type { Bytes, Lease } from "@lapisui/capability-types";
 
 // Implemented on Android and the Web; iOS, Windows and Linux reject with NOT_IMPLEMENTED, macOS has no NFC (UNSUPPORTED_OS).
 // Android reader mode follows the foreground Activity. Web NFC exposes an NDEF snapshot, never raw ISO-DEP.

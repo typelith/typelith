@@ -1,5 +1,5 @@
 // E2E program for @lapisui/window on Android: every close request is declined, and close() ends the window after a confirmation.
-import { View, render } from "lapisui";
+import { View, render } from "@lapisui/core";
 import { currentWindow } from "@lapisui/window";
 import { logLine } from "../../../android/test-support/log.js";
 

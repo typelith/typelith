@@ -1,4 +1,4 @@
-import type { Feed, Lease, OwnedSource } from "@lapisui/core-types";
+import type { Feed, Lease, OwnedSource } from "@lapisui/capability-types";
 
 // Implemented on Android and the Web. iOS, macOS and Windows reject with NOT_IMPLEMENTED. Linux has getPermission only (it asks no
 // question); open, preview and scan are NOT_IMPLEMENTED there.

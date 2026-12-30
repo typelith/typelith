@@ -3,7 +3,7 @@
 // per-operation through BiometricPrompt.CryptoObject(cipher). Isolated in android-biometric.gen.ts so @lapisui/keychain main
 // carries 0 biometric symbols and 0 USE_BIOMETRIC permission.
 import type * as Contract from "../../contract.ts";
-import { PlatformError, ownBytes, type Bytes } from "@lapisui/core-types";
+import { PlatformError, ownBytes, type Bytes } from "@lapisui/capability-types";
 import {
   BiometricPrompt_Builder, BiometricPrompt_CryptoObject, CancellationSignal, Cipher, File, FileOutputStream, Files, GCMParameterSpec,
   KeyGenParameterSpec_Builder, KeyGenerator, KeyStore, Lith_android_hardware_biometrics_BiometricPrompt_2AuthenticationCallback,

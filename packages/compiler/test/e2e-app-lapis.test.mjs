@@ -68,7 +68,7 @@ test("default hello is GUI-free and shard selection exposes the Lapis manifest",
     const output = join(dir, "program");
     const build = (...flags) => spawnSync(nativeLith(), ["build", entry, "-o", output, ...flags],
       { cwd: dir, env, encoding: "utf8" });
-    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "lapisui", type: "module" }));
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "@lapisui/core", type: "module" }));
     writeFileSync(entry, 'console.log("hello");\n');
     const hello = build();
     assert.equal(hello.status, 0, hello.stderr);
@@ -150,7 +150,7 @@ test("release: #[lith::fast] Lapis methods are direct scalar calls with no Value
   using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-lp5-"));
   const dir = tmp.path;
   const entry = join(dir, "main.ts");
-  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "lapisui", type: "module" }));
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "@lapisui/core", type: "module" }));
   const segments = relative(dir, join(root, "packages/lapis/src/host/protocol/segments.js")).replaceAll("\\", "/");
   writeFileSync(entry, scalarProgram(segments) + FAILURES);
   const output = join(dir, "program");

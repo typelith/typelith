@@ -13,12 +13,12 @@ import { ContentUriSource } from "@typelith/android/document";
 // NOT_IMPLEMENTED: in-app review (a Play service) and completion tasks (a short foreground service). Not provided by the
 // platform (UNSUPPORTED_OS): badge count, reveal-in-file-manager. autostart answers "unsupported".
 import type * as Contract from "../contract.d.ts";
-import { closeOwned, PlatformError, type Feed, type Lease, type OwnedSource } from "@lapisui/core-types";
+import { closeOwned, PlatformError, type Feed, type Lease, type OwnedSource } from "@lapisui/capability-types";
 import { DateFormat, File, Intent, IntentFilter, LapisDocument, LapisHost, LapisIntents, Lith_android_content_BroadcastReceiver, Locale as JLocale, TimeZone, Uri, type Context } from "../gen/android.gen.js";
 import { applicationContext } from "./android-bridge.js";
 import { LOCALE_ACTIONS, SETTINGS_ACTION, measurementOf, sameLocale } from "./android-map.js";
 import { checkUrl } from "./open-url.js";
-import { latest, queued } from "@lapisui/core-types/feed";
+import { latest, queued } from "@lapisui/capability-types/feed";
 async function unsupported(): Promise<never> { throw new PlatformError("UNSUPPORTED_OS"); }
 export const setBadge: typeof Contract.setBadge = unsupported;
 export const revealFile: typeof Contract.revealFile = unsupported;

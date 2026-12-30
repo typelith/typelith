@@ -1,8 +1,8 @@
 // Compiled by lith test and by the Web JSX transform for Node.
-import { Await, Image, NavigationStack, Path, Scroll, Show, Single, Text, View, drag, type ImageLoader } from 'lapisui';
-import { animate, derive, motionValue, springFollow, transform } from 'lapisui/motion';
-import { computed, defer, signal, tracked } from 'lapisui/signals';
-import { renderTest, type TestApp } from 'lapisui/testing';
+import { Await, Image, NavigationStack, Path, Scroll, Show, Single, Text, View, drag, type ImageLoader } from '@lapisui/core';
+import { animate, derive, motionValue, springFollow, transform } from '@lapisui/core/motion';
+import { computed, defer, signal, tracked } from '@lapisui/core/signals';
+import { renderTest, type TestApp } from '@lapisui/core/testing';
 import { Tabs } from '@lapisui/kit';
 
 const x = motionValue(2);

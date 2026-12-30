@@ -4,8 +4,8 @@
 // NOT_IMPLEMENTED (a Unity LauncherEntry signal). UNSUPPORTED_OS: openSettings (no per-application settings page),
 // requestReview, alert and confirm (no portal or service shows a message box; that is the UI layer's).
 import type * as Contract from "../contract.d.ts";
-import { currentLifecycle } from "lapisui/window-runtime";
-import { PlatformError, type Lease } from "@lapisui/core-types";
+import { currentLifecycle } from "@lapisui/core/window-runtime";
+import { PlatformError, type Lease } from "@lapisui/capability-types";
 import { OpenURI } from "../gen/linux.gen.js";
 import { SESSION } from "./linux-dbus.js";
 import { PORTAL, PORTAL_PATH, portalRequest } from "./linux-portal.js";

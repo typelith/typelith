@@ -1,5 +1,5 @@
-import { Text, View } from "lapisui"
-import { createEditableSurface, editable, interactive, atomic, nodeId, leafId, type EditableSurfaceSession } from "lapisui/edit-surface"
+import { Text, View } from "@lapisui/core"
+import { createEditableSurface, editable, interactive, atomic, nodeId, leafId, type EditableSurfaceSession } from "@lapisui/core/edit-surface"
 import { editorFor } from "../core/index.ts"
 import { textblock } from "../core/model.ts"
 import type { Platform } from "../core/surface.ts"

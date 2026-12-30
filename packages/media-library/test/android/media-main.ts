@@ -1,7 +1,7 @@
 // E2E program for @lapisui/media-library (0-perm saveToLibrary + failed-stream orphan cleanup) and /manage (list/open/delete).
 import { saveToLibrary } from "@lapisui/media-library";
 import { type AssetInfo, assetInfo, deleteAsset, getPermission, listAssets, openAsset } from "@lapisui/media-library/manage";
-import type { Source } from "@lapisui/core-types";
+import type { Source } from "@lapisui/capability-types";
 import { logLine } from "../../../android/test-support/log.js";
 
 // Real 1x1 red PNG (69 bytes)

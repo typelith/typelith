@@ -3,7 +3,7 @@
  * aria-orientation; Arrow keys move one step, PageUp / PageDown ten, Home / End to the ends. A press on the root (track) jumps there and
  * dragging follows the pointer (captured); onValueCommit reports the value when the key or the drag ends.
  */
-import { createContext, type Child, type ViewProps as BaseViewProps, type Element, type Event, type KeyboardEvent, type PointerEvent } from 'lapisui';
+import { createContext, type Child, type ViewProps as BaseViewProps, type Element, type Event, type KeyboardEvent, type PointerEvent } from '@lapisui/core';
 import { Controllable, renderPart, flag, later } from './shared.js';
 
 export interface SliderProps extends ViewProps {

@@ -1,7 +1,7 @@
 /** Tabs, Collapsible and Separator. */
-import { createContext, Show, type Child, type ViewProps as BaseViewProps, type Element, type Event, type KeyboardEvent } from 'lapisui';
+import { createContext, Show, type Child, type ViewProps as BaseViewProps, type Element, type Event, type KeyboardEvent } from '@lapisui/core';
 import { type ButtonProps as BaseButtonProps } from './button.js';
-import { computed, defer, signal, type Signal } from 'lapisui/signals';
+import { computed, defer, signal, type Signal } from '@lapisui/core/signals';
 import { Controllable, renderPart, flag, hiddenWhen, later, openState, uid } from './shared.js';
 import { labelled } from './dialog.js';
 import { rovingFocus } from './behaviors.js';

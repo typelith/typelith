@@ -1,5 +1,5 @@
 // Pure per-connection-epoch serialized GATT command queue (unit-tested without a device).
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 
 interface QueuedOp<T> {
   readonly run: () => void;

@@ -9,9 +9,9 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "lapisui": "workspace:*",
+    "@lapisui/core": "workspace:*",
     "@typelith/bindgen-runtime": "workspace:*",
-    "@lapisui/core-types": "workspace:*",
+    "@lapisui/capability-types": "workspace:*",
     "@typelith/android": "workspace:*",
     "@typelith/dbus": "workspace:*",
     "@typelith/windows": "workspace:*"

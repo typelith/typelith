@@ -1,7 +1,7 @@
-import { View, Text } from "lapisui";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, nodeW, firstChildOf, type TxRecord } from "lapisui/native-test";
+import { View, Text } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, nodeW, firstChildOf, type TxRecord } from "@lapisui/core/native-test";
 // font-variant-numeric such as tabular-nums agrees on the three targets. The fontVariantNumeric field inherits as in CSS and is part of the font key and face key;
 // the macOS platform font enables OpenType features by value (tnum / pnum / lnum / onum / zero). The embedded font lith-sans (Liberation Sans 2.x)
 // lacks these features and its digits are already equal width (1139 units): as in a browser using this font, measurement and glyphs are unchanged.

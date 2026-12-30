@@ -65,7 +65,7 @@ The input method is off in password fields on Linux and Windows. On Android the 
 
 ## Rich documents
 
-`lapis-edit/src/rich` represents a whole document as one UTF-16 input method document. Block breaks and object replacement characters have positions, but no editable leaf owns them. `lapisui/edit-surface` exposes the matching editable host (`createEditableSurface`, `editable`, `interactive`, `atomic`) to TypeScript.
+`lapis-edit/src/rich` represents a whole document as one UTF-16 input method document. Block breaks and object replacement characters have positions, but no editable leaf owns them. `@lapisui/core/edit-surface` exposes the matching editable host (`createEditableSurface`, `editable`, `interactive`, `atomic`) to TypeScript.
 
 ## Block editor
 

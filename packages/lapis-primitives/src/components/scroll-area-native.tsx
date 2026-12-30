@@ -1,8 +1,8 @@
 /** #scroll-area, native entry (`lith` condition). Scrolling moves the thumb on the compositor thread; nothing is rendered for it. */
-import { createContext, ResizeObserver, Scroll, Show, View, Window, type Child, type CSSProperties, type Element, type PointerEvent, type ScrollElement, type ScrollProps } from 'lapisui';
-import { boundToWindow, scrollLimit } from 'lapisui/bridge';
-import { derive, motionValue, type MotionValue } from 'lapisui/motion';
-import { computed, defer, signal } from 'lapisui/signals';
+import { createContext, ResizeObserver, Scroll, Show, View, Window, type Child, type CSSProperties, type Element, type PointerEvent, type ScrollElement, type ScrollProps } from '@lapisui/core';
+import { boundToWindow, scrollLimit } from '@lapisui/core/bridge';
+import { derive, motionValue, type MotionValue } from '@lapisui/core/motion';
+import { computed, defer, signal } from '@lapisui/core/signals';
 import { later, renderPart, uid, type PartProps } from './shared.js';
 import { overflows, page, thumbLength, ThumbDrag, type Sizes } from './scrollbar.js';
 

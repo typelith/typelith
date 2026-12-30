@@ -1,8 +1,8 @@
-// Window-local ("app") shortcuts: subscribes to Lapis's narrow internal window-key hook (`lapisui/window-runtime`),
+// Window-local ("app") shortcuts: subscribes to Lapis's narrow internal window-key hook (`@lapisui/core/window-runtime`),
 // which is fed from lapis-host's key event path while the app window is focused (ignoring CapsLock / NumLock, skipping IME
 // composition and key repeats, and respecting `allowInTextInput` and `defaultPrevented`).
 import type * as Contract from "../contract.d.ts";
-import { subscribeWindowKeys, type WindowKeyEvent } from "lapisui/window-runtime";
+import { subscribeWindowKeys, type WindowKeyEvent } from "@lapisui/core/window-runtime";
 import { type Accelerator, canonicalKey, keysymOf, normalize, parseAccelerator } from "#shortcut/accel";
 import { Changes } from "#shortcut/changes";
 

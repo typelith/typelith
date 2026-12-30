@@ -3,8 +3,8 @@ import { requestRuntimePermissions } from "@typelith/android/resources";
 // (`--cast`), channels (API 26+), Notification.Builder + Action.Builder + RemoteInput.Builder + LapisReceiver PendingIntents,
 // runtime permission flow via LapisHost.requestRuntimePermissions, and durable at-least-once interactions() via LapisReceiver.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Lease } from "@lapisui/core-types";
-import { queuedFeed } from "@lapisui/core-types/feed";
+import { PlatformError, type Lease } from "@lapisui/capability-types";
+import { queuedFeed } from "@lapisui/capability-types/feed";
 import { Build_VERSION, Icon, LapisHost, LapisReceiver, Notification_Action_Builder, Notification_BigTextStyle, Notification_Builder, NotificationChannel, R_drawable, RemoteInput_Builder, type NotificationManager } from "../gen/android.gen.js";
 import { applicationContext } from "./android-bridge.js";
 import { iconBytes } from "./icon.js";

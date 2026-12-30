@@ -50,7 +50,7 @@ function project(tag) {
 }
 
 const SOURCE = [
-  'import { View, Image } from "lapisui";',
+  'import { View, Image } from "@lapisui/core";',
   'import hero from "../images/hero.png";',
   'import solo from "../images/solo.png";',
   'import inter from "../fonts/Inter.ttf";',
@@ -141,7 +141,7 @@ test('imports expose URLs from the collection module: package paths, metadata, v
   const ctx = createContext();
   ctx.add(r.collections);
   const native = nativeModule(ctx);
-  const web = ctx.webModule('lapisui/web', { dev: true });
+  const web = ctx.webModule('@lapisui/core/web', { dev: true });
   const urls = [...web.matchAll(/^import (__lapis_asset\d+) from "([^"]+)\?url";$/gm)];
   assert.equal(urls.length, 7);
   for (const { name, asset } of assets) {

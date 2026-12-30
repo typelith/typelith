@@ -2,7 +2,7 @@
 // `sensitive` adds org.nspasteboard.ConcealedType, which clipboard managers follow. `localOnly` is UNSUPPORTED_OPTION: Universal
 // Clipboard hands the content to the user's other devices, and the host has no way yet to keep it here.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import * as session from "./linux.js";
 
 export { clear, has, readHtml, readImagePng, readText } from "./linux.js";

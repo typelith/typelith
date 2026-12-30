@@ -16,7 +16,7 @@ registerHooks({
   },
 });
 
-const { currentWindowKeys } = await import("lapisui/window-runtime");
+const { currentWindowKeys } = await import("@lapisui/core/window-runtime");
 const { canonicalKey, matchesAppShortcut, registerAppShortcut } = await import("../src/host/app.ts");
 const { normalize, parseAccelerator } = await import("../src/host/accel.ts");
 

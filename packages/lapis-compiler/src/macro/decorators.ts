@@ -62,8 +62,8 @@ import type {
   ObjectMember,
 } from "@typelith/compiler/macro-sdk";
 
-const SIGNALS = makeModuleKey("lapisui", "src/signals/core.ts");
-const CONTROL = makeModuleKey("lapisui", "src/runtime/control.ts");
+const SIGNALS = makeModuleKey("@lapisui/core", "src/signals/core.ts");
+const CONTROL = makeModuleKey("@lapisui/core", "src/runtime/control.ts");
 
 const DEF_SIGNAL = macroKeys.signal as DefKey;
 const DEF_COMPUTED = makeDefKey(SIGNALS, "computed");

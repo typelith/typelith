@@ -1,6 +1,6 @@
-import { View, Text, TextArea } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import { renderNativeTest, nodeW, nodeH, firstChildOf, type TxRecord } from "lapisui/native-test";
+import { View, Text, TextArea } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import { renderNativeTest, nodeW, nodeH, firstChildOf, type TxRecord } from "@lapisui/core/native-test";
 // white-space: normal / nowrap collapse white space (CSS Text 3 processing): consecutive spaces merge into one, newlines and tabs count as spaces.
 // pre / pre-wrap keep it; textarea text is treated as pre-wrap (the browser default), user input is not collapsed.
 let normal = 0;

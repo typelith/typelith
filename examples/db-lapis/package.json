@@ -1,5 +1,5 @@
 {
-  "name": "lapisui",
+  "name": "@lapisui/core",
   "private": true,
   "type": "module",
   "dependencies": { "@typelith/db": "file:../../packages/db" }

@@ -2,10 +2,10 @@
 // rounded-* (regardless of order); with unequal corners SetPaint carries each corner (corners in the trace), with equal corners only radius; corners longer than the side shrink as in CSS (the short bar of rounded-t-full);
 // background, border, ring, shadow and the overflow-hidden clip all follow the corners. Writing-direction classes are left to right (rounded-s = rounded-l).
 // Per-frame checksums and SetPaint records match line by line between Node and native.
-import { View } from "lapisui";
-import { signal } from "lapisui/signals";
+import { View } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
 import { reg, h, names } from "./trace-nodes.js";
-import { renderNativeTest, formatRecord } from "lapisui/native-test";
+import { renderNativeTest, formatRecord } from "@lapisui/core/native-test";
 const logical = signal(true);
 const inline = signal(false);
 const split = signal(true);

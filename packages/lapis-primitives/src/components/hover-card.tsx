@@ -1,5 +1,5 @@
-import { Portal, Presence, View, type Child, type Element, type ViewProps } from 'lapisui';
-import { signal } from 'lapisui/signals';
+import { Portal, Presence, View, type Child, type Element, type ViewProps } from '@lapisui/core';
+import { signal } from '@lapisui/core/signals';
 import { anchor, dismiss, type AnchorOptions } from './behaviors.js';
 import { track } from './dialog.js';
 import { renderPart, later, uid, type PartProps } from './shared.js';

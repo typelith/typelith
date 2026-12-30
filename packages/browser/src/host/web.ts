@@ -1,5 +1,5 @@
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, unsupported } from "@lapisui/core-types";
+import { PlatformError, unsupported } from "@lapisui/capability-types";
 
 function popup(url: URL): Window {
   if (!globalThis.window?.open) unsupported();

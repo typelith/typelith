@@ -1,6 +1,6 @@
 import { tryDispatch } from "../api/structure.ts"
-import { View, a11y, cls, type Child } from "lapisui"
-import { defer, effect, signal, untracked } from "lapisui/signals"
+import { View, a11y, cls, type Child } from "@lapisui/core"
+import { defer, effect, signal, untracked } from "@lapisui/core/signals"
 import type { Change, EditorOptions, EditorView, Input, Transfer } from "../api/index.ts"
 import type { EditorHost, Platform, Point, EditorSurfaceBindings, SurfaceBatch, SurfaceSelection } from "./surface.ts"
 import { DocView } from "./tree.ts"

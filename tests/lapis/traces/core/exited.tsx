@@ -1,6 +1,6 @@
-import { View, Text, Show, For, exit } from "lapisui";
-import { signal, defer } from "lapisui/signals";
-import { renderNativeTest, traceNodeCalls } from "lapisui/native-test";
+import { View, Text, Show, For, exit } from "@lapisui/core";
+import { signal, defer } from "@lapisui/core/signals";
+import { renderNativeTest, traceNodeCalls } from "@lapisui/core/native-test";
 // App has no finishExits. The program is told at the declaration that an exit finished: onExited of Show, onExited(item) of For, exit(fn, { onDone });
 // await app[Symbol.asyncDispose]() tears the tree down synchronously (no exit animation) and then waits for async cleanup.
 traceNodeCalls(true);

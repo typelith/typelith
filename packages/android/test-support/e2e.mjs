@@ -52,7 +52,7 @@ export async function buildApk({ pkgDir, mainTs, appId, name, mode, schemes = []
     mkdirSync(dirname(link), { recursive: true });
     symlinkSync(pkgDir, link);
     writeFileSync(join(root, "package.json"), JSON.stringify({ name: "e2e-ui", type: "module",
-    dependencies: { lapisui: "file:" + join(LITH, "packages/lapis") }, lith: { macros: { "@lapisui/compiler": {} } } }));
+    dependencies: { "@lapisui/core": "file:" + join(LITH, "packages/lapis") }, lith: { macros: { "@lapisui/compiler": {} } } }));
   }
   const appJson = {
     id: appId,

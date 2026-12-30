@@ -180,9 +180,9 @@ test("stateless debugger, warm check and concurrent Git worktrees", { timeout: 2
   assert.ok(Array.isArray((await inspect("logs", "--since-rev", "0")).logs));
 });
 
-const page = `import { View, Input, Text, Scroll, a11y } from "lapisui";
+const page = `import { View, Input, Text, Scroll, a11y } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { renderNativeTest } from "lapisui/native-test";
+import { renderNativeTest } from "@lapisui/core/native-test";
 function App() {
   return <View class="flex flex-col w-full h-full bg-white">
     <Button class="w-32 h-8" onClick={() => console.error("[probe] clicked")}><Text>Go</Text></Button>
@@ -205,10 +205,10 @@ void loop();
 test("headless UI inspection, capture and interaction via CLI", { timeout: 300000 }, async t => {
   const dir = probeDir("inspect-session");
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "inspect-session", type: "module",
-    dependencies: { lapisui: "file:../.." }, lith: { macros: { "@lapisui/compiler": {} } } }));
+    dependencies: { "@lapisui/core": "file:../.." }, lith: { macros: { "@lapisui/compiler": {} } } }));
   const project = join(dir, "tsconfig.json");
   writeFileSync(project, JSON.stringify({ files: ["main.tsx"] }));
-  // The page reads renderer internals (lapisui/native, lapisui/native-test), which is sealed from apps.
+  // The page reads renderer internals (@lapisui/core/native, @lapisui/core/native-test), which is sealed from apps.
   probeProject(dir);
   writeFileSync(join(dir, "main.tsx"), page);
   const startup = start(t, dir, ["--project", project]);
@@ -239,10 +239,10 @@ test("headless UI inspection, capture and interaction via CLI", { timeout: 30000
   await until(AbortSignal.any([t.signal, AbortSignal.timeout(5000)]), () => markers.every(reported));
 });
 
-const pointerPage = `import { View, Text } from "lapisui";
+const pointerPage = `import { View, Text } from "@lapisui/core";
 import { Tooltip, Menu } from "@lapisui/primitives";
 import { Button } from "@lapisui/primitives/button";
-import { renderNativeTest } from "lapisui/native-test";
+import { renderNativeTest } from "@lapisui/core/native-test";
 function App() {
   return <View class="flex flex-col w-full h-full bg-white"
     onPointerDown={() => console.error("[probe] down-root")} onPointerUp={() => console.error("[probe] up-root")}>
@@ -282,7 +282,7 @@ function pixel(png, x, y) {
 test("hover, move and drag drive hover styles, Tooltip, Menu, the cursor and its screenshot icon", { timeout: 300000 }, async t => {
   const dir = probeDir("inspect-pointer");
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "inspect-pointer", type: "module",
-    dependencies: { lapisui: "file:../.." }, lith: { macros: { "@lapisui/compiler": {} } } }));
+    dependencies: { "@lapisui/core": "file:../.." }, lith: { macros: { "@lapisui/compiler": {} } } }));
   const project = join(dir, "tsconfig.json");
   writeFileSync(project, JSON.stringify({ files: ["main.tsx"] }));
   probeProject(dir);
@@ -448,10 +448,10 @@ test("plain dev reports live diagnostics and restarts for new ABI and shard", { 
 // a CSS edit made while paused takes effect once T1 resumes. A literal class is a
 // matched rule in its own sheet that starts at the literal in the .tsx; editing
 // the rule edits every element made from that literal.
-const overlaySource = `import { View, Show, Scroll } from "lapisui";
-import { motionValue } from "lapisui/motion";
-import { signal } from "lapisui/signals";
-import { renderNativeTest } from "lapisui/native-test";
+const overlaySource = `import { View, Show, Scroll } from "@lapisui/core";
+import { motionValue } from "@lapisui/core/motion";
+import { signal } from "@lapisui/core/signals";
+import { renderNativeTest } from "@lapisui/core/native-test";
 
 const offset = motionValue(0);
 offset.subscribe(y => console.error("[probe] offset=" + y + ";"));

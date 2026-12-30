@@ -3,9 +3,9 @@
  * typing jumps to an item (typeahead), Enter / Space / click select it, Escape or an outside press close, focus returns to the
  * trigger. Sub menus open to the side (ArrowRight / Enter / click / hover) and close with ArrowLeft / Escape.
  */
-import { contextMenu, createContext, Show, Portal, View, type A11yOptions, type AriaRole, type Child, type TextProps as BaseTextProps, type ViewProps as BaseViewProps, type Element, type Event, type KeyboardEvent, type PointerEvent, type Attachment } from 'lapisui';
+import { contextMenu, createContext, Show, Portal, View, type A11yOptions, type AriaRole, type Child, type TextProps as BaseTextProps, type ViewProps as BaseViewProps, type Element, type Event, type KeyboardEvent, type PointerEvent, type Attachment } from '@lapisui/core';
 import { type ButtonProps as BaseButtonProps } from './button.js';
-import { defer, signal } from 'lapisui/signals';
+import { defer, signal } from '@lapisui/core/signals';
 import { PopupList, PopupState, textOf } from './popup.js';
 import { Controllable, partUse, renderPart, flag, later, openState } from './shared.js';
 import { anchored, fitted } from './anchored.js';

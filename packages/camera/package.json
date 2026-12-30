@@ -11,11 +11,11 @@
     "./android-frames": { "lith-android": "./src/android-frames.ts" }
   },
   "peerDependencies": {
-    "lapisui": "workspace:*"
+    "@lapisui/core": "workspace:*"
   },
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*",
-    "@lapisui/core-types": "workspace:*",
+    "@lapisui/capability-types": "workspace:*",
     "@typelith/android": "workspace:*",
     "@typelith/dbus": "workspace:*"
   },

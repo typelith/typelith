@@ -62,7 +62,7 @@ const INFRA_FILES = new Set([
   "tools/gates.mjs", "tools/lith-native.mjs", "tools/gen.mjs",
 ]);
 
-export const LAPIS_PACKAGE_DIRS = new Set(["lapis", "lapis-compiler", "lapis-primitives", "lapis-kit", "lapis-core-types", "i18n", "os-tester"]);
+export const LAPIS_PACKAGE_DIRS = new Set(["lapis", "lapis-compiler", "lapis-primitives", "lapis-kit", "lapis-capability-types", "i18n", "os-tester"]);
 export const LAPIS_CRATE_DIRS = new Set(["lapis", "lapis-gpu", "lapis-path", "lapis-edit", "lapis-host", "lapis-os-tester"]);
 /**
  * What every program is built with: the packages that the build of lith reads, and those that the support code of the compiler's
@@ -338,8 +338,8 @@ export function workspaceImpactGraph(lithRoot = REPO_ROOT) {
   }
 
   // 1b. Cross-package contract test hosts (`packages/<host>/test/tsconfig.json` including `../../<target>/src/...`)
-  // Tracked separately from pkgRevDeps so touching `clipboard` runs `lapis-core-types/test` (1 hop) without transitively
-  // fanning out through every package that depends on `@lapisui/core-types`.
+  // Tracked separately from pkgRevDeps so touching `clipboard` runs `lapis-capability-types/test` (1 hop) without transitively
+  // fanning out through every package that depends on `@lapisui/capability-types`.
   const testHostOf = new Map();
   if (existsSync(pkgsDir)) {
     for (const hostDir of readdirSync(pkgsDir)) {
@@ -356,8 +356,8 @@ export function workspaceImpactGraph(lithRoot = REPO_ROOT) {
     }
   }
 
-  // The platform programs (packages/*/test/{android,linux,windows}/) are type-checked by lapis-core-types/test/programs.test.mjs.
-  const programHost = "lapis-core-types";
+  // The platform programs (packages/*/test/{android,linux,windows}/) are type-checked by lapis-capability-types/test/programs.test.mjs.
+  const programHost = "lapis-capability-types";
   for (const dir of pkgRevDeps.keys()) {
     if (dir === programHost || !pkgRevDeps.has(programHost)) continue;
     if (!["android", "linux", "windows"].some((os) => existsSync(join(pkgsDir, dir, "test", os)))) continue;

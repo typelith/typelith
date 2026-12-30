@@ -20,8 +20,8 @@ for (const order of ['catalog-first', 'entry-first']) {
     const hooks = registerHooks({
       resolve(specifier, context, next) {
         if (context.parentURL?.startsWith(src)) {
-          if (specifier === 'lapisui') return { shortCircuit: true, url: import.meta.url };
-          if (specifier === 'lapisui/bridge') return next('../../lapis/dist/bridge.js', context);
+          if (specifier === '@lapisui/core') return { shortCircuit: true, url: import.meta.url };
+          if (specifier === '@lapisui/core/bridge') return next('../../lapis/dist/bridge.js', context);
           if (specifier.startsWith('./') && specifier.endsWith('.js'))
             return next(specifier.slice(0, -3) + '.ts?' + order, context);
         }

@@ -1,1 +1,1 @@
-export { unsupported as show } from "@lapisui/core-types";
+export { unsupported as show } from "@lapisui/capability-types";

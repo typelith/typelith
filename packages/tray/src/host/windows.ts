@@ -9,7 +9,7 @@
 // - Click bounds are Shell_NotifyIconGetRect in logical (96-DPI) coordinates of the icon's monitor.
 // - The icon keeps the process alive until close().
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed } from "@lapisui/core-types";
+import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { Worker } from "lith:worker";
 import { PostMessageW } from "../gen/windows.gen.js";
 import { NativeBlock } from "@typelith/windows/win32";

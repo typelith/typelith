@@ -22,7 +22,7 @@ import * as storekit from "@lapisui/storekit";
 import * as location from "@lapisui/location";
 import * as bluetooth from "@lapisui/bluetooth";
 import { execPath } from "lith:process";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 const code = (e: unknown): string => e instanceof PlatformError ? e.code : String(e);
 async function main(): Promise<void> {
   try {
@@ -64,8 +64,8 @@ test("capability packages on macOS, never asking for anything", { skip: process.
   const dir = mkdtempSync(join(tmpdir(), "lith-darwin-"));
   try {
     mkdirSync(join(dir, "node_modules/@lapisui"), { recursive: true });
-    for (const [name, p] of [["notifications", "notifications"], ["biometrics", "biometrics"], ["speech", "speech"], ["calendar", "calendar"], ["contacts", "contacts"], ["storekit", "storekit"], ["location", "location"], ["bluetooth", "bluetooth"], ["core-types", "lapis-core-types"]]) symlinkSync(join(LITH, "packages", p), join(dir, "node_modules/@lapisui", name));
-    writeFileSync(join(dir, "package.json"), '{"name":"darwin-packages","type":"module","dependencies":{"@lapisui/notifications":"*","@lapisui/biometrics":"*","@lapisui/core-types":"*","@lapisui/speech":"*","@lapisui/calendar":"*","@lapisui/contacts":"*","@lapisui/storekit":"*","@lapisui/location":"*","@lapisui/bluetooth":"*"}}\n');
+    for (const [name, p] of [["notifications", "notifications"], ["biometrics", "biometrics"], ["speech", "speech"], ["calendar", "calendar"], ["contacts", "contacts"], ["storekit", "storekit"], ["location", "location"], ["bluetooth", "bluetooth"], ["capability-types", "lapis-capability-types"]]) symlinkSync(join(LITH, "packages", p), join(dir, "node_modules/@lapisui", name));
+    writeFileSync(join(dir, "package.json"), '{"name":"darwin-packages","type":"module","dependencies":{"@lapisui/notifications":"*","@lapisui/biometrics":"*","@lapisui/capability-types":"*","@lapisui/speech":"*","@lapisui/calendar":"*","@lapisui/contacts":"*","@lapisui/storekit":"*","@lapisui/location":"*","@lapisui/bluetooth":"*"}}\n');
     writeFileSync(join(dir, "main.ts"), MAIN);
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({
       extends: join(LITH, "packages/tsconfig/tsconfig.json"),

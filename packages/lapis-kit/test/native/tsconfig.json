@@ -5,7 +5,7 @@
     "module": "NodeNext",
     "customConditions": ["typelith","lith"],
     "jsx": "react-jsx",
-    "jsxImportSource": "lapisui"
+    "jsxImportSource": "@lapisui/core"
   },
   "files": ["main.ts"]
 }

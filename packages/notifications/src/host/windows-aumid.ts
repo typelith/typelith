@@ -4,7 +4,7 @@
 // Uses CoCreateInstance(CLSID_ShellLink) -> IShellLinkW::SetPath -> IPropertyStore::SetValue/Commit -> IPersistFile::Save.
 import { fromPointer, toBuffer } from "lith:ffi";
 import { existsSync } from "lith:fs";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { NativeBlock, executableName, fromWide, guid, lastError, readPointer, readWide, wide, writePointer, writeU32 } from "@typelith/windows/win32";
 import {
   CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, FOLDERID_Programs, GetCurrentPackageFamilyName,

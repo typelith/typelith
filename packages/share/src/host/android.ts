@@ -3,7 +3,7 @@
 // and handed to the chooser with `ClipData.newUri` + `FLAG_GRANT_READ_URI_PERMISSION`; staged files outlive `share()` so slow
 // receiver apps finish reading.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, closeOwned, type Source } from "@lapisui/core-types";
+import { PlatformError, closeOwned, type Source } from "@lapisui/capability-types";
 import { ClipData, ClipData_Item, FileOutputStream, Intent, LapisFileProvider, Uri, type Context } from "../gen/android.gen.js";
 import { applicationContext } from "./android-bridge.js";
 import { commonMimeType, sendExtras, shareable } from "./android-map.js";

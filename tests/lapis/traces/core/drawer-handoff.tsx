@@ -1,9 +1,9 @@
 // One physical press crosses the open boundary in both directions.
-import { View, Scroll } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import { drag, motionValue } from "lapisui/motion";
-import { renderNativeTest } from "lapisui/native-test";
-import { presented } from "lapisui/compositor";
+import { View, Scroll } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import { drag, motionValue } from "@lapisui/core/motion";
+import { renderNativeTest } from "@lapisui/core/native-test";
+import { presented } from "@lapisui/core/compositor";
 
 const y = motionValue(0);
 let sheet = 0, list = 0, cancels = 0, clicks = 0, ups = 0;

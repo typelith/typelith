@@ -5,9 +5,9 @@
  * focus opens it at once (`openOnFocus`). The popup stays open while the pointer is over it (WCAG 1.4.13 hoverable, dismissible,
  * persistent). Returns the open state and two attachments: `trigger` for the element that is hovered, `popup` for what it shows.
  */
-import { Window, type Attachment, type Element, type Event, type KeyboardEvent, type PointerEvent } from 'lapisui';
-import { interaction, tabOrder } from 'lapisui/bridge';
-import { defer, signal, type ReadonlySignal } from 'lapisui/signals';
+import { Window, type Attachment, type Element, type Event, type KeyboardEvent, type PointerEvent } from '@lapisui/core';
+import { interaction, tabOrder } from '@lapisui/core/bridge';
+import { defer, signal, type ReadonlySignal } from '@lapisui/core/signals';
 
 /** Items of one group (a toolbar's tooltips, a menu bar): after one closes, the next opens without `delay` for `warmupMs`. */
 export class HoverGroup {

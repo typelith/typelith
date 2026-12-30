@@ -3,11 +3,11 @@
 // 2. `repeat: Infinity` + `repeatType: "reverse"` of motion driving a bound MotionValue (style={{ opacity: v }}: the compositor's
 //    ValueKeyframes, iterations 0 = infinite, alternating direction);
 // 3. an opacity channel built by the animate attachment itself. All three loop on the compositor thread and after mounting the UI command count must be zero.
-import { View } from "lapisui";
-import { nativeNode } from "lapisui/native";
-import { animate, motionValue } from "lapisui/motion";
-import { renderNativeTest } from "lapisui/native-test";
-import { presented } from "lapisui/compositor";
+import { View } from "@lapisui/core";
+import { nativeNode } from "@lapisui/core/native";
+import { animate, motionValue } from "@lapisui/core/motion";
+import { renderNativeTest } from "@lapisui/core/native-test";
+import { presented } from "@lapisui/core/compositor";
 
 const glow = motionValue(1);
 const nodes = [0, 0, 0];

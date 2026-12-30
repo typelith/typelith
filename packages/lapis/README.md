@@ -1,4 +1,4 @@
-# lapisui
+# @lapisui/core
 
 The components, elements and hosts of Lapis UI: the DOM on the Web, and the Lapis Rust engine through `lith:native:lapis` natively. The package has no run-time dependencies. This is the reference of its API and of `@lapisui/primitives`. Start with the [overview](../../docs/lapis/overview.md); classes, themes and variants are in [styling](../../docs/lapis/styling.md), signals in [SIGNALS.md](SIGNALS.md).
 
@@ -12,12 +12,12 @@ JSX needs `@lapisui/compiler` on both targets.
 
 | Entry | Contents |
 | --- | --- |
-| `lapisui` | Everything below unless another entry is named |
-| `lapisui/signals` | Signals, effects, scopes, tracked collections. `lapisui` does not re-export them |
-| `lapisui/motion`, `lapisui/svg` | Motion values and SVG shapes |
-| `lapisui/testing` | `renderTest` with an in-memory host, `renderNativeTest` with the native layout and compositor |
-| `lapisui/web` | Types of lowercase HTML tags, and `registerWebClasses` / `registerWebFonts`. It extends the JSX types of the whole program, so give Web files their own tsconfig |
-| `lapisui/jsx-runtime`, `lapisui/compiler-runtime` | For the code that the compiler generates |
+| `@lapisui/core` | Everything below unless another entry is named |
+| `@lapisui/core/signals` | Signals, effects, scopes, tracked collections. `@lapisui/core` does not re-export them |
+| `@lapisui/core/motion`, `@lapisui/core/svg` | Motion values and SVG shapes |
+| `@lapisui/core/testing` | `renderTest` with an in-memory host, `renderNativeTest` with the native layout and compositor |
+| `@lapisui/core/web` | Types of lowercase HTML tags, and `registerWebClasses` / `registerWebFonts`. It extends the JSX types of the whole program, so give Web files their own tsconfig |
+| `@lapisui/core/jsx-runtime`, `@lapisui/core/compiler-runtime` | For the code that the compiler generates |
 
 ## API
 
@@ -174,8 +174,8 @@ const stack = NavigationStack.entries<Route>({ initial: [{ kind: 'list' }], url:
 `VirtualList` creates and destroys components by window; children receives `(item: T, index: ReadonlySignal<number>)`. `RecycleList` reuses components in pools by `itemType`; children receives `(item: ReadonlySignal<T>, index: ReadonlySignal<number>)` and must read `item.value` in JSX, effect or computed. Local state in a slot is not reset when its data changes, so keep business state in the data.
 
 ```tsx
-import { VirtualList, RecycleList, Text, ref } from 'lapisui';
-import type { VirtualListElement } from 'lapisui';
+import { VirtualList, RecycleList, Text, ref } from '@lapisui/core';
+import type { VirtualListElement } from '@lapisui/core';
 
 const list = ref<VirtualListElement>();
 <VirtualList each={todos} by={todo => todo.id} estimateSize={56}

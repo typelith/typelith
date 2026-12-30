@@ -2,7 +2,7 @@ import type * as Contract from "./contract.d.ts";
 import * as host from "#host";
 
 export type { NotificationPermission, Channel, Notice, Interaction, InteractionOptions } from "./contract.d.ts";
-export { PlatformError, type Lease, type Source, type Feed, type UserAction } from "@lapisui/core-types";
+export { PlatformError, type Lease, type Source, type Feed, type UserAction } from "@lapisui/capability-types";
 export const getPermission: typeof Contract.getPermission = host.getPermission;
 export const requestPermission: typeof Contract.requestPermission = host.requestPermission;
 export const createChannel: typeof Contract.createChannel = host.createChannel;

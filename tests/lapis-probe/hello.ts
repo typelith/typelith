@@ -1,10 +1,10 @@
 // Probe: the macro output of tests/lapis/traces/core/counter.tsx expanded by hand (no JSX; reactive props are getters, like the lapis-compiler output).
 // It separates gaps on the application side from gaps in the syntax macro.
-import { View, Text } from "lapisui";
+import { View, Text } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal, computed } from "lapisui/signals";
-import { renderNative, nativeNode } from "lapisui/native";
-import { dispatch, createElement, traceNodeCalls } from "lapisui/native-test";
+import { signal, computed } from "@lapisui/core/signals";
+import { renderNative, nativeNode } from "@lapisui/core/native";
+import { dispatch, createElement, traceNodeCalls } from "@lapisui/core/native-test";
 
 traceNodeCalls(true);
 const root = createElement(1);

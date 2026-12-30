@@ -5,10 +5,10 @@ import { locateTools, openNativeTools } from "./support/native-tools.mjs";
 //    Module reader.ts does NOT import lapis at all; reads via store.count, (store as { count: number }).count,
 //    store?.count, store["count"], dynamic store[k], and mutates store.count += 5 inside effect(...)!
 // 2. Live JSX (<View class="p-4">, <Text>, <>...</>) + @tracked/@cached/@batched + cls(...) + styleOf(...) +
-//    derive(...) + compositorFn(...) + lapisui:$finalize prelude via real packages/lapis-compiler lith-macro
+//    derive(...) + compositorFn(...) + @lapisui/core:$finalize prelude via real packages/lapis-compiler lith-macro
 //    (the checker -> t2-macro -> tv-verify-tir -> t3..t6 -> gatherCollections -> finalize -> HIR -> NATIVE EXECUTION).
 // 3. Live @typelith/i18n t`...` + plural + <Trans> + JSX together with packages/lapis-compiler in a SINGLE pass,
-//    producing BOTH lapisui:$finalize and @typelith/i18n:$finalize prelude modules (HIR -> NATIVE EXECUTION).
+//    producing BOTH @lapisui/core:$finalize and @typelith/i18n:$finalize prelude modules (HIR -> NATIVE EXECUTION).
 
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -147,15 +147,15 @@ describe("Live E2E (real checker + real lapis-compiler & @typelith/i18n macros +
         customConditions: ["typelith", "lith"],
         lib: ["esnext", "lith.web"],
         paths: {
-          "lapisui/signals": [join(LAPIS_SRC, "signals/index.ts")],
+          "@lapisui/core/signals": [join(LAPIS_SRC, "signals/index.ts")],
         },
       },
       files: ["store.ts", "reader.ts", "main.ts"],
     }));
 
-    // store.ts imports ONLY @tracked/@cached/@batched from the real lapisui/signals (packages/lapis/src/signals/tracked.ts)
+    // store.ts imports ONLY @tracked/@cached/@batched from the real @lapisui/core/signals (packages/lapis/src/signals/tracked.ts)
     writeFileSync(join(proj, "store.ts"), `
-import { tracked, cached, batched } from "lapisui/signals";
+import { tracked, cached, batched } from "@lapisui/core/signals";
 
 export class Store {
   @tracked accessor count: number = 10;
@@ -191,7 +191,7 @@ export function mutateInterface(x: CountBox, delta: number): void { x.count += d
 `);
 
     writeFileSync(join(proj, "main.ts"), `
-import { effect } from "lapisui/signals";
+import { effect } from "@lapisui/core/signals";
 import { Store } from "./store.js";
 import {
   readDirect,
@@ -273,7 +273,7 @@ console.log("noneOpt:", readOptional(undefined));
     assertNoUnexpandedMacroNodes(fe.hirModules);
 
     if (e2eTools.missing.length === 0) {
-      // lapisui/signals reaches Intl in dev units too: build with the data provider a real `lith build` has.
+      // @lapisui/core/signals reaches Intl in dev units too: build with the data provider a real `lith build` has.
       const stdout = await buildAndRunNative(fe, "lp3-d63-2-tracked", join(proj, "main.ts"));
       assert.equal(
         stdout,
@@ -294,7 +294,7 @@ console.log("noneOpt:", readOptional(undefined));
     }
   });
 
-  it("2. Live JSX + @tracked/@cached/@batched + cls / styleOf / derive / compositorFn + lapisui:$finalize prelude", async () => {
+  it("2. Live JSX + @tracked/@cached/@batched + cls / styleOf / derive / compositorFn + @lapisui/core:$finalize prelude", async () => {
     using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-lp3-jsx-"));
     const proj = realpathSync(tmp.path);
     const lapisDir = writePureLapisRuntime(proj, e2eProfile);
@@ -304,22 +304,22 @@ console.log("noneOpt:", readOptional(undefined));
       compilerOptions: {
         moduleDetection: "force",
         jsx: "react-jsx",
-        jsxImportSource: "lapisui",
+        jsxImportSource: "@lapisui/core",
         lib: ["esnext", "lith.web"],
         paths: {
-          "lapisui": [join(lapisDir, "src/index.ts")],
-          "lapisui/jsx-runtime": [join(lapisDir, "src/jsx-runtime.ts")],
-          "lapisui/signals": [join(lapisDir, "src/signals/index.ts")],
-          "lapisui/native-test": [join(lapisDir, "src/host/native/session.ts")],
+          "@lapisui/core": [join(lapisDir, "src/index.ts")],
+          "@lapisui/core/jsx-runtime": [join(lapisDir, "src/jsx-runtime.ts")],
+          "@lapisui/core/signals": [join(lapisDir, "src/signals/index.ts")],
+          "@lapisui/core/native-test": [join(lapisDir, "src/host/native/session.ts")],
         },
       },
       files: ["main.tsx"],
     }));
 
     writeFileSync(join(proj, "main.tsx"), `
-import { View, Text, cls, styleOf, domState, motionValue, derive, compositorFn } from "lapisui";
-import type { JsxNode } from "lapisui";
-import { tracked, cached, batched } from "lapisui/signals";
+import { View, Text, cls, styleOf, domState, motionValue, derive, compositorFn } from "@lapisui/core";
+import type { JsxNode } from "@lapisui/core";
+import { tracked, cached, batched } from "@lapisui/core/signals";
 
 class Counter {
   @tracked accessor count: number = 3;
@@ -355,8 +355,8 @@ console.log("cfn:", cfn.ir.length > 0, cfn.fn(7));
 
     const { lapisMod } = macrosLoaded;
     const expander = InProcessMacroExpander.of(
-      [{ name: "lapisui", ...LAPIS_COMPILER_PKG.lith.macro, macro: lapisMod.macro, finalize: lapisMod.finalize }],
-      new Map([["lapisui", { dev: false }]]),
+      [{ name: "@lapisui/core", ...LAPIS_COMPILER_PKG.lith.macro, macro: lapisMod.macro, finalize: lapisMod.finalize }],
+      new Map([["@lapisui/core", { dev: false }]]),
     );
     const checker = openChecker(proj);
     const session = createFrontendSession(
@@ -385,13 +385,13 @@ console.log("cfn:", cfn.ir.length > 0, cfn.fn(7));
     assert.equal(fe.ok, true, `Frontend failed: ${JSON.stringify(fe.ok ? [] : fe.diagnostics)}`);
     assertNoUnexpandedMacroNodes(fe.hirModules);
 
-    const finMod = makeModuleKey("lapisui", "$finalize");
+    const finMod = makeModuleKey("@lapisui/core", "$finalize");
     const mainMod = makeModuleKey("demo", "main.tsx");
-    const domMod = makeModuleKey("lapisui", "src/host/native/session.ts");
-    assert.ok(fe.hirModules.has(finMod), "lapisui:$finalize prelude module must be emitted");
+    const domMod = makeModuleKey("@lapisui/core", "src/host/native/session.ts");
+    assert.ok(fe.hirModules.has(finMod), "@lapisui/core:$finalize prelude module must be emitted");
     const order = fe.program.initOrder;
-    assert.ok(order.indexOf(domMod) < order.indexOf(finMod), "dom.ts must init before lapisui:$finalize");
-    assert.ok(order.indexOf(finMod) < order.indexOf(mainMod), "lapisui:$finalize must init before main.tsx");
+    assert.ok(order.indexOf(domMod) < order.indexOf(finMod), "dom.ts must init before @lapisui/core:$finalize");
+    assert.ok(order.indexOf(finMod) < order.indexOf(mainMod), "@lapisui/core:$finalize must init before main.tsx");
 
     if (e2eTools.missing.length === 0) {
       // The Lapis runtime reaches Intl (dev units are not pruned), so the build needs the data provider a real `lith build` has.
@@ -431,11 +431,11 @@ console.log("cfn:", cfn.ir.length > 0, cfn.fn(7));
         compilerOptions: {
           moduleDetection: "force",
           jsx: "react-jsx",
-          jsxImportSource: "lapisui",
+          jsxImportSource: "@lapisui/core",
           lib: ["esnext", "lith.web"],
           paths: {
-            "lapisui": [join(lapisDir, "src/index.ts")],
-            "lapisui/jsx-runtime": [join(lapisDir, "src/jsx-runtime.ts")],
+            "@lapisui/core": [join(lapisDir, "src/index.ts")],
+            "@lapisui/core/jsx-runtime": [join(lapisDir, "src/jsx-runtime.ts")],
             "@typelith/i18n": [join(i18nDir, "src/index.ts")],
             "@typelith/i18n/macro": [join(i18nDir, "src/macro.d.ts")],
             "@typelith/i18n/internal": [join(i18nDir, "src/internal.ts")],
@@ -445,8 +445,8 @@ console.log("cfn:", cfn.ir.length > 0, cfn.fn(7));
       }));
 
       writeFileSync(join(proj, "main.tsx"), `
-import { View, Text, domState } from "lapisui";
-import type { Child, JsxNode } from "lapisui";
+import { View, Text, domState } from "@lapisui/core";
+import type { Child, JsxNode } from "@lapisui/core";
 import { i18n } from "@typelith/i18n";
 import { t, plural, Trans } from "@typelith/i18n/macro";
 
@@ -505,7 +505,7 @@ console.log("richZh:", renderChild(richView("Ada")));
       const expander = InProcessMacroExpander.of(
         [
           {
-            name: "lapisui",
+            name: "@lapisui/core",
             triggers: LAPIS_COMPILER_PKG.lith.macro.triggers,
             imports: LAPIS_COMPILER_PKG.lith.macro.imports,
             decorators: LAPIS_COMPILER_PKG.lith.macro.decorators,
@@ -558,13 +558,13 @@ console.log("richZh:", renderChild(richView("Ada")));
         "the files the macros read are recorded as build inputs",
       );
 
-      const lapisFin = makeModuleKey("lapisui", "$finalize");
+      const lapisFin = makeModuleKey("@lapisui/core", "$finalize");
       const i18nFin = makeModuleKey("@typelith/i18n", "$finalize");
       const mainMod = makeModuleKey("demo", "main.tsx");
-      assert.ok(fe.hirModules.has(lapisFin), "lapisui:$finalize prelude module must be emitted");
+      assert.ok(fe.hirModules.has(lapisFin), "@lapisui/core:$finalize prelude module must be emitted");
       assert.ok(fe.hirModules.has(i18nFin), "@typelith/i18n:$finalize prelude module must be emitted");
       const order = fe.program.initOrder;
-      assert.ok(order.indexOf(lapisFin) < order.indexOf(mainMod), "lapisui:$finalize must init before main.tsx");
+      assert.ok(order.indexOf(lapisFin) < order.indexOf(mainMod), "@lapisui/core:$finalize must init before main.tsx");
       assert.ok(order.indexOf(i18nFin) < order.indexOf(mainMod), "@typelith/i18n:$finalize must init before main.tsx");
 
       if (e2eTools.missing.length === 0) {
@@ -600,7 +600,7 @@ console.log("richZh:", renderChild(richView("Ada")));
       for (const file of ["package.json", "published.json", "preset.ts"]) {
         assert.ok(warm.dependencies.watchedFiles.has(realpathSync(join(ui, file))), file);
       }
-      assert.ok(warm.dependencies.missingCandidateDirs.has(join(proj, "node_modules")));
+      assert.ok(warm.dependencies.missingCandidateDirs.has(join(proj, "node_modules", "@lapisui")));
 
       // editing the catalog re-expands only the module whose macros read it
       const po = join(proj, "locales", "zh.po");

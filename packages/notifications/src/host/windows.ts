@@ -2,8 +2,8 @@
 //, projected from Windows.UI.winmd + Windows.Data.winmd into ../gen/windows-winrt.gen.ts via
 // `lith bindgen winmd` (roots in ../../bindgen/windows/winrt.roots).
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed } from "@lapisui/core-types";
-import { type EventFeed, queuedFeed } from "@lapisui/core-types/feed";
+import { PlatformError, type Feed } from "@lapisui/capability-types";
+import { type EventFeed, queuedFeed } from "@lapisui/capability-types/feed";
 import { winrtTransport } from "@typelith/windows";
 import * as TABLE from "../gen/windows-winrt.winrt.gen.js";
 import {

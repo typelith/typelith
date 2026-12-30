@@ -1,4 +1,4 @@
-import { a11y } from 'lapisui';
+import { a11y } from '@lapisui/core';
 import { View, Button, nativeNode, signal, Dialog, Host, InputHost } from './native-components-fixture.js';
 import type { Element } from '../../src/dom/dom-types.js';
 import * as assert from './native-assert.js';

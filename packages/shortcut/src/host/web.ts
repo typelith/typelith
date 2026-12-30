@@ -1,5 +1,5 @@
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, unsupported, type Feed } from "@lapisui/core-types";
+import { PlatformError, unsupported, type Feed } from "@lapisui/capability-types";
 import { canonicalKey } from "./accel.js";
 
 // Web has no system remapping notifications. A watcher remains pending until

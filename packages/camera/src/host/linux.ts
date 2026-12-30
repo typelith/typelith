@@ -1,5 +1,5 @@
-import { PlatformError } from "@lapisui/core-types";
-import { currentLifecycle } from "lapisui/window-runtime";
+import { PlatformError } from "@lapisui/capability-types";
+import { currentLifecycle } from "@lapisui/core/window-runtime";
 import { DBusTransport, dbusErrorName, dbusServiceAbsent, fds, platformCode } from "@typelith/dbus";
 import { createPortalRequest } from "@typelith/dbus/portal";
 import type { CameraSession } from "../contract.d.ts";

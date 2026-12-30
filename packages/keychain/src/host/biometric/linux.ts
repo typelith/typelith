@@ -1,5 +1,5 @@
 import type * as Contract from "../../contract.ts";
-import { PlatformError } from "@lapisui/core-types";
+import { PlatformError } from "@lapisui/capability-types";
 
 // Linux has no biometric-gated key store: a Secret Service collection unlocks with the login password, and polkit /
 // fprintd prompts are not a hardware key gate. The contract ties /biometric to AndroidKeyStore and the Keychain's access

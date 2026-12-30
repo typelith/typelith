@@ -1,6 +1,6 @@
 /** What the anchored contents (Popover, Menu, Select) share: placed against `target`, `data-side` is the side they are on. */
-import { ResizeObserver, Scroll, type Attachment, type Child, type CSSProperties, type Element } from 'lapisui';
-import { defer, signal } from 'lapisui/signals';
+import { ResizeObserver, Scroll, type Attachment, type Child, type CSSProperties, type Element } from '@lapisui/core';
+import { defer, signal } from '@lapisui/core/signals';
 import { anchor, anchorAlign, anchorSide, type AnchorOptions, type AnchorSide, type Placement } from './behaviors.js';
 import type { Own } from './shared.js';
 

@@ -6,7 +6,7 @@
  * On the native hosts the other children are in one column, at least as high as the area: a child that is to fill it grows (`flex-1`).
  * A `horizontal` area has no scrollbar.
  */
-import type { Child, ScrollProps } from 'lapisui';
+import type { Child, ScrollProps } from '@lapisui/core';
 import { Area, Bar, Thumb } from '#scroll-area';
 import type { PartProps } from './shared.js';
 

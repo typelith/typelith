@@ -1,6 +1,6 @@
 // The skins as the native engine resolves and lays them out: where the text of a control sits, what shows the current item of a
 // menu, the outline of a popover's arrow, and what a recipe and a theme of the application's own give. All of it in one process, an app after another.
-import { cls, createContext, Input, Portal, Text, Theme, variants, View, type Child, type Element } from 'lapisui';
+import { cls, createContext, Input, Portal, Text, Theme, variants, View, type Child, type Element } from '@lapisui/core';
 import * as U from '@lapisui/kit';
 import { QrCode } from '@lapisui/kit/qr';
 import { readQr } from '../../../camera/test/read-qr.js';

@@ -1,6 +1,6 @@
-import { View, Text, Input, Scroll, For, Show } from "lapisui";
+import { View, Text, Input, Scroll, For, Show } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal, computed, type Signal } from "lapisui/signals";
+import { signal, computed, type Signal } from "@lapisui/core/signals";
 
 export class TodoItem {
   readonly id: number;

@@ -1,7 +1,7 @@
 // @lapisui/picker on Windows: real COM IFileOpenDialog + IFileSaveDialog automated in the interactive
 // console session via UI Automation (sets the standard File Name edit box AutomationId "1148" / "1001" and invokes
 // the Open/Save/Cancel button AutomationId "1" / "2"). Built and run in both dev and release modes.
-import { importWithStubs } from "../../lapis-core-types/test/support/stub-host.mjs";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -220,7 +220,7 @@ const stubs = new Map([
     export const writeStream = (path, options) => Writable.toWeb(fs.createWriteStream(path, { flags: options?.append ? "a" : "w" }));
   `)],
   ["@typelith/windows", js("export const winrtTransport = () => ({});")],
-  ["lapisui/window-runtime", js("export const currentLifecycle = () => undefined;")],
+  ["@lapisui/core/window-runtime", js("export const currentLifecycle = () => undefined;")],
   ["../gen/win32/windows.gen.js", js("export const GetWindow = () => 0n, PostMessageW = () => 0;")],
   ["../gen/windows.winrt.gen.js", js("export const dummy = 0;")],
   ["../gen/windows.gen.js", js(`
@@ -405,7 +405,7 @@ test("on Windows too, what leads out of a chosen directory is not in it", async 
     "lith:fs": `export const readdirSync = () => ["a.txt", "in", "out", "self", "beside"], statSync = () => ({ size: 1, isDirectory: () => false });
       export const realpathSync = path => state.real[path];`,
     "@typelith/windows": `export const winrtTransport = () => ({});`,
-    "lapisui/window-runtime": `export const currentLifecycle = () => undefined;`,
+    "@lapisui/core/window-runtime": `export const currentLifecycle = () => undefined;`,
     "./desktop-file.js": `export const desktopFile = (path, name) => ({ path, name }), selection = () => {};`,
     "./saved-file.js": `export const exportTo = 0, savedFile = 0;`,
     "../gen/win32/windows.gen.js": `export const GetWindow = 0, PostMessageW = 0;`,

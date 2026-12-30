@@ -1,13 +1,13 @@
-import { View, Text } from "lapisui";
+import { View, Text } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal, defer, batch } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
+import { signal, defer, batch } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
 // <For by> identifies rows by item id: append, delete (the row's onCleanup runs before the node is removed), move, reverse;
 // holes in a row subscribe to the signals of the item the row captured (item.title, item.done) and to the index accessor; opacity-50 in the class array toggles with item.done.
 // The order of text updates caused by one write follows the signals' subscriber order; moves follow the
 // longest increasing subsequence.
-import { For } from "lapisui";
-import { renderNativeTest, traceNodeCalls, dispatch, firstChildOf, nextSiblingOf, kindOf, textOf } from "lapisui/native-test";
+import { For } from "@lapisui/core";
+import { renderNativeTest, traceNodeCalls, dispatch, firstChildOf, nextSiblingOf, kindOf, textOf } from "@lapisui/core/native-test";
 traceNodeCalls(true);
 class Todo {
     readonly title;
@@ -26,7 +26,7 @@ function dump(n: number, indent: string): void {
 }
 function Row(props: {
     todo: Todo;
-    index: import("lapisui/signals").ReadonlySignal<number>;
+    index: import("@lapisui/core/signals").ReadonlySignal<number>;
 }) {
     const t = props.todo;
     defer(() => console.log("row cleanup " + t.id));

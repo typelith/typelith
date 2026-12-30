@@ -29,7 +29,7 @@ test("user text goes to the UTF-8 selection well-formed", async () => {
     export const written = [];
     export const clipboardBackend = () => "x11", clipboardWrite = (items) => written.push(items);
     export const clipboardClear = 0, clipboardHas = 0, clipboardRead = 0, CLIPBOARD_HTML = 1, CLIPBOARD_PNG = 2, CLIPBOARD_TEXT = 3, CLIPBOARD_URL = 4;`);
-  const hook = registerHooks({ resolve: (s, c, next) => s === "lapisui/clipboard-runtime" ? { url: runtime, shortCircuit: true } : next(s, c) });
+  const hook = registerHooks({ resolve: (s, c, next) => s === "@lapisui/core/clipboard-runtime" ? { url: runtime, shortCircuit: true } : next(s, c) });
   try {
     const { writeText } = await import("../src/host/linux.ts");
     await writeText("a\ud800");

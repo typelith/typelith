@@ -1,5 +1,5 @@
-import { compileRecipe, resolveRecipe, resolveRecipes } from "lapisui/compiler-contracts";
-import type { Recipe } from "lapisui/compiler-contracts";
+import { compileRecipe, resolveRecipe, resolveRecipes } from "@lapisui/core/compiler-contracts";
+import type { Recipe } from "@lapisui/core/compiler-contracts";
 import type { Contribution } from "./context.js";
 import type { StyleRegistry } from "./style.js";
 

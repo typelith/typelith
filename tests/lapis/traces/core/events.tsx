@@ -1,16 +1,16 @@
-import type { MouseEvent, KeyboardEvent, FocusEvent, WheelEvent } from "lapisui";
-import { View, a11y, contextMenu, focusWithin, press } from "lapisui";
+import type { MouseEvent, KeyboardEvent, FocusEvent, WheelEvent } from "@lapisui/core";
+import { View, a11y, contextMenu, focusWithin, press } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
 //
 // Events and focus: the event object (target / currentTarget / local and window coordinates / key / modifiers / detail), bubbling from the target to the root,
 // stopPropagation, preventDefault (focus on pointerdown, wheel scrolling, Tab, keyboard activation of buttons, the click of releasing Space), pointerdown / up / move,
 // pointer capture, contextmenu, dblclick, wheel; focus: tabindex (positive first, 0, -1 outside Tab order), Tab / Shift+Tab, disabled and hidden skipped,
 // focus() / blur(), the order and relatedTarget of focus / blur / focusin / focusout, the focus-visible heuristic (keyboard moves show it, pointer clicks do not, a later key adds it),
 // Enter / Space activating buttons, Escape bubbling, removing the focused node. The event log, node interface calls and transactions match line by line between Node (hosted layer on V8) and native.
-import { Show } from "lapisui";
-import { renderNativeTest, traceNodeCalls, focus, blur, tabOrder, nodeState, elementOf, isFocusable, Modifier, nodeW, nodeH } from "lapisui/native-test";
+import { Show } from "@lapisui/core";
+import { renderNativeTest, traceNodeCalls, focus, blur, tabOrder, nodeState, elementOf, isFocusable, Modifier, nodeW, nodeH } from "@lapisui/core/native-test";
 import { reg, h, exact as nm, state, absX, absY } from "./trace-nodes.js";
 function ptr(where: string, e: MouseEvent): void {
     console.log("  " + where + " " + e.type + " target " + nm(e.target ? nativeNode(e.target) : 0) + " cur " + nm(e.currentTarget ? nativeNode(e.currentTarget) : 0) + " x " + (e.clientX - (e.currentTarget?.getBoundingClientRect().x ?? 0)) + " y " + (e.clientY - (e.currentTarget?.getBoundingClientRect().y ?? 0)) + " client " + e.clientX + " " +

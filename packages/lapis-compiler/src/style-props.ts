@@ -17,7 +17,7 @@ import type { Literal } from "./motion.js";
 
 // modes of setStyleValue (as SV_* in crates/lapis/src/ui/style.rs). 0-2 are the px() / pct() modes of style={{}}
 import { MODE, KIND, PROPS } from "./generated/style-fields.js";
-import { parseColor as runtimeColor, parseEasing, parseFlex, parseScalar } from "lapisui/compiler-contracts";
+import { parseColor as runtimeColor, parseEasing, parseFlex, parseScalar } from "@lapisui/core/compiler-contracts";
 export { MODE, KIND, PROPS };
 const NOSPRING = 2; // flags: easing cannot be a spring (animation easing: only cubic bezier between keyframes)
 

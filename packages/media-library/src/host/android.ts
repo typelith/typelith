@@ -1,7 +1,7 @@
 // Android: @lapisui/media-library main entry: MediaStore IS_PENDING=1 -> stream write -> IS_PENDING=0.
 // Zero runtime permissions on Android 10+ (API 29+); cleans up orphan pending draft on failure.
 import type * as Contract from "../contract.d.ts";
-import { closeOwned, PlatformError } from "@lapisui/core-types";
+import { closeOwned, PlatformError } from "@lapisui/capability-types";
 import { ContentValues, Uri } from "../gen/android.gen.js";
 import { applicationContext } from "./android-bridge.js";
 

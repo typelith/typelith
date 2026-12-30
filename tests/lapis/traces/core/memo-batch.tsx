@@ -1,11 +1,11 @@
-import { View, Text } from "lapisui";
-import { signal, computed, effect, batch, defer, untracked } from "lapisui/signals";
+import { View, Text } from "@lapisui/core";
+import { signal, computed, effect, batch, defer, untracked } from "@lapisui/core/signals";
 // computed chains (not propagated when the value is unchanged), a diamond dependency computed once, batch merging several writes, defer running before an effect reruns,
 // writing a signal in an effect, scope.dispose unsubscribing, untracked not subscribing.
 // computed is lazy (evaluated on first read); an effect runs immediately on creation and writing a signal flushes synchronously,
 // so the output order shows computed pulls and effect versus render order.
-import { scope } from "lapisui/signals";
-import { renderNativeTest, traceNodeCalls } from "lapisui/native-test";
+import { scope } from "@lapisui/core/signals";
+import { renderNativeTest, traceNodeCalls } from "@lapisui/core/native-test";
 traceNodeCalls(true);
 const a = signal(1);
 const b = signal(10);

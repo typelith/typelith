@@ -1,5 +1,5 @@
 import type * as Contract from "../../contract.d.ts";
-import { PlatformError, unsupported, webError, type Feed } from "@lapisui/core-types";
+import { PlatformError, unsupported, webError, type Feed } from "@lapisui/capability-types";
 
 interface Detector {
   detect(element: object): Promise<{ format: string; rawValue: string }[]>;

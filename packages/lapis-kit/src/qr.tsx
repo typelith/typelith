@@ -1,5 +1,5 @@
-import { Path, ResizeObserver, Window, type Child, type ClassValue, type DOMRect, type Element } from 'lapisui';
-import { computed, defer, signal } from 'lapisui/signals';
+import { Path, ResizeObserver, Window, type Child, type ClassValue, type DOMRect, type Element } from '@lapisui/core';
+import { computed, defer, signal } from '@lapisui/core/signals';
 import { qrCode, type QrOptions } from './qr-code.js';
 
 export { qrCode, type QrOptions };

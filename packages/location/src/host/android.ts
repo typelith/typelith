@@ -2,8 +2,8 @@ import { requestRuntimePermissions } from "@typelith/android/resources";
 // Android: @lapisui/location over the real JNI bridge (@typelith/android): LocationManager (Context.getSystemService --cast),
 // woven multi-method LocationListener, and LapisHost.requestRuntimePermissions for ACCESS_FINE/COARSE_LOCATION.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/core-types";
-import { latestFeed } from "@lapisui/core-types/feed";
+import { PlatformError } from "@lapisui/capability-types";
+import { latestFeed } from "@lapisui/capability-types/feed";
 import { LapisHost, Lith_android_location_LocationListener, LocationManager, Looper } from "../gen/android.gen.js";
 import { applicationContext } from "./android-bridge.js";
 import { permissionOf, toPosition, chooseProvider } from "./android-map.js";

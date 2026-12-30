@@ -1,14 +1,14 @@
-import type { Attachment, Child, ClassValue, RenderTarget } from "lapisui"
-import type { Intent as HostIntent, Point, SurfaceBatch as HostBatch, SurfaceOptions, SurfaceRect, SurfaceSelection, TransferItem } from "lapisui/edit-surface"
+import type { Attachment, Child, ClassValue, RenderTarget } from "@lapisui/core"
+import type { Intent as HostIntent, Point, SurfaceBatch as HostBatch, SurfaceOptions, SurfaceRect, SurfaceSelection, TransferItem } from "@lapisui/core/edit-surface"
 import type { Node, NodeStyle, Transfer } from "../api/index.ts"
-export type { Point, SurfaceSelection, TransferItem, SurfaceOptions } from "lapisui/edit-surface"
+export type { Point, SurfaceSelection, TransferItem, SurfaceOptions } from "@lapisui/core/edit-surface"
 
 // A DOM host can name the drop point and a move, and read files. The native
 // host moves the surface selection to the drop point before it reports one.
 export type Intent = HostIntent & { readonly at?: Point; readonly move?: boolean; readonly files?: Transfer["files"] | Promise<Transfer["files"]> }
 export type SurfaceBatch = Omit<HostBatch, "intents"> & { intents: Intent[] }
 
-// The one editable host contract of the kernel. lapisui/edit-surface sessions
+// The one editable host contract of the kernel. @lapisui/core/edit-surface sessions
 // satisfy it on every native platform; web/surface.ts maps it onto the DOM.
 export interface EditorHost {
   listen(receive: (batch: SurfaceBatch) => boolean | void): () => void

@@ -7,7 +7,7 @@ This document describes the parts of Lapis UI, the threads, the data that crosse
 ```
 application (TSX)
   | @lapisui/compiler     compile time: element commands, component boundaries, classes
-lapisui / primitives / kit runtime in TypeScript: signals, control flow, host adapter
+@lapisui/core / primitives / kit runtime in TypeScript: signals, control flow, host adapter
   | host adapter          DOM on the Web; lith:native:lapis natively
 crates/lapis              node tree, styles, layout, scene producer, compositor, renderers
   | \
@@ -33,13 +33,13 @@ Other crates of the family: `lapis-av` (Linux media playback), `lapis-camera` (A
 
 | Package | May import |
 | --- | --- |
-| `lapisui` | No package dependency. `@lapisui/compiler` is a peer. `#host` selects the Web or native host |
-| `@lapisui/primitives` | `lapisui`, including the internal `lapisui/bridge` entry, and two pure libraries (input mask, carousel) |
-| `@lapisui/kit` | `lapisui`, `@lapisui/primitives` |
-| `@lapisui/editor` | `lapisui` |
+| `@lapisui/core` | No package dependency. `@lapisui/compiler` is a peer. `#host` selects the Web or native host |
+| `@lapisui/primitives` | `@lapisui/core`, including the internal `@lapisui/core/bridge` entry, and two pure libraries (input mask, carousel) |
+| `@lapisui/kit` | `@lapisui/core`, `@lapisui/primitives` |
+| `@lapisui/editor` | `@lapisui/core` |
 | applications | Public entries only |
 
-A gate check (`tools/gates/boundaries.mjs`) rejects, in example apps and in the sources of the primitives and the kit, imports of host internals such as `lapisui/native`, `compositor` or relative paths into the core sources. Apps may not import `lapisui/bridge`.
+A gate check (`tools/gates/boundaries.mjs`) rejects, in example apps and in the sources of the primitives and the kit, imports of host internals such as `@lapisui/core/native`, `compositor` or relative paths into the core sources. Apps may not import `@lapisui/core/bridge`.
 
 ## Compile step
 

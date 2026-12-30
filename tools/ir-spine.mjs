@@ -15,7 +15,7 @@
 //   // @fn: <functionName>                                  (focus MIR/LL snapshot on one function)
 //   // @ll-scope: unit                                      (capture whole module LL even when @fn is set)
 //   // @ll-scope: program                                   (every LL unit of the program, std included)
-//   // @module: <moduleKeySuffix>                           (inspect a specific module, e.g. lapisui:$finalize or dep.ts)
+//   // @module: <moduleKeySuffix>                           (inspect a specific module, e.g. @lapisui/core:$finalize or dep.ts)
 //   // @macro: lapis | lapis+i18n                           (enable real packages/lapis-compiler & @typelith/i18n TIR macros)
 //   // @lib: lith                                           (enable lith:* stdlib types like lith:serde, lith:ffi)
 //   // @mode: release | dev                                 (default: release; dev exercises dev-pipeline & hot fslots)
@@ -326,7 +326,7 @@ export async function compileSpineStages(docOrSource, opts = {}) {
       const withI18n = doc.macroMode === "lapis+i18n";
       const specs = [
         {
-          name: "lapisui",
+          name: "@lapisui/core",
           triggers: env.lapisCompilerPkg.lith.macro.triggers,
           imports: env.lapisCompilerPkg.lith.macro.imports,
           decorators: env.lapisCompilerPkg.lith.macro.decorators,
@@ -355,14 +355,14 @@ export async function compileSpineStages(docOrSource, opts = {}) {
       workers = new DriverFrontendPool(undefined, expander);
       if (doc.entryName.endsWith(".tsx")) {
         compilerOptions.jsx = "react-jsx";
-        compilerOptions.jsxImportSource = "lapisui";
+        compilerOptions.jsxImportSource = "@lapisui/core";
       }
       compilerOptions.customConditions = ["typelith", "lith"];
       compilerOptions.paths = {
-        "lapisui": [join(env.lapisDir, "src/index.ts")],
-        "lapisui/jsx-runtime": [join(env.lapisDir, "src/jsx-runtime.ts")],
-        "lapisui/signals": [join(env.lapisDir, "src/signals/index.ts")],
-        "lapisui/native-test": [join(env.lapisDir, "src/host/native/session.ts")],
+        "@lapisui/core": [join(env.lapisDir, "src/index.ts")],
+        "@lapisui/core/jsx-runtime": [join(env.lapisDir, "src/jsx-runtime.ts")],
+        "@lapisui/core/signals": [join(env.lapisDir, "src/signals/index.ts")],
+        "@lapisui/core/native-test": [join(env.lapisDir, "src/host/native/session.ts")],
         ...(withI18n
           ? {
               "@typelith/i18n": [join(env.i18nDir, "src/index.ts")],
@@ -418,7 +418,7 @@ export async function compileSpineStages(docOrSource, opts = {}) {
     const hirSeg = fe.hirModules.get(modKey);
     if (!hirSeg) throw new Error(`Missing HIR segment for ${modKey} (available: ${[...fe.hirModules.keys()].filter((k) => !k.startsWith("lith:") && !k.startsWith("std:")).join(", ")})`);
 
-    // Synthesized prelude modules (e.g. lapisui:$finalize) originate in t2 finalize rather than in the TIR of the checker
+    // Synthesized prelude modules (e.g. @lapisui/core:$finalize) originate in t2 finalize rather than in the TIR of the checker
     const entryModKey = [...fe.hirModules.keys()].find((k) => k === `demo:${doc.entryName}` || k.endsWith(defaultSuffix)) ?? modKey;
     const tirSeg = capture.tirByModule.get(modKey) ?? capture.tirByModule.get(entryModKey);
     const tirText = tirSeg ? dumpTreeSeg(tirSeg) : `(synthesized module "${modKey}" — no pre-macro TIR segment)`;

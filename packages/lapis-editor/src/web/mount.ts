@@ -1,4 +1,4 @@
-import { render, type Child, type RenderTarget } from "lapisui"
+import { render, type Child, type RenderTarget } from "@lapisui/core"
 
 // Lapis types getClientRects as an array, browsers expose DOMRectList.
 // Only actual browser elements reach the Web renderer.

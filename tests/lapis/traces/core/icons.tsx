@@ -1,14 +1,14 @@
-import { iconOf } from "lapisui/native-test";
-import { Icon, View, Text } from "lapisui";
+import { iconOf } from "@lapisui/core/native-test";
+import { Icon, View, Text } from "@lapisui/core";
 import { Button } from "@lapisui/primitives/button";
-import { signal } from "lapisui/signals";
-import { nativeNode } from "lapisui/native";
+import { signal } from "@lapisui/core/signals";
+import { nativeNode } from "@lapisui/core/native";
 //
 // Icons: <icon name="…"> (literal, looked up in the Lucide table at compile time), icon={iconOf(…)} (passed through a property, the icon changes on reading a signal),
 // 1em without a size, size-* sets the size, centering in padded and non-square boxes; color follows the text color (own, inherited, hover:, dark:). Node interface calls,
 // per-frame transactions and framebuffer checksums match line by line on both sides, and the content of several transactions is asserted too.
-import { For } from "lapisui";
-import { renderNativeTest, setDarkMode, traceNodeCalls, nodeW, nodeH, nodeX, nodeY, parentOf, type TxRecord } from "lapisui/native-test";
+import { For } from "@lapisui/core";
+import { renderNativeTest, setDarkMode, traceNodeCalls, nodeW, nodeH, nodeX, nodeY, parentOf, type TxRecord } from "@lapisui/core/native-test";
 const open = signal(false);
 const big = signal(false);
 let toggle = 0;

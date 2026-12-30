@@ -1,4 +1,4 @@
-import { View, cls, render } from "lapisui"
+import { View, cls, render } from "@lapisui/core"
 import { editor } from "../../src/native/index.ts"
 import { writerSpec } from "../contract/protocol.ts"
 

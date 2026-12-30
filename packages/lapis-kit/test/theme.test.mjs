@@ -15,19 +15,19 @@ function application(t, theme) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const write = (name, text) => writeFileSync(join(dir, name), typeof text === 'string' ? text : JSON.stringify(text));
   write('package.json', { name: 'local', private: true, type: 'module', lith: { macros: { '@lapisui/compiler': {} } },
-    dependencies: Object.fromEntries([['lapisui', 'lapis'], ['@lapisui/kit', 'lapis-kit'], ['@lapisui/primitives', 'lapis-primitives'], ['@lapisui/compiler', 'lapis-compiler']]
+    dependencies: Object.fromEntries([['@lapisui/core', 'lapis'], ['@lapisui/kit', 'lapis-kit'], ['@lapisui/primitives', 'lapis-primitives'], ['@lapisui/compiler', 'lapis-compiler']]
       .map(([name, path]) => [name, 'file:' + at(path)])) });
   write('tsconfig.json', { extends: at('tsconfig/tsconfig.json'), files: ['main.tsx'], compilerOptions: {
-    moduleDetection: 'force', module: 'NodeNext', customConditions: ['typelith', 'lith'], jsx: 'react-jsx', jsxImportSource: 'lapisui',
+    moduleDetection: 'force', module: 'NodeNext', customConditions: ['typelith', 'lith'], jsx: 'react-jsx', jsxImportSource: '@lapisui/core',
     paths: Object.fromEntries(Object.entries({
-      lapisui: 'lapis/src/index.ts', 'lapisui/signals': 'lapis/src/signals/index.ts', 'lapisui/bridge': 'lapis/src/bridge.ts', 'lapisui/jsx-runtime': 'lapis/src/jsx-runtime.ts',
-      'lapisui/native': 'lapis/src/native.ts', '@lapisui/compiler/style': 'lapis-compiler/src/style.ts',
+      "@lapisui/core": 'lapis/src/index.ts', '@lapisui/core/signals': 'lapis/src/signals/index.ts', '@lapisui/core/bridge': 'lapis/src/bridge.ts', '@lapisui/core/jsx-runtime': 'lapis/src/jsx-runtime.ts',
+      '@lapisui/core/native': 'lapis/src/native.ts', '@lapisui/compiler/style': 'lapis-compiler/src/style.ts',
       '@lapisui/primitives': 'lapis-primitives/src/components/index.ts', '@lapisui/kit': 'lapis-kit/src/index.ts',
     }).map(([name, path]) => [name, [at(path)]])),
   } });
   write('lith.theme.ts', theme);
   write('main.tsx', `import { Button } from '@lapisui/kit';
-import { nativeNode } from 'lapisui/native';
+import { nativeNode } from '@lapisui/core/native';
 import { nodeH, renderNativeTest } from '${at('lapis/src/host/testing/probe.js')}';
 let button = 0;
 const app = renderNativeTest(() => <Button ref={(n: Parameters<typeof nativeNode>[0]) => { button = nativeNode(n); }}>Save</Button>, { width: 200, height: 100 });

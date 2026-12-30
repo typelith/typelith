@@ -1,6 +1,6 @@
-import type { Child, Element } from 'lapisui';
-import { childText } from 'lapisui/bridge';
-import { defer, signal } from 'lapisui/signals';
+import type { Child, Element } from '@lapisui/core';
+import { childText } from '@lapisui/core/bridge';
+import { defer, signal } from '@lapisui/core/signals';
 import { Controllable, uid } from './shared.js';
 import { rovingFocus, typeaheadSearch, type RovingFocus } from './behaviors.js';
 
