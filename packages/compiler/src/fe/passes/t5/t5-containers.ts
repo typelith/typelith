@@ -8,19 +8,19 @@ import {
   type DefRef, type GlobalDeclId, type ModuleKey,
   compareLex, makeDefKey,
 } from "../../../hir/ids.ts";
-import { emitHeadSlice, withNodeOrigin, inferExprType, readLitStr, readSliceAt, readSliceLen } from "../../../hir/tree/ops.ts";
+import { emitHeadSlice, withNodeOrigin, inferExprType, readLitNum, readLitStr, readSliceAt, readSliceLen } from "../../../hir/tree/ops.ts";
 import {
   BOP_EQ, FLAG_TDZ_CHECK, FLAG_TDZ_EARLY, FLAG_OBJECT_DICT, FLAG_PROP_SET_SUPER, FLAG_PROP_SET_STATIC_DATA, HK_LIT_NUM, HK_LIT_STR, HK_ARRAY_LIT, HK_TUPLE_LIT, TK_CLASS_DECL, TK_FN_EXPR, TK_FUNC_DECL, TK_OBJ_COMPUTED, TK_OBJ_METHOD, TK_OBJ_SPREAD, TK_SPREAD, VAR_CONST, HK_OBJ_ACCESSOR,
   HK_OBJ_PROP, TK_OBJ_SHORTHAND,
 } from "../../../hir/schema.ts";
 import { defRefIndex, isImportDefRef, DECL_CLASS, DECL_ENUM, DECL_FLAG_ANONYMOUS, DECL_FLAG_ENUMERABLE, DECL_FLAG_LITERAL, DECL_FUNC, DECL_GETTER, DECL_GLOBAL, DECL_METHOD, isLocalDefRef, DECL_IFACE } from "../../../hir/tree/segment.ts";
 import {
-  TypeTable, MEM_OPTIONAL, TUP_REST, TY_ARRAY, TY_CLASS, TY_NUMBER, TY_OBJECT, TY_TUPLE,
+  TypeTable, MEM_OPTIONAL, TUP_REST, TY_ARRAY, TY_CLASS, TY_IFACE, TY_INTERSECTION, TY_NUMBER, TY_OBJECT, TY_TPARAM, TY_TUPLE, TY_UNION, TY_UNKNOWN,
 } from "../../../hir/types/types.ts";
 import { DECL_SUPER } from "../../assemble/program.ts";
 import {
   LANG_COPY_DATA_PROPERTIES, LANG_SPREAD_SET, LANG_IMPORT_RESOLVED, LANG_ITER_TO_ARRAY, LANG_MODULE_NAMESPACE, LANG_REGEX_FROM_PATTERN, LANG_SET_PROPERTY,
-  LANG_GET_ELEMENT, LANG_SET_ELEMENT, LANG_GET_PROPERTY, typedArrayAccessLang, LANG_SHADOW_READ, LANG_THROW_TYPE_ERROR,
+  LANG_GET_ELEMENT, LANG_SET_ELEMENT, LANG_GET_PROPERTY, typedArrayAccessLang, LANG_SHADOW_READ, LANG_THROW_TYPE_ERROR, LANG_IS_TYPED_ARRAY,
 } from "./t5-libbind.ts";
 import { TSS1037 } from "../../diag.ts";
 import {
@@ -568,31 +568,38 @@ export abstract class T5Containers extends T5Base {
   }
 
 
-  // ---- 3.x `o[k]` with a dynamic key on a receiver that is not an array, a tuple or a string ----
+  // ---- 3.x `o[k]` that is not the element access of a static array, tuple or string ----
 
   /**
-   * `o[k]` (rawRhs undefined) or `o[k] = v` where k is not a number literal (string literal keys are `o.k` already, the checker), o is not statically an array, a tuple or a string
-   * (those are element accesses, m4-lower-open-poly) and has no string index signature (`@lang getProperty`, t5-calls):
+   * `o[k]` (rhs undefined) or `o[k] = v`, o without a string index signature (`@lang getProperty`, t5-calls):
    *   - k a finite union of string / number literals (`keyof`, `"a" | "b"`, enum members): one branch per key to the
-   *     named access (`k === "a" ? o.a : …`), so the per-name property tables do it (class fields and accessors, shapes,
-   *     ext keys, class values' statics, array / string index rows), each key compared once; a key outside the union
-   *     (only through a lying cast) throws TypeError instead of reading some other property;
+   *     named access (`k === "a" ? o.a : …`), each key compared once; a key outside the union (only through a lying cast)
+   *     throws TypeError instead of reading some other property. On an array, a tuple or a string only when a key is a string:
+   *     number keys are element accesses;
+   *   - k a number literal: the property of that name (M4's ConstIndex, property tables), or an element of a typed array (indexNameAccess);
    *   - k a number (`ArrayLike<T>`, numeric index signatures, `string | string[]`): `@lang getElement / setElement`, which
    *     take an array's or a string's element access at run time and the own property ToString(k) otherwise.
-   * Other keys are left as they are (M4 reports them). Undefined when not handled here.
+   * Undefined for the element accesses of arrays, tuples and strings (m4-lower-open-poly) and for other keys (M4 reports them).
    */
   protected lowerDynamicElem(site: NodeId, rawObj: ExprId, rawIdx: ExprId, resTy: LocalTypeId, rhs?: ExprId): ExprId | undefined {
     const work = this.work, table = this.typeTable;
     const objTy = inferExprType(work, rawObj);
     const byteView = this.isByteViewType(objTy);
-    if (!byteView && work.kindOf(rawIdx) === HK_LIT_NUM) return undefined; // M4's ConstIndex (property tables)
+    const literalKind = work.kindOf(rawIdx);
+    if (!byteView && literalKind === HK_LIT_NUM) {
+      return this.indexNameAccess(site, rawObj, String(readLitNum(work, work.at(rawIdx, HK_LIT_NUM))), resTy, rhs);
+    }
     const objTag = table.getType(TypeTable.unwrapLocalType(table, objTy))?.tag;
-    if (objTag === undefined || objTag === TY_ARRAY || objTag === TY_TUPLE || isStringLikeLocalType(table, objTy)) return undefined;
+    if (objTag === undefined) return undefined;
     const keyTy = inferExprType(work, rawIdx);
     const keys = finiteLiteralKeys(table, keyTy);
+    if (objTag === TY_ARRAY || objTag === TY_TUPLE || isStringLikeLocalType(table, objTy)) {
+      if (literalKind === HK_LIT_STR || !keys?.some(k => typeof k === "string")) return undefined;
+      return withNodeOrigin(work, site, () => this.literalKeyAccess(rawObj, rawIdx, keys, resTy, work.flagsOf(site), rhs));
+    }
     const typedAccess = byteView ? typedArrayAccessLang(table, this.program, this.intrinsicLookup, objTy, rhs !== undefined) : undefined;
     if (typedAccess !== undefined) {
-      const literal = work.kindOf(rawIdx) === HK_LIT_STR ? readLitStr(work, work.at(rawIdx, HK_LIT_STR)) : undefined;
+      const literal = literalKind === HK_LIT_STR ? readLitStr(work, work.at(rawIdx, HK_LIT_STR)) : undefined;
       // Keep numeric keys on the direct path. A finite set containing strings needs per-key classification.
       if (literal !== undefined || !keys?.some(k => typeof k === "string")) {
         const index = literal === undefined ? undefined : typedArrayIndexString(literal);
@@ -604,11 +611,46 @@ export abstract class T5Containers extends T5Base {
         });
       }
     }
-    if (keys !== undefined) return withNodeOrigin(work, site, () => this.literalKeyAccess(rawObj, rawIdx, keys, resTy, work.flagsOf(site), rhs, typedAccess));
+    if (keys !== undefined) return withNodeOrigin(work, site, () => this.literalKeyAccess(rawObj, rawIdx, keys, resTy, work.flagsOf(site), rhs));
     if (table.getType(TypeTable.unwrapLocalType(table, keyTy))?.tag !== TY_NUMBER) return undefined;
     return withNodeOrigin(work, site, (): ExprId => {
       const args = [this.visitExpr(rawObj), this.visitExpr(rawIdx)];
       return rhs === undefined ? this.lang(LANG_GET_ELEMENT, resTy, args) : this.lang(LANG_SET_ELEMENT, resTy, [...args, rhs]);
+    });
+  }
+
+  /** A value of the type can be a typed array at run time although the type is not one: a structural type, or a union with such a part. Classes are nominal. */
+  protected mayHoldTypedArray(typeId: LocalTypeId, depth = 0): boolean {
+    if (typeId === NO_TYPE || depth > 16) return true;
+    const entry = this.typeTable.getType(TypeTable.unwrapLocalType(this.typeTable, typeId));
+    if (entry === undefined) return true;
+    switch (entry.tag) {
+      case TY_UNION: return entry.members.some(m => this.mayHoldTypedArray(m, depth + 1));
+      case TY_TPARAM: return this.mayHoldTypedArray(entry.constraint, depth + 1);
+      case TY_CLASS: return this.isByteViewType(typeId);
+      case TY_OBJECT: case TY_IFACE: case TY_INTERSECTION: case TY_UNKNOWN: return true;
+      default: return false;
+    }
+  }
+
+  /**
+   * `o.<name>` / `o[<number>]` where the name is a canonical number and o may be a typed array: the property tables do not list
+   * its elements, so the receiver is tested first, and any other object takes the named access. Undefined when o cannot be a typed array.
+   */
+  protected indexNameAccess(site: NodeId, rawObj: ExprId, name: string, resTy: LocalTypeId, rhs?: ExprId): ExprId | undefined {
+    const work = this.work, ed = this.ed, table = this.typeTable;
+    const index = typedArrayIndexString(name);
+    if (index === undefined || !this.opts?.stdBind || !this.mayHoldTypedArray(inferExprType(work, rawObj))) return undefined;
+    return withNodeOrigin(work, site, (): ExprId => {
+      const stmts: StmtId[] = [];
+      const o = this.snapshot(this.visitExpr(rawObj), stmts);
+      const v = rhs === undefined ? undefined : this.snapshot(rhs, stmts);
+      const key = work.internStr(name), at = ed.litNum(table.internNumber(), index);
+      const isTyped = this.lang(LANG_IS_TYPED_ARRAY, table.internBoolean(), [this.readTemp(o)]);
+      const element = v === undefined ? this.lang(LANG_GET_ELEMENT, resTy, [this.readTemp(o), at])
+        : this.lang(LANG_SET_ELEMENT, resTy, [this.readTemp(o), at, this.readTemp(v)]);
+      const named = v === undefined ? ed.prop(resTy, this.readTemp(o), key) : ed.propSet(resTy, this.readTemp(o), key, this.readTemp(v));
+      return ed.blockExpr(resTy, stmts, ed.cond(resTy, isTyped, element, named));
     });
   }
 
@@ -620,37 +662,22 @@ export abstract class T5Containers extends T5Base {
     return this.lang(LANG_SHADOW_READ, ty, [this.readTemp(recv), this.ed.litStrId(this.typeTable.internString(), name), value]);
   }
 
-  private literalKeyAccess(rawObj: ExprId, rawIdx: ExprId, keys: readonly (string | number)[], resTy: LocalTypeId, flags: number, rhs?: ExprId, typedAccess?: string): ExprId {
+  private literalKeyAccess(rawObj: ExprId, rawIdx: ExprId, keys: readonly (string | number)[], resTy: LocalTypeId, flags: number, rhs?: ExprId): ExprId {
     const work = this.work, table = this.typeTable, ed = this.ed;
-    const recv = this.visitExpr(rawObj);
-    const key = this.visitExpr(rawIdx);
-    const o = this.work.allocTemp("t5_elemObj", this.tempSeq++, inferExprType(work, recv));
-    const k = this.work.allocTemp("t5_elemKey", this.tempSeq++, inferExprType(work, key));
-    const stmts: StmtId[] = [ed.letStmt(o.bind, recv, VAR_CONST), ed.letStmt(k.bind, key, VAR_CONST)];
-    let v: SynthLocal | undefined;
-    if (rhs !== undefined) {
-      v = this.work.allocTemp("t5_elemValue", this.tempSeq++, inferExprType(work, rhs));
-      stmts.push(ed.letStmt(v.bind, rhs, VAR_CONST));
-    }
+    const stmts: StmtId[] = [];
+    const o = this.snapshot(this.visitExpr(rawObj), stmts);
+    const k = this.snapshot(this.visitExpr(rawIdx), stmts);
+    const v = rhs === undefined ? undefined : this.snapshot(rhs, stmts);
     const boolTy = table.internBoolean();
     const isKey = (x: string | number): ExprId => ed.binary(boolTy, BOP_EQ, this.readTemp(k),
       typeof x === "string" ? ed.litStr(table.internString(), x) : ed.litNum(table.internNumber(), x));
+    // Each arm is the access `o.<key>` as the source would write it, with the methods, accessors and elements of built-in objects.
     const access = (x: string | number): ExprId => {
-      if (typedAccess !== undefined) {
-        const index = typeof x === "number" ? x : typedArrayIndexString(x);
-        if (index !== undefined) {
-          const args = [this.readTemp(o), ed.litNum(table.internNumber(), index)];
-          if (v !== undefined) args.push(this.readTemp(v));
-          return this.lang(typedAccess, resTy, args);
-        }
-      }
-      const name = work.internStr(String(x));
-      const member = resolveMember(this.program, table, o.typeId, String(x));
-      if (v !== undefined && (flags & (FLAG_PROP_SET_SUPER | FLAG_PROP_SET_STATIC_DATA)) !== 0) {
-        const store = this.receiverStore(this.readTemp(o), name, this.readTemp(v), (flags & FLAG_PROP_SET_SUPER) !== 0);
-        return ed.blockExpr(resTy, [store], this.readTemp(v));
-      }
-      return v === undefined ? this.readMember(resTy, o, name, member) : ed.propSet(resTy, this.readTemp(o), name, this.readTemp(v));
+      const name = work.internStr(String(x)), recv = this.tb.ident(o.typeId, o.bind);
+      if (v === undefined) return this.visitExpr(ed.prop(resTy, recv, name));
+      const write = ed.propSet(resTy, recv, name, this.tb.ident(v.typeId, v.bind));
+      work.setFlags(write, work.flagsOf(write) | (flags & (FLAG_PROP_SET_SUPER | FLAG_PROP_SET_STATIC_DATA)));
+      return this.visitExpr(write);
     };
     // k === "a" ? o.a : k === "b" ? o.b : throwTypeError(…) — each key compared once; the last arm is a key outside
     // the union (only through a lying cast)

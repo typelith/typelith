@@ -393,6 +393,8 @@ own/dispatch/writes
 own/drc-birth-upgrade
 own/dyn-import-fn
 own/e32/embedded-scalars
+own/element-literal-key
+own/element-typed-array-union
 own/empty-interface-primitives
 own/encoding-buffer-tags
 own/entry-export

@@ -54,6 +54,7 @@ export const LANG_SHADOWED = "shadowed"; // an own or inherited data property in
 export const LANG_SHADOW_READ = "shadowRead"; // `o.k` whose own data property may shadow a prototype member or an inherited static (t5-containers readMember)
 export const LANG_GET_ELEMENT = "getElement"; // `o[i]`, i a number, o not statically an array / tuple / string (t5-containers lowerDynamicElem)
 export const LANG_SET_ELEMENT = "setElement"; // `o[i] = v`, same
+export const LANG_IS_TYPED_ARRAY = "isTypedArray";
 export const LANG_DELETE_PROPERTY = "deleteProperty"; // `delete o[k]` / `delete o.k` on any object
 export const LANG_REFLECT_HAS_MEMBER = "reflectHasMember"; // literal-key Reflect.set member check
 export const LANG_REFLECT_REQUIRE_OBJECT = "reflectRequireObject";

@@ -437,4 +437,5 @@ export function __rt_moduleNamespace(key: string, build: () => unknown, buildLaz
   return ns;
 }
 
+export { __isTypedArray as __rt_isTypedArray };
 export { ArrayCtor$call as __rt_arrayConstructor } from "../collections/array.js";
