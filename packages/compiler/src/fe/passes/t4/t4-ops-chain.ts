@@ -90,7 +90,7 @@ import {
   type UpdateOp,
 } from "../../../hir/schema.ts";
 import type { WorkSeg } from "../../../hir/tree/segment.ts";
-import { TY_FUNC, TY_OBJECT, TypeTable } from "../../../hir/types/types.ts";
+import { TY_FUNC, TY_NULL, TY_OBJECT, TY_UNDEFINED, TY_UNION, TY_VOID, TypeTable } from "../../../hir/types/types.ts";
 import { desugarTaggedTemplate } from "./t4-template.ts";
 import { IS_RELATIONAL, dispatchNumeric, isNumberBigintUnion, numericKindsOf, widenTo } from "./t4-numeric-union.ts";
 import type { LangItemLookup } from "../t5/t5-lang.ts";
@@ -105,6 +105,12 @@ export interface SynthBindInfo {
   readonly bind: BindingId;
   readonly nameStr: StrId;
   readonly typeId: LocalTypeId;
+}
+
+function isNullishType(types: TypeTable, id: LocalTypeId): boolean {
+  const e = types.getType(TypeTable.unwrapLocalType(types, id));
+  if (e?.tag === TY_UNION) return e.members.every(m => isNullishType(types, m));
+  return e?.tag === TY_UNDEFINED || e?.tag === TY_NULL || e?.tag === TY_VOID;
 }
 
 export function emitTempIdent(
@@ -408,8 +414,11 @@ class OpsChainDesugarer extends T4PassBase {
           const declared = work.getBind(asBindingId(work.slotA(curExpr))).typeId;
           if (declared !== NO_TYPE) work.setType(curExpr, declared);
         }
+        // A receiver that is never anything but undefined or null leaves the chain here: there is no access to write.
+        const storedTy = inferExprType(work, curExpr);
+        if (isNullishType(this.typeTable, storedTy)) return ed.seq(chainResultType, curExpr, ed.litUndef(undefTy));
         const baseTemp = this.ensureStoredInTemp(curExpr, "opt", stmts);
-        const nonNullTy = stripNullishType(this.typeTable, receiverTy);
+        const nonNullTy = stripNullishType(this.typeTable, isNullishType(this.typeTable, receiverTy) ? storedTy : receiverTy);
         const nonNullBase = emitTempIdent(tb, baseTemp, nonNullTy);
         const stepExpr: ExprId =
           link.kind === "prop"
