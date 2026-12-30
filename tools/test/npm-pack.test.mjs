@@ -29,6 +29,7 @@ test("every package is fit to be published, and the same sources give the same b
     assert.deepEqual([...unpack(tarball(files)).keys()].sort(), [...files.keys()].sort());
     assert.equal(manifest.engines.lith, ">=0.1.0-main.6.gabcdef0");
     assert.equal(JSON.stringify(manifest).includes("workspace:"), false, name);
+    assert.match(files.get("LICENSE").toString("utf8"), { "MPL-2.0": /^Mozilla Public License Version 2\.0\n/, MIT: /^MIT License\n/ }[manifest.license], name);
     for (const field of ["private", "scripts", "devDependencies"]) assert.equal(manifest[field], undefined, `${name} ${field}`);
     for (const [needed, range] of Object.entries({ ...manifest.dependencies, ...manifest.peerDependencies })) if (names.has(needed)) assert.equal(range, options.version);
   }
