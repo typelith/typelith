@@ -77,7 +77,7 @@ console.log(addon.xxh32("hello"));
 
 ### In your own project
 
-A native module is a crate that depends on [`typelith`](https://crates.io/crates/typelith), whose library is called `lith`. Nothing of this repository is needed.
+A native module is a crate that depends on [`typelith`](https://crates.io/crates/typelith), whose library is called `lith`. Nothing of this repository is needed. Until 0.1.0 is released its versions are those of `main`, which Cargo takes only when the requirement names one, as here.
 
 ```toml
 [package]
@@ -89,7 +89,7 @@ edition = "2021"
 crate-type = ["staticlib"]
 
 [dependencies]
-typelith = "0.1"
+typelith = "0.1.0-main"
 ```
 
 ```rust

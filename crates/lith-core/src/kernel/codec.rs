@@ -14,7 +14,6 @@ pub trait ValueCodec: Sized + 'static {
 /// a stream item, a `Vec` of them), becomes its managed object when it crosses. Its d.ts is generated like any class;
 /// there are no positional arrays or byte records at the boundary.
 #[doc(hidden)]
-#[doc(hidden)]
 #[macro_export]
 macro_rules! native_by_value {
     ($($class:ty),+ $(,)?) => {$(
