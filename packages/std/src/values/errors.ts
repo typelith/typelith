@@ -1,5 +1,5 @@
 import { errorFrames, errorFramesText, objectGetProperty } from "lith:internal:runtime";
-import { is, nonEnumerable, str } from "lith:internal:core";
+import { internal, is, nonEnumerable, str } from "lith:internal:core";
 // Error classes (packages/std/lib.d.ts: Error, TypeError, RangeError, SyntaxError, ReferenceError,
 // EvalError, URIError; AggregateError lives in promise.ts).
 // There is no prototype chain. `name`, `message` and `cause` are prototype-level defaults in JS: a
@@ -38,7 +38,8 @@ export class Error {
     this.#stack = stack;
   }
 
-  @reflect
+  // Called by the runtime, which reaches it by the key of an internal member.
+  @internal @reflect
   static fromNative(message: string, name: string, code?: string): Error {
     if (name === "AbortError") return new DOMException(message, name);
     if (name === "TypeError") {

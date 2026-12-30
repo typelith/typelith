@@ -150,7 +150,7 @@ unsafe fn raise_box_oom(iso: *mut Isolate) {
     let args = [message.value(), literal!(b"RangeError").value(), VAL_UNDEFINED];
     let mut error = VAL_HOLE;
     if factory.is_heap_ref() && lithrt_reflect_call(
-        iso, factory, literal!(b"fromNative"), args.as_ptr(), 3, &mut error,
+        iso, factory, literal!(b"@\x02fromNative"), args.as_ptr(), 3, &mut error,
     ) == STATUS_OK && error.is_heap_ref() {
         (*state).set_exception(error);
         return;

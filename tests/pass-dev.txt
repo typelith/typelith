@@ -434,6 +434,7 @@ own/equality-same-kind
 own/error-message-ownness
 own/error-stack
 own/error-stack-differences
+own/error-static-names
 own/error-subclass-ownness
 own/escape-summary
 own/esm-eval-order

@@ -16,7 +16,7 @@ import { MirIce } from "../../mir/verification/ice.ts";
 import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
 import { classDefOf } from "../../mir/ir/type-class.ts";
 import { findAccessor, type AccessorView, type ClassView, type FieldDefault, type FieldView, type MethodView, type ProgramView, type StaticMemberView } from "../../mir/ir/program-view.ts";
-import { DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_FIELD, DECL_FLAG_HASH_PRIVATE, DECL_FLAG_NON_ENUMERABLE, DECL_FLAG_READONLY } from "../../hir/tree/segment.ts";
+import { DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_FIELD, DECL_FLAG_HASH_PRIVATE, DECL_FLAG_NON_ENUMERABLE, DECL_FLAG_READONLY, DECL_FLAG_REFLECT } from "../../hir/tree/segment.ts";
 import { MEMBER_GETTER, MEMBER_GLOBAL, MEMBER_HIDDEN, MEMBER_INHERITED, MEMBER_METHOD, MEMBER_NON_CONFIGURABLE, MEMBER_NON_ENUMERABLE, MEMBER_READONLY, MEMBER_SETTER, TYPE_ASCII_STRING, TYPE_BIGINT, TYPE_BOXED_I32, TYPE_BOXED_I64, TYPE_ID_MASK, TYPE_NATIVE_FUNCTION, TYPE_NUMBER_ARRAY, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
 import { loadNativeField, nativeFieldReadable, type NativeClasses, type NativeField } from "../runtime/m5-native-app.ts";
 import { METHOD_OWNERS, type MethodOwner } from "../../hir/shared/method-owners.ts";
@@ -275,6 +275,7 @@ export function typeMembers(input: Pick<TableInput, "view" | "nativeClasses">, c
  * Type row members of a class value (TypeInfo.statics of the closure row): static fields declared by the class (global slots, MEMBER_GLOBAL), static methods (the value is a
  * static closure, non-enumerable) and static accessors (non-enumerable; getter / setter call the closure entry through adapter entries of the program root), then static members inherited up the parent chain
  * under other names (MEMBER_HIDDEN: in JS they are on the parent constructor, not own properties; reads and ToPrimitive probes see them).
+ * An internal member of the library has a row only with `@reflect`: the runtime calls it by its key.
  */
 export type StaticTypeMember =
   | { readonly kind: "field"; readonly name: string; readonly defKey: string; readonly flags: number }
@@ -288,7 +289,8 @@ export function staticTypeMembers(view: ProgramView, cls: string): StaticTypeMem
     const accessors = new Map<string, { getter: string | undefined; setter: string | undefined }>();
     const own: StaticTypeMember[] = [];
     for (const m of propertyStatics(view, c)) {
-      if (isInternalKey(m.name)) continue;
+      const internal = isInternalKey(m.name);
+      if (internal && (m.decl.flags & DECL_FLAG_REFLECT) === 0) continue;
       const defKey = view.canonical(m.decl.defKey);
       if (m.decl.kind === DECL_GETTER || m.decl.kind === DECL_SETTER) {
         const kind = m.decl.kind === DECL_GETTER ? "getter" : "setter";
@@ -301,7 +303,7 @@ export function staticTypeMembers(view: ProgramView, cls: string): StaticTypeMem
           own.push({ kind: "accessor", name, getter: undefined, setter: undefined, flags: 0 });
         }
       } else if (m.decl.kind === DECL_FIELD) own.push({ kind: "field", name: m.name, defKey, flags: MEMBER_GLOBAL });
-      else if (m.decl.kind === DECL_METHOD) own.push({ kind: "method", name: m.name, defKey, flags: MEMBER_METHOD | MEMBER_NON_ENUMERABLE });
+      else if (m.decl.kind === DECL_METHOD) own.push({ kind: "method", name: m.name, defKey, flags: MEMBER_METHOD | MEMBER_NON_ENUMERABLE | (internal ? MEMBER_HIDDEN : 0) });
     }
     for (const m of own) {
       if (seen.has(m.name)) continue;
