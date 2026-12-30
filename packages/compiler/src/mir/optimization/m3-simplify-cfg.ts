@@ -11,7 +11,7 @@ import { indexIncomingEdges } from "../analysis/derived.ts";
 // or bypassed. Changing the CFG bumps cfgEpoch (body.ts does this itself).
 
 import type { Edge, MirBody, MirModule } from "../ir/body.ts";
-import { computeUseCounts, pruneUnreachable } from "../analysis/derived.ts";
+import { computeCfg, computeUseCounts, pruneUnreachable } from "../analysis/derived.ts";
 import { stringDispatch, type DispatchDest } from "../lowering/switch-dispatch.ts";
 import { joinF64 } from "../../hir/tree/ops.ts";
 import { BOP_EQ } from "../../hir/schema.ts";
@@ -170,7 +170,8 @@ interface SwitchArm {
   readonly miss: Edge;
   readonly instructions: number[];
   /** A constant label the arm shares with its hit side (a shadow-aware member read keyed by the same string): it may lead
-   * the arm block and moves to the chain head, which dominates every arm and hit block. -1 when there is none. */
+   * the arm block and moves to the chain head, which dominates every arm and hit block as long as the arm is entered from
+   * the chain only. -1 when there is none. */
   readonly lift: number;
 }
 
@@ -228,6 +229,7 @@ export function dispatchInitializedCases(view: ProgramView, mod: MirModule, body
     while (miss.args.length === 0 && !chain.has(miss.target)) {
       const next = arm(miss.target, false);
       if (!next || next.disc !== head.disc || typeof next.key !== typeof head.key) break;
+      if (next.lift >= 0 && computeCfg(body).preds.get(miss.target)!.some(p => !chain.has(p))) break;
       chain.add(miss.target);
       if (next.lift >= 0) lifted.push(next.lift);
       if (!keys.has(next.key)) keys.set(next.key, next.hit);
