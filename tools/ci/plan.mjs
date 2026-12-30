@@ -22,6 +22,7 @@
 // A job is { name, needs, runs, minutes }: what its machine needs, the suites it runs one after the other as { id, shard }, and how
 // long they are expected to take, when all of them were recorded.
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { appendFileSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { client, DEFAULT_SOURCE } from "../../packages/compiler/src/host/commands/registry.ts";
@@ -31,7 +32,7 @@ import { canSplit, MACHINES, missingOn, suiteById, SUITES } from "../gates/catal
 import { pack, secondsOf } from "./pack.mjs";
 import { mainVersion } from "./version.mjs";
 
-const ROOT = resolve(import.meta.dirname, "../..");
+const ROOT = resolve(import.meta.dirname, "../.."), PIN = "tools/build/bootstrap.json";
 const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 }).trim();
 const registry = client();
 const SOURCE = process.env.LITH_REGISTRY ?? DEFAULT_SOURCE.url;
@@ -60,19 +61,36 @@ async function tags() {
 /** The release of the nearest first-parent ancestor of `base` that has one, itself included. Not every commit of main has: see --main. */
 async function previous(base) {
   const all = await tags(), nearest = git("rev-list", "--first-parent", base).split("\n").map(commit => "main-" + commit).find(tag => all.has(tag));
-  const tag = nearest ?? JSON.parse(readFileSync(join(ROOT, "tools/build/bootstrap.json"), "utf8")).version, index = await published(tag);
+  const tag = nearest ?? JSON.parse(readFileSync(join(ROOT, PIN), "utf8")).version, index = await published(tag);
   if (!index) throw Error(`neither an ancestor of ${base} nor ${tag} is published at ${SOURCE}`);
   // Under its version it can be installed; main-<commit> only finds it
   return releaseOf(index);
 }
 
+/**
+ * Throws unless the release that bootstrap.json names is there and is the one it says. A pull request starts from a release of main and
+ * would not notice: whoever builds without one of those would, and daily.
+ */
+export async function checkPin({ registry: source, version, digest }) {
+  let index;
+  try {
+    index = await registry.download(`${source}/manifests/${version}`);
+  } catch (error) {
+    throw Error(`${PIN} names ${version}, which cannot be fetched from ${source}: ${error.message}`, { cause: error });
+  }
+  const has = "sha256:" + createHash("sha256").update(index).digest("hex");
+  if (has !== digest) throw Error(`${PIN} names ${version} with the digest ${digest}, but ${source} has it with ${has}`);
+  const release = await releaseOf(index, source);
+  if (release.version !== version) throw Error(`${PIN} names ${version}, but what ${source} has under this name is ${release.version}`);
+}
+
 /** The version of a release, and what its release.json for this machine says its components were made of. */
-async function releaseOf(index) {
+async function releaseOf(index, source = SOURCE) {
   const json = bytes => JSON.parse(Buffer.from(bytes).toString("utf8"));
   const entry = json(index).manifests.find(m => m.platform.os === "linux" && m.platform.architecture === "amd64");
   if (!entry) throw Error("the release has nothing for linux/amd64");
-  const manifest = json(await registry.download(`${SOURCE}/manifests/${entry.digest}`));
-  const { version, inputs = {} } = json(await registry.download(`${SOURCE}/blobs/${manifest.config.digest}`));
+  const manifest = json(await registry.download(`${source}/manifests/${entry.digest}`));
+  const { version, inputs = {} } = json(await registry.download(`${source}/blobs/${manifest.config.digest}`));
   return { version, inputs };
 }
 
@@ -133,6 +151,7 @@ const reasons = steps => {
 };
 
 async function forPullRequest(base) {
+  if (git("diff", "--name-only", base, "HEAD", "--", PIN)) await checkPin(JSON.parse(readFileSync(join(ROOT, PIN), "utf8")));
   const release = await previous(base), had = release.inputs, here = componentInputs(ROOT);
   const { all, steps } = explain(["--tier", "mr", "--changed", base]), split = built => jobsOf(steps.filter(({ id }) => needsBuild(suiteById(id)) === built));
   const early = split(false), later = split(true);
