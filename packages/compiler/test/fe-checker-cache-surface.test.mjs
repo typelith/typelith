@@ -451,7 +451,8 @@ describe("real checker: cache keys and dynamic import targets", () => {
         writeFileSync(join(dir, "lib.ts"), lib(clause));
         const warm = await session.compile([{ path: join(dir, "lib.ts"), kind: "update" }], { verifyIncremental: true });
         assert.equal(warm.ok, true, JSON.stringify(warm.diagnostics));
-        assert.deepEqual(targets(warm), want, clause);
+        // A class comes with the slot that says whether its module has declared it (t6-classes classReadyPath)
+        assert.deepEqual(targets(warm), [...want.map((name) => "@declared." + name), ...want], clause);
         const cold = await compileProject(dir, { ...files, "lib.ts": lib(clause) }, await memoryWithStd());
         assert.equal(dumpTreeSeg(warm.hirModules.get("demo:main.ts")), dumpTreeSeg(cold.hirModules.get("demo:main.ts")), clause);
       }
