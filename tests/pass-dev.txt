@@ -1085,6 +1085,7 @@ own/top-level-await-reject
 own/trial-inline
 own/truthy-split
 own/try-uninitialized-local
+own/tuple-changed-by-alias
 own/tuple-multireturn
 own/type-import-unevaluated
 own/type-predicate-param-push

@@ -5,9 +5,9 @@ import { layoutEntry, metadataWord } from "../hot-reload/m5-hot-entries.ts";
 // combined into "the value is one of these", throwing TypeError when not; then unbox to the target representation. Adapter entries (this and parameters of mthunk / cthunk),
 // convert.check, checked rep.unbox and runtime bindings (m5-rt-bindings.ts, m5-native-app.ts) all call only this.
 
-import { type LitValue, TY_BOOLEAN, TY_NUMBER, TY_TUPLE, LIT_BIGINT, LIT_BOOLEAN, LIT_NUMBER, LIT_STRING } from "../../hir/types/types.ts";
+import { type LitValue, TY_BOOLEAN, TY_NUMBER, LIT_BIGINT, LIT_BOOLEAN, LIT_NUMBER, LIT_STRING } from "../../hir/types/types.ts";
 import { entryOf } from "../../hir/types/subtype.gen.ts";
-import { MTY_BOOLEAN, MTY_NUMBER, MTY_UNKNOWN, REP_BOOL, REP_F32, REP_F64, REP_I32, REP_I64, REP_REF, REP_U32, REP_VALUE } from "../../mir/ir/ops.ts";
+import { MTY_BOOLEAN, MTY_NUMBER, REP_BOOL, REP_F32, REP_F64, REP_I32, REP_I64, REP_REF, REP_U32, REP_VALUE } from "../../mir/ir/ops.ts";
 import { CLS_VOID, classOf, guardCtxOf, type TypeLookup } from "../../mir/ir/type-class.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
 import { DOUBLE_OFFSET, TYPE_BOXED_I32, HF_STATIC, HF_READ_ONLY, IMMORTAL_COUNT, LL_TYPE_INFO, OFF_BOX_VALUE, TYPE_ASCII_STRING, TYPE_NUMBER_ARRAY, TYPE_UTF8_STRING, TYPE_VALUE_ARRAY, TYPE_BIGINT, TYPE_INFO_PREORDER_FIELD, LL_STRING_HEADER, STRING_HEADER_HASH_FIELD,
@@ -436,9 +436,9 @@ export function atomsPredicate(cg: CodeGen, boxed: string, atoms: TypeAtoms): st
  * When the target is a narrow representation (f64 / bool / ref / machine types) and the type is unknown, at least that representation is checked (number / boolean / heap object).
  */
 export function emitTypeCheckAndUnbox(
-  cg: CodeGen, types: TypeLookup, text: string, fromRep: number, targetType: number, targetRep: number, optional = false, packedRest = false,
+  cg: CodeGen, types: TypeLookup, text: string, fromRep: number, targetType: number, targetRep: number, optional = false, held = false,
 ): string {
-  const boxed = emitTypeCheck(cg, types, text, fromRep, targetType, targetRep, optional, packedRest);
+  const boxed = emitTypeCheck(cg, types, text, fromRep, targetType, targetRep, optional, held);
   return unboxTo(cg, boxed, fromRep, text, targetRep);
 }
 
@@ -448,20 +448,23 @@ export function argumentType(types: TypeLookup, type: number): number {
   return classOf(types, type) === CLS_VOID ? 0 : type;
 }
 
-/** The checking half of emitTypeCheckAndUnbox: returns the checked boxed value (REP_VALUE text); the caller unboxes by target representation. */
+/** What a tuple still guarantees while the program holds it: that it is an array. An alias of another array type can have changed its
+ *  length and elements since it was checked, and every access looks at the header for the storage and checks the element where it is used. */
+function heldAtoms(atoms: TypeAtoms): TypeAtoms {
+  if (atoms.tuples.length === 0 && atoms.intersections.length === 0) return atoms;
+  return { ...atoms, arr: atoms.arr || atoms.tuples.length > 0, tuples: [], intersections: atoms.intersections.map(members => members.map(heldAtoms)) };
+}
+
+/** `held`: the value did not enter here, it is only unboxed (rep.unbox); see heldAtoms.
+ *  The checking half of emitTypeCheckAndUnbox: returns the checked boxed value (REP_VALUE text); the caller unboxes by target representation. */
 export function emitTypeCheck(
-  cg: CodeGen, types: TypeLookup, text: string, fromRep: number, targetType: number, targetRep: number, optional = false, packedRest = false,
+  cg: CodeGen, types: TypeLookup, text: string, fromRep: number, targetType: number, targetRep: number, optional = false, held = false,
 ): string {
   if (fromRep !== REP_VALUE && fromRep !== REP_REF) throw new Error(`emitTypeCheckAndUnbox: from rep ${fromRep}`);
   const boxed = fromRep === REP_REF ? cg.box(text, REP_REF) : text;
   const { row, atoms: baseAtoms, tag } = cachedGuardOf(types, targetType);
-  let atoms = optional && !baseAtoms.undef ? { ...baseAtoms, undef: true } : baseAtoms;
-  // A rest parameter collects every argument. Open only its outer fixed tuple, leaving
-  // nested tuples, declared tails and the cached guard for ordinary tuple values intact.
-  if (packedRest && tag === TY_TUPLE) {
-    const tuples = atoms.tuples.map(t => t.rest ? t : { ...t, rest: atomsOf(types, MTY_UNKNOWN) });
-    atoms = { ...atoms, tuples };
-  }
+  const declared = optional && !baseAtoms.undef ? { ...baseAtoms, undef: true } : baseAtoms;
+  const atoms = held ? heldAtoms(declared) : declared;
   // A numeric representation alone does not imply a plain number target (e.g. literal unions).
   const numberTarget = !optional && (targetType === MTY_NUMBER || tag === TY_NUMBER);
   const boolTarget = !optional && (targetType === MTY_BOOLEAN || tag === TY_BOOLEAN);
@@ -473,7 +476,8 @@ export function emitTypeCheck(
     : restriction;
   if (need !== undefined) {
     // After inlining the declared type can still admit undefined. The unbox guard then reports the mismatch.
-    const storage = expandAtoms(guardCtxOf(types), need, targetType);
+    const own = expandAtoms(guardCtxOf(types), need, targetType);
+    const storage = held ? heldAtoms(own) : own;
     emitAtomsCheck(cg, boxed, storage, storage.num);
   }
   return boxed;

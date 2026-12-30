@@ -25,6 +25,7 @@ Test every new optimization against these three risks.
 All representation narrowing happens in one of two places: a `rep.unbox` (MIR op, inserted by `m4-legalize-rep`), or the argument unboxing at an adapter entry. Nothing else turns a wide representation into a narrow one.
 
 - A reference unbox checks that the value is a heap pointer (at least `HEAP_REF_MIN`, below the double offset). If the consumer depends on a class layout, it also checks that the object's type lies in the preorder range of the class. Interfaces, structural types and `T` in shared instances need only the first check, because their member access dispatches by type at run time.
+- An unbox to a tuple checks that the value is an array, not its length or elements: an alias of another array type can have changed them since the tuple entered. The whole tuple is checked where it enters, by `convert.check` or at an adapter entry. Which storage the array has is read from its header at each access ([arrays](#arrays)), so the unbox does not check it.
 - A number, integer or boolean unbox checks the tag. It does not coerce. JavaScript coercion happens only through explicit `ToNumber`, `ToString` and `ToBoolean`.
 
 An unbox without a check carries `F_PROVEN` and a proof source:
