@@ -34,7 +34,7 @@ import { assemblyDivergence } from "./incremental-parity.ts";
 import { TirRound, type TirRoundEnv } from "./tir-round.ts";
 import type { StdBindEnv } from "./passes/t5/t5-stdbind.ts";
 import { IncrementalPlanState, computeHirCacheKey } from "./plan.ts";
-import { type CompileOptions, DEFAULT_CHECKER_VERSION, type FrontendCompileStats, type FrontendFailureOutput, type FrontendOutput, type FrontendSessionOptions, type ModuleGraphResult, type ResolvedModuleRecord } from "./session-types.ts";
+import { type CompileOptions, DEFAULT_CHECKER_VERSION, type FrontendCompileStats, type FrontendFailureOutput, type FrontendOutput, type FrontendSessionOptions, type MacroEnvironment, type ModuleGraphResult, type ResolvedModuleRecord } from "./session-types.ts";
 import { TrackingReadonlyFs, SourceFileReader, ambientSurfaceHash, hirEnvironmentHash, stdBindHash, hirEnvelopeCurrent, hirEnvelopeOf, readSourceBytes, resolveModuleGraph, type HirEnvelopeFacts } from "./session-graph.ts";
 import { type HirCacheHit, changedSegments, countEarlyCutoffSavedModules, emptyStats, isProjectSpecInstance, makeFailureOutput, nativeBaseDiagnostics, rawDiagWithSource, sameUserEdges, snapshotUserEdges, tirBackingsOf } from "./session-stats.ts";
 import { pushAll } from "../hir/tree/arrays.ts";
@@ -76,7 +76,8 @@ export class FrontendSession {
   private readonly tracking: TrackingReadonlyFs;
   private readonly sessionOpts: FrontendSessionOptions;
   private readonly checker: TirClient;
-  private readonly defaultMacroImplHash: Sha256Hex;
+  /** The macros of the round: what the session was opened with, or what its macroSource chose. */
+  private macros: MacroEnvironment = {};
 
   private readonly planState = new IncrementalPlanState<TreeSeg, TreeSeg>();
   private readonly lastSyncedFileHashes = new Map<string, Sha256Hex>();
@@ -148,7 +149,6 @@ export class FrontendSession {
     this.host = { ...host, fs: this.tracking };
     this.sessionOpts = opts ?? {};
     this.checker = host.checker;
-    this.defaultMacroImplHash = opts?.macroImplHash ?? sha256Utf8("lith:default-macro-impl");
     this.reader = new SourceFileReader(this.tracking);
     if (isProjectSpecInstance(specOrOpts)) {
       this.cachedFixedSpec = specOrOpts;
@@ -549,8 +549,8 @@ export class FrontendSession {
     if (tasks.length === 0) return [];
     const options = this.sessionOpts;
     const handlerEnv: WorkerHandlerEnv = {
-      ...inputs, macros: this.host.macros, macroRegistry: options.macroRegistry,
-      importTriggers: options.macroImportTriggers, macroOptions: options.macroOptions,
+      ...inputs, macros: this.host.macros, macroRegistry: this.macros.macroRegistry,
+      importTriggers: this.macros.macroImportTriggers, macroOptions: this.macros.macroOptions,
       maxMacroDepth: options.maxMacroDepth, t4Helpers: options.t4Helpers, t5Options: options.t5Options,
     };
     const workers = this.host.workers;
@@ -650,7 +650,6 @@ export class FrontendSession {
     const verifyFull = callOpts.verifyFull ?? this.sessionOpts.verifyFull ?? false;
     const verifyIncremental = callOpts.verifyIncremental ?? this.sessionOpts.verifyIncremental ?? false;
     const platformConsts = booleanPlatformConsts(callOpts.platformConsts ?? this.sessionOpts.platformConsts);
-    const macroImplHash = this.defaultMacroImplHash;
     const useShared = this.sessionOpts.sharedBuffers !== false;
 
     const specRes = await this.resolveActiveSpec(callOpts.changes);
@@ -680,7 +679,7 @@ export class FrontendSession {
       activeSnapshotId,
       activeProjectId,
       this.sessionOpts.packageOptions,
-      this.sessionOpts.macroRegistry,
+      this.sessionOpts.macroSource?.triggers ?? this.sessionOpts.macroRegistry,
     );
     const userEntryModules = Array.from(new Set(spec.entryFiles.map((f) => pkgRes.keys.keyOf(f))));
     this.ambientFiles = pkgRes.ambientFiles;
@@ -690,12 +689,15 @@ export class FrontendSession {
       return makeFailureOutput(pkgRes.diagnostics, emptyStats(pkgRes.modules.length));
     }
     this.sessionOpts.onPhase?.("graph");
+    this.macros = this.sessionOpts.macroSource === undefined ? this.sessionOpts
+      : await this.sessionOpts.macroSource.environment(pkgRes.modules.map((m) => m.moduleKey));
+    const macroImplHash = this.macros.macroImplHash ?? sha256Utf8("lith:default-macro-impl");
     // TIR depends on the patch version, the project config the checker sees (compile options, lib root files, ...) and the ambient surface (files with global declarations and augmentations):
     // all three enter validityKey. If any changes (--watch edits tsconfig or a global .d.ts), the last incremental plan is void and every module looks up the cache with the new key
     // (TIR may need re-emitting even with unchanged source).
     const decKey =
-      this.sessionOpts.macroDecorators !== undefined && this.sessionOpts.macroDecorators.length > 0
-        ? `\0dec:${[...this.sessionOpts.macroDecorators].sort(compareLex).join(",")}`
+      this.macros.macroDecorators !== undefined && this.macros.macroDecorators.length > 0
+        ? `\0dec:${[...this.macros.macroDecorators].sort(compareLex).join(",")}`
         : "";
     const ambient = ambientSurfaceHash(pkgRes, this.reader);
     const configHash = sha256Utf8(`${projectConfigHash(spec, pkgRes.keys)}\0${ambient}${decKey}`);
@@ -755,7 +757,7 @@ export class FrontendSession {
       snapshot: activeSnapshotId,
       project: activeProjectId,
       stdRoot: spec.stdRoot,
-      macroDecorators: this.sessionOpts.macroDecorators,
+      macroDecorators: this.macros.macroDecorators,
     };
     const tir = new TirRound(tirEnv, this.planState, pkgRes.modules);
     const tirFailure = (diags: readonly FrontendDiag[]): FrontendFailureOutput =>
@@ -818,7 +820,7 @@ export class FrontendSession {
                 activeSnapshotId,
                 activeProjectId,
                 this.sessionOpts.packageOptions,
-                this.sessionOpts.macroRegistry,
+                this.macros.macroRegistry,
               );
           if (stdGraph.staleSources.size > 0) return this.staleRound([...pkgRes.modules, ...stdGraph.modules], stdGraph.staleSources);
           if (stdGraph.diagnostics.length === 0) {
@@ -1207,9 +1209,9 @@ export class FrontendSession {
     }
 
     const hasMacros =
-      (this.sessionOpts.macroRegistry !== undefined && this.sessionOpts.macroRegistry.size > 0) ||
-      (this.sessionOpts.macroImportTriggers !== undefined && this.sessionOpts.macroImportTriggers.size > 0) ||
-      (this.sessionOpts.macroDecorators !== undefined && this.sessionOpts.macroDecorators.length > 0);
+      (this.macros.macroRegistry !== undefined && this.macros.macroRegistry.size > 0) ||
+      (this.macros.macroImportTriggers !== undefined && this.macros.macroImportTriggers.size > 0) ||
+      (this.macros.macroDecorators !== undefined && this.macros.macroDecorators.length > 0);
     let macroAddedImports = false;
     if (hasMacros) {
       for (let i = 0; i < orderedModuleKeys.length; i++) {

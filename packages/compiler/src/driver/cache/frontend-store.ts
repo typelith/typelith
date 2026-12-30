@@ -33,6 +33,8 @@ const NEUTRAL_OPTIONS = new Set([
   "compilerHirVersion",
   "onPhase",
   "deferCacheWrites",
+  // What it chooses reaches the keys round by round: decorators in the TIR key, the implementation hash in the HIR key
+  "macroSource",
 ]);
 
 /** WeakMap registering deterministic fingerprints for `nativeReachability(fns)` callbacks (Lith-subset safe). */

@@ -61,7 +61,8 @@ import { classifyWatchRestart, HOT_ACK_TIMEOUT_MS, HotConnection, HotImageState,
 import { USAGE, parseArgs, str, rejectUnavailable, type FactsCollector, type Parsed, type CommandResult } from "./commands/build-args.ts";
 import { UsageError } from "./commands/args.ts";
 import { stopProgram } from "./watch/stop-program.ts";
-import { formatDiag, CompileFailure, prepareMacros, frontEnd, type CompilationInput, type PreparedMacros, type WatchCallbackContext } from "./frontend.ts";
+import { formatDiag, CompileFailure, prepareMacros, frontEnd, type CompilationInput, type WatchCallbackContext } from "./frontend.ts";
+import { ProjectMacros } from "./project-macros.ts";
 import { tripleOs } from "../util/target.ts";
 export { USAGE, parseArgs };
 
@@ -456,13 +457,6 @@ async function buildOrRun(host: CliHost, p: Parsed, timing: Map<string, number>,
   }
 }
 
-/** The macros of a build, which a watch replaces when their sources change. */
-interface MacroSlot {
-  prepared(): PreparedMacros | undefined;
-  /** Builds them again and returns the session that expands with them; throws and keeps the old ones if they do not build. */
-  reload(ctx: WatchCallbackContext, failedReads: WatchInputs[]): Promise<FrontendSession>;
-}
-
 async function runWatchLoop(host: CliHost, ...rest: WatchLoopArgs): Promise<number> {
   const dir = host.makeTempDir("lith-watch-");
   try {
@@ -486,7 +480,7 @@ async function watchLoop(
   foundManifest: LiblithManifest | undefined,
   overrides: ToolchainOverrides,
   ctx: WatchCallbackContext,
-  macros: MacroSlot,
+  macros: ProjectMacros,
 ): Promise<number> {
   const ws = host.watchSupport;
   if (ws === undefined) throw new UsageError("this host does not support lith watch");
@@ -784,10 +778,10 @@ async function watchLoop(
   let sources = new Set(dependencies.watchedFiles);
   let macroFiles = inputsOf(dependencies.macroInputs);
   /** The files of the macro programs: of the one that expands, and of a newer one that did not build. */
-  let macroSources = new Set(macros.prepared()?.sources);
+  let macroSources = new Set(macros.sources());
   /** The macros that expand are older than their sources. */
   let macrosStale = false;
-  const macrosCurrent = (): boolean => !macrosStale && macros.prepared()?.current() !== false;
+  const macrosCurrent = (): boolean => !macrosStale && macros.current();
   const watchedFiles = (): ReadonlySet<string> => new Set([...sources, ...macroFiles, ...macroSources, ...nativeWatched, ...assetPaths(fe.assets)]);
   const nativeMissingDirs = (): string[] => [...nativeAbsent].map(posixDirname).filter(d => host.exists(d));
   const dirs = (): string[] => [...new Set([...watchedDirsOf(watchedFiles(), targetFile), ...missing, ...nativeMissingDirs()])].sort();
@@ -945,29 +939,34 @@ async function watchLoop(
       let updated: Awaited<ReturnType<typeof session.compile>> | undefined;
       let failure = "";
       let macroFailure = false;
+      const macrosFailed = (e: unknown): void => {
+        macroFailure = true;
+        failure = `the macros did not build (${e instanceof Error ? e.message : String(e)})`;
+        for (const read of macros.failedReads) {
+          for (const file of read.watchedFiles) macroSources.add(file);
+          for (const file of read.missingCandidates) missingFiles.add(file);
+          for (const dir of read.missingCandidateDirs) missing.add(dir);
+        }
+      };
       // An edit of the macro program: it is built again and everything it expanded is expanded with the new one
       if (macrosStale || [...changedPaths].some(path => macroSources.has(path)) && !macrosCurrent()) {
-        const attempt: WatchInputs[] = [];
         try {
-          session = await macros.reload(ctx, attempt);
-          macroSources = new Set(macros.prepared()?.sources);
+          await macros.reload();
+          session = await ctx.reopen();
+          macroSources = new Set(macros.sources());
           macrosStale = false;
           rolledBack = true;
         } catch (e) {
-          macroFailure = true;
           macrosStale = true;
-          failure = `the macros did not build (${e instanceof Error ? e.message : String(e)})`;
-          for (const read of attempt) {
-            for (const file of read.watchedFiles) macroSources.add(file);
-            for (const file of read.missingCandidates) missingFiles.add(file);
-            for (const dir of read.missingCandidateDirs) missing.add(dir);
-          }
+          macrosFailed(e);
         }
       }
       if (!macroFailure) try {
         updated = await session.compile({ changes: sourceChanges });
       } catch (e) {
         failure = e instanceof Error ? e.message : String(e);
+        // A macro that this round was the first to use: the next round tries again
+        if (macros.failedReads.length > 0) macrosFailed(e);
         // What a session that threw keeps cannot be trusted, nor its next reuse report
         try { session = await ctx.reopen(); }
         catch (e) { throw new Error(`${failure}\n${e instanceof Error ? e.message : String(e)}`, { cause: e }); }
@@ -989,6 +988,7 @@ async function watchLoop(
         if (read) {
           const readByMacros = inputsOf(read.macroInputs);
           sources = new Set(accepted ? read.watchedFiles : [...sources, ...read.watchedFiles]);
+          for (const file of macros.sources()) macroSources.add(file);
           macroFiles = accepted ? readByMacros : new Set([...macroFiles, ...readByMacros]);
           missingFiles = new Set(accepted ? read.missingCandidates : [...missingFiles, ...read.missingCandidates]);
           missing = new Set(accepted ? read.missingCandidateDirs : [...missing, ...read.missingCandidateDirs]);
@@ -1336,7 +1336,7 @@ async function afterPoolStart(
     return writeAppModules(host, tempAppDir, mods);
   };
 
-  let preparedMacros: PreparedMacros | undefined;
+  let macros: ProjectMacros | undefined;
   let taskDir: string | undefined;
   try {
     // A named root evaluates its module. Like the test runner, make the call in
@@ -1361,37 +1361,18 @@ async function afterPoolStart(
       }
     }
     const apps = declarations?.length ? appModules(declarations) : [];
-    const tMacro = host.now();
     // The closed-world MacroWorker runs in the host JIT. Mobile and inspect
     // archives describe the child only. Keep project.inspect for macro expansion.
     const useHostArchive = mobile !== undefined || inspect;
-    const prepare = (failedReads: WatchInputs[]): Promise<PreparedMacros | undefined> => prepareMacros(
+    macros = new ProjectMacros(() => discoverMacros(host.frontendFs, targetFile), (names, failedReads) => prepareMacros(
       host, targetFile, cacheDir, pool, jobs, useHostArchive ? undefined : manifest, useHostArchive ? baseOverrides : overrides,
-      !frontEndOnly(p, emit), !p.flags.has("--release"), inspect, target.os, failedReads,
-    );
-    const failedReads: WatchInputs[] = [];
-    try { preparedMacros = await prepare(failedReads); }
-    finally { p.result?.inputs?.push(...failedReads); }
-    if (preparedMacros !== undefined) {
-      timing.set("macros", host.now() - tMacro);
-      // What `check --watch` and a first build that fails wait for also has the macros' own sources
-      p.result?.inputs?.push({ watchedFiles: preparedMacros.sources, missingCandidates: [], missingCandidateDirs: [] });
-    }
-    const macroSlot: MacroSlot = {
-      prepared: () => preparedMacros,
-      async reload(ctx, reads) {
-        const next = await prepare(reads);
-        const old = preparedMacros;
-        preparedMacros = next;
-        const session = await ctx.replaceMacros(next);
-        await old?.dispose();
-        return session;
-      },
-    };
+      !frontEndOnly(p, emit), !p.flags.has("--release"), inspect, target.os, failedReads, names,
+    ), () => host.now());
 
+    const projectMacros = macros;
     const t = host.now();
     const watchFn = p.command === "watch"
-      ? (ctx: WatchCallbackContext) => runWatchLoop(host, p, target, cacheDir, pool, manifest, overrides, ctx, macroSlot)
+      ? (ctx: WatchCallbackContext) => runWatchLoop(host, p, target, cacheDir, pool, manifest, overrides, ctx, projectMacros)
       : undefined;
 
     const inspectStdDir = (() => {
@@ -1405,10 +1386,17 @@ async function afterPoolStart(
       }
       return index ? inspectedStd(host, index) : beside;
     })();
-    const { out: fe, versions, status, reads } = await frontEnd(
-      host, target, cacheDir, pool, !frontEndOnly(p, emit), apps, manifest?.nativeFns ?? [], preparedMacros, watchFn, inspect,
-      inspectStdDir, p.result,
-    );
+    let built: Awaited<ReturnType<typeof frontEnd>>;
+    try {
+      built = await frontEnd(
+        host, target, cacheDir, pool, !frontEndOnly(p, emit), apps, manifest?.nativeFns ?? [], projectMacros, watchFn, inspect,
+        inspectStdDir, p.result,
+      );
+    } finally {
+      // What `check --watch` and a first build that fails wait for also has the macros own sources
+      p.result?.inputs?.push({ watchedFiles: projectMacros.sources(), missingCandidates: [], missingCandidateDirs: [] }, ...projectMacros.failedReads);
+    }
+    const { out: fe, versions, status, reads } = built;
     if (status !== undefined) return status;
     if (sources !== undefined) {
       for (const [file, digest] of reads.files) sources.files.set(file, digest);
@@ -1426,7 +1414,8 @@ async function afterPoolStart(
         }
       }
     }
-    timing.set("frontend", host.now() - t);
+    if (projectMacros.spent > 0) timing.set("macros", projectMacros.spent);
+    timing.set("frontend", host.now() - t - projectMacros.spent);
     if (target.entries && [...target.entries.values()].some((file, i) => fe.moduleFiles?.get(fe.program.entryModules[i]!)?.file !== posixNormalize(file))) {
       throw new Error("named entry did not resolve to a distinct program root");
     }
@@ -1457,7 +1446,7 @@ async function afterPoolStart(
     }
     return await backEnd(host, p, timing, target, cacheDir, emit, pool, lowerMir, fe, versions, manifest, overrides, needs);
   } finally {
-    await preparedMacros?.dispose();
+    await macros?.dispose();
     if (tempAppDir !== undefined) host.removeDir(tempAppDir);
     if (taskDir !== undefined) host.removeDir(taskDir);
   }

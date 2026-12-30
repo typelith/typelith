@@ -116,6 +116,8 @@ export interface FrontendSessionOptions {
   readonly macroImportTriggers?: ReadonlySet<DefKey> | undefined;
   readonly macroOptions?: Readonly<Record<string, unknown>> | ((macroId: DefKey) => unknown) | undefined;
   readonly maxMacroDepth?: number | undefined;
+  /** Macros that each round chooses by its modules; takes the place of the five options of MacroEnvironment. */
+  readonly macroSource?: MacroSource | undefined;
   readonly platformConsts?: ReadonlyMap<DefKey | string, PlatformConstValue> | undefined;
   readonly packageOptions?: PackageOptions | undefined;
   readonly assembleOptions?: AssembleProgramOptions | undefined;
@@ -160,4 +162,14 @@ export interface ModuleGraphResult {
   readonly ambientFiles: readonly string[];
   /** Files whose text in the checker's program is not what the session read (path -> the checker's hash): the round must not go on. */
   readonly staleSources: ReadonlyMap<string, Sha256Hex>;
+}
+
+/** What the macros of a round are to its session. */
+export type MacroEnvironment = Pick<FrontendSessionOptions, "macroImplHash" | "macroRegistry" | "macroDecorators" | "macroImportTriggers" | "macroOptions">;
+
+export interface MacroSource {
+  /** Every trigger of a declared macro package: what the module graph needs before it is known which are used. */
+  readonly triggers: ReadonlySet<DefKey>;
+  /** The environment for a program of these modules; empty when it can use no macro. */
+  environment(modules: readonly ModuleKey[]): Promise<MacroEnvironment>;
 }

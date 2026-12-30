@@ -83,6 +83,53 @@ setInterval(() => { console.error("text=" + greeting()); }, 10);
   }
 });
 
+test('lith watch: the edit that first imports a macro loads it; before that a broken macro does not matter', { timeout: COLD_START_MS * 2 + 170000 }, async () => {
+  const root = mkdtempSync(join(tmpdir(), 'lith-macro-lazy-'));
+  const cache = mkdtempSync(join(tmpdir(), 'lith-macro-lazy-cache-'));
+  try {
+    const app = join(root, 'app');
+    const pkg = join(app, 'node_modules', 'greet-macro');
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({
+      name: 'greet-macro', type: 'module', exports: { './api': './api.ts' },
+      lith: { macro: { entry: './macro.ts', triggers: ['greet-macro:api.ts#greeting'] } },
+    }));
+    writeFileSync(join(pkg, 'api.ts'), 'export function greeting(): string { return ""; }\n');
+    const broken = 'export function macro(ctx: number): void { const wrong: string = ctx; }\n';
+    writeFileSync(join(pkg, 'macro.ts'), broken);
+    writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'greet-app', type: 'module', dependencies: { 'greet-macro': '0.0.0' } }));
+    const main = join(app, 'main.ts');
+    writeFileSync(main, 'setInterval(() => { console.error("text=none"); }, 10);\n');
+
+    const child = spawn(nativeLith(), ['watch', '--run', main, '--jobs', '2', '--cache-dir', cache], {
+      env: { ...process.env, LITH_LIBLITH_A: factoryArchive(), LITH_TIMING: '1' }, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
+    });
+    let stderr = '';
+    child.stderr.on('data', (b) => { stderr += b; });
+    child.stdout.on('data', (b) => { stderr += b; });
+    try {
+      await waitForMatch(() => stderr, /text=none/, COLD_START_MS);
+      await waitForMatch(() => stderr, /\[hot-ready\]/);
+      assert.doesNotMatch(stderr, /macro timing/);
+      writeFileSync(main, 'import { greeting } from "greet-macro/api";\nsetInterval(() => { console.error("text=" + greeting()); }, 10);\n');
+      await waitForMatch(() => stderr, /the macros did not build/, COLD_START_MS);
+      writeFileSync(join(pkg, 'macro.ts'), `
+interface Ctx { editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
+export function macro(ctx: Ctx): void {
+  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), "loaded"));
+}
+`);
+      await waitForMatch(() => stderr, /text=loaded/, COLD_START_MS);
+      assert.equal(child.exitCode, null, 'lith watch itself keeps running');
+    } finally {
+      await stopGroup(child);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(cache, { recursive: true, force: true });
+  }
+});
+
 test('lith watch: a file a macro looked for above the project does not make the other files there its sources', { timeout: 170000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'lith-macro-above-'));
   const cache = mkdtempSync(join(tmpdir(), 'lith-macro-above-cache-'));

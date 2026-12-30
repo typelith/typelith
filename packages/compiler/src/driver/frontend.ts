@@ -2,6 +2,7 @@ import type { ProgramJit } from "./codegen/backend.ts";
 import { TrackingReadonlyFs } from "../fe/session-graph.ts";
 import type { DependencySnapshot } from "../fe/session-types.ts";
 import { rootedOptions } from "../fe/macro-input.ts";
+import type { ProjectMacros } from "./project-macros.ts";
 import { generatedStdHint } from "./project/check-std-artifacts.ts";
 import type { DefKey, Sha256Hex } from "../hir/ids.ts";
 import { verifyHirSeg } from "../hir/index.ts";
@@ -93,8 +94,10 @@ export async function prepareMacros(
   targetOs: TargetOs | undefined,
   /** Receives what a build of the macro program that failed had read and looked for: an edit of it can mend the build. */
   failedReads?: WatchInputs[],
+  /** The packages to build; every discovered one without it. */
+  names?: ReadonlySet<string>,
 ): Promise<PreparedMacros | undefined> {
-  const discovered = discoverMacros(host.frontendFs, targetFile);
+  const discovered = discoverMacros(host.frontendFs, targetFile).filter((pkg) => names?.has(pkg.name) !== false);
   if (discovered.length === 0) return undefined;
   // What every macro is told about the project (TirMacroContext.project), from the macro package config
   const project: MacroProjectInfo = {
@@ -322,8 +325,6 @@ export interface WatchCallbackContext {
   readonly fe: FrontendSuccessOutput;
   readonly versions: CacheVersions | undefined;
   readonly dependencies: DependencySnapshot;
-  /** Ends the session and returns a new one that expands with `macros`. */
-  replaceMacros(macros: PreparedMacros | undefined): Promise<FrontendSession>;
 }
 
 export async function frontEnd(
@@ -334,7 +335,7 @@ export async function frontEnd(
   withLlvm: boolean,
   appModules: readonly AppModuleFile[],
   nativeFns: LiblithManifest["nativeFns"],
-  prepared?: PreparedMacros,
+  projectMacros?: ProjectMacros,
   watch?: (ctx: WatchCallbackContext) => Promise<number>,
   inspect = false,
   stdRoot = host.stdRoot,
@@ -362,34 +363,13 @@ export async function frontEnd(
       const root = posixDirname(target.kind === "entry" ? target.entry : tsconfig);
       describe += hashParts("named-entries", [...target.entries].flatMap(([name, file]) => [name, posixRelative(root, file)]));
     }
-    let macros = prepared;
+    const macros = projectMacros?.any ? projectMacros : undefined;
     const configure = () => {
-      // Fold ALL options (macroImplHash, macroRegistry, macroDecorators, macroImportTriggers, macroOptions, fingerprinted nativeReachability) BEFORE sessionOptionsFingerprint!
-      const macroDecorators = macros !== undefined ? [...new Set(macros.packages.flatMap((p) => p.decorators))].sort() : [];
-      const macroImportTriggers = macros !== undefined ? macros.expander.importTriggers : undefined;
-      const macroOptions: Record<string, unknown> = {};
-      if (macros !== undefined) {
-        for (const p of macros.packages) {
-          if (p.options !== undefined) {
-            macroOptions[p.name] = p.options;
-            for (const t of p.triggers) macroOptions[t] = p.options;
-          }
-        }
-      }
-      const hasMacroOptions = Object.keys(macroOptions).length > 0;
       const opts: FrontendSessionOptions = {
         stdClosure: true,
         packageOptions: { llvmRoot: host.llvmRoot },
         nativeReachability: nativeReachability(nativeFns),
-        ...(macros !== undefined
-          ? {
-              macroImplHash: macros.macroImplHash,
-              macroRegistry: macros.expander.registry,
-              ...(macroDecorators.length > 0 ? { macroDecorators } : {}),
-              ...(macroImportTriggers !== undefined && macroImportTriggers.size > 0 ? { macroImportTriggers } : {}),
-              ...(hasMacroOptions ? { macroOptions } : {}),
-            }
-          : {}),
+        ...(macros !== undefined ? { macroSource: macros } : {}),
       };
 
       let store: Tier0FrontendCacheStore | undefined;
@@ -409,7 +389,7 @@ export async function frontEnd(
       }
       return { store, sessionOpts, versions };
     };
-    let configured = configure();
+    const configured = configure();
     const { versions } = configured;
 
     // The linked macro program must revalidate its std implementation files too.
@@ -440,7 +420,7 @@ export async function frontEnd(
       : new Promise<void>(resolve => { setTimeout(resolve, 0); }).then(() => { turned = host.now(); });
     const openWorkers = () =>
       macros !== undefined || (watch === undefined && pool !== undefined)
-        ? new DriverFrontendPool(pool, macros?.expander, host.validateRegExp, onPhase)
+        ? new DriverFrontendPool(pool, macros, host.validateRegExp, onPhase)
         : new InlineSerialWorkerPool(undefined, between);
 
     const description = targetDescription(target.mobile?.rust ?? rustTriple(host.platform, host.arch));
@@ -506,12 +486,7 @@ export async function frontEnd(
           catch (e) { host.stderr(`[hot-error] ${e instanceof Error ? e.message : String(e)}\n`); }
           return session = open();
         };
-        const replaceMacros = (next: PreparedMacros | undefined): Promise<FrontendSession> => {
-          macros = next;
-          configured = configure();
-          return reopen();
-        };
-        const status = await watch({ phases, session, reopen, replaceMacros, fe: out, versions, dependencies: out.dependencies });
+        const status = await watch({ phases, session, reopen, fe: out, versions, dependencies: out.dependencies });
         return { out, versions, reads: recorded, status };
       }
       return { out, versions, reads: { ...recorded, files: new Map([...trackedFs.files].map(f => [f, recorded.files.get(f)])) } };
