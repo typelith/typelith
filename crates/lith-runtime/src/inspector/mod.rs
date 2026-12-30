@@ -1129,7 +1129,7 @@ mod gate_tests {
         unsafe {
             heap.allocate(lith_abi::TYPE_CAPTURED_SCALAR, 16, Birth::NoZct);
             heap.allocate(lith_abi::TYPE_CAPTURED_SCALAR, 1024, Birth::NoZct);
-            heap.allocator.set_guarded_large(true);
+            heap.allocator.set_guarded(true);
             let retired = heap.allocator.allocate(2048);
             heap.allocator.free(retired);
         }

@@ -59,6 +59,11 @@ pub fn page_of(address: *const ObjectHeader) -> *mut Page {
     ((address as usize) & !(PAGE_SIZE - 1)) as *mut Page
 }
 
+/// The page of its region: alone, or in the middle of the padding of `set_guarded`.
+fn page_in(region: &Region) -> *mut Page {
+    unsafe { region.as_ptr().add((region.len() - PAGE_SIZE) / 2).cast() }
+}
+
 /// Called only with an empty free list. Every previously linked block is
 /// then live (including quarantined blocks), so live_count is also the
 /// start of the untouched suffix. Avoid touching a whole page on first use.
@@ -85,7 +90,7 @@ pub struct Allocator {
     regions: Vec<Region>,
     large: *mut LargeNode,
     large_count: usize,
-    guarded_large: bool,
+    guarded: bool,
     large_regions: BTreeMap<usize, Region>,
     retired_regions: BTreeMap<usize, Region>,
     /// Every page and live large range, kept current by map / free / attach.
@@ -118,7 +123,7 @@ impl Allocator {
             regions: Vec::new(),
             large: ptr::null_mut(),
             large_count: 0,
-            guarded_large: false,
+            guarded: false,
             large_regions: BTreeMap::new(),
             retired_regions: BTreeMap::new(),
             map: AddressMap::new(),
@@ -134,9 +139,14 @@ impl Allocator {
             whole_heap_walks: core::cell::Cell::new(0),
         }
     }
-    /// Applies to future large allocations only; ownership records survive toggles.
-    pub fn set_guarded_large(&mut self, enabled: bool) {
-        self.guarded_large = enabled;
+    /// Padding around every page and large block that is mapped from now on, so that near-miss detection cannot take a
+    /// pointer into a mapping beside the heap, such as the stack of a Worker, for one of the heap; ownership records
+    /// survive toggles.
+    pub fn set_guarded(&mut self, enabled: bool) {
+        self.guarded = enabled;
+    }
+    pub(crate) fn guarded(&self) -> bool {
+        self.guarded
     }
     pub fn retired_bytes(&self) -> usize {
         self.retired_regions.values().map(Region::len).sum()
@@ -305,10 +315,10 @@ impl Allocator {
             if self.regions.try_reserve(1).is_err() {
                 return ptr::null_mut();
             }
-            let Ok(region) = memory::map(PAGE_SIZE) else {
+            let Ok(region) = memory::map(if self.guarded { 3 * PAGE_SIZE } else { PAGE_SIZE }) else {
                 return ptr::null_mut();
             };
-            let page = region.as_ptr().cast::<Page>();
+            let page = page_in(&region);
             self.map.insert_page(page as usize);
             self.regions.push(region);
             (page, mem::replace(&mut self.pages, page))
@@ -354,7 +364,7 @@ impl Allocator {
                 }
             }
         }
-        self.regions.retain(|r| self.map.entry(r.as_ptr() as usize) == map::PAGE);
+        self.regions.retain(|r| self.map.entry(page_in(r) as usize) == map::PAGE);
     }
     #[cold]
     fn allocate_large(&mut self, size: usize, overwrite: core::ops::Range<usize>) -> *mut ObjectHeader {
@@ -365,9 +375,8 @@ impl Allocator {
             return ptr::null_mut();
         }
         unsafe {
-            // Keep 4 KiB padding on both sides, so near-miss detection cannot
-            // confuse unrelated malloc blocks. Retain mapping ownership off-header.
-            let region = if self.guarded_large {
+            // 4 KiB of padding on both sides. Retain mapping ownership off-header.
+            let region = if self.guarded {
                 let Some(length) = total.checked_add(8192 + PAGE_SIZE - 1) else {
                     return ptr::null_mut();
                 };
@@ -556,7 +565,7 @@ impl Allocator {
     pub fn detach(&mut self) -> PageSet {
         unsafe {
             for region in &self.regions {
-                assert_eq!((*region.as_ptr().cast::<Page>()).gc_base, u32::MAX);
+                assert_eq!((*page_in(region)).gc_base, u32::MAX);
             }
             let mut node = self.large;
             while !node.is_null() {
@@ -616,7 +625,7 @@ impl Allocator {
             }
         }
         for region in &other.regions {
-            self.map.insert_page(region.as_ptr() as usize);
+            self.map.insert_page(page_in(region) as usize);
         }
         self.regions.append(&mut other.regions);
         self.empty_pages.append(&mut other.empty_pages);

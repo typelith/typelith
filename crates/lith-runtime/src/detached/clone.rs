@@ -226,6 +226,12 @@ pub unsafe fn clone_value(
     source.gc.external(-transferred);
     Ok(detached)
 }
+/// The receiver adopts the pages as they are, so they are padded when the source heap checks for near misses.
+unsafe fn scope_beside(source: &Heap) -> Scope {
+    let mut scope = Scope::with_handle(CompiledTrace::new(source));
+    scope.heap.allocator.set_guarded(source.allocator.guarded());
+    scope
+}
 /// Same managed-value and exclusive-access contract as clone_value. The
 /// caller debits the returned transfer charge only after the graph commits.
 unsafe fn clone_transfer(
@@ -247,7 +253,7 @@ unsafe fn clone_transfer(
         }
         // A standalone bytes payload needs no graph memo or pending queue.
         if (*object).type_id() == TYPE_BYTES {
-            let mut scope = Scope::with_handle(CompiledTrace::new(source));
+            let mut scope = scope_beside(source);
             let target = copy_bytes(&mut scope.heap, object.cast(), false)?;
             return Ok((scope.detach(Value(target as u64))?, 0));
         }
@@ -269,7 +275,7 @@ unsafe fn clone_transfer(
     }
     let mut copier = Copier {
         source,
-        scope: Scope::with_handle(CompiledTrace::new(source)),
+        scope: scope_beside(source),
         memo: HashMap::with_capacity(transfer.len().max(8)),
         pending: Vec::new(),
         transfers,
@@ -643,7 +649,7 @@ mod tests {
             let small = cell(heap, VAL_TRUE);
             let large = inline_bytes(heap, &[7u8; 256 * 1024]).cast::<ObjectHeader>();
             assert!(heap.allocator.owns_object(large));
-            heap.allocator.set_guarded_large(true);
+            heap.allocator.set_guarded(true);
             let retired = heap.allocator.allocate(1000);
             (*retired).type_and_flags |= TYPE_CAPTURED_VALUE.0;
             heap.allocator.free(retired);
