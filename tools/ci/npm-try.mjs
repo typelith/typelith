@@ -17,9 +17,10 @@ import { RELEASE_FILE } from "../../packages/compiler/src/host/commands/toolchai
 import { rustTriple } from "../../packages/compiler/src/util/target.ts";
 import { npmInterface } from "../build/npm-interface.mjs";
 import { unpack } from "../build/npm-pack.mjs";
+import { nativeLith } from "../lib/native-lith.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../.."), { positionals: only, values } = parseArgs({ allowPositionals: true, options: { packed: { type: "string" }, toolchain: { type: "string" } } });
-const target = rustTriple(process.platform, process.arch), prefix = resolve(values.toolchain ?? join(ROOT, "out/toolchain", target));
+const target = rustTriple(process.platform, process.arch), prefix = values.toolchain === undefined ? resolve(nativeLith(), "../..") : resolve(values.toolchain);
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAE0lEQVR4nGP8z8Dwn4GBgYEJRAAADigCAXyDTmgAAAAASUVORK5CYII=";
 
 const KIT = { "lith.theme.ts": 'export default { extends: ["@lapisui/kit/theme"] };\n' };

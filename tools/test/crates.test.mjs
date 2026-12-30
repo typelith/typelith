@@ -1,6 +1,6 @@
-// tools/build/crates.mjs: what goes into the crates for crates.io, and a user's use of them.
+// tools/build/crates.mjs: what goes into the crates for crates.io. A user's use of them is the suite product/crates (tools/ci/crates-try.mjs).
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdtempDisposableSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
@@ -34,10 +34,10 @@ test("the crates have the ABI of this checkout and nothing of the runtime", () =
   assert.ok(files.includes("codec.rs"), "a file that another one includes");
 });
 
-test("a user writes two native modules with the packed crates and links them beside a database", { timeout: 900_000 }, () => {
-  using dir = mkdtempDisposableSync(join(tmpdir(), "crates-user-"));
+test("the same sources give the same crates, and a changed file is found", () => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), "crates-pack-"));
   const first = join(dir.path, "first"), again = join(dir.path, "again");
-  const packed = pack("0.0.1", first);
+  const packed = pack("0.0.1", first, false);
   assert.deepEqual(packed.map(file => relative(first, file)), CRATES.map(name => name + "-0.0.1.crate"));
   // Not the times and the place decide, but the content
   for (const [n, file] of pack("0.0.1", again, false).entries()) assert.deepEqual(differences(packed[n], file), []);
@@ -47,8 +47,4 @@ test("a user writes two native modules with the packed crates and links them bes
   appendFileSync(join(tree, "typelith-0.0.1/src/exec.rs"), "// changed\n");
   execFileSync("tar", ["-czf", join(dir.path, "changed.crate"), "-C", tree, "typelith-0.0.1"]);
   assert.deepEqual(differences(packed[1], join(dir.path, "changed.crate")), ["src/exec.rs"]);
-
-  const { status, stdout, stderr } = spawnSync(process.execPath, [join(ROOT, "tools/ci/crates-try.mjs"), "--packed", first], { encoding: "utf8", maxBuffer: 64 << 20 });
-  assert.equal(status, 0, stdout + stderr);
-  assert.match(stdout, /^PASS  typelith 0\.0\.1 with Rust /m);
 });
