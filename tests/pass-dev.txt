@@ -894,6 +894,7 @@ own/r1-structural-truthy
 own/range-loop-rounding
 own/reachable-this-class
 own/reachable-tuple-class
+own/readdir-sorted
 own/record-dictionary-string
 own/record-dynamic-key
 own/record-dynamic-key-cast-read

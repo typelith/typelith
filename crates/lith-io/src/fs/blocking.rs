@@ -151,7 +151,14 @@ pub fn mkdir(path: &str, recursive: bool, mode: u32) -> Result<Option<String>, F
     Ok(first.map(|a| a.to_string_lossy().into_owned()))
 }
 
-/// `readdirSync`: names and types (symlinks not followed; unsorted, the caller sorts). Names that are not UTF-8 are converted lossily.
+/// libuv sorts the names by their bytes, except on Windows, where the file system has an order of its own.
+pub(super) fn sort_entries(entries: &mut [DirEntry]) {
+    if !cfg!(windows) {
+        entries.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+    }
+}
+
+/// `readdirSync`: names and types (symlinks not followed), sorted as Node does. Names that are not UTF-8 are converted lossily.
 pub fn read_dir(path: &str) -> Result<Vec<DirEntry>, FsError> {
     let p = resolve(path, "scandir")?;
     let rd = fs::read_dir(&p).map_err(|e| io_error(&e, "scandir", path))?;
@@ -166,6 +173,7 @@ pub fn read_dir(path: &str) -> Result<Vec<DirEntry>, FsError> {
         };
         out.push(DirEntry { name: entry.file_name().to_string_lossy().into_owned(), kind });
     }
+    sort_entries(&mut out);
     Ok(out)
 }
 
