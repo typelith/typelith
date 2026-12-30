@@ -4,12 +4,12 @@
 //   node tools/build/checker-archive.mjs      builds what is missing or out of date and prints the path
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { rustTriple } from "../../packages/compiler/src/util/target.ts";
 import { archiveStampPath } from "../../packages/compiler/src/driver/toolchain/archive.ts";
 import { writeFileAtomicSync } from "../../packages/host-node/src/atomic-file.mjs";
 import { archiveBuild, archiveLicenses, archiveSources, CHECKER_CRATE, fileHash, linuxArchive } from "./liblith-cas.mjs";
-import { sourceHash } from "./native-stamp.mjs";
+import { contentHash, sourceFiles, sourceHash } from "./native-stamp.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const triple = rustTriple(process.platform, process.arch);
@@ -24,12 +24,18 @@ export function prepareChecker(root = ROOT) {
   execFileSync("bash", ["tsrs/prepare.sh"], { cwd: root, stdio: ["ignore", 2, 2] });
 }
 
+/** The checker's side of an archive: its crate, the pin and patch of tsrs, and how it is compiled. */
+const checkerHash = root => sourceHash(root, ["tools/build/checker-archive.mjs", "tools/build/liblith-cas.mjs", "rust-toolchain.toml", "tsrs/prepare.sh", "tsrs/typelith.patch"], [CHECKER_CRATE, ".cargo"]);
+
 /** What decides the archive */
 function inputs(root, glibc) {
   prepareChecker(root);
-  return { runtime: archiveSources(root), glibc,
-    checker: sourceHash(root, ["tools/build/checker-archive.mjs", "tsrs/prepare.sh", "tsrs/typelith.patch"], [CHECKER_CRATE]) };
+  return { runtime: archiveSources(root), glibc, checker: checkerHash(root) };
 }
+
+/** What stamp.json says of the archive in `dir` that was made of `want`. */
+const stampOf = (dir, want) => JSON.stringify({ ...want, files: Object.fromEntries(FILES.filter(file => existsSync(join(dir, file))).map(file => [file, fileHash(join(dir, file))])) });
+const isStamped = (dir, want) => existsSync(join(dir, "stamp.json")) && existsSync(join(dir, NAME)) && readFileSync(join(dir, "stamp.json"), "utf8") === stampOf(dir, want);
 
 /** The path of the archive, built when it is not that of the checkout `root`. With a glibc in the manifest of `prefix` it is built against the
  * same sysroot as the shards there. */
@@ -42,8 +48,7 @@ export function checkerArchive(prefix, root = ROOT) {
   for (const [copy, theirs] of Object.entries(LICENSES))
     if (text(join(root, CHECKER_CRATE, "licenses", copy)) !== text(join(root, "out/tsrs", theirs)))
       throw Error(`${CHECKER_CRATE}/licenses/${copy} is not out/tsrs/${theirs}: copy it, and see whether [package.metadata.licenses] still names everything`);
-  const stamped = () => JSON.stringify({ ...want, files: Object.fromEntries(FILES.map(file => [file, fileHash(join(dir, file))])) });
-  if (existsSync(stamp) && FILES.every(file => existsSync(join(dir, file))) && readFileSync(stamp, "utf8") === stamped()) return archive;
+  if (FILES.every(file => existsSync(join(dir, file))) && isStamped(dir, want)) return archive;
 
   rmSync(stamp, { force: true });
   process.chdir(root); // archiveBuild takes the paths it hides from there
@@ -55,7 +60,7 @@ export function checkerArchive(prefix, root = ROOT) {
   renameSync(archive + ".new", archive);
   archiveLicenses(triple, archive, ["--lib", ...args], { root: crate, env, glibc });
   if (JSON.stringify(inputs(root, glibc)) !== JSON.stringify(want)) throw Error("the sources of the checker archive changed during the build; run it again");
-  writeFileAtomicSync(stamp, stamped(), 0o644);
+  writeFileAtomicSync(stamp, stampOf(dir, want), 0o644);
   return archive;
 }
 
@@ -64,6 +69,10 @@ export function checkerArchive(prefix, root = ROOT) {
  * (tools/build/previous.mjs). Only the compiler that is linked with it leaves the machine it is built on, never this archive.
  */
 export function stage1Archive(runtime) {
+  // Kept by what it is made of, not by who built it: a build over the same runtime sources finds it, on this machine or in a cache
+  const kept = join(ROOT, "out/checker/stage1", triple);
+  const want = { runtime: contentHash(runtime, sourceFiles(runtime, ["Cargo.toml", "Cargo.lock"], ["crates"], undefined, [CHECKER_CRATE])), checker: checkerHash(ROOT) };
+  if (isStamped(kept, want)) return join(kept, NAME);
   prepareChecker();
   const root = join(runtime, CHECKER_CRATE);
   // With their times, so that Cargo compiles what changed
@@ -83,7 +92,11 @@ export function stage1Archive(runtime) {
   const archive = join(env.CARGO_TARGET_DIR, triple, "lith", NAME);
   archiveLicenses(triple, archive, loose, { root, env });
   rmSync(archiveStampPath(archive)); // it names the runtime of this checkout
-  return archive;
+  rmSync(kept, { recursive: true, force: true });
+  mkdirSync(kept, { recursive: true });
+  for (const file of FILES) if (existsSync(join(dirname(archive), file))) copyFileSync(join(dirname(archive), file), join(kept, file));
+  writeFileAtomicSync(join(kept, "stamp.json"), stampOf(kept, want), 0o644);
+  return join(kept, NAME);
 }
 
 if (import.meta.main) console.log(checkerArchive(join(ROOT, "out/toolchain", triple)));

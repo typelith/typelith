@@ -37,6 +37,12 @@ jobs:
             ~/.cargo/git
             target
           key: cargo-runtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      # the checker linked into lith; pr.yml starts from it
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/checker
+          key: checker-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/**', 'tsrs/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/**', 'tools/build/checker-archive.mjs', 'tools/build/liblith-cas.mjs') }}
+          restore-keys: checker-${{ runner.os }}-${{ runner.arch }}-
       - name: Fetch the sysroot with the old glibc
         if: runner.os == 'Linux'
         env:
