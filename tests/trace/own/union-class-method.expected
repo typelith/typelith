@@ -1,0 +1,13 @@
+Nstr 1234.5 Mstr
+s true 5 Mstr
+0 1
+2.3 N1 undefined
+bc 2,3 N.slice 1
+3 1 42
+7 k Nstr
+1.00 o2
+3 plain
+1.500 N3
+c N.slice 2
+function,3 function,Nstr
+1 recv,arg

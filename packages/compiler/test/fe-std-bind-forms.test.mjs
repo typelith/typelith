@@ -83,7 +83,7 @@ describe("t5-stdbind: binding forms on lib paths", () => {
     assert.match(dump, new RegExp(`HK_CALL_DIRECT :t\\d+ target=${target} \\(HK_LOCAL_GET :t\\d+ b\\d+\\("xs"\\)\\) \\(HK_ARRAY_LIT :t\\d+\\s*\\(HK_LIT_NUM :t\\d+ 1\\)\\s*\\(HK_LIT_UNDEF :t\\d+\\)\\)\\)`), dump);
   });
 
-  it("dispatches a method on a union of primitive / array receivers by type test; a receiver with an ownerless member stays a send", async () => {
+  it("dispatches a method on a union of primitive / array receivers by type test; a class next to a primitive is asked by its own method", async () => {
     const { dump, ref } = await compileMain(
       "function f(x: string | number[]): number { return x.slice(1).length; }\n" +
         "class S { slice(n: number): string { return `s${n}`; } }\n" +
@@ -98,7 +98,11 @@ describe("t5-stdbind: binding forms on lib paths", () => {
       dump,
     );
     // `string | S`: S has no lib owner, so String$slice must not take an S receiver
-    assert.match(dump, /HK_CALL_METHOD :t\d+ member=\d+ \(HK_LOCAL_GET :t\d+ b\d+\("y"\)\)/, dump);
+    assert.match(
+      dump,
+      new RegExp(`HK_COND :t\\d+ \\(HK_INTRINSIC :t\\d+ target=\\d+ \\(HK_LOCAL_GET :t\\d+ (b\\d+)\\("[^"]+"\\)\\)\\) \\(HK_CALL_DIRECT :t\\d+ target=${str} \\(HK_LOCAL_GET :t\\d+ \\1\\(.*\\(HK_CALL_CLOSURE :t\\d+ flags=1 `),
+      dump,
+    );
   });
 
   it("pulls in the std implementation of a lib class that appears only as a type", async () => {

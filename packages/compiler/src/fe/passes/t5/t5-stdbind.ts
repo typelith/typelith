@@ -20,7 +20,7 @@ import { NO_TYPE, splitDefKey, type BindingId, type DefKey, type DefRef, type Ex
 import type { HirEditor } from "../../../hir/tree/ops.ts";
 import { CONV_CHECK, VAR_CONST } from "../../../hir/schema.ts";
 import { BIND_TEMP, IMP_CLASS, IMP_FUNC, IMP_VALUE, defRefIndex, isImportDefRef, makeLocalDefRef, type WorkSeg } from "../../../hir/tree/segment.ts";
-import { TY_FUNC, TY_OBJECT, TY_TPARAM, TY_UNION, TypeTable } from "../../../hir/types/types.ts";
+import { TY_CLASS, TY_FUNC, TY_OBJECT, TY_POLY_THIS, TY_TPARAM, TY_UNION, TypeTable } from "../../../hir/types/types.ts";
 import type { ForeignTypeImporter, ProgramIndex } from "../../assemble/program.ts";
 import {
   ADMITTED_OWNERS, StdIndex, admitsOfObjectType, libAliasRootOf, libAliasesOf, libArrayIfaceMemberKey, libMemberName, libOwnersOfType,
@@ -213,14 +213,15 @@ export class StdBinder {
   }
 
   /**
-   * Groups the receiver type by owner (member by member for unions): owner → member types under it when each member has exactly one owner; undefined when some member has none
-   * (user class, null / undefined, type parameter), in which case binding by owner is impossible.
+   * Groups the receiver type by owner (member by member for unions): owner → member types under it. Beside an owner with a type test, the objects without a library function of their own
+   * (user classes, structural types, library classes) are the object part. undefined when binding by owner is impossible: null / undefined, or no member belongs to an owner.
    */
   ownerParts(typeId: LocalTypeId, method?: string): Map<string, LocalTypeId[]> | undefined {
     const e = this.types.getType(typeId);
     const members = e !== undefined && e.tag === TY_UNION ? e.members : [typeId];
     const out = new Map<string, LocalTypeId[]>();
     const owners = new Set<string>();
+    const objects: LocalTypeId[] = [];
     const add = (o: string, t: LocalTypeId): void => {
       const list = out.get(o);
       if (list === undefined) out.set(o, [t]);
@@ -248,15 +249,20 @@ export class StdBinder {
         for (const [o, ts] of sub) for (const t of ts) add(o, o === OBJECT_PART ? members[i]! : t);
         continue;
       }
+      if (me?.tag === TY_CLASS || me?.tag === TY_POLY_THIS) { objects.push(members[i]!); continue; }
       // Object type that admits primitives: primitives in the mask go to their own owners, the rest is the object part.
       const admits = admitsOfObjectType(this.types, TypeTable.unwrapLocalType(this.types, members[i]!), this.libModules);
       if (admits === undefined) return undefined;
       if (method !== undefined && this.ownerMethod("Array", method) !== undefined) {
         add("Array", this.types.internArray(this.types.internUnknown(), false));
-      } else if (admits === 0) return undefined;
+      } else if (admits === 0) { objects.push(members[i]!); continue; }
       for (const [bit, owner] of ADMITTED_OWNERS) if ((admits & bit) !== 0) add(owner, this.primitiveTypeOf(owner));
       add(OBJECT_PART, members[i]!);
     }
+    const untested = [...out.keys()].filter(o => o !== OBJECT_PART && ownerTestOf(o) === undefined);
+    if (untested.length === out.size) return objects.length > 0 ? undefined : out;
+    for (const o of untested) { objects.push(...out.get(o)!); out.delete(o); }
+    for (const t of objects) add(OBJECT_PART, t);
     return out;
   }
 
