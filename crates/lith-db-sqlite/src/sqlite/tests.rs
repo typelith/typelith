@@ -398,12 +398,15 @@ fn busy_timeout_waits_and_wal_must_take() {
     db.exec("begin immediate; insert into t values (2); commit").unwrap();
     writer.join().unwrap();
 
-    // vfs=unix-none has no shared memory, as a network drive
-    #[cfg(unix)]
-    {
-        let uri = format!("file:{}?vfs=unix-none", dir.path().join("plain.db").display());
-        let e = Db::open(&uri, OpenOptions { wal: true, ..OpenOptions::default() }).err().unwrap();
-        assert!(e.message.starts_with("the journal mode stayed \"delete\""), "{}", e.message);
+    // SQLite keeps the mode of a temporary database (the empty path), whatever library the system has. vfs=unix-none has no
+    // shared memory, as a network drive; Apple's SQLite switches it all the same
+    let mut refused = vec![String::new()];
+    if cfg!(all(unix, not(target_vendor = "apple"))) {
+        refused.push(format!("file:{}?vfs=unix-none", dir.path().join("plain.db").display()));
+    }
+    for path in refused {
+        let e = Db::open(&path, OpenOptions { wal: true, ..OpenOptions::default() }).err().unwrap();
+        assert!(e.message.starts_with("the journal mode stayed \"delete\""), "{path}: {}", e.message);
     }
     drop(db);
     dir.close().unwrap();
