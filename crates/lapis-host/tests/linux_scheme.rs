@@ -192,14 +192,18 @@ fn a_window_at_rest_follows_the_desktop() {
 
     let clock = window.clone();
     session.set_wake(Some(Arc::new(move || clock.wake_vsync())));
+    // The server shows the window some time after it was opened, and the Expose that says so wakes the clock. A clock that came
+    // to rest before that was read would be woken by it. Nothing else has woken it yet.
+    until("the window to be shown", || (window.vsync_wake_seq() > 0).then_some(()));
     until("a clock that rests", || {
         window.wait_vsync(None);
         (window.try_pause_vsync(window.vsync_wake_seq()) == lapis_host::PauseResult::Paused).then_some(())
     });
     session.take_frame_request();
+    // Taken here: the thread may start late, which would count its rest short.
+    let t = Instant::now();
     std::thread::scope(|s| {
         let rest = s.spawn(|| {
-            let t = Instant::now();
             assert!(!window.wait_vsync(None).1);
             t.elapsed()
         });
