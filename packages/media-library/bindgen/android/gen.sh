@@ -10,7 +10,7 @@ exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module 
   --members Context=getContentResolver \
   --members ContentResolver=insert,openOutputStream,update,delete \
   --members ContentValues='<init>,put' \
-  --members Uri=parse,toString \
+  --members Uri=parse \
   --members OutputStream=write,flush,close \
   --members '@ContentResolver=delete_,insert,openOutputStream,update' \
   --members '@ContentValues=init,putStringInteger,putStringString' \

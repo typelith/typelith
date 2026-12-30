@@ -14,6 +14,6 @@ exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module 
   --members ContentValues='<init>,put' \
   --members ContentUris=parseId,withAppendedId \
   --members Cursor=moveToFirst,moveToNext,getColumnIndex,getString,getLong,isNull,close \
-  --members Uri=parse,toString \
+  --members Uri=parse \
   --members TimeZone=getDefault,getID \
   --members '@ContentValues=init,putStringLong,putStringString'

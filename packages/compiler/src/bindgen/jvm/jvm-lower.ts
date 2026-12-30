@@ -7,6 +7,9 @@ import { isShimListener, simple } from "./jvm-weave.ts";
 import { kotlinMetadata, KotlinMetadataError, type KmClass, type KmFunction, type KmJvmSig, type KmPackage, type KmProperty, type KmType, type KotlinMetadata } from "./kotlin-metadata.ts";
 import { compareLex } from "../../hir/ids.ts";
 
+/** `--listener`: `remove` of the class `owner` (internal name) takes back the callback object that `add` was given. */
+export interface ListenerPair { readonly owner: string; readonly add: string; readonly remove: string }
+
 export interface Lowered extends Projection<"android"> {
   /** How something was projected where that is not obvious (not refusals). */
   readonly notes: readonly string[];
@@ -212,8 +215,8 @@ class Lowerer {
       if (t.name === "android/os/Bundle") throw new Unsupported("android.os.Bundle (batch conversion not projected yet)");
       throw new Unsupported(`type ${t.name.replace(/\//g, ".")} is not in the input`);
     }
+    if (param && this.isCallback(cf)) return { callback: this.callback(cf) };
     if (param && (cf.access & ACC.INTERFACE) !== 0 && cf.name !== "java/util/concurrent/Executor") {
-      if (this.sam(cf) !== undefined) return { callback: this.callback(cf) };
       const n = this.abstractCount(cf);
       if (n > 1) this.notes.push(`${this.where(cf)} has ${n} abstract methods: a parameter of it takes an existing object's handle (a TS listener is one Proxy method)`);
     }
@@ -295,13 +298,15 @@ class Lowerer {
     this.decls.push(decl); // declared before its members so self references resolve
     const owner: Owner = { cf, name, km, main: has(cf.annotations, MAIN), inherited };
     const methods = km !== undefined ? this.kotlinMembers(owner) : this.javaMembers(owner);
-    this.pending.set(name, { decl, base: extendsName, members: this.build(methods) });
+    const members = this.build(methods);
+    this.noteListeners(cf, members);
+    this.pending.set(name, { decl, base: extendsName, members });
   }
 
   /** The members of each class, named once every class is lowered: a subclass's names depend on its base chain's. */
   readonly pending = new Map<string, { decl: { methods: unknown[] }; base: string | undefined; members: Built[] }>();
   /**
-   * `iface.from(listener)`: the one Proxy of a listener that a registration keeps and a removal names again. A TS function passed
+   * `iface.from(listener)`: the one Proxy of a listener that a method keeps and its counterpart (`--listener`) takes back. A TS function passed
    * straight to such a pair would be a new Java object at each call, so the removal would find nothing (no native code of its own:
    * `Objects.requireNonNull` hands the Proxy back as a handle).
    */
@@ -319,16 +324,52 @@ class Lowerer {
     }
     return { ref: name };
   }
-  /** Whether `m` of `cf` registers or removes its listener parameter of class `listener`; a removal without its registration is refused. */
-  registration(cf: ClassFile, m: Member, listener: string): boolean {
-    const verb = /^(add|register|remove|unregister)(?!If$)(.*)$/.exec(m.name);
-    if (verb === null) return false;
-    const other = { add: "remove", remove: "add", register: "unregister", unregister: "register" }[verb[1] as "add" | "remove" | "register" | "unregister"] + verb[2];
-    const paired = this.allMethods(cf).some(o => o.m.name === other && (o.m.access & ACC.PUBLIC) !== 0 &&
-      parseMethodType(o.m.desc).params.some(p => p.k === "class" && p.name === listener));
-    if (!paired && (verb[1] === "remove" || verb[1] === "unregister"))
-      throw new Unsupported(`it takes a listener back, but there is no ${other}(${simple(listener)}) to pair it with: a TS function is a new Java object at each call, so nothing would be removed (--weave gives an object to pass)`);
-    return paired;
+  /** The `--listener` pairs with the callback interfaces both methods of a pair take: a class file does not say which method takes back what another was given. */
+  readonly pairs: Array<ListenerPair & { readonly types: ReadonlySet<string> }> = [];
+  pair(p: ListenerPair): void {
+    const cf = this.classes.get(p.owner)!;
+    const taken = (name: string): Set<string> => new Set(this.allMethods(cf).filter(o => o.m.name === name && (o.m.access & ACC.PUBLIC) !== 0).flatMap(o => this.callbackTypes(o.m)));
+    const removed = taken(p.remove), types = new Set([...taken(p.add)].filter(t => removed.has(t)));
+    if (types.size === 0) throw new IrError(`bindgen android: --listener ${this.where(cf, p.add)}=${p.remove}: the class has no public methods of these names that take the same callback interface`);
+    this.pairs.push({ ...p, types });
+  }
+  /** The interfaces of the input `m` takes a function for. */
+  callbackTypes(m: Member): string[] {
+    return parseMethodType(m.desc).params.flatMap(p => {
+      const cf = p.k === "class" ? this.classes.get(p.name) : undefined;
+      return cf !== undefined && this.visible(cf) && this.isCallback(cf) ? [cf.name] : [];
+    });
+  }
+  isCallback(cf: ClassFile): boolean { return (cf.access & ACC.INTERFACE) !== 0 && cf.name !== "java/util/concurrent/Executor" && this.sam(cf) !== undefined; }
+  /** Whether `m` of `cf` is one of a declared pair for `listener`; a pair also holds where the class it names inherits the methods, or a subclass has them. */
+  paired(cf: ClassFile, m: Member, listener: string): boolean {
+    return this.pairs.some(p => (p.add === m.name || p.remove === m.name) && p.types.has(listener) && (this.ancestry(cf).has(p.owner) || this.ancestry(this.classes.get(p.owner)!).has(cf.name)));
+  }
+  /** Says where several methods of a class take one callback interface: only the caller knows whether one of them takes back what another was given. */
+  noteListeners(cf: ClassFile, methods: readonly Built[]): void {
+    const by = new Map<string, Set<string>>();
+    for (const b of methods) if (b.p.field !== true && b.p.m.name !== "<init>") for (const t of this.callbackTypes(b.p.m)) if (!this.paired(cf, b.p.m, t)) by.set(t, (by.get(t) ?? new Set()).add(b.p.m.name));
+    for (const [t, names] of by) if (names.size > 1)
+      this.notes.push(`${this.where(cf)}: ${[...names].join(", ")} each take a function as ${simple(t).replaceAll("$", ".")}, a new Java object at each call; if one of them removes what another was given, say so with --listener ${simple(cf.name)}.<add>=<remove>`);
+  }
+
+  /** What was projected and why the rest was not, by `<class>.<name><descriptor>`. */
+  private readonly projected = new Set<string>();
+  private readonly refused = new Map<string, string>();
+  /**
+   * Why members the caller asked for are missing, for an error: a name of which nothing was projected, or the one overload a descriptor
+   * picks. Where a name has other overloads, a note lists those it lost: one line among many refusals is easily missed.
+   */
+  requireMembers(cf: ClassFile, names: ReadonlySet<string>): string[] {
+    const key = (m: Member): string => `${cf.name}.${m.name}${m.desc}`, state = this.declared.get(cf.name);
+    const why = (m: Member): string => `${this.where(cf, m.name)}${m.desc}: ${this.refused.get(key(m)) ?? (state instanceof Unsupported ? state.message
+      : (m.access & ACC.PUBLIC) === 0 ? "not public" : OBJECT_METHODS.has(m.name + m.desc) ? "the methods of java.lang.Object are not projected" : m.name === "<init>" ? "an abstract class is not constructed" : "not a member of the generated class")}`;
+    return [...names].flatMap(n => {
+      const asked = [...cf.methods, ...cf.fields].filter(m => m.name === n || m.name + m.desc === n), lost = asked.filter(m => !this.projected.has(key(m)));
+      if (lost.length === asked.length) return lost.map(why);
+      for (const m of lost) if (this.refused.has(key(m))) this.notes.push(`--members ${simple(cf.name)}=${n} lacks an overload: ${why(m)}`);
+      return [];
+    });
   }
   /** Fills every class's `methods`, base first. */
   finish(): void {
@@ -546,7 +587,7 @@ class Lowerer {
     const irParams = params.map((p, i) => {
       const n = info.params[i - offset] ?? JAVA;
       let t = this.type(p, n, true, []);
-      if (p.k === "class" && typeof t === "object" && "callback" in t && this.registration(o.cf, m, p.name)) t = this.listenerHandle(this.classes.get(p.name)!);
+      if (p.k === "class" && typeof t === "object" && "callback" in t && this.paired(o.cf, m, p.name)) t = this.listenerHandle(this.classes.get(p.name)!);
       return { name: names[i]!, type: t, native: this.paramNative(p, t) };
     });
     const irReturns = call === "new" ? { ref: o.name } : this.type(returns, info.result, false, []);
@@ -562,8 +603,10 @@ class Lowerer {
   build(pending: readonly Pending[]): Built[] {
     const built: Built[] = [];
     for (const p of pending) {
-      try { built.push({ p, m: p.build!() }); } catch (e) {
+      const key = `${p.from.name}.${p.m.name}${p.m.desc}`;
+      try { built.push({ p, m: p.build!() }); this.projected.add(key); } catch (e) {
         skipUnsupported(this.skipped, p.where, e);
+        this.refused.set(key, (e as Error).message);
       }
     }
     return built;
@@ -589,8 +632,10 @@ class Lowerer {
         taken.add(name);
         const { static: _s, ...rest } = lowered;
         this.decls.push({ kind: "function", ...rest, name, requires: { jvmClasses: [cf.name] } });
+        this.projected.add(`${cf.name}.${m.name}${m.desc}`);
       } catch (e) {
         skipUnsupported(this.skipped, where, e);
+        this.refused.set(`${cf.name}.${m.name}${m.desc}`, (e as Error).message);
       }
     }
     for (const p of pkg.properties) this.skipped.push(`${this.where(cf, p.name)}: a top-level property (call its getter function instead)`);
@@ -702,15 +747,18 @@ function fullParams(m: Member, spelled: readonly JType[]): JType[] {
   return [...erased.slice(0, hidden), ...spelled];
 }
 
-/** Lowers the class files of one input; `module` names the generated module (an identifier). */
+/** Lowers the class files of one input; `module` names the generated module (an identifier). `wanted`: members by class (internal name) that have to be projected. */
 export function lowerJvm(classes: readonly ClassFile[], module: string, casts: ReadonlyMap<string, readonly string[]> = new Map(),
-  shims: ReadonlyMap<string, readonly string[]> = new Map()): Lowered {
+  shims: ReadonlyMap<string, readonly string[]> = new Map(), listeners: readonly ListenerPair[] = [], wanted: ReadonlyMap<string, ReadonlySet<string>> = new Map()): Lowered {
   if (!isIdent(module)) throw new IrError(`bindgen android: --module "${module}" is not an identifier`);
   const l = new Lowerer(module, classes, casts, shims);
   for (const [k, targets] of casts) for (const target of targets) {
     if (!l.classes.has(target)) throw new IrError(`bindgen android: --cast ${k.replace(/\//g, ".")}=${target.replace(/\//g, ".")}: the target class is not in the input`);
   }
+  for (const p of listeners) l.pair(p);
   l.run();
   l.finish();
+  const lost = [...wanted].flatMap(([owner, names]) => l.requireMembers(l.classes.get(owner)!, names));
+  if (lost.length > 0) throw new IrError(`bindgen android: --members names what cannot be projected:\n${lost.map(s => "  " + s).join("\n")}`);
   return { ...projection("android", module, l.decls, l.skipped), notes: [...new Set(l.notes)] };
 }

@@ -16,7 +16,7 @@ exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module 
   --members ClipData='getItemCount,getItemAt' \
   --members 'ClipData$Item'=getUri \
   --members Cursor='moveToFirst,moveToNext,getColumnIndex,getString,getLong,isNull,close' \
-  --members Uri='parse,getLastPathSegment,toString' \
+  --members Uri=parse,getLastPathSegment \
   --members DocumentsContract='getTreeDocumentId,buildChildDocumentsUriUsingTree,buildDocumentUriUsingTree' \
   --members Build=MODEL --members 'Build$VERSION'=SDK_INT \
   --members '@Intent=addCategory,addFlags,getClipData,getData,initString,putExtraStringBoolean,putExtraStringInt,putExtraStringString,putExtraStringStringArray,setType'

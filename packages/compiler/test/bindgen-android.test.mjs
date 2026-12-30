@@ -390,6 +390,8 @@ test("--cast refuses what it cannot check (a real Object-returning method is exe
   assert.equal(await run("--cast", "Vibrator.cancel"), 2, "no target");
   assert.equal(await run("--cast", "cancel=Vibrator"), 2, "no class");
   assert.equal(await run("--cast", "Vibrator.cancel=Vibrator", "--cast", "Vibrator.cancel=Vibrator"), 2, "twice");
+  for (const wrong of ["Vibrator.cancel", "cancel=x", "Vibratr.a=b"]) assert.equal(await run("--listener", wrong), 2, wrong);
+  assert.equal(await run("--listener", "Vibrator.cancel=hasVibrator"), 1, "neither takes a callback");
 });
 
 test("the generated .gen.ts of every probe type-checks under a stock tsc with the lith checker options", () => {
@@ -461,19 +463,52 @@ test("a generated subclass stays assignable to its base, and no projected name t
   assert.deepEqual(table.doc.decls.find(d => d.name === "T").methods.map(m => [m.name, m.native.owner]), [["TWO", "p/C2"]]);
 });
 
-test("a listener that is registered and removed is one handle; a removal without its registration is skipped, not silently useless", () => {
-  const listener = klass("p/L", ACC.PUBLIC | ACC.INTERFACE | ACC.ABSTRACT, "java/lang/Object", [member(ACC.PUBLIC | ACC.ABSTRACT, "on", "()V")]);
-  const hub = klass("p/Hub", ACC.PUBLIC, "java/lang/Object", ["addThing", "removeThing", "registerOnce", "removeCallbacks"].map(n => member(ACC.PUBLIC, n, "(Lp/L;)V")));
-  const lowered = lowerJvm([listener, hub], "m");
-  const param = (n) => Object.keys(lowered.doc.decls.find(d => d.name === "Hub").methods.find(m => m.name === n).params[0].type);
-  assert.deepEqual([param("addThing"), param("removeThing"), param("registerOnce")], [["ref"], ["ref"], ["callback"]]);
-  assert.equal(lowered.skipped.length, 1);
-  assert.match(lowered.skipped[0], /removeCallbacks.*nothing would be removed/);
+/** An interface with one method, and a class whose methods `names` each take it. */
+const listening = (...names) => [klass("p/L", ACC.PUBLIC | ACC.INTERFACE | ACC.ABSTRACT, "java/lang/Object", [member(ACC.PUBLIC | ACC.ABSTRACT, "on", "()V")]),
+  klass("p/Hub", ACC.PUBLIC, "java/lang/Object", names.map(n => member(ACC.PUBLIC, n, "(Lp/L;)V")))];
+const paramKind = (lowered, cls, name) => Object.keys(lowered.doc.decls.find(d => d.name === cls).methods.find(m => m.name === name).params[0].type)[0];
+
+test("--listener: what one method is given and another takes back is one handle, whatever the methods are called", () => {
+  const lowered = lowerJvm(listening("watch", "forget", "ask"), "m", new Map(), new Map(), [{ owner: "p/Hub", add: "watch", remove: "forget" }]);
+  assert.deepEqual(["watch", "forget", "ask"].map(n => paramKind(lowered, "Hub", n)), ["ref", "ref", "callback"]);
+  assert.deepEqual([lowered.skipped, lowered.notes], [[], []]);
   const c = reachable(parseIr(lowered.doc), ["Hub"]);
   const calls = JSON.parse(emitJni(c, ["Hub"])).methods;
   assert.deepEqual(Object.keys(calls["m:L.from"].args[0]), ["proxy", "method", "desc", "params"]);
-  assert.deepEqual([calls["m:L.from"].class, calls["m:L.from"].returns, calls["m:Hub.removeThing"].args[0]], ["java/util/Objects", { handle: "p/L" }, { handle: "p/L" }]);
+  assert.deepEqual([calls["m:L.from"].class, calls["m:L.from"].returns, calls["m:Hub.forget"].args[0]], ["java/util/Objects", { handle: "p/L" }, { handle: "p/L" }]);
   assert.match(emitTs(c, ["Hub"]), /static from\(listener: \(\(\) => .*\): L \{/);
+  // a pair of the class that declares the methods holds for a class that inherits or overrides them
+  const [listener, hub] = listening("watch", "forget");
+  const sub = klass("p/Sub", ACC.PUBLIC, "p/Hub", [member(ACC.PUBLIC, "watch", "(Lp/L;)V")]);
+  for (const owner of ["p/Hub", "p/Sub"]) {
+    const both = lowerJvm([listener, hub, sub], "m", new Map(), new Map(), [{ owner, add: "watch", remove: "forget" }]);
+    assert.deepEqual([paramKind(both, "Hub", "watch"), paramKind(both, "Hub", "forget"), paramKind(both, "Sub", "watch")], ["ref", "ref", "ref"], owner);
+  }
+  const other = klass("p/M", ACC.PUBLIC | ACC.INTERFACE | ACC.ABSTRACT, "java/lang/Object", [member(ACC.PUBLIC | ACC.ABSTRACT, "on", "()V")]);
+  const apart = klass("p/Hub", ACC.PUBLIC, "java/lang/Object", [member(ACC.PUBLIC, "watch", "(Lp/L;)V"), member(ACC.PUBLIC, "forget", "(Lp/M;)V")]);
+  assert.throws(() => lowerJvm([listener, other, apart], "m", new Map(), new Map(), [{ owner: "p/Hub", add: "watch", remove: "forget" }]), /--listener p\.Hub\.watch=forget: .*the same callback interface/);
+  assert.throws(() => lowerJvm(listening("watch"), "m", new Map(), new Map(), [{ owner: "p/Hub", add: "watch", remove: "forget" }]), /--listener p\.Hub\.watch=forget/);
+});
+
+test("without --listener every callback is an ordinary one: no name decides, nothing is refused, and a note says what the class file does not", () => {
+  const lowered = lowerJvm(listening("addThing", "removeThing", "unregister"), "m");
+  assert.deepEqual(["addThing", "removeThing", "unregister"].map(n => paramKind(lowered, "Hub", n)), ["callback", "callback", "callback"]);
+  assert.deepEqual(lowered.skipped, []);
+  assert.equal(lowered.notes.length, 1);
+  assert.match(lowered.notes[0], /^p\.Hub: addThing, removeThing, unregister each take a function as L, .*--listener Hub\.<add>=<remove>/);
+  const alone = lowerJvm(listening("remove"), "m"); // a completion callback of a method that deletes something
+  assert.deepEqual([paramKind(alone, "Hub", "remove"), alone.skipped, alone.notes], ["callback", [], []]);
+});
+
+test("a member that --members names is projected, or the command fails and says why", () => {
+  const hub = klass("p/Hub", ACC.PUBLIC, "java/lang/Object", [member(ACC.PUBLIC, "go", "()V"), member(ACC.PUBLIC, "go", "(Ljava/lang/Object;)V"), member(0, "inner", "()V"), member(ACC.PUBLIC, "raw", "(Ljava/lang/Object;)V")]);
+  const lower = (...names) => lowerJvm([hub], "m", new Map(), new Map(), [], new Map([["p/Hub", new Set(names)]]));
+  assert.equal(lower("go()V").skipped.length, 2, "what nobody asked for is only listed");
+  assert.throws(() => lower("raw"), /p\.Hub\.raw\(Ljava\/lang\/Object;\)V: java\.lang\.Object has no wire form/);
+  assert.throws(() => lower("go(Ljava/lang/Object;)V"), /p\.Hub\.go\(Ljava\/lang\/Object;\)V: java\.lang\.Object has no wire form/, "a descriptor asks for this overload");
+  assert.deepEqual(lower("go").notes, ["--members Hub=go lacks an overload: p.Hub.go(Ljava/lang/Object;)V: java.lang.Object has no wire form"]);
+  assert.deepEqual(lower("go()V").notes, []);
+  assert.throws(() => lower("inner"), /p\.Hub\.inner\(\)V: not public/);
 });
 
 test("--weave takes a superclass's implementation over an interface's declaration of the same method", () => {

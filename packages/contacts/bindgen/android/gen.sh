@@ -12,5 +12,5 @@ exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module 
   --members ContentResolver=query \
   --members Intent='<init>,getData' \
   --members Cursor=moveToFirst,getColumnIndex,getString,isNull,close \
-  --members Uri=parse,toString \
+  --members Uri=parse \
   --members '@Intent=getData,init,initStringUri'

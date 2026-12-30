@@ -51,17 +51,20 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
       so the program can act as the server).
   lith bindgen android <.jar|.aar|.class> --roots <name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>] [--jni-out <directory>]
                        [--members <class>=<member,…>]… [--cast <class>.<method>=<target class>]…
-                       [--weave <abstract class>]…
+                       [--weave <abstract class>]… [--listener <class>.<add method>=<remove method>]…
       Projects from JVM class files (including Kotlin @kotlin.Metadata nullability / suspend / properties / companion): the same .gen.ts and other outputs, plus the JNI
       call table <jni-out>/<module>.gen.jni.json (read by the generic Call*MethodA dispatcher of lith-core; jni-out defaults to <output directory>/android) and, with the same text,
       <file>.jni.gen.ts (JNI_TABLE, passed to AndroidTransport of @typelith/bindgen-android);
       declarations that cannot be projected are listed one by one. The module name defaults to the input file name.
       --members (repeatable) narrows a class to the listed method / field names (constructors are written <init>) and reads no other members: for classes with a thousand members such as Context or Intent,
-      project only the few the package uses, so the output stays within the source file line gate. Class names are internal, dotted or unique simple names; a name that does not match is an error (typos are not silent).
+      project only the few the package uses, so the output stays within the source file line gate. Class names are internal, dotted or unique simple names; a name that does not match, or of which nothing can be projected, is an error; a note names the overloads it lost.
       --cast (repeatable) projects a method declared to return java.lang.Object as the target class (Context.getSystemService(String) is such a method:
       --cast Context.getSystemService=android.os.PowerManager). The native side does an IsInstanceOf check before handing out the handle (not the target class is an error,
       a null return is still handled as nullable); the target class must be in the input, and a class / method name that does not match is an error. All overloads of the name are converted. With several target classes (A,B)
       there is one method per target, named <method>As<simple class name> (getSystemServiceAsPowerManager).
+      --listener (repeatable) says that <remove method> takes back the callback object <add method> was given (LocationManager.addListener=removeListener). Both then take a handle,
+      <callback interface>.from(function), so the same Java object comes back; the methods have to take the same callback interface. Without it each function passed is a new Java object, and
+      a note names the methods of a class that take the same callback interface.
       --weave (repeatable; <class>#method,… weaves only all overloads of the listed methods, for concrete classes whose methods are empty hooks, such as ConnectivityManager$NetworkCallback) synthesizes a driver-woven forwarding subclass Lith_<class> for an abstract class TS cannot implement directly, such as BroadcastReceiver (abstractCallbacks of the
       driver): the output gets a Lith_<class> class (from(listener) returns a handle of that abstract class whose abstract methods forward to listener), and the module's
       requires.abstractCallbacks lists the owner#method(descriptor)V to weave. Abstract methods must return void and be public; the subclass is added to --roots automatically.
@@ -139,6 +142,7 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   const members = new Map<string, Set<string>>();
   const casts = new Map<string, string[]>();
   const weaves: string[] = [];
+  const listeners: Array<{ spec: string; cls: string; add: string; remove: string }> = [];
   let vendor: boolean | undefined;
   let kind: NativeKind | undefined;
   for (let i = 1; i < argv.length; i++) {
@@ -196,6 +200,11 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
       const dot = (lhs ?? "").lastIndexOf(".");
       if (!lhs || targets.length === 0 || rest.length > 0 || dot <= 0 || dot === lhs.length - 1 || casts.has(lhs)) throw new BindgenUsageError("bindgen: --cast needs <class>.<method>=<target class>[,<target class>…], once per method");
       casts.set(lhs, targets);
+    }
+    else if (frontend === "android" && a === "--listener") {
+      const spec = value(), [lhs, remove, ...rest] = spec.split("="), dot = (lhs ?? "").lastIndexOf(".");
+      if (!lhs || !remove || rest.length > 0 || dot <= 0 || dot === lhs.length - 1 || listeners.some(p => p.spec === spec)) throw new BindgenUsageError("bindgen: --listener needs <class>.<add method>=<remove method>, once per pair");
+      listeners.push({ spec, cls: lhs.slice(0, dot), add: lhs.slice(dot + 1), remove });
     }
     else if (frontend === "android" && a === "--weave") {
       const v = value();
@@ -311,7 +320,9 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
       shims.set(w.shim, w.specs);
       roots = [...roots, w.shim.slice(w.shim.lastIndexOf("/") + 1)];
     }
-    const lowered = parseInput(path, () => lowerJvm([...narrowMembers(classes, members, mainOwners), ...woven], module ?? ScopeNamer.safe(base), resolveCasts(classes, casts), shims));
+    const pairs = listeners.map(p => ({ owner: findClass(classes, p.cls, `--listener ${p.spec}`).name, add: p.add, remove: p.remove }));
+    const wanted = new Map([...members].map(([spec, names]) => [findClass(classes, spec, `--members ${spec}`).name, names]));
+    const lowered = parseInput(path, () => lowerJvm([...narrowMembers(classes, members, mainOwners), ...woven], module ?? ScopeNamer.safe(base), resolveCasts(classes, casts), shims, pairs, wanted));
     projection = lowered;
     notes = lowered.notes;
   } else if (frontend === "swift") {

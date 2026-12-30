@@ -13,5 +13,5 @@ exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module 
   --members LapisMedia=original,query,deleteRow \
   --members Context=checkSelfPermission \
   --members ContentUris=withAppendedId \
-  --members Uri=parse,toString \
+  --members Uri=parse \
   --members Build=MODEL --members 'Build$VERSION'=SDK_INT
