@@ -2,13 +2,15 @@
 //! until it is free the children would live on and the user would wait. The driver says here what it started and what it made.
 use lith::Scope;
 use lith_io::process::{exit_now as end, on_signal, signal_number, started, Followed};
-use parking_lot::{Mutex, MutexGuard};
+use parking_lot::{Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 /// What a program or a tool of the build gets of the signal before SIGKILL. `lith` ends within two seconds.
 const GRACE: Duration = Duration::from_millis(1500);
 /// How long `lith` waits for what it has killed. A process that the kernel holds is not worth more.
 const REAPING: Duration = Duration::from_millis(500);
+/// How long `lith` waits, once nothing of a program is left, for the main thread to say what became of it.
+const TELLING: Duration = Duration::from_millis(500);
 
 struct Child {
     id: (i32, String),
@@ -23,13 +25,18 @@ struct Live {
     armed: bool,
     /// How many children and directories are being made and are not in the lists yet.
     held: u32,
+    /// How many results the main thread will still write, each from `tell` to `told`.
+    telling: u32,
     /// The signal that ends this process, once there is one.
     signal: Option<i32>,
     /// A second signal has come: what is left gets no more time.
     at_once: bool,
 }
 
-static LIVE: Mutex<Live> = Mutex::new(Live { children: Vec::new(), dirs: Vec::new(), armed: false, held: 0, signal: None, at_once: false });
+static LIVE: Mutex<Live> = Mutex::new(Live { children: Vec::new(), dirs: Vec::new(), armed: false, held: 0, telling: 0, signal: None, at_once: false });
+
+/// Notified when a result is written.
+static TOLD: Condvar = Condvar::new();
 
 fn live() -> MutexGuard<'static, Live> {
     LIVE.lock()
@@ -67,23 +74,31 @@ fn interrupted(name: &str) {
     }
 }
 
+fn kill(live: &mut Live) {
+    for child in &mut live.children {
+        child.process.signal(signal_number("SIGKILL").unwrap_or(9));
+    }
+}
+
 fn stop(signal: i32) -> ! {
     let until = Instant::now() + GRACE;
     while Instant::now() < until && {
         let live = live();
-        !live.at_once && (live.held > 0 || live.children.iter().any(|c| c.process.lives()))
+        !live.at_once && (live.held > 0 || live.telling > 0 || live.children.iter().any(|c| c.process.lives()))
     } {
         std::thread::sleep(Duration::from_millis(10));
     }
-    // Kept to the end: nothing more is started or made
+    // Nothing more is started or made while this is held
     let mut live = live();
-    for child in &mut live.children {
-        child.process.signal(signal_number("SIGKILL").unwrap_or(9));
-    }
+    kill(&mut live);
     let until = Instant::now() + REAPING;
     while Instant::now() < until && !live.children.iter().all(Child::gone) {
         std::thread::sleep(Duration::from_millis(2));
     }
+    // The program that was killed has a result as well. The wait lets go of the lock, and what was just being started comes into the list
+    let until = Instant::now() + TELLING;
+    while live.telling > 0 && !TOLD.wait_until(&mut live, until).timed_out() {}
+    kill(&mut live);
     for dir in &live.dirs {
         // A thread of the compiler can still write into it
         for _ in 0..5 {
@@ -96,7 +111,7 @@ fn stop(signal: i32) -> ! {
     end(128 + signal)
 }
 
-/// After a signal the driver has nothing more to do or to say: the thread of the signal ends the process.
+/// After a signal the driver has nothing more to do, and nothing to say but what `tell` has announced: the thread of the signal ends the process.
 fn wait_for_the_end(live: MutexGuard<'static, Live>) -> ! {
     drop(live);
     loop {
@@ -129,6 +144,26 @@ pub fn hold() -> Result<(), String> {
 #[lith::export]
 pub fn release() {
     live().held -= 1;
+}
+
+/// Before a program is started whose result the main thread writes: until `told`, a signal ends this process only after a limited wait.
+#[lith::export]
+pub fn tell() -> Result<(), String> {
+    let mut live = live();
+    arm(&mut live)?;
+    if live.signal.is_some() {
+        wait_for_the_end(live);
+    }
+    live.telling += 1;
+    Ok(())
+}
+
+/// The result is written. What the streams of the process still hold goes out first.
+#[lith::export]
+pub fn told(scope: &mut Scope<'_>) {
+    let _ = scope.flush_output();
+    live().telling -= 1;
+    TOLD.notify_all();
 }
 
 /// A child that ends with `lith`; `started` is its identity beside the pid, `tree` says that it leads a group.

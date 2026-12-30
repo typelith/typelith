@@ -233,6 +233,29 @@ describe("lith test", () => {
     assert.match(packet.result.stderr, /^still running after 0\.2 s: hook\.test\.ts: cleanup\nstopped by SIGINT while running: hook\.test\.ts: cleanup \(\d+ s\)\n$/);
     assert.doesNotMatch(err, /still running|stopped by/);
   });
+  it("says in --json what had passed before a signal, however much it is", posixSignals, async t => {
+    const cwd = project(t, { "fast.test.ts": `import { test } from "lith:test";
+      test("loud", () => { for (let i = 0; i < 4000; i++) console.log("line " + i + " " + "x".repeat(90)); });`,
+    "stuck.test.ts": `import { test } from "lith:test";
+      import { writeFileSync } from "lith:fs";
+      test("blocked", async () => {
+        await new Promise<void>(resolve => setTimeout(resolve, 1000));
+        writeFileSync("ready", "");
+        await new Promise<void>(resolve => setTimeout(resolve, 60000));
+      });` });
+    const child = spawn(nativeLith(), ["test", "--json"], { cwd, timeout: 240000 });
+    const watcher = watch(cwd, (_, name) => { if (name === "ready" && !child.killed) child.kill("SIGTERM"); });
+    t.after(() => watcher.close());
+    let out = "", err = "";
+    child.stdout.setEncoding("utf8").on("data", text => { out += text; });
+    child.stderr.setEncoding("utf8").on("data", text => { err += text; });
+    const [status] = await once(child, "close");
+    assert.equal(status, 143, err);
+    const { result } = JSON.parse(out);
+    assert.equal(result.stdout.match(/^line /gm).length, 4000);
+    assert.match(result.stdout, /^ok fast\.test\.ts: loud$/m);
+    assert.match(result.stderr, /^stopped by SIGTERM while running: stuck\.test\.ts: blocked/m);
+  });
   it("does not wait for the slow timer after a short test", async t => {
     const cwd = project(t, { "fast.test.ts": fine });
     const child = spawn(nativeLith(), ["test"], { cwd, timeout: 240000 });

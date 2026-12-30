@@ -164,6 +164,8 @@ export interface CliHost extends DriverHost {
   removeDir(path: string): void;
   /** Inherit stdio, stream stdout to a callback, or fill both captured streams before `exited` settles. */
   start(path: string, args: readonly string[], propagateSpawnError?: boolean, output?: ((text: string) => void) | ProgramCapture): RunningProgram;
+  /** For a command that runs a program and then writes its result: a signal lets `work` get to the end of that, within a limit. */
+  telling<T>(work: () => Promise<T>): Promise<T>;
   /** Host support for `lith watch --run` (remote ORC shim, signed TCP channel, directory watching). */
   readonly watchSupport?: WatchSupport | undefined;
   now(): number;

@@ -128,6 +128,7 @@ export function createNodeCliHost(env = process.env) {
     },
     makeTempDir: (prefix, parent) => live.addDir(parent === undefined ? realpathSync(mkdtempSync(join(tmpdir(), prefix))) : mkdtempSync(join(parent, prefix))),
     removeDir: (p) => live.removeDir(p),
+    telling: work => work(), // LiveWork ends the process some turns after the program, on this thread
     start(path, args, propagateSpawnError = false, output) {
       const capture = typeof output === "object" ? output : undefined;
       const stdio = capture ? ["ignore", "pipe", "pipe"] : output ? ["inherit", "pipe", "inherit"] : "inherit";

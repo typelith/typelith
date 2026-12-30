@@ -153,9 +153,13 @@ export async function runSuite(io: SuiteIO, host: CliHost, command: string, argv
         const status = await compile(args, watch ? build : undefined);
         let next: Promise<boolean> | undefined;
         const edited = edits && (() => next ??= edits.next(build.inputs!, build.current));
-        const result = status !== 0 ? bench ? { files, status } : notRun(status)
-          : bench ? runBench(io, files, cwd, binary) : await runTests(host, binary, files, live, edited);
-        if (result) report?.(result);
+        const say = (result: SuiteResult | undefined): SuiteResult | undefined => {
+          if (result) report?.(result);
+          return result;
+        };
+        // What had passed before an interruption is said too
+        const result = status !== 0 || bench ? say(status === 0 ? runBench(io, files, cwd, binary) : bench ? { files, status } : notRun(status))
+          : await host.telling(async () => say(await runTests(host, binary, files, live, edited)));
         if (!await edited?.()) return result ?? { files, status: 1 };
       } finally { edits?.close(); }
     } finally {
