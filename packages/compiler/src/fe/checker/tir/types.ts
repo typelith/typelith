@@ -279,6 +279,16 @@ export class Types {
       this.traced(() => this.map(a), () => typeFlags(a) & TF_Any ? `type argument ${symbolName(typeSymbol(own[i]!))} of ${symbolName(sym)} is \`any\`${declarationSite(declarations(sym))}` : ""));
     return isInterface ? w.iface(def, args, primitiveAdmissions(c, t)) : w.classOf(def, args);
   }
+  /**
+   * `typeof C` as the type of a parameter `this`. The construct signature of a generic class is generic, which no parameter can be: there it
+   * makes instances of whatever the constraints allow. Static members do not depend on it, they are found through the class.
+   */
+  classReceiver(cls: Sym): number {
+    const c = this.u.c, declared = declaredType(c, cls), own = ownerTypeParameters(declared), def = this.names.keyOfSymbol(cls);
+    if (own.length === 0 || def === undefined) return this.of(typeOfSymbol(c, cls));
+    const args = own.map((p) => { const bound = baseConstraint(c, p); return bound ? this.of(bound) : this.u.types.prim(TY_UNKNOWN); });
+    return this.u.types.object([], [], [{ typeParams: [], params: [], result: this.u.types.classOf(def, args), receiver: 0 }], OBJ_FLAG_CLASS_CTOR);
+  }
   /** Runs `f`; an `any` that it meets and that has no known origin comes from `origin`. */
   private traced<T>(f: () => T, origin: () => string): T {
     try {

@@ -507,6 +507,7 @@ own/gen-protocol
 own/gen-state-machine
 own/gen-void-param
 own/generic-box
+own/generic-class-static-this
 own/generic-constraint
 own/generic-container-alias
 own/generic-identity
