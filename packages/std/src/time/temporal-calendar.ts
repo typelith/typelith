@@ -5,7 +5,7 @@ import { Intl as Calendar } from "lith:internal:system";
 import { RangeError, TypeError } from "../values/errors.js";
 import {
   DAY, U_YEAR, U_MONTH, U_WEEK, U_DAY,
-  field, fieldWithOverflow, integer, monthLength, parseIsoMonthCode, roundRational, sign,
+  field, fieldWithOverflow, integer, monthLength, parseIsoMonthCode, ratio, roundRational, sign,
 } from "./temporal-math.js";
 
 export const MIN_DAY = -100000001;
@@ -199,6 +199,16 @@ export function calEpochFromFields(
   return checkDayRange(day);
 }
 
+/**
+ * Epoch day of the date that stands for a month and a day without a year in a calendar other than ISO: in the reference year of
+ * ECMA-262, the last one up to 1972 that has them.
+ */
+export function calReferenceDay(calendarId: string, monthCode: string, day: number, reject: boolean): number {
+  const epoch = Calendar.calendarFromFields(calendarId, false, 0, "", false, 0, false, 0, monthCode, true, day, reject);
+  if (epoch === undefined) throw new RangeError("Invalid calendar date fields");
+  return epoch;
+}
+
 export type DateDuration = [number, number, number, number];
 
 type DateAnchor = (years: number, months: number, weeks: number, days: number) => bigint;
@@ -250,8 +260,7 @@ export function totalDateDuration(
   unit: number,
 ): number {
   const [whole, rem, span] = calendarWindow(dur, dir, endNs, addNs, unit, 1);
-  if (rem === 0n) return whole;
-  return whole + dir * (Number(rem) / Number(span));
+  return ratio(BigInt(whole) * span + BigInt(dir) * rem, span);
 }
 
 /**
@@ -282,7 +291,8 @@ export function nudgeDateDuration(
   else if (smallestUnit === U_MONTH) out = [y, rounded, 0, 0];
   else if (smallestUnit === U_WEEK) out = [y, m, rounded, 0];
   else out = [y, m, w, rounded];
-  if (rounded === k1 || largestUnit === smallestUnit) return out;
+  // Weeks do not carry: a month is no whole number of them.
+  if (rounded === k1 || largestUnit === smallestUnit || smallestUnit === U_WEEK) return out;
   // The calendar unit expanded: a rounded unit that reached the next larger unit's boundary carries into it (Bubble).
   const nudged = addNs(out[0], out[1], out[2], out[3]);
   for (let unit = smallestUnit - 1; unit >= largestUnit; unit--) {

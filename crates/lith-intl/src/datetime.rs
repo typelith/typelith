@@ -81,13 +81,16 @@ pub struct DateTimeFmt {
     /// 2-digit fields pad with `digits[0]` (never an ASCII "0" next to Arabic-Indic / Bengali / Han digits).
     digits: [char; 10],
     zone: Zone,
+    /// The name of the era in the width that `era` asks for. The patterns of ICU4X only have the abbreviated one.
+    era: Option<(DateTimePattern, Box<Names>)>,
     fmt: DateFormat,
 }
 
+type Names = FixedCalendarDateTimeNames<Gregorian>;
 type LocalFormat = FixedCalendarDateTimeFormatter<Gregorian, CompositeFieldSet>;
 enum DateFormat {
     Local(Box<LocalFormat>),
-    Iso(DateTimePattern, Box<FixedCalendarDateTimeNames<Gregorian>>, Option<Box<(LocalFormat, DataPayload<DatetimePatternsGlueV1>)>>),
+    Iso(DateTimePattern, Box<Names>, Option<Box<(LocalFormat, DataPayload<DatetimePatternsGlueV1>)>>),
 }
 
 /// "+05:30" / "-0800" / "+08" → seconds; None when not an offset string
@@ -291,13 +294,27 @@ fn styles_of(o: &Options, include_date: bool) -> Result<CompositeFieldSet, Strin
 
 
 
-/// Offset of a time value (ms) within the range jiff can represent (the nearest end outside it)
+/// The seconds that a time after `end` has to go back to come before it: whole cycles of 400 years, after which the
+/// calendar repeats, weekdays included. jiff ends with the year 9999, and the yearly rules of a zone go on after it.
+fn cycles_after(secs: i64, end: i64) -> i64 {
+    const CYCLE: i64 = 146_097 * 86_400;
+    if secs > end { (secs - end + CYCLE - 1) / CYCLE * CYCLE } else { 0 }
+}
+
+/// Offset of a time value (ms), at most 8.64e15 from the epoch. No zone has a rule before the first year of jiff.
 fn offset_at(tz: &jiff::tz::TimeZone, ms: f64) -> i32 {
-    let lo = jiff::Timestamp::MIN.as_millisecond();
-    let hi = jiff::Timestamp::MAX.as_millisecond();
-    let m = (ms as i64).clamp(lo, hi);
-    let ts = jiff::Timestamp::from_millisecond(m).unwrap_or(jiff::Timestamp::UNIX_EPOCH);
+    let m = ms as i64;
+    let m = m - cycles_after(m.div_euclid(1000), jiff::Timestamp::MAX.as_second() - 1) * 1000;
+    let ts = jiff::Timestamp::from_millisecond(m.max(jiff::Timestamp::MIN.as_millisecond())).unwrap_or(jiff::Timestamp::UNIX_EPOCH);
     tz.to_offset(ts).seconds()
+}
+
+/// `pattern`, and the names of the locale that it needs.
+fn named_pattern(intl: &Intl, prefs: DateTimeFormatterPreferences, pattern: &str) -> Result<(DateTimePattern, Box<Names>), String> {
+    let pattern = DateTimePattern::try_from_pattern_str(pattern).map_err(|e| format!("Intl.DateTimeFormat: {e}"))?;
+    let mut names = Names::try_new_unstable(&intl.provider(), prefs).map_err(|e| format!("Intl.DateTimeFormat: {e}"))?;
+    names.load_for_pattern(&intl.provider(), &pattern).map_err(|e| format!("Intl.DateTimeFormat: {e}"))?;
+    Ok((pattern, Box::new(names)))
 }
 
 /// The digits 0..9 of the numbering system the date-time preferences select (-u-nu, or the locale's default): ICU4X formats the
@@ -351,15 +368,12 @@ impl DateTimeFmt {
         let iso = prefs.calendar_algorithm == Some(CalendarAlgorithm::Iso8601)
             && !options.date_style.is_empty();
         let fmt = if iso {
-            let pattern = DateTimePattern::try_from_pattern_str(match options.date_style.as_str() {
+            let (pattern, names) = named_pattern(intl, prefs, match options.date_style.as_str() {
                 "full" => "y MMMM d, EEEE",
                 "long" => "y MMMM d",
                 "medium" => "y MMM d",
                 _ => "y-MM-dd",
-            }).map_err(|e| format!("Intl.DateTimeFormat: {e}"))?;
-            let mut names = FixedCalendarDateTimeNames::<Gregorian>::try_new_unstable(&intl.provider(), prefs)
-                .map_err(|e| format!("Intl.DateTimeFormat: {e}"))?;
-            names.load_for_pattern(&intl.provider(), &pattern).map_err(|e| format!("Intl.DateTimeFormat: {e}"))?;
+            })?;
             // CLDR combines {1} (date) and {0} (time) using the date length.
             // Keep the locale's time/zone and connector even for an ISO date.
             let time = if options.time_style.is_empty() {
@@ -380,7 +394,7 @@ impl DateTimeFmt {
                     .map_err(|e| format!("Intl.DateTimeFormat: {e}"))?;
                 Some((time, glue))
             };
-            DateFormat::Iso(pattern, Box::new(names), time.map(Box::new))
+            DateFormat::Iso(pattern, names, time.map(Box::new))
         } else {
             let fset = if styles { styles_of(options, true)? } else { bag_of(options).to_composite_field_set() };
             DateFormat::Local(Box::new(FixedCalendarDateTimeFormatter::try_new_unstable(&intl.provider(), prefs, fset)
@@ -404,7 +418,12 @@ impl DateTimeFmt {
         let digits = local_digits(intl, &prefs)?;
         let hourless = (!styles && options.hour.is_empty() && (!options.minute.is_empty() || !options.second.is_empty()))
             .then_some(HourlessTime { minute: !options.minute.is_empty(), second: !options.second.is_empty() });
-        let mut me = DateTimeFmt { locale, time_zone, hour_cycle: "", pad, year2: !styles && options.year == "2-digit", gmt_short, zh_zone_hour, hourless, h24: false, digits, zone, fmt };
+        let era = match options.era.as_str() {
+            "long" => Some(named_pattern(intl, prefs, "GGGG")?),
+            "narrow" => Some(named_pattern(intl, prefs, "GGGGG")?),
+            _ => None,
+        };
+        let mut me = DateTimeFmt { locale, time_zone, hour_cycle: "", pad, year2: !styles && options.year == "2-digit", gmt_short, zh_zone_hour, hourless, h24: false, digits, zone, era, fmt };
         // dateStyle short: ICU4C always writes the pattern's yy as two digits; ICU4X writes the full year outside its two-digit window.
         // Probe a year inside the window: when the short pattern is yy there, it is yy for every year.
         if !iso && options.date_style == "short" {
@@ -521,6 +540,13 @@ impl DateTimeFmt {
         self.flush(&mut runs, kind, &mut run);
         if let Some(h) = self.hourless {
             drop_hour(&mut runs, h);
+        }
+        if let Some((pattern, names)) = &self.era {
+            for (_, name) in runs.iter_mut().filter(|(t, _)| *t == "era") {
+                name.clear();
+                let date = names.with_pattern_unchecked(pattern);
+                crate::parts::collect_pattern(&date.format(&input), part_name, &mut |_, s| name.push_str(s));
+            }
         }
         let mut out = Parts::new(parts);
         for (t, v) in &runs {
@@ -675,9 +701,11 @@ pub fn zone_transition(
         return Ok(None);
     }
     const TEMPORAL_MAX_SECS: i64 = 8_640_000_000_000;
+    // A zone with yearly rules has a transition within this time on either side.
+    const TWO_YEARS: i64 = 2 * 366 * 86_400;
     let min_ns = jiff::Timestamp::MIN.as_nanosecond();
-    let max_ns = jiff::Timestamp::MAX.as_nanosecond();
-    let secs = epoch_secs as i64;
+    let shift = cycles_after(epoch_secs as i64, jiff::Timestamp::MAX.as_second() - TWO_YEARS);
+    let secs = epoch_secs as i64 - shift;
     let total_ns = i128::from(secs)
         .saturating_mul(1_000_000_000)
         .saturating_add(i128::from(subsec_ns));
@@ -690,16 +718,13 @@ pub fn zone_transition(
         }
     };
     if next {
-        if total_ns >= max_ns {
-            return Ok(None);
-        }
         let ts = if total_ns <= min_ns {
             jiff::Timestamp::MIN
         } else {
             jiff::Timestamp::from_nanosecond(total_ns).unwrap_or(jiff::Timestamp::MIN)
         };
         for tr in tz.following(ts) {
-            let s = tr.timestamp().as_second();
+            let s = tr.timestamp().as_second() + shift;
             if s > TEMPORAL_MAX_SECS {
                 break;
             }
@@ -712,13 +737,11 @@ pub fn zone_transition(
         if total_ns <= min_ns {
             return Ok(None);
         }
-        let ts = if total_ns >= max_ns {
-            jiff::Timestamp::MAX
-        } else {
-            jiff::Timestamp::from_nanosecond(total_ns).unwrap_or(jiff::Timestamp::MAX)
-        };
+        let ts = jiff::Timestamp::from_nanosecond(total_ns).unwrap_or(jiff::Timestamp::MAX);
         for tr in tz.preceding(ts) {
             let s = tr.timestamp().as_second();
+            // The last transition of a zone without yearly rules is where it was.
+            let s = if s < secs - TWO_YEARS { s } else { s + shift };
             if s < -TEMPORAL_MAX_SECS {
                 break;
             }
@@ -795,7 +818,7 @@ pub fn calendar_from_fields(
     day: i32,
     reject: bool,
 ) -> Option<i32> {
-    use icu::calendar::options::{DateFromFieldsOptions, Overflow};
+    use icu::calendar::options::{DateFromFieldsOptions, MissingFieldsStrategy, Overflow};
     use icu::calendar::types::DateFields;
     let calendar = any_calendar(id)?;
     let mut fields = DateFields::default();
@@ -825,6 +848,8 @@ pub fn calendar_from_fields(
     }
     let mut opts = DateFromFieldsOptions::default();
     opts.overflow = Some(if reject { Overflow::Reject } else { Overflow::Constrain });
+    // A month code and a day without a year (a PlainMonthDay) get the reference year of ECMA-262.
+    opts.missing_fields_strategy = Some(MissingFieldsStrategy::Ecma);
     let date = Date::try_from_fields(fields, opts, calendar).ok()?;
     (date.to_rata_die().to_i64_date() - 719_163).try_into().ok()
 }

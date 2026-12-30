@@ -272,6 +272,7 @@ own/dataview-shared-views
 own/dataview-wide
 own/date-basic
 own/date-negative-midnight
+own/date-no-negative-zero
 own/date-now-integer
 own/date-parse
 own/date-timezone-name
@@ -583,6 +584,7 @@ own/intl-dfz-segmenter-wordlike
 own/intl-dfz-year-2digit
 own/intl-dfz-year-2digit-numbering
 own/intl-display-segmenter
+own/intl-era-width
 own/intl-iso-date-style
 own/intl-list-locale
 own/intl-localecompare-non-ascii
@@ -1080,6 +1082,7 @@ own/temporal-diff-round
 own/temporal-duration-locale
 own/temporal-duration-relative
 own/temporal-locale-misc
+own/temporal-month-day-reference
 own/temporal-month-day-year
 own/temporal-now-namespace
 own/temporal-t262-annotations
@@ -1089,7 +1092,10 @@ own/temporal-t262-valid
 own/temporal-t262-zones
 own/temporal-tolocale-calendar
 own/temporal-tostring-zdt
+own/temporal-total-rounding
+own/temporal-week-no-carry
 own/temporal-with-overflow
+own/temporal-zone-far-years
 own/test262
 own/test262-ice-clusters
 own/text-codec-edges

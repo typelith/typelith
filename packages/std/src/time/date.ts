@@ -238,7 +238,7 @@ function makeDate(day: number, time: number): number {
 
 function timeClip(t: number): number {
   if (!finite(t) || Math.abs(t) > C.MaxTime) return NaN;
-  return toInteger(t);
+  return toInteger(t) + 0; // no -0
 }
 
 // ---- Local time zone ------------------------------------------------------------------------------------------
@@ -864,7 +864,7 @@ export class Date extends __PlatformObject {
   getTimezoneOffset(): number {
     const t = this.#t;
     if (t !== t) return NaN;
-    return toInteger(-hostTzOffset(t) / 60000);
+    return toInteger(-hostTzOffset(t) / 60000) + 0; // no -0
   }
 
   setTime(time: number): number {
