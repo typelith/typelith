@@ -10,7 +10,7 @@ import { readLiblithManifest, resolveToolchain } from '../src/driver/project/pre
 import { openObjCache } from '../src/driver/codegen/llvm-task.ts';
 import { createNodeCliHost } from '../../host-node/src/cli-host.mjs';
 import { factoryArchive } from './support/factory-archive.mjs';
-import { stopGroup } from './support/process-group.mjs';
+import { stopping } from './support/process-group.mjs';
 import { compileSource } from './support/front-end.mjs';
 import { nativeLith } from '../../../tools/lib/native-lith.mjs';
 import { COLD_START_MS, spawnWatch, waitForMatch, watchCache, watchDir } from './support/watch-process.mjs';
@@ -183,7 +183,8 @@ setInterval(() => {
   const cold = spawn(nativeLith(), ['run', main, '--no-cache', '--jobs', '2'], {
     stdio: ['ignore', 'ignore', 'pipe'], detached: true,
     });
-    try {
+    {
+      await using _watch = stopping(cold);
       let output = '';
       cold.stderr.on('data', chunk => { output += chunk; });
       await waitForMatch(() => output, /^color=.*\n/m, COLD_START_MS);
@@ -191,8 +192,6 @@ setInterval(() => {
       assert.deepEqual(colors(w.getStderr()), ['color=32', 'color=42', 'color=132']);
       assert.deepEqual(colors(output), colors(w.getStderr()).slice(-1));
       assert.doesNotMatch(w.getStderr(), /\[hot-restart\]/);
-    } finally {
-      await stopGroup(cold);
     }
 });
 

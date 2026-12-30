@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
 import { buildProgramAsync } from "./support/build-program.mjs";
-import { stopGroup } from "./support/process-group.mjs";
+import { stopping } from "./support/process-group.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "lith-constructor-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -154,7 +154,8 @@ setInterval(() => { const s = probe(); if (s !== last) { last = s; console.error
     }
     throw new Error(`no ${re} in:\n${log.slice(from)}`);
   };
-  try {
+  {
+    await using _watch = stopping(child);
     await until(/probe=v1/, 0);
     await until(/\[hot-ready\]/, 0);
     for (const [source, value] of [
@@ -168,7 +169,5 @@ setInterval(() => { const s = probe(); if (s !== last) { last = s; console.error
       assert.doesNotMatch(log.slice(from), /probe=undefined|TypeError/);
       await until(/\[hot-ready\]/, from);
     }
-  } finally {
-    await stopGroup(child);
   }
 });

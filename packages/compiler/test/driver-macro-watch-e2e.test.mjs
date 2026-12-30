@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { factoryArchive } from './support/factory-archive.mjs';
-import { stopGroup } from './support/process-group.mjs';
+import { stopGroup, stopping } from './support/process-group.mjs';
 import { COLD_START_MS } from './support/watch-process.mjs';
 import { runCli } from '../src/driver/cli.ts';
 import { createNodeCliHost } from '../../host-node/src/cli-host.mjs';
@@ -69,7 +69,8 @@ setInterval(() => { console.error("text=" + greeting()); }, 10);
     let stderr = '';
     child.stderr.on('data', (b) => { stderr += b; });
     child.stdout.on('data', (b) => { stderr += b; });
-    try {
+    {
+      await using _watch = stopping(child);
       await waitForMatch(() => stderr, /text=bonjour/, COLD_START_MS);
       await waitForMatch(() => stderr, /\[hot-ready\]/);
       writeFileSync(catalog, 'salut\n');
@@ -78,8 +79,6 @@ setInterval(() => { console.error("text=" + greeting()); }, 10);
       // and once more: the second edit hits the same machinery
       writeFileSync(catalog, 'coucou\n');
       await waitForMatch(() => stderr, /text=coucou/);
-    } finally {
-      await stopGroup(child);
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -109,7 +108,8 @@ test('lith watch: the edit that first imports a macro loads it; before that a br
     let stderr = '';
     child.stderr.on('data', (b) => { stderr += b; });
     child.stdout.on('data', (b) => { stderr += b; });
-    try {
+    {
+      await using _watch = stopping(child);
       await waitForMatch(() => stderr, /text=none/, COLD_START_MS);
       await waitForMatch(() => stderr, /\[hot-ready\]/);
       assert.doesNotMatch(stderr, /macro timing/);
@@ -123,8 +123,6 @@ export function macro(ctx: Ctx): void {
 `);
       await waitForMatch(() => stderr, /text=loaded/, COLD_START_MS);
       assert.equal(child.exitCode, null, 'lith watch itself keeps running');
-    } finally {
-      await stopGroup(child);
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -155,7 +153,8 @@ setInterval(() => { console.error("text=" + greeting()); }, 10);
   let output = '';
   child.stderr.on('data', b => { output += b; });
   child.stdout.on('data', b => { output += b; });
-  try {
+  {
+    await using _watch = stopping(child);
     await waitForMatch(() => output, /text=nothing above/, 120000);
     await waitForMatch(() => output, /\[hot-ready\]/);
     // Another program's state file, then the file itself: the first round is the second one's
@@ -164,7 +163,7 @@ setInterval(() => { console.error("text=" + greeting()); }, 10);
     writeFileSync(join(root, 'package.json'), '{}');
     await waitForMatch(() => output, /text=\{\}/);
     assert.doesNotMatch(output, /state\.json/);
-  } finally { await stopGroup(child); }
+  }
 });
 
 // Each macro failure below is repaired by touching only a file a macro read: an existing one of a module that never runs, one
@@ -277,7 +276,8 @@ setInterval(() => { const text: Text = greeting("${file}"); console.error("text=
     let stderr = '';
     child.stderr.on('data', (b) => { stderr += b; });
     child.stdout.on('data', (b) => { stderr += b; });
-    try {
+    {
+      await using _watch = stopping(child);
       await waitForMatch(() => stderr, /text=one/, inspect ? 120000 : COLD_START_MS);
       await waitForMatch(() => stderr, /\[hot-ready\]/);
 
@@ -327,8 +327,6 @@ setInterval(() => { const text: Text = greeting("${file}"); console.error("text=
       data('last.txt', '');
       await waitForMatch(() => stderr, /text=four/);
       assert.equal(child.exitCode, null, 'lith watch itself keeps running');
-    } finally {
-      await stopGroup(child);
     }
   } finally {
     rmSync(root, { recursive: true, force: true });

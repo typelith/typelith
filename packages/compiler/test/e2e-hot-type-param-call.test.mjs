@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { nativeLith } from '../../../tools/lib/native-lith.mjs';
-import { stopGroup } from './support/process-group.mjs';
+import { stopping } from './support/process-group.mjs';
 
 const source = (body, extra = '') => `interface Named { name(): string }
 class Root { name(): string { return "root"; } }
@@ -43,7 +43,8 @@ test('a type-parameter call reaches a hot-replaced method and an own property a 
     { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   let output = '';
   for (const s of [child.stdout, child.stderr]) s.on('data', b => { output += b; });
-  try {
+  {
+    await using _watch = stopping(child);
     await waitFor(() => output, 'probe=one,one;', child, COLD_START_MS);
     await waitFor(() => output, '[hot-ready]', child);
     writeFileSync(main, source('two'));
@@ -51,7 +52,5 @@ test('a type-parameter call reaches a hot-replaced method and an own property a 
     writeFileSync(main, source('two', 'super.name = (): string => "own";'));
     await waitFor(() => output, 'probe=own,two;', child);
     assert.doesNotMatch(output, /\[hot-(restart|rollback)\]/, 'both edits must apply as hot patches');
-  } finally {
-    await stopGroup(child);
   }
 });

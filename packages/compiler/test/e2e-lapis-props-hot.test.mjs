@@ -7,13 +7,16 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { nativeLith } from '../../../tools/lib/native-lith.mjs';
-import { stopGroup } from './support/process-group.mjs';
+import { buildFirstLapis } from './support/first-lapis.mjs';
+import { stopping } from './support/process-group.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
+
+before(buildFirstLapis);
 
 const source = (site) => `
 import * as proc from "lith:process";
@@ -37,7 +40,6 @@ setInterval(() => app.frame(), 50);
 test('a value-only edit of a component site applies in place with its state; a shape edit is a reported restart', async () => {
   const dir = mkdtempSync(join(root, 'tests/lapis-probe/hot-props-'));
   const file = join(dir, 'main.tsx');
-  let child;
   try {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({
       name: 'hot-props', type: 'module', dependencies: { "@lapisui/core": 'file:../../../packages/lapis' },
@@ -46,10 +48,11 @@ test('a value-only edit of a component site applies in place with its state; a s
     const project = join(dir, 'tsconfig.json');
     writeFileSync(project, JSON.stringify({ extends: '../tsconfig.trace.json', files: ['main.tsx'], include: [] }));
     writeFileSync(file, source('<Card label={"first" + suffix.value} tone="a"/>'));
-    child = spawn(nativeLith(), ['watch', '--run',
+    const child = spawn(nativeLith(), ['watch', '--run',
       '--project', project, '--jobs', '4', '--no-line-tables'],
     { cwd: root, env: { ...process.env, LITH_UI_WINDOW: '0', LITH_UI_RENDERER: 'reference' },
       detached: true, stdio: ['ignore', 'inherit', 'pipe'] });
+    await using _watch = stopping(child);
     const lines = [], cards = [], revisions = [];
     createInterface({ input: child.stderr }).on('line', line => {
       lines.push(line);
@@ -80,7 +83,6 @@ test('a value-only edit of a component site applies in place with its state; a s
     assert.notEqual(cards[2][0], pid);
     assert.deepEqual(cards[2].slice(1), ['third!', 'b', 4, 0]);
   } finally {
-    if (child) await stopGroup(child);
     rmSync(dir, { recursive: true, force: true });
   }
 });
