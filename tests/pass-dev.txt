@@ -712,6 +712,7 @@ own/named-evaluation-fn-class
 own/named-evaluation-symbol-keys
 own/nan-sentinel-arrays
 own/nested-dict-roundtrip
+own/never-value
 own/non-nullish-top-id
 own/nonnull-generic-null-typeerror
 own/nonnull-method-call
