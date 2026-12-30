@@ -203,11 +203,12 @@ export function resolveProgram(units) {
     u.moduleKey = u.sourceFilename;
     const { pkg, relPath } = splitModuleKey(u.moduleKey);
     u.pkg = pkg;
+    // The first is the unit's own; the others are of functions that were copied from there.
     const files = [...u.difiles.values()];
     if (files.length > 0) {
       const f = files[0];
-      if (files.length !== 1 || f.filename !== relPath || f.directory !== (pkg === "" ? "." : pkg)) {
-        throw new Error(`${u.file}: DIFile ${JSON.stringify(files)} disagrees with source_filename ${u.moduleKey}`);
+      if (f.filename !== relPath || f.directory !== (pkg === "" ? "." : pkg)) {
+        throw new Error(`${u.file}: DIFile ${JSON.stringify(f)} disagrees with source_filename ${u.moduleKey}`);
       }
     }
     u.hasDebug = files.length > 0;

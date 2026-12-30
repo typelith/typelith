@@ -386,7 +386,7 @@ export class FuncEmitter {
     let site = firstSite;
     const locate = (from: number): void => {
       if (dbg === undefined || scope === undefined) return;
-      const loc = dbg.location(scope, site);
+      const loc = dbg.placeOf(scope, body, site);
       for (let k = from; k < cg.lines.length; k++) cg.lines[k] = withLocation(cg.lines[k]!, loc);
     };
     const resumes = body.debugSuspends && new Set(body.debugSuspends.values());
@@ -537,8 +537,8 @@ export class FuncEmitter {
   private firstSite(order: readonly number[]): number {
     const body = this.body;
     for (const b of order) {
-      for (const i of this.instsOf(b)) if (body.instSites.get(i) >= 0) return body.instSites.get(i);
-      if (body.termSite(b) >= 0) return body.termSite(b);
+      for (const i of this.instsOf(b)) if (body.instSites.get(i) >= 0) return body.ownSite(body.instSites.get(i));
+      if (body.termSite(b) >= 0) return body.ownSite(body.termSite(b));
     }
     return NO_SITE;
   }

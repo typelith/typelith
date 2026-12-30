@@ -230,7 +230,7 @@ export class FateLog {
     const args = argumentUses(this.view, inst, this.shapeEntries, this.shapeCaps.get(fn));
     for (const v of allocations(body)) {
       const use = args.get(v) ?? {};
-      own.set(v, { module: inst.module, site: body.instSites.get(body.valueDef(v)), fn, kind: ALLOC_OPS.get(body.op(body.valueDef(v)))!, ...use });
+      own.set(v, { ...placeOf(inst, body.valueDef(v)), fn, kind: ALLOC_OPS.get(body.op(body.valueDef(v)))!, ...use });
     }
     this.live.set(body, new Set(own.keys()));
   }
@@ -256,7 +256,7 @@ export class FateLog {
     for (const v of after) {
       if (before.has(v) || own.has(v)) continue;
       const i = body.valueDef(v);
-      own.set(v, { module: inst.module, site: body.instSites.get(i), fn: this.view.canonical(inst.defKey), kind: ALLOC_OPS.get(body.op(i))!, synthesized: this.pass });
+      own.set(v, { ...placeOf(inst, i), fn: this.view.canonical(inst.defKey), kind: ALLOC_OPS.get(body.op(i))!, synthesized: this.pass });
     }
     this.live.set(body, after);
   }
@@ -326,7 +326,7 @@ export class FateLog {
       for (const b of body.blockOrder()) for (const i of body.instsOf(b)) {
         const op = body.op(i);
         if (op === OP_CALL && rest !== undefined && this.view.canonical(inst.module.def(body.a(i))) === rest) {
-          const o: Origin = { module: inst.module, site: body.instSites.get(i), fn: this.view.canonical(inst.defKey), kind: "object-rest" };
+          const o: Origin = { ...placeOf(inst, i), fn: this.view.canonical(inst.defKey), kind: "object-rest" };
           sites.push(row(inst, o, "heap", "object-rest", { reason: "materialized-rest" }, undefined));
           continue;
         }
@@ -363,8 +363,14 @@ export class FateLog {
   private ownOrigin(inst: MirInstance, v: number): Origin | undefined {
     const body = inst.func.body;
     const kind = ALLOC_OPS.get(body.op(body.valueDef(v)));
-    return kind === undefined ? undefined : { module: inst.module, site: body.instSites.get(body.valueDef(v)), fn: this.view.canonical(inst.defKey), kind };
+    return kind === undefined ? undefined : { ...placeOf(inst, body.valueDef(v)), fn: this.view.canonical(inst.defKey), kind };
   }
+}
+
+/** Where the instruction was written: that of a copied function is in the file of that function. */
+function placeOf(inst: MirInstance, i: number): Pick<Origin, "module" | "site"> {
+  const site = inst.func.body.instSites.get(i), copy = inst.func.body.inlinedSite(site);
+  return copy === undefined ? { module: inst.module, site } : { module: copy.call.module, site: copy.at };
 }
 
 function flatWhy(why: HeapWhy | undefined): Partial<EscapeSite> {
