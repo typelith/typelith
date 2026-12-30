@@ -1023,6 +1023,7 @@ own/super-surface
 own/sweep-array-bounds
 own/sweep-string-number-bounds
 own/sweep-typedarray-bounds
+own/switch-chain-two-entries
 own/switch-const-dispatch
 own/sys2a
 own/tagged-template
