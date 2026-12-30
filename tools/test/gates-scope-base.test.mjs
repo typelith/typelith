@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 
 import { changedImporters } from "../gates/base.mjs";
-import { REPO_ROOT, analyzeImpact, nodeFileInScope } from "../gates/scope.mjs";
+import { REPO_ROOT, TOOLS_APART, analyzeImpact, nodeFileInScope } from "../gates/scope.mjs";
+import { compareBuilds } from "../gates/built.mjs";
 
 const lock = ({ dep = "1.0.0", deep = "sha512-a", settings = "false", pnpm = "12.0.0" } = {}) => `---
 lockfileVersion: '9.0'
@@ -163,9 +164,9 @@ describe("rules that paths alone decide", () => {
     assert.equal(analyzeImpact(["tools/ci/plan.mjs", "tools/test/ci-plan.test.mjs"]).fullFallback, false);
     // nothing outside the parts that stand apart imports them
     const files = execFileSync("git", ["-C", REPO_ROOT, "ls-files", "-z", "packages/*.mjs", "packages/*.ts", "tools/*.mjs"], { encoding: "utf8", maxBuffer: 1 << 26 }).split("\0")
-      .filter(file => file && !/^tools\/(?:test|ci)\//.test(file));
+      .filter(file => file && !TOOLS_APART.some(dir => file.startsWith(dir)));
     const users = files.filter(file => [...readFileSync(join(REPO_ROOT, file), "utf8").matchAll(/^\s*(?:import|export)\b[^"'\n]*["'](\.[^"']+)["']/gm)]
-      .some(m => /^tools\/(?:test|ci)\//.test(relative(REPO_ROOT, resolve(REPO_ROOT, dirname(file), m[1])))));
+      .some(m => /\.(?:mjs|js|ts)$/.test(m[1]) && TOOLS_APART.some(dir => relative(REPO_ROOT, resolve(REPO_ROOT, dirname(file), m[1])).startsWith(dir))));
     assert.deepEqual(users, []);
   });
 
@@ -177,5 +178,51 @@ describe("rules that paths alone decide", () => {
     }
     assert.equal(analyzeImpact(["packages/db/src/index.ts"]).affectedPackages.has("compiler"), false);
     assert.equal(analyzeImpact(["tests/ext/h2spec/server/main.ts"]).affectedPackages.has("db"), false);
+  });
+});
+
+const build = (change = {}) => ({
+  commit: "c",
+  triple: "t",
+  files: { "bin/lith": "l", "lib/lith/t/shards/core.a": "c", "lib/lith/t/shards/db.a": "d", "lib/lith/t/shards/intl.a": "i", "liblith.a": "p", ...change.files },
+  manifest: { schemaVersion: 1, shards: {
+    core: { always: true, requires: [], provides: ["lith:internal:core"], sha256: "c" },
+    intl: { always: false, requires: ["core"], provides: [], sha256: "i" },
+    db: { always: false, requires: ["core"], provides: ["lith:native:db_sqlite"], sha256: change.files?.["lib/lith/t/shards/db.a"] ?? "d" },
+  } },
+  abi: change.abi ?? [{ k: "fn", m: "lith:native:db_sqlite", shard: "db" }],
+});
+
+describe("what two builds say", () => {
+  it("narrows a change to the modules of the shards that differ", () => {
+    assert.deepEqual(compareBuilds(build(), build()), { base: "c", all: null, keys: [], packages: [] });
+    assert.deepEqual(compareBuilds(build(), build({ files: { "package-outputs/lapis.json": "o" } })).packages, ["lapis"]);
+    assert.deepEqual(compareBuilds(build(), build({ files: { "lib/lith/t/shards/db.a": "D", "liblith.a": "P" } })).keys, ["lith:native:db_sqlite"]);
+    assert.deepEqual(compareBuilds(build(), build({ abi: [{ k: "fn", m: "lith:native:db_sqlite", name: "n", shard: "db" }] })).keys, ["lith:native:db_sqlite"]);
+  });
+
+  it("narrows nothing for a difference that any program can meet", () => {
+    for (const path of ["bin/lith", "lib/lith/t/shards/core.a", "lib/lith/t/shards/intl.a", "lib/lith/t/licenses.json", "liblith.a"]) {
+      assert.notEqual(compareBuilds(build(), build({ files: { [path]: "x" } })).all, null, path);
+    }
+    assert.notEqual(compareBuilds(build(), build({ abi: [{ k: "abi", shard: "db" }] })).all, null);
+  });
+
+  it("judges a crate by the verdict, but not one that users build their own crates with", () => {
+    const verdict = { base: "c", all: null, keys: ["lith:native:db_sqlite"], packages: [] };
+    const narrow = analyzeImpact(["crates/lith-db-sqlite/src/lib.rs"], REPO_ROOT, undefined, verdict);
+    assert.equal(narrow.affectedPackages.has("db"), true);
+    assert.equal(narrow.affectedPackages.has("compiler"), false);
+    assert.equal(narrow.domains.cargo.run, true);
+    const untouched = analyzeImpact(["crates/lith-db-sqlite/src/lib.rs"], REPO_ROOT, undefined, { base: "c", all: null, keys: [], packages: [] });
+    // its own cargo tests run whatever the build says
+    assert.equal(untouched.affectedCrates.has("lith-db-sqlite"), true);
+    // a file that is no compiled source stays with the rules on paths
+    assert.equal(analyzeImpact(["crates/lapis/style-fields.json"], REPO_ROOT, undefined, { base: "c", all: null, keys: [], packages: [] }).affectedPackages.has("lapis"), true);
+    assert.equal(untouched.affectedPackages.size, 0);
+    assert.equal(analyzeImpact(["crates/lith-core/src/lib.rs"], REPO_ROOT, undefined, verdict).affectedPackages.has("compiler"), true);
+    // a verdict that proves nothing leaves the rules on paths as they are
+    const path = ["crates/lith-db-sqlite/src/lib.rs"];
+    assert.deepEqual(analyzeImpact(path, REPO_ROOT, undefined, { ...verdict, all: "x" }).affectedPackages, analyzeImpact(path).affectedPackages);
   });
 });

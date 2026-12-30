@@ -7,7 +7,7 @@
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stripTsComments } from "./lex-strip.mjs";
 import { SOURCE_DIRS } from "../build/native-stamp.mjs";
@@ -72,7 +72,7 @@ const COMPILER_PACKAGE_DIRS = new Set([...SOURCE_DIRS, ...readdirSync(join(REPO_
   .flatMap(file => [...readFileSync(join(REPO_ROOT, "packages/compiler/test/support", file), "utf8").matchAll(/["'](?:\.\.\/){3}([a-z0-9-]+)\//g)].map(m => "packages/" + m[1]))]
   .flatMap(dir => /^packages\/([^/]+)/.exec(dir)?.[1] ?? []));
 /** Parts of tools/ that no build and no test outside tools/ reads (gates-scope-base.test.mjs checks that none imports them). */
-const TOOLS_APART = ["tools/test/", "tools/ci/"];
+export const TOOLS_APART = ["tools/test/", "tools/ci/", "tools/ext-source/", "tests/ext/"];
 
 /**
  * A test file of a package or of the tools. No build reads it, so a change of it affects itself and the tests that import it.
@@ -112,10 +112,22 @@ function importsOneOf(rel, files, seen = new Set()) {
   });
 }
 
+/** Whether a test file, or one that it imports from its own tree, contains one of `words`. */
+function mentions(rel, words, seen = new Set()) {
+  seen.add(rel);
+  const file = join(REPO_ROOT, rel);
+  if (!words.length || !existsSync(file)) return false;
+  const text = readFileSync(file, "utf8");
+  return words.some(word => text.includes(word)) || [...text.matchAll(IMPORT_RE)].some(m => {
+    const next = relative(REPO_ROOT, resolve(dirname(file), m[1])).split(sep).join("/");
+    return /(?:^|\/)test\//.test(next) && !seen.has(next) && mentions(next, words, seen);
+  });
+}
+
 export function nodeFileInScope(rel, lane, impact) {
   // selected for what it is, imports or reads, whether or not its package is affected
   const selected = impact !== undefined && (impact.changedTests.has(rel) || (impact.changedTests.size > 0 && importsOneOf(rel, impact.changedTests)) || (impact.corpusChanged && readsCorpus(rel)) ||
-    impact.changedSuites.some(suite => suite.files && new RegExp(suite.files).test(rel)));
+    impact.changedSuites.some(suite => suite.files && new RegExp(suite.files).test(rel)) || mentions(rel, impact.mentioned));
   if (rel.startsWith("packages/")) {
     const pkg = rel.split("/")[1];
     if (lane === "core" && LAPIS_PACKAGE_DIRS.has(pkg)) return false;
@@ -408,6 +420,45 @@ function transitiveClosure(seeds, revMap) {
   return out;
 }
 
+/** Files below `dirs` of the repository that contain one of `words`. */
+function filesWith(lithRoot, words, dirs) {
+  const r = spawnSync("git", ["-C", lithRoot, "grep", "-l", "-z", "-F", ...words.flatMap(word => ["-e", word]), "--", ...dirs], { encoding: "utf8" });
+  if (r.status > 1 || r.error) throw new Error(`git grep: ${r.stderr || r.error.message}`);
+  return r.stdout.split("\0").filter(Boolean);
+}
+
+/**
+ * What the build proved about the crates (tools/gates/built.mjs): the paths that need no rule of their own, the packages that
+ * import a native module whose implementation differs, and the words by which a test names what changed.
+ */
+function againstBuild(changed, lithRoot, built, graph) {
+  const judged = new Set(), packages = new Set(), crates = new Set(), mentioned = [];
+  const none = { judged, packages, crates, mentioned, corpus: false };
+  if (!built || built.all !== null) return none;
+  // the crates that a native package of a user is built with: the build of the toolchain does not show all they do
+  const sdk = [...graph.crateRevDeps.keys()].filter(name => transitiveClosure([name], graph.crateRevDeps).has("lith"));
+  const dirs = new Set();
+  for (const p of changed) {
+    const dir = [...graph.crateDirToName.keys()].filter(d => p.startsWith(d + "/")).sort((a, b) => b.length - a.length)[0];
+    // only compiled sources: whatever else a crate holds is read by someone as it is
+    if (dir && p.slice(dir.length).includes("/src/") && p.endsWith(".rs") && !sdk.includes(graph.crateDirToName.get(dir))) {
+      judged.add(p);
+      dirs.add(dir);
+      crates.add(graph.crateDirToName.get(dir));
+    }
+  }
+  if (judged.size === 0) return none;
+  const quoted = built.keys.flatMap(key => [`"${key}"`, `'${key}'`]);
+  const importers = quoted.length ? filesWith(lithRoot, quoted, ["packages/*/src/*", "packages/*/lib/*"]) : [];
+  for (const file of importers) packages.add(file.split("/")[1]);
+  for (const dir of built.packages) packages.add(dir);
+  // every program may import the standard library
+  if (packages.has("std") || packages.has("compiler")) return none;
+  const names = [...packages].map(dir => JSON.parse(readFileSync(join(lithRoot, "packages", dir, "package.json"), "utf8")).name);
+  mentioned.push(...built.keys, ...names, ...dirs);
+  return { judged, packages, crates, mentioned, corpus: mentioned.length > 0 && filesWith(lithRoot, mentioned, ["tests/trace"]).length > 0 };
+}
+
 /**
  * The changes that are judged against `base`: what they stand for is returned as changed packages and rows of the catalogue,
  * and `judged` are their paths. What cannot be told is left to the rules on paths.
@@ -448,9 +499,10 @@ function againstBase(changed, lithRoot, base, graph) {
 
 /**
  * Computes a fine-grained impact report for a set of changed files (affected TS package closure, Rust crate closure, domain switches and whether to escalate to full).
- * With `base`, the commit the change is compared with, some files are read as data instead of judged by their names.
+ * With `base`, the commit the change is compared with, some files are read as data instead of judged by their names. With
+ * `built`, the verdict of tools/gates/built.mjs on the builds of the base and of this checkout, the crates are judged by those.
  */
-export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined) {
+export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined, built = undefined) {
   const graph = workspaceImpactGraph(lithRoot);
   const allPackages = new Set(graph.pkgRevDeps.keys());
   const allCrates = new Set(graph.crateRevDeps.keys());
@@ -463,13 +515,16 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined) {
   let toolsChanged = false;
   const read = againstBase(changed, lithRoot, base, graph);
   for (const pkg of read.packages) directPkgs.add(pkg);
+  const proved = againstBuild(changed, lithRoot, built, graph);
+  for (const pkg of proved.packages) directPkgs.add(pkg);
+  const judged = new Set([...read.judged, ...proved.judged]);
 
   const sortedCrateDirs = [...graph.crateDirToName.keys()].sort((a, b) => b.length - a.length);
 
   for (const p of changed) {
     // what a test file or a corpus program selects is in changedTests and corpusChanged
     if (isDocsPath(p) || isTestFile(p) || isCorpusPath(p)) continue;
-    if (read.judged.has(p) || GATE_DATA.has(p)) {
+    if (judged.has(p) || GATE_DATA.has(p)) {
       toolsChanged ||= p.startsWith("tools/");
       continue;
     }
@@ -502,7 +557,7 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined) {
       }
       continue;
     }
-    if (p.startsWith("tools/")) {
+    if (p.startsWith("tools/") || p.startsWith("tests/ext/")) {
       toolsChanged = true;
       // builds and the tests of packages import the rest, or run it by its path
       if (!TOOLS_APART.some(dir => p.startsWith(dir))) {
@@ -523,12 +578,14 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined) {
     fallbackReason ||= `unknown top-level path ${p}`;
   }
 
-  const affectedCrates = fullFallback ? allCrates : transitiveClosure(directCrates, graph.crateRevDeps);
-  for (const crate of affectedCrates) {
+  const changedByPath = fullFallback ? allCrates : transitiveClosure(directCrates, graph.crateRevDeps);
+  // cargo tests a crate for its sources, whatever the build of the toolchain made of them
+  const affectedCrates = new Set([...changedByPath, ...transitiveClosure(proved.crates, graph.crateRevDeps)]);
+  for (const crate of changedByPath) {
     for (const pkg of CRATE_TO_PACKAGES.get(crate) ?? allPackages) directPkgs.add(pkg);
   }
   // package.json does not say that a program is built with these; `tests/` and `formal/` put `compiler` there too, but change no build
-  const toolchain = !fullFallback && ([...affectedCrates].some(crate => (CRATE_TO_PACKAGES.get(crate) ?? ["compiler"]).includes("compiler")) ||
+  const toolchain = !fullFallback && ([...changedByPath].some(crate => (CRATE_TO_PACKAGES.get(crate) ?? ["compiler"]).includes("compiler")) ||
     changed.some(p => !isDocsPath(p) && !isTestFile(p) && !read.judged.has(p) && (isCheckerPath(p) || COMPILER_PACKAGE_DIRS.has(/^packages\/([^/]+)\//.exec(p)?.[1]))) ||
     [...read.packages].some(dir => COMPILER_PACKAGE_DIRS.has(dir)));
   const affectedPackages = fullFallback || toolchain ? allPackages : transitiveClosure(directPkgs, graph.pkgRevDeps);
@@ -544,12 +601,13 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined) {
 
   const domains = {};
   // A package that resolves differently counts like a change of its manifest
-  const paths = [...changed.filter(p => !read.judged.has(p) && !GATE_DATA.has(p)), ...[...read.packages].map(dir => `packages/${dir}/package.json`)];
+  const paths = [...changed.filter(p => !judged.has(p) && !GATE_DATA.has(p)), ...[...new Set([...read.packages, ...proved.packages])].map(dir => `packages/${dir}/package.json`)];
   // Test files are no input of a build. Two kinds name them: the Node tests themselves, and the inspector's suite of its own
   const inputs = paths.filter(p => !isTestFile(p));
   for (const k of KNOWN_KINDS) {
-    // which of the Node tests run is nodeFileInScope's decision: the step itself runs for any change that is not a document
-    const of = k === "tests" ? changed : k === "inspect" ? paths : inputs;
+    // which of the Node tests run is nodeFileInScope's decision: the step itself runs for any change that is not a document.
+    // What cargo checks and what the model covers is in the sources, whatever the build made of them
+    const of = k === "tests" ? changed : k === "inspect" ? paths : k === "cargo" || k === "formal" ? [...inputs, ...proved.judged] : inputs;
     domains[k] = fullFallback ? { run: true, why: `run all: ${fallbackReason}` }
       : of.length ? scopeDecision(k, of) : { run: false, why: "no changed file is an input of it" };
   }
@@ -562,7 +620,9 @@ export function analyzeImpact(changed, lithRoot = REPO_ROOT, base = undefined) {
     docsOnly,
     toolsChanged: fullFallback || toolsChanged,
     changedTests: new Set(changed.filter(isTestFile)),
-    corpusChanged: changed.some(isCorpusPath),
+    corpusChanged: proved.corpus || changed.some(isCorpusPath),
+    // a test that reads a file of a crate names it
+    mentioned: [...proved.mentioned, ...changed.filter(p => p.startsWith("crates/") && !isDocsPath(p)).map(p => basename(p))],
     changedSuites: read.suites,
     affectedPackages,
     affectedCrates,
