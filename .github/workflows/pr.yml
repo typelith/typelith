@@ -141,11 +141,14 @@ jobs:
       - uses: ./.github/actions/llvm
       - if: matrix.lean
         uses: ./.github/actions/lean
+      # the key of the checker cache
+      - id: keys
+        run: node tools/ci/cache-key.mjs
       - if: contains(matrix.ids, 'compiler/checker-module')
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out/checker
-          key: checker-module-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/**', 'tsrs/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/**', 'tools/build/checker-archive.mjs', 'tools/build/liblith-cas.mjs') }}
+          key: checker-module-${{ runner.os }}-${{ runner.arch }}-${{ steps.keys.outputs.checker }}
           restore-keys: checker-${{ runner.os }}-${{ runner.arch }}-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

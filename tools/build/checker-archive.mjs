@@ -25,7 +25,7 @@ export function prepareChecker(root = ROOT) {
 }
 
 /** The checker's side of an archive: its crate, the pin and patch of tsrs, and how it is compiled. */
-const checkerHash = root => sourceHash(root, ["tools/build/checker-archive.mjs", "tools/build/liblith-cas.mjs", "rust-toolchain.toml", "tsrs/prepare.sh", "tsrs/typelith.patch"], [CHECKER_CRATE, ".cargo"]);
+export const checkerHash = root => sourceHash(root, ["tools/build/checker-archive.mjs", "tools/build/liblith-cas.mjs", "rust-toolchain.toml", "tsrs/prepare.sh", "tsrs/typelith.patch"], [CHECKER_CRATE, ".cargo"]);
 
 /** What decides the archive */
 function inputs(root, glibc) {

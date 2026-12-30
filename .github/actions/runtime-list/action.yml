@@ -8,13 +8,16 @@ runs:
   using: composite
   steps:
     - uses: ./.github/actions/llvm
+    - id: keys
+      shell: bash
+      run: node tools/ci/cache-key.mjs
     - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.cargo/registry
           ~/.cargo/git
           target
-        key: cargo-runtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+        key: cargo-runtime-${{ runner.os }}-${{ runner.arch }}-${{ steps.keys.outputs.cargo }}
     - shell: bash
       env:
         FILE: ${{ inputs.file }}
