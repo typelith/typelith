@@ -1449,3 +1449,4 @@
 {"name":"own/dev-error-message","src":"8acec390027ba6d1","exit":0}
 {"name":"own/tdz-imported-class","src":"c3f9c2cb31ab9c14","exit":0}
 {"name":"own/tdz-extends-imported-class","src":"38d6e66aa34018c2","exit":1}
+{"name":"own/namespace-object-value","src":"d943f10e8829343d","exit":0}
