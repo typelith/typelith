@@ -435,6 +435,19 @@ export function programViewOf(
   const stdMember = (name: string, target: StdBinding | undefined): StdMemberView | undefined =>
     target?.kind !== "function" || view.decl(target.def) === undefined ? undefined
       : { name, defKey: view.canonical(target.def), takesSelf: target.owner !== undefined };
+  // A library function is called by the last name of its path (`Math.max`: "max"), not as std declares it.
+  let stdNames: Map<string, string> | undefined;
+  const stdName = (def: string): string | undefined => {
+    if (stdNames === undefined) {
+      stdNames = new Map();
+      for (const target of lib?.values() ?? []) {
+        if (target.kind !== "function" || target.member === undefined || target.symbol === true) continue;
+        const key = program.decls.canonicalDefKey(target.def as DefKey);
+        if (!stdNames.has(key)) stdNames.set(key, target.member);
+      }
+    }
+    return stdNames.get(def);
+  };
   const view: ProgramView = {
     target, inspect,
     inspectConsole,
@@ -481,7 +494,7 @@ export function programViewOf(
         n++;
       }
       // Anonymous function values and synthesized functions (`@new`, `@static_init`, t6 closures) carry DECL_FLAG_ANONYMOUS: they have no name in JS
-      return { name: jsName(e.name, e.flags), length: n, ownPrototype: (e.flags & DECL_FLAG_FN_PROTOTYPE) !== 0 };
+      return { name: stdName(view.canonical(defKey)) ?? jsName(e.name, e.flags), length: n, ownPrototype: (e.flags & DECL_FLAG_FN_PROTOTYPE) !== 0 };
     },
     switchKey(defKey: string): number | string | undefined {
       const e = program.decls.resolveAndGet(program.decls.canonicalDefKey(defKey as DefKey));
