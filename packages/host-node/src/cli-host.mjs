@@ -132,7 +132,7 @@ export function createNodeCliHost(env = process.env) {
     start(path, args, propagateSpawnError = false, output) {
       const capture = typeof output === "object" ? output : undefined;
       const stdio = capture ? ["ignore", "pipe", "pipe"] : output ? ["inherit", "pipe", "inherit"] : "inherit";
-      const child = spawn(path, args, { stdio, env, cwd: capture?.cwd });
+      const child = spawn(path, args, { stdio, env: { ...env, ...capture?.env }, cwd: capture?.cwd });
       if (capture) {
         for (const name of ["stdout", "stderr"]) child[name].setEncoding("utf8").on("data", text => { capture[name] += text; });
       } else if (output) child.stdout.setEncoding("utf8").on("data", output);

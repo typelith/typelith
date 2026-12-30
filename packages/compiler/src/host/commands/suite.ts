@@ -16,9 +16,6 @@ export interface SuiteIO {
   readonly relative: (from: string, to: string) => string;
   readonly resolve: (...parts: string[]) => string;
   sep: string;
-  readonly runBench: (binary: string, cwd: string) => {
-    status: number | null; signal: string | null; stdout: string; stderr: string; error?: Error | undefined;
-  };
 }
 
 export interface SuiteResult {
@@ -158,7 +155,7 @@ export async function runSuite(io: SuiteIO, host: CliHost, command: string, argv
           return result;
         };
         // What had passed before an interruption is said too
-        const result = status !== 0 || bench ? say(status === 0 ? runBench(io, files, cwd, binary) : bench ? { files, status } : notRun(status))
+        const result = status !== 0 || bench ? say(status === 0 ? await runBench(host, files, binary) : bench ? { files, status } : notRun(status))
           : await host.telling(async () => say(await runTests(host, binary, files, live, edited)));
         if (!await edited?.()) return result ?? { files, status: 1 };
       } finally { edits?.close(); }
@@ -264,13 +261,14 @@ if (failedFiles > 0) exit(1);`);
   return lines.join("\n");
 }
 
-function runBench(io: SuiteIO, files: string[], cwd: string, binary: string): SuiteResult {
+// An interruption ends the program with the driver, and nothing is said: a part of the samples is no measurement.
+async function runBench(host: CliHost, files: string[], binary: string): Promise<SuiteResult> {
   const samples: string[] = [];
   for (let i = 0; i < 101; i++) {
-    const child = io.runBench(binary, cwd);
-    if (child.error) throw child.error;
-    if (child.status !== 0) return { files, status: child.status ?? 1, signal: child.signal, stdout: child.stdout, stderr: child.stderr };
-    if (i) samples.push(child.stdout);
+    const run: ProgramCapture = { cwd: host.cwd(), env: { LITH_BENCH_METRICS: "1" }, stdout: "", stderr: "", signal: null };
+    const status = await host.start(binary, [], true, run).exited;
+    if (status !== 0) return { files, status, signal: run.signal, stdout: run.stdout, stderr: run.stderr };
+    if (i) samples.push(run.stdout);
   }
   return { files, status: 0, benchmarks: benchStats(samples) };
 }

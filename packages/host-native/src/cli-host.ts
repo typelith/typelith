@@ -91,7 +91,7 @@ export function createNativeCliHost(complete = true): NativeCliHost {
       child = spawn(path, [...args], {
         stdio: capture ? ["ignore", "pipe", "pipe"] : output ? ["inherit", "pipe", "inherit"] : "inherit",
         ...(capture ? { cwd: capture.cwd } : {}),
-        ...(dev !== undefined ? { env: { ...env, ...dev } as Record<string, string> } : {}),
+        ...(dev !== undefined || capture?.env ? { env: { ...env, ...dev, ...capture?.env } as Record<string, string> } : {}),
       });
     } catch (e) {
       if (propagateSpawnError) throw e;

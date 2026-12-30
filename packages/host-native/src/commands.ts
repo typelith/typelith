@@ -2,7 +2,6 @@ import { decodePacket } from "../../compiler/src/host/cdp.ts";
 import { existsSync, lstatSync, statSync, readdirSync, readFileSync, writeFileSync,
   rmSync, renameSync, symlinkSync, chmodSync } from "lith:fs";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "./host-path.ts";
-import { env, spawnSync } from "lith:process";
 import { homedir } from "lith:os";
 import type { DriverHost } from "../../compiler/src/driver/host.ts";
 import type { CommandIO } from "../../compiler/src/driver/commands/run.ts";
@@ -17,7 +16,6 @@ const suiteIO: SuiteIO = {
   existsSync, writeFileSync, dirname, basename, join, relative, resolve, sep,
   isDirectory: path => statSync(path).isDirectory(),
   children: path => readdirSync(path, { withFileTypes: true }).filter(e => !e.isSymbolicLink()).map(e => e.name),
-  runBench: (binary, cwd) => spawnSync(binary, [], { cwd, encoding: "utf8", env: { ...env, LITH_BENCH_METRICS: "1" } }),
 };
 
 export function commandIO(host: DriverHost, prefix: string, compilerSrc: string): CommandIO {

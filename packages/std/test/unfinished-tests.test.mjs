@@ -256,6 +256,23 @@ describe("lith test", () => {
     assert.match(result.stdout, /^ok fast\.test\.ts: loud$/m);
     assert.match(result.stderr, /^stopped by SIGTERM while running: stuck\.test\.ts: blocked/m);
   });
+  it("ends an interrupted benchmark with lith", posixSignals, async t => {
+    const cwd = project(t, { "slow.bench.ts": `import { bench } from "lith:test";
+      import { renameSync, writeFileSync } from "lith:fs";
+      import { pid, sleepSync } from "lith:process";
+      writeFileSync("pid.new", String(pid)); renameSync("pid.new", "pid");
+      sleepSync(60000);
+      bench("one", () => {});` });
+    const child = spawn(nativeLith(), ["bench"], { cwd, timeout: 240000 });
+    const watcher = watch(cwd, (_, name) => { if (name === "pid" && !child.killed) child.kill("SIGTERM"); });
+    t.after(() => watcher.close());
+    let out = "", err = "";
+    child.stdout.setEncoding("utf8").on("data", text => { out += text; });
+    child.stderr.setEncoding("utf8").on("data", text => { err += text; });
+    const [status] = await once(child, "close");
+    assert.deepEqual([status, out], [143, ""], err);
+    assert.throws(() => process.kill(Number(readFileSync(join(cwd, "pid"), "utf8")), 0), { code: "ESRCH" });
+  });
   it("does not wait for the slow timer after a short test", async t => {
     const cwd = project(t, { "fast.test.ts": fine });
     const child = spawn(nativeLith(), ["test"], { cwd, timeout: 240000 });
