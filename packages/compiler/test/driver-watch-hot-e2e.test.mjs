@@ -1,7 +1,7 @@
 // `lith watch --run`: edits applied to the running program (H1, H3, H4).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -124,7 +124,7 @@ setInterval(() => {
     const records = [...w.getStderr().matchAll(/^\[hot-revision\] (.+)$/gm)].map(m => JSON.parse(m[1]));
     const rollback = records.find(r => r.decision === 'rollback');
     assert.equal(rollback.code, 'HOT_ABORTED_INIT');
-    assert.ok(rollback.files.includes(mainFile));
+    assert.ok(rollback.files.includes(realpathSync(mainFile)));
     const phases = rollback.phases.map(p => p.name);
     for (const phase of ['snapshot', 'hir', 'reachability', 'mir', 'emit', 'llvm', 'link', 'transfer', 'ack']) {
       assert.ok(phases.includes(phase), phase);
