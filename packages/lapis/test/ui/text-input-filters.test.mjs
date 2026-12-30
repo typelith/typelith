@@ -80,3 +80,12 @@ test('a mask keeps what is still legal where it is (crates/lapis-edit/src/filter
   assert.equal(run(rules,before,Number(a),Number(b),ins)?.[0]??'refused',after,line);
  }
 });
+
+test('what a named charset keeps of signs and separators (crates/lapis-edit/src/filter.rs runs the same cases)',()=>{
+ const cases=readFileSync(new URL('../fixtures/charset-cases.tsv',import.meta.url),'utf8').trimEnd().split('\n');
+ assert.ok(cases.length>8);
+ for(const line of cases){
+  const [spec,typed,kept]=line.split('\t');
+  assert.equal(run([charset(spec)],'',0,0,typed)?.[0],kept,line);
+ }
+});

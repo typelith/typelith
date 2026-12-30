@@ -478,6 +478,18 @@ mod tests {
         }
     }
 
+    /// The TypeScript side runs the same cases (text-input-filters.test.mjs).
+    #[test]
+    fn what_a_named_charset_keeps_of_signs_and_separators() {
+        let cases = include_str!("../../../packages/lapis/test/fixtures/charset-cases.tsv");
+        assert!(cases.lines().count() > 8);
+        for line in cases.lines() {
+            let [spec, typed, kept] = line.split('\t').collect::<Vec<_>>()[..] else { panic!("{line}") };
+            let f = FilterSet::new(vec![Filter::Charset(Charset::parse(spec).unwrap())]);
+            assert_eq!(run(&f, "", 0, 0, typed).map(|r| r.0).as_deref(), Some(kept), "{line}");
+        }
+    }
+
     #[test]
     fn charset_folds_fullwidth_digits_for_digits_and_decimal() {
         let f = FilterSet::parse("charset\u{1f}digits").unwrap();
