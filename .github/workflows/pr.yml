@@ -7,6 +7,8 @@ on:
   merge_group:
 permissions:
   contents: read
+env:
+  BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }} # what a change is compared with
 concurrency:
   group: pr-${{ github.ref }}
   cancel-in-progress: true
@@ -34,19 +36,11 @@ jobs:
       - id: tree
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          tree=$(git rev-parse 'HEAD^{tree}')
-          echo "tree=$tree" >> "$GITHUB_OUTPUT"
-          if [ "$GITHUB_EVENT_NAME" = merge_group ]; then
-            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$tree" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == .workflow_run.repository_id)] | length')
-            if [ "$passed" -gt 0 ]; then echo tested=true >> "$GITHUB_OUTPUT"; echo "A run with this tree has passed: nothing is run again." >> "$GITHUB_STEP_SUMMARY"; fi
-          fi
+        run: node tools/ci/tested.mjs
       - uses: ./.github/actions/setup
         if: steps.tree.outputs.tested != 'true'
       - id: plan
         if: steps.tree.outputs.tested != 'true'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: node tools/ci/plan.mjs "$BASE"
 
   build:
@@ -75,7 +69,6 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
           node tools/ci/verdict.mjs "$BASE" out/verdict.json
           node tools/ci/plan.mjs --built "$BASE" out/verdict.json
@@ -112,7 +105,6 @@ jobs:
       - run: cargo fetch --locked # some tests build crates offline
       - name: Run the suites
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           IDS: ${{ matrix.ids }}
           SHARD: ${{ matrix.shard }}
         run: |
@@ -160,7 +152,6 @@ jobs:
       - name: Run the suites
         env:
           LITH_BUILD_VERDICT: out/verdict.json
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           IDS: ${{ matrix.ids }}
           SHARD: ${{ matrix.shard }}
         run: |
