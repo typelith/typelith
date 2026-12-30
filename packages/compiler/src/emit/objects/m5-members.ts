@@ -16,7 +16,7 @@ import { MirIce } from "../../mir/verification/ice.ts";
 import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
 import { findAccessor, type AccessorView, type ClassView, type FieldDefault, type FieldView, type MethodView, type ProgramView, type StaticMemberView } from "../../mir/ir/program-view.ts";
 import { DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_FIELD, DECL_FLAG_HASH_PRIVATE, DECL_FLAG_INTERNAL_FIELDS, DECL_FLAG_READONLY } from "../../hir/tree/segment.ts";
-import { MEMBER_GETTER, MEMBER_GLOBAL, MEMBER_HIDDEN, MEMBER_INHERITED, MEMBER_METHOD, MEMBER_NON_CONFIGURABLE, MEMBER_NON_ENUMERABLE, MEMBER_READONLY, MEMBER_SETTER, TYPE_ASCII_STRING, TYPE_BIGINT, TYPE_BOXED_I32, TYPE_BOXED_I64, TYPE_ID_MASK, TYPE_NUMBER_ARRAY, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
+import { MEMBER_GETTER, MEMBER_GLOBAL, MEMBER_HIDDEN, MEMBER_INHERITED, MEMBER_METHOD, MEMBER_NON_CONFIGURABLE, MEMBER_NON_ENUMERABLE, MEMBER_READONLY, MEMBER_SETTER, TYPE_ASCII_STRING, TYPE_BIGINT, TYPE_BOXED_I32, TYPE_BOXED_I64, TYPE_ID_MASK, TYPE_NATIVE_FUNCTION, TYPE_NUMBER_ARRAY, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
 import { loadNativeField, nativeFieldReadable, type NativeClasses, type NativeField } from "../runtime/m5-native-app.ts";
 import { METHOD_OWNERS, type MethodOwner } from "../../hir/shared/method-owners.ts";
 import type { CodeGen } from "../functions/m5-codegen.ts";
@@ -339,6 +339,7 @@ export type MemberRead =
   /** Instance method value: the most derived implementation's `.rodata` static closure, no allocation, always the same value per implementation. */
   | { readonly kind: "method"; readonly method: MethodView }
   | { readonly kind: "std-method"; readonly defKey: string }
+  | { readonly kind: "std-function"; readonly defKey: string }
   /** `o.constructor`: without an own property of that name, the class value of the instance's class. */
   | { readonly kind: "constructor"; readonly classValue: string }
   /** Shape slot (always Value). */
@@ -383,12 +384,12 @@ function closureMember(input: TableInput, defKey: string, name: string): MemberR
   const m = cv === undefined ? undefined : staticMember(input.view, cv.cls, name, "get");
   if (m !== undefined) return { kind: "static", member: m, name };
   const v = closureProp(input, defKey, name);
-  return v === undefined ? undefined : { kind: "const", ...v };
+  return v === undefined ? stdMethodRead(input, "CallableFunction", name) : { kind: "const", ...v };
 }
 
-/** Closure type rows that may have member `name`: plain closures have only `name` / `length` (closureProp), class values also static members. */
+/** Closure type rows that may have member `name`: plain closures have only `name` / `length` (closureProp) and the methods of Function, class values also static members. */
 export function closuresWith(input: TableInput, name: string): readonly ClosureRow[] {
-  return name === "name" || name === "length" ? input.closures : input.classValueClosures;
+  return name === "name" || name === "length" || stdMethodRead(input, "CallableFunction", name) !== undefined ? input.closures : input.classValueClosures;
 }
 
 /** Shape slots indexed by field name: the `shapes` of one `input` are scanned once, instead of linear scans in `readableRows` / `ownRows` / `propFn(set)`. */
@@ -416,15 +417,18 @@ export function shapeFieldsOf(input: TableInput, name: string): readonly ShapeFi
 const METHOD_OWNER_TYPES: Readonly<Record<MethodOwner, readonly number[]>> = {
   Array: [TYPE_NUMBER_ARRAY, TYPE_VALUE_ARRAY],
   String: [TYPE_ASCII_STRING, TYPE_UTF16_STRING, TYPE_UTF8_STRING],
+  CallableFunction: [TYPE_NATIVE_FUNCTION], // and every closure row (closureMember)
   Number: [TYPE_BOXED_I32],
   Boolean: [],
   BigInt: [TYPE_BIGINT, TYPE_BOXED_I64],
 };
 
-/** The method `name` of an owner as a value, when the program root has its closure. */
+/** The method `name` of an owner as a value, when the program root has its closure. One that takes no receiver (`constructor`) is the library function itself. */
 export function stdMethodRead(input: TableInput, owner: MethodOwner, name: string): MemberRead | undefined {
-  const defKey = input.closedReceivers ? undefined : input.view.stdPrototypeMethod(owner, name);
-  return defKey === undefined || input.stdMethodClosures?.has(sym.stdMethodKey(defKey)) === false ? undefined : { kind: "std-method", defKey };
+  const m = input.closedReceivers ? undefined : input.view.stdPrototypeMethod(owner, name);
+  if (m === undefined) return undefined;
+  if (!m.takesSelf) return { kind: "std-function", defKey: m.defKey };
+  return input.stdMethodClosures?.has(sym.stdMethodKey(m.defKey)) === false ? undefined : { kind: "std-method", defKey: m.defKey };
 }
 
 /** Every type row that has the member when reading `o.name` (classes, closures / class values, shapes, in this order). */
@@ -480,7 +484,15 @@ export function ownRows(input: TableInput, name: string): OwnRow[] {
       out.push(valueSlot ? { typeId: row.typeId, slot: f.slot } : { typeId: row.typeId });
     } else if (onClassPrototype(row.cls, name)) out.push({ typeId: row.typeId });
   }
-  for (const c of closuresWith(input, name)) if (closureMember(input, c.defKey, name) !== undefined) out.push({ typeId: c.typeId });
+  // Only the name counts here: the method need not be in the program.
+  if (!input.closedReceivers && input.view.stdPrototypeMethod("Array", name) !== undefined) {
+    for (const typeId of METHOD_OWNER_TYPES.Array) out.push({ typeId });
+  }
+  const onFunctions = !input.closedReceivers && input.view.stdPrototypeMethod("CallableFunction", name) !== undefined;
+  if (onFunctions) out.push({ typeId: TYPE_NATIVE_FUNCTION });
+  for (const c of onFunctions ? input.closures : closuresWith(input, name)) {
+    if (onFunctions || closureMember(input, c.defKey, name) !== undefined) out.push({ typeId: c.typeId });
+  }
   for (const hit of shapeFieldsOf(input, name)) {
     out.push({ typeId: hit.typeId, slot: hit.slot });
   }
@@ -657,6 +669,8 @@ export function emitReadMember(cg: CodeGen, input: TableInput, read: MemberRead)
     }
     case "std-method":
       return scloValue(cg.unit, sym.stdMethodKey(read.defKey));
+    case "std-function":
+      return scloValue(cg.unit, read.defKey);
     case "slot": {
       const p = cg.objectSlot("%p", read.slot);
       return objectValueSlot(cg, p, "%self", read.name);

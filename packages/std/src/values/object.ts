@@ -185,13 +185,14 @@ export function ObjectCtor$entries(o: unknown): [string, unknown][] {
 
 // `key in o` (o is an object: the frontend only accepts `in` where tsc does). Own properties
 // as above, plus an array's `length` and its indices and built-in Error defaults
-// (`name` / `message` / `cause`). A class's methods and accessors are found too, as on JS's prototype chain; Object.prototype's names are not.
+// (`name` / `message` / `cause`). The methods and accessors of a class, an array and a function are found too, as on JS's prototype chain; Object.prototype's names are not.
 export function __rt_in(key: string, o: unknown): boolean {
   if (__isPrimitive(o)) {
     throw new TypeError(str.concat(str.concat(str.concat("Cannot use 'in' operator to search for '", key), "' in "), __rt_toString(o)));
   }
   if (hasKey(o, key, true)) return true;
-  if (is.array(o)) return false;
+  if (is.array(o)) return isArrayMethod(key);
+  if (is.function(o) && (key === "call" || key === "apply" || key === "bind")) return true;
   // `constructor` has no row of its own in the table of a class
   return objectHasProperty(o, key) || (key === "constructor" && !is.function(o) && !__isPlainObject(o));
 }
@@ -360,6 +361,35 @@ export function __rt_objectRest(source: unknown, excluded: string[]): Record<str
   const result: Record<string, unknown> = {};
   __rt_copyDataProperties(result, source, -1, excluded);
   return result;
+}
+
+// The methods of Function.prototype as values: `f.call` on a receiver that is a function only at run time. A call on a function type is lowered in place.
+type AnyFunction = (this: unknown, ...args: unknown[]) => unknown;
+function Function$call(self: unknown, receiver?: unknown, ...args: unknown[]): unknown {
+  return (self as AnyFunction).call(receiver, ...args);
+}
+function Function$apply(self: unknown, receiver?: unknown, args?: unknown[] | null): unknown {
+  return is.undefined(args) || is.null(args) ? (self as AnyFunction).call(receiver) : (self as AnyFunction).apply(receiver, args as unknown[]);
+}
+function Function$bind(self: unknown, receiver?: unknown, ...args: unknown[]): unknown {
+  return (self as AnyFunction).bind(receiver, ...args);
+}
+export {
+  Function$apply as __lib_CallableFunction$prototype$apply,
+  Function$bind as __lib_CallableFunction$prototype$bind,
+  Function$call as __lib_CallableFunction$prototype$call,
+};
+
+/** `key in array`: the methods of an array by name (the literal form asks the bindings of the compiler). */
+function isArrayMethod(key: string): boolean {
+  switch (key) {
+    case "at": case "concat": case "constructor": case "copyWithin": case "entries": case "every": case "fill": case "filter": case "find": case "findIndex":
+    case "findLast": case "findLastIndex": case "flat": case "flatMap": case "forEach": case "includes": case "indexOf": case "join": case "keys":
+    case "lastIndexOf": case "map": case "pop": case "push": case "reduce": case "reduceRight": case "reverse": case "shift": case "slice": case "some":
+    case "sort": case "splice": case "toReversed": case "toSorted": case "toSpliced": case "toString": case "unshift": case "values": case "with":
+      return true;
+    default: return false;
+  }
 }
 
 export function __objectToString(x: unknown): string {

@@ -1,0 +1,9 @@
+array 2 other {"a":1}
+true true true false false true
+push true
+at true
+length true
+0 true
+9 false
+nope false
+true true false 0,1

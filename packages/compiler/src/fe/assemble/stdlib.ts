@@ -11,6 +11,7 @@ import { STD_BRAND_GROUPS, STD_BRAND_STD_STATE } from "../../emit/ir/m5-abi.gen.
 import { NO_TYPE, asBindingId, asDefRef, asLocalTypeId, asStrId, splitDefKey, type DefKey, type LocalTypeId, type ModuleKey, type NodeId } from "../../hir/ids.ts";
 import { readCallArgAt, readCallArgCount, readLitNum, readSliceAt, readSliceLen, readPropNameId, readPropObject } from "../../hir/tree/ops.ts";
 import { HK_ARRAY_LIT, HK_LIT_NUM, HK_GLOBAL_GET, HK_LET, HK_PROP, TK_IDENT, TK_VAR_STMT, VAR_CONST } from "../../hir/schema.ts";
+import { stdMembersOf, type StdBinding } from "../../hir/shared/method-owners.ts";
 import type { GlobalDeclTable } from "./decls.ts";
 import { DECL_CLASS, DECL_FUNC, DECL_GLOBAL, BIND_IMPORT, defRefIndex, isImportDefRef, type ReadableSeg } from "../../hir/tree/segment.ts";
 import {
@@ -35,7 +36,7 @@ export function arrayLengthLiteral(seg: ReadableSeg, call: NodeId): NodeId | und
 
 export type StdDeclKind = "function" | "class" | "const" | "let" | "method";
 
-export interface StdBindTarget {
+export interface StdBindTarget extends StdBinding {
   readonly def: DefKey;
   readonly kind: StdDeclKind;
   /** Source file that declares it (normalized absolute path): the module graph adds that std module from it */
@@ -48,13 +49,16 @@ export interface StdIndexEntryInput {
   readonly role?: "call" | "new" | undefined;
   /** Structured metadata: when a `__rt_value_<Owner>$prototype$<member>` export supplies a method-value substitute. */
   readonly methodValueFor?: string | undefined;
+  readonly owner?: string | undefined;
+  readonly member?: string | undefined;
+  readonly symbol?: boolean | undefined;
   readonly def: DefKey;
   readonly kind: StdDeclKind;
   readonly file?: string | undefined;
 }
 
 /** Grammar of public export names; aliases are resolved independently by GlobalDeclTable. */
-export function stdBindingName(name: string): Pick<StdIndexEntryInput, "tag" | "value" | "role" | "methodValueFor"> | undefined {
+export function stdBindingName(name: string): Pick<StdIndexEntryInput, "tag" | "value" | "role" | "methodValueFor" | "owner" | "member" | "symbol"> | undefined {
   if (name.startsWith("__rt_")) {
     const value = name.slice(5);
     if (value.startsWith("value_")) {
@@ -74,7 +78,11 @@ export function stdBindingName(name: string): Pick<StdIndexEntryInput, "tag" | "
   if (!/^[A-Za-z_]\w*(?:\$[A-Za-z_]\w*)*(?:\$\$[A-Za-z_]\w*)?$/.test(path)) {
     throw new Error(`invalid library export ${name}`);
   }
-  return { tag: "lib", value: path.replaceAll("$$", ".@@").replaceAll("$", "."), role };
+  const [names, symbol] = path.split("$$") as [string, string?];
+  const parts = names.split("$");
+  if (symbol !== undefined) parts.push("@@" + symbol);
+  return { tag: "lib", value: parts.join("."), role, member: parts.at(-1)!,
+    ...(parts.length === 3 && parts[1] === "prototype" ? { owner: parts[0]! } : {}), ...(symbol === undefined ? {} : { symbol: true }) };
 }
 
 /** TIR encodes well-known property keys separately from user strings such as "@@iterator". */
@@ -95,6 +103,8 @@ export class StdIndex {
   readonly methodValueLang: ReadonlyMap<string, StdBindTarget>;
   /** Annotation errors such as a key that appears twice (errors from the checker and duplicate keys found here) */
   readonly errors: readonly string[];
+  /** See stdMembersOf. */
+  readonly members: ReadonlyMap<string, ReadonlyMap<string, StdBindTarget>>;
   private constructor(
     lib: Map<string, StdBindTarget>,
     lang: Map<string, StdBindTarget>,
@@ -105,6 +115,7 @@ export class StdIndex {
     this.lang = lang;
     this.methodValueLang = methodValueLang;
     this.errors = errors;
+    this.members = stdMembersOf(lib);
   }
 
   /** Method-value helpers registered for any owner whose member name equals `member` (used by reachability on HK_PROP). */
@@ -156,7 +167,9 @@ export class StdIndex {
     const errors = initialErrors.slice();
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i]!;
-      const target: StdBindTarget = { def: e.def, kind: e.kind, file: e.file ?? "" };
+      const target: StdBindTarget = { def: e.def, kind: e.kind, file: e.file ?? "",
+        ...(e.member === undefined ? {} : { member: e.member }), ...(e.role === undefined ? {} : { role: e.role }),
+        ...(e.owner === undefined ? {} : { owner: e.owner }), ...(e.symbol === undefined ? {} : { symbol: e.symbol }) };
       const table = e.tag === "lib" ? lib : lang;
       const key = e.tag === "lib" ? stdLibKey(e.value, e.role) : e.value;
       const prev = table.get(key);

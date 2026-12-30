@@ -289,6 +289,7 @@ export function runReleasePasses(view: ProgramView, mods: readonly MirModule[], 
   if (deferred.size) {
     const roots = new Set(summaries.flatMap(m => m.nonCallRefs.map(r => view.canonical(r))));
     for (const inst of perModule.flat()) if (view.decl(inst.defKey)?.entryExport) roots.add(view.canonical(inst.defKey));
+    for (const m of view.stdOwnerMembers?.() ?? []) roots.add(m.defKey);
     specializeCaptures({
       view, plan, funcs, budget, roots, log,
       optimize: inst => { for (const pass of PASSES) apply(pass, inst); },
