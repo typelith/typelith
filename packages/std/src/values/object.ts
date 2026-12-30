@@ -469,5 +469,12 @@ export function __rt_moduleNamespace(key: string, build: () => unknown, buildLaz
   return ns;
 }
 
+/** Whether `v` is the namespace object of a module, for console.log. */
+export function __isModuleNamespace(v: unknown): boolean {
+  const keys = __objKeys(moduleNamespaces);
+  for (let i = 0; i < arr.len(keys); i++) if (__objGet(moduleNamespaces, arr.get(keys, i) as string) === v) return true;
+  return false;
+}
+
 export { __isTypedArray as __rt_isTypedArray };
 export { ArrayCtor$call as __rt_arrayConstructor } from "../collections/array.js";
