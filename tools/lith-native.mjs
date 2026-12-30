@@ -118,6 +118,10 @@ function assemblePrefix() {
   for (const file of NAPI_TABLES)
     publishCopy(join(LITH, "crates/lith-core/src/napi/exports", file), join(dir, "exports", file));
   link(tools.libllvm, join(prefix, "lib", basename(tools.libllvm)));
+  // The LLVM of llvm.json has libraries of its own beside it, and a copy of the prefix needs them as well
+  const { files } = JSON.parse(readFileSync(join(LITH, "tools/build/llvm.json"), "utf8")), beside = dirname(dirname(realpathSync(tools.libllvm)));
+  for (const path of new Set(files.filter(file => file.group === "llvm").flatMap(file => Object.values(file.take)).map(path => path.replace(/\/$/, ""))))
+    if (path.startsWith("lib/") && basename(path) !== basename(tools.libllvm) && existsSync(join(beside, path))) link(join(beside, path), join(prefix, path));
   const shim = remoteShim({ ...process.env, LITH_HOME: undefined, LITH_LIBLLVM: tools.libllvm }, defaultCacheDir());
   link(shim, join(prefix, "lib", basename(shim)));
   link(tools.clang, join(prefix, "bin/clang" + EXE));
