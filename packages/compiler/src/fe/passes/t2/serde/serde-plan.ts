@@ -129,7 +129,7 @@ export function createSerdePlanner(t: TypeTable, ctx: LocalProgramTypeContext, e
     if (elemTags.some((tc, i) => tc === 0 || elemTags.indexOf(tc) !== i)) throw new Unsupported("ambiguous wire union");
     return elemTags;
   }
-  function fieldsOf(members: readonly ObjectMember[], opts: Options, writing: boolean, discriminant?: string) {
+  function fieldsOf(members: readonly ObjectMember[], opts: Options, writing: boolean, global: boolean, discriminant?: string) {
     const used = new Set<string>();
     let layoutError: string | undefined;
     const fields = members.map(({ name, flags, type }) => {
@@ -146,8 +146,8 @@ export function createSerdePlanner(t: TypeTable, ctx: LocalProgramTypeContext, e
       const duplicate = used.has(wire);
       if (!writing || !skip) used.add(wire);
       const writeError = nameError ?? (duplicate ? "duplicate wire key " + wire : codec && !converted ? "missing toWire for " + name : undefined);
-      // Only x?: T disappears on a missing key. x: T | undefined retains its own property.
-      return { name, type, wire, skip, defaulted, converted, required: !allow && !defaulted, omit: writing ? allow : opt && !defaulted,
+      // A missing key leaves x?: T without a property. For x: T | undefined, a codec of lith:serde makes the property the type asks for; the global parser (`global`) makes none, as in JavaScript.
+      return { name, type, wire, skip, defaulted, converted, required: !allow && !defaulted, omit: writing ? allow : (global ? allow : opt) && !defaulted,
         expected: !writing && !defer ? expected(type) : undefined, selected: name === discriminant, error: writing ? writeError : skipError };
     });
     const names = members.map(m => m.name);
@@ -199,7 +199,7 @@ export function createSerdePlanner(t: TypeTable, ctx: LocalProgramTypeContext, e
             a.members.some(m => m.sym !== 0 || (m.flags & MEM_METHOD) !== 0))) throw new Unsupported("callable, symbol or numeric index member");
         const index = a.stringIndex?.valueType;
         if (index !== undefined && !a.members.length) return { tag: "dict", value: index, maySkip: writing && optional(index) } as const;
-        const layout = fieldsOf(a.members, opts, writing, discriminant);
+        const layout = fieldsOf(a.members, opts, writing, global, discriminant);
         const unknown = index !== undefined ? "index" : writing && global ? "ignore" : opts.unknown;
         return { tag: "object", ...layout, index, unknown, typedIndex: !writing && !defer ? typedIndex(index) : undefined,
           maySkip: writing && index !== undefined && optional(index),
