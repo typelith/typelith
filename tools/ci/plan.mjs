@@ -6,17 +6,24 @@
 //   matrix    the others
 //
 //   node tools/ci/plan.mjs <base commit>
-//   node tools/ci/plan.mjs --previous <commit>   only prints that release
+//   node tools/ci/plan.mjs --main <commit> <run number>
+//
+// The second form writes the outputs for main.yml, which publishes a toolchain only when one of its components was made of other sources:
+//   build     true when it has to
+//   previous  the version of the newest published release before the commit, or the pinned one
+//   version   the version of this run
+//   fits      the release that this commit is served by: `version` when `build`, else `previous`
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { client, DEFAULT_SOURCE } from "../../packages/compiler/src/host/commands/registry.ts";
 import { componentInputs } from "../build/component-inputs.mjs";
 import { suiteById } from "../gates/catalogue.mjs";
+import { mainVersion } from "./version.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
-const [first, second] = process.argv.slice(2), only = first === "--previous", base = only ? second : first;
-if (import.meta.main && !base) throw Error("usage: node tools/ci/plan.mjs [--previous] <commit>");
+const [first, second, third] = process.argv.slice(2), main = first === "--main", base = main ? second : first;
+if (import.meta.main && (!base || (main && !third))) throw Error("usage: node tools/ci/plan.mjs <commit> | --main <commit> <run number>");
 const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 }).trim();
 const registry = client();
 const SOURCE = process.env.LITH_REGISTRY ?? DEFAULT_SOURCE.url;
@@ -31,24 +38,34 @@ async function published(tag) {
   }
 }
 
-async function previous(base) {
-  for (const commit of git("rev-list", "--first-parent", "--max-count=30", base).split("\n")) {
-    const index = await published("main-" + commit);
-    if (index) return { version: "main-" + commit, index };
+async function tags() {
+  const all = new Set();
+  for (let last = ""; ;) {
+    const page = JSON.parse(Buffer.from(await registry.download(`${SOURCE}/tags/list?n=100${last && "&last=" + encodeURIComponent(last)}`, "application/json")).toString("utf8")).tags ?? [];
+    const before = all.size;
+    for (const tag of page) all.add(tag);
+    if (all.size === before) return all;
+    last = page.at(-1);
   }
-  const { version } = JSON.parse(readFileSync(join(ROOT, "tools/build/bootstrap.json"), "utf8"));
-  const index = await published(version);
-  if (!index) throw Error(`neither an ancestor of ${base} nor ${version} is published at ${SOURCE}`);
-  return { version, index };
 }
 
-/** What release.json of the release for this machine says its components were made of. */
-async function inputsOf(index) {
+/** The release of the nearest first-parent ancestor of `base` that has one, itself included. Not every commit of main has: see --main. */
+async function previous(base) {
+  const all = await tags(), nearest = git("rev-list", "--first-parent", base).split("\n").map(commit => "main-" + commit).find(tag => all.has(tag));
+  const tag = nearest ?? JSON.parse(readFileSync(join(ROOT, "tools/build/bootstrap.json"), "utf8")).version, index = await published(tag);
+  if (!index) throw Error(`neither an ancestor of ${base} nor ${tag} is published at ${SOURCE}`);
+  // Under its version it can be installed; main-<commit> only finds it
+  return releaseOf(index);
+}
+
+/** The version of a release, and what its release.json for this machine says its components were made of. */
+async function releaseOf(index) {
   const json = bytes => JSON.parse(Buffer.from(bytes).toString("utf8"));
   const entry = json(index).manifests.find(m => m.platform.os === "linux" && m.platform.architecture === "amd64");
   if (!entry) throw Error("the release has nothing for linux/amd64");
   const manifest = json(await registry.download(`${SOURCE}/manifests/${entry.digest}`));
-  return json(await registry.download(`${SOURCE}/blobs/${manifest.config.digest}`)).inputs ?? {};
+  const { version, inputs = {} } = json(await registry.download(`${SOURCE}/blobs/${manifest.config.digest}`));
+  return { version, inputs };
 }
 
 // Built by the job `build`, or run by check.yml
@@ -121,9 +138,15 @@ function daily() {
 }
 
 if (import.meta.main && first === "--daily") daily();
-else if (import.meta.main && only) console.log((await previous(base)).version);
+else if (import.meta.main && main) {
+  const release = await previous(base), here = componentInputs(ROOT), version = mainVersion(ROOT, third, git("rev-parse", base));
+  // A run that is repeated finds its own release, whose inputs are the same
+  const other = Object.keys(here).filter(name => release.inputs[name] !== here[name]);
+  output({ build: other.length > 0, previous: release.version, version, fits: other.length ? version : release.version },
+    [other.length ? `Publishes ${version}: other sources of ${other.join(", ")} than ${release.version}.` : `No toolchain is published: ${release.version} was made of the same sources.`]);
+}
 else if (import.meta.main) {
-  const release = await previous(base), had = await inputsOf(release.index), here = componentInputs(ROOT);
+  const release = await previous(base), had = release.inputs, here = componentInputs(ROOT);
   const times = JSON.parse(readFileSync(join(ROOT, "tools/gates/test-times.json"), "utf8"));
   const { jobs, notRun } = matrixOf(explain("--tier", "mr", "--changed", base), { times });
   const early = jobs.filter(job => !job.built), built = jobs.filter(job => job.built);

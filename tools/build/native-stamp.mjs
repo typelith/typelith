@@ -34,7 +34,7 @@ export const SOURCE_FILES = ["Cargo.toml", "Cargo.lock", "package.json", "pnpm-l
     "tools/lib/cli.mjs", "tools/lib/exec.mjs", "tools/corpus/toolchain.mjs"];
 export const SOURCE_DIRS = [...["compiler", "host-native", "llvm", "std", "tsconfig"].map(name => "packages/" + name), "crates", "tsrs", ".cargo"];
 // What `git` ignores is made from other files here and may be made anew after the build (tools/gen.mjs): its sources count, not it.
-const GENERATED = ["packages/std/internal-runtime.d.ts", "packages/std/lith-modules.d.ts"];
+export const GENERATED = ["packages/std/internal-runtime.d.ts", "packages/std/lith-modules.d.ts"];
 export const nativeSourceFiles = (root, others) => sourceFiles(root, SOURCE_FILES, SOURCE_DIRS, others, GENERATED);
 export const nativeSourceFingerprint = root => contentHash(root, nativeSourceFiles(root));
 

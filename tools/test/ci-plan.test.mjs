@@ -9,6 +9,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
 import { componentInputs } from "../build/component-inputs.mjs";
+import { GENERATED } from "../build/native-stamp.mjs";
 import { matrixOf } from "../ci/plan.mjs";
 import { stale } from "../ci/prune.mjs";
 import { suiteById } from "../gates/catalogue.mjs";
@@ -41,11 +42,16 @@ test("only the jobs with a suite that needs Lean install it", () => {
   assert.deepEqual(jobs.map(job => [job.name, job.lean]), [["lean", true], ["rust", false]]);
 });
 
-test("the components have a hash each, and the two differ", () => {
+test("the components have a hash each, and they differ", () => {
   const inputs = componentInputs(new URL("../..", import.meta.url).pathname);
   assert.match(inputs.runtime, /^[0-9a-f]{64}$/);
   assert.match(inputs.lith, /^[0-9a-f]{64}$/);
-  assert.notEqual(inputs.runtime, inputs.lith);
+  assert.match(inputs.sdk, /^[0-9a-f]{64}$/);
+  assert.equal(new Set(Object.values(inputs)).size, 3);
+  // every file that is hashed for the sdk is there in a fresh checkout too
+  const ignored = execFileSync("git", ["ls-files", "--others", "--ignored", "--exclude-standard", "packages/std", "packages/llvm", "packages/compiler/src", "crates/lapis-host/android"], { cwd: ROOT, encoding: "utf8" })
+    .split("\n").filter(file => file && !/\/(node_modules|test|dist)\//.test(file));
+  assert.deepEqual(ignored.filter(file => !GENERATED.includes(file)), []);
 });
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -57,6 +63,10 @@ async function registry(t) {
     const url = new URL(request.url, "http://registry"), body = Buffer.concat(await request.toArray()), name = url.pathname.split("/").at(-1);
     const answer = (status, content, headers = {}) => response.writeHead(status, headers).end(content);
     if (url.pathname === "/token") return answer(200, JSON.stringify({ token: "t" }));
+    if (url.pathname.endsWith("/tags/list")) { // in pages, as a registry with many tags sends them
+      const tags = [...manifests.keys()].filter(tag => !tag.startsWith("sha256:")).sort(), after = url.searchParams.get("last") ?? "";
+      return answer(200, JSON.stringify({ name: "o/r", tags: tags.filter(tag => tag > after).slice(0, 2) }));
+    }
     if (url.pathname.endsWith("/blobs/uploads/")) return answer(202, "", { location: "/v2/o/r/blobs/uploads/1" });
     if (request.method === "PUT" && url.searchParams.has("digest")) {
       if (digest(body) !== url.searchParams.get("digest")) return answer(400);
@@ -84,7 +94,7 @@ test("a release that is pushed is what a plan starts from, and equal inputs are 
     writeFileSync(join(layout, "blobs/sha256", sha), bytes);
     return { mediaType, digest: "sha256:" + sha, size: bytes.length };
   };
-  const config = put("application/json", { inputs: { ...componentInputs(ROOT), lith: "other" } });
+  const config = put("application/json", { version: "0.1.0-main.7.gabcdef0", inputs: { ...componentInputs(ROOT), lith: "other" } });
   const manifest = put("application/vnd.oci.image.manifest.v1+json", { schemaVersion: 2, mediaType: "application/vnd.oci.image.manifest.v1+json", config, layers: [] });
   writeFileSync(join(layout, "index.json"), JSON.stringify({ schemaVersion: 2, mediaType: "application/vnd.oci.image.index.v1+json",
     manifests: [{ ...manifest, platform: { os: "linux", architecture: "amd64" } }] }));
@@ -92,18 +102,29 @@ test("a release that is pushed is what a plan starts from, and equal inputs are 
   const server = await registry(t), outputs = join(temp.path, "outputs"), summary = join(temp.path, "summary");
   const env = { ...process.env, LITH_REGISTRY: server.url, GITHUB_ACTOR: "a", GITHUB_TOKEN: "s", GITHUB_OUTPUT: outputs, GITHUB_STEP_SUMMARY: summary };
   const node = (script, ...args) => promisify(execFile)(process.execPath, [join(ROOT, script), ...args], { cwd: ROOT, env });
-  await node("tools/ci/push.mjs", layout, "main-" + head);
+  await node("tools/ci/push.mjs", layout, "0.1.0-main.7.gabcdef0"); // a run that ended between its two tags
+  await node("tools/ci/push.mjs", layout, "0.1.0-main.7.gabcdef0", "main-" + head);
+  await node("tools/ci/push.mjs", layout, "0.0.1", "0.0.2", "0.0.3");
   assert.equal(server.blobs.size, 1);
   assert.match((await node("tools/ci/push.mjs", layout, "main-" + head)).stdout, /is already there/);
   const moved = join(temp.path, "moved");
   mkdirSync(moved);
   writeFileSync(join(moved, "index.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(layout, "index.json"), "utf8")), annotations: { other: "index" } }));
   await assert.rejects(node("tools/ci/push.mjs", moved, "main-" + head), /exists and is sha256:/);
-  assert.equal((await node("tools/ci/plan.mjs", "--previous", head)).stdout, `main-${head}\n`);
   await node("tools/ci/plan.mjs", head);
   const said = readFileSync(outputs, "utf8");
-  assert.match(said, new RegExp(`^previous=main-${head}\\nruntime=false\\nlith=true\\n`));
+  assert.match(said, /^previous=0\.1\.0-main\.7\.gabcdef0\nruntime=false\nlith=true\n/);
   assert.match(readFileSync(summary, "utf8"), /builds: lith\./);
+
+  // main: other sources are published, the same are not
+  const mine = `0.1.0-main.8.g${head.slice(0, 7)}`, plan = async () => { writeFileSync(outputs, ""); await node("tools/ci/plan.mjs", "--main", head, "8"); return readFileSync(outputs, "utf8"); };
+  assert.equal(await plan(), `build=true\nprevious=0.1.0-main.7.gabcdef0\nversion=${mine}\nfits=${mine}\n`);
+  const same = put("application/json", { version: "0.1.0-main.7.gabcdef0", inputs: componentInputs(ROOT) }), blob = d => readFileSync(join(layout, "blobs/sha256", d.digest.slice(7)));
+  const now = put("application/vnd.oci.image.manifest.v1+json", { schemaVersion: 2, config: same, layers: [] });
+  server.blobs.set(same.digest, blob(same));
+  server.manifests.set(now.digest, blob(now)).set("main-" + head, Buffer.from(JSON.stringify({ manifests: [{ ...now, platform: { os: "linux", architecture: "amd64" } }] })));
+  assert.equal(await plan(), `build=false\nprevious=0.1.0-main.7.gabcdef0\nversion=${mine}\nfits=0.1.0-main.7.gabcdef0\n`);
+  assert.match(readFileSync(summary, "utf8"), /No toolchain is published: 0\.1\.0-main\.7\.gabcdef0 was made of the same sources/);
 });
 
 test("a whole tier has a job for each suite, and leaves to other platforms what the catalogue does", () => {
