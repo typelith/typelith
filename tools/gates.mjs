@@ -325,7 +325,7 @@ const USAGE = `Usage:
   node tools/gates.mjs --step node-tests --files <test file>...      only these, with the lease, the serial group and the report of the full step
   --list            the catalogue: every suite, what it needs, where and when it runs
   --step <name>     a step, or the id of a suite (--list)
-  --shard <i>/<n>   with --step node-tests, corpus-dev or such a suite: one of n parts, for n machines
+  --shard <i>/<n>   with a step or suite that the catalogue splits: one of n parts, for n machines
   --explain --json  the planned steps as one line of JSON, the last line of the output
   node tools/gates.mjs --ratchet-only [release-dir]`;
 
@@ -397,7 +397,7 @@ function parseCliFlags(argv) {
   const suite = suiteById(step);
   if (suite) step = suite.step;
   if (suite && suite.files && step === "node-tests" && files !== undefined) return null;
-  if (shard !== undefined && (files !== undefined || !["node-tests", "corpus-dev", "corpus-release"].includes(step))) return null;
+  if (shard !== undefined && (files !== undefined || !SUITES.some(row => row.step === step && row.shards > 1))) return null;
   return { tier, lane, changedBase: base, step, suite, files, legacyFull, legacyBootstrap, hostOnly, explain, shard, json };
 }
 
