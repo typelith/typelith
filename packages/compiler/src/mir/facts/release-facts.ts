@@ -21,7 +21,7 @@ import {
   F_CHECK_AT_USE, OP_ALLOC_STACK, OP_ARR_GET, OP_ARR_LEN, OP_ARR_NEW, OP_BOOL_NOT, OP_BOX_NEW, OP_CLASS_NEW, OP_CLOSURE_MAKE, OP_CLOSURE_STATIC,
   OP_CONST_BOOL, OP_CONST_I32, OP_CONST_NUM, OP_CONST_STR, OP_CONVERT_CHECK, OP_CONVERT_COERCE, OP_CONVERT_WIDEN,
   OP_FIELD_GET, OP_INSTANCEOF, OP_INTRINSIC, OP_NULLISH_TEST, OP_NUM_BINOP, OP_NUM_CMP, OP_NUM_IS_I32, OP_NUM_TO_I32, OP_NUM_UNOP, OP_OBJ_NEW,
-  OP_STR_CMP, OP_STR_CONCAT, OP_STR_JOIN, OP_STRICT_EQ, OP_TRUTHY, OP_TYPEOF, REP_NONE, REP_VALUE, REP_VOID, VK_BLOCK_PARAM, VK_INST, VK_PARAM,
+  OP_STR_CMP, OP_STR_CONCAT, OP_STR_JOIN, OP_STRICT_EQ, OP_TRUTHY, OP_TYPEOF, REP_NONE, REP_REF, REP_VALUE, REP_VOID, VK_BLOCK_PARAM, VK_INST, VK_PARAM,
 } from "../ir/ops.ts";
 import { indexIncomingEdges } from "../analysis/derived.ts";
 import { initializerRep } from "../legalization/m4-legalize-rep.ts";
@@ -78,7 +78,12 @@ export function canThrowAfterRepLegalize(view: Pick<ProgramView, "types">, body:
   // Widening to a narrow type (such as a number literal type -> number) with a possibly Value operand: M4 unboxes here
   if (code === OP_CONVERT_WIDEN) {
     const r = body.result(inst);
-    return r >= 0 && (body.flags(inst) & F_CHECK_AT_USE) === 0 && repOfType(view.types, body.valueType(r)) !== REP_VALUE && !provenNarrow(body.a(inst));
+    if (r < 0 || (body.flags(inst) & F_CHECK_AT_USE) !== 0) return false;
+    const rep = repOfType(view.types, body.valueType(r));
+    if (rep === REP_VALUE) return false;
+    // A pointer is never a number or a boolean: M4 boxes such an operand, and its unboxing fails
+    const from = repOfType(view.types, body.valueType(body.resolve(body.a(inst))));
+    return !provenNarrow(body.a(inst)) || (from !== REP_VALUE && (from === REP_REF) !== (rep === REP_REF));
   }
   // A number array and a scalar box store unboxed values, so their initialisers are unboxed as well
   if (code === OP_ARR_NEW || code === OP_BOX_NEW) {

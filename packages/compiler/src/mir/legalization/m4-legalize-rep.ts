@@ -426,6 +426,10 @@ export function legalizeRep(view: ProgramView, inst: MirInstance): void {
       }
       return insertConv(body, block, before, OP_REP_UNBOX, v, to, cls, F_CHECKED, at);
     }
+    // No value has both of two different unboxed representations. The source types are at odds here, as where the checker narrowed a
+    // value to `never`: the code is not reached, or the types were wrong. Then the checked unboxing throws the TypeError.
+    if (from !== REP_VOID && to !== REP_VOID && from !== REP_NONE && to !== REP_NONE)
+      return conv(conv(v, REP_VALUE, block, before, at), to, block, before, at, targetCls);
     throw ice(at, `no conversion ${REP_NAMES[from]} -> ${REP_NAMES[to]} for v${v}`);
   };
 
