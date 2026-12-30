@@ -1,6 +1,6 @@
 // @lapisui/biometrics on Android: unit tests + drift check + dev/release E2E on the real Android emulator
 // driving BiometricPrompt with `adb -s emulator-5554 emu finger touch 1` (after enrolling fingerprint) and cancelling via negative button.
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,11 +10,12 @@ import {
   ERROR_CANCELED, ERROR_HW_NOT_PRESENT, ERROR_LOCKOUT, ERROR_NEGATIVE_BUTTON, ERROR_USER_CANCELED,
   outcomeOfError, statusOf,
 } from "../src/host/android-map.ts";
-import { adb, afterPrefix, buildApk, ensureEmulatorFingerprint, findUiCenter, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
+import { adb, afterPrefix, buildApk, clearPin, ensureEmulatorFingerprint, findUiCenter, installAndStart, registerDriftTest, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2ebiometrics";
 const skip = skipReason();
+after(() => { if (!skip) clearPin(); });
 registerDriftTest(test, assert, PKG);
 
 test("BiometricManager status and BiometricPrompt error mapping", () => {

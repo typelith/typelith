@@ -6,7 +6,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { runLith } from "../../compiler/test/support/lith.mjs";
@@ -193,22 +193,51 @@ export function findUiCenter(pattern, tries = 18) {
   return null;
 }
 
+/** The PIN that tests give the emulator. */
+export const PIN = "1234";
+export const clearPin = () => shell("locksettings", "clear", "--old", PIN); // fingerprints go with it
+
+/** What a test can leave behind that keeps the next one from the screen: what it is, whether it is there, and how it goes. */
+const LEFT_BEHIND = [
+  ["a PIN", () => /CredentialType: PIN/.test(shell("dumpsys", "lock_settings")), clearPin],
+  ["the screen off", () => !/mWakefulness=Awake/.test(shell("dumpsys", "power")), () => shell("input", "keyevent", "KEYCODE_WAKEUP")],
+  ["the lock screen", () => /isKeyguardShowing=true/.test(shell("dumpsys", "window")), () => shell("wm", "dismiss-keyguard")],
+  ["a turned screen", () => /^[1-3]/.test(shell("settings", "get", "system", "user_rotation")), () => shell("settings", "put", "system", "user_rotation", "0")],
+  ["installed applications", () => testApps().length > 0, () => testApps().forEach(stopApp)],
+];
+const testApps = () => [...shell("pm", "list", "packages", "dev.typelith.").matchAll(/^package:(\S+)/gm)].map(m => m[1]);
+
+/** Every file starts from the same state. What is found otherwise is the fault of the file before, which is named. */
+function toKnownState() {
+  const before = shell("settings", "get", "global", "lith_test_file").trim();
+  for (const [what, there, undo] of LEFT_BEHIND) {
+    if (!there()) continue;
+    console.log(`ANDROID STATE: ${what}, left by ${before === "null" ? "the start of the emulator" : before}`);
+    undo();
+    until(() => !there() || undefined, `the emulator is without ${what}`);
+  }
+  shell("cmd", "statusbar", "collapse");
+  shell("input", "keyevent", "KEYCODE_HOME");
+  shell("settings", "put", "global", "lith_test_file", relative(LITH, process.argv[1] ?? "").replaceAll("\\", "/"));
+}
+if (emulator && abi) toKnownState();
+
 function hasEnrolledFingerprint() {
   const dump = shell("dumpsys", "fingerprint");
   return /numEnrolled=[1-9]|"count":\s*[1-9]|enrolled.*[1-9]/i.test(dump);
 }
 
-/** Enrolls simulated fingerprint #1 on the emulator if none is enrolled (idempotent). */
+/** Enrolls simulated fingerprint #1 on the emulator if none is enrolled (idempotent). It takes a PIN: the file ends with `clearPin`. */
 export function ensureEmulatorFingerprint() {
   if (hasEnrolledFingerprint()) return true;
-  adb("shell", "locksettings", "set-pin", "1234");
+  adb("shell", "locksettings", "set-pin", PIN);
   shell("am", "start", "-a", "android.settings.FINGERPRINT_ENROLL");
   for (let step = 0; step < 30; step++) {
     if (hasEnrolledFingerprint()) break;
     shell("uiautomator", "dump", "/sdcard/ui-fp.xml");
     const ui = shell("cat", "/sdcard/ui-fp.xml");
     if (/Enter your PIN|Confirm your PIN|Re-enter your PIN/i.test(ui)) {
-      shell("input", "text", "1234");
+      shell("input", "text", PIN);
       shell("input", "keyevent", "KEYCODE_ENTER");
       shell("sleep", "1");
       continue;
