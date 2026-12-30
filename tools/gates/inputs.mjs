@@ -155,6 +155,12 @@ export class Inputs {
     }
     const byDir = new Map([...this.crates].map(([name, { dir }]) => [dir, name]));
     for (const crate of this.crates.values()) crate.deps = crate.deps.map(dir => byDir.get(dir)).filter(Boolean);
+    // The members of the root manifest, and what they name by path. The others are workspaces of their own, whose packages Cargo does not know here
+    const root = text("Cargo.toml"), dirs = field => [...new RegExp(`^${field}\\s*=\\s*\\[([^\\]]*)\\]`, "m").exec(root)?.[1].matchAll(/"([^"]+)"/g) ?? []].map(m => m[1]);
+    const excluded = dirs("exclude"), isOut = name => excluded.some(dir => (this.crates.get(name).dir + "/").startsWith(dir + "/"));
+    /** The names of the packages of the root workspace. */
+    this.workspace = new Set(dirs("members").map(dir => byDir.get(dir)).filter(Boolean));
+    for (const name of this.workspace) for (const dep of this.crates.get(name).deps) if (!isOut(dep)) this.workspace.add(dep);
     for (const file of this.files) {
       if (!/^crates\/.*\/src\/.*\.rs$/.test(file)) continue;
       const module = /\bnative_module!\s*\(\s*name\s*=\s*"(\w+)"/.exec(text(file))?.[1], owner = module && this.crateOf(file);

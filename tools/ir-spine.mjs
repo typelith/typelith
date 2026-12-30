@@ -56,6 +56,7 @@ import { checkoutAbi } from "../packages/compiler/test/support/rt-table.mjs";
 import { createNodeReadonlyFs } from "../packages/host-node/src/frontend-host.mjs";
 import { openChecker } from "./lib/checker.mjs";
 import { loadNodeTypedMacro } from "../packages/host-node/src/typed-macro.mjs";
+import { end } from "./lib/end.mjs";
 
 const LITH = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SPINE_DIR = join(LITH, "tests/spine");
@@ -557,7 +558,7 @@ async function main() {
   const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
   if (failed > 0) {
     console.error(`ir-spine: ${failed} failure(s) across ${parsedDocs.length} probe(s) (${elapsed}s)`);
-    process.exit(1);
+    await end(1);
   }
   console.log(`ir-spine: ${parsedDocs.length} probe(s) verified across TIR -> HIR -> MIR -> LL (${elapsed}s)`);
 }

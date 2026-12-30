@@ -35,6 +35,7 @@ import { addPasses, readPassList, removePass } from "./corpus/passlist.mjs";
 import { checkExpectReject, evaluateCorpusLists, readExpectReject } from "./corpus/expect-reject.mjs";
 import { bundle, isolationReason, shards } from "./corpus/shard-bundler.mjs";
 import { parseShard, shardOf } from "./gates/shard.mjs";
+import { end } from "./lib/end.mjs";
 import { pooled, runJob } from "./corpus/program.mjs";
 import { locateLith } from "./corpus/lith.mjs";
 import { defaultCacheDir } from "../packages/host-node/src/cache-inputs.mjs";
@@ -391,10 +392,10 @@ for (const [si, why] of bundleOnly) regressions.push(`${results[si].name}: compi
 // tier0 VERIFY mismatch: a key misses an input; fails in every mode
 const mismatched = byCat.get("cache-mismatch");
 for (const r of mismatched) console.log(`FAIL  cache-mismatch ${r.name}: ${r.detail}`);
-if (mismatched.length > 0 && mode === "report") process.exit(1);
+if (mismatched.length > 0 && mode === "report") await end(1);
 if (mismatched.length > 0) regressions.push(`cache-mismatch: ${mismatched.length} programs (see above)`);
 if (mode !== "report") {
   for (const line of regressions) console.log(`FAIL  ${line}`);
   console.log(regressions.length === 0 ? `all ${passList.names.length - skippedByFilter} programs of the pass list passed` : `${regressions.length} programs of the pass list failed (not removed automatically)`);
-  process.exit(regressions.length === 0 ? 0 : 1);
+  await end(regressions.length === 0 ? 0 : 1);
 }

@@ -82,7 +82,8 @@ function closureOf(inputs, unit, untilRuntime) {
 /**
  * What a change concerns. `changed`: paths from the root; `base`: the commit they are compared with, which lets some files be
  * read as data; `built`: the verdict of built.mjs on the runtime of both sides, which then says what a change of a crate reaches.
- * Returns `{ all, suites, files, crates, why }`: `all` is a reason to run everything, or undefined; `why` the changed file that
+ * Returns `{ all, suites, files, crates, packages, why }`: `all` is a reason to run everything, or undefined; `packages` the
+ * crates that the root workspace has; `why` the changed file that
  * chose a suite or a test file.
  */
 export function select(changed, { root = REPO_ROOT, base, built } = {}) {
@@ -145,7 +146,7 @@ export function select(changed, { root = REPO_ROOT, base, built } = {}) {
   const machine = started && cause({ starts: [WORKFLOW], apart: new Set([...BUILT_BEFORE, ...HARNESS.filter(node => node !== WORKFLOW)]) });
   if (started) for (const unit of oneOfEachKind(every, suites, machine !== undefined)) take(unit, `${started}, which starts every suite`);
   inputs.save();
-  return { all, suites, files, crates, why };
+  return { all, suites, files, crates, packages: [...crates].filter(crate => inputs.workspace.has(crate)).sort(), why };
 }
 
 const BUILT_BEFORE = ["lith", "runtime"];

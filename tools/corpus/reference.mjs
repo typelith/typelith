@@ -30,6 +30,7 @@ import { discoverCases } from "./cases.mjs";
 import { readExpectReject } from "./expect-reject.mjs";
 import { readPassList } from "./passlist.mjs";
 import * as ts from "../lib/typescript.mjs";
+import { end } from "../lib/end.mjs";
 
 const LITH = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const TRACE = join(LITH, "tests/trace");
@@ -402,7 +403,7 @@ function main() {
       for (const s of otherReports) console.log(`  first line of the uncaught error differs (listed only, not failing): ${s}`);
     }
     for (const f of findings) console.error(f);
-    process.exit(findings.length === 0 ? 0 : 1);
+    await end(findings.length === 0 ? 0 : 1);
   })();
 }
 

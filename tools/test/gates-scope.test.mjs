@@ -153,8 +153,12 @@ describe("the graph", () => {
 
   it("knows the crates that Cargo knows", () => {
     const metadata = JSON.parse(execFileSync("cargo", ["metadata", "--locked", "--no-deps", "--format-version", "1"], { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 1 << 26 }));
-    const { crates } = inputsOf();
-    assert.deepEqual(metadata.packages.map(({ name }) => name).filter(name => !crates.has(name)), []);
+    const { crates, workspace } = inputsOf(), members = metadata.packages.map(({ name }) => name).sort();
+    assert.deepEqual([...workspace].sort(), members);
+    // Cargo is given no package that its workspace does not have
+    assert.ok(["lith-checker", "napi2-addon"].every(name => crates.has(name) && !workspace.has(name)));
+    for (const path of ["Cargo.toml", "Cargo.lock"]) assert.deepEqual(select([path]).packages, members, path);
+    assert.deepEqual(select(["crates/lith-checker/src/lib.rs"]).packages, []);
   });
 
   it("follows every path that leads into too much, or a suite says what is meant", () => {
