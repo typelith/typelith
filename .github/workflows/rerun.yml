@@ -1,15 +1,12 @@
-# A run of main or daily in which GitHub found no machine for a job runs that job again, with those that need it, at most five
-# attempts in all. A job that is red for any other reason is never repeated by this. A run that a person cancelled is not started
-# again, also when some of its jobs found no machine: GitHub says "cancelled" of such a run, and "failure" of one that only lacked
-# machines, although those jobs read "cancelled" too. GitHub starts one job alone in an attempt, so beside a real red the jobs without
-# a machine come back one at a time. Such a job has waited for a quarter of an hour already, so the pause is short: the publish of
-# main waits for it. It reads no sources.
+# A run of main or daily in which GitHub found no machine for a job runs that job again (tools/ci/rerun.mjs), at most five attempts
+# in all. The script is that of the default branch, never that of the run it looks at.
 name: rerun
 on:
   workflow_run:
     workflows: [main, daily]
     types: [completed]
 permissions:
+  contents: read
   actions: write
 jobs:
   rerun:
@@ -17,53 +14,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: |
+            tools/ci
+            mise.toml
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: mise.toml
+          package-manager-cache: false
       - env:
           GH_TOKEN: ${{ github.token }}
-          RUN: ${{ github.event.workflow_run.id }}
-          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
-          BRANCH: ${{ github.event.workflow_run.head_branch }}
-          PAUSE_SECONDS: "60"
-        run: |
-          node --input-type=module <<'EOF'
-          const { GH_TOKEN, GITHUB_API_URL, GITHUB_REPOSITORY, RUN, ATTEMPT, CONCLUSION, WORKFLOW, BRANCH, PAUSE_SECONDS } = process.env;
-          // what GitHub says of a job that no hosted machine took, and nothing else
-          const LOST = "The job was not acquired by Runner of type hosted even after multiple attempts";
-          async function api(path, method = "GET") {
-            const response = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/${path}`,
-              { method, headers: { authorization: `Bearer ${GH_TOKEN}`, accept: "application/vnd.github+json" } });
-            if (!response.ok) throw Error(`${method} ${path}: ${response.status}`);
-            return method === "GET" ? response.json() : undefined;
-          }
-          async function jobsOf(path) {
-            const jobs = [];
-            for (let page = 1; ; page++) {
-              const { total_count, jobs: more } = await api(`actions/runs/${RUN}/${path}per_page=100&page=${page}`);
-              jobs.push(...more);
-              if (!more.length || jobs.length >= total_count) return jobs;
-            }
-          }
-          const stopped = CONCLUSION === "cancelled";
-          const bad = stopped ? [] : (await jobsOf(`attempts/${ATTEMPT}/jobs?`)).filter(job => !["success", "skipped", "neutral"].includes(job.conclusion));
-          // An attempt lists a job that it did not run again as a copy, with its times but maybe without its annotations
-          const every = bad.length ? await jobsOf("jobs?filter=all&") : [];
-          const lost = [];
-          for (const job of bad) {
-            for (const same of every.filter(other => other.name === job.name && other.started_at === job.started_at)) {
-              const notes = await api(`check-runs/${same.id}/annotations?per_page=100`);
-              if (notes.some(note => note.message.includes(LOST))) { lost.push(job); break; }
-            }
-          }
-          let why = stopped ? "the run was cancelled" : lost.length ? "" : "no job lacked a machine";
-          // a newer run of the branch says what this one would
-          if (!why && String((await api(`actions/workflows/${WORKFLOW}/runs?branch=${encodeURIComponent(BRANCH)}&per_page=1`)).workflow_runs[0].id) !== RUN) why = "a newer run exists";
-          if (why) console.log(`Nothing is run again: ${why}.`);
-          else {
-            // all at once, unless that would repeat a real red
-            const alone = lost.length < bad.length ? lost[0] : undefined;
-            console.log(`No machine for ${lost.map(job => job.name).join(", ")}. ${alone ? alone.name : "All"} run again in ${PAUSE_SECONDS} s.`);
-            await new Promise(done => setTimeout(done, PAUSE_SECONDS * 1000));
-            await api(alone ? `actions/jobs/${alone.id}/rerun` : `actions/runs/${RUN}/rerun-failed-jobs`, "POST");
-          }
-          EOF
+        run: node tools/ci/rerun.mjs "$GITHUB_EVENT_PATH"
