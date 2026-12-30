@@ -102,7 +102,7 @@ export const SUITES = [
   row("rust/napi-addons", "the N-API addons of the tests of lith-core", { body: "tools/gates/suites/cargo.mjs" }, { reads: ["crates/lith-core/tests/napi-addons/", "crate:lith-core"] }),
   ...["inspect", "runtime-all", "all"].map(name => row("rust/" + name, `cargo tests, features ${name}`, { body: "tools/gates/suites/cargo.mjs" }, { when: "daily", reads: ["crates/"] })),
 
-  row("lean/admission", "guards admit what the model admits", { body: "tools/gates/suites/lean.mjs" }, { needs: ["lean", ...BUILT], reads: ["formal/canaries/guard.sh", ...MODEL, "lith"] }),
+  row("lean/admission", "guards admit what the model admits", { body: "tools/gates/suites/lean.mjs" }, { needs: ["lean", ...BUILT], reads: ["formal/canaries/guard.sh", "formal/canaries/GuardCases.lean", ...MODEL, "lith"] }),
   row("compiler/instructions", "instruction counts of fixed programs do not grow", { script: "tools/bench.mjs", args: () => ["--ratchet"] }, { needs: [...BUILT, "counters"], lease: "own" }),
   row("lapis/ir-audit", "no new allocation or escape in the Lapis IR", { script: "tools/lapis/lapis-ir-audit.mjs", args: () => ["--escape", "--check", "--baseline", "tools/lapis/ir-audit-baseline.json"] }, { needs: BUILT }),
 
