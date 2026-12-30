@@ -61,6 +61,8 @@ pub unsafe extern "C" fn lith_hot_idle(table: *const u8, ctx: &IdleContext) {
             unsafe {
                 let iso = lith_runtime::isolate::current();
                 (*iso).registering_private_images(main_only);
+                // Before it runs: an initializer of the batch can throw.
+                for &sections in batch.dwarf() { lith_runtime::symbolize::add_loaded(sections); }
                 let result = batch.apply(iso.cast());
                 (*iso).registering_private_images(false);
                 result

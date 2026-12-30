@@ -8,45 +8,6 @@ static EPOCH: AtomicU64 = AtomicU64::new(0);
 pub fn hot_epoch() -> u64 { EPOCH.load(Ordering::Acquire) }
 pub fn applied() { EPOCH.fetch_add(1, Ordering::Release); }
 
-/// The DWARF sections of one object of a patch, in the order `.debug_line`, `_info`, `_abbrev`, `_str`, `_line_str`,
-/// `_str_offsets`, `_addr`: the order of their descriptors (`SEG_DWARF + i`).
-pub type PatchDwarf = [&'static [u8]; DWARF_SECTIONS];
-pub const DWARF_SECTIONS: usize = 7;
-
-struct PatchTables {
-    tables: PatchDwarf,
-    next: *const PatchTables,
-}
-// Kept here and not beside the patch memory: the symbolizer of every program reads this, `jit_exec` is linked into few.
-// A list that only grows, read while the receiver thread adds to it.
-static PATCH_DWARF: AtomicPtr<PatchTables> = AtomicPtr::new(std::ptr::null_mut());
-
-/// For the object of a committed patch. Its pages stay mapped like the code they describe, and no two patches share an
-/// address, so a return address is in the tables of one object at most.
-pub fn add_patch_dwarf(tables: PatchDwarf) {
-    let node = Box::into_raw(Box::new(PatchTables { tables, next: std::ptr::null() }));
-    let mut head = PATCH_DWARF.load(Ordering::Relaxed);
-    loop {
-        // SAFETY: the node is not published yet.
-        unsafe { (*node).next = head; }
-        match PATCH_DWARF.compare_exchange_weak(head, node, Ordering::Release, Ordering::Relaxed) {
-            Ok(_) => return,
-            Err(changed) => head = changed,
-        }
-    }
-}
-
-/// What stack traces of patched code are made from, the latest patch first.
-pub fn patch_dwarf() -> impl Iterator<Item = PatchDwarf> {
-    let mut at: *const PatchTables = PATCH_DWARF.load(Ordering::Acquire);
-    std::iter::from_fn(move || {
-        // SAFETY: a published node is never changed or freed.
-        let node = unsafe { at.as_ref() }?;
-        at = node.next;
-        Some(node.tables)
-    })
-}
-
 /// Environment private to the explicitly launched target, never its children.
 pub const DEV_ENV: &[&str] = &["LITH_DEV_ENDPOINT", "LITH_DEV_KEY", "LITH_DEV_HOT"];
 
