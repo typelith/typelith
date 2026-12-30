@@ -76,7 +76,7 @@ const needsBuild = suite => suite.needs.some(need => ["runtime", "inspect-runtim
 // A shared job of a platform with few machines that is recorded to take longer is two jobs: it shall end within 90 minutes there
 const SHARED_SECONDS = 2700;
 // What a hosted runner does not have
-const MISSING = ["emulator", "counters"];
+const MISSING = ["counters"];
 
 /** The platforms of the daily run; daily.yml says on which runners. */
 const PLATFORMS = ["linux-x64", "linux-arm64", "macos-arm64"];
@@ -100,6 +100,7 @@ export function matrixOf(steps, { platform = "linux-x64", together = true, times
     if (id.startsWith("build/") || (together && id.startsWith("check/"))) continue;
     if (!suite.platforms.includes(platform)) notRun.push(`${id}: not on ${platform}`);
     else if (suite.tier === "own") notRun.push(`${id}: on machines of ours only`);
+    else if (together && suite.hosted === "daily") notRun.push(`${id}: in the daily run only`);
     else if (missing.length) notRun.push(`${id}: no ${missing.join(", ")} here`);
     else if (shards > 1) for (let i = 1; i <= shards; i++) jobs.push({ name: `${id} ${i}/${shards}`, ids: id, shard: `${i}/${shards}` });
     else if (!few && !id.startsWith("check/") && (!together || suite.alone || suite.step === "node-tests")) jobs.push({ name: id, ids: id, shard: "" });
