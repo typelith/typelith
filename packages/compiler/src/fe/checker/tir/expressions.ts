@@ -34,8 +34,8 @@ import { baseClassRef, classExpression } from "./classes.ts";
 import { functionValue } from "./functions.ts";
 import { jsxElement, jsxFragment } from "./jsx.ts";
 import { objectLiteral } from "./objects.ts";
-import { assignPattern, widenLiteral } from "./patterns.ts";
-import { identifier, widen } from "./reads.ts";
+import { assignPattern } from "./patterns.ts";
+import { identifier, widen, widenLiteral } from "./reads.ts";
 import { isAllLiterals, logicalOperator } from "./stored.ts";
 import { TypeRejected } from "./types.ts";
 import { doubleWords } from "./type-words.ts";
@@ -59,7 +59,9 @@ function write(w: Writer, n: Node): number {
   const unary = (op: number, of: Node): number => { const type = w.typeAt(n); return seg.node(HK_UNARY, 0, type, expr(w, of), op, p); };
   switch (kind(n)) {
     case K_ClassExpression: return classExpression(w, n);
-    case K_ObjectLiteralExpression: return objectLiteral(w, n);
+    case K_ObjectLiteralExpression:
+      widenLiteral(w, n);
+      return objectLiteral(w, n);
     case K_DeleteExpression: { const type = w.typeAt(n); return seg.node(TK_DELETE, 0, type, expr(w, skipParens(expression(n))), 0, p); }
     case K_RegularExpressionLiteral: {
       const all = text(n), slash = all.lastIndexOf("/");
@@ -118,6 +120,7 @@ function write(w: Writer, n: Node): number {
     case K_VoidExpression: return unary(UOP_VOID, expression(n));
     case K_BinaryExpression: return binary(w, n);
     case K_ConditionalExpression: {
+      widenLiteral(w, n);
       const test = expr(w, condition(n)), type = w.typeAt(n), yes = expr(w, whenTrue(n));
       return seg.struct(HK_COND, 0, type, test, [yes, expr(w, whenFalse(n))], p);
     }
@@ -125,6 +128,7 @@ function write(w: Writer, n: Node): number {
     case K_NewExpression: return construction(w, n);
     case K_PropertyAccessExpression: case K_ElementAccessExpression: return access(w, n);
     case K_ArrayLiteralExpression: {
+      widenLiteral(w, n);
       const items: number[] = [];
       for (const e of elements(n)) {
         if (kind(e) === K_OmittedExpression) u.report(e, "TSS1044", "array holes are not allowed (dense arrays)");
@@ -139,6 +143,7 @@ function write(w: Writer, n: Node): number {
       // `!` is checked against the type that it leaves; one literal, or never, is not what it asserts.
       const t = typeAt(c, n);
       if (t && (typeFlags(t) & TF_Never || isAllLiterals(t))) settle(w, n);
+      if (t && !w.override.has(n)) w.override.set(n, u.within(n, () => w.types.ofNonNull(t)));
       return assertion(w, n, ASSERT_NON_NULL);
     }
     case K_AsExpression: return assertion(w, n, ASSERT_AS);
@@ -255,7 +260,7 @@ const LOGICAL: ReadonlyMap<number, number> = new Map<number, number>([[K_Ampersa
 
 function binary(w: Writer, n: Node): number {
   const { u } = w, { seg } = u, op = operator(n), l = left(n), r = right(n), p = u.pos(n);
-  if (isAssignment(n)) widen(w, n);
+  if (isAssignment(n) || op === K_CommaToken) widen(w, n);
   if ((op === K_EqualsEqualsToken || op === K_ExclamationEqualsToken) && (kind(skipParens(l)) === K_NullKeyword || kind(skipParens(r)) === K_NullKeyword)) return nullishTest(w, n);
   const assign = ASSIGN.get(op), logical = LOGICAL.get(logicalOperator(op)), code = BINARY.get(op);
   if (assign !== undefined) {

@@ -2,8 +2,7 @@
 //   TK_PAT_OBJECT [TK_PAT_PROP(key, [target, default, computed key])]   TK_PAT_ARRAY [TK_PAT_ELEM(target, default)], a hole is (0, 0)
 // with FLAG_PAT_REST for `...rest`. The type is that of the value taken apart, 0 when it is not known. A target is another pattern, the
 // identifier of a new binding, or in an assignment any place.
-import * as q from "lith:native:checker";
-import { bindingKey, bindingRest, elements, expression, forInitializer, forOfElementType, initializer, kind, left, nodeName, operator, properties, right, shorthandDefault, shorthandValue, text, typeAt, typeFlags, isAssignable, type Node } from "../checker.gen.ts";
+import { bindingKey, bindingRest, elements, expression, forInitializer, forOfElementType, initializer, kind, left, nodeName, operator, properties, right, shorthandDefault, shorthandValue, text, typeFlags, type Node } from "../checker.gen.ts";
 import {
   K_ArrayLiteralExpression, K_BinaryExpression, K_ComputedPropertyName, K_EqualsToken, K_Identifier, K_ObjectBindingPattern, K_ObjectLiteralExpression, K_OmittedExpression, K_PrivateIdentifier, K_PropertyAssignment,
   K_ShorthandPropertyAssignment, K_SpreadAssignment, K_SpreadElement, TF_Any,
@@ -115,24 +114,4 @@ export function loopTarget(w: Writer, st: Node): number {
   if (kind(n) !== K_ObjectLiteralExpression && kind(n) !== K_ArrayLiteralExpression) return expr(w, n);
   const element = forOfElementType(w.u.c, st);
   return assignPattern(w, n, typeFlags(element) & TF_Any ? w.anyAt(n) : w.types.of(element));
-}
-
-/**
- * `n` is taken apart by a pattern. An array literal that holds a read which is out of date is written with the types that its elements can
- * have: a release build lays a tuple out by its type. Nothing else sees it.
- */
-export function widenLiteral(w: Writer, n: Node): void {
-  if (kind(n) !== K_ArrayLiteralExpression) return;
-  const { c } = w.u, all = elements(n);
-  let stale = false;
-  for (const e of all) {
-    if (kind(e) === K_SpreadElement || kind(e) === K_OmittedExpression) return;
-    widenLiteral(w, e);
-    const t = w.stored.typeOf(e), flow = typeAt(c, e);
-    if (t !== flow && !isAssignable(c, t, flow)) stale = true;
-  }
-  const type = typeAt(c, n);
-  if (!stale || !type) return;
-  for (const e of all) q.push(c, w.stored.typeOf(e));
-  w.override.set(n, w.u.within(n, () => w.types.of(q.literalType(c, type) as typeof type)));
 }

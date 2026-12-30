@@ -14,7 +14,7 @@ import { BIND_IMPORT, BIND_LET } from "../../../hir/shared/bind-kinds.ts";
 import { IMP_TYPE } from "../../../hir/tree/segment.ts";
 import { TY_STRING, TY_UNDEFINED, TY_UNKNOWN } from "../../../hir/types/type-tags.ts";
 import { isStdInternalKey } from "../nodes.ts";
-import { isAllUnits } from "./stored.ts";
+import { holdsLiteral, isAllUnits } from "./stored.ts";
 import { kindText } from "./unit.ts";
 import type { Writer } from "./writer.ts";
 
@@ -50,6 +50,14 @@ export function widen(w: Writer, n: Node): void {
   if (!isAllUnits(t)) return;
   const stored = w.stored.typeOf(n);
   if (stored !== t) w.override.set(n, w.types.of(w.stored.sameKind(t, stored)));
+}
+
+/** So is a literal that holds such a read: its type is made of the types of its parts. */
+export function widenLiteral(w: Writer, n: Node): void {
+  widen(w, n);
+  if (w.override.has(n) || !holdsLiteral(n)) return;
+  const stored = w.stored.typeOf(n);
+  if (stored !== typeAt(w.u.c, n)) w.override.set(n, w.u.within(n, () => w.types.of(stored)));
 }
 
 export function identifier(w: Writer, n: Node): number {

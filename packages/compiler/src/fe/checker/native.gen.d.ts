@@ -146,10 +146,11 @@ declare module "lith:native:checker" {
   export function leave(x: number): void;
   export function left(n: number): number;
   export function lineStarts(file: number): Uint8Array;
+  export function literalElements(x: number, like: number): number;
+  export function literalMembers(x: number, like: number): number;
   export function literalNumber(t: number): number;
   export function literalOf(n: number): number;
   export function literalText(t: number): string;
-  export function literalType(x: number, like: number): number;
   export function localSymbol(n: number, name: string): number;
   export function logicalFacts(x: number, op: number, left: number, right: number): number;
   export function mappedParameter(n: number): number;
