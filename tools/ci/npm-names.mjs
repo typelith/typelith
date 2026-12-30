@@ -10,10 +10,11 @@
 import { spawnSync } from "node:child_process";
 import { mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { setTimeout as sleep } from "node:timers/promises";
-import { npmSet } from "../build/npm-set.mjs";
+import { compareVersions } from "../../packages/compiler/src/util/version.ts";
+import { npm as registry } from "./registries/npm.mjs";
 
 const REPOSITORY = "typelith/typelith", WORKFLOW = "main.yml", NPM = "11.15.0";
 const REGISTRY = "https://registry.npmjs.org/";
@@ -23,14 +24,8 @@ if (args.length > 1 || (args.length && !go)) throw Error("usage: node tools/ci/n
 const npm = (args, cwd) => spawnSync("npm", [...args, "--registry", process.env.NPM_NAMES_REGISTRY ?? REGISTRY], { cwd, encoding: "utf8", stdio: ["inherit", "pipe", "inherit"], shell: process.platform === "win32" });
 /** Its questions and what it says go to the terminal. */
 const shown = (args, cwd) => spawnSync("npm", [...args, "--registry", process.env.NPM_NAMES_REGISTRY ?? REGISTRY], { cwd, stdio: "inherit", shell: process.platform === "win32" }).status === 0;
-const older = (a, b) => a.localeCompare(b, "en", { numeric: true }) < 0;
 
-const names = npmSet(resolve(import.meta.dirname, "../..")).map(p => p.name);
-async function exists(name) {
-  const answer = await fetch((process.env.NPM_NAMES_REGISTRY ?? REGISTRY) + name.replace("/", "%2f"), { headers: { accept: "application/vnd.npm.install-v1+json" } });
-  if (answer.status !== 200 && answer.status !== 404) throw Error(`${name}: HTTP ${answer.status}`);
-  return answer.status === 200;
-}
+const { names, versions } = registry(process.env.NPM_NAMES_REGISTRY ?? REGISTRY), exists = async name => await versions(name) !== undefined;
 const missing = [];
 for (const name of names) {
   const there = await exists(name);
@@ -48,7 +43,7 @@ npm says that such a permission ends when nothing is published with it within 2 
 }
 
 const version = npm(["--version"]).stdout.trim();
-if (older(version, NPM)) throw Error(`npm ${version} has no \`npm trust\` for this: install npm ${NPM} or newer (npm install --global npm@latest)`);
+if (compareVersions(version, NPM) < 0) throw Error(`npm ${version} has no \`npm trust\` for this: install npm ${NPM} or newer (npm install --global npm@latest)`);
 const who = npm(["whoami"]);
 if (who.status !== 0) throw Error("not logged in: run `npm login` first");
 const terminal = createInterface({ input: process.stdin, output: process.stdout });

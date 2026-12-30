@@ -2,11 +2,9 @@
 // its crates; here `lith`, the kernel of `lith-core` and `lith-abi` become the modules of one, without the runtime and without the exports of
 // the system modules.
 //
-//   node tools/build/crates.mjs pack [--version <v>] [--out <directory>]      writes <directory>/typelith-macros-<v>.crate and typelith-<v>.crate and
-//                                                                              prints their paths in the order of upload. Both were compiled as packed.
-//   node tools/build/crates.mjs compare <published version> [--from <directory>]   packs this checkout under that version and compares it with what is
-//                                                                              published (or with the .crate files in the directory). Prints
-//                                                                              "same" or the files that differ. Exit code 0 same, 3 different.
+//   node tools/build/crates.mjs <directory> [--version <v>]
+//
+// writes the .crate files and set.json, [{ name, version, file }] in the order of upload. Both were compiled as packed.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -205,7 +203,7 @@ unused_imports = "allow"
 const tables = map => [...map].sort(([a], [b]) => a < b ? -1 : 1).map(([table, lines]) => table + "\n" + [...lines].sort().join("\n") + "\n").join("\n");
 
 /** The files of a .crate by name, without what Cargo adds about the place it was packed in. */
-function contents(file) {
+export function contents(file) {
   const dir = mkdtempSync(join(tmpdir(), "typelith-crate-"));
   try {
     execFileSync("tar", ["-xzf", file, "-C", dir]);
@@ -218,11 +216,7 @@ function contents(file) {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-export function differences(ours, theirs) {
-  const a = contents(ours), b = contents(theirs);
-  return [...new Set([...a.keys(), ...b.keys()])].sort().filter(name => !a.has(name) || !b.has(name) || !a.get(name).equals(b.get(name)));
-}
-
+/** Writes the crates and set.json; `verify`: compiles them too. */
 export function pack(version, out, verify = true) {
   const dir = mkdtempSync(join(tmpdir(), "typelith-crates-"));
   try {
@@ -231,41 +225,19 @@ export function pack(version, out, verify = true) {
     // Outside the checkout, from the packed files alone, and `typelith` against the packed `typelith-macros`
     execFileSync("cargo", ["package", "--workspace", "--allow-dirty", ...(verify ? [] : ["--no-verify"])], { cwd: dir, stdio: ["ignore", 2, 2], env: { ...process.env, CARGO_TARGET_DIR: target } });
     mkdirSync(out, { recursive: true });
-    return CRATES.map(name => {
+    const set = CRATES.map(name => {
       const file = `${name}-${version}.crate`, packed = join(target, "package", file), size = statSync(packed).size;
       if (size > LIMIT) throw Error(`${file} has ${size} bytes, more than crates.io takes`);
       copyFileSync(packed, join(out, file));
-      return join(out, file);
+      return { name, version, file };
     });
+    writeFileSync(join(out, "set.json"), JSON.stringify(set, null, 2) + "\n");
+    return set;
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-async function published(name, version, dir) {
-  const response = await fetch(`https://static.crates.io/crates/${name}/${name}-${version}.crate`);
-  if (!response.ok) throw Error(`${name} ${version}: ${response.status} from crates.io`);
-  const file = join(dir, `${name}-${version}.crate`);
-  writeFileSync(file, Buffer.from(await response.arrayBuffer()));
-  return file;
-}
-
 if (import.meta.main) {
-  const { positionals: [command, wanted], values } = parseArgs({ allowPositionals: true, options: { version: { type: "string" }, out: { type: "string" }, from: { type: "string" } } });
-  if (command === "pack" && wanted === undefined) {
-    const version = values.version ?? metadata()("lith").version;
-    for (const file of pack(version, resolve(values.out ?? join(ROOT, "out/crates")))) console.log(file);
-  } else if (command === "compare" && wanted !== undefined) {
-    const dir = mkdtempSync(join(tmpdir(), "typelith-compare-"));
-    try {
-      let different = 0;
-      for (const [n, ours] of pack(wanted, join(dir, "ours"), false).entries()) {
-        const theirs = values.from === undefined ? await published(CRATES[n], wanted, dir) : join(resolve(values.from), `${CRATES[n]}-${wanted}.crate`);
-        for (const name of differences(ours, theirs)) { console.log(CRATES[n] + "/" + name); different++; }
-      }
-      if (different === 0) console.log("same");
-      process.exitCode = different === 0 ? 0 : 3;
-    } finally { rmSync(dir, { recursive: true, force: true }); }
-  } else {
-    console.error("expected: pack [--version <v>] [--out <directory>], or compare <published version> [--from <directory>]");
-    process.exitCode = 2;
-  }
+  const { positionals, values } = parseArgs({ allowPositionals: true, options: { version: { type: "string" } } });
+  if (positionals.length !== 1) throw Error("usage: node tools/build/crates.mjs <directory> [--version <version>]");
+  for (const { file } of pack(values.version ?? metadata()("lith").version, resolve(positionals[0]))) console.log(file);
 }
