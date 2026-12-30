@@ -12,8 +12,10 @@ export interface Utterance extends Lease {
   /** Closing stops playback. No audio focus is requested. */
   readonly finished: Promise<void>;
 }
+/** Empty on a device without a speech engine. */
 export declare function listVoices(): Promise<readonly Voice[]>;
-/** `finished` rejects with UNSUPPORTED_OPTION when the device has no such voice, or none for the language. */
+/** `finished` rejects with UNSUPPORTED_OPTION when the device has no such voice, or none for the language, and with HARDWARE_UNAVAILABLE
+ * when it has no speech engine. */
 export declare function speak(text: string, options?: { voiceId?: string; language?: string }): Promise<Utterance>;
 
 // /recognize only
