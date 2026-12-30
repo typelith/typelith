@@ -61,6 +61,10 @@ impl Output {
     ) -> io::Result<()> {
         self.queue.push(Body::Later(Box::new(make)), 256, None)
     }
+    #[cfg(test)]
+    pub(crate) fn leaving(&self) -> bool {
+        self.queue.leaving()
+    }
     pub(crate) fn drain(&self) -> bool {
         frame("dev.sync", map([])).is_ok_and(|question| self.queue.drain(question))
     }
@@ -205,12 +209,13 @@ static OPEN: parking_lot::Mutex<Vec<Weak<Output>>> = parking_lot::Mutex::new(Vec
 
 fn remember(out: &Arc<Output>) {
     static PANIC: Once = Once::new();
-    // A panic in a function that generated code calls ends the process; say first what led to it.
+    // A panic in a function that generated code calls ends the process; say first what led to it. Such a panic cannot
+    // unwind. One that unwinds is caught, or drops the connection on its way out, which waits there.
     PANIC.call_once(|| {
         let report = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
             report(info);
-            if !matches!(std::thread::current().name(), Some("inspect-send" | "dev-control")) {
+            if !info.can_unwind() && !matches!(std::thread::current().name(), Some("inspect-send" | "dev-control")) {
                 flush();
             }
         }));
