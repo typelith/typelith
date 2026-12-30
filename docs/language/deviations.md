@@ -226,6 +226,12 @@ The argument must be a string literal (diagnostic TSS1026). The imported module 
 
 Programs: `tests/trace/own/dev-dynamic-import/main.ts`.
 
+### #66 `"sideEffects": false` is taken at its word
+
+A module of a package with `"sideEffects": false` in its `package.json`, or one that the list there leaves out, is not evaluated when nothing that it exports is used, as in bundlers: `import "./register.js"` has no effect there. Node ignores the field.
+
+Programs: `tests/trace/own/side-effects-false/main.ts`.
+
 ### #61 Modules that exist only in Typelith
 
 `lith:http` file responses, and struct types and `fromPointer` of `lith:ffi`, have no counterpart in Node, so their programs are checked against their own expected output.

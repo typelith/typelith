@@ -233,6 +233,7 @@
 {"name":"own/numeric-member-names","src":"bf8e5c3ac7e006f8","exit":0}
 {"name":"own/object-literal-generic-member","src":"3c02be088b5ba8ca","exit":0}
 {"name":"own/replaced-value-types","src":"27217d92059dd729","exit":0}
+{"name":"own/side-effects-false","src":"73ee76cd9205b36d","exit":0,"deviation":true}
 {"name":"own/switch-chain-two-entries","src":"b5145d1dadf1939c","exit":0}
 {"name":"own/tuple-changed-by-alias","src":"cca83cfc1697d520","exit":0}
 {"name":"own/nullish-of-void","src":"d86bdd675dce0420","exit":0}

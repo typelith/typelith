@@ -958,6 +958,7 @@ own/shape-flow/open
 own/shape-flow/specialize
 own/shape-flow/specialize-generic
 own/shape-key
+own/side-effects-false
 own/spread-args
 own/spread-method-shorthand
 own/spread-tuple-length
