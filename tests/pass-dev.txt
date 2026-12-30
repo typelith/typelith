@@ -516,6 +516,7 @@ own/generic-map-utils
 own/generic-narrowing-intersections
 own/generic-numbers
 own/generic-object-intersections
+own/generic-one-nullish-excluded
 own/generic-result-instance
 own/generic-stack
 own/getter-call-order
