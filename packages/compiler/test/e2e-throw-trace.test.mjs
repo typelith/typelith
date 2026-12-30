@@ -154,6 +154,25 @@ test("dev retains the thrower and resumed step through an unhandled rejection", 
   }
 });
 
+// Equal calls that set an error are not merged in dev: each keeps its own place. The message is the one of a release build.
+for (const [where, guarded, line, column] of [
+  ["the module", "const n: number = v as number;", 3, 19],
+  ["a function", "function read(x: unknown): number { return x as number; } read(v);", 3, 44],
+]) {
+  test(`dev reports the file, line and column of a failed check in ${where}`, { skip: process.platform !== "linux" && process.platform !== "darwin" && "ELF/Mach-O DWARF symbolizer only" }, async () => {
+    const { withSource } = await buildAndRunPaired({ release: false, lineTables: true }, [
+      'const v: unknown = JSON.parse("true");',
+      "if (v === 1) { const other: number = v as number; console.log(other + (v as unknown as string).length); }",
+      guarded,
+      "const s: string = v as string; console.log(s);",
+    ].join("\n"));
+    assert.equal(withSource.status, 1, withSource.stderr);
+    assert.match(withSource.stderr, /^Uncaught TypeError: value does not match its declared type$/m);
+    const at = frames(withSource.stderr).find(l => l.includes("(main.ts:"));
+    assert.match(at ?? withSource.stderr, new RegExp(`\\(main\\.ts:${line}:${column}\\)`));
+  });
+}
+
 test("without line tables the report is the Uncaught line only", async () => {
   const { withSource, withoutSource } = await buildAndRunPaired({ release: false, lineTables: false });
   assert.equal(withSource.status, 1, withSource.stderr);

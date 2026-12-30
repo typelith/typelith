@@ -151,16 +151,6 @@ if (problem !== undefined) {
   process.exit(2);
 }
 
-// B16: only dev appends source locations to compiler-generated errors.
-// Keep exact byte comparisons and the original release and Node references.
-if (release === undefined) {
-  for (const c of selected) {
-    const located = c.file.replace(/\.tsx?$/, ".located.dev.expected");
-    if (existsSync(located)) c.expectedFile = located;
-    if (c.row?.devUncaught !== undefined) c.row = { ...c.row, uncaught: c.row.devUncaught };
-  }
-}
-
 // Cases known before running to be unrunnable: explicitly "not run", with a reason.
 function notRunReason(c) {
   if (c.manifestMissing) return "the manifest (expected.jsonl) has no row for it";

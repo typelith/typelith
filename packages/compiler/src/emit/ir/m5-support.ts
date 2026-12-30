@@ -14,7 +14,7 @@ import {
 } from "./m5-abi.gen.ts";
 import {
   CG_ARRAY_ALLOC, CG_ARRAY_FILL, CG_ARRAY_GET, CG_ARRAY_LENGTH_ERROR, CG_ARRAY_PUSH, CG_ARRAY_SET, CG_CHAR_CODE_AT, CG_INSTANCEOF, CG_RAISE, CG_SHARED_LOAD, CG_SHARED_STORE, CG_STRING_HASH,
-  CG_STACK_EXHAUSTED, CG_STATUS_ERROR, CG_STATUS_ERROR_AT, CG_RAISE_AT, CG_TO_NUMBER, CG_TO_STRING, CG_TYPE_ERROR, CG_TYPEOF, TYPE_COUNT, TYPE_INFOS, llGlobal,
+  CG_STACK_EXHAUSTED, CG_STATUS_ERROR, CG_TO_NUMBER, CG_TO_STRING, CG_TYPE_ERROR, CG_TYPEOF, TYPE_COUNT, TYPE_INFOS, llGlobal,
 } from "./m5-mangle.ts";
 import { BIRTH_REGISTER_ZCT } from "../../mir/ir/ops.ts";
 import { FNV_OFFSET, FNV_PRIME } from "../../mir/lowering/switch-dispatch.ts";
@@ -22,7 +22,6 @@ import type { RtBindingTable } from "../runtime/rt-signature.ts";
 import { UnitBuilder, type EmittedUnit, type UnitOptions } from "./m5-unit.ts";
 
 import { i64Lit, CodeGen, TBAA_SLOT, TYPE_MISMATCH_REASON } from "../functions/m5-codegen.ts";
-import { emitLocatedRaise } from "../functions/m5-error-sites.ts";
 import { atomsPredicate, emptyAtoms } from "../functions/m5-type-check.ts";
 import { REP_F64 } from "../../mir/ir/ops.ts";
 
@@ -226,14 +225,11 @@ done:
 
 // A failing Status may already carry an exception (including throw undefined or cooperative exit).
 // Classify before loading or formatting either candidate message.
-function statusError(unit: UnitBuilder, located: boolean): void {
+function statusError(unit: UnitBuilder): void {
   const codec = unit.codec;
-  const args = located ? ["ptr %table", "i32 %typeMsg", "i32 %rangeMsg", "i32 %site"] : ["ptr %typeMsg", "ptr %rangeMsg"];
-  const raise = (kind: number, msg: string): string => located
-    ? `tail call void ${llGlobal(CG_RAISE_AT)}(ptr %iso, i32 ${kind}, ptr %table, i32 ${msg}, i32 %site)`
-    : `tail call void ${llGlobal(CG_RAISE)}(ptr %iso, i32 ${kind}, ptr ${msg})`;
-  unit.define(located ? CG_STATUS_ERROR_AT : CG_STATUS_ERROR, {
-    ret: "void", params: ["ptr %iso", "i32 %status", ...args], linkage: "hidden", attrs: " cold noinline",
+  const raise = (kind: number, msg: string): string => `tail call void ${llGlobal(CG_RAISE)}(ptr %iso, i32 ${kind}, ptr ${msg})`;
+  unit.define(CG_STATUS_ERROR, {
+    ret: "void", params: ["ptr %iso", "i32 %status", "ptr %typeMsg", "ptr %rangeMsg"], linkage: "hidden", attrs: " cold noinline",
   }, `entry:
   %pending = call ${codec.word} ${unit.useRt("lithrt_isolate_exception")}(ptr %iso)
   %has = icmp ne ${codec.word} %pending, ${codec.hole}
@@ -263,11 +259,7 @@ function moreSupport(unit: UnitBuilder): void {
   tail ${raise(RAISE_TYPE_ERROR, TYPE_MISMATCH_REASON)}
   ret void
 }`);
-  statusError(unit, false);
-  if (!unit.numbering) {
-    emitLocatedRaise(unit);
-    statusError(unit, true);
-  }
+  statusError(unit);
   // lithrt_array_set_length refuses an array only when it is frozen; any other failure is the length itself
   unit.define(CG_ARRAY_LENGTH_ERROR, { ret: "void", params: ["ptr %iso", "i32 %status"], linkage: "hidden" }, `entry:
   %frozen = icmp eq i32 %status, ${STATUS_INVALID_ARGUMENT}

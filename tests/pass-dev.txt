@@ -308,6 +308,7 @@ own/dev-deep-recursion-trap
 own/dev-definite-unassigned
 own/dev-dynamic-import
 own/dev-dynamic-import-mod
+own/dev-error-message
 own/dev-error-no-stack
 own/dev-error-write-nonenumerable
 own/dev-event-target-spec

@@ -352,7 +352,7 @@
 {"name":"own/deviation-intl-plural-rules","src":"c584e1e61b17a66d","exit":0,"deviation":true}
 {"name":"own/deviation-intl-relative-time-format","src":"fd533309d0140a03","exit":0,"deviation":true}
 {"name":"own/deviation-lith-crypto-digest","src":"c833881d9eda0aaf","exit":0,"deviation":true}
-{"name":"own/devirt-unproven-receiver","src":"0a705df4dc686c40","exit":1,"deviation":true,"uncaught":"Uncaught TypeError: value does not match its declared type","devUncaught":"Uncaught TypeError: value does not match its declared type @typelith-workspace:tests/trace/own/devirt-unproven-receiver.ts#<init>:21"}
+{"name":"own/devirt-unproven-receiver","src":"0a705df4dc686c40","exit":1,"deviation":true,"uncaught":"Uncaught TypeError: value does not match its declared type"}
 {"name":"own/dict-array-union-passthrough","src":"816dfc8ccd900a2e","exit":0}
 {"name":"own/dict-numeric-keys-order","src":"6e968913c9626d26","exit":0}
 {"name":"own/dict-order-delete","src":"84470bfba22cc949","exit":0}
@@ -1022,7 +1022,7 @@
 {"name":"own/unit-migrations/lib-method-value","src":"4c704d4808c35fe0","exit":0}
 {"name":"own/unit-migrations/literal-loop-index","src":"da9b9a4bb7687e02","exit":0}
 {"name":"own/unit-migrations/math-pair","src":"2f53619a576133d7","exit":0}
-{"name":"own/unit-migrations/nullish-call","src":"b552d65c0dcca461","exit":1,"deviation":true,"uncaught":"Uncaught TypeError: value does not match its declared type","devUncaught":"Uncaught TypeError: value does not match its declared type @typelith-workspace:tests/trace/own/unit-migrations/nullish-call.ts#<init>:10"}
+{"name":"own/unit-migrations/nullish-call","src":"b552d65c0dcca461","exit":1,"deviation":true,"uncaught":"Uncaught TypeError: value does not match its declared type"}
 {"name":"own/unit-migrations/nullish-get","src":"a43d4e1f8accdba0","exit":0}
 {"name":"own/unit-migrations/nullish-get-casts","exit":0,"src":"961e027ff313863f","deviation":true}
 {"name":"own/unit-migrations/nullish-get-this-probe","src":"230b44821266b84d","exit":0,"deviation":true}
@@ -1446,3 +1446,4 @@
 {"name":"own/object-rest-excluded-getter","src":"af34df1bd87f1755","exit":0}
 {"name":"own/optional-chain-on-undefined","src":"7438ac71f8d2d7fb","exit":0}
 {"name":"own/optional-member-call-parens","src":"9d352b8d6d43f019","exit":0}
+{"name":"own/dev-error-message","src":"8acec390027ba6d1","exit":0}

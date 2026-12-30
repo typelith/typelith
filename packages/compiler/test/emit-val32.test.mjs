@@ -73,13 +73,6 @@ test("ARM Value status-out, tag guard, unboxing and reference counts use four-by
   const support = emitSupportUnit(table).llText;
   const helper = support.match(/define hidden void @"lith_cg_status_error"[^}]+}/)?.[0];
   assert.match(helper, /%pending = call i32 @lithrt_isolate_exception\(ptr %iso\)\n  %has = icmp ne i32 %pending, 20/);
-  assert.match(support, /define hidden void @"lith_cg_status_error_at"[^}]*%has = icmp ne i32 %pending, 20/);
-  const located = support.match(/define hidden void @"lith_cg_raise_at"[^]*?\n}/)?.[0];
-  assert.match(located, /%parts = alloca \[4 x ptr\], align 4/);
-  assert.match(located, /%heap = getelementptr inbounds i8, ptr %iso, i32 12/);
-  assert.match(located, /uitofp i32 %line to double/);
-  assert.match(located, /call ptr @lithrt_string_concat_n\(ptr %heap, ptr %parts, i32 4,/);
-  assert.doesNotMatch(located, /i64|align 8|to float/);
   assert.match(ir, /ashr i32 %\w+, 2/);
   assert.match(ir, /and i32 %\w+, 3/);
   assert.match(ir, /call void @lithrt_gc_release\(ptr %iso, i32 /);

@@ -1,3 +1,0 @@
-undefined undefined
-ReferenceError Cannot access 'g' before initialization @typelith-workspace:tests/trace/soundness/p06_static_uninit.ts#rd:5
-ReferenceError Cannot access 'x' before initialization
