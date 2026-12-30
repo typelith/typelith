@@ -16,7 +16,9 @@ const window = title => global.get_window_actors().map(a => a.meta_window).find(
 export default class extends Extension {
   // Leave and Click answer what they still wait for, and an empty text once it is done.
   enable() {
-    const seat = global.stage.context.get_backend().get_default_seat();
+    // GNOME 46 has no context on the stage.
+    const backend = global.stage.context ? global.stage.context.get_backend() : Clutter.get_default_backend();
+    const seat = backend.get_default_seat();
     this.pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
     this.dbus = Gio.DBusExportedObject.wrapJSObject(xml, {
       Active: () => global.display.focus_window?.title ?? '',
