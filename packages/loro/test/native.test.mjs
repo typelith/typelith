@@ -1,27 +1,34 @@
 import { rustTriple } from "../../compiler/src/driver/project/prefix.ts"
 import assert from "node:assert/strict"
-import { execFileSync, spawn } from "node:child_process"
+import { execFile, execFileSync, spawn } from "node:child_process"
 import { once } from "node:events"
 import { existsSync, mkdtempSync, rmSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { availableParallelism, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { promisify } from "node:util"
 import { DatabaseSync } from "node:sqlite"
 import { LoroDoc } from "loro-crdt"
 import { LoroDoc as WebDocument } from "@typelith/loro"
-import test from "node:test"
-import { buildProgram, runProgram } from "../../compiler/test/support/build-program.mjs"
+import test, { describe } from "node:test"
+import { buildProgramAsync, runProgram } from "../../compiler/test/support/build-program.mjs"
 
 const cwd = resolve(import.meta.dirname, "../../..")
+const compare = (args, env = process.env) => promisify(execFile)(process.execPath, ["packages/loro/test/compare.mjs", ...args], {cwd, env})
+// Asked before any case starts: the call blocks this process, which has the builds of the cases to read from
+const prefix = execFileSync(process.execPath, ["tools/lith-native.mjs", "prefix"], {cwd, encoding: "utf8"}).trim()
+
+// Each case builds a program of its own into a directory of its own
+describe("loro", {concurrency: availableParallelism()}, () => {
+
 for (const mode of ["dev", "release"]) {
-  test(`native snapshots and frontiers match WASM (${mode})`, () => {
+  test(`native snapshots and frontiers match WASM (${mode})`, async () => {
     const dir = mkdtempSync(join(tmpdir(), "loro-core-"))
     const exe = join(dir, "core")
     try {
-      const prefix = execFileSync(process.execPath, ["tools/lith-native.mjs", "prefix"], {cwd, encoding: "utf8"}).trim()
-      buildProgram(["--" + mode,
+      await buildProgramAsync(["--" + mode,
         "--lib", join(prefix, "lib/lith", rustTriple(process.platform, process.arch), "liblith.a"),
         "--project", "packages/loro/test/core.json", "-o", exe], {cwd, env: {...process.env, LITH_HOME: prefix}})
-      execFileSync(process.execPath, ["packages/loro/test/compare.mjs", "core", exe], {cwd, stdio: "inherit"})
+      await compare(["core", exe])
     } finally { rmSync(dir, {recursive: true, force: true}) }
   })
 
@@ -33,8 +40,7 @@ for (const mode of ["dev", "release"]) {
     const built = mkdtempSync(join(tmpdir(), "ed4-build-"))
     const exe = join(built, "writer")
     try {
-      const prefix = execFileSync(process.execPath, ["tools/lith-native.mjs", "prefix"], {cwd, encoding: "utf8"}).trim()
-      buildProgram(["--" + mode,
+      await buildProgramAsync(["--" + mode,
         "--lib", join(prefix, "lib/lith", rustTriple(process.platform, process.arch), "liblith.a"),
         "--project", "packages/loro/test/tsconfig.json", "-o", exe], {cwd, env: {...process.env, LITH_HOME: prefix}})
       const child = spawn(exe, [], {cwd: dir, timeout: 30000})
@@ -83,12 +89,13 @@ for (const mode of ["dev", "release"]) {
 }
 
 // The web run of sync.ts cannot see what only a compiled program refuses (a write past the end of an array).
-test("native mounted editor sync matches the web editor", () => {
+test("native mounted editor sync matches the web editor", async () => {
   const dir = mkdtempSync(join(tmpdir(), "loro-sync-"))
   const exe = join(dir, "sync")
   try {
-    const prefix = execFileSync(process.execPath, ["tools/lith-native.mjs", "prefix"], {cwd, encoding: "utf8"}).trim()
-    buildProgram(["--dev", "--project", "packages/loro/test/sync.json", "-o", exe], {cwd, env: {...process.env, LITH_HOME: prefix}})
-    execFileSync(process.execPath, ["packages/loro/test/compare.mjs", "sync", exe], {cwd, stdio: "inherit", env: {...process.env, LITH_UI_WINDOW: "0"}})
+    await buildProgramAsync(["--dev", "--project", "packages/loro/test/sync.json", "-o", exe], {cwd, env: {...process.env, LITH_HOME: prefix}})
+    await compare(["sync", exe], {...process.env, LITH_UI_WINDOW: "0"})
   } finally { rmSync(dir, {recursive: true, force: true}) }
 })
+
+}) // describe

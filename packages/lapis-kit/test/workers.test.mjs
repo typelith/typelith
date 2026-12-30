@@ -1,6 +1,7 @@
-import test from 'node:test';
+import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { availableParallelism } from 'node:os';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { transform } from '@lapisui/compiler';
@@ -30,10 +31,12 @@ test('renderTest on Node uses the same screens and assertions as lith test', asy
 });
 
 // A dev build and a release one register the classes, icons and fonts in different ways.
-for (const mode of [[], ['--release']]) test(['windows of several test files, each in its Worker, have their styles', ...mode].join(' '), () => {
-  const run = spawnSync(nativeLith(), ['test', ...mode, '--jobs', '2', '.'], { cwd: join(project, 'workers'), encoding: 'utf8', timeout: 600000,
-    env: { ...process.env, LITH_UI_WINDOW: '0', LITH_UI_RENDERER: 'reference' } });
-  assert.equal(run.status, 0, run.stdout + run.stderr);
-  assert.doesNotMatch(run.stderr, /unknown class/);
-  assert.doesNotMatch(run.stdout + run.stderr, /value does not match its declared type|nothing catches this error of an <Await>/);
+describe('workers', { concurrency: availableParallelism() }, () => {
+  for (const mode of [[], ['--release']]) test(['windows of several test files, each in its Worker, have their styles', ...mode].join(' '), async () => {
+    const run = await new Promise(done => execFile(nativeLith(), ['test', ...mode, '--jobs', '2', '.'], { cwd: join(project, 'workers'), encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 26,
+      env: { ...process.env, LITH_UI_WINDOW: '0', LITH_UI_RENDERER: 'reference' } }, (error, stdout, stderr) => done({ status: error ? error.code ?? error.signal : 0, stdout, stderr })));
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.doesNotMatch(run.stderr, /unknown class/);
+    assert.doesNotMatch(run.stdout + run.stderr, /value does not match its declared type|nothing catches this error of an <Await>/);
+  });
 });

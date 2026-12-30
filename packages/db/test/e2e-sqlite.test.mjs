@@ -6,23 +6,26 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { text } from "node:stream/consumers";
-import test, { after } from "node:test";
+import test, { after, describe } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { buildProgram } from "../../compiler/test/support/build-program.mjs";
+import { buildProgramAsync } from "../../compiler/test/support/build-program.mjs";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
 import { readLiblithManifest, rustTriple } from "../../compiler/src/driver/project/prefix.ts";
 
 const lith = resolve(import.meta.dirname, "../../..");
 const base = join(lith, "examples/tsconfig.base.json");
 
+let archive;
+/** Asked once: the call blocks this process, which has builds of other cases to read from. */
 function defaultArchive() {
+  if (archive) return archive;
   const prefix = execFileSync(process.execPath, [join(lith, "tools/lith-native.mjs"), "prefix"], { cwd: lith, encoding: "utf8" }).trim();
   const lib = join(prefix, "lib", "lith", rustTriple(process.platform, process.arch), "liblith.a");
   assert.ok(existsSync(lib), `${lib} is missing: run node tools/lith-native.mjs prefix first`);
-  return { prefix, lib };
+  return archive = { prefix, lib };
 }
 
 function project(dir, extra = {}, entry = "main.ts") {
@@ -38,11 +41,39 @@ function project(dir, extra = {}, entry = "main.ts") {
   } }, files: [entry] }));
 }
 
-function build(dir, mode, env) {
+async function build(dir, mode, env) {
   const exe = join(dir, `out-${mode}`);
-  buildProgram([`--${mode}`, "--project", join(dir, "tsconfig.json"), "-o", exe], { cwd: dir, env });
+  await buildProgramAsync([`--${mode}`, "--project", join(dir, "tsconfig.json"), "-o", exe], { cwd: dir, env });
   return exe;
 }
+
+/** test/e2e built once per mode; every case runs it in a process and a directory of its own. */
+const programs = new Map(), programRoot = mkdtempSync(join(tmpdir(), "lith-db-e2e-"));
+after(() => rmSync(programRoot, { recursive: true, force: true }));
+/** The program of a mode, built once: cases that ask while it builds wait for the same build. */
+function built(mode) {
+  if (!programs.has(mode)) {
+    const { prefix } = defaultArchive();
+    const dir = join(programRoot, mode);
+    cpSync(join(import.meta.dirname, "e2e"), dir, { recursive: true });
+    rmSync(join(dir, "main.expected"));
+    project(dir);
+    programs.set(mode, build(dir, mode, { ...process.env, LITH_HOME: prefix }));
+  }
+  return programs.get(mode);
+}
+async function e2e(mode, args = []) {
+  const exe = await built(mode);
+  const cwd = mkdtempSync(join(tmpdir(), "lith-db-run-"));
+  try {
+    const run = spawnSync(exe, args, { cwd, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    return run.stdout;
+  } finally { rmSync(cwd, { recursive: true, force: true }); }
+}
+
+// The cases share nothing but the two programs: each runs in a directory of its own
+describe("SQLite", { concurrency: availableParallelism() }, () => {
 
 test("the SQLite archive grants only @typelith/db its short native specifier", () => {
   const { lib } = defaultArchive();
@@ -72,29 +103,9 @@ test("the SQLite archive denies a direct import from an application", () => {
   }
 });
 
-/** test/e2e built once per mode; every case runs it in a process and a directory of its own. */
-const programs = new Map(), programRoot = mkdtempSync(join(tmpdir(), "lith-db-e2e-"));
-after(() => rmSync(programRoot, { recursive: true, force: true }));
-function e2e(mode, args = []) {
-  if (!programs.has(mode)) {
-    const { prefix } = defaultArchive();
-    const dir = join(programRoot, mode);
-    cpSync(join(import.meta.dirname, "e2e"), dir, { recursive: true });
-    rmSync(join(dir, "main.expected"));
-    project(dir);
-    programs.set(mode, build(dir, mode, { ...process.env, LITH_HOME: prefix }));
-  }
-  const cwd = mkdtempSync(join(tmpdir(), "lith-db-run-"));
-  try {
-    const run = spawnSync(programs.get(mode), args, { cwd, encoding: "utf8" });
-    assert.equal(run.status, 0, run.stderr);
-    return run.stdout;
-  } finally { rmSync(cwd, { recursive: true, force: true }); }
-}
-
 for (const mode of ["dev", "release"]) {
-  test(`core API over SQLite prints main.expected (${mode})`, () => {
-    assert.equal(e2e(mode), readFileSync(join(import.meta.dirname, "e2e/main.expected"), "utf8"));
+  test(`core API over SQLite prints main.expected (${mode})`, async () => {
+    assert.equal(await e2e(mode), readFileSync(join(import.meta.dirname, "e2e/main.expected"), "utf8"));
   });
 }
 
@@ -119,8 +130,8 @@ const INT64_EXPECTED = [
 ].join("\n");
 
 for (const mode of ["dev", "release"]) {
-  test(`INT64 values and bigint parameters round-trip exactly (${mode})`, () => {
-    assert.equal(e2e(mode, ["int64"]), INT64_EXPECTED);
+  test(`INT64 values and bigint parameters round-trip exactly (${mode})`, async () => {
+    assert.equal(await e2e(mode, ["int64"]), INT64_EXPECTED);
   });
 }
 
@@ -132,8 +143,8 @@ const ROWID_EXPECTED = [
 ].join("\n");
 
 for (const mode of ["dev", "release"]) {
-  test(`a write with a row id beyond 2^53 reports success, and so do the writes after it (${mode})`, () => {
-    assert.equal(e2e(mode, ["rowid"]), ROWID_EXPECTED);
+  test(`a write with a row id beyond 2^53 reports success, and so do the writes after it (${mode})`, async () => {
+    assert.equal(await e2e(mode, ["rowid"]), ROWID_EXPECTED);
   });
 }
 
@@ -159,13 +170,84 @@ const MIGRATE_EXPECTED = ["sync", "async"].flatMap(api => [
 ]).join("\n") + "\n";
 
 for (const mode of ["dev", "release"]) {
-  test(`pending migrations are applied whole or not at all (${mode})`, () => {
-    assert.equal(e2e(mode, ["migrate"]), MIGRATE_EXPECTED);
+  test(`pending migrations are applied whole or not at all (${mode})`, async () => {
+    assert.equal(await e2e(mode, ["migrate"]), MIGRATE_EXPECTED);
   });
+}
+
+test("lith db gen output compiles and runs against SQLite (dev and release)", async () => {
+  const { prefix } = defaultArchive();
+  const dir = mkdtempSync(join(tmpdir(), "lith-db-gen-e2e-"));
+  try {
+    const fixture = join(import.meta.dirname, "fixtures/gen-project");
+    cpSync(join(fixture, "db"), join(dir, "db"), { recursive: true });
+    cpSync(join(fixture, "src"), join(dir, "src"), { recursive: true });
+    const db = JSON.parse(readFileSync(join(fixture, "package.json"), "utf8")).lith.db;
+    project(dir, { lith: { db } }, "src/main.ts");
+    const gen = spawnSync(nativeLith(), ["db", "gen"], { cwd: dir, encoding: "utf8" });
+    assert.equal(gen.status, 0, gen.stdout + gen.stderr);
+    assert.ok(existsSync(join(dir, ".lith/gen/db/app.ts")));
+    const check = spawnSync(nativeLith(), ["db", "check"], { cwd: dir, encoding: "utf8" });
+    assert.equal(check.status, 0, check.stdout + check.stderr);
+    const outputs = await Promise.all(["dev", "release"].map(async mode => {
+      const exe = await build(dir, mode, { ...process.env, LITH_HOME: prefix });
+      const run = spawnSync(exe, [], { cwd: dir, encoding: "utf8" });
+      assert.equal(run.status, 0, run.stderr);
+      return run.stdout;
+    }));
+    assert.equal(outputs[0], outputs[1], "dev and release print the same");
+    // the generated module's decoders, brands, JSON column, Date parameter and aggregate rows against a real database
+    assert.match(outputs[0], /^ids 1 2$/m);
+    assert.match(outputs[0], /^user 1 ada ada@example\.com 0 1n true 2026-01-02T03:04:05\.000Z null dark 14$/m);
+    assert.match(outputs[0], /^missing null$/m);
+    assert.match(outputs[0], /^done\n$/m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("lith db: usage, a command it does not know, stale checks and a new migration", () => {
+  const { prefix } = defaultArchive();
+  const env = { ...process.env, LITH_HOME: prefix };
+  const fixture = join(import.meta.dirname, "fixtures/gen-project");
+  const db = JSON.parse(readFileSync(join(fixture, "package.json"), "utf8")).lith.db;
+  const dir = mkdtempSync(join(tmpdir(), "lith-db-cli-"));
+  try {
+    cpSync(join(fixture, "db"), join(dir, "db"), { recursive: true });
+    cpSync(join(fixture, "src"), join(dir, "src"), { recursive: true });
+    project(dir, { lith: { db } }, "src/main.ts");
+    const cli = (args, status) => {
+      const r = spawnSync(nativeLith(), ["db", ...args], { cwd: dir, env, encoding: "utf8" });
+      assert.equal(r.status, status, `lith db ${args.join(" ")}\n${r.stdout}${r.stderr}`);
+      return r;
+    };
+    assert.match(cli(["help"], 0).stdout, /^usage: lith db <command> \[options\]\n/);
+    assert.match(cli([], 2).stderr, /^usage: lith db <command> \[options\]\n/);
+    assert.match(cli(["bogus"], 2).stderr, /^lith db: unknown command "bogus"\n\nusage: lith db/);
+    cli(["check"], 1);
+    assert.match(cli(["gen"], 0).stdout, /^generated \.lith\/gen\/db\/app\.ts$/m);
+    assert.match(cli(["gen"], 0).stdout, /^up to date \.lith\/gen\/db\/app\.ts$/m);
+    cli(["check"], 0);
+    assert.match(cli(["gen", "--db", "nope"], 1).stderr, /no database named "nope"/);
+    assert.equal(cli(["migration", "new", "add_x"], 0).stdout, "created db/migrations/0004_add_x.sql\n");
+    assert.equal(readFileSync(join(dir, "db/migrations/0004_add_x.sql"), "utf8"), "-- add_x\n");
+    cli(["check"], 1);
+    cli(["gen", "--db=app"], 0);
+    cli(["check"], 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+}); // describe
+
+// After the others, one at a time: a program here holds the lock for at most 30 s until this process releases it, and this
+// process must not be busy with the calls of another case by then.
+for (const mode of ["dev", "release"]) {
   for (const api of ["sync", "async"]) for (const wal of ["0", "1"]) {
     test(`an upgrade that is killed, and one that another process is at (${mode}, ${api}, ${wal === "1" ? "WAL" : "rollback journal"})`, async () => {
-      e2e(mode, ["migrate", "old", "made.db", wal]); // builds the program
-      const cwd = mkdtempSync(join(tmpdir(), "lith-db-upgrade-")), exe = programs.get(mode), path = join(cwd, "a.db");
+      await e2e(mode, ["migrate", "old", "made.db", wal]); // builds the program
+      const cwd = mkdtempSync(join(tmpdir(), "lith-db-upgrade-")), exe = await built(mode), path = join(cwd, "a.db");
       const run = (...args) => { const r = spawnSync(exe, ["migrate", ...args], { cwd, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
       const children = new Set();
       const start = async role => {
@@ -215,68 +297,3 @@ for (const mode of ["dev", "release"]) {
     });
   }
 }
-
-test("lith db gen output compiles and runs against SQLite (dev and release)", () => {
-  const { prefix } = defaultArchive();
-  const dir = mkdtempSync(join(tmpdir(), "lith-db-gen-e2e-"));
-  try {
-    const fixture = join(import.meta.dirname, "fixtures/gen-project");
-    cpSync(join(fixture, "db"), join(dir, "db"), { recursive: true });
-    cpSync(join(fixture, "src"), join(dir, "src"), { recursive: true });
-    const db = JSON.parse(readFileSync(join(fixture, "package.json"), "utf8")).lith.db;
-    project(dir, { lith: { db } }, "src/main.ts");
-    const gen = spawnSync(nativeLith(), ["db", "gen"], { cwd: dir, encoding: "utf8" });
-    assert.equal(gen.status, 0, gen.stdout + gen.stderr);
-    assert.ok(existsSync(join(dir, ".lith/gen/db/app.ts")));
-    const check = spawnSync(nativeLith(), ["db", "check"], { cwd: dir, encoding: "utf8" });
-    assert.equal(check.status, 0, check.stdout + check.stderr);
-    const outputs = [];
-    for (const mode of ["dev", "release"]) {
-      const exe = build(dir, mode, { ...process.env, LITH_HOME: prefix });
-      const run = spawnSync(exe, [], { cwd: dir, encoding: "utf8" });
-      assert.equal(run.status, 0, run.stderr);
-      outputs.push(run.stdout);
-    }
-    assert.equal(outputs[0], outputs[1], "dev and release print the same");
-    // the generated module's decoders, brands, JSON column, Date parameter and aggregate rows against a real database
-    assert.match(outputs[0], /^ids 1 2$/m);
-    assert.match(outputs[0], /^user 1 ada ada@example\.com 0 1n true 2026-01-02T03:04:05\.000Z null dark 14$/m);
-    assert.match(outputs[0], /^missing null$/m);
-    assert.match(outputs[0], /^done\n$/m);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("lith db: usage, a command it does not know, stale checks and a new migration", () => {
-  const { prefix } = defaultArchive();
-  const env = { ...process.env, LITH_HOME: prefix };
-  const fixture = join(import.meta.dirname, "fixtures/gen-project");
-  const db = JSON.parse(readFileSync(join(fixture, "package.json"), "utf8")).lith.db;
-  const dir = mkdtempSync(join(tmpdir(), "lith-db-cli-"));
-  try {
-    cpSync(join(fixture, "db"), join(dir, "db"), { recursive: true });
-    cpSync(join(fixture, "src"), join(dir, "src"), { recursive: true });
-    project(dir, { lith: { db } }, "src/main.ts");
-    const cli = (args, status) => {
-      const r = spawnSync(nativeLith(), ["db", ...args], { cwd: dir, env, encoding: "utf8" });
-      assert.equal(r.status, status, `lith db ${args.join(" ")}\n${r.stdout}${r.stderr}`);
-      return r;
-    };
-    assert.match(cli(["help"], 0).stdout, /^usage: lith db <command> \[options\]\n/);
-    assert.match(cli([], 2).stderr, /^usage: lith db <command> \[options\]\n/);
-    assert.match(cli(["bogus"], 2).stderr, /^lith db: unknown command "bogus"\n\nusage: lith db/);
-    cli(["check"], 1);
-    assert.match(cli(["gen"], 0).stdout, /^generated \.lith\/gen\/db\/app\.ts$/m);
-    assert.match(cli(["gen"], 0).stdout, /^up to date \.lith\/gen\/db\/app\.ts$/m);
-    cli(["check"], 0);
-    assert.match(cli(["gen", "--db", "nope"], 1).stderr, /no database named "nope"/);
-    assert.equal(cli(["migration", "new", "add_x"], 0).stdout, "created db/migrations/0004_add_x.sql\n");
-    assert.equal(readFileSync(join(dir, "db/migrations/0004_add_x.sql"), "utf8"), "-- add_x\n");
-    cli(["check"], 1);
-    cli(["gen", "--db=app"], 0);
-    cli(["check"], 0);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
