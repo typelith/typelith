@@ -3,10 +3,11 @@
 // [hot-restart] carrying the new text), without restarting lith watch.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, test } from 'node:test';
+import { after, before, test } from 'node:test';
+import { buildProgram } from './support/build-program.mjs';
 import { factoryArchive } from './support/factory-archive.mjs';
 import { stopGroup, stopping } from './support/process-group.mjs';
 import { COLD_START_MS } from './support/watch-process.mjs';
@@ -14,10 +15,27 @@ import { runCli } from '../src/driver/cli.ts';
 import { createNodeCliHost } from '../../host-node/src/cli-host.mjs';
 import { nativeLith } from '../../../tools/lib/native-lith.mjs';
 
-// One cache for the file, so that std is compiled once. Each program here has macros and modules of its own; the recovery
-// tests keep a cache each, because what a cache gives back is their subject.
-const cache = mkdtempSync(join(tmpdir(), 'lith-macro-watch-cache-'));
-after(() => rmSync(cache, { recursive: true, force: true }));
+// The first program with a macro in an empty cache takes minutes on a loaded machine: std, and what every macro program is linked with.
+// It is built before the tests, under the limit of a build, so that their waits are for the watch and its edits. Each program here has
+// macros and modules of its own. The recovery tests start from a copy each, because what a cache gives back is their subject.
+const prepared = mkdtempSync(join(tmpdir(), 'lith-macro-watch-prepared-')), cache = mkdtempSync(join(tmpdir(), 'lith-macro-watch-cache-'));
+after(() => { for (const dir of [prepared, cache]) rmSync(dir, { recursive: true, force: true }); });
+before(() => {
+  const app = mkdtempSync(join(tmpdir(), 'lith-macro-first-')), pkg = join(app, 'node_modules', 'first-macro');
+  try {
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'first-macro', type: 'module', exports: { './api': './api.ts' },
+      lith: { macro: { entry: './macro.ts', triggers: ['first-macro:api.ts#greeting'] } } }));
+    writeFileSync(join(pkg, 'api.ts'), 'export function greeting(): string { return ""; }\n');
+    writeFileSync(join(pkg, 'macro.ts'), `interface Ctx { project: { readText(path: string): string | undefined }; editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
+export function macro(ctx: Ctx): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), (ctx.project.readText("none") ?? "first").trim())); }
+`);
+    writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'first-app', type: 'module', dependencies: { 'first-macro': '0.0.0' } }));
+    writeFileSync(join(app, 'main.ts'), 'import { greeting } from "first-macro/api";\nsetInterval(() => { console.error("text=" + greeting()); }, 10);\n');
+    buildProgram([join(app, 'main.ts'), '--jobs', '2', '--cache-dir', prepared, '-o', join(app, 'app')], { cwd: app, env: { ...process.env, LITH_LIBLITH_A: factoryArchive() } });
+    cpSync(prepared, cache, { recursive: true });
+  } finally { rmSync(app, { recursive: true, force: true }); }
+});
 
 async function waitForMatch(getter, regex, timeoutMs = 60000) {
   const deadline = performance.now() + timeoutMs;
@@ -225,6 +243,7 @@ async function macroRecovery(inspect) {
   const root = mkdtempSync(join(tmpdir(), 'lith-macro-recovery-'));
   const cache = mkdtempSync(join(tmpdir(), 'lith-macro-recovery-cache-'));
   try {
+    cpSync(prepared, cache, { recursive: true });
     const app = join(root, 'app');
     const pkg = join(app, 'node_modules', 'greet-macro');
     mkdirSync(pkg, { recursive: true });
