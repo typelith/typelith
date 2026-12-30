@@ -105,3 +105,6 @@ own/json-import TSS1093 pending
 
 ## A numeric enum member that is no safe integer
 own/enum-fraction-member TSS8001 pending
+
+## `new.target`
+own/new-target TSS1094 pending
