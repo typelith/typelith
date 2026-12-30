@@ -10,7 +10,7 @@ import {
 } from "../../../hir/ids.ts";
 import { emitHeadSlice, withNodeOrigin, inferExprType, readLitStr, readSliceAt, readSliceLen } from "../../../hir/tree/ops.ts";
 import {
-  BOP_EQ, FLAG_TDZ_CHECK, FLAG_TDZ_EARLY, FLAG_OBJECT_DICT, FLAG_PROP_SET_SUPER, FLAG_PROP_SET_STATIC_DATA, HK_LIT_NUM, HK_LIT_STR, HK_TUPLE_LIT, TK_CLASS_DECL, TK_FN_EXPR, TK_FUNC_DECL, TK_OBJ_COMPUTED, TK_OBJ_METHOD, TK_OBJ_SPREAD, TK_SPREAD, VAR_CONST, HK_OBJ_ACCESSOR,
+  BOP_EQ, FLAG_TDZ_CHECK, FLAG_TDZ_EARLY, FLAG_OBJECT_DICT, FLAG_PROP_SET_SUPER, FLAG_PROP_SET_STATIC_DATA, HK_LIT_NUM, HK_LIT_STR, HK_ARRAY_LIT, HK_TUPLE_LIT, TK_CLASS_DECL, TK_FN_EXPR, TK_FUNC_DECL, TK_OBJ_COMPUTED, TK_OBJ_METHOD, TK_OBJ_SPREAD, TK_SPREAD, VAR_CONST, HK_OBJ_ACCESSOR,
   HK_OBJ_PROP, TK_OBJ_SHORTHAND,
 } from "../../../hir/schema.ts";
 import { defRefIndex, isImportDefRef, DECL_CLASS, DECL_ENUM, DECL_FLAG_ANONYMOUS, DECL_FLAG_ENUMERABLE, DECL_FLAG_LITERAL, DECL_FUNC, DECL_GETTER, DECL_GLOBAL, DECL_METHOD, isLocalDefRef, DECL_IFACE } from "../../../hir/tree/segment.ts";
@@ -367,43 +367,55 @@ export abstract class T5Containers extends T5Base {
     return true;
   }
 
-  /** An argument spreads something that is not a fixed-length tuple (`f(...xs)`: the argument count is only known at run time) */
+  /** An argument spreads something other than an array literal in place (`f(...xs)`: the argument count is only known at run time) */
   protected hasDynamicSpread(rawItems: readonly ExprId[]): boolean {
     const work = this.work;
-    return rawItems.some((raw) =>
-      work.kindOf(raw) === TK_SPREAD && getFixedTupleElements(this.typeTable, inferExprType(work, asExprId(work.slotA(raw)))) === undefined);
+    return rawItems.some((raw) => work.kindOf(raw) === TK_SPREAD && !this.isLiteralSpread(asExprId(work.slotA(raw))));
   }
 
-  /** `keepsExtra`: elements past a tuple's static length reach the result, and only a `readonly` tuple cannot have grown. */
-  protected classifySpreadPieces(rawItems: readonly ExprId[], keepsExtra: boolean): {
+  /** The operand of a spread is an array literal without a spread of its own: its length is the number of its elements. */
+  private isLiteralSpread(expr: ExprId): boolean {
+    const work = this.work;
+    if (work.kindOf(expr) !== HK_ARRAY_LIT && work.kindOf(expr) !== HK_TUPLE_LIT) return false;
+    for (let i = 0; i < readSliceLen(work, expr); i++) if (work.kindOf(asExprId(readSliceAt(work, expr, i))) === TK_SPREAD) return false;
+    return true;
+  }
+
+  /**
+   * A tuple's type does not tell its length: `push` and `pop` change it, and a `readonly` view can have a mutable alias. A spread is cut by the static length only when that cannot be observed:
+   * for an array literal in place, and for the last argument of a callee known to take exactly `params` parameters, all of which the pieces before and the tuple fill
+   * (undefined: an array literal, a rest parameter, or a callee whose own parameters are not known).
+   */
+  protected classifySpreadPieces(rawItems: readonly ExprId[], params: number | undefined): {
     readonly pieces: readonly SpreadPiece[];
     readonly hasDynSpread: boolean;
   } {
     const work = this.work;
     const pieces: SpreadPiece[] = [];
     let hasDynSpread = false;
+    let count = 0; // of the values before the piece, while every length is known
     for (let i = 0; i < rawItems.length; i++) {
       const raw = rawItems[i]!;
       if (work.kindOf(raw) === TK_SPREAD) {
+        const literal = this.isLiteralSpread(asExprId(work.slotA(raw)));
         const inner = this.visitExpr(asExprId(work.slotA(raw)));
         const innerTy = inferExprType(work, inner);
-        const fixedTuple = keepsExtra && !this.isReadonlyTuple(innerTy) ? undefined : getFixedTupleElements(this.typeTable, innerTy);
+        const elements = getFixedTupleElements(this.typeTable, innerTy);
+        const fixedTuple = elements !== undefined
+          && (literal || (params !== undefined && !hasDynSpread && i === rawItems.length - 1 && count + elements.length >= params)) ? elements : undefined;
         if (fixedTuple !== undefined) {
+          count += fixedTuple.length;
           pieces.push({ kind: "fixed-tuple", spreadNode: raw, expr: inner, elemTypes: fixedTuple });
         } else {
           hasDynSpread = true;
           pieces.push({ kind: "dyn-spread", spreadNode: raw, expr: inner });
         }
       } else {
+        count++;
         pieces.push({ kind: "plain", expr: this.visitExpr(raw) });
       }
     }
     return { pieces, hasDynSpread };
-  }
-
-  private isReadonlyTuple(type: LocalTypeId): boolean {
-    const entry = type === NO_TYPE ? undefined : this.typeTable.getType(TypeTable.unwrapLocalType(this.typeTable, type));
-    return entry?.tag === TY_TUPLE && entry.readonly;
   }
 
   protected flattenStaticSpreadPieces(pieces: readonly SpreadPiece[]) {
@@ -477,7 +489,7 @@ export abstract class T5Containers extends T5Base {
       return asExprId(id);
     }
 
-    const { pieces, hasDynSpread } = this.classifySpreadPieces(rawElems, !promoteToTuple && this.typeTable.getType(TypeTable.unwrapLocalType(this.typeTable, arrTy))?.tag !== TY_TUPLE);
+    const { pieces, hasDynSpread } = this.classifySpreadPieces(rawElems, undefined);
     if (!hasDynSpread) {
       const out = withNodeOrigin(work, id, (): ExprId => {
         const { setupStmts, flatExprs } = this.flattenStaticSpreadPieces(pieces);
