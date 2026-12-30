@@ -141,6 +141,13 @@ pub fn kill_marked(pid: u32, mark: u64, signal: i32) -> Result<bool, Error> {
     }
 }
 
+/// Ends this process at once, without the detach calls of the loaded libraries.
+pub fn exit_now(code: i32) -> ! {
+    // SAFETY: the pseudo handle of this process is always valid.
+    unsafe { TerminateProcess(windows_sys::Win32::System::Threading::GetCurrentProcess(), code as u32) };
+    std::process::abort()
+}
+
 /// Whether process `pid` exists (a process we may not query exists too).
 pub fn alive(pid: i32) -> bool {
     match kill(pid, 0) {

@@ -50,6 +50,18 @@ pub fn exit(code: i32) -> ! {
     std::process::exit(code)
 }
 
+/// Ends the process at once: no exit handler of any library runs, so threads that still use one are not disturbed. The caller has written
+/// out what it has to say.
+pub fn exit_now(code: i32) -> ! {
+    #[cfg(feature = "process")]
+    let _ = crate::password::restore();
+    // SAFETY: _exit takes any code and does not return.
+    #[cfg(unix)]
+    unsafe { libc::_exit(code) }
+    #[cfg(windows)]
+    crate::winproc::exit_now(code)
+}
+
 #[cfg(windows)]
 pub fn harden_dll_search_order() {
     use std::sync::Once;
