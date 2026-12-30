@@ -75,7 +75,7 @@ test("the lockfile keeps renamed provider crates and prebuild dependencies in Ca
 });
 
 test("Linux Lapis only selects the AV archive and shared library for media imports", t => {
-  if (process.platform !== "linux") return t.skip("NOT RUN: requires a Linux prefix");
+  if (process.platform !== "linux") return t.skip("requires Linux: only that prefix has these shards");
   for (const flavor of ["plain", "inspect"]) {
     const index = installedIndex(host(), {}, flavor);
     for (const media of [false, true]) {
@@ -233,7 +233,7 @@ test("release digests do not extract HTTP or TLS", async t => {
 });
 
 test("a release Lapis program holds no development code", async t => {
-  if (process.platform !== "linux") return t.skip("NOT RUN: requires a Linux prefix");
+  if (process.platform === "win32") return t.skip("requires Linux or macOS: the symbols are read with nm");
   const { mkdtempSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { execFileSync } = await import("node:child_process");

@@ -116,7 +116,7 @@ test("thirdPartyNotices() gives a program its own list", async t => {
 });
 
 test("a Linux Lapis app without media costs the same with AV in the catalog or absent", async t => {
-  if (process.platform !== "linux") return t.skip("NOT RUN: requires the Linux toolchain prefix");
+  if (process.platform !== "linux") return t.skip("requires Linux: about that toolchain prefix");
   const dir = program(t, { "main.ts": 'import { render, View } from "@lapisui/core";\nrender(() => View({}), { width: 64, height: 64 }).close();\n' });
   const target = join(prefix, "lib/lith", rustTriple("linux", process.arch));
   const manifest = join(target, "manifest.json"), summary = join(target, "abi-manifest.json");
@@ -158,7 +158,7 @@ test("a Linux Lapis app without media costs the same with AV in the catalog or a
 });
 
 test("Linux shared rows copy from the target prefix without linking and carry only the selected notices", async t => {
-  if (process.platform !== "linux") return t.skip("NOT RUN: requires the Linux toolchain prefix");
+  if (process.platform !== "linux") return t.skip("requires Linux: about that toolchain prefix");
   const dir = program(t, { "main.ts": "console.log(1);\n" });
   const triple = rustTriple("linux", process.arch), target = join(prefix, "lib/lith", triple);
   const lib = "liblapis_av.so", file = join(target, lib), notice = file + ".licenses.txt";
