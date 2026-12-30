@@ -27,6 +27,7 @@ export function crates({ index = "https://index.crates.io", files = "https://sta
     },
     pack: (directory, version, { toolchain }) => pack(version, directory, toolchain !== undefined),
     read: contents,
+    needs: () => [], // `cargo publish` ends when the index shows the crate
     /** Cargo takes no packed crate, only sources; so they are made again and have to give the crates that were tried. */
     uploader(directory, set) {
       const sources = mkdtempDisposableSync(join(tmpdir(), "crates-"));

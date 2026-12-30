@@ -88,7 +88,7 @@ The packages of the set are those without `"private": true`. `node tools/build/n
 
 npm trusts the workflow and gets no token. That needs a package that exists, so a person runs `node tools/ci/npm-names.mjs` once for a new name. Until then the job `pack` is red and says so. A failure takes nothing back, and running the failed job again goes on where it stopped. The upload stops at the first package that npm refuses, and the first one needs none of the others. With the repository variable `NPM_WITHOUT_PROVENANCE` set to `true` the upload has no statement of provenance.
 
-crates.io trusts the workflow as well, for crates that exist: a new one needs a first version from a person, who then names the workflow under *Settings, Trusted Publishing*. An upload that stopped goes on when the job is run again.
+crates.io trusts the workflow as well, for crates that exist: a new one needs a first version from a person, who then names the workflow under *Settings, Trusted Publishing*. An upload that stopped goes on when the job is run again. It is done when the registry shows every package, which npm can take minutes for.
 
 ## Why stage 1 has the previous runtime
 
