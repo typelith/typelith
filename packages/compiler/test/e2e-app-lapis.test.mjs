@@ -1,7 +1,7 @@
 // Exercise installed archives through the normal CLI (read-only: `prefix` assembles links, it builds nothing).
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempDisposableSync, realpathSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import test from "node:test";
@@ -148,7 +148,8 @@ test("release: #[lith::fast] Lapis methods are direct scalar calls with no Value
   const prefix = execFileSync(node, ["tools/lith-native.mjs", "prefix"], { cwd: root, encoding: "utf8" }).trim();
   const env = { ...process.env, LITH_HOME: prefix };
   using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-lp5-"));
-  const dir = tmp.path;
+  // the real path, as the compiler sees it: the import below is relative, and macOS reaches its temporary directory by a link
+  const dir = realpathSync(tmp.path);
   const entry = join(dir, "main.ts");
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "@lapisui/core", type: "module" }));
   const segments = relative(dir, join(root, "packages/lapis/src/host/protocol/segments.js")).replaceAll("\\", "/");
