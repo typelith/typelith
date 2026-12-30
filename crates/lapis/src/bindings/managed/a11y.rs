@@ -57,12 +57,15 @@ fn entry(what: &str) {
 
 #[cfg_attr(feature = "rt", lith::methods)]
 impl LapisCompositor {
-    /// Whether to maintain the semantic tree: a screen reader activated the adapter (macOS first query), or `LITH_UI_A11Y=1`. TS asks at the start of each frame (one locked read without a screen reader).
+    /// Whether to maintain the semantic tree: a screen reader activated the adapter (macOS first query), a client of the inspector reads it, or `LITH_UI_A11Y=1`. TS asks in each frame (one locked read) and drops its own records when nobody does.
     #[lith::fast]
     pub fn a11y_wanted(&mut self) -> bool {
         let _scope = self.enter_host();
         entry("a11yWanted");
-        crate::a11y::host().wanted()
+        let host = crate::a11y::host();
+        let wanted = host.wanted();
+        if !wanted && self.a11y.sem.take().is_some() { host.forget(); }
+        wanted
     }
     /// Tests and tools: turn on as a screen reader's first query does (full update next frame).
     #[lith::fast]

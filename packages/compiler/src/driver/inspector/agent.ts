@@ -90,6 +90,9 @@ async function hitAt(query: Query, x: number, y: number): Promise<{ key: string;
   } catch { return undefined; }
 }
 
+/** How long a command waits for the frame that brings the roles. */
+const ROLES_MS = 2000;
+
 // A target owns its namespace until it exits. Reordering siblings must not
 // cause a selector from an earlier command to operate on a different node.
 export class Elements {
@@ -117,6 +120,17 @@ export class Elements {
     for (const child of root.children ?? []) visit(child, 0);
     this.refs = live;
     return rows;
+  }
+
+  /** One look at the whole tree. Roles and names come from the accessibility tree, which the program starts to keep for the first
+   *  caller that asks for them: they are there after its next frame. A program that draws none is shown without. */
+  private async document(query: Query, roles: boolean): Promise<DomNode> {
+    const look = (roles: boolean) => query("DOM.getDocument", { depth: -1, once: true, roles }) as Promise<{ root?: DomNode }>;
+    for (const limit = performance.now() + ROLES_MS; roles && performance.now() < limit; await new Promise<void>(resolve => setTimeout(resolve, 10))) {
+      const { root } = await look(true);
+      if (root) return root;
+    }
+    return (await look(false)).root!;
   }
 
   private async resolve(query: Query, rows: Row[], id: number, p: Params): Promise<Interaction> {
@@ -171,8 +185,9 @@ export class Elements {
         events: kinds.map(kind => ({ kind, x, y })) };
       return await query(method, p) as object;
     }
-    const doc = await query("DOM.getDocument", { depth: -1, once: true }) as { root: DomNode };
-    const rows = this.flatten(doc.root, method === "Lith.lintLayout");
+    // The lint tells nodes by reference. The recorder asks for one after each step, and must not keep the program's roles alive.
+    const lint = method === "Lith.lintLayout";
+    const rows = this.flatten(await this.document(query, !lint), lint);
     const ids = new Map<string, number>();
     for (const [id, ref] of this.refs) ids.set(ref, id);
     const find = (s: { node?: string; role?: string; name?: string; nth?: number }): number => {
@@ -203,7 +218,6 @@ export class Elements {
       return await query(method, { ...p, backendNodeId: id }) as object;
     }
     if (method === "Page.captureScreenshot") return await query(method, { ...p, backendNodeId: find(p) }) as object;
-    const lint = method === "Lith.lintLayout";
     // The overflow lint asks the target for every box. A huge tree is not worth that on each recorded step.
     if (lint && p.limit !== undefined && rows.length > p.limit) return { issues: [], skipped: rows.length };
     if (p.box || lint) {

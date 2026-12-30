@@ -321,9 +321,7 @@ impl Inspect {
     fn live(&mut self, host: &Arc<lapis_host::session::WindowHostEndpoint>) -> &mut Live {
         self.0.get_or_insert_with(|| {
             let _scope = lapis_host::session::enter(host.clone());
-            let a11y = crate::a11y::host();
-            lapis_host::a11y::A11yHost::activate(&*a11y);
-            Live::new(host.ui::<crate::a11y::SessionUi>().inspect.clone(), host.id, a11y)
+            Live::new(host.ui::<crate::a11y::SessionUi>().inspect.clone(), host.clone())
         })
     }
     pub(crate) fn created(&mut self, host: &Arc<lapis_host::session::WindowHostEndpoint>, handle: i64) {
@@ -366,11 +364,12 @@ struct Live {
 }
 
 impl Live {
-    fn new(shared: Arc<Shared>, epoch: u64, a11y: Arc<crate::a11y::Host>) -> Self {
+    fn new(shared: Arc<Shared>, host: Arc<lapis_host::session::WindowHostEndpoint>) -> Self {
+        let epoch = host.id;
         #[cfg(feature = "os-tester")]
         shared.telemetry.init(epoch);
         let source = SourceCell::default();
-        ui::register(Box::new(Provider { a11y, shared: shared.clone(), source: source.clone(), clients: HashMap::new(), sheets: HashMap::new() }));
+        ui::register(Box::new(Provider::new(shared.clone(), source.clone(), host)));
         Self { shared, source, epoch, prune_at: 1024, sources: HashMap::new(), classes: HashMap::new(), sites: HashMap::new() }
     }
     /// A managed call created `handle`: remember the innermost `.tsx` frame.
@@ -587,12 +586,15 @@ impl Client {
 
 struct Provider {
     a11y: Arc<crate::a11y::Host>,
+    host: Arc<lapis_host::session::WindowHostEndpoint>,
     shared: Arc<Shared>,
     source: SourceCell,
     /// Who expanded a document: they hear about every change of it.
     clients: HashMap<String, Client>,
     /// Rule sheets announced to each client.
     sheets: HashMap<String, HashSet<String>>,
+    /// Who reads roles and names. The accessibility tree, which costs as much as the rest of a frame, is kept only for them.
+    readers: HashSet<String>,
 }
 
 /// `$0` and console nodes: a RemoteObject naming the handle (the runtime keeps it in the inspected history).
@@ -639,7 +641,30 @@ fn color(c: &ui::Value<'_>) -> u32 {
     byte("r") << 24 | byte("g") << 16 | byte("b") << 8 | a
 }
 
+impl Drop for Provider {
+    fn drop(&mut self) {
+        if !self.readers.is_empty() { self.a11y.inspect(false); }
+    }
+}
+
 impl Provider {
+    /// In the session of `host`, whose accessibility it reads.
+    fn new(shared: Arc<Shared>, source: SourceCell, host: Arc<lapis_host::session::WindowHostEndpoint>) -> Self {
+        Self { a11y: crate::a11y::host(), host, shared, source, clients: HashMap::new(), sheets: HashMap::new(), readers: HashSet::new() }
+    }
+    /// The tree comes with the next frame, so ask for one.
+    fn read_roles(&mut self, owner: &str) {
+        if self.readers.insert(owner.into()) && self.readers.len() == 1 {
+            self.a11y.inspect(true);
+            self.host.wake();
+        }
+    }
+    fn leave_roles(&mut self, owner: &str) {
+        if self.readers.remove(owner) && self.readers.is_empty() {
+            self.a11y.inspect(false);
+            self.host.wake();
+        }
+    }
     #[allow(unsafe_code)]
     fn scene(&self) -> Option<Scene<'_>> {
         // SAFETY: the compositor lives in its managed object, which does not move, and `Live::drop` clears the cell.
@@ -699,6 +724,14 @@ impl From<Fail> for ui::RpcError {
 impl Provider {
     fn command(&mut self, owner: &str, method: &str, p: &ui::Value<'_>, events: &mut Vec<UiEvent>) -> Result<Value, Fail> {
         *self.shared.sink.lock() = ui::sink();
+        let once = p.field("once").as_bool() == Some(true);
+        let roles = p.field("roles").as_bool() == Some(true);
+        match method {
+            "DOM.enable" => self.read_roles(owner),
+            "DOM.getDocument" if roles || !once => self.read_roles(owner),
+            "DOM.disable" => self.leave_roles(owner),
+            _ => {}
+        }
         let need = || self.snapshot().ok_or_else(|| Fail::State("No UI tree committed yet".into()));
         let expanded = || Fail::State("DOM.getDocument first".into());
         match method {
@@ -724,11 +757,16 @@ impl Provider {
             }
             "DOM.getDocument" => {
                 let s = need()?;
+                // The caller cannot go on without roles, and asks again until there are some.
+                if roles && !s.nodes.is_empty() && s.nodes.values().all(|n| n.semantic.is_none()) {
+                    self.shared.stale.store(true, Ordering::Release);
+                    return Ok(value!({"rolesPending":true}));
+                }
                 let mut client = Client { epoch: s.epoch, ..Client::default() };
                 let depth = p.field("depth").as_i64().unwrap_or(1);
                 let root = client.node(&s, DOCUMENT, depth);
                 // `once`: one look by backend ids. Such a caller has no document to keep up to date.
-                if p.field("once").as_bool() != Some(true) {
+                if !once {
                     self.clients.insert(owner.into(), client);
                 }
                 return Ok(value!({"root":root}));
@@ -927,6 +965,7 @@ impl UiDomains for Provider {
     fn disconnect(&mut self, owner: &str) {
         self.clients.remove(owner);
         self.sheets.remove(owner);
+        self.leave_roles(owner);
         self.shared.release_overlay(owner);
     }
 }
@@ -965,7 +1004,7 @@ mod tests {
     /// CR 2.2c: the RPC code says why a command failed (not every failure is -32602 InvalidParams).
     #[test]
     fn command_errors_carry_their_cause() {
-        let mut p = Provider { a11y: crate::a11y::host(), shared: Arc::new(Shared::default()), source: Default::default(), clients: HashMap::new(), sheets: HashMap::new() };
+        let mut p = Provider::new(Arc::default(), Default::default(), lapis_host::session::current());
         let mut events = Vec::new();
         let mut code = |method: &str, params: Value| {
             UiDomains::command(&mut p, &ui::Command { id: 1, owner: "o", method, params }, &mut events).unwrap_err().code
@@ -983,7 +1022,7 @@ mod tests {
     fn provider(s: DomSnapshot) -> Provider {
         let shared = Arc::new(Shared::default());
         *shared.snapshot.lock() = Some(Arc::new(s));
-        Provider { a11y: crate::a11y::host(), shared, source: Default::default(), clients: HashMap::new(), sheets: HashMap::new() }
+        Provider::new(shared, Default::default(), lapis_host::session::current())
     }
 
     /// A compositor of which only the tree is real. It counts how often the tree is read.
@@ -1007,7 +1046,7 @@ mod tests {
             live.sources.insert(h as u64, Location { script_id: "12".into(), url: "file:///home/someone/project/src/components/main.tsx".into(), line: i as u32, column: 4 });
             if !text { parents.push(h); }
         }
-        let p = Provider { a11y: crate::a11y::host(), shared: live.shared.clone(), source: live.source.clone(), clients: HashMap::new(), sheets: HashMap::new() };
+        let p = Provider::new(live.shared.clone(), live.source.clone(), lapis_host::session::current());
         (Box::into_raw(Box::new(App { ui, root, inspect: Inspect(Some(live)), reads: Cell::new(0) })), p)
     }
     fn commit(app: *mut App) {
@@ -1069,6 +1108,36 @@ mod tests {
         drop(unsafe { Box::from_raw(app) });
         assert!(p.scene().is_none(), "the compositor is gone");
         assert!(send(&mut p, "a", "DOM.getDocument", value!({})).0.is_err());
+    }
+
+    /// The accessibility tree is kept while somebody reads roles, whichever way they came, and asks for the frame that builds it.
+    #[test]
+    fn roles_are_kept_for_their_readers_only() {
+        let host: Arc<lapis_host::session::WindowHostEndpoint> = Arc::default();
+        let _scope = lapis_host::session::enter(host.clone());
+        let mut p = provider(snapshot(1, &[(1, &[])]));
+        let a11y = crate::a11y::host();
+        let look = || value!({"once":true,"roles":true});
+        send(&mut p, "a", "DOM.getDocument", value!({"once":true})).0.unwrap();
+        assert!(!a11y.wanted() && !host.take_frame_request(), "a look without roles");
+        for (method, params) in [("DOM.enable", value!({})), ("DOM.getDocument", value!({})), ("DOM.getDocument", look())] {
+            send(&mut p, "a", method, params).0.unwrap();
+            assert!(a11y.wanted() && a11y.take_need_full() && host.take_frame_request(), "{method}");
+            send(&mut p, "b", "DOM.enable", value!({})).0.unwrap();
+            assert!(!host.take_frame_request(), "it is there already");
+            send(&mut p, "a", "DOM.disable", value!({})).0.unwrap();
+            assert!(a11y.wanted(), "b still reads");
+            p.disconnect("b");
+            assert!(!a11y.wanted() && host.take_frame_request(), "{method}");
+        }
+        let pending = |p: &mut Provider| send(p, "a", "DOM.getDocument", look()).0.unwrap().field("rolesPending").as_bool();
+        assert_eq!(pending(&mut p), Some(true), "no frame yet");
+        let mut s = snapshot(1, &[(1, &[])]);
+        s.nodes.get_mut(&1).unwrap().semantic = Some(("window".into(), String::new()));
+        *p.shared.snapshot.lock() = Some(Arc::new(s));
+        assert_eq!(pending(&mut p), None);
+        drop(p);
+        assert!(!a11y.wanted(), "the session ended");
     }
 
     #[test]

@@ -298,7 +298,11 @@ export class InspectorGateway {
         if (shift) this.recorder?.mark("LAYOUT_SHIFT " + shift.ref + " " + shift.from.join(",") + " -> " + shift.to.join(","));
         return { overflow: issues.map(i => i.ref + ">" + i.parent), shifted: !!shift };
       },
-      tree: () => target.elements.signature(query),
+      // Read once: without a control client, whose leaving does it, nobody else would end this look.
+      tree: async () => {
+        try { return await target.elements.signature(query); }
+        finally { if (![...this.clients].some(c => c.control) && this.targets.get(target.thread) === target) this.command(target, "control", "DOM.disable"); }
+      },
     };
   }
 

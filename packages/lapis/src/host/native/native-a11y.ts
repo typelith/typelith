@@ -264,10 +264,14 @@ export class NativeAccessibility {
     }
     return this.semantics!.records();
   }
-  dispose(): void {
-    this.disposed = true;
+  /** Nobody wants the tree any more. */
+  deactivate(): void {
     this.semantics?.dispose();
     this.semantics = undefined;
+  }
+  dispose(): void {
+    this.disposed = true;
+    this.deactivate();
     const { hosts } = this.session.accessibility, at = hosts.indexOf(this);
     if (at >= 0) hosts.splice(at, 1);
   }
@@ -287,14 +291,17 @@ function hostOf(node: number): NativeAccessibility | undefined {
 }
 
 /**
- * Called by the frame loop after layout, before the scene (host/app.ts): activate when a screen reader asked for the tree, send the
- * changed records, let Rust add the geometry and hand the update to the platform, then the frame's announcements.
+ * Called by the frame loop after layout, before the scene (host/app.ts): activate when a screen reader or the inspector asked for the
+ * tree, and deactivate when the last of them left; send the changed records, let Rust add the geometry and hand the update to the platform, then the frame's announcements.
  */
 export function a11yFrame(now: number): void {
   const state = getNativeSession().accessibility, { hosts } = state;
   if (hosts.length === 0) return;
+  if (!getNativeHost().a11yWanted()) {
+    for (const h of hosts) h.deactivate();
+    return;
+  }
   if (hosts[0]!.semantics === undefined) {
-    if (!getNativeHost().a11yWanted()) return;
     // One window tree: the first host that can build it (later NativeHosts mounted into the same window are part of it)
     for (const h of hosts) { h.activate(); if (h.semantics !== undefined) break; }
   }

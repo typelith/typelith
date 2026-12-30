@@ -64,7 +64,7 @@ fn same_scene_deduplicates_pixels_and_quota_and_keeps_distinct_allocations() {
     use crate::{image::{Decoded, ImageTable}, images::Images};
     use lith_inspector::dev::{merge, SnapshotError};
 
-    let provider = Provider { a11y: crate::a11y::host(), shared: Arc::default(), source: Default::default(), clients: Default::default(), sheets: Default::default() };
+    let provider = Provider::new(Arc::default(), Default::default(), lapis_host::session::current());
     let mut table = ImageTable::default();
     let mut render = Images::default();
     let id = table.add(Decoded { width: 2, height: 2, pixels: vec![0; 4] }).unwrap();
@@ -114,12 +114,7 @@ fn only_acknowledged_scenes_pair_with_a_presented_atlas() {
     let config = Config { width: 32, height: 32, ..Config::default() };
     let mut session = Session::start_with(config, crate::Display::reference()).unwrap();
     let _scope = session.enter();
-    let provider = Provider { a11y: crate::a11y::host(),
-        shared: crate::a11y::ui().inspect.clone(),
-        source: Default::default(),
-        clients: Default::default(),
-        sheets: Default::default(),
-    };
+    let provider = Provider::new(crate::a11y::ui().inspect.clone(), Default::default(), lapis_host::session::current());
     let mut ui = Ui::default();
     let root = ui.create_element(1);
     let mut producer = Producer::new(root);

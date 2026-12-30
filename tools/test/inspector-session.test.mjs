@@ -70,7 +70,7 @@ async function start(t, dir, options, counted = false) {
     child.send("work");
     return (await reply)[0];
   };
-  return { inspect, command, rpc, work: sessionWork, session: JSON.parse(readFileSync(file, "utf8")), reported: marker => { alive(); return err.includes("[probe] " + marker); } };
+  return { inspect, command, rpc, work: sessionWork, session: JSON.parse(readFileSync(file, "utf8")), reported: marker => { alive(); return err.includes("[probe] " + marker); }, written: () => { alive(); return err; } };
 }
 
 const source = `function twice(n: number): number {
@@ -237,6 +237,72 @@ test("headless UI inspection, capture and interaction via CLI", { timeout: 30000
   await inspect("scroll", ref("scroll"), "32");
   const markers = ["clicked", "input=hello", "key=Enter", "scrolled"];
   await until(AbortSignal.any([t.signal, AbortSignal.timeout(5000)]), () => markers.every(reported));
+});
+
+// Roles and names cost as much as the rest of a frame. The page reports when it starts and stops keeping them.
+const rolesPage = `import { View, Text } from "@lapisui/core";
+import { Button } from "@lapisui/primitives/button";
+import { accessibility, renderNativeTest } from "@lapisui/core/native-test";
+const app = renderNativeTest(() => <View class="flex flex-col w-full h-full bg-white">
+  <Button class="w-32 h-8" onClick={() => console.error("[probe] clicked")}><Text>Go</Text></Button>
+</View>, { width: 200, height: 160, mode: "vsync" });
+async function loop() {
+  let i = 0, was = false;
+  for (;;) {
+    await app.frameAsync();
+    const { active } = accessibility();
+    if (active !== was) console.error("[probe] roles=" + (was = active) + ";");
+    if (++i === 10) console.error("[probe] ready");
+  }
+}
+void loop();
+`;
+test("a program keeps roles only while a client reads them, whichever way it came", { timeout: 300000 }, async t => {
+  const dir = probeDir("inspect-roles");
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "inspect-roles", type: "module",
+    dependencies: { "@lapisui/core": "file:../.." }, lith: { macros: { "@lapisui/compiler": {} } } }));
+  const project = join(dir, "tsconfig.json");
+  writeFileSync(project, JSON.stringify({ files: ["main.tsx"] }));
+  probeProject(dir);
+  writeFileSync(join(dir, "main.tsx"), rolesPage);
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { inspect, reported, written, session } = await start(t, dir, ["--project", project]);
+  await inspect("invoke", "Runtime.runIfWaitingForDebugger");
+  await until(t.signal, () => reported("ready"));
+  const seen = () => [...written().matchAll(/\[probe\] roles=(\w+);/g)].map(m => m[1] === "true");
+  assert.deepEqual(seen(), [], "nobody looked yet");
+  let looks = 0;
+  const became = async on => {
+    if (on) looks++;
+    const expected = Array.from({ length: looks * 2 - Number(on) }, (_, i) => i % 2 === 0);
+    await until(t.signal, () => seen().length >= expected.length);
+    assert.deepEqual(seen(), expected);
+  };
+  // The first look has the roles already.
+  const { nodes } = await inspect("tree");
+  assert.ok(nodes.some(n => n.role === "button" && n.name === "Go"), JSON.stringify(nodes));
+  await became(true);
+  await became(false);
+  await inspect("click", "--role", "button", "--name", "Go");
+  await until(t.signal, () => reported("clicked"));
+  await became(true);
+  await became(false);
+  // The recorder lints after the click, when nobody is connected. The dump waits for that and reads the tree once.
+  const { dir: record } = await inspect("record", "dump");
+  await became(true);
+  await became(false);
+  assert.match(readFileSync(join(record, "final-tree.txt"), "utf8"), /button Go/);
+  // DevTools
+  const page = "ws://127.0.0.1:" + session.port + "/page";
+  const c = await connect(page, t.signal);
+  await c.call("DOM.enable");
+  await became(true);
+  await c.call("DOM.disable");
+  await became(false);
+  await c.call("DOM.getDocument", { depth: 1 });
+  await became(true);
+  c.close();
+  await became(false);
 });
 
 const pointerPage = `import { View, Text } from "@lapisui/core";

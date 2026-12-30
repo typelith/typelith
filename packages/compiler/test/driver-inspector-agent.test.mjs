@@ -173,7 +173,7 @@ test("a tree command leaves no document behind; what a control client opened end
   request("Lith.getTree");
   respond("Lith.frameStatus", { frame: 5 });
   await turn();
-  assert.deepEqual(messages.at(-1).params, { depth: -1, once: true });
+  assert.deepEqual(messages.at(-1).params, { depth: -1, once: true, roles: true });
   respond("DOM.getDocument", { root: { children: [] } });
   await turn();
   const ended = () => messages.filter(m => m.owner === "control" && m.method.endsWith(".disable")).map(m => m.method);
@@ -184,6 +184,42 @@ test("a tree command leaves no document behind; what a control client opened end
   assert.deepEqual(ended(), []);
   reconnect();
   assert.deepEqual(ended(), ["DOM.disable", "Overlay.disable"]);
+});
+
+test("a look that needs roles waits for the frame that brings them, but not for ever", async () => {
+  const { Elements } = await import("../src/driver/inspector/agent.ts");
+  const root = { children: [{ backendNodeId: 1, localName: "view" }] };
+  let after = 3;
+  const asked = [];
+  const query = async (method, { roles }) => {
+    assert.equal(method, "DOM.getDocument");
+    asked.push(roles);
+    return roles && asked.length <= after ? { rolesPending: true } : { root };
+  };
+  assert.equal((await new Elements().handle(query, "Lith.getTree", {})).nodes.length, 1);
+  assert.deepEqual(asked, [true, true, true, true]);
+  // A program that draws no frame is shown without roles.
+  after = Infinity;
+  assert.equal((await new Elements().handle(query, "Lith.getTree", {})).nodes.length, 1);
+  assert.equal(asked.at(-1), false);
+});
+
+test("the recorder keeps no roles alive: its lint asks for none, its last tree lets go of them", async t => {
+  const { gateway, messages, respond, reconnect, request } = await session(t);
+  const turn = () => new Promise(resolve => setImmediate(resolve));
+  const probe = gateway.probe(gateway.targets.get(0));
+  const look = async (work, roles) => {
+    const from = messages.length, done = work();
+    assert.equal(messages.at(-1).params.roles, roles);
+    respond("DOM.getDocument", { root: { children: [] } });
+    await done;
+    await turn();
+    return messages.slice(from).map(m => m.method);
+  };
+  assert.deepEqual(await look(() => probe.layout(), false), ["DOM.getDocument"]);
+  assert.deepEqual(await look(() => probe.tree(), true), ["DOM.getDocument"], "the control client is there, and its leaving ends the look");
+  gateway.clients.clear();
+  assert.deepEqual(await look(() => probe.tree(), true), ["DOM.getDocument", "DOM.disable"]);
 });
 
 test("why a condition stopped the program is in the logs of `lith inspect`", async t => {
