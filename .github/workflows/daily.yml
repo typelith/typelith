@@ -4,8 +4,9 @@
 # run. A red run opens an issue, or comments on the open one. On Mondays old builds of main are deleted from the package.
 name: daily
 on:
+  # It takes most of the machines for hours, so it starts when few people work on pull requests
   schedule:
-    - cron: "17 2 * * *"
+    - cron: "17 18 * * *"
   workflow_dispatch:
 permissions:
   contents: read
