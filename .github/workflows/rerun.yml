@@ -1,5 +1,6 @@
-# A run of main or daily in which GitHub found no machine for a job is run again, its failed jobs only, at most five times in all.
-# A job that is red for any other reason is never repeated by this: then nothing is run again. It reads no sources.
+# A run of main or daily in which GitHub found no machine for a job runs that job again, with those that need it, at most five
+# attempts in all. A job that is red for any other reason is never repeated by this. GitHub starts one job alone in an attempt, so
+# beside a real red the jobs without a machine come back one at a time. It reads no sources.
 name: rerun
 on:
   workflow_run:
@@ -31,26 +32,33 @@ jobs:
             if (!response.ok) throw Error(`${method} ${path}: ${response.status}`);
             return method === "GET" ? response.json() : undefined;
           }
-          async function red() {
+          async function jobsOf(path) {
             const jobs = [];
             for (let page = 1; ; page++) {
-              const { total_count, jobs: more } = await api(`actions/runs/${RUN}/attempts/${ATTEMPT}/jobs?per_page=100&page=${page}`);
+              const { total_count, jobs: more } = await api(`actions/runs/${RUN}/${path}per_page=100&page=${page}`);
               jobs.push(...more);
-              if (!more.length || jobs.length >= total_count) return jobs.filter(job => !["success", "skipped", "neutral"].includes(job.conclusion));
+              if (!more.length || jobs.length >= total_count) return jobs;
             }
           }
-          const bad = await red();
-          let why = bad.length ? "" : "no job is red";
+          const bad = (await jobsOf(`attempts/${ATTEMPT}/jobs?`)).filter(job => !["success", "skipped", "neutral"].includes(job.conclusion));
+          // An attempt lists a job that it did not run again as a copy, with its times but maybe without its annotations
+          const every = bad.length ? await jobsOf("jobs?filter=all&") : [];
+          const lost = [];
           for (const job of bad) {
-            const notes = await api(`check-runs/${job.id}/annotations?per_page=100`);
-            if (!notes.some(note => note.message.includes(LOST))) { why = `${job.name} is red for another reason`; break; }
+            for (const same of every.filter(other => other.name === job.name && other.started_at === job.started_at)) {
+              const notes = await api(`check-runs/${same.id}/annotations?per_page=100`);
+              if (notes.some(note => note.message.includes(LOST))) { lost.push(job); break; }
+            }
           }
+          let why = lost.length ? "" : "no job lacked a machine";
           // a newer run of the branch says what this one would
           if (!why && String((await api(`actions/workflows/${WORKFLOW}/runs?branch=${encodeURIComponent(BRANCH)}&per_page=1`)).workflow_runs[0].id) !== RUN) why = "a newer run exists";
           if (why) console.log(`Nothing is run again: ${why}.`);
           else {
-            console.log(`No machine for ${bad.map(job => job.name).join(", ")}. Run again in ${PAUSE_SECONDS} s.`);
+            // all at once, unless that would repeat a real red
+            const alone = lost.length < bad.length ? lost[0] : undefined;
+            console.log(`No machine for ${lost.map(job => job.name).join(", ")}. ${alone ? alone.name : "All"} run again in ${PAUSE_SECONDS} s.`);
             await new Promise(done => setTimeout(done, PAUSE_SECONDS * 1000));
-            await api(`actions/runs/${RUN}/rerun-failed-jobs`, "POST");
+            await api(alone ? `actions/jobs/${alone.id}/rerun` : `actions/runs/${RUN}/rerun-failed-jobs`, "POST");
           }
           EOF
