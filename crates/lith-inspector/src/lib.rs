@@ -3,6 +3,8 @@
 #![forbid(unsafe_code)]
 #![cfg(lith_inspect)]
 
+// A panic hook tells a panic that somebody catches from one that ends the process.
+#![cfg_attr(lith_inspect, feature(panic_can_unwind))]
 pub use lith_dev_transport::configure;
 use std::{
     io,
