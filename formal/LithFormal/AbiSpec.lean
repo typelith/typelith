@@ -20,6 +20,8 @@ def HF_HAS_WEAK : BitVec 32 := 0x2000000
 def HF_LARGE_BLOCK : BitVec 32 := 0x4000000
 def HF_SHARED_ASCII : BitVec 32 := 0x8000000
 def HF_IN_ZCT : BitVec 32 := 0x10000000
+-- The object has a number in the table of the inspector, which has to hear of its death.
+def HF_NUMBERED : BitVec 32 := 0x20000000
 def HF_STATIC : BitVec 32 := 0x40000000
 def OBJECT_EXT_SLOT : BitVec 32 := 0x0
 def OBJECT_FIRST_FIELD : BitVec 32 := 0x1
@@ -185,6 +187,7 @@ def constants : List Constant := [
   ⟨"HF_LARGE_BLOCK", "u32", HF_LARGE_BLOCK.toNat, false⟩,
   ⟨"HF_SHARED_ASCII", "u32", HF_SHARED_ASCII.toNat, false⟩,
   ⟨"HF_IN_ZCT", "u32", HF_IN_ZCT.toNat, false⟩,
+  ⟨"HF_NUMBERED", "u32", HF_NUMBERED.toNat, false⟩,
   ⟨"HF_STATIC", "u32", HF_STATIC.toNat, false⟩,
   ⟨"OBJECT_EXT_SLOT", "u32", OBJECT_EXT_SLOT.toNat, false⟩,
   ⟨"OBJECT_FIRST_FIELD", "u32", OBJECT_FIRST_FIELD.toNat, false⟩,
@@ -709,15 +712,15 @@ theorem arm32Layout :
     TableEntry.arm32.size = 8 ∧ ClosureObject.arm32.offsets = [0, 8, 12, 16] ∧
     Isolate.arm32.offsets = [0, 4, 8, 12, 12, 12] ∧ Message.arm32.size = 32 := by decide
 
-def HF_ALL : BitVec 32 := HF_READ_ONLY ||| HF_HAS_WEAK ||| HF_LARGE_BLOCK ||| HF_SHARED_ASCII ||| HF_IN_ZCT ||| HF_STATIC
+def HF_ALL : BitVec 32 := HF_READ_ONLY ||| HF_HAS_WEAK ||| HF_LARGE_BLOCK ||| HF_SHARED_ASCII ||| HF_IN_ZCT ||| HF_NUMBERED ||| HF_STATIC
 
 def memberFlags : List (BitVec 32) := [MEMBER_READONLY, MEMBER_METHOD, MEMBER_GETTER,
   MEMBER_SETTER, MEMBER_REFLECT, MEMBER_NON_ENUMERABLE, MEMBER_STDLIB_GLOBAL,
   MEMBER_NON_CONFIGURABLE, MEMBER_HIDDEN, MEMBER_GLOBAL, MEMBER_INHERITED]
 
 theorem dynamicGc_disjoint :
-    HF_IN_ZCT &&& HF_HAS_WEAK = 0 ∧
-    (HF_IN_ZCT ||| HF_HAS_WEAK) &&& (TYPE_ID_MASK ||| HF_STATIC ||| HF_LARGE_BLOCK ||| HF_SHARED_ASCII ||| HF_READ_ONLY) = 0 ∧
+    HF_IN_ZCT &&& HF_HAS_WEAK = 0 ∧ HF_IN_ZCT &&& HF_NUMBERED = 0 ∧ HF_HAS_WEAK &&& HF_NUMBERED = 0 ∧
+    (HF_IN_ZCT ||| HF_HAS_WEAK ||| HF_NUMBERED) &&& (TYPE_ID_MASK ||| HF_STATIC ||| HF_LARGE_BLOCK ||| HF_SHARED_ASCII ||| HF_READ_ONLY) = 0 ∧
     BIRTH_REGISTER_ZCT ≠ BIRTH_SKIP_ZCT := by decide
 
 theorem headerMask_disjoint : TYPE_ID_MASK &&& HF_ALL = 0 := by decide

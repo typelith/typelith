@@ -223,7 +223,7 @@ impl Objects {
             .filter(|h| h.owner == owner)
             .ok_or_else(|| unavailable("Invalid objectId"))?
             .clone();
-        let writable = heap::id(heap, handle.value).is_some();
+        let writable = heap::owned(heap, handle.value);
         let id = heap::read_id(heap, handle.value).ok_or_else(|| unavailable("Object retired"))?;
         match method {
             "Runtime.releaseObject" => {

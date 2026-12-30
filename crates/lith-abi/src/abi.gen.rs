@@ -20,6 +20,7 @@ pub const HF_HAS_WEAK: u32 = 33554432;
 pub const HF_LARGE_BLOCK: u32 = 67108864;
 pub const HF_SHARED_ASCII: u32 = 134217728;
 pub const HF_IN_ZCT: u32 = 268435456;
+pub const HF_NUMBERED: u32 = 536870912;
 pub const HF_STATIC: u32 = 1073741824;
 pub const OBJECT_EXT_SLOT: u32 = 0;
 pub const OBJECT_FIRST_FIELD: u32 = 1;

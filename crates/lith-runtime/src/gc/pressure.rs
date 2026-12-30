@@ -68,9 +68,9 @@ impl Heap {
                             return;
                         }
                         self.gc.shared_blocks.remove(&id);
+                        #[cfg(lith_inspect)]
+                        crate::inspect_heap::retire_block(id);
                     }
-                    #[cfg(lith_inspect)]
-                    self.allocator.ids.shared_block(id, adding);
                     e.length
                 }
                 BytesSource::External(e) => e.length,

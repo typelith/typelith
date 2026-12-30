@@ -318,13 +318,25 @@ pub(crate) fn roots() -> (Vec<Value>, Vec<Value>) {
     )
 }
 
-pub(crate) fn allocated(id: u64, bytes: usize) {
+/// A block is born in a heap that is sampled.
+/// # Safety
+/// `p` is that block: nothing of it is written but the header.
+#[cold]
+pub(crate) unsafe fn allocated(p: *mut lith_abi::ObjectHeader, bytes: usize) {
     SAMPLES.with_borrow_mut(|s| {
         if s.allocations.as_mut().is_some_and(|a| a.due(bytes)) {
-            let frames = unsafe { s.materialize_stack() };
-            s.allocations.as_mut().unwrap().record(id, bytes, &frames);
+            let frames = s.materialize_stack();
+            s.allocations.as_mut().unwrap().record(heap::number(p), bytes, &frames);
         }
     });
+}
+#[cfg(test)]
+pub(crate) fn sample_every(bytes: usize) {
+    SAMPLES.with_borrow_mut(|s| s.allocations = (bytes != 0).then(|| Allocations::new(bytes)));
+}
+#[cfg(test)]
+pub(crate) fn sampled() -> usize {
+    SAMPLES.with_borrow(|s| s.allocations.as_ref().unwrap().live())
 }
 pub(crate) fn freed(id: u64) {
     let _ = SESSION.try_with(|s| {
@@ -364,6 +376,7 @@ impl Drop for Guard {
         SHADOW.set(Vec::new());
         OBJECTS.set(Objects::default());
         SAMPLES.set(Samples::default());
+        heap::forget();
         // Drop the session (including its eval arena) after all thread-local roots.
         SESSION.set(None);
         PENDING_RETIRED.set(Vec::new());
@@ -462,6 +475,7 @@ fn pump(heap: *mut Heap, iso: *mut Isolate, exception: Option<(Value, bool)>) {
                 lith_inspector::dev::set_sink(None);
                 dev::set_locator(None);
                 OBJECTS.set(Objects::default());
+                if let Some(heap) = unsafe { heap.as_mut() } { heap.allocator.sampled = false; }
                 SAMPLES.with_borrow_mut(|samples| {
                     samples.tracing = false;
                     samples.cpu = None;
@@ -1013,6 +1027,7 @@ impl Session {
                     && self.sampler.as_deref() == Some(owner)
                 {
                     self.sampler = None;
+                    heap.allocator.sampled = false;
                     SAMPLES.with_borrow_mut(|s| s.allocations = None);
                 }
                 if method == "disconnect" {
@@ -1057,6 +1072,7 @@ impl Session {
                 self.sampler = Some(owner.into());
                 let interval = p.field("samplingInterval").as_u64().unwrap_or(0) as usize;
                 SAMPLES.with_borrow_mut(|s| s.allocations = Some(Allocations::new(interval)));
+                heap.allocator.sampled = true;
             }
             "HeapProfiler.stopSampling" | "HeapProfiler.getSamplingProfile" => {
                 if self.sampler.as_deref() != Some(owner) {
@@ -1066,6 +1082,7 @@ impl Session {
                     .with_borrow(|s| s.allocations.as_ref().unwrap().profile(|f| self.debug.call(f)));
                 if method == "HeapProfiler.stopSampling" {
                     self.sampler = None;
+                    heap.allocator.sampled = false;
                     SAMPLES.with_borrow_mut(|s| s.allocations = None);
                 }
                 return Ok(value!({"profile":profile}));

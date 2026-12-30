@@ -71,10 +71,10 @@ impl Session {
         let value = OBJECTS
             .with_borrow(|o| o.memory_target(owner, id))
             .ok_or_else(unavailable)?;
-        // SAFETY: handles pin their allocation, id validates heap membership,
+        // SAFETY: handles pin their allocation, `owned` validates heap membership,
         // and the owner does not pump, execute JS or collect during this read.
         let (base, size, header) = unsafe {
-            heap::id(heap, value).ok_or_else(unavailable)?;
+            heap::owned(heap, value).then_some(()).ok_or_else(unavailable)?;
             let ptr = value.0 as *mut ObjectHeader;
             let header = *ptr;
             if header.type_id() == TYPE_BYTES {

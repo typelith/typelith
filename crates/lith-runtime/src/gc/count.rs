@@ -172,12 +172,12 @@ pub unsafe fn birth(heap: &mut Heap, object: *mut ObjectHeader, policy: Birth) {
         (*object).ref_count,
     );
 }
-/// Initialize a fresh allocator block. Its only possible flag is LARGE,
-/// and it has no counts or table entries yet. Registration cannot collect,
+/// Initialize a fresh allocator block. Its only possible flags are LARGE
+/// and, when its birth was sampled, NUMBERED; it has no counts or table entries yet. Registration cannot collect,
 /// so publish the type and the registration flag in one header store.
 #[inline(always)]
 pub(crate) unsafe fn init_birth(heap: &mut Heap, object: *mut ObjectHeader, id: TypeId, policy: Birth) {
-    let flags = id.0 | ((*object).type_and_flags & HF_LARGE_BLOCK);
+    let flags = id.0 | ((*object).type_and_flags & (HF_LARGE_BLOCK | HF_NUMBERED));
     if heap.collects() {
         register_birth(heap, object, policy, flags, 0);
     } else {

@@ -283,6 +283,11 @@ impl Allocations {
         );
     }
 
+    /// How many of the sampled objects live.
+    pub fn live(&self) -> usize {
+        self.live.len()
+    }
+
     pub fn free(&mut self, id: u64) {
         if let Some(sample) = self.live.remove(&id) {
             self.tree.nodes[sample.leaf].weight -= sample.size;
