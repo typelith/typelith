@@ -21,6 +21,7 @@ The reference is Node 26.12.1. "Node" below means that version.
 - A target of literal types is checked for its literals. An invalid `Intl` option or digest name that is hidden behind `as` fails at the cast, not as a `RangeError` in the library.
 - A target of a tuple type is checked for its length and its elements, a class for the class of the instance, `bigint` for a bigint.
 - A method checks its receiver: calling it on `null` or on an object of another class throws at its entry.
+- An array of a class can hold an object of a sister class, put there through an array of the base class. A method call on such an element runs the object's own method, as in Node, or throws: a release build may have made the call direct to the class of the array.
 - A variable without an annotation holds every type that is written to it. Using it as the type that narrowing promises is checked, because a closure may have written another type.
 - A generic interface whose members accept a primitive in one instance and not in another is checked as well.
 

@@ -80,6 +80,7 @@ function captureCount(fl: FuncLowerer, root: NodeId): number {
  */
 export function lowerCoroutine(make: (kind: FuncKind) => FuncLowerer, declIdx: number, kind: FuncKind, retType: number, defIdx: number, thisType = 0): MirFunc[] {
   const stepFl = make(FK_NORMAL);
+  stepFl.selfType = thisType;
   const seg = stepFl.seg;
   const decl = seg.getDecl(declIdx);
   const ck = coroKindOf(decl.flags);
@@ -125,7 +126,7 @@ function lowerStep(fl: FuncLowerer, defIdx: number, declIdx: number, hasSelf: bo
   const mode = body.newValue(VK_PARAM, MTY_NUMBER, 1);
   const value = body.newValue(VK_PARAM, MTY_UNKNOWN, 2);
   fl.coro = { kind, co, mode, value, stateSlot: layout.stateSlot, suspends: [] };
-  if (hasSelf) fl.self = fl.emit(OP_ENV_GET, 0, fl.env, layout.selfSlot);
+  if (hasSelf) fl.self = fl.emit(OP_ENV_GET, fl.selfType, fl.env, layout.selfSlot);
   const sigParams = fl.makeParamTypes(declIdx);
   const given = [
     ...sigParams,

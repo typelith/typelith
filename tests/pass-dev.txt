@@ -363,6 +363,7 @@ own/deviation-status-text
 own/deviation-temporal-gregorian-only
 own/deviation-temporal-restored-calendar
 own/deviation-typedarray-nonnull
+own/devirt-receiver-unused
 own/devirt-unproven-receiver
 own/dict-array-union-passthrough
 own/dict-numeric-keys-order

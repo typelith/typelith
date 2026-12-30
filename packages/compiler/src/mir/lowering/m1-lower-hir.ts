@@ -100,7 +100,7 @@ export class FuncLowerer {
   retType = MTY_VOID;
   private readonly declared = new Set<number>();
   self = -1;
-  /** Type of the self parameter: T for `function (this: T)`; 0 for methods and constructors, where the first HK_THIS sets it. */
+  /** Type of the self parameter: the class of a method or constructor, T for `function (this: T)`. */
   selfType = 0;
   env = -1;
   /** Lowering state of a coroutine step function (m1-lower-coro.ts); undefined for plain functions. */
@@ -611,7 +611,6 @@ export class FuncLowerer {
         if (this.self < 0) {
           throw this.ice(n, "HK_THIS outside a class method or constructor: an object-literal method that uses `this` needs the front end's receiver marker");
         }
-        if (this.body.valueType(this.self) === 0) this.body.setValueType(this.self, ty);
         return this.kind === FK_CTOR ? this.ctorReceiver() : this.self;
       }
       case HK_LOCAL_GET: {
@@ -1387,7 +1386,9 @@ export function lowerModuleHirToMir1(seg: ReadableSeg, view: ProgramView, select
     const kind: FuncKind = decl.kind === DECL_CTOR ? FK_CTOR : decl.kind === DECL_FUNC || isStatic ? FK_NORMAL : FK_METHOD;
     // `function (this: T, …)` and static methods / accessors that use this (T = typeof C): this is the first parameter of the direct
     // entry (type T); the closure adapter entry unpacks this_val by T
-    const thisType = decl.kind === DECL_FUNC || isStatic ? funcThisTypeOf(types, decl.typeId as number) : 0;
+    // The receiver of a method is of its class, also when the body never reads `this`: an inlined call checks its receiver by this type.
+    const thisType = decl.kind === DECL_FUNC || isStatic ? funcThisTypeOf(types, decl.typeId as number)
+      : decl.ownerDecl >= 0 ? seg.getDecl(decl.ownerDecl).typeId as number : 0;
     const hasSelf = kind === FK_METHOD || kind === FK_CTOR || thisType !== 0;
     const usesThis = hasSelf && (bodyUsesThis(seg, decl.bodyNode) || bodyUsesThis(seg, decl.parameterInit));
     const sig = funcSigOf(types, decl.typeId as number);
