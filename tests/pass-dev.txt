@@ -1128,6 +1128,7 @@ own/tuple-changed-by-alias
 own/tuple-length-checks
 own/tuple-length-free
 own/tuple-multireturn
+own/tuple-union-members
 own/type-import-unevaluated
 own/type-predicate-param-push
 own/typed-array-detached
