@@ -1,4 +1,4 @@
-// lith-formal sha256 dcf2fc990b0483c5e83654fbb134859ff5bbc10ec4ca0da20bf8ecec2771c338
+// lith-formal sha256 a15f426273717f7aeaeb456d5d12ad0065b7932f2dfad34842bd6b4c2a5a45b4
 // Generated from LithFormal/AbiSpec.lean; edit the specification.
 export const ABI_BOUNDARY_V1: readonly (readonly string[])[] = [
   ["AbiManifestV1", "1"],

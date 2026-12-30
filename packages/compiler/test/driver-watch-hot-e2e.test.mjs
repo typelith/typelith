@@ -195,6 +195,9 @@ setInterval(() => {
     }
 });
 
+// The message and the frame the throw is in: function, file, line and column of the version that runs.
+const thrownAt = line => new RegExp(`expected a number, got undefined[^\\n]*\\n +at read \\(\\S*read\\.ts:${line}:\\d+\\)`);
+
 test('compiler errors follow the replacement body across hot generations', { timeout: 190000 }, async t => {
   const dir = watchDir(t, 'lith-hot-errors-');
   const main = join(dir, 'main.ts');
@@ -206,16 +209,16 @@ ${"\n".repeat(n)}  return xs[${n}]! + 1;
 let last = "";
 setInterval(() => {
   try { read([]); } catch (e) {
-    if (e instanceof TypeError && last !== e.message) { last = e.message; console.error(last); }
+    if (e instanceof TypeError && last !== e.stack) { last = e.stack!; console.error(last); }
   }
 }, 10);`);
   await using w = spawnWatch(main, watchCache());
-  await waitForMatch(w.getStderr, /expected a number, got undefined @watch-test:read\.ts#read:2\b/, COLD_START_MS);
+  await waitForMatch(w.getStderr, thrownAt(2), COLD_START_MS);
   await waitForMatch(w.getStderr, /\[hot-ready\]/);
   edit(2);
-  await waitForMatch(w.getStderr, /expected a number, got undefined @watch-test:read\.ts#read:4\b/);
+  await waitForMatch(w.getStderr, thrownAt(4));
   edit(1);
-  await waitForMatch(w.getStderr, /expected a number, got undefined @watch-test:read\.ts#read:3\b/);
+  await waitForMatch(w.getStderr, thrownAt(3));
   assert.doesNotMatch(w.getStderr(), /\[hot-(restart|rollback)\]/);
 });
 

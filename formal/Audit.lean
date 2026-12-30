@@ -346,6 +346,8 @@ audit_exports
     LithFormal.EngineHotReload.slowPath.hot_instanceof_refines,
     LithFormal.EngineHotReload.slowPath.release_instanceof,
     LithFormal.EngineHotReload.slowPath.direct_iff,
+    LithFormal.EngineHotReload.slowPath.unpatched_prefix_safe,
+    LithFormal.EngineHotReload.slowPath.patched_first,
     LithFormal.EngineHotReload.slowPath.read_old,
     LithFormal.EngineHotReload.slowPath.float_widen,
     LithFormal.EngineHotReload.slowPath.slot_lens,
