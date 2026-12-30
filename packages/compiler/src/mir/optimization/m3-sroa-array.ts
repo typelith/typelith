@@ -7,12 +7,13 @@ import type { MirBody, MirModule } from "../ir/body.ts";
 import { computeUseCounts } from "../analysis/derived.ts";
 import { arrayStorage } from "../legalization/m4-legalize-rep.ts";
 import {
-  IN_STR_CODE_UNITS, CALLC_THIS, OP_CALL_CLOSURE, OP_CLOSURE_MAKE, OP_CLOSURE_STATIC, OP_INTRINSIC, MTY_BOOLEAN, MTY_INT, MTY_NUMBER, MTY_UNDEFINED, MTY_UNKNOWN, OP_CONST_UNDEF, OP_CONVERT_WIDEN, OP_STRICT_EQ, T_BR, T_JUMP, VK_BLOCK_PARAM, packWord0, OP_ARR_GET, OP_ARR_LEN, OP_ARR_NEW, OP_CONST_NUM, REP_F64, VK_INST,
+  IN_STR_CODE_UNITS, CALLC_THIS, OP_CALL_CLOSURE, OP_CLOSURE_MAKE, OP_CLOSURE_STATIC, OP_INTRINSIC, MTY_BOOLEAN, MTY_INT, MTY_NUMBER, MTY_UNDEFINED, MTY_UNKNOWN, OP_CONST_UNDEF, OP_STRICT_EQ, T_BR, T_JUMP, VK_BLOCK_PARAM, packWord0, OP_ARR_GET, OP_ARR_LEN, OP_ARR_NEW, OP_CONST_NUM, REP_F64, VK_INST,
 } from "../ir/ops.ts";
 import type { AllocationFates } from "../analysis/escape-report.ts";
 import type { ProgramView } from "../ir/program-view.ts";
 import type { ProvenNarrow } from "../facts/release-facts.ts";
 import { funcThisTypeOf, repOfType } from "../ir/type-class.ts";
+import { readAs } from "./read-as.ts";
 
 /** Tells of a value whether it can only be a closure made in `body` whose function has no `this` parameter: its thunk ignores
  *  this_val (m5-thunks). The result of an inlined call is still a block parameter here, so all that reaches one is looked at. */
@@ -124,15 +125,13 @@ export function scalarReplaceArrays(body: MirBody, view: ProgramView, narrow: Pr
         body.setA(i, IN_STR_CODE_UNITS);
         body.setB(i, body.allocExtra([elems.length, ...elems.map(v => body.resolve(v))]));
       } else if (read.key !== undefined) {
-        projectDynamic(body, i, read.key, elems);
+        projectDynamic(view, body, i, read.key, elems);
       } else if (read.index === undefined) {
         const bits = splitF64(length);
         body.setOp(i, OP_CONST_NUM, 0);
         body.setA(i, bits.lo);
         body.setB(i, bits.hi);
       } else {
-        // The element keeps its own static type; a read typed differently (an `unknown` rest element holding a number)
-        // becomes a convert.widen to the read's type, so M4 sees the representation the read promised.
         let elem: number;
         if (elems.length === 0) {
           const bits = body.literalBits(body.valueDef(array), read.index);
@@ -144,9 +143,8 @@ export function scalarReplaceArrays(body: MirBody, view: ProgramView, narrow: Pr
           body.makeAlias(body.result(i), elem);
           body.removeInst(i);
         } else {
-          body.setOp(i, OP_CONVERT_WIDEN, 0);
-          body.setA(i, elem);
-          body.setB(i, t);
+          readAs(view, body, body.instBlock(i), i, body.result(i), elem, body.instSites.get(i));
+          body.removeInst(i);
         }
       }
     }
@@ -159,7 +157,7 @@ export function scalarReplaceArrays(body: MirBody, view: ProgramView, narrow: Pr
 
 // A bounded literal with a variable numeric index needs only equality tests. The
 // default edge returns undefined for fractional, negative, NaN and out-of-range keys.
-function projectDynamic(body: MirBody, i: number, operand: number, elems: readonly number[]): void {
+function projectDynamic(view: ProgramView, body: MirBody, i: number, operand: number, elems: readonly number[]): void {
   // Earlier projections in this pass may have turned the key or an element into an alias.
   const key = body.resolve(operand);
   const indexType = body.valueType(key) === MTY_INT ? MTY_INT : MTY_NUMBER;
@@ -167,10 +165,9 @@ function projectDynamic(body: MirBody, i: number, operand: number, elems: readon
   const tail = body.splitAfter(i);
   const r = body.result(i);
   body.removeInst(i);
-  body.setValueKind(r, VK_BLOCK_PARAM);
-  body.setValueType(r, MTY_UNKNOWN);
-  body.setValueDef(r, tail);
-  body.setBlockParams(tail, [r]);
+  const element = body.newValue(VK_BLOCK_PARAM, MTY_UNKNOWN, tail);
+  body.setBlockParams(tail, [element]);
+  readAs(view, body, tail, body.firstInst(tail), r, element, body.instSites.get(i));
   for (let k = 0; k < elems.length; k++) {
     const bits = splitF64(k);
     const index = body.emitValue(block, packWord0(OP_CONST_NUM), indexType, bits.lo, bits.hi);
