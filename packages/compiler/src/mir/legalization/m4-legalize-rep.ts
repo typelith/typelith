@@ -496,7 +496,8 @@ export function legalizeRep(view: ProgramView, inst: MirInstance): void {
         body.appendInst(b, packWord0(OP_CONST_UNDEF), u, 0, 0);
         body.setTermVal(b, u);
       }
-      else body.setTermVal(b, conv(body.resolve(tv), sig.ret, b, -1, -1));
+      // The caller takes a returned instance for one of the class without a check
+      else body.setTermVal(b, conv(body.resolve(tv), sig.ret, b, -1, -1, classDefOf(view.types, fn.retType)));
     }
     const edges = body.edges(b);
     if (edges.length > 0) {
@@ -636,11 +637,12 @@ class RepRules {
   }
 
   /**
-   * The class each SLOT_VAL operand requires (only for direct calls: given when the declared parameter type is a class; undefined for self and other operands).
+   * The class each SLOT_VAL operand requires (for direct calls and frame slots: given when the declared parameter or slot type is a class; undefined for self and other operands).
    * When m4 unboxes to REP_REF it checks the preorder interval of the narrower of this and the source type.
    */
   operandClasses(i: number): readonly (string | undefined)[] {
     const { view, body } = this;
+    if (body.op(i) === OP_LOCAL_SET) return [classDefOf(view.types, this.inst.func.localSlots[body.a(i)]!)];
     if (body.op(i) !== OP_CALL) return EMPTY_CLASSES;
     return callParamClassesOf(view, view.canonical(this.def(body.a(i))));
   }
