@@ -1,16 +1,16 @@
 // What the subset rules and the TIR writer both ask about syntax and types.
 import * as q from "lith:native:checker";
 import {
-  aliased, argumentExpression, argumentsOf, combinedNodeFlags, contextualType, declarations, end, expression,
+  aliased, argumentExpression, argumentsOf, combinedNodeFlags, contextualType, declarations, declaredType, end, expression,
   fileName, fileOf, hasModifier, hasSignatures, hasStaticModifier, indexInfosOf, indexKeyType, initializer, isFunctionLike, kind, literalText, metaKeyword, nodeFlags,
-  nodeName, objectFlags, parent, pos, shorthandValue, symbolAt, symbolFlags, text, typeAt, typeFlags, typeMembers, typeTarget, 
+  nodeName, objectFlags, parent, pos, shorthandValue, symbolAt, symbolFlags, symbolParent, text, typeAt, typeFlags, typeMembers, typeSymbol, typeTarget,
   type Checker, type Node, type Sym, type Type,
 } from "./checker.gen.ts";
 import {
   K_Block, K_CaseBlock, K_CatchClause, K_ClassDeclaration, K_ClassExpression, K_ClassStaticBlockDeclaration, K_ComputedPropertyName, K_ElementAccessExpression, K_ForInStatement,
   K_ForOfStatement, K_ForStatement, K_HeritageClause, K_Identifier, K_ImportKeyword, K_MetaProperty, K_MethodDeclaration, K_ModuleDeclaration, K_NewExpression, K_NoSubstitutionTemplateLiteral, K_NonNullExpression,
   K_ParenthesizedExpression, K_PropertyAccessExpression, K_PropertyAssignment, K_PropertyDeclaration, K_SatisfiesExpression, K_ShorthandPropertyAssignment,
-  K_SourceFile, K_StringLiteral, K_VariableDeclaration, K_VariableStatement, MF_Accessor, NF_BlockScoped, NF_Const, NF_Using, OF_Class, OF_Reference, SF_Alias, TF_NumberLike, TF_NumberLiteral, TF_Object, TF_String,
+  K_SourceFile, K_StringLiteral, K_VariableDeclaration, K_VariableStatement, MF_Accessor, NF_BlockScoped, NF_Const, NF_Using, OF_Class, OF_Reference, SF_Alias, TF_EnumLiteral, TF_NumberLike, TF_NumberLiteral, TF_Object, TF_String,
   TF_StringLike, TF_StringLiteral, TF_Undefined, TF_Union, TF_Null, TF_Void,
 } from "./flags.gen.ts";
 
@@ -207,3 +207,16 @@ export const isStringDictKey = (c: Checker, pattern: Node, name: Node): boolean 
 
 // Which primitives are assignable to an object type: `{ toString(): string }` holds a number at run time.
 export const ADMITS_STRING = 1, ADMITS_NUMBER = 2, ADMITS_BOOLEAN = 4, ADMITS_BIGINT = 8;
+
+/** The numeric enums that have all their members among `members`: a union of one with another type (`F | undefined`) lists them singly. */
+export function wholeEnums(c: Checker, members: readonly Type[]): Type[] {
+  const seen = new Set<Sym>(), out: Type[] = [];
+  for (const m of members) {
+    const sym = (typeFlags(m) & TF_EnumLiteral) !== 0 && (typeFlags(m) & TF_NumberLiteral) !== 0 ? symbolParent(typeSymbol(m)) : 0 as Sym;
+    if (!sym || seen.has(sym)) continue;
+    seen.add(sym);
+    const whole = declaredType(c, sym), all = typeFlags(whole) & TF_Union ? typeMembers(whole) : [];
+    if (all.length > 0 && all.every((e) => (typeFlags(e) & TF_NumberLiteral) !== 0 && members.includes(e))) out.push(whole);
+  }
+  return out;
+}

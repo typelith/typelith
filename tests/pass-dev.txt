@@ -405,6 +405,8 @@ own/encoding-buffer-tags
 own/entry-export
 own/enum-array-import
 own/enum-array-read
+own/enum-checks-kept
+own/enum-flags
 own/enum-member-shape-fold
 own/enum-receiver-methods
 own/equality-same-kind

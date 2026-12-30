@@ -1,0 +1,5 @@
+whole 3
+whole, a string TypeError
+member TypeError
+mixed TypeError
+strings TypeError

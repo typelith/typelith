@@ -8,7 +8,7 @@
 import * as q from "lith:native:checker";
 import {
   argumentExpression, assignedType, awaitedType, baseOfLiteral, bindingKey, bindingRest, declarationsOf, elements, expression, fileOf, flowStorageType, forInitializer, initializer, isAssignable, isDeclarationFile, isTuple, kind, left, memberTypeOf,
-  nodeName, nonNullable, operator, placeType, prefixOperand, prefixOperator, properties, propertyOf, readSymbol, right, shorthandDefault, shorthandValue, symbolAt, symbolName, symbolOfDeclaration, text, typeAt, typeFlags, typeNode, typeOfSymbol, unionOf, valueDeclaration,
+  nodeName, nonNullable, operator, placeType, prefixOperand, prefixOperator, properties, propertyOf, readSymbol, right, shorthandDefault, shorthandValue, symbolAt, symbolName, symbolOfDeclaration, text, typeAt, typeFlags, typeMembers, typeNode, typeOfSymbol, unionOf, valueDeclaration,
   whenFalse, whenTrue, type Node, type Sym, type Type,
 } from "../checker.gen.ts";
 import {
@@ -17,7 +17,7 @@ import {
   K_Parameter, K_ParenthesizedExpression, K_PrefixUnaryExpression, K_PropertyAccessExpression, K_PropertyAssignment, K_QuestionQuestionEqualsToken, K_QuestionQuestionToken, K_SatisfiesExpression, K_ShorthandPropertyAssignment,
   K_SpreadElement, K_StringLiteral, K_VariableDeclaration, K_VariableDeclarationList, TF_Any, TF_BigIntLiteral, TF_BooleanLike, TF_EnumLiteral, TF_Never, TF_Null, TF_NumberLiteral, TF_StringLiteral, TF_Undefined,
 } from "../flags.gen.ts";
-import { type Tree, unionMembers } from "../nodes.ts";
+import { type Tree, unionMembers, wholeEnums } from "../nodes.ts";
 import type { Unit } from "./unit.ts";
 
 const NONE = 0 as Type;
@@ -92,6 +92,19 @@ export class Stored {
   private saysMore(n: Node): boolean { return this.typeOf(n) !== typeAt(this.u.c, n); }
 
   private find(n: Node): Type {
+    const t = this.findStored(n), sym = kind(n) === K_Identifier || kind(n) === K_PropertyAccessExpression ? readSymbol(this.u.c, n) : 0 as Sym;
+    return t && sym && !isAny(t) ? this.wholeEnum(t, typeOfSymbol(this.u.c, sym)) : t;
+  }
+  /**
+   * `t` with every member of a numeric enum of which it has some and `declared` has all. `F.A | F.B` is a value of F, so a test that rules out
+   * one member leaves more than the others.
+   */
+  private wholeEnum(t: Type, declared: Type): Type {
+    const c = this.u.c, have = unionMembers(t);
+    for (const e of wholeEnums(c, unionMembers(declared))) if (typeMembers(e).some((m) => have.includes(m)) && !typeMembers(e).every((m) => have.includes(m))) t = unionOf(c, t, e);
+    return t;
+  }
+  private findStored(n: Node): Type {
     const c = this.u.c, flow = typeAt(c, n);
     if (!flow || isAny(flow)) return flow;
     switch (kind(n)) {
