@@ -620,9 +620,7 @@ async function watchLoop(
     let embeddedGroups: string[] = [];
     const buildDir = host.join(dir, `build-${epoch}`);
     const output = host.join(buildDir, host.platform === "win32" ? `prog-${epoch}.exe` : `prog-${epoch}`);
-    let nextState: HotImageState | undefined;
     const { objects } = await compileDevObjects({
-      initialImage: (ctx, mods) => { nextState = new HotImageState(ctx, mods); },
       discardText: true,
       frontend: fe,
       host,
@@ -631,7 +629,7 @@ async function watchLoop(
       manifest: { ...watchManifest, ...candidate.codegen },
       workDir: buildDir,
       objCache,
-      pool,
+      pool: pool ?? inlinePool(host, llvm),
       intlData: (groups, work) => {
         embeddedGroups = [...groups];
         return intlData(groups, work);
@@ -660,7 +658,8 @@ async function watchLoop(
     phase?.("relink");
     // All fallible preparation runs alongside the live process. Only the
     // handoff is exclusive, including database and port ownership.
-    if (!nextState) throw new Error("missing initial hot image");
+    // A context of its own: the one that emitCtxFor keeps follows the later compiles
+    const nextState = new HotImageState(devEmitContext({ ...fe, hirModules: new Map(fe.hirModules) }, { ...watchManifest, ...candidate.codegen }, watchRt));
     phase?.("preflight");
     if (epoch > 0 && gateway) {
       await gateway.hot.running();

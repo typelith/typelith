@@ -254,14 +254,13 @@ export function emitDevUnits(
 }
 
 function emissionPlan(fe: BackendInput, manifest: EmissionManifest, lowerMir: MirLowering,
-  intl: IntlDataRequest | undefined, closedWorld: boolean, initialImage?: CodegenInput["initialImage"]) {
+  intl: IntlDataRequest | undefined, closedWorld: boolean) {
   const fp = manifest.framePointers === true || manifest.lineTables === true;
   const lt = manifest.lineTables === true;
   const base = devEmitContext(fe, manifest, undefined, !closedWorld && manifest.hot === true);
   const mods = lowerMir(base.view, fe.hirModules);
   // What the MIR pipeline decided per function (copies, entries without a result) holds for the emitter too; dev decides nothing
   const ctx = { ...base, view: instanceView(base.view, mods) };
-  initialImage?.(ctx, mods);
   const keys = mods.map((m) => m.mir1.moduleKey);
   // Materialize std first in canonical module order. The root still runs
   // initializers in dependency order (keys), independent of object order.
@@ -347,8 +346,6 @@ export interface CodegenInput {
    * MIR and emission run serially on the main thread and the pool runs only LLVM per unit. Without it this is dev (the pool goes from HIR to .o per module).
    */
   readonly lowerMir?: MirLowering | undefined;
-  /** Watch consumes the same M1 and legalized instances as the initial emission. */
-  readonly initialImage?: (ctx: EmissionContext, mods: readonly ModuleMirInstances[]) => void;
   /** CLI only needs object paths and unit metadata. */
   readonly discardText?: boolean;
   /** Provider of the Intl data pack (driver/project/intl-data.ts): a program that uses Intl fails to build without it (see intlDataOf). */
@@ -376,14 +373,14 @@ function llvmSettings(input: CodegenInput): { spec: MachineSpec; pipeline: strin
 /** HIR to all .o files (no linking): throws BackendStageError on failure. */
 export async function compileDevObjects(input: CodegenInput): Promise<CodegenResult> {
   input.host.mkdirp(input.workDir);
-  if (input.pool && !input.lowerMir && !input.initialImage && input.linker !== "orc") return compilePooled(input, input.pool);
+  if (input.pool && !input.lowerMir && input.linker !== "orc") return compilePooled(input, input.pool);
   let archive: InlineArchive | undefined;
   if (input.lowerMir && input.toolchain.liblith !== undefined) {
     if (!input.llvm) throw new Error("release bitcode preparation requires the build LLVM context");
     archive = new InlineArchive(input.llvm, input.manifest.inlineMembers ?? input.host.readFile(input.toolchain.liblith), llvmSettings(input).spec);
   }
   const plan = emitting(() => emissionPlan(input.frontend, input.manifest, input.lowerMir ?? lowerProgramDev,
-    { provider: input.intlData, workDir: input.workDir }, input.linker === "orc" || !!input.lowerMir, input.initialImage));
+    { provider: input.intlData, workDir: input.workDir }, input.linker === "orc" || !!input.lowerMir));
   if (input.pool) return compileUnitsPooled(input, input.pool, plan, archive);
   const units = plan.emitters.map(emit => emitting(emit));
   units.push(...emitting(() => plan.roots(units)));

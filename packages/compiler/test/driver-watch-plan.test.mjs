@@ -553,6 +553,7 @@ test('rejected plans do not spend generations, registered aborts do', async () =
     export function read() { return new A().x + ${n}; }
     console.log(read());`, { stdClosure: true }), hotManifest());
   const image = new HotImageState(await context(0));
+  image.inspectBodies(); // reads the whole image, for the looks at its state below
   const next = await context(1);
   const reused = new Set(next.view.initOrder.filter(k => k !== 'demo:main.ts'));
   const sig = image.modules.get('demo:main.ts').instances.get('demo:main.ts#read').signature;
@@ -574,6 +575,7 @@ test('strict replay rejects a poisoned field tier on both sides', async () => {
     function write(a: A) { a.x = 2; }
     write(new A());`, { stdClosure: true }), hotManifest());
   const image = new HotImageState(input);
+  image.inspectBodies();
   const cert = image.modules.get('demo:main.ts').instances.get('demo:main.ts#write').certificate;
   const batch = { ctx: image.types.ctx, slots: [], fields: [], changed: [], retained: [] };
   for (const side of ['changed', 'retained']) {
@@ -581,4 +583,49 @@ test('strict replay rejects a poisoned field tier on both sides', async () => {
     assert.equal(checkHotPatch({ ...batch, [side]: [{ ...cert, tier: () => -1 }] }), false);
   }
   assert.equal(typeof cert.complete, 'function');
+});
+
+// A module of the image is read only when a plan needs it: across modules the plan must be the one over the whole image.
+async function planBothWays(before, after, edited) {
+  const manifest = hotManifest();
+  const context = async ({ 'main.ts': main, ...rest }) => devEmitContext(await compileSource(main, { stdClosure: true }, rest), manifest);
+  const decide = async whole => {
+    const old = await context(before);
+    const image = new HotImageState(old);
+    if (whole) image.inspectBodies();
+    const reused = new Set(old.view.initOrder.filter(k => k !== edited));
+    const plan = image.plan(await context({ ...before, ...after }), reused, 1);
+    return { restart: plan.restart, code: plan.issue?.code, symbol: plan.issue?.symbol, added: [...plan.added ?? []].sort(),
+      modules: [...plan.modules ?? []].sort(), text: plan.unit?.llText.split('\n').sort().join('\n') };
+  };
+  const [read, whole] = [await decide(false), await decide(true)];
+  assert.deepEqual(read, whole);
+  return read;
+}
+
+test('a changed field of a class reaches a module that gets its instances through another and never names it', async () => {
+  const files = {
+    'a.ts': 'export class A { x: number = 1; }',
+    'c.ts': 'import { A } from "./a.js"; export function make() { return new A(); }',
+    'b.ts': 'import { make } from "./c.js"; export function read() { return make().x; }',
+    'main.ts': 'import { read } from "./b.js"; console.log(read());',
+  };
+  const added = await planBothWays(files, { 'a.ts': 'export class A { x: number = 1; y: number = 2; }' }, 'demo:a.ts');
+  assert.equal(added.restart, undefined);
+  const retyped = await planBothWays(files, { 'a.ts': 'export class A { x: number | string = 1; }' }, 'demo:a.ts');
+  assert.equal(retyped.restart, undefined);
+});
+
+test('a changed constant or global reaches its readers behind a re-export', async () => {
+  const files = body => ({
+    'a.ts': 'export const K = 1; export const g = 2;',
+    'c.ts': 'export { K, g } from "./a.js";',
+    'b.ts': `import { K, g } from "./c.js"; ${body}`,
+    'main.ts': 'import { read } from "./b.js"; console.log(read());',
+  });
+  const edit = { 'a.ts': 'export const K = 3; export const g = 2;' };
+  const inBody = await planBothWays(files('export function read() { return K + g; }'), edit, 'demo:a.ts');
+  assert.equal(inBody.restart, undefined);
+  const inInit = await planBothWays(files('const twice = K * 2; export function read() { return twice + g; }'), edit, 'demo:a.ts');
+  assert.equal(inInit.code, 'module_init');
 });
