@@ -103,24 +103,35 @@ jobs:
         env:
           RUN: ${{ github.run_number }}
         run: node tools/ci/plan.mjs --main "$GITHUB_SHA" "$RUN"
+      # until main has published a release of this commit there is none to run with: that is main's to report, not a red of this job
+      - if: steps.plan.outputs.build == 'true'
+        run: |
+          why="NOT RUN: the compile cache was not verified, because no toolchain of $GITHUB_SHA is published yet"
+          echo "::warning title=compile cache not verified::$why"
+          echo "$why" >> "$GITHUB_STEP_SUMMARY"
       - id: shard
+        if: steps.plan.outputs.build != 'true'
         env:
           WARM: ${{ steps.plan.outputs.warm }}
         run: |
           node -e 'const { include } = JSON.parse(process.env.WARM), job = include[Math.floor(Date.now() / 864e5) % include.length]; require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `ids=${job.ids}\nshard=${job.shard}\n`)'
       - uses: ./.github/actions/toolchain
+        if: steps.plan.outputs.build != 'true'
         with:
           previous: ${{ steps.plan.outputs.fits }}
           runtime: false
           lith: false
       # without an entry nothing is verified, and the run is red
       - uses: ./.github/actions/compile-cache
+        if: steps.plan.outputs.build != 'true'
         with:
           step: ${{ steps.shard.outputs.ids }}
           shard: ${{ steps.shard.outputs.shard }}
           fail-on-cache-miss: true
-      - run: cargo fetch --locked
-      - env:
+      - if: steps.plan.outputs.build != 'true'
+        run: cargo fetch --locked
+      - if: steps.plan.outputs.build != 'true'
+        env:
           ID: ${{ steps.shard.outputs.ids }}
           SHARD: ${{ steps.shard.outputs.shard }}
           LITH_CACHE_VERIFY: "1"
