@@ -9,4 +9,4 @@ exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module 
   --classes 'lith/lapis/LapisContext lith/lapis/LapisAudio lith/lapis/LapisAudio$OpenCallback lith/lapis/LapisAudio$OpCallback lith/lapis/LapisAudio$StatusCallback lith/lapis/LapisAudio$TrackCallback lith/lapis/LapisAudio$CommandCallback android/content/Context' -- \
   --roots LapisContext,LapisAudio,Context \
   --members LapisAudio=openAudioPlayer,setNext,progress,play,pause,seek,playerStatus,watchPlayer,watchTracks,watchCommands,unwatchPlayer,setNowPlaying,closePlayer \
-  --members Context=getCacheDir
+  --members Context=-

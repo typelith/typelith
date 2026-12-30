@@ -12,7 +12,7 @@ exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module 
   -- \
   --roots LapisContext,LapisWindow,Context,Intent,IntentFilter,BroadcastReceiver,PowerManager,ConnectivityManager,ConnectivityManager_NetworkCallback,NetworkCapabilities \
   --members Context=registerReceiver,unregisterReceiver,getSystemService --members Intent=getIntExtra,getBooleanExtra,ACTION_BATTERY_CHANGED \
-  --members IntentFilter='<init>' --members BroadcastReceiver='<init>' \
+  --members IntentFilter='<init>' --members BroadcastReceiver=- \
   --members PowerManager=getCurrentThermalStatus --members LapisWindow=keepScreenOn --members '@LapisWindow=keepScreenOn' \
   --members ConnectivityManager=getActiveNetwork,getNetworkCapabilities,registerDefaultNetworkCallback,unregisterNetworkCallback --members 'ConnectivityManager$NetworkCallback'='<init>' \
   --members Network=getNetworkHandle --members NetworkCapabilities=hasCapability \

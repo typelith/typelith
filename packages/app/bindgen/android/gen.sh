@@ -13,9 +13,9 @@ exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module 
   --members Context=getPackageName,getFilesDir,getCacheDir,getContentResolver,startActivity,registerReceiver,unregisterReceiver \
   --members ContentResolver=getType,query \
   --members Intent='<init>,addFlags,getAction,getDataString,getType' \
-  --members IntentFilter='<init>,addAction' --members BroadcastReceiver='<init>' \
+  --members IntentFilter='<init>,addAction' --members BroadcastReceiver=- \
   --members Cursor='moveToFirst,getColumnIndex,getString,getLong,isNull,close' \
-  --members Uri='parse,getScheme,getLastPathSegment,toString' \
+  --members Uri=parse,getScheme,getLastPathSegment \
   --members File='<init>,mkdirs,getAbsolutePath' \
   --members Locale=getDefault,toLanguageTag,getCountry --members TimeZone=getDefault,getID --members DateFormat=is24HourFormat \
   --weave BroadcastReceiver \

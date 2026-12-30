@@ -16,12 +16,12 @@ exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module 
   --members BiometricManager='canAuthenticate,BIOMETRIC_SUCCESS,BIOMETRIC_ERROR_NO_HARDWARE,BIOMETRIC_ERROR_HW_UNAVAILABLE,BIOMETRIC_ERROR_NONE_ENROLLED' \
   --members BiometricPrompt='authenticate,BIOMETRIC_ERROR_CANCELED,BIOMETRIC_ERROR_USER_CANCELED,BIOMETRIC_ERROR_LOCKOUT,BIOMETRIC_ERROR_LOCKOUT_PERMANENT,BIOMETRIC_ERROR_NO_BIOMETRICS,BIOMETRIC_ERROR_HW_NOT_PRESENT,BIOMETRIC_ERROR_HW_UNAVAILABLE' \
   --members 'BiometricPrompt$Builder'='<init>,setTitle,setNegativeButton,build' \
-  --members 'BiometricPrompt$AuthenticationCallback'='<init>,onAuthenticationError,onAuthenticationSucceeded,onAuthenticationFailed' \
+  --members 'BiometricPrompt$AuthenticationCallback'='onAuthenticationError,onAuthenticationSucceeded,onAuthenticationFailed' \
   --members 'BiometricPrompt$AuthenticationResult'=getCryptoObject \
   --members 'BiometricPrompt$CryptoObject'='<init>,getCipher' \
   --members DialogInterface=BUTTON_NEGATIVE \
   --members CancellationSignal='<init>,cancel' \
-  --members Executor=execute \
+  --members Executor=- \
   --members 'KeyGenParameterSpec$Builder'='<init>,setBlockModes,setEncryptionPaddings,setKeySize,setRandomizedEncryptionRequired,setUnlockedDeviceRequired,setUserAuthenticationRequired,setInvalidatedByBiometricEnrollment,build' \
   --members KeyGenParameterSpec=getKeystoreAlias \
   --members KeyStore='getInstance,load,containsAlias,getKey,deleteEntry' \
@@ -30,7 +30,7 @@ exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module 
   --members Cipher='getInstance,init,updateAAD,doFinal,getIV' \
   --members GCMParameterSpec='<init>' \
   --members File='<init>,mkdirs,exists,delete,renameTo,toPath,getAbsolutePath' \
-  --members FileOutputStream='<init>,write,getFD,close' --members FileDescriptor=sync --members Files='readAllBytes,write' --members InputStream=close --members Path=toString \
+  --members FileOutputStream='<init>,write,getFD,close' --members FileDescriptor=sync --members Files='readAllBytes,write' --members InputStream=close --members Path=- \
   --cast Context.getSystemService=android.hardware.biometrics.BiometricManager \
   --weave 'android/hardware/biometrics/BiometricPrompt$AuthenticationCallback#onAuthenticationError,onAuthenticationSucceeded,onAuthenticationFailed' \
   --members '@Activity=-' \

@@ -15,10 +15,10 @@ exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module 
   --members BiometricManager='canAuthenticate,BIOMETRIC_SUCCESS,BIOMETRIC_ERROR_NO_HARDWARE,BIOMETRIC_ERROR_HW_UNAVAILABLE,BIOMETRIC_ERROR_NONE_ENROLLED' \
   --members BiometricPrompt='authenticate,BIOMETRIC_ERROR_HW_UNAVAILABLE,BIOMETRIC_ERROR_UNABLE_TO_PROCESS,BIOMETRIC_ERROR_TIMEOUT,BIOMETRIC_ERROR_NO_SPACE,BIOMETRIC_ERROR_CANCELED,BIOMETRIC_ERROR_LOCKOUT,BIOMETRIC_ERROR_LOCKOUT_PERMANENT,BIOMETRIC_ERROR_USER_CANCELED,BIOMETRIC_ERROR_NO_BIOMETRICS,BIOMETRIC_ERROR_HW_NOT_PRESENT,BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL' \
   --members 'BiometricPrompt$Builder'='<init>,setTitle,setNegativeButton,setDeviceCredentialAllowed,build' \
-  --members 'BiometricPrompt$AuthenticationCallback'='<init>,onAuthenticationError,onAuthenticationSucceeded,onAuthenticationFailed' \
+  --members 'BiometricPrompt$AuthenticationCallback'='onAuthenticationError,onAuthenticationSucceeded,onAuthenticationFailed' \
   --members DialogInterface=BUTTON_NEGATIVE \
   --members CancellationSignal='<init>,cancel' \
-  --members Executor=execute \
+  --members Executor=- \
   --cast Context.getSystemService=android.hardware.biometrics.BiometricManager \
   --weave 'android/hardware/biometrics/BiometricPrompt$AuthenticationCallback#onAuthenticationError,onAuthenticationSucceeded,onAuthenticationFailed' \
   --members '@Activity=-' \
