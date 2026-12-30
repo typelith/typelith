@@ -1,0 +1,3 @@
+{ m: 1, Symbol(Symbol.iterator): [Function: [Symbol.iterator]] }
+{ z: 1, Symbol(Symbol.asyncIterator): 3 } { Symbol(Symbol.iterator): [Getter] }
+S { x: 1, Symbol(Symbol.toPrimitive): 5 } { a: { b: { c: [Object] } } } { '@@iterator': 1, 'Symbol(Symbol.iterator)': 2 }

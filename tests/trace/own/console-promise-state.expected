@@ -1,0 +1,9 @@
+Promise { 1 } Promise { <pending> } Promise { { a: [ 1, 2 ] } } Promise { 's' } [ Promise { undefined } ]
+Promise { <rejected> 5 } { a: { b: { c: [Promise], d: 1 } } }
+<ref *1> { p: Promise { [Circular *1] } }
+Promise {
+  [
+    '0123456789012345678901234567890123456789',
+    '0123456789012345678901234567890123456789'
+  ]
+} Promise { Map(1) { 'k' => Promise { 1 } } }

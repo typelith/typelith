@@ -460,6 +460,11 @@ function __performThen(p: Promise<unknown>, r: __Job): void {
   p.__handled = true;
 }
 
+/** What a promise was settled with, for console.log; null while it is pending. */
+export function __promiseResult(p: Promise<unknown>): { rejected: boolean; value: unknown } | null {
+  return p.__state === P_PENDING ? null : { rejected: p.__state === P_REJECTED, value: p.__value };
+}
+
 // ---- async context (packages/std/src/async/asynccontext.ts) ----------------------------------------
 
 // The current async context: an opaque __AcFrame chain (null = empty). It lives here, not in async/asynccontext.ts, so that
