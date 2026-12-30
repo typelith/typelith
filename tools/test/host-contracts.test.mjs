@@ -43,9 +43,11 @@ test("Node and Native hosts share identical libLLVM candidate priority order", a
     const second = join(libDir, "libLLVM.so.23.1");
     writeFileSync(first, "first");
     writeFileSync(second, "second");
-    const oldOverride = process.env.LITH_LIBLLVM;
-    t.after(() => { if (oldOverride === undefined) delete process.env.LITH_LIBLLVM; else process.env.LITH_LIBLLVM = oldOverride; });
-    delete process.env.LITH_LIBLLVM;
+    for (const key of ["LITH_LIBLLVM", "LITH_LLVM"]) {
+      const old = process.env[key];
+      t.after(() => { if (old !== undefined) process.env[key] = old; });
+      delete process.env[key];
+    }
     if (findLibLlvm !== undefined) {
       const nodePicked = findLibLlvm({ LITH_LLVM: binDir });
       assert.equal(nodePicked, first);

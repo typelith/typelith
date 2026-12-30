@@ -18,6 +18,7 @@ import { checkCleanup, cleanupNames } from "./gates/cleanup.mjs";
 import { capacity } from "./lib/joblock.mjs";
 import { admitGateStep } from "./gates/admission.mjs";
 import { ensureArchives } from "./build/archive-check.mjs";
+import { outputsBuilt } from "./build/package-outputs.mjs";
 import { prepareChecker } from "./build/checker-archive.mjs";
 import { archiveSources, CHECKER_CRATE, shardsProblem } from "./build/liblith-cas.mjs";
 import { parseShard, shardOf, timeWeights } from "./gates/shard.mjs";
@@ -470,7 +471,7 @@ function notRunText(n) {
 let lapisPackagesBuilt = false;
 /** Builds the Lapis packages once. Their generated sources enter the stamp of the native lith, so they have to exist before it is built. */
 function lapisPackages(gate) {
-  if (lapisPackagesBuilt) return;
+  if (lapisPackagesBuilt || outputsBuilt(root)) return;
   const built = run(gate, process.execPath, [join(root, "tools/build/package-outputs.mjs")]);
   if (!built.ok) return built;
   lapisPackagesBuilt = true;
@@ -497,10 +498,12 @@ function nodeTests({ workers }) {
     ? { name: "node-tests", ok: true, pathSkipped: true, why: "no affected Node test suite" }
     : { name: "node-tests", ok: false, why: "no Node test file selected" };
 
-  if (files.some(needsLapisDist)) {
-    // Their declarations are read out of the shards, which a fresh checkout does not have
+  if (!onlyFiles || files.some(needsLapisDist)) {
+    // Programs of the compiler's tests use them too. Their declarations are read out of the shards, which a fresh checkout does not have
     const failed = ensureShardsIfNeeded() ?? lapisPackages("node-tests");
     if (failed) return failed;
+  }
+  if (files.some(needsLapisDist)) {
     // These import the archive-derived lapis declarations: the UI fixture (and lapis-primitives/dist), the editor's native tests,
     // the camera's preview contract, and Writer over the Web editor and the SQLite driver its Node tests use.
     for (const project of LAPIS_PROJECTS) {

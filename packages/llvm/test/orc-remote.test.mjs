@@ -4,16 +4,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { remoteShim } from '../../host-node/src/remote-shim.mjs';
 import { RemoteHotJit, SEG_EH_FRAME } from '../src/orc-remote.ts';
 
-function compileRemoteShim(dir) {
-  const library = join(dir, 'orc.so');
-  const src = fileURLToPath(new URL('../native/orc-remote.cpp', import.meta.url));
-  const include = process.env.LITH_LLVM_INCLUDE ?? execFileSync('llvm-config', ['--includedir'], { encoding: 'utf8' }).trim();
-  execFileSync('clang++', ['-std=c++17', '-shared', '-fPIC', '-fvisibility=hidden', '-I' + include, src, process.env.LITH_LIBLLVM ?? '-lLLVM', '-o', library]);
-  return library;
-}
+const compileRemoteShim = dir => remoteShim({ ...process.env, LITH_HOME: undefined }, dir);
 
 test('JITLink relocates a patch against executor addresses across batches', t => {
   const dir = mkdtempSync(join(tmpdir(), 'lith-orc-'));

@@ -17,8 +17,10 @@ export function remoteShim(env, cache, flags = []) {
   const bin = env.LITH_LLVM ?? join(dirname(dirname(llvm)), 'bin');
   const include = env.LITH_LLVM_INCLUDE ?? join(dirname(bin), 'include');
   const clang = join(bin, win ? 'clang++.exe' : 'clang++');
+  // A shim for another system, or for a release, brings its own
+  const rpath = win || flags.length > 0 ? [] : ['-Wl,-rpath,' + dirname(llvm)];
   // An upgrade in place keeps every path, so the key holds what the paths name.
-  const key = createHash('sha256').update(JSON.stringify([fileSha256(src), llvm, fileSha256(llvm), clang, fileSha256(clang), include, flags])).digest('hex');
+  const key = createHash('sha256').update(JSON.stringify([fileSha256(src), llvm, fileSha256(llvm), clang, fileSha256(clang), include, flags, rpath])).digest('hex');
   const dir = join(cache, 'llvm-remote', key);
   const output = resolve(dir, name);
   if (publishedFileExists(output)) return output;
@@ -39,7 +41,7 @@ export function remoteShim(env, cache, flags = []) {
       const rtti = !existsSync(config) || execFileSync(config, ['--has-rtti'], { encoding: 'utf8' }).trim() !== 'NO';
       // Without it the library is named after the temporary file
       const named = process.platform === 'darwin' ? ['-Wl,-install_name,@rpath/' + name] : [];
-      execFileSync(clang, [...flags, ...named, '-std=c++17', '-shared', '-fPIC', '-fvisibility=hidden', ...(rtti ? [] : ['-fno-rtti']), `-I${include}`, src, llvm, '-o', tmp]);
+      execFileSync(clang, [...flags, ...named, ...rpath, '-std=c++17', '-shared', '-fPIC', '-fvisibility=hidden', ...(rtti ? [] : ['-fno-rtti']), `-I${include}`, src, llvm, '-o', tmp]);
     }
     publishFileSync(tmp, output);
   } finally {

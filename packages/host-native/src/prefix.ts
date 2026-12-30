@@ -62,7 +62,8 @@ export function locateLibLlvm(prefix: NativePrefix): string {
   const tried: string[] = [];
   for (const dir of [...bin ? [join(bin, "..", "lib")] : [], join(prefix.root, "lib")]) for (const name of LLVM_NAMES) {
     const p = join(dir, name);
-    if (existsSync(p)) return p;
+    // Its own libraries are looked for beside the path it is opened with, and the prefix of a checkout has only a link to it
+    if (existsSync(p)) return realpathSync(p);
     tried.push(p);
   }
   throw new Error(`no libLLVM 23; looked at LITH_LIBLLVM and ${tried.join(", ")}`);

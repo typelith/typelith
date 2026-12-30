@@ -125,7 +125,8 @@
     "bin/llvm-objcopy-23": "bin/llvm-objcopy",
     "bin/llvm-objdump-23": "bin/llvm-objdump",
     "bin/llvm-ranlib-23": "bin/llvm-ranlib",
-    "bin/llvm-readelf-23": "bin/llvm-readelf"
+    "bin/llvm-readelf-23": "bin/llvm-readelf",
+    "bin/opt-23": "bin/opt"
    }
   },
   {
@@ -263,7 +264,8 @@
     "bin/llvm-objcopy-23": "bin/llvm-objcopy",
     "bin/llvm-objdump-23": "bin/llvm-objdump",
     "bin/llvm-ranlib-23": "bin/llvm-ranlib",
-    "bin/llvm-readelf-23": "bin/llvm-readelf"
+    "bin/llvm-readelf-23": "bin/llvm-readelf",
+    "bin/opt-23": "bin/opt"
    }
   },
   {
@@ -391,7 +393,8 @@
     "bin/llvm-objcopy-23": "bin/llvm-objcopy",
     "bin/llvm-objdump-23": "bin/llvm-objdump",
     "bin/llvm-ranlib-23": "bin/llvm-ranlib",
-    "bin/llvm-readelf-23": "bin/llvm-readelf"
+    "bin/llvm-readelf-23": "bin/llvm-readelf",
+    "bin/opt-23": "bin/opt"
    }
   },
   {

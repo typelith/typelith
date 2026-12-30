@@ -60,14 +60,21 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/llvm
-      - run: node tools/lith-native.mjs build
+      - run: |
+          node tools/lith-native.mjs prefix
+          node tools/lith-native.mjs archive
+          node tools/build/package-outputs.mjs # they are sources of lith
+          node tools/lith-native.mjs build
       # The runtime in one file, which many tests link. Its stamp says what it was made of, so an old one is never used
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: target/*/lith/liblith_prebuild.a*
           key: plain-runtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/**', 'crates/**', 'tools/build/liblith-cas.mjs', 'tools/build/licenses.mjs') }}
       - run: node tools/build/archive-check.mjs --build
-      - run: tar -cf "$RUNNER_TEMP/toolchain.tar" out/toolchain target/*/lith/liblith_prebuild.a*
+      # with what the packages build, which git ignores
+      - run: |
+          git ls-files --others --ignored --exclude-standard packages | grep -v node_modules > "$RUNNER_TEMP/built"
+          tar -cf "$RUNNER_TEMP/toolchain.tar" out/toolchain out/package-outputs target/*/lith/liblith_prebuild.a* -T "$RUNNER_TEMP/built"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: toolchain-${{ matrix.platform }}
@@ -98,7 +105,9 @@ jobs:
         with:
           name: toolchain-${{ matrix.platform }}
           path: ${{ runner.temp }}
-      - run: tar -xf "$RUNNER_TEMP/toolchain.tar"
+      # The links of the prefix lead to files of the machine that made it
+      - run: tar -xf "$RUNNER_TEMP/toolchain.tar" && node tools/lith-native.mjs prefix
+      - run: cargo fetch --locked # some tests build crates offline
       - name: Run the suites
         env:
           IDS: ${{ matrix.ids }}
