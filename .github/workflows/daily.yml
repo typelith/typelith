@@ -47,10 +47,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: # pull requests need machines at the same time, and there are few Macs
+        include: # pull requests need machines at the same time. One Mac job at a time: GitHub gives up a job without a machine after 15 minutes
           - { platform: linux-x64, os: ubuntu-24.04, parallel: 5 }
           - { platform: linux-arm64, os: ubuntu-24.04-arm, parallel: 4 }
-          - { platform: macos-arm64, os: macos-15, parallel: 3 }
+          - { platform: macos-arm64, os: macos-15, parallel: 1 }
     uses: ./.github/workflows/daily-platform.yml
     with:
       platform: ${{ matrix.platform }}

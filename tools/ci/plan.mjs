@@ -94,8 +94,9 @@ async function releaseOf(index, source = SOURCE) {
   return { version, inputs };
 }
 
-/** Seconds up to which short jobs join. There are few Macs. */
-const FILL = { "linux-x64": 15 * 60, "linux-arm64": 15 * 60, "macos-arm64": 60 * 60 };
+/** Seconds up to which short jobs join. GitHub gives a job up that has had no machine for 15 minutes, and there are few Macs: their
+ *  jobs are few and long, and run one at a time (daily.yml). Set both back when machines are plentiful. */
+const FILL = { "linux-x64": 15 * 60, "linux-arm64": 15 * 60, "macos-arm64": 150 * 60 };
 /** Longer jobs of the daily run are cut. Those of a pull request never are: their names are the same each time. */
 const LIMIT = 2 * 60 * 60;
 /** A job of a pull request with more minutes is named in the summary: somebody has to move a suite. */
@@ -116,7 +117,9 @@ export function jobsOf(steps, { platform = "linux-x64", limit, checks = false, t
     if (missing.length) notRun.push(`${id}: no ${missing.join(", ")} on ${platform}`);
     else work.push({ id, job: suite.job, seconds: secondsOf({ id, files, all }, times), splits: canSplit(suite), needs: suite.needs });
   }
-  return { jobs: pack(work, { fill: FILL[platform], limit }), notRun };
+  // where jobs run one at a time, the longest wait is for the release corpus: the others tell more
+  const last = ({ runs }) => platform === "macos-arm64" && runs.some(({ id }) => id === "compiler/corpus-release");
+  return { jobs: pack(work, { fill: FILL[platform], limit }).sort((a, b) => last(a) - last(b)), notRun };
 }
 
 function recorded() { return JSON.parse(readFileSync(join(ROOT, "tools/gates/test-times.json"), "utf8")); }
