@@ -1,12 +1,31 @@
 //! The idle hook's C boundary. Runtime scheduling remains safe Rust.
 use lith_abi::{IdleContext, IdleHook};
-use std::sync::atomic::{AtomicPtr, AtomicU64, Ordering};
+use std::sync::{Mutex, atomic::{AtomicPtr, AtomicU64, Ordering}};
 
 // Read by isolate handshakes, including Workers started after the first patch.
 // The main idle hook is the sole writer and publishes only successful applies.
 static EPOCH: AtomicU64 = AtomicU64::new(0);
 pub fn hot_epoch() -> u64 { EPOCH.load(Ordering::Acquire) }
 pub fn applied() { EPOCH.fetch_add(1, Ordering::Release); }
+
+/// The DWARF sections of one object of a patch, in the order `.debug_line`, `_info`, `_abbrev`, `_str`, `_line_str`,
+/// `_str_offsets`, `_addr`: the order of their descriptors (`SEG_DWARF + i`).
+pub type PatchDwarf = [&'static [u8]; DWARF_SECTIONS];
+pub const DWARF_SECTIONS: usize = 7;
+
+// Kept here and not beside the patch memory: the symbolizer of every program reads this, `jit_exec` is linked into few.
+static PATCH_DWARF: Mutex<Vec<PatchDwarf>> = Mutex::new(Vec::new());
+
+/// For the object of a committed patch. Its pages stay mapped like the code they describe, and no two patches share an
+/// address, so a return address is in the tables of one object at most.
+pub fn add_patch_dwarf(tables: PatchDwarf) {
+    if let Ok(mut all) = PATCH_DWARF.lock() { all.push(tables); }
+}
+
+/// What stack traces of patched code are made from.
+pub fn patch_dwarf() -> Vec<PatchDwarf> {
+    PATCH_DWARF.lock().map(|all| all.clone()).unwrap_or_default()
+}
 
 /// Environment private to the explicitly launched target, never its children.
 pub const DEV_ENV: &[&str] = &["LITH_DEV_ENDPOINT", "LITH_DEV_KEY", "LITH_DEV_HOT"];
