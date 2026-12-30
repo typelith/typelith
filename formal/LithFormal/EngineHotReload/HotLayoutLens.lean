@@ -2,8 +2,8 @@ import LithFormal.EngineHotReload.HotAdmit
 import LithFormal.EngineTypes.GuardAdmission
 import LithFormal.EngineValueOpt.BitAndOptRules
 
-/-! The guard is a compile-time decision. Only its true branch
-    samples the two tids. Descriptor lookup belongs to the miss block. -/
+/-! The guard is emitted by the compiler. While no patch has been applied no tid is sampled; after the first one
+    the two tids are, and descriptor lookup belongs to the miss block. -/
 namespace LithFormal.EngineHotReload.slowPath
 open LithFormal.EmitTs LithFormal.EngineTypes LithFormal.Spec LithFormal.Abi
 
@@ -153,10 +153,44 @@ theorem missingFieldSeed_safe {c h} (valid : Faithful c h t) (miss : o.tid ≠ t
     Safe c h t a (execute a o t none) := by
   simpa [hotFieldAccess, miss, missing, absent] using hotFieldAccess_denotes_safe o t valid miss none
 
-theorem direct_iff (write : Option Word) :
-    access o t write = .direct ↔ o.tid = t.tid := by
-  unfold access hotFieldAccess missingFieldSeed
-  grind
+/-- The guard the program runs. `patched` is the program's flag: until the first patch is applied, no type number is asked. -/
+def guarded (patched : Bool) (write : Option Word) : FieldAction :=
+  if patched then access o t write else .direct
+
+theorem direct_iff (patched : Bool) (write : Option Word) :
+    guarded o t patched write = .direct ↔ patched = false ∨ o.tid = t.tid := by
+  cases patched <;> simp [guarded, access, hotFieldAccess, missingFieldSeed] <;> grind
+
+/-- Prefix layout while no patch is applied: the receiver is of the class of the access or of a subclass, so it has the
+    class's field in the class's slot, holding a value of the declared type. The type system and the unboxes to a class
+    promise this, in a build without hot reload as here; it is a premise. -/
+structure Prefix (d : Descriptor n) : Prop where
+  member : o.members t.name = some d
+  held : t.check (d.box (o.slots d.index)) = true
+
+/-- The direct read of an unpatched program is safe whatever the receiver's tid, and reads what the miss path would. -/
+theorem unpatched_prefix_safe {c h} (valid : Faithful c h t) (d : Descriptor n) (same : Prefix o t d) :
+    Denotes c t.ty (d.box (o.slots d.index)) ∧ UnboxInput h t.rep (d.box (o.slots d.index)) ∧
+    execute .boxSlot o t none = .ok (d.box (o.slots d.index)) o := by
+  obtain ⟨_, _, accepted⟩ := valid.physical _ same.held
+  exact ⟨valid.denotes _ same.held, (checkedAdmission accepted).1, by simp [execute, same.member, checked, same.held]⟩
+
+/-- Applying a patch sets the flag before it publishes anything. An abort restores slots and leaves the flag. -/
+inductive PatchEnd where
+  | applied
+  | aborted
+
+def patchedAfter (ends : List PatchEnd) (patched : Bool) : Bool :=
+  ends.foldl (fun _ _ => true) patched
+
+/-- The flag never goes back, and the first patch sets it however it ends. -/
+theorem patched_stays (ends : List PatchEnd) : patchedAfter ends true = true := by
+  induction ends with
+  | nil => rfl
+  | cons _ rest ih => exact ih
+
+theorem patched_first (first : PatchEnd) (rest : List PatchEnd) : patchedAfter (first :: rest) false = true :=
+  patched_stays rest
 
 theorem read_old (miss : o.tid ≠ t.tid) (d : Descriptor n) (member : o.members t.name = some d) :
     run o t none = checked t (d.box (o.slots d.index)) o := by
