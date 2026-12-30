@@ -12,17 +12,19 @@ The compiler is written in the language it compiles, and each generation of it i
 
 Every stage is compiled from the compiler sources of the checkout and has its checker. Stage 2 and stage 3 have the same bytes. Stage 1 may differ from them, because another code generator wrote it.
 
-Daily work uses stage 1. It is the compiler of the checkout: what it does and the programs it makes are those of the sources, and only its own machine code comes from the previous generation.
+Daily work uses `bin/lith`. It is the compiler of the checkout: what it does and the programs it makes are those of the sources. As stage 1, only its own machine code and its runtime come from the previous generation.
+
+When the previous generation has another ABI than the checkout, `bin/lith` is already a stage 2 ([below](#why-stage-1-has-the-previous-runtime)): the previous generation builds stage 1, stage 1 builds the compiler again, and only this one is installed. `bin/lith.src-sha256` says as `stage` which one it is.
 
 ## Building
 
 ```sh
 export LITH_BOOTSTRAP=/path/to/toolchain        # a prefix, or an offline bundle
-node tools/lith-native.mjs build [--release]    # stage 1, into out/toolchain/<triple>/bin/lith
+node tools/lith-native.mjs build [--release]    # into out/toolchain/<triple>/bin/lith
 node tools/lith-native.mjs gate                 # stages 1 to 3 and the relocatable prefix, with a new cache
 ```
 
-`LITH_BOOTSTRAP` names the previous generation: the directory of a toolchain, for example `~/.lith/toolchains/<version>`, or the bundle that `lith toolchain import` reads. A bundle is unpacked into `out/bootstrap/`.
+`LITH_BOOTSTRAP` names the previous generation: the directory of a toolchain, for example `~/.lith/toolchains/<version>`, or the bundle that `lith toolchain import` reads. A bundle is unpacked into `out/bootstrap/`. When it is older than the version in `tools/build/bootstrap.json`, or a development build, whose age is not known, `build` says so in one line and goes on.
 
 Without the variable `build` fetches the version that `tools/build/bootstrap.json` names: a registry, a version and the digest of its index. Every file is checked against the digests in it. It is downloaded once, into `out/bootstrap/`. When the file names no digest, or the registry cannot be reached, `build` ends with exit code 2.
 
@@ -38,7 +40,7 @@ cp -RL out/toolchain/<triple> /path/to/toolchain
 | --- | --- |
 | `prefix` | Assembles `out/toolchain/<triple>/` without compiling the runtime |
 | `archive [--target <triple>]` | Builds the runtime shards into the prefix |
-| `build [--release] [--fresh]` | Stage 1. Keeps the executable while its stamp (sources, toolchain and binary) is current |
+| `build [--release] [--fresh]` | Stage 1, or stage 2 after a change of the ABI. Keeps the executable while its stamp (sources, toolchain and binary) is current |
 | `stage 2`, `stage 3` `[--release]` | One stage by the one before; `stage 3` compares the bytes |
 | `relocatable` | A `cp -RL` copy of the prefix builds and runs programs outside the checkout |
 | `gate` | All of these; the step `bootstrap` of the [gates](../architecture/testing.md#gates) |
@@ -95,6 +97,8 @@ Compiled code and runtime agree on the layout of values and on the entries of th
 The checker is the exception. It is Rust and changes together with the TypeScript that calls it, so stage 1 needs the checker of the checkout, over the runtime of the previous generation. `share/lith/release.json` of a prefix names the commit of its sources. `build` takes the crates of that commit from this clone, or fetches the commit from the repository that the file names, puts them into `out/bootstrap/`, and compiles `crates/lith-checker` of the checkout there. The first build with another previous generation takes as long as a runtime archive; after that Cargo compiles what changed.
 
 So a change of a layout, of a runtime entry or of the standard library needs nothing special: it is in what stage 1 compiles, and stage 2 is the first compiler that runs on it.
+
+Macros are the reason why stage 1 is not always enough. They are compiled for the runtime of the checkout, and `lith` runs them inside itself, on the runtime that it is linked with. The runtime refuses a program with another layout hash. After a change of a layout or of a runtime entry, stage 1 could therefore build no project with macros, so `build` compares the hashes of both runtimes (`crates/lith-abi/abi.gen.json`) and goes on to stage 2 when they differ. That takes a second build of the compiler, until the previous generation is one with the new ABI.
 
 ## What has to wait for the next generation
 

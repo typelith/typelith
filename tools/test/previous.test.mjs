@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { RELEASE_FILE } from "../../packages/compiler/src/host/commands/toolchain.ts";
 import { rustTriple } from "../../packages/compiler/src/util/target.ts";
-import { checkoutRelease, fetchPrevious, NoPrevious, previousGeneration } from "../build/previous.mjs";
+import { checkoutRelease, fetchPrevious, NoPrevious, previousGeneration, startsFromOlder } from "../build/previous.mjs";
 import { bundleOf, EXE, smallRelease } from "../lib/small-release.mjs";
 
 const triple = rustTriple(process.platform, process.arch);
@@ -97,6 +97,15 @@ for (const format of ["sha1", "sha256"]) test("a commit that this clone does not
   checkComposed(read, made);
   assert.deepEqual(made.builtBy, { version: "1.0.0" });
   assert.equal(git("checkout", "rev-parse", "--is-shallow-repository"), "false");
+});
+
+test("a build says when it starts from an older toolchain than the pinned one, and does not guess the age of a development build", () => {
+  const commit = "a".repeat(64), pinned = "0.1.0-main.8.gc73c407", say = version => startsFromOlder({ version, commit }, pinned);
+  assert.match(say("0.1.0-alpha.1"), /names 0\.1\.0-alpha\.1, which is older than 0\.1\.0-main\.8\.gc73c407/);
+  assert.match(say("0.1.0-main.7.g964f9af"), /older/);
+  assert.equal(say(pinned), undefined);
+  assert.equal(say("0.1.0-main.10.g0000000"), undefined);
+  assert.match(say("dev"), /a development build of the commit aaaaaaaaaaaa; .* pins 0\.1\.0-main\.8\.gc73c407/);
 });
 
 test("a prefix names its commit only while its runtime is that of the commit", t => {

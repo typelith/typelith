@@ -122,18 +122,22 @@ export function nativeBuildInputs(root, prefix, release) {
   return { sources: nativeSourceFingerprint(root), checker: contentHash(root, checkerSourceFiles(root)), config: config.digest("hex"), release, ...compilerSourceHashes(root) };
 }
 
-function record(inputs, binary) {
+/** `stage`: 1 when the previous generation built the binary, which then has its runtime; 2 when a stage 1 did, over the runtime of this checkout. */
+function record(inputs, binary, stage) {
   if (!statSync(binary).size) throw Error("empty native lith");
-  return Object.entries({ version: 2, sha256: digest(binary), ...inputs }).map(([k, v]) => k + " " + v + "\n").join("");
+  return Object.entries({ version: 2, sha256: digest(binary), ...inputs, stage }).map(([k, v]) => k + " " + v + "\n").join("");
 }
 
-export function stampNativeBuild(root, prefix, before, binary = join(prefix, "bin", "lith" + EXE)) {
+/** The stage that a stamp names. It follows from the previous generation of that build, which no reader of the stamp knows. */
+const stageOf = stamp => Number(/^stage ([12])$/m.exec(stamp)?.[1]);
+
+export function stampNativeBuild(root, prefix, before, stage, binary = join(prefix, "bin", "lith" + EXE)) {
   const after = nativeBuildInputs(root, prefix, before.release);
   if (JSON.stringify(before) !== JSON.stringify(after)) throw Error("native build inputs changed during build; refusing to stamp");
   const path = stampFile(prefix);
   const tmp = path + "." + process.pid;
   const targetBin = join(prefix, "bin", "lith" + EXE);
-  writeFileSync(tmp, record(after, binary));
+  writeFileSync(tmp, record(after, binary, stage));
   if (binary !== targetBin) renameSync(binary, targetBin);
   renameSync(tmp, path);
 }
@@ -141,8 +145,9 @@ export function stampNativeBuild(root, prefix, before, binary = join(prefix, "bi
 /** The binary in the prefix was built, with this `release`, from exactly these inputs. */
 export function nativeIsCurrent(root, prefix, release) {
   const binary = join(prefix, "bin", "lith" + EXE);
-  return existsSync(stampFile(prefix)) && existsSync(binary) &&
-    readFileSync(stampFile(prefix), "utf8") === record(nativeBuildInputs(root, prefix, release), binary);
+  if (!existsSync(stampFile(prefix)) || !existsSync(binary)) return false;
+  const have = readFileSync(stampFile(prefix), "utf8");
+  return have === record(nativeBuildInputs(root, prefix, release), binary, stageOf(have));
 }
 
 /** Returns null when the stamp matches this checkout, else the failure message. `checkerOnly`: only the binary itself and what its checker is made of. */
@@ -157,7 +162,7 @@ export function nativeStampProblem(root, prefix, checkerOnly = false) {
       return agrees ? null : hint + " (its checker is another one)";
     }
     const inputs = nativeBuildInputs(root, prefix, have.includes("\nrelease true\n"));
-    return have === record(inputs, join(prefix, "bin", "lith" + EXE)) ? null : hint + " (binary or build inputs differ)";
+    return have === record(inputs, join(prefix, "bin", "lith" + EXE), stageOf(have)) ? null : hint + " (binary or build inputs differ)";
   } catch (error) {
     return hint + " (" + error.message + ")";
   }

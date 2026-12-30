@@ -6,7 +6,8 @@
 //   node tools/lith-native.mjs archive | lapis-archive [--test-probes] | db-archive | inspect-archive   install plain and inspect flavors of the shard prefix;
 //        --target <Linux GNU triple>: compile against its distribution sysroot, also for native releases
 //   node tools/lith-native.mjs build [--release] [--fresh]   prefix + bin/lith, stage 1: built by the previous generation
-//        (LITH_BOOTSTRAP, build/previous.mjs); kept when its stamp (native-stamp.mjs: sources, toolchain, binary) is current, unless --fresh
+//        (LITH_BOOTSTRAP, build/previous.mjs), or stage 2 when that one has another ABI; kept when its stamp (native-stamp.mjs: sources,
+//        toolchain, binary) is current, unless --fresh
 //   node tools/lith-native.mjs stage <2|3> [--release]     stage 2 is stage 1 building the compiler into <prefix>/stage2/lith, stage 3 is
 //        stage 2 doing the same; prints the sha256. Stage 3 has to have the bytes of stage 2
 //   node tools/lith-native.mjs relocatable                 the prefix copied with `cp -RL` out of the checkout: --help,
@@ -42,7 +43,7 @@ import { holdLock } from "./lib/file-lock.mjs";
 import { checkerArchive, prepareChecker, stage1Archive } from "./build/checker-archive.mjs";
 import { archiveSources, CHECKER_CRATE, linuxArchive, shardsProblem } from "./build/liblith-cas.mjs";
 import { nativeBuildInputs, nativeIsCurrent, nativeStampProblem, stampNativeBuild } from "./build/native-stamp.mjs";
-import { checkoutRelease, NoPrevious, previousGeneration } from "./build/previous.mjs";
+import { abiOf, checkoutRelease, NoPrevious, previousGeneration } from "./build/previous.mjs";
 import { publishBuilt, publishCopy, publishLink, publishText } from "./build/prefix-publish.mjs";
 
 const LITH = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -225,11 +226,14 @@ function portableTarget(prefix, triple) {
   return existsSync(manifest) && JSON.parse(readFileSync(manifest, "utf8")).glibc ? triple : undefined;
 }
 
+/** What stage 2 and all after it are built with, beside the compiler that builds them: the runtime of this checkout. */
+const ownRuntime = (prefix, triple) => ({ home: prefix, lib: checkerArchive(prefix), target: portableTarget(prefix, triple) });
+
 const stagePath = (prefix, n) => n === 1 ? join(prefix, "bin/lith" + EXE) : join(prefix, `stage${n}`, "lith" + EXE);
 
 function stage(n) {
   if (n !== 2 && n !== 3) {
-    console.error("stage <2|3>: stage 1 is bin/lith, made by build");
+    console.error("stage <2|3>: the one before stage 2 is bin/lith, made by build");
     process.exit(2);
   }
   const { prefix, triple } = assemblePrefix();
@@ -239,7 +243,7 @@ function stage(n) {
     process.exit(2);
   }
   requireFresh(prefix);
-  if (!buildSelf({ exe, home: prefix, lib: checkerArchive(prefix), target: portableTarget(prefix, triple) }, out, opts.release) || n === 2) return;
+  if (!buildSelf({ exe, ...ownRuntime(prefix, triple) }, out, opts.release) || n === 2) return;
   const same = readFileSync(exe).equals(readFileSync(out));
   console.log(`${same ? "PASS" : "FAIL"}  stage 2 and stage 3 have the same bytes`);
   if (!same) process.exitCode = 1;
@@ -403,7 +407,7 @@ switch (command) {
     // Two builds of one checkout remove each other's files. Held until this process ends.
     mkdirSync(join(LITH, "out"), { recursive: true });
     holdLock(join(LITH, "out/native-lith.lock"));
-    const { prefix } = assemblePrefix();
+    const { prefix, triple } = assemblePrefix();
     // The declarations of the runtime are not in a fresh checkout. They are no part of the stamp: the sources they are made from are.
     await generate(["rt", "dts"]);
     prepareChecker(); // what can fail for want of a network comes before what takes long
@@ -422,7 +426,18 @@ switch (command) {
     previous ??= await previousOrExit(prefix);
     // With this a copy of the prefix is the previous generation of another build
     publishText(join(prefix, RELEASE_FILE), checkoutRelease(LITH));
-    buildSelf({ ...previous, lib: stage1Archive(previous.runtime) }, stagePath(prefix, 1), before.release, tmp => stampNativeBuild(LITH, prefix, before, tmp), !opts.release && !opts.fresh);
+    const out = stagePath(prefix, 1), cached = !opts.release && !opts.fresh, first = { ...previous, lib: stage1Archive(previous.runtime) };
+    const install = stage => tmp => stampNativeBuild(LITH, prefix, before, stage, tmp);
+    if (abiOf(previous.runtime) === abiOf(LITH)) {
+      buildSelf(first, out, before.release, install(1), cached);
+      break;
+    }
+    // Macros are programs for the runtime of this checkout, and lith runs them on its own. A stage 1 with another ABI can build no project that has one
+    console.log("the previous generation has another ABI than this checkout: lith is built twice, the second time by the first");
+    const dir = mkdtempSync(join(prefix, "bin/.stage1-")), exe = join(dir, "lith" + EXE);
+    try {
+      if (buildSelf(first, exe, before.release, undefined, cached)) buildSelf({ exe, ...ownRuntime(prefix, triple) }, out, before.release, install(2), cached);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
     break;
   }
   case "stage":

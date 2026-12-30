@@ -12,6 +12,7 @@ import { dirname, join, resolve } from "node:path";
 import { libLlvmNames } from "../../packages/compiler/src/driver/project/host-support.ts";
 import { RELEASE_FILE, toolchain } from "../../packages/compiler/src/host/commands/toolchain.ts";
 import { rustTriple } from "../../packages/compiler/src/util/target.ts";
+import { compareVersions } from "../../packages/compiler/src/util/version.ts";
 import { toolchainIO } from "../../packages/host-node/src/commands/toolchain.mjs";
 import { publishLink } from "./prefix-publish.mjs";
 import { fetchCommit, hasCommit, isCommit } from "./public-commit.mjs";
@@ -36,6 +37,12 @@ function checkoutRuntime(root, { repo, commit }, to) {
   const archive = execFileSync("git", ["archive", "--format=tar", commit, ...RUNTIME], { cwd: from, maxBuffer: 1 << 30 });
   execFileSync("tar", ["-xf", "-", "-C", to], { input: archive });
   rmSync(join(to, "crates/lith-checker"), { recursive: true, force: true }); // that of this checkout takes its place
+}
+
+/** The hash of the ABI that the runtime sources below `root` have: a checkout, or what `previousGeneration` calls `runtime`. */
+export function abiOf(root) {
+  const file = join(root, "crates/lith-abi/abi.gen.json");
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).layoutHash : undefined;
 }
 
 export class NoPrevious extends Error {}
@@ -84,6 +91,16 @@ async function locate(root, dir) {
 }
 
 /**
+ * What to say at the start of a build from the toolchain that LITH_BOOTSTRAP names, or undefined. The checkout can need what only the
+ * pinned release has, and the build then fails far from the cause. The age of a development build is not known.
+ */
+export function startsFromOlder({ version, commit }, pinned) {
+  const order = compareVersions(version, pinned);
+  if (order === undefined) return `LITH_BOOTSTRAP names ${version === "dev" ? "a development build" : version} of the commit ${commit.slice(0, 12)}; ${NAMED} pins ${pinned}. If that is newer, the build can fail for what is missing in the other`;
+  return order < 0 ? `LITH_BOOTSTRAP names ${version}, which is older than ${pinned}, the version that ${NAMED} pins. The build can fail for what is missing in it` : undefined;
+}
+
+/**
  * { exe, home, runtime, builtBy }: the compiler, the LITH_HOME to run it with, the sources of its runtime, and what release.json of a release
  * says of it. `home` is the previous prefix, but with clang and lld from `prefix`, which link on this machine, and with the LLVM bindings of
  * this checkout: they are part of what is compiled and may use what only the toolchain's own copy may.
@@ -96,6 +113,8 @@ export async function previousGeneration(root, prefix) {
   for (const file of [exe, said]) if (!existsSync(file)) throw new NoPrevious(`${from} is no toolchain that can build the compiler: it has no ${file}`);
   const { version, source } = JSON.parse(readFileSync(said, "utf8"));
   if (!isCommit(source.commit)) throw new NoPrevious(`${from} was built from a runtime that is in no commit, so its sources cannot be found again. Commit the changes in crates/ and build it again`);
+  const older = process.env.LITH_BOOTSTRAP ? startsFromOlder({ version, commit: source.commit }, JSON.parse(readFileSync(join(root, NAMED), "utf8")).version) : undefined;
+  if (older) console.error(older);
   const builtBy = version === "dev" ? "a development build that was not published"
     : { version, ...(process.env.LITH_BOOTSTRAP ? {} : { digest: JSON.parse(readFileSync(join(root, NAMED), "utf8")).digest }) };
   const key = createHash("sha256").update(readFileSync(exe)).update(source.commit).digest("hex").slice(0, 16);

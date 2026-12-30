@@ -39,7 +39,7 @@ test("the current fingerprint is accepted and is deterministic", () => {
   const prefix = fakePrefix();
   try {
     const inputs = nativeBuildInputs(lith, prefix, false);
-    stampNativeBuild(lith, prefix, inputs);
+    stampNativeBuild(lith, prefix, inputs, 1);
     const binary = join(prefix, "bin", "lith");
     assert.equal(nativeStampProblem(lith, prefix), null);
     const stamp = readFileSync(stampFile(prefix), "utf8");
@@ -50,7 +50,7 @@ test("the current fingerprint is accepted and is deterministic", () => {
     writeFileSync(binary, "swapped");
     assert.match(nativeStampProblem(lith, prefix), /stale/);
     writeFileSync(binary, "");
-    assert.throws(() => stampNativeBuild(lith, prefix, inputs), /empty/);
+    assert.throws(() => stampNativeBuild(lith, prefix, inputs, 1), /empty/);
   } finally { rmSync(prefix, { recursive: true, force: true }); }
 });
 
@@ -69,15 +69,16 @@ test("concurrent source, runtime, checker, LLVM or configuration edits prevent p
     writeFileSync(file(name), "a");
     const before = nativeBuildInputs(prefix, prefix, true);
     writeFileSync(file(name), "b");
-    assert.throws(() => stampNativeBuild(prefix, prefix, before, tmp), /changed during build/, name);
+    assert.throws(() => stampNativeBuild(prefix, prefix, before, 1, tmp), /changed during build/, name);
     assert.equal(existsSync(stampFile(prefix)), false);
     assert.equal(readFileSync(file("bin/lith"), "utf8"), "binary");
   }
   const inputs = nativeBuildInputs(prefix, prefix, true);
   assert.notEqual(inputs.config, nativeBuildInputs(prefix, prefix, false).config);
-  stampNativeBuild(prefix, prefix, inputs, tmp);
+  stampNativeBuild(prefix, prefix, inputs, 2, tmp);
   assert.equal(nativeStampProblem(prefix, prefix), null);
   assert.equal(readFileSync(file("bin/lith"), "utf8"), "new");
+  assert.match(readFileSync(stampFile(prefix), "utf8"), /^stage 2$/m);
   writeFileSync(file("lib/libLLVM.so"), "c");
   assert.match(nativeStampProblem(prefix, prefix), /stale/);
 });
