@@ -192,6 +192,8 @@ test('a file written without a pause does not hold back the changes around it', 
   let n = 0;
   const busy = setInterval(() => writeFileSync(join(root, 'log.txt'), String(n++)), 2);
   t.after(() => clearInterval(busy));
+  // On macOS node:fs begins to watch some time after `watch` has returned
+  await until('update log.txt');
   writeFileSync(join(root, 'a.ts'), '1');
   await until('update a.ts');
 });

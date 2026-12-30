@@ -790,7 +790,8 @@ async function watchLoop(
   const watchedFiles = (): ReadonlySet<string> => new Set([...sources, ...macroFiles, ...macroSources, ...nativeWatched, ...libraries, ...assetPaths(fe.assets)]);
   const nativeMissingDirs = (): string[] => [...nativeAbsent].map(posixDirname).filter(d => host.exists(d));
   const dirs = (): string[] => [...new Set([...watchedDirsOf(watchedFiles(), targetFile), ...missing, ...nativeMissingDirs()])].sort();
-  const changes = ws.changes(dirs());
+  let watchedDirs = new Set(dirs());
+  const changes = ws.changes([...watchedDirs]);
   const isRelevant = (c: WatchChange): boolean => c.ended === undefined && (c.reload !== undefined ||
     isRelevantDependencyChange(c.path, watchedFiles(), new Set(sourceDirsOf(sources, targetFile, root)),
       new Set([...missing, ...nativeMissingDirs()]), new Set([...missingFiles, ...nativeAbsent]), ignoredDirs, root));
@@ -800,9 +801,21 @@ async function watchLoop(
     for (const change of queued) changes.enqueue(change);
     return queued.some(isRelevant);
   };
-  // Saved after the first build read it and before its directory was watched: no event will say so
-  const saved = session.changedUserSource();
-  if (saved !== undefined) changes.enqueue({ path: saved, kind: host.exists(saved) ? "update" : "delete" });
+  /**
+   * A file that was saved after the session read it and before its directory was watched: no event will say so. An asset is not among
+   * them, the session keeps no hash of it: such a save is not announced to the program, which reads the new bytes when it next asks.
+   */
+  const enqueueSaved = (): void => {
+    const saved = session.changedInput();
+    if (saved !== undefined) changes.enqueue({ path: saved, kind: host.exists(saved) ? "update" : "delete" });
+  };
+  enqueueSaved();
+  const watchDirs = (...lists: readonly Iterable<string>[]): void => {
+    const next = new Set(lists.flatMap(list => [...list])), more = [...next].some(dir => !watchedDirs.has(dir));
+    watchedDirs = next;
+    changes.update?.([...next]);
+    if (more) enqueueSaved();
+  };
   const [macroSource] = macroSources;
   if (macroSource !== undefined && !macrosCurrent()) changes.enqueue({ path: macroSource, kind: "update" });
   const devDir = host.join(root, ".lith");
@@ -998,7 +1011,7 @@ async function watchLoop(
           missingFiles = new Set(accepted ? read.missingCandidates : [...missingFiles, ...read.missingCandidates]);
           missing = new Set(accepted ? read.missingCandidateDirs : [...missing, ...read.missingCandidateDirs]);
         }
-        changes.update?.(dirs());
+        watchDirs(dirs());
         const came = accepted ? undefined : appearedCandidate(read?.missingCandidates ?? missingFiles, read?.missingCandidateDirs ?? missing, appeared, host.frontendFs);
         if (accepted) appeared.clear();
         if (came !== undefined) {
@@ -1032,9 +1045,9 @@ async function watchLoop(
         fe.assets?.size !== updated.assets?.size || Array.from(updated.assets ?? []).some(([uri, path]) => fe.assets?.get(uri) !== path);
       const previousDirs = dirs();
       fe = updated;
-      // Subscribe to both snapshots while the old child still runs.
-      changes.update?.([...new Set([...previousDirs, ...dirs(), ...watchedDirsOf(updated.dependencies.watchedFiles, targetFile),
-        ...updated.dependencies.missingCandidateDirs])]);
+      // Subscribe to both snapshots while the old child still runs, until the round is reported.
+      const bothDirs = [...previousDirs, ...dirs(), ...watchedDirsOf(updated.dependencies.watchedFiles, targetFile), ...updated.dependencies.missingCandidateDirs];
+      watchDirs(bothDirs);
       for (const d of updated.warnings) host.stderr(`${formatDiag(d, "warning")}\n`);
       for (const path of changedPaths) if (libraries.has(path)) host.stderr(`[hot-notice] ${path} changed; run lith watch again to apply this\n`);
       if ([...changedPaths].some(path => path.endsWith("/package.json"))) {
@@ -1091,7 +1104,7 @@ async function watchLoop(
         candidateNative = scanNative(fe);
         nativeWatched = candidateNative.watched;
         nativeAbsent = candidateNative.absent;
-        changes.update?.(dirs());
+        watchDirs(bothDirs, dirs());
       } catch (error) {
         rolledBack = true;
         report("error", "plan_failed", error instanceof Error ? error.message : String(error));
