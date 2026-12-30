@@ -1,13 +1,11 @@
 // Identifiers. A read of a binding has the checker's flow type. The back end checks every narrowed read, so a wrong flow fact throws a TypeError
 // and never misreads.
 import {
-  declarations, exportSymbol, expression, fileOf, isDeclarationFile, isUndefinedSymbol, isWriteOnly, kind, nodeName, operator, parent, prefixOperator, readSymbol, shorthandValue, symbolAt, symbolFlags, symbolName, text, typeAt, typeFlags, typeOfSymbol, valueDeclaration,
+  declarations, exportSymbol, expression, fileOf, isDeclarationFile, isUndefinedSymbol, isWriteOnly, kind, nodeName, parent, readSymbol, shorthandValue, symbolAt, symbolFlags, symbolName, text, typeAt, typeFlags, typeOfSymbol, valueDeclaration,
   type Node, type Sym, type Type,
 } from "../checker.gen.ts";
 import {
-  K_AmpersandAmpersandEqualsToken, K_AmpersandAmpersandToken, K_BarBarEqualsToken, K_BarBarToken, K_BinaryExpression, K_BindingElement, K_CallExpression, K_CommaToken, K_ElementAccessExpression, K_EqualsEqualsEqualsToken,
-  K_EqualsEqualsToken, K_EqualsToken, K_ExclamationEqualsEqualsToken, K_ExclamationEqualsToken, K_ExclamationToken, K_ForInStatement, K_Identifier, K_NewExpression, K_Parameter, K_ParenthesizedExpression,
-  K_PostfixUnaryExpression, K_PrefixUnaryExpression, K_PropertyAccessExpression, K_QuestionQuestionEqualsToken, K_QuestionQuestionToken, K_VariableDeclaration, SF_Alias, TF_Never,
+  K_BindingElement, K_CallExpression, K_ElementAccessExpression, K_ForInStatement, K_Identifier, K_NewExpression, K_Parameter, K_ParenthesizedExpression, K_PropertyAccessExpression, K_VariableDeclaration, SF_Alias, TF_Never,
 } from "../flags.gen.ts";
 import { HK_LIT_STR, HK_LIT_UNDEF, TK_IDENT } from "../../../hir/schema.ts";
 import { BIND_IMPORT, BIND_LET } from "../../../hir/shared/bind-kinds.ts";
@@ -18,7 +16,7 @@ import { holdsLiteral, isAllUnits } from "./stored.ts";
 import { kindText } from "./unit.ts";
 import type { Writer } from "./writer.ts";
 
-/** The value of the read `n` goes on as it is: it is no receiver, callee or operand of arithmetic, which null and undefined do not fit. */
+/** The value of the read `n` goes on as it is: it is no receiver and no callee, which null and undefined do not fit. */
 function passesValue(n: Node): boolean {
   if (kind(n) !== K_Identifier && kind(n) !== K_PropertyAccessExpression && kind(n) !== K_ElementAccessExpression) return false;
   let top = n;
@@ -26,16 +24,9 @@ function passesValue(n: Node): boolean {
   const p = parent(top);
   switch (kind(p)) {
     case K_PropertyAccessExpression: case K_ElementAccessExpression: case K_CallExpression: case K_NewExpression: return expression(p) !== top;
-    case K_PrefixUnaryExpression: return prefixOperator(p) === K_ExclamationToken;
-    case K_PostfixUnaryExpression: return false;
-    case K_BinaryExpression: return VALUE_OPERATORS.has(operator(p));
     default: return true;
   }
 }
-const VALUE_OPERATORS: ReadonlySet<number> = new Set([
-  K_EqualsToken, K_CommaToken, K_EqualsEqualsToken, K_ExclamationEqualsToken, K_EqualsEqualsEqualsToken, K_ExclamationEqualsEqualsToken, K_AmpersandAmpersandToken, K_BarBarToken, K_QuestionQuestionToken,
-  K_AmpersandAmpersandEqualsToken, K_BarBarEqualsToken, K_QuestionQuestionEqualsToken,
-]);
 
 /** A read, or an assignment that passes one on, narrowed to single values is written without them: the back end would check for them. */
 export function widen(w: Writer, n: Node): void {
