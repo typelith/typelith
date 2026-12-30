@@ -200,17 +200,20 @@ setInterval(() => {
 test('compiler errors follow the replacement body across hot generations', { timeout: 400000 }, async t => {
   for (const [edits, line] of [[[], 2], [[2], 4], [[2, 1], 3]]) {
     const dir = watchDir(t, 'lith-hot-errors-');
-    const main = join(dir, 'main.ts'), go = join(dir, 'go');
+    const main = join(dir, 'main.ts');
+    // A patch of a module of its own starts the failing call, so the frames are those of `read` as it was left.
+    const fail = value => writeFileSync(join(dir, 'fail.ts'), `export function fail(): boolean { return ${value}; }`);
+    fail(false);
     // Each version reads another element, on another line.
     const edit = n => writeFileSync(join(dir, 'read.ts'), `export function read(xs: number[]): number {
 ${"\n".repeat(n)}  return xs[${n}]! + 1;
 }`);
     edit(0);
-    writeFileSync(main, `import { existsSync } from "node:fs";
+    writeFileSync(main, `import { fail } from "./fail.js";
 import { read } from "./read.js";
 let last = 0;
 setInterval(() => {
-  if (existsSync(${JSON.stringify(go)})) read([]);
+  if (fail()) read([]);
   const version = read([0, 1, 2]);
   if (version !== last) { last = version; console.error("version=" + version); }
 }, 10);`);
@@ -222,7 +225,7 @@ setInterval(() => {
       await waitForMatch(w.getStderr, new RegExp(`version=${n + 1}\\b`));
     }
     assert.doesNotMatch(w.getStderr(), /\[hot-(restart|rollback)\]/);
-    writeFileSync(go, '');
+    fail(true);
     // Function, file, line and column of the version that runs.
     await waitForMatch(w.getStderr, new RegExp(`expected a number, got undefined[\\s\\S]*\\n +at read \\(\\S*read\\.ts:${line}:\\d+\\)`));
   }
