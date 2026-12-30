@@ -46,57 +46,64 @@ Names are `@lapisui/<name>`; a path after the name is a separate entry of the pa
 | --- | --- |
 | yes | Every function of the entry has an implementation. |
 | partial | Some functions, or a main use of one, reject. The notes say which. |
-| no | The platform has such a facility, but the package does not use it: every function rejects with `NOT_IMPLEMENTED`. |
+| planned | iOS and Windows: not supported yet, planned. Every function rejects with `NOT_IMPLEMENTED`. |
+| no | The platform has such a facility, but the package does not use it yet: every function rejects with `NOT_IMPLEMENTED`. |
 | none | The platform has no such facility: every function rejects with `UNSUPPORTED_OS`. |
 
 Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An implementation can still refuse at run time: without a permission, a device, a system service or a browser API (`UNSUPPORTED_OS` when this machine lacks the service or API), or for an option that the platform cannot honour (`UNSUPPORTED_OPTION`). Three answers are values instead of errors: `canShare()` is `false` where sharing is not implemented, `autostartStatus()` is `"unsupported"` on Android and the Web, and on Linux `isPasskeySupported()` is `false`.
 
 | Package | Android | Linux | Windows | macOS | iOS | Web |
 | --- | --- | --- | --- | --- | --- | --- |
-| app | partial | partial | partial | partial | no | partial |
+| app | partial | partial | partial | partial | planned | partial |
 | app/licenses | yes | yes | yes | yes | yes | yes |
-| audio | yes | yes | no | no | no | yes |
-| audio/record | partial | no | no | no | no | partial |
-| background | yes | no | no | no | no | no |
-| biometrics | yes | yes | yes | yes | no | none |
-| bluetooth | yes | yes | no | yes | no | yes |
-| browser | yes | partial | partial | no | no | partial |
-| calendar | yes | none | no | no | no | none |
-| calendar/full | yes | none | no | yes | no | none |
-| camera | yes | partial | no | no | no | yes |
-| camera/preview | yes | no | no | no | no | yes |
-| camera/scanner | yes | no | no | no | no | yes |
-| clipboard | yes | yes | yes | yes | no | yes |
-| contacts | yes | none | no | no | no | no |
-| contacts/full | yes | none | no | yes | no | none |
-| device/power | yes | yes | yes | no | no | yes |
-| device/network | yes | yes | yes | no | no | yes |
-| keychain | yes | yes | yes | no | no | none |
-| keychain/signing | yes | yes | yes | no | no | yes |
-| keychain/biometric | yes | none | yes | no | no | none |
-| location | yes | yes | no | yes | no | yes |
-| location/background | partial | none | no | no | no | none |
-| media-library | yes | no | no | no | no | none |
-| media-library/manage | yes | none | no | no | no | none |
-| nfc | yes | no | no | none | no | yes |
-| notifications | yes | yes | yes | yes | no | partial |
-| notifications/alarm | yes | no | no | no | no | none |
+| audio | yes | yes | planned | no | planned | yes |
+| audio/record | partial | no | planned | no | planned | partial |
+| background | yes | no | planned | no | planned | no |
+| biometrics | yes | yes | yes | yes | planned | none |
+| bluetooth | yes | yes | planned | yes | planned | yes |
+| browser | yes | partial | partial | no | planned | partial |
+| calendar | yes | none | planned | no | planned | none |
+| calendar/full | yes | none | planned | yes | planned | none |
+| camera | yes | partial | planned | no | planned | yes |
+| camera/preview | yes | no | planned | no | planned | yes |
+| camera/scanner | yes | no | planned | no | planned | yes |
+| clipboard | yes | yes | yes | yes | planned | yes |
+| contacts | yes | none | planned | no | planned | no |
+| contacts/full | yes | none | planned | yes | planned | none |
+| device/power | yes | yes | yes | no | planned | yes |
+| device/network | yes | yes | yes | no | planned | yes |
+| keychain | yes | yes | yes | no | planned | none |
+| keychain/signing | yes | yes | yes | no | planned | yes |
+| keychain/biometric | yes | none | yes | no | planned | none |
+| location | yes | yes | planned | yes | planned | yes |
+| location/background | partial | none | planned | no | planned | none |
+| media-library | yes | no | planned | no | planned | none |
+| media-library/manage | yes | none | planned | no | planned | none |
+| nfc | yes | no | planned | none | planned | yes |
+| notifications | yes | yes | yes | yes | planned | partial |
+| notifications/alarm | yes | no | planned | no | planned | none |
 | notifications/foreground | yes | none | none | none | none | none |
-| notifications/push | no | none | no | no | no | yes |
-| passkeys | yes | none | yes | no | no | yes |
-| picker | yes | yes | yes | no | no | yes |
+| notifications/push | no | none | planned | no | planned | yes |
+| passkeys | yes | none | yes | no | planned | yes |
+| picker | yes | yes | yes | no | planned | yes |
 | play-billing | no | none | none | none | none | none |
-| sensors | yes | partial | no | no | no | partial |
-| share | yes | partial | partial | no | no | yes |
+| sensors | yes | partial | planned | no | planned | partial |
+| share | yes | partial | partial | no | planned | yes |
 | shortcut | yes | yes | yes | partial | partial | yes |
-| speech | yes | no | no | yes | no | no |
-| speech/recognize | yes | none | no | no | no | no |
-| storekit | none | none | none | partial | no | none |
+| speech | yes | no | planned | yes | planned | no |
+| speech/recognize | yes | none | planned | no | planned | no |
+| storekit | none | none | none | partial | planned | none |
 | tray | none | yes | yes | no | none | none |
-| video | partial | partial | no | no | no | yes |
-| video/preview | yes | yes | no | no | no | yes |
-| webview | no | no | no | no | no | yes |
+| video | partial | partial | planned | no | planned | yes |
+| video/preview | yes | yes | planned | no | planned | yes |
+| webview | no | no | planned | no | planned | yes |
 | window | partial | partial | partial | partial | partial | yes |
+
+### What may be published
+
+A package goes to npm only when each of its entries works on Linux, macOS and Android, or the platform has no such facility ("none"). A function that rejects with `NOT_IMPLEMENTED` on one of the three keeps the whole package back. Until then it has `"private": true`.
+
+The check `capability-platforms` reads the maps by platform in each `package.json` and the host files behind them. It is red when a package without `"private": true` breaks this rule, and when the table differs from the code. It cannot see everything that an implementation leaves out, so "partial" may also stand where the code shows no stub; the notes below have to say why.
 
 ### What "partial" leaves out
 

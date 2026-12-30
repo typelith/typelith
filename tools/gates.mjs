@@ -43,6 +43,7 @@ import { inspectorSuite } from './inspector/inspector-e2e.mjs';
 import { redsText } from './gates/test-reds.mjs';
 import { LAPIS_PROJECTS, LAPIS_CRATE_DIRS as LAPIS_CRATES, REPO_ROOT, analyzeImpact, changedFiles, mergeBase, needsLapisDist, nodeFileInScope, workspaceImpactGraph } from './gates/scope.mjs';
 import { checkBoundaries } from './gates/boundaries.mjs';
+import { checkCapabilityPlatforms } from './gates/capability-platforms.mjs';
 import { checkDbusDescriptions } from './gates/dbus-descriptions.mjs';
 import { ISOLATE_ENTRIES, OBJECT_DIR, objectIsolateReport } from './gates/object-isolate.mjs';
 import { lapisHits, ratchetReport, walkFiles } from './gates/ratchet.mjs';
@@ -191,6 +192,12 @@ function crossRoot() {
   const hits = crossRootEscapes(root);
   for (const h of hits) console.error(`${h} (must not leave the repository)`);
   return { name: 'repo-boundary', ok: hits.length === 0, why: `${hits.length} relative imports leave the repository` };
+}
+
+function capabilityPlatforms() {
+  const problems = checkCapabilityPlatforms(root);
+  for (const p of problems) console.error(p);
+  return { name: 'capability-platforms', ok: problems.length === 0, why: `${problems.length} problems` };
 }
 
 function dbusDescriptions() {
@@ -863,6 +870,7 @@ const LIGHT = {
   "no-core-json": noCoreJson,
   "no-compiler-ffi-imports": noCompilerFfiImports,
   "boundaries": boundaries,
+  "capability-platforms": capabilityPlatforms,
   "dbus-descriptions": dbusDescriptions,
   "lapis-ratchet": lapisRatchet,
   "object-isolate": objectIsolate,
