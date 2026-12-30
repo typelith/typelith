@@ -1,0 +1,9 @@
+decimal	-	-
+decimal	-12.5	-12.5
+decimal	1,234.56	1,234.56
+decimal	－１．５，２	-1.5,2
+decimal	+1e5 x＋７	157
+digits	-12.5,3	1253
+digits	１２－．，＋	12
+hex	-0xaFg.	0aF
+ascii	é -.~	 -.~
