@@ -18,7 +18,7 @@ export AR_x86_64_pc_windows_msvc=$LITH_LLVM/llvm-lib
 # The crates with Windows code, each with the features that bring it in, and what they are built into.
 bad=0
 while read -r crate features; do
-  RUSTFLAGS="--cfg lith_inspect" cargo check --locked --target $target --lib --tests -p "$crate" ${features:+--features "$features"} > "$logs/$crate.log" 2>&1
+  LITH_INSPECT=1 cargo check --locked --target $target --lib --tests -p "$crate" ${features:+--features "$features"} > "$logs/$crate.log" 2>&1
   rc=$?
   ! grep -q "this is a no-op" "$logs/$crate.log" || rc=no-op # cargo passes when it finds nothing to check
   echo "windows-check $crate${features:+ [$features]}: exit $rc"

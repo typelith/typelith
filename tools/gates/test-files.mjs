@@ -121,10 +121,10 @@ const MR_CARGO_STEPS = new Set(['default', 'members', 'api-tests', 'rt', 'loom']
 // The SAB models (lith-core src/sab/loom_tests.rs) exist only under this cfg. Its own target directory: other RUSTFLAGS
 // change every fingerprint.
 const LOOM_ARGS = ['test', '--locked', '-p', 'lith-core', '--release', '--target-dir', 'target/loom', '--lib', 'sab::loom'];
-// The inspector build of the runtime (--cfg lith_inspect): the packages whose code reads the cfg, with the features it needs
+// The inspector build of the runtime (cfg(lith_inspect), set by LITH_INSPECT=1): the packages whose code reads the cfg, with the features it needs
 // them to have. Every step under the cfg shares a target directory of its own.
 const INSPECT_PACKAGES = { 'lith-core': [], 'lith-inspector': [], 'lith-io': [], 'lith-runtime': [], lith: [], lapis: ['runtime'] };
-const INSPECT_RUSTFLAGS = '--cfg lith_inspect';
+const INSPECT_ENV = { LITH_INSPECT: '1' };
 const underInspect = step => step === 'inspect' || step === 'all' || step === 'runtime-all';
 
 function cargoArgsFor(step, packages, { allDefault = false, manifest } = {}) {
@@ -211,7 +211,7 @@ export function cargoPlan(metadata, profiles = extra) {
     const tier = MR_CARGO_STEPS.has(step) ? 'mr' : 'daily';
     plan['cargo-test-' + step] = {
       args, tests, packages, step, tier, ...loom && { rustflags: '--cfg lith_loom' },
-      ...underInspect(step) && { rustflags: INSPECT_RUSTFLAGS },
+      ...underInspect(step) && { env: INSPECT_ENV },
     };
   }
   exactlyOnce(universe, Object.fromEntries(Object.entries(plan).map(([k, v]) => [k, v.tests])));
@@ -261,12 +261,12 @@ export function cargoOutcome(stdout, stderr) {
 // Check Cargo's actual launches (including custom harnesses without a
 // libtest summary). A dependency build cannot satisfy a target assignment.
 export function cargoTests(root, name, group) {
-  const { args, tests, rustflags } = group;
+  const { args, tests, rustflags, env } = group;
   if (!tests.length) return { name, ok: false, why: 'no Cargo test target' };
   // The count below reads Cargo's normal messages: quiet ones are not there, verbose ones call every compiler "Running" too
   const result = spawnSync('cargo', args, {
     cwd: root, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer: 256 << 20,
-    env: { ...process.env, CARGO_TERM_COLOR: 'never', CARGO_TERM_QUIET: 'false', CARGO_TERM_VERBOSE: 'false', ...rustflags && { RUSTFLAGS: rustflags } },
+    env: { ...process.env, CARGO_TERM_COLOR: 'never', CARGO_TERM_QUIET: 'false', CARGO_TERM_VERBOSE: 'false', ...rustflags && { RUSTFLAGS: rustflags }, ...env },
   });
   const out = result.stdout ?? '', log = result.stderr ?? '';
   process.stdout.write(out);
@@ -274,7 +274,7 @@ export function cargoTests(root, name, group) {
   const launched = log.match(/^\s*(?:Running |Doc-tests )/gm)?.length ?? 0;
   const { passed, notRun, lines, problems } = cargoOutcome(out, log);
   // A filtered group must prove that its filter still selects something.
-  const empty = rustflags && passed === 0;
+  const empty = (rustflags || env) && passed === 0;
   const ok = result.status === 0 && launched === tests.length && !empty && problems.length === 0;
   const why = result.error?.message ?? ('rc=' + result.status + ' launched=' + launched + '/' + tests.length + ' passed=' + passed
     + (empty ? ' and no test passed' : '') + (problems.length ? ' unaccounted=' + problems.length : ''));

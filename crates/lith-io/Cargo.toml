@@ -1,4 +1,5 @@
 [package]
+build = "../inspect-cfg.rs"
 name = "lith-io"
 description = "Async IO of liblith.a: the shared Tokio reactor (reactor / rt), fs (feature fs), child processes (feature process), http client and server (feature net), virtual file system (feature vfs)"
 version.workspace = true

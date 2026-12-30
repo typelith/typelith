@@ -2,8 +2,8 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
-import { dirname, join, resolve, extname } from "node:path";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve, extname, sep } from "node:path";
+import { constants, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { writeFileAtomicSync } from "../../packages/host-node/src/atomic-file.mjs";
 import { alive } from "../../packages/host-node/src/lith/process.mjs";
 import { NAPI_TABLES } from "../../packages/compiler/src/driver/toolchain/cas/napi-tables.ts";
@@ -93,27 +93,36 @@ export function linuxArchive(target, prefix) {
     `-ffile-prefix-map=${resource}=/llvm/lib/clang`], ldflags: [...flags, "-fuse-ld=lld", "-Wl,--dynamic-linker=" + linuxGnu(target).interpreter] };
 }
 
-/** `inspect` compiles the inspector in: --cfg lith_inspect, which changes what the code that reads it compiles to and no symbol name. */
+/** Where a path really is, also one that does not exist yet. */
+const realPath = path => existsSync(path) ? realpathSync(path) : join(realPath(dirname(path)), basename(path));
+
+/** `inspect` compiles the inspector in: LITH_INSPECT=1, which the build scripts of the crates that read it turn into
+ *  cfg(lith_inspect). Those crates and the ones above them differ then, and no symbol name does. */
 export function archiveBuild(target, linux, inspect = false) {
   const prefixes = [[process.cwd(), "/lith"], [process.env.CARGO_HOME || join(homedir(), ".cargo"), "/cargo"],
     [process.env.RUSTUP_HOME || join(homedir(), ".rustup"), "/rustup"]];
   if (linux) prefixes.push(["/nix/store", "/toolchain"]);
   if (process.env.CARGO_TARGET_DIR) prefixes.push([resolve(process.env.CARGO_TARGET_DIR), "/target"]);
+  // All flavors overwrite the same staticlib. Never replace a checkout's
+  // single-archive build, including when packaging for a Darwin host.
+  const plainDir = resolve(process.env.CARGO_TARGET_DIR ?? "target", "shards") + (linux ? "-glibc-" + linux.glibc : "");
+  const inspectDir = plainDir + "-inspect";
+  // The second directory is a copy of the first, so both go by one name, and the flags of the two builds are the same
+  const above = prefixes.findLast(([from]) => plainDir.startsWith(from + sep));
+  if (above) prefixes.push([inspectDir, above[1] + plainDir.slice(above[0].length)]);
   // The working directory in debug information has its links resolved
-  for (const [from, to] of [...prefixes]) if (existsSync(from) && realpathSync(from) !== from) prefixes.push([realpathSync(from), to]);
+  for (const [from, to] of [...prefixes]) if (realPath(from) !== from) prefixes.push([realPath(from), to]);
   const flags = prefixes.map(([from, to]) => "--remap-path-prefix=" + from + "=" + to);
   // Limit new shared monomorphizations. Upstream instantiations can still
   // be consumed by other providers (see shareGenerics below).
   flags.push("-Zshare-generics=no");
-  if (inspect) flags.push("--cfg", "lith_inspect");
-  // All flavors overwrite the same staticlib. Never replace a checkout's
-  // single-archive build, including when packaging for a Darwin host.
-  const env = { ...process.env, ZERO_AR_DATE: "1", CARGO_TARGET_DIR: resolve(process.env.CARGO_TARGET_DIR ?? "target", "shards") };
+  const env = { ...process.env, ZERO_AR_DATE: "1", CARGO_TARGET_DIR: inspect ? inspectDir : plainDir };
+  if (inspect) env.LITH_INSPECT = "1";
+  else delete env.LITH_INSPECT;
   if (linux) {
     const key = target.replaceAll("-", "_");
     const { clang, glibc, cflags, ldflags } = linux;
-    // Do not reuse C objects compiled with the build shell's headers, even on the same architecture.
-    env.CARGO_TARGET_DIR += "-glibc-" + glibc;
+    // The directory is named for the C library: C objects compiled with the headers of the build shell are never reused.
     env["CARGO_TARGET_" + key.toUpperCase() + "_LINKER"] = clang;
     for (const arg of ldflags) flags.push("-C", "link-arg=" + arg);
     // cc-rs prefers the spelling with hyphens and concatenates both spellings for flags.
@@ -142,11 +151,25 @@ export function archiveFeatures(testProbes = false) {
   return ["superset", ...(testProbes ? ["test-probes"] : [])].join(",");
 }
 
+/** Makes `inspect` a copy of `plain`, so that Cargo compiles there only what the inspector changes. It is copied again when it
+ *  is missing or `identity` changed; what else is stale, Cargo finds itself. */
+export function seedTargetDir(plain, inspect, identity) {
+  const stamp = join(inspect, ".seeded");
+  if (!existsSync(plain) || existsSync(stamp) && readFileSync(stamp, "utf8") === identity) return false;
+  rmSync(inspect, { recursive: true, force: true });
+  // Cargo compares times. A file of its own for each, a clone where the file system can: rustc may write one in place
+  cpSync(plain, inspect, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
+  writeFileSync(stamp, identity);
+  return true;
+}
+
 function compile(target, flavor, testProbes, linux) {
   const features = archiveFeatures(testProbes);
   const { args: common, env } = archiveBuild(target, linux, flavor === "inspect");
   const args = ["rustc", ...common, "-p", "lith-prebuild", "--lib",
     "--features", features, "--message-format=json", "--", "--print=native-static-libs"];
+  if (flavor === "inspect") seedTargetDir(archiveBuild(target, linux).env.CARGO_TARGET_DIR, env.CARGO_TARGET_DIR,
+    hash(JSON.stringify([readFileSync("Cargo.lock", "utf8"), run("rustc", ["-vV"]), args])));
   const messages = run("cargo", args, env).split("\n").map(line => JSON.parse(line));
   const artifacts = messages.filter(m => m.reason === "compiler-artifact");
   const native = messages.map(m => m.message?.message).find(m => m?.startsWith("native-static-libs:"));

@@ -236,7 +236,7 @@ test("a release Lapis program holds no development code", async t => {
   assert.deepEqual(hotSymbols(execFileSync("nm", ["-C", exe], { encoding: "utf8", maxBuffer: 64 << 20 })), []);
 });
 
-// A custom archive is the whole runtime with every crate of one Cargo build in it: a build without --cfg lith_inspect says so
+// A custom archive is the whole runtime with every crate of one Cargo build in it: a build without the inspector says so
 // in no manifest row, and is refused where the inspector is wanted, as an inspected one is everywhere else.
 test("a custom archive built without the inspector is refused for inspection, and one with it for anything else", async t => {
   const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");

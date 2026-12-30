@@ -21,7 +21,7 @@ parking_lot = "0.12"
 lru = "0.18"
 leb128 = "0.2.7"
 iana-time-zone = "=0.1.64"
-# Empty without --cfg lith_inspect, and a dependency in every build: the dependencies of a crate are part of its symbol names.
+# Empty without cfg(lith_inspect), and a dependency in every build: the dependencies of a crate are part of its symbol names.
 lith-inspector = { path = "../lith-inspector" }
 regress = { version = "0.12.0", default-features = false, features = ["std", "backend-pikevm", "utf16"] }
 memchr = "2"
