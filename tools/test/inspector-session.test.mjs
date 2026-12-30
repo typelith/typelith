@@ -577,6 +577,45 @@ test("the first look at the tree may come while T1 is paused, long after the las
   } finally { await c.call("Debugger.resume"); }
 });
 
+const pictureSource = `import { View, Image } from "@lapisui/core";
+import { renderNativeTest } from "@lapisui/core/native-test";
+const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+const app = renderNativeTest(() => <View class="w-full h-full"><Image src={pixel} class="size-8"/><Image src={pixel} class="size-4"/></View>, { width: 64, height: 64 });
+async function load() {
+  for (let i = 0; i < 12; i++) await app.frameAsync();
+  console.error("[probe] ready");
+}
+void load();
+setInterval(() => {}, 100);
+`;
+
+// tools/inspector/inspect-images.mjs has the same for a real device
+test("a heap snapshot has the pictures of a page at rest, also while T1 is paused", { timeout: 300000 }, async t => {
+  const { c } = await startPage(t, pictureSource, { LITH_UI_RENDERER: "reference" });
+  /** The rows of the UI, by kind: name and bytes. */
+  const pictures = async () => {
+    let text = "";
+    await c.call("HeapProfiler.takeHeapSnapshot");
+    do text += (await c.event("HeapProfiler.addHeapSnapshotChunk")).chunk; while (!text.trimEnd().endsWith("]}"));
+    const { snapshot, nodes, strings } = JSON.parse(text), fields = snapshot.meta.node_fields, rows = [];
+    for (let i = 0; i < nodes.length; i += fields.length) {
+      const [, kind, scene] = /^Lapis \/ (\w+) #.* scene (\d+)/.exec(strings[nodes[i + fields.indexOf("name")]]) ?? [];
+      if (kind) rows.push([kind, nodes[i + fields.indexOf("self_size")], scene]);
+    }
+    return rows;
+  };
+  const atRest = await pictures();
+  assert.deepEqual(atRest.filter(([kind]) => kind === "CpuImage").map(([, bytes]) => bytes), [4], "two views, one picture");
+  assert.equal(atRest.filter(([kind]) => kind === "Lease").length, 1);
+  assert.equal(atRest.filter(([kind]) => kind === "GpuTexture").length, 1, "the renderer in software has a copy too, as a device has");
+  assert.ok(atRest.some(([kind, bytes]) => kind === "GlyphAtlas" && bytes > 0), "that is from T0");
+  assert.equal(new Set(atRest.map(([, , scene]) => scene)).size, 1);
+  await c.call("Debugger.pause");
+  await c.event("Debugger.paused");
+  assert.deepEqual(await pictures(), atRest);
+  await c.call("Debugger.resume");
+});
+
 test("Lapis DOM, Overlay and T0 picking while T1 is paused", { timeout: 300000 }, async t => {
   const { c, output } = await startPage(t, overlaySource, { LITH_UI_RENDERER: "reference" });
   const { root: document } = await c.call("DOM.getDocument", { depth: -1 });
