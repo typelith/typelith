@@ -78,10 +78,13 @@ test("a release build lists what it links beside the program: npm packages in it
 test("a build for oneself writes no list; the program is the same with and without the prefix's list", async t => {
   const dir = program(t, { "main.ts": "console.log(1);\n" });
   assert.equal((await build(dir, "dev")).text, undefined);
-  await build(dir, "with", ["--release"]);
-  const none = await build(dir, "with-none", ["--release"], h => ({ ...h, exists: f => !f.endsWith("/licenses.json") && h.exists(f) }));
+  // One file name in two directories: the signature of a Mach-O program holds the name of the file.
+  mkdirSync(join(dir, "with"));
+  mkdirSync(join(dir, "with-none"));
+  await build(dir, "with/app", ["--release"]);
+  const none = await build(dir, "with-none/app", ["--release"], h => ({ ...h, exists: f => !f.endsWith("/licenses.json") && h.exists(f) }));
   assert.match(none.said, /warning: the licences of the runtime are not known: .* has no licenses\.json/);
-  assert.ok(readFileSync(join(dir, "with")).equals(readFileSync(join(dir, "with-none"))));
+  assert.ok(readFileSync(join(dir, "with", "app")).equals(readFileSync(join(dir, "with-none", "app"))));
 });
 
 test("code ported into the standard library is listed with what uses it; a bundled font nobody declares is named", async t => {
