@@ -3,13 +3,31 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { nativeLith } from '../../../tools/lib/native-lith.mjs';
+import { buildProgram } from './support/build-program.mjs';
 import { stopGroup } from './support/process-group.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
+
+// The first Lapis program of an empty cache takes minutes of its own: the macro program, std and Lapis. It is built here, under
+// the limit of a build, so that the waits of the tests are for the watch and its edits.
+before(() => {
+  const dir = mkdtempSync(join(root, 'tests/lapis-probe/hot-first-'));
+  try {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({
+      name: 'hot-first', type: 'module', dependencies: { lapisui: 'file:../../../packages/lapis' },
+      lith: { macros: { '@lapisui/compiler': {} } },
+    }));
+    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({ extends: '../tsconfig.trace.json', files: ['main.tsx'], include: [] }));
+    writeFileSync(join(dir, 'main.tsx'), 'import { View } from "lapisui";\nimport { renderNativeTest } from "lapisui/native-test";\n' +
+      'renderNativeTest(() => <View class="p-2"/>, {width: 120, height: 120}).frame();\n');
+    buildProgram(['--project', join(dir, 'tsconfig.json'), '--jobs', '4', '--no-line-tables', '-o', join(dir, 'app')], { cwd: root });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 
 test('watch remounts a component with its local signal after each applied edit', async () => {
   // The probe reads renderer internals (lapisui/native, lapisui/native-test), which is sealed from apps: it uses the probe mapping.
