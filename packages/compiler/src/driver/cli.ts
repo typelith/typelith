@@ -23,12 +23,13 @@ import { USAGE, parseArgs, str, rejectUnavailable, type FactsCollector, type Com
 import { UsageError } from "./commands/args.ts";
 import { CompileFailure } from "./frontend.ts";
 import type { CliHost } from "./cli-host.ts";
-import { buildOrRun, failureText, runProgram, targetOf, type Watching } from "./build.ts";
+import { buildOrRun, failureText, runProgram, targetOf, type Parts } from "./build.ts";
+import { finishApkBuild } from "./packaging/apk.ts";
 import { firstBuild, runWatchLoop } from "./watch/loop.ts";
 export { USAGE, parseArgs } from "./commands/build-args.ts";
 export { sourceDirsOf, watchedDirsOf, isMissingCandidateChange, isIgnoredWatchPath, isRelevantDependencyChange, isRelevantWatchChange } from "./watch/watch-paths.ts";
 
-const WATCHING: Watching = { first: firstBuild, loop: runWatchLoop };
+const PARTS: Parts = { first: firstBuild, loop: runWatchLoop, finishApk: finishApkBuild };
 
 /** `lith inspect facts --escape …` (commands/facts.ts): a release build to .ll with the fate log, then the report. */
 async function inspectFacts(host: CliHost, argv: readonly string[], json: boolean, timing: Map<string, number>): Promise<number> {
@@ -48,7 +49,7 @@ async function inspectFacts(host: CliHost, argv: readonly string[], json: boolea
   try {
     let code: number;
     try {
-      code = await buildOrRun(host, p, timing, WATCHING);
+      code = await buildOrRun(host, p, timing, PARTS);
     } catch (e) {
       if (!json || !(e instanceof CompileFailure) || !result.diagnostics.length) throw e;
       code = 1;
@@ -123,7 +124,7 @@ export async function runCli(host: CliHost, argv: readonly string[], command?: P
         const parsed = parseArgs(args);
         if (result) parsed.result = result;
         rejectUnavailable(parsed);
-        try { return await buildOrRun(host, parsed, timing, WATCHING); }
+        try { return await buildOrRun(host, parsed, timing, PARTS); }
         catch (e) {
           if (!(e instanceof CompileFailure)) throw e;
           host.stderr("lith: compilation failed (" + e.message + ")\n");
@@ -141,7 +142,7 @@ export async function runCli(host: CliHost, argv: readonly string[], command?: P
       p.result = result;
       let code: number;
       try {
-        code = await buildOrRun(host, p, timing, WATCHING, sources);
+        code = await buildOrRun(host, p, timing, PARTS, sources);
       } catch (e) {
         if (!json || !(e instanceof CompileFailure) || !result.diagnostics.length) throw e;
         code = 1;

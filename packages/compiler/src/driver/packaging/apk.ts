@@ -5,7 +5,9 @@
 // (no key is ever committed or shipped in the toolchain prefix). LITH_ANDROID_KEYSTORE names the user's own keystore, with
 // LITH_ANDROID_KEYSTORE_PASSWORD, LITH_ANDROID_KEY_ALIAS and LITH_ANDROID_KEY_PASSWORD.
 import type { DriverHost } from "../host.ts";
-import { ANDROID_ABI, ANDROID_API, jdkTool, MEDIA_CONFIG, sdkTool, weaveCallbacks, type AndroidFirmware } from "./mobile.ts";
+import type { MobileCliHost } from "../commands/mobile.ts";
+import type { NativeRequirements } from "../project/app-modules.ts";
+import { ANDROID_ABI, ANDROID_API, androidFirmware, jdkTool, MEDIA_CONFIG, sdkTool, weaveCallbacks, type AndroidFirmware } from "./mobile.ts";
 import { readZip } from "../../bindgen/jvm/jvm-class.ts";
 
 /** compileSdk / targetSdk of the firmware (it uses the API 33 predictive-back and API 30 insets classes behind SDK_INT checks). */
@@ -225,4 +227,34 @@ export function packageApk(host: ApkHost & { assetDirectory(dir: string): string
     .filter(f => !left.includes(d + "/" + f)).map(f => host.join(job.firmware.dir, d, f)));
   const dex = buildFirmwareDex(host, job.prefix, dir, sources);
   buildApk(host, { bundleDir: dir, lib: job.lib, ...(job.shared ? { shared: job.shared } : {}), abi: ANDROID_ABI[job.rust]!, out: job.apk, debuggable: !job.release, callbacks: job.callbacks, licenses: job.licenses }, dex);
+}
+
+export function finishApkBuild(
+  host: MobileCliHost,
+  apk: string,
+  lib: string,
+  prefix: string | undefined,
+  rust: string,
+  release: boolean,
+  needs: NativeRequirements,
+  result?: { output?: string },
+  shared: readonly string[] = [],
+  licenses?: string,
+): void {
+  packageApk(host, {
+    apk,
+    lib,
+    shared,
+    prefix,
+    firmware: androidFirmware(host, prefix, true)!,
+    rust,
+    release,
+    callbacks: needs.get("abstractCallbacks") ?? [],
+    jvmClasses: needs.get("jvmClasses") ?? [],
+    licenses,
+  });
+  if (release && host.env("LITH_ANDROID_KEYSTORE") === undefined) {
+    host.stderr("warning: this release APK is signed with the local debug key. You can only install it yourself, not publish it, and a build from another machine cannot install over it. Set the keystore with LITH_ANDROID_KEYSTORE.\n");
+  }
+  if (result) result.output = apk;
 }

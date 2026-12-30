@@ -1,4 +1,4 @@
-// `lith build | run | check`: one compilation, from the arguments to the program. What only `lith watch` needs is handed in.
+// `lith build | run | check`: one compilation, from the arguments to the program. What only some of them need is handed in.
 import { residentCheck } from "./commands/control.ts";
 import { writeEditorTypes } from "./project/editor-types.ts";
 import { ensureShards } from "./project/fetch-shards.ts";
@@ -25,7 +25,7 @@ import { verifyDarwinObject, type ShardIndex } from "./toolchain/archive.ts";
 import { androidFirmware, darwinObjectVersion, mobileTarget, entryFormFor } from "./packaging/mobile.ts";
 import { linuxGnu } from "./toolchain/toolchain.ts";
 import { quoteStr } from "./workers/macro-worker-program.ts";
-import { ALL_TARGET_TRIPLES, finishApkBuild, loadAppBundleConfig, resolveCrossTarget, writeAppBundle } from "./commands/mobile.ts";
+import { ALL_TARGET_TRIPLES, loadAppBundleConfig, resolveCrossTarget, writeAppBundle } from "./commands/mobile.ts";
 import { checkArchiveSources, installedIndex, linuxLinkInputs, withArchives, runtimeLibraries, sharedLibraries, manifestFromRows, selectShards, resolveCodegen, resolveLinker, rustTriple, cpuBaseline, locateLiblith, prefixTarget, readLiblithManifest, type LiblithManifest, type ToolchainOverrides } from "./project/prefix.ts";
 import { intlDataProvider, type IntlDataProvider } from "./project/intl-data.ts";
 import { TaskPool, maxJobs } from "./workers/scheduler.ts";
@@ -38,14 +38,17 @@ import { formatDiag, CompileFailure, prepareMacros, frontEnd, type CompilationIn
 import { ProjectMacros } from "./project-macros.ts";
 import { tripleOs } from "../util/target.ts";
 import type { CliHost } from "./cli-host.ts";
+import type { finishApkBuild } from "./packaging/apk.ts";
 
-/** What `lith watch` adds to a build. Handed in, because an ordinary build reads nothing of it. */
-export interface Watching {
+/** What only some builds need. Handed in, because the others read nothing of it: tools/gates/boundaries.mjs refuses an import. */
+export interface Parts {
   /** Repeats `build` until the sources are right once. */
   first(host: CliHost, p: Parsed, entry: string, build: () => Promise<number>): Promise<number>;
   /** Follows the program of the first build until it is over. */
   loop(host: CliHost, p: Parsed, target: CompilationInput, cacheDir: string | undefined, pool: DriverPool | undefined, manifest: LiblithManifest | undefined,
     overrides: ToolchainOverrides, ctx: WatchCallbackContext, macros: ProjectMacros): Promise<number>;
+  /** Makes the APK of a linked library. */
+  finishApk: typeof finishApkBuild;
 }
 
 /** The standard library that inspected programs are compiled with, from the installed toolchain. */
@@ -196,7 +199,7 @@ export function failureText(e: CompileFailure | BackendStageError): string {
   return `lith: ${e.stage === "emit" ? (e.ice ? "internal compiler error (ICE)" : "emit failed") : "LLVM failed"}: ${e.message}\n`;
 }
 
-export async function buildOrRun(host: CliHost, p: Parsed, timing: Map<string, number>, watching: Watching, sources?: SourceReads): Promise<number> {
+export async function buildOrRun(host: CliHost, p: Parsed, timing: Map<string, number>, parts: Parts, sources?: SourceReads): Promise<number> {
   if (str(p, "--from") === "ll") return fromLl(host, p);
   const target = targetOf(host, p);
   if (p.command === "check" && !p.flags.has("--no-cache") && host.control && host.watchSupport && !target.os && !target.entries && !p.flags.has("--all-targets") && !p.flags.has("--lib")) {
@@ -227,13 +230,13 @@ export async function buildOrRun(host: CliHost, p: Parsed, timing: Map<string, n
         const flags = new Map(p.flags);
         flags.set("--target", triple);
         const variant = targetOf(host, { ...p, flags });
-        await afterPoolStart(host, p, timing, variant, cacheDir, emit, pool, jobs, lowerMir, watching, sources);
+        await afterPoolStart(host, p, timing, variant, cacheDir, emit, pool, jobs, lowerMir, parts, sources);
       }
-      return await afterPoolStart(host, p, timing, { ...target, contract: true }, cacheDir, emit, pool, jobs, lowerMir, watching, sources);
+      return await afterPoolStart(host, p, timing, { ...target, contract: true }, cacheDir, emit, pool, jobs, lowerMir, parts, sources);
     }
     if (p.command === "watch") p.session = { promote: false };
-    const build = () => afterPoolStart(host, p, timing, target, cacheDir, emit, pool, jobs, lowerMir, watching, sources);
-    const status = p.command === "watch" ? await watching.first(host, p, target.kind === "entry" ? target.entry : target.tsconfig, build) : await build();
+    const build = () => afterPoolStart(host, p, timing, target, cacheDir, emit, pool, jobs, lowerMir, parts, sources);
+    const status = p.command === "watch" ? await parts.first(host, p, target.kind === "entry" ? target.entry : target.tsconfig, build) : await build();
     if (!p.session?.promote) return status;
     p.flags.set("--inspect", "0");
     host.stderr("[hot-restart] enabling inspector\n");
@@ -254,7 +257,7 @@ async function afterPoolStart(
   pool: DriverPool | undefined,
   jobs: number,
   lowerMir: MirLowering | undefined,
-  watching: Watching,
+  parts: Parts,
   sources?: SourceReads,
 ): Promise<number> {
   // Resolve `--lib` (CLI wins), else `package.json` `"lith": { "lib": … }`, else toolchain default.
@@ -356,7 +359,7 @@ async function afterPoolStart(
     const projectMacros = macros;
     const t = host.now();
     const watchFn = p.command === "watch"
-      ? (ctx: WatchCallbackContext) => watching.loop(host, p, target, cacheDir, pool, manifest, overrides, ctx, projectMacros)
+      ? (ctx: WatchCallbackContext) => parts.loop(host, p, target, cacheDir, pool, manifest, overrides, ctx, projectMacros)
       : undefined;
 
     const inspectStdDir = (() => {
@@ -428,7 +431,7 @@ async function afterPoolStart(
       writeHirSegments(host, host.resolvePath(str(p, "-o") ?? host.cwd()), fe);
       return 0;
     }
-    return await backEnd(host, p, timing, target, cacheDir, emit, pool, lowerMir, fe, versions, manifest, overrides, needs);
+    return await backEnd(host, p, timing, target, cacheDir, emit, pool, lowerMir, fe, versions, manifest, overrides, needs, parts);
   } finally {
     await macros?.dispose();
     if (tempAppDir !== undefined) host.removeDir(tempAppDir);
@@ -450,6 +453,7 @@ async function backEnd(
   found: LiblithManifest | undefined,
   overrides: ToolchainOverrides,
   needs: NativeRequirements,
+  parts: Parts,
 ): Promise<number> {
   let t = host.now();
 
@@ -557,7 +561,7 @@ async function backEnd(
     if (beside && !devAssets) host.writeFileAtomic(output + ".licenses.txt", new TextEncoder().encode(licenses!));
     timing.set("link", host.now() - t);
     if (apk !== undefined) {
-      finishApkBuild(host, apk, output, overrides.prefix, target.mobile!.rust, p.flags.has("--release"), needs, p.result, sharedLibraries(links, "android", tc.liblith), licenses);
+      parts.finishApk(host, apk, output, overrides.prefix, target.mobile!.rust, p.flags.has("--release"), needs, p.result, sharedLibraries(links, "android", tc.liblith), licenses);
       return 0;
     }
     if (runDir === undefined) { if (p.result) p.result.output = output; return 0; }

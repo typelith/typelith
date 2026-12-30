@@ -17,10 +17,11 @@ import { parseIr } from "../src/bindgen/ir.ts";
 import { reachable } from "../src/bindgen/closure.ts";
 import { emitTs, RUNTIME_FILES, vendoredRuntime } from "../src/bindgen/emit-ts.ts";
 import { emitJni } from "../src/bindgen/jvm/jni-emit.ts";
-import { ACC, JvmFormatError, parseClass, parseFieldType, parseMethodType, readClasses, readZip } from "../src/bindgen/jvm/jvm-class.ts";
+import { ACC, parseClass, readClasses, readZip } from "../src/bindgen/jvm/jvm-class.ts";
 import { lowerJvm } from "../src/bindgen/jvm/jvm-lower.ts";
-import { weave, shimClassName } from "../src/bindgen/jvm/jvm-weave.ts";
+import { weave } from "../src/bindgen/jvm/jvm-weave.ts";
 import { decodeD1, encodeD1, encodeD1Legacy, kotlinMetadata } from "../src/bindgen/jvm/kotlin-metadata.ts";
+import { JvmFormatError, parseFieldType, parseMethodType, shimClassName } from "../src/util/jvm-signature.ts";
 import { runLith } from "./support/lith.mjs";
 import { delimited, kotlinSources, METADATA, param, sig, type, W } from "../../../tests/bindgen/android/km.mjs";
 

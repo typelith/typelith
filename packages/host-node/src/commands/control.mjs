@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import * as control from "../../../compiler/src/driver/commands/control.ts";
+import * as inspect from "../../../compiler/src/driver/commands/inspect.ts";
 import { writeFileAtomicSync } from "../atomic-file.mjs";
 
 export const controlIO = {
@@ -26,4 +27,4 @@ export const controlIO = {
 };
 
 export const discover = (cwd, watch) => control.discover(controlIO, cwd, watch);
-export const inspectCommand = (cwd, watch, args, timeout) => control.inspectCommand(controlIO, cwd, watch, args, timeout);
+export const inspectCommand = (cwd, watch, args, timeout) => inspect.inspectCommand(controlIO, cwd, watch, args, timeout);

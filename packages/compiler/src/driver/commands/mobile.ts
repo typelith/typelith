@@ -1,6 +1,5 @@
-// Mobile target resolution, app-bundle emission, and Android APK packaging glue for `driver/build.ts`.
+// Mobile target resolution and app-bundle emission for `driver/build.ts`.
 import type { ReadonlyFileSystem } from "../../fe/index.ts";
-import { packageApk } from "../packaging/apk.ts";
 import type { NativeRequirements } from "../project/app-modules.ts";
 import type { DriverHost } from "../host.ts";
 import { parseAppConfig, type AppConfig } from "../project/lith-config.ts";
@@ -121,34 +120,4 @@ export function writeAppBundle(
   }
   for (const [file, data] of files) host.writeFile(host.join(dir, file), data);
   if (!emit && os === "android" && !apk) weaveCallbacks(host, dir, needs.get("abstractCallbacks") ?? []);
-}
-
-export function finishApkBuild(
-  host: MobileCliHost,
-  apk: string,
-  lib: string,
-  prefix: string | undefined,
-  rust: string,
-  release: boolean,
-  needs: NativeRequirements,
-  result?: { output?: string },
-  shared: readonly string[] = [],
-  licenses?: string,
-): void {
-  packageApk(host, {
-    apk,
-    lib,
-    shared,
-    prefix,
-    firmware: androidFirmware(host, prefix, true)!,
-    rust,
-    release,
-    callbacks: needs.get("abstractCallbacks") ?? [],
-    jvmClasses: needs.get("jvmClasses") ?? [],
-    licenses,
-  });
-  if (release && host.env("LITH_ANDROID_KEYSTORE") === undefined) {
-    host.stderr("warning: this release APK is signed with the local debug key. You can only install it yourself, not publish it, and a build from another machine cannot install over it. Set the keystore with LITH_ANDROID_KEYSTORE.\n");
-  }
-  if (result) result.output = apk;
 }

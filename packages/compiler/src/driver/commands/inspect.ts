@@ -3,6 +3,8 @@ import { cdpPosition, fileUrl } from "../inspector/source.ts";
 import { decodePacket, encodePacket } from "../../host/cdp.ts";
 import { parseDuration } from "../inspector/record-offline.ts";
 import { replay } from "./replay.ts";
+import { LONG_LIMIT_MS, session, type ControlIO } from "./control.ts";
+import type { WatchSupport } from "../cli-host.ts";
 
 export interface Control {
   call(method: string, params: object, isolate: number | undefined): Promise<unknown>;
@@ -240,4 +242,10 @@ export async function inspect(host: Control, argv: readonly string[]): Promise<u
     }
     default: throw Error("Unknown inspect command " + cmd);
   }
+}
+
+export function inspectCommand(io: ControlIO, cwd: string, watch: WatchSupport, args: readonly string[],
+  timeout = 30000): Promise<unknown> {
+  // A replay restarts the target and plays a whole tape: it is not a 30 s request.
+  return session(io, cwd, watch, control => inspect(control, args), args[0] === "replay" ? LONG_LIMIT_MS : timeout);
 }

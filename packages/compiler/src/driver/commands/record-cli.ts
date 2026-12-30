@@ -1,5 +1,5 @@
 // `lith inspect record dump` without a live worktree session reads the ring the dead session left behind.
-import { inspectCommand } from "./control.ts";
+import { inspectCommand } from "./inspect.ts";
 import type { CliHost } from "../cli-host.ts";
 import type { WatchSupport } from "../cli-host.ts";
 import { posixDirname } from "../../fe/spec/module-keys.ts";
