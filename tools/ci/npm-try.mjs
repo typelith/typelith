@@ -102,10 +102,10 @@ const NO_PROGRAM = ["@typelith/bindgen-runtime", "@typelith/bindgen-android", "@
 const failed = [], readmes = new Map(set.map(({ name, file }) => [name, unpack(readFileSync(join(packed, file))).get("README.md").toString("utf8")]));
 for (const name of readmes.keys()) if (!NO_PROGRAM.includes(name) && !Object.values(programs).some(program => program.readme === name)) throw Error("no program is the example of " + name);
 for (const name of only) if (!(name in programs)) throw Error("there is no program " + name);
-for (const [name, program] of Object.entries(programs)) {
-  if (only.length && !only.includes(name)) continue;
+/** The projects share the caches of npm and of the compiler. */
+async function tryProgram([name, program]) {
   const { template, prints, vite, contains, wants, readme, on } = program, shown = readme === undefined ? {} : example(readmes.get(readme));
-  if (on !== undefined && on !== process.platform) { console.log(`NOT RUN  ${name}: only on ${on}`); continue; }
+  if (on !== undefined && on !== process.platform) { console.log(`NOT RUN  ${name}: only on ${on}`); return; }
   const needs = [...new Set([...program.needs ?? [], ...(shown.needs ?? []).map(need => need.replace(/@latest$/, ""))])], files = { ...program.files, ...shown.files }, manifest = shown.manifest ?? program.manifest ?? {};
   const dir = join(temp.path, name), start = Date.now(), read = () => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
   try {
@@ -121,7 +121,7 @@ for (const [name, program] of Object.entries(programs)) {
       if (contains && !readdirSync(join(dir, "dist/assets")).some(file => readFileSync(join(dir, "dist/assets", file), "utf8").includes(contains))) throw Error("the page does not say: " + contains);
     } else if (wants) {
       const file = join(dir, "node_modules", needs[0], "package.json"), version = JSON.parse(readFileSync(join(prefix, RELEASE_FILE), "utf8")).version;
-      if (version === "dev") { console.log(`NOT RUN  ${name}: the lith of a checkout has no version`); continue; }
+      if (version === "dev") { console.log(`NOT RUN  ${name}: the lith of a checkout has no version`); return; }
       await run(dir, lith, "check");
       writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), engines: { lith: ">=" + wants } }));
       for (const command of ["check", "build"]) {
@@ -139,6 +139,9 @@ for (const [name, program] of Object.entries(programs)) {
     console.log(`FAIL  ${name}\n${error.message}`);
   }
 }
+// two at a time: much of the build of one program runs on one core
+const queue = Object.entries(programs).filter(([name]) => !only.length || only.includes(name));
+await Promise.all(Array.from({ length: 2 }, async () => { while (queue.length) await tryProgram(queue.shift()); }));
 server.close();
 // not exit(), which would leave the temporary directory
 if (failed.length) process.exitCode = 1;
