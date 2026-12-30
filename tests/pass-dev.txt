@@ -966,6 +966,7 @@ own/serde-dfz-json-typedarray-tojson
 own/serde-dfz-surrogate-keys
 own/serve-disconnect
 own/serve-file-body
+own/set-ops-copy-order
 own/set-record
 own/shape-as-record-read
 own/shape-flow/closed

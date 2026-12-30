@@ -286,8 +286,8 @@ export class Set<T> {
 
   union<U>(other: SetLike<U>): Set<T | U> {
     const set = new SetRecord<U>(other);
+    const ks = set.keys(); // may change this set, which is copied afterwards
     const r = this.copyKeys<U>();
-    const ks = set.keys();
     while (__iterStep(ks)) tableSet(r.table, ks.value, undefined);
     return r;
   }
@@ -335,8 +335,8 @@ export class Set<T> {
 
   symmetricDifference<U>(other: SetLike<U>): Set<T | U> {
     const set = new SetRecord<U>(other);
-    const r = this.copyKeys<U>();
     const ks = set.keys();
+    const r = this.copyKeys<U>();
     while (__iterStep(ks)) {
       const k = ks.value;
       if (tableHas(this.table, k)) tableDelete(r.table, k);

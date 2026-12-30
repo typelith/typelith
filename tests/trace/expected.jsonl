@@ -1496,6 +1496,7 @@
 {"name":"own/parse-args-negation","src":"b8ec291dc1720daa","exit":0}
 {"name":"own/path-to-file-url-escapes","src":"443b4b7df653b8ab","exit":0}
 {"name":"own/readdir-sorted","src":"5a86ed715c23779f","exit":0}
+{"name":"own/set-ops-copy-order","src":"efdb3260a6e46935","exit":0}
 {"name":"own/subtle-jwk-member-order","src":"5d993b2a20158c54","exit":0}
 {"name":"own/temporal-month-day-reference","src":"328ad262ccebd162","exit":0}
 {"name":"own/temporal-total-rounding","src":"d7120eef8e14a674","exit":0}
