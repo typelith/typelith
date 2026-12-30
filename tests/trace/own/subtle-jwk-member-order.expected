@@ -1,0 +1,7 @@
+{"key_ops":["encrypt"],"ext":true,"alg":"A128GCM","kty":"oct","k":"AAAAAAAAAAAAAAAAAAAAAA"}
+HMAC key_ops,ext,alg,kty,k
+EC public key_ops,ext,kty,x,y,crv
+EC private key_ops,ext,kty,x,y,crv,d
+OKP public key_ops,ext,alg,kty,crv,x
+OKP private key_ops,ext,alg,kty,crv,x,d
+RSA public key_ops,ext,alg,kty,n,e
