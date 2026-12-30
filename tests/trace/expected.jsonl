@@ -223,6 +223,7 @@
 {"name":"own/cv-static-inherit","src":"64fba7b026c61910","exit":0}
 {"name":"own/guard-fail-missing","src":"0559b705a366f23c","exit":0,"expect":"guard","guard":{"stdout":6,"uncaught":"Uncaught TypeError: expected a number, got undefined"}}
 {"name":"own/never-value","src":"d75c7af754e4cdf1","exit":0}
+{"name":"own/numeric-member-names","src":"bf8e5c3ac7e006f8","exit":0}
 {"name":"own/typed-missing-member","src":"b8dbc5237127e8fb","exit":0,"expect":"guard","guard":{"stdout":10,"uncaught":"Uncaught TypeError: expected a number, got undefined"}}
 {"name":"own/typedarray-valueof-lie","src":"31d2732ff9a52aa1","exit":0,"expect":"guard","guard":{"stdout":2,"uncaught":"Uncaught TypeError: value does not match its declared type"}}
 {"name":"own/layout-basic","src":"450fd3f8d0d51bf3","exit":0}

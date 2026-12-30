@@ -750,6 +750,7 @@ own/num-to-string-shortest
 own/num-tofixed
 own/number-ctor-call
 own/number-primitive-order
+own/numeric-member-names
 own/obj-alias
 own/obj-computed-keys
 own/obj-destructure
