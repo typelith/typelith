@@ -40,6 +40,7 @@ export function createImmediateSocketStreams(
       closeReject(e);
     }
   };
+  closed.catch(() => undefined);
   const sink = nativeWritable as unknown as __WritableStream<unknown>;
   // also under a writer of the user, whose later writes must fail
   const shut = (): Promise<void> => new Promise<void>((done) => {
@@ -58,7 +59,8 @@ export function createImmediateSocketStreams(
       await shut();
       finishOk();
     }
-    return closed;
+    // `closed` tells how the connection ended; closing a failed one is no second failure
+    return closed.catch(() => undefined);
   };
 
   // The peer has ended its side: unless the socket is half-open, ours follows, also under a writer of the user.
@@ -242,7 +244,7 @@ export function createDeferredSocketStreams(
   });
 
   const close = async (): Promise<void> => {
-    if (closing) return closed;
+    if (closing) return closed.catch(() => undefined);
     closing = true;
     readDone = true;
     writeDone = true;
@@ -266,7 +268,7 @@ export function createDeferredSocketStreams(
     } catch {
       // finishErr already called by connecting failure
     }
-    return closed;
+    return closed.catch(() => undefined);
   };
 
   const takeNativeIfUntouched = async (): Promise<{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array> } | null> => {
