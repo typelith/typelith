@@ -8,7 +8,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { rustTriple } from "../../packages/compiler/src/util/target.ts";
 import { archiveStampPath } from "../../packages/compiler/src/driver/toolchain/archive.ts";
 import { writeFileAtomicSync } from "../../packages/host-node/src/atomic-file.mjs";
-import { archiveBuild, archiveLicenses, archiveSources, CHECKER_CRATE, fileHash, linuxArchive } from "./liblith-cas.mjs";
+import { archiveBuild, archiveLicenses, archiveSources, CHECKER_CRATE, fileHash, linuxArchive, stampArchive } from "./liblith-cas.mjs";
 import { contentHash, sourceFiles, sourceHash } from "./native-stamp.mjs";
 import { linkUnwindTables } from "./unwind-tables.mjs";
 
@@ -57,11 +57,14 @@ export function checkerArchive(prefix, root = ROOT) {
   const crate = join(root, CHECKER_CRATE);
   execFileSync("cargo", ["build", "--lib", ...args], { cwd: crate, env, stdio: ["ignore", 2, 2] });
   mkdirSync(dir, { recursive: true });
-  const bytes = readFileSync(join(env.CARGO_TARGET_DIR, triple, "lith", NAME));
-  linkUnwindTables(bytes);
-  writeFileSync(archive + ".new", bytes);
+  copyFileSync(join(env.CARGO_TARGET_DIR, triple, "lith", NAME), archive + ".new");
   renameSync(archive + ".new", archive);
   archiveLicenses(triple, archive, ["--lib", ...args], { root: crate, env, glibc });
+  // Only now, for the licences know an object by the bytes that Cargo gave it
+  const bytes = readFileSync(archive);
+  linkUnwindTables(bytes);
+  writeFileSync(archive, bytes);
+  stampArchive(archive, want.runtime, bytes, glibc);
   if (JSON.stringify(inputs(root, glibc)) !== JSON.stringify(want)) throw Error("the sources of the checker archive changed during the build; run it again");
   writeFileAtomicSync(stamp, stampOf(dir, want), 0o644);
   return archive;
