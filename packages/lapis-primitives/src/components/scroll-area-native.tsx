@@ -3,7 +3,7 @@ import { createContext, ResizeObserver, Scroll, Show, View, Window, type Child, 
 import { boundToWindow, scrollLimit } from '@lapisui/core/bridge';
 import { derive, motionValue, type MotionValue } from '@lapisui/core/motion';
 import { computed, defer, signal } from '@lapisui/core/signals';
-import { later, renderPart, uid, type PartProps } from './shared.js';
+import { later, need, renderPart, uid, type PartProps } from './shared.js';
 import { overflows, page, thumbLength, ThumbDrag, type Sizes } from './scrollbar.js';
 
 /** How long the scrollbar stays after the content stopped. */
@@ -93,11 +93,6 @@ class AreaState {
   }
 }
 const AreaContext = createContext<AreaState | undefined>(undefined);
-function need(part: string): AreaState {
-  const value = AreaContext.value;
-  if (value === undefined) throw new Error(part + ' must be inside <ScrollArea>');
-  return value;
-}
 
 export function Area(p: ScrollProps): Child {
   if (p.horizontal) return Scroll(p);
@@ -160,7 +155,7 @@ export function Bar(p: PartProps): Child {
 }
 export function Thumb(p: PartProps): Child {
   return later(() => {
-    const s = need('ScrollArea.Thumb');
+    const s = need(AreaContext.value, 'ScrollArea.Thumb', '<ScrollArea>');
     return renderPart('view', p, {
       style: () => ({ height: thumbLength(s.sizes.value), translateY: s.dragging.value ? s.held : s.place }),
     });

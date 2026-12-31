@@ -4,7 +4,7 @@
  * dragging follows the pointer (captured); onValueCommit reports the value when the key or the drag ends.
  */
 import { createContext, type Child, type ViewProps as BaseViewProps, type Element, type Event, type KeyboardEvent, type PointerEvent } from '@lapisui/core';
-import { Controllable, renderPart, flag, later } from './shared.js';
+import { Controllable, renderPart, flag, later, need } from './shared.js';
 
 export interface SliderProps extends ViewProps {
   value?: number; defaultValue?: number; onValueChange?: (value: number) => void;
@@ -45,11 +45,6 @@ class SliderState {
   commit(): void { this.props.onValueCommit?.(this.value.peek()); }
 }
 const SliderContext = createContext<SliderState | undefined>(undefined);
-function need(part: string): SliderState {
-  const value = SliderContext.value;
-  if (value === undefined) throw new Error(part + ' must be inside <Slider>');
-  return value;
-}
 export function Slider(p: SliderProps): Child {
   return later(() => {
     const s = new SliderState(p);
@@ -76,14 +71,14 @@ export function Slider(p: SliderProps): Child {
 }
 function Track(p: ViewProps): Child {
   return later(() => {
-    const s = need('Slider.Track'), orientation = (): string => s.props.orientation ?? 'horizontal';
+    const s = need(SliderContext.value, 'Slider.Track', '<Slider>'), orientation = (): string => s.props.orientation ?? 'horizontal';
     return renderPart('view', p, { attrs: [['data-orientation', orientation]] });
   });
 }
 /** The filled part: positioned from the start of the track to the value (left / width, or bottom / height when vertical). */
 function Range(p: ViewProps): Child {
   return later(() => {
-    const s = need('Slider.Range'), orientation = (): string => s.props.orientation ?? 'horizontal';
+    const s = need(SliderContext.value, 'Slider.Range', '<Slider>'), orientation = (): string => s.props.orientation ?? 'horizontal';
     return renderPart('view', p, {
       attrs: [['data-orientation', orientation]],
       style: () => s.vertical ? { position: 'absolute', bottom: '0%', height: s.percent() + '%' } : { position: 'absolute', left: '0%', width: s.percent() + '%' },
@@ -92,7 +87,7 @@ function Range(p: ViewProps): Child {
 }
 function Thumb(p: ViewProps): Child {
   return later(() => {
-    const s = need('Slider.Thumb'), orientation = (): 'horizontal' | 'vertical' => s.props.orientation ?? 'horizontal';
+    const s = need(SliderContext.value, 'Slider.Thumb', '<Slider>'), orientation = (): 'horizontal' | 'vertical' => s.props.orientation ?? 'horizontal';
     const key = (event: Event): void => {
       if (s.props.disabled) return;
       const key = (event as KeyboardEvent).key, now = s.within(s.value.peek());

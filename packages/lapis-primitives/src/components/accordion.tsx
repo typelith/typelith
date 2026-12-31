@@ -6,7 +6,7 @@
 import { createContext, Show, type Child, type Element, type ViewProps as BaseViewProps } from '@lapisui/core';
 import { type ButtonProps as BaseButtonProps } from './button.js';
 import { defer, signal, type Signal } from '@lapisui/core/signals';
-import { Controllable, renderPart, flag, hiddenWhen, later, openState, uid } from './shared.js';
+import { Controllable, renderPart, flag, hiddenWhen, later, need, openState, uid } from './shared.js';
 import { rovingFocus } from './behaviors.js';
 import type { RovingFocus } from './behaviors.js';
 import { labelled } from './dialog.js';
@@ -62,10 +62,6 @@ class AccordionState {
 class ItemState { constructor(readonly value: string, readonly disabled: () => boolean) {} }
 const AccordionContext = createContext<AccordionState | undefined>(undefined);
 const ItemContext = createContext<ItemState | undefined>(undefined);
-function need<T>(value: T | undefined, what: string, parent: string): T {
-  if (value === undefined) throw new Error(what + ' must be inside ' + parent);
-  return value;
-}
 export function Accordion(p: AccordionProps): Child {
   return later(() => {
     const s = new AccordionState(p);

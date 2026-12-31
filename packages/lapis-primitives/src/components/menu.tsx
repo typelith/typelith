@@ -7,7 +7,7 @@ import { contextMenu, createContext, Show, Portal, View, type A11yOptions, type 
 import { type ButtonProps as BaseButtonProps } from './button.js';
 import { defer, signal } from '@lapisui/core/signals';
 import { PopupList, PopupState, textOf } from './popup.js';
-import { Controllable, partUse, renderPart, flag, later, openState } from './shared.js';
+import { Controllable, partUse, renderPart, flag, later, need, openState } from './shared.js';
 import { anchored, fitted } from './anchored.js';
 import { dismiss, returnFocus } from './behaviors.js';
 import type { AnchorOptions } from './behaviors.js';
@@ -63,10 +63,6 @@ const SubContext = createContext<OpenState | undefined>(undefined);
 const LevelContext = createContext<Level | undefined>(undefined);
 const RadioContext = createContext<Controllable<string | undefined> | undefined>(undefined);
 const IndicatorContext = createContext<(() => boolean) | undefined>(undefined);
-function need<T>(value: T | undefined, part: string, parent: string): T {
-  if (value === undefined) throw new Error(part + ' must be inside ' + parent);
-  return value;
-}
 
 export function Menu(p: MenuProps): Child {
   return later(() => MenuContext.Provider({ value: new OpenState(p), get children() { return p.children; } }));

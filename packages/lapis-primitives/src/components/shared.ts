@@ -168,6 +168,11 @@ export function hiddenWhen(hide: () => boolean): Attachment<Element> {
 }
 /** A child built when it mounts, in its own scope (contexts resolve where it is placed, not where it was created). */
 export const later = lazyChild;
+/** The state a part gets from the component around it. */
+export function need<T>(value: T | undefined, part: string, parent: string): T {
+  if (value === undefined) throw new Error(part + ' must be inside ' + parent);
+  return value;
+}
 /** data-state for open / closed parts. */
 export function openState(open: boolean): string { return open ? 'open' : 'closed'; }
 /** data-disabled: present (empty) when disabled. */

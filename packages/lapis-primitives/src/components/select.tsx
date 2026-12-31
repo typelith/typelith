@@ -8,7 +8,7 @@ import { expression } from '@lapisui/core/bridge';
 import { type ButtonProps as BaseButtonProps } from './button.js';
 import { defer, effect, signal } from '@lapisui/core/signals';
 import { PopupList, PopupState, textOf } from './popup.js';
-import { Controllable, renderPart, flag, later, openState } from './shared.js';
+import { Controllable, renderPart, flag, later, need, openState } from './shared.js';
 import { anchored, asWide, fitted } from './anchored.js';
 import { dismiss, returnFocus } from './behaviors.js';
 import type { AnchorOptions } from './behaviors.js';
@@ -50,17 +50,12 @@ class SelectState extends PopupState<SelectProps, Focus> {
 const SelectContext = createContext<SelectState | undefined>(undefined);
 const ListContext = createContext<PopupList | undefined>(undefined);
 const Collecting = createContext(false);
-function state(part: string): SelectState {
-  const value = SelectContext.value;
-  if (value === undefined) throw new Error(part + ' must be inside <Select>');
-  return value;
-}
 export function Select(p: SelectProps): Child {
   return later(() => SelectContext.Provider({ value: new SelectState(p), get children() { return p.children; } }));
 }
 function Trigger(p: ButtonProps): Child {
   return later(() => {
-    const s = state('Select.Trigger');
+    const s = need(SelectContext.value, 'Select.Trigger', '<Select>');
     const use = [track(s.trigger), labelled(s.label, p.id ?? s.triggerId)];
     const click = (): void => { if (s.open.peek()) s.open.set(false); else s.show('selected'); };
     const keyDown = (event: Event): void => {
@@ -83,14 +78,14 @@ function Trigger(p: ButtonProps): Child {
 /** The chosen option's label, or the placeholder. */
 function Value(p: SelectValueProps): Child {
   return later(() => {
-    const s = state('Select.Value');
+    const s = need(SelectContext.value, 'Select.Value', '<Select>');
     const label = expression(() => { const value = s.value.value; return value === undefined ? p.placeholder ?? '' : s.labelOf(value) ?? value; });
     return renderPart('text', p, { children: label });
   });
 }
 function Content(p: SelectContentProps): Child {
   return later(() => {
-    const s = state('Select.Content');
+    const s = need(SelectContext.value, 'Select.Content', '<Select>');
     // Before the first opening the options have not registered: while the chosen value has no label, mount them for that alone
     // (Select.Item renders nothing while Collecting).
     const unlabelled = (): boolean => !s.open.value && s.value.value !== undefined && s.labelOf(s.value.value) === undefined;
@@ -121,7 +116,7 @@ function Content(p: SelectContentProps): Child {
 }
 function Item(p: SelectItemProps): Child {
   return later(() => {
-    const s = state('Select.Item'), list = ListContext.value;
+    const s = need(SelectContext.value, 'Select.Item', '<Select>'), list = ListContext.value;
     if (list === undefined && !Collecting.value) throw new Error('Select.Item must be inside Select.Content');
     const label = (): string => p.textValue ?? (textOf(p.children) || p.value), selected = (): boolean => s.value.value === p.value;
     effect(() => s.learn(p.value, label()));
