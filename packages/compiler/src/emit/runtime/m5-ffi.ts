@@ -17,11 +17,11 @@
 // (stored in the frame of the call in flight and rethrown after the C function returns; outside a call it is reported as uncaught), and the trampoline returns the zero of its type: an exception never crosses C frames.
 
 import { decodeFfiSig, scalarSize, type FfiStruct, type FfiCType, type FfiRetType, type FfiSig } from "../../hir/intrinsics/ffi-sig.ts";
-import { BIRTH_REGISTER_ZCT, OP_CONST_STR, VK_INST, REP_F64, REP_I32, REP_U32 } from "../../mir/ir/ops.ts";
+import { OP_CONST_STR, VK_INST, REP_F64, REP_I32, REP_U32 } from "../../mir/ir/ops.ts";
 import { objectTarget } from "../../driver/toolchain/toolchain.ts";
-import { ABI32, F32_CANONICAL_NAN, TYPE_BOXED_I32, TYPE_VALUE_ARRAY, DOUBLE_OFFSET, OFF_BOX_VALUE, VAL32_FLOAT_TAG, VAL32_SMI_SHIFT, VAL32_SMI_TAG, VAL32_TAG_MASK } from "../ir/m5-abi.gen.ts";
+import { TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
 import { CG_ARRAY_ALLOC, CG_ARRAY_GET, CG_CALL, llGlobal } from "../ir/m5-mangle.ts";
-import { emitBoxF64, i64Lit, type CodeGen } from "../functions/m5-codegen.ts";
+import { CodeGen } from "../functions/m5-codegen.ts";
 import type { FuncEmitter } from "../functions/m5-function.ts";
 import type { UnitBuilder } from "../ir/m5-unit.ts";
 import { RAISE_RANGE_ERROR, reportPending } from "../ir/m5-support.ts";
@@ -501,178 +501,57 @@ function zero(t: FfiRetType): string {
   return `ret ${llType(t)} 0`;
 }
 
-/** Trampoline `k` of `sig`'s pool: see the module comment. Written as plain text (it is not a TS function). */
+/** Trampoline `k` of `sig`'s pool: see the module comment. A failure before the call gives the closure back at `exc`; what fails later goes to `catch`. */
 function trampoline(unit: UnitBuilder, declared: FfiSig<FfiCType>, pool: string, k: number, symbol: string): void {
   const sig = { ret: plainChar(unit, declared.ret as FfiRetType), args: declared.args.map((a) => plainChar(unit, a)) };
-  const codec = unit.codec;
-  const { word, align, narrow } = codec;
-  let n = 0;
-  const t = (): string => `%t${n++}`;
-  const L: string[] = [];
-  // No signext / zeroext: AAPCS64 callers leave the bits above a narrow argument undefined, so the extension below is real.
-  const params = sig.args.map((a, j) => `${llType(a)} %p${j}`);
-  const ret = sig.ret === "void" ? "void" : `${extAttr(sig.ret)} ${llRet(sig.ret)}`.trim();
-  L.push("entry:");
-  L.push(`  %clo.slot = alloca ${word}, align ${align}`);
-  L.push(`  %argv = alloca [${Math.max(1, sig.args.length)} x ${word}], align ${align}`);
-  L.push("  %big = alloca [2 x i64], align 8");
-  L.push(`  %iso = call ptr ${unit.useExternFn(CB_ENTER, "ptr", ["ptr", "i32", "ptr"])}(ptr ${pool}, i32 ${k}, ptr %clo.slot)`);
-  L.push("  %live = icmp ne ptr %iso, null");
-  L.push("  br i1 %live, label %run, label %skip");
-  L.push("run:");
-  L.push(`  %clo = load ${word}, ptr %clo.slot, align ${align}`);
-  const emitIr = (ir: string): void => { L.push("  " + ir); };
-  const boxFloat32 = (f: string): string => {
-    const [nan, bits, canon, out] = [t(), t(), t(), t()];
-    L.push(`  ${nan} = fcmp uno float ${f}, 0.0`, `  ${bits} = bitcast float ${f} to i32`,
-      `  ${canon} = select i1 ${nan}, i32 ${F32_CANONICAL_NAN}, i32 ${bits}`, `  ${out} = or i32 ${canon}, ${VAL32_FLOAT_TAG}`);
-    return out;
-  };
-  const boxDouble = (d: string): string => {
-    if (narrow) {
-      const f = t();
-      L.push(`  ${f} = fptrunc double ${d} to float`);
-      return boxFloat32(f);
-    }
-    return emitBoxF64(t, emitIr, d);
-  };
+  const cg = new CodeGen(unit);
+  const { word, align, undef, exception, narrow } = cg.codec;
+  cg.allocThrows = true;
+  const release = `call void ${unit.useRt("lithrt_gc_release")}(ptr %iso, ${word} %clo)`;
+  cg.startLabel("body");
+  cg.line(`%iso = call ptr ${unit.useExternFn(CB_ENTER, "ptr", ["ptr", "i32", "ptr"])}(ptr ${pool}, i32 ${k}, ptr %clo.slot)`);
+  cg.enterIf(cg.assign("icmp ne ptr %iso, null"), "run", "skip");
+  cg.line(`%clo = load ${word}, ptr %clo.slot, align ${align}`);
   sig.args.forEach((a, j) => {
-    let value: string;
-    if (a === "int64" || a === "uint64" || a === "pointer") {
-      let lo = `%p${j}`;
-      if (a === "pointer") {
-        const addr = t();
-        L.push(`  ${addr} = ptrtoint ptr %p${j} to ${word}`);
-        if (narrow) { lo = t(); L.push(`  ${lo} = zext i32 ${addr} to i64`); }
-        else lo = addr;
-      }
-      const hi = t();
-      L.push(a === "int64" ? `  ${hi} = ashr i64 ${lo}, 63` : `  ${hi} = or i64 0, 0`);
-      value = t();
-      L.push(`  ${value} = call ${word} ${unit.useRt("lithrt_bigint_box")}(ptr %iso, i64 ${lo}, i64 ${hi})`);
-      const bad = t();
-      L.push(`  ${bad} = icmp eq ${word} ${value}, ${codec.exception}`, `  br i1 ${bad}, label %oom, label %arg${j}`, `arg${j}:`);
-    } else if (a === "float") {
-      if (narrow) value = boxFloat32(`%p${j}`);
-      else { const d = t(); L.push(`  ${d} = fpext float %p${j} to double`); value = boxDouble(d); }
-    } else if (a === "double") {
-      value = boxDouble(`%p${j}`);
-    } else if (narrow) {
-      if (a === "int32" || a === "uint32") {
-        const [shifted, tagged, fits, p, ok, slot, box, out] = [t(), t(), t(), t(), t(), t(), t(), t()];
-        const from = `arg${j}.from`, slow = `arg${j}.box`, store = `arg${j}.store`, join = `arg${j}.done`;
-        L.push(`  br label %${from}`, `${from}:`,
-          `  ${shifted} = shl i32 %p${j}, ${VAL32_SMI_SHIFT}`,
-          `  ${tagged} = or i32 ${shifted}, ${VAL32_SMI_TAG}`);
-        if (a === "int32") {
-          const restored = t();
-          L.push(`  ${restored} = ashr i32 ${shifted}, ${VAL32_SMI_SHIFT}`,
-            `  ${fits} = icmp eq i32 ${restored}, %p${j}`,
-            `  br i1 ${fits}, label %${join}, label %${slow}`,
-            `${slow}:`,
-            `  ${p} = call ptr ${unit.useRt("lithrt_gc_alloc")}(ptr %iso, i32 ${TYPE_BOXED_I32}, i32 1, i32 ${BIRTH_REGISTER_ZCT})`,
-            `  ${ok} = icmp ne ptr ${p}, null`,
-            `  br i1 ${ok}, label %${store}, label %oom`,
-            `${store}:`,
-            `  ${slot} = getelementptr inbounds i8, ptr ${p}, i32 ${OFF_BOX_VALUE}`,
-            `  store i32 %p${j}, ptr ${slot}, align 4`,
-            `  ${box} = ptrtoint ptr ${p} to i32`,
-            `  br label %${join}`,
-            `${join}:`,
-            `  ${out} = phi i32 [ ${tagged}, %${from} ], [ ${box}, %${store} ]`);
-        } else {
-          const [fitsI32, f] = [t(), t()];
-          const mid = `arg${j}.mid`, asF32 = `arg${j}.f32`;
-          L.push(`  ${fits} = icmp ult i32 %p${j}, ${1 << (31 - VAL32_SMI_SHIFT)}`,
-            `  br i1 ${fits}, label %${join}, label %${mid}`,
-            `${mid}:`,
-            `  ${fitsI32} = icmp sge i32 %p${j}, 0`,
-            `  br i1 ${fitsI32}, label %${slow}, label %${asF32}`,
-            `${slow}:`,
-            `  ${p} = call ptr ${unit.useRt("lithrt_gc_alloc")}(ptr %iso, i32 ${TYPE_BOXED_I32}, i32 1, i32 ${BIRTH_REGISTER_ZCT})`,
-            `  ${ok} = icmp ne ptr ${p}, null`,
-            `  br i1 ${ok}, label %${store}, label %oom`,
-            `${store}:`,
-            `  ${slot} = getelementptr inbounds i8, ptr ${p}, i32 ${OFF_BOX_VALUE}`,
-            `  store i32 %p${j}, ptr ${slot}, align 4`,
-            `  ${box} = ptrtoint ptr ${p} to i32`,
-            `  br label %${join}`,
-            `${asF32}:`,
-            `  ${f} = uitofp i32 %p${j} to float`);
-          const flt = boxFloat32(f);
-          L.push(`  br label %${join}`,
-            `${join}:`,
-            `  ${out} = phi i32 [ ${tagged}, %${from} ], [ ${box}, %${store} ], [ ${flt}, %${asF32} ]`);
-        }
-        value = out;
-      } else {
-        const [w, shifted] = [t(), t()];
-        value = t();
-        L.push(`  ${w} = ${isUnsigned(a) ? "zext" : "sext"} ${llType(a)} %p${j} to i32`,
-          `  ${shifted} = shl i32 ${w}, ${VAL32_SMI_SHIFT}`,
-          `  ${value} = or i32 ${shifted}, ${VAL32_SMI_TAG}`);
-      }
-    } else {
-      const [w, d] = [t(), t()];
-      L.push(`  ${w} = ${isUnsigned(a) ? "zext" : "sext"} ${llType(a)} %p${j} to i64`, `  ${d} = ${isUnsigned(a) ? "uitofp" : "sitofp"} i64 ${w} to double`);
-      value = emitBoxF64(t, emitIr, d);
-    }
-    const slot = t();
-    L.push(`  ${slot} = getelementptr inbounds ${word}, ptr %argv, i32 ${j}`, `  store ${word} ${value}, ptr ${slot}, align ${align}`);
+    const value = cg.tmp();
+    jsResult(cg, a, `%p${j}`, value);
+    cg.line(`store ${word} ${value}, ptr ${cg.assign(`getelementptr inbounds ${word}, ptr %argv, i32 ${j}`)}, align ${align}`);
   });
-  L.push(`  %callee = inttoptr ${word} %clo to ptr`);
-  L.push(`  %r = call ${word} ${unit.useExternFn(CG_CALL, word, ["ptr", "ptr", word, "ptr", "i32"])}(ptr %iso, ptr %callee, ${word} ${codec.undef}, ptr %argv, i32 ${sig.args.length})`);
-  L.push(`  call void ${unit.useRt("lithrt_gc_release")}(ptr %iso, ${word} %clo)`);
-  L.push(`  %threw = icmp eq ${word} %r, ${codec.exception}`);
-  L.push("  br i1 %threw, label %catch, label %done");
-  L.push("done:");
-  const r = sig.ret;
-  if (r === "void") L.push("  ret void");
-  else if (r === "int64" || r === "uint64" || r === "pointer") {
-    // the std wrapper returns a bigint in range
-    L.push(`  %rst = call i32 ${unit.useRt("lithrt_bigint_reg")}(${word} %r, ptr %big)`, "  %rlo = load i64, ptr %big, align 8");
-    if (r === "pointer") {
-      if (narrow) L.push("  %raddr = trunc i64 %rlo to i32", "  %rp = inttoptr i32 %raddr to ptr", "  ret ptr %rp");
-      else L.push("  %rp = inttoptr i64 %rlo to ptr", "  ret ptr %rp");
-    } else L.push("  ret i64 %rlo");
-  } else {
-    if (narrow) {
-      L.push(`  %rlow = and i32 %r, ${VAL32_FLOAT_TAG}`,
-        "  %risflt = icmp ne i32 %rlow, 0",
-        `  %rfbits = and i32 %r, ${~VAL32_FLOAT_TAG}`,
-        "  %rflt = bitcast i32 %rfbits to float",
-        "  %rfd = fpext float %rflt to double",
-        `  %rtag = and i32 %r, ${VAL32_TAG_MASK}`,
-        "  %risbox = icmp eq i32 %rtag, 0",
-        `  %rsmi = ashr i32 %r, ${VAL32_SMI_SHIFT}`,
-        "  br i1 %risbox, label %ret.box, label %ret.join",
-        "ret.box:",
-        "  %rptr = inttoptr i32 %r to ptr",
-        `  %rslot = getelementptr inbounds i8, ptr %rptr, i32 ${ABI32.OFF_BOX_VALUE}`,
-        "  %rbox = load i32, ptr %rslot, align 4",
-        "  br label %ret.join",
-        "ret.join:",
-        "  %rint = phi i32 [ %rsmi, %done ], [ %rbox, %ret.box ]",
-        "  %rind = sitofp i32 %rint to double",
-        "  %rd = select i1 %risflt, double %rfd, double %rind");
-    } else {
-      L.push(`  %rbits = sub i64 %r, ${i64Lit(DOUBLE_OFFSET)}`, "  %rd = bitcast i64 %rbits to double");
-    }
-    if (r === "double") L.push("  ret double %rd");
-    else if (r === "float") L.push("  %rf = fptrunc double %rd to float", "  ret float %rf");
-    else L.push("  %rw = fptosi double %rd to i64", `  %rn = trunc i64 %rw to ${llType(r)}`, `  ret ${llType(r)} %rn`);
+  const callee = cg.assign(`inttoptr ${word} %clo to ptr`);
+  const result = cg.assign(`call ${word} ${unit.useExternFn(CG_CALL, word, ["ptr", "ptr", word, "ptr", "i32"])}(ptr %iso, ptr ${callee}, ${word} ${undef}, ptr %argv, i32 ${sig.args.length})`);
+  cg.line(release);
+  cg.excLabel = "catch";
+  cg.branchExc(cg.assign(`icmp eq ${word} ${result}, ${exception}`));
+  // The std wrapper returns a value in range, for the 64-bit types a bigint.
+  if (sig.ret === "void") cg.line("ret void");
+  else if (sig.ret === "int64" || sig.ret === "uint64" || sig.ret === "pointer") {
+    const low = cg.unboxBigIntLow(result);
+    if (sig.ret !== "pointer") cg.line(`ret i64 ${low}`);
+    else cg.line(`ret ptr ${cg.assign(`inttoptr ${word} ${narrow ? cg.assign(`trunc i64 ${low} to i32`) : low} to ptr`)}`);
+  } else cg.line(`ret ${llType(sig.ret)} ${cArgument(cg, sig.ret, result, false).text}`);
+  if (cg.excTargets.has("exc")) {
+    cg.startLabel("exc");
+    cg.line(release);
+    cg.line("br label %catch");
   }
-  // A BigInt or scalar box for a parameter could not be allocated: its error is pending and goes the way of one the closure throws.
-  L.push("oom:", `  call void ${unit.useRt("lithrt_gc_release")}(ptr %iso, ${word} %clo)`, "  br label %catch");
-  L.push("catch:");
-  L.push(`  %stashed = call i32 ${unit.useExternFn(CB_THREW, "i32", ["ptr"])}(ptr %iso)`);
-  L.push("  %inCall = icmp ne i32 %stashed, 0");
-  L.push("  br i1 %inCall, label %skip, label %uncaught");
+  cg.startLabel("catch");
+  const stashed = cg.assign(`call i32 ${unit.useExternFn(CB_THREW, "i32", ["ptr"])}(ptr %iso)`);
   // Outside any lith:ffi call: report it as uncaught (as a module init's throw is) and return the zero.
-  L.push("uncaught:");
-  L.push(...reportPending(unit), "  br label %skip");
-  L.push("skip:");
-  L.push(`  ${zero(sig.ret)}`);
-  L.push("}");
-  unit.define(symbol, { ret, params, linkage: "linkonce_odr hidden" }, L.join("\n"));
+  cg.enterIf(cg.assign(`icmp eq i32 ${stashed}, 0`), "uncaught", "skip");
+  // No signext / zeroext on the parameters: AAPCS64 callers leave the bits above a narrow argument undefined, so jsResult extends them.
+  unit.define(symbol, {
+    ret: sig.ret === "void" ? "void" : `${extAttr(sig.ret)} ${llRet(sig.ret)}`.trim(),
+    params: sig.args.map((a, j) => `${llType(a)} %p${j}`), linkage: "linkonce_odr hidden",
+  }, [
+    "entry:",
+    `  %clo.slot = alloca ${word}, align ${align}`,
+    `  %argv = alloca [${Math.max(1, sig.args.length)} x ${word}], align ${align}`,
+    ...cg.prologueText(),
+    "  br label %body",
+    ...cg.lines,
+    ...reportPending(unit), "  br label %skip",
+    "skip:",
+    `  ${zero(sig.ret)}`,
+    "}",
+  ].join("\n"));
 }

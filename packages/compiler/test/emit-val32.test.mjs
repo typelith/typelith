@@ -260,6 +260,12 @@ test("REP_U32 boxes and unboxes unsigned 32-bit integers losslessly on 32-bit an
   }
 });
 
+/** `ffi.callback` with the literal signature `sig`, as a function body would emit it. */
+function emitCallback(cg, emitFfiCallback, sig) {
+  const body = { listOperands: () => [0], resolve: () => 0, valueKind: () => VK_INST, valueDef: () => 0, op: () => OP_CONST_STR, a: () => 0 };
+  emitFfiCallback({ cg, ice: (m) => new Error(m), body, inst: { module: { string: () => sig } } }, 0, ["0", "%cb_fn"], cg.tmp());
+}
+
 test("ARM32 lith:ffi emits 32-bit Value words, AAPCS32 struct lowering, and narrow callback trampolines", async () => {
   const { callThrough, emitFfiCallback, ffiCallAbi } = await import("../src/emit/runtime/m5-ffi.ts");
   const pair = { fields: ["uint32", "uint32"] };
@@ -275,25 +281,7 @@ test("ARM32 lith:ffi emits 32-bit Value words, AAPCS32 struct lowering, and narr
   cg.curLabel = "entry";
   const res = cg.tmp();
   callThrough(cg, sig, "@c_pair", "%args", res);
-  const cbRes = cg.tmp();
-  emitFfiCallback(
-    {
-      cg,
-      ice: (m) => new Error(m),
-      body: {
-        listOperands: () => [0],
-        resolve: () => 0,
-        valueKind: () => VK_INST,
-        valueDef: () => 0,
-        op: () => OP_CONST_STR,
-        a: () => 0,
-      },
-      inst: { module: { string: () => "uint32(uint32)" } },
-    },
-    0,
-    ["0", "%cb_fn"],
-    cbRes,
-  );
+  emitCallback(cg, emitFfiCallback, "uint32(uint32)");
   cg.returnDirect(REP_U32, "0");
   const ir = [...cg.lines, unit.finish().llText].join("\n");
   assert.match(ir, /call i32 @"lith_cg_array_get"\(ptr %heap, ptr %args, double 0\.0\)/);
@@ -301,4 +289,30 @@ test("ARM32 lith:ffi emits 32-bit Value words, AAPCS32 struct lowering, and narr
   assert.match(ir, /call i32 @lithrt_array_set_value\(.*, i32 %t\d+\)/);
   assert.match(ir, /call ptr @"lith_ffi_callback_enter"\(ptr @"lith_ffi_cbpool\.uint32\.uint32", i32 0, ptr %clo\.slot\)/);
   assert.doesNotMatch(ir, /i64 %cb_fn/);
+});
+
+test("the callback trampolines of every C type are valid at both widths, and an argument that cannot be boxed throws", async () => {
+  const { emitFfiCallback } = await import("../src/emit/runtime/m5-ffi.ts");
+  const llvm = openLlvm(findLibLlvm());
+  try {
+    for (const [width, triple] of [[32, "armv7-unknown-linux-gnueabihf"], [64, "aarch64-unknown-linux-gnu"]]) {
+      for (const type of ["bool", "char", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "float", "double", "pointer"]) {
+        const where = `${type} at ${width} bits`;
+        const unit = new UnitBuilder("ffi", { ...loadAbiManifest(checkoutAbi, width), triple });
+        emitCallback(new CodeGen(unit), emitFfiCallback, `${type}(${type})`);
+        const ir = unit.finish().llText;
+        const m = llvm.parse(new TextEncoder().encode(ir), where);
+        try { m.verify(); } finally { m.dispose(); }
+        const trampoline = /define [^\n]*@"lith_ffi_cb\.[^\n]*\n(.*?)\n\}/s.exec(ir)[1];
+        assert.doesNotMatch(trampoline, /lithrt_trap/, where);
+        // Every integer of at most 32 bits has the same conversion; LLVM removes the box of those that always fit.
+        const boxed = width === 32 && /^(?:bool|char|u?int(?:8|16|32))$/.test(type);
+        // Out of memory is a RangeError that the caller of the C function catches: set before the closure is given back, never the zero alone.
+        assert.equal(/lithrt_gc_alloc/.test(trampoline), boxed, where);
+        if (boxed) assert.match(trampoline, /call void @"?lith_cg_status_error"?\(ptr %iso, i32 7,[^\n]*\n\s*br label %exc\n/, where);
+        const fails = boxed || type === "int64" || type === "uint64" || type === "pointer";
+        assert.equal(/\nexc:\n\s*call void @lithrt_gc_release\(ptr %iso, i\d+ %clo\)\n\s*br label %catch\n/.test(trampoline), fails, where);
+      }
+    }
+  } finally { llvm.close(); }
 });
