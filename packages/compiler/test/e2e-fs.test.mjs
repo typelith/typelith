@@ -195,7 +195,7 @@ test("exclusive sync writes match node:fs, including EEXIST and preservation of 
   }
 });
 
-test("a failed write names no file, a failed read only without Sync", { skip: process.platform !== "linux" && "/dev/full" }, () => {
+test("a failed write names no file, a failed read only without Sync", { skip: process.platform !== "linux" && "Linux only: /dev/full" }, () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-full-"));
   const oracle = join(tmp.path, "oracle.ts");
   writeFileSync(oracle, `import * as fs from "node:fs"; import * as f from "node:fs/promises";\nasync function run() {${fullBody}}\nrun();\n`);
