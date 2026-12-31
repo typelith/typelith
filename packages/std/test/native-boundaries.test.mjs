@@ -21,7 +21,7 @@ function load(name, imports) {
   // The base class of platform objects has no part in the system.
   const base = name === "values/platform" ? {} : { "values/platform.js": load("values/platform", {}) };
   const seen = spec => spec.startsWith(".") ? posix.join(posix.dirname(name), spec) : spec;
-  Function("exports", "require", outputText)(result, spec => spec === "lith:internal:core" ? { internal() {}, ...imports[spec] } : imports[seen(spec)] ?? base[seen(spec)] ?? {});
+  Function("exports", "require", outputText)(result, spec => spec === "lith:internal:core" ? { internal() {}, nonEnumerable() {}, ...imports[spec] } : imports[seen(spec)] ?? base[seen(spec)] ?? {});
   return result;
 }
 
@@ -79,7 +79,7 @@ test("serve passes the host default sentinel unless maxBody is explicit", async 
     "lith:internal:system": { Http: { listen(...args) { limits.push(args[3]); throw new Error("stop"); } } },
     "values/errors.js": { TypeError },
     "values/core.js": { __isPrimitive: () => false },
-    "streams/readable.js": { __ByteSource: class {}, __ReadableSource: class {} },
+    "streams/readable.js": { __Source: class {} },
     "streams/stream-util.js": { __ReadRequest: class {}, __sRejected: e => Promise.reject(e) },
     "web/fetch-server.js": { Server: class {} },
   });
@@ -198,6 +198,7 @@ test("EventSource requests a zero-delay task for each queued event", async () =>
     "async/timers.js": timers,
     "web/fetch.js": { fetch: async () => Object.assign(new Response(body, { headers: { "content-type": "text/event-stream" } }), { __watch: null }) },
     "streams/queue.js": load("streams/queue", {}),
+    "lith/framing.js": load("lith/framing", {}),
   });
   const source = new EventSource("http://localhost/");
   const seen = [];
@@ -735,8 +736,9 @@ test("a std class keeps its internal fields out of Object.keys, JSON, spread, fo
   const lines = files.run("internal").trimEnd().split("\n");
   assert.deepEqual(lines.slice(0, platformObjects.length), expected);
   const logged = lines.slice(platformObjects.length).join("\n");
-  assert.ok(logged.includes("Headers"), logged);
-  assert.doesNotMatch(logged, /__\w+:|secret-token/);
+  // Headers show their entries, as in Node; nothing else tells what it holds inside.
+  assert.deepEqual(logged.split("\n").filter(line => line.includes("secret-token")), ["Headers { authorization: 'secret-token' }"]);
+  assert.doesNotMatch(logged, /__\w+:|\x02/);
 });
 
 const isMarked = node => [...node.modifiers ?? []].some(m => ts.isDecorator(m) && m.expression.getText() === "internal");

@@ -1,5 +1,5 @@
 //! Linux backend selection for `crate::clipboard`: `LITH_CLIPBOARD=x11|wayland|none` forces one; otherwise Wayland's
-//! ext-data-control-v1 when the compositor offers it, else X11 (also under Xwayland), else none.
+//! data-control when the compositor offers it, else X11 (also under Xwayland), else none.
 use crate::clipboard::Backend;
 use std::sync::OnceLock;
 

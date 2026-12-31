@@ -228,7 +228,7 @@ function contents(a: unknown, b: unknown, left: unknown[], right: unknown[]): bo
     if (a.href !== b.href) return false; // its state is not in enumerable fields
   } else if (a instanceof Error && b instanceof Error) {
     if (a.name !== b.name || a.message !== b.message || __objHas(a, "cause") !== __objHas(b, "cause") ||
-        !equal(a.cause, b.cause, left, right)) return false;
+        !equal(a.cause, b.cause, left, right) || !equal(__objGet(a, "errors"), __objGet(b, "errors"), left, right)) return false;
   } else {
     // Borrow only the visible byte windows. The class check distinguishes
     // element types, and byte comparison preserves signed zero and NaN payloads.

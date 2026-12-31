@@ -202,15 +202,9 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded> {
 }
 /// Lenient parsing: only the final `64` before the comma is checked;
 /// URL alphabet is accepted, other characters ignored, `=` ends input.
-pub fn decode_data(uri: &str) -> Result<Decoded> {
-    decode_units(uri.encode_utf16())
-}
 /// Managed strings can contain isolated surrogates; do not use lossy UTF-8.
 pub fn decode_data_units(units: &[u16]) -> Result<Decoded> {
-    decode_units(units.iter().copied())
-}
-fn decode_units(units: impl IntoIterator<Item = u16>) -> Result<Decoded> {
-    let mut units = units.into_iter();
+    let mut units = units.iter().copied();
     let (mut count, mut last, mut previous) = (0, 0, 0);
     loop {
         let c = units.next().ok_or(Error(5))?;
@@ -247,26 +241,6 @@ fn decode_units(units: impl IntoIterator<Item = u16>) -> Result<Decoded> {
         }
     }
     decode(&bytes)
-}
-/// The caller supplies its sandboxed reader; this layer never opens paths directly.
-/// Reader errors retain the Fs codes (1 sandbox, 2 open, 3 read).
-pub fn decode_file(path: &str, read: impl FnOnce(&str) -> std::result::Result<Vec<u8>, u32>) -> Result<Decoded> {
-    decode(&read(path).map_err(|code| Error(100 + code))?)
-}
-/// Legacy Fs path encoding is per UTF-16 code unit (CESU-8, including isolated
-/// surrogates). The caller must pass these bytes to its sandboxed reader unchanged.
-pub fn decode_file_units(path: &[u16], read: impl FnOnce(&[u8]) -> std::result::Result<Vec<u8>, u32>) -> Result<Decoded> {
-    let mut bytes = Vec::new();
-    for &c in path {
-        if c < 0x80 {
-            bytes.push(c as u8);
-        } else if c < 0x800 {
-            bytes.extend_from_slice(&[(0xc0 | (c >> 6)) as u8, (0x80 | (c & 63)) as u8]);
-        } else {
-            bytes.extend_from_slice(&[(0xe0 | (c >> 12)) as u8, (0x80 | ((c >> 6) & 63)) as u8, (0x80 | (c & 63)) as u8]);
-        }
-    }
-    decode(&read(&bytes).map_err(|code| Error(100 + code))?)
 }
 pub(crate) fn premul(r: u32, g: u32, b: u32, a: u32) -> u32 {
     let mul = |v| {

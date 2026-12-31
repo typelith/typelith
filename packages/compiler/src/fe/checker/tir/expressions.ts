@@ -10,7 +10,7 @@ import {
   K_AmpersandAmpersandToken, K_AmpersandEqualsToken, K_AmpersandToken, K_ArrayLiteralExpression, K_ArrowFunction, K_AsExpression, K_AsteriskAsteriskEqualsToken, K_AsteriskAsteriskToken, K_AsteriskEqualsToken, K_AsteriskToken,
   K_AwaitExpression, K_BarBarToken, K_BarEqualsToken, K_BarToken, K_BigIntLiteral, K_BinaryExpression, K_CallExpression, K_CaretEqualsToken, K_CaretToken, K_ClassExpression, K_CommaToken, K_ConditionalExpression,
   K_DeleteExpression, K_ElementAccessExpression, K_EqualsEqualsEqualsToken, K_EqualsEqualsToken, K_EqualsToken, K_ExclamationEqualsEqualsToken, K_ExclamationEqualsToken, K_ExclamationToken, K_ExtendsKeyword, K_FalseKeyword,
-  K_FunctionDeclaration, K_FunctionExpression, K_GetAccessor, K_GreaterThanEqualsToken, K_GreaterThanGreaterThanEqualsToken, K_GreaterThanGreaterThanGreaterThanEqualsToken, K_GreaterThanGreaterThanGreaterThanToken,
+  K_FunctionDeclaration, K_Constructor, K_MetaProperty, K_FunctionExpression, K_GetAccessor, K_GreaterThanEqualsToken, K_GreaterThanGreaterThanEqualsToken, K_GreaterThanGreaterThanGreaterThanEqualsToken, K_GreaterThanGreaterThanGreaterThanToken,
   K_GreaterThanGreaterThanToken, K_GreaterThanToken, K_Identifier, K_ImportKeyword, K_InKeyword, K_InstanceOfKeyword, K_JsxElement, K_JsxFragment, K_JsxSelfClosingElement, K_LessThanEqualsToken, K_LessThanLessThanEqualsToken,
   K_LessThanLessThanToken, K_LessThanToken, K_MethodDeclaration, K_MinusEqualsToken, K_MinusMinusToken, K_MinusToken, K_NewExpression, K_NoSubstitutionTemplateLiteral, K_NonNullExpression, K_NullKeyword, K_NumericLiteral,
   K_ObjectLiteralExpression, K_OmittedExpression, K_ParenthesizedExpression, K_PercentEqualsToken, K_PercentToken, K_PlusEqualsToken, K_PlusPlusToken, K_PlusToken, K_PostfixUnaryExpression, K_PrefixUnaryExpression,
@@ -146,13 +146,23 @@ function write(w: Writer, n: Node): number {
       if (t && !w.override.has(n)) w.override.set(n, u.within(n, () => w.types.ofNonNull(t)));
       return assertion(w, n, ASSERT_NON_NULL);
     }
+    case K_MetaProperty: return newTarget(w, n); // the rules let no other one come here
     case K_AsExpression: return assertion(w, n, ASSERT_AS);
     case K_TypeAssertionExpression: return assertion(w, n, ASSERT_ANGLE);
     case K_SatisfiesExpression: return assertion(w, n, ASSERT_SATISFIES);
-    case K_AwaitExpression: { const type = w.typeAt(n); return seg.node(HK_AWAIT, 0, type, expr(w, expression(n)), 0, p); }
+    case K_AwaitExpression: { widenCall(w, n); const type = w.typeAt(n); return seg.node(HK_AWAIT, 0, type, expr(w, expression(n)), 0, p); }
     case K_YieldExpression: return yields(w, n);
     default: return w.unsupported(n, "expression of the form " + kindText(n));
   }
+}
+
+/** TypeScript allows it in a constructor, where it is the class that was called with `new`, and in a function, which nothing calls so. */
+function newTarget(w: Writer, n: Node): number {
+  const { u } = w, { seg, types } = u, p = u.pos(n);
+  let scope = parent(n);
+  while (scope && kind(scope) !== K_Constructor && kind(scope) !== K_FunctionDeclaration && kind(scope) !== K_FunctionExpression) scope = parent(scope);
+  if (kind(scope) !== K_Constructor) return seg.node(HK_LIT_UNDEF, 0, types.prim(TY_UNDEFINED), 0, 0, p);
+  return seg.node(HK_PROP, 0, w.typeAt(n), seg.node(HK_THIS, 0, w.constructed, 0, 0, p), w.str("constructor"), p);
 }
 
 function assertion(w: Writer, n: Node, as: number): number {
@@ -361,9 +371,15 @@ function call(w: Writer, n: Node): number {
   }
 }
 function resolvedCall(w: Writer, n: Node, optional: boolean): number {
+  widenCall(w, n);
   calleeType(w, n, skipParens(expression(n)), optional);
   const callee = expr(w, expression(n)), args = exprs(w, argumentsOf(n)), flags = w.hint(n, "__PURE__", FLAG_PURE_CALL), type = w.typeAt(n);
   return checkThisResult(w, n, w.u.seg.call(optional ? TK_OPT_CALL : TK_CALL, flags, type, callee, args, w.typeArguments(n), w.u.pos(n)));
+}
+/** The value of a call, or of one that is awaited, can be more than the checker says, when the result or a type argument was inferred from a narrowed read. */
+function widenCall(w: Writer, n: Node): void {
+  const t = w.stored.typeOf(n);
+  if (t && t !== typeAt(w.u.c, n) && !w.override.has(n)) w.override.set(n, w.u.within(n, () => w.types.of(t)));
 }
 function construction(w: Writer, n: Node): number {
   const { u } = w, p = u.pos(n), url = workerUrl(n), args = argumentsOf(n);
@@ -373,6 +389,7 @@ function construction(w: Writer, n: Node): number {
     const callee = expr(w, expression(n)), module = u.seg.node(HK_LIT_STR, 0, u.types.prim(TY_STRING), w.str(u.keyOf(file)), 0, u.pos(url)), rest = exprs(w, args.slice(1)), type = w.typeAt(n);
     return u.seg.call(TK_NEW, FLAG_WORKER_ENTRY, type, callee, [module, ...rest], w.typeArguments(n), p);
   }
+  widenCall(w, n);
   calleeType(w, n, skipParens(expression(n)), false);
   const callee = expr(w, expression(n)), list = exprs(w, args), flags = w.hint(n, "__PURE__", FLAG_PURE_CALL), type = w.typeAt(n);
   return u.seg.call(TK_NEW, flags, type, callee, list, w.typeArguments(n), p);
@@ -385,7 +402,7 @@ const LITERAL_TYPE = TF_StringLiteral | TF_NumberLiteral | TF_BigIntLiteral | TF
  * overload that was chosen; elsewhere `new` keeps the type of the class.
  */
 function calleeType(w: Writer, n: Node, callee: Node, optional: boolean): void {
-  const { c, types } = w.u, signature = resolvedSignature(c, n);
+  const { c, types } = w.u, signature = w.stored.callOf(n);
   if (!signature) return;
   if (kind(n) === K_NewExpression) {
     const d = signatureDeclaration(signature);
@@ -414,7 +431,7 @@ function superCall(w: Writer, n: Node): number {
 /** `import("m")`: the target is a namespace import of the module, as the graph of the program resolved it. */
 function dynamicImport(w: Writer, n: Node): number {
   const { u } = w, args = argumentsOf(n), specifier = args[0];
-  if (specifier === undefined || args.length !== 1 || !isStringLiteral(specifier)) return w.unsupported(n, "dynamic `import()` without a string literal specifier");
+  if (specifier === undefined || !isStringLiteral(specifier)) return w.unsupported(n, "dynamic `import()` without a string literal specifier");
   const file = q.resolvedFile(u.c, specifier) as Node, module = file ? w.needs(file) : w.moduleOf(specifier);
   if (module === "") return w.bad(n);
   const name = u.seg.node(HK_LIT_STR, 0, u.types.prim(TY_STRING), w.str(text(specifier)), 0, u.pos(specifier)), type = w.typeAt(n);

@@ -1437,12 +1437,6 @@ function Now$plainTimeISO(zone = zoneId()): PlainTime { return Now$zonedDateTime
 class NowNamespace {
   get "@@toStringTag"(): string { return "Temporal.Now"; }
   toString(): string { return "[object Temporal.Now]"; }
-  instant(): Instant { return Now$instant(); }
-  timeZoneId(): string { return Now$timeZoneId(); }
-  zonedDateTimeISO(zone = zoneId()): ZonedDateTime { return Now$zonedDateTimeISO(zone); }
-  plainDateTimeISO(zone = zoneId()): PlainDateTime { return Now$plainDateTimeISO(zone); }
-  plainDateISO(zone = zoneId()): PlainDate { return Now$plainDateISO(zone); }
-  plainTimeISO(zone = zoneId()): PlainTime { return Now$plainTimeISO(zone); }
 }
 export const __lib_Temporal$Now: NowNamespace = new NowNamespace();
 const Now$toStringTag = "Temporal.Now";

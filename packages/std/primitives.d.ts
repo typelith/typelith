@@ -319,4 +319,6 @@ declare module "lith:internal:core" {
 
   // On a std class: the fields it declares are internal. On a member of one: that member is. No program finds an internal member by its name.
   export function internal(value: unknown, context: DecoratorContext): void;
+  // On a field of a std class: an own property that Object.keys, JSON and spread leave out. On the class: all fields that its instances have from it.
+  export function nonEnumerable(value: unknown, context: DecoratorContext): void;
 }

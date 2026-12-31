@@ -168,7 +168,7 @@ fn the_window_says_whose_it_is() {
     assert_eq!(read(pid), (AtomEnum::CARDINAL.into(), std::process::id().to_ne_bytes().to_vec()));
     let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap();
     assert_eq!(read(AtomEnum::WM_CLIENT_MACHINE.into()), (AtomEnum::STRING.into(), host.trim_end().as_bytes().to_vec()));
-    let name = std::env::current_exe().unwrap().file_stem().unwrap().to_str().unwrap().to_owned();
+    let name = std::env::current_exe().unwrap().file_name().unwrap().to_str().unwrap().to_owned();
     assert_eq!(read(AtomEnum::WM_CLASS.into()), (AtomEnum::STRING.into(), format!("{name}\0{name}\0").into_bytes()));
     window.close();
 }

@@ -18,7 +18,7 @@ use super::{DirEntry, FileKind, FsError};
 use super::ops::io_error;
 use super::{err, resolve};
 
-/// Length limit of an ArrayBuffer (as in ops::read_file).
+/// Length limit of an ArrayBuffer (Node's readFile also fails at 2 GiB).
 const MAX_BUFFER: u64 = i32::MAX as u64;
 
 /// A whole file (`readFileSync`).
@@ -152,7 +152,7 @@ pub fn mkdir(path: &str, recursive: bool, mode: u32) -> Result<Option<String>, F
 }
 
 /// libuv sorts the names by their bytes, except on Windows, where the file system has an order of its own.
-pub(super) fn sort_entries(entries: &mut [DirEntry]) {
+fn sort_entries(entries: &mut [DirEntry]) {
     if !cfg!(windows) {
         entries.sort_unstable_by(|a, b| a.name.cmp(&b.name));
     }
@@ -210,19 +210,9 @@ pub fn rmdir(path: &str) -> Result<(), FsError> {
     fs::remove_dir(&p).map_err(|e| io_error(&e, "rmdir", path))
 }
 
-/// `unlinkSync`: removes a file (a directory is EISDIR, as in Node).
+/// `unlinkSync`: removes a file. For a directory the error is that of the system, as in Node: EISDIR on Linux, EPERM on macOS.
 pub fn unlink(path: &str) -> Result<(), FsError> {
-    let p = resolve(path, "unlink")?;
-    match fs::remove_file(&p) {
-        Ok(()) => Ok(()),
-        Err(e) => {
-            // unlink(2) reports EISDIR for a directory on Linux and EPERM on macOS; unify to what Node does on Linux
-            if fs::symlink_metadata(&p).map(|m| m.is_dir()).unwrap_or(false) {
-                return Err(err("EISDIR", crate::errno::posix::EISDIR, "unlink", path));
-            }
-            Err(io_error(&e, "unlink", path))
-        }
-    }
+    fs::remove_file(resolve(path, "unlink")?).map_err(|e| io_error(&e, "unlink", path))
 }
 
 /// `linkSync`.
@@ -653,7 +643,7 @@ mod tests {
         assert_eq!(code(rm(&format!("{d}/a"), false, true).unwrap_err()).0, "ERR_FS_EISDIR");
         assert_eq!(code(rm(&format!("{d}/nope"), false, false).unwrap_err()), ("ENOENT".into(), "lstat".into(), format!("{d}/nope")));
         rm(&format!("{d}/nope"), false, true).unwrap();
-        assert_eq!(code(unlink(&format!("{d}/a")).unwrap_err()).0, "EISDIR");
+        assert_eq!(code(unlink(&format!("{d}/a")).unwrap_err()).1, "unlink");
         assert_eq!(code(rmdir(&format!("{d}/a")).unwrap_err()).0, "ENOTEMPTY");
         rm(&format!("{d}/a"), true, false).unwrap();
         assert!(!exists(&format!("{d}/a")));

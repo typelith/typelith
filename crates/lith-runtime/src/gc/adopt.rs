@@ -521,7 +521,7 @@ pub(crate) unsafe fn raise_adoption_error(iso: *mut lith_abi::Isolate, error: Er
     let args = [literal!(b"Detached value adoption failed").value(), name.value(), VAL_UNDEFINED];
     let mut out = VAL_HOLE;
     let exception = if factory.is_heap_ref() && lithrt_reflect_call(
-        iso, factory, literal!(b"fromNative"), args.as_ptr(), 3, &mut out,
+        iso, factory, literal!(b"@\x02fromNative"), args.as_ptr(), 3, &mut out,
     ) == STATUS_OK && out.is_heap_ref() { out } else { fallback.value() };
     (*iso.cast::<Isolate>()).set_exception(exception);
 }

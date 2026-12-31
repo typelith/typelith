@@ -161,7 +161,7 @@ export class DriverFrontendPool implements WorkerPool<WorkerModulePayload, Worke
           return r.reply;
         });
       } else {
-        const handlerEnv = { ...workerEnvFromWire(downstreamEnv), t5Options: { validateRegExp: this.validateRegExp } };
+        const handlerEnv = { ...workerEnvFromWire(downstreamEnv), validateRegExp: this.validateRegExp };
         replies = runnable.map(({ payload }) => executeWorkerModulePayload(payload, handlerEnv));
       }
 

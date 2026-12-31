@@ -1,5 +1,6 @@
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, unsupported, webError, type Feed } from "@lapisui/capability-types";
+import { latest } from "@lapisui/capability-types/feed";
 import { checkUrl } from "./open-url.js";
 import {
   openSettings, revealFile, deepLinks, openItems, acquireSingleInstance,
@@ -56,42 +57,17 @@ export async function locale() { return currentLocale(); }
 
 export function watchLocale(opts?: { signal?: AbortSignal }): Feed<Contract.Locale> {
   if (!globalThis.window?.addEventListener) unsupported();
-  const signal = opts?.signal;
-  let closed = false;
   let previous = currentLocale();
-  let latest: Contract.Locale | undefined;
-  let wake: (() => void) | undefined;
-  function refresh() {
-    const next = currentLocale();
-    if (next.language === previous.language && next.timeZone === previous.timeZone && next.hour24 === previous.hour24) return;
-    previous = latest = next;
-    wake?.();
-  }
-  async function close() {
-    if (closed) return;
-    closed = true;
-    window.removeEventListener("languagechange", refresh);
-    window.removeEventListener("focus", refresh);
-    signal?.removeEventListener("abort", close);
-    wake?.();
-  }
-  window.addEventListener("languagechange", refresh);
-  window.addEventListener("focus", refresh);
-  signal?.addEventListener("abort", close);
-  if (signal?.aborted) void close();
-  async function* changes() {
-    try {
-      while (!closed) {
-        if (!latest) await new Promise<void>(resolve => { wake = resolve; });
-        if (closed || !latest) break;
-        const value = latest;
-        latest = undefined;
-        yield value;
-      }
-    } finally { await close(); }
-  }
-  const iterator = changes();
-  return { close, [Symbol.asyncDispose]: close, [Symbol.asyncIterator]: () => iterator };
+  return latest(async (emit, signal) => {
+    function refresh() {
+      const next = currentLocale();
+      if (next.language === previous.language && next.timeZone === previous.timeZone && next.hour24 === previous.hour24) return;
+      previous = next;
+      emit(next);
+    }
+    window.addEventListener("languagechange", refresh, { signal });
+    window.addEventListener("focus", refresh, { signal });
+  }, opts?.signal);
 }
 
 info satisfies typeof Contract.info;

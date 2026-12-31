@@ -5,7 +5,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -71,7 +71,7 @@ describe("native app modules derived from the manifest: frontend registration â†
   it("a nested native return type keeps the shared buffer layout without a user constructor", async () => {
     using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-shared-result-"));
     const dir = tmp.path;
-    const host = { join, exists: existsSync, mkdirp: (p) => mkdirSync(p, { recursive: true }), writeFileAtomic: (p, d) => writeFileSync(p, d) };
+    const host = { join, readFileIfExists: p => existsSync(p) ? readFileSync(p) : undefined, mkdirp: (p) => mkdirSync(p, { recursive: true }), writeFileAtomic: (p, d) => writeFileSync(p, d) };
     const row = fn("lithapp_demo_shared", "shared", [], { kind: "array", value: { kind: "shared_bytes" } });
     const apps = writeAppModules(host, dir, appModulesOf([row]));
     const fe = await compileSource('import { shared } from "lith:native:demo"; shared();',
@@ -83,7 +83,7 @@ describe("native app modules derived from the manifest: frontend registration â†
   it("roots a static stream wrapper only when its native binding is reachable", async () => {
     using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-app-factory-"));
     const dir = tmp.path;
-    const host = { join, exists: existsSync, mkdirp: (p) => mkdirSync(p, { recursive: true }), writeFileAtomic: (p, d) => writeFileSync(p, d) };
+    const host = { join, readFileIfExists: p => existsSync(p) ? readFileSync(p) : undefined, mkdirp: (p) => mkdirSync(p, { recursive: true }), writeFileAtomic: (p, d) => writeFileSync(p, d) };
     const row = fn("lithapp_demo_open", "open", [], { kind: "reader" });
     const apps = writeAppModules(host, dir, appModulesOf([row]));
     const bindings = [{ module: row.m, symbol: row.sym, name: row.name, paramKinds: [], resultKind: row.result.kind,
@@ -103,7 +103,7 @@ describe("native app modules derived from the manifest: frontend registration â†
   it("lith:native:demo: static methods have no receiver, opaque handle classes are found from method parameters / function returns and bound to TYPE_OPAQUE", async () => {
     using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-app-demo-"));
     const dir = tmp.path;
-    const host = { join, exists: existsSync, mkdirp: (p) => mkdirSync(p, { recursive: true }), writeFileAtomic: (p, d) => writeFileSync(p, d) };
+    const host = { join, readFileIfExists: p => existsSync(p) ? readFileSync(p) : undefined, mkdirp: (p) => mkdirSync(p, { recursive: true }), writeFileAtomic: (p, d) => writeFileSync(p, d) };
     const apps = writeAppModules(host, dir, appModulesOf(ROWS));
     const options = { stdClosure: true, nativeReachability: nativeReachability(nativeFns) };
     const unused = await compileSource(PROGRAM.replace("console.log(digest(new Uint8Array(4), 1).byteLength);", "function unused() { return digest(new Uint8Array(4), 1); }"), options, {}, undefined, ["esnext", "lith.web"], apps);
@@ -190,7 +190,7 @@ describe("native app modules derived from the manifest: frontend registration â†
   it("lith:native:demo: the constructor entry of a native class binds as a static entry and new Host(â€¦) calls it directly (no class.new / call.ctor)", async () => {
     using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-app-ctor-"));
     const dir = tmp.path;
-    const host = { join, exists: existsSync, mkdirp: (p) => mkdirSync(p, { recursive: true }), writeFileAtomic: (p, d) => writeFileSync(p, d) };
+    const host = { join, readFileIfExists: p => existsSync(p) ? readFileSync(p) : undefined, mkdirp: (p) => mkdirSync(p, { recursive: true }), writeFileAtomic: (p, d) => writeFileSync(p, d) };
     const ctor = fn("lithapp_demo_Host_new", "new", [{ name: "start", type: num }, { name: "tag", type: { kind: "string" } }], { kind: "class", name: "Host" },
       { class: "Host", static: true, constructor: true });
     const rows = [...ROWS, ctor];

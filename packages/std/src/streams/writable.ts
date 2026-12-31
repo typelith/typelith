@@ -26,7 +26,7 @@ export abstract class __WritableSink {
   // may throw; the result is wrapped with "a promise resolved with"
   abstract start(c: WritableStreamDefaultController<unknown>): unknown;
   // null: a native sink (native-io.ts) that calls __wsSinkWriteDone / __wsSinkWriteFailed itself when the write has
-  // settled, so that a write to Rust makes no promise besides the writer's (as __ReadableSource.pull)
+  // settled, so that a write to Rust makes no promise besides the writer's (as __Source.pull)
   abstract write(chunk: unknown, c: WritableStreamDefaultController<unknown>): Promise<unknown> | null;
   // null: a native sink that calls __wsSinkCloseDone / __wsSinkCloseFailed itself
   abstract close(): Promise<unknown> | null;
@@ -80,6 +80,7 @@ export function __isWritableStream(x: unknown): x is WritableStream<unknown> {
 
 @internal
 export class WritableStream<W> extends __PlatformObject {
+  get "@@toStringTag"(): string { return "WritableStream"; }
   __state: number = W_WRITABLE;
   __storedError: unknown = undefined;
   __writer: WritableStreamDefaultWriter<unknown> | null = null;
@@ -147,6 +148,7 @@ export function __wsCreate(sink: __WritableSink, hwm: number, size: unknown): Wr
 
 @internal
 export class WritableStreamDefaultWriter<W> extends __PlatformObject {
+  get "@@toStringTag"(): string { return "WritableStreamDefaultWriter"; }
   __stream: WritableStream<unknown> | null;
   __readyPromise: Promise<unknown>;
   __closedPromise: Promise<unknown>;

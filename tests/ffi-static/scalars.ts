@@ -1,6 +1,6 @@
 // C scalar conversions of static lith:ffi calls (e2e-ffi.test.mjs; native only). `char` is compared with what the C
 // compiler does on this target; a variadic tail is converted to its declared type before the default promotion.
-import { FfiCallback, dlopen } from "lith:ffi";
+import { FfiCallback, dlopen, fromPointer } from "lith:ffi";
 import { argv } from "lith:process";
 
 function attempt(what: string, f: () => unknown): void {
@@ -95,3 +95,36 @@ identity.close();
 abi.lib.close();
 vaChar.lib.close();
 vaNarrow.lib.close();
+
+// Each C type as the parameter and the result of a callback, called through its own pointer: every value comes back as it went in.
+function through<T>(type: string, values: readonly T[], call: (x: T) => T): void {
+  console.log("callback", type + ":", values.map((x) => Object.is(call(x), x)).join(" "));
+}
+const number = (x: number): number => x;
+const bigint = (x: bigint): bigint => x;
+const int8 = new FfiCallback({ arguments: ["int8"], return: "int8" }, number);
+through("int8", [-128, -1, 0, 127], fromPointer(int8.pointer, { arguments: ["int8"], return: "int8" } as const));
+const uint8 = new FfiCallback({ arguments: ["uint8"], return: "uint8" }, number);
+through("uint8", [0, 127, 128, 255], fromPointer(uint8.pointer, { arguments: ["uint8"], return: "uint8" } as const));
+const int16 = new FfiCallback({ arguments: ["int16"], return: "int16" }, number);
+through("int16", [-32768, -1, 0, 32767], fromPointer(int16.pointer, { arguments: ["int16"], return: "int16" } as const));
+const uint16 = new FfiCallback({ arguments: ["uint16"], return: "uint16" }, number);
+through("uint16", [0, 32767, 32768, 65535], fromPointer(uint16.pointer, { arguments: ["uint16"], return: "uint16" } as const));
+// 2^29 and 2^30 are where a small integer of a 32-bit target ends
+const int32 = new FfiCallback({ arguments: ["int32"], return: "int32" }, number);
+through("int32", [-2147483648, -1073741825, -536870913, -1, 0, 536870912, 1073741824, 2147483647],
+  fromPointer(int32.pointer, { arguments: ["int32"], return: "int32" } as const));
+const uint32 = new FfiCallback({ arguments: ["uint32"], return: "uint32" }, number);
+through("uint32", [0, 536870912, 1073741824, 2147483647, 2147483648, 4294967295],
+  fromPointer(uint32.pointer, { arguments: ["uint32"], return: "uint32" } as const));
+const int64 = new FfiCallback({ arguments: ["int64"], return: "int64" }, bigint);
+through("int64", [-(1n << 63n), -1n, 0n, (1n << 63n) - 1n], fromPointer(int64.pointer, { arguments: ["int64"], return: "int64" } as const));
+const uint64 = new FfiCallback({ arguments: ["uint64"], return: "uint64" }, bigint);
+through("uint64", [0n, 1n << 63n, (1n << 64n) - 1n], fromPointer(uint64.pointer, { arguments: ["uint64"], return: "uint64" } as const));
+const float = new FfiCallback({ arguments: ["float"], return: "float" }, number);
+through("float", [0, -0, 1.5, Math.fround(0.1), Infinity, NaN], fromPointer(float.pointer, { arguments: ["float"], return: "float" } as const));
+const double = new FfiCallback({ arguments: ["double"], return: "double" }, number);
+through("double", [0, -0, 0.1, 5e-324, -Infinity, NaN], fromPointer(double.pointer, { arguments: ["double"], return: "double" } as const));
+const pointer = new FfiCallback({ arguments: ["pointer"], return: "pointer" }, bigint);
+through("pointer", [0n, 1n, (1n << 48n) - 1n], fromPointer(pointer.pointer, { arguments: ["pointer"], return: "pointer" } as const));
+for (const cb of [int8, uint8, int16, uint16, int32, uint32, int64, uint64, float, double, pointer]) cb.close();

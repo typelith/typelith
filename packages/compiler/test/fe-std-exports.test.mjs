@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { assembleDecls } from "../src/fe/assemble/decls.ts";
 import { StdIndex, libMemberName, libOwnersOfType } from "../src/fe/assemble/stdlib.ts";
+import { stdMembersOf } from "../src/hir/shared/method-owners.ts";
 import { NO_TYPE } from "../src/hir/ids.ts";
 import { DECL_FUNC, WorkSeg } from "../src/hir/tree/segment.ts";
 import { LIT_NUMBER, LIT_STRING, TypeTable } from "../src/hir/types/types.ts";
@@ -12,16 +13,14 @@ test("public std aliases identify canonical implementations, roles and well-know
   const app = WorkSeg.createEmpty("app:main.ts");
   const f = std.addDecl("convert", "convert", DECL_FUNC, NO_TYPE);
   for (const name of ["__lib_Number", "__lib_call_Number", "__lib_new_Array", "__lib_Intl$NumberFormat",
-    "__lib_Array$prototype$map", "__lib_Array$prototype$$iterator", "__rt_iterOpen", "__rt_value_Array$prototype$join"]) std.addExport(name, f);
+    "__lib_Array$prototype$map", "__lib_Array$prototype$$iterator", "__rt_iterOpen"]) std.addExport(name, f);
   app.addExport("__lib_injected", app.addDecl("user", "user", DECL_FUNC, NO_TYPE));
   const files = new Map([[std.moduleKey, "/std/src/impl.ts"], [app.moduleKey, "/app/main.ts"]]);
   const index = StdIndex.fromExports(assembleDecls([std, app]).decls, files);
   assert.deepEqual([...index.lib.keys()].sort(), ["Array new", "Array.prototype.@@iterator", "Array.prototype.map",
     "Intl.NumberFormat", "Number", "Number call"]);
   assert.deepEqual(index.lang.get("iterOpen"), { def: "std:src/impl.ts#convert", kind: "function", file: "/std/src/impl.ts" });
-  assert.deepEqual(index.methodValueLang.get("Array.prototype.join"), { def: "std:src/impl.ts#convert", kind: "function", file: "/std/src/impl.ts" });
-  assert.deepEqual(index.methodValuesForMember("join").map((t) => t.def), ["std:src/impl.ts#convert"]);
-  assert.deepEqual(StdIndex.fromWire(index.toWire()).methodValueLang.get("Array.prototype.join"), index.methodValueLang.get("Array.prototype.join"));
+  assert.deepEqual(StdIndex.fromWire(index.toWire()), index);
   const impl = { def: "std:src/impl.ts#convert", kind: "function", file: "/std/src/impl.ts" };
   assert.deepEqual(index.lib.get("Number"), { ...impl, member: "Number" });
   assert.deepEqual(index.lib.get("Number call"), { ...impl, member: "Number", role: "call" });
@@ -29,7 +28,7 @@ test("public std aliases identify canonical implementations, roles and well-know
   assert.deepEqual(index.lib.get("Array.prototype.map"), { ...impl, owner: "Array", member: "map" });
   assert.deepEqual(index.lib.get("Array.prototype.@@iterator"), { ...impl, owner: "Array", member: "@@iterator", symbol: true });
   // only a global that can be called without `new` is a constructor in the member table
-  assert.deepEqual([...index.members].map(([owner, members]) => [owner, [...members.keys()].sort()]).sort(),
+  assert.deepEqual([...stdMembersOf(index.lib)].map(([owner, members]) => [owner, [...members.keys()].sort()]).sort(),
     [["Array", ["@@iterator", "map"]], ["Number", ["constructor"]]]);
   const owner = "Array.prototype.";
   assert.equal(index.lib.get(owner + libMemberName("@\x01iterator"))?.def, "std:src/impl.ts#convert");

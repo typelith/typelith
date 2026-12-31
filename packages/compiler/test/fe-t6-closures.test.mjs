@@ -440,6 +440,7 @@ describe("Lane 4C: t6-classes + t6-closures -> 55-node STAGE_HIR", () => {
     const exprClsTy = types.internClass(exprClsKey);
     const exprCtorFnTy = types.internFunc([{ params: [], returnType: exprClsTy }]);
     const exprClsDef = work.addDecl("ExprCls", "ExprCls", DECL_CLASS, exprClsTy);
+    work.addDecl("ExprCls.tag", "tag", DECL_FIELD, numTy, DECL_FLAG_STATIC, NO_NODE, ownerOf(work, "ExprCls"));
     const tagProp = ed.objProp(work.internStr("tag"), ed.litNum(numTy, 7), numTy);
     work.setFlags(tagProp, DECL_FLAG_STATIC);
     const clsExpr = emitHeadSlice(work, TK_CLASS_EXPR, exprCtorFnTy, exprClsDef, [NO_NODE, tagProp]);

@@ -1,7 +1,7 @@
 // @lapisui/clipboard on Linux: a Lapis program built with `lith build` (dev and
 // release) uses the session's real clipboard through the Lapis host (crates/lapis-host `clipboard`); the same clipboard is read and
 // written from outside by independent tools as ground truth: xclip on a private Xvfb (X11 CLIPBOARD, INCR both ways) and
-// wl-copy / wl-paste on sway headless (Wayland ext-data-control). Private bus-less sessions: Xvfb / sway run with private XDG
+// wl-copy / wl-paste on sway headless (Wayland data-control). Private bus-less sessions: Xvfb / sway run with private XDG
 // directories. A missing tool is reported NOT RUN with what to install, never passed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -22,7 +22,7 @@ const SWAY = find("sway");
 const WL_COPY = find("wl-copy");
 const WL_PASTE = find("wl-paste");
 const x11Skip = missing([["Xvfb", XVFB, "put it on PATH"], ["xclip", XCLIP, "put it on PATH"]]);
-const waylandSkip = missing([["sway", SWAY, "a wlroots compositor with ext-data-control on PATH"], ["wl-copy", WL_COPY, "wl-clipboard on PATH"], ["wl-paste", WL_PASTE, "wl-clipboard on PATH"]]);
+const waylandSkip = missing([["sway", SWAY, "a wlroots compositor on PATH"], ["wl-copy", WL_COPY, "wl-clipboard on PATH"], ["wl-paste", WL_PASTE, "wl-clipboard on PATH"]]);
 
 test("user text goes to the UTF-8 selection well-formed", async () => {
   const runtime = "data:text/javascript," + encodeURIComponent(`
@@ -179,7 +179,7 @@ for (const mode of ["dev", "release"]) {
     }
   });
 
-  test(`a Lapis program uses the real Wayland clipboard (ext-data-control), wl-copy / wl-paste are the ground truth (${mode})`, { skip: waylandSkip }, async () => {
+  test(`a Lapis program uses the real Wayland clipboard (data-control), wl-copy / wl-paste are the ground truth (${mode})`, { skip: waylandSkip }, async () => {
     const root = mkdtempSync(join(PKG, "test", ".e2e-"));
     const session = new Session();
     let p;

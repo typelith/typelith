@@ -1,5 +1,5 @@
 # Once a day everything of `--tier daily` on the three platforms, as in pr.yml: a build for each platform, then the suites of the
-# catalogue in shards, put together where a platform has few machines. The previous generation of the compiler is the release that tools/build/bootstrap.json pins, not one that
+# catalogue by task, several of them in a job where a platform has few machines. The previous generation of the compiler is the release that tools/build/bootstrap.json pins, not one that
 # main published, so that a newcomer's build does not break unseen. Nothing runs when main has not moved since the last green
 # run. A red run opens an issue, or comments on the open one.
 name: daily

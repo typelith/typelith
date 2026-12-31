@@ -19,7 +19,7 @@
 //   fits      the release that this commit is served by: `version` when `build`, else `previous`
 // The fourth writes `matrix` for daily.yml, the jobs of each platform.
 //
-// A job is { name, needs, runs, minutes }: what its machine needs, the suites it runs one after the other as { id, shard }, and how
+// A job is { name, needs, runs, minutes }: what its machine needs, the suites it runs one after the other, and how
 // long they are expected to take, when all of them were recorded.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -28,7 +28,7 @@ import { join, resolve } from "node:path";
 import { client, DEFAULT_SOURCE } from "../../packages/compiler/src/host/commands/registry.ts";
 import { componentInputs } from "../build/component-inputs.mjs";
 import { verdictText } from "../gates/built.mjs";
-import { canSplit, MACHINES, missingOn, suiteById, SUITES } from "../gates/catalogue.mjs";
+import { MACHINES, missingOn, suiteById, SUITES, TOGETHER } from "../gates/catalogue.mjs";
 import { pack, secondsOf } from "./pack.mjs";
 import { mainVersion } from "./version.mjs";
 
@@ -94,13 +94,12 @@ async function releaseOf(index, source = SOURCE) {
   return { version, inputs };
 }
 
-/** Seconds up to which short jobs join. GitHub gives a job up that has had no machine for 15 minutes, and there are few Macs: their
- *  jobs are few and long, and run one at a time (daily.yml). Set both back when machines are plentiful. */
-const FILL = { "linux-x64": 15 * 60, "linux-arm64": 15 * 60, "macos-arm64": 150 * 60 };
-/** Longer jobs of the daily run are cut. Those of a pull request never are: their names are the same each time. */
-const LIMIT = 2 * 60 * 60;
+/** Seconds up to which short jobs join. */
+const FILL = 15 * 60;
 /** A job of a pull request with more minutes is named in the summary: somebody has to move a suite. */
 const OUTGROWN = 20;
+/** The same for a job of the daily run. */
+const LONG = 120;
 
 /** Whether a suite needs what the job `build` makes. */
 export const needsBuild = suite => suite.needs.some(need => ["runtime", "lith"].includes(need));
@@ -109,17 +108,17 @@ export const needsBuild = suite => suite.needs.some(need => ["runtime", "lith"].
  * The jobs of `steps` (`gates.mjs --explain --json`) on `platform`, and the suites of them that it cannot run. The job `build` makes
  * the toolchain and check.yml runs what compiles nothing, for a pull request; `checks` says that these run here.
  */
-export function jobsOf(steps, { platform = "linux-x64", limit, checks = false, times = recorded() } = {}) {
+export function jobsOf(steps, { platform = "linux-x64", checks = false, times = recorded() } = {}) {
   const work = [], notRun = [];
   for (const { id, run, files, all } of steps) {
     const suite = suiteById(id), missing = missingOn(suite, platform);
     if (!run || id.startsWith("build/") || (suite.job === "checks" && !checks)) continue;
     if (missing.length) notRun.push(`${id}: no ${missing.join(", ")} on ${platform}`);
-    else work.push({ id, job: suite.job, seconds: secondsOf({ id, files, all }, times), splits: canSplit(suite), needs: suite.needs });
+    else work.push({ id, job: suite.job, seconds: secondsOf({ id, files, all }, times), needs: suite.needs });
   }
   // where jobs run one at a time, the longest wait is for the release corpus: the others tell more
-  const last = ({ runs }) => platform === "macos-arm64" && runs.some(({ id }) => id === "compiler/corpus-release");
-  return { jobs: pack(work, { fill: FILL[platform], limit }).sort((a, b) => last(a) - last(b)), notRun };
+  const last = ({ runs }) => platform === "macos-arm64" && runs.includes("compiler/corpus-release");
+  return { jobs: pack(work, { fill: FILL, together: TOGETHER[platform] }).sort((a, b) => last(a) - last(b)), notRun };
 }
 
 function recorded() { return JSON.parse(readFileSync(join(ROOT, "tools/gates/test-times.json"), "utf8")); }
@@ -142,8 +141,8 @@ export function leftOut(steps, less) {
 }
 
 const list = (title, lines) => lines.length ? ["", `**${title}**`, "", ...lines.map(line => "- " + line)] : [];
-const table = jobs => jobs.length ? ["", "| job | expected minutes | suites |", "|---|---|---|", ...jobs.map(({ name, minutes, runs }) => `| ${name} | ${minutes ?? "not known"} | ${runs.map(({ id, shard }) => id + (shard && " " + shard)).join(", ")} |`)] : [];
-const outgrown = jobs => list(`Outgrown, over ${OUTGROWN} minutes: move a suite to another job (tools/gates/catalogue.mjs)`, jobs.filter(({ minutes }) => minutes > OUTGROWN).map(({ name, minutes }) => `${name}: ${minutes} minutes`));
+const table = jobs => jobs.length ? ["", "| job | expected minutes | suites |", "|---|---|---|", ...jobs.map(({ name, minutes, runs }) => `| ${name} | ${minutes ?? "not known"} | ${runs.join(", ")} |`)] : [];
+const outgrown = (jobs, limit = OUTGROWN) => list(`Outgrown, over ${limit} minutes: move a suite to another job (tools/gates/catalogue.mjs)`, jobs.filter(({ minutes }) => minutes > limit).map(({ name, minutes }) => `${name}: ${minutes} minutes`));
 /** The first line of a summary says why everything runs, when it does. */
 const everything = all => all ? [`**Everything runs: ${all}.**`, ""] : [];
 
@@ -156,11 +155,12 @@ const reasons = steps => {
 async function forPullRequest(base) {
   if (git("diff", "--name-only", base, "HEAD", "--", PIN)) await checkPin(JSON.parse(readFileSync(join(ROOT, PIN), "utf8")));
   const release = await previous(base), had = release.inputs, here = componentInputs(ROOT);
-  const { all, steps } = explain(["--tier", "mr", "--changed", base]), split = built => jobsOf(steps.filter(({ id }) => needsBuild(suiteById(id)) === built));
-  const early = split(false), later = split(true);
-  const outputs = { previous: release.version, runtime: had.runtime !== here.runtime, lith: had.lith !== here.lith, early: { include: early.jobs }, early_tests: early.jobs.length > 0, build: later.jobs.length > 0 };
+  const { all, steps, later } = explain(["--tier", "mr", "--changed", base]), split = built => jobsOf(steps.filter(({ id }) => needsBuild(suiteById(id)) === built));
+  const early = split(false), rest = split(true);
+  const outputs = { previous: release.version, runtime: had.runtime !== here.runtime, lith: had.lith !== here.lith, early: { include: early.jobs }, early_tests: early.jobs.length > 0, build: rest.jobs.length > 0 };
   output(outputs, [everything(all), `Starts from ${release.version}; builds: ${["runtime", "lith"].filter(name => outputs.build && outputs[name]).join(", ") || "nothing"}.`,
-    table([...early.jobs, ...later.jobs]), outgrown([...early.jobs, ...later.jobs]), reasons(steps), list("Not run", [...early.notRun, ...later.notRun])]);
+    table([...early.jobs, ...rest.jobs]), outgrown([...early.jobs, ...rest.jobs]), reasons(steps), list("Not run", [...early.notRun, ...rest.notRun]),
+    list("Read something that this changes and run only every day on main", later.map(({ id, why }) => `${id}: ${why}`))]);
 }
 
 function afterBuild(base, file) {
@@ -182,9 +182,9 @@ const CHECKED_ON = "linux-x64";
 function daily() {
   const { steps } = explain(["--tier", "daily"]), matrix = {}, tables = [], notRun = [];
   for (const platform of Object.keys(MACHINES)) {
-    const plan = jobsOf(steps, { platform, limit: LIMIT, checks: platform === CHECKED_ON });
+    const plan = jobsOf(steps, { platform, checks: platform === CHECKED_ON });
     matrix[platform] = { include: plan.jobs };
-    tables.push("", `### ${platform}`, ...table(plan.jobs));
+    tables.push("", `### ${platform}`, ...table(plan.jobs), ...outgrown(plan.jobs, LONG));
     notRun.push(...plan.notRun);
   }
   output({ matrix }, [`The checks that only read sources run on ${CHECKED_ON}.`, tables, list("Not run", notRun)]);

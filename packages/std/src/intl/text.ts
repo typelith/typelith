@@ -103,6 +103,7 @@ function asciiFastLocale(locale: string): boolean {
 }
 
 export class Collator extends __PlatformObject {
+  get "@@toStringTag"(): string { return "Intl.Collator"; }
   #h: Opaque;
   #locale: string;
   #usage: string;
@@ -241,6 +242,7 @@ export function String$normalize(self: string, form?: string): string {
 const LF = "Intl.ListFormat";
 
 export class ListFormat extends __PlatformObject {
+  get "@@toStringTag"(): string { return "Intl.ListFormat"; }
   #h: Opaque;
   #locale: string;
   #type: string;
@@ -316,6 +318,7 @@ export class ListFormat extends __PlatformObject {
 const DN = "Intl.DisplayNames";
 
 export class DisplayNames extends __PlatformObject {
+  get "@@toStringTag"(): string { return "Intl.DisplayNames"; }
   #locale: string;
   #style: string;
   #type: string;
@@ -447,6 +450,7 @@ export class Segments extends __PlatformObject {
 }
 
 export class Segmenter extends __PlatformObject {
+  get "@@toStringTag"(): string { return "Intl.Segmenter"; }
   #locale: string;
   #granularity: string;
 
@@ -481,6 +485,7 @@ export class Segmenter extends __PlatformObject {
 // ---- Intl.Locale -----------------------------------------------------------------------------------------
 
 export class Locale extends __PlatformObject {
+  get "@@toStringTag"(): string { return "Intl.Locale"; }
   #tag: string;
   #info: IntlLocaleInfo;
 

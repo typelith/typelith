@@ -1,11 +1,9 @@
 // The suites of Node test files. Each file is a process and reports a summary of its own, and every skip needs a reason that
 // this machine accounts for (test-results.mjs), so that no file vanishes.
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { outputsBuilt } from "../../build/package-outputs.mjs";
 import { nativeLith } from "../../lib/native-lith.mjs";
 import { runNodeFiles } from "../node-files.mjs";
-import { shardGroups, timeWeights } from "../shard.mjs";
 import { groupsOf } from "../test-files.mjs";
 import { redsText } from "../test-reds.mjs";
 import { atWidth, root, run, script, widthEnv } from "./shared.mjs";
@@ -38,14 +36,9 @@ function prepare(files, suite) {
   }
 }
 
-/** The files of `suite` that are in `files`, or in the part of them that `shard` is. */
-export function runTests({ suite, files, shard, workers }) {
-  let groups = groupsOf(files);
-  if (shard) {
-    const times = JSON.parse(readFileSync(join(root, "tools/gates/test-times.json"), "utf8"));
-    const mine = new Set(shardGroups(groups, timeWeights(times), shard));
-    groups = groups.map(group => ({ ...group, files: group.files.filter(file => mine.has(file)) }));
-  }
+/** The files of `suite` that are in `files`. */
+export function runTests({ suite, files, workers }) {
+  const groups = suite.single ? [{ files, alone: true }] : groupsOf(files);
   // files that need no build have no archives to compare with the sources, whatever words are in what they import (archive-seen.mjs); the
   // check `inputs` refuses one that links programs all the same
   const built = suite.needs.includes("runtime") ? {} : { LITH_ARCHIVES_CHECKED: root };

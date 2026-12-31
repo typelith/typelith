@@ -9,9 +9,9 @@ import { crc32 } from "#compress";
 import type { Sha256Hex } from "../../hir/ids.ts";
 import type { DriverHost } from "../host.ts";
 
-export const TIERS = ["tir", "hir", "hirDeps", "emit", "obj", "macro", "intl", "cmd"] as const;
+export const TIERS = ["tir", "hir", "hirDeps", "emit", "obj", "macro", "intl", "cmd", "bitcode"] as const;
 export type Tier = typeof TIERS[number];
-export const TIER_NAMES: Readonly<Record<Tier, string>> = { tir: "tir", hir: "hir", hirDeps: "hirDeps", emit: "emit", obj: "obj", macro: "macro", intl: "intl", cmd: "cmd" };
+export const TIER_NAMES: Readonly<Record<Tier, string>> = { tir: "tir", hir: "hir", hirDeps: "hirDeps", emit: "emit", obj: "obj", macro: "macro", intl: "intl", cmd: "cmd", bitcode: "bitcode" };
 
 const LAYOUT = "v3";
 const MAGIC = 0x4230544c; // "LT0B" little-endian
@@ -306,5 +306,5 @@ export function openTier0(host: Pick<DriverHost, CacheFsMember | "env">, cacheDi
 }
 
 export function zeroStats(): Record<Tier, TierStats> {
-  return { tir: emptyStats(), hir: emptyStats(), hirDeps: emptyStats(), emit: emptyStats(), obj: emptyStats(), macro: emptyStats(), intl: emptyStats(), cmd: emptyStats() };
+  return { tir: emptyStats(), hir: emptyStats(), hirDeps: emptyStats(), emit: emptyStats(), obj: emptyStats(), macro: emptyStats(), intl: emptyStats(), cmd: emptyStats(), bitcode: emptyStats() };
 }

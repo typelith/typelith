@@ -3,13 +3,14 @@
 // runtime directory. The window is minimized or on another workspace and the user works in another window. Skips as NOT RUN without the tools.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { after, test } from "node:test";
 import { Session, build, find, library, missing, until } from "../../../tests/linux-env/harness.mjs";
-import { startGnome } from "../../../tests/linux-env/gnome.mjs";
+import { noticeService, startGnome } from "../../../tests/linux-env/gnome.mjs";
 import { VirtualPointer } from "../../../tests/lapis-probe/linux-window/wayland.mjs";
+import { X11 } from "../../../tests/lapis-probe/linux-window/x11.mjs";
 
 const PKG = resolve(import.meta.dirname, "..");
 const LITH = resolve(PKG, "../..");
@@ -18,17 +19,19 @@ const tool = Object.fromEntries(["dbus-daemon", "busctl", "Xvfb", "xdotool", "xp
 tool["libwayland-client"] = library("libwayland-client.so.0");
 const skip = (...names) => missing(["dbus-daemon", "busctl", ...names].map((name) => [name, tool[name], name]));
 
+// Named as packaged applications are: by the id of the application, which is also the name of its .desktop file.
+const ID = "dev.typelith.Activate";
 let program;
 after(() => program?.then(({ root }) => rmSync(root, { recursive: true, force: true }), () => {}));
 function built() {
   return program ??= (async () => {
     const root = mkdtempSync(join(PKG, "test", ".e2e-activate-"));
     copyFileSync(join(PKG, "test/linux/activate-main.ts"), join(root, "main.ts"));
-    return { root, exe: await build(root, LITH, "dev", "activate", { extends: join(LITH, "tests/lapis-probe/tsconfig.trace.json") }) };
+    return { root, exe: await build(root, LITH, "dev", ID, { extends: join(LITH, "tests/lapis-probe/tsconfig.trace.json") }) };
   })();
 }
 
-/** `start(session)` makes a desktop: `active()` is the title of the window with the keyboard, `leave()` hides "app" and gives "other" the
+/** `start(session, exe)` makes a desktop: `active()` is the title of the window with the keyboard, `leave()` hides "app" and gives "other" the
  *  keyboard, `click()` clicks the notice, `attention()` is whether "app" asks for attention. Where a test can: `button()` presses the button
  *  of the notice, `quit()` closes "app" as its user does. */
 async function scenario(protocol, tokens, start) {
@@ -36,7 +39,7 @@ async function scenario(protocol, tokens, start) {
   const session = new Session();
   try {
     await session.startBus(tool["dbus-daemon"]);
-    const desktop = await start(session);
+    const desktop = await start(session, exe);
     async function run(title, mode) {
       const child = spawn(exe, [title, mode], {
         env: { ...session.env, LITH_UI_WINDOW: "1", LITH_LINUX_DISPLAY: protocol, LITH_UI_GPU: "0" }, stdio: ["ignore", "pipe", "pipe"], detached: true,
@@ -116,7 +119,12 @@ test("a click on a notice brings a minimized X11 window to the front", { skip: s
       await until("the notice", () => session.run(tool.dunstctl, ["count", "displayed"]).stdout.trim() === "1");
       session.run(tool.dunstctl, ["action", "0"]);
     },
-    quit: async () => xdo("windowquit", await id("app")),
+    // as a window manager asks a window to close; `xdotool windowquit` is not in every release of it
+    async quit() {
+      const x = await X11.open(session.env.DISPLAY);
+      await x.closeWindow(Number(await id("app")));
+      x.close();
+    },
     attention: async () => session.run(tool.xprop, ["-id", await id("app"), "_NET_WM_STATE"]).stdout.includes("DEMANDS_ATTENTION"),
   };
 }));
@@ -146,4 +154,18 @@ test("a click on a notice brings a Wayland window to the front (sway, mako)", { 
   };
 }));
 
-test("a click on a notice brings a minimized window to the front (GNOME)", { skip: skip("gnome-shell", "libwayland-client") }, () => scenario("wayland", true, (session) => startGnome(session, tool["gnome-shell"])));
+/** As `skip`, and the program that the shell's notification service starts with. */
+function skipGnome() {
+  const missed = skip("gnome-shell", "libwayland-client");
+  if (missed) return missed;
+  const [program] = noticeService(tool["gnome-shell"]);
+  return missing([[basename(program), existsSync(program) ? program : undefined, program]]);
+}
+
+// GNOME gives a token only to an application that is installed.
+test("a click on a notice brings a minimized window to the front (GNOME)", { skip: skipGnome() }, () => scenario("wayland", true, (session, exe) => {
+  const applications = join(session.env.XDG_DATA_HOME, "applications");
+  mkdirSync(applications, { recursive: true });
+  writeFileSync(join(applications, ID + ".desktop"), `[Desktop Entry]\nType=Application\nName=Activate\nExec=${exe}\n`);
+  return startGnome(session, tool["gnome-shell"]);
+}));

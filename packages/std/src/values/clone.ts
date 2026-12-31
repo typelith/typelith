@@ -1,5 +1,5 @@
 import { detachClone, objectOwnKeys, objectGetOwn, type Detached } from "lith:internal:runtime";
-import { arr, const as abi, is, meta, str } from "lith:internal:core";
+import { arr, is, str } from "lith:internal:core";
 // structuredClone (HTML §2.7.3 StructuredSerialize / Deserialize in one pass). The lib declares it
 // `structuredClone<T>(value: T): T`; the frontend checks the result against T at the call (like `as T`: a mismatch
 // throws a TypeError).
@@ -17,8 +17,7 @@ import { arr, const as abi, is, meta, str } from "lith:internal:core";
 //     become Error — with the message, and `cause` when it is not undefined);
 //   - Blob and File (the byte source is shared; one that reads a file on disk is refused, as in Node) and DOMException;
 //   - everything else throws DOMException "DataCloneError": functions (also class values), promises, weak collections,
-//     iterators (identified by internal brands and classes) and the platform objects that HTML does not let serialize
-//     (streams, AbortSignal, TextEncoder, URL, Temporal and Intl objects …: __PlatformObject).
+//     iterators and the platform objects that HTML does not let serialize (streams, AbortSignal, TextEncoder, URL, Temporal and Intl objects …: __PlatformObject).
 // lith:worker sends the same copy (__detach).
 // Not here: the `transfer` option (accepted and ignored only when empty), ImageData, boxed
 // primitives, symbols (none of them exist in the runtime).
@@ -26,19 +25,10 @@ import { arr, const as abi, is, meta, str } from "lith:internal:core";
 import { DOMException, Error, EvalError, RangeError, ReferenceError, SyntaxError, TypeError, URIError } from "./errors.js";
 import { Map, Set, __isMap, __isSet } from "../collections/collections.js";
 import { __PlatformObject } from "./platform.js";
-import { __IteratorBase } from "../collections/iter.js";
-import { __AsyncGenerator } from "../async/async-iter.js";
 import { __objKeys, __objSet, __objValue } from "./object.js";
 import { ArrayBuffer, DataView, SharedArrayBuffer, __TypedArray, __sharedAlias, type __BufferLike } from "../binary/buffer.js";
 import { typedView } from "../binary/buffer-codec.js";
 import { __rt_toString } from "./core.js";
-
-function uncloneable(v: unknown): boolean {
-  const b = meta.stdBrand(v);
-  return b === abi.BRAND_PROMISE || b === abi.BRAND_WEAK_MAP || b === abi.BRAND_WEAK_SET ||
-    b === abi.BRAND_WEAK_REF || b === abi.BRAND_FINALIZATION_REGISTRY ||
-    v instanceof __IteratorBase || v instanceof __AsyncGenerator;
-}
 
 function cannotClone(v: unknown): never {
   throw new DOMException(__rt_toString(is.function(v) ? "function" : v) + " could not be cloned.", "DataCloneError");
@@ -59,7 +49,7 @@ class Cloner {
       const out = arr.alloc(n);
       this.memo.set(v, out);
       for (let i = 0; i < n; i++) arr.set(out, i, this.clone(arr.get(src, i)));
-      const extra = objectOwnKeys(v);
+      const extra = objectOwnKeys(v, false, false);
       for (let i = 0; i < arr.len(extra); i++) {
         const key = arr.get(extra, i) as string;
         __objSet(out, key, this.clone(objectGetOwn(v, key)));
@@ -99,7 +89,6 @@ class Cloner {
       return this.done(v, copy);
     }
     if (v instanceof Error) return this.error(v as Error);
-    if (uncloneable(v)) cannotClone(v);
     // object literals, dictionaries, class instances: a plain object of the own enumerable properties
     const out: Record<string, unknown> = {}; // a literal, not __newObject(): the shadow-write analysis sees that it is fresh
     this.memo.set(v, out);

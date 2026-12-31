@@ -191,11 +191,7 @@ export class FuncLowerer {
       const needCheck = (isArrayLike(this.types, objTy) && !isArrayLike(this.types, valTy))
         || (body.op(inst) === OP_ELEM_GET && classOf(this.types, objTy) === CLS_STRING && classOf(this.types, valTy) !== CLS_STRING);
       if (!needCheck) continue;
-      body.setA(inst, enters(this.types, body, objTy, obj, (op, type, v) => {
-        const checked = body.newValue(VK_INST, type, -1);
-        body.insertInstBefore(b, inst, packWord0(op), checked, v, type, body.instSites.get(inst));
-        return checked;
-      }));
+      body.setA(inst, enters(this.types, body, objTy, obj, b, inst, body.instSites.get(inst)));
     }
   }
 
@@ -319,7 +315,7 @@ export class FuncLowerer {
    * `asserted`: the source claims the type here. Otherwise a tuple is only unboxed (guardsTuple).
    */
   check(v: number, ty: number, asserted: boolean): number {
-    if (!asserted && classOf(this.types, ty) !== CLS_VOID) return enters(this.types, this.body, ty, v, (op, type, x) => this.emit(op, type, x, type));
+    if (!asserted && classOf(this.types, ty) !== CLS_VOID) return enters(this.types, this.body, ty, v, this.b.cur, -1, this.b.site);
     return this.emit(classOf(this.types, ty) === CLS_VOID ? OP_CONVERT_WIDEN : OP_CONVERT_CHECK, ty, v, ty);
   }
 
@@ -870,7 +866,7 @@ export class FuncLowerer {
         }
         // A repeated super(...): Construct runs the parent constructor completely on a new instance of the
         // receiver's class, after the arguments; BindThisValue then throws (t6-classes writes the throw after this call).
-        // `self` is untouched. The new instance is of the class whose constructor this is (no new.target in the subset).
+        // `self` is untouched. The new instance is of the class whose constructor this is.
         const own = classDefOf(this.types, this.body.valueType(recv));
         if (own === undefined) throw this.ice(n, "repeated super(...) on a receiver without a class type");
         const fresh = this.emit(OP_CLASS_NEW, this.body.valueType(recv), this.mod.internDef(own), this.birth);

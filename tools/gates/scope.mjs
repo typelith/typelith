@@ -47,7 +47,7 @@ export function startsOf(suite, inputs) {
     if (path === "crates/") return [...[...inputs.crates.keys()].map(crate => "crate:" + crate), LINTS];
     return path.endsWith("/") ? ["project:" + path] : inputs.files.has(path) ? ["run:" + path] : [path];
   });
-  const args = suite.args?.({ tier: suite.when, threads: 1, seeds: () => "" }) ?? [];
+  const args = suite.args?.({ tier: suite.when, threads: 1 }) ?? [];
   // a body can be that of several suites: what each of them reads stands in its row
   return [...nodes, ...args.filter(arg => inputs.files.has(arg)), ...suite.script ? ["run:" + suite.script] : [], ...suite.body ? ["loads:" + suite.body] : []];
 }
@@ -153,6 +153,12 @@ export function select(changed, { root = REPO_ROOT, base, built } = {}) {
   inputs.save();
   return { all, suites, files, crates, packages: [...crates].filter(crate => inputs.workspace.has(crate)).sort(), why };
 }
+
+/**
+ * The suites that read something changed and that `tier` does not have: whoever makes the change has to know that nobody runs them before
+ * it is merged. None when everything is chosen, which says nothing about a suite.
+ */
+export const laterThan = (tier, { all, suites }) => all ? [] : SUITES.filter(suite => !inTier(suite, tier) && suites.has(suite.id));
 
 const BUILT_BEFORE = ["lith", "runtime"];
 /** The shortest units that, with the `chosen` suites, make one of each kind; with `machine`, one for each thing a machine installs. */

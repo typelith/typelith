@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildProgram, runProgram } from '../../compiler/test/support/build-program.mjs';
-import { project } from './consumer.mjs';
+import { CONTROL, project } from './consumer.mjs';
 
 for (const mode of ['--dev', '--release']) test('native parts keep their default role and name behind a forwarding component; JSX in a method calls the method of the parent ' + mode, t => {
   const out = mkdtempSync(join(tmpdir(), 'lapis-kit-forwarded-'));
@@ -23,7 +23,7 @@ for (const mode of ['--dev', '--release']) test('native parts keep their default
     '  - Group "Covers"',
     '    - Label "Two"',
     'focus true',
-    'height 32',
+    'height ' + CONTROL,
     'parent leaf',
   ]);
 });

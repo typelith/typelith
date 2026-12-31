@@ -41,8 +41,10 @@ test("Pulse monitor has no gap on automatic advance and reports device position"
   if (!m) return;
   const s = m.session;
   const socket = join(s.env.XDG_RUNTIME_DIR, "native");
+  // A sink that rewinds when a stream starts has by then given its monitor what it will render again: a recorder with a short
+  // latency lost the first 20 ms, of paplay as of a player of ours.
   const pulse = s.start("pulseaudio", ["-n", "--daemonize=no", "--exit-idle-time=-1", "--use-pid-file=no",
-    "-L", "module-native-protocol-unix socket=" + socket, "-L", "module-null-sink sink_name=test rate=48000 channels=2"]);
+    "-L", "module-native-protocol-unix socket=" + socket, "-L", "module-null-sink sink_name=test rate=48000 channels=2 norewinds=1"]);
   s.env.PULSE_SERVER = "unix:" + socket;
   try {
     await until("private PulseAudio", () => pulse.exitCode !== null || s.run("pactl", ["info"]).status === 0, 6000);
@@ -73,8 +75,14 @@ test("Pulse monitor has no gap on automatic advance and reports device position"
   // on this private server, after finishing the sample-exact check on the first sink.
   assert.equal(s.run("pactl", ["load-module", "module-null-sink", "sink_name=other", "rate=48000"]).status, 0);
   assert.equal(s.run("pactl", ["set-default-sink", "test"]).status, 0);
+  // An idle null sink renders 2 s ahead, and what is moved there is heard only after that. A silent stream of short latency
+  // holds the sink where a device would be.
+  s.children.push(spawn("pacat", ["-d", "other", "--latency-msec=20", "/dev/zero"], { env: s.env, stdio: "ignore" }));
+  const inputs = () => s.run("pactl", ["list", "short", "sink-inputs"]).stdout.split("\n").filter(Boolean).map(line => line.split(/\s+/)[0]);
+  const [silent] = await until("the silent stream", () => inputs().length && inputs());
+  await until("the sink to take the latency", () => Number(/Name: other\n[\s\S]*?Latency: (\d+) usec/.exec(s.run("pactl", ["list", "sinks"]).stdout)?.[1]) < 100_000);
   const slow = m.run("slow");
-  const input = await until("active playback stream", () => s.run("pactl", ["list", "short", "sink-inputs"]).stdout.trim().split(/\s+/)[0]);
+  const input = await until("active playback stream", () => inputs().find(id => id !== silent));
   const move = s.run("pactl", ["move-sink-input", input, "other"]);
   const result = await slow;
   assert.equal(move.status, 0, move.stderr);

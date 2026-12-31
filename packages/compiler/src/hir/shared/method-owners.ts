@@ -17,8 +17,30 @@ export interface StdBinding {
   readonly holder?: string | undefined;
   /** The last name of the path (`Math.max`: "max"), `@@x` for a well-known symbol. Absent for a runtime item. */
   readonly member?: string | undefined;
+  /** The function computes the value of a property (`"text".length`). Every other function is itself the value of the member. */
+  readonly accessor?: boolean | undefined;
   /** The member is a well-known symbol, so the path gives the function no name. */
   readonly symbol?: boolean | undefined;
+}
+
+/**
+ * The static members of the library's objects (`Math.max`), by the class of the object and the name. They are own members of the object, and a function among
+ * them takes no receiver. What the class declares itself comes first and is left out. `classOf` gives the class of the constant that is the object.
+ */
+export function stdObjectMembersOf<T extends StdBinding>(
+  lib: ReadonlyMap<string, T>, classOf: (def: string) => string | undefined, declares: (cls: string, name: string) => boolean,
+): ReadonlyMap<string, ReadonlyMap<string, T>> {
+  const out = new Map<string, Map<string, T>>();
+  for (const target of lib.values()) {
+    const holder = target.holder === undefined ? undefined : lib.get(target.holder);
+    if (holder?.kind !== "const" || target.member === undefined || target.symbol) continue;
+    const cls = classOf(holder.def);
+    if (cls === undefined || declares(cls, target.member)) continue;
+    let members = out.get(cls);
+    if (members === undefined) out.set(cls, members = new Map());
+    members.set(target.member, target);
+  }
+  return out;
 }
 
 /**

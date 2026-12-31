@@ -29,12 +29,6 @@ The reference is Node 26.12.1. "Node" below means that version.
 
 Programs: `tests/trace/own/actual-argv-registers.ts`, `tests/trace/own/bigint-union-casts.ts`, `tests/trace/own/dev-as-cast.ts`, `tests/trace/own/deviation-boundary-records.ts`, `tests/trace/own/deviation-intl-collator.ts`, `tests/trace/own/deviation-intl-datetime-format.ts`, `tests/trace/own/deviation-intl-display-segmenter.ts`, `tests/trace/own/deviation-intl-number-format.ts`, `tests/trace/own/deviation-intl-plural-rules.ts`, `tests/trace/own/deviation-intl-relative-time-format.ts`, `tests/trace/own/deviation-lith-crypto-digest.ts`, `tests/trace/own/deviation-typedarray-nonnull.ts`, `tests/trace/own/devirt-unproven-receiver.ts`, `tests/trace/own/enum-checks-kept.ts`, `tests/trace/own/flow-let-closure-write.ts`, `tests/trace/own/formal-exact-literals.ts`, `tests/trace/own/formal-function-return.ts`, `tests/trace/own/formal-tuple-membership.ts`, `tests/trace/own/generic-nullish-operand.ts`, `tests/trace/own/getter-call-order-casts.ts`, `tests/trace/own/guard-hot-paths-casts.ts`, `tests/trace/own/iface-as-primitive.ts`, `tests/trace/own/object-keyword.ts`, `tests/trace/own/r1-bigint.ts`, `tests/trace/own/reachable-tuple-class.ts`, `tests/trace/own/sccp-failed-cast.ts`, `tests/trace/own/structural-array-method-void-union.ts`, `tests/trace/own/unit-migrations/nullish-call.ts`, `tests/trace/own/unit-migrations/nullish-get-casts.ts`, `tests/trace/own/unit-migrations/nullish-get-this-probe.ts`, `tests/trace/own/unit-migrations/this-nullish-facts.ts`, `tests/trace/own/unit-migrations/this-read-facts.ts`, `tests/trace/own/using-basic.ts`, `tests/trace/own/using-stacks.ts`, `tests/trace/own/visible-rewrites/checks-kept.ts`, `tests/trace/own/visible-rewrites/void-union-checked.ts`, `tests/trace/own/weakmap-errors-iter-casts.ts`.
 
-### #67 An inferred result keeps a literal that a call has changed
-
-After `this.s = "idle"; this.go()` TypeScript still gives `this.s` the type `"idle"`, although `go` may have written another value. A use of the field itself is not affected. Where that type becomes the inferred result of a function (`return this.s`) or an inferred type argument (`id(this.s)`), a development build checks the value against `"idle"` and throws a `TypeError`. A release build gives the value, as Node does. Annotate the result or the type argument to avoid it.
-
-No program: the two modes differ, which a program of the corpus cannot express; `packages/compiler/test/e2e-stale-literal.test.mjs` fixes both.
-
 ### #71 `await` checks the length of a tuple
 
 The result of `await` is checked as a whole. A tuple that has grown or shrunk before (`push`, `pop`) throws a `TypeError` there. A promise of an array type (`Promise<number[]>`) accepts every length.
@@ -159,7 +153,7 @@ No program: no test program covers it.
 
 ### #64 A computed key that turns out to be `constructor`
 
-`x[key]` and `Reflect.get(x, key)` on a class instance or a class throw a `TypeError` when `key` is `constructor` and the compiler cannot know it. `x.constructor` and a key of a finite literal type give the class.
+`x[key]` and `Reflect.get(x, key)` on a class instance, an array or a class throw a `TypeError` when `key` is `constructor` and the compiler cannot know it. `x.constructor` and a key of a finite literal type give the class.
 
 No program: no test program covers it.
 
@@ -190,10 +184,10 @@ There is no `Proxy`, and `Reflect` has no `defineProperty`, `getPrototypeOf`, `s
 
 - `Reflect.get` and `Reflect.apply` need the type of their result, as `Reflect.get<T>(o, k)` or `Reflect.get(o, k) as T` (diagnostic TSS1063). The result is checked against it.
 - With a constant key, `Reflect.set` acts like the typed write `(o as { k?: unknown }).k = v`. A key that a class instance or an object literal does not have, and an accessor without a setter, throw a `TypeError`.
-- With a computed key, data fields can be read. Writing a field, calling an accessor and taking a method value need a member marked `@reflect` (from `lith:reflect`), for instances of built-in classes too. Otherwise a `TypeError` is thrown. Written values are checked against the declared type. An object literal cannot be written through a computed key; arrays, typed arrays and dictionaries can.
-- `Reflect.ownKeys` gives the result of `Object.keys`, with `length` for arrays, and `length` and `name` for functions.
+- With a computed key, data fields can be read. Writing a field, calling an accessor and taking a method value need a member marked `@reflect` (from `lith:reflect`), for instances of built-in classes too. Otherwise a `TypeError` is thrown, as for a method of an array, a function or an object such as `Math` (`xs[key]` where `key` is `"push"`). Written values are checked against the declared type. An object literal cannot be written through a computed key; arrays, typed arrays and dictionaries can.
+- `Reflect.ownKeys` of a class leaves out its static methods and accessors.
 
-Programs: `tests/trace/own/dev-reflect-annot.ts`, `tests/trace/own/dev-reflect-as.ts`, `tests/trace/own/dev-reflect.ts`, `tests/trace/own/deviation-class-new-key.ts`, `tests/trace/own/jsongap-computed.ts`, `tests/trace/own/okread-denied.ts`, `tests/trace/own/reflect-get-unannotated.ts`, `tests/trace/own/reflect-pair-unannotated.ts`, `tests/trace/own/reflect-trampoline.ts`, `tests/trace/own/unit-migrations/native-only/reflection-abi.ts`.
+Programs: `tests/trace/own/dev-reflect-annot.ts`, `tests/trace/own/dev-reflect-as.ts`, `tests/trace/own/dev-reflect.ts`, `tests/trace/own/deviation-class-new-key.ts`, `tests/trace/own/deviation-computed-method.ts`, `tests/trace/own/jsongap-computed.ts`, `tests/trace/own/okread-denied.ts`, `tests/trace/own/reflect-get-unannotated.ts`, `tests/trace/own/reflect-pair-unannotated.ts`, `tests/trace/own/reflect-trampoline.ts`, `tests/trace/own/unit-migrations/native-only/reflection-abi.ts`.
 
 ### #69 The text of a function
 
@@ -262,7 +256,7 @@ Programs: `tests/trace/own/async-unhandled-value.ts`, `tests/trace/own/io-unhand
 - `delete e.stack` throws a `TypeError`.
 - After an `await` the callers of an async function are missing; Node lists them as `at async f`. The frames of the standard library that run the jobs are listed.
 - A program that is built with `--no-line-tables` has only the first line.
-- `Error.captureStackTrace` and `Error.stackTraceLimit` do not exist, so using them is a compile error. `console.trace` prints one line.
+- `Error.captureStackTrace` and `Error.stackTraceLimit` do not exist, so using them is a compile error.
 
 Programs: `tests/trace/own/error-stack-differences.ts`.
 
@@ -314,7 +308,7 @@ Programs: `tests/trace/own/dev-record-dictionary.ts`, `tests/trace/own/json-pars
 
 ### #19 Results of a regular expression match
 
-`index`, `input` and `groups` are read-only. `Object.keys` lists them, but `console.log` prints only the elements of the array. There is no `indices` (flag `d`). The element type is `string | undefined`. `RegExp` cannot be subclassed (diagnostic TSS1036).
+`index`, `input` and `groups` are read-only. `console.log` prints `groups` as a plain object, without `[Object: null prototype]`. There is no `indices` (flag `d`). The element type is `string | undefined`. `RegExp` cannot be subclassed (diagnostic TSS1036).
 
 Programs: `tests/trace/own/dev-regexp-unsupported.ts`.
 
@@ -420,6 +414,12 @@ Programs: `tests/trace/own/deviation-status-text.ts`.
 A body has at most 128 MiB, 10,000 fields, and 16 KiB of headers per part. Beyond that a `RangeError` is thrown, and the stream is read no further.
 
 Programs: `tests/trace/own/deviation-form-data-limits.ts`.
+
+### #76 `console.log` of some objects of the Web
+
+Of these only the class is printed, as in `Response {}`, where Node shows their state: `Request`, `Response`, the streams with their readers, writers and queuing strategies, `Event` and its subclasses, `WebSocket`, `EventSource`, `TextEncoder`, `TextDecoder`, `ArrayBuffer` and `DataView`. `for…in` visits the own properties of an object of the Web, and not the accessors and methods of its class, which are enumerable in Node.
+
+Programs: `tests/trace/own/deviation-console-web.ts`.
 
 ## Where Node differs from the specification
 

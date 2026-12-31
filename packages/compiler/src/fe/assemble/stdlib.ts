@@ -11,7 +11,7 @@ import { STD_BRAND_GROUPS, STD_BRAND_STD_STATE } from "../../emit/ir/m5-abi.gen.
 import { NO_TYPE, asBindingId, asDefRef, asLocalTypeId, asStrId, splitDefKey, type DefKey, type LocalTypeId, type ModuleKey, type NodeId } from "../../hir/ids.ts";
 import { readCallArgAt, readCallArgCount, readLitNum, readSliceAt, readSliceLen, readPropNameId, readPropObject } from "../../hir/tree/ops.ts";
 import { HK_ARRAY_LIT, HK_LIT_NUM, HK_GLOBAL_GET, HK_LET, HK_PROP, TK_IDENT, TK_VAR_STMT, VAR_CONST } from "../../hir/schema.ts";
-import { stdMembersOf, type StdBinding } from "../../hir/shared/method-owners.ts";
+import type { StdBinding } from "../../hir/shared/method-owners.ts";
 import type { GlobalDeclTable } from "./decls.ts";
 import { DECL_CLASS, DECL_FUNC, DECL_GLOBAL, BIND_IMPORT, defRefIndex, isImportDefRef, type ReadableSeg } from "../../hir/tree/segment.ts";
 import {
@@ -47,35 +47,31 @@ export interface StdIndexEntryInput {
   readonly tag: "lib" | "lang";
   readonly value: string;
   readonly role?: "call" | "new" | undefined;
-  /** Structured metadata: when a `__rt_value_<Owner>$prototype$<member>` export supplies a method-value substitute. */
-  readonly methodValueFor?: string | undefined;
   readonly owner?: string | undefined;
   readonly holder?: string | undefined;
   readonly member?: string | undefined;
+  readonly accessor?: boolean | undefined;
   readonly symbol?: boolean | undefined;
   readonly def: DefKey;
   readonly kind: StdDeclKind;
   readonly file?: string | undefined;
 }
 
-/** Grammar of public export names; aliases are resolved independently by GlobalDeclTable. */
-export function stdBindingName(name: string): Pick<StdIndexEntryInput, "tag" | "value" | "role" | "methodValueFor" | "owner" | "holder" | "member" | "symbol"> | undefined {
+/**
+ * Grammar of public export names; aliases are resolved independently by GlobalDeclTable. After `__lib_` comes the path, or `call_`, `new_` or `get_` and the
+ * path: the function for `X(…)`, for `new X(…)`, and the one that computes a property.
+ */
+export function stdBindingName(name: string): Pick<StdIndexEntryInput, "tag" | "value" | "role" | "owner" | "holder" | "member" | "accessor" | "symbol"> | undefined {
   if (name.startsWith("__rt_")) {
     const value = name.slice(5);
-    if (value.startsWith("value_")) {
-      const path = value.slice(6);
-      if (!/^[A-Za-z_]\w*(?:\$[A-Za-z_]\w*)*(?:\$\$[A-Za-z_]\w*)?$/.test(path)) {
-        throw new Error(`invalid runtime method value ${name}`);
-      }
-      return { tag: "lang", value, methodValueFor: path.replaceAll("$$", ".@@").replaceAll("$", ".") };
-    }
     if (!/^[A-Za-z_]\w*$/.test(value)) throw new Error(`invalid runtime item ${name}`);
     return { tag: "lang", value };
   }
   if (!name.startsWith("__lib_")) return undefined;
   const tail = name.slice(6);
   const role = tail.startsWith("call_") ? "call" : tail.startsWith("new_") ? "new" : undefined;
-  const path = role === undefined ? tail : tail.slice(role.length + 1);
+  const accessor = tail.startsWith("get_");
+  const path = role === undefined && !accessor ? tail : tail.slice(tail.indexOf("_") + 1);
   if (!/^[A-Za-z_]\w*(?:\$[A-Za-z_]\w*)*(?:\$\$[A-Za-z_]\w*)?$/.test(path)) {
     throw new Error(`invalid library export ${name}`);
   }
@@ -83,7 +79,7 @@ export function stdBindingName(name: string): Pick<StdIndexEntryInput, "tag" | "
   const parts = names.split("$");
   if (symbol !== undefined) parts.push("@@" + symbol);
   return { tag: "lib", value: parts.join("."), role, member: parts.at(-1)!,
-    ...(parts.length === 3 && parts[1] === "prototype" ? { owner: parts[0]! } : parts.length > 1 ? { holder: parts.slice(0, -1).join(".") } : {}), ...(symbol === undefined ? {} : { symbol: true }) };
+    ...(parts.length === 3 && parts[1] === "prototype" ? { owner: parts[0]! } : parts.length > 1 ? { holder: parts.slice(0, -1).join(".") } : {}), ...(accessor ? { accessor } : {}), ...(symbol === undefined ? {} : { symbol: true }) };
 }
 
 /** TIR encodes well-known property keys separately from user strings such as "@@iterator". */
@@ -100,33 +96,12 @@ export function stdLibKey(path: string, role?: "call" | "new"): string {
 export class StdIndex {
   readonly lib: ReadonlyMap<string, StdBindTarget>;
   readonly lang: ReadonlyMap<string, StdBindTarget>;
-  /** Prototype member path (e.g. `"Array.prototype.join"`) -> std method-value helper target. */
-  readonly methodValueLang: ReadonlyMap<string, StdBindTarget>;
   /** Annotation errors such as a key that appears twice (errors from the checker and duplicate keys found here) */
   readonly errors: readonly string[];
-  /** See stdMembersOf. */
-  readonly members: ReadonlyMap<string, ReadonlyMap<string, StdBindTarget>>;
-  private constructor(
-    lib: Map<string, StdBindTarget>,
-    lang: Map<string, StdBindTarget>,
-    methodValueLang: Map<string, StdBindTarget>,
-    errors: string[],
-  ) {
+  private constructor(lib: Map<string, StdBindTarget>, lang: Map<string, StdBindTarget>, errors: string[]) {
     this.lib = lib;
     this.lang = lang;
-    this.methodValueLang = methodValueLang;
     this.errors = errors;
-    this.members = stdMembersOf(lib);
-  }
-
-  /** Method-value helpers registered for any owner whose member name equals `member` (used by reachability on HK_PROP). */
-  methodValuesForMember(member: string): StdBindTarget[] {
-    const out: StdBindTarget[] = [];
-    const suffix = `.prototype.${member}`;
-    for (const [path, target] of this.methodValueLang) {
-      if (path.endsWith(suffix)) out.push(target);
-    }
-    return out;
   }
 
   /** Collect public bindings by their public export name, resolving aliases to the defining module. */
@@ -164,13 +139,12 @@ export class StdIndex {
   static fromEntries(entries: readonly StdIndexEntryInput[], initialErrors: readonly string[] = []): StdIndex {
     const lib = new Map<string, StdBindTarget>();
     const lang = new Map<string, StdBindTarget>();
-    const methodValueLang = new Map<string, StdBindTarget>();
     const errors = initialErrors.slice();
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i]!;
       const target: StdBindTarget = { def: e.def, kind: e.kind, file: e.file ?? "",
         ...(e.member === undefined ? {} : { member: e.member }), ...(e.role === undefined ? {} : { role: e.role }),
-        ...(e.owner === undefined ? {} : { owner: e.owner }), ...(e.holder === undefined ? {} : { holder: e.holder }), ...(e.symbol === undefined ? {} : { symbol: e.symbol }) };
+        ...(e.owner === undefined ? {} : { owner: e.owner }), ...(e.holder === undefined ? {} : { holder: e.holder }), ...(e.accessor === undefined ? {} : { accessor: e.accessor }), ...(e.symbol === undefined ? {} : { symbol: e.symbol }) };
       const table = e.tag === "lib" ? lib : lang;
       const key = e.tag === "lib" ? stdLibKey(e.value, e.role) : e.value;
       const prev = table.get(key);
@@ -179,30 +153,22 @@ export class StdIndex {
         continue;
       }
       table.set(key, target);
-      if (e.methodValueFor !== undefined) {
-        const prevMv = methodValueLang.get(e.methodValueFor);
-        if (prevMv !== undefined && prevMv.def !== e.def) {
-          errors.push(`method value ${e.methodValueFor} is declared twice (${prevMv.def}, ${e.def})`);
-          continue;
-        }
-        methodValueLang.set(e.methodValueFor, target);
-      }
     }
     errors.sort();
-    return new StdIndex(lib, lang, methodValueLang, errors);
+    return new StdIndex(lib, lang, errors);
   }
 
   static empty(): StdIndex {
-    return new StdIndex(new Map(), new Map(), new Map(), []);
+    return new StdIndex(new Map(), new Map(), []);
   }
 
   /** Wire form across Workers (plain structured-clone data); entries in insertion order, so fromWire restores the same iteration order. */
   toWire(): StdIndexWire {
-    return { lib: [...this.lib], lang: [...this.lang], methodValueLang: [...this.methodValueLang], errors: this.errors.slice() };
+    return { lib: [...this.lib], lang: [...this.lang], errors: this.errors.slice() };
   }
 
   static fromWire(w: StdIndexWire): StdIndex {
-    return new StdIndex(new Map(w.lib), new Map(w.lang), new Map(w.methodValueLang ?? []), w.errors.slice());
+    return new StdIndex(new Map(w.lib), new Map(w.lang), w.errors.slice());
   }
 }
 
@@ -210,7 +176,6 @@ export class StdIndex {
 export interface StdIndexWire {
   readonly lib: readonly (readonly [string, StdBindTarget])[];
   readonly lang: readonly (readonly [string, StdBindTarget])[];
-  readonly methodValueLang?: readonly (readonly [string, StdBindTarget])[] | undefined;
   readonly errors: readonly string[];
 }
 

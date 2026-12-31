@@ -3,7 +3,7 @@
 // [hot-restart] carrying the new text), without restarting lith watch.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -364,11 +364,12 @@ export function macro(ctx: Ctx): void { ctx.editor.replaceSiteWith(ctx.editor.li
 `);
   writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'new-app', type: 'module', dependencies: { 'new-macro': '0.0.0' } }));
   writeFileSync(text, 'old');
-  const source = (first, value) => `${first}\nfunction text(): string { return ${value}; }\nsetInterval(() => { if (text() === "") console.log(text()); }, 100);\n`;
+  const seen = join(app, 'seen');
+  const source = (first, value) => `import { writeFileSync } from "lith:fs";\n${first}\nfunction text(): string { return ${value}; }\nsetInterval(() => writeFileSync(${JSON.stringify(seen)}, text()), 100);\n`;
   writeFileSync(main, source('', '"plain"'));
   const host = createNodeCliHost({ ...process.env, LITH_LIBLITH_A: factoryArchive(), LITH_TIMING: '1' });
   let log = '', ready = false, saved = false, changes;
-  const reports = [], { changes: watch } = host.watchSupport;
+  const { changes: watch } = host.watchSupport;
   host.watchSupport.changes = dirs => changes = watch(dirs);
   host.stderr = line => {
     log += line;
@@ -376,7 +377,9 @@ export function macro(ctx: Ctx): void { ctx.editor.replaceSiteWith(ctx.editor.li
     if (ready && !saved && line.startsWith('frontend phase reachability')) { saved = true; writeFileSync(text, 'new'); }
     if (line === '[hot-ready]\n' && !ready) { ready = true; writeFileSync(main, source('import { greeting } from "new-macro/api";', 'greeting()')); setTimeout(() => changes.close(), 60000).unref(); }
   };
-  host.watchSupport.report = event => { reports.push([event.decision, event.files.some(file => file.endsWith('texts/greeting.txt'))]); if (reports.at(-1)[1] || event.decision === 'error') changes.close(); };
+  host.watchSupport.report = event => { if (event.decision === 'error') changes.close(); };
+  const reached = setInterval(() => { if (existsSync(seen) && readFileSync(seen, 'utf8') === 'new') changes.close(); }, 50);
+  t.after(() => clearInterval(reached));
   assert.equal(await runCli(host, ['watch', '--run', main, '--jobs', '2', '--cache-dir', cache]), 0, log);
-  assert.match(String(reports.at(-1)), /^(apply|restart),true$/, log);
+  assert.equal(readFileSync(seen, 'utf8'), 'new', log);
 });

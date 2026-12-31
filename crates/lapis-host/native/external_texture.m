@@ -12,7 +12,7 @@ extern void lith_external_changed(uint32_t slot);
 extern void lith_external_release(uint32_t slot, bool shown);
 
 const LgmHost *ldp_metal_host(void) {
-    static const LgmHost host = { LDPSurface, LDPAcquire, LDPCurrent, LDPSubmit, LithExternalBind };
+    static const LgmHost host = { LDPSurface, LDPAcquire, LDPCurrent, LDPDrawable, LDPSubmit, LithExternalBind };
     return &host;
 }
 

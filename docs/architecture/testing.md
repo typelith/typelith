@@ -23,6 +23,8 @@ A suite is a row of `tools/gates/catalogue.mjs`: what it proves, how it starts, 
 
 Two rules keep this honest, both in the check `inputs`: every tracked file is read by a suite or stands in the short list of files that nobody reads, and a path of which only a wide start is known has to say what it means. The tests of the selection itself read the whole repository, so they run for every change. A change of how suites are started runs one suite of each kind. A change of what every import is resolved with, such as a setting of the lock file, runs everything, and the summary says so in its first line.
 
+`--explain` with `--changed` also names, as `LATER`, the suites that read something changed but that only the daily run has. The summary of a pull request lists them too.
+
 ```sh
 node tools/gates/scope.mjs --explain <path>   # the suites that read a file, and the way there
 node tools/gates/trace.mjs [<suite>…]         # Linux: compares what the suites open with what the graph says
@@ -32,7 +34,7 @@ The trace has one limit: some tests hash all sources of the toolchain to see whe
 
 The daily run leaves out nothing. Its report names the pull requests that left a red suite out.
 
-The `job` of a row names the task of the continuous integration that runs the suite, so that its name is the same in every run. Jobs with little to do share a machine and are named together. Which are short is read from the seconds in `tools/gates/test-times.json`; `node tools/ci/times.mjs <run id>` writes that file again from a daily run. A summary names a job that has outgrown 20 minutes: move one of its suites. Only the daily run cuts a job, when it is longer than two hours.
+The `job` of a row names the task of the continuous integration that runs the suite, so that its name is the same in every run. Jobs with little to do share a machine and are named together. Which are short is read from the seconds in `tools/gates/test-times.json`; `node tools/ci/times.mjs <run id>` writes that file again from a daily run. A summary names a job that has outgrown 20 minutes: move one of its suites. In the daily run it does so from two hours. A job is never cut into numbered parts. The Macs are few: `TOGETHER` in the catalogue says which tasks share one, and under which name.
 
 `node tools/check-detour-diff.mjs <base> <head>` lists changes that a maintainer has to look at, such as a test removed from a pass list, a changed expected output or a change to the checks themselves.
 
@@ -59,7 +61,7 @@ Never edit an existing expectation to make a run pass. A removal from the pass l
 
 `tests/ext` pins third-party suites that are run by hand. When one finds a defect, add a minimal program to `tests/trace`.
 
-Performance is guarded by instruction counts (`node tools/gates.mjs --step compiler/instructions`); `node tools/bench.mjs` measures.
+Performance is guarded by instruction counts (`node tools/gates.mjs --step compiler/instructions`); `node tools/bench.mjs` measures, and `tools/bench/operations/layouts.mjs` tells a slower runtime from one whose functions only lie elsewhere.
 
 ## Formal verification
 

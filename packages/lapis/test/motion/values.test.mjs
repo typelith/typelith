@@ -3,7 +3,6 @@
 // delivery only when subscribed, coalesced per frame, animateTo finished by ValueEnd (FIFO), .value reads the presented table, derived values are read-only, binding goes through bindValue.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import * as wire from '../../../../tools/lapis/ui-wire.mjs';
 import {registerHooks} from 'node:module';
 import {WindowMotionRegistry} from '../../dist/host/resources/motion-state.js';
 import {
@@ -60,12 +59,6 @@ async function withBackend(fn) {
   finally { fakeBackend.set(undefined); }
 }
 
-test('opcodes used by transform match crates/lapis/src/wire.rs',()=>{
-  const ops=wire.members('VmOp');
-  const magic=wire.VM_MAGIC;
-  assert.equal(VM.magic,magic);
-  for(const [ts,rust] of [['sub','Sub'],['mul','Mul'],['ge','Ge'],['select','Select'],['clamp','Clamp'],['interp','Interp'],['mixColor','MixColor'],['out','Out']])assert.equal(VM[ts],ops[rust],ts);
-});
 
 test('mixColor is the line-by-line port of color.rs (same vectors as crates/lapis/src/vm_tests.rs)',()=>{
   for(const [a,b,t,want] of [[0xff0000ff,0x0000ffff,.5,0x8c53a2ff],[0xff0000ff,0x0000ffff,.25,0xc6496dff],[0x3b82f6ff,0xef444480,.7,0xae739ea6],

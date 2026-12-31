@@ -6,7 +6,8 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { afterEach } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { runLith } from "../../compiler/test/support/lith.mjs";
@@ -103,9 +104,26 @@ export function launch(appId) {
   const start = adb("shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", `${appId}/lith.lapis.LapisActivity`);
   if (start.status !== 0) throw new Error(`am start: ${start.stdout}${start.stderr}`);
 }
+/**
+ * The screen of a test that is red: a test stops its application before anybody knows that it is. With LITH_SHOTS=<dir> each red test
+ * leaves its screen and the log of the device there.
+ */
+let lastScreen;
+const shots = emulator && process.env.LITH_SHOTS;
+const screen = () => shots ? spawnSync("adb", ["exec-out", "screencap", "-p"], { timeout: 60000, maxBuffer: 64 << 20 }).stdout : undefined;
+if (shots) afterEach(t => {
+  if (!t.passed) {
+    const file = process.argv[1].startsWith(LITH) ? relative(join(LITH, "packages"), process.argv[1]) : basename(process.argv[1]);
+    const name = join(shots, `red ${file.replace(/\.test\.mjs$/, "")} ${t.name}`.replaceAll(/[^\w.]+/g, "-").slice(0, 150));
+    mkdirSync(shots, { recursive: true });
+    writeFileSync(name + ".png", lastScreen ?? screen());
+    writeFileSync(name + ".log", adb("logcat", "-d", "-t", "5000").stdout);
+  }
+  lastScreen = undefined;
+});
 /** The app's process id, "" when it has none. */
 export const appPid = (appId) => shell("pidof", appId).trim();
-export const stopApp = (appId) => { adb("shell", "am", "force-stop", appId); adb("uninstall", appId); };
+export const stopApp = (appId) => { lastScreen = screen(); adb("shell", "am", "force-stop", appId); adb("uninstall", appId); };
 
 export const logLines = () => [...adb("logcat", "-d", "-s", "LithE2E:I").stdout.matchAll(/LithE2E\s*: (.*)/g)].map(m => m[1]);
 
@@ -178,12 +196,13 @@ export function answerPermission(allow) {
   adb("shell", "input", "tap", String(at.x), String(at.y));
 }
 
+/** What is on the screen, "" when Android cannot say. The file of an earlier call is not taken for it. */
+const dumpUi = () => shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml > /dev/null; cat /sdcard/ui.xml");
+
 /** Finds the center (x, y) of a UI node matching `pattern` via `uiautomator dump`. */
 export function findUiCenter(pattern, tries = 18) {
   for (let i = 0; i < tries; i++) {
-    shell("uiautomator", "dump", "/sdcard/ui.xml");
-    const ui = shell("cat", "/sdcard/ui.xml");
-    const m = pattern.exec(ui);
+    const ui = dumpUi(), m = pattern.exec(ui);
     if (m) {
       const b = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m[0]);
       if (b) return { x: Math.round((Number(b[1]) + Number(b[3])) / 2), y: Math.round((Number(b[2]) + Number(b[4])) / 2), ui };
@@ -197,11 +216,13 @@ export function findUiCenter(pattern, tries = 18) {
 export const PIN = "1234";
 export const clearPin = () => shell("locksettings", "clear", "--old", PIN); // fingerprints go with it
 
+const keyguardShowing = () => /isKeyguardShowing=true/.test(shell("dumpsys", "window"));
+
 /** What a test can leave behind that keeps the next one from the screen: what it is, whether it is there, and how it goes. */
 const LEFT_BEHIND = [
   ["a PIN", () => /CredentialType: PIN/.test(shell("dumpsys", "lock_settings")), clearPin],
   ["the screen off", () => !/mWakefulness=Awake/.test(shell("dumpsys", "power")), () => shell("input", "keyevent", "KEYCODE_WAKEUP")],
-  ["the lock screen", () => /isKeyguardShowing=true/.test(shell("dumpsys", "window")), () => shell("wm", "dismiss-keyguard")],
+  ["the lock screen", keyguardShowing, () => shell("wm", "dismiss-keyguard")],
   ["a turned screen", () => /^[1-3]/.test(shell("settings", "get", "system", "user_rotation")), () => shell("settings", "put", "system", "user_rotation", "0")],
   ["installed applications", () => testApps().length > 0, () => testApps().forEach(stopApp)],
 ];
@@ -216,6 +237,7 @@ function toKnownState() {
     undo();
     until(() => !there() || undefined, `the emulator is without ${what}`);
   }
+  shell("svc", "power", "stayon", "true");
   shell("cmd", "statusbar", "collapse");
   shell("input", "keyevent", "KEYCODE_HOME");
   shell("settings", "put", "global", "lith_test_file", relative(LITH, process.argv[1] ?? "").replaceAll("\\", "/"));
@@ -227,15 +249,35 @@ function hasEnrolledFingerprint() {
   return /numEnrolled=[1-9]|"count":\s*[1-9]|enrolled.*[1-9]/i.test(dump);
 }
 
+/** Opens the lock screen with the PIN; false when it is not there. */
+function unlock() {
+  if (!keyguardShowing()) return false;
+  shell("input", "keyevent", "KEYCODE_WAKEUP");
+  shell("wm", "dismiss-keyguard");
+  shell("sleep", "1");
+  shell("input", "text", PIN);
+  shell("input", "keyevent", "KEYCODE_ENTER");
+  until(() => !keyguardShowing() || undefined, "the PIN opens the lock screen");
+  return true;
+}
+
 /** Enrolls simulated fingerprint #1 on the emulator if none is enrolled (idempotent). It takes a PIN: the file ends with `clearPin`. */
 export function ensureEmulatorFingerprint() {
   if (hasEnrolledFingerprint()) return true;
   adb("shell", "locksettings", "set-pin", PIN);
-  shell("am", "start", "-a", "android.settings.FINGERPRINT_ENROLL");
+  const seen = [], openWizard = () => {
+    // The task of an earlier enrolment may be left. Android would bring that one to the front, where it ends.
+    shell("am", "force-stop", "com.android.settings");
+    shell("am", "start", "-a", "android.settings.FINGERPRINT_ENROLL");
+  };
+  unlock();
+  openWizard();
   for (let step = 0; step < 30; step++) {
     if (hasEnrolledFingerprint()) break;
-    shell("uiautomator", "dump", "/sdcard/ui-fp.xml");
-    const ui = shell("cat", "/sdcard/ui-fp.xml");
+    const ui = dumpUi(), texts = [...ui.matchAll(/ text="([^"]+)"/g)].map(m => m[1].slice(0, 80)).join(" | ") || "nothing";
+    if (seen.at(-1) !== texts) seen.push(texts);
+    // Android sets its lock screen up some seconds after it says that it has booted, which can be now. The wizard is gone then.
+    if (unlock()) { openWizard(); continue; }
     if (/Enter your PIN|Confirm your PIN|Re-enter your PIN/i.test(ui)) {
       shell("input", "text", PIN);
       shell("input", "keyevent", "KEYCODE_ENTER");
@@ -254,27 +296,9 @@ export function ensureEmulatorFingerprint() {
     adb("emu", "finger", "touch", "1");
     shell("sleep", "0.8");
   }
+  const enrolled = hasEnrolledFingerprint();
+  if (!enrolled) lastScreen = screen();
   shell("input", "keyevent", "KEYCODE_HOME");
-  return hasEnrolledFingerprint();
-}
-
-/**
- * The drift check every capability package registers: the committed src/gen/android.{gen,jni.gen}.ts equal a regeneration by the package's
- * bindgen/android/gen.sh from the real API 29 android.jar. NOT RUN (skipped with the reason) without the SDK / a JDK / LITH_HOME.
- */
-export function registerDriftTest(test, assert, pkgDir, { script = "bindgen/android/gen.sh", stem = "android" } = {}) {
-  const skip = !process.env.LITH_ANDROID_JAR || !process.env.ANDROID_HOME || !process.env.LITH_HOME || spawnSync("javac", ["-version"]).error
-    ? `NOT RUN: needs LITH_ANDROID_JAR (android-29), ANDROID_HOME (android-35), LITH_HOME and a JDK (source tools/platform-env/android-env.sh; bash ${script})` : false;
-  test(`the committed ${stem} bindings equal a regeneration from the real API 29 android.jar`, { skip }, () => {
-    const out = mkdtempSync(join(pkgDir, "test", ".gen-"));
-    try {
-      const r = spawnSync("bash", [join(pkgDir, script), out], { encoding: "utf8", timeout: 180000 });
-      assert.equal(r.status, 0, r.stderr);
-      for (const f of [`${stem}.gen.ts`, `${stem}.jni.gen.ts`]) assert.equal(readFileSync(join(out, f), "utf8"), readFileSync(join(pkgDir, "src/gen", f), "utf8"), `${f} drifted: bash ${script}`);
-      const row = (dir) => JSON.parse(readFileSync(join(dir, "lith-native.json"), "utf8")).modules[`src/gen/${stem}.gen.ts`];
-      assert.deepEqual(row(pkgDir), row(out), `lith-native.json drifted: bash ${script}`);
-    } finally {
-      rmSync(out, { recursive: true, force: true });
-    }
-  });
+  if (!enrolled) throw new Error("no fingerprint is enrolled after 30 steps; the wizard showed:\n  " + seen.join("\n  "));
+  return true;
 }

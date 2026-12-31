@@ -106,12 +106,14 @@ test("a finger selects static text", { skip }, async () => {
     // Held at the bottom edge the page scrolls and the selection grows.
     touch("DOWN", ...word); sleep(0.9);
     const size = shell("wm", "size").match(/(\d+)x(\d+)/), edge = [Number(size[1]) / 2, Number(size[2]) - 40];
-    touch("MOVE", word[0], word[1] + 60); touch("MOVE", ...edge); sleep(1.5);
+    touch("MOVE", word[0], word[1] + 60); touch("MOVE", ...edge);
+    // A frame scrolls by no more than 50 ms of it, however long it took: on a slow machine the finger stays longer.
+    settled((t, y) => y > 200 && t.includes("条："), "the page scrolled under the finger");
     shot("edge-scroll");
     touch("UP", ...edge);
-    const [, scrolled] = settled((t, y) => y > 200 && t.includes("条："), "the page scrolled under the finger");
-    assert.ok(scrolled > 200);
     sleep(0.6);
+    const [, scrolled] = state();
+    assert.ok(scrolled > 200);
     shot("after-scroll");
 
     // A swipe scrolls and keeps what is selected.

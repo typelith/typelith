@@ -178,6 +178,11 @@ unsafe fn allocated(p: *mut lith_abi::ObjectHeader, bytes: usize) {
         }
     });
 }
+/// From now on births are recorded in `record`, or none is asked for.
+fn sample_births(heap: &mut Heap, record: Option<Allocations>) {
+    heap.allocator.sample(record.is_some());
+    SAMPLES.with_borrow_mut(|s| s.allocations = record);
+}
 #[cfg(test)]
 pub(crate) fn sample_every(bytes: usize) {
     SAMPLES.with_borrow_mut(|s| s.allocations = (bytes != 0).then(|| Allocations::new(bytes)));
@@ -325,11 +330,8 @@ fn pump(heap: *mut Heap, iso: *mut Isolate, exception: Option<(Value, bool)>) {
                 lith_inspector::dev::set_sink(None);
                 dev::set_locator(None);
                 OBJECTS.set(Objects::default());
-                if let Some(heap) = unsafe { heap.as_mut() } { heap.allocator.sample(false); }
-                SAMPLES.with_borrow_mut(|samples| {
-                    samples.cpu = None;
-                    samples.allocations = None;
-                });
+                if let Some(heap) = unsafe { heap.as_mut() } { sample_births(heap, None); }
+                SAMPLES.with_borrow_mut(|s| s.cpu = None);
             }
         }
     });
@@ -776,8 +778,7 @@ impl Session {
                     && self.sampler.as_deref() == Some(owner)
                 {
                     self.sampler = None;
-                    heap.allocator.sample(false);
-                    SAMPLES.with_borrow_mut(|s| s.allocations = None);
+                    sample_births(heap, None);
                 }
                 if method == "disconnect" {
                     self.runtime.remove(owner);
@@ -826,8 +827,7 @@ impl Session {
                 }
                 self.sampler = Some(owner.into());
                 let interval = p.field("samplingInterval").as_u64().unwrap_or(0) as usize;
-                SAMPLES.with_borrow_mut(|s| s.allocations = Some(Allocations::new(interval)));
-                heap.allocator.sample(true);
+                sample_births(heap, Some(Allocations::new(interval)));
             }
             "HeapProfiler.stopSampling" | "HeapProfiler.getSamplingProfile" => {
                 if self.sampler.as_deref() != Some(owner) {
@@ -842,8 +842,7 @@ impl Session {
                 }
                 if method == "HeapProfiler.stopSampling" {
                     self.sampler = None;
-                    heap.allocator.sample(false);
-                    SAMPLES.with_borrow_mut(|s| s.allocations = None);
+                    sample_births(heap, None);
                 }
                 return Ok(value!({"profile":profile}));
             }

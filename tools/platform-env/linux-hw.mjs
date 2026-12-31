@@ -25,10 +25,19 @@ function which(name) {
   return undefined;
 }
 
+/**
+ * The program `exe` of the package `pkg` that is not meant to be run by hand, or undefined: in the nix gcroots, where
+ * distributions put a daemon, else on PATH.
+ */
+export function daemonPath(exe, pkg = exe) {
+  return [gcroot(pkg, "libexec", exe), join("/usr/libexec", exe), join("/usr/libexec", pkg, exe), join("/usr/lib", pkg, exe), join("/usr/lib", exe)]
+    .find((path) => existsSync(path)) ?? which(exe);
+}
+
 const DAEMONS = {
-  upower: { exe: "upower/libexec/upowerd", args: ["-r"], name: "org.freedesktop.UPower", polkit: false, gcroot: "upower" },
-  fprintd: { exe: "fprintd/libexec/fprintd", args: ["--no-timeout"], name: "net.reactivated.Fprint", polkit: true, gcroot: "fprintd", mocked: false },
-  "iio-sensor-proxy": { exe: "iio-sensor-proxy/libexec/iio-sensor-proxy", args: [], name: "net.hadess.SensorProxy", polkit: true, gcroot: "iio-sensor-proxy" },
+  upower: { exe: "upowerd", args: ["-r"], name: "org.freedesktop.UPower", polkit: false },
+  fprintd: { exe: "fprintd", args: ["--no-timeout"], name: "net.reactivated.Fprint", polkit: true, mocked: false },
+  "iio-sensor-proxy": { exe: "iio-sensor-proxy", args: [], name: "net.hadess.SensorProxy", polkit: true },
 };
 
 const tools = () => ({
@@ -42,9 +51,9 @@ export function hwSkip(kind = "upower") {
   const t = tools();
   const d = DAEMONS[kind];
   const missing = Object.keys(t).filter((n) => d.mocked !== false || !n.startsWith("umockdev")).filter((n) => t[n] === undefined || !existsSync(t[n]));
-  if (!existsSync(gcroot(d.exe))) missing.push(`${kind} (gcroot linux-desktop/gcroots/${d.gcroot})`);
+  if (daemonPath(d.exe, kind) === undefined) missing.push(`${kind} (gcroot linux-desktop/gcroots/${kind})`);
   if (d.polkit && spawnSync("cargo", ["--version"], { encoding: "utf8" }).status !== 0) missing.push("cargo (fake_polkit)");
-  return missing.length > 0 ? `NOT RUN: no ${missing.join(", ")} (nix build nixpkgs#umockdev^bin nixpkgs#${kind}, root them under ~/toolchains/linux-desktop/gcroots)` : false;
+  return missing.length > 0 ? `NOT RUN: no ${missing.join(", ")} (install the distribution's umockdev and ${kind}, or root nixpkgs#umockdev^bin and nixpkgs#${kind} under ~/toolchains/linux-desktop/gcroots)` : false;
 }
 
 async function until(what, ok, ms = 20000) {
@@ -114,12 +123,12 @@ export async function startHw(kind, description) {
     if (d.mocked === false) {
       // libfprint's own virtual device (FP_VIRTUAL_DEVICE), driven through a unix socket; prints live in STATE_DIRECTORY
       mkdirSync(join(dir, "state"));
-      children.push(spawn(gcroot(d.exe), d.args, { env: { ...env, FP_VIRTUAL_DEVICE: join(dir, "virt.sock"), FP_DRIVERS_WHITELIST: "virtual_device", STATE_DIRECTORY: join(dir, "state") }, stdio: "ignore" }));
+      children.push(spawn(daemonPath(d.exe, kind), d.args, { env: { ...env, FP_VIRTUAL_DEVICE: join(dir, "virt.sock"), FP_DRIVERS_WHITELIST: "virtual_device", STATE_DIRECTORY: join(dir, "state") }, stdio: "ignore" }));
       await until(d.name, () => busctl("status", d.name).status === 0);
       return { dir, address, env, root: "", setAttribute() { throw new Error("hw: fprintd has no sysfs attributes"); }, busctl, stop };
     }
     // umockdev-run exports UMOCKDEV_DIR (the mocked sysfs root) to its child; the child records it for setAttribute
-    const run = spawn(t["umockdev-run (gcroot linux-desktop/gcroots/umockdev-bin)"], ["-d", join(dir, "hw.umockdev"), "--", "sh", "-c", 'echo "$UMOCKDEV_DIR" > "$1"; shift; exec "$@"', "sh", join(dir, "root"), gcroot(d.exe), ...d.args], {
+    const run = spawn(t["umockdev-run (gcroot linux-desktop/gcroots/umockdev-bin)"], ["-d", join(dir, "hw.umockdev"), "--", "sh", "-c", 'echo "$UMOCKDEV_DIR" > "$1"; shift; exec "$@"', "sh", join(dir, "root"), daemonPath(d.exe, kind), ...d.args], {
       env: { ...env, UPOWER_CONF_FILE_NAME: join(dir, "upower.conf"), UPOWER_HISTORY_DIR: join(dir, "hist"), UPOWER_STATE_DIR: join(dir, "hist"), SYSTEMD_DEVICE_VERIFY_SYSFS: "0" },
       stdio: "ignore",
     });
@@ -187,7 +196,7 @@ export async function startFprintd({ enroll = "alice" } = {}) {
     "/net/reactivated/Fprint/Device/0", "net.reactivated.Fprint.Device", "finger-needed").stdout.trim() === "b true");
   try {
     if (enroll !== null) {
-      const cli = spawn(gcroot("fprintd/bin/fprintd-enroll"), [], { env: hw.env, stdio: ["ignore", "pipe", "pipe"] });
+      const cli = spawn(which("fprintd-enroll") ?? gcroot("fprintd/bin/fprintd-enroll"), [], { env: hw.env, stdio: ["ignore", "pipe", "pipe"] });
       let out = "";
       cli.stdout.on("data", (c) => { out += c; });
       const done = new Promise((r) => cli.on("exit", r));

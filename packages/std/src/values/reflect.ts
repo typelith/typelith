@@ -15,7 +15,8 @@ import { arr, is, str } from "lith:internal:core";
 
 import { TypeError } from "./errors.js";
 import { Map, Set, __isMap, __isSet } from "../collections/collections.js";
-import { __copyKeys, __rejectArrayMethod, __arrayKeys, __objGet, __objHas, __rt_getProperty } from "./object.js";
+import { __copyKeys, __arrayKeys, __objGet, __objHas, __ownKeys, __rt_getProperty, __rt_rejectMethod } from "./object.js";
+
 import { __isPlainObject, __isTypedArray, __typedElementSet } from "./core.js";
 import { __rt_toString } from "./core.js";
 import { Function$length, Function$name } from "./function.js";
@@ -71,7 +72,7 @@ export function Reflect$set(o: unknown, key: unknown, value: unknown): boolean {
       __arraySet(a, i, value);
       return true;
     }
-    __rejectArrayMethod(k);
+    __rt_rejectMethod(o, k, "Cannot replace the array method '");
     return objectSet(o, k, value);
   }
   if (is.function(o) && (str.equals(k, "name") || str.equals(k, "length"))) return false;
@@ -101,16 +102,17 @@ export function Reflect$has(o: unknown, key: unknown): boolean {
   return is.array(o) || __isPlainObject(o) ? __objHas(o, k) : reflHas(o, k);
 }
 
-// Reflect.ownKeys(o): keys and order of Object.keys; arrays add "length", functions give "length", "name"; objects include well-known symbol members
+// Reflect.ownKeys(o): the own keys in JS order, those that are not enumerable and the well-known symbols too. Of a class value the static methods and accessors are missing.
 export function Reflect$ownKeys(o: unknown): string[] {
   requireObject(o, "ownKeys");
-  if (is.function(o)) {
-    const r = arr.alloc(2) as string[];
-    arr.set(r, 0, "length");
-    arr.set(r, 1, "name");
-    return r;
-  }
-  return is.array(o) ? __arrayKeys(o as unknown[], true) : __copyKeys(o);
+  if (is.array(o)) return __arrayKeys(o as unknown[], true);
+  const keys = __ownKeys(o, true, true);
+  if (!is.function(o)) return keys;
+  // A function is born with these.
+  const names = __objHas(o, "prototype") ? ["length", "name", "prototype"] : ["length", "name"];
+  let i = 0;
+  while (i < keys.length && __canonicalIndex(keys[i]!) >= 0) i++;
+  return [...keys.slice(0, i), ...names.filter((name) => name === "prototype" || !keys.includes(name)), ...keys.slice(i)];
 }
 
 // Reflect.deleteProperty(o, key): true when there is no such own property (as in JS: class accessors and methods are on the prototype, size of Map / Set is a prototype getter);

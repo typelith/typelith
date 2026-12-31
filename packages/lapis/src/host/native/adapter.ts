@@ -724,7 +724,6 @@ export class NativeHost extends MountHost<number> implements NativeTree {
       if (target<0) throw new Error('Invalid shadow preset '+value);
       rows.push(names.length+radiusSlots.length+i,target,target);
     }
-    if (rows.length) rows.unshift(-names.length);
     this.palettes.set(data,rows);
     return rows;
   }

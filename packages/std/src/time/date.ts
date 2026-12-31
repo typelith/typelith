@@ -1,5 +1,5 @@
 import { __isWhiteSpace } from "../numbers/numconv.js";
-import { __PlatformObject } from "../values/platform.js";
+import { SHOWN_TEXT, __PlatformObject, __Shown } from "../values/platform.js";
 import { internal, is } from "lith:internal:core";
 // Date: ECMAScript time values and calendar algorithms (ECMA-262 §21.4), local time zone,
 // Date.parse (following V8's DateParser: the ES date time format, else V8's "legacy" rules) and the toString family (V8's formats).
@@ -9,7 +9,7 @@ import { internal, is } from "lith:internal:core";
 // ("China Standard Time" etc.) are a table of common zones (metaNames); other zones use ICU's GMT format ("GMT+08:00").
 import { hostTimeNow, hostTzDst, hostTzName, hostTzOffset } from "lith:internal:runtime";
 import { RangeError } from "../values/errors.js";
-import { __toNumber } from "../values/core.js";
+import { __className, __toNumber } from "../values/core.js";
 import { __date_toLocale } from "../intl/datetime.js";
 import { Instant } from "./temporal.js";
 
@@ -860,6 +860,10 @@ export class Date extends __PlatformObject {
 
   // V8: (t − LocalTime(t)) / 60000 truncated toward zero to whole minutes
   @internal override __clone(): Date { return new Date(this.getTime()); }
+  @internal override __shown(): __Shown {
+    const cls = __className(this), t = this.getTime(), text = t !== t ? "Invalid Date" : this.toISOString();
+    return new __Shown(SHOWN_TEXT, [], cls === "Date" ? text : cls + " " + text, "[" + cls + "]");
+  }
 
   getTimezoneOffset(): number {
     const t = this.#t;

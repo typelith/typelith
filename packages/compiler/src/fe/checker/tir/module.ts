@@ -7,7 +7,7 @@ import {
 } from "../checker.gen.ts";
 import {
   K_ClassDeclaration, K_Constructor, K_EmptyStatement, K_EnumDeclaration, K_ExportAssignment, K_ExportDeclaration, K_FunctionDeclaration, K_Identifier, K_ImportDeclaration, K_InterfaceDeclaration, K_MethodDeclaration, K_ModuleBlock,
-  K_ModuleDeclaration, K_NamedExports, K_NamespaceImport, K_PrivateIdentifier, K_PropertyDeclaration, K_SourceFile, K_TypeAliasDeclaration, K_VariableStatement, MF_Default, MF_Export, MF_Private, MF_Static, NF_BlockScoped,
+  K_ModuleDeclaration, K_NamedExports, K_NamespaceImport, K_PrivateIdentifier, K_PropertyDeclaration, K_SourceFile, K_TypeAliasDeclaration, K_VariableStatement, MF_Default, MF_Export, MF_Private, MF_Static, NF_BlockScoped, NF_JsonFile,
   OF_Interface, SF_Value, SF_ValueModule,
 } from "../flags.gen.ts";
 import { BIND_CONST, BIND_FLAG_TDZ, BIND_IMPORT, BIND_LET } from "../../../hir/shared/bind-kinds.ts";
@@ -17,6 +17,7 @@ import {
 import { aliasedClass, isAmbientModule, isStdKey, type ModuleParams, type RawDiag } from "../nodes.ts";
 import { ambientMemberType, declareAlias, declareClass, declareVariance } from "./classes.ts";
 import { declareFunction } from "./functions.ts";
+import { jsonModule } from "./json.ts";
 import { memberPath } from "./names.ts";
 import { declarePattern } from "./patterns.ts";
 import { declareEnum, statement } from "./statements.ts";
@@ -28,6 +29,10 @@ import { Writer, isBrandKeys, isOverload } from "./writer.ts";
 /** Writes a module that the subset rules let pass. `found` is what the writer does not support; without any, the segment is complete. */
 export function writeModule(c: Checker, file: Node, params: ModuleParams): Writer {
   const w = new Writer(new Unit(c, file, params)), { seg } = w.u;
+  if (nodeFlags(file) & NF_JsonFile) {
+    jsonModule(w, file);
+    return w;
+  }
   if (isDeclarationFile(file)) {
     ambientModule(w);
     if (!isStdKey(params.moduleKey)) declareInterfaces(w); // a check at run time needs the body of an ambient interface like any other
@@ -96,7 +101,7 @@ function declareImport(w: Writer, st: Node): void {
   let requested = false;
   const bind = (local: Node, d: Node, path: string): void => {
     const alias = symbolOfDeclaration(c, d), to = aliased(c, alias), file = to && symbolFlags(to) & SF_ValueModule ? valueDeclaration(to) : 0 as Node;
-    if (file && kind(file) === K_SourceFile) {
+    if (file && kind(file) === K_SourceFile && !(nodeFlags(file) & NF_JsonFile)) {
       // The module exports a namespace import (`import * as X …; export { X }`): the binding is a namespace import of that module.
       const of = w.moduleOfSymbol(to, importModule(st));
       if (of === "") return;

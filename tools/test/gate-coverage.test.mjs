@@ -107,14 +107,11 @@ test('new Cargo features and unknown required combinations are blocking', () => 
   assert.throws(() => cargoPlan(metadata), /unknown required features/);
 });
 
-test('the plan does not read the manifest of the checker, whose sources a fresh checkout lacks, and refuses tests that would not run', () => {
+test('the plan does not read the manifest of the checker, whose sources a fresh checkout lacks', () => {
   using dir = mkdtempDisposableSync(join(TEMP, 'gate-'));
-  const tree = ['crates/lith-checker/Cargo.toml', 'crates/lith-checker/src/lib.rs'];
+  const tree = ['crates/lith-checker/Cargo.toml'];
   write(dir.path, tree[0], '[package]\nname = "lith-checker"\nversion = "0.0.0"\n[workspace]\n[dependencies]\ntsrs = { path = "../../out/tsrs" }\n');
-  write(dir.path, tree[1], '// #[test]\n');
   assert.deepEqual(discoverCargo(dir.path, tree), { cargo: {}, members: 0 });
-  write(dir.path, tree[1], '#[cfg(test)]\nmod tests { #[test] fn a() {} }\n');
-  assert.throws(() => discoverCargo(dir.path, tree), /no Cargo step runs the tests in crates\/lith-checker\/src\/lib\.rs/);
 });
 
 test('light discovery checks scripts without Cargo and heavy discovery checks Cargo features', () => {

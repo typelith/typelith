@@ -48,7 +48,7 @@ export function tagNativeReachability<T extends NonNullable<FrontendSessionOptio
 /**
  * Fingerprint of the session options (part of CacheInputs.options): stdClosure, maxMacroDepth, macroImplHash, macroRegistry,
  * fingerprinted nativeReachability, packageOptions and the caller's project description (`project`: tsconfig compiler options etc.).
- * Any unknown option, or a function option without a fingerprint (platformConsts, t4Helpers, t5Options, assembleOptions etc.), throws,
+ * Any unknown option, or a function option without a fingerprint (platformConsts, assembleOptions etc.), throws,
  * so nothing can bypass the cache fingerprint.
  */
 export function sessionOptionsFingerprint(opts: FrontendSessionOptions, project: string): string {

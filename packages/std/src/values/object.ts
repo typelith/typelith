@@ -1,4 +1,4 @@
-import { arr, const as abi, is, meta, str } from "lith:internal:core";
+import { arr, const as abi, is, str } from "lith:internal:core";
 // Object reflection on top of the runtime's own-property entries (object/ext.rs; TypeInfo.members is the single
 // source): Object.keys / values / entries, and the shared "own enumerable properties" view used by console.log and
 // JSON.stringify.
@@ -9,20 +9,20 @@ import { arr, const as abi, is, meta, str } from "lith:internal:core";
 //     keys added later (the object's ext table, insertion order); canonical array indices first, ascending
 //     (lithrt_object_own_keys). A class's methods and accessors are on the prototype in JS: not own,
 //   - arrays: the index strings "0".."n-1", then named extensions in insertion order,
-//   - Map / Set / WeakMap / WeakSet / Promise / RegExp: none (a RegExp's lastIndex is not enumerable, its other
-//     fields are prototype accessors in JS); an Error's own properties are the ones written (`message` / `cause` are not enumerable),
+//   - Map, Promise and the other classes of the library: the keys a program added, and the fields of its subclass. What such a class
+//     keeps for itself has no member row; an Error's own properties are the ones written (`message` / `cause` are not enumerable),
 //   - primitives and functions: none.
 
-import { Error, ReferenceError, TypeError } from "./errors.js";
+import { Error, ReferenceError, TypeError, __rt_throwTypeError } from "./errors.js";
 import { __isPlainObject, __isPrimitive } from "./core.js";
-import { __brandObjectTag, __className, __isTypedArray, __typedElementGet, __typedElementSet, __rt_toString } from "./core.js";
+import { __objectTag, __className, __isTypedArray, __typedElementGet, __typedElementSet, __rt_toString } from "./core.js";
 import { __numberToString } from "../numbers/numconv.js";
 import { __TypedArray } from "../binary/buffer.js";
 import { Object$hasOwn } from "./reflect.js";
 import { __strictEquals } from "./equality.js";
 import { __canonicalIndex, __isPrimitiveOrFunction } from "./util.js";
 
-import { objectExtGet, objectCopyKeys, objectSpreadSet, objectHasProperty, objectHasWritableProperty, objectDelete, objectFreeze, objectIsFrozen, objectGetOwn, objectGetProperty, objectOwnEntries, objectOwnKeys, objectOwnKind, objectSet, objectShadowsAny, reflectGet, reflectSet } from "lith:internal:runtime";
+import { objectExtGet, objectSpreadSet, objectHasProperty, objectHasWritableProperty, objectDelete, objectFreeze, objectIsFrozen, objectGetOwn, objectGetProperty, objectOwnEntries, objectOwnKeys, objectOwnKind, objectSet, objectShadowsAny, reflectGet, reflectSet } from "lith:internal:runtime";
 
 // A new plain object (`{}`: no static slots; every key goes to its ext table) — what JSON.parse, structuredClone
 // and the Intl resolvedOptions build key by key.
@@ -32,16 +32,10 @@ export function __newObject(): Record<string, unknown> {
 
 const NO_KEYS: string[] = [];
 
-function hasNoOwnProps(o: unknown): boolean {
-  const b = meta.stdBrand(o);
-  return b === abi.BRAND_REGEXP || b === abi.BRAND_PROMISE || b === abi.BRAND_WEAK_MAP
-    || b === abi.BRAND_MAP || b === abi.BRAND_SET || b === abi.BRAND_WEAK_SET;
-}
-
 // Array length was created before any named property and is non-enumerable.
 export function __arrayKeys(o: unknown[], includeLength: boolean): string[] {
   const n = arr.len(o);
-  const extra = objectOwnKeys(o);
+  const extra = objectOwnKeys(o, false, false);
   const start = includeLength ? n + 1 : n;
   const r = arr.alloc(start + arr.len(extra)) as string[];
   for (let i = 0; i < n; i++) arr.set(r, i, __numberToString(i));
@@ -68,10 +62,13 @@ function typedArrayKeys(o: unknown, extra: string[]): string[] {
 // Own enumerable property names in JS order (a new array).
 export function __objKeys(o: unknown): string[] {
   if (__isPrimitive(o)) return NO_KEYS;
-  if (is.array(o)) return __arrayKeys(o as unknown[], false);
-  if (__isTypedArray(o)) return typedArrayKeys(o, objectOwnKeys(o) as string[]);
-  if (hasNoOwnProps(o)) return NO_KEYS;
-  return objectOwnKeys(o) as string[];
+  return is.array(o) ? __arrayKeys(o as unknown[], false) : __ownKeys(o, false, false);
+}
+
+/** The own keys of an object that is no array, with the well-known symbols (`symbols`) and those that are not enumerable (`hidden`). */
+export function __ownKeys(o: unknown, symbols: boolean, hidden: boolean): string[] {
+  const keys = objectOwnKeys(o, symbols, hidden) as string[];
+  return __isTypedArray(o) ? typedArrayKeys(o, keys) : keys;
 }
 
 // The value of own property keys[i], keys = __objKeys(o).
@@ -145,9 +142,9 @@ export function ObjectCtor$keys(o: unknown): string[] {
 }
 
 // An object with member rows: [k0, v0, k1, v1, …] from one runtime call (lithrt_object_own_entries: no lookup
-// per key); undefined where __objKeys answers itself (primitives, arrays, objects that show no properties).
+// per key); undefined where __objKeys answers itself (primitives, arrays).
 export function __ownEntriesFlat(o: unknown): unknown[] | undefined {
-  if (__isPrimitive(o) || is.array(o) || __isTypedArray(o) || hasNoOwnProps(o)) return undefined;
+  if (__isPrimitive(o) || is.array(o) || __isTypedArray(o)) return undefined;
   return objectOwnEntries(o);
 }
 
@@ -190,9 +187,7 @@ export function __rt_in(key: string, o: unknown): boolean {
   if (__isPrimitive(o)) {
     throw new TypeError(str.concat(str.concat(str.concat("Cannot use 'in' operator to search for '", key), "' in "), __rt_toString(o)));
   }
-  if (hasKey(o, key, true)) return true;
-  if (is.array(o)) return isArrayMethod(key);
-  if (is.function(o) && (key === "call" || key === "apply" || key === "bind")) return true;
+  if (hasKey(o, key, true) || is.function(o) && isFunctionMethod(key)) return true;
   // `constructor` has no row of its own in the table of a class
   return objectHasProperty(o, key) || (key === "constructor" && !is.function(o) && !__isPlainObject(o));
 }
@@ -247,7 +242,7 @@ export function __rt_deleteProperty(o: unknown, key: string): boolean {
 // key that cannot be written (a read-only object, a method / accessor, a number / boolean slot given another kind of
 // value) throws TypeError.
 export function __objSet(o: unknown, key: string, value: unknown): void {
-  if (is.array(o)) __rejectArrayMethod(key);
+  if (is.array(o)) __rt_rejectMethod(o, key, "Cannot replace the array method '");
   if (!objectSet(o, key, value)) {
     throw new TypeError(str.concat(str.concat(str.concat("Cannot assign to property '", key), "' of "), __rt_toString(o)));
   }
@@ -257,9 +252,7 @@ export function __objSet(o: unknown, key: string, value: unknown): void {
 // writing it. An earlier getter or target setter can change the next property.
 export function __copyKeys(source: unknown): string[] {
   if (is.string(source)) return stringKeys(source as string);
-  if (__isPrimitive(source) || is.array(source) || hasNoOwnProps(source)) return __objKeys(source);
-  const keys = objectCopyKeys(source) as string[];
-  return __isTypedArray(source) ? typedArrayKeys(source, keys) : keys;
+  return __isPrimitive(source) || is.array(source) ? __objKeys(source) : __ownKeys(source, true, false);
 }
 
 // A super write can shadow a prototype method or an inherited static. Keep the
@@ -320,8 +313,12 @@ export function __rt_forInHas(key: string, o: unknown): boolean {
 export function __rt_getProperty(o: unknown, key: string): unknown {
   // Class member operations use the same checked trampolines as computed Reflect.get/set.
   if (__isPlainObject(o)) return objectGetOwn(o, key);
-  if (is.array(o)) return __objGet(o, key);
-  return reflectGet(o, key);
+  const value = is.array(o) ? __objGet(o, key) : reflectGet(o, key);
+  if (is.undefined(value)) {
+    if (is.array(o)) __rt_rejectMethod(o, key, UNREADABLE);
+    else if (is.function(o) && isFunctionMethod(key) && !objectHasProperty(o, key)) refuseMethod(UNREADABLE, key);
+  }
+  return value;
 }
 export function __rt_setProperty(o: unknown, key: string, value: unknown): unknown {
   // A string-indexed dictionary can also be a class instance. Its own data
@@ -388,21 +385,18 @@ export {
   Function$call as __lib_CallableFunction$prototype$call,
 };
 
-/** A call `a.pop()` on an array is bound to the library's function, so an own property of that name would be seen by some calls only. */
-export function __rejectArrayMethod(key: string): void {
-  if (isArrayMethod(key)) throw new TypeError(str.concat(str.concat("Cannot replace the array method '", key), "'"));
-}
+/** The methods of every function. Each function has its own row in the table of types, so there is none that could hold them. */
+function isFunctionMethod(key: string): boolean { return key === "call" || key === "apply" || key === "bind"; }
 
-/** `key in array`: the methods of an array by name (the literal form asks the bindings of the compiler). */
-function isArrayMethod(key: string): boolean {
-  switch (key) {
-    case "at": case "concat": case "constructor": case "copyWithin": case "entries": case "every": case "fill": case "filter": case "find": case "findIndex":
-    case "findLast": case "findLastIndex": case "flat": case "flatMap": case "forEach": case "includes": case "indexOf": case "join": case "keys":
-    case "lastIndexOf": case "map": case "pop": case "push": case "reduce": case "reduceRight": case "reverse": case "shift": case "slice": case "some":
-    case "sort": case "splice": case "toReversed": case "toSorted": case "toSpliced": case "toString": case "unshift": case "values": case "with":
-      return true;
-    default: return false;
-  }
+const UNREADABLE = "A computed key cannot read the method '";
+function refuseMethod(what: string, key: string): never { return __rt_throwTypeError(str.concat(str.concat(what, key), "'")); }
+
+/**
+ * Refuses a computed key that names a method of an array. A call `a.pop()` is bound to the library's function, so an own property of that name
+ * would be seen by some calls only, and which functions a computed key reads is known too late to keep them in the program.
+ */
+export function __rt_rejectMethod(o: unknown, key: string, what: string): void {
+  if (objectHasProperty(o, key) && objectOwnKind(o, key) !== abi.OWN_DATA) refuseMethod(what, key);
 }
 
 export function __objectToString(x: unknown): string {
@@ -412,15 +406,7 @@ export function __objectToString(x: unknown): string {
   if (is.number(x)) return "[object Number]";
   if (is.string(x)) return "[object String]";
   if (is.bigint(x)) return "[object BigInt]";
-  const hasTag = objectHasProperty(x, "@\x01toStringTag");
-  if (hasTag) {
-    const tag = objectGetProperty(x, "@\x01toStringTag");
-    if (is.string(tag)) return str.concat(str.concat("[object ", tag as string), "]");
-  }
-  if (is.array(x)) return "[object Array]";
-  if (is.function(x)) return "[object Function]";
-  if (x instanceof Error) return "[object Error]";
-  return __brandObjectTag(x, hasTag);
+  return __objectTag(x);
 }
 
 function toString(this: unknown): string {
@@ -431,7 +417,7 @@ function hasOwnProperty(this: unknown, key: unknown): boolean {
   return Object$hasOwn(this, key);
 }
 
-export function __lib_Object$prototype(): {
+export function __lib_get_Object$prototype(): {
   readonly toString: (this: unknown) => string;
   readonly hasOwnProperty: (this: unknown, key: unknown) => boolean;
 } {

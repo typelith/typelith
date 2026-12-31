@@ -39,6 +39,7 @@ export class ViewState {
 }
 
 export class ArrayBuffer {
+  get "@@toStringTag"(): string { return "ArrayBuffer"; }
   #state: BufferState | null = null;
   @internal static __stateOf(value: unknown): BufferState | null {
     return value instanceof ArrayBuffer ? value.#state : null;
@@ -73,6 +74,7 @@ export class ArrayBuffer {
 // The bytes live in a block shared across isolates (lith-runtime object/shared.rs): a structured clone
 // of a SharedArrayBuffer (worker messages) is another SharedArrayBuffer over the same memory. Never detached.
 export class SharedArrayBuffer {
+  get "@@toStringTag"(): string { return "SharedArrayBuffer"; }
   #state: BufferState;
   @internal static __stateOf(value: unknown): BufferState | null {
     return value instanceof SharedArrayBuffer ? value.#state : null;
@@ -112,6 +114,7 @@ export function __bufferFromBytes(bytes: Bytes): ArrayBuffer {
 }
 
 export class DataView {
+  get "@@toStringTag"(): string { return "DataView"; }
   #buffer: Bytes;
   #offset: number;
   #length: number;

@@ -1,12 +1,11 @@
 // The cargo tests are the groups that are found in the workspace, one suite each, and the gates run all of them.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { leaseOf } from "../gates/admission.mjs";
 import { inTier, SUITES } from "../gates/catalogue.mjs";
 import { cargoSuites, suites as bodies } from "../gates/suites/cargo.mjs";
 import { cargoTests, discoverCargo, filterCargoGroup, nodePlan } from "../gates/test-files.mjs";
@@ -33,7 +32,6 @@ test("a tier runs the suites whose row says so, in the order of the catalogue", 
 test("every group of cargo tests is a suite, and every such suite a group", () => {
   assert.deepEqual(cargoSuites().sort(), Object.keys(bodies).sort());
   assert.deepEqual(SUITES.filter(({ body }) => body?.endsWith("/cargo.mjs")).map(({ id }) => id).sort(), cargoSuites().sort());
-  for (const suite of SUITES.filter(({ id }) => id.startsWith("rust/"))) assert.equal(leaseOf(suite, 8).quiet, false);
 });
 
 test("discovery drains queued stdout through the final Cargo group and summary", () => {
@@ -97,6 +95,11 @@ echo 'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
     process.env.PATH = PATH;
     if (CARGO_TERM_VERBOSE === undefined) delete process.env.CARGO_TERM_VERBOSE; else process.env.CARGO_TERM_VERBOSE = CARGO_TERM_VERBOSE;
   }
+});
+
+test("what drives an Android device is in the suite that has an emulator, and nothing else is", () => {
+  const plan = nodePlan(LITH_ROOT), driving = Object.values(plan).flat().filter(file => /from "[^"]*test-support\/e2e\.mjs"|adb = \(/.test(readFileSync(join(LITH_ROOT, file), "utf8")));
+  assert.deepEqual(plan["packages/android"].toSorted(), driving.toSorted());
 });
 
 test("a named test file runs in the tier that has its suite, and another tier says so", () => {

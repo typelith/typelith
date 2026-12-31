@@ -112,7 +112,7 @@ async function together(): Promise<void> {
   }
 }
 
-/** Spill pages before the pause, in both journal modes. */
+/** Far more than the page cache that `controlled` allows: most of it is on the disk before the pause, in both journal modes. */
 const BIG = "create table big (n integer primary key, t text);\ninsert into big with recursive s(n) as (select 1 union all select n + 1 from s where n < 240000) select n, zeroblob(120) from s;";
 const SLOW: readonly Migration[] = [
   ...MORE,
@@ -123,6 +123,9 @@ const SLOW: readonly Migration[] = [
 function controlled(path: string, role: string, timeout: number): SyncDriver {
   const db = nativeSqliteDriver(path);
   db.exec("pragma busy_timeout = " + timeout);
+  // Said here, because each SQLite has its own idea of it, and on macOS this is the one of the system.
+  db.exec("pragma cache_size = 500");
+  db.exec("pragma cache_spill = 500");
   return {
     dialect: db.dialect,
     prepare: sql => db.prepare(sql),

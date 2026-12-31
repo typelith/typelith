@@ -9,7 +9,7 @@ async function geoclue(...fails) {
   const errors = new URL("../../bindgen-dbus/src/errors.ts", import.meta.url).href;
   const host = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
     "@typelith/bindgen-dbus": `export { dbusServiceAbsent, dbusErrorName, platformCode } from ${JSON.stringify(errors)}; export class DBusTransport {}`,
-    "lith:process": `export const execPath = "/usr/bin/app";`,
+    "@typelith/bindgen-dbus/service": `export const programName = () => "app";`,
     "../gen/linux.dbus.gen.js": `export const DBUS_MEMBERS = {};`,
     "../gen/linux.gen.js": `
       export function installTransport() {}

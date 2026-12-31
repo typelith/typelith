@@ -8,7 +8,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { longestFirst, runNodeFiles } from "../gates/node-files.mjs";
 import { cargoOutcome } from "../gates/test-files.mjs";
-import { ownedGroups } from "../gates/test-process.mjs";
+import { onlyEnding, ownedGroups } from "../gates/test-process.mjs";
 import { skipKind } from "../gates/test-skips.mjs";
 
 const lith = join(import.meta.dirname, "../..");
@@ -227,6 +227,13 @@ test("a reused leader and its children are not owned after exit", () => {
   rows[2].marked = false;
   assert.deepEqual(ownedGroups(rows, leader, true), new Set());
   assert.deepEqual(ownedGroups(rows, leader, true, true), new Set());
+});
+
+test("a group is waited for only while each of its processes is in exit", () => {
+  const rows = [{ pid: 2, group: 2, ending: true }, { pid: 3, group: 2, ending: true }, { pid: 4, group: 4, ending: false }];
+  assert.equal(onlyEnding(rows, new Set([2])), true);
+  assert.equal(onlyEnding(rows, new Set([2, 4])), false);
+  assert.equal(onlyEnding(rows, new Set([5])), false);
 });
 
 test("an orphan is reaped while its test runs and the file keeps its result", { skip: process.platform !== "linux" && "Linux only" }, () => {

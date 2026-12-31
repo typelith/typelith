@@ -3,15 +3,6 @@
 mod a11y;
 mod clipboard;
 mod compositor;
-// The two platforms retain their own lock/effect ordering in read and write.
-macro_rules! edit_forward {
-    ($name:ident($($arg:ident: $ty:ty),*) $(-> $ret:ty)? => $access:ident.$method:ident) => {
-        fn $name(&self, $($arg: $ty),*) $(-> $ret)? {
-            self.$access(|t| t.$method($($arg),*))
-        }
-    };
-}
-
 mod edit;
 mod editable;
 mod edit_ios;

@@ -46,8 +46,8 @@ for (const mode of ["dev", "release"]) {
       const out = lines(spawnSync(exe, [], { encoding: "utf8", timeout: 60000 }));
       assert.equal(out.length, 5, out.join("\n"));
       assert.equal(out[4], BACKGROUND, "the background sub-entry is typed unsupported on Linux");
-      // GeoClue's available accuracy level moves with its sources (0 when idle, 6 a moment later on this machine), so the
-      // test does not predict the state: it checks that the four calls agree with what getPermission() reported.
+      // The state depends on the machine (its sources, the user's agent), so the test does not predict it: it checks that the
+      // four calls agree with what getPermission() reported.
       {
         const m = /^permission (granted|denied|restricted) (foreground|none) (full|reduced)$/.exec(out[0]);
         assert.ok(m, out[0]);
@@ -85,24 +85,31 @@ for (const mode of ["dev", "release"]) {
 
 test("a position fix from GeoClue2", { skip: "NOT RUN: no deterministic position source (geoclue reads /etc/geoclue/geoclue.conf and /etc/geolocation; see the header of this file)" }, () => {});
 
-test("GeoClue2 AccessDenied maps to PERMISSION_DENIED and denied getPermission()", async () => {
+test("GeoClue2's refusals, its silence without an agent and its first moments map onto the contract", async () => {
   const { registerHooks } = await import("node:module");
   const { DBusRemoteError } = await import("@typelith/bindgen-runtime/transport");
-  globalThis.__lithTestGeoClueErr = new DBusRemoteError("org.freedesktop.DBus.Error.AccessDenied", "access denied");
+  const refused = new DBusRemoteError("org.freedesktop.DBus.Error.AccessDenied", "access denied");
+  const geoclue = globalThis.__lithTestGeoClue = { start: refused, levels: [8], agent: true };
   const errorsUrl = new URL("../../bindgen-dbus/src/errors.ts", import.meta.url).href;
   const dbusStub = "data:text/javascript," + encodeURIComponent(`
     export { dbusServiceAbsent, dbusErrorName, platformCode } from ${JSON.stringify(errorsUrl)};
-    export class DBusTransport { constructor() {} }
+    export class DBusTransport { constructor() { globalThis.__lithTestGeoClue.transport = this; } }
   `);
-  const procStub = "data:text/javascript," + encodeURIComponent(`
-    export const execPath = "/usr/bin/app";
+  const serviceStub = "data:text/javascript," + encodeURIComponent(`
+    export const programName = () => "app";
   `);
   const genStub = "data:text/javascript," + encodeURIComponent(`
+    import { DBusRemoteError } from ${JSON.stringify(new URL("../../bindgen-runtime/src/transport.ts", import.meta.url).href)};
     export function installTransport() {}
+    const geoclue = globalThis.__lithTestGeoClue;
     export const Manager = {
       proxy: () => ({
-        async getAvailableAccuracyLevel() { return 8; },
-        async createClient() { return "/org/freedesktop/GeoClue2/Client/1"; },
+        async getAvailableAccuracyLevel() { return geoclue.levels.length > 1 ? geoclue.levels.shift() : geoclue.levels[0]; },
+        async createClient() {
+          if (geoclue.agent) return "/org/freedesktop/GeoClue2/Client/1";
+          if (geoclue.transport.callTimeoutMs === undefined) return new Promise(() => {}); // as the service does
+          throw new DBusRemoteError("org.freedesktop.DBus.Error.NoReply", "no reply");
+        },
         async deleteClient() {}, async close() {},
       }),
     };
@@ -110,7 +117,7 @@ test("GeoClue2 AccessDenied maps to PERMISSION_DENIED and denied getPermission()
       proxy: () => ({
         async setDesktopId() {},
         async setRequestedAccuracyLevel() {},
-        async start() { throw globalThis.__lithTestGeoClueErr; },
+        async start() { geoclue.startLimit = geoclue.transport.callTimeoutMs; if (geoclue.start) throw geoclue.start; },
         async stop() {},
         async onLocationUpdated() { return { async close() {} }; },
         async close() {},
@@ -122,7 +129,7 @@ test("GeoClue2 AccessDenied maps to PERMISSION_DENIED and denied getPermission()
     resolve(specifier, context, next) {
       if (context.parentURL?.includes("/location/src/host/linux.ts")) {
         if (specifier === "@typelith/bindgen-dbus") return { url: dbusStub, shortCircuit: true };
-        if (specifier === "lith:process") return { url: procStub, shortCircuit: true };
+        if (specifier === "@typelith/bindgen-dbus/service") return { url: serviceStub, shortCircuit: true };
         if (specifier === "../gen/linux.gen.js") return { url: genStub, shortCircuit: true };
       }
       return next(specifier, context);
@@ -133,10 +140,21 @@ test("GeoClue2 AccessDenied maps to PERMISSION_DENIED and denied getPermission()
     assert.deepEqual(await mod.getPermission(), { state: "denied", scope: "none", accuracy: "reduced" });
     await assert.rejects(mod.current(), { code: "PERMISSION_DENIED" });
     await assert.rejects(mod.watch(), { code: "PERMISSION_DENIED" });
-    globalThis.__lithTestGeoClueErr = new DBusRemoteError("org.freedesktop.DBus.Error.UnknownMethod", "missing");
+    assert.equal(geoclue.startLimit, undefined, "Start may be waiting for the user's answer");
+    geoclue.start = new DBusRemoteError("org.freedesktop.DBus.Error.UnknownMethod", "missing");
     await assert.rejects(mod.current(), { code: "INTERNAL" });
+    geoclue.start = undefined;
+    geoclue.levels = [0, 0, 8];
+    assert.deepEqual(await mod.getPermission(), { state: "granted", scope: "foreground", accuracy: "full" }, "a service that has just started has not looked at its sources yet");
+    geoclue.levels = [0];
+    assert.deepEqual(await mod.getPermission(), { state: "restricted", scope: "none", accuracy: "reduced" });
+    geoclue.levels = [8];
+    geoclue.agent = false;
+    assert.deepEqual(await mod.getPermission(), { state: "denied", scope: "none", accuracy: "reduced" });
+    await assert.rejects(mod.current(), { code: "PERMISSION_DENIED" });
+    await assert.rejects(mod.watch(), { code: "PERMISSION_DENIED" });
   } finally {
     hook.deregister();
-    delete globalThis.__lithTestGeoClueErr;
+    delete globalThis.__lithTestGeoClue;
   }
 });

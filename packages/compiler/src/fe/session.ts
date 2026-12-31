@@ -300,10 +300,22 @@ export class FrontendSession {
     if (spec === undefined) return undefined; // the last round stopped at the project config and read no source
     for (const [path, hash] of this.lastSyncedFileHashes) {
       if (classifyFileRole(spec, path) !== "user") continue;
-      const bytes = readSourceBytes(this.host.fs, path);
-      if (bytes === undefined || sha256Bytes(bytes) !== hash) return path;
+      if (!this.sourceCurrent(path, hash)) return path;
     }
     return undefined;
+  }
+
+  private sourceCurrent(path: string, hash: Sha256Hex): boolean {
+    const bytes = readSourceBytes(this.host.fs, path);
+    return bytes !== undefined && sha256Bytes(bytes) === hash;
+  }
+
+  /** Whether `path` is a source or a macro input of the last round, and still what that round read. */
+  inputCurrent(path: string): boolean {
+    const root = this.cachedFixedSpec?.resourceRoot, source = this.lastSyncedFileHashes.get(path);
+    const macro = root === undefined ? undefined : [...this.roundMacroInputs].find(([input]) => physicalMacroInput(root, input) === path);
+    return (source !== undefined || macro !== undefined) && (source === undefined || this.sourceCurrent(path, source)) &&
+      (macro === undefined || this.host.workers.readMacroInput?.(macro[0]).hash === macro[1]);
   }
 
   /** A user source, or a project file that a macro read, that is not what the last round read. */
@@ -567,11 +579,11 @@ export class FrontendSession {
     const handlerEnv: WorkerHandlerEnv = {
       ...inputs, macros: this.host.macros, macroRegistry: this.macros.macroRegistry,
       importTriggers: this.macros.macroImportTriggers, macroOptions: this.macros.macroOptions,
-      maxMacroDepth: options.maxMacroDepth, t4Helpers: options.t4Helpers, t5Options: options.t5Options,
+      maxMacroDepth: options.maxMacroDepth,
     };
     const workers = this.host.workers;
     if (workers.sharesCallerEnv === true && typeof workers.mapTasks === "function") {
-      return workers.mapTasks(tasks, (task) => compileModuleTirToHir({ ...handlerEnv, ...task, t5Options: { ...handlerEnv.t5Options, validateRegExp: this.host.validateRegExp } }));
+      return workers.mapTasks(tasks, (task) => compileModuleTirToHir({ ...handlerEnv, ...task, validateRegExp: this.host.validateRegExp }));
     }
     const programBacking = tasks[0]!.program.sharedBacking(handlerEnv.sharedHir ?? false);
     const moduleTirBackings = tirBackingsOf(modules);
@@ -1187,8 +1199,7 @@ export class FrontendSession {
           verifyFull,
           file: finMod as string,
           platformConsts,
-          t4Helpers: this.sessionOpts.t4Helpers,
-          t5Options: { ...this.sessionOpts.t5Options, validateRegExp: this.host.validateRegExp },
+          validateRegExp: this.host.validateRegExp,
           stdBind,
           libModules,
           sharedHir: useShared,

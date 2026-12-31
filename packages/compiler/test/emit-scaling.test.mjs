@@ -388,7 +388,7 @@ describe("M5 deterministic scaling and dead-code invariants", () => {
       console.log(entry(), new SubBox().label());
     `;
     const fe = await compileSource(src, { stdClosure: true });
-    const baseView = programViewOf(fe.program, fe.std?.index.lang, fe.hirModules, fe.std?.index.lib, fe.std?.index.methodValueLang);
+    const baseView = programViewOf(fe.program, fe.std?.index.lang, fe.hirModules, fe.std?.index.lib);
     const mods = releaseLowering()(baseView, fe.hirModules);
     const closedBase = instanceView(baseView, mods);
 

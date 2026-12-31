@@ -49,7 +49,6 @@
           "LocalAuthentication"
         ],
         "swiftSources": [
-          "src/gen/swift/LithBindgen.swift",
           "src/gen/swift/LocalAuthentication.gen.swift"
         ]
       }

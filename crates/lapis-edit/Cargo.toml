@@ -1,6 +1,6 @@
 [package]
 name = "lapis-edit"
-description = "Lapis text editing core: EditCore (text, selection, composition range, revisions and rebase, synchronous filtering, undo), geometry snapshots and queries, virtual platform and protocol scripts; shared by all platforms, pure Rust, #![forbid(unsafe_code)]"
+description = "Lapis text editing core: EditCore (text, selection, composition range, revisions and rebase, synchronous filtering, undo), geometry snapshots and queries, virtual platform; shared by all platforms, pure Rust, #![forbid(unsafe_code)]"
 workspace = "../.."
 version.workspace = true
 edition.workspace = true

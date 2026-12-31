@@ -2,19 +2,17 @@
 use super::{StyleProps, table_count};
 use std::collections::HashMap;
 
-const COLOR_COUNT: usize = 74;
-const CORE_COUNT: usize = 23;
+pub(super) const COLOR_COUNT: usize = 74;
 const RADIUS: u8 = COLOR_COUNT as u8;
 const SHADOW: u8 = RADIUS + 7;
 
-// Tables begin directly with unsigned RGBA. Extended tables prefix a negative count.
 pub(super) type Colors = Vec<[u32; 2]>;
+/// Their count, and a pair of light and dark for each. The compiler keeps the list of names; the count tells when it has another one.
 pub(super) fn colors(data: &[f64], at: &mut usize) -> Result<Colors, &'static str> {
-    let count = if data.get(*at) == Some(&-(COLOR_COUNT as f64)) {
-        *at += 1;
-        COLOR_COUNT
-    } else { CORE_COUNT };
-    let mut colors = vec![[0; 2]; count];
+    let count = table_count(*data.get(*at).ok_or("short palette")?)?;
+    if count != COLOR_COUNT { return Err("invalid palette count"); }
+    *at += 1;
+    let mut colors = vec![[0; 2]; COLOR_COUNT];
     for pair in &mut colors {
         for c in pair {
             *c = table_count(*data.get(*at).ok_or("short palette")?)? as u32;
@@ -34,16 +32,10 @@ pub(crate) struct Palette {
 }
 impl Palette {
     pub(crate) fn decode(data: &[f64]) -> Result<Self, &'static str> {
-        let (count, data) = match data.split_first() {
-            Some((&n, rows)) if n == -(COLOR_COUNT as f64) => (COLOR_COUNT, rows),
-            _ => (CORE_COUNT, data),
-        };
-        if data.len() % 3 != 0 || data.len() > (count + 15) * 3 { return Err("invalid scoped palette"); }
+        if data.len() % 3 != 0 || data.len() > (COLOR_COUNT + 15) * 3 { return Err("invalid scoped palette"); }
         let mut entries = Vec::new();
         for row in data.as_chunks::<3>().0 {
             let slot = table_count(row[0])?;
-            // Rebase scoped radii and shadows after the extended colors.
-            let slot = if slot < count { slot } else { COLOR_COUNT + (slot - count) };
             for &n in &row[1..] {
                 match u8::try_from(slot).map_err(|_| "invalid palette slot")? {
                     0..RADIUS => { table_count(n)?; }

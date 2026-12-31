@@ -20,6 +20,14 @@ impl FsError {
         !self.path.is_empty() || self.code == "ENOENT"
     }
 
+    /// The error of `path` where none was named.
+    pub fn of(mut self, path: &str) -> Self {
+        if self.path.is_empty() {
+            self.path = path.to_owned();
+        }
+        self
+    }
+
     /// The target of a two-path operation.
     pub fn to(mut self, dest: &str) -> Self {
         self.dest = dest.to_owned();

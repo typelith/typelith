@@ -491,11 +491,7 @@ function specialize(view: ProgramView, mod: MirModule, fn: MirFunc, defKey: stri
       body.appendInst(b, packWord0(OP_CONST_UNDEF), v, 0, 0);
     }
     if (repOfType(view.types, body.valueType(v)) === ret) continue;
-    body.setTermVal(b, enters(view.types, body, sig.ret, v, (op, type, x) => {
-      const checked = body.newValue(VK_INST, type, -1);
-      body.appendInst(b, packWord0(op), checked, x, type);
-      return checked;
-    }));
+    body.setTermVal(b, enters(view.types, body, sig.ret, v, b, -1));
   }
   return { ...fn, declType, params: fn.params.slice(0, sig.params.length), retType: sig.ret };
 }

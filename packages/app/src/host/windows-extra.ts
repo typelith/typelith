@@ -3,7 +3,7 @@
 // (SHOpenFolderAndSelectItems), locale (GetUserDefaultLocaleName / GetLocaleInfoEx), and typed unsupported errors.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed, type Lease } from "@lapisui/capability-types";
-import { latestFeed } from "@lapisui/capability-types/feed";
+import { latestFeed, queuedFeed } from "@lapisui/capability-types/feed";
 import { digest, toHex } from "lith:crypto";
 import { argv } from "lith:process";
 import { existsSync, unlinkSync, writeFileSync } from "lith:fs";
@@ -80,52 +80,6 @@ async function sendPipeMessage(pipeName: string, payload: string, allowForegroun
   }
 }
 
-class ActivationFeed implements Feed<Contract.Activation> {
-  readonly #items: Contract.Activation[] = [];
-  #wake: (() => void) | null = null;
-  #done = false;
-  readonly #onClose: () => Promise<void>;
-
-  constructor(onClose: () => Promise<void>) {
-    this.#onClose = onClose;
-  }
-
-  push(item: Contract.Activation): void {
-    if (this.#done) return;
-    this.#items.push(item);
-    this.#wake?.();
-  }
-
-  end(): void {
-    this.#done = true;
-    this.#wake?.();
-  }
-
-  async close(): Promise<void> {
-    this.end();
-    await this.#onClose();
-  }
-
-  [Symbol.asyncDispose](): Promise<void> { return this.close(); }
-
-  [Symbol.asyncIterator](): AsyncIterator<Contract.Activation> {
-    return {
-      next: async (): Promise<IteratorResult<Contract.Activation>> => {
-        while (this.#items.length === 0 && !this.#done) {
-          await new Promise<void>(resolve => { this.#wake = resolve; });
-        }
-        this.#wake = null;
-        const value = this.#items.shift();
-        return value === undefined ? { done: true, value: undefined } : { done: false, value };
-      },
-      return: async (): Promise<IteratorResult<Contract.Activation>> => {
-        await this.close();
-        return { done: true, value: undefined };
-      },
-    };
-  }
-}
-
 export function makeSingleInstance(appName: () => string): typeof Contract.acquireSingleInstance {
   return async (opts) => {
     const id = safeId(appName() + (opts?.scope === undefined ? "" : "\0" + opts.scope));
@@ -168,7 +122,7 @@ export function makeSingleInstance(appName: () => string): typeof Contract.acqui
       ReleaseMutex(mutex);
       CloseHandle(mutex);
     })();
-    const feed = new ActivationFeed(stop);
+    const feed = queuedFeed<Contract.Activation>(stop);
 
     worker.on("message", (value: unknown) => {
       const msg = value as { type: string; error?: number; args?: string[] };

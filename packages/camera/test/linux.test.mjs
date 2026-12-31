@@ -38,7 +38,7 @@ async function cameraHost(owner) {
   const host = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
     "@lapisui/core/window-runtime": "export const currentLifecycle = () => state.owner;",
     "@typelith/bindgen-dbus": `
-      export const fds = {}, dbusErrorName = () => null, dbusServiceAbsent = () => false, platformCode = () => null;
+      export const fds = {}, dbusErrorName = error => error.dbus ?? null, dbusServiceAbsent = () => false, platformCode = () => null;
       export class DBusTransport {
         constructor(table) { state.closeMember = table["camera:Request.dbusClose"]; }
         uniqueName() { return ":1.42"; }
@@ -48,7 +48,7 @@ async function cameraHost(owner) {
       export const Camera = { proxy() {
         state.calls.push("portal");
         return {
-          async getIsCameraPresent() { return true; },
+          async getIsCameraPresent() { if (state.present) throw state.present; return true; },
           async accessCamera(options) {
             state.path = "/org/freedesktop/portal/desktop/request/1_42/" + options.get("handle_token").value;
             return state.path;
@@ -71,6 +71,13 @@ test("N-07 unsupported texture import must not prompt for a camera grant", async
   const { host, state } = await cameraHost();
   await assert.rejects(host.open(), { code: "NOT_IMPLEMENTED" });
   assert.deepEqual(state.calls, []);
+});
+
+test("a portal without the Camera interface is an unsupported system", async () => {
+  const { host, state } = await cameraHost();
+  state.present = Object.assign(new Error("No such interface"), { dbus: "org.freedesktop.DBus.Error.InvalidArgs" });
+  await assert.rejects(host.getPermission(), { code: "UNSUPPORTED_OS" });
+  await assert.rejects(host.openRemote(), { code: "UNSUPPORTED_OS" });
 });
 
 for (const action of ["close", "close after grant", "timeout", 0, 1, 2]) {

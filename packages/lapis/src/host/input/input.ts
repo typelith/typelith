@@ -630,8 +630,9 @@ function activate(n: number, st: InputState, mods: number): void {
  * Default actions when not preventDefault-ed: Tab (Shift+Tab) moves focus; ContextMenu key or Shift+F10 dispatches contextmenu on the target; on a non-disabled
  * focused button, Enter clicks on keydown, Space enters active: on keydown and clicks on keyup (not if keyup is preventDefault-ed).
  */
-/** keydown flags from the platform's text input (macos.m puts them above the modifier bits of the input record). */
-export const KEY_PLATFORM = 0x100, KEY_ASK = 0x200, KEY_COMPOSING = 0x400, KEY_DEFAULT_ONLY = 0x800, KEY_LET_GO = 0x1000;
+/** keydown flags from the platform's text input, above the modifier bits of the input record. */
+import { KEY_PLATFORM, KEY_ASK, KEY_COMPOSING, KEY_DEFAULT_ONLY, KEY_LET_GO } from './key-flags.gen.js';
+export { KEY_PLATFORM, KEY_ASK, KEY_COMPOSING, KEY_DEFAULT_ONLY, KEY_LET_GO };
 /** The reply to a KEY_ASK keydown (lith:native:lapis editKeyReply): set by the native host when the real platform is active. */
 let keyReply: ((token: number, handled: boolean) => void) | null = null;
 export function setKeyReply(f: ((token: number, handled: boolean) => void) | null): void { keyReply = f; }

@@ -47,7 +47,6 @@
           "Contacts"
         ],
         "swiftSources": [
-          "src/gen/swift/LithBindgen.swift",
           "src/gen/swift/Contacts.gen.swift"
         ]
       }

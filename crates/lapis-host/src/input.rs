@@ -297,8 +297,7 @@ pub(crate) extern "C" fn lith_platform_wheel(
     });
 }
 
-/// The input kind of a trackpad gesture sample (16..=23 are pointer / key kinds, 24..=28 the back gesture).
-pub const IN_GESTURE: u32 = 30;
+pub use crate::keys::IN_GESTURE;
 
 /// A trackpad magnify / rotate sample (macOS magnifyWithEvent: / rotateWithEvent:, Wayland pointer gestures).
 /// SAFETY: `g` points to one valid `LithPlatformGesture` for the duration of the call (NULL is ignored).

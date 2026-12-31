@@ -342,7 +342,7 @@ fn keys_order_deletion_and_representations() {
         enter(&mut *iso);
         let mut obj = object(22);
         let value = Value(ptr::addr_of_mut!(obj) as u64);
-        let result = crate::object::ext::lithrt_object_own_keys((&mut iso.heap as *mut Heap).cast(), value, 0);
+        let result = crate::object::ext::lithrt_object_own_keys((&mut iso.heap as *mut Heap).cast(), value, false, false, 0);
         let array = &*result.0.cast::<ArrayObject<Value>>();
         assert_eq!(
             slice::from_raw_parts(array.data, array.length as usize),
@@ -355,7 +355,7 @@ fn keys_order_deletion_and_representations() {
         assert!(!lithrt_reflect_has(raw, value, string(&x)));
         assert_eq!(obj.slots[1].value, VAL_HOLE);
         assert_eq!(obj.slots[0].value, VAL_NULL);
-        let result = crate::object::ext::lithrt_object_own_keys((&mut iso.heap as *mut Heap).cast(), value, 0);
+        let result = crate::object::ext::lithrt_object_own_keys((&mut iso.heap as *mut Heap).cast(), value, false, false, 0);
         let array = &*result.0.cast::<ArrayObject<Value>>();
         assert_eq!(slice::from_raw_parts(array.data, array.length as usize), [string(&y).value()]);
         let mut out = VAL_HOLE;
@@ -367,7 +367,7 @@ fn keys_order_deletion_and_representations() {
         // names compare by content (string::equals); an ASCII-only text is always an ASCII string (the string invariant)
         let y2 = name(b'y');
         assert!(equal(string(&y), string(&y2)));
-        let result = crate::object::ext::lithrt_object_own_keys((&mut iso.heap as *mut Heap).cast(), value, 0);
+        let result = crate::object::ext::lithrt_object_own_keys((&mut iso.heap as *mut Heap).cast(), value, false, false, 0);
         let array = &*result.0.cast::<ArrayObject<Value>>();
         assert_eq!(array.length, 1);
         assert_eq!(*array.data, string(&y).value());
@@ -522,7 +522,7 @@ fn keys_list_static_slots_then_ext_keys() {
         let object = crate::object::slot::new(&mut iso.heap, TypeId(22), crate::gc::count::Birth::Normal);
         let value = Value(object as u64);
         let keys = |iso: &mut Isolate| {
-            let keys = crate::object::ext::lithrt_object_own_keys((&mut iso.heap as *mut Heap).cast(), value, 0);
+            let keys = crate::object::ext::lithrt_object_own_keys((&mut iso.heap as *mut Heap).cast(), value, false, false, 0);
             let array = &*keys.0.cast::<ArrayObject<Value>>();
             slice::from_raw_parts(array.data, array.length as usize).to_vec()
         };

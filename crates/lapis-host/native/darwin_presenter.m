@@ -372,6 +372,17 @@ void LDPShowSize(CAMetalLayer *layer, void *session, uint64_t epoch) {
 }
 #endif
 
+id<CAMetalDrawable> LDPDrawable(CAMetalLayer *layer) {
+#if defined(LITH_OS_TESTER)
+    tester_drawable_begin();
+#endif
+    id<CAMetalDrawable> drawable = [layer nextDrawable];
+#if defined(LITH_OS_TESTER)
+    tester_drawable_end(drawable != nil);
+#endif
+    return drawable;
+}
+
 BOOL LDPSubmit(DarwinPresenter *p, uint64_t generation, id<MTLCommandBuffer> command,
                id<CAMetalDrawable> drawable, id frameLeases) {
     if (!command || !LDPCurrent(p, generation)) return NO;
@@ -453,7 +464,10 @@ BOOL LDPSubmit(DarwinPresenter *p, uint64_t generation, id<MTLCommandBuffer> com
             }];
         }
 #if defined(LITH_OS_TESTER)
-        if (token) tester_submit(token);
+        if (token) {
+            tester_submit(token);
+            [cb addCompletedHandler:^(id<MTLCommandBuffer> done) { tester_completed(done); }];
+        }
 #endif
         [cb commit];
         if (packet->drawable && !p->transactional) {
@@ -525,13 +539,7 @@ int ldp_present_cpu(void *raw, const uint32_t *pixels, int w, int h) {
         CGSize size = CGSizeMake(w, h);
         if (!CGSizeEqualToSize(layer.drawableSize, size)) layer.drawableSize = size;
         if (!LDPCurrent(p,state)) return 0;
-#if defined(LITH_OS_TESTER)
-        tester_drawable_begin();
-#endif
-        id<CAMetalDrawable> d = [layer nextDrawable];
-#if defined(LITH_OS_TESTER)
-        tester_drawable_end(d != nil);
-#endif
+        id<CAMetalDrawable> d = LDPDrawable(layer);
         if (!LDPCurrent(p,state) || !d || d.texture.width != (NSUInteger)w || d.texture.height != (NSUInteger)h) return 0;
         if (!p.stagingQueue) p.stagingQueue = [layer.device newCommandQueue];
         NSUInteger row = ((NSUInteger)w * 4 + 255) & ~(NSUInteger)255;

@@ -1,27 +1,7 @@
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, unsupported, type Feed } from "@lapisui/capability-types";
+import { PlatformError, unsupported } from "@lapisui/capability-types";
+import { queued } from "@lapisui/capability-types/feed";
 import { canonicalKey } from "./accel.js";
-
-// Web has no system remapping notifications. A watcher remains pending until
-// its own lease or its registration is closed.
-function changes(signal: AbortSignal): Feed<string> {
-  const end = Promise.withResolvers<void>();
-  async function close() {
-    signal.removeEventListener("abort", close);
-    end.resolve();
-  }
-  if (signal.aborted) end.resolve();
-  else signal.addEventListener("abort", close, { once: true });
-  return {
-    close, [Symbol.asyncDispose]: close,
-    [Symbol.asyncIterator]() {
-      return {
-        async next() { await end.promise; return { done: true, value: undefined }; },
-        async return() { await close(); return { done: true, value: undefined }; },
-      };
-    },
-  };
-}
 
 function editable(event: KeyboardEvent): boolean {
   return event.composedPath().some(node => node instanceof HTMLElement &&
@@ -56,7 +36,8 @@ export async function registerShortcut(
   async function close() { lifetime.abort(); }
   return {
     effectiveAccelerator: accelerator,
-    changes: () => changes(lifetime.signal),
+    // A browser tells of no remapping: a watcher waits until it or the registration is closed.
+    changes: () => queued(async () => {}, lifetime.signal),
     close, [Symbol.asyncDispose]: close,
   };
 }

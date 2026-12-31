@@ -56,6 +56,18 @@ function dataDirs() {
   return own.length > 0 ? own.join(":") : "/usr/local/share:/usr/share";
 }
 
+/** The arguments for a WirePlumber that links and grants access but opens no device of the machine. */
+function policyOnly(env) {
+  if (/--profile\b/.test(spawnSync("wireplumber", ["--help"], { env, encoding: "utf8" }).stdout)) return ["--profile=policy"];
+  // 0.4 (Ubuntu 24.04) has no profiles: its configuration is Lua, in which each device monitor has a switch
+  for (const [part, monitors] of [["main", ["alsa", "v4l2", "libcamera"]], ["bluetooth", ["bluez", "bluez_midi"]]]) {
+    const dir = join(env.XDG_CONFIG_HOME, `wireplumber/${part}.lua.d`);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "60-no-devices.lua"), monitors.map((m) => `${m}_monitor.enabled = false\n`).join(""));
+  }
+  return [];
+}
+
 async function until(what, ok, ms = 20000) {
   const end = Date.now() + ms;
   while (!(await ok())) {
@@ -157,7 +169,7 @@ context.objects = [
       start(t["xdg-permission-store"], []);
       await until("the gtk portal backend", () => owned("org.freedesktop.impl.portal.desktop.gtk"));
       if (services.includes("pipewire")) {
-        start("wireplumber", ["--profile=policy"], ["ignore", "ignore", "inherit"]);
+        start("wireplumber", policyOnly(env), ["ignore", "ignore", "inherit"]);
         await until("private PipeWire policy", () => spawnSync("pw-dump", [], { env, encoding: "utf8" }).stdout.includes("WirePlumber"));
       }
       start(t["xdg-desktop-portal"], ["-r"]);

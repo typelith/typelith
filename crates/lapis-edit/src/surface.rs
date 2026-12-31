@@ -10,15 +10,27 @@
 
 use crate::core::ClauseStyle;
 use crate::clipboard::Clipboard;
-use crate::core::EditCore;
+use crate::core::{EditCore, Marked};
 use crate::geometry::{FieldTransform, Rect};
 use crate::keymap::{ Command, EditIntent, Outcome};
 use crate::op::Origin;
 use crate::platform::VirtualPlatform;
+use crate::selection::Selection;
 use std::ops::Range;
 
 /// AppKit's `NSNotFound` (`NSIntegerMax`, 64 bit).
 pub const NS_NOT_FOUND: u64 = i64::MAX as u64;
+
+/// What TS has to hear of, as [`MainEditState::news`] saw it.
+#[derive(PartialEq)]
+pub struct News {
+    sid: u64,
+    /// Of the active session: the revision of its text, its selection, its composition, and what a document has queued.
+    active: Option<(u64, Selection, Option<Marked>, Option<(bool, usize)>)>,
+    unread: usize,
+    resigned: usize,
+    changed: usize,
+}
 
 /// Platform calls the glue runs after releasing the lock.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -92,15 +104,9 @@ pub enum Route {
     Command(EditIntent),
 }
 
-/// Menu and button state bits ([`MainEditState::menu_state`]).
-pub const MENU_CUT: u32 = 1;
-pub const MENU_COPY: u32 = 2;
-pub const MENU_PASTE: u32 = 4;
-pub const MENU_SELECT_ALL: u32 = 8;
-/// There is an active session (the menu is the input's; otherwise static text's, with only "Copy")
-pub const MENU_FIELD: u32 = 16;
-pub const MENU_UNDO: u32 = 32;
-pub const MENU_REDO: u32 = 64;
+// Menu and button state bits ([`MainEditState::menu_state`]; MENU_FIELD: the menu is the input's, else static text's, with only "Copy")
+// and the answers of [`MainEditState::end_key`].
+include!("surface_wire.gen.rs");
 
 /// NSRange → text range. `NSNotFound` gives None; otherwise clamped to `[0, len]` (EditCore does grapheme alignment).
 pub fn ns_range(loc: u64, len: u64, text_len: u32) -> Option<Range<u32>> {
@@ -134,10 +140,9 @@ impl MainEditState {
     }
     /// Differs after a change that TS has to hear of: of the active session, of any other one (the system fills in a password),
     /// or that the system took the keyboard away.
-    pub fn news(&self) -> impl PartialEq + use<> {
-        let session = self.platform.session(self.surface.active);
-        let active = session.map(|s| (s.core.rev(), s.core.selection(), s.core.marked().cloned(), s.surface.document().map(|d| d.queued())));
-        (self.surface.active, active, self.platform.unread(), self.ios.resigned.len(), self.ios.changed.len())
+    pub fn news(&self) -> News {
+        let active = self.platform.session(self.surface.active).map(|s| (s.core.rev(), s.core.selection(), s.core.marked().cloned(), s.surface.document().map(|d| d.queued())));
+        News { sid: self.surface.active, active, unread: self.platform.unread(), resigned: self.ios.resigned.len(), changed: self.ios.changed.len() }
     }
     fn core(&self) -> Option<&EditCore> {
         match self.surface.active {
@@ -466,11 +471,11 @@ impl MainEditState {
     /// 2 the input method handed back a command it did not want and the editing core did not handle (given to TS as a plain keydown).
     pub fn end_key(&mut self) -> u32 {
         if self.surface.unhandled && !self.surface.handled {
-            2
+            END_KEY_UNHANDLED
         } else if self.surface.handled {
-            1
+            END_KEY_HANDLED
         } else {
-            0
+            END_KEY_NONE
         }
     }
 
@@ -659,6 +664,17 @@ mod tests {
         t.insert_text(&utf16("é"), 0, 1);
         let c = t.platform.core(t.surface.active).unwrap();
         assert_eq!((c.text_string(), c.selection().focus), ("é".to_string(), 1));
+    }
+
+    /// What the glue learns of a key that the input method took.
+    #[test]
+    fn end_key_tells_a_key_that_did_nothing_from_an_inserted_character() {
+        let mut t = open("");
+        t.begin_key();
+        assert_eq!(t.end_key(), END_KEY_NONE);
+        t.begin_key();
+        t.insert_text(&utf16("a"), NS_NOT_FOUND, 0);
+        assert_eq!(t.end_key(), END_KEY_HANDLED);
     }
 
     #[test]

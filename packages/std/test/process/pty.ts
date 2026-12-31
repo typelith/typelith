@@ -80,11 +80,17 @@ let seen = "";
 
 /** Reads until the screen shows `what`; every chunk decodes on its own (fatal), so none ends inside a character. */
 async function until(what: string): Promise<string> {
+  // Whatever goes wrong in the shell shows on its screen, and nothing else would tell what this waits for
+  const late = setTimeout(() => {
+    console.error("no " + JSON.stringify(what) + " on the screen: " + JSON.stringify(seen));
+    exit(1);
+  }, 30_000);
   while (!seen.includes(what)) {
     const { done, value } = await screen.read();
     if (done) throw new Error("the terminal ended before " + JSON.stringify(what) + ": " + JSON.stringify(seen));
     seen += decoder.decode(value);
   }
+  clearTimeout(late);
   const at = seen.indexOf(what);
   const before = seen.slice(0, at);
   seen = seen.slice(at + what.length);
@@ -126,7 +132,8 @@ const wide = (await until("done=2\r\n")).split("宽字符😀").length;
 console.log("wide " + String(wide > 9000));
 console.log(message(() => shell.resize(0, 40)));
 console.log(message(() => { openPty("/no/such/program"); }));
-await type("sleep 60 & echo job$((1+1))=$!.\n"); // the typed line is on the screen too
+// The typed line is on the screen too. The space: bash 3 of macOS takes "!." for a command of its history
+await type("sleep 60 & echo job$((1+1))=$! .\n");
 await until("job2=");
 const job = Number(await until("."));
 console.log("job " + String(identify(job) !== null) + " shell " + String(shell.identity!.started === identify(shell.pid)?.started));

@@ -66,7 +66,7 @@ pub(super) fn native_error<'h>(
 ) -> Result<Managed<'h, Any>> {
     let heap = scope.state.heap()?;
     let error = match scope.global("Error") {
-        Ok(factory) => scope.call_method(&factory, "fromNative", &args)?,
+        Ok(factory) => scope.call_method(&factory, "@\u{2}fromNative", &args)?,
         Err(Error::Integration(_)) => {
             fields.extend(["message", "name", "code"].into_iter().zip(args)
                 .filter(|(_, v)| v.root.value != abi::VAL_UNDEFINED));

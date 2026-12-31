@@ -4,7 +4,7 @@
 # ~/toolchains/capl2/env.sh, which a test shell sources after linux-desktop-env.sh.
 #   secret-tool (libsecret)  ground truth for @lapisui/keychain against gnome-keyring
 #   snixembed + stalonetray  a real StatusNotifierWatcher / host for @lapisui/tray (snixembed bridges to stalonetray's XEmbed tray)
-#   sway                     a wlroots compositor that speaks ext-data-control-v1 (headless) for the Wayland half of @lapisui/clipboard
+#   sway                     a wlroots compositor, which has data-control (headless), for the Wayland half of @lapisui/clipboard
 #   geoclue2                 geoclue's interface files (@lapisui/location bindgen input)
 set -euo pipefail
 root="$HOME/toolchains/capl2"

@@ -21,7 +21,7 @@ describe("real checker: @reflect declaration flag", () => {
       assert.ok(d !== undefined, key);
       return (d.flags & DECL_FLAG_REFLECT) !== 0;
     };
-    assert.equal(flagOf("std:src/values/errors.ts#Error.@static.fromNative"), true);
+    assert.equal(flagOf("std:src/values/errors.ts#Error.@static.@\x02fromNative"), true);
     // members without @reflect (user @reflect members: Go TestLithReflectFlag; the test project's lib has no `lith`)
     assert.equal(flagOf("demo:main.ts#C.y"), false);
     assert.equal(flagOf("demo:main.ts#C.m"), false);

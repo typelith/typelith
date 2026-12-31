@@ -181,10 +181,15 @@ impl DirWatcher {
         let (tx, rx): (Sender<Raw>, Receiver<Raw>) = mpsc::channel();
         let flush_root = root.clone();
         let mut seen: HashSet<String> = HashSet::new();
+        let root_made = std::fs::symlink_metadata(&root).and_then(|m| m.created()).ok();
         let flush = move |batch: Vec<Raw>| {
             for (rel, flags) in batch {
                 let host = if rel.is_empty() { flush_root.clone() } else { flush_root.join(&rel) };
                 let md = std::fs::symlink_metadata(&host).ok();
+                // FSEvents reports the creation of the watched directory itself when that was just before the watch
+                if rel.is_empty() && flags & CREATE != 0 && flags & (REMOVE | RENAME) == 0 && root_made.is_some() && md.as_ref().and_then(|m| m.created().ok()) == root_made {
+                    continue;
+                }
                 let born_before = md.as_ref().and_then(|m| m.created().ok()).is_some_and(|t| t.checked_add(FS_TIME_SLACK).is_some_and(|ts| ts < started));
                 let kind = classify(flags, md.is_some(), born_before, seen.contains(&rel));
                 if md.is_none() || flags & (REMOVE | RENAME) != 0 {

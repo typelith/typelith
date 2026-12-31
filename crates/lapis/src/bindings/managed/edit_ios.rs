@@ -5,6 +5,8 @@
 //! through the platform interface ([`schedule`]); the pump delivers them wrapped in `inputDelegate` will/did. The lock is never held across a UIKit call: UIKit may re-enter in will (dictation),
 //! and clipboard writes and view effects run after the lock is released.
 use lapis_edit::core::ClauseStyle;
+use super::edit::rect4;
+use lapis_host::edit_forward;
 use lapis_edit::clipboard::Clipboard;
 use lapis_edit::geometry::Rect;
 use lapis_edit::ios::{self, IosEffect, LayoutDir, Notify, Slot, UiKit};
@@ -15,10 +17,6 @@ use std::cell::RefCell;
 use std::sync::Arc;
 use parking_lot::Mutex;
 
-
-fn rect4(r: Rect) -> [f64; 4] {
-    [r.x as f64, r.y as f64, r.w as f64, r.h as f64]
-}
 
 /// After the UI worker changed Main's inbox or views: schedule the pump on the main thread if needed (once per round).
 pub(crate) fn schedule(main: &Mutex<MainEditState>) {
@@ -90,7 +88,7 @@ impl IosTextInput {
     }
     /// A system-initiated change: afterwards run this round's view effects outside the lock (caret workaround on composition change, single-line Enter).
     fn write<R>(&self, f: impl FnOnce(&mut MainEditState) -> R) -> R {
-        let (r, effects) = super::edit::change(&self.main, |t| { let r = f(t); (r, t.ios.take_effects()) });
+        let (r, effects) = lapis_host::text_edit::change(&self.main, |t| { let r = f(t); (r, t.ios.take_effects()) });
         for e in &effects {
             PlatformKit.effect(e);
         }
@@ -202,7 +200,7 @@ impl te::IosTextInputHandler for IosTextInput {
     edit_forward!(can_become_first_responder(sid: u64) -> bool => read.ios_can_become_first_responder);
     edit_forward!(resigned(sid: u64) => write.ios_resigned);
     fn traits(&self, sid: u64) -> Option<LithTextTraits> {
-        self.read(|t| t.ios_traits(sid).map(super::edit::host_traits))
+        self.read(|t| t.ios_traits(sid).map(lapis_host::text_edit::host_traits))
     }
     fn password_rules(&self, sid: u64) -> Vec<u16> {
         self.read(|t| t.ios_traits(sid).map(|tr| tr.password_rules.encode_utf16().collect()).unwrap_or_default())

@@ -229,6 +229,8 @@ export const DECL_FLAGS = {
   AUTO_ACCESSOR: 4194304,
   /** DECL_CTOR: the constructor stores `this.name` (fe/passes/t6/t6-definite-init.ts). The own-key order of errors needs it. */
   STORES_NAME: 8388608,
+  /** A field or getter of the library with the mark `@nonEnumerable` (lith:internal:core): an own property that Object.keys does not list. On a class: every field its instances get from it. */
+  NON_ENUMERABLE: 16777216,
 } as const;
 
 /** The hidden storage field of an auto-accessor or decorated getter `member` (DECL_FLAG_HIDDEN). */
@@ -241,6 +243,7 @@ export function brandFieldName(member: string): string {
   return `@brand${member}`;
 }
 
+export const DECL_FLAG_NON_ENUMERABLE = DECL_FLAGS.NON_ENUMERABLE;
 export const DECL_FLAG_NO_SIDE_EFFECTS = DECL_FLAGS.NO_SIDE_EFFECTS;
 export const DECL_FLAG_AMBIENT = DECL_FLAGS.AMBIENT;
 export const DECL_FLAG_STATIC = DECL_FLAGS.STATIC;

@@ -2,11 +2,14 @@ import { internal, is, str } from "lith:internal:core";
 import { weakIsKey as isWeakKey, weakCell, weakDeref, weakFinAdd, weakFinRemove, weakClearKept, weakFinRegistry, weakFinTake } from "lith:internal:runtime";
 import { TypeError } from "../values/errors.js";
 import { __rt_toString } from "../values/core.js";
+import { __PlatformObject } from "../values/platform.js";
 
-export class WeakRef<T> {
+export class WeakRef<T> extends __PlatformObject {
+  get "@@toStringTag"(): string { return "WeakRef"; }
   #cell: unknown;
 
   constructor(target: T) {
+    super();
     if (!isWeakKey(target)) throw new TypeError("WeakRef: invalid target");
     const c = weakCell(target);
     this.#cell = c;
@@ -21,7 +24,8 @@ export class WeakRef<T> {
   }
 }
 
-export class FinalizationRegistry<T> {
+export class FinalizationRegistry<T> extends __PlatformObject {
+  get "@@toStringTag"(): string { return "FinalizationRegistry"; }
   // hidden (#): no own properties, as in JS; the brand hook below names the class for display
   #cleanup: (held: T) => void;
   @internal static __cleanupOf(r: unknown): (held: unknown) => void {
@@ -29,6 +33,7 @@ export class FinalizationRegistry<T> {
   }
 
   constructor(cleanup: (held: T) => void) {
+    super();
     if (!is.function(cleanup)) throw new TypeError("FinalizationRegistry: cleanup must be callable");
     this.#cleanup = cleanup;
   }

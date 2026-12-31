@@ -109,12 +109,19 @@
 {"name":"own/generic-class-static-this","src":"d7367ecb2e3233cb","exit":0}
 {"name":"own/generic-nullish-operand","src":"47fc5c9ccb48fbe3","exit":0,"deviation":true}
 {"name":"own/generic-one-nullish-excluded","src":"c7b97a2978b8e37e","exit":0}
-{"name":"own/json-import","src":"51c30c61eb643821","exit":1}
+{"name":"own/json-import","src":"80141d9dd75b9c7e","exit":0}
+{"name":"own/json-import-named","src":"10510a94162576c8","exit":1}
+{"name":"own/json-import-no-attribute","src":"c9596005e6d1de9b","exit":1}
+{"name":"own/json-import-text","src":"4f420f1ae77d8a5c","exit":1}
 {"name":"own/json-stringify-value","src":"ec7b48d569b36ffe","exit":0}
 {"name":"own/library-function-write","src":"6090d9124df1a21c","exit":0}
 {"name":"own/library-member-write","src":"3736e87d2b730040","exit":0,"deviation":true}
+{"name":"own/computed-in-builtins","src":"d7ea0e489233c8b3","exit":0}
+{"name":"own/library-object-members","src":"a22634ecf36459ef","exit":0}
 {"name":"own/library-value-identity","src":"366ee2cb7a1b4144","exit":0}
 {"name":"own/literal-of-stale-read","src":"0f21a2d9168eb215","exit":0}
+{"name":"own/literal-through-result","src":"ecacc31d89abf932","exit":0}
+{"name":"own/literal-through-result-more","src":"45238ac9b90e68fb","exit":0}
 {"name":"own/local-class-outer-type-parameter","src":"d225bb9ec833e654","exit":0}
 {"name":"own/map-subclass","src":"e03776d87570b5de","exit":0}
 {"name":"own/bigint-basic","src":"2e151f193843a702","exit":0}
@@ -245,7 +252,7 @@
 {"name":"own/method-write-throws","src":"f06cb7d49f3dc8cc","exit":0,"deviation":true}
 {"name":"own/namespace-types-only","src":"be7165c52a9f8062","exit":0}
 {"name":"own/never-value","src":"d75c7af754e4cdf1","exit":0}
-{"name":"own/new-target","src":"9db3fa6b095f223f","exit":0}
+{"name":"own/new-target","src":"c19e87063acc4064","exit":0}
 {"name":"own/numeric-member-names","src":"bf8e5c3ac7e006f8","exit":0}
 {"name":"own/object-literal-generic-member","src":"3c02be088b5ba8ca","exit":0}
 {"name":"own/own-dunder-members","src":"d5a44107c4563a3d","exit":0}
@@ -340,7 +347,7 @@
 {"name":"own/dev-reflect","src":"d14d4c57562ca19d","exit":0,"deviation":true}
 {"name":"own/dev-reflect-annot","src":"10a8879f20471549","exit":0,"deviation":true}
 {"name":"own/dev-reflect-as","src":"5810aa4dbfae5a8e","exit":0,"deviation":true}
-{"name":"own/dev-regexp-unsupported","src":"d935395d5a82db8d","exit":0,"deviation":true}
+{"name":"own/dev-regexp-unsupported","src":"7b4e56d2de4c4711","exit":0,"deviation":true}
 {"name":"own/dev-stack-async-trap","src":"29313b9054dc7ea1","exit":0,"deviation":true,"expect":"trap:call stack exhausted"}
 {"name":"own/dev-stack-callback-trap","src":"719af9adeec75bdc","exit":1,"uncaught":"Uncaught RangeError: Maximum call stack size exceeded","deviation":true,"expect":"trap:call stack exhausted"}
 {"name":"own/dev-stack-chain-trap","src":"23deac6e66182bfb","exit":0,"deviation":true,"expect":"trap:call stack exhausted"}
@@ -590,7 +597,7 @@
 {"name":"own/lith-fs-async-ops","src":"98422ddc585e75e2","exit":0}
 {"name":"own/lith-fs-mode-sync","src":"6e65e34aa55c4ea6","exit":0}
 {"name":"own/lith-fs-sync","src":"c1229fcf037a5b1c","exit":0}
-{"name":"own/lith-fs-sync-errors","src":"bd4227144fc9853f","exit":0}
+{"name":"own/lith-fs-sync-errors","src":"38a06ceb1a15fd20","exit":0}
 {"name":"own/lith-fs-write-encoding","src":"b9232a578b47236b","exit":0}
 {"name":"own/lith-path-basic","src":"1753e7dbd7ebb20d","exit":0}
 {"name":"own/lith-path-name","src":"5dc98fac9b02b7cf","exit":0}
@@ -1455,12 +1462,13 @@
 {"name":"own/timer-args","src":"26180904ea785ece","exit":0}
 {"name":"own/array-from-async","src":"69ce0bf1eb2f63a1","exit":0}
 {"name":"own/console-dir","src":"778ab1af68214674","exit":0}
-{"name":"own/object-own-names","src":"0c91f9d02bbe4fa9","exit":0}
+{"name":"own/object-own-names","src":"f4994becb9261c94","exit":0}
 {"name":"own/fetch-form-data","src":"d9811030fa47cb56","exit":0}
 {"name":"own/fetch-url-input","src":"ce2dbc19aaacdf9a","exit":0}
 {"name":"own/deviation-form-data-limits","src":"67c4d2d705a308e7","exit":0,"deviation":true}
 {"name":"own/object-is-frozen","src":"67b3c27059d5181a","exit":0}
 {"name":"own/deviation-class-new-key","src":"6dfee85eb1f2e91d","exit":0,"deviation":true}
+{"name":"own/deviation-computed-method","src":"502775dd788183b8","exit":0,"deviation":true}
 {"name":"own/deviation-status-text","src":"32b8992d275f09ba","exit":0,"deviation":true}
 {"name":"own/deviation-day-period","src":"a25cf1adfa9fb6da","exit":0,"deviation":true}
 {"name":"own/deviation-numbering-system","src":"0b2a45cf01b90b70","exit":0,"deviation":true}
@@ -1495,7 +1503,7 @@
 {"name":"own/tuple-length-free","src":"bf5c0ef790df44ba","exit":0}
 {"name":"own/tuple-alias-stress","src":"78fe8ae1ff24799b","exit":0}
 {"name":"own/dev-await-tuple-length","src":"04b3b6ee0e26f8d3","exit":0,"deviation":true}
-{"name":"own/tuple-union-members","src":"62eefb8600a934b6","exit":0}
+{"name":"own/tuple-union-members","src":"554dab16f82186e1","exit":0}
 {"name":"own/worker-clone-rules","src":"70797789ea5e2e56","exit":0}
 {"name":"own/worker-listener-ref","src":"4341f6bf26ef1ad4","exit":0}
 {"name":"own/structured-clone-platform-objects","src":"09afb5c3e996d8cb","exit":0,"deviation":true}
@@ -1509,7 +1517,7 @@
 {"name":"own/intl-era-width","src":"8ed7bf1f2a71327b","exit":0}
 {"name":"own/parse-args-negation","src":"b8ec291dc1720daa","exit":0}
 {"name":"own/path-to-file-url-escapes","src":"443b4b7df653b8ab","exit":0}
-{"name":"own/readdir-sorted","src":"5a86ed715c23779f","exit":0}
+{"name":"own/readdir-sorted","src":"53be0fb72d672d41","exit":0}
 {"name":"own/reflect-set-after-delete","src":"bfb12f974c24a548","exit":0}
 {"name":"own/set-ops-copy-order","src":"efdb3260a6e46935","exit":0}
 {"name":"own/string-length-limit","src":"fd366ebb87e0eb18","exit":0}
@@ -1540,3 +1548,13 @@
 {"name":"own/console-class-values","src":"cf0b841af1fd4d65","exit":0}
 {"name":"own/error-stack","src":"74d611602d44ab98","exit":0}
 {"name":"own/error-stack-differences","src":"7aab001438d3311e","exit":0,"deviation":true}
+{"name":"own/console-added-keys","src":"9a6c714fcaca4de5","exit":0}
+{"name":"own/error-static-names","src":"ceb6d463a3c1dd58","exit":0}
+{"name":"own/own-added-keys","src":"5f58c4635120b1b7","exit":0}
+{"name":"own/own-hidden-keys","src":"cf0fd49d47664e94","exit":0}
+{"name":"own/console-iterators","src":"6afa912dc2712d74","exit":0}
+{"name":"own/console-tags","src":"899b2e41408d8055","exit":0}
+{"name":"own/console-web-objects","src":"7d5c6e5aa2c28512","exit":0}
+{"name":"own/console-promise","src":"0a754f93f8f64528","exit":0}
+{"name":"own/deviation-console-web","src":"136121023c7c5de1","exit":0,"deviation":true}
+{"name":"own/fetch-error-hides-headers","src":"1d88976706294062","exit":0}

@@ -36,6 +36,8 @@ export interface DirectSig {
   readonly rtBinding?: boolean | undefined;
   /** The declared return type when the call hands back a bare reference its callee may have claimed (returnsClaimedRef), else 0. */
   readonly claimedRet?: number | undefined;
+  /** The class each parameter requires (undefined for self and for types that are no class); absent when none does. */
+  readonly paramClasses?: readonly (string | undefined)[] | undefined;
 }
 
 /**
@@ -48,7 +50,6 @@ const EMPTY_REPS: readonly number[] = [];
 const EMPTY_CLASSES: readonly (string | undefined)[] = [];
 
 const calleeSigCache = new WeakMap<ProgramView, Map<string, DirectSig>>(); // detour-ok: pure declaration signature cache per ProgramView
-const callParamClassesCache = new WeakMap<ProgramView, Map<string, readonly (string | undefined)[]>>(); // detour-ok: pure parameter nominal-class cache per ProgramView
 
 /**
  * Direct entry signature from the callee's declared type, shared by caller and callee. `fn` is the callee's own MIR (present only when emitting
@@ -80,11 +81,13 @@ export function calleeSig(view: ProgramView, defKey: string, fn?: { readonly kin
   // Optional parameters (including those with defaults) may receive a filled-in undefined: always Value (the default is written back in the body)
   const params = sig.params.map(p => p.optional ? REP_VALUE : slotRep(repOfType(view.types, p.type)));
   const self = hasSelf ? [REP_REF] : thisType !== 0 ? [slotRep(repOfType(view.types, thisType))] : [];
+  const classes = sig.params.map(p => classDefOf(view.types, p.type));
   const computed: DirectSig = {
     params: [...self, ...params],
     ret: returnRep(view, decl, repOfType(view.types, sig.ret)),
     rtBinding: decl.moduleKey === RT_BINDINGS_MODULE,
     claimedRet: returnsClaimedRef(view.types, sig.ret) ? sig.ret : 0,
+    paramClasses: classes.some(c => c !== undefined) ? [...self.map(() => undefined), ...classes] : undefined,
   };
   cache.set(cacheKey, computed);
   return computed;
@@ -99,29 +102,6 @@ function returnRep(view: ProgramView, decl: DeclView, declared: number): number 
   if (declared !== REP_VOID || decl.kind === DECL_CTOR || decl.kind === DECL_SETTER || (decl.flags & DECL_FLAG_AMBIENT) !== 0 ||
       decl.moduleKey === RT_BINDINGS_MODULE || view.returnsNothing?.(decl.defKey) === true) return declared;
   return REP_VALUE;
-}
-
-function callParamClassesOf(view: ProgramView, defKey: string): readonly (string | undefined)[] {
-  let cache = callParamClassesCache.get(view);
-  if (cache === undefined) {
-    cache = new Map<string, readonly (string | undefined)[]>(); // detour-ok: per-ProgramView parameter class-def cache
-    callParamClassesCache.set(view, cache);
-  }
-  const hit = cache.get(defKey);
-  if (hit !== undefined) return hit;
-  const types = funcSigOf(view.types, view.decl(defKey)?.type ?? 0)?.params ?? [];
-  const sig = calleeSig(view, defKey);
-  const lead = sig.params.length - types.length; // self / this parameters come first
-  let hasAny = false;
-  const out: (string | undefined)[] = [];
-  for (let k = 0; k < sig.params.length; k++) {
-    const cls = k >= lead && k - lead < types.length ? classDefOf(view.types, types[k - lead]!.type) : undefined;
-    if (cls !== undefined) hasAny = true;
-    out.push(cls);
-  }
-  const result = hasAny ? out : EMPTY_CLASSES;
-  cache.set(defKey, result);
-  return result;
 }
 
 /**
@@ -262,12 +242,7 @@ export function legalizeRep(view: ProgramView, inst: MirInstance): void {
   // Devirtualised calls are OP_CALL; unresolved closures retain their identity.
   /** What the call `i` hands back enters the type of its result. */
   const entersAfter = (i: number, raw: number, type: number, result: number): void => {
-    let last = i;
-    enters(view.types, body, type, raw, (op, t, v) => {
-      const r = t === type ? result : body.newValue(VK_INST, t, -1);
-      last = body.insertInstAfter(last, packWord0(op), r, v, t, body.instSites.get(i));
-      return r;
-    });
+    enters(view.types, body, type, raw, body.instBlock(i), body.nextInst(i), body.instSites.get(i), result);
   };
   if (closureCalls.length > 0) {
     const unconstrained = unconstrainedReturn(view.types);
@@ -448,15 +423,13 @@ export function legalizeRep(view: ProgramView, inst: MirInstance): void {
   const narrowStored = (v: number, i: number, block: number): number => {
     const type = narrowStoreType(view, mod, body, i);
     if (type === undefined || narrowStoreProven(view, mod, body, v, type)) return v;
-    // The representations are settled here, so a widening is written as the conversion it stands for
-    return enters(view.types, body, type, v, (op, t, x) => {
-      if (op === OP_CONVERT_WIDEN && t !== type) return conv(x, REP_VALUE, block, i, i);
-      const stored = body.newValue(VK_INST, type, -1);
-      body.setValueRep(stored, REP_REF);
-      if (op === OP_CONVERT_CHECK) body.insertInstBefore(block, i, packWord0(op), stored, x, type, body.instSites.get(i));
-      else body.insertInstBefore(block, i, packWord0(OP_REP_UNBOX, 0, F_CHECKED), stored, conv(x, REP_VALUE, block, i, i), -1, body.instSites.get(i));
-      return stored;
-    });
+    // As `enters`, but the representations are settled here: the unboxing of a tuple is written as such
+    const boxed = guardsTuple(view.types, type) ? conv(v, REP_VALUE, block, i, i) : -1;
+    const stored = body.newValue(VK_INST, type, -1);
+    body.setValueRep(stored, REP_REF);
+    if (boxed < 0) body.insertInstBefore(block, i, packWord0(OP_CONVERT_CHECK), stored, v, type, body.instSites.get(i));
+    else body.insertInstBefore(block, i, packWord0(OP_REP_UNBOX, 0, F_CHECKED), stored, boxed, -1, body.instSites.get(i));
+    return stored;
   };
   for (const b of blocks) {
     for (const i of body.instsOf(b)) {
@@ -666,7 +639,7 @@ class RepRules {
     const { view, body } = this;
     if (body.op(i) === OP_LOCAL_SET) return [classDefOf(view.types, this.inst.func.localSlots[body.a(i)]!)];
     if (body.op(i) !== OP_CALL) return EMPTY_CLASSES;
-    return callParamClassesOf(view, view.canonical(this.def(body.a(i))));
+    return calleeSig(view, view.canonical(this.def(body.a(i)))).paramClasses ?? EMPTY_CLASSES;
   }
 
   /** The representation each SLOT_VAL operand requires (in forEachSlot order); REP_NONE = any. */

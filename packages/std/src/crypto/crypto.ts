@@ -87,37 +87,8 @@ export function Crypto$subtle$digest(algorithm: unknown, data: unknown): Promise
   }
 }
 
-export class SubtleCrypto {
-  digest(algorithm: unknown, data: unknown): Promise<ArrayBuffer> {
-    return Crypto$subtle$digest(algorithm, data);
-  }
-  importKey(format: unknown, keyData: unknown, algorithm: unknown, extractable: unknown, keyUsages: unknown): Promise<CryptoKey> {
-    return Crypto$subtle$importKey(format, keyData, algorithm, extractable, keyUsages);
-  }
-  generateKey(algorithm: unknown, extractable: unknown, keyUsages: unknown): Promise<unknown> {
-    return Crypto$subtle$generateKey(algorithm, extractable, keyUsages);
-  }
-  exportKey(format: unknown, key: unknown): Promise<unknown> { return Crypto$subtle$exportKey(format, key); }
-  sign(algorithm: unknown, key: unknown, data: unknown): Promise<ArrayBuffer> { return Crypto$subtle$sign(algorithm, key, data); }
-  verify(algorithm: unknown, key: unknown, signature: unknown, data: unknown): Promise<boolean> {
-    return Crypto$subtle$verify(algorithm, key, signature, data);
-  }
-  encrypt(algorithm: unknown, key: unknown, data: unknown): Promise<ArrayBuffer> { return Crypto$subtle$encrypt(algorithm, key, data); }
-  decrypt(algorithm: unknown, key: unknown, data: unknown): Promise<ArrayBuffer> { return Crypto$subtle$decrypt(algorithm, key, data); }
-  deriveBits(algorithm: unknown, baseKey: unknown, length?: unknown): Promise<ArrayBuffer> {
-    return Crypto$subtle$deriveBits(algorithm, baseKey, length);
-  }
-  deriveKey(algorithm: unknown, baseKey: unknown, derivedKeyType: unknown, extractable: unknown, keyUsages: unknown): Promise<CryptoKey> {
-    return Crypto$subtle$deriveKey(algorithm, baseKey, derivedKeyType, extractable, keyUsages);
-  }
-  wrapKey(format: unknown, key: unknown, wrappingKey: unknown, wrapAlgorithm: unknown): Promise<ArrayBuffer> {
-    return Crypto$subtle$wrapKey(format, key, wrappingKey, wrapAlgorithm);
-  }
-  unwrapKey(format: unknown, wrappedKey: unknown, unwrappingKey: unknown, unwrapAlgorithm: unknown, unwrappedKeyAlgorithm: unknown,
-    extractable: unknown, keyUsages: unknown): Promise<CryptoKey> {
-    return Crypto$subtle$unwrapKey(format, wrappedKey, unwrappingKey, unwrapAlgorithm, unwrappedKeyAlgorithm, extractable, keyUsages);
-  }
-}
+/** Its methods are the functions that are bound under `crypto.subtle` (stdObjectMembersOf). */
+export class SubtleCrypto {}
 
 export const Crypto$subtle: SubtleCrypto = new SubtleCrypto();
 

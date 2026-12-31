@@ -282,7 +282,7 @@ unsafe fn keys(e: E, object: abi::Value, inherited: bool, filter: napi_key_filte
     let mut visited = std::collections::HashSet::new();
     let mut current = object;
     loop {
-        let list = abi::lithrt_object_own_keys(e.heap(), current, abi::BIRTH_REGISTER_ZCT);
+        let list = abi::lithrt_object_own_keys(e.heap(), current, false, false, abi::BIRTH_REGISTER_ZCT);
         if list.0.is_null() {
             return Err(napi_generic_failure);
         }

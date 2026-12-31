@@ -13,29 +13,22 @@ import { nodePlan } from "../gates/test-files.mjs";
 const ROOT = resolve(import.meta.dirname, "../.."), FILE = join(ROOT, "tools/gates/test-times.json");
 
 /**
- * Seconds by suite and by test file: those that `outputs`, what the gates printed, say (the shards of a suite are added), else those of
+ * Seconds by suite and by test file: those that `outputs`, what the gates printed, say, else those of
  * `old`. A suite that was red or did not run keeps its old number, and what is not in `ids` or `files` any more goes.
  */
 export function timesOf(outputs, old, { ids, files }) {
-  const suites = new Map(), incomplete = new Set(), tests = new Map();
+  const suites = new Map(), tests = new Map();
   for (const line of outputs.flatMap(text => text.split("\n"))) {
     if (line.startsWith("SUITE ")) {
-      const { id, shard, state, seconds } = JSON.parse(line.slice("SUITE ".length)), known = suites.get(id) ?? suites.set(id, new Map()).get(id);
-      known.set(shard, seconds);
-      if (state !== "PASS") incomplete.add(id);
+      const { id, state, seconds } = JSON.parse(line.slice("SUITE ".length));
+      if (state === "PASS") suites.set(id, seconds);
     } else if (line.startsWith("RESULT ")) {
       const { file, success, ms, tests: count, skipped } = JSON.parse(line.slice("RESULT ".length));
       if (success && count > skipped) tests.set(file, ms / 1000);
     }
   }
-  const measured = id => {
-    const parts = suites.get(id);
-    if (!parts || incomplete.has(id)) return undefined;
-    const count = Number([...parts.keys()][0].split("/")[1] ?? 1);
-    return parts.size === count ? parts.values().reduce((sum, seconds) => sum + seconds, 0) : undefined;
-  };
   const rows = (names, value, digits) => names.toSorted().map(name => [name, value(name) ?? old[name]]).filter(([, seconds]) => seconds !== undefined).map(([name, seconds]) => [name, Number(seconds.toFixed(digits))]);
-  return Object.fromEntries([...rows(ids, measured, 0), ...rows(files, file => tests.get(file), 1)]);
+  return Object.fromEntries([...rows(ids, id => suites.get(id), 0), ...rows(files, file => tests.get(file), 1)]);
 }
 
 if (import.meta.main) {

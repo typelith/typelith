@@ -38,14 +38,17 @@ pub struct GpuCounters {
     pub overflow_count: u64,
 }
 
-/// Ingress kind tags matching native AppKit callbacks.
-pub const INGRESS_MOUSE_DOWN: u32 = 1;
-pub const INGRESS_MOUSE_UP: u32 = 2;
-pub const INGRESS_MOUSE_MOVE: u32 = 3;
-pub const INGRESS_WHEEL_DISCRETE: u32 = 4;
-pub const INGRESS_WHEEL_TRACKPAD: u32 = 5;
-pub const INGRESS_MAGNIFY: u32 = 6;
-pub const INGRESS_KEY: u32 = 7;
+include!("os_tester_wire.gen.rs");
+
+/// What a missing frame is explained by: ticks of the display link, GPU commands of window frames, the device and its last error.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PresentationFacts {
+    pub ticks: u64,
+    pub completed: u64,
+    pub failed: u64,
+    pub device: String,
+    pub error: String,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(C)]
@@ -110,6 +113,10 @@ mod unsupported {
         GpuCounters::default()
     }
 
+    pub fn presentation_facts() -> PresentationFacts {
+        PresentationFacts::default()
+    }
+
     pub fn drain_ingress_records(_out: &mut Vec<IngressRecord>) -> u64 {
         0
     }
@@ -126,6 +133,10 @@ mod unsupported {
 
     pub fn screen_locked() -> bool {
         false
+    }
+
+    pub fn presents() -> Option<bool> {
+        None
     }
 
     pub fn post_mouse(

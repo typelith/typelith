@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { openLlvm } from "../../host-node/src/libllvm.mjs";
 import { InlineArchive } from "../src/driver/toolchain/liblith.ts";
+import { openTier0 } from "../src/driver/cache/store.ts";
+import { createNodeDriverHost } from "../../host-node/src/driver-host.mjs";
 import { compileUnit } from "../src/driver/codegen/llvm-task.ts";
 import { createNodeCliHost } from "../../host-node/src/cli-host.mjs";
 import { ar, elf, enc } from "./support/archive-builder.mjs";
@@ -136,4 +138,34 @@ test("the reproduce command of a unit with inlined members fails the same way", 
   assert.match(argv[argv.indexOf("ll") + 1], /[/\\]u-[0-9a-f]{16}\.ll$/);
   assert.match(reproduceCommand("C:\\a b\\u.ll", { triple: "x86_64-pc-windows-msvc", cpu: "generic", features: "", level: 1 }, "default<O1>", undefined, "win32"),
     /--from ll "C:\\a b\\u\.ll" .*--features "" --llvm-pipeline "default<O1>"/);
+});
+
+test("an extraction is kept in the cache under the member, the symbols and the machine", () => {
+  const llvm = openLlvm();
+  const spec = { triple: llvm.hostTriple(), cpu: "generic", features: "", level: 2 };
+  const dir = mkdtempSync(join(tmpdir(), "lith-bitcode-"));
+  const member = (name, ir) => {
+    const module = llvm.parse(enc(ir), name);
+    try {
+      return { name, symbols: [name], data: elf([{ name: ".llvmbc", data: module.writeBitcode() }]) };
+    } finally { module.dispose(); }
+  };
+  let parsed = 0;
+  const counted = { targetMachine: s => llvm.targetMachine(s), parse: (...a) => { parsed++; return llvm.parse(...a); } };
+  try {
+    const host = createNodeDriverHost({});
+    const select = (archive, s = spec) => new InlineArchive(counted, archive, s, { store: openTier0(host, dir), version: "0".repeat(64) })
+      .select([{ symbols: { requiredRtEntries: ["a"], referencedExternals: [] } }]);
+    const b = member("b", "define i32 @b() { ret i32 7 }");
+    const archive = [member("a", "declare i32 @b()\ndefine i32 @a() { %v = call i32 @b() ret i32 %v }"), b];
+    const first = select(archive);
+    assert.equal(parsed, 2);
+    assert.deepEqual(select(archive), first, "kept, with the further member it asks for");
+    assert.equal(parsed, 2);
+    select(archive, { ...spec, level: 1 });
+    assert.equal(parsed, 4, "another machine");
+    const changed = select([member("a", "define i32 @a() { ret i32 1 }"), b]);
+    assert.equal(parsed, 5, "other member bytes");
+    assert.notEqual(changed.hash, first.hash);
+  } finally { llvm.close(); rmSync(dir, { recursive: true, force: true }); }
 });

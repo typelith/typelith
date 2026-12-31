@@ -14,7 +14,7 @@
 import { splitDefKey, splitModuleKey, type DefKey, type ModuleKey } from "../../hir/ids.ts";
 import { utf8OffsetToUtf16LineCol } from "../../fe/diag.ts";
 import { OFF_ARRAY_DATA, OFF_ARRAY_LENGTH, OFF_BYTES_DATA, OFF_BYTES_LENGTH, OFF_CLOSURE_CODE, OFF_CLOSURE_EXT, OFF_CLOSURE_SLOTS, OFF_SLOTS, OFF_STRING_LENGTH, OFF_TYPE_AND_FLAGS } from "../ir/m5-abi.gen.ts";
-import type { DebugInline, MirBody } from "../../mir/ir/body.ts";
+import type { MirBody } from "../../mir/ir/body.ts";
 import { llStr } from "../ir/m5-mangle.ts";
 
 // LLVM stores debug columns in 16 bits. Zero means the line is known
@@ -62,13 +62,12 @@ export class DebugInfo {
   private readonly files = new Map<string, number>();
   /** Of the functions added from here on; a module unit has one, a hot patch one for each module it takes from. */
   private current: DebugSource;
-  /** The source of each subprogram and lexical block, by its metadata id. */
+  /** The source of each subprogram, by its metadata id. */
   private readonly scopes = new Map<number, DebugSource>();
   /** For the functions that were copied from other modules. */
   sources: SourceBytes | undefined;
   /** The subprograms of functions that were copied into others, by DefKey. */
   private readonly inlined = new Map<string, number>();
-  private readonly foreignScopes = new Map<number, { file: number; starts: Uint32Array | undefined }>();
 
   constructor(moduleKey: string, lineStarts: Uint32Array | undefined, sourceBytes?: Uint8Array | undefined) {
     this.files.set(moduleKey, ID_FILE);
@@ -176,25 +175,12 @@ export class DebugInfo {
     return this.node(`!DISubroutineType(types: !${types})`);
   }
 
-  lexicalScope(scope: number, site: number, source: DebugInline): number {
-    const outer = this.scopes.get(scope) ?? this.current;
-    const file = this.fileOf(source.moduleKey);
-    const starts = source.lineStarts;
-    const { line, col } = file === outer.file ? this.position(site, outer) : starts && site >= 0
-      ? utf8OffsetToUtf16LineCol(starts, undefined, site) : { line: 1, col: 1 };
-    const block = this.node(`distinct !DILexicalBlock(scope: !${scope}, file: !${file}, line: ${line}, column: ${debugColumn(col)})`);
-    if (file !== outer.file) this.foreignScopes.set(block, { file, starts });
-    this.scopes.set(block, outer);
-    return block;
-  }
-
-  variable(scope: number, site: number, name: string, type: string, arg = 0): number {
+  /** A variable that `body`, whose own function is `outer`, declares at `site`. */
+  variable(outer: number, body: MirBody, site: number, name: string, type: string, arg = 0): number {
     const index = arg === 0 ? "" : `, arg: ${arg}`;
-    const source = this.foreignScopes.get(scope);
-    const outer = this.scopes.get(scope) ?? this.current;
-    const line = !source ? this.position(site, outer).line : source.starts && site >= 0
-      ? utf8OffsetToUtf16LineCol(source.starts, undefined, site).line : 1;
-    return this.node(`distinct !DILocalVariable(name: ${llStr(name)}${index}, scope: !${scope}, file: !${source?.file ?? outer.file}, line: ${line}, type: !${this.types.get(type)!})`);
+    const { scope, at } = this.enclosing(outer, body, site);
+    const source = this.scopes.get(scope) ?? this.current;
+    return this.node(`distinct !DILocalVariable(name: ${llStr(name)}${index}, scope: !${scope}, file: !${source.file}, line: ${this.position(at, source).line}, type: !${this.types.get(type)!})`);
   }
 
   /** A DISubprogram for a function: the declaration path of its DefKey is the TypeScript name. Returns its metadata id.
@@ -222,10 +208,16 @@ export class DebugInfo {
     return id;
   }
 
-  /** The DILocation id of a site of `body`. An instruction that m3-inline copied is in the scope of its own function, inlined at the call. */
+  /** The DILocation id of a site of `body`, whose own function is `scope`. */
   placeOf(scope: number, body: MirBody, site: number): number {
+    const place = this.enclosing(scope, body, site);
+    return this.location(place.scope, place.at, place.inlinedAt);
+  }
+
+  /** The function that a site of `body` is in. What m3-inline copied is in the scope of its own function, inlined at the call. */
+  private enclosing(scope: number, body: MirBody, site: number): { readonly scope: number; readonly at: number; readonly inlinedAt: number } {
     const inlined = body.inlinedSite(site);
-    if (inlined === undefined) return this.location(scope, site);
+    if (inlined === undefined) return { scope, at: site, inlinedAt: 0 };
     const { defKey, module, site: call } = inlined.call;
     const outer = this.placeOf(scope, body, call);
     let callee = this.inlined.get(defKey);
@@ -237,7 +229,7 @@ export class DebugInfo {
       this.inlined.set(defKey, callee);
       this.current = current;
     }
-    return this.location(callee, inlined.at, outer);
+    return { scope: callee, at: inlined.at, inlinedAt: outer };
   }
 
   /** Module-level named metadata plus every row allocated so far (appended after UNIT_METADATA). */
@@ -257,9 +249,12 @@ export class DebugInfo {
 }
 
 /** The `!dbg` attachment for a call line, or the line unchanged when it is not a call. Every call of a function that has a
- * DISubprogram carries a location: return addresses are what the runtime symbolises. */
-export function withLocation(line: string, loc: number): string {
+ * DISubprogram carries a location: return addresses are what the runtime symbolises. A debugger (`every`) stops at any
+ * instruction, and one without a location counts for the line before it. A branch has none all the same: LLVM merges the
+ * exits of a function and keeps the line of one of them, where no program comes for that line. */
+export function withLocation(line: string, loc: number, every: boolean): string {
   const t = line.trimStart();
+  if (every) return t === "" || t.endsWith(":") || /^(#|;|br |switch )/.test(t) ? line : `${line}, !dbg !${loc}`;
   const body = t.startsWith("%") ? t.slice(t.indexOf(" = ") + 3) : t;
   const isCall = body.startsWith("call ") || body.startsWith("tail call ") || body.startsWith("musttail call ");
   return isCall ? `${line}, !dbg !${loc}` : line;

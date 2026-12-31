@@ -237,7 +237,7 @@ export const suites = Object.fromEntries(Object.entries({
   "tsc": tsc,
   "docs": docs,
   "std-bindings": node("tools/codegen/std-bindings.mjs"),
-  "sab-generated": node("tools/gen.mjs", "--only", "sab", "--check"),
+  "sab-generated": node("tools/gen.mjs", "--only", "sab,lapis-wire", "--check"),
   "checker-generated": node("tools/gen.mjs", "--only", "checker", "--check"),
   "unsafe-boundary": node("tools/gates/unsafe-boundary.mjs"),
   "file-size": node("tools/gates/file-size.mjs"),

@@ -4,7 +4,9 @@
 mod common {
     pub mod font_render;
 }
-use lapis::text_harfrust::{self, testfont, Engine};
+#[path = "support/testfont.rs"]
+mod testfont;
+use lapis::text_harfrust::{self, Engine};
 
 /// The two tests run in parallel in one process: whoever comes first installs the engine (install succeeds once); Once makes both wait until it is installed
 fn install_engine() {

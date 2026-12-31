@@ -829,11 +829,10 @@ describe("fe/passes/t5-bind — 7. TK_OBJ_METHOD + TK_OBJ_SPREAD", () => {
     const dictSrcBind = work.addBind("dictSrc", dictTy, BIND_PARAM);
 
     // 1. object with a method shorthand { greet() { return 1; } } -> HK_OBJ_PROP("greet", TK_FN_EXPR)
-    const methodFnDecl = tb.funcDecl(asDefRef(0), ed.block([ed.returnStmt(ed.litNum(numTy, 1))]), []);
-    work.setType(methodFnDecl, fnTy);
+    const methodFn = tb.fnExpr(fnTy, asDefRef(0), ed.block([ed.returnStmt(ed.litNum(numTy, 1))]), []);
     const objWithMethod = ed.objectLit(
       tt.internObject({ members: [{ name: "greet", type: fnTy }] }),
-      [tb.objMethod(work.internStr("greet"), methodFnDecl, fnTy)],
+      [tb.objMethod(work.internStr("greet"), methodFn, fnTy)],
     );
 
     // 2. shape spread + overriding property { ...src, z: 9 }

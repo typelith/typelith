@@ -74,7 +74,6 @@ import {
   TK_OPT_PROP,
   TK_PRIVATE_NAME,
   TK_SUPER_PROP,
-  TK_TYPE_ASSERT,
   TK_TAGGED_TEMPLATE,
   TK_UPDATE,
   UOP_BIT_NOT,
@@ -124,7 +123,7 @@ export function emitTempIdent(
 /** Consume the visited left-hand side, retaining only identifier targets in TK_ASSIGN. */
 export function writeTarget(ed: HirEditor, tb: TirNodeBuilder, result: LocalTypeId, lhs: NodeId, rhs: ExprId): ExprId {
   const work = ed.work;
-  while (work.kindOf(lhs) === HK_CONVERT || work.kindOf(lhs) === TK_TYPE_ASSERT) {
+  while (work.kindOf(lhs) === HK_CONVERT) {
     const inner = asNodeId(work.slotA(lhs));
     work.freeNode(lhs);
     lhs = inner;
@@ -565,7 +564,7 @@ class OpsChainDesugarer extends T4PassBase {
     const tb = this.tb;
 
     let lhsId = rawLhsId;
-    while (work.kindOf(lhsId) === HK_CONVERT || work.kindOf(lhsId) === TK_TYPE_ASSERT) {
+    while (work.kindOf(lhsId) === HK_CONVERT) {
       const inner = asNodeId(work.slotA(lhsId));
       work.freeNode(lhsId);
       lhsId = inner;

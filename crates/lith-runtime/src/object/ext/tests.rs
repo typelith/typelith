@@ -75,12 +75,12 @@ fn ext_holds_dynamic_keys_and_deletes_hole_static_slots() {
             if let Some(key) = key {
                 assert!(ext_set(&mut h, plain, key, VAL_TRUE));
             }
-            let copy = crate::detached::clone::clone_value(&mut h, plain, &[]).unwrap();
+            let copy = crate::detached::clone::clone_value(&h, plain).unwrap();
             let adopted = crate::gc::adopt::adopt(&mut other, copy).unwrap();
             assert_eq!(own_kind(&other, adopted, m), OWN_ABSENT);
             assert!(!lithrt_object_shadows_any((&raw mut other).cast()), "only a member's name shadows");
         }
-        let copy = crate::detached::clone::clone_value(&mut h, value, &[]).unwrap();
+        let copy = crate::detached::clone::clone_value(&h, value).unwrap();
         let adopted = crate::gc::adopt::adopt(&mut other, copy).unwrap();
         assert_eq!(own_kind(&other, adopted, m), OWN_DATA);
         assert_eq!(own_get(ptr::null_mut(), &other, adopted, m), VAL_TRUE);
@@ -852,7 +852,7 @@ fn adopt_foreign_anon_with_nested_anon_and_sab_typed_array_accessible_via_ext() 
         slot(outer, 4).write(Slot { value: Value::from_ptr(u8_arr) });
         count::retain(Value::from_ptr(u8_arr));
 
-        let detached = clone_value(&mut src_heap, Value::from_ptr(outer), &[]).unwrap();
+        let detached = clone_value(&src_heap, Value::from_ptr(outer)).unwrap();
         let adopted = adopt(&mut dst_heap, detached).unwrap();
         count::retain(adopted);
         assert_eq!((*adopted.as_ptr::<ObjectHeader>()).type_id(), TYPE_RECORD);
@@ -901,7 +901,8 @@ fn array_extensions_are_lazy_and_survive_message_cloning() {
         let mut types: std::vec::Vec<_> = (0..tid.0).map(|_| RECORD_TYPE).collect();
         types.push(TypeInfo { flags: TYPE_FLAG_ANONYMOUS, ..object_type() });
         let src = info(&types);
-        let dst = info(&[]);
+        // Every program has the rows of the built-in types.
+        let dst = info(&types[..tid.0 as usize]);
         let mut h = Heap::new(Mode::Isolate, &src);
         let key = s(&mut h, "self");
         let payload = s(&mut h, "payload");
@@ -922,7 +923,7 @@ fn array_extensions_are_lazy_and_survive_message_cloning() {
                 assert!(ext_set(&mut h, v, payload, child));
                 for (program, child_type) in [(&src, tid), (&dst, TYPE_RECORD)] {
                     let mut target = Heap::new(Mode::Isolate, program);
-                    let detached = clone_value(&mut h, v, &[]).unwrap();
+                    let detached = clone_value(&h, v).unwrap();
                     let copy = adopt(&mut target, detached).unwrap();
                     assert_ne!(copy, v);
                     assert_eq!(keys(&mut target, copy), ["self", "payload"]);

@@ -1,23 +1,15 @@
 // @lapisui/notifications/foreground on Android: the service, its notification and every way it ends, read from the system.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
-import { adb, apiLevel, appPid, buildApk, findUiCenter, installAndStart, registerDriftTest, shell, skipReason, stopApp, until, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
+import { adb, apiLevel, appPid, buildApk, findUiCenter, installAndStart, shell, skipReason, stopApp, until, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2eforeground";
-registerDriftTest(test, assert, PKG, { script: "bindgen/android/gen-foreground.sh", stem: "android-foreground" });
-
-test("only /foreground declares the service and its permissions", () => {
-  const { modules } = JSON.parse(readFileSync(join(PKG, "lith-native.json"), "utf8"));
-  for (const [key, m] of Object.entries(modules)) {
-    assert.equal(/FOREGROUND_SERVICE|LapisService/.test(JSON.stringify(m.requires)), key === "src/gen/android-foreground.gen.ts", key);
-  }
-});
 
 const TIMEOUT = ["activity_manager", "data_sync_fgs_timeout_duration"];
 test("a foreground service keeps the process, and ends by its button, the application or the time limit", { skip: skipReason() || (apiLevel < 35 ? "NOT RUN: emulator below API 35 (dataSync time limit)" : false) }, async () => {
@@ -29,12 +21,17 @@ test("a foreground service keeps the process, and ends by its button, the applic
   };
   const notice = () => shell("dumpsys", "notification", "--noredact").split(/\n(?=\s*NotificationRecord\()/).filter(r => r.includes(`pkg=${APP} `))
     .map(r => ({ title: /android\.title=String \((.*)\)/.exec(r)?.[1], stop: /"Stop"/.test(r) }));
+  // Android posts a notice some time after it was asked to, and lists it twice meanwhile: as posted and as on its way.
+  const shows = (want, what) => {
+    let last;
+    try { until(() => isDeepStrictEqual(last = notice(), want) || undefined, what); } catch { assert.deepEqual(last, want, what); }
+  };
   const line = text => waitLog(ls => ls.includes(text) || undefined, text);
   try {
     installAndStart(built.apk, APP, { before: () => { adb("shell", "pm", "grant", APP, "android.permission.POST_NOTIFICATIONS"); } });
     line("first started");
     assert.deepEqual(service(), { foreground: true, type: 16 }, "connectedDevice");
-    assert.deepEqual(notice(), [{ title: "2 agents working", stop: true }]);
+    shows([{ title: "2 agents working", stop: true }], "the first notice");
     line("second UNSUPPORTED_OPTION");
     // Back at the root ends a program; with the service running it only leaves the screen.
     const pid = appPid(APP);
@@ -42,7 +39,7 @@ test("a foreground service keeps the process, and ends by its button, the applic
     until(() => !/topResumedActivity=.*/.exec(shell("dumpsys", "activity", "activities"))?.[0].includes(APP) || undefined, "the application left the screen");
     line("updated");
     assert.equal(appPid(APP), pid);
-    assert.deepEqual(notice(), [{ title: "1 agent working", stop: true }]);
+    shows([{ title: "1 agent working", stop: true }], "the update takes its place");
     shell("sleep", "2");
     const score = Number(shell("cat", `/proc/${appPid(APP)}/oom_score_adj`));
     assert.ok(score <= 200, `in the background the process stays perceptible, not cached: ${score}`);
@@ -73,7 +70,7 @@ test("a foreground service keeps the process, and ends by its button, the applic
     shell("cmd", "statusbar", "collapse");
     line("own started");
     assert.equal(service()?.type, 1, "dataSync");
-    assert.deepEqual(notice(), [{ title: "2 agents working", stop: true }], "an update after the end posted nothing");
+    shows([{ title: "2 agents working", stop: true }], "an update after the end posted nothing");
     line("own ended app");
     line("limited started");
     shell("input", "keyevent", "KEYCODE_HOME"); // in front the time does not count
@@ -88,17 +85,4 @@ test("a foreground service keeps the process, and ends by its button, the applic
     stopApp(APP);
     built.cleanup();
   }
-});
-
-test("an update with an icon that is still being read does not overtake the one after it", async () => {
-  const state = { titles: [] };
-  const { startForeground } = await importWithStubs(new URL("../src/host/foreground/android.ts", import.meta.url), {
-    "../../gen/android-foreground.gen.js": `export const LapisService = { reserve(listen) { state.listen = listen; return 1; },
-      start() { state.listen("started"); }, update(app, token, stop, id, title) { state.titles.push(title); }, stop() {}, cancelReservation() {} };`,
-    "./android-bridge.js": "export const foregroundApplicationContext = () => ({});",
-    "../icon.js": "export const iconBytes = async icon => { await new Promise(resolve => setTimeout(resolve, 20)); return new Uint8Array(); };",
-  }, state);
-  const service = await startForeground({ type: "dataSync", stopTitle: "Stop", notification: { id: "n", title: "0" } });
-  await Promise.all([service.update({ id: "n", title: "1", icon: {} }), service.update({ id: "n", title: "2" })]);
-  assert.deepEqual(state.titles, ["1", "2"]);
 });

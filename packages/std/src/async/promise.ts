@@ -1,4 +1,4 @@
-import { is, str, internal } from "lith:internal:core";
+import { is, str, internal, nonEnumerable } from "lith:internal:core";
 import { objectGetOwn } from "lith:internal:runtime";
 // Promise, the microtask queue and the async-function driver (ECMAScript §27.2).
 //
@@ -19,10 +19,10 @@ import { objectGetOwn } from "lith:internal:runtime";
 import { reflect } from "lith:reflect";
 import { Error, TypeError, type ErrorOptions } from "../values/errors.js";
 import { __isPrimitive } from "../values/core.js";
-import { __Settleable } from "../values/platform.js";
 import { __errorMessage } from "../values/core.js";
 import { __iterate } from "../collections/collections.js";
 import { __Iter, __rt_iterOpen, __iterStep } from "../collections/iter.js";
+import { SHOWN_LIST, __PlatformObject, __Shown } from "../values/platform.js";
 import { __weakJobEnd } from "../collections/weakref.js";
 
 const P_PENDING = 0;
@@ -38,7 +38,7 @@ const JOB_AWAIT = 3;
 // Everything that can sit in the microtask queue. The queue and a pending promise's
 // reactions are intrusive lists through __qnext: a job is on at most one list at a time, so neither list allocates.
 @internal
-export class __Job {
+export class __Job extends __PlatformObject {
   __qkind: number;
   __qnext: __Job | null;
   __qreject: boolean;
@@ -46,6 +46,7 @@ export class __Job {
   // Async context captured when the job was registered.
   __qctx: unknown;
   constructor(kind: number) {
+    super();
     this.__qkind = kind;
     this.__qnext = null;
     this.__qreject = false;
@@ -109,7 +110,8 @@ export function __isPromise(x: unknown): x is Promise<unknown> {
 }
 
 @internal
-export class Promise<T> extends __Settleable {
+export class Promise<T> extends __PlatformObject {
+  get "@@toStringTag"(): string { return "Promise"; }
   __state: number;
   __value: unknown;
   // the reactions of a pending promise, in order
@@ -146,8 +148,9 @@ export class Promise<T> extends __Settleable {
     return cap;
   }
 
-  @internal override __settled(): { rejected: boolean; value: unknown } | null {
-    return this.__state === P_PENDING ? null : { rejected: this.__state === P_REJECTED, value: this.__value };
+  @internal override __shown(): __Shown {
+    const pending = this.__state === P_PENDING, rejected = this.__state === P_REJECTED;
+    return new __Shown(SHOWN_LIST, pending ? [] : [this.__value], "Promise", undefined, pending ? "<pending>" : rejected ? "<rejected> " : "");
   }
 
   catch(onRejected?: unknown): Promise<unknown> {
@@ -206,67 +209,20 @@ export class Promise<T> extends __Settleable {
   }
 
   static all(values: unknown): Promise<unknown> {
-    const cap = new Promise<unknown>();
-    const r = __makeResolvers(cap);
-    const results: unknown[] = [];
-    const remaining = new __Counter();
-    remaining.n = 1;
-    const ok = __promiseEach(values, r, (value: unknown, i: number): void => {
-      results.push(undefined);
-      const next = __promiseResolve(value);
-      remaining.n++;
-      const index = i;
-      let called = false;
-      next.then((v: unknown): unknown => {
-        if (called) return undefined;
-        called = true;
-        results[index] = v;
-        remaining.n--;
-        if (remaining.n === 0) r.resolve(results);
-        return undefined;
-      }, r.reject as (reason: unknown) => unknown);
-    });
-    if (!ok) return cap;
-    remaining.n--;
-    if (remaining.n === 0) r.resolve(results);
-    return cap;
+    const c = new __Combination(false);
+    return c.end(__promiseEach(values, c.r, (value: unknown, i: number): void => {
+      c.add(value).then((v: unknown): unknown => c.put(i, v), c.r.reject as (reason: unknown) => unknown);
+    }));
   }
 
   static allSettled(values: unknown): Promise<unknown> {
-    const cap = new Promise<unknown>();
-    const r = __makeResolvers(cap);
-    const results: unknown[] = [];
-    const remaining = new __Counter();
-    remaining.n = 1;
-    const ok = __promiseEach(values, r, (value: unknown, i: number): void => {
-      results.push(undefined);
-      const next = __promiseResolve(value);
-      remaining.n++;
-      const index = i;
-      let called = false;
-      next.then(
-        (v: unknown): unknown => {
-          if (called) return undefined;
-          called = true;
-          results[index] = { status: "fulfilled", value: v };
-          remaining.n--;
-          if (remaining.n === 0) r.resolve(results);
-          return undefined;
-        },
-        (e: unknown): unknown => {
-          if (called) return undefined;
-          called = true;
-          results[index] = { status: "rejected", reason: e };
-          remaining.n--;
-          if (remaining.n === 0) r.resolve(results);
-          return undefined;
-        },
+    const c = new __Combination(false);
+    return c.end(__promiseEach(values, c.r, (value: unknown, i: number): void => {
+      c.add(value).then(
+        (v: unknown): unknown => c.put(i, { status: "fulfilled", value: v }),
+        (e: unknown): unknown => c.put(i, { status: "rejected", reason: e }),
       );
-    });
-    if (!ok) return cap;
-    remaining.n--;
-    if (remaining.n === 0) r.resolve(results);
-    return cap;
+    }));
   }
 
   static race(values: unknown): Promise<unknown> {
@@ -279,35 +235,15 @@ export class Promise<T> extends __Settleable {
   }
 
   static any(values: unknown): Promise<unknown> {
-    const cap = new Promise<unknown>();
-    const r = __makeResolvers(cap);
-    const errors: unknown[] = [];
-    const remaining = new __Counter();
-    remaining.n = 1;
-    const ok = __promiseEach(values, r, (value: unknown, i: number): void => {
-      errors.push(undefined);
-      const next = __promiseResolve(value);
-      remaining.n++;
-      const index = i;
-      let called = false;
-      next.then(r.resolve as (value: unknown) => unknown, (e: unknown): unknown => {
-        if (called) return undefined;
-        called = true;
-        errors[index] = e;
-        remaining.n--;
-        if (remaining.n === 0) r.reject(new AggregateError(errors, "All promises were rejected"));
-        return undefined;
-      });
-    });
-    if (!ok) return cap;
-    remaining.n--;
-    if (remaining.n === 0) r.reject(new AggregateError(errors, "All promises were rejected"));
-    return cap;
+    const c = new __Combination(true);
+    return c.end(__promiseEach(values, c.r, (value: unknown, i: number): void => {
+      c.add(value).then(c.r.resolve as (value: unknown) => unknown, (e: unknown): unknown => c.put(i, e));
+    }));
   }
 }
 
 export class AggregateError extends Error {
-  errors: unknown[];
+  @nonEnumerable errors: unknown[];
   constructor(errors: unknown, message?: string, options?: ErrorOptions) {
     super(message, options);
     this.errors = __iterate(errors);
@@ -347,6 +283,45 @@ function __promiseEach(values: unknown, r: __Resolvers, f: (value: unknown, i: n
     if (!more) return true;
     f(it.value, i);
     i++;
+  }
+}
+
+// The state that all, allSettled and any keep: an entry for every value, and how many are missing. The last one resolves
+// the promise with the entries, or rejects it with them for any.
+class __Combination {
+  readonly promise = new Promise<unknown>();
+  readonly r: __Resolvers = __makeResolvers(this.promise);
+  readonly #any: boolean;
+  readonly #entries: unknown[] = [];
+  // one more than the values that wait, until all of them are read
+  #missing: number = 1;
+  constructor(any: boolean) {
+    this.#any = any;
+  }
+
+  add(value: unknown): Promise<unknown> {
+    this.#entries.push(this); // no program has this object, so it marks an entry that is missing
+    this.#missing++;
+    return __promiseResolve(value);
+  }
+
+  /** Only the first call for `i` counts: a thenable may call back more than once. */
+  put(i: number, entry: unknown): undefined {
+    if (this.#entries[i] !== this) return undefined;
+    this.#entries[i] = entry;
+    this.#done();
+    return undefined;
+  }
+
+  end(read: boolean): Promise<unknown> {
+    if (read) this.#done();
+    return this.promise;
+  }
+
+  #done(): void {
+    if (--this.#missing !== 0) return;
+    if (this.#any) this.r.reject(new AggregateError(this.#entries, "All promises were rejected"));
+    else this.r.resolve(this.#entries);
   }
 }
 

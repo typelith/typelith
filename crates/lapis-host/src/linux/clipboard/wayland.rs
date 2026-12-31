@@ -1,6 +1,6 @@
-//! Wayland clipboard through ext-data-control-v1 (compositors that let a client manage the selection without keyboard
-//! focus: wlroots 0.19, KDE Plasma 6.2, ...), on a connection and thread of its own. A compositor without it (GNOME's
-//! Mutter, Weston) gives `open()` = `None`: the plain `wl_data_device` needs the serial of a focused surface's input event,
+//! Wayland clipboard through ext-data-control-v1 or its older form wlr-data-control (compositors that let a client manage
+//! the selection without keyboard focus: wlroots, KDE Plasma, ...), on a connection and thread of its own. A compositor
+//! without both (GNOME's Mutter, Weston) gives `open()` = `None`: the plain `wl_data_device` needs the serial of a focused surface's input event,
 //! which only a window can supply, so those sessions use the X11 backend through Xwayland or have no system clipboard.
 //! The event thread keeps the current selection's offer and its MIME list; a read hands the compositor one end of a socket
 //! pair (`receive`) and reads the other end; a write keeps a data source alive and answers every `send` request from its data
@@ -15,7 +15,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use parking_lot::Mutex;
 use std::time::{Duration, Instant};
-use wayland_client::globals::{registry_queue_init, GlobalListContents};
+use wayland_client::backend::{smallvec::smallvec, protocol::{Argument, Message}, ObjectId};
+use wayland_client::globals::{registry_queue_init, GlobalList, GlobalListContents};
 use wayland_client::protocol::{wl_registry, wl_seat};
 use wayland_client::{delegate_noop, event_created_child, Connection, Dispatch, Proxy, QueueHandle};
 use wayland_protocols::ext::data_control::v1::client::{
@@ -133,11 +134,27 @@ pub(in crate::linux) struct Wayland {
     dead: Arc<AtomicBool>,
 }
 
+/// ext-data-control is wlr-data-control under other names: the same messages in the same order. wlroots before 0.19 has the old one
+/// alone (Sway of Ubuntu 24.04), so it is bound by its own name and spoken to as the new one.
+fn data_control(conn: &Connection, globals: &GlobalList, qh: &QueueHandle<State>) -> Option<manager::ExtDataControlManagerV1> {
+    if let Ok(manager) = globals.bind(qh, 1..=1, ()) { return Some(manager); }
+    const WLR: &std::ffi::CStr = c"zwlr_data_control_manager_v1";
+    let name = globals.contents().with_list(|all| all.iter().find(|g| g.interface.as_bytes() == WLR.to_bytes()).map(|g| g.name))?;
+    let bind = Message {
+        sender_id: globals.registry().id(),
+        opcode: wl_registry::REQ_BIND_OPCODE,
+        args: smallvec![Argument::Uint(name), Argument::Str(Some(Box::new(WLR.into()))), Argument::Uint(1), Argument::NewId(ObjectId::null())],
+    };
+    let data = qh.make_data::<manager::ExtDataControlManagerV1, ()>(());
+    let id = conn.backend().send_request(bind, Some(data), Some((manager::ExtDataControlManagerV1::interface(), 1))).ok()?;
+    manager::ExtDataControlManagerV1::from_id(conn, id).ok()
+}
+
 pub(super) fn open() -> Option<Wayland> {
     let conn = Connection::connect_to_env().ok()?;
     let (globals, mut queue) = registry_queue_init::<State>(&conn).ok()?;
     let qh = queue.handle();
-    let manager: manager::ExtDataControlManagerV1 = globals.bind(&qh, 1..=1, ()).ok()?;
+    let manager = data_control(&conn, &globals, &qh)?;
     let seat: wl_seat::WlSeat = globals.bind(&qh, 1..=1, ()).ok()?;
     let device = manager.get_data_device(&seat, &qh, ());
     let selection = Arc::new(Mutex::new(Selection::default()));

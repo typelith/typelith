@@ -6,8 +6,9 @@
 //   proves  what a green run says
 //   when    check (each time, a few seconds), mr (before a merge), daily or release; each includes those before it
 //   needs   what has to be built or installed. Built here: runtime, lith. A machine has, or an action installs: llvm,
-//           lean, browser, qemu-arm, dbus, android-sdk, counters (the processor counts
-//           instructions for us), desktop (display and desktop services), windows. A suite runs where all of it is (MACHINES)
+//           lean, browser, qemu-arm, dbus, android-sdk, android-emulator (a booted one, and the runtime for it),
+//           desktop-services (display and desktop services that a test starts privately), counters (the processor counts instructions for us), desktop (a real session), windows. A suite runs
+//           where all of it is (MACHINES)
 //
 // and one entry, which leads to what runs and to all that it reads (inputs.mjs):
 //
@@ -19,8 +20,9 @@
 //
 //   reads   inputs that neither imports nor names in the sources lead to: all that a body starts, and paths put together at run time.
 //           `apart`: nodes of the graph that are not followed, and why. REPOSITORY: every file, so each change runs the suite
-//   splits  the script takes `--shard i/n`; test files can always be split. Only a job of the daily run that is too long is
-//   cores   more would not be used; `lease`: "quiet" for a machine without other work, "own" when the script asks for it itself
+//   own     no other suite has its test files, whatever the pattern of that one says
+//   single  its test files run one at a time, each with all the cores
+//   cores   more would not be used; `lease`: "own" when the script asks for it itself
 
 /** What the tests of the selection read. It is no node of the graph, or every file would count as read by a suite. */
 export const REPOSITORY = "the whole repository";
@@ -32,9 +34,24 @@ const inCompiler = name => ({ tests: new RegExp(`^packages/compiler/test/${name}
 
 /** What the machines of the continuous integration have, or get from an action. What none has runs on machines of ours. */
 export const MACHINES = {
-  "linux-x64": ["llvm", "lean", "browser", "qemu-arm", "dbus", "android-sdk"],
-  "linux-arm64": ["llvm", "lean", "browser", "dbus", "android-sdk"],
-  "macos-arm64": ["llvm", "browser", "dbus", "android-sdk"],
+  "linux-x64": ["llvm", "lean", "browser", "qemu-arm", "dbus", "android-sdk", "desktop-services", "android-emulator"],
+  "linux-arm64": ["llvm", "lean", "browser", "dbus", "android-sdk", "desktop-services"],
+  "macos-arm64": ["llvm", "browser", "dbus", "android-sdk", "desktop-services"],
+};
+
+/**
+ * What runs together where machines are few (a job for each entry, of the `job`s of the rows). GitHub gives up a job that has had no
+ * machine for 15 minutes, and there are few Macs: their jobs are few and long, and run one at a time (daily.yml). Drop it when they are plentiful.
+ */
+export const TOGETHER = {
+  "macos-arm64": {
+    "compiler": ["compiler units and debugger", "corpus", "end-to-end", "driver", "bootstrap"],
+    "runtime, apps, packages and tools": ["rust", "std, data and tools", "lapis", "product", "platform packages", "stress and soak"],
+    "single corpus and Lapis programs": ["single corpus", "lapis daily"],
+    "fuzz development builds and the front end": ["fuzz development builds and the front end"],
+    "fuzz release builds": ["fuzz release builds"],
+    "release corpus": ["release corpus"],
+  },
 };
 
 const CLEANUP = {
@@ -46,7 +63,9 @@ const CLEANUP = {
 /** What `lake build` takes. */
 const MODEL = ["formal/LithFormal/", "formal/LithFormal.lean", "formal/lakefile.toml", "formal/lake-manifest.json", "formal/lean-toolchain"];
 const verified = { LITH_VERIFY_MIR: "1", LITH_VERIFY_HIR: "1" };
-const corpus = (...mode) => ({ script: "tools/corpus-run.mjs", args: ({ shard, threads }) => [...mode, "--check", "--listed", ...shard ? ["--shard", shard] : [], "--jobs", String(threads)], env: verified, splits: true });
+const corpus = (...mode) => ({ script: "tools/corpus-run.mjs", args: ({ threads }) => [...mode, "--check", "--listed", "--jobs", String(threads)], env: verified });
+/** The same programs in both rows. Each build is compared with Node by itself, so that two machines can share the work. */
+const fuzz = mode => ({ script: "tools/fuzz/fuzz-mir.mjs", args: ({ threads, tier }) => ["--modes", mode, "--seeds", tier === "release" ? "10000" : "2000", "--jobs", String(threads)], env: verified });
 const webPlatform = mode => ({ script: "tests/wpt/temporal/run-corpus.mjs", args: () => ["--mode", mode] });
 
 export const SUITES = [
@@ -61,7 +80,7 @@ export const SUITES = [
   check("tsc", "the sources type check"),
   check("docs", "documents link to what exists"),
   check("std-bindings", "bindings of the standard library are current"),
-  check("sab-generated", "generated shared-buffer layouts are current"),
+  check("sab-generated", "generated shared-buffer layouts and Lapis wire constants are current"),
   check("checker-generated", "generated checker tables are current"),
   check("unsafe-boundary", "unsafe Rust stays in the named modules"),
   check("file-size", "no source file over 2000 lines"),
@@ -88,6 +107,7 @@ export const SUITES = [
   row("lean/proofs", "lean", "the Lean proofs of ABI, types and certificates, and their canaries", { body: "tools/gates/suites/lean.mjs" },
     { needs: ["lean"], reads: ["formal/", "formal/check.sh"], apart: ["run:formal/canaries/guard.sh", "run:formal/stamp.mjs", "run:formal/consumers.mjs", "project:packages/compiler/", "project:packages/compiler/src/"] }),
   row("rust/clippy", "rust", "clippy on the Rust workspace", { body: "tools/gates/suites/rust.mjs" }, { reads: ["crates/", "clippy.toml", "crates/lith-checker/"] }),
+  row("rust/checker", "rust", "cargo tests of the checker", { body: "tools/gates/suites/rust.mjs" }, { reads: ["crates/lith-checker/", "tsrs/"] }),
   row("build/runtime", "build", "the runtime builds", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),
   row("build/runtime-lapis", "build", "the Lapis runtime shards build", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),
   row("build/lith", "build", "the previous generation builds the compiler of this checkout", { body: "tools/gates/suites/builds.mjs" }, { needs: ["runtime", "llvm"], reads: ["lith", "lith:sources"] }),
@@ -112,7 +132,7 @@ export const SUITES = [
   row("compiler/e2e", "end-to-end", "compiled programs behave as recorded", { tests: /^packages\/compiler\/test\/e2e-/ }, { needs: BUILT }),
   row("compiler/driver", "driver", "projects, caches, linking and watching", { tests: /^packages\/compiler\/test\/driver-/ }, { needs: BUILT }),
   row("compiler/fe", "compiler units and debugger", "the front end: TIR to HIR, diagnostics, incremental results", { tests: /^packages\/compiler\/test\/fe-/ }, { needs: BUILT }),
-  row("compiler/backend", "compiler units and debugger", "MIR, emit, HIR, resolution and the other compiler units", { tests: /^packages\/compiler\/test\/(?!e2e-|driver-|fe-)/ }, { needs: BUILT }),
+  row("compiler/backend", "compiler units and debugger", "MIR, emit, HIR, resolution and the other compiler units", { tests: /^packages\/compiler\/test\/(?!e2e-|driver-|fe-)/ }, { needs: [...BUILT, "android-sdk"] }),
   row("std/node", "std, data and tools", "the standard library's Node tests", inPackages("std"), { needs: BUILT }),
   row("lapis/node", "lapis", "Lapis runtime, kit, editor, JSX compiler, renderer and i18n", { tests: /^(?:packages\/(?:lapis|lapis-kit|lapis-editor|lapis-compiler|lapis-primitives|lapis-capability-types|i18n)|crates\/lapis)\// }, { needs: [...BUILT, "browser"] }),
   row("packages/data", "std, data and tools", "database, CRDT, HTTP/2 and 3, web and image packages", inPackages("db", "loro", "http", "web", "image"), { needs: BUILT }),
@@ -133,7 +153,10 @@ export const SUITES = [
   row("packages/platform", "platform packages", "capability packages of the platforms", inPackages("app", "audio", "background", "bindgen-android", "bindgen-darwin", "bindgen-dbus",
     "bindgen-windows", "biometrics", "bluetooth", "browser", "calendar", "camera", "clipboard", "contacts", "device", "keychain", "location", "media-library",
     "nfc", "notifications", "os-tester", "passkeys", "picker", "play-billing", "sensors", "share", "shortcut", "speech", "storekit", "tray", "video", "webview", "window"),
-  { when: "daily", needs: [...BUILT, "dbus", "android-sdk"] }),
+  { when: "daily", needs: [...BUILT, "dbus", "android-sdk", "desktop-services"] }),
+  // the emulator has one screen
+  row("packages/android", "android", "capability packages and Lapis on an Android emulator", { tests: /^packages\/(?:[^/]+\/test\/(?:scanner\.)?android(?:-(?:alarm|body|foreground|handles|lock|rows))?|lapis\/test\/android\/[^/]+|compiler\/test\/driver-android-weave)\.test\./ },
+    { when: "daily", needs: [...BUILT, "android-emulator"], own: true, single: true }),
   row("compiler/corpus-single", "single corpus", "the trace corpus, development build, each program compiled by itself and not in a bundle with others", corpus(), { when: "daily", needs: BUILT, reads: ["tests/trace/"] }),
   row("compiler/corpus-release", "release corpus", "the trace corpus, release build", corpus("--release"), { when: "daily", needs: BUILT, reads: ["tests/trace/"] }),
   row("std/wpt-release", "release corpus", "Web Platform Tests, release build", webPlatform("release"), { when: "daily", needs: BUILT }),
@@ -143,21 +166,20 @@ export const SUITES = [
   row("product/installed-lapis", "lapis daily", "the Lapis template builds and runs on an installed toolchain", inCompiler("e2e-installed-lapis"), { when: "daily", needs: BUILT, limitMs: 3 * 60 * 60_000 }),
   row("lapis/editor-random", "lapis daily", "the editor under random edits", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/lapis-editor/test/engine.test.mjs"] }),
   row("runtime/embedded32", "embedded", "32-bit embedded builds", { script: "tests/embedded32/run.sh" }, { when: "daily", needs: ["llvm", "qemu-arm"], reads: ["runtime"] }),
-  row("compiler/fuzz-mir", "fuzz", "random MIR programs", { script: "tools/fuzz/fuzz-mir.mjs", args: ({ seeds, threads, tier }) => ["--seeds", seeds(tier === "release" ? 10000 : 2000), "--jobs", String(threads)], env: verified, splits: true }, { when: "daily", needs: BUILT }),
+  row("compiler/fuzz-dev", "fuzz development builds and the front end", "random programs, development build, against Node", fuzz("dev"), { when: "daily", needs: BUILT }),
+  row("compiler/fuzz-release", "fuzz release builds", "random programs, release build, against Node", fuzz("release"), { when: "daily", needs: BUILT }),
   row("compiler/gc-count", "stress and soak", "allocation counts do not grow", { script: "tools/gates/gc-count-gate.mjs" }, { when: "daily", needs: BUILT }),
   row("runtime/gc-sab", "stress and soak", "GC under shared-buffer stress", { script: "tools/stress/stress-gc-sab.mjs", args: () => ["--seeds", "0..3"] }, { when: "daily", needs: BUILT }),
-  row("runtime/warm-check", "stress and soak", "a warm inspector session answers in time", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, lease: "quiet", reads: ["tools/test/inspector-session.test.mjs"] }),
+  row("runtime/warm-check", "stress and soak", "a warm inspector session answers in time", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, cores: 4, reads: ["tools/test/inspector-session.test.mjs"] }),
   row("runtime/hot-soak", "stress and soak", "many hot updates", { script: "tools/stress/hot-soak.mjs", args: ({ tier }) => [tier === "release" ? "10000" : "1000"] }, { when: "daily", needs: BUILT }),
-  row("compiler/aliased-values", "fuzz", "every value and container after an alias replaced it", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/e2e-aliased-value.test.mjs"] }),
-  row("compiler/fe-differential", "fuzz", "incremental front end equals a fresh one", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/fe-incremental-differential.test.mjs"] }),
+  row("compiler/aliased-values", "fuzz development builds and the front end", "every value and container after an alias replaced it", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/e2e-aliased-value.test.mjs"] }),
+  row("compiler/fe-differential", "fuzz development builds and the front end", "incremental front end equals a fresh one", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/fe-incremental-differential.test.mjs"] }),
 
   // ---- Before a release, and on Windows ----
   row("product/release-oci", "release", "the release layout of a toolchain", { script: "tools/build/release-oci.mjs", args: () => ["--check"] }, { when: "release", needs: ["runtime", "lith"] }),
   row("product/windows", "windows", "Windows integration", { body: "tools/gates/suites/windows.mjs" }, { needs: [...BUILT, "windows"], reads: ["tests/windows/"] }),
 ];
 
-/** Whether `--shard` can take a part of a suite. */
-export const canSplit = suite => suite.splits === true || (suite.tests !== undefined && !suite.body);
 export const suiteById = id => SUITES.find(suite => suite.id === id);
 
 const TIERS = ["check", "mr", "daily", "release"];

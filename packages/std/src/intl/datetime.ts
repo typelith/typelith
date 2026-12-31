@@ -277,6 +277,7 @@ function resolveTemporalFormat(st: DateTimeState, value: unknown): [Opaque, numb
 }
 
 export class DateTimeFormat extends __PlatformObject {
+  get "@@toStringTag"(): string { return "Intl.DateTimeFormat"; }
   #h: Opaque;
   #st: DateTimeState;
 
@@ -460,6 +461,7 @@ function singularUnit(unit: unknown): string {
 }
 
 export class RelativeTimeFormat extends __PlatformObject {
+  get "@@toStringTag"(): string { return "Intl.RelativeTimeFormat"; }
   #h: Opaque;
   #locale: string;
   #style: string;

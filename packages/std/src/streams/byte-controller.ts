@@ -8,7 +8,7 @@ import { __isDetachedBuffer } from "../binary/buffer.js";
 import { TypeError } from "../values/errors.js";
 import { Promise } from "../async/promise.js";
 import { __ReadRequest, __sResolved, __sUpon } from "./stream-util.js";
-import { __kInternal, __rsClose, __rsFulfillReadRequest, R_READABLE, R_CLOSED, R_ERRORED, ReadableStream, ReadableStreamDefaultReader, __ByteSource, ReadableByteStreamController, __rbsPullDone, __rbsError } from "./readable.js";
+import { __kInternal, __rsClose, __rsFulfillReadRequest, R_READABLE, R_CLOSED, R_ERRORED, ReadableStream, ReadableStreamDefaultReader, __Source, ReadableByteStreamController, __rbsPullDone, __rbsError } from "./readable.js";
 import { ReadableStreamBYOBReader, ReadableStreamBYOBRequest } from "./byob.js";
 
 export function __transferBuffer(buffer: __RtArrayBuffer): __RtArrayBuffer {
@@ -43,7 +43,7 @@ export class __PullIntoDescriptor {
 }
 
 // SetUpReadableByteStreamController
-export function __rbsSetUp(stream: ReadableStream<unknown>, source: __ByteSource, hwm: number, autoAllocateChunkSize: unknown): void {
+export function __rbsSetUp(stream: ReadableStream<unknown>, source: __Source<ReadableByteStreamController>, hwm: number, autoAllocateChunkSize: unknown): void {
   const c = new ReadableByteStreamController(__kInternal, stream, source, hwm, autoAllocateChunkSize);
   stream.__byteController = c;
   const startResult = source.start(c);

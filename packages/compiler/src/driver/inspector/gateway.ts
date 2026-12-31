@@ -154,6 +154,8 @@ export class InspectorGateway {
   private arrivedAt = 0;
   private thrown = 0;
   get status(): Status { return this.current; }
+  /** Those who wait for a round look again. */
+  wake(): void { for (const wake of this.updates) wake(); }
   set status(value: Status) {
     const began = value.revision !== this.current.revision && value.state === "building";
     for (const t of this.targets.values()) {
@@ -166,7 +168,7 @@ export class InspectorGateway {
     if (value.state !== "building") this.log(value.state === "error" ? "error" : "info",
       value.diagnostics.length ? encodePacket(value.diagnostics) : value.state);
     for (const c of this.clients) if (c.follows) this.tell(c);
-    for (const wake of this.updates) wake();
+    this.wake();
   }
 
   private tell(c: Frontend): void {
@@ -225,7 +227,7 @@ export class InspectorGateway {
       if (file === undefined) continue;
       const url = fileUrl(file);
       const sites = (functions.get(key) ?? []).map(inst => ({
-        def: inst.func.defIdx, rows: debugRows(inst.func.body, new DebugInfo(key, inst.module.lineStarts, bytes)),
+        def: inst.func.defIdx, rows: debugRows(inst.func.body, new DebugInfo(key, inst.module.lineStarts, bytes), key),
       }));
       const image = { key, generation, url, sites, hash: sha256Bytes(bytes), source: new TextDecoder().decode(bytes) };
       this.images.push(image);
@@ -393,7 +395,7 @@ export class InspectorGateway {
         for (const [key, r] of this.pending) if (r.client === c) {
           this.finish(key, undefined, { code: RPC_ERROR.UNAVAILABLE, message: "Client disconnected" });
         }
-        for (const wake of this.updates) wake();
+        this.wake();
         for (const t of this.targets.values()) this.control(t, c, undefined, "disconnect");
         // What the control owner looks at ends with the last control client: nobody hears of it, and it costs a tree for each scene.
         if (control && ![...this.clients].some(o => o.control)) for (const t of this.targets.values()) {
@@ -566,7 +568,7 @@ export class InspectorGateway {
       t.paused = true;
       if (!this.targets.get(this.focus)?.paused) this.focus = t.thread;
       this.hot.set(t.id, true);
-      for (const wake of this.updates) wake();
+      this.wake();
       if (t.thread !== 0) {
         for (const client of this.clients) {
           if (this.policies.get(client.owner)?.enabled && ![...client.sessions.values()].some(a => a.target === t)) this.attach(client, t, false);

@@ -420,8 +420,12 @@ test('files of one save that arrive as separate changes end at the saved program
   const three = source('import { three } from "./bad.js";', 'three()');
   await step(main, three, /"code":"HOT_ABORTED_INIT"[^]*\n/, 'two');
   assert.doesNotMatch(await step(main, three, /"code":"HOT_ABORTED_INIT"[^]*\n/, 'two'), /now=three/);
-  // The repaired module brings the saved program, and a late change of main.ts keeps it.
+  // The repaired module brings the saved program. A late change of main.ts, which that round has read, starts no round and keeps it.
   await step(bad, 'export function three(): string { return "three"; }\n', /"code":"HOT_APPLIED"[^]*\n/, 'three');
-  assert.doesNotMatch(await step(main, three, /"code":"no_patch"[^]*\n/, 'three'), /now=two/);
+  const repaired = w.getStderr().length;
+  writeFileSync(main, three);
+  await waitForMatch(() => w.getStderr().slice(repaired), /(?:now=three\n[^]*){20}/);
+  await step(main, three.replace('three()', 'three() + "!"'), /"code":"HOT_APPLIED"[^]*\n/, 'three!');
+  assert.doesNotMatch(w.getStderr().slice(repaired), /now=two|no_patch/);
   assert.doesNotMatch(w.getStderr(), /\[hot-restart\]/);
 });

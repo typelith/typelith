@@ -1,5 +1,5 @@
 import { errorFrames, errorFramesText, objectGetProperty } from "lith:internal:runtime";
-import { is, str } from "lith:internal:core";
+import { internal, is, nonEnumerable, str } from "lith:internal:core";
 // Error classes (packages/std/lib.d.ts: Error, TypeError, RangeError, SyntaxError, ReferenceError,
 // EvalError, URIError; AggregateError lives in promise.ts).
 // There is no prototype chain. `name`, `message` and `cause` are prototype-level defaults in JS: a
@@ -24,8 +24,8 @@ export class Error {
     if (options !== undefined && "cause" in options) this.cause = objectGetProperty(options, "cause");
   }
 
-  /** As in V8 the header is that of the first read. */
-  get stack(): string | undefined {
+  /** As in V8 an own property, whose header is that of the first read. */
+  @nonEnumerable get stack(): string | undefined {
     const stack = this.#stack;
     if (is.undefined(stack) || is.string(stack)) return stack as string | undefined;
     const frames = errorFramesText(stack);
@@ -38,7 +38,8 @@ export class Error {
     this.#stack = stack;
   }
 
-  @reflect
+  // Called by the runtime, which reaches it by the key of an internal member.
+  @internal @reflect
   static fromNative(message: string, name: string, code?: string): Error {
     if (name === "AbortError") return new DOMException(message, name);
     if (name === "TypeError") {
@@ -101,6 +102,8 @@ function legacyCode(name: string): number {
   return 0;
 }
 
+// In JS `name` and `code` are accessors of the prototype: no list of own keys has them.
+@nonEnumerable
 export class DOMException extends Error {
   readonly code: number;
   constructor(message?: string, name?: string) {
@@ -162,8 +165,8 @@ export class URIError extends Error {
 // SuppressedError (explicit resource management, ES2026): an error raised while disposing
 // that suppressed an earlier one.
 export class SuppressedError extends Error {
-  error: unknown;
-  suppressed: unknown;
+  @nonEnumerable error: unknown;
+  @nonEnumerable suppressed: unknown;
   constructor(error: unknown, suppressed: unknown, message?: string) {
     super(message);
     this.error = error;

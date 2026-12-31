@@ -1,4 +1,4 @@
-// @lapisui/browser on Android: the pure mapping, then end to end on the emulator. test/android/browser-main.ts is built
+// @lapisui/browser on Android: end to end on the emulator. test/android/browser-main.ts is built
 // into a signed APK (dev and release) and started; it opens a URL through openInApp. The platform's ActivityTaskManager is the ground
 // truth: the resumed activity and the VIEW intent it was started with (`dumpsys activity`). The AOSP emulator image has no Custom Tabs
 // provider, so the app takes the `fallback: "external"` path and the system's default browser (WebView Shell) opens the URL. A Custom
@@ -8,24 +8,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-
-import { colorOf, validateState } from "../src/host/android-map.ts";
-import { adb, afterPrefix, buildApk, installAndStart, logLines, shell, skipReason, stopApp, waitLog, registerDriftTest } from "../../bindgen-android/test-support/e2e.mjs";
+import { adb, afterPrefix, buildApk, installAndStart, logLines, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2ebrowser";
 const skip = skipReason();
-registerDriftTest(test, assert, PKG);
-
-test("CSS colors and OAuth state validation", () => {
-  assert.equal(colorOf("#336699"), 0xff336699 | 0);
-  assert.equal(colorOf("#fff"), -1);
-  assert.equal(colorOf("#000"), 0xff000000 | 0);
-  assert.throws(() => colorOf("red"), { code: "UNSUPPORTED_OPTION" });
-  assert.equal(validateState("lithauth://callback?code=1&state=abc", "abc"), true);
-  assert.equal(validateState("lithauth://callback?code=1&state=wrong", "abc"), false);
-  assert.equal(validateState("lithauth://callback?state=abc&state=abc", "abc"), false);
-});
 
 for (const mode of ["dev", "release"]) {
   test(`a lith APK opens a URL in the system browser through @lapisui/browser (${mode})`, { skip }, async () => {

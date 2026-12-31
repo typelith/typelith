@@ -9,6 +9,7 @@ import { devModuleUnit, emitDevUnits, rtBindingsOf } from "../src/driver/pipelin
 import { releaseLowering } from "../src/mir/pipeline/release-pipeline.ts";
 import { framePointerAttrs, UnitBuilder } from "../src/emit/ir/m5-unit.ts";
 import { DebugInfo } from "../src/emit/debug/m5-debug.ts";
+import { MirBody } from "../src/mir/ir/body.ts";
 import { sym } from "../src/emit/ir/m5-mangle.ts";
 import { computeLineStartsUtf8, utf8OffsetToUtf16LineCol } from "../src/fe/diag.ts";
 import { findLibLlvm, openLlvm } from "../../host-node/src/libllvm.mjs";
@@ -217,11 +218,16 @@ console.log(pair(5));`, { stdClosure: true }, { "scale.ts": `export function adj
   const units = emitDevUnits(fe, { layoutHash: 1n, layoutSymbol: "lith_layout_v1", abi: checkoutAbi, lineTables: true, debugInfo: true }, releaseLowering());
   const ll = units.find(u => u.name === sym.moduleUnit("demo:main.ts")).llText;
   assert.doesNotMatch(ll, /lith_inspect_poll/);
-  const scopes = new Set([...ll.matchAll(/!(\d+) = distinct !DILexicalBlock\(/g)].map(m => m[1]));
+  // A variable of a copied function is in the scope of that function, and each copy has its own call
+  const scopeOf = (name) => new Set([...ll.matchAll(new RegExp(`!(\\d+) = distinct !DISubprogram\\(name: "${name}",`, "g"))].map(m => m[1]));
   const vars = [...ll.matchAll(/!(\d+) = distinct !DILocalVariable\(name: "scaled", scope: !(\d+), file: !\d+, line: 3,/g)];
-  assert.ok(new Set(vars.filter(m => scopes.has(m[2])).map(m => m[2])).size >= 2);
+  const twice = new Set(vars.filter(m => scopeOf("twice").has(m[2])).map(m => m[1]));
+  const calls = new Map([...ll.matchAll(/!(\d+) = !DILocation\(line: \d+, column: \d+, scope: !(\d+), inlinedAt: !(\d+)\)/g)].map(m => [m[1], { scope: m[2], call: m[3] }]));
+  const copies = [...ll.matchAll(/#dbg_value\([^!]*!(\d+), !DIExpression\(\), !(\d+)\)/g)].filter(m => twice.has(m[1]) && calls.has(m[2])).map(m => calls.get(m[2]));
+  assert.ok(new Set(copies.map(c => c.call)).size >= 2 && copies.every(c => scopeOf("twice").has(c.scope)), JSON.stringify(copies));
   const file = ll.match(/!(\d+) = !DIFile\(filename: "scale.ts"/);
-  assert.ok(file && ll.match(/DILocalVariable\(name: "adjusted", scope: !\d+, file: !(\d+), line: 2,/)?.[1] === file[1]);
+  const adjusted = ll.match(/DILocalVariable\(name: "adjusted", scope: !(\d+), file: !(\d+), line: 2,/);
+  assert.ok(file && adjusted?.[2] === file[1] && scopeOf("adjust").has(adjusted[1]));
   for (const name of ["alias", "first", "second"]) assert.ok(ll.includes(`DILocalVariable(name: "${name}",`), name);
   const llvm = openLlvm(findLibLlvm());
   try {
@@ -244,8 +250,10 @@ it("keeps line information when a UTF-16 column exceeds LLVM's 16-bit field", ()
   const debug = new DebugInfo("app:long.ts", starts, bytes);
   debug.location(42, 65535);
   debug.location(42, 65536);
-  debug.lexicalScope(42, 65536, { moduleKey: "app:inline.ts", lineStarts: starts });
+  const body = new MirBody();
+  const copy = body.addInlinedSite(65536, { defKey: "app:inline.ts#f", module: { moduleKey: "app:inline.ts", lineStarts: starts }, site: 65535 });
+  debug.placeOf(42, body, copy);
   assert.match(debug.text(), /!DILocation\(line: 2, column: 65535,/);
   assert.match(debug.text(), /!DILocation\(line: 2, column: 0,/);
-  assert.match(debug.text(), /!DILexicalBlock\(scope: !42, file: !\d+, line: 2, column: 0\)/);
+  assert.match(debug.text(), /!DILocation\(line: 2, column: 0, scope: !\d+, inlinedAt: !\d+\)/);
 });

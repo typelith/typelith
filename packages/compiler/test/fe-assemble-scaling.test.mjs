@@ -214,9 +214,6 @@ describe("front-end assembly, HIR hash-consing, and T2-T6 deterministic scaling"
     assert.equal(classes.isSubclassOf(subKey, baseKey), true);
     assert.equal(canonCalls, 2);
     canonCalls = 0;
-    assert.equal(classes.isStrictSubclassOf(subKey, baseKey), true);
-    assert.equal(canonCalls, 2);
-    canonCalls = 0;
     assert.deepEqual(classes.projectSuperclassArgs(subKey, [], baseKey), []);
     assert.equal(canonCalls, 2);
     canonCalls = 0;

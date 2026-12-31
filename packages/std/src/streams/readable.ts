@@ -32,7 +32,7 @@ import {
 // Spec snapshot: https://streams.spec.whatwg.org/commit-snapshots/312b67e396a8511a2a984eb90ce4b2e00283c366/
 //
 // The abstract operations keep their specification names (lowerCamel, `__rs*`). The underlying
-// source is an internal interface (__ReadableSource: start / pull / cancel); a user's
+// source is an internal interface (__Source: start / pull / cancel); a user's
 // UnderlyingSource dictionary is one implementation (__UserSource), tee branches, ReadableStream.from
 // and the readable side of a TransformStream are others, and the native sources
 // (HTTP bodies, files) will be more. Read requests are objects too (__ReadRequest), so internal
@@ -49,14 +49,14 @@ export const R_ERRORED = 2;
 
 // ---- internal interfaces ----------------------------------------------------------------------
 
-// The underlying source algorithms of a default controller (startAlgorithm / pullAlgorithm /
-// cancelAlgorithm of SetUpReadableStreamDefaultController).
-export abstract class __ReadableSource {
+// The underlying source algorithms of a controller of class C (startAlgorithm / pullAlgorithm / cancelAlgorithm of
+// SetUpReadableStreamDefaultController and SetUpReadableByteStreamController).
+export abstract class __Source<C> {
   // may throw; the result is wrapped with "a promise resolved with"
-  abstract start(c: ReadableStreamDefaultController<unknown>): unknown;
-  // null: a native source (streams-native.ts) that calls __rsControllerPullDone itself when the pull has finished, so
-  // that bridging a channel does not make a promise per chunk
-  abstract pull(c: ReadableStreamDefaultController<unknown>): Promise<unknown> | null;
+  abstract start(c: C): unknown;
+  // null: a native source (fs/native-io.ts) that calls __rsControllerPullDone / __rbsPullDone / __rbsPullFailed itself when
+  // the pull has finished, so that bridging a channel does not make a promise per chunk
+  abstract pull(c: C): Promise<unknown> | null;
   abstract cancel(reason: unknown): Promise<unknown>;
 }
 
@@ -70,6 +70,7 @@ export function __isReadableStream(x: unknown): x is ReadableStream<unknown> {
 
 @internal
 export class ReadableStream<R> extends __PlatformObject {
+  get "@@toStringTag"(): string { return "ReadableStream"; }
   __state: number = R_READABLE;
   __reader: ReadableStreamDefaultReader<unknown> | ReadableStreamBYOBReader | null = null;
   __storedError: unknown = undefined;
@@ -107,11 +108,11 @@ export class ReadableStream<R> extends __PlatformObject {
       if (!is.undefined(s.size)) throw new RangeError("The strategy for a byte stream cannot have a size function");
       const hwm = __sHighWaterMark(s, 0);
       if (autoAllocate === 0) throw new TypeError("autoAllocateChunkSize must be greater than 0");
-      __rbsSetUp(this as ReadableStream<unknown>, new __UserByteSource(underlyingSource, startFn, pullFn, cancelFn), hwm, autoAllocate);
+      __rbsSetUp(this as ReadableStream<unknown>, new __UserSource<ReadableByteStreamController>(underlyingSource, startFn, pullFn, cancelFn), hwm, autoAllocate);
       return;
     }
     const hwm = __sHighWaterMark(s, 1);
-    __rsSetUpDefaultController(this as ReadableStream<unknown>, new __UserSource(underlyingSource, startFn, pullFn, cancelFn), hwm, s.size);
+    __rsSetUpDefaultController(this as ReadableStream<unknown>, new __UserSource<ReadableStreamDefaultController<unknown>>(underlyingSource, startFn, pullFn, cancelFn), hwm, s.size);
   }
 
   static from<T>(asyncIterable: unknown): ReadableStream<T> {
@@ -188,6 +189,7 @@ export class ReadableStream<R> extends __PlatformObject {
 
 @internal
 export class ReadableStreamDefaultReader<R> extends __PlatformObject {
+  get "@@toStringTag"(): string { return "ReadableStreamDefaultReader"; }
   __stream: ReadableStream<unknown> | null = null;
   __closedPromise: Promise<unknown>;
   __readRequests: RingQueue<__ReadRequest>;
@@ -287,9 +289,9 @@ export class ReadableStreamDefaultController<R> {
   __size: unknown;
   __hwm: number;
   // the algorithms; null once cleared (ReadableStreamDefaultControllerClearAlgorithms)
-  __source: __ReadableSource | null;
+  __source: __Source<ReadableStreamDefaultController<unknown>> | null;
 
-  constructor(stream: ReadableStream<unknown>, source: __ReadableSource, hwm: number, size: unknown) {
+  constructor(stream: ReadableStream<unknown>, source: __Source<ReadableStreamDefaultController<unknown>>, hwm: number, size: unknown) {
     this.__stream = stream;
     this.__size = size;
     this.__hwm = hwm;
@@ -316,7 +318,7 @@ export class ReadableStreamDefaultController<R> {
 }
 
 // CreateReadableStream
-export function __rsCreate(source: __ReadableSource, hwm: number, size: unknown): ReadableStream<unknown> {
+export function __rsCreate(source: __Source<ReadableStreamDefaultController<unknown>>, hwm: number, size: unknown): ReadableStream<unknown> {
   const stream = new ReadableStream<unknown>(__kInternal);
   __rsSetUpDefaultController(stream, source, hwm, size);
   return stream;
@@ -394,14 +396,6 @@ export function __rsControllerCanCloseOrEnqueue(c: ReadableStreamDefaultControll
 
 // ==== byte streams ====================================================================
 
-// The underlying byte source algorithms (SetUpReadableByteStreamController's start / pull / cancel).
-export abstract class __ByteSource {
-  abstract start(c: ReadableByteStreamController): unknown;
-  // null: a native source (native-io.ts) that calls __rbsPullDone / __rbsPullFailed itself
-  abstract pull(c: ReadableByteStreamController): Promise<unknown> | null;
-  abstract cancel(reason: unknown): Promise<unknown>;
-}
-
 // ---- ReadableByteStreamController (§4.7) -----------------------------------------------------------
 
 @internal
@@ -418,9 +412,9 @@ export class ReadableByteStreamController {
   __queueTotalSize: number = 0;
   __hwm: number;
   // the algorithms; null once cleared
-  __source: __ByteSource | null;
+  __source: __Source<ReadableByteStreamController> | null;
 
-  constructor(token: unknown, stream: ReadableStream<unknown>, source: __ByteSource, hwm: number, autoAllocateChunkSize: unknown) {
+  constructor(token: unknown, stream: ReadableStream<unknown>, source: __Source<ReadableByteStreamController>, hwm: number, autoAllocateChunkSize: unknown) {
     if (token !== __kInternal) throw new TypeError("Illegal constructor");
     this.__stream = stream;
     this.__autoAllocateChunkSize = autoAllocateChunkSize;
@@ -460,7 +454,7 @@ export class ReadableByteStreamController {
 }
 
 // CreateReadableByteStream
-export function __rbsCreate(source: __ByteSource, hwm: number): ReadableStream<unknown> {
+export function __rbsCreate(source: __Source<ReadableByteStreamController>, hwm: number): ReadableStream<unknown> {
   const stream = new ReadableStream<unknown>(__kInternal);
   __rbsSetUp(stream, source, hwm, undefined);
   return stream;
@@ -587,16 +581,16 @@ export const __kInternal = new __Internal();
 
 type __SourceView = { autoAllocateChunkSize: unknown; cancel: unknown; pull: unknown; start: unknown; type: unknown };
 
-class __UserSource extends __ReadableSource {
+class __UserSource<C> extends __Source<C> {
   constructor(public source: unknown, public startFn: unknown, public pullFn: unknown, public cancelFn: unknown) {
     super();
   }
-  start(c: ReadableStreamDefaultController<unknown>): unknown {
+  start(c: C): unknown {
     const f = this.startFn;
     if (is.undefined(f)) return undefined;
     return (f as __Callback1).call(this.source, c);
   }
-  pull(c: ReadableStreamDefaultController<unknown>): Promise<unknown> {
+  pull(c: C): Promise<unknown> {
     const f = this.pullFn;
     if (is.undefined(f)) return __sResolved(undefined);
     return __sInvokeRaw1(this.source, f, c);
@@ -683,7 +677,7 @@ function __rsNumReadRequests(stream: ReadableStream<unknown>): number {
 }
 
 // SetUpReadableStreamDefaultController
-function __rsSetUpDefaultController(stream: ReadableStream<unknown>, source: __ReadableSource, hwm: number, size: unknown): void {
+function __rsSetUpDefaultController(stream: ReadableStream<unknown>, source: __Source<ReadableStreamDefaultController<unknown>>, hwm: number, size: unknown): void {
   const c = new ReadableStreamDefaultController<unknown>(stream, source, hwm, size);
   stream.__controller = c;
   const startResult = source.start(c);
@@ -766,23 +760,3 @@ function __rsControllerPullSteps(c: ReadableStreamDefaultController<unknown>, rr
   __rsControllerCallPullIfNeeded(c);
 }
 
-class __UserByteSource extends __ByteSource {
-  constructor(public source: unknown, public startFn: unknown, public pullFn: unknown, public cancelFn: unknown) {
-    super();
-  }
-  start(c: ReadableByteStreamController): unknown {
-    const f = this.startFn;
-    if (is.undefined(f)) return undefined;
-    return (f as __Callback1).call(this.source, c);
-  }
-  pull(c: ReadableByteStreamController): Promise<unknown> {
-    const f = this.pullFn;
-    if (is.undefined(f)) return __sResolved(undefined);
-    return __sInvokeRaw1(this.source, f, c);
-  }
-  cancel(reason: unknown): Promise<unknown> {
-    const f = this.cancelFn;
-    if (is.undefined(f)) return __sResolved(undefined);
-    return __sInvoke1(this.source, f, reason);
-  }
-}

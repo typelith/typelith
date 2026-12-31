@@ -1,5 +1,5 @@
 //! The system clipboard of the desktop session for `@lapisui/clipboard`: the host's backend (`lapis_host::clipboard`:
-//! X11 CLIPBOARD, Wayland ext-data-control) as compositor methods. Kinds are numbers: 0 text, 1 html, 2 png, 3 url. The
+//! X11 CLIPBOARD, Wayland data-control) as compositor methods. Kinds are numbers: 0 text, 1 html, 2 png, 3 url. The
 //! window's text fields reach the same backend through lapis-host's edit hooks (`pasteboard_*`).
 use super::LapisCompositor;
 use lapis_host::clipboard::{self, Backend, Content, Kind};

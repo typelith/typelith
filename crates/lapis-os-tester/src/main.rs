@@ -195,7 +195,7 @@ mod mac {
         match serde_json::from_str(line).map_err(|e| e.to_string())? {
             Ping => {
                 return Ok(
-                    json!({"ok":true,"preflight":os::preflight_access(),"screenLocked":os::screen_locked(),"nowNs":os::now_ns()}),
+                    json!({"ok":true,"preflight":os::preflight_access(),"screenLocked":os::screen_locked(),"presents":os::presents(),"nowNs":os::now_ns()}),
                 )
             }
             Click {

@@ -134,8 +134,7 @@ export type WorkerTaskHandler<TPayload, TReply> = (
 
 /**
  * Environment of one dispatch of module compiles (wire form of WorkerHandlerEnv, converted in fe/worker-env.ts): structured-clonable data only,
- * restored in the Worker and passed to executeWorkerModulePayload. Function-valued options (t4Helpers, t5Options) cannot cross threads; the
- * session reports an ICE for them with a non-inline pool. The typed macro runner belongs to the pool (assembled by the pool's host, not sent with tasks); `macroRunner` says which kind the session uses.
+ * restored in the Worker and passed to executeWorkerModulePayload. The typed macro runner belongs to the pool (assembled by the pool's host, not sent with tasks); `macroRunner` says which kind the session uses.
  */
 export interface WorkerEnvWire {
   /** Typed macro runner of the session host: "noop" for NoopMacroRunner, else "host" (the pool needs an equivalent runner or reports an ICE; it must not run as Noop). */

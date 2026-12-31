@@ -99,4 +99,4 @@ Rules of the design:
 
 ## Tests
 
-`crates/lapis-edit` replays scripted platform callback sequences (`script.rs`) and uses a virtual platform that plays the main thread. Editor tests are in `packages/lapis-editor/test`; a gate tier runs a randomized edit test with a printed seed.
+`crates/lapis-edit` replays scripted platform callback sequences (`tests/support/script.rs`) and uses a virtual platform that plays the main thread. Editor tests are in `packages/lapis-editor/test`; a gate tier runs a randomized edit test with a printed seed.

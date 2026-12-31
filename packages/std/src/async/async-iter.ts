@@ -18,13 +18,13 @@ import { is, str, internal } from "lith:internal:core";
 // (__afsNext / __afsReturn / __afsThrow) over the runtime's sync iteration state __Iter.
 // Async generators of our own are called directly (their methods cannot be replaced).
 
-import { __PlatformObject } from "../values/platform.js";
+import { __PlatformObject, type __Shown } from "../values/platform.js";
 import { TypeError } from "../values/errors.js";
 import { RingQueue } from "../streams/queue.js";
 import { __isPrimitive } from "../values/core.js";
 import { __rt_toString } from "../values/core.js";
 import { Promise, __AsyncCo, resolvePromiseValue, __promiseThen, __rejectPromise, __resolvePromise } from "./promise.js";
-import { __Iter, __iterClose, __iterCloseQuiet, __iterNextFull, __rt_iterOpen, __iterResumeAbrupt } from "../collections/iter.js";
+import { plainIterator, __Iter, __iterClose, __iterCloseQuiet, __iterNextFull, __rt_iterOpen, __iterResumeAbrupt } from "../collections/iter.js";
 
 // ---- async generator objects (§27.6) --------------------------------------------------------
 
@@ -123,6 +123,8 @@ export class __AsyncGenerator extends __AsyncCo {
   "@@asyncIterator"(): __AsyncGenerator {
     return this;
   }
+  get "@@toStringTag"(): string { return "AsyncGenerator"; }
+  @internal override __shown(): __Shown { return plainIterator("AsyncGenerator"); }
 }
 
 function __agRequest(r: __AgRequest | undefined): __AgRequest {

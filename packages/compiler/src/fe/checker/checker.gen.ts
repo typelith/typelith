@@ -262,6 +262,8 @@ export const declaredType = (c: Checker, s: Sym): Type => q.declaredType(c, s) a
 export const exportSymbol = (c: Checker, s: Sym): Sym => q.exportSymbol(c, s) as Sym;
 export const signatureOf = (c: Checker, n: Node): Sig => q.signatureOf(c, n) as Sig;
 export const writtenReturnType = (c: Checker, s: Sig): Type => q.writtenReturnType(c, s) as Type;
+export const widenedReturnType = (c: Checker, s: Sig, more: Type): Type => q.widenedReturnType(c, s, more) as Type;
+export const callbackParameter = (c: Checker, s: Sig, argument: Node, j: number): Type => q.callbackParameter(c, s, argument, j) as Type;
 export const constraintOf = (c: Checker, t: Type): Type => q.constraintOf(c, t) as Type;
 export const defaultOf = (c: Checker, t: Type): Type => q.defaultOf(c, t) as Type;
 export const awaitedOperand = (c: Checker, t: Type): Type => q.awaitedOperand(c, t) as Type;

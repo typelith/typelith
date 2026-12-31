@@ -25,6 +25,8 @@ use std::string::String;
 use std::sync::atomic::{AtomicPtr, Ordering};
 use std::vec::Vec;
 
+use lith_core::jit_exec::ObjectDwarf;
+
 mod dwarf;
 mod elf;
 mod macho;
@@ -45,15 +47,15 @@ pub struct Frame {
 const SHOWN: usize = 10;
 
 struct Loaded {
-    sections: [&'static [u8]; 7],
+    sections: ObjectDwarf,
     next: *const Loaded,
 }
 // Of code that was loaded while the program ran. A list that only grows, read while another thread adds to it.
 static LOADED: AtomicPtr<Loaded> = AtomicPtr::new(std::ptr::null_mut());
 
-/// For an object of such code: its DWARF sections, in the order of `DWARF_SECTIONS`. The code and they stay mapped, and
+/// For an object of such code: its DWARF sections. The code and they stay mapped, and
 /// no two objects share an address, so a return address is in the tables of one object at most.
-pub fn add_loaded(sections: [&'static [u8]; 7]) {
+pub fn add_loaded(sections: ObjectDwarf) {
     let node = Box::into_raw(Box::new(Loaded { sections, next: std::ptr::null() }));
     let mut head = LOADED.load(Ordering::Relaxed);
     loop {
@@ -66,7 +68,7 @@ pub fn add_loaded(sections: [&'static [u8]; 7]) {
     }
 }
 
-fn loaded() -> impl Iterator<Item = [&'static [u8]; 7]> {
+fn loaded() -> impl Iterator<Item = ObjectDwarf> {
     let mut at: *const Loaded = LOADED.load(Ordering::Acquire);
     std::iter::from_fn(move || {
         // SAFETY: a published node is never changed or freed.
@@ -132,8 +134,7 @@ fn read_frames(pcs: &[usize]) -> Vec<Frame> {
     };
     let patches: Vec<Tables> = loaded()
         .filter_map(|[line, info, abbrev, str_, line_str, str_offsets, addr]| {
-            // The addresses in them are where the patch was linked to. A patch comes without the lists of ranges, so a call that was
-            // inlined in several pieces has no frame of its own.
+            // The addresses in them are where the patch was linked to. The lists of ranges are for inlined calls, and development code has none.
             let sections = dwarf::Sections { line, info, abbrev, str_, line_str, str_offsets, addr, ranges: &[], rnglists: &[] };
             Tables::of_sections(&sections, None, false, 0, pcs)
         })

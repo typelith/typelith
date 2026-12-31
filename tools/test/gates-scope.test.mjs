@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { resolvesAlike } from "../gates/base.mjs";
 import { changedFiles, mergeBase } from "../gates/change.mjs";
-import { inputsOf, linksUnbuilt, REPO_ROOT, select as selected, unfollowed, unread } from "../gates/scope.mjs";
+import { laterThan, inputsOf, linksUnbuilt, REPO_ROOT, select as selected, unfollowed, unread } from "../gates/scope.mjs";
 
 const src = "packages/compiler/src/", test = name => `packages/compiler/test/${name}.test.mjs`;
 /** What a change runs besides the tests of the selection, which every change runs. */
@@ -94,7 +94,9 @@ describe("what a changed file reaches", () => {
 
   it("what a shared file only lists is no input of all that read it", () => {
     doesNot("packages/lapis/src/styling/color.ts", "packages/db/test/e2e-sqlite.test.mjs");
-    doesNot(src + "fe/diag.ts", "rust/clippy");
+    doesNot(src + "fe/diag.ts", "rust/clippy", "rust/checker");
+    doesNot("packages/std/src/text/hex.ts", "rust/checker");
+    for (const path of ["crates/lith-checker/src/config.rs", "tsrs/typelith.patch"]) does(path, "rust/checker");
     doesNot("packages/lapis-kit/src/tabs.tsx", "packages/compiler/test/gate-boundaries.test.mjs");
     doesNot("packages/clipboard/src/index.ts", "tools/test/ci-plan.test.mjs", "tools/test/gates-base.test.mjs");
     doesNot("crates/lith-db-sqlite/src/lib.rs", "packages/compiler/test/driver-target.test.mjs");
@@ -130,13 +132,10 @@ describe("what a changed file reaches", () => {
     does("tools/corpus/package.json", "compiler/corpus-dev"); // it said of what kind the modules below it are
   });
 
-  it("the generator of Android bindings runs each test that compares with it", () => {
-    const { files, root } = inputsOf(), drift = [...files].filter(file => file.startsWith("packages/") && file.endsWith(".test.mjs") && readFileSync(join(root, file), "utf8").includes("registerDriftTest("));
-    assert.ok(drift.length > 20);
-    for (const path of ["packages/bindgen-android/bindgen/gen-module.sh", src + "bindgen/jvm/jvm-lower.ts"]) {
-      const chosen = select([path]).files;
-      assert.deepEqual(drift.filter(file => !chosen.has(file)), [], path);
-    }
+  it("the Android bindings are compared when one, its script, its class or the generator changes", () => {
+    const speech = "packages/speech/";
+    for (const path of [speech + "src/gen/android.gen.ts", speech + "bindgen/android/gen.sh", speech + "lith-native.json", "crates/lapis-host/android/lith/lapis/LapisSpeech.java",
+      "packages/bindgen-android/bindgen/gen-module.sh", src + "bindgen/jvm/jvm-lower.ts"]) does(path, test("bindgen-android-packages"));
     doesNot(src + "bindgen/jvm/jvm-lower.ts", "compiler/corpus-dev", "rust/default");
   });
 
@@ -287,4 +286,10 @@ describe("the change", () => {
     assert.equal(resolvesAlike(dir.path, base, file), false);
     assert.equal(resolvesAlike(dir.path, base, "packages/new/package.json"), false);
   });
+});
+
+it("a suite that reads the change and that only a later tier has is named", () => {
+  const helper = select(["packages/bindgen-android/test-support/e2e.mjs"]), names = tier => laterThan(tier, helper).map(({ id }) => id);
+  assert.deepEqual([names("mr"), names("daily")], [["packages/android"], []]);
+  assert.deepEqual(laterThan("mr", select(["package.json"])), []);
 });

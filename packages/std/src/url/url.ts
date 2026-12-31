@@ -1,5 +1,5 @@
 import { internal } from "lith:internal:core";
-import { __PlatformObject } from "../values/platform.js";
+import { __PlatformObject, __fields, type __Shown } from "../values/platform.js";
 import { TypeError } from "../values/errors.js";
 import { SET_USERINFO, encodeString, parseUrlencoded, usv, URLSearchParams } from "./url-search-params.js";
 import {
@@ -267,6 +267,11 @@ export class URL extends __PlatformObject {
 
   toString(): string { return this.href; }
   toJSON(): string { return this.href; }
+  get "@@toStringTag"(): string { return "URL"; }
+  @internal override __shown(): __Shown {
+    return __fields("URL", ["href", this.href, "origin", this.origin, "protocol", this.protocol, "username", this.username, "password", this.password, "host", this.host, "hostname", this.hostname,
+      "port", this.port, "pathname", this.pathname, "search", this.search, "searchParams", this.searchParams, "hash", this.hash], "URL {}");
+  }
 }
 
 export {

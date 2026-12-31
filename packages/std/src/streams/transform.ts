@@ -10,7 +10,7 @@ import {
   __sRejected, __sResolve, __sResolved, __sStrategy, __sThen, __sUpon, type __Callback1,
 } from "./stream-util.js";
 import {
-  ReadableStream, ReadableStreamDefaultController, __ReadableSource, __rsControllerCanCloseOrEnqueue, __rsControllerClose,
+  ReadableStream, ReadableStreamDefaultController, __Source, __rsControllerCanCloseOrEnqueue, __rsControllerClose,
   __rsControllerEnqueue, __rsControllerError, __rsControllerGetDesiredSize, __rsControllerPullDone, __rsControllerHasBackpressure, __rsCreate, __rsIsErrored,
 } from "./readable.js";
 import { WritableStream, WritableStreamDefaultController, __WritableSink, __wsControllerErrorIfNeeded, __wsCreate, __wsIsErrored, __wsIsErroring, __wsSinkWriteDone, __wsSinkWriteFailed } from "./writable.js";
@@ -19,6 +19,7 @@ type __TransformerView = { cancel: unknown; flush: unknown; readableType: unknow
 
 @internal
 export class TransformStream<I, O> extends __PlatformObject {
+  get "@@toStringTag"(): string { return "TransformStream"; }
   __readable: ReadableStream<unknown>;
   __writable: WritableStream<unknown>;
   __backpressure: boolean = false;
@@ -157,7 +158,7 @@ class __TransformSink extends __WritableSink {
   }
 }
 
-class __TransformSource extends __ReadableSource {
+class __TransformSource extends __Source<ReadableStreamDefaultController<unknown>> {
   ts: TransformStream<unknown, unknown>;
   constructor(ts: TransformStream<unknown, unknown>, public startPromise: Promise<unknown>) {
     super();

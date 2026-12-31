@@ -84,7 +84,7 @@ fn canceled_upload_and_reset() {
     ui.reset();
 }
 #[test]
-fn decoder_errors_and_file_boundary() {
+fn decoder_errors() {
     for (name, code) in [("progressive.jpg", 23), ("garbage.png", 1)] {
         assert_eq!(
             image::decode(&std::fs::read(format!("{ROOT}{name}")).unwrap())
@@ -94,13 +94,7 @@ fn decoder_errors_and_file_boundary() {
         );
     }
     assert_eq!(image::decode(b"garbage").unwrap_err().0, 1);
-    assert_eq!(image::decode_data("data:,abc").unwrap_err().0, 5);
-    for code in 1..=3 {
-        assert_eq!(
-            image::decode_file("x", |_| Err(code)).unwrap_err().0,
-            100 + code
-        );
-    }
+    assert_eq!(decode_data("data:,abc").unwrap_err().0, 5);
 }
 #[test]
 fn all_truncations_are_bounded() {
@@ -203,11 +197,14 @@ fn additional_native_goldens() {
             ),
         ] {
             assert_eq!(
-                image::checksum(&image::decode_data(&data).unwrap().pixels),
+                image::checksum(&decode_data(&data).unwrap().pixels),
                 hash
             );
         }
     }
+}
+fn decode_data(uri: &str) -> image::Result<image::Decoded> {
+    image::decode_data_units(&uri.encode_utf16().collect::<Vec<_>>())
 }
 fn base64(bytes: &[u8]) -> String {
     let abc = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -335,16 +332,6 @@ fn utf16_surrogates_are_not_lossy() {
         image::checksum(&image::decode_data_units(&units).unwrap().pixels),
         150406400
     );
-    let path = [b'a' as u16, 0x7ff, 0xd83d, 0xde00, 0xd800, 0];
-    let d = image::decode_file_units(&path, |bytes| {
-        assert_eq!(
-            bytes,
-            &[0x61, 0xdf, 0xbf, 0xed, 0xa0, 0xbd, 0xed, 0xb8, 0x80, 0xed, 0xa0, 0x80, 0]
-        );
-        Ok(fixture.to_vec())
-    })
-    .unwrap();
-    assert_eq!(image::checksum(&d.pixels), 150406400);
     let mut icons = lapis::icons::Icons::default();
     let packet = icons.register_units(&[0xd800, 0x174, 116]).unwrap();
     assert_eq!(packet.data, vec![0, 0x74]);

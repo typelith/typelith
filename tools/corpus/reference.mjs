@@ -272,8 +272,10 @@ export function nodeRun(c, shims, scratch, root = TRACE) {
   const header = c.directives.includes.map((p) => readFileSync(resolve(dirname(c.file), p), "utf8") + "\n").join("");
   const emit = (file, text) => {
     if (modules.has(file)) return modules.get(file);
-    const out = join(dir, `module-${modules.size}.mjs`);
+    const data = file.endsWith(".json");
+    const out = join(dir, `module-${modules.size}.${data ? "json" : "mjs"}`);
     modules.set(file, out);
+    if (data) { writeFileSync(out, text); return out; } // Node reads it as it is
     const unshimmed = [...text.matchAll(/["']lith:([a-z-]+)["']/g)].map((m) => m[1]).find((n) => !shims.LITH_NODE_MODULES.includes(n));
     if (unshimmed !== undefined) throw Object.assign(new Error("skip"), { skip: `lith:${unshimmed} has no Node implementation (not in packages/host-node/src/lith; ${relative(TRACE, file)})` });
     const js = ts.transpile(text, shims.decoratorOptions(ts, text, { fileName: file, ...TRANSPILE }));

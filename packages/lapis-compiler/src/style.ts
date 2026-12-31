@@ -9,9 +9,9 @@ export type { StyleLookup } from "./style-lookup.js";
 //   reg.styleOf("flex gap-2 hover:bg-blue-600")   → StyleId (same literal, same number; an unknown class throws UiStyleError naming the class)
 //   reg.table()                                    → array of numbers (argument of registerStyles; number 0 is the empty style)
 //
-// Each StyleId is a list of conditional records (req / forbid are state word bits, rank is the variant order), each of COND_FIELDS + FIELDS.length numbers,
-// in the order decoded by crates/lapis/src/ui/style.rs. Conflicts: within a rank a later class overrides an earlier one (Tailwind orders by CSS order; here by writing
-// order). The theme (theme.ts, lith.theme.ts) can extend the scales; class strings joined at run time use classTable / combine.
+// Each StyleId is a list of conditional records (req / forbid are state word bits, rank is the variant order), as table() describes.
+// Conflicts: within a rank a later class overrides an earlier one (Tailwind orders by CSS order; here by writing order).
+// The theme (theme.ts, lith.theme.ts) can extend the scales; class strings joined at run time use classTable / combine.
 
 
 import { CURSOR, FIELDS, BIT, BIT2, BIT3, BIT4 } from './generated/style-fields.js';
@@ -1697,13 +1697,9 @@ export class StyleRegistry {
     return (1 << k) >>> 0;
   }
 
-  /**
-   * Arguments of registerGroupVariants: 4 numbers per group-* / peer-* predicate (kind, name bit, state word bit, second state word bit);
-   * when a predicate looks at a data-state value the list starts with -5 and has 5 numbers each (the 5th is the value number).
-   */
+  /** Arguments of registerGroupVariants: 5 numbers per group-* / peer-* predicate (kind, name bit, state word bit, second state word bit, data-state value number). */
   groupTable(): number[] {
-    if (this.groupVariants.some((g) => g[4] !== 0)) return [-5, ...this.groupVariants.flat()];
-    return this.groupVariants.flatMap((g) => g.slice(0, 4));
+    return this.groupVariants.flat();
   }
 
   /** Whether the style table uses the embedded monospace font (records with fontFamily = mono): only then the style module registers the lith-mono outlines */
@@ -1718,37 +1714,22 @@ export class StyleRegistry {
   }
 
   /**
-   * Arguments of registerStyles: [StyleId count S, breakpoints sm md lg xl 2xl (px), record count per StyleId (S numbers), records…];
-   * each record is [req, forbid, rank, req2, forbid2, FIELDS…].
+   * Arguments of registerStyles, read by `UiStyle::register` of crates/lapis/src/ui/style.rs: [StyleId count S, breakpoints sm md lg xl 2xl (px),
+   * container count, container sizes…, theme color count, [light, dark]…, record count per StyleId (S numbers), records…];
+   * each record is [reference count, references…, req, forbid, rank, req2, forbid2, reqContainer, forbidContainer, phase, stateEq, FIELDS…].
    */
-  table(first = 0, calcBase = 0, frameBase = 0, append = false): number[] {
+  table(first = 0, calcBase = 0, frameBase = 0): number[] {
     const styles = this.styles.slice(first);
-    // extended: with container conditions, or a record has non-zero values after the first SHORT_FIELDS fields (zIndex, mask4 and newer fields come after)
-    // -8: records have one more condition, the data-state value number; written only when some record uses it, other programs' tables are unchanged
-    const stated = styles.some(s => s.recs.some(r => r.stateEq));
-    const phased = stated || styles.some(s => s.recs.some(r => r.phase));
-    const tokens = phased || styles.some(s => s.recs.some(r => r.refs !== undefined));
-    const extended = tokens || append || styles.some((s) => s.recs.some((r) => r.reqContainer || r.forbidContainer || (r.props["mask3"]! & EXTENDED_MASK3) ||
-      serialize(r.props).slice(SHORT_FIELDS).some((v) => v !== 0)));
-    const out: number[] = extended
-      ? [-2, styles.length, ...this.scales.screens, this.scales.containers.size, ...this.scales.containers.values()]
-      : [styles.length, ...this.scales.screens];
-    if (tokens) {
-      out[0] = stated ? -8 : phased ? -6 : -4;
-      out.push(-colorSlots.length);
-      for (const name of colorSlots) {
-        const pair = this.scales.colors.get(name)!;
-        out.push(pair.light, pair.dark ?? pair.light);
-      }
+    const out: number[] = [styles.length, ...this.scales.screens, this.scales.containers.size, ...this.scales.containers.values()];
+    out.push(colorSlots.length);
+    for (const name of colorSlots) {
+      const pair = this.scales.colors.get(name)!;
+      out.push(pair.light, pair.dark ?? pair.light);
     }
     for (const s of styles) out.push(s.recs.length);
     for (const s of styles) for (const r of s.recs) {
-      if (tokens) out.push(r.refs?.length ?? 0, ...(r.refs ?? []));
-      out.push(r.req, r.forbid, r.rank, r.req2, r.forbid2);
-      if (extended) out.push(r.reqContainer ?? 0, r.forbidContainer ?? 0);
-      if (phased) out.push(r.phase ?? 0);
-      if (stated) out.push(r.stateEq ?? 0);
-      out.push(...serialize(r.props).slice(0, extended ? FIELDS.length : SHORT_FIELDS));
+      out.push(r.refs?.length ?? 0, ...(r.refs ?? []), r.req, r.forbid, r.rank, r.req2, r.forbid2, r.reqContainer ?? 0, r.forbidContainer ?? 0, r.phase ?? 0, r.stateEq ?? 0,
+        ...serialize(r.props));
     }
     // with calc, followed by [calc count C, C × CALC_TERMS coefficients]; with keyframes also [keyframe count K, serializeKeyframes of each]
     // (then the calc count is written even if 0)
@@ -1767,16 +1748,6 @@ export class StyleRegistry {
   }
 
 }
-
-/** Fields per record in the short (non-extended) table: the records written before container queries / zIndex. */
-export const SHORT_FIELDS = 123;
-/** Number of leading condition fields in a serialized record (req, forbid, rank, req2, forbid2). */
-export const COND_FIELDS = 5;
-/** Fixed header of the table: count + 5 breakpoints. */
-export const TABLE_HEADER = 6;
-
-/** mask3 bits 17–29 (container type and later fields): their fields lie beyond the first 123, so the table uses the extended layout. */
-const EXTENDED_MASK3 = 0x3ffe0000;
 
 /** The serialized record (FIELDS order). */
 export function serialize(p: StyleProps): number[] {
@@ -1825,7 +1796,7 @@ export class StyleSession implements StyleLookup {
   private batch(base: number, calc: number, frames: number, table: number[]): number[] {
     return [-3, base, calc, frames, this.reg.attrVariants.length, this.reg.groupVariants.length, ...table];
   }
-  initialTable(): number[] { return this.batch(0, 0, 0, this.reg.table(0, 0, 0, true)); }
+  initialTable(): number[] { return this.batch(0, 0, 0, this.reg.table()); }
   inlineCalc(terms: number[]): number { return this.reg.calcIndex(terms); }
   attrVariants(): string[] { return this.reg.attrVariants; }
   stateValues(): string[] { return this.reg.stateValues; }
@@ -1884,9 +1855,9 @@ export class StyleSession implements StyleLookup {
       const recs = reg.resolve(key);
       for (const t of fresh) if (reg.isWebOnly(t)) throw new UiStyleError(t, key, "Web-only");
       reg.styles.push({ literal: key, recs });
-      const table = reg.table(base, calc, frames, true);
+      const table = reg.table(base, calc, frames);
       const signature = (calc === reg.calcs.list.length && frames === reg.keyframes.list.length
-        ? table : reg.table(base, reg.calcs.list.length, reg.keyframes.list.length, true)).join(",");
+        ? table : reg.table(base, reg.calcs.list.length, reg.keyframes.list.length)).join(",");
       const existing = this.encoded.get(signature);
       if (existing !== undefined && calc === reg.calcs.list.length && frames === reg.keyframes.list.length
           && attrs === reg.attrVariants.length && states === reg.stateValues.length && groups === reg.groupVariants.length && names === reg.groupNames.length) {

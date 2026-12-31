@@ -174,16 +174,6 @@ export function Array$join<T>(self: T[], sep?: unknown): string {
   return __arrayJoin(self, s, n);
 }
 
-// A shared method value: the receiver is supplied at the call, rather than captured at the read.
-function join(this: unknown, separator?: unknown): string {
-  if (!is.array(this)) throw new TypeError("Array.prototype.join called on incompatible receiver");
-  return Array$join(this as unknown[], separator);
-}
-export function __rt_value_Array$prototype$join(self: unknown): (this: unknown, separator?: unknown) => string {
-  if (!is.array(self)) throw new TypeError("Cannot read properties of null or undefined");
-  return join;
-}
-
 export function Array$reverse<T>(self: T[]): T[] {
   const len = arr.len(self);
   let i = 0;
@@ -608,7 +598,7 @@ export function __arrayLikeToArray(o: unknown, lenV: unknown): unknown[] {
   return r;
 }
 
-export function __lib_Array$prototype$length<T>(self: T[]): number {
+export function __lib_get_Array$prototype$length<T>(self: T[]): number {
   return arr.len(self);
 }
 

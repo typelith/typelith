@@ -140,11 +140,13 @@ On macOS, `sensors` is marked "no" for its orientations only: motion samples and
 | Platform | Behaviour |
 | --- | --- |
 | iOS | A build accepts `backgroundTasks` in `lapis.app.json` and declares them, but nothing runs them; `schedule` rejects |
+| Android | Android 15 and later put several notices of an application into one group. A click on the group opens the application and gives no `interactions()` event |
 | Windows | `notifications.createChannel` does nothing and `channelId` is ignored |
 | Windows | `biometrics` with `biometric-only`, the default, also accepts the Hello PIN |
 | Windows | `keychain/biometric` asks Hello before reading, but the item is not bound to it: other programs of the user can read it |
 | Windows | Passkey option `residentKey: "preferred"` has no effect |
 | Linux | `notifications.cancel`, and replacing by id, miss notices of an earlier run |
+| Linux | On GNOME a click on a notification raises the window only of an installed program: one with a `.desktop` file that has the name of the program's file, or that name as its `StartupWMClass`. Another window only asks for attention |
 | Linux | Indeterminate progress draws no bar; a reply button is a plain button |
 | Linux | `biometrics` shows no prompt: `reason` is not displayed |
 | macOS | `interactions({ activateWindow: false })` has no effect |
@@ -155,6 +157,8 @@ Also:
 
 - Linux audio and video playback use `liblapis_av.so`, built by `node crates/lapis-av/native/build.mjs`, and PulseAudio.
 - Linux implementations reach system services over D-Bus (portals, BlueZ, Secret Service and others), so they need a desktop session that provides them.
+- GeoClue needs an agent in the session that may allow programs (GNOME has one; elsewhere `geoclue-demo-agent`). Without one, `location` says `denied` after five seconds.
+- The clipboard on Wayland needs a compositor with data-control (Sway, KDE Plasma) or Xwayland (GNOME).
 - Passkeys on Android need Android 14 (API 34) and a credential provider.
 - macOS `storekit`, `notifications` and the full calendar and contacts permissions need an application bundle and fail with `BUNDLE_REQUIRED` otherwise.
 

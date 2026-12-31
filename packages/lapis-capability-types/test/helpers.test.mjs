@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { ownBytes, PlatformError } from "../src/index.ts";
+import { eachChunk, ownBytes, PlatformError } from "../src/index.ts";
 import { queued, queuedFeed } from "../src/feed.ts";
 import { assertHost } from "./support/contracts.mjs";
 
@@ -17,6 +17,23 @@ test("browser teardown completes after a failed spawn", async t => {
     if (previous === undefined) delete process.env.CHROME;
     else process.env.CHROME = previous;
   }
+});
+
+test("eachChunk gives the chunks in order, and cancels the source when the writer fails without waiting for it", async () => {
+  const bytes = numbers => new Uint8Array(numbers);
+  const written = [];
+  await eachChunk(ReadableStream.from([bytes([1, 2]), bytes([]), bytes([3])]), async chunk => { written.push([...chunk]); });
+  assert.deepEqual(written, [[1, 2], [3]]);
+
+  const full = new Error("disk full");
+  let cancelled;
+  const source = new ReadableStream({
+    pull(controller) { controller.enqueue(bytes([1])); },
+    cancel(reason) { cancelled = reason; return new Promise(() => {}); },
+  });
+  await assert.rejects(eachChunk(source, () => { throw full; }), e => e === full);
+  assert.equal(cancelled, full);
+  assert.equal(source.locked, false);
 });
 
 test("EventFeed.fail() drains queued items, rejects once, then returns done", async () => {

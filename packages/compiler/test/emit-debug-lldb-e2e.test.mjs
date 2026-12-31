@@ -64,6 +64,53 @@ it("LLDB reads parameters and SSA locals at a TypeScript breakpoint in release",
   assert.match(args, /boxed = .*"world"/);
 });
 
+it("LLDB stops in a function that release copied from another module, and shows it with its callers", t => {
+  const lldb = findDebugger("lldb");
+  if (!lldb) return t.skip("NOT RUN: no lldb (LITH_LLVM or PATH)");
+  using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-dwarf-inline-"));
+  const src = join(tmp.path, "main.ts"), exe = join(tmp.path, "main");
+  writeFileSync(join(tmp.path, "scale.ts"), [
+    "export const seen: number[] = [];",
+    "export function scale(value: number, by: number): number {",
+    "  const scaled = value * by;",
+    "  const rounded = Math.floor(scaled);",
+    '  if (rounded > 1e9) throw new RangeError("too large " + rounded);',
+    "  return rounded + note(scaled);",
+    "}",
+    "function note(what: number): number {",
+    "  const noted = what + 0.5;",
+    "  seen.push(noted);",
+    "  return noted;",
+    "}",
+  ].join("\n"));
+  writeFileSync(src, [
+    'import { scale, seen } from "./scale.js";',
+    "function twice(n: number): number {",
+    "  const doubled = n * 2;",
+    "  seen.push(doubled);",
+    "  return scale(doubled, 3);",
+    "}",
+    "for (const s of [1, 20]) if (seen.length < 100) console.log(twice(s + seen.length));",
+  ].join("\n"));
+  const debug = (...commands) => execFileSync(lldb, ["-b", "-x", ...["settings set target.disable-aslr false", ...commands].flatMap(c => ["-o", c]), exe], { encoding: "utf8" });
+  for (const profile of [["--release"], []]) {
+    buildProgram([src, ...profile, "--debug-info", "--jobs", "4", "-o", exe], {});
+    // Each statement runs once in both calls of `twice`, also one of which the fast path was copied and the slow one is a call
+    const lines = ["scale.ts:3", "scale.ts:4", "scale.ts:6", "scale.ts:9", "scale.ts:10", "main.ts:3", "main.ts:4"];
+    // The call of the copied function has no instruction left in release: it is the line of its caller in the stack below
+    if (profile.length === 0) lines.push("main.ts:5");
+    const list = debug(...lines.map((l) => l.split(":")).map(([file, line]) => `breakpoint set -G true --file ${file} --line ${line}`), "run", "breakpoint list")
+      .split("(lldb) breakpoint list")[1];
+    const hits = lines.map((l, k) => `${l} ${list.match(new RegExp(`^${k + 1}: .*hit count = (\\d+)`, "m"))?.[1] ?? "no place"}`);
+    assert.deepEqual(hits, lines.map((l) => `${l} 2`), profile.join());
+    if (profile.length === 0) continue;
+    const output = debug("breakpoint set --file scale.ts --line 4", "run", "bt", "frame variable");
+    assert.match(output, /stop reason = breakpoint/);
+    assert.match(output, /`scale at scale\.ts:4:\d+ \[inlined\]\n\s+frame #\d: .*`twice.* at main\.ts:5:\d+/);
+    assert.match(output.split("(lldb) frame variable")[1], /by = 3\n[^]*scaled = 6\n/);
+  }
+});
+
 // A constructor's receiver and a switch's lexical bindings are SSA variables with no source binding of their own.
 it("a development build with -g compiles a receiver and switch bindings that meet a parameter", () => {
   const dir = mkdtempSync(join(tmpdir(), "lith-debug-synthetic-"));

@@ -13,46 +13,38 @@ import { GENERATED } from "../build/native-stamp.mjs";
 import { pack, secondsOf } from "../ci/pack.mjs";
 import { checkPin, jobsOf, leftOut, needsBuild } from "../ci/plan.mjs";
 import { differences, runWith } from "../ci/verdict.mjs";
-import { suiteById, SUITES } from "../gates/catalogue.mjs";
+import { inTier, MACHINES, suiteById, SUITES } from "../gates/catalogue.mjs";
 
 const step = (id, more = {}) => ({ id, run: true, ...more });
-const work = (id, job, seconds, splits = false, needs = []) => ({ id, job, seconds, splits, needs });
-const shape = jobs => jobs.map(job => [job.name, job.minutes, job.runs.map(({ id, shard }) => id + (shard && " " + shard))]);
+const work = (id, job, seconds, needs = []) => ({ id, job, seconds, needs });
+const shape = jobs => jobs.map(job => [job.name, job.minutes, job.runs]);
 
 test("a job is what the rows name, whole, and short ones join in the order of the catalogue", () => {
-  const long = [work("a/a", "one", 1000), work("b/b", "two", 700), work("a/c", "one", 100, true), work("c/c", "three", 600)];
+  const long = [work("a/a", "one", 1000), work("b/b", "two", 700), work("a/c", "one", 100), work("c/c", "three", 600)];
   assert.deepEqual(shape(pack(long, { fill: 900 })), [["one", 18, ["a/a", "a/c"]], ["two", 12, ["b/b"]], ["three", 10, ["c/c"]]]);
   const short = [work("a/a", "one", 300), work("b/b", "two", 800), work("c/c", "three", 600)];
   assert.deepEqual(shape(pack(short, { fill: 900 })), [["one, three", 15, ["a/a", "c/c"]], ["two", 13, ["b/b"]]]);
   assert.equal(pack([work("a/a", "one", 10), work("b/b", "two"), work("c/c", "three", 10)], { fill: 900 }).map(({ name }) => name).join("; "), "one, three; two");
   assert.equal(pack([work("b/b", "two")], { fill: 900 })[0].minutes, undefined);
-  assert.deepEqual(pack([work("a/a", "one", 10, false, ["lith"]), work("b/b", "two", 10, false, ["browser", "lith"])], { fill: 900 })[0].needs, ["browser", "lith"]);
+  assert.deepEqual(pack([work("a/a", "one", 10, ["lith"]), work("b/b", "two", 10, ["browser", "lith"])], { fill: 900 })[0].needs, ["browser", "lith"]);
 });
 
-test("only a job over the limit is cut, and only then it has a number", () => {
-  const items = [work("a/a", "one", 600), work("a/b", "one", 1200, true)];
-  assert.deepEqual(shape(pack(items, { fill: 900, limit: 1800 })), [["one", 30, ["a/a", "a/b"]]]);
-  assert.deepEqual(shape(pack(items, { fill: 900, limit: 1000 })), [["one 1/2", 20, ["a/a", "a/b 1/2"]], ["one 2/2", 10, ["a/b 2/2"]]]);
-  assert.deepEqual(shape(pack([work("a/a", "one", 600)], { fill: 900, limit: 100 })), [["one", 10, ["a/a"]]]);
+test("where machines are few the jobs are those that are named, and one that no name has is an error", () => {
+  const items = [work("a/a", "one", 600), work("b/b", "two", 1200), work("c/c", "three", 60)], together = { "x and y": ["one", "three"], z: ["two"] };
+  assert.deepEqual(shape(pack(items, { fill: 900, together })), [["x and y", 11, ["a/a", "c/c"]], ["z", 20, ["b/b"]]]);
+  assert.throws(() => pack([work("d/d", "four", 1)], { together }), /has "four"/);
 });
 
-test("no job loses a run, gets one twice, or a machine without what its suites need", () => {
-  // check.yml runs the job `checks`
-  const all = SUITES.filter(({ id, job }) => job !== "checks" && !id.startsWith("build/")).map(({ id }) => step(id));
-  for (const [platform, limit] of [["linux-x64", undefined], ["linux-arm64", 600], ["macos-arm64", 7200]]) {
-    const { jobs, notRun } = jobsOf(all, { platform, limit }), parts = new Map();
-    for (const { runs, needs } of jobs) for (const { id, shard } of runs) {
-      parts.set(id, [...parts.get(id) ?? [], shard]);
-      for (const need of suiteById(id).needs) assert.ok(needs.includes(need), `${id} needs ${need}`);
-    }
-    for (const [id, shards] of parts) {
-      const count = Number(shards[0].split("/")[1] ?? 1);
-      if (limit === undefined) assert.equal(count, 1, id);
-      assert.deepEqual(shards.sort((a, b) => Number(a.split("/")[0]) - Number(b.split("/")[0])), count === 1 ? [""] : Array.from({ length: count }, (_, i) => `${i + 1}/${count}`), id);
-    }
+test("no job loses a suite, gets one twice, or a machine without what its suites need, and its name says what is in it", () => {
+  // check.yml runs the job `checks`, and no plan has the tier of a release
+  const all = SUITES.filter(suite => inTier(suite, "daily") && suite.job !== "checks" && !suite.id.startsWith("build/")).map(({ id }) => step(id));
+  for (const platform of Object.keys(MACHINES)) {
+    const { jobs, notRun } = jobsOf(all, { platform });
+    for (const { runs, needs } of jobs) for (const id of runs) for (const need of suiteById(id).needs) assert.ok(needs.includes(need), `${id} needs ${need}`);
     // what a platform cannot run is named, not forgotten
-    assert.deepEqual([...parts.keys(), ...notRun.map(line => line.split(":")[0])].sort(), all.map(({ id }) => id).sort(), platform);
+    assert.deepEqual([...jobs.flatMap(({ runs }) => runs), ...notRun.map(line => line.split(":")[0])].sort(), all.map(({ id }) => id).sort(), platform);
     assert.equal(new Set(jobs.map(({ name }) => name)).size, jobs.length);
+    for (const { name } of jobs) assert.doesNotMatch(name, /\d/, "a number of parts says nothing to who reads it");
   }
   assert.ok(jobsOf([step("compiler/instructions")]).notRun[0].startsWith("compiler/instructions: no "));
 });
@@ -64,8 +56,8 @@ test("the suites of a job all wait for the build of the toolchain, or none does"
 test("a job that starts beside the build has no suite that needs what it makes", () => {
   assert.deepEqual(["lean/proofs", "lean/types", "rust/default", "std/node", "compiler/inspector"].map(id => needsBuild(suiteById(id))), [false, true, false, true, true]);
   const { jobs } = jobsOf([step("build/lith"), step("check/tsc"), step("lean/proofs"), step("compiler/e2e", { run: false })]);
-  assert.deepEqual(jobs.map(({ runs }) => runs.map(({ id }) => id)), [["lean/proofs"]]);
-  assert.deepEqual(jobsOf([step("check/tsc")], { checks: true }).jobs.map(({ runs }) => runs[0].id), ["check/tsc"]);
+  assert.deepEqual(jobs.map(({ runs }) => runs), [["lean/proofs"]]);
+  assert.deepEqual(jobsOf([step("check/tsc")], { checks: true }).jobs.map(({ runs }) => runs[0]), ["check/tsc"]);
 });
 
 test("a suite is as long as recorded, one with fewer files shorter", () => {
@@ -194,9 +186,9 @@ test("two lists of the same runtime are compared in all their parts", () => {
 });
 
 test("on a Mac the job with the release corpus is asked for last", () => {
-  const steps = ["compiler/corpus-release", "compiler/e2e", "compiler/fuzz-mir"].map(id => ({ id, run: true }));
-  const times = { "compiler/corpus-release": 9000, "compiler/e2e": 9000, "compiler/fuzz-mir": 9000 };
-  const order = platform => jobsOf(steps, { platform, times }).jobs.map(({ runs }) => runs[0].id);
+  const steps = ["compiler/corpus-release", "compiler/e2e", "compiler/fuzz-release"].map(id => ({ id, run: true }));
+  const times = { "compiler/corpus-release": 9000, "compiler/e2e": 9000, "compiler/fuzz-release": 9000 };
+  const order = platform => jobsOf(steps, { platform, times }).jobs.map(({ runs }) => runs[0]);
   assert.equal(order("macos-arm64").at(-1), "compiler/corpus-release");
   assert.notEqual(order("linux-x64").at(-1), "compiler/corpus-release");
 });

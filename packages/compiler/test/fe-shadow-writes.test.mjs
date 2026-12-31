@@ -33,7 +33,7 @@ console.log(c.bump(), viaView(c));
 /** The probes of `demo:main.ts` after the dev instantiation, and the view's answer for `bump`. */
 async function probes(source, { hotLayout = false } = {}) {
   const out = await compileSource(source, { stdClosure: true });
-  const view = programViewOf(out.program, out.std.index.lang, out.hirModules, undefined, undefined, hotLayout);
+  const view = programViewOf(out.program, out.std.index.lang, out.hirModules, undefined, hotLayout);
   const mir1 = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
   const byFunc = new Map(instantiateModuleDev(view, mir1).map((inst) => [inst.defKey, printFunc(mir1, inst.func)]));
   const text = [...byFunc.values()].join("\n");

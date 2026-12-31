@@ -16,7 +16,7 @@ import { BIND_CATCH, BIND_CONST, BIND_LET } from "../../../hir/shared/bind-kinds
 import { DECL_ENUM } from "../../../hir/tree/segment.ts";
 import { TY_STRING } from "../../../hir/types/type-tags.ts";
 import { aliasedClass } from "../nodes.ts";
-import { checkCaptures, classNode } from "./classes.ts";
+import { classNode } from "./classes.ts";
 import { expr } from "./expressions.ts";
 import { functionNode, predeclare } from "./functions.ts";
 import { defaultDeclaration } from "./module.ts";
@@ -65,7 +65,6 @@ function write(w: Writer, n: Node): number[] {
     }
     case K_ClassDeclaration:
       if (!w.refs.has(n)) return refused(w, n, "a class declaration in this position");
-      if (w.names.localPath(n) !== "") checkCaptures(w, n);
       return [classNode(w, n, TK_CLASS_DECL, 0)];
     case K_IfStatement: {
       const otherwise = elseStatement(n) ? single(w, elseStatement(n)) : 0, test = expr(w, expression(n));
@@ -156,7 +155,6 @@ function variables(w: Writer, list: Node): number[] {
       continue;
     }
     if (cls && w.refs.has(cls)) {
-      if (w.names.localPath(cls) !== "") checkCaptures(w, cls);
       out.push(classNode(w, cls, TK_CLASS_DECL, 0));
       continue;
     }

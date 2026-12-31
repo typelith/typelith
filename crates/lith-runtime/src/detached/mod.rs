@@ -45,14 +45,9 @@ impl Scope {
     /// All fields are initialized, counted edges balance, and no external aliases
     /// or pins survive this call. External byte owners must permit release on any
     /// thread. Generated metadata must have process lifetime when sent.
-    pub unsafe fn detach(self, root: Value) -> Result<Detached, Error> {
+    pub unsafe fn detach(mut self, root: Value) -> Result<Detached, Error> {
         let needs_metadata = validate(&self.heap, root)?;
-        Ok(self.finish(root, needs_metadata))
-    }
-
-    /// Commit only after validation and any transfer of buffer ownership.
-    unsafe fn finish(mut self, root: Value, needs_metadata: bool) -> Detached {
-        Detached {
+        Ok(Detached {
             pages: Some(self.heap.allocator.detach()),
             root,
             program: if needs_metadata {
@@ -60,7 +55,7 @@ impl Scope {
             } else {
                 CompiledTrace::EMPTY
             },
-        }
+        })
     }
 }
 impl Drop for Scope {
@@ -187,14 +182,6 @@ unsafe impl Visitor for Validate<'_> {
         }
     }
 }
-fn external_storage(source: &BytesSource) -> usize {
-    match source {
-        BytesSource::External(e) => e.length,
-        BytesSource::Owned { capacity } => *capacity,
-        _ => 0,
-    }
-}
-
 unsafe fn validate(heap: &Heap, mut root: Value) -> Result<bool, Error> {
     let mut visitor = Validate {
         allocator: &heap.allocator,

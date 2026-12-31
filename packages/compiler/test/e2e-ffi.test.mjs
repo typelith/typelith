@@ -136,6 +136,17 @@ pointer callback result number throws TypeError
 int64 callback result bigint throws TypeError
 pointer callback result bigint throws TypeError
 int64 after the failures -> 9n
+callback int8: true true true true
+callback uint8: true true true true
+callback int16: true true true true
+callback uint16: true true true true
+callback int32: true true true true true true true true
+callback uint32: true true true true true true
+callback int64: true true true true
+callback uint64: true true true
+callback float: true true true true true true
+callback double: true true true true true true
+callback pointer: true true true
 `;
 
 for (const mode of ["dev", "release"]) {

@@ -90,6 +90,7 @@ export interface REQUIRED_RT_ITEMS {
   __rt_taSetU8C: (v: import("../../std/src/binary/buffer.js").Uint8ClampedArray, k: number, value: unknown) => unknown;
   __rt_tdzGet: (v: unknown, name: string) => unknown;
   __rt_tdzHole: () => unknown;
+  __rt_rejectMethod: (o: unknown, key: string, what: string) => void;
   __rt_templateObject: (cooked: (string | undefined)[], raw: string[]) => readonly string[];
   __rt_throwRangeError: (msg: string) => never;
   __rt_throwReferenceError: (msg: string) => never;
@@ -101,7 +102,6 @@ export interface REQUIRED_RT_ITEMS {
   __rt_typedArrayGet: (receiver: __TypedArray, index: number) => number | undefined;
   __rt_typedArraySet: (receiver: __TypedArray, index: number, value: unknown) => unknown;
   __rt_typeof: (x: unknown) => string;
-  __rt_value_Array$prototype$join: typeof import("../../std/src/collections/array.js").__rt_value_Array$prototype$join;
 }
 
 type Std = typeof import("../../std/src/index.js") & typeof import("../../std/src/collections/dataview.js");

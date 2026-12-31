@@ -1,5 +1,5 @@
-/** Opcodes (VmOp of crates/lapis/src/wire.rs; checked by packages/lapis/test/motion/values.test.mjs). */
-export const VM = { magic: 0x4c560001, sub: 2, mul: 3, ge: 11, select: 17, clamp: 58, interp: 60, mixColor: 61, out: 62 } as const;
+import { MAX_CODE, MAX_CONST, MAX_IN, MAX_REGS, OP, VM_MAGIC } from './ops.gen.js';
+export const VM = { magic: VM_MAGIC, sub: OP.Sub, mul: OP.Mul, ge: OP.Ge, select: OP.Select, clamp: OP.Clamp, interp: OP.Interp, mixColor: OP.MixColor, out: OP.Out } as const;
 export class TooLarge extends RangeError {}
 export class ProgramBuilder {
   readonly consts: number[] = [];
@@ -9,7 +9,7 @@ export class ProgramBuilder {
   outs = 0;
   readonly inputs: number;
   constructor(inputs: number) {
-    if (inputs > 16) throw new TooLarge('compositor function is too large: ' + inputs + ' parameters (max 16)');
+    if (inputs > MAX_IN) throw new TooLarge('compositor function is too large: ' + inputs + ' parameters (max ' + MAX_IN + ')');
     this.next = this.inputs = inputs;
   }
   k(v: number): number {
@@ -33,9 +33,9 @@ export class ProgramBuilder {
   out(k: number, a: number): void { this.code.push(VM.out + k * 256 + a * 65536, 0); this.outs = Math.max(this.outs, k + 1); }
   ir(): number[] {
     const n = this.code.length / 2;
-    if (n > 256) throw new TooLarge('compositor function is too large: ' + n + ' instructions (max 256)');
-    if (this.next > 128) throw new TooLarge('compositor function is too large: ' + this.next + ' registers (max 128)');
-    if (this.consts.length > 128) throw new TooLarge('compositor function is too large: ' + this.consts.length + ' constants (max 128)');
+    if (n > MAX_CODE) throw new TooLarge('compositor function is too large: ' + n + ' instructions (max ' + MAX_CODE + ')');
+    if (this.next > MAX_REGS) throw new TooLarge('compositor function is too large: ' + this.next + ' registers (max ' + MAX_REGS + ')');
+    if (this.consts.length > MAX_CONST) throw new TooLarge('compositor function is too large: ' + this.consts.length + ' constants (max ' + MAX_CONST + ')');
     const ir: number[] = [VM.magic, this.inputs, this.outs, this.next, this.consts.length, n];
     for (const c of this.consts) ir.push(c);
     for (const w of this.code) ir.push(w);

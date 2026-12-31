@@ -3,18 +3,17 @@ import { arr, big, const as abi, bytes as storageBytes, is, f64, meta, str } fro
 // relevant parts of lib/internal/util/inspect.js with default options: depth 2,
 // breakLength 80, compact 3, maxArrayLength 100) and hands the line to the host.
 
-import { hostWrite, objectGetOwn, objectHasProperty, reflectClassBase, stringEncodeUtf8, stringUtf8Length, tableCursor, tableNextKey, tableNextValue, tableSize, tableStep } from "lith:internal:runtime";
+import { errorFrames, errorFramesText, hostWrite, objectGetOwn, objectHasProperty, objectOwnKeys, reflectClassBase, stringEncodeUtf8, stringUtf8Length } from "lith:internal:runtime";
 import { Function$name } from "../values/function.js";
-import { Map, Set, __isMap, __isSet } from "../collections/collections.js";
-import { __arrayJoin, __className, __weakBrand, __dateString, __regexpInspect, __toNumber, __rt_toString, __typedArrayInspect } from "../values/core.js";
+import { __arrayJoin, __className, __toNumber, __rt_toString, __tagOf, __typedShown } from "../values/core.js";
 import { __StrBuf, __strOfCode } from "../values/util.js";
 import { __numberToString, parseFloat, parseInt } from "../numbers/numconv.js";
 import { Math$round } from "../numbers/math.js";
-import { __Settleable } from "../values/platform.js";
 import { __cellWidth } from "./cell-width.js";
 import { String$padEnd, String$padStart } from "./string.js";
 import { Error, ReferenceError, TypeError, __errorToString } from "../values/errors.js";
-import { __copyKeys, __isModuleNamespace, __objAccessor, __objClassName, __objHas, __objValue } from "../values/object.js";
+import { __isModuleNamespace, __objAccessor, __objClassName, __objHas, __objValue } from "../values/object.js";
+import { SHOWN_ELEMENTS, SHOWN_ENTRIES, SHOWN_FIELDS, SHOWN_LIST, SHOWN_PAIRS, SHOWN_TEXT, __PlatformObject, __Shown } from "../values/platform.js";
 import { stringifyWithGap } from "../serialization/json.js";
 // One byte buffer: the UTF-8 of the message plus the newline, handed to the host in a single write.
 function log(level: number, message: string): void {
@@ -124,40 +123,19 @@ function formatNumber(x: number): string {
   return __numberToString(x);
 }
 
-function circularIndex(ctx: InspectCtx, v: unknown): number {
-  const n = arr.len(ctx.circular);
-  for (let i = 0; i < n; i++) {
-    if (arr.get(ctx.circular, i) === v) return i + 1;
-  }
+// Position of `v` in `list` from 1, or 0.
+function indexIn(list: unknown[], v: unknown): number {
+  for (let i = 0; i < arr.len(list); i++) if (arr.get(list, i) === v) return i + 1;
   return 0;
 }
 
 function circularRef(ctx: InspectCtx, v: unknown): string {
-  let i = circularIndex(ctx, v);
-  if (i === 0) {
-    const n = arr.len(ctx.circular);
-    arr.push(ctx.circular, v);
-    i = n + 1;
-  }
-  return cat(cat("[Circular *", __numberToString(i)), "]");
-}
-
-function seenHas(ctx: InspectCtx, v: unknown): boolean {
-  const n = arr.len(ctx.seen);
-  for (let i = 0; i < n; i++) {
-    if (arr.get(ctx.seen, i) === v) return true;
-  }
-  return false;
+  if (indexIn(ctx.circular, v) === 0) arr.push(ctx.circular, v);
+  return cat(cat("[Circular *", __numberToString(indexIn(ctx.circular, v))), "]");
 }
 
 function pushStr(a: string[], s: string): void {
-  const n = arr.len(a);
   arr.push(a, s);
-}
-
-function pushSeen(ctx: InspectCtx, v: unknown): void {
-  const n = arr.len(ctx.seen);
-  arr.push(ctx.seen, v);
 }
 
 function remainingText(remaining: number): string {
@@ -182,93 +160,17 @@ function formatValue(ctx: InspectCtx, v: unknown, recurseTimes: number): string 
   if (is.boolean(v)) return (v as boolean) ? "true" : "false";
   if (is.undefined(v)) return "undefined";
   if (is.null(v)) return "null";
+  return formatObject(ctx, v, recurseTimes);
+}
+
+// What the printer shows of a function, an array or an object of the library; null for an object of a program.
+function shownOf(v: unknown): __Shown | null {
   if (is.function(v)) {
-    const base = reflectClassBase(v);
-    return is.undefined(base) ? functionHeader(v) : formatObject(ctx, v, recurseTimes, classHeader(v, base));
+    const base = reflectClassBase(v), isClass = !is.undefined(base);
+    return new __Shown(SHOWN_TEXT, [], isClass ? classHeader(v, base) : functionHeader(v), isClass ? "[Function]" : bracketed(__className(v)));
   }
-  const typed = __typedArrayInspect(v, MAX_ARRAY_LENGTH + 1);
-  if (typed !== null) {
-    const typedName = arr.get(typed, 0) as string;
-    const values = arr.get(typed, 1) as number[];
-    const length = arr.get(typed, 2) as number;
-    const cls = __className(v);
-    const subclass = !str.equals(cls, typedName);
-    let prefix = cat(cat(cat(cls, "("), __numberToString(length)), ")");
-    if (subclass) prefix = cat(cat(cat(prefix, " ["), typedName), "]");
-    if (length === 0) return cat(prefix, " []");
-    if (recurseTimes > ctx.depth) return subclass ? cat(cat(cat(cat("[", cls), " ["), typedName), "]]") : cat(cat("[", typedName), "]");
-    const output = arr.alloc(0) as string[];
-    const len = length < MAX_ARRAY_LENGTH ? length : MAX_ARRAY_LENGTH;
-    for (let i = 0; i < len; i++) pushStr(output, formatNumber(arr.get(values, i) as number));
-    if (length > len) pushStr(output, remainingText(length - len));
-    ctx.currentDepth = recurseTimes + 1;
-    return reduceToSingleString(ctx, output, cat(prefix, " ["), "]", true, recurseTimes + 1, values as unknown[], v);
-  }
-  const isArr = is.array(v);
-  const isMap = __isMap(v);
-  const isSet = __isSet(v);
-  if (!isArr && !isMap && !isSet) {
-    // Date: ISO form or Invalid Date (Node's inspect)
-    const ds = __dateString(v, true);
-    if (ds !== null) return ds;
-    // a RegExp prints as /source/flags (std's RegExp class, identified by its static brand)
-    const rs = __regexpInspect(v);
-    if (rs !== null) return rs;
-    return formatObject(ctx, v, recurseTimes);
-  }
-  if (seenHas(ctx, v)) return circularRef(ctx, v);
-  // empty containers print in full even beyond the depth limit
-  if (isArr && arr.len(v as unknown[]) === 0) return ctx.showHidden ? "[ [length]: 0 ]" : "[]";
-  if (isMap && (v as Map<unknown, unknown>).size === 0) return "Map(0) {}";
-  if (isSet && (v as Set<unknown>).size === 0) return "Set(0) {}";
-  if (recurseTimes > ctx.depth) {
-    if (isArr) return "[Array]";
-    if (isMap) return "[Map]";
-    return "[Set]";
-  }
-  recurseTimes += 1;
-  let braceOpen = "[";
-  let braceClose = "]";
-  const output = arr.alloc(0) as string[];
-  if (isArr) {
-    const arr_ = v as unknown[];
-    const valLen = arr.len(arr_);
-    pushSeen(ctx, v);
-    ctx.currentDepth = recurseTimes;
-    const len = valLen < MAX_ARRAY_LENGTH ? valLen : MAX_ARRAY_LENGTH;
-    for (let i = 0; i < len; i++) {
-      const e = arr.get(arr_, i);
-      if (is.undefined(e)) {
-        pushStr(output, "undefined");
-      } else {
-        ctx.indentationLvl += 2;
-        pushStr(output, formatValue(ctx, e, recurseTimes));
-        ctx.indentationLvl -= 2;
-      }
-    }
-    if (valLen > len) pushStr(output, remainingText(valLen - len));
-    if (ctx.showHidden) pushStr(output, cat("[length]: ", __numberToString(valLen)));
-  } else {
-    const table = isMap ? (v as Map<unknown, unknown>).table : (v as Set<unknown>).table;
-    const size = tableSize(table);
-    const prefix = cat(cat(isMap ? "Map(" : "Set(", __numberToString(size)), ") ");
-    const cursor = tableCursor();
-    braceOpen = cat(prefix, "{");
-    braceClose = "}";
-    pushSeen(ctx, v);
-    ctx.currentDepth = recurseTimes;
-    const len = size < MAX_ARRAY_LENGTH ? size : MAX_ARRAY_LENGTH;
-    ctx.indentationLvl += 2;
-    for (let i = 0; i < len && tableStep(table, cursor); i++) {
-      let s = formatValue(ctx, tableNextKey(table, cursor), recurseTimes);
-      if (isMap) s = cat(cat(s, " => "), formatValue(ctx, tableNextValue(table, cursor), recurseTimes));
-      pushStr(output, s);
-    }
-    if (size > len) pushStr(output, remainingText(size - len));
-    ctx.indentationLvl -= 2;
-  }
-  arr.setLen(ctx.seen, arr.len(ctx.seen) - 1);
-  return reduceToSingleString(ctx, output, braceOpen, braceClose, isArr, recurseTimes, isArr ? (v as unknown[]) : undefined, v);
+  if (is.array(v)) return new __Shown(SHOWN_ELEMENTS, v as unknown[], "", "[Array]");
+  return v instanceof __PlatformObject ? v.__shown(MAX_ARRAY_LENGTH) : __typedShown(v, MAX_ARRAY_LENGTH);
 }
 
 // util.inspect's keyStrRegExp: /^[a-zA-Z_][a-zA-Z_0-9]*$/
@@ -296,19 +198,8 @@ function indentLines(text: string, level: number): string {
   return out.done();
 }
 
-// Object.keys, then the members named by well-known symbols, as Node lists them.
-function inspectedKeys(v: unknown): string[] {
-  const keys = __copyKeys(v);
-  let symbols: string[] | null = null;
-  let n = 0;
-  for (let i = 0; i < arr.len(keys); i++) {
-    const k = arr.get(keys, i) as string;
-    if (isSymbolKey(k)) pushStr(symbols ??= [], k);
-    else arr.set(keys, n++, k);
-  }
-  if (symbols !== null) for (let i = 0; i < arr.len(symbols); i++) arr.set(keys, n + i, arr.get(symbols, i));
-  return keys;
-}
+// As Node lists them, the members named by well-known symbols last. Of an array, only what is not an element.
+function ownKeys(v: unknown): string[] { return objectOwnKeys(v, true, false) as string[]; }
 function isSymbolKey(k: string): boolean {
   if (str.len(k) < 2 || str.code(k, 0) !== 64) return false;
   switch (k) {
@@ -347,79 +238,129 @@ function moduleMember(ctx: InspectCtx, ns: unknown, keys: string[], i: number, r
   return formatValue(ctx, value, recurseTimes);
 }
 
-function formatObject(ctx: InspectCtx, v: unknown, recurseTimes: number, classText = ""): string {
-  if (seenHas(ctx, v)) return circularRef(ctx, v);
-  const cls = __objClassName(v);
-  const weak = __weakBrand(v);
-  if (weak !== null) {
-    return recurseTimes > ctx.depth ? cat(cat("[", weak), "]") : cat(weak, " { <items unknown> }");
-  }
-  const keys = inspectedKeys(v);
-  const promise = meta.stdBrand(v) === abi.BRAND_PROMISE;
-  const module = str.len(cls) === 0 && __isModuleNamespace(v);
-  let header = module ? "[Module: null prototype]" : cls;
-  let visible = arr.len(keys);
-  let multiline = false;
-  if (v instanceof Error) {
-    const stack = v.stack;
-    const text = is.string(stack) && str.len(stack as string) > 0 ? stack as string : __errorToString(v);
-    header = errorHeader(text, v.name, cls);
-    if (str.indexOf(text, "\n    at", 0) < 0) header = cat(cat("[", header), "]");
+// Whether own property `name` is one that is not enumerable: it is not among the first `n` of `keys`.
+function hidesOwn(v: unknown, name: string, n: number, keys: string[]): boolean {
+  for (let i = 0; i < n; i++) if (str.equals(arr.get(keys, i) as string, name)) return false;
+  return __objHas(v, name);
+}
 
-    // AggregateError.errors is an ordinary field here. Inspect it after cause, as Node does.
-    const errors = is.array(objectGetOwn(v, "errors"));
-    visible = 0;
-    for (let i = 0; i < arr.len(keys); i++) {
-      const k = arr.get(keys, i) as string;
-      if (str.equals(k, "stack") || (str.equals(k, "name") && str.indexOf(header, v.name, 0) >= 0)
-          || (errors && str.equals(k, "errors"))) continue;
-      arr.set(keys, visible++, k);
-    }
-    arr.setLen(keys, visible);
-    if (__objHas(v, "cause")) pushStr(keys, "cause");
-    if (errors) pushStr(keys, "errors");
-    header = indentLines(header, ctx.indentationLvl);
-    if (arr.len(keys) === 0) return header;
-    multiline = recurseTimes === 0 || strHas(header, 10);
-  }
-  const n = arr.len(keys);
-  const named = str.len(cls) > 0;
-  if (str.len(classText) > 0) {
-    if (n === 0) return classText;
-    if (recurseTimes > ctx.depth) return "[Function]";
-    header = classText;
-  }
-  if (module) {
-    if (recurseTimes > ctx.depth) return "[Object: null prototype] [Module]";
-    if (n === 0) return cat(header, " {  }");
-  }
-  if (n === 0 && !promise) return named ? cat(cls, " {}") : "{}";
-  if (recurseTimes > ctx.depth) return named ? cat(cat("[", cls), "]") : "[Object]";
-  recurseTimes += 1;
-  pushSeen(ctx, v);
-  ctx.currentDepth = recurseTimes;
-  const output = arr.alloc(0) as string[];
-  if (promise) {
-    ctx.indentationLvl += 2;
-    const result = (v as __Settleable).__settled();
-    pushStr(output, result === null ? "<pending>"
-      : cat(result.rejected ? "<rejected> " : "", formatValue(ctx, result.value, recurseTimes)));
-    ctx.indentationLvl -= 2;
-  }
-  for (let i = 0; i < n; i++) {
+// `key: value` for each of `keys`, of any kind of object. Those from `visible` on are not enumerable, which Node shows by brackets.
+function pushProperties(ctx: InspectCtx, v: unknown, keys: string[], visible: number, output: string[], recurseTimes: number, module: boolean): void {
+  for (let i = 0; i < arr.len(keys); i++) {
     const k = arr.get(keys, i) as string;
     ctx.indentationLvl += 2;
     // An object literal's accessor : util.inspect shows the kind, not the value
     const acc = module ? 0 : __objAccessor(v, k);
-    const text = module ? moduleMember(ctx, v, keys, i, recurseTimes) : acc === 0 ? formatValue(ctx, __objValue(v, keys, i), recurseTimes) : acc === 1 ? "[Getter]" : acc === 2 ? "[Setter]" : "[Getter/Setter]";
+    const text = module ? moduleMember(ctx, v, keys, i, recurseTimes) : acc === 0 ? formatValue(ctx, objectGetOwn(v, k), recurseTimes) : acc === 1 ? "[Getter]" : acc === 2 ? "[Setter]" : "[Getter/Setter]";
     ctx.indentationLvl -= 2;
-    const name = i >= visible ? cat(cat("[", k), "]") : isIdentifierKey(k) ? k
+    const name = i >= visible ? cat(cat("[", k), "]") : k === "__proto__" ? "['__proto__']" : isIdentifierKey(k) ? k
       : isSymbolKey(k) ? cat(cat("Symbol(Symbol.", str.slice(k, 2, str.len(k))), ")") : quoteString(k);
     pushStr(output, cat(cat(name, ": "), text));
   }
+}
+
+function formatObject(ctx: InspectCtx, v: unknown, recurseTimes: number): string {
+  if (indexIn(ctx.seen, v) > 0) return circularRef(ctx, v);
+  const shown = shownOf(v);
+  if (shown !== null) return formatShown(ctx, v, shown, recurseTimes);
+  const cls = __objClassName(v), keys = ownKeys(v);
+  const module = str.len(cls) === 0 && __isModuleNamespace(v);
+  const tag = module ? "" : tagOf(v);
+  let header = module ? "[Module: null prototype]" : withTag(cls, tag);
+  let visible = arr.len(keys);
+  let multiline = false;
+  if (v instanceof Error) {
+    const stack = v.stack;
+    const traced = is.string(stack) && str.len(stack as string) > 0;
+    const text = traced ? stack as string : __errorToString(v);
+    header = errorHeader(text, v.name, cls);
+    if (str.indexOf(text, "\n    at", 0) < 0) header = cat(cat("[", header), "]");
+
+    visible = 0;
+    for (let i = 0; i < arr.len(keys); i++) {
+      const k = arr.get(keys, i) as string;
+      if (str.equals(k, "stack") || (str.equals(k, "name") && str.indexOf(header, v.name, 0) >= 0)) continue;
+      arr.set(keys, visible++, k);
+    }
+    arr.setLen(keys, visible);
+    if (hidesOwn(v, "cause", visible, keys)) pushStr(keys, "cause");
+    if (hidesOwn(v, "errors", visible, keys) && is.array(objectGetOwn(v, "errors"))) pushStr(keys, "errors");
+    if (hidesOwn(v, "suppressed", visible, keys)) {
+      pushStr(keys, "error");
+      pushStr(keys, "suppressed");
+    }
+    header = indentLines(header, ctx.indentationLvl);
+    if (arr.len(keys) === 0) return header;
+    multiline = traced && recurseTimes === 0 || strHas(header, 10);
+  }
+  const n = arr.len(keys);
+  const named = str.len(header) > 0;
+  if (module) {
+    if (recurseTimes > ctx.depth) return "[Object: null prototype] [Module]";
+    if (n === 0) return cat(header, " {  }");
+  }
+  if (n === 0) return named ? cat(header, " {}") : "{}";
+  if (recurseTimes > ctx.depth) return named ? bracketed(str.len(cls) > 0 ? withTag(cls, tag) : header) : "[Object]";
+  return formatBody(ctx, v, null, header, keys, visible, recurseTimes, module, multiline);
+}
+
+// The `Symbol.toStringTag` of an object, "" if it is a property of its own: that is printed with the others.
+function tagOf(v: unknown): string {
+  const tag = __tagOf(v);
+  return str.len(tag) > 0 && __objHas(v, "@\x01toStringTag") ? "" : tag;
+}
+function bracketed(name: string): string { return cat(cat("[", name), "]"); }
+// `Named [Map]`: the class, and the tag where it says something else. `Intl.NumberFormat` says where the class NumberFormat is,
+// and Node prints it in place of the name. A container has its size behind the class.
+function withTag(cls: string, tag: string, size = ""): string {
+  const at = str.len(tag) - str.len(cls), named = str.len(cls) > 0;
+  if (str.len(tag) === 0 || str.equals(cls, tag)) return cat(cls, size);
+  if (named && at > 1 && str.code(tag, at - 1) === 46 && str.equals(str.slice(tag, at, str.len(tag)), cls)) return cat(tag, size);
+  return cat(cat(cat(named ? cls : "Object", size), " "), bracketed(tag));
+}
+
+function formatShown(ctx: InspectCtx, v: unknown, shown: __Shown, recurseTimes: number): string {
+  const { form, added, size } = shown, keys = added ? ownKeys(v) : [];
+  // A map iterator at its end still has braces, unlike an empty map.
+  const empty = arr.len(shown.parts) === 0 && arr.len(keys) === 0 && str.len(shown.note) === 0 && !(ctx.showHidden && is.array(v)) && (form !== SHOWN_LIST || size >= 0);
+  const cls = size < 0 ? "" : __className(v), tag = size < 0 ? "" : tagOf(v);
+  const name = size < 0 ? shown.name : withTag(cls, tag, cat(cat("(", __numberToString(size)), ")"));
+  if (empty && form === SHOWN_TEXT) return name;
+  if (recurseTimes > ctx.depth && shown.deep !== null && !(empty && added)) return shown.deep ?? bracketed(size < 0 ? name : withTag(cls, tag));
+  if (empty && form === SHOWN_ELEMENTS) return str.len(name) === 0 ? "[]" : cat(name, " []");
+  if (empty) return cat(name, " {}");
+  if (added) return formatBody(ctx, v, shown, name, keys, arr.len(keys), recurseTimes, false, false);
+  const inner = new InspectCtx(shown.deep === null ? Infinity : ctx.depth - recurseTimes, ctx.showHidden);
+  return indentLines(formatBody(inner, v, shown, name, keys, 0, 0, false, false), ctx.indentationLvl);
+}
+
+function pushParts(ctx: InspectCtx, v: unknown, shown: __Shown, output: string[], recurseTimes: number): void {
+  const { parts, form, note } = shown, step = form <= SHOWN_LIST ? 1 : 2, count = arr.len(parts) / step, size = shown.size < 0 ? count : shown.size;
+  for (let i = 0; i < count && i < MAX_ARRAY_LENGTH; i++) {
+    const key = arr.get(parts, i * step), text = formatValue(ctx, key, recurseTimes);
+    if (step === 1) { pushStr(output, i === 0 && str.len(note) > 0 ? cat(note, text) : text); continue; }
+    const value = formatValue(ctx, arr.get(parts, i * step + 1), recurseTimes);
+    pushStr(output, form === SHOWN_ENTRIES ? reduceToSingleString(ctx, [text, value], "[", "]", true, recurseTimes, undefined, undefined)
+      : form === SHOWN_PAIRS ? cat(cat(text, " => "), value) : cat(cat(isIdentifierKey(key as string) ? key as string : text, ": "), value));
+  }
+  if (count === 0 && str.len(note) > 0) pushStr(output, note);
+  if (size > MAX_ARRAY_LENGTH) pushStr(output, remainingText(size - MAX_ARRAY_LENGTH));
+  if (ctx.showHidden && is.array(v)) pushStr(output, cat("[length]: ", __numberToString(size)));
+}
+
+// The one place that puts an object together: its parts, then its properties.
+function formatBody(ctx: InspectCtx, v: unknown, shown: __Shown | null, name: string, keys: string[], visible: number, recurseTimes: number, module: boolean, multiline: boolean): string {
+  const array = shown !== null && shown.form === SHOWN_ELEMENTS, output = arr.alloc(0) as string[];
+  recurseTimes += 1;
+  arr.push(ctx.seen, v);
+  ctx.currentDepth = recurseTimes;
+  ctx.indentationLvl += 2;
+  if (shown !== null) pushParts(ctx, v, shown, output, recurseTimes);
+  ctx.indentationLvl -= 2;
+  pushProperties(ctx, v, keys, visible, output, recurseTimes, module);
   arr.setLen(ctx.seen, arr.len(ctx.seen) - 1);
-  const open = str.len(header) > 0 ? cat(header, " {") : "{";
-  return reduceToSingleString(ctx, output, open, "}", false, recurseTimes, undefined, v, multiline);
+  const open = array ? "[" : "{";
+  return reduceToSingleString(ctx, output, str.len(name) === 0 ? open : cat(cat(name, " "), open), array ? "]" : "}", array, recurseTimes, array ? shown!.parts : undefined, v, multiline);
 }
 
 function isBelowBreakLength(output: string[], start: number): boolean {
@@ -445,7 +386,7 @@ function reduceToSingleString(
   multiline = false,
 ): string {
   // `<ref *n>` marks the target of a [Circular *n] reference
-  const ci = circularIndex(ctx, self);
+  const ci = indexIn(ctx.circular, self);
   const base = ci === 0 ? "" : cat(cat("<ref *", __numberToString(ci)), ">");
   const prefix = ci === 0 ? "" : cat(base, " ");
   const entries = arr.len(output);
@@ -676,10 +617,11 @@ export function Console$dir(...args: unknown[]): void {
   log(0, inspectValue(args[0], is.undefined(depth) ? MAX_DEPTH : is.null(depth) ? Infinity : __toNumber(depth)));
 }
 
-// console.trace writes what Node writes without the stack frames: lith has no stack traces 
+// As the `stack` of an error made by the caller: the compiler marks this function like the constructor of one (ProgramView.makesErrors).
 export function Console$trace(...args: unknown[]): void {
+  const frames = errorFramesText(errorFrames());
   const text = __formatLog(args);
-  log(1, str.len(text) === 0 ? "Trace" : cat("Trace: ", text));
+  log(1, cat(str.len(text) === 0 ? "Trace" : cat("Trace: ", text), is.string(frames) ? frames as string : ""));
 }
 
 export {
@@ -693,15 +635,6 @@ export {
   Console$log as __lib_console$log,
 };
 
-// First-class console values use the same methods as calls through the global.
-class ConsoleNamespace {
-  log(...args: unknown[]): void { Console$log(...args); }
-  error(...args: unknown[]): void { Console$error(...args); }
-  warn(...args: unknown[]): void { Console$warn(...args); }
-  info(...args: unknown[]): void { Console$info(...args); }
-  debug(...args: unknown[]): void { Console$debug(...args); }
-  assert(condition?: unknown, ...args: unknown[]): void { Console$assert(condition, ...args); }
-  dir(item?: unknown, options?: unknown): void { Console$dir(item, options); }
-  trace(...args: unknown[]): void { Console$trace(...args); }
-}
+// The console as a value has the functions that are bound under its path (stdObjectMembersOf).
+class ConsoleNamespace {}
 export const __lib_console = new ConsoleNamespace();

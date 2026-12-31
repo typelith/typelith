@@ -2,6 +2,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 @class NSEvent, NSView;
+@protocol MTLCommandBuffer;
 
 uint64_t tester_now_ns(void);
 void tester_open(NSView *view);
@@ -23,6 +24,8 @@ typedef struct {
   uint64_t ticket, start, end, submit, presented;
   bool dropped;
 } TesterFrame;
+void tester_tick(void);
+void tester_completed(id<MTLCommandBuffer> command);
 void tester_drawable_begin(void);
 void tester_drawable_end(bool acquired);
 TesterFrame tester_frame(uint32_t id, uint64_t ticket);

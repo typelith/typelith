@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clickCompletion, gestureCompletion, keyCompletion, modifiers } from "../src/session.ts";
+import { clickCompletion, gestureCompletion, keyCompletion, modifiers, refusal } from "../src/session.ts";
 import { encodePng } from "../../compiler/src/driver/inspector/png.ts";
+import { skipKind } from "../../../tools/gates/test-skips.mjs";
 import { pixelDiff, percentile, assertHitchRatio, assertLatencyBudgetCheck, assertQuiescentBudget } from "../src/index.ts";
 
 test("nearest rank, including tails and exact ranks, preserves input", () => {
@@ -122,4 +123,10 @@ test("keyCompletion waits for keyUp delivery instead of returning immediately on
   const tapDone = keyCompletion(before, 1, 1);
   assert.equal(tapDone({ osEventsReceived: { ...before.osEventsReceived, key: 5, keyUp: 3 } }), false);
   assert.equal(tapDone({ osEventsReceived: { ...before.osEventsReceived, key: 5, keyUp: 4 } }), true);
+});
+
+test("a refusal of the system is a missing environment, not a failure", () => {
+  for (const presents of [true, null, undefined]) assert.equal(refusal({ preflight: true, screenLocked: false, presents }), null);
+  for (const access of [{ preflight: false }, { preflight: true, screenLocked: true }, { preflight: true, presents: false }])
+    assert.equal(skipKind("NOT RUN: " + refusal(access), "darwin", {}), "environment");
 });

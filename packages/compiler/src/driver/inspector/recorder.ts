@@ -26,15 +26,13 @@ const BEHIND_BYTES = 64 << 20;
 /** A motion recording keeps uncompressed frames: past this much of them it takes no more, and `record stop` keeps what it has. */
 export const MOTION_MAX_BYTES = 2 ** 31;
 
-/** Key ids: a Unicode scalar for printable keys, 0x110000 + n for these (the same table as the target's `press`). */
-const KEY_NAMES = ["Enter", "Tab", "Backspace", "Delete", "Escape", "ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Home", "End",
-  "PageUp", "PageDown", "Shift", "Control", "Alt", "Meta", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"];
-/** Routing flags the platform adds to the modifiers (Shift 1, Control 2, Alt 4, Meta 8): the edit core took the key; an IME is composing. */
-export const KEY_PLATFORM = 0x100;
-export const KEY_COMPOSING = 0x400;
+// Key ids are a Unicode scalar for printable keys and 0x110000 + n for the named ones; the routing flags stand above the modifiers.
+import { namedKeys } from "./key-names.gen.ts";
+import { KEY_COMPOSING, KEY_PLATFORM } from "./key-flags.gen.ts";
+export { KEY_COMPOSING, KEY_PLATFORM };
 
 export function keyName(id: number): string {
-  return id >= 0x110000 ? (KEY_NAMES[id - 0x110000] ?? "Key" + (id - 0x110000)) : String.fromCodePoint(id);
+  return id >= 0x110000 ? (namedKeys[id - 0x110000] ?? "Key" + (id - 0x110000)) : String.fromCodePoint(id);
 }
 
 export interface Clock {

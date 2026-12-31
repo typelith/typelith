@@ -220,13 +220,14 @@ it("release hello excludes Temporal and encoding symbols present in a live build
   const symbols = bin => execFileSync("nm", ["-C", bin], {encoding:"utf8", maxBuffer: 32 << 20});
   const small = symbols(hello), large = symbols(used);
   console.log("release bytes", statSync(hello).size, statSync(used).size);
-  const instant = sym.tyid("std:src/time/temporal.ts#Instant");
-  for (const name of ["encoding_rs", instant]) {
+  const toString = name => sym.fn(`std:src/time/temporal.ts#${name}.toString`);
+  // A function and not a type number: code has the number itself, so nothing refers to its symbol and the linker of macOS drops that
+  for (const name of ["encoding_rs", toString("Instant")]) {
     assert.ok(large.includes(name), "positive control missing " + name);
     assert.ok(!small.includes(name), "hello retained " + name);
   }
   for (const name of ["Duration", "PlainDate", "PlainTime", "PlainDateTime", "PlainYearMonth", "PlainMonthDay", "ZonedDateTime", "Now"]) {
-    assert.ok(!small.includes(sym.tyid("std:src/time/temporal.ts#" + name)), name);
+    assert.ok(!small.includes(sym.tyid("std:src/time/temporal.ts#" + name)) && !small.includes(toString(name)), name);
   }
   assert.ok(statSync(hello).size < statSync(used).size);
 });

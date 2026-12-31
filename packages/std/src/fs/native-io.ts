@@ -10,8 +10,8 @@ import { TypeError } from "../values/errors.js";
 import { Promise } from "../async/promise.js";
 import { __sRejected, __sResolved } from "../streams/stream-util.js";
 import {
-  ReadableByteStreamController, ReadableStreamDefaultController, __ByteSource, __isReadableStream,
-  __ReadableSource, __rbsFinish, __rbsCreate, __rbsEnqueue, __rbsError, __rbsPullDone, __rbsRespondWithNewView,
+  ReadableByteStreamController, ReadableStreamDefaultController, __isReadableStream,
+  __Source, __rbsFinish, __rbsCreate, __rbsEnqueue, __rbsError, __rbsPullDone, __rbsRespondWithNewView,
   __rsControllerClose, __rsControllerEnqueue, __rsControllerError, __rsControllerPullDone, __rsCreate,
 } from "../streams/readable.js";
 import {
@@ -42,7 +42,7 @@ function __bytesChunk(value: unknown): RtUint8Array {
 
 // ---- Stream<T> → an item ReadableStream (AsyncIterable<T>) ------------------------------------------------------
 
-class __NativeItemSource extends __ReadableSource {
+class __NativeItemSource extends __Source<ReadableStreamDefaultController<unknown>> {
   link: Opaque;
   map: __ErrorMap | null;
   controller: ReadableStreamDefaultController<unknown> | null;
@@ -90,7 +90,7 @@ class __NativeItemSource extends __ReadableSource {
 
 // ---- Reader → a byte ReadableStream -------------------------------------------------------------------------
 
-class __NativeByteSource extends __ByteSource {
+class __NativeByteSource extends __Source<ReadableByteStreamController> {
   done: (() => void) | null = null;
   finish(): void {
     const done = this.done;

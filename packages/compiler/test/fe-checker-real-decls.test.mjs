@@ -124,6 +124,14 @@ describe("real checker lithEmitTir: local classes, class expressions, enums, sym
       "main.ts": "function g(k: number) { const C = class { v = k; }; return new C().v; }\nconsole.log(g(2));\n",
     });
     assert.ok(exprCapture.some((d) => d.code === "TSS1010"), formatDiags(exprCapture));
+    // A class that is a const of a function belongs to that call, so another class cannot name it. Its own name, and a const class of the module, are no captures.
+    const aliasCapture = await compileDiags({
+      "main.ts": "function f(): number { const A = class { v = 1; }; const B = class { make(): number { return new A().v; } }; return new B().make(); }\nconsole.log(f());\n",
+    });
+    assert.ok(aliasCapture.some((d) => d.code === "TSS1010" && /capture local `A`/.test(d.message)), formatDiags(aliasCapture));
+    await compileOk({
+      "main.ts": "{ const A = class { v = 1; }; const B = class { make(): number { return new A().v; } }; console.log(new B().make()); }\nfunction g(): boolean { const C = class { own(): boolean { return this instanceof C; } }; return new C().own(); }\nconsole.log(g());\n",
+    });
     const enumValue = await compileDiags({
       "main.ts": "enum E { A, B }\nconst k: number = 1;\nconsole.log(E[k], Object.keys(E).length);\n",
     });

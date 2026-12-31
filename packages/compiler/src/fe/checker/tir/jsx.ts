@@ -63,8 +63,8 @@ function attributes(w: Writer, all: Node): number[] {
         u.report(init, "TSS0001", `JSX attribute ${JSON.stringify(name)} has an empty expression`);
         continue;
       }
-      type = w.typeAt(e);
       value = expr(w, e);
+      type = w.typeAt(e); // after the value, which can be wider than the checker says
     }
     out.push(seg.node(TK_JSX_ATTR, 0, type, value, w.str(name), p));
   }

@@ -193,7 +193,7 @@ class Surface {
     let out = `this ${bodyUsesThis(c, fn)} fresh ${returnsFresh(fn)} `;
     if (!typeNode(fn) && kind(fn) !== K_Constructor && kind(fn) !== K_SetAccessor) {
       const s = signatureOf(c, fn);
-      out += "returns " + this.type(returnType(c, s)) + this.predicate(s);
+      out += "returns " + this.type(returnType(c, s)) + this.type(this.w.stored.returnsBeyond(fn)) + this.predicate(s);
     }
     return out;
   }

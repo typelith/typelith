@@ -1,27 +1,10 @@
-// Instruction set of the expression engine: the macro takes opcodes and limits from here. The source of truth is VmOp and the VM_* constants in crates/lapis/src/wire.rs,
-// checked item by item by packages/compiler/test/lapis-cfn-ops.test.mjs (the macro does not read wire.rs at run time: in Vite only the lapis-compiler package exists).
-
-export const VM_MAGIC = 0x4c560001;
-export const MAX_CODE = 256;
-export const MAX_CONST = 128;
-export const MAX_REGS = 128;
-export const MAX_IN = 16;
-export const MAX_OUT = 8;
+// Instruction set of the expression engine: the macro takes opcodes and limits from here (tools/wire/constants.ts).
+import { OP } from "./ops.gen.js";
+export { MAX_CODE, MAX_CONST, MAX_IN, MAX_OUT, MAX_REGS, VM_MAGIC } from "./ops.gen.js";
+export { OP };
 /** Maximum segments of an Interp table (check_table in vm.rs: 2..=32) */
 export const MAX_STOPS = 32;
 
-export const OP = {
-  Add: 1, Sub: 2, Mul: 3, Div: 4, Neg: 5, Mod: 6, Pow: 7,
-  Lt: 8, Le: 9, Gt: 10, Ge: 11, Eq: 12, Ne: 13,
-  Not: 14, And: 15, Or: 16, Select: 17,
-  Abs: 18, Floor: 19, Ceil: 20, Round: 21, Trunc: 22, Sign: 23, Fround: 24, Sqrt: 25, Cbrt: 26,
-  Exp: 27, Expm1: 28, Log: 29, Log1p: 30, Log2: 31, Log10: 32,
-  Sin: 33, Cos: 34, Tan: 35, Asin: 36, Acos: 37, Atan: 38,
-  Sinh: 39, Cosh: 40, Tanh: 41, Asinh: 42, Acosh: 43, Atanh: 44,
-  Atan2: 45, Hypot: 46, Min: 47, Max: 48,
-  Band: 49, Bor: 50, Bxor: 51, Bnot: 52, Shl: 53, Shr: 54, Ushr: 55, Clz32: 56, Imul: 57,
-  Clamp: 58, Mix: 59, Interp: 60, MixColor: 61, Out: 62,
-} as const;
 
 /**
  * Transcendental functions (results depend on the libm: V8's Math and Rust's libm may differ by a few ulp). The macro does not fold them (natively libm computes all of them);

@@ -261,7 +261,7 @@ it("only a surviving scalar stack home can accept writes, including when two nam
     (view, ...args) => {
       const modules = lowerProgramDev(view, ...args);
       const update = modules.flatMap(m => m.instances).find(i => i.defKey === "demo:main.ts#update");
-      rows = debugRows(update.func.body, new DebugInfo("demo:main.ts", update.module.lineStarts));
+      rows = debugRows(update.func.body, new DebugInfo("demo:main.ts", update.module.lineStarts), "demo:main.ts");
       return modules;
     }, undefined, false);
   const last = rows.split("\n").find(row => row.includes("+const:copy"));

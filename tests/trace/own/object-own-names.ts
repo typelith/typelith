@@ -18,8 +18,8 @@ dict["a"] = 2;
 names(dict);
 names(Object.freeze({ f: 1 }));
 names({ [Symbol.iterator]: () => [][Symbol.iterator](), k: 1 });
-// an error's own names, but for V8's `stack`
-const errorNames = (e: Error): void => console.log(Object.getOwnPropertyNames(e).filter((n) => n !== "stack"));
+// the own names of errors
+const errorNames = (e: Error): void => console.log(Object.getOwnPropertyNames(e));
 errorNames(new Error("m"));
 errorNames(new Error());
 errorNames(new TypeError("m", { cause: 1 }));
@@ -28,3 +28,6 @@ errorNames(new Mine());
 errorNames(new AggregateError([1], "many"));
 try { names(null); } catch (e) { console.log(e instanceof TypeError && e.message); }
 console.log(Object.getOwnPropertyNames({ q: 1 }).map((s) => s.length));
+// what the objects of the library hold is no order that V8 promises
+const sorted = (o: unknown): void => console.log(Object.getOwnPropertyNames(o).sort().filter((n) => ["PI", "max", "parse", "stringify", "log", "digest", "toString"].includes(n)));
+for (const o of [Math, JSON, console, crypto.subtle]) sorted(o);

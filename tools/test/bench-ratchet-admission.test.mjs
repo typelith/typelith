@@ -15,7 +15,7 @@ import { capacity } from "../lib/joblock.mjs";
 
 const BENCH = fileURLToPath(new URL("../bench.mjs", import.meta.url));
 const JOBLOCK = new URL("../lib/joblock.mjs", import.meta.url).href;
-const skip = !capacity || process.platform !== "linux" ? "joblock is a no-op here (Linux only)" : false;
+const skip = !capacity || process.platform !== "linux" ? "Linux only: joblock" : false;
 
 // bench takes perf from PATH. By default the first one there is a perf that measures nothing, which is what a box
 // without perf looks like; a test that wants a working stand-in puts its own directory in front.

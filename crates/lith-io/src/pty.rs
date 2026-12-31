@@ -441,7 +441,7 @@ mod tests {
         }
 
         #[tokio::test(flavor = "multi_thread")]
-        #[cfg_attr(target_vendor = "apple", ignore = "macOS has no watch(1)")]
+        #[cfg_attr(target_vendor = "apple", ignore = "requires Linux: macOS has no watch(1)")]
         async fn a_full_screen_program_runs_and_is_left_with_its_screen_restored() {
             let mut s = open("watch", &["-n1", "echo 宽字符"]);
             s.until("\x1b[?1049h").await; // the alternate screen

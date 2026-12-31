@@ -2,13 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 import { buildLinuxProgram, Session, find, missing } from "../../../tests/linux-env/harness.mjs";
+import { daemonPath } from "../../../tools/platform-env/linux-hw.mjs";
 import { resolve } from "node:path";
 
 const DAEMON = find("dbus-daemon");
+const BLUETOOTHD = daemonPath("bluetoothd", "bluetooth");
 const skip = missing([
   ["dbus-daemon", DAEMON, "put it on PATH"],
   ["busctl", find("busctl"), "systemd"],
-  ["bluetoothd", find("bluetoothd"), "bluez"],
+  ["bluetoothd", BLUETOOTHD, "bluez"],
 ]);
 
 for (const mode of ["dev", "release"]) {
@@ -19,7 +21,7 @@ for (const mode of ["dev", "release"]) {
       assert.equal(built.status, 0, built.messages.join(""));
       await s.startBus(DAEMON);
       s.env.DBUS_SYSTEM_BUS_ADDRESS = s.env.DBUS_SESSION_BUS_ADDRESS;
-      s.start("bluetoothd", ["-n"]);
+      s.start(BLUETOOTHD, ["-n"]);
       await s.waitName("org.bluez");
       const result = s.run(built.exe);
       assert.equal(result.status, 0, result.stderr);

@@ -827,6 +827,7 @@ impl Producer {
 #[cfg(test)]
 mod placement_tests {
     use super::*;
+    use crate::ui::style::test_tables::{class_table, style_table};
     use crate::{compositor::Comp, transport::{Config, Transport}, ui::{extras::Anchor, hit_test::UiHitTree}};
 
     fn frame(ui: &mut Ui, producer: &mut Producer, transport: &mut Transport, comp: &mut Comp, root: i64) {
@@ -1051,17 +1052,6 @@ mod placement_tests {
         assert_eq!(order(&ui), [b, a]);
     }
 
-    /// A class table with one unconditional record per style (StyleId k + 1 is `rows[k]`).
-    fn class_table(rows: &[StyleProps]) -> Vec<f64> {
-        let mut data = vec![-2.0, (rows.len() + 1) as f64, 640.0, 768.0, 1024.0, 1280.0, 1536.0, 0.0, 0.0];
-        data.extend(std::iter::repeat_n(1.0, rows.len()));
-        for props in rows {
-            data.extend([0.0; 7]);
-            data.extend(props.fields());
-        }
-        data
-    }
-
     #[test]
     fn overscroll_class_and_inline_override_update_scroll_flags_without_resizing() {
         let mut ui = Ui::default();
@@ -1275,15 +1265,10 @@ mod placement_tests {
         let (pointer, default, text, not_allowed) = (cursor(CURSOR_POINTER), cursor(CURSOR_DEFAULT), cursor(CURSOR_TEXT), cursor(CURSOR_NOT_ALLOWED));
         let plain = StyleProps::default();
         // Styles 1–4: one unconditional record each; style 5: pointer, and default under hover:
-        let mut data = vec![-2.0, 6.0, 640.0, 768.0, 1024.0, 1280.0, 1536.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0];
-        for props in [&pointer, &text, &not_allowed, &plain] {
-            data.extend([0.0; 7]);
-            data.extend(props.fields());
-        }
-        data.extend([0.0; 7]);
-        data.extend(pointer.fields());
-        data.extend([S_HOVER as f64, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0]);
-        data.extend(default.fields());
+        let hover = StyleCond { req: S_HOVER, rank: 1.0, ..StyleCond::default() };
+        let mut styles = [&pointer, &text, &not_allowed, &plain, &pointer].map(|props| vec![(StyleCond::default(), props.clone())]);
+        styles[4].push((hover, default));
+        let data = style_table(&[], &styles);
         let mut ui = Ui::default();
         ui.register_styles(&data).unwrap();
         let root = ui.create_element(1);
@@ -1327,13 +1312,8 @@ mod placement_tests {
         let none = StyleProps { mask3: M_USERSELECT, user_select: 1, ..StyleProps::default() };
         let text = StyleProps { mask3: M_USERSELECT, user_select: 2, ..StyleProps::default() };
         let red = StyleProps { mask3: M_CARETCOLOR, caret_color: 0xff0000ff, ..StyleProps::default() };
-        let mut data = vec![-2.0, 4.0, 640.0, 768.0, 1024.0, 1280.0, 1536.0, 0.0, 0.0, 1.0, 1.0, 1.0];
-        for props in [&none, &text, &red] {
-            data.extend([0.0; 7]);
-            data.extend(props.fields());
-        }
         let mut ui = Ui::default();
-        ui.register_styles(&data).unwrap();
+        ui.register_styles(&class_table(&[none, text, red])).unwrap();
         let root = ui.create_element(1);
         let card = ui.create_element(1);
         let words = ui.create_text(vec![b'h' as u16]);

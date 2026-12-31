@@ -234,14 +234,11 @@ mod tests {
     /// clusters follow the pieces (a span's left padding moves its text).
     #[test]
     fn a_rich_paragraph_has_one_geometry_over_its_fragments() {
-        use super::super::style::*;
+        use super::super::style::{*, test_tables::class_table};
         let mut ui = Ui::default();
         ui.set_measure(Some(Box::new(EmbeddedFont)));
         let chip = StyleProps { mask: B_PADL, pad_l: 6.0, ..StyleProps::default() };
-        let mut data = vec![-2.0, 2.0, 640.0, 768.0, 1024.0, 1280.0, 1536.0, 0.0, 0.0, 1.0];
-        data.extend([0.0; 7]);
-        data.extend(chip.fields());
-        ui.register_styles(&data).unwrap();
+        ui.register_styles(&class_table(&[chip])).unwrap();
         let root = ui.create_element(1);
         let p = ui.create_element(2);
         ui.insert(root, p, 0);

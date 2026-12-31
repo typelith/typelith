@@ -1,0 +1,7 @@
+true at,concat,constructor,copyWithin,entries,every,fill,filter,find,findIndex,findLast,findLastIndex,flat,flatMap,forEach,includes,indexOf,join,keys,lastIndexOf,length,map,pop,push,reduce,reduceRight,reverse,shift,slice,some,sort,splice,toReversed,toSorted,toSpliced,toString,unshift,values,with,0
+extra,push
+call,apply,bind,name,length call,s,name m
+max,PI,toString log,trace digest
+false true false true true false
+0,extra 1,2,3 1,a 1,2,3 5 5
+1 1 1 undefined

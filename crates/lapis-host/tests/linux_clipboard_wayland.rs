@@ -1,7 +1,5 @@
-//! The Wayland clipboard (ext-data-control-v1) against a real compositor with wl-clipboard as the independent counterparty.
-//! The compositor is `sway` (wlroots, `WLR_BACKENDS=headless`; it speaks
-//! ext-data-control-v1); a compositor that does not (cage 0.3.1, Weston) makes the backend `None`, and then the test reports NOT RUN (it
-//! fails only when the backend is there and wrong). Needs `sway` and `wl-copy` / `wl-paste` on PATH: `cargo test -p lapis-host --test linux_clipboard_wayland -- --ignored --nocapture`.
+//! The Wayland clipboard (data-control) against a real compositor with wl-clipboard as the independent counterparty.
+//! The compositor is `sway` (wlroots, `WLR_BACKENDS=headless`): 1.12 offers ext-data-control-v1, 1.9 only wlr-data-control. Needs `sway` and `wl-copy` / `wl-paste` on PATH: `cargo test -p lapis-host --test linux_clipboard_wayland -- --ignored --nocapture`.
 #![cfg(target_os = "linux")]
 use lapis_host::clipboard::{self, Content, Kind};
 use std::io::Write;
@@ -68,7 +66,7 @@ fn wayland_clipboard_against_wl_clipboard() {
     std::env::set_var("XDG_RUNTIME_DIR", &dir);
     std::env::set_var("WAYLAND_DISPLAY", &display);
     std::env::set_var("LITH_CLIPBOARD", "wayland");
-    // The sway of this test offers ext-data-control-v1, so no backend is a failure.
+    // Every sway offers one of the two protocols, so no backend is a failure.
     let cb = clipboard::system().expect("the Wayland clipboard");
     assert_eq!(cb.name(), "wayland");
     assert!(!cb.has(Kind::Text).unwrap());

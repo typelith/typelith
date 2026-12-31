@@ -17,9 +17,6 @@
 mod colr;
 mod script;
 pub mod sysfont;
-/// Test fonts (in crate::testfont, also used by the CoreText font asset tests; re-exported here under this path).
-#[doc(hidden)]
-pub use crate::testfont;
 #[cfg(test)]
 mod tests;
 

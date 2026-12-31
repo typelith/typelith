@@ -101,11 +101,13 @@ own/proto-key-literal TSS1091 pending
 ## A write to a function of the standard library
 own/library-function-write TSS1092 pending
 
-## An import of a JSON file
-own/json-import TSS1093 pending
+## A JSON file is imported as Node does it
+# History: own/json-import was refused (TSS1093); a JSON import has its meaning now and the case is in pass-dev.
+own/json-import-no-attribute TSS1093 pending
+own/json-import-named TSS1095 pending
+own/json-import-text TSS1096 pending
 
 ## A numeric enum member that is no safe integer
 own/enum-fraction-member TSS8001 pending
 
-## `new.target`
-own/new-target TSS1094 pending
+# History: own/new-target was refused (TSS1094); `new.target` has its meaning now and the case is in pass-dev.

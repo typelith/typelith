@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildProgram, runProgram } from '../../compiler/test/support/build-program.mjs';
-import { project } from './consumer.mjs';
+import { CONTROL, project } from './consumer.mjs';
 import { sizes } from './sizes.ts';
 
 let lines;
@@ -77,7 +77,7 @@ test('a dialog is in the middle of the window at any width', () => {
   assert.deepEqual(printed('dialog,'), ['dialog, 200 wide: 200 left 100 right 100', 'dialog, 320 wide: 320 left 40 right 40']);
 });
 test('a message that is too long scrolls in its dialog, the buttons stay in the window', () => {
-  assert.deepEqual(printed('long'), ['long message: button 32 in the window | message scrolls']);
+  assert.deepEqual(printed('long'), [`long message: button ${CONTROL} in the window | message scrolls`]);
 });
 test('one word wider than a toast is broken inside, in its title and its description', () => {
   assert.deepEqual(printed('wide word'), ['wide word: several lines, several lines']);

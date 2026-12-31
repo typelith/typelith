@@ -351,7 +351,7 @@ function cloneCall(
   const vals = new Map(callee.func.params.map((p, k) => {
     const arg = args[k]!;
     const t = src.valueType(p);
-    if (checked[k] === true) return [p, enters(view.types, body, t, arg, (op, type, v) => body.emitValue(block, packWord0(op), type, v, type, site))];
+    if (checked[k] === true) return [p, enters(view.types, body, t, arg, block, -1, site)];
     return [p, body.valueType(arg) === t ? arg : body.emitValue(block, packWord0(OP_CONVERT_WIDEN), t, arg, t, site)];
   }));
   if (callee.func.env >= 0) vals.set(callee.func.env, env);
@@ -374,10 +374,8 @@ function cloneCall(
         ? capture : body.newValue(VK_INST, t, -1));
     }
   }
-  const importSite = src.debugScopes || src.debugSSA ? body.importDebug(src, vals, callee.module) : undefined;
-  // The bindings of -g belong to the caller's own scope, so there a copy has a place in the caller's file.
-  const place = importSite === undefined ? copiedPlace(body, src, callee, site)
-    : (at: number) => at >= 0 && caller.module.moduleKey === callee.module.moduleKey ? at : site;
+  const place = copiedPlace(body, src, callee, site);
+  const importSite = src.debugScopes || src.debugSSA ? body.importDebug(src, vals, place) : undefined;
   for (const b of blocks) {
     const d = dest.get(b)!;
     for (const j of src.instsOf(b)) {
@@ -512,10 +510,6 @@ export function checkedClosureArgs(view: ProgramView, body: MirBody, call: numbe
     const arg = args[k]!;
     const boxed = body.newValue(VK_INST, MTY_UNKNOWN, -1);
     body.insertInstBefore(block, call, packWord0(OP_CONVERT_WIDEN), boxed, arg, MTY_UNKNOWN, site);
-    return enters(view.types, body, t, boxed, (op, type, v) => {
-      const result = body.newValue(VK_INST, type, -1);
-      body.insertInstBefore(block, call, packWord0(op), result, v, type, site);
-      return result;
-    });
+    return enters(view.types, body, t, boxed, block, call, site);
   });
 }

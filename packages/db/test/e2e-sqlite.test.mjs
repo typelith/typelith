@@ -264,7 +264,7 @@ for (const mode of ["dev", "release"]) {
         }
         return { child, out, ended };
       };
-      const size = () => [path, `${path}-wal`, `${path}-journal`].reduce((n, f) => n + (statSync(f, { throwIfNoEntry: false })?.size ?? 0), 0);
+      const sizes = () => [path, `${path}-wal`, `${path}-journal`].map(f => statSync(f, { throwIfNoEntry: false })?.size ?? 0);
       try {
         run("old", path, wal);
         const was = run("state", path);
@@ -275,8 +275,9 @@ for (const mode of ["dev", "release"]) {
           assert.equal((await ended)[1], "SIGKILL");
           // It was in the middle: much is on the disk, and it had not said that it was done.
           assert.equal(await out, "");
-          assert.ok(size() >= 20 << 20);
+          const [main, log, journal] = sizes();
           assert.equal(run("state", path), was);
+          assert.ok(main + log >= 20 << 20, `whole, but the upgrade was still in memory: file ${main}, WAL ${log}, journal ${journal}`);
         }
         const first = await start("lock");
         assert.match(run("slow", path, wal, "50", api), /^busy: the pending migrations were not applied: another connection uses the database and did not let go of it within `busyTimeoutMs`/);

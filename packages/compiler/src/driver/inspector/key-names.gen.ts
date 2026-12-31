@@ -1,0 +1,2 @@
+// AUTO-GENERATED from tools/wire/constants.ts (`node tools/gen.mjs --only lapis-wire`). DO NOT EDIT.
+export const namedKeys: readonly string[] = ["Enter","Tab","Backspace","Delete","Escape","ArrowLeft","ArrowRight","ArrowDown","ArrowUp","Home","End","PageUp","PageDown","Shift","Control","Alt","Meta","F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11","F12","F13","F14","F15","F16","F17","F18","F19","F20","F21","F22","F23","F24","ContextMenu","Insert"];

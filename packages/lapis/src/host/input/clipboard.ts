@@ -1,5 +1,5 @@
 // The system clipboard of the desktop session: the Lapis host's backend (crates/lapis-host `clipboard`: X11 CLIPBOARD,
-// Wayland ext-data-control) as plain functions. `@lapisui/clipboard` is its public face; nothing here needs a window.
+// Wayland data-control) as plain functions. `@lapisui/clipboard` is its public face; nothing here needs a window.
 import { clipboardOffers, clipboardReadKind, createLapisHost, type LapisCompositor } from "lith:native:lapis";
 
 // The clipboard backend is process-wide state of lapis-host: a compositor of its own serves these calls, so that importing them

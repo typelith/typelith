@@ -2,12 +2,12 @@
 // types that a node is written with instead of the checker's.
 import * as q from "lith:native:checker";
 import {
-  body, declarations, declaredType, exportSymbol, expression, hasModifier, initializer, isDeclarationFile, isUnassignedLet, kind, nodeFlags, nodeName, parent, pos, propertiesOf, resolvedSignature, signatureDeclaration,
+  body, declarations, declaredType, exportSymbol, expression, hasModifier, initializer, isDeclarationFile, isUnassignedLet, kind, nodeFlags, nodeName, parent, pos, propertiesOf, signatureDeclaration,
   signatureOf, signatureTarget, symbolAt, symbolFlags, symbolName, tag, text, typeArguments, typeAt, typeFlags, typeOfSymbol, typeText, valueDeclaration, declarationsOf, declarationList, type Node, type Sig, type Sym, type Type,
 } from "../checker.gen.ts";
 import {
   K_CallExpression, K_FunctionDeclaration, K_Identifier, K_MethodDeclaration, K_PropertyAccessExpression, K_SourceFile, K_TaggedTemplateExpression, K_VariableStatement, MF_Abstract, MF_Ambient, NF_AwaitUsing, NF_BlockScoped,
-  NF_Const, NF_Using, SF_Class, SF_Enum, SF_Function, SF_Optional, SF_Value, TF_Any, TF_UniqueESSymbol,
+  NF_Const, NF_JsonFile, NF_Using, SF_Class, SF_Enum, SF_Function, SF_Optional, SF_Value, SF_ValueModule, TF_Any, TF_UniqueESSymbol,
 } from "../flags.gen.ts";
 import { HK_LIT_UNDEF, VAR_AWAIT_USING, VAR_CONST, VAR_LET, VAR_USING } from "../../../hir/schema.ts";
 import { BIND_CONST, BIND_LET } from "../../../hir/shared/bind-kinds.ts";
@@ -73,8 +73,8 @@ export class Writer {
   constructor(u: Unit) {
     this.u = u;
     this.names = new Names(u);
-    this.types = new Types(u, this.names);
     this.stored = new Stored(u);
+    this.types = new Types(u, this.names, this.stored);
     this.receivers = new ThisAnalysis(u.c);
   }
 
@@ -163,8 +163,8 @@ export class Writer {
 
   /** The type arguments of a call: written ones keep their place for diagnostics, only inferred ones of an ambient callee may be left out. */
   typeArguments(call: Node): number[] {
-    const c = this.u.c, written = typeArguments(call), signature = resolvedSignature(c, call);
-    q.instantiation(c, call);
+    const c = this.u.c, written = typeArguments(call), signature = this.stored.callOf(call);
+    q.instantiation(c, call, signature);
     if (q.outAt(c, 0) !== 0) this.u.unsupported(call, "a generic call whose type arguments cannot be inferred (write them out)");
     const args = Array.from({ length: q.outAt(c, 1) }, (_, i) => q.outAt(c, i + 2) as Type), out: number[] = [];
     for (const [i, t] of args.entries()) {
@@ -222,6 +222,8 @@ export class Writer {
   /** IMP_* and the type of what an import refers to. An overloaded function has the type of its implementation: each call has its own signature. */
   importedAs(sym: Sym): readonly [number, number] {
     const flags = sym ? symbolFlags(sym) : 0;
+    const file = flags & SF_ValueModule ? valueDeclaration(sym) : 0 as Node;
+    if (file && nodeFlags(file) & NF_JsonFile) return [IMP_VALUE, this.typeOfSymbol(sym)]; // the data, not a namespace
     if (flags & SF_Enum) return [IMP_TYPE, 0]; // its members are constants
     if (flags & SF_Class) return [IMP_CLASS, this.declaredType(sym)];
     if (flags & SF_Function) {

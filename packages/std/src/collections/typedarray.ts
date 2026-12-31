@@ -1,5 +1,5 @@
 import { __IteratorBase } from "./iter.js";
-import { arr, bytes, is } from "lith:internal:core";
+import { arr, bytes, internal, is } from "lith:internal:core";
 import { mergeSort } from "./array.js";
 import { RangeError, TypeError } from "../values/errors.js";
 import { __typedElementGet, __toNumber, __textEncoderString, __rt_truthy } from "../values/core.js";
@@ -367,6 +367,7 @@ export function typedIterator(receiver: unknown, kind: number): __TypedArrayIter
   return new __TypedArrayIterator(view, kind);
 }
 export class __TypedArrayIterator extends __IteratorBase {
+  override get "@@toStringTag"(): string { return "Array Iterator"; }
   #view: TypedArrayState | null;
   #kind: number;
   #index: number = 0;

@@ -760,7 +760,7 @@ mod tests {
             let p = shared::new_shared(&mut source.heap, 4096, Birth::Normal);
             let mut roots = RootSnapshot::default();
             for i in 0..2 {
-                let d = crate::detached::clone::clone_value(&mut source.heap, Value::from_ptr(p), &[]).unwrap();
+                let d = crate::detached::clone::clone_value(&source.heap, Value::from_ptr(p)).unwrap();
                 let q = adopt::adopt(&mut target, d).unwrap();
                 assert_eq!(target.gc.external_bytes, 4096);
                 if i == 0 {

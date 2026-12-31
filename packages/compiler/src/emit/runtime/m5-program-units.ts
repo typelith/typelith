@@ -40,7 +40,7 @@ import {
 import { DebugInfo, type SourceBytes } from "../debug/m5-debug.ts";
 import { FuncEmitter, scalarLeaf } from "../functions/m5-function.ts";
 import type { RtBindingTable } from "./rt-signature.ts";
-import { TO_PRIMITIVE_METHODS, closureProp, defaultValueText, methodValue, reflectMembers, staticThunkCall, staticTypeMembers, typeMembers, type StaticTypeMember, type ClassRow, type ReflectMember, type ShapeRow, type TableInput, type TypeMember } from "../objects/m5-members.ts";
+import { METHOD_OWNER_TYPES, TO_PRIMITIVE_METHODS, closureProp, defaultValueText, libraryFunctions, methodValue, reflectMembers, staticThunkCall, staticTypeMembers, typeMembers, type StaticTypeMember, type ClassRow, type ReflectMember, type ShapeRow, type TableInput, type TypeMember } from "../objects/m5-members.ts";
 import { emitNativeStub, intlDataDefs, PLATFORM_SYMBOLS, platformSymbolDefs, loadNativeField, nativeEntriesOf, type IntlDataFile, type NativeBindings, type NativeClasses } from "./m5-native-app.ts";
 import { closureCallFn, dispatchFn, emitHotAdapters, emitPatchSelectors, instanceofValueFn, propFn } from "../objects/m5-tables.ts";
 import { emitClosureThunk, emitMethodClosureThunk, emitMethodThunk } from "../functions/m5-thunks.ts";
@@ -128,6 +128,9 @@ export function thunkDemand(view: ProgramView, instances: readonly MirInstance[]
       }
     }
     for (const a of cls.accessors) if (live(a.defKey)) demand.add(sym.mthunk(view.canonical(a.defKey)));
+    for (const [name, def] of libraryFunctions(cls)) {
+      if (live(def) && (selectors.selects(name, "Get", cls.defKey) || selectors.selects(name, "Call", cls.defKey))) demand.add(sym.cthunk(view.canonical(def), REPKEY_DEFAULT_OPEN));
+    }
   }
   for (const cls of classValues) {
     const rows = staticTypeMembers(view, cls);
@@ -814,6 +817,11 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
         if (!closureSlots.has(key)) closureSlots.set(key, 0);
       }
     }
+    for (const [name, def] of libraryFunctions(cls)) {
+      if (!live(def) || !(unit.hot || demands.selects(name, "Get", cls.defKey) || demands.selects(name, "Call", cls.defKey))) continue;
+      staticClosures.add(view.canonical(def));
+      closureSlots.set(view.canonical(def), 0);
+    }
   }
   // std `@reflect` global classes (lith-core takes `Error` through lithrt_reflect_global to call `fromNative`): their class values are needed
   // (static closure + closure type row with statics). If the program never used one as a value there is no `@new` factory, and the code is the throw-only NO_CTOR_THUNK
@@ -1001,6 +1009,12 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
     const flags = (brand << TYPE_STD_BRAND_SHIFT) | (cls.literalKeys !== undefined ? TYPE_FLAG_ANONYMOUS : 0) | (members.some((x) => x.kind === "data" && x.inherited !== undefined) ? TYPE_FLAG_INHERITED_SLOTS : 0);
     typeRows[row.typeId] = `${LL_TYPE_INFO} { i32 ${kind}, i32 ${flags}, i32 ${kinds.length}, ptr ${kptr}, ptr ${nameSym}, i32 ${row.pre}, i32 ${row.preEnd}, i32 ${m.count}, i32 0, ptr ${m.ptr}, ptr null, ptr null, ptr ${nativeSym} }`;
   });
+  // What a computed key finds on the prototype of an array (std's `in`, and the reads and writes that refuse it): the names are enough.
+  if (unit.hot || ["in", "rejectMethod"].some((name) => live(view.langItem(name) ?? ""))) {
+    const m = membersArray("array.members", (view.stdOwnerMembers?.("Array") ?? []).map(({ name, defKey }) =>
+      ({ kind: "method", name, method: { defKey, ownerDef: defKey }, flags: MEMBER_METHOD | MEMBER_HIDDEN })));
+    for (const typeId of METHOD_OWNER_TYPES.Array) typeRows[typeId] = `${LL_TYPE_INFO} { i32 ${OBJECT_KIND_BUILTIN}, i32 0, i32 0, ptr null, ptr null, i32 0, i32 0, i32 ${m.count}, i32 0, ptr ${m.ptr}, ptr null, ptr null, ptr null }`;
+  }
   let pre = counter;
   defs.push(staticStringDef("@shape.name", "Object", "private unnamed_addr"));
   shapeRows.forEach((sh, k) => {

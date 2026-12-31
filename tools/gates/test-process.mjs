@@ -33,9 +33,15 @@ export function ownedGroups(rows, leader, exited, subreaper = false) {
   return groups;
 }
 
+/** Whether `groups` have processes and all of them are in exit: no survivors yet, a big one takes the kernel a while to take apart. */
+export function onlyEnding(rows, groups) {
+  const left = rows.filter(p => groups.has(p.group));
+  return left.length > 0 && left.every(p => p.ending);
+}
+
 function processes(mark) {
   const mac = process.platform === 'darwin';
-  const args = ['-U', String(process.getuid()), ...(mac ? ['-xEww'] : []), '-o', 'pid=,ppid=,pgid=,stat=' + (mac ? ',command=' : '')];
+  const args = ['-U', String(process.getuid()), ...(mac ? ['-xEww'] : []), '-o', 'pid=,ppid=,pgid=,stat=,' + (mac ? 'command=' : 'vsz=')];
   const ps = spawnSync('ps', args, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 5000, killSignal: 'SIGKILL' });
   if (ps.status !== 0) throw ps.error ?? Error('ps failed: ' + ps.stderr);
   const rows = [];
@@ -45,8 +51,8 @@ function processes(mark) {
     const pid = Number(m[1]);
     if (pid === ps.pid) continue; // our own transient child, in the gate's process group
     const marked = mac && line.split(/\s+/).includes(mark);
-    // macOS: E in the state is a process that is exiting. Its memory is gone already, and with it the environment the mark is in.
-    rows.push({ pid, parent: Number(m[2]), group: Number(m[3]), marked, ending: mac && m[4].includes('E') });
+    // A process that is exiting has given up its memory: on macOS its state has an E, and the environment with the mark is gone too.
+    rows.push({ pid, parent: Number(m[2]), group: Number(m[3]), marked, ending: mac ? m[4].includes('E') : line.trimEnd().endsWith(' 0') });
   }
   if (!rows.some(p => p.pid === process.pid)) throw Error('incomplete ps output');
   return rows;
@@ -59,6 +65,8 @@ function named(pids) {
   return lines.join('; ') || `pid ${pids.join()}, gone or unreadable`;
 }
 
+const withoutMemory = pid => readFileSync('/proc/' + pid + '/statm', 'utf8').startsWith('0 ');
+
 // A missing or failed ps must not strand even a detached orphan on Linux.
 function procRows() {
   const rows = [];
@@ -67,7 +75,7 @@ function procRows() {
     try {
       const stat = readFileSync('/proc/' + entry + '/stat', 'utf8');
       const [state, parent, group] = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-      if (state !== 'Z') rows.push({ pid: Number(entry), parent: Number(parent), group: Number(group) });
+      if (state !== 'Z') rows.push({ pid: Number(entry), parent: Number(parent), group: Number(group), ending: withoutMemory(entry) });
     } catch {} // ended, or unreadable
   }
   return rows;
@@ -83,7 +91,7 @@ function unreaped() {
       const stat = readFileSync('/proc/' + entry + '/stat', 'utf8'), close = stat.lastIndexOf(')');
       const [state, parent] = stat.slice(close + 2).split(' ');
       if (Number(parent) !== process.pid) continue;
-      const ending = state === 'Z' || state === 'X' || readFileSync('/proc/' + entry + '/statm', 'utf8').startsWith('0 ');
+      const ending = state === 'Z' || state === 'X' || withoutMemory(entry);
       children.push({ pid: Number(entry), name: stat.slice(stat.indexOf('(') + 1, close), state, ending });
     } catch {} // ended, or unreadable
   }
@@ -148,9 +156,7 @@ function supervise(file, dir) {
       }
       const groups = ownedGroups(rows, child.pid, exited, Boolean(reap));
       groups.delete(rows.find(p => p.pid === process.pid)?.group);
-      // A group that only holds processes in exit is no survivor yet: a big one takes the kernel a while to take apart.
-      const unowned = [...previous].filter(group => !groups.has(group)).flatMap(group => rows.filter(p => p.group === group));
-      if (unowned.length > 0 && unowned.every(p => p.ending)) {
+      if (onlyEnding(rows, new Set([...previous, ...groups]))) {
         endingBy ??= performance.now() + GRACE_MS;
         if (performance.now() < endingBy) return setTimeout(() => check(previous, settling), 50);
       }

@@ -62,12 +62,13 @@ function build(name, source, release, dir) {
   buildProgram([file, "--jobs", "2", ...(release ? ["--release"] : []), "-o", bin], { cwd });
   runProgram(bin, [], { cwd, timeout: 15000 });
   const symbols = execFileSync("nm", ["-C", bin], { encoding: "utf8", maxBuffer: 64 << 20 }).split("\n");
-  // The program root defines lith_intl_data: the sized 1-byte IR placeholder, or the ICU data bundle
-  // (module asm .incbin, no symbol size) when a data group is reached (m5-native-app.ts intlDataDefs).
-  const data = execFileSync("nm", ["-S", "--defined-only", bin], { encoding: "utf8", maxBuffer: 64 << 20 })
-    .split("\n").map(line => line.trim().split(/\s+/)).find(f => f.at(-1) === "lith_intl_data");
-  if (!data) throw new Error("no lith_intl_data in " + bin);
-  return { symbols, intlBundle: !(data.length === 4 && parseInt(data[1], 16) === 1) };
+  // The program root defines lith_intl_data: a placeholder of one byte, or the ICU data bundle when a data group is reached
+  // (m5-native-app.ts intlDataDefs). Mach-O has no sizes of symbols, so it is what lies between this one and the next.
+  const at = execFileSync("nm", ["-n", bin], { encoding: "utf8", maxBuffer: 64 << 20 }).split("\n").map(line => line.trim().split(/\s+/)).filter(f => f.length === 3);
+  const data = at.findIndex(f => f[2] === (process.platform === "darwin" ? "_" : "") + "lith_intl_data"), start = Number("0x" + at[data]?.[0]);
+  if (data < 0) throw new Error("no lith_intl_data in " + bin);
+  const next = at.slice(data).map(f => Number("0x" + f[0])).find(address => address > start);
+  return { symbols, intlBundle: next === undefined || next - start > 4096 };
 }
 
 for (const release of [false, true]) {

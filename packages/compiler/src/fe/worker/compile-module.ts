@@ -33,7 +33,7 @@ import { ProgramIndex } from "../assemble/program.ts";
 import { ForeignTypeImporter, LocalProgramTypeContext } from "../assemble/type-import.ts";
 import type { FrontendDiag, RawDiag } from "../base.ts";
 import { verifyDiagsToRaw, computeLineStartsUtf8, resolveRawDiag, sortDiagnostics } from "../diag.ts";
-import { NoopMacroRunner, type MacroRunner, type WorkerModulePayload } from "../host.ts";
+import { NoopMacroRunner, type MacroRunner, type RegExpValidator, type WorkerModulePayload } from "../host.ts";
 import type { MacroInput } from "../macro-input.ts";
 import { runT2Macro } from "../passes/t2/t2-macro.ts";
 import { runT3Normalize } from "../passes/t3-normalize.ts";
@@ -88,8 +88,7 @@ export interface ModuleCompileInput extends ExpansionInput {
   readonly verifyFull?: boolean | undefined;
   /** Compile-time platform constant table (boolean entries feed the t3-normalize dead branch pruning) */
   readonly platformConsts?: ReadonlyMap<DefKey | string, PlatformConstValue> | undefined;
-  readonly t4Helpers?: T4DesugarHelpers | undefined;
-  readonly t5Options?: T5BindOptions | undefined;
+  readonly validateRegExp?: RegExpValidator | undefined;
   /** Input of lib → std binding (lib module set and std annotation table, t5-stdbind.ts); absent means lib references are not rewritten */
   readonly stdBind?: StdBindEnv | undefined;
   /** Module keys of lib files: without stdBind, calls of ambient lib members do not pack rest arguments (t5-rest.ts) */
@@ -274,12 +273,12 @@ export function compileModuleTirToHir(
   const flatLib = input.stdBind === undefined ? input.libModules : undefined;
   const libFiles = input.stdBind?.libModules ?? input.libModules;
   const t5Opts: T5BindOptions = {
-    ...input.t5Options,
-    typeCtx: input.t5Options?.typeCtx ?? localTypeCtx,
-    libModules: input.t5Options?.libModules ?? flatLib,
-    stdBind: input.t5Options?.stdBind ?? input.stdBind,
-    langItem: input.t5Options?.langItem ?? langItem,
-    libFiles: input.t5Options?.libFiles ?? libFiles,
+    validateRegExp: input.validateRegExp,
+    typeCtx: localTypeCtx,
+    libModules: flatLib,
+    stdBind: input.stdBind,
+    langItem,
+    libFiles,
   };
   const t5Stats = runT5Bind(work, typeTable, program, t5Opts);
   if (t5Stats.diagnostics.length > 0) {
@@ -345,8 +344,7 @@ export interface WorkerHandlerEnv {
   readonly readImportMeta?: ((index: number) => ImportMetaView | undefined) | undefined;
   readonly maxMacroDepth?: number | undefined;
   readonly platformConsts?: ReadonlyMap<DefKey | string, PlatformConstValue> | undefined;
-  readonly t4Helpers?: T4DesugarHelpers | undefined;
-  readonly t5Options?: T5BindOptions | undefined;
+  readonly validateRegExp?: RegExpValidator | undefined;
   readonly stdBind?: StdBindEnv | undefined;
   readonly libModules?: ReadonlySet<ModuleKey> | undefined;
   readonly sharedHir?: boolean | undefined;
@@ -372,8 +370,7 @@ export function executeWorkerModulePayload(
     readImportMeta: env?.readImportMeta,
     maxMacroDepth: env?.maxMacroDepth,
     platformConsts: env?.platformConsts,
-    t4Helpers: env?.t4Helpers,
-    t5Options: env?.t5Options,
+    validateRegExp: env?.validateRegExp,
     stdBind: env?.stdBind,
     libModules: env?.libModules,
     sharedHir: env?.sharedHir,
@@ -401,9 +398,8 @@ export function executeWorkerModulePayload(
  * `new SuppressedError(release error, previous error)`; the import is added on first use). Without std there is no helper and t4-loops reports an internal error.
  */
 function t4HelpersFor(input: ModuleCompileInput, program: ProgramIndex, langItem: LangItemLookup | undefined): T4DesugarHelpers | undefined {
-  const base = input.t4Helpers;
   const index = input.stdBind?.index;
-  if (index === undefined) return base;
+  if (index === undefined) return undefined;
   const refs = new Map<string, DefRef>();
   const refOf = (work: WorkSeg, t: StdBindTarget, kind: number, ty: LocalTypeId): DefRef => {
     let ref = refs.get(t.def);
@@ -417,15 +413,14 @@ function t4HelpersFor(input: ModuleCompileInput, program: ProgramIndex, langItem
   const suppressed = index.lib.get(SUPPRESSED_ERROR_LIB_KEY);
   const objectRest = index.lang.get(OBJECT_REST_LANG);
   return {
-    ...base,
-    langItem: base?.langItem ?? langItem,
-    emitSuppressedError: base?.emitSuppressedError ?? (suppressed !== undefined && suppressed.kind === "class"
+    langItem,
+    emitSuppressedError: suppressed !== undefined && suppressed.kind === "class"
       ? (ctx, disposeErr, primaryErr) => {
         const classTy = ctx.typeTable.internClass(suppressed.def, []);
         return ctx.ed.newDirect(classTy, refOf(ctx.work, suppressed, IMP_CLASS, classTy), [disposeErr, primaryErr]);
       }
-      : undefined),
-    emitObjectRest: base?.emitObjectRest ?? (objectRest !== undefined && objectRest.kind === "function"
+      : undefined,
+    emitObjectRest: objectRest !== undefined && objectRest.kind === "function"
       ? (ctx, srcExpr, excludedKeys, restType, dynamicKeys = []) => {
         const strTy = ctx.typeTable.internString();
         const keys = [...excludedKeys.map((k) => ctx.ed.litStr(strTy, k)), ...dynamicKeys];
@@ -433,7 +428,7 @@ function t4HelpersFor(input: ModuleCompileInput, program: ProgramIndex, langItem
         const call = ctx.ed.callDirect(restType, refOf(ctx.work, objectRest, IMP_FUNC, fnTy), [srcExpr, ctx.ed.arrayLit(ctx.typeTable.internArray(strTy, false), keys)]);
         return call;
       }
-      : undefined),
+      : undefined,
   };
 }
 

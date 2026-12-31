@@ -11,7 +11,7 @@ pub type IdleHook = unsafe extern "C" fn(data: *const u8, context: &IdleContext)
 
 /// One relocated executor segment. Protection bits are JITLink's read/write/execute (1/2/4),
 /// `SEG_EH_FRAME` (8) for a relocated `.eh_frame` range descriptor inside a data segment, or `SEG_DWARF + i` (16 + i)
-/// for DWARF section i of one object (`lith_core::jit_exec::ObjectDwarf`), whose seven descriptors come together.
+/// for DWARF section i of one object (`lith_core::jit_exec::ObjectDwarf`), whose descriptors come together.
 /// A descriptor points inside a committed non-executable data segment of this batch and carries no payload.
 /// Content is followed by zero fill up to size. (Host-side value, not an ABI layout.)
 pub struct HotSegment<'a> {

@@ -337,22 +337,24 @@ export function appDeclarations(mod: AppModule): string {
 }
 
 /** Host capabilities needed to write declaration files (a subset of DriverHost). */
-export type AppModuleWriter = Pick<DriverHost, "join" | "exists" | "mkdirp" | "writeFileAtomic">;
+export type AppModuleWriter = Pick<DriverHost, "join" | "readFileIfExists" | "mkdirp" | "writeFileAtomic">;
 
 /**
- * Writes each module declaration to `<dir>/<content hash>/lith-native-<name>.d.ts` and returns the entries for the front end. The path is content-addressed: the same manifest gives the same path, and an existing file is not rewritten.
+ * Writes each module declaration to `<dir>/<content hash>/lith-native-<name>.d.ts` and returns the entries for the front end. The path is content-addressed: the same manifest gives the same path, and a file that is there is not rewritten.
  * The content hash also goes into the front end project fingerprint (projectConfigHash), so a manifest change invalidates the TIR.
  */
 export function writeAppModules(host: AppModuleWriter, dir: string, mods: readonly AppModule[]): AppModuleFile[] {
   return mods.filter((mod) => !PLATFORM_MODULE_TABLE.has(mod.specifier)).map((mod) => {
-    const text = appDeclarations(mod);
+    const text = appDeclarations(mod), bytes = new TextEncoder().encode(text);
     const hash = sha256Utf8(text);
     const sub = host.join(dir, hash.slice(0, 32));
     const file = host.join(sub, `${mod.specifier.replaceAll(":", "-")}.d.ts`);
-    if (!host.exists(file)) {
+    const there = host.readFileIfExists(file);
+    if (there === undefined || there.length !== bytes.length || !there.every((byte, i) => byte === bytes[i])) {
       host.mkdirp(sub);
-      // Atomic write: concurrent builds share the cache root, so a reader sees a complete file or none.
-      host.writeFileAtomic(file, new TextEncoder().encode(text));
+      // Atomic write: concurrent builds share the cache root, so a reader sees a complete file or none. Not flushed to the disk, which on a
+      // busy one took a check a minute: what a power loss leaves is not this text, and is written again.
+      host.writeFileAtomic(file, bytes, false);
     }
     return { specifier: mod.specifier, ownerPackage: mod.ownerPackage, file, hash };
   });
@@ -403,16 +405,19 @@ export function nativeRequirements(host: DriverHost,
     for (const [kind, values] of Object.entries(requirements)) {
       if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(kind)) throw new Error(key + ": invalid requirement key");
       const all = result.get(kind) ?? [];
-      for (const value of list(file, values, kind)) {
+      const listed = list(file, values, kind), isGlue = kind === "swiftSources";
+      if (isGlue && (listed.length > 2 || typeof row.module !== "string" || !IDENT.test(row.module))) throw new Error(key + ": Swift glue is one source of a named module");
+      // A module has one file of glue, the last one: older manifests list a copy of the toolchain's runtime before it.
+      for (const value of isGlue ? listed.slice(-1) : listed) {
         if (typeof value !== "string" || !value.trim()) throw new Error(key + ": invalid " + kind);
         if ((kind === "frameworks" || kind === "importLibraries") && !/^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/.test(value)) {
           throw new Error(key + ": invalid link requirement " + value);
         }
-        // Swift files are the package's own; a module is `name=path`
+        // Swift files are the package's own and named `module=path`: the glue by its row, the others in the list
         const at = kind === "swiftModules" ? value.indexOf("=") + 1 : 0;
-        const item = kind === "swiftSources" || at > 0 ? value.slice(0, at) + host.join(packageDir, value.slice(at)) : value;
-        if (fs !== undefined && (kind === "swiftSources" || at > 0)) {
-          const swiftFile = kind === "swiftSources" ? item : item.slice(at);
+        const swiftFile = isGlue || at > 0 ? host.join(packageDir, value.slice(at)) : undefined;
+        const item = swiftFile === undefined ? value : (isGlue ? String(row.module) + "=" : value.slice(0, at)) + swiftFile;
+        if (fs !== undefined && swiftFile !== undefined) {
           if (fs.fileExists(swiftFile)) {
             if (fs.readFileBytes !== undefined) fs.readFileBytes(swiftFile);
             else fs.readFileUtf8(swiftFile);

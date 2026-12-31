@@ -1,0 +1,18 @@
+same true,true,true,true,true
+same through another type true,true,true
+name max 2
+constants true,true,3.141592653589793
+call 5,0,4,-2,{"a":[1,"x"]}
+spread 8,9,-Infinity
+optional 4,
+detached 2
+in true,true,true,false,true
+own true,true,false,true,true
+keys 0,{},{}
+text [object Math],[object JSON],[object Atomics],[object Temporal.Now]
+missing undefined
+missing call TypeError
+write constant TypeError
+callback 2,3
+object 1,2,object,4
+join true,7-8,join,1,true

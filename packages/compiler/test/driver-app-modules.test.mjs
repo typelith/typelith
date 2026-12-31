@@ -74,13 +74,13 @@ describe("driver/project/app-modules.ts: manifest to native app modules and decl
     assert.throws(() => appModulesOf([fn("lith:native:p", "lithapp_p_f", "f", [], num, { abi: "registers" })]), /unknown entry ABI registers/);
   });
 
-  it("writeAppModules: content addressed, the same manifest gives the same path, existing files are not rewritten", () => {
-    const files = new Map();
+  it("writeAppModules: content addressed, the same manifest gives the same path, only a file that a power loss cut is written again, and none is flushed", () => {
+    const files = new Map(), writes = [];
     const host = {
       join: (...p) => p.join("/"),
-      exists: (p) => files.has(p),
+      readFileIfExists: (p) => files.has(p) ? new TextEncoder().encode(files.get(p)) : undefined,
       mkdirp: () => {},
-      writeFileAtomic: (p, d) => files.set(p, new TextDecoder().decode(d)),
+      writeFileAtomic: (p, d, durable) => { writes.push(durable); files.set(p, new TextDecoder().decode(d)); },
     };
     const mods = appModulesOf(ROWS);
     const apps = writeAppModules(host, "/c", mods);
@@ -88,10 +88,14 @@ describe("driver/project/app-modules.ts: manifest to native app modules and decl
     const [a] = apps;
     assert.match(a.file, /^\/c\/[0-9a-f]{32}\/lith-native-demo\.d\.ts$/);
     assert.equal(files.get(a.file), appDeclarations(mods[1]));
-    files.set(a.file, "kept");
-    const [b] = writeAppModules(host, "/c", mods);
-    assert.deepEqual(b, a);
-    assert.equal(files.get(a.file), "kept");
+    assert.deepEqual(writeAppModules(host, "/c", mods), apps);
+    assert.deepEqual(writes, [false]);
+    const text = files.get(a.file);
+    for (const cut of ["", text.slice(0, 40), "\0".repeat(text.length)]) {
+      files.set(a.file, cut);
+      assert.deepEqual(writeAppModules(host, "/c", mods), apps);
+      assert.equal(files.get(a.file), text);
+    }
   });
 });
 
@@ -167,7 +171,7 @@ it("module ownership follows metadata in either order and participates in cache 
   assert.equal(direct[1].ownerPackage, row.owner);
   assert.throws(() => appModulesOf([...ROWS, { ...row, source: "lith:native:other", m: row.source }]), /name collision/);
   assert.deepEqual(mods, appModulesOf([row, ...ROWS]));
-  const host = { join: (...p) => p.join("/"), exists: () => true };
+  const host = { join: (...p) => p.join("/"), readFileIfExists: () => undefined, mkdirp() {}, writeFileAtomic() {} };
   const [file] = writeAppModules(host, "/cache", mods);
   assert.equal(file.specifier, row.m);
   assert.equal(file.ownerPackage, row.owner);
@@ -189,6 +193,30 @@ it("module ownership follows metadata in either order and participates in cache 
   assert.throws(() => appModulesOf([...ROWS, { ...row, owner: "" }]), /invalid native owner/);
 });
 
+it("the Swift glue of all modules is compiled with the one runtime of the toolchain, also where a manifest lists a copy", async () => {
+  const { nativeRequirements } = await import("../src/driver/project/app-modules.ts");
+  const { buildSwift } = await import("../src/driver/toolchain/swift.ts");
+  const row = (module, swiftSources) => ({ version: 1, modules: { "x.gen.ts": { platform: "macos", module, requires: { swiftSources } } } });
+  const manifests = new Map([
+    ["/old/lith-native.json", row("Old", ["gen/LithBindgen.swift", "gen/Old.gen.swift"])], // of a published package
+    ["/new/lith-native.json", row("New", ["gen/another name.swift"])],
+    ["/bad/lith-native.json", row("Bad", ["a.swift", "b.swift", "c.swift"])],
+    ["/unnamed/lith-native.json", row(undefined, ["gen/New.gen.swift"])],
+  ]);
+  const runs = [];
+  const host = { platform: "darwin", arch: "arm64", compilerSrc: "/toolchain", join: (...p) => p.join("/"), exists: (p) => manifests.has(p),
+    readFile: (p) => new TextEncoder().encode(JSON.stringify(manifests.get(p))),
+    runTool: (_, args) => { runs.push(args); return Promise.resolve({ status: 0, stdout: "/x/bin/swiftc", stderr: "" }); } };
+  const needs = (...names) => {
+    const modules = new Map(names.map((n) => [makeModuleKey(n, "x.gen.ts"), { file: `/${n}/x.gen.ts`, packageDir: "/" + n }]));
+    return nativeRequirements(host, modules, new Set(modules.keys()), "macos", new Set());
+  };
+  const { linkFlags } = await buildSwift(host, needs("old", "new"), undefined, "/work");
+  assert.deepEqual(runs[0].filter((a) => a.endsWith(".swift")), ["/toolchain/bindgen/LithBindgen.swift", "/new/gen/another name.swift", "/old/gen/Old.gen.swift"]);
+  assert.deepEqual(linkFlags.filter((f) => f.endsWith("_install")), ["-Wl,-u,_lith_bindgen_New_install", "-Wl,-u,_lith_bindgen_Old_install"]);
+  for (const name of ["bad", "unnamed"]) assert.throws(() => needs(name), /Swift glue is one source of a named module/);
+});
+
 it("tracked nativeRequirements and digestReads.readFileBytes invalidate ProgramGraph on manifest/Swift/asset changes", async () => {
   const { nativeRequirements } = await import("../src/driver/project/app-modules.ts");
   const { digestReads, programSources, sourceReads } = await import("../src/driver/cache/program.ts");
@@ -200,7 +228,7 @@ it("tracked nativeRequirements and digestReads.readFileBytes invalidate ProgramG
     ["/app/node_modules/cap/index.ts", enc.encode("export const c = 1;\n")],
     ["/app/node_modules/cap/lith-native.json", enc.encode(JSON.stringify({
       version: 1,
-      modules: { "index.ts": { platform: "macos", requires: { frameworks: ["AppKit"], swiftSources: ["bridge.swift"] } } },
+      modules: { "index.ts": { platform: "macos", module: "Bridge", requires: { frameworks: ["AppKit"], swiftSources: ["bridge.swift"] } } },
     }))],
     ["/app/node_modules/cap/bridge.swift", enc.encode("public func ping() {}\n")],
   ]);

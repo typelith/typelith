@@ -1,0 +1,20 @@
+// AUTO-GENERATED from tools/wire/constants.ts (`node tools/gen.mjs --only lapis-wire`). DO NOT EDIT.
+pub const IN_MOVE: u32 = 16;
+pub const IN_DOWN: u32 = 17;
+pub const IN_UP: u32 = 18;
+pub const IN_WHEEL: u32 = 19;
+pub const IN_KEYDOWN: u32 = 20;
+pub const IN_KEYUP: u32 = 21;
+pub const IN_CANCEL: u32 = 23;
+pub const IN_BARRIER: u32 = 29;
+pub const IN_GESTURE: u32 = 30;
+pub const IN_CLOSE: u32 = 31;
+pub(crate) const SHIFT: u32 = 1;
+pub(crate) const CONTROL: u32 = 2;
+pub(crate) const ALT: u32 = 4;
+pub(crate) const META: u32 = 8;
+pub(crate) const KEY_PLATFORM: u32 = 0x100;
+pub(crate) const KEY_ASK: u32 = 0x200;
+pub(crate) const KEY_COMPOSING: u32 = 0x400;
+pub(crate) const KEY_DEFAULT_ONLY: u32 = 0x800;
+pub(crate) const KEY_LET_GO: u32 = 0x1000;

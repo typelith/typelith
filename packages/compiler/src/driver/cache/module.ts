@@ -35,7 +35,7 @@ function appendLiteralIdentity(parts: string[], seg: TreeSeg, lit: NodeId): void
 export function moduleEnvironment(build: BuildContextWire, fe: BackendInput, version: Sha256Hex, spec: MachineSpec, pipeline: string): Sha256Hex {
   const parts = [version, pipeline, stableJsonValue(spec), sha256Bytes(viewUint8(build.program)),
     stableJsonValue(build.manifest), stableJsonValue([...(build.lang ?? [])]),
-    stableJsonValue([...(build.lib ?? [])]), stableJsonValue([...(build.methodValueLang ?? [])])];
+    stableJsonValue([...(build.lib ?? [])])];
   for (const [key, seg] of fe.hirModules) {
     if (!(seg instanceof TreeSeg)) throw new Error("L5 requires sealed HIR");
     parts.push(key, String(seg.declCount));

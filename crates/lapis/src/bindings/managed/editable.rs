@@ -1,8 +1,9 @@
 //! Editable surface geometry and native input routing.
 use super::{
-    edit::{on_editor, rect4, run_effects},
+    edit::{on_editor, rect4},
     LapisCompositor,
 };
+use lapis_host::text_edit::run_effects;
 use crate::{
     compositor::editable::{Block, Fragment, Item, ItemKind, Root},
     ui::{
@@ -536,7 +537,7 @@ impl LapisCompositor {
 mod tests {
     use super::*;
     use crate::ui::tree::EmbeddedFont;
-    use crate::ui::style::{StyleProps, C_WS};
+    use crate::ui::style::{StyleProps, C_WS, test_tables::class_table};
 
     fn poll_batch(h: &LapisCompositor, sid: f64) -> Option<SurfaceBatch> {
         h.edit.main.lock().editable(sid as u64).and_then(|(s, c)| s.poll(c))
@@ -595,10 +596,7 @@ mod tests {
         let mut h = LapisCompositor::new();
         h.ui.set_measure(Some(Box::new(EmbeddedFont)));
         let filled = StyleProps { mask: B_BG, bg: 0xff00_00ff, ..StyleProps::default() };
-        let mut table = vec![-2.0, 2.0, 640.0, 768.0, 1024.0, 1280.0, 1536.0, 0.0, 0.0, 1.0];
-        table.extend([0.0; 7]);
-        table.extend(filled.fields());
-        h.ui.register_styles(&table).unwrap();
+        h.ui.register_styles(&class_table(&[filled])).unwrap();
         let (root, p, code, bold) = (h.ui.create_element(1), h.ui.create_element(2), h.ui.create_element(2), h.ui.create_element(2));
         h.root = root;
         h.ui.insert(root, p, 0);
@@ -764,10 +762,7 @@ mod tests {
         }
         let wrap = StyleProps { mask2: C_WS, whitespace: 3 as _, ..StyleProps::default() };
         // One style, as `whitespace-pre-wrap` of a surface: no thresholds, one record.
-        let mut table = vec![-2.0, 2.0, 640.0, 768.0, 1024.0, 1280.0, 1536.0, 0.0, 0.0, 1.0];
-        table.extend([0.0; 7]);
-        table.extend(wrap.fields());
-        h.ui.register_styles(&table).unwrap();
+        h.ui.register_styles(&class_table(&[wrap])).unwrap();
         h.ui.set_style(root, 1);
         h.ui.layout(root, 400., 200.);
         let sid = h.surface_open(root as f64, false);
@@ -858,13 +853,7 @@ mod tests {
             StyleProps { mask: crate::ui::style::B_W | crate::ui::style::B_H, w_mode: crate::ui::tree::SIZE_FIXED as u8, w: 12.0,
                 h_mode: crate::ui::tree::SIZE_FIXED as u8, h: 12.0, ..StyleProps::default() },
         ];
-        let mut table = vec![-2.0, (rows.len() + 1) as f64, 640.0, 768.0, 1024.0, 1280.0, 1536.0, 0.0, 0.0];
-        table.extend(std::iter::repeat_n(1.0, rows.len()));
-        for r in &rows {
-            table.extend([0.0; 7]);
-            table.extend(r.fields());
-        }
-        h.ui.register_styles(&table).unwrap();
+        h.ui.register_styles(&class_table(&rows)).unwrap();
         let root = h.ui.create_element(1);
         h.root = root;
         let p = h.ui.create_element(K_TEXT_EL as i32);
@@ -1018,7 +1007,7 @@ mod tests {
                 id
             };
             lapis_host::text_edit::set_handler(Some(Arc::new(
-                super::super::edit::SurfaceTextInput { main: main.clone() },
+                lapis_host::text_edit::SurfaceTextInput { main: main.clone() },
             )));
             // The window tier adds an XTEST round trip before the deterministic
             // Wayland protocol sequence. It requires an X server and xdotool.

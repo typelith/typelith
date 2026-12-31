@@ -6,7 +6,8 @@ export function sandboxId(): string | null {
   return env["FLATPAK_ID"] || env["SNAP_INSTANCE_NAME"] || env["SNAP_NAME"] || null;
 }
 
-/** The program's own name: what tells its notifications and its tray icon from those of other programs. */
+/** The program's own name: what tells its notifications and its tray icon from those of other programs, and the application id of its
+ *  windows (lapis-host). An installed program has a .desktop file of this name. */
 export const programName = (): string => basename(execPath);
 
 /** For an export the bus dropped (`ExportHandler.ended`): runs `publish` until it succeeds or `stopped`, once a second for ten minutes.

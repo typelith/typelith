@@ -30,7 +30,6 @@ export const RULES = {
   dynamicImport: rule("TSS1026", "dynamic 'import()' is only allowed with a string literal module specifier (resolved at compile time)"),
   ffiAddonType: rule("LITH-FFI-002", "dlopen(path) of a Node-API addon needs an explicit, concrete interface type argument: dlopen<Addon>(path)"),
   ffiDlopenEscape: rule("LITH-FFI-001", "`dlopen` must be called directly with a constant definitions table: it cannot be stored, aliased, passed or returned as a value (the compiler binds each call's C signatures statically). Hint: write `dlopen(path, { name: { arguments: [...], return: ... } })` at the call site"),
-  newTarget: rule("TSS1094", "'new.target' is not supported; in a constructor, 'this.constructor' is the class that was called with 'new'"),
   importMeta: rule("TSS1084", "import.meta.url is only supported as the base of new Worker(new URL(\"./module.ts\", import.meta.url))"),
   workerURL: rule("TSS1087", "use new Worker(new URL(\"./module.ts\", import.meta.url))"),
   computedName: rule("TSS1027", "computed property names must be 'Symbol.iterator' / 'Symbol.asyncIterator' / 'Symbol.dispose' / 'Symbol.asyncDispose' / 'Symbol.toPrimitive' / 'Symbol.toStringTag' or have a string / number literal type"),
@@ -59,6 +58,8 @@ export const RULES = {
   nesting: rule("TSS1090", "nested too deeply: the compiler takes 1300 levels of expressions, statements and types, and 128 of array and object literals inside each other; split the expression with variables or functions"),
   protoKey: rule("TSS1091", "'__proto__: v' in an object literal sets the prototype in JavaScript, and objects have no prototype chain here; use another name for the member, or a class"),
   libraryWrite: rule("TSS1092", "a function of the standard library cannot be replaced: its calls are resolved at compile time; call your own function instead, or pass it in"),
-  jsonImport: rule("TSS1093", "importing a JSON file is not supported; export the value from a TypeScript module, or read the file and parse it with JSON.parse"),
+  jsonAttribute: rule("TSS1093", "a JSON file, and nothing else, is imported `with { type: \"json\" }`, as Node requires"),
+  jsonMember: rule("TSS1095", "a JSON file has one export, its default: import that and read its members"),
+  jsonText: rule("TSS1096", "this is not JSON as Node reads it: there are no comments, trailing commas or other forms of JavaScript in it"),
 } as const;
 export type RuleName = keyof typeof RULES;

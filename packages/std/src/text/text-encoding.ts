@@ -11,6 +11,7 @@ function requireEncoder(receiver: unknown): void {
   if (!(receiver instanceof TextEncoder)) throw new TypeError("Incompatible TextEncoder receiver");
 }
 export class TextEncoder extends __PlatformObject {
+  get "@@toStringTag"(): string { return "TextEncoder"; }
   get encoding(): string { requireEncoder(this); return "utf-8"; }
   encode(input?: unknown): Uint8Array {
     requireEncoder(this);
@@ -58,6 +59,7 @@ function utf8Label(label: string): boolean {
   return normalized === "utf-8" || normalized === "utf8" || normalized === "unicode-1-1-utf-8" || normalized === "unicode11utf8" || normalized === "unicode20utf8" || normalized === "x-unicode20utf8";
 }
 export class TextDecoder extends __PlatformObject {
+  get "@@toStringTag"(): string { return "TextDecoder"; }
   // hidden (#): the decoder's options and pending sequence; no own properties
   #state: DecoderState;
   @internal static __stateOf(value: unknown): DecoderState | null {

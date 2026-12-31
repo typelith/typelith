@@ -1,6 +1,16 @@
 use super::*;
 
+#[repr(C)]
+struct Facts {
+    ticks: u64,
+    completed: u64,
+    failed: u64,
+    device: [u8; 64],
+    error: [u8; 192],
+}
+
 extern "C" {
+    fn tester_facts(out: *mut Facts);
     fn tester_now_ns() -> u64;
     fn tester_process_cpu_ns() -> u64;
     #[cfg(feature = "lapis-platform")]
@@ -17,6 +27,7 @@ extern "C" {
     fn tester_reset();
     fn tester_preflight() -> bool;
     fn tester_screen_locked() -> bool;
+    fn tester_presents() -> i32;
     fn tester_mouse(
         pid: u32,
         win: u32,
@@ -116,6 +127,14 @@ pub fn gpu_counters() -> GpuCounters {
     unsafe { tester_gpu() }
 }
 
+pub fn presentation_facts() -> PresentationFacts {
+    let mut f = Facts { ticks: 0, completed: 0, failed: 0, device: [0; 64], error: [0; 192] };
+    // SAFETY: `f` has the layout of the native struct, which is copied into it as a whole.
+    unsafe { tester_facts(&mut f) };
+    let text = |b: &[u8]| std::ffi::CStr::from_bytes_until_nul(b).map_or_else(|_| String::new(), |s| s.to_string_lossy().into_owned());
+    PresentationFacts { ticks: f.ticks, completed: f.completed, failed: f.failed, device: text(&f.device), error: text(&f.error) }
+}
+
 // Both native drains initialize at most Capacity consecutive repr(C) records.
 unsafe fn drain<T>(
     out: &mut Vec<T>,
@@ -144,6 +163,15 @@ pub fn preflight_access() -> bool {
 }
 pub fn screen_locked() -> bool {
     unsafe { tester_screen_locked() }
+}
+/// Whether the display shows the frames of a plain Metal window; `None` when the system gives no clear answer. On the main thread.
+pub fn presents() -> Option<bool> {
+    // SAFETY: takes nothing and keeps nothing; it opens and closes a window of its own on the thread that calls it.
+    match unsafe { tester_presents() } {
+        1 => Some(true),
+        0 => Some(false),
+        _ => None,
+    }
 }
 
 fn posted(ns: u64) -> Result<u64, String> {

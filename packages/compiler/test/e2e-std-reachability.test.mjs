@@ -182,8 +182,7 @@ it("dead methods retain observable descriptors without retaining their code", as
 
 it("reading join through an interface retains the array method value and its closure", async () => {
   const out = await compileSource('type J = { join(): string }; export function read(x: J): (this: J) => string { return x.join; }', { stdClosure: true });
-  assert.ok(out.program.reachableDefs.has(out.std.index.methodValueLang.get('Array.prototype.join').def));
-  assert.ok(out.program.reachableDefs.has('std:src/collections/array.ts#join'));
+  assert.ok(out.program.reachableDefs.has(out.std.index.lib.get('Array.prototype.join').def));
 });
 
 for (const name of ["reachable-this-class", "reachable-tuple-class"]) {

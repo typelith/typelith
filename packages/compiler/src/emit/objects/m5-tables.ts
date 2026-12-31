@@ -15,7 +15,7 @@ import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
 import { STATUS_OK, STATUS_EXCEPTION, OFF_CLOSURE_CODE, TYPE_NATIVE_FUNCTION, TYPE_ASCII_STRING, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_NUMBER_ARRAY, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
 import { emitStringAt } from "../ir/m5-registry.ts";
 import { CodeGen } from "../functions/m5-codegen.ts";
-import { boundLibraryRows, callStdDef, langValue, classWritable, methodValue, emitExtGet, emitExtHas, emitReadMember, emitSlotPresent, ownRows, checkedReceiver, loadTypeId, prologue, stdMethodRead, readMayThrow, readableRows, shapeFieldsOf, staticMember, staticSlotPtr, staticThunkCall, type MemberRead, type TableInput } from "./m5-members.ts";
+import { boundLibraryRows, callStdDef, langValue, classWritable, methodValue, emitExtGet, emitExtHas, emitHiddenStatic, emitReadMember, emitSlotPresent, ownRows, checkedReceiver, loadTypeId, prologue, stdMethodRead, readMayThrow, readableRows, shapeFieldsOf, staticMember, staticSlotPtr, staticThunkCall, type MemberRead, type TableInput } from "./m5-members.ts";
 import { CG_ARRAY_GET, CG_ARRAY_SET, CG_CALL, CG_RAISE, CG_TYPE_ERROR, INSTANCEOF_VALUE_FN, TYPE_COUNT, llGlobal, sym } from "../ir/m5-mangle.ts";
 import { emitTypeCheck, emitTypeCheckAndUnbox } from "../functions/m5-type-check.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
@@ -291,9 +291,7 @@ export function dispatchFn(unit: UnitBuilder, input: TableInput, symbol: string,
       cases.push({ typeId, label });
       bodies.push(() => {
         cg.startLabel(label);
-        const any = cg.assign(`call zeroext i1 ${unit.useRt("lithrt_object_shadows_any")}(ptr ${cg.heap()})`);
-        cg.enterIf(any, `${label}h`, `${label}p`);
-        const found = cg.assign(`call ${cg.codec.word} ${unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(selector)})`);
+        const found = emitHiddenStatic(cg, selector, `${label}h`, `${label}p`);
         cg.line(`ret ${cg.codec.word} ${cgCall(found)}`);
         cg.startLabel(`${label}p`);
         if (!spread) {
@@ -534,14 +532,6 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
   typeSwitch(cg, cases);
   for (const b of bodies) b();
   cg.startLabel("miss");
-  const arrMethodValue = kind === "get" && !input.closedReceivers ? view.stdMethodValue?.("Array", name) : undefined;
-  if (arrMethodValue !== undefined && (view.reachableDefs === undefined || view.reachableDefs.has(arrMethodValue))) {
-    const isArr = cg.assign(`call zeroext i1 ${unit.useRt("lithrt_value_is_array")}(${cg.codec.word} %self)`);
-    cg.enterIf(isArr, "mv.arr", "mv.other");
-    const value = callStdDef(cg, view, arrMethodValue, `Array.prototype.${name}`, [{ text: "%self", rep: REP_VALUE }]);
-    cg.line(`ret ${cg.codec.word} ${langValue(cg, value)}`);
-    cg.startLabel("mv.other");
-  }
   if (kind === "get" && name === "length") {
     // `.length` on a union / interface receiver (`string | number[] | { length: number }`): strings and arrays are built-in rows, not in the class / shape tables
     const [isStr, isArr, n, m] = [cg.tmp(), cg.tmp(), cg.tmp(), cg.tmp()];

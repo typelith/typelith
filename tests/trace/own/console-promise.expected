@@ -1,0 +1,22 @@
+Promise { 1 } { a: { b: { c: [Promise] } } } { a: { b: Promise { 1 } } }
+Promise { undefined } { a: { b: { c: [Promise] } } } { a: { b: Promise { undefined } } }
+Promise { <pending> } { a: { b: { c: [Promise] } } } { a: { b: Promise { <pending> } } }
+Promise { <rejected> 'x' } { a: { b: { c: [Promise] } } } { a: { b: Promise { <rejected> 'x' } } }
+Promise { { a: { b: [Object] } } } { a: { b: { c: [Promise] } } } { a: { b: Promise { [Object] } } }
+[ Promise { { a: [Object] } }, Promise { 's' } ] { a: { b: { c: [Array] } } } { a: { b: [ [Promise], [Promise] ] } }
+<ref *1> { p: Promise { [Circular *1] } }
+Promise {
+  'a long text a long text a long text a long text a long text a long text a long text'
+} { a: { b: { c: [Promise] } } } {
+  a: {
+    b: Promise {
+      'a long text a long text a long text a long text a long text a long text a long text'
+    }
+  }
+}
+Promise {
+  [
+    1, 2, 3, 4,
+    5, 6, 7, 8
+  ]
+} { a: { b: { c: [Promise] } } } { a: { b: Promise { [Array] } } }

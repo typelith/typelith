@@ -3,7 +3,6 @@ import { checkRecords } from './acceptance.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { emptyNotRun, skipKind } from './test-skips.mjs';
-import { stripRustComments } from './lex-strip.mjs';
 
 import { byHand, checkStrayTests } from './stray-tests.mjs';
 import { tracked } from './tracked.mjs';
@@ -76,8 +75,8 @@ export function nodePlan(root, tree = tracked(root)) {
   // pnpm-workspace.yaml has a single packages/* glob. Git paths always use '/'.
   const workspaces = new Set(readdirSync(join(root, 'packages')).filter(pkg => existsSync(join(root, 'packages', pkg, 'package.json'))));
   const tests = tree.filter(f => f.endsWith('.test.mjs') && (!f.startsWith('packages/') || workspaces.has(f.split('/')[1])));
-  // a suite of one file has it to itself, whatever the pattern of a larger one says
-  const groups = { 'lean/proofs': formalTests(root) }, suites = SUITES.filter(suite => suite.tests), single = suites.filter(suite => tests.filter(f => suite.tests.test(f)).length === 1 || suite.body);
+  // a suite of one file has it to itself, whatever the pattern of a larger one says, and so has one that says `own`
+  const groups = { 'lean/proofs': formalTests(root) }, suites = SUITES.filter(suite => suite.tests), single = suites.filter(suite => suite.own || suite.body || tests.filter(f => suite.tests.test(f)).length === 1);
   const taken = new Set([...groups['lean/proofs'], ...single.flatMap(suite => tests.filter(f => suite.tests.test(f)))]);
   for (const suite of suites) groups[suite.id] = tests.filter(f => suite.tests.test(f) && (single.includes(suite) || !taken.has(f)));
   exactlyOnce(tests, groups);
@@ -251,15 +250,6 @@ export function cargoTests(root, name, group) {
   return { name, ok, why, notRunTests: notRun };
 }
 
-/** The checker of the native compiler is in no Cargo step: Cargo cannot even read its manifest before tsrs/prepare.sh has fetched the
- * sources, and its library needs the allocator of a program, as lith-prebuild does. Programs made with the native compiler test it.
- * A Rust test there, or in the crate of the compiler's own module below it, would run nowhere, so it is an error. */
-function checkerHasNoTests(root, tree) {
-  const tests = tree.filter(f => f.startsWith(CHECKER_CRATE + '/') && f.endsWith('.rs') && (/\/(?:tests|benches)\//.test(f) ||
-    /#\s*\[\s*(?:test|bench)\b/.test(stripRustComments(readFileSync(join(root, f), 'utf8'), { blankStrings: true }))));
-  if (tests.length) throw Error('no Cargo step runs the tests in ' + tests.join(', '));
-}
-
 export function discoverCargo(root, tree = tracked(root)) {
   const entries = [];
   const manifests = tree.filter(f => f === 'Cargo.toml' || f.endsWith('/Cargo.toml'));
@@ -270,8 +260,8 @@ export function discoverCargo(root, tree = tracked(root)) {
   // Process parents first and let Cargo resolve globs and implicit members.
   for (const file of manifests.sort((a, b) => a.length - b.length || a.localeCompare(b))) {
     if (seen.has(file)) continue;
+    // Cargo cannot read the manifest of the checker before tsrs/prepare.sh has fetched its sources; rust/checker runs its tests.
     if (file.startsWith(CHECKER_CRATE + '/')) {
-      checkerHasNoTests(root, tree);
       owners[file] = [file];
       continue;
     }
@@ -316,7 +306,6 @@ export function discover(root) {
     console.log('COMMAND', step, 'cargo', ...args);
     for (const test of tests) console.log('ASSIGN', step, test);
   }
-  console.log('NOT TESTED BY CARGO', CHECKER_CRATE + ': no Rust tests, the steps with the native compiler test it');
   console.log('discovery:', Object.values(node).flat().length, 'Node files,', members, 'Cargo members');
   return { node, cargo };
 }

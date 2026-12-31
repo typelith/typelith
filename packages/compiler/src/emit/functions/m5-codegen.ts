@@ -8,7 +8,7 @@ import { joinF64, splitF64 } from "../../hir/tree/ops.ts";
 import {
   BIRTH_REGISTER_ZCT, REP_BOOL, REP_F32, REP_F64, REP_I32, REP_I64, REP_REF, REP_U32, REP_VALUE, REP_VOID,
 } from "../../mir/ir/ops.ts";
-import { VAL32_TAG_MASK, JS_FLOAT, ARRAY_OBJECT_CAPACITY_FIELD, HF_READ_ONLY, OFF_ARRAY_DATA, OFF_ARRAY_LENGTH, TYPE_ID_MASK, CANONICAL_NAN, DOUBLE_OFFSET, HF_STATIC, IMMORTAL_COUNT, OFF_BOX_VALUE, OFF_SLOTS, OFF_STRING_LENGTH, OFF_TYPE_AND_FLAGS, STATUS_OK, TYPE_ASCII_STRING, TYPE_UTF8_STRING, TYPE_BOXED_I32, TYPE_BOXED_I64 } from "../ir/m5-abi.gen.ts";
+import { VAL32_TAG_MASK, JS_FLOAT, ARRAY_OBJECT_CAPACITY_FIELD, HF_READ_ONLY, OFF_ARRAY_DATA, OFF_ARRAY_LENGTH, TYPE_ID_MASK, CANONICAL_NAN, DOUBLE_OFFSET, HF_STATIC, IMMORTAL_COUNT, OFF_BOX_VALUE, OFF_SLOTS, OFF_STRING_LENGTH, OFF_TYPE_AND_FLAGS, STATUS_OK, STATUS_OUT_OF_MEMORY, TYPE_ASCII_STRING, TYPE_UTF8_STRING, TYPE_BOXED_I32, TYPE_BOXED_I64 } from "../ir/m5-abi.gen.ts";
 import type { ValueCodec } from "../ir/m5-value-codec.ts";
 import { CG_RAISE, CG_STATUS_ERROR, CG_TYPE_ERROR } from "../ir/m5-mangle.ts";
 import { RAISE_TYPE_ERROR } from "../ir/m5-support.ts";
@@ -57,6 +57,8 @@ export class CodeGen {
   /** The function has its own `ptr %heap` parameter (the field predicate `field.accepts.*` of TypeInfo.members): heap() then does not load it from %iso at the start. */
   heapParam = false;
   needGlobals = false;
+  /** A failed allocation is a RangeError here: the body is not of MIR, whose certificates rely on allocations that do not throw (allocChecked). */
+  allocThrows = false;
 
   constructor(unit: UnitBuilder) {
     this.unit = unit;
@@ -301,6 +303,7 @@ export class CodeGen {
     this.line(`${result} = ${call}`);
     const nul = this.tmp();
     this.line(`${nul} = icmp eq ptr ${result}, null`);
+    if (this.allocThrows) return this.failIf(nul, "allocation", String(STATUS_OUT_OF_MEMORY));
     this.terminalIf(nul, "lith_trap_oom", "out of memory", cleanup);
   }
 
@@ -550,7 +553,9 @@ export class CodeGen {
       if (from === REP_U32) return this.codec.boxUint32(this, text);
     }
     if (from === REP_F64) {
-      return emitBoxF64(() => this.tmp(), (ir) => this.line(ir), text);
+      // nuw: the bit pattern after canonicalization is at most 0xFFF0... (-∞), so adding DOUBLE_OFFSET does not wrap; LLVM then folds the following "number only if ≥ DOUBLE_OFFSET" unbox check
+      // and subtraction away (the box / unbox round trip of a `number | undefined` return value under `!` at the caller leaves only NaN canonicalization after inlining)
+      return this.assign(`add nuw i64 ${this.canonicalNumberBits(text)}, ${i64Lit(DOUBLE_OFFSET)}`);
     }
     const out = this.tmp();
     if (from === REP_BOOL) {
@@ -590,16 +595,4 @@ export class CodeGen {
     this.line(`${out} = ptrtoint ptr ${p} to ${this.codec.word}`);
     return out;
   }
-}
-
-/** IEEE 754 NaN-boxing of a 64-bit-target Value (shared by ordinary function emission and FFI callback trampolines). */
-export function emitBoxF64(tmp: () => string, line: (ir: string) => void, text: string): string {
-  const [nan, bits, canon, out] = [tmp(), tmp(), tmp(), tmp()];
-  line(`${nan} = fcmp uno double ${text}, 0.0`);
-  line(`${bits} = bitcast double ${text} to i64`);
-  line(`${canon} = select i1 ${nan}, i64 ${i64Lit(CANONICAL_NAN)}, i64 ${bits}`);
-  // nuw: the bit pattern after canonicalization is at most 0xFFF0... (-∞), so adding DOUBLE_OFFSET does not wrap; LLVM then folds the following "number only if ≥ DOUBLE_OFFSET" unbox check
-  // and subtraction away (the box / unbox round trip of a `number | undefined` return value under `!` at the caller leaves only NaN canonicalization after inlining)
-  line(`${out} = add nuw i64 ${canon}, ${i64Lit(DOUBLE_OFFSET)}`);
-  return out;
 }

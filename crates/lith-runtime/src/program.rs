@@ -113,7 +113,7 @@ fn last_envelope_releases_worker_image() {
         let row = &program._types[22];
         let ty = super::register(&mut child, b"dynamic", row, 1).unwrap();
         let object = slot::new(&mut child.heap, ty, Birth::Normal);
-        let payload = clone_value(&mut child.heap, Value(object as u64), &[]).unwrap();
+        let payload = clone_value(&child.heap, Value(object as u64)).unwrap();
         let weak = Arc::downgrade(child.heap.gc.types.0.as_ref().unwrap());
         let envelope = Envelope::take(Message {
             port: MESSAGE_PORT, status: STATUS_OK, payload: Payload::Detached(payload.into_handle()),

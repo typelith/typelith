@@ -9,7 +9,6 @@
           "StoreKit"
         ],
         "swiftSources": [
-          "src/gen/swift/LithBindgen.swift",
           "src/gen/swift/StoreKit.gen.swift"
         ]
       }

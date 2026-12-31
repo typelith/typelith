@@ -33,11 +33,11 @@ function specifierTarget(c: Checker, n: Node, params: ModuleParams): string {
   return file && kind(file) === K_SourceFile ? `${fileKey(params, fileName(file))}#${text(specifierKey(n))}` : "";
 }
 
-/** `internal` of lith:internal:core. */
-export function isInternalMark(c: Checker, d: Node): boolean {
+/** A mark of the library: `internal` or `nonEnumerable` of lith:internal:core. */
+export function isLibraryMark(c: Checker, d: Node, mark: "internal" | "nonEnumerable"): boolean {
   const x = expression(d);
   if (kind(x) !== K_Identifier) return false;
-  const sym = unalias(c, symbolAt(c, x)), first = sym && symbolName(sym) === "internal" ? declarations(sym)[0] : undefined;
+  const sym = unalias(c, symbolAt(c, x)), first = sym && symbolName(sym) === mark ? declarations(sym)[0] : undefined;
   if (first === undefined || kind(parent(first)) !== K_ModuleBlock) return false;
   const name = nodeName(parent(parent(first)));
   return kind(name) === K_StringLiteral && text(name) === "lith:internal:core";

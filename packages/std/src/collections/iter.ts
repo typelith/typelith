@@ -1,6 +1,6 @@
-import { arr, is, str, internal } from "lith:internal:core";
+import { arr, bytes, is, str, internal } from "lith:internal:core";
 import { tableStep, tableCursor, tableNextKey, tableNextValue } from "lith:internal:runtime";
-import type { Table, TableCursor } from "lith:internal:runtime";
+import type { Bytes, Table, TableCursor } from "lith:internal:runtime";
 // The iteration protocol (ECMAScript §7.4) and generator objects (§27.5).
 //
 // The frontend lowers every iteration over a value that is not statically an array or a
@@ -32,6 +32,7 @@ import { __toIntegerOrInfinity } from "../numbers/numconv.js";
 import { __isPrimitive, __rt_truthy, __toNumber, __rt_toString, __textEncoderString } from "../values/core.js";
 import { Map, Set, __isMap, __isSet } from "./collections.js";
 import { __arrayLikeToArray } from "./array.js";
+import { SHOWN_ENTRIES, SHOWN_FIELDS, SHOWN_LIST, __PlatformObject, __Shown } from "../values/platform.js";
 
 // ---- iterator results ---------------------------------------------------------------------
 
@@ -102,7 +103,10 @@ function consume(receiver: unknown, fn: unknown, kind: number): unknown {
   return kind === EVERY ? true : kind === SOME ? false : undefined;
 }
 
-export class __IteratorBase {
+export class __IteratorBase extends __PlatformObject {
+  get "@@toStringTag"(): string { return "Iterator"; }
+  /** An iterator that tells nothing about where it stands; those that do override this. */
+  @internal override __shown(): __Shown { return plainIterator(this["@@toStringTag"]); }
   drop(count: unknown): IteratorHelper { return limited(this, DROP, count); }
   take(limit: unknown): IteratorHelper { return limited(this, TAKE, limit); }
   map(fn: unknown): IteratorHelper { return new IteratorHelper(callbackSource(this, fn), MAP, fn, 0); }
@@ -177,6 +181,7 @@ export class __Generator extends __IteratorBase {
   "@@iterator"(): __Generator {
     return this;
   }
+  override get "@@toStringTag"(): string { return "Generator"; }
 }
 
 function genResult(g: __Generator, yielded: boolean): __IterResult {
@@ -273,7 +278,8 @@ const IK_TABLE_KEYS = 6;
 const IK_TABLE_VALUES = 7;
 const IK_TABLE_ENTRIES = 8;
 const IK_SET_ENTRIES = 9;
-const IK_OBJ = 10;
+const IK_SET_VALUES = 10;
+const IK_OBJ = 11;
 
 // Structural views used to call the protocol methods of arbitrary iterables / iterators.
 type __IterableView = { "@@iterator": unknown };
@@ -289,7 +295,7 @@ export class __Iter extends __IteratorBase {
   str: string;
   gen: __Generator | null;
   table: Table | null;
-  // IK_TABLE_* / IK_SET_ENTRIES: the scalar cursor holds no references to entries
+  // IK_TABLE_* / IK_SET_*: the scalar cursor holds no references to entries
   state: TableCursor | null;
   obj: unknown;
   nextMethod: unknown;
@@ -324,6 +330,24 @@ export class __Iter extends __IteratorBase {
   "@@iterator"(): __Iter {
     return this;
   }
+  override get "@@toStringTag"(): string {
+    const k = this.kind === IK_DONE ? this.i : this.kind;
+    return k === IK_STRING ? "String Iterator" : k < IK_STRING ? "Array Iterator" : k === IK_SET_ENTRIES || k === IK_SET_VALUES ? "Set Iterator" : "Map Iterator";
+  }
+  @internal override __shown(): __Shown {
+    const k = this.kind === IK_DONE ? this.i : this.kind;
+    const plain = super.__shown();
+    if (k <= IK_STRING) return plain;
+    const entries = k === IK_TABLE_ENTRIES || k === IK_SET_ENTRIES, tag = this["@@toStringTag"];
+    let parts: unknown[] = [];
+    if (this.kind !== IK_DONE) {
+      // what is still to come, by a cursor of its own at the same place
+      const rest = tableCursor();
+      bytes.copy(rest as unknown as Bytes, 0, this.state as unknown as Bytes, 0, bytes.len(rest as unknown as Bytes));
+      parts = tableParts(this.table!, rest, Infinity, k !== IK_TABLE_VALUES, k === IK_TABLE_VALUES || k === IK_TABLE_ENTRIES, k === IK_SET_ENTRIES);
+    }
+    return new __Shown(entries ? SHOWN_ENTRIES : SHOWN_LIST, parts, entries ? k === IK_SET_ENTRIES ? "[Set Entries]" : "[Map Entries]" : str.concat(str.concat("[", tag), "]"), str.concat(str.concat("[", plain.name), "]"));
+  }
 }
 
 // Web pair iterators re-read the current list at each step and have no return() on early exit.
@@ -331,8 +355,13 @@ export class __PairIterator<T> extends __IteratorBase {
   #index = 0;
   #list: () => string[][];
   #select: (pair: string[]) => T;
-  constructor(list: () => string[][], select: (pair: string[]) => T) {
+  #tag: string;
+  #told: boolean;
+  /** `tag` is what the iterator is called: that of a URLSearchParams tells what is still to come. */
+  constructor(list: () => string[][], select: (pair: string[]) => T, tag: string, told: boolean) {
     super();
+    this.#tag = tag;
+    this.#told = told;
     this.#list = list;
     this.#select = select;
   }
@@ -342,6 +371,26 @@ export class __PairIterator<T> extends __IteratorBase {
     return { value: this.#select(list[this.#index++]!), done: false };
   }
   "@@iterator"(): __PairIterator<T> { return this; }
+  override get "@@toStringTag"(): string { return this.#tag; }
+  @internal override __shown(): __Shown {
+    if (!this.#told) return super.__shown();
+    return new __Shown(SHOWN_LIST, this.#list().slice(this.#index).map(this.#select), this.#tag, "[Object]", "", false);
+  }
+}
+
+export function plainIterator(tag: string): __Shown {
+  return new __Shown(SHOWN_FIELDS, [], str.concat(str.concat("Object [", tag), "]"));
+}
+
+/** What is in a table from `cursor` on, at most `limit` entries, for console.log. `twice`: the entries of a set are pairs of its values. */
+export function tableParts(table: Table, cursor: TableCursor, limit: number, keys: boolean, values: boolean, twice = false): unknown[] {
+  const parts = arr.alloc(0);
+  for (let i = 0; i < limit && tableStep(table, cursor); i++) {
+    if (keys) arr.push(parts, tableNextKey(table, cursor));
+    if (twice) arr.push(parts, tableNextKey(table, cursor));
+    if (values) arr.push(parts, tableNextValue(table, cursor));
+  }
+  return parts;
 }
 
 function tableIter(t: Table, kind: number): __Iter {
@@ -356,7 +405,7 @@ export function __mapIter(m: Map<unknown, unknown>, kind: number): __Iter {
 }
 
 export function __setIter(s: Set<unknown>, entries: boolean): __Iter {
-  return tableIter(s.table, entries ? IK_SET_ENTRIES : IK_TABLE_KEYS);
+  return tableIter(s.table, entries ? IK_SET_ENTRIES : IK_SET_VALUES);
 }
 
 // Generic: the caller passes its array with its own type (no implicit mutable widening); the iterator only reads it
@@ -369,6 +418,7 @@ export function __arrayIter<T>(a: T[], kind: number): __Iter {
 function finish(it: __Iter): void {
   it.table = null;
   it.state = null;
+  if (it.kind !== IK_DONE) it.i = it.kind; // what it was: its tag stays
   it.kind = IK_DONE;
   it.value = undefined;
 }
@@ -477,14 +527,14 @@ function takeResult(it: __Iter, r: unknown, readDoneValue: boolean, forwardResul
 function __iterResume(it: __Iter, mode: number, v: unknown, hasValue: boolean, readDoneValue: boolean, method: unknown, forwardResult: boolean, readValue: boolean = true): boolean {
   const k = it.kind;
   // Map / Set iterators first: built-in, no protocol methods, the hottest non-array kind.
-  if (k >= IK_TABLE_KEYS && k <= IK_SET_ENTRIES) {
+  if (k >= IK_TABLE_KEYS && k <= IK_SET_VALUES) {
     const st = it.state!;
     const table = it.table!;
     if (!tableStep(table, st)) { finish(it); return false; }
     if (k === IK_TABLE_VALUES) it.value = tableNextValue(table, st);
     else {
       const key = tableNextKey(table, st);
-      it.value = k === IK_TABLE_KEYS ? key : [key, k === IK_SET_ENTRIES ? key : tableNextValue(table, st)];
+      it.value = k === IK_TABLE_KEYS || k === IK_SET_VALUES ? key : [key, k === IK_SET_ENTRIES ? key : tableNextValue(table, st)];
     }
     return true;
   }
@@ -713,8 +763,10 @@ function flattenable(x: unknown, strings: boolean): unknown {
 
 // WrapForValidIterator forwards the raw result, including getters, without
 // inspecting done or value. Only next is cached, return is read on each call.
+@internal
 class WrappedIterator extends __IteratorBase {
-  constructor(readonly source: __Iter) { super(); }
+  readonly source: __Iter;
+  constructor(source: __Iter) { super(); this.source = source; }
   "@@iterator"(): WrappedIterator { return this; }
   next(): unknown {
     const f = this.source.nextMethod;
@@ -736,15 +788,25 @@ function iteratorFrom(value: unknown): __IteratorBase {
 
 export { __IteratorBase as __lib_Iterator, iteratorFrom as __lib_Iterator$from };
 
+@internal
 class IteratorHelper extends __IteratorBase {
+  readonly source: __Iter;
+  readonly kind: number;
+  readonly callback: unknown;
+  remaining: number;
   #index = 0;
   #inner: __Iter | null = null;
   #running = false;
   #done = false;
-  constructor(readonly source: __Iter, readonly kind: number, readonly callback: unknown, private remaining: number) {
+  constructor(source: __Iter, kind: number, callback: unknown, remaining: number) {
     super();
+    this.source = source;
+    this.kind = kind;
+    this.callback = callback;
+    this.remaining = remaining;
   }
   "@@iterator"(): IteratorHelper { return this; }
+  override get "@@toStringTag"(): string { return "Iterator Helper"; }
   return(): __IterResult {
     if (this.#running) throw new TypeError("Iterator helper is already running");
     if (!this.#done) {

@@ -21,7 +21,8 @@ import { internal, is, str } from "lith:internal:core";
 // Not here: capturing / bubbling through a tree (there is none), generic `on<type>` handler attributes (AbortSignal alone has
 // `onabort`, which registers one listener of its own in streams/abort.ts).
 
-import { __PlatformObject } from "../values/platform.js";
+import { __PlatformObject, __fields, type __Shown } from "../values/platform.js";
+import { __className } from "../values/core.js";
 import { DOMException, TypeError } from "../values/errors.js";
 import { AbortSignal, __abortSignalAdd, __abortSignalRemove } from "../streams/abort.js";
 import { Performance$now } from "../crypto/crypto.js";
@@ -81,6 +82,7 @@ class __Listener {
 }
 
 export class Event extends __PlatformObject {
+  get "@@toStringTag"(): string { return "Event"; }
   static readonly NONE: number = NONE;
   static readonly CAPTURING_PHASE: number = CAPTURING_PHASE;
   static readonly AT_TARGET: number = AT_TARGET;
@@ -178,6 +180,7 @@ function __eventString(v: unknown): string {
 }
 
 export class CustomEvent<T = unknown> extends Event {
+  override get "@@toStringTag"(): string { return "CustomEvent"; }
   #detail: T | null;
   constructor(type: string, eventInitDict?: CustomEventInit<T>) {
     super(type, eventInitDict);
@@ -195,6 +198,9 @@ function captureOf(options: unknown): boolean {
 }
 
 export class EventTarget extends __PlatformObject {
+  get "@@toStringTag"(): string { return "EventTarget"; }
+  // As in Node, of an instance of a subclass only the name.
+  @internal override __shown(): __Shown { return __fields(__className(this), [], __className(this)); }
   #listeners: __Listener[] = [];
 
   @internal __hasAbortListener(): boolean {

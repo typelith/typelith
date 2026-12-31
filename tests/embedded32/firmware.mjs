@@ -15,7 +15,7 @@ import { targetFacts } from "../../packages/compiler/src/util/target.ts";
 const rt = loadAbiManifest(JSON.parse(readFileSync(process.argv[2], "utf8")), 32);
 const fe = await compileSource(readFileSync(new URL("firmware.ts", import.meta.url), "utf8"));
 // The target goes in as the driver passes it (devEmitContext): a field set afterwards goes stale silently when it is renamed.
-const view = programViewOf(fe.program, fe.std?.index.lang, fe.hirModules, undefined, undefined, false, false, true, targetFacts(32));
+const view = programViewOf(fe.program, fe.std?.index.lang, fe.hirModules, undefined, false, false, true, targetFacts(32));
 const lower = process.argv[3] === "--release" ? releaseLowering() : lowerProgramDev;
 const key = makeModuleKey("demo", "main.ts");
 const entry = makeDefKey(key, "firmware");

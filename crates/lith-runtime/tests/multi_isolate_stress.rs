@@ -640,7 +640,7 @@ unsafe fn build_complex_src_graph(
     round: usize,
     ext_drops: &AtomicUsize,
     ext_backing: &mut [u8],
-) -> (*mut ObjectHeader, *mut u8, Option<ObjectPtr<BytesObject>>) {
+) -> (*mut ObjectHeader, *mut u8) {
     // 1. SharedArrayBuffer + Uint8Array (with cyclic ext["self"] = u8)
     let sab_bytes = shared::new_shared(heap, 32, Birth::Normal);
     *(*sab_bytes).data = (round & 0xff) as u8;
@@ -669,13 +669,12 @@ unsafe fn build_complex_src_graph(
     assert_eq!(table::set(heap, u8_ext, K_SELF.0.ptr().value(), Value(u8_arr as u64)), STATUS_OK);
     set_slot_val(u8_arr, OBJECT_EXT_SLOT as usize, Value(u8_ext as u64));
 
-    // 2. ArrayBuffer (alternating transferred ExternalBytes vs copied InlineBytes)
+    // 2. ArrayBuffer (alternating ExternalBytes and InlineBytes; a clone copies both)
     //    + DataView (Int32->Float64 & Boolean->Value bridge)
-    let (ab_bytes, transfer_ab) = if round.is_multiple_of(2) {
-        let b = make_external_bytes(heap, ext_drops, ext_backing);
-        (b, Some(ObjectPtr::from_header(b.cast())))
+    let ab_bytes = if round.is_multiple_of(2) {
+        make_external_bytes(heap, ext_drops, ext_backing)
     } else {
-        (make_inline_bytes(heap, &[11, 22, 33, 44]), None)
+        make_inline_bytes(heap, &[11, 22, 33, 44])
     };
     let ab_state = slot::new(heap, TypeId(SRC_BUFFER_STATE), Birth::Normal);
     set_slot_val(ab_state, 1, Value(ab_bytes as u64));
@@ -810,7 +809,7 @@ unsafe fn build_complex_src_graph(
     set_slot_val(root, 11, Value(root as u64)); // root self-cycle
     root.add(1).cast::<Slot>().add(12).write(Slot { number: round as f64 });
 
-    (root, orig_sab_ptr, transfer_ab)
+    (root, orig_sab_ptr)
 }
 
 #[test]
@@ -826,7 +825,7 @@ fn adopt_foreign_complex_graphs_under_gc_drc_churn() {
         // Verify all non-cloneable std brands fail cleanly with DataCloneError and zero ExternalBytes leak.
         for rejected_tid in [SRC_PROMISE, SRC_WEAKMAP, SRC_WEAKREF, SRC_FINREG, SRC_WEAKSET] {
             let rej = slot::new(&mut src_iso.heap, TypeId(rejected_tid), Birth::Normal);
-            assert!(matches!(clone_value(&mut src_iso.heap, Value(rej as u64), &[]), Err(Error::DataClone)));
+            assert!(matches!(clone_value(&src_iso.heap, Value(rej as u64)), Err(Error::DataClone)));
         }
         idle_full_gc(&mut src_iso.heap);
         idle_full_gc(&mut dst_iso.heap);
@@ -847,7 +846,7 @@ fn adopt_foreign_complex_graphs_under_gc_drc_churn() {
                 set_slot_val(g2, 2, Value(g1 as u64));
             }
 
-            let (root, orig_sab_ptr, transfer_ab) =
+            let (root, orig_sab_ptr) =
                 build_complex_src_graph(&mut src_iso.heap, round, &ext_drops, &mut ext_backing);
             // Pin root in src globals[0], run Full GC before cloning!
             let src_g0 = src_iso.globals.0.add(1).cast::<Value>();
@@ -855,9 +854,7 @@ fn adopt_foreign_complex_graphs_under_gc_drc_churn() {
             count::retain(Value(root as u64));
             idle_full_gc(&mut src_iso.heap);
 
-            // Clone (transferring AB ExternalBytes on even rounds to exercise zero-copy move in adopt_foreign!).
-            let transfer_list: Vec<ObjectPtr<BytesObject>> = transfer_ab.into_iter().collect();
-            let detached = clone_value(&mut src_iso.heap, Value(root as u64), &transfer_list).unwrap();
+            let detached = clone_value(&src_iso.heap, Value(root as u64)).unwrap();
 
             // Release root on source and run Full GC on source -> source returns to exact baseline!
             let old_src = src_g0.replace(VAL_UNDEFINED);
@@ -867,15 +864,9 @@ fn adopt_foreign_complex_graphs_under_gc_drc_churn() {
                 src_iso.heap.allocator.live_bytes, src_base_bytes,
                 "round {round}: source heap leaked objects after Full GC"
             );
-            // If ExternalBytes was transferred, source drop must NOT have finalized it yet!
-            assert_eq!(
-                ext_drops.load(Ordering::SeqCst),
-                expected_ext_drops,
-                "round {round}: transferred ExternalBytes finalized prematurely on source"
-            );
-            if round % 2 == 0 {
-                expected_ext_drops += 1;
-            }
+            // The clone has a copy: the source released its external bytes.
+            expected_ext_drops += usize::from(round % 2 == 0);
+            assert_eq!(ext_drops.load(Ordering::SeqCst), expected_ext_drops, "round {round}: ExternalBytes of the source");
 
             // Adopt into heterogeneous destination isolate!
             let adopted = adopt(&mut dst_iso.heap, detached).unwrap();
@@ -914,18 +905,13 @@ fn adopt_foreign_complex_graphs_under_gc_drc_churn() {
             assert_eq!((*dst_tas.add(1).cast::<Slot>().add(4)).int32, 16);
             assert_eq!((*dst_tas.add(1).cast::<Slot>().add(5)).value, Value::number(1.0));
 
-            // ArrayBuffer check: zero-copy moved ExternalBytes on even rounds, copied inline bytes on odd rounds.
             let dst_ab = prop(dst_raw, rec, K_AB.0.ptr()).0 as *mut ObjectHeader;
             assert_eq!((*dst_ab).type_id(), TypeId(DST_AB));
             let dst_ab_state = (*dst_ab.add(1).cast::<Slot>().add(1)).value.0 as *mut ObjectHeader;
             assert_eq!((*dst_ab_state).type_id(), TypeId(DST_BUFFER_STATE));
             let dst_ab_bytes = (*dst_ab_state.add(1).cast::<Slot>().add(1)).value.0 as *mut BytesObject;
-            if round % 2 == 0 {
-                assert_eq!((*dst_ab_bytes).data, ext_backing.as_mut_ptr(), "zero-copy ExternalBytes move across adopt_foreign");
-                assert_eq!((*dst_ab_bytes).length, ext_backing.len());
-            } else {
-                assert_eq!(core::slice::from_raw_parts((*dst_ab_bytes).data, (*dst_ab_bytes).length), &[11, 22, 33, 44]);
-            }
+            let expected = if round % 2 == 0 { &ext_backing } else { &[11, 22, 33, 44] };
+            assert_eq!(core::slice::from_raw_parts((*dst_ab_bytes).data, (*dst_ab_bytes).length), expected);
 
             // DataView (Int32->Float64 and Boolean->Value bridges)
             let dst_dv = prop(dst_raw, rec, K_DV.0.ptr()).0 as *mut ObjectHeader;

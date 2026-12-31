@@ -47,7 +47,7 @@ export interface BackendInput {
   readonly program: AssembledProgram;
   readonly index?: ProgramIndex;
   /** std index (language item table): the dev chain always compiles std along (stdClosure of the front end, post-t6 reachability); without it the back end reports an ICE. */
-  readonly std?: { readonly modules?: readonly string[]; readonly index: { readonly lang: LangItems; readonly lib?: LibItems | undefined; readonly methodValueLang?: LangItems | undefined } } | undefined;
+  readonly std?: { readonly modules?: readonly string[]; readonly index: { readonly lang: LangItems; readonly lib?: LibItems | undefined } } | undefined;
 }
 
 /** The part of the liblith.a manifest that emission needs (layout hash, guard symbol, AbiManifestV1, native app modules). */
@@ -112,7 +112,7 @@ export function rtBindingsOf(manifest: EmissionManifest): RtBindingTable | undef
 
 export function devEmitContext(fe: BackendInput, manifest: EmissionManifest, preParsedRt = rtBindingsOf(manifest), hotLayout = manifest.hot === true): EmissionContext {
   const width = preParsedRt?.pointerWidth ?? manifest.pointerWidth;
-  const view = programViewOf(fe.program, fe.std?.index.lang, fe.hirModules, fe.std?.index.lib, fe.std?.index.methodValueLang, hotLayout, manifest.inspect === true, manifest.fixedProgram, width === undefined ? undefined : targetFacts(width));
+  const view = programViewOf(fe.program, fe.std?.index.lang, fe.hirModules, fe.std?.index.lib, hotLayout, manifest.inspect === true, manifest.fixedProgram, width === undefined ? undefined : targetFacts(width));
   const rt = preParsedRt === undefined ? undefined : { ...preParsedRt, triple: manifest.triple };
   // Declarations of native app modules (lith:internal:system, manifest-derived lith:native:<name>) ↔ `lithapp_*` entries and native classes of the liblith.a manifest (m5-native-app.ts).
   // Specifier → ModuleKey uses the same nativeModuleKey as the front end registration.
@@ -380,7 +380,8 @@ export async function compileDevObjects(input: CodegenInput): Promise<CodegenRes
   let archive: InlineArchive | undefined;
   if (input.lowerMir && input.toolchain.liblith !== undefined) {
     if (!input.llvm) throw new Error("release bitcode preparation requires the build LLVM context");
-    archive = new InlineArchive(input.llvm, input.manifest.inlineMembers ?? input.host.readFile(input.toolchain.liblith), llvmSettings(input).spec);
+    archive = new InlineArchive(input.llvm, input.manifest.inlineMembers ?? input.host.readFile(input.toolchain.liblith), llvmSettings(input).spec,
+      input.objCache && { store: input.objCache.store, version: input.objCache.objVersion });
   }
   const plan = emitting(() => emissionPlan(input.frontend, input.manifest, input.lowerMir ?? lowerProgramDev,
     { provider: input.intlData, workDir: input.workDir }, input.linker === "orc" || !!input.lowerMir));
@@ -510,7 +511,6 @@ function buildContextWire(fe: BackendInput, manifest: EmissionManifest, pool: Co
     hir,
     lang: fe.std?.index.lang,
     lib: fe.std?.index.lib,
-    methodValueLang: fe.std?.index.methodValueLang,
     manifest: { triple: manifest.triple, debugInfo: manifest.debugInfo, inspect: manifest.inspect, hot: manifest.hot, fixedProgram: manifest.fixedProgram, layoutHash: manifest.layoutHash, layoutSymbol: manifest.layoutSymbol, abi: manifest.abi, pointerWidth: manifest.pointerWidth, nativeFns: manifest.nativeFns, nativeClasses: manifest.nativeClasses, framePointers: manifest.framePointers, lineTables: manifest.lineTables },
   };
 }

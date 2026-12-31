@@ -548,6 +548,16 @@ async function watchLoop(
         .flatMap(c => !readDirs.has(posixNormalize(c.path)) ? [c] : [...tracked].filter(file => posixDirname(file) === posixNormalize(c.path))
           .map((path): WatchChange => ({ ...c, path, kind: host.exists(path) ? "update" : "delete" })));
       if (batch.length === 0) continue;
+      // A system can report a save when a round has read it already, FSEvents even one from before its directory was watched. The program has
+      // it, unless there is none, or a round failed since
+      const assets = new Set(assetPaths(fe.assets));
+      if (child !== undefined && owed.paths.size === 0 && !owed.restart && batch.every(({ path, reload }) => {
+        const file = posixNormalize(path);
+        return reload === undefined && !assets.has(file) && !macroSources.has(file) && session.inputCurrent(file);
+      })) {
+        gateway.wake(); // a check may have seen another text meanwhile
+        continue;
+      }
       const changedPaths = new Set([...owed.paths, ...batch.map(c => posixNormalize(c.path))]);
       if (refreshTimer !== undefined) {
         clearTimeout(refreshTimer);

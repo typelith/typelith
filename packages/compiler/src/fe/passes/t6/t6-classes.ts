@@ -93,6 +93,7 @@ import {
   OBJ_FLAG_CLASS_CTOR,
   TypeTable,
   type FuncParamInput,
+  type FuncSig,
   type FuncTypeParam,
 } from "../../../hir/types/types.ts";
 import { DECL_SUPER, NO_GLOBAL_DECL, type GlobalDeclEntry } from "../../assemble/decls.ts";
@@ -225,7 +226,7 @@ class T6ClassesPass {
         ran ||= !inert(root);
         continue;
       }
-      const meta = this.ensureClassMetaForNode(root);
+      const meta = this.metaOfNode(root);
       // The class of an object literal stands after the code that uses it, and has no name to use too early.
       if ((work.getDecl(meta.declIndex).flags & DECL_FLAG_LITERAL) !== 0) continue;
       if (ran || early) {
@@ -576,38 +577,9 @@ class T6ClassesPass {
     }
   }
 
-  private ensureClassMetaForNode(classNode: NodeId): LocalClassMeta {
-    const rawDef = this.work.slotA(classNode);
-    if (rawDef > 0) {
-      const ref = asDefRef(rawDef);
-      const existing = this.classMetaByDef.get(ref);
-      if (existing !== undefined) return existing;
-    }
-
-    const seq = this.synthSeq++;
-    const synthName = `$AnonClass${seq}`;
-    const defKey = makeDefKey(this.work.moduleKey, synthName);
-    const instTy = this.typeTable.internClass(defKey);
-    // Synthesized classes have no JS name: name "", DECL_FLAG_ANONYMOUS (the path is only an opaque unique key).
-    const classDefRef = this.work.addDecl(synthName, "", DECL_CLASS, instTy, DECL_FLAG_ANONYMOUS, NO_NODE);
-    this.work.setSlotA(classNode, classDefRef as number);
-
-    const meta: LocalClassMeta = {
-      classDefRef,
-      declIndex: defRefIndex(classDefRef),
-      declPath: synthName,
-      name: "",
-      defKey,
-      instanceTypeId: instTy,
-      hasSuper: false,
-      superDefRef: NO_DEF,
-      ctorDefRef: NO_DEF,
-      staticInitDefRef: NO_DEF,
-      processedClassNode: false,
-      staticFieldsByName: new Map<string, DefRef>(),
-      instanceFieldsByName: new Map<string, DefRef>(), // detour-ok: field name to its row, per class
-    };
-    this.indexClassMeta(meta);
+  private metaOfNode(classNode: NodeId): LocalClassMeta {
+    const meta = this.classMetaByDef.get(asDefRef(this.work.slotA(classNode)));
+    if (meta === undefined) throw new Error(`t6-classes: class node #${classNode as number} has no declaration in ${this.work.moduleKey}`);
     return meta;
   }
 
@@ -622,7 +594,7 @@ class T6ClassesPass {
 
   private prepareClassAstNode(classNode: NodeId, inBlock = false): void {
     const work = this.work;
-    const meta = this.ensureClassMetaForNode(classNode);
+    const meta = this.metaOfNode(classNode);
     if (meta.processedClassNode) return;
     meta.processedClassNode = true;
 
@@ -664,24 +636,6 @@ class T6ClassesPass {
     }
   }
 
-  private getOrAddStaticFieldDef(meta: LocalClassMeta, fieldName: string, fieldTy: LocalTypeId): DefRef {
-    const existing = meta.staticFieldsByName.get(fieldName);
-    if (existing !== undefined) return existing;
-    const ty = this.ensureValidExprType(fieldTy);
-    // The path is only an opaque unique key (not the shape of the checker member paths); ownership is ownerDecl.
-    const ref = this.work.addDecl(
-      `${meta.declPath}.$static${this.synthSeq++}`,
-      fieldName,
-      DECL_GLOBAL,
-      ty,
-      DECL_FLAG_STATIC,
-      NO_NODE,
-      meta.declIndex,
-    );
-    meta.staticFieldsByName.set(fieldName, ref);
-    return ref;
-  }
-
   // Preserve declaration evidence before the initializer moves into the constructor.
   private recordFieldLiteral(ref: DefRef | undefined, init: ExprId): void {
     if (ref !== undefined && init !== NO_NODE && [HK_LIT_NUM, HK_LIT_BOOL, HK_LIT_STR, HK_LIT_NULL].some(k => k === this.work.kindOf(init))) {
@@ -711,7 +665,8 @@ class T6ClassesPass {
         const hintTy = initExpr !== NO_NODE && work.typeOf(initExpr) !== NO_TYPE
           ? work.typeOf(initExpr)
           : work.typeOf(memberId);
-        const staticDef = this.getOrAddStaticFieldDef(meta, fieldName, hintTy);
+        const staticDef = meta.staticFieldsByName.get(fieldName);
+        if (staticDef === undefined) throw new Error(`t6-classes: static field ${fieldName} of ${meta.declPath} has no declaration`);
         if (initExpr !== NO_NODE) {
           const valTy = this.ensureValidExprType(hintTy);
           const setStmt = withNodeOrigin(work, memberId, () =>
@@ -760,26 +715,11 @@ class T6ClassesPass {
   }
 
   private wireClassMethodNode(meta: LocalClassMeta, fnNode: NodeId): void {
-    if (this.work.kindOf(fnNode) !== TK_FN_EXPR) return;
-    const rawDef = this.work.slotA(fnNode);
-    if (rawDef <= 0) return;
-    const defRef = asDefRef(rawDef);
-    if (!isLocalDefRef(defRef)) return;
-    const dIdx = defRefIndex(defRef);
-    if (dIdx < 0 || dIdx >= this.work.declCount) return;
-    const decl = this.work.getDecl(dIdx);
-    if (decl.kind === DECL_CTOR && meta.ctorDefRef === NO_DEF) {
-      meta.ctorDefRef = defRef;
-    }
-    const sliceLen = readHeadSliceLen(this.work, fnNode);
-    if (sliceLen >= 1) {
-      const bodyNode = readHeadSliceAt(this.work, fnNode, 0);
-      if (decl.bodyNode === NO_NODE || decl.bodyNode === fnNode) {
-        this.work.setDeclBody(defRef, bodyNode);
-      }
-      writeDeclParams(this.work, defRef, takeShellParams(this.work, fnNode));
-    }
-    this.work.freeNode(fnNode);
+    const work = this.work, defRef = asDefRef(work.slotA(work.at(fnNode, TK_FN_EXPR)));
+    if (work.getDecl(defRefIndex(defRef)).kind === DECL_CTOR) meta.ctorDefRef = defRef;
+    work.setDeclBody(defRef, readHeadSliceAt(work, fnNode, 0));
+    writeDeclParams(work, defRef, takeShellParams(work, fnNode));
+    work.freeNode(fnNode);
   }
 
   // ---- 3.3 Inject instance fields into constructors (base class entry / right after derived super(...) / synthesized default constructor) ----
@@ -794,19 +734,6 @@ class T6ClassesPass {
     if (meta.ctorDefRef !== NO_DEF) {
       const ctorIdx = defRefIndex(meta.ctorDefRef);
       let ctorBody = work.getDecl(ctorIdx).bodyNode;
-
-      // If SEC_DECLS[ctorIdx].bodyNode is still inside a TK_FUNC_DECL / TK_FN_EXPR shell, take out the inner block first.
-      const bk = work.kindOf(ctorBody);
-      if (bk === TK_FUNC_DECL || bk === TK_FN_EXPR) {
-        const innerBody = readHeadSliceLen(work, ctorBody) >= 1 ? readHeadSliceAt(work, ctorBody, 0) : NO_NODE;
-        for (let i = 1; i < readHeadSliceLen(work, ctorBody); i++) {
-          const p = readHeadSliceAt(work, ctorBody, i);
-          if (p !== NO_NODE) work.freeNode(p);
-        }
-        work.freeNode(ctorBody);
-        ctorBody = innerBody;
-        work.setDeclBody(meta.ctorDefRef, ctorBody);
-      }
 
       const parameterInit = work.getDecl(ctorIdx).parameterInit;
       if (parameterInit !== NO_NODE && !meta.hasSuper) {
@@ -1103,17 +1030,7 @@ class T6ClassesPass {
       if (ctorDecl.typeId !== NO_TYPE) {
         const e = this.typeTable.getType(TypeTable.unwrapLocalType(this.typeTable, ctorDecl.typeId));
         if (e?.tag === TY_FUNC && e.signatures.length > 0) {
-          const sig = e.signatures[0]!;
-          return {
-            typeParams: sig.typeParams,
-            params: sig.params.map((p) => ({
-              name: p.name,
-              type: this.ensureValidExprType(p.type),
-              optional: p.optional,
-              rest: p.rest,
-            })),
-            instanceTypeId,
-          };
+          return this.ctorPlan(e.signatures[0]!, instanceTypeId);
         }
       }
     }
@@ -1136,16 +1053,7 @@ class T6ClassesPass {
         const sig = hintSigs[0]!;
         const retEntry = this.typeTable.getType(TypeTable.unwrapLocalType(this.typeTable, sig.returnType));
         const resolvedInst = retEntry?.tag === TY_CLASS ? sig.returnType : instanceTypeId;
-        return {
-          typeParams: sig.typeParams,
-          params: sig.params.map((p) => ({
-            name: p.name,
-            type: this.ensureValidExprType(p.type),
-            optional: p.optional,
-            rest: p.rest,
-          })),
-          instanceTypeId: resolvedInst,
-        };
+        return this.ctorPlan(sig, resolvedInst);
       }
     }
 
@@ -1184,7 +1092,10 @@ class T6ClassesPass {
     const inherited = this.ctorTypeFromChain(classDefRef, includeSelf);
     const e = inherited !== NO_TYPE ? this.typeTable.getType(TypeTable.unwrapLocalType(this.typeTable, inherited)) : undefined;
     if (e?.tag !== TY_FUNC || e.signatures.length === 0) return undefined;
-    const sig = e.signatures[0]!;
+    return this.ctorPlan(e.signatures[0]!, instanceTypeId);
+  }
+
+  private ctorPlan(sig: FuncSig<LocalTypeId>, instanceTypeId: LocalTypeId): CtorSignaturePlan {
     return {
       typeParams: sig.typeParams,
       params: sig.params.map((p) => ({ name: p.name, type: this.ensureValidExprType(p.type), optional: p.optional, rest: p.rest })),
@@ -1343,7 +1254,7 @@ class T6ClassesPass {
 
     switch (kind) {
       case TK_CLASS_DECL: {
-        const meta = this.ensureClassMetaForNode(id);
+        const meta = this.metaOfNode(id);
         if (!meta.processedClassNode) this.prepareClassAstNode(id);
         const replacement = withNodeOrigin(work, id, () => {
           const steps: StmtId[] = [];
@@ -1362,7 +1273,7 @@ class T6ClassesPass {
       }
 
       case TK_CLASS_EXPR: {
-        const meta = this.ensureClassMetaForNode(id);
+        const meta = this.metaOfNode(id);
         if (!meta.processedClassNode) this.prepareClassAstNode(id);
         const replacement = this.emitClassValueClosure(meta.classDefRef, id, meta);
         work.freeNode(id);
