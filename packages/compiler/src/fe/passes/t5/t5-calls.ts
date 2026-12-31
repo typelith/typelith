@@ -921,8 +921,9 @@ class T5Binder extends T5Containers {
     const work = this.work;
     if (!isNullishOrVoidThisArgInSeg(work, rawThisArg)) return false;
     if (work.kindOf(skipWiden(work, rawThisArg)) !== HK_LIT_NULL) return true;
-    // a literal `null` is a real receiver when the callee (or any member of a union of callees) declares `this: T`
-    return !this.declaresThis(inferExprType(work, rawFn), 0);
+    // A literal `null` is a real receiver when the callee (or any member of a union of callees) declares `this: T`. The type of a function
+    // value need not say so, thus only a function that is known by its name can be called without it.
+    return !this.declaresThis(inferExprType(work, rawFn), 0) && this.resolveDirectStaticFuncTarget(rawFn) !== undefined;
   }
 
   /** the function type t, or a member of the union t, has a signature with thisType */

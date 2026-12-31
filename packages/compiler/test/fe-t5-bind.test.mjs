@@ -1659,7 +1659,7 @@ describe("fe/passes/t5-bind: .call / .apply / .bind / Reflect.apply and compound
     }
     const explicit = collectReachableNodesByKind(work, HK_CALL_CLOSURE)
       .filter(call => (work.flagsOf(call) & FLAG_CALL_THIS) !== 0);
-    assert.equal(explicit.length, 4); // this.add.bind + B1 + B2 + B3
+    assert.equal(explicit.length, 5); // this.add.bind + A3 (null, to a function that is only known as a value) + B1 + B2 + B3
 
     // N1: socket.bind(null) stays HK_CALL_METHOD(socket, "bind", [null])
     const eNeg = asExprId(work.slotA(readSliceAt(work, afterHostBody, 10)));
