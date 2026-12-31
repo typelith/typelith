@@ -1286,6 +1286,11 @@ function reportFn(unit: UnitBuilder, view: ProgramView): string {
   const fallback = unit.strConst("undefined");
   const lines = ["entry:",
     `  %heap = ${unit.codec.heapAddress}`];
+  const toParent = view.langItem("workerUncaught");
+  if (toParent !== undefined && (view.reachableDefs === undefined || view.reachableDefs.has(view.canonical(toParent)))) { // WORKER_LANG
+    lines.push(`  %sent = call i1 ${unit.useExternFn(sym.fn(toParent), "i1", ["ptr", unit.codec.word])}(ptr %iso, ${unit.codec.word} %exception)`,
+      "  br i1 %sent, label %done, label %print", "done:", "  ret void", "print:");
+  }
   if (toStr !== undefined) {
     lines.push(`  %s = call ptr ${unit.useExternFn(sym.fn(toStr), "ptr", ["ptr", unit.codec.word])}(ptr %iso, ${unit.codec.word} %exception)`,
       "  %bad = icmp eq ptr %s, null", `  %text = select i1 %bad, ptr ${fallback}, ptr %s`);

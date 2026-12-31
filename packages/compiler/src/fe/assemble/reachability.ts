@@ -15,7 +15,7 @@ import { pureInit } from "./pure-init.ts";
 import { ShadowWrites, shadowWriteOp, type ShadowWriteNames } from "./shadow-writes.ts";
 import { literalFacts, liveChildren, type LiteralFacts } from "./overload-facts.ts";
 import {
-  ASYNC_GENERATOR_LANG, ASYNC_LANG, CHECKPOINT_LANG, CHECKPOINT_LIB_CLASSES, ENTRY_LANG, GENERATOR_LANG, MODULE_START_LANG,
+  ASYNC_GENERATOR_LANG, ASYNC_LANG, CHECKPOINT_LANG, WORKER_LANG, WORKER_MODULE, CHECKPOINT_LIB_CLASSES, ENTRY_LANG, GENERATOR_LANG, MODULE_START_LANG,
   RUNTIME_CALLED_MEMBERS,
 } from "./implicit-lang.ts";
 import { FLAG_CALL_OPEN_KEY, FLAG_SELECTOR_KEY, HK_LIT_NUM, HK_AWAIT, HK_LOCAL_GET, HK_LOCAL_SET, HK_LIT_STR, HK_BLOCK, HK_CALL_DIRECT, HK_CALL_METHOD, HK_CALL_SUPER, HK_CLOSURE, HK_GLOBAL_GET, HK_GLOBAL_SET, HK_INSTANCEOF, HK_NEW_DIRECT, HK_PROP, HK_PROP_SET, HK_SUPER_CTOR } from "../../hir/schema.ts";
@@ -474,6 +474,7 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
     const d = program.decls.resolveAndGet(sub?.base ?? key);
     if (d === undefined) continue;
     if (runRefs.has(key)) activate(d.moduleKey); else include(d.moduleKey);
+    if (d.moduleKey === WORKER_MODULE) for (const mod of entries) hook(WORKER_LANG, mod);
     const native = nativeReachability?.(sub?.base ?? key);
     if (native?.completion) hook("nativeCompletion", d.moduleKey);
     if (native?.wrapper !== undefined) hook(native.wrapper, d.moduleKey);

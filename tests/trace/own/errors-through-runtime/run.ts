@@ -16,7 +16,7 @@ function through(depth: number, left: () => void): unknown {
 function fromWorker(what: string, log: Log): Promise<void> {
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { workerData: what });
   worker.on("message", line => { log("worker " + String(line)); });
-  worker.on("error", () => { log("worker failed"); });
+  worker.on("error", e => { log("worker failed with " + (e as Error).name + ": " + (e as Error).message); });
   return new Promise(resolve => { worker.on("exit", code => { log("worker exit " + code); resolve(); }); });
 }
 

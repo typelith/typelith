@@ -225,11 +225,17 @@ pub unsafe extern "C" fn lithrt_worker_post_parent(
     payload: DetachedHandle,
 ) -> Status {
     let envelope = |port| messaging::Envelope::take(Message { port, status, payload: Payload::Detached(payload) });
-    let Some(link) = own(iso).and_then(|i| i.worker.as_ref()) else {
+    let Some((link, uncaught)) = own(iso).and_then(|i| i.worker.as_ref().map(|link| (link, &mut i.uncaught))) else {
         drop(envelope(PortId(0))); // frees the payload
         return STATUS_INVALID_ARGUMENT;
     };
-    link.parent.post(envelope(link.port));
+    let sent = link.parent.post(envelope(link.port));
+    if status == STATUS_EXCEPTION {
+        if !sent {
+            return STATUS_CLOSED;
+        }
+        *uncaught = false; // the parent has the value: neither `report` nor `finish` say more
+    }
     STATUS_OK
 }
 /// `worker.postMessage`: the payload (consumed) goes to the Worker's MESSAGE_PORT (`parentPort`'s listener; staged until

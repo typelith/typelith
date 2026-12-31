@@ -128,3 +128,12 @@ test("behind the frames of the program neither the job runner of the library nor
     for (const stack of stacks) assert.match(stack.trimEnd().split("\n").at(-1), own, printed);
   }
 });
+
+test("the parent of a worker gets the frames of what nothing caught there", () => {
+  const listening = IN_WORKER.trimEnd().replace(/;$/, `.on("error", error => { console.log((error as Error).stack); });\n`);
+  for (const flags of [[], ["--release"]]) {
+    const { status, stdout, stderr } = run([listening, 'function deep(): never { throw new RangeError("bad"); }\ndeep();\n'], ...flags);
+    assert.deepEqual([status, stderr], [0, ""]);
+    assert.match(stdout, /^RangeError: bad\n    at deep \(worker\.ts:1:\d+\)\n    at <init> \(worker\.ts:2:\d+\)\n$/);
+  }
+});

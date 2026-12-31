@@ -12,5 +12,5 @@ fetch TypeError
 worker SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
 worker SyntaxError: Unexpected end of JSON input
 worker exit 0
-worker failed
+worker failed with SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
 worker exit 1

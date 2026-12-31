@@ -140,7 +140,7 @@ As in Node, an instance of a class arrives as a plain object with its own data p
 
 Differences from Node:
 
-- An uncaught exception in a worker is printed there. The parent gets `error` with the message `Worker terminated by an uncaught exception`, not the thrown value, then `exit` with code 1.
+- The parent gets an uncaught exception of a worker as `error` with a structured clone of the thrown value, then `exit` with code 1. If nobody listens for `error`, it is an uncaught exception of the parent, as in Node. An error keeps its `name` and those of its own properties that hold primitives. A value that cannot be cloned is printed in the worker, and the parent gets an error with the message `Worker terminated by an uncaught exception`.
 - `process.exit` in a worker ends only that worker.
 - `terminate()` asks the worker to end and interrupts `Atomics.wait`, but does not preempt running code.
 - The order of output of different threads is unspecified.

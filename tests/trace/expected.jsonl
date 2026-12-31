@@ -1559,7 +1559,9 @@
 {"name":"own/console-promise","src":"0a754f93f8f64528","exit":0}
 {"name":"own/deviation-console-web","src":"136121023c7c5de1","exit":0,"deviation":true}
 {"name":"own/fetch-error-hides-headers","src":"1d88976706294062","exit":0}
-{"name":"own/errors-through-runtime","src":"7994285cd9e7ecc7","exit":0}
 {"name":"own/decoding-error-texts","src":"15c5d516419c01d1","exit":0}
 {"name":"own/deviation-web-error-codes","src":"85cd6b6aebdb1a65","exit":0,"deviation":true}
 {"name":"own/system-error-keys","src":"b260ba523b9ef4bd","exit":0}
+{"name":"own/errors-through-runtime","src":"42f44b74b2a11b8d","exit":0}
+{"name":"own/worker-uncaught-unheard","src":"ddd492be4e208445","exit":1,"uncaught":"Uncaught TypeError: thrown for last"}
+{"name":"own/worker-uncaught-value","src":"84c2a57620d0edf6","exit":0}

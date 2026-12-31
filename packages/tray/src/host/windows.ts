@@ -75,7 +75,7 @@ export async function createTray(options: Contract.TrayOptions): Promise<Contrac
   const gone = Promise.withResolvers<void>();
   let updated: PromiseWithResolvers<void> | null = null;
   const ended = (): void => {
-    worker.off("message", onMessage).off("exit", ended);
+    worker.off("message", onMessage).off("error", ended).off("exit", ended);
     ready.reject(new PlatformError("INTERNAL", new Error("the tray thread ended before the icon was added")));
     updated?.reject(closed());
     events.end();
@@ -101,7 +101,7 @@ export async function createTray(options: Contract.TrayOptions): Promise<Contrac
       idle.push(worker);
     }
   };
-  worker.on("message", onMessage).on("exit", ended);
+  worker.on("message", onMessage).on("error", ended).on("exit", ended);
   worker.postMessage(data);
   const hwnd = await ready.promise;
   let closing: Promise<void> | null = null;

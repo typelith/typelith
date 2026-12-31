@@ -213,7 +213,10 @@ listen("SIGHUP");
 function run(worker: Worker, file: string, display: string): Promise<void> {
   return new Promise<void>(resolve => {
     let registered = false, reportedFailure = false, errored = false;
-    worker.on("error", () => { errored = true; });
+    worker.on("error", error => {
+      errored = true;
+      console.error("Uncaught", error);
+    });
     worker.on("message", message => {
       if (typeof message !== "object" || message === null || !("lithTestFile" in message)) return;
       const { lithTestFile, running: name } = message as { lithTestFile: string; running?: string | null };

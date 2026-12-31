@@ -1344,6 +1344,8 @@ own/worker-listener-ref
 own/worker-ns-reexport-order
 own/worker-once-and-on
 own/worker-sab
+own/worker-uncaught-unheard
+own/worker-uncaught-value
 own/wpt-streams
 own/wpt-streams-ordering-tee
 own/wpt-streams-pipe-spec

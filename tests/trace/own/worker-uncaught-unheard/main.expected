@@ -1,0 +1,4 @@
+captured TypeError thrown for error
+error exit 1
+captured Error Unhandled error. ('only a text')
+text exit 1
