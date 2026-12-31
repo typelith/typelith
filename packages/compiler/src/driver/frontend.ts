@@ -9,8 +9,7 @@ import { verifyHirSeg } from "../hir/index.ts";
 import { InMemoryFrontendCacheStore, InlineSerialWorkerPool, NoopMacroRunner, createFrontendSession, type FrontendDiag, type FrontendSession, type FrontendSessionOptions, type FrontendSuccessOutput } from "../fe/index.ts";
 import { InProcessMacroExpander, fileEntry, macroRegistryOf, type MacroEntry, type MacroExpander, type MacroProjectInfo } from "../fe/macro-worker.ts";
 import { isPathUnderDir, packageRootKey, posixDirname, posixNormalize, posixRelative } from "../fe/spec/module-keys.ts";
-import { encodeWtf8 } from "../hir/wire/wtf8.ts";
-import { cacheVersions, objKey, hashParts, type CacheVersions } from "./cache/keys.ts";
+import { cacheVersions, hashParts, type CacheVersions } from "./cache/keys.ts";
 import { digestReads, keyedDirs, loadProgram, macroProgramHash, saveProgram, programKey, programSources, sourceReads, findLinked, saveLinked, programTurn, type MacroProgram, type ProgramGraph, type SourceReads } from "./cache/program.ts";
 import type { WatchInputs } from "./watch/watch-paths.ts";
 import { openTier0 } from "./cache/store.ts";
@@ -21,7 +20,7 @@ import { type AppConfig, installedPackages, nearerManifests, projectDirOf, publi
 import { FINALIZE } from "../hir/macro/define.ts";
 import { MacroWorkerPool } from "./workers/macro-worker-pool.ts";
 import { graphHash, macroSourcesFingerprint, writeMacroWorkerProject } from "./workers/macro-worker-program.ts";
-import { compileDevObjects, llvmPipeline, nativeReachability, type DriverPool } from "./pipeline.ts";
+import { compileDevObjects, nativeReachability, type DriverPool } from "./pipeline.ts";
 import type { AppModuleFile } from "../fe/spec/module-keys.ts";
 import { primaryRuntimeShard } from "./toolchain/archive.ts";
 import { targetDescription } from "./toolchain/toolchain.ts";

@@ -2,7 +2,7 @@
 
 import { compareLex, sortUniqueModuleKeys } from "../hir/ids.ts";
 import { Sha256, sha256Bytes, sha256Utf8 } from "../hir/shared/hash.ts";
-import { FLAG_WORKER_ENTRY, asNodeId, splitDefKey, type DefKey, type Sha256Hex, type ModuleKey } from "../hir/ids.ts";
+import { FLAG_WORKER_ENTRY, asNodeId, type DefKey, type Sha256Hex, type ModuleKey } from "../hir/ids.ts";
 import { TK_NEW } from "../hir/schema.ts";
 import type { ReadableSeg } from "../hir/tree/segment.ts";
 import type { FrontendDiag, HirMetadata, ReadonlyFileSystem } from "./base.ts";

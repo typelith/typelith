@@ -20,7 +20,7 @@ import { NO_TYPE, splitDefKey, type BindingId, type DefKey, type DefRef, type Ex
 import type { HirEditor } from "../../../hir/tree/ops.ts";
 import { CONV_CHECK, VAR_CONST } from "../../../hir/schema.ts";
 import { BIND_TEMP, IMP_CLASS, IMP_FUNC, IMP_VALUE, defRefIndex, isImportDefRef, makeLocalDefRef, type WorkSeg } from "../../../hir/tree/segment.ts";
-import { TY_CLASS, TY_FUNC, TY_OBJECT, TY_POLY_THIS, TY_TPARAM, TY_UNION, TypeTable } from "../../../hir/types/types.ts";
+import { TY_CLASS, TY_POLY_THIS, TY_TPARAM, TY_UNION, TypeTable } from "../../../hir/types/types.ts";
 import type { ForeignTypeImporter, ProgramIndex } from "../../assemble/program.ts";
 import {
   ADMITTED_OWNERS, StdIndex, admitsOfObjectType, libAliasRootOf, libAliasesOf, libArrayIfaceMemberKey, libMemberName, libOwnersOfType,

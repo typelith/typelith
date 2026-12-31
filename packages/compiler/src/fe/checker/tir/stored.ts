@@ -8,7 +8,7 @@
 import * as q from "lith:native:checker";
 import {
   argumentExpression, argumentsOf, assignedType, callbackParameter, awaitedType, baseOfLiteral, bindingKey, bindingRest, body, declarations, declarationsOf, elements, expression, fileOf, flowStorageType, forInitializer, initializer, isAssignable, isDeclarationFile, isFunctionLike, isOptionalChain, isTuple, jsxAttributes, kind, left, memberTypeOf,
-  nodeName, nonNullable, operator, parameters, parent, placeType, prefixOperand, prefixOperator, properties, propertyOf, readSymbol, resolvedSignature, right, shorthandDefault, shorthandValue, signatureDeclaration, signatureTarget, signatureTypeParameters, symbolAt, symbolName, symbolOfDeclaration, text, typeArguments, typeAt, typeFlags, typeMembers, typeNode, typeOfSymbol, unionOf, valueDeclaration,
+  nodeName, nonNullable, operator, parameters, parent, placeType, prefixOperand, prefixOperator, properties, propertyOf, readSymbol, resolvedSignature, right, shorthandDefault, shorthandValue, signatureDeclaration, signatureTarget, signatureTypeParameters, symbolAt, symbolName, symbolOfDeclaration, text, typeAt, typeFlags, typeMembers, typeNode, typeOfSymbol, unionOf, valueDeclaration,
   whenFalse, whenTrue, widenedReturnType, writtenReturnType, type Node, type Sig, type Sym, type Type,
 } from "../checker.gen.ts";
 import {

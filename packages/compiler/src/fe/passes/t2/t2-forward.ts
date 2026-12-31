@@ -10,7 +10,7 @@
 // function itself the macro cannot be expanded: without an implementation it throws there.
 import { asBindingId, asDefRef, asExprId, asNodeId, makeDefKey, makeModuleKey, NO_NODE, splitDefKey, type DefKey, type ExprId, type LocalTypeId, type ModuleKey, type NodeId } from "../../../hir/ids.ts";
 import type { TirEditor } from "../../../hir/macro/macro-api.ts";
-import { ASSERT_AS, HK_BLOCK, HK_IF, HK_RETURN, TK_CALL, TK_FN_EXPR, TK_FUNC_DECL, TK_IDENT, TK_NEW, TK_PAT_ASSIGN, TK_SPREAD, TK_TYPE_ASSERT } from "../../../hir/schema.ts";
+import { ASSERT_AS, HK_BLOCK, HK_IF, TK_CALL, TK_FN_EXPR, TK_FUNC_DECL, TK_IDENT, TK_NEW, TK_PAT_ASSIGN, TK_SPREAD, TK_TYPE_ASSERT } from "../../../hir/schema.ts";
 import { forEachChild, readCallArgAt, readCallArgCount, readCallTypeArgAt, readCallTypeArgCount, readHeadSliceAt, readHeadSliceLen, readSliceAt, readSliceLen, readStructSlot } from "../../../hir/tree/ops.ts";
 import { DECL_CTOR, DECL_FLAG_MACRO_NAME, DECL_FUNC, DECL_METHOD, defRefIndex, isImportDefRef, type ReadableSeg, type WorkSeg } from "../../../hir/tree/segment.ts";
 import { TY_TPARAM } from "../../../hir/types/type-tags.ts";

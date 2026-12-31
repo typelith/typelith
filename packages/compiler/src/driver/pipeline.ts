@@ -34,7 +34,7 @@ import { instantiateModuleDev, lowerModuleMir1, lowerProgramDev, type ModuleMirI
 import { programViewOf, type LangItems, type LibItems, type ProgramView } from "../mir/ir/program-view.ts";
 import type { DriverHost } from "./host.ts";
 import type { IntlDataProvider } from "./project/intl-data.ts";
-import { compileUnitCached, crashDirOf, objFromL6, type MachineSpec, type ObjCache } from "./codegen/llvm-task.ts";
+import { crashDirOf, objFromL6, type MachineSpec, type ObjCache } from "./codegen/llvm-task.ts";
 import type { LiblithManifest, Toolchain } from "./project/prefix.ts";
 import type { TaskPool } from "./workers/scheduler.ts";
 import { inlinePool, type BuildContextWire, type CodegenReply, type DriverReply, type DriverTask, type WorkerCacheSpec } from "./workers/worker-tasks.ts";

@@ -124,7 +124,6 @@ pub const ROWS: &[(&str, u32, u32)] = &[
     ("K_ModuleBlock", Kind::ModuleBlock as u32, 269),
     ("K_ModuleDeclaration", Kind::ModuleDeclaration as u32, 268),
     ("K_NamedExports", Kind::NamedExports as u32, 280),
-    ("K_NamedImports", Kind::NamedImports as u32, 276),
     ("K_NamespaceExport", Kind::NamespaceExport as u32, 281),
     ("K_NamespaceImport", Kind::NamespaceImport as u32, 275),
     ("K_NewExpression", Kind::NewExpression as u32, 215),

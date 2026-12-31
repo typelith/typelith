@@ -8,7 +8,7 @@
 // This module imports only HIR containers, `ProgramIndex`, `verifyTirSeg`, and `t2-macro` (never `t3..t6`,
 // MIR, emit, or driver): it is what `macro_worker_main.ts` links.
 
-import { makeDefKey, makeModuleKey, splitDefKey, type AlignedBuffer8, type DefKey, type ModuleKey } from "../hir/ids.ts";
+import { makeDefKey, splitDefKey, type AlignedBuffer8, type DefKey, type ModuleKey } from "../hir/ids.ts";
 import { WorkSeg, type CollectionEntry } from "../hir/tree/segment.ts";
 import { MacroContractError, createTirFinalizeCtx, type MacroProject, type TirFinalizeContext, type TirMacroContext } from "../hir/macro/macro-api.ts";
 import { verifyTirSeg } from "../hir/verify/verify.ts";

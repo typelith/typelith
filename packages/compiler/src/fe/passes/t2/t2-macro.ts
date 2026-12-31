@@ -20,7 +20,6 @@ import {
   asExprId,
   asNodeId,
   makeDefKey,
-  makeModuleKey,
   splitDefKey,
   type DefKey,
   type DefRef,

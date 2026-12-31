@@ -118,7 +118,6 @@ export const K_MinusToken = 40;
 export const K_ModuleBlock = 269;
 export const K_ModuleDeclaration = 268;
 export const K_NamedExports = 280;
-export const K_NamedImports = 276;
 export const K_NamespaceExport = 281;
 export const K_NamespaceImport = 275;
 export const K_NewExpression = 215;

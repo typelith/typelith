@@ -29,7 +29,7 @@ import {
 } from "../../shared/typemodel.ts";
 import { isEffectFreeToDrop } from "../../shared/eval-order.ts";
 import { langConcat, langSlice } from "./t5-lang.ts";
-import { resolveMember, type MemberResolution } from "./t5-members.ts";
+import { type MemberResolution } from "./t5-members.ts";
 import { synthDeclPath } from "../../shared/function-decl.ts";
 import { T5Base, type SynthLocal } from "./t5-base.ts";
 

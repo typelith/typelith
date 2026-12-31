@@ -45,11 +45,7 @@ import {
   TK_TYPE_ASSERT,
   TK_WHILE,
   UOP_NOT,
-  TK_LABELED,
   TK_NO_SUB_TEMPLATE,
-  TK_OBJ_SHORTHAND,
-  TK_TEMPLATE,
-  TK_TYPE_ASSERT,
 } from "../src/hir/schema.ts";
 import {
   BIND_CONST,
