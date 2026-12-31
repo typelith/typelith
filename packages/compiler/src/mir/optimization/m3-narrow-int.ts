@@ -147,8 +147,10 @@ export function narrowInts(body: MirBody, view: Pick<ProgramView, "types" | "tar
   if (!numericSemantics(view.target).supportsProvedIntNarrowing) return 0;
   const types = view.types;
   const cfg = computeCfg(body);
-  const facts = new Map<number, Fact>();
   const handlers = body.handlerBlocks();
+  const candidates = candidatesOf(body, types, cfg.rpo, handlers);
+  if (candidates.values.length === 0) return 0;
+  const facts = new Map<number, Fact>();
 
   // The comparisons holding in each block: walking the dominator tree, maintain the live condition chain per compared value by push/pop, and record chain heads only for operands the block uses.
   const domKids = new Map<number, number[]>(); // detour-ok: local dominator-tree children for push/pop condition walk
@@ -348,13 +350,51 @@ export function narrowInts(body: MirBody, view: Pick<ProgramView, "types" | "tar
     }
     return changed;
   };
-  let rounds = 0;
-  while (round(true)) if (++rounds > MAX_ROUNDS) return 0;
-  // narrowing: two more rounds without widening from the post-fixpoint (monotonically decreasing, still a post-fixpoint)
-  round(false);
-  round(false);
+  // Without a back edge reverse postorder computes every value after all that it is computed from: one round is the fixpoint
+  const order = new Map(cfg.rpo.map((b, k) => [b, k] as const));
+  if (cfg.rpo.every((b) => (cfg.preds.get(b) ?? []).every((p) => (order.get(p) ?? -1) < order.get(b)!))) round(true);
+  else {
+    let rounds = 0;
+    while (round(true)) if (++rounds > MAX_ROUNDS) return 0;
+    // narrowing: two more rounds without widening from the post-fixpoint (monotonically decreasing, still a post-fixpoint)
+    round(false);
+    round(false);
+  }
 
-  return rewrite(body, types, cfg.rpo, facts, handlers, sat);
+  return rewrite(body, types, cfg.rpo, facts, candidates, sat);
+}
+
+/** Holds a number as f64: what may change its representation. */
+function isF64Number(body: MirBody, types: Pick<ProgramView, "types">["types"], v: number): boolean {
+  return body.valueType(v) !== MTY_INT && repOfType(types, body.valueType(v)) === REP_F64 && classOf(types, body.valueType(v)) === CLS_NUMBER;
+}
+
+/** The values that become MTY_INT if proven integers, and the passthrough instructions among their definitions. */
+interface Candidates {
+  readonly values: readonly number[];
+  /** Instruction -> the type of its result, to restore it (the result of convert.check must match the check target). */
+  readonly throughs: ReadonlyMap<number, number>;
+}
+
+function candidatesOf(
+  body: MirBody, types: Pick<ProgramView, "types">["types"], rpo: readonly number[], handlers: ReadonlySet<number>,
+): Candidates {
+  const values: number[] = [];
+  const throughs = new Map<number, number>();
+  for (const b of rpo) {
+    if (!handlers.has(b) && b !== body.entryBlock) for (const p of body.blockParams(b)) if (isF64Number(body, types, p)) values.push(p);
+    for (const i of body.instsOf(b)) {
+      const r = body.result(i);
+      const code = body.op(i);
+      const through = passthrough(body, types, i);
+      const intOp = code === OP_NUM_BINOP || code === OP_NUM_UNOP || code === OP_ARR_LEN || indexResult(body, i) || intLoad(body, i) !== undefined || through;
+      if (r >= 0 && intOp && isF64Number(body, types, r)) {
+        values.push(r);
+        if (through) throughs.set(i, body.valueType(r));
+      }
+    }
+  }
+  return { values, throughs };
 }
 
 /** The comparison that holds in b when predecessor p ends in `BR(num.cmp)` and b is one of its branch targets. */
@@ -387,28 +427,14 @@ function join(a: Fact | undefined, b: Fact): Fact {
 /** Rewrite: proven values become MTY_INT, constant operands of integer operations follow, uses that do not take the integer representation get convert.widen. Returns the number of changed values. */
 function rewrite(
   body: MirBody, types: Pick<ProgramView, "types">["types"], rpo: readonly number[], facts: ReadonlyMap<number, Fact>,
-  handlers: ReadonlySet<number>, sat: ReadonlySet<number>,
+  { values, throughs }: Candidates, sat: ReadonlySet<number>,
 ): number {
   const proven = (v: number): boolean => {
     const f = facts.get(body.resolve(v));
     return f !== undefined && f !== null;
   };
-  const numberF64 = (v: number): boolean => body.valueType(v) !== MTY_INT && repOfType(types, body.valueType(v)) === REP_F64 && classOf(types, body.valueType(v)) === CLS_NUMBER;
-  const retyped = new Set<number>();
-  const throughs = new Map<number, number>(); // keeps the original type: on rollback the result of convert.check must match the check target
-  for (const b of rpo) {
-    if (!handlers.has(b) && b !== body.entryBlock) for (const p of body.blockParams(b)) if (numberF64(p) && proven(p)) retyped.add(p);
-    for (const i of body.instsOf(b)) {
-      const r = body.result(i);
-      const code = body.op(i);
-      const through = passthrough(body, types, i);
-      const intOp = code === OP_NUM_BINOP || code === OP_NUM_UNOP || code === OP_ARR_LEN || indexResult(body, i) || intLoad(body, i) !== undefined || through;
-      if (r >= 0 && intOp && numberF64(r) && proven(r)) {
-        retyped.add(r);
-        if (through) throughs.set(i, body.valueType(r));
-      }
-    }
-  }
+  const numberF64 = (v: number): boolean => isF64Number(body, types, v);
+  const retyped = new Set(values.filter(proven));
   for (const v of unprofitable(body, types, retyped, isConstIntOf(body, types, facts, numberF64), sat)) retyped.delete(v);
   if (retyped.size === 0) return 0;
   for (const v of retyped) {
