@@ -57,6 +57,7 @@ The default is `["esnext", "lith.web", "lith"]`. Naming a library that does not 
 | `lith:encoding` | Charsets, hex and Base64 streams, line and server-sent event streams, domain names |
 | `lith:serde` | Typed decoding and encoding of JSON, JSON5, CBOR, TOML, YAML and dotenv |
 | `lith:cli` | `parseArgs`, `inspect`, `styleText`, string width |
+| `lith:quickjs` | Running JavaScript in an engine of its own; see [JavaScript](quickjs.md) |
 | `lith:storage` | Persisting `localStorage` to a file |
 | `lith:test` | `test`, `describe`, hooks, mocks, assertions, `bench` |
 | `lith:reflect` | Type reflection |
@@ -107,7 +108,7 @@ The built-ins follow ECMAScript within the [language subset](../language/subset.
 
 | Area | Behaviour |
 | --- | --- |
-| `eval`, `new Function` | Not allowed (`TSS1008`) |
+| `eval`, `new Function` | Not allowed (`TSS1008`). [`lith:quickjs`](quickjs.md) runs JavaScript apart from the program |
 | `Proxy` | Does not exist; `Reflect` is partial ([deviation #28](../language/deviations.md)) |
 | Arrays | Dense; no holes ([deviation #3](../language/deviations.md)) |
 | `import()` | Resolved at compile time ([deviation #27](../language/deviations.md)) |

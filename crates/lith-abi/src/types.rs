@@ -1,5 +1,8 @@
 use core::ffi::c_void;
 
+/// Called with the id of the isolate that ends.
+pub type TeardownHook = unsafe extern "C" fn(isolate: u64);
+
 /// Runtime status. Unknown future codes remain representable across FFI.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

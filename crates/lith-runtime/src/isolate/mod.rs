@@ -473,6 +473,7 @@ pub unsafe extern "C" fn lithrt_isolate_request_exit(reference: *mut IsolateRefe
 }
 const _: LithrtIsolateCurrentFn = lithrt_isolate_current;
 const _: LithrtIsolateHeapFn = lithrt_isolate_heap;
+const _: LithrtIsolateOnTeardownFn = lithrt_isolate_on_teardown;
 const _: LithrtIsolateExceptionFn = lithrt_isolate_exception;
 const _: LithrtIsolateSetExceptionFn = lithrt_isolate_set_exception;
 const _: LithrtIsolateReferenceFn = lithrt_isolate_reference;
@@ -512,9 +513,9 @@ pub unsafe extern "C" fn lith_isolate_id(iso: *mut lith_abi::Isolate) -> u64 {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn lith_isolate_on_teardown(
+pub unsafe extern "C" fn lithrt_isolate_on_teardown(
     iso: *mut lith_abi::Isolate,
-    hook: unsafe extern "C" fn(u64),
+    hook: lith_abi::TeardownHook,
 ) {
     if !iso.is_null() {
         (*iso.cast::<Isolate>()).on_teardown(hook);

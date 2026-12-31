@@ -32,6 +32,8 @@ Without the variable `build` fetches the version that `tools/build/bootstrap.jso
 
 `LITH_TSRS_REPO` names another repository from which `tsrs/prepare.sh` fetches the pinned type checker ([compiler](../architecture/compiler.md#front-end)).
 
+The runtime contains QuickJS, whose sources `node tools/build/quickjs.mjs` fetches into `out/quickjs`; the builds of the toolchain and the gates run it. Before a first `cargo` command of your own on the workspace, run it by hand. `LITH_QUICKJS_REPO` names another repository for it.
+
 The prefix of a checkout serves too, once `build` has put a compiler into it from a runtime (`crates/`) without uncommitted changes. Take a copy, because the prefix links to the sources and the next build replaces the compiler:
 
 ```sh

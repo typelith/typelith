@@ -42,6 +42,7 @@ export function ensureOsTesterArtifacts({ lithRoot }: { lithRoot: string }) {
     throw Error("Unexpected sibling archive in " + dirname(archive));
   if (!skipBuild || !existsSync(archive)) {
     execFileSync(process.execPath, ["tools/lapis/gen-style-fields.mjs"], { cwd, stdio: "inherit" });
+    execFileSync(process.execPath, ["tools/build/quickjs.mjs"], { cwd, stdio: "inherit" });
     const { archiveBuild } = createRequire(import.meta.url)(join(cwd, "tools/build/liblith-cas.mjs"));
     const { args, env } = archiveBuild(triple);
     execFileSync("cargo", ["build", ...args, "-p", "lith-prebuild", "--lib", "--features", "os-tester"],

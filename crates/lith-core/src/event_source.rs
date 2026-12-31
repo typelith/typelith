@@ -44,7 +44,6 @@ mod isolate_binding {
     #[cfg(not(test))]
     extern "C" {
         fn lith_isolate_id(iso: *mut lith_abi::Isolate) -> u64;
-        fn lith_isolate_on_teardown(iso: *mut lith_abi::Isolate, hook: unsafe extern "C" fn(u64));
     }
 
     #[cfg(not(test))]
@@ -78,7 +77,7 @@ mod isolate_binding {
             let isolate_id = unsafe { lith_isolate_id(iso) };
             if isolate_id != 0 {
                 TEARDOWN_SINKS.lock().push((isolate_id, Arc::downgrade(sink), clear));
-                unsafe { lith_isolate_on_teardown(iso, teardown_isolate_sinks) };
+                unsafe { lith_abi::lithrt_isolate_on_teardown(iso, teardown_isolate_sinks) };
             }
         }
         #[cfg(test)]

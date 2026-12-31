@@ -169,6 +169,21 @@ lith::manifest!(r#"{"k":"link","os":"macos","lib":"sqlite3"}"#);
 - A capability crate uses the `lith` crate and can forbid `unsafe` code; see [unsafe boundary](../architecture/runtime.md#the-unsafe-boundary).
 - The collector traces the direct fields of a `#[lith::class]`, not containers nested in a field or closure captures: a cycle through those leaks.
 
+### In C
+
+A module around a C library can have its entries in C, without a layer of Rust between the two. `crates/lith-quickjs` is the example. The C file includes `lith.h` and declares each entry where it defines it:
+
+```c
+#define LITH_MODULE lithapp_quickjs_
+#include "lith.h"
+
+LITH_FAST(number, depth, (number, engine)) { return engines[(int)engine].depth; }
+LITH_EXPORT(string, name, (number, engine)) { return make_string(isolate, engines[(int)engine].name); }
+```
+
+- A `LITH_FAST` entry must not allocate managed memory, throw, or call TypeScript. It costs what a C call costs. A `LITH_EXPORT` entry may do all of it and has `isolate`.
+- `lith.h` is written by `crates/lith-abi/build.rs` from the layouts and the signatures in `lith-abi`, so it cannot differ from what Rust sees. A crate that depends on `lith-abi` finds it in the directory `DEP_LITH_ABI_INCLUDE`.
+- The build script compiles the file once more with `LITH_MANIFEST` defined. The preprocessor then writes the rows of the manifest instead of the functions, and `crates/lith-abi/native_rows.rs` reads them. So the C text is the only place where an entry is declared; the TypeScript declarations are generated from the manifest, as for a module in Rust.
 
 A package can list per-module requirements in `lith-native.json` (version 1): `platform`, `kind` and `requires`, such as Android permissions, frameworks, import libraries or Swift sources. Requirements of the reached modules are written by `lith build --requirements <file>`.
 

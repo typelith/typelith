@@ -37,6 +37,8 @@ abi_entries! {
     LithrtGcReleaseFn = fn lithrt_gc_release(iso: *mut Isolate, object: Value) -> ();
     LithrtIsolateCurrentFn = fn lithrt_isolate_current() -> *mut Isolate;
     LithrtIsolateHeapFn = fn lithrt_isolate_heap(iso: *mut Isolate) -> *mut Heap;
+    // `hook(isolate id)` runs when the isolate ends, after its last code and before its heap goes.
+    LithrtIsolateOnTeardownFn = fn lithrt_isolate_on_teardown(iso: *mut Isolate, hook: TeardownHook) -> ();
     LithrtIsolateReferenceFn = fn lithrt_isolate_reference(iso: *mut Isolate) -> *mut IsolateReference;
     LithrtIsolateReferenceCloneFn = fn lithrt_isolate_reference_clone(reference: *mut IsolateReference) -> *mut IsolateReference;
     #[managed(isolateReferenceRelease)]

@@ -8,7 +8,7 @@
 // Steps (order is dependency order):
 //   abi             crates/lith-abi (Cargo) → abi.gen.json + layout-hash.gen.ts of the compiler
 //   rt              crates/lith-abi/abi.gen.json → packages/std/internal-runtime.d.ts + primitives.d.ts (tools/codegen/gen-rt-bindings.ts)
-//   internal-system the toolchain's abi-manifest.json → packages/std/internal-system.d.ts (skipped without that archive unless named)
+//   internal-system the toolchain's abi-manifest.json → packages/std/internal-system.d.ts and types/lith-native-quickjs.d.ts (skipped without that archive unless named)
 //   dts             implementations of the public platform modules (public entries of PLATFORM_MODULE_TABLE) → packages/std/lith-modules.d.ts (for editors; compilation does not read it)
 //   cell-width      the character widths of Node's util.inspect → packages/std/src/text/cell-width.gen.ts
 //   sab             tools/wire/sab-schemas.ts → the *.gen.ts of packages and *.gen.rs of crates (tools/wire/sab-codegen.ts)
@@ -56,14 +56,13 @@ const STEPS = [
       const { appDeclarations, appModulesOf } = await import('../packages/compiler/src/driver/project/app-modules.ts');
       const { shardIndex } = await import('../packages/compiler/src/driver/toolchain/archive.ts');
       const { rows } = shardIndex(dir, triple, readFileSync(join(dir, 'manifest.json'), 'utf8'), readFileSync(archive, 'utf8'));
-      function systemTypes(catalog) {
-        const app = appModulesOf(catalog.filter(row => row.m === 'lith:internal:system')).find(mod => mod.specifier === 'lith:internal:system');
-        if (!app) throw new Error(`${archive}: no lith:internal:system manifest rows`);
-        return appDeclarations(app);
-      }
-      // Only inspect has its own declarations.
-      const system = systemTypes(rows);
-      return new Map([[r('packages/std/internal-system.d.ts'), system]]);
+      const modules = appModulesOf(rows);
+      // The native modules of the standard library, each with the declarations that the compiler makes of its rows
+      return new Map([['lith:internal:system', 'packages/std/internal-system.d.ts'], ['lith:native:quickjs', 'packages/std/types/lith-native-quickjs.d.ts']].map(([specifier, file]) => {
+        const app = modules.find(mod => mod.specifier === specifier);
+        if (!app) throw new Error(`${archive}: no manifest rows of ${specifier}`);
+        return [r(file), appDeclarations(app)];
+      }));
     },
   },
   {

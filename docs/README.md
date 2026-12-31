@@ -23,6 +23,7 @@ Start with [getting started](getting-started.md) to use Typelith, or with the [a
 - [Processes and terminals](standard-library/process.md)
 - [Web Crypto](standard-library/web-crypto.md)
 - [Databases](standard-library/db.md)
+- [JavaScript](standard-library/quickjs.md)
 
 ## Lapis UI
 

@@ -37,12 +37,13 @@ In a checkout, `node tools/lith-native.mjs prefix` assembles the prefix under `o
 
 ## Runtime shards
 
-The runtime is built once as a superset and packed into two archives:
+The runtime is built once as a superset and packed into archives:
 
 | Shard | Linked |
 | --- | --- |
 | `runtime` | Always (includes core runtime, HTTP/1.1 + HTTP/2, TLS with `ring` and built-in trust roots, SQLite, Intl, image codecs and Node-API; unused objects are dropped by the linker) |
 | `runtime-lapis` | For Lapis UI programs and Lapis media/camera/barcode modules |
+| `runtime-quickjs` | When `lith:quickjs` is imported: the engine at the commit that `crates/lith-quickjs/UPSTREAM` names |
 
 The driver picks slots from the modules the program imports, then adds whatever the symbols of its object files still need.
 

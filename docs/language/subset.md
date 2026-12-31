@@ -194,6 +194,7 @@ Examples of `TSS8001`: `instanceof` with a non-class right side, access to `prot
 |---|---|
 | `LITH-FFI-001` | `dlopen`, `fromPointer` or `FfiCallback` is called without a constant definition. |
 | `LITH-FFI-002` | A Node-API addon `dlopen` lacks an explicit concrete interface type argument. |
+| `LITH-QJS-001` | A type of `lith:quickjs` that cannot cross between the program and JavaScript; see [values](../standard-library/quickjs.md#values). |
 
 See [FFI and bindgen](../toolchain/ffi-and-bindgen.md). The checker also reports ordinary TypeScript `TS2xxx` diagnostics.
 

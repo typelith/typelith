@@ -1,5 +1,6 @@
 import { prepareStyles } from "../lapis/app-project.mjs";
 import { exec } from "../lib/exec.mjs";
+import { prepareQuickjs } from "../build/quickjs.mjs";
 import { toolchain } from "../lib/toolchain.mjs";
 // Frame pacing and hot reload latency of real windows. Run from the repository root in a logged-in macOS session, on a
 // physical main display of 120 Hz or more: `node tools/darwin/frame-pacing.mjs --out <dir>`. Each scene needs full
@@ -49,6 +50,7 @@ export function buildEnvironment(parent, target) {
 async function build(env) {
   const run = (bin, ...args) => execFileSync(bin, args, { cwd: root, env, stdio: "inherit" });
   run(process.execPath, "tools/gen.mjs", "--only", "rt");
+  prepareQuickjs(root);
   run("cargo", "build", "--locked", "-p", "lith-prebuild", "--profile", "lith", "--target", triple,
     "--config", "crates/lith-prebuild/liblith.toml");
   run(process.execPath, "tools/lith-native.mjs", "lapis-archive", "--test-probes");

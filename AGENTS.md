@@ -21,7 +21,7 @@ Rules for everyone who changes this repository, people and coding agents. How to
 
 - **No silent difference from JavaScript.** A program behaves as on V8, or it is refused at compile time, or it throws a `TypeError` that can be caught. A wanted difference is listed in [docs/language/deviations.md](docs/language/deviations.md) with a program that fixes it.
 - **No false green.** Never skip a test, loosen an assertion or remove a case to make a check pass. What did not run is reported as not run.
-- **No dialect.** The input is TypeScript. No directives such as `"use native"`, no decorators for the compiler's sake, no bridge to a JavaScript engine. Import attributes are standard syntax: `with { type: "macro" }` marks a [macro file](docs/language/macros.md).
+- **No dialect.** The input is TypeScript. No directives such as `"use native"`, no decorators for the compiler's sake, no bridge to a JavaScript engine: the compiler never hands TypeScript to one. Only what a program gives to `lith:quickjs` runs there. Import attributes are standard syntax: `with { type: "macro" }` marks a [macro file](docs/language/macros.md).
 - **No recognition by name.** Decide by structured data, never by a prefix or a pattern of a symbol or file name.
 - **`unsafe` stays in its place.** Calls across a foreign boundary live in `lith-core`, those of windows and platforms in `lapis-host`, those of Metal in `lapis-gpu`. The modules named by the `unsafe-boundary` check keep `#![forbid(unsafe_code)]`. A new `unsafe` block says in a `// SAFETY:` comment why it is sound.
 - `lith:ffi` is opened by a project with `"lith.ffi"` in `compilerOptions.lib`. The compiler and the standard library do not import it. `lith:internal:*` is for the toolchain only.
@@ -68,6 +68,7 @@ Change the generator, never the output.
 |---|---|
 | `abi.gen.rs`, `m5-abi.gen.ts` | `formal/LithFormal/AbiSpec.lean`; `cd formal && lake exe lith-formal-gen` |
 | Declarations of the runtime, the wire layouts of `tools/wire/sab-schemas.ts` | `node tools/gen.mjs` (`--only <part>`, `--check` to compare only) |
+| `lith.h`, for native modules in C | `crates/lith-abi/src` and `crates/lith-abi/include/native-module.h`, by the build script of `lith-abi`; not in the repository |
 | The interface of the checker | `crates/lith-checker/api.txt`; `node tools/gen.mjs --only checker`, then `--only checker-module` with the built archive |
 | `out/tsrs` | `tsrs/typelith.patch`; edit `out/tsrs` and run `bash tsrs/prepare.sh --save` |
 | Bindings (`*.gen.ts` of a package) | `lith bindgen`, recorded in the package's `lith-native.json` |

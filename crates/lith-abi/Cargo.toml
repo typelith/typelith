@@ -2,6 +2,7 @@
 name = "lith-abi"
 version.workspace = true
 edition.workspace = true
+links = "lith_abi" # its build script tells direct dependents where lith.h is: DEP_LITH_ABI_INCLUDE
 publish.workspace = true
 license.workspace = true
 repository.workspace = true

@@ -196,6 +196,7 @@
     "lith:os: public/lith/",
     "lith:path: public/lith/",
     "lith:process: public/lith/",
+    "lith:quickjs: public/lith/",
     "lith:reflect: public/lith/",
     "lith:scalar: public/core/",
     "lith:serde: public/lith/",

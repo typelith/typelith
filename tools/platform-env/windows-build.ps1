@@ -13,6 +13,8 @@ directory = "$Vendor"
 "@ | Set-Content "$env:USERPROFILE\.cargo\config.toml"
 cd (Resolve-Path "$PSScriptRoot\..\..")
 $env:CARGO_BUILD_JOBS = 4
+node tools/build/quickjs.mjs
+if ($LASTEXITCODE -ne 0) { exit 1 }
 $t = Measure-Command {
   cargo build -p $Pkg --profile lith --target x86_64-pc-windows-msvc --keep-going --config crates/lith-prebuild/liblith.toml 2>&1 | Tee-Object C:\lith-tools\wbuild.log | select -last 40
 }

@@ -1,6 +1,7 @@
 // The suites that build the toolchain. Their order in catalogue.mjs is that in which each finds what it needs.
 import { join } from "node:path";
 import { declaringArchive } from "../../build/checker-archive.mjs";
+import { prepareQuickjs } from "../../build/quickjs.mjs";
 import { hostTriple, root, run, script } from "./shared.mjs";
 
 /** `build`: the compiler, by the previous generation; `gate`: all three stages. */
@@ -10,7 +11,10 @@ function native(command) {
 }
 
 export const suites = {
-  "build/runtime": () => run("cargo", ["build", "--locked", "-p", "lith-prebuild", "--profile", "lith", "--target", hostTriple, "--config", "crates/lith-prebuild/liblith.toml"]),
+  "build/runtime": () => {
+    prepareQuickjs(root);
+    return run("cargo", ["build", "--locked", "-p", "lith-prebuild", "--profile", "lith", "--target", hostTriple, "--config", "crates/lith-prebuild/liblith.toml"]);
+  },
   "build/runtime-lapis": () => script("tools/lith-native.mjs", ["lapis-archive"]),
   "build/lith": () => native("build"),
   "compiler/bootstrap": () => native("gate"),
