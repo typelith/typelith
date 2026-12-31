@@ -79,6 +79,8 @@ The archives also carry rows in a manifest section of their objects: the runtime
 
 The program is linked from its unit objects, `lithalloc.o`, the selected shards and the system libraries, with `clang` and `lld`. `lithalloc.o` is the program allocator, compiled from `crates/lith-runtime/allocator/system.c`.
 
+In the ELF archives each exception table is linked to its function (`SHF_LINK_ORDER`), so that the linker drops both together. The packer sets this in the objects, because `rustc` does not. Whoever links the archives with GNU `ld` needs binutils 2.36 or later.
+
 ## CPU baseline
 
 | Target | Baseline |

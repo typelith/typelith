@@ -11,6 +11,7 @@ import { clangOf, linuxGnu, linuxSysroot, targetDescription } from "../../packag
 import { darwinTarget } from "../../packages/compiler/src/driver/packaging/mobile.ts";
 import { carriedLicenses, licenseCatalog, licenseInputs, memberPackages, STD } from "./licenses.mjs";
 import { contentHash, sourceFiles } from "./native-stamp.mjs";
+import { linkUnwindTables } from "./unwind-tables.mjs";
 import { archiveIndex, archiveMembers, archiveStampPath, decodeSymbolIndex, encodeSymbolIndex, memberManifest, objectSection, objectSymbols, SHARDS_STAMP as stampName } from "../../packages/compiler/src/driver/toolchain/archive.ts";
 
 export function standardSlots(platform, extensions = {}) {
@@ -43,7 +44,7 @@ export function standardSlots(platform, extensions = {}) {
 const hash = data => createHash("sha256").update(data).digest("hex");
 export const fileHash = file => hash(readFileSync(file));
 
-const packer = ["toolchain/archive.ts", "packaging/mobile.ts", "toolchain/toolchain.ts", "toolchain/cas/napi-tables.ts", "toolchain/cas/slots.ts", "../util/licenses.ts"].map(file => "packages/compiler/src/driver/" + file);
+const packer = ["toolchain/archive.ts", "packaging/mobile.ts", "toolchain/toolchain.ts", "toolchain/cas/napi-tables.ts", "toolchain/cas/slots.ts", "../util/licenses.ts"].map(file => "packages/compiler/src/driver/" + file).concat("tools/build/unwind-tables.mjs");
 /** The part of the native compiler that is no part of the runtime (tools/build/checker-archive.mjs). */
 export const CHECKER_CRATE = "crates/lith-checker";
 /** What `archiveSources` hashes; `others`: see `sourceFiles`. */
@@ -292,11 +293,12 @@ export function pack(temp, key, members, darwin, target) {
   for (let i = 0; i < files.length; i += 300) {
     run("llvm-ar", [...(darwin ? ["--format=darwin"] : []), "rcsD", key + ".a", ...files.slice(i, i + 300)], process.env, temp);
   }
-  const bytes = readFileSync(file);
+  const bytes = readFileSync(file), tables = linkUnwindTables(bytes);
+  writeFileSync(file, bytes);
   const packed = archiveMembers(bytes).filter(m => !archiveIndex(m));
   if (packed.length !== members.length || JSON.stringify(memberManifest(packed, key, undefined, target)) !== JSON.stringify(rows))
     throw Error("repack changed archive manifest " + key);
-  console.log(key, members.length, "members,", stripped, "stripped,", keep.size, "inline");
+  console.log(key, members.length, "members,", stripped, "stripped,", keep.size, "inline,", tables, "exception tables linked");
   return { rows, sha256: hash(bytes), size: bytes.length, hasManifest: !!rows.length, hasInlineBitcode: !!keep.size };
 }
 
