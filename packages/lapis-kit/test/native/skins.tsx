@@ -28,7 +28,7 @@ function text(): void {
   const app = renderNativeTest(() => <View>
     <U.Input ref={mark('Input')} defaultValue="Boston" />
     <U.Input ref={mark('Input, empty')} placeholder="City" />
-    <U.Input ref={mark('Input, padded')} defaultValue="Boston" style={{ paddingBottom: 8 }} />
+    <U.Input ref={mark('Input, padded')} defaultValue="Boston" style={{ height: 32, paddingBottom: 8 }} />
     <U.Input ref={mark('Input, too low')} defaultValue="Boston" style={{ height: 12 }} />
     <U.Field><U.Field.Input ref={mark('Field.Input')} /></U.Field>
     <U.Combobox options={['Elm']} defaultValue="Elm"><U.Combobox.Input ref={mark('Combobox.Input')} /></U.Combobox>

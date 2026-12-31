@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
 import { SYSTEM_LIBRARIES } from "../../../tools/build/portable.mjs";
 
-test("a program needs the libraries of glibc alone", { skip: process.platform !== "linux" && "ELF only" }, () => {
+test("a program needs the libraries of glibc alone", { skip: process.platform !== "linux" && "Linux only" }, () => {
   using dir = mkdtempDisposableSync(join(tmpdir(), "lith-needed-"));
   // With an exception, whose unwinder is what libgcc_s would be for
   writeFileSync(join(dir.path, "main.ts"), 'try { JSON.parse("{"); } catch (e) { console.log(e instanceof SyntaxError); }\n');

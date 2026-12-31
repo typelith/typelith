@@ -13,7 +13,7 @@ import test from "node:test";
 import { capacity } from "../lib/joblock.mjs";
 
 const moduleURL = new URL("../lib/joblock.mjs", import.meta.url).href;
-const skip = capacity && process.platform === "linux" ? false : "joblock is a no-op here (Linux only)";
+const skip = capacity && process.platform === "linux" ? false : "Linux only: joblock";
 
 function cleanEnv(home, extra = {}) {
   const env = { ...process.env, HOME: home };

@@ -228,7 +228,7 @@ test("a file that comes, goes or is renamed is a change, in every directory and 
 });
 
 // No time limit of its own: how long the processes take to start says nothing, and each way to go wrong ends in an event.
-test("a rebuild waits for cores before taking the archive lock", { skip: process.platform !== "linux" && "Linux joblock" }, async t => {
+test("a rebuild waits for cores before taking the archive lock", { skip: process.platform !== "linux" && "Linux only: joblock" }, async t => {
   using c = checkout();
   const shard = join(c.shards, "shards/core.a");
   writeFileSync(shard, "stale");

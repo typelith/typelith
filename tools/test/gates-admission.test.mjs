@@ -31,7 +31,7 @@ const allowedCpus = (() => {
 })();
 
 const skip = !capacity || process.platform !== "linux"
-  ? "joblock is a no-op here (Linux only)"
+  ? "Linux only: joblock"
   : false;
 const skipConcurrent = skip
   || (allowedCpus < 2 ? `only ${allowedCpus} CPU allowed (need >= 2 to hold a lease and admit concurrently)` : false);

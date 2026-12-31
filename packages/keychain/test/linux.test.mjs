@@ -17,7 +17,7 @@ const DAEMON = find("dbus-daemon");
 const KEYRING = find("gnome-keyring-daemon");
 const SECRET_TOOL = find("secret-tool");
 const BUSCTL = find("busctl");
-const skip = process.platform !== "linux" ? "NOT RUN: Linux only" : missing([
+const skip = process.platform !== "linux" ? "Linux only" : missing([
   ["dbus-daemon", DAEMON, "put it on PATH"], ["gnome-keyring-daemon", KEYRING, "put it on PATH"],
   ["secret-tool", SECRET_TOOL, "libsecret on PATH"], ["busctl", BUSCTL, "systemd"],
 ]);

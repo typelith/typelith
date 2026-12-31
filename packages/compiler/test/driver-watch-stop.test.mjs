@@ -106,7 +106,7 @@ test('a SIGTERM is answered while the main thread of lith is held', { timeout: C
 });
 
 // LLVM works on other threads when lith ends, and its exit handlers take apart what they use: lith then crashed in one of five stops
-test('lith ends without the exit handlers of the libraries it has loaded', { timeout: COLD_START_MS + 60000, skip: process.platform !== 'linux' && 'preloads an ELF library' }, async (t) => {
+test('lith ends without the exit handlers of the libraries it has loaded', { timeout: COLD_START_MS + 60000, skip: process.platform !== 'linux' && 'Linux only: preloads an ELF library' }, async (t) => {
   const dir = watchDir(t, 'lith-exit-'), code = join(dir, 'mark.c'), library = join(dir, 'mark.so'), marks = join(dir, 'marks');
   mkdirSync(marks);
   writeFileSync(code, `int getpid(void), creat(const char *, unsigned), snprintf(char *, unsigned long, const char *, ...);
