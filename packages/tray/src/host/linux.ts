@@ -48,22 +48,6 @@ function fail(error: unknown): PlatformError {
   return new PlatformError(code === null ? "INTERNAL" : code as PlatformErrorCode, error);
 }
 
-async function readAll(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  const reader = stream.getReader();
-  for (;;) {
-    const r = await reader.read();
-    if (r.done) break;
-    parts.push(r.value);
-    size += r.value.length;
-  }
-  const out = new Uint8Array(size);
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
-}
-
 function extensionOf(mime: string): string {
   if (mime === "image/svg+xml") return "svg";
   if (mime === "image/x-xpixmap") return "xpm";
@@ -224,7 +208,7 @@ class LinuxTray implements Contract.TrayHandle {
 
   /** Writes the icon under a new name (hosts cache an icon by its name) and returns the name; the one before the last is removed. */
   async addIcon(source: Contract.TrayOptions["icon"]): Promise<string> {
-    const bytes = await readAll(await source.openStream());
+    const bytes = new Uint8Array(await new Response(await source.openStream()).arrayBuffer());
     const icon = `lapis-tray-${process.pid}-${this.iconCount++}`;
     const path = `${this.dir}/${icon}.${extensionOf(source.mimeType)}`;
     await fs.writeFile(path, bytes);

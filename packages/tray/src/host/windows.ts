@@ -17,22 +17,6 @@ import { WM_UPDATE, encodeUpdate, type TrayReply, type TrayThreadData } from "./
 
 const WM_CLOSE = 0x0010;
 
-async function bytesOf(source: Contract.TrayOptions["icon"]): Promise<Uint8Array> {
-  const reader = (await source.openStream()).getReader();
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    size += value.length;
-  }
-  const out = new Uint8Array(size);
-  let at = 0;
-  for (const part of parts) { out.set(part, at); at += part.length; }
-  return out;
-}
-
 function isPng(bytes: Uint8Array): boolean {
   const signature = [137, 80, 78, 71, 13, 10, 26, 10];
   return bytes.length > 8 && signature.every((b, i) => bytes[i] === b);
@@ -45,7 +29,7 @@ async function changeOf(options: Partial<Contract.TrayOptions>): Promise<Partial
   }
   const change: Partial<TrayThreadData> = {};
   if (options.icon !== undefined) {
-    change.icon = await bytesOf(options.icon);
+    change.icon = new Uint8Array(await new Response(await options.icon.openStream()).arrayBuffer());
     if (!isPng(change.icon)) throw new PlatformError("UNSUPPORTED_OPTION", new Error("the tray icon must be a PNG on Windows"));
   }
   if (options.tooltip !== undefined) change.tooltip = options.tooltip;

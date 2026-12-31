@@ -54,6 +54,22 @@ export function closeOwned(resource: { close_(): void; close(): Promise<void> })
   try { resource.close_(); } finally { resource.close().catch(error => console.error(error)); }
 }
 
+/** Gives every chunk of `stream` that is not empty to `write`, in order. When reading or `write` fails, the source is cancelled, for it
+ * may hold a file open. Nobody waits for that: a tee branch is not cancelled before its sibling. */
+export async function eachChunk(stream: ReadableStream<Uint8Array>, write: (chunk: Uint8Array) => void | Promise<void>): Promise<void> {
+  const reader = stream.getReader();
+  try {
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      if (part.value.byteLength > 0) await write(part.value);
+    }
+  } catch (error) {
+    reader.cancel(error).catch(() => {});
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 /** Something the user did outside the application's windows, such as a click on a notice. `AppWindow.activate` of @lapisui/window takes it as
  * the reason to come to the front. `activationToken`: what the desktop gave for this one action; a Linux desktop may give none. */
 export interface UserAction { readonly activationToken?: string }

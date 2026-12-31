@@ -1,4 +1,4 @@
-import { PlatformError } from "@lapisui/capability-types";
+import { eachChunk, PlatformError } from "@lapisui/capability-types";
 import { fds } from "@typelith/bindgen-dbus";
 import { mkdtemp, rm } from "lith:fs";
 import { env } from "lith:process";
@@ -22,18 +22,7 @@ export class Attachments {
       const path = dir + "/" + file.name;
       const handle = fds.open(path, true);
       try {
-        const stream = file instanceof Blob ? file.stream() : await file.openStream();
-        const reader = stream.getReader();
-        try {
-          for (;;) {
-            const item = await reader.read();
-            if (item.done) break;
-            await fds.write(handle, item.value);
-          }
-        } catch (error) {
-          await reader.cancel().catch(() => {});
-          throw error;
-        } finally { reader.releaseLock(); }
+        await eachChunk(file instanceof Blob ? file.stream() : await file.openStream(), chunk => fds.write(handle, chunk));
       } finally { fds.close(handle); }
       this.paths.push(path);
     }

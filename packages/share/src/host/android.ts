@@ -3,7 +3,7 @@
 // and handed to the chooser with `ClipData.newUri` + `FLAG_GRANT_READ_URI_PERMISSION`; staged files outlive `share()` so slow
 // receiver apps finish reading.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, closeOwned, type Source } from "@lapisui/capability-types";
+import { PlatformError, closeOwned, eachChunk, type Source } from "@lapisui/capability-types";
 import { ClipData, ClipData_Item, FileOutputStream, Intent, LapisFileProvider, Uri, type Context } from "../gen/android.gen.js";
 import { applicationContext } from "./android-bridge.js";
 import { commonMimeType, sendExtras, shareable } from "./android-map.js";
@@ -39,21 +39,7 @@ async function stageInput(app: Context, item: Source | File): Promise<StagedFile
     const out = FileOutputStream.init(file);
     let failed = false;
     try {
-      const stream = source !== undefined ? await source.openStream() : (item as File).stream();
-      const reader = stream.getReader();
-      try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (value !== undefined && value.byteLength > 0) out.writeByteArray(value);
-        }
-      } catch (e) {
-        // A tee branch may wait for its sibling indefinitely.
-        void reader.cancel(e).catch(() => {});
-        throw e;
-      } finally {
-        reader.releaseLock();
-      }
+      await eachChunk(source !== undefined ? await source.openStream() : (item as File).stream(), chunk => out.writeByteArray(chunk));
     } catch (e) {
       failed = true;
       throw e;
