@@ -1,22 +1,24 @@
 // Stage 1 with the runtime of the previous generation, when that has another ABI (docs/toolchain/self-hosting.md): it compiles for the
 // runtime of the checkout, so it cannot load the macros that it compiles. Those that the compiler uses are compiled into it instead.
+// The macro files themselves cannot be imported here: a program that is not made of macros sees only their types.
 import { join } from "lith:path";
 import { realpathSync } from "lith:fs";
 import type { CliHost } from "../../compiler/src/driver/cli-host.ts";
-import * as ffi from "../../std/macros/ffi.ts";
-import * as serde from "../../std/macros/serde.ts";
+import { defineMacro } from "../../compiler/src/hir/macro/define.ts";
+import { calls as ffi } from "../../std/macros/ffi/expand.ts";
+import { calls as serde } from "../../std/macros/serde/calls.ts";
 import { sha256File } from "./cache-inputs.ts";
 
 type Exports = Readonly<Record<string, unknown>>;
 
 export const ownMacros = (stdRoot: string): CliHost["macros"] => {
-  const ffiMacros: Exports = { dlopen: ffi.dlopen, fromPointer: ffi.fromPointer, callbackSlot: ffi.callbackSlot };
-  const serdeMacros: Exports = {
-    decode: serde.decode, safeDecode: serde.safeDecode, encode: serde.encode, codec: serde.codec, parse: serde.parse, stringify: serde.stringify,
+  const macros = (calls: Readonly<Record<string, Parameters<typeof defineMacro>[0]>>): Exports => {
+    const exports: Record<string, unknown> = {};
+    for (const name of Object.keys(calls)) exports[name] = defineMacro(calls[name]!);
+    return exports;
   };
-  const files = new Map<string, Exports>();
-  files.set(realpathSync(join(stdRoot, "macros/ffi.ts")), ffiMacros);
-  files.set(realpathSync(join(stdRoot, "macros/serde.ts")), serdeMacros);
+  const at = (name: string): string => realpathSync(join(stdRoot, "macros", name));
+  const files = new Map<string, Exports>([[at("ffi.ts"), macros(ffi)], [at("serde.ts"), macros(serde)]]);
   return {
     kind: "in-process",
     load: async (entry) => {

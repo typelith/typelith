@@ -24,12 +24,12 @@ import {
 } from "../../../hir/schema.ts";
 import { BIND_CLASS, BIND_PARAM } from "../../../hir/shared/bind-kinds.ts";
 import {
-  DECL_CLASS, DECL_CTOR, DECL_FIELD, DECL_FLAG_ABSTRACT, DECL_FLAG_AMBIENT, DECL_FLAG_ANONYMOUS, DECL_FLAG_AUTO_ACCESSOR, DECL_FLAG_HASH_PRIVATE, DECL_FLAG_HIDDEN, DECL_FLAG_NON_ENUMERABLE, DECL_FLAG_PRIVATE,
+  DECL_CLASS, DECL_CTOR, DECL_FIELD, DECL_FLAG_ABSTRACT, DECL_FLAG_AMBIENT, DECL_FLAG_ANONYMOUS, DECL_FLAG_AUTO_ACCESSOR, DECL_FLAG_HASH_PRIVATE, DECL_FLAG_HIDDEN, DECL_FLAG_MACRO_NAME, DECL_FLAG_NON_ENUMERABLE, DECL_FLAG_PRIVATE,
   DECL_FLAG_PROTECTED, DECL_FLAG_READONLY, DECL_FLAG_REFLECT, DECL_FLAG_STATIC, DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_SUPER, brandFieldName, storageFieldName,
 } from "../../../hir/tree/segment.ts";
 import { TY_BOOLEAN, TY_UNDEFINED, TY_UNKNOWN, TY_VOID } from "../../../hir/types/type-tags.ts";
 import { isLibraryMark } from "../decorators.ts";
-import { isMacroDecorator } from "../macros.ts";
+import { isMacroDecorator, isMacroName } from "../macros.ts";
 import { isClassLike, unalias, unionMembers } from "../nodes.ts";
 import { bodyUsesThis, usesThis } from "../this.ts";
 import { expr } from "./expressions.ts";
@@ -167,7 +167,7 @@ export function classNode(w: Writer, n: Node, as: number, type: number): number 
           else if (!isOverload(u, m)) u.unsupported(m, "a method without a body");
           continue;
         }
-        const method = seg.addDecl(at, name, DECL_METHOD, staticReceiver(w, m, flags, of), flags, ref), fn = functionNode(w, m, TK_FN_EXPR, method, of);
+        const method = seg.addDecl(at, name, DECL_METHOD, staticReceiver(w, m, flags, of), flags | (isMacroName(c, m, u.params) ? DECL_FLAG_MACRO_NAME : 0), ref), fn = functionNode(w, m, TK_FN_EXPR, method, of);
         seg.setBody(method, fn);
         members.push(fn);
         macroDecorators(w, m, method);

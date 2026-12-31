@@ -3,6 +3,7 @@
 //   export function dlopen(path: string, defs?: unknown): unknown { return macro(path, defs); }      only a macro
 //   if (atCaller) return macro<T>(text); …                                                           one with an implementation (lith:macro)
 //   constructor(definition: D, fn: F, slot = callbackSlot(definition, fn)) { … }                     a default value that is one
+//   evaluate<T>(code: string): T { return macro<T>(this, code); }                                    a method that is only a macro
 //
 // The first two are other names of the macro: they hand on every parameter, in order and without default values, so the macro is given the
 // call as it is written, a tagged template, a JSX element or a decorator too. For the third the call gets the missing argument. In the
@@ -11,7 +12,7 @@ import { asBindingId, asDefRef, asExprId, asNodeId, makeDefKey, makeModuleKey, N
 import type { TirEditor } from "../../../hir/macro/macro-api.ts";
 import { ASSERT_AS, HK_BLOCK, HK_IF, HK_RETURN, TK_CALL, TK_FN_EXPR, TK_FUNC_DECL, TK_IDENT, TK_NEW, TK_PAT_ASSIGN, TK_SPREAD, TK_TYPE_ASSERT } from "../../../hir/schema.ts";
 import { forEachChild, readCallArgAt, readCallArgCount, readCallTypeArgAt, readCallTypeArgCount, readHeadSliceAt, readHeadSliceLen, readSliceAt, readSliceLen, readStructSlot } from "../../../hir/tree/ops.ts";
-import { DECL_CTOR, DECL_FLAG_MACRO_NAME, DECL_FUNC, defRefIndex, isImportDefRef, type ReadableSeg, type WorkSeg } from "../../../hir/tree/segment.ts";
+import { DECL_CTOR, DECL_FLAG_MACRO_NAME, DECL_FUNC, DECL_METHOD, defRefIndex, isImportDefRef, type ReadableSeg, type WorkSeg } from "../../../hir/tree/segment.ts";
 import { TY_TPARAM } from "../../../hir/types/type-tags.ts";
 import type { ProgramIndex } from "../../assemble/program.ts";
 
@@ -21,6 +22,8 @@ export interface Forward {
   readonly module: ModuleKey;
   /** The macro that the function is another name of. */
   readonly name?: DefKey;
+  /** The class of a method. Its calls are written as calls of the macro, with the receiver as the first argument. */
+  readonly owner?: DefKey;
   /** `return macro(…)` of a function without an implementation. */
   readonly only?: NodeId;
   /** `if (atCaller) …` */
@@ -40,9 +43,13 @@ export function forwardsOf(program: ProgramIndex, macroModules: ReadonlySet<Modu
     if (!imports) continue;
     for (let i = 0; i < seg.declCount; i++) {
       const d = seg.getDecl(i);
-      if (d.bodyNode === NO_NODE || d.kind !== DECL_CTOR && (d.kind !== DECL_FUNC || d.ownerDecl >= 0)) continue;
-      const forward = forwardOf(program, seg, module, d.bodyNode, (d.flags & DECL_FLAG_MACRO_NAME) !== 0, isMacro);
-      if (forward !== undefined) found.set(makeDefKey(module, d.kind === DECL_CTOR ? seg.getDecl(d.ownerDecl).declPath : d.declPath), forward);
+      const isName = (d.flags & DECL_FLAG_MACRO_NAME) !== 0;
+      if (d.bodyNode === NO_NODE || d.kind !== DECL_CTOR && (d.kind !== DECL_FUNC || d.ownerDecl >= 0) && !(d.kind === DECL_METHOD && isName)) continue;
+      const forward = forwardOf(program, seg, module, d.bodyNode, isName, isMacro);
+      if (forward === undefined) continue;
+      const owner = d.ownerDecl < 0 ? undefined : makeDefKey(module, seg.getDecl(d.ownerDecl).declPath);
+      if (d.kind === DECL_METHOD) found.set(makeDefKey(module, d.declPath), { ...forward, owner: owner! });
+      else found.set(owner ?? makeDefKey(module, d.declPath), forward);
     }
   }
   return found;
@@ -117,7 +124,7 @@ function forwardOf(program: ProgramIndex, seg: ReadableSeg, module: ModuleKey, f
 }
 
 /** Prepares the forwarding functions of `work` itself, and gives the calls of others the arguments that a macro makes: the number of changes. */
-export function callForwards(work: WorkSeg, forwards: ReadonlyMap<DefKey, Forward>, editor: TirEditor, targetOf: (expr: ExprId) => DefKey | undefined, expands: boolean, refuse: (at: NodeId, message: string) => void): number {
+export function callForwards(work: WorkSeg, forwards: ReadonlyMap<DefKey, Forward>, editor: TirEditor, targetOf: (expr: ExprId) => DefKey | undefined, methodOf: (callee: NodeId) => DefKey | undefined, expands: boolean, refuse: (at: NodeId, message: string) => void): number {
   const own = new Set<NodeId>();
   /** Where a macro stands in the function itself it cannot be expanded. A default value stands there when a caller passes undefined, too. */
   const fail = (node: NodeId): void => {
@@ -162,12 +169,18 @@ export function callForwards(work: WorkSeg, forwards: ReadonlyMap<DefKey, Forwar
     seen.add(site);
     forEachChild(work, site, visit);
     if (!work.is(site, TK_CALL) && !work.is(site, TK_NEW)) return;
-    const key = targetOf(asExprId(work.slotA(site))), f = key === undefined ? undefined : forwards.get(key);
-    if (f === undefined || f.defaults.size === 0) return;
+    const callee = asExprId(work.slotA(site)), key = targetOf(callee) ?? methodOf(callee), f = key === undefined ? undefined : forwards.get(key);
+    if (f === undefined || f.defaults.size === 0 && f.owner === undefined) return;
     const args = Array.from({ length: readCallArgCount(work, site) }, (_, i) => readCallArgAt(work, site, i));
+    const typeArgs = Array.from({ length: readCallTypeArgCount(work, site) }, (_, i) => readCallTypeArgAt(work, site, i));
+    if (f.owner !== undefined) {
+      const passed = [asExprId(work.slotA(callee)), ...args].map((a) => editor.moveNode(a) as ExprId);
+      editor.withOrigin(site, () => editor.replaceNode(site, editor.callDef(f.name!, passed, typeArgs, work.typeOf(site))));
+      count++;
+      return;
+    }
     if (args.some((a) => work.is(a, TK_SPREAD))) return refuse(site, "a macro makes an argument of this call, so its arguments cannot be spread");
     if (![...f.defaults.keys()].some((i) => i >= args.length)) return;
-    const typeArgs = Array.from({ length: readCallTypeArgCount(work, site) }, (_, i) => readCallTypeArgAt(work, site, i));
     editor.withOrigin(site, () => editor.replaceNode(site, withDefaults(site, f, args, typeArgs)));
     count++;
   };

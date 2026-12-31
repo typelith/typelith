@@ -11,6 +11,7 @@ import { clangOf, linuxGnu, linuxSysroot, targetDescription } from "../../packag
 import { darwinTarget } from "../../packages/compiler/src/driver/packaging/mobile.ts";
 import { carriedLicenses, licenseCatalog, licenseInputs, memberPackages, STD } from "./licenses.mjs";
 import { contentHash, sourceFiles } from "./native-stamp.mjs";
+import { prepareQuickjs } from "./quickjs.mjs";
 import { linkUnwindTables } from "./unwind-tables.mjs";
 import { archiveIndex, archiveMembers, archiveStampPath, decodeSymbolIndex, encodeSymbolIndex, memberManifest, objectSection, objectSymbols, SHARDS_STAMP as stampName } from "../../packages/compiler/src/driver/toolchain/archive.ts";
 
@@ -24,6 +25,7 @@ export function standardSlots(platform, extensions = {}) {
         "lith:native:db_sqlite", "lith:native:image",
       ],
     },
+    "runtime-quickjs": { always: false, requires: ["runtime"], provides: ["lith:native:quickjs"] },
     "runtime-lapis": {
       always: false,
       requires: ["runtime"],
@@ -141,6 +143,7 @@ function compile(target, testProbes, linux) {
   const { args: common, env } = archiveBuild(target, linux);
   const args = ["rustc", ...common, "-p", "lith-prebuild", "--lib",
     "--features", features, "--message-format=json", "--", "--print=native-static-libs"];
+  prepareQuickjs(checkout);
   const messages = run("cargo", args, env).split("\n").map(line => JSON.parse(line));
   const artifacts = messages.filter(m => m.reason === "compiler-artifact");
   const native = messages.map(m => m.message?.message).find(m => m?.startsWith("native-static-libs:"));
@@ -166,6 +169,7 @@ export function packageSlots(metadata, _platform, extensions = {}) {
     "lith-bytes-rt", "lith-crypto", "lith-crypto-rt", "lith-intl", "lith-intl-rt",
     "lith-dbus", "lith-swift", "lith-jni", "lith-winrt",
   ]);
+  own("runtime-quickjs", ["lith-quickjs"]);
   own("runtime-lapis", [
     "lapis", "lapis-path", "lapis-edit", "lith-presentation", "lapis-host", "lapis-gpu",
     "lapis-camera", "lapis-av", "lith-barcode", "harfrust", "fontique", "read-fonts", "skrifa", "zeno",

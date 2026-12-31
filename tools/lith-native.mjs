@@ -10,9 +10,10 @@
 //        toolchain, binary) is current, unless --fresh
 //   node tools/lith-native.mjs stage <2|3> [--release]     stage 2 is stage 1 building the compiler into <prefix>/stage2/lith, stage 3 is
 //        stage 2 doing the same; prints the sha256. Stage 3 has to have the bytes of stage 2
+//   node tools/lith-native.mjs next-abi [--release]      stage 3 builds the compiler on the way that a new ABI takes, and gets its own bytes
 //   node tools/lith-native.mjs relocatable                 the prefix copied with `cp -RL` out of the checkout: --help,
 //        build hello.ts and run it there (LITH_HOME unset)
-//   node tools/lith-native.mjs gate                        the gate `bootstrap`: stages 1 to 3 and relocatable, in a new cache
+//   node tools/lith-native.mjs gate                        the gate `bootstrap`: stages 1 to 3, next-abi and relocatable, in a new cache
 //   node tools/lith-native.mjs release <directory> --version <v> --llvm <LLVM>   stages 1 to 3 as a release, then the toolchain of this
 //        platform as an OCI layout in <directory> and as the offline bundle <directory>.tar (build/release-toolchain.mjs)
 //   Exit code 0 when everything is right, 1 when not, 2 when something that is needed is missing.
@@ -40,28 +41,13 @@ import { remoteShim } from "../packages/host-node/src/remote-shim.mjs";
 import { generate } from "./gen.mjs";
 import { holdLock } from "./lib/file-lock.mjs";
 import { checkerArchive, prepareChecker, stage1Archive } from "./build/checker-archive.mjs";
-import { MACRO_COMPILER_SUBPATHS } from "../packages/compiler/src/driver/workers/macro-worker-program.ts";
 import { archiveSources, CHECKER_CRATE, linuxArchive, shardsProblem } from "./build/liblith-cas.mjs";
 import { nativeBuildInputs, nativeIsCurrent, nativeStampProblem, stampNativeBuild } from "./build/native-stamp.mjs";
 import { abiOf, checkoutRelease, NoPrevious, previousGeneration } from "./build/previous.mjs";
 import { publishBuilt, publishCopy, publishLink, publishText } from "./build/prefix-publish.mjs";
+import { selfhostProject } from "./build/selfhost-project.mjs";
 
 const LITH = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const ENTRY = join(LITH, "packages/host-native/bin/lith.ts");
-// The native entry imports .ts specifiers, so the temporary project needs noEmit. `home` belongs to the compiler that builds it.
-/** `ownMacros`: the compiler gets the macros it needs compiled in, because it cannot load any. */
-function selfhostProject(home, ownMacros) {
-  const dir = mkdtempSync(join(tmpdir(), "lith-selfhost-"));
-  // the program's Intl locales are those of the package it is built as: the compiler's own, whose plural rules its macros use
-  const { lith } = JSON.parse(readFileSync(join(LITH, "packages/host-native/package.json"), "utf8"));
-  writeFileSync(join(dir, "package.json"), `${JSON.stringify({ name: "lith-selfhost-entry", type: "module", lith })}\n`);
-  const compilerOptions = { lib: ["esnext", "lith.web", "lith", "lith.ffi"], moduleDetection: "force", allowImportingTsExtensions: true, noEmit: true,
-    ...(ownMacros ? { paths: { "#own-macros": [join(LITH, "packages/host-native/src/own-macros-stage1.ts")],
-      ...Object.fromEntries(MACRO_COMPILER_SUBPATHS.map(([name, file]) => [name, [join(LITH, "packages/compiler/src", file)]])) } } : {}) };
-  const cfg = { extends: join(home, "lib/lith/tsconfig/tsconfig.json"), compilerOptions, files: [ENTRY] };
-  writeFileSync(join(dir, "tsconfig.json"), `${JSON.stringify(cfg)}\n`);
-  return dir;
-}
 
 const command = process.argv[2];
 const archive = command === "archive" || command?.endsWith("-archive");
@@ -187,7 +173,7 @@ function tryChecker(exe, env) {
 function buildSelf({ exe, home, lib, target, ownMacros }, out, release, install, cached = false) {
   // Its own name in a directory of its own: a signature on macOS holds the name of the file
   mkdirSync(dirname(out), { recursive: true });
-  const made = mkdtempSync(join(dirname(out), ".new-")), tmp = join(made, basename(out)), project = selfhostProject(home, ownMacros);
+  const made = mkdtempSync(join(dirname(out), ".new-")), tmp = join(made, basename(out)), project = selfhostProject(LITH, home, ownMacros);
   const env = { ...process.env, LITH_LIBLITH_A: undefined, LITH_HOME: home, LITH_MAX_JOBS: String(lease.threads) };
   try {
     const r = timed(exe, ["build", ...(cached ? [] : ["--no-cache"]), ...(release ? ["--release"] : []), ...(target ? ["--target", target] : []),
@@ -231,6 +217,17 @@ function portableTarget(prefix, triple) {
 /** What stage 2 and all after it are built with, beside the compiler that builds them: the runtime of this checkout. */
 const ownRuntime = (prefix, triple) => ({ home: prefix, lib: checkerArchive(prefix), target: portableTarget(prefix, triple) });
 
+/**
+ * Builds the compiler twice. Macros are programs for the runtime of this checkout, and lith runs them on its own: a stage 1 with another ABI runs
+ * only those that it is made with.
+ */
+function buildThroughStage1(first, { prefix, triple }, out, release, install, cached) {
+  const dir = mkdtempSync(join(prefix, "bin/.stage1-")), exe = join(dir, "lith" + EXE);
+  try {
+    return buildSelf({ ...first, ownMacros: true }, exe, release, undefined, cached) && buildSelf({ exe, ...ownRuntime(prefix, triple) }, out, release, install, cached);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
 const stagePath = (prefix, n) => n === 1 ? join(prefix, "bin/lith" + EXE) : join(prefix, `stage${n}`, "lith" + EXE);
 
 function stage(n) {
@@ -240,15 +237,31 @@ function stage(n) {
   }
   const { prefix, triple } = assemblePrefix();
   const exe = stagePath(prefix, n - 1), out = stagePath(prefix, n);
+  requireStage(prefix, n - 1);
+  if (!buildSelf({ exe, ...ownRuntime(prefix, triple) }, out, opts.release) || n === 2) return;
+  compareStages(exe, out, "stage 2 and stage 3 have the same bytes");
+}
+
+function requireStage(prefix, n) {
+  const exe = stagePath(prefix, n);
   if (!existsSync(exe)) {
-    console.error(`NOT RUN: no stage ${n - 1} (${exe})`);
+    console.error(`NOT RUN: no stage ${n} (${exe})`);
     process.exit(2);
   }
   requireFresh(prefix);
-  if (!buildSelf({ exe, ...ownRuntime(prefix, triple) }, out, opts.release) || n === 2) return;
-  const same = readFileSync(exe).equals(readFileSync(out));
-  console.log(`${same ? "PASS" : "FAIL"}  stage 2 and stage 3 have the same bytes`);
+}
+
+function compareStages(a, b, what) {
+  const same = readFileSync(a).equals(readFileSync(b));
+  console.log(`${same ? "PASS" : "FAIL"}  ${what}`);
   if (!same) process.exitCode = 1;
+}
+
+/** The previous generation of the next change of the ABI is a compiler like this one, and nothing else builds with it what `build` then needs. */
+function nextAbi() {
+  const { prefix, triple } = assemblePrefix(), exe = stagePath(prefix, 3), out = join(prefix, "next-abi", "lith" + EXE);
+  requireStage(prefix, 3);
+  if (buildThroughStage1({ exe, ...ownRuntime(prefix, triple) }, { prefix, triple }, out, opts.release)) compareStages(exe, out, "a compiler with its macros built in makes the bytes of stage 3");
 }
 
 /**
@@ -332,7 +345,7 @@ function steps(list, env) {
 function gate() {
   const cache = mkdtempSync(join(tmpdir(), "lith-bootstrap-cache-"));
   try {
-    process.exitCode = steps([["build", "--fresh"], ["stage", "2"], ["stage", "3"], ["relocatable"]], { ...process.env, LITH_CACHE_DIR: cache });
+    process.exitCode = steps([["build", "--fresh"], ["stage", "2"], ["stage", "3"], ["next-abi"], ["relocatable"]], { ...process.env, LITH_CACHE_DIR: cache });
   } finally {
     rmSync(cache, { recursive: true, force: true });
   }
@@ -427,16 +440,15 @@ switch (command) {
       buildSelf(first, out, before.release, install(1), cached);
       break;
     }
-    // Macros are programs for the runtime of this checkout, and lith runs them on its own. A stage 1 with another ABI runs only those it is made with
     console.log("the previous generation has another ABI than this checkout: lith is built twice, the second time by the first");
-    const dir = mkdtempSync(join(prefix, "bin/.stage1-")), exe = join(dir, "lith" + EXE);
-    try {
-      if (buildSelf({ ...first, ownMacros: true }, exe, before.release, undefined, cached)) buildSelf({ exe, ...ownRuntime(prefix, triple) }, out, before.release, install(2), cached);
-    } finally { rmSync(dir, { recursive: true, force: true }); }
+    buildThroughStage1(first, { prefix, triple }, out, before.release, install(2), cached);
     break;
   }
   case "stage":
     stage(Number(process.argv[3]));
+    break;
+  case "next-abi":
+    nextAbi();
     break;
   case "relocatable":
     relocatable();
@@ -448,6 +460,6 @@ switch (command) {
     await release();
     break;
   default:
-    console.error("usage: node tools/lith-native.mjs prefix | archive [--target T] | lapis-archive [--test-probes] [--target T] | db-archive | build [--release] | stage <2|3> | relocatable | gate | release <directory> (see the file header)");
+    console.error("usage: node tools/lith-native.mjs prefix | archive [--target T] | lapis-archive [--test-probes] [--target T] | db-archive | build [--release] | stage <2|3> | next-abi | relocatable | gate | release <directory> (see the file header)");
     process.exit(2);
 }

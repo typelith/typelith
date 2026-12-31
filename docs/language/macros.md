@@ -68,11 +68,13 @@ export class Callback { constructor(fn: () => void, id: number = slot(fn)) { } }
 
 The first two make the function another name of the macro. For that it is a function at the top of a module that hands on all its parameters in their order (a rest parameter as `...rest`), and has no default values. The macro then gets the call as it is written, which can also be a tagged template, a JSX element or a decorator.
 
+A method can be of the first form, with `this` before its parameters: `evaluate<T>(code: string): T { return evaluateMacro<T>(this, code); }`. The macro gets the object as its first argument. Such a method is no value either, is not called with `?.` or through `super`, and a subclass cannot redefine it (`TSS1097`). Called through an interface it throws a `TypeError`, because the compiler does not see there which method it is.
+
 1. `decode` used as a value is `TSS1097`. A function that hands on less than it gets, or in another order, is an ordinary function that contains a call of the macro.
 2. `atCaller` is false at run time, and the `if` is taken out of the function. The macro may leave a call alone. Such a call, and every use of the function as a value, runs the implementation. An `if (atCaller)` in any other form is `TSS0011`.
 3. The macro is expanded in each call that leaves the argument out. A call that passes `undefined` throws a `TypeError`: there the compiler does not see the macro.
 
-The standard library uses the same forms: `JSON.parse` and `JSON.stringify` are of the second, `lith:serde` and `dlopen` of the first, `FfiCallback` of the third. Their macros are in `packages/std/macros`, and are compiled when a program first needs them. A [toolchain](../toolchain/native-toolchain.md#the-prefix) can bring them compiled.
+The standard library uses the same forms: `JSON.parse` and `JSON.stringify` are of the second, `lith:serde`, `dlopen` and the methods of `QuickJS` of the first, `FfiCallback` of the third. Their macros are in `packages/std/macros`, and are compiled when a program first needs them. A [toolchain](../toolchain/native-toolchain.md#the-prefix) can bring them compiled.
 
 ### Finalize
 
@@ -168,7 +170,7 @@ So read project files only through `ctx.project`. A macro that reads anything el
 
 | Package | Shows |
 |---|---|
-| `packages/std/macros` | generated functions that the calls of a module share, for `JSON`, `lith:serde` and `lith:ffi` |
+| `packages/std/macros` | generated functions that the calls of a module share, for `JSON`, `lith:serde`, `lith:ffi` and `lith:quickjs` |
 | `packages/i18n` (`@typelith/i18n`) | tagged templates, calls and a JSX element; collections; `finalize` builds the message tables; file options |
 | `packages/lapis-compiler` (`@lapisui/compiler`) | JSX elements and fragments, decorators, diagnostics, `finalize` that registers styles and assets |
 

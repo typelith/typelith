@@ -11,7 +11,6 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 extern "C" {
     fn lith_isolate_id(iso: *mut abi::Isolate) -> u64;
-    fn lith_isolate_on_teardown(iso: *mut abi::Isolate, hook: unsafe extern "C" fn(u64));
 }
 
 /// One `call ccc` in progress (the call scope).
@@ -259,7 +258,7 @@ pub unsafe extern "C" fn lith_ffi_callback_open(
             let Some((index, id)) = take_slot(key, count, |k| *pool.add(k as usize) as usize) else {
                 return Ok(-1.0);
             };
-            lith_isolate_on_teardown(iso, purge_isolate_callbacks);
+            abi::lithrt_isolate_on_teardown(iso, purge_isolate_callbacks);
             CALLBACKS.with_borrow_mut(|callbacks| callbacks.insert((key, index), Callback { isolate_id, closure }));
             Ok(id as f64)
         })

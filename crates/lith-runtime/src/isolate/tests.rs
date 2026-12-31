@@ -440,8 +440,8 @@ fn isolate_ids_are_monotonic_and_teardown_hooks_run_once_before_close() {
         let id1 = lith_isolate_id(raw_first);
         assert!(id1 >= 1);
         WATCHED_REF.with(|r| *r.borrow_mut() = Some(Arc::clone(&first.reference)));
-        lith_isolate_on_teardown(raw_first, record_teardown);
-        lith_isolate_on_teardown(raw_first, record_teardown);
+        lithrt_isolate_on_teardown(raw_first, record_teardown);
+        lithrt_isolate_on_teardown(raw_first, record_teardown);
         drop(first);
 
         let mut second = Isolate::new(&*program.info, 0).unwrap();
@@ -449,7 +449,7 @@ fn isolate_ids_are_monotonic_and_teardown_hooks_run_once_before_close() {
         let id2 = lith_isolate_id(raw_second);
         assert!(id2 > id1, "isolate_id must increase monotonically across sequential drops");
         WATCHED_REF.with(|r| *r.borrow_mut() = Some(Arc::clone(&second.reference)));
-        lith_isolate_on_teardown(raw_second, record_teardown);
+        lithrt_isolate_on_teardown(raw_second, record_teardown);
         drop(second);
         WATCHED_REF.with(|r| *r.borrow_mut() = None);
 

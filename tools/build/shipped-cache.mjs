@@ -7,10 +7,11 @@ import { dirname, join } from "node:path";
 
 const JSON_CALL = 'interface P { name: string }\nconsole.log(JSON.parse<P>(\'{"name":"a"}\').name);\n';
 const FFI_CALL = 'import { dlopen } from "lith:ffi";\nconst open = (path: string): number => dlopen(path, { f: { arguments: ["int32"], return: "int32" } }).functions.f(1);\nif (Math.random() > 2) open("");\n';
+const QUICKJS_CALL = 'import { QuickJS } from "lith:quickjs";\nconsole.log(new QuickJS().evaluate<number>("1 + 1"));\n';
 
 /** Each set of macro files is a program of its own. `lith:serde` and typed JSON have one macro file. */
 export const GROUPS = [
-  { name: "library", programs: { json: JSON_CALL, ffi: FFI_CALL, "json-ffi": FFI_CALL + JSON_CALL } },
+  { name: "library", programs: { json: JSON_CALL, ffi: FFI_CALL, "json-ffi": FFI_CALL + JSON_CALL, quickjs: QUICKJS_CALL } },
 ];
 
 const MACROS = "lith-tier0/v3/cur/macro";

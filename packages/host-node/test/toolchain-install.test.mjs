@@ -64,7 +64,7 @@ test("use installs what every program needs, and a build fetches the other shard
   assert.deepEqual([read("bin/clang"), existsSync(join(prefix, "bin/llvm-ar"))], ["llvm", false], "the tools are only for building lith");
   assert.equal(readlinkSync(join(home, "bin/lith")), "../toolchains/1.2.3/bin/lith");
   const verified = (await run("toolchain", "verify")).result;
-  assert.deepEqual([verified.ok, verified.damaged, verified.absent.length, verified.targets], [true, [], 1, [target]]);
+  assert.deepEqual([verified.ok, verified.damaged, verified.absent, verified.targets], [true, [], [target + "/shards/runtime-lapis.a", target + "/shards/runtime-quickjs.a"], [target]]);
 
   const { host, errors } = make({ LITH_HOME: prefix }), index = installedIndex(host, {});
   // What every program links (including built-in SQLite) is there, and a build of one asks for nothing
@@ -84,6 +84,10 @@ test("use installs what every program needs, and a build fetches the other shard
   asked.length = 0;
   await ensureShards(host, index, ui);
   assert.deepEqual(asked, [], "once");
+  assert.deepEqual((await run("toolchain", "verify")).result.absent, [target + "/shards/runtime-quickjs.a"]);
+  // and the first with an engine for JavaScript its own
+  await ensureShards(host, index, selectShards(index, new Set(["lith:native:quickjs"])));
+  assert.equal(read(base + "shards/runtime-quickjs.a"), "runtime-quickjs");
   assert.deepEqual((await run("toolchain", "verify")).result.absent, []);
 });
 
@@ -98,7 +102,7 @@ test("prepare gets everything and the runtime of another target when asked", { s
   assert.equal((await run("toolchain", "prepare", "--target", other)).status, 0);
   const verified = (await run("toolchain", "verify")).result;
   assert.deepEqual(verified.targets.toSorted(), [target, other]);
-  assert.ok(verified.absent.every(path => path.startsWith(other)) && verified.absent.length === 1);
+  assert.deepEqual(verified.absent, [other + "/shards/runtime-lapis.a", other + "/shards/runtime-quickjs.a"]);
   assert.match((await run("toolchain", "prepare", "--target", "riscv64gc-unknown-linux-gnu")).error.message, /unsupported architecture/);
   assert.ok(!readFileSync(join(home, "config.json"), "utf8").includes("installing"));
 });

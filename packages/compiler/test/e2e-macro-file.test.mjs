@@ -108,6 +108,41 @@ export const two = defineMacro<
   assert.equal(spawnSync(exe, { encoding: "utf8" }).stdout, "42 42 40\n");
 });
 
+const BOX = `import { total } from "./answer.ts" with { type: "macro" };
+export class Box {
+  total(a: number, b?: number): number { return total(this, a, b); }
+  own(): number { return this.total(1); }
+}
+export class Sub extends Box {}
+export const made = (): Box => { console.log("made"); return new Box(); };
+`;
+
+test("a method that is only a macro gets the object first, also for a subclass and in a module that does not name the class", async () => {
+  writeFileSync(join(WORK, "box.ts"), BOX);
+  writeFileSync(join(WORK, "method.ts"), `import { made, Sub } from "./box.ts";
+interface HasTotal { total(a: number): number }
+const sub = new Sub(), loose: HasTotal = sub;
+console.log(sub.total(1), sub.total(1, 2), sub.own());
+try { console.log(loose.total(1)); } catch (e) { console.log(e instanceof TypeError); }
+`);
+  writeFileSync(join(WORK, "unnamed.ts"), 'import { made } from "./box.ts";\nconst box = made();\nconsole.log(box.total(1));\n');
+  for (const [main, expected] of [["method", "102 103 102\ntrue\n"], ["unnamed", "made\n102\n"]]) {
+    const { code, exe, output } = await build(main);
+    assert.equal(code, 0, output);
+    assert.equal(spawnSync(exe, { encoding: "utf8" }).stdout, expected);
+  }
+});
+
+test("a method that is only a macro is no value, and nothing takes its place", async () => {
+  writeFileSync(join(WORK, "box.ts"), BOX);
+  const lines = ["const f = box.total;", "box?.total(1);", 'box["total"] = (a: number): number => a;', "class A extends Box { override total(a: number): number { return a; } }",
+    "class B extends Box { override total = (a: number): number => a; }", "class C extends Box { up(): number { return super.total(1); } }"];
+  writeFileSync(join(WORK, "refused.ts"), 'import { made, Box } from "./box.ts";\nconst box = made();\n' + lines.join("\n") + "\n");
+  const { code, output } = await build("refused");
+  assert.equal(code, 1, output);
+  for (const [i, line] of lines.entries()) assert.match(output, new RegExp(`refused\\.ts:${i + 3}:\\d+: error TSS1097`), `${line}\n${output}`);
+});
+
 test("an edit of the macro that a function stands for reaches its callers", async () => {
   writeFileSync(join(WORK, "between.ts"), 'export { count as total } from "./answer.ts" with { type: "macro" };\n');
   const { code, exe, output } = await build("main");

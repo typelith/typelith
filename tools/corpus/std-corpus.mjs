@@ -59,6 +59,8 @@ function bucketOf(msg) {
 }
 
 const fs = createNodeReadonlyFs();
+// The native module of the library: a build takes its declarations from the archive, of which this file is made (tools/gen.mjs)
+const appModules = [{ specifier: "lith:native:quickjs", ownerPackage: "@typelith/std", file: join(STD_ROOT, "types/lith-native-quickjs.d.ts"), hash: "" }];
 const files = stdSources(join(STD_ROOT, "src")).filter((f) => f.includes(filter));
 const app = realpathSync(mkdtempSync(join(tmpdir(), "lith-std-corpus-")));
 writeFileSync(join(app, "package.json"), JSON.stringify({ name: "std-corpus", type: "module" }));
@@ -77,7 +79,7 @@ if (filter === "") {
   const tsconfigPath = writeTsconfig("tsconfig.signatures.json", [...files, runtimeSignatures]);
   const client = openChecker(app);
   const config = await client.projectConfig({ tsconfigPath, libDir: stdRootsOf(STD_ROOT, fs).stdLibDir, defaultLibs: DEFAULT_LIB_FILES });
-  const specRes = buildProjectSpec({ tsconfigPath, stdRoot: STD_ROOT }, config, config.options ?? {}, fs);
+  const specRes = buildProjectSpec({ tsconfigPath, stdRoot: STD_ROOT, appModules }, config, config.options ?? {}, fs);
   const snapshot = await client.syncSnapshot(specRes.spec);
   const [result] = await client.emitModulesTir({
     snapshot, project: client.currentProject, stdRoot: STD_ROOT,
@@ -89,7 +91,7 @@ if (filter === "") {
 
 const t0 = performance.now();
 const session = createFrontendSession(
-  { tsconfigPath: writeTsconfig("tsconfig.json", files), stdRoot: STD_ROOT },
+  { tsconfigPath: writeTsconfig("tsconfig.json", files), stdRoot: STD_ROOT, appModules },
   { fs, checker: openChecker(app), cache: new InMemoryFrontendCacheStore(), workers: new InlineSerialWorkerPool(), macros: stdMacroRunner },
   { stdClosure: true },
 );

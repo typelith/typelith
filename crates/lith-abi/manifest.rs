@@ -77,6 +77,7 @@ fn kind(ty: &str) -> (&str, &str) {
         "Option<RefreshHook>" => "RefreshHookOpt",
         "Option<IdleHook>" => "IdleHookOpt",
         "ExternalBytes" => "ExternalBytesByVal",
+        "TeardownHook" => "RawPtr",
         _ if ty.starts_with('*') => "RawPtr",
         _ => {
             let inner = ty

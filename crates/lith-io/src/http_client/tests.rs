@@ -1,6 +1,7 @@
 use super::*;
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use http_body_util::BodyExt as _;
 use tokio::io::AsyncReadExt;
 
 /// A one-connection peer that answers `response` to the first request head and reports when the client closed.
@@ -381,9 +382,36 @@ fn stale_keepalive_replays_only_idempotent_requests_once() {
 async fn a_silent_http2_server_is_given_up() {
     let (client, _server) = tokio::io::duplex(1 << 16);
     let closed = CancellationToken::new();
-    let HandshakeResult::H2(mut sender, _task) = handshake_io(Box::new(client), true, "peer", Some(closed.clone())).await.unwrap() else { panic!("h2") };
+    let HandshakeResult::H2(mut sender, _task) = handshake_io(Box::new(client), true, "peer", None, Some(closed.clone())).await.unwrap() else { panic!("h2") };
     // pings are for connections that a request waits on
     let request = hyper::Request::get("http://peer/").body(Outgoing::default()).unwrap();
     let _answer = tokio::spawn(async move { sender.send_request(request).await });
     tokio::time::timeout(Duration::from_secs(3600), closed.cancelled()).await.expect("the connection is kept for ever");
+}
+
+/// An answer that begins and never ends.
+struct Endless(bool);
+impl hyper::body::Body for Endless {
+    type Data = Bytes;
+    type Error = std::convert::Infallible;
+    fn poll_frame(mut self: Pin<&mut Self>, _cx: &mut std::task::Context<'_>) -> std::task::Poll<Option<Result<hyper::body::Frame<Bytes>, Self::Error>>> {
+        if std::mem::replace(&mut self.0, true) { return std::task::Poll::Pending; }
+        std::task::Poll::Ready(Some(Ok(hyper::body::Frame::data(Bytes::from_static(b"begun")))))
+    }
+}
+
+#[tokio::test]
+async fn closing_an_http2_session_ends_the_answers_that_are_open() {
+    let (client, server) = tokio::io::duplex(1 << 16);
+    let served = tokio::spawn(hyper::server::conn::http2::Builder::new(hyper_util::rt::TokioExecutor::new()).serve_connection(TokioIo::new(server),
+        hyper::service::service_fn(|_| async { Ok::<_, std::convert::Infallible>(hyper::Response::new(Endless(false))) })));
+    let session = ClientSession::from_io(Box::new(client), true, "peer".into(), false, "peer", Timeouts::default()).await.unwrap();
+    let SessionSender::H2(sender) = &session.sender else { panic!("h2") };
+    let mut sender = sender.clone();
+    let mut answer = sender.send_request(hyper::Request::get("http://peer/").body(Outgoing::default()).unwrap()).await.unwrap().into_body();
+    assert_eq!(&answer.frame().await.unwrap().unwrap().into_data().unwrap()[..], b"begun");
+    session.close();
+    let next = tokio::time::timeout(Duration::from_secs(5), answer.frame()).await.expect("the answer stays open");
+    assert!(matches!(next, Some(Err(_))), "an answer that was cut does not end as if it were whole");
+    let _ = tokio::time::timeout(Duration::from_secs(5), served).await.expect("the connection stays open");
 }

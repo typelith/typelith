@@ -11,6 +11,7 @@ pub use lith_barcode;
 pub use lith_core_napi;
 pub use lith_db_sqlite;
 pub use lith_image;
+pub use lith_quickjs;
 #[cfg(target_os = "android")]
 pub use lith_jni;
 #[cfg(target_os = "linux")]

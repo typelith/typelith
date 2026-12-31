@@ -9,6 +9,7 @@
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd); cd "$here/../.." || exit 1
 [ -x "${LITH_LLVM:-}/clang" ] || { echo "LITH_LLVM names no clang: run this in nix-shell" >&2; exit 1; }
+node tools/build/quickjs.mjs || exit 1
 target=x86_64-pc-windows-msvc logs=target/windows-check
 mkdir -p "$logs"; export WINDOWS_CHECK_SKIPPED=$PWD/$logs/skipped.txt
 touch "$WINDOWS_CHECK_SKIPPED"

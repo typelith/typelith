@@ -30,6 +30,7 @@ lith-core-napi = { path = "../lith-core/napi" }
 lith-presentation = { path = "presentation", optional = true }
 lith-db-sqlite = { path = "../lith-db-sqlite" }
 lith-image = { path = "../lith-image" }
+lith-quickjs = { path = "../lith-quickjs" }
 lith-barcode = { path = "../lith-barcode", optional = true }
 # lith feature runtime (the runtime itself: the std form of lith-runtime, its global allocator type over lithalloc_*, installed by src/lib.rs; native kernel rt; embed entries) and all default capabilities (io, net, fs, process, crypto, intl, vfs,
 # compress, ffi, tokio). A user's root crate is written the same way

@@ -21,7 +21,7 @@ When the previous generation has another ABI than the checkout, `bin/lith` is al
 ```sh
 export LITH_BOOTSTRAP=/path/to/toolchain        # a prefix, or an offline bundle
 node tools/lith-native.mjs build [--release]    # into out/toolchain/<triple>/bin/lith
-node tools/lith-native.mjs gate                 # stages 1 to 3 and the relocatable prefix, with a new cache
+node tools/lith-native.mjs gate                 # stages 1 to 3, the way over a new ABI and the relocatable prefix, with a new cache
 ```
 
 `LITH_BOOTSTRAP` names the previous generation: the directory of a toolchain, for example `~/.lith/toolchains/<version>`, or the bundle that `lith toolchain import` reads. A bundle is unpacked into `out/bootstrap/`. When it is older than the version in `tools/build/bootstrap.json`, or a development build, whose age is not known, `build` says so in one line and goes on.
@@ -31,6 +31,8 @@ Without the variable `build` fetches the version that `tools/build/bootstrap.jso
 `node tools/build/previous.mjs <new directory>` only fetches that version. The directory is then a complete toolchain, with the compiler in `bin/lith`; nothing is built, and only Node is needed. Its first builds fetch the runtime shards that they link.
 
 `LITH_TSRS_REPO` names another repository from which `tsrs/prepare.sh` fetches the pinned type checker ([compiler](../architecture/compiler.md#front-end)).
+
+The runtime contains QuickJS, whose sources `node tools/build/quickjs.mjs` fetches into `out/quickjs`; the builds of the toolchain and the gates run it. Before a first `cargo` command of your own on the workspace, run it by hand. `LITH_QUICKJS_REPO` names another repository for it.
 
 The prefix of a checkout serves too, once `build` has put a compiler into it from a runtime (`crates/`) without uncommitted changes. Take a copy, because the prefix links to the sources and the next build replaces the compiler:
 
@@ -44,6 +46,7 @@ cp -RL out/toolchain/<triple> /path/to/toolchain
 | `archive [--target <triple>]` | Builds the runtime shards into the prefix |
 | `build [--release] [--fresh]` | Stage 1, or stage 2 after a change of the ABI. Keeps the executable while its stamp (sources, toolchain and binary) is current |
 | `stage 2`, `stage 3` `[--release]` | One stage by the one before; `stage 3` compares the bytes |
+| `next-abi` | Stage 3 as the previous generation of a checkout with another ABI: it builds a stage 1 with macros compiled in, and what that builds has the bytes of stage 3 |
 | `relocatable` | A `cp -RL` copy of the prefix builds and runs programs outside the checkout |
 | `gate` | All of these; the step `bootstrap` of the [gates](../architecture/testing.md#gates) |
 | `release <directory> --version <v> --llvm <directory>` | Stages 1 to 3 as a release, then a toolchain to hand out |
@@ -104,7 +107,7 @@ So a change of a layout, of a runtime entry or of the standard library needs not
 
 Macros are the reason why stage 1 is not always enough. They are compiled for the runtime of the checkout, and `lith` runs them inside itself, on the runtime that it is linked with. The runtime refuses a program with another layout hash. After a change of a layout or of a runtime entry, stage 1 could therefore build no project with macros, so `build` compares the hashes of both runtimes (`crates/lith-abi/abi.gen.json`) and goes on to stage 2 when they differ. That takes a second build of the compiler, until the previous generation is one with the new ABI.
 
-The compiler itself has calls that are macros: those of `lith:ffi` and the typed ones of `JSON`. A stage 1 that `build` only makes on the way to stage 2 has these macros compiled in as ordinary modules (`packages/host-native/src/own-macros-stage1.ts`) and runs no others. No other compiler has macros in it: `lith` compiles those of the standard library when a program first uses them, and keeps them in the cache.
+The compiler itself has calls that are macros: those of `lith:ffi` and the typed ones of `JSON`. A stage 1 that `build` only makes on the way to stage 2 has these macros compiled in (`packages/host-native/src/own-macros-stage1.ts`) and runs no others. A program sees only the types of a file that defines macros, so what they do is in modules beside it, `ffi/expand.ts` and `serde/calls.ts`. No other compiler has macros in it: `lith` compiles those of the standard library when a program first uses them, and keeps them in the cache.
 
 ## What has to wait for the next generation
 

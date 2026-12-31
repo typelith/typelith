@@ -2254,6 +2254,7 @@ dependencies = [
  "lith-image",
  "lith-jni",
  "lith-presentation",
+ "lith-quickjs",
  "lith-swift",
  "lith-winrt",
 ]
@@ -2268,6 +2269,15 @@ dependencies = [
  "lith",
  "lith-jni",
  "lith-winrt",
+]
+
+[[package]]
+name = "lith-quickjs"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "lith",
+ "lith-abi",
 ]
 
 [[package]]

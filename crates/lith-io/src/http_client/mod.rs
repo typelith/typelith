@@ -28,7 +28,7 @@ use std::time::Duration;
 use bytes::{Buf as _, Bytes};
 use crate::http_server::Outgoing;
 use hyper::body::{Body as _, Incoming};
-use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
+use hyper_util::rt::{TokioIo, TokioTimer};
 use tokio::io::{AsyncRead, ReadBuf};
 use tokio_util::sync::CancellationToken;
 
@@ -182,9 +182,22 @@ fn drive(connection: impl Future<Output = ()> + Send + 'static, closed: Option<C
     Arc::new(AbortOnDrop(task.abort_handle()))
 }
 
-async fn handshake_io(io: Box<dyn Io>, is_h2: bool, host: &str, closed: Option<CancellationToken>) -> Result<HandshakeResult, NetError> {
+/// hyper hands the connection of HTTP/2 to its executor, where it lives for as long as a stream is open. This one ends when the session is
+/// closed from here: the streams then fail, and the socket goes. A server that drains only ends the part that takes requests, so what
+/// `drive` says must not end it.
+#[derive(Clone)]
+struct UntilClosed(CancellationToken);
+impl<F: Future<Output: Send> + Send + 'static> hyper::rt::Executor<F> for UntilClosed {
+    fn execute(&self, task: F) {
+        let closed = self.0.clone();
+        tokio::spawn(async move { closed.run_until_cancelled(task).await; });
+    }
+}
+
+/// `closing` ends the connection with everything that is open on it. `closed` is its child, and `drive` ends that alone: no more requests are taken.
+async fn handshake_io(io: Box<dyn Io>, is_h2: bool, host: &str, closing: Option<&CancellationToken>, closed: Option<CancellationToken>) -> Result<HandshakeResult, NetError> {
     if is_h2 {
-        let mut builder = hyper::client::conn::http2::Builder::new(TokioExecutor::new());
+        let mut builder = hyper::client::conn::http2::Builder::new(UntilClosed(closing.cloned().unwrap_or_default()));
         builder
             .timer(TokioTimer::new())
             .keep_alive_interval(crate::http_common::H2_PING_INTERVAL)
@@ -205,7 +218,7 @@ async fn connect_pooled(host: &str, port: u16, tls: bool, timeouts: Timeouts) ->
     let alpn = if tls { ProtocolChoice::Auto.alpn() } else { Vec::new() };
     let connect = async {
         let (io, is_h2) = dial_alpn(host, port, tls, &alpn, None).await?;
-        handshake_io(io, is_h2, host, None).await
+        handshake_io(io, is_h2, host, None, None).await
     };
     tokio::time::timeout(timeouts.connect, connect).await.map_err(|_| timed_out(host))?
 }
@@ -363,6 +376,7 @@ enum SessionSender {
 pub struct ClientSession {
     sender: SessionSender,
     task: Arc<AbortOnDrop>,
+    closing: CancellationToken,
     closed: CancellationToken,
     default_authority: String,
     default_scheme: &'static str,
@@ -459,13 +473,14 @@ impl ClientSession {
         host_label: &str,
         timeouts: Timeouts,
     ) -> Result<Self, NetError> {
-        let closed = CancellationToken::new();
-        let (sender, task) = match handshake_io(io, is_h2, host_label, Some(closed.clone())).await? {
+        let closing = CancellationToken::new();
+        let closed = closing.child_token();
+        let (sender, task) = match handshake_io(io, is_h2, host_label, Some(&closing), Some(closed.clone())).await? {
             HandshakeResult::H1(sender, task) => (SessionSender::H1(tokio::sync::Mutex::new(sender)), task),
             HandshakeResult::H2(sender, task) => (SessionSender::H2(sender), task),
         };
         let default_scheme = if tls { "https" } else { "http" };
-        Ok(Self { sender, task, closed, default_authority, default_scheme, timeouts })
+        Ok(Self { sender, task, closing, closed, default_authority, default_scheme, timeouts })
     }
 
     pub fn protocol(&self) -> &'static str {
@@ -477,7 +492,7 @@ impl ClientSession {
 
     pub fn close(&self) {
         self.task.0.abort();
-        self.closed.cancel();
+        self.closing.cancel();
     }
 
     pub fn closed(&self) -> impl Future<Output = ()> + Send + 'static {

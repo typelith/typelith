@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 use std::{env, fs, path::PathBuf};
+mod c_header;
 mod manifest;
 mod manifest_asm;
 mod abi {
@@ -53,6 +54,13 @@ extern "C" {{
     fs::write(out.join("version.rs"), text).unwrap();
     let abi = manifest::generate(hash);
     fs::write(out.join("abi.json"), &abi).unwrap();
+    println!("cargo:rerun-if-changed=include");
+    println!("cargo:rerun-if-changed=c_header.rs");
+    // Only for 64-bit targets: the host has the values of those
+    if width == "64" {
+        fs::write(out.join("lith.h"), c_header::generate(hash)).unwrap();
+        println!("cargo:include={}", out.display());
+    }
     // The compiler's own copy: driver/project/prefix.ts refuses a runtime archive with another layout.
     let expected = format!(
         "// Written by lith-abi/build.rs; tests/manifest.rs says how to refresh it.\n\

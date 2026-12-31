@@ -42,7 +42,8 @@ function runFiles(files, { planned = Object.keys(files), workers = 1, times, com
 }
 
 test("each file reports its wall time", async t => {
-  const burn = "const end = performance.now() + 700; while (performance.now() < end);";
+  // CPU time, not wall time: on a busy machine a second of the one is less of the other
+  const burn = "for (let used = 0; used < 7e5;) { const { user, system } = process.cpuUsage(); used = user + system; }";
   const r = runFiles({
     "child.test.mjs": T + `import { execFileSync } from "node:child_process";\ntest("t", () => { execFileSync(process.execPath, ["-e", ${JSON.stringify(burn)}]); });`,
     "quick.test.mjs": T + 'test("t", () => {});',

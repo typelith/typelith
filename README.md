@@ -1,6 +1,6 @@
 # Typelith and Lapis UI
 
-Typelith compiles a strict subset of TypeScript ahead of time to native code. There is no JavaScript engine in the result: a program becomes an executable, a library or an Android package, built through LLVM. Lapis UI is its reactive UI library; the same components run in a native window and in the browser.
+Typelith compiles a strict subset of TypeScript ahead of time to native code. There is no JavaScript engine in the result: a program becomes an executable, a library or an Android package, built through LLVM. One that wants to run plug-ins can [bring an engine](docs/standard-library/quickjs.md). Lapis UI is its reactive UI library; the same components run in a native window and in the browser.
 
 > Every change of `main` is published, the toolchain and the npm packages, under a version such as `0.1.0-main.<run>.g<commit>`. Interfaces are not stable. [Platforms](docs/platforms/overview.md) says what works where.
 

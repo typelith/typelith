@@ -8,7 +8,7 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -55,7 +55,7 @@ export function cfg(text) {
 /** The source file of a module and those of the modules in it, except what is only for other features or for tests. */
 export function moduleFiles(file, files = []) {
   files.push(file);
-  const text = readFileSync(file, "utf8"), own = file.endsWith("/mod.rs") || file.endsWith("/lib.rs");
+  const text = readFileSync(file, "utf8"), own = ["mod.rs", "lib.rs", "build.rs"].includes(basename(file));
   const dir = own ? dirname(file) : file.slice(0, -3);
   for (const [, attributes, name] of text.matchAll(/^((?:[ \t]*#\[[^\n]*\]\s*\n|[ \t]*\/\/[^\n]*\n)*)[ \t]*(?:pub(?:\([^)]*\))? )?mod (\w+);/gm)) {
     if (![...attributes.matchAll(/#\[cfg\((.*)\)\]/g)].every(([, condition]) => cfg(condition))) continue;
@@ -166,7 +166,8 @@ export function stage(dir, version) {
   // The hash of the ABI is that of these files: not a byte may change
   for (const name of ["types.rs", "abi.gen.rs", "entries.rs", "jit.rs"]) copy(join(abi, "src", name), "typelith/src/lith_abi/" + name);
   put("typelith/src/lith_abi/mod.rs", without(read("crates/lith-abi/src/lib.rs"), "#![no_std]\n"));
-  for (const name of ["manifest.rs", "manifest_asm.rs", "artifacts.rs", "entries-escape.txt"]) copy(join(abi, name), "typelith/" + name);
+  // What its build script is made of; src/ is above
+  for (const file of moduleFiles(join(abi, "build.rs")).map(file => relative(abi, file).replaceAll("\\", "/"))) if (file !== "build.rs" && !file.startsWith("src/")) copy(join(abi, file), "typelith/" + file);
   const main = "fn main() {\n";
   const build = read("crates/lith-abi/build.rs");
   if (build.split(main).length !== 2) throw Error("lith-abi/build.rs has no fn main() {");

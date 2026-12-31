@@ -209,7 +209,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_shared_connection_lasts_while_it_is_used_and_then_one_idle_time() {
         let (near, mut far) = tokio::io::duplex(1 << 16);
-        let HandshakeResult::H2(sender, task) = handshake_io(Box::new(near), true, "peer", None).await.unwrap() else { panic!("h2") };
+        let HandshakeResult::H2(sender, task) = handshake_io(Box::new(near), true, "peer", None, None).await.unwrap() else { panic!("h2") };
         let (pool, origin) = (Pool::default(), Origin { tls: true, host: "peer".into(), port: 443 });
         pool.share_h2(origin.clone(), sender, task);
         let used = pool.take(&origin).expect("shared");
