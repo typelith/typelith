@@ -248,7 +248,7 @@ test('check, build, watch, test and plugin commands reject mismatched sources be
   await reject(archive('aarch64-linux-android.a', 'd'), 'd', 'check', entry, '--target', 'aarch64-linux-android');
   await reject(explicit, 'c', 'build', entry, '--lib', explicit);
   await reject(project, 'b', 'watch', '--run', entry);
-  await reject(archive('override.a.inspect.a', 'e'), 'e', 'dev', entry, '--inspect', '--lib', explicit);
+  await reject(explicit, 'c', 'dev', entry, '--inspect', '--lib', explicit);
   await reject(project, 'b', 'test', entry);
   await reject(explicit, 'c', 'test', entry, '--lib', explicit);
   await reject(archive('tool/cmd.a', 'f'), 'f', 'greet');

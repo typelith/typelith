@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 ring = "0.17"
 lith-crypto = { path = "../lith-crypto" }
+lith-core = { path = "../lith-core", default-features = false }
 
 [lints]
 workspace = true

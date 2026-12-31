@@ -107,8 +107,7 @@ pub unsafe extern "C" fn lithrt_trap(message: *const u8, unsupported: bool) {
     if let Some(iso) = current().as_mut() {
         iso.terminate(code);
     } else {
-        #[cfg(lith_inspect)]
-        lith_inspector::flush();
+        crate::debug_hooks::flush();
         lith_core::platform::exit(code);
     }
 }

@@ -23,8 +23,7 @@ function macroSources(root) {
 
 /** `prefix`: a toolchain for `target` that was made from the checkout `root`. */
 export function npmInterface(root, prefix, target) {
-  // the inspected runtime declares the same modules once more
-  const dir = join(prefix, "lib/lith", target), { rows } = shardIndex(dir, target, readFileSync(join(dir, "manifest.json"), "utf8"), readFileSync(join(dir, "abi-manifest.json"), "utf8"), "plain"), names = new Set(npmSet(root).map(p => p.name)), hash = createHash("sha256");
+  const dir = join(prefix, "lib/lith", target), { rows } = shardIndex(dir, target, readFileSync(join(dir, "manifest.json"), "utf8"), readFileSync(join(dir, "abi-manifest.json"), "utf8")), names = new Set(npmSet(root).map(p => p.name)), hash = createHash("sha256");
   const add = (name, text) => hash.update(name).update("\0").update(text).update("\0");
   for (const module of appModulesOf(rows).filter(m => names.has(m.ownerPackage)).sort((a, b) => a.specifier < b.specifier ? -1 : 1)) add(module.specifier, appDeclarations(module));
   // The protocols that two halves speak without a declaration: each has a number

@@ -75,7 +75,7 @@ export interface CommandResult {
 }
 
 // The gateway and worktree lock outlive a promotion to an instrumented
-// frontend. Neither the checker nor a worker can reuse the other flavor's caches.
+// frontend. Neither the checker nor a worker can reuse the other mode's caches.
 interface DevSession {
   gateway?: InspectorGateway;
   release?: () => void;

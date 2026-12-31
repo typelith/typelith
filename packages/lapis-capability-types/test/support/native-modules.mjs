@@ -34,7 +34,7 @@ export function nativeAppModules(root = LITH) {
     join: (...p) => join(...p), exists: existsSync, mkdirp: (d) => { mkdirSync(d, { recursive: true }); },
     writeFileAtomic: (file, bytes) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, bytes); },
   };
-  const index = installedIndex(host, { prefix }, "plain");
+  const index = installedIndex(host, { prefix });
   if (!index) throw new Error(`${prefix} has no shard catalog for ${triple}: build the toolchain prefix (node tools/lith-native.mjs prefix)`);
   const written = writeAppModules(host, dir, appModulesOf(index.rows));
   const have = new Set(written.map((m) => m.specifier));

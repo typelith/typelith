@@ -54,7 +54,7 @@ describe("what a changed file reaches", () => {
     does("crates/lith-http23/base/src/exchange.rs", "packages/http/test/native.test.mjs");
     does("crates/lapis-path/src/lib.rs", "packages/lapis-editor/test/counters/ime.test.mjs"); // it names the directory of lapis-edit, for cargo
     does("crates/lapis-host/src/lib.rs", "packages/lapis/test/host/native-primitives.test.mjs");
-    for (const [path, crate] of [["crates/lith-http23/base/src/exchange.rs", "lith-http23-base"], ["crates/lith-abi/src/lib.rs", "lith-core"], ["crates/inspect-cfg.rs", "lith-io"]]) assert.equal(select([path]).crates.has(crate), true, `${path} → ${crate}`);
+    for (const [path, crate] of [["crates/lith-http23/base/src/exchange.rs", "lith-http23-base"], ["crates/lith-abi/src/lib.rs", "lith-core"], ["crates/lith-dbus/tests/support/mod.rs", "lapis-host"]]) assert.equal(select([path]).crates.has(crate), true, `${path} → ${crate}`);
   });
 
   it("a file outside the crates that one includes runs its cargo tests", () => {
@@ -64,7 +64,7 @@ describe("what a changed file reaches", () => {
 
   it("Lean runs for what its scripts load and name", () => {
     for (const path of ["formal/LithFormal/AbiSpec.lean", src + "mir/verification/verify.ts", src + "emit/functions/m5-type-check.ts", src + "driver/hot-reload/hot-admit.gen.ts", "crates/lith-abi/src/abi.gen.rs", "crates/lith-runtime/src/gc/solver.rs"]) does(path, "lean/proofs");
-    for (const path of [src + "driver/packaging/licenses.ts", "Cargo.toml", "crates/inspect-cfg.rs", ".github/workflows/main.yml", "tools/gates/scope.mjs", "crates/lith-io/src/lib.rs"]) doesNot(path, "lean/proofs");
+    for (const path of [src + "driver/packaging/licenses.ts", "Cargo.toml", "crates/lith-dbus/tests/support/mod.rs", ".github/workflows/main.yml", "tools/gates/scope.mjs", "crates/lith-io/src/lib.rs"]) doesNot(path, "lean/proofs");
     does("tools/corpus/fe-worker.mjs", "lean/types");
   });
 

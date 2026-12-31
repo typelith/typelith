@@ -20,3 +20,8 @@ pub fn with_endpoint<T>(connect: impl FnOnce(&'static Endpoint) -> io::Result<T>
     let endpoint = Endpoint::parse(endpoint.to_str().ok_or(io::ErrorKind::InvalidInput)?, &key)?;
     connect(SESSION.get_or_init(|| endpoint)).map(Some)
 }
+
+/// A connection for the debugger (`lith_core::dev_link::Open`).
+pub fn link() -> io::Result<Option<lith_core::dev_link::Link>> {
+    with_endpoint(|endpoint| endpoint.connect()?.split())
+}

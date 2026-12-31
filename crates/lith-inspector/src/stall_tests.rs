@@ -21,7 +21,7 @@ fn stalled(
     });
     let (done, returned) = mpsc::channel();
     let task = std::thread::spawn(move || {
-        let connection = rpc::connect(&endpoint, 5, || {}).unwrap();
+        let connection = rpc::connect(endpoint.connect().unwrap().split().unwrap(), 5, || {}).unwrap();
         connection.next_command(true).unwrap();
         program(&connection);
         done.send(()).unwrap();
@@ -135,7 +135,7 @@ fn a_flush_returns_when_the_client_has_read_everything() {
     let (listener, endpoint) = setup();
     let (read, replies) = mpsc::channel();
     let peer = slow(listener, read);
-    let connection = rpc::connect(&endpoint, 5, || {}).unwrap();
+    let connection = rpc::connect(endpoint.connect().unwrap().split().unwrap(), 5, || {}).unwrap();
     connection.next_command(true).unwrap();
     answers(&connection);
     flush();
@@ -152,7 +152,7 @@ const CLIENT: &str = "LITH_TEST_PANIC_CLIENT";
 fn a_panic_that_ends_the_process_waits_for_the_client_and_a_caught_one_does_not() {
     if let Ok(address) = std::env::var(CLIENT) {
         let endpoint = Endpoint::parse(&address, &"07".repeat(32)).unwrap();
-        let connection = rpc::connect(&endpoint, 5, || {}).unwrap();
+        let connection = rpc::connect(endpoint.connect().unwrap().split().unwrap(), 5, || {}).unwrap();
         connection.next_command(true).unwrap();
         assert!(std::panic::catch_unwind(|| panic!("caught")).is_err());
         assert!(!connection.writer.leaving());

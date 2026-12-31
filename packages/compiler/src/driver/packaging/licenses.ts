@@ -39,11 +39,11 @@ function noticesBeside(host: LicenseHost, archive: string): LicensedComponent[] 
 
 function shardComponents(catalog: Catalog, index: ShardIndex, members: ReadonlyMap<string, ReadonlySet<number>>): LicensedComponent[] {
   const packages = new Set<number>();
-  for (const [key, slot] of index.keys) {
-    const rows = catalog.shards[key];
+  for (const [slot, shard] of index.slots) {
+    const rows = catalog.shards[slot];
     const linked = members.get(slot);
-    if (linked === undefined || linked.size === 0 || index.slots.get(slot)!.library !== undefined) continue;
-    if (rows === undefined) throw new Error("licenses.json has no shard " + key);
+    if (linked === undefined || linked.size === 0 || shard.library !== undefined) continue;
+    if (rows === undefined) throw new Error("licenses.json has no shard " + slot);
     for (const m of linked) for (const p of catalog.sets[rows[m]!]!) packages.add(p);
   }
   return [...packages].map(p => component(catalog, p));

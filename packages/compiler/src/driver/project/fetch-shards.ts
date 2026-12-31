@@ -6,7 +6,7 @@ import { rustTriple } from "./prefix.ts";
 /** Gets the selected shards that an installed toolchain does not have yet. In a prefix that no release was installed into nothing happens, and
  * `shardFiles` says what is missing. */
 export async function ensureShards(host: CliHost, index: ShardIndex, selected: ReadonlyMap<string, string>): Promise<void> {
-  const absent = [...index.keys].filter(([, slot]) => selected.has(slot) && index.slots.get(slot)!.library === undefined && !host.exists(host.join(index.dir, index.slots.get(slot)!.path))).map(([key]) => key);
+  const absent = [...index.slots].filter(([slot, shard]) => selected.has(slot) && shard.library === undefined && !host.exists(host.join(index.dir, shard.path))).map(([slot]) => slot);
   const prefix = host.toolchainOverrides().prefix ?? host.env("LITH_HOME");
   if (absent.length === 0 || prefix === undefined) return;
   const io = host.commands, home = host.env("LITH_DATA_DIR") ?? host.join(io.homedir(), ".lith");

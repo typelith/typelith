@@ -55,7 +55,7 @@ export async function dispatchPluginCommand(
   if (!cmd.module.endsWith(".ts")) throw new Error(`${cmd.packageName}: "lith.commands.${command}" must name a .ts module (a command is a lith program)`);
   const overrides = withArchives(host, host.toolchainOverrides(), cmd.libs);
   const versions = cacheVersions(host.cacheInputs("cmd", true));
-  const index = installedIndex(host, overrides, "plain");
+  const index = installedIndex(host, overrides);
   const selected = index ? { ...overrides, shards: [host.join(index.dir, index.slots.get("core")!.path)] } : overrides;
   // Commands run locally. The host target identifies the cache partition, while
   // the actual build still selects its LLVM triple and versions.obj pins the library.

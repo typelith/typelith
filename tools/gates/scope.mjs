@@ -160,7 +160,7 @@ function oneOfEachKind(units, chosen, machine) {
   const times = JSON.parse(readFileSync(join(import.meta.dirname, "test-times.json"), "utf8"));
   const seconds = ({ suite, file }) => times[file ?? suite.id] ?? Infinity;
   const kindsOf = suite => [`${suite.tests ? "tests" : suite.script ? "script" : "body"}${suite.needs.some(need => BUILT_BEFORE.includes(need)) ? " with lith" : ""}`, ...machine ? suite.needs : []];
-  const here = units.filter(({ suite }) => inTier(suite, "mr") && suite.needs.every(need => [...BUILT_BEFORE, "inspect-runtime", ...MACHINES["linux-x64"]].includes(need)));
+  const here = units.filter(({ suite }) => inTier(suite, "mr") && suite.needs.every(need => [...BUILT_BEFORE, ...MACHINES["linux-x64"]].includes(need)));
   const have = new Set(here.filter(({ suite }) => chosen.has(suite.id)).flatMap(({ suite }) => kindsOf(suite))), more = [];
   for (const unit of here.toSorted((a, b) => seconds(a) - seconds(b))) {
     const kinds = kindsOf(unit.suite).filter(kind => !have.has(kind));

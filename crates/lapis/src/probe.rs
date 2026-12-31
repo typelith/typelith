@@ -23,12 +23,9 @@ static PROBES: OnceLock<&'static Probes> = OnceLock::new();
 
 /// Before `main` runs any of the program. What exists already does not see a table that comes later.
 pub fn register(probes: &'static Probes) {
-    assert!(PROBES.set(probes).is_ok(), "lapis: a debugger is registered already");
+    PROBES.get_or_init(|| probes);
 }
 fn table() -> Option<&'static Probes> {
-    // Both kinds of the runtime are built from this source still. The one with the debugger has it from the start.
-    #[cfg(lith_inspect)]
-    PROBES.get_or_init(|| &crate::inspect::PROBES);
     PROBES.get().copied()
 }
 #[cfg(feature = "rt")]

@@ -6,13 +6,13 @@ import { archiveSources, shardsProblem } from "../../build/liblith-cas.mjs";
 import { hostTriple, root, script } from "./shared.mjs";
 
 let ready = false;
-/** The shards of the runtime with those for inspected programs: built here, or taken from a release of the same sources. */
+/** The shards of the runtime: built here, or taken from a release of the same sources. */
 export function shards() {
   if (ready || !hostTriple) return;
   const dir = join(root, "out/toolchain", hostTriple, "lib/lith", hostTriple);
   ready = existsSync(join(dir, "abi-manifest.json")) && existsSync(join(dir, "manifest.json")) && !shardsProblem(dir, archiveSources(root));
   if (ready) return;
-  const built = script("tools/lith-native.mjs", ["inspect-archive"]);
+  const built = script("tools/lith-native.mjs", ["archive"]);
   ready = built.ok;
   return built.ok ? undefined : built;
 }

@@ -20,4 +20,4 @@ const suite = id => ({ crates }) => {
   const group = groupOf(id, crates);
   return group ? cargoTests(root, id, group) : { ok: true, pathSkipped: true, why: "no affected crate" };
 };
-export const suites = Object.fromEntries(["default", "members", "api-tests", "rt", "loom", "napi-addons", "inspect", "runtime-all", "all"].map(name => ["rust/" + name, suite("rust/" + name)]));
+export const suites = Object.fromEntries(["default", "members", "api-tests", "rt", "loom", "napi-addons", "runtime-all", "all"].map(name => ["rust/" + name, suite("rust/" + name)]));

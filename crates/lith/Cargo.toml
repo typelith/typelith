@@ -1,5 +1,4 @@
 [package]
-build = "../inspect-cfg.rs"
 name = "lith"
 description = "The Rust interface of Typelith: #[lith::export], #[lith::class], #[lith::inlinable], boundary types, the runtime itself (feature runtime), embed entries (feature embed), default capabilities (feature io / net / fs / process / crypto / intl / vfs / tokio)"
 version.workspace = true

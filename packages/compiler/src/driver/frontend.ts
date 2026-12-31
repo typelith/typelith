@@ -177,7 +177,7 @@ export async function prepareMacros(
   let program: LoadedProgram | undefined;
   let workerPool: MacroWorkerPool | undefined;
   try {
-    const index = overrides.index ?? installedIndex(host, overrides, "plain");
+    const index = overrides.index ?? installedIndex(host, overrides);
     const macro = index ? { ...overrides, shards: [host.join(index.dir, index.slots.get("core")!.path)] } : overrides;
     if (index) await ensureShards(host, index, selectShards(index, new Set()));
     const toolchain = resolveToolchain(host, llvm.hostTriple(), macro, manifest);

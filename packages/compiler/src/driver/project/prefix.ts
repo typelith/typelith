@@ -3,7 +3,7 @@ import { posixDirname } from "../../fe/spec/module-keys.ts";
 export { rustTriple };
 import { linuxGnu, linuxMusl, linuxMuslSysroot, linuxSysroot, manifestOS, targetDescription } from "../toolchain/toolchain.ts";
 import { LAYOUT_HASH } from "../toolchain/layout-hash.gen.ts";
-import { selectSlots, type ShardFlavor } from "../toolchain/cas/slots.ts";
+import { selectSlots } from "../toolchain/cas/slots.ts";
 import { hashParts } from "../cache/keys.ts";
 import { fixedInteger, loadAbiManifest, type AbiManifestV1 } from "../../emit/runtime/rt-signature.ts";
 // @typelith/compiler/driver toolchain discovery: it reads only the toolchain prefix named by LITH_HOME, or paths the caller gives explicitly.
@@ -43,7 +43,10 @@ export interface CodegenToolchain {
 export interface LiblithManifest {
   readonly pointerWidth: 32 | 64;
   readonly inlineMembers?: readonly InlineMember[];
-  readonly inspect?: boolean;
+  /** The driver builds for inspection. No row says it: every runtime can be inspected. */
+  readonly inspect?: boolean | undefined;
+  /** Entries that register a debugger with a part of the runtime (`{k:"debugger"}` rows). Only the `main` of an inspected program names them. */
+  readonly debuggers: readonly string[];
   readonly gui?: boolean;
   readonly hot?: boolean | undefined;
   readonly triple: string;
@@ -173,7 +176,7 @@ export function checkArchiveSources(host: DriverHost, over: ToolchainOverrides, 
 }
 
 /** Resolve before the frontend, so missing target inputs cannot fall back to a host archive. */
-export function linuxLinkInputs(host: DriverHost, over: ToolchainOverrides, flavor: ShardFlavor) {
+export function linuxLinkInputs(host: DriverHost, over: ToolchainOverrides) {
   const target = over.mobile!.rust;
   const home = prefixOf(host, over);
   const dir = prefixTarget(host, over, target) ?? "$LITH_HOME/lib/lith/" + target;
@@ -184,7 +187,7 @@ export function linuxLinkInputs(host: DriverHost, over: ToolchainOverrides, flav
     if (!home || !host.exists(file)) throw new Error(`error[LITH-TC-002]: missing Linux runtime file ${file}. ${fix}`);
   }
   // With a custom archive the allocator still comes from here, so its glibc counts too
-  const index = { ...(over.index ?? installedIndex(host, { ...over, liblith: undefined }, flavor)!), rebuild: fix };
+  const index = { ...(over.index ?? installedIndex(host, { ...over, liblith: undefined })!), rebuild: fix };
   if (index.glibc !== root.glibc) throw new Error(`the runtime of ${dir}/manifest.json must be built with the glibc ${root.glibc} sysroot (current: ${index.glibc ?? "not recorded"}). ${fix}`);
   const linux = { prefix: home!, sysroot: root.path };
   if (over.liblith) {
@@ -200,7 +203,7 @@ export function linuxLinkInputs(host: DriverHost, over: ToolchainOverrides, flav
 function targetShards(host: DriverHost, over: ToolchainOverrides): readonly string[] {
   if (over.shards !== undefined) return over.shards;
   if ((!over.mobile?.darwin && over.mobile?.os !== "linux") || over.liblith !== undefined) return [];
-  const index = over.index ?? installedIndex(host, over, "plain");
+  const index = over.index ?? installedIndex(host, over);
   return index ? shardFiles(host, index, selectShards(index, new Set())) : [];
 }
 
@@ -250,7 +253,7 @@ export function resolveToolchain(
   over: ToolchainOverrides = {},
   manifest?: Pick<LiblithManifest, "cpu" | "features">,
 ): Toolchain {
-  if (over.mobile && linuxGnu(over.mobile.rust)) over = { ...over, ...linuxLinkInputs(host, over, "plain") };
+  if (over.mobile && linuxGnu(over.mobile.rust)) over = { ...over, ...linuxLinkInputs(host, over) };
   return resolveLinker(host, over, resolveCodegen(host, llvmTriple, over, manifest));
 }
 
@@ -268,7 +271,7 @@ export function resolveLinker(host: DriverHost, over: ToolchainOverrides, codege
     ? undefined
     : [over.dsymutil, fromHome("bin", "dsymutil"), SYSTEM_DSYMUTIL].find((c) => c !== undefined && host.exists(c));
   const linux = over.linux ?? (over.mobile && linuxGnu(over.mobile.rust)
-    ? linuxLinkInputs(host, over, over.index?.flavor ?? "plain").linux
+    ? linuxLinkInputs(host, over).linux
     : over.mobile && linuxMusl(over.mobile.rust)
       ? { prefix: home ?? "", sysroot: linuxMuslSysroot(host, over.mobile.rust, prefixTarget(host, over, over.mobile.rust)).path }
       : undefined);
@@ -436,11 +439,10 @@ export function manifestFromRows(rows: readonly ManifestRow[], file: string, inl
   const appModules = appModulesOf(rows);
   const native = readNativeApps(rows, appModules, pointerWidth);
   const feature = (name: string): boolean => rows.some(r => r.k === "feature" && r["name"] === name);
-  const target = targetDescription(row.triple, feature("inspect") ? "inspect" : "plain");
   return {
     pointerWidth,
     ...(inlineMembers === undefined ? {} : { inlineMembers }),
-    inspect: target.inspect,
+    debuggers: rows.filter(r => r.k === "debugger").map(r => String(r["symbol"])),
     gui: rows.some(r => r.k === "feature" && r["name"] === "gui"),
     hot: feature("hot"),
     triple: row.triple,
@@ -467,7 +469,7 @@ export function linkRows(rows: readonly ManifestRow[]): LinkRow[] {
     }));
 }
 
-export function installedIndex(host: DriverHost, over: ToolchainOverrides, flavor: ShardFlavor): ShardIndex | undefined {
+export function installedIndex(host: DriverHost, over: ToolchainOverrides): ShardIndex | undefined {
   const home = prefixOf(host, over);
   if (!home || over.liblith !== undefined) return undefined;
   const target = over.mobile?.rust ?? rustTriple(host.platform, host.arch);
@@ -476,29 +478,26 @@ export function installedIndex(host: DriverHost, over: ToolchainOverrides, flavo
   if (!host.exists(index)) return undefined;
   const decode = new TextDecoder();
   const installed = shardIndex(dir, target, decode.decode(host.readFile(index)),
-    decode.decode(host.readFile(host.join(dir, "abi-manifest.json"))), flavor);
+    decode.decode(host.readFile(host.join(dir, "abi-manifest.json"))));
   return over.libraries === undefined ? installed : withLibraries(installed, over.libraries);
 }
 
 /** Each library is one more slot, which its modules select. Its key is its path, which no shard of the toolchain can have. */
 function withLibraries(index: ShardIndex, libraries: readonly NativeLibrary[]): ShardIndex {
   checkDistinct(libraries, new Set(index.rows.flatMap(row => row.k === "module" ? [row["m"] as string, row["source"] as string] : typeof row["m"] === "string" ? [row["m"]] : [])));
-  const slots = new Map(index.slots), keys = new Map(index.keys), descriptors = { ...index.descriptors }, rows = [...index.rows];
+  const slots = new Map(index.slots), rows = [...index.rows];
   for (const library of libraries) {
     const { file } = library;
-    const shard = { path: file, sha256: library.sha256, always: false, requires: ["core"], provides: library.provides, nativeLibs: [], library };
-    slots.set(file, shard);
-    keys.set(file, file);
-    descriptors[file] = shard;
+    slots.set(file, { path: file, sha256: library.sha256, always: false, requires: ["core"], provides: library.provides, nativeLibs: [], library });
     for (const row of library.rows) rows.push({ ...row, shard: file });
   }
-  return { ...index, slots, keys, descriptors, rows };
+  return { ...index, slots, rows };
 }
 
 /** What `--lib` or `"lith": { "lib" }` names: libraries beside the runtime of the toolchain, or one archive that replaces it. */
 export function withArchives(host: CliHost, over: ToolchainOverrides, archives: readonly string[]): ToolchainOverrides {
   if (archives.length === 0) return over;
-  const index = installedIndex(host, over, "plain");
+  const index = installedIndex(host, over);
   const triple = over.mobile?.rust ?? rustTriple(host.platform, host.arch);
   const want = { triple, layoutHash: LAYOUT_HASH[64], version: index?.version ?? "of this checkout" };
   const files = [...new Set(archives)];
@@ -519,10 +518,7 @@ export function withArchives(host: CliHost, over: ToolchainOverrides, archives: 
 
 export function selectShards(index: ShardIndex, modules: ReadonlySet<string>): Map<string, string> {
   const selected = new Map<string, string>();
-  const keys = selectSlots(index.descriptors, index.flavors, [...modules], index.flavor);
-  for (const key of keys) {
-    const slot = index.keys.get(key);
-    if (!slot) throw new Error("invalid provider " + key);
+  for (const slot of selectSlots(Object.fromEntries(index.slots), [...modules])) {
     selected.set(slot, index.slots.get(slot)!.provides.find(spec => modules.has(spec)) ?? slot);
   }
   return selected;

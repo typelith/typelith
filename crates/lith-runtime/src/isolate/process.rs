@@ -33,8 +33,7 @@ impl Isolate {
     /// through generated frames, bypassing every catch and finally landing pad.
     pub(super) unsafe fn terminate(&mut self, code: i32) {
         if self.worker.is_none() && self.program.is_some_and(|p| p.is_main() && !p.embedded) {
-            #[cfg(lith_inspect)]
-            lith_inspector::flush();
+            crate::debug_hooks::flush();
             lith_core::platform::exit(code);
         }
         self.reference.request_exit(code);

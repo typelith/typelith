@@ -650,10 +650,10 @@ export function emitModuleUnit(view: ProgramView, mod: MirModule, instances: rea
 
 export type EntryForm = "binary" | "library";
 /** Emit only the program entry. The selected archive supplies the binary launcher. */
-export function emitProgramEntry(unit: UnitBuilder, form: EntryForm = "binary", patchable = unit.hot): void {
-  let register = "";
+export function emitProgramEntry(unit: UnitBuilder, form: EntryForm = "binary", patchable = unit.hot, debuggers: readonly string[] = []): void {
+  let register = debuggers.map(symbol => `  call void ${unit.useExternFn(symbol, "void", [])}()\n`).join("");
   if (patchable) {
-    register = `  call void ${unit.useRt("lithrt_set_idle_hook")}(ptr ${unit.useExternFn("lith_hot_idle", "void", ["ptr", "ptr"])}, ptr @lith_hot_table)\n`;
+    register += `  call void ${unit.useRt("lithrt_set_idle_hook")}(ptr ${unit.useExternFn("lith_hot_idle", "void", ["ptr", "ptr"])}, ptr @lith_hot_table)\n`;
   }
   const library = form === "library";
   // An embedding callback tells the runtime that this isolate does not own the process.
@@ -686,6 +686,8 @@ export interface ProgRootInput {
   /** With `hot`: publish the addresses of the program for patches (default true). A program that no watch started takes none, and its
    * table would only keep every function in the link. */
   readonly patchable?: boolean | undefined;
+  /** The entries of the runtime's debuggers, for a program built for inspection. They are linked because this program calls them. */
+  readonly debuggers?: readonly string[] | undefined;
   readonly view: ProgramView;
   /** Layout hash and guard symbol from the liblith.a manifest (`lith_layout_v<hash>`). */
   readonly layoutHash: bigint;
@@ -1138,7 +1140,7 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
   unit.define(CG_RAISE, { ret: "void", linkage: "hidden", params: ["ptr %iso", "i32 %kind", "ptr %msg"], attrs: " cold noinline" }, raiseFn(unit, view));
   unit.define("lithprog_report", { ret: "void", params: ["ptr %iso", `${unit.codec.word} %exception`], bare: true }, reportFn(unit, view));
   const patchable = unit.hot && input.patchable !== false;
-  emitProgramEntry(unit, input.entryForm, patchable);
+  emitProgramEntry(unit, input.entryForm, patchable, input.debuggers);
 
   // Publish the complete hot class numbering, including rows with no epoch-0 references.
   if (unit.hot) {

@@ -22,9 +22,8 @@ function fixture(triple, interpreter, arch, env = {}) {
   const dir = "/p/lib/lith/" + triple;
   const root = dir + "/sysroot";
   const slot = key => ({ path: "shards/" + key + ".a", always: true, requires: [], provides: key === "core" ? ["lith:ffi"] : [] });
-  const variant = { add: [], replace: {} };
   const manifest = { schemaVersion: 1, glibc: "2.31", target: triple, abiSummaryFile: "abi-manifest.json",
-    flavors: { plain: variant, hot: variant, inspect: variant }, shards: { vendor: slot("vendor"), core: slot("core") } };
+    shards: { vendor: slot("vendor"), core: slot("core") } };
   const files = new Map([
     [root + interpreter, ""],
     [dir + "/manifest.json", JSON.stringify(manifest)],
@@ -106,7 +105,7 @@ for (const [name, arch, , interpreter] of targets) {
     env.LITH_LINUX_CLANG = "/missing/clang";
     fails("/missing/clang", "LITH_LINUX_CLANG", "node tools/lith-native.mjs prefix");
     delete env.LITH_LINUX_CLANG;
-    const { index } = linuxLinkInputs(host, { prefix: "/p", ...resolve(host, triple) }, "plain");
+    const { index } = linuxLinkInputs(host, { prefix: "/p", ...resolve(host, triple) });
     const missing = () => linkShards(host, index, new Map(), { defined: [], undefined: [] });
     assert.throws(missing, e => e.message.includes(dir + "/manifest.json") && e.message.includes(fix));
     index.slots.get("vendor").symbols = "shards/vendor.symbols.bin";

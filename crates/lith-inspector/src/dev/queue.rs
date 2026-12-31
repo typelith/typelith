@@ -1,6 +1,6 @@
 //! What the program has to say to the client, until the sender thread has written it. The program only enqueues, so a client
 //! that stops reading never stops it.
-use lith_dev_transport::transport::{Stopper, Transport};
+use lith_core::dev_link::{Sender, Stopper};
 use parking_lot::{Condvar, Mutex};
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -48,7 +48,7 @@ struct State {
     /// The program is about to end: nothing it is asked to do will be done.
     leaving: bool,
     refusal: Option<&'static str>,
-    socket: Option<Stopper>,
+    socket: Option<Box<dyn Stopper>>,
 }
 
 impl State {
@@ -98,7 +98,7 @@ pub(crate) struct Queue {
 }
 
 impl Queue {
-    pub(crate) fn open(&self, socket: Stopper) {
+    pub(crate) fn open(&self, socket: Box<dyn Stopper>) {
         let mut s = self.state.lock();
         s.open = true;
         s.socket = Some(socket);
@@ -193,7 +193,7 @@ impl Queue {
     }
 
     /// The sender thread. `lost` writes the record that tells an owner what was left out before the next item.
-    pub(crate) fn send_all(&self, mut tx: Transport, lost: impl Fn(Option<&str>, u64) -> io::Result<Vec<u8>>) {
+    pub(crate) fn send_all(&self, mut tx: Box<dyn Sender>, lost: impl Fn(Option<&str>, u64) -> io::Result<Vec<u8>>) {
         let mut send = |frame: Vec<u8>| {
             tx.send(&frame)?;
             self.state.lock().written += 1;

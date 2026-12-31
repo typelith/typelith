@@ -2,8 +2,8 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve, extname, sep } from "node:path";
-import { constants, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve, extname } from "node:path";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { writeFileAtomicSync } from "../../packages/host-node/src/atomic-file.mjs";
 import { alive } from "../../packages/host-node/src/lith/process.mjs";
 import { NAPI_TABLES } from "../../packages/compiler/src/driver/toolchain/cas/napi-tables.ts";
@@ -45,23 +45,10 @@ export function standardSlots(platform, extensions = {}) {
   for (const key of Object.keys(microShards)) slots[key] = optional(["lith:native:" + key.replaceAll("-", "_")]);
   for (const key of Object.keys(extensions)) {
     const slot = extensions[key];
-    if (!/^[a-z][a-z0-9-]*$/.test(key) || key in slots || /-inspect$/.test(key)) throw Error("invalid slot " + key);
+    if (!/^[a-z][a-z0-9-]*$/.test(key) || key in slots) throw Error("invalid slot " + key);
     slots[key] = slot;
   }
   return slots;
-}
-
-export function replacements(plain, variant) {
-  const result = {};
-  for (const key of Object.keys(plain)) {
-    if (!variant[key]) throw Error("missing inspect slot " + key);
-    if (variant[key] !== plain[key]) result[key] = key + "-inspect";
-  }
-  for (const key of Object.keys(variant)) {
-    if (key !== "dev-inspect" && !plain[key]) throw Error("missing plain slot " + key);
-  }
-  if (!variant["dev-inspect"] || plain["dev-inspect"]) throw Error("invalid inspector slot");
-  return result;
 }
 
 const hash = data => createHash("sha256").update(data).digest("hex");
@@ -113,29 +100,20 @@ function defaultSlots(target, platform, extensions) {
   return new Set(packageSlots(metadata, platform, extensions).values());
 }
 
-/** `inspect` compiles the inspector in: LITH_INSPECT=1, which the build scripts of the crates that read it turn into
- *  cfg(lith_inspect). Those crates and the ones above them differ then, and no symbol name does. */
-export function archiveBuild(target, linux, inspect = false) {
+export function archiveBuild(target, linux) {
   const prefixes = [[process.cwd(), "/lith"], [process.env.CARGO_HOME || join(homedir(), ".cargo"), "/cargo"],
     [process.env.RUSTUP_HOME || join(homedir(), ".rustup"), "/rustup"]];
   if (linux) prefixes.push(["/nix/store", "/toolchain"]);
   if (process.env.CARGO_TARGET_DIR) prefixes.push([resolve(process.env.CARGO_TARGET_DIR), "/target"]);
-  // All flavors overwrite the same staticlib. Never replace a checkout's
-  // single-archive build, including when packaging for a Darwin host.
-  const plainDir = resolve(process.env.CARGO_TARGET_DIR ?? "target", "shards") + (linux ? "-glibc-" + linux.glibc : "");
-  const inspectDir = plainDir + "-inspect";
-  // The second directory is a copy of the first, so both go by one name, and the flags of the two builds are the same
-  const above = prefixes.findLast(([from]) => plainDir.startsWith(from + sep));
-  if (above) prefixes.push([inspectDir, above[1] + plainDir.slice(above[0].length)]);
+  // Never replace a checkout's single-archive build, including when packaging for a Darwin host.
+  const targetDir = resolve(process.env.CARGO_TARGET_DIR ?? "target", "shards") + (linux ? "-glibc-" + linux.glibc : "");
   // The working directory in debug information has its links resolved
   for (const [from, to] of [...prefixes]) if (realPath(from) !== from) prefixes.push([realPath(from), to]);
   const flags = prefixes.map(([from, to]) => "--remap-path-prefix=" + from + "=" + to);
   // Limit new shared monomorphizations. Upstream instantiations can still
   // be consumed by other providers (see shareGenerics below).
   flags.push("-Zshare-generics=no");
-  const env = { ...process.env, ZERO_AR_DATE: "1", CARGO_TARGET_DIR: inspect ? inspectDir : plainDir };
-  if (inspect) env.LITH_INSPECT = "1";
-  else delete env.LITH_INSPECT;
+  const env = { ...process.env, ZERO_AR_DATE: "1", CARGO_TARGET_DIR: targetDir };
   if (linux) {
     const key = target.replaceAll("-", "_");
     const { clang, glibc, cflags, ldflags } = linux;
@@ -153,7 +131,7 @@ export function archiveBuild(target, linux, inspect = false) {
   if (!target.endsWith("-msvc")) {
     for (const key of ["CFLAGS", "CXXFLAGS"]) {
       const maps = prefixes.map(([from, to]) => "-ffile-prefix-map=" + from + "=" + to).join(" ");
-      // inspect-zero passes the production flags to Cargo and then calls the factory.
+      // A caller may have these flags in its environment already.
       if (!(" " + (env[key] || "")).endsWith(" " + maps)) env[key] = ((env[key] || "") + " " + maps).trim();
     }
   }
@@ -168,25 +146,11 @@ export function archiveFeatures(testProbes = false) {
   return ["superset", ...(testProbes ? ["test-probes"] : [])].join(",");
 }
 
-/** Makes `inspect` a copy of `plain`, so that Cargo compiles there only what the inspector changes. It is copied again when it
- *  is missing or `identity` changed; what else is stale, Cargo finds itself. */
-export function seedTargetDir(plain, inspect, identity) {
-  const stamp = join(inspect, ".seeded");
-  if (!existsSync(plain) || existsSync(stamp) && readFileSync(stamp, "utf8") === identity) return false;
-  rmSync(inspect, { recursive: true, force: true });
-  // Cargo compares times. A file of its own for each, a clone where the file system can: rustc may write one in place
-  cpSync(plain, inspect, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
-  writeFileSync(stamp, identity);
-  return true;
-}
-
-function compile(target, flavor, testProbes, linux) {
+function compile(target, testProbes, linux) {
   const features = archiveFeatures(testProbes);
-  const { args: common, env } = archiveBuild(target, linux, flavor === "inspect");
+  const { args: common, env } = archiveBuild(target, linux);
   const args = ["rustc", ...common, "-p", "lith-prebuild", "--lib",
     "--features", features, "--message-format=json", "--", "--print=native-static-libs"];
-  if (flavor === "inspect") seedTargetDir(archiveBuild(target, linux).env.CARGO_TARGET_DIR, env.CARGO_TARGET_DIR,
-    hash(JSON.stringify([readFileSync("Cargo.lock", "utf8"), run("rustc", ["-vV"]), args])));
   const messages = run("cargo", args, env).split("\n").map(line => JSON.parse(line));
   const artifacts = messages.filter(m => m.reason === "compiler-artifact");
   const native = messages.map(m => m.message?.message).find(m => m?.startsWith("native-static-libs:"));
@@ -207,7 +171,7 @@ export function packageSlots(metadata, platform, extensions = {}) {
       roots.set(name, slot);
     }
   }
-  own("core", ["lith-prebuild", "lith", "lith-db", "lith-abi", "lith-runtime", "lith-hot", "lith-dev-transport", "lith-io", "lith-core", "lith-core-napi", "lith-bytes-rt", "lith-crypto", "lith-crypto-rt", "lith-dbus", "lith-swift"]);
+  own("core", ["lith-prebuild", "lith", "lith-db", "lith-abi", "lith-runtime", "lith-hot", "lith-inspector", "lith-dev-transport", "lith-io", "lith-core", "lith-core-napi", "lith-bytes-rt", "lith-crypto", "lith-crypto-rt", "lith-dbus", "lith-swift"]);
   own("intl", ["lith-intl", "lith-intl-rt"]);
   own("http23-h3", ["lith-http23"]);
   for (const key of ["sqlite", "postgres", "mysql"]) own(key, ["lith-db-" + key]);
@@ -215,7 +179,6 @@ export function packageSlots(metadata, platform, extensions = {}) {
   own(host, ["lith-presentation", "lapis-host", "lapis-gpu", "lith-jni", "lith-winrt"]);
   own("lapis-text", ["harfrust", "fontique", "read-fonts", "skrifa", "zeno"]);
   for (const [key, name] of Object.entries(microShards)) own(key, [name]);
-  own("dev-inspect", ["lith-inspector"]);
   for (const [key, ext] of Object.entries(extensions)) own(key, ext.packages);
   const nodes = new Map(metadata.resolve.nodes.map(n => [n.id, n]));
   const reach = new Map();
@@ -380,8 +343,6 @@ export function shareGenerics(groups, plan, symbols, relocations = data =>
   const closures = new Map();
   for (const slot of groups.keys()) {
     const closure = new Set([slot]);
-    // The inspector is an unconditional addition to every inspect closure.
-    if (plan["dev-inspect"]) closure.add("dev-inspect");
     for (const key of closure) for (const dep of plan[key].requires) closure.add(dep);
     closures.set(slot, closure);
   }
@@ -436,9 +397,9 @@ export function shareGenerics(groups, plan, symbols, relocations = data =>
   }
 }
 
-// What Cargo built for one flavor, with a digest of every byte split() reads from it. Cargo itself tracks the sources.
-function cargoOutput(target, flavor, platform, extensions, testProbes, linux) {
-  const { artifacts, metadata, carried, native } = compile(target, flavor, testProbes, linux);
+// What Cargo built, with a digest of every byte split() reads from it. Cargo itself tracks the sources.
+function cargoOutput(target, platform, extensions, testProbes, linux) {
+  const { artifacts, metadata, carried, native } = compile(target, testProbes, linux);
   const root = artifacts.find(a => a.target.name === "lith_prebuild" && a.target.kind.includes("staticlib"));
   const archive = root?.filenames.find(f => [".a", ".lib"].includes(extname(f)));
   if (!archive) throw Error("missing superset staticlib");
@@ -449,10 +410,9 @@ function cargoOutput(target, flavor, platform, extensions, testProbes, linux) {
     digest: hash(JSON.stringify([hash(readFileSync(archive)), [...new Set(packages.values())].sort(), rlibs, native, [...carried.values()]])) };
 }
 
-function split({ artifacts, metadata, carried, packages, native, archive }, target, flavor, platform, dir, extensions) {
+function split({ artifacts, metadata, carried, packages, native, archive }, target, platform, dir, extensions) {
   const plan = standardSlots(platform, extensions);
   plan.core.provides.push("lith:ffi");
-  if (flavor === "inspect") plan["dev-inspect"] = { always: false, provides: [], requires: ["core"] };
   const linked = new Set(packages.values());
   for (const key of Object.keys(microShards)) if (!linked.has(key)) delete plan[key];
   const { origins, sources } = lineage(artifacts, packages, target);
@@ -464,7 +424,6 @@ function split({ artifacts, metadata, carried, packages, native, archive }, targ
   const shards = {};
   const summary = [];
   const symbols = {};
-  mkdirSync(dir);
   for (const [slot, members] of groups) {
     const { rows, ...descriptor } = pack(dir, slot, members, ["ios", "macos"].includes(platform), darwinTarget(target));
     const { always, requires, provides } = plan[slot];
@@ -497,7 +456,7 @@ function split({ artifacts, metadata, carried, packages, native, archive }, targ
     shards[claims.get(flag) ?? "vendor"].nativeLibs.push(...flag.split(" "));
   }
   for (const flag of claims.keys()) if (!expected.has(flag)) throw Error("link row absent from rustc: " + flag);
-  console.log(target, flavor, groups.size, "shards, 0 unclassified, 0 duplicate");
+  console.log(target, groups.size, "shards, 0 unclassified, 0 duplicate");
   return { shards, summary, symbols, licenses, metadata, carried };
 }
 
@@ -509,7 +468,7 @@ export function memberSymbols(members) {
 }
 
 // The driver resolves the link closure over these tables (prefix.ts linkShards).
-// References no shard of any flavor defines (libc, the program) never select a
+// References no shard defines (libc, the program) never select a
 // shard, so they are dropped here rather than in every link.
 export function symbolTables(tables) {
   const defined = new Set();
@@ -522,13 +481,13 @@ export function stampArchive(archive, sources, bytes = readFileSync(archive), gl
   writeFileAtomicSync(archiveStampPath(archive), JSON.stringify({ sources, sha256: hash(bytes), glibc }), 0o644);
 }
 
-/** The shards in `dest` were packed by these `tools` from exactly the Cargo output `digestOf(flavor)`, and no file changed since. */
-export function shardsCurrent(dest, tools, digestOf) {
+/** The shards in `dest` were packed by these `tools` from exactly the Cargo output with the digest `output()`, and no file changed since. */
+export function shardsCurrent(dest, tools, output) {
   if (!existsSync(join(dest, stampName))) return false;
   const have = JSON.parse(readFileSync(join(dest, stampName), "utf8"));
   return have.tools === tools
     && Object.entries(have.files).every(([file, sha]) => existsSync(join(dest, file)) && hash(readFileSync(join(dest, file))) === sha)
-    && Object.entries(have.flavors).every(([flavor, digest]) => digestOf(flavor) === digest);
+    && output() === have.output;
 }
 
 /** Why the shards in `dest` are not those of the checkout with these `sources`, without asking Cargo; undefined when they are. */
@@ -540,8 +499,8 @@ export function shardsProblem(dest, sources) {
   return file && file + " is missing or was changed";
 }
 
-export function stampShards(dest, tools, flavors, files, sources) {
-  writeFileAtomicSync(join(dest, stampName), JSON.stringify({ sources, tools, flavors,
+export function stampShards(dest, tools, output, files, sources) {
+  writeFileAtomicSync(join(dest, stampName), JSON.stringify({ sources, tools, output,
     files: Object.fromEntries(files.map(file => [file, hash(readFileSync(join(dest, file)))])) }), 0o644);
 }
 
@@ -572,8 +531,9 @@ export function produce(target, prefix, lithVersion, extensions = {}, { testProb
   mkdirSync(join(dest, "shards"), { recursive: true });
   const tools = packerIdentity(target, lithVersion, extensions, testProbes, linux);
   const sources = archiveSources(process.cwd());
-  const output = flavor => cargoOutput(target, flavor, platform, extensions, testProbes, linux);
-  if (shardsCurrent(dest, tools, flavor => output(flavor).digest)) {
+  let built;
+  const output = () => built ??= cargoOutput(target, platform, extensions, testProbes, linux);
+  if (shardsCurrent(dest, tools, () => output().digest)) {
     console.log(target, "shards are current");
     // Other sources, the same Cargo output: only the stamp is new
     const have = JSON.parse(readFileSync(join(dest, stampName), "utf8"));
@@ -581,42 +541,20 @@ export function produce(target, prefix, lithVersion, extensions = {}, { testProb
     return JSON.parse(readFileSync(join(dest, "manifest.json"), "utf8"));
   }
   rmSync(join(dest, stampName), { force: true });
-  const digestsOf = {};
-  // Cargo writes every flavor to one path: split each before building the next.
-  const build = flavor => {
-    const built = output(flavor);
-    digestsOf[flavor] = built.digest;
-    return split(built, target, flavor, platform, join(temp, flavor), extensions);
-  };
   cleanStaleProduceDirs(dest);
   const temp = mkdtempSync(join(dest, `.produce-${process.pid}-`));
   try {
-    const plain = build("plain");
-    const inspect = build("inspect");
-    const digests = build => Object.fromEntries(Object.entries(build.shards)
-      .map(([key, d]) => [key, hash(JSON.stringify(d))]));
-    const flavors = {
-      plain: { replace: {}, add: [] },
-      inspect: { replace: replacements(digests(plain), digests(inspect)), add: ["dev-inspect"] },
-    };
+    const parts = split(output(), target, platform, temp, extensions);
     const shards = {};
-    const entries = [];
-    const raw = {};
-    const catalog = licenseCatalog([plain, inspect].flatMap(b => b.metadata.packages), run("rustc", ["--print", "sysroot"]), /^rustc (\S+)/.exec(run("rustc", ["--version"]))[1],
-      new Map([plain, inspect].flatMap(b => [...b.carried])));
-    for (const [flavor, build] of [["plain", plain], ["inspect", inspect]]) {
-      for (const [slot, d] of Object.entries(build.shards)) {
-        const key = flavors[flavor].replace[slot] ?? slot;
-        if (shards[key]) continue;
-        const path = "shards/" + key + ".a";
-        renameSync(join(temp, flavor, slot + ".a"), join(dest, path));
-        shards[key] = { path, symbols: "shards/" + key + ".symbols.bin", ...d };
-        raw[key] = build.symbols[slot];
-        catalog.add(key, build.licenses[slot]);
-        for (const item of build.summary) if (item.shard === slot) entries.push({ ...item.row, shard: key });
-      }
+    const catalog = licenseCatalog(parts.metadata.packages, run("rustc", ["--print", "sysroot"]), /^rustc (\S+)/.exec(run("rustc", ["--version"]))[1], parts.carried);
+    for (const [key, d] of Object.entries(parts.shards)) {
+      const path = "shards/" + key + ".a";
+      renameSync(join(temp, key + ".a"), join(dest, path));
+      shards[key] = { path, symbols: "shards/" + key + ".symbols.bin", ...d };
+      catalog.add(key, parts.licenses[key]);
     }
-    for (const [key, members] of Object.entries(symbolTables(raw))) {
+    const entries = Object.keys(shards).flatMap(key => parts.summary.filter(item => item.shard === key).map(item => ({ ...item.row, shard: key })));
+    for (const [key, members] of Object.entries(symbolTables(parts.symbols))) {
       const bytes = encodeSymbolIndex(members);
       const back = decodeSymbolIndex(bytes, key);
       for (let m = 0; m < members.length; m++) {
@@ -634,10 +572,9 @@ export function produce(target, prefix, lithVersion, extensions = {}, { testProb
     }
     const runtime = entries.find(e => e.k === "runtime");
     if (!runtime) throw Error("missing runtime ABI");
-    // shards of the plain flavor only: the inspector is a dependency of every build, and empty in this one
-    const defaults = defaultSlots(target, platform, extensions), single = Object.keys(plain.shards).filter(slot => defaults.has(slot)).sort();
+    const defaults = defaultSlots(target, platform, extensions), single = Object.keys(shards).filter(slot => defaults.has(slot)).sort();
     const manifest = { schemaVersion: 1, lithVersion, target, glibc: linux?.glibc, rustcCommit: run("rustc", ["--version"]),
-      cpuBaseline: runtime.cpu, abiSummaryFile: "abi-manifest.json", shards, flavors, single };
+      cpuBaseline: runtime.cpu, abiSummaryFile: "abi-manifest.json", shards, single };
     mkdirSync(join(dest, "exports"), { recursive: true });
     for (const name of NAPI_TABLES) {
       writeFileSync(join(temp, name), readFileSync(join("crates/lith-core/src/napi/exports", name)));
@@ -651,8 +588,11 @@ export function produce(target, prefix, lithVersion, extensions = {}, { testProb
       writeFileSync(join(temp, name), JSON.stringify(data, null, 2) + "\n");
       renameSync(join(temp, name), join(dest, name));
     }
+    // Nothing names a shard that this packer no longer makes
+    const made = new Set(Object.values(shards).flatMap(shard => [shard.path, shard.symbols]).map(path => basename(path)));
+    for (const name of readdirSync(join(dest, "shards"))) if (!made.has(name)) rmSync(join(dest, "shards", name), { recursive: true, force: true });
     singleArchive(dest);
-    stampShards(dest, tools, digestsOf, ["manifest.json", "abi-manifest.json", "licenses.json", "liblith.a", ...NAPI_TABLES.map(name => "exports/" + name),
+    stampShards(dest, tools, output().digest, ["manifest.json", "abi-manifest.json", "licenses.json", "liblith.a", ...NAPI_TABLES.map(name => "exports/" + name),
       ...Object.values(shards).flatMap(shard => [shard.path, shard.symbols])], sources);
     return manifest;
   } finally {

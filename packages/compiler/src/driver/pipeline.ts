@@ -54,6 +54,7 @@ export interface BackendInput {
 export interface EmissionManifest extends Pick<LiblithManifest, "layoutHash" | "layoutSymbol"> {
   readonly triple?: string | undefined;
   readonly inspect?: boolean | undefined;
+  readonly debuggers?: readonly string[] | undefined;
   readonly entryNames?: readonly string[] | undefined;
   readonly entryForm?: EntryForm | undefined;
   readonly hot?: boolean | undefined;
@@ -221,6 +222,7 @@ function progRootUnit(ctx: EmissionContext, manifest: EmissionManifest, modules:
     view: ctx.view,
     hot: manifest.hot === true && numbering === undefined,
     patchable: manifest.fixedProgram !== true,
+    debuggers: manifest.inspect === true ? manifest.debuggers : undefined,
     layoutHash: manifest.layoutHash,
     layoutSymbol: manifest.layoutSymbol,
     modules: modules.filter(m => (ctx.hirModules.get(m)?.roots.length ?? 0) > 0),

@@ -2,38 +2,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { objectSection, memberManifest } from "../src/driver/toolchain/archive.ts";
-import { flavorVariants, selectSlots, variantKeys } from "../src/driver/toolchain/cas/slots.ts";
-import { archiveBuild, partition, replacements, shareGenerics, standardSlots } from "../../../tools/build/liblith-cas.mjs";
+import { selectSlots } from "../src/driver/toolchain/cas/slots.ts";
+import { archiveBuild, partition, shareGenerics, standardSlots } from "../../../tools/build/liblith-cas.mjs";
 
-test("plain and inspect resolve exactly one physical provider per reachable slot", () => {
+test("a program links the shards of every program, those that provide its modules, and what these require", () => {
   const slots = standardSlots("linux", { media: { requires: ["core"], provides: ["codec"], always: false } });
-  const plain = Object.fromEntries(Object.keys(slots).map(k => [k, k]));
-  const inspect = { ...plain, core: "hooks", "lapis-core": "hooks too", mysql: "different", "dev-inspect": "inspector" };
-  const replace = replacements(plain, inspect);
-  const flavors = { plain: { replace: {}, add: [] }, inspect: { replace, add: ["dev-inspect"] } };
-  assert.equal(replace.core, "core-inspect");
-  assert.equal(replace.mysql, "mysql-inspect");
-  // The bytes alone decide: every slot whose digest is the same is shared, the core slots included.
-  assert.deepEqual(Object.keys(replace).sort(), ["core", "lapis-core", "mysql"]);
-  assert.deepEqual(replacements(plain, { ...plain, "dev-inspect": "inspector" }), {});
-  for (const [slot, key] of Object.entries(replace)) slots[key] = slots[slot];
-  slots["dev-inspect"] = { requires: ["core"], provides: [], always: false };
-  for (const db of [[], ["sqlite"], ["postgres"], ["mysql"], ["sqlite", "postgres", "mysql"]]) {
-    const needs = db.map(d => "lith:native:db_" + d);
-    assert.deepEqual(selectSlots(slots, flavors, needs, "plain"), ["vendor", "core", ...db]);
-    assert.deepEqual(selectSlots(slots, flavors, needs, "inspect"),
-      ["vendor", "core-inspect", ...db.map(k => replace[k] ?? k), "dev-inspect"]);
-  }
-  // Slots the link closure requires (intl provides no module key) map to the flavor's physical shard.
+  for (const db of [[], ["sqlite"], ["postgres"], ["mysql"], ["sqlite", "postgres", "mysql"]])
+    assert.deepEqual(selectSlots(slots, db.map(d => "lith:native:db_" + d)), ["vendor", "core", ...db]);
+  // Slots the link closure requires: intl provides no module key
   assert.deepEqual(slots.intl.provides, []);
-  assert.deepEqual(selectSlots(slots, flavors, [], "plain", ["intl"]), ["vendor", "core", "intl"]);
-  assert.deepEqual(selectSlots(slots, flavors, [], "inspect", ["mysql"]), ["vendor", "core-inspect", "mysql-inspect", "dev-inspect"]);
-  const provider = Object.keys(plain).find(k => slots[k].requires.length === 2);
+  assert.deepEqual(selectSlots(slots, [], ["intl"]), ["vendor", "core", "intl"]);
+  const provider = Object.keys(slots).find(k => slots[k].requires.length === 2);
   const host = slots[provider].requires[1];
-  assert.deepEqual(selectSlots(slots, flavors, ["codec", ...slots[provider].provides], "inspect"),
-    ["vendor", "core-inspect", provider + "-inspect", host, slots[host].requires[1], "media", "dev-inspect"]);
-  assert.throws(() => selectSlots(slots, { ...flavors, inspect: { replace: { core: "mysql" }, add: ["dev-inspect"] } }, [], "inspect"), /invalid replacement/);
-  assert.throws(() => replacements(inspect, plain), /missing inspect/);
+  assert.deepEqual(selectSlots(slots, ["codec", ...slots[provider].provides]), ["vendor", "core", provider, host, slots[host].requires[1], "media"]);
+  assert.throws(() => selectSlots(slots, [], ["missing"]), /invalid slot missing/);
 });
 
 test("no unowned or duplicate archive member falls into core", () => {
@@ -99,27 +81,7 @@ test("a generic used outside its provider closure moves once, dependencies stay 
   assert.deepEqual(groups.get("codec"), [local]);
 });
 
-test("flavor variants come from the manifest's flavors, not from slot names", () => {
-  const flavors = { plain: { replace: {}, add: [] },
-    inspect: { replace: { core: "core-inspect", intl: "intl-inspect" }, add: ["dev-inspect"] } };
-  assert.deepEqual([...flavorVariants(flavors, "inspect")].sort(), ["core-inspect", "dev-inspect", "intl-inspect"]);
-  assert.deepEqual([...variantKeys(flavors)].sort(), ["core-inspect", "dev-inspect", "intl-inspect"]);
-
-  // selectSlots obeys arbitrary physical variant names declared in flavors[flavor].replace and add
-  const customSlots = {
-    vendor: { always: true, requires: [], provides: [] },
-    core: { always: true, requires: ["vendor"], provides: [] },
-    core_custom: { always: true, requires: ["vendor"], provides: [] },
-    extra_probe: { always: false, requires: ["core"], provides: [] },
-  };
-  const customFlavors = {
-    plain: { replace: {}, add: [] },
-    inspect: { replace: { core: "core_custom" }, add: ["extra_probe"] },
-  };
-  assert.deepEqual(selectSlots(customSlots, customFlavors, [], "inspect"), ["vendor", "core_custom", "extra_probe"]);
-});
-
-test("inspect-zero and a nested shard factory share the production flags", () => {
+test("a nested build keeps the production flags once", () => {
   const target = "aarch64-unknown-linux-gnu";
   const { args, env } = archiveBuild(target);
   assert.ok(args.includes("--locked"));
@@ -136,9 +98,3 @@ test("inspect-zero and a nested shard factory share the production flags", () =>
   }
 });
 
-test("the two flavors differ in where they build and in LITH_INSPECT, not in what Cargo is told", () => {
-  const plain = archiveBuild("aarch64-unknown-linux-gnu"), inspect = archiveBuild("aarch64-unknown-linux-gnu", undefined, true);
-  assert.deepEqual(inspect.args, plain.args);
-  assert.equal(inspect.env.CARGO_TARGET_DIR, plain.env.CARGO_TARGET_DIR + "-inspect");
-  assert.deepEqual([plain.env.LITH_INSPECT, inspect.env.LITH_INSPECT], [undefined, "1"]);
-});

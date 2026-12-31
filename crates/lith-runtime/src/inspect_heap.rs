@@ -745,6 +745,7 @@ mod tests {
     use crate::heap::Mode;
 
     fn isolated() -> Heap {
+        crate::debug_hooks::lith_debug_runtime();
         forget();
         Heap::new(Mode::Isolate, core::ptr::null())
     }
@@ -777,7 +778,7 @@ mod tests {
     fn native_resources_keep_shared_owners_and_unowned_atlases() {
         use lith_inspector::{
             dev::{merge, Resource, ResourceKind, Snapshot as Scene},
-            legacy, Fields,
+            json, Fields,
         };
         let texture = Resource {
             resource_id: 1 << 36,
@@ -813,7 +814,7 @@ mod tests {
                 Ok(())
             })
             .unwrap();
-        let data: lith_inspector::Value = legacy::parse(&result).unwrap();
+        let data: lith_inspector::Value = json::parse(&result).unwrap();
         let nodes = data
             .field("nodes")
             .as_array()
@@ -1031,7 +1032,7 @@ mod tests {
     fn a_sampled_birth_keeps_its_number() {
         unsafe {
             let mut h = isolated();
-            h.allocator.sampled = true;
+            h.allocator.sample(true);
             inspector::sample_every(1);
             let p = h.allocate(TYPE_CAPTURED_SCALAR, 32, Birth::NoZct);
             let a = array::new(&mut h, TYPE_NUMBER_ARRAY, 4096, Birth::Normal);
@@ -1040,7 +1041,7 @@ mod tests {
             assert_eq!((numbered(), inspector::sampled()), (3, 3));
             debug::retire(&mut h, p);
             assert_eq!((numbered(), inspector::sampled()), (2, 2));
-            h.allocator.sampled = false;
+            h.allocator.sample(false);
             h.allocate(TYPE_CAPTURED_SCALAR, 32, Birth::NoZct);
             assert_eq!(numbered(), 2);
             collect(&mut h, true);
@@ -1068,7 +1069,7 @@ mod tests {
     fn graph_distinguishes_shared_bytes_external_adjustments_and_weak_targets() {
         use crate::detached::clone::clone_value;
         use crate::gc::{adopt, weak};
-        use lith_inspector::{legacy, Fields, Value as Packet};
+        use lith_inspector::{json, Fields, Value as Packet};
         unsafe {
             let mut h = isolated();
             let p = crate::object::shared::new_shared(&mut h, 4096, Birth::Normal);
@@ -1092,7 +1093,7 @@ mod tests {
                     Ok(())
                 })
                 .unwrap();
-            let snapshot: Packet = legacy::parse(&json).unwrap();
+            let snapshot: Packet = json::parse(&json).unwrap();
             let meta = snapshot.field("snapshot").field("meta");
             let width = meta.field("node_fields").as_array().unwrap().len();
             let name = |index: &Packet| {

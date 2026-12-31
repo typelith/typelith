@@ -2,6 +2,7 @@
 //! the 32 raw LITH_DEV_KEY bytes. No environment or hot/inspect dispatch here.
 #![forbid(unsafe_code)]
 
+use lith_core::dev_link;
 use lith_crypto::{
     algorithms::{sha256, timing_safe_equal},
     fill_random,
@@ -13,7 +14,7 @@ use std::{
 };
 
 type Key = [u8; 32];
-pub const MAX_BODY: usize = 16 * 1024 * 1024;
+pub use lith_core::dev_link::MAX_BODY;
 const TAG: usize = 32;
 const DOMAIN: &[u8] = b"lith-dev-v1";
 
@@ -132,10 +133,10 @@ pub struct Transport {
     closed: bool,
 }
 
-pub struct Stopper(TcpStream);
+struct Stopper(TcpStream);
 
-impl Stopper {
-    pub fn stop(&self) {
+impl dev_link::Stopper for Stopper {
+    fn stop(&self) {
         let _ = self.0.shutdown(Shutdown::Both);
     }
 }
@@ -159,7 +160,21 @@ impl Reader {
     }
 }
 
+impl dev_link::Sender for Transport {
+    fn send(&mut self, body: &[u8]) -> io::Result<()> { self.send(body) }
+    fn stopper(&self) -> io::Result<Box<dyn dev_link::Stopper>> { Ok(Box::new(Stopper(self.socket.try_clone()?))) }
+    fn close(self: Box<Self>) -> io::Result<()> { (*self).close() }
+}
+impl dev_link::Receiver for Reader {
+    fn receive(&mut self) -> io::Result<Option<Vec<u8>>> { self.receive() }
+}
+
 impl Transport {
+    pub fn split(mut self) -> io::Result<dev_link::Link> {
+        let reader = self.take_reader()?;
+        Ok((Box::new(self), Box::new(reader)))
+    }
+
     pub fn handshake(mut socket: TcpStream, side: Side, key: &Key) -> io::Result<Self> {
         socket.set_nodelay(true)?;
         let read = socket.read_timeout()?;
@@ -213,11 +228,6 @@ impl Transport {
             rx: Some(rx),
             closed: false,
         })
-    }
-
-    /// Ends the connection from another thread, also while a write waits.
-    pub fn stopper(&self) -> io::Result<Stopper> {
-        self.socket.try_clone().map(Stopper)
     }
 
     pub fn take_reader(&mut self) -> io::Result<Reader> {

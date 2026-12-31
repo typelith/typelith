@@ -1,4 +1,4 @@
-//! Inspect shard only. What the host-side flight recorder asks of T0 besides a screenshot: is a finite
+//! Inspected programs only. What the host-side flight recorder asks of T0 besides a screenshot: is a finite
 //! animation still running, what was the last applied scene commit, and how slow was the slowest frame since the last
 //! question. Three numbers, no buffers: the ring, the frames and the trace live in the `lith dev` gateway.
 use lith_inspector::Value;

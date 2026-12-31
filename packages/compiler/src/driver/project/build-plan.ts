@@ -92,8 +92,8 @@ export function runtimePlan(index: ShardIndex | undefined, manifest: LiblithMani
   const optional = new Set<string>();
   const rows = index.rows.filter(row => {
     const module = row["m"];
-    if (typeof module !== "string") return roots.has(index.keys.get(row["shard"] as string)!);
-    if (row.k === "fn" && (!roots.has(index.keys.get(row["shard"] as string)!) ||
+    if (typeof module !== "string") return roots.has(row["shard"] as string);
+    if (row.k === "fn" && (!roots.has(row["shard"] as string) ||
       (module === "lith:internal:system" && row["name"] === "napiLoad"))) optional.add(row["sym"] as string);
     return row.k === "module" ? provided.has(module) || modules.has(module) : sources.has(module);
   });
@@ -102,7 +102,7 @@ export function runtimePlan(index: ShardIndex | undefined, manifest: LiblithMani
   // Retain the module's full type surface, but only take addresses of
   // optional providers that have a reachable binding in this program.
   const nativeFns = declarations.nativeFns.filter(fn => !optional.has(fn.symbol) || symbols.has(fn.symbol));
-  return { ...plan, index, codegen: { ...declarations, nativeFns } };
+  return { ...plan, index, codegen: { ...declarations, hot: manifest.hot, inspect: manifest.inspect, nativeFns } };
 }
 
 type Plan = ReturnType<typeof runtimePlan>;
@@ -146,7 +146,7 @@ export async function runtimeLink(host: CliHost, tc: Toolchain, plan: Plan,
     count++;
   }
   for (const slot of selected.keys()) libs.push(...index.slots.get(slot)!.nativeLibs);
-  const links = linkRows(index.rows.filter(r => selected.has(index.keys.get(r["shard"] as string)!)));
+  const links = linkRows(index.rows.filter(r => selected.has(r["shard"] as string)));
   const napiExports = plan.napi ? host.join(index.dir, "exports") : undefined;
   return { tc: { ...tc, providerArchives: [...own, ...files.slice(1)], systemLibs: libs, napiExports },
     links, slots: selected, members };

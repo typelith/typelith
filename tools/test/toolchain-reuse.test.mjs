@@ -17,16 +17,15 @@ function tree(files) {
   return dir;
 }
 
-test("shards are kept only for the same packer, the same Cargo output of every flavor and untouched files", () => {
+test("shards are kept only for the same packer, the same Cargo output and untouched files", () => {
   const files = { "manifest.json": "{}", "shards/core.a": "core", "shards/core.symbols.bin": "symbols" };
   using dir = tree(files);
-  const flavors = { plain: "p", hot: "h", inspect: "i" };
-  const current = (tools = "packer", built = flavors) => shardsCurrent(dir.path, tools, flavor => built[flavor]);
+  const current = (tools = "packer", built = "output") => shardsCurrent(dir.path, tools, () => built);
   assert.equal(current(), false, "no stamp");
-  stampShards(dir.path, "packer", flavors, Object.keys(files));
+  stampShards(dir.path, "packer", "output", Object.keys(files));
   assert.equal(current(), true);
   assert.equal(current("other packer"), false);
-  for (const flavor of Object.keys(flavors)) assert.equal(current("packer", { ...flavors, [flavor]: "changed" }), false, flavor);
+  assert.equal(current("packer", "other output"), false);
   for (const [name, body] of Object.entries(files)) {
     writeFileSync(join(dir.path, name), body + "!");
     assert.equal(current(), false, name + " edited");

@@ -3,7 +3,7 @@ mod queue;
 mod resources;
 pub(crate) mod rpc;
 pub use crate::ui::{locate, set_locator, source_line, Location, Locator};
-pub use lith_dev_transport::{cbor::Value, transport::MAX_BODY};
+pub use lith_core::{cbor::Value, dev_link::MAX_BODY};
 pub use resources::*;
 use std::{borrow::Cow, cell::RefCell, sync::Arc};
 

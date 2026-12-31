@@ -1,4 +1,4 @@
-// Run after inspect-archive --gui with an offscreen Vulkan or Metal device.
+// Run with an offscreen Vulkan or Metal device.
 // Two consumers share a single 1x1 RGBA allocation. Require an actual
 // texture upload: a reference frame cannot satisfy this test.
 import assert from "node:assert/strict";

@@ -1,5 +1,5 @@
 //! Single-owner, non-moving size-class allocator. No collection or locks here.
-use crate::platform::memory::{self, Region};
+use crate::{debug_hooks, platform::memory::{self, Region}};
 use std::{collections::BTreeMap, vec::Vec};
 use core::{mem, ptr};
 use lith_abi::{ObjectHeader, HF_LARGE_BLOCK, HF_STATIC, TYPE_ID_MASK};
@@ -84,7 +84,11 @@ unsafe fn link_batch(page: *mut Page) {
 }
 
 pub struct Allocator {
+    /// Pages with a free block. All null while `sampled`: then every small birth calls `acquire_page`, which reports it, and the way
+    /// that all other programs take has no check for a sampler.
     partial_pages: [*mut Page; CLASS_COUNT],
+    /// Those pages while `sampled`.
+    sampled_pages: [*mut Page; CLASS_COUNT],
     empty_pages: Vec<*mut Page>,
     pages: *mut Page,
     regions: Vec<Region>,
@@ -102,7 +106,7 @@ pub struct Allocator {
     /// adoption and frees do not count as allocations.
     pub(crate) allocated_bytes: u64,
     /// A client of the inspector samples the births of this heap.
-    #[cfg(lith_inspect)] pub(crate) sampled: bool,
+    sampled: bool,
     #[cfg(test)]
     pub(crate) allocation_requests: usize,
     #[cfg(test)]
@@ -119,6 +123,7 @@ impl Allocator {
     pub const fn new() -> Self {
         Self {
             partial_pages: [ptr::null_mut(); CLASS_COUNT],
+            sampled_pages: [ptr::null_mut(); CLASS_COUNT],
             empty_pages: Vec::new(),
             pages: ptr::null_mut(),
             regions: Vec::new(),
@@ -131,7 +136,7 @@ impl Allocator {
             zct_invalidated: false,
             live_bytes: 0,
             allocated_bytes: 0,
-            #[cfg(lith_inspect)] sampled: false,
+            sampled: false,
             #[cfg(test)]
             allocation_requests: 0,
             #[cfg(test)]
@@ -269,13 +274,19 @@ impl Allocator {
                 64 => ptr::write_bytes(payload, 0, 56),
                 _ => ptr::write_bytes(payload, 0, block_size - mem::size_of::<ObjectHeader>()),
             }
-            #[cfg(lith_inspect)] if self.sampled { crate::inspector::allocated(object, block_size); }
             (object, block_size)
         }
     }
+    /// From now on `debug_hooks::allocated` hears of every birth, or of none.
+    pub(crate) fn sample(&mut self, on: bool) {
+        if mem::replace(&mut self.sampled, on) != on { mem::swap(&mut self.partial_pages, &mut self.sampled_pages); }
+    }
+    fn partial(&mut self, class: usize) -> &mut *mut Page {
+        if self.sampled { &mut self.sampled_pages[class] } else { &mut self.partial_pages[class] }
+    }
     #[cold]
     unsafe fn push_partial(&mut self, page: *mut Page) {
-        let head = &mut self.partial_pages[(*page).size_class as usize];
+        let head = self.partial((*page).size_class as usize);
         debug_assert_eq!((*page).page_flags, 0);
         (*page).page_flags = IN_PARTIAL;
         (*page).next_partial = *head;
@@ -290,7 +301,7 @@ impl Allocator {
         let prev = (*page).prev_partial;
         let next = (*page).next_partial;
         if prev.is_null() {
-            self.partial_pages[(*page).size_class as usize] = next;
+            *self.partial((*page).size_class as usize) = next;
         } else {
             (*prev).next_partial = next;
         }
@@ -301,8 +312,15 @@ impl Allocator {
         (*page).next_partial = ptr::null_mut();
         (*page).page_flags = 0;
     }
+    /// A page whose first free block the caller takes.
     #[cold]
     unsafe fn acquire_page(&mut self, class: usize) -> *mut Page {
+        let known = *self.partial(class);
+        let page = if known.is_null() { self.new_page(class) } else { known };
+        if self.sampled && !page.is_null() { debug_hooks::allocated((*page).free_head, (class + 1) * 16); }
+        page
+    }
+    unsafe fn new_page(&mut self, class: usize) -> *mut Page {
         let (page, next) = if let Some(page) = self.empty_pages.pop() {
             if (*page).size_class as usize == class {
                 self.push_partial(page);
@@ -427,7 +445,7 @@ impl Allocator {
             (*object).type_and_flags = HF_LARGE_BLOCK;
             self.live_bytes += size;
             self.allocated_bytes = self.allocated_bytes.wrapping_add(size as u64);
-            #[cfg(lith_inspect)] if self.sampled { crate::inspector::allocated(object, size); }
+            if self.sampled { debug_hooks::allocated(object, size); }
             object
         }
     }
@@ -437,10 +455,13 @@ impl Allocator {
     #[inline(always)]
     pub unsafe fn free(&mut self, object: *mut ObjectHeader) {
         let flags = (*object).type_and_flags;
-        if flags & HF_STATIC != 0 {
-            return;
+        // One test for both, so that an object of a program without a debugger pays nothing for its number
+        if flags & (HF_STATIC | lith_abi::HF_NUMBERED) != 0 {
+            if flags & HF_STATIC != 0 {
+                return;
+            }
+            debug_hooks::retired(object);
         }
-        #[cfg(lith_inspect)] if flags & lith_abi::HF_NUMBERED != 0 { crate::inspect_heap::retire(object); }
         if flags & lith_abi::HF_IN_ZCT != 0 {
             self.zct_invalidated = true;
         }
@@ -577,6 +598,7 @@ impl Allocator {
     }
     pub fn attach(&mut self, pages: PageSet) {
         let mut other = pages.0;
+        other.sample(false);
         self.zct_invalidated |= other.zct_invalidated;
         unsafe {
             for class in 0..CLASS_COUNT {
@@ -588,7 +610,7 @@ impl Allocator {
                 while !(*tail).next_partial.is_null() {
                     tail = (*tail).next_partial;
                 }
-                let old = mem::replace(&mut self.partial_pages[class], head);
+                let old = mem::replace(self.partial(class), head);
                 (*tail).next_partial = old;
                 if !old.is_null() {
                     (*old).prev_partial = tail;

@@ -7,6 +7,9 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
+import { launch } from "../../../tools/inspector/inspect-harness.mjs";
+import { openSocket } from "../../../tools/inspector/inspector-client.mjs";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
 
 const packages = resolve(import.meta.dirname, "../..");
@@ -22,7 +25,7 @@ function install(source, nodeModules) {
   return target;
 }
 
-/** An installed toolchain and an empty directory `app`, both outside the checkout: { app, root, run, lith }. */
+/** An installed toolchain and an empty directory `app`, both outside the checkout: { app, root, env, run, lith }. */
 function installed(t) {
   const source = dirname(dirname(nativeLith()));
   const root = realpathSync(mkdtempSync(join(tmpdir(), "lith-installed-")));
@@ -38,7 +41,7 @@ function installed(t) {
     assert.equal(result.status, 0, `${command} ${args.join(" ")}\n${result.error ?? ""}\n${result.stdout}\n${result.stderr}`);
     return result;
   }
-  return { app, root, run, lith: join(prefix, "bin", process.platform === "win32" ? "lith.exe" : "lith") };
+  return { app, root, env, run, lith: join(prefix, "bin", process.platform === "win32" ? "lith.exe" : "lith") };
 }
 
 test("a new project of an installed toolchain runs without a package, and the editor knows the library", t => {
@@ -54,6 +57,34 @@ test("a new project of an installed toolchain runs without a package, and the ed
   tsc();
   writeFileSync(join(app, "src/main.ts"), "document;\n");
   assert.throws(tsc, /Cannot find name 'document'/, "not the library of a browser");
+});
+
+test("a program of an installed toolchain stops at a breakpoint", { timeout: 300_000 }, async t => {
+  const { app, env, lith } = installed(t);
+  const main = join(app, "main.ts");
+  writeFileSync(join(app, "package.json"), '{ "name": "app", "type": "module" }\n');
+  writeFileSync(main, "function twice(n: number): number {\n  return n * 2;\n}\nconsole.log(twice(21));\n");
+  const child = await launch(t, main, [lith], env), packets = [];
+  const ws = await openSocket(child.url, t.signal, packet => packets.push(packet));
+  t.after(() => ws.close());
+  let id = 0;
+  const call = async (method, params = {}) => {
+    const asked = ++id;
+    ws.send(JSON.stringify({ id: asked, method, params }));
+    const reply = await child.until(() => packets.find(p => p.id === asked));
+    assert.equal(reply.error, undefined, method);
+    return reply.result;
+  };
+  await call("Runtime.enable");
+  await call("Debugger.enable");
+  await call("Debugger.setBreakpointByUrl", { url: pathToFileURL(main).href, lineNumber: 1 });
+  await call("Runtime.runIfWaitingForDebugger");
+  const { params } = await child.until(() => packets.find(p => p.method === "Debugger.paused"));
+  const { callFrameId, functionName } = params.callFrames[0];
+  assert.equal(functionName, "twice");
+  assert.equal((await call("Debugger.evaluateOnCallFrame", { callFrameId, expression: "n + 1" })).result.value, 22);
+  await call("Debugger.resume");
+  assert.deepEqual([(await child.exit)[0], child.stdout()], [0, "42\n"]);
 });
 
 test("an installed toolchain builds and runs the lapis template outside the checkout", t => {

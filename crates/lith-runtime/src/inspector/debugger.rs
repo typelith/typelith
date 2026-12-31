@@ -1085,6 +1085,7 @@ mod write_tests {
     use super::*;
     #[test]
     fn inspector_gc_retires_async_state_before_the_next_command() {
+        crate::debug_hooks::lith_debug_runtime();
         let mut heap = Heap::new(crate::heap::Mode::Isolate, core::ptr::null());
         let mut debug = Debugger { async_depth: 1, ..Default::default() };
         SESSION.with_borrow_mut(|_| unsafe {

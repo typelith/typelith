@@ -987,7 +987,6 @@ impl ValueTable {
 #[path = "values_tests.rs"]
 mod tests;
 
-// Kept at the end of the file so that the plain build's line numbers do not move (tools/inspector/inspect-zero.sh).
 impl ValueTable {
     /// A finite value animation or keyframe track is running (an infinite `Loop` is not motion).
     pub(crate) fn finite_motion(&self) -> bool {

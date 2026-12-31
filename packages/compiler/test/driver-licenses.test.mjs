@@ -120,14 +120,10 @@ test("a Linux Lapis app without media costs the same with AV in the catalog or a
   const dir = program(t, { "main.ts": 'import { render, View } from "@lapisui/core";\nrender(() => View({}), { width: 64, height: 64 }).close();\n' });
   const target = join(prefix, "lib/lith", rustTriple("linux", process.arch));
   const manifest = join(target, "manifest.json"), summary = join(target, "abi-manifest.json");
-  const catalog = JSON.parse(readFileSync(manifest)), removed = new Set(["av"]);
+  const catalog = JSON.parse(readFileSync(manifest)), removed = "av";
   assert.ok(catalog.shards.av.provides.includes("lith:native:av"));
-  for (const flavor of Object.values(catalog.flavors)) {
-    if (flavor.replace.av) removed.add(flavor.replace.av);
-    delete flavor.replace.av;
-  }
-  for (const key of removed) delete catalog.shards[key];
-  const rows = JSON.parse(readFileSync(summary)).filter(row => !removed.has(row.shard));
+  delete catalog.shards[removed];
+  const rows = JSON.parse(readFileSync(summary)).filter(row => row.shard !== removed);
   const sizes = [];
   for (const out of ["full", "bare"]) {
     const linked = new Set();
@@ -146,7 +142,7 @@ test("a Linux Lapis app without media costs the same with AV in the catalog or a
     });
     assert.equal(replaced, out === "bare");
     assert.ok(linked.has("lapis-linux.a"));
-    for (const key of removed) assert.ok(!linked.has(key + ".a"));
+    assert.ok(!linked.has(removed + ".a"));
     assert.ok(!existsSync(join(dir, "liblapis_av.so")));
     assert.ok(names(text).includes("Rust standard library"));
     assert.doesNotMatch(text, /FFmpeg/i);

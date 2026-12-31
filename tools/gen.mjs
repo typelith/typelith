@@ -40,7 +40,7 @@ const STEPS = [
       if (!explicit && !existsSync(archive)) return new Map();
       const { appDeclarations, appModulesOf } = await import('../packages/compiler/src/driver/project/app-modules.ts');
       const { shardIndex } = await import('../packages/compiler/src/driver/toolchain/archive.ts');
-      const { rows } = shardIndex(dir, triple, readFileSync(join(dir, 'manifest.json'), 'utf8'), readFileSync(archive, 'utf8'), 'plain');
+      const { rows } = shardIndex(dir, triple, readFileSync(join(dir, 'manifest.json'), 'utf8'), readFileSync(archive, 'utf8'));
       function systemTypes(catalog) {
         const app = appModulesOf(catalog.filter(row => row.m === 'lith:internal:system')).find(mod => mod.specifier === 'lith:internal:system');
         if (!app) throw new Error(`${archive}: no lith:internal:system manifest rows`);

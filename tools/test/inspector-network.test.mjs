@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gzipSync, brotliCompressSync, deflateSync } from "node:zlib";
 
-// Run after lith-native.mjs inspect-archive.
+// Run after lith-native.mjs build.
 
 test("Network records the real dev process across redirects, streams, WS and SSE", { timeout: 240000 }, async t => {
   const plain = '{"message":"hello 世界"}';
