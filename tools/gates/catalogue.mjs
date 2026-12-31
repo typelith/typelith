@@ -22,7 +22,7 @@
 //           `apart`: nodes of the graph that are not followed, and why. REPOSITORY: every file, so each change runs the suite
 //   own     no other suite has its test files, whatever the pattern of that one says
 //   single  its test files run one at a time, each with all the cores
-//   cores   more would not be used; `lease`: "quiet" for a machine without other work, "own" when the script asks for it itself
+//   cores   more would not be used; `lease`: "own" when the script asks for it itself
 
 /** What the tests of the selection read. It is no node of the graph, or every file would count as read by a suite. */
 export const REPOSITORY = "the whole repository";
@@ -170,7 +170,7 @@ export const SUITES = [
   row("compiler/fuzz-release", "fuzz release builds", "random programs, release build, against Node", fuzz("release"), { when: "daily", needs: BUILT }),
   row("compiler/gc-count", "stress and soak", "allocation counts do not grow", { script: "tools/gates/gc-count-gate.mjs" }, { when: "daily", needs: BUILT }),
   row("runtime/gc-sab", "stress and soak", "GC under shared-buffer stress", { script: "tools/stress/stress-gc-sab.mjs", args: () => ["--seeds", "0..3"] }, { when: "daily", needs: BUILT }),
-  row("runtime/warm-check", "stress and soak", "a warm inspector session answers in time", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, lease: "quiet", reads: ["tools/test/inspector-session.test.mjs"] }),
+  row("runtime/warm-check", "stress and soak", "a warm inspector session answers in time", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, cores: 4, reads: ["tools/test/inspector-session.test.mjs"] }),
   row("runtime/hot-soak", "stress and soak", "many hot updates", { script: "tools/stress/hot-soak.mjs", args: ({ tier }) => [tier === "release" ? "10000" : "1000"] }, { when: "daily", needs: BUILT }),
   row("compiler/aliased-values", "fuzz development builds and the front end", "every value and container after an alias replaced it", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/e2e-aliased-value.test.mjs"] }),
   row("compiler/fe-differential", "fuzz development builds and the front end", "incremental front end equals a fresh one", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/fe-incremental-differential.test.mjs"] }),

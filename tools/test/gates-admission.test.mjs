@@ -1,8 +1,7 @@
-// Pins which tools/gates.mjs steps may request a quiet joblock lease (draining the whole build host
-// and blocking every other admission). Only the daily warm-check, which judges a clock of
-// milliseconds. lean/proofs judges its cold lake build on CPU time (formal/budget.mjs) and the tests uses CPU time / disjoint
-// pinned CPUs, so neither drains the box. Only instruction-ratchet self-admits in tools/bench.mjs --ratchet
-// after prerequisite checks.
+// Which tools/gates.mjs steps ask for how many cores. None asks for a machine without other work (joblock's quiet lease), which would
+// drain the whole build host and hold back every other request: times are judged against others of the same run (warm-check), as CPU
+// time (lean/proofs) or on cores of their own. Only the instruction ratchet asks for its lease itself, in tools/bench.mjs --ratchet,
+// after it has seen that it can run.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -88,18 +87,17 @@ test("a granted lease leaves who held it and how it ended", { skip }, (t) => {
   assert.equal(readFileSync(history, "utf8").trim().split("\n").length, 2);
 });
 
-test("one suite needs a machine without other work, and one asks for its cores itself", () => {
-  const with_ = lease => SUITES.filter(suite => suite.lease === lease).map(({ id }) => id);
-  assert.deepEqual([with_("quiet"), with_("own")], [["runtime/warm-check"], ["compiler/instructions"]]);
+test("one suite asks for its cores itself, and none for a machine without other work", () => {
+  assert.deepEqual(SUITES.filter(suite => suite.lease !== undefined).map(({ id, lease }) => [id, lease]), [["compiler/instructions", "own"]]);
   const lease = (id, budget) => leaseOf(suiteById(id), budget);
-  assert.deepEqual(lease("compiler/e2e", 4), { workers: 4, quiet: false });
-  assert.deepEqual(lease("lean/proofs", 4), { threads: 4, quiet: false });
+  assert.deepEqual(lease("compiler/e2e", 4), { workers: 4 });
+  assert.deepEqual(lease("lean/proofs", 4), { threads: 4 });
   assert.equal(lease("compiler/instructions", 4), undefined);
-  assert.deepEqual(lease("check/tsc", 16), { threads: 4, quiet: false });
-  assert.deepEqual(lease("compiler/corpus-dev", 16), { threads: 16, quiet: false });
-  assert.deepEqual(lease("std/corpus", 16), { threads: 4, quiet: false });
-  assert.deepEqual(lease("compiler/inspector", 2), { threads: 2, quiet: false });
-  assert.deepEqual(lease("runtime/warm-check", 8), { threads: 8, quiet: true });
+  assert.deepEqual(lease("check/tsc", 16), { threads: 4 });
+  assert.deepEqual(lease("compiler/corpus-dev", 16), { threads: 16 });
+  assert.deepEqual(lease("std/corpus", 16), { threads: 4 });
+  assert.deepEqual(lease("compiler/inspector", 2), { threads: 2 });
+  assert.deepEqual(lease("runtime/warm-check", 8), { threads: 4 });
 });
 
 test("gates --tier daily --step compiler/fe admits non-quiet while another lease is active", { skip: skipConcurrent, timeout: 60000 }, async (t) => {
