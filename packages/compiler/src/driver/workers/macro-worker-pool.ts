@@ -93,7 +93,11 @@ export class MacroWorkerPool implements MacroExpander {
       waiter.resolve(response.reply);
     });
     // The error notice precedes exit. Keep ownership until then so close cannot unload live JIT code.
-    slot.worker.on("error", (): void => this.stop(slot, new Error("a MacroWorker stopped on an uncaught exception")));
+    slot.worker.on("error", (error: unknown): void => {
+      const text = "a macro left an error uncaught: " + ((error as { stack?: string } | undefined)?.stack ?? String(error));
+      if (slot.pending.size === 0) console.error(text); // it came after the answer, and no request can carry it
+      this.stop(slot, new Error(text, { cause: error }));
+    });
     slot.worker.on("exit", (code: unknown): void => {
       this.stop(slot, new Error(`a MacroWorker exited (code ${String(code)}) with requests pending`));
       slot.phase = "Dead";

@@ -127,4 +127,25 @@ import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler
       assert.match(result.stderr, /the macro gave up at 7/);
     }
   });
+
+  test('what the file of a macro throws when it is loaded is reported', { timeout: COLD_START_MS * 2 }, async () => {
+    const dir = app('loading-app', `import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk";
+function table(n: number): string { throw new Error("no table " + n); }
+const text = table(7);
+export const greeting = defineMacro<() => string>(ctx => { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), text)); });`);
+    const result = await build(dir, 'never');
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /^lith: a macro left an error uncaught: Error: no table 7$/m);
+  });
+
+  test('what a macro throws after its answer is reported once', { timeout: COLD_START_MS * 2 }, async () => {
+    const dir = app('late-app', `import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk";
+function late(n: number): never { throw new Error("too late " + n); }
+export const greeting = defineMacro<() => string>(ctx => {
+  queueMicrotask(() => { late(7); });
+  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), "expanded"));
+});`);
+    const result = await build(dir, 'late');
+    assert.deepEqual(result.stderr.match(/.*too late 7/g), ['a macro left an error uncaught: Error: too late 7']);
+  });
 });
