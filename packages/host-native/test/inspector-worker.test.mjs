@@ -119,7 +119,9 @@ while (live.size > 0) await new Promise<void>(resolve => setTimeout(() => resolv
 await worker.terminate();
 console.log("200 clients, at once " + (most > 1));
 `);
-  const run = spawnSync(nativeLith(), ["run", file], { cwd: dir, encoding: "utf8" });
+  const exe = join(dir, "main"), built = spawnSync(nativeLith(), ["build", file, "-o", exe], { cwd: dir, encoding: "utf8" });
+  assert.equal(built.status, 0, built.stderr);
+  const run = spawnSync(exe, [], { cwd: dir, encoding: "utf8" });
   // A client that has left before the upgrade fails its own request, of which serve tells; nothing else may be said
   const other = run.stderr.split("\n").filter(line => line !== "serve: the handler failed: TypeError: Expected an active server request");
   assert.deepEqual([run.status, run.stdout, other], [0, "200 clients, at once true\n", [""]]);
