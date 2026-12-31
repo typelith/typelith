@@ -40,31 +40,31 @@ export function createImmediateSocketStreams(
       closeReject(e);
     }
   };
+  const sink = nativeWritable as unknown as __WritableStream<unknown>;
+  // also under a writer of the user, whose later writes must fail
+  const shut = (): Promise<void> => new Promise<void>((done) => {
+    if (__wsCloseQueuedOrInFlight(sink)) done();
+    else __wsClose(sink).then(() => done(), () => done());
+  });
   let closing = false;
   const close = async (): Promise<void> => {
-    if (closing) return closed;
-    closing = true;
-    try {
-      if (!nativeReadable.locked) await nativeReadable.cancel();
-    } catch {
-      // ignore cancel errors during close
+    if (!closing) {
+      closing = true;
+      try {
+        if (!nativeReadable.locked) await nativeReadable.cancel();
+      } catch {
+        // ignore cancel errors during close
+      }
+      await shut();
+      finishOk();
     }
-    try {
-      if (!nativeWritable.locked) await nativeWritable.close();
-    } catch {
-      // ignore close errors during close
-    }
-    finishOk();
     return closed;
   };
 
   // The peer has ended its side: unless the socket is half-open, ours follows, also under a writer of the user.
   __watchNativeEnd(nativeReadable as ReadableStream<unknown>, (error: unknown): void => {
     if (error !== undefined) return finishErr(error);
-    if (allowHalfOpen) return;
-    const sink = nativeWritable as unknown as __WritableStream<unknown>;
-    if (__wsCloseQueuedOrInFlight(sink)) return finishOk();
-    __wsClose(sink).then(finishOk, finishOk);
+    if (!allowHalfOpen) shut().then(finishOk);
   });
   return {
     readable: nativeReadable,
