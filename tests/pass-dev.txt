@@ -382,6 +382,7 @@ own/deviation-console-web
 own/deviation-day-period
 own/deviation-duration-nanosecond
 own/deviation-early-fields
+own/deviation-error-member-type
 own/deviation-form-data-limits
 own/deviation-intl-collator
 own/deviation-intl-datetime-format
@@ -854,6 +855,7 @@ own/obj-width
 own/object-assign
 own/object-assign-accessors
 own/object-assign-error
+own/object-assign-literal
 own/object-assign-optional
 own/object-assign-private
 own/object-assign-throw

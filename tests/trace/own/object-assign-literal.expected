@@ -1,0 +1,8 @@
+target,a,b,c,set held 2 plain 1 true 3 2 new
+no value 3 d
+{ a: 2, c: 1, b: undefined } a,c,b true
+{ one: 11, two: 2, three: 3 } one,two,three
+{ n: 2, m: 1 }
+TypeError 1
+5 5
+1,2,code

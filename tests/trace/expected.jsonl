@@ -1586,3 +1586,5 @@
 {"name":"own/deviation-plain-constructor","src":"ab87838076bf1959","exit":0,"deviation":true}
 {"name":"own/error-computed-key","src":"96521f1825d45d2c","exit":0}
 {"name":"own/object-assign-error","src":"6f2b97623d1cbf53","exit":0}
+{"name":"own/object-assign-literal","src":"60f39bd74c089277","exit":0}
+{"name":"own/deviation-error-member-type","src":"2783762da96686b1","exit":0,"deviation":true}
