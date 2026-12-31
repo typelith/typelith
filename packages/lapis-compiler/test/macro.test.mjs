@@ -92,7 +92,7 @@ test('Vite host: enforce pre, the same bytes as the Node host, collections as vi
     let direct;
     try { direct = transform({ file, text, options: { collections: COLLECTIONS } }); } catch (error) {
       assert.ok(error instanceof TransformError, file + ': ' + error);
-      assert.throws(() => plugin.transform.call(ctxHook, text, file), new RegExp(error.message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').slice(0, 60)));
+      assert.throws(() => plugin.transform.call(ctxHook, text, file), new RegExp(error.message.slice(0, 60).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
       continue;
     }
     const viaVite = plugin.transform.call(ctxHook, text, file);
