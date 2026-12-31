@@ -1,4 +1,5 @@
 import { project, launch, attachTarget } from "../inspector/inspect-harness.mjs";
+import { TEMP } from "../lib/temp-dir.mjs";
 import { nativeLith } from "../lib/native-lith.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -10,7 +11,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import { connect, openSocket } from "../inspector/inspector-client.mjs";
 import { checkResult } from "../inspector/cdp-schema.mjs";
 import { spawn } from "node:child_process";
-import { tmpdir } from "node:os";
 import { InspectorGateway } from "../../packages/compiler/src/driver/inspector/gateway.ts";
 import { listenInspector } from "../../packages/host-node/src/inspector.mjs";
 import { compileSource } from "../../packages/compiler/test/support/front-end.mjs";
@@ -592,7 +592,7 @@ async function compute(seed: number) {
 compute(21);`;
 
 test("M2/M3 + LLVM O2 expose correct inlined and resumed locals over CDP", { timeout: 180000 }, async t => {
-  const dir = mkdtempSync(join(tmpdir(), "cdp-opt-"));
+  const dir = mkdtempSync(join(TEMP, "cdp-opt-"));
   const llvm = openLlvm();
   const host = createNodeDriverHost();
   const index = installedIndex(host, {});

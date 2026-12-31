@@ -3,9 +3,9 @@ import { lapisBoundary } from '../gates/boundaries.mjs';
 import { checkResults, records } from '../gates/acceptance.mjs';
 import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
-import { tmpdir } from 'node:os';
 import { copyFileSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { TEMP } from '../lib/temp-dir.mjs';
 import * as ts from '../lib/typescript.mjs';
 import { nodePlan, cargoPlan, discoverCargo, exactlyOnce, selectedTests, testDiscovery, tracked } from '../gates/test-files.mjs';
 import { SUITES, suiteById } from '../gates/catalogue.mjs';
@@ -29,7 +29,7 @@ test('the Linux desktop suite parses and registers the scrollbar probe once', ()
 });
 
 test('a nested tracked test cannot disappear from the plan or run twice', () => {
-  using dir = mkdtempDisposableSync(join(tmpdir(), 'gate-'));
+  using dir = mkdtempDisposableSync(join(TEMP, 'gate-'));
   const root = join(import.meta.dirname, "../..");
   const tree = tracked(root);
   const path = process.env.PATH;
@@ -59,7 +59,7 @@ test('editor and camera tests each require the archive-derived Lapis declaration
 });
 
 test('moving a golden and editing it at its new place both block', () => {
-  using dir = mkdtempDisposableSync(join(tmpdir(), 'gate-'));
+  using dir = mkdtempDisposableSync(join(TEMP, 'gate-'));
   const git = (...args) => execFileSync('git', ['-c', 'user.email=test@example.org', '-c', 'user.name=test', ...args], { cwd: dir.path });
   git('init', '-q');
   const old = 'tests/lapis/traces/core/x.expected', next = 'tests/lapis/traces/theme/x.expected';
@@ -80,7 +80,7 @@ test('moving a golden and editing it at its new place both block', () => {
 });
 
 test('production callers are resolved independently of the reviewed inventory', () => {
-  using dir = mkdtempDisposableSync(join(tmpdir(), 'gate-'));
+  using dir = mkdtempDisposableSync(join(TEMP, 'gate-'));
   const files = ['kernel.gen.ts', 'nested/caller.ts'];
   write(dir.path, files[0], 'export function helper() { return true; } export function pub() { return helper(); }');
   write(dir.path, files[1], 'import * as k from "../kernel.gen.ts"; k.pub(); k.helper();');
@@ -108,7 +108,7 @@ test('new Cargo features and unknown required combinations are blocking', () => 
 });
 
 test('the plan does not read the manifest of the checker, whose sources a fresh checkout lacks, and refuses tests that would not run', () => {
-  using dir = mkdtempDisposableSync(join(tmpdir(), 'gate-'));
+  using dir = mkdtempDisposableSync(join(TEMP, 'gate-'));
   const tree = ['crates/lith-checker/Cargo.toml', 'crates/lith-checker/src/lib.rs'];
   write(dir.path, tree[0], '[package]\nname = "lith-checker"\nversion = "0.0.0"\n[workspace]\n[dependencies]\ntsrs = { path = "../../out/tsrs" }\n');
   write(dir.path, tree[1], '// #[test]\n');
@@ -118,7 +118,7 @@ test('the plan does not read the manifest of the checker, whose sources a fresh 
 });
 
 test('light discovery checks scripts without Cargo and heavy discovery checks Cargo features', () => {
-  using dir = mkdtempDisposableSync(join(tmpdir(), 'gate-'));
+  using dir = mkdtempDisposableSync(join(TEMP, 'gate-'));
   const tree = ['Cargo.toml', 'crates/lith-db/Cargo.toml'], nodeFiles = () => ({ 'a/a': ['a.test.mjs'] });
   const crate = features => write(dir.path, tree[1], `[package]\nname = "lith-db"\nversion = "0.0.0"\nedition = "2021"\n[features]\n${features}`);
   write(dir.path, tree[0], '[workspace]\nmembers = ["crates/*"]\nresolver = "2"\n');
@@ -140,7 +140,7 @@ test('light discovery checks scripts without Cargo and heavy discovery checks Ca
 });
 
 test('the repository boundary check resolves inherited aliases, symlink targets and package dependencies', () => {
-  using dir = mkdtempDisposableSync(join(tmpdir(), 'gate-'));
+  using dir = mkdtempDisposableSync(join(TEMP, 'gate-'));
   const root = join(dir.path, 'lith');
   write(root, 'config/base.json', '{"compilerOptions":{"baseUrl":"..","paths":{"alias/*":["external/*"]}}}');
   write(root, 'tsconfig.json', '{"extends":"./config/base.json","references":[{"path":"../other"}]}');
@@ -151,14 +151,14 @@ test('the repository boundary check resolves inherited aliases, symlink targets 
 });
 
 test('nested Cargo manifests and both safe library roots are checked', () => {
-  using dir = mkdtempDisposableSync(join(tmpdir(), 'gate-'));
+  using dir = mkdtempDisposableSync(join(TEMP, 'gate-'));
   write(dir.path, 'crates/lith-core/nested/Cargo.toml', '[dependencies.lapis-host]\nversion="0"');
   for (const name of ['lapis-edit', 'lith-inspector']) write(dir.path, 'crates/' + name + '/src/lib.rs', '');
   assert.equal(check(dir.path).problems.length, 3);
 });
 
 test('unsafe-boundary blocks cfg-disabled forbid, aliased FFI, asm!, nested braces in extern, and unauthorized subcrates', () => {
-  using dir = mkdtempDisposableSync(join(tmpdir(), 'gate-'));
+  using dir = mkdtempDisposableSync(join(TEMP, 'gate-'));
   write(dir.path, 'crates/lith/src/lib.rs', '#[cfg(any())]\n#![forbid(unsafe_code)]\n');
   write(dir.path, 'crates/lapis-edit/src/lib.rs', '#![forbid(unsafe_code)]\nuse libc as c;\n#[cfg_attr(unix, link(name = "m"))]\nfn f() { unsafe { core::arch::asm!("nop"); } }\n');
   write(dir.path, 'crates/lapis-gpu/src/apple_metal.rs', 'extern "C" { fn lgm_ok(); fn evil() { if true {} } fn bad_call(); }\n');
@@ -219,7 +219,7 @@ test('the internals of Lapis stay private to the libraries on top', () => {
 });
 
 test('only enumerated and imported modules are covered by a directory URL', () => {
-  using dir = mkdtempDisposableSync(join(tmpdir(), 'gate-'));
+  using dir = mkdtempDisposableSync(join(TEMP, 'gate-'));
   // Avoid naming the very file we want discovery to reject in the real tree.
   const forgotten = 'tests/prune/forgotten' + '.sh';
   const files = {
@@ -234,7 +234,7 @@ test('only enumerated and imported modules are covered by a directory URL', () =
 });
 
 test('a script in a test directory that nothing runs is an error', () => {
-  using dir = mkdtempDisposableSync(join(tmpdir(), 'gate-'));
+  using dir = mkdtempDisposableSync(join(TEMP, 'gate-'));
   const files = {
     'packages/a/test/run.test.mjs': 'import "./support/used.mjs";\n// see lost.mjs\nspawn(join(here, "native/twice.mjs"));\nfor (const n of ["by-name"]) run(`${n}.mjs`);\ncpSync(join(here, "whole"), dir); build("main.ts");\n',
     'packages/a/test/support/used.mjs': '',
@@ -266,7 +266,7 @@ test('a --tier without its value is a usage error, not the lightest tier', () =>
 });
 
 test('a linux-real step whose test files are gone is a failed row', () => {
-  using dir = mkdtempDisposableSync(join(tmpdir(), 'gate-'));
+  using dir = mkdtempDisposableSync(join(TEMP, 'gate-'));
   write(dir.path, 'tests/linux-env/real.mjs', readFileSync(join(import.meta.dirname, '../../tests/linux-env/real.mjs'), 'utf8'));
   assert.throws(() => execFileSync(process.execPath, [join(dir.path, 'tests/linux-env/real.mjs'), 'bluetooth'], { stdio: 'pipe' }),
     e => /\| bluetooth \| \(no test file\) \| fail \|/.test(e.stdout));
@@ -291,7 +291,7 @@ test('every suite has one entry, and a body that says so has the suite', async (
 });
 
 test('tracked includes non-ignored untracked files under the source roots and nodePlan rejects stray .test.ts files', () => {
-  using dir = mkdtempDisposableSync(join(tmpdir(), 'gate-untracked-'));
+  using dir = mkdtempDisposableSync(join(TEMP, 'gate-untracked-'));
   write(dir.path, '.gitignore', 'packages/p/ignored.test.mjs\n');
   write(dir.path, 'packages/p/package.json', '{"name":"p"}');
   write(dir.path, 'packages/p/test/committed.test.mjs', '');

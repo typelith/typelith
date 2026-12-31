@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { until, openSocket } from "./inspector-client.mjs";
+import { TEMP } from "../lib/temp-dir.mjs";
 import { nativeLith } from "../lib/native-lith.mjs";
 import { checkEvent, checkResult } from "./cdp-schema.mjs";
 
 export function project(t, name, source, file = "sample.ts") {
-  const work = mkdtempDisposableSync(join(tmpdir(), name + "-"));
+  const work = mkdtempDisposableSync(join(TEMP, name + "-"));
   t.after(() => work.remove());
   const dir = work.path;
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name, type: "module" }));
