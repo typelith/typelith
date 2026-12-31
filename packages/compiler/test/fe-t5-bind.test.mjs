@@ -72,6 +72,15 @@ import {
   VAR_CONST,
   VAR_LET,
   schemaOf,
+  TK_CALL,
+  TK_DELETE,
+  TK_DYNAMIC_IMPORT,
+  TK_OBJ_METHOD,
+  TK_OBJ_SPREAD,
+  TK_PRIVATE_NAME,
+  TK_REGEX,
+  TK_SPREAD,
+  TK_SUPER_PROP,
 } from "../src/hir/schema.ts";
 import {
   BIND_CLASS,
@@ -146,7 +155,7 @@ import { compactWorkSeg } from "../src/hir/wire/wire.ts";
 import { verifyHirSeg } from "../src/hir/verify/verify.ts";
 import { DECL_SUPER, assembleProgramIndex } from "../src/fe/assemble/program.ts";
 import { STDLIB_INTRINSIC_TABLE, lookupIntrinsicBind, typedArrayAccessLang } from "../src/fe/passes/t5/t5-libbind.ts";
-import { T5_ELIMINATED_KINDS, runT5Bind as runT5BindReal } from "../src/fe/passes/t5/t5-calls.ts";
+import { runT5Bind as runT5BindReal } from "../src/fe/passes/t5/t5-calls.ts";
 import { makeLangCall } from "../src/fe/passes/t5/t5-lang.ts";
 
 // std language items (in production given by worker-entry from StdIndex): the test imports each as "test:std#<name>" and assertions recognize calls by it (the frontend
@@ -183,8 +192,9 @@ import { runT6Closures } from "../src/fe/passes/t6/t6-closures.ts";
 // ---- shared helpers: assert all 9 target node kinds are gone, plus a minimal t6 mock close and verifyHirSeg check ----
 
 function assertT5Eliminated(seg) {
-  const eliminatedSet = new Set(T5_ELIMINATED_KINDS);
-  assert.equal(eliminatedSet.size, 9, "T5_ELIMINATED_KINDS must contain all 9 target TIR kinds");
+  const eliminatedSet = new Set([
+    TK_REGEX, TK_PRIVATE_NAME, TK_SUPER_PROP, TK_DELETE, TK_DYNAMIC_IMPORT, TK_OBJ_SPREAD, TK_OBJ_METHOD, TK_SPREAD, TK_CALL,
+  ]);
 
   for (let i = 1; i < seg.nodeCount; i++) {
     const id = asNodeId(i);

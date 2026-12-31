@@ -46,23 +46,11 @@ import {
   HK_LET,
   LOP_AND,
   NK_NONE,
-  TK_ASSIGN_LOGICAL,
   TK_DO_WHILE,
   TK_FOR,
   TK_FOR_IN,
   TK_FOR_OF,
   TK_IDENT,
-  TK_OPT_CALL,
-  TK_OPT_CHAIN,
-  TK_OPT_ELEM,
-  TK_OPT_PROP,
-  TK_PAT_ARRAY,
-  TK_PAT_ASSIGN,
-  TK_PAT_ELEM,
-  TK_PAT_OBJECT,
-  TK_PAT_PROP,
-  TK_TAGGED_TEMPLATE,
-  TK_UPDATE,
   TK_VAR_STMT,
   TK_WHILE,
   UOP_NOT,
@@ -104,28 +92,6 @@ import { arrayOrTupleElemType, isStaticArrayOrTupleType } from "../../shared/typ
 import { FOR_IN_HAS_LANG, FOR_IN_KEYS_LANG } from "../../assemble/stdlib.ts";
 
 export type { T4DesugarHelpers } from "./t4-patterns.ts";
-
-/** The 18 TIR-only node kinds t4-desugar must eliminate (plus compound TK_ASSIGN with op !== AOP_ASSIGN) */
-export const T4_ELIMINATED_KINDS: readonly NodeKind[] = [
-  TK_TAGGED_TEMPLATE,
-  TK_UPDATE,
-  TK_ASSIGN_LOGICAL,
-  TK_OPT_CHAIN,
-  TK_OPT_PROP,
-  TK_OPT_ELEM,
-  TK_OPT_CALL,
-  TK_PAT_OBJECT,
-  TK_PAT_ARRAY,
-  TK_PAT_PROP,
-  TK_PAT_ELEM,
-  TK_PAT_ASSIGN,
-  TK_VAR_STMT,
-  TK_WHILE,
-  TK_DO_WHILE,
-  TK_FOR,
-  TK_FOR_OF,
-  TK_FOR_IN,
-] as const;
 
 // ---- LoopAndUsingDesugarer ----
 

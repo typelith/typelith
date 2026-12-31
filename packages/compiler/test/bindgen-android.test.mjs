@@ -20,10 +20,10 @@ import { emitJni } from "../src/bindgen/jvm/jni-emit.ts";
 import { ACC, parseClass, readClasses, readZip } from "../src/bindgen/jvm/jvm-class.ts";
 import { lowerJvm } from "../src/bindgen/jvm/jvm-lower.ts";
 import { weave } from "../src/bindgen/jvm/jvm-weave.ts";
-import { decodeD1, encodeD1, encodeD1Legacy, kotlinMetadata } from "../src/bindgen/jvm/kotlin-metadata.ts";
+import { decodeD1, kotlinMetadata } from "../src/bindgen/jvm/kotlin-metadata.ts";
 import { JvmFormatError, parseFieldType, parseMethodType, shimClassName } from "../src/util/jvm-signature.ts";
 import { runLith } from "./support/lith.mjs";
-import { delimited, kotlinSources, METADATA, param, sig, type, W } from "../../../tests/bindgen/android/km.mjs";
+import { delimited, encodeD1, encodeD1Legacy, kotlinSources, METADATA, param, sig, type, W } from "../../../tests/bindgen/android/km.mjs";
 
 const LITH = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const ANDROID = join(LITH, "tests/bindgen/android");

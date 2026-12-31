@@ -43,7 +43,6 @@ import {
   TK_TYPE_ASSERT,
   TK_WHILE,
   UOP_NOT,
-  type NodeKind,
   type TypeAssertKind,
 } from "../../hir/schema.ts";
 import {
@@ -82,15 +81,6 @@ export interface T3NormalizeOptions {
    */
   readonly platformConsts?: ReadonlyMap<DefKey | string, boolean> | undefined;
 }
-
-/** The 5 TIR-only node kinds that `t3-normalize` eliminates completely */
-export const T3_ELIMINATED_TIR_KINDS: readonly NodeKind[] = [
-  TK_NO_SUB_TEMPLATE,
-  TK_TEMPLATE,
-  TK_OBJ_SHORTHAND,
-  TK_LABELED,
-  TK_TYPE_ASSERT,
-] as const;
 
 // ---- 2. Internal helpers and context management ----
 

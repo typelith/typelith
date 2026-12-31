@@ -187,10 +187,6 @@ export type { NodeOf } from "../schema.ts";
 
 // ---- 1. Node kind tests, and splitting an f64 / i64 into two i32 exactly ----
 
-export function isNode(seg: ReadableSeg, id: NodeId, kind: NodeKind): boolean {
-  return seg.is(id, kind);
-}
-
 export function atNode<K extends NodeKind>(seg: ReadableSeg, id: NodeId, kind: K): NodeOf<K> {
   return seg.at(id, kind);
 }
@@ -323,15 +319,6 @@ export function readLitNum(seg: ReadableSeg, id: NodeOf<typeof HK_LIT_NUM>): num
   return joinF64(seg.slotA(id), seg.slotB(id));
 }
 
-// Raw IEEE 754 halves for consumers that need the HIR wire representation.
-export function readLitNumLo(seg: ReadableSeg, id: NodeOf<typeof HK_LIT_NUM>): number {
-  return seg.slotA(id);
-}
-
-export function readLitNumHi(seg: ReadableSeg, id: NodeOf<typeof HK_LIT_NUM>): number {
-  return seg.slotB(id);
-}
-
 export function readLitBigInt(seg: ReadableSeg, id: NodeOf<typeof HK_LIT_BIGINT>): bigint {
   if ((seg.flagsOf(id) & FLAG_BIGINT_STR) !== 0) {
     return BigInt(seg.strings.get(asStrId(seg.slotA(id))));
@@ -431,10 +418,6 @@ export function readInstanceofClass(seg: ReadableSeg, id: NodeOf<typeof HK_INSTA
 
 export function readGlobalSetDef(seg: ReadableSeg, id: NodeOf<typeof HK_GLOBAL_SET>): DefRef {
   return asDefRef(seg.slotB(id));
-}
-
-export function readCaptureSlot(seg: ReadableSeg, id: NodeOf<typeof HK_CAPTURE_GET>): number {
-  return seg.slotA(id);
 }
 
 export function readCaptureBinding(seg: ReadableSeg, id: NodeOf<typeof HK_CAPTURE_GET>): BindingId {

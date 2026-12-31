@@ -3,7 +3,7 @@
 
 import type { DefKey, LocalTypeId } from "../ids.ts";
 import { entryOf, expandFiniteStrings, SUBTYPE_FUEL } from "./subtype.gen.ts";
-import { LIT_STRING, TY_BOOLEAN, TY_LIT, TY_NUMBER, TY_STRING, TY_UNION, TY_UNKNOWN, type TemplateSpan, type TypeEntry, type TypeTable } from "./types.ts";
+import { LIT_STRING, TY_BOOLEAN, TY_LIT, TY_NUMBER, TY_STRING, TY_UNION, TY_UNKNOWN, type TemplateSpan, type TypeEntry } from "./types.ts";
 
 export type VarianceKind = "invariant" | "covariant" | "contravariant" | "bivariant";
 
@@ -30,20 +30,6 @@ export interface TypeContext<Id extends number = LocalTypeId> {
 
   /** A class or interface as a structural object type id (class <: iface / structural object). */
   expandNominalStructure?(def: DefKey, typeArgs: readonly Id[]): Id | undefined;
-}
-
-export function createTableContext(
-  table: TypeTable,
-  hooks?: Omit<TypeContext<LocalTypeId>, "getType">,
-): TypeContext<LocalTypeId> {
-  return {
-    getType: (id: LocalTypeId) => table.getType(id),
-    ...(hooks?.projectSuperclassArgs !== undefined ? { projectSuperclassArgs: hooks.projectSuperclassArgs } : {}),
-    ...(hooks?.isSubclassOf !== undefined ? { isSubclassOf: hooks.isSubclassOf } : {}),
-    ...(hooks?.getTypeParamVariance !== undefined ? { getTypeParamVariance: hooks.getTypeParamVariance } : {}),
-    ...(hooks?.expandIface !== undefined ? { expandIface: hooks.expandIface } : {}),
-    ...(hooks?.expandNominalStructure !== undefined ? { expandNominalStructure: hooks.expandNominalStructure } : {}),
-  };
 }
 
 /** Whether `text` matches the template `head${span0}lit0${span1}lit1…`. */

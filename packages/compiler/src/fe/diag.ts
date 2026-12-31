@@ -25,24 +25,6 @@ export const TSS1089 = "TSS1089" as const;
 /** Diagnostic codes of macros and tv-verify-tir (TSS0011, TSS0013–TSS0018) are defined only in hir/verify/verify-common.ts (hir does not import fe) */
 export { TSS0011, TSS0013, TSS0014, TSS0015, TSS0016, TSS0017, TSS0018, TSS0019, TSS0020 };
 
-export const FRONTEND_DIAG_CODES = {
-  TSS0005,
-  TSS1038,
-  TSS1037,
-  TSS1085,
-  TSS1088,
-  TSS1089,
-  TSS0011,
-  TSS0013,
-  TSS0014,
-  TSS0015,
-  TSS0016,
-  TSS0017,
-  TSS0018,
-  TSS0019,
-  TSS0020,
-} as const;
-
 // ---- UTF-8 line start table and binary-search line/column mapping ----
 
 /** The bytes of the line terminator at `i`, 0 if there is none: LF, CRLF, CR, U+2028, U+2029 (what ends a line in TypeScript). */

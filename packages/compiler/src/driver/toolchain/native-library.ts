@@ -30,8 +30,6 @@ export interface LibraryAbi {
   readonly version: string;
 }
 
-const RUSTC = /^rustc /;
-
 function describeAbi(version: unknown, layout: unknown): string {
   return `Typelith ${String(version)} (ABI ${String(layout)})`;
 }

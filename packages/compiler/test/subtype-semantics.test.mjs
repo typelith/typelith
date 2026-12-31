@@ -6,7 +6,7 @@ import {
   ADMITS_BOOLEAN, ADMITS_STRING, MEM_OPTIONAL, MEM_READONLY, OBJ_ADMITS_SHIFT, TUP_REQ, TypeTable,
 } from "../src/hir/types/types.ts";
 import { makeDefKey, makeModuleKey } from "../src/hir/ids.ts";
-import { createTableContext } from "../src/hir/types/template-match.ts";
+import { createTableContext } from "./fixtures/hir.mjs";
 import { classifyConvert, isSubtypeOf } from "../src/hir/types/subtype-driver.ts";
 
 describe("subtype rules tied to the value semantics", () => {

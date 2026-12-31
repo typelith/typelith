@@ -49,7 +49,7 @@ import {
   TypeTable,
 } from "../src/hir/types/types.ts";
 import { classifyConvert, isSubtypeOf } from "../src/hir/types/subtype-driver.ts";
-import { createTableContext } from "../src/hir/types/template-match.ts";
+import { createTableContext } from "./fixtures/hir.mjs";
 import { compileSource } from "./support/front-end.mjs";
 
 const MOD_APP = makeModuleKey("app", "src/main.ts");

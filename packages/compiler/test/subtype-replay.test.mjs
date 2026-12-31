@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { TypeTable, TY_ARRAY, TY_TPARAM, TY_DELAYED, DELAYED_AWAITED } from "../src/hir/types/types.ts";
 import { isSubtypeOf, subtypeEvidence } from "../src/hir/types/subtype-driver.ts";
 import { replaySubtype, subtypeRowOk } from "../src/hir/types/subtype.gen.ts";
-import { createTableContext } from "../src/hir/types/template-match.ts";
+import { createTableContext } from "./fixtures/hir.mjs";
 import { programViewOf } from "../src/mir/ir/program-view.ts";
 import { FrozenClassHierarchy } from "../src/fe/assemble/classes.ts";
 

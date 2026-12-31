@@ -294,18 +294,6 @@ export class MirBody {
     return this.newBlockIn(this.unwindBlock(template));
   }
 
-  /** Split one normal edge. Keep the original arguments on the jump out. */
-  splitEdge(from: number, edgeIdx: number): number {
-    const edges = this.edges(from);
-    const edge = edges[edgeIdx];
-    if (edge === undefined) throw new RangeError(`missing edge ${edgeIdx} from b${from}`);
-    const mid = this.newBlockLike(from);
-    edges[edgeIdx] = { target: mid, args: [] };
-    this.setEdges(from, edges);
-    this.setTerm(mid, T_JUMP, -1, this.encodeEdge(edge), -1);
-    return mid;
-  }
-
   newBlockIn(unwindBlock: number): number {
     const id = this.blockCount;
     for (let i = 0; i < BLOCK_W; i++) this.blocks.push(0);

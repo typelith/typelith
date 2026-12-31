@@ -8,9 +8,9 @@ import {
 } from "../src/hir/ids.ts";
 import { sha256Utf8 } from "../src/hir/shared/hash.ts";
 import { COMPILER_HIR_VERSION } from "../src/fe/base.ts";
+import * as diag from "../src/fe/diag.ts";
 import {
   computeLineStartsUtf8,
-  FRONTEND_DIAG_CODES,
   resolveRawDiag,
   sortDiagnostics,
   TSS0005,
@@ -42,6 +42,8 @@ import {
   IncrementalPlanState,
 } from "../src/fe/plan.ts";
 
+const FRONTEND_DIAG_CODES = Object.values(diag).filter((v) => typeof v === "string" && v.startsWith("TSS"));
+
 describe("@typelith/compiler/fe diag", () => {
   it("exports all required frontend and macro diagnostic codes", () => {
     assert.equal(TSS0005, "TSS0005");
@@ -59,12 +61,12 @@ describe("@typelith/compiler/fe diag", () => {
     assert.equal(TSS1085, "TSS1085");
     assert.equal(TSS1088, "TSS1088");
     assert.equal(TSS1089, "TSS1089");
-    assert.equal(Object.keys(FRONTEND_DIAG_CODES).length, 15);
+    assert.equal(FRONTEND_DIAG_CODES.length, 15);
   });
 
   it("the rules of the subset give no code of the front end to another rule", () => {
     // A code that the other parts of the front end report too must be the same rule (TSS1037: the check of a constant regex runs in both).
-    const rules = Object.entries(RULES), front = new Set(Object.values(FRONTEND_DIAG_CODES));
+    const rules = Object.entries(RULES), front = new Set(FRONTEND_DIAG_CODES);
     assert.ok(rules.length > 40, `${rules.length} rules`);
     assert.ok(front.has(TSS1038) && front.has(TSS1088));
     assert.deepEqual(rules.filter(([, rule]) => front.has(rule.code)).map(([name, rule]) => [name, rule.code]), [["regexSyntax", TSS1037]]);

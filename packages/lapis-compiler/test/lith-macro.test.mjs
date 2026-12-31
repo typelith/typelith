@@ -307,7 +307,7 @@ test("dev signal<State<string>> keeps the checked value type through signalAt, w
     ] });
     const cls = tt.internClass(instance);
     const fields = tt.internObject({ members: [{ name: "status", type: loading }, { name: "value", type: undef }] });
-    resolver.typeCtx = T.createTableContext(tt, {
+    resolver.typeCtx = ({ getType: (id) => tt.getType(id),
       expandIface: def => def === state ? row : undefined,
       expandNominalStructure: def => def === instance ? fields : undefined,
     });

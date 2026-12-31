@@ -53,7 +53,7 @@ import {
   createTirBuilder,
   emitHeadSlice,
   encodeTreeSeg,
-  isTirOnlyKind,
+  ALLOW_TIR,
   makeDefKey,
   makeModuleKey,
   schemaOf,
@@ -788,7 +788,7 @@ describe("FrontendSession & compileModuleTirToHir end-to-end multi-module pipeli
       assert.equal(hirCheck.ok, true, `verifyHirSeg failed on ${modKey}: ${JSON.stringify(hirCheck.diagnostics)}`);
 
       for (const k of collectSegNodeKinds(hirSeg)) {
-        assert.equal(isTirOnlyKind(k), false, `unlowered TIR kind ${schemaOf(k).name} in ${modKey}`);
+        assert.equal(schemaOf(k).stageMask === ALLOW_TIR, false, `unlowered TIR kind ${schemaOf(k).name} in ${modKey}`);
         assert.notEqual(schemaOf(k).stageMask & ALLOW_HIR, 0);
       }
     }

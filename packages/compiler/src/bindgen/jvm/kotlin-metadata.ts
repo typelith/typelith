@@ -116,21 +116,6 @@ export function decodeD1(d1: readonly string[]): Uint8Array {
   return out;
 }
 
-/** The legacy 7-to-8 packing (BitEncoding.encode8to7 + addModuloByte(…, 1)): the inverse of the non-UTF-8 branch above. */
-export function encodeD1Legacy(bytes: Uint8Array): string {
-  const n = Math.ceil((bytes.length * 8) / 7);
-  let s = "";
-  for (let g = 0; g < n; g++) { // the bytes' bit stream, LSB first, in 7-bit groups
-    let v = 0;
-    for (let k = 0; k < 7; k++) {
-      const bit = g * 7 + k;
-      if ((((bytes[bit >>> 3] ?? 0) >>> (bit & 7)) & 1) !== 0) v |= 1 << k;
-    }
-    s += String.fromCharCode((v + 1) & 0x7f);
-  }
-  return s;
-}
-
 // ---- protobuf ----
 
 class Pb {
@@ -433,36 +418,4 @@ export function kotlinMetadata(annotations: readonly Annotation[]): KotlinMetada
   const d = new Decoder(names);
   const rest = new Pb(bytes, r.pos);
   return kind === 1 ? { kind, version, cls: d.cls(rest), pkg: undefined } : { kind, version, cls: undefined, pkg: d.pkg(rest) };
-}
-
-// ---- encoding (test fixtures: the inverse of the subset above) ----
-
-/** A protobuf message writer for hand-encoded metadata fixtures. */
-export class PbWriter {
-  readonly out: number[] = [];
-  varint(v: number): this {
-    let x = v < 0 ? BigInt.asUintN(64, BigInt(v)) : BigInt(v);
-    do {
-      const b = Number(x & 0x7fn);
-      x >>= 7n;
-      this.out.push(x === 0n ? b : b | 0x80);
-    } while (x !== 0n);
-    return this;
-  }
-  int(field: number, v: number): this { return this.varint(field << 3).varint(v); }
-  msg(field: number, m: PbWriter | Uint8Array): this {
-    const bytes = m instanceof PbWriter ? m.out : [...m];
-    this.varint((field << 3) | 2).varint(bytes.length);
-    this.out.push(...bytes);
-    return this;
-  }
-  str(field: number, s: string): this { return this.msg(field, new TextEncoder().encode(s)); }
-  bytes(): Uint8Array { return new Uint8Array(this.out); }
-}
-
-/** `d1` in UTF-8 mode (what current kotlinc writes): U+0000 then one char per byte. */
-export function encodeD1(bytes: Uint8Array): string[] {
-  let s = "\u0000";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return [s];
 }

@@ -26,10 +26,6 @@ export function quoteStr(s: string): string {
   return `${out}"`;
 }
 
-function quoteStrList(items: readonly string[]): string {
-  return `[${items.map(quoteStr).join(",")}]`;
-}
-
 /** The public `@typelith/compiler/*` subpaths exposed to typed macros on both Node and bootstrap hosts. */
 export const MACRO_COMPILER_SUBPATHS: readonly (readonly [string, string])[] = [
   ["@typelith/compiler/hir", "hir/macro-sdk.ts"],

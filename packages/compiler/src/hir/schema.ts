@@ -30,20 +30,6 @@ export type Shape =
   | typeof SH_CALL_RECV
   | typeof SH_STRUCT;
 
-export const ALL_SHAPES = [
-  SH_NONE,
-  SH_BITS64,
-  SH_SCALAR1,
-  SH_UNARY,
-  SH_BINARY,
-  SH_NODE_STR,
-  SH_SLICE,
-  SH_HEAD_SLICE,
-  SH_CALL,
-  SH_CALL_RECV,
-  SH_STRUCT,
-] as const;
-
 // ---- 2. Syntactic categories and stage masks ----
 
 export const CAT_EXPR = 1 as const;      // 1 << 0: expression
@@ -223,7 +209,6 @@ export const TK_DECORATOR = 102 as const;
 
 export const MIN_NODE_KIND = 1;
 export const MAX_NODE_KIND = 102;
-export const NODE_KIND_COUNT = 102;
 
 export type TirOnlyKind =
   | typeof TK_NO_SUB_TEMPLATE | typeof TK_TEMPLATE | typeof TK_TAGGED_TEMPLATE | typeof TK_REGEX
@@ -627,22 +612,6 @@ export function schemaOf(kind: NodeKind): NodeSchema {
 
 export function isAllowedInTir(kind: NodeKind): boolean {
   return (schemaOf(kind).stageMask & ALLOW_TIR) !== 0;
-}
-
-export function isAllowedInHir(kind: NodeKind): boolean {
-  return (schemaOf(kind).stageMask & ALLOW_HIR) !== 0;
-}
-
-export function isTirOnlyKind(kind: NodeKind): kind is TirOnlyKind {
-  return schemaOf(kind).stageMask === ALLOW_TIR;
-}
-
-export function isHirOnlyKind(kind: NodeKind): kind is HirOnlyKind {
-  return schemaOf(kind).stageMask === ALLOW_HIR;
-}
-
-export function isSharedKind(kind: NodeKind): kind is SharedNodeKind {
-  return schemaOf(kind).stageMask === ALLOW_BOTH;
 }
 
 export function packKindFlags(kind: NodeKind, flags = 0): number {
