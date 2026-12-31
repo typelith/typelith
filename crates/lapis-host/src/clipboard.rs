@@ -1,7 +1,7 @@
 //! The desktop session's system clipboard (`@lapisui/clipboard`): one process-wide backend picked on first use. It runs
 //! on its own connection and thread, so it works with or without a Lapis window, and the window's text fields use the same
 //! one for copy / paste (`edit_route::EditHooks`). Linux: X11 (the CLIPBOARD selection, ICCCM incl. INCR) and
-//! Wayland (ext-data-control-v1, which needs no keyboard focus). macOS: the general pasteboard. Everywhere else, and on a headless box, there is none and
+//! Wayland (ext- or wlr-data-control, which needs no keyboard focus). macOS: the general pasteboard. Everywhere else, and on a headless box, there is none and
 //! `system()` is `None` (the caller keeps its in-process fallback or reports the capability as unsupported).
 
 /// What a read or a `has` asks for.

@@ -1,5 +1,5 @@
 // Linux: the desktop session's clipboard through the Lapis host: X11's CLIPBOARD
-// selection (ICCCM, INCR for big payloads) or Wayland's ext-data-control-v1, both in crates/lapis-host `clipboard` on a connection
+// selection (ICCCM, INCR for big payloads) or Wayland's data-control (ext or wlr), both in crates/lapis-host `clipboard` on a connection
 // and thread of their own, so no window is needed and the Lapis text fields share the same clipboard. A session without a usable
 // protocol (headless; GNOME on Wayland without Xwayland) is UNSUPPORTED_OS, never an in-process pretend clipboard.
 // Honest options: `sensitive` marks the selection with the x-kde-passwordManagerHint target (clipboard managers that follow

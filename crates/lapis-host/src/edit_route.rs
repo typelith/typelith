@@ -871,7 +871,7 @@ impl EditPlatform for EditHooks {
             i.reset();
         }
     }
-    // The session's system clipboard when there is one (lapis-host `clipboard`: X11 CLIPBOARD, Wayland ext-data-control); a headless
+    // The session's system clipboard when there is one (lapis-host `clipboard`: X11 CLIPBOARD, Wayland data-control); a headless
     // or protocol-less process keeps the in-process text.
     fn pasteboard_has_text(&self) -> bool {
         match crate::clipboard::system() {
