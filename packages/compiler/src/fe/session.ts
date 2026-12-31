@@ -567,11 +567,11 @@ export class FrontendSession {
     const handlerEnv: WorkerHandlerEnv = {
       ...inputs, macros: this.host.macros, macroRegistry: this.macros.macroRegistry,
       importTriggers: this.macros.macroImportTriggers, macroOptions: this.macros.macroOptions,
-      maxMacroDepth: options.maxMacroDepth, t4Helpers: options.t4Helpers, t5Options: options.t5Options,
+      maxMacroDepth: options.maxMacroDepth,
     };
     const workers = this.host.workers;
     if (workers.sharesCallerEnv === true && typeof workers.mapTasks === "function") {
-      return workers.mapTasks(tasks, (task) => compileModuleTirToHir({ ...handlerEnv, ...task, t5Options: { ...handlerEnv.t5Options, validateRegExp: this.host.validateRegExp } }));
+      return workers.mapTasks(tasks, (task) => compileModuleTirToHir({ ...handlerEnv, ...task, validateRegExp: this.host.validateRegExp }));
     }
     const programBacking = tasks[0]!.program.sharedBacking(handlerEnv.sharedHir ?? false);
     const moduleTirBackings = tirBackingsOf(modules);
@@ -1187,8 +1187,7 @@ export class FrontendSession {
           verifyFull,
           file: finMod as string,
           platformConsts,
-          t4Helpers: this.sessionOpts.t4Helpers,
-          t5Options: { ...this.sessionOpts.t5Options, validateRegExp: this.host.validateRegExp },
+          validateRegExp: this.host.validateRegExp,
           stdBind,
           libModules,
           sharedHir: useShared,

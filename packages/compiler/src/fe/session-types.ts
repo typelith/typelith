@@ -4,8 +4,6 @@ import { TreeSeg, type DefKey, type CompilerCacheVersion, type Sha256Hex, type M
 import type { SubtypeDivergence } from "../hir/verify/verify.ts";
 import { AssembledProgram, ProgramIndex, type AssembleProgramOptions } from "./assemble/program.ts";
 import type { FileChange, FileRole, FrontendDiag } from "./base.ts";
-import type { T4DesugarHelpers } from "./passes/t4/t4-loops.ts";
-import type { T5BindOptions } from "./passes/t5/t5-calls.ts";
 import type { PlatformConstValue } from "./worker/compile-module.ts";
 import { ModuleKeys, type PackageOptions } from "./spec/module-keys.ts";
 import { StdIndex } from "./assemble/stdlib.ts";
@@ -121,8 +119,6 @@ export interface FrontendSessionOptions {
   readonly platformConsts?: ReadonlyMap<DefKey | string, PlatformConstValue> | undefined;
   readonly packageOptions?: PackageOptions | undefined;
   readonly assembleOptions?: AssembleProgramOptions | undefined;
-  readonly t4Helpers?: T4DesugarHelpers | undefined;
-  readonly t5Options?: T5BindOptions | undefined;
   readonly sharedBuffers?: boolean | undefined;
   readonly nativeReachability?: (program: AssembledProgram, lib: StdIndex["lib"]) => NativeReachability;
   /** Lower against the complete cached std declaration universe, then retain real HIR reachability. */

@@ -1,6 +1,6 @@
 // WorkerHandlerEnv ⇄ WorkerEnvWire (fe/host.ts): the only encoding of the module compile environment across Workers. The session calls toWire before dispatching to the pool,
 // and the Worker side (the "fe" task of the driver task pool in driver/workers/worker-tasks.ts, or a concurrent pool in tests) calls fromWire and then executeWorkerModulePayload.
-// Things that cannot cross: function-valued options (t4Helpers, t5Options) are an ICE, not silently dropped; the in-process ProgramIndex (program) is not sent, the Worker restores it
+// Things that do not cross: `validateRegExp` is a function of the host, and each side has its own; the in-process ProgramIndex (program) is not sent, the Worker restores it
 // from payload.programBacking (once per batch); the macro runner belongs to the pool, only whether it is Noop is sent (see WorkerEnvWire in host.ts).
 
 import { NoopMacroRunner, type WorkerEnvWire } from "./host.ts";
@@ -8,9 +8,6 @@ import { StdIndex } from "./assemble/stdlib.ts";
 import type { WorkerHandlerEnv } from "./worker/compile-module.ts";
 
 export function workerEnvToWire(env: WorkerHandlerEnv): WorkerEnvWire {
-  if (env.t4Helpers !== undefined || env.t5Options !== undefined) {
-    throw new Error("[ICE] t4Helpers / t5Options carry functions and cannot be sent to a worker pool; use the in-process InlineSerialWorkerPool");
-  }
   return {
     macroRunner: env.macros === undefined || env.macros instanceof NoopMacroRunner ? "noop" : "host",
     macroRegistry: env.macroRegistry && [...env.macroRegistry],
