@@ -11,6 +11,7 @@ import { pathToFileURL } from "node:url";
 import { launch } from "../../../tools/inspector/inspect-harness.mjs";
 import { openSocket } from "../../../tools/inspector/inspector-client.mjs";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
+import { madeAnew } from "./support/hir-cache.mjs";
 
 const packages = resolve(import.meta.dirname, "../..");
 
@@ -88,7 +89,7 @@ test("a program of an installed toolchain stops at a breakpoint", { timeout: 300
 });
 
 test("an installed toolchain builds and runs the lapis template outside the checkout", t => {
-  const { app, run, lith } = installed(t);
+  const { app, root, run, lith } = installed(t);
   const nodeModules = join(app, "node_modules");
   install(join(packages, "lapis"), nodeModules);
   const compiler = install(join(packages, "lapis-compiler"), nodeModules);
@@ -99,18 +100,29 @@ test("an installed toolchain builds and runs the lapis template outside the chec
   const main = join(app, "src/main.tsx");
   const template = readFileSync(main, "utf8");
   assert.ok(template.includes("await app.closed;"), template);
-  writeFileSync(main, template.replace("await app.closed;", 'await app.nextFrame();\napp.close();\nawait app.closed;\nconsole.log("ran");'));
+  writeFileSync(main, template.replace("await app.closed;", 'await app.nextFrame();\napp.close();\nawait app.closed;\nconsole.log("ran", words(), typeof Mono);')
+    + 'import { words } from "./words.js";\nimport { Mono } from "./mono.js";\n');
+  writeFileSync(join(app, "src/words.ts"), 'export const words = (): string => "words";\n');
+  writeFileSync(join(app, "src/mono.tsx"), 'import { Text } from "@lapisui/core";\nexport const Mono = () => <Text class="font-mono">mono</Text>;\n');
 
   const output = join(app, "program");
   for (const profile of ["--dev", "--release"]) {
     run(lith, ["build", "src/main.tsx", profile, "-o", output]);
-    assert.equal(run(output, [], { LITH_UI_WINDOW: "0", LITH_UI_RENDERER: "reference" }).stdout, "ran\n", profile);
+    assert.equal(run(output, [], { LITH_UI_WINDOW: "0", LITH_UI_RENDERER: "reference" }).stdout, "ran words function\n", profile);
   }
 
-  // a data file of a macro package is an input: once it changed, no module's cached expansion is used
-  // the project's front end is the last to report: a build that compiles the macro program reports that one first
-  const cached = () => Number([...run(lith, ["build", "src/main.tsx", "-o", output]).stderr.matchAll(/frontend cache: .*?hir (\d+)\//g)].at(-1)?.[1]);
-  assert.ok(cached() > 0, "an unchanged project reuses its modules");
-  appendFileSync(join(compiler, "data/lith-mono.txt"), "# changed\n");
-  assert.equal(cached(), 0);
+  // A data file of a macro package is an input: once it changed, the program has the new content. The modules that use macros are made anew,
+  // and those that use none are kept. The marks go into the font table: the macros write it into a program that
+  // has mono text, without the comment lines.
+  const data = join(compiler, "data/lith-mono.txt");
+  const build = profile => madeAnew(join(root, "cache"), () => run(lith, ["build", "src/main.tsx", profile, "-o", output]));
+  assert.deepEqual(build("--dev"), [], "an unchanged project reuses its modules");
+  for (const profile of ["--dev", "--release"]) {
+    const mark = `changedFor${profile.slice(2)}`;
+    appendFileSync(data, mark + "\n");
+    const made = build(profile);
+    assert.ok(readFileSync(output).includes(mark), `${profile}: the program has the old data`);
+    for (const key of ["app:src/main.tsx", "app:src/mono.tsx"]) assert.ok(made.includes(key), made.join(" "));
+    assert.deepEqual(made.filter(key => key.startsWith("std:") || key === "app:src/words.ts"), [], "these use no macro");
+  }
 });
