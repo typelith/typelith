@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
+import { TEMP } from "../lib/temp-dir.mjs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -87,7 +87,7 @@ const CLOCK = process.env.LITH_WARM_CHECK_CLOCK === "1";
 
 test("stateless debugger, warm check and concurrent Git worktrees", { timeout: 240000 }, async t => {
   const counted = !CLOCK;
-  const base = realpathSync(mkdtempSync(join(tmpdir(), "inspect-session-")));
+  const base = mkdtempSync(join(TEMP, "inspect-session-"));
   const a = join(base, "a"), b = join(base, "b");
   execFileSync("git", ["init", "-q", a]);
   execFileSync("git", ["-C", a, "worktree", "add", "--orphan", "-b", "second", b]);
@@ -426,7 +426,7 @@ test("hover, move and drag drive hover styles, Tooltip, Menu, the cursor and its
 });
 
 test("plain dev reports live diagnostics and restarts for new ABI and shard", { timeout: 300000 }, async t => {
-  const dir = mkdtempSync(join(tmpdir(), "lith-restart-"));
+  const dir = mkdtempSync(join(TEMP, "lith-restart-"));
   const file = join(dir, "main.ts");
   const project = join(dir, "tsconfig.json");
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "restart", type: "module",

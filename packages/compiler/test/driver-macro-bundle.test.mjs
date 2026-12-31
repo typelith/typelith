@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempDisposableSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { TEMP } from '../../../tools/lib/temp-dir.mjs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { runCli } from '../src/driver/cli.ts';
@@ -51,7 +51,7 @@ test('#1: macro_worker_main.ts imports zero #ffi, zero packages/llvm, zero macro
 });
 
 test('#5: MacroBundleCache warm load takes < 5 ms with 0 the checker and 0 LLVM', () => {
-  using tmp = mkdtempDisposableSync(join(tmpdir(), 'lith-macro-bundle-'));
+  using tmp = mkdtempDisposableSync(join(TEMP, 'lith-macro-bundle-'));
   const dir = tmp.path;
   const host = createNodeDriverHost();
   const cache = openTier0(host, dir);
@@ -103,8 +103,8 @@ test('sessionOptionsFingerprint folds macroImplHash/macroRegistry/nativeReachabi
 });
 
 test('Tier0 L1/L2 cache and multi-core DriverFrontendPool work together with typed macros', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'lith-macro-pool-'));
-  const cacheDir = mkdtempSync(join(tmpdir(), 'lith-macro-pool-cache-'));
+  const dir = mkdtempSync(join(TEMP, 'lith-macro-pool-'));
+  const cacheDir = mkdtempSync(join(TEMP, 'lith-macro-pool-cache-'));
   const host = createNodeCliHost();
   const pool = TaskPool.open(host.workers, { libllvm: undefined }, 2);
   try {
@@ -216,7 +216,7 @@ test('Tier0 L1/L2 cache and multi-core DriverFrontendPool work together with typ
 });
 
 test('rounds of a program with a macro prelude go on from the last round and agree with a fresh assembly', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'lith-macro-prelude-'));
+  const dir = mkdtempSync(join(TEMP, 'lith-macro-prelude-'));
   const host = createNodeCliHost();
   let items = ['a'];
   const expander = InProcessMacroExpander.of([{
@@ -377,8 +377,8 @@ test('E2E: package.json auto-discovery + driver/cli.ts expands @tracked accessor
   const host = createNodeCliHost();
   factoryArchive(); // the build below links it; a missing or stale archive fails here, by name
 
-  const root = mkdtempSync(join(tmpdir(), 'lith-d60-e2e-'));
-  const cacheDir = mkdtempSync(join(tmpdir(), 'lith-d60-cache-'));
+  const root = mkdtempSync(join(TEMP, 'lith-d60-e2e-'));
+  const cacheDir = mkdtempSync(join(TEMP, 'lith-d60-cache-'));
   try {
     const tsconfig = writeDemoUiApp(root, host.baseTsconfig);
     const out1 = join(root, 'app1');
@@ -512,7 +512,7 @@ test('MacroWorkerPool does not publish a failed init to a same-turn caller', asy
 
 test('on the native host the back end, libLLVM and a data file of a macro package are part of the macro identity', async () => {
   const node = createNodeCliHost();
-  using tmp = mkdtempDisposableSync(join(tmpdir(), 'lith-macro-identity-'));
+  using tmp = mkdtempDisposableSync(join(TEMP, 'lith-macro-identity-'));
   const root = tmp.path;
   const tsconfig = writeDemoUiApp(root, node.baseTsconfig);
   const data = join(root, 'app/node_modules/demo-ui/table.txt');
