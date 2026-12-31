@@ -89,7 +89,7 @@ pub(super) fn text_paint(ui: &Ui, i: u32, first: bool) -> (u32, Option<crate::wi
     let mut motion = None;
     let mut delay = 0.0;
     while p != 0 {
-        let s = ui.cs(p);
+        let s = ui.props_at(p);
         if !first && motion.is_none() && s.transition as u32 & T_COLOR != 0 {
             motion = style_motion(s);
             if motion.is_some() {
@@ -116,7 +116,7 @@ pub(super) fn position_lines(
     let w = ui.box_at(i, 2);
     let parent = ui.link(0, i);
     // as in CSS, `text-overflow` needs a box that clips
-    let ellipsis = parent != 0 && ui.cs(parent).text_overflow == 1 && super::hit_test::overflow(ui.cs(parent)) != 0;
+    let ellipsis = parent != 0 && ui.props_at(parent).text_overflow == 1 && super::hit_test::overflow(ui.props_at(parent)) != 0;
     position_fragment(ui, w, ellipsis, units, fragment, [fs, lh, fk], base, decorated, width, dots_width, continuation, emit)
 }
 

@@ -167,7 +167,7 @@ pub(crate) fn emit_inline_paint(ui: &mut Ui, i: u32, first: bool) -> Option<Comm
     let is_owner = pl.owner == i;
     let b = pl.boxes.iter().position(|b| b.node == i)?;
     let bx = pl.boxes[b].clone();
-    let s = ui.cs(i);
+    let s = ui.props_at(i);
     let origin = if is_owner { pl.origin } else { [0.0; 2] };
     let mut shapes: Vec<InlineShape> = vec![];
     // backgrounds (spans only: the owner's is its SetPaint), slice ends get the corners and the horizontal padding
@@ -197,7 +197,7 @@ pub(crate) fn emit_inline_paint(ui: &mut Ui, i: u32, first: bool) -> Option<Comm
         let mut d = 0;
         let mut p = i;
         while p != 0 {
-            let ps = ui.cs(p);
+            let ps = ui.props_at(p);
             if ps.mask4 & T_TEXTDECORATION != 0 && ps.text_decoration != 0 {
                 d = p;
                 break;
@@ -212,7 +212,7 @@ pub(crate) fn emit_inline_paint(ui: &mut Ui, i: u32, first: bool) -> Option<Comm
     };
     let mut wavy = false;
     if bits != 0 && decl != 0 {
-        let ds = ui.cs(decl);
+        let ds = ui.props_at(decl);
         let color = if ds.mask4 & T_TEXTDECORATIONCOLOR != 0 { ds.text_decoration_color } else { super::super::text::text_paint(ui, decl, true).0 };
         let mut style = if ds.mask4 & T_TEXTDECORATIONSTYLE != 0 { ds.text_decoration_style as u32 } else { InlineLineStyle::Solid };
         if style == InlineLineStyle::Wavy {

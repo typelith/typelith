@@ -429,7 +429,7 @@ impl Producer {
         self.rows[idx].visited = self.frame;
         let h = ui.handle_of(i);
         let id = group_id(h as u32);
-        let mut s = ui.cs(i).clone();
+        let mut s = ui.props_at(i).clone();
         let first = self.rows[idx].sent == 0;
         let flags = if first {
             ui.flags_of(i) | D_ALL
@@ -740,7 +740,7 @@ fn hide_own_paint(command: &mut Command, id: u32) -> bool {
 fn text_color(ui: &Ui, i: u32) -> u32 {
     let mut p = ui.link(0, i);
     while p != 0 {
-        let s = ui.cs(p);
+        let s = ui.props_at(p);
         if s.mask & B_COLOR != 0 {
             return s.color;
         }

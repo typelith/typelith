@@ -332,9 +332,6 @@ impl Ui {
             self.touch(i, D_BOX);
         }
     }
-    pub fn cs(&self, i: u32) -> &StyleProps {
-        self.resolved.props(self.nodes[i as usize].style)
-    }
     /// The effective style of slot `i`.
     pub fn props_at(&self, i: u32) -> &StyleProps {
         self.resolved.props(self.nodes[i as usize].style)
@@ -758,7 +755,7 @@ impl Ui {
         let through = (self.link(0, c) != 0).then(|| (self.invisible_at(c), self.pointer_none_at(c)));
         self.unlink_siblings(c);
         self.set_link(0, c, p);
-        if self.nodes[c as usize].flags & F_TOUCHSUB != 0 || self.kind_of(c) != K_TEXT && self.cs(c).touch_min > 0.0 { self.mark_touch(c); }
+        if self.nodes[c as usize].flags & F_TOUCHSUB != 0 || self.kind_of(c) != K_TEXT && self.props_at(c).touch_min > 0.0 { self.mark_touch(c); }
         self.moves_linked(c, p, true);
         if b == 0 {
             let l = self.raw_link(2, p);
@@ -860,7 +857,7 @@ impl Ui {
         let i = self.need(h);
         self.unlink_siblings(i);
         if self.kind_of(i) == K_MARKER { return self.free_subtree(i); }
-        let st = self.cs(i);
+        let st = self.props_at(i);
         let animates = st.animation as u32 == ANIM_EXIT || st.transition as u32 & super::scene::T_OPACITY != 0;
         let style = (self.kind_of(i) != K_TEXT && animates && !self.exits.contains_key(&h)).then(|| st.clone());
         self.removed.push(Removed {
@@ -1049,7 +1046,7 @@ impl Ui {
             return None;
         }
         let p = self.merged(i, true);
-        if p.content_key() == self.cs(i).content_key() {
+        if p.content_key() == self.props_at(i).content_key() {
             None
         } else {
             Some(p)
@@ -1060,7 +1057,7 @@ impl Ui {
             return;
         }
         let old_id = self.nodes[i as usize].style;
-        let old = self.cs(i).clone();
+        let old = self.props_at(i).clone();
         let node = &self.nodes[i as usize];
         let x = node.extras;
         let private = (x != 0 && self.extras.inline(x).count() != 0) || self.palettes.contains_key(&self.handle_of(i)) || self.exits.contains_key(&self.handle_of(i));
@@ -1104,7 +1101,7 @@ impl Ui {
             id
         };
         self.nodes[i as usize].style = id;
-        let new = self.cs(i).clone();
+        let new = self.props_at(i).clone();
         if new.rel as u32 & REL_PAD != 0 {
             self.nodes[i as usize].flags |= F_RELPAD;
         } else {
@@ -1253,7 +1250,7 @@ impl Ui {
     }
     pub(crate) fn in_hidden_tree(&self, mut i: u32) -> bool {
         while i != 0 {
-            if self.cs(i).display as u32 == DISPLAY_NONE {
+            if self.props_at(i).display as u32 == DISPLAY_NONE {
                 return true;
             }
             i = self.link(0, i);
@@ -1273,7 +1270,7 @@ impl Ui {
         if self.styles.group_count() == 0 {
             return;
         }
-        let (groups, peers) = (self.cs(i).groups, self.cs(i).peers);
+        let (groups, peers) = (self.props_at(i).groups, self.props_at(i).peers);
         if groups != 0 {
             self.push_groups(i);
         }
@@ -1285,7 +1282,7 @@ impl Ui {
         self.nodes[i as usize].groups
             | self.styles.group_out(
                 0,
-                self.cs(i).groups,
+                self.props_at(i).groups,
                 self.state_of(i),
                 self.nodes[i as usize].state2,
                 self.nodes[i as usize].data_state,
@@ -1324,7 +1321,7 @@ impl Ui {
                 }
                 run |= self.styles.group_out(
                     1,
-                    self.cs(c).peers,
+                    self.props_at(c).peers,
                     self.state_of(c),
                     self.nodes[c as usize].state2,
                     self.nodes[c as usize].data_state,
@@ -1555,7 +1552,7 @@ impl Ui {
         let old = std::mem::replace(&mut self.styles.environment, next);
         for i in 1..self.nodes.len() as u32 {
             if matches!(self.kind_of(i), K_FREE | K_MARKER | K_TEXT) { continue; }
-            let s = self.cs(i);
+            let s = self.props_at(i);
             if [s.pad_t_mode, s.pad_r_mode, s.pad_b_mode, s.pad_l_mode].into_iter()
                 .enumerate().any(|(edge, mode)| super::environment::EnvironmentLength::decode(edge, mode, 0.)
                     .is_some_and(|v| v.resolve(old) != v.resolve(next))) {
@@ -1582,7 +1579,7 @@ impl Ui {
         }
         for i in 1..self.nodes.len() as u32 {
             if !matches!(self.kind_of(i), K_FREE | K_MARKER | K_TEXT)
-                && self.cs(i).rel as u32 & REL_VP != 0
+                && self.props_at(i).rel as u32 & REL_VP != 0
             {
                 self.mark_layout(i);
             }
@@ -1639,7 +1636,7 @@ impl Ui {
         self.relative_pads[i as usize].copy_from_slice(pd);
     }
     pub fn pad_at(&self, i: u32, k: u32) -> f64 {
-        let s = self.cs(i);
+        let s = self.props_at(i);
         if s.rel as u32 & REL_PAD != 0 {
             self.relative_pads.get(i as usize).map_or(0.0, |p| p[k as usize] as f64)
         } else {

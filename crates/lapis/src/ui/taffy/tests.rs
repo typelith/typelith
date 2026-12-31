@@ -60,9 +60,8 @@ fn pad(u: &mut Ui, h: i64, v: f64) {
 #[test]
 fn style_access_borrows_the_resolved_style() {
     let mut u = Ui::default();
-    let h = el(&mut u, 0);
-    let i = u.index(h);
-    assert!(std::ptr::eq(u.cs(i), u.props_at(i)));
+    let (a, b) = (el(&mut u, 0), el(&mut u, 0));
+    assert!(std::ptr::eq(u.props_at(u.index(a)), u.props_at(u.index(b))));
 }
 
 #[test]
