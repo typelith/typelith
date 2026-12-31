@@ -1,4 +1,5 @@
 //! Shared HTTP/1.1 & HTTP/2 limits, TLS configuration (`ring` + built-in `webpki-roots`), transport dialing and buffered body reads.
+use rustls::pki_types::{pem::PemObject, CertificateDer};
 use crate::net::NetError;
 use bytes::Bytes;
 use std::{
@@ -38,9 +39,28 @@ pub(crate) fn tls_provider() -> Arc<rustls::crypto::CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }
 
+/// The certificates of the file that `NODE_EXTRA_CA_CERTS` names, trusted beside the built-in roots as in Node: read
+/// once, at the first TLS configuration. A file that cannot be read is warned about and otherwise ignored.
+fn extra_roots() -> &'static [CertificateDer<'static>] {
+    static EXTRA: OnceLock<Vec<CertificateDer<'static>>> = OnceLock::new();
+    EXTRA.get_or_init(|| {
+        // whoever starts a set-id program does not choose whom it trusts
+        #[cfg(unix)]
+        if nix::unistd::getuid() != nix::unistd::geteuid() || nix::unistd::getgid() != nix::unistd::getegid() {
+            return Vec::new();
+        }
+        let Some(path) = std::env::var_os("NODE_EXTRA_CA_CERTS").filter(|path| !path.is_empty()) else { return Vec::new() };
+        CertificateDer::pem_file_iter(&path).and_then(Iterator::collect).unwrap_or_else(|e| {
+            eprintln!("Warning: Ignoring extra certs from `{}`, load failed: {e}", path.to_string_lossy());
+            Vec::new()
+        })
+    })
+}
+
 pub fn builtin_root_store() -> rustls::RootCertStore {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    roots.add_parsable_certificates(extra_roots().iter().cloned());
     roots
 }
 
@@ -74,7 +94,6 @@ pub(crate) fn custom_tls_config(alpn: &[Vec<u8>], ca_pem: Option<&str>) -> Resul
         ca_opt => {
             let mut roots = builtin_root_store();
             if let Some(pem) = ca_opt {
-                use rustls::pki_types::{pem::PemObject, CertificateDer};
                 for cert in CertificateDer::pem_slice_iter(pem.as_bytes()) {
                     let cert = cert.map_err(|e| err("E_TLS", "tls", "", e.to_string()))?;
                     roots.add(cert).map_err(|e| err("E_TLS", "tls", "", e.to_string()))?;

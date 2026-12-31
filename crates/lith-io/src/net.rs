@@ -15,13 +15,16 @@ use parking_lot::Mutex;
 use std::os::fd::AsFd as Descriptor;
 #[cfg(windows)]
 use std::os::windows::io::AsSocket as Descriptor;
+use tokio::task::{AbortHandle, JoinSet};
 use std::{
+    collections::VecDeque,
     future::Future,
     net::SocketAddr,
     sync::Arc,
     task::{Context, Poll},
+    time::Duration,
 };
-use tokio::net::{TcpListener, TcpStream, UdpSocket};
+use tokio::net::{TcpListener, UdpSocket};
 #[cfg(unix)]
 use tokio::net::{UnixListener, UnixStream};
 use tokio_rustls::{TlsAcceptor, TlsConnector};
@@ -258,10 +261,48 @@ pub(crate) async fn accept<L: Descriptor, S>(
     .await
 }
 
-/// TLS handshakes a listener runs beside its accept loop; further clients wait in the backlog.
-const MAX_HANDSHAKES: usize = 256;
+/// TLS handshakes a listener runs beside its accept loop.
+pub(crate) const MAX_HANDSHAKES: usize = 256;
 
-fn meta_of(local: SocketAddr, remote: SocketAddr) -> SocketOpenMeta {
+/// The handshakes under way beside an accept loop, so that a silent or broken client delays nobody. When they are
+/// full the oldest gives way: clients that say nothing must not close the door to the next one.
+#[derive(Default)]
+pub(crate) struct Handshakes {
+    pending: JoinSet<Option<(ByteStream, SocketOpenMeta)>>,
+    /// Oldest first.
+    order: VecDeque<AbortHandle>,
+}
+
+impl Handshakes {
+    /// Starts one, with at most `max` (at least 1) under way; a client has `limit` to finish it.
+    pub(crate) fn start(&mut self, max: usize, limit: Duration, acceptor: TlsAcceptor, stream: ByteStream, mut meta: SocketOpenMeta) {
+        self.order.retain(|handshake| !handshake.is_finished());
+        while self.order.len() >= max.max(1) {
+            if let Some(oldest) = self.order.pop_front() {
+                oldest.abort();
+            }
+        }
+        self.order.push_back(self.pending.spawn(async move {
+            let stream = tokio::time::timeout(limit, acceptor.accept(stream)).await.ok()?.ok()?;
+            if let Some(p) = stream.get_ref().1.alpn_protocol() {
+                meta.alpn = String::from_utf8_lossy(p).into_owned();
+            }
+            Some((Box::new(stream) as ByteStream, meta))
+        }));
+    }
+
+    /// The next connection whose handshake succeeded; waits for ever while there is none. Cancel safe.
+    pub(crate) async fn next(&mut self) -> (ByteStream, SocketOpenMeta) {
+        while let Some(done) = self.pending.join_next().await {
+            if let Ok(Some(connection)) = done {
+                return connection;
+            }
+        }
+        std::future::pending().await
+    }
+}
+
+pub(crate) fn meta_of(local: SocketAddr, remote: SocketAddr) -> SocketOpenMeta {
     SocketOpenMeta {
         local_address: local.ip().to_string(),
         local_port: local.port(),
@@ -272,22 +313,13 @@ fn meta_of(local: SocketAddr, remote: SocketAddr) -> SocketOpenMeta {
     }
 }
 
-/// `None` for a client that fails the handshake or does not finish it in time.
-async fn server_handshake(acceptor: TlsAcceptor, stream: TcpStream, mut meta: SocketOpenMeta) -> Option<(ByteStream, SocketOpenMeta)> {
-    let stream = tokio::time::timeout(crate::http_common::TIMEOUT, acceptor.accept(stream)).await.ok()?.ok()?;
-    if let Some(p) = stream.get_ref().1.alpn_protocol() {
-        meta.alpn = String::from_utf8_lossy(p).into_owned();
-    }
-    Some((Box::new(stream) as ByteStream, meta))
-}
-
 enum ListenerInner {
     Tcp {
         std_listener: Mutex<Option<std::net::TcpListener>>,
         tokio_listener: std::sync::OnceLock<TcpListener>,
         local: SocketAddr,
         tls: Option<Mutex<Arc<rustls::ServerConfig>>>,
-        handshakes: tokio::sync::Mutex<tokio::task::JoinSet<Option<(ByteStream, SocketOpenMeta)>>>,
+        handshakes: tokio::sync::Mutex<Handshakes>,
     },
     #[cfg(unix)]
     Unix {
@@ -396,21 +428,17 @@ impl SocketListenerHandle {
                         let _ = stream.set_nodelay(true);
                         return Ok((Box::new(stream) as ByteStream, meta_of(*local, remote)));
                     };
-                    // A silent or broken client neither delays the next one nor fails the listener. The handshakes live
-                    // in the listener, so a dropped `accept` loses none of them.
-                    let mut pending = handshakes.lock().await;
+                    // The handshakes live in the listener, so a dropped `accept` loses none of them.
+                    let mut handshakes = handshakes.lock().await;
                     loop {
                         tokio::select! {
-                            Some(done) = pending.join_next(), if !pending.is_empty() => {
-                                if let Ok(Some(connection)) = done {
-                                    return Ok(connection);
-                                }
-                            }
-                            incoming = accept(listener, TcpListener::poll_accept), if pending.len() < MAX_HANDSHAKES => {
+                            connection = handshakes.next() => return Ok(connection),
+                            incoming = accept(listener, TcpListener::poll_accept) => {
                                 let (stream, remote) = incoming?;
                                 let _ = stream.set_nodelay(true);
                                 let acceptor = TlsAcceptor::from(tls.lock().clone());
-                                pending.spawn(server_handshake(acceptor, stream, meta_of(*local, remote)));
+                                let meta = meta_of(*local, remote);
+                                handshakes.start(MAX_HANDSHAKES, crate::http_common::TIMEOUT, acceptor, Box::new(stream), meta);
                             }
                         }
                     }

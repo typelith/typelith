@@ -6,6 +6,7 @@ use parking_lot::Mutex;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::Notify;
 use tokio::time::Instant;
 
 const MAX_IDLE: usize = 32;
@@ -39,7 +40,32 @@ struct SharedH2 {
 
 pub(super) enum CheckedOut {
     H1(H1Connection),
-    H2(H2Sender, Arc<AbortOnDrop>),
+    H2(H2Sender, H2Use),
+}
+
+/// A request's hold on a shared HTTP/2 connection. Its idle time starts again when the last one goes.
+pub(super) struct H2Use {
+    pool: Pool,
+    origin: Origin,
+    task: Option<Arc<AbortOnDrop>>,
+}
+
+impl H2Use {
+    pub(super) fn new(pool: &Pool, origin: Origin, task: Arc<AbortOnDrop>) -> Self {
+        Self { pool: pool.clone(), origin, task: Some(task) }
+    }
+}
+
+impl Drop for H2Use {
+    fn drop(&mut self) {
+        // before the lock, so that the sweeper counts this use as over
+        self.task.take();
+        let mut state = self.pool.0.lock();
+        if let Some(entry) = state.h2.iter_mut().find(|x| x.origin == self.origin) {
+            entry.deadline = Instant::now() + IDLE;
+            state.changed.notify_one();
+        }
+    }
 }
 
 #[derive(Default)]
@@ -47,6 +73,14 @@ struct State {
     idle: VecDeque<IdleH1>,
     h2: Vec<SharedH2>,
     sweeping: bool,
+    /// Wakes the sweeper: an entry may have a deadline again, or the pool is gone.
+    changed: Arc<Notify>,
+}
+
+impl Drop for State {
+    fn drop(&mut self) {
+        self.changed.notify_one();
+    }
 }
 
 /// Clone to share one client's sockets across requests.
@@ -60,7 +94,7 @@ impl Pool {
         state.h2.retain(|entry| !entry.sender.is_closed() && (Arc::strong_count(&entry.task) > 1 || entry.deadline > now));
         if let Some(entry) = state.h2.iter_mut().find(|x| x.origin == *origin) {
             entry.deadline = now + IDLE;
-            return Some(CheckedOut::H2(entry.sender.clone(), entry.task.clone()));
+            return Some(CheckedOut::H2(entry.sender.clone(), H2Use::new(self, origin.clone(), entry.task.clone())));
         }
         while let Some(i) = state.idle.iter().rposition(|x| x.origin == *origin) {
             let entry = state.idle.remove(i).unwrap();
@@ -83,16 +117,7 @@ impl Pool {
         }
         let deadline = now + IDLE;
         state.h2.push(SharedH2 { origin, sender, task, deadline });
-        self.ensure_sweeper(&mut state, deadline);
-    }
-
-    pub(super) fn touch_h2(&self, origin: &Origin) {
-        let mut state = self.0.lock();
-        let deadline = Instant::now() + IDLE;
-        if let Some(entry) = state.h2.iter_mut().find(|x| x.origin == *origin) {
-            entry.deadline = deadline;
-            self.ensure_sweeper(&mut state, deadline);
-        }
+        self.ensure_sweeper(&mut state);
     }
 
     fn put_h1(&self, origin: Origin, connection: H1Connection) {
@@ -108,39 +133,39 @@ impl Pool {
         }
         let deadline = Instant::now() + IDLE;
         state.idle.push_back(IdleH1 { origin, connection, deadline });
-        self.ensure_sweeper(&mut state, deadline);
+        self.ensure_sweeper(&mut state);
     }
 
-    fn ensure_sweeper(&self, state: &mut State, mut deadline: Instant) {
+    fn ensure_sweeper(&self, state: &mut State) {
         if state.sweeping {
+            state.changed.notify_one();
             return;
         }
         state.sweeping = true;
         let weak = Arc::downgrade(&self.0);
-        // Just one timer per pool. Never keep a client alive to reap it.
+        let changed = state.changed.clone();
+        // Just one task per pool. Never keep a client alive to reap it.
         tokio::spawn(async move {
             loop {
-                tokio::time::sleep_until(deadline).await;
-                let Some(pool) = weak.upgrade() else { return };
-                let mut state = pool.lock();
-                let now = Instant::now();
-                while state.idle.front().is_some_and(|x| x.deadline <= now) {
-                    state.idle.pop_front();
+                let next = {
+                    let Some(pool) = weak.upgrade() else { return };
+                    let mut state = pool.lock();
+                    let now = Instant::now();
+                    while state.idle.front().is_some_and(|x| x.deadline <= now) {
+                        state.idle.pop_front();
+                    }
+                    state.h2.retain(|entry| !entry.sender.is_closed() && (Arc::strong_count(&entry.task) > 1 || entry.deadline > now));
+                    // a connection in use has no deadline: the end of its last use notifies
+                    let shared = state.h2.iter().filter(|x| Arc::strong_count(&x.task) == 1).map(|x| x.deadline);
+                    state.idle.front().map(|x| x.deadline).into_iter().chain(shared).min()
+                };
+                match next {
+                    Some(deadline) => tokio::select! {
+                        _ = tokio::time::sleep_until(deadline) => {}
+                        _ = changed.notified() => {}
+                    },
+                    None => changed.notified().await,
                 }
-                state.h2.retain(|entry| !entry.sender.is_closed() && (Arc::strong_count(&entry.task) > 1 || entry.deadline > now));
-                let next_h1 = state.idle.front().map(|x| x.deadline);
-                let next_h2 = state.h2.iter().map(|x| x.deadline).min();
-                let next = match (next_h1, next_h2) {
-                    (Some(a), Some(b)) => Some(a.min(b)),
-                    (Some(a), None) => Some(a),
-                    (None, Some(b)) => Some(b),
-                    (None, None) => None,
-                };
-                let Some(next) = next else {
-                    state.sweeping = false;
-                    return;
-                };
-                deadline = next.max(now + Duration::from_millis(50));
             }
         });
     }
@@ -153,18 +178,13 @@ pub(super) enum LeaseKind {
         connection: H1Connection,
         reusable: bool,
     },
-    PoolH2 {
-        pool: Pool,
-        origin: Origin,
-        _task: Arc<AbortOnDrop>,
-    },
+    PoolH2 { _use: H2Use },
     Session {
         _task: Arc<AbortOnDrop>,
     },
 }
 
-/// Only successful EOF returns an HTTP/1.1 connection to the pool or refreshes
-/// an HTTP/2 connection's idle deadline.
+/// Only successful EOF returns an HTTP/1.1 connection to the pool.
 pub(super) struct Lease(pub(super) LeaseKind);
 
 impl Lease {
@@ -175,10 +195,29 @@ impl Lease {
                     pool.put_h1(origin, connection);
                 }
             }
-            LeaseKind::PoolH2 { pool, origin, .. } => {
-                pool.touch_h2(&origin);
-            }
-            LeaseKind::Session { .. } => {}
+            LeaseKind::PoolH2 { .. } | LeaseKind::Session { .. } => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{handshake_io, HandshakeResult};
+    use super::*;
+    use tokio::io::AsyncReadExt;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_shared_connection_lasts_while_it_is_used_and_then_one_idle_time() {
+        let (near, mut far) = tokio::io::duplex(1 << 16);
+        let HandshakeResult::H2(sender, task) = handshake_io(Box::new(near), true, "peer", None).await.unwrap() else { panic!("h2") };
+        let (pool, origin) = (Pool::default(), Origin { tls: true, host: "peer".into(), port: 443 });
+        pool.share_h2(origin.clone(), sender, task);
+        let used = pool.take(&origin).expect("shared");
+        let mut sent = Vec::new();
+        let mut closed = std::pin::pin!(far.read_to_end(&mut sent));
+        assert!(tokio::time::timeout(IDLE * 4, &mut closed).await.is_err(), "closed under a request");
+        drop(used);
+        assert!(tokio::time::timeout(IDLE - Duration::from_secs(1), &mut closed).await.is_err(), "closed at once");
+        tokio::time::timeout(Duration::from_secs(2), closed).await.expect("kept when idle").unwrap();
     }
 }

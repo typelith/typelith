@@ -13,7 +13,7 @@ pub use crate::http_common::{headers, INLINE, MAX_HEADERS, MAX_HEADER_BYTES, TIM
 use crate::http_common::{connect_any, custom_tls_config, dial_alpn, err, inline_body, resolve_socket_addrs, take_ready, AbortOnDrop, Io};
 mod pool;
 pub use pool::Pool;
-use pool::{CheckedOut, H1Connection, Lease, LeaseKind, Origin};
+use pool::{CheckedOut, H1Connection, H2Use, Lease, LeaseKind, Origin};
 pub use crate::probe::{Watched, REDIRECT_ERROR, REDIRECT_FOLLOW, REDIRECT_MANUAL};
 use crate::probe::{Fetching, RequestProbe};
 
@@ -188,7 +188,6 @@ async fn handshake_io(io: Box<dyn Io>, is_h2: bool, host: &str, closed: Option<C
         builder
             .timer(TokioTimer::new())
             .keep_alive_interval(crate::http_common::H2_PING_INTERVAL)
-            .keep_alive_while_idle(true)
             .initial_stream_window_size(crate::http_common::H2_STREAM_WINDOW)
             .initial_connection_window_size(crate::http_common::H2_CONNECTION_WINDOW)
             .max_header_list_size(MAX_HEADER_BYTES as u32);
@@ -269,11 +268,11 @@ async fn open(pool: &Pool, req: Request, timeouts: Timeouts) -> Result<(String, 
                 }
                 CheckedOut::H1(conn)
             }
-            Some(CheckedOut::H2(mut sender, task)) => {
+            Some(CheckedOut::H2(mut sender, used)) => {
                 if !matches!(tokio::time::timeout(timeouts.connect, sender.ready()).await, Ok(Ok(()))) {
                     continue;
                 }
-                CheckedOut::H2(sender, task)
+                CheckedOut::H2(sender, used)
             }
             None => match connect_pooled(&host, port, tls, timeouts).await? {
                 HandshakeResult::H1(sender, task) => CheckedOut::H1(H1Connection { sender, _task: task }),
@@ -282,7 +281,7 @@ async fn open(pool: &Pool, req: Request, timeouts: Timeouts) -> Result<(String, 
                         pool.share_h2(origin.clone(), sender.clone(), task.clone());
                     }
                     let _ = tokio::time::timeout(timeouts.connect, sender.ready()).await;
-                    CheckedOut::H2(sender, task)
+                    CheckedOut::H2(sender, H2Use::new(pool, origin.clone(), task))
                 }
             },
         };
@@ -333,14 +332,14 @@ async fn open(pool: &Pool, req: Request, timeouts: Timeouts) -> Result<(String, 
                     }
                 }
             }
-            CheckedOut::H2(mut sender, task) => {
+            CheckedOut::H2(mut sender, used) => {
                 let result = await_head(sender.send_request(hyper_req), &progress, timeouts.response_header, &host).await?;
                 match result {
                     Ok(resp) => {
                         if resp.status() == hyper::StatusCode::SWITCHING_PROTOCOLS {
                             return Err(err("E_PROTOCOL", "read", &host, "HTTP upgrades are not supported"));
                         }
-                        return Ok((host, resp, Lease(LeaseKind::PoolH2 { pool: pool.clone(), origin, _task: task })));
+                        return Ok((host, resp, Lease(LeaseKind::PoolH2 { _use: used })));
                     }
                     Err(e) => {
                         if reused && replay && (e.is_closed() || e.is_canceled() || e.is_incomplete_message()) {

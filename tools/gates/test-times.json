@@ -26,6 +26,7 @@
  "check/rt-entries": 3,
  "check/rust-sync": 3,
  "check/sab-generated": 0,
+ "check/system-declarations": 0,
  "check/std-bindings": 1,
  "check/std-top-level-let": 2,
  "check/test-discovery": 9,

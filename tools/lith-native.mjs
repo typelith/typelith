@@ -367,6 +367,8 @@ async function installShards(version = "dev") {
   if (!linux) installAllocator(join(prefix, "lib/lith", triple), clang);
   // The declarations of std, which a fresh checkout does not have
   await generate(["rt", "dts"]);
+  // internal-system.d.ts is checked in and made of this archive: a stale one would stop the build far from its cause
+  if (!opts.target) await generate(["internal-system"], true);
   return prefix;
 }
 

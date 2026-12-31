@@ -4,6 +4,8 @@ import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
+import { archiveSources, shardsProblem } from "../../build/liblith-cas.mjs";
+import { toolchain } from "../../lib/toolchain.mjs";
 import { passListHistory } from "../../corpus/passlist.mjs";
 import { checkBoundaries } from "../boundaries.mjs";
 import { checkCapabilityPlatforms } from "../capability-platforms.mjs";
@@ -235,6 +237,13 @@ function stdLetRatchet() {
   } catch (e) { return { ok: false, why: e.message }; }
 }
 
+/** packages/std/internal-system.d.ts is made of the runtime's archive, which this tier does not build. */
+function systemDeclarations() {
+  const { triple, libDir } = toolchain(), stale = existsSync(join(libDir, "manifest.json")) ? shardsProblem(libDir, archiveSources(root)) : `no runtime archive for ${triple}`;
+  if (stale) return { ok: true, leftOut: `packages/std/internal-system.d.ts is not compared, ${stale}; node tools/lith-native.mjs build` };
+  return node("tools/gen.mjs", "--only", "internal-system", "--check")();
+}
+
 let cleanup;
 export const suites = Object.fromEntries(Object.entries({
   ...Object.fromEntries(cleanupNames.map(name => [name, lists(() => (cleanup ??= checkCleanup(root))[name])])),
@@ -248,6 +257,7 @@ export const suites = Object.fromEntries(Object.entries({
   "tsc": tsc,
   "docs": docs,
   "std-bindings": node("tools/codegen/std-bindings.mjs"),
+  "system-declarations": systemDeclarations,
   "sab-generated": node("tools/gen.mjs", "--only", "sab,lapis-wire", "--check"),
   "checker-generated": node("tools/gen.mjs", "--only", "checker", "--check"),
   "unsafe-boundary": node("tools/gates/unsafe-boundary.mjs"),

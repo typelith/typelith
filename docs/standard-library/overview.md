@@ -69,7 +69,7 @@ The declarations in `packages/std/src/lith/` are the reference for signatures.
 
 Databases are in a separate package; see [databases](db.md).
 
-`fetch` and `lith:http` speak both HTTP/1.1 and HTTP/2, using `ring`-backed `rustls` and built-in WebPKI trust roots for TLS.
+`fetch` and `lith:http` speak both HTTP/1.1 and HTTP/2, using `ring`-backed `rustls` and built-in WebPKI trust roots for TLS. The certificate store of the system is not read. A program also trusts the PEM certificates of the file that the environment variable `NODE_EXTRA_CA_CERTS` names, read once at the first TLS connection; a file that cannot be read is warned about and ignored.
 
 ## Node APIs
 

@@ -21,7 +21,7 @@ vfs = ["fs", "dep:notify"]
 # Compression (lith:compress): gzip / zlib / raw deflate (flate2's pure Rust backend miniz_oxide),
 # Brotli and Zstandard (brotli / zstd); CRC-32 (crc32fast) is not behind a feature, see below
 compress = ["dep:flate2", "dep:brotli", "dep:zstd", "dep:tar", "tokio-util/io-util"]
-net = ["nix/zerocopy", "dep:tokio-tungstenite", "dep:futures-util", "tokio/net", "tokio/io-util", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "dep:bytes", "dep:rustls", "dep:tokio-rustls", "dep:webpki-roots", "dep:ring", "dep:domain"]
+net = ["nix/zerocopy", "nix/user", "dep:tokio-tungstenite", "dep:futures-util", "tokio/net", "tokio/io-util", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "dep:bytes", "dep:rustls", "dep:tokio-rustls", "dep:webpki-roots", "dep:ring", "dep:domain"]
 
 [dependencies]
 parking_lot = "0.12"

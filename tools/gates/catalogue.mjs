@@ -73,6 +73,7 @@ export const SUITES = [
   // ---- Nothing is compiled ----
   ...Object.entries(CLEANUP).map(([name, proves]) => check(name, proves)),
   check("macro-keys", "the generated macro keys are those of their source"),
+  check("system-declarations", "the declarations of lith:internal:system are those of the archive, where there is one"),
   check("formal-stamp", "the generated ABI files are those of the Lean model"),
   check("test-discovery", "every tracked test file is in exactly one suite"),
   check("inputs", "every tracked file is read by a suite, or named as read by none"),

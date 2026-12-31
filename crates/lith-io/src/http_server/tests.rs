@@ -582,7 +582,7 @@ async fn tls_client(port: u16, expected: &str) -> String {
     let session = stream.get_ref().1;
     assert_eq!(session.alpn_protocol(), Some(&b"http/1.1"[..]));
     assert_eq!(session.peer_certificates().unwrap()[0], cert);
-    stream.write_all(b"GET /tls HTTP/1.1\r\nHost: localhost\r\n\r\n").await.unwrap();
+    stream.write_all(b"GET /tls HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").await.unwrap();
     let mut response = String::new();
     stream.read_to_string(&mut response).await.unwrap();
     response
@@ -660,4 +660,29 @@ async fn a_silent_http2_client_is_given_up() {
     let meta = ConnectionMeta { remote_addr: String::new(), remote_port: 0, peer: None, negotiated_h2: None };
     let connection = connection_io(Box::new(server), meta, 0, crate::http_common::TIMEOUT, ServerProtocol::Http2, None, tx, CancellationToken::new());
     tokio::time::timeout(Duration::from_secs(3600), connection).await.expect("the connection is kept for ever");
+}
+
+/// The bound of the listener is also that of its handshakes: a crowd that says nothing gives way to the next client.
+#[test]
+fn silent_clients_do_not_close_a_tls_server_to_the_next_one() {
+    let mut cfg = config("127.0.0.1", 0, 2, 0).unwrap();
+    cfg.set_tls(FIRST, FIRST).unwrap();
+    let (address, mut requests) = listen(cfg).unwrap();
+    runtime().block_on(async {
+        tokio::time::timeout(Duration::from_secs(10), async {
+            let answering = tokio::spawn(async move {
+                let mut exchange = next(&mut requests).await;
+                exchange.respond(200, Default::default(), Some(b"in".to_vec())).unwrap();
+                requests
+            });
+            let mut silent = Vec::new();
+            for _ in 0..5 {
+                silent.push(tokio::net::TcpStream::connect(address).await.unwrap());
+            }
+            assert!(tls_client(address.port(), FIRST).await.ends_with("in"));
+            // the oldest was let go for those that came after it
+            assert_eq!(silent[0].read(&mut [0; 1]).await.unwrap_or(0), 0);
+            answering.await.unwrap();
+        }).await.expect("the silent clients keep the server closed");
+    });
 }
