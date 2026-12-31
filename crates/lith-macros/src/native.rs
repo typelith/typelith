@@ -171,7 +171,7 @@ fn gen(mut f: ItemFn, options: ExportOptions) -> syn::Result<Ts> {
 }
 /// `#[export(...)]`'s arguments. `krate` and `package` override where the expansion's paths point and never change the manifest line or the
 /// symbol (a test checks the override against the default). lith-core needs both: the unsafe seam hosts exports (lith:ffi) that call
-/// `unsafe fn`s, and it cannot name `::lith`. lith-http23 sets `package` alone.
+/// `unsafe fn`s, and it cannot name `::lith`. A crate whose Cargo package name differs from its module prefix sets `package` alone.
 pub(crate) struct ExportOptions {
     pub record: bool,
     /// The Intl data group the entry reads.

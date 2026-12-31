@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const program = `import { serve } from "lith:http";
-import { connectTcp } from "lith:net";
+import { connect } from "lith:sockets";
 import { readFileSync } from "lith:fs";
 import { env, exit } from "lith:process";
 
@@ -46,21 +46,26 @@ async function main(): Promise<void> {
   });
   const bytes = new Uint8Array(hex.length / 2);
   for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-  const socket = await connectTcp({ host: "127.0.0.1", port: server.port });
+  const socket = connect({ hostname: "127.0.0.1", port: server.port });
+  await socket.opened;
   let reply = "";
   let end = "open";
+  const writer = socket.writable.getWriter();
   try {
-    await socket.write(bytes);
+    await writer.write(bytes);
   } catch {
     end = "write-failed";
   }
-  const chunk = new Uint8Array(4096);
+  const reader = socket.readable.getReader();
   try {
     for (;;) {
-      const n = await Promise.race([socket.read(chunk).then(x => x === null ? -1 : x), delay(4000)]);
-      if (n === -2) break;
-      if (n === -1) { end = "closed"; break; }
-      for (let i = 0; i < n; i++) reply += String.fromCharCode(chunk[i] ?? 0);
+      const step = await Promise.race([
+        reader.read().then(item => item.done ? null : item.value),
+        delay(4000).then(() => "timeout" as const),
+      ]);
+      if (step === "timeout") break;
+      if (step === null) { end = "closed"; break; }
+      for (let i = 0; i < step.length; i++) reply += String.fromCharCode(step[i] ?? 0);
     }
   } catch {
     end = "reset";

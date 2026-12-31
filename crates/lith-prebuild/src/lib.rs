@@ -6,13 +6,13 @@
 #[cfg(all(target_os = "linux", feature = "superset"))]
 pub use lapis_av;
 pub use lith;
-pub use lith_barcode;
-pub use lith_db_sqlite;
-pub use lith_http23;
-pub use lith_image;
-pub use lith_loro;
 #[cfg(feature = "superset")]
-pub use {lith_core_napi, lith_db_mysql, lith_db_postgres};
+pub use lith_barcode;
+pub use lith_core_napi;
+pub use lith_db_sqlite;
+pub use lith_image;
+#[cfg(target_os = "android")]
+pub use lith_jni;
 #[cfg(target_os = "linux")]
 pub use lith_dbus;
 #[cfg(windows)]

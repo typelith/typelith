@@ -6,15 +6,11 @@ import { selectSlots } from "../src/driver/toolchain/cas/slots.ts";
 import { archiveBuild, partition, shareGenerics, standardSlots } from "../../../tools/build/liblith-cas.mjs";
 
 test("a program links the shards of every program, those that provide its modules, and what these require", () => {
-  const slots = standardSlots("linux", { media: { requires: ["core"], provides: ["codec"], always: false } });
-  for (const db of [[], ["sqlite"], ["postgres"], ["mysql"], ["sqlite", "postgres", "mysql"]])
-    assert.deepEqual(selectSlots(slots, db.map(d => "lith:native:db_" + d)), ["vendor", "core", ...db]);
-  // Slots the link closure requires: intl provides no module key
-  assert.deepEqual(slots.intl.provides, []);
-  assert.deepEqual(selectSlots(slots, [], ["intl"]), ["vendor", "core", "intl"]);
-  const provider = Object.keys(slots).find(k => slots[k].requires.length === 2);
-  const host = slots[provider].requires[1];
-  assert.deepEqual(selectSlots(slots, ["codec", ...slots[provider].provides]), ["vendor", "core", provider, host, slots[host].requires[1], "media"]);
+  const slots = standardSlots("linux", { media: { requires: ["runtime"], provides: ["codec"], always: false } });
+  assert.deepEqual(selectSlots(slots, []), ["runtime"]);
+  assert.deepEqual(selectSlots(slots, ["lith:native:db_sqlite"]), ["runtime"]);
+  assert.deepEqual(selectSlots(slots, ["lith:native:lapis"]), ["runtime", "runtime-lapis"]);
+  assert.deepEqual(selectSlots(slots, ["codec", "lith:native:lapis"]), ["runtime", "runtime-lapis", "media"]);
   assert.throws(() => selectSlots(slots, [], ["missing"]), /invalid slot missing/);
 });
 
@@ -54,15 +50,15 @@ test("AMD64 and ARM64 COFF and BigObj validate manifest and bitcode ranges", () 
 });
 
 test("a generic used outside its provider closure moves once, dependencies stay local", () => {
-  const plan = standardSlots("linux", { media: { requires: ["codec"] }, codec: { requires: ["core"] } });
+  const plan = standardSlots("linux", { media: { requires: ["codec"], always: false, provides: [] }, codec: { requires: ["runtime"], always: false, provides: [] } });
   const groups = new Map(Object.keys(plan).map(key => [key, []]));
   const shared = { name: "shared.o", data: "sort" };
   const helper = { name: "small.o", data: "small" };
   const local = { name: "local.o" };
-  groups.get("intl").push(shared, helper);
+  groups.get("runtime-lapis").push(shared, helper);
   groups.get("codec").push(local);
   groups.get("media").push({ name: "gui.o" });
-  const sort = "_RINvNtNtNtCshiPYWZlgw4C_4core5slice4sort8unstable7ipnsortjNvYjNtNtB8_3cmp10PartialOrd2ltECsIlfQbsBqbZ_9lith_intl";
+  const sort = "_RINvNtNtNtCshiPYWZlgw4C_4core5slice4sort8unstable7ipnsortjNvYjNtNtB8_3cmp10PartialOrd2ltECsIlfQbsBqbZ_5lapis";
   const grow = "_RNvMs4_NtCsetpYa8dDGBq_5alloc7raw_vecINtB5_6RawVecTReNtNtB7_6string6StringEE8grow_oneCsdhUaKsDzExt_5codec";
   const small = sort.replace("7ipnsort", "5small");
   shareGenerics(groups, plan, [
@@ -76,8 +72,8 @@ test("a generic used outside its provider closure moves once, dependencies stay 
   ].join("\n"), data => data === "sort"
     ? "RELOCATION RECORDS FOR [.text." + sort + "]:\n0000 R_AARCH64_JUMP26 .text._Rlocal\n" +
       "RELOCATION RECORDS FOR [.text._Rlocal]:\n004c R_AARCH64_JUMP26 " + small : "");
-  assert.deepEqual(groups.get("vendor"), [shared, helper]);
-  assert.deepEqual(groups.get("intl"), []);
+  assert.deepEqual(groups.get("runtime"), [shared, helper]);
+  assert.deepEqual(groups.get("runtime-lapis"), []);
   assert.deepEqual(groups.get("codec"), [local]);
 });
 

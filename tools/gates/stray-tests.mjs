@@ -22,7 +22,6 @@ export const byHand = {
   'measures': [
     'packages/lapis/test/bench/recycle-list-50k-native.mjs',
     'packages/lapis/test/bench/photo-grid-100k-native.mjs',
-    'packages/http/test/size/run.mjs',
     'packages/lapis/test/bench/recycle-list-50k.mjs',
     'packages/web/test/size.mjs',
   ],

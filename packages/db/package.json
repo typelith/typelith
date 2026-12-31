@@ -4,7 +4,7 @@
   "license": "MPL-2.0",
   "type": "module",
   "files": ["src"],
-  "description": "Typed SQL for lith: sqlc-style .sql queries, `lith db gen`, SQLite, PostgreSQL and MySQL",
+  "description": "Typed SQL for lith: sqlc-style .sql queries, `lith db gen`, driver contracts, and built-in SQLite",
   "imports": {
     "#context": {
       "lith": "./src/platform/context-native.ts",
@@ -18,9 +18,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./driver": "./src/drivers/driver-api.ts",
-    "./postgres": "./src/postgres.ts",
-    "./mysql": "./src/mysql.ts",
-    "./server": "./src/server.ts",
+    "./server-core": "./src/drivers/server-core.ts",
     "./sqlite": "./src/sqlite/native.ts"
   },
   "lith": {

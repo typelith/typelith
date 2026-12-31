@@ -1,21 +1,32 @@
-// StreamKernel owns the endpoint. The native result stub wraps its opaque
-// handle once. Each operation settles through its ONCE callback.
+// StreamKernel owns the endpoint. Built-in runtime streams cross as an Opaque
+// handle; external native-module streams (BESIDE_RUNTIME = false) cross as an
+// operation function `(op, value?, callback?) => unknown` sharing ops 0..5.
 import { is, str } from "lith:internal:core";
-import { type Opaque, ioAbort, ioCancel, ioClose, ioPull, ioWrite } from "lith:internal:system";
+import {
+  type Opaque,
+  ioAbort,
+  ioBridgeReadable,
+  ioBridgeWritable,
+  ioCancel,
+  ioClose,
+  ioPull,
+  ioTakeHandoff,
+  ioWrite,
+} from "lith:internal:system";
 import type { Bytes } from "lith:internal:runtime";
 import { Uint8Array as RtUint8Array, __bufferFromBytes, __viewByteOffset } from "../binary/buffer.js";
 import { Console$error } from "../text/console.js";
 import { __rt_toString } from "../values/core.js";
 import { TypeError } from "../values/errors.js";
 import { Promise } from "../async/promise.js";
-import { __sRejected, __sResolved } from "../streams/stream-util.js";
+import { __sRejected, __sResolved, __sSetHandled } from "../streams/stream-util.js";
 import {
-  ReadableByteStreamController, ReadableStreamDefaultController, __ByteSource, __isReadableStream,
+  R_READABLE, ReadableByteStreamController, ReadableStream, ReadableStreamDefaultController, __ByteSource, __isReadableStream,
   __ReadableSource, __rbsFinish, __rbsCreate, __rbsEnqueue, __rbsError, __rbsPullDone, __rbsRespondWithNewView,
   __rsControllerClose, __rsControllerEnqueue, __rsControllerError, __rsControllerPullDone, __rsCreate,
 } from "../streams/readable.js";
 import {
-  WritableStreamDefaultController, __WritableSink, __isWritableStream, __wsCreate, __wsSinkCloseDone,
+  WritableStream, WritableStreamDefaultController, __WritableSink, __isWritableStream, __wsCreate, __wsSinkCloseDone,
   __wsSinkCloseFailed, __wsSinkWriteDone, __wsSinkWriteFailed,
 } from "../streams/writable.js";
 
@@ -24,7 +35,48 @@ const VALUE = 0;
 const END = 1;
 const ERROR = 2;
 const ACK = 3;
+
+// function-link operation codes (lith-io stream/outbound.rs)
+const OP_PULL = 0;
+const OP_WRITE = 1;
+const OP_CLOSE = 2;
+const OP_ABORT = 3;
+const OP_CANCEL = 4;
+const OP_TAKE_HANDOFF = 5;
+
+type __LinkFn = (op: number, value?: unknown, callback?: unknown) => unknown;
+type __NativeLink = Opaque | __LinkFn;
 type __ErrorMap = (e: unknown) => unknown;
+
+function __linkPull(link: __NativeLink, view: unknown, cb: unknown): void {
+  if (is.function(link)) (link as __LinkFn)(OP_PULL, view, cb);
+  else ioPull(link as Opaque, view, cb);
+}
+
+function __linkWrite(link: __NativeLink, chunk: unknown, cb: unknown): void {
+  if (is.function(link)) (link as __LinkFn)(OP_WRITE, chunk, cb);
+  else ioWrite(link as Opaque, chunk, cb);
+}
+
+function __linkClose(link: __NativeLink, cb: unknown): void {
+  if (is.function(link)) (link as __LinkFn)(OP_CLOSE, undefined, cb);
+  else ioClose(link as Opaque, cb);
+}
+
+function __linkAbort(link: __NativeLink, reason: unknown): boolean {
+  if (is.function(link)) return (link as __LinkFn)(OP_ABORT, reason) as boolean;
+  return ioAbort(link as Opaque, reason);
+}
+
+function __linkCancel(link: __NativeLink): void {
+  if (is.function(link)) (link as __LinkFn)(OP_CANCEL, undefined);
+  else ioCancel(link as Opaque);
+}
+
+function __linkTakeHandoff(link: __NativeLink): number {
+  if (is.function(link)) return (link as __LinkFn)(OP_TAKE_HANDOFF) as number;
+  return ioTakeHandoff(link as Opaque);
+}
 
 function __mapped(map: __ErrorMap | null, e: unknown): unknown {
   return map === null ? e : map(e);
@@ -43,11 +95,11 @@ function __bytesChunk(value: unknown): RtUint8Array {
 // ---- Stream<T> → an item ReadableStream (AsyncIterable<T>) ------------------------------------------------------
 
 class __NativeItemSource extends __ReadableSource {
-  link: Opaque;
+  link: __NativeLink;
   map: __ErrorMap | null;
   controller: ReadableStreamDefaultController<unknown> | null;
   answer: (status: unknown, value: unknown, count: unknown) => void;
-  constructor(link: Opaque) {
+  constructor(link: __NativeLink) {
     super();
     this.link = link;
     this.map = null;
@@ -71,7 +123,7 @@ class __NativeItemSource extends __ReadableSource {
   }
   pull(c: ReadableStreamDefaultController<unknown>): Promise<unknown> | null {
     try {
-      ioPull(this.link, undefined, this.answer);
+      __linkPull(this.link, undefined, this.answer);
     } catch (e) {
       return __sRejected(e);
     }
@@ -79,7 +131,7 @@ class __NativeItemSource extends __ReadableSource {
   }
   cancel(reason: unknown): Promise<unknown> {
     try {
-      ioCancel(this.link);
+      __linkCancel(this.link);
     } catch (e) {
       return __sRejected(e);
     }
@@ -90,20 +142,20 @@ class __NativeItemSource extends __ReadableSource {
 
 // ---- Reader → a byte ReadableStream -------------------------------------------------------------------------
 
-class __NativeByteSource extends __ByteSource {
+export class __NativeByteSource extends __ByteSource {
   done: (() => void) | null = null;
   finish(): void {
     const done = this.done;
     this.done = null;
     if (done !== null) done();
   }
-  link: Opaque;
+  link: __NativeLink;
   map: __ErrorMap | null;
   controller: ReadableByteStreamController | null;
   // the BYOB request's offset of the read in flight (-1: default read)
   offset: number;
   answer: (status: unknown, value: unknown, count: unknown) => void;
-  constructor(link: Opaque) {
+  constructor(link: __NativeLink) {
     super();
     this.link = link;
     this.map = null;
@@ -152,7 +204,7 @@ class __NativeByteSource extends __ByteSource {
     try {
       this.offset = view === null ? -1 : __viewByteOffset(view);
       // Rust takes the view's buffer (detached here) and fills it on its own thread
-      ioPull(this.link, view === null ? undefined : view, this.answer);
+      __linkPull(this.link, view === null ? undefined : view, this.answer);
     } catch (e) {
       this.finish();
       return __sRejected(e);
@@ -162,7 +214,7 @@ class __NativeByteSource extends __ByteSource {
   cancel(reason: unknown): Promise<unknown> {
     this.finish();
     try {
-      ioCancel(this.link);
+      __linkCancel(this.link);
     } catch (e) {
       return __sRejected(e);
     }
@@ -173,14 +225,14 @@ class __NativeByteSource extends __ByteSource {
 
 // ---- Sink<T> / Writer → a WritableStream ------------------------------------------------------------------------
 
-class __NativeSink extends __WritableSink {
-  link: Opaque;
+export class __NativeSink extends __WritableSink {
+  link: __NativeLink;
   bytes: boolean;
   map: __ErrorMap | null;
   controller: WritableStreamDefaultController<unknown> | null;
   written: (status: unknown, value: unknown, count: unknown) => void;
   closed: (status: unknown, value: unknown, count: unknown) => void;
-  constructor(link: Opaque, bytes: boolean) {
+  constructor(link: __NativeLink, bytes: boolean) {
     super();
     this.link = link;
     this.bytes = bytes;
@@ -205,7 +257,7 @@ class __NativeSink extends __WritableSink {
     if (this.bytes && !(chunk instanceof RtUint8Array)) return __sRejected(new TypeError("This stream accepts only Uint8Array chunks"));
     try {
       // StreamKernel reserves the byte budget for each write window
-      ioWrite(this.link, chunk, this.written);
+      __linkWrite(this.link, chunk, this.written);
     } catch (e) {
       return __sRejected(__mapped(this.map, e));
     }
@@ -213,7 +265,7 @@ class __NativeSink extends __WritableSink {
   }
   close(): Promise<unknown> | null {
     try {
-      ioClose(this.link, this.closed);
+      __linkClose(this.link, this.closed);
     } catch (e) {
       return __sRejected(__mapped(this.map, e));
     }
@@ -222,13 +274,97 @@ class __NativeSink extends __WritableSink {
   abort(reason: unknown): Promise<unknown> {
     let reached = false;
     try {
-      reached = ioAbort(this.link, reason);
+      reached = __linkAbort(this.link, reason);
     } catch (e) {
       return __sRejected(e);
     }
     if (!reached) __logReason("a native writable stream was aborted", reason);
     return __sResolved(undefined);
   }
+}
+
+export function __peekNativeReadHandoffable(stream: ReadableStream<unknown>): __NativeByteSource | null {
+  if (stream.__reader !== null || stream.__state !== R_READABLE || stream.__disturbed) return null;
+  const bc = stream.__byteController;
+  if (bc === null || bc.__queueTotalSize !== 0 || bc.__pendingPullIntos.length !== 0 || bc.__closeRequested) return null;
+  const source = bc.__source;
+  if (!(source instanceof __NativeByteSource) || source.map !== null || source.offset >= 0) return null;
+  return source;
+}
+
+export function __peekNativeWriteHandoffable(stream: WritableStream<unknown>): __NativeSink | null {
+  if (
+    stream.__writer !== null ||
+    stream.__state !== 0 ||
+    stream.__inFlightWriteRequest !== null ||
+    stream.__closeRequest !== null ||
+    stream.__inFlightCloseRequest !== null ||
+    stream.__pendingAbortRequest !== null
+  ) {
+    return null;
+  }
+  const c = stream.__controller;
+  if (c === null || c.__queue.head < c.__queue.values.length) return null;
+  const sink = c.__sink;
+  if (!(sink instanceof __NativeSink) || !sink.bytes || sink.map !== null) return null;
+  return sink;
+}
+
+export function __takeSourceHandoff(source: __NativeByteSource): number {
+  return __linkTakeHandoff(source.link);
+}
+
+export function __takeSinkHandoff(sink: __NativeSink): number {
+  return __linkTakeHandoff(sink.link);
+}
+
+/**
+ * Acquires `(readId, writeId)` handoff tickets for any `{ readable, writable }` pair:
+ * extracts native `Reader` / `Writer` endpoints directly via op `5` when idle, and
+ * falls back to a Tokio duplex bridge for custom JS streams (`TransformStream`, etc.).
+ */
+export function __acquireStreamPairHandoffs(
+  readable: ReadableStream<unknown>,
+  writable: WritableStream<unknown>,
+): { readId: number; writeId: number } {
+  if (!__isReadableStream(readable) || !__isWritableStream(writable)) {
+    throw new TypeError("Expected a ReadableWritablePair of ReadableStream and WritableStream");
+  }
+  if (readable.locked) throw new TypeError("ReadableStream is already locked");
+  if (writable.locked) throw new TypeError("WritableStream is already locked");
+
+  let readId = 0;
+  const nativeRead = __peekNativeReadHandoffable(readable);
+  if (nativeRead !== null) {
+    readId = __takeSourceHandoff(nativeRead);
+    if (readId !== 0) {
+      readable.__disturbed = true;
+      __rbsFinish(readable.__byteController!, undefined);
+    }
+  }
+  if (readId === 0) {
+    const bridge = ioBridgeReadable();
+    readId = bridge.id;
+    const sink = bridge.writable()! as unknown as WritableStream<unknown>;
+    __sSetHandled(readable.pipeTo(sink));
+  }
+
+  let writeId = 0;
+  const nativeWrite = __peekNativeWriteHandoffable(writable);
+  if (nativeWrite !== null) {
+    writeId = __takeSinkHandoff(nativeWrite);
+    if (writeId !== 0) {
+      __wsSinkCloseDone(writable);
+    }
+  }
+  if (writeId === 0) {
+    const bridge = ioBridgeWritable();
+    writeId = bridge.id;
+    const src = bridge.readable()! as unknown as ReadableStream<unknown>;
+    __sSetHandled(src.pipeTo(writable));
+  }
+
+  return { readId, writeId };
 }
 
 // Error mapping for a stream made by a native export (HTTP bodies: "terminated").
@@ -256,7 +392,7 @@ export function __errorNativeStream(stream: unknown, e: unknown): void {
   const source = bc.__source;
   if (source instanceof __NativeByteSource) {
     try {
-      ioCancel(source.link);
+      __linkCancel(source.link);
     } catch (error) {
       // already ended: nothing to drop
     }
@@ -267,17 +403,17 @@ export function __errorNativeStream(stream: unknown, e: unknown): void {
 
 // Option<T> encodes an absent endpoint as undefined.
 export function __rt_nativeStream(link: unknown): unknown {
-  return link === undefined ? undefined : __rsCreate(new __NativeItemSource(link as Opaque), 0, undefined);
+  return link === undefined ? undefined : __rsCreate(new __NativeItemSource(link as __NativeLink), 0, undefined);
 }
 
 export function __rt_nativeReader(link: unknown): unknown {
-  return link === undefined ? undefined : __rbsCreate(new __NativeByteSource(link as Opaque), 0);
+  return link === undefined ? undefined : __rbsCreate(new __NativeByteSource(link as __NativeLink), 0);
 }
 
 export function __rt_nativeSink(link: unknown): unknown {
-  return link === undefined ? undefined : __wsCreate(new __NativeSink(link as Opaque, false), 1, undefined);
+  return link === undefined ? undefined : __wsCreate(new __NativeSink(link as __NativeLink, false), 1, undefined);
 }
 
 export function __rt_nativeWriter(link: unknown): unknown {
-  return link === undefined ? undefined : __wsCreate(new __NativeSink(link as Opaque, true), 1, undefined);
+  return link === undefined ? undefined : __wsCreate(new __NativeSink(link as __NativeLink, true), 1, undefined);
 }

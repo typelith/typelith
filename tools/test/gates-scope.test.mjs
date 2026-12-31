@@ -51,10 +51,9 @@ describe("what a changed file reaches", () => {
     does("crates/lith-image/src/resize.rs", "packages/image/test/native.test.mjs", "rust/members");
     doesNot("crates/lith-image/src/resize.rs", "packages/db/test/e2e-sqlite.test.mjs", "compiler/corpus-dev");
     does("crates/lith-db-sqlite/src/lib.rs", "packages/db/test/e2e-sqlite.test.mjs");
-    does("crates/lith-http23/base/src/exchange.rs", "packages/http/test/native.test.mjs");
     does("crates/lapis-path/src/lib.rs", "packages/lapis-editor/test/counters/ime.test.mjs"); // it names the directory of lapis-edit, for cargo
     does("crates/lapis-host/src/lib.rs", "packages/lapis/test/host/native-primitives.test.mjs");
-    for (const [path, crate] of [["crates/lith-http23/base/src/exchange.rs", "lith-http23-base"], ["crates/lith-abi/src/lib.rs", "lith-core"], ["crates/lith-dbus/tests/support/mod.rs", "lapis-host"]]) assert.equal(select([path]).crates.has(crate), true, `${path} → ${crate}`);
+    for (const [path, crate] of [["crates/lith-image/src/resize.rs", "lith-image"], ["crates/lith-abi/src/lib.rs", "lith-core"], ["crates/lith-dbus/tests/support/mod.rs", "lapis-host"]]) assert.equal(select([path]).crates.has(crate), true, `${path} → ${crate}`);
   });
 
   it("a file outside the crates that one includes runs its cargo tests", () => {
@@ -98,8 +97,8 @@ describe("what a changed file reaches", () => {
     doesNot("packages/lapis-kit/src/tabs.tsx", "packages/compiler/test/gate-boundaries.test.mjs");
     doesNot("packages/clipboard/src/index.ts", "tools/test/ci-plan.test.mjs", "tools/test/gates-base.test.mjs");
     doesNot("crates/lith-db-sqlite/src/lib.rs", "packages/compiler/test/driver-target.test.mjs");
-    does("packages/http/README.md", "product/npm-packages");
-    doesNot("packages/http/README.md", "packages/compiler/test/driver-multi-entry.test.mjs");
+    does("packages/image/README.md", "product/npm-packages");
+    doesNot("packages/image/README.md", "packages/compiler/test/driver-multi-entry.test.mjs");
     does("packages/tsconfig/tsconfig.json", "packages/db/test/e2e-sqlite.test.mjs");
   });
 
@@ -155,11 +154,11 @@ describe("what a changed file reaches", () => {
   });
 
   it("what is published runs the packing, and its programs", () => {
-    for (const path of ["packages/loro/src/store/writer.ts", "packages/i18n/compiler/cli.mjs", "packages/image/package.json"]) does(path, "product/npm-packages", "tools/test/npm-pack.test.mjs");
+    for (const path of ["packages/db/src/index.ts", "packages/i18n/compiler/cli.mjs", "packages/image/package.json"]) does(path, "product/npm-packages", "tools/test/npm-pack.test.mjs");
     doesNot("packages/app/src/dialog.ts", "product/npm-packages"); // private
     does("packages/app/src/dialog.ts", "packages/lapis-compiler/test/packed-contracts.test.mjs");
-    does("crates/lith-http23/base/src/exchange.rs", "product/npm-packages"); // its readme has a program
-    doesNot("crates/lith-http23/base/src/exchange.rs", "tools/test/npm-pack.test.mjs");
+    does("crates/lith-image/src/resize.rs", "product/npm-packages"); // its readme has a program
+    doesNot("crates/lith-image/src/resize.rs", "tools/test/npm-pack.test.mjs");
   });
 
   it("what a build reads beside the sources runs the tests of the program", () => {
@@ -167,7 +166,6 @@ describe("what a changed file reaches", () => {
     does("packages/window/src/host/web.ts", "packages/lapis-capability-types/test/conditions.test.mjs");
     does("crates/lith-runtime/allocator/lithalloc.h", "packages/llvm/test/hello-link.test.mjs");
     does("crates/lapis/src/wire_sab.gen.rs", "packages/lapis/test/motion/ui-wire.test.mjs");
-    does("packages/loro/test/core.ts", "packages/loro/test/core.test.mjs", "packages/loro/test/native.test.mjs");
     does("packages/i18n/compiler/edits.ts", "packages/web/test/cases.test.mjs"); // a program in a string imports it
   });
 

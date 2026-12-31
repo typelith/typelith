@@ -7,6 +7,21 @@ declare module "lith:internal:system" {
     error: number;
   }
   function __project$Base64Decode(v0: ArrayBuffer, v1: number, v2: number): Base64Decode;
+  export type CalendarDate = {
+    valid: boolean;
+    era?: string;
+    eraYear?: number;
+    monthCode: string;
+    year: number;
+    month: number;
+    day: number;
+    dayOfYear: number;
+    daysInMonth: number;
+    daysInYear: number;
+    monthsInYear: number;
+    leap: boolean;
+  }
+  function __project$CalendarDate(v0: boolean, v1: string | undefined, v2: number | undefined, v3: string, v4: number, v5: number, v6: number, v7: number, v8: number, v9: number, v10: number, v11: boolean): CalendarDate;
   export type ChildExitStatus = {
     status?: number;
     signal?: string;
@@ -55,38 +70,6 @@ declare module "lith:internal:system" {
     watched: boolean;
   }
   function __project$HttpResponseHead(v0: number, v1: ArrayBuffer, v2: ArrayBuffer | undefined, v3: boolean): HttpResponseHead;
-  import type { StatFs } from "lith:fs";
-  function __project$StatFs(v0: number, v1: number, v2: number, v3: number, v4: number, v5: number, v6: number): StatFs;
-  import type { Stats } from "lith:fs";
-  function __project$Stats(v0: number, v1: number, v2: number, v3: number, v4: number, v5: number, v6: number, v7: number, v8: number, v9: number, v10: number, v11: number, v12: number, v13: number): Stats;
-  export type TerminalSize = {
-    columns?: number;
-    rows?: number;
-  }
-  function __project$TerminalSize(v0: number | undefined, v1: number | undefined): TerminalSize;
-  export type WebSocketEvent = {
-    kind: string;
-    code: number;
-    text: string;
-    bytes?: ArrayBuffer;
-    clean: boolean;
-  }
-  function __project$WebSocketEvent(v0: string, v1: number, v2: string, v3: ArrayBuffer | undefined, v4: boolean): WebSocketEvent;
-  export type CalendarDate = {
-    valid: boolean;
-    era?: string;
-    eraYear?: number;
-    monthCode: string;
-    year: number;
-    month: number;
-    day: number;
-    dayOfYear: number;
-    daysInMonth: number;
-    daysInYear: number;
-    monthsInYear: number;
-    leap: boolean;
-  }
-  function __project$CalendarDate(v0: boolean, v1: string | undefined, v2: number | undefined, v3: string, v4: number, v5: number, v6: number, v7: number, v8: number, v9: number, v10: number, v11: boolean): CalendarDate;
   export type IntlLocaleInfo = {
     baseName: string;
     language: string;
@@ -111,6 +94,23 @@ declare module "lith:internal:system" {
     wordLikeBits: ArrayBuffer;
   }
   function __project$IntlSegments(v0: ArrayBuffer, v1: ArrayBuffer): IntlSegments;
+  import type { StatFs } from "lith:fs";
+  function __project$StatFs(v0: number, v1: number, v2: number, v3: number, v4: number, v5: number, v6: number): StatFs;
+  import type { Stats } from "lith:fs";
+  function __project$Stats(v0: number, v1: number, v2: number, v3: number, v4: number, v5: number, v6: number, v7: number, v8: number, v9: number, v10: number, v11: number, v12: number, v13: number): Stats;
+  export type TerminalSize = {
+    columns?: number;
+    rows?: number;
+  }
+  function __project$TerminalSize(v0: number | undefined, v1: number | undefined): TerminalSize;
+  export type WebSocketEvent = {
+    kind: string;
+    code: number;
+    text: string;
+    bytes?: ArrayBuffer;
+    clean: boolean;
+  }
+  function __project$WebSocketEvent(v0: string, v1: number, v2: string, v3: ArrayBuffer | undefined, v4: boolean): WebSocketEvent;
   export class Archive {
     private constructor();
     static createTarFilter(): TarFilter;
@@ -195,6 +195,14 @@ declare module "lith:internal:system" {
   export class DirectoryWatcher {
     private constructor();
     close(): void;
+  }
+  export class DnsResult {
+    private constructor();
+    ports(): Array<number>;
+    preferences(): Array<number>;
+    priorities(): Array<number>;
+    strings(): Array<string>;
+    weights(): Array<number>;
   }
   export class Encoding {
     private constructor();
@@ -286,12 +294,19 @@ declare module "lith:internal:system" {
   }
   export class Http {
     private constructor();
+    static connectSessionLocal(path: string, protocol: string): Promise<HttpSession>;
+    static connectSessionStream(read_id: number, write_id: number, authority: string, tls: boolean, protocol: string): Promise<HttpSession>;
+    static connectSessionTcp(host: string, port: number, tls: boolean, server_name: string, ca: string, protocol: string): Promise<HttpSession>;
     static connectWebSocket(url: string, protocols: string): WebSocketHandle;
     static fetch(method: string, url: string, block: (ArrayBuffer | Uint8Array), body: ((ArrayBuffer | Uint8Array) | undefined)): HttpTransfer;
     static fetchFile(method: string, url: string, block: (ArrayBuffer | Uint8Array), path: string, offset: number, length: number): HttpTransfer;
     static fetchStream(method: string, url: string, block: (ArrayBuffer | Uint8Array)): HttpTransfer;
     static inspectRedirect(next: HttpTransfer, previous: HttpTransfer): void;
     static listen(host: string, port: number, connections: number, body: number, cert: (string | undefined), key: (string | undefined)): HttpListener;
+    static listenLocal(path: string, connections: number, body: number, protocol: string): HttpListener;
+    static listenWithProtocol(host: string, port: number, connections: number, body: number, cert: (string | undefined), key: (string | undefined), protocol: string): HttpListener;
+    static serveSocketServer(server: SocketServer, connections: number, body: number, cert: (string | undefined), key: (string | undefined), protocol: string): HttpListener;
+    static serveStream(read_id: number, write_id: number, body: number, cert: (string | undefined), key: (string | undefined), protocol: string): HttpListener;
   }
   export class HttpExchange {
     private constructor();
@@ -301,6 +316,12 @@ declare module "lith:internal:system" {
     failed(): boolean;
     headers(): Uint8Array;
     method(): string;
+    peerPid(): (number | undefined);
+    peerSid(): (string | undefined);
+    peerUid(): (number | undefined);
+    protocol(): string;
+    remoteAddress(): string;
+    remotePort(): number;
     respond(status: number, block: (ArrayBuffer | Uint8Array), body: ((ArrayBuffer | Uint8Array) | undefined)): (WritableStream<Uint8Array> | undefined);
     respondFile(status: number, block: (ArrayBuffer | Uint8Array), path: string, offset: number, length: number): void;
     target(): string;
@@ -313,6 +334,15 @@ declare module "lith:internal:system" {
     drain(): void;
     requests(): (AsyncIterable<HttpExchange> | undefined);
     setTls(cert: string, key: string): void;
+  }
+  export class HttpSession {
+    private constructor();
+    close(): void;
+    closed(): Promise<void>;
+    fetch(method: string, url: string, block: (ArrayBuffer | Uint8Array), body: ((ArrayBuffer | Uint8Array) | undefined)): HttpTransfer;
+    fetchFile(method: string, url: string, block: (ArrayBuffer | Uint8Array), path: string, offset: number, length: number): HttpTransfer;
+    fetchStream(method: string, url: string, block: (ArrayBuffer | Uint8Array)): HttpTransfer;
+    protocol(): string;
   }
   export class HttpTransfer {
     private constructor();
@@ -330,6 +360,21 @@ declare module "lith:internal:system" {
     static calendarFromFields(id: string, has_year: boolean, year: number, era: string, has_era_year: boolean, era_year: number, has_month: boolean, month: number, month_code: string, has_day: boolean, day: number, reject: boolean): (number | undefined);
     static calendarShift(id: string, days: number, years: number, months: number, reject: boolean): (number | undefined);
   }
+  export class IoPipe {
+    private constructor();
+    cancel(): void;
+    wait(): Promise<number>;
+  }
+  export class IoReadBridge {
+    private constructor();
+    readonly id: number;
+    readable(): (ReadableStream<Uint8Array> | undefined);
+  }
+  export class IoWriteBridge {
+    private constructor();
+    readonly id: number;
+    writable(): (WritableStream<Uint8Array> | undefined);
+  }
   export class LegacyDecoder {
     private constructor();
     decode(data: (ArrayBuffer | Uint8Array), stream: boolean): (string | undefined);
@@ -343,12 +388,19 @@ declare module "lith:internal:system" {
   export class Net {
     private constructor();
     static bindUdp(host: string, number: number): Promise<UdpSocket>;
+    static connectLocalSocket(path: string): Promise<SocketConnection>;
+    static connectSocket(host: string, number: number, tls: boolean, server_name: string, alpn: Array<string>, ca: string, dns_transports: Array<string>, dns_hosts: Array<string>, dns_ports: Array<number>, dns_sni: Array<string>, dns_cas: Array<string>): Promise<SocketConnection>;
     static connectTcp(host: string, number: number): Promise<TcpStream>;
     static connectTls(host: string, number: number): Promise<TcpStream>;
     static connectUnix(path: string): Promise<UnixStream>;
+    static listenSocketLocal(path: string): SocketServer;
+    static listenSocketTcp(host: string, number: number, has_tls: boolean, cert: string, key: string, alpn: Array<string>): SocketServer;
     static listenTcp(host: string, number: number): Promise<TcpListener>;
     static listenUnix(path: string): Promise<UnixListener>;
     static lookup(host: string): Promise<Array<string>>;
+    static openUdpSocket(has_local: boolean, local_host: string, local_port: number, has_remote: boolean, remote_host: string, remote_port: number, dns_transports: Array<string>, dns_hosts: Array<string>, dns_ports: Array<number>, dns_sni: Array<string>, dns_cas: Array<string>): Promise<UdpSocketHandle>;
+    static resolveDns(name: string, record_type: string, transports: Array<string>, hosts: Array<string>, ports: Array<number>, server_names: Array<string>, cas: Array<string>, timeout_ms: number): Promise<DnsResult>;
+    static upgradeTlsSocket(read_id: number, write_id: number, server_name: string, alpn: Array<string>, ca: string): Promise<SocketConnection>;
   }
   export class Os {
     private constructor();
@@ -427,6 +479,26 @@ declare module "lith:internal:system" {
     sign(key: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array)): Uint8Array;
     verify(key: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
   }
+  export class SocketConnection {
+    private constructor();
+    alpn(): string;
+    localAddress(): string;
+    localPort(): number;
+    peerPid(): (number | undefined);
+    peerSid(): (string | undefined);
+    peerUid(): (number | undefined);
+    readable(): (ReadableStream<Uint8Array> | undefined);
+    remoteAddress(): string;
+    remotePort(): number;
+    writable(): (WritableStream<Uint8Array> | undefined);
+  }
+  export class SocketServer {
+    private constructor();
+    readonly port: number;
+    accept(): Promise<SocketConnection>;
+    address(): string;
+    close(): void;
+  }
   export class StaticAsset {
     private constructor();
     readonly size: number;
@@ -459,6 +531,16 @@ declare module "lith:internal:system" {
     readonly port: number;
     close(): void;
     receive(): Promise<Datagram>;
+    send(data: (ArrayBuffer | Uint8Array), host: string, number: number): Promise<number>;
+  }
+  export class UdpSocketHandle {
+    private constructor();
+    readonly local_port: number;
+    close(): void;
+    localAddress(): string;
+    receive(): Promise<Datagram>;
+    remoteAddress(): (string | undefined);
+    remotePort(): (number | undefined);
     send(data: (ArrayBuffer | Uint8Array), host: string, number: number): Promise<number>;
   }
   export class UnixListener {
@@ -599,9 +681,14 @@ declare module "lith:internal:system" {
   export function intlSegmenterLocale(locales: Array<string>): string;
   export function intlSegmenterSegment(locale: string, granularity: string, s: string): IntlSegments;
   export function ioAbort(stream: Opaque, reason: unknown): boolean;
+  export function ioBridgeReadable(): IoWriteBridge;
+  export function ioBridgeWritable(): IoReadBridge;
   export function ioCancel(stream: Opaque): void;
   export function ioClose(stream: Opaque, callback: unknown): void;
+  export function ioPipeHandoff(read_id: number, write_id: number, close_dest: boolean): IoPipe;
   export function ioPull(stream: Opaque, view: unknown, callback: unknown): void;
+  export function ioRevokeHandoff(id: number): void;
+  export function ioTakeHandoff(stream: Opaque): number;
   export function ioWrite(stream: Opaque, chunk: unknown, callback: unknown): void;
   export function napiLoad(path: string, init: unknown): unknown;
 }

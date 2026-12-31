@@ -88,8 +88,9 @@ export async function release(dir, facts, components, runtime) {
   mkdirSync(join(dir, "blobs/sha256"), { recursive: true });
   const { manifest } = runtime, keys = Object.keys(manifest.shards).sort();
   const names = COMPONENTS.filter(name => name === "runtime" || components[name]);
+  const layerTitle = key => key.startsWith("runtime-") ? key : "runtime-" + key;
   const wanted = [...names.map(name => ({ title: name, files: name === "runtime" ? runtime.files : components[name], gzip: name === "lith" })),
-    ...keys.filter(key => runtime.shards.has(key)).map(key => ({ title: "runtime-" + key, files: runtime.shards.get(key) }))];
+    ...keys.filter(key => runtime.shards.has(key)).map(key => ({ title: layerTitle(key), files: runtime.shards.get(key) }))];
   // Compressing is most of the time, one layer on each core. What is in a layer does not depend on that
   const packed = await sideBySide(wanted, availableParallelism(), async ({ title, files, gzip = false }) => {
     const unpacked = tar(files.map(({ path, from, executable }) => ({ name: path, data: readFileSync(from), executable })));
@@ -102,7 +103,7 @@ export async function release(dir, facts, components, runtime) {
     return [title, { mediaType, digest, size, unpacked }];
   }));
   const made = names.map(name => ({ name, ...written.get(name) }));
-  const shards = Object.fromEntries(keys.map(key => [key, { ...manifest.shards[key], ...(runtime.shards.has(key) ? { layer: written.get("runtime-" + key) } : {}) }]));
+  const shards = Object.fromEntries(keys.map(key => [key, { ...manifest.shards[key], ...(runtime.shards.has(key) ? { layer: written.get(layerTitle(key)) } : {}) }]));
   const config = descriptor(dir, RELEASE_MEDIA, Buffer.from(JSON.stringify({ ...facts, components: made, runtime: { ...manifest, shards } }) + "\n"));
   const bytes = json({ schemaVersion: 2, mediaType: MANIFEST, config, layers, annotations: about(facts.version) });
   return writeIndex(dir, facts.version, [{ ...descriptor(dir, MANIFEST, bytes), platform: platformOf(manifest.target) }]);

@@ -64,28 +64,27 @@ test("use installs what every program needs, and a build fetches the other shard
   assert.deepEqual([read("bin/clang"), existsSync(join(prefix, "bin/llvm-ar"))], ["llvm", false], "the tools are only for building lith");
   assert.equal(readlinkSync(join(home, "bin/lith")), "../toolchains/1.2.3/bin/lith");
   const verified = (await run("toolchain", "verify")).result;
-  assert.deepEqual([verified.ok, verified.damaged, verified.absent.length, verified.targets], [true, [], 2, [target]]);
+  assert.deepEqual([verified.ok, verified.damaged, verified.absent.length, verified.targets], [true, [], 1, [target]]);
 
   const { host, errors } = make({ LITH_HOME: prefix }), index = installedIndex(host, {});
-  // What every program links is there, and a build of one asks for nothing
+  // What every program links (including built-in SQLite) is there, and a build of one asks for nothing
   asked.length = 0;
-  await ensureShards(host, index, selectShards(index, new Set()));
-  assert.deepEqual([read(base + "shards/core.a"), read(base + "shards/vendor.a"), asked], ["core", "vendor", []]);
-  assert.equal(existsSync(join(prefix, base, "shards/sqlite.a")), false);
-  // The first program with a database gets its shard, and not the other one
-  const database = selectShards(index, new Set(["lith:native:db_sqlite"]));
+  await ensureShards(host, index, selectShards(index, new Set(["lith:native:db_sqlite"])));
+  assert.deepEqual([read(base + "shards/runtime.a"), asked], ["runtime", []]);
+  assert.equal(existsSync(join(prefix, base, "shards/runtime-lapis.a")), false);
+  // The first Lapis UI program fetches runtime-lapis
+  const ui = selectShards(index, new Set(["lith:native:lapis"]));
   // Without a network the message has the command
   state.down = true;
-  await assert.rejects(ensureShards(host, index, database), /LITH-TC-002.*lacks sqlite, and it cannot be fetched: .*403\n.*lith toolchain prepare --all`.*lith toolchain import/);
+  await assert.rejects(ensureShards(host, index, ui), /LITH-TC-002.*lacks runtime-lapis, and it cannot be fetched: .*403\n.*lith toolchain prepare --all`.*lith toolchain import/);
   state.down = false;
-  await ensureShards(host, index, database);
-  assert.equal(read(base + "shards/sqlite.a"), "sqlite");
-  assert.equal(existsSync(join(prefix, base, "shards/intl.a")), false);
-  assert.match(errors.join(""), /fetching the runtime shard sqlite for aarch64-unknown-linux-gnu/);
+  await ensureShards(host, index, ui);
+  assert.equal(read(base + "shards/runtime-lapis.a"), "runtime-lapis");
+  assert.match(errors.join(""), /fetching the runtime shard runtime-lapis for aarch64-unknown-linux-gnu/);
   asked.length = 0;
-  await ensureShards(host, index, database);
+  await ensureShards(host, index, ui);
   assert.deepEqual(asked, [], "once");
-  assert.deepEqual((await run("toolchain", "verify")).result.absent, [target + "/shards/intl.a"]);
+  assert.deepEqual((await run("toolchain", "verify")).result.absent, []);
 });
 
 test("prepare gets everything and the runtime of another target when asked", { skip: windows }, async t => {
@@ -99,7 +98,7 @@ test("prepare gets everything and the runtime of another target when asked", { s
   assert.equal((await run("toolchain", "prepare", "--target", other)).status, 0);
   const verified = (await run("toolchain", "verify")).result;
   assert.deepEqual(verified.targets.toSorted(), [target, other]);
-  assert.ok(verified.absent.every(path => path.startsWith(other)) && verified.absent.length === 2);
+  assert.ok(verified.absent.every(path => path.startsWith(other)) && verified.absent.length === 1);
   assert.match((await run("toolchain", "prepare", "--target", "riscv64gc-unknown-linux-gnu")).error.message, /unsupported architecture/);
   assert.ok(!readFileSync(join(home, "config.json"), "utf8").includes("installing"));
 });
@@ -144,7 +143,7 @@ test("an offline bundle brings all shards", { skip: windows }, async t => {
   const made = await run("toolchain", "import", "offline.tar", "--llvm", "../packages");
   assert.equal(made.status, 0, made.error?.message);
   assert.deepEqual([(await run("toolchain", "list")).result.versions, asked], [["1.2.3"], []]);
-  assert.equal(existsSync(join(prefix, base, "shards/sqlite.a")), true);
+  assert.equal(existsSync(join(prefix, base, "shards/runtime-lapis.a")), true);
   // Another blob under the same name
   const manifest = JSON.parse(readFileSync(join(dir, "all/index.json"))).manifests.find(m => m.platform.architecture === "arm64").digest.slice(7);
   const layer = JSON.parse(readFileSync(join(dir, "all/blobs/sha256", manifest))).layers[0].digest.slice(7);

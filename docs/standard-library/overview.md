@@ -47,8 +47,9 @@ The default is `["esnext", "lith.web", "lith"]`. Naming a library that does not 
 | `lith:path` | POSIX and Windows paths, file URLs |
 | `lith:process` | Arguments, environment, signals, child processes, pseudo terminals, third-party notices |
 | `lith:os` | Host, memory and CPU information |
-| `lith:net` | TCP, TLS, Unix sockets, UDP, DNS lookup |
-| `lith:http` | HTTP/1.1 server, TLS, file responses with ranges, WebSocket upgrade |
+| `lith:sockets` | TCP, TLS (`starttls`), Unix domain sockets and Windows named pipes (`connect`, `listen`), UDP (`UDPSocket`) |
+| `lith:dns` | DNS resolution (`resolve`) over OS lookup, UDP, TCP and DNS over TLS |
+| `lith:http` | HTTP/1.1 and HTTP/2 client sessions (`createFetcher`) and server (`serve`), TLS, file responses with ranges, WebSocket upgrade |
 | `lith:worker` | [Threads](#workers) |
 | `lith:crypto` | Hashes, HMAC, KDFs, AEAD ciphers, signatures, key agreement, random values |
 | `lith:compress` | gzip, deflate, Brotli, Zstandard, CRC-32 |
@@ -68,7 +69,7 @@ The declarations in `packages/std/src/lith/` are the reference for signatures.
 
 Databases are in a separate package; see [databases](db.md).
 
-`@typelith/http` is the client and server for HTTP/2 and HTTP/3; the built-in `lith:http` is an HTTP/1.1 server, and `fetch` is an HTTP/1.1 client.
+`fetch` and `lith:http` speak both HTTP/1.1 and HTTP/2, using `ring`-backed `rustls` and built-in WebPKI trust roots for TLS.
 
 ## Node APIs
 
@@ -91,7 +92,7 @@ Declared in `packages/std/lib/lith.web.d.ts`.
 
 ### Limits
 
-- `fetch` speaks HTTP/1.1. It follows at most 20 redirects and drops `Authorization`, `Cookie`, `Proxy-Authorization` and `Host` when a redirect changes origin.
+- `fetch` speaks HTTP/1.1 and HTTP/2 (negotiated via TLS ALPN). It follows at most 20 redirects and drops `Authorization`, `Cookie`, `Proxy-Authorization` and `Host` when a redirect changes origin.
 - `formData()` accepts at most 128 MiB and 10,000 fields ([deviation #55](../language/deviations.md)).
 - `localStorage` and `sessionStorage` hold at most 5 MiB of UTF-16 code units each and live in memory. `persistLocalStorage(path)` from `lith:storage` writes `localStorage` to a file. There are no `storage` events and no property-style access.
 - `statusText` is not sent over the network ([deviation #40](../language/deviations.md)).

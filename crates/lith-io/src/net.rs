@@ -1,5 +1,19 @@
-//! Network errors of the HTTP client and server, and the Node-like message TS shows for them
-//! (the `cause` of fetch's TypeError, a body stream's error, serve's and listen's errors).
+//! Network errors, TCP/TLS/Local-IPC sockets and listeners (`lith:sockets`), and UDP datagram sockets.
+
+use crate::dns::{resolve_host_with_dns, DnsUpstream, DEFAULT_DNS_TIMEOUT};
+use crate::http_common::{connect_any, custom_tls_config, tls_provider};
+pub use lith_core::handoff::{ByteStream, Peer};
+use parking_lot::Mutex;
+use std::{
+    future::Future,
+    net::SocketAddr,
+    sync::Arc,
+};
+use tokio::net::{TcpListener, TcpStream, UdpSocket};
+#[cfg(unix)]
+use tokio::net::{UnixListener, UnixStream};
+use tokio_rustls::{TlsAcceptor, TlsConnector};
+use tokio_util::sync::CancellationToken;
 
 /// What went wrong, with enough context for Node's message texts (`connect ECONNREFUSED 127.0.0.1:1`,
 /// `getaddrinfo ENOTFOUND host`, `socket hang up`, ...).
@@ -34,14 +48,12 @@ impl NetError {
         if sys == "connect" && self.attempts > 1 {
             return String::new();
         }
-        // an errno name, not one of this crate's E_* codes
         let os = code.as_bytes().get(1) != Some(&b'_');
         if sys == "connect" {
             return format!("connect {} {}", if os { code } else { "UNKNOWN" }, self.address);
         }
         match code {
             "ECONNRESET" => "read ECONNRESET".into(),
-            // the client failing to parse a response (no syscall); the others say what they refused
             "E_PROTOCOL" if sys.is_empty() => "Parse Error: Invalid response status".into(),
             "E_INVALID_URL" => "Invalid URL".into(),
             "E_IO" => "socket hang up".into(),
@@ -61,8 +73,12 @@ impl std::error::Error for NetError {}
 impl From<NetError> for lith_core::kernel::SysError {
     fn from(e: NetError) -> Self {
         Self {
-            code: e.code, syscall: e.syscall, message: e.message(),
-            errno: (e.errno != 0).then_some(-e.errno), path: None, dest: None,
+            code: e.code,
+            syscall: e.syscall,
+            message: e.message(),
+            errno: (e.errno != 0).then_some(-e.errno),
+            path: None,
+            dest: None,
         }
     }
 }
@@ -73,38 +89,145 @@ impl From<NetError> for std::io::Error {
     }
 }
 
-use std::sync::Arc;
-use std::future::Future;
-use tokio::net::{TcpStream, TcpListener, UdpSocket};
-#[cfg(unix)]
-use tokio::net::{UnixStream, UnixListener};
-use tokio_util::sync::CancellationToken;
-
 pub type Result<T> = std::result::Result<T, NetError>;
 
+#[derive(Clone, Debug, Default)]
+pub struct SocketOpenMeta {
+    pub local_address: String,
+    pub local_port: u16,
+    pub remote_address: String,
+    pub remote_port: u16,
+    pub alpn: String,
+    pub peer: Option<Peer>,
+}
+
 pub async fn lookup(host: String) -> Result<Vec<String>> {
-    let addresses = tokio::net::lookup_host((host.as_str(), 0)).await
+    let addresses = tokio::net::lookup_host((host.as_str(), 0))
+        .await
         .map_err(|e| NetError::new("E_DNS", "getaddrinfo", &host, e.to_string()))?;
     let mut out = Vec::new();
     for addr in addresses {
         let ip = addr.ip().to_string();
-        if !out.contains(&ip) { out.push(ip); }
+        if !out.contains(&ip) {
+            out.push(ip);
+        }
     }
-    if out.is_empty() { return Err(NetError::new("E_DNS", "getaddrinfo", &host, "no addresses")); }
+    if out.is_empty() {
+        return Err(NetError::new("E_DNS", "getaddrinfo", &host, "no addresses"));
+    }
     Ok(out)
 }
 
 pub async fn connect(host: &str, port: u16) -> Result<TcpStream> {
-    TcpStream::connect((host, port)).await.map_err(|e| NetError {
-        address: format!("{host}:{port}"), ..NetError::io(&e, "connect", host)
-    })
+    let s = TcpStream::connect((host, port)).await.map_err(|e| NetError {
+        address: format!("{host}:{port}"),
+        ..NetError::io(&e, "connect", host)
+    })?;
+    let _ = s.set_nodelay(true);
+    Ok(s)
 }
 
 pub async fn tls(host: &str, port: u16) -> Result<tokio_rustls::client::TlsStream<TcpStream>> {
     let name = rustls::pki_types::ServerName::try_from(host.to_owned())
         .map_err(|_| NetError::new("EINVAL", "tls", host, "invalid TLS server name"))?;
-    tokio_rustls::TlsConnector::from(crate::http_common::tls_config())
-        .connect(name, connect(host, port).await?).await.map_err(|e| NetError::io(&e, "tls", host))
+    TlsConnector::from(crate::http_common::tls_config())
+        .connect(name, connect(host, port).await?)
+        .await
+        .map_err(|e| NetError::io(&e, "tls", host))
+}
+
+/// Connects a TCP socket (optionally resolving through custom `dns` servers) and returns `(stream, metadata)`.
+pub async fn connect_tcp_with_dns(host: &str, port: u16, dns: &[DnsUpstream]) -> Result<(ByteStream, SocketOpenMeta)> {
+    let addrs = resolve_host_with_dns(host, port, dns, DEFAULT_DNS_TIMEOUT).await?;
+    let stream = connect_any(&addrs, host).await?;
+    let local = stream.local_addr().ok();
+    let remote = stream.peer_addr().ok();
+    let meta = SocketOpenMeta {
+        local_address: local.map(|a| a.ip().to_string()).unwrap_or_default(),
+        local_port: local.map(|a| a.port()).unwrap_or(0),
+        remote_address: remote.map(|a| a.ip().to_string()).unwrap_or_default(),
+        remote_port: remote.map(|a| a.port()).unwrap_or(0),
+        alpn: String::new(),
+        peer: None,
+    };
+    Ok((Box::new(stream), meta))
+}
+
+/// Upgrades any bidirectional `ByteStream` to TLS using `rustls` (`ring` + built-in `webpki-roots` + optional `ca_pem`).
+pub async fn upgrade_tls_stream(
+    stream: ByteStream,
+    server_name: &str,
+    alpn: &[String],
+    ca_pem: Option<&str>,
+) -> Result<(ByteStream, String)> {
+    let name = rustls::pki_types::ServerName::try_from(server_name.to_owned())
+        .map_err(|_| NetError::new("EINVAL", "tls", server_name, "invalid TLS server name"))?;
+    let alpn_bytes: Vec<Vec<u8>> = alpn.iter().map(|p| p.as_bytes().to_vec()).collect();
+    let cfg = custom_tls_config(&alpn_bytes, ca_pem)?;
+    let tls_stream = TlsConnector::from(cfg)
+        .connect(name, stream)
+        .await
+        .map_err(|e| NetError::new("E_TLS", "tls", server_name, e.to_string()))?;
+    let negotiated = tls_stream
+        .get_ref()
+        .1
+        .alpn_protocol()
+        .map(|p| String::from_utf8_lossy(p).into_owned())
+        .unwrap_or_default();
+    Ok((Box::new(tls_stream), negotiated))
+}
+
+#[cfg(unix)]
+fn unix_peer(stream: &UnixStream) -> Option<Peer> {
+    let cred = stream.peer_cred().ok()?;
+    Some(Peer::Unix { uid: cred.uid(), pid: cred.pid(), accepted: 0 })
+}
+
+/// Connects to a local IPC socket (`UnixStream` on Unix, Named Pipe on Windows) and captures verified OS peer credentials.
+pub async fn connect_local_ipc(path: &str) -> Result<(ByteStream, SocketOpenMeta)> {
+    #[cfg(unix)]
+    {
+        let stream = UnixStream::connect(path).await.map_err(|e| NetError::io(&e, "connect", path))?;
+        let peer = unix_peer(&stream);
+        let meta = SocketOpenMeta {
+            local_address: path.to_string(),
+            remote_address: path.to_string(),
+            peer,
+            ..Default::default()
+        };
+        Ok((Box::new(stream), meta))
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        use tokio::net::windows::named_pipe::ClientOptions;
+        let client = ClientOptions::new().open(path).map_err(|e| NetError::io(&e, "connect", path))?;
+        let sid = lith_core::winproc::pipe::pipe_peer_sid(client.as_raw_handle(), false).ok();
+        let meta = SocketOpenMeta {
+            local_address: path.to_string(),
+            remote_address: path.to_string(),
+            peer: sid.map(|sid| Peer::Pipe { sid }),
+            ..Default::default()
+        };
+        Ok((Box::new(client), meta))
+    }
+}
+
+pub fn build_server_tls(cert_pem: &str, key_pem: &str, alpn: &[String]) -> Result<Arc<rustls::ServerConfig>> {
+    use rustls::pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer};
+    let invalid = |e: &dyn std::fmt::Display| NetError::new("E_TLS", "listen", "", e.to_string());
+    let chain = CertificateDer::pem_slice_iter(cert_pem.as_bytes())
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .map_err(|e| invalid(&e))?;
+    let key = PrivateKeyDer::from_pem_slice(key_pem.as_bytes()).map_err(|e| invalid(&e))?;
+    let mut cfg = rustls::ServerConfig::builder_with_provider(tls_provider())
+        .with_safe_default_protocol_versions()
+        .map_err(|e| invalid(&e))?
+        .with_no_client_auth()
+        .with_single_cert(chain, key)
+        .map_err(|e| invalid(&e))?;
+    cfg.alpn_protocols = alpn.iter().map(|s| s.as_bytes().to_vec()).collect();
+    Ok(Arc::new(cfg))
 }
 
 /// Closing a handle also wakes operations which already hold a reference to the socket.
@@ -120,8 +243,11 @@ impl<T: Send + Sync + 'static> Handle<T> {
         self.closed.cancel();
         self.socket = None;
     }
-    fn run<R, F: Future<Output = std::io::Result<R>>, W: FnOnce(Arc<T>) -> F>(&self, op: &'static str, work: W)
-        -> impl Future<Output = Result<R>> + use<T,R,F,W> {
+    fn run<R, F: Future<Output = std::io::Result<R>>, W: FnOnce(Arc<T>) -> F>(
+        &self,
+        op: &'static str,
+        work: W,
+    ) -> impl Future<Output = Result<R>> + use<T, R, F, W> {
         let closed = self.closed.clone();
         let pending = self.socket.clone().map(work);
         async move {
@@ -135,7 +261,187 @@ impl<T: Send + Sync + 'static> Handle<T> {
     }
 }
 impl<T> Drop for Handle<T> {
-    fn drop(&mut self) { self.closed.cancel(); }
+    fn drop(&mut self) {
+        self.closed.cancel();
+    }
+}
+
+enum ListenerInner {
+    Tcp {
+        std_listener: Mutex<Option<std::net::TcpListener>>,
+        tokio_listener: std::sync::OnceLock<TcpListener>,
+        local: SocketAddr,
+        tls: Option<Mutex<Arc<rustls::ServerConfig>>>,
+    },
+    #[cfg(unix)]
+    Unix {
+        std_listener: Mutex<Option<std::os::unix::net::UnixListener>>,
+        tokio_listener: std::sync::OnceLock<UnixListener>,
+        path: String,
+    },
+    #[cfg(windows)]
+    Pipe {
+        path: String,
+        next: tokio::sync::Mutex<Option<tokio::net::windows::named_pipe::NamedPipeServer>>,
+    },
+}
+
+pub struct SocketListenerHandle {
+    inner: Handle<ListenerInner>,
+    pub address: String,
+    pub port: u16,
+}
+
+impl SocketListenerHandle {
+    pub fn bind_tcp_sync(
+        host: &str,
+        port: u16,
+        tls: Option<(String, String, Vec<String>)>,
+    ) -> Result<Self> {
+        let tls_cfg = match tls {
+            Some((cert, key, alpn)) => Some(Mutex::new(build_server_tls(&cert, &key, &alpn)?)),
+            None => None,
+        };
+        let listener = std::net::TcpListener::bind((host, port)).map_err(|e| NetError::io(&e, "bind", host))?;
+        listener.set_nonblocking(true).map_err(|e| NetError::io(&e, "bind", host))?;
+        let local = listener.local_addr().map_err(|e| NetError::io(&e, "getsockname", host))?;
+        Ok(Self {
+            address: local.ip().to_string(),
+            port: local.port(),
+            inner: Handle::new(ListenerInner::Tcp {
+                std_listener: Mutex::new(Some(listener)),
+                tokio_listener: std::sync::OnceLock::new(),
+                local,
+                tls: tls_cfg,
+            }),
+        })
+    }
+
+    pub async fn bind_tcp(
+        host: &str,
+        port: u16,
+        tls: Option<(String, String, Vec<String>)>,
+    ) -> Result<Self> {
+        Self::bind_tcp_sync(host, port, tls)
+    }
+
+    pub fn bind_local(path: &str) -> Result<Self> {
+        #[cfg(unix)]
+        {
+            let listener = std::os::unix::net::UnixListener::bind(path).map_err(|e| NetError::io(&e, "bind", path))?;
+            listener.set_nonblocking(true).map_err(|e| NetError::io(&e, "bind", path))?;
+            Ok(Self {
+                address: path.to_string(),
+                port: 0,
+                inner: Handle::new(ListenerInner::Unix {
+                    std_listener: Mutex::new(Some(listener)),
+                    tokio_listener: std::sync::OnceLock::new(),
+                    path: path.to_string(),
+                }),
+            })
+        }
+        #[cfg(windows)]
+        {
+            if !path.starts_with(r"\\.\pipe\") || path.len() <= r"\\.\pipe\".len() {
+                return Err(NetError::new("EINVAL", "bind", path, "named pipe path must start with \\\\.\\pipe\\"));
+            }
+            Ok(Self {
+                address: path.to_string(),
+                port: 0,
+                inner: Handle::new(ListenerInner::Pipe {
+                    path: path.to_string(),
+                    next: tokio::sync::Mutex::new(None),
+                }),
+            })
+        }
+    }
+
+    pub fn close(&mut self) {
+        self.inner.close();
+    }
+
+    pub fn accept(&self) -> impl Future<Output = Result<(ByteStream, SocketOpenMeta)>> + use<> {
+        self.inner.run("accept", |inner| async move {
+            match &*inner {
+                ListenerInner::Tcp { std_listener, tokio_listener, local, tls } => {
+                    let listener = match tokio_listener.get() {
+                        Some(l) => l,
+                        None => {
+                            if let Some(raw) = std_listener.lock().take() {
+                                let converted = TcpListener::from_std(raw)?;
+                                let _ = tokio_listener.set(converted);
+                            }
+                            tokio_listener.get().ok_or_else(|| std::io::Error::other("listener closed"))?
+                        }
+                    };
+                    let (stream, remote) = listener.accept().await?;
+                    let _ = stream.set_nodelay(true);
+                    let mut meta = SocketOpenMeta {
+                        local_address: local.ip().to_string(),
+                        local_port: local.port(),
+                        remote_address: remote.ip().to_string(),
+                        remote_port: remote.port(),
+                        alpn: String::new(),
+                        peer: None,
+                    };
+                    if let Some(tls_lock) = tls {
+                        let acceptor = TlsAcceptor::from(tls_lock.lock().clone());
+                        let tls_stream = acceptor.accept(stream).await?;
+                        if let Some(p) = tls_stream.get_ref().1.alpn_protocol() {
+                            meta.alpn = String::from_utf8_lossy(p).into_owned();
+                        }
+                        Ok((Box::new(tls_stream) as ByteStream, meta))
+                    } else {
+                        Ok((Box::new(stream) as ByteStream, meta))
+                    }
+                }
+                #[cfg(unix)]
+                ListenerInner::Unix { std_listener, tokio_listener, path } => {
+                    let listener = match tokio_listener.get() {
+                        Some(l) => l,
+                        None => {
+                            if let Some(raw) = std_listener.lock().take() {
+                                let converted = UnixListener::from_std(raw)?;
+                                let _ = tokio_listener.set(converted);
+                            }
+                            tokio_listener.get().ok_or_else(|| std::io::Error::other("listener closed"))?
+                        }
+                    };
+                    let (stream, _) = listener.accept().await?;
+                    let peer = unix_peer(&stream);
+                    let meta = SocketOpenMeta {
+                        local_address: path.clone(),
+                        remote_address: path.clone(),
+                        peer,
+                        ..Default::default()
+                    };
+                    Ok((Box::new(stream) as ByteStream, meta))
+                }
+                #[cfg(windows)]
+                ListenerInner::Pipe { path, next } => {
+                    use std::os::windows::io::AsRawHandle;
+                    use tokio::net::windows::named_pipe::ServerOptions;
+                    let mut slot = next.lock().await;
+                    let server = match slot.take() {
+                        Some(s) => s,
+                        None => ServerOptions::new().first_pipe_instance(true).create(path)?,
+                    };
+                    let replacement = ServerOptions::new().create(path)?;
+                    *slot = Some(replacement);
+                    drop(slot);
+                    server.connect().await?;
+                    let sid = lith_core::winproc::pipe::pipe_peer_sid(server.as_raw_handle(), true).ok();
+                    let meta = SocketOpenMeta {
+                        local_address: path.clone(),
+                        remote_address: path.clone(),
+                        peer: sid.map(|sid| Peer::Pipe { sid }),
+                        ..Default::default()
+                    };
+                    Ok((Box::new(server) as ByteStream, meta))
+                }
+            }
+        })
+    }
 }
 
 pub async fn listen_tcp(host: &str, port: u16) -> Result<(u16, Handle<TcpListener>)> {
@@ -172,41 +478,105 @@ impl UnixServer {
 
 struct Datagram {
     socket: UdpSocket,
+    connected_peer: Option<SocketAddr>,
     // recv_from has one read waker. Serialize readers and keep the full-size
     // scratch allocation here, never in the packet handed to the consumer.
     buffer: tokio::sync::Mutex<Vec<u8>>,
 }
 
-pub struct DatagramSocket(Handle<Datagram>);
+pub struct DatagramSocket {
+    inner: Handle<Datagram>,
+    pub local_address: String,
+    pub local_port: u16,
+    pub remote_address: Option<String>,
+    pub remote_port: Option<u16>,
+}
+
 impl DatagramSocket {
     pub async fn bind_udp(host: &str, port: u16) -> Result<(u16, Self)> {
-        let socket = UdpSocket::bind((host, port)).await.map_err(|e| NetError::io(&e, "bind", host))?;
-        let port = socket.local_addr().map_err(|e| NetError::io(&e, "getsockname", host))?.port();
-        Ok((port, Self(Handle::new(Datagram { socket, buffer: Default::default() }))))
+        let sock = Self::open_udp(Some((host, port)), None, &[]).await?;
+        Ok((sock.local_port, sock))
     }
-    pub fn close(&mut self) { self.0.close(); }
-    pub fn receive(&self) -> impl Future<Output = Result<(Vec<u8>, std::net::SocketAddr)>> + use<> {
-        self.0.run("recvfrom", |s| async move {
-            let mut buf = s.buffer.lock().await;
-            if buf.is_empty() { *buf = vec![0; 65536]; }
-            let (n, addr) = s.socket.recv_from(&mut buf).await?;
-            Ok((buf[..n].to_vec(), addr))
+
+    pub async fn open_udp(
+        local: Option<(&str, u16)>,
+        remote: Option<(&str, u16)>,
+        dns: &[DnsUpstream],
+    ) -> Result<Self> {
+        let remote_addr = match remote {
+            Some((rhost, rport)) => {
+                let addrs = resolve_host_with_dns(rhost, rport, dns, DEFAULT_DNS_TIMEOUT).await?;
+                Some(addrs[0])
+            }
+            None => None,
+        };
+        let bind_target = match (local, remote_addr) {
+            (Some((lhost, lport)), _) => (lhost.to_string(), lport),
+            (None, Some(sa)) if sa.is_ipv6() => ("::".to_string(), 0),
+            (None, _) => ("0.0.0.0".to_string(), 0),
+        };
+        let socket = UdpSocket::bind((bind_target.0.as_str(), bind_target.1))
+            .await
+            .map_err(|e| NetError::io(&e, "bind", &bind_target.0))?;
+        if let Some(peer) = remote_addr {
+            socket.connect(peer).await.map_err(|e| NetError::io(&e, "connect", &peer.to_string()))?;
+        }
+        let local_sa = socket.local_addr().map_err(|e| NetError::io(&e, "getsockname", ""))?;
+        Ok(Self {
+            local_address: local_sa.ip().to_string(),
+            local_port: local_sa.port(),
+            remote_address: remote_addr.map(|a| a.ip().to_string()),
+            remote_port: remote_addr.map(|a| a.port()),
+            inner: Handle::new(Datagram {
+                socket,
+                connected_peer: remote_addr,
+                buffer: Default::default(),
+            }),
         })
     }
+
+    pub fn close(&mut self) {
+        self.inner.close();
+    }
+
+    pub fn receive(&self) -> impl Future<Output = Result<(Vec<u8>, SocketAddr)>> + use<> {
+        self.inner.run("recvfrom", |s| async move {
+            let mut buf = s.buffer.lock().await;
+            if buf.is_empty() {
+                *buf = vec![0; 65536];
+            }
+            if let Some(peer) = s.connected_peer {
+                let n = s.socket.recv(&mut buf).await?;
+                Ok((buf[..n].to_vec(), peer))
+            } else {
+                let (n, addr) = s.socket.recv_from(&mut buf).await?;
+                Ok((buf[..n].to_vec(), addr))
+            }
+        })
+    }
+
     pub fn send(&self, data: Vec<u8>, host: String, port: u16) -> impl Future<Output = Result<usize>> + use<> {
-        self.0.run("sendto", move |s| async move { s.socket.send_to(&data, (host.as_str(), port)).await })
+        self.inner.run("sendto", move |s| async move {
+            if host.is_empty() && s.connected_peer.is_some() {
+                s.socket.send(&data).await
+            } else {
+                s.socket.send_to(&data, (host.as_str(), port)).await
+            }
+        })
     }
 }
 
 #[cfg(feature = "rt")]
 pub fn split(socket: impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Send + 'static) -> (crate::Reader, crate::Writer) {
-    let (r,w) = tokio::io::split(socket);
+    let (r, w) = tokio::io::split(socket);
     (crate::Reader::new(r), crate::Writer::new(w))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
     #[test]
     fn messages_follow_node() {
         assert_eq!(NetError::new("E_DNS", "getaddrinfo", "nowhere", "x").message(), "getaddrinfo ENOTFOUND nowhere");
@@ -217,5 +587,24 @@ mod tests {
         assert_eq!(NetError::new("E_IO", "read", "", "x").message(), "socket hang up");
         assert_eq!(NetError::new("ETIMEDOUT", "read", "", "x").message(), "socket ETIMEDOUT");
         assert_eq!(NetError::new("E_BODY_TOO_LARGE", "read", "", "response exceeds body limit").message(), "response exceeds body limit");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn local_ipc_reports_verified_unix_peer_credentials() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sock");
+        let path_str = path.to_string_lossy().into_owned();
+        let listener = SocketListenerHandle::bind_local(&path_str).unwrap();
+        let accepted = tokio::spawn(async move { listener.accept().await.unwrap() });
+        let (mut client, cmeta) = connect_local_ipc(&path_str).await.unwrap();
+        let (mut server, smeta) = accepted.await.unwrap();
+        assert!(matches!(cmeta.peer, Some(Peer::Unix { .. })));
+        assert!(matches!(smeta.peer, Some(Peer::Unix { .. })));
+        client.write_all(b"hi").await.unwrap();
+        client.shutdown().await.unwrap();
+        let mut got = Vec::new();
+        server.read_to_end(&mut got).await.unwrap();
+        assert_eq!(got, b"hi");
     }
 }

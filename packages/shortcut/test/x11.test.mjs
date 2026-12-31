@@ -64,7 +64,8 @@ test("a held key is one press, and a server that goes away is told", async () =>
   const { X11 } = await importWithStubs(new URL("../src/host/x11.ts", import.meta.url), {
     "lith:fs": "export const readFileSync = () => { throw new Error(); };",
     "lith:process": "export const env = {};",
-    "lith:net": `export const connectUnix = async () => ({
+    "lith:sockets": `export const connect = () => ({
+      opened: Promise.resolve({}),
       readable: new ReadableStream({ start(controller) { state.server = controller; } }),
       writable: new WritableStream(),
     });`,

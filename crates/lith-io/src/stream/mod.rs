@@ -24,7 +24,11 @@ mod tests;
 mod outbound;
 
 pub use channel::{BudgetSnapshot, Delivery, Weight, MAX_CHANNEL_ITEMS};
-pub use outbound::StreamKernel;
+pub use outbound::{pipe_handoff, StreamKernel};
+
+/// Whether the runtime that TS calls is in the same archive and so knows a [`StreamKernel`]. In the crate `typelith` it is not
+/// (`tools/build/crates.mjs` rewrites this to `false`): there a stream crosses to TS as a function of its own archive.
+pub(crate) const BESIDE_RUNTIME: bool = true;
 
 /// Exactly one operation is admitted per kernel. Its reservation follows the
 /// same buffer from allocation through the worker and ONCE mailbox to adoption.
@@ -268,4 +272,78 @@ impl ValueCodec for Writer {
     fn decode(_: Managed<'_, Any>) -> Result<Self> {
         Err(Error::Integration("push TS streams into a native sink"))
     }
+}
+
+/// Cancellable Rust-to-Rust byte pipe between two `lithrt_handoff_*` stream endpoints.
+pub struct HandoffPipe {
+    cancel: tokio_util::sync::CancellationToken,
+}
+
+impl Default for HandoffPipe {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl HandoffPipe {
+    pub fn new() -> Self {
+        Self { cancel: tokio_util::sync::CancellationToken::new() }
+    }
+    pub fn cancel(&self) {
+        self.cancel.cancel();
+    }
+    pub fn run(
+        &self,
+        read_id: u32,
+        write_id: u32,
+        close_dest: bool,
+    ) -> impl std::future::Future<Output = Result<u64>> + Send + 'static {
+        let cancel = self.cancel.clone();
+        async move {
+            match cancel.run_until_cancelled(pipe_handoff(read_id, write_id, close_dest)).await {
+                Some(Ok(bytes)) => Ok(bytes),
+                Some(Err(err)) => Err(from_io(err)),
+                None => {
+                    revoke_handoff(read_id);
+                    revoke_handoff(write_id);
+                    Err(lith_core::kernel::SysError::new("ECANCELED", "pipe", "stream pipe aborted").into())
+                }
+            }
+        }
+    }
+}
+
+/// Bridges a non-native JS `ReadableStream` into a `ReadStream` handoff ID by giving JS a [`Writer`] to pump into.
+pub fn bridge_readable_to_handoff() -> (u32, Writer) {
+    let (js_write, rust_read) = tokio::io::duplex(DEFAULT_CHUNK);
+    let id = lith_core::handoff::put_read(rust_read);
+    (id, Writer::new(js_write))
+}
+
+/// Bridges a non-native JS `WritableStream` into a `WriteStream` handoff ID by giving JS a [`Reader`] to drain from.
+pub fn bridge_writable_from_handoff() -> (u32, Reader) {
+    let (rust_write, js_read) = tokio::io::duplex(DEFAULT_CHUNK);
+    let id = lith_core::handoff::put_write(rust_write);
+    (id, Reader::new(js_read))
+}
+
+/// Joins a `ReadStream` handoff ID and a `WriteStream` handoff ID into a single [`lith_core::handoff::ByteStream`].
+pub fn take_joined_handoff(
+    read_id: u32,
+    write_id: u32,
+) -> std::result::Result<lith_core::handoff::ByteStream, lith_core::kernel::SysError> {
+    let r = match lith_core::handoff::take_read(read_id) {
+        Some(r) => r,
+        None => {
+            revoke_handoff(write_id);
+            return Err(lith_core::kernel::SysError::new("EINVAL", "handoff", "invalid readable stream handoff"));
+        }
+    };
+    let w = lith_core::handoff::take_write(write_id)
+        .ok_or_else(|| lith_core::kernel::SysError::new("EINVAL", "handoff", "invalid writable stream handoff"))?;
+    Ok(lith_core::handoff::join_stream(r, w))
+}
+
+pub fn revoke_handoff(id: u32) {
+    lith_core::handoff::Handoff::from_raw(id).revoke();
 }

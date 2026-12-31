@@ -19,7 +19,7 @@ export function nodeFiles(files, workers, { env, pattern, limitMs } = {}) {
 
 /** These type check against the declarations that the build of the Lapis packages writes. */
 export const LAPIS_PROJECTS = ["packages/lapis/test/ui/tsconfig.json", "packages/lapis-editor/tsconfig.json", "packages/camera/tsconfig.json"];
-const LAPIS_BUILT = /^packages\/(?:lapis|lapis-compiler|lapis-primitives|lapis-kit|lapis-capability-types|i18n|os-tester|loro|lapis-editor|camera)\/|e2e-(?:app-)?lapis/;
+const LAPIS_BUILT = /^packages\/(?:lapis|lapis-compiler|lapis-primitives|lapis-kit|lapis-capability-types|i18n|os-tester|lapis-editor|camera)\/|e2e-(?:app-)?lapis/;
 export const needsLapisBuild = file => LAPIS_BUILT.test(file);
 
 /** Everything the files start with, before the first: a test that needs a build would make it with one job. */

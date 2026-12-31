@@ -23,6 +23,7 @@ import { MacroWorkerPool } from "./workers/macro-worker-pool.ts";
 import { graphHash, macroSourcesFingerprint, writeMacroWorkerProject } from "./workers/macro-worker-program.ts";
 import { compileDevObjects, llvmPipeline, nativeReachability, type DriverPool } from "./pipeline.ts";
 import type { AppModuleFile } from "../fe/spec/module-keys.ts";
+import { primaryRuntimeShard } from "./toolchain/archive.ts";
 import { targetDescription } from "./toolchain/toolchain.ts";
 import { type DeploymentTarget } from "./packaging/mobile.ts";
 import { ensureShards } from "./project/fetch-shards.ts";
@@ -178,7 +179,8 @@ export async function prepareMacros(
   let workerPool: MacroWorkerPool | undefined;
   try {
     const index = overrides.index ?? installedIndex(host, overrides);
-    const macro = index ? { ...overrides, shards: [host.join(index.dir, index.slots.get("core")!.path)] } : overrides;
+    const primary = index ? primaryRuntimeShard(index) : undefined;
+    const macro = index && primary ? { ...overrides, shards: [host.join(index.dir, primary.path)] } : overrides;
     if (index) await ensureShards(host, index, selectShards(index, new Set()));
     const toolchain = resolveToolchain(host, llvm.hostTriple(), macro, manifest);
     const resolvedManifest = manifest ?? (index ? manifestFromRows(index.rows, index.dir) : readLiblithManifest(host.readFile(toolchain.liblith), toolchain.liblith));
@@ -186,7 +188,7 @@ export async function prepareMacros(
     const versions = cacheVersions(host.cacheInputs("macro-worker-bundle", true));
     const tInputs1 = host.now();
     const bundleCache = cacheDir !== undefined ? openTier0(host, cacheDir, text => host.stderr(text)) : undefined;
-    const bKey = programKey("macro", versions, index ? index.slots.get("core")!.sha256 : host.fileSha256(toolchain.liblith), toolchain,
+    const bKey = programKey("macro", versions, primary ? primary.sha256 : host.fileSha256(toolchain.liblith), toolchain,
       [...packageHashes.sort()]);
 
     const tGet0 = host.now();

@@ -25,7 +25,7 @@ test("default hello is GUI-free and shard selection exposes the Lapis manifest",
     for (const key of slots.keys()) assert.ok(existsSync(provider(key)), key);
     return manifestFromRows(index.rows.filter(r => slots.has(r.shard)), libDir);
   }
-  const lapis = provider("lapis-core");
+  const lapis = provider("runtime-lapis");
   // The archive is built once by the gates (tools/lith-native.mjs lapis-archive, after liblith); a test never runs cargo.
   assert.ok(existsSync(lapis), `${lapis} is missing: run node tools/lith-native.mjs lapis-archive (the gates do it before the tests)`);
   const manifest = readLiblithManifest(readFileSync(standard), standard);
@@ -40,25 +40,11 @@ test("default hello is GUI-free and shard selection exposes the Lapis manifest",
   for (const name of ["uiCommitBuffer", "flushChunk", "eventBuffer", "pollEventSegment"]) assert.ok(methods.has(name), name);
   for (const name of ["pollEvents", "setEventMask", "insertNode"]) assert.ok(!methods.has(name), name);
 
-  const backend = provider("postgres");
-  assert.ok(existsSync(backend), `${backend} is missing: run node tools/lith-native.mjs db-archive`);
-  const backendManifest = selected("lith:native:db_sqlite", "lith:native:db_postgres", "lith:native:db_mysql");
-  assert.ok(!backendManifest.appModules.some(m => m.specifier === "lith:native:lapis"));
-  // TC-B1 split: the DB native specifier is one module per backend (lith:native:db_{sqlite,postgres,mysql}).
-  // Every archive grants SQLite to @typelith/db; only the backend archive also carries the server pools.
-  for (const archive of [manifest, lapisManifest, backendManifest]) {
+  for (const archive of [manifest, lapisManifest]) {
     const sqlite = archive.appModules.find(m => m.specifier === "lith:native:db_sqlite");
     assert.equal(sqlite?.ownerPackage, "@typelith/db");
     assert.ok(sqlite.classes.some(c => c.name === "Database"));
     assert.ok(!archive.appModules.some(m => m.specifier === "lith:native:db"));
-    for (const name of ["postgres", "mysql"]) {
-      const server = archive.appModules.find(m => m.specifier === `lith:native:db_${name}`);
-      assert.equal(server !== undefined, archive === backendManifest, `db_${name} only in the backend archive`);
-      if (server) {
-        assert.equal(server.ownerPackage, "@typelith/db");
-        assert.ok(server.classes.some(c => c.name === "ServerPool"));
-      }
-    }
   }
 
   {

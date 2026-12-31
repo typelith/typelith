@@ -455,8 +455,6 @@ importers:
         specifier: ^8.23.2
         version: 8.23.2
 
-  packages/http: {}
-
   packages/i18n:
     dependencies:
       '@lapisui/core':
@@ -569,25 +567,6 @@ importers:
       '@typelith/bindgen-runtime':
         specifier: workspace:*
         version: link:../bindgen-runtime
-
-  packages/loro:
-    dependencies:
-      '@typelith/bindgen-runtime':
-        specifier: workspace:*
-        version: link:../bindgen-runtime
-      '@typelith/db':
-        specifier: workspace:*
-        version: link:../db
-      loro-crdt:
-        specifier: 1.21.1
-        version: 1.21.1
-    devDependencies:
-      '@lapisui/core':
-        specifier: workspace:*
-        version: link:../lapis
-      '@lapisui/editor':
-        specifier: workspace:*
-        version: link:../lapis-editor
 
   packages/media-library:
     dependencies:
@@ -1403,9 +1382,6 @@ packages:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
 
-  loro-crdt@1.21.1:
-    resolution: {integrity: sha512-KQ78OKgZ1JBXrmPTD5QuWowruvS14XeAcJ/I8WsQbG5sKB+PtHf3Qxi+CDbVar+5RduTAYO0dmOucaElOfnhgA==}
-
   lru-cache@10.4.3:
     resolution: {integrity: sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ==}
 
@@ -1929,8 +1905,6 @@ snapshots:
       lightningcss-linux-x64-musl: 1.33.0
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
-
-  loro-crdt@1.21.1: {}
 
   lru-cache@10.4.3: {}
 

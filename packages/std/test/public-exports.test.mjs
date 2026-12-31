@@ -13,11 +13,20 @@ for (const [specifier, names] of Object.entries({
     "ArgOption", "ArgToken", "ParseArgsConfig", "ParsedArgs", "StyleOptions",
     "inspect", "isDeepStrictEqual", "parseArgs", "stringWidth", "styleText",
   ],
+  "lith:dns": [
+    "DnsRecordType", "DnsServer", "MxRecord", "ResolveOptions", "SrvRecord", "resolve",
+  ],
   "lith:encoding": [
     "Base64DecoderStream", "Base64EncoderStream", "CharsetDecoder", "CharsetDecoderStream",
     "CharsetEncoder", "CharsetEncoderStream", "HexDecoderStream", "HexEncoderStream",
     "JsonLinesStream", "ServerSentEvent", "ServerSentEventStream", "TextLineStream",
     "decode", "detectBom", "domainToASCII", "domainToUnicode", "encode",
+  ],
+  "lith:sockets": [
+    "ListenOptions", "SecureTransport", "ServerTlsOptions", "Socket", "SocketAddress",
+    "SocketDnsOptions", "SocketInfo", "SocketListener", "SocketOptions", "SocketPeerIdentity",
+    "TlsOptions", "UDPMessage", "UDPReceivedMessage", "UDPSocket", "UDPSocketOpenInfo",
+    "UDPSocketOptions", "connect", "listen",
   ],
   "lith:test": [
     "MockFunction", "TestFunction", "after", "afterEach", "assert", "before", "beforeEach",

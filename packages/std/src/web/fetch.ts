@@ -1,4 +1,4 @@
-import type { HttpTransfer } from "lith:internal:system";
+import type { HttpSession, HttpTransfer } from "lith:internal:system";
 import { str, internal } from "lith:internal:core";
 import { __PlatformObject } from "../values/platform.js";
 import { Http, type HttpExchange, type HttpListener } from "lith:internal:system";
@@ -19,7 +19,7 @@ import {
   __ReadableSource, __isReadableStream, __rbsFinish, __rbsEnqueue, __rsCancel, __rbsCreate, __rsControllerClose, __rsControllerEnqueue,
   __rsControllerError, __rsControllerPullDone, __rsCreate, __rsDefaultReaderRead, __rsIsReadable,
 } from "../streams/readable.js";
-import { __errorNativeStream } from "../fs/native-io.js";
+import { __acquireStreamPairHandoffs, __errorNativeStream } from "../fs/native-io.js";
 import { __isToken, Headers, __initHasContentType } from "./headers.js";
 import { URL } from "../url/url.js";
 import { __Fetch } from "./fetch-client.js";
@@ -483,10 +483,19 @@ export class Request extends __Body {
   }
 }
 
-export function fetch(input: unknown, init?: unknown): Promise<unknown> {
+export function __fetchWithSession(
+  session: HttpSession | null,
+  input: unknown,
+  init?: unknown,
+  defaultBase?: string,
+): Promise<unknown> {
   let request: Request;
   try {
-    request = new Request(input, init);
+    const normalizedInput =
+      defaultBase !== undefined && typeof input === "string" && input.startsWith("/")
+        ? new URL(input, defaultBase)
+        : input;
+    request = new Request(normalizedInput, init);
   } catch (e) {
     return __sRejected(e);
   }
@@ -497,6 +506,7 @@ export function fetch(input: unknown, init?: unknown): Promise<unknown> {
     return __sRejected(signal.reason);
   }
   const f = new __Fetch(request);
+  f.__session = session;
   const abort = (): void => {
     const e = signal.reason;
     const r = f.__response;
@@ -532,35 +542,37 @@ export function fetch(input: unknown, init?: unknown): Promise<unknown> {
   return f.__promise;
 }
 
-type __ServeOptions = { host: unknown; port: unknown; maxConnections: unknown; maxBody: unknown; tls?: { cert: string; key: string } };
+export function fetch(input: unknown, init?: unknown): Promise<unknown> {
+  return __fetchWithSession(null, input, init);
+}
 
-export function __serve(options: unknown, handler: unknown): Promise<Server> {
-  if (__isPrimitive(options)) return __sRejected(new TypeError("serve: the options must be an object"));
-  if (typeof handler !== "function") return __sRejected(new TypeError("serve: the handler must be a function"));
-  const v = options as __ServeOptions;
-  const host = v.host === undefined ? "127.0.0.1" : v.host, port = v.port;
-  const connections = v.maxConnections === undefined ? 0 : v.maxConnections;
-  const body = v.maxBody === undefined ? 0 : v.maxBody;
-  if (typeof host !== "string" || typeof port !== "number" || !((port as number) >= 0 && (port as number) <= 65535) || (port as number) % 1 !== 0) {
-    return __sRejected(new TypeError("serve: requires a numeric IP and an integer port in 0..65535"));
-  }
-  if (typeof connections !== "number" || !Number.isInteger(connections) || connections < 0 || connections > 4096 ||
-      typeof body !== "number" || !Number.isSafeInteger(body) || body < 0) {
-    return __sRejected(new TypeError("serve: invalid limits"));
-  }
-  const server = new Server(handler as __ServeHandler);
-  let listener: HttpListener;
-  try {
-    const tls = v.tls;
-    const cert = tls?.cert, key = tls?.key;
-    if (tls !== undefined && (typeof cert !== "string" || typeof key !== "string")) {
-      throw new TypeError("serve: TLS requires a PEM certificate and key");
-    }
-    listener = Http.listen(host as string, port as number, connections, body, cert, key);
-    server.__tls = tls !== undefined;
-  } catch (e) {
-    return __sRejected(e);
-  }
+type __ServeOptions = {
+  host?: unknown;
+  hostname?: unknown;
+  port?: unknown;
+  path?: unknown;
+  stream?: unknown;
+  listener?: unknown;
+  protocol?: unknown;
+  maxConnections?: unknown;
+  maxBody?: unknown;
+  tls?: { cert: string; key: string };
+  fetch?: unknown;
+};
+
+function __validateProtocol(protocol: unknown): string {
+  if (protocol === undefined) return "";
+  if (protocol === "auto" || protocol === "h1" || protocol === "h2") return protocol;
+  throw new TypeError("serve: protocol must be 'auto', 'h1', or 'h2'");
+}
+
+export function __startServerFromListener(
+  listener: HttpListener,
+  handler: __ServeHandler,
+  tls: boolean,
+): Server {
+  const server = new Server(handler);
+  server.__tls = tls;
   server.__listener = listener;
   server.address = listener.address();
   server.port = listener.port;
@@ -568,7 +580,76 @@ export function __serve(options: unknown, handler: unknown): Promise<Server> {
   server.__requests = requests;
   const reader = new ReadableStreamDefaultReader<unknown>(requests);
   __rsDefaultReaderRead(reader, new __AcceptRequest(server, reader));
-  return __sResolved(server);
+  return server;
+}
+
+export function __serve(options: unknown, handler?: unknown): Promise<Server> {
+  if (__isPrimitive(options)) return __sRejected(new TypeError("serve: the options must be an object"));
+  const v = options as __ServeOptions;
+  const fn = handler !== undefined ? handler : v.fetch;
+  if (typeof fn !== "function") return __sRejected(new TypeError("serve: the handler must be a function"));
+  const connections = v.maxConnections === undefined ? 0 : v.maxConnections;
+  const body = v.maxBody === undefined ? 0 : v.maxBody;
+  if (typeof connections !== "number" || !Number.isInteger(connections) || connections < 0 || connections > 4096 ||
+      typeof body !== "number" || !Number.isSafeInteger(body) || body < 0) {
+    return __sRejected(new TypeError("serve: invalid limits"));
+  }
+  let protocol: string;
+  let cert: string | undefined;
+  let key: string | undefined;
+  const tls = v.tls;
+  try {
+    protocol = __validateProtocol(v.protocol);
+    cert = tls?.cert;
+    key = tls?.key;
+    if (tls !== undefined && (typeof cert !== "string" || typeof key !== "string")) {
+      throw new TypeError("serve: TLS requires a PEM certificate and key");
+    }
+  } catch (e) {
+    return __sRejected(e);
+  }
+
+  if (v.path !== undefined) {
+    if (typeof v.path !== "string" || v.path === "") {
+      return __sRejected(new TypeError("serve: path must be a non-empty string"));
+    }
+    if (tls !== undefined) {
+      return __sRejected(new TypeError("serve: local IPC listeners do not accept TLS options directly"));
+    }
+    try {
+      const listener = Http.listenLocal(v.path, connections, body, protocol === "" ? "auto" : protocol);
+      return __sResolved(__startServerFromListener(listener, fn as __ServeHandler, false));
+    } catch (e) {
+      return __sRejected(e);
+    }
+  }
+
+  if (v.stream !== undefined) {
+    const pair = v.stream as { readable?: unknown; writable?: unknown };
+    try {
+      const ids = __acquireStreamPairHandoffs(pair.readable as ReadableStream<unknown>, pair.writable as WritableStream<unknown>);
+      const listener = Http.serveStream(ids.readId, ids.writeId, body, cert, key, protocol === "" ? "auto" : protocol);
+      return __sResolved(__startServerFromListener(listener, fn as __ServeHandler, tls !== undefined));
+    } catch (e) {
+      return __sRejected(e);
+    }
+  }
+
+  const rawHost = v.host !== undefined ? v.host : v.hostname;
+  const host = rawHost === undefined ? "127.0.0.1" : rawHost;
+  const port = v.port;
+  if (typeof host !== "string" || typeof port !== "number" || !((port as number) >= 0 && (port as number) <= 65535) || (port as number) % 1 !== 0) {
+    return __sRejected(new TypeError("serve: requires a numeric IP and an integer port in 0..65535"));
+  }
+  let listener: HttpListener;
+  try {
+    listener = protocol === ""
+      ? Http.listen(host as string, port as number, connections, body, cert, key)
+      : Http.listenWithProtocol(host as string, port as number, connections, body, cert, key, protocol);
+  } catch (e) {
+    return __sRejected(e);
+  }
+  return __sResolved(__startServerFromListener(listener, fn as __ServeHandler, tls !== undefined));
 }
 
 export {

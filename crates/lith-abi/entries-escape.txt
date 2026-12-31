@@ -43,3 +43,5 @@ lithrt_reflect_class_name value=nocapture
 # Byte buffers: only read and write bytes
 lithrt_shared_new data=nocapture
 lithrt_shared_acquire value=nocapture data=nocapture length=nocapture
+lithrt_bridge_get out=nocapture
+lithrt_handoff_take out=nocapture

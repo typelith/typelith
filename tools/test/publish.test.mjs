@@ -182,8 +182,8 @@ fs.appendFileSync(${JSON.stringify(out("uploads"))}, args[1] + "\\n");
   assert.deepEqual(await send(5), set.map(p => p.name));
   for (const { name } of set) assert.deepEqual([latest(name).version, latest(name).engines.lith], ["0.1.0-main.5.gaaaaaaa", ">=0.1.0-main.5.gaaaaaaa"]);
   assert.deepEqual(await send(5), []);
-  const needs = registry.needs(join(out(5), JSON.parse(readFileSync(join(out(5), "set.json"))).find(p => p.name === "@typelith/loro").file));
-  assert.ok(needs.includes("@typelith/db") && needs.includes("@typelith/bindgen-runtime"), needs.join());
+  const needs = registry.needs(join(out(5), JSON.parse(readFileSync(join(out(5), "set.json"))).find(p => p.name === "@lapisui/clipboard").file));
+  assert.ok(needs.includes("@lapisui/capability-types") && needs.includes("@typelith/bindgen-runtime"), needs.join());
   t.after(() => { delete process.env.REFUSED; });
   for (const [code, taken] of [["E403", true], ["E409", true], ["E401", false], ["E422", false]]) {
     process.env.REFUSED = code;
@@ -196,18 +196,18 @@ fs.appendFileSync(${JSON.stringify(out("uploads"))}, args[1] + "\\n");
   assert.deepEqual(await prepare(registry, out(6), "0.1.0-main.6.gbbbbbbb", "0.1.0-main.6.gbbbbbbb"), []);
 
   // content changed: the bound stays while the interface does, and rises with it
-  latest("@typelith/http").dist = latest("@typelith/db").dist;
+  latest("@typelith/image").dist = latest("@typelith/db").dist;
   const boundOf = n => JSON.parse(unpack(readFileSync(join(out(n), JSON.parse(readFileSync(join(out(n), "set.json")))[0].file))).get("package.json")).engines.lith;
   release("0.1.0-main.7.gccccccc", "one");
   const changed = await prepare(registry, out(7), "0.1.0-main.7.gccccccc", "0.1.0-main.7.gccccccc");
-  assert.ok(changed.length && changed.every(path => path.startsWith("@typelith/http/")), changed.join());
+  assert.ok(changed.length && changed.every(path => path.startsWith("@typelith/image/")), changed.join());
   assert.equal(boundOf(7), ">=0.1.0-main.5.gaaaaaaa");
   release("0.1.0-main.8.gddddddd", "two");
   await prepare(registry, out(8), "0.1.0-main.8.gddddddd", "0.1.0-main.8.gddddddd");
   assert.equal(boundOf(8), ">=0.1.0-main.8.gddddddd");
 
-  latest("@typelith/http").dist = { ...latest("@typelith/http").dist, integrity: "sha512-AAAA" };
-  await assert.rejects(registry.published("@typelith/http", "0.1.0-main.5.gaaaaaaa"), /is not what npm says it is/);
+  latest("@typelith/image").dist = { ...latest("@typelith/image").dist, integrity: "sha512-AAAA" };
+  await assert.rejects(registry.published("@typelith/image", "0.1.0-main.5.gaaaaaaa"), /is not what npm says it is/);
 });
 
 test("crates.io is asked for its newest version by number, and only what was tried is uploaded", async t => {

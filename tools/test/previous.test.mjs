@@ -171,7 +171,7 @@ test("without LITH_BOOTSTRAP the named version is fetched from a registry that a
   assert.equal(await fetchPrevious(join(dir, "checkout"), to), to);
   assert.equal(read(join(to, "bin/lith" + EXE)), "old");
   assert.equal(existsSync(join(to, "lib/lith", triple, "manifest.json")), true);
-  assert.equal(existsSync(join(to, "lib/lith", triple, "shards/sqlite.a")), false);
+  assert.equal(existsSync(join(to, "lib/lith", triple, "shards/runtime-lapis.a")), false);
   if (process.platform !== "win32") assert.equal(statSync(join(to, "bin/lith")).mode & 0o111, 0o111);
 });
 
