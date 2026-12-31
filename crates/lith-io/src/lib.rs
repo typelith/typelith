@@ -42,6 +42,8 @@ pub mod http_server;
 mod ws;
 #[cfg(feature = "net")]
 pub mod net;
+#[cfg(all(test, feature = "net"))]
+mod h2_tests;
 #[cfg(feature = "process")]
 pub mod process;
 #[cfg(all(feature = "process", unix))]

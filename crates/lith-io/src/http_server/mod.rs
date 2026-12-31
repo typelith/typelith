@@ -37,6 +37,8 @@ pub const DEFAULT_BODY: u64 = 1 << 20;
 /// The largest body limit (bodies stream, so the limit does not size any buffer).
 pub const MAX_BODY: u64 = (1 << 53) - 1;
 const H2_PREFACE: &[u8; 24] = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
+/// Requests of one HTTP/2 connection that may be with the application at a time.
+pub(crate) const H2_HANDLERS: usize = 200;
 
 fn error(code: &'static str, syscall: &'static str, detail: impl Into<String>) -> NetError {
     NetError::new(code, syscall, "", detail)
