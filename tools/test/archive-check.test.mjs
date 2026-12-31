@@ -8,6 +8,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { hostTriple, rustTriple } from "../../packages/compiler/src/util/target.ts";
+import { packageObjects } from "../../packages/compiler/test/support/archive-builder.mjs";
 import { ensureArchives, staleArchives } from "../build/archive-check.mjs";
 import { seenCurrent, usesArchives } from "../build/archive-seen.mjs";
 import { archiveLicenses, archiveSources, cleanStaleProduceDirs, fileHash, stampShards, withoutPackage } from "../build/liblith-cas.mjs";
@@ -51,17 +52,9 @@ function builder(c, body = "build();") {
   return () => existsSync(join(c.root, "calls")) ? readFileSync(join(c.root, "calls"), "utf8").trim().split("\n") : [];
 }
 
-/** An object that defines what rustc's allocator shim does, and one that nobody has listed. */
-function objects(dir) {
-  const compile = (name, code) => execFileSync("clang", ["-x", "c", "-c", "-", "-o", join(dir, name)], { input: code });
-  compile("shim.o", "void _RNvCs1_7___rustc35___rust_no_alloc_shim_is_unstable_v2(void) {}");
-  compile("other.o", "void other(void) {}");
-  return ["shim.o", "other.o"].map(name => ({ name, data: readFileSync(join(dir, name)) }));
-}
-
 test("an object of no known package stops an archive, and so does a listed one that is gone", { skip: process.platform === "win32" && "ELF and Mach-O objects of clang" }, () => {
   using dir = mkdtempDisposableSync(join(tmpdir(), "without-package-"));
-  const [shim, other] = objects(dir.path);
+  const [shim, other] = packageObjects(dir.path);
   assert.deepEqual([...withoutPackage([shim, other], m => m === other)], [shim]);
   assert.throws(() => withoutPackage([shim, other], () => false), /1 unclassified, of no known package: other\.o/);
   assert.throws(() => withoutPackage([shim, { ...shim, name: "second.o" }], () => false), /1 unclassified, of no known package: second\.o/);
@@ -71,7 +64,7 @@ test("an object of no known package stops an archive, and so does a listed one t
 test("archiveLicenses stamps the toolchain checkout even when Cargo runs in an application", { skip: process.platform === "win32" && "shell fixtures" }, () => {
   using c = checkout();
   const archive = join(c.root, "app.a");
-  objects(c.root);
+  packageObjects(c.root);
   const archiveOf = (...names) => { rmSync(archive, { force: true }); execFileSync("llvm-ar", ["rcsD", archive, ...names.map(name => join(c.root, name))]); };
   archiveOf("shim.o");
   const metadata = { packages: [{ id: "app", name: "app", source: null, targets: [] }], resolve: { root: "app", nodes: [{ id: "app", deps: [] }] } };

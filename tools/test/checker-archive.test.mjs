@@ -8,7 +8,7 @@ import test from "node:test";
 import { createHash } from "node:crypto";
 import { hostTriple } from "../../packages/compiler/src/util/target.ts";
 import { readLiblithManifest } from "../../packages/compiler/src/driver/project/prefix.ts";
-import { ar, elf, enc } from "../../packages/compiler/test/support/archive-builder.mjs";
+import { ar, elf, enc, packageObjects } from "../../packages/compiler/test/support/archive-builder.mjs";
 import { checkerDeclarations } from "../gen.mjs";
 import { checkerArchive, checkerHash, declaringArchive, NAME } from "../build/checker-archive.mjs";
 
@@ -74,12 +74,14 @@ test("the checker archive is built again when anything it is made of differs", {
     put("crates/lith-checker/licenses/" + ours, theirs);
     put("out/tsrs/" + theirs, theirs);
   }
+  packageObjects(root);
+  execFileSync("llvm-ar", ["rcsD", join(root, "shim.a"), join(root, "shim.o")]);
   const metadata = { packages: [{ id: "c", name: "lith-checker", source: null, targets: [] }], resolve: { root: "c", nodes: [{ id: "c", deps: [] }] } };
   put("bin/cargo", `#!/bin/sh
 case "$*" in
   metadata*) echo '${JSON.stringify(metadata)}' ;;
   *--message-format=json*) echo '{}' ;;
-  *) echo build >> "${calls}"; mkdir -p "$CARGO_TARGET_DIR/${triple}/lith"; printf '!<arch>\\n' > "$CARGO_TARGET_DIR/${triple}/lith/${NAME}"; [ ! -f "${root}/during" ] || . "${root}/during" ;;
+  *) echo build >> "${calls}"; mkdir -p "$CARGO_TARGET_DIR/${triple}/lith"; cp "${root}/shim.a" "$CARGO_TARGET_DIR/${triple}/lith/${NAME}"; [ ! -f "${root}/during" ] || . "${root}/during" ;;
 esac
 `);
   put("bin/rustc", '#!/bin/sh\nif [ "$1" = --version ]; then echo "rustc 1.0"; else pwd; fi\n');
