@@ -77,6 +77,10 @@ function oxlintGate() {
 // or are base config / internal std raw sources covered by std-corpus & tsconfig.declarations.json.
 const ARCHIVE_BOUND_TSCONFIGS = new Set(['tsconfig', 'std', 'camera', 'db', 'lapis', 'lapis-editor', 'lapis-primitives', 'lapis-kit', 'i18n', 'window']);
 
+// packages/std/src does not type check as a whole (its own classes meet the DOM's in the declarations), so only its
+// declarations are a project below. A name that does not exist, or a type used as a value, is wrong either way: lith
+// refuses every program that reaches such a module. This says so before anything is built.
+const UNBOUND_NAMES = /error TS(?:2304|2305|2307|2552|2693|2724):/;
 const tscBin = join(root, 'node_modules/typescript7/bin/tsc');
 async function tsc({ threads }) {
   if (!existsSync(tscBin)) return { ok: false, why: `missing ${relative(root, tscBin)}; run pnpm install first` };
@@ -102,6 +106,13 @@ async function tsc({ threads }) {
       if (r instanceof Error) failed.push(`${project}: ${typeof r.code === 'number' ? `exit code ${r.code}` : r.message}`);
     }
   }));
+  const std = 'packages/std/tsconfig.json';
+  const sources = await execFileAsync(process.execPath, [tscBin, '-p', std, '--noEmit'], { cwd: root, maxBuffer: 64 << 20 }).catch(e => e);
+  const unbound = (sources.stdout ?? '').split('\n').filter(line => UNBOUND_NAMES.test(line));
+  for (const line of unbound) console.error(line);
+  // 2: tsc ran and reported; anything else than that or success means that it did not check.
+  if (sources instanceof Error && sources.code !== 2) failed.push(`${std}: ${sources.message}`);
+  if (unbound.length > 0) failed.push(`${std}: ${unbound.length} names that bind to nothing`);
   return { ok: failed.length === 0, why: failed.sort().join('; ') };
 }
 
