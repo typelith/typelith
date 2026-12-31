@@ -61,4 +61,28 @@ final class LapisRecords {
     static void delete(File file) throws IOException {
         Files.deleteIfExists(file.toPath());
     }
+
+    /** A field of a line that has several: no tab, no end of a line; null has a sign of its own. */
+    static String escape(String s) {
+        if (s == null) return "\\0";
+        return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r");
+    }
+
+    static String unescape(String s) {
+        if ("\\0".equals(s)) return null;
+        StringBuilder out = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\\' && i + 1 < s.length()) {
+                char n = s.charAt(++i);
+                if (n == 't') out.append('\t');
+                else if (n == 'n') out.append('\n');
+                else if (n == 'r') out.append('\r');
+                else out.append(n);
+            } else {
+                out.append(c);
+            }
+        }
+        return out.toString();
+    }
 }

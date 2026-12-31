@@ -46,6 +46,7 @@ for (const mode of ["dev", "release"]) {
         alice: "p4ss ✓ ünï", blob: true, missing: null, svc2: "other-service", svc2Missing: null, locked: "unlocked-only", large: "TOO_LARGE",
         keys: { appDefault: true, svc2: true, appUnlocked: true, nobody: false },
       });
+      assert.deepEqual(JSON.parse(waitLog(afterPrefix("before "), "before", { seconds: 30 })), ["version 1", "again 1", "version 3", "again 3", "version 2", "again 2", null]);
       assert.deepEqual(JSON.parse(waitLog(afterPrefix("after "), "after")), { alice: "overwritten", blob: null });
       if (debuggable) {
         // the platform's file system: ciphertext files in the no-backup directory, no plaintext anywhere under the app's data
@@ -87,7 +88,7 @@ for (const mode of ["dev", "release"]) {
     const built = await buildApk({ pkgDir: PKG, mainTs: join(PKG, "test/android/biometric-main.ts"), appId: bioApp, name: "E2EKeychainBio", mode });
     try {
       installAndStart(built.apk, bioApp, { before: () => { shell("input", "keyevent", "KEYCODE_HOME"); } });
-      assert.deepEqual(JSON.parse(waitLog(afterPrefix("initial "), "initial")), { missing: null, denySet: "PERMISSION_DENIED" });
+      assert.deepEqual(JSON.parse(waitLog(afterPrefix("initial "), "initial")), { missing: null, denySet: "PERMISSION_DENIED", key: false });
 
       // 1. Encrypt with biometric-bound key: BiometricPrompt opens -> finger touch 1 unlocks Cipher
       waitLog(ls => ls.includes("set_start") || undefined, "set_start");
@@ -98,6 +99,9 @@ for (const mode of ["dev", "release"]) {
       if (mode === "dev") {
         const grep = shell("run-as", bioApp, "sh", "-c", `'grep -rl -e bio-secret /data/user/0/${bioApp} 2>/dev/null'`).trim();
         assert.equal(grep, "", "no plaintext biometric secret on disk");
+        // where the items of installed applications are, and how they begin: written by a key that needs no try of the other
+        const item = `/data/user/0/${bioApp}/no_backup/lith-keychain-bio/${Buffer.from(bioApp).toString("hex")}/${Buffer.from("bio-acct").toString("hex")}`;
+        assert.equal(shell("run-as", bioApp, "od", "-An", "-tu1", "-N2", item).trim().replace(/\s+/g, " "), "3 12");
       }
 
       // 2. interaction: "deny" fails without prompting
@@ -116,7 +120,7 @@ for (const mode of ["dev", "release"]) {
       adb("emu", "finger", "touch", "1");
       assert.equal(JSON.parse(waitLog(afterPrefix("got "), "got")), "bio-secret-✓");
 
-      assert.equal(JSON.parse(waitLog(afterPrefix("after_delete "), "after_delete")), null);
+      assert.deepEqual(JSON.parse(waitLog(afterPrefix("after_delete "), "after_delete")), { item: null, key: true });
       waitLog(ls => ls.includes("done") || undefined, "done");
     } finally {
       shell("input", "keyevent", "KEYCODE_HOME");

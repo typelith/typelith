@@ -10,7 +10,7 @@ exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module 
   --members Context=getNoBackupFilesDir,getPackageName --members File='<init>,exists,delete,mkdirs,renameTo,toPath,getAbsolutePath' \
   --members FileOutputStream='<init>,write,getFD,close' --members FileDescriptor=sync --members InputStream=close,available --members Files=readAllBytes,write --members Path=toFile,getFileName \
   --members KeyStore=getInstance,load,containsAlias,getKey,deleteEntry --members Key=getAlgorithm,getFormat \
-  --members KeyGenerator=getInstance,init,generateKey --members 'KeyGenParameterSpec$Builder'='<init>,setBlockModes,setEncryptionPaddings,setKeySize,setUnlockedDeviceRequired,setRandomizedEncryptionRequired,build' \
+  --members KeyGenerator=getInstance,init,generateKey --members 'KeyGenParameterSpec$Builder'='<init>,setBlockModes,setEncryptionPaddings,setKeySize,setUnlockedDeviceRequired,setRandomizedEncryptionRequired,setUserAuthenticationRequired,setInvalidatedByBiometricEnrollment,build' \
   --members KeyGenParameterSpec=getKeystoreAlias --members Cipher=getInstance,init,doFinal,updateAAD,getIV --members GCMParameterSpec='<init>' \
   --members '@Cipher=doFinalByteArray,getIV,getInstance,getInstanceStringString,init,initIntKeyAlgorithmParameterSpec,updateAAD' \
   --members '@FileOutputStream=init,writeByteArray,getFD,close_' --members '@FileDescriptor=sync' --members '@File=delete_,exists,getAbsolutePath,init,initFileString,mkdirs,renameTo,toPath' \

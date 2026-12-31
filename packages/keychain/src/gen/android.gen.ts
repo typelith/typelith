@@ -112,6 +112,18 @@ export class KeyGenParameterSpec_Builder extends $Handle {
     $b.writeBool($w, p0);
     return $binding.call("keychain_android:KeyGenParameterSpec_Builder.setRandomizedEncryptionRequired", $w, (($r: $b.Reader): KeyGenParameterSpec_Builder => new KeyGenParameterSpec_Builder($readHandle($r))));
   }
+  setUserAuthenticationRequired(p0: boolean): KeyGenParameterSpec_Builder {
+    const $w = new $b.Writer();
+    $writeHandle($w, this);
+    $b.writeBool($w, p0);
+    return $binding.call("keychain_android:KeyGenParameterSpec_Builder.setUserAuthenticationRequired", $w, (($r: $b.Reader): KeyGenParameterSpec_Builder => new KeyGenParameterSpec_Builder($readHandle($r))));
+  }
+  setInvalidatedByBiometricEnrollment(p0: boolean): KeyGenParameterSpec_Builder {
+    const $w = new $b.Writer();
+    $writeHandle($w, this);
+    $b.writeBool($w, p0);
+    return $binding.call("keychain_android:KeyGenParameterSpec_Builder.setInvalidatedByBiometricEnrollment", $w, (($r: $b.Reader): KeyGenParameterSpec_Builder => new KeyGenParameterSpec_Builder($readHandle($r))));
+  }
   setUnlockedDeviceRequired(p0: boolean): KeyGenParameterSpec_Builder {
     const $w = new $b.Writer();
     $writeHandle($w, this);

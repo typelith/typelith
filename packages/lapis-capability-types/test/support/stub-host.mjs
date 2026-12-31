@@ -3,14 +3,21 @@ import { registerHooks } from "node:module";
 
 /**
  * Imports a fresh copy of the host module at `url` with its platform boundary replaced: `stubs` maps an import specifier of that module
- * to the source of the module it gets instead, in which `state` is the caller's object. Everything else is the real code.
+ * to the source of the module it gets instead, in which `state` is the caller's object, or to `true` for a part of the host whose own
+ * imports are replaced as well. Everything else is the real code.
  */
 export async function importWithStubs(url, stubs, state) {
   const id = crypto.randomUUID(), fresh = new URL(url);
   fresh.search = "?stub=" + id;
   (globalThis.__lithStubState ??= {})[id] = state;
+  const parts = new Set([fresh.href]);
   const hook = registerHooks({ resolve(specifier, context, next) {
-    if (context.parentURL !== fresh.href || !Object.hasOwn(stubs, specifier)) return next(specifier, context);
+    if (!parts.has(context.parentURL) || !Object.hasOwn(stubs, specifier)) return next(specifier, context);
+    if (stubs[specifier] === true) {
+      const part = new URL(specifier.replace(/\.js$/, ".ts") + fresh.search, context.parentURL).href;
+      parts.add(part);
+      return next(part, context);
+    }
     return { url: "data:text/javascript," + encodeURIComponent(`const state = globalThis.__lithStubState["${id}"];\n${stubs[specifier]}`), shortCircuit: true };
   } });
   try { return await import(fresh.href); } finally { hook.deregister(); }
