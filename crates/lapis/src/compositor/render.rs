@@ -137,12 +137,10 @@ impl Comp {
             // ancestors' opacity still applies
             let saved = self.clip;
             let left = self.list.leave_clips();
-            let p = self.clip.set(0, 0, saved.w, saved.h);
-            self.list.set_clip(p);
+            self.list.set_clip(self.clip.set(0, 0, saved.w, saved.h));
             self.render_at(n, -self.layer_dx, -self.layer_dy, self.scale as f32, self.scale as f32, opacity, now);
             self.list.enter_clips(left);
-            let p = self.clip.set(saved.x0, saved.y0, saved.x1, saved.y1);
-            self.list.set_clip(p);
+            self.list.set_clip(self.clip.set(saved.x0, saved.y0, saved.x1, saved.y1));
             return;
         }
         self.render_at(n, ox, oy, kx, ky, opacity, now);
@@ -430,16 +428,9 @@ impl Comp {
             let qy0 = y0 + bt;
             let qx1 = x1 - br;
             let qy1 = y1 - bb - nky * node.overlap() as f32;
-            let p = self.clip.set(
-                max32(saved.x0, sat((qx0 + 0.5).floor())),
-                max32(saved.y0, sat((qy0 + 0.5).floor())),
-                min32(saved.x1, sat((qx1 + 0.5).floor())),
-                min32(saved.y1, sat((qy1 + 0.5).floor())),
-            );
-            self.list.set_clip(p);
+            self.list.set_clip(self.clip.narrow([qx0, qy0, qx1, qy1]));
             if self.clip.empty() && !self.holds_fixed(n) {
-                let p = self.clip.set(saved.x0, saved.y0, saved.x1, saved.y1);
-                self.list.set_clip(p);
+                self.list.set_clip(self.clip.set(saved.x0, saved.y0, saved.x1, saved.y1));
                 return;
             }
             let ri = r.map(|v| v - bi);
@@ -478,8 +469,7 @@ impl Comp {
             self.list.pop_clip();
         }
         if clip {
-            let p = self.clip.set(saved.x0, saved.y0, saved.x1, saved.y1);
-            self.list.set_clip(p);
+            self.list.set_clip(self.clip.set(saved.x0, saved.y0, saved.x1, saved.y1));
         }
     }
 
@@ -602,13 +592,7 @@ impl Comp {
         let node = &self.nodes[n as usize];
         let im = node.image.as_ref().unwrap();
         let saved = self.clip;
-        let p = self.clip.set(
-            max32(saved.x0, sat((nox + nkx * im.cx0 + 0.5).floor())),
-            max32(saved.y0, sat((noy + nky * im.cy0 + 0.5).floor())),
-            min32(saved.x1, sat((nox + nkx * im.cx1 + 0.5).floor())),
-            min32(saved.y1, sat((noy + nky * im.cy1 + 0.5).floor())),
-        );
-        self.list.set_clip(p);
+        self.list.set_clip(self.clip.narrow([nox + nkx * im.cx0, noy + nky * im.cy0, nox + nkx * im.cx1, noy + nky * im.cy1]));
         if !self.clip.empty() {
             let snap = self.snap;
             let [bt, br, bb, bl] = node.borders().map(|v| if v > 0.0 { if snap { snap::border(v * k) } else { v * k } } else { 0.0 });
@@ -632,8 +616,7 @@ impl Comp {
                 self.list.pop_clip();
             }
         }
-        let p = self.clip.set(saved.x0, saved.y0, saved.x1, saved.y1);
-        self.list.set_clip(p);
+        self.list.set_clip(self.clip.set(saved.x0, saved.y0, saved.x1, saved.y1));
     }
 
     /// One glyph: pen position (pen_x, pen_y) (device pixels, baseline), font size (device pixels).
@@ -1032,8 +1015,7 @@ impl Comp {
 
     /// Marks a place on top of the picture being drawn.
     pub fn draw_over(&mut self, rect: [f64; 4], content: u32, border: u32) {
-        let p = self.clip.set(0, 0, self.clip.w, self.clip.h);
-        self.list.set_clip(p);
+        self.list.set_clip(self.clip.set(0, 0, self.clip.w, self.clip.h));
         let scale = self.scale as f32;
         let [x, y, w, h] = rect.map(|v| v as f32);
         let (x0, y0, x1, y1) = (x * scale, y * scale, (x + w) * scale, (y + h) * scale);

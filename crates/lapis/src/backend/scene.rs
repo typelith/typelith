@@ -1,5 +1,5 @@
 //! Compositor clip and atlas state. Primitives go directly into SceneBuilder.
-use lapis_gpu::num::{max32, min32, pixel::fmin};
+use lapis_gpu::num::{max32, min32, pixel::{fmin, sat}};
 use lapis_gpu::{
     Affine, AtlasRect, Bounds, ContentMask, Corners, Edges, LayerDesc, MonoSprite, Order, PathAtlas, PolySprite, Quad, Rgba, Scene, SceneBuilder,
     TextureId,
@@ -361,6 +361,12 @@ impl ClipState {
         self.x1 = max32(min32(x1, self.w), self.x0);
         self.y1 = max32(min32(y1, self.h), self.y0);
         [self.x0, self.y0, self.x1, self.y1]
+    }
+
+    /// Only what is also within `to`, rounded to whole pixels.
+    pub fn narrow(&mut self, to: [f32; 4]) -> [i32; 4] {
+        let [x0, y0, x1, y1] = to.map(|v| sat((v + 0.5).floor()));
+        self.set(max32(self.x0, x0), max32(self.y0, y0), min32(self.x1, x1), min32(self.y1, y1))
     }
 
     pub fn empty(&self) -> bool {
