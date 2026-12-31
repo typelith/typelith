@@ -22,7 +22,6 @@
 //           `apart`: nodes of the graph that are not followed, and why. REPOSITORY: every file, so each change runs the suite
 //   own     no other suite has its test files, whatever the pattern of that one says
 //   single  its test files run one at a time, each with all the cores
-//   splits  the script takes `--shard i/n`; test files can always be split. Only a job of the daily run that is too long is
 //   cores   more would not be used; `lease`: "quiet" for a machine without other work, "own" when the script asks for it itself
 
 /** What the tests of the selection read. It is no node of the graph, or every file would count as read by a suite. */
@@ -40,6 +39,21 @@ export const MACHINES = {
   "macos-arm64": ["llvm", "browser", "dbus", "android-sdk", "desktop-services"],
 };
 
+/**
+ * What runs together where machines are few (a job for each entry, of the `job`s of the rows). GitHub gives up a job that has had no
+ * machine for 15 minutes, and there are few Macs: their jobs are few and long, and run one at a time (daily.yml). Drop it when they are plentiful.
+ */
+export const TOGETHER = {
+  "macos-arm64": {
+    "compiler": ["compiler units and debugger", "corpus", "end-to-end", "driver", "bootstrap"],
+    "runtime, apps, packages and tools": ["rust", "std, data and tools", "lapis", "product", "platform packages", "stress and soak"],
+    "single corpus and Lapis programs": ["single corpus", "lapis daily"],
+    "fuzz development builds and the front end": ["fuzz development builds and the front end"],
+    "fuzz release builds": ["fuzz release builds"],
+    "release corpus": ["release corpus"],
+  },
+};
+
 const CLEANUP = {
   "layer-deps": "no package imports a layer above it",
   "no-string-errno": "errors are not told apart by message text",
@@ -49,7 +63,9 @@ const CLEANUP = {
 /** What `lake build` takes. */
 const MODEL = ["formal/LithFormal/", "formal/LithFormal.lean", "formal/lakefile.toml", "formal/lake-manifest.json", "formal/lean-toolchain"];
 const verified = { LITH_VERIFY_MIR: "1", LITH_VERIFY_HIR: "1" };
-const corpus = (...mode) => ({ script: "tools/corpus-run.mjs", args: ({ shard, threads }) => [...mode, "--check", "--listed", ...shard ? ["--shard", shard] : [], "--jobs", String(threads)], env: verified, splits: true });
+const corpus = (...mode) => ({ script: "tools/corpus-run.mjs", args: ({ threads }) => [...mode, "--check", "--listed", "--jobs", String(threads)], env: verified });
+/** The same programs in both rows. Each build is compared with Node by itself, so that two machines can share the work. */
+const fuzz = mode => ({ script: "tools/fuzz/fuzz-mir.mjs", args: ({ threads, tier }) => ["--modes", mode, "--seeds", tier === "release" ? "10000" : "2000", "--jobs", String(threads)], env: verified });
 const webPlatform = mode => ({ script: "tests/wpt/temporal/run-corpus.mjs", args: () => ["--mode", mode] });
 
 export const SUITES = [
@@ -149,21 +165,20 @@ export const SUITES = [
   row("product/installed-lapis", "lapis daily", "the Lapis template builds and runs on an installed toolchain", inCompiler("e2e-installed-lapis"), { when: "daily", needs: BUILT, limitMs: 3 * 60 * 60_000 }),
   row("lapis/editor-random", "lapis daily", "the editor under random edits", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/lapis-editor/test/engine.test.mjs"] }),
   row("runtime/embedded32", "embedded", "32-bit embedded builds", { script: "tests/embedded32/run.sh" }, { when: "daily", needs: ["llvm", "qemu-arm"], reads: ["runtime"] }),
-  row("compiler/fuzz-mir", "fuzz", "random MIR programs", { script: "tools/fuzz/fuzz-mir.mjs", args: ({ seeds, threads, tier }) => ["--seeds", seeds(tier === "release" ? 10000 : 2000), "--jobs", String(threads)], env: verified, splits: true }, { when: "daily", needs: BUILT }),
+  row("compiler/fuzz-dev", "fuzz development builds and the front end", "random programs, development build, against Node", fuzz("dev"), { when: "daily", needs: BUILT }),
+  row("compiler/fuzz-release", "fuzz release builds", "random programs, release build, against Node", fuzz("release"), { when: "daily", needs: BUILT }),
   row("compiler/gc-count", "stress and soak", "allocation counts do not grow", { script: "tools/gates/gc-count-gate.mjs" }, { when: "daily", needs: BUILT }),
   row("runtime/gc-sab", "stress and soak", "GC under shared-buffer stress", { script: "tools/stress/stress-gc-sab.mjs", args: () => ["--seeds", "0..3"] }, { when: "daily", needs: BUILT }),
   row("runtime/warm-check", "stress and soak", "a warm inspector session answers in time", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, lease: "quiet", reads: ["tools/test/inspector-session.test.mjs"] }),
   row("runtime/hot-soak", "stress and soak", "many hot updates", { script: "tools/stress/hot-soak.mjs", args: ({ tier }) => [tier === "release" ? "10000" : "1000"] }, { when: "daily", needs: BUILT }),
-  row("compiler/aliased-values", "fuzz", "every value and container after an alias replaced it", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/e2e-aliased-value.test.mjs"] }),
-  row("compiler/fe-differential", "fuzz", "incremental front end equals a fresh one", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/fe-incremental-differential.test.mjs"] }),
+  row("compiler/aliased-values", "fuzz development builds and the front end", "every value and container after an alias replaced it", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/e2e-aliased-value.test.mjs"] }),
+  row("compiler/fe-differential", "fuzz development builds and the front end", "incremental front end equals a fresh one", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/fe-incremental-differential.test.mjs"] }),
 
   // ---- Before a release, and on Windows ----
   row("product/release-oci", "release", "the release layout of a toolchain", { script: "tools/build/release-oci.mjs", args: () => ["--check"] }, { when: "release", needs: ["runtime", "lith"] }),
   row("product/windows", "windows", "Windows integration", { body: "tools/gates/suites/windows.mjs" }, { needs: [...BUILT, "windows"], reads: ["tests/windows/"] }),
 ];
 
-/** Whether `--shard` can take a part of a suite. */
-export const canSplit = suite => suite.splits === true || (suite.tests !== undefined && !suite.body);
 export const suiteById = id => SUITES.find(suite => suite.id === id);
 
 const TIERS = ["check", "mr", "daily", "release"];

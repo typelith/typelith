@@ -47,7 +47,7 @@ export function startsOf(suite, inputs) {
     if (path === "crates/") return [...[...inputs.crates.keys()].map(crate => "crate:" + crate), LINTS];
     return path.endsWith("/") ? ["project:" + path] : inputs.files.has(path) ? ["run:" + path] : [path];
   });
-  const args = suite.args?.({ tier: suite.when, threads: 1, seeds: () => "" }) ?? [];
+  const args = suite.args?.({ tier: suite.when, threads: 1 }) ?? [];
   // a body can be that of several suites: what each of them reads stands in its row
   return [...nodes, ...args.filter(arg => inputs.files.has(arg)), ...suite.script ? ["run:" + suite.script] : [], ...suite.body ? ["loads:" + suite.body] : []];
 }

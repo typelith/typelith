@@ -34,7 +34,6 @@ import { discoverCases, selectCases } from "./corpus/cases.mjs";
 import { addPasses, readPassList, removePass } from "./corpus/passlist.mjs";
 import { checkExpectReject, evaluateCorpusLists, readExpectReject } from "./corpus/expect-reject.mjs";
 import { bundle, isolationReason, shards } from "./corpus/shard-bundler.mjs";
-import { parseShard, shardOf } from "./gates/shard.mjs";
 import { end } from "./lib/end.mjs";
 import { pooled, runJob } from "./corpus/program.mjs";
 import { locateLith } from "./corpus/lith.mjs";
@@ -103,12 +102,6 @@ jobs = admit({ workers: jobs, quiet: !!bench }).workers;
 const filter = opt("--filter", "");
 const onlyOpt = opt("--only", "");
 const onlySet = onlyOpt ? new Set(onlyOpt.split(",").map((s) => s.trim()).filter(Boolean)) : undefined;
-const shardOpt = opt("--shard", "");
-const shard = shardOpt ? parseShard(shardOpt) : undefined;
-if (shardOpt && !shard) {
-  console.error("--shard takes <i>/<n>");
-  process.exit(2);
-}
 const outDir = resolve(opt("--out", join(LITH, "out", `${bench ? "bench" : "corpus-run"}${release ? "-release" : ""}`)));
 const keep = flag("--keep");
 const cacheDir = flag("--no-cache") ? undefined : resolve(opt("--cache-dir", defaultCacheDir()));
@@ -143,9 +136,7 @@ const all = discoverCases(TRACE);
 const onlyListed = mode === "check" && flag("--listed");
 const chosen = selectCases(all, { only: onlySet, filter, keep: (c) => (bench === undefined || BENCH_PROGRAMS.has(c.name)) &&
   (!onlyListed || listed.has(c.name) || (release === undefined && (expectListed.has(c.name) || knownRed.has(c.name)))) });
-const { problem } = chosen;
-// one of n machines; the others run the rest
-const selected = shard === undefined ? chosen.selected : shardOf(chosen.selected, () => 1, shard);
+const { problem, selected } = chosen;
 if (problem !== undefined) {
   console.log(`NOT RUN: ${problem}`);
   process.exit(2);
@@ -355,7 +346,7 @@ let skippedByFilter = 0;
 for (const n of passList.names) {
   if (!known.has(n)) regressions.push(`${n}: the program is no longer in tests/trace (remove it with --remove and a reason)`);
   else if (!ran.has(n)) {
-    if (onlySet !== undefined || filter !== "" || shard !== undefined) skippedByFilter++;
+    if (onlySet !== undefined || filter !== "") skippedByFilter++;
     else if (mode !== "report") console.log(`NOT RUN  ${n} (listed, not selected)`);
   }
   else if (!passed.has(n)) {
@@ -365,7 +356,7 @@ for (const n of passList.names) {
     regressions.push(`${n}: ${r.category} ${bucketOf(r)}${difference}`);
   }
 }
-if (mode !== "report" && skippedByFilter > 0) console.log(`NOT RUN  the other ${skippedByFilter} programs of the pass list (not selected by --only / --filter / --shard)`);
+if (mode !== "report" && skippedByFilter > 0) console.log(`NOT RUN  the other ${skippedByFilter} programs of the pass list (not selected by --only / --filter)`);
 const fresh = [...passed].filter((n) => !listed.has(n)).sort();
 if (mode === "update") {
   const added = addPasses(PASS_LIST, [...passed]);

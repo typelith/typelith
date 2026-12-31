@@ -34,7 +34,7 @@ The trace has one limit: some tests hash all sources of the toolchain to see whe
 
 The daily run leaves out nothing. Its report names the pull requests that left a red suite out.
 
-The `job` of a row names the task of the continuous integration that runs the suite, so that its name is the same in every run. Jobs with little to do share a machine and are named together. Which are short is read from the seconds in `tools/gates/test-times.json`; `node tools/ci/times.mjs <run id>` writes that file again from a daily run. A summary names a job that has outgrown 20 minutes: move one of its suites. Only the daily run cuts a job, when it is longer than two hours.
+The `job` of a row names the task of the continuous integration that runs the suite, so that its name is the same in every run. Jobs with little to do share a machine and are named together. Which are short is read from the seconds in `tools/gates/test-times.json`; `node tools/ci/times.mjs <run id>` writes that file again from a daily run. A summary names a job that has outgrown 20 minutes: move one of its suites. In the daily run it does so from two hours. A job is never cut into numbered parts. The Macs are few: `TOGETHER` in the catalogue says which tasks share one, and under which name.
 
 `node tools/check-detour-diff.mjs <base> <head>` lists changes that a maintainer has to look at, such as a test removed from a pass list, a changed expected output or a change to the checks themselves.
 

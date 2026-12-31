@@ -10,9 +10,9 @@ import { setTimeout as delay } from "node:timers/promises";
 import { commands, run, summaryOf } from "../ci/suites.mjs";
 
 test("each entry of a job is one run of the gate, in the order of the plan", () => {
-  const job = { runs: [{ id: "a/x", shard: "" }, { id: "b/y", shard: "2/3" }] };
+  const job = { runs: ["a/x", "b/y"] };
   assert.deepEqual(commands(job, "daily").map(({ args }) => args.join(" ")),
-    ["tools/gates.mjs --tier daily --step a/x", "tools/gates.mjs --tier daily --step b/y --shard 2/3"]);
+    ["tools/gates.mjs --tier daily --step a/x", "tools/gates.mjs --tier daily --step b/y"]);
   assert.deepEqual(commands(job, "mr", "abc")[0].args, ["tools/gates.mjs", "--tier", "mr", "--changed", "abc", "--step", "a/x"]);
 });
 

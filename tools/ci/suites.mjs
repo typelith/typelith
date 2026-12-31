@@ -1,6 +1,6 @@
 // Runs the suites of one job of the plan (plan.mjs), in its order, and goes on after a red one.
 //
-//   JOB='{"runs":[{"id":…,"shard":""}],…}' node tools/ci/suites.mjs <tier> <results file>
+//   JOB='{"runs":["<suite>",…],…}' node tools/ci/suites.mjs <tier> <results file>
 //
 // With BASE a run leaves out what the change since that commit cannot affect. The results file gets what the gate printed about
 // its suites and their files (tools/gates/test-results.mjs), and `RED <id>` for each suite whose run failed: the daily run reports
@@ -12,8 +12,8 @@ import { stripVTControlCharacters } from "node:util";
 
 /** The arguments of tools/gates.mjs for each entry of `job`. */
 export function commands(job, tier, base) {
-  return job.runs.map(({ id, shard }) => ({ id,
-    args: ["tools/gates.mjs", "--tier", tier, ...base ? ["--changed", base] : [], "--step", id, ...shard ? ["--shard", shard] : []] }));
+  return job.runs.map(id => ({ id,
+    args: ["tools/gates.mjs", "--tier", tier, ...base ? ["--changed", base] : [], "--step", id] }));
 }
 
 /** At most so many reds of a suite are in the summary. */

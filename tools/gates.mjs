@@ -3,7 +3,7 @@
 //
 //   node tools/gates.mjs [--tier check|mr|daily|release]   check, without it: what compiles nothing, in seconds
 //     --changed <base>    of mr only what the change since <base> concerns (tools/gates/scope.mjs)
-//     --step <suite>      one suite, by its id; --shard <i>/<n>: the i-th of n equal parts of it
+//     --step <suite>      one suite, by its id
 //     --files <test>…     single Node test files, each as its suite runs it
 //     --explain [--json]  what would run and why, and runs nothing
 //   node tools/gates.mjs --list | --discover               the catalogue | which suite has which test
@@ -12,11 +12,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { admitGateStep } from "./gates/admission.mjs";
-import { canSplit, inTier, missingOn, SUITES, suiteById, table } from "./gates/catalogue.mjs";
+import { inTier, missingOn, SUITES, suiteById, table } from "./gates/catalogue.mjs";
 import { changedFiles } from "./gates/change.mjs";
 import { childCpuSeconds, formatCost } from "./gates/cost.mjs";
 import { laterThan, REPO_ROOT as root, select } from "./gates/scope.mjs";
-import { parseShard } from "./gates/shard.mjs";
 import { end } from "./lib/end.mjs";
 import { capacity } from "./lib/joblock.mjs";
 
@@ -25,7 +24,7 @@ function parseOptions(argv) {
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     if (["--list", "--discover", "--explain", "--json"].includes(flag)) options[flag.slice(2)] = true;
-    else if (["--tier", "--changed", "--step", "--shard"].includes(flag)) {
+    else if (["--tier", "--changed", "--step"].includes(flag)) {
       const value = argv[++i];
       if (!value || value.startsWith("-")) return `${flag} needs a value`;
       options[flag.slice(2)] = value;
@@ -34,19 +33,15 @@ function parseOptions(argv) {
       i = argv.length;
     } else return `unknown option ${flag}`;
   }
-  const { tier, changed, step, shard, files, json, explain } = options;
+  const { tier, changed, step, files, json, explain } = options;
   if (tier !== undefined && !["check", "mr", "daily", "release"].includes(tier)) return `no tier ${tier}`;
   if (changed && ["daily", "release"].includes(tier)) return `--tier ${tier} runs everything`;
   if (json && !explain) return "--json goes with --explain";
-  if (files && (!files.length || changed || shard)) return "--files takes test files, and neither --changed nor --shard";
+  if (files && (!files.length || changed)) return "--files takes test files, and not --changed";
   const suite = step && suiteById(step);
   if (step && !suite) return `no suite ${step}: see --list`;
   options.tier ??= suite?.when ?? (files ? undefined : "check"); // that of the files, once their suites are known
   if (suite && !inTier(suite, options.tier)) return `--tier ${options.tier} does not have ${step}`;
-  if (shard) {
-    options.shard = parseShard(shard);
-    if (!options.shard || !suite || !canSplit(suite)) return `--shard <i>/<n> goes with --step and a suite that can be split`;
-  }
   return options;
 }
 
@@ -56,7 +51,7 @@ if (typeof options === "string") {
   await end(2);
 }
 let { tier } = options;
-const { changed: changedBase, step, shard, explain, json } = options;
+const { changed: changedBase, step, explain, json } = options;
 if (options.list) {
   console.log(table());
   await end(0);
@@ -148,10 +143,8 @@ async function start(suite, lease) {
     if (!body) throw Error(`${suite.body} has no ${suite.id}`);
     return body(context);
   }
-  if (suite.tests) return (await import("./gates/suites/node.mjs")).runTests({ ...context, files: filesOf(suite), shard });
-  /** Of the seeds 1 to n those of this shard. */
-  const seeds = n => { const { index, count } = shard ?? { index: 1, count: 1 }; return `${Math.floor(n * (index - 1) / count) + 1}..${Math.floor(n * index / count)}`; };
-  return script(suite.script, suite.args?.({ tier, threads, seeds, shard: shard && `${shard.index}/${shard.count}` }), suite.env);
+  if (suite.tests) return (await import("./gates/suites/node.mjs")).runTests({ ...context, files: filesOf(suite) });
+  return script(suite.script, suite.args?.({ tier, threads }), suite.env);
 }
 
 async function timed(suite, index, all) {
@@ -175,7 +168,7 @@ async function timed(suite, index, all) {
   const result = { ...r, id: suite.id, admissionSeconds: (started - requested) / 1000, wallSeconds, cpuSeconds: cpu === undefined || cpuAfter === undefined ? undefined : cpuAfter - cpu };
   const state = result.ok ? "PASS" : result.notRun ? "NOT RUN" : "FAIL";
   // for the workflows, and for the times by which their jobs are planned (tools/ci/times.mjs)
-  if (tier !== "check") console.log(`SUITE ${JSON.stringify({ id: suite.id, shard: shard ? `${shard.index}/${shard.count}` : "", state, seconds: Number(wallSeconds.toFixed(1)) })}`);
+  if (tier !== "check") console.log(`SUITE ${JSON.stringify({ id: suite.id, state, seconds: Number(wallSeconds.toFixed(1)) })}`);
   if (tier !== "check") console.error(`[gates] ${new Date().toISOString()} ${index + 1}/${all} ${suite.id} ${formatCost(result)}`);
   return result;
 }

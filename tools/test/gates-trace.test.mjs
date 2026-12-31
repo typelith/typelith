@@ -18,5 +18,5 @@ test("a file that is opened, listed or looked for is read, one that is only aske
 test("a hole is a file outside of what the unit reads", () => {
   const unit = units(inputs).find(({ file }) => file === "packages/compiler/test/gate-surface.test.mjs");
   const holes = (...files) => holesOf(unit, new Map(files.map(file => [file, "opened"])), inputs).map(([file]) => file);
-  assert.deepEqual(holes("tools/lib/typescript.mjs", "packages/db/src/index.ts", "docs/README.md", "tools/gates/shard.mjs"), ["packages/db/src/index.ts"]);
+  assert.deepEqual(holes("tools/lib/typescript.mjs", "packages/db/src/index.ts", "docs/README.md", "tools/gates/spans.mjs"), ["packages/db/src/index.ts"]);
 });
