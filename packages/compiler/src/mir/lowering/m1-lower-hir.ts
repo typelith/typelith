@@ -854,23 +854,15 @@ export class FuncLowerer {
         const recv = this.expr(asNodeId(seg.slotA(n)));
         const cls = this.defIdxOf(readCallRecvMember(seg, n));
         const args = this.callArgs(n);
-        if ((seg.flagsOf(n) & FLAG_SUPER_FRESH) === 0) {
-          const result = this.construct(n, cls, args, ty, recv);
-          // A parent constructor whose body this module cannot see (dev: another module, e.g. std's EventTarget) may return a
-          // replacement, so its call result becomes `this`; it keeps the derived class's type, or the derived constructor's own
-          // field initializers (private ones included) would lower to by-name sets on the parent's type.
-          const selfTy = this.body.valueType(recv);
-          const receiver = result === recv || this.body.valueType(result) === selfTy ? result : this.emit(OP_CONVERT_CHECK, selfTy, result, selfTy);
-          this.setCtorReceiver(receiver);
-          return receiver;
-        }
-        // A repeated super(...): Construct runs the parent constructor completely on a new instance of the
-        // receiver's class, after the arguments; BindThisValue then throws (t6-classes writes the throw after this call).
-        // `self` is untouched. The new instance is of the class whose constructor this is.
-        const own = classDefOf(this.types, this.body.valueType(recv));
-        if (own === undefined) throw this.ice(n, "repeated super(...) on a receiver without a class type");
-        const fresh = this.emit(OP_CLASS_NEW, this.body.valueType(recv), this.mod.internDef(own), this.birth);
-        return this.construct(n, cls, args, ty, fresh);
+        const result = this.construct(n, cls, args, ty, recv);
+        if ((seg.flagsOf(n) & FLAG_SUPER_FRESH) !== 0) return result;
+        // A parent constructor whose body this module cannot see (dev: another module, e.g. std's EventTarget) may return a
+        // replacement, so its call result becomes `this`; it keeps the derived class's type, or the derived constructor's own
+        // field initializers (private ones included) would lower to by-name sets on the parent's type.
+        const selfTy = this.body.valueType(recv);
+        const receiver = result === recv || this.body.valueType(result) === selfTy ? result : this.emit(OP_CONVERT_CHECK, selfTy, result, selfTy);
+        this.setCtorReceiver(receiver);
+        return receiver;
       }
       case HK_CALL_CLOSURE: {
         // FLAG_CALL_THIS (`.call / .apply / .bind / Reflect.apply` with a receiver): argument 0 is this_val

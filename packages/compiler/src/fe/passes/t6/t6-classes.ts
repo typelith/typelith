@@ -42,7 +42,7 @@ import {
   HK_EXPR_STMT,
   HK_CALL_DIRECT, HK_GLOBAL_SET, HK_NEW_DIRECT, TK_VAR_STMT,
   HK_GLOBAL_GET, HK_RETURN, HK_BREAK, HK_LIT_UNDEF, UOP_NOT,
-  HK_LOOP,
+  HK_COND, HK_IF, HK_LOOP,
   HK_OBJ_ACCESSOR,
   HK_OBJ_PROP,
   HK_SEQ,
@@ -103,7 +103,7 @@ import { stdLibKey, type StdIndex } from "../../assemble/stdlib.ts";
 import { ForeignTypeImporter } from "../../assemble/type-import.ts";
 import { canDelayRead } from "../../shared/eval-order.ts";
 import { makeLangCall, type LangCall, type LangItemLookup } from "../t5/t5-lang.ts";
-import { LANG_THROW_REFERENCE_ERROR } from "../t5/t5-libbind.ts";
+import { INTR_SAME_CLASS, LANG_THROW_REFERENCE_ERROR } from "../t5/t5-libbind.ts";
 
 // ---- 1. Public options and statistics interfaces ----
 
@@ -845,9 +845,8 @@ class T6ClassesPass {
 
   private lowerDerivedBody(body: NodeId, fields: readonly StmtId[]): void {
     const w = this.work, ed = this.ed;
-    const acc = { sites: 0, repeated: false, returns: false };
-    this.countSuperSites(body, false, acc);
-    if (acc.sites === 1 && !acc.returns) {
+    const acc = { returns: false }, runs = this.superRuns(body, acc);
+    if (runs === 1 && !acc.returns) {
       const out: NodeId[] = [];
       let direct = false;
       for (let i = 0; i < readSliceLen(w, body); i++) {
@@ -886,7 +885,7 @@ class T6ClassesPass {
         const tmp = w.addBind(`$super${this.synthSeq++}`, ty, BIND_TEMP);
         const stmts: StmtId[] = [];
         let call = asExprId(n);
-        if (acc.sites > 1 || acc.repeated) {
+        if (runs > 1) {
           const plan = this.guardedSuperCall(n, bound);
           stmts.push(...plan.stmts);
           call = plan.call;
@@ -918,25 +917,26 @@ class T6ClassesPass {
       : this.ed.throwStmt(message);
   }
 
-  private countSuperSites(n: NodeId, repeated: boolean, acc: { sites: number; repeated: boolean; returns: boolean }): void {
-    if (n === NO_NODE) return;
+  /** How many super(...) can run one after the other: one of the branches of a condition, and in a loop more than there are. */
+  private superRuns(n: NodeId, acc: { returns: boolean }): number {
+    if (n === NO_NODE) return 0;
     const kind = this.work.kindOf(n);
-    if (kind === NK_NONE || this.isNestedThisBoundary(kind)) return;
+    if (kind === NK_NONE || this.isNestedThisBoundary(kind)) return 0;
     if (kind === HK_RETURN) acc.returns = true;
-    if (kind === HK_SUPER_CTOR) {
-      acc.sites++;
-      if (repeated) acc.repeated = true;
-      return;
-    }
-    const inner = repeated || REPEATING_KINDS.has(kind);
-    forEachChild(this.work, n, (c) => this.countSuperSites(c, inner, acc));
+    if (kind === HK_SUPER_CTOR) return 1;
+    const parts: number[] = [];
+    forEachChild(this.work, n, (c) => { parts.push(this.superRuns(c, acc)); });
+    const [test = 0, ...branches] = parts;
+    const runs = kind === HK_IF || kind === HK_COND ? test + Math.max(0, ...branches) : parts.reduce((sum, part) => sum + part, 0);
+    return REPEATING_KINDS.has(kind) ? 2 * runs : runs;
   }
 
   /**
-   * One guarded super(...) site (ECMA-262 SuperCall): the arguments are evaluated once into temps; when `this` is
-   * already bound the parent constructor still runs completely (Construct, on a new instance: FLAG_SUPER_FRESH) and then
-   * BindThisValue throws ReferenceError, before the field initializers; otherwise the call initializes `this` and sets the
-   * flag. `stmts` precede the real call. Consumes `call`'s node.
+   * One super(...) of a constructor in which another can come before or after it (ECMA-262 SuperCall): the arguments are evaluated
+   * once into temps; when `this` is already bound the parent constructor still runs completely (Construct, FLAG_SUPER_FRESH) and
+   * then BindThisValue throws ReferenceError, before the field initializers; otherwise the call initializes `this` and sets the
+   * flag. Each Construct makes its own object, because an earlier one that threw may have left its object to others. The one that
+   * `new` made only gives the class. `stmts` precede the real call. Consumes `call`'s node.
    */
   private guardedSuperCall(call: NodeId, bound: SynthBind): { stmts: StmtId[]; call: ExprId } {
     const work = this.work;
@@ -960,11 +960,13 @@ class T6ClassesPass {
       const args = (): ExprId[] => temps.map((t) => tb.ident(t.typeId, t.bind, t.nameStr));
       const flag = (): ExprId => tb.ident(boolTy, bound.bind, bound.nameStr);
       work.freeNode(call);
-      const fresh = ed.superCtor(resTy, asExprId(cloneHirSubtree(work, recv)), parent, args(), targs);
+      const self = this.ensureValidExprType(work.typeOf(recv));
+      const another = (): ExprId => ed.intrinsic(self, INTR_SAME_CLASS, [asExprId(cloneHirSubtree(work, recv))]);
+      const fresh = ed.superCtor(resTy, another(), parent, args(), targs);
       work.setFlags(fresh, FLAG_SUPER_FRESH);
       const message = ed.litStr(this.typeTable.internString(), "Super constructor may only be called once");
       stmts.push(ed.ifStmt(flag(), ed.block([ed.exprStmt(fresh), this.referenceError(message)])));
-      return { stmts, call: ed.superCtor(resTy, asExprId(recv), parent, args(), targs) };
+      return { stmts, call: ed.superCtor(resTy, another(), parent, args(), targs) };
     });
   }
 

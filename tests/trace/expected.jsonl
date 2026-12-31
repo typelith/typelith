@@ -1413,6 +1413,7 @@
 {"name":"own/closure-loop-per-iter-matrix","src":"c96430d39e59284c","exit":0}
 {"name":"own/lone-surrogate-union","src":"16ced50f4436ec7c","exit":0}
 {"name":"own/recursive-union-settle","src":"e09f4784be8c3c3d","exit":0}
+{"name":"own/class-super-again","src":"add7f46a5d709bee","exit":0}
 {"name":"own/class-super-twice","src":"163d778267baf42c","exit":0}
 {"name":"own/field-delete-nullable","src":"1c3a5ec1ee441a9d","exit":0,"deviation":true}
 {"name":"own/dev-field-delete-release","src":"0002bf5ccc31e935","exit":0,"deviation":true}

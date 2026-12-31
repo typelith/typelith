@@ -443,7 +443,7 @@ export const FLAG_PURE_CALL = 8 as const;
 export const FLAG_CALL_SPREAD = 4 as const;      // HK_CALL_CLOSURE / HK_CALL_METHOD / TK_NEW of a class value: the last argument is an array whose elements are passed one by one (arguments of indirect calls are always flat; the callee's closure adapter collects rest parameters by its own declaration)
 export const FLAG_CALL_OPEN_KEY = 16 as const;   // HK_CALL_DIRECT of a native property operation (objectGetProperty / objectSet / reflectGet … of lith:internal:runtime): argument 0 is the receiver, 1 the key. reachability judges the key by fe/assemble/open-keys.ts: a literal keeps that name, a parameter is left to the call sites, anything else keeps all members of live classes
 export const FLAG_CALL_THIS = 1 as const;        // HK_CALL_CLOSURE: the first argument is the receiver this_val (.call / .apply / .bind / Reflect.apply with a receiver). HK_CALL_DIRECT: the first argument is the callee's `this` (the class value for a static member that uses `this`)
-export const FLAG_SUPER_FRESH = 1 as const;      // HK_SUPER_CTOR: a second super(...), with `this` bound already: the parent constructor runs on a new instance of the receiver's class (SuperCall of ECMA-262 constructs first, then BindThisValue throws ReferenceError) and the receiver is not touched. t6-classes writes it only in the branch where `this` is bound
+export const FLAG_SUPER_FRESH = 1 as const;      // HK_SUPER_CTOR: a second super(...), with `this` bound already: its result does not become `this` (SuperCall of ECMA-262 constructs first, then BindThisValue throws ReferenceError). t6-classes writes it only in the branch where `this` is bound
 
 // ---- 5. The SCHEMA table and queries on it ----
 

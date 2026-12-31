@@ -180,6 +180,7 @@ own/class-static-super
 own/class-static-this
 own/class-static-this-inherited
 own/class-structure
+own/class-super-again
 own/class-super-arrow
 own/class-super-computed
 own/class-super-getter

@@ -23,7 +23,7 @@ import { namespaceExportInProgram } from "./t5-members.ts";
 import { registryIntrinsicId, registryIntrinsicKeys } from "../../shared/registry.ts";
 import { unwrapLocalType } from "../../shared/typemodel.ts";
 
-import { intrinsicId, IN_IS_ARRAY, IN_ARR_LEN, IN_STR_LEN, IN_IS_STRING, IN_IS_NUMBER, IN_IS_BOOLEAN, IN_IS_FUNCTION, IN_IS_BIGINT } from "../../../hir/intrinsics/registry-defs.ts";
+import { intrinsicId, IN_IS_ARRAY, IN_ARR_LEN, IN_STR_LEN, IN_IS_STRING, IN_IS_NUMBER, IN_SAME_CLASS, IN_IS_BOOLEAN, IN_IS_FUNCTION, IN_IS_BIGINT } from "../../../hir/intrinsics/registry-defs.ts";
 
 export const INTR_ARRAY_IS_ARRAY = registryIntrinsicId(IN_IS_ARRAY);
 export const INTR_ARRAY_FILL = registryIntrinsicId(intrinsicId("arr.fill"));
@@ -31,6 +31,7 @@ export const INTR_ARRAY_LEN = registryIntrinsicId(IN_ARR_LEN);
 export const INTR_STRING_LEN = registryIntrinsicId(IN_STR_LEN);
 export const INTR_IS_STRING = registryIntrinsicId(IN_IS_STRING);
 export const INTR_IS_NUMBER = registryIntrinsicId(IN_IS_NUMBER);
+export const INTR_SAME_CLASS = registryIntrinsicId(IN_SAME_CLASS);
 export const INTR_IS_BOOLEAN = registryIntrinsicId(IN_IS_BOOLEAN);
 export const INTR_IS_FUNCTION = registryIntrinsicId(IN_IS_FUNCTION);
 export const INTR_IS_BIGINT = registryIntrinsicId(IN_IS_BIGINT);

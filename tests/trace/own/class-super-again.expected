@@ -1,0 +1,32 @@
+base 3 undefined 100 0 Retry
+retry 3 7 undefined
+base 3 undefined 100 0 Below
+retry 3 7 undefined
+false Retry a,b,c,own,late 3 4 5 3 7 3
+true Below a,b,c,own,late,extra 3 4 5 6 7 3
+3,3 2 0 1
+base -1 undefined 100 0 Retry
+bad -1
+base 9 undefined 100 0 Retry
+retry 9 7 undefined
+base -1 undefined 100 0 Below
+bad -1
+base 9 undefined 100 0 Below
+retry 9 7 undefined
+false Retry a,b,c,own,late 9 10 11 9 7 -1
+true Below a,b,c,own,late,extra 9 10 11 18 7 -1
+9,-1 4 1 3
+3,4,5,3 3,4,5,3 -1,0,1,-1 9,10,11,9 -1,0,1,-1 9,10,11,9 6
+base -3 undefined 100 0 Loop
+base -2 undefined 100 0 Loop
+base -1 undefined 100 0 Loop
+base 0 undefined 100 0 Loop
+3 0 0 false true
+base 1 undefined 100 0 BelowTwice
+base 2 undefined 100 0 BelowTwice
+ReferenceError 1
+1 1 true false true 2
+base -5 undefined 100 0 Never
+base -6 undefined 100 0 Never
+finally
+bad -6 -5,-4,-3,-5 -6,-5,-4,-6

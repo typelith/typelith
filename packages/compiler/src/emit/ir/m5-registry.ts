@@ -615,6 +615,8 @@ function buildTable(): ReadonlyMap<string, Emit> {
   };
   t.set("meta.stdBrand", metadata(false));
   t.set("meta.isPlainObject", metadata(true));
+  t.set("meta.sameClass", (fe, _i, [o], res) =>
+    fe.cg.allocChecked(res, `call ptr ${rt(fe, "lithrt_slot_new")}(ptr ${heap(fe)}, i32 ${fe.cg.typeId(o!)}, i32 ${BIRTH_REGISTER_ZCT})`));
   // ---- BigInt (dev: a bigint value is a boxed Value) ----
   t.set("big.fromNumber", (fe, _i, [x], res) => emitBigResult(fe, "lithrt_bigint_from_number", `double ${x!}`, res));
   t.set("big.tryParse", (fe, _i, [s], res) => emitBigResult(fe, "lithrt_bigint_parse", `ptr ${s!}`, res, true));

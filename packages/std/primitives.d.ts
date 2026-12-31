@@ -150,6 +150,8 @@ declare module "lith:internal:core" {
     isPlainObject(o: unknown): boolean;
     // Static standard-library class brand
     stdBrand(o: unknown): i32;
+    // for an instance of a class, a new object of that class, as its constructor gets it
+    sameClass(o: object): object;
   };
 
   export const i32: {
