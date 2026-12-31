@@ -277,7 +277,7 @@ int tester_occlude(uint64_t session, bool occluded) {
 
 bool tester_preflight(void) { return CGPreflightPostEventAccess(); }
 // Whether this machine shows frames at all: a plain window and layer, nothing of the renderer. Metal gives a time to each
-// drawable that was shown. 1: one was. 0: all of them were reported as not shown. -1: no clear answer. On the main thread.
+// drawable that was shown. 1: one was. 0: none, and Metal said so. -1: no answer within five seconds. On the main thread.
 int tester_presents(void) {
   enum { Frames = 10 };
   @autoreleasepool {
@@ -328,7 +328,7 @@ int tester_presents(void) {
       os_unfair_lock_unlock(&lock);
     }
     [win orderOut:nil];
-    return seen ? 1 : answers == Frames ? 0 : -1;
+    return seen ? 1 : answers ? 0 : -1;
   }
 }
 bool tester_screen_locked(void) {

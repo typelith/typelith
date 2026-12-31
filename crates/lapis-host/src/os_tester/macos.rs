@@ -164,7 +164,7 @@ pub fn preflight_access() -> bool {
 pub fn screen_locked() -> bool {
     unsafe { tester_screen_locked() }
 }
-/// Whether the display shows the frames of a plain Metal window; `None` when the system gives no clear answer. On the main thread.
+/// Whether the display shows the frames of a plain Metal window; `None` when the system gives no answer. On the main thread.
 pub fn presents() -> Option<bool> {
     // SAFETY: takes nothing and keeps nothing; it opens and closes a window of its own on the thread that calls it.
     match unsafe { tester_presents() } {

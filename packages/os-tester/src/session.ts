@@ -95,10 +95,20 @@ export function refusal(access: OsAccess): string | null {
   return null;
 }
 
+const answers = new Map<string, Promise<OsAccess>>();
+/** What the system says to `helper`, asked once: a loaded machine can answer differently the next time. */
+export function osAccess(helper: string): Promise<OsAccess> {
+  let answer = answers.get(helper);
+  if (!answer) {
+    const process = injector(helper);
+    answers.set(helper, answer = (process.send("ping") as Promise<OsAccess>).finally(() => process.close()));
+  }
+  return answer;
+}
+
 /** Asks the system, before anything is started. */
 export async function osRefusal(lithRoot = resolve(import.meta.dirname, "../../..")): Promise<string | null> {
-  const helper = injector(ensureOsTesterHelper(lithRoot));
-  try { return refusal(await helper.send("ping") as OsAccess); } finally { helper.close(); }
+  return refusal(await osAccess(ensureOsTesterHelper(lithRoot)));
 }
 
 export async function openOsSession(options: OsSessionOptions): Promise<OsTestSession> {
@@ -107,14 +117,9 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
   const project = resolve(cwd, options.entry ?? options.project ?? "packages/os-tester/fixtures/probe-app/tsconfig.json");
   const discovery = resolve(dirname(findPackageJSON(project, import.meta.url) ?? project), ".lith/dev.json");
   const { archive, helper } = ensureOsTesterArtifacts({ lithRoot: cwd });
-  const preflightHelper = injector(helper);
-  try {
-    const refused = refusal(await preflightHelper.send("ping") as OsAccess);
-    if (refused !== null) throw Error(refused);
-  } catch (error) {
-    preflightHelper.close();
-    throw error;
-  }
+  const refused = refusal(await osAccess(helper));
+  if (refused !== null) throw Error(refused);
+  const helperProcess = injector(helper);
   const env: NodeJS.ProcessEnv = { ...process.env, LITH_RECORD_PROFILE: "nobeat", ...options.env, LITH_UI_WINDOW: "1",
     LITH_UI_RENDERER: "platform", LITH_UI_GPU: "1", LITH_UI_BACKGROUND: "1",
     LITH_INSPECT_STATS: "1", LITH_UI_MAX_FPS: String(options.targetFps ?? 60) };
@@ -126,7 +131,7 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
   dev.on("error", reason => life.abort(reason));
   dev.on("exit", (code, signal) => life.abort(Error(`lith dev exited ${code ?? signal}`)));
   let client: Awaited<ReturnType<typeof inspector>> | undefined;
-  let os: ReturnType<typeof injector> | undefined = preflightHelper;
+  let os: ReturnType<typeof injector> | undefined = helperProcess;
   let closed = false;
   async function close() {
     if (closed) return;
@@ -187,7 +192,6 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
       throw life.signal.aborted ? error : Error(`no frame was shown within ${FIRST_FRAME_MS} ms: ${JSON.stringify(seen)}`, { cause: error });
     });
     if (options.windowSize) assert.deepEqual({ width: window.contentW, height: window.contentH }, options.windowSize);
-    const helperProcess = preflightHelper;
     const emptyDelivered: Delivered = {
       click: 0, wheel: 0, wheelCtrl: 0, pointerDown: 0, pointerMove: 0, lastDx: 0, lastDy: 0, zoomScale: 1,
     };
