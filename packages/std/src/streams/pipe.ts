@@ -244,7 +244,7 @@ export function __rsPipeTo(
           const writer = new WritableStreamDefaultWriter<unknown>(dest);
           source.__disturbed = true;
           const promise = __sNewPromise();
-          const pipeJob = ioPipeHandoff(readId, writeId, true);
+          const pipeJob = ioPipeHandoff(readId, writeId);
           let onAbort: (() => void) | null = null;
           if (signal !== null) {
             onAbort = (): void => {

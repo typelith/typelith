@@ -61,7 +61,6 @@ pub struct IoPipe {
     pipe: HandoffPipe,
     read_id: u32,
     write_id: u32,
-    close_dest: bool,
 }
 #[cfg(feature = "tokio")]
 lith_core::native_by_value!(IoPipe);
@@ -74,19 +73,18 @@ impl IoPipe {
     }
     #[lith(receiver)]
     pub fn wait(this: Pinned<IoPipe>, scope: &mut Scope<'_>, completion: StaticCompletion) -> Result<Promise<f64>> {
-        let fut = this.get(scope)?.with(scope, |p| p.pipe.run(p.read_id, p.write_id, p.close_dest))?;
+        let fut = this.get(scope)?.with(scope, |p| p.pipe.run(p.read_id, p.write_id))?;
         completion.scalar(scope, async move { Ok(fut.await? as f64) })
     }
 }
 
 #[cfg(feature = "tokio")]
 #[lith::export]
-fn io_pipe_handoff(read_id: u32, write_id: u32, close_dest: bool) -> IoPipe {
+fn io_pipe_handoff(read_id: u32, write_id: u32) -> IoPipe {
     IoPipe {
         pipe: HandoffPipe::new(),
         read_id,
         write_id,
-        close_dest,
     }
 }
 

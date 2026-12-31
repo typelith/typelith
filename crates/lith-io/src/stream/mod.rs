@@ -293,11 +293,10 @@ impl HandoffPipe {
         &self,
         read_id: u32,
         write_id: u32,
-        close_dest: bool,
     ) -> impl std::future::Future<Output = Result<u64>> + Send + 'static {
         let cancel = self.cancel.clone();
         async move {
-            match cancel.run_until_cancelled(pipe_handoff(read_id, write_id, close_dest)).await {
+            match cancel.run_until_cancelled(pipe_handoff(read_id, write_id)).await {
                 Some(Ok(bytes)) => Ok(bytes),
                 Some(Err(err)) => Err(from_io(err)),
                 None => {

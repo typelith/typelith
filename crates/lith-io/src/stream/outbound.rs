@@ -85,16 +85,14 @@ impl StreamKernel {
 }
 
 /// Pumps a native `Reader` handoff directly into a native `Writer` handoff on Tokio without crossing TypeScript.
-pub async fn pipe_handoff(read_id: u32, write_id: u32, close_dest: bool) -> std::io::Result<u64> {
+pub async fn pipe_handoff(read_id: u32, write_id: u32) -> std::io::Result<u64> {
     let mut reader = crate::tickets::take_read(read_id)
         .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "missing native readable handoff"))?;
     let mut writer = crate::tickets::take_write(write_id)
         .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "missing native writable handoff"))?;
     let copied = tokio::io::copy(&mut reader, &mut writer).await?;
     writer.flush().await?;
-    if close_dest {
-        writer.shutdown().await?;
-    }
+    writer.shutdown().await?;
     Ok(copied)
 }
 
@@ -447,7 +445,7 @@ mod tests {
             assert_eq!(&buf, b"stream");
         });
         let source_id = crate::tickets::put_read(std::io::Cursor::new(b"stream".to_vec()));
-        let copied = pipe_handoff(source_id, wid, true).await.unwrap();
+        let copied = pipe_handoff(source_id, wid).await.unwrap();
         assert_eq!(copied, 6);
         crate::tickets::revoke(rid);
         echo.await.unwrap();
