@@ -650,3 +650,14 @@ fn file_response_keeps_a_length_above_four_gib() {
         assert!(String::from_utf8(head).unwrap().contains("content-length: 4294967313\r\n"));
     });
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_silent_http2_client_is_given_up() {
+    let (mut client, server) = tokio::io::duplex(1 << 16);
+    // the preface and an empty SETTINGS frame, then nothing: no ping is answered
+    client.write_all(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n\0\0\0\x04\0\0\0\0\0").await.unwrap();
+    let (tx, _requests) = mpsc::channel(1);
+    let meta = ConnectionMeta { remote_addr: String::new(), remote_port: 0, peer: None, negotiated_h2: None };
+    let connection = connection_io(Box::new(server), meta, 0, crate::http_common::TIMEOUT, ServerProtocol::Http2, None, tx, CancellationToken::new());
+    tokio::time::timeout(Duration::from_secs(3600), connection).await.expect("the connection is kept for ever");
+}

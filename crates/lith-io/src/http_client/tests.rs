@@ -376,3 +376,11 @@ fn stale_keepalive_replays_only_idempotent_requests_once() {
         }
     });
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_silent_http2_server_is_given_up() {
+    let (client, _server) = tokio::io::duplex(1 << 16);
+    let closed = CancellationToken::new();
+    let _sender = handshake_io(Box::new(client), true, "peer", Some(closed.clone())).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(3600), closed.cancelled()).await.expect("the connection is kept for ever");
+}

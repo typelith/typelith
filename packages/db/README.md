@@ -1,6 +1,6 @@
 # @typelith/db
 
-Typed SQL: `.sql` queries become TypeScript functions, with drivers for SQLite, PostgreSQL and MySQL.
+Typed SQL: `.sql` queries become TypeScript functions, with built-in SQLite and pluggable server drivers.
 
 ## Install
 

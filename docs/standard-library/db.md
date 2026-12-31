@@ -1,6 +1,6 @@
 # Databases
 
-This document describes `@typelith/db`: typed SQL for SQLite, PostgreSQL and MySQL. It is for people who use a database from a program and for people who work on the package.
+This document describes `@typelith/db`: typed SQL for SQLite (built into the runtime) and the shared query generator and wire protocol for server dialects (`pg` and `mysql`). It is for people who use a database from a program and for people who work on the package.
 
 ## Design
 
@@ -10,9 +10,9 @@ Queries are written in `.sql` files, and a generator turns them into typed TypeS
 | --- | --- |
 | Public API, migration runner, error type, row reader | `packages/db` (`@typelith/db`), plain TypeScript |
 | Generator and the `lith db` command | `packages/db/src/generator`, `packages/db/src/cli` |
-| Drivers | `crates/lith-db`, `crates/lith-db-{sqlite,postgres,mysql}` (`rusqlite`, `tokio-postgres`, `mysql_async`) |
+| Drivers | `crates/lith-db` (the codecs), `crates/lith-db-sqlite` (`rusqlite`) |
 
-The three drivers are separate runtime shards, selected by what a program imports. Install them with `node tools/lith-native.mjs db-archive`. The native module `lith:native:db_sqlite` is owned by `@typelith/db`; other packages get `TSS1038` if they import it.
+The SQLite driver is linked as part of the `runtime` shard whenever `@typelith/db/sqlite` is imported. The native module `lith:native:db_sqlite` is owned by `@typelith/db`; other packages get `TSS1038` if they import it. Server drivers implement `@typelith/db/server-core` against external native modules.
 
 SQLite is not available on the web target.
 
@@ -57,15 +57,6 @@ import { schema, getUser } from "#db/app";
 const db = await sqlite.open("app.db", { schema });
 const user = await db.first(getUser({ id: 1 }));
 await db.close();
-```
-
-```ts
-import { Pool } from "@typelith/db/postgres";   // or "@typelith/db/mysql", or "@typelith/db/server"
-
-const pool = new Pool(url, { schema, maxConnections: 8 });
-const db = await pool.open();        // migrates; open(false) only leases a connection
-await db.close();
-await pool.close();
 ```
 
 `openSync` is the synchronous form for SQLite.
@@ -118,22 +109,9 @@ db.unsafe.execute("pragma foreign_keys = on");
 
 With foreign keys off, the runner runs `PRAGMA foreign_key_check` before committing and rolls back on any violation.
 
-## PostgreSQL and MySQL
+## Server dialects
 
-| Topic | PostgreSQL | MySQL and MariaDB |
-| --- | --- | --- |
-| TLS | rustls; libpq `sslmode` values | `mysql_async` URL options (`require_ssl`, `verify_ca`, `verify_identity`) |
-| Pool | Own bounded pool; waiting more than 30 s fails with `busy` | The `mysql_async` pool; sessions use UTC and `utf8mb4` |
-| `SqlError.code` | SQLSTATE | Error number |
-
-- `sslmode=verify-full` trusts the public web roots, or `sslrootcert=<PEM>`. `verify-ca` does not check the host name and therefore requires `sslrootcert`.
-- Statements are prepared by the server and rows are decoded from the binary protocol. Date and time, `UUID`, `NUMERIC`/`DECIMAL` and `JSON` types arrive as text. Other unsupported column types raise `SqlError`.
-- An integer parameter that is not an integer, or does not fit 64 bits, is an error. It is not truncated. An invalid `Date` is an error.
-- Before a connection returns to the pool it is rolled back and its session locks are released. A connection that cannot be reset is closed.
-
-### Cursors
-
-A statement can have several cursors open at once. A background task reads rows under the session lock into a bounded buffer. A cursor left half read does not block other work on the session: the rest of its rows are buffered, up to 64 MiB, after which that cursor fails. Leaving the loop, closing the statement or closing the session stops the cursor; a statement still running after 100 ms is cancelled on the server. In a PostgreSQL transaction, such a cancellation fails the transaction.
+The generator knows `pg` and `mysql`, but no driver for a server is part of this repository. A driver implements the contract of `@typelith/db/server-core` over native modules of its own.
 
 ## Errors and values
 
@@ -147,8 +125,6 @@ Errors are `SqlError` with a `kind`, the database code, constraint name and mess
 ## Tests
 
 ```sh
-cargo test --locked -p lith-db -p lith-db-sqlite -p lith-db-postgres -p lith-db-mysql
+cargo test --locked -p lith-db -p lith-db-sqlite
 node --import ./packages/host-node/src/ts-loader.mjs --test packages/db/test/*.test.mjs
 ```
-
-The server test (`packages/db/test/server/main.ts`) needs `LITH_TEST_PG` and `LITH_TEST_MYSQL` and empties the table `lith_probe`, so point it only at throwaway databases.

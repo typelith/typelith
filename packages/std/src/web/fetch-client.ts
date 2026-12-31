@@ -1,7 +1,7 @@
 import { str, internal } from "lith:internal:core";
 import type { WritableStream } from "../streams/writable.js";
 import { Blob, type __FileRange } from "../binary/blob.js";
-import { Http, StaticAsset, type HttpResponseHead, type HttpTransfer } from "lith:internal:system";
+import { Http, StaticAsset, type HttpResponseHead, type HttpSession, type HttpTransfer } from "lith:internal:system";
 import { Error, TypeError } from "../values/errors.js";
 import { Promise } from "../async/promise.js";
 import { Uint8Array } from "../binary/buffer.js";
@@ -79,6 +79,7 @@ export class __Fetch {
   __url: URL;
   __body: Uint8Array | null;
   __file: __FileRange | null = null;
+  __session: HttpSession | null = null;
   __redirects: number = 0;
   __transfer: HttpTransfer | null = null;
   // The redirect that the inspector watches, until it is followed or rejected.
@@ -151,9 +152,14 @@ export class __Fetch {
       const b = this.__body;
       const file = this.__file;
       const source = this.__upload;
-      const transfer = source !== null ? Http.fetchStream(this.__method, url, block)
-        : file !== null ? Http.fetchFile(this.__method, url, block, file.path, file.offset, file.length)
-        : Http.fetch(this.__method, url, block, b === null ? undefined : b);
+      const session = this.__session;
+      const transfer = session !== null
+        ? (source !== null ? session.fetchStream(this.__method, url, block)
+          : file !== null ? session.fetchFile(this.__method, url, block, file.path, file.offset, file.length)
+          : session.fetch(this.__method, url, block, b === null ? undefined : b))
+        : (source !== null ? Http.fetchStream(this.__method, url, block)
+          : file !== null ? Http.fetchFile(this.__method, url, block, file.path, file.offset, file.length)
+          : Http.fetch(this.__method, url, block, b === null ? undefined : b));
       this.__transfer = transfer;
       if (this.__held !== null) {
         Http.inspectRedirect(transfer, this.__held);

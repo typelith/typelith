@@ -9,15 +9,11 @@ import { linkArgs } from "../src/driver/toolchain/link.ts";
 import { parseLicenses } from "../src/util/licenses.ts";
 import { LAYOUT_HASH } from "../src/driver/toolchain/layout-hash.gen.ts";
 import { checkoutAbi } from "./support/rt-table.mjs";
-import { hotSymbols } from "./support/hot-symbols.mjs";
+import { hotSymbols, onlyNamed } from "./support/hot-symbols.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
 const triple = rustTriple(process.platform, process.arch);
 const prefix = join(root, "out/toolchain", triple);
-const dbCombinations = [
-  [], ["sqlite"], ["postgres"], ["mysql"],
-  ["sqlite", "postgres"], ["sqlite", "mysql"], ["postgres", "mysql"], ["sqlite", "postgres", "mysql"],
-];
 const host = () => createNodeCliHost({ ...process.env, LITH_HOME: prefix });
 /** Makes `h` say why each shard is linked, and returns what it wrote to stderr: the message of a failed comparison. */
 function shardReasons(h) {
@@ -42,18 +38,21 @@ test("check with real macros and a native import opens no archives", async () =>
   assert.deepEqual(reads, []);
 });
 
-test("the installed DB closures are disjoint by slot, missing shards fail offline", () => {
+test("the installed runtime and Lapis closures are disjoint by slot, missing shards fail offline", () => {
   const h = host();
   const index = installedIndex(h, {});
   assert.ok(index.rows.some(r => r.k === "feature" && r.name === "hot"));
-  for (const db of dbCombinations) {
-    const needs = new Set(db.map(d => "lith:native:db_" + d));
-    const selected = selectShards(index, needs);
-    const expected = ["vendor", "core", ...db];
+  for (const [needs, expected] of [
+    [[], ["runtime"]],
+    [["lith:native:db_sqlite"], ["runtime"]],
+    [["lith:native:image"], ["runtime"]],
+    [["lith:native:lapis"], ["runtime", "runtime-lapis"]],
+  ]) {
+    const selected = selectShards(index, new Set(needs));
     assert.deepEqual([...selected.keys()], expected);
     const files = shardFiles(h, index, selected);
     assert.equal(files.length, expected.length);
-    assert.equal(files[0], join(index.dir, "shards/core.a"));
+    assert.equal(files[0], join(index.dir, "shards/runtime.a"));
     for (const file of files) {
       const absent = { ...h, exists: path => path !== file };
       assert.throws(() => shardFiles(absent, index, selected), /LITH-TC-002.*\n.*\n.*lith toolchain prepare/);
@@ -71,16 +70,15 @@ test("the lockfile keeps renamed provider crates and prebuild dependencies in Ca
   assert.deepEqual(providers, providers.toSorted());
 });
 
-test("Linux Lapis only selects the AV archive and shared library for media imports", t => {
+test("Linux Lapis only selects the AV shared library for media imports", t => {
   if (process.platform !== "linux") return t.skip("requires Linux: only that prefix has these shards");
   const index = installedIndex(host(), {});
   for (const media of [false, true]) {
     const needs = new Set(["lith:native:lapis"]);
     if (media) needs.add("lith:native:av");
     const selected = selectShards(index, needs);
-    assert.equal(selected.has("lapis-linux"), true);
-    assert.equal(selected.has("av"), media);
-    const rows = index.rows.filter(row => selected.has(row.shard));
+    assert.equal(selected.has("runtime-lapis"), true);
+    const rows = index.rows.filter(row => selected.has(row.shard) && (typeof row.m !== "string" || needs.has(row.m)));
     const files = runtimeLibraries({ ...host(), exists: () => true }, {}, triple, linkRows(rows), "/app/main");
     assert.equal(files.some(f => f.to === "/app/liblapis_av.so"), media);
   }
@@ -99,117 +97,42 @@ test("only Node-API programs request the extraction anchor and generated platfor
   }
 });
 
-test("real DB imports select exactly the requested providers at the link boundary", async t => {
+test("SQLite and Temporal/Intl link from runtime.a without pulling runtime-lapis.a", async t => {
   const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
-  const dir = mkdtempSync(join(tmpdir(), "db-shards-"));
+  const dir = mkdtempSync(join(tmpdir(), "runtime-shards-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const db = join(root, "packages/db");
   const project = join(dir, "tsconfig.json");
   writeFileSync(join(dir, "package.json"), JSON.stringify({
     name: "db-shards", type: "module", dependencies: { "@typelith/db": "file:" + db },
   }));
-  const paths = {};
-  for (const name of ["postgres", "mysql", "sqlite"])
-    paths["@typelith/db/" + name] = [join(db, "src", name === "sqlite" ? "sqlite/native.ts" : name + ".ts")];
-  writeFileSync(project, JSON.stringify({ extends: join(root, "examples/tsconfig.base.json"),
-    compilerOptions: { paths }, files: ["main.ts"] }));
-  for (const names of dbCombinations) {
-    const lines = names.map(name => name === "sqlite"
-      ? 'import { nativeSqliteDriver } from "@typelith/db/sqlite"; console.log(!!nativeSqliteDriver(":memory:"));'
-      : `import { backend as ${name} } from "@typelith/db/${name}"; console.log(!!${name}("${name}://localhost/test", 1));`);
-    writeFileSync(join(dir, "main.ts"), [...lines, 'console.log("ok");'].join("\n"));
-    const h = host();
-    const archives = [];
-    const read = h.readFile;
-    h.readFile = path => {
-      if (path.endsWith(".a")) archives.push(path);
-      return read(path);
-    };
-    const run = h.runTool;
-    const linked = [];
-    h.runTool = (cmd, args) => {
-      linked.push(...args.filter(a => a.endsWith(".a")).map(a => a.split("/").at(-1)));
-      return run(cmd, args);
-    };
-    const why = shardReasons(h);
-    const release = names.length === 3;
-    const index = installedIndex(h, {});
-    if (names.length === 1 && names[0] === "postgres") {
-      let error = "";
-      const offline = host();
-      const exists = offline.exists;
-      offline.exists = file => file !== join(index.dir, index.slots.get("postgres").path) && exists(file);
-      offline.stderr = text => { error += text; };
-      assert.equal(await runCli(offline, ["build", "--project", project, "--jobs", "2", "-o", join(dir, "missing")]), 1);
-      assert.match(error, /LITH-TC-002.*postgres.*\n.*lith:native:db_postgres.*postgres.ts:1:1.*\n.*lith toolchain prepare/);
-    }
-    const args = ["build", "--project", project, "--jobs", "2", "-o", join(dir, "app")];
-    if (release) args.push("--release");
-    assert.equal(await runCli(h, args), 0, names.join(","));
-    assert.deepEqual(archives, release ? [join(prefix, "lib/lith", triple, "shards/core.a")] : []);
-    assert.ok(!linked.includes(index.slots.get("intl").path.split("/").at(-1)));
-    assert.deepEqual(linked.sort(), ["core", "vendor", ...names].map(n => index.slots.get(n).path.split("/").at(-1)).sort(), why());
-  }
-});
+  writeFileSync(project, JSON.stringify({
+    extends: join(root, "examples/tsconfig.base.json"),
+    compilerOptions: { paths: { "@typelith/db/sqlite": [join(db, "src/sqlite/native.ts")] } },
+    files: ["main.ts"],
+  }));
+  writeFileSync(join(dir, "main.ts"), 'import { nativeSqliteDriver } from "@typelith/db/sqlite"; console.log(!!nativeSqliteDriver(":memory:"));\n');
+  const h = host();
+  const linked = [];
+  const run = h.runTool;
+  h.runTool = (cmd, args) => {
+    linked.push(...args.filter(a => a.endsWith(".a")).map(a => a.split("/").at(-1)));
+    return run(cmd, args);
+  };
+  assert.equal(await runCli(h, ["build", "--project", project, "--release", "--jobs", "2", "-o", join(dir, "app")]), 0);
+  assert.deepEqual(linked.sort(), ["runtime.a"]);
 
-test("only a reachable QUIC client or listener links the HTTP/3 shard", async t => {
-  const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
-  const dir = mkdtempSync(join(tmpdir(), "http-shards-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const project = join(dir, "tsconfig.json");
-  writeFileSync(join(dir, "package.json"), '{"name":"http-shards","type":"module"}');
-  writeFileSync(project, JSON.stringify({ extends: join(root, "examples/tsconfig.base.json"), files: ["main.ts"] }));
-  for (const [name, release, quic, source] of [
-    ["local", true, false, readFileSync(join(root, "packages/http/test/size/h2.ts"), "utf8")],
-    ["stdio", false, false, 'import { generateIdentity, serve, stdio } from "@typelith/http"; const id = generateIdentity(); serve(await stdio(), () => new Response(id.fingerprint));'],
-    ["dial", false, true, 'import { connect, quic } from "@typelith/http"; console.log((await connect(quic({ host: "localhost", port: 443, fingerprint: null }))).protocol);'],
-    ["listen", true, true, 'import { generateIdentity, listenQuic, serve } from "@typelith/http"; serve(await listenQuic({ identity: generateIdentity(), clients: "any" }), () => new Response("ok"));'],
-  ]) {
-    writeFileSync(join(dir, "main.ts"), source);
-    const h = host();
-    const index = installedIndex(h, {});
-    const exe = join(dir, name);
-    const trace = release && process.platform === "linux" ? exe + ".members" : undefined;
-    const run = h.runTool, linked = [];
-    h.runTool = (cmd, args) => {
-      if (!args.includes(exe)) return run(cmd, args);
-      linked.push(...args);
-      return run(cmd, trace ? [...args, "-Wl,--why-extract=" + trace] : args);
-    };
-    assert.equal(await runCli(h, ["build", "--project", project, "--jobs", "2", "-o", exe, ...(release ? ["--release"] : [])]), 0, name);
-    const includes = slot => linked.includes(h.join(index.dir, index.slots.get(slot).path));
-    assert.ok(includes("http23"), name);
-    assert.equal(includes("http23-h3"), quic, name);
-    if (trace) {
-      const members = readFileSync(trace, "utf8");
-      assert.match(members, /http23\.a\(/);
-      assert.equal(members.includes("http23-h3.a("), quic, name);
-      if (!quic) assert.doesNotMatch(members, /\b(?:quinn|quinn_proto|h3)::/);
-    }
-    if (release) {
-      // The license list follows extracted archive members, including crates shared with other providers in vendor.
-      const crates = new Set(parseLicenses(readFileSync(exe + ".licenses.txt", "utf8")).map(c => c.name));
-      // rustls is not QUIC: the HTTP client and server of the core shard speak TLS with it
-      for (const dep of ["quinn", "h3"]) assert.equal(crates.has(dep), quic, name + ": " + dep);
-    }
-  }
-});
-
-test("Temporal and Intl still pull the intl provider from system bindings", async t => {
-  const { mkdtempSync, rmSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
-  const dir = mkdtempSync(join(tmpdir(), "intl-shards-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const name of ["temporal-t262-zones", "dev-intl-number-data"]) {
-    const h = host();
-    const run = h.runTool;
-    const linked = [];
-    h.runTool = (cmd, args) => { linked.push(...args); return run(cmd, args); };
-    const index = installedIndex(h, {});
-    assert.equal(await runCli(h, ["build", join(root, "tests/trace/own", name + ".ts"), "--jobs", "2", "-o", join(dir, name)]), 0);
-    assert.ok(linked.includes(join(index.dir, index.slots.get("intl").path)), name);
+    const hIntl = host();
+    const linkedIntl = [];
+    const runIntl = hIntl.runTool;
+    hIntl.runTool = (cmd, args) => {
+      linkedIntl.push(...args.filter(a => a.endsWith(".a")).map(a => a.split("/").at(-1)));
+      return runIntl(cmd, args);
+    };
+    assert.equal(await runCli(hIntl, ["build", join(root, "tests/trace/own", name + ".ts"), "--jobs", "2", "-o", join(dir, name)]), 0);
+    assert.deepEqual(linkedIntl, ["runtime.a"], name);
   }
 });
 
@@ -217,14 +140,16 @@ test("release keeps program debug info without extracting the development transp
   await checkPlainRelease(t, "awfy/bounce", "Bounce true 1331\n");
 });
 
-test("release Base64 bindings do not extract HTTP, TLS or crypto providers", async t => {
+test("release Base64 bindings keep no function of HTTP, TLS or crypto providers", async t => {
   const fixture = "own/uint8-base64";
-  await checkPlainRelease(t, fixture, readFileSync(join(root, "tests/trace", fixture + ".expected"), "utf8"));
+  // Its byte stream reaches the native pipe, and the runtime archive's codegen units mix that with the network code: the
+  // linker still extracts those objects, and their tables and debug records cost size. Section GC drops their functions.
+  await checkPlainRelease(t, fixture, readFileSync(join(root, "tests/trace", fixture + ".expected"), "utf8"), { extracts: true });
 });
 
 test("release digests do not extract HTTP or TLS", async t => {
   const fixture = "own/lith-crypto-digest";
-  await checkPlainRelease(t, fixture, readFileSync(join(root, "tests/trace", fixture + ".expected"), "utf8"), true);
+  await checkPlainRelease(t, fixture, readFileSync(join(root, "tests/trace", fixture + ".expected"), "utf8"), { crypto: true });
 });
 
 test("a release Lapis program holds no development code", async t => {
@@ -269,7 +194,10 @@ test("a custom archive without a debugger or without hot reload is refused for i
   assert.equal(await runCli(host(), ["check", entry, "--lib", archive("both.a", hot, debug)]), 0);
 });
 
-async function checkPlainRelease(t, fixture, expected, crypto = false) {
+// Code of the crates that only networking and cryptography need. `\b` keeps `string::` from counting as `ring::`.
+const PROVIDERS = /\b(?:rustls|tokio_rustls|webpki|ring|hyper|hyper_util|h2|lith_crypto)::|ring_core/;
+
+async function checkPlainRelease(t, fixture, expected, { crypto = false, extracts = false } = {}) {
   const { mkdtempSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { execFileSync } = await import("node:child_process");
@@ -287,18 +215,23 @@ async function checkPlainRelease(t, fixture, expected, crypto = false) {
     if (args[args.indexOf("-o") + 1] !== exe) return run(cmd, args);
     linked = true;
     const shards = args.filter(a => a.endsWith(".a")).map(a => a.split("/").at(-1));
-    assert.deepEqual(shards.sort(), ["core.a", "vendor.a"], why());
+    assert.deepEqual(shards.sort(), ["runtime.a"], why());
     return run(cmd, process.platform === "linux" ? [...args, "-Wl,--why-extract=" + trace] : args);
   };
   assert.equal(await runCli(h, ["build", join(root, "tests/trace", fixture + ".ts"), "--release",
     "--jobs", "2", "--no-cache", "-o", exe]), 0, why());
   assert.ok(linked, "no link command was seen");
   assert.equal(execFileSync(exe, { encoding: "utf8" }), expected);
-  if (process.platform !== "win32") assert.deepEqual(hotSymbols(execFileSync("nm", ["-C", exe], { encoding: "utf8", maxBuffer: 64 << 20 })), []);
+  if (process.platform !== "win32") {
+    const nm = execFileSync("nm", ["-C", exe], { encoding: "utf8", maxBuffer: 64 << 20 });
+    assert.deepEqual(hotSymbols(nm), []);
+    if (!crypto) assert.deepEqual(onlyNamed(nm.split("\n").filter(line => /^[0-9a-f]+ [tTwW] /.test(line)).join("\n"), PROVIDERS), []);
+  }
   if (process.platform === "linux") {
     const members = readFileSync(trace, "utf8");
-    assert.match(members, /core\.a\(/);
+    assert.match(members, /runtime\.a\(/);
     assert.doesNotMatch(members, /lith_dev_transport|lith_hot|lith_core_napi|LITH_NAPI_SYM_ANCHOR/);
+    if (extracts) return;
     if (!crypto) assert.doesNotMatch(members, /lith_crypto|ring_core/);
     assert.doesNotMatch(members, /lith::rt::http::|lith_io::http_client::|rustls::/);
     if (crypto) return;

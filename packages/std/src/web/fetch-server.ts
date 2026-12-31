@@ -17,7 +17,15 @@ import { __rsPipeTo } from "../streams/pipe.js";
 
 // ---- serve (lith:http) -----------------------------------------------------------------------------------------------------
 
-export type __ServeHandler = (request: unknown, info: { address: string; port: number }) => unknown;
+export interface __ServeContext {
+  readonly address: string;
+  readonly port: number;
+  readonly protocol: "h1" | "h2";
+  readonly remoteAddress?: string;
+  readonly peer?: { readonly uid?: number; readonly pid?: number; readonly sid?: string };
+}
+
+export type __ServeHandler = (request: unknown, info: __ServeContext) => unknown;
 
 @internal
 class __Exchange {
@@ -218,6 +226,12 @@ export class Server extends __ServerState {
     if (this.__listener === null) throw new TypeError("Server is closed");
     this.__listener.setTls(tls.cert, tls.key);
   }
+  reloadTls(tls: { cert: string; key: string }): void {
+    this.setTls(tls);
+  }
+  [Symbol.asyncDispose](): Promise<void> {
+    return this.close();
+  }
   close(options?: { force?: boolean }): Promise<void> {
     if (!this.__closing && !this.__final) {
       this.__closing = true;
@@ -285,7 +299,27 @@ export class Server extends __ServerState {
     let result: unknown;
     try {
       const f = this.__handler;
-      result = f(request, { address: this.address, port: this.port });
+      const proto = native.protocol() === "h2" ? "h2" : "h1";
+      const rAddr = native.remoteAddress();
+      const rPort = native.remotePort();
+      const remoteAddress = rAddr === "" ? undefined : (rPort === 0 ? rAddr : (rAddr.indexOf(":") >= 0 ? `[${rAddr}]:${rPort}` : `${rAddr}:${rPort}`));
+      const uid = native.peerUid();
+      const pid = native.peerPid();
+      const sid = native.peerSid();
+      const peer = uid !== undefined || pid !== undefined || sid !== undefined
+        ? {
+            ...(uid !== undefined ? { uid } : {}),
+            ...(pid !== undefined ? { pid } : {}),
+            ...(sid !== undefined ? { sid } : {}),
+          }
+        : undefined;
+      result = f(request, {
+        address: this.address,
+        port: this.port,
+        protocol: proto,
+        ...(remoteAddress !== undefined ? { remoteAddress } : {}),
+        ...(peer !== undefined ? { peer } : {}),
+      });
     } catch (e) {
       exchange.__internalError(e);
       return;
@@ -315,17 +349,30 @@ function __isHost(host: string): boolean {
 // The path comes from the request line only. An absolute-form target also names the authority, over the Host header
 // (§3.2.2); the scheme is the transport's.
 function __requestUrl(server: Server, target: string, headers: Headers): string {
-  let host = headers.get("host");
-  if (host === null) {
-    const a = server.address;
-    host = str.concat(str.concat(a.indexOf(":") >= 0 ? str.concat(str.concat("[", a), "]") : a, ":"), __numberToString(server.port));
-  } else if (!__isHost(host)) {
-    throw new TypeError("Invalid Host header");
-  }
   const scheme = server.__tls ? "https://" : "http://";
   if (!target.startsWith("/")) {
     const at = target.indexOf("://");
-    if (at >= 0) return str.concat(scheme, target.slice(at + 3));
+    if (at >= 0) {
+      const rest = target.slice(at + 3);
+      const slash = rest.indexOf("/");
+      const authority = slash < 0 ? rest : rest.slice(0, slash);
+      if (!__isHost(authority)) throw new TypeError("Invalid target authority");
+      const h = headers.get("host");
+      if (h !== null && !__isHost(h)) throw new TypeError("Invalid Host header");
+      return str.concat(scheme, rest);
+    }
+  }
+  let host = headers.get("host");
+  if (host === null) {
+    const a = server.address;
+    if (a === "" || a.startsWith("/") || a.startsWith("\\")) {
+      host = "localhost";
+    } else {
+      const formatted = a.indexOf(":") >= 0 ? str.concat(str.concat("[", a), "]") : a;
+      host = server.port > 0 ? str.concat(str.concat(formatted, ":"), __numberToString(server.port)) : formatted;
+    }
+  } else if (!__isHost(host)) {
+    throw new TypeError("Invalid Host header");
   }
   const origin = str.concat(scheme, host);
   return str.concat(target.startsWith("/") ? origin : str.concat(origin, "/"), target);

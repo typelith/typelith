@@ -1,5 +1,5 @@
 //! SqlRowBatch, shared by every backend: SQLite (`sqlite::engine`) and the
-//! PostgreSQL / MySQL servers (`server`) build the same packet, and @typelith/db reads it with the
+//! A server driver builds the same packet, and @typelith/db reads it with the
 //! reader generated from the same definition ([`wire::SqlRowBatch`],
 //! `packages/db/src/wire/sql-row-batch.gen.ts`). Fixed sections are column-major. Strings and
 //! blobs each use count + 1 byte offsets followed by a contiguous pool (SegWire

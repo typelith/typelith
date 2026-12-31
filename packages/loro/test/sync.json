@@ -1,8 +1,0 @@
-{
-  "extends": "../../../examples/tsconfig.base.json",
-  "compilerOptions": {"module": "ESNext", "moduleResolution": "Bundler", "rewriteRelativeImportExtensions": true, "paths": {
-    "@lapisui/core": ["../../lapis/src/index.ts"], "@lapisui/core/testing": ["../../lapis/src/testing.ts"],
-    "@lapisui/core/signals": ["../../lapis/src/signals/index.ts"], "@lapisui/core/edit-surface": ["../../lapis/src/edit-surface.ts"], "@lapisui/editor": ["../../lapis-editor/src/native/index.ts"]
-  }},
-  "files": ["sync-native.ts"]
-}

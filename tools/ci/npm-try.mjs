@@ -45,24 +45,21 @@ const programs = {
   clipboard: { template: "lapis", readme: "@lapisui/clipboard" },
   biometrics: { template: "lapis", readme: "@lapisui/biometrics" },
   "capability-types": { template: "cli", readme: "@lapisui/capability-types", prints: "UNSUPPORTED_OS\n" },
-  http: { template: "cli", readme: "@typelith/http", prints: "over HTTP/2\n" },
   // a package that this toolchain is too old for
-  older: { template: "cli", needs: ["@typelith/http"], files: { "src/main.ts": 'import { serve } from "@typelith/http";\nconsole.log(typeof serve);\n' }, wants: "999.0.0" },
+  older: { template: "cli", needs: ["@typelith/image"], files: { "src/main.ts": 'import { probeImage } from "@typelith/image";\nconsole.log(typeof probeImage);\n' }, wants: "999.0.0" },
   db: { template: "cli", readme: "@typelith/db", prints: "opened\n" },
   image: { template: "cli", readme: "@typelith/image", prints: "2 3\n" },
   i18n: { template: "cli", readme: "@typelith/i18n", prints: "Hello Ada\nHallo Ada\n" },
-  loro: { template: "cli", readme: "@typelith/loro", prints: "native\n" },
   // needs a session bus to run
   dbus: { template: "cli", readme: "@typelith/bindgen-dbus", on: "linux" },
-  "web-http": { vite: ["@typelith/http"], files: { "index.html": '<script type="module" src="/src/main.ts"></script>\n', "src/main.ts": 'import { serve } from "@typelith/http";\nconsole.log(serve);\n' }, contains: "only in native programs" },
   "web-compiler": { vite: [], readme: "@lapisui/compiler", files: { "index.html": '<!doctype html><div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
     "src/main.tsx": 'import "virtual:lapisui/styles";\nimport { render, Text } from "@lapisui/core";\nrender(() => <Text class="p-2">Hello</Text>);\n' } },
   // The Web: what a Vite project gets of the same packages
-  "web-lapis": { vite: ["@lapisui/core", "@lapisui/compiler", "@lapisui/kit", "@lapisui/primitives", "@lapisui/editor", "@typelith/i18n", "@typelith/loro", "@typelith/image", "@lapisui/clipboard"], files: { ...KIT,
+  "web-lapis": { vite: ["@lapisui/core", "@lapisui/compiler", "@lapisui/kit", "@lapisui/primitives", "@lapisui/editor", "@typelith/i18n", "@typelith/image", "@lapisui/clipboard"], files: { ...KIT,
     "index.html": '<!doctype html><div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
     "vite.config.mjs": 'import i18n from "@typelith/i18n/vite";\nimport lapis from "@lapisui/compiler/vite";\nexport default { plugins: [i18n(), lapis({ include: ["src"] })] };\n',
     "locales/en.po": 'msgid ""\nmsgstr ""\n"Language: en\\n"\n', "locales/de.po": 'msgid ""\nmsgstr ""\n"Language: de\\n"\n\nmsgid "Hello {name}"\nmsgstr "Hallo {name}"\n',
-    "src/main.tsx": 'import "virtual:lapisui/styles.css";\nimport "virtual:lapisui/styles";\nimport { render, Text, View } from "@lapisui/core";\nimport { Button } from "@lapisui/kit";\nimport { editor } from "@lapisui/editor";\nimport { t } from "@typelith/i18n/macro";\nimport { LoroDoc } from "@typelith/loro";\nimport { probeImage } from "@typelith/image";\nimport { writeText } from "@lapisui/clipboard";\nconst who = "Ada";\nconsole.log(typeof editor, new LoroDoc(), probeImage, writeText);\nrender(() => <View><Text>{t`Hello ${who}`}</Text><Button>ok</Button></View>);\n' },
+    "src/main.tsx": 'import "virtual:lapisui/styles.css";\nimport "virtual:lapisui/styles";\nimport { render, Text, View } from "@lapisui/core";\nimport { Button } from "@lapisui/kit";\nimport { editor } from "@lapisui/editor";\nimport { t } from "@typelith/i18n/macro";\nimport { probeImage } from "@typelith/image";\nimport { writeText } from "@lapisui/clipboard";\nconst who = "Ada";\nconsole.log(typeof editor, probeImage, writeText);\nrender(() => <View><Text>{t`Hello ${who}`}</Text><Button>ok</Button></View>);\n' },
     manifest: { lith: { locales: ["en", "de"], i18n: { catalogs: "locales/{locale}.po" } } } },
 };
 

@@ -631,6 +631,10 @@ export function decodeSymbolIndex(data: Uint8Array, file: string): SymbolIndex {
   };
 }
 
+export function primaryRuntimeShard(index: Pick<ShardIndex, "slots">): Shard {
+  return (index.slots.get("runtime") ?? index.slots.get("core"))!;
+}
+
 export function shardIndex(dir: string, target: string, text: string, summary: string): ShardIndex {
   const index = JSON.parse(text) as Index;
   if (index.schemaVersion !== 1 || index.target !== target || index.abiSummaryFile !== "abi-manifest.json")
@@ -641,10 +645,12 @@ export function shardIndex(dir: string, target: string, text: string, summary: s
     if (!/^[a-z][a-z0-9-]*$/.test(slot) || desc.path !== "shards/" + slot + ".a") throw new Error("invalid shard " + slot);
     slots.set(slot, desc);
   }
-  if (!slots.get("core")?.always || !slots.get("vendor")?.always) throw new Error("missing runtime slots");
+  const runtime = slots.get("runtime");
+  if (!(runtime ? runtime.always : slots.get("core")?.always && slots.get("vendor")?.always)) throw new Error("missing runtime slots");
   const catalog = JSON.parse(summary) as ManifestRow[];
   const rows = catalog.filter(row => slots.has(row["shard"] as string));
   const features = new Set(rows.filter(r => r.k === "feature").map(r => r["name"]));
-  if (!features.has("ffi") || !slots.get("core")!.provides.includes("lith:ffi")) throw new Error("incompatible shard capabilities for " + target);
+  const primary = runtime ?? slots.get("core")!;
+  if (!features.has("ffi") || !primary.provides.includes("lith:ffi")) throw new Error("incompatible shard capabilities for " + target);
   return { dir, target, slots, glibc: index.glibc, version: index.lithVersion, rows };
 }

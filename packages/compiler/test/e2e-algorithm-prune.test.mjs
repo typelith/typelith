@@ -130,7 +130,7 @@ test("release links regex and legacy decoding only for reachable operations", as
   for (const program of [plain, events]) {
     assert.deepEqual(program.symbols.filter(s => /lithapp_lith_(?:Encoding_decoder|LegacyDecoder_decode)$|encoding_rs/.test(s)), []);
   }
-  assert.deepEqual(plain.symbols.filter(s => /lithapp_lith_(?:intl_|http23_)|lith_http23/.test(s)), []);
+  assert.deepEqual(plain.symbols.filter(s => /lithapp_lith_intl_/.test(s)), []);
 });
 
 // The gzip round trip must drop even the other flate constructors.

@@ -51,17 +51,17 @@ test("three layouts become one index, which a client of each target reads", asyn
     assert.deepEqual([...await read(lith)], [["bin/README", ["not a program", false]], [process.platform === "win32" ? "bin/lith.exe" : "bin/lith", [target, true]]]);
     const base = "lib/lith/" + target + "/";
     // What every program links is no layer of its own; the manifest that names all is in release.json alone
-    assert.deepEqual(Object.keys(shards).filter(key => shards[key].layer), ["intl", "sqlite"]);
+    assert.deepEqual(Object.keys(shards).filter(key => shards[key].layer), ["runtime-lapis"]);
     const always = [...(await read(runtime)).keys()];
-    assert.deepEqual(always.filter(path => path.endsWith(".a")), ["core", "vendor"].map(name => base + "shards/" + name + ".a"));
+    assert.deepEqual(always.filter(path => path.endsWith(".a")), [base + "shards/runtime.a"]);
     assert.equal(always.includes(base + "manifest.json"), false);
-    for (const key of ["intl", "sqlite"]) assert.deepEqual([...await read(shards[key].layer)], [[base + "shards/" + key + ".a", [key, false]]]);
+    assert.deepEqual([...await read(shards["runtime-lapis"].layer)], [[base + "shards/runtime-lapis.a", ["runtime-lapis", false]]]);
   }
 });
 
 test("a layer says what it is, and what is the same for all targets is there once", async t => {
   const dir = scratch(t), [a, b] = (await layoutsOf(dir)).map(out => blob(out, json(join(out, "index.json")).manifests[0]));
-  assert.deepEqual(a.layers.map(l => l.annotations["dev.typelith.component"]), ["lith", "sdk", "runtime", "runtime-intl", "runtime-sqlite"]);
+  assert.deepEqual(a.layers.map(l => l.annotations["dev.typelith.component"]), ["lith", "sdk", "runtime", "runtime-lapis"]);
   // install.sh unpacks the first one with tar alone
   assert.deepEqual(a.layers.slice(0, 2).map(l => [l.annotations["org.opencontainers.image.title"], l.mediaType.split("+")[1]]), [["lith.tar.gz", "gzip"], ["sdk.tar.zst", "zstd"]]);
   assert.equal(a.layers[1].digest, b.layers[1].digest);

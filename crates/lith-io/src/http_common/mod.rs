@@ -1,7 +1,12 @@
-//! Shared HTTP/1 limits, transport setup and buffered body reads.
+//! Shared HTTP/1.1 & HTTP/2 limits, TLS configuration (`ring` + built-in `webpki-roots`), transport dialing and buffered body reads.
 use crate::net::NetError;
 use bytes::Bytes;
-use std::{pin::Pin, sync::{Arc, OnceLock}, task::Poll, time::Duration};
+use std::{
+    pin::Pin,
+    sync::{Arc, OnceLock},
+    task::Poll,
+    time::Duration,
+};
 
 pub mod headers;
 
@@ -10,12 +15,17 @@ pub const MAX_HEADERS: usize = 100;
 pub const MAX_HEADER_BYTES: usize = 32 << 10;
 /// Fields and bytes of a head we send: more than we accept (many `Set-Cookie`s), bounded by the header map.
 pub const MAX_SENT_HEADERS: usize = 1000;
-const MAX_SENT_HEADER_BYTES: usize = 256 << 10;
+pub(crate) const MAX_SENT_HEADER_BYTES: usize = 256 << 10;
 /// A response body up to this size that has already arrived comes with the head.
 pub const INLINE: usize = 64 << 10;
+/// An HTTP/2 connection that has been silent this long is pinged; hyper closes it when no answer comes.
+pub const H2_PING_INTERVAL: Duration = TIMEOUT;
+/// What an HTTP/2 peer may send before it is read: of one stream, and of a whole connection, so that streams nobody
+/// reads do not stop the others. hyper's adaptive window gives both the same size.
+pub const H2_STREAM_WINDOW: u32 = 1 << 20;
+pub const H2_CONNECTION_WINDOW: u32 = 16 << 20;
 /// Default for each independent phase.
 pub const TIMEOUT: Duration = Duration::from_secs(30);
-
 
 pub(crate) fn err(code: &'static str, syscall: &'static str, host: &str, detail: impl Into<String>) -> NetError {
     NetError::new(code, syscall, host, detail)
@@ -28,21 +38,51 @@ pub(crate) fn tls_provider() -> Arc<rustls::crypto::CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }
 
+pub fn builtin_root_store() -> rustls::RootCertStore {
+    let mut roots = rustls::RootCertStore::empty();
+    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    roots
+}
+
+fn build_client_config(roots: rustls::RootCertStore, alpn: Vec<Vec<u8>>) -> Arc<rustls::ClientConfig> {
+    let mut cfg = rustls::ClientConfig::builder_with_provider(tls_provider())
+        .with_safe_default_protocol_versions()
+        .expect("ring supports the default protocol versions")
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    cfg.alpn_protocols = alpn;
+    Arc::new(cfg)
+}
+
+/// Default client TLS configuration without ALPN (raw TLS sockets).
 pub(crate) fn tls_config() -> Arc<rustls::ClientConfig> {
     static CFG: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
-    CFG.get_or_init(|| {
-        let mut roots = rustls::RootCertStore::empty();
-        for c in rustls_native_certs::load_native_certs().certs {
-            let _ = roots.add(c);
+    CFG.get_or_init(|| build_client_config(builtin_root_store(), Vec::new())).clone()
+}
+
+/// Default client TLS configuration for HTTP (`["h2", "http/1.1"]`).
+pub(crate) fn http_tls_config() -> Arc<rustls::ClientConfig> {
+    static CFG: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
+    CFG.get_or_init(|| build_client_config(builtin_root_store(), vec![b"h2".to_vec(), b"http/1.1".to_vec()])).clone()
+}
+
+/// Client TLS configuration with custom ALPN protocols and optional extra PEM root CA bundle.
+pub(crate) fn custom_tls_config(alpn: &[Vec<u8>], ca_pem: Option<&str>) -> Result<Arc<rustls::ClientConfig>, NetError> {
+    match ca_pem.filter(|s| !s.trim().is_empty()) {
+        None if alpn.is_empty() => Ok(tls_config()),
+        None if alpn.len() == 2 && alpn[0] == b"h2" && alpn[1] == b"http/1.1" => Ok(http_tls_config()),
+        ca_opt => {
+            let mut roots = builtin_root_store();
+            if let Some(pem) = ca_opt {
+                use rustls::pki_types::{pem::PemObject, CertificateDer};
+                for cert in CertificateDer::pem_slice_iter(pem.as_bytes()) {
+                    let cert = cert.map_err(|e| err("E_TLS", "tls", "", e.to_string()))?;
+                    roots.add(cert).map_err(|e| err("E_TLS", "tls", "", e.to_string()))?;
+                }
+            }
+            Ok(build_client_config(roots, alpn.to_vec()))
         }
-        let cfg = rustls::ClientConfig::builder_with_provider(tls_provider())
-            .with_safe_default_protocol_versions()
-            .expect("ring supports the default protocol versions")
-            .with_root_certificates(roots)
-            .with_no_client_auth();
-        Arc::new(cfg)
-    })
-    .clone()
+    }
 }
 
 pub(crate) trait Io: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send {}
@@ -100,12 +140,15 @@ const NEXT_ADDRESS: Duration = Duration::from_millis(250);
 
 /// A TCP connection to the first of `addrs` that answers. The next address starts when one fails or stays silent, so a
 /// black-holed route does not use up the whole timeout.
-async fn connect_any(addrs: &[std::net::SocketAddr], host: &str) -> Result<tokio::net::TcpStream, NetError> {
+pub(crate) async fn connect_any(addrs: &[std::net::SocketAddr], host: &str) -> Result<tokio::net::TcpStream, NetError> {
     let mut waiting = addrs.iter().copied();
     let mut attempts = tokio::task::JoinSet::new();
     let mut last = None;
     loop {
-        let more = waiting.next().map(|a| attempts.spawn(async move { (a, tokio::net::TcpStream::connect(a).await) })).is_some();
+        let more = waiting
+            .next()
+            .map(|a| attempts.spawn(async move { (a, tokio::net::TcpStream::connect(a).await) }))
+            .is_some();
         let done = if more {
             let Ok(done) = tokio::time::timeout(NEXT_ADDRESS, attempts.join_next()).await else { continue };
             done
@@ -113,7 +156,10 @@ async fn connect_any(addrs: &[std::net::SocketAddr], host: &str) -> Result<tokio
             attempts.join_next().await
         };
         match done {
-            Some(Ok((_, Ok(socket)))) => return Ok(socket),
+            Some(Ok((_, Ok(socket)))) => {
+                let _ = socket.set_nodelay(true);
+                return Ok(socket);
+            }
             Some(Ok((a, Err(e)))) => last = Some(NetError { address: a.to_string(), ..NetError::io(&e, "connect", host) }),
             Some(Err(e)) => std::panic::resume_unwind(e.into_panic()),
             None => return Err(NetError { attempts: addrs.len() as u32, ..last.expect("at least one attempt") }),
@@ -121,7 +167,7 @@ async fn connect_any(addrs: &[std::net::SocketAddr], host: &str) -> Result<tokio
     }
 }
 
-pub(crate) async fn dial(host: &str, port: u16, tls: bool) -> Result<Box<dyn Io>, NetError> {
+pub(crate) async fn resolve_socket_addrs(host: &str, port: u16) -> Result<Vec<std::net::SocketAddr>, NetError> {
     let mut addrs: Vec<std::net::SocketAddr> = Vec::new();
     match tokio::net::lookup_host((host, port)).await {
         Ok(it) => {
@@ -139,22 +185,45 @@ pub(crate) async fn dial(host: &str, port: u16, tls: bool) -> Result<Box<dyn Io>
     if addrs.is_empty() {
         return Err(err("E_DNS", "getaddrinfo", host, "no addresses"));
     }
+    Ok(addrs)
+}
+
+/// Dials `(host, port)` over TCP or TLS (negotiating `alpn` when `tls` is true), returning `(io, is_h2)`.
+pub(crate) async fn dial_alpn(
+    host: &str,
+    port: u16,
+    tls: bool,
+    alpn: &[Vec<u8>],
+    ca_pem: Option<&str>,
+) -> Result<(Box<dyn Io>, bool), NetError> {
+    let addrs = resolve_socket_addrs(host, port).await?;
     let tcp = connect_any(&addrs, host).await?;
-    let io: Box<dyn Io> = if tls {
+    if tls {
         let name = rustls::pki_types::ServerName::try_from(host.to_owned()).map_err(|e| err("E_TLS", "", host, e.to_string()))?;
-        let s = tokio_rustls::TlsConnector::from(tls_config()).connect(name, tcp).await.map_err(|e| err("E_TLS", "", host, e.to_string()))?;
-        Box::new(s)
+        let cfg = custom_tls_config(alpn, ca_pem)?;
+        let s = tokio_rustls::TlsConnector::from(cfg)
+            .connect(name, tcp)
+            .await
+            .map_err(|e| err("E_TLS", "", host, e.to_string()))?;
+        let is_h2 = s.get_ref().1.alpn_protocol() == Some(b"h2");
+        Ok((Box::new(s), is_h2))
     } else {
-        Box::new(tcp)
-    };
-    Ok(io)
+        Ok((Box::new(tcp), false))
+    }
+}
+
+pub(crate) async fn dial(host: &str, port: u16, tls: bool) -> Result<Box<dyn Io>, NetError> {
+    let alpn = if tls { &[b"http/1.1".to_vec()][..] } else { &[][..] };
+    dial_alpn(host, port, tls, alpn, None).await.map(|(io, _)| io)
 }
 
 pub(crate) fn io_cause(e: &hyper::Error) -> Option<&std::io::Error> {
     use std::error::Error as _;
     let mut src = e.source();
     while let Some(s) = src {
-        if let Some(io) = s.downcast_ref::<std::io::Error>() { return Some(io); }
+        if let Some(io) = s.downcast_ref::<std::io::Error>() {
+            return Some(io);
+        }
         src = s.source();
     }
     None

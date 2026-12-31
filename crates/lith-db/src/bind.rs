@@ -67,7 +67,7 @@ pub fn date_ms(ms: f64) -> Option<i64> {
     (ms.is_finite() && ms.fract() == 0.0 && ms.abs() <= 8.64e15).then_some(ms as i64)
 }
 
-// ---- civil time (proleptic Gregorian, UTC), for Date parameters and server cells ----
+// ---- civil time (proleptic Gregorian, UTC), for Date parameters ----
 
 const MS_PER_DAY: i64 = 86_400_000;
 
@@ -82,17 +82,6 @@ pub fn civil(days: i64) -> (i64, u32, u32) {
     let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
     let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
     (yoe + era * 400 + i64::from(month <= 2), month, day)
-}
-
-/// Days since 1970-01-01 of a civil date.
-pub fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
-    let y = if month <= 2 { year - 1 } else { year };
-    let era = y.div_euclid(400);
-    let yoe = y.rem_euclid(400);
-    let m = i64::from(month);
-    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + i64::from(day) - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
 }
 
 /// `Date.prototype.toISOString` of epoch milliseconds (years outside 0..=9999 as ±YYYYYY).
@@ -167,6 +156,16 @@ mod tests {
         assert_eq!(ok, vec![Param::Bool(true), Param::Date(0.0), Param::Text("é".into())]);
     }
 
+    /// Days since 1970-01-01 of a civil date.
+    fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+        let y = if month <= 2 { year - 1 } else { year };
+        let era = y.div_euclid(400);
+        let yoe = y.rem_euclid(400);
+        let m = i64::from(month);
+        let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + i64::from(day) - 1;
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        era * 146_097 + doe - 719_468
+    }
     #[test]
     fn civil_time_matches_js() {
         assert_eq!(iso(0), "1970-01-01T00:00:00.000Z");

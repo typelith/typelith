@@ -1,25 +1,25 @@
-//! HTTP/1 keep-alive server. Exchange completion follows transport flush.
-//! Requests::drain_token stops admission and waits for active transports.
+//! HTTP/1.1 and HTTP/2 server. Exchange completion follows transport flush.
+//! `Requests::drain_token` stops admission and waits for active transports.
 mod flush;
 #[cfg(target_os = "linux")]
 mod sendfile;
 
 use std::collections::VecDeque;
 use std::convert::Infallible;
-use std::net::{IpAddr, SocketAddr};
 use std::future::Future;
+use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
-use parking_lot::Mutex;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 use std::time::Duration;
+use parking_lot::Mutex;
 
 use bytes::{Buf as _, Bytes};
 use hyper::body::{Body, Frame, Incoming};
 use hyper::{Request, Response};
-use hyper_util::rt::TokioIo;
-use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
-use tokio::sync::{mpsc, oneshot};
+use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
+use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, ReadBuf};
+use tokio::sync::{mpsc, oneshot, OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinSet;
 use tokio_rustls::TlsAcceptor;
 use tokio_util::sync::PollSender;
@@ -27,7 +27,7 @@ pub use tokio_util::sync::CancellationToken;
 
 pub mod websocket;
 use crate::http_common::{take_ready, tls_provider, AbortOnDrop, Io};
-use crate::net::NetError;
+use crate::net::{ByteStream, NetError, Peer, SocketListenerHandle};
 
 pub const MAX_CONNECTIONS: u32 = 4096;
 pub use crate::http_common::{INLINE, MAX_HEADERS, MAX_HEADER_BYTES, TIMEOUT as REQUEST_TIMEOUT};
@@ -36,6 +36,10 @@ use crate::http_common::MAX_SENT_HEADERS;
 pub const DEFAULT_BODY: u64 = 1 << 20;
 /// The largest body limit (bodies stream, so the limit does not size any buffer).
 pub const MAX_BODY: u64 = (1 << 53) - 1;
+const H2_PREFACE: &[u8; 24] = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
+/// Requests of one HTTP/2 connection that may be with the application at a time.
+pub(crate) const H2_HANDLERS: usize = 200;
+
 fn error(code: &'static str, syscall: &'static str, detail: impl Into<String>) -> NetError {
     NetError::new(code, syscall, "", detail)
 }
@@ -60,6 +64,41 @@ fn connection_error(e: &hyper::Error) -> NetError {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum ServerProtocol {
+    #[default]
+    Auto,
+    Http1,
+    Http2,
+}
+
+impl ServerProtocol {
+    pub fn parse(value: &str) -> Result<Self, NetError> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "" | "auto" => Ok(Self::Auto),
+            "h1" | "http/1.1" => Ok(Self::Http1),
+            "h2" => Ok(Self::Http2),
+            other => Err(error("E_INVALID_ARGUMENT", "listen", format!("unsupported HTTP protocol: {other}"))),
+        }
+    }
+
+    fn alpn(self) -> Vec<Vec<u8>> {
+        match self {
+            Self::Auto => vec![b"h2".to_vec(), b"http/1.1".to_vec()],
+            Self::Http1 => vec![b"http/1.1".to_vec()],
+            Self::Http2 => vec![b"h2".to_vec()],
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct ConnectionMeta {
+    pub remote_addr: String,
+    pub remote_port: u16,
+    pub peer: Option<Peer>,
+    pub negotiated_h2: Option<bool>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Config {
     pub address: SocketAddr,
@@ -67,6 +106,7 @@ pub struct Config {
     /// The largest request body in bytes.
     pub body: u64,
     pub timeout: Duration,
+    pub protocol: ServerProtocol,
     tls: Option<Arc<Mutex<Arc<rustls::ServerConfig>>>>,
 }
 /// A numeric IP (no host names), a port, and limits within the maxima (0: the default).
@@ -80,11 +120,16 @@ pub fn config(ip: &str, port: u16, connections: u32, body: u64) -> Result<Config
         connections: if connections == 0 { 256 } else { connections } as usize,
         body: if body == 0 { DEFAULT_BODY } else { body },
         timeout: REQUEST_TIMEOUT,
+        protocol: ServerProtocol::Http1,
         tls: None,
     })
 }
 
 impl Config {
+    pub fn set_protocol(&mut self, protocol: ServerProtocol) {
+        self.protocol = protocol;
+    }
+
     /// Enable TLS before binding. Clones of a TLS configuration share subsequent renewals.
     pub fn set_tls(&mut self, cert: &str, key: &str) -> Result<(), NetError> {
         use rustls::pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer};
@@ -95,7 +140,7 @@ impl Config {
             .with_safe_default_protocol_versions().map_err(|e| invalid(&e))?
             .with_no_client_auth()
             .with_single_cert(chain, key).map_err(|e| invalid(&e))?;
-        config.alpn_protocols = vec![b"http/1.1".to_vec()];
+        config.alpn_protocols = self.protocol.alpn();
         let next = Arc::new(config);
         match &self.tls {
             Some(current) => *current.lock() = next,
@@ -105,17 +150,39 @@ impl Config {
     }
 }
 
+enum StartMode {
+    Tcp(std::net::TcpListener),
+    Listener(SocketListenerHandle),
+    Stream(ByteStream, ConnectionMeta),
+}
+
 /// Binds now; the requests are accepted once the [`Requests`] stream is first polled.
 pub fn listen(cfg: Config) -> Result<(SocketAddr, Requests), NetError> {
     let listener = std::net::TcpListener::bind(cfg.address).map_err(|e| NetError::io(&e, "bind", ""))?;
     listener.set_nonblocking(true).map_err(|e| NetError::io(&e, "bind", ""))?;
     let address = listener.local_addr().map_err(|e| NetError::io(&e, "getsockname", ""))?;
-    Ok((address, Requests { listener: Some(listener), cfg, drain: CancellationToken::new(), rx: None, task: None, done: false }))
+    Ok((address, Requests::from_start(StartMode::Tcp(listener), cfg)))
+}
+
+/// Binds a Unix domain socket or Windows Named Pipe and serves HTTP/1.1 + HTTP/2 over it.
+pub fn listen_local(path: &str, cfg: Config) -> Result<(String, Requests), NetError> {
+    let listener = SocketListenerHandle::bind_local(path)?;
+    Ok((listener.address.clone(), Requests::from_start(StartMode::Listener(listener), cfg)))
+}
+
+/// Serves HTTP/1.1 + HTTP/2 over an existing [`SocketListenerHandle`].
+pub fn serve_listener(listener: SocketListenerHandle, cfg: Config) -> Requests {
+    Requests::from_start(StartMode::Listener(listener), cfg)
+}
+
+/// Serves HTTP/1.1 + HTTP/2 over a single established bidirectional [`ByteStream`].
+pub fn serve_stream(stream: ByteStream, meta: ConnectionMeta, cfg: Config) -> Requests {
+    Requests::from_start(StartMode::Stream(stream, meta), cfg)
 }
 
 /// The requests of one listener. Dropping it stops the server: the listener closes and connections in progress abort.
 pub struct Requests {
-    listener: Option<std::net::TcpListener>,
+    start: Option<StartMode>,
     cfg: Config,
     rx: Option<mpsc::Receiver<Result<Exchange, NetError>>>,
     task: Option<AbortOnDrop>,
@@ -123,6 +190,10 @@ pub struct Requests {
     done: bool,
 }
 impl Requests {
+    fn from_start(start: StartMode, cfg: Config) -> Self {
+        Self { start: Some(start), cfg, drain: CancellationToken::new(), rx: None, task: None, done: false }
+    }
+
     /// Cancelling this token stops admission. EOF follows the last transport flush.
     /// Dropping Requests remains a hard abort, including during a drain.
     pub fn drain_token(&self) -> CancellationToken {
@@ -135,16 +206,33 @@ impl futures_core::Stream for Requests {
         if self.done {
             return Poll::Ready(None);
         }
-        if let Some(listener) = self.listener.take() {
-            let listener = match tokio::net::TcpListener::from_std(listener) {
-                Ok(listener) => listener,
-                Err(e) => {
-                    self.done = true;
-                    return Poll::Ready(Some(Err(NetError::io(&e, "listen", ""))));
+        if let Some(start) = self.start.take() {
+            let (tx, rx) = mpsc::channel(64);
+            let cfg = self.cfg.clone();
+            let drain = self.drain.clone();
+            let handle = match start {
+                StartMode::Tcp(listener) => {
+                    let listener = match tokio::net::TcpListener::from_std(listener) {
+                        Ok(listener) => listener,
+                        Err(e) => {
+                            self.done = true;
+                            return Poll::Ready(Some(Err(NetError::io(&e, "listen", ""))));
+                        }
+                    };
+                    tokio::spawn(accept_tcp(listener, cfg, tx, drain)).abort_handle()
+                }
+                StartMode::Listener(listener) => {
+                    tokio::spawn(accept_listener(listener, cfg, tx, drain)).abort_handle()
+                }
+                StartMode::Stream(stream, meta) => {
+                    tokio::spawn(async move {
+                        let acceptor = cfg.tls.as_ref().map(|tls| TlsAcceptor::from(tls.lock().clone()));
+                        connection_io(stream, meta, cfg.body, cfg.timeout, cfg.protocol, acceptor, tx, drain).await;
+                    })
+                    .abort_handle()
                 }
             };
-            let (tx, rx) = mpsc::channel(64);
-            self.task = Some(AbortOnDrop(tokio::spawn(accept(listener, self.cfg.clone(), tx, self.drain.clone())).abort_handle()));
+            self.task = Some(AbortOnDrop(handle));
             self.rx = Some(rx);
         }
         let item = std::task::ready!(self.rx.as_mut().expect("started").poll_recv(cx));
@@ -209,6 +297,20 @@ impl Closed {
         }
     }
 }
+/// The answer a request is still owed. An HTTP/2 client may reset the stream while the application works on it or while
+/// the response is sent: hyper then drops the service or the response body, and with it this.
+struct Owed {
+    exchanges: flush::Exchanges,
+    closed: Closed,
+}
+impl Drop for Owed {
+    fn drop(&mut self) {
+        if !self.closed.0.framed.is_cancelled() {
+            self.exchanges.reset(&self.closed);
+        }
+    }
+}
+
 /// A connection task dropped before it ended (the server stopped: the accept task aborted) ends with an error.
 struct EndOnDrop(flush::Exchanges);
 impl Drop for EndOnDrop {
@@ -221,7 +323,7 @@ fn retry_accept(code: &str) -> bool {
     matches!(code, "EMFILE" | "ENFILE" | "ENOBUFS" | "ENOMEM" | "ECONNABORTED")
 }
 
-async fn accept(listener: tokio::net::TcpListener, cfg: Config, tx: mpsc::Sender<Result<Exchange, NetError>>, drain: CancellationToken) {
+async fn accept_tcp(listener: tokio::net::TcpListener, cfg: Config, tx: mpsc::Sender<Result<Exchange, NetError>>, drain: CancellationToken) {
     // Dropped with this task (Requests dropped): every connection in progress aborts.
     let mut tasks = JoinSet::new();
     loop {
@@ -233,9 +335,9 @@ async fn accept(listener: tokio::net::TcpListener, cfg: Config, tx: mpsc::Sender
                 while tasks.join_next().await.is_some() {}
                 return;
             }
-            incoming = listener.accept(), if tasks.len() < cfg.connections => {
-                let socket = match incoming {
-                    Ok((socket, _)) => socket,
+            incoming = crate::net::accept(&listener, tokio::net::TcpListener::poll_accept), if tasks.len() < cfg.connections => {
+                let (socket, peer) = match incoming {
+                    Ok(pair) => pair,
                     Err(e) => {
                         let err = NetError::io(&e, "accept", "");
                         if retry_accept(err.code) {
@@ -246,44 +348,312 @@ async fn accept(listener: tokio::net::TcpListener, cfg: Config, tx: mpsc::Sender
                         return;
                     }
                 };
+                let _ = socket.set_nodelay(true);
+                let meta = ConnectionMeta {
+                    remote_addr: peer.ip().to_string(),
+                    remote_port: peer.port(),
+                    peer: None,
+                    negotiated_h2: None,
+                };
                 let acceptor = cfg.tls.as_ref().map(|tls| TlsAcceptor::from(tls.lock().clone()));
-                tasks.spawn(connection(socket, cfg.body, cfg.timeout, acceptor, tx.clone(), drain.clone()));
+                tasks.spawn(connection_tcp(socket, meta, cfg.body, cfg.timeout, cfg.protocol, acceptor, tx.clone(), drain.clone()));
             }
             Some(_) = tasks.join_next(), if !tasks.is_empty() => {}
         }
     }
 }
 
-fn empty_response(status: u16) -> Response<Outgoing> {
-    Response::builder().status(status).header("connection", "close").body(Outgoing::full(Bytes::new())).unwrap()
+async fn accept_listener(mut listener: SocketListenerHandle, cfg: Config, tx: mpsc::Sender<Result<Exchange, NetError>>, drain: CancellationToken) {
+    let mut tasks = JoinSet::new();
+    loop {
+        tokio::select! {
+            biased;
+            _ = drain.cancelled() => {
+                listener.close();
+                while tasks.join_next().await.is_some() {}
+                return;
+            }
+            incoming = listener.accept(), if tasks.len() < cfg.connections => {
+                let (stream, open_meta) = match incoming {
+                    Ok(pair) => pair,
+                    Err(err) if err.code == "EBADF" => {
+                        while tasks.join_next().await.is_some() {}
+                        return;
+                    }
+                    Err(err) => {
+                        if retry_accept(err.code) {
+                            let _ = drain.run_until_cancelled(tokio::time::sleep(Duration::from_millis(100))).await;
+                            continue;
+                        }
+                        let _ = tx.send(Err(err)).await;
+                        return;
+                    }
+                };
+                let negotiated_h2 = (!open_meta.alpn.is_empty()).then(|| open_meta.alpn == "h2");
+                let meta = ConnectionMeta {
+                    remote_addr: open_meta.remote_address,
+                    remote_port: open_meta.remote_port,
+                    peer: open_meta.peer,
+                    negotiated_h2,
+                };
+                let acceptor = if !open_meta.alpn.is_empty() {
+                    None
+                } else {
+                    cfg.tls.as_ref().map(|tls| TlsAcceptor::from(tls.lock().clone()))
+                };
+                tasks.spawn(connection_io(stream, meta, cfg.body, cfg.timeout, cfg.protocol, acceptor, tx.clone(), drain.clone()));
+            }
+            Some(_) = tasks.join_next(), if !tasks.is_empty() => {}
+        }
+    }
 }
+
+fn empty_response(status: u16, is_h2: bool) -> Response<Outgoing> {
+    let mut builder = Response::builder().status(status);
+    if !is_h2 {
+        builder = builder.header("connection", "close");
+    }
+    builder.body(Outgoing::full(Bytes::new())).unwrap()
+}
+
 fn header_size(headers: &hyper::HeaderMap) -> usize {
     headers.iter().map(|(k, v)| k.as_str().len() + v.as_bytes().len() + 4).sum()
 }
 
-async fn connection(socket: tokio::net::TcpStream, limit: u64, timeout: Duration, tls: Option<TlsAcceptor>, tx: mpsc::Sender<Result<Exchange, NetError>>, drain: CancellationToken) {
+struct PrefixIo<S> {
+    prefix: Bytes,
+    inner: S,
+}
+
+impl<S: AsyncRead + Unpin> AsyncRead for PrefixIo<S> {
+    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<std::io::Result<()>> {
+        if !self.prefix.is_empty() {
+            let n = self.prefix.len().min(buf.remaining());
+            buf.put_slice(&self.prefix[..n]);
+            self.prefix.advance(n);
+            return Poll::Ready(Ok(()));
+        }
+        Pin::new(&mut self.inner).poll_read(cx, buf)
+    }
+}
+
+impl<S: AsyncWrite + Unpin> AsyncWrite for PrefixIo<S> {
+    fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<std::io::Result<usize>> {
+        Pin::new(&mut self.inner).poll_write(cx, buf)
+    }
+    fn is_write_vectored(&self) -> bool {
+        self.inner.is_write_vectored()
+    }
+    fn poll_write_vectored(mut self: Pin<&mut Self>, cx: &mut Context<'_>, bufs: &[std::io::IoSlice<'_>]) -> Poll<std::io::Result<usize>> {
+        Pin::new(&mut self.inner).poll_write_vectored(cx, bufs)
+    }
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_flush(cx)
+    }
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+}
+
+enum PrefaceOutcome {
+    ClosedCleanly,
+    Detected { prefix: Bytes, is_h2: bool },
+}
+
+async fn sniff_h2_preface<S: AsyncRead + Unpin>(
+    io: &mut S,
+    exchanges: &flush::Exchanges,
+    drain: &CancellationToken,
+) -> Result<PrefaceOutcome, NetError> {
+    let mut buf = [0u8; 24];
+    let mut filled = 0usize;
+    while filled < H2_PREFACE.len() {
+        let read = if filled == 0 {
+            let Some(res) = drain.run_until_cancelled(io.read(&mut buf[filled..])).await else {
+                return Ok(PrefaceOutcome::ClosedCleanly);
+            };
+            res
+        } else {
+            io.read(&mut buf[filled..]).await
+        };
+        let n = read.map_err(|e| NetError::io(&e, "read", ""))?;
+        if n == 0 {
+            if filled == 0 {
+                return Ok(PrefaceOutcome::ClosedCleanly);
+            }
+            return Ok(PrefaceOutcome::Detected { prefix: Bytes::copy_from_slice(&buf[..filled]), is_h2: false });
+        }
+        exchanges.progress();
+        filled += n;
+        if buf[..filled] != H2_PREFACE[..filled] {
+            return Ok(PrefaceOutcome::Detected { prefix: Bytes::copy_from_slice(&buf[..filled]), is_h2: false });
+        }
+    }
+    Ok(PrefaceOutcome::Detected { prefix: Bytes::from_static(H2_PREFACE), is_h2: true })
+}
+
+async fn connection_tcp(
+    mut socket: tokio::net::TcpStream,
+    meta: ConnectionMeta,
+    limit: u64,
+    timeout: Duration,
+    protocol: ServerProtocol,
+    tls: Option<TlsAcceptor>,
+    tx: mpsc::Sender<Result<Exchange, NetError>>,
+    drain: CancellationToken,
+) {
     let exchanges = flush::Exchanges::default();
     let guard = EndOnDrop(exchanges.clone());
-    #[cfg(target_os = "linux")]
-    let (mut file_tx, mut flushed) = (None, None);
-    let socket: Box<dyn Io> = if let Some(acceptor) = tls {
+    if let Some(acceptor) = tls {
         let handshake = tokio::time::timeout(timeout, acceptor.accept(socket));
         let Some(Ok(Ok(stream))) = drain.run_until_cancelled(handshake).await else { return };
+        let is_h2 = match protocol {
+            ServerProtocol::Http1 => false,
+            ServerProtocol::Http2 => true,
+            ServerProtocol::Auto => stream.get_ref().1.alpn_protocol() == Some(b"h2"),
+        };
+        run_hyper_connection(Box::new(stream), is_h2, meta, limit, timeout, tx, drain, guard, None, None).await;
+        return;
+    }
+
+    let (prefix, is_h2) = match protocol {
+        ServerProtocol::Http1 => (Bytes::new(), false),
+        ServerProtocol::Http2 => (Bytes::new(), true),
+        ServerProtocol::Auto => {
+            let sniffed = tokio::select! {
+                res = sniff_h2_preface(&mut socket, &guard.0, &drain) => res,
+                e = guard.0.idle(timeout) => Err(e),
+            };
+            match sniffed {
+                Ok(PrefaceOutcome::ClosedCleanly) => {
+                    guard.0.finish(None);
+                    return;
+                }
+                Ok(PrefaceOutcome::Detected { prefix, is_h2 }) => (prefix, is_h2),
+                Err(e) => {
+                    guard.0.finish(Some(e));
+                    return;
+                }
+            }
+        }
+    };
+
+    #[cfg(target_os = "linux")]
+    if !is_h2 {
+        let (ftx, file_rx) = mpsc::channel(1);
+        let (ready, flushed) = oneshot::channel();
+        let transport = sendfile::Transport { socket: Some(socket), file_rx, ready: Some(ready) };
+        let io: Box<dyn Io> = if prefix.is_empty() {
+            Box::new(transport)
+        } else {
+            Box::new(PrefixIo { prefix, inner: transport })
+        };
+        run_hyper_connection(io, false, meta, limit, timeout, tx, drain, guard, Some(ftx), Some(flushed)).await;
+        return;
+    }
+
+    let io: Box<dyn Io> = if prefix.is_empty() {
+        Box::new(socket)
+    } else {
+        Box::new(PrefixIo { prefix, inner: socket })
+    };
+    run_hyper_connection(io, is_h2, meta, limit, timeout, tx, drain, guard, None, None).await;
+}
+
+async fn connection_io(
+    mut stream: ByteStream,
+    meta: ConnectionMeta,
+    limit: u64,
+    timeout: Duration,
+    protocol: ServerProtocol,
+    tls: Option<TlsAcceptor>,
+    tx: mpsc::Sender<Result<Exchange, NetError>>,
+    drain: CancellationToken,
+) {
+    let exchanges = flush::Exchanges::default();
+    let guard = EndOnDrop(exchanges.clone());
+    if let Some(acceptor) = tls {
+        let handshake = tokio::time::timeout(timeout, acceptor.accept(stream));
+        let Some(Ok(Ok(tls_stream))) = drain.run_until_cancelled(handshake).await else { return };
+        let is_h2 = match protocol {
+            ServerProtocol::Http1 => false,
+            ServerProtocol::Http2 => true,
+            ServerProtocol::Auto => tls_stream.get_ref().1.alpn_protocol() == Some(b"h2"),
+        };
+        run_hyper_connection(Box::new(tls_stream), is_h2, meta, limit, timeout, tx, drain, guard, None, None).await;
+        return;
+    }
+
+    let (prefix, is_h2) = match (protocol, meta.negotiated_h2) {
+        (ServerProtocol::Http1, _) => (Bytes::new(), false),
+        (ServerProtocol::Http2, _) => (Bytes::new(), true),
+        (ServerProtocol::Auto, Some(is_h2)) => (Bytes::new(), is_h2),
+        (ServerProtocol::Auto, None) => {
+            let sniffed = tokio::select! {
+                res = sniff_h2_preface(&mut stream, &guard.0, &drain) => res,
+                e = guard.0.idle(timeout) => Err(e),
+            };
+            match sniffed {
+                Ok(PrefaceOutcome::ClosedCleanly) => {
+                    guard.0.finish(None);
+                    return;
+                }
+                Ok(PrefaceOutcome::Detected { prefix, is_h2 }) => (prefix, is_h2),
+                Err(e) => {
+                    guard.0.finish(Some(e));
+                    return;
+                }
+            }
+        }
+    };
+
+    let io: Box<dyn Io> = if prefix.is_empty() {
         Box::new(stream)
     } else {
-        #[cfg(target_os = "linux")]
-        let socket = {
-            let (tx, file_rx) = mpsc::channel(1);
-            let (ready, rx) = oneshot::channel();
-            file_tx = Some(tx);
-            flushed = Some(rx);
-            sendfile::Transport { socket: Some(socket), file_rx, ready: Some(ready) }
-        };
-        Box::new(socket)
+        Box::new(PrefixIo { prefix, inner: stream })
     };
+    run_hyper_connection(io, is_h2, meta, limit, timeout, tx, drain, guard, None, None).await;
+}
+
+#[cfg(target_os = "linux")]
+type LinuxFileTx = Option<mpsc::Sender<sendfile::Interval>>;
+#[cfg(not(target_os = "linux"))]
+type LinuxFileTx = Option<()>;
+
+#[cfg(target_os = "linux")]
+type LinuxFlushedRx = Option<oneshot::Receiver<(tokio::net::TcpStream, sendfile::Interval)>>;
+#[cfg(not(target_os = "linux"))]
+type LinuxFlushedRx = Option<()>;
+
+#[allow(clippy::too_many_arguments)]
+async fn run_hyper_connection(
+    socket: Box<dyn Io>,
+    is_h2: bool,
+    meta: ConnectionMeta,
+    limit: u64,
+    timeout: Duration,
+    tx: mpsc::Sender<Result<Exchange, NetError>>,
+    drain: CancellationToken,
+    guard: EndOnDrop,
+    file_tx: LinuxFileTx,
+    flushed: LinuxFlushedRx,
+) {
+    #[cfg(not(target_os = "linux"))]
+    let _ = (&file_tx, &flushed);
+
+    if is_h2 {
+        guard.0.set_unordered();
+    }
+    let exchanges = guard.0.clone();
+    let meta = Arc::new(meta);
+    let protocol_label = if is_h2 { "h2" } else { "h1" };
+    // A reset stream frees its place for hyper at once, while the application still works on the request: count those here.
+    let turns = is_h2.then(|| Arc::new(Semaphore::new(H2_HANDLERS)));
     let service = hyper::service::service_fn(move |mut request: Request<Incoming>| {
         let tx = tx.clone();
         let exchanges = exchanges.clone();
+        let meta = meta.clone();
+        let turns = turns.clone();
         #[cfg(target_os = "linux")]
         let file_tx = file_tx.clone();
         async move {
@@ -291,28 +661,33 @@ async fn connection(socket: tokio::net::TcpStream, limit: u64, timeout: Duration
                 || request.headers().len() > MAX_HEADERS
                 || header_size(request.headers()) > MAX_HEADER_BYTES
             {
-                return Ok::<_, Infallible>(empty_response(400));
+                return Ok::<_, Infallible>(empty_response(400, is_h2));
             }
             let length = request.body().size_hint().exact();
             if length.is_some_and(|n| n > limit) {
-                return Ok(empty_response(413));
+                return Ok(empty_response(413, is_h2));
             }
             // From here the request is the application's: waiting for it to be taken and answered is not idleness.
             let closed = exchanges.begin();
+            let owed = Owed { exchanges: exchanges.clone(), closed: closed.clone() };
             // Bound eager reads and encoded heads even when thousands of connections wait for JS.
             // An early answer is all there will be: the exchange is over for the idle clock.
             let refuse = |status| {
                 closed.0.framed.cancel();
-                Ok(empty_response(status))
+                Ok(empty_response(status, is_h2))
             };
+            // the permit is never closed
+            let turn = match turns { Some(turns) => turns.acquire_owned().await.ok(), None => None };
             let Ok(slot) = tx.reserve().await else { return refuse(503) };
-            // Only a WebSocket upgrade is ours; any other offer (curl's and Java's h2c) is ignored (RFC 9110 §7.8).
-            let upgrade = if websocket::wanted(request.headers()) {
+            // Only a WebSocket upgrade on HTTP/1.1 is ours; any other offer (curl's and Java's h2c) is ignored (RFC 9110 §7.8).
+            let upgrade = if !is_h2 && websocket::wanted(request.headers()) {
                 match websocket::handshake(&mut request) {
                     Some(upgrade) => Some(upgrade),
                     None => return refuse(400),
                 }
-            } else { None };
+            } else {
+                None
+            };
             let mut early = VecDeque::new();
             let mut body = None;
             if request.body().is_end_stream() {
@@ -328,54 +703,103 @@ async fn connection(socket: tokio::net::TcpStream, limit: u64, timeout: Duration
             let head_only = request.method() == hyper::Method::HEAD;
             let headers = crate::http_common::headers::encode(request.headers());
             let method = request.method().to_string();
-            let target = request.uri().to_string();
+            let target = if is_h2 && request.uri().scheme().is_none() {
+                if let Some(auth) = request.uri().authority() {
+                    let path = request.uri().path_and_query().map(|p| p.as_str()).unwrap_or("/");
+                    format!("http://{auth}{path}")
+                } else {
+                    request.uri().to_string()
+                }
+            } else {
+                request.uri().to_string()
+            };
             let body = body.unwrap_or_else(|| {
                 let total = early.iter().map(|b: &Bytes| b.len() as u64).sum();
                 RequestBody::Stream(BodyReader { early, current: Bytes::new(), incoming: Some(request.into_body()), total, limit, closed: closed.clone(), exchanges })
             });
-            let exchange = Exchange { upgrade, method, target, headers, body, responder: Some(responder), head_only, closed: closed.clone() };
+            let exchange = Exchange {
+                upgrade,
+                method,
+                target,
+                headers,
+                body,
+                protocol: protocol_label,
+                remote_addr: meta.remote_addr.clone(),
+                remote_port: meta.remote_port,
+                peer: meta.peer.clone(),
+                responder: Some(responder),
+                turn,
+                head_only,
+                closed: closed.clone(),
+            };
             slot.send(Ok(exchange));
             // The exchange dropped without a response (its server closed, or it was collected): 503.
-            let mut response = response.await.unwrap_or_else(|_| empty_response(503));
+            let mut response = response.await.unwrap_or_else(|_| empty_response(503, is_h2));
             if response.body().is_end_stream() {
                 closed.0.framed.cancel();
             } else {
-                response.body_mut().framed = Some(closed.0.framed.clone());
+                response.body_mut().framed = Some(owed);
             }
             #[cfg(target_os = "linux")]
-            if let Some(tx) = file_tx { response = sendfile::prepare(response, tx); }
+            if let Some(tx) = file_tx {
+                response = sendfile::prepare(response, tx);
+            }
             Ok(response)
         }
     });
-    let mut builder = hyper::server::conn::http1::Builder::new();
-    builder.keep_alive(true).max_headers(MAX_HEADERS).max_buf_size(MAX_HEADER_BYTES);
-    // An error here reaches the exchange through `closed` (the client went away, also while the response body is
-    // idle: hyper watches for EOF mid-message), and through its body reader and response writer when they are used.
-    let transport = builder.serve_connection(TokioIo::new(guard.0.transport(socket)), service).with_upgrades();
-    let run = async {
-        tokio::pin!(transport);
-        tokio::select! {
-            result = &mut transport => result,
-            _ = drain.cancelled() => {
-                // Close idle sockets without waiting for the request deadline.
-                transport.as_mut().graceful_shutdown();
-                transport.await
-            }
-        }
-    };
+
     let serve = async {
-        #[cfg(target_os = "linux")]
-        let result = if let Some(flushed) = flushed {
-            tokio::select! {
-                result = run => result,
-                Ok((socket, file)) = flushed => {
-                    return sendfile::transfer(&socket, file, &guard.0).await.map_err(|e| error("E_IO", "write", e.to_string()));
+        if is_h2 {
+            let mut builder = hyper::server::conn::http2::Builder::new(TokioExecutor::new());
+            builder
+                .timer(TokioTimer::new())
+                .keep_alive_interval(crate::http_common::H2_PING_INTERVAL)
+                .initial_stream_window_size(crate::http_common::H2_STREAM_WINDOW)
+                .initial_connection_window_size(crate::http_common::H2_CONNECTION_WINDOW)
+                .max_concurrent_streams(H2_HANDLERS as u32)
+                .max_header_list_size(MAX_HEADER_BYTES as u32);
+            let transport = builder.serve_connection(TokioIo::new(guard.0.transport(socket)), service);
+            tokio::pin!(transport);
+            let result = tokio::select! {
+                result = &mut transport => result,
+                _ = drain.cancelled() => {
+                    transport.as_mut().graceful_shutdown();
+                    transport.await
                 }
-            }
-        } else { run.await };
-        #[cfg(not(target_os = "linux"))]
-        let result = run.await;
-        result.map_err(|e| connection_error(&e))
+            };
+            result.map_err(|e| connection_error(&e))
+        } else {
+            let mut builder = hyper::server::conn::http1::Builder::new();
+            builder.keep_alive(true).max_headers(MAX_HEADERS).max_buf_size(MAX_HEADER_BYTES);
+            // An error here reaches the exchange through `closed` (the client went away, also while the response body is
+            // idle: hyper watches for EOF mid-message), and through its body reader and response writer when they are used.
+            let transport = builder.serve_connection(TokioIo::new(guard.0.transport(socket)), service).with_upgrades();
+            let run = async {
+                tokio::pin!(transport);
+                tokio::select! {
+                    result = &mut transport => result,
+                    _ = drain.cancelled() => {
+                        // Close idle sockets without waiting for the request deadline.
+                        transport.as_mut().graceful_shutdown();
+                        transport.await
+                    }
+                }
+            };
+            #[cfg(target_os = "linux")]
+            let result = if let Some(flushed) = flushed {
+                tokio::select! {
+                    result = run => result,
+                    Ok((socket, file)) = flushed => {
+                        return sendfile::transfer(&socket, file, &guard.0).await.map_err(|e| error("E_IO", "write", e.to_string()));
+                    }
+                }
+            } else {
+                run.await
+            };
+            #[cfg(not(target_os = "linux"))]
+            let result = run.await;
+            result.map_err(|e| connection_error(&e))
+        }
     };
     let ended = tokio::select! {
         result = serve => result.err(),
@@ -397,8 +821,14 @@ pub struct Exchange {
     pub target: String,
     pub headers: Vec<u8>,
     pub body: RequestBody,
+    pub protocol: &'static str,
+    pub remote_addr: String,
+    pub remote_port: u16,
+    pub peer: Option<Peer>,
     upgrade: Option<websocket::Upgrade>,
     responder: Option<oneshot::Sender<Response<Outgoing>>>,
+    /// One of the connection's [`H2_HANDLERS`] places, until the request is answered or dropped.
+    turn: Option<OwnedSemaphorePermit>,
     head_only: bool,
     closed: Closed,
 }
@@ -467,6 +897,7 @@ impl Exchange {
         let response = builder.body(body).map_err(|e| error("E_PROTOCOL", "write", e.to_string()))?;
         // nobody asked for the request body before the response: nobody will
         self.body = RequestBody::Empty;
+        self.turn = None;
         let responder = self.responder.take().expect("checked");
         responder.send(response).map_err(|_| peer_closed("write", "connection closed before response"))?;
         Ok(writer)
@@ -622,7 +1053,7 @@ pub struct Outgoing {
     /// The upload rate that a client of the inspector asked for.
     throttle: Option<Box<Throttle>>,
     file_trace: Option<crate::probe::FileSent>,
-    framed: Option<CancellationToken>,
+    framed: Option<Owed>,
     progress: Option<Arc<tokio::sync::Notify>>,
     full: Option<Bytes>,
     rx: Option<mpsc::Receiver<Chunk>>,
@@ -655,7 +1086,7 @@ impl Body for Outgoing {
         let frame = std::task::ready!(self.as_mut().next_frame(cx));
         if let Some(progress) = &self.progress { progress.notify_one(); }
         if self.is_end_stream() && !matches!(frame, Some(Err(_))) {
-            if let Some(token) = self.framed.take() { token.cancel(); }
+            if let Some(owed) = self.framed.take() { owed.closed.0.framed.cancel(); }
         }
         Poll::Ready(frame)
     }
@@ -809,6 +1240,122 @@ mod file_tests {
             let mut file = FileBody { input: FileInput::Open(short), offset: end, remaining: 1 };
             let error = std::future::poll_fn(|cx| file.poll_chunk(cx)).await.unwrap_err();
             assert_eq!(error.kind(), std::io::ErrorKind::UnexpectedEof);
+        });
+    }
+
+    #[test]
+    fn http2_auto_detect_and_local_ipc_multiplex_out_of_order_streams() {
+        use crate::http_client::{Body as ClientBody, ClientSession, ProtocolChoice, Request as ClientRequest, Timeouts};
+        use futures_util::StreamExt as _;
+
+        let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+        rt.block_on(async {
+            let mut cfg = config("127.0.0.1", 0, 16, 0).unwrap();
+            cfg.set_protocol(ServerProtocol::Auto);
+            let (addr, mut requests) = listen(cfg).unwrap();
+
+            let server = tokio::spawn(async move {
+                let mut first = requests.next().await.unwrap().unwrap();
+                let mut second = requests.next().await.unwrap().unwrap();
+                // the two may arrive in either order
+                if first.target.ends_with("/two") {
+                    std::mem::swap(&mut first, &mut second);
+                }
+                assert_eq!(first.protocol, "h2");
+                assert_eq!(second.protocol, "h2");
+                // Answer the second stream BEFORE the first stream to exercise out-of-order H2 flush retirement.
+                let closed_second = second.closed().wait();
+                second.respond(200, Default::default(), Some(b"fast-second".to_vec())).unwrap();
+                closed_second.await.unwrap();
+
+                let closed_first = first.closed().wait();
+                first.respond(200, Default::default(), Some(b"slow-first".to_vec())).unwrap();
+                closed_first.await.unwrap();
+                // Dropping the requests aborts their connections, which would race the client reading the bodies.
+                requests
+            });
+
+            let session = Arc::new(
+                ClientSession::connect_tcp("127.0.0.1", addr.port(), ProtocolChoice::Http2, Timeouts::default())
+                    .await
+                    .unwrap(),
+            );
+            assert_eq!(session.protocol(), "h2");
+
+            let s1 = session.clone();
+            let r1 = tokio::spawn(async move {
+                let resp = s1
+                    .fetch(ClientRequest::get(format!("http://127.0.0.1:{}/one", addr.port()), Default::default()))
+                    .await
+                    .unwrap();
+                assert_eq!(resp.status, 200);
+                match resp.body {
+                    ClientBody::Bytes(b) => b.to_vec(),
+                    ClientBody::Stream(mut r) => {
+                        let mut v = Vec::new();
+                        r.read_to_end(&mut v).await.unwrap();
+                        v
+                    }
+                    ClientBody::Empty => Vec::new(),
+                }
+            });
+            // Ensure stream 1 opens first, then multiplex stream 3 over the same H2 session.
+            tokio::time::sleep(Duration::from_millis(15)).await;
+            let resp2 = session
+                .fetch(ClientRequest::get(format!("http://127.0.0.1:{}/two", addr.port()), Default::default()))
+                .await
+                .unwrap();
+            assert_eq!(resp2.status, 200);
+            let body2 = match resp2.body {
+                ClientBody::Bytes(b) => b.to_vec(),
+                ClientBody::Stream(mut r) => {
+                    let mut v = Vec::new();
+                    r.read_to_end(&mut v).await.unwrap();
+                    v
+                }
+                ClientBody::Empty => Vec::new(),
+            };
+            assert_eq!(body2, b"fast-second");
+            assert_eq!(r1.await.unwrap(), b"slow-first");
+            session.close();
+            drop(server.await.unwrap());
+
+            #[cfg(unix)]
+            {
+                let dir = tempfile::tempdir().unwrap();
+                let sock = dir.path().join("h2.sock");
+                let sock_str = sock.to_str().unwrap().to_owned();
+                let mut ipc_cfg = config("127.0.0.1", 0, 8, 0).unwrap();
+                ipc_cfg.set_protocol(ServerProtocol::Auto);
+                let (bound, mut ipc_requests) = listen_local(&sock_str, ipc_cfg).unwrap();
+                assert_eq!(bound, sock_str);
+                let ipc_server = tokio::spawn(async move {
+                    let mut ex = ipc_requests.next().await.unwrap().unwrap();
+                    assert_eq!(ex.protocol, "h2");
+                    assert!(matches!(ex.peer, Some(Peer::Unix { pid: Some(_), .. })));
+                    let flushed = ex.closed().wait();
+                    ex.respond(200, Default::default(), Some(b"ipc-h2".to_vec())).unwrap();
+                    flushed.await.unwrap();
+                    ipc_requests
+                });
+                let ipc_client = ClientSession::connect_local(&sock_str, ProtocolChoice::Http2, Timeouts::default())
+                    .await
+                    .unwrap();
+                let resp = ipc_client.fetch(ClientRequest::get("/hello".into(), Default::default())).await.unwrap();
+                assert_eq!(resp.status, 200);
+                let bytes = match resp.body {
+                    ClientBody::Bytes(b) => b.to_vec(),
+                    ClientBody::Stream(mut r) => {
+                        let mut v = Vec::new();
+                        r.read_to_end(&mut v).await.unwrap();
+                        v
+                    }
+                    ClientBody::Empty => Vec::new(),
+                };
+                assert_eq!(bytes, b"ipc-h2");
+                ipc_client.close();
+                drop(ipc_server.await.unwrap());
+            }
         });
     }
 }

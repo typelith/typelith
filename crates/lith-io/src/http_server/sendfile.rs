@@ -16,7 +16,7 @@ pub(super) fn prepare(mut response: Response<Outgoing>, tx: mpsc::Sender<Interva
     if let Some(file) = response.body_mut().file.as_mut().filter(|f| f.remaining != 0) {
         let input = std::mem::replace(&mut file.input, FileInput::Socket);
         assert!(matches!(input, FileInput::Path(_) | FileInput::Open(_)), "fresh response");
-        let interval = Interval { input, offset: file.offset as i64, count: file.remaining, framed: response.body().framed.clone(), trace: response.body_mut().file_trace.take() };
+        let interval = Interval { input, offset: file.offset as i64, count: file.remaining, framed: response.body().framed.as_ref().map(|owed| owed.closed.0.framed.clone()), trace: response.body_mut().file_trace.take() };
         response.headers_mut().insert("connection", hyper::header::HeaderValue::from_static("close"));
         tx.try_send(interval).expect("one file handoff per connection");
     }

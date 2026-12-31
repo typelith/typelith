@@ -21,7 +21,7 @@ import { inlinePool } from "./workers/worker-tasks.ts";
 import { encodeRequirements, headlessClosure, nativeRequirements, type NativeRequirements, writeAppModules, type AppModule } from "./project/app-modules.ts";
 import { buildSwift } from "./toolchain/swift.ts";
 import { FfiSurface } from "./commands/surface.ts";
-import { verifyDarwinObject } from "./toolchain/archive.ts";
+import { primaryRuntimeShard, verifyDarwinObject } from "./toolchain/archive.ts";
 import { androidFirmware, darwinObjectVersion, mobileTarget, entryFormFor } from "./packaging/mobile.ts";
 import { linuxGnu } from "./toolchain/toolchain.ts";
 import { quoteStr } from "./workers/macro-worker-program.ts";
@@ -281,7 +281,7 @@ async function afterPoolStart(
   const tooNew = index ? tooNewPackages(host.frontendFs, targetFile, index.version) : [];
   if (tooNew.length > 0) throw new Error(tooNew.join("\n") + "\n  fix: a newer toolchain (lith toolchain use <version>), or an older version of the package");
   const selected = chosenLib === undefined ? base : { ...base, liblith: chosenLib };
-  const shards = index ? [host.join(index.dir, index.slots.get("core")!.path)] : [];
+  const shards = index ? [host.join(index.dir, primaryRuntimeShard(index).path)] : [];
   const overrides = { ...selected, shards, index, ...linux };
   const liblith = index ? undefined : chosenLib ?? locateLiblith(host, overrides);
   const runtime = index ? manifestFromRows(index.rows, index.dir) : liblith !== undefined ? readLiblithManifest(host.readFile(liblith), liblith, mobile?.darwin) : undefined;

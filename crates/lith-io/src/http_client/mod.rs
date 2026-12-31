@@ -1,37 +1,70 @@
-//! The HTTP/1 client behind fetch: one active exchange per socket. DNS and TCP connect are done here (address by
-//! address) so a failure reports the syscall, address, errno and attempts; then optional rustls, then hyper's HTTP/1
-//! client. A non-2xx status is not an error.
+//! The HTTP/1.1 and HTTP/2 client behind `fetch` and `lith:http` `createFetcher`.
+//! DNS and TCP connect run address by address so a failure reports the syscall,
+//! address, errno and attempts; HTTPS negotiates ALPN `["h2", "http/1.1"]` over
+//! rustls (`ring` + built-in `webpki-roots`), multiplexing concurrent exchanges
+//! on shared HTTP/2 connections while checking out HTTP/1.1 sockets exclusively.
 //!
-//! [`fetch`] resolves with the response head; the body is a [`Body`]: nothing, the whole body when it had already arrived
-//! with the head (at most [`INLINE`] bytes), or a [`BodyReader`] (an `AsyncRead`, crossing to TS as a byte
-//! ReadableStream through `lith::io::Reader`). The reader polls the connection only when TS reads, so an unread body holds
-//! no more than hyper's buffer. Connect, response head and body idle timers are independent.
+//! [`fetch`] resolves with the response head; the body is a [`Body`]: nothing,
+//! the whole body when it had already arrived with the head (at most [`INLINE`]
+//! bytes), or a [`BodyReader`] (an `AsyncRead`, crossing to TS as a byte
+//! `ReadableStream` through `lith::io::Reader`).
 
 pub use crate::http_common::{headers, INLINE, MAX_HEADERS, MAX_HEADER_BYTES, TIMEOUT};
-use crate::http_common::{dial, err, inline_body, take_ready, AbortOnDrop};
+use crate::http_common::{connect_any, custom_tls_config, dial_alpn, err, inline_body, resolve_socket_addrs, take_ready, AbortOnDrop, Io};
 mod pool;
 pub use pool::Pool;
-use pool::{Connection, Lease, Origin};
+use pool::{CheckedOut, H1Connection, Lease, LeaseKind, Origin};
 pub use crate::probe::{Watched, REDIRECT_ERROR, REDIRECT_FOLLOW, REDIRECT_MANUAL};
-use crate::probe::Fetching;
-use crate::probe::RequestProbe;
+use crate::probe::{Fetching, RequestProbe};
 
 use futures_util::future::Either;
-use std::{collections::VecDeque, future::Future, pin::Pin};
+use std::collections::VecDeque;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
 use std::task::{Context, Poll};
 use std::time::Duration;
 
 use bytes::{Buf as _, Bytes};
 use crate::http_server::Outgoing;
 use hyper::body::{Body as _, Incoming};
-use hyper_util::rt::TokioIo;
+use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use tokio::io::{AsyncRead, ReadBuf};
+use tokio_util::sync::CancellationToken;
 
-use crate::net::NetError;
+use crate::net::{ByteStream, NetError};
 
 /// Eager payload limit. Stream and file sources have bounded windows.
 pub const MAX_REQUEST_BODY: usize = 1 << 20;
 const MAX_RESPONSE_BODY: usize = 1 << 30;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum ProtocolChoice {
+    #[default]
+    Auto,
+    Http1,
+    Http2,
+}
+
+impl ProtocolChoice {
+    pub fn parse(value: &str) -> Result<Self, NetError> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "" | "auto" => Ok(Self::Auto),
+            "h1" | "http/1.1" => Ok(Self::Http1),
+            "h2" => Ok(Self::Http2),
+            other => Err(err("E_INVALID_ARGUMENT", "connect", "", format!("unsupported HTTP protocol: {other}"))),
+        }
+    }
+
+    fn alpn(self) -> Vec<Vec<u8>> {
+        match self {
+            Self::Auto => vec![b"h2".to_vec(), b"http/1.1".to_vec()],
+            Self::Http1 => vec![b"http/1.1".to_vec()],
+            Self::Http2 => vec![b"h2".to_vec()],
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Timeouts {
     pub connect: Duration,
@@ -70,7 +103,9 @@ pub enum Body {
     Stream(BodyReader),
 }
 
-type Sender = hyper::client::conn::http1::SendRequest<Outgoing>;
+pub(super) type H1Sender = hyper::client::conn::http1::SendRequest<Outgoing>;
+pub(super) type H2Sender = hyper::client::conn::http2::SendRequest<Outgoing>;
+
 fn check(req: &Request) -> Result<(), NetError> {
     if req.body.as_ref().is_some_and(|b| b.eager_len() > MAX_REQUEST_BODY) {
         return Err(err("E_BODY_TOO_LARGE", "write", "", "request body exceeds 1MiB"));
@@ -88,20 +123,111 @@ fn check(req: &Request) -> Result<(), NetError> {
     Ok(())
 }
 
-async fn connect(host: &str, port: u16, tls: bool, timeouts: Timeouts) -> Result<Connection, NetError> {
-    let connect = async {
-        let io = dial(host, port, tls).await?;
+fn format_default_authority(host: &str, port: u16, tls: bool) -> String {
+    let default_port = port == if tls { 443 } else { 80 };
+    let h = if host.contains(':') && !host.starts_with('[') { format!("[{host}]") } else { host.to_owned() };
+    if default_port || port == 0 { h } else { format!("{h}:{port}") }
+}
+
+fn build_hyper_request(
+    method: &str,
+    scheme: &str,
+    default_authority: &str,
+    host_label: &str,
+    path: &str,
+    mut headers: hyper::HeaderMap,
+    body: Outgoing,
+    is_h2: bool,
+) -> Result<hyper::Request<Outgoing>, NetError> {
+    if is_h2 {
+        let authority = headers
+            .remove("host")
+            .and_then(|v| v.to_str().ok().map(str::to_owned))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| default_authority.to_owned());
+        let full_uri = format!("{scheme}://{authority}{path}");
+        let mut builder = hyper::Request::builder().method(method).uri(full_uri);
+        if let Some(map) = builder.headers_mut() {
+            *map = headers;
+        }
+        builder.body(body).map_err(|e| err("E_INVALID_URL", "", host_label, e.to_string()))
+    } else {
+        if !headers.contains_key("host") {
+            let value = hyper::header::HeaderValue::from_str(default_authority)
+                .map_err(|e| err("E_INVALID_URL", "", host_label, e.to_string()))?;
+            headers.insert(hyper::header::HOST, value);
+        }
+        let mut builder = hyper::Request::builder().method(method).uri(path);
+        if let Some(map) = builder.headers_mut() {
+            *map = headers;
+        }
+        builder.body(body).map_err(|e| err("E_INVALID_URL", "", host_label, e.to_string()))
+    }
+}
+
+enum HandshakeResult {
+    H1(H1Sender, Arc<AbortOnDrop>),
+    H2(H2Sender, Arc<AbortOnDrop>),
+}
+
+/// Runs a connection until it ends or the returned handle is dropped, and says so on `closed`.
+fn drive(connection: impl Future<Output = ()> + Send + 'static, closed: Option<CancellationToken>) -> Arc<AbortOnDrop> {
+    let task = tokio::spawn(async move {
+        // a failure reaches the requests of the connection by their own futures
+        connection.await;
+        if let Some(token) = closed {
+            token.cancel();
+        }
+    });
+    Arc::new(AbortOnDrop(task.abort_handle()))
+}
+
+async fn handshake_io(io: Box<dyn Io>, is_h2: bool, host: &str, closed: Option<CancellationToken>) -> Result<HandshakeResult, NetError> {
+    if is_h2 {
+        let mut builder = hyper::client::conn::http2::Builder::new(TokioExecutor::new());
+        builder
+            .timer(TokioTimer::new())
+            .keep_alive_interval(crate::http_common::H2_PING_INTERVAL)
+            .keep_alive_while_idle(true)
+            .initial_stream_window_size(crate::http_common::H2_STREAM_WINDOW)
+            .initial_connection_window_size(crate::http_common::H2_CONNECTION_WINDOW)
+            .max_header_list_size(MAX_HEADER_BYTES as u32);
+        let (sender, conn) = builder.handshake(TokioIo::new(io)).await.map_err(|e| hyper_err(&e, host))?;
+        Ok(HandshakeResult::H2(sender, drive(async move { let _ = conn.await; }, closed)))
+    } else {
         let mut builder = hyper::client::conn::http1::Builder::new();
         builder.max_headers(MAX_HEADERS).max_buf_size(MAX_HEADER_BYTES);
         let (sender, conn) = builder.handshake(TokioIo::new(io)).await.map_err(|e| hyper_err(&e, host))?;
-        Ok::<_, NetError>((sender, conn))
+        Ok(HandshakeResult::H1(sender, drive(async move { let _ = conn.await; }, closed)))
+    }
+}
+
+async fn connect_pooled(host: &str, port: u16, tls: bool, timeouts: Timeouts) -> Result<HandshakeResult, NetError> {
+    let alpn = if tls { ProtocolChoice::Auto.alpn() } else { Vec::new() };
+    let connect = async {
+        let (io, is_h2) = dial_alpn(host, port, tls, &alpn, None).await?;
+        handshake_io(io, is_h2, host, None).await
     };
-    let (sender, conn) = tokio::time::timeout(timeouts.connect, connect).await.map_err(|_| timed_out(host))??;
-    let task = AbortOnDrop(tokio::spawn(async move {
-        let _ = conn.await;
-    })
-    .abort_handle());
-    Ok(Connection { sender, _task: task })
+    tokio::time::timeout(timeouts.connect, connect).await.map_err(|_| timed_out(host))?
+}
+
+async fn await_head<F>(
+    fut: F,
+    progress: &tokio::sync::Notify,
+    timeout: Duration,
+    host: &str,
+) -> Result<Result<hyper::Response<Incoming>, hyper::Error>, NetError>
+where
+    F: Future<Output = Result<hyper::Response<Incoming>, hyper::Error>>,
+{
+    tokio::pin!(fut);
+    loop {
+        tokio::select! {
+            result = &mut fut => return Ok(result),
+            _ = progress.notified() => continue,
+            _ = tokio::time::sleep(timeout) => return Err(timed_out(host)),
+        }
+    }
 }
 
 async fn open(pool: &Pool, req: Request, timeouts: Timeouts) -> Result<(String, hyper::Response<Incoming>, Lease), NetError> {
@@ -124,66 +250,311 @@ async fn open(pool: &Pool, req: Request, timeouts: Timeouts) -> Result<(String, 
     // A custom authority / proxy credential is outside this pool's profile.
     let reusable = !req.headers.contains_key("host") && !req.headers.contains_key("proxy-authorization");
     let replay = req.body.is_none() && matches!(req.method.as_str(), "GET" | "HEAD" | "OPTIONS" | "DELETE" | "PUT" | "TRACE");
-    let path = uri.path_and_query().map(|p| p.as_str()).unwrap_or("/");
-    let mut b = hyper::Request::builder().method(req.method.as_str()).uri(path);
-    if let Some(map) = b.headers_mut() { *map = req.headers; }
-    if b.headers_ref().is_some_and(|map| !map.contains_key("host")) {
-        let default_port = port == if tls { 443 } else { 80 };
-        let h = if host.contains(':') { format!("[{host}]") } else { host.clone() };
-        b = b.header("host", if default_port { h } else { format!("{h}:{port}") });
-    }
-    let mut body = req.body.unwrap_or_default();
-    let progress = body.track_progress();
-    let mut request = b.body(body).map_err(|e| err("E_INVALID_URL", "", &host, e.to_string()))?;
-    let mut idle = if reusable { pool.take(&origin) } else { None };
-    let (resp, connection) = loop {
-        let reused = idle.is_some();
-        let mut connection = match idle.take() {
-            Some(socket) if socket.sender.is_ready() => socket,
-            Some(mut socket) => {
-                if !matches!(tokio::time::timeout(timeouts.connect, socket.sender.ready()).await, Ok(Ok(()))) {
+    let path = uri.path_and_query().map(|p| p.as_str()).unwrap_or("/").to_owned();
+    let default_authority = format_default_authority(&host, port, tls);
+
+    let mut method = req.method;
+    let mut headers = Some(req.headers);
+    let mut body = Some(req.body.unwrap_or_default());
+    let mut cached = if reusable { pool.take(&origin) } else { None };
+
+    loop {
+        let reused = cached.is_some();
+        let active = match cached.take() {
+            Some(CheckedOut::H1(mut conn)) => {
+                if !conn.sender.is_ready()
+                    && !matches!(tokio::time::timeout(timeouts.connect, conn.sender.ready()).await, Ok(Ok(())))
+                {
                     continue;
                 }
-                socket
+                CheckedOut::H1(conn)
             }
-            None => connect(&host, port, tls, timeouts).await?,
-        };
-        // Only a bodyless idempotent request can be replayed after a write.
-        let retry = (reused && replay).then(|| {
-            let mut copy = hyper::Request::new(Outgoing::default());
-            *copy.method_mut() = request.method().clone();
-            *copy.uri_mut() = request.uri().clone();
-            *copy.headers_mut() = request.headers().clone();
-            copy
-        });
-        let response = connection.sender.send_request(request);
-        tokio::pin!(response);
-        let result = loop {
-            tokio::select! {
-                result = &mut response => break result,
-                _ = progress.notified() => continue,
-                _ = tokio::time::sleep(timeouts.response_header) => return Err(timed_out(&host)),
-            }
-        };
-        match result {
-            Ok(resp) => break (resp, connection),
-            Err(e) => {
-                if let Some(copy) = retry.filter(|_| e.is_closed() || e.is_canceled() || e.is_incomplete_message()) {
-                    request = copy;
+            Some(CheckedOut::H2(mut sender, task)) => {
+                if !matches!(tokio::time::timeout(timeouts.connect, sender.ready()).await, Ok(Ok(()))) {
                     continue;
                 }
-                return Err(hyper_err(&e, &host));
+                CheckedOut::H2(sender, task)
+            }
+            None => match connect_pooled(&host, port, tls, timeouts).await? {
+                HandshakeResult::H1(sender, task) => CheckedOut::H1(H1Connection { sender, _task: task }),
+                HandshakeResult::H2(mut sender, task) => {
+                    if reusable {
+                        pool.share_h2(origin.clone(), sender.clone(), task.clone());
+                    }
+                    let _ = tokio::time::timeout(timeouts.connect, sender.ready()).await;
+                    CheckedOut::H2(sender, task)
+                }
+            },
+        };
+
+        let is_h2 = matches!(active, CheckedOut::H2(_, _));
+        let req_headers = if reused && replay {
+            headers.as_ref().expect("headers retained for replay").clone()
+        } else {
+            headers.take().expect("headers available")
+        };
+        let mut req_body = if reused && replay {
+            Outgoing::default()
+        } else {
+            body.take().expect("body available")
+        };
+        let progress = req_body.track_progress();
+        let hyper_req = build_hyper_request(
+            &method,
+            &scheme,
+            &default_authority,
+            &host,
+            &path,
+            req_headers,
+            req_body,
+            is_h2,
+        )?;
+
+        match active {
+            CheckedOut::H1(mut connection) => {
+                let result = await_head(connection.sender.send_request(hyper_req), &progress, timeouts.response_header, &host).await?;
+                match result {
+                    Ok(resp) => {
+                        if resp.status() == hyper::StatusCode::SWITCHING_PROTOCOLS {
+                            return Err(err("E_PROTOCOL", "read", &host, "HTTP upgrades are not supported"));
+                        }
+                        let close = resp.headers().get_all("connection").iter().any(|v| {
+                            v.to_str().map_or(true, |s| s.split(',').any(|token| token.trim().eq_ignore_ascii_case("close")))
+                        });
+                        let reusable = reusable && !close && resp.version() == hyper::Version::HTTP_11;
+                        return Ok((host, resp, Lease(LeaseKind::PoolH1 { pool: pool.clone(), origin, connection, reusable })));
+                    }
+                    Err(e) => {
+                        if reused && replay && (e.is_closed() || e.is_canceled() || e.is_incomplete_message()) {
+                            method = method.clone();
+                            continue;
+                        }
+                        return Err(hyper_err(&e, &host));
+                    }
+                }
+            }
+            CheckedOut::H2(mut sender, task) => {
+                let result = await_head(sender.send_request(hyper_req), &progress, timeouts.response_header, &host).await?;
+                match result {
+                    Ok(resp) => {
+                        if resp.status() == hyper::StatusCode::SWITCHING_PROTOCOLS {
+                            return Err(err("E_PROTOCOL", "read", &host, "HTTP upgrades are not supported"));
+                        }
+                        return Ok((host, resp, Lease(LeaseKind::PoolH2 { pool: pool.clone(), origin, _task: task })));
+                    }
+                    Err(e) => {
+                        if reused && replay && (e.is_closed() || e.is_canceled() || e.is_incomplete_message()) {
+                            continue;
+                        }
+                        return Err(hyper_err(&e, &host));
+                    }
+                }
             }
         }
-    };
-    if resp.status() == hyper::StatusCode::SWITCHING_PROTOCOLS {
-        return Err(err("E_PROTOCOL", "read", &host, "HTTP upgrades are not supported"));
     }
-    let close = resp.headers().get_all("connection").iter().any(|v| {
-        v.to_str().map_or(true, |s| s.split(',').any(|token| token.trim().eq_ignore_ascii_case("close")))
-    });
-    let reusable = reusable && !close && resp.version() == hyper::Version::HTTP_11;
-    Ok((host, resp, Lease { pool: pool.clone(), origin, connection, reusable }))
+}
+
+enum SessionSender {
+    H1(tokio::sync::Mutex<H1Sender>),
+    H2(H2Sender),
+}
+
+/// Dedicated HTTP/1.1 or HTTP/2 client session over TCP, TLS, Unix domain socket,
+/// Windows Named Pipe, or an arbitrary `ByteStream` (`lith:http` `createFetcher`).
+pub struct ClientSession {
+    sender: SessionSender,
+    task: Arc<AbortOnDrop>,
+    closed: CancellationToken,
+    default_authority: String,
+    default_scheme: &'static str,
+    timeouts: Timeouts,
+}
+
+impl ClientSession {
+    pub async fn connect_tcp(
+        host: &str,
+        port: u16,
+        protocol: ProtocolChoice,
+        timeouts: Timeouts,
+    ) -> Result<Self, NetError> {
+        let is_h2 = matches!(protocol, ProtocolChoice::Http2);
+        let connect = async {
+            let addrs = resolve_socket_addrs(host, port).await?;
+            let tcp = connect_any(&addrs, host).await?;
+            Self::from_io(Box::new(tcp), is_h2, format_default_authority(host, port, false), false, host, timeouts).await
+        };
+        tokio::time::timeout(timeouts.connect, connect).await.map_err(|_| timed_out(host))?
+    }
+
+    pub async fn connect_tls(
+        host: &str,
+        port: u16,
+        server_name: Option<&str>,
+        ca_pem: Option<&str>,
+        protocol: ProtocolChoice,
+        timeouts: Timeouts,
+    ) -> Result<Self, NetError> {
+        let sni = server_name.filter(|s| !s.is_empty()).unwrap_or(host);
+        let alpn = protocol.alpn();
+        let connect = async {
+            let addrs = resolve_socket_addrs(host, port).await?;
+            let tcp = connect_any(&addrs, host).await?;
+            let name = rustls::pki_types::ServerName::try_from(sni.to_owned())
+                .map_err(|e| err("E_TLS", "connect", sni, e.to_string()))?;
+            let cfg = custom_tls_config(&alpn, ca_pem)?;
+            let tls = tokio_rustls::TlsConnector::from(cfg)
+                .connect(name, tcp)
+                .await
+                .map_err(|e| err("E_TLS", "connect", sni, e.to_string()))?;
+            let negotiated = tls.get_ref().1.alpn_protocol();
+            let is_h2 = match protocol {
+                ProtocolChoice::Http2 => {
+                    if negotiated != Some(b"h2") {
+                        return Err(err("E_TLS", "connect", sni, "server did not negotiate ALPN h2"));
+                    }
+                    true
+                }
+                ProtocolChoice::Http1 => false,
+                ProtocolChoice::Auto => negotiated == Some(b"h2"),
+            };
+            Self::from_io(Box::new(tls), is_h2, format_default_authority(sni, port, true), true, sni, timeouts).await
+        };
+        tokio::time::timeout(timeouts.connect, connect).await.map_err(|_| timed_out(sni))?
+    }
+
+    pub async fn connect_local(
+        path: &str,
+        protocol: ProtocolChoice,
+        timeouts: Timeouts,
+    ) -> Result<Self, NetError> {
+        let is_h2 = matches!(protocol, ProtocolChoice::Http2);
+        let connect = async {
+            let (stream, _) = crate::net::connect_local_ipc(path).await?;
+            Self::from_io(Box::new(stream), is_h2, "localhost".to_owned(), false, path, timeouts).await
+        };
+        tokio::time::timeout(timeouts.connect, connect).await.map_err(|_| timed_out(path))?
+    }
+
+    pub async fn connect_stream(
+        stream: ByteStream,
+        default_authority: String,
+        tls: bool,
+        protocol: ProtocolChoice,
+        timeouts: Timeouts,
+    ) -> Result<Self, NetError> {
+        let is_h2 = matches!(protocol, ProtocolChoice::Http2);
+        let authority = if default_authority.is_empty() { "localhost".to_owned() } else { default_authority };
+        tokio::time::timeout(
+            timeouts.connect,
+            Self::from_io(Box::new(stream), is_h2, authority.clone(), tls, &authority, timeouts),
+        )
+        .await
+        .map_err(|_| timed_out(&authority))?
+    }
+
+    async fn from_io(
+        io: Box<dyn Io>,
+        is_h2: bool,
+        default_authority: String,
+        tls: bool,
+        host_label: &str,
+        timeouts: Timeouts,
+    ) -> Result<Self, NetError> {
+        let closed = CancellationToken::new();
+        let (sender, task) = match handshake_io(io, is_h2, host_label, Some(closed.clone())).await? {
+            HandshakeResult::H1(sender, task) => (SessionSender::H1(tokio::sync::Mutex::new(sender)), task),
+            HandshakeResult::H2(sender, task) => (SessionSender::H2(sender), task),
+        };
+        let default_scheme = if tls { "https" } else { "http" };
+        Ok(Self { sender, task, closed, default_authority, default_scheme, timeouts })
+    }
+
+    pub fn protocol(&self) -> &'static str {
+        match &self.sender {
+            SessionSender::H1(_) => "h1",
+            SessionSender::H2(_) => "h2",
+        }
+    }
+
+    pub fn close(&self) {
+        self.task.0.abort();
+        self.closed.cancel();
+    }
+
+    pub fn closed(&self) -> impl Future<Output = ()> + Send + 'static {
+        let token = self.closed.clone();
+        async move {
+            token.cancelled().await;
+        }
+    }
+
+    pub async fn fetch(&self, req: Request) -> Result<Response, NetError> {
+        check(&req)?;
+        if self.closed.is_cancelled() {
+            return Err(err("E_IO", "write", &self.default_authority, "HTTP session is closed"));
+        }
+        let url = req.url.split('#').next().unwrap_or("").to_string();
+        let uri: hyper::Uri = url.parse().map_err(|e| err("E_INVALID_URL", "", "", format!("{e}")))?;
+        let scheme = match uri.scheme_str() {
+            Some(s) if s.eq_ignore_ascii_case("http") => "http",
+            Some(s) if s.eq_ignore_ascii_case("https") => "https",
+            None => self.default_scheme,
+            Some(other) => return Err(err("E_UNSUPPORTED_SCHEME", "", "", other)),
+        };
+        let authority = uri
+            .authority()
+            .map(|a| a.as_str().to_owned())
+            .unwrap_or_else(|| self.default_authority.clone());
+        let path = uri.path_and_query().map(|p| p.as_str()).unwrap_or("/");
+        let mut body = req.body.unwrap_or_default();
+        let progress = body.track_progress();
+        let is_h2 = matches!(self.sender, SessionSender::H2(_));
+        let hyper_req = build_hyper_request(
+            &req.method,
+            scheme,
+            &authority,
+            &authority,
+            path,
+            req.headers,
+            body,
+            is_h2,
+        )?;
+
+        let response = match &self.sender {
+            SessionSender::H1(lock) => {
+                let mut sender = lock.lock().await;
+                tokio::time::timeout(self.timeouts.connect, sender.ready())
+                    .await
+                    .map_err(|_| timed_out(&authority))?
+                    .map_err(|e| hyper_err(&e, &authority))?;
+                await_head(sender.send_request(hyper_req), &progress, self.timeouts.response_header, &authority)
+                    .await?
+                    .map_err(|e| hyper_err(&e, &authority))?
+            }
+            SessionSender::H2(h2) => {
+                let mut sender = h2.clone();
+                tokio::time::timeout(self.timeouts.connect, sender.ready())
+                    .await
+                    .map_err(|_| timed_out(&authority))?
+                    .map_err(|e| hyper_err(&e, &authority))?;
+                await_head(sender.send_request(hyper_req), &progress, self.timeouts.response_header, &authority)
+                    .await?
+                    .map_err(|e| hyper_err(&e, &authority))?
+            }
+        };
+
+        if response.status() == hyper::StatusCode::SWITCHING_PROTOCOLS {
+            return Err(err("E_PROTOCOL", "read", &authority, "HTTP upgrades are not supported"));
+        }
+        decode_response(
+            authority,
+            response,
+            Lease(LeaseKind::Session { _task: self.task.clone() }),
+            self.timeouts,
+            None,
+        )
+        .await
+    }
 }
 
 /// One independent exchange. Use a client Pool to share connections.
@@ -289,6 +660,16 @@ async fn exchange(
     seen: Option<&mut Seen<'_>>,
 ) -> Result<Response, NetError> {
     let (host, response, connection) = open(pool, req, timeouts).await?;
+    decode_response(host, response, connection, timeouts, seen).await
+}
+
+async fn decode_response(
+    host: String,
+    response: hyper::Response<Incoming>,
+    connection: Lease,
+    timeouts: Timeouts,
+    seen: Option<&mut Seen<'_>>,
+) -> Result<Response, NetError> {
     let raw = response.headers();
     if raw.len() > MAX_HEADERS || raw.iter().map(|(k, v)| k.as_str().len() + v.as_bytes().len() + 4).sum::<usize>() > MAX_HEADER_BYTES {
         return Err(err("E_HEADER_TOO_LARGE", "read", &host, "response headers exceed limit"));
@@ -303,7 +684,8 @@ async fn exchange(
         connection.complete();
         return Ok(Response { status, headers, body: Body::Empty });
     }
-    let mut early = VecDeque::new(); let mut total = 0;
+    let mut early = VecDeque::new();
+    let mut total = 0;
     if incoming.size_hint().exact().is_some_and(|n| n <= INLINE as u64) {
         let (got, complete) = take_ready(&mut incoming, INLINE).await.map_err(|e| hyper_err(&e, &host))?;
         total = got.iter().map(|b| b.len()).sum();
@@ -329,6 +711,7 @@ async fn exchange(
     }));
     Ok(Response { status, headers, body: Body::Stream(reader) })
 }
+
 /// A response body being read: frames are taken from the connection only when the reader is polled.
 pub struct BodyReader(Box<StreamState>);
 impl BodyReader {

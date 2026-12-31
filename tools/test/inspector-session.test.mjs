@@ -441,8 +441,9 @@ test("plain dev reports live diagnostics and restarts for new ABI and shard", { 
   const dir = mkdtempSync(join(TEMP, "lith-restart-"));
   const file = join(dir, "main.ts");
   const project = join(dir, "tsconfig.json");
-  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "restart", type: "module",
-    dependencies: { "@typelith/db": "file:" + resolve("packages/db") } }));
+  // The program bears the name of the package that owns the native module below, so that it may import it: through that
+  // package's own code the edit would add subclasses, which restarts for inheritance before any shard is looked at.
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "@lapisui/camera", type: "module" }));
   writeFileSync(project, JSON.stringify({ extends: resolve("examples/tsconfig.base.json"),
     compilerOptions: { lib: ["esnext", "lith.web", "lith", "lith.ffi"] }, files: ["main.ts"] }));
   const loop = 'setInterval(() => console.log("active"), 200);\n';
@@ -497,8 +498,9 @@ test("plain dev reports live diagnostics and restarts for new ABI and shard", { 
   assert.equal(abi.state, "restart", abi.diagnostic);
   assert.equal(abi.code, "ffi");
   await check(0);
-  writeFileSync(file, 'import { nativeSqliteDriver } from "@typelith/db/sqlite";\n' +
-    'console.log(!!nativeSqliteDriver(":memory:"));\n' + ffi + loop);
+  // a module of runtime-lapis, the archive that a program of the standard library alone does not link
+  writeFileSync(file, 'import { installScanner } from "lith:native:barcode";\n' +
+    'console.log(typeof installScanner);\n' + ffi + loop);
   const shards = await wait(m => m.revision > abi.revision && (m.state === "restart" || m.state === "error"));
   assert.equal(shards.state, "restart", shards.diagnostic);
   assert.equal(shards.code, "shards");

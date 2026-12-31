@@ -1,15 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { nativeRequirements } from "../src/driver/project/app-modules.ts";
-import { scanArchiveManifest } from "../src/driver/toolchain/archive.ts";
-import { manifestSection } from "../src/driver/toolchain/toolchain.ts";
 import { createNodeCliHost } from "../../host-node/src/cli-host.mjs";
-import { ar, elf, enc } from "./support/archive-builder.mjs";
-import { factoryArchive } from "./support/factory-archive.mjs";
 import { LITH_TSCONFIG } from "./support/front-end.mjs";
 import { runLith } from "./support/lith.mjs";
 
@@ -101,46 +97,21 @@ test("an Android application holds INTERNET exactly when the program reaches a n
     return readFileSync(path("out/AndroidManifest.xml"), "utf8").match(/(?<=<uses-permission android:name=")[^"]+/g) ?? [];
   };
   const internet = ["android.permission.INTERNET"];
-  assert.deepEqual(await permissions('console.log(JSON.stringify([1]), new URL("https://a.example/").host);'), []);
-  assert.deepEqual(await permissions('import { connectUnix } from "lith:net"; await connectUnix("/x"); console.log(await new Response("x").text());'), []);
+  assert.deepEqual(await permissions('console.log(JSON.stringify([1]), new URL("https://a.example/").host, await new Response("x").text());'), []);
+  // one `connect` serves paths and host names, and which of them a program passes is not known when it is built
+  assert.deepEqual(await permissions('import { connect } from "lith:sockets"; const s = connect({ path: "/x" }); await s.opened;'), internet);
   assert.deepEqual(await permissions('const r = await fetch("https://a.example/"); console.log(r.status);'), internet);
   assert.deepEqual(await permissions('const s = new WebSocket("wss://a.example/"); s.onopen = () => s.close();'), internet);
-  assert.deepEqual(await permissions('import { connectTcp } from "lith:net"; await connectTcp({ host: "a.example", port: 1 });'), internet);
+  assert.deepEqual(await permissions('import { connect } from "lith:sockets"; const s = connect({ hostname: "a.example", port: 1 }); await s.opened;'), internet);
 });
 
-test("an Android application holds INTERNET exactly when it reaches the QUIC half of @typelith/http", async t => {
-  const { build, path, write } = fixture(t);
-  mkdirSync(path("node_modules/@typelith"), { recursive: true });
-  symlinkSync(join(import.meta.dirname, "../../http"), path("node_modules/@typelith/http"), "dir");
-  // The front end needs the declarations of lith:native:http23 only: the rows of the archive built for this machine
-  const rows = scanArchiveManifest(readFileSync(factoryArchive()), "liblith.a").rows
-    .filter(row => !["feature", "inline", "link"].includes(row.k))
-    .map(row => row.k === "runtime" ? { ...row, triple: "x86_64-linux-android" } : row);
-  writeFileSync(path("android.a"), ar([{ name: "manifest.o", data: elf([{ name: manifestSection("elf"), data: enc(rows.map(row => JSON.stringify(row)).join("\n")) }]) }]));
-  const permissions = async source => {
-    write("main.ts", source);
-    await build(["--project", path("tsconfig.json"), "--bundle-app", "--target", "x86_64-linux-android", "--lib", path("android.a"), "--emit", "hir", "-o", path("out")]);
-    return readFileSync(path("out/AndroidManifest.xml"), "utf8").match(/(?<=<uses-permission android:name=")[^"]+/g) ?? [];
-  };
-  const internet = ["android.permission.INTERNET"];
-  assert.deepEqual(await permissions('import { connect, local } from "@typelith/http"; const c = await connect(local("/x")); console.log((await c.fetch("/")).status);'), []);
-  assert.deepEqual(await permissions('import { generateIdentity, listenLocal, serve } from "@typelith/http"; console.log(generateIdentity().fingerprint); serve(await listenLocal("/x"), () => new Response("x"));'), []);
-  assert.deepEqual(await permissions('import type { QuicTarget } from "@typelith/http"; const target: QuicTarget | null = null; console.log(target);'), []);
-  assert.deepEqual(await permissions('import { connect, quic } from "@typelith/http"; const c = await connect(quic({ host: "a.example", port: 1, fingerprint: "x" })); console.log((await c.fetch("/")).status);'), internet);
-  assert.deepEqual(await permissions('import { generateIdentity, listenQuic, serve } from "@typelith/http"; serve(await listenQuic({ identity: generateIdentity(), clients: "any" }), () => new Response("x"));'), internet);
-});
-
-test("PostgreSQL and MySQL need INTERNET on Android, SQLite does not", () => {
+test("SQLite does not need INTERNET on Android", () => {
   const packageDir = join(import.meta.dirname, "../../db");
-  const needs = (file, os) => {
-    const key = "@typelith/db:" + file;
-    readFileSync(join(packageDir, file));
-    return nativeRequirements(createNodeCliHost(process.env), new Map([[key, { file: join(packageDir, file), packageDir }]]), new Set([key]), os, new Set()).get("permissions") ?? [];
-  };
-  assert.deepEqual(needs("src/postgres.ts", "android"), ["android.permission.INTERNET"]);
-  assert.deepEqual(needs("src/mysql.ts", "android"), ["android.permission.INTERNET"]);
-  assert.deepEqual(needs("src/sqlite/native.ts", "android"), []);
-  needs("src/postgres.ts", "linux");
+  const file = "src/sqlite/native.ts";
+  const key = "@typelith/db:" + file;
+  readFileSync(join(packageDir, file));
+  const permissions = nativeRequirements(createNodeCliHost(process.env), new Map([[key, { file: join(packageDir, file), packageDir }]]), new Set([key]), "android", new Set()).get("permissions") ?? [];
+  assert.deepEqual(permissions, []);
 });
 
 test("the runner of background tasks that the Android firmware names is an entry of its package", () => {

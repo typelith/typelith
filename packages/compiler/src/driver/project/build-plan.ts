@@ -48,8 +48,8 @@ export function usesNapi(fe: BackendInput): boolean {
 export function usesNetwork(fe: BackendInput): boolean {
   const { decls, reachableDefs } = fe.program, system = makeModuleKey("lith", "internal:system");
   const calls: readonly (readonly [string, readonly string[]])[] = [
-    ["Http", ["connectWebSocket", "fetch", "fetchFile", "fetchStream", "listen"]],
-    ["Net", ["bindUdp", "connectTcp", "connectTls", "listenTcp", "lookup"]],
+    ["Http", ["connectSessionTcp", "connectWebSocket", "fetch", "fetchFile", "fetchStream", "listen", "listenWithProtocol"]],
+    ["Net", ["bindUdp", "connectSocket", "connectTcp", "connectTls", "listenSocketTcp", "listenTcp", "lookup", "openUdpSocket", "resolveDns"]],
   ];
   return calls.some(([owner, names]) => {
     const cls = decls.resolveAndGet(makeDefKey(system, owner));
@@ -146,7 +146,8 @@ export async function runtimeLink(host: CliHost, tc: Toolchain, plan: Plan,
     count++;
   }
   for (const slot of selected.keys()) libs.push(...index.slots.get(slot)!.nativeLibs);
-  const links = linkRows(index.rows.filter(r => selected.has(r["shard"] as string)));
+  const links = linkRows(index.rows.filter(r => selected.has(r["shard"] as string)
+    && (typeof r["m"] !== "string" || plan.modules.has(r["m"]))));
   const napiExports = plan.napi ? host.join(index.dir, "exports") : undefined;
   return { tc: { ...tc, providerArchives: [...own, ...files.slice(1)], systemLibs: libs, napiExports },
     links, slots: selected, members };

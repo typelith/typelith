@@ -12,7 +12,7 @@ use tokio::sync::{mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
 lith::native_module!(name = "av", owner = "@lapisui/audio");
-lith::manifest!(r#"{"k":"link","os":"linux","shared":"liblapis_av.so","build":"node crates/lapis-av/native/build.mjs"}"#);
+lith::manifest!(r#"{"k":"link","m":"lith:native:av","os":"linux","shared":"liblapis_av.so","build":"node crates/lapis-av/native/build.mjs"}"#);
 
 const CLOSED: &str = "HARDWARE_UNAVAILABLE:player closed";
 struct Snapshot {

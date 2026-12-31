@@ -11,7 +11,7 @@ export function generateAppTypes(archive = process.env.LITH_LAPIS_ARCHIVE,
   const lith = fileURLToPath(new URL('../../', import.meta.url));
   const triple = rustTriple(process.platform, process.arch);
   const prefix = process.env.LITH_HOME ?? resolve(lith, 'out/toolchain', triple);
-  archive ??= resolve(prefix, 'lib/lith', triple, 'shards/lapis-core.a');
+  archive ??= resolve(prefix, 'lib/lith', triple, 'shards/runtime-lapis.a');
   const rows = archiveManifest(readFileSync(archive), archive);
   const app = appModulesOf(rows).find(mod => mod.specifier === 'lith:native:lapis');
   if (!app) throw new Error(`${archive}: no lith:native:lapis manifest`);

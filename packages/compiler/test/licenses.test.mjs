@@ -75,7 +75,7 @@ test("what lapis has of others: the texts and versions of the files the icons an
   assert.equal(read("lapis/licenses/lucide.txt"), read("lapis-compiler/data/LUCIDE-LICENSE.txt"));
   assert.equal(read("lapis/licenses/lith-mono.txt"), read("lapis-compiler/data/LITH-MONO-LICENSE.txt"));
   assert.equal(rows.find(r => r.name === "Lucide").version, /^# Lucide ([\d.]+)/.exec(read("lapis-compiler/data/lucide.txt"))[1]);
-  for (const pkg of ["lapis", "loro", "std"]) for (const row of JSON.parse(read(pkg + "/lith-licenses.json"))) for (const use of row.uses) {
+  for (const pkg of ["lapis", "std"]) for (const row of JSON.parse(read(pkg + "/lith-licenses.json"))) for (const use of row.uses) {
     // The build puts src/a.ts at dist/a.js; it generates icon-data.ts
     const [file, name] = use.replace(/^dist\/(.*)\.js/, "src/$1.ts").split("#");
     if (file === "src/host/native/icon-data.ts") continue;

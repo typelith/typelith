@@ -405,7 +405,7 @@ Programs: `tests/trace/own/deviation-numbering-system.ts`.
 
 ### #40 `statusText` is not transmitted
 
-A server sends the standard phrase of the status code, and a client derives `response.statusText` from the code. HTTP/2 and HTTP/3 have no such field.
+A server sends the standard phrase of the status code, and a client derives `response.statusText` from the code. HTTP/2 has no such field.
 
 Programs: `tests/trace/own/deviation-status-text.ts`.
 

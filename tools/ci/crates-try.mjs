@@ -30,7 +30,7 @@ for (const { file } of set) execFileSync("tar", ["-xzf", join(packed, file), "-C
 // The requirement that the README tells a user. It has to find what main publishes, which is a version before a release
 const [, requirement] = readFileSync(join(temp.path, "crates", `typelith-${version}`, "README.md"), "utf8").match(/^typelith = "(.+)"$/m);
 // What a user writes; only the place of the crates is another, since they are not published yet
-const crate = (name, source) => {
+const crate = (name, source, dependencies = "") => {
   put(name + "/Cargo.toml", `[package]
 name = "${name}"
 version = "0.1.0"
@@ -41,6 +41,7 @@ crate-type = ["staticlib"]
 
 [dependencies]
 typelith = "${requirement}"
+${dependencies}
 
 [patch.crates-io]
 ${CRATES.map(crate => `${crate} = { path = "../crates/${crate}-${version}" }`).join("\n")}
@@ -60,6 +61,23 @@ pub fn greet(name: String) -> lith::Result<String> {
 #[lith::export]
 pub async fn double(n: f64) -> lith::Result<f64> {
     Ok(n * 2.0)
+}
+
+/// What a module does with a Tokio of its own: a timer, a socket and a task, whatever the program did with the network.
+#[lith::export]
+pub async fn dial() -> lith::Result<String> {
+    async fn run() -> std::io::Result<String> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let address = listener.local_addr()?;
+        let server = tokio::spawn(async move { listener.accept().await?.0.write_all(b"dialled").await });
+        let mut said = String::new();
+        tokio::net::TcpStream::connect(address).await?.read_to_string(&mut said).await?;
+        server.await??;
+        Ok(said)
+    }
+    Ok(run().await.map_err(|e| e.to_string())?)
 }
 
 #[lith::export]
@@ -84,7 +102,7 @@ impl Counter {
         self.n
     }
 }
-`);
+`, 'tokio = { version = "1", features = ["io-util", "net", "rt", "time"] }\n');
 // The same Rust, the same dependencies: every symbol of these is in the other archive too
 crate("second", `lith::native_module!(name = "second", owner = "my-app");
 
@@ -118,10 +136,11 @@ run(".", lith, "init", "my-app", "--template", "cli");
 const manifest = JSON.parse(readFileSync(join(temp.path, "my-app/package.json"), "utf8"));
 put("my-app/package.json", JSON.stringify({ ...manifest, lith: { ...manifest.lith, lib: ["greeter", "second"].map(name => `../target/release/lib${name}.a`) } }, null, 2));
 cpSync(join(ROOT, "packages/db"), join(temp.path, "my-app/node_modules/@typelith/db"), { recursive: true, filter: path => !/[\\/](?:node_modules|test)$/.test(path) });
-put("my-app/src/main.ts", `import { adder, Counter, double, greet } from "lith:native:greeter";
+put("my-app/src/main.ts", `import { adder, Counter, dial, double, greet } from "lith:native:greeter";
 import { apply, greet as leave, half } from "lith:native:second";
 import { defineSchema } from "@typelith/db";
 import { openSync } from "@typelith/db/sqlite";
+import { serve } from "lith:http";
 
 console.log(greet("world"), leave("world"));
 console.log(await double(21), await half(21));
@@ -132,8 +151,13 @@ try { greet(""); } catch (error) { console.log(error instanceof Error ? error.me
 const schema = defineSchema({ dialect: "sqlite", migrations: [{ version: 1, name: "init", sql: "create table notes (id integer primary key);\\n" }] });
 openSync("./notes.sqlite", { schema }).close();
 console.log("a database beside them", new Intl.NumberFormat("en").format(1234.5));
+console.log(await dial());
+const server = await serve({ port: 0, fetch: () => new Response("fetched") });
+console.log(await (await fetch("http://127.0.0.1:" + server.port + "/")).text());
+console.log(await dial());
+await server.close();
 `);
-const wanted = "hello world bye world\n42 10.5\n42 6 6\nnobody to greet\na database beside them 1,234.5\n";
+const wanted = "hello world bye world\n42 10.5\n42 6 6\nnobody to greet\na database beside them 1,234.5\ndialled\nfetched\ndialled\n";
 run("my-app", lith, "check");
 for (const mode of ["--dev", "--release"]) {
   run("my-app", lith, "build", mode, "-o", "program");
