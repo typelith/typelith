@@ -196,7 +196,8 @@ function access(w: Writer, n: Node): number {
   if (named && isEnum(w, n)) return w.unsupported(n, ENUM_VALUE);
   if (!named && !isOptionalChain(n) && kind(of) !== K_SuperKeyword) {
     // `o[Symbol.iterator]`, and in the files of std `o["@@iterator"]`
-    const key = argumentExpression(n), symbol = w.names.wellKnownSymbol(key) !== undefined ? w.names.elementKey(key) : isStringLiteral(key) && w.names.stringKey(text(key)).symbol !== 0 ? w.names.stringKey(text(key)).name : undefined;
+    const key = argumentExpression(n), literal = isStringLiteral(key) ? w.names.stringKey(text(key), key) : undefined;
+    const symbol = literal === undefined ? w.names.elementKey(key) : literal.symbol !== 0 ? literal.name : undefined;
     if (symbol !== undefined) {
       const object = expr(w, of);
       return seg.node(HK_PROP, 0, w.memberValue(n), object, w.str(symbol), p);
@@ -230,7 +231,7 @@ function dataWrite(w: Writer, n: Node, key: string): number {
 /** `super.x`, `super[k]`: the receiver is the `this` of the class around */
 function superAccess(w: Writer, n: Node): number {
   const { u } = w, { c, seg } = u, p = u.pos(n), named = kind(n) === K_PropertyAccessExpression, writes = isWriteTarget(n);
-  const arg = named ? 0 as Node : argumentExpression(n), key = named ? w.names.keyOf(symbolAt(c, nodeName(n)), text(nodeName(n)), n) : writes ? literalKey(typeAt(c, arg)) : w.names.elementKey(arg);
+  const arg = named ? 0 as Node : argumentExpression(n), key = named ? w.names.keyOf(symbolAt(c, nodeName(n)), text(nodeName(n)), n) : writes ? w.names.constantKey(arg) : w.names.elementKey(arg);
   if (key === undefined && !writes) return w.unsupported(n, "`super[k]` with a non-constant key");
   const cls = containingClass(n), sym = cls ? u.symbolOf(cls) : 0 as Sym, type = sym ? w.declaredType(sym) : 0;
   if (!cls) u.unsupported(n, "`super.x` outside a class");
@@ -465,7 +466,7 @@ function chain(w: Writer, n: Node): number {
       break;
     case K_ElementAccessExpression: {
       const object = expr(w, expression(n)), key = argumentExpression(n);
-      if (isStringLiteral(key)) link = member(w, n, object, text(key), optional);
+      if (isStringLiteral(key)) link = member(w, n, object, w.names.stringKey(text(key), key).name, optional);
       else {
         const type = w.typeAt(n);
         link = seg.node(optional ? TK_OPT_ELEM : HK_ELEM, 0, type, object, expr(w, key), p);

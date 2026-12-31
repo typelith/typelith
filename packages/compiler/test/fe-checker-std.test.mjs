@@ -67,6 +67,25 @@ describe("real checker: std-internal globals and object-literal receivers", () =
     assert.match(await messages("(b as Box | Open).__n"), /the member __n, which is @internal in one type of the union and not in another/);
     assert.match(await messages("(b as { __n: number }).__n"), /an assertion to a type whose member __n is not @internal as it is in the value/);
   });
+  it("refuses a property name of a program that is a key of the compiler", async () => {
+    const lines = {
+      read: 'export const x = (new Map() as unknown as Record<string, unknown>)["@\\x02table"];',
+      write: '(new Map() as unknown as Record<string, unknown>)["@\\x02table"] = 1;',
+      optional: 'export const x = (new Map() as unknown as Record<string, unknown> | undefined)?.["@\\x02table"];',
+      pattern: 'export const { "@\\x02table": x } = new Map() as unknown as Record<string, unknown>;',
+      literal: 'export const x = { "@\\x02x": 1 };',
+      computed: 'export const x = { ["@\\x01iterator"]: 1 };',
+      field: 'export class X { "@\\x02f" = 1; }',
+      method: 'export class X { "@\\x01toPrimitive"(): number { return 1; } }',
+    };
+    for (const [name, line] of Object.entries(lines)) {
+      const { root, app } = makeRoot(line + "\n");
+      try {
+        const { diagnostics } = await compile(app);
+        assert.ok(diagnostics.some((d) => d.code === "TSS8001" && /the property key "@\\u000[12]\w+", whose first two characters mark keys of the compiler, is not supported/.test(d.message)), `${name}: ${formatDiags(diagnostics)}`);
+      } finally { rmSync(root, { recursive: true }); }
+    }
+  });
   it("binds std's private imports to their declaration keys and HIR intrinsics", async () => {
     const probe = 'import { is, str, meta } from "lith:internal:core";\n' + "export function kind(x: unknown): number { return is.string(x) ? str.len(x as string) : meta.stdBrand(x); }\n";
     const { root, app } = makeRoot('console.log("x");\n', { "src/probe.ts": probe });

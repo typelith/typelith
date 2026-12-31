@@ -91,10 +91,13 @@ export function splitDefKey(key: DefKey): { readonly moduleKey: ModuleKey; reado
 export const WELLKNOWN_KEY_PREFIX = "@\x01";
 /**
  * Property key of a member of the library that its class marks with `@internal` (lith:internal:core): `@\x02<name>`. Compiled code that
- * sees the declaration uses this key. No string of a program is one, so `in`, reflection and access by name do not find the member.
+ * sees the declaration uses this key. A program that writes such a key as a literal is refused (isReservedKey); one that computes it finds
+ * no member, because no row of a type has the key.
  */
 export const INTERNAL_KEY_PREFIX = "@\x02";
 export const isInternalKey = (key: string): boolean => key.startsWith(INTERNAL_KEY_PREFIX);
+/** The key of a property of the compiler's own, which a string of a program must not name. */
+export const isReservedKey = (key: string): boolean => key.startsWith(WELLKNOWN_KEY_PREFIX) || isInternalKey(key);
 
 // ---- 8-byte aligned buffers and views that Workers share without copying (SharedArrayBuffer) ----
 

@@ -1,4 +1,4 @@
-import { FLAG_WORKER_ENTRY } from "../../../hir/ids.ts";
+import { FLAG_WORKER_ENTRY, isReservedKey } from "../../../hir/ids.ts";
 // @typelith/compiler/fe t5-bind structured library binding and call / member / spread typing pass (exports runT5Bind).
 // Eliminates all 9 target TIR node kinds in place on WorkSeg (TK_REGEX, TK_PRIVATE_NAME, TK_SUPER_PROP,
 // TK_DELETE, TK_DYNAMIC_IMPORT, TK_OBJ_SPREAD, TK_OBJ_METHOD, TK_SPREAD, TK_CALL), and also does the static desugaring of this-preserving .call/.apply/.bind/Reflect.apply,
@@ -569,16 +569,15 @@ class T5Binder extends T5Containers {
     const impl = p !== undefined ? this.std!.staticCall(p, propName) : undefined;
     if (impl === undefined) return undefined;
     const key = rawArgs[1];
-    const literalKey = key !== undefined && (this.work.kindOf(key) === HK_LIT_STR || this.work.kindOf(key) === HK_LIT_NUM);
-    const namedGet = p === "Reflect" && propName === "get" && rawArgs.length === 2 && literalKey;
-    const namedSet = p === "Reflect" && propName === "set" && rawArgs.length === 3 && literalKey
-      && this.std?.ownerParts(inferExprType(this.work, rawArgs[0]!))?.has(OBJECT_PART) !== false
-      ? this.work.kindOf(key) === HK_LIT_STR ? readLitStr(this.work, this.work.at(key, HK_LIT_STR)) : String(readLitNum(this.work, this.work.at(key, HK_LIT_NUM)))
-      : undefined;
+    const literal = key === undefined ? undefined : this.work.kindOf(key) === HK_LIT_STR ? readLitStr(this.work, this.work.at(key, HK_LIT_STR))
+      : this.work.kindOf(key) === HK_LIT_NUM ? String(readLitNum(this.work, this.work.at(key, HK_LIT_NUM))) : undefined;
+    const namedGet = p === "Reflect" && propName === "get" && rawArgs.length === 2 && literal !== undefined;
+    const namedSet = p === "Reflect" && propName === "set" && rawArgs.length === 3 && literal !== undefined && !isReservedKey(literal)
+      && this.std?.ownerParts(inferExprType(this.work, rawArgs[0]!))?.has(OBJECT_PART) !== false ? literal : undefined;
     const out = this.stdDirect(callId, rawRecv, rawArgs, siteSig, resTy, impl.type, (args) => {
       const bool = this.typeTable.internBoolean();
       // The class value of an instance is found by the compiled read of the name, not by a member row.
-      if (namedGet && this.work.kindOf(key) === HK_LIT_STR && readLitStr(this.work, this.work.at(key, HK_LIT_STR)) === "constructor") {
+      if (namedGet && literal === "constructor") {
         const setup: StmtId[] = [];
         const target = this.snapshot(args[0]!, setup, this.typeTable.internUnknown(), "reflectTarget");
         const method = this.ed.litStr(this.typeTable.internString(), "get");

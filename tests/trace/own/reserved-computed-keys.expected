@@ -1,0 +1,10 @@
+read true
+in false
+in, a literal false
+has false
+get true
+hasOwn false
+write [1,2,1]
+delete 2
+symbol 2
+spread {"@\u0002table":1}

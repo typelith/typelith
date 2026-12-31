@@ -20,7 +20,7 @@ import {
 } from "../flags.gen.ts";
 import { SYM_ASYNC_DISPOSE, SYM_ASYNC_ITERATOR, SYM_DISPOSE, SYM_ITERATOR, SYM_TO_PRIMITIVE, SYM_TO_STRING_TAG } from "../../../hir/types/type-tags.ts";
 import { brandFieldName } from "../../../hir/tree/segment.ts";
-import { INTERNAL_KEY_PREFIX } from "../../../hir/ids.ts";
+import { INTERNAL_KEY_PREFIX, isReservedKey } from "../../../hir/ids.ts";
 import { isInternalMark } from "../decorators.ts";
 import { INTERNAL_PREFIX, Tree, WELL_KNOWN_SYMBOLS, aliasedClass, isAmbientModule, isClassLike, isStdKey, literalKey, skipParens } from "../nodes.ts";
 import { functionScope, outermost, stripTypeOnly } from "../subset/context.ts";
@@ -100,7 +100,8 @@ export class Names {
     return d !== undefined && this.u.isDeclared(d) ? text(nodeName(n)) : undefined;
   }
   /** The files of std and of the platform write a well-known symbol as the string "@@<name>". */
-  stringKey(name: string): MemberKey {
+  stringKey(name: string, at: Node = this.u.at): MemberKey {
+    if (this.u.isUser && isReservedKey(name)) this.u.unsupported(at, `the property key ${JSON.stringify(name)}, whose first two characters mark keys of the compiler,`);
     const symbol = this.u.isUser || !name.startsWith("@@") ? undefined : SYMBOL_CODES.get(name.slice(2));
     return symbol === undefined ? { name, symbol: 0 } : { name: SYMBOL_KEY + name.slice(2), symbol };
   }
@@ -152,13 +153,13 @@ export class Names {
   memberName(name: Node): string | undefined {
     if (!name) return undefined;
     switch (kind(name)) {
-      case K_StringLiteral: case K_NoSubstitutionTemplateLiteral: return this.stringKey(text(name)).name;
+      case K_StringLiteral: case K_NoSubstitutionTemplateLiteral: return this.stringKey(text(name), name).name;
       case K_PrivateIdentifier: return this.privateName(name);
       case K_Identifier: return this.isInternal(parent(name)) ? INTERNAL_KEY_PREFIX + text(name) : text(name);
       case K_NumericLiteral: return String(Number(text(name)));
       case K_ComputedPropertyName: {
         const symbol = this.wellKnownSymbol(expression(name));
-        return symbol !== undefined ? SYMBOL_KEY + symbol : literalKey(typeAt(this.u.c, expression(name)));
+        return symbol !== undefined ? SYMBOL_KEY + symbol : this.constantKey(expression(name));
       }
       default: return undefined;
     }
@@ -167,7 +168,12 @@ export class Names {
   elementKey(key: Node): string | undefined {
     const symbol = this.wellKnownSymbol(key);
     if (symbol !== undefined) return SYMBOL_KEY + symbol;
-    return kind(key) === K_StringLiteral || kind(key) === K_NoSubstitutionTemplateLiteral ? this.stringKey(text(key)).name : undefined;
+    return kind(key) === K_StringLiteral || kind(key) === K_NoSubstitutionTemplateLiteral ? this.stringKey(text(key), key).name : undefined;
+  }
+  /** The name that the literal type of a computed key fixes; undefined without one */
+  constantKey(key: Node): string | undefined {
+    const name = literalKey(typeAt(this.u.c, key));
+    return name === undefined ? undefined : this.stringKey(name, key).name;
   }
   /** The `name` that a property name gives a function or class; "" for a computed key that is no constant */
   functionName(name: Node): string {
