@@ -337,22 +337,24 @@ export function appDeclarations(mod: AppModule): string {
 }
 
 /** Host capabilities needed to write declaration files (a subset of DriverHost). */
-export type AppModuleWriter = Pick<DriverHost, "join" | "exists" | "mkdirp" | "writeFileAtomic">;
+export type AppModuleWriter = Pick<DriverHost, "join" | "readFileIfExists" | "mkdirp" | "writeFileAtomic">;
 
 /**
- * Writes each module declaration to `<dir>/<content hash>/lith-native-<name>.d.ts` and returns the entries for the front end. The path is content-addressed: the same manifest gives the same path, and an existing file is not rewritten.
+ * Writes each module declaration to `<dir>/<content hash>/lith-native-<name>.d.ts` and returns the entries for the front end. The path is content-addressed: the same manifest gives the same path, and a file that is there is not rewritten.
  * The content hash also goes into the front end project fingerprint (projectConfigHash), so a manifest change invalidates the TIR.
  */
 export function writeAppModules(host: AppModuleWriter, dir: string, mods: readonly AppModule[]): AppModuleFile[] {
   return mods.filter((mod) => !PLATFORM_MODULE_TABLE.has(mod.specifier)).map((mod) => {
-    const text = appDeclarations(mod);
+    const text = appDeclarations(mod), bytes = new TextEncoder().encode(text);
     const hash = sha256Utf8(text);
     const sub = host.join(dir, hash.slice(0, 32));
     const file = host.join(sub, `${mod.specifier.replaceAll(":", "-")}.d.ts`);
-    if (!host.exists(file)) {
+    const there = host.readFileIfExists(file);
+    if (there === undefined || there.length !== bytes.length || !there.every((byte, i) => byte === bytes[i])) {
       host.mkdirp(sub);
-      // Atomic write: concurrent builds share the cache root, so a reader sees a complete file or none.
-      host.writeFileAtomic(file, new TextEncoder().encode(text));
+      // Atomic write: concurrent builds share the cache root, so a reader sees a complete file or none. Not flushed to the disk, which on a
+      // busy one took a check a minute: what a power loss leaves is not this text, and is written again.
+      host.writeFileAtomic(file, bytes, false);
     }
     return { specifier: mod.specifier, ownerPackage: mod.ownerPackage, file, hash };
   });

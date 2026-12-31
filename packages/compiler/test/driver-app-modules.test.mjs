@@ -74,13 +74,13 @@ describe("driver/project/app-modules.ts: manifest to native app modules and decl
     assert.throws(() => appModulesOf([fn("lith:native:p", "lithapp_p_f", "f", [], num, { abi: "registers" })]), /unknown entry ABI registers/);
   });
 
-  it("writeAppModules: content addressed, the same manifest gives the same path, existing files are not rewritten", () => {
-    const files = new Map();
+  it("writeAppModules: content addressed, the same manifest gives the same path, only a file that a power loss cut is written again, and none is flushed", () => {
+    const files = new Map(), writes = [];
     const host = {
       join: (...p) => p.join("/"),
-      exists: (p) => files.has(p),
+      readFileIfExists: (p) => files.has(p) ? new TextEncoder().encode(files.get(p)) : undefined,
       mkdirp: () => {},
-      writeFileAtomic: (p, d) => files.set(p, new TextDecoder().decode(d)),
+      writeFileAtomic: (p, d, durable) => { writes.push(durable); files.set(p, new TextDecoder().decode(d)); },
     };
     const mods = appModulesOf(ROWS);
     const apps = writeAppModules(host, "/c", mods);
@@ -88,10 +88,14 @@ describe("driver/project/app-modules.ts: manifest to native app modules and decl
     const [a] = apps;
     assert.match(a.file, /^\/c\/[0-9a-f]{32}\/lith-native-demo\.d\.ts$/);
     assert.equal(files.get(a.file), appDeclarations(mods[1]));
-    files.set(a.file, "kept");
-    const [b] = writeAppModules(host, "/c", mods);
-    assert.deepEqual(b, a);
-    assert.equal(files.get(a.file), "kept");
+    assert.deepEqual(writeAppModules(host, "/c", mods), apps);
+    assert.deepEqual(writes, [false]);
+    const text = files.get(a.file);
+    for (const cut of ["", text.slice(0, 40), "\0".repeat(text.length)]) {
+      files.set(a.file, cut);
+      assert.deepEqual(writeAppModules(host, "/c", mods), apps);
+      assert.equal(files.get(a.file), text);
+    }
   });
 });
 
@@ -167,7 +171,7 @@ it("module ownership follows metadata in either order and participates in cache 
   assert.equal(direct[1].ownerPackage, row.owner);
   assert.throws(() => appModulesOf([...ROWS, { ...row, source: "lith:native:other", m: row.source }]), /name collision/);
   assert.deepEqual(mods, appModulesOf([row, ...ROWS]));
-  const host = { join: (...p) => p.join("/"), exists: () => true };
+  const host = { join: (...p) => p.join("/"), readFileIfExists: () => undefined, mkdirp() {}, writeFileAtomic() {} };
   const [file] = writeAppModules(host, "/cache", mods);
   assert.equal(file.specifier, row.m);
   assert.equal(file.ownerPackage, row.owner);
