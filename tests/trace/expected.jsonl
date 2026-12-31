@@ -1565,3 +1565,5 @@
 {"name":"own/errors-through-runtime","src":"42f44b74b2a11b8d","exit":0}
 {"name":"own/worker-uncaught-unheard","src":"ddd492be4e208445","exit":1,"uncaught":"Uncaught TypeError: thrown for last"}
 {"name":"own/worker-uncaught-value","src":"84c2a57620d0edf6","exit":0}
+{"name":"own/worker-uncaught-names","src":"3638b089a3ba4e61","exit":0}
+{"name":"own/unknown-key-on-new-object","src":"953c6893c463eb92","exit":0}

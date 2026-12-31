@@ -1296,6 +1296,7 @@ own/unit-migrations/toint32-literals
 own/unit-migrations/typedarray-index
 own/unit-migrations/unicode-case-mapping
 own/unit-migrations/value-types
+own/unknown-key-on-new-object
 own/url-basic
 own/url-host-ace
 own/url-search-params
@@ -1344,6 +1345,7 @@ own/worker-listener-ref
 own/worker-ns-reexport-order
 own/worker-once-and-on
 own/worker-sab
+own/worker-uncaught-names
 own/worker-uncaught-unheard
 own/worker-uncaught-value
 own/wpt-streams

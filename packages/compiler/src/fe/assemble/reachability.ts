@@ -314,7 +314,7 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
       return d !== undefined && (d.kind === DECL_METHOD || d.kind === DECL_GETTER || d.kind === DECL_SETTER) && (d.flags & DECL_FLAG_STATIC) === 0;
     });
   const keys = new OpenKeys((name) => selector(name), openNumericKeys, openMembers, keyFacts);
-  const shadows = new ShadowWrites(program, keyFacts);
+  const shadows = new ShadowWrites(program, segments, keyFacts);
   // The shadow probes t5 emits (shadow-writes.ts): only their keys can be shadowed in a way the program observes.
   const arrayCtor = std?.lib.get(stdLibKey("Array", "new"))?.def;
   const shadowReadDef = std?.lang.get("shadowRead");

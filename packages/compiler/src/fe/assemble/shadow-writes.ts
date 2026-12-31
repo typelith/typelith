@@ -11,17 +11,19 @@
 //    or a literal class instance is not one. Its own data is what the read already returns (a literal's member is own), so the
 //    probe never selects anything else there. An untraceable key on a receiver parameter is judged at each call site's argument
 //    (a spread copies any key, but into the fresh literal);
+//  - `new C(…)` as the receiver is an instance of exactly C, if no constructor returns another object: whatever the key is, it can only
+//    shadow a member of C or a base, so those names count;
 //  - anything else (an untraceable key on a receiver that can be a class object, an escaping key-forwarding function) opens: every
 //    name may be written, and every probe stays (`any`).
 // The runtime keeps its own flag (object/ext.rs SHADOWS, lithrt_object_shadows_any) for the probes that stay.
 // Zero node:* dependencies, zero TS enums, zero constructor parameter properties, zero module-level mutable state.
 
-import { asBindingId, asNodeId, asStrId, type BindingId, type NodeId } from "../../hir/ids.ts";
-import { inferExprType, readCaptureBinding, readElemSetIndex, readElemSetObject, readPropSetObject } from "../../hir/tree/ops.ts";
+import { asBindingId, asNodeId, asStrId, NO_NODE, type BindingId, type GlobalDeclId, type LocalTypeId, type ModuleKey, type NodeId } from "../../hir/ids.ts";
+import { forEachChild, inferExprType, readCaptureBinding, readElemSetIndex, readElemSetObject, readPropSetObject } from "../../hir/tree/ops.ts";
 import {
-  FLAG_PROP_SET_PRIVATE, FLAG_PROP_SET_STATIC_DATA, FLAG_PROP_SET_SUPER, HK_BLOCK_EXPR, HK_CAPTURE_GET, HK_CONVERT, HK_ELEM_SET, HK_LET, HK_LOCAL_GET, HK_LOCAL_SET, HK_NEW_DIRECT, HK_OBJECT_LIT, HK_PROP_SET,
+  FLAG_PROP_SET_PRIVATE, FLAG_PROP_SET_STATIC_DATA, FLAG_PROP_SET_SUPER, HK_BLOCK_EXPR, HK_CAPTURE_GET, HK_CONVERT, HK_ELEM_SET, HK_LET, HK_LIT_UNDEF, HK_LOCAL_GET, HK_LOCAL_SET, HK_NEW_DIRECT, HK_OBJECT_LIT, HK_PROP_SET, HK_RETURN,
 } from "../../hir/schema.ts";
-import { BIND_FLAG_BOXED, type TreeSeg, DECL_FLAG_LITERAL } from "../../hir/tree/segment.ts";
+import { BIND_FLAG_BOXED, type TreeSeg, DECL_FLAG_LITERAL, DECL_FLAG_STATIC } from "../../hir/tree/segment.ts";
 import { TY_CLASS, TY_POLY_THIS, TypeTable } from "../../hir/types/types.ts";
 import { OPEN_ALL, OpenKeys, isNumericName, mayBeClassObject, type KeyFacts, type KeyOwner } from "./open-keys.ts";
 import type { AssembledProgram } from "./program.ts";
@@ -55,11 +57,13 @@ export class ShadowWrites {
   private any = false;
   private numeric = false;
   private readonly program: AssembledProgram;
+  private readonly segments: ReadonlyMap<ModuleKey, TreeSeg>;
   private readonly fresh = new Map<TreeSeg, ReadonlySet<BindingId>>();
   readonly keys: OpenKeys;
 
-  constructor(program: AssembledProgram, facts: KeyFacts) {
+  constructor(program: AssembledProgram, segments: ReadonlyMap<ModuleKey, TreeSeg>, facts: KeyFacts) {
     this.program = program;
+    this.segments = segments;
     this.keys = new OpenKeys((name) => { this.names.add(name); }, () => { this.numeric = true; }, () => { this.any = true; },
       facts, (_owner, seg, recv) => this.classObject(seg, recv));
   }
@@ -106,8 +110,51 @@ export class ShadowWrites {
     const ty = inferExprType(seg, n);
     if (!mayBeClassObject(seg.types, ty)) return false;
     if (this.literalClass(seg.types.getType(TypeTable.unwrapLocalType(seg.types, ty)))) return false;
+    if (seg.kindOf(n) === HK_NEW_DIRECT && this.memberNames(seg, ty)) return false;
     const b = readBinding(seg, n);
     return b === undefined || !this.freshBindings(seg).has(b);
+  }
+
+  /**
+   * `new C(…)` of the class `ty` is an object of exactly C: then the names of the instance members of C and its bases count as written.
+   * False if C is not known, or if its constructor or that of a base may return another object, which can be of a derived class.
+   */
+  private memberNames(seg: TreeSeg, ty: LocalTypeId): boolean {
+    const { classes, decls } = this.program;
+    const t = seg.types.getType(TypeTable.unwrapLocalType(seg.types, ty));
+    const names: string[] = [];
+    let def = t?.tag === TY_CLASS ? t.def : undefined;
+    if (def === undefined) return false;
+    while (def !== undefined) {
+      const key = decls.canonicalDefKey(def), cls = classes.getClass(key), decl = decls.resolveAndGet(key);
+      if (cls === undefined || decl === undefined || (cls.ctorDeclId !== undefined && this.returnsObject(cls.ctorDeclId))) return false;
+      for (const id of decls.membersOf(decl.id)) {
+        const d = decls.getDecl(id);
+        if (d !== undefined && (d.flags & DECL_FLAG_STATIC) === 0) names.push(d.name);
+      }
+      def = cls.superDef;
+    }
+    for (const name of names) this.names.add(name);
+    return true;
+  }
+
+  /** Whether the constructor has a `return` with a value. One without a body is native and makes the object itself. */
+  private returnsObject(ctor: GlobalDeclId): boolean {
+    const d = this.program.decls.getDecl(ctor);
+    if (d === undefined) return true;
+    if (d.bodyNode === NO_NODE) return false;
+    const seg = this.segments.get(d.moduleKey);
+    if (seg === undefined) return true;
+    const returns = (n: NodeId): boolean => {
+      if (seg.kindOf(n) === HK_RETURN) {
+        const value = asNodeId(seg.slotA(n));
+        if (value !== NO_NODE && seg.kindOf(value) !== HK_LIT_UNDEF) return true;
+      }
+      let found = false;
+      forEachChild(seg, n, (c) => { found ||= c !== NO_NODE && returns(c); });
+      return found;
+    };
+    return returns(d.bodyNode);
   }
 
   private declaredClassField(seg: TreeSeg, recv: NodeId, name: string): boolean {
