@@ -525,7 +525,10 @@ export function produce(target, prefix, lithVersion, extensions = {}, { testProb
   const tools = packerIdentity(target, lithVersion, extensions, testProbes, linux);
   const sources = archiveSources(process.cwd());
   let built;
-  const output = () => built ??= cargoOutput(target, platform, extensions, testProbes, linux);
+  const output = () => {
+    if (!built) console.log(target, "shards: Cargo builds the runtime");
+    return built ??= cargoOutput(target, platform, extensions, testProbes, linux);
+  };
   if (shardsCurrent(dest, tools, sources, () => output().digest)) {
     console.log(target, "shards are current");
     // Other sources, the same Cargo output: only the stamp is new

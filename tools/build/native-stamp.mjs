@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
+import { hostTriple } from "../../packages/compiler/src/util/target.ts";
 import { compilerSourceHashes } from "../../packages/host-node/src/cache-inputs.mjs";
 
 const skip = new Set(["node_modules", "test", "bench", "target", "dist", ".git"]);
@@ -85,21 +86,20 @@ function toolFiles(prefix) {
       }
     }
   }
-  if (existsSync(join(prefix, "lib/lith"))) {
-    for (const name of readdirSync(join(prefix, "lib/lith"))) {
-      const dir = "lib/lith/" + name + "/";
-      tools.push(dir + "lithalloc.o");
-      if (existsSync(join(prefix, dir, "exports"))) {
-        for (const exp of readdirSync(join(prefix, dir, "exports"))) tools.push(dir + "exports/" + exp);
-      }
-      const index = join(prefix, dir, "manifest.json");
-      if (!existsSync(index)) tools.push(dir + "liblith.a", dir + "liblith.symbols.bin");
-      else {
-        tools.push(dir + "manifest.json", dir + "abi-manifest.json", dir + "licenses.json");
-        for (const shard of Object.values(JSON.parse(readFileSync(index, "utf8")).shards)) {
-          tools.push(dir + shard.path);
-          if (shard.symbols) tools.push(dir + shard.symbols);
-        }
+  // Not the runtimes of other targets, which programs are linked with but not lith
+  const dir = "lib/lith/" + hostTriple(process.platform, process.arch) + "/";
+  if (existsSync(join(prefix, dir))) {
+    tools.push(dir + "lithalloc.o");
+    if (existsSync(join(prefix, dir, "exports"))) {
+      for (const exp of readdirSync(join(prefix, dir, "exports"))) tools.push(dir + "exports/" + exp);
+    }
+    const index = join(prefix, dir, "manifest.json");
+    if (!existsSync(index)) tools.push(dir + "liblith.a", dir + "liblith.symbols.bin");
+    else {
+      tools.push(dir + "manifest.json", dir + "abi-manifest.json", dir + "licenses.json");
+      for (const shard of Object.values(JSON.parse(readFileSync(index, "utf8")).shards)) {
+        tools.push(dir + shard.path);
+        if (shard.symbols) tools.push(dir + shard.symbols);
       }
     }
   }

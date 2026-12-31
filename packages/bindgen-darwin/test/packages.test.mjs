@@ -90,6 +90,8 @@ test("capability packages on macOS, never asking for anything", { skip: process.
       for (const stream of [packaging.stdout, packaging.stderr]) stream.setEncoding("utf8").on("data", text => { said += text; });
       assert.ok(await closedWithin(packaging, 900_000), "the packaging takes more than 15 minutes:\n" + said);
       assert.equal(packaging.exitCode, 0, said);
+      for (const [line] of said.matchAll(/^(?:STEP|.*Cargo builds) .*$/gm)) console.log(line);
+      assert.doesNotMatch(said, /^\[lith\] building it/m, "the packaging of an app builds no compiler");
     }
     const run = (exe) => {
       const out = spawnSync(exe, { encoding: "utf8", timeout: 60_000 });

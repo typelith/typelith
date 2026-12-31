@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { zstdCompressSync } from "node:zlib";
+import { hostTriple } from "../../packages/compiler/src/util/target.ts";
 import { produce } from "../build/liblith-cas.mjs";
 import { coreReasons, auditSymbols, explainedIn } from "./privacy.mjs";
 
@@ -37,12 +38,14 @@ export function install(prefix, target) {
       writeFileSync(join(temp, distribution), compressed);
       descriptors.push({ key, target: rust, ...info, distribution, compressedSha256: hash(compressed), privacy });
     }
-    run("xcrun", ["--sdk", sdkName, "clang", "-target", llvmTriple, "-O2", "-c",
+    // The prefix has that of the host, and lith is linked with it: another one would make lith out of date
+    const allocator = join(dest, "lithalloc.o"), own = rust === hostTriple(process.platform, process.arch) && existsSync(allocator);
+    if (!own) run("xcrun", ["--sdk", sdkName, "clang", "-target", llvmTriple, "-O2", "-c",
       "crates/lith-runtime/allocator/system.c", "-o", join(temp, "lithalloc.o")]);
     for (const d of descriptors) {
       renameSync(join(temp, d.distribution), join(shards, d.distribution));
     }
-    renameSync(join(temp, "lithalloc.o"), join(dest, "lithalloc.o"));
+    if (!own) renameSync(join(temp, "lithalloc.o"), allocator);
     writeFileSync(join(shards, "distribution.json"), JSON.stringify(descriptors, null, 2));
     cpSync("crates/lapis-host/include", join(dest, "include"), { recursive: true });
     return descriptors;
