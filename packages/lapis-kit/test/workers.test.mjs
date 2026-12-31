@@ -33,7 +33,7 @@ test('renderTest on Node uses the same screens and assertions as lith test', asy
 // A dev build and a release one register the classes, icons and fonts in different ways.
 describe('workers', { concurrency: availableParallelism() }, () => {
   for (const mode of [[], ['--release']]) test(['windows of several test files, each in its Worker, have their styles', ...mode].join(' '), async () => {
-    const run = await new Promise(done => execFile(nativeLith(), ['test', ...mode, '--jobs', '2', '.'], { cwd: join(project, 'workers'), encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 26,
+    const run = await new Promise(done => execFile(nativeLith(), ['test', ...mode, '.'], { cwd: join(project, 'workers'), encoding: 'utf8', timeout: 600000, maxBuffer: 1 << 26,
       env: { ...process.env, LITH_UI_WINDOW: '0', LITH_UI_RENDERER: 'reference' } }, (error, stdout, stderr) => done({ status: error ? error.code ?? error.signal : 0, stdout, stderr })));
     assert.equal(run.status, 0, run.stdout + run.stderr);
     assert.doesNotMatch(run.stderr, /unknown class/);
