@@ -242,6 +242,8 @@ it("grows MIR extra storage and clones it without sharing the live buffer", () =
   clone.extra.set(0, 42);
   assert.equal(body.extra.get(0), -68);
   assert.throws(() => clone.extra.get(words.length + 1), RangeError);
+  assert.throws(() => clone.extra.set(words.length + 1, 0), RangeError);
+  assert.throws(() => body.op(body.instCount), /IntVec index 0 out of bounds 0/);
 });
 
 it("programTypeContext.expandIface expands non-generic interfaces from the frozen pool with zero allocation", async () => {
