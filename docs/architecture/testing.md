@@ -59,7 +59,7 @@ Never edit an existing expectation to make a run pass. A removal from the pass l
 
 `tests/ext` pins third-party suites that are run by hand. When one finds a defect, add a minimal program to `tests/trace`.
 
-Performance is guarded by instruction counts (`node tools/gates.mjs --step compiler/instructions`); `node tools/bench.mjs` measures.
+Performance is guarded by instruction counts (`node tools/gates.mjs --step compiler/instructions`); `node tools/bench.mjs` measures, and `tools/bench/operations/layouts.mjs` tells a slower runtime from one whose functions only lie elsewhere.
 
 ## Formal verification
 
