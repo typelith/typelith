@@ -1,4 +1,4 @@
-// @deviation: #64, #78 — a computed "constructor" on a plain object, and `constructor` of a function and of Object.create(null)
+// @deviation: #64, #81 — a computed "constructor" on a plain object, and `constructor` of a function and of Object.create(null)
 const constructorOf = (v: unknown): unknown => (v as { constructor: unknown }).constructor;
 class Point {}
 console.log("function", constructorOf(() => 1), "class", constructorOf(Point));

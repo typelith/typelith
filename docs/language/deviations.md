@@ -450,7 +450,7 @@ The number that a `DOMException` has as its `code` is there, and errors of the s
 
 Programs: `tests/trace/own/deviation-web-error-codes.ts`.
 
-### #78 `constructor` of a function and of `Object.create(null)`
+### #81 `constructor` of a function and of `Object.create(null)`
 
 `constructor` of a function or a class, read from a value of an open type such as `unknown`, is `undefined`, where JavaScript gives `Function`. `Function` is not a value here.
 
