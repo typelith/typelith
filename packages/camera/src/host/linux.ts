@@ -14,6 +14,17 @@ const desktop = "org.freedesktop.portal.Desktop";
 const path = "/org/freedesktop/portal/desktop";
 function camera() { return Camera.proxy(session, desktop, path); }
 
+async function present(proxy: Camera): Promise<void> {
+  let found: boolean;
+  try {
+    found = await proxy.getIsCameraPresent();
+  } catch (error) {
+    // what GDBus answers for a property of an interface that the portal does not have (no back end asks for access)
+    throw dbusErrorName(error) === "org.freedesktop.DBus.Error.InvalidArgs" ? new PlatformError("UNSUPPORTED_OS", error) : error;
+  }
+  if (!found) throw new PlatformError("HARDWARE_UNAVAILABLE");
+}
+
 function failure(error: unknown): PlatformError {
   if (error instanceof PlatformError && error.code !== "INTERNAL") return error;
   const name = dbusErrorName(error);
@@ -26,7 +37,7 @@ function failure(error: unknown): PlatformError {
 export async function getPermission(): Promise<"prompt" | "granted" | "denied"> {
   try {
     const proxy = camera();
-    if (!await proxy.getIsCameraPresent()) throw new PlatformError("HARDWARE_UNAVAILABLE");
+    await present(proxy);
     fds.close(await proxy.openPipeWireRemote(new Map()));
     return "granted";
   } catch (error) {
@@ -42,7 +53,7 @@ export async function openRemote(): Promise<number> {
   const closing = window?.mounted ? window.closing : undefined;
   try {
     const proxy = camera();
-    if (!await proxy.getIsCameraPresent()) throw new PlatformError("HARDWARE_UNAVAILABLE");
+    await present(proxy);
     const timeout = new AbortController();
     const signal = closing ? AbortSignal.any([closing, timeout.signal]) : timeout.signal;
     let timer: ReturnType<typeof setTimeout> | undefined;
