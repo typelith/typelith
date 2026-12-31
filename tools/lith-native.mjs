@@ -293,13 +293,13 @@ function relocatable() {
     const run = build.code === 0 ? timed(join(dir, "hello" + EXE), [], { cwd: dir }) : undefined;
     const node = timed(process.execPath, [join(dir, "hello.ts")], { cwd: dir });
     // A project with a macro builds its MacroWorker program from the copy's own compiler sources
-    mkdirSync(join(dir, "macro-pkg"), { recursive: true });
-    mkdirSync(join(dir, "app"), { recursive: true });
-    writeFileSync(join(dir, "macro-pkg/package.json"), JSON.stringify({ name: "macro-pkg", type: "module", exports: "./api.ts" }));
-    writeFileSync(join(dir, "macro-pkg/api.ts"), 'export { tag } from "./macro.js" with { type: "macro" };\n');
-    writeFileSync(join(dir, "macro-pkg/macro.ts"), 'import { defineMacro, TK_CALL } from "@typelith/compiler/macro-sdk";\n'
+    const pkg = join(dir, "app/node_modules/macro-pkg");
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "macro-pkg", type: "module", exports: "./api.ts" }));
+    writeFileSync(join(pkg, "api.ts"), 'export { tag } from "./macro.js" with { type: "macro" };\n');
+    writeFileSync(join(pkg, "macro.ts"), 'import { defineMacro, TK_CALL } from "@typelith/compiler/macro-sdk";\n'
       + 'export const tag = defineMacro<(x: number) => number>(({ reader, editor, site }) => editor.replaceNode(site, editor.moveNode(reader.readCallArgs(reader.at(site, TK_CALL))[0]!)));\n');
-    writeFileSync(join(dir, "app/package.json"), JSON.stringify({ name: "app", type: "module", dependencies: { "macro-pkg": "file:../macro-pkg" } }));
+    writeFileSync(join(dir, "app/package.json"), JSON.stringify({ name: "app", type: "module", dependencies: { "macro-pkg": "*" } }));
     writeFileSync(join(dir, "app/main.ts"), 'import { tag } from "macro-pkg";\n' + src.replace("counter(1)", "counter(tag(1))"));
     const macro = timed(lith, ["build", "main.ts", "-o", "main" + EXE, "--jobs", "1"], { cwd: join(dir, "app"), env });
     const macroRun = macro.code === 0 ? timed(join(dir, "app", "main" + EXE), [], { cwd: dir }) : undefined;
