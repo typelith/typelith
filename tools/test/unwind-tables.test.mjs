@@ -53,7 +53,7 @@ unsigned c_dead(fn f, unsigned n) { int mark __attribute__((cleanup(left))) = 8;
 const MAIN = `void probe(unsigned); void twice(void); int main(int argc, char **argv) { if (argc > 1) twice(); else { probe(1); probe(5); } return 0; }`;
 
 const run = (command, ...args) => execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-const tableBytes = file => Number(/^\.gcc_except_table\s+(\d+)/m.exec(run("llvm-size", "-A", "-d", file))?.[1] ?? 0);
+const tableBytes = file => parseInt(/\] \.gcc_except_table\s+PROGBITS\s+\w+ \w+ (\w+)/.exec(run("llvm-readelf", "-SW", file))?.[1] ?? "0", 16);
 
 test("a linked exception table goes with its function, and every panic still arrives", { skip: process.platform !== "linux" && "requires Linux, whose objects are ELF" }, () => {
   using work = mkdtempDisposableSync(join(tmpdir(), "unwind-tables-"));
