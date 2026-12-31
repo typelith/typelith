@@ -134,27 +134,7 @@ impl UiStyle {
         }
     }
     pub fn modes_above(&self, d: &mut StyleProps, u: u32) -> bool {
-        (((((((((((((((((((((d.w_mode) as u32 > u)
-            || ((d.h_mode) as u32 > u))
-            || ((d.min_w_mode) as u32 > u))
-            || ((d.max_w_mode) as u32 > u))
-            || ((d.min_h_mode) as u32 > u))
-            || ((d.max_h_mode) as u32 > u))
-            || ((d.basis_mode) as u32 > u))
-            || ((d.inset_t_mode) as u32 > u))
-            || ((d.inset_r_mode) as u32 > u))
-            || ((d.inset_b_mode) as u32 > u))
-            || ((d.inset_l_mode) as u32 > u))
-            || ((d.pad_t_mode) as u32 > u))
-            || ((d.pad_r_mode) as u32 > u))
-            || ((d.pad_b_mode) as u32 > u))
-            || ((d.pad_l_mode) as u32 > u))
-            || ((d.mar_t_mode) as u32 > u))
-            || ((d.mar_r_mode) as u32 > u))
-            || ((d.mar_b_mode) as u32 > u))
-            || ((d.mar_l_mode) as u32 > u))
-            || ((d.gap_x_mode) as u32 > u))
-            || ((d.gap_y_mode) as u32 > u)
+        d.lengths().iter().any(|&(m, _)| m as u32 > u)
     }
     pub fn rel_of_modes(&self, d: &mut StyleProps) -> u32 {
         d.lengths().iter().fold(0, |rel, &(m, v)| rel | self.rel_of(m as u32, v))
