@@ -734,50 +734,10 @@ export function programViewOf(
   return view;
 }
 
-export interface ProgramViewOverrides {
-  readonly decl?: ProgramView["decl"];
-  readonly fnInfo?: ProgramView["fnInfo"];
-  readonly returnsNothing?: ProgramView["returnsNothing"];
-  readonly allClasses?: (() => readonly ClassView[]) | undefined;
-  readonly globals?: (() => readonly GlobalView[]) | undefined;
-  readonly stdGlobalClasses?: (() => ReadonlyMap<string, string>) | undefined;
-}
+export type ProgramViewOverrides = Partial<Pick<ProgramView, "decl" | "fnInfo" | "returnsNothing" | "allClasses" | "globals" | "stdGlobalClasses">>;
 
-/** Wraps a ProgramView with overridden queries without spreading object-literal method shorthands in Stage 2. */
+/** `base` with some of its queries answered otherwise. */
 export function overrideProgramView(base: ProgramView, overrides: ProgramViewOverrides): ProgramView {
-  return {
-    target: base.target,
-    projections: base.projections,
-    mayShadow: base.mayShadow,
-    hotLayout: base.hotLayout,
-    debugInfo: base.debugInfo,
-    inspect: base.inspect,
-    inspectConsole: base.inspectConsole,
-    certScratch: base.certScratch,
-    reachableDefs: base.reachableDefs,
-    overloads: base.overloads,
-    types: base.types,
-    subtypeCtx: base.subtypeCtx,
-    initOrder: base.initOrder,
-    entryInitOrders: base.entryInitOrders,
-    toGlobalType: (moduleKey, local) => base.toGlobalType(moduleKey, local),
-    decl: overrides.decl ?? ((defKey) => base.decl(defKey)),
-    switchKey: (defKey) => base.switchKey(defKey),
-    classInfo: (defKey) => base.classInfo(defKey),
-    allClasses: overrides.allClasses ?? ((modules) => base.allClasses(modules)),
-    globals: overrides.globals ?? (() => base.globals()),
-    canonical: (defKey) => base.canonical(defKey),
-    langItem: (name) => base.langItem(name),
-    langDefs: () => base.langDefs(),
-    fnInfo: overrides.fnInfo ?? ((defKey) => base.fnInfo(defKey)),
-    returnsNothing: overrides.returnsNothing ?? base.returnsNothing,
-    makesErrors: (defKey) => base.makesErrors(defKey),
-    staticMembers: (cls) => base.staticMembers(cls),
-    stdGlobalClasses: overrides.stdGlobalClasses ?? (() => base.stdGlobalClasses()),
-    stdConstructor: (name) => base.stdConstructor?.(name),
-    stdOwnerMembers: (owner) => base.stdOwnerMembers?.(owner) ?? [],
-    stdPrototypeMethod: (owner, name) => base.stdPrototypeMethod(owner, name),
-    stdStaticHolders: (name) => base.stdStaticHolders?.(name) ?? new Set(),
-  };
+  return { ...base, ...overrides };
 }
 
