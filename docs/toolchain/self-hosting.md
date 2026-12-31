@@ -66,6 +66,8 @@ node tools/lith-native.mjs release <directory> --version <v> --llvm <llvm>
 | `<directory>/` | OCI layout, for a registry |
 | `<directory>.tar` | Offline bundle, for `lith toolchain import` and `LITH_BOOTSTRAP` |
 
+The compile cache of the toolchain is made on the way (`tools/build/shipped-cache.mjs`). The `lith` of the release compiles a list of small programs with the files of the release and an empty cache, and the macro programs that this leaves are packed. Then the same toolchain, at another place and for another user, has to compile the list again without compiling a macro. That check runs on the machine that packs. Whoever changes what the key of a macro program is made of also shows once that a second machine, with another processor and another version of the system, finds the programs.
+
 `node tools/build/release-oci.mjs --join <version> <new directory> <directory>...` makes one layout of the releases of several targets, which is what a registry gets under the tag `<version>`. It prints the `tools/build/bootstrap.json` that names it. The layers are described in [native toolchain](native-toolchain.md#the-form-of-a-release).
 
 The compiler in it is stage 2. On Linux everything is linked against glibc 2.31. `llvm-release.mjs` takes LLVM from the packages of conda-forge, with the libraries they load; a release holds no LLVM, its `release.json` names the packages of `tools/build/llvm.json`. The builds of llvm.org have no `libLLVM` on Linux.

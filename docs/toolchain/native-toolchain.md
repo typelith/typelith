@@ -159,7 +159,7 @@ A version is a tag that names an OCI index with a manifest for each platform. Ea
 
 | Layer | Content |
 | --- | --- |
-| `lith` | `bin/lith`, the remote ORC library, notices |
+| `lith` | `bin/lith`, the remote ORC library, the [compile cache](self-hosting.md#packing-a-release) for this `lith`, notices |
 | `sdk` | Standard library, base tsconfig, compiler sources and LLVM bindings that macros are compiled with, Android sources. The same on every platform |
 | `runtime` | Manifests, symbol indexes, allocator, licences and `shards/runtime.a` |
 | `runtime-lapis` | `shards/runtime-lapis.a` for Lapis UI programs |
