@@ -6,7 +6,7 @@ import type { __ServeHandler } from "../web/fetch-server.js";
 import { WebSocket as WebSocketImpl } from "../web/websocket.js";
 import type { DnsServer } from "./dns.js";
 import { connect as connectSocket, type Socket, type SocketAddress, type SocketListener } from "./sockets.js";
-import { __SocketBase, __SocketListenerBase } from "./sockets-listener.js";
+import { __asSocketBase, __asSocketListenerBase } from "./sockets-listener.js";
 
 export type HttpProtocol = "auto" | "h1" | "h2";
 
@@ -146,7 +146,7 @@ class FetcherImpl implements Fetcher {
   async fetch(input: Request | URL | string, init?: RequestInit): Promise<Response> {
     if (this.#closedFlag) throw new TypeError("Fetcher is closed");
     const session = await this.#sessionPromise;
-    return (await __fetchWithSession(session, input, init, this.#defaultBase)) as Response;
+    return await (__fetchWithSession(session, input, init, this.#defaultBase) as unknown as globalThis.Promise<Response>);
   }
 
   async close(): Promise<void> {
@@ -165,6 +165,22 @@ class FetcherImpl implements Fetcher {
   }
 }
 
+/** A session over a socket of lith:sockets or any pair of streams. On "auto", ALPN decides for HTTP/2. */
+async function sessionOverStreams(
+  pair: ReadableWritablePair<Uint8Array, Uint8Array>,
+  alpn: string | undefined,
+  authority: string,
+  tls: boolean,
+  protocol: HttpProtocol,
+): Promise<HttpSession> {
+  const sock = __asSocketBase(pair);
+  const untaken = sock !== null ? await sock.__takeNativeIfUntouched() : null;
+  const { readable, writable } = untaken ?? { readable: pair.readable, writable: pair.writable };
+  const ids = __acquireStreamPairHandoffs(readable as ReadableStream<unknown>, writable as unknown as WritableStream<unknown>);
+  const agreed: HttpProtocol = protocol === "auto" && alpn === "h2" ? "h2" : protocol;
+  return await Http.connectSessionStream(ids.readId, ids.writeId, authority, tls, agreed);
+}
+
 /**
  * Creates a dedicated HTTP/1.1 or HTTP/2 `Fetcher` bound to a TCP/TLS endpoint,
  * Unix domain socket / Windows Named Pipe (`{ path }`), `lith:sockets` `Socket`,
@@ -176,17 +192,14 @@ export function createFetcher(
 ): Fetcher {
   const protocol = parseProtocol(options?.protocol);
 
-  if (transport instanceof __SocketBase || isStreamTransport(transport)) {
-    const sock = transport instanceof __SocketBase ? transport : null;
-    const pairSource = transport as unknown as ReadableWritablePair<Uint8Array, Uint8Array>;
+  const sock = __asSocketBase(transport);
+  if (sock !== null || isStreamTransport(transport)) {
     const authority = options?.serverName ?? (sock !== null && sock.__defaultHost !== "" ? sock.__defaultHost : "localhost");
     const isTls = options?.tls ?? (sock !== null ? sock.__tls : false);
     const defaultBase = `${isTls ? "https" : "http"}://${authority}`;
     const sessionPromise = (async (): Promise<HttpSession> => {
-      const untaken = sock !== null ? await sock.__takeNativeIfUntouched() : null;
-      const pair = untaken ?? { readable: pairSource.readable, writable: pairSource.writable };
-      const ids = __acquireStreamPairHandoffs(pair.readable, pair.writable);
-      return await Http.connectSessionStream(ids.readId, ids.writeId, authority, isTls, protocol);
+      const alpn = sock !== null ? (await (transport as unknown as Socket).opened).alpn : undefined;
+      return await sessionOverStreams(transport as unknown as ReadableWritablePair<Uint8Array, Uint8Array>, alpn, authority, isTls, protocol);
     })();
     return new FetcherImpl(sessionPromise, defaultBase);
   }
@@ -234,19 +247,11 @@ export function createFetcher(
     );
     const sessionPromise = (async (): Promise<HttpSession> => {
       const info = await sock.opened;
-      const negotiatedProto: HttpProtocol =
-        tls && protocol === "auto"
-          ? (info.alpn === "h2" ? "h2" : "h1")
-          : protocol;
       if (tls && protocol === "h2" && info.alpn !== "h2") {
         await sock.close();
         throw new Error("Server did not negotiate ALPN h2");
       }
-      const sockBase = sock as unknown as __SocketBase;
-      const untaken = await sockBase.__takeNativeIfUntouched();
-      const pair = untaken ?? { readable: sock.readable, writable: sock.writable };
-      const ids = __acquireStreamPairHandoffs(pair.readable, pair.writable);
-      return await Http.connectSessionStream(ids.readId, ids.writeId, authority, tls, negotiatedProto);
+      return await sessionOverStreams(sock, info.alpn, authority, tls, protocol);
     })();
     return new FetcherImpl(sessionPromise, defaultBase);
   }
@@ -272,7 +277,7 @@ export async function serve(initOrOptions: ServeInit | ServeOptions, handler?: S
     const v = initOrOptions;
     const fn = handler ?? v.fetch;
     if (typeof fn !== "function") throw new TypeError("serve: the handler must be a function");
-    const impl = v.listener instanceof __SocketListenerBase ? v.listener : null;
+    const impl = __asSocketListenerBase(v.listener);
     const nativeServer = impl !== null ? impl.__takeServer() : null;
     if (nativeServer === null) {
       throw new TypeError("serve: invalid or already consumed SocketListener");
@@ -291,21 +296,15 @@ export async function serve(initOrOptions: ServeInit | ServeOptions, handler?: S
     return __startServerFromListener(httpListener, fn as unknown as __ServeHandler, tls !== undefined || (impl !== null && impl.__tls)) as unknown as Server;
   }
 
-  if (
-    initOrOptions !== null &&
-    typeof initOrOptions === "object" &&
-    "stream" in initOrOptions &&
-    initOrOptions.stream instanceof __SocketBase
-  ) {
-    const v = initOrOptions;
-    const sock = v.stream as unknown as __SocketBase;
-    const untaken = await sock.__takeNativeIfUntouched();
+  if (initOrOptions !== null && typeof initOrOptions === "object" && "stream" in initOrOptions) {
+    const sock = __asSocketBase(initOrOptions.stream);
+    const untaken = sock !== null ? await sock.__takeNativeIfUntouched() : null;
     if (untaken !== null) {
-      return (await __serve({ ...v, stream: untaken }, handler)) as unknown as Server;
+      return await (__serve({ ...initOrOptions, stream: untaken }, handler) as unknown as globalThis.Promise<Server>);
     }
   }
 
-  return (await __serve(initOrOptions, handler)) as unknown as Server;
+  return await (__serve(initOrOptions, handler) as unknown as globalThis.Promise<Server>);
 }
 
 // If-None-Match uses weak comparison. A comma inside an opaque tag is data.

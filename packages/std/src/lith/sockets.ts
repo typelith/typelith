@@ -187,7 +187,8 @@ function toBytes(source: BufferSource): Uint8Array {
   if (source instanceof Uint8Array) return source;
   if (source instanceof ArrayBuffer) return new Uint8Array(source);
   if (ArrayBuffer.isView(source)) {
-    return new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+    const view = source as ArrayBufferView;
+    return new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
   }
   throw new TypeError("Expected a BufferSource");
 }
@@ -205,13 +206,8 @@ function createImmediateSocketStreams(
   nativeWritable: WritableStream<Uint8Array>,
   allowHalfOpen: boolean,
 ): DeferredPair {
-  let closeResolve!: () => void;
-  let closeReject!: (e: unknown) => void;
+  const { promise: closed, resolve: closeResolve, reject: closeReject } = Promise.withResolvers<void>();
   let settled = false;
-  const closed = new Promise<void>((res, rej) => {
-    closeResolve = res;
-    closeReject = rej;
-  });
   const finishOk = (): void => {
     if (!settled) {
       settled = true;
@@ -267,13 +263,8 @@ function createDeferredSocketStreams(
   readonly close: () => Promise<void>;
   readonly takeNativeIfUntouched: () => Promise<{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array> } | null>;
 } {
-  let closeResolve!: () => void;
-  let closeReject!: (e: unknown) => void;
+  const { promise: closed, resolve: closeResolve, reject: closeReject } = Promise.withResolvers<void>();
   let closedSettled = false;
-  const closed = new Promise<void>((res, rej) => {
-    closeResolve = res;
-    closeReject = rej;
-  });
   const finishOk = (): void => {
     if (!closedSettled) {
       closedSettled = true;
@@ -539,7 +530,7 @@ class SocketImpl extends __SocketBase implements Socket {
     }> => {
       const untaken = await takeNative();
       const pair = untaken ?? { readable: this.readable, writable: this.writable };
-      const ids = __acquireStreamPairHandoffs(pair.readable, pair.writable);
+      const ids = __acquireStreamPairHandoffs(pair.readable as ReadableStream<unknown>, pair.writable as unknown as WritableStream<unknown>);
       const tlsConn = await Net.upgradeTlsSocket(ids.readId, ids.writeId, serverName, alpn, ca);
       return {
         readable: tlsConn.readable()!,
@@ -588,7 +579,7 @@ export function connect(
       }
       const alpn = options?.alpn ? Array.from(options.alpn) : [];
       const ca = options?.ca ?? "";
-      const ids = __acquireStreamPairHandoffs(target.readable, target.writable);
+      const ids = __acquireStreamPairHandoffs(target.readable as ReadableStream<unknown>, target.writable as unknown as WritableStream<unknown>);
       const connecting = Net.upgradeTlsSocket(ids.readId, ids.writeId, defaultHost, alpn, ca).then((conn) => ({
         readable: conn.readable()!,
         writable: conn.writable()!,
@@ -693,22 +684,20 @@ class SocketListenerImpl extends __SocketListenerBase implements SocketListener 
   #handle: SocketServer;
   #allowHalfOpen: boolean;
   #closedFlag = false;
-  #resolveClosed!: () => void;
+  readonly #closing = Promise.withResolvers<void>();
 
   constructor(handle: SocketServer, allowHalfOpen: boolean, tls: boolean) {
     super(tls, () => {
       if (this.#closedFlag) return null;
       this.#closedFlag = true;
-      this.#resolveClosed();
+      this.#closing.resolve();
       return this.#handle;
     });
     this.#handle = handle;
     this.#allowHalfOpen = allowHalfOpen;
     this.address = handle.address();
     this.port = handle.port;
-    this.closed = new Promise<void>((res) => {
-      this.#resolveClosed = res;
-    });
+    this.closed = this.#closing.promise;
   }
 
   async accept(): Promise<Socket> {
@@ -734,7 +723,7 @@ class SocketListenerImpl extends __SocketListenerBase implements SocketListener 
     if (!this.#closedFlag) {
       this.#closedFlag = true;
       this.#handle.close();
-      this.#resolveClosed();
+      this.#closing.resolve();
     }
     return this.closed;
   }
@@ -788,8 +777,7 @@ export class UDPSocket implements AsyncDisposable {
   readonly closed: Promise<void>;
   #handlePromise: Promise<UdpSocketHandle>;
   #closedFlag = false;
-  #resolveClosed!: () => void;
-  #rejectClosed!: (e: unknown) => void;
+  readonly #closing = Promise.withResolvers<void>();
   #closedSettled = false;
 
   constructor(options?: UDPSocketOptions) {
@@ -804,22 +792,19 @@ export class UDPSocket implements AsyncDisposable {
     const remotePort = options?.remotePort === undefined ? 0 : checkPort(options.remotePort, false);
     const dns = __encodeDnsServers(options?.dns?.servers);
 
-    this.closed = new Promise<void>((res, rej) => {
-      this.#resolveClosed = res;
-      this.#rejectClosed = rej;
-    });
+    this.closed = this.#closing.promise;
     this.closed.catch(() => undefined);
 
     const finishOk = (): void => {
       if (!this.#closedSettled) {
         this.#closedSettled = true;
-        this.#resolveClosed();
+        this.#closing.resolve();
       }
     };
     const finishErr = (e: unknown): void => {
       if (!this.#closedSettled) {
         this.#closedSettled = true;
-        this.#rejectClosed(e);
+        this.#closing.reject(e);
       }
     };
 
@@ -920,7 +905,7 @@ export class UDPSocket implements AsyncDisposable {
         handle.close();
         if (!this.#closedSettled) {
           this.#closedSettled = true;
-          this.#resolveClosed();
+          this.#closing.resolve();
         }
       } catch {
         // already rejected by #handlePromise
