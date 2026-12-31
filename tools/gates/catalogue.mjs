@@ -107,7 +107,7 @@ export const SUITES = [
   // ---- Before a merge ----
   // Its stamps and the callers of the generated files are check/formal-stamp, for every change: they read all sources
   row("lean/proofs", "lean", "the Lean proofs of ABI, types and certificates, and their canaries", { body: "tools/gates/suites/lean.mjs" },
-    { needs: ["lean"], reads: ["formal/", "formal/check.sh"], apart: ["run:formal/canaries/guard.sh", "run:formal/stamp.mjs", "run:formal/consumers.mjs", "project:packages/compiler/", "project:packages/compiler/src/"] }),
+    { needs: ["lean"], reads: ["formal/", "formal/check.sh"], apart: ["run:formal/canaries/guard.sh", "run:formal/stamp.mjs", "run:formal/consumers.mjs", "project:packages/compiler/", "project:packages/compiler/src/", "project:packages/std/", "project:packages/std/macros/"] }),
   row("rust/clippy", "rust", "clippy on the Rust workspace", { body: "tools/gates/suites/rust.mjs" }, { reads: ["crates/", "clippy.toml", "crates/lith-checker/"] }),
   row("rust/checker", "rust", "cargo tests of the checker", { body: "tools/gates/suites/rust.mjs" }, { reads: ["crates/lith-checker/", "tsrs/"] }),
   row("build/runtime", "build", "the runtime builds", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),
