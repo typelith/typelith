@@ -153,6 +153,8 @@ test("an Android library without Lapis has what the JVM looks up in it", async t
   const rows = all.filter(row => row.k !== "link").map(row => row.k === "runtime" ? { ...row, triple: target } : row);
   writeFileSync(join(to, "abi-manifest.json"), JSON.stringify([...rows, { k: "link", os: "android", export: entry, shard: "runtime-lapis" }]));
   const ndk = join(dir, "ndk");
+  // On Linux arm64 our own clang links, and looks there for the one directory with the libraries of the NDK's
+  mkdirSync(join(ndk, "toolchains/llvm/prebuilt/linux-x86_64/lib/clang/1"), { recursive: true });
   writeFileSync(join(dir, "main.ts"), 'console.log("no window");\n');
   for (const [form, shards] of [["library", ["runtime-lapis.a", "runtime.a"]], ["binary", ["runtime.a"]]]) {
     const h = createNodeCliHost({ ...process.env, LITH_HOME: dir, ANDROID_NDK_HOME: ndk });
