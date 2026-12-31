@@ -4,11 +4,12 @@
 import "../../host-node/src/ts-loader.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, existsSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { closedWithin, stopping } from "../../compiler/test/support/process-group.mjs";
 
 // @requires-archives
 const LITH = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -61,7 +62,7 @@ async function main(): Promise<void> {
 await main();
 `;
 
-test("capability packages on macOS, never asking for anything", { skip: process.platform === "darwin" ? false : "requires macOS", timeout: 1_200_000 }, () => {
+test("capability packages on macOS, never asking for anything", { skip: process.platform === "darwin" ? false : "requires macOS", timeout: 1_200_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "lith-darwin-"));
   try {
     mkdirSync(join(dir, "node_modules/@lapisui"), { recursive: true });
@@ -79,10 +80,17 @@ test("capability packages on macOS, never asking for anything", { skip: process.
 <key>CFBundleShortVersionString</key><string>1.0</string><key>LSUIElement</key><true/>
 <key>NSCalendarsFullAccessUsageDescription</key><string>test</string><key>NSContactsUsageDescription</key><string>test</string><key>NSLocationUsageDescription</key><string>test</string><key>NSBluetoothAlwaysUsageDescription</key><string>test</string></dict></plist>`);
     const app = join(dir, "probe.app");
-    const packaged = spawnSync(process.execPath, ["--no-warnings", "--experimental-ffi", join(LITH, "tools/darwin/package.mjs"),
+    let said = "";
+    const packaging = spawn(process.execPath, ["--no-warnings", "--experimental-ffi", join(LITH, "tools/darwin/package.mjs"),
       "--target", "aarch64-apple-darwin", "--project", join(dir, "tsconfig.json"), "--info", join(dir, "Info.plist"), "--output", app],
-      { cwd: LITH, encoding: "utf8", timeout: 900_000 });
-    assert.equal(packaged.status, 0, packaged.stdout + packaged.stderr);
+      { cwd: LITH, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    {
+      // it starts compilers and linkers, which end with it
+      await using _ = stopping(packaging);
+      for (const stream of [packaging.stdout, packaging.stderr]) stream.setEncoding("utf8").on("data", text => { said += text; });
+      assert.ok(await closedWithin(packaging, 900_000), "the packaging takes more than 15 minutes:\n" + said);
+      assert.equal(packaging.exitCode, 0, said);
+    }
     const run = (exe) => {
       const out = spawnSync(exe, { encoding: "utf8", timeout: 60_000 });
       assert.equal(out.status, 0, `${out.signal ?? ""} ${out.stdout}${out.stderr}`);

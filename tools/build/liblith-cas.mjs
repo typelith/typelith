@@ -471,13 +471,14 @@ export function stampArchive(archive, sources, bytes = readFileSync(archive), gl
   writeFileAtomicSync(archiveStampPath(archive), JSON.stringify({ sources, sha256: hash(bytes), glibc }), 0o644);
 }
 
-/** The shards in `dest` were packed by these `tools` from exactly the Cargo output with the digest `output()`, and no file changed since. */
-export function shardsCurrent(dest, tools, output) {
+/** The shards in `dest` were packed by these `tools` from these `sources`, or from exactly the Cargo output with the digest `output()`, and
+ * no file changed since. Cargo is asked last: where it has built nothing yet, as with an unpacked toolchain, it compiles everything. */
+export function shardsCurrent(dest, tools, sources, output) {
   if (!existsSync(join(dest, stampName))) return false;
   const have = JSON.parse(readFileSync(join(dest, stampName), "utf8"));
   return have.tools === tools
     && Object.entries(have.files).every(([file, sha]) => existsSync(join(dest, file)) && hash(readFileSync(join(dest, file))) === sha)
-    && output() === have.output;
+    && (have.sources === sources || output() === have.output);
 }
 
 /** Why the shards in `dest` are not those of the checkout with these `sources`, without asking Cargo; undefined when they are. */
@@ -523,7 +524,7 @@ export function produce(target, prefix, lithVersion, extensions = {}, { testProb
   const sources = archiveSources(process.cwd());
   let built;
   const output = () => built ??= cargoOutput(target, platform, extensions, testProbes, linux);
-  if (shardsCurrent(dest, tools, () => output().digest)) {
+  if (shardsCurrent(dest, tools, sources, () => output().digest)) {
     console.log(target, "shards are current");
     // Other sources, the same Cargo output: only the stamp is new
     const have = JSON.parse(readFileSync(join(dest, stampName), "utf8"));
