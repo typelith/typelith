@@ -202,83 +202,6 @@ pub fn atspi_role(n: &NodeRef) -> u32 {
     }
 }
 
-/// `GetRoleName`: at-spi2-core's English role names for the roles [`atspi_role`] produces.
-pub fn role_name(r: u32) -> &'static str {
-    use role::*;
-    match r {
-        ALERT => "alert",
-        CANVAS => "canvas",
-        CHECK_BOX => "check box",
-        CHECK_MENU_ITEM => "check menu item",
-        COLUMN_HEADER => "column header",
-        COMBO_BOX => "combo box",
-        DATE_EDITOR => "date editor",
-        DIALOG => "dialog",
-        FRAME => "frame",
-        IMAGE => "image",
-        LABEL => "label",
-        LIST => "list",
-        LIST_ITEM => "list item",
-        MENU => "menu",
-        MENU_BAR => "menu bar",
-        MENU_ITEM => "menu item",
-        PAGE_TAB => "page tab",
-        PAGE_TAB_LIST => "page tab list",
-        PANEL => "panel",
-        PASSWORD_TEXT => "password text",
-        PROGRESS_BAR => "progress bar",
-        BUTTON => "push button",
-        RADIO_BUTTON => "radio button",
-        RADIO_MENU_ITEM => "radio menu item",
-        ROW_HEADER => "row header",
-        SCROLL_BAR => "scroll bar",
-        SCROLL_PANE => "scroll pane",
-        SEPARATOR => "separator",
-        SLIDER => "slider",
-        SPIN_BUTTON => "spin button",
-        STATUS_BAR => "status bar",
-        TABLE => "table",
-        TABLE_CELL => "table cell",
-        TOGGLE_BUTTON => "toggle button",
-        TOOL_BAR => "tool bar",
-        TOOL_TIP => "tool tip",
-        TREE => "tree",
-        TREE_TABLE => "tree table",
-        WINDOW => "window",
-        PARAGRAPH => "paragraph",
-        APPLICATION => "application",
-        EMBEDDED => "embedded",
-        ENTRY => "entry",
-        CAPTION => "caption",
-        DOCUMENT_FRAME => "document frame",
-        HEADING => "heading",
-        SECTION => "section",
-        FORM => "form",
-        LINK => "link",
-        TABLE_ROW => "table row",
-        TREE_ITEM => "tree item",
-        COMMENT => "comment",
-        LIST_BOX => "list box",
-        NOTIFICATION => "notification",
-        LEVEL_BAR => "level bar",
-        BLOCK_QUOTE => "block quote",
-        DEFINITION => "definition",
-        ARTICLE => "article",
-        LANDMARK => "landmark",
-        LOG => "log",
-        MARQUEE => "marquee",
-        MATH => "math",
-        TIMER => "timer",
-        STATIC => "static",
-        DESCRIPTION_TERM => "description term",
-        DESCRIPTION_VALUE => "description value",
-        CONTENT_DELETION => "content deletion",
-        CONTENT_INSERTION => "content insertion",
-        MARK => "mark",
-        _ => "unknown",
-    }
-}
-
 /// The accessible name: a label's text is its value (AccessKit's convention), everything else its label.
 pub fn name(n: &NodeRef) -> String {
     if n.label_comes_from_value() { n.value() } else { n.label() }.unwrap_or_default()
@@ -868,7 +791,7 @@ impl Objects for Exported {
                 Ok(vec![Value::Array(relation_sig(), set)])
             }
             (ifc::ACCESSIBLE, "GetRole") => Ok(vec![Value::U32(atspi_role(&n))]),
-            (ifc::ACCESSIBLE, "GetRoleName" | "GetLocalizedRoleName") => Ok(vec![Value::str(role_name(atspi_role(&n)))]),
+            (ifc::ACCESSIBLE, "GetRoleName" | "GetLocalizedRoleName") => Ok(vec![Value::str(role::name(atspi_role(&n)))]),
             (ifc::ACCESSIBLE, "GetState") => Ok(vec![state_words(states(&n, m.host_focused))]),
             (ifc::ACCESSIBLE, "GetAttributes") => {
                 let mut a = Vec::new();

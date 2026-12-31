@@ -197,76 +197,92 @@ pub static EVENT_FOCUS: Interface = Interface { name: "org.a11y.atspi.Event.Focu
 
 /// `AtspiRole` values (the subset the mapping uses).
 pub mod role {
-    pub const ALERT: u32 = 2;
-    pub const CANVAS: u32 = 6;
-    pub const CHECK_BOX: u32 = 7;
-    pub const CHECK_MENU_ITEM: u32 = 8;
-    pub const COLUMN_HEADER: u32 = 10;
-    pub const COMBO_BOX: u32 = 11;
-    pub const DATE_EDITOR: u32 = 12;
-    pub const DIALOG: u32 = 16;
-    pub const FRAME: u32 = 23;
-    pub const IMAGE: u32 = 27;
-    pub const LABEL: u32 = 29;
-    pub const LIST: u32 = 31;
-    pub const LIST_ITEM: u32 = 32;
-    pub const MENU: u32 = 33;
-    pub const MENU_BAR: u32 = 34;
-    pub const MENU_ITEM: u32 = 35;
-    pub const PAGE_TAB: u32 = 37;
-    pub const PAGE_TAB_LIST: u32 = 38;
-    pub const PANEL: u32 = 39;
-    pub const PASSWORD_TEXT: u32 = 40;
-    pub const PROGRESS_BAR: u32 = 42;
-    pub const BUTTON: u32 = 43;
-    pub const RADIO_BUTTON: u32 = 44;
-    pub const RADIO_MENU_ITEM: u32 = 45;
-    pub const ROW_HEADER: u32 = 47;
-    pub const SCROLL_BAR: u32 = 48;
-    pub const SCROLL_PANE: u32 = 49;
-    pub const SEPARATOR: u32 = 50;
-    pub const SLIDER: u32 = 51;
-    pub const SPIN_BUTTON: u32 = 52;
-    pub const STATUS_BAR: u32 = 54;
-    pub const TABLE: u32 = 55;
-    pub const TABLE_CELL: u32 = 56;
-    pub const TOGGLE_BUTTON: u32 = 62;
-    pub const TOOL_BAR: u32 = 63;
-    pub const TOOL_TIP: u32 = 64;
-    pub const TREE: u32 = 65;
-    pub const TREE_TABLE: u32 = 66;
-    pub const UNKNOWN: u32 = 67;
-    pub const WINDOW: u32 = 69;
-    pub const PARAGRAPH: u32 = 73;
-    pub const APPLICATION: u32 = 75;
-    pub const EMBEDDED: u32 = 78;
-    pub const ENTRY: u32 = 79;
-    pub const CAPTION: u32 = 81;
-    pub const DOCUMENT_FRAME: u32 = 82;
-    pub const HEADING: u32 = 83;
-    pub const SECTION: u32 = 85;
-    pub const FORM: u32 = 87;
-    pub const LINK: u32 = 88;
-    pub const TABLE_ROW: u32 = 90;
-    pub const TREE_ITEM: u32 = 91;
-    pub const COMMENT: u32 = 97;
-    pub const LIST_BOX: u32 = 98;
-    pub const NOTIFICATION: u32 = 101;
-    pub const LEVEL_BAR: u32 = 103;
-    pub const BLOCK_QUOTE: u32 = 105;
-    pub const DEFINITION: u32 = 108;
-    pub const ARTICLE: u32 = 109;
-    pub const LANDMARK: u32 = 110;
-    pub const LOG: u32 = 111;
-    pub const MARQUEE: u32 = 112;
-    pub const MATH: u32 = 113;
-    pub const TIMER: u32 = 115;
-    pub const STATIC: u32 = 116;
-    pub const DESCRIPTION_TERM: u32 = 122;
-    pub const DESCRIPTION_VALUE: u32 = 123;
-    pub const CONTENT_DELETION: u32 = 125;
-    pub const CONTENT_INSERTION: u32 = 126;
-    pub const MARK: u32 = 127;
+    macro_rules! roles {
+        ($($name:ident = $number:literal, $english:literal;)*) => {
+            $(pub const $name: u32 = $number;)*
+
+            /// `GetRoleName`: at-spi2-core's English name.
+            pub fn name(role: u32) -> &'static str {
+                match role {
+                    $($name => $english,)*
+                    _ => "unknown",
+                }
+            }
+        };
+    }
+
+    roles! {
+        ALERT = 2, "alert";
+        CANVAS = 6, "canvas";
+        CHECK_BOX = 7, "check box";
+        CHECK_MENU_ITEM = 8, "check menu item";
+        COLUMN_HEADER = 10, "column header";
+        COMBO_BOX = 11, "combo box";
+        DATE_EDITOR = 12, "date editor";
+        DIALOG = 16, "dialog";
+        FRAME = 23, "frame";
+        IMAGE = 27, "image";
+        LABEL = 29, "label";
+        LIST = 31, "list";
+        LIST_ITEM = 32, "list item";
+        MENU = 33, "menu";
+        MENU_BAR = 34, "menu bar";
+        MENU_ITEM = 35, "menu item";
+        PAGE_TAB = 37, "page tab";
+        PAGE_TAB_LIST = 38, "page tab list";
+        PANEL = 39, "panel";
+        PASSWORD_TEXT = 40, "password text";
+        PROGRESS_BAR = 42, "progress bar";
+        BUTTON = 43, "push button";
+        RADIO_BUTTON = 44, "radio button";
+        RADIO_MENU_ITEM = 45, "radio menu item";
+        ROW_HEADER = 47, "row header";
+        SCROLL_BAR = 48, "scroll bar";
+        SCROLL_PANE = 49, "scroll pane";
+        SEPARATOR = 50, "separator";
+        SLIDER = 51, "slider";
+        SPIN_BUTTON = 52, "spin button";
+        STATUS_BAR = 54, "status bar";
+        TABLE = 55, "table";
+        TABLE_CELL = 56, "table cell";
+        TOGGLE_BUTTON = 62, "toggle button";
+        TOOL_BAR = 63, "tool bar";
+        TOOL_TIP = 64, "tool tip";
+        TREE = 65, "tree";
+        TREE_TABLE = 66, "tree table";
+        UNKNOWN = 67, "unknown";
+        WINDOW = 69, "window";
+        PARAGRAPH = 73, "paragraph";
+        APPLICATION = 75, "application";
+        EMBEDDED = 78, "embedded";
+        ENTRY = 79, "entry";
+        CAPTION = 81, "caption";
+        DOCUMENT_FRAME = 82, "document frame";
+        HEADING = 83, "heading";
+        SECTION = 85, "section";
+        FORM = 87, "form";
+        LINK = 88, "link";
+        TABLE_ROW = 90, "table row";
+        TREE_ITEM = 91, "tree item";
+        COMMENT = 97, "comment";
+        LIST_BOX = 98, "list box";
+        NOTIFICATION = 101, "notification";
+        LEVEL_BAR = 103, "level bar";
+        BLOCK_QUOTE = 105, "block quote";
+        DEFINITION = 108, "definition";
+        ARTICLE = 109, "article";
+        LANDMARK = 110, "landmark";
+        LOG = 111, "log";
+        MARQUEE = 112, "marquee";
+        MATH = 113, "math";
+        TIMER = 115, "timer";
+        STATIC = 116, "static";
+        DESCRIPTION_TERM = 122, "description term";
+        DESCRIPTION_VALUE = 123, "description value";
+        CONTENT_DELETION = 125, "content deletion";
+        CONTENT_INSERTION = 126, "content insertion";
+        MARK = 127, "mark";
+    }
 }
 
 /// `AtspiStateType`: bit `n` of the two-word `GetState` set; `STATE_NAMES[n]` is the `StateChanged` kind.
