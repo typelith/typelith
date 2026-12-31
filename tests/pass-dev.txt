@@ -879,6 +879,7 @@ own/optional-chain-on-undefined
 own/optional-member-call-parens
 own/optional-method-call-receiver
 own/own-added-keys
+own/overridden-field-order
 own/own-dunder-members
 own/own-entries-contextual-delete
 own/own-entries-getter-delete

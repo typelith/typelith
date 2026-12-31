@@ -373,30 +373,31 @@ export function programViewOf(
     return mixedSlots.has(mixedKey(classDef, slot));
   };
   /**
-   * Own keys come in the order of `fields` (the slots are given, so only this order changes). Error's `name` has a slot of
-   * its own but no property until something stores it: in JS it then follows the fields of the class whose constructor does,
-   * or every field when none does. A class that declares `name` creates it at that place among its fields.
+   * Own keys come in the order of `fields` (the slots are given, so only this order changes). A property of an error has the
+   * place where it is made first. The class that is highest above declares it, before those below run, and to declare it again
+   * leaves it there. `name` can also be made by a constructor that stores it, after the fields of its class, or by nobody:
+   * then it comes last, because only a store from outside makes it. `message` and `cause` that no class declares are made by
+   * the constructor of Error, before all others.
    */
   const errorKeyOrder = (def: DefKey, ancestors: readonly DefKey[], fields: readonly FieldView[]): readonly FieldView[] => {
-    const at = fields.findIndex((f) => f.name === "name" && !f.hidden);
-    if (at < 0 || errorOwner === undefined || (def !== errorOwner && !ancestors.includes(errorOwner as DefKey))) return fields;
-    const chain = [def, ...ancestors];
+    const chain = [def, ...ancestors], end = chain.indexOf(errorOwner as DefKey);
+    if (end < 0) return fields;
+    const belowError = chain.slice(0, end);
     const declared = (c: DefKey, name: string): number | undefined => {
       const d = program.decls.ownMember(c, name, [DECL_FIELD], "instance");
       return d === undefined || (d.flags & DECL_FLAG_AMBIENT) !== 0 ? undefined : d.declIndex;
     };
-    let first = chain.length - 1;
-    for (; first >= 0; first--) {
-      const c = chain[first]!;
+    const storesName = (c: DefKey): boolean => {
       const ctor = program.classes.getClass(c)?.ctorDeclId;
-      if (c !== errorOwner && (declared(c, "name") !== undefined || (ctor !== undefined && ((program.decls.getDecl(ctor)?.flags ?? 0) & DECL_FLAG_STORES_NAME) !== 0))) break;
-    }
-    const owner = chain[first];
-    const place = owner === undefined ? undefined : declared(owner, "name");
-    const before = (f: FieldView): boolean => first < 0 || chain.indexOf(f.ownerDef as DefKey) > first
-      || (f.ownerDef === owner && (place === undefined || declared(owner, f.name)! < place));
-    const others = fields.filter((_, i) => i !== at);
-    return [...others.filter(before), fields[at]!, ...others.filter((f) => !before(f))];
+      return ctor !== undefined && ((program.decls.getDecl(ctor)?.flags ?? 0) & DECL_FLAG_STORES_NAME) !== 0;
+    };
+    const made = fields.map((field) => {
+      const isName = field.name === "name" && !field.hidden;
+      const maker = belowError.findLastIndex((c) => declared(c, field.name) !== undefined || (isName && storesName(c)));
+      return maker < 0 ? { field, level: isName ? -1 : end, place: 0 }
+        : { field, level: maker, place: declared(belowError[maker]!, field.name) ?? Number.MAX_SAFE_INTEGER };
+    });
+    return made.sort((a, b) => b.level - a.level || a.place - b.place).map((m) => m.field);
   };
   let globalsCache: GlobalView[] | undefined;
   const entryExports = new Set(program.entryExports);

@@ -1,0 +1,9 @@
+code,name | code,name,deep | code,name,deep,last
+code,more,name | code,more,name,own | name,code | name,code,own
+code,mid,name | code,mid,name,end | code,end
+code,end,name {"code":8,"end":1,"name":"outside"} {"code":9,"mid":2,"name":"Middle","end":1}
+early,name | early,name,code,late | code,name,deep
+code,more,last,name
+code,more,name | code,more,name | code,more,name,own,end message,code,more,name,own,end
+code,name | code,name,own 6 true false
+a,b,c | a,b,c,d | a,b,c,d,e | y | y,x,w {"a":3,"b":"b","c":"b","d":2,"e":1} y,2;x,1;w,1
