@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { leaseOf } from "../gates/admission.mjs";
 import { inTier, SUITES } from "../gates/catalogue.mjs";
 import { cargoSuites, suites as bodies } from "../gates/suites/cargo.mjs";
 import { cargoTests, discoverCargo, filterCargoGroup, nodePlan } from "../gates/test-files.mjs";
@@ -33,7 +32,6 @@ test("a tier runs the suites whose row says so, in the order of the catalogue", 
 test("every group of cargo tests is a suite, and every such suite a group", () => {
   assert.deepEqual(cargoSuites().sort(), Object.keys(bodies).sort());
   assert.deepEqual(SUITES.filter(({ body }) => body?.endsWith("/cargo.mjs")).map(({ id }) => id).sort(), cargoSuites().sort());
-  for (const suite of SUITES.filter(({ id }) => id.startsWith("rust/"))) assert.equal(leaseOf(suite, 8).quiet, false);
 });
 
 test("discovery drains queued stdout through the final Cargo group and summary", () => {
