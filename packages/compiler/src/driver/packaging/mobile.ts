@@ -2,7 +2,8 @@
 import { parseFirmware, type AppConfig } from "../project/lith-config.ts";
 import { encodeRequirements, type NativeRequirements } from "../project/app-modules.ts";
 import { parseMethodType, shimClassName, type JType } from "../../util/jvm-signature.ts";
-import { linuxClang, linuxGnu, linuxMusl, targetDescription } from "../toolchain/toolchain.ts";
+import { clangOf, linuxGnu, linuxMusl, targetDescription } from "../toolchain/toolchain.ts";
+import type { CliHost } from "../cli-host.ts";
 import type { DriverHost } from "../host.ts";
 import { hashParts } from "../cache/keys.ts";
 import { compareLex, type Sha256Hex } from "../../hir/ids.ts";
@@ -70,7 +71,7 @@ export function entryFormFor(flag: string | undefined, apk: boolean): EntryForm 
 }
 
 /**
- * The Android firmware shipped in the toolchain prefix (`lib/lith/android/firmware`, or LITH_ANDROID_FIRMWARE): its `.java` sources and
+ * The Android firmware shipped in the toolchain prefix (`lib/lith/android/firmware`): its `.java` sources and
  * `firmware.json` { application, components (manifest XML, `@LABEL@` = the app's name), sources (directories of `.java`),
  * optional? (classes that an APK carries only when a module of the program requires them: `requires.jvmClasses`) }.
  */
@@ -87,9 +88,9 @@ export interface AndroidFirmware {
 /** Reads the firmware descriptor when `wanted` (an APK build); a missing or malformed one is an error naming the file. */
 export function androidFirmware(host: DriverHost, prefix: string | undefined, wanted: boolean): AndroidFirmware | undefined {
   if (!wanted) return undefined;
-  const dir = host.env("LITH_ANDROID_FIRMWARE") ?? host.join(prefix ?? host.env("LITH_HOME") ?? "", "lib", "lith", "android", "firmware");
+  const dir = host.join(prefix ?? host.env("LITH_HOME") ?? "", "lib", "lith", "android", "firmware");
   const file = host.join(dir, "firmware.json");
-  if (!host.exists(file)) throw new Error(`Android firmware description not found: ${file} (lib/lith/android/firmware in the toolchain prefix, or LITH_ANDROID_FIRMWARE)`);
+  if (!host.exists(file)) throw new Error(`Android firmware description not found: ${file} (lib/lith/android/firmware in the toolchain prefix)`);
   return { dir, ...parseFirmware(file, new TextDecoder().decode(host.readFile(file))) };
 }
 
@@ -110,7 +111,7 @@ export function mobileTarget(rust: string, form: EntryForm = "binary"): Deployme
   return darwin && { rust, triple: darwin.llvmTriple, os: darwin.os, sdk: darwin.sdkName, darwin };
 }
 
-export function mobileLinker(host: DriverHost, target: DeploymentTarget, linux?: { prefix: string; sysroot: string }): { linker: string; linkerFlags: string[] } {
+export function mobileLinker(host: CliHost, target: DeploymentTarget, linux?: { prefix: string; sysroot: string }, prefix?: string): { linker: string; linkerFlags: string[] } {
   const flags = [`--target=${target.triple}`];
   if (target.os === "linux" && linux) {
     const gnu = linuxGnu(target.rust);
@@ -119,7 +120,7 @@ export function mobileLinker(host: DriverHost, target: DeploymentTarget, linux?:
     } else {
       flags.push(`--sysroot=${linux.sysroot}`, "-fuse-ld=lld", "-static", `-L${host.join(linux.sysroot, "usr", "lib")}`);
     }
-    return { linker: linuxClang(host, linux.prefix), linkerFlags: flags };
+    return { linker: clangOf(host, linux.prefix, true), linkerFlags: flags };
   }
   if (target.os === "android") {
     const ndk = host.env("ANDROID_NDK_HOME") ?? host.env("ANDROID_NDK_ROOT");
@@ -127,12 +128,16 @@ export function mobileLinker(host: DriverHost, target: DeploymentTarget, linux?:
     const tag = host.platform === "darwin" ? "darwin-x86_64" : host.platform === "win32" ? "windows-x86_64" : "linux-x86_64";
     const base = host.join(ndk, "toolchains", "llvm", "prebuilt", tag);
     const sysroot = host.join(base, "sysroot");
-    const linker = host.env("LITH_ANDROID_CLANG") ?? host.join(base, "bin", host.platform === "win32" ? "clang.exe" : "clang");
+    // No NDK has programs for Linux on arm64: there our own clang links, with the libraries of the NDK's
+    const own = host.platform === "linux" && host.arch === "arm64" ? clangOf(host, prefix ?? "", true) : undefined;
+    const linker = own ?? host.join(base, "bin", host.platform === "win32" ? "clang.exe" : "clang");
     if (!host.exists(sysroot) || !host.exists(linker)) throw new Error(`Android NDK is missing ${sysroot} or ${linker}`);
     // Some host clang builds omit PT_INTERP even for a dynamic Android PIE.
     flags.push(`--sysroot=${sysroot}`, "-fuse-ld=lld", "-Wl,--dynamic-linker=/system/bin/linker64", "-Wl,-z,max-page-size=16384");
-    const resource = host.env("LITH_ANDROID_RESOURCE_DIR");
-    if (resource) flags.push(`-resource-dir=${resource}`);
+    if (own) {
+      const clang = host.join(base, "lib", "clang");
+      flags.push(`-resource-dir=${host.join(clang, host.cacheFs.list(clang)[0]!.name)}`);
+    }
     return { linker, linkerFlags: flags };
   }
   if (!target.sdk) throw new Error("no cross linker for " + target.rust);
@@ -411,14 +416,17 @@ export function jdkTool(host: DriverHost, name: string): string {
   return javac && exe ? javac.slice(0, exe.index) + name + (exe[1] ?? "") : name;
 }
 
-/** android.jar defaults to the SDK's API 29 platform, the baseline the callbacks were bound against. */
-export async function weaveCallbacks(host: DriverHost, dir: string, callbacks: readonly string[], hostDex?: string): Promise<void> {
+/** The android.jar of an API level in the SDK. */
+export function androidJar(host: DriverHost, api: number): string {
+  const jar = host.join(host.env("ANDROID_HOME") ?? "", "platforms", `android-${api}`, "android.jar");
+  if (!host.exists(jar)) throw new Error(`needs android.jar of android-${api} (ANDROID_HOME): ${jar}`);
+  return jar;
+}
+
+/** Compiled against API 29, the baseline the callbacks were bound against. */
+export async function weaveCallbacks(host: DriverHost, dir: string, callbacks: readonly string[], hostDex: string): Promise<void> {
   if (!callbacks.length) return;
-  const home = host.env("ANDROID_HOME");
-  const jar = host.env("LITH_ANDROID_JAR") ?? (home ? host.join(home, "platforms", `android-${ANDROID_API}`, "android.jar") : undefined);
-  const dex = hostDex ?? host.env("LITH_ANDROID_HOST_DEX");
-  if (!jar) throw new Error(`abstract callbacks require android-${ANDROID_API}'s android.jar (ANDROID_HOME or LITH_ANDROID_JAR)`);
-  if (!dex) throw new Error("abstract callbacks require LITH_ANDROID_HOST_DEX");
+  const jar = androidJar(host, ANDROID_API);
   const sources = callbackSources(callbacks);
   const java: string[] = [];
   const classes: string[] = [];
@@ -433,6 +441,6 @@ export async function weaveCallbacks(host: DriverHost, dir: string, callbacks: r
   const compile = await host.runTool(jdkTool(host, "javac"), ["--release", "8", "-proc:none", "-classpath", jar, "-d", dir, ...java]);
   if (compile.status !== 0) throw new Error("javac: " + compile.stderr);
   const [d8, ...pre] = sdkTool(host, "D8", "d8");
-  const merged = await host.runTool(d8!, [...pre, "--min-api", String(ANDROID_API), "--lib", jar, "--output", dir, dex, ...classes]);
+  const merged = await host.runTool(d8!, [...pre, "--min-api", String(ANDROID_API), "--lib", jar, "--output", dir, hostDex, ...classes]);
   if (merged.status !== 0 || !host.exists(host.join(dir, "classes.dex"))) throw new Error("d8: " + merged.stderr);
 }

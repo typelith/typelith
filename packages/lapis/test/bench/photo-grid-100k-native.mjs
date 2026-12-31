@@ -10,7 +10,7 @@ import { buildProgram } from "../../../compiler/test/support/build-program.mjs";
 const { values } = parseArgs({ options: {
   dev: { type: 'boolean' }, release: { type: 'boolean' }, lib: { type: 'string' }, runs: { type: 'string', default: '1' },
 } });
-const lib = values.lib ?? process.env.LITH_LAPIS_ARCHIVE, runs = Number(values.runs);
+const lib = values.lib ?? process.env.LITH_LIBLITH_A, runs = Number(values.runs);
 if (!Number.isInteger(runs) || runs <= 0) throw new Error('expected a positive --runs count');
 const lith = resolve(import.meta.dirname, '../../../..');
 const fixture = readFileSync(join(lith, 'crates/lapis/tests/fixtures/images/photo.png'), 'base64');

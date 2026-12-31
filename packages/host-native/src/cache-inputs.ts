@@ -11,6 +11,7 @@ import type { CacheInputs } from "../../compiler/src/driver/cache/keys.ts";
 import { stdLibDtsHash, treeHash, type TreeFs } from "../../compiler/src/driver/cache/tree-hash.ts";
 import { hash, toHex } from "lith:crypto";
 import { statMemo, type StatMemo } from "../../compiler/src/driver/cache/stat-memo.ts";
+import { verifies } from "../../compiler/src/driver/environment.ts";
 import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync, mkdtempSync, rmSync } from "lith:fs";
 import { dirname, join, resolve } from "./host-path.ts";
 import { env, execPath, platform, tmpdir } from "lith:process";
@@ -36,8 +37,8 @@ export function ownUid(): number {
 
 export const sha256File = (path: string): string => toHex(hash("sha256", readFileSync(path)));
 
-/** A change time that no tool can set: Windows has none here, so there every start hashes again. LITH_CACHE_VERIFY trusts no record. */
-const memo: StatMemo | undefined = platform === "win32" || env["LITH_CACHE_VERIFY"] === "1" ? undefined : statMemo({
+/** A change time that no tool can set: Windows has none here, so there every start hashes again. LITH_VERIFY=cache trusts no record. */
+const memo: StatMemo | undefined = platform === "win32" || verifies(name => env[name], "cache") ? undefined : statMemo({
   stat: (path: string) => statSync(path),
   read: (path: string): string | undefined => {
     try {

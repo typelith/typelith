@@ -12,7 +12,7 @@
 //! Moving channels live in an on-demand, pooled AnimBlock; text, scroll, anchor, image, shadow and ring each live in their own
 //! Option<Box<…>>. advance visits only the nodes on the busy list (AnimBlock / PaintBlock, momentum, scroll containers, exiting), sorted
 //! by node number, so events come in the order of a scan over all nodes. Geometry is stored as f32 (all of it comes from f32 in commands, so it is
-//! exact). LAPIS_MEM_STATS=1 prints memory statistics before the thread stops (Comp::mem_stats).
+//! exact). LITH_UI_DEBUG=memory prints memory statistics before the thread stops (Comp::mem_report).
 
 use crate::anchor;
 use crate::anim::{cubic, Chan};
@@ -964,8 +964,8 @@ impl Comp {
     }
 
     pub fn teardown(&mut self) {
-        if std::env::var_os("LAPIS_MEM_STATS").is_some() {
-            eprintln!("{}", self.mem_stats().report());
+        if lapis_host::debug::words().has("memory") {
+            eprintln!("{}", self.mem_report());
         }
         // Release the backend on the render thread, including hidden windows.
         *self.backend = crate::backend::Backend::cpu(1, 1);
@@ -1169,116 +1169,38 @@ impl Comp {
 }
 
 
-/// Memory statistics of compositor nodes: LAPIS_MEM_STATS=1 prints them to stderr before the thread stops; the unit test mem_sizes prints each struct size.
-/// Blocks are counted at struct size (allocator rounding excluded); glyphs and AnimBlock channels at Vec capacity.
-#[derive(Default, Debug)]
-pub struct MemStats {
-    pub node_size: usize,
-    pub live: usize,
-    pub slots: usize,
-    pub text: usize,
-    pub glyph_heap: usize,
-    pub deco: usize,
-    pub scroll: usize,
-    pub anchor: usize,
-    pub image: usize,
-    pub paint: usize,
-    pub loops: usize,
-    pub anim: usize,
-    pub anim_pooled: usize,
-    pub anim_heap: usize,
-    pub busy: usize,
-    pub total: usize,
-}
-
-const SZ_TEXT: usize = core::mem::size_of::<TextBlock>();
-const SZ_DECO: usize = core::mem::size_of::<Deco>();
-const SZ_SCROLL: usize = core::mem::size_of::<ScrollBlock>();
-const SZ_ANCHOR: usize = core::mem::size_of::<AnchorBlock>();
-const SZ_IMAGE: usize = core::mem::size_of::<ImageBlock>();
-const SZ_PAINT: usize = core::mem::size_of::<PaintBlock>();
-const SZ_LOOPS: usize = core::mem::size_of::<[Option<Track>; PROPS]>();
-const SZ_ANIM: usize = core::mem::size_of::<AnimBlock>();
-const SZ_ANIM_CHAN: usize = core::mem::size_of::<(u32, Chan)>();
-
-impl MemStats {
-    pub fn report(&self) -> String {
-        format!(
-            "lapis mem: Node {} B; live {} / slots {} (Vec cap); text {} × {} B (glyph heap {} B); deco {} × {} B; scroll {} × {} B; anchor {} × {} B; image {} × {} B; \
-             paint {} × {} B; loops {} × {} B; anim {} (+{} pooled) × {} B + {} B per chan (chan heap {} B); busy {}; total {} B, {:.1} B per live node",
-            self.node_size,
-            self.live,
-            self.slots,
-            self.text,
-            SZ_TEXT,
-            self.glyph_heap,
-            self.deco,
-            SZ_DECO,
-            self.scroll,
-            SZ_SCROLL,
-            self.anchor,
-            SZ_ANCHOR,
-            self.image,
-            SZ_IMAGE,
-            self.paint,
-            SZ_PAINT,
-            self.loops,
-            SZ_LOOPS,
-            self.anim,
-            self.anim_pooled,
-            SZ_ANIM,
-            SZ_ANIM_CHAN,
-            self.anim_heap,
-            self.busy,
-            self.total,
-            if self.live > 0 { self.total as f64 / self.live as f64 } else { 0.0 }
-        )
-    }
-}
-
 impl Comp {
-    pub fn mem_stats(&self) -> MemStats {
-        let mut s = MemStats { node_size: core::mem::size_of::<Node>(), slots: self.nodes.capacity(), busy: self.busy.len(), anim_pooled: self.anim_pool.len(), ..Default::default() };
-        for b in &self.anim_pool {
-            s.anim_heap += b.chans.capacity() * SZ_ANIM_CHAN;
+    /// What the nodes take (LITH_UI_DEBUG=memory). Blocks count at struct size (allocator rounding excluded), glyphs and channels at Vec capacity.
+    fn mem_report(&self) -> String {
+        use core::mem::size_of;
+        let nodes = || self.nodes.iter().skip(1).filter(|n| n.flags & LIVE != 0);
+        let live = nodes().count();
+        let mut glyphs = 0;
+        for t in nodes().filter_map(|n| n.text.as_ref()) {
+            glyphs += t.glyphs.capacity() * size_of::<Glyph>();
+            #[cfg(lapis_text)]
+            { glyphs += t.runs.capacity() * size_of::<TextGlyph>(); }
         }
-        for n in self.nodes.iter().skip(1) {
-            if (n.flags & LIVE) == 0 {
-                continue;
-            }
-            s.live += 1;
-            if let Some(t) = n.text.as_ref() {
-                s.text += 1;
-                s.glyph_heap += t.glyphs.capacity() * core::mem::size_of::<Glyph>();
-                #[cfg(lapis_text)]
-                {
-                    s.glyph_heap += t.runs.capacity() * core::mem::size_of::<TextGlyph>();
-                }
-            }
-            s.deco += n.deco.is_some() as usize;
-            s.scroll += n.scroll.is_some() as usize;
-            s.anchor += n.anchor.is_some() as usize;
-            s.image += n.image.is_some() as usize;
-            s.paint += n.paint.is_some() as usize;
-            s.loops += n.loops.is_some() as usize;
-            if let Some(b) = n.anim.as_ref() {
-                s.anim += 1;
-                s.anim_heap += b.chans.capacity() * SZ_ANIM_CHAN;
-            }
+        let anims = nodes().filter_map(|n| n.anim.as_ref()).chain(&self.anim_pool);
+        let channels: usize = anims.map(|b| b.chans.capacity() * size_of::<(u32, Chan)>()).sum();
+        let mut total = self.nodes.capacity() * size_of::<Node>() + glyphs + channels + self.busy.capacity() * 4;
+        let mut text = format!("lapis mem: Node {} B; live {live} / slots {} (Vec cap); busy {}; glyph heap {glyphs} B; channel heap {channels} B",
+            size_of::<Node>(), self.nodes.capacity(), self.busy.len());
+        for (name, count, size) in [
+            ("text", nodes().filter(|n| n.text.is_some()).count(), size_of::<TextBlock>()),
+            ("deco", nodes().filter(|n| n.deco.is_some()).count(), size_of::<Deco>()),
+            ("scroll", nodes().filter(|n| n.scroll.is_some()).count(), size_of::<ScrollBlock>()),
+            ("anchor", nodes().filter(|n| n.anchor.is_some()).count(), size_of::<AnchorBlock>()),
+            ("image", nodes().filter(|n| n.image.is_some()).count(), size_of::<ImageBlock>()),
+            ("paint", nodes().filter(|n| n.paint.is_some()).count(), size_of::<PaintBlock>()),
+            ("loops", nodes().filter(|n| n.loops.is_some()).count(), size_of::<[Option<Track>; PROPS]>()),
+            ("anim", nodes().filter(|n| n.anim.is_some()).count(), size_of::<AnimBlock>()),
+            ("pooled anim", self.anim_pool.len(), size_of::<AnimBlock>()),
+        ] {
+            total += count * size;
+            text += &format!("; {name} {count} × {size} B");
         }
-        s.total = self.nodes.capacity() * s.node_size
-            + s.text * SZ_TEXT
-            + s.glyph_heap
-            + s.deco * SZ_DECO
-            + s.scroll * SZ_SCROLL
-            + s.anchor * SZ_ANCHOR
-            + s.image * SZ_IMAGE
-            + s.paint * SZ_PAINT
-            + s.loops * SZ_LOOPS
-            + (s.anim + s.anim_pooled) * SZ_ANIM
-            + s.anim_heap
-            + self.busy.capacity() * 4;
-        s
+        text + &format!("; total {total} B, {:.1} B per live node", total as f64 / live.max(1) as f64)
     }
 }
 
@@ -1336,29 +1258,6 @@ mod tests {
     #[test]
     fn mem_sizes() {
         let n = core::mem::size_of::<Node>();
-        println!(
-            "Node {} B; Chan {} B; blocks: text {} B, deco {} B, scroll {} B, anchor {} B, image {} B, paint {} B, loops {} B, anim {} B + {} B per chan",
-            n,
-            core::mem::size_of::<Chan>(),
-            SZ_TEXT,
-            SZ_DECO,
-            SZ_SCROLL,
-            SZ_ANCHOR,
-            SZ_IMAGE,
-            SZ_PAINT,
-            SZ_LOOPS,
-            SZ_ANIM,
-            SZ_ANIM_CHAN
-        );
-        // Per node kind (glyphs excluded): plain = Node; card with shadow + Deco; text + TextBlock; scroll container + ScrollBlock; one moving channel + AnimBlock + capacity of 2 channels.
-        println!(
-            "per node: plain {} B, card with shadow {} B, text {} B, scroll container {} B, animating (1–2 chans) {} B",
-            n,
-            n + SZ_DECO,
-            n + SZ_TEXT,
-            n + SZ_SCROLL,
-            n + SZ_ANIM + 2 * SZ_ANIM_CHAN
-        );
         assert!(n <= 200, "Node grew past 200 B: {n}");
     }
 

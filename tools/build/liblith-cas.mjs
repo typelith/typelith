@@ -7,7 +7,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { writeFileAtomicSync } from "../../packages/host-node/src/atomic-file.mjs";
 import { alive } from "../../packages/host-node/src/lith/process.mjs";
 import { NAPI_TABLES } from "../../packages/compiler/src/driver/toolchain/cas/napi-tables.ts";
-import { linuxClang, linuxGnu, linuxSysroot, targetDescription } from "../../packages/compiler/src/driver/toolchain/toolchain.ts";
+import { clangOf, linuxGnu, linuxSysroot, targetDescription } from "../../packages/compiler/src/driver/toolchain/toolchain.ts";
 import { darwinTarget } from "../../packages/compiler/src/driver/packaging/mobile.ts";
 import { carriedLicenses, licenseCatalog, licenseInputs, memberPackages, STD } from "./licenses.mjs";
 import { contentHash, sourceFiles } from "./native-stamp.mjs";
@@ -57,11 +57,11 @@ const run = (cmd, args, env = process.env, cwd = undefined) => execFileSync(cmd,
 }).trim();
 
 export function linuxArchive(target, prefix) {
-  const host = { env: key => process.env[key], exists: existsSync, join, readFile: readFileSync };
+  const host = { env: key => process.env[key], exists: existsSync, join, readFile: readFileSync, platform: process.platform, frontendFs: { realpath: realpathSync } };
   const root = linuxSysroot(host, target, join(prefix, "lib/lith", target));
-  const clang = linuxClang(host, prefix);
+  const clang = clangOf(host, prefix, true);
   // Nix separates clang's builtin headers from its executable. Ask the wrapper for their location.
-  const resource = run(join(prefix, "bin/clang"), ["-print-resource-dir"]);
+  const resource = run(clangOf(host, prefix), ["-print-resource-dir"]);
   const sysroot = resolve(root.path), flags = ["--target=" + target, "--sysroot=" + sysroot];
   // The clang of Nix writes no loader into a program.
   return { clang, glibc: root.glibc, cflags: [...flags, "-resource-dir=" + resource, `-ffile-prefix-map=${sysroot}=/sysroot`,

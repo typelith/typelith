@@ -120,10 +120,10 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
   const refused = refusal(await osAccess(helper));
   if (refused !== null) throw Error(refused);
   const helperProcess = injector(helper);
-  const env: NodeJS.ProcessEnv = { ...process.env, LITH_RECORD_PROFILE: "nobeat", ...options.env, LITH_UI_WINDOW: "1",
-    LITH_UI_RENDERER: "platform", LITH_UI_GPU: "1", LITH_UI_BACKGROUND: "1",
+  const env: NodeJS.ProcessEnv = { ...process.env, LITH_RECORD_PROFILE: "nobeat", ...options.env, LITH_UI_WINDOW: "background",
+    LITH_UI_RENDERER: "platform", LITH_UI_GPU: "1",
     LITH_INSPECT_STATS: "1", LITH_UI_MAX_FPS: String(options.targetFps ?? 60) };
-  for (const name of ["TEST_INPUT", "TEST_WHEEL", "PRESENT_TRACE", "PERF"]) delete env["LITH_UI_" + name];
+  for (const name of ["TEST_INPUT", "TEST_WHEEL", "DEBUG"]) delete env["LITH_UI_" + name];
   const dev = spawn(options.executable, [...options.args ?? [], "dev", "--inspect-brk=0",
     "--lib", archive, ...(options.entry ? [project] : ["--project", project]), "--jobs", "2",
     ...(options.appArgs?.length ? ["--", ...options.appArgs] : [])], { detached: true, cwd, env, stdio: "inherit" });

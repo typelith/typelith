@@ -39,11 +39,15 @@ pub struct BackendOptions {
     pub poly_atlas: u32,
     /// Initial side length of the path mask atlas (R8); the backend grows it when a scene uses more ([`crate::Scene::path_atlas_extent`])
     pub path_atlas: u32,
+    /// Vulkan: the validation layer, where it is installed
+    pub validation: bool,
+    /// macOS: say on stderr when a frame was shown (1), and the red of its middle pixel (2)
+    pub present: u32,
 }
 
 impl Default for BackendOptions {
     fn default() -> Self {
-        BackendOptions { width: 800, height: 600, mono_atlas: 1024, poly_atlas: 512, path_atlas: 2048 }
+        BackendOptions { width: 800, height: 600, mono_atlas: 1024, poly_atlas: 512, path_atlas: 2048, validation: false, present: 0 }
     }
 }
 

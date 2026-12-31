@@ -40,7 +40,7 @@ test('macroGraphHash covers content and absence of every file; the bundle manife
   assert.deepEqual(loadProgram(cache, 'k').graph, { files: ["@app/a.ts", "@app/b.ts"], hash: h1 });
 
   // VERIFY compares programs of the same sources; the entry of sources edited since is replaced
-  const verify = openTier0({ ...host, env: name => name === 'LITH_CACHE_VERIFY' ? '1' : host.env(name) }, join(dir, 'cache'));
+  const verify = openTier0({ ...host, env: name => name === 'LITH_VERIFY' ? 'cache' : host.env(name) }, join(dir, 'cache'));
   const program = (hasFinalizers, hash) => ({ hasFinalizers, library: 'ab'.repeat(32), graph: { files: ["@app/a.ts"], hash } });
   saveProgram(verify, 'k', program(false, h0), graph => graph.hash === h0);
   assert.equal(loadProgram(cache, 'k').graph.hash, h0);

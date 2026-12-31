@@ -19,7 +19,7 @@ const host = () => createNodeCliHost({ ...process.env, LITH_HOME: prefix });
 function shardReasons(h) {
   let said = "";
   const { env } = h;
-  h.env = name => name === "LITH_BUILD_STATS" ? "1" : env(name);
+  h.env = name => name === "LITH_TIMING" ? "1" : env(name);
   h.stderr = text => { said += text; };
   return () => said;
 }

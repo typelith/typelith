@@ -25,7 +25,7 @@ export function resources(series) {
   };
 }
 
-/** The lines of LITH_UI_PERF=1: one per frame the compositor drew, the same on every platform. */
+/** The lines of LITH_UI_DEBUG=perf: one per frame the compositor drew, the same on every platform. */
 export function frameOf(line) {
   const m = /perf frame (\d+) comp (\d+)us total (\d+)us gap (\d+)us/.exec(line);
   return m ? { frame: +m[1], ms: +m[3] / 1000, gapMs: +m[4] / 1000 } : null;

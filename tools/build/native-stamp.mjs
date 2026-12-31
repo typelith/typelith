@@ -114,7 +114,6 @@ export function nativeInputFiles(root, prefix, checkerOnly) {
 
 export function nativeBuildInputs(root, prefix, release) {
   const config = createHash("sha256").update(JSON.stringify([process.platform, process.arch, process.version, release]));
-  if (process.env.LITH_LIBLLVM) config.update(digest(process.env.LITH_LIBLLVM));
   for (const tool of toolFiles(prefix)) {
     const file = join(prefix, tool);
     if (existsSync(file)) config.update(tool).update("\0").update(digest(file));

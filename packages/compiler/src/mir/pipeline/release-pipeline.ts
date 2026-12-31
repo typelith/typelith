@@ -155,7 +155,7 @@ export interface ReleaseOptions {
   readonly trace?: ((line: string) => void) | undefined;
   /** Record every allocation's fate (`lith inspect facts --escape`, escape-report.ts); costs nothing when absent. */
   readonly fates?: FateLog | undefined;
-  /** Run `assertVerified` after every intermediate M3/M4 pass (forced `true` by `LITH_VERIFY_MIR=1` in gates; boundary `assertVerified` + `assertCertified` always run). */
+  /** Run `assertVerified` after every intermediate M3/M4 pass (forced `true` by `LITH_VERIFY=mir` in gates; boundary `assertVerified` + `assertCertified` always run). */
   readonly verifyEachPass?: boolean | undefined;
 }
 

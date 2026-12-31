@@ -13,6 +13,7 @@ import { discoverMacros, parseLithConfig, publishedFor, resolveProjectLibs, tooN
 import { checkArchiveSources, resolveToolchain, rustTriple } from '../src/driver/project/prefix.ts';
 import { factoryArchive } from './support/factory-archive.mjs';
 import { runLith } from './support/lith.mjs';
+import { libLlvmNames } from '../src/driver/project/host-support.ts';
 import { createNodeCliHost } from '../../host-node/src/cli-host.mjs';
 
 function memFs(files) {
@@ -226,13 +227,14 @@ test('check, build, watch, test and plugin commands reject mismatched sources be
   const shards = join(root, 'lib/lith', triple);
   mkdirSync(shards, { recursive: true });
   mkdirSync(join(root, 'lib/lith/std'));
+  writeFileSync(join(root, 'lib', libLlvmNames(process.platform)[0]), '');
   writeFileSync(join(shards, 'shards.stamp.json'), JSON.stringify({ sources: 'a'.repeat(64) }));
   writeFileSync(entry, '');
   writeFileSync(join(root, 'package.json'), JSON.stringify({ lith: { lib: '${triple}.a' }, dependencies: { tool: 'file:./tool' } }));
   mkdirSync(join(root, 'tool'));
   writeFileSync(join(root, 'tool/package.json'), JSON.stringify({ name: 'tool', lith: { commands: { greet: './cmd.ts' }, lib: 'cmd.a' } }));
   writeFileSync(join(root, 'tool/cmd.ts'), '');
-  const env = { PATH: process.env.PATH, LITH_HOME: root, LITH_CACHE_DIR: root, LITH_LIBLLVM: entry };
+  const env = { PATH: process.env.PATH, LITH_HOME: root, LITH_CACHE_DIR: root };
   const archive = (name, digit) => {
     const file = join(root, name);
     writeFileSync(file, '');

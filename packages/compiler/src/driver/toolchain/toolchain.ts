@@ -1,5 +1,6 @@
 // Target facts shared by the archive producer, driver and ABI lowering.
 // Describing a triple does not authorize a cross build (cli.targetOf).
+import type { CliHost } from "../cli-host.ts";
 import type { DriverHost } from "../host.ts";
 import type { TargetOs } from "../../util/target.ts";
 
@@ -46,11 +47,17 @@ export function linuxSysroot(host: Pick<DriverHost, "env" | "exists" | "join" | 
   return { path, glibc: major + "." + minor };
 }
 
-export function linuxClang(host: Pick<DriverHost, "env" | "exists" | "join">, prefix: string): string {
-  const unwrapped = host.join(prefix, "bin/clang-unwrapped");
-  const own = host.join(prefix, "bin/clang"), named = host.env("LITH_LLVM");
-  const clang = host.env("LITH_LINUX_CLANG") || (host.exists(unwrapped) ? unwrapped : named && !host.exists(own) ? host.join(named, "clang") : own);
-  if (!host.exists(clang)) throw new Error(`Linux clang not found (${clang}); set LITH_LINUX_CLANG or run node tools/lith-native.mjs prefix`);
+/**
+ * The clang that links: that of LITH_LLVM, or else that of the prefix. `foreign`: for a system with files of its own. The clang of
+ * a distribution may be a wrapper that adds the paths of this system, so there the prefix's `clang-unwrapped` stands in for the same clang.
+ */
+export function clangOf(host: Pick<CliHost, "env" | "exists" | "join" | "platform" | "frontendFs">, prefix: string, foreign = false): string {
+  const name = host.platform === "win32" ? "clang.exe" : "clang", bin = host.env("LITH_LLVM");
+  const own = host.join(prefix, "bin", name), bare = host.join(prefix, "bin", "clang-unwrapped");
+  const clang = bin ? host.join(bin, name) : own;
+  if (!foreign) return clang;
+  if (host.exists(bare) && (clang === own || (host.exists(clang) && host.frontendFs.realpath(clang) === host.frontendFs.realpath(own)))) return bare;
+  if (!host.exists(clang)) throw new Error(`Linux clang not found (${clang}); set LITH_LLVM or run node tools/lith-native.mjs prefix`);
   return clang;
 }
 

@@ -123,16 +123,12 @@ pub fn take_inputs() -> Vec<(u32, u64, u32, f64, f64)> {
     drain_inputs().into_iter().map(|e| (e.kind, e.id, e.seq, e.a, e.b)).collect()
 }
 
-/// Check what was presented (tests; screenshots need screen recording permission): with LITH_UI_PRESENT_DUMP=<path>, the pixels of the window's frame number LITH_UI_PRESENT_DUMP_FRAME (default 30) are
+/// Check what was presented (tests; screenshots need screen recording permission): with LITH_UI_DEBUG=dump=<path>,dump-frame=N, the pixels of the window's frame number N (default 30) are
 /// written as PPM (P6, RGB, premultiplied, alpha not divided out). The Metal backend reads that frame back from the drawable; for the CPU backend it is the frame buffer.
 /// Returns the number of the frame to write (from 1) and the path.
 pub fn present_dump() -> Option<(u32, String)> {
-    let path = std::env::var("LITH_UI_PRESENT_DUMP").ok().filter(|p| !p.is_empty())?;
-    let at = std::env::var("LITH_UI_PRESENT_DUMP_FRAME")
-        .ok()
-        .and_then(|v| v.parse::<u32>().ok())
-        .unwrap_or(30);
-    Some((at, path))
+    let words = lapis_host::debug::words();
+    Some((words.number("dump-frame=").unwrap_or(30), words.value("dump=")?.into()))
 }
 
 /// Write premultiplied RGBA8 (R G B A in memory) as PPM.

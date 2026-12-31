@@ -165,19 +165,19 @@ test("abstract callback forwarding uses erased JVM descriptors and passes every 
   assert.match(source, /onLosing\(android.net.Network a0, int a1\).*listener.onLosing\(a0, a1\)/);
   assert.throws(() => callbackSources(["bad#returnsValue()I"]), /invalid/);
   const calls = [];
-  const host = { join: (...p) => p.join("/"), env: key => ({ LITH_ANDROID_JAR: "android.jar", LITH_ANDROID_HOST_DEX: "host.dex" })[key],
-    mkdirp() {}, writeFile() {}, exists: path => path === "out/classes.dex",
+  const host = { join: (...p) => p.join("/"), env: key => ({ ANDROID_HOME: "sdk" })[key],
+    mkdirp() {}, writeFile() {}, exists: path => path === "out/classes.dex" || path === "sdk/platforms/android-29/android.jar",
     runTool(cmd, args) { calls.push([cmd, ...args]); return { status: 0 }; } };
-  await weaveCallbacks(host, "out", specs);
+  await weaveCallbacks(host, "out", specs, "host.dex");
   assert.equal(calls[0][0], "javac");
-  assert.deepEqual(calls[1], ["d8", "--min-api", "29", "--lib", "android.jar", "--output", "out", "host.dex",
+  assert.deepEqual(calls[1], ["d8", "--min-api", "29", "--lib", "sdk/platforms/android-29/android.jar", "--output", "out", "host.dex",
     ...["", "$Listener", "$Listener0", "$Listener1", "$Fan"].map(c => "out/lith/callbacks/" + name + c + ".class")]);
   // several methods: one single-method interface each (sorted spec order), a constructor of functions, a Fan fanning into the shared Listener
   assert.match(source, /public interface Listener0 \{\n    void onAvailable\(android.net.Network a0\);/);
   assert.match(source, /public interface Listener1 \{\n    void onLosing\(android.net.Network a0, int a1\);/);
   assert.match(source, /public Lith_[\w]+\(Listener0 f0, Listener1 f1\) \{ listener = new Fan\(f0, f1\); \}/);
   assert.doesNotMatch([...callbackSources([specs[0]]).values()][0], /Listener0|Fan/, "one method keeps the single Listener");
-  await assert.rejects(() => weaveCallbacks({ ...host, exists: () => false }, "out", specs), /d8/);
+  await assert.rejects(() => weaveCallbacks({ ...host, exists: path => path !== "out/classes.dex" }, "out", specs, "host.dex"), /d8/);
 });
 
 test("Android providers, exported/merged receivers, share types, and multi-method interface weaving", () => {

@@ -41,6 +41,6 @@ runs:
       run: |
         bash tools/platform-env/android-emu.sh start
         source tools/platform-env/android-env.sh
-        for name in ANDROID_SDK_ROOT ANDROID_NDK_HOME LITH_ANDROID_JAR D8 ANDROID_AVD_HOME; do echo "$name=${!name}" >> "$GITHUB_ENV"; done
+        for name in ANDROID_SDK_ROOT ANDROID_NDK_HOME D8 ANDROID_AVD_HOME; do echo "$name=${!name}" >> "$GITHUB_ENV"; done
         # the last line comes first on PATH
         printf '%s\n' "$ANDROID_HOME/emulator" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"

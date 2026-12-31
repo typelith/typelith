@@ -16,7 +16,7 @@ const PLATFORM = [
 ];
 const ENVIRONMENT = [
   // Android: an emulator, the SDK, Google services
-  /^NOT RUN: (?:ANDROID_SERIAL is not set|no Android emulator|no JDK|needs LITH_ANDROID_JAR|emulator below API)\b/,
+  /^NOT RUN: (?:ANDROID_SERIAL is not set|no Android emulator|no JDK|needs ANDROID_HOME|emulator below API)\b/,
   /^NOT RUN: (?:Android emulator AVD|AOSP emulator)\b/,
   /^NOT RUN: real decoder support and screen colours require testing on physical phones\b/,
   // Linux desktop: a session, its services and mock hardware

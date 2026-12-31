@@ -120,7 +120,7 @@ test("VERIFY keys shared serde HIR by the declarations of implicit std imports",
   const keys = [];
   const cli = {
     ...host, stdRoot,
-    env: k => k === "LITH_CACHE_VERIFY" ? "1" : host.env(k),
+    env: k => k === "LITH_VERIFY" ? "cache" : host.env(k),
     writeFileAtomic(path, data) {
       if (path.startsWith(cache + "/") && path.includes("/hir/")) {
         const { seg } = decodeFrontendEntry(data.subarray(HEADER));

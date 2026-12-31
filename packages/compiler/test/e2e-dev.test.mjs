@@ -1,11 +1,11 @@
 import { locateTools, openNativeTools } from "./support/native-tools.mjs";
 // End-to-end test of the minimal dev chain: real checker → TIR → HIR → MIR₁ → MIRᵢ → .ll → libLLVM (ffi) → .o → lld + liblith.a → executable;
 // its stdout is byte-identical to Node running the same source (type stripping), or to <name>.dev.expected where a sample has one.
-// Needs: the native lith, libLLVM 23 (LITH_LIBLLVM / LITH_LLVM), clang + lld
+// Needs: the native lith, libLLVM 23 (LITH_LLVM), clang + lld
 // (the bin directory of LITH_LLVM or LITH_HOME/bin), liblith.a (LITH_LIBLITH_A, the LITH_HOME prefix, or that of the checkout's prefix).
 // If any is missing the whole suite is skipped with "NOT RUN" naming it: no silent pass.
 // std object files are reused within this file: the samples share a temporary tier0 L6 (key is .ll content + target + pipeline, a hit is byte-identical to recomputing,
-// checked by the last test), so LLVM runs once per std unit. The frontend still compiles every sample from scratch (no shared frontend cache). LITH_CACHE_VERIFY=1 also recompares hits.
+// checked by the last test), so LLVM runs once per std unit. The frontend still compiles every sample from scratch (no shared frontend cache). LITH_VERIFY=cache also recompares hits.
 
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";

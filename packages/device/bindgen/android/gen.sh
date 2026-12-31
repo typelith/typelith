@@ -4,7 +4,7 @@
 # Context.getSystemService + --cast, LapisWindow's keep-screen-on flag) and network (ConnectivityManager: active network, its capabilities, a woven default-network callback). See packages/bindgen-android/bindgen/gen-module.sh.
 # The permission of the network part has a row of its own in lith-native.json (src/host/network/android.ts): /power needs none.
 # Usage: gen.sh [<dest dir>]  (with a dest only the two .ts files are written there: the drift check in test/android.test.mjs)
-# Needs: JDK (javac, jar), LITH_ANDROID_JAR (android-29/android.jar), ANDROID_HOME (android-35 for compiling the firmware class).
+# Needs: JDK (javac, jar), ANDROID_HOME (android-29, and android-35 for compiling the firmware).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
 exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module device_android ${1:+--dest "$1"} \

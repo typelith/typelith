@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { admit } from "../lib/joblock.mjs";
 import { nativeLith } from "../lib/native-lith.mjs";
+import { verifying } from "../lib/verify.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const str = { type: "string" };
@@ -65,7 +66,7 @@ async function judge(dir, sequence, spec, threads) {
       const phase = index + "-" + mode;
       const build = run(nativeLith(), ["build", entry, "--" + mode.split("-")[0],
         "--jobs", String(threads), "-o", binary, ...flags], dir,
-        spec.cache ? { ...env, LITH_CACHE_VERIFY: "1" } : env, 300000);
+        spec.cache ? { ...env, ...verifying(["cache"], env) } : env, 300000);
       const log = String(build.stdout) + build.stderr;
       const mismatch = /cache-mismatch|tier0 VERIFY mismatch/i.test(log);
       if (build.status !== 0 || mismatch) {

@@ -6,7 +6,7 @@
 //! Registration follows libatspi: `AT_SPI_BUS_ADDRESS`, else the session bus's `org.a11y.Bus` — when its
 //! `org.a11y.Status.IsEnabled` is true, `GetAddress`, connect, export the objects and
 //! `org.a11y.atspi.Socket.Embed` the application root at the registry; `IsEnabled` turning on later (an AT
-//! starting) connects then, turning off disconnects. `LITH_ATSPI=0` keeps the adapter off.
+//! starting) connects then, turning off disconnects. `LITH_UI_A11Y=0` keeps the adapter off.
 #![forbid(unsafe_code)]
 
 pub mod bounds;
@@ -45,7 +45,7 @@ pub struct Config {
 
 impl Config {
     pub fn from_env() -> Option<Config> {
-        if std::env::var_os("LITH_ATSPI").is_some_and(|v| v == "0") {
+        if std::env::var_os("LITH_UI_A11Y").is_some_and(|v| v == "0") {
             return None;
         }
         Some(Config { bus: std::env::var("AT_SPI_BUS_ADDRESS").ok().filter(|a| !a.is_empty()), session: None })
@@ -118,7 +118,7 @@ impl Adapter {
                 None => Adapter::watch(&weak, config.session),
             };
             if let Err(e) = result {
-                if std::env::var_os("LITH_ATSPI_DEBUG").is_some() {
+                if crate::debug::words().has("atspi") {
                     eprintln!("lith: atspi: {e}");
                 }
             }

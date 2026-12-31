@@ -139,7 +139,7 @@ describe("Intl data package: feature groups, languages, cache and program root",
     assert.equal(other.path, a.path, "the name is that of the data, which is equal");
     assert.equal(host.runs.length, 2);
     assert.equal([...host.fs.keys()].filter(path => path.startsWith("/cache/lith-tier0/v3/cur/intl/")).length, 2);
-    host.env = key => key === "LITH_CACHE_VERIFY" ? "1" : undefined;
+    host.env = key => key === "LITH_VERIFY" ? "cache" : undefined;
     intlDataFile(host, "/cache", ["en"], ["plural", "number"], "/work3");
     assert.equal(host.runs.length, 3, "VERIFY regenerates even on a hit");
   });

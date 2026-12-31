@@ -2,7 +2,7 @@
 // Covers each way of "storing into the heap" (field, array element, push, global, box, closure capture, literal element,
 // argument of a constructor / method / function that stores it), storing after a block-argument merge, returning to the caller (which stores it / does not / only reads it), recursion, loops,
 // and the path where the proof fails (throwing after allocation and before the store). If an object is freed early, later reads see another object (wrong checksum, or abort in GC verify mode);
-// objects missed are collected by cycle collection (tools/test/zct-birth.test.mjs checks that the zero-count garbage of LITH_GC_STATS does not exceed the number of throws and that wasted sweep entries drop).
+// objects missed are collected by cycle collection (tools/test/zct-birth.test.mjs checks that the zero-count garbage of LITH_GC=stats does not exceed the number of throws and that wasted sweep entries drop).
 
 class Leaf {
   v: number;

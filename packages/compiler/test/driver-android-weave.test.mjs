@@ -14,11 +14,11 @@ import { createNodeCliHost } from "../../host-node/src/cli-host.mjs";
 import { callbackSources, weaveCallbacks } from "../src/driver/packaging/mobile.ts";
 import { buildFirmwareDex } from "../src/driver/packaging/apk.ts";
 
-const jar = process.env.LITH_ANDROID_JAR;
 const home = process.env.ANDROID_HOME;
-const firmware = process.env.LITH_ANDROID_FIRMWARE ?? join(process.env.LITH_HOME ?? "", "lib/lith/android/firmware");
-const tools = !jar || !home || !existsSync(jar) || !existsSync(join(firmware, "firmware.json")) || spawnSync("javac", ["-version"]).error || spawnSync("d8", ["--version"]).error;
-const skipTools = tools ? "NOT RUN: needs LITH_ANDROID_JAR (android-29/android.jar), ANDROID_HOME, a JDK, d8, and LITH_HOME with lib/lith/android/firmware (source tools/platform-env/android-env.sh)" : false;
+const jar = home && join(home, "platforms/android-29/android.jar");
+const firmware = join(process.env.LITH_HOME ?? "", "lib/lith/android/firmware");
+const tools = !jar || !existsSync(jar) || !existsSync(join(firmware, "firmware.json")) || spawnSync("javac", ["-version"]).error || spawnSync("d8", ["--version"]).error;
+const skipTools = tools ? "NOT RUN: needs ANDROID_HOME (with android-29), a JDK, d8, and LITH_HOME with lib/lith/android/firmware (source tools/platform-env/android-env.sh)" : false;
 const serial = process.env.ANDROID_SERIAL;
 const adb = (...a) => spawnSync("adb", a, { encoding: "utf8", timeout: 60000 });
 const skipDevice = skipTools || (!serial?.startsWith("emulator-") && process.env.LITH_ANDROID_TEST_ALLOW_DEVICE !== "1"
@@ -47,7 +47,7 @@ const PROBE = `public class Probe {
 `;
 
 async function build(root) {
-  const h = createNodeCliHost({ ...process.env, LITH_ANDROID_JAR: jar });
+  const h = createNodeCliHost();
   const sources = readdirSync(join(firmware, "lith/lapis")).filter(f => f.endsWith(".java")).sort().map(f => join(firmware, "lith/lapis", f));
   const hostDex = await buildFirmwareDex(h, undefined, join(root, "fw"), sources);
   const woven = join(root, "woven");

@@ -57,6 +57,7 @@ extern "C" {
         mono: u32,
         poly: u32,
         path: u32,
+        present: u32,
         msl: *const c_char,
         msl_len: usize,
         err: *mut c_char,
@@ -141,7 +142,7 @@ fn bytes(w: u32, h: u32, bpp: usize) -> Option<usize> {
     (w as usize).checked_mul(h as usize)?.checked_mul(bpp)
 }
 impl Device {
-    pub fn new(host: *const c_void, w: u32, h: u32, mono: u32, poly: u32, path: u32, msl: &str) -> Result<Self, String> {
+    pub fn new(host: *const c_void, w: u32, h: u32, mono: u32, poly: u32, path: u32, present: u32, msl: &str) -> Result<Self, String> {
         if !extent_ok(w) || !extent_ok(h) || bytes(w, h, 4).is_none() {
             return Err("invalid device size".into());
         }
@@ -157,6 +158,7 @@ impl Device {
                 mono,
                 poly,
                 path,
+                present,
                 msl.as_ptr().cast(),
                 msl.len(),
                 err.as_mut_ptr().cast(),

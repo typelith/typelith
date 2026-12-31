@@ -97,11 +97,6 @@ test("entry inference, inherited paths, diagnostics and JSON child stdout", { ti
   assert.equal(child.result.stdout.trim(), "42 --json");
 });
 
-test("a LITH_LIBLLVM that is not there is an error, not a search elsewhere", async () => {
-  const { findLibLlvm } = await import("../src/libllvm.mjs");
-  assert.throws(() => findLibLlvm({ LITH_LIBLLVM: "/nowhere/libLLVM.so" }), /LITH_LIBLLVM=\/nowhere\/libLLVM\.so does not exist/);
-});
-
 test("Ctrl-C at a terminal is the program's own; the driver does not send it a second one", { skip: process.platform === "win32" }, async t => {
   const tty = process.stderr.isTTY;
   t.after(() => { process.stderr.isTTY = tty; });

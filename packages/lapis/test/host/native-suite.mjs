@@ -26,7 +26,7 @@ export function nativeSuite(source, names) {
     writeFileSync(project, JSON.stringify({ extends: join(lith, 'tests/lapis-probe/tsconfig.hello.json'),
       files: [join(import.meta.dirname, source)], include: [] }));
     await buildProgramAsync(['--dev',
-      ...(process.env.LITH_LAPIS_ARCHIVE ? ['--lib', process.env.LITH_LAPIS_ARCHIVE] : []), '--project', project, '-o', exe],
+      ...(process.env.LITH_LIBLITH_A ? ['--lib', process.env.LITH_LIBLITH_A] : []), '--project', project, '-o', exe],
       { cwd: lith });
   });
   after(() => rmSync(dir, { recursive: true, force: true }));

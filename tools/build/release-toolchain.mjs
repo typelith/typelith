@@ -1,7 +1,7 @@
 // What a toolchain release of this platform consists of (node tools/lith-native.mjs release). The runtime comes from the prefix, the
 // compiler is a stage that was built for the old glibc. The LLVM is not in it: release.json names the files of its publisher (llvm.json).
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { remoteShim } from "../../packages/host-node/src/remote-shim.mjs";
@@ -48,9 +48,9 @@ export function releaseCommit(root) {
 /**
  * Writes the OCI layout `dir` and the offline bundle `dir`.tar: the runtime of this machine and everything a compiler on it needs. `prefix`:
  * the assembled one, with the shards of `version`. `compiler`: the executable to ship. `builtBy`: the generation that built stage 1.
- * `llvm`: a directory with the LLVM of llvm.json and its headers, `library`: the libLLVM in it.
+ * `llvm`: a directory with the LLVM of llvm.json and its headers.
  */
-export async function releaseToolchain({ root, prefix, compiler, version, builtBy, llvm, library, dir }) {
+export async function releaseToolchain({ root, prefix, compiler, version, builtBy, llvm, dir }) {
   const target = basename(prefix), linux = process.platform === "linux" ? linuxArchive(target, prefix) : undefined, commit = releaseCommit(root);
   const temp = mkdtempSync(join(tmpdir(), "lith-release-"));
   try {
@@ -72,7 +72,7 @@ export async function releaseToolchain({ root, prefix, compiler, version, builtB
 
     // Compiled with the LLVM that release.json names and against its headers. Its files come from their publisher
     const record = JSON.parse(readFileSync(join(import.meta.dirname, "llvm.json"), "utf8")), libraries = readdirSync(join(llvm, "lib"));
-    const shim = remoteShim({ LITH_LLVM: join(llvm, "bin"), LITH_LIBLLVM: realpathSync(library), LITH_LLVM_INCLUDE: join(llvm, "include") }, join(temp, "shim"),
+    const shim = remoteShim({ LITH_LLVM: join(llvm, "bin") }, join(temp, "shim"),
       [...(linux ? [...linux.ldflags, "-static-libgcc", "-Wl,--disable-new-dtags", "-Wl,-rpath,$ORIGIN"] : process.platform === "darwin" ? ["-Wl,-rpath,@loader_path"] : []), `-ffile-prefix-map=${llvm}=/llvm`, `-ffile-prefix-map=${root}=/lith`]);
     add("lith", LLVM, join(root, "LICENSES/LLVM.txt"), [LLVM]);
     add("lith", "lib/" + basename(shim), shim, [OURS, LLVM]);

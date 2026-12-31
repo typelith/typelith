@@ -32,7 +32,6 @@ import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { libLlvmNames } from "../packages/compiler/src/driver/project/host-support.ts";
 import { RELEASE_FILE } from "../packages/compiler/src/host/commands/toolchain.ts";
 import { NAPI_TABLES } from "../packages/compiler/src/driver/toolchain/cas/napi-tables.ts";
 import { locateTools } from "./corpus/toolchain.mjs";
@@ -122,7 +121,7 @@ function assemblePrefix() {
   const { files } = JSON.parse(readFileSync(join(LITH, "tools/build/llvm.json"), "utf8")), beside = dirname(dirname(realpathSync(tools.libllvm)));
   for (const path of new Set(files.filter(file => file.group === "llvm").flatMap(file => Object.values(file.take)).map(path => path.replace(/\/$/, ""))))
     if (path.startsWith("lib/") && basename(path) !== basename(tools.libllvm) && existsSync(join(beside, path))) link(join(beside, path), join(prefix, path));
-  const shim = remoteShim({ ...process.env, LITH_HOME: undefined, LITH_LIBLLVM: tools.libllvm }, defaultCacheDir());
+  const shim = remoteShim({ ...process.env, LITH_HOME: undefined }, defaultCacheDir());
   link(shim, join(prefix, "lib", basename(shim)));
   link(tools.clang, join(prefix, "bin/clang" + EXE));
   if (process.platform === "linux") {
@@ -334,13 +333,6 @@ function gate() {
   }
 }
 
-/** The libLLVM of an LLVM directory. */
-function findLibLlvm(llvm) {
-  const found = libLlvmNames(process.platform).map(name => join(llvm, "lib", name)).find(existsSync);
-  if (!found) throw Error(llvm + "/lib has no libLLVM");
-  return found;
-}
-
 /** Everything of this platform for a registry or an offline installation. The compiler in it is stage 2, and stage 3 has its bytes. */
 async function release() {
   const { releaseCommit, releaseToolchain } = await import("./build/release-toolchain.mjs");
@@ -352,12 +344,12 @@ async function release() {
   if (process.platform === "linux") opts.target = rustTriple(process.platform, process.arch);
   releaseCommit(LITH); // what refuses a release at the end refuses it now
   // A stage for the old glibc runs with the loader of the system, and the libLLVM of the build shell may need a newer one than that has
-  process.env.LITH_LIBLLVM = findLibLlvm(resolve(opts.llvm));
+  process.env.LITH_LLVM = join(resolve(opts.llvm), "bin");
   const prefix = await installShards(opts.version);
   const code = steps([["build", "--release", "--fresh"], ["stage", "2", "--release"], ["stage", "3", "--release"]], process.env);
   if (code !== 0) { process.exitCode = code; return; }
   const { builtBy } = await previousOrExit(prefix);
-  await releaseToolchain({ root: LITH, prefix, compiler: stagePath(prefix, 2), version: opts.version, builtBy, llvm: resolve(opts.llvm), library: process.env.LITH_LIBLLVM, dir: resolve(dir) });
+  await releaseToolchain({ root: LITH, prefix, compiler: stagePath(prefix, 2), version: opts.version, builtBy, llvm: resolve(opts.llvm), dir: resolve(dir) });
 }
 
 async function installShards(version = "dev") {

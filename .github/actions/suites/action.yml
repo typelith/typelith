@@ -63,7 +63,6 @@ runs:
         if [ -n "${ANDROID_HOME:-}" ] && [ -n "${JAVA_HOME:-}" ]; then
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-29" "platforms;android-35" > /dev/null
           echo "JAVAC=$JAVA_HOME/bin/javac" >> "$GITHUB_ENV"
-          echo "LITH_ANDROID_JAR=$ANDROID_HOME/platforms/android-29/android.jar" >> "$GITHUB_ENV"
         fi
     # the display and the services that the capability tests start privately, none of them a real session; Linux has them as
     # packages. liblapis_av.so is what media programs link against (docs/platforms/media.md)

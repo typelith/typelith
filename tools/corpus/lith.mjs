@@ -6,6 +6,7 @@ import { dirname } from "node:path";
 
 import { exec } from "../lib/exec.mjs";
 import { nativeLith } from "../lib/native-lith.mjs";
+import { verifying } from "../lib/verify.mjs";
 
 /**
  * The binary of this checkout (tools/lib/native-lith.mjs, which builds it when it is of other sources) and its prefix.
@@ -83,7 +84,7 @@ export function buildFailure(r) {
   return { category: "fe-crash", detail: firstLine(text || `exit ${r.status}`), full };
 }
 
-/** What a build under LITH_TIMING=1 and LITH_BUILD_STATS=1 says of itself: stage times, cache hits, object bytes, release passes. */
+/** What a build under LITH_TIMING=1 says of itself: stage times, cache hits, object bytes, release passes. */
 export function buildStats(stderr) {
   const times = {}, cache = {};
   let objBytes, release;
@@ -108,7 +109,7 @@ export function buildStats(stderr) {
  * Resolves to { outcome: "ok" }, { outcome: "rejected", diags } or { outcome: "crash", error }.
  */
 export async function lithCheck(lith, file, { env, cwd, timeoutMs = 180000 } = {}) {
-  const r = await exec(lith.bin, ["check", file], { cwd, env: lithEnv(lith, { LITH_VERIFY_HIR: "1", ...env }), timeoutMs });
+  const r = await exec(lith.bin, ["check", file], { cwd, env: lithEnv(lith, { ...verifying(["hir"]), ...env }), timeoutMs });
   const failure = buildFailure(r);
   if (failure === undefined) return { outcome: "ok" };
   if (failure.category === "fe-reject") return { outcome: "rejected", diags: failure.diags };

@@ -283,7 +283,7 @@ describe("unified task pool: serial and pooled outputs are byte-identical", () =
     assert.match(err.reproduce, new RegExp(`^lith build --from ll \\S+broken-\\w+\\.ll -o \\S+broken-\\w+\\.ll\\.o --target \\S+ --cpu \\S+ --features '${features.replace(/[+.*?^${}()|[\]\\]/g, "\\$&")}' --llvm-pipeline 'default<O1>' --codegen-level 1$`));
     // run the repro command as is ("lith" is that of this checkout)
     const argv = err.reproduce.match(/'[^']*'|\S+/g).slice(1).map((a) => (a.startsWith("'") ? a.slice(1, -1) : a));
-    const r = spawnSync(nativeLith(), argv, { encoding: "utf8", env: { ...process.env, LITH_LIBLLVM: tools.libllvm } });
+    const r = spawnSync(nativeLith(), argv, { encoding: "utf8" });
     assert.equal(r.status, 1, r.stderr);
     assert.match(r.stderr, /broken-\w+\.ll parse failed/);
   });

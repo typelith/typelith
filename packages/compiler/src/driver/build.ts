@@ -39,7 +39,8 @@ import { formatDiag, CompileFailure, prepareMacros, frontEnd, type CompilationIn
 import { ProjectMacros } from "./project-macros.ts";
 import { tripleOs } from "../util/target.ts";
 import type { CliHost } from "./cli-host.ts";
-import type { finishApkBuild } from "./packaging/apk.ts";
+import { verifies } from "./environment.ts";
+import type { finishApkBuild, weaveBundle } from "./packaging/apk.ts";
 
 /** What only some builds need. Handed in, because the others read nothing of it: tools/gates/boundaries.mjs refuses an import. */
 export interface Parts {
@@ -50,11 +51,13 @@ export interface Parts {
     overrides: ToolchainOverrides, ctx: WatchCallbackContext, macros: ProjectMacros): Promise<number>;
   /** Makes the APK of a linked library. */
   finishApk: typeof finishApkBuild;
+  /** Finishes the bundle of an Android library that goes into no APK. */
+  weaveBundle: typeof weaveBundle;
 }
 
-/** `LITH_BUILD_STATS=1`: a line that says what the release passes did, for the tools that add it up over many programs. */
+/** `LITH_TIMING=1`: a line that says what the release passes did, for the tools that add it up over many programs. */
 function releaseStats(host: CliHost): ((r: ReleaseResult) => void) | undefined {
-  if (host.env("LITH_BUILD_STATS") !== "1") return undefined;
+  if (host.env("LITH_TIMING") !== "1") return undefined;
   return r => {
     const passes: Record<string, object> = {};
     for (const [name, pass] of r.stats) passes[name] = pass;
@@ -65,7 +68,7 @@ function releaseStats(host: CliHost): ((r: ReleaseResult) => void) | undefined {
 function mirLoweringOf(host: CliHost, p: Parsed): MirLowering | undefined {
   if (!p.flags.has("--release")) return undefined;
   const options: { -readonly [K in keyof ReleaseOptions]: ReleaseOptions[K] } = {};
-  if (host.env("LITH_VERIFY_MIR") === "1") options.verifyEachPass = true;
+  if (verifies(host.env, "mir")) options.verifyEachPass = true;
   const limit = str(p, "--opt-bisect-limit");
   if (limit !== undefined) {
     const n = Number(limit);
@@ -395,7 +398,7 @@ async function afterPoolStart(
     if (requirementsFile !== undefined) host.writeFile(host.resolvePath(requirementsFile), encodeRequirements(needs));
     if (target.app) {
       const output = host.resolvePath(str(p, "-o") ?? (emit ? host.cwd() : defaultOutput(host, targetFile, os)));
-      await writeAppBundle(host, target.app, os, needs, overrides.prefix, output, emit, p.flags.has("--apk"));
+      await writeAppBundle(host, target.app, os, needs, overrides.prefix, output, emit, p.flags.has("--apk"), parts.weaveBundle);
     }
     if (emit === "hir") {
       writeHirSegments(host, host.resolvePath(str(p, "-o") ?? host.cwd()), fe);
@@ -474,12 +477,10 @@ async function backEnd(
       throw e;
     }
     timing.set("backend", host.now() - t);
-    if (host.env("LITH_BUILD_STATS") === "1") {
+    if (host.env("LITH_TIMING") === "1") {
       host.stderr(`lith build stats: objBytes ${objects.reduce((n, o) => n + host.readFile(o).byteLength, 0)}\n`);
-    }
-    if (objCache !== undefined && host.env("LITH_TIMING") === "1") {
-      const stats = objCache.store.stats.obj;
-      host.stderr(`object cache: obj ${stats.hits}/${stats.hits + stats.misses}\n`);
+      const stats = objCache?.store.stats.obj;
+      if (stats !== undefined) host.stderr(`object cache: obj ${stats.hits}/${stats.hits + stats.misses}\n`);
     }
     if (emit === "obj") {
       const assets = fe.assets?.size ? await assetObjects(host, resolveLinker(host, overrides, toolchain), workDir, fe.assets, devAssets) : [];

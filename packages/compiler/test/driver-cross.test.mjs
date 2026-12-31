@@ -32,12 +32,13 @@ function fixture(triple, interpreter, arch, env = {}) {
     [root + "/usr/include/features.h", "#define __GLIBC__ 2\n#define __GLIBC_MINOR__ 31\n"],
     ["/p/bin/clang", ""], ["/p/bin/clang-unwrapped", ""],
   ]);
-  const host = { arch, platform: "linux", join: posix.join, env: key => env[key],
+  const links = new Map();
+  const host = { arch, platform: "linux", join: posix.join, env: key => env[key], frontendFs: { realpath: file => links.get(file) ?? file },
     exists: file => files.has(file), readFile: file => Buffer.from(files.get(file)),
     readFileIfExists: file => files.has(file) ? Buffer.from(files.get(file)) : undefined };
   const build = (extra = {}) => resolveToolchain(host, rustTriple("linux", arch),
     { prefix: "/p", ...resolve(host, triple), ...extra });
-  return { dir, root, host, files, manifest, build };
+  return { dir, root, host, files, links, manifest, build };
 }
 
 for (const [name, arch, , interpreter] of targets) {
@@ -62,11 +63,7 @@ for (const [name, arch, , interpreter] of targets) {
       const header = "/usr/include/features.h";
       files.set(env[key] + header, files.get(root + header));
       files.set(env[key] + interpreter, "");
-      env.LITH_LINUX_CLANG = "/custom/clang";
-      files.set(env.LITH_LINUX_CLANG, "");
-      assert.equal(build().linker, "/custom/clang");
       assert.ok(build().linkerFlags.includes("--sysroot=/other root"));
-      delete env.LITH_LINUX_CLANG;
       files.delete("/p/bin/clang-unwrapped");
       assert.equal(build().linker, "/p/bin/clang");
     }
@@ -74,7 +71,7 @@ for (const [name, arch, , interpreter] of targets) {
 
   test(triple + " diagnoses each missing input and never falls back to the host", () => {
     const env = {};
-    const { build, files, root, dir, manifest, host } = fixture(triple, interpreter, arch, env);
+    const { build, files, links, root, dir, manifest, host } = fixture(triple, interpreter, arch, env);
     const fix = "node tools/lith-native.mjs archive --target " + triple;
     const fails = (...parts) => assert.throws(build, error => {
       for (const part of parts) assert.ok(error.message.includes(part), error.message);
@@ -102,9 +99,13 @@ for (const [name, arch, , interpreter] of targets) {
     const custom = build({ liblith: "/custom.a" });
     assert.deepEqual([custom.liblith, custom.providerArchives, custom.allocator], ["/custom.a", [], dir + "/lithalloc.o"]);
     assert.ok(custom.linkerFlags.includes("--sysroot=" + root));
-    env.LITH_LINUX_CLANG = "/missing/clang";
-    fails("/missing/clang", "LITH_LINUX_CLANG", "node tools/lith-native.mjs prefix");
-    delete env.LITH_LINUX_CLANG;
+    env.LITH_LLVM = "/llvm/bin";
+    fails("/llvm/bin/clang", "LITH_LLVM", "node tools/lith-native.mjs prefix");
+    files.set("/llvm/bin/clang", "");
+    assert.equal(build().linker, "/llvm/bin/clang", "the LLVM that is named wins over that of the prefix");
+    links.set("/p/bin/clang", "/llvm/bin/clang");
+    assert.equal(build().linker, "/p/bin/clang-unwrapped", "the same clang, without the wrapper of its system");
+    delete env.LITH_LLVM;
     const { index } = linuxLinkInputs(host, { prefix: "/p", ...resolve(host, triple) });
     const missing = () => linkShards(host, index, new Map(), { defined: [], undefined: [] });
     assert.throws(missing, e => e.message.includes(dir + "/manifest.json") && e.message.includes(fix));

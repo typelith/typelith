@@ -4,7 +4,7 @@
 // (setTimeout 0) so idle checkpoints happen between them, as in the native lith driver.
 //
 // Prints one machine-readable line `gc-pause: ...` with frame-time statistics (wall clock, no GC hooks) so the
-// numbers are comparable between the native runtime (with or without LITH_GC_TRACE) and Node.
+// numbers are comparable between the native runtime (with or without LITH_GC=trace) and Node.
 class Doc {
   id: number;
   name: string;

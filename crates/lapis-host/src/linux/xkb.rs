@@ -181,10 +181,7 @@ impl Keyboard {
                 return None;
             }
             let compose = api.compose.as_ref().and_then(|c| {
-                let locale = ["LC_ALL", "LC_CTYPE", "LANG"].into_iter()
-                    .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
-                    .unwrap_or_else(|| "C".into());
-                let locale = CString::new(locale).ok()?;
+                let locale = CString::new(crate::language::posix("LC_CTYPE").unwrap_or_else(|| "C".into())).ok()?;
                 let table = (c.table)(context, locale.as_ptr(), 0);
                 if table.is_null() { return None; }
                 let state = (c.new)(table, 0);

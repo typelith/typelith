@@ -91,7 +91,7 @@ struct Instance {
     /// The window (macOS / iOS / Linux / Android), retained until the compositor has stopped.
     #[cfg(lapis_window)]
     window: Option<Arc<platform::Window>>,
-    /// LITH_UI_PRESENT_DUMP while a window is open: (frame number, path).
+    /// LITH_UI_DEBUG=dump=<path> while a window is open: (frame number, path).
     #[cfg(lapis_window)]
     dump: Option<(u32, String)>,
 }
@@ -189,6 +189,10 @@ impl Display {
             Some("1") => Gpu::Require,
             Some(v) => return Err(format!("lapis: LITH_UI_GPU={v:?} is not 0 (CPU raster) or 1 (the GPU or an error)")),
         };
+        // A mistyped `background` must not take the focus
+        if let Some(v) = get("LITH_UI_WINDOW").filter(|v| !matches!(v.as_str(), "" | "0" | "1" | "background")) {
+            return Err(format!("lapis: LITH_UI_WINDOW={v:?} is not 0 (offscreen), 1 or background"));
+        }
         Ok(Display { renderer, scale, gpu })
     }
 }
@@ -335,9 +339,9 @@ fn frame(inst: &Instance, comp: &mut Comp, dt: f64, gap_us: f64, suppress_notify
             eprintln!("lapis: cannot write presentation dump {path}: {e}");
         }
     }
-    // Performance log (LITH_UI_PERF=1): for each frame (a tick that drew nothing does not count), print the total time of compose (scene, render; in a Metal
+    // Performance log (LITH_UI_DEBUG=perf): for each frame (a tick that drew nothing does not count), print the total time of compose (scene, render; in a Metal
     // window including drawable acquisition and submit) plus present, the interval since the previous frame start, and the time comp waited for the previous frame and for a drawable (Metal window; stderr).
-    if submitted && std::env::var_os("LITH_UI_PERF").is_some() {
+    if submitted && lapis_host::debug::words().has("perf") {
         let total = t0.elapsed().as_nanos() as f64 / 1000.0;
         eprintln!("perf frame {} comp {:.0}us total {:.0}us gap {:.0}us wait {:.0}us", comp.frame_no, us, total, gap_us, comp.backend.wait_us());
         #[cfg(target_vendor = "apple")]
@@ -618,7 +622,7 @@ fn start_side(side: transport::Side, headless: bool, fail_spawn: bool, display: 
     };
     #[cfg(not(lapis_text))]
     let platform_text = false;
-    if std::env::var_os("LITH_UI_BACKEND_LOG").is_some() {
+    if lapis_host::debug::words().has("backend") {
         #[cfg(lapis_text)]
         let text = if platform_text { systext::name() } else { "lith-sans" };
         #[cfg(not(lapis_text))]
@@ -633,7 +637,7 @@ fn start_side(side: transport::Side, headless: bool, fail_spawn: bool, display: 
         comp.effect_window = Arc::downgrade(window);
     }
     #[cfg(lapis_window)]
-    if let Some(window) = window.as_ref().filter(|_| std::env::var_os("LITH_UI_BACKEND_LOG").is_some()) {
+    if let Some(window) = window.as_ref().filter(|_| lapis_host::debug::words().has("backend")) {
         eprintln!("lith: lapis: display clock {} Hz, device scale {scale}", window.fps());
     }
     let inst = Arc::new(Instance {
@@ -783,6 +787,8 @@ mod display_tests {
         assert_eq!(parse(&[("LITH_UI_GPU", "0")]).unwrap().gpu, Gpu::Off);
         assert_eq!(parse(&[("LITH_UI_GPU", "1")]).unwrap().gpu, Gpu::Require);
         assert!(parse(&[("LITH_UI_GPU", "yes")]).unwrap_err().contains("is not 0"));
+        for window in ["", "0", "1", "background"] { assert!(parse(&[("LITH_UI_WINDOW", window)]).is_ok()); }
+        assert!(parse(&[("LITH_UI_WINDOW", "backgruond")]).unwrap_err().contains("is not 0 (offscreen), 1 or background"));
     }
 
     #[test]

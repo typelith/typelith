@@ -58,7 +58,7 @@ export function macro(ctx: any): void {
 
   let err = '', verify = false;
   // LITH_TIMING=1 prints the front end's cache statistics ("frontend cache: tir a/n, hir b/n, compiled c")
-  const cliHost = { ...host, stderr: (s) => { err += s; }, env: (k) => (k === 'LITH_TIMING' ? '1' : k === 'LITH_CACHE_VERIFY' ? (verify ? '1' : undefined) : host.env(k)) };
+  const cliHost = { ...host, stderr: (s) => { err += s; }, env: (k) => (k === 'LITH_TIMING' ? '1' : k === 'LITH_VERIFY' ? (verify ? 'cache' : undefined) : host.env(k)) };
   let cache;
   const build = async (out, extra = []) => {
     err = '';

@@ -9,8 +9,8 @@
 //   <prefix>/lib/lith/compiler/{src,package.json} the compiler sources a MacroWorker program imports
 //   <prefix>/lib/lith/llvm/                  @typelith/llvm, the toolchain's LLVM package (the only lith:internal:jit importers)
 //   <prefix>/lib/lith/<rust triple>/liblith.a, lithalloc.o
-//   <prefix>/lib/libLLVM{-23.so,.so.23.1,.dylib,…} unless LITH_LIBLLVM names the library (missing LITH_LIBLLVM throws) or
-//                                        LITH_LLVM the bin directory of an LLVM, whose ../lib is looked in
+//   <prefix>/lib/libLLVM{-23.so,.so.23.1,.dylib,…} unless LITH_LLVM names the bin directory of an
+//                                        LLVM, whose ../lib is looked in first
 
 import { libLlvmNames } from "../../compiler/src/driver/project/host-support.ts";
 import { existsSync, realpathSync } from "lith:fs";
@@ -50,14 +50,8 @@ export function locatePrefix(complete: boolean): NativePrefix {
 
 const LLVM_NAMES: readonly string[] = libLlvmNames(platform);
 
-/** libLLVM 23: explicit LITH_LIBLLVM (throws immediately if absent), else beside LITH_LLVM, else <prefix>/lib/<libLlvmNames>; throws saying what was looked at. */
+/** libLLVM 23: beside LITH_LLVM, else <prefix>/lib/<libLlvmNames>; throws saying what was looked at. */
 export function locateLibLlvm(prefix: NativePrefix): string {
-  const given = env["LITH_LIBLLVM"];
-  if (given !== undefined && given !== "") {
-    const resolved = resolve(given);
-    if (existsSync(resolved)) return resolved;
-    throw new Error(`LITH_LIBLLVM=${given} does not exist`);
-  }
   const bin = env["LITH_LLVM"];
   const tried: string[] = [];
   for (const dir of [...bin ? [join(bin, "..", "lib")] : [], join(prefix.root, "lib")]) for (const name of LLVM_NAMES) {
@@ -66,5 +60,5 @@ export function locateLibLlvm(prefix: NativePrefix): string {
     if (existsSync(p)) return realpathSync(p);
     tried.push(p);
   }
-  throw new Error(`no libLLVM 23; looked at LITH_LIBLLVM and ${tried.join(", ")}`);
+  throw new Error(`no libLLVM 23; looked at ${tried.join(", ")}`);
 }

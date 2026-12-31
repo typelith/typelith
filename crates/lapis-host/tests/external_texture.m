@@ -149,7 +149,7 @@ int main(void) {
         NSData *msl = [NSData dataWithContentsOfFile:@"../lapis-gpu/shaders/metal/lithui.metal"];
         assert(msl);
         char error[4096]={0};
-        void *gpu=lgm_create(ldp_metal_host(),8,8,8,8,8,msl.bytes,msl.length,error,sizeof error);
+        void *gpu=lgm_create(ldp_metal_host(),8,8,8,8,8,0,msl.bytes,msl.length,error,sizeof error);
         if (!gpu) fprintf(stderr,"%s\n",error);
         assert(gpu);
         void *surface=(__bridge void *)layer;

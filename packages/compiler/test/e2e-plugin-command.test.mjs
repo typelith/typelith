@@ -358,12 +358,12 @@ test("a nearer package installed before cache publication cannot inherit the out
   assert.equal(state.builds, 2);
 });
 
-test("LITH_CACHE_VERIFY=1 compares a command with the entry of its own sources, not of edited ones", async t => {
+test("LITH_VERIFY=cache compares a command with the entry of its own sources, not of edited ones", async t => {
   const { env, helper, run } = helperCommand(t, "lith-cmd-verify-");
   const write = v => writeFileSync(helper, `export function value(): string { return "verified ${v}"; }`);
   write("one");
   assert.equal(await run(), "verified one\n");
-  env.LITH_CACHE_VERIFY = "1";
+  env.LITH_VERIFY = "cache";
   assert.equal(await run(), "verified one\n");
   write("two");
   assert.equal(await run(), "verified two\n");

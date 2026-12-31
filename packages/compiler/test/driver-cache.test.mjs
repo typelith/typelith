@@ -149,7 +149,7 @@ describe("Tier0Store", () => {
       s.through("obj", KEY, () => "inputs", compute);
       s.through("obj", KEY, () => "inputs", compute);
       assert.equal(runs, 1);
-      const v = openTier0({ ...host, env: (n) => (n === "LITH_CACHE_VERIFY" ? "1" : undefined) }, dir);
+      const v = openTier0({ ...host, env: (n) => (n === "LITH_VERIFY" ? "cache" : undefined) }, dir);
       assert.equal(v.verify, true);
       v.through("obj", KEY, () => "inputs", compute);
       assert.equal(runs, 2, "VERIFY recomputes on a hit");

@@ -1,4 +1,4 @@
-// Android, on an emulator only: input by `input`, the tree by uiautomator, frames from the app's LITH_UI_PERF lines (stderr through a
+// Android, on an emulator only: input by `input`, the tree by uiautomator, frames from the app's LITH_UI_DEBUG=perf lines (stderr through a
 // wrap.<package> property), the UI thread's waits from /proc, stacks from debuggerd and tombstones. Needs adb on PATH, ANDROID_SERIAL=
 // emulator-… of a userdebug image (root). The "program" is the package name of an installed app:
 //   node soak.mjs --platform android --seed 1 --out <dir> -- <package> [--scenario-seed 1] [--every 25]
@@ -303,7 +303,7 @@ export async function open(o) {
       await resetDevice();
       await sh("am force-stop " + pkg);
       // stderr goes nowhere in an app; wrapped, it goes to the log.
-      await sh(`setprop wrap.${pkg} 'logwrapper env LITH_UI_PERF=1 ${o.env.join(" ")}'`);
+      await sh(`setprop wrap.${pkg} 'logwrapper env LITH_UI_DEBUG=perf ${o.env.join(" ")}'`);
       await adb(["logcat", "-c"]);
       followLog();
       await geometry();

@@ -1,6 +1,7 @@
 //! The GUI boundary. Applications select the launcher at their staticlib root.
 pub mod a11y;
 pub mod clipboard;
+pub mod debug;
 #[cfg(any(target_vendor = "apple", target_os = "linux", windows, target_os = "android", test))]
 pub mod back;
 #[cfg(target_vendor = "apple")]

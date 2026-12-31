@@ -33,6 +33,7 @@ import { DriverFrontendPool } from "./workers/fe-pool.ts";
 import type { CliHost } from "./cli-host.ts";
 import type { CommandResult } from "./commands/build-args.ts";
 import { tripleOs, type TargetOs } from "../util/target.ts";
+import { verifies } from "./environment.ts";
 
 export function formatDiag(d: FrontendDiag, severity: "error" | "warning" = "error"): string {
   return `${d.file ?? "<program>"}:${d.line}:${d.col}: ${severity} ${d.code}: ${d.message}`;
@@ -171,10 +172,15 @@ export async function prepareMacros(
   }
 
   // Native lith path: the macro program is a shared library, loaded into this process for its MacroWorkerPool, and cached.
-  const showTiming = host.env("LITH_TIMING") === "1";
-  const tOpen0 = host.now();
+  const laps: string[] = [];
+  let last = host.now();
+  const lap = (name: string): void => {
+    const now = host.now();
+    laps.push(`${name} ${Math.round(now - last)}ms`);
+    last = now;
+  };
   const llvm = host.openLlvm();
-  const tOpen1 = host.now();
+  lap("openLlvm");
   let program: LoadedProgram | undefined;
   let workerPool: MacroWorkerPool | undefined;
   try {
@@ -184,18 +190,17 @@ export async function prepareMacros(
     if (index) await ensureShards(host, index, selectShards(index, new Set()));
     const toolchain = resolveToolchain(host, llvm.hostTriple(), macro, manifest);
     const resolvedManifest = manifest ?? (index ? manifestFromRows(index.rows, index.dir) : readLiblithManifest(host.readFile(toolchain.liblith), toolchain.liblith));
-    const tInputs0 = host.now();
+    lap("toolchain");
     const versions = cacheVersions(host.cacheInputs("macro-worker-bundle", true));
-    const tInputs1 = host.now();
+    lap("cacheInputs");
     const bundleCache = cacheDir !== undefined ? openTier0(host, cacheDir, text => host.stderr(text)) : undefined;
     const bKey = programKey("macro", versions, primary ? primary.sha256 : host.fileSha256(toolchain.liblith), toolchain,
       [...packageHashes.sort()]);
 
-    const tGet0 = host.now();
     const saved = bundleCache === undefined ? undefined : loadProgram(bundleCache, bKey);
     // the key covers the packages' directories; the program also compiled the packages they import: still the same files?
     let cached: Omit<MacroProgram, "graph"> | undefined = saved !== undefined && sources.matches(saved.graph) ? saved : undefined;
-    const tGet1 = host.now();
+    lap("bundleGet");
     const native = host.macros;
     // The library is code: it is loaded only if the file still is what was linked, from a directory that is ours
     if (cached !== undefined && bundleCache !== undefined) {
@@ -207,7 +212,6 @@ export async function prepareMacros(
     /** The files read by a build whose graph cannot be told. */
     let untold: string[] = [];
     const cold = cached === undefined;
-    const tCold0 = tGet1;
     if (cached === undefined) {
       // Cold build of closed-world macro_worker_main.ts (100% ordinary dev build, ZERO #ffi, ZERO double the checker).
       const workDir = host.makeTempDir("lith-macro-worker-");
@@ -276,17 +280,8 @@ export async function prepareMacros(
         host.removeDir(workDir);
       }
     }
-    const tLoaded = host.now();
-
-    if (showTiming) {
-      host.stderr(
-        `macro timing (${cold ? "cold" : "warm"}): ` +
-          `openLlvm ${Math.round(tOpen1 - tOpen0)}ms, ` +
-          `cacheInputs ${Math.round(tInputs1 - tInputs0)}ms, ` +
-          `bundleGet ${Math.round(tGet1 - tGet0)}ms` +
-          `, ${cold ? "coldBuild" : "load"} ${Math.round(tLoaded - tCold0)}ms\n`,
-      );
-    }
+    lap(cold ? "coldBuild" : "load");
+    if (host.env("LITH_TIMING") === "1") host.stderr(`macro timing (${cold ? "cold" : "warm"}): ${laps.join(", ")}\n`);
     workerPool = new MacroWorkerPool(
       program!.entries, jobs, registry, cached.hasFinalizers, optionsByMacro, undefined, host.macros.start, importTriggers, project, readProjectFile, dirByMacro,
     );
@@ -442,7 +437,7 @@ export async function frontEnd(
         {
           ...configured.sessionOpts,
           projectManifests,
-          deferCacheWrites: watch !== undefined && host.env("LITH_CACHE_VERIFY") !== "1",
+          deferCacheWrites: watch !== undefined && !verifies(host.env, "cache"),
           onPhase,
         },
       );
@@ -474,8 +469,8 @@ export async function frontEnd(
         host.stderr(`frontend cache: tir ${st.tirCacheHits}/${st.totalModules}, hir ${st.hirCacheHits}/${st.totalModules}, compiled ${st.workerCompiledModules}\n`);
       }
       // Fresh segments were verified at compileModuleTirToHir's exit and cache hits before they were written (and are checksummed
-      // on read): re-verify here only under LITH_VERIFY_HIR / LITH_CACHE_VERIFY.
-      const reverify = host.env("LITH_VERIFY_HIR") === "1" || host.env("LITH_CACHE_VERIFY") === "1";
+      // on read): re-verify here only under LITH_VERIFY=hir or cache.
+      const reverify = verifies(host.env, "hir") || verifies(host.env, "cache");
       for (const [key, seg] of reverify ? out.hirModules : new Map<string, never>()) {
         const hv = verifyHirSeg(seg);
         if (!hv.ok) {

@@ -22,7 +22,7 @@ const PACKAGES = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 export const SOURCE_GROUPS = {
   // The `tir` and `hir` records are written and read by driver/cache: a change of their layout has to miss the old ones.
   fe: ["compiler/src/fe", "compiler/src/hir", "compiler/src/emit/ir/m5-abi.gen.ts", "compiler/src/util/target.ts",
-    ...["cache/frontend-store.ts", "cache/record-reader.ts", "cache/keys.ts", "cache/store.ts", "workers/macro-worker-program.ts"].map(f => `compiler/src/driver/${f}`)],
+    ...["cache/frontend-store.ts", "cache/record-reader.ts", "cache/keys.ts", "cache/store.ts", "environment.ts", "workers/macro-worker-program.ts"].map(f => `compiler/src/driver/${f}`)],
   // L5 resolves objects before LLVM text exists, so its version covers M1–M5 as well.
   llvm: ["compiler/src", "llvm/src"],
 };

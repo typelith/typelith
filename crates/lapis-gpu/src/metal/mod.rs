@@ -50,7 +50,7 @@ impl MetalBackend {
     /// # Safety
     /// Supply a static LgmHost table, or null for standalone offscreen use.
     pub unsafe fn with_host(opts: &BackendOptions, host: *const c_void) -> Result<MetalBackend> {
-        let device = Device::new(host, opts.width, opts.height, opts.mono_atlas, opts.poly_atlas, opts.path_atlas, MSL).map_err(|e| match e.strip_prefix("unavailable: ") {
+        let device = Device::new(host, opts.width, opts.height, opts.mono_atlas, opts.poly_atlas, opts.path_atlas, opts.present, MSL).map_err(|e| match e.strip_prefix("unavailable: ") {
             Some(s) => Error::Unavailable(s.to_string()),
             None => Error::Device(e.strip_prefix("device: ").unwrap_or(&e).to_string()),
         })?;

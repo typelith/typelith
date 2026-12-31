@@ -8,7 +8,7 @@ const PROGRAMS = "awfy/json,own/this-probes,own/wpt-streams,own/unit-migrations/
 
 export const suites = {
   "compiler/cache-verify": async ({ threads }) => {
-    const env = { ...process.env, LITH_VERIFY_MIR: "1", LITH_VERIFY_HIR: "1", LITH_CACHE_VERIFY: "1" }, bad = [];
+    const env = { ...process.env, LITH_VERIFY: "hir,mir,cache" }, bad = [];
     // side by side: four programs each, and neither fills the lease alone. Their output stays in one piece
     await Promise.all([["dev"], ["release", "--release"]].map(async ([mode, ...extra]) => {
       const r = await promisify(execFile)(process.execPath, ["--no-warnings", join(root, "tools/corpus-run.mjs"), ...extra, "--check", "--only", PROGRAMS, "--jobs", String(threads)],

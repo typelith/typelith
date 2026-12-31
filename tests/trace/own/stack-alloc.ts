@@ -1,7 +1,7 @@
 // Stack allocation: non-escaping new objects, closures, small array literals and number boxes go into the current frame.
 // Covers: callees that only read / write number fields / write reference fields (must not be on the stack) / store into a global (must not be on the stack), closure calls, callbacks changing captured
 // number variables, a new object in each loop iteration, exceptions from a callee unwinding through a frame with stack objects, recursive functions (not on the stack) and the frame budget. Output must match Node line by line
-// (also run under LITH_GC_STRESS / verify-stack; the decisions themselves are checked by tools/test/stack-alloc.test.mjs).
+// (also run under LITH_GC=stress / verify-stack; the decisions themselves are checked by tools/test/stack-alloc.test.mjs).
 class Vec {
   constructor(public x: number, public y: number) {}
 }

@@ -417,7 +417,7 @@ impl Rng {
     }
 }
 
-/// Random trees and random edits: every incremental Taffy layout equals a fresh layout (LITH_UI_LAYOUT_VERIFY panics on
+/// Random trees and random edits: every incremental Taffy layout equals a fresh layout (LITH_UI_DEBUG=layout-verify panics on
 /// a difference) and equals the layout of the same tree built from scratch in a new session (the layout-random guarantee).
 #[test]
 fn incremental_equals_fresh_on_random_edits() {

@@ -6,7 +6,7 @@ import { archiveManifest } from '../compiler/src/driver/toolchain/archive.ts';
 import { appDeclarations, appModulesOf } from '../compiler/src/driver/project/app-modules.ts';
 import { rustTriple } from '../compiler/src/driver/project/prefix.ts';
 
-export function generateAppTypes(archive = process.env.LITH_LAPIS_ARCHIVE,
+export function generateAppTypes(archive = process.env.LITH_LIBLITH_A,
   file = fileURLToPath(new URL('types/generated/app-lapis.d.ts', import.meta.url))) {
   const lith = fileURLToPath(new URL('../../', import.meta.url));
   const triple = rustTriple(process.platform, process.arch);

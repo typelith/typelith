@@ -30,6 +30,8 @@ Without the variable `build` fetches the version that `tools/build/bootstrap.jso
 
 `node tools/build/previous.mjs <new directory>` only fetches that version. The directory is then a complete toolchain, with the compiler in `bin/lith`; nothing is built, and only Node is needed. Its first builds fetch the runtime shards that they link.
 
+`LITH_TSRS_REPO` names another repository from which `tsrs/prepare.sh` fetches the pinned type checker ([compiler](../architecture/compiler.md#front-end)).
+
 The prefix of a checkout serves too, once `build` has put a compiler into it from a runtime (`crates/`) without uncommitted changes. Take a copy, because the prefix links to the sources and the next build replaces the compiler:
 
 ```sh

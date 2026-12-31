@@ -8,6 +8,7 @@ export interface CacheDelta {
 import { crc32 } from "#compress";
 import type { Sha256Hex } from "../../hir/ids.ts";
 import type { DriverHost } from "../host.ts";
+import { verifies } from "../environment.ts";
 
 export const TIERS = ["tir", "hir", "hirDeps", "emit", "obj", "macro", "intl", "cmd", "bitcode"] as const;
 export type Tier = typeof TIERS[number];
@@ -337,9 +338,9 @@ export function usableCacheDir(host: Pick<DriverHost, "platform" | "mkdirp" | "k
   return dir;
 }
 
-/** Opens according to the environment: LITH_CACHE_VERIFY=1 turns on verification. The host is written as one Pick: an intersection of object types is outside the subset model. */
+/** Opens according to the environment: LITH_VERIFY=cache turns on verification. The host is written as one Pick: an intersection of object types is outside the subset model. */
 export function openTier0(host: Pick<DriverHost, CacheFsMember | "env">, cacheDir: string, warn?: (text: string) => void): Tier0Store {
-  return new Tier0Store(host, cacheDir, host.env("LITH_CACHE_VERIFY") === "1", Number(host.env("LITH_CACHE_MAX_GB")), warn);
+  return new Tier0Store(host, cacheDir, verifies(host.env, "cache"), Number(host.env("LITH_CACHE_MAX_GB")), warn);
 }
 
 export function zeroStats(): Record<Tier, TierStats> {

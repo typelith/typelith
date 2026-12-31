@@ -38,6 +38,8 @@ fn options(w: i32, h: i32) -> BackendOptions {
         mono_atlas: ATLAS as u32,
         poly_atlas: COLOR_ATLAS as u32,
         path_atlas: 1,
+        validation: lapis_host::debug::words().has("vk-validation"),
+        present: lapis_host::debug::lith_ui_debug_present(),
     }
 }
 

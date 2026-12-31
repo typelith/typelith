@@ -26,11 +26,7 @@ This document describes the files `lith` needs to compile and link a program: th
 
 The executable uses `LITH_HOME` if set, else the parent of the directory that holds its real path. The prefix must contain `lib/lith/std`. A copy that follows symbolic links (`cp -RL`) works anywhere. The files of a prefix are only read; `lith` writes to its cache and to the project's `.lith/`.
 
-| Variable | Effect |
-| --- | --- |
-| `LITH_HOME` | Prefix to use |
-| `LITH_LIBLLVM` | Another LLVM library |
-| `LITH_CACHE_DIR` | Cache root |
+The [environment variables](environment.md#toolchain-and-cache) name another prefix, LLVM or cache.
 
 Programs are linked and run out of `lith-tier0` in the root, so on Linux and macOS that directory, which `lith` makes, has to be the user's alone; the root itself is not changed. One that others could write is set aside and the cache starts empty; with one of another user, or one that cannot be closed, the build runs without a cache and says so. On Windows the directory's ACL decides.
 

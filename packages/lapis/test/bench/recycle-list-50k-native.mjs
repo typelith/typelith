@@ -13,7 +13,7 @@ import { buildProgram } from "../../../compiler/test/support/build-program.mjs";
 
 const args = process.argv.slice(2);
 let mode = 'release';
-let lib = process.env.LITH_LAPIS_ARCHIVE;
+let lib = process.env.LITH_LIBLITH_A;
 let runs = 1;
 const custom = [];
 for (let i = 0; i < args.length; i++) {

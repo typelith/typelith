@@ -2,7 +2,7 @@
 // (values defined later cannot be it). These are the cases where the summary must say "escapes": the callee stores the argument into a global / field / array and another call takes it back,
 // returns it as is, throws it, keeps it through a callback or dispatch, the constructor registers this, only stores it in recursion, or hands back the original string from a full slice. Each follows one shape: the value w taken back
 // is live, the heap reference is cleared first (count back to 0), the original object is used one last time, then w is used; if the summary wrongly said "does not escape" the original object would be freed at its last use
-// and w would dangle. Output must match Node line by line (also run under LITH_GC_STRESS / verify-stack).
+// and w would dangle. Output must match Node line by line (also run under LITH_GC=stress / verify-stack).
 
 class Vec {
   constructor(public x: number, public y: number) {}
