@@ -9,8 +9,8 @@
 //  - no display and no Wayland: `scope: "global"` is UNSUPPORTED_OS, while `scope: "app"` registers cleanly without X11/D-Bus;
 //  - a Wayland session whose real xdg-desktop-portal (gtk backend, private bus) has no GlobalShortcuts interface: UNSUPPORTED_OS,
 //    with busctl as ground truth that the interface and its version property are absent.
-// NOT RUN (no compositor with a GlobalShortcuts portal backend on this machine): an activation through the portal. Needs Xvfb,
-// xdotool, dbus-daemon, the portal (xdg-desktop-portal) and busctl; with any missing the tests skip as NOT RUN, never pass.
+// Not covered: an activation through the portal, which takes a compositor's GlobalShortcuts backend (KDE has one; GNOME 46 none).
+// Needs Xvfb, xdotool, dbus-daemon, the portal (xdg-desktop-portal) and busctl; with any missing the tests skip as NOT RUN, never pass.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -233,8 +233,6 @@ for (const mode of ["dev", "release"]) {
     }
   });
 }
-
-test("a GlobalShortcuts portal activation", { skip: "NOT RUN: no compositor portal backend with GlobalShortcuts here (needs a KDE / GNOME session: node --test packages/shortcut/test/linux.test.mjs inside one)" }, () => {});
 
 const turn = () => new Promise(resolve => setImmediate(resolve));
 

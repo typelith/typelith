@@ -68,12 +68,22 @@ runs:
     # the display and the services that the capability tests start privately, none of them a real session; Linux has them as
     # packages. liblapis_av.so is what media programs link against (docs/platforms/media.md)
     - if: contains(fromJSON(inputs.job).needs, 'desktop-services') && runner.os == 'Linux'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/snixembed
+        key: snixembed-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/ci/snixembed.sh') }}
+    - if: contains(fromJSON(inputs.job).needs, 'desktop-services') && runner.os == 'Linux'
       shell: bash
       run: |
         sudo apt-get update
         sudo apt-get install --yes --no-install-recommends dbus-daemon xvfb dunst xdg-desktop-portal xdg-desktop-portal-gtk \
           gnome-keyring libsecret-tools pulseaudio pulseaudio-utils pipewire pipewire-bin wireplumber xdotool sway stalonetray \
-          xclip wl-clipboard gnome-shell gjs x11-utils mako-notifier openbox nasm gstreamer1.0-tools wtype bluez upower umockdev fprintd iio-sensor-proxy
+          xclip wl-clipboard gnome-shell gjs x11-utils mako-notifier openbox nasm gstreamer1.0-tools wtype bluez upower umockdev fprintd iio-sensor-proxy libdbusmenu-gtk3-4
+        if [ ! -x "$HOME/snixembed/bin/snixembed" ]; then
+          sudo apt-get install --yes --no-install-recommends valac libgtk-3-dev libdbusmenu-gtk3-dev
+          bash tools/ci/snixembed.sh "$HOME/snixembed"
+        fi
+        echo "$HOME/snixembed/bin" >> "$GITHUB_PATH"
         echo /usr/libexec >> "$GITHUB_PATH"
         chrome=$(command -v google-chrome chromium chromium-browser | head -1 || true)
         if [ -n "$chrome" ]; then echo "CHROME=$chrome" >> "$GITHUB_ENV"; fi

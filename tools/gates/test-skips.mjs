@@ -22,7 +22,6 @@ const ENVIRONMENT = [
   // Linux desktop: a session, its services and mock hardware
   /^NOT RUN: no (?:Xvfb|xdg-desktop-portal|gnome-keyring-daemon|gnome-shell|fprintd|umockdev-run|sway|swaymsg|wtype|xdotool|xwininfo|xclip|wl-copy|wl-paste|stalonetray|snixembed|secret-tool|bluetoothd|dunst|NetworkManager|UPower|GeoClue2|org\.freedesktop\.timedate1)\b/,
   /^NOT RUN: this host has a real accelerometer\b/,
-  /^NOT RUN: no (?:deterministic position source|compositor portal backend)\b/,
   // The debugger
   /^NOT RUN: no lldb\b/,
   // Rust tests: a GPU driver, fonts, the keyboard and Wayland libraries
