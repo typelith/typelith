@@ -824,10 +824,10 @@ pub(crate) unsafe fn rank(key: Value) -> u64 {
         n
     }
 }
-/// Whether member row `m` is listed among the own enumerable keys of the object at `p`.
+/// Whether member row `m` is listed among the own keys of the object at `p`: the enumerable ones, or with `hidden` all.
 #[inline]
-unsafe fn listed(ty: &TypeInfo, p: *mut ObjectHeader, m: &MemberInfo) -> bool {
-    m.flags & (MEMBER_HIDDEN | MEMBER_NON_ENUMERABLE) == 0 && property(ty, m) && !m.name.0.is_null() && (!is_slot(ty, m) || read(ty, p, m.slot) != VAL_HOLE)
+unsafe fn listed(ty: &TypeInfo, p: *mut ObjectHeader, m: &MemberInfo, hidden: bool) -> bool {
+    own(m) && (hidden || m.flags & MEMBER_NON_ENUMERABLE == 0) && property(ty, m) && !m.name.0.is_null() && (!is_slot(ty, m) || read(ty, p, m.slot) != VAL_HOLE)
 }
 // Symbol members have the internal well-known property names used by the
 // compiler. They participate in CopyDataProperties but never Object.keys.
@@ -842,12 +842,13 @@ unsafe fn symbol_key(key: Value) -> bool {
         .iter().any(|text| is_text(name, text))
 }
 
+/// The own enumerable keys that are strings.
 pub unsafe fn own_keys(heap: &mut Heap, object: Value, birth: Birth) -> *mut ArrayObject<Value> {
-    enumerable_keys(heap, object, birth, false)
+    keys(heap, object, birth, false, false)
 }
 
 /// Calls `each` with every own key: the rows that `row` takes and the keys of the extension, merged by insertion position. Index
-/// keys do not count as a position; whoever wants the order of JavaScript moves them to the front ([`enumerable_keys`]).
+/// keys do not count as a position; whoever wants the order of JavaScript moves them to the front ([`keys`]).
 pub(crate) unsafe fn each_key(heap: &Heap, object: Value, row: impl Fn(&TypeInfo, *mut ObjectHeader, &MemberInfo) -> bool, mut each: impl FnMut(Value)) {
     let Some((p, ty)) = typed_of(heap, object) else { return };
     let ext = ext_table(heap, p, ty);
@@ -873,20 +874,20 @@ unsafe fn born(ty: &TypeInfo, key: Value) -> Option<u64> {
     let key = ObjectPtr::from_header(key.as_ptr::<ObjectHeader>());
     if closure_length_key(ty, key) { Some(u64::MAX - 3) } else if closure_name_key(ty, key) { Some(u64::MAX - 2) } else { None }
 }
-unsafe fn enumerable_keys(heap: &mut Heap, object: Value, birth: Birth, symbols: bool) -> *mut ArrayObject<Value> {
+unsafe fn keys(heap: &mut Heap, object: Value, birth: Birth, symbols: bool, hidden: bool) -> *mut ArrayObject<Value> {
     let closure = typed_of(heap, object).map(|(_, ty)| ty).filter(|ty| ty.kind == ObjectKind::Closure);
     let method = |key: Value| closure.is_some_and(|ty| {
         find(ty, ObjectPtr::from_header(key.as_ptr::<ObjectHeader>())).is_some_and(|m| own(m) && m.flags & MEMBER_METHOD != 0)
     });
     let visible = |key| (symbols || !symbol_key(key)) && !method(key);
     let mut n = 0;
-    each_key(heap, object, |ty, p, m| listed(ty, p, m), |key| n += usize::from(visible(key)));
+    each_key(heap, object, |ty, p, m| listed(ty, p, m, hidden), |key| n += usize::from(visible(key)));
     let out = count::allocate_array(heap, TYPE_VALUE_ARRAY, n as u32, birth).cast::<ArrayObject<Value>>();
     if out.is_null() || n == 0 {
         return out;
     }
     let mut written = 0;
-    each_key(heap, object, |ty, p, m| listed(ty, p, m), |key| if visible(key) {
+    each_key(heap, object, |ty, p, m| listed(ty, p, m, hidden), |key| if visible(key) {
         count::retain(key);
         (*out).data.add(written).write(key);
         written += 1;
@@ -907,14 +908,14 @@ unsafe fn enumerable_keys(heap: &mut Heap, object: Value, birth: Birth, symbols:
 unsafe fn own_entry_value(heap: &Heap, iso: *mut lith_abi::Isolate, object: Value, p: *mut ObjectHeader, ty: &TypeInfo,
     key: ObjectPtr<StringHeader>, hint: &mut usize) -> Option<Value> {
     if let Some(m) = hinted_row(ty, key, hint) {
-        return if listed(ty, p, m) { Some(read_member(heap, iso, object, p, ty, m, false)) } else { ext_find(heap, p, ty, key) };
+        return if listed(ty, p, m, false) { Some(read_member(heap, iso, object, p, ty, m, false)) } else { ext_find(heap, p, ty, key) };
     }
     if let Some(v) = ext_find(heap, p, ty, key) {
-        debug_assert!(!find(ty, key).is_some_and(|m| listed(ty, p, m)), "a listed row and an ext key share a name");
+        debug_assert!(!find(ty, key).is_some_and(|m| listed(ty, p, m, false)), "a listed row and an ext key share a name");
         return Some(v);
     }
     match find_from(ty, key, hint) {
-        Some(m) if listed(ty, p, m) => Some(read_member(heap, iso, object, p, ty, m, false)),
+        Some(m) if listed(ty, p, m, false) => Some(read_member(heap, iso, object, p, ty, m, false)),
         _ => None,
     }
 }
@@ -1134,13 +1135,7 @@ entry!(
         define_data(heap, object, key, value, preceding)
     }
 );
-entry!(
-    LithrtObjectCopyKeysFn,
-    fn lithrt_object_copy_keys(h: *mut lith_abi::Heap, object: Value, birth: u32) -> ObjectPtr<ArrayObject<Value>> {
-        let Some(b) = Birth::from_raw(birth) else { return ObjectPtr::null() };
-        ObjectPtr::from_header(enumerable_keys(heap(h), object, b, true).cast())
-    }
-);
+
 entry!(
     LithrtObjectSetFn,
     fn lithrt_object_set(iso: *mut lith_abi::Isolate, object: Value, key: ObjectPtr<StringHeader>, value: Value, out: *mut bool) -> Status {
@@ -1163,11 +1158,11 @@ entry!(
 );
 entry!(
     LithrtObjectOwnKeysFn,
-    fn lithrt_object_own_keys(h: *mut lith_abi::Heap, object: Value, birth: u32) -> ObjectPtr<ArrayObject<Value>> {
+    fn lithrt_object_own_keys(h: *mut lith_abi::Heap, object: Value, symbols: bool, hidden: bool, birth: u32) -> ObjectPtr<ArrayObject<Value>> {
         let Some(b) = Birth::from_raw(birth) else {
             return ObjectPtr::null();
         };
-        ObjectPtr::from_header(own_keys(heap(h), object, b).cast())
+        ObjectPtr::from_header(keys(heap(h), object, b, symbols, hidden).cast())
     }
 );
 

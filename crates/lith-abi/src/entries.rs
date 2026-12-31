@@ -146,14 +146,14 @@ abi_entries! {
     LithrtObjectIsFrozenFn = fn lithrt_object_is_frozen(heap: *mut Heap, object: Value) -> bool;
     #[managed(objectSpreadSet)]
     LithrtObjectSpreadSetFn = fn lithrt_object_spread_set(heap: *mut Heap, object: Value, key: ObjectPtr<StringHeader>, value: Value, preceding: u32) -> bool;
-    #[managed(objectCopyKeys)]
-    LithrtObjectCopyKeysFn = fn lithrt_object_copy_keys(heap: *mut Heap, object: Value, #[birth] birth: u32) -> ObjectPtr<ArrayObject<Value>>;
+
     #[managed(objectSet)]
     [status_out] LithrtObjectSetFn = fn lithrt_object_set(iso: *mut Isolate, object: Value, key: ObjectPtr<StringHeader>, value: Value, #[out] out: *mut bool) -> Status;
     #[managed(objectDelete)]
     LithrtObjectDeleteFn = fn lithrt_object_delete(heap: *mut Heap, object: Value, key: ObjectPtr<StringHeader>) -> bool;
     #[managed(objectOwnKeys)]
-    LithrtObjectOwnKeysFn = fn lithrt_object_own_keys(heap: *mut Heap, object: Value, #[birth] birth: u32) -> ObjectPtr<ArrayObject<Value>>;
+    // `symbols`: with the well-known symbols; `hidden`: with the keys that are not enumerable
+    LithrtObjectOwnKeysFn = fn lithrt_object_own_keys(heap: *mut Heap, object: Value, symbols: bool, hidden: bool, #[birth] birth: u32) -> ObjectPtr<ArrayObject<Value>>;
     #[managed(objectOwnEntries)]
     LithrtObjectOwnEntriesFn = fn lithrt_object_own_entries(iso: *mut Isolate, object: Value, #[birth] birth: u32) -> ObjectPtr<ArrayObject<Value>>;
     #[managed(reflectGet)]

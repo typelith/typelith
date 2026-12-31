@@ -49,7 +49,7 @@ class Cloner {
       const out = arr.alloc(n);
       this.memo.set(v, out);
       for (let i = 0; i < n; i++) arr.set(out, i, this.clone(arr.get(src, i)));
-      const extra = objectOwnKeys(v);
+      const extra = objectOwnKeys(v, false, false);
       for (let i = 0; i < arr.len(extra); i++) {
         const key = arr.get(extra, i) as string;
         __objSet(out, key, this.clone(objectGetOwn(v, key)));

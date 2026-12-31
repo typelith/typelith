@@ -22,7 +22,7 @@ import { Object$hasOwn } from "./reflect.js";
 import { __strictEquals } from "./equality.js";
 import { __canonicalIndex, __isPrimitiveOrFunction } from "./util.js";
 
-import { objectExtGet, objectCopyKeys, objectSpreadSet, objectHasProperty, objectHasWritableProperty, objectDelete, objectFreeze, objectIsFrozen, objectGetOwn, objectGetProperty, objectOwnEntries, objectOwnKeys, objectOwnKind, objectSet, objectShadowsAny, reflectGet, reflectSet } from "lith:internal:runtime";
+import { objectExtGet, objectSpreadSet, objectHasProperty, objectHasWritableProperty, objectDelete, objectFreeze, objectIsFrozen, objectGetOwn, objectGetProperty, objectOwnEntries, objectOwnKeys, objectOwnKind, objectSet, objectShadowsAny, reflectGet, reflectSet } from "lith:internal:runtime";
 
 // A new plain object (`{}`: no static slots; every key goes to its ext table) — what JSON.parse, structuredClone
 // and the Intl resolvedOptions build key by key.
@@ -35,7 +35,7 @@ const NO_KEYS: string[] = [];
 // Array length was created before any named property and is non-enumerable.
 export function __arrayKeys(o: unknown[], includeLength: boolean): string[] {
   const n = arr.len(o);
-  const extra = objectOwnKeys(o);
+  const extra = objectOwnKeys(o, false, false);
   const start = includeLength ? n + 1 : n;
   const r = arr.alloc(start + arr.len(extra)) as string[];
   for (let i = 0; i < n; i++) arr.set(r, i, __numberToString(i));
@@ -62,9 +62,13 @@ function typedArrayKeys(o: unknown, extra: string[]): string[] {
 // Own enumerable property names in JS order (a new array).
 export function __objKeys(o: unknown): string[] {
   if (__isPrimitive(o)) return NO_KEYS;
-  if (is.array(o)) return __arrayKeys(o as unknown[], false);
-  if (__isTypedArray(o)) return typedArrayKeys(o, objectOwnKeys(o) as string[]);
-  return objectOwnKeys(o) as string[];
+  return is.array(o) ? __arrayKeys(o as unknown[], false) : __ownKeys(o, false, false);
+}
+
+/** The own keys of an object that is no array, with the well-known symbols (`symbols`) and those that are not enumerable (`hidden`). */
+export function __ownKeys(o: unknown, symbols: boolean, hidden: boolean): string[] {
+  const keys = objectOwnKeys(o, symbols, hidden) as string[];
+  return __isTypedArray(o) ? typedArrayKeys(o, keys) : keys;
 }
 
 // The value of own property keys[i], keys = __objKeys(o).
@@ -248,9 +252,7 @@ export function __objSet(o: unknown, key: string, value: unknown): void {
 // writing it. An earlier getter or target setter can change the next property.
 export function __copyKeys(source: unknown): string[] {
   if (is.string(source)) return stringKeys(source as string);
-  if (__isPrimitive(source) || is.array(source)) return __objKeys(source);
-  const keys = objectCopyKeys(source) as string[];
-  return __isTypedArray(source) ? typedArrayKeys(source, keys) : keys;
+  return __isPrimitive(source) || is.array(source) ? __objKeys(source) : __ownKeys(source, true, false);
 }
 
 // A super write can shadow a prototype method or an inherited static. Keep the

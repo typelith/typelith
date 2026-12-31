@@ -15,8 +15,8 @@ import { arr, is, str } from "lith:internal:core";
 
 import { TypeError } from "./errors.js";
 import { Map, Set, __isMap, __isSet } from "../collections/collections.js";
-import { __copyKeys, __arrayKeys, __objGet, __objHas, __rt_getProperty, __rt_rejectMethod } from "./object.js";
-import { __withHiddenKeys } from "./object-names.js";
+import { __copyKeys, __arrayKeys, __objGet, __objHas, __ownKeys, __rt_getProperty, __rt_rejectMethod } from "./object.js";
+
 import { __isPlainObject, __isTypedArray, __typedElementSet } from "./core.js";
 import { __rt_toString } from "./core.js";
 import { Function$length, Function$name } from "./function.js";
@@ -105,7 +105,14 @@ export function Reflect$has(o: unknown, key: unknown): boolean {
 // Reflect.ownKeys(o): the own keys in JS order, those that are not enumerable and the well-known symbols too. Of a class value the static methods and accessors are missing.
 export function Reflect$ownKeys(o: unknown): string[] {
   requireObject(o, "ownKeys");
-  return is.array(o) ? __arrayKeys(o as unknown[], true) : __withHiddenKeys(o, __copyKeys(o));
+  if (is.array(o)) return __arrayKeys(o as unknown[], true);
+  const keys = __ownKeys(o, true, true);
+  if (!is.function(o)) return keys;
+  // A function is born with these.
+  const names = __objHas(o, "prototype") ? ["length", "name", "prototype"] : ["length", "name"];
+  let i = 0;
+  while (i < keys.length && __canonicalIndex(keys[i]!) >= 0) i++;
+  return [...keys.slice(0, i), ...names.filter((name) => name === "prototype" || !keys.includes(name)), ...keys.slice(i)];
 }
 
 // Reflect.deleteProperty(o, key): true when there is no such own property (as in JS: class accessors and methods are on the prototype, size of Map / Set is a prototype getter);

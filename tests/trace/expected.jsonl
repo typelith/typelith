@@ -1457,7 +1457,7 @@
 {"name":"own/timer-args","src":"26180904ea785ece","exit":0}
 {"name":"own/array-from-async","src":"69ce0bf1eb2f63a1","exit":0}
 {"name":"own/console-dir","src":"778ab1af68214674","exit":0}
-{"name":"own/object-own-names","src":"0c91f9d02bbe4fa9","exit":0}
+{"name":"own/object-own-names","src":"f4994becb9261c94","exit":0}
 {"name":"own/fetch-form-data","src":"d9811030fa47cb56","exit":0}
 {"name":"own/fetch-url-input","src":"ce2dbc19aaacdf9a","exit":0}
 {"name":"own/deviation-form-data-limits","src":"67c4d2d705a308e7","exit":0,"deviation":true}

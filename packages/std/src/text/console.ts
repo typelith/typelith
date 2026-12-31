@@ -3,7 +3,7 @@ import { arr, big, const as abi, bytes as storageBytes, is, f64, meta, str } fro
 // relevant parts of lib/internal/util/inspect.js with default options: depth 2,
 // breakLength 80, compact 3, maxArrayLength 100) and hands the line to the host.
 
-import { errorFrames, errorFramesText, hostWrite, objectCopyKeys, objectGetOwn, objectHasProperty, reflectClassBase, stringEncodeUtf8, stringUtf8Length } from "lith:internal:runtime";
+import { errorFrames, errorFramesText, hostWrite, objectGetOwn, objectHasProperty, objectOwnKeys, reflectClassBase, stringEncodeUtf8, stringUtf8Length } from "lith:internal:runtime";
 import { Function$name } from "../values/function.js";
 import { __arrayJoin, __className, __toNumber, __rt_toString, __tagOf, __typedShown } from "../values/core.js";
 import { __StrBuf, __strOfCode } from "../values/util.js";
@@ -199,7 +199,7 @@ function indentLines(text: string, level: number): string {
 }
 
 // As Node lists them, the members named by well-known symbols last. Of an array, only what is not an element.
-function ownKeys(v: unknown): string[] { return objectCopyKeys(v) as string[]; }
+function ownKeys(v: unknown): string[] { return objectOwnKeys(v, true, false) as string[]; }
 function isSymbolKey(k: string): boolean {
   if (str.len(k) < 2 || str.code(k, 0) !== 64) return false;
   switch (k) {
