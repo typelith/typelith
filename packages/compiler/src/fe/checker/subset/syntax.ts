@@ -2,16 +2,16 @@
 import * as q from "lith:native:checker";
 import {
   argumentExpression, argumentsOf, assignmentTarget, awaitModifier, bigintType, bindingKey, bindingRest, body, booleanType, caseBlock, clauses, baseConstraint, combinedNodeFlags, contextualType, declarationList,
-  declarations, elements, end, exportClause, exportLocalTarget, exportModule, exportSpecifierTypeOnly, exportTypeOnly, exportsOf, expression, fileOf, hasModifier, hasStaticModifier, heritageToken, importClause, initializer, isAssignable,
+  declarations, elements, end, exportClause, exportLocalTarget, exportModule, exportSpecifierTypeOnly, exportTypeOnly, exportsOf, expression, fileOf, hasModifier, hasStaticModifier, heritageToken, importClause, initializer, namedBindings, specifierKey, isAssignable,
   isDeclarationFile, isPartOfTypeNode, isTypeOnlyImport, kind, left, metaKeyword, nodeFlags, nodeName, nonNullable, numberType, operator, operatorToken, parent, pos, prefixOperand, prefixOperator, properties, propertyOf, right, statements, stringType,
-  symbolAt, symbolFlags, symbolName, templateSpans, text, typeAt, typeFlags, typeMembers, typeNode, valueDeclaration, whenFalse, whenTrue, type Node, type Sym, type Type,
+  symbolAt, symbolFlags, symbolName, templateSpans, text, typeAt, typeFlags, typeMembers, typeNode, valueDeclaration, whenFalse, whenTrue, type Checker, type Node, type Sym, type Type,
 } from "../checker.gen.ts";
 import {
   K_AmpersandAmpersandToken, K_AnyKeyword, K_ArrayLiteralExpression, K_ArrowFunction, K_AsExpression, K_AwaitExpression, K_BarBarToken, K_BinaryExpression, K_BindingElement, K_CallExpression, K_ClassDeclaration,
   K_ClassExpression, K_CommaToken, K_ComputedPropertyName, K_ConditionalExpression, K_Constructor, K_Decorator, K_DoStatement, K_ElementAccessExpression, K_EnumDeclaration, K_EnumMember, K_EqualsEqualsToken, K_EqualsToken,
   K_ExclamationEqualsToken, K_ExportDeclaration, K_ExportSpecifier, K_ExpressionStatement, K_ExpressionWithTypeArguments, K_ExtendsKeyword, K_ForInStatement, K_ForOfStatement, K_ForStatement, K_FunctionDeclaration,
-  K_FunctionExpression, K_GetAccessor, K_HeritageClause, K_Identifier, K_IfStatement, K_ImportClause, K_ImportDeclaration, K_ImportEqualsDeclaration, K_ImportKeyword, K_ImportSpecifier, K_InterfaceDeclaration, K_LabeledStatement, K_MetaProperty,
-  K_MethodDeclaration, K_MethodSignature, K_MinusToken, K_ModuleBlock, K_ModuleDeclaration, K_NamespaceExport, K_NamespaceImport, K_NewExpression, K_NoSubstitutionTemplateLiteral, K_NullKeyword, K_NumericLiteral,
+  K_FunctionExpression, K_GetAccessor, K_HeritageClause, K_Identifier, K_IfStatement, K_ImportClause, K_ImportDeclaration, K_ImportAttributes, K_ImportEqualsDeclaration, K_ImportKeyword, K_ImportSpecifier, K_InterfaceDeclaration, K_LabeledStatement, K_MetaProperty,
+  K_MethodDeclaration, K_MethodSignature, K_MinusToken, K_ModuleBlock, K_ModuleDeclaration, K_NamedExports, K_NamedImports, K_NamespaceExport, K_NamespaceImport, K_NewExpression, K_NoSubstitutionTemplateLiteral, K_NullKeyword, K_NumericLiteral,
   K_ObjectBindingPattern, K_ObjectLiteralExpression, K_OmittedExpression, K_Parameter, K_ParenthesizedType, K_PlusToken, K_PrefixUnaryExpression, K_PrivateIdentifier, K_PropertyAccessExpression, K_PropertyAssignment,
   K_PropertyDeclaration, K_PropertySignature, K_QualifiedName, K_QuestionQuestionToken, K_RegularExpressionLiteral, K_SatisfiesExpression, K_SetAccessor, K_ShorthandPropertyAssignment, K_SourceFile, K_SpreadAssignment,
   K_StringLiteral, K_SuperKeyword, K_SwitchStatement, K_TemplateExpression, K_ThisType, K_TypeAliasDeclaration, K_TypeParameter, K_UnionType, K_VariableDeclaration, K_VariableDeclarationList, K_VariableStatement,
@@ -21,7 +21,7 @@ import {
 import { brandPrimitive, primitiveAdmissions, primitiveMember } from "../brand.ts";
 import { decoratorTargets, isLibraryMark } from "../decorators.ts";
 import {
-  WELL_KNOWN_SYMBOLS, aliasedClass, isAmbientModule, isClassLike, isComputedDataKey, isForInOrOf, isLocalTo, isStdKey, isStringDictKey, isStringLiteral, isWorkerClass, literalKey, skipParens, someNode, unalias, unionMembers, workerUrl,
+  WELL_KNOWN_SYMBOLS, aliasedClass, children, isAmbientModule, isClassLike, isComputedDataKey, isForInOrOf, isLocalTo, isStdKey, isStringDictKey, isStringLiteral, isWorkerClass, literalKey, skipParens, someNode, unalias, unionMembers, workerUrl,
 } from "../nodes.ts";
 import { isStaticSide } from "../this.ts";
 import { ffiEscape, isStatic } from "./calls.ts";
@@ -93,7 +93,7 @@ export function syntaxRules(s: Subset, n: Node): void {
     case K_CallExpression:
       if (kind(expression(n)) === K_ImportKeyword) {
         const args = argumentsOf(n);
-        if (args.length !== 1 || !isStringLiteral(args[0]!)) s.report(n, "dynamicImport");
+        if (args.length < 1 || args.length > 2 || !isStringLiteral(args[0]!)) s.report(n, "dynamicImport");
       }
       return regExpConstruction(s, n);
     case K_MetaProperty: return metaKeyword(n) === K_ImportKeyword ? importMeta(s, n) : s.report(n, "newTarget");
@@ -160,12 +160,43 @@ function libraryWrite(s: Subset, n: Node, key: string): void {
   const sym = propertyOf(s.c, nonNullable(s.c, typeAt(s.c, expression(n))), key);
   if (isMethod(sym) && s.isLibSymbol(sym)) s.report(n, "libraryWrite");
 }
-/** The specifier of an import or export that loads a JSON file; one of types only loads nothing. */
+/**
+ * The specifier of an import or export that loads a module; one of types only loads nothing. A JSON file is imported as Node does it: with the
+ * attribute that says so, and by its default.
+ */
 function jsonImport(s: Subset, n: Node): void {
   const p = parent(n), k = kind(p);
   if (k === K_ImportDeclaration ? importClause(p) !== 0 && isTypeOnlyImport(importClause(p)) : k === K_ExportDeclaration ? exportTypeOnly(p) : k !== K_CallExpression || kind(expression(p)) !== K_ImportKeyword) return;
   const sym = symbolAt(s.c, n), file = sym ? valueDeclaration(sym) : 0 as Node;
-  if (file && kind(file) === K_SourceFile && nodeFlags(file) & NF_JsonFile) s.report(n, "jsonImport");
+  if (!file || kind(file) !== K_SourceFile) return;
+  const json = (nodeFlags(file) & NF_JsonFile) !== 0;
+  const type = k === K_CallExpression ? optionsType(s.c, argumentsOf(p)[1]) : attributeType(s.c, p);
+  if (type !== (json ? "json" : undefined)) return s.report(n, "jsonAttribute");
+  if (!json || k === K_CallExpression) return;
+  const clause = k === K_ExportDeclaration ? exportClause(p) : importClause(p) ? namedBindings(importClause(p)) : 0 as Node;
+  if (!clause) return;
+  if (kind(clause) === K_NamespaceImport || kind(clause) === K_NamespaceExport) return s.report(clause, "jsonMember");
+  for (const e of elements(clause)) if (text(specifierKey(e)) !== "default") s.report(specifierKey(e), "jsonMember");
+}
+/** `type` of `with { type: "…" }`: undefined without attributes, "" for any other ones. */
+function attributeType(c: Checker, declaration: Node): string | undefined {
+  const clause = children(c, declaration).find((x) => kind(x) === K_ImportAttributes);
+  const all = clause === undefined ? [] : children(c, clause);
+  if (all.length === 0) return undefined;
+  const [name, value] = children(c, all[0]!);
+  return all.length === 1 && text(name!) === "type" && isStringLiteral(value!) ? text(value!) : "";
+}
+/** The same of the second argument of `import()`, which is `{ with: { type: "…" } }`. */
+function optionsType(c: Checker, options: Node | undefined): string | undefined {
+  if (options === undefined) return undefined;
+  let value = options;
+  for (const key of ["with", "type"]) {
+    if (kind(value) !== K_ObjectLiteralExpression) return "";
+    const [member, ...more] = properties(value);
+    if (more.length > 0 || member === undefined || kind(member) !== K_PropertyAssignment || propertyName(member) !== key) return "";
+    value = initializer(member);
+  }
+  return isStringLiteral(value) ? text(value) : "";
 }
 
 function awaits(s: Subset, n: Node): void {

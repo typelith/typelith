@@ -47,6 +47,7 @@ These constructs are accepted, under the condition named.
 | `.call`, `.apply`, `.bind` | Only in call position. The receiver must be `T` or a subtype. |
 | Properties on a function | Only static ones (`TSS1066`). |
 | `import()` | The specifier is a string literal (`TSS1026`). |
+| JSON files | Imported `with { type: "json" }`, by the default export. One object for each file, parsed when the module is evaluated; its type is the one that TypeScript gives the file. `lith` takes `module` as `esnext` here; set it in the tsconfig when the editor or `tsc` refuses the attribute. |
 | Type-only namespaces | Namespaces with runtime content are rejected (`TSS1025`). |
 | `x == null` | `==` and `!=` are allowed with a `null` literal, or with the same primitive kind on both sides (`TSS1007`). |
 
@@ -177,8 +178,10 @@ See [macros](macros.md).
 | `TSS1090` | Nesting beyond 1300 levels of expressions, statements and types (`a + b + c + …` of 1300 terms is 1300 levels, and so is a chain of 1300 member accesses), or beyond 128 array and object literals inside each other. JavaScript engines accept more: split the expression with variables or functions. |
 | `TSS1091` | `__proto__: v` in an object literal. It would set the prototype. |
 | `TSS1092` | An assignment to a function of the standard library, such as `Date.now = …`. |
-| `TSS1093` | An import of a JSON file. |
+| `TSS1093` | A JSON file imported without `with { type: "json" }`, or that attribute on another module. |
 | `TSS1094` | `new.target`. |
+| `TSS1095` | A named or namespace import of a JSON file. It has one export, its default. TypeScript types the namespace as the data, which Node does not give it; `await import` answers `{ default }` as Node does. |
+| `TSS1096` | A JSON file that `JSON.parse` does not read: comments, trailing commas. |
 | `TSS8001` | A construct or type that the compiler does not support. The message names it. |
 
 Examples of `TSS8001`: `instanceof` with a non-class right side, access to `prototype`, a computed member access that needs a literal key, an enum object used as a value, an enum member that is not constant or is a number but no safe integer, `using` directly in a `switch` case, and a type that expands without bound.

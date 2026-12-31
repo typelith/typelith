@@ -172,6 +172,9 @@ function buildRootFilesFromSpec(spec: ProjectSpec): string[] {
   return out;
 }
 
+/** `ModuleKind.ESNext` as the checker numbers it */
+const ES_NEXT_MODULE = 99;
+
 // The options are the checker's own parse of the project's tsconfig (lithConfig, already in the API form createSnapshot takes:
 // enum values are numbers, paths absolute) or the built-in defaults. Nothing about checking is forced here: the
 // required checker options are asserted at start-up instead (spec/required-options.ts, TSS0003), so the IDE's
@@ -189,6 +192,10 @@ function buildCompilerOptionsPayload(
   // it the `types` condition would pick the seam's declaration file, which has no body to link.
   const conditions = (out["customConditions"] as readonly string[] | undefined) ?? [];
   if (!conditions.includes("lith")) out["customConditions"] = ["lith", ...conditions];
+  // lith links ES modules whatever `module` says about emitting, and TypeScript refuses import attributes under its older values.
+  // The Node values accept them and also choose how names resolve, so they stay.
+  const module = out["module"] as number | undefined;
+  if (module === undefined || module < ES_NEXT_MODULE) out["module"] = ES_NEXT_MODULE;
   // `lith:*` platform specifiers resolve through the platform module table: the checker learns the mapping as `paths`.
   if (platformFiles.size > 0) {
     const paths: Record<string, unknown> = { ...((out["paths"] as Record<string, unknown> | undefined) ?? {}) };

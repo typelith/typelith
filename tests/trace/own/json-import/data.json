@@ -1,1 +1,11 @@
-{ "a": 1 }
+{
+  "name": "typelith",
+  "c": true,
+  "a": 1,
+  "none": null,
+  "empty": [],
+  "nothing": {},
+  "list": [{ "a": 1, "b": 2 }, { "b": 3, "a": 4 }, { "z": "s\u00e9\n" }],
+  "nested": { "deeper": { "deepest": [[1.5, -0, 1e999], ["x"]] } },
+  "__proto__": 5
+}

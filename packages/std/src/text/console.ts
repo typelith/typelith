@@ -253,7 +253,7 @@ function pushProperties(ctx: InspectCtx, v: unknown, keys: string[], visible: nu
     const acc = module ? 0 : __objAccessor(v, k);
     const text = module ? moduleMember(ctx, v, keys, i, recurseTimes) : acc === 0 ? formatValue(ctx, objectGetOwn(v, k), recurseTimes) : acc === 1 ? "[Getter]" : acc === 2 ? "[Setter]" : "[Getter/Setter]";
     ctx.indentationLvl -= 2;
-    const name = i >= visible ? cat(cat("[", k), "]") : isIdentifierKey(k) ? k
+    const name = i >= visible ? cat(cat("[", k), "]") : k === "__proto__" ? "['__proto__']" : isIdentifierKey(k) ? k
       : isSymbolKey(k) ? cat(cat("Symbol(Symbol.", str.slice(k, 2, str.len(k))), ")") : quoteString(k);
     pushStr(output, cat(cat(name, ": "), text));
   }

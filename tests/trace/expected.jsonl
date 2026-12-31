@@ -109,7 +109,10 @@
 {"name":"own/generic-class-static-this","src":"d7367ecb2e3233cb","exit":0}
 {"name":"own/generic-nullish-operand","src":"47fc5c9ccb48fbe3","exit":0,"deviation":true}
 {"name":"own/generic-one-nullish-excluded","src":"c7b97a2978b8e37e","exit":0}
-{"name":"own/json-import","src":"51c30c61eb643821","exit":1}
+{"name":"own/json-import","src":"80141d9dd75b9c7e","exit":0}
+{"name":"own/json-import-named","src":"10510a94162576c8","exit":1}
+{"name":"own/json-import-no-attribute","src":"c9596005e6d1de9b","exit":1}
+{"name":"own/json-import-text","src":"4f420f1ae77d8a5c","exit":1}
 {"name":"own/json-stringify-value","src":"ec7b48d569b36ffe","exit":0}
 {"name":"own/library-function-write","src":"6090d9124df1a21c","exit":0}
 {"name":"own/library-member-write","src":"3736e87d2b730040","exit":0,"deviation":true}

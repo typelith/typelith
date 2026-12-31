@@ -1,0 +1,20 @@
+{
+  name: 'typelith',
+  c: true,
+  a: 1,
+  none: null,
+  empty: [],
+  nothing: {},
+  list: [ { a: 1, b: 2 }, { b: 3, a: 4 }, { z: 'sé\n' } ],
+  nested: { deeper: { deepest: [Array] } },
+  ['__proto__']: 5
+}
+name,c,a,none,empty,nothing,list,nested,__proto__ {"name":"typelith","c":true,"a":1,"none":null,"empty":[],"nothing":{},"list":[{"a":1,"b":2},{"b":3,"a":4},{"z":"sé\n"}],"nested":{"deeper":{"deepest":[[1.5,0,null],["x"]]}},"__proto__":5}
+a,b 1 2 undefined
+b,a 4 3 undefined
+z undefined undefined sé
+
+null 0 5 [ 1.5, -0, Infinity ] A WORD
+true true true [ 3, 1, 2 ]
+42 42 4 [ 1, 2, 3 ]
+typelith

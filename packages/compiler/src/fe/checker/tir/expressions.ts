@@ -421,7 +421,7 @@ function superCall(w: Writer, n: Node): number {
 /** `import("m")`: the target is a namespace import of the module, as the graph of the program resolved it. */
 function dynamicImport(w: Writer, n: Node): number {
   const { u } = w, args = argumentsOf(n), specifier = args[0];
-  if (specifier === undefined || args.length !== 1 || !isStringLiteral(specifier)) return w.unsupported(n, "dynamic `import()` without a string literal specifier");
+  if (specifier === undefined || !isStringLiteral(specifier)) return w.unsupported(n, "dynamic `import()` without a string literal specifier");
   const file = q.resolvedFile(u.c, specifier) as Node, module = file ? w.needs(file) : w.moduleOf(specifier);
   if (module === "") return w.bad(n);
   const name = u.seg.node(HK_LIT_STR, 0, u.types.prim(TY_STRING), w.str(text(specifier)), 0, u.pos(specifier)), type = w.typeAt(n);
