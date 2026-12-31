@@ -368,13 +368,19 @@ export function saveLinked(host: CliHost, store: Tier0Store, bucket: LinkedBucke
   }
 }
 
-function decodeProgram(bytes: Uint8Array): MacroProgram {
+/** An entry holds the last programs that were made under its key: two worktrees, or versions of a package, can have the same macro file. */
+const PROGRAMS = 4;
+
+function decodePrograms(bytes: Uint8Array): MacroProgram[] {
   const { strings, seg } = decodeFrontendEntry(bytes);
-  const cursor = recordCursor(strings), { digest, boolean, finish, invalid } = cursor;
+  const cursor = recordCursor(strings), { count, digest, boolean, finish, invalid } = cursor;
   if (seg.byteLength !== 0) invalid();
-  const hasFinalizers = boolean(true), graph = decodeGraph(cursor), library = digest();
+  const programs = recordRows(count(4), (): MacroProgram => {
+    const hasFinalizers = boolean(true), graph = decodeGraph(cursor);
+    return { hasFinalizers, library: digest(), graph };
+  });
   finish();
-  return { hasFinalizers, library, graph };
+  return programs;
 }
 
 /** After this a build goes on by itself: whoever holds the turn may hang. */
@@ -408,12 +414,12 @@ export async function programTurn(host: CliHost, store: Tier0Store, key: Sha256H
   return none;
 }
 
-/** The program under `key`, if it was made from the sources there are now. */
+/** The program under `key` that was made from the sources there are now. */
 export function loadProgram(store: Tier0Store, key: Sha256Hex, matches: (graph: ProgramGraph) => boolean): MacroProgram | undefined {
   if (store.verify) return undefined;
   return store.getWith("macro", key, bytes => {
-    const program = decodeProgram(bytes);
-    if (!matches(program.graph)) throw new Error("made from other sources");
+    const program = decodePrograms(bytes).find(({ graph }) => matches(graph));
+    if (program === undefined) throw new Error("made from other sources");
     return program;
   });
 }
@@ -427,8 +433,11 @@ export function madeFrom(matches: (graph: ProgramGraph) => boolean, graphOf: (by
   };
 }
 
-export function saveProgram(store: Tier0Store, key: Sha256Hex, entry: MacroProgram, matches: (graph: ProgramGraph) => boolean): void {
-  const bytes = encodeFrontendEntry([entry.hasFinalizers ? "1" : "0", ...encodeGraph(entry.graph), entry.library], allocAligned8(0));
-  if (store.verify) store.check("macro", key, bytes, () => "macro program", madeFrom(matches, old => decodeProgram(old).graph));
+export function saveProgram(store: Tier0Store, key: Sha256Hex, entry: MacroProgram): void {
+  const old = store.getWith("macro", key, decodePrograms) ?? [], known = old.some(({ graph }) => graph.hash === entry.graph.hash);
+  const programs = known ? old.map(program => program.graph.hash === entry.graph.hash ? entry : program) : [entry, ...old.slice(0, PROGRAMS - 1)];
+  const bytes = encodeFrontendEntry([String(programs.length), ...programs.flatMap(({ hasFinalizers, library, graph }) =>
+    [hasFinalizers ? "1" : "0", ...encodeGraph(graph), library])], allocAligned8(0));
+  if (store.verify) store.check("macro", key, bytes, () => "macro program", () => known);
   else store.write("macro", key, bytes);
 }

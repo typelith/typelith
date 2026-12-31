@@ -43,16 +43,23 @@ test('a program graph covers content and absence of every file; the cache round-
   assert.equal(sources.matches(second), false, 'a removed file changes the hash');
 
   const cache = openTier0(host, join(dir, 'cache'));
-  saveProgram(cache, 'k', { hasFinalizers: false, library: 'ab'.repeat(32), graph: second }, () => true);
+  saveProgram(cache, 'k', { hasFinalizers: false, library: 'ab'.repeat(32), graph: second });
   assert.deepEqual(loadProgram(cache, 'k', () => true).graph, second);
   assert.deepEqual(second.rows, ["@app/a.ts", "@app/b.ts"].map(path => ({ kind: "file", path })));
 
   // VERIFY compares programs of the same sources; the entry of sources edited since is replaced
   const verify = openTier0({ ...host, env: name => name === 'LITH_VERIFY' ? 'cache' : host.env(name) }, join(dir, 'cache'));
   const program = (hasFinalizers, hash) => ({ hasFinalizers, library: 'ab'.repeat(32), graph: { rows: [{ kind: "file", path: "@app/a.ts" }], hash } });
-  saveProgram(verify, 'k', program(false, h0), graph => graph.hash === h0);
+  saveProgram(verify, 'k', program(false, h0));
   assert.equal(loadProgram(cache, 'k', () => true).graph.hash, h0);
-  assert.throws(() => saveProgram(verify, 'k', program(true, h0), graph => graph.hash === h0), /first difference/);
+  assert.throws(() => saveProgram(verify, 'k', program(true, h0)), /first difference/);
+  // four programs share a key, the newest first, and each serves its own sources
+  const digest = n => String(n).repeat(64), found = hash => loadProgram(cache, 'k', graph => graph.hash === hash)?.graph.hash;
+  for (const n of [1, 2, 3]) saveProgram(cache, 'k', program(false, digest(n)));
+  assert.deepEqual([h1, h0, digest(1), digest(2), digest(3)].map(found), [undefined, h0, digest(1), digest(2), digest(3)]);
+  saveProgram(cache, 'k', program(true, digest(1)));
+  assert.equal(loadProgram(cache, 'k', graph => graph.hash === digest(1)).hasFinalizers, true, 'made again: in its place');
+  assert.equal(found(h0), h0);
 });
 
 test('a program graph holds the text that was compiled, and every nearer source that did not exist', () => {
@@ -329,7 +336,7 @@ import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler
   write('app/part/index.ts', 'export const part: string = "other";\n');
   assert.deepEqual(build(), ['cold', 'other lib two 2\n'], 'a file that it is made of');
   write('app/part/index.ts', 'export const part: string = "part";\n');
-  assert.deepEqual(build(), ['cold', 'part lib two 2\n'], 'as it was before: never the one built last, which has the same key');
+  assert.deepEqual(build(), ['warm', 'part lib two 2\n'], 'as it was before: its own program, not the one built last under the same key');
   write('app/part.ts', 'export const part: string = "nearer";\n');
   assert.deepEqual(build(), ['cold', 'nearer lib two 2\n'], 'a file that comes before the one that was found');
   lib('app', 'own');
@@ -441,7 +448,7 @@ import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler
     assert.deepEqual(run('pnpm', v1, 'pnpm'), ['warm', `lib ${v1}\n`], 'the same packages, linked');
     writeFileSync(join(realpathSync(join(root, 'pnpm/node_modules/tag-macro')), '../tag-lib/index.ts'), 'export function tag(): string { return "mine"; }\n');
     assert.deepEqual(run('pnpm', v1), ['cold', `mine ${v1}\n`], 'one of them changed');
-    assert.deepEqual(run('one', v1), ['cold', `lib ${v1}\n`], 'which took its place: both have one key');
+    assert.deepEqual(run('one', v1), ['warm', `lib ${v1}\n`], 'and the other keeps its program under the same key');
     const republish = (at, version) => {
       for (const name of ['tag-macro', 'tag-lib']) {
         const file = join(root, at, 'node_modules', name, 'package.json');

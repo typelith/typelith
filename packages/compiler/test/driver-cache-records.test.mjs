@@ -65,10 +65,11 @@ test("checksummed HIR rejects malformed counts, warning positions and dependency
 
 test("checksummed macro records require exact flags, bounded files and a library digest", t => {
   const store = storeFor(t);
-  const prefix = ["1", key];
+  const prefix = ["1", "1", key];
   for (const fields of [
     ...invalidCounts.map(n => [...prefix, n]),
-    [...prefix.with(0, "true"), "0", key], [...prefix.with(1, "bad"), "0", key],
+    ...invalidCounts.slice(0, -1).map(n => [...prefix.with(0, n), "0", key]), [...prefix.with(0, "2"), "0", key],
+    [...prefix.with(1, "true"), "0", key], [...prefix.with(2, "bad"), "0", key],
     [...prefix, "0"], [...prefix, "0", "bad"], [...prefix, "0", key, key], [...prefix, "1", "other", "a", key],
     ...invalidCounts.slice(0, -1).flatMap(n => [[...prefix, "1", "import", "a", n, "1", "b", key], [...prefix, "1", "import", "a", "1", n, "b", key]]),
   ]) {
@@ -78,7 +79,7 @@ test("checksummed macro records require exact flags, bounded files and a library
   store.write("macro", key, record([...prefix, "0", key]));
   assert.equal(loadProgram(store, key, () => true).library, key);
   const rows = [{ kind: "file", path: "a" }, { kind: "manifest", path: "a" }, { kind: "import", path: "a", count: 2, names: ["b", "@types/b"] }];
-  saveProgram(store, key, { hasFinalizers: true, library: key, graph: { hash: "b".repeat(64), rows } }, () => true);
+  saveProgram(store, key, { hasFinalizers: true, library: key, graph: { hash: "b".repeat(64), rows } });
   assert.deepEqual(loadProgram(store, key, graph => graph.hash !== key).graph.rows, rows);
 });
 

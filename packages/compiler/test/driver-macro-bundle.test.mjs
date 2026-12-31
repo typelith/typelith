@@ -58,7 +58,7 @@ test('#5: MacroBundleCache warm load takes < 5 ms with 0 the checker and 0 LLVM'
   assert.notEqual(keyOf(version, 'archive2'), key);
   assert.equal(loadProgram(cache, key, () => true), undefined);
   const entry = { hasFinalizers: false, library: 'ab'.repeat(32), graph: { rows: [], hash: '' } };
-  saveProgram(cache, key, entry, () => true);
+  saveProgram(cache, key, entry);
 
   const u0 = process.cpuUsage();
   assert.equal(loadProgram(cache, key, () => false), undefined, 'made from other sources');

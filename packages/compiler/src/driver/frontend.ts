@@ -277,7 +277,7 @@ export async function prepareMacros(
         if (graph === undefined) untold = [...reads.files.keys()].filter(file => !keyed.some(dir => isPathUnderDir(posixNormalize(dir), posixNormalize(file))));
         cached = { hasFinalizers, library: digest };
         if (bundleCache !== undefined && graph !== undefined) {
-          if (saveLinked(host, bundleCache, "macro", "cur", digest, host.readFile(output))) saveProgram(bundleCache, bKey, { ...cached, graph }, sources.matches);
+          if (saveLinked(host, bundleCache, "macro", "cur", digest, host.readFile(output))) saveProgram(bundleCache, bKey, { ...cached, graph });
         }
       } finally {
         host.removeDir(workDir);
