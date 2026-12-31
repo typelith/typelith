@@ -24,9 +24,13 @@ pub mod probe;
 pub mod fonts;
 /// Fonts an app ships: theme-declared families, CSS-like matching, bytes read from static URIs, WOFF / WOFF2 decompression, registration with the text backend.
 pub mod font_assets;
-/// Test fonts (lith-sans / lith-mono / CJK boxes / the Lith Asset family, generated on demand) for unit and integration tests.
-#[doc(hidden)]
-pub mod testfont;
+/// Test fonts (lith-sans / lith-mono / CJK boxes / the Lith Asset family, generated on demand), shared with the integration tests, where this
+/// crate has the name `lapis`.
+#[cfg(test)]
+#[path = "../tests/support/testfont.rs"]
+mod testfont;
+#[cfg(test)]
+extern crate self as lapis;
 pub mod icons;
 pub mod text_resources;
 #[cfg(lapis_text)]

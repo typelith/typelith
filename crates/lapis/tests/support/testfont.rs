@@ -1,8 +1,9 @@
-//! Minimal TrueType fonts for tests (only in tests, generated on demand, no binaries checked in; shared by the text-harfrust tests and the app font tests): the polyline outlines of lith-sans / lith-mono (fontdata.rs,
+//! Minimal TrueType fonts for tests (only in tests, generated on demand, no binaries checked in; shared by the text-harfrust tests and the app font tests): the polyline outlines of lith-sans / lith-mono (src/fontdata.rs,
 //! crates/lapis/data/lith-mono.txt, copied from packages/lapis-compiler/data; Liberation 2.x, SIL OFL 1.1) as glyf, plus a "CJK test font": a few ideographs / kana
 //! whose glyphs are full-width boxes (advance 1 em). harfrust / fontique / read-fonts read them the same way as system fonts, and results do not depend on installed fonts.
 //!
 //! Tables: head, hhea, maxp (1.0), OS/2 (4), hmtx, cmap (3/10 format 12), loca (long), glyf (on-curve points only), name, post (3).
+#![allow(dead_code)] // each test binary uses a part
 
 /// One glyph: code point (None = not in cmap), advance, contours (font units, y up, each closed).
 pub struct Glyph {
@@ -247,9 +248,9 @@ pub fn frame(x0: i16, y0: i16, x1: i16, y1: i16, t: i16) -> Vec<Vec<(i16, i16)>>
 
 /// Polyline tables of the embedded fonts (same format as fontdata.rs / fonts::FontData) → glyphs; advance(i) is the advance of glyph i.
 fn from_polylines(first_contour: &[u16], contour_ends: &[u16], points: &[i16], advance: impl Fn(usize) -> u16) -> Vec<Glyph> {
-    let upem = crate::fontdata::UNITS_PER_EM as i16;
+    let upem = lapis::fontdata::UNITS_PER_EM as i16;
     let mut glyphs = vec![Glyph { code: None, advance: (upem / 2) as u16, contours: frame(100, 0, (upem / 2) - 100, upem * 3 / 4, 100) }];
-    for g in 0..crate::fontdata::GLYPH_COUNT as usize {
+    for g in 0..lapis::fontdata::GLYPH_COUNT as usize {
         let mut contours = Vec::new();
         for c in first_contour[g] as usize..first_contour[g + 1] as usize {
             let start = if c > 0 { contour_ends[c - 1] as usize } else { 0 };
@@ -263,25 +264,25 @@ fn from_polylines(first_contour: &[u16], contour_ends: &[u16], points: &[i16], a
                 contours.push(pts);
             }
         }
-        glyphs.push(Glyph { code: Some(crate::fontdata::FIRST_CODE + g as u32), advance: advance(g), contours });
+        glyphs.push(Glyph { code: Some(lapis::fontdata::FIRST_CODE + g as u32), advance: advance(g), contours });
     }
     glyphs
 }
 
 /// lith-sans (ASCII 32..126, advances as ADVANCES in fontdata.rs).
 pub fn lith_sans() -> Vec<u8> {
-    use crate::fontdata::*;
+    use lapis::fontdata::*;
     let glyphs = from_polylines(&FIRST_CONTOUR, &CONTOUR_ENDS, &POINTS, |g| ADVANCES[g]);
     build("Lith Sans", UNITS_PER_EM as u16, ASCENT as i16, DESCENT as i16, &glyphs)
 }
 
 /// lith-mono (crates/lapis/data/lith-mono.txt, copied from packages/lapis-compiler/data; every glyph has width MONO_ADVANCE).
 pub fn lith_mono() -> Vec<u8> {
-    use crate::text_resources::{MONO_ADVANCE, MONO_ASCENT, MONO_DESCENT};
-    let data: Vec<u16> = include_str!("../data/lith-mono.txt").encode_utf16().collect();
-    let f = crate::fonts::parse(&data).expect("lith-mono parses");
+    use lapis::text_resources::{MONO_ADVANCE, MONO_ASCENT, MONO_DESCENT};
+    let data: Vec<u16> = include_str!("../../data/lith-mono.txt").encode_utf16().collect();
+    let f = lapis::fonts::parse(&data).expect("lith-mono parses");
     let glyphs = from_polylines(&f.first_contour, &f.contour_ends, &f.points, |_| MONO_ADVANCE);
-    build("Lith Mono", crate::fontdata::UNITS_PER_EM as u16, MONO_ASCENT, MONO_DESCENT, &glyphs)
+    build("Lith Mono", lapis::fontdata::UNITS_PER_EM as u16, MONO_ASCENT, MONO_DESCENT, &glyphs)
 }
 
 /// Impostor fonts for system font discovery tests: any family name; every character of `chars` is a box with advance `advance` (upem 1000), so measuring the width tells which one was used.
@@ -308,7 +309,7 @@ pub fn lith_test_cjk() -> Vec<u8> {
 /// The test family "Lith Asset": lith-sans outlines, every glyph the same width but different per face, so the measured width tells the face used
 /// ([`asset_advance`]): Regular 400 0.5 em per character, Bold 700 0.75 em, Italic 400 0.625 em.
 pub fn lith_asset(style: Style<'_>) -> Vec<u8> {
-    use crate::fontdata::*;
+    use lapis::fontdata::*;
     let advance = (asset_advance(style) * UNITS_PER_EM as f64) as u16;
     let glyphs = from_polylines(&FIRST_CONTOUR, &CONTOUR_ENDS, &POINTS, |_| advance);
     build_styled("Lith Asset", style, UNITS_PER_EM as u16, ASCENT as i16, DESCENT as i16, &glyphs)
