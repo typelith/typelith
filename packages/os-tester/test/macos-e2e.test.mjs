@@ -5,10 +5,13 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
-import { openOsSession, pixelDiff, decodePng, assertLatencyBudgetCheck } from "../src/index.ts";
+import { openOsSession, osRefusal, pixelDiff, decodePng, assertLatencyBudgetCheck } from "../src/index.ts";
+
+const mac = process.platform === "darwin";
+const refused = mac ? await osRefusal() : null;
 
 describe("real-window OS input and presentation", {
-  skip: process.platform !== "darwin" && "requires macOS, Metal and OS event injection access",
+  skip: mac ? refused !== null && `NOT RUN: ${refused}` : "requires macOS, Metal and OS event injection access",
   concurrency: false,
 }, () => {
   let app, dir;

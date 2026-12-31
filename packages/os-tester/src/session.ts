@@ -6,10 +6,13 @@ import { dirname, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { until } from "../../../tools/inspector/inspector-client.mjs";
 import { decodePng } from "../../compiler/src/driver/inspector/png.ts";
-import { ensureOsTesterArtifacts } from "./archive.ts";
+import { ensureOsTesterArtifacts, ensureOsTesterHelper } from "./archive.ts";
 import { assertLatencyBudgetCheck, assertQuiescentBudget } from "./assertions.ts";
 import { injector, inspector, type Endpoint } from "./transport.ts";
 import type { Delivered, KeyOptions, Modifiers, OsSessionOptions, OsTestSession, OsWindowInfo, TelemetrySnapshot } from "./types.ts";
+
+/** From the start of the program to its first frame on the screen. */
+const FIRST_FRAME_MS = 30000;
 
 export function modifiers(input: Modifiers = []) {
   const names = Array.isArray(input) ? input : Object.entries(input).filter(([, on]) => on).map(([key]) => key);
@@ -80,6 +83,22 @@ export function pixelDiff(before: Uint8Array, after: Uint8Array) {
   return changed;
 }
 
+/** What the system answered the injector about this login session. */
+export interface OsAccess { readonly preflight: boolean; readonly screenLocked?: boolean }
+
+/** Why OS events and real frames cannot be had here, or null. */
+export function refusal(access: OsAccess): string | null {
+  if (!access.preflight) return "no access to OS events: allow it in System Settings, Privacy & Security, Accessibility";
+  if (access.screenLocked) return "no unlocked screen: nothing is presented while the desktop session is locked";
+  return null;
+}
+
+/** Asks the system, before anything is started. */
+export async function osRefusal(lithRoot = resolve(import.meta.dirname, "../../..")): Promise<string | null> {
+  const helper = injector(ensureOsTesterHelper(lithRoot));
+  try { return refusal(await helper.send("ping") as OsAccess); } finally { helper.close(); }
+}
+
 export async function openOsSession(options: OsSessionOptions): Promise<OsTestSession> {
   const cwd = resolve(options.lithRoot ?? resolve(import.meta.dirname, "../../.."));
   assert(!(options.entry && options.project), "choose either entry or project");
@@ -88,11 +107,8 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
   const { archive, helper } = ensureOsTesterArtifacts({ lithRoot: cwd });
   const preflightHelper = injector(helper);
   try {
-    const ping = await preflightHelper.send("ping") as { preflight: boolean; screenLocked?: boolean };
-    assert.equal(ping.preflight, true, "OS event injection preflight failed");
-    if (ping.screenLocked) {
-      throw Error("macOS screen is locked (CGSSessionScreenIsLocked=1): unlock desktop session to run physical Metal presentation");
-    }
+    const refused = refusal(await preflightHelper.send("ping") as OsAccess);
+    if (refused !== null) throw Error(refused);
   } catch (error) {
     preflightHelper.close();
     throw error;
@@ -152,7 +168,9 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
     });
     await call("Runtime.runIfWaitingForDebugger");
     const telemetry = () => call<TelemetrySnapshot>("Lith.osTelemetry");
-    const window: OsWindowInfo = await until(startup, async () => {
+    let seen: object = {};
+    const shown = AbortSignal.any([life.signal, AbortSignal.timeout(FIRST_FRAME_MS)]);
+    const window: OsWindowInfo = await until(shown, async () => {
       const w = await call<OsWindowInfo>("Lith.osWindow").catch(error => {
         if (/No UI on this target|Window unavailable/.test(String(error))) return undefined;
         throw error;
@@ -160,7 +178,11 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
       if (!w) return;
       if (!Number.isSafeInteger(w.pid) || w.pid <= 0 || !(w.contentW > 0 && w.contentH > 0)) return;
       assert.notEqual(w.pid, endpoint.pid, "refusing to target the inspector gateway");
-      return (await telemetry()).framesPresented > 0 ? w : undefined;
+      const frames = await telemetry();
+      seen = { window: w, ...frames };
+      return frames.framesPresented > 0 ? w : undefined;
+    }).catch(error => {
+      throw life.signal.aborted ? error : Error(`no frame was shown within ${FIRST_FRAME_MS} ms: ${JSON.stringify(seen)}`, { cause: error });
     });
     if (options.windowSize) assert.deepEqual({ width: window.contentW, height: window.contentH }, options.windowSize);
     const helperProcess = preflightHelper;

@@ -27,6 +27,8 @@ const ENVIRONMENT = [
   /^NOT RUN: no lldb\b/,
   // Rust tests: a GPU driver, fonts, the keyboard and Wayland libraries
   /^NOT RUN: no (?:Vulkan device|Metal device|pinned system fonts|libxkbcommon|libwayland-client)\b/,
+  // macOS: what the login session gives the test of real windows
+  /^NOT RUN: no (?:access to OS events|unlocked screen)\b/,
   // A user namespace, to mount a file system as noexec: some hosts and containers forbid it
   /^NOT RUN: a user cannot mount a noexec file system here\b/,
   // A build for the other architecture: its libc, its archive (tools/build/linux-sysroot.mjs)
