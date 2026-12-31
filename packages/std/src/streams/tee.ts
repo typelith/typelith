@@ -4,9 +4,9 @@ import { __viewBuffer, __viewByteLength } from "../binary/buffer-codec.js";
 import { Promise, __queueMicrotask } from "../async/promise.js";
 import { __ReadRequest, __sNewPromise, __sResolve, __sResolved, __sUpon } from "./stream-util.js";
 import {
-  __ReadableSource, ReadableStream, ReadableStreamDefaultReader, __rsDefaultReaderRelease, __rsDefaultReaderRead,
+  __Source, ReadableStream, ReadableStreamDefaultReader, __rsDefaultReaderRelease, __rsDefaultReaderRead,
   __rsCancel, ReadableStreamDefaultController, __rsCreate, __rsControllerClose, __rsControllerEnqueue, __rsControllerError,
-  __ByteSource, ReadableByteStreamController, __rbsCreate, __rbsFinish, __rbsEnqueue, __rbsError, __rbsRespondWithNewView,
+  ReadableByteStreamController, __rbsCreate, __rbsFinish, __rbsEnqueue, __rbsError, __rbsRespondWithNewView,
 } from "./readable.js";
 import { __ReadIntoRequest, ReadableStreamBYOBReader, __rsBYOBReaderRead, __rsBYOBReaderRelease } from "./byob.js";
 import { __rbsGetBYOBRequest } from "./byte-controller.js";
@@ -89,7 +89,7 @@ class __TeeReadRequest extends __ReadRequest {
   }
 }
 
-class __TeeSource extends __ReadableSource {
+class __TeeSource extends __Source<ReadableStreamDefaultController<unknown>> {
   constructor(public t: __TeeState, public second: boolean) {
     super();
   }
@@ -279,7 +279,7 @@ function __byteTeePull(t: __ByteTeeState, forBranch2: boolean): Promise<unknown>
   return __sResolved(undefined);
 }
 
-class __ByteTeeSource extends __ByteSource {
+class __ByteTeeSource extends __Source<ReadableByteStreamController> {
   constructor(public t: __ByteTeeState, public second: boolean) {
     super();
   }

@@ -79,7 +79,7 @@ test("serve passes the host default sentinel unless maxBody is explicit", async 
     "lith:internal:system": { Http: { listen(...args) { limits.push(args[3]); throw new Error("stop"); } } },
     "values/errors.js": { TypeError },
     "values/core.js": { __isPrimitive: () => false },
-    "streams/readable.js": { __ByteSource: class {}, __ReadableSource: class {} },
+    "streams/readable.js": { __Source: class {} },
     "streams/stream-util.js": { __ReadRequest: class {}, __sRejected: e => Promise.reject(e) },
     "web/fetch-server.js": { Server: class {} },
   });

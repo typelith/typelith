@@ -8,7 +8,7 @@ import { __AsyncIter, __asyncIterCloseWithReason, __asyncIterNext, __rt_asyncIte
 import { __iterNextFull } from "../collections/iter.js";
 import { __ReadRequest, __sNewPromise, __sReject, __sRejected, __sResolve, __sResolved, __sSetHandled, __sThen, __sUpon } from "./stream-util.js";
 import {
-  R_READABLE, R_CLOSED, __ReadableSource, ReadableStream, ReadableStreamDefaultReader, __rsDefaultReaderRead, __rsCancel,
+  R_READABLE, R_CLOSED, __Source, ReadableStream, ReadableStreamDefaultReader, __rsDefaultReaderRead, __rsCancel,
   ReadableStreamDefaultController, __rsCreate, __rsControllerClose, __rsControllerEnqueue, __rsControllerError, __rsControllerPullDone,
 } from "./readable.js";
 import { __rbsReleaseSteps } from "./byte-controller.js";
@@ -72,7 +72,7 @@ export function __rsDefaultReaderErrorReadRequests(reader: ReadableStreamDefault
 
 type __ResultView = { done: unknown; value: unknown };
 
-class __IterableSource extends __ReadableSource {
+class __IterableSource extends __Source<ReadableStreamDefaultController<unknown>> {
   stream: ReadableStream<unknown> | null = null;
   constructor(public it: __AsyncIter) {
     super();

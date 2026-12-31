@@ -26,7 +26,7 @@ export abstract class __WritableSink {
   // may throw; the result is wrapped with "a promise resolved with"
   abstract start(c: WritableStreamDefaultController<unknown>): unknown;
   // null: a native sink (native-io.ts) that calls __wsSinkWriteDone / __wsSinkWriteFailed itself when the write has
-  // settled, so that a write to Rust makes no promise besides the writer's (as __ReadableSource.pull)
+  // settled, so that a write to Rust makes no promise besides the writer's (as __Source.pull)
   abstract write(chunk: unknown, c: WritableStreamDefaultController<unknown>): Promise<unknown> | null;
   // null: a native sink that calls __wsSinkCloseDone / __wsSinkCloseFailed itself
   abstract close(): Promise<unknown> | null;

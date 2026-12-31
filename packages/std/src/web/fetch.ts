@@ -15,8 +15,8 @@ import { __utf8Decode } from "../text/text-encoding.js";
 import { AbortSignal, __abortSignalAdd } from "../streams/abort.js";
 import { __ReadRequest, __sNewPromise, __sReject, __sRejected, __sResolve, __sResolved, __sSetHandled, __sThen, __sUpon } from "../streams/stream-util.js";
 import {
-  ReadableStream, ReadableByteStreamController, type ReadableStreamDefaultController, ReadableStreamDefaultReader, __ByteSource,
-  __ReadableSource, __isReadableStream, __rbsFinish, __rbsEnqueue, __rsCancel, __rbsCreate, __rsControllerClose, __rsControllerEnqueue,
+  ReadableStream, ReadableByteStreamController, type ReadableStreamDefaultController, ReadableStreamDefaultReader,
+  __Source, __isReadableStream, __rbsFinish, __rbsEnqueue, __rsCancel, __rbsCreate, __rsControllerClose, __rsControllerEnqueue,
   __rsControllerError, __rsControllerPullDone, __rsCreate, __rsDefaultReaderRead, __rsIsReadable,
 } from "../streams/readable.js";
 import { __errorNativeStream } from "../fs/native-io.js";
@@ -34,7 +34,7 @@ const MAX_BODY = 1073741824;
 
 // A body held as bytes, when somebody asks for it as a stream. Each stream gets its own copy (clones share the bytes).
 @internal
-class MemoryByteSource extends __ByteSource {
+class MemoryByteSource extends __Source<ReadableByteStreamController> {
   __bytes: Uint8Array | null;
   __offset = 0;
   constructor(bytes: Uint8Array | null) {
@@ -69,7 +69,7 @@ export function __memoryBody(bytes: Uint8Array | null): ReadableStream<unknown> 
 }
 
 // Keep the original stream locked while the new request reads it on demand.
-class ProxySource extends __ReadableSource {
+class ProxySource extends __Source<ReadableStreamDefaultController<unknown>> {
   constructor(readonly reader: ReadableStreamDefaultReader<unknown>) { super(); }
   start(c: ReadableStreamDefaultController<unknown>): unknown {
     // Read requests deliver their last chunk synchronously, before these promise reactions.
