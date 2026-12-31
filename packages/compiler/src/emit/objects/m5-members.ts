@@ -328,6 +328,17 @@ export function staticTypeMembers(view: ProgramView, cls: string): StaticTypeMem
   return out;
 }
 
+/** The internal static methods of a class value that have no row. A read of an instance member with the same internal name covers class values as well. */
+export function rowlessStaticMethods(view: ProgramView, cls: string): { readonly name: string; readonly defKey: string }[] {
+  const out: { name: string; defKey: string }[] = [];
+  for (let c: string | undefined = view.canonical(cls); c !== undefined; c = superOf(view, c)) {
+    for (const m of propertyStatics(view, c)) {
+      if (m.decl.kind === DECL_METHOD && isInternalKey(m.name) && (m.decl.flags & DECL_FLAG_REFLECT) === 0) out.push({ name: m.name, defKey: view.canonical(m.decl.defKey) });
+    }
+  }
+  return out;
+}
+
 /**
  * One row of the reflect member table (TypeInfo.members, lithrt_reflect_*): fields carry a slot number, accessors and methods only their kind. `defKey` is the member's declaration (the original declaration key in the layout for a field, the resolved implementation for accessors and methods); m5-reflect.ts adds adapter entries by its `@reflect` flag (`methodInfo`).
  */
