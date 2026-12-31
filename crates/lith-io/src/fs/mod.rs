@@ -1,6 +1,5 @@
-//! File operations (the leaves of lith:fs): paths go to the operating system as given (no sandbox), async ones run on tokio,
-//! and failures return a structured [`FsError`] (POSIX error name, errno, syscall, guest path; [`FsError::message`] is Node's message); nothing is sorted.
-//!
+//! File operations (the leaves of lith:fs): paths go to the operating system as given (no sandbox), the async ones are the same ones on the blocking pool,
+//! and failures return a structured [`FsError`] (POSIX error name, errno, syscall, guest path; [`FsError::message`] is Node's message).
 
 use std::path::PathBuf;
 
@@ -54,10 +53,8 @@ mod tests {
         std::fs::create_dir_all(&inside).unwrap();
         std::fs::write(outside.join("f.txt"), b"out").unwrap();
         std::os::unix::fs::symlink(&outside, inside.join("escape")).unwrap();
-        let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
         for p in [outside.join("f.txt"), inside.join("../outside/f.txt"), inside.join("escape/f.txt")] {
-            let p = p.to_str().unwrap().to_string();
-            assert_eq!(rt.block_on(ops::read_file(&resolve(&p, "open").unwrap(), &p)).unwrap(), b"out", "{p}");
+            assert_eq!(blocking::read_file(p.to_str().unwrap()).unwrap(), b"out", "{p:?}");
         }
     }
 

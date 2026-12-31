@@ -27,8 +27,8 @@ use lith_io::{
 #[lith::methods]
 impl Fs {
     pub async fn read_bytes(path: String) -> std::result::Result<Vec<u8>, SysError> {
-        let full = resolve(&path, "open").map_err(fs_error)?;
-        ops::read_file(&full, &path).await.map_err(fs_error)
+        // Only this form of Node names the file when the read itself fails.
+        blocking(move || blocking_fs::read_file(&path).map_err(|e| e.of(&path))).await
     }
 
     pub fn write_bytes(
@@ -43,30 +43,12 @@ impl Fs {
     ) -> Result<Promise<()>> {
         let bytes = source.to_vec(scope)?;
         completion.scalar(scope, async move {
-            let full = resolve(&path, "open").map_err(fs_error)?;
-            if exclusive {
-                return blocking(move || blocking_fs::write_file(&path, &bytes, false, true, mode)).await.map_err(Into::into);
-            }
-            if atomic {
-                ops::replace_file(full, path, bytes, mode)
-                    .await
+            blocking(move || if atomic {
+                ops::replace_vectored_file(&resolve(&path, "open")?, &path, &[&bytes], mode)
             } else {
-                ops::write_file(&full, &path, &bytes, append, mode)
-                    .await
-            }
-            .map_err(|e| fs_error(e).into())
+                blocking_fs::write_file(&path, &bytes, append, exclusive, mode)
+            }).await.map_err(Into::into)
         })
-    }
-
-    pub async fn unlink(path: String) -> std::result::Result<(), SysError> {
-        let full = resolve(&path, "unlink").map_err(fs_error)?;
-        ops::remove_file(&full, &path).await.map_err(fs_error)
-    }
-
-    pub async fn read_directory(path: String) -> std::result::Result<Vec<String>, SysError> {
-        let full = resolve(&path, "scandir").map_err(fs_error)?;
-        let entries = ops::read_dir(&full, &path).await.map_err(fs_error)?;
-        Ok(entries.into_iter().map(|entry| entry.name).collect())
     }
 
     /// lith:fs readStream: a byte stream over the file (opened on the first read).
@@ -198,6 +180,8 @@ fs_pair!(#[lith(record)] statfs_sync, statfs(path: String) -> [StatFs], blocking
 fs_pair!(make_directory_sync, make_directory(path: String, recursive: bool, mode: u32) -> [Option<String>], blocking_fs::mkdir(&path, recursive, mode));
 fs_pair!(remove_sync, remove(path: String, recursive: bool, force: bool) -> [()], blocking_fs::rm(&path, recursive, force));
 fs_pair!(remove_directory_sync, remove_directory(path: String) -> [()], blocking_fs::rmdir(&path));
+fs_pair!(unlink_sync, unlink(path: String) -> [()], blocking_fs::unlink(&path));
+fs_pair!(/** The entry names, sorted. */ read_directory_sync, read_directory(path: String) -> [Vec<String>], blocking_fs::read_dir(&path).map(names));
 fs_pair!(link_sync, link(from: String, to: String) -> [()], blocking_fs::link(&from, &to));
 fs_pair!(exchange_sync, exchange(a: String, b: String) -> [()], blocking_fs::exchange(&a, &b));
 fs_pair!(rename_no_replace_sync, rename_no_replace(from: String, to: String) -> [()], blocking_fs::rename_no_replace(&from, &to));
@@ -233,11 +217,6 @@ impl Fs {
         blocking_fs::exists(&path)
     }
 
-    /// read_directorySync: the entry names, sorted.
-    pub fn read_directory_sync(path: String) -> std::result::Result<Vec<String>, SysError> {
-        blocking_fs::read_dir(&path).map(names).map_err(fs_error)
-    }
-
     /// read_directoryEntriesSync: the entries, sorted by name.
     #[lith(record)]
     pub fn read_directory_entries_sync(path: String) -> std::result::Result<DirentBatch, SysError> {
@@ -248,10 +227,6 @@ impl Fs {
     #[lith(record)]
     pub async fn read_directory_entries(path: String) -> std::result::Result<DirentBatch, SysError> {
         dirents(blocking(move || blocking_fs::read_dir(&path)).await?)
-    }
-
-    pub fn unlink_sync(path: String) -> std::result::Result<(), SysError> {
-        blocking_fs::unlink(&path).map_err(fs_error)
     }
 
     pub fn real_path_sync(path: String) -> std::result::Result<String, SysError> {

@@ -592,7 +592,7 @@
 {"name":"own/lith-fs-async-ops","src":"98422ddc585e75e2","exit":0}
 {"name":"own/lith-fs-mode-sync","src":"6e65e34aa55c4ea6","exit":0}
 {"name":"own/lith-fs-sync","src":"c1229fcf037a5b1c","exit":0}
-{"name":"own/lith-fs-sync-errors","src":"bd4227144fc9853f","exit":0}
+{"name":"own/lith-fs-sync-errors","src":"38a06ceb1a15fd20","exit":0}
 {"name":"own/lith-fs-write-encoding","src":"b9232a578b47236b","exit":0}
 {"name":"own/lith-path-basic","src":"1753e7dbd7ebb20d","exit":0}
 {"name":"own/lith-path-name","src":"5dc98fac9b02b7cf","exit":0}

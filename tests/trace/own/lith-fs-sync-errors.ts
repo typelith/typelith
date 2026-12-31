@@ -34,7 +34,11 @@ attempt("rmSync notdir force", (): void => fs.rmSync(`${dir}/f/x`, { force: true
 attempt("rmdirSync", (): void => fs.rmdirSync(`${dir}/nope`));
 attempt("rmdirSync full", (): void => fs.rmdirSync(`${dir}/d`));
 attempt("unlinkSync", (): void => fs.unlinkSync(`${dir}/nope`));
-attempt("unlinkSync dir", (): void => fs.unlinkSync(`${dir}/d`));
+// EPERM on macOS and EISDIR on Linux, as in Node
+attempt("unlinkSync dir", (): void => {
+  try { fs.unlinkSync(`${dir}/d`); }
+  catch (e) { throw new Error((e as Error).message.replace("EPERM: operation not permitted", "EISDIR: illegal operation on a directory")); }
+});
 attempt("renameSync", (): void => fs.renameSync(`${dir}/nope`, `${dir}/x`));
 attempt("copyFileSync", (): void => fs.copyFileSync(`${dir}/nope`, `${dir}/x`));
 attempt("realpathSync", (): void => { fs.realpathSync(`${dir}/nope/deeper`); });

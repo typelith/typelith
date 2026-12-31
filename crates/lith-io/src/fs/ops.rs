@@ -1,13 +1,10 @@
-//! The file operations themselves (tokio::fs). Errors are structured [`FsError`]; the `path` field is the guest's path.
+//! Files that are replaced as a whole, and how an error of the system becomes an [`FsError`]; its `path` field is the guest's path.
 
 use std::fs::File;
 use std::io::{self, IoSlice, Write};
 use std::path::{Path, PathBuf};
 
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use super::{DirEntry, FileKind, FsError};
-
-use super::err;
+use super::{err, FsError};
 
 pub use crate::errno_name;
 
@@ -27,38 +24,6 @@ pub fn io_error(e: &io::Error, syscall: &'static str, path: &str) -> FsError {
         }
     }
 }
-
-pub async fn read_file(p: &Path, guest: &str) -> Result<Vec<u8>, FsError> {
-    let f = match tokio::fs::File::open(p).await {
-        Ok(f) => f,
-        Err(e) => {
-            if e.kind() == io::ErrorKind::PermissionDenied && tokio::fs::metadata(p).await.is_ok_and(|m| m.is_dir()) {
-                return Err(err("EISDIR", crate::errno::posix::EISDIR, "read", guest));
-            }
-            return Err(io_error(&e, "open", guest));
-        }
-    };
-    let meta = f.metadata().await.map_err(|e| io_error(&e, "fstat", guest))?;
-    if meta.is_dir() {
-        return Err(err("EISDIR", crate::errno::posix::EISDIR, "read", guest));
-    }
-    let too_large = || err("EFBIG", crate::errno::posix::EFBIG, "read", guest);
-    if meta.is_file() && meta.len() > MAX_BUFFER {
-        return Err(too_large());
-    }
-    // Leave room for read_to_end's EOF probe. Bound speculative allocation
-    // even when a sparse file shrinks between fstat and read.
-    let reserve = if meta.is_file() { meta.len().min(8 << 20) as usize + 32 } else { 0 };
-    let mut data = Vec::with_capacity(reserve);
-    f.take(MAX_BUFFER + 1).read_to_end(&mut data).await.map_err(|e| io_error(&e, "read", guest))?;
-    if data.len() as u64 > MAX_BUFFER {
-        return Err(too_large());
-    }
-    Ok(data)
-}
-
-/// Length limit of an ArrayBuffer (Node's readFile also fails at 2 GiB).
-const MAX_BUFFER: u64 = i32::MAX as u64;
 
 fn write_all_vectored(f: &mut File, iov: &[&[u8]], guest: &str) -> Result<(), FsError> {
     let mut slices: Vec<IoSlice<'_>> = iov.iter().filter(|b| !b.is_empty()).map(|b| IoSlice::new(b)).collect();
@@ -186,72 +151,5 @@ pub fn replace_vectored_file(p: &Path, guest: &str, iov: &[&[u8]], mode: u32) ->
     r
 }
 
-pub async fn replace_file(path: PathBuf, guest: String, bytes: Vec<u8>, mode: u32) -> Result<(), FsError> {
-    let display_path = guest.clone();
-    tokio::task::spawn_blocking(move || replace_vectored_file(&path, &guest, &[&bytes], mode))
-        .await
-        .unwrap_or_else(|_| Err(err("E_UNKNOWN", 0, "write", &display_path)))
-}
-
-pub async fn write_file(p: &Path, guest: &str, data: &[u8], append: bool, mode: u32) -> Result<(), FsError> {
-    let mut oo = std::fs::OpenOptions::new();
-    oo.write(true).create(true);
-    super::os::file_mode(&mut oo, mode);
-    if append {
-        oo.append(true);
-    } else {
-        oo.truncate(true);
-    }
-    let mut f = tokio::fs::OpenOptions::from(oo).open(p).await.map_err(|e| io_error(&e, "open", guest))?;
-    f.write_all(data).await.map_err(|e| io_error(&e, "write", guest))?;
-    // tokio::fs::File completes writes in the background; wait for them
-    f.flush().await.map_err(|e| io_error(&e, "write", guest))?;
-    Ok(())
-}
-
 /// Limit of the chunk size of file read streams.
 pub const STREAM_CHUNK_MAX: usize = 1 << 20;
-
-pub async fn remove_file(p: &Path, guest: &str) -> Result<(), FsError> {
-    tokio::fs::remove_file(p).await.map_err(|e| io_error(&e, "unlink", guest))
-}
-
-pub async fn read_dir(p: &Path, guest: &str) -> Result<Vec<DirEntry>, FsError> {
-    let e = |x: io::Error| io_error(&x, "scandir", guest);
-    let mut rd = tokio::fs::read_dir(p).await.map_err(e)?;
-    let mut out = Vec::new();
-    while let Some(entry) = rd.next_entry().await.map_err(e)? {
-        let kind = match entry.file_type().await {
-            Ok(t) if t.is_symlink() => FileKind::Symlink,
-            Ok(t) if t.is_dir() => FileKind::Dir,
-            Ok(t) if t.is_file() => FileKind::File,
-            _ => FileKind::Other,
-        };
-        out.push(DirEntry { name: entry.file_name().to_string_lossy().into_owned(), kind });
-    }
-    super::blocking::sort_entries(&mut out);
-    Ok(out)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use super::super::os::FILE_MODE;
-
-    #[tokio::test]
-    async fn write_creates_appends_and_truncates() {
-        let temp = tempfile::tempdir().unwrap();
-        let dir = temp.path();
-        let p = dir.join("w");
-        write_file(&p, "w", b"abcd", false, FILE_MODE).await.unwrap();
-        write_file(&p, "w", b"ef", true, FILE_MODE).await.unwrap();
-        assert_eq!(std::fs::read(&p).unwrap(), b"abcdef");
-        write_file(&p, "w", &[], false, FILE_MODE).await.unwrap();
-        assert_eq!(std::fs::read(&p).unwrap(), b"");
-        assert!(write_file(dir, "dir", b"", false, FILE_MODE).await.is_err());
-        let e = write_file(&dir.join("no/x"), "no/x", b"a", false, FILE_MODE).await.unwrap_err();
-        assert_eq!((e.code, e.syscall), ("ENOENT", "open"));
-        let dir_err = read_file(dir, "dir").await.unwrap_err();
-        assert_eq!((dir_err.code, dir_err.syscall), ("EISDIR", "read"));
-    }
-}

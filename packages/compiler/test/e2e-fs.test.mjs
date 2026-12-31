@@ -25,6 +25,15 @@ const wxBody = `
   console.log(fs.readFileSync(path, "utf8"));
 `;
 
+const fullBody = `
+  const show = (e: unknown): void => console.log((e as Error).message, (e as { path?: string }).path);
+  try { fs.writeFileSync("/dev/full", "x"); } catch (e) { show(e); }
+  await f.writeFile("/dev/full", "x").catch(show);
+  await f.appendFile("/dev/full", "x").catch(show);
+  try { fs.readFileSync("."); } catch (e) { show(e); }
+  await f.readFile(".").catch(show);
+`;
+
 const globBody = `
   for (const pattern of ["**/*.ts", "src/**/a?.[tj]s", "**/*.{ts,js}", ".*", "missing/*.ts"]) {
     const matches = globSync(pattern, { cwd: "tree" });
@@ -122,6 +131,7 @@ import { pathToFileURL } from "lith:path";
 import { argv, exit, platform, sleep } from "lith:process";
 
 async function runWx(): Promise<void> {${wxBody}}
+async function runFull(): Promise<void> {${fullBody}}
 async function runGlob(): Promise<void> {${globBody}}
 async function runHandles(): Promise<void> {${handlesSharedBody}${handlesAtomicTail}}
 async function runFd(): Promise<void> {${fdBody}}
@@ -139,6 +149,7 @@ async function runStuck(): Promise<void> {
 async function main(): Promise<void> {
   const cmd = argv[2];
   if (cmd === "wx") await runWx();
+  else if (cmd === "full") await runFull();
   else if (cmd === "glob") await runGlob();
   else if (cmd === "handles") await runHandles();
   else if (cmd === "fd") await runFd();
@@ -182,6 +193,15 @@ test("exclusive sync writes match node:fs, including EEXIST and preservation of 
   for (const mode of ["dev", "release"]) {
     assert.equal(run(binaries[mode], ["wx"]), expected);
   }
+});
+
+test("a failed write names no file, a failed read only without Sync", { skip: process.platform !== "linux" && "/dev/full" }, () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-full-"));
+  const oracle = join(tmp.path, "oracle.ts");
+  writeFileSync(oracle, `import * as fs from "node:fs"; import * as f from "node:fs/promises";\nasync function run() {${fullBody}}\nrun();\n`);
+  const expected = execFileSync(process.execPath, [oracle], { cwd: tmp.path, encoding: "utf8" });
+  assert.match(expected, /^ENOSPC: .*, write undefined\n/);
+  for (const mode of ["dev", "release"]) assert.equal(runProgram(binaries[mode], ["full"], { cwd: tmp.path }), expected);
 });
 
 test("glob and globSync walk directories with Node's include/exclude and symlink behavior", () => {
