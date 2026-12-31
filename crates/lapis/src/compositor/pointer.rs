@@ -151,10 +151,10 @@ impl Comp {
             if touch && (node.flags & SCROLL) != 0 {
                 let lock = node.scroll.as_ref().map_or(0, |s| s.lock);
                 let mut axes = 0;
-                if (lock & ScrollFlag::LockX) == 0 && (node.clamp_x(f64::MAX) > 0.0 || ScrollFlag::overscroll(lock, 0) != 0) {
+                if (lock & ScrollFlag::LockX) == 0 && (node.clamp_axis(0, f64::MAX) > 0.0 || ScrollFlag::overscroll(lock, 0) != 0) {
                     axes |= 1;
                 }
-                if (lock & ScrollFlag::LockY) == 0 && (node.clamp_y(f64::MAX) > 0.0 || ScrollFlag::overscroll(lock, 1) != 0) {
+                if (lock & ScrollFlag::LockY) == 0 && (node.clamp_axis(1, f64::MAX) > 0.0 || ScrollFlag::overscroll(lock, 1) != 0) {
                     axes |= 2;
                 }
                 if axes != 0 {

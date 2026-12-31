@@ -1061,14 +1061,15 @@ impl Comp {
         }
         let mut target = r.target as f64;
         if r.prop == Prop::ScrollX || r.prop == Prop::ScrollY {
+            let k = (r.prop - Prop::ScrollX) as usize;
             if let Some(s) = node.scroll.as_mut() {
-                s.axes[(r.prop - Prop::ScrollX) as usize] = Default::default();
+                s.axes[k] = Default::default();
             }
             if (node.flags & SCROLL) != 0 {
-                target = if r.prop == Prop::ScrollX { node.clamp_x(target) } else { node.clamp_y(target) };
+                target = node.clamp_axis(k, target);
                 // Decay on a scroll container: clamp into the scroll range (intersected with the given [min, max]).
                 if m.kind == MotionKind::Decay {
-                    let (lo, hi) = if r.prop == Prop::ScrollX { (node.clamp_x(f64::NEG_INFINITY), node.clamp_x(f64::INFINITY)) } else { (node.clamp_y(f64::NEG_INFINITY), node.clamp_y(f64::INFINITY)) };
+                    let (lo, hi) = (node.clamp_axis(k, f64::NEG_INFINITY), node.clamp_axis(k, f64::INFINITY));
                     let (a, b) = if m.p1 < m.p2 { (fmax(lo, m.p1 as f64), fmin(hi, m.p2 as f64)) } else { (lo, hi) };
                     if a < b {
                         m.p1 = a as f32;

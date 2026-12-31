@@ -742,29 +742,15 @@ impl Node {
         }
     }
 
-    fn clamp_x(&self, v: f64) -> f64 {
-        let s = self.scroll.as_ref().unwrap();
-        if (s.lock & ScrollFlag::LockX) != 0 {
-            return 0.0;
-        }
-        fmax(0.0, fmin(v, fmax(0.0, s.content_w as f64 - self.fw())))
-    }
-
-    fn clamp_y(&self, v: f64) -> f64 {
-        let s = self.scroll.as_ref().unwrap();
-        if (s.lock & ScrollFlag::LockY) != 0 {
-            return 0.0;
-        }
-        fmax(0.0, fmin(v, fmax(0.0, s.content_h as f64 - (self.fh() - s.overlap))))
-    }
-
-    /// k = 0 is x, 1 is y (scroll containers only).
+    /// `v` within the way axis `k` scrolls: 0 is x, 1 is y (scroll containers only).
     fn clamp_axis(&self, k: usize, v: f64) -> f64 {
-        if k == 0 {
-            self.clamp_x(v)
+        let s = self.scroll.as_ref().unwrap();
+        let (lock, room) = if k == 0 {
+            (ScrollFlag::LockX, s.content_w as f64 - self.fw())
         } else {
-            self.clamp_y(v)
-        }
+            (ScrollFlag::LockY, s.content_h as f64 - (self.fh() - s.overlap))
+        };
+        if s.lock & lock != 0 { 0.0 } else { fmax(0.0, fmin(v, fmax(0.0, room))) }
     }
 
     /// Clamp the resting scroll value of a scroll container (has ScrollBlock) into range.

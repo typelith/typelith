@@ -157,7 +157,7 @@ impl Comp {
                     target += if low > 0. { low } else { (top - 4.).min(0.) };
                 }
             }
-            let target = node.clamp_y(target);
+            let target = node.clamp_axis(1, target);
             if target != y {
                 node.rest(&mut self.anim_pool, Prop::ScrollY, target);
                 // The app is told of it as of a scroll by the user: its event, and the value the scroller is bound to.
