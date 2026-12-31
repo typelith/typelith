@@ -92,7 +92,7 @@ import {
 } from "../../../hir/tree/segment.ts";
 import { libPathOfExpr } from "../../assemble/stdlib.ts";
 import { allowsUndefined } from "../../structure.ts";
-import { resolveStaticClassMethodDeclInProgram } from "../t5/t5-members.ts";
+import { resolveMember, resolveStaticClassMethodDeclInProgram } from "../t5/t5-members.ts";
 import { EVERY_EXPORT } from "../../../hir/macro/define.ts";
 import { TY_CLASS, TY_IFACE, TY_OBJECT, type ObjectMember, type TypeTable } from "../../../hir/types/types.ts";
 import type { TirVerifyDiag } from "../../../hir/verify/verify.ts";
@@ -645,8 +645,10 @@ interface MacroIndex {
   readonly keys: ReadonlySet<DefKey>;
   readonly macroFiles: ReadonlySet<ModuleKey>;
   readonly forwards: ReadonlyMap<DefKey, Forward>;
-  /** Where the macros of a macro, or behind a function, are defined. */
+  /** Where the macros of a macro, behind a function or behind the methods of a class are defined. */
   readonly filesOf: ReadonlyMap<DefKey, readonly ModuleKey[]>;
+  /** The classes with such methods. */
+  readonly owners: ReadonlySet<DefKey>;
 }
 
 const macroIndexes = new WeakMap<ProgramIndex["decls"], WeakMap<ReadonlySet<DefKey>, MacroIndex>>(); // detour-ok: one index per program and registry
@@ -673,8 +675,13 @@ function macroIndexOf(program: ProgramIndex, registry: ReadonlySet<DefKey> | und
   const fileOf = (macro: DefKey): ModuleKey => splitDefKey(decls.publicKey(macro)).moduleKey;
   for (const key of keys) filesOf.set(key, [fileOf(key)]);
   const forwards = macroFiles.size === 0 ? new Map<DefKey, Forward>() : forwardsOf(program, macroFiles);
-  for (const [key, f] of forwards) filesOf.set(key, [...f.name === undefined ? [] : [f.name], ...[...f.defaults.values()].map((c) => c.macro)].map(fileOf));
-  known.set(registry, index = { keys, macroFiles, forwards, filesOf });
+  const owners = new Set<DefKey>();
+  for (const [key, f] of forwards) {
+    const files = [...f.name === undefined ? [] : [f.name], ...[...f.defaults.values()].map((c) => c.macro)].map(fileOf), at = f.owner ?? key;
+    if (f.owner !== undefined) owners.add(f.owner);
+    filesOf.set(at, [...filesOf.get(at) ?? [], ...files]);
+  }
+  known.set(registry, index = { keys, macroFiles, forwards, filesOf, owners });
   return index;
 }
 
@@ -694,6 +701,13 @@ export function macroFilesUsed(seg: ReadableSeg, program: ProgramIndex, registry
     if (stdBind?.libModules.has(moduleKey)) for (const [path, { def }] of stdBind.index.lib) if (path.startsWith(declPath + ".")) add(def);
   }
   for (const key of index.filesOf.keys()) if (splitDefKey(key).moduleKey === seg.moduleKey) add(key);
+  // An instance can come from a module between, so what counts is that the module has a value of the type
+  if (index.owners.size > 0) for (let i = 1; i <= seg.types.size; i++) {
+    const type = seg.types.getType(i as LocalTypeId);
+    if (type?.tag !== TY_CLASS) continue;
+    const cls = decls.canonicalDefKey(type.def);
+    for (const key of [cls, ...program.classes.getClass(cls)?.ancestorChain ?? []]) if (index.owners.has(key)) add(key);
+  }
   return used;
 }
 
@@ -775,6 +789,9 @@ export function runT2Macro(params: T2MacroParams): T2MacroResult {
     const def = path === undefined ? undefined : params.stdBind!.index.lib.get(path)?.def;
     return def === undefined ? resolveExprTargetDef(work, program, expr) : { rawDefKey: def, canonicalDefKey: def };
   };
+  /** The method of a class that a callee names, also through a subclass. */
+  const methodOf = (callee: NodeId): DefKey | undefined => !work.is(callee, HK_PROP) ? undefined
+    : resolveMember(program, typeTable, work.typeOf(readPropObject(work, callee)), work.strings.get(readPropNameId(work, callee))).descriptor?.defKey;
   const triggerOf = (site: NodeId) => resolveSiteTrigger(work, program, site, macroOf, targetOf);
 
   const dispatchMacroHandler = (
@@ -841,7 +858,7 @@ export function runT2Macro(params: T2MacroParams): T2MacroResult {
 
   if (index !== undefined && index.forwards.size > 0) {
     const { editor } = createTirFinalizeCtx({ work, collections: [], typeTable, resolver: externalResolver });
-    expandedCount += callForwards(work, index.forwards, editor, (expr) => targetOf(expr)?.canonicalDefKey, macros.isFileMacro !== undefined, (at, message) => {
+    expandedCount += callForwards(work, index.forwards, editor, (expr) => targetOf(expr)?.canonicalDefKey, methodOf, macros.isFileMacro !== undefined, (at, message) => {
       const utf8Pos = Math.max(0, work.posOf(at));
       rawDiagnostics.push({ code: TSS0011, message, file, utf8Pos, utf8End: utf8Pos });
     });

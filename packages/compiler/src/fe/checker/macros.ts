@@ -1,7 +1,7 @@
 // How the checker's side knows a macro: by the attribute of the import, and by the form of the functions that stand for one (fe/passes/t2/t2-forward.ts).
 import * as q from "lith:native:checker";
-import { argumentsOf, body, declarations, expression, fileName, fileOf, functionFlags, immediateAliased, importModule, initializer, kind, members, nodeName, parameters, parent, resolvedSignature, restToken, statements, symbolAt, symbolFlags, symbolName, text, thenStatement, typeArguments, typeParameters, typeSymbol, type Checker, type Node, type Sym, type Type } from "./checker.gen.ts";
-import { K_AsExpression, K_Block, K_CallExpression, K_ClassDeclaration, K_Constructor, K_ExportSpecifier, K_FunctionDeclaration, K_Identifier, K_IfStatement, K_ImportSpecifier, K_PropertyAccessExpression, K_ReturnStatement, K_SpreadElement, SF_Alias, UF_Async, UF_Generator } from "./flags.gen.ts";
+import { argumentsOf, body, declarations, expression, fileName, fileOf, functionFlags, hasStaticModifier, immediateAliased, importModule, initializer, kind, members, nodeName, parameters, parent, resolvedSignature, restToken, statements, symbolAt, symbolFlags, symbolName, text, thenStatement, typeArguments, typeParameters, typeSymbol, type Checker, type Node, type Sym, type Type } from "./checker.gen.ts";
+import { K_AsExpression, K_Block, K_CallExpression, K_ClassDeclaration, K_Constructor, K_ExportSpecifier, K_FunctionDeclaration, K_Identifier, K_IfStatement, K_ImportSpecifier, K_MethodDeclaration, K_PropertyAccessExpression, K_ReturnStatement, K_SpreadElement, K_ThisKeyword, SF_Alias, UF_Async, UF_Generator } from "./flags.gen.ts";
 import { attributeType, fileKey, unalias, type ModuleParams } from "./nodes.ts";
 
 /**
@@ -36,7 +36,8 @@ export function forwardingStatement(c: Checker, fn: Node, params: ModuleParams):
 }
 /**
  * Whether a function is another name of the macro that its forwarding statement calls: the call has every parameter, as it came and in
- * order, and the type parameters in order. Then the macro can be given the call of the function as it is written.
+ * order, and the type parameters in order. Then the macro can be given the call of the function as it is written. A method hands on `this` before
+ * them, and is only a macro: with an implementation it could be overridden or replaced, which the compiler does not see at the call.
  */
 export function isMacroName(c: Checker, fn: Node, params: ModuleParams): boolean {
   const statement = forwardingStatement(c, fn, params);
@@ -46,7 +47,12 @@ export function isMacroName(c: Checker, fn: Node, params: ModuleParams): boolean
   if (kind(returned) !== K_ReturnStatement || !callsMacro(c, expression(returned))) return false;
   let call = expression(returned);
   while (kind(call) === K_AsExpression) call = expression(call);
-  const args = argumentsOf(call), own = parameters(fn), generic = typeParameters(fn);
+  let args = argumentsOf(call);
+  if (kind(fn) === K_MethodDeclaration) {
+    if (hasStaticModifier(fn) || kind(statement) === K_IfStatement || args.length === 0 || kind(args[0]!) !== K_ThisKeyword) return false;
+    args = args.slice(1);
+  }
+  const own = parameters(fn), generic = typeParameters(fn);
   const names = (x: Node, declared: Node): boolean => kind(x) === K_Identifier && kind(declared) === K_Identifier && text(x) === text(declared);
   q.instantiation(c, call, resolvedSignature(c, call));
   // The written ones, or those that are inferred
@@ -69,7 +75,7 @@ export function callsMacro(c: Checker, x: Node): boolean {
 /** Whether a function or class works only where the compiler sees its call: all it does, or the default value of a parameter of its constructor, is a macro. */
 export function isOnlyMacro(c: Checker, sym: Sym, params: ModuleParams): boolean {
   return declarations(sym).some((d) => {
-    if (kind(d) === K_FunctionDeclaration && body(d) !== 0) return kind(forwardingStatement(c, d, params) || d) === K_ReturnStatement && isMacroName(c, d, params);
+    if ((kind(d) === K_FunctionDeclaration || kind(d) === K_MethodDeclaration) && body(d) !== 0) return kind(forwardingStatement(c, d, params) || d) === K_ReturnStatement && isMacroName(c, d, params);
     return kind(d) === K_ClassDeclaration && members(d).some((m) => kind(m) === K_Constructor && parameters(m).some((p) => callsMacro(c, initializer(p))));
   });
 }

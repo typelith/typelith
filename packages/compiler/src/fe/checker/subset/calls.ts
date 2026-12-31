@@ -3,7 +3,7 @@
 // that uses `this` into another object would call it there (TSS1057); the properties of a function are static (TSS1066); and constructs
 // without an equivalent (TSS8001): `prototype`, `instanceof` with something that is no class, computed access without a literal key.
 import {
-  argumentExpression, argumentsOf, baseConstraint, bindingKey, bindingRest, declarations, expression, fileOf, hasModifier, hasStaticModifier, heritageClause, heritageTypes, initializer, isArrayType, isPartOfTypeNode,
+  argumentExpression, argumentsOf, baseConstraint, bindingKey, bindingRest, declarations, expression, extendsElement, fileOf, hasModifier, hasStaticModifier, heritageClause, heritageTypes, initializer, isArrayType, isOptionalChain, isPartOfTypeNode,
   isTuple, isWriteAccess, kind, left, nodeName, nonNullable, operator, parent, propertiesOf, propertyOf, resolvedSignature, returnType, right, signatureDeclaration, signatureParameters, signaturesOf, symbolFlags,
   symbolName, tag, text, thisContainer, thisParameter, tupleElementCount, tupleElementFlags, typeArguments, typeArgumentsOf, typeAt, typeFlags, typeFromNode, typeName, typeNode, typeOfSymbol, typeSymbol,
   valueDeclaration, type Node, type Sig, type Sym, type Type,
@@ -13,7 +13,7 @@ import {
   K_ExportSpecifier, K_ExpressionStatement, K_ExtendsKeyword, K_FunctionDeclaration, K_FunctionExpression, K_GetAccessor, K_Identifier, K_ImportClause, K_ImportSpecifier, K_InstanceOfKeyword, K_MethodDeclaration, K_MethodSignature,
   K_NamespaceImport, K_NewExpression, K_NonNullExpression, K_NumericLiteral, K_ObjectBindingPattern, K_ObjectLiteralExpression, K_Parameter, K_ParenthesizedExpression, K_PropertyAccessExpression, K_PropertyAssignment,
   K_PropertyDeclaration, K_PropertySignature, K_QualifiedName, K_SatisfiesExpression, K_SetAccessor, K_ShorthandPropertyAssignment, K_SourceFile, K_SpreadAssignment, K_SpreadElement, K_StringLiteral, K_SuperKeyword,
-  K_TaggedTemplateExpression, K_ThisKeyword, K_TypeAssertionExpression, K_TypeReference, K_VariableDeclaration, MF_Accessor, SF_Class, SF_Function, TF_Any, TF_Intersection, TF_Never, TF_NumberLiteral, TF_Object, TF_StringLike,
+  K_TaggedTemplateExpression, K_ThisKeyword, K_TypeAssertionExpression, K_TypeReference, K_VariableDeclaration, MF_Accessor, MF_ParameterPropertyModifier, SF_Class, SF_Function, SF_Method, TF_Any, TF_Intersection, TF_Never, TF_NumberLiteral, TF_Object, TF_StringLike,
   TF_StringLiteral, TF_TypeParameter, TF_UniqueESSymbol, TF_Unknown, TF_Void,
 } from "../flags.gen.ts";
 import { dataDescriptor, isClassLike, isClassType, isStringLiteral, isSuperData, literalKey, memberName, memberText, nonNullish, refTarget, skipParens, unalias, unionMembers } from "../nodes.ts";
@@ -385,7 +385,8 @@ function addonDlopen(s: Subset, n: Node, signature: Sig): void {
 }
 
 /**
- * A function that is only a macro makes sense only as the callee of a call. The symbol is resolved through aliases; names in imports, exports and types are no uses.
+ * A function or method that is only a macro makes sense only as the callee of a call, and a subclass cannot redefine such a method: the call is
+ * expanded for the declared type. The symbol is resolved through aliases; names in imports, exports and types are no uses.
  */
 export function macroEscape(s: Subset, id: Node): void {
   const p = parent(id);
@@ -396,14 +397,25 @@ export function macroEscape(s: Subset, id: Node): void {
     case K_PropertyAccessExpression:
       if (nodeName(p) === id) use = p;
       break;
+    case K_ElementAccessExpression:
+      if (argumentExpression(p) === id) use = p;
+      break;
+    case K_Parameter:
+      if (nodeName(p) === id && hasModifier(p, MF_ParameterPropertyModifier)) redefined(s, id, parent(parent(p)));
+      return;
     case K_PropertyAssignment: case K_PropertyDeclaration: case K_PropertySignature: case K_MethodDeclaration: case K_MethodSignature:
-      if (nodeName(p) === id) return;
+      if (nodeName(p) === id) return redefined(s, id, parent(p));
   }
   const sym = unalias(s.c, s.sym(id));
-  if (!sym || !(symbolFlags(sym) & (SF_Function | SF_Class))) return;
+  if (!sym || !(symbolFlags(sym) & (SF_Function | SF_Class | SF_Method))) return;
   const top = outermost(use), at = parent(top);
-  if (at && kind(at) === (symbolFlags(sym) & SF_Class ? K_NewExpression : K_CallExpression) && expression(at) === top) return;
+  if (at && kind(at) === (symbolFlags(sym) & SF_Class ? K_NewExpression : K_CallExpression) && expression(at) === top
+      && !(symbolFlags(sym) & SF_Method && (isOptionalChain(at) || kind(expression(top)) === K_SuperKeyword))) return;
   // `x instanceof C` and the static members of a class need no macro
   if (at && symbolFlags(sym) & SF_Class && (kind(at) === K_PropertyAccessExpression || kind(at) === K_BinaryExpression && operator(at) === K_InstanceOfKeyword)) return;
   if (isOnlyMacro(s.c, sym, s.params)) s.report(use, "macroEscape", symbolName(sym));
+}
+function redefined(s: Subset, name: Node, cls: Node): void {
+  const base = isClassLike(cls) ? extendsElement(cls) : 0 as Node, sym = base && propertyOf(s.c, typeAt(s.c, base), text(name));
+  if (sym && symbolFlags(sym) & SF_Method && isOnlyMacro(s.c, sym, s.params)) s.report(name, "macroEscape", `${symbolName(sym)} of the base class`);
 }

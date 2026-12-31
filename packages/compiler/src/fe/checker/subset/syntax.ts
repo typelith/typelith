@@ -99,7 +99,9 @@ export function syntaxRules(s: Subset, n: Node): void {
       }
       return regExpConstruction(s, n);
     case K_MetaProperty: return metaKeyword(n) === K_ImportKeyword ? importMeta(s, n) : undefined; // else new.target
-    case K_StringLiteral: return jsonImport(s, n);
+    case K_StringLiteral:
+      if (kind(parent(n)) === K_ElementAccessExpression) macroEscape(s, n);
+      return jsonImport(s, n);
     case K_PropertyAccessExpression:
       libraryWrite(s, n, text(nodeName(n)));
       staticMember(s, n);
