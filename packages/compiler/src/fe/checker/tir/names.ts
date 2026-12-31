@@ -36,7 +36,7 @@ const SYMBOL_CODES: ReadonlyMap<string, number> = new Map<string, number>([
 export interface MemberKey { readonly name: string; readonly symbol: number }
 
 /** The declaration that a class expression initializes as a const alias; 0 without one */
-export function aliasOf(cls: Node): Node {
+function aliasOf(cls: Node): Node {
   const d = kind(cls) === K_ClassExpression ? parent(outermost(cls)) : 0 as Node;
   return d && kind(d) === K_VariableDeclaration && aliasedClass(d) === cls ? d : 0 as Node;
 }

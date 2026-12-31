@@ -10,14 +10,14 @@
 // not capture locals of that function (TSS1010).
 import * as q from "lith:native:checker";
 import {
-  baseTypesOf, body, combinedNodeFlags, declarations, declaredType, end, expression, fileOf, hasModifier, heritageClause, heritageTypes, initializer, isAssignable, isEntityName, isPartOfTypeNode, isSuperCall, kind, members as membersOf, modifierFlags,
+  baseTypesOf, body, combinedNodeFlags, declarations, declaredType, expression, hasModifier, heritageClause, heritageTypes, initializer, isAssignable, isEntityName, isSuperCall, kind, members as membersOf, modifierFlags,
   modifiers, nodeFlags, nodeName, parameters, parent, pos, propertyOf, signatureOf, staticBlock, statements, symbolAt, symbolFlags, symbolName, text, typeAt, typeFlags, typeNode, typeOfSymbol, typeSymbol, undefinedType, valueDeclaration,
   type Node, type Sym, type Type,
 } from "../checker.gen.ts";
 import {
   K_ClassDeclaration, K_ClassStaticBlockDeclaration, K_Constructor, K_Decorator, K_ExpressionStatement, K_ExtendsKeyword, K_GetAccessor, K_Identifier, K_MethodDeclaration, K_PrivateIdentifier, K_PropertyAccessExpression,
-  K_PropertyDeclaration, K_SemicolonClassElement, K_SetAccessor, K_SourceFile, K_VariableDeclaration, MF_Abstract, MF_Accessor, MF_Ambient, MF_ParameterPropertyModifier, MF_Private, MF_Protected, MF_Readonly, MF_Static, NF_Ambient,
-  SF_Alias, SF_Class, SF_Function, SF_Variable, TF_Undefined, TF_Unknown, TF_Void,
+  K_PropertyDeclaration, K_SemicolonClassElement, K_SetAccessor, MF_Abstract, MF_Accessor, MF_Ambient, MF_ParameterPropertyModifier, MF_Private, MF_Protected, MF_Readonly, MF_Static, NF_Ambient,
+  SF_Alias, SF_Class, TF_Undefined, TF_Unknown, TF_Void,
 } from "../flags.gen.ts";
 import {
   ASSERT_AS, HK_BLOCK, HK_EXPR_STMT, HK_LIT_BOOL, HK_LIT_UNDEF, HK_OBJ_ACCESSOR, HK_OBJ_PROP, HK_PROP, HK_RETURN, HK_THIS, TK_ASSIGN, TK_CLASS_EXPR, TK_DECORATOR, TK_FN_EXPR, TK_IDENT, TK_TYPE_ASSERT,
@@ -29,12 +29,11 @@ import {
 } from "../../../hir/tree/segment.ts";
 import { TY_BOOLEAN, TY_UNDEFINED, TY_UNKNOWN, TY_VOID } from "../../../hir/types/type-tags.ts";
 import { decoratorTargets, isLibraryMark } from "../decorators.ts";
-import { aliasedClass, children, isClassLike, isLocalTo, referenced, unalias, unionMembers } from "../nodes.ts";
-import { functionScope } from "../subset/context.ts";
+import { isClassLike, unalias, unionMembers } from "../nodes.ts";
 import { bodyUsesThis, usesThis } from "../this.ts";
 import { expr } from "./expressions.ts";
 import { functionNode, predeclare } from "./functions.ts";
-import { aliasOf, getterPath, memberPath, setterPath, superPath } from "./names.ts";
+import { getterPath, memberPath, setterPath, superPath } from "./names.ts";
 import { addAccessor } from "./objects.ts";
 import { block, statement } from "./statements.ts";
 import { kindText } from "./unit.ts";
@@ -79,30 +78,10 @@ export function classExpression(w: Writer, n: Node): number {
   if (w.refs.has(n)) return w.unsupported(n, "a const class alias in this position"); // its statement writes it
   const path = w.names.localPath(n), sym = w.u.symbolOf(n);
   if (path === "" || !sym) return w.unsupported(n, "a class expression in this position");
-  checkCaptures(w, n);
   const [name, flags] = expressionName(w, n), [ref, type] = addClass(w, w.u.at, sym, path, name, flags);
   w.refs.set(n, ref);
   if (nodeName(n)) w.bind(sym, text(nodeName(n)), type, BIND_CLASS, ref);
   return classNode(w, n, TK_CLASS_EXPR, w.typeAt(n));
-}
-
-/** Reports the first local of a function around the class that it refers to. */
-export function checkCaptures(w: Writer, cls: Node): void {
-  const { u } = w, alias = aliasOf(cls);
-  const visit = (n: Node): boolean => {
-    if (isPartOfTypeNode(n)) return false;
-    if (kind(n) === K_Identifier) {
-      const sym = referenced(u.c, n), d = sym && symbolFlags(sym) & (SF_Variable | SF_Function) ? valueDeclaration(sym) : 0 as Node;
-      const inside = d !== 0 && fileOf(d) === u.file && pos(d) >= pos(cls) && end(d) <= end(cls);
-      // A const class alias of the module is a class declaration.
-      if (d && !inside && fileOf(d) === u.file && isLocalTo(d, n, cls) && d !== alias && !(kind(functionScope(d)) === K_SourceFile && kind(d) === K_VariableDeclaration && aliasedClass(d) !== 0)) {
-        u.report(n, "TSS1010", `a class declared in a function, block or loop, or a class expression, must not capture local \`${text(n)}\` around it (its methods are compiled once per class); declare the class outside and pass the value to its constructor`);
-        return true;
-      }
-    }
-    return children(u.c, n).some(visit);
-  };
-  children(u.c, cls).some(visit);
 }
 
 /** The class that an `extends` clause names: the declaration that its name is bound to, else that of its type; 0 when none is known */

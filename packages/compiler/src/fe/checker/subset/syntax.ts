@@ -288,7 +288,10 @@ function capturedLocal(s: Subset, cls: Node): string {
     const sym = s.sym(n), d = sym && symbolFlags(sym) & (SF_Variable | SF_Function) ? valueDeclaration(sym) : 0 as Node;
     if (!d) return false;
     const file = fileOf(d), inside = file === s.file && pos(d) >= pos(cls) && end(d) <= end(cls);
-    if (inside || isDeclarationFile(file) || aliasedClass(d) || !isLocalTo(d, n, cls)) return false;
+    const alias = aliasedClass(d);
+    // Its own name, and a const class alias of the module, which is a class declaration.
+    if (alias && (alias === cls || kind(functionScope(d)) === K_SourceFile)) return false;
+    if (inside || isDeclarationFile(file) || !isLocalTo(d, n, cls)) return false;
     found = text(n);
     return true;
   };
