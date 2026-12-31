@@ -387,17 +387,10 @@ declare module "lith:internal:system" {
   }
   export class Net {
     private constructor();
-    static bindUdp(host: string, number: number): Promise<UdpSocket>;
     static connectLocalSocket(path: string): Promise<SocketConnection>;
     static connectSocket(host: string, number: number, tls: boolean, server_name: string, alpn: Array<string>, ca: string, dns_transports: Array<string>, dns_hosts: Array<string>, dns_ports: Array<number>, dns_sni: Array<string>, dns_cas: Array<string>): Promise<SocketConnection>;
-    static connectTcp(host: string, number: number): Promise<TcpStream>;
-    static connectTls(host: string, number: number): Promise<TcpStream>;
-    static connectUnix(path: string): Promise<UnixStream>;
     static listenSocketLocal(path: string): SocketServer;
     static listenSocketTcp(host: string, number: number, has_tls: boolean, cert: string, key: string, alpn: Array<string>): SocketServer;
-    static listenTcp(host: string, number: number): Promise<TcpListener>;
-    static listenUnix(path: string): Promise<UnixListener>;
-    static lookup(host: string): Promise<Array<string>>;
     static openUdpSocket(has_local: boolean, local_host: string, local_port: number, has_remote: boolean, remote_host: string, remote_port: number, dns_transports: Array<string>, dns_hosts: Array<string>, dns_ports: Array<number>, dns_sni: Array<string>, dns_cas: Array<string>): Promise<UdpSocketHandle>;
     static resolveDns(name: string, record_type: string, transports: Array<string>, hosts: Array<string>, ports: Array<number>, server_names: Array<string>, cas: Array<string>, timeout_ms: number): Promise<DnsResult>;
     static upgradeTlsSocket(read_id: number, write_id: number, server_name: string, alpn: Array<string>, ca: string): Promise<SocketConnection>;
@@ -511,27 +504,9 @@ declare module "lith:internal:system" {
     decide(include: boolean): void;
     pack(path: string, gzip: boolean, entries: (value: string) => void): ReadableStream<Uint8Array>;
   }
-  export class TcpListener {
-    private constructor();
-    readonly port: number;
-    accept(): Promise<TcpStream>;
-    close(): void;
-  }
-  export class TcpStream {
-    private constructor();
-    readable(): (ReadableStream<Uint8Array> | undefined);
-    writable(): (WritableStream<Uint8Array> | undefined);
-  }
   export class TextCodec {
     private constructor();
     encode(text: string, stream: boolean): Uint8Array;
-  }
-  export class UdpSocket {
-    private constructor();
-    readonly port: number;
-    close(): void;
-    receive(): Promise<Datagram>;
-    send(data: (ArrayBuffer | Uint8Array), host: string, number: number): Promise<number>;
   }
   export class UdpSocketHandle {
     private constructor();
@@ -542,16 +517,6 @@ declare module "lith:internal:system" {
     remoteAddress(): (string | undefined);
     remotePort(): (number | undefined);
     send(data: (ArrayBuffer | Uint8Array), host: string, number: number): Promise<number>;
-  }
-  export class UnixListener {
-    private constructor();
-    accept(): Promise<UnixStream>;
-    close(): void;
-  }
-  export class UnixStream {
-    private constructor();
-    readable(): (ReadableStream<Uint8Array> | undefined);
-    writable(): (WritableStream<Uint8Array> | undefined);
   }
   export class WebCrypto {
     private constructor();
@@ -685,7 +650,7 @@ declare module "lith:internal:system" {
   export function ioBridgeWritable(): IoReadBridge;
   export function ioCancel(stream: Opaque): void;
   export function ioClose(stream: Opaque, callback: unknown): void;
-  export function ioPipeHandoff(read_id: number, write_id: number, close_dest: boolean): IoPipe;
+  export function ioPipeHandoff(read_id: number, write_id: number): IoPipe;
   export function ioPull(stream: Opaque, view: unknown, callback: unknown): void;
   export function ioRevokeHandoff(id: number): void;
   export function ioTakeHandoff(stream: Opaque): number;
