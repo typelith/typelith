@@ -256,6 +256,7 @@ Programs: `tests/trace/own/async-unhandled-value.ts`, `tests/trace/own/io-unhand
 - `delete e.stack` throws a `TypeError`.
 - After an `await` the callers of an async function are missing; Node lists them as `at async f`. Behind the last function of the program nothing is listed: Node names its own timers and task queues there.
 - A program that is built with `--no-line-tables` has only the first line.
+- On Windows `stack` has only the first line: the runtime reads the line tables of ELF and Mach-O executables only.
 - `Error.captureStackTrace` and `Error.stackTraceLimit` do not exist, so using them is a compile error.
 
 Programs: `tests/trace/own/error-stack-differences.ts`.
