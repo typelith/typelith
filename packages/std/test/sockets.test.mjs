@@ -50,6 +50,52 @@ const programs = caseBinary({
     }
     export function run(): void { main(); }
   `,
+  // One client that speaks no TLS and one that says nothing: the next client still gets through.
+  handshakes: `
+    import { connect, listen, type Socket } from "lith:sockets";
+    ${identity}
+    ${exchange}
+    async function main(): Promise<void> {
+      const listener = listen({ hostname: "127.0.0.1", port: 0 }, { tls: { cert, key } });
+      const plain = connect({ hostname: "127.0.0.1", port: listener.port });
+      await plain.writable.getWriter().write(new TextEncoder().encode("GET / HTTP/1.1\\r\\n\\r\\n"));
+      const silent = connect({ hostname: "127.0.0.1", port: listener.port });
+      await silent.opened;
+      const accepted = listener.accept();
+      const client = connect({ hostname: "127.0.0.1", port: listener.port }, { secureTransport: "on", serverName: "localhost", ca: cert });
+      await exchange(await accepted, client);
+      await silent.close();
+      await listener.close();
+    }
+    export function run(): void { main(); }
+  `,
+  // The peer ends its side. Unless the socket is half-open, the other side follows and `closed` resolves.
+  halfopen: `
+    import { connect, listen } from "lith:sockets";
+    async function main(): Promise<void> {
+      for (const allowHalfOpen of [false, true]) {
+        const listener = listen({ hostname: "127.0.0.1", port: 0 }, { allowHalfOpen });
+        const accepted = listener.accept();
+        const client = connect({ hostname: "127.0.0.1", port: listener.port }, { allowHalfOpen: true });
+        const server = await accepted;
+        await client.writable.getWriter().close();
+        const writer = server.writable.getWriter();
+        const reader = server.readable.getReader();
+        while (!(await reader.read()).done);
+        if (allowHalfOpen) {
+          await writer.write(new TextEncoder().encode("still open"));
+          console.log(new TextDecoder().decode((await client.readable.getReader().read()).value));
+          await server.close();
+        }
+        await server.closed;
+        try { await writer.write(new Uint8Array(1)); console.log("written"); }
+        catch { console.log("closed"); }
+        await client.close();
+        await listener.close();
+      }
+    }
+    export function run(): void { main(); }
+  `,
   unix: `
     import { connect, listen, type Socket } from "lith:sockets";
     import { mkdtempSync, rmSync } from "lith:fs";
@@ -161,6 +207,15 @@ const programs = caseBinary({
       const client = connect({ hostname: "made-up.test", port: listener.port }, { dns: { servers } });
       await exchange(await accepted, client);
       await listener.close();
+      // A datagram sent by name is resolved by the servers of its socket.
+      const sink = new UDPSocket({ localAddress: "127.0.0.1", localPort: 0 });
+      const at = await sink.opened;
+      const sender = new UDPSocket({ localAddress: "127.0.0.1", localPort: 0, dns: { servers } });
+      const sending = (await sender.opened).writable.getWriter();
+      await sending.write({ data: new TextEncoder().encode("datagram"), remoteAddress: "made-up.test", remotePort: at.localPort });
+      console.log(new TextDecoder().decode((await at.readable.getReader().read()).value!.data));
+      await sender.close();
+      await sink.close();
       await socket.close();
       await served;
     }
@@ -171,8 +226,10 @@ const programs = caseBinary({
 for (const [name, what, expected] of [
   ["tcp", "connects over TCP to a listener of its own", ["ping", "pong"]],
   ["tls", "connects over TLS, trusting the given certificate", ["ping", "pong"]],
-  ["dns", "resolves and connects through a DNS server of its own", ["127.0.0.1", "ping", "pong"]],
+  ["dns", "resolves and connects through a DNS server of its own", ["127.0.0.1", "ping", "pong", "datagram"]],
   ["unix", "connects over a Unix socket", ["ping", "pong"]],
+  ["halfopen", "closes its side after the peer, unless the socket is half-open", ["closed", "still open", "closed"]],
+  ["handshakes", "accepts a client behind a broken and a silent one", ["ping", "pong"]],
   ["starttls", "starts TLS on an open connection", ["ping", "pong"]],
   ["pipe", "errors the destination of a pipe that it cannot write to", ["refused", "errored"]],
   ["copy", "pipes a socket into a file, closing it or not", ["ping", "ping more"]],

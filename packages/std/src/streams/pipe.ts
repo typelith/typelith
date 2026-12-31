@@ -256,9 +256,10 @@ export function __rsPipeTo(
             pipeJob.wait() as Promise<unknown>,
             (): unknown => {
               if (signal !== null && onAbort !== null) __abortSignalRemove(signal, onAbort);
-              nativeSource.finish();
               if (source.__byteController !== null) __rbsFinish(source.__byteController, undefined);
               __wsSinkTaken(dest);
+              // after the sink is taken: who listens may close it
+              nativeSource.end(undefined);
               __wsWriterRelease(writer);
               __rsDefaultReaderRelease(reader);
               __sResolve(promise, undefined);
@@ -267,7 +268,7 @@ export function __rsPipeTo(
             (e: unknown): unknown => {
               if (signal !== null && onAbort !== null) __abortSignalRemove(signal, onAbort);
               const reason = signal !== null && signal.__aborted ? signal.__reason : e;
-              nativeSource.finish();
+              nativeSource.end(reason);
               if (source.__byteController !== null) __rbsError(source.__byteController, reason);
               __wsControllerErrorIfNeeded(dest.__controller!, reason);
               __wsWriterRelease(writer);

@@ -144,6 +144,14 @@ class __NativeItemSource extends __Source<ReadableStreamDefaultController<unknow
 
 export class __NativeByteSource extends __Source<ReadableByteStreamController> {
   done: (() => void) | null = null;
+  // Told once that the source has reached its end, or with what error it failed.
+  ended: ((error: unknown) => void) | null = null;
+  end(error: unknown): void {
+    const ended = this.ended;
+    this.ended = null;
+    this.finish();
+    if (ended !== null) ended(error);
+  }
   finish(): void {
     const done = this.done;
     this.done = null;
@@ -167,12 +175,13 @@ export class __NativeByteSource extends __Source<ReadableByteStreamController> {
       const offset = this.offset;
       this.offset = -1;
       if (s === ERROR) {
-        this.finish();
-        __rbsError(c, __mapped(this.map, value));
+        const error = __mapped(this.map, value);
+        this.end(error);
+        __rbsError(c, error);
         return;
       }
       if (s === END) {
-        this.finish();
+        this.end(undefined);
         __rbsFinish(c, undefined);
         return;
       }
@@ -186,7 +195,7 @@ export class __NativeByteSource extends __Source<ReadableByteStreamController> {
       const n = count as number;
       const filled = new RtUint8Array(__bufferFromBytes(value as Bytes), offset, n);
       if (n === 0) {
-        this.finish();
+        this.end(undefined);
         __rbsFinish(c, filled);
         return;
       }
@@ -206,7 +215,7 @@ export class __NativeByteSource extends __Source<ReadableByteStreamController> {
       // Rust takes the view's buffer (detached here) and fills it on its own thread
       __linkPull(this.link, view === null ? undefined : view, this.answer);
     } catch (e) {
-      this.finish();
+      this.end(e);
       return __sRejected(e);
     }
     return null;
@@ -365,6 +374,12 @@ export function __acquireStreamPairHandoffs(
   }
 
   return { readId, writeId };
+}
+
+// Calls `ended` once the native byte source of `stream` reaches its end or fails.
+export function __watchNativeEnd(stream: ReadableStream<unknown>, ended: (error: unknown) => void): void {
+  const source = stream.__byteController?.__source;
+  if (source instanceof __NativeByteSource) source.ended = ended;
 }
 
 // Error mapping for a stream made by a native export (HTTP bodies: "terminated").

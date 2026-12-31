@@ -9,7 +9,8 @@ import {
 import type { DnsServer } from "./dns.js";
 import { __encodeDnsServers } from "./dns-util.js";
 import { __SocketBase, __SocketListenerBase } from "./sockets-listener.js";
-import { __acquireStreamPairHandoffs } from "../fs/native-io.js";
+import { __acquireStreamPairHandoffs, __watchNativeEnd } from "../fs/native-io.js";
+import { WritableStream as __WritableStream, __wsClose, __wsCloseQueuedOrInFlight } from "../streams/writable.js";
 
 export type SocketAddress =
   | { readonly hostname: string; readonly port: number }
@@ -238,7 +239,14 @@ function createImmediateSocketStreams(
     return closed;
   };
 
-  void allowHalfOpen;
+  // The peer has ended its side: unless the socket is half-open, ours follows, also under a writer of the user.
+  __watchNativeEnd(nativeReadable as ReadableStream<unknown>, (error: unknown): void => {
+    if (error !== undefined) return finishErr(error);
+    if (allowHalfOpen) return;
+    const sink = nativeWritable as unknown as __WritableStream<unknown>;
+    if (__wsCloseQueuedOrInFlight(sink)) return finishOk();
+    __wsClose(sink).then(finishOk, finishOk);
+  });
   return {
     readable: nativeReadable,
     writable: nativeWritable,
@@ -339,7 +347,10 @@ function createDeferredSocketStreams(
         controller.error(e);
         return;
       }
-      const { value, done } = await reader.read();
+      const { value, done } = await reader.read().catch((e: unknown) => {
+        finishErr(e);
+        throw e;
+      });
       if (done) {
         readDone = true;
         controller.close();
