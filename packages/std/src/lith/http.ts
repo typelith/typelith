@@ -7,6 +7,7 @@ import { WebSocket as WebSocketImpl } from "../web/websocket.js";
 import type { DnsServer } from "./dns.js";
 import { connect as connectSocket, type Socket, type SocketAddress, type SocketListener } from "./sockets.js";
 import { __asSocketBase, __asSocketListenerBase } from "./sockets-listener.js";
+import { normalizeAddress } from "./sockets-address.js";
 
 export type HttpProtocol = "auto" | "h1" | "h2";
 
@@ -109,24 +110,6 @@ function isStreamTransport(value: unknown): value is ReadableWritablePair<Uint8A
   return candidate.readable instanceof ReadableStream && candidate.writable instanceof WritableStream;
 }
 
-function parseTcpTarget(raw: string): { hostname: string; port: number } {
-  const text = raw.trim();
-  if (text.startsWith("[")) {
-    const close = text.indexOf("]");
-    if (close < 0 || text[close + 1] !== ":") throw new TypeError("Invalid IPv6 address: " + raw);
-    const hostname = text.slice(1, close);
-    const port = Number(text.slice(close + 2));
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new RangeError("Invalid port");
-    return { hostname, port };
-  }
-  const colon = text.lastIndexOf(":");
-  if (colon <= 0 || text.indexOf(":") !== colon) throw new TypeError("Expected 'hostname:port': " + raw);
-  const hostname = text.slice(0, colon);
-  const port = Number(text.slice(colon + 1));
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new RangeError("Invalid port");
-  return { hostname, port };
-}
-
 class FetcherImpl implements Fetcher {
   readonly protocol: Promise<"h1" | "h2">;
   readonly closed: Promise<void>;
@@ -204,26 +187,12 @@ export function createFetcher(
     return new FetcherImpl(sessionPromise, defaultBase);
   }
 
-  if (typeof transport === "object" && transport !== null && "path" in transport) {
-    if (typeof transport.path !== "string" || transport.path === "") {
-      throw new TypeError("createFetcher: socket path must be a non-empty string");
-    }
+  const target = normalizeAddress(transport as SocketAddress | string, false);
+  if (target.kind === "local") {
     const authority = options?.serverName ?? "localhost";
-    const sessionPromise = Http.connectSessionLocal(transport.path, protocol);
+    const sessionPromise = Http.connectSessionLocal(target.path, protocol);
     return new FetcherImpl(sessionPromise, `http://${authority}`);
   }
-
-  const target = typeof transport === "string"
-    ? parseTcpTarget(transport)
-    : (() => {
-        if (transport === null || typeof transport !== "object" || typeof transport.hostname !== "string" || transport.hostname === "") {
-          throw new TypeError("createFetcher: invalid transport address");
-        }
-        if (!Number.isInteger(transport.port) || transport.port < 1 || transport.port > 65535) {
-          throw new RangeError("createFetcher: invalid port");
-        }
-        return { hostname: transport.hostname, port: transport.port };
-      })();
 
   const tls = options?.tls ?? false;
   const sni = options?.serverName ?? target.hostname;
