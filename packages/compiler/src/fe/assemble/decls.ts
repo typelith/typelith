@@ -2,11 +2,10 @@ import { compareLex } from "../../hir/ids.ts";
 import { entryOrders, evalRequests, moduleEvalOrder } from "./module-order.ts";
 // @typelith/compiler/fe assemble step 1: resolve imports and exports across modules (through export * and renaming re-export
 // chains, with cycle protection), module order initOrder (the one post-order DFS of module-order.ts: from the entry, module
-// requests in source order plus dynamic import), entry exports and test collection.
+// requests in source order plus dynamic import) and entry exports.
 // No host built-in modules, no enum syntax, no constructor parameter properties, no mutable module state.
 
-import { asBindingId, asDefRef, asGlobalDeclId, asLocalTypeId, asNodeId, asStrId, makeDefKey, splitDefKey, type DefKey, type DefRef, type GlobalDeclId, type LocalTypeId, type ModuleKey, type NodeId } from "../../hir/ids.ts";
-import { HK_EXPR_STMT, HK_LIT_STR, TK_ARROW_FN, TK_CALL, TK_FN_EXPR, TK_IDENT } from "../../hir/schema.ts";
+import { asGlobalDeclId, asLocalTypeId, asNodeId, asStrId, makeDefKey, splitDefKey, type DefKey, type GlobalDeclId, type LocalTypeId, type ModuleKey, type NodeId } from "../../hir/ids.ts";
 import {
   EXP_STAR,
   EXP_TYPE_ONLY,
@@ -20,11 +19,8 @@ import {
   type ExportRecord,
   type ReadableSeg,
   type ReadonlyStringTable,
-  BIND_FUNC,
-  BIND_IMPORT,
 } from "../../hir/tree/segment.ts";
 import type { StringInternerPort } from "../../hir/types/types.ts";
-import { readCallArgAt, readCallArgCount } from "../../hir/tree/ops.ts";
 
 // ---- 1. Extra declaration kinds and structured declaration flags (complements DECL_* in hir/tree/segment.ts; no guessing by name) ----
 
@@ -52,13 +48,6 @@ export interface GlobalDeclEntry {
   readonly ownerId: GlobalDeclId;
 }
 
-export interface TestCaseEntry {
-  readonly moduleKey: ModuleKey;
-  readonly name: string;
-  readonly declId: GlobalDeclId;
-  readonly defKey: DefKey;
-}
-
 export interface AssembleDeclsOptions {
   /** The single entry module (its runtime exports are collected first, main first). */
   readonly entryModule?: ModuleKey | undefined;
@@ -66,8 +55,6 @@ export interface AssembleDeclsOptions {
   readonly entryModules?: readonly ModuleKey[] | undefined;
   /** Targets of static Worker edges; each gets its own program entry. */
   readonly workerModules?: readonly ModuleKey[] | undefined;
-  /** Limits test collection to these modules (default: structured tests of all modules). */
-  readonly testModules?: ReadonlySet<ModuleKey> | readonly ModuleKey[] | undefined;
   /**
    * std implementation modules in the program (collected by stdClosure, role std). Other code modules use them through lib declarations without an import edge.
    * User code initializes after its standard library.
@@ -107,7 +94,6 @@ export interface AssembleDeclsResult {
   readonly exportSummaries: ReadonlyMap<ModuleKey, ModuleExportSummary>;
   readonly decls: GlobalDeclTable;
   readonly entryExports: readonly GlobalDeclId[];
-  readonly testCases: readonly TestCaseEntry[];
 }
 
 // ---- 2. String ordering and segment set normalization ----
@@ -184,7 +170,6 @@ function computeModuleOrders(
 // ---- 4. GlobalDeclTable (per-module chunks in memory, or a zero-copy read-only SharedArrayBuffer view) ----
 
 const DECL_ROW_STRIDE = 10; // [defKeyStr, modStr, declIndex, declPathStr, nameStr, kind, localTypeId, flags, bodyNode, ownerId]
-const TEST_ROW_STRIDE = 4; // [modStr, nameStr, declId, defKeyStr]
 const PAIR_STRIDE = 2;
 const MOD_EXP_STRIDE = 3;  // [modStr, exportNameStr, targetDefKeyStr]
 
@@ -304,7 +289,6 @@ export interface FinalDeclsIndex {
   readonly initOrder: readonly ModuleKey[];
   readonly decls: GlobalDeclTable;
   readonly entryExports: readonly GlobalDeclId[];
-  readonly testCases: readonly TestCaseEntry[];
 }
 
 /** Assigns GlobalDeclIds to all declarations module by module in `order`; a module whose segment is the same as in `prev` reuses its chunk zero-copy. */
@@ -382,22 +366,19 @@ export class GlobalDeclTable {
   static fromViews(strings: ReadonlyStringTable, words: Int32Array): {
     readonly decls: GlobalDeclTable;
     readonly entryExports: readonly GlobalDeclId[];
-    readonly testCases: readonly TestCaseEntry[];
   } {
-    if (words.length < 6) {
+    if (words.length < 5) {
       throw new Error("LPRG decode: corrupt PSEC_DECLS header");
     }
     const declCount = words[0]!;
     const entryExportCount = words[1]!;
-    const testCaseCount = words[2]!;
-    const resolvedPairCount = words[3]!;
-    const aliasCount = words[4]!;
-    const moduleExportCount = words[5]!;
+    const resolvedPairCount = words[2]!;
+    const aliasCount = words[3]!;
+    const moduleExportCount = words[4]!;
 
-    const declRowsOff = 6;
+    const declRowsOff = 5;
     const entryExportsOff = declRowsOff + declCount * DECL_ROW_STRIDE;
-    const testCasesOff = entryExportsOff + entryExportCount;
-    const resolvedPairsOff = testCasesOff + testCaseCount * TEST_ROW_STRIDE;
+    const resolvedPairsOff = entryExportsOff + entryExportCount;
     const aliasesOff = resolvedPairsOff + resolvedPairCount * PAIR_STRIDE;
     const moduleExportsOff = aliasesOff + aliasCount * PAIR_STRIDE;
     const totalNeeded = moduleExportsOff + moduleExportCount * MOD_EXP_STRIDE;
@@ -409,17 +390,6 @@ export class GlobalDeclTable {
     const entryExports: GlobalDeclId[] = new Array<GlobalDeclId>(entryExportCount);
     for (let i = 0; i < entryExportCount; i++) {
       entryExports[i] = asGlobalDeclId(words[entryExportsOff + i]!);
-    }
-
-    const testCases: TestCaseEntry[] = new Array<TestCaseEntry>(testCaseCount);
-    for (let i = 0; i < testCaseCount; i++) {
-      const base = testCasesOff + i * TEST_ROW_STRIDE;
-      testCases[i] = {
-        moduleKey: strings.get(asStrId(words[base]!)) as ModuleKey,
-        name: strings.get(asStrId(words[base + 1]!)),
-        declId: asGlobalDeclId(words[base + 2]!),
-        defKey: strings.get(asStrId(words[base + 3]!)) as DefKey,
-      };
     }
 
     const aliases = new Map<DefKey, DefKey>(); // detour-ok: the program's lib class aliases, decoded once
@@ -434,7 +404,7 @@ export class GlobalDeclTable {
       resolvedCache: new Map<DefKey, GlobalDeclId | null>(), // detour-ok: lazy O(1) DefKey resolution cache on immutable PSEC_DECLS view
     }, aliases, undefined);
 
-    return { decls, entryExports, testCases };
+    return { decls, entryExports };
   }
 
   private findChunkForId(idx: number): PositionedDeclChunk | undefined {
@@ -722,14 +692,14 @@ export class GlobalDeclTable {
   /**
    * Final declaration table (built once, after all modules have passed t6): assigns GlobalDeclIds, in the assembly initOrder, to
    * all SEC_DECLS declarations of the HIR segments (including closure bodies, constructors and capture fields made by t3..t6).
-   * Public name resolution (canonical aliases, module export tables), entry exports and tests are TIR-stage import/export facts:
+   * Public name resolution (canonical aliases, module export tables) and entry exports are TIR-stage import/export facts:
    * they come from the assembly `index` and are renumbered by DefKey. `prevDecls` (--watch): unchanged HIR segments reuse their chunks.
    */
   static assembleFinal(
     index: FinalDeclsIndex,
     segments: ReadonlyMap<ModuleKey, ReadableSeg>,
     prevDecls?: GlobalDeclTable,
-  ): { readonly decls: GlobalDeclTable; readonly entryExports: readonly GlobalDeclId[]; readonly testCases: readonly TestCaseEntry[] } {
+  ): { readonly decls: GlobalDeclTable; readonly entryExports: readonly GlobalDeclId[] } {
     const prev = index.decls;
     const chunks = chunkModules(index.initOrder, segments, prevDecls?.chunks?.byModule);
     const decls = new GlobalDeclTable(chunks.totalSize, chunks, undefined, prev.aliases, prev.exportTable());
@@ -740,20 +710,11 @@ export class GlobalDeclTable {
       const next = e && decls.declaredAs(e.defKey);
       if (next !== undefined) entryExports.push(next);
     }
-    const testCases: TestCaseEntry[] = [];
-    for (const tc of index.testCases) {
-      const next = decls.declaredAs(tc.defKey);
-      if (next !== undefined) testCases.push({ ...tc, declId: next });
-    }
-    return { decls, entryExports, testCases };
+    return { decls, entryExports };
   }
 
-  /** Encodes GlobalDeclTable + entryExports + testCases as a flat Int32Array for SharedArrayBuffer packing. */
-  encodeWords(
-    interner: StringInternerPort,
-    entryExports: readonly GlobalDeclId[],
-    testCases: readonly TestCaseEntry[],
-  ): Int32Array {
+  /** Encodes GlobalDeclTable + entryExports as a flat Int32Array for SharedArrayBuffer packing. */
+  encodeWords(interner: StringInternerPort, entryExports: readonly GlobalDeclId[]): Int32Array {
     const declCount = this.size;
     const resolved = new Map<string, number>(); // detour-ok: value-space keys of this table, sorted into the wire rows below
     for (let id = 1; id <= declCount; id++) {
@@ -767,10 +728,9 @@ export class GlobalDeclTable {
     modExpList.sort((a, b) => compareLex(a[0], b[0]) || compareLex(a[1], b[1]));
 
     const totalWords =
-      6 +
+      5 +
       declCount * DECL_ROW_STRIDE +
       entryExports.length +
-      testCases.length * TEST_ROW_STRIDE +
       resolvedList.length * PAIR_STRIDE +
       aliasList.length * PAIR_STRIDE +
       modExpList.length * MOD_EXP_STRIDE;
@@ -778,12 +738,11 @@ export class GlobalDeclTable {
     const out = new Int32Array(totalWords);
     out[0] = declCount;
     out[1] = entryExports.length;
-    out[2] = testCases.length;
-    out[3] = resolvedList.length;
-    out[4] = aliasList.length;
-    out[5] = modExpList.length;
+    out[2] = resolvedList.length;
+    out[3] = aliasList.length;
+    out[4] = modExpList.length;
 
-    let pos = 6;
+    let pos = 5;
     for (let id = 1; id <= declCount; id++) {
       const d = this.getDecl(asGlobalDeclId(id))!;
       out[pos++] = interner.intern(d.defKey) as number;
@@ -800,14 +759,6 @@ export class GlobalDeclTable {
 
     for (let i = 0; i < entryExports.length; i++) {
       out[pos++] = entryExports[i]! as number;
-    }
-
-    for (let i = 0; i < testCases.length; i++) {
-      const tc = testCases[i]!;
-      out[pos++] = interner.intern(tc.moduleKey) as number;
-      out[pos++] = interner.intern(tc.name) as number;
-      out[pos++] = tc.declId as number;
-      out[pos++] = interner.intern(tc.defKey) as number;
     }
 
     for (let i = 0; i < resolvedList.length; i++) {
@@ -1007,7 +958,7 @@ function collectCandidateExportNames(
   return names;
 }
 
-// ---- 6. Entry export and test case collection ----
+// ---- 6. Entry exports ----
 
 function collectEntryModules(
   codeEdges: ReadonlyMap<ModuleKey, readonly ModuleKey[]>,
@@ -1070,81 +1021,6 @@ function collectEntryExports(
   return result;
 }
 
-function isKnownTestCalleeKey(key: string): boolean {
-  return key === "std:test#test" || key === "std:test.ts#test" || key === "lith:test#test";
-}
-
-function collectTestCases(
-  initOrder: readonly ModuleKey[],
-  segMap: ReadonlyMap<ModuleKey, ReadableSeg>,
-  decls: GlobalDeclTable,
-  opts: AssembleDeclsOptions | undefined,
-): TestCaseEntry[] {
-  let allowedMods: Set<ModuleKey> | undefined;
-  if (opts?.testModules !== undefined) {
-    allowedMods = Array.isArray(opts.testModules)
-      ? new Set<ModuleKey>(opts.testModules as readonly ModuleKey[])
-      : new Set<ModuleKey>(opts.testModules as ReadonlySet<ModuleKey>);
-  }
-
-  const out: TestCaseEntry[] = [];
-  const seenDecl = new Set<GlobalDeclId>();
-
-  for (let m = 0; m < initOrder.length; m++) {
-    const mod = initOrder[m]!;
-    if (allowedMods !== undefined && !allowedMods.has(mod)) continue;
-    const seg = segMap.get(mod)!;
-    const written = (ref: DefRef): DefKey => {
-      const key = seg.resolveDefKey(ref);
-      return isImportDefRef(ref) ? decls.publicKey(key) : key;
-    };
-
-    // std:test#test("name", fn) registrations among the top-level roots.
-    for (let r = 0; r < seg.roots.length; r++) {
-      const rootId = asNodeId(seg.roots[r]!);
-      if (!seg.is(rootId, HK_EXPR_STMT)) continue;
-      const callId = asNodeId(seg.slotA(rootId));
-      if (!seg.is(callId, TK_CALL) || readCallArgCount(seg, callId) < 2) continue;
-
-      const calleeNode = asNodeId(seg.slotA(callId));
-      // TK_IDENT -> bind -> the DefRef it names
-      const refOf = (node: NodeId): number => {
-        if (!seg.is(node, TK_IDENT)) return 0;
-        const bindIdx = seg.slotA(node);
-        if (bindIdx <= 0 || bindIdx > seg.bindCount) return 0;
-        const bind = seg.getBind(asBindingId(bindIdx));
-        const kind = bind.kindAndFlags & 0xff;
-        return kind === BIND_FUNC || kind === BIND_IMPORT ? bind.ownerOrDef : 0;
-      };
-      const calleeBound = refOf(calleeNode);
-      if (calleeBound <= 0) continue;
-      const calleeRef = asDefRef(calleeBound);
-      const calleeCanon = written(calleeRef);
-      if (!isKnownTestCalleeKey(calleeCanon)) continue;
-
-      const titleArg = readCallArgAt(seg, callId, 0);
-      const fnArg = readCallArgAt(seg, callId, 1);
-      if (!seg.is(titleArg, HK_LIT_STR)) continue;
-      const title = seg.strings.get(asStrId(seg.slotA(titleArg)));
-      const fnDefRaw = seg.is(fnArg, TK_ARROW_FN) || seg.is(fnArg, TK_FN_EXPR) ? seg.slotA(fnArg) : refOf(fnArg);
-      if (fnDefRaw <= 0) continue;
-      const fnDeclId = decls.resolveDef(written(asDefRef(fnDefRaw)));
-      if (fnDeclId !== undefined && !seenDecl.has(fnDeclId)) {
-        const entry = decls.getDecl(fnDeclId)!;
-        seenDecl.add(fnDeclId);
-        out.push({
-          moduleKey: mod,
-          name: title,
-          declId: fnDeclId,
-          defKey: entry.defKey,
-        });
-      }
-    }
-  }
-
-  return out;
-}
-
 // ---- 7. Top-level entry: assembleDecls ----
 
 export function assembleDecls(
@@ -1166,6 +1042,5 @@ export function assembleDecls(
 
   const decls = GlobalDeclTable.assembleIndex(initOrder, segMap, exports, opts?.libClassImpls, prev?.decls);
   const entryExports = collectEntryExports(entryMods, segMap, exportSummaries, decls);
-  const testCases = collectTestCases(initOrder, segMap, decls, opts);
-  return { evalEdges, exportSummaries, initOrder, entryModules, entryInitOrders, decls, entryExports, testCases };
+  return { evalEdges, exportSummaries, initOrder, entryModules, entryInitOrders, decls, entryExports };
 }

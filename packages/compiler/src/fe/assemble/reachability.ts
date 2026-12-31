@@ -466,7 +466,6 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
   for (const mod of preludeModules ?? []) activate(mod);
   for (const mod of entries) activate(mod);
   for (const id of program.entryExports) { const d = program.decls.getDecl(id); if (d !== undefined) add(d.defKey); }
-  for (const t of program.testCases) add(t.defKey);
   for (const name of ENTRY_LANG) for (const mod of entries) hook(name, mod);
   while (work.length > 0) {
     const key = work.pop()!;

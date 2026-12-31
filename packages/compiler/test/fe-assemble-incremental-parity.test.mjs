@@ -19,7 +19,6 @@ import {
   viewUint8,
 } from "../src/hir/ids.ts";
 import {
-  BIND_IMPORT,
   IMP_FUNC,
   DECL_CLASS,
   DECL_CTOR,
@@ -39,7 +38,6 @@ import {
   DECL_FLAG_READONLY,
   DECL_IFACE,
 } from "../src/hir/tree/segment.ts";
-import { createTirBuilder } from "../src/hir/tree/ops.ts";
 import { MEM_READONLY, TY_OBJECT, TypeTable } from "../src/hir/types/types.ts";
 import { AssembledProgram, ClassHierarchyCycleError, DECL_SUPER, assembleProgram, assembleProgramIndex } from "../src/fe/assemble/program.ts";
 import { ProgramTypePool } from "../src/fe/assemble/types-canon.ts";
@@ -50,7 +48,7 @@ const STD_ROOT = resolve(HERE, "../../std");
 
 function encodeDeclsSection(prog) {
   const s1 = new WorkStringTable();
-  const words = prog.decls.encodeWords(s1, prog.entryExports, prog.testCases);
+  const words = prog.decls.encodeWords(s1, prog.entryExports);
   const sw = s1.encodeWire();
   return { words: Array.from(words), offsets: Array.from(sw.offsets), bytes: Array.from(sw.bytes) };
 }
@@ -67,7 +65,6 @@ function assertProgramSectionsByteEqual(incProg, coldProg, segs, checkFullLprg =
   assert.deepEqual(incProg.entryModules, coldProg.entryModules);
   assert.deepEqual(incProg.entryInitOrders, coldProg.entryInitOrders);
   assert.deepEqual(incProg.entryExports, coldProg.entryExports);
-  assert.deepEqual(incProg.testCases, coldProg.testCases);
 
   // Byte-exact PSEC_DECLS & PSEC_CLASSES (plus round-trip views).
   assert.deepEqual(encodeDeclsSection(incProg), encodeDeclsSection(coldProg));
@@ -149,7 +146,7 @@ function buildStdFixture() {
   return { modBase, modBarrel, baseDef, ifaceDef, segBase, segBarrel };
 }
 
-function buildAppSeg(modApp, modBarrel, { extraDecls = 0, addLiteralClass = false, addHelperImport = undefined, addTest = false, superDefOverride = undefined } = {}) {
+function buildAppSeg(modApp, modBarrel, { extraDecls = 0, addLiteralClass = false, addHelperImport = undefined, superDefOverride = undefined } = {}) {
   const childDef = makeDefKey(modApp, "Child");
   const tApp = new TypeTable();
   const aNum = tApp.internNumber();
@@ -184,15 +181,6 @@ function buildAppSeg(modApp, modBarrel, { extraDecls = 0, addLiteralClass = fals
     w.addDecl("$lit0.0", "0", DECL_FIELD, aNum, DECL_FLAG_ENUMERABLE, 0, ownerOf(w, "$lit0"));
     w.addDecl("$lit0.$cap", "$cap", DECL_FIELD, aNum, DECL_FLAG_PRIVATE, 0, ownerOf(w, "$lit0"));
   }
-  if (addTest) {
-    const builder = createTirBuilder(w);
-    const test = w.addImport(makeModuleKey("lith", "test"), "test", IMP_FUNC);
-    const binding = w.addBind("test", NO_TYPE, BIND_IMPORT, test);
-    const fn = w.addDecl("unitCase", "unitCase", DECL_FUNC, showFn);
-    w.addRoot(builder.exprStmt(builder.call(NO_TYPE, builder.ident(NO_TYPE, binding), [
-      builder.litStr(aStr, "unitCase"), builder.fnExpr(showFn, fn, builder.block([])),
-    ])));
-  }
   return seal(w, tApp);
 }
 
@@ -202,14 +190,13 @@ describe("incremental assemble parity: cached vs cold byte-exactness", () => {
     const modApp = makeModuleKey("app", "main.ts");
     const opts = { entryModule: modApp };
 
-    const segApp0 = buildAppSeg(modApp, std.modBarrel, { addTest: true });
+    const segApp0 = buildAppSeg(modApp, std.modBarrel);
     const map0 = new Map([[modApp, segApp0], [std.modBase, std.segBase], [std.modBarrel, std.segBarrel]]);
     const idx0 = assembleProgramIndex(map0, opts);
     const prog0 = assembleProgram(map0, idx0, opts);
-    assert.equal(prog0.testCases[0]?.name, "unitCase");
 
     // Simulate body-only edit: brand new TreeSeg for app:main.ts, identical std segments, same declCount & types.
-    const segApp1 = buildAppSeg(modApp, std.modBarrel, { addTest: true });
+    const segApp1 = buildAppSeg(modApp, std.modBarrel);
     assert.notEqual(segApp1, segApp0);
     const map1 = new Map([[modApp, segApp1], [std.modBase, std.segBase], [std.modBarrel, std.segBarrel]]);
     const idx1 = assembleProgramIndex(map1, opts, idx0);

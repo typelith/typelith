@@ -13,7 +13,7 @@ import {
   makeModuleKey,
   viewUint8,
 } from "../src/hir/ids.ts";
-import { HK_THIS, TK_CLASS_DECL, UOP_NEG } from "../src/hir/schema.ts";
+import { HK_THIS, TK_CLASS_DECL } from "../src/hir/schema.ts";
 import {
   BIND_IMPORT,
   DECL_CLASS,
@@ -106,26 +106,12 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
     const wAmbient = WorkSeg.createEmpty(modAmbient);
     const segAmbient = sealTir(wAmbient);
 
-    // module 1 (leaf.ts): defines alpha, beta and one test entry
+    // module 1 (leaf.ts): defines alpha and beta
     const { work: wLeaf, tt: tLeaf, num: leafNum } = tirFixture(modLeaf);
     const alphaRef = wLeaf.addDecl("alpha", "alpha", DECL_GLOBAL, leafNum);
     const betaRef = wLeaf.addDecl("beta", "beta", DECL_FUNC, leafNum);
-    const leafTestRef = wLeaf.addDecl("smokeTest", "smokeTest", DECL_FUNC, leafNum);
-    const builder = createTirBuilder(wLeaf);
-    const test = wLeaf.addImport(makeModuleKey("lith", "test"), "test", IMP_FUNC);
-    const binding = wLeaf.addBind("test", NO_TYPE, BIND_IMPORT, test);
-    wLeaf.addRoot(builder.exprStmt(builder.call(NO_TYPE, builder.ident(NO_TYPE, binding), [
-      builder.litStr(tLeaf.internString(), "smokeTest"), builder.fnExpr(leafNum, leafTestRef, builder.block([])),
-    ])));
-    // not a test case: the callee is no identifier, though its first slot (a node id) is also the id of a binding of `test`
-    const operand = builder.litStr(tLeaf.internString(), "operand");
-    for (let i = 0; i < 200; i++) wLeaf.addBind("test", NO_TYPE, BIND_IMPORT, test);
-    wLeaf.addRoot(builder.exprStmt(builder.call(NO_TYPE, builder.unary(leafNum, UOP_NEG, operand), [
-      builder.litStr(tLeaf.internString(), "bogus"), builder.fnExpr(leafNum, betaRef, builder.block([])),
-    ])));
     wLeaf.addExport("alpha", alphaRef);
     wLeaf.addExport("beta", betaRef);
-    wLeaf.addExport("smokeTest", leafTestRef);
     const segLeaf = sealTir(wLeaf, tLeaf);
 
     // dynamic import target module (lazy.ts)
@@ -197,9 +183,6 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
     // entryExports: `main` must be first
     assert.equal(prog.entryExports.length, 3);
     assert.equal(prog.decls.getDecl(prog.entryExports[0])?.name, "main");
-    assert.equal(prog.testCases.length, 1);
-    assert.equal(prog.testCases[0]?.moduleKey, modLeaf);
-    assert.equal(prog.testCases[0]?.name, "smokeTest");
 
     // cyclic imports break deterministically, and cyclic export * / renaming re-export protection does not loop forever
     const modCycB = makeModuleKey("app", "cyc_b.ts");
@@ -831,7 +814,6 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
     // 1. top-level lists are identical
     assert.deepEqual(workerProg.initOrder, prog.initOrder);
     assert.deepEqual(workerProg.entryExports, prog.entryExports);
-    assert.deepEqual(workerProg.testCases, prog.testCases);
 
     // 2. all GlobalDeclTable entries and cross-barrel re-export lookups are identical
     assert.equal(workerProg.decls.size, prog.decls.size);

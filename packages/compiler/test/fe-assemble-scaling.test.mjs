@@ -119,7 +119,7 @@ describe("front-end assembly, HIR hash-consing, and T2-T6 deterministic scaling"
 
     const assembled = assembleDecls(segs);
     const pool = new TestStringPool();
-    const words = assembled.decls.encodeWords(pool, assembled.entryExports, assembled.testCases);
+    const words = assembled.decls.encodeWords(pool, assembled.entryExports);
 
     let strGets = 0;
     const countedStrings = {
