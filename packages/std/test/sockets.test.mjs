@@ -212,7 +212,7 @@ const programs = caseBinary({
       const at = await sink.opened;
       const sender = new UDPSocket({ localAddress: "127.0.0.1", localPort: 0, dns: { servers } });
       const sending = (await sender.opened).writable.getWriter();
-      await sending.write({ data: new TextEncoder().encode("datagram"), remoteAddress: "made-up.test", remotePort: at.localPort });
+      await sending.write({ data: new TextEncoder().encode("datagram"), remoteAddress: "made-up.test", remotePort: at.localPort! });
       console.log(new TextDecoder().decode((await at.readable.getReader().read()).value!.data));
       await sender.close();
       await sink.close();
