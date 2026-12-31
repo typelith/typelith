@@ -9,6 +9,7 @@ typedef struct {
     DarwinPresenter *(*surface)(CAMetalLayer *);
     uint64_t (*acquire)(DarwinPresenter *);
     BOOL (*current)(DarwinPresenter *, uint64_t);
+    id<CAMetalDrawable> (*drawable)(CAMetalLayer *);
     BOOL (*submit)(DarwinPresenter *, uint64_t, id<MTLCommandBuffer>, id<CAMetalDrawable>, id);
     BOOL (*bind)(DarwinPresenter *, NSMutableDictionary *, uint32_t, id<MTLRenderCommandEncoder>);
 } LgmHost;

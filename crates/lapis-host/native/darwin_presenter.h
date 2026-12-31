@@ -27,6 +27,8 @@ DarwinPresenter *LDPSurface(CAMetalLayer *layer);
 uint64_t LDPAcquire(DarwinPresenter *p);
 BOOL LDPCurrent(DarwinPresenter *p, uint64_t generation);
 BOOL LDPAnchor(DarwinPresenter *p, uint32_t frame);
+// Waits up to a second for a drawable that is free.
+id<CAMetalDrawable> LDPDrawable(CAMetalLayer *layer);
 BOOL LDPSubmit(DarwinPresenter *p, uint64_t generation, id<MTLCommandBuffer> command,
                id<CAMetalDrawable> drawable, id frameLeases);
 

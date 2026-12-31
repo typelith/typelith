@@ -954,6 +954,9 @@ static NSMenuItem *menu_item(NSString *title, SEL action, NSString *key, BOOL on
   return self;
 }
 - (void)tick:(CADisplayLink *)link {
+#if defined(LITH_OS_TESTER)
+  tester_tick();
+#endif
   if (atomic_load(&paused)) return;
   atomic_store_explicit(&displayTick, true, memory_order_release);
   if (!atomic_exchange(&pending, true)) dispatch_semaphore_signal(_signal);

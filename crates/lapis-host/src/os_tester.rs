@@ -40,6 +40,16 @@ pub struct GpuCounters {
 
 include!("os_tester_wire.gen.rs");
 
+/// What a missing frame is explained by: ticks of the display link, GPU commands of window frames, the device and its last error.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PresentationFacts {
+    pub ticks: u64,
+    pub completed: u64,
+    pub failed: u64,
+    pub device: String,
+    pub error: String,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(C)]
 pub struct IngressRecord {
@@ -101,6 +111,10 @@ mod unsupported {
 
     pub fn gpu_counters() -> GpuCounters {
         GpuCounters::default()
+    }
+
+    pub fn presentation_facts() -> PresentationFacts {
+        PresentationFacts::default()
     }
 
     pub fn drain_ingress_records(_out: &mut Vec<IngressRecord>) -> u64 {

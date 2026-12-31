@@ -100,6 +100,14 @@ export interface OsWindowInfo {
   readonly backingScale: number;
   readonly visible: boolean;
   readonly targetFps: number;
+  /** Ticks of the display link so far. */
+  readonly displayTicks: number;
+  /** GPU commands that drew into the window. */
+  readonly commandsCompleted: number;
+  readonly commandsFailed: number;
+  readonly device: string;
+  /** The last error of such a command, or empty. */
+  readonly commandError: string;
 }
 
 export interface QuiescentBudget {

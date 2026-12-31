@@ -70,6 +70,29 @@ Gpu tester_gpu(void) {
   return result;
 }
 
+// What a missing frame is explained by. Texts end with a zero.
+typedef struct { uint64_t ticks, completed, failed; char device[64], error[192]; } Facts;
+static Facts facts;
+void tester_tick(void) {
+  os_unfair_lock_lock(&lock);
+  facts.ticks++;
+  os_unfair_lock_unlock(&lock);
+}
+void tester_completed(id<MTLCommandBuffer> command) {
+  NSString *device = command.device.name, *error = command.error.localizedDescription;
+  os_unfair_lock_lock(&lock);
+  if (command.status == MTLCommandBufferStatusCompleted) facts.completed++;
+  else facts.failed++;
+  if (device) strlcpy(facts.device, device.UTF8String, sizeof facts.device);
+  if (error) strlcpy(facts.error, error.UTF8String, sizeof facts.error);
+  os_unfair_lock_unlock(&lock);
+}
+void tester_facts(Facts *out) {
+  os_unfair_lock_lock(&lock);
+  *out = facts;
+  os_unfair_lock_unlock(&lock);
+}
+
 extern uint64_t tester_session(void);
 static _Thread_local TesterEvent current;
 

@@ -8,10 +8,13 @@ pub(super) fn command(t: &Telemetry, c: &dev::Command<'_>) -> Result<Value, Stri
     match c.method {
         "Lith.osWindow" => {
             let w = os::window_info(session).ok_or("Window unavailable")?;
+            let f = os::presentation_facts();
             Ok(
                 value!({"pid":w.pid,"windowNumber":w.window_number,"contentX":w.content_x,"contentY":w.content_y,
                 "contentW":w.content_w,"contentH":w.content_h,"screenH":w.screen_h,"backingScale":w.backing_scale,
-                "visible":w.visible,"targetFps":w.target_fps}),
+                "visible":w.visible,"targetFps":w.target_fps,
+                "displayTicks":f.ticks,"commandsCompleted":f.completed,"commandsFailed":f.failed,
+                "device":f.device,"commandError":f.error}),
             )
         }
         "Lith.osTelemetry" => Ok(t.snapshot(c.params.field("reset").as_bool().unwrap_or(false))),

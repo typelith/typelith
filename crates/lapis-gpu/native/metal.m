@@ -17,9 +17,6 @@
 #include <stdint.h>
 #include <string.h>
 #include <time.h>
-#if defined(LITH_OS_TESTER)
-#import "os_tester_macos.h"
-#endif
 
 typedef struct {
   uint32_t layer;  // UINT32_MAX = main target, otherwise the layer-th offscreen layer of this frame
@@ -628,13 +625,7 @@ int lgm_render_to(void *p, void *layerp, int readback, const LgmPass *passes, ui
     CGSize want = CGSizeMake(b.width, b.height);
     if (!CGSizeEqualToSize(layer.drawableSize, want)) layer.drawableSize = want;
     if (!admitted(b)) return 1;
-#if defined(LITH_OS_TESTER)
-    tester_drawable_begin();
-#endif
-    id<CAMetalDrawable> d = [layer nextDrawable];
-#if defined(LITH_OS_TESTER)
-    tester_drawable_end(d != nil);
-#endif
+    id<CAMetalDrawable> d = b.host->drawable(layer);
     uint64_t T2 = clock_gettime_nsec_np(CLOCK_MONOTONIC);
     b.waitUs = (double)(T2 - T0) / 1000.0;
     if (d == nil || !admitted(b)) return 1;
