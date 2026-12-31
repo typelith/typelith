@@ -213,7 +213,7 @@ jobs:
     needs: [pack, try]
     if: ${{ !cancelled() && (needs.try.result == 'success' || needs.try.result == 'failure') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60 # npm shows a package minutes after its upload, and up to four wait for each other (tools/ci/publish.mjs)
     permissions:
       contents: read
       id-token: write

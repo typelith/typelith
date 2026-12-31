@@ -19,7 +19,7 @@ const temporary = t => { const dir = mkdtempDisposableSync(join(tmpdir(), "publi
 /** A registry in memory. The content of a package is one text, `source` that of the checkout. It shows an upload when it was asked `late` times. */
 function memory(source, published) {
   const files = (version, source) => new Map([["package", text({ version, source })]]), io = {
-    title: "memory", names: ["m", "t"], unknown: "ask somebody", source, had: published, packs: [], fails: undefined, late: 0, hidden: new Map(), log: [],
+    title: "memory", names: ["m", "t"], unknown: "ask somebody", source, had: published, packs: [], fails: undefined, late: 0, slow: undefined, hidden: new Map(), log: [],
     async versions(name) {
       const waits = io.hidden.get(name);
       if (waits && waits.asks-- === 0) { io.hidden.delete(name); io.had[name][waits.version] = waits.source; io.log.push("shows " + name); }
@@ -40,7 +40,7 @@ function memory(source, published) {
       if (io.fails === name) throw Error("refused");
       if (io.hidden.has(name) || io.had[name][version] !== undefined) throw Object.assign(Error("version exists"), { taken: true });
       io.log.push("takes " + name);
-      io.hidden.set(name, { version, asks: io.late, source: JSON.parse(readFileSync(join(directory, file))).source });
+      io.hidden.set(name, { version, asks: name === io.slow ? 5 : io.late, source: JSON.parse(readFileSync(join(directory, file))).source });
     } }),
   };
   return io;
@@ -83,7 +83,7 @@ test("an upload waits until the registry shows it, and what others need is there
 
   io.source = "two"; io.late = Infinity;
   await prepare(io, out(6), "0.1.0-main.6.gb", "lith");
-  await assert.rejects(upload(io, out(6), { limit: 0, every: 0 }), /memory does not show m 0\.1\.0-main\.6\.gb after 0 minutes\. 1 of 2 were published now; run this job again/);
+  await assert.rejects(upload(io, out(6), { limit: 0, every: 0 }), /memory does not show m 0\.1\.0-main\.6\.gb after 0 minutes\. 1 of 2 were published now; run this job again to go on\. Can be installed: none\. Uploaded and not shown: m\. Not uploaded: t$/);
   // run again while it is still not shown: the registry has it, and it is not published by this run
   io.log = []; io.late = 0; io.hidden.get("m").asks = 3;
   assert.deepEqual(await upload(io, out(6), soon), ["t"]);
@@ -93,6 +93,26 @@ test("an upload waits until the registry shows it, and what others need is there
   await prepare(io, out(7), "0.1.0-main.7.gc", "lith");
   io.hidden.set("m", { version: "0.1.0-main.7.gc", asks: 3, source: "another" });
   await assert.rejects(upload(io, out(7), soon), /m 0\.1\.0-main\.7\.gc is at memory with another content: package/);
+});
+
+test("an upload holds up only what needs it, and a failure lets what is on its way arrive", async t => {
+  const out = temporary(t), had = () => ({ ...both({ "0.0.0": "empty" }), i: { "0.0.0": "empty" }, j: { "0.0.0": "empty" } }), io = memory("one", had());
+  io.names = ["m", "t", "i", "j"]; io.slow = "m";
+  await prepare(io, out(5), "0.1.0-main.5.ga", "lith");
+  assert.deepEqual(await upload(io, out(5), soon), ["m", "i", "j", "t"]);
+  assert.deepEqual(io.log, ["takes m", "takes i", "shows i", "takes j", "shows j", "shows m", "takes t", "shows t"]);
+
+  io.had = had(); io.log = []; io.fails = "i";
+  await assert.rejects(upload(io, out(5), soon), error => error.cause.message === "refused" &&
+    /memory did not take i\. 1 of 4 were published now; run this job again to go on\. Can be installed: m\. Uploaded and not shown: none\. Not uploaded: t, j, i$/.test(error.message));
+  assert.deepEqual(io.log, ["takes m", "shows m"]);
+
+  // a registry that does not answer once is asked again
+  io.had = had(); io.fails = undefined;
+  const { versions } = io;
+  let asked = 0;
+  io.versions = async name => { if (++asked === 6) throw Error("HTTP 503"); return versions(name); };
+  assert.equal((await upload(io, out(5), soon)).length, 4);
 });
 
 test("an older run that is started again publishes nothing", async t => {

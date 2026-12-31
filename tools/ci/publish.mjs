@@ -4,8 +4,8 @@
 //     every byte counts and the number does not;
 //   - what is uploaded is what was packed and tried before;
 //   - an upload that stopped goes on when it is run again: a version that is there is left alone, and is an error with another content;
-//   - a registry can take minutes to show what it took. A package is uploaded only when what it needs is there to be installed, and an
-//     upload is done when all of it is;
+//   - a registry can take minutes to show what it took. A package is uploaded as soon as what it needs is there to be installed, and an
+//     upload is done when all of it is. After a failure nothing more is uploaded, and what is on its way is waited for;
 //   - an older run that is started again publishes nothing after a newer one.
 //
 //   node tools/ci/publish.mjs prepare npm|crates <directory> <version> <toolchain>
@@ -34,7 +34,7 @@ import { crates } from "./registries/crates.mjs";
 import { npm } from "./registries/npm.mjs";
 
 const REGISTRIES = { npm, crates };
-/** How long a registry may take to show what it took, and how often it is asked. npm took two and a half minutes for a package. */
+/** How long a registry may take to show what it took, and how often it is asked. npm has taken five minutes for a package. */
 const PATIENCE = { limit: 10 * 60_000, every: 10_000 };
 
 /** The names of the files that are not the same. */
@@ -66,15 +66,6 @@ export async function prepare(registry, directory, version, toolchain) {
   return changed;
 }
 
-/** Waits until the registry shows each of `wanted`, [{ name, version }]. Returns those that it does not show within the limit. */
-async function hidden(registry, wanted, { limit, every }) {
-  for (const until = performance.now() + limit; ; await sleep(every)) {
-    const known = await versionsOf(registry, wanted.map(p => p.name));
-    wanted = wanted.filter(({ name, version }) => !known.get(name).all.includes(version));
-    if (!wanted.length || performance.now() >= until) return wanted;
-  }
-}
-
 /** Publishes what `prepare` has packed. Returns the names that were not there yet. */
 export async function upload(registry, directory, patience = PATIENCE) {
   const set = JSON.parse(readFileSync(join(directory, "set.json"), "utf8")), known = await versionsOf(registry, set.map(p => p.name)), done = [];
@@ -89,27 +80,47 @@ export async function upload(registry, directory, patience = PATIENCE) {
   };
   for (const one of there) await same(one);
   if (!missing.length) return done;
-  const stopped = (what, cause) => Error(`${what}. ${done.length} of ${set.length} were published now; run this job again to go on`, { cause });
-  const shown = async wanted => {
-    const late = await hidden(registry, wanted, patience);
-    if (late.length) throw stopped(`${registry.title} does not show ${late.map(p => `${p.name} ${p.version}`).join(", ")} after ${Math.round(patience.limit / 60_000)} minutes`);
-  };
   using uploader = await registry.uploader(directory, set);
-  for (const one of missing) {
-    // Two that need each other have an order all the same, and only the second can wait
-    const needs = registry.needs(join(directory, one.file)), earlier = missing.slice(0, missing.indexOf(one)).filter(({ name }) => needs.includes(name));
-    if (earlier.length) await shown(earlier);
-    try { uploader.publish(one); }
-    catch (cause) {
-      // An upload before this one can have been taken and not be shown yet
-      if ((await hidden(registry, [one], cause.taken ? patience : { ...patience, limit: 0 })).length) throw stopped(`${registry.title} did not take ${one.name}`, cause);
-      await same(one);
+  // Two that need each other have an order all the same, and only the second can wait
+  const needs = new Map(missing.map((one, i) => { const names = registry.needs(join(directory, one.file)); return [one, missing.slice(0, i).filter(({ name }) => names.includes(name))]; }));
+  // One upload at a time, and as many at once as there are that wait to be shown: `sent` has until when, and why the registry refused it
+  const waiting = new Set(missing), sent = new Map(), shown = [];
+  let failure;
+  const fail = (what, cause) => { failure ??= { what, cause }; };
+  while (sent.size || (waiting.size && !failure)) {
+    for (const [one, { until, refused }] of sent) {
+      let known, unanswered;
+      try { known = await registry.versions(one.name); } catch (error) { unanswered = error; } // the next time it may answer
+      if (known?.all.includes(one.version)) {
+        sent.delete(one);
+        try {
+          if (refused) await same(one);
+          shown.push(one);
+        } catch (error) { fail(error.message, error.cause); }
+      } else if (performance.now() >= until) {
+        sent.delete(one);
+        waiting.add(one);
+        if (refused) fail(`${registry.title} did not take ${one.name}`, refused);
+        else fail(`${registry.title} does not show ${one.name} ${one.version} after ${Math.round(patience.limit / 60_000)} minutes`, unanswered);
+      }
+    }
+    const next = failure ? undefined : [...waiting].find(one => needs.get(one).every(other => shown.includes(other)));
+    if (!next) {
+      if (sent.size) await sleep(patience.every);
       continue;
     }
-    done.push(one.name);
+    waiting.delete(next);
+    let refused;
+    try {
+      uploader.publish(next);
+      done.push(next.name);
+    } catch (error) { refused = error; }
+    // An upload before this run can have been taken and not be shown yet
+    sent.set(next, { until: performance.now() + (refused && !refused.taken ? 0 : patience.limit), refused });
   }
-  await shown(missing);
-  return done;
+  if (!failure) return done;
+  const list = of => of.map(({ name }) => name).join(", ") || "none";
+  throw Error(`${failure.what}. ${done.length} of ${set.length} were published now; run this job again to go on. Can be installed: ${list([...there, ...shown])}. Uploaded and not shown: ${list([...waiting].filter(({ name }) => done.includes(name)))}. Not uploaded: ${list([...waiting].filter(({ name }) => !done.includes(name)))}`, { cause: failure.cause });
 }
 
 if (import.meta.main) {
