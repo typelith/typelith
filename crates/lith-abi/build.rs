@@ -69,11 +69,19 @@ extern "C" {{
         abi::hash_layouts(abi::ABI_LAYOUTS)
     );
     fs::write(out.join("layout-hash.gen.ts"), expected).unwrap();
+    // In the crate `typelith`: what the build script of a patched Tokio says. Without the patch, that Tokio has threads of its own.
+    let tokio = env::var("DEP_TYPELITH_TOKIO_HOSTED").ok();
+    if let Some(theirs) = &tokio {
+        let ours = abi::TOKIO_HOST_VERSION.to_string();
+        assert!(*theirs == ours, "the patched Tokio of this workspace has version {theirs} of the interface to the runtime, typelith {} needs {ours}. \
+            Run `lith init --rust` again: it renews the patch", env::var("CARGO_PKG_VERSION").unwrap());
+        println!("cargo:rustc-cfg=typelith_hosted");
+    }
     let layout = layout_json(hash, &width, rows);
     fs::write(out.join("layout.json"), &layout).unwrap();
     // liblith.a: lith-runtime calls `manifest_runtime!()`, which writes this line into the manifest section of its object file.
     // The compiler reads the triple, rustc / LLVM versions and layout from there when reading the .a. lith-abi does not expand it itself (no symbols).
-    fs::write(out.join("manifest.rs"), manifest_runtime(&layout, &abi) + &manifest_library(hash)).unwrap();
+    fs::write(out.join("manifest.rs"), manifest_runtime(&layout, &abi) + &manifest_library(hash, tokio.is_some())).unwrap();
 }
 
 /// What `rustc -vV` says after `key`.
@@ -90,9 +98,10 @@ fn rustc_field(key: &str) -> String {
 
 /// `manifest_library!()`: one `{"k":"library",…}` line that says what a static library without the runtime was built for. The compiler
 /// compares it with its own runtime before it links the two.
-fn manifest_library(hash: u64) -> String {
+/// `tokioHosted`: its Tokio has no threads, those of the runtime carry it.
+fn manifest_library(hash: u64, tokio_hosted: bool) -> String {
     let row = format!(
-        "{{\"k\":\"library\",\"version\":{:?},\"triple\":{:?},\"rustc\":{:?},\"layoutHash\":\"{hash:016x}\"}}\n",
+        "{{\"k\":\"library\",\"version\":{:?},\"triple\":{:?},\"rustc\":{:?},\"layoutHash\":\"{hash:016x}\",\"tokioHosted\":{tokio_hosted}}}\n",
         env::var("CARGO_PKG_VERSION").unwrap(),
         env::var("TARGET").unwrap(),
         rustc_field("release: "),

@@ -28,6 +28,7 @@ abi_entries! {
     LithallocAllocFn = fn lithalloc_alloc(size: usize, align: usize) -> *mut u8;
     LithallocFreeFn = fn lithalloc_free(ptr: *mut u8, size: usize, align: usize) -> ();
     LithallocReallocFn = fn lithalloc_realloc(ptr: *mut u8, old_size: usize, align: usize, new_size: usize) -> *mut u8;
+    LithrtTokioHostFn = fn lithrt_tokio_host() -> *const TokioHost;
     LithrtTrapFn = fn lithrt_trap(message: *const u8, unsupported: bool) -> ();
     LithrtGcAdjustExternalMemoryFn = fn lithrt_gc_adjust_external_memory(iso: *mut Isolate, delta: i64) -> ();
     LithrtGcAllocFn = fn lithrt_gc_alloc(iso: *mut Isolate, type_id: TypeId, slots: u32, #[birth] birth: u32) -> ObjectPtr<ObjectHeader>;
