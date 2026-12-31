@@ -265,7 +265,11 @@ function unlock() {
 export function ensureEmulatorFingerprint() {
   if (hasEnrolledFingerprint()) return true;
   adb("shell", "locksettings", "set-pin", PIN);
-  const openWizard = () => shell("am", "start", "-a", "android.settings.FINGERPRINT_ENROLL"), seen = [];
+  const seen = [], openWizard = () => {
+    // The task of an earlier enrolment may be left. Android would bring that one to the front, where it ends.
+    shell("am", "force-stop", "com.android.settings");
+    shell("am", "start", "-a", "android.settings.FINGERPRINT_ENROLL");
+  };
   unlock();
   openWizard();
   for (let step = 0; step < 30; step++) {
