@@ -6,6 +6,7 @@
 //   node tools/gen.mjs --only ui-font --font <ttf> [--mono] | --only ui-icons --icons <package>
 //
 // Steps (order is dependency order):
+//   abi             crates/lith-abi (Cargo) → abi.gen.json + layout-hash.gen.ts of the compiler
 //   rt              crates/lith-abi/abi.gen.json → packages/std/internal-runtime.d.ts + primitives.d.ts (tools/codegen/gen-rt-bindings.ts)
 //   internal-system the toolchain's abi-manifest.json → packages/std/internal-system.d.ts (skipped without that archive unless named)
 //   dts             implementations of the public platform modules (public entries of PLATFORM_MODULE_TABLE) → packages/std/lith-modules.d.ts (for editors; compilation does not read it)
@@ -24,6 +25,19 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const r = p => join(ROOT, p);
 
 const STEPS = [
+  {
+    name: 'abi',
+    // What crates/lith-abi/build.rs makes of the sources, checked in for tools that run without Cargo. --check compiles nothing:
+    // the manifest test of the crate compares the copies.
+    run: async ({ check }) => {
+      if (check) return new Map();
+      const built = execFileSync('cargo', ['build', '-q', '-p', 'lith-abi', '--message-format=json'], { cwd: ROOT, encoding: 'utf8' });
+      const { out_dir: out } = built.split('\n').filter(Boolean).map(line => JSON.parse(line))
+        .find(m => m.reason === 'build-script-executed' && m.package_id.includes('/crates/lith-abi#'));
+      return new Map([['crates/lith-abi/abi.gen.json', 'abi.json'], ['packages/compiler/src/driver/toolchain/layout-hash.gen.ts', 'layout-hash.gen.ts']]
+        .map(([copy, name]) => [r(copy), readFileSync(join(out, name), 'utf8')]));
+    },
+  },
   {
     name: 'rt',
     run: async () => {
