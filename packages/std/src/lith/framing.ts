@@ -1,10 +1,12 @@
-// SSE accepts bare CR as well as CRLF and LF. Dispatch on CR immediately,
-// even if the transport stalls there, and swallow just one following LF.
-export function lines<T>(sse: boolean, emit: (line: string, c: TransformStreamDefaultController<T>) => void): Transformer<string, T> {
+/**
+ * Splits text that comes in chunks at LF and, for `sse`, at CR and CRLF. A bare CR ends its line at once, even if the
+ * transport stalls there, and swallows just one following LF. `pending` is the line that has no end yet.
+ */
+export function splitLines(sse: boolean, emit: (line: string) => void): { feed(chunk: string): void; pending(): string } {
   let pending = "";
   let cr = false;
   return {
-    transform(chunk, c) {
+    feed(chunk) {
       let start = 0;
       for (let i = 0; i < chunk.length; i++) {
         const ch = chunk.charCodeAt(i);
@@ -13,15 +15,24 @@ export function lines<T>(sse: boolean, emit: (line: string, c: TransformStreamDe
           if (ch === 10) { start = i + 1; continue; }
         }
         if (ch !== 10 && !(sse && ch === 13)) continue;
-        const line = pending + chunk.slice(start, i);
-        emit(!sse && line.endsWith("\r") ? line.slice(0, -1) : line, c);
+        emit(pending + chunk.slice(start, i));
         pending = "";
         start = i + 1;
         cr = ch === 13;
       }
       pending += chunk.slice(start);
     },
-    flush(c) { if (!sse && pending) emit(pending, c); },
+    pending: () => pending,
+  };
+}
+
+export function lines<T>(sse: boolean, emit: (line: string, c: TransformStreamDefaultController<T>) => void): Transformer<string, T> {
+  let to: TransformStreamDefaultController<T> | undefined;
+  const split = splitLines(sse, (line) => emit(!sse && line.endsWith("\r") ? line.slice(0, -1) : line, to!));
+  return {
+    start(c) { to = c; },
+    transform(chunk) { split.feed(chunk); },
+    flush(c) { if (!sse && split.pending()) emit(split.pending(), c); },
   };
 }
 

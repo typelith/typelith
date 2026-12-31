@@ -23,6 +23,7 @@ import { Headers } from "./headers.js";
 import { __byteAt, __decodeView, __utf8Encode, type Uint8Array } from "../binary/buffer.js";
 import { RingQueue } from "../streams/queue.js";
 import { type ReadableStreamDefaultReader } from "../streams/readable.js";
+import { splitLines } from "../lith/framing.js";
 import { __rt_truthy, __isPrimitive } from "../values/core.js";
 
 const CONNECTING = 0;
@@ -77,9 +78,8 @@ export class EventSource extends EventTarget {
   #onmessage: ((e: MessageEvent) => void) | null = null;
   #onerror: ((e: Event) => void) | null = null;
   #registered: number = 0;
-  // the parser: the current line, a CR just seen (a following LF belongs to it), and the event being built
-  #line: string = "";
-  #afterCR: boolean = false;
+  // the parser: its lines, and the event being built
+  #lines = this.#splitter();
   #data: string = "";
   #hasData: boolean = false;
   #eventType: string = "";
@@ -216,11 +216,11 @@ export class EventSource extends EventTarget {
         if (this.#abort !== abort) return;
         const chunk = value as { done: boolean; value: unknown };
         if (chunk.done) {
-          this.#feed(decoder.chunk(undefined, false));
+          this.#lines.feed(decoder.chunk(undefined, false));
           if (this.#abort === abort) this.#reestablish();
           return;
         }
-        this.#feed(decoder.chunk(chunk.value, true));
+        this.#lines.feed(decoder.chunk(chunk.value, true));
         if (this.#abort !== abort) return;
         if (this.#tasks.length < WAITING_TASKS) step();
         else this.#resume = step;
@@ -262,37 +262,15 @@ export class EventSource extends EventTarget {
   }
 
   #resetParser(): void {
-    this.#line = "";
-    this.#afterCR = false;
+    this.#lines = this.#splitter();
     this.#data = "";
     this.#hasData = false;
     this.#eventType = "";
     this.#idBuffer = this.#lastEventId; // an uncommitted `id:` of a dropped connection must not leak into the next one
   }
 
-  // Splits decoded text into lines (CRLF, LF and CR end a line; a CRLF may straddle two chunks).
-  #feed(text: string): void {
-    const n = str.len(text);
-    let start = 0;
-    for (let i = 0; i < n; i++) {
-      const c = str.code(text, i);
-      if (c === 0x0a && this.#afterCR && i === start) {
-        // the LF of a CRLF whose CR ended the previous line
-        this.#afterCR = false;
-        start = i + 1;
-        continue;
-      }
-      this.#afterCR = false;
-      if (c === 0x0a || c === 0x0d) {
-        const line = this.#line + text.slice(start, i);
-        this.#line = "";
-        this.#afterCR = c === 0x0d;
-        start = i + 1;
-        this.#processLine(line);
-        if (this.#state === CLOSED) return;
-      }
-    }
-    if (start < n) this.#line += text.slice(start, n);
+  #splitter() {
+    return splitLines(true, (line): void => { if (this.#state !== CLOSED) this.#processLine(line); });
   }
 
   #processLine(line: string): void {
