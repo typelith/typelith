@@ -30,6 +30,8 @@ export interface DriverHost {
     rename(from: string, to: string): Promise<void>;
     remove(path: string): Promise<void>;
   };
+  /** A cache root that belongs to the toolchain and is only read (cache/store.ts). It may be missing. */
+  readonly toolchainCache?: string | undefined;
   readonly platform: string;
   readonly arch: string;
   readonly env: (name: string) => string | undefined;

@@ -4,6 +4,7 @@
 import type { DriverHost, RunResult } from "../../compiler/src/driver/host.ts";
 import { appendFile, appendFileSync, chmodSync, rename, rm, statSync, linkSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFile, writeFileSync, lstatSync } from "lith:fs";
 import { join } from "./host-path.ts";
+import { prefixRoot } from "./prefix.ts";
 import { arch, env, execPath, pid, platform, spawn, spawnSync, tmpdir } from "lith:process";
 import { intlData } from "lith:native:compiler";
 import { ownUid, stableFileHash } from "./cache-inputs.ts";
@@ -57,6 +58,7 @@ export function createNativeDriverHost(own: Own = start => start().result): Driv
   const temps = new TempNames(pid);
   return {
     intlData: intlDataOfThis(),
+    toolchainCache: join(prefixRoot(), "lib", "lith", "cache"),
     platform,
     arch,
     env: (name: string): string | undefined => env[name],

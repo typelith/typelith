@@ -241,23 +241,24 @@ export function macroProgramHash(key: Sha256Hex, library: Sha256Hex): Sha256Hex 
 /** Where linked programs are kept: beside the entries of their bucket, each named by the digest of its bytes. */
 export type LinkedBucket = "macro" | "cmd";
 
-export function linkedPath(host: Pick<DriverHost, "join" | "platform">, store: Tier0Store, bucket: LinkedBucket, generation: string, digest: string): string {
-  return host.join(store.root, generation, bucket, digest + (bucket === "macro" ? ".so" : host.platform === "win32" ? ".exe" : ""));
+function linkedPath(host: Pick<DriverHost, "join" | "platform">, place: string, bucket: LinkedBucket, digest: string): string {
+  return host.join(place, bucket, digest + (bucket === "macro" ? ".so" : host.platform === "win32" ? ".exe" : ""));
 }
 
 /**
- * The file of a cached program that may be run or loaded: it is code, so its directory has to be ours and closed to others, and
- * the file still has to be what was linked.
+ * The file of a cached program that may be run or loaded: it is code, so its directory has to be ours and closed to others, or the
+ * toolchain's, and the file still has to be what was linked.
  */
 export function findLinked(host: CliHost, store: Tier0Store, bucket: LinkedBucket, digest: string): string | undefined {
-  for (const generation of ["cur", "old"]) {
-    const file = linkedPath(host, store, bucket, generation, digest);
+  const [cur, old] = store.places;
+  for (const place of store.places) {
+    const file = linkedPath(host, place, bucket, digest);
     try {
       if (!host.exists(file) || host.fileSha256(file) !== digest) continue;
     } catch { continue; /* the generation rotated */ }
-    if (generation === "old") try { // the entry was promoted when it was read
-      host.mkdirp(host.join(store.root, "cur", bucket));
-      host.cacheFs.link(file, linkedPath(host, store, bucket, "cur", digest));
+    if (place === old) try { // the entry was promoted when it was read
+      host.mkdirp(host.join(cur!, bucket));
+      host.cacheFs.link(file, linkedPath(host, cur!, bucket, digest));
     } catch { /* another process did, or the cache cannot be written */ }
     return file;
   }
@@ -274,7 +275,7 @@ export function installExecutable(host: CliHost, path: string, bytes: Uint8Array
 /** Whether the program is in the cache now. A cache that cannot be written costs only the copy. */
 export function saveLinked(host: CliHost, store: Tier0Store, bucket: LinkedBucket, generation: string, digest: string, bytes: Uint8Array): boolean {
   const dir = host.join(store.root, generation, bucket);
-  const file = linkedPath(host, store, bucket, generation, digest);
+  const file = linkedPath(host, host.join(store.root, generation), bucket, digest);
   try {
     host.mkdirp(dir);
     if (host.exists(file) && host.fileSha256(file) === digest) return true;

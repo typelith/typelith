@@ -47,7 +47,7 @@ export class CacheVerifyError extends Error {
   }
 }
 
-type CacheFsMember = "readFileIfExists" | "writeFileAtomic" | "mkdirp" | "join" | "cacheFs";
+type CacheFsMember = "readFileIfExists" | "writeFileAtomic" | "mkdirp" | "join" | "cacheFs" | "toolchainCache";
 export type CacheFs = Pick<DriverHost, CacheFsMember>;
 
 export function firstDifference(a: Uint8Array, b: Uint8Array): number {
@@ -85,6 +85,8 @@ export class Tier0Store {
   }
   private readonly quota: number;
   readonly root: string;
+  /** Where entries are looked for, in this order: the two generations of this cache, and what came with the toolchain, which is only read. */
+  readonly places: readonly string[];
 
   private readonly fs: CacheFs;
   readonly verify: boolean;
@@ -97,10 +99,12 @@ export class Tier0Store {
     this.fs = fs;
     this.verify = verify;
     this.root = fs.join(cacheDir, "lith-tier0", LAYOUT);
+    const shipped = fs.toolchainCache;
+    this.places = [fs.join(this.root, "cur"), fs.join(this.root, "old"), ...shipped === undefined ? [] : [fs.join(shipped, "lith-tier0", LAYOUT, "cur")]];
   }
 
-  private pathOf(tier: Tier, key: Sha256Hex, generation = "cur"): { dir: string; file: string } {
-    const dir = this.fs.join(this.root, generation, tier, key.slice(0, 2));
+  private pathOf(tier: Tier, key: Sha256Hex, place = this.places[0]!): { dir: string; file: string } {
+    const dir = this.fs.join(place, tier, key.slice(0, 2));
     return { dir, file: this.fs.join(dir, key) };
   }
 
@@ -108,9 +112,12 @@ export class Tier0Store {
     const cur = this.pathOf(tier, key);
     const hit = this.checked(tier, cur.file);
     if (hit !== undefined) return hit ?? undefined;
-    const old = this.pathOf(tier, key, "old");
+    const [, retired, shipped] = this.places;
+    const old = this.pathOf(tier, key, retired);
     const payload = this.checked(tier, old.file) ?? undefined;
-    if (payload !== undefined) {
+    if (payload === undefined) {
+      if (shipped !== undefined) return this.checked(tier, this.pathOf(tier, key, shipped).file) ?? undefined;
+    } else {
       try {
         this.fs.mkdirp(cur.dir);
         this.fs.cacheFs.link(old.file, cur.file);

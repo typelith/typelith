@@ -180,7 +180,9 @@ export async function prepareMacros(
     const versions = cacheVersions(host.cacheInputs("macro-worker-bundle", true));
     lap("cacheInputs");
     const bundleCache = cacheDir !== undefined ? openTier0(host, cacheDir, text => host.stderr(text)) : undefined;
-    const bKey = programKey("macro", versions, primary ? primary.sha256 : host.fileSha256(toolchain.liblith), toolchain,
+    const bKey = programKey("macro", versions, primary ? primary.sha256 : host.fileSha256(toolchain.liblith),
+      // On macOS the triple of LLVM names the version of the system that runs: what one Mac made has to serve another
+      { triple: rustTriple(host.platform, host.arch), cpu: toolchain.cpu, features: toolchain.features },
       [...packageHashes.sort(), ...packages.flatMap((p) => [p.name, ...p.exports])]);
 
     const native = host.macros;

@@ -9,6 +9,7 @@
 //   <prefix>/lib/lith/compiler/{src,package.json} the compiler sources a MacroWorker program imports
 //   <prefix>/lib/lith/llvm/                  @typelith/llvm, the toolchain's LLVM package (the only lith:internal:jit importers)
 //   <prefix>/lib/lith/<rust triple>/liblith.a, lithalloc.o
+//   <prefix>/lib/lith/cache/                 a compile cache that is only read: the macro programs of the library (absent in a checkout)
 //   <prefix>/lib/libLLVM{-23.so,.so.23.1,.dylib,…} unless LITH_LLVM names the bin directory of an
 //                                        LLVM, whose ../lib is looked in first
 
