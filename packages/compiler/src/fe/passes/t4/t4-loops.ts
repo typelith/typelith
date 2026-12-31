@@ -1,4 +1,4 @@
-import { T4PassBase } from "./t4-base.ts";
+import { T4StatementPass } from "./t4-base.ts";
 // @typelith/compiler/fe t4-desugar third sub-pass and the unified entry:
 // 1) removes TK_VAR_STMT (let/const -> HK_LET; using/await using -> HK_TRY in reverse stack order with a SuppressedError chain);
 // 2) rewrites TK_FOR_IN via the std language item `@lang forInKeys` into TK_FOR_OF over the key array;
@@ -24,8 +24,7 @@ import { INTERNAL_KEY_PREFIX,
 import {
   withNodeOrigin, inferExprType,
   mapChildrenInPlace,
-  readHeadSliceAt,
-  readHeadSliceLen,
+  copyNodes,
   readLetBinding,
   readLetVarKind,
   readSliceAt,
@@ -42,7 +41,6 @@ import {
   HK_BLOCK,
   HK_BLOCK_EXPR,
   HK_CASE,
-  HK_IF,
   HK_LET,
   LOP_AND,
   NK_NONE,
@@ -100,7 +98,7 @@ interface DisposalState {
   readonly hasAwaited: SynthBindInfo;
 }
 
-class LoopAndUsingDesugarer extends T4PassBase {
+class LoopAndUsingDesugarer extends T4StatementPass {
   private readonly helpers: T4DesugarHelpers;
 
   constructor(
@@ -119,7 +117,7 @@ class LoopAndUsingDesugarer extends T4PassBase {
 
   // ---- 1. Statement sequences and reverse-order wrapping of using / await using ----
 
-  private visitStmtList(stmts: readonly StmtId[], disposal?: DisposalState): StmtId[] {
+  protected visitStmtList(stmts: readonly StmtId[], disposal?: DisposalState): StmtId[] {
     const out: StmtId[] = [];
     for (let i = 0; i < stmts.length; i++) {
       const st = stmts[i]!;
@@ -183,16 +181,6 @@ class LoopAndUsingDesugarer extends T4PassBase {
     out.push(asStmtId(this.visitNode(stmtId)));
   }
 
-  private visitSingleStmtSlot(stmtId: StmtId): StmtId {
-    if (stmtId === NO_NODE) return asStmtId(NO_NODE);
-    const list = this.visitStmtList([stmtId]);
-    if (list.length === 0) {
-      return withNodeOrigin(this.work, stmtId, () => this.ed.block([]));
-    }
-    if (list.length === 1) return list[0]!;
-    return withNodeOrigin(this.work, stmtId, () => this.ed.block(list));
-  }
-
   protected visitNode(id: NodeId): NodeId {
     if (id === NO_NODE) return NO_NODE;
     const work = this.work;
@@ -200,47 +188,10 @@ class LoopAndUsingDesugarer extends T4PassBase {
     if (kind === NK_NONE) return id;
 
     switch (kind) {
-      case HK_BLOCK: {
-        const len = readSliceLen(work, id);
-        const raw: StmtId[] = [];
-        for (let i = 0; i < len; i++) raw.push(asStmtId(readSliceAt(work, id, i)));
-        const next = this.visitStmtList(raw);
-        work.replaceSliceNodes(id, next);
-        return id;
-      }
-
-      case HK_CASE: {
-        const testExpr = asExprId(work.slotA(id));
-        if (testExpr !== NO_NODE) work.setSlotA(id, asExprId(this.visitNode(testExpr)));
-        const len = readHeadSliceLen(work, id);
-        const raw: StmtId[] = [];
-        for (let i = 0; i < len; i++) raw.push(asStmtId(readHeadSliceAt(work, id, i)));
-        const next = this.visitStmtList(raw);
-        work.replaceSliceNodes(id, next);
-        return id;
-      }
-
-      case HK_BLOCK_EXPR: {
-        const len = readHeadSliceLen(work, id);
-        const raw: StmtId[] = [];
-        for (let i = 0; i < len; i++) raw.push(asStmtId(readHeadSliceAt(work, id, i)));
-        const next = this.visitStmtList(raw);
-        work.replaceSliceNodes(id, next);
-        const resExpr = asExprId(work.slotA(id));
-        if (resExpr !== NO_NODE) work.setSlotA(id, asExprId(this.visitNode(resExpr)));
-        return id;
-      }
-
-      case HK_IF: {
-        work.setSlotA(id, this.visitNode(asNodeId(work.slotA(id))));
-        const b = work.slotB(id);
-        work.writeExtraAt(b, this.visitSingleStmtSlot(asStmtId(work.extraAt(b))));
-        const elseStmt = asStmtId(work.extraAt(b + 1));
-        if (elseStmt !== NO_NODE) {
-          work.writeExtraAt(b + 1, this.visitSingleStmtSlot(elseStmt));
-        }
-        return id;
-      }
+      case HK_BLOCK:
+      case HK_CASE:
+      case HK_BLOCK_EXPR:
+        return this.visitStatements(id);
 
       case TK_VAR_STMT:
       case TK_WHILE:
@@ -254,10 +205,6 @@ class LoopAndUsingDesugarer extends T4PassBase {
         mapChildrenInPlace(work, id, this.visitChild);
         return id;
     }
-  }
-
-  private visitExpr(id: ExprId): ExprId {
-    return asExprId(this.visitNode(id));
   }
 
   // ---- 2. Plain let / const -> HK_LET; using / await using -> HK_TRY + SuppressedError ----
@@ -466,8 +413,7 @@ class LoopAndUsingDesugarer extends T4PassBase {
       const first = readSliceAt(work, rawInit, 0);
       const vk = work.kindOf(first) === TK_VAR_STMT ? ((work.flagsOf(first) & 0x7) as VarDeclKind) : undefined;
       if (vk === VAR_USING || vk === VAR_AWAIT_USING) {
-        const decls: StmtId[] = [];
-        for (let i = 0; i < readSliceLen(work, rawInit); i++) decls.push(asStmtId(readSliceAt(work, rawInit, i)));
+        const decls = copyNodes<StmtId>(work, rawInit);
         work.freeNode(rawInit);
         work.writeExtraAt(b, NO_NODE);
         return this.visitStmtList([...decls, stmtId]);
@@ -521,9 +467,7 @@ class LoopAndUsingDesugarer extends T4PassBase {
     }
 
     if (k === HK_BLOCK) {
-      const len = readSliceLen(work, initNode);
-      const children: NodeId[] = [];
-      for (let i = 0; i < len; i++) children.push(readSliceAt(work, initNode, i));
+      const children = copyNodes(work, initNode);
       work.freeNode(initNode);
       for (let i = 0; i < children.length; i++) {
         this.collectForInitStmts(forOrigin, children[i]!, outStmts);

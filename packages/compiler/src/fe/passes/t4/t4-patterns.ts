@@ -1,4 +1,4 @@
-import { T4PassBase } from "./t4-base.ts";
+import { T4StatementPass } from "./t4-base.ts";
 import { ensureFunctionDecl } from "../../shared/function-decl.ts";
 // @typelith/compiler/fe t4-desugar first sub-pass: recursively removes all 5 destructuring pattern node kinds
 // (TK_PAT_OBJECT, TK_PAT_ARRAY, TK_PAT_PROP, TK_PAT_ELEM, TK_PAT_ASSIGN)
@@ -27,10 +27,8 @@ import {
   forEachChild,
   mapChildrenInPlace,
   readAssignOp,
-  readHeadSliceAt,
-  readHeadSliceLen,
+  copyNodes,
   readSliceAt,
-  readSliceLen,
   readStructSlot,
   type HirEditor,
   type TirNodeBuilder,
@@ -46,9 +44,7 @@ import {
   HK_BLOCK_EXPR,
   HK_CASE,
   HK_CATCH,
-  HK_IF,
   HK_LET,
-  HK_LOOP,
   HK_OBJECT_LIT,
   HK_OBJ_PROP,
   NK_NONE,
@@ -56,9 +52,7 @@ import {
   TK_ASSIGN,
   TK_ASSIGN_LOGICAL,
   TK_CLASS_DECL, TK_NEW,
-  TK_DO_WHILE,
   TK_FN_EXPR,
-  TK_FOR,
   TK_FOR_IN,
   FLAG_FOR_AWAIT,
   TK_FOR_OF,
@@ -71,7 +65,6 @@ import {
   TK_PAT_PROP,
   TK_UPDATE,
   TK_VAR_STMT,
-  TK_WHILE,
   UOP_NOT,
   VAR_CONST,
   VAR_LET,
@@ -195,7 +188,7 @@ type PatternBindMode =
 
 // ---- 2. PatternDesugarer (declarations, parameters, catch and assignment destructuring, recursive) ----
 
-class PatternDesugarer extends T4PassBase {
+class PatternDesugarer extends T4StatementPass {
   private readonly helpers: T4DesugarHelpers;
   // A stack of lexical bindings active only while descending into loop RHS expressions.
   private readonly literals = new Map<string, NodeId>();
@@ -236,7 +229,7 @@ class PatternDesugarer extends T4PassBase {
 
   // ---- 2.1 Statement and generic node traversal ----
 
-  private visitStmtList(rawStmts: readonly StmtId[]): StmtId[] {
+  protected visitStmtList(rawStmts: readonly StmtId[]): StmtId[] {
     const out: StmtId[] = [];
     for (let i = 0; i < rawStmts.length; i++) {
       this.visitStmtInto(rawStmts[i]!, out);
@@ -280,19 +273,6 @@ class PatternDesugarer extends T4PassBase {
     out.push(this.visitNode(stmtId));
   }
 
-  private visitSingleStmtSlot(stmtId: StmtId): StmtId {
-    if (stmtId === NO_NODE) return asStmtId(NO_NODE);
-    const out: NodeId[] = [];
-    this.visitStmtInto(stmtId, out);
-    if (out.length === 0) {
-      return withNodeOrigin(this.work, stmtId, () => this.ed.block([]));
-    }
-    if (out.length === 1) {
-      return asStmtId(out[0]!);
-    }
-    return withNodeOrigin(this.work, stmtId, () => this.ed.block(out as StmtId[]));
-  }
-
   protected visitNode(id: NodeId): NodeId {
     if (id === NO_NODE) return NO_NODE;
     const work = this.work;
@@ -300,98 +280,17 @@ class PatternDesugarer extends T4PassBase {
     if (kind === NK_NONE) return id;
 
     switch (kind) {
-      case HK_BLOCK: {
-        const len = readSliceLen(work, id);
-        const raw: StmtId[] = [];
-        for (let i = 0; i < len; i++) raw.push(asStmtId(readSliceAt(work, id, i)));
-        const next = this.visitStmtList(raw);
-        work.replaceSliceNodes(id, next);
-        return id;
-      }
+      case HK_BLOCK:
+      case HK_CASE:
+      case HK_BLOCK_EXPR:
+        return this.visitStatements(id);
 
-      case HK_CASE: {
-        const testExpr = asExprId(work.slotA(id));
-        if (testExpr !== NO_NODE) {
-          work.setSlotA(id, this.visitExpr(testExpr));
-        }
-        const len = readHeadSliceLen(work, id);
-        const raw: StmtId[] = [];
-        for (let i = 0; i < len; i++) raw.push(asStmtId(readHeadSliceAt(work, id, i)));
-        const next = this.visitStmtList(raw);
-        work.replaceSliceNodes(id, next);
-        return id;
-      }
-
-      case HK_BLOCK_EXPR: {
-        const len = readHeadSliceLen(work, id);
-        const raw: StmtId[] = [];
-        for (let i = 0; i < len; i++) raw.push(asStmtId(readHeadSliceAt(work, id, i)));
-        const next = this.visitStmtList(raw);
-        work.replaceSliceNodes(id, next);
-        const resExpr = asExprId(work.slotA(id));
-        if (resExpr !== NO_NODE) {
-          work.setSlotA(id, this.visitExpr(resExpr));
-        }
-        return id;
-      }
-
-      case HK_IF: {
-        work.setSlotA(id, this.visitExpr(asExprId(work.slotA(id))));
-        const b = work.slotB(id);
-        const thenStmt = asStmtId(work.extraAt(b));
-        const elseStmt = asStmtId(work.extraAt(b + 1));
-        work.writeExtraAt(b, this.visitSingleStmtSlot(thenStmt));
-        if (elseStmt !== NO_NODE) {
-          work.writeExtraAt(b + 1, this.visitSingleStmtSlot(elseStmt));
-        }
-        return id;
-      }
-
-      case TK_WHILE: {
-        const b = work.slotB(id);
-        work.writeExtraAt(b, this.visitExpr(asExprId(work.extraAt(b))));
-        work.writeExtraAt(b + 1, this.visitSingleStmtSlot(asStmtId(work.extraAt(b + 1))));
-        return id;
-      }
-
-      case TK_DO_WHILE: {
-        const b = work.slotB(id);
-        work.writeExtraAt(b, this.visitSingleStmtSlot(asStmtId(work.extraAt(b))));
-        work.writeExtraAt(b + 1, this.visitExpr(asExprId(work.extraAt(b + 1))));
-        return id;
-      }
-
-      case TK_FOR: {
-        const b = work.slotB(id);
-        const initId = asNodeId(work.extraAt(b));
-        if (initId !== NO_NODE) {
-          if (work.kindOf(initId) === TK_VAR_STMT) {
-            work.writeExtraAt(b, this.visitSingleStmtSlot(asStmtId(initId)));
-          } else {
-            work.writeExtraAt(b, this.visitNode(initId));
-          }
-        }
-        const condId = asExprId(work.extraAt(b + 1));
-        if (condId !== NO_NODE) work.writeExtraAt(b + 1, this.visitExpr(condId));
-        const updId = asExprId(work.extraAt(b + 2));
-        if (updId !== NO_NODE) work.writeExtraAt(b + 2, this.visitExpr(updId));
-        work.writeExtraAt(b + 3, this.visitSingleStmtSlot(asStmtId(work.extraAt(b + 3))));
-        return id;
-      }
+      case TK_VAR_STMT:
+        return this.visitSingleStmtSlot(asStmtId(id));
 
       case TK_FOR_OF:
       case TK_FOR_IN:
         return this.visitForOfOrIn(id);
-
-      case HK_LOOP: {
-        const b = work.slotB(id);
-        const condId = asExprId(work.extraAt(b));
-        if (condId !== NO_NODE) work.writeExtraAt(b, this.visitExpr(condId));
-        const updId = asNodeId(work.extraAt(b + 1));
-        if (updId !== NO_NODE) work.writeExtraAt(b + 1, this.visitNode(updId));
-        work.writeExtraAt(b + 2, this.visitSingleStmtSlot(asStmtId(work.extraAt(b + 2))));
-        return id;
-      }
 
       case TK_NEW:
       case HK_OBJECT_LIT: {
@@ -445,10 +344,6 @@ class PatternDesugarer extends T4PassBase {
         mapChildrenInPlace(work, id, this.visitChild);
         return id;
     }
-  }
-
-  private visitExpr(id: ExprId): ExprId {
-    return asExprId(this.visitNode(id));
   }
 
   // ---- 2.2 Destructuring on the left side of for-of / for-in ----
@@ -547,12 +442,7 @@ class PatternDesugarer extends T4PassBase {
     if (prefix.length === 0) return bodyStmt;
     const work = this.work;
     if (work.kindOf(bodyStmt) === HK_BLOCK && work.flagsOf(bodyStmt) === 0) {
-      const len = readSliceLen(work, bodyStmt);
-      const merged: StmtId[] = [...prefix];
-      for (let i = 0; i < len; i++) {
-        merged.push(asStmtId(readSliceAt(work, bodyStmt, i)));
-      }
-      work.replaceSliceNodes(bodyStmt, merged);
+      work.replaceSliceNodes(bodyStmt, [...prefix, ...copyNodes(work, bodyStmt)]);
       return bodyStmt;
     }
     return withNodeOrigin(work, originId, () => this.ed.block([...prefix, bodyStmt]));
@@ -562,14 +452,8 @@ class PatternDesugarer extends T4PassBase {
 
   private visitFunctionLike(fnId: NodeId): NodeId {
     const work = this.work;
-    const sliceLen = readHeadSliceLen(work, fnId);
-    if (sliceLen === 0) return fnId;
-
-    const rawBody = readHeadSliceAt(work, fnId, 0);
-    const rawParams: NodeId[] = [];
-    for (let i = 1; i < sliceLen; i++) {
-      rawParams.push(readHeadSliceAt(work, fnId, i));
-    }
+    const [rawBody, ...rawParams] = copyNodes(work, fnId);
+    if (rawBody === undefined) return fnId;
 
     const prologue: StmtId[] = [];
     const nextParams: NodeId[] = [];
@@ -657,12 +541,7 @@ class PatternDesugarer extends T4PassBase {
       }
     }
 
-    if (patternCount > 0) {
-      const body: NodeId[] = [];
-      const len = readSliceLen(work, rawBody);
-      for (let i = patternCount; i < len; i++) body.push(readSliceAt(work, rawBody, i));
-      work.replaceSliceNodes(rawBody, body);
-    }
+    if (patternCount > 0) work.replaceSliceNodes(rawBody, copyNodes(work, rawBody).slice(patternCount));
     const nextBody = this.visitNode(rawBody);
     let init = asStmtId(NO_NODE);
     if (prologue.length > 0) {
@@ -834,11 +713,7 @@ class PatternDesugarer extends T4PassBase {
     outStmts: StmtId[],
   ): void {
     const work = this.work;
-    const propCount = readSliceLen(work, patId);
-    const propIds: NodeId[] = [];
-    for (let i = 0; i < propCount; i++) {
-      propIds.push(readSliceAt(work, patId, i));
-    }
+    const propIds = copyNodes(work, patId);
 
     const objTemp = withNodeOrigin(work, patId, () => this.ensureStoredInTemp(valExpr, "obj", outStmts));
     const excludedKeys: string[] = [];
@@ -932,11 +807,7 @@ class PatternDesugarer extends T4PassBase {
     outStmts: StmtId[],
   ): void {
     const work = this.work;
-    const elemCount = readSliceLen(work, patId);
-    const elemIds: NodeId[] = [];
-    for (let i = 0; i < elemCount; i++) {
-      elemIds.push(readSliceAt(work, patId, i));
-    }
+    const elemIds = copyNodes(work, patId);
 
     const patTy = work.typeOf(patId);
     const srcTemp = withNodeOrigin(work, patId, () => this.ensureStoredInTemp(valExpr, "arr", outStmts));

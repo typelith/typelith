@@ -558,6 +558,12 @@ export function readCallTypeArgAt(seg: ReadableSeg, id: NodeId, index: number): 
   return asLocalTypeId(seg.extraAt(base + index));
 }
 
+/** The nodes of a list: those of SH_SLICE, or those after the head of SH_HEAD_SLICE. */
+export function copyNodes<T extends NodeId = NodeId>(seg: ReadableSeg, id: NodeId): T[] {
+  const list = schemaOf(seg.kindOf(id) as NodeKind).shape === SH_SLICE;
+  return Array.from({ length: list ? readSliceLen(seg, id) : readHeadSliceLen(seg, id) }, (_, i) => (list ? readSliceAt(seg, id, i) : readHeadSliceAt(seg, id, i)) as T);
+}
+
 export function copyCallArgs(seg: ReadableSeg, callId: NodeId): ExprId[] {
   return Array.from({ length: readCallArgCount(seg, callId) }, (_, i) => readCallArgAt(seg, callId, i));
 }
