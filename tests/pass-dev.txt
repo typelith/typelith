@@ -898,6 +898,7 @@ own/params-headers-live-iteration
 own/parse-args-inline-negative
 own/parse-args-negation
 own/path-to-file-url-escapes
+own/pattern-positions
 own/perf-bool-array
 own/perf-int32-typed
 own/perf-narrow-int

@@ -1,0 +1,63 @@
+pair then
+1,2 3,4
+pair while
+pair while
+2 10
+pair do
+pair do
+4 30
+pair init
+pair update
+pair update
+pair update
+3
+pair assign
+body 0
+body 1
+1 9
+2 3
+pair of
+pair of
+5 6
+7 8
+m 1
+n 2
+after 1 2
+pair labelled
+11 12
+zero/none one+/first- +/- 4/
+open if1
+in if1
+close if1
+open while0
+close while0
+open while1
+in while1
+close while1
+open do
+in do
+close do
+open label
+never label
+close label
+open else
+in else
+close else
+open while0
+close while0
+open while1
+in while1
+close while1
+open do
+in do
+close do
+open label
+never label
+close label
+1 base1 3 {"id":1,"tag":"base1","size":3}
+2 base2 15 {"id":2,"tag":"base2","size":15,"extra":157,"mark":"m3"}
+3 base3 15 {"id":3,"tag":"base3","size":15,"extra":157,"mark":"m3","last":158}
+4 base4 3 {"id":4,"tag":"base4","size":3,"own":1}
+15 3 8 0 base1,base2,base3,base4,base5,base6,base7,base8
+[{"v":3,"w":6},{"v":4,"w":8}]
+m2 m3 10
