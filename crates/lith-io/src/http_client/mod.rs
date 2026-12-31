@@ -13,6 +13,7 @@ mod pool;
 pub use pool::Pool;
 use pool::{Connection, Lease, Origin};
 pub use crate::probe::{Watched, REDIRECT_ERROR, REDIRECT_FOLLOW, REDIRECT_MANUAL};
+use crate::probe::Fetching;
 use crate::probe::RequestProbe;
 
 use futures_util::future::Either;
@@ -194,11 +195,15 @@ impl Pool {
     // Not an `async fn`: that would keep the request a second time beside the future that runs it, and every byte of this
     // future is copied when a caller spawns it.
     pub fn fetch(&self, req: Request) -> impl Future<Output = Result<Response, NetError>> + Send + '_ {
-        if req.trace.is_some() {
-            return Either::Right(Box::pin(watched(self, req)));
+        if let Some(watch) = &req.trace {
+            return Either::Right((watch.probes.fetch)(self, req));
         }
         Either::Left(exchange(self, req, Timeouts::default(), None))
     }
+}
+
+pub(crate) fn watched_fetch(pool: &Pool, request: Request) -> Fetching<'_> {
+    Box::pin(watched(pool, request))
 }
 
 async fn watched(pool: &Pool, mut request: Request) -> Result<Response, NetError> {

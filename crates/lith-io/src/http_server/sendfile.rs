@@ -5,7 +5,7 @@ use super::*;
 use tokio::net::TcpStream;
 use std::io;
 pub(super) struct Interval {
-    trace: Option<Box<dyn crate::probe::FileProbe>>,
+    trace: Option<crate::probe::FileSent>,
     input: FileInput,
     offset: i64,
     count: u64,
@@ -83,7 +83,7 @@ pub(super) async fn transfer(socket: &TcpStream, interval: Interval, exchanges: 
             Ok(0) => return Err(io::ErrorKind::UnexpectedEof.into()),
             Ok(n) => {
                 count -= n as u64;
-                if let Some(t) = &mut trace { t.sent(n); }
+                if let Some(t) = &mut trace { t(n); }
                 exchanges.progress();
             }
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
