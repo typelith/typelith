@@ -151,6 +151,12 @@ An object of a static type lists its keys in the order of its declared slots. Af
 
 Programs: `tests/trace/own/object-delete-readd.ts`.
 
+### #80 `message` and `cause` as fields of an error class
+
+A class below `Error` can declare `message` or `cause` as a field with a value. The keys of its objects then have the property at the place of that declaration. This is the order of JavaScript when `super()` was not given a message or a cause. When it was, the constructor of `Error` made the property, and JavaScript lists it before the fields of the class. The value is the one of the field in both cases.
+
+Programs: `tests/trace/own/deviation-error-message-field.ts`.
+
 ### #62 `new` on a class taken from `constructor`
 
 `new (a.constructor as typeof Uint8Array)(3)` throws a `TypeError` unless the program also uses the class as a value elsewhere, as in `const C = Uint8Array`. The factory of a class is generated only where its name is used as a value.
