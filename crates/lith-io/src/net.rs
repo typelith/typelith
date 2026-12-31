@@ -113,41 +113,6 @@ pub struct SocketOpenMeta {
     pub peer: Option<Peer>,
 }
 
-pub async fn lookup(host: String) -> Result<Vec<String>> {
-    let addresses = tokio::net::lookup_host((host.as_str(), 0))
-        .await
-        .map_err(|e| NetError::new("E_DNS", "getaddrinfo", &host, e.to_string()))?;
-    let mut out = Vec::new();
-    for addr in addresses {
-        let ip = addr.ip().to_string();
-        if !out.contains(&ip) {
-            out.push(ip);
-        }
-    }
-    if out.is_empty() {
-        return Err(NetError::new("E_DNS", "getaddrinfo", &host, "no addresses"));
-    }
-    Ok(out)
-}
-
-pub async fn connect(host: &str, port: u16) -> Result<TcpStream> {
-    let s = TcpStream::connect((host, port)).await.map_err(|e| NetError {
-        address: format!("{host}:{port}"),
-        ..NetError::io(&e, "connect", host)
-    })?;
-    let _ = s.set_nodelay(true);
-    Ok(s)
-}
-
-pub async fn tls(host: &str, port: u16) -> Result<tokio_rustls::client::TlsStream<TcpStream>> {
-    let name = rustls::pki_types::ServerName::try_from(host.to_owned())
-        .map_err(|_| NetError::new("EINVAL", "tls", host, "invalid TLS server name"))?;
-    TlsConnector::from(crate::http_common::tls_config())
-        .connect(name, connect(host, port).await?)
-        .await
-        .map_err(|e| NetError::io(&e, "tls", host))
-}
-
 /// Connects a TCP socket (optionally resolving through custom `dns` servers) and returns `(stream, metadata)`.
 pub async fn connect_tcp_with_dns(host: &str, port: u16, dns: &[DnsUpstream]) -> Result<(ByteStream, SocketOpenMeta)> {
     let addrs = resolve_host_with_dns(host, port, dns, DEFAULT_DNS_TIMEOUT).await?;
@@ -499,38 +464,6 @@ impl SocketListenerHandle {
     }
 }
 
-pub async fn listen_tcp(host: &str, port: u16) -> Result<(u16, Handle<TcpListener>)> {
-    let socket = TcpListener::bind((host, port)).await.map_err(|e| NetError::io(&e, "bind", host))?;
-    let port = socket.local_addr().map_err(|e| NetError::io(&e, "getsockname", host))?.port();
-    Ok((port, Handle::new(socket)))
-}
-pub type TcpServer = Handle<TcpListener>;
-impl TcpServer {
-    pub fn accept(&self) -> impl Future<Output = Result<TcpStream>> + use<> {
-        self.run("accept", |s| async move {
-            let (stream, _) = accept(&*s, TcpListener::poll_accept).await?;
-            stream.set_nodelay(true)?;
-            Ok(stream)
-        })
-    }
-}
-
-#[cfg(unix)]
-pub async fn connect_unix(path: &str) -> Result<UnixStream> {
-    UnixStream::connect(path).await.map_err(|e| NetError::io(&e, "connect", path))
-}
-#[cfg(unix)]
-pub type UnixServer = Handle<UnixListener>;
-#[cfg(unix)]
-impl UnixServer {
-    pub fn bind(path: &str) -> Result<Self> {
-        UnixListener::bind(path).map(Self::new).map_err(|e| NetError::io(&e, "bind", path))
-    }
-    pub fn accept(&self) -> impl Future<Output = Result<UnixStream>> + use<> {
-        self.run("accept", |s| async move { Ok(accept(&*s, UnixListener::poll_accept).await?.0) })
-    }
-}
-
 struct Datagram {
     socket: UdpSocket,
     connected_peer: Option<SocketAddr>,
@@ -550,11 +483,6 @@ pub struct DatagramSocket {
 }
 
 impl DatagramSocket {
-    pub async fn bind_udp(host: &str, port: u16) -> Result<(u16, Self)> {
-        let sock = Self::open_udp(Some((host, port)), None, &[]).await?;
-        Ok((sock.local_port, sock))
-    }
-
     pub async fn open_udp(
         local: Option<(&str, u16)>,
         remote: Option<(&str, u16)>,
@@ -671,13 +599,14 @@ mod tests {
         let ports: Vec<u16> = said("no descriptor left:").split_whitespace().map(|p| p.parse().unwrap()).collect();
         let short = Some(Duration::from_millis(300));
         let mut clients: Vec<(&str, Box<dyn Read>)> = Vec::new();
-        for (name, port) in ["TCP listener", "TCP server", "HTTP server"].into_iter().zip(ports) {
+        for (name, port) in ["TCP listener", "HTTP server"].into_iter().zip(ports) {
             let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
             s.set_read_timeout(short).unwrap();
             if name == "HTTP server" { s.write_all(b"GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").unwrap(); }
             clients.push((name, Box::new(s)));
         }
-        for name in ["Unix listener", "Unix server"] {
+        {
+            let name = "Unix listener";
             let s = std::os::unix::net::UnixStream::connect(dir.path().join(name)).unwrap();
             s.set_read_timeout(short).unwrap();
             clients.push((name, Box::new(s)));
@@ -711,8 +640,6 @@ mod tests {
         runtime.block_on(async {
             let tcp = SocketListenerHandle::bind_tcp("127.0.0.1", 0, None).await.unwrap();
             let unix = SocketListenerHandle::bind_local(&path("Unix listener")).unwrap();
-            let (port, tcp_server) = listen_tcp("127.0.0.1", 0).await.unwrap();
-            let unix_server = UnixServer::bind(&path("Unix server")).unwrap();
             let (http, mut requests) = http_server::listen(http_server::config("127.0.0.1", 0, 0, 0).unwrap()).unwrap();
             tokio::spawn(async move {
                 while let Some(exchange) = std::future::poll_fn(|cx| futures_core::Stream::poll_next(std::pin::Pin::new(&mut requests), cx)).await {
@@ -727,8 +654,8 @@ mod tests {
                 }
             };
             assert_eq!(crate::errno_name(full.raw_os_error().unwrap()), "EMFILE");
-            println!("no descriptor left: {} {port} {}", tcp.port, http.port());
-            for code in [tcp.accept().await.err(), unix.accept().await.err(), tcp_server.accept().await.err(), unix_server.accept().await.err()] {
+            println!("no descriptor left: {} {}", tcp.port, http.port());
+            for code in [tcp.accept().await.err(), unix.accept().await.err()] {
                 assert_eq!(code.expect("accepted without a descriptor").code, "EMFILE");
             }
             println!("all refused");
@@ -737,8 +664,6 @@ mod tests {
             let serve = async {
                 tcp.accept().await.unwrap().0.write_all(b"served").await.unwrap();
                 unix.accept().await.unwrap().0.write_all(b"served").await.unwrap();
-                tcp_server.accept().await.unwrap().write_all(b"served").await.unwrap();
-                unix_server.accept().await.unwrap().write_all(b"served").await.unwrap();
             };
             tokio::time::timeout(std::time::Duration::from_secs(20), serve).await.expect("no client is left");
             line();
