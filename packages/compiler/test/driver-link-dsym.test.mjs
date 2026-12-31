@@ -1,7 +1,7 @@
 // MacOS dsymutil fallback (/usr/bin/dsymutil), error reporting, and signal temp-dir cleanup.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dsymutilArgs, link, linkProgram } from '../src/driver/toolchain/link.ts';
+import { dsymutilArgs, link, linkProgram, sayWithoutDsymutil } from '../src/driver/toolchain/link.ts';
 import { SYSTEM_DSYMUTIL, resolveToolchain } from '../src/driver/project/prefix.ts';
 
 function tc(dsymutil) {
@@ -60,6 +60,21 @@ test('a build that writes no dSYM removes the one an older build left', async ()
   assert.deepEqual(await removed('dsymutil', false), ['prog.dSYM']);
   assert.deepEqual(await removed('dsymutil', true), []);
   assert.deepEqual(await removed(undefined, true, 'linux'), []);
+});
+
+test('what dsymutil warns of is printed, and so is that there is none', async () => {
+  const said = [];
+  const host = { platform: 'darwin', removeDir() {}, stderr: text => { said.push(text); },
+    runTool: async cmd => ({ status: 0, stdout: '', stderr: cmd === 'dsymutil' ? 'warning: unable to open x.o\n' : 'of the linker' }) };
+  const build = lineTables => linkProgram(host, { ...tc('dsymutil'), platform: 'darwin' }, ['x.o'], 'prog', [], lineTables);
+  await build(true);
+  assert.deepEqual(said.splice(0), ['warning: unable to open x.o\n']);
+  await build(false);
+  assert.deepEqual(said, []);
+  for (const [platform, dsymutil] of [['darwin', 'dsymutil'], ['linux', undefined]]) sayWithoutDsymutil(host, { ...tc(dsymutil), platform });
+  assert.deepEqual(said, []);
+  sayWithoutDsymutil(host, { ...tc(undefined), platform: 'darwin' });
+  assert.match(said.join(''), /^lith: warning: there is no dsymutil.*--no-line-tables\n$/);
 });
 
 test('macOS falls back to /usr/bin/dsymutil when the prefix has none', () => {

@@ -13,7 +13,7 @@ import type { CacheVersions } from "./cache/keys.ts";
 import { digestReads, type SourceReads } from "./cache/program.ts";
 import { sha256Bytes } from "../hir/shared/hash.ts";
 import { entryProjectRoot, inferEntry } from "./project/entry-project.ts";
-import { exportMapText, forDev, linkProgram } from "./toolchain/link.ts";
+import { exportMapText, forDev, linkProgram, sayWithoutDsymutil } from "./toolchain/link.ts";
 import { usableCacheDir } from "./cache/store.ts";
 import { compileUnit, openObjCache, readInline, type MachineSpec, type ObjCache } from "./codegen/llvm-task.ts";
 import { macroFilePackage, macroOptionsOf, namedEntries, archivePath, readProjectLithConfig, tooNewPackages, resolveProjectLibs } from "./project/lith-config.ts";
@@ -526,6 +526,7 @@ async function backEnd(
       if (reads) host.writeFileAtomic(file, new TextEncoder().encode(licenses));
       if (reads) programAssets = withLicenses(fe.assets, file);
     }
+    if (lineTables) sayWithoutDsymutil(host, tc);
     await linkProgram(host, tc, [...objects, ...swift?.objects ?? [], ...await assetObjects(host, tc, workDir, programAssets, devAssets)], output, p.flags.has("--release") ? links : forDev(links), lineTables, entryForm, exportMap, keepWork ? undefined : workDir);
     for (const lib of shared) host.writeFileAtomic(lib.to, host.readFile(lib.file));
     // Only beside a program that was linked, and in the place of a symlink, not through it.

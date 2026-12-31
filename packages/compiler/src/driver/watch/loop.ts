@@ -10,7 +10,7 @@ import type { FrontendOutput, FrontendSuccessOutput } from "../../fe/index.ts";
 import { posixDirname, posixNormalize } from "../../fe/spec/module-keys.ts";
 import { appearedCandidate, editsOf, isRelevantDependencyChange, sourceDirsOf, watchedDirsOf, watchKnown } from "./watch-paths.ts";
 import { digestReads, sourceReads } from "../cache/program.ts";
-import { forDev, linkProgram } from "../toolchain/link.ts";
+import { forDev, linkProgram, sayWithoutDsymutil } from "../toolchain/link.ts";
 import { compileUnit, openObjCache, type MachineSpec, type ObjCache } from "../codegen/llvm-task.ts";
 import { projectDirOf, readProjectLithConfig, type LithConfig } from "../project/lith-config.ts";
 import { BackendStageError, compileDevObjects, devEmitContext, llvmPipeline, refreshDevObjects, rtBindingsOf, type EmissionContext, type BackendInput, type DriverPool } from "../pipeline.ts";
@@ -138,6 +138,7 @@ async function watchLoop(
   const toolchain: Toolchain = resolveToolchain(host, llvm.hostTriple(), overrides, foundManifest);
   const manifest: LiblithManifest = foundManifest ?? readLiblithManifest(host.readFile(toolchain.liblith), toolchain.liblith);
   const lineTables = manifest.inspect === true || !p.flags.has("--no-line-tables");
+  if (lineTables) sayWithoutDsymutil(host, toolchain);
   const watchManifest = { ...manifest, framePointers: lineTables, lineTables };
   const intlData: IntlDataProvider = intlDataProvider(host, cacheDir, targetFile);
   const objCache: ObjCache | undefined =
