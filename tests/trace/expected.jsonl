@@ -443,6 +443,7 @@
 {"name":"own/fetch-serve","src":"cc99c4e69a710e0c","exit":0}
 {"name":"own/fetch-streaming","src":"991a52a93ee343ac","exit":0}
 {"name":"own/fetch-unread-body","src":"6fe5242b11266f95","exit":0}
+{"name":"own/field-first-store","src":"25f9d798ab8bcade","exit":0}
 {"name":"own/field-before-init","src":"2ba67b346389451d","exit":0}
 {"name":"own/fixed-args","src":"2ecb95ebb6dbe599","exit":0}
 {"name":"own/fn-length-defaults","src":"99831a741ed1f5d9","exit":0}
