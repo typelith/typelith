@@ -4,7 +4,7 @@
 // 3. createChannel + show (plain + with actions + inline RemoteInput) -> dumpsys notification verifies channels, records & actions.
 // 4. interactions() receives the real action tap from the notification shade via LapisReceiver PendingIntent and acks it.
 // 5. After appops grants SCHEDULE_EXACT_ALARM: scheduleExact(a1, +3s) + scheduleExact(a2, +60s) -> cancelExact(a2) -> a1 fires via AlarmManager!
-import { createChannel, interactions, getPermission, requestPermission, show } from "@lapisui/notifications";
+import { cancel, createChannel, interactions, getPermission, requestPermission, show } from "@lapisui/notifications";
 import { canScheduleExactAlarms, cancelExact, scheduleExact } from "@lapisui/notifications/alarm";
 import { icon } from "../icon-source.js";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
@@ -47,6 +47,8 @@ async function main(): Promise<void> {
   }
   await feed.close();
 
+  // Android 15 puts two notices into a group, and a tap on the group opens the application without naming one
+  await cancel("n3");
   await show({ id: "n0", title: "Tap the body", channelId: "e2e.high" });
   const taps = await interactions();
   logLine("tap_me");
