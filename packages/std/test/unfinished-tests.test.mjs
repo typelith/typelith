@@ -159,7 +159,7 @@ describe("lith test", () => {
     assert.match(r.stderr, /\[cause\]: 'duplicate title'/);
     if (process.platform === "linux" || process.platform === "darwin") {
       // As in Node the frames stand between the message and the fields, and only there.
-      assert.match(r.stderr, /^Conflict: conflict\n    at \S+ \(films\.test\.ts:15:[1-9]\d*\)\n(?:    at .*\n)*    at .* \{\n  code:/m);
+      assert.match(r.stderr, /^Conflict: conflict\n    at \S+ \(films\.test\.ts:15:[1-9]\d*\) \{\n  code:/m);
       assert.equal(r.stderr.split("films.test.ts:15:").length, 2, r.stderr);
     } else if (process.platform === "win32") {
       assert.match(r.stderr, /    in .*films\.test\.ts/);
