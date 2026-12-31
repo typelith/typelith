@@ -3,12 +3,12 @@
 // runtime directory. The window is minimized or on another workspace and the user works in another window. Skips as NOT RUN without the tools.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { after, test } from "node:test";
 import { Session, build, find, library, missing, until } from "../../../tests/linux-env/harness.mjs";
-import { startGnome } from "../../../tests/linux-env/gnome.mjs";
+import { noticeService, startGnome } from "../../../tests/linux-env/gnome.mjs";
 import { VirtualPointer } from "../../../tests/lapis-probe/linux-window/wayland.mjs";
 import { X11 } from "../../../tests/lapis-probe/linux-window/x11.mjs";
 
@@ -152,4 +152,12 @@ test("a click on a notice brings a Wayland window to the front (sway, mako)", { 
   };
 }));
 
-test("a click on a notice brings a minimized window to the front (GNOME)", { skip: skip("gnome-shell", "libwayland-client") }, () => scenario("wayland", true, (session) => startGnome(session, tool["gnome-shell"])));
+/** As `skip`, and the program that the shell's notification service starts with. */
+function skipGnome() {
+  const missed = skip("gnome-shell", "libwayland-client");
+  if (missed) return missed;
+  const [program] = noticeService(tool["gnome-shell"]);
+  return missing([[basename(program), existsSync(program) ? program : undefined, program]]);
+}
+
+test("a click on a notice brings a minimized window to the front (GNOME)", { skip: skipGnome() }, () => scenario("wayland", true, (session) => startGnome(session, tool["gnome-shell"])));

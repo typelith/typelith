@@ -55,6 +55,13 @@ export default class extends Extension {
   disable() { this.dbus.unexport(); Gio.bus_unown_name(this.name); }
 }`;
 
+/** The command that hands the notices of other applications to the shell, as its service file names it: some distributions start it
+ *  through gjs, which is then needed too. */
+export function noticeService(shell) {
+  const service = readFileSync(join(realpathSync(shell), "../../share/dbus-1/services/org.gnome.Shell.Notifications.service"), "utf8");
+  return /^Exec=(.*)$/m.exec(service)[1].split(" ");
+}
+
 /** Starts gnome-shell in `session` (its bus runs) and sets WAYLAND_DISPLAY. The result is what packages/window/test/linux-activate.test.mjs needs of a desktop. */
 export async function startGnome(session, shell) {
   const { env } = session;
@@ -70,8 +77,7 @@ export async function startGnome(session, shell) {
   session.start(shell, ["--headless", "--no-x11", "--wayland-display", "wayland-lith", "--virtual-monitor", "1024x768"]);
   await session.waitName(NAME, 60000);
   // The bus would start it on demand: this program takes the notices of other applications and hands them to the shell.
-  const service = readFileSync(join(realpathSync(shell), "../../share/dbus-1/services/org.gnome.Shell.Notifications.service"), "utf8");
-  const [command, ...args] = /^Exec=(.*)$/m.exec(service)[1].split(" "); // some distributions start it through gjs
+  const [command, ...args] = noticeService(shell);
   session.start(command, args);
   await session.waitName("org.freedesktop.Notifications");
   env.WAYLAND_DISPLAY = "wayland-lith";
