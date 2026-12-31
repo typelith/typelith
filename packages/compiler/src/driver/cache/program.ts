@@ -328,8 +328,13 @@ export async function programTurn(host: CliHost, store: Tier0Store, key: Sha256H
     host.cacheFs.remove(probe);
   } catch { return none; }
   const library = locks.library();
-  for (const limit = host.now() + TURN_LIMIT_MS; host.exists(library) && host.now() < limit;) {
+  let quiet = true;
+  for (const since = host.now(), limit = since + TURN_LIMIT_MS; host.exists(library) && host.now() < limit;) {
     try { return locks.acquireDevSession(library, file); } catch { /* another build has it */ }
+    if (quiet && host.now() - since > 2000) {
+      quiet = false;
+      host.stderr("lith: waiting for another build that compiles the same macros\n");
+    }
     await new Promise<void>(resolve => { setTimeout(resolve, 100); });
   }
   return none;

@@ -52,6 +52,7 @@ describe('the cached macro library', { skip: process.platform === 'win32' && 're
     const results = await Promise.all(['one', 'two', '3rd', '4th', '5th', '6th'].map(output => build(dir, output)));
     for (const result of results) assert.equal(result.status, 0, result.stderr);
     assert.equal(compiled(results), 1);
+    assert.equal(results.filter(({ stderr }) => stderr.includes('lith: waiting for another build that compiles the same macros\n')).length, 5);
     await prints(dir, 'one');
     await prints(dir, 'two');
     const made = libraries();
@@ -156,6 +157,16 @@ import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler
     const result = await build(dir, 'caught');
     assert.equal(result.status, 0, result.stderr);
     await prints(dir, 'caught');
+  });
+
+  test('a macro program whose worker does not start ends the build with an error', { timeout: COLD_START_MS * 2 }, async () => {
+    const dir = app('unstarted-app', `${GREET}\nthrow new Error("the macro file does not start");`);
+    for (const how of ['cold', 'warm']) {
+      const result = await build(dir, 'never');
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, new RegExp(`macro timing \\(${how}\\)`));
+      assert.match(result.stderr, /the macro file does not start/);
+    }
   });
 
   test('what a macro throws is reported with its message', { timeout: COLD_START_MS * 2 }, async () => {
