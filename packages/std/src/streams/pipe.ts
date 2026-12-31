@@ -22,7 +22,7 @@ import { __rsClose, __rsControllerCallPullIfNeeded, __rsControllerClearAlgorithm
 } from "./readable.js";
 import {
   WritableStream, WritableStreamDefaultWriter, __wsAbort, __wsCloseQueuedOrInFlight, __wsControllerErrorIfNeeded, __wsIsClosed, __wsIsErrored, __wsIsWritable,
-  __wsSinkCloseDone, __WriteTracker, __wsWriterCloseWithErrorPropagation, __wsWriterRelease, __wsWriterWriteWithRequest,
+  __wsSinkTaken, __WriteTracker, __wsWriterCloseWithErrorPropagation, __wsWriterRelease, __wsWriterWriteWithRequest,
 } from "./writable.js";
 
 class __Pipe {
@@ -231,7 +231,8 @@ export function __rsPipeTo(
   preventCancel: boolean,
   signal: AbortSignal | null,
 ): Promise<unknown> {
-  if (!preventAbort && !preventCancel && (signal === null || !signal.__aborted)) {
+  // Native code consumes both ends, so only a pipe that may close both goes to it.
+  if (!preventClose && !preventAbort && !preventCancel && (signal === null || !signal.__aborted)) {
     const nativeSource = __peekNativeReadHandoffable(source);
     const nativeSink = nativeSource === null ? null : __peekNativeWriteHandoffable(dest);
     if (nativeSource !== null && nativeSink !== null) {
@@ -243,7 +244,7 @@ export function __rsPipeTo(
           const writer = new WritableStreamDefaultWriter<unknown>(dest);
           source.__disturbed = true;
           const promise = __sNewPromise();
-          const pipeJob = ioPipeHandoff(readId, writeId, !preventClose);
+          const pipeJob = ioPipeHandoff(readId, writeId, true);
           let onAbort: (() => void) | null = null;
           if (signal !== null) {
             onAbort = (): void => {
@@ -257,7 +258,7 @@ export function __rsPipeTo(
               if (signal !== null && onAbort !== null) __abortSignalRemove(signal, onAbort);
               nativeSource.finish();
               if (source.__byteController !== null) __rbsFinish(source.__byteController, undefined);
-              if (!preventClose) __wsSinkCloseDone(dest);
+              __wsSinkTaken(dest);
               __wsWriterRelease(writer);
               __rsDefaultReaderRelease(reader);
               __sResolve(promise, undefined);

@@ -27,7 +27,7 @@ import {
 } from "../streams/readable.js";
 import {
   WritableStream, WritableStreamDefaultController, __WritableSink, __isWritableStream, __wsCreate, __wsSinkCloseDone,
-  __wsSinkCloseFailed, __wsSinkWriteDone, __wsSinkWriteFailed,
+  __wsSinkCloseFailed, __wsSinkTaken, __wsSinkWriteDone, __wsSinkWriteFailed,
 } from "../streams/writable.js";
 
 // callback statuses (lith-io stream/outbound.rs)
@@ -354,7 +354,7 @@ export function __acquireStreamPairHandoffs(
   if (nativeWrite !== null) {
     writeId = __takeSinkHandoff(nativeWrite);
     if (writeId !== 0) {
-      __wsSinkCloseDone(writable);
+      __wsSinkTaken(writable);
     }
   }
   if (writeId === 0) {

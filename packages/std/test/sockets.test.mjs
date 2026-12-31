@@ -50,6 +50,87 @@ const programs = caseBinary({
     }
     export function run(): void { main(); }
   `,
+  unix: `
+    import { connect, listen, type Socket } from "lith:sockets";
+    import { mkdtempSync, rmSync } from "lith:fs";
+    ${exchange}
+    async function main(): Promise<void> {
+      const dir = mkdtempSync("/tmp/lith-sockets-");
+      const listener = listen({ path: dir + "/s" });
+      const accepted = listener.accept();
+      const client = connect({ path: dir + "/s" });
+      await exchange(await accepted, client);
+      await listener.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+    export function run(): void { main(); }
+  `,
+  starttls: `
+    import { connect, listen, type Socket } from "lith:sockets";
+    ${identity}
+    ${exchange}
+    async function main(): Promise<void> {
+      const listener = listen({ hostname: "127.0.0.1", port: 0 }, { tls: { cert, key } });
+      const accepted = listener.accept();
+      const plain = connect({ hostname: "127.0.0.1", port: listener.port }, { secureTransport: "starttls" });
+      await plain.opened;
+      const client = plain.startTls({ serverName: "localhost", ca: cert });
+      await exchange(await accepted, client);
+      await listener.close();
+    }
+    export function run(): void { main(); }
+  `,
+  // Two native streams piped into each other: native code moves the bytes, and the promise settles.
+  copy: `
+    import { connect, listen } from "lith:sockets";
+    import { mkdtempSync, readFileSync, rmSync, writeStream } from "lith:fs";
+    async function main(): Promise<void> {
+      const dir = mkdtempSync("/tmp/lith-sockets-");
+      const listener = listen({ hostname: "127.0.0.1", port: 0 });
+      for (const preventClose of [false, true]) {
+        const accepted = listener.accept();
+        const client = connect({ hostname: "127.0.0.1", port: listener.port });
+        const server = await accepted;
+        const out = client.writable.getWriter();
+        await out.write(new TextEncoder().encode("ping"));
+        await out.close();
+        const file = writeStream(dir + "/f");
+        await server.readable.pipeTo(file, { preventClose });
+        if (preventClose) {
+          const more = file.getWriter();
+          await more.write(new TextEncoder().encode(" more"));
+          await more.close();
+        }
+        console.log(readFileSync(dir + "/f", "utf8"));
+        await server.close();
+      }
+      await listener.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+    export function run(): void { main(); }
+  `,
+  // A destination that fails under a pipe of two native streams.
+  pipe: `
+    import { connect, listen } from "lith:sockets";
+    import { writeStream } from "lith:fs";
+    async function main(): Promise<void> {
+      const listener = listen({ hostname: "127.0.0.1", port: 0 });
+      const accepted = listener.accept();
+      const client = connect({ hostname: "127.0.0.1", port: listener.port });
+      const server = await accepted;
+      const out = client.writable.getWriter();
+      await out.write(new TextEncoder().encode("ping"));
+      await out.close();
+      const full = writeStream("/dev/full");
+      try { await server.readable.pipeTo(full); console.log("written"); }
+      catch { console.log("refused"); }
+      try { await full.getWriter().closed; console.log("closed"); }
+      catch { console.log("errored"); }
+      await server.close();
+      await listener.close();
+    }
+    export function run(): void { main(); }
+  `,
   dns: `
     import { resolve } from "lith:dns";
     import { connect, listen, UDPSocket, type Socket } from "lith:sockets";
@@ -91,6 +172,10 @@ for (const [name, what, expected] of [
   ["tcp", "connects over TCP to a listener of its own", ["ping", "pong"]],
   ["tls", "connects over TLS, trusting the given certificate", ["ping", "pong"]],
   ["dns", "resolves and connects through a DNS server of its own", ["127.0.0.1", "ping", "pong"]],
+  ["unix", "connects over a Unix socket", ["ping", "pong"]],
+  ["starttls", "starts TLS on an open connection", ["ping", "pong"]],
+  ["pipe", "errors the destination of a pipe that it cannot write to", ["refused", "errored"]],
+  ["copy", "pipes a socket into a file, closing it or not", ["ping", "ping more"]],
 ]) {
   test(what, () => assert.deepEqual(programs.run(name, { timeout: 30000 }).trimEnd().split("\n"), expected));
 }

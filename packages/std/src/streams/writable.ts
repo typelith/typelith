@@ -672,6 +672,14 @@ export function __wsSinkCloseFailed(stream: WritableStream<unknown>, reason: unk
   __wsFinishInFlightCloseWithError(stream, reason);
 }
 
+// Native code has taken the sink over: the stream is closed without a close request.
+export function __wsSinkTaken(stream: WritableStream<unknown>): void {
+  __wsControllerClearAlgorithms(stream.__controller!);
+  stream.__state = W_CLOSED;
+  const w = stream.__writer;
+  if (w !== null) __sResolve(w.__closedPromise, undefined);
+}
+
 // WritableStreamDefaultControllerProcessWrite
 function __wsControllerProcessWrite(c: WritableStreamDefaultController<unknown>, chunk: unknown): void {
   const stream = c.__stream;
