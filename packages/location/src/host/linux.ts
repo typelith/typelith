@@ -23,6 +23,10 @@ const NO_LOCATION = "/";
 const EXACT = 8;
 const NEIGHBORHOOD = 5;
 const DEFAULT_TIMEOUT_MS = 30000;
+/** An agent registers when it sees the service on the bus; one that needs longer than this is not there. */
+const AGENT_WAIT_MS = 5000;
+/** Its first call starts the service, which says NONE until it has looked at its sources (some 100 ms). */
+const SETTLE_MS = 1000;
 
 const transport = new DBusTransport(DBUS_MEMBERS);
 installTransport(transport);
@@ -33,6 +37,30 @@ function fail(error: unknown): PlatformError {
   if (dbusErrorName(error) === "org.freedesktop.DBus.Error.AccessDenied") return new PlatformError("PERMISSION_DENIED", error);
   const code = platformCode(error);
   return new PlatformError(code === null ? "INTERNAL" : code as PlatformErrorCode, error);
+}
+
+async function availableLevel(manager: Manager): Promise<number> {
+  for (const end = Date.now() + SETTLE_MS; ; await new Promise<void>(resolve => { setTimeout(resolve, 50); })) {
+    const level = await manager.getAvailableAccuracyLevel();
+    if (level !== 0 || Date.now() >= end) return level;
+  }
+}
+
+/**
+ * GeoClue answers CreateClient when the user's agent (gnome-shell, geoclue-demo-agent) has registered: on a desktop without
+ * one it never answers. Nobody is there to allow this program, which is what a denial is. Only this call is limited: Start
+ * may be waiting for the user.
+ */
+async function createClient(manager: Manager): Promise<string> {
+  transport.callTimeoutMs = AGENT_WAIT_MS;
+  const created = manager.createClient(); // the limit is read when the call is made
+  transport.callTimeoutMs = undefined;
+  try {
+    return await created;
+  } catch (error) {
+    if (dbusErrorName(error) === "org.freedesktop.DBus.Error.NoReply") throw new PlatformError("PERMISSION_DENIED", "GeoClue has no agent for this user that could allow it");
+    throw error;
+  }
 }
 
 function accuracyOf(level: number): Contract.LocationPermission["accuracy"] {
@@ -56,11 +84,11 @@ class Session {
     const manager = Manager.proxy(BUS, NAME, MANAGER);
     let session: Session;
     try {
-      const level = await manager.getAvailableAccuracyLevel();
+      const level = await availableLevel(manager);
       // NONE: the user switched location services off (or no source exists): no client could ever get a position
       if (level === 0) throw new PlatformError("PERMISSION_RESTRICTED", "GeoClue reports no available accuracy level (location services are off)");
       // CreateClient, not GetClient: that one hands the same client to everyone in the program, and closing ours would stop a watch.
-      session = new Session(manager, await manager.createClient(), level);
+      session = new Session(manager, await createClient(manager), level);
     } catch (error) {
       await manager.close();
       throw error;

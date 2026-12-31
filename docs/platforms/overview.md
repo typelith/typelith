@@ -156,6 +156,8 @@ Also:
 
 - Linux audio and video playback use `liblapis_av.so`, built by `node crates/lapis-av/native/build.mjs`, and PulseAudio.
 - Linux implementations reach system services over D-Bus (portals, BlueZ, Secret Service and others), so they need a desktop session that provides them.
+- GeoClue needs an agent in the session that may allow programs (GNOME has one; elsewhere `geoclue-demo-agent`). Without one, `location` says `denied` after five seconds.
+- The clipboard on Wayland needs a compositor with data-control (Sway, KDE Plasma) or Xwayland (GNOME).
 - Passkeys on Android need Android 14 (API 34) and a credential provider.
 - macOS `storekit`, `notifications` and the full calendar and contacts permissions need an application bundle and fail with `BUNDLE_REQUIRED` otherwise.
 
