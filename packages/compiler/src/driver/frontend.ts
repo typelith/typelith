@@ -17,7 +17,7 @@ import { openTier0 } from "./cache/store.ts";
 import { ENTRY_PROJECT_DESCRIBE, writeEntryProject } from "./project/entry-project.ts";
 import { Tier0FrontendCacheStore, sessionOptionsFingerprint, withTier0Versions } from "./cache/frontend-store.ts";
 import { openObjCache } from "./codegen/llvm-task.ts";
-import { type AppConfig, nearerManifests, projectDirOf, publishedFor, type MacroPackage } from "./project/lith-config.ts";
+import { type AppConfig, installedPackages, nearerManifests, projectDirOf, publishedFor, readPackage, type MacroPackage } from "./project/lith-config.ts";
 import { FINALIZE } from "../hir/macro/define.ts";
 import { MacroWorkerPool } from "./workers/macro-worker-pool.ts";
 import { graphHash, macroSourcesFingerprint, writeMacroWorkerProject } from "./workers/macro-worker-program.ts";
@@ -124,6 +124,11 @@ export async function prepareMacros(
   // project has all of the project for its package, and most of that is no part of the program
   const entryHashes = packages.map(pkg => host.fileSha256(pkg.entry)), trees = packages.map(pkg => host.treeHash(pkg.dir));
   packages.forEach((pkg, i) => roots.set(packageRootKey(pkg.name, entryHashes[i]!), pkg.dir));
+  // What they depend on is named by who needs it: npm puts it beside them, pnpm and workspaces link to another place
+  for (const [i, { dir }] of packages.entries()) {
+    const pkg = readPackage(host.frontendFs, dir);
+    for (const needed of pkg === undefined ? [] : installedPackages(host.frontendFs, pkg).reverse()) roots.set(`@dep/${i}/${needed.name}`, needed.dir);
+  }
   const base = packages.reduce((a, b) => b.name < a.name ? b : a);
   const sources = programSources(host, base.dir, roots);
   const optionsByMacro = new Map<string, unknown>(packages.map((p) => [p.name, p.options]));

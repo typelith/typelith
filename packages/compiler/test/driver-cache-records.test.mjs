@@ -70,13 +70,14 @@ test("checksummed macro records require exact flags, bounded files and a library
     ...invalidCounts.map(n => [...prefix, n]),
     [...prefix.with(0, "true"), "0", key], [...prefix.with(1, "bad"), "0", key],
     [...prefix, "0"], [...prefix, "0", "bad"], [...prefix, "0", key, key], [...prefix, "1", "other", "a", key],
+    ...invalidCounts.slice(0, -1).flatMap(n => [[...prefix, "1", "import", "a", n, "1", "b", key], [...prefix, "1", "import", "a", "1", n, "b", key]]),
   ]) {
     store.write("macro", key, record(fields));
     assert.equal(loadProgram(store, key, () => true), undefined, fields.join("|"));
   }
   store.write("macro", key, record([...prefix, "0", key]));
   assert.equal(loadProgram(store, key, () => true).library, key);
-  const rows = [{ kind: "file", path: "a" }, { kind: "manifest", path: "a" }];
+  const rows = [{ kind: "file", path: "a" }, { kind: "manifest", path: "a" }, { kind: "import", path: "a", count: 2, names: ["b", "@types/b"] }];
   saveProgram(store, key, { hasFinalizers: true, library: key, graph: { hash: "b".repeat(64), rows } }, () => true);
   assert.deepEqual(loadProgram(store, key, graph => graph.hash !== key).graph.rows, rows);
 });

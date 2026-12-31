@@ -22,11 +22,11 @@ export function programKey(bucket: "macro" | "cmd", v: CacheVersions, archive: s
   ]);
 }
 
-/** What a program was made of: a file by its text, or a package.json by the fields that are read while compiling. */
-interface GraphRow {
-  readonly kind: "file" | "manifest";
-  readonly path: string;
-}
+/** What a program was made of: a file by its text, a package.json by the fields that are read while compiling, and an import by the first `count`
+ * packages with one of `names` on its way up from the directory `path`, the last being the one it took. That names no place above the importer, so
+ * installers may copy or link packages as they like. */
+type GraphRow = { readonly kind: "file" | "manifest"; readonly path: string }
+  | { readonly kind: "import"; readonly path: string; readonly count: number; readonly names: readonly string[] };
 
 export interface ProgramGraph {
   readonly rows: readonly GraphRow[];
@@ -34,27 +34,46 @@ export interface ProgramGraph {
 }
 
 function encodeRow(row: GraphRow): string[] {
-  return [row.kind, row.path];
+  return [row.kind, row.path, ...row.kind === "import" ? [String(row.count), String(row.names.length), ...row.names] : []];
 }
 
 export function encodeGraph({ hash, rows }: ProgramGraph): string[] {
   return [hash, String(rows.length), ...rows.flatMap(encodeRow)];
 }
 
-export function decodeGraph({ string, count, digest, invalid }: ReturnType<typeof recordCursor>): ProgramGraph {
+export function decodeGraph({ string, uint, count, digest, invalid }: ReturnType<typeof recordCursor>): ProgramGraph {
   const hash = digest(true);
   const rows = recordRows(count(2), (): GraphRow => {
     const kind = string(), path = string();
+    if (kind === "import") return { kind, path, count: uint(), names: recordRows(count(1), string) };
     return kind === "file" || kind === "manifest" ? { kind, path } : invalid();
   });
   if (!hash && rows.length !== 0) invalid();
   return { rows, hash };
 }
 
-/** A directory as resolved, or a missing directory or manifest. Manifests found go into `files`. */
+/** A missing manifest, or an import with the packages it `met`. Manifests found go into `files`. */
 interface PackageProbe {
-  readonly path: string;
-  readonly directory: string | undefined;
+  readonly row: GraphRow;
+  readonly met?: readonly string[];
+}
+
+/** A source beside a directory comes before the directory. */
+const BESIDE: ReadonlySet<string> = new Set([".ts", ".tsx", ".d.ts"]);
+
+/** The packages with one of `names` in the directory `from` and above it, the nearest first, up to the one that is `last`. */
+function packagesAbove(fs: ReadonlyFileSystem, from: string, names: readonly string[], last: (directory: string, count: number) => boolean): string[] {
+  const met: string[] = [];
+  for (let dir = from; ; dir = posixDirname(dir)) {
+    if (!dir.endsWith("/node_modules")) for (const name of names) {
+      const path = posixResolve(dir, `node_modules/${name}`);
+      for (const ext of BESIDE) if (fs.fileExists(path + ext)) met.push(path + ext);
+      if (!fs.directoryExists(path)) continue;
+      met.push(posixNormalize(fs.realpath(path)));
+      if (last(met.at(-1)!, met.length)) return met;
+    }
+    if (posixDirname(dir) === dir) return met;
+  }
 }
 
 /** What a compile read: `files`, the digest of each path as it was asked for and of the file it is (undefined: two reads
@@ -141,23 +160,20 @@ function earlierSources(host: SourceHost, files: readonly string[]): string[] {
   return earlier;
 }
 
+const missing = (path: string): PackageProbe => ({ row: { kind: "file", path } });
+
 /** Record the search when the front end reports the import. A nearer package may already exist by codegen's end. */
 function packagePaths(fs: ReadonlyFileSystem, from: string, name: string, file: string, mapped: boolean): PackageProbe[] | undefined {
   const target = posixNormalize(fs.realpath(file));
   const names = [name];
   if (target.includes("/@types/")) names.push("@types/" + name.replace("@", "").replace("/", "__"));
-  const paths: PackageProbe[] = [];
-  if (!name.startsWith("#")) for (let dir = from; ; dir = posixDirname(dir)) {
-    if (!dir.endsWith("/node_modules")) for (const candidate of names) {
-      const path = posixResolve(dir, `node_modules/${candidate}`);
-      const directory = fs.directoryExists(path) ? posixNormalize(fs.realpath(path)) : undefined;
-      paths.push({ path, directory });
-      if (directory === undefined) continue;
-      if (isPathUnderDir(directory, target)) return paths;
-      const manifest = path + "/package.json";
-      if (fs.readFileUtf8(manifest) === undefined) paths.push({ path: manifest, directory: undefined });
+  if (!name.startsWith("#")) {
+    const met = packagesAbove(fs, from, names, directory => isPathUnderDir(directory, target));
+    if (met.some(directory => isPathUnderDir(directory, target))) {
+      // Why a nearer one was not taken stands in its manifest
+      const bare = met.map(directory => directory + "/package.json").filter(manifest => fs.readFileUtf8(manifest) === undefined);
+      return [{ row: { kind: "import", path: from, count: met.length, names }, met }, ...bare.map(missing)];
     }
-    if (posixDirname(dir) === dir) break;
   }
   // A checkout may link just the sources. Prove self-import on disk, but track the manifest selected
   // from the importing path (including nearer misses). stateOf records both its contents and link target.
@@ -170,7 +186,7 @@ function packagePaths(fs: ReadonlyFileSystem, from: string, name: string, file: 
     if (!name.startsWith("#") || lexical === undefined) return [];
   }
   if (lexical === undefined || fs.readFileUtf8(manifests.pop()!) === undefined) return undefined;
-  return manifests.map(path => ({ path, directory: undefined }));
+  return manifests.map(missing);
 }
 
 /** Directories whose files a program's graph leaves out: the build's generated project, and @typelith/tsconfig, which
@@ -185,10 +201,12 @@ export function keyedDirs(host: { frontendFs: ReadonlyFileSystem; baseTsconfig: 
 export function programSources(host: SourceHost, root: string, roots: ReadonlyMap<string, string>) {
   const normRoot = posixNormalize(root);
   const normRoots = [...roots].map(([name, dir]) => [name, posixNormalize(dir)] as const);
+  /** What follows a root: nothing, a path in it, or a source beside it. */
+  const ofRoot = (rest: string): boolean => rest === "" || rest.startsWith("/") || BESIDE.has(rest);
   const logical = (file: string): string => {
     const norm = posixNormalize(file);
     for (const [name, dir] of normRoots) {
-      if (isPathUnderDir(dir, norm)) return name + "/" + posixRelative(dir, norm);
+      if (norm.startsWith(dir) && ofRoot(norm.slice(dir.length))) return name + norm.slice(dir.length);
     }
     return appKey(normRoot, norm);
   };
@@ -196,7 +214,10 @@ export function programSources(host: SourceHost, root: string, roots: ReadonlyMa
   const nameOf = (row: GraphRow): string => encodeRow(logicalRow(row)).join("\0");
   const physical = (path: string): string => {
     if (path.startsWith("@app/")) return appPath(normRoot, path);
-    for (const [name, dir] of normRoots) if (path.startsWith(name + "/")) return posixResolve(dir, path.slice(name.length + 1));
+    for (const [name, dir] of normRoots) if (path.startsWith(name)) {
+      const rest = path.slice(name.length);
+      if (ofRoot(rest)) return posixNormalize(dir + rest);
+    }
     return "";
   };
   const real = (path: string): string => posixNormalize(host.frontendFs.realpath(path));
@@ -204,8 +225,11 @@ export function programSources(host: SourceHost, root: string, roots: ReadonlyMa
   const isStd = (path: string): boolean => logical(path).startsWith("@std/");
   /** What a path is: the file or directory it leads to (another one is another program, whatever it holds) and the text. */
   const stateOf = (path: string, digest: string | undefined, resolved?: string): string => `${isStd(path) ? "" : logical(resolved ?? real(path))}\0${digest ?? ""}`;
-  const stateNow = ({ kind, path }: GraphRow): string => {
-    if (kind === "manifest") {
+  const stateOfMet = (met: readonly string[]): string => met.map(logical).join("\0");
+  const stateNow = (row: GraphRow): string => {
+    const { path } = row;
+    if (row.kind === "import") return stateOfMet(packagesAbove(host.frontendFs, path, row.names, (_, met) => met === row.count));
+    if (row.kind === "manifest") {
       const text = host.frontendFs.readFileUtf8(path);
       return text === undefined ? "absent" : stateOf(path, manifestDigest(text));
     }
@@ -244,8 +268,8 @@ export function programSources(host: SourceHost, root: string, roots: ReadonlyMa
       }
       for (const paths of reads.packages.values()) {
         if (paths === undefined) return undefined;
-        for (const { path, directory } of paths) {
-          const row: GraphRow = { kind: "file", path }, expected = directory === undefined ? "absent" : stateOf(path, undefined, directory);
+        for (const { row, met } of paths) {
+          const expected = met === undefined ? "absent" : stateOfMet(met);
           if ((states.get(nameOf(row))?.state ?? stateNow(row)) !== expected) return undefined;
           put(row, expected);
         }

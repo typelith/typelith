@@ -2,8 +2,8 @@
 // run time changes the macro: the compiler keys its cached expansions on the files the entry imports (transitively), the
 // native host's bundle manifest records the files of the program it compiled and rebuilds when one changed.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -126,6 +126,26 @@ test('a program graph holds what each link led to; a link moved during the build
     link(at, join(dir, one));
     assert.equal(sources.matches(graph), true, one);
   }
+  // a nearer package of the name that is not taken counts too, and so does one that comes later
+  mkdirSync(join(dir, 'app/src/node_modules/dep'), { recursive: true });
+  assert.equal(sources.matches(graph), true, 'not on the way up from the importer');
+  mkdirSync(join(dir, 'app/deep/node_modules/dep'), { recursive: true });
+  const below = sourceReads();
+  const fs = digestReads(host.frontendFs, below);
+  for (const f of [join(dir, 'v1/index.ts'), join(dir, 'v1/package.json')]) fs.readFileUtf8(f);
+  fs.resolvedPackage(join(dir, 'app/deep/b.ts'), 'dep', join(dir, 'v1/index.ts'), false);
+  const passed = sources.capture(below, []);
+  assert.equal(sources.matches(passed), true);
+  writeFileSync(join(dir, 'app/deep/node_modules/dep/package.json'), '{}');
+  assert.equal(sources.matches(passed), false, 'the nearer one can have the module now');
+  rmSync(join(dir, 'app/deep'), { recursive: true });
+  assert.equal(sources.matches(passed), false, 'the nearer one is gone');
+  // where the import looks, which is not where the link leads
+  writeFileSync(dep + '.ts', 'nearer');
+  assert.equal(sources.matches(graph), false, 'a source beside the link comes first');
+  rmSync(dep + '.ts');
+  assert.equal(sources.matches(graph), true);
+  rmSync(join(dir, 'app/src'), { recursive: true });
   // not found by its name: the config's paths may name any file, a package may import itself, anything else is not known
   assert.ok(sources.capture(read('alias', undefined, true), []));
   writeFileSync(join(dir, 'app/package.json'), '{"name":"app"}');
@@ -346,7 +366,7 @@ import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler
 });
 
 for (const layout of ['linked from a workspace', 'copied into node_modules']) {
-  test(`one macro program serves projects at every depth: packages ${layout}`, { timeout: 600000 }, () => {
+  test(`one macro program serves projects at every depth: packages ${layout}`, { timeout: 600000 }, t => {
     const host = createNodeCliHost();
     using tmp = mkdtempDisposableSync(join(tmpdir(), 'lith-macro-depth-'));
     const root = realpathSync(tmp.path);
@@ -369,11 +389,33 @@ import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler
 `);
     };
     /** A project in `at` that gets version `version` of the packages; what its build says of the macro program, and what it prints. */
-    const run = (at, version) => {
+    const run = (at, version, install = layout) => {
       const app = join(root, at), modules = join(app, 'node_modules');
       if (!existsSync(app)) {
         mkdirSync(modules, { recursive: true });
-        if (layout.startsWith('copied')) write(modules, version);
+        if (install.startsWith('copied')) write(modules, version);
+        else if (install === 'pnpm') {
+          // each package in a directory of its own, with links to what it needs beside it
+          write(join(root, 'store'), version);
+          const pnpm = spawnSync('pnpm', ['--version'], { encoding: 'utf8', cwd: root, shell: process.platform === 'win32' });
+          t.diagnostic(pnpm.status === 0 ? `linked by pnpm ${pnpm.stdout.trim()}` : 'linked by hand: there is no pnpm here');
+          if (pnpm.status === 0) {
+            for (const name of ['tag-macro', 'tag-lib']) execFileSync('tar', ['-czf', join(root, name + '.tgz'), '-C', join(root, 'store'), name]);
+            const file = name => 'file:' + join(root, name + '.tgz');
+            writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'tag-app', dependencies: { 'tag-macro': file('tag-macro') } }));
+            writeFileSync(join(app, 'pnpm-workspace.yaml'), `packages: ['.']\noverrides:\n  tag-lib: ${file('tag-lib')}\nstoreDir: ${join(root, 'pnpm-store')}\npackageImportMethod: copy\n`);
+            const done = spawnSync('pnpm', ['install', '--offline', '--ignore-scripts'], { encoding: 'utf8', cwd: app, shell: process.platform === 'win32' });
+            assert.equal(done.status, 0, done.stdout + done.stderr);
+          } else {
+            const place = name => join(modules, '.pnpm', name + '@1', 'node_modules');
+            for (const name of ['tag-macro', 'tag-lib']) {
+              mkdirSync(place(name), { recursive: true });
+              renameSync(join(root, 'store', name), join(place(name), name));
+            }
+            symlinkSync(join(place('tag-lib'), 'tag-lib'), join(place('tag-macro'), 'tag-lib'), 'junction');
+            symlinkSync(join(place('tag-macro'), 'tag-macro'), join(modules, 'tag-macro'), 'junction');
+          }
+        }
         else {
           const workspace = join(root, 'workspace', version);
           write(workspace, version);
@@ -396,6 +438,10 @@ import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler
     assert.deepEqual(run('one', v1), ['cold', `lib ${v1}\n`]);
     assert.deepEqual(run('a/b/two', v1), ['warm', `lib ${v1}\n`], 'a deeper project');
     assert.deepEqual(run('one', v1), ['warm', `lib ${v1}\n`], 'the first project after it');
+    assert.deepEqual(run('pnpm', v1, 'pnpm'), ['warm', `lib ${v1}\n`], 'the same packages, linked');
+    writeFileSync(join(realpathSync(join(root, 'pnpm/node_modules/tag-macro')), '../tag-lib/index.ts'), 'export function tag(): string { return "mine"; }\n');
+    assert.deepEqual(run('pnpm', v1), ['cold', `mine ${v1}\n`], 'one of them changed');
+    assert.deepEqual(run('one', v1), ['cold', `lib ${v1}\n`], 'which took its place: both have one key');
     const republish = (at, version) => {
       for (const name of ['tag-macro', 'tag-lib']) {
         const file = join(root, at, 'node_modules', name, 'package.json');
