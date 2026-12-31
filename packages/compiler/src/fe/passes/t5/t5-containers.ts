@@ -10,8 +10,8 @@ import {
 } from "../../../hir/ids.ts";
 import { emitHeadSlice, withNodeOrigin, inferExprType, readLitNum, readLitStr, readSliceAt, readSliceLen } from "../../../hir/tree/ops.ts";
 import {
-  BOP_EQ, FLAG_TDZ_CHECK, FLAG_TDZ_EARLY, FLAG_OBJECT_DICT, FLAG_PROP_SET_SUPER, FLAG_PROP_SET_STATIC_DATA, HK_LIT_NUM, HK_LIT_STR, HK_ARRAY_LIT, HK_TUPLE_LIT, TK_CLASS_DECL, TK_FN_EXPR, TK_FUNC_DECL, TK_OBJ_COMPUTED, TK_OBJ_METHOD, TK_OBJ_SPREAD, TK_SPREAD, VAR_CONST, HK_OBJ_ACCESSOR,
-  HK_OBJ_PROP, TK_OBJ_SHORTHAND,
+  BOP_EQ, FLAG_TDZ_CHECK, FLAG_TDZ_EARLY, FLAG_OBJECT_DICT, FLAG_PROP_SET_SUPER, FLAG_PROP_SET_STATIC_DATA, HK_LIT_NUM, HK_LIT_STR, HK_ARRAY_LIT, HK_TUPLE_LIT, TK_CLASS_DECL, TK_OBJ_COMPUTED, TK_OBJ_METHOD, TK_OBJ_SPREAD, TK_SPREAD, VAR_CONST, HK_OBJ_ACCESSOR,
+  HK_OBJ_PROP,
 } from "../../../hir/schema.ts";
 import { defRefIndex, isImportDefRef, DECL_CLASS, DECL_ENUM, DECL_FLAG_ANONYMOUS, DECL_FLAG_ENUMERABLE, DECL_FLAG_LITERAL, DECL_FUNC, DECL_GETTER, DECL_GLOBAL, DECL_METHOD, isLocalDefRef, DECL_IFACE } from "../../../hir/tree/segment.ts";
 import {
@@ -199,27 +199,12 @@ export abstract class T5Containers extends T5Base {
 
   // ---- 3.4 TK_OBJ_METHOD & TK_OBJ_SPREAD ----
 
-  protected ensureObjMethodFnExpr(fnNode: NodeId): ExprId {
-    const visited = this.visitNode(fnNode);
-    if (this.work.kindOf(visited) === TK_FUNC_DECL) {
-      this.work.setKindFlags(visited, TK_FN_EXPR, this.work.flagsOf(visited));
-      if (this.work.typeOf(visited) === NO_TYPE) {
-        const defRef = asDefRef(this.work.slotA(visited));
-        if (isLocalDefRef(defRef)) {
-          const dIdx = defRefIndex(defRef);
-          if (dIdx >= 0 && dIdx < this.work.declCount) this.work.setType(visited, this.work.getDecl(dIdx).typeId);
-        }
-      }
-    }
-    return asExprId(visited);
-  }
-
   protected lowerObjMethod(id: NodeId): NodeId {
     const work = this.work;
-    const rawFn = asNodeId(work.slotA(id));
+    const rawFn = asExprId(work.slotA(id));
     const keyStr = asStrId(work.slotB(id));
     const ty = work.typeOf(id);
-    const out = withNodeOrigin(work, id, (): NodeId => this.ed.objProp(keyStr, this.ensureObjMethodFnExpr(rawFn), ty));
+    const out = withNodeOrigin(work, id, (): NodeId => this.ed.objProp(keyStr, this.visitExpr(rawFn), ty));
     work.freeNode(id);
     return out;
   }
@@ -303,8 +288,8 @@ export abstract class T5Containers extends T5Base {
           work.freeNode(entry);
           continue;
         }
-        if (ek === HK_OBJ_PROP || ek === TK_OBJ_METHOD || ek === TK_OBJ_SHORTHAND) {
-          const valExpr = ek === TK_OBJ_METHOD ? this.ensureObjMethodFnExpr(asNodeId(work.slotA(entry))) : this.visitExpr(asExprId(work.slotA(entry)));
+        if (ek === HK_OBJ_PROP || ek === TK_OBJ_METHOD) {
+          const valExpr = this.visitExpr(asExprId(work.slotA(entry)));
           const keyStr = asStrId(work.slotB(entry));
           const valTy = inferExprType(work, valExpr);
           withNodeOrigin(work, entry, () => {
@@ -337,7 +322,7 @@ export abstract class T5Containers extends T5Base {
     for (const entry of rawEntries) {
       const ek = work.kindOf(entry);
       if (ek === TK_OBJ_COMPUTED || ek === TK_OBJ_SPREAD) break;
-      if (ek === HK_OBJ_PROP || ek === TK_OBJ_METHOD || ek === TK_OBJ_SHORTHAND) {
+      if (ek === HK_OBJ_PROP || ek === TK_OBJ_METHOD) {
         const k = work.strings.get(asStrId(work.slotB(entry)));
         if (!seen.has(k)) {
           seen.add(k);

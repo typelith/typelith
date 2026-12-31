@@ -64,7 +64,6 @@ import {
   TK_FOR_OF,
   TK_FUNC_DECL,
   TK_IDENT,
-  TK_LABELED,
   TK_PAT_ARRAY,
   TK_PAT_ASSIGN,
   TK_PAT_ELEM,
@@ -383,11 +382,6 @@ class PatternDesugarer extends T4PassBase {
       case TK_FOR_OF:
       case TK_FOR_IN:
         return this.visitForOfOrIn(id);
-
-      case TK_LABELED: {
-        work.setSlotA(id, this.visitSingleStmtSlot(asStmtId(work.slotA(id))));
-        return id;
-      }
 
       case HK_LOOP: {
         const b = work.slotB(id);

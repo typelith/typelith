@@ -52,7 +52,6 @@ import {
   TK_FOR_IN,
   TK_FOR_OF,
   TK_IDENT,
-  TK_LABELED,
   TK_OPT_CALL,
   TK_OPT_CHAIN,
   TK_OPT_ELEM,
@@ -274,11 +273,6 @@ class LoopAndUsingDesugarer extends T4PassBase {
         if (elseStmt !== NO_NODE) {
           work.writeExtraAt(b + 1, this.visitSingleStmtSlot(elseStmt));
         }
-        return id;
-      }
-
-      case TK_LABELED: {
-        work.setSlotA(id, this.visitSingleStmtSlot(asStmtId(work.slotA(id))));
         return id;
       }
 
