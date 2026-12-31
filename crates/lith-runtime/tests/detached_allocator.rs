@@ -29,7 +29,7 @@ fn detached_tables_keep_buffers_on_the_global_allocator() {
                 assert_eq!(table::set(&mut scope.heap, t, key, key), STATUS_OK);
             }
             let root = Value(t as u64);
-            let clone = clone_value(&mut scope.heap, root, &[]).unwrap();
+            let clone = clone_value(&scope.heap, root).unwrap();
             let original = scope.detach(root).unwrap();
             std::thread::spawn(move || drop((original, clone))).join().unwrap();
         }

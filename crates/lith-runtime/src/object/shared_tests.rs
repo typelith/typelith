@@ -56,7 +56,7 @@ fn shared_block_is_zeroed_aligned_and_released_by_the_last_holder() {
 }
 
 #[test]
-fn shared_bytes_never_detach_or_transfer() {
+fn shared_bytes_never_detach() {
     unsafe {
         let mut scope = Scope::with_program(core::ptr::null());
         let p = new_shared(&mut scope.heap, 16, Birth::NoZct);
@@ -67,11 +67,6 @@ fn shared_bytes_never_detach_or_transfer() {
             STATUS_INVALID_ARGUMENT
         );
         assert!(!matches!((*p).source, BytesSource::Detached));
-        let transfer = [obj(p)];
-        assert_eq!(
-            clone_value(&mut scope.heap, Value::from_ptr(p), &transfer).err(),
-            Some(crate::detached::Error::DataClone)
-        );
         assert_eq!(holders(p), 1);
     }
 }
@@ -82,7 +77,7 @@ fn structured_clone_shares_the_block_instead_of_copying() {
         let mut scope = Scope::with_program(core::ptr::null());
         let p = new_shared(&mut scope.heap, 64, Birth::NoZct);
         *(*p).data.add(3) = 42;
-        let detached = clone_value(&mut scope.heap, Value::from_ptr(p), &[]).unwrap();
+        let detached = clone_value(&scope.heap, Value::from_ptr(p)).unwrap();
         let q = detached.root.as_ptr::<BytesObject>();
         assert_ne!(q, p);
         assert!(is_shared(q));

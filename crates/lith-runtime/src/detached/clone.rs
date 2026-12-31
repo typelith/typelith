@@ -12,7 +12,7 @@ use crate::{
     text::regex,
 };
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     vec::Vec,
 };
 use core::{mem, ptr};
@@ -69,9 +69,8 @@ pub(crate) unsafe fn copy_bytes(
 
 /// Inline data was copied during allocation. External data belongs to the
 /// destination only once this operation commits.
-pub(crate) unsafe fn transfer_bytes(from: &mut BytesObject, to: &mut BytesObject) -> usize {
+pub(crate) unsafe fn transfer_bytes(from: &mut BytesObject, to: &mut BytesObject) {
     let old = mem::replace(&mut from.source, BytesSource::Detached);
-    let charge = super::external_storage(&old);
     if !matches!(old, BytesSource::Inline) {
         to.source = old;
         to.data = from.data;
@@ -79,7 +78,6 @@ pub(crate) unsafe fn transfer_bytes(from: &mut BytesObject, to: &mut BytesObject
     }
     from.data = ptr::null_mut();
     from.length = 0;
-    charge
 }
 
 struct Copier<'a> {
@@ -87,7 +85,6 @@ struct Copier<'a> {
     scope: Scope,
     memo: HashMap<usize, Value>,
     pending: Vec<*mut ObjectHeader>,
-    transfers: HashSet<usize>,
     /// Copied tables above SMALL_TABLE: their hash index is rebuilt once every edge is remapped.
     tables: Vec<*mut TableObject>,
     error: Option<Error>,
@@ -136,11 +133,7 @@ impl Copier<'_> {
                 }
                 target
             }
-            TYPE_BYTES => copy_bytes(
-                &mut self.scope.heap,
-                source.cast(),
-                self.transfers.contains(&(source as usize)),
-            )?,
+            TYPE_BYTES => copy_bytes(&mut self.scope.heap, source.cast(), false)?,
             TYPE_MAP | TYPE_SET | TYPE_RECORD => self.table(source.cast())?,
             TYPE_OPAQUE => {
                 let target = regex::share(&mut self.scope.heap, source);
@@ -194,7 +187,7 @@ impl Copier<'_> {
         to.next_position = from.next_position;
         to.generation = from.generation;
         // The source index is never copied: an identity key hashes by its address, and the clone's keys are new
-        // objects. The index stays empty (linear lookup, still correct) until clone_transfer rebuilds it after trace.
+        // objects. The index stays empty (linear lookup, still correct) until clone_value rebuilds it after trace.
         if from.size > crate::object::table::SMALL_TABLE {
             self.tables.push(to);
         }
@@ -216,6 +209,12 @@ unsafe impl Visitor for Copier<'_> {
     }
 }
 
+/// The receiver adopts the pages as they are, so they are padded when the source heap checks for near misses.
+unsafe fn scope_beside(source: &Heap) -> Scope {
+    let mut scope = Scope::with_handle(CompiledTrace::new(source));
+    scope.heap.allocator.set_guarded(source.allocator.guarded());
+    scope
+}
 /// No source mutation occurs on failure.
 ///
 /// # Safety
@@ -224,77 +223,27 @@ unsafe impl Visitor for Copier<'_> {
 /// denotes a readable, aligned, live object header at its exact start. Dynamic
 /// objects belong to this heap and literals are immutable with only static or
 /// immediate edges. Literals and program metadata must outlive the payload.
-/// Transfer entries designate live BytesObjects and external release is thread-safe.
-pub unsafe fn clone_value(
-    source: &mut Heap,
-    value: Value,
-    transfer: &[ObjectPtr<BytesObject>],
-) -> Result<Detached, Error> {
-    let (detached, transferred) = clone_transfer(source, value, transfer)?;
-    source.gc.external(-transferred);
-    Ok(detached)
-}
-/// The receiver adopts the pages as they are, so they are padded when the source heap checks for near misses.
-unsafe fn scope_beside(source: &Heap) -> Scope {
-    let mut scope = Scope::with_handle(CompiledTrace::new(source));
-    scope.heap.allocator.set_guarded(source.allocator.guarded());
-    scope
-}
-/// Same managed-value and exclusive-access contract as clone_value. The
-/// caller debits the returned transfer charge only after the graph commits.
-unsafe fn clone_transfer(
-    source: &Heap,
-    value: Value,
-    transfer: &[ObjectPtr<BytesObject>],
-) -> Result<(Detached, i64), Error> {
-    // Even an immediate root must process unreachable transfer entries.
-    if transfer.is_empty() {
-        let object = value.0 as *mut ObjectHeader;
-        if !value.is_heap_ref() || validate_header(source, object)? {
-            let program = if value.is_heap_ref() {
-                CompiledTrace::new(source)
-            } else {
-                CompiledTrace::EMPTY
-            };
-            let pages = Some(Allocator::new().detach());
-            return Ok((Detached { pages, root: value, program }, 0));
-        }
-        // A standalone bytes payload needs no graph memo or pending queue.
-        if (*object).type_id() == TYPE_BYTES {
-            let mut scope = scope_beside(source);
-            let target = copy_bytes(&mut scope.heap, object.cast(), false)?;
-            return Ok((scope.detach(Value(target as u64))?, 0));
-        }
+pub unsafe fn clone_value(source: &Heap, value: Value) -> Result<Detached, Error> {
+    let object = value.0 as *mut ObjectHeader;
+    if !value.is_heap_ref() || validate_header(source, object)? {
+        let program = if value.is_heap_ref() { CompiledTrace::new(source) } else { CompiledTrace::EMPTY };
+        return Ok(Detached { pages: Some(Allocator::new().detach()), root: value, program });
     }
-    let mut transfers = HashSet::with_capacity(transfer.len());
-    for bytes in transfer {
-        if !source.allocator.owns_object(bytes.0)
-            || !transfers.insert(bytes.0 as usize)
-            || (*bytes.0).type_id() != TYPE_BYTES
-            || matches!(
-                (*bytes.0.cast::<BytesObject>()).source,
-                BytesSource::Detached
-            )
-            || (*bytes.0).type_and_flags & HF_STATIC != 0
-            || crate::object::shared::is_shared(bytes.0.cast())
-        {
-            return Err(Error::DataClone);
-        }
+    // A standalone bytes payload needs no graph memo or pending queue.
+    if (*object).type_id() == TYPE_BYTES {
+        let mut scope = scope_beside(source);
+        let target = copy_bytes(&mut scope.heap, object.cast(), false)?;
+        return scope.detach(Value(target as u64));
     }
     let mut copier = Copier {
         source,
         scope: scope_beside(source),
-        memo: HashMap::with_capacity(transfer.len().max(8)),
+        memo: HashMap::with_capacity(8),
         pending: Vec::new(),
-        transfers,
         tables: Vec::new(),
         error: None,
     };
     let root = copier.copy(value)?;
-    // Transfer list entries need not be reachable, but are still detached.
-    for bytes in transfer {
-        copier.copy(Value(bytes.0 as u64))?;
-    }
     let trace = copier.scope.heap.gc.types.clone();
     while let Some(object) = copier.pending.pop() {
         trace.trace(object, &mut copier);
@@ -308,20 +257,7 @@ unsafe fn clone_transfer(
     for &table in &copier.tables {
         crate::object::table::rebuild(table).map_err(|_| Error::OutOfMemory)?;
     }
-    // Validation occurs BEFORE transfer commit; no fallible work follows commit.
-    let needs_metadata = super::validate(&copier.scope.heap, root)?;
-    // Storage an in-flight lith:ffi call uses stays put.
-    if transfer.iter().any(|bytes| crate::object::bytes::is_pinned(source, bytes.0.cast())) {
-        return Err(Error::DataClone);
-    }
-    let mut transferred = 0;
-    for bytes in transfer {
-        let from = &mut *bytes.0.cast::<BytesObject>();
-        let to = &mut *(copier.memo[&(bytes.0 as usize)].0 as *mut BytesObject);
-        transferred += transfer_bytes(from, to) as i64;
-    }
-    let result = copier.scope.finish(root, needs_metadata);
-    Ok((result, transferred))
+    copier.scope.detach(root)
 }
 
 /// # Safety
@@ -334,24 +270,11 @@ pub unsafe extern "C" fn lithrt_detach_clone(
     value: Value,
     out: *mut DetachedHandle,
 ) -> Status {
-    detach_clone_into(iso, value, &[], out)
-}
-/// Same pointer contract as lithrt_detach_clone, with clone_value's transfer
-/// preconditions. The public C entry never accepts a transfer list.
-unsafe fn detach_clone_into(
-    iso: *mut lith_abi::Isolate,
-    value: Value,
-    list: &[ObjectPtr<BytesObject>],
-    out: *mut DetachedHandle,
-) -> Status {
     if iso.is_null() || out.is_null() {
         return STATUS_INVALID_ARGUMENT;
     }
-    match clone_transfer(&(*iso.cast::<Isolate>()).heap, value, list) {
-        Ok((detached, transferred)) => {
-            if transferred != 0 {
-                crate::gc::pressure::lithrt_gc_adjust_external_memory(iso, -transferred);
-            }
+    match clone_value(&(*iso.cast::<Isolate>()).heap, value) {
+        Ok(detached) => {
             out.write(detached.into_handle());
             STATUS_OK
         }
@@ -383,13 +306,13 @@ mod tests {
     }
 
     #[test]
-    fn shared_ascii_view_is_flattened_before_transfer() {
+    fn shared_ascii_view_is_flattened_by_the_clone() {
         unsafe {
             let mut h = Heap::new(crate::heap::Mode::Isolate, ptr::null());
             let source = string::from_ascii(&mut h, &[b'x'; 4096], Birth::NoZct);
             let view = string::slice(&mut h, source, 500, 3000, Birth::NoZct);
             assert_ne!((*view).header.type_and_flags & HF_SHARED_ASCII, 0);
-            let detached = clone_value(&mut h, Value(view as u64), &[]).unwrap();
+            let detached = clone_value(&h, Value(view as u64)).unwrap();
             drop(h);
             let mut receiver = Heap::new(crate::heap::Mode::Isolate, ptr::null());
             let v = crate::gc::adopt::adopt(&mut receiver, detached).unwrap();
@@ -400,90 +323,58 @@ mod tests {
     }
 
     #[test]
-    fn immediate_clone_adopts_without_pages_and_still_checks_transfers() {
+    fn immediate_clone_adopts_without_pages() {
         unsafe {
             let mut scope = Scope::with_program(ptr::null());
             let root = Value::number(42.0);
-            let payload = clone_value(&mut scope.heap, root, &[]).unwrap();
+            let payload = clone_value(&scope.heap, root).unwrap();
             assert_eq!(payload.page_count(), 0);
             assert!(payload.program.is_null());
             let mut receiver = Heap::new(crate::heap::Mode::Isolate, ptr::null());
             assert_eq!(crate::gc::adopt::adopt(&mut receiver, payload).unwrap(), root);
-            let mut foreign = Scope::with_program(ptr::null());
-            let bytes = foreign.heap.allocate(TYPE_BYTES, mem::size_of::<BytesObject>(), Birth::NoZct);
-            assert!(!bytes.is_null());
-            (*bytes.cast::<BytesObject>()).source = BytesSource::Inline;
-            assert!(matches!(
-                clone_value(&mut scope.heap, root, &[ObjectPtr::from_header(bytes)]),
-                Err(Error::DataClone)
-            ));
         }
     }
 
     #[test]
-    fn owned_transfer_moves_capacity_not_visible_length() {
-        use crate::{gc::adopt::adopt, heap::Mode, test_support::Program};
-        let program = Program::new();
-        for via_handle in [false, true] {
-            unsafe {
-                let mut source = Isolate::new(&*program.info, 0).unwrap();
-                let p = source.heap.allocate(TYPE_BYTES, mem::size_of::<BytesObject>(), Birth::NoZct);
-                let b = p.cast::<BytesObject>();
-                let data = std::alloc::alloc_zeroed(std::alloc::Layout::array::<u8>(128).unwrap());
-                assert!(!data.is_null());
-                (*b).data = data;
-                (*b).length = 3;
-                (*b).source = BytesSource::Owned { capacity: 128 };
-                source.heap.gc.external(17);
-                source.heap.account_object(p, true);
-                assert_eq!(source.heap.gc.external_bytes, 145);
-                let list = [ObjectPtr::from_header(p)];
-                let payload = if via_handle {
-                    let mut out = DetachedHandle(ptr::null_mut());
-                    let iso = (&mut *source as *mut Isolate).cast();
-                    assert_eq!(detach_clone_into(iso, Value(p as u64), &list, &mut out), STATUS_OK);
-                    Detached::from_handle(out)
-                } else {
-                    clone_value(&mut source.heap, Value(p as u64), &list).unwrap()
-                };
-                assert_eq!(source.heap.gc.external_bytes, 17);
-                let mut receiver = Heap::new(Mode::Isolate, ptr::null());
-                let q = adopt(&mut receiver, payload).unwrap().0 as *mut BytesObject;
-                assert_eq!((*q).data, data);
-                assert_eq!((*q).length, 3);
-                assert_eq!(receiver.gc.external_bytes, 128);
-                let block = crate::object::bytes::detach(&mut receiver, q).unwrap();
-                assert_eq!(receiver.gc.external_bytes, 0);
-                block.release.unwrap()(block.owner);
-            }
+    fn adoption_accounts_the_capacity_of_owned_bytes() {
+        use crate::{gc::adopt::adopt, heap::Mode};
+        unsafe {
+            let mut scope = Scope::with_program(ptr::null());
+            let p = scope.heap.allocate(TYPE_BYTES, mem::size_of::<BytesObject>(), Birth::NoZct);
+            let b = p.cast::<BytesObject>();
+            let data = std::alloc::alloc_zeroed(std::alloc::Layout::array::<u8>(128).unwrap());
+            assert!(!data.is_null());
+            (*b).data = data;
+            (*b).length = 3;
+            (*b).source = BytesSource::Owned { capacity: 128 };
+            let payload = scope.detach(Value(p as u64)).unwrap();
+            let mut receiver = Heap::new(Mode::Isolate, ptr::null());
+            let q = adopt(&mut receiver, payload).unwrap().0 as *mut BytesObject;
+            assert_eq!((*q).data, data);
+            assert_eq!((*q).length, 3);
+            assert_eq!(receiver.gc.external_bytes, 128);
+            let block = crate::object::bytes::detach(&mut receiver, q).unwrap();
+            assert_eq!(receiver.gc.external_bytes, 0);
+            block.release.unwrap()(block.owner);
         }
     }
 
     #[test]
-    fn closure_rejection_rolls_back_transfer_and_leaves_out_untouched() {
-        use crate::{test_support::Program, gc::count, detached::tests::{inline_bytes, cell}};
+    fn closure_rejection_leaves_out_untouched() {
+        use crate::{test_support::Program, gc::count, detached::tests::cell};
         let program = Program::new();
         unsafe {
             // Fixture metadata is exclusively owned during this test.
             let ty = program.info.types.cast_mut().add(22);
             (*ty).kind = ObjectKind::Closure;
             let mut iso = Isolate::new(&*program.info, 0).unwrap();
-            let bytes = inline_bytes(&mut iso.heap, &[1, 2, 3]);
             let closure = count::allocate_slots(&mut iso.heap, TypeId(22), 2, Birth::NoZct);
             closure.add(1).cast::<Value>().write(VAL_UNDEFINED);
             let root = cell(&mut iso.heap, Value(closure as u64));
-            let list = [ObjectPtr::from_header(bytes.cast())];
             let mut out = DetachedHandle(123usize as *mut lith_abi::Detached);
-            let status = detach_clone_into(
-                (&mut *iso as *mut Isolate).cast(),
-                Value(root as u64),
-                &list,
-                &mut out,
-            );
+            let status = lithrt_detach_clone((&mut *iso as *mut Isolate).cast(), Value(root as u64), &mut out);
             assert_eq!(status, STATUS_DATA_CLONE_ERROR);
             assert_eq!(out.0 as usize, 123);
-            assert!(matches!((*bytes).source, BytesSource::Inline));
-            assert_eq!((*bytes).length, 3);
         }
     }
 
@@ -511,7 +402,7 @@ mod tests {
                     STATUS_OK
                 );
             }
-            let payload = clone_value(&mut source.heap, Value(src_map as u64), &[]).unwrap();
+            let payload = clone_value(&source.heap, Value(src_map as u64)).unwrap();
             let mut receiver = Heap::new(Mode::Isolate, ptr::null());
             let dst_map = adopt(&mut receiver, payload).unwrap().0 as *mut TableObject;
             assert_eq!((*dst_map).size, 128);
@@ -565,7 +456,7 @@ mod tests {
                 (*array).data.add(i).write(Value(t as u64));
             }
             let root = Value(array as u64);
-            let payload = clone_value(heap, root, &[]).unwrap();
+            let payload = clone_value(heap, root).unwrap();
             let mut receiver = Heap::new(Mode::Isolate, ptr::null());
             let out = adopt(&mut receiver, payload).unwrap().0 as *mut ArrayObject<Value>;
             let [map2, set2, record2, small2] =
@@ -617,16 +508,11 @@ mod tests {
                     let v = Value(cell(heap, Value::number(i as f64)) as u64);
                     assert_eq!(table::set(heap, map, Value::number(i as f64), v), STATUS_OK);
                 }
-                let bytes = inline_bytes(heap, &[1, 2, 3]);
                 let root = Value(cell(heap, Value(map as u64)) as u64);
                 let walks = heap.allocator.whole_heap_walks.get();
-                let payload = clone_value(heap, root, &[]).unwrap();
+                let payload = clone_value(heap, root).unwrap();
                 assert_eq!(heap.allocator.whole_heap_walks.get(), walks, "clone walked the source heap ({decoys} decoys)");
-                let list = [ObjectPtr::from_header(bytes.cast())];
-                let moved = clone_value(heap, root, &list).unwrap();
-                assert_eq!(heap.allocator.whole_heap_walks.get(), walks, "transfer clone walked the source heap");
                 walks_of_payload.push(payload.pages.as_ref().unwrap().objects().count());
-                drop((payload, moved));
             }
         }
         assert!(walks_of_payload.windows(2).all(|w| w[0] == w[1]), "payload depends on heap size: {walks_of_payload:?}");
@@ -634,7 +520,7 @@ mod tests {
 
     /// adversarial ownership: an edge naming another isolate's object, a freed block of this heap, the interior of
     /// a live small or large object, or a misaligned address is refused with InvalidArgument, and nothing in the source
-    /// changes (counts, the edge itself, a listed transfer's bytes).
+    /// changes (counts, the edge itself).
     #[test]
     fn clone_refuses_foreign_freed_and_interior_edges_without_mutation() {
         use crate::{detached::tests::{cell, inline_bytes}, test_support::Program};
@@ -673,25 +559,14 @@ mod tests {
             for (what, edge) in edges {
                 let holder = cell(heap, VAL_UNDEFINED);
                 let root = Value(cell(heap, Value(holder as u64)) as u64);
-                let bytes = inline_bytes(heap, &[9, 8, 7]);
                 // Last: a collection at an allocation would follow it.
                 holder.add(1).cast::<Value>().write(Value(edge));
                 let counts = |h: *mut ObjectHeader| (*h).ref_count;
                 let before = (counts(holder), counts(small), counts(theirs), heap.allocator.block_count());
-                for transfer in [false, true] {
-                    let list = [ObjectPtr::from_header(bytes.cast())];
-                    let list: &[_] = if transfer { &list } else { &[] };
-                    let result = clone_value(heap, root, list);
-                    assert!(matches!(result, Err(Error::InvalidArgument)), "{what}: not refused");
-                    assert_eq!(holder.add(1).cast::<Value>().read(), Value(edge), "{what}: edge rewritten");
-                    assert!(matches!((*bytes).source, BytesSource::Inline), "{what}: transfer committed");
-                    assert_eq!((*bytes).length, 3);
-                    assert_eq!(
-                        (counts(holder), counts(small), counts(theirs), heap.allocator.block_count()),
-                        before,
-                        "{what}: source mutated"
-                    );
-                }
+                assert!(matches!(clone_value(heap, root), Err(Error::InvalidArgument)), "{what}: not refused");
+                assert_eq!(holder.add(1).cast::<Value>().read(), Value(edge), "{what}: edge rewritten");
+                let after = (counts(holder), counts(small), counts(theirs), heap.allocator.block_count());
+                assert_eq!(after, before, "{what}: source mutated");
                 // Detach the bad edge so the heap tears down cleanly.
                 holder.add(1).cast::<Value>().write(VAL_UNDEFINED);
             }

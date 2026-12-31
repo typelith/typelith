@@ -966,7 +966,7 @@ mod tests {
             graph(&h).stream(|_| Ok(())).unwrap();
             let before = numbered();
             assert_eq!(before, h.allocator.objects().count());
-            let copy = clone_value(&mut h, Value(a as u64), &[]).unwrap();
+            let copy = clone_value(&h, Value(a as u64)).unwrap();
             assert_eq!(numbered(), before);
             let b = adopt::adopt(&mut h, copy).unwrap();
             let fresh: Vec<_> = h.allocator.objects().filter(|&p| (*p).type_and_flags & HF_NUMBERED == 0).collect();
@@ -1045,7 +1045,7 @@ mod tests {
             let mut h = isolated();
             let p = crate::object::shared::new_shared(&mut h, 4096, Birth::Normal);
             let v = Value(p as u64);
-            let copy = clone_value(&mut h, v, &[]).unwrap();
+            let copy = clone_value(&h, v).unwrap();
             let q = adopt::adopt(&mut h, copy).unwrap();
             assert_ne!(q, v);
             h.gc.external(73);

@@ -413,7 +413,7 @@ fn a_clone_shares_the_compiled_program() {
         let mut source = RuntimeHeap::new(Mode::Isolate, ptr::null());
         let handle = native::lithrt_native_new((&mut source as *mut RuntimeHeap).cast(), TYPE_OPAQUE, &TABLE.0);
         ptr::addr_of_mut!((*handle.0.cast::<Handle>()).compiled).write(re.clone());
-        let payload = clone_value(&mut source, handle.value(), &[]).unwrap();
+        let payload = clone_value(&source, handle.value()).unwrap();
         assert_eq!(Arc::strong_count(&re), before + 2);
         std::thread::spawn(move || {
             let mut receiver = RuntimeHeap::new(Mode::Isolate, ptr::null());

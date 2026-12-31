@@ -102,7 +102,7 @@ fn cyclic_clone_preserves_sharing_and_counts() {
             array.data.add(i).write(Value(b as u64));
             count::retain(Value(b as u64));
         }
-        let cloned = clone_value(&mut scope.heap, Value(a as u64), &[]).unwrap();
+        let cloned = clone_value(&scope.heap, Value(a as u64)).unwrap();
         let root = cloned.root.0 as *mut ObjectHeader;
         assert_ne!(root, a);
         let arr = &*root.cast::<ArrayObject<Value>>();
@@ -123,7 +123,7 @@ fn large_array_clone_rebases_storage_and_survives_source_drop() {
         let from = &mut *a.cast::<ArrayObject<Value>>();
         from.data.add(4999).write(Value(b as u64));
         count::retain(Value(b as u64));
-        let detached = clone_value(&mut scope.heap, Value(a as u64), &[]).unwrap();
+        let detached = clone_value(&scope.heap, Value(a as u64)).unwrap();
         let to = &*(detached.root.0 as *mut ArrayObject<Value>);
         assert_ne!(to.data, from.data);
         assert_ne!(to.storage.0, from.storage.0);
@@ -145,7 +145,7 @@ fn a_shortened_array_is_cloned_at_its_length() {
                 let from = &mut *a.cast::<ArrayObject<Value>>();
                 from.data.write(Value::number(0.5));
                 from.length = 1;
-                clone_value(&mut scope.heap, Value(a as u64), &[]).unwrap()
+                clone_value(&scope.heap, Value(a as u64)).unwrap()
             };
             let (fresh, shortened) = (clone_of(1), clone_of(100_000));
             assert_eq!(shortened.page_count(), fresh.page_count());
@@ -165,7 +165,7 @@ fn an_array_with_an_undefined_suffix_keeps_its_length_and_extension() {
         from.ext = shared;
         count::retain(shared);
         count::retain(shared);
-        let detached = clone_value(&mut scope.heap, Value(a as u64), &[]).unwrap();
+        let detached = clone_value(&scope.heap, Value(a as u64)).unwrap();
         let to = &*(detached.root.0 as *mut ArrayObject<Value>);
         assert_eq!((to.length, to.capacity), (100_000, from.capacity));
         assert_eq!(to.ext, *to.data);
@@ -183,7 +183,7 @@ fn class_type_and_scalar_slots_survive_clone() {
         (*p).type_and_flags |= HF_READ_ONLY;
         p.add(1).cast::<Value>().add(1).write(VAL_TRUE);
         p.add(1).cast::<u64>().add(2).write(0xdead_beef_1234_5678);
-        let detached = clone_value(&mut scope.heap, Value(p as u64), &[]).unwrap();
+        let detached = clone_value(&scope.heap, Value(p as u64)).unwrap();
         let q = detached.root.0 as *mut ObjectHeader;
         assert_eq!(q.add(1).cast::<Value>().read(), VAL_NULL);
         assert_eq!(q.add(1).cast::<Value>().add(1).read(), VAL_TRUE);
@@ -209,70 +209,37 @@ fn static_readonly_reference_is_not_copied_or_written() {
             .unwrap();
         let mut scope = Scope::with_program(ptr::null());
         let root = cell(&mut scope.heap, Value(p as u64));
-        let cloned = clone_value(&mut scope.heap, Value(root as u64), &[]).unwrap();
+        let cloned = clone_value(&scope.heap, Value(root as u64)).unwrap();
         assert_eq!(edge(cloned.root.0 as *mut ObjectHeader), Value(p as u64));
         assert_eq!((*p).ref_count, IMMORTAL_COUNT);
     }
 }
+/// By the program that built the payload, and by another one, which copies the graph around the bytes.
 #[test]
-fn transfer_external_zero_copy_and_exactly_once_finalizer_after_adopt() {
-    let program = Program::new();
-    let counter = AtomicUsize::new(0);
-    let mut data = [4, 5, 6];
-    unsafe {
-        let mut iso = Isolate::new(&*program.info, 0).unwrap();
-        let bytes = external_bytes(&mut iso.heap, &counter, &mut data);
-        let original = (*bytes).data;
-        let cloned = clone_value(
-            &mut iso.heap,
-            Value(bytes as u64),
-            &[ObjectPtr::from_header(bytes.cast())],
-        )
-        .unwrap();
-        assert!(matches!((*bytes).source, BytesSource::Detached));
-        assert!((*bytes).data.is_null());
-        assert_eq!((*bytes).length, 0);
-        let mut receiver = Isolate::new(&*program.info, 0).unwrap();
-        let root = adopt(&mut receiver.heap, cloned).unwrap();
-        assert_eq!((*(root.0 as *mut BytesObject)).data, original);
-        drop(iso);
-        assert_eq!(counter.load(Ordering::SeqCst), 0);
-        drop(receiver);
-        assert_eq!(counter.load(Ordering::SeqCst), 1);
-    }
-}
-#[test]
-fn transfer_inline_and_unreachable_entries_detach_only_on_success() {
-    unsafe {
-        let mut scope = Scope::with_program(ptr::null());
-        let a = inline_bytes(&mut scope.heap, &[9, 8, 7]);
-        let b = inline_bytes(&mut scope.heap, &[6]);
-        let list = [
-            ObjectPtr::from_header(a.cast()),
-            ObjectPtr::from_header(b.cast()),
-        ];
-        let cloned = clone_value(&mut scope.heap, Value(a as u64), &list).unwrap();
-        assert!((*a).data.is_null());
-        assert!((*b).data.is_null());
-        drop(scope);
-        let to = &*(cloned.root.0 as *const BytesObject);
-        assert_eq!(core::slice::from_raw_parts(to.data, to.length), &[9, 8, 7]);
-    }
-}
-#[test]
-fn duplicate_transfer_rejected_without_mutation() {
-    unsafe {
-        let mut scope = Scope::with_program(ptr::null());
-        let p = inline_bytes(&mut scope.heap, &[1]);
-        let list = [
-            ObjectPtr::from_header(p.cast()),
-            ObjectPtr::from_header(p.cast()),
-        ];
-        assert!(matches!(
-            clone_value(&mut scope.heap, VAL_NULL, &list),
-            Err(Error::DataClone)
-        ));
-        assert_eq!((*p).length, 1);
+fn adoption_moves_external_bytes_and_releases_them_once() {
+    let (own, other) = (Program::new(), Program::new());
+    let literal = StaticAscii::new(*b"lit");
+    for receiver in [&own, &other] {
+        let counter = AtomicUsize::new(0);
+        let mut data = [4, 5, 6];
+        let original = data.as_mut_ptr();
+        unsafe {
+            let mut scope = Scope::with_program(&*own.info);
+            let bytes = Value(external_bytes(&mut scope.heap, &counter, &mut data) as u64);
+            // The static edge makes the payload one of its program.
+            let array = count::allocate_array(&mut scope.heap, TYPE_VALUE_ARRAY, 2, Birth::NoZct).cast::<ArrayObject<Value>>();
+            (*array).length = 2;
+            (*array).data.write(bytes);
+            count::retain(bytes);
+            (*array).data.add(1).write(Value(literal.ptr().0 as u64));
+            let payload = scope.detach(Value(array as u64)).unwrap();
+            let mut iso = Isolate::new(&*receiver.info, 0).unwrap();
+            let array = adopt(&mut iso.heap, payload).unwrap().0 as *mut ArrayObject<Value>;
+            assert_eq!((*((*array).data.read().0 as *mut BytesObject)).data, original);
+            assert_eq!(counter.load(Ordering::SeqCst), 0);
+            drop(iso);
+            assert_eq!(counter.load(Ordering::SeqCst), 1);
+        }
     }
 }
 #[test]
@@ -335,7 +302,7 @@ fn table_clone_preserves_seed_order_tombstones_shared_keys_and_cycles() {
         count::retain(Value(p as u64));
         count::retain(Value(child as u64));
         count::retain(Value(child as u64));
-        let cloned = clone_value(&mut scope.heap, Value(p as u64), &[]).unwrap();
+        let cloned = clone_value(&scope.heap, Value(p as u64)).unwrap();
         let q = &*(cloned.root.0 as *const TableObject);
         assert_eq!(q.seed, (*p).seed);
         assert_eq!(q.length, 3);
@@ -364,7 +331,7 @@ fn deep_chain_clone_is_iterative() {
         for _ in 0..20000 {
             root = Value(cell(&mut scope.heap, root) as u64);
         }
-        let cloned = clone_value(&mut scope.heap, root, &[]).unwrap();
+        let cloned = clone_value(&scope.heap, root).unwrap();
         let mut cursor = cloned.root;
         for _ in 0..20000 {
             cursor = edge(cursor.0 as *mut ObjectHeader);
@@ -457,7 +424,7 @@ fn native_non_send_detach_and_native_clone_are_rejected_and_finalized() {
         let mut scope = Scope::with_program(ptr::null());
         let p = native_object(&mut scope, &counter, false);
         assert!(matches!(
-            clone_value(&mut scope.heap, Value(p as u64), &[]),
+            clone_value(&scope.heap, Value(p as u64)),
             Err(Error::DataClone)
         ));
         assert!(matches!(
@@ -673,10 +640,10 @@ fn cross_program_adopt_remaps_sab_typed_array_std_brands_and_anon_records() {
 
         // Non-cloneable std brand (Promise) must be rejected across programs.
         let prom = crate::object::slot::new(&mut src_iso.heap, TypeId(30), Birth::NoZct);
-        assert!(matches!(clone_value(&mut src_iso.heap, Value(prom as u64), &[]), Err(Error::DataClone)));
+        assert!(matches!(clone_value(&src_iso.heap, Value(prom as u64)), Err(Error::DataClone)));
 
         // Clone and adopt the full message into the heterogeneous destination program.
-        let detached = clone_value(&mut src_iso.heap, Value(msg as u64), &[]).unwrap();
+        let detached = clone_value(&src_iso.heap, Value(msg as u64)).unwrap();
         let adopted = adopt(&mut dst_iso.heap, detached).unwrap();
         let rec = adopted.0 as *mut TableObject;
         assert_eq!((*rec).header.type_id(), TYPE_RECORD);
@@ -724,10 +691,10 @@ fn cross_program_adopt_remaps_sab_typed_array_std_brands_and_anon_records() {
         };
         let start = field(&dst_types[28], dst_tas, KEY_ENV.ptr());
         (*start).value = VAL_UNDEFINED;
-        let invalid = clone_value(&mut dst_iso.heap, Value(dst_u8 as u64), &[]).unwrap();
+        let invalid = clone_value(&dst_iso.heap, Value(dst_u8 as u64)).unwrap();
         assert_eq!(adopt(&mut src_iso.heap, invalid), Err(Error::InvalidArgument));
         (*start).value = Value::number(4.0);
-        let reply = clone_value(&mut dst_iso.heap, Value(dst_u8 as u64), &[]).unwrap();
+        let reply = clone_value(&dst_iso.heap, Value(dst_u8 as u64)).unwrap();
         let back = adopt(&mut src_iso.heap, reply).unwrap().0 as *mut ObjectHeader;
         assert_eq!((*back).type_id(), TypeId(26));
         let state = (*back.add(1).cast::<Slot>().add(2)).value.0 as *mut ObjectHeader;
@@ -776,23 +743,19 @@ fn stack_header_cannot_escape_as_a_static_literal() {
         let value = Value(ptr::from_ref(&header) as u64);
         let root = cell(&mut source.heap, value);
         for input in [value, Value(root as u64)] {
-            assert!(matches!(clone_value(&mut source.heap, input, &[]), Err(Error::InvalidArgument)));
+            assert!(matches!(clone_value(&source.heap, input), Err(Error::InvalidArgument)));
         }
     }
 }
 
 #[test]
-fn promise_rejection_precedes_transfer_commit() {
+fn promise_is_not_cloned() {
     let mut program = Program::new();
     program._types[22].flags = STD_BRAND_PROMISE << TYPE_STD_BRAND_SHIFT;
     unsafe {
         let mut scope = Scope::with_program(&*program.info);
         let p = crate::object::slot::new(&mut scope.heap, TypeId(22), Birth::NoZct);
-        let bytes = inline_bytes(&mut scope.heap, &[1]);
-        let list = [ObjectPtr::from_header(bytes.cast())];
-        let result = clone_value(&mut scope.heap, Value(p as u64), &list);
-        assert!(matches!((*bytes).source, BytesSource::Inline));
-        assert!(matches!(result, Err(Error::DataClone)));
+        assert!(matches!(clone_value(&scope.heap, Value(p as u64)), Err(Error::DataClone)));
     }
 }
 
@@ -812,7 +775,7 @@ fn boxed_i32_cross_program_copy_is_a_writable_leaf() {
         (*array).data.write(Value(boxed as u64));
         count::retain(Value(boxed as u64));
         (*array).data.add(1).write(Value(literal.ptr().0 as u64));
-        let payload = clone_value(&mut scope.heap, Value(array as u64), &[]).unwrap();
+        let payload = clone_value(&scope.heap, Value(array as u64)).unwrap();
         let mut dest = Isolate::new(&*b.info, 0).unwrap();
         let array = adopt(&mut dest.heap, payload).unwrap().0 as *mut ArrayObject<Value>;
         let copied = (*array).data.read().0 as *mut ObjectHeader;
@@ -829,7 +792,7 @@ fn cloned_heap_string_drops_read_only() {
         let mut scope = Scope::with_program(ptr::null());
         let p = crate::object::string::from_ascii(&mut scope.heap, b"writable clone", Birth::NoZct).cast::<ObjectHeader>();
         (*p).type_and_flags |= HF_READ_ONLY;
-        let cloned = clone_value(&mut scope.heap, Value(p as u64), &[]).unwrap();
+        let cloned = clone_value(&scope.heap, Value(p as u64)).unwrap();
         assert_ne!(cloned.root, Value(p as u64));
         assert_eq!((*cloned.root.as_ptr::<ObjectHeader>()).type_and_flags & HF_READ_ONLY, 0);
         assert_ne!((*p).type_and_flags & HF_READ_ONLY, 0);
@@ -908,7 +871,7 @@ fn anon_to_record_preserves_interleaved_property_insertion_order() {
             (&raw mut src_iso.heap).cast(), obj_val, KEY_POST.ptr(), Value::number(5.0), 3,
         ));
 
-        let detached = clone_value(&mut src_iso.heap, obj_val, &[]).unwrap();
+        let detached = clone_value(&src_iso.heap, obj_val).unwrap();
         let adopted = adopt(&mut dst_iso.heap, detached).unwrap();
         let keys_arr = crate::object::ext::own_keys(&mut dst_iso.heap, adopted, Birth::NoZct);
         assert_eq!((*keys_arr).length, 5);
