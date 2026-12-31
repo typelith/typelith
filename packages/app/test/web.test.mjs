@@ -33,6 +33,24 @@ test("aborting locale subscription settles pending read and detaches listeners",
   assert.equal(getEventListeners(window, "focus").length, 0);
 });
 
+test("a locale subscription keeps the last change nobody has read, and ignores an event without a change", async t => {
+  globalThis.window = new EventTarget();
+  let language = "en-US";
+  t.mock.method(Intl.DateTimeFormat.prototype, "resolvedOptions", () => ({ locale: language, timeZone: "UTC", hour12: false }));
+  const feed = app.watchLocale();
+  const change = (to, event) => {
+    language = to;
+    window.dispatchEvent(new Event(event));
+  };
+  change("en-US", "focus");
+  change("de-AT", "languagechange");
+  change("ja-JP", "focus");
+  const reader = feed[Symbol.asyncIterator]();
+  assert.equal((await reader.next()).value.language, "ja-JP");
+  await feed.close();
+  assert.equal((await reader.next()).done, true);
+});
+
 test("dialog and safe external launch", async () => {
   const calls = [];
   globalThis.window = {

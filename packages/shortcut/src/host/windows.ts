@@ -7,7 +7,8 @@
 //   `changes()` yields nothing and ends on close. A chord another program already holds is SYSTEM_POLICY
 //   (ERROR_HOTKEY_ALREADY_REGISTERED).
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed } from "@lapisui/capability-types";
+import { PlatformError } from "@lapisui/capability-types";
+import { queued } from "@lapisui/capability-types/feed";
 import { Worker } from "lith:worker";
 import { PostThreadMessageW } from "../gen/windows.gen.js";
 import { registerAppShortcut } from "./app.js";
@@ -106,22 +107,6 @@ class HotkeyThread {
 let current: HotkeyThread | null = null;
 let nextId = 1;
 
-function ended(signal: AbortSignal): Feed<string> {
-  const end = Promise.withResolvers<void>();
-  const close = async (): Promise<void> => { end.resolve(); };
-  if (signal.aborted) end.resolve();
-  else signal.addEventListener("abort", () => { end.resolve(); }, { once: true });
-  return {
-    close, [Symbol.asyncDispose]: close,
-    [Symbol.asyncIterator]() {
-      return {
-        async next(): Promise<IteratorResult<string>> { await end.promise; return { done: true, value: undefined }; },
-        async return(): Promise<IteratorResult<string>> { await close(); return { done: true, value: undefined }; },
-      };
-    },
-  };
-}
-
 export async function registerShortcut(
   accelerator: string, handler: () => void, options: Contract.ShortcutOptions = {},
 ): Promise<Contract.ShortcutRegistration> {
@@ -158,7 +143,7 @@ export async function registerShortcut(
   })();
   return {
     effectiveAccelerator: hotkey.accelerator,
-    changes: () => ended(lifetime.signal),
+    changes: () => queued(async () => {}, lifetime.signal),
     close, [Symbol.asyncDispose]: close,
   };
 }

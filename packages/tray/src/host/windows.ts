@@ -10,6 +10,7 @@
 // - The icon keeps the process alive until close().
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
+import { type EventFeed, queuedFeed } from "@lapisui/capability-types/feed";
 import { Worker } from "lith:worker";
 import { PostMessageW } from "../gen/windows.gen.js";
 import { NativeBlock } from "@typelith/bindgen-windows/win32";
@@ -40,36 +41,22 @@ async function changeOf(options: Partial<Contract.TrayOptions>): Promise<Partial
 
 /** Subscribers of one icon's events: each events() call gets every event from then on, until it or the icon closes. */
 class Events {
-  readonly #queues = new Set<{ items: Contract.TrayEvent[]; wake: (() => void) | null; done: boolean }>();
+  readonly #feeds = new Set<EventFeed<Contract.TrayEvent>>();
   #ended = false;
 
   emit(event: Contract.TrayEvent): void {
-    for (const q of this.#queues) { q.items.push(event); q.wake?.(); }
+    for (const feed of this.#feeds) feed.push(event);
   }
 
   end(): void {
     this.#ended = true;
-    for (const q of this.#queues) { q.done = true; q.wake?.(); }
+    for (const feed of this.#feeds) feed.end();
   }
 
   feed(): Feed<Contract.TrayEvent> {
-    const q = { items: [] as Contract.TrayEvent[], wake: null as (() => void) | null, done: this.#ended };
-    this.#queues.add(q);
-    const close = async (): Promise<void> => { q.done = true; this.#queues.delete(q); q.wake?.(); };
-    return {
-      close, [Symbol.asyncDispose]: close,
-      [Symbol.asyncIterator]() {
-        return {
-          async next(): Promise<IteratorResult<Contract.TrayEvent>> {
-            while (q.items.length === 0 && !q.done) await new Promise<void>(resolve => { q.wake = resolve; });
-            q.wake = null;
-            const value = q.items.shift();
-            return value === undefined ? { done: true, value: undefined } : { done: false, value };
-          },
-          async return(): Promise<IteratorResult<Contract.TrayEvent>> { await close(); return { done: true, value: undefined }; },
-        };
-      },
-    };
+    const feed: EventFeed<Contract.TrayEvent> = queuedFeed<Contract.TrayEvent>(() => { this.#feeds.delete(feed); });
+    if (this.#ended) feed.end(); else this.#feeds.add(feed);
+    return feed;
   }
 }
 
