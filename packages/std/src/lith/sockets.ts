@@ -672,7 +672,7 @@ export function connect(
     info: infoFromConnection(conn),
   }));
   const streams = createDeferredSocketStreams(connecting, allowHalfOpen);
-  return new Socket({
+  return new SocketImpl({
     readable: streams.readable,
     writable: streams.writable,
     opened: streams.opened,
