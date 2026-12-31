@@ -967,6 +967,7 @@
 {"name":"own/type-predicate-param-push","src":"53c50862617519b7","exit":0}
 {"name":"own/typed-array-detached","src":"da75c590003cc820","exit":0}
 {"name":"own/typed-array-spread","src":"6784a1d14b095bd4","exit":0}
+{"name":"own/typed-view-window","src":"109094ff2c41fec4","exit":0}
 {"name":"own/typed-length-internal","src":"ac1190ee8fed631f","exit":0}
 {"name":"own/typedarray-arraylike-ctor","src":"58529af65d18add2","exit":0}
 {"name":"own/typedarray-b1","src":"4dc45863b9b6fcd8","exit":0}

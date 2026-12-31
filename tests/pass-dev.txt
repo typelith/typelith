@@ -1220,6 +1220,7 @@ own/typed-element-direct
 own/typed-length-internal
 own/typed-missing-member
 own/typed-u8-hot
+own/typed-view-window
 own/typedarray-arraylike-ctor
 own/typedarray-b1
 own/typedarray-bulk
