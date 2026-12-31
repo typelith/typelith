@@ -5,13 +5,11 @@ use std::vec::Vec;
 const MH_MAGIC_64: u32 = 0xfeed_facf;
 const LC_SEGMENT_64: u32 = 0x19;
 const LC_UUID: u32 = 0x1b;
-/// `S_ZEROFILL`, `S_GB_ZEROFILL`, `S_THREAD_LOCAL_ZEROFILL`: no bytes in the file.
-const ZEROFILL: [u32; 3] = [0x1, 0xc, 0x12];
-const SECTION_TYPE: u32 = 0xff;
+const DWARF: &[u8] = b"__DWARF";
 
 pub struct MachO<'a> {
-    /// (segment name, section name, contents).
-    sections: Vec<(&'a [u8], &'a [u8], &'a [u8])>,
+    /// The sections of the segment `__DWARF`: (name, contents).
+    sections: Vec<(&'a [u8], &'a [u8])>,
 }
 
 fn u32_at(b: &[u8], at: usize) -> Option<u32> {
@@ -57,52 +55,38 @@ pub fn uuid(image: &[u8]) -> Option<[u8; 16]> {
 }
 
 impl<'a> MachO<'a> {
-    /// `None` for anything that is not a thin 64-bit little-endian Mach-O (fat files included) or whose load commands
-    /// run out of the file.
+    /// `None` for anything that is not a thin 64-bit little-endian Mach-O (fat files included) or whose load commands or
+    /// debug sections run out of the file. The other segments are not looked at: a dSYM repeats the section headers of the
+    /// program without their contents, with sizes that can be larger than the whole file.
     pub fn parse(file: &'a [u8]) -> Option<MachO<'a>> {
         let commands = load_commands(file)?;
         let mut sections = Vec::new();
         for (cmd, body) in commands {
-            if cmd == LC_SEGMENT_64 {
-                let segment = name16(body, 8)?;
+            if cmd == LC_SEGMENT_64 && name16(body, 8)? == DWARF {
                 let nsects = u32_at(body, 64)? as usize;
                 for i in 0..nsects {
                     let s = 72usize.checked_add(i.checked_mul(80)?)?;
                     let name = name16(body, s)?;
                     let sec_size = usize::try_from(u64_at(body, s.checked_add(40)?)?).ok()?;
                     let offset = u32_at(body, s.checked_add(48)?)? as usize;
-                    let flags = u32_at(body, s.checked_add(64)?)?;
-                    let data = if ZEROFILL.contains(&(flags & SECTION_TYPE)) {
-                        &file[..0]
-                    } else {
-                        file.get(offset..offset.checked_add(sec_size)?)?
-                    };
-                    sections.push((segment, name, data));
+                    sections.push((name, file.get(offset..offset.checked_add(sec_size)?)?));
                 }
             }
         }
         Some(MachO { sections })
     }
 
-    /// The contents of `segment,section`; empty when absent.
-    pub fn section(&self, segment: &str, section: &str) -> &'a [u8] {
-        self.sections
-            .iter()
-            .find(|(g, n, _)| *g == segment.as_bytes() && *n == section.as_bytes())
-            .map_or(&[], |(_, _, d)| d)
-    }
-
     /// True if `__DWARF` carries GNU-style compressed `__zdebug_*` sections that this reader does not decompress.
     pub fn has_compressed_debug(&self) -> bool {
-        self.sections.iter().any(|(g, n, _)| *g == b"__DWARF" && n.starts_with(b"__zdebug_"))
+        self.sections.iter().any(|(n, _)| n.starts_with(b"__zdebug_"))
     }
 
     /// `__DWARF,<name>`, where `name` is the ELF section name (`.debug_line`) in Mach-O spelling: `__` instead of `.`,
-    /// cut to the 16 bytes a section name has (`.debug_str_offsets` → `__debug_str_offs`).
+    /// cut to the 16 bytes a section name has (`.debug_str_offsets` → `__debug_str_offs`). Empty when absent.
     pub fn dwarf(&self, elf_name: &str) -> &'a [u8] {
         let mut name = std::string::String::from("__");
         name.push_str(elf_name.trim_start_matches('.'));
         name.truncate(16);
-        self.section("__DWARF", &name)
+        self.sections.iter().find(|(n, _)| *n == name.as_bytes()).map_or(&[], |(_, d)| d)
     }
 }

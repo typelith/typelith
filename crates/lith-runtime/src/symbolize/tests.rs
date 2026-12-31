@@ -297,6 +297,29 @@ fn mach_o_dsym_belongs_to_the_executable_with_its_uuid() {
     assert!(same_uuid(&whole[..32 + commands], &whole));
 }
 
+/// What LLVM's dsymutil 23.1.5 makes of a program for macOS 14.0 with one function in main.ts and 64 KiB of code without
+/// lines: 8.6 kB, in which `__TEXT,__text` has the offset 0 and a size of 65572 bytes.
+const DSYM: &[u8] = include_bytes!("../../tests/fixtures/smaller-than-its-code.dsym");
+
+#[test]
+fn mach_o_dsym_may_be_smaller_than_the_code_it_describes() {
+    assert_eq!(symbolize_in(DSYM, 0, &[0x289, 0x295]), vec![frame(3, 9), frame(4, 3)]);
+    assert_eq!(symbolize_in(DSYM, 0x4000, &[0x4289]), vec![frame(3, 9)]);
+}
+
+#[test]
+fn mach_o_debug_section_past_the_end_is_not_parsed() {
+    let small = dsym(None);
+    for image in [DSYM, &small] {
+        assert!(macho::MachO::parse(image).is_some());
+        assert!(macho::MachO::parse(&image[..image.len() - 1]).is_none(), "the last debug section is cut");
+        assert_eq!(symbolize_in(&image[..image.len() - 1], 0, &[0x289, 0x1005]), vec![]);
+    }
+    let mut far = small.clone();
+    far[32 + 72 + 40..][..8].copy_from_slice(&u64::MAX.to_le_bytes()); // the size of the first section
+    assert!(macho::MachO::parse(&far).is_none(), "offset and size overflow");
+}
+
 #[test]
 fn malformed_mach_o_is_not_parsed() {
     let mut image = dsym(Some([1; 16]));
