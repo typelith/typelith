@@ -121,6 +121,10 @@ mod unsupported {
         false
     }
 
+    pub fn presents() -> Option<bool> {
+        None
+    }
+
     pub fn post_mouse(
         _pid: u32,
         _window_number: u32,

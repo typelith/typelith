@@ -84,12 +84,14 @@ export function pixelDiff(before: Uint8Array, after: Uint8Array) {
 }
 
 /** What the system answered the injector about this login session. */
-export interface OsAccess { readonly preflight: boolean; readonly screenLocked?: boolean }
+export interface OsAccess { readonly preflight: boolean; readonly screenLocked?: boolean; readonly presents?: boolean | null }
 
 /** Why OS events and real frames cannot be had here, or null. */
 export function refusal(access: OsAccess): string | null {
   if (!access.preflight) return "no access to OS events: allow it in System Settings, Privacy & Security, Accessibility";
   if (access.screenLocked) return "no unlocked screen: nothing is presented while the desktop session is locked";
+  // null is no clear answer: then the test runs, and says itself what it misses
+  if (access.presents === false) return "no display that shows frames: Metal reports every frame of a plain window as not shown";
   return null;
 }
 

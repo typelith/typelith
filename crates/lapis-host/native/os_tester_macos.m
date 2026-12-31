@@ -1,5 +1,7 @@
 #import "os_tester_macos.h"
 #import <AppKit/AppKit.h>
+#import <Metal/Metal.h>
+#import <QuartzCore/CAMetalLayer.h>
 #import <mach/mach_time.h>
 #import <os/lock.h>
 #import <sys/resource.h>
@@ -251,6 +253,61 @@ int tester_occlude(uint64_t session, bool occluded) {
 #endif
 
 bool tester_preflight(void) { return CGPreflightPostEventAccess(); }
+// Whether this machine shows frames at all: a plain window and layer, nothing of the renderer. Metal gives a time to each
+// drawable that was shown. 1: one was. 0: all of them were reported as not shown. -1: no clear answer. On the main thread.
+int tester_presents(void) {
+  enum { Frames = 10 };
+  @autoreleasepool {
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+    id<MTLCommandQueue> queue = [device newCommandQueue];
+    if (!queue) return -1;
+    [NSApplication sharedApplication];
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+    NSWindow *win = [[NSWindow alloc] initWithContentRect:NSMakeRect(40, 40, 64, 64) styleMask:NSWindowStyleMaskBorderless
+                                                  backing:NSBackingStoreBuffered defer:NO];
+    win.releasedWhenClosed = NO;
+    win.level = NSFloatingWindowLevel;
+    CAMetalLayer *layer = [CAMetalLayer layer];
+    layer.device = device;
+    layer.drawableSize = CGSizeMake(64, 64);
+    win.contentView.layer = layer;
+    win.contentView.wantsLayer = YES;
+    [win orderFrontRegardless];
+    __block int shown = 0, reported = 0;
+    int sent = 0, seen = 0, answers = 0;
+    uint64_t deadline = tester_now_ns() + 5000000000;
+    while (!seen && answers < Frames && tester_now_ns() < deadline) {
+      @autoreleasepool {
+        id<CAMetalDrawable> drawable = sent < Frames ? [layer nextDrawable] : nil;
+        if (drawable) {
+          MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
+          pass.colorAttachments[0].texture = drawable.texture;
+          pass.colorAttachments[0].loadAction = MTLLoadActionClear;
+          pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+          pass.colorAttachments[0].clearColor = MTLClearColorMake(sent % 2, 0, 0, 1);
+          id<MTLCommandBuffer> cb = [queue commandBuffer];
+          [[cb renderCommandEncoderWithDescriptor:pass] endEncoding];
+          [drawable addPresentedHandler:^(id<MTLDrawable> frame) {
+            os_unfair_lock_lock(&lock);
+            ++reported;
+            if (frame.presentedTime > 0) ++shown;
+            os_unfair_lock_unlock(&lock);
+          }];
+          [cb presentDrawable:drawable];
+          [cb commit];
+          ++sent;
+        }
+        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.02, false);
+      }
+      os_unfair_lock_lock(&lock);
+      seen = shown;
+      answers = reported;
+      os_unfair_lock_unlock(&lock);
+    }
+    [win orderOut:nil];
+    return seen ? 1 : answers == Frames ? 0 : -1;
+  }
+}
 bool tester_screen_locked(void) {
   CFDictionaryRef dict = CGSessionCopyCurrentDictionary();
   if (!dict) return false;

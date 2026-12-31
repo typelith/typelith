@@ -126,7 +126,7 @@ test("keyCompletion waits for keyUp delivery instead of returning immediately on
 });
 
 test("a refusal of the system is a missing environment, not a failure", () => {
-  assert.equal(refusal({ preflight: true, screenLocked: false }), null);
-  for (const access of [{ preflight: false }, { preflight: true, screenLocked: true }])
+  for (const presents of [true, null, undefined]) assert.equal(refusal({ preflight: true, screenLocked: false, presents }), null);
+  for (const access of [{ preflight: false }, { preflight: true, screenLocked: true }, { preflight: true, presents: false }])
     assert.equal(skipKind("NOT RUN: " + refusal(access), "darwin", {}), "environment");
 });

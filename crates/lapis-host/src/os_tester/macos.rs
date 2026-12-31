@@ -17,6 +17,7 @@ extern "C" {
     fn tester_reset();
     fn tester_preflight() -> bool;
     fn tester_screen_locked() -> bool;
+    fn tester_presents() -> i32;
     fn tester_mouse(
         pid: u32,
         win: u32,
@@ -144,6 +145,15 @@ pub fn preflight_access() -> bool {
 }
 pub fn screen_locked() -> bool {
     unsafe { tester_screen_locked() }
+}
+/// Whether the display shows the frames of a plain Metal window; `None` when the system gives no clear answer. On the main thread.
+pub fn presents() -> Option<bool> {
+    // SAFETY: takes nothing and keeps nothing; it opens and closes a window of its own on the thread that calls it.
+    match unsafe { tester_presents() } {
+        1 => Some(true),
+        0 => Some(false),
+        _ => None,
+    }
 }
 
 fn posted(ns: u64) -> Result<u64, String> {
