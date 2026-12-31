@@ -225,7 +225,7 @@ export class InspectorGateway {
       if (file === undefined) continue;
       const url = fileUrl(file);
       const sites = (functions.get(key) ?? []).map(inst => ({
-        def: inst.func.defIdx, rows: debugRows(inst.func.body, new DebugInfo(key, inst.module.lineStarts, bytes)),
+        def: inst.func.defIdx, rows: debugRows(inst.func.body, new DebugInfo(key, inst.module.lineStarts, bytes), key),
       }));
       const image = { key, generation, url, sites, hash: sha256Bytes(bytes), source: new TextDecoder().decode(bytes) };
       this.images.push(image);

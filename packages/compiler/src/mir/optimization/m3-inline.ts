@@ -374,10 +374,8 @@ function cloneCall(
         ? capture : body.newValue(VK_INST, t, -1));
     }
   }
-  const importSite = src.debugScopes || src.debugSSA ? body.importDebug(src, vals, callee.module) : undefined;
-  // The bindings of -g belong to the caller's own scope, so there a copy has a place in the caller's file.
-  const place = importSite === undefined ? copiedPlace(body, src, callee, site)
-    : (at: number) => at >= 0 && caller.module.moduleKey === callee.module.moduleKey ? at : site;
+  const place = copiedPlace(body, src, callee, site);
+  const importSite = src.debugScopes || src.debugSSA ? body.importDebug(src, vals, place) : undefined;
   for (const b of blocks) {
     const d = dest.get(b)!;
     for (const j of src.instsOf(b)) {

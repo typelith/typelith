@@ -13,7 +13,7 @@ import { guardObjectWrite, objectValueSlot } from "../objects/m5-object-slot.ts"
 // handler with the exception value as the phi argument of its single block parameter). Adapter entries are in m5-thunks.ts, dispatch tables by property name / selector in m5-tables.ts.
 
 import type { MirInstance } from "../../mir/optimization/m3-instantiate.ts";
-import { type DebugInline, FK_CTOR, FK_INIT, FK_METHOD, FK_NORMAL, type Edge } from "../../mir/ir/body.ts";
+import { FK_CTOR, FK_INIT, FK_METHOD, FK_NORMAL, type Edge } from "../../mir/ir/body.ts";
 import { computeCfg, computeUseCounts } from "../../mir/analysis/derived.ts";
 import { classSlotReps, deletableField, hiddenField } from "../../mir/ir/object-layout.ts";
 import { fieldGuardBeforeRetain } from "../../mir/legalization/drc-plan.gen.ts";
@@ -119,19 +119,6 @@ export class FuncEmitter {
 
   private readonly inspect: DebugInfo | undefined;
   private maxRoots = 0;
-  private readonly inlineScopes = new Map<DebugInline, number>();
-
-  private variableScope(id: number): number {
-    const origin = this.body.debugOrigins!.get(id)!;
-    const parent = this.dwarf!.scope;
-    if (origin.inline === undefined) return parent;
-    let scope = this.inlineScopes.get(origin.inline);
-    if (scope === undefined) {
-      scope = this.cg.unit.debug!.lexicalScope(parent, origin.site, origin.inline);
-      this.inlineScopes.set(origin.inline, scope);
-    }
-    return scope;
-  }
 
   private readonly pollBoxes = new Set<number>();
   private dwarf: { scope: number; bindings: Map<number, { id: number; type: string }> } | undefined;
@@ -244,7 +231,7 @@ export class FuncEmitter {
     const cg = this.cg;
     const { moduleKey } = this.inst.module, { line, col } = this.inspect!.position(site), coroutine = this.inst.func.coroStep === true;
     const flags = (moduleKey.endsWith(".tsx") ? INSPECT_TSX : 0) | (coroutine ? INSPECT_COROUTINE : 0);
-    const texts = [debugRows(this.body, this.inspect!), moduleKey, splitDefKey(this.inst.defKey as DefKey).declPath];
+    const texts = [debugRows(this.body, this.inspect!, moduleKey), moduleKey, splitDefKey(this.inst.defKey as DefKey).declPath];
     const known = `lith_inspect.${symbol}`, fn = llGlobal(known);
     cg.unit.defineGlobal(known, `${fn} = private unnamed_addr constant ${cg.codec.layout.LL_INSPECT_FUNCTION} { ${texts.map(text => `ptr ${cg.unit.strConst(text)}`).join(", ")}, ` +
       `i32 ${epoch}, i32 ${this.inst.func.defIdx}, i32 ${line - 1}, i32 ${col - 1}, i32 ${flags} }, align 8`);
@@ -297,18 +284,18 @@ export class FuncEmitter {
     // The certified prefix names the current lexical values. Keep their DWARF
     // ranges confined to this poll; user code can change them on resumption.
     const dwarf = this.dwarf;
-    const site = this.body.instSites.get(i);
     const variables: { id: number; guard: number; loc: number }[] = [];
     if (dwarf) {
       const dbg = this.inspect;
       forBindings(this.body, this.body.a(i), (id, name, operand, guard) => {
         if (operand < 0) return;
+        const { site } = this.body.debugOrigins!.get(id)!;
         let variable = dwarf.bindings.get(id);
         if (variable === undefined) {
-          variable = { id: dbg.variable(this.variableScope(id), this.body.debugOrigins!.get(id)!.site, name, "Value"), type: "Value" };
+          variable = { id: dbg.variable(dwarf.scope, this.body, site, name, "Value"), type: "Value" };
           dwarf.bindings.set(id, variable);
         }
-        variables.push({ id: variable.id, guard, loc: dbg.location(this.variableScope(id), site) });
+        variables.push({ id: variable.id, guard, loc: dbg.placeOf(dwarf.scope, this.body, site) });
       });
     }
     const originals: string[] = [];
@@ -392,7 +379,7 @@ export class FuncEmitter {
         const index = k - (fn.env >= 0 ? 2 : 1);
         const bind = index < 0 ? undefined : body.debugSSA?.get(fn.params[index]!)?.[0];
         const name = bind === undefined ? undefined : body.debugOrigins?.get(bind)?.name;
-        const id = dbg.variable(scope, firstSite, name || param.name, param.type, k + 1);
+        const id = dbg.variable(scope, body, firstSite, name || param.name, param.type, k + 1);
         if (bind !== undefined) this.dwarf!.bindings.set(bind, { id, type: param.type });
         cg.prologue.push(`  #dbg_value(${param.llvm} %${param.name}, !${id}, !DIExpression(), !${dbg.location(scope, firstSite)})`);
       });
@@ -404,7 +391,7 @@ export class FuncEmitter {
       cg.prologue.push(`  %ls${k} = alloca ${ty}, align 8`);
       if (this.dwarf && dbg && scope !== undefined) {
         const source = !this.inspect && body.debugOrigins ? [...body.debugOrigins.values()].find(o => o.slot === k) : undefined;
-        const id = dbg.variable(scope, source?.site ?? firstSite, source?.name ?? `ls${k}`, debugType(rep, ty));
+        const id = dbg.variable(scope, body, source?.site ?? firstSite, source?.name ?? `ls${k}`, debugType(rep, ty));
         cg.prologue.push(`  #dbg_declare(ptr %ls${k}, !${id}, !DIExpression(), !${dbg.location(scope, firstSite)})`);
       }
       const init = rep === REP_F64 || rep === REP_F32 ? "0.0" : rep === REP_REF ? "null" : rep === REP_VALUE ? cg.codec.undef : "0";
@@ -430,9 +417,9 @@ export class FuncEmitter {
         const first = this.instsOf(b).find(i => body.instSites.get(i) >= 0);
         site = first !== undefined ? body.instSites.get(first) : body.termSite(b) >= 0 ? body.termSite(b) : firstSite;
         if (b === body.entryBlock) for (const v of fn.params) {
-          for (const id of body.debugSSA.get(v)?.slice(1) ?? []) this.debugBinding(v, body.debugOrigins!.get(id)!.site, id);
+          for (const id of body.debugSSA.get(v)?.slice(1) ?? []) this.debugBinding(v, id);
         }
-        for (const v of body.blockParams(b)) this.debugValue(v, site);
+        for (const v of body.blockParams(b)) this.debugValue(v);
       }
       const handler = body.unwindBlock(b);
       cg.excLabel = handler >= 0 ? `lp${handler}` : "exc";
@@ -441,7 +428,7 @@ export class FuncEmitter {
         const at = body.instSites.get(i);
         if (at >= 0) site = at;
         this.instr(i, cfg.preds);
-        if (body.debugSSA) this.debugValue(body.result(i), site);
+        if (body.debugSSA) this.debugValue(body.result(i));
         locate(from);
       }
       const termFrom = cg.lines.length;
@@ -563,29 +550,28 @@ export class FuncEmitter {
   }
 
   /** Emit only surviving definitions, after the instruction or the entire phi group. */
-  private debugValue(v: number, site: number): void {
-    for (const bind of this.body.debugSSA?.get(v) ?? []) this.debugBinding(v, site, bind);
+  private debugValue(v: number): void {
+    for (const bind of this.body.debugSSA?.get(v) ?? []) this.debugBinding(v, bind);
   }
 
-  private debugBinding(v: number, site: number, bind: number): void {
+  private debugBinding(v: number, bind: number): void {
     if (!this.dwarf) return;
-    const name = this.body.debugOrigins?.get(bind)?.name;
-    if (!name) return;
+    const { name, site } = this.body.debugOrigins?.get(bind) ?? {};
+    if (!name || site === undefined) return;
     const dbg = this.cg.unit.debug!;
-    const { bindings } = this.dwarf;
-    const scope = this.variableScope(bind);
+    const { bindings, scope } = this.dwarf;
     const rep = this.body.valueRep(v);
     const llvm = this.cg.codec.llType(rep);
     const type = debugType(rep, llvm);
     let variable = bindings.get(bind);
     if (variable === undefined) {
-      variable = { id: dbg.variable(scope, this.body.debugOrigins!.get(bind)!.site, name, type), type };
+      variable = { id: dbg.variable(scope, this.body, site, name, type), type };
       bindings.set(bind, variable);
     }
     // A narrowed scalar cannot be interpreted as the original boxed Value.
     // End that range until a definition with a compatible representation returns.
     const operand = variable.type === type ? this.val(v) : "poison";
-    this.cg.line(`#dbg_value(${llvm} ${operand}, !${variable.id}, !DIExpression(), !${dbg.location(scope, site)})`);
+    this.cg.line(`#dbg_value(${llvm} ${operand}, !${variable.id}, !DIExpression(), !${dbg.placeOf(scope, this.body, site)})`);
   }
 
   private phis(b: number, rawIncoming: readonly { readonly label: string; readonly rawArgs?: readonly number[]; readonly versioned?: readonly string[] | undefined; readonly catchVal?: string }[] | undefined): string[] {
@@ -1831,15 +1817,15 @@ function forBindings(body: MirInstance["func"]["body"], site: number, visit: (id
   }
 }
 
-/** Shared by the module registration packet and the read-only image. */
-export function debugRows(body: MirInstance["func"]["body"], debug: DebugInfo): string {
+/** Shared by the module registration packet and the read-only image. A frame of the inspector is that of an emitted function, so its places are in the file of that. */
+export function debugRows(body: MirInstance["func"]["body"], debug: DebugInfo, moduleKey: string): string {
   // Immutable rows indexed by function-local site. The lexical bitmap
   // and names describe the prefix of the certified Value vector.
   const rows: string[] = [];
   for (const b of body.blockOrder()) for (const i of body.instsOf(b)) {
     if (body.op(i) !== OP_DBG_SAFEPOINT) continue;
     const siteId = body.a(i);
-    const pos = debug.position(body.instSites.get(i));
+    const pos = debug.position(body.siteIn(moduleKey, body.instSites.get(i)));
     const fields = [String(siteId), String(pos.line - 1), String(pos.col - 1), body.debugCaught?.has(siteId) ? "caught" : "open"];
     const slots = body.debugCoroSlots?.get(siteId);
     forBindings(body, siteId, (id, name, operand, guard) => {

@@ -35,18 +35,13 @@ export interface DebugScope {
   readonly parent: DebugScope | undefined;
   readonly bindings: Set<number>;
 }
-/** Identity is per inline invocation. Nested copies retain their own file. */
-export interface DebugInline {
-  readonly moduleKey: string;
-  readonly lineStarts: Uint32Array | undefined;
-}
 export interface DebugOrigin {
   readonly name: string;
+  /** Of the declaration, as the site of an instruction: it says which function, and which copy of it, the variable belongs to. */
   readonly site: number;
   readonly slot?: number;
   readonly reason: string;
   readonly home?: { index: number; rep: number; kind: string };
-  readonly inline?: DebugInline;
 }
 export interface DebugLocation {
   readonly operand: number;
@@ -77,6 +72,15 @@ export class MirBody {
   /** `site` in the function's own file: for a copy the place of the call. */
   ownSite(site: number): number {
     for (let s = this.inlinedSite(site); s !== undefined; s = this.inlinedSite(site)) site = s.call.site;
+    return site;
+  }
+
+  /** `site` in the file of `moduleKey`, the module of this function: for a copy its innermost place there. */
+  siteIn(moduleKey: string, site: number): number {
+    for (let s = this.inlinedSite(site); s !== undefined; s = this.inlinedSite(site)) {
+      if (s.call.module.moduleKey === moduleKey) return s.at;
+      site = s.call.site;
+    }
     return site;
   }
 
@@ -145,21 +149,15 @@ export class MirBody {
   }
 
   /** One renaming per inline invocation, shared by its SSA and all polls. */
-  importDebug(src: MirBody, vals: Map<number, number>, module: MirModule): (poll: number) => number {
+  importDebug(src: MirBody, vals: Map<number, number>, place: (at: number) => number): (poll: number) => number {
     const ids = new Map<number, number>();
     if (src.debugOrigins) {
       this.debugOrigins ??= new Map();
-      const scopes = new Map<DebugInline | undefined, DebugInline>();
       for (const [id, origin] of src.debugOrigins) {
-        let inline = scopes.get(origin.inline);
-        if (!inline) {
-          const file = origin.inline ?? module;
-          inline = { moduleKey: file.moduleKey, lineStarts: file.lineStarts };
-          scopes.set(origin.inline, inline);
-        }
         const local = -1 - this.debugOrigins.size;
         ids.set(id, local);
-        this.debugOrigins.set(local, { name: origin.name, site: origin.site, inline, reason: "inline" });
+        // A variable without a position of its own is at the start of its file: the call is in another function
+        this.debugOrigins.set(local, { name: origin.name, site: place(Math.max(0, origin.site)), reason: "inline" });
       }
       if (src.debugSSA) for (const [v, bindings] of src.debugSSA) {
         const dest = vals.get(v);
