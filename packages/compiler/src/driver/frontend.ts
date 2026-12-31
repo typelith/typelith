@@ -12,7 +12,7 @@ import { InProcessMacroExpander, macroImportTriggersOf, macroRegistryOf, type Ma
 import { isPathUnderDir, packageRootKey, posixDirname, posixNormalize, posixRelative } from "../fe/spec/module-keys.ts";
 import { encodeWtf8 } from "../hir/wire/wtf8.ts";
 import { cacheVersions, objKey, hashParts, type CacheVersions } from "./cache/keys.ts";
-import { digestReads, keyedDirs, loadProgram, macroProgramHash, saveProgram, programKey, programSources, sourceReads, findMacroLibrary, saveMacroLibrary, type MacroProgram, type ProgramGraph, type SourceReads } from "./cache/program.ts";
+import { digestReads, keyedDirs, loadProgram, macroProgramHash, saveProgram, programKey, programSources, sourceReads, findLinked, saveLinked, type MacroProgram, type ProgramGraph, type SourceReads } from "./cache/program.ts";
 import type { WatchInputs } from "./watch/watch-paths.ts";
 import { openTier0 } from "./cache/store.ts";
 import { ENTRY_PROJECT_DESCRIBE, writeEntryProject } from "./project/entry-project.ts";
@@ -199,7 +199,7 @@ export async function prepareMacros(
     const native = host.macros;
     // The library is code: it is loaded only if the file still is what was linked, from a directory that is ours
     if (cached !== undefined && bundleCache !== undefined) {
-      const file = findMacroLibrary(host, bundleCache, cached.library);
+      const file = findLinked(host, bundleCache, "macro", cached.library);
       if (file !== undefined) program = loadLibrary(host, path => native.load(path), file, cached.library);
       if (program === undefined) cached = undefined;
     }
@@ -270,7 +270,7 @@ export async function prepareMacros(
         if (graph === undefined) untold = [...reads.files.keys()].filter(file => !keyed.some(dir => isPathUnderDir(posixNormalize(dir), posixNormalize(file))));
         cached = { hasFinalizers, library: digest };
         if (bundleCache !== undefined && graph !== undefined) {
-          if (saveMacroLibrary(host, bundleCache, digest, host.readFile(output))) saveProgram(bundleCache, bKey, { ...cached, graph }, sources.matches);
+          if (saveLinked(host, bundleCache, "macro", "cur", digest, host.readFile(output))) saveProgram(bundleCache, bKey, { ...cached, graph }, sources.matches);
         }
       } finally {
         host.removeDir(workDir);

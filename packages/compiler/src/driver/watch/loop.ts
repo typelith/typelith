@@ -319,7 +319,7 @@ async function watchLoop(
         pid: gateway.pid, host: "127.0.0.1", port: gateway.port, controlToken: gateway.controlToken,
         entry: targetFile, target: toolchain.triple, inspect: !!manifest.inspect, startedAt: Date.now(),
       })), true, 0o600); // the token runs code in the app: no other user may read it
-      host.keepPrivate(devDir, discovery); // nor what the session records beside it
+      host.keepPrivate(devDir); // nor what the session records beside it
       if (manifest.inspect) host.stderr("Debugger listening on ws://127.0.0.1:" + gateway.port + "/node\n");
     }
     p.result?.step?.();

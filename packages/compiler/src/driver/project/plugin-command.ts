@@ -9,7 +9,7 @@
 import { allocAligned8 } from "../../hir/ids.ts";
 import { decodeFrontendEntry, encodeFrontendEntry } from "../cache/frontend-store.ts";
 import { cacheVersions } from "../cache/keys.ts";
-import { keyedDirs, madeFrom, programKey, programSources, sourceReads, type ProgramGraph, type SourceReads } from "../cache/program.ts";
+import { findLinked, installExecutable, keyedDirs, madeFrom, saveLinked, programKey, programSources, sourceReads, type ProgramGraph, type SourceReads } from "../cache/program.ts";
 import { openTier0 } from "../cache/store.ts";
 import { packageRootKey, posixRelative } from "../../fe/spec/module-keys.ts";
 import { primaryRuntimeShard } from "../toolchain/archive.ts";
@@ -74,27 +74,16 @@ export async function dispatchPluginCommand(
   const graphOf = (strings: readonly string[]): ProgramGraph => ({ hash: strings[0]!, files: strings.slice(2) });
   const cached = store.verify ? undefined : store.getWith("cmd", key, decodeFrontendEntry);
   const suffix = host.platform === "win32" ? ".exe" : "";
-  const executable = (generation: string, digest: string): string =>
-    host.join(store.root, generation, "cmd", digest + suffix);
   if (cached !== undefined) {
     const { strings } = cached;
     const digest = strings[1];
+    // Different dependency graphs can share a program key. The file is named by its own digest, so a concurrent rebuild
+    // cannot substitute another graph's code.
     if (digest && /^[a-f0-9]{64}$/.test(digest) && graph.matches(graphOf(strings))) {
-      // Different dependency graphs can share a program key. Publish by binary
-      // digest so a concurrent rebuild cannot substitute another graph's code.
-      for (const generation of ["cur", "old"]) {
-        const exe = executable(generation, digest);
-        if (!host.exists(exe)) continue;
-        try {
-          if (host.fileSha256(exe) !== digest) continue;
-          if (generation === "old") try { // the entry was promoted when it was read
-            host.mkdirp(host.join(store.root, "cur", "cmd"));
-            host.cacheFs.link(exe, executable("cur", digest));
-          } catch { /* another process did, or the cache cannot be written */ }
-        } catch (e) {
-          if (!host.exists(exe)) continue; // generation rotated
-          throw e;
-        }
+      // Twice: a rollover can move the file between finding and starting it
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const exe = findLinked(host, store, "cmd", digest);
+        if (exe === undefined) break;
         try {
           return await execute(host, exe, args, true);
         } catch (e) {
@@ -140,35 +129,11 @@ export async function dispatchPluginCommand(
     // so an unwritable or unindexed cold miss never leaves an orphan binary in cur/cmd/<digest>.
     const entryIn = (gen: string): boolean => host.exists(host.join(store.root, gen, "cmd", key.slice(0, 2), key));
     const gen = entryIn("cur") ? "cur" : entryIn("old") ? "old" : undefined;
-    if (gen !== undefined) {
-      const dest = executable(gen, digest);
-      if (!host.exists(dest) || host.fileSha256(dest) !== digest) {
-        const tmp = host.cacheFs.temp(dest);
-        try {
-          host.mkdirp(host.join(store.root, gen, "cmd"));
-          installExecutable(host, tmp, program);
-          host.cacheFs.rename(tmp, dest);
-          if (gen === "cur") store.account(program.byteLength);
-        } catch (e) {
-          // A rollover can remove the destination directory during publication. A cache that cannot be written (store.write
-          // said so) costs only the copy.
-          if (store.verify && host.exists(host.join(store.root, gen, "cmd")) && !host.exists(dest)) throw e;
-        } finally {
-          host.removeDir(tmp);
-        }
-      }
-    }
+    if (gen !== undefined) saveLinked(host, store, "cmd", gen, digest, program);
     return await execute(host, exe, args);
   } finally {
     host.removeDir(dir);
   }
-}
-
-function installExecutable(host: CliHost, path: string, bytes: Uint8Array): void {
-  host.writeFileAtomic(path, bytes);
-  if (host.platform === "win32") return;
-  const mode = host.run("chmod", ["700", path]);
-  if (mode.status !== 0) throw new Error(mode.stderr);
 }
 
 // Node exposes errno as code, lith:process reports "spawn <path> <errno>".

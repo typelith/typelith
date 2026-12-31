@@ -2,9 +2,9 @@
 // findPluginCommand; the program: driver/project/plugin-command.ts.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test, { after } from "node:test";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
 import { dispatchPluginCommand } from "../src/driver/project/plugin-command.ts";
@@ -149,6 +149,37 @@ test("warm cmd from another cwd skips project creation and the entire build", as
   writeFileSync(join(dir, "greet-plugin/cmd.ts"), COMMAND + "// changed");
   assert.equal(await dispatchPluginCommand(host, args, build, execute), 0);
   assert.equal(builds, 3);
+});
+
+test("a command runs a cached program only from a directory of its own, closed to others", async t => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "lith-plugin-private-")));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const app = project(dir);
+  const host = { ...createNodeCliHost(), cwd: () => app, defaultCacheDir: () => join(dir, "cache") };
+  let builds = 0;
+  const run = async h => {
+    let ran;
+    assert.equal(await dispatchPluginCommand(h, ["greet"], async argv => {
+      writeFileSync(argv[argv.indexOf("-o") + 1], `build ${++builds}`);
+      return 0;
+    }, async (_, exe) => { ran = exe; return 0; }), 0);
+    return ran;
+  };
+  const cached = join(dir, "cache/lith-tier0/v3/cur/cmd");
+  await run(host);
+  const exe = await run(host);
+  assert.equal(dirname(exe), cached);
+  if (process.platform !== "win32") {
+    assert.equal(statSync(exe).mode & 0o777, 0o700);
+    chmodSync(cached, 0o777);
+    assert.equal(await run(host), exe);
+    assert.equal(statSync(cached).mode & 0o077, 0);
+  }
+  // another user's directory: nothing in it is run, and nothing is written into it
+  assert.equal(builds, 1);
+  const foreign = await run({ ...host, keepPrivate: () => false });
+  assert.notEqual(dirname(foreign), cached);
+  assert.equal(builds, 2);
 });
 
 test("a command keeps one copy of its program, counted by the quota, through rotations", async t => {

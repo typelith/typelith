@@ -2,9 +2,9 @@
 // counterpart is packages/host-node/src/driver-host.mjs.
 
 import type { DriverHost, RunResult } from "../../compiler/src/driver/host.ts";
-import { appendFile, appendFileSync, chmodSync, rename, rm, statSync, linkSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFile, writeFileSync } from "lith:fs";
+import { appendFile, appendFileSync, chmodSync, rename, rm, statSync, linkSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFile, writeFileSync } from "lith:fs";
 import { join } from "./host-path.ts";
-import { arch, env, execPath, pid, platform, spawn, spawnSync } from "lith:process";
+import { arch, env, execPath, pid, platform, spawn, spawnSync, tmpdir } from "lith:process";
 import { intlData } from "lith:native:compiler";
 import { stableFileHash } from "./cache-inputs.ts";
 
@@ -53,6 +53,17 @@ function startTool(cmd: string, args: readonly string[], cwd?: string): StartedT
 }
 
 /** `own` starts a tool and waits for its result; a host that answers signals ends the tool with itself (LiveWork.tool). */
+let uid: number | undefined;
+
+/** The user this process runs as. There is no primitive for it: what a new directory belongs to tells. */
+function ownUid(): number {
+  if (uid === undefined) {
+    const made = mkdtempSync(join(tmpdir(), "lith-own-"));
+    try { uid = statSync(made).uid; } finally { rmSync(made, { recursive: true, force: true }); }
+  }
+  return uid;
+}
+
 export function createNativeDriverHost(own: Own = start => start().result): DriverHost {
   const temps = new TempNames(pid);
   return {
@@ -106,9 +117,9 @@ export function createNativeDriverHost(own: Own = start => start().result): Driv
     mkdirp: (path: string): void => {
       mkdirSync(path, { recursive: true });
     },
-    keepPrivate: (dir: string, own: string): boolean => {
+    keepPrivate: (dir: string): boolean => {
       const { uid, mode } = statSync(dir);
-      if (uid !== statSync(own).uid) return false;
+      if (uid !== ownUid()) return false;
       if (mode & 0o077) chmodSync(dir, 0o700);
       return true;
     },

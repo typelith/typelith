@@ -145,9 +145,10 @@ export function createNodeDriverHost(env = process.env, own = (tool, result) => 
     mkdirp(path) {
       mkdirSync(path, { recursive: true });
     },
-    keepPrivate(dir, own) {
+    keepPrivate(dir) {
       const { uid, mode } = statSync(dir);
-      if (uid !== statSync(own).uid) return false;
+      // Windows has no user ids: every file there reads as that of user 0
+      if (uid !== (process.getuid?.() ?? 0)) return false;
       if (mode & 0o077) chmodSync(dir, 0o700);
       return true;
     },
