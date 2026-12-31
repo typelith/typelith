@@ -68,8 +68,6 @@ export const PLATFORM_MODULE_TABLE: ReadonlyMap<string, PlatformModuleMeta> = ne
     pub("storage", "lith", "src/lith/storage.ts"),
     pub("test", "lith", "src/lith/test.ts"),
     pub("worker", "lith", "src/lith/worker.ts"),
-    // Bootstrap-only shim until Stage 1 advances past `0.1.0-main.8` (inspector-worker.ts).
-    { specifier: "lith:net", moduleKey: makeModuleKey("lith", "net"), visibility: "package", requiredCapability: "core", ownerPackage: "@typelith/host-native", stdRelPath: "src/lith/net.ts" } satisfies PlatformModuleMeta,
     { specifier: "lith:internal:jit", moduleKey: makeModuleKey("lith", "internal:jit"), visibility: "toolchain", stdRelPath: "src/lith/internal-jit.ts" } satisfies PlatformModuleMeta,
     // std internal (only std / platform roles may import): the declaration file holding the `declare module` ambient module.
     // internal-runtime.d.ts is generated (tools/gen.mjs rt); when it is missing the checker reports the resolution failure as usual.
