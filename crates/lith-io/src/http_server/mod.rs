@@ -1237,6 +1237,8 @@ mod file_tests {
                 let closed_first = first.closed().wait();
                 first.respond(200, Default::default(), Some(b"slow-first".to_vec())).unwrap();
                 closed_first.await.unwrap();
+                // Dropping the requests aborts their connections, which would race the client reading the bodies.
+                requests
             });
 
             let session = Arc::new(
@@ -1282,7 +1284,7 @@ mod file_tests {
             assert_eq!(body2, b"fast-second");
             assert_eq!(r1.await.unwrap(), b"slow-first");
             session.close();
-            server.await.unwrap();
+            drop(server.await.unwrap());
 
             #[cfg(unix)]
             {
@@ -1300,6 +1302,7 @@ mod file_tests {
                     let flushed = ex.closed().wait();
                     ex.respond(200, Default::default(), Some(b"ipc-h2".to_vec())).unwrap();
                     flushed.await.unwrap();
+                    ipc_requests
                 });
                 let ipc_client = ClientSession::connect_local(&sock_str, ProtocolChoice::Http2, Timeouts::default())
                     .await
@@ -1317,7 +1320,7 @@ mod file_tests {
                 };
                 assert_eq!(bytes, b"ipc-h2");
                 ipc_client.close();
-                ipc_server.await.unwrap();
+                drop(ipc_server.await.unwrap());
             }
         });
     }
