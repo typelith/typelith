@@ -438,7 +438,7 @@ async function backEnd(
     const entryForm = entryFormFor(str(p, "--entry"), p.flags.has("--apk"));
     // A one-shot image can use the program's shadow facts even with the hot ABI. Watch builds and
     // background object refreshes go through runWatchLoop and must tolerate writes in future patches.
-    const plan = runtimePlan(overrides.index, manifest, fe, new FfiSurface());
+    const plan = runtimePlan(overrides.index, manifest, fe, new FfiSurface(), entryForm);
     await preflight(host, plan, fe);
     const buildManifest = { ...plan.codegen, fixedProgram: p.command !== "watch", entryNames: target.entries && [...target.entries.keys()], entryForm, debugInfo: p.flags.has("--debug-info"), framePointers: lineTables, lineTables };
     if (p.facts !== undefined) p.facts.sources = fe.sourceBytes;

@@ -136,6 +136,37 @@ test("SQLite and Temporal/Intl link from runtime.a without pulling runtime-lapis
   }
 });
 
+test("an Android library without Lapis has what the JVM looks up in it", async t => {
+  const { mkdtempSync, writeFileSync, rmSync, mkdirSync, symlinkSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const dir = mkdtempSync(join(tmpdir(), "android-start-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  // The archives of this machine under the name of Android, for the link is only recorded. A function of the Lapis shard stands for JNI_OnLoad.
+  const target = triple.split("-")[0] + "-linux-android", from = join(prefix, "lib/lith", triple), to = join(dir, "lib/lith", target);
+  mkdirSync(to, { recursive: true });
+  for (const file of ["shards", "lithalloc.o", "exports"]) symlinkSync(join(from, file), join(to, file));
+  for (const name of ["std", "tsconfig"]) symlinkSync(join(prefix, "lib/lith", name), join(dir, "lib/lith", name));
+  const manifest = JSON.parse(readFileSync(join(from, "manifest.json"), "utf8"));
+  writeFileSync(join(to, "manifest.json"), JSON.stringify({ ...manifest, target }));
+  const all = JSON.parse(readFileSync(join(from, "abi-manifest.json"), "utf8"));
+  const entry = all.find(row => row.k === "fn" && row.shard === "runtime-lapis").sym;
+  const rows = all.filter(row => row.k !== "link").map(row => row.k === "runtime" ? { ...row, triple: target } : row);
+  writeFileSync(join(to, "abi-manifest.json"), JSON.stringify([...rows, { k: "link", os: "android", export: entry, shard: "runtime-lapis" }]));
+  const ndk = join(dir, "ndk");
+  writeFileSync(join(dir, "main.ts"), 'console.log("no window");\n');
+  for (const [form, shards] of [["library", ["runtime-lapis.a", "runtime.a"]], ["binary", ["runtime.a"]]]) {
+    const h = createNodeCliHost({ ...process.env, LITH_HOME: dir, ANDROID_NDK_HOME: ndk });
+    const { exists } = h, links = [];
+    h.exists = path => path.startsWith(ndk) || exists(path);
+    h.runTool = (_, args) => { links.push(args); return { status: 0, stdout: "", stderr: "" }; };
+    const said = shardReasons(h);
+    assert.equal(await runCli(h, ["build", join(dir, "main.ts"), "--target", target, "--entry", form, "--jobs", "2", "-o", join(dir, form)]), 0, said());
+    const args = links.find(args => args.includes(join(dir, form)));
+    assert.deepEqual(args.filter(arg => arg.endsWith(".a")).map(arg => arg.split("/").at(-1)).sort(), shards, form + ": " + said());
+    assert.equal(args.includes("-Wl,-u," + entry), form === "library");
+  }
+});
+
 test("release keeps program debug info without extracting the development transport", async t => {
   await checkPlainRelease(t, "awfy/bounce", "Bounce true 1331\n");
 });
