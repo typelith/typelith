@@ -26,8 +26,7 @@ export async function serveChecker(threads: TirThreads | undefined, from: Readab
     if (session === undefined) throw new Error(`no session ${r.session}`);
     if (r.op === "request") return answer({ id: r.id, value: q.request(r.session, r.method, r.params) });
     if (r.op === "program") {
-      // The threads keep the tables by their id, and several sessions are open here.
-      session.program = { ...programOf(r.program), id: `${r.session}.${r.program.id}` };
+      session.program = programOf(r.program, threads?.newProgramId() ?? "");
       return answer({ id: r.id, value: null });
     }
     if (r.op === "emit") {

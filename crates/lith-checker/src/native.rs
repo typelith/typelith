@@ -2,7 +2,7 @@
 //! the checker (units of 8 bytes, 0 for none); the arena is at a constant address, so reading a field through one is an add and a load.
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, atomic::{AtomicU32, Ordering}};
 
 use rustc_hash::FxHashMap;
 use tsrs_api::session::SnapshotData;
@@ -53,7 +53,7 @@ pub struct Held {
     program: &'static Program,
     file: P<SourceFile>,
     of: Of,
-    session: &'static Session,
+    session: Arc<Session>,
     scope: RegionScope,
     region: Region,
     data: Arc<SnapshotData>,
@@ -76,8 +76,12 @@ fn held(x: f64) -> &'static mut Held {
 fn cx(x: f64) -> &'static mut Checker {
     &mut held(x).checker
 }
-fn session_of(s: f64) -> &'static Session {
-    unsafe { &*(s as usize as *const Session) }
+/// The open sessions by their number. A number is never given out again: other processes and threads keep what they know of a session by it.
+static SESSIONS: parking_lot::Mutex<Vec<(u32, Arc<Session>)>> = parking_lot::Mutex::new(Vec::new());
+
+fn session_of(number: u32) -> Result<Arc<Session>, String> {
+    let open = SESSIONS.lock();
+    open.iter().find(|(n, _)| *n == number).map(|(_, s)| s.clone()).ok_or_else(|| format!("no session {number}"))
 }
 fn out<T: 'static>(x: f64, l: impl AsRef<[P<T>]>) -> u32 {
     let l = l.as_ref();
@@ -155,20 +159,26 @@ pub fn panic_at(file: &str) {
 static PANIC_AT: parking_lot::Mutex<Option<String>> = parking_lot::Mutex::new(None);
 
 #[lith::export]
-pub fn open(cwd: &str) -> f64 {
+pub fn open(cwd: &str) -> u32 {
+    static LAST: AtomicU32 = AtomicU32::new(0);
     note_panics();
-    Box::into_raw(Box::new(Session::new(cwd))) as usize as f64
+    let number = LAST.fetch_add(1, Ordering::Relaxed) + 1;
+    let session = Arc::new(Session::new(cwd));
+    SESSIONS.lock().push((number, session));
+    number
 }
 #[lith::export]
-pub fn request(session: f64, method: &str, params: &str) -> Result<String, String> {
-    session_of(session).request(method, params)
+pub fn request(session: u32, method: &str, params: &str) -> Result<String, String> {
+    session_of(session)?.request(method, params)
 }
 /// Ends a session. No thread holds a checker of it.
 #[lith::export]
-pub fn close(session: f64) {
-    let session = unsafe { Box::from_raw(session as usize as *mut Session) };
-    let idle = std::mem::take(&mut *session.pool.lock());
+pub fn close(session: u32) -> Result<(), String> {
+    let ended = session_of(session)?;
+    SESSIONS.lock().retain(|(n, _)| *n != session);
+    let idle = std::mem::take(&mut *ended.pool.lock());
     idle.into_values().flatten().for_each(Owned::free);
+    Ok(())
 }
 impl Session {
     fn program(&self, snapshot: u32, project: u32) -> Result<(Arc<SnapshotData>, &'static Program), String> {
@@ -241,8 +251,8 @@ impl Session {
 
 /// A checker for `file` that no other thread uses until `leave` or `discard`, on the same thread.
 #[lith::export]
-pub fn enter(session: f64, snapshot: u32, project: u32, file: &str, std_root: &str) -> Result<f64, String> {
-    let session = session_of(session);
+pub fn enter(session: u32, snapshot: u32, project: u32, file: &str, std_root: &str) -> Result<f64, String> {
+    let session = session_of(session)?;
     let (data, program) = session.program(snapshot, project)?;
     let file = program.get_source_file(file).ok_or_else(|| format!("source file not found: {file}"))?;
     let of = (snapshot, project, !std_root.is_empty() && session.std_role(std_root, file.file_name()) == Some(false));
@@ -265,7 +275,7 @@ pub fn discard(x: f64) {
     owned.free();
 }
 /// The snapshot has to live until the checker is given back or freed.
-fn unheld(x: f64) -> (Owned, Of, &'static Session, Arc<SnapshotData>) {
+fn unheld(x: f64) -> (Owned, Of, Arc<Session>, Arc<SnapshotData>) {
     let Held { checker, scope, region, program, of, session, data, .. } = *unsafe { Box::from_raw(x as usize as *mut Held) };
     drop(scope);
     (Owned { checker, region, program }, of, session, data)
@@ -276,8 +286,8 @@ pub fn source_hash(file: u32) -> String {
     graph::source_hash(p::<Node>(file).as_source_file_p())
 }
 #[lith::export]
-pub fn source_file(session: f64, snapshot: u32, project: u32, file: &str) -> u32 {
-    let Ok((_, program)) = session_of(session).program(snapshot, project) else { return 0 };
+pub fn source_file(session: u32, snapshot: u32, project: u32, file: &str) -> u32 {
+    let Ok((_, program)) = session_of(session).and_then(|s| s.program(snapshot, project)) else { return 0 };
     program.get_source_file(file).map_or(0, |f| h(f.as_node()))
 }
 /// The errors of the TypeScript checker in the module: the count; 3 words each (position, end, code) with `out_at`, the text with

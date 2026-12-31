@@ -61,7 +61,7 @@ function serverOf(binary) {
 
 /** `binary`: the path of `lith`. */
 export class RemoteChecker extends WaveClient {
-  #server; #session; #opened; #program; #ids = 0;
+  #server; #session; #opened; #program;
 
   constructor(binary, cwd, opts) {
     super(opts);
@@ -74,7 +74,7 @@ export class RemoteChecker extends WaveClient {
     return JSON.parse(await this.#server.call({ op: "request", session: this.#session, method, params: JSON.stringify(params) }));
   }
   sessionId() { return this.#session; }
-  newProgramId() { return String(this.#ids++); }
+  newProgramId() { return ""; } // the server names the tables for its threads
   async emitWave(tasks, costs) {
     if (tasks.length === 0) return [];
     const { program } = tasks[0];
