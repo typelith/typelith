@@ -11,7 +11,7 @@
 // Metadata ids start above UNIT_METADATA (m5-unit.ts: !0–!7). The file name is package-relative and the compile
 // directory is the package name (or "."), never a host path (worktrees share the cache).
 
-import { splitDefKey, splitModuleKey, type DefKey, type ModuleKey } from "../../hir/ids.ts";
+import { isLibraryModule, splitDefKey, splitModuleKey, type DefKey, type ModuleKey } from "../../hir/ids.ts";
 import { utf8OffsetToUtf16LineCol } from "../../fe/diag.ts";
 import { OFF_ARRAY_DATA, OFF_ARRAY_LENGTH, OFF_BYTES_DATA, OFF_BYTES_LENGTH, OFF_CLOSURE_CODE, OFF_CLOSURE_EXT, OFF_CLOSURE_SLOTS, OFF_SLOTS, OFF_STRING_LENGTH, OFF_TYPE_AND_FLAGS } from "../ir/m5-abi.gen.ts";
 import type { MirBody } from "../../mir/ir/body.ts";
@@ -54,7 +54,7 @@ export interface DebugParam {
 // Read by symbolize: DW_AT_artificial marks a function that makes an error for its caller, DW_AT_explicit one of the
 // standard library.
 function subprogramFlags(defKey: DefKey, makesErrors: boolean): string {
-  const library = splitModuleKey(splitDefKey(defKey).moduleKey).pkg === "std";
+  const library = isLibraryModule(splitDefKey(defKey).moduleKey);
   const flags = [makesErrors && "DIFlagArtificial", library && "DIFlagExplicit"].filter(Boolean).join(" | ");
   return flags && `flags: ${flags}, `;
 }
@@ -76,6 +76,8 @@ export class DebugInfo {
   sources: SourceBytes | undefined;
   /** The subprograms of functions that were copied into others, by DefKey. */
   private readonly inlined = new Map<string, number>();
+  /** The subprograms of the closure adapters of coroutine steps, by symbol. */
+  private readonly adapters = new Map<string, number>();
 
   constructor(moduleKey: string, lineStarts: Uint32Array | undefined, sourceBytes?: Uint8Array | undefined) {
     this.files.set(moduleKey, ID_FILE);
@@ -193,16 +195,42 @@ export class DebugInfo {
 
   /** A DISubprogram for a function: the declaration path of its DefKey is the TypeScript name. Returns its metadata id.
    *  A function that makes an error for its caller is artificial: `stack` leaves it out (lith-runtime symbolize). */
-  subprogram(defKey: string, linkage: string, line: number, signature = ID_TYPE, makesErrors = false): number {
+  subprogram(defKey: string, linkage: string, line: number, signature = ID_TYPE, makesErrors = false, name = splitDefKey(defKey as DefKey).declPath): number {
     const id = this.next++;
-    const name = splitDefKey(defKey as DefKey).declPath;
     this.scopes.set(id, this.current);
     const file = this.current.file;
-    // Under FullDebug with retained ABI types (-g / --inspect), omit non-demangleable `lithfn_*` linkageName so C11 LLDB/GDB index DW_AT_name directly.
-    const linkAttr = this.retained !== "" ? "" : `linkageName: ${llStr(linkage)}, `;
+    const linkAttr = this.linkAttr(linkage);
     const flags = subprogramFlags(defKey as DefKey, makesErrors);
     this.rows.push(`!${id} = distinct !DISubprogram(name: ${llStr(name)}, ${linkAttr}scope: !${file}, file: !${file}, line: ${line}, type: !${signature}, scopeLine: ${line}, ${flags}spFlags: DISPFlagDefinition | DISPFlagOptimized, unit: !${ID_CU})`);
     return id;
+  }
+
+  // Under FullDebug with retained ABI types (-g / --inspect), omit non-demangleable `lithfn_*` linkageName so C11 LLDB/GDB index DW_AT_name directly.
+  private linkAttr(linkage: string): string {
+    return this.retained !== "" ? "" : `linkageName: ${llStr(linkage)}, `;
+  }
+
+  /**
+   * The subprogram of the closure adapter `symbol` of the coroutine step `defKey`. It has one label for each state at an
+   * `await`: the runtime finds a suspended caller by the adapter its frame closure holds and the state in the frame
+   * (lith-runtime symbolize). The adapter's own instructions are on line 0, which `stack` does not list.
+   */
+  adapter(symbol: string, defKey: string, name: string, awaits: readonly { readonly state: number; readonly site: number }[]): void {
+    const id = this.next++;
+    const file = this.current.file;
+    this.adapters.set(symbol, id);
+    this.scopes.set(id, this.current);
+    const labels = awaits.map(({ state, site }) => {
+      const { line, col } = this.position(site);
+      return this.node(`!DILabel(scope: !${id}, name: "", file: !${file}, line: ${line}, column: ${debugColumn(col)}, coroSuspendIdx: ${state})`);
+    });
+    this.rows.push(`!${id} = distinct !DISubprogram(name: ${llStr(name)}, ${this.linkAttr(symbol)}scope: !${file}, file: !${file}, type: !${ID_TYPE}, ${subprogramFlags(defKey as DefKey, false)}spFlags: DISPFlagDefinition | DISPFlagOptimized, unit: !${ID_CU}, retainedNodes: !${this.tuple(labels)})`);
+  }
+
+  /** The subprogram of an adapter and the location of its instructions, when `adapter` made them. */
+  adapterScope(symbol: string): { readonly scope: number; readonly location: number } | undefined {
+    const scope = this.adapters.get(symbol);
+    return scope === undefined ? undefined : { scope, location: this.node(`!DILocation(line: 0, scope: !${scope})`) };
   }
 
   /** The DILocation id for a source position inside a subprogram (1-based UTF-16 code unit column). */

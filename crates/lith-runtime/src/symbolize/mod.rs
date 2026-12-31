@@ -43,10 +43,30 @@ pub struct Frame {
     pub makes_error: bool,
     /// Of the standard library: `stack` ends before the ones that called into the program.
     pub library: bool,
+    /// A suspended caller of an async function, which `stack` calls `at async`.
+    pub awaiting: bool,
 }
 
 /// How many frames a trace shows, as in Node (`Error.stackTraceLimit`).
-const SHOWN: usize = 10;
+pub const SHOWN: usize = 10;
+
+// An entry of a trace is a return address, or a suspended caller: AWAITING with the address of the adapter of its
+// coroutine step and its state, or with ELEMENT and the index of a value that `Promise.all` waits for.
+const AWAITING: usize = 1 << 63;
+const ELEMENT: usize = 1 << 62;
+const STATE_SHIFT: u32 = 48;
+const STATE_MAX: usize = (1 << 14) - 1;
+const ADDRESS: usize = (1 << STATE_SHIFT) - 1;
+
+/// The entry of the coroutine suspended in `state`, none for a state too large to be named.
+pub fn awaiting(adapter: usize, state: usize) -> Option<usize> {
+    (state <= STATE_MAX).then_some(AWAITING | (state << STATE_SHIFT) | (adapter & ADDRESS))
+}
+
+/// The entry of element `index` of a `Promise.all`.
+pub fn element(index: usize) -> usize {
+    AWAITING | ELEMENT | (index & ADDRESS)
+}
 
 struct Loaded {
     sections: ObjectDwarf,
@@ -141,7 +161,13 @@ fn read_frames(pcs: &[usize]) -> Vec<Frame> {
             Tables::of_sections(&sections, None, false, 0, pcs)
         })
         .collect();
-    pcs.iter().flat_map(|&pc| own.iter().chain(&patches).map(|t| t.frames(pc)).find(|f| !f.is_empty()).unwrap_or_default()).collect()
+    pcs.iter().flat_map(|&pc| {
+        if pc & (AWAITING | ELEMENT) == AWAITING | ELEMENT {
+            let function = std::format!("Promise.all (index {})", pc & ADDRESS);
+            return std::vec![Frame { function, file: String::new(), line: 0, column: 0, makes_error: false, library: false, awaiting: true }];
+        }
+        own.iter().chain(&patches).map(|t| t.frames(pc)).find(|f| !f.is_empty()).unwrap_or_default()
+    }).collect()
 }
 
 /// `<dir>/<name>.dSYM/Contents/Resources/DWARF/<name>`, dsymutil's default output for `<dir>/<name>`.
@@ -203,25 +229,33 @@ impl<'a> Tables<'a> {
         if lines.is_none() && !compressed {
             return None;
         }
-        let functions = dwarf::parse_functions(sections, &pcs.iter().filter_map(|&pc| address(pc, slide)).collect::<Vec<_>>()).unwrap_or_default();
+        let functions = dwarf::parse_functions(sections, &pcs.iter().filter(|&&pc| pc & AWAITING == 0).filter_map(|&pc| address(pc, slide)).collect::<Vec<_>>()).unwrap_or_default();
         Some(Self { lines, functions, elf, compressed, slide })
     }
 
     /// One address stands for a frame of each function that was inlined there, the innermost first; none when it is not of this code.
     fn frames(&self, pc: usize) -> Vec<Frame> {
         let mut frames = Vec::new();
+        if pc & AWAITING != 0 {
+            frames.extend(self.suspended(pc));
+            return frames;
+        }
         let Some(addr) = address(pc, self.slide) else { return frames };
         let symbol = || self.compressed.then(|| self.elf.as_ref()?.symtab_function_at(addr)).flatten();
         let own = self.functions.at(addr).or_else(|| Some(dwarf::Name { text: symbol()?.into(), makes_error: false, library: false }));
         let Some(mut at) = self.lines.as_ref().and_then(|t| t.lookup(addr)) else {
             if let Some(own) = own.filter(|_| self.compressed) {
-                frames.push(Frame { function: own.text, file: String::new(), line: 0, column: 0, makes_error: false, library: false });
+                frames.push(Frame { function: own.text, file: String::new(), line: 0, column: 0, makes_error: false, library: false, awaiting: false });
             }
             return frames;
         };
         let mut push = |name: dwarf::Name, at: &dwarf::Location| {
+            // the instructions of a coroutine's adapter, which is no function of the program
+            if at.line == 0 && at.col == 0 {
+                return;
+            }
             let function = if name.text.is_empty() { "<anonymous>".into() } else { name.text };
-            frames.push(Frame { function, file: at.file.into(), line: at.line, column: at.col, makes_error: name.makes_error, library: name.library });
+            frames.push(Frame { function, file: at.file.into(), line: at.line, column: at.col, makes_error: name.makes_error, library: name.library, awaiting: false });
         };
         // The line belongs to the innermost function, and each of the others has the place of the call.
         for (name, call) in self.functions.inlined(addr) {
@@ -232,6 +266,14 @@ impl<'a> Tables<'a> {
         push(own.unwrap_or_default(), &at);
         frames
     }
+
+    /// The place where a suspended caller waits; none when it is not of this code, or an `await` of the library.
+    fn suspended(&self, entry: usize) -> Option<Frame> {
+        let adapter = ((entry & ADDRESS) as u64).checked_sub(self.slide)?;
+        let (name, place) = self.functions.label(adapter, ((entry >> STATE_SHIFT) & STATE_MAX) as u64)?;
+        let at = self.lines.as_ref()?.call(place)?;
+        Some(Frame { function: name.text, file: at.file.into(), line: at.line, column: at.col, makes_error: false, library: false, awaiting: true })
+    }
 }
 
 /// A return address points after the call: the call instruction is the byte before it.
@@ -241,12 +283,20 @@ fn address(pc: usize, slide: u64) -> Option<u64> {
 
 /// The frames of the place where an error was made, which begin below the functions that made it.
 pub fn of_error(pcs: &[usize]) -> String {
-    let frames = symbolize(pcs);
-    let start = frames.iter().take_while(|f| f.makes_error).count();
+    let mut frames = symbolize(pcs);
+    // the element of a `Promise.all` says nothing where no frame could be read
+    if frames.iter().all(|f| f.awaiting && f.line == 0) {
+        return String::new();
+    }
+    let stack = frames.iter().position(|f| f.awaiting).unwrap_or(frames.len());
+    let on_stack = &frames[..stack];
+    let start = on_stack.iter().take_while(|f| f.makes_error).count();
     // Behind the last function of the program only the library's job runner and event dispatch are left, which Node
     // does not list. A stack without one of the program stays whole.
-    let end = frames.iter().rposition(|f| !f.library).map_or(frames.len(), |last| last + 1);
-    format(&frames[start..end.max(start)])
+    let end = on_stack.iter().rposition(|f| !f.library).map_or(stack, |last| last + 1);
+    frames.drain(end.max(start)..stack);
+    frames.drain(..start);
+    format(&frames)
 }
 
 /// `    at <function> (<file>:<line>:<column>)` lines, the form Node's stack traces use; symbol-only fallback frames
@@ -254,10 +304,11 @@ pub fn of_error(pcs: &[usize]) -> String {
 pub fn format(frames: &[Frame]) -> String {
     let mut out = String::new();
     for f in frames.iter().take(SHOWN) {
+        let awaiting = if f.awaiting { "async " } else { "" };
         if f.file.is_empty() && f.line == 0 && f.column == 0 {
-            out.push_str(&std::format!("    at {}\n", f.function));
+            out.push_str(&std::format!("    at {awaiting}{}\n", f.function));
         } else {
-            out.push_str(&std::format!("    at {} ({}:{}:{})\n", f.function, f.file, f.line, f.column));
+            out.push_str(&std::format!("    at {awaiting}{} ({}:{}:{})\n", f.function, f.file, f.line, f.column));
         }
     }
     out

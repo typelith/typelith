@@ -368,6 +368,9 @@ INTRINSICS.push(prim("ffi.callback", sig([["signature", STR], ["fn", UNK]], NUM)
 export const IN_FFI_CALL_POINTER = INTRINSICS.length;
 INTRINSICS.push(prim("ffi.callPointer", sig([["signature", STR], ["pointer", UNK], ["args", RO_UNK_ARR]], UNK), true,
   ["calls the function at pointer with the C ABI of signature; pointer is a non-zero bigint, and std has checked args by the rules of node:ffi"]));
+// Added last: the number of a primitive is its place in this table
+INTRINSICS.push(prim("ref.address", sig([["x", UNK]], NUM), false, ["the address of x, to keep in a number without keeping x alive; the number means nothing but where ref.keep still follows"]));
+INTRINSICS.push(prim("ref.keep", sig([["x", UNK]], VOID), true, ["no code; x is alive up to here"]));
 
 // Primitives that touch only byte storage, array elements and lengths, or strings: they write no field of a class instance and call no user
 // code (m3-licm-bce hoists field reads over them). Listed by hand: this does not follow from `writes`

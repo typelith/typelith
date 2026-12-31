@@ -12,13 +12,30 @@ export interface ErrorOptions {
   cause?: unknown;
 }
 
+// Puts the suspended callers of the job that runs behind `frames`. The job runner (promise.ts) installs its own, so that a
+// program without promises links nothing of theirs. A function from the start, not null: a test for null would be copied
+// with this into the callers of error constructors.
+function __noCallers(frames: unknown): unknown {
+  return frames;
+}
+let __awaitingCallers: (frames: unknown) => unknown = __noCallers;
+
+export function __setAwaitingCallers(callers: (frames: unknown) => unknown): void {
+  __awaitingCallers = callers;
+}
+
+// The frames of the stack and, in a job, the suspended callers of what runs.
+function __frames(): unknown {
+  return __awaitingCallers(errorFrames());
+}
+
 export class Error {
   // No own property until written (Error.prototype.name / .message are the defaults, mir/ir/program-view.ts)
   declare name: string;
   declare message: string;
   cause?: unknown;
   // Where the error was made: the return addresses, and from the first read on the text, or what the program assigned.
-  #stack: unknown = errorFrames();
+  #stack: unknown = __frames();
   constructor(message?: string, options?: ErrorOptions) {
     if (message !== undefined) this.message = message;
     if (options !== undefined && "cause" in options) this.cause = objectGetProperty(options, "cause");

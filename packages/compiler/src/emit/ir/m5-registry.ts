@@ -768,6 +768,8 @@ function buildTable(): ReadonlyMap<string, Emit> {
     fe.cg.line(`${res} = uitofp i32 ${fe.cg.stringLength(s!)} to double`);
   });
   t.set("str.code", (fe, _i, [s, k], res) => charCodeAt(fe.cg, s!, k!, res));
+  t.set("ref.address", (fe, _i, [x], res) => fe.cg.line(`${res} = bitcast ${fe.cg.codec.word} ${x} to ${fe.cg.codec.numberType}`));
+  t.set("ref.keep", () => {});
   t.set("string.at", (fe, _i, [s, d], res) => emitStringAt(fe.cg, s!, d!, res));
   t.set("string.hash", (fe, _i, [s], res) => { fe.cg.line(`${res} = add i32 ${emitStringHash(fe.cg, s!)}, 0`); });
   // The buffer of m3-string-builder: a Value array, element 0 is the total length (a number), then the segments

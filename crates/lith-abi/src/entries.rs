@@ -51,6 +51,10 @@ abi_entries! {
     [infallible] LithrtErrorFramesFn = fn lithrt_error_frames(iso: *mut Isolate) -> Value;
     #[managed(errorFramesText)]
     [infallible] LithrtErrorFramesTextFn = fn lithrt_error_frames_text(iso: *mut Isolate, frames: Value) -> Value;
+    #[managed(errorFramesAwaiting)]
+    [infallible] LithrtErrorFramesAwaitingFn = fn lithrt_error_frames_awaiting(iso: *mut Isolate, frames: Value, step: Value, element: f64) -> Value;
+    #[managed(valueAt)]
+    [infallible] LithrtValueAtFn = fn lithrt_value_at(address: f64) -> Value;
     LithrtValueIsStringFn = fn lithrt_value_is_string(value: Value) -> bool;
     LithrtValueIsArrayFn = fn lithrt_value_is_array(value: Value) -> bool;
     LithrtValueStrictEqualsFn = fn lithrt_value_strict_equals(heap: *mut Heap, left: Value, right: Value) -> bool;

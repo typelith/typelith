@@ -11,11 +11,13 @@
 //! climb; a broken chain just ends the trace early.
 use crate::platform::stack::Bounds;
 use crate::{object::{bytes, string}, symbolize};
-use lith_abi::{BytesObject, LithrtErrorFramesFn, LithrtErrorFramesTextFn, ObjectHeader, Value, TYPE_BYTES, VAL_UNDEFINED};
+use lith_abi::{BytesObject, ClosureObject, LithrtErrorFramesAwaitingFn, LithrtErrorFramesFn, LithrtErrorFramesTextFn, LithrtValueAtFn, ObjectHeader, Value, TYPE_BYTES, VAL_UNDEFINED};
 use super::{Birth, Isolate};
 
 /// A trace shows ten frames; the others are for the constructors of the error, which it leaves out.
 pub const MAX_FRAMES: usize = 16;
+/// The suspended callers come behind the frames of the stack, at most as many as a trace shows.
+const MAX_ENTRIES: usize = MAX_FRAMES + symbolize::SHOWN;
 
 /// The stack of the caller as a value that only `lithrt_error_frames_text` reads; undefined where it is not known.
 ///
@@ -27,14 +29,52 @@ pub unsafe extern "C" fn lithrt_error_frames(iso: *mut lith_abi::Isolate) -> Val
     let mut trace = ThrowTrace::EMPTY;
     trace.walk(frame_pointer(), iso.stack_bounds);
     let pcs = trace.frames();
-    let p = if pcs.is_empty() { core::ptr::null_mut() } else { bytes::new(&mut iso.heap, size_of_val(pcs), Birth::Normal) };
-    if p.is_null() {
-        return VAL_UNDEFINED;
-    }
-    core::ptr::copy_nonoverlapping(pcs.as_ptr().cast(), (*p).data, size_of_val(pcs));
-    Value::from_ptr(p)
+    if pcs.is_empty() { VAL_UNDEFINED } else { trace.to_bytes(iso) }
 }
 const _: LithrtErrorFramesFn = lithrt_error_frames;
+
+/// `frames` with a suspended caller behind them: the coroutine whose frame closure is `step`, or for anything else
+/// element `element` of a `Promise.all`.
+///
+/// # Safety
+/// As `lithrt_error_frames_text`; a closure given as `step` is that of a coroutine, whose state is in slot 0.
+#[no_mangle]
+pub unsafe extern "C" fn lithrt_error_frames_awaiting(iso: *mut lith_abi::Isolate, frames: Value, step: Value, element: f64) -> Value {
+    let iso = &mut *iso.cast::<Isolate>();
+    let mut trace = ThrowTrace::EMPTY;
+    trace.read(frames);
+    let entry = if step.is_heap_ref() {
+        let closure = step.as_ptr::<ClosureObject<[Value; 1]>>();
+        symbolize::awaiting((*closure).code as usize, (*closure).slots[0].as_number() as usize)
+    } else {
+        Some(symbolize::element(element as usize))
+    };
+    let added = entry.filter(|_| trace.len < MAX_ENTRIES).map(|entry| {
+        trace.pcs[trace.len] = entry;
+        trace.len += 1;
+        trace.to_bytes(iso)
+    });
+    match added {
+        Some(value) if value.is_heap_ref() => value,
+        _ => {
+            crate::gc::count::retain(frames);
+            frames
+        }
+    }
+}
+const _: LithrtErrorFramesAwaitingFn = lithrt_error_frames_awaiting;
+
+/// The object whose address `ref.address` gave (the bits of the number are the address), as a reference of its own.
+///
+/// # Safety
+/// The object at `address` is alive.
+#[no_mangle]
+pub unsafe extern "C" fn lithrt_value_at(address: f64) -> Value {
+    let value = Value::from_addr(address.to_bits() as usize);
+    crate::gc::count::retain(value);
+    value
+}
+const _: LithrtValueAtFn = lithrt_value_at;
 
 /// The lines `\n    at …` for what `lithrt_error_frames` gave (empty without line tables), undefined for any other value.
 ///
@@ -43,13 +83,10 @@ const _: LithrtErrorFramesFn = lithrt_error_frames;
 #[no_mangle]
 pub unsafe extern "C" fn lithrt_error_frames_text(iso: *mut lith_abi::Isolate, frames: Value) -> Value {
     let iso = &mut *iso.cast::<Isolate>();
-    if !frames.is_heap_ref() || (*frames.as_ptr::<ObjectHeader>()).type_id() != TYPE_BYTES {
+    let mut trace = ThrowTrace::EMPTY;
+    if !trace.read(frames) {
         return VAL_UNDEFINED;
     }
-    let object = frames.as_ptr::<BytesObject>();
-    let mut trace = ThrowTrace::EMPTY;
-    trace.len = ((*object).length / size_of::<usize>()).min(MAX_FRAMES);
-    core::ptr::copy_nonoverlapping((*object).data, trace.pcs.as_mut_ptr().cast(), trace.len * size_of::<usize>());
     let lines = symbolize::of_error(trace.frames());
     let text = if lines.is_empty() { lines } else { std::format!("\n{}", lines.trim_end()) };
     let p = string::from_utf8(&mut iso.heap, text.as_bytes(), Birth::Normal);
@@ -60,15 +97,39 @@ const _: LithrtErrorFramesTextFn = lithrt_error_frames_text;
 #[derive(Clone, Copy)]
 pub struct ThrowTrace {
     len: usize,
-    pcs: [usize; MAX_FRAMES],
+    pcs: [usize; MAX_ENTRIES],
 }
 
 impl ThrowTrace {
-    pub const EMPTY: ThrowTrace = ThrowTrace { len: 0, pcs: [0; MAX_FRAMES] };
+    pub const EMPTY: ThrowTrace = ThrowTrace { len: 0, pcs: [0; MAX_ENTRIES] };
 
     /// Return addresses, innermost first.
     pub fn frames(&self) -> &[usize] {
         &self.pcs[..self.len]
+    }
+
+    /// What `to_bytes` made; false for any other value.
+    ///
+    /// # Safety
+    /// A bytes object reaches this function only from `to_bytes`.
+    unsafe fn read(&mut self, frames: Value) -> bool {
+        if !frames.is_heap_ref() || (*frames.as_ptr::<ObjectHeader>()).type_id() != TYPE_BYTES {
+            return false;
+        }
+        let object = frames.as_ptr::<BytesObject>();
+        self.len = ((*object).length / size_of::<usize>()).min(MAX_ENTRIES);
+        core::ptr::copy_nonoverlapping((*object).data, self.pcs.as_mut_ptr().cast(), self.len * size_of::<usize>());
+        true
+    }
+
+    unsafe fn to_bytes(&self, iso: &mut Isolate) -> Value {
+        let pcs = self.frames();
+        let p = bytes::new(&mut iso.heap, size_of_val(pcs), Birth::Normal);
+        if p.is_null() {
+            return VAL_UNDEFINED;
+        }
+        core::ptr::copy_nonoverlapping(pcs.as_ptr().cast(), (*p).data, size_of_val(pcs));
+        Value::from_ptr(p)
     }
 
     /// Record the frames above `fp` (a frame pointer: `[fp]` is the caller's, `[fp + 8]` the return address).

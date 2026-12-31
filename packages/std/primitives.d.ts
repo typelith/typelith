@@ -319,6 +319,13 @@ declare module "lith:internal:core" {
     callPointer(signature: string, pointer: unknown, args: readonly unknown[]): unknown;
   };
 
+  export const ref: {
+    // the address of x, to keep in a number without keeping x alive; the number means nothing but where ref.keep still follows
+    address(x: unknown): number;
+    // no code; x is alive up to here
+    keep(x: unknown): void;
+  };
+
   // On a std class: the fields it declares are internal. On a member of one: that member is. No program finds an internal member by its name.
   export function internal(value: unknown, context: DecoratorContext): void;
   // On a field of a std class: an own property that Object.keys, JSON and spread leave out. On the class: all fields that its instances have from it.

@@ -402,6 +402,8 @@ pub struct Functions {
     names: BTreeMap<usize, (Name, Option<usize>)>,
     /// `(address, call)`, the outer call first.
     inlined: Vec<(u64, Inlined)>,
+    /// The places of the states of coroutines: `(function entry, state, place)`.
+    labels: Vec<(usize, u64, Inlined)>,
 }
 
 struct Abbrev {
@@ -437,6 +439,12 @@ fn parse_abbrevs(data: &[u8], offset: usize) -> Option<Vec<(u64, Abbrev)>> {
 const DW_TAG_SUBPROGRAM: u64 = 0x2e;
 const DW_TAG_INLINED_SUBROUTINE: u64 = 0x1d;
 const DW_TAG_COMPILE_UNIT: u64 = 0x11;
+const DW_TAG_LABEL: u64 = 0x0a;
+const DW_AT_DECL_COLUMN: u64 = 0x39;
+const DW_AT_DECL_FILE: u64 = 0x3a;
+const DW_AT_DECL_LINE: u64 = 0x3b;
+/// `DW_AT_LLVM_coro_suspend_idx`
+const DW_AT_CORO_SUSPEND: u64 = 0x3e0d;
 const DW_AT_STR_OFFSETS_BASE: u64 = 0x72;
 const DW_AT_ADDR_BASE: u64 = 0x73;
 const DW_AT_RNGLISTS_BASE: u64 = 0x74;
@@ -494,6 +502,8 @@ pub fn parse_functions(s: &Sections, addrs: &[u64]) -> Option<Functions> {
         // the unit's bases default to the end of the table headers (8 bytes) until its first DIE says otherwise
         let (mut str_base, mut addr_base, mut lists_base) = (8u64, 8u64, 12u64);
         let (mut unit_low, mut lines) = (0, 0);
+        // the labels of a function follow its entry, and no other function lies between
+        let mut subprogram = 0;
         while r.pos < end {
             let die = r.pos;
             let code = r.uleb()?;
@@ -504,6 +514,10 @@ pub fn parse_functions(s: &Sections, addrs: &[u64]) -> Option<Functions> {
             let (mut name, mut low, mut high, mut high_is_addr) = (None, None, None, false);
             let (mut origin, mut ranges, mut makes_error, mut library) = (None, None, false, false);
             let mut call = Inlined { die, lines, file: 0, line: 0, col: 0 };
+            let (mut label, mut state) = (Inlined { die, lines, file: 0, line: 0, col: 0 }, None);
+            if ab.tag == DW_TAG_SUBPROGRAM {
+                subprogram = die;
+            }
             for &(at, form, implicit) in &ab.attrs {
                 let v = if form == DW_FORM_IMPLICIT_CONST { Value::Num(implicit as u64) } else { read_form(&mut r, form, addr_size, s)? };
                 if ab.tag == DW_TAG_COMPILE_UNIT {
@@ -514,6 +528,16 @@ pub fn parse_functions(s: &Sections, addrs: &[u64]) -> Option<Functions> {
                         (DW_AT_LOW_PC, Value::Num(b)) => unit_low = b,
                         (DW_AT_LOW_PC, Value::AddrX(i)) => unit_low = s.address(addr_base, i).unwrap_or(0),
                         (DW_AT_STMT_LIST, Value::Num(b)) => lines = usize::try_from(b).ok()?,
+                        _ => {}
+                    }
+                    continue;
+                }
+                if ab.tag == DW_TAG_LABEL {
+                    match (at, v) {
+                        (DW_AT_DECL_FILE, Value::Num(n)) => label.file = n,
+                        (DW_AT_DECL_LINE, Value::Num(n)) => label.line = u32::try_from(n).ok()?,
+                        (DW_AT_DECL_COLUMN, Value::Num(n)) => label.col = u32::try_from(n).ok()?,
+                        (DW_AT_CORO_SUSPEND, Value::Num(n)) => state = Some(n),
                         _ => {}
                     }
                     continue;
@@ -561,6 +585,9 @@ pub fn parse_functions(s: &Sections, addrs: &[u64]) -> Option<Functions> {
                     (DW_AT_CALL_COLUMN, Value::Num(n)) => call.col = u32::try_from(n).ok()?,
                     _ => {}
                 }
+            }
+            if let Some(state) = state {
+                out.labels.push((subprogram, state, label));
             }
             let whole = low.zip(high).and_then(|(low, high)| Some((low, if high_is_addr { high } else { low.checked_add(high)? })));
             if ab.tag == DW_TAG_SUBPROGRAM {
@@ -650,9 +677,25 @@ impl Functions {
     }
     /// The function whose range contains `addr`.
     pub fn at(&self, addr: u64) -> Option<Name> {
+        self.name(self.die(addr)?)
+    }
+    fn die(&self, addr: u64) -> Option<usize> {
         let i = self.functions.partition_point(|f| f.low <= addr).checked_sub(1)?;
         let f = &self.functions[i];
-        (addr < f.high).then(|| self.name(f.die)).flatten()
+        (addr < f.high).then_some(f.die)
+    }
+    /// The function that starts at or contains `addr`, and the place it has for `state`.
+    pub fn label(&self, addr: u64, state: u64) -> Option<(Name, &Inlined)> {
+        let die = self.die(addr)?;
+        let mut at = die;
+        // as `name`: the labels may be on the abstract function
+        for _ in 0..4 {
+            if let Some((_, _, place)) = self.labels.iter().find(|l| l.0 == at && l.1 == state) {
+                return Some((self.name(die)?, place));
+            }
+            at = self.names.get(&at)?.1?;
+        }
+        None
     }
     /// The calls that were inlined around `addr`, the innermost first, with the name of the function each one calls.
     pub fn inlined(&self, addr: u64) -> impl Iterator<Item = (Name, &Inlined)> {

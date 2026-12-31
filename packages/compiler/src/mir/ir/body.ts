@@ -784,6 +784,8 @@ export interface MirFunc {
    * recognizes by this flag), and its environment is the coroutine frame.
    */
   readonly coroStep?: boolean;
+  /** Of a coroutine step: the states that `stack` names, each with the source position of its `await`. */
+  readonly awaits?: readonly { readonly state: number; readonly site: number }[];
   /** A `void` function proven to return nothing (m2-void-returns.ts): its direct entry has no result. Release only. */
   readonly returnsNothing?: boolean;
 }

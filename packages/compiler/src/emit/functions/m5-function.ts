@@ -48,6 +48,7 @@ import {
 import { i64Lit, CodeGen, TBAA_ELEMS, TBAA_SLOT, TYPE_MISMATCH_REASON, f64Hex } from "./m5-codegen.ts";
 import { inspectEntry } from "../hot-reload/m5-hot-entries.ts";
 import { makeDefKey, makeModuleKey, splitDefKey, type DefKey } from "../../hir/ids.ts";
+import { CORO_STEP_SUFFIX } from "../../mir/lowering/m1-lower-coro.ts";
 import { DebugInfo, NO_SITE, withLocation, type DebugParam } from "../debug/m5-debug.ts";
 import { emitIntrinsic } from "../ir/m5-registry.ts";
 import { RT_BINDINGS_MODULE, emitRtCall } from "../runtime/m5-rt-bindings.ts";
@@ -372,7 +373,11 @@ export class FuncEmitter {
     }
     const signature = args.length ? dbg!.signature(debugType(this.sig.ret, ret), args) : undefined;
     const makesErrors = this.view.makesErrors(this.inst.defKey);
-    const scope = dbg?.subprogram(this.inst.defKey, symbol, dbg.lineOf(firstSite), signature, makesErrors);
+    // a coroutine step is shown under the name of the function it was made from
+    const declared = splitDefKey(this.inst.defKey as DefKey).declPath;
+    const shown = fn.coroStep === true ? declared.slice(0, -CORO_STEP_SUFFIX.length) : declared;
+    const scope = dbg?.subprogram(this.inst.defKey, symbol, dbg.lineOf(firstSite), signature, makesErrors, shown);
+    if (dbg && fn.awaits?.length) dbg.adapter(cg.unit.sym.cthunk(this.view.canonical(this.inst.defKey), this.inst.repKey), this.inst.defKey, shown, fn.awaits);
     if (dbg && scope !== undefined && signature !== undefined) {
       this.dwarf = { scope, bindings: new Map() };
       args.forEach((param, k) => {
