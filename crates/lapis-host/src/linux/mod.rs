@@ -120,12 +120,13 @@ pub(crate) trait Surface: Send + Sync {
 }
 
 /// The title and app id a window opens with: the program file name, so the task switcher and the title bar
-/// name the app and not the toolkit.
+/// name the app and not the toolkit. All of it, as `programName()` of @typelith/bindgen-dbus: a desktop finds the
+/// installed application by this name, and `org.example.Notes` has no extension.
 pub(crate) fn app_name() -> String {
     name_of(std::env::current_exe().ok().as_deref())
 }
 fn name_of(exe: Option<&std::path::Path>) -> String {
-    exe.and_then(|p| p.file_stem()).and_then(OsStr::to_str).filter(|s| !s.is_empty()).unwrap_or("Lapis").to_owned()
+    exe.and_then(|p| p.file_name()).and_then(OsStr::to_str).filter(|s| !s.is_empty()).unwrap_or("Lapis").to_owned()
 }
 
 pub struct Window {
@@ -551,7 +552,7 @@ mod tests {
     fn window_name_is_the_program_file_name() {
         use std::path::Path;
         assert_eq!(name_of(Some(Path::new("/opt/app/写作"))), "写作");
-        assert_eq!(name_of(Some(Path::new("/opt/notes.bin"))), "notes");
+        assert_eq!(name_of(Some(Path::new("/opt/org.example.Notes"))), "org.example.Notes");
         assert_eq!(name_of(None), "Lapis");
     }
 

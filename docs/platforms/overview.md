@@ -145,6 +145,7 @@ On macOS, `sensors` is marked "no" for its orientations only: motion samples and
 | Windows | `keychain/biometric` asks Hello before reading, but the item is not bound to it: other programs of the user can read it |
 | Windows | Passkey option `residentKey: "preferred"` has no effect |
 | Linux | `notifications.cancel`, and replacing by id, miss notices of an earlier run |
+| Linux | On GNOME a click on a notification raises the window only of an installed program: one with a `.desktop` file that has the name of the program's file, or that name as its `StartupWMClass`. Another window only asks for attention |
 | Linux | Indeterminate progress draws no bar; a reply button is a plain button |
 | Linux | `biometrics` shows no prompt: `reason` is not displayed |
 | macOS | `interactions({ activateWindow: false })` has no effect |

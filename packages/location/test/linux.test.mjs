@@ -94,8 +94,8 @@ test("GeoClue2 AccessDenied maps to PERMISSION_DENIED and denied getPermission()
     export { dbusServiceAbsent, dbusErrorName, platformCode } from ${JSON.stringify(errorsUrl)};
     export class DBusTransport { constructor() {} }
   `);
-  const procStub = "data:text/javascript," + encodeURIComponent(`
-    export const execPath = "/usr/bin/app";
+  const serviceStub = "data:text/javascript," + encodeURIComponent(`
+    export const programName = () => "app";
   `);
   const genStub = "data:text/javascript," + encodeURIComponent(`
     export function installTransport() {}
@@ -122,7 +122,7 @@ test("GeoClue2 AccessDenied maps to PERMISSION_DENIED and denied getPermission()
     resolve(specifier, context, next) {
       if (context.parentURL?.includes("/location/src/host/linux.ts")) {
         if (specifier === "@typelith/bindgen-dbus") return { url: dbusStub, shortCircuit: true };
-        if (specifier === "lith:process") return { url: procStub, shortCircuit: true };
+        if (specifier === "@typelith/bindgen-dbus/service") return { url: serviceStub, shortCircuit: true };
         if (specifier === "../gen/linux.gen.js") return { url: genStub, shortCircuit: true };
       }
       return next(specifier, context);

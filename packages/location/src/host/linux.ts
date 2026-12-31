@@ -11,7 +11,7 @@
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed, type PlatformErrorCode } from "@lapisui/capability-types";
 import { DBusTransport, dbusErrorName, dbusServiceAbsent, platformCode } from "@typelith/bindgen-dbus";
-import * as process from "lith:process";
+import { programName } from "@typelith/bindgen-dbus/service";
 import { DBUS_MEMBERS } from "../gen/linux.dbus.gen.js";
 import { Client, Location, Manager, installTransport } from "../gen/linux.gen.js";
 import { latest } from "@lapisui/capability-types/feed";
@@ -33,11 +33,6 @@ function fail(error: unknown): PlatformError {
   if (dbusErrorName(error) === "org.freedesktop.DBus.Error.AccessDenied") return new PlatformError("PERMISSION_DENIED", error);
   const code = platformCode(error);
   return new PlatformError(code === null ? "INTERNAL" : code as PlatformErrorCode, error);
-}
-
-function desktopId(): string {
-  const exe = process.execPath;
-  return exe.slice(exe.lastIndexOf("/") + 1);
 }
 
 function accuracyOf(level: number): Contract.LocationPermission["accuracy"] {
@@ -71,7 +66,7 @@ class Session {
       throw error;
     }
     try {
-      await session.client.setDesktopId(desktopId());
+      await session.client.setDesktopId(programName());
       await session.client.setRequestedAccuracyLevel(options?.highAccuracy === true ? EXACT : NEIGHBORHOOD);
     } catch (error) {
       await session.close();

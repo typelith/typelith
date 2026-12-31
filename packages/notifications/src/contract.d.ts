@@ -4,6 +4,8 @@ import type { Feed, Lease, Source, UserAction } from "@lapisui/capability-types"
 // - Windows: createChannel does nothing, and channelId is ignored.
 // - Linux: cancel and replacing by id reach only notices that this run of the program showed. An "indeterminate" progress draws no
 //   bar, and a button with replyPlaceholder is a plain button (reply is null).
+// - Linux: GNOME lets a click raise the window only of an installed program: one with a .desktop file that has the name of the program's
+//   file, or that name as its StartupWMClass. The window of another program asks for attention instead.
 // - macOS: activateWindow: false has no effect.
 export type NotificationPermission = "prompt" | "granted" | "denied";
 export interface Channel { id: string; name: string; importance: "low" | "default" | "high" }
