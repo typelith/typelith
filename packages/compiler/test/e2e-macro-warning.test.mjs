@@ -1,7 +1,7 @@
 // fe-t2-macro.test.mjs exercises reportWarning with a synthetic macro.
 // The real Lapis diagnostic is an error, the same in a cold and in a cached round.
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,23 +9,11 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { defaultCacheDir } from "../../host-node/src/cache-root.mjs";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
-import { rustTriple } from "../src/driver/project/prefix.ts";
+import { lapisArchive } from "../../../tests/lapis-probe/archive.mjs";
 import { failInGate } from "./support/front-end.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
 process.env.LITH_TIMING = "1"; // whether `lith` loaded its macro program or compiled it
-const triple = rustTriple(process.platform, process.arch);
-
-function prefixOrUndefined() {
-  try {
-    return execFileSync(process.execPath, ["tools/lith-native.mjs", "prefix"], { cwd: root, encoding: "utf8" }).trim();
-  } catch {
-    return undefined;
-  }
-}
-
-const prefix = prefixOrUndefined();
-const lapisArchive = prefix === undefined ? undefined : join(prefix, "lib", "lith", triple, "shards", "lapis-core.a");
 
 function writeApp(dir, mainText) {
   writeFileSync(join(dir, "package.json"), JSON.stringify({
@@ -63,8 +51,8 @@ export function Row() {
 }
 `;
 
-const missingArchive = !lapisArchive || !existsSync(lapisArchive)
-  ? "NOT RUN: missing Lapis archive or prefix" : false;
+const missingArchive = !existsSync(lapisArchive)
+  ? "NOT RUN: no runtime is built" : false;
 if (missingArchive) failInGate([missingArchive]);
 
 // The macro program comes from the shared compile cache, where any change to its sources misses. The

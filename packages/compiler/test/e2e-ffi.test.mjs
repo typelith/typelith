@@ -259,7 +259,7 @@ for (const mode of ["dev", "release"]) {
     host.stderr = (text) => messages.push(text);
     const exe = join(root, "ffi");
     const trace = join(root, "extraction.tsv");
-    const coreName = "core.a";
+    const coreName = "runtime.a";
     let core;
     if (platform === "linux") {
       const run = host.runTool;

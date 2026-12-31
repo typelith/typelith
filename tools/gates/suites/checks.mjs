@@ -73,7 +73,7 @@ function oxlintGate() {
   return run(bin, ['packages', 'tools']);
 }
 
-// Packages whose tsconfig requires prebuilt native lapis-core.a / db-archive declarations (checked during package build in heavy tiers)
+// Packages whose tsconfig requires prebuilt native Lapis / db-archive declarations (checked during package build in heavy tiers)
 // or are base config / internal std raw sources covered by std-corpus & tsconfig.declarations.json.
 const ARCHIVE_BOUND_TSCONFIGS = new Set(['tsconfig', 'std', 'camera', 'db', 'lapis', 'lapis-editor', 'lapis-primitives', 'lapis-kit', 'i18n', 'window']);
 

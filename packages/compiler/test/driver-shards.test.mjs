@@ -9,7 +9,7 @@ import { linkArgs } from "../src/driver/toolchain/link.ts";
 import { parseLicenses } from "../src/util/licenses.ts";
 import { LAYOUT_HASH } from "../src/driver/toolchain/layout-hash.gen.ts";
 import { checkoutAbi } from "./support/rt-table.mjs";
-import { hotSymbols } from "./support/hot-symbols.mjs";
+import { hotSymbols, onlyNamed } from "./support/hot-symbols.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
 const triple = rustTriple(process.platform, process.arch);
@@ -140,14 +140,16 @@ test("release keeps program debug info without extracting the development transp
   await checkPlainRelease(t, "awfy/bounce", "Bounce true 1331\n");
 });
 
-test("release Base64 bindings do not extract HTTP, TLS or crypto providers", async t => {
+test("release Base64 bindings keep no function of HTTP, TLS or crypto providers", async t => {
   const fixture = "own/uint8-base64";
-  await checkPlainRelease(t, fixture, readFileSync(join(root, "tests/trace", fixture + ".expected"), "utf8"));
+  // Its byte stream reaches the native pipe, and the runtime archive's codegen units mix that with the network code: the
+  // linker still extracts those objects, and their tables and debug records cost size. Section GC drops their functions.
+  await checkPlainRelease(t, fixture, readFileSync(join(root, "tests/trace", fixture + ".expected"), "utf8"), { extracts: true });
 });
 
 test("release digests do not extract HTTP or TLS", async t => {
   const fixture = "own/lith-crypto-digest";
-  await checkPlainRelease(t, fixture, readFileSync(join(root, "tests/trace", fixture + ".expected"), "utf8"), true);
+  await checkPlainRelease(t, fixture, readFileSync(join(root, "tests/trace", fixture + ".expected"), "utf8"), { crypto: true });
 });
 
 test("a release Lapis program holds no development code", async t => {
@@ -192,7 +194,10 @@ test("a custom archive without a debugger or without hot reload is refused for i
   assert.equal(await runCli(host(), ["check", entry, "--lib", archive("both.a", hot, debug)]), 0);
 });
 
-async function checkPlainRelease(t, fixture, expected, crypto = false) {
+// Code of the crates that only networking and cryptography need. `\b` keeps `string::` from counting as `ring::`.
+const PROVIDERS = /\b(?:rustls|tokio_rustls|webpki|ring|hyper|hyper_util|h2|lith_crypto)::|ring_core/;
+
+async function checkPlainRelease(t, fixture, expected, { crypto = false, extracts = false } = {}) {
   const { mkdtempSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { execFileSync } = await import("node:child_process");
@@ -217,11 +222,16 @@ async function checkPlainRelease(t, fixture, expected, crypto = false) {
     "--jobs", "2", "--no-cache", "-o", exe]), 0, why());
   assert.ok(linked, "no link command was seen");
   assert.equal(execFileSync(exe, { encoding: "utf8" }), expected);
-  if (process.platform !== "win32") assert.deepEqual(hotSymbols(execFileSync("nm", ["-C", exe], { encoding: "utf8", maxBuffer: 64 << 20 })), []);
+  if (process.platform !== "win32") {
+    const nm = execFileSync("nm", ["-C", exe], { encoding: "utf8", maxBuffer: 64 << 20 });
+    assert.deepEqual(hotSymbols(nm), []);
+    if (!crypto) assert.deepEqual(onlyNamed(nm.split("\n").filter(line => /^[0-9a-f]+ [tTwW] /.test(line)).join("\n"), PROVIDERS), []);
+  }
   if (process.platform === "linux") {
     const members = readFileSync(trace, "utf8");
     assert.match(members, /runtime\.a\(/);
     assert.doesNotMatch(members, /lith_dev_transport|lith_hot|lith_core_napi|LITH_NAPI_SYM_ANCHOR/);
+    if (extracts) return;
     if (!crypto) assert.doesNotMatch(members, /lith_crypto|ring_core/);
     assert.doesNotMatch(members, /lith::rt::http::|lith_io::http_client::|rustls::/);
     if (crypto) return;

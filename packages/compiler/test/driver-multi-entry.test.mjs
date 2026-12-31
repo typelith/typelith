@@ -97,8 +97,9 @@ test("an Android application holds INTERNET exactly when the program reaches a n
     return readFileSync(path("out/AndroidManifest.xml"), "utf8").match(/(?<=<uses-permission android:name=")[^"]+/g) ?? [];
   };
   const internet = ["android.permission.INTERNET"];
-  assert.deepEqual(await permissions('console.log(JSON.stringify([1]), new URL("https://a.example/").host);'), []);
-  assert.deepEqual(await permissions('import { connect } from "lith:sockets"; const s = connect({ path: "/x" }); await s.opened; console.log(await new Response("x").text());'), []);
+  assert.deepEqual(await permissions('console.log(JSON.stringify([1]), new URL("https://a.example/").host, await new Response("x").text());'), []);
+  // one `connect` serves paths and host names, and which of them a program passes is not known when it is built
+  assert.deepEqual(await permissions('import { connect } from "lith:sockets"; const s = connect({ path: "/x" }); await s.opened;'), internet);
   assert.deepEqual(await permissions('const r = await fetch("https://a.example/"); console.log(r.status);'), internet);
   assert.deepEqual(await permissions('const s = new WebSocket("wss://a.example/"); s.onopen = () => s.close();'), internet);
   assert.deepEqual(await permissions('import { connect } from "lith:sockets"; const s = connect({ hostname: "a.example", port: 1 }); await s.opened;'), internet);

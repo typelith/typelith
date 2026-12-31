@@ -120,10 +120,10 @@ test("a Linux Lapis app without media costs the same with AV in the catalog or a
   const dir = program(t, { "main.ts": 'import { render, View } from "@lapisui/core";\nrender(() => View({}), { width: 64, height: 64 }).close();\n' });
   const target = join(prefix, "lib/lith", rustTriple("linux", process.arch));
   const manifest = join(target, "manifest.json"), summary = join(target, "abi-manifest.json");
-  const catalog = JSON.parse(readFileSync(manifest)), removed = "av";
-  assert.ok(catalog.shards.av.provides.includes("lith:native:av"));
-  delete catalog.shards[removed];
-  const rows = JSON.parse(readFileSync(summary)).filter(row => row.shard !== removed);
+  const catalog = JSON.parse(readFileSync(manifest)), media = "lith:native:av", part = catalog.shards["runtime-lapis"];
+  assert.ok(part.provides.includes(media));
+  part.provides = part.provides.filter(module => module !== media);
+  const rows = JSON.parse(readFileSync(summary)).filter(row => row.m !== media);
   const sizes = [];
   for (const out of ["full", "bare"]) {
     const linked = new Set();
@@ -141,8 +141,7 @@ test("a Linux Lapis app without media costs the same with AV in the catalog or a
       return h;
     });
     assert.equal(replaced, out === "bare");
-    assert.ok(linked.has("lapis-linux.a"));
-    assert.ok(!linked.has(removed + ".a"));
+    assert.ok(linked.has("runtime-lapis.a"));
     assert.ok(!existsSync(join(dir, "liblapis_av.so")));
     assert.ok(names(text).includes("Rust standard library"));
     assert.doesNotMatch(text, /FFmpeg/i);
@@ -153,15 +152,16 @@ test("a Linux Lapis app without media costs the same with AV in the catalog or a
   assert.equal(sizes[0], sizes[1]);
 });
 
-test("Linux shared rows copy from the target prefix without linking and carry only the selected notices", async t => {
+test("Linux shared rows of an imported module copy from the target prefix without linking and carry their notices", async t => {
   if (process.platform !== "linux") return t.skip("requires Linux: about that toolchain prefix");
-  const dir = program(t, { "main.ts": "console.log(1);\n" });
+  const media = "lith:native:av", dir = program(t, { "main.ts": `import { Av } from "${media}";\nconsole.log(typeof Av);\n` });
   const triple = rustTriple("linux", process.arch), target = join(prefix, "lib/lith", triple);
   const lib = "liblapis_av.so", file = join(target, lib), notice = file + ".licenses.txt";
   const bytes = Buffer.from("deliberately not an ELF"), list = "==== FFmpeg 9.0.3\nLGPL test notice\n";
-  const summary = join(target, "abi-manifest.json"), rows = JSON.parse(readFileSync(summary));
-  const select = (h, shard, missing) => {
-    const row = { shard, k: "link", os: "linux", shared: lib, build: "node crates/lapis-av/native/build.mjs" };
+  const summary = join(target, "abi-manifest.json");
+  const rows = JSON.parse(readFileSync(summary)).filter(row => row.k !== "link" || row.m !== media);
+  const select = (h, m, missing) => {
+    const row = { shard: "runtime-lapis", m, k: "link", os: "linux", shared: lib, build: "node crates/lapis-av/native/build.mjs" };
     const read = h.readFile, exists = h.exists, tool = h.runTool;
     h.exists = path => path === file || path === notice ? path !== missing : exists(path);
     h.readFile = path => path === file ? bytes : path === notice ? Buffer.from(list)
@@ -172,22 +172,22 @@ test("Linux shared rows copy from the target prefix without linking and carry on
     };
     return h;
   };
-  const absent = await build(dir, "plain", ["--release"], h => select(h, "sqlite"));
+  const absent = await build(dir, "plain", ["--release"], h => select(h, "lith:native:camera"));
   assert.ok(!names(absent.text).includes("FFmpeg") && !existsSync(join(dir, lib)));
-  const present = await build(dir, "media", ["--release"], h => select(h, "core"));
+  const present = await build(dir, "media", ["--release"], h => select(h, media));
   assert.deepEqual(readFileSync(join(dir, lib)), bytes);
   assert.ok(present.text.includes(list));
   assert.deepEqual(readFileSync(join(dir, "media")), readFileSync(join(dir, "plain")));
 
   const args = [join(dir, "main.ts"), "--jobs", "1"];
   for (const missing of [file, notice]) {
-    const h = select(createNodeCliHost({ ...process.env, LITH_HOME: prefix }), "core", missing);
+    const h = select(createNodeCliHost({ ...process.env, LITH_HOME: prefix }), media, missing);
     let error = "";
     h.stderr = s => { error += s; };
     assert.equal(await runCli(h, ["build", ...args, "--release", "-o", join(dir, "missing")]), 1);
     assert.ok(error.includes(missing) && error.includes("node crates/lapis-av/native/build.mjs " + triple), error);
   }
-  const h = select(createNodeCliHost({ ...process.env, LITH_HOME: prefix }), "core");
+  const h = select(createNodeCliHost({ ...process.env, LITH_HOME: prefix }), media);
   const start = h.start;
   let launched = false;
   h.start = (path, ...rest) => {
