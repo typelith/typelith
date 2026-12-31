@@ -14,6 +14,7 @@ const digest = data => createHash("sha256").update(data).digest("hex");
 /** What each shard can do and the modules it provides, as tools/build/liblith-cas.mjs makes them. Every program links `runtime`. */
 const SHARDS = {
   runtime: { features: ["ffi", "hot"], provides: ["lith:ffi", "lith:native:db_sqlite", "lith:native:image"] },
+  "runtime-quickjs": { features: [], provides: ["lith:native:quickjs"], requires: ["runtime"] },
   "runtime-lapis": { features: [], provides: ["lith:native:lapis", "lith:native:camera", "lith:native:barcode"], requires: ["runtime"] },
 };
 const ALWAYS = ["runtime"];

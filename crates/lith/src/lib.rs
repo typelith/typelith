@@ -7,7 +7,7 @@ pub use lith_core::exec::spawn;
 #[cfg(feature = "rt")]
 pub use lith_macros::export_native as export;
 #[cfg(feature = "rt")]
-pub use lith_macros::{class, methods, native_module, record};
+pub use lith_macros::{class, methods, native_entries, native_module, record};
 #[cfg(feature = "rt")]
 pub use lith_core::kernel::OwnedBytes;
 #[cfg(any(feature = "rt", feature = "handoff"))]

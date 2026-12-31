@@ -609,6 +609,54 @@ pub(crate) fn gen_fast(sig: &syn::Signature, class: Option<(&Type, &str)>, recei
         ::lith::__native::manifest!(#elf, #macho, #coff);
     })
 }
+/// The input of `native_entries!`.
+pub(crate) struct Entries {
+    prefix: String,
+    functions: Vec<syn::ForeignItemFn>,
+}
+impl syn::parse::Parse for Entries {
+    fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
+        let prefix: syn::MetaNameValue = input.parse()?;
+        input.parse::<syn::Token![;]>()?;
+        let prefix = match &prefix.value {
+            syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(s), .. }) if prefix.path.is_ident("prefix") => s.value(),
+            _ => return Err(error(&prefix, "prefix = \"…\"")),
+        };
+        let mut functions = Vec::new();
+        while !input.is_empty() {
+            functions.push(input.parse()?);
+        }
+        Ok(Self { prefix, functions })
+    }
+}
+impl Entries {
+    pub(crate) fn rows(&self) -> syn::Result<Vec<String>> {
+        let module = js(&module_specifier(&export_package()));
+        self.functions.iter().map(|f| {
+            let fast = match &f.attrs[..] {
+                [] => false,
+                [a] if a.path().is_ident("fast") => true,
+                [a, ..] => return Err(error(a, "expected #[fast]")),
+            };
+            let kind = if fast { fast_kind } else { kind };
+            let params = f.sig.inputs.iter().map(|input| {
+                let FnArg::Typed(param) = input else { return Err(error(input, "entries have no receiver")) };
+                let Pat::Ident(name) = &*param.pat else { return Err(error(param, "parameters must be named")) };
+                Ok(format!("{{\"name\":{},\"type\":{}}}", js(&name.ident.unraw().to_string()), kind(&param.ty)?))
+            }).collect::<syn::Result<Vec<_>>>()?;
+            let result = match &f.sig.output {
+                ReturnType::Default => kind(&syn::parse_quote!(()))?,
+                ReturnType::Type(_, ty) => kind(ty)?,
+            };
+            let name = f.sig.ident.unraw().to_string();
+            let abi = if fast { "scalar" } else { "status-out" };
+            Ok(format!(
+                "{{\"k\":\"fn\",\"m\":{module},\"rt\":1,\"abi\":\"{abi}\",\"sym\":{},\"name\":{},\"params\":[{}],\"result\":{result}}}",
+                js(&(self.prefix.clone() + &name)), js(&camel(&name)), params.join(",")
+            ))
+        }).collect()
+    }
+}
 pub(crate) fn assembly(line: &str) -> (String, String, String) {
     let escaped = line
         .bytes()

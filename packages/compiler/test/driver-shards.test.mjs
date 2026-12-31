@@ -50,6 +50,7 @@ test("the installed runtime and Lapis closures are disjoint by slot, missing sha
     [[], ["runtime"]],
     [["lith:native:db_sqlite"], ["runtime"]],
     [["lith:native:image"], ["runtime"]],
+    [["lith:native:quickjs"], ["runtime", "runtime-quickjs"]],
     [["lith:native:lapis"], ["runtime", "runtime-lapis"]],
   ]) {
     const selected = selectShards(index, new Set(needs));

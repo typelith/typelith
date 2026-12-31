@@ -27,6 +27,7 @@ The variables that a user of the toolchain, or of a program built with it, can s
 | `LITH_LLVM_INCLUDE` | LLVM headers, for building the remote shim |
 | `LITH_BOOTSTRAP` | Previous generation that builds the compiler: a toolchain prefix or an offline bundle. Without it the one that `tools/build/bootstrap.json` names is fetched ([self-hosting](self-hosting.md)) |
 | `LITH_TSRS_REPO` | Repository from which `tsrs/prepare.sh` fetches the pinned type checker ([compiler](../architecture/compiler.md#front-end)) |
+| `LITH_QUICKJS_REPO` | Repository from which `crates/lith-quickjs/build.rs` fetches the pinned QuickJS |
 | `LITH_LINUX_CLANG` | clang for Linux targets |
 | `LITH_LINUX_SYSROOT_<ARCH>`, `LITH_LINUX_MUSL_SYSROOT_<ARCH>` | glibc and musl sysroots; `<ARCH>` is `X86_64` or `AARCH64` |
 

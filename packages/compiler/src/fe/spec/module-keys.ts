@@ -59,6 +59,7 @@ export const PLATFORM_MODULE_TABLE: ReadonlyMap<string, PlatformModuleMeta> = ne
     pub("os", "lith", "src/lith/os.ts"),
     pub("path", "lith", "src/lith/path.ts"),
     pub("process", "lith", "src/lith/process.ts"),
+    pub("quickjs", "lith", "src/lith/quickjs.ts"),
     pub("reflect", "lith", "src/lith/reflect.d.ts"),
     pub("scalar", "core", "src/lith/scalar.ts"),
     pub("serde", "lith", "src/lith/serde.ts"),

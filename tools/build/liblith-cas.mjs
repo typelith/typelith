@@ -23,6 +23,7 @@ export function standardSlots(platform, extensions = {}) {
         "lith:native:db_sqlite", "lith:native:image",
       ],
     },
+    "runtime-quickjs": { always: false, requires: ["runtime"], provides: ["lith:native:quickjs"] },
     "runtime-lapis": {
       always: false,
       requires: ["runtime"],
@@ -165,6 +166,7 @@ export function packageSlots(metadata, _platform, extensions = {}) {
     "lith-bytes-rt", "lith-crypto", "lith-crypto-rt", "lith-intl", "lith-intl-rt",
     "lith-dbus", "lith-swift", "lith-jni", "lith-winrt",
   ]);
+  own("runtime-quickjs", ["lith-quickjs"]);
   own("runtime-lapis", [
     "lapis", "lapis-path", "lapis-edit", "lith-presentation", "lapis-host", "lapis-gpu",
     "lapis-camera", "lapis-av", "lith-barcode", "harfrust", "fontique", "read-fonts", "skrifa", "zeno",

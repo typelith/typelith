@@ -9,6 +9,7 @@ test("a program links the shards of every program, those that provide its module
   const slots = standardSlots("linux", { media: { requires: ["runtime"], provides: ["codec"], always: false } });
   assert.deepEqual(selectSlots(slots, []), ["runtime"]);
   assert.deepEqual(selectSlots(slots, ["lith:native:db_sqlite"]), ["runtime"]);
+  assert.deepEqual(selectSlots(slots, ["lith:native:quickjs"]), ["runtime", "runtime-quickjs"]);
   assert.deepEqual(selectSlots(slots, ["lith:native:lapis"]), ["runtime", "runtime-lapis"]);
   assert.deepEqual(selectSlots(slots, ["codec", "lith:native:lapis"]), ["runtime", "runtime-lapis", "media"]);
   assert.throws(() => selectSlots(slots, [], ["missing"]), /invalid slot missing/);

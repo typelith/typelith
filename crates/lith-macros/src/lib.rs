@@ -52,6 +52,16 @@ pub fn native_module(input: TokenStream) -> TokenStream {
     asm(&[format!(r#"{{"k":"module","m":{},"owner":{},"source":{}}}"#, js(&module), js(owner), js(&source))]).into()
 }
 
+/// `native_entries! { prefix = "symbol_"; fn name(a: f64) -> f64; … }`: entries of this module that are not written in Rust.
+/// Each is the symbol `<prefix><name>` with the convention of an export, or of a `#[lith::fast]` one after `#[fast]`
+/// (`native_entry!` and `native_fast_entry!` of lith-core), which nobody checks. For the modules of the toolchain.
+#[doc(hidden)]
+#[proc_macro]
+pub fn native_entries(input: TokenStream) -> TokenStream {
+    let entries = parse_macro_input!(input as native::Entries);
+    entries.rows().map_or_else(|e| e.to_compile_error(), |rows| asm(&rows)).into()
+}
+
 /// JSON string literal
 fn js(s: &str) -> String {
     let mut o = String::with_capacity(s.len() + 2);

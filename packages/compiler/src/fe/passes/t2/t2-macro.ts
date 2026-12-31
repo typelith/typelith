@@ -99,6 +99,7 @@ import type { MacroRunner, TypedMacroHandler } from "../../host.ts";
 import type { StdBindEnv } from "../t5/t5-stdbind.ts";
 import { expandSerde } from "./serde/t2-serde.ts";
 import { expandFfi } from "./t2-ffi.ts";
+import { expandQuickJS, QUICKJS_MODULE } from "./t2-quickjs.ts";
 
 // ---- 1. Public constants, parameter contracts and the built-in in-memory typed macro runner ----
 
@@ -694,12 +695,13 @@ export function mayHoldMacroSites(seg: ReadableSeg, registry: ReadonlySet<DefKey
 
 function builtinSpecializers(work: WorkSeg, program: ProgramIndex, stdBind: StdBindEnv | undefined) {
   const { decls } = program;
-  let serde = false, ffi = false;
+  let serde = false, ffi = false, quickjs = false;
   const include = (owner: ModuleKey) => {
     if (owner === FFI_SURFACE_MOD) ffi = true;
+    if (owner === QUICKJS_MODULE) quickjs = true;
     if (stdBind && (owner === SERDE_SURFACE_MOD || owner === SERDE_API_MOD)) serde = true;
   };
-  for (let i = 0; i < work.importCount && !(serde && ffi); i++) {
+  for (let i = 0; i < work.importCount && !(serde && ffi && quickjs); i++) {
     const imp = work.getImport(i);
     if (imp.declPath === "JSON" && stdBind?.libModules.has(imp.moduleKey)) serde = true;
     include(imp.moduleKey);
@@ -712,7 +714,7 @@ function builtinSpecializers(work: WorkSeg, program: ProgramIndex, stdBind: StdB
       }
     }
   }
-  return { serde, ffi };
+  return { serde, ffi, quickjs };
 }
 
 export function runT2Macro(params: T2MacroParams): T2MacroResult {
@@ -723,7 +725,7 @@ export function runT2Macro(params: T2MacroParams): T2MacroResult {
   const impIdx = getTriggerIndex(program.decls, params.importTriggers);
   const hasUserMacros = moduleMayReferenceTriggers(work, program, regIdx, impIdx);
   const initial = hasUserMacros ? undefined : builtinSpecializers(work, program, params.stdBind);
-  if (initial && !initial.serde && !initial.ffi) {
+  if (initial && !initial.serde && !initial.ffi && !initial.quickjs) {
     return {
       ok: true,
       expandedCount: 0,
@@ -916,6 +918,9 @@ export function runT2Macro(params: T2MacroParams): T2MacroResult {
   // lith:ffi's static C calls: after user macros, like serde.
   if (builtins.ffi) expandedCount += expandFfi(work, typeQueries.ctxFor(typeTable), externalResolver, rawDiagnostics, file,
     (key) => canonicalMacroKey(program, work, key), (node) => resolveExprTargetDef(work, program, asExprId(node))?.canonicalDefKey);
+
+  if (builtins.quickjs) expandedCount += expandQuickJS(work, typeQueries.ctxFor(typeTable), externalResolver, rawDiagnostics, file,
+    (key) => canonicalMacroKey(program, work, key));
 
   const macroDeps = sortUniqueModuleKeys(collectedMacroDeps, work.moduleKey);
   const errors = rawDiagnostics.filter((d) => d.severity !== "warning");
