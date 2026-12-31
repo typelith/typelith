@@ -2,7 +2,7 @@
  * The owners whose std methods (`O.prototype.m`) are found by name at run time. Reachability keeps those methods, and the member tables have the rows of the
  * owners (emit/objects/m5-members.ts); both read this list.
  */
-export const METHOD_OWNERS = ["Array", "String", "CallableFunction", "Number", "Boolean", "BigInt"] as const;
+export const METHOD_OWNERS = ["Array", "String", "CallableFunction", "Number", "Boolean", "BigInt", "Object"] as const;
 export type MethodOwner = (typeof METHOD_OWNERS)[number];
 
 /** A binding of the standard library: the function, class or value behind a spec path, and the parts of that path. */
@@ -43,13 +43,22 @@ export function stdObjectMembersOf<T extends StdBinding>(
   return out;
 }
 
+/** The properties of a library function that another function computes (`Object.prototype`), by name: the function they belong to, and the one that computes. */
+export function stdStaticAccessorsOf<T extends StdBinding>(lib: ReadonlyMap<string, T>): ReadonlyMap<string, { readonly holder: string; readonly def: string }> {
+  const out = new Map<string, { holder: string; def: string }>();
+  for (const target of lib.values()) {
+    const holder = target.accessor !== true || target.holder === undefined ? undefined : lib.get(target.holder);
+    if (holder?.kind === "function") out.set(target.member!, { holder: holder.def, def: target.def });
+  }
+  return out;
+}
+
 /**
- * The members that values of an owner have, by owner and name: `I.prototype.m`, and `constructor`, which is the global that can be called as
- * `X(…)` (`Array`). The constructor is the entry without `owner`: it takes no receiver.
+ * The members that values of an owner have, by owner and name: `I.prototype.m`, and `constructor`, which is the global function of that name
+ * (`Array`). The constructor is the entry without `owner`: it takes no receiver.
  */
 export function stdMembersOf<T extends StdBinding>(lib: ReadonlyMap<string, T>): ReadonlyMap<string, ReadonlyMap<string, T>> {
   const out = new Map<string, Map<string, T>>();
-  const callable = new Set<string>();
   const put = (owner: string, member: string, target: T): void => {
     let members = out.get(owner);
     if (members === undefined) out.set(owner, members = new Map());
@@ -58,11 +67,7 @@ export function stdMembersOf<T extends StdBinding>(lib: ReadonlyMap<string, T>):
   for (const target of lib.values()) {
     if (target.member === undefined) continue;
     if (target.owner !== undefined) put(target.owner, target.member, target);
-    else if (target.role === "call") callable.add(target.member);
-  }
-  for (const name of callable) {
-    const target = lib.get(name);
-    if (target !== undefined) put(name, "constructor", target);
+    else if (target.kind === "function" && target.role === undefined && target.holder === undefined) put(target.member, "constructor", target);
   }
   return out;
 }

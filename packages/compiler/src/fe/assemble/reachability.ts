@@ -2,7 +2,7 @@ import { SelectorDemands, type AccessKind } from "../../hir/types/receiver-deman
 // Post-t6 DefKey closure. Declaration lookup keeps the complete cached HIR universe;
 // only executable references contribute edges and initialization order.
 import { PLATFORM_MODULE_TABLE } from "../spec/module-keys.ts";
-import { METHOD_OWNERS, stdMembersOf, stdObjectMembersOf } from "../../hir/shared/method-owners.ts";
+import { METHOD_OWNERS, stdMembersOf, stdObjectMembersOf, stdStaticAccessorsOf } from "../../hir/shared/method-owners.ts";
 import { CheckedNameHashes } from "../../hir/shared/hash.ts";
 import { writeTypeEntryWords } from "../../hir/wire/type-wire.ts";
 import { asLocalTypeId, asDefRef, asNodeId, asStrId, splitDefKey, splitModuleKey, type DefKey, type ModuleKey, type NodeId } from "../../hir/ids.ts";
@@ -124,6 +124,7 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
     return libFunctions;
   };
   const libraryMembers = stdMembersOf(std?.lib ?? new Map<string, StdBindTarget>());
+  const staticAccessors = stdStaticAccessorsOf(std?.lib ?? new Map<string, StdBindTarget>());
   let objectMembers: ReadonlyMap<string, ReadonlyMap<string, StdBindTarget>> | undefined;
   const libraryObjects = (): ReadonlyMap<string, ReadonlyMap<string, StdBindTarget>> => objectMembers ??= stdObjectMembersOf(std?.lib ?? new Map<string, StdBindTarget>(),
     (def) => {
@@ -292,6 +293,8 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
           const builtin = libraryMembers.get(owner)?.get(member);
           if (builtin?.kind === "function") add(builtin.def);
         }
+        const computed = staticAccessors.get(member);
+        if (access === "Get" && computed !== undefined) add(computed.def);
       }
     }
     if (selectors.get(name, access) !== undefined) return;

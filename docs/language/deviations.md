@@ -173,7 +173,9 @@ No program: no test program covers it.
 
 `x[key]` and `Reflect.get(x, key)` on a class instance, an array or a class throw a `TypeError` when `key` is `constructor` and the compiler cannot know it. `x.constructor` and a key of a finite literal type give the class.
 
-No program: no test program covers it.
+On a plain object, where `x.constructor` gives `Object`, such a key finds only what the object itself holds, else `undefined`. So a table of words does not contain `constructor` before somebody writes it, which JavaScript gets wrong for `counts[word]`.
+
+Programs: `tests/trace/own/deviation-plain-constructor.ts` for the plain object. No program covers the `TypeError`.
 
 ### #65 No type of the same shape becomes a class
 
@@ -447,6 +449,16 @@ Node adds a `code` such as `ERR_INVALID_URL` or `ERR_ENCODING_INVALID_ENCODED_DA
 The number that a `DOMException` has as its `code` is there, and errors of the system keep their codes, such as `ENOENT`.
 
 Programs: `tests/trace/own/deviation-web-error-codes.ts`.
+
+### #78 `constructor` of a function and of `Object.create(null)`
+
+`constructor` of a function or a class, read from a value of an open type such as `unknown`, is `undefined`, where JavaScript gives `Function`. `Function` is not a value here.
+
+An object of `Object.create(null)` is the same as `{}`, so its `constructor` is `Object` and not `undefined`, and `Object.prototype.isPrototypeOf` is `true` for it. `isPrototypeOf` with any other receiver than `Object.prototype` throws a `TypeError`, since there is no prototype chain to follow.
+
+`Object.prototype` is read-only: a write to it throws a `TypeError`, where JavaScript stores the property and every object inherits it. `valueOf` and `toLocaleString` of it throw a `TypeError` for a primitive value.
+
+Programs: `tests/trace/own/deviation-plain-constructor.ts`.
 
 ## Where Node differs from the specification
 

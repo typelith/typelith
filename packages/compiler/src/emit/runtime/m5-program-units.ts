@@ -777,7 +777,8 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
     for (const p of u.propTables) {
       const receivers = unit.dev ? OPEN_RECEIVERS : p.receivers ?? OPEN_RECEIVERS;
       demands.add(p.name, access(p.kind), receivers);
-      if (p.kind === "get" && receivers.kind === "Open") stdMethodNames.add(p.name);
+      // A plain object that is known by its type has `constructor` from the library as well.
+      if (p.kind === "get" && (receivers.kind === "Open" || p.name === "constructor")) stdMethodNames.add(p.name);
     }
   }
   const stdMethodClosures = new Map<string, { readonly def: string; readonly name: string }>();

@@ -315,7 +315,7 @@ declare var Math: Math;
 // Reflection over own enumerable properties (packages/std/src/values/object.ts); strings have their
 // indices as keys, other primitives none.
 interface ObjectConstructor {
-  readonly prototype: { readonly toString: (this: unknown) => string; readonly hasOwnProperty: (this: unknown, key: unknown) => boolean };
+  readonly prototype: { readonly isPrototypeOf: (this: unknown, value: unknown) => boolean; readonly toString: (this: unknown) => string; readonly hasOwnProperty: (this: unknown, key: unknown) => boolean };
   create<T = unknown>(prototype: null): Record<string, T>;
   keys(o: {}): string[];
   // of a function: TypeError (it has no such list here)

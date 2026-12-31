@@ -392,6 +392,7 @@ own/deviation-intl-relative-time-format
 own/deviation-let-before-write
 own/deviation-lith-crypto-digest
 own/deviation-numbering-system
+own/deviation-plain-constructor
 own/deviation-private-early
 own/deviation-regexp-syntax-error-text
 own/deviation-reserved-keys
@@ -896,6 +897,7 @@ own/perf-int32-typed
 own/perf-narrow-int
 own/perf-strict-eq
 own/perf-toplevel-locals
+own/plain-object-constructor
 own/primitive-admission
 own/primitive-receiver-dispatch
 own/private-field-reflect

@@ -15,7 +15,7 @@ import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
 import { STATUS_OK, STATUS_EXCEPTION, OFF_CLOSURE_CODE, TYPE_NATIVE_FUNCTION, TYPE_ASCII_STRING, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_NUMBER_ARRAY, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
 import { emitStringAt } from "../ir/m5-registry.ts";
 import { CodeGen } from "../functions/m5-codegen.ts";
-import { boundLibraryRows, callStdDef, langValue, classWritable, methodValue, emitExtGet, emitExtHas, emitHiddenStatic, emitReadMember, emitSlotPresent, ownRows, checkedReceiver, loadTypeId, prologue, stdMethodRead, readMayThrow, readableRows, shapeFieldsOf, staticMember, staticSlotPtr, staticThunkCall, type MemberRead, type TableInput } from "./m5-members.ts";
+import { boundLibraryRows, callStdDef, classMember, langValue, classWritable, methodValue, emitExtGet, emitExtHas, emitHiddenStatic, emitReadMember, emitSlotPresent, ownRows, checkedReceiver, loadTypeId, prologue, stdMethodRead, readMayThrow, readableRows, shapeFieldsOf, staticMember, staticSlotPtr, staticThunkCall, type MemberRead, type TableInput } from "./m5-members.ts";
 import { CG_ARRAY_GET, CG_ARRAY_SET, CG_CALL, CG_RAISE, CG_TYPE_ERROR, INSTANCEOF_VALUE_FN, TYPE_COUNT, llGlobal, sym } from "../ir/m5-mangle.ts";
 import { emitTypeCheck, emitTypeCheckAndUnbox } from "../functions/m5-type-check.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
@@ -420,6 +420,12 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
     for (const { typeId, read } of readableRows(input, name)) {
       add(typeId, () => cg.line(`ret ${cg.codec.word} ${emitReadMember(cg, input, read)}`), readKey(view, typeId, read));
     }
+    const computed = view.stdStaticAccessor?.(name), holder = computed && input.closures.find((c) => c.defKey === computed.holder);
+    if (computed !== undefined && holder !== undefined) add(holder.typeId, () => cg.line(`ret ${cg.codec.word} ${langValue(cg, callStdDef(cg, view, computed.def, name, []))}`));
+    // A class that programs cannot name is no plain object: it has only what was written to it.
+    if (name === "constructor") for (const { typeId, cls } of input.classes) {
+      if (cls.literalKeys === undefined && classMember(input, cls, name) === undefined) add(typeId, () => cg.line(`ret ${cg.codec.word} ${emitExtGet(cg, name)}`), "unnamed");
+    }
   } else if (kind === "has") {
     const index = arrayIndexKey(name);
     // Named array properties use the same ext lookup on miss as other objects.
@@ -550,10 +556,17 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
   }
   if (kind === "get") {
     // Keys outside the static slots of a unified object: the object's ext table; undefined if absent or not unified
-    if (unit.dev) {
-      const value = cg.assign(`call ${cg.codec.word} ${unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(name)})`);
+    const value = unit.dev ? cg.assign(`call ${cg.codec.word} ${unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(name)})`)
+      : emitExtGet(cg, name);
+    const object = name === "constructor" ? view.stdPrototypeMethod("Object", name) : undefined;
+    if (object !== undefined) {
+      const given = cg.assign(`icmp ne ${cg.codec.word} ${value}, ${cg.codec.undef}`), own = emitExtHas(cg, name);
+      const isFn = cg.assign(`call zeroext i1 ${unit.useRt("lithrt_value_is_function")}(ptr ${cg.heap()}, ${cg.codec.word} %self)`);
+      cg.enterIf(cg.assign(`or i1 ${cg.assign(`or i1 ${given}, ${own}`)}, ${isFn}`), "given", "plain");
       cg.line(`ret ${cg.codec.word} ${value}`);
-    } else cg.line(`ret ${cg.codec.word} ${emitExtGet(cg, name)}`);
+      cg.startLabel("plain");
+      cg.line(`ret ${cg.codec.word} ${emitReadMember(cg, input, { kind: "std-function", defKey: object.defKey })}`);
+    } else cg.line(`ret ${cg.codec.word} ${value}`);
   }
   if (kind === "has") {
     if (unit.dev) {

@@ -15,7 +15,7 @@ import type { TypeContext } from "../../hir/types/template-match.ts";
 import type { AssembledProgram } from "../../fe/assemble/program.ts";
 import { DECL_SHADOW } from "../../fe/assemble/decls.ts";
 import { libMemberName, stdLibKey } from "../../fe/assemble/stdlib.ts";
-import { METHOD_OWNERS, stdMembersOf, stdObjectMembersOf, type MethodOwner, type StdBinding } from "../../hir/shared/method-owners.ts";
+import { METHOD_OWNERS, stdMembersOf, stdObjectMembersOf, stdStaticAccessorsOf, type MethodOwner, type StdBinding } from "../../hir/shared/method-owners.ts";
 import { REP_VALUE } from "./ops.ts";
 import { fieldDeletable, fieldStorageRep, objectFieldSlot } from "./object-layout.ts";
 import { classDefOf, funcSigOf, type TypeLookup } from "./type-class.ts";
@@ -279,6 +279,8 @@ export interface ProgramView {
   stdOwnerMembers?(this: void, owner?: MethodOwner): readonly StdMemberView[];
   /** The std function that is the member `name` of the values of an owner (stdMembersOf). */
   stdPrototypeMethod(this: void, owner: string, name: string): StdMemberView | undefined;
+  /** The property `name` of a library function, if a function in the program computes it (stdStaticAccessorsOf). */
+  stdStaticAccessor?(this: void, name: string): { readonly holder: string; readonly def: string } | undefined;
   /** The library functions, classes and objects that have the static member `name`. A use of it that names them (`Math.max(x)`) is bound at compile time. */
   stdStaticHolders?(this: void, name: string): ReadonlySet<string>;
 }
@@ -468,6 +470,7 @@ export function programViewOf(
     return holderTable;
   };
   const NO_HOLDERS: ReadonlySet<string> = new Set();
+  let staticAccessors: ReturnType<typeof stdStaticAccessorsOf> | undefined;
   // A library function is called by the last name of its path (`Math.max`: "max"), not as std declares it.
   let stdNames: Map<string, string> | undefined;
   const stdName = (def: string): string | undefined => {
@@ -578,6 +581,10 @@ export function programViewOf(
       const member = libMemberName(name);
       if (member === undefined || member === "length") return undefined;
       return stdMember(name, stdMembers(owner)?.get(member));
+    },
+    stdStaticAccessor(name: string): { readonly holder: string; readonly def: string } | undefined {
+      const found = (staticAccessors ??= stdStaticAccessorsOf<StdBinding>(lib ?? new Map())).get(name);
+      return found === undefined || view.decl(found.def) === undefined ? undefined : { holder: view.canonical(found.holder), def: view.canonical(found.def) };
     },
     stdStaticHolders(name: string): ReadonlySet<string> {
       const member = libMemberName(name);

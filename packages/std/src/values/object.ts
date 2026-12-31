@@ -417,11 +417,21 @@ function hasOwnProperty(this: unknown, key: unknown): boolean {
   return Object$hasOwn(this, key);
 }
 
+// There is no prototype chain, so only the end of every chain can be asked. An object of `Object.create(null)` is not told from `{}`.
+function isPrototypeOf(this: unknown, value: unknown): boolean {
+  if (__isPrimitive(value)) return false;
+  if (this !== objectPrototype) throw new TypeError("isPrototypeOf works only as a method of Object.prototype");
+  return true;
+}
+// One object, which isPrototypeOf knows again
+const objectPrototype = ObjectCtor$freeze({ isPrototypeOf, toString, hasOwnProperty });
+
 export function __lib_get_Object$prototype(): {
+  readonly isPrototypeOf: (this: unknown, value: unknown) => boolean;
   readonly toString: (this: unknown) => string;
   readonly hasOwnProperty: (this: unknown, key: unknown) => boolean;
 } {
-  return { toString, hasOwnProperty };
+  return objectPrototype;
 }
 
 export {

@@ -459,6 +459,7 @@ export const METHOD_OWNER_TYPES: Readonly<Record<MethodOwner, readonly number[]>
   Number: [TYPE_BOXED_I32],
   Boolean: [],
   BigInt: [TYPE_BIGINT, TYPE_BOXED_I64],
+  Object: [], // every plain object: what has no row of its own (propFn in m5-tables.ts)
 };
 
 /** The method `name` of an owner as a value, when the program root has its closure. One that takes no receiver (`constructor`) is the library function itself. */

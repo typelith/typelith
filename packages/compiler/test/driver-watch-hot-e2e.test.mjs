@@ -275,6 +275,7 @@ const timer = setInterval(() => {
   catch { console.error("rejected", key); }
   console.log(o);
   console.error("json=" + JSON.stringify(o));
+  console.error("constructor", key, (o as unknown as { constructor: unknown }).constructor === Object);
   // This watch host admits patches only while the main isolate is alone.
   if (key !== "original") {
     clearInterval(timer);
@@ -291,6 +292,8 @@ const timer = setInterval(() => {
     const log = await waitForMatch(w.getStderr, /echo=\{"patchedField":/);
     assert.doesNotMatch(log, /\[hot-(restart|rollback)\]/);
     assert.match(log, /plain patchedField true/);
+    assert.match(log, /constructor original true/);
+    assert.match(log, /constructor patchedField true/);
     assert.match(log, /json=\{"patchedField":42\}/);
     assert.deepEqual(JSON.parse(log.match(/echo=(\{"patchedField":.*\})/)[1]), { patchedField: 42 });
     await waitForMatch(w.getStdout, /\{ patchedField: 42 \}/);

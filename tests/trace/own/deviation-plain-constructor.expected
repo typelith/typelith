@@ -1,0 +1,6 @@
+function undefined class undefined
+null prototype true
+isPrototypeOf true
+TypeError: isPrototypeOf works only as a method of Object.prototype
+{"a":2,"constructor":1}
+computed undefined
