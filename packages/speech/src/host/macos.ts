@@ -33,7 +33,8 @@ export const speak: typeof Contract.speak = async (text, options) => {
   install();
   let voice: AV.AVSpeechSynthesisVoice | undefined;
   if (options?.voiceId !== undefined) {
-    voice = AV.AVSpeechSynthesisVoice.initIdentifier(options.voiceId);
+    // the system may answer an unknown identifier with another voice
+    if ((await listVoices()).some(v => v.id === options.voiceId)) voice = AV.AVSpeechSynthesisVoice.initIdentifier(options.voiceId);
     if (voice === undefined) return unspoken(`no voice ${options.voiceId}`);
   } else if (options?.language !== undefined) {
     voice = AV.AVSpeechSynthesisVoice.initLanguage(options.language);

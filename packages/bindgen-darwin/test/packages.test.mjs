@@ -34,10 +34,11 @@ async function main(): Promise<void> {
     console.log("interactions closed", await notifications.canRequireAuthentication());
   } catch (e) { console.log("notifications", code(e)); }
   console.log("biometrics", await biometrics.status());
-  // nothing is heard: an empty utterance, and a voice no machine has
+  // nothing is heard: an empty utterance, and a voice and a language no machine has
   console.log("voices", (await speech.listVoices()).length > 0);
   await (await speech.speak("")).finished;
   try { await (await speech.speak("x", { voiceId: "no.such.voice" })).finished; } catch (e) { console.log("voice", code(e)); }
+  try { await (await speech.speak("x", { language: "zz-ZZ" })).finished; } catch (e) { console.log("language", code(e)); }
   console.log("spoken");
   // Nothing here asks for a permission, and nothing reads the user's own data: a call that would is made only while
   // the program has no grant, which is what it is then refused for.
@@ -98,7 +99,7 @@ test("capability packages on macOS, never asking for anything", { skip: process.
     const at = bundled.findIndex((line) => line.startsWith("location "));
     assert.match(bundled[at] ?? bundled.join("\n"), /^location (prompt|denied|restricted)$/);
     bundled.splice(at, 1);
-    assert.deepEqual(bundled.slice(4), ["voices true", "voice UNSUPPORTED_OPTION", "spoken",
+    assert.deepEqual(bundled.slice(4), ["voices true", "voice UNSUPPORTED_OPTION", "language UNSUPPORTED_OPTION", "spoken",
       "calendar prompt", "events PERMISSION_DENIED", "current PERMISSION_DENIED", "contacts prompt", "list PERMISSION_DENIED"], bundled.join("\n") + readFileSync(join(dir, "err.log"), "utf8"));
     // the same executable outside a bundle must report it, not die of the framework's exception
     const loose = join(dir, "loose");
