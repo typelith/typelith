@@ -38,7 +38,6 @@ pub mod bigint;
 pub mod detached;
 pub mod entry;
 pub mod gc;
-pub mod handoff;
 pub mod heap;
 pub mod isolate;
 pub mod output;

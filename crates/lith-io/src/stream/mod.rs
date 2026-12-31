@@ -26,9 +26,6 @@ mod outbound;
 pub use channel::{BudgetSnapshot, Delivery, Weight, MAX_CHANNEL_ITEMS};
 pub use outbound::{pipe_handoff, StreamKernel};
 
-/// Whether the runtime that TS calls is in the same archive and so knows a [`StreamKernel`]. In the crate `typelith` it is not
-/// (`tools/build/crates.mjs` rewrites this to `false`): there a stream crosses to TS as a function of its own archive.
-pub(crate) const BESIDE_RUNTIME: bool = true;
 
 /// Exactly one operation is admitted per kernel. Its reservation follows the
 /// same buffer from allocation through the worker and ONCE mailbox to adoption.
@@ -274,7 +271,7 @@ impl ValueCodec for Writer {
     }
 }
 
-/// Cancellable Rust-to-Rust byte pipe between two `lithrt_handoff_*` stream endpoints.
+/// Cancellable Rust-to-Rust byte pipe between the endpoints of two tickets.
 pub struct HandoffPipe {
     cancel: tokio_util::sync::CancellationToken,
 }
@@ -316,34 +313,32 @@ impl HandoffPipe {
 /// Bridges a non-native JS `ReadableStream` into a `ReadStream` handoff ID by giving JS a [`Writer`] to pump into.
 pub fn bridge_readable_to_handoff() -> (u32, Writer) {
     let (js_write, rust_read) = tokio::io::duplex(DEFAULT_CHUNK);
-    let id = lith_core::handoff::put_read(rust_read);
+    let id = crate::tickets::put_read(rust_read);
     (id, Writer::new(js_write))
 }
 
 /// Bridges a non-native JS `WritableStream` into a `WriteStream` handoff ID by giving JS a [`Reader`] to drain from.
 pub fn bridge_writable_from_handoff() -> (u32, Reader) {
     let (rust_write, js_read) = tokio::io::duplex(DEFAULT_CHUNK);
-    let id = lith_core::handoff::put_write(rust_write);
+    let id = crate::tickets::put_write(rust_write);
     (id, Reader::new(js_read))
 }
 
-/// Joins a `ReadStream` handoff ID and a `WriteStream` handoff ID into a single [`lith_core::handoff::ByteStream`].
+/// Joins a `ReadStream` handoff ID and a `WriteStream` handoff ID into a single [`ByteStream`](crate::tickets::ByteStream).
 pub fn take_joined_handoff(
     read_id: u32,
     write_id: u32,
-) -> std::result::Result<lith_core::handoff::ByteStream, lith_core::kernel::SysError> {
-    let r = match lith_core::handoff::take_read(read_id) {
+) -> std::result::Result<crate::tickets::ByteStream, lith_core::kernel::SysError> {
+    let r = match crate::tickets::take_read(read_id) {
         Some(r) => r,
         None => {
             revoke_handoff(write_id);
             return Err(lith_core::kernel::SysError::new("EINVAL", "handoff", "invalid readable stream handoff"));
         }
     };
-    let w = lith_core::handoff::take_write(write_id)
+    let w = crate::tickets::take_write(write_id)
         .ok_or_else(|| lith_core::kernel::SysError::new("EINVAL", "handoff", "invalid writable stream handoff"))?;
-    Ok(lith_core::handoff::join_stream(r, w))
+    Ok(Box::new(tokio::io::join(r, w)))
 }
 
-pub fn revoke_handoff(id: u32) {
-    lith_core::handoff::Handoff::from_raw(id).revoke();
-}
+pub use crate::tickets::revoke as revoke_handoff;

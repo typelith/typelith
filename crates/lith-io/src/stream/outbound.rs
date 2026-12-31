@@ -2,7 +2,7 @@
 //! ONCE port. No task, mailbox, or lock is needed while the endpoint is idle.
 use super::{from_io, AbortHook, Delivery, Reader, Result, Sink, Stream, Writer, NATIVE_BUDGET};
 use lith_core::kernel::{
-    owned_port, Any, Bytes, BytesArg, Error, Function, Immediate, Managed, Opaque, OwnedBytes, Pinned,
+    owned_port, Any, Bytes, BytesArg, Error, Immediate, Managed, Opaque, OwnedBytes, Pinned,
     Scope, ValueCodec,
 };
 use std::{
@@ -77,7 +77,7 @@ impl StreamKernel {
     pub fn cancel(&self, scope: &Scope<'_>, reason: Option<&Managed<'_, Any>>) -> Result<bool> {
         self.0.cancel(scope, reason)
     }
-    /// Extracts an idle, undisturbed byte `Reader` or `Writer` into `lithrt_handoff_put` for direct Rust-to-Rust piping.
+    /// Extracts an idle, undisturbed byte `Reader` or `Writer` under a ticket for direct Rust-to-Rust piping.
     /// Returns `0` when the stream is busy, finished, or is an item stream rather than a byte endpoint.
     pub fn take_handoff(&self) -> u32 {
         self.0.take_handoff()
@@ -86,9 +86,9 @@ impl StreamKernel {
 
 /// Pumps a native `Reader` handoff directly into a native `Writer` handoff on Tokio without crossing TypeScript.
 pub async fn pipe_handoff(read_id: u32, write_id: u32, close_dest: bool) -> std::io::Result<u64> {
-    let mut reader = lith_core::handoff::take_read(read_id)
+    let mut reader = crate::tickets::take_read(read_id)
         .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "missing native readable handoff"))?;
-    let mut writer = lith_core::handoff::take_write(write_id)
+    let mut writer = crate::tickets::take_write(write_id)
         .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "missing native writable handoff"))?;
     let copied = tokio::io::copy(&mut reader, &mut writer).await?;
     writer.flush().await?;
@@ -176,7 +176,7 @@ impl<V: Send + 'static> Driver<V> {
         let value = self.idle.take().expect("one outstanding stream operation");
         let mut job = (work.run)(value);
         let sender = port.clone();
-        let task = lith_core::exec::spawn_abortable(async move {
+        let task = lith_core::exec::shared_runtime().spawn(async move {
             let reply = poll_fn(|cx| match catch_unwind(AssertUnwindSafe(|| job.as_mut().poll(cx))) {
                 Ok(poll) => poll.map(Ok),
                 Err(_) => Poll::Ready(Err(panic_error())),
@@ -230,60 +230,6 @@ impl<V: Send + 'static> Endpoint for Driver<V> {
     }
 }
 
-/// The operations of a stream as one function, for TS (`packages/std/src/fs/native-io.ts` shares the operation numbers):
-/// `0` = pull, `1` = write, `2` = close, `3` = abort(reason), `4` = cancel, `5` = take_handoff -> u32.
-struct Operation(f64, Option<Pinned<Any>>, Option<Pinned<Any>>);
-impl lith_core::kernel::Arguments for Operation {
-    fn encode<'h>(self, _: &Scope<'h>) -> Result<Vec<Managed<'h, Any>>> {
-        Err(Error::Integration("only TS calls it"))
-    }
-    fn decode(values: Vec<Managed<'_, Any>>) -> Result<Self> {
-        let mut values = values.into_iter();
-        let number = values.next().ok_or_else(wrong_kind)?;
-        let mut pinned = || values.next().map(|value| value.pin()).transpose();
-        Ok(Self(<f64 as ValueCodec>::decode(number)?, pinned()?, pinned()?))
-    }
-}
-
-enum OpResult {
-    Flag(bool),
-    Handoff(u32),
-}
-impl ValueCodec for OpResult {
-    fn encode<'h>(self, scope: &Scope<'h>) -> Result<Managed<'h, Any>> {
-        match self {
-            Self::Flag(v) => v.encode(scope),
-            Self::Handoff(id) => f64::from(id).encode(scope),
-        }
-    }
-    fn decode(_: Managed<'_, Any>) -> Result<Self> {
-        Err(Error::Integration("only Rust returns it"))
-    }
-}
-
-impl StreamKernel {
-    fn function<'h>(self, scope: &Scope<'h>) -> Result<Managed<'h, Any>> {
-        let call = move |scope: &mut Scope<'_>, Operation(number, value, callback): Operation| {
-            let op = number as u32;
-            if op == 5 {
-                return Ok(OpResult::Handoff(self.take_handoff()));
-            }
-            let value = value.ok_or_else(wrong_kind)?.get(scope)?;
-            let callback = callback.map(|callback| callback.get(scope)).transpose()?;
-            let flag = match (op, callback) {
-                (0, Some(callback)) => self.pull(scope, &value, &callback).map(|()| true),
-                (1, Some(callback)) => self.write(scope, &value, &callback).map(|()| true),
-                (2, Some(callback)) => self.close(scope, &callback).map(|()| true),
-                (3, None) => self.cancel(scope, Some(&value)),
-                (4, None) => self.cancel(scope, None),
-                _ => Err(wrong_kind()),
-            }?;
-            Ok(OpResult::Flag(flag))
-        };
-        Ok(Function::<Operation, OpResult>::new_scoped(scope, call)?.erase())
-    }
-}
-
 fn expose<'h, V: Send + 'static>(
     scope: &Scope<'h>,
     value: V,
@@ -299,9 +245,6 @@ fn expose<'h, V: Send + 'static>(
         prepare,
         handoff,
     }));
-    if !super::BESIDE_RUNTIME {
-        return kernel.function(scope);
-    }
     Ok(Opaque::new(scope, kernel)?.erase())
 }
 fn wrong_kind() -> Error {
@@ -323,7 +266,7 @@ pub(crate) fn stream<'h, T: ValueCodec + Send>(scope: &Scope<'h>, stream: Stream
 }
 
 pub(crate) fn reader<'h>(scope: &Scope<'h>, reader: Reader) -> Result<Managed<'h, Any>> {
-    expose(scope, reader, None, Some(lith_core::handoff::put_read), |scope, request| {
+    expose(scope, reader, None, Some(crate::tickets::put_read), |scope, request| {
         let Request::Pull(view) = request else { return Err(wrong_kind()) };
         let byob = if matches!(view.immediate()?, Some(Immediate::Undefined)) {
             None
@@ -401,7 +344,7 @@ fn write_window(scope: &Scope<'_>, bytes: Pinned<Bytes>, offset: usize, len: usi
 }
 pub(crate) fn writer<'h>(scope: &Scope<'h>, mut writer: Writer) -> Result<Managed<'h, Any>> {
     let hook = writer.abort.take();
-    expose(scope, writer, hook, Some(lith_core::handoff::put_write), |scope, request| match request {
+    expose(scope, writer, hook, Some(crate::tickets::put_write), |scope, request| match request {
         Request::Write(value) => {
             let arg = BytesArg::decode(value.clone())?;
             let (bytes, offset, len) = arg.parts();
@@ -481,7 +424,7 @@ mod tests {
             hook: RefCell::new(None),
             done: Cell::new(false),
             prepare: |_, _| Err(wrong_kind()),
-            handoff: Some(lith_core::handoff::put_read),
+            handoff: Some(crate::tickets::put_read),
         };
         let w_driver = Driver {
             idle: RefCell::new(Some(Writer::new(aw))),
@@ -489,7 +432,7 @@ mod tests {
             hook: RefCell::new(None),
             done: Cell::new(false),
             prepare: |_, _| Err(wrong_kind()),
-            handoff: Some(lith_core::handoff::put_write),
+            handoff: Some(crate::tickets::put_write),
         };
         let rid = r_driver.take_handoff();
         let wid = w_driver.take_handoff();
@@ -503,10 +446,10 @@ mod tests {
             b.read_exact(&mut buf).await.unwrap();
             assert_eq!(&buf, b"stream");
         });
-        let source_id = lith_core::handoff::put_read(std::io::Cursor::new(b"stream".to_vec()));
+        let source_id = crate::tickets::put_read(std::io::Cursor::new(b"stream".to_vec()));
         let copied = pipe_handoff(source_id, wid, true).await.unwrap();
         assert_eq!(copied, 6);
-        lith_core::handoff::Handoff::from_raw(rid).revoke();
+        crate::tickets::revoke(rid);
         echo.await.unwrap();
     }
 }

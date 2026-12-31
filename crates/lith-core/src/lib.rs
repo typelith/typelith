@@ -16,8 +16,6 @@
 pub mod embed;
 #[cfg(feature = "tokio")]
 pub mod exec;
-#[cfg(feature = "tokio")]
-pub mod handoff;
 #[cfg(feature = "rt")]
 pub mod kernel;
 #[cfg(all(feature = "process", unix))]

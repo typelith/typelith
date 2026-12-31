@@ -2,7 +2,14 @@
 
 use crate::dns::{resolve_host_with_dns, DnsUpstream, DEFAULT_DNS_TIMEOUT};
 use crate::http_common::{connect_any, custom_tls_config, tls_provider};
-pub use lith_core::handoff::{ByteStream, Peer};
+pub use crate::tickets::ByteStream;
+
+/// Who is at the other end, as the operating system says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Peer {
+    Unix { uid: u32, pid: Option<i32> },
+    Pipe { sid: String },
+}
 use parking_lot::Mutex;
 #[cfg(unix)]
 use std::os::fd::AsFd as Descriptor;
@@ -185,7 +192,7 @@ pub async fn upgrade_tls_stream(
 #[cfg(unix)]
 fn unix_peer(stream: &UnixStream) -> Option<Peer> {
     let cred = stream.peer_cred().ok()?;
-    Some(Peer::Unix { uid: cred.uid(), pid: cred.pid(), accepted: 0 })
+    Some(Peer::Unix { uid: cred.uid(), pid: cred.pid() })
 }
 
 /// Connects to a local IPC socket (`UnixStream` on Unix, Named Pipe on Windows) and captures verified OS peer credentials.

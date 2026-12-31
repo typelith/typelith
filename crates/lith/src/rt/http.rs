@@ -16,7 +16,6 @@ use std::sync::Arc;
 // shutdown-aware lease on each checkout, including after address reuse.
 // An immediate owns no managed allocation and roots no request or response.
 fn client(scope: &Scope<'_>) -> Result<http_client::Pool> {
-    super::net::ensure_bridges();
     thread_local! {
         static CLIENT: std::cell::RefCell<Option<(Pinned<crate::Any>, http_client::Pool)>> = const { std::cell::RefCell::new(None) };
     }
@@ -247,18 +246,15 @@ fn build_server_cfg(
 #[lith::methods]
 impl Http {
     pub fn fetch(method: String, url: String, block: Vec<u8>, body: Option<Vec<u8>>) -> Result<HttpTransfer> {
-        super::net::ensure_bridges();
         transfer(None, method, url, block, body.map(Into::into), None)
     }
 
     pub fn fetch_stream(method: String, url: String, block: Vec<u8>) -> Result<HttpTransfer> {
-        super::net::ensure_bridges();
         let (body, writer) = http_server::Outgoing::channel();
         transfer(None, method, url, block, Some(body), Some(writer))
     }
 
     pub fn fetch_file(method: String, url: String, block: Vec<u8>, path: String, offset: f64, length: f64) -> Result<HttpTransfer> {
-        super::net::ensure_bridges();
         let (offset, length) = file_interval(offset, length)?;
         transfer(None, method, url, block, Some(http_server::Outgoing::file(path, offset, length)), None)
     }
@@ -284,7 +280,6 @@ impl Http {
         key: Option<String>,
         protocol: String,
     ) -> std::result::Result<HttpListener, crate::SysError> {
-        super::net::ensure_bridges();
         let (cfg, tls) = build_server_cfg(&host, port, connections, body, cert, key, &protocol)?;
         let (address, requests) = http_server::listen(cfg).map_err(crate::SysError::from)?;
         Ok(HttpListener {
@@ -302,7 +297,6 @@ impl Http {
         body: f64,
         protocol: String,
     ) -> std::result::Result<HttpListener, crate::SysError> {
-        super::net::ensure_bridges();
         let (cfg, tls) = build_server_cfg("127.0.0.1", 0, connections, body, None, None, &protocol)?;
         let (bound_path, requests) = http_server::listen_local(&path, cfg).map_err(crate::SysError::from)?;
         Ok(HttpListener {
@@ -322,7 +316,6 @@ impl Http {
         key: Option<String>,
         protocol: String,
     ) -> std::result::Result<HttpListener, crate::SysError> {
-        super::net::ensure_bridges();
         let stream = take_joined_handoff(read_id, write_id)?;
         let (cfg, tls) = build_server_cfg("127.0.0.1", 0, 1, body, cert, key, &protocol)?;
         let requests = http_server::serve_stream(stream, ConnectionMeta::default(), cfg);
@@ -345,7 +338,6 @@ impl Http {
         key: Option<String>,
         protocol: String,
     ) -> Result<HttpListener> {
-        super::net::ensure_bridges();
         let handle = server
             .get(scope)?
             .with_mut(scope, |s| s.take_handle())?
@@ -371,7 +363,6 @@ impl Http {
         ca: String,
         protocol: String,
     ) -> std::result::Result<HttpSession, crate::SysError> {
-        super::net::ensure_bridges();
         let p = u16::try_from(port).map_err(|_| SysError::new("EINVAL", "connect", "port must be in 0..65535"))?;
         let choice = ProtocolChoice::parse(&protocol).map_err(SysError::from)?;
         let session = if tls {
@@ -392,7 +383,6 @@ impl Http {
         path: String,
         protocol: String,
     ) -> std::result::Result<HttpSession, crate::SysError> {
-        super::net::ensure_bridges();
         let choice = ProtocolChoice::parse(&protocol).map_err(SysError::from)?;
         let session = ClientSession::connect_local(&path, choice, Timeouts::default())
             .await
@@ -407,7 +397,6 @@ impl Http {
         tls: bool,
         protocol: String,
     ) -> std::result::Result<HttpSession, crate::SysError> {
-        super::net::ensure_bridges();
         let choice = ProtocolChoice::parse(&protocol).map_err(SysError::from)?;
         let stream = take_joined_handoff(read_id, write_id)?;
         let session = ClientSession::connect_stream(stream, authority, tls, choice, Timeouts::default())
@@ -562,7 +551,6 @@ pub struct WebSocketEvent {
 #[lith::methods]
 impl Http {
     pub fn connect_web_socket(url: String, protocols: String) -> Result<WebSocketHandle> {
-        super::net::ensure_bridges();
         Ok(WebSocketHandle { socket: Socket::connect(url, protocols).map_err(crate::SysError::from)? })
     }
 }

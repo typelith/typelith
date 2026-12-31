@@ -5,13 +5,7 @@ use lith_io::{
     net::{self, Peer, SocketOpenMeta},
     take_joined_handoff, Reader, Writer,
 };
-use std::sync::Once;
 use std::time::Duration;
-
-pub(crate) fn ensure_bridges() {
-    static INIT: Once = Once::new();
-    INIT.call_once(lith_io::install_host_bridges);
-}
 
 fn port(value: u32) -> Result<u16, SysError> {
     value.try_into().map_err(|_| SysError::new("EINVAL", "port", "port out of range"))
@@ -255,24 +249,19 @@ pub struct Net {}
 #[lith::methods]
 impl Net {
     pub async fn lookup(host: String) -> Result<Vec<String>, SysError> {
-        ensure_bridges();
         Ok(net::lookup(host).await?)
     }
     pub async fn connect_tcp(host: String, number: u32) -> Result<TcpStream, SysError> {
-        ensure_bridges();
         Ok(TcpStream::new(net::split(net::connect(&host, port(number)?).await?)))
     }
     pub async fn connect_tls(host: String, number: u32) -> Result<TcpStream, SysError> {
-        ensure_bridges();
         Ok(TcpStream::new(net::split(net::tls(&host, port(number)?).await?)))
     }
     pub async fn listen_tcp(host: String, number: u32) -> Result<TcpListener, SysError> {
-        ensure_bridges();
         let (port, socket) = net::listen_tcp(&host, port(number)?).await?;
         Ok(TcpListener { port: port.into(), socket })
     }
     pub async fn bind_udp(host: String, number: u32) -> Result<UdpSocket, SysError> {
-        ensure_bridges();
         let (port, socket) = net::DatagramSocket::bind_udp(&host, port(number)?).await?;
         Ok(UdpSocket { port: port.into(), socket })
     }
@@ -288,7 +277,6 @@ impl Net {
         cas: Vec<String>,
         timeout_ms: u32,
     ) -> Result<DnsResult, SysError> {
-        ensure_bridges();
         let rtype = dns::parse_rtype(&record_type)?;
         let upstreams = decode_upstreams(transports, hosts, ports, server_names, cas)?;
         let timeout = if timeout_ms == 0 {
@@ -335,7 +323,6 @@ impl Net {
         dns_sni: Vec<String>,
         dns_cas: Vec<String>,
     ) -> Result<SocketConnection, SysError> {
-        ensure_bridges();
         let p = port(number)?;
         let upstreams = decode_upstreams(dns_transports, dns_hosts, dns_ports, dns_sni, dns_cas)?;
         let (stream, mut meta) = net::connect_tcp_with_dns(&host, p, &upstreams).await?;
@@ -351,7 +338,6 @@ impl Net {
     }
 
     pub async fn connect_local_socket(path: String) -> Result<SocketConnection, SysError> {
-        ensure_bridges();
         let (stream, meta) = net::connect_local_ipc(&path).await?;
         Ok(SocketConnection::from_pair(net::split(stream), meta))
     }
@@ -363,7 +349,6 @@ impl Net {
         alpn: Vec<String>,
         ca: String,
     ) -> Result<SocketConnection, SysError> {
-        ensure_bridges();
         let joined = take_joined_handoff(read_id, write_id)?;
         let ca_opt = (!ca.is_empty()).then_some(ca.as_str());
         let (tls_stream, negotiated) = net::upgrade_tls_stream(joined, &server_name, &alpn, ca_opt).await?;
@@ -382,7 +367,6 @@ impl Net {
         key: String,
         alpn: Vec<String>,
     ) -> Result<SocketServer, SysError> {
-        ensure_bridges();
         let p = port(number)?;
         let tls = has_tls.then_some((cert, key, alpn));
         let handle = net::SocketListenerHandle::bind_tcp_sync(&host, p, tls)?;
@@ -390,7 +374,6 @@ impl Net {
     }
 
     pub fn listen_socket_local(path: String) -> Result<SocketServer, SysError> {
-        ensure_bridges();
         let handle = net::SocketListenerHandle::bind_local(&path)?;
         Ok(SocketServer::from_handle(handle))
     }
@@ -409,7 +392,6 @@ impl Net {
         dns_sni: Vec<String>,
         dns_cas: Vec<String>,
     ) -> Result<UdpSocketHandle, SysError> {
-        ensure_bridges();
         let lport = port(local_port)?;
         let rport = port(remote_port)?;
         let upstreams = decode_upstreams(dns_transports, dns_hosts, dns_ports, dns_sni, dns_cas)?;
@@ -430,11 +412,9 @@ impl Net {
 #[lith::methods]
 impl Net {
     pub async fn connect_unix(path: String) -> Result<UnixStream, SysError> {
-        ensure_bridges();
         Ok(UnixStream::new(net::split(net::connect_unix(&path).await?)))
     }
     pub async fn listen_unix(path: String) -> Result<UnixListener, SysError> {
-        ensure_bridges();
         Ok(UnixListener { socket: net::UnixServer::bind(&path)? })
     }
 }

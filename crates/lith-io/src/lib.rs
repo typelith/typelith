@@ -25,14 +25,13 @@ pub mod errno;
 #[cfg(feature = "fs")]
 pub mod fs;
 pub mod inflate;
+pub mod tickets;
 #[cfg(feature = "net")]
 pub mod dns;
 #[cfg(feature = "net")]
 pub mod http_client;
 #[cfg(feature = "net")]
 mod http_common;
-#[cfg(feature = "net")]
-pub use http_common::bridge::install_host_bridges;
 #[cfg(feature = "net")]
 pub mod inspect;
 #[cfg(feature = "net")]

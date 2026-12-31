@@ -18,7 +18,7 @@ const LIMIT = 10 << 20;
 /** The features of `lith` and `lith-core` that a native module has. They are always on, so the published manifest has none. */
 const FEATURES = new Set(["rt", "tokio"]);
 /** What of lith-core a native module needs: these modules, at the root of the crate as they are at the root of lith-core. */
-const CORE = ["exec", "handoff", "kernel", "post", "sab", "shared_memory"];
+const CORE = ["exec", "kernel", "post", "sab", "shared_memory"];
 
 const read = path => readFileSync(join(ROOT, path), "utf8");
 
@@ -156,11 +156,8 @@ export function stage(dir, version) {
   const lith = join(ROOT, "crates/lith/src"), core = join(ROOT, "crates/lith-core/src"), abi = join(ROOT, "crates/lith-abi");
   sources = "";
   const module = (file, to) => {
-    // The one path that a crate of its own has and a module has not; and BESIDE_RUNTIME is false in external native modules.
-    let text = readFileSync(file, "utf8").replace(/\blith_abi\b/g, "crate::lith_abi");
-    if (to === "exec.rs") {
-      text = text.replace("pub(crate) const BESIDE_RUNTIME: bool = true;", "pub(crate) const BESIDE_RUNTIME: bool = false;");
-    }
+    // The one path that a crate of its own has and a module has not
+    const text = readFileSync(file, "utf8").replace(/\blith_abi\b/g, "crate::lith_abi");
     sources += text;
     put("typelith/src/" + to, text);
   };

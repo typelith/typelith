@@ -8,7 +8,6 @@ use std::{
     time::Duration,
 };
 
-pub mod bridge;
 pub mod headers;
 
 /// Fields and bytes of a head we receive (and of a client request).
