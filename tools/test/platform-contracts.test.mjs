@@ -38,6 +38,26 @@ test("reference follows a worker entry for hashing and Node execution", async ()
   assert.equal(result.stdout.toString().trim(), "2");
 });
 
+test("the reference keeps the source text of a function as Node shows it, and compiles only what Node cannot read", async () => {
+  const { mkdtempDisposableSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { execFileSync } = await import("node:child_process");
+  const { nodeRun } = await import("../corpus/reference.mjs");
+  const shims = await import("../corpus/shims.mjs");
+  using work = mkdtempDisposableSync(join(tmpdir(), "reference-"));
+  const file = join(work.path, "main.ts");
+  const run = (text) => {
+    writeFileSync(file, text);
+    const result = nodeRun({ file, suite: ".", directives: { includes: [], nodeFlags: [] }, timeoutMs: 5000 }, shims, work.path);
+    assert.equal(result.code, 0, String(result.stderr));
+    return result.stdout.toString();
+  };
+  const text = "class A {\n  n: number = 1;\n  get(k: string): string { return k; }\n}\nconsole.log(String(A));\nexport {};\n";
+  assert.equal(run(text), execFileSync(process.execPath, [file], { encoding: "utf8" }));
+  assert.equal(run("enum E { A = 3 }\nclass P { constructor(readonly n: number) {} }\nconsole.log(E.A, new P(4).n);"), "3 4\n");
+  assert.equal(run("const twice = (f: () => number, _: unknown) => function () { return 2 * f(); };\nclass D { @twice get(): number { return 4; } }\nconsole.log(new D().get());"), "8\n");
+});
+
 test("an idle composite never roots itself via its sources", async () => {
   const { readFileSync } = await import("node:fs");
   const ts = await import("../lib/typescript.mjs");
