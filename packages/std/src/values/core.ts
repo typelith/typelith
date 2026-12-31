@@ -9,6 +9,7 @@ import { arr, big, const as abi, is, meta, str, f64 } from "lith:internal:core";
 import { Error, RangeError, TypeError, __errorToString } from "./errors.js";
 import { __stringToNumber } from "../numbers/numconv.js";
 import { numberToString, objectClassName, objectGetProperty, objectHasProperty, opaqueClassName } from "lith:internal:runtime";
+import { SHOWN_ELEMENTS, __Shown } from "./platform.js";
 
 export function __rt_typeof(x: unknown): string {
   if (is.number(x)) return "number";
@@ -123,34 +124,14 @@ export function __typedElementGet(x: unknown, i: number): unknown {
 export function __typedElementSet(x: unknown, i: number, v: unknown): void {
   (x as NumericView)[i] = __toNumber(v);
 }
-export function __weakBrand(x: unknown): string | null {
-  const b = meta.stdBrand(x);
-  return b === abi.BRAND_WEAK_MAP ? "WeakMap" : b === abi.BRAND_WEAK_SET ? "WeakSet" : null;
-}
-export function __dateString(x: unknown, inspect: boolean): string | null {
-  if (meta.stdBrand(x) !== abi.BRAND_DATE) return null;
-  if (inspect) {
-    const getTime = (x as { getTime: (this: unknown) => number }).getTime;
-    const t = getTime.call(x);
-    if (t !== t) return "Invalid Date";
-  }
-  const date = x as { toISOString: (this: unknown) => string; toString: (this: unknown) => string };
-  const method = inspect ? date.toISOString : date.toString;
-  return method.call(x);
-}
-export function __regexpInspect(x: unknown): string | null {
-  if (meta.stdBrand(x) !== abi.BRAND_REGEXP) return null;
-  return "/" + (objectGetProperty(x, "source") as string) + "/" + (objectGetProperty(x, "flags") as string);
-}
-// [the type name, the first `limit` elements, the length]
-export function __typedArrayInspect(x: unknown, limit: number): unknown[] | null {
+
+// Not a method of a common base class, as other classes of the library have it: with one, the loops over bytes are compiled worse.
+export function __typedShown(x: unknown, limit: number): __Shown | null {
   if (!__isTypedArray(x)) return null;
-  const length = objectGetProperty(x, "length") as number;
+  const size = objectGetProperty(x, "length") as number, count = size < limit ? size : limit, parts = arr.alloc(count) as unknown[];
   const at = (x as { at: (this: unknown, index: number) => unknown }).at;
-  const count = length < limit ? length : limit;
-  const values = arr.alloc(count) as unknown[];
-  for (let i = 0; i < count; i++) arr.set(values, i, at.call(x, i));
-  return [objectGetProperty(x, "@\x01toStringTag"), values, length];
+  for (let i = 0; i < count; i++) arr.set(parts, i, at.call(x, i));
+  return new __Shown(SHOWN_ELEMENTS, parts, size);
 }
 
 export function __rt_toString(x: unknown): string {
@@ -204,27 +185,15 @@ function ordinaryString(x: unknown): string {
   return defaultObjectToString(x);
 }
 
-// ES6+ built-in tags (Map, Set, Promise, …) act as inherited @@toStringTag and fall back to "Object" when
-// shadowed by a non-string @@toStringTag on a subclass; Date and RegExp are true ECMA-262 §20.1.3.6 builtinTags.
-export function __brandObjectTag(x: unknown, hasTag: boolean): string {
-  const b = meta.stdBrand(x);
-  if (b === abi.BRAND_DATE) return "[object Date]";
-  if (b === abi.BRAND_REGEXP) return "[object RegExp]";
-  if (!hasTag) {
-    switch (b) {
-      case abi.BRAND_PROMISE: return "[object Promise]";
-      case abi.BRAND_WEAK_MAP: return "[object WeakMap]";
-      case abi.BRAND_WEAK_REF: return "[object WeakRef]";
-      case abi.BRAND_FINALIZATION_REGISTRY: return "[object FinalizationRegistry]";
-      case abi.BRAND_ARRAY_BUFFER: return "[object ArrayBuffer]";
-      case abi.BRAND_MAP: return "[object Map]";
-      case abi.BRAND_SET: return "[object Set]";
-      case abi.BRAND_WEAK_SET: return "[object WeakSet]";
-      case abi.BRAND_SHARED_ARRAY_BUFFER: return "[object SharedArrayBuffer]";
-      case abi.BRAND_DATA_VIEW: return "[object DataView]";
-    }
-  }
-  return "[object Object]";
+/** The `Symbol.toStringTag` of an object, "" if it has none. */
+export function __tagOf(x: unknown): string {
+  const key = "@\x01toStringTag", tag = objectHasProperty(x, key) ? objectGetProperty(x, key) : undefined;
+  return is.string(tag) ? tag as string : "";
+}
+export function __objectTag(x: unknown): string {
+  const tag = __tagOf(x), b = meta.stdBrand(x);
+  const name = str.len(tag) > 0 ? tag : is.array(x) ? "Array" : is.function(x) ? "Function" : x instanceof Error ? "Error" : b === abi.BRAND_DATE ? "Date" : b === abi.BRAND_REGEXP ? "RegExp" : "Object";
+  return str.concat(str.concat("[object ", name), "]");
 }
 
 // The inherited default, without looking up or invoking an overridden toString again.
@@ -233,12 +202,7 @@ function defaultObjectToString(x: unknown): string {
   if (is.array(x)) return __arrayJoin(x as unknown[], ",", arr.len(x as unknown[]));
   if (is.function(x)) return "function () { [native code] }";
   if (x instanceof Error) return __errorToString(x);
-  const hasTag = objectHasProperty(x, "@\x01toStringTag");
-  if (hasTag) {
-    const tag = objectGetProperty(x, "@\x01toStringTag");
-    if (is.string(tag)) return str.concat(str.concat("[object ", tag as string), "]");
-  }
-  return __brandObjectTag(x, hasTag);
+  return __objectTag(x);
 }
 
 // The arrays whose elements are being converted to strings: one of them met again inside itself is "" (as V8). A join or

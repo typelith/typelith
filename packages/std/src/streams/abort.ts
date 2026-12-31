@@ -7,7 +7,7 @@ import { is, internal } from "lith:internal:core";
 // algorithms run first. DOMException carries just name / message / code.
 
 import { reflect } from "lith:reflect";
-import { __PlatformObject } from "../values/platform.js";
+import { __PlatformObject, __fields, type __Shown } from "../values/platform.js";
 import { weakCell, weakDeref } from "lith:internal:runtime";
 import { Console$error } from "../text/console.js";
 import { __abortTimeout } from "../async/timers.js";
@@ -53,6 +53,9 @@ export class AbortSignal extends EventTarget {
   __listening: boolean = false;
   #handler: ((this: AbortSignal, ev: Event) => unknown) | null = null;
   __handlerListener: ((ev: Event) => void) | null = null;
+
+  override get "@@toStringTag"(): string { return "AbortSignal"; }
+  @internal override __shown(): __Shown { return __fields("AbortSignal", ["aborted", this.aborted]); }
 
   get onabort(): ((this: AbortSignal, ev: Event) => unknown) | null {
     return this.#handler;
@@ -248,6 +251,8 @@ export class AbortController extends __PlatformObject {
   abort(reason?: unknown): void {
     __abortSignalAbort(this.__signal, reason);
   }
+  get "@@toStringTag"(): string { return "AbortController"; }
+  @internal override __shown(): __Shown { return __fields("AbortController", ["signal", this.__signal], "AbortController {}"); }
 }
 
 export {

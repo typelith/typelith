@@ -15,7 +15,7 @@ import { arr, const as abi, is, str } from "lith:internal:core";
 
 import { Error, ReferenceError, TypeError } from "./errors.js";
 import { __isPlainObject, __isPrimitive } from "./core.js";
-import { __brandObjectTag, __className, __isTypedArray, __typedElementGet, __typedElementSet, __rt_toString } from "./core.js";
+import { __objectTag, __className, __isTypedArray, __typedElementGet, __typedElementSet, __rt_toString } from "./core.js";
 import { __numberToString } from "../numbers/numconv.js";
 import { __TypedArray } from "../binary/buffer.js";
 import { Object$hasOwn } from "./reflect.js";
@@ -405,15 +405,7 @@ export function __objectToString(x: unknown): string {
   if (is.number(x)) return "[object Number]";
   if (is.string(x)) return "[object String]";
   if (is.bigint(x)) return "[object BigInt]";
-  const hasTag = objectHasProperty(x, "@\x01toStringTag");
-  if (hasTag) {
-    const tag = objectGetProperty(x, "@\x01toStringTag");
-    if (is.string(tag)) return str.concat(str.concat("[object ", tag as string), "]");
-  }
-  if (is.array(x)) return "[object Array]";
-  if (is.function(x)) return "[object Function]";
-  if (x instanceof Error) return "[object Error]";
-  return __brandObjectTag(x, hasTag);
+  return __objectTag(x);
 }
 
 function toString(this: unknown): string {

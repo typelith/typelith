@@ -76,9 +76,11 @@ class CodecStream extends __PlatformObject {
 }
 
 export class CompressionStream extends CodecStream {
+  get "@@toStringTag"(): string { return "CompressionStream"; }
   constructor(state: Opaque) { super(state, Number.MAX_SAFE_INTEGER); }
 }
 export class DecompressionStream extends CodecStream {
+  get "@@toStringTag"(): string { return "DecompressionStream"; }
   constructor(state: Opaque, max: number) { super(state, max); }
 }
 export { CompressionStream as __lib_CompressionStream, DecompressionStream as __lib_DecompressionStream };

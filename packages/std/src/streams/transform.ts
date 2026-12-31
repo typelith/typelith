@@ -19,6 +19,7 @@ type __TransformerView = { cancel: unknown; flush: unknown; readableType: unknow
 
 @internal
 export class TransformStream<I, O> extends __PlatformObject {
+  get "@@toStringTag"(): string { return "TransformStream"; }
   __readable: ReadableStream<unknown>;
   __writable: WritableStream<unknown>;
   __backpressure: boolean = false;

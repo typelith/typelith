@@ -1,0 +1,203 @@
+Map(1) { 1 => { a: 1 } }
+Map(1) { 1 => { a: 1 }, zeta: 's', 'not a name': [ 1 ] }
+{ a: { b: { c: [Map] } } } {
+  a: {
+    b: <ref *1> Map(1) {
+      1 => [Object],
+      zeta: 's',
+      'not a name': [Array],
+      self: [Circular *1]
+    }
+  }
+} <ref *1> Map(1) {
+  1 => { a: 1 },
+  zeta: 's',
+  'not a name': [ 1 ],
+  self: [Circular *1]
+}
+WeakMap { <items unknown> }
+WeakMap { <items unknown>, zeta: 's', 'not a name': [ 1 ] }
+{ a: { b: { c: [WeakMap] } } } {
+  a: {
+    b: <ref *1> WeakMap {
+      <items unknown>,
+      zeta: 's',
+      'not a name': [Array],
+      self: [Circular *1]
+    }
+  }
+} <ref *1> WeakMap {
+  <items unknown>,
+  zeta: 's',
+  'not a name': [ 1 ],
+  self: [Circular *1]
+}
+/a/g
+/a/g { zeta: 's', 'not a name': [ 1 ] }
+{ a: { b: { c: /a/g } } } {
+  a: {
+    b: <ref *1> /a/g {
+      zeta: 's',
+      'not a name': [Array],
+      self: [Circular *1]
+    }
+  }
+} <ref *1> /a/g { zeta: 's', 'not a name': [ 1 ], self: [Circular *1] }
+1970-01-01T00:00:00.000Z
+1970-01-01T00:00:00.000Z { zeta: 's', 'not a name': [ 1 ] }
+{ a: { b: { c: [Date] } } } {
+  a: {
+    b: <ref *1> 1970-01-01T00:00:00.000Z {
+      zeta: 's',
+      'not a name': [Array],
+      self: [Circular *1]
+    }
+  }
+} <ref *1> 1970-01-01T00:00:00.000Z {
+  zeta: 's',
+  'not a name': [ 1 ],
+  self: [Circular *1]
+}
+[ 1, 2 ]
+[ 1, 2, zeta: 's', 'not a name': [ 1 ] ]
+{ a: { b: { c: [Array] } } } {
+  a: {
+    b: <ref *1> [
+      1,
+      2,
+      zeta: 's',
+      'not a name': [Array],
+      self: [Circular *1]
+    ]
+  }
+} <ref *1> [ 1, 2, zeta: 's', 'not a name': [ 1 ], self: [Circular *1] ]
+Uint8Array(2) [ 0, 0 ]
+Uint8Array(2) [ 0, 0, zeta: 's', 'not a name': [ 1 ] ]
+{ a: { b: { c: [Uint8Array] } } } {
+  a: {
+    b: <ref *1> Uint8Array(2) [
+      0,
+      0,
+      zeta: 's',
+      'not a name': [Array],
+      self: [Circular *1]
+    ]
+  }
+} <ref *1> Uint8Array(2) [
+  0,
+  0,
+  zeta: 's',
+  'not a name': [ 1 ],
+  self: [Circular *1]
+]
+[Function: named]
+[Function: named] { zeta: 's', 'not a name': [ 1 ] }
+{ a: { b: { c: [Function] } } } {
+  a: {
+    b: <ref *1> [Function: named] {
+      zeta: 's',
+      'not a name': [Array],
+      self: [Circular *1]
+    }
+  }
+} <ref *1> [Function: named] {
+  zeta: 's',
+  'not a name': [ 1 ],
+  self: [Circular *1]
+}
+[class Fields] { b: 1 }
+[class Fields] { b: 1, zeta: 's', 'not a name': [ 1 ] }
+{ a: { b: { c: [Function] } } } {
+  a: {
+    b: <ref *1> [class Fields] {
+      b: 1,
+      zeta: 's',
+      'not a name': [Array],
+      self: [Circular *1]
+    }
+  }
+} <ref *1> [class Fields] {
+  b: 1,
+  zeta: 's',
+  'not a name': [ 1 ],
+  self: [Circular *1]
+}
+{ a: 1 }
+{ a: 1, zeta: 's', 'not a name': [ 1 ] }
+{ a: { b: { c: [Object] } } } {
+  a: {
+    b: <ref *1> {
+      a: 1,
+      zeta: 's',
+      'not a name': [Array],
+      self: [Circular *1]
+    }
+  }
+} <ref *1> { a: 1, zeta: 's', 'not a name': [ 1 ], self: [Circular *1] }
+Map(0) {}
+Map(0) { zeta: 's', 'not a name': [ 1 ] }
+Set(1) { 'v' }
+Set(1) { 'v', zeta: 's', 'not a name': [ 1 ] }
+Set(0) {}
+Set(0) { zeta: 's', 'not a name': [ 1 ] }
+WeakSet { <items unknown> }
+WeakSet { <items unknown>, zeta: 's', 'not a name': [ 1 ] }
+Promise { 1 }
+Promise { 1, zeta: 's', 'not a name': [ 1 ] }
+[]
+[ zeta: 's', 'not a name': [ 1 ] ]
+[
+  'a', 'b', 'c',
+  'd', 'e', 'f',
+  'g', 'h'
+]
+[
+  'a',
+  'b',
+  'c',
+  'd',
+  'e',
+  'f',
+  'g',
+  'h',
+  zeta: 's',
+  'not a name': [ 1 ]
+]
+Uint8Array(0) []
+Uint8Array(0) [ zeta: 's', 'not a name': [ 1 ] ]
+[Function (anonymous)]
+[Function (anonymous)] { zeta: 's', 'not a name': [ 1 ] }
+[AsyncFunction (anonymous)]
+[AsyncFunction (anonymous)] { zeta: 's', 'not a name': [ 1 ] }
+[class (anonymous) extends Fields] { c: 2 }
+[class (anonymous) extends Fields] {
+  c: 2,
+  zeta: 's',
+  'not a name': [ 1 ]
+}
+Named(1) [Map] { 'k' => 1, own: 1 }
+Named(1) [Map] { 'k' => 1, own: 1, zeta: 's', 'not a name': [ 1 ] }
+Derived(0) [Map] {}
+Derived(0) [Map] { zeta: 's', 'not a name': [ 1 ] }
+Unique(1) [Set] { 'u' }
+Unique(1) [Set] { 'u', zeta: 's', 'not a name': [ 1 ] }
+Unique(0) [Set] {}
+Unique(0) [Set] { zeta: 's', 'not a name': [ 1 ] }
+Bytes(1) [Uint8Array] [ 0 ]
+Bytes(1) [Uint8Array] [ 0, zeta: 's', 'not a name': [ 1 ] ]
+  99 => 'some longer text 99',
+  ... 2 more items,
+  x: { y: { z: [Object] } }
+}
+  98,
+  99,
+  ... 2 more items
+}
+  98,
+  99,
+  ... 2 more items
+}
+[AggregateError: m] { x: 1, [errors]: [ 1, 2 ] }
+[SuppressedError: m] { [error]: 1, [suppressed]: 2 }
+[Error: m] { errors: [ 1 ] }
+[ /a/, 1970-01-01T00:00:00.000Z ] { r: /b/g, d: 1970-01-01T00:00:00.000Z }

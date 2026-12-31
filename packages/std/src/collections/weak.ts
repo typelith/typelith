@@ -1,7 +1,8 @@
-import { arr, is, str } from "lith:internal:core";
+import { arr, internal, is, str } from "lith:internal:core";
 import { weakIsKey as isWeakKey, weakHas, weakGet, weakPut as put, weakDelete } from "lith:internal:runtime";
 import { TypeError } from "../values/errors.js";
-import { __rt_toString } from "../values/core.js";
+import { __className, __rt_toString } from "../values/core.js";
+import { SHOWN_LIST, __PlatformObject, __Shown } from "../values/platform.js";
 import { __rt_getElement } from "../values/object.js";
 import { __iterOpenBuiltin } from "./collections.js";
 import { __iterCloseQuiet, __iterStep } from "./iter.js";
@@ -9,10 +10,13 @@ import { __iterCloseQuiet, __iterStep } from "./iter.js";
 const MAP_KEY_ERROR = "Invalid value used as weak map key";
 const SET_VALUE_ERROR = "Invalid value used in weak set";
 
-export class WeakMap<K, V> {
+export class WeakMap<K, V> extends __PlatformObject {
+  get "@@toStringTag"(): string { return "WeakMap"; }
+  @internal override __shown(): __Shown { return new __Shown(SHOWN_LIST, [], __className(this), undefined, "<items unknown>"); }
   // new WeakMap(entries?): entries is an iterable of [key, value] arrays, or null / undefined.
   // A bad entry or key throws TypeError after closing the iterator (AddEntriesFromIterable).
   constructor(entries?: unknown) {
+    super();
     if (is.undefined(entries) || is.null(entries)) return;
     const it = __iterOpenBuiltin(entries);
     while (__iterStep(it)) {
@@ -79,10 +83,13 @@ export class WeakMap<K, V> {
   }
 }
 
-export class WeakSet<T> {
+export class WeakSet<T> extends __PlatformObject {
+  get "@@toStringTag"(): string { return "WeakSet"; }
+  @internal override __shown(): __Shown { return new __Shown(SHOWN_LIST, [], __className(this), undefined, "<items unknown>"); }
   // new WeakSet(values?): values is an iterable, or null / undefined; a value that cannot be
   // held weakly throws TypeError after closing the iterator.
   constructor(values?: unknown) {
+    super();
     if (is.undefined(values) || is.null(values)) return;
     const it = __iterOpenBuiltin(values);
     while (__iterStep(it)) {

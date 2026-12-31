@@ -50,6 +50,7 @@ function allDigits(s: string): boolean {
 const WAITING_TASKS = 256;
 
 export class EventSource extends EventTarget {
+  override get "@@toStringTag"(): string { return "EventSource"; }
   #watch: HttpTransfer | null = null;
   static readonly CONNECTING = CONNECTING;
   static readonly OPEN = OPEN;

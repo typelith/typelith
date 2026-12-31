@@ -1,6 +1,6 @@
 // Web File API. Copy mutable BufferSources once at construction. Nested blobs and
 // slices retain their byte source, including a file that has not been opened.
-import { __PlatformObject } from "../values/platform.js";
+import { __PlatformObject, __fields, type __Shown } from "../values/platform.js";
 import { Os, type StaticAsset } from "lith:internal:system";
 import { f64, internal } from "lith:internal:core";
 import { __bytesOfBufferSource, __utf8Encode } from "./buffer.js";
@@ -171,6 +171,8 @@ export class Blob extends __PlatformObject {
   }
 
   get type(): string { return this.#type; }
+  get "@@toStringTag"(): string { return "Blob"; }
+  @internal override __shown(): __Shown { return __fields("Blob", ["size", this.size, "type", this.type]); }
 
   /** Whether some of the bytes are still in a file. */
   @internal __onDisk(): boolean {
@@ -354,6 +356,10 @@ export class File extends Blob {
     return this.__source === null ? this.#modified! : this.__source.lastModified;
   }
   get webkitRelativePath(): string { return ""; }
+  override get "@@toStringTag"(): string { return "File"; }
+  @internal override __shown(): __Shown {
+    return __fields("File", ["size", this.size, "type", this.type, "name", this.name, "lastModified", this.lastModified]);
+  }
 }
 
 type Field = string | File;
@@ -418,6 +424,15 @@ export class FormData extends __PlatformObject {
   *keys(): IterableIterator<string> { for (const entry of this.#entries) yield entry[0]; }
   *values(): IterableIterator<Field> { for (const entry of this.#entries) yield entry[1]; }
   "@@iterator"(): IterableIterator<Entry> { return this.entries(); }
+  get "@@toStringTag"(): string { return "FormData"; }
+  @internal override __shown(): __Shown {
+    const parts: unknown[] = [];
+    for (const name of new Set(this.keys())) {
+      const values = this.getAll(name);
+      parts.push(name, values.length === 1 ? values[0] : values);
+    }
+    return __fields("FormData", parts, null);
+  }
 
   // Snapshot the entry list at Request/Response construction. Binary parts
   // retain their Blob source; filenames cannot inject MIME headers.

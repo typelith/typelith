@@ -24,7 +24,8 @@ import { __describeTyped } from "../values/util.js";
 import { __objSet, __rt_getElement, __rt_shadowed } from "../values/object.js";
 import { RangeError, TypeError } from "../values/errors.js";
 import { __toIntegerOrInfinity } from "../numbers/numconv.js";
-import { __Iter, __iterClose, __iterCloseQuiet, __iterFromObject, __rt_iterOpen, __iterStep, __rt_iterToArray, __mapIter, __setIter } from "./iter.js";
+import { SHOWN_LIST, SHOWN_PAIRS, __PlatformObject, __Shown } from "../values/platform.js";
+import { __Iter, __iterClose, __iterCloseQuiet, __iterFromObject, __rt_iterOpen, __iterStep, __rt_iterToArray, __mapIter, __setIter, tableParts } from "./iter.js";
 
 function openIterable(x: unknown): __Iter {
   if (is.undefined(x) || is.null(x) || is.number(x) || is.boolean(x) || is.bigint(x)) {
@@ -93,8 +94,10 @@ class SetRecord<T> {
   }
 }
 
-export class Map<K, V> {
+export class Map<K, V> extends __PlatformObject {
   @internal table: Table;
+  get "@@toStringTag"(): string { return "Map"; }
+  @internal override __shown(limit: number): __Shown { return new __Shown(SHOWN_PAIRS, tableParts(this.table, tableCursor(), limit, true, true), this.size); }
 
   get size(): number {
     return tableSize(this.table);
@@ -104,6 +107,7 @@ export class Map<K, V> {
   // this.set, so a subclass's override sees it (AddEntriesFromIterable calls the adder); an adder that throws closes the
   // iterator (IfAbruptCloseIterator: an error from return() is dropped) and the error propagates
   constructor(entries?: unknown, keyRep: number = 0, valRep: number = 0) {
+    super();
     this.table = tableNew(abi.TABLE_KIND_DEFAULT);
     if (is.undefined(entries) || is.null(entries)) return;
     const it = openIterable(entries);
@@ -216,8 +220,10 @@ export function __isSet(x: unknown): x is Set<unknown> {
   return x instanceof Set;
 }
 
-export class Set<T> {
+export class Set<T> extends __PlatformObject {
   @internal table: Table;
+  get "@@toStringTag"(): string { return "Set"; }
+  @internal override __shown(limit: number): __Shown { return new __Shown(SHOWN_LIST, tableParts(this.table, tableCursor(), limit, true, false), this.size); }
 
   get size(): number {
     return tableSize(this.table);
@@ -225,6 +231,7 @@ export class Set<T> {
 
   // new Set(values?): values is an iterable, or null / undefined; each value goes through this.add (see new Map)
   constructor(values?: unknown, keyRep: number = 0) {
+    super();
     this.table = tableNew(abi.TABLE_KIND_SET);
     if (is.undefined(values) || is.null(values)) return;
     const it = openIterable(values);

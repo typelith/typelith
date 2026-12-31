@@ -70,6 +70,7 @@ export function __isReadableStream(x: unknown): x is ReadableStream<unknown> {
 
 @internal
 export class ReadableStream<R> extends __PlatformObject {
+  get "@@toStringTag"(): string { return "ReadableStream"; }
   __state: number = R_READABLE;
   __reader: ReadableStreamDefaultReader<unknown> | ReadableStreamBYOBReader | null = null;
   __storedError: unknown = undefined;
@@ -188,6 +189,7 @@ export class ReadableStream<R> extends __PlatformObject {
 
 @internal
 export class ReadableStreamDefaultReader<R> extends __PlatformObject {
+  get "@@toStringTag"(): string { return "ReadableStreamDefaultReader"; }
   __stream: ReadableStream<unknown> | null = null;
   __closedPromise: Promise<unknown>;
   __readRequests: RingQueue<__ReadRequest>;

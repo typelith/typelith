@@ -19,10 +19,10 @@ import { objectGetOwn } from "lith:internal:runtime";
 import { reflect } from "lith:reflect";
 import { Error, TypeError, type ErrorOptions } from "../values/errors.js";
 import { __isPrimitive } from "../values/core.js";
-import { __Settleable } from "../values/platform.js";
 import { __errorMessage } from "../values/core.js";
 import { __iterate } from "../collections/collections.js";
 import { __Iter, __rt_iterOpen, __iterStep } from "../collections/iter.js";
+import { SHOWN_LIST, __PlatformObject, __Shown } from "../values/platform.js";
 import { __weakJobEnd } from "../collections/weakref.js";
 
 const P_PENDING = 0;
@@ -38,7 +38,7 @@ const JOB_AWAIT = 3;
 // Everything that can sit in the microtask queue. The queue and a pending promise's
 // reactions are intrusive lists through __qnext: a job is on at most one list at a time, so neither list allocates.
 @internal
-export class __Job {
+export class __Job extends __PlatformObject {
   __qkind: number;
   __qnext: __Job | null;
   __qreject: boolean;
@@ -46,6 +46,7 @@ export class __Job {
   // Async context captured when the job was registered.
   __qctx: unknown;
   constructor(kind: number) {
+    super();
     this.__qkind = kind;
     this.__qnext = null;
     this.__qreject = false;
@@ -109,7 +110,8 @@ export function __isPromise(x: unknown): x is Promise<unknown> {
 }
 
 @internal
-export class Promise<T> extends __Settleable {
+export class Promise<T> extends __PlatformObject {
+  get "@@toStringTag"(): string { return "Promise"; }
   __state: number;
   __value: unknown;
   // the reactions of a pending promise, in order
@@ -146,8 +148,9 @@ export class Promise<T> extends __Settleable {
     return cap;
   }
 
-  @internal override __settled(): { rejected: boolean; value: unknown } | null {
-    return this.__state === P_PENDING ? null : { rejected: this.__state === P_REJECTED, value: this.__value };
+  @internal override __shown(): __Shown {
+    const pending = this.__state === P_PENDING, rejected = this.__state === P_REJECTED;
+    return new __Shown(SHOWN_LIST, pending ? [] : [this.__value], "Promise", undefined, pending ? "<pending>" : rejected ? "<rejected> " : "");
   }
 
   catch(onRejected?: unknown): Promise<unknown> {

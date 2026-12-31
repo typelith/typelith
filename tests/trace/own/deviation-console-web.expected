@@ -1,0 +1,14 @@
+ReadableStream {}
+WritableStream {}
+TransformStream {}
+CompressionStream {}
+CountQueuingStrategy {}
+Response {}
+Request {}
+Event {}
+CustomEvent {}
+TextEncoder {}
+TextDecoder {}
+ArrayBuffer {}
+DataView {}
+0

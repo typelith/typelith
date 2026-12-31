@@ -293,6 +293,7 @@ export type __ResponseInit = { headers: unknown; status: unknown; statusText: un
 
 @internal
 export class Response extends __Body {
+  get "@@toStringTag"(): string { return "Response"; }
   __status: number = 200;
   __statusText: string = "";
   __type: string = "default";
@@ -391,6 +392,7 @@ type __RequestInit = { method: unknown; headers: unknown; body: unknown; redirec
 
 @internal
 export class Request extends __Body {
+  get "@@toStringTag"(): string { return "Request"; }
   __exchange: HttpExchange | null = null;
   __upgrade: Response | null = null;
   __method: string = "GET";

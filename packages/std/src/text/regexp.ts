@@ -1,5 +1,5 @@
 import { substitute } from "../values/substitute.js";
-import { __PlatformObject } from "../values/platform.js";
+import { SHOWN_TEXT, __PlatformObject, __Shown } from "../values/platform.js";
 import type { Opaque } from "lith:internal:system";
 import { regexCreate, regexBits, regexSource, regexFlags, regexExec, regexFind, objectExtGet } from "lith:internal:runtime";
 import { internal, nonEnumerable, arr, is, f64, str } from "lith:internal:core";
@@ -63,6 +63,10 @@ export class RegExp extends __PlatformObject {
   }
 
   @internal override __clone(): RegExp { return new RegExp(this); }
+  @internal override __shown(): __Shown {
+    const name = str.concat(str.concat(str.concat("/", this.source), "/"), this.flags);
+    return new __Shown(SHOWN_TEXT, [], name, name);
+  }
 
   toString(): string { return "/" + this.source + "/" + this.flags; }
   static escape(s: string): string { return escapeString(s); }
@@ -116,6 +120,7 @@ export function __rx_matchAll(re: RegExp, s: string): __RegExpStringIterator {
 
 // No return() method: a caller can resume this iterator after breaking out of a loop.
 export class __RegExpStringIterator extends __IteratorBase {
+  override get "@@toStringTag"(): string { return "RegExp String Iterator"; }
   readonly #re: RegExp;
   #subject: string | null;
 

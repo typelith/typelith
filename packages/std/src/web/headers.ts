@@ -1,5 +1,5 @@
 import { bytes as storageBytes, str, internal } from "lith:internal:core";
-import { __PlatformObject } from "../values/platform.js";
+import { __PlatformObject, __fields, type __Shown } from "../values/platform.js";
 import { DataView, Uint8Array } from "../binary/buffer.js";
 import { TypeError } from "../values/errors.js";
 import { __rt_toString, __isPrimitive } from "../values/core.js";
@@ -235,10 +235,12 @@ export class Headers extends __PlatformObject {
     }
   }
   // Each step reads the headers as they are then: changes made while iterating are seen.
-  entries(): __PairIterator<string[]> { return new __PairIterator(() => this.__sorted(), (pair) => [pair[0]!, pair[1]!]); }
-  keys(): __PairIterator<string> { return new __PairIterator(() => this.__sorted(), (pair) => pair[0]!); }
-  values(): __PairIterator<string> { return new __PairIterator(() => this.__sorted(), (pair) => pair[1]!); }
+  entries(): __PairIterator<string[]> { return new __PairIterator(() => this.__sorted(), (pair) => [pair[0]!, pair[1]!], "Headers Iterator", false); }
+  keys(): __PairIterator<string> { return new __PairIterator(() => this.__sorted(), (pair) => pair[0]!, "Headers Iterator", false); }
+  values(): __PairIterator<string> { return new __PairIterator(() => this.__sorted(), (pair) => pair[1]!, "Headers Iterator", false); }
   "@@iterator"(): __PairIterator<string[]> { return this.entries(); }
+  get "@@toStringTag"(): string { return "Headers"; }
+  @internal override __shown(): __Shown { return __fields("Headers", this.__sorted().flat(), null); }
 }
 
 export function __reasonPhrase(s: number): string {

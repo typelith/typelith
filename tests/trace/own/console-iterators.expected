@@ -1,0 +1,41 @@
+-- arr values
+Object [Array Iterator] {}
+-- arr entries
+Object [Array Iterator] {}
+-- arr keys
+Object [Array Iterator] {}
+-- map entries
+[Map Entries] { [ 'a', 1 ], [ 'b', 2 ] }
+-- map keys
+[Map Iterator] { 'a', 'b' }
+-- map values
+[Map Iterator] { 1, 2 }
+-- set values
+[Set Iterator] { 1, 2 }
+-- set entries
+[Set Entries] { [ 1, 1 ], [ 2, 2 ] }
+-- used
+[Map Iterator] { 'b' }
+-- string it
+Object [String Iterator] {}
+-- matchAll
+Object [RegExp String Iterator] {}
+-- gen
+Object [Generator] {}
+-- agen
+Object [AsyncGenerator] {}
+-- typed
+Object [Array Iterator] {}
+-- helper
+Object [Iterator Helper] {}
+{ a: { b: { c: [Object [Map Iterator]] } } } { a: { b: [Map Entries] { [ 'a', 1 ] } } }
+[Map Iterator] {  }
+[Map Iterator] {  } { value: undefined, done: true }
+[Map Entries] { [ 'a', 1 ], x: 1 }
+Object [Array Iterator] { x: 1 }
+Object [Array Iterator] { x: 1 } [object Array Iterator]
+Object [Iterator] {} Object [Headers Iterator] {} URLSearchParams Iterator { 'a' }
+DataCloneError [object Array Iterator] could not be cloned.
+DataCloneError [object Map Iterator] could not be cloned.
+DataCloneError [object Generator] could not be cloned.
+{ a: { b: { c: Object [Array Iterator] {} } } } { a: { b: { c: [Object [Map Iterator]] } } } { a: { b: { c: [Object [Map Iterator]] } } }

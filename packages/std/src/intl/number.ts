@@ -43,6 +43,7 @@ function roundingResolved(o: Record<string, unknown>, d: IntlDigitOptions): void
 // ---- PluralRules -----------------------------------------------------------------------------------------
 
 export class PluralRules extends __PlatformObject {
+  get "@@toStringTag"(): string { return "Intl.PluralRules"; }
   #h: Opaque;
   #locale: string;
   #type: string;
@@ -142,6 +143,7 @@ function currencyCode(s: string): string {
 }
 
 export class NumberFormat extends __PlatformObject {
+  get "@@toStringTag"(): string { return "Intl.NumberFormat"; }
   #h: Opaque;
   #locale: string;
   #numberingSystem: string;

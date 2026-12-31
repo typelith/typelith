@@ -314,7 +314,7 @@ Programs: `tests/trace/own/dev-record-dictionary.ts`, `tests/trace/own/json-pars
 
 ### #19 Results of a regular expression match
 
-`index`, `input` and `groups` are read-only. `Object.keys` lists them, but `console.log` prints only the elements of the array. There is no `indices` (flag `d`). The element type is `string | undefined`. `RegExp` cannot be subclassed (diagnostic TSS1036).
+`index`, `input` and `groups` are read-only. `console.log` prints `groups` as a plain object, without `[Object: null prototype]`. There is no `indices` (flag `d`). The element type is `string | undefined`. `RegExp` cannot be subclassed (diagnostic TSS1036).
 
 Programs: `tests/trace/own/dev-regexp-unsupported.ts`.
 
@@ -420,6 +420,12 @@ Programs: `tests/trace/own/deviation-status-text.ts`.
 A body has at most 128 MiB, 10,000 fields, and 16 KiB of headers per part. Beyond that a `RangeError` is thrown, and the stream is read no further.
 
 Programs: `tests/trace/own/deviation-form-data-limits.ts`.
+
+### #76 `console.log` of some objects of the Web
+
+Of these only the class is printed, as in `Response {}`, where Node shows their state: `Request`, `Response`, the streams with their readers, writers and queuing strategies, `Event` and its subclasses, `WebSocket`, `EventSource`, `TextEncoder`, `TextDecoder`, `ArrayBuffer` and `DataView`. `for…in` visits the own properties of an object of the Web, and not the accessors and methods of its class, which are enumerable in Node.
+
+Programs: `tests/trace/own/deviation-console-web.ts`.
 
 ## Where Node differs from the specification
 

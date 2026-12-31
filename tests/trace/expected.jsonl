@@ -340,7 +340,7 @@
 {"name":"own/dev-reflect","src":"d14d4c57562ca19d","exit":0,"deviation":true}
 {"name":"own/dev-reflect-annot","src":"10a8879f20471549","exit":0,"deviation":true}
 {"name":"own/dev-reflect-as","src":"5810aa4dbfae5a8e","exit":0,"deviation":true}
-{"name":"own/dev-regexp-unsupported","src":"d935395d5a82db8d","exit":0,"deviation":true}
+{"name":"own/dev-regexp-unsupported","src":"7b4e56d2de4c4711","exit":0,"deviation":true}
 {"name":"own/dev-stack-async-trap","src":"29313b9054dc7ea1","exit":0,"deviation":true,"expect":"trap:call stack exhausted"}
 {"name":"own/dev-stack-callback-trap","src":"719af9adeec75bdc","exit":1,"uncaught":"Uncaught RangeError: Maximum call stack size exceeded","deviation":true,"expect":"trap:call stack exhausted"}
 {"name":"own/dev-stack-chain-trap","src":"23deac6e66182bfb","exit":0,"deviation":true,"expect":"trap:call stack exhausted"}
@@ -1540,6 +1540,13 @@
 {"name":"own/console-class-values","src":"cf0b841af1fd4d65","exit":0}
 {"name":"own/error-stack","src":"74d611602d44ab98","exit":0}
 {"name":"own/error-stack-differences","src":"7aab001438d3311e","exit":0,"deviation":true}
+{"name":"own/console-added-keys","src":"9a6c714fcaca4de5","exit":0}
 {"name":"own/error-static-names","src":"ceb6d463a3c1dd58","exit":0}
 {"name":"own/own-added-keys","src":"5f58c4635120b1b7","exit":0}
 {"name":"own/own-hidden-keys","src":"cf0fd49d47664e94","exit":0}
+{"name":"own/console-iterators","src":"6afa912dc2712d74","exit":0}
+{"name":"own/console-tags","src":"899b2e41408d8055","exit":0}
+{"name":"own/console-web-objects","src":"7d5c6e5aa2c28512","exit":0}
+{"name":"own/console-promise","src":"0a754f93f8f64528","exit":0}
+{"name":"own/deviation-console-web","src":"136121023c7c5de1","exit":0,"deviation":true}
+{"name":"own/fetch-error-hides-headers","src":"1d88976706294062","exit":0}

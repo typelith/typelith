@@ -735,8 +735,9 @@ test("a std class keeps its internal fields out of Object.keys, JSON, spread, fo
   const lines = files.run("internal").trimEnd().split("\n");
   assert.deepEqual(lines.slice(0, platformObjects.length), expected);
   const logged = lines.slice(platformObjects.length).join("\n");
-  assert.ok(logged.includes("Headers"), logged);
-  assert.doesNotMatch(logged, /__\w+:|secret-token/);
+  // Headers show their entries, as in Node; nothing else tells what it holds inside.
+  assert.deepEqual(logged.split("\n").filter(line => line.includes("secret-token")), ["Headers { authorization: 'secret-token' }"]);
+  assert.doesNotMatch(logged, /__\w+:|\x02/);
 });
 
 const isMarked = node => [...node.modifiers ?? []].some(m => ts.isDecorator(m) && m.expression.getText() === "internal");

@@ -1,0 +1,39 @@
+Headers { a: 'b' } { a: { b: { c: Headers { a: 'b' } } } } { a: { b: Headers { a: 'b' } } }
+Headers { a: 'b' }
+URLSearchParams { 'a' => '1', 'a' => '2', 'b' => 'c' } URLSearchParams {} { p: URLSearchParams Iterator { [ 'a', '1' ] } } { u: { v: { w: URL {} } } }
+FormData { a: [ '1', '2' ] } FormData {}
+File { size: 1, type: 'text/plain', name: 'n.txt', lastModified: 5 } AbortSignal { aborted: true } { s: AbortController { signal: AbortSignal { aborted: false } } }
+[
+  URL {
+    href: 'http://u:p@h:8/p?q=1#z',
+    origin: 'http://h:8',
+    protocol: 'http:',
+    username: 'u',
+    password: 'p',
+    host: 'h:8',
+    hostname: 'h',
+    port: '8',
+    pathname: '/p',
+    search: '?q=1',
+    searchParams: URLSearchParams { 'q' => '1' },
+    hash: '#z'
+  }
+]
+{ a: { b: { c: AbortController {} } } } { a: { b: { c: [AbortSignal] } } } { a: { b: { c: [Blob] } } } { a: { b: { c: [File] } } } { a: { b: { c: FormData {} } } } { a: { b: { c: FormData { a: [ '1', '2' ] } } } } { a: { b: { c: [Object] } } } { a: { b: { c: [Object] } } } { a: { b: { c: [Object] } } } { a: { b: { c: Headers {} } } }
+[object Headers] [object Blob]
+Headers { a: 'b', 'x-y': 'z' } Headers {} URL {
+  href: 'http://a/b?c#d',
+  origin: 'http://a',
+  protocol: 'http:',
+  username: '',
+  password: '',
+  host: 'a',
+  hostname: 'a',
+  port: '',
+  pathname: '/b',
+  search: '?c',
+  searchParams: URLSearchParams { 'c' => '' },
+  hash: '#d'
+}
+{ h: Headers { a: 'b' }, i: Object [Array Iterator] {} } EventTarget {} Blob { size: 1, type: '' } WeakRef {}
+Own {} { a: { b: { c: Own } } }

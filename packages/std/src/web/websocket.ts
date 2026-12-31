@@ -8,6 +8,7 @@ import { queueMicrotask } from "../async/timers.js";
 import { URL } from "../url/url.js";
 
 export class MessageEvent extends Event {
+  override get "@@toStringTag"(): string { return "MessageEvent"; }
   data: string | ArrayBuffer | Uint8Array | Blob;
   // lastEventId is of EventSource's events only
   origin: string;
@@ -21,6 +22,7 @@ export class MessageEvent extends Event {
 }
 
 export class CloseEvent extends Event {
+  override get "@@toStringTag"(): string { return "CloseEvent"; }
   code: number;
   reason: string;
   wasClean: boolean;
@@ -62,6 +64,7 @@ class Handler<E extends Event> {
 }
 
 export class WebSocket extends EventTarget {
+  override get "@@toStringTag"(): string { return "WebSocket"; }
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
   static readonly CLOSING = 2;

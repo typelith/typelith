@@ -1,5 +1,5 @@
 import { Utf8Sequence, utf8Step, PENDING, RECONSUME } from "../text/utf8-sequence.js";
-import { __PlatformObject } from "../values/platform.js";
+import { SHOWN_PAIRS, __PlatformObject, __Shown } from "../values/platform.js";
 import { str, internal } from "lith:internal:core";
 import { TypeError, URIError } from "../values/errors.js";
 import { __rt_toString, __isPrimitive } from "../values/core.js";
@@ -319,10 +319,12 @@ export class URLSearchParams extends __PlatformObject {
     for (let i = 0; i < this.__list.length; i++) f.call(thisArg, this.__list[i]![1]!, this.__list[i]![0]!, this);
   }
   // Each step reads the list as it is then: changes made while iterating are seen.
-  entries(): __PairIterator<string[]> { return new __PairIterator(() => this.__list, (pair) => [pair[0]!, pair[1]!]); }
-  keys(): __PairIterator<string> { return new __PairIterator(() => this.__list, (pair) => pair[0]!); }
-  values(): __PairIterator<string> { return new __PairIterator(() => this.__list, (pair) => pair[1]!); }
+  entries(): __PairIterator<string[]> { return new __PairIterator(() => this.__list, (pair) => [pair[0]!, pair[1]!], "URLSearchParams Iterator", true); }
+  keys(): __PairIterator<string> { return new __PairIterator(() => this.__list, (pair) => pair[0]!, "URLSearchParams Iterator", true); }
+  values(): __PairIterator<string> { return new __PairIterator(() => this.__list, (pair) => pair[1]!, "URLSearchParams Iterator", true); }
   "@@iterator"(): __PairIterator<string[]> { return this.entries(); }
+  get "@@toStringTag"(): string { return "URLSearchParams"; }
+  @internal override __shown(): __Shown { return new __Shown(SHOWN_PAIRS, this.__list.flat(), "URLSearchParams", "[Object]", "", false); }
 }
 
 export {
