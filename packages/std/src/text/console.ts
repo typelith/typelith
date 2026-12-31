@@ -3,7 +3,7 @@ import { arr, big, const as abi, bytes as storageBytes, is, f64, meta, str } fro
 // relevant parts of lib/internal/util/inspect.js with default options: depth 2,
 // breakLength 80, compact 3, maxArrayLength 100) and hands the line to the host.
 
-import { hostWrite, objectCopyKeys, objectGetOwn, objectHasProperty, reflectClassBase, stringEncodeUtf8, stringUtf8Length } from "lith:internal:runtime";
+import { errorFrames, errorFramesText, hostWrite, objectCopyKeys, objectGetOwn, objectHasProperty, reflectClassBase, stringEncodeUtf8, stringUtf8Length } from "lith:internal:runtime";
 import { Function$name } from "../values/function.js";
 import { __arrayJoin, __className, __toNumber, __rt_toString, __tagOf, __typedShown } from "../values/core.js";
 import { __StrBuf, __strOfCode } from "../values/util.js";
@@ -617,10 +617,11 @@ export function Console$dir(...args: unknown[]): void {
   log(0, inspectValue(args[0], is.undefined(depth) ? MAX_DEPTH : is.null(depth) ? Infinity : __toNumber(depth)));
 }
 
-// console.trace writes what Node writes without the stack frames: lith has no stack traces 
+// As the `stack` of an error made by the caller: the compiler marks this function like the constructor of one (ProgramView.makesErrors).
 export function Console$trace(...args: unknown[]): void {
+  const frames = errorFramesText(errorFrames());
   const text = __formatLog(args);
-  log(1, str.len(text) === 0 ? "Trace" : cat("Trace: ", text));
+  log(1, cat(str.len(text) === 0 ? "Trace" : cat("Trace: ", text), is.string(frames) ? frames as string : ""));
 }
 
 export {
@@ -634,15 +635,6 @@ export {
   Console$log as __lib_console$log,
 };
 
-// First-class console values use the same methods as calls through the global.
-class ConsoleNamespace {
-  log(...args: unknown[]): void { Console$log(...args); }
-  error(...args: unknown[]): void { Console$error(...args); }
-  warn(...args: unknown[]): void { Console$warn(...args); }
-  info(...args: unknown[]): void { Console$info(...args); }
-  debug(...args: unknown[]): void { Console$debug(...args); }
-  assert(condition?: unknown, ...args: unknown[]): void { Console$assert(condition, ...args); }
-  dir(item?: unknown, options?: unknown): void { Console$dir(item, options); }
-  trace(...args: unknown[]): void { Console$trace(...args); }
-}
+// The console as a value has the functions that are bound under its path (stdObjectMembersOf).
+class ConsoleNamespace {}
 export const __lib_console = new ConsoleNamespace();

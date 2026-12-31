@@ -30,10 +30,15 @@ for (const mode of ["dev", "release"]) {
     assert.match(node.stderr, /^error 4\nwarn 5\nAssertion failed\nAssertion failed: failed 6\n/);
   });
 
-  test(`console.trace writes what Node does, without the stack frames (${mode})`, t => {
+  test(`console.trace writes what Node does, with the frames of the program's functions (${mode})`, t => {
+    // the code of the file itself has no name in Node, and below it are the frames of Node
+    // V8 gives the column of the name of a method, lith that of its call
+    const text = (s) => s.replace(/^ {4}at (?!(inner|outer) ).*\n/gm, "").replace(/\(\S*?\.ts:(\d+):\d+\)/g, "($1)");
     const node = spawnSync(process.execPath, [fixture("console-trace.ts")], { encoding: "utf8", timeout: 30000 });
-    assert.deepEqual(run(t, "console-trace.ts", mode), ["", node.stderr.replace(/^ {4}at .*\n/gm, "")]);
-    assert.equal(node.stderr.replace(/^ {4}at .*\n/gm, ""), "Trace: at 1 { a: 2 }\nTrace\n");
+    const [stdout, stderr] = run(t, "console-trace.ts", mode);
+    assert.deepEqual([stdout, text(stderr)], ["", text(node.stderr)]);
+    assert.equal(text(node.stderr), "Trace: at 1 { a: 2 }\nTrace\nTrace: in\n    at inner (3)\n    at outer (4)\nTrace: object\n    at outer (4)\n");
+    assert.match(stderr, /^Trace: at 1 \{ a: 2 \}\n    at <init> \(\S+\.ts:1:1\)\n/);
   });
 
   test(`a locale the program has no data for is reported once per language (${mode})`, t => {
