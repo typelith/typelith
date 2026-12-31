@@ -332,7 +332,7 @@ for (const r of results) {
   mkdirSync(dirname(f), { recursive: true });
   writeFileSync(f, JSON.stringify({ ...r, bucket: bucketOf(r) }, null, 1));
 }
-writeFileSync(join(outDir, "results.json"), JSON.stringify(results.map((r) => ({ name: r.name, category: r.category, bucket: bucketOf(r), objBytes: r.objBytes, runMs: r.ms?.run })), null, 1));
+writeFileSync(join(outDir, "results.json"), JSON.stringify(results.map((r) => ({ name: r.name, category: r.category, bucket: bucketOf(r), objBytes: r.objBytes, [r.shard === undefined ? "runMs" : "shardRunMs"]: r.ms?.run })), null, 1));
 writeFileSync(join(outDir, "summary.txt"), lines.join("\n") + "\n");
 console.log(lines.slice(0, (release ? 7 : 5) + (bench ? results.length : 0)).join("\n"));
 for (const r of byCat.get("not-run")) console.log(`NOT RUN  ${r.name}: ${r.detail}`);
