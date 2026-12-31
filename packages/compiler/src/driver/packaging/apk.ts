@@ -205,31 +205,7 @@ export async function signingKeystore(host: DriverHost): Promise<string> {
   return path;
 }
 
-export interface ApkJob {
-  /** The `-o` path; `<apk>.bundle/` holds the manifest, `libapp.so` and the intermediate files. */
-  readonly apk: string;
-  readonly lib: string;
-  readonly shared?: readonly string[];
-  readonly prefix: string | undefined;
-  readonly firmware: AndroidFirmware;
-  readonly rust: string;
-  readonly release: boolean;
-  readonly callbacks: readonly string[];
-  /** The Java classes that the program's modules use (requires.jvmClasses). */
-  readonly jvmClasses: readonly string[];
-  readonly licenses?: string | undefined;
-}
-
 /** The tail of `lith build --apk` after the library link: firmware dex (its sources, listed by firmware.json) and buildApk. */
-export async function packageApk(host: ApkHost & { assetDirectory(dir: string): string[] }, job: ApkJob): Promise<void> {
-  const dir = job.apk + ".bundle";
-  const left = job.firmware.optional.filter(c => !job.jvmClasses.includes(c)).map(c => c + ".java");
-  const sources = job.firmware.sources.flatMap(d => host.assetDirectory(host.join(job.firmware.dir, d)).filter(f => f.endsWith(".java")).sort()
-    .filter(f => !left.includes(d + "/" + f)).map(f => host.join(job.firmware.dir, d, f)));
-  const dex = await buildFirmwareDex(host, job.prefix, dir, sources);
-  await buildApk(host, { bundleDir: dir, lib: job.lib, ...(job.shared ? { shared: job.shared } : {}), abi: ANDROID_ABI[job.rust]!, out: job.apk, debuggable: !job.release, callbacks: job.callbacks, licenses: job.licenses }, dex);
-}
-
 export async function finishApkBuild(
   host: MobileCliHost,
   apk: string,
@@ -242,18 +218,15 @@ export async function finishApkBuild(
   shared: readonly string[] = [],
   licenses?: string,
 ): Promise<void> {
-  await packageApk(host, {
-    apk,
-    lib,
-    shared,
-    prefix,
-    firmware: androidFirmware(host, prefix, true)!,
-    rust,
-    release,
-    callbacks: needs.get("abstractCallbacks") ?? [],
-    jvmClasses: needs.get("jvmClasses") ?? [],
-    licenses,
-  });
+  const firmware = androidFirmware(host, prefix, true)!;
+  // `<apk>.bundle/` holds the manifest, `libapp.so` and the intermediate files
+  const dir = apk + ".bundle";
+  const jvmClasses = needs.get("jvmClasses") ?? []; // the Java classes that the program's modules use
+  const left = firmware.optional.filter(c => !jvmClasses.includes(c)).map(c => c + ".java");
+  const sources = firmware.sources.flatMap(d => host.assetDirectory(host.join(firmware.dir, d)).filter(f => f.endsWith(".java")).sort()
+    .filter(f => !left.includes(d + "/" + f)).map(f => host.join(firmware.dir, d, f)));
+  const dex = await buildFirmwareDex(host, prefix, dir, sources);
+  await buildApk(host, { bundleDir: dir, lib, shared, abi: ANDROID_ABI[rust]!, out: apk, debuggable: !release, callbacks: needs.get("abstractCallbacks") ?? [], licenses }, dex);
   if (release && host.env("LITH_ANDROID_KEYSTORE") === undefined) {
     host.stderr("warning: this release APK is signed with the local debug key. You can only install it yourself, not publish it, and a build from another machine cannot install over it. Set the keystore with LITH_ANDROID_KEYSTORE.\n");
   }
