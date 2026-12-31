@@ -106,14 +106,15 @@ test("CDP stack-only graph survives ten snapshots, handles and CPU samples round
     arguments: [{value: 1}, {value: 2}]});
   assert.deepEqual((await props(page.result.objectId)).map(r => [r.name, r.value.value]), [["1",20],["2",30]]);
   await call("Runtime.releaseObjectGroup", group);
-  const { profile } = await call("Profiler.stop");
-  assert.ok(profile.samples.length > 0);
-  assert.equal(profile.samples.length, profile.timeDeltas.length);
-  assert.ok(profile.nodes.some(n => n.callFrame.functionName === "sampleHere" && n.callFrame.lineNumber === 7 && n.callFrame.columnNumber === 2));
   const sampling = await call("HeapProfiler.stopSampling");
   assert.ok(sampling.profile.samples.length > 0);
   await call("Debugger.resume");
   await until(() => stdout().includes("intact"));
+  // After the loop: on a busy machine the pause can come before the first sample that is due in it
+  const { profile } = await call("Profiler.stop");
+  assert.ok(profile.samples.length > 0);
+  assert.equal(profile.samples.length, profile.timeDeltas.length);
+  assert.ok(profile.nodes.some(n => n.callFrame.functionName === "sampleHere" && n.callFrame.lineNumber === 7 && n.callFrame.columnNumber === 2));
   assert.match(stdout(), /intact 唯一😀 30/);
   const consoleArgs = await until(() => packets.find(m => m.method === "Runtime.consoleAPICalled" && m.params.args[0].value === "intact")?.params.args);
   assert.equal(consoleArgs[3].className, "ProbeRoot");
