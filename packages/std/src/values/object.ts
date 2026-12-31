@@ -423,11 +423,32 @@ function isPrototypeOf(this: unknown, value: unknown): boolean {
   if (this !== objectPrototype) throw new TypeError("isPrototypeOf works only as a method of Object.prototype");
   return true;
 }
+function propertyIsEnumerable(this: unknown, key: unknown): boolean {
+  return Object$hasOwn(this, key) && ObjectCtor$keys(this).includes(__rt_toString(key));
+}
+
+/** `this` of a method that Object.prototype has for every object. */
+function objectReceiver(value: unknown, name: string): unknown {
+  if (__isPrimitive(value)) throw new TypeError("Object.prototype." + name + " of a primitive value is not supported");
+  return value;
+}
+
+function valueOf(this: unknown): unknown {
+  return objectReceiver(this, "valueOf");
+}
+
+function toLocaleString(this: unknown): string {
+  const value = objectReceiver(this, "toLocaleString"), own = objectGetProperty(value, "toString");
+  return __rt_toString(is.function(own) ? (own as AnyFunction).call(value) : value);
+}
 // One object, which isPrototypeOf knows again
-const objectPrototype = ObjectCtor$freeze({ isPrototypeOf, toString, hasOwnProperty });
+const objectPrototype = ObjectCtor$freeze({ isPrototypeOf, propertyIsEnumerable, toString, toLocaleString, valueOf, hasOwnProperty });
 
 export function __lib_get_Object$prototype(): {
   readonly isPrototypeOf: (this: unknown, value: unknown) => boolean;
+  readonly propertyIsEnumerable: (this: unknown, key: unknown) => boolean;
+  readonly toLocaleString: (this: unknown) => string;
+  readonly valueOf: (this: unknown) => unknown;
   readonly toString: (this: unknown) => string;
   readonly hasOwnProperty: (this: unknown, key: unknown) => boolean;
 } {

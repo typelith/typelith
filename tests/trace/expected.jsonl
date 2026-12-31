@@ -1579,4 +1579,6 @@
 {"name":"own/deviation-error-message-field","src":"457c1f1257735229","exit":0,"deviation":true}
 {"name":"own/plain-object-constructor","src":"5f6b1d026120f7e7","exit":0}
 {"name":"own/deviation-plain-constructor","src":"c2a1b75d8f67f715","exit":0,"deviation":true}
+{"name":"own/plain-object-constructor","src":"5f6b1d026120f7e7","exit":0}
 {"name":"own/null-receiver-of-value","src":"7082449bef53f7cc","exit":0}
+{"name":"own/object-prototype-methods","src":"e9754488c31e28af","exit":0}

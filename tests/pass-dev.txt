@@ -866,6 +866,7 @@ own/object-keyword
 own/object-literal-generic-member
 own/object-member-write-guards
 own/object-own-names
+own/object-prototype-methods
 own/object-record-unified
 own/object-reflect-members
 own/object-rest-excluded-getter
