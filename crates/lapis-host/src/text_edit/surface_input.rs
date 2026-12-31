@@ -5,8 +5,8 @@ use lapis_edit::clipboard::Clipboard;
 #[cfg(any(windows, target_os = "macos", test))]
 use lapis_edit::core::ClauseStyle;
 use lapis_edit::keymap::{self, Command, Outcome};
-use lapis_edit::surface::{Effect, KeyInfo, MainEditState, Route};
-use parking_lot::Mutex;
+use lapis_edit::surface::{Effect, KeyInfo, MainEditState, News, Route};
+use parking_lot::{Mutex, MutexGuard};
 use std::sync::Arc;
 
 /// Run platform calls after the lock is released.
@@ -68,10 +68,8 @@ impl SystemClipboard {
         }
         let news = t.news();
         let out = apply(&mut t, &mut cb);
-        let heard = t.news() == news;
         let effects = t.surface.take_effects();
-        drop(t);
-        if !heard { crate::session::current().wake(); }
+        tell(t, news);
         run_effects(effects);
         if let Some(text) = cb.wrote { super::pasteboard_write(&text); }
         out
@@ -86,13 +84,19 @@ pub fn system_command(main: &Mutex<MainEditState>, sid: u64, cmd: &Command) -> (
 /// Every write of a platform to the text goes through here. It may be no input event (a candidate that is clicked, dictation, a
 /// menu), and a window at rest looks for nothing by itself: a change that TS has to hear of asks for a frame.
 pub fn change<R>(main: &Mutex<MainEditState>, f: impl FnOnce(&mut MainEditState) -> R) -> R {
-    let (r, heard) = {
-        let mut t = main.lock();
-        let news = t.news();
-        (f(&mut t), t.news() == news)
-    };
-    if !heard { crate::session::current().wake(); }
+    let mut t = main.lock();
+    let before = t.news();
+    let r = f(&mut t);
+    tell(t, before);
     r
+}
+
+/// Unlocks the state and asks for a frame if there is news since `before`. Not inlined: every method that writes would have a copy.
+#[inline(never)]
+fn tell(t: MutexGuard<'_, MainEditState>, before: News) {
+    let heard = t.news() == before;
+    drop(t);
+    if !heard { crate::session::current().wake(); }
 }
 
 /// The text input of a window that is no iOS session view: the input methods of every other platform edit the active field or

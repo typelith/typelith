@@ -10,15 +10,27 @@
 
 use crate::core::ClauseStyle;
 use crate::clipboard::Clipboard;
-use crate::core::EditCore;
+use crate::core::{EditCore, Marked};
 use crate::geometry::{FieldTransform, Rect};
 use crate::keymap::{ Command, EditIntent, Outcome};
 use crate::op::Origin;
 use crate::platform::VirtualPlatform;
+use crate::selection::Selection;
 use std::ops::Range;
 
 /// AppKit's `NSNotFound` (`NSIntegerMax`, 64 bit).
 pub const NS_NOT_FOUND: u64 = i64::MAX as u64;
+
+/// What TS has to hear of, as [`MainEditState::news`] saw it.
+#[derive(PartialEq)]
+pub struct News {
+    sid: u64,
+    /// Of the active session: the revision of its text, its selection, its composition, and what a document has queued.
+    active: Option<(u64, Selection, Option<Marked>, Option<(bool, usize)>)>,
+    unread: usize,
+    resigned: usize,
+    changed: usize,
+}
 
 /// Platform calls the glue runs after releasing the lock.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -128,10 +140,9 @@ impl MainEditState {
     }
     /// Differs after a change that TS has to hear of: of the active session, of any other one (the system fills in a password),
     /// or that the system took the keyboard away.
-    pub fn news(&self) -> impl PartialEq + use<> {
-        let session = self.platform.session(self.surface.active);
-        let active = session.map(|s| (s.core.rev(), s.core.selection(), s.core.marked().cloned(), s.surface.document().map(|d| d.queued())));
-        (self.surface.active, active, self.platform.unread(), self.ios.resigned.len(), self.ios.changed.len())
+    pub fn news(&self) -> News {
+        let active = self.platform.session(self.surface.active).map(|s| (s.core.rev(), s.core.selection(), s.core.marked().cloned(), s.surface.document().map(|d| d.queued())));
+        News { sid: self.surface.active, active, unread: self.platform.unread(), resigned: self.ios.resigned.len(), changed: self.ios.changed.len() }
     }
     fn core(&self) -> Option<&EditCore> {
         match self.surface.active {
