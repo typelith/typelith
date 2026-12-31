@@ -1,8 +1,8 @@
-//! Return addresses → `at <function> (<file>:<line>:<column>)` through the running executable's own DWARF (the compiler's
-//! line tables, packages/compiler/src/emit/debug/m5-debug.ts).
+//! Return addresses → `at <function> (<file>:<line>:<column>)` through the DWARF of the running program (the compiler's
+//! line tables, packages/compiler/src/emit/debug/m5-debug.ts). The program is the executable, or a library: in an Android
+//! application and in the host of a library build (lith-core `platform::image`).
 //!
-//! - Linux: the executable is an ELF file that carries its `.debug_*` sections; addresses minus the load bias
-//!   (`dl_iterate_phdr`, lith-core `platform::image`).
+//! - Linux and Android: an ELF file that carries its `.debug_*` sections; addresses minus the load bias.
 //! - macOS: the linker leaves DWARF in the object files, so the driver runs dsymutil after the link
 //!   (packages/compiler/src/driver/toolchain/link.ts) and the DWARF lives in `<exe>.dSYM/Contents/Resources/DWARF/<exe name>`,
 //!   a Mach-O whose `__DWARF` segment holds the same sections. The executable's own `__DWARF` segment is read first
@@ -26,6 +26,8 @@ use std::sync::atomic::{AtomicPtr, Ordering};
 use std::vec::Vec;
 
 use lith_core::jit_exec::ObjectDwarf;
+
+use crate::platform::image::{image_of, Image};
 
 mod dwarf;
 mod elf;
@@ -124,36 +126,43 @@ pub fn symbolize(pcs: &[usize]) -> Vec<Frame> {
     remembered.unwrap_or_else(|_| read_frames(pcs)) // the thread is ending
 }
 
+/// The bytes that have the tables of `image`; empty when there are none.
+fn debug_file(image: &Image) -> Vec<u8> {
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    {
+        // Its own `__DWARF` segment, else its dSYM's. The file at its path may be gone or be another build by now, so only the image in
+        // memory says what is running: a file is read only when it has that image's UUID.
+        let same = |file: &std::path::Path| std::fs::read(file).ok().filter(|bytes| same_uuid(image.commands, bytes));
+        let own = same(&image.file).filter(|bytes| Tables::of_image(bytes, image.slide, &[]).is_some());
+        own.or_else(|| same(&dsym_of(&image.file)?)).unwrap_or_default()
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    {
+        read_image(image).unwrap_or_default()
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+fn read_image(image: &Image) -> std::io::Result<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    if image.offset == 0 {
+        return std::fs::read(&image.file);
+    }
+    // Inside an APK, which may be many times its size
+    let mut file = std::fs::File::open(&image.file)?;
+    let mut bytes = Vec::new();
+    file.seek(SeekFrom::Start(image.offset))?;
+    file.by_ref().take(elf::HEADER).read_to_end(&mut bytes)?;
+    let rest = elf::size(&bytes).unwrap_or(0).saturating_sub(elf::HEADER);
+    file.take(rest).read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
 fn read_frames(pcs: &[usize]) -> Vec<Frame> {
-    // Linux's link opens the running image even after its path was replaced or removed; the path it spells does not.
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    let exe = std::path::PathBuf::from("/proc/self/exe");
-    #[cfg(not(any(target_os = "linux", target_os = "android")))]
-    let exe = std::env::current_exe().unwrap_or_default();
-    let bytes = std::fs::read(&exe).unwrap_or_default();
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    let own = Tables::of_image(&bytes, crate::platform::image::main_executable_slide().unwrap_or(0), pcs);
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
-    let dsym;
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
-    let own = {
-        // The executable's own `__DWARF` segment, else its dSYM's. The file at the executable's path may be gone or be another
-        // build by now, so only the image in memory says what is running: a file is read only when it has that image's UUID.
-        let slide = crate::platform::image::main_executable_slide().unwrap_or(0);
-        let running = crate::platform::image::main_executable_commands().unwrap_or_default();
-        match Tables::of_image(&bytes, slide, pcs).filter(|_| same_uuid(running, &bytes)) {
-            Some(own) => Some(own),
-            None => {
-                dsym = dsym_of(&exe).and_then(|p| std::fs::read(p).ok()).filter(|d| same_uuid(running, d)).unwrap_or_default();
-                Tables::of_image(&dsym, slide, pcs)
-            }
-        }
-    };
-    #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "ios")))]
-    let own: Option<Tables> = {
-        let _ = (&bytes, pcs);
-        None
-    };
+    // The runtime is linked into the program: where it is, the program is.
+    let image = image_of(read_frames as fn(&[usize]) -> Vec<Frame> as usize);
+    let bytes = image.as_ref().map(debug_file).unwrap_or_default();
+    let own = image.and_then(|image| Tables::of_image(&bytes, image.slide, pcs));
     let patches: Vec<Tables> = loaded()
         .filter_map(|[line, info, abbrev, str_, line_str, str_offsets, addr]| {
             // The addresses in them are where the patch was linked to. The lists of ranges are for inlined calls, and development code has none.
@@ -190,7 +199,7 @@ const DWARF_SECTIONS: [&str; 9] = [
 ];
 
 /// Same for an image already in memory, an ELF executable or a Mach-O executable / dSYM; `slide` is how far the loader
-/// moved the executable from its link-time addresses (lith-core `platform::image::main_executable_slide`).
+/// moved it from its link-time addresses.
 pub fn symbolize_in(image: &[u8], slide: u64, pcs: &[usize]) -> Vec<Frame> {
     let Some(tables) = Tables::of_image(image, slide, pcs) else { return Vec::new() };
     pcs.iter().flat_map(|&pc| tables.frames(pc)).collect()
