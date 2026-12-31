@@ -10,7 +10,7 @@ import {
   K_AmpersandAmpersandToken, K_AmpersandEqualsToken, K_AmpersandToken, K_ArrayLiteralExpression, K_ArrowFunction, K_AsExpression, K_AsteriskAsteriskEqualsToken, K_AsteriskAsteriskToken, K_AsteriskEqualsToken, K_AsteriskToken,
   K_AwaitExpression, K_BarBarToken, K_BarEqualsToken, K_BarToken, K_BigIntLiteral, K_BinaryExpression, K_CallExpression, K_CaretEqualsToken, K_CaretToken, K_ClassExpression, K_CommaToken, K_ConditionalExpression,
   K_DeleteExpression, K_ElementAccessExpression, K_EqualsEqualsEqualsToken, K_EqualsEqualsToken, K_EqualsToken, K_ExclamationEqualsEqualsToken, K_ExclamationEqualsToken, K_ExclamationToken, K_ExtendsKeyword, K_FalseKeyword,
-  K_FunctionDeclaration, K_FunctionExpression, K_GetAccessor, K_GreaterThanEqualsToken, K_GreaterThanGreaterThanEqualsToken, K_GreaterThanGreaterThanGreaterThanEqualsToken, K_GreaterThanGreaterThanGreaterThanToken,
+  K_FunctionDeclaration, K_Constructor, K_MetaProperty, K_FunctionExpression, K_GetAccessor, K_GreaterThanEqualsToken, K_GreaterThanGreaterThanEqualsToken, K_GreaterThanGreaterThanGreaterThanEqualsToken, K_GreaterThanGreaterThanGreaterThanToken,
   K_GreaterThanGreaterThanToken, K_GreaterThanToken, K_Identifier, K_ImportKeyword, K_InKeyword, K_InstanceOfKeyword, K_JsxElement, K_JsxFragment, K_JsxSelfClosingElement, K_LessThanEqualsToken, K_LessThanLessThanEqualsToken,
   K_LessThanLessThanToken, K_LessThanToken, K_MethodDeclaration, K_MinusEqualsToken, K_MinusMinusToken, K_MinusToken, K_NewExpression, K_NoSubstitutionTemplateLiteral, K_NonNullExpression, K_NullKeyword, K_NumericLiteral,
   K_ObjectLiteralExpression, K_OmittedExpression, K_ParenthesizedExpression, K_PercentEqualsToken, K_PercentToken, K_PlusEqualsToken, K_PlusPlusToken, K_PlusToken, K_PostfixUnaryExpression, K_PrefixUnaryExpression,
@@ -146,6 +146,7 @@ function write(w: Writer, n: Node): number {
       if (t && !w.override.has(n)) w.override.set(n, u.within(n, () => w.types.ofNonNull(t)));
       return assertion(w, n, ASSERT_NON_NULL);
     }
+    case K_MetaProperty: return newTarget(w, n); // the rules let no other one come here
     case K_AsExpression: return assertion(w, n, ASSERT_AS);
     case K_TypeAssertionExpression: return assertion(w, n, ASSERT_ANGLE);
     case K_SatisfiesExpression: return assertion(w, n, ASSERT_SATISFIES);
@@ -153,6 +154,15 @@ function write(w: Writer, n: Node): number {
     case K_YieldExpression: return yields(w, n);
     default: return w.unsupported(n, "expression of the form " + kindText(n));
   }
+}
+
+/** TypeScript allows it in a constructor, where it is the class that was called with `new`, and in a function, which nothing calls so. */
+function newTarget(w: Writer, n: Node): number {
+  const { u } = w, { seg, types } = u, p = u.pos(n);
+  let scope = parent(n);
+  while (scope && kind(scope) !== K_Constructor && kind(scope) !== K_FunctionDeclaration && kind(scope) !== K_FunctionExpression) scope = parent(scope);
+  if (kind(scope) !== K_Constructor) return seg.node(HK_LIT_UNDEF, 0, types.prim(TY_UNDEFINED), 0, 0, p);
+  return seg.node(HK_PROP, 0, w.typeAt(n), seg.node(HK_THIS, 0, w.constructed, 0, 0, p), w.str("constructor"), p);
 }
 
 function assertion(w: Writer, n: Node, as: number): number {

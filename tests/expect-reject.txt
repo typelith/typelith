@@ -110,5 +110,4 @@ own/json-import-text TSS1096 pending
 ## A numeric enum member that is no safe integer
 own/enum-fraction-member TSS8001 pending
 
-## `new.target`
-own/new-target TSS1094 approved
+# History: own/new-target was refused (TSS1094); `new.target` has its meaning now and the case is in pass-dev.

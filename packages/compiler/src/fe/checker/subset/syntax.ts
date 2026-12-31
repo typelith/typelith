@@ -96,7 +96,7 @@ export function syntaxRules(s: Subset, n: Node): void {
         if (args.length < 1 || args.length > 2 || !isStringLiteral(args[0]!)) s.report(n, "dynamicImport");
       }
       return regExpConstruction(s, n);
-    case K_MetaProperty: return metaKeyword(n) === K_ImportKeyword ? importMeta(s, n) : s.report(n, "newTarget");
+    case K_MetaProperty: return metaKeyword(n) === K_ImportKeyword ? importMeta(s, n) : undefined; // else new.target
     case K_StringLiteral: return jsonImport(s, n);
     case K_PropertyAccessExpression:
       libraryWrite(s, n, text(nodeName(n)));

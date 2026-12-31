@@ -30,7 +30,6 @@ export const RULES = {
   dynamicImport: rule("TSS1026", "dynamic 'import()' is only allowed with a string literal module specifier (resolved at compile time)"),
   ffiAddonType: rule("LITH-FFI-002", "dlopen(path) of a Node-API addon needs an explicit, concrete interface type argument: dlopen<Addon>(path)"),
   ffiDlopenEscape: rule("LITH-FFI-001", "`dlopen` must be called directly with a constant definitions table: it cannot be stored, aliased, passed or returned as a value (the compiler binds each call's C signatures statically). Hint: write `dlopen(path, { name: { arguments: [...], return: ... } })` at the call site"),
-  newTarget: rule("TSS1094", "'new.target' is not supported; in a constructor, 'this.constructor' is the class that was called with 'new'"),
   importMeta: rule("TSS1084", "import.meta.url is only supported as the base of new Worker(new URL(\"./module.ts\", import.meta.url))"),
   workerURL: rule("TSS1087", "use new Worker(new URL(\"./module.ts\", import.meta.url))"),
   computedName: rule("TSS1027", "computed property names must be 'Symbol.iterator' / 'Symbol.asyncIterator' / 'Symbol.dispose' / 'Symbol.asyncDispose' / 'Symbol.toPrimitive' / 'Symbol.toStringTag' or have a string / number literal type"),

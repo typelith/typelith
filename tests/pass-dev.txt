@@ -781,6 +781,7 @@ own/namespace-types-only
 own/nan-sentinel-arrays
 own/nested-dict-roundtrip
 own/never-value
+own/new-target
 own/non-nullish-top-id
 own/nonnull-generic-null-typeerror
 own/nonnull-method-call

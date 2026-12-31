@@ -42,6 +42,7 @@ These constructs are accepted, under the condition named.
 | Accessors in object literals | Not in a literal that becomes a dictionary (`TSS1011`). |
 | Classes as values (`typeof C`, `new (...) => T`, `x.constructor`) | `instanceof` needs a class on the right. |
 | Class static blocks | None. |
+| `new.target` | None. In a constructor it is the class that was called with `new`; in anything that is called it is `undefined`. |
 | Top-level `await` | Only in the program root or a Worker entry that no module imports (`TSS1013`). |
 | `function` with `this` | Declare `this: T` (`TSS1019`). |
 | `.call`, `.apply`, `.bind` | Only in call position. The receiver must be `T` or a subtype. |
@@ -179,7 +180,6 @@ See [macros](macros.md).
 | `TSS1091` | `__proto__: v` in an object literal. It would set the prototype. |
 | `TSS1092` | An assignment to a function of the standard library, such as `Date.now = …`. |
 | `TSS1093` | A JSON file imported without `with { type: "json" }`, or that attribute on another module. |
-| `TSS1094` | `new.target`. |
 | `TSS1095` | A named or namespace import of a JSON file. It has one export, its default. TypeScript types the namespace as the data, which Node does not give it; `await import` answers `{ default }` as Node does. |
 | `TSS1096` | A JSON file that `JSON.parse` does not read: comments, trailing commas. |
 | `TSS8001` | A construct or type that the compiler does not support. The message names it. |

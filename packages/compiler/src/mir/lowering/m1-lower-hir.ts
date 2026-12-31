@@ -866,7 +866,7 @@ export class FuncLowerer {
         }
         // A repeated super(...): Construct runs the parent constructor completely on a new instance of the
         // receiver's class, after the arguments; BindThisValue then throws (t6-classes writes the throw after this call).
-        // `self` is untouched. The new instance is of the class whose constructor this is (no new.target in the subset).
+        // `self` is untouched. The new instance is of the class whose constructor this is.
         const own = classDefOf(this.types, this.body.valueType(recv));
         if (own === undefined) throw this.ice(n, "repeated super(...) on a receiver without a class type");
         const fresh = this.emit(OP_CLASS_NEW, this.body.valueType(recv), this.mod.internDef(own), this.birth);
