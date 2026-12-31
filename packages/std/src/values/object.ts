@@ -424,7 +424,10 @@ function isPrototypeOf(this: unknown, value: unknown): boolean {
   return true;
 }
 function propertyIsEnumerable(this: unknown, key: unknown): boolean {
-  return Object$hasOwn(this, key) && ObjectCtor$keys(this).includes(__rt_toString(key));
+  return Object$isEnumerable(this, key);
+}
+function Object$isEnumerable(self: unknown, key: unknown): boolean {
+  return Object$hasOwn(self, key) && ObjectCtor$keys(self).includes(__rt_toString(key));
 }
 
 /** `this` of a method that Object.prototype has for every object. */
@@ -455,7 +458,20 @@ export function __lib_get_Object$prototype(): {
   return objectPrototype;
 }
 
+// The same methods for the tables, which find them for an object at the end of its chain and pass it first.
+function Object$hasOwnProperty(self: unknown, key: unknown): boolean { return Object$hasOwn(self, key); }
+function Object$toString(self: unknown): string { return __objectToString(self); }
+function Object$isPrototypeOf(self: unknown, value: unknown): boolean { return isPrototypeOf.call(self, value); }
+function Object$toLocaleString(self: unknown): string { return toLocaleString.call(self); }
+function Object$valueOf(self: unknown): unknown { return self; }
+
 export {
+  Object$hasOwnProperty as __lib_Object$prototype$hasOwnProperty,
+  Object$isEnumerable as __lib_Object$prototype$propertyIsEnumerable,
+  Object$isPrototypeOf as __lib_Object$prototype$isPrototypeOf,
+  Object$toLocaleString as __lib_Object$prototype$toLocaleString,
+  Object$valueOf as __lib_Object$prototype$valueOf,
+  Object$toString as __lib_Object$prototype$toString,
   ObjectCtor$call as __lib_Object,
   ObjectCtor$create as __lib_Object$create,
   ObjectCtor$entries as __lib_Object$entries,

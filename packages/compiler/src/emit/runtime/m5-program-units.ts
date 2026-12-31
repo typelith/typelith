@@ -767,18 +767,19 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
   const demands = new SelectorDemands();
   const access = (kind: string): AccessKind => kind === "get" ? "Get" : kind === "set" ? "Set" : "HasOwn";
   const stdMethodNames = reflectReadNames(view, classes);
+  // An object that is known by its type has these from the library as well.
+  const ofPlainObject = (name: string): boolean => view.stdPrototypeMethod("Object", name) !== undefined;
   for (const name of stdMethodNames) demands.add(name, "Get");
   for (const u of input.units) {
     for (const d of u.dispatchTables) {
       const receivers = unit.dev ? OPEN_RECEIVERS : d.receivers ?? OPEN_RECEIVERS;
       demands.add(d.selector, "Call", receivers);
-      if (receivers.kind === "Open") stdMethodNames.add(d.selector);
+      if (receivers.kind === "Open" || ofPlainObject(d.selector)) stdMethodNames.add(d.selector);
     }
     for (const p of u.propTables) {
       const receivers = unit.dev ? OPEN_RECEIVERS : p.receivers ?? OPEN_RECEIVERS;
       demands.add(p.name, access(p.kind), receivers);
-      // A plain object that is known by its type has `constructor` from the library as well.
-      if (p.kind === "get" && (receivers.kind === "Open" || p.name === "constructor")) stdMethodNames.add(p.name);
+      if (p.kind === "get" && (receivers.kind === "Open" || ofPlainObject(p.name))) stdMethodNames.add(p.name);
     }
   }
   const stdMethodClosures = new Map<string, { readonly def: string; readonly name: string }>();

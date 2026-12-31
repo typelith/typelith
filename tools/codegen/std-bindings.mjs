@@ -46,6 +46,11 @@ function members(type, prefix, needsBinding) {
     // paths of that instance's methods (`crypto.subtle.digest`); binding one is optional (the class implementation covers it).
     if (!needsBinding) continue;
     const memberType = checker.getTypeOfSymbolAtLocation(member, decl);
+    // The methods that a prototype value declares (`Object.prototype`): binding one is optional.
+    if (name === "prototype") for (const method of memberType.getProperties()) {
+      const m = declarationOf(method);
+      if (m?.name && checker.getTypeOfSymbolAtLocation(method, m).getCallSignatures().length && libFiles.includes(m.getSourceFile().fileName)) add(prefix + ".prototype." + memberName(m.name), false);
+    }
     if (!memberType.getSymbol()?.declarations.some(d => ts.isClassDeclaration(d) && libFiles.includes(d.resolve().getSourceFile().fileName))) continue;
     for (const method of memberType.getProperties()) {
       const m = declarationOf(method);

@@ -154,6 +154,12 @@ export class StdBinder {
     return t !== undefined && (t.kind === "function" || t.kind === "method") ? t : undefined;
   }
 
+  /** What a path names. `Object.prototype.toString` written out is the function itself, not the one that takes its receiver first. */
+  private staticTarget(path: string): StdBindTarget | undefined {
+    const t = this.index.lib.get(path);
+    return t?.owner === undefined ? t : undefined;
+  }
+
   /** Constructor signature of a std class (type of this segment): the first explicit constructor up the chain; NO_TYPE if none (no parameters) */
   private ctorTypeOf(classDef: DefKey): LocalTypeId {
     for (let def: DefKey | undefined = classDef, depth = 0; def !== undefined && depth < 64; depth++) {
@@ -173,8 +179,8 @@ export class StdBinder {
     const key = libMemberName(name);
     if (key === undefined) return undefined;
     const member = `${path}.${key}`;
-    const fn = this.fnTarget(member) ?? this.fnTarget(stdLibKey(member, "call"));
-    if (fn !== undefined) return this.implOf(fn);
+    const fn = this.staticTarget(member) ?? this.fnTarget(stdLibKey(member, "call"));
+    if (fn?.kind === "function" || fn?.kind === "method") return this.implOf(fn);
     const cls = this.index.lib.get(path);
     if (cls === undefined || cls.kind !== "class") return undefined;
     const d = resolveStaticClassMethodDeclInProgram(this.program, cls.def, name);
@@ -296,7 +302,7 @@ export class StdBinder {
       }
       return cachedParts;
     };
-    let t = rPath !== undefined ? this.index.lib.get(`${rPath}.${key}`) : undefined;
+    let t = rPath !== undefined ? this.staticTarget(`${rPath}.${key}`) : undefined;
     let withRecv = false;
     // Members declared by lib interfaces that extend Array (`s.raw`, `m.index`) come before the Array owner.
     const own = t === undefined ? libArrayIfaceMemberKey(this.types, recvTy, this.libModules, key) : undefined;

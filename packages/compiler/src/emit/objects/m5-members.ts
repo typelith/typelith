@@ -686,6 +686,19 @@ export function emitHiddenStatic(cg: CodeGen, name: string, hidden: string, plai
   return cg.assign(`call ${cg.codec.word} ${cg.unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${cg.unit.strConst(name)})`);
 }
 
+/**
+ * What `%self` has as `name` where no row of a type says it, given its own property `value`: a method of Object.prototype, or `constructor`, if it has no
+ * own property of that name. A function has methods of its own; one that is missing there stays undefined.
+ */
+export function emitInherited(cg: CodeGen, input: TableInput, name: string, value: string): string {
+  const read = stdMethodRead({ ...input, closedReceivers: false }, "Object", name);
+  if (read === undefined) return value;
+  const given = cg.assign(`icmp ne ${cg.codec.word} ${value}, ${cg.codec.undef}`), own = emitExtHas(cg, name);
+  const isFn = cg.assign(`call zeroext i1 ${cg.unit.useRt("lithrt_value_is_function")}(ptr ${cg.heap()}, ${cg.codec.word} %self)`);
+  const keep = cg.assign(`or i1 ${cg.assign(`or i1 ${given}, ${own}`)}, ${isFn}`);
+  return cg.assign(`select i1 ${keep}, ${cg.codec.word} ${value}, ${cg.codec.word} ${emitReadMember(cg, input, read)}`);
+}
+
 /** The value of a static that can be hidden. */
 function emitShadowedStatic(cg: CodeGen, name: string, declared: () => string): string {
   const hidden = cg.newLabel("static.hidden"), plain = cg.newLabel("static.plain"), done = cg.newLabel("static.value");

@@ -1582,3 +1582,5 @@
 {"name":"own/plain-object-constructor","src":"5f6b1d026120f7e7","exit":0}
 {"name":"own/null-receiver-of-value","src":"7082449bef53f7cc","exit":0}
 {"name":"own/object-prototype-methods","src":"e9754488c31e28af","exit":0}
+{"name":"own/plain-object-methods","src":"70e44ca30a43efa5","exit":0}
+{"name":"own/deviation-plain-constructor","src":"ab87838076bf1959","exit":0,"deviation":true}

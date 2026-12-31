@@ -900,6 +900,7 @@ own/perf-narrow-int
 own/perf-strict-eq
 own/perf-toplevel-locals
 own/plain-object-constructor
+own/plain-object-methods
 own/primitive-admission
 own/primitive-receiver-dispatch
 own/private-field-reflect

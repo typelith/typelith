@@ -15,7 +15,7 @@ import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
 import { STATUS_OK, STATUS_EXCEPTION, OFF_CLOSURE_CODE, TYPE_NATIVE_FUNCTION, TYPE_ASCII_STRING, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_NUMBER_ARRAY, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
 import { emitStringAt } from "../ir/m5-registry.ts";
 import { CodeGen } from "../functions/m5-codegen.ts";
-import { boundLibraryRows, callStdDef, classMember, langValue, classWritable, methodValue, emitExtGet, emitExtHas, emitHiddenStatic, emitReadMember, emitSlotPresent, ownRows, checkedReceiver, loadTypeId, prologue, stdMethodRead, readMayThrow, readableRows, shapeFieldsOf, staticMember, staticSlotPtr, staticThunkCall, type MemberRead, type TableInput } from "./m5-members.ts";
+import { boundLibraryRows, callStdDef, classMember, langValue, classWritable, methodValue, emitExtGet, emitExtHas, emitHiddenStatic, emitInherited, emitReadMember, emitSlotPresent, ownRows, checkedReceiver, loadTypeId, prologue, stdMethodRead, readMayThrow, readableRows, shapeFieldsOf, staticMember, staticSlotPtr, staticThunkCall, type MemberRead, type TableInput } from "./m5-members.ts";
 import { CG_ARRAY_GET, CG_ARRAY_SET, CG_CALL, CG_RAISE, CG_TYPE_ERROR, INSTANCEOF_VALUE_FN, TYPE_COUNT, llGlobal, sym } from "../ir/m5-mangle.ts";
 import { emitTypeCheck, emitTypeCheckAndUnbox } from "../functions/m5-type-check.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
@@ -340,16 +340,17 @@ export function dispatchFn(unit: UnitBuilder, input: TableInput, symbol: string,
   // Beyond static rows: the same key in the ext table of a unified object (spread or dynamically added properties; closure members of `{ getType: f, ...(c ? { … } : {}) }`): read and call
   // as a closure (receiver as this_val), like the closure-field rows above; TypeError if not a function (or no such key). Only this cold path loads the heap and spreads arguments,
   // so hit rows pay no extra instruction (measured on the dispatch tables of awfy/bounce).
-  const [missHeap, extFn, extIsFn] = [cg.tmp(), cg.tmp(), cg.tmp()];
+  const [missHeap, ownFn, extIsFn] = [cg.tmp(), cg.tmp(), cg.tmp()];
   cg.line(`${missHeap} = ${cg.codec.heapAddress}`);
   if (unit.dev) {
-    cg.line(`${extFn} = call ${cg.codec.word} ${unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(selector)})`);
-    cg.line(`%miss.threw = icmp eq ${cg.codec.word} ${extFn}, ${cg.codec.exception}`);
+    cg.line(`${ownFn} = call ${cg.codec.word} ${unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(selector)})`);
+    cg.line(`%miss.threw = icmp eq ${cg.codec.word} ${ownFn}, ${cg.codec.exception}`);
     cg.line("br i1 %miss.threw, label %miss.error, label %miss.callable");
     cg.startLabel("miss.error");
     cg.line(`ret ${cg.codec.word} ${cg.codec.exception}`);
     cg.startLabel("miss.callable");
-  } else cg.line(`${extFn} = call ${cg.codec.word} ${unit.useRt("lithrt_object_ext_get")}(ptr ${missHeap}, ${cg.codec.word} %self, ptr ${unit.strConst(selector)})`);
+  } else cg.line(`${ownFn} = call ${cg.codec.word} ${unit.useRt("lithrt_object_ext_get")}(ptr ${missHeap}, ${cg.codec.word} %self, ptr ${unit.strConst(selector)})`);
+  const extFn = emitInherited(cg, input, selector, ownFn);
   cg.line(`${extIsFn} = call zeroext i1 ${unit.useRt("lithrt_value_is_function")}(ptr ${missHeap}, ${cg.codec.word} ${extFn})`);
   cg.enterIf(extIsFn, "ext.call", "notfound");
   if (spread) {
@@ -558,15 +559,7 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
     // Keys outside the static slots of a unified object: the object's ext table; undefined if absent or not unified
     const value = unit.dev ? cg.assign(`call ${cg.codec.word} ${unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(name)})`)
       : emitExtGet(cg, name);
-    const object = name === "constructor" ? view.stdPrototypeMethod("Object", name) : undefined;
-    if (object !== undefined) {
-      const given = cg.assign(`icmp ne ${cg.codec.word} ${value}, ${cg.codec.undef}`), own = emitExtHas(cg, name);
-      const isFn = cg.assign(`call zeroext i1 ${unit.useRt("lithrt_value_is_function")}(ptr ${cg.heap()}, ${cg.codec.word} %self)`);
-      cg.enterIf(cg.assign(`or i1 ${cg.assign(`or i1 ${given}, ${own}`)}, ${isFn}`), "given", "plain");
-      cg.line(`ret ${cg.codec.word} ${value}`);
-      cg.startLabel("plain");
-      cg.line(`ret ${cg.codec.word} ${emitReadMember(cg, input, { kind: "std-function", defKey: object.defKey })}`);
-    } else cg.line(`ret ${cg.codec.word} ${value}`);
+    cg.line(`ret ${cg.codec.word} ${emitInherited(cg, input, name, value)}`);
   }
   if (kind === "has") {
     if (unit.dev) {

@@ -3,6 +3,7 @@ const constructorOf = (v: unknown): unknown => (v as { constructor: unknown }).c
 class Point {}
 console.log("function", constructorOf(() => 1), "class", constructorOf(Point));
 console.log("null prototype", constructorOf(Object.create(null)) === Object);
+console.log("method", (Object.create(null) as unknown as { toString(): string }).toString());
 console.log("isPrototypeOf", Object.prototype.isPrototypeOf(Object.create(null)));
 try { console.log(Object.prototype.isPrototypeOf.call({ a: 1 }, new Point())); } catch (e) { console.log((e as Error).name + ": " + (e as Error).message); }
 

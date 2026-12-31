@@ -454,7 +454,7 @@ Programs: `tests/trace/own/deviation-web-error-codes.ts`.
 
 `constructor` of a function or a class, read from a value of an open type such as `unknown`, is `undefined`, where JavaScript gives `Function`. `Function` is not a value here.
 
-An object of `Object.create(null)` is the same as `{}`, so its `constructor` is `Object` and not `undefined`, and `Object.prototype.isPrototypeOf` is `true` for it. `isPrototypeOf` with any other receiver than `Object.prototype` throws a `TypeError`, since there is no prototype chain to follow.
+An object of `Object.create(null)` is the same as `{}`, so its `constructor` is `Object` and not `undefined`, it has the methods of `Object.prototype`, which it lacks in JavaScript, and `Object.prototype.isPrototypeOf` is `true` for it. `isPrototypeOf` with any other receiver than `Object.prototype` throws a `TypeError`, since there is no prototype chain to follow.
 
 `Object.prototype` is read-only: a write to it throws a `TypeError`, where JavaScript stores the property and every object inherits it. `valueOf` and `toLocaleString` of it throw a `TypeError` for a primitive value.
 
