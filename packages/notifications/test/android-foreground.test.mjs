@@ -35,10 +35,14 @@ test("a foreground service keeps the process, and ends by its button, the applic
     line("second UNSUPPORTED_OPTION");
     // Back at the root ends a program; with the service running it only leaves the screen.
     const pid = appPid(APP);
+    const activity = () => /ActivityRecord\{\w+/.exec(shell("dumpsys", "activity", "activities").split("\n").find(l => l.includes(`${APP}/lith.lapis.LapisActivity`)) ?? "")?.[0];
+    const shown = activity();
+    assert.ok(shown);
     shell("input", "keyevent", "KEYCODE_BACK");
     until(() => !/topResumedActivity=.*/.exec(shell("dumpsys", "activity", "activities"))?.[0].includes(APP) || undefined, "the application left the screen");
     line("updated");
     assert.equal(appPid(APP), pid);
+    assert.equal(activity(), shown, "the activity is in the background, not closed");
     shows([{ title: "1 agent working", stop: true }], "the update takes its place");
     shell("sleep", "2");
     const score = Number(shell("cat", `/proc/${appPid(APP)}/oom_score_adj`));

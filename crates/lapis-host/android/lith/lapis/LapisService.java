@@ -75,11 +75,6 @@ public final class LapisService extends Service {
         return running != null;
     }
 
-    private static void updateBack() {
-        LapisActivity a = LapisNative.activity;
-        if (a != null) a.updateBack();
-    }
-
     private static NotificationManager manager(Context ctx) {
         return (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
     }
@@ -124,7 +119,6 @@ public final class LapisService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        updateBack();
         report("started");
         return START_NOT_STICKY; // a restarted process has lost what the program was doing
     }
@@ -136,7 +130,6 @@ public final class LapisService extends Service {
         }
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
-        updateBack();
         report(why);
     }
 

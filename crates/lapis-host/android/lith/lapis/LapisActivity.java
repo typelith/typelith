@@ -75,7 +75,7 @@ public class LapisActivity extends Activity {
 
     void updateBack() {
         if (Build.VERSION.SDK_INT < 33) return;
-        boolean enabled = resumed && LapisNative.activity == this && LapisNative.backEnabled && !leavesRunning();
+        boolean enabled = resumed && LapisNative.activity == this && LapisNative.backEnabled;
         if (enabled && unregisterBack == null) unregisterBack = Back33.install(this);
         else if (!enabled && unregisterBack != null) {
             unregisterBack.run();
@@ -83,7 +83,10 @@ public class LapisActivity extends Activity {
         }
     }
 
-    /** Back at the root ends the program, except while its foreground service works: then the system puts it in the background. */
+    /**
+     * Back at the root ends the program, except while its foreground service works: then it goes to the background. Not left to the
+     * system, which closes an activity that was not started from the home screen (a notification, a link).
+     */
     private static boolean leavesRunning() {
         return !LapisNative.backTaken && LapisService.active();
     }
@@ -108,7 +111,7 @@ public class LapisActivity extends Activity {
         private boolean tracking;
         Back34(LapisActivity owner) { super(owner); }
         @Override public void onBackStarted(android.window.BackEvent e) {
-            tracking = LapisNative.nativeBack(1, 0, e.getSwipeEdge());
+            tracking = !leavesRunning() && LapisNative.nativeBack(1, 0, e.getSwipeEdge());
         }
         @Override public void onBackProgressed(android.window.BackEvent e) {
             if (tracking) LapisNative.nativeBack(2, e.getProgress(), e.getSwipeEdge());
