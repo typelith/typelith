@@ -209,67 +209,20 @@ export class Promise<T> extends __PlatformObject {
   }
 
   static all(values: unknown): Promise<unknown> {
-    const cap = new Promise<unknown>();
-    const r = __makeResolvers(cap);
-    const results: unknown[] = [];
-    const remaining = new __Counter();
-    remaining.n = 1;
-    const ok = __promiseEach(values, r, (value: unknown, i: number): void => {
-      results.push(undefined);
-      const next = __promiseResolve(value);
-      remaining.n++;
-      const index = i;
-      let called = false;
-      next.then((v: unknown): unknown => {
-        if (called) return undefined;
-        called = true;
-        results[index] = v;
-        remaining.n--;
-        if (remaining.n === 0) r.resolve(results);
-        return undefined;
-      }, r.reject as (reason: unknown) => unknown);
-    });
-    if (!ok) return cap;
-    remaining.n--;
-    if (remaining.n === 0) r.resolve(results);
-    return cap;
+    const c = new __Combination(false);
+    return c.end(__promiseEach(values, c.r, (value: unknown, i: number): void => {
+      c.add(value).then((v: unknown): unknown => c.put(i, v), c.r.reject as (reason: unknown) => unknown);
+    }));
   }
 
   static allSettled(values: unknown): Promise<unknown> {
-    const cap = new Promise<unknown>();
-    const r = __makeResolvers(cap);
-    const results: unknown[] = [];
-    const remaining = new __Counter();
-    remaining.n = 1;
-    const ok = __promiseEach(values, r, (value: unknown, i: number): void => {
-      results.push(undefined);
-      const next = __promiseResolve(value);
-      remaining.n++;
-      const index = i;
-      let called = false;
-      next.then(
-        (v: unknown): unknown => {
-          if (called) return undefined;
-          called = true;
-          results[index] = { status: "fulfilled", value: v };
-          remaining.n--;
-          if (remaining.n === 0) r.resolve(results);
-          return undefined;
-        },
-        (e: unknown): unknown => {
-          if (called) return undefined;
-          called = true;
-          results[index] = { status: "rejected", reason: e };
-          remaining.n--;
-          if (remaining.n === 0) r.resolve(results);
-          return undefined;
-        },
+    const c = new __Combination(false);
+    return c.end(__promiseEach(values, c.r, (value: unknown, i: number): void => {
+      c.add(value).then(
+        (v: unknown): unknown => c.put(i, { status: "fulfilled", value: v }),
+        (e: unknown): unknown => c.put(i, { status: "rejected", reason: e }),
       );
-    });
-    if (!ok) return cap;
-    remaining.n--;
-    if (remaining.n === 0) r.resolve(results);
-    return cap;
+    }));
   }
 
   static race(values: unknown): Promise<unknown> {
@@ -282,30 +235,10 @@ export class Promise<T> extends __PlatformObject {
   }
 
   static any(values: unknown): Promise<unknown> {
-    const cap = new Promise<unknown>();
-    const r = __makeResolvers(cap);
-    const errors: unknown[] = [];
-    const remaining = new __Counter();
-    remaining.n = 1;
-    const ok = __promiseEach(values, r, (value: unknown, i: number): void => {
-      errors.push(undefined);
-      const next = __promiseResolve(value);
-      remaining.n++;
-      const index = i;
-      let called = false;
-      next.then(r.resolve as (value: unknown) => unknown, (e: unknown): unknown => {
-        if (called) return undefined;
-        called = true;
-        errors[index] = e;
-        remaining.n--;
-        if (remaining.n === 0) r.reject(new AggregateError(errors, "All promises were rejected"));
-        return undefined;
-      });
-    });
-    if (!ok) return cap;
-    remaining.n--;
-    if (remaining.n === 0) r.reject(new AggregateError(errors, "All promises were rejected"));
-    return cap;
+    const c = new __Combination(true);
+    return c.end(__promiseEach(values, c.r, (value: unknown, i: number): void => {
+      c.add(value).then(c.r.resolve as (value: unknown) => unknown, (e: unknown): unknown => c.put(i, e));
+    }));
   }
 }
 
@@ -350,6 +283,45 @@ function __promiseEach(values: unknown, r: __Resolvers, f: (value: unknown, i: n
     if (!more) return true;
     f(it.value, i);
     i++;
+  }
+}
+
+// The state that all, allSettled and any keep: an entry for every value, and how many are missing. The last one resolves
+// the promise with the entries, or rejects it with them for any.
+class __Combination {
+  readonly promise = new Promise<unknown>();
+  readonly r: __Resolvers = __makeResolvers(this.promise);
+  readonly #any: boolean;
+  readonly #entries: unknown[] = [];
+  // one more than the values that wait, until all of them are read
+  #missing: number = 1;
+  constructor(any: boolean) {
+    this.#any = any;
+  }
+
+  add(value: unknown): Promise<unknown> {
+    this.#entries.push(this); // no program has this object, so it marks an entry that is missing
+    this.#missing++;
+    return __promiseResolve(value);
+  }
+
+  /** Only the first call for `i` counts: a thenable may call back more than once. */
+  put(i: number, entry: unknown): undefined {
+    if (this.#entries[i] !== this) return undefined;
+    this.#entries[i] = entry;
+    this.#done();
+    return undefined;
+  }
+
+  end(read: boolean): Promise<unknown> {
+    if (read) this.#done();
+    return this.promise;
+  }
+
+  #done(): void {
+    if (--this.#missing !== 0) return;
+    if (this.#any) this.r.reject(new AggregateError(this.#entries, "All promises were rejected"));
+    else this.r.resolve(this.#entries);
   }
 }
 
