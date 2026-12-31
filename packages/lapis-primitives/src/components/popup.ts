@@ -15,6 +15,7 @@ export class PopupState<P extends PopupProps, F extends string> {
   readonly open: Controllable<boolean>;
   readonly contentId: string;
   readonly triggerId: string;
+  /** The trigger's id while it is mounted: the content is labelled by it. */
   readonly label = signal<string | undefined>(undefined);
   readonly controls = signal<string | undefined>(undefined);
   readonly trigger = signal<Element | undefined>(undefined);

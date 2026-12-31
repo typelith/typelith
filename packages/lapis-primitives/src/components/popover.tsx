@@ -3,7 +3,8 @@ import { createContext, Show, Portal, type Child, type ViewProps as BaseViewProp
 import { type ButtonProps as BaseButtonProps } from './button.js';
 import { anchorArrow } from '@lapisui/core/bridge';
 import { defer, effect, signal, untracked } from '@lapisui/core/signals';
-import { Controllable, renderPart, later, need, openState, uid } from './shared.js';
+import { PopupState } from './popup.js';
+import { renderPart, later, need, openState } from './shared.js';
 import { anchored, fitted } from './anchored.js';
 import { dismiss, focusTrap, returnFocus } from './behaviors.js';
 import type { AnchorOptions, AnchorSide } from './behaviors.js';
@@ -16,22 +17,15 @@ export interface PopoverContentProps extends ViewProps, AnchorOptions {
   onEscapeKeyDown?: (event: Event) => void;
   onPointerDownOutside?: (event: Event) => void;
 }
-class PopoverState {
-  readonly open: Controllable<boolean>;
-  readonly contentId = uid('popover');
-  readonly triggerId = uid('popover-trigger');
-  /** The trigger's id while it is mounted: the content is labelled by it. */
-  readonly label = signal<string | undefined>(undefined);
+class PopoverState extends PopupState<PopoverProps, 'content'> {
   /** The side the content is on, for the arrow's `data-side`. */
   side: () => AnchorSide = () => 'bottom';
-  readonly controls = signal<string | undefined>(undefined);
-  readonly trigger = signal<Element | undefined>(undefined);
   readonly anchor = signal<Element | undefined>(undefined);
   readonly content = signal<Element | undefined>(undefined);
   /** `fit`: the arrow leaves the children, which are scrolled and clipped, for the content itself. */
   fit = false;
   readonly arrow = signal<Child | undefined>(undefined);
-  constructor(props: PopoverProps) { this.open = new Controllable(() => props.open, props.defaultOpen ?? false, () => props.onOpenChange); }
+  constructor(props: PopoverProps) { super(props, 'popover', 'content'); }
 }
 const PopoverContext = createContext<PopoverState | undefined>(undefined);
 export function Popover(p: PopoverProps): Child {
