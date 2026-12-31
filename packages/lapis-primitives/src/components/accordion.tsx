@@ -5,8 +5,8 @@
  */
 import { createContext, Show, type Child, type Element, type ViewProps as BaseViewProps } from '@lapisui/core';
 import { type ButtonProps as BaseButtonProps } from './button.js';
-import { defer, signal, type Signal } from '@lapisui/core/signals';
-import { Controllable, renderPart, flag, hiddenWhen, later, need, openState, uid } from './shared.js';
+import { defer } from '@lapisui/core/signals';
+import { Controllable, renderPart, flag, hiddenWhen, later, need, openState, PartIds } from './shared.js';
 import { rovingFocus } from './behaviors.js';
 import type { RovingFocus } from './behaviors.js';
 import { labelled } from './dialog.js';
@@ -28,8 +28,7 @@ class AccordionState {
   readonly open: Controllable<readonly string[]>;
   readonly roving: RovingFocus;
   readonly disabled = new Map<Element, () => boolean>();
-  readonly base = uid('accordion');
-  private readonly ids = new Map<string, Signal<string | undefined>>();
+  readonly ids = new PartIds('accordion');
   constructor(readonly props: AccordionProps) {
     if (props.type === 'single') {
       const single = props;
@@ -51,13 +50,6 @@ class AccordionState {
       this.open.set(open ? [] : [value]);
     } else this.open.set(open ? now.filter(v => v !== value) : [...now, value]);
   }
-  slot(kind: string, value: string): Signal<string | undefined> {
-    let slot = this.ids.get(kind + ' ' + value);
-    if (slot === undefined) this.ids.set(kind + ' ' + value, slot = signal<string | undefined>(undefined));
-    return slot;
-  }
-  // aria-controls / aria-labelledby are lists split at spaces: an id has none
-  generated(kind: string, value: string): string { return this.base + '-' + kind + '-' + encodeURIComponent(value); }
 }
 class ItemState { constructor(readonly value: string, readonly disabled: () => boolean) {} }
 const AccordionContext = createContext<AccordionState | undefined>(undefined);
@@ -87,12 +79,12 @@ function Trigger(p: ButtonProps): Child {
     const open = (): boolean => s.isOpen(item.value);
     // A single open item that cannot collapse is aria-disabled (it cannot be closed from its trigger).
     const locked = (): boolean => s.props.type === 'single' && !s.props.collapsible && open();
-    const controls = (): string => s.slot('panel', item.value).value ?? s.generated('panel', item.value), lockedAria = (): true | undefined => locked() ? true : undefined;
-    const use = [(element: Element): void => { s.disabled.set(element, item.disabled); defer(() => { s.disabled.delete(element); }); }, s.roving.item, labelled(s.slot('trigger', item.value), p.id ?? s.generated('trigger', item.value))];
+    const controls = (): string => s.ids.of('panel', item.value), lockedAria = (): true | undefined => locked() ? true : undefined;
+    const use = [(element: Element): void => { s.disabled.set(element, item.disabled); defer(() => { s.disabled.delete(element); }); }, s.roving.item, labelled(s.ids.slot('trigger', item.value), p.id ?? s.ids.generated('trigger', item.value))];
     const toggle = (): void => { if (!item.disabled()) s.toggle(item.value); };
     const state = { get expanded() { return open(); }, get controls() { return controls(); }, get disabled() { return lockedAria() ? 'focusable' as const : undefined; } };
     return renderPart('button', p, {
-      id: () => p.id ?? s.generated('trigger', item.value), disabled: () => item.disabled(), state,
+      id: () => p.id ?? s.ids.generated('trigger', item.value), disabled: () => item.disabled(), state,
       attrs: [['data-state', () => openState(open())], ['data-disabled', () => flag(item.disabled())]],
       use, on: { onClick: toggle },
     });
@@ -103,11 +95,11 @@ function Content(p: AccordionContentProps): Child {
     const s = need(AccordionContext.value, 'Accordion.Content', '<Accordion>'), item = need(ItemContext.value, 'Accordion.Content', 'Accordion.Item');
     const open = (): boolean => s.isOpen(item.value);
     const panel = (): Child => {
-      const use = [labelled(s.slot('panel', item.value), p.id ?? s.generated('panel', item.value)), hiddenWhen(() => !open())];
-      const labelledBy = (): string => s.slot('trigger', item.value).value ?? s.generated('trigger', item.value);
+      const use = [labelled(s.ids.slot('panel', item.value), p.id ?? s.ids.generated('panel', item.value)), hiddenWhen(() => !open())];
+      const labelledBy = (): string => s.ids.of('trigger', item.value);
       const state = { get labelledBy() { return labelledBy(); } };
       return renderPart('view', p, {
-        base: { role: 'region' }, state, id: () => p.id ?? s.generated('panel', item.value), use,
+        base: { role: 'region' }, state, id: () => p.id ?? s.ids.generated('panel', item.value), use,
         attrs: [['data-state', () => openState(open())], ['data-disabled', () => flag(item.disabled())]],
         style: () => open() ? undefined : { display: 'none' },
       });
