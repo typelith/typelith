@@ -4,9 +4,10 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { MACOS_MINIMUM_FLAG } from "../../packages/compiler/src/util/target.ts";
 import { remoteShim } from "../../packages/host-node/src/remote-shim.mjs";
 import { archiveBuild, linuxArchive } from "./liblith-cas.mjs";
-import { machineNames, machineTraces, readable, SYSTEM_LIBRARIES } from "./portable.mjs";
+import { checkMacosMinimum, machineNames, machineTraces, readable, SYSTEM_LIBRARIES } from "./portable.mjs";
 import { componentInputs } from "./component-inputs.mjs";
 import { npmInterface } from "./npm-interface.mjs";
 import { filesOf, release, REPOSITORY, runtimeOf } from "./release-oci.mjs";
@@ -73,7 +74,7 @@ export async function releaseToolchain({ root, prefix, compiler, version, builtB
     // Compiled with the LLVM that release.json names and against its headers. Its files come from their publisher
     const record = JSON.parse(readFileSync(join(import.meta.dirname, "llvm.json"), "utf8")), libraries = readdirSync(join(llvm, "lib"));
     const shim = remoteShim({ LITH_LLVM: join(llvm, "bin") }, join(temp, "shim"),
-      [...(linux ? [...linux.ldflags, "-static-libgcc", "-Wl,--disable-new-dtags", "-Wl,-rpath,$ORIGIN"] : process.platform === "darwin" ? ["-Wl,-rpath,@loader_path"] : []), `-ffile-prefix-map=${llvm}=/llvm`, `-ffile-prefix-map=${root}=/lith`]);
+      [...(linux ? [...linux.ldflags, "-static-libgcc", "-Wl,--disable-new-dtags", "-Wl,-rpath,$ORIGIN"] : process.platform === "darwin" ? [MACOS_MINIMUM_FLAG, "-Wl,-rpath,@loader_path"] : []), `-ffile-prefix-map=${llvm}=/llvm`, `-ffile-prefix-map=${root}=/lith`]);
     add("lith", LLVM, join(root, "LICENSES/LLVM.txt"), [LLVM]);
     add("lith", "lib/" + basename(shim), shim, [OURS, LLVM]);
 
@@ -99,7 +100,9 @@ export async function releaseToolchain({ root, prefix, compiler, version, builtB
     const names = machineNames([root, archiveBuild(target, linux).env.CARGO_TARGET_DIR, temp, llvm, ...(process.env.HOME ? [process.env.HOME] : [])]);
     const told = all.flatMap(({ path, from }) => {
       try {
-        const found = new Set(readable(path, readFileSync(from)).flatMap(part => machineTraces(part, names)));
+        const bytes = readFileSync(from);
+        checkMacosMinimum(path, bytes);
+        const found = new Set(readable(path, bytes).flatMap(part => machineTraces(part, names)));
         return found.size ? [`${path}: ${[...found].slice(0, 20).join("  ")}`] : [];
       } catch (error) { throw Error(`${path}: ${error.message}`, { cause: error }); }
     });

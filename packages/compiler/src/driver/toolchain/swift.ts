@@ -5,6 +5,7 @@
 import type { NativeRequirements } from "../project/app-modules.ts";
 import type { CliHost } from "../cli-host.ts";
 import type { TargetSpec } from "../packaging/mobile.ts";
+import { MACOS_MINIMUM } from "../../util/target.ts";
 
 const ENTRIES = ["install", "call", "call_async", "batch", "release"] as const;
 
@@ -21,7 +22,7 @@ export async function buildSwift(host: Pick<CliHost, "runTool" | "join" | "arch"
   const glue = files("swiftSources");
   if (glue.length === 0) return undefined;
   if (host.platform !== "darwin") throw new Error("lith build: a `lith bindgen swift` module needs a Mac with swiftc");
-  const target = darwin?.llvmTriple ?? (host.arch === "x64" ? "x86_64" : "arm64") + "-apple-macosx14.0";
+  const target = darwin?.llvmTriple ?? (host.arch === "x64" ? "x86_64" : "arm64") + "-apple-macosx" + MACOS_MINIMUM;
   const xcrun = async (args: readonly string[]): Promise<string> => {
     const r = await host.runTool("/usr/bin/xcrun", ["--sdk", darwin?.sdkName ?? "macosx", ...args]);
     if (r.status !== 0) throw new Error(`swiftc failed:\n${r.stderr}`);

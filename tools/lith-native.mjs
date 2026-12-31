@@ -22,7 +22,7 @@
 
 import { rustTriple } from "../packages/compiler/src/util/target.ts";
 import { linuxGnu } from "../packages/compiler/src/driver/toolchain/toolchain.ts";
-import { compileAllocator } from "../packages/host-node/src/allocator.mjs";
+import { compileAllocator, HOST_FLAGS } from "../packages/host-node/src/allocator.mjs";
 import { admit, nativeBuildThreads } from "./lib/joblock.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { options } from "./lib/cli.mjs";
@@ -146,11 +146,11 @@ function assemblePrefix() {
   return { prefix, triple: rt, libllvm: tools.libllvm, clang: tools.clang };
 }
 
-function installAllocator(dir, clang, flags) {
+function installAllocator(dir, clang, flags = HOST_FLAGS) {
   const source = join(LITH, "crates/lith-runtime/allocator/system.c");
   const alloc = join(dir, "lithalloc.o");
   const stampFile = `${alloc}.src-sha256`;
-  const want = sha256(readFileSync(source)) + (flags ? sha256(JSON.stringify([clang, ...flags])) : "");
+  const want = sha256(readFileSync(source)) + (flags.length ? sha256(JSON.stringify([clang, ...flags])) : "");
   if (!existsSync(alloc) || !existsSync(stampFile) || readFileSync(stampFile, "utf8") !== want) {
     // Compiled under a private name and renamed in: a parallel assembly never sees the object missing or half written
     publishBuilt(alloc, temp => compileAllocator(clang, source, temp, flags));

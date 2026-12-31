@@ -53,6 +53,15 @@ test("Darwin shards and allocator follow the requested Rust target, including ar
   }
 });
 
+test("a program built on a Mac for itself runs on the documented macOS, not only on that of the machine", () => {
+  const { host } = installed("aarch64-apple-darwin", ["core"]);
+  const over = { liblith: "/custom.a", linker: "/clang", prefix: "/prefix" };
+  const exists = path => path === "/clang" || path === "/prefix/bin/clang" || host.exists(path);
+  // What LLVM says there is the system of the machine, here macOS 26
+  const tc = resolveToolchain({ ...host, exists }, "arm64-apple-darwin25.0.0", over);
+  assert.deepEqual(linkArgs(tc, [], "binary", [], "darwin").slice(0, 2), ["-fuse-ld=lld", "-mmacosx-version-min=" + darwinTarget("aarch64-apple-darwin").deploymentTarget]);
+});
+
 test("a prefix without the shard catalog, such as one assembled with the older shards/manifest.json, says to assemble it again", () => {
   for (const [rust] of targets) {
     const { host, dir, files } = installed(rust, ["core", "vendor"]);

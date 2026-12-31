@@ -22,7 +22,7 @@ import { findLibLlvm } from "./libllvm.mjs";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
 import { openChecker } from "../../../tools/lib/checker.mjs";
 import { publishFileSync, publishedFileExists, tempPathFor } from "./atomic-file.mjs";
-import { compileAllocator } from "./allocator.mjs";
+import { compileAllocator, HOST_FLAGS } from "./allocator.mjs";
 import { listenInspector } from "./inspector.mjs";
 import { startHotProgram } from "./hot-program.mjs";
 import { LiveWork } from "./live-work.ts";
@@ -48,7 +48,7 @@ function checkoutToolchain(env, cacheDir) {
   let allocator;
   const source = join(LITH, "crates/lith-runtime/allocator/system.c");
   if (linker !== undefined && existsSync(source)) {
-    const hash = createHash("sha256").update(readFileSync(source)).digest("hex").slice(0, 16);
+    const hash = createHash("sha256").update(readFileSync(source)).update(HOST_FLAGS.join(" ")).digest("hex").slice(0, 16);
     const dir = join(cacheDir ?? tmpdir(), "lith-cli");
     allocator = join(dir, `lithalloc-${triple}-${hash}.o`);
     if (!publishedFileExists(allocator)) {

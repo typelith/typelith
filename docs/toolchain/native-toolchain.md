@@ -79,6 +79,8 @@ The archives also carry rows in a manifest section of their objects: the runtime
 
 The program is linked from its unit objects, `lithalloc.o`, the selected shards and the system libraries, with `clang` and `lld`. `lithalloc.o` is the program allocator, compiled from `crates/lith-runtime/allocator/system.c`.
 
+On a Mac the allocator and every program are built for macOS 14.0 (`MACOS_MINIMUM` in `packages/compiler/src/util/target.ts`), whatever the machine has. A release is refused when Mach-O code in it needs a newer system.
+
 In the ELF archives each exception table is linked to its function (`SHF_LINK_ORDER`), so that the linker drops both together. The packer sets this in the objects, because `rustc` does not. Whoever links the archives with GNU `ld` needs binutils 2.36 or later.
 
 The archives have no debug information of the runtime: what Rust's standard library and its C code bring is taken out when they are packed, and the crates are built without it. The names of functions stay in the symbol tables, for debuggers, profilers and crash reports, and so do the tables for unwinding. The place in the message of a Rust panic is data of the program and stays too. A program has the line tables of its own TypeScript sources, which `error.stack` reads. To debug the runtime, build the archives with Cargo's setting for their profile; they then keep it, that of the standard library included:

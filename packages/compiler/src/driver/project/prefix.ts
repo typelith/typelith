@@ -1,4 +1,4 @@
-import { rustTriple } from "../../util/target.ts";
+import { MACOS_MINIMUM_FLAG, rustTriple } from "../../util/target.ts";
 import { posixDirname } from "../../fe/spec/module-keys.ts";
 export { rustTriple };
 import { clangOf, linuxGnu, linuxMusl, linuxMuslSysroot, linuxSysroot, manifestOS, targetDescription } from "../toolchain/toolchain.ts";
@@ -273,7 +273,7 @@ export function resolveLinker(host: CliHost, over: ToolchainOverrides, codegen: 
   return {
     ...codegen,
     allocator: pick(host, "lithalloc.o", over.allocator, fromHome("lib", "lith", rt, "lithalloc.o")),
-    linkerFlags: cross?.linkerFlags,
+    linkerFlags: cross?.linkerFlags ?? (codegen.platform === "darwin" ? ["-fuse-ld=lld", MACOS_MINIMUM_FLAG] : undefined),
     linker: cross?.linker ?? pick(host, "clang (with lld)", over.linker, home === undefined && !host.env("LITH_LLVM") ? undefined : clangOf(host, home ?? "")),
     systemLibs: targetDescription(codegen.triple).systemLibs,
     dsymutil,

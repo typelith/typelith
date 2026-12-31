@@ -2,10 +2,23 @@
 import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { hostname, tmpdir, userInfo } from "node:os";
-import { archiveMembers } from "../../packages/compiler/src/driver/toolchain/archive.ts";
+import { darwinTarget } from "../../packages/compiler/src/driver/packaging/mobile.ts";
+import { archiveIndex, archiveMembers, verifyDarwinObject } from "../../packages/compiler/src/driver/toolchain/archive.ts";
 import { bitcode } from "./liblith-cas.mjs";
 
 const escaped = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Fails when Mach-O code in the file `path` of a release needs a newer macOS than the documented one, or is of another system. */
+export function checkMacosMinimum(path, data) {
+  const machO = bytes => bytes.length >= 32 && bytes.readUInt32LE(0) === 0xfeedfacf;
+  if (data.toString("latin1", 0, 8) === "!<arch>\n") {
+    const members = archiveMembers(data).filter(m => !archiveIndex(m)).map(m => ({ name: m.name, data: Buffer.from(m.data.buffer, m.data.byteOffset, m.data.byteLength) }));
+    for (const m of members) if (machO(m.data)) verifyDarwinObject(m.data, `${path}(${m.name})`, darwinTarget("aarch64-apple-darwin"), "archive");
+  } else if (machO(data)) {
+    const type = data.readUInt32LE(12); // MH_OBJECT 1, MH_EXECUTE 2, MH_DYLIB 6
+    verifyDarwinObject(data, path, darwinTarget("aarch64-apple-darwin", type === 6 ? "library" : "binary"), type === 1 ? "object" : "linked");
+  }
+}
 
 /** Strings that look like a path of a build machine and are none, whole, and what they are. */
 const HARMLESS = new Map([
