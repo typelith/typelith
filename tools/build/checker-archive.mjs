@@ -3,14 +3,13 @@
 //
 //   node tools/build/checker-archive.mjs      builds what is missing or out of date and prints the path
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { rustTriple } from "../../packages/compiler/src/util/target.ts";
 import { archiveStampPath } from "../../packages/compiler/src/driver/toolchain/archive.ts";
 import { writeFileAtomicSync } from "../../packages/host-node/src/atomic-file.mjs";
-import { archiveBuild, archiveLicenses, archiveSources, CHECKER_CRATE, fileHash, linuxArchive, stampArchive } from "./liblith-cas.mjs";
+import { archiveBuild, archiveLicenses, archiveSources, CHECKER_CRATE, fileHash, linuxArchive, keepsDebug, stampArchive, trimArchive } from "./liblith-cas.mjs";
 import { contentHash, sourceFiles, sourceHash } from "./native-stamp.mjs";
-import { linkUnwindTables } from "./unwind-tables.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const triple = rustTriple(process.platform, process.arch);
@@ -31,7 +30,7 @@ export const checkerHash = root => sourceHash(root, ["tools/build/checker-archiv
 /** What decides the archive */
 function inputs(root, glibc) {
   prepareChecker(root);
-  return { runtime: archiveSources(root), glibc, checker: checkerHash(root) };
+  return { runtime: archiveSources(root), glibc, checker: checkerHash(root), debug: keepsDebug(process.platform) };
 }
 
 /** What stamp.json says of the archive in `dir` that was made of `want`. */
@@ -61,10 +60,7 @@ export function checkerArchive(prefix, root = ROOT) {
   renameSync(archive + ".new", archive);
   archiveLicenses(triple, archive, ["--lib", ...args], { root: crate, env, glibc });
   // Only now, for the licences know an object by the bytes that Cargo gave it
-  const bytes = readFileSync(archive);
-  linkUnwindTables(bytes);
-  writeFileSync(archive, bytes);
-  stampArchive(archive, want.runtime, bytes, glibc);
+  stampArchive(archive, want.runtime, trimArchive(archive, want.debug).bytes, glibc);
   if (JSON.stringify(inputs(root, glibc)) !== JSON.stringify(want)) throw Error("the sources of the checker archive changed during the build; run it again");
   writeFileAtomicSync(stamp, stampOf(dir, want), 0o644);
   return archive;

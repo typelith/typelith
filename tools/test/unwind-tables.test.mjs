@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { trimArchive } from "../build/liblith-cas.mjs";
 import { linkUnwindTables } from "../build/unwind-tables.mjs";
 
 const DEEP = `
@@ -110,4 +111,20 @@ test("a table of several functions, or one that something else refers to, stays 
   assert.deepEqual(linked(fn("one", "ta") + fn("two", "tb") + table("ta") + table("tb")), ["ta AL", "tb AL"]);
   assert.deepEqual(linked(fn("one", "ta") + fn("two", "ta") + fn("three", "tb") + table("ta") + table("tb")), ["ta A", "tb AL"]);
   assert.deepEqual(linked(fn("one", "ta") + fn("two", "tb") + table("ta") + table("tb") + ".data\n.quad ta\n"), ["ta A", "tb AL"]);
+});
+
+test("the archives lose debug information, and keep names, unwind records and exception tables", { skip: process.platform !== "linux" && "requires Linux, whose objects are ELF" }, () => {
+  using work = mkdtempDisposableSync(join(tmpdir(), "trim-archive-"));
+  const at = name => join(work.path, name), sections = file => new Map([...run("llvm-readelf", "-SW", at(file)).matchAll(/\] (\.\S+)\s+\w+\s+\w+ \w+ (\w+)/g)].map(m => [m[1], m[2]]));
+  writeFileSync(at("calls.c"), C);
+  run("clang", "-g", "-O2", "-ffunction-sections", "-fexceptions", "-c", at("calls.c"), "-o", at("calls.o"));
+  for (const name of ["all.a", "kept.a", "trimmed.a"]) run("llvm-ar", "rcsD", at(name), at("calls.o"));
+  assert.equal(trimArchive(at("kept.a"), true).tables, 2);
+  assert.equal(trimArchive(at("trimmed.a"), false).tables, 2);
+  const [all, kept, trimmed] = ["all.a", "kept.a", "trimmed.a"].map(sections), debug = names => [...names.keys()].filter(name => name.includes(".debug"));
+  assert.ok(debug(all).length > 4);
+  assert.deepEqual(debug(kept), debug(all));
+  assert.deepEqual(debug(trimmed), []);
+  for (const [name, size] of all) if (/^\.(?:text|eh_frame|gcc_except_table|rodata)/.test(name)) assert.equal(trimmed.get(name), size, name);
+  assert.equal(run("llvm-nm", at("trimmed.a")), run("llvm-nm", at("all.a")).replaceAll("all.a", "trimmed.a"));
 });

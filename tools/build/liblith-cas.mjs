@@ -280,9 +280,24 @@ export function bitcode(bytes) {
   return objectSection(bytes, "__LLVM", "__bitcode") ?? objectSection(bytes, "", ".llvmbc");
 }
 
+/** Cargo's own setting for the profile, for who debugs the runtime (docs/toolchain/native-toolchain.md). */
+const debugsRuntime = () => !["", "0", "false", "none"].includes(process.env.CARGO_PROFILE_LITH_DEBUG ?? "");
+
+/** Whether the archives of `platform` keep the debug information that Rust's standard library and its C code bring; our crates have none.
+ * In a small program it would be most of it. On Windows it stays, because no program gets it: the linker would write it to a PDB. */
+export const keepsDebug = platform => platform.startsWith("win") || debugsRuntime();
+
+/** Takes out of the archive `file` what no program needs, but no name of a function. Gives its bytes and how many exception tables go with their functions now. */
+export function trimArchive(file, keepDebug) {
+  if (!keepDebug) run("llvm-objcopy", ["--strip-debug", file]);
+  const bytes = readFileSync(file), tables = linkUnwindTables(bytes);
+  writeFileSync(file, bytes);
+  return { bytes, tables };
+}
+
 // Never pass archive-controlled paths to the filesystem. Sort before assigning
 // local names, so that the ar index is independent of Cargo scheduling.
-export function pack(temp, key, members, darwin, target) {
+export function pack(temp, key, members, darwin, target, keepDebug = false) {
   if (!members.length) throw Error("empty shard " + key);
   const file = join(temp, key + ".a");
   const inline = [];
@@ -296,6 +311,12 @@ export function pack(temp, key, members, darwin, target) {
     writeFileSync(path, m.data);
     if (keep.has(m.name)) {
       if (!bitcode(m.data)?.length) throw Error("missing inline bitcode " + m.name);
+      // These functions become part of the program's, and LLVM refuses a call without a place between two that have debug information.
+      if (debugsRuntime()) {
+        writeFileSync(path + ".bc", bitcode(m.data));
+        run("opt", ["--strip-debug", "-passes=verify", path + ".bc", "-o", path + ".bc"]);
+        run("llvm-objcopy", ["--update-section=" + (darwin ? "__LLVM,__bitcode" : ".llvmbc") + "=" + path + ".bc", path]);
+      }
     } else if (bitcode(m.data)) {
       run("llvm-objcopy", darwin ? ["--remove-section=__LLVM,__bitcode", "--remove-section=__LLVM,__cmdline", path]
         : ["--remove-section=.llvmbc", "--remove-section=.llvmcmd", path]);
@@ -307,8 +328,7 @@ export function pack(temp, key, members, darwin, target) {
   for (let i = 0; i < files.length; i += 300) {
     run("llvm-ar", [...(darwin ? ["--format=darwin"] : []), "rcsD", key + ".a", ...files.slice(i, i + 300)], process.env, temp);
   }
-  const bytes = readFileSync(file), tables = linkUnwindTables(bytes);
-  writeFileSync(file, bytes);
+  const { bytes, tables } = trimArchive(file, keepDebug);
   const packed = archiveMembers(bytes).filter(m => !archiveIndex(m));
   if (packed.length !== members.length || JSON.stringify(memberManifest(packed, key, undefined, target)) !== JSON.stringify(rows))
     throw Error("repack changed archive manifest " + key);
@@ -431,7 +451,7 @@ function split({ artifacts, metadata, carried, packages, native, archive }, targ
   const summary = [];
   const symbols = {};
   for (const [slot, members] of groups) {
-    const { rows, ...descriptor } = pack(dir, slot, members, ["ios", "macos"].includes(platform), darwinTarget(target));
+    const { rows, ...descriptor } = pack(dir, slot, members, ["ios", "macos"].includes(platform), darwinTarget(target), keepsDebug(platform));
     const { always, requires, provides } = plan[slot];
     const keys = new Set(provides);
     for (const row of rows) {
@@ -536,7 +556,7 @@ export function produce(target, prefix, lithVersion, extensions = {}, { testProb
   const platform = targetOS(target);
   const dest = resolve(prefix, "lib/lith", target);
   mkdirSync(join(dest, "shards"), { recursive: true });
-  const tools = packerIdentity(target, lithVersion, extensions, testProbes, linux);
+  const tools = packerIdentity(target, lithVersion, extensions, testProbes, linux, keepsDebug(platform));
   const sources = archiveSources(process.cwd());
   let built;
   const output = () => {

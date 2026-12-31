@@ -81,6 +81,16 @@ The program is linked from its unit objects, `lithalloc.o`, the selected shards 
 
 In the ELF archives each exception table is linked to its function (`SHF_LINK_ORDER`), so that the linker drops both together. The packer sets this in the objects, because `rustc` does not. Whoever links the archives with GNU `ld` needs binutils 2.36 or later.
 
+The archives have no debug information of the runtime: what Rust's standard library and its C code bring is taken out when they are packed, and the crates are built without it. The names of functions stay in the symbol tables, for debuggers, profilers and crash reports, and so do the tables for unwinding. The place in the message of a Rust panic is data of the program and stays too. A program has the line tables of its own TypeScript sources, which `error.stack` reads. To debug the runtime, build the archives with Cargo's setting for their profile; they then keep it, that of the standard library included:
+
+```sh
+CARGO_PROFILE_LITH_DEBUG=line-tables-only node tools/lith-native.mjs archive   # or `full`
+```
+
+A release build then warns that the runtime and the program have different versions of DWARF; that is harmless.
+
+On Windows the archives keep it. A program does not get it there.
+
 ## CPU baseline
 
 | Target | Baseline |

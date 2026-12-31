@@ -44,18 +44,19 @@ outer().catch((error: unknown) => {
 setTimeout(() => { throw new Holder().run(2); }, 1);
 `;
 
-function run(source, ...flags) {
+/** Builds and runs main.ts, the first of `sources`; a second one is worker.ts. */
+function run(sources, ...flags) {
   using dir = mkdtempDisposableSync(join(tmpdir(), "error-frames-"));
   const main = join(dir.path, "main.ts"), program = join(dir.path, "main");
   // The files are named from the package, which would otherwise be one that lies above the temporary directory.
   writeFileSync(join(dir.path, "package.json"), '{"name":"error-frames","type":"module"}');
-  writeFileSync(main, source);
+  sources.forEach((source, i) => writeFileSync(join(dir.path, ["main.ts", "worker.ts"][i]), source));
   execFileSync(nativeLith(), ["build", ...flags, main, "-o", program], { stdio: ["ignore", "ignore", "inherit"] });
   return spawnSync(program, { encoding: "utf8" });
 }
 
 function output(...flags) {
-  const { status, stdout, stderr } = run(SOURCE, ...flags);
+  const { status, stdout, stderr } = run([SOURCE], ...flags);
   assert.equal(status, 1); // of the last error, which nobody catches
   return stdout + stderr;
 }
@@ -115,11 +116,15 @@ async function afterAwait(): Promise<void> {
 afterAwait();
 `;
 
-test("behind the frames of the program the job runner of the library is not listed", () => {
-  for (const flags of [[], ["--release"]]) {
-    const printed = run(JOBS, ...flags).stdout;
+const IN_WORKER = `import { Worker } from "lith:worker";
+new Worker(new URL("./worker.ts", import.meta.url));
+`;
+
+test("behind the frames of the program neither the job runner of the library nor the thread of a worker is listed", () => {
+  for (const [sources, own] of [[[JOBS], /main\.ts:\d+:\d+/], [[IN_WORKER, JOBS], /worker\.ts:\d+:\d+/]]) for (const flags of [[], ["--release"]]) {
+    const printed = run(sources, ...flags).stdout;
     const stacks = printed.trim().split(/^(?=Error: )/m);
     assert.equal(stacks.length, 4, printed);
-    for (const stack of stacks) assert.match(stack.trimEnd().split("\n").at(-1), /main\.ts:\d+:\d+/, printed);
+    for (const stack of stacks) assert.match(stack.trimEnd().split("\n").at(-1), own, printed);
   }
 });
