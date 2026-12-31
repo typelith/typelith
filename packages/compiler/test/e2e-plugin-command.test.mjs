@@ -156,13 +156,13 @@ test("a command runs a cached program only from a directory of its own, closed t
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const app = project(dir);
   const host = { ...createNodeCliHost(), cwd: () => app, defaultCacheDir: () => join(dir, "cache") };
-  let builds = 0;
+  let builds = 0, program;
   const run = async h => {
     let ran;
     assert.equal(await dispatchPluginCommand(h, ["greet"], async argv => {
       writeFileSync(argv[argv.indexOf("-o") + 1], `build ${++builds}`);
       return 0;
-    }, async (_, exe) => { ran = exe; return 0; }), 0);
+    }, async (_, exe) => { ran = exe; program = readFileSync(exe, "utf8"); return 0; }), 0);
     return ran;
   };
   const cached = join(dir, "cache/lith-tier0/v3/cur/cmd");
@@ -174,12 +174,18 @@ test("a command runs a cached program only from a directory of its own, closed t
     chmodSync(cached, 0o777);
     assert.equal(await run(host), exe);
     assert.equal(statSync(cached).mode & 0o077, 0);
+    // what somebody put there while it was open is not the program that was linked, and is not run
+    chmodSync(cached, 0o777);
+    writeFileSync(exe, "planted");
+    await run(host);
+    assert.equal(program, "build 2");
+    assert.equal(builds, 2);
   }
   // another user's directory: nothing in it is run, and nothing is written into it
-  assert.equal(builds, 1);
+  const before = builds;
   const foreign = await run({ ...host, keepPrivate: () => false });
   assert.notEqual(dirname(foreign), cached);
-  assert.equal(builds, 2);
+  assert.equal(builds, before + 1);
 });
 
 test("a command keeps one copy of its program, counted by the quota, through rotations", async t => {
