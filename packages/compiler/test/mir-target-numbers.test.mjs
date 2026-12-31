@@ -100,7 +100,7 @@ test("initialized global labels use the declaring segment and target precision",
   const { compileSource } = await import("./support/front-end.mjs");
   const fe = await compileSource('import { K } from "./keys"; export function f() { return K; }',
     {}, { "keys.ts": "export const K = 16777217;" });
-  const view = target => programViewOf(fe.program, undefined, fe.hirModules, undefined, undefined, false, false, true, target);
+  const view = target => programViewOf(fe.program, undefined, fe.hirModules, undefined, false, false, true, target);
   assert.equal(view(wide.target).switchKey("demo:keys.ts#K"), x + 1);
   const wrapped = overrideProgramView(view(embedded.target), {});
   assert.equal(wrapped.switchKey("demo:keys.ts#K"), x);
@@ -135,7 +135,7 @@ test("release leaves Embedded32 comparisons to the target until binary32 GVN is 
   const { runReleasePasses } = await import("../src/mir/pipeline/release-pipeline.ts");
   const fe = await compileSource("export function f(): boolean { return 16777216 < 16777217; }");
   const release = ({ target }, options) => {
-    const view = programViewOf(fe.program, undefined, fe.hirModules, undefined, undefined, false, false, true, target);
+    const view = programViewOf(fe.program, undefined, fe.hirModules, undefined, false, false, true, target);
     const mod = lowerModuleMir1(fe.hirModules.get("demo:main.ts"), view);
     const { body } = runReleasePasses(view, [mod], options).modules[0].instances.find(i => i.defKey === "demo:main.ts#f").func;
     const ret = () => body.valueDef(body.resolve(body.termVal(body.entryBlock)));

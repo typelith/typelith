@@ -40,7 +40,7 @@ import {
 import { DebugInfo, type SourceBytes } from "../debug/m5-debug.ts";
 import { FuncEmitter, scalarLeaf } from "../functions/m5-function.ts";
 import type { RtBindingTable } from "./rt-signature.ts";
-import { TO_PRIMITIVE_METHODS, closureProp, defaultValueText, methodValue, reflectMembers, staticThunkCall, staticTypeMembers, typeMembers, type StaticTypeMember, type ClassRow, type ReflectMember, type ShapeRow, type TableInput, type TypeMember } from "../objects/m5-members.ts";
+import { TO_PRIMITIVE_METHODS, closureProp, defaultValueText, libraryFunctions, methodValue, reflectMembers, staticThunkCall, staticTypeMembers, typeMembers, type StaticTypeMember, type ClassRow, type ReflectMember, type ShapeRow, type TableInput, type TypeMember } from "../objects/m5-members.ts";
 import { emitNativeStub, intlDataDefs, PLATFORM_SYMBOLS, platformSymbolDefs, loadNativeField, nativeEntriesOf, type IntlDataFile, type NativeBindings, type NativeClasses } from "./m5-native-app.ts";
 import { closureCallFn, dispatchFn, emitHotAdapters, emitPatchSelectors, instanceofValueFn, propFn } from "../objects/m5-tables.ts";
 import { emitClosureThunk, emitMethodClosureThunk, emitMethodThunk } from "../functions/m5-thunks.ts";
@@ -128,6 +128,9 @@ export function thunkDemand(view: ProgramView, instances: readonly MirInstance[]
       }
     }
     for (const a of cls.accessors) if (live(a.defKey)) demand.add(sym.mthunk(view.canonical(a.defKey)));
+    for (const [name, def] of libraryFunctions(cls)) {
+      if (live(def) && (selectors.selects(name, "Get", cls.defKey) || selectors.selects(name, "Call", cls.defKey))) demand.add(sym.cthunk(view.canonical(def), REPKEY_DEFAULT_OPEN));
+    }
   }
   for (const cls of classValues) {
     const rows = staticTypeMembers(view, cls);
@@ -813,6 +816,11 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
         staticClosures.add(key);
         if (!closureSlots.has(key)) closureSlots.set(key, 0);
       }
+    }
+    for (const [name, def] of libraryFunctions(cls)) {
+      if (!live(def) || !(unit.hot || demands.selects(name, "Get", cls.defKey) || demands.selects(name, "Call", cls.defKey))) continue;
+      staticClosures.add(view.canonical(def));
+      closureSlots.set(view.canonical(def), 0);
     }
   }
   // std `@reflect` global classes (lith-core takes `Error` through lithrt_reflect_global to call `fromNative`): their class values are needed

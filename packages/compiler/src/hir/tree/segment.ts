@@ -229,7 +229,7 @@ export const DECL_FLAGS = {
   AUTO_ACCESSOR: 4194304,
   /** DECL_CTOR: the constructor stores `this.name` (fe/passes/t6/t6-definite-init.ts). The own-key order of errors needs it. */
   STORES_NAME: 8388608,
-  /** A field of the library with the mark `@nonEnumerable` (lith:internal:core): an own property that Object.keys does not list. On a class: every field its instances get from it. */
+  /** A field or getter of the library with the mark `@nonEnumerable` (lith:internal:core): an own property that Object.keys does not list. On a class: every field its instances get from it. */
   NON_ENUMERABLE: 16777216,
 } as const;
 

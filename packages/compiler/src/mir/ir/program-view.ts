@@ -9,16 +9,16 @@ import { compareLex, INTERNAL_KEY_PREFIX, isInternalKey, WELLKNOWN_KEY_PREFIX, a
 import { HK_LIT_BOOL, HK_LIT_NULL, HK_LIT_NUM, HK_LIT_STR } from "../../hir/schema.ts";
 import { readLitBool, readLitNum, readLitStr } from "../../hir/tree/ops.ts";
 import type { TypeEntry } from "../../hir/types/types.ts";
-import { BIND_FLAG_HAS_DEFAULT, DECL_CTOR, DECL_FLAG_AMBIENT, DECL_FLAG_ANONYMOUS, DECL_FLAG_ASYNC, DECL_FLAG_DEFINITELY_INIT, DECL_FLAG_STORES_NAME, DECL_GLOBAL, type ReadableSeg, DECL_FIELD, DECL_FLAG_ABSTRACT, DECL_FLAG_FN_PROTOTYPE, DECL_FLAG_GENERATOR, DECL_FLAG_LITERAL, DECL_FLAG_STATIC } from "../../hir/tree/segment.ts";
+import { BIND_FLAG_HAS_DEFAULT, DECL_CTOR, DECL_FLAG_AMBIENT, DECL_FLAG_ANONYMOUS, DECL_FLAG_ASYNC, DECL_FLAG_DEFINITELY_INIT, DECL_FLAG_STORES_NAME, DECL_GETTER, DECL_GLOBAL, DECL_METHOD, type ReadableSeg, DECL_FIELD, DECL_FLAG_ABSTRACT, DECL_FLAG_FN_PROTOTYPE, DECL_FLAG_GENERATOR, DECL_FLAG_LITERAL, DECL_FLAG_STATIC } from "../../hir/tree/segment.ts";
 import type { BindingId } from "../../hir/ids.ts";
 import type { TypeContext } from "../../hir/types/template-match.ts";
 import type { AssembledProgram } from "../../fe/assemble/program.ts";
 import { DECL_SHADOW } from "../../fe/assemble/decls.ts";
 import { libMemberName, stdLibKey } from "../../fe/assemble/stdlib.ts";
-import { METHOD_OWNERS, stdMembersOf, type StdBinding } from "../../hir/shared/method-owners.ts";
+import { METHOD_OWNERS, stdMembersOf, stdObjectMembersOf, type StdBinding } from "../../hir/shared/method-owners.ts";
 import { REP_VALUE } from "./ops.ts";
 import { fieldDeletable, fieldStorageRep, objectFieldSlot } from "./object-layout.ts";
-import { funcSigOf, type TypeLookup } from "./type-class.ts";
+import { classDefOf, funcSigOf, type TypeLookup } from "./type-class.ts";
 
 /** The first explicit constructor up the parent chain (an implicit constructor forwards its arguments to the parent). */
 export function ctorOf(view: ProgramView, cls: ClassView): string | undefined {
@@ -147,6 +147,8 @@ export interface ClassView {
    * (DECL_FLAG_LITERAL); undefined for ordinary classes (their instances' own keys are the non-hidden fields).
    */
   readonly literalKeys: readonly string[] | undefined;
+  /** The static members of the library's object of this class (`Math.max`), which are own members of the object (stdObjectMembersOf). */
+  readonly library?: ReadonlyMap<string, StdBinding> | undefined;
   /** The built-in Error or a class that extends it. */
   readonly error: boolean;
   readonly index: ClassIndex;
@@ -279,8 +281,6 @@ export interface ProgramView {
   stdPrototypeMethod(this: void, owner: string, name: string): StdMemberView | undefined;
   /** The library functions, classes and objects that have the static member `name`. A use of it that names them (`Math.max(x)`) is bound at compile time. */
   stdStaticHolders?(this: void, name: string): ReadonlySet<string>;
-  /** Std method-value helper (`StdIndex.methodValueLang`, e.g. `("Array", "join")` -> `Array.prototype.join`), if present. */
-  stdMethodValue?(this: void, owner: string, name: string): string | undefined;
 }
 
 /** The HIR segment a view reads (TreeSeg satisfies it): the declared parameter table (SEC_PARAMS), bindings. */
@@ -328,7 +328,6 @@ export function programViewOf(
   lang?: LangItems,
   segments?: ReadonlyMap<string, ParamSeg>,
   lib?: LibItems,
-  methodValues?: LangItems,
   hotLayout = false,
   inspect = false,
   fixedProgram = !hotLayout,
@@ -446,6 +445,13 @@ export function programViewOf(
   const stdMember = (name: string, target: StdBinding | undefined): StdMemberView | undefined =>
     target?.kind !== "function" || view.decl(target.def) === undefined ? undefined
       : { name, defKey: view.canonical(target.def), takesSelf: target.owner !== undefined };
+  let objectMembers: ReadonlyMap<string, ReadonlyMap<string, StdBinding>> | undefined;
+  const libraryObjects = (): ReadonlyMap<string, ReadonlyMap<string, StdBinding>> => objectMembers ??= stdObjectMembersOf<StdBinding>(lib ?? new Map(),
+    (def) => {
+      const cls = classDefOf(types, view.decl(def)?.type ?? 0);
+      return cls === undefined ? undefined : view.canonical(cls);
+    },
+    (cls, name) => program.decls.ownMember(cls as DefKey, name, [DECL_METHOD, DECL_GETTER, DECL_FIELD], "instance") !== undefined);
   let holderTable: Map<string, Set<string>> | undefined;
   const stdHolders = (): Map<string, Set<string>> => {
     if (holderTable !== undefined) return holderTable;
@@ -574,12 +580,6 @@ export function programViewOf(
       const member = libMemberName(name);
       return (member === undefined ? undefined : stdHolders().get(member)) ?? NO_HOLDERS;
     },
-    stdMethodValue(owner: string, name: string): string | undefined {
-      const member = libMemberName(name);
-      if (member === undefined) return undefined;
-      const target = methodValues?.get(`${owner}.prototype.${member}`);
-      return target === undefined || view.decl(target.def) === undefined ? undefined : view.canonical(target.def);
-    },
     stdGlobalClasses(): ReadonlyMap<string, string> {
       const out = new Map<string, string>();
       for (const [key, t] of lib ?? []) {
@@ -694,6 +694,7 @@ export function programViewOf(
           methods,
           accessors,
           literalKeys: literal ? info.literalKeys : undefined,
+          library: libraryObjects().get(key),
           error: errorName !== undefined,
           index: classIndexOf(fields, methods, accessors),
         };
@@ -775,7 +776,6 @@ export function overrideProgramView(base: ProgramView, overrides: ProgramViewOve
     stdOwnerMembers: () => base.stdOwnerMembers?.() ?? [],
     stdPrototypeMethod: (owner, name) => base.stdPrototypeMethod(owner, name),
     stdStaticHolders: (name) => base.stdStaticHolders?.(name) ?? new Set(),
-    stdMethodValue: (owner, name) => base.stdMethodValue?.(owner, name),
   };
 }
 

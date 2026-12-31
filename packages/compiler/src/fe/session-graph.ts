@@ -315,12 +315,11 @@ export function stdBindHash(stdBind: StdBindEnv): Sha256Hex {
       const t = map.get(key)!;
       sha.updateFramedUtf8(key);
       sha.updateFramedUtf8(t.def);
-      sha.updateFramedUtf8(t.kind);
+      sha.updateFramedUtf8(t.accessor === true ? "accessor" : t.kind);
     }
   };
   table(stdBind.index.lib);
   table(stdBind.index.lang);
-  table(stdBind.index.methodValueLang);
   return sha.digestHex();
 }
 

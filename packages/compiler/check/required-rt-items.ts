@@ -101,7 +101,6 @@ export interface REQUIRED_RT_ITEMS {
   __rt_typedArrayGet: (receiver: __TypedArray, index: number) => number | undefined;
   __rt_typedArraySet: (receiver: __TypedArray, index: number, value: unknown) => unknown;
   __rt_typeof: (x: unknown) => string;
-  __rt_value_Array$prototype$join: typeof import("../../std/src/collections/array.js").__rt_value_Array$prototype$join;
 }
 
 type Std = typeof import("../../std/src/index.js") & typeof import("../../std/src/collections/dataview.js");

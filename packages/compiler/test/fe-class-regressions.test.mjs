@@ -24,15 +24,15 @@ describe("frontend regressions", () => {
     assert.ok(out.program.reachableDefs.has("demo:main.ts#C.reflected"), "Reflect.get(c, 'reflected') must retain C.reflected");
   });
 
-  it("StdIndex discovers methodValueLang and @lang reflectHasMember from std exports", async () => {
+  it("StdIndex discovers Array.prototype.join and @lang reflectHasMember from std exports", async () => {
     const out = await compileSource(`
       type J = { join(): string };
       export function read(x: J): (this: J) => string { return x.join; }
       export function setIt(o: { a: number }) { return Reflect.set(o, "a", 2); }
     `, { stdClosure: true });
-    assert.ok(out.std.index.methodValueLang.has("Array.prototype.join"));
+    assert.ok(out.std.index.lib.has("Array.prototype.join"));
     assert.ok(out.std.index.lang.has("reflectHasMember"));
-    assert.ok(out.program.reachableDefs.has(out.std.index.methodValueLang.get("Array.prototype.join").def));
+    assert.ok(out.program.reachableDefs.has(out.std.index.lib.get("Array.prototype.join").def));
     assert.ok(out.program.reachableDefs.has(out.std.index.lang.get("reflectHasMember").def));
   });
 

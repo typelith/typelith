@@ -2,7 +2,7 @@ import { SelectorDemands, type AccessKind } from "../../hir/types/receiver-deman
 // Post-t6 DefKey closure. Declaration lookup keeps the complete cached HIR universe;
 // only executable references contribute edges and initialization order.
 import { PLATFORM_MODULE_TABLE } from "../spec/module-keys.ts";
-import { METHOD_OWNERS } from "../../hir/shared/method-owners.ts";
+import { METHOD_OWNERS, stdMembersOf, stdObjectMembersOf } from "../../hir/shared/method-owners.ts";
 import { CheckedNameHashes } from "../../hir/shared/hash.ts";
 import { writeTypeEntryWords } from "../../hir/wire/type-wire.ts";
 import { asLocalTypeId, asDefRef, asNodeId, asStrId, splitDefKey, splitModuleKey, type DefKey, type ModuleKey, type NodeId } from "../../hir/ids.ts";
@@ -22,7 +22,7 @@ import { FLAG_CALL_OPEN_KEY, FLAG_SELECTOR_KEY, HK_LIT_NUM, HK_AWAIT, HK_LOCAL_G
 import { typeEntryChildren } from "../../hir/types/type-walk.gen.ts";
 import { LIT_NUMBER, TY_FUNC, TY_LIT, TY_CLASS, type TypeEntry } from "../../hir/types/types.ts";
 import type { AssembledProgram, OverloadCall } from "./program.ts";
-import { arrayLengthLiteral, libMemberName, stdLibKey, type StdIndex } from "./stdlib.ts";
+import { arrayLengthLiteral, libMemberName, stdLibKey, type StdBindTarget, type StdIndex } from "./stdlib.ts";
 
 /** The runtime bindings' module (`lith:internal:runtime`), whose defining writes shadow-writes.ts judges. */
 const RUNTIME_MODULE = "lith:internal:runtime" as ModuleKey;
@@ -123,6 +123,15 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
     }
     return libFunctions;
   };
+  const libraryMembers = stdMembersOf(std?.lib ?? new Map<string, StdBindTarget>());
+  let objectMembers: ReadonlyMap<string, ReadonlyMap<string, StdBindTarget>> | undefined;
+  const libraryObjects = (): ReadonlyMap<string, ReadonlyMap<string, StdBindTarget>> => objectMembers ??= stdObjectMembersOf(std?.lib ?? new Map<string, StdBindTarget>(),
+    (def) => {
+      const d = program.decls.resolveAndGet(canonical(def));
+      const type = d && segments.get(d.moduleKey)?.types.getType(d.localTypeId);
+      return type?.tag === TY_CLASS ? canonical(type.def) : undefined;
+    },
+    (cls, name) => program.decls.ownMember(cls as DefKey, name, [DECL_METHOD, DECL_GETTER, DECL_FIELD], "instance") !== undefined);
   const literalModules = new Set<ModuleKey>(); // detour-ok: a result of this solve, read only by sameReachabilityInputs
   const defs = new Set<string>();
   const work: DefKey[] = [];
@@ -230,6 +239,16 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
       }
       return false;
     };
+    const wait = (name: string, def: DefKey, isStatic: boolean, kind: number): void => {
+      let waiting = pendingMembers.get(name);
+      if (waiting === undefined) pendingMembers.set(name, waiting = []);
+      waiting.push([def, decl.moduleKey, isStatic, kind]);
+    };
+    for (const [name, target] of libraryObjects().get(cls) ?? []) {
+      if (target.kind !== "function") continue;
+      if (isOpen(false) || selected(name, DECL_METHOD)) add(target.def, decl.moduleKey);
+      else wait(name, target.def, false, DECL_METHOD);
+    }
     for (const id of program.decls.membersOf(decl.id)) {
       const m = program.decls.getDecl(id)!;
       const isStatic = (m.flags & DECL_FLAG_STATIC) !== 0;
@@ -244,9 +263,7 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
         add(m.defKey, decl.moduleKey);
         continue;
       }
-      let waiting = pendingMembers.get(m.name);
-      if (waiting === undefined) pendingMembers.set(m.name, waiting = []);
-      waiting.push([m.defKey, decl.moduleKey, isStatic, m.kind]);
+      wait(m.name, m.defKey, isStatic, m.kind);
     }
   };
   const openMembers = (mask: number): void => {
@@ -272,7 +289,7 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
         for (const owner of METHOD_OWNERS) {
           // A call on a number, a boolean or a bigint is bound by the type of the receiver (t5-stdbind.ts); only a read looks the function up by name.
           if (access === "Call" && (owner === "Number" || owner === "Boolean" || owner === "BigInt")) continue;
-          const builtin = std?.members.get(owner)?.get(member);
+          const builtin = libraryMembers.get(owner)?.get(member);
           if (builtin?.kind === "function") add(builtin.def);
         }
       }
@@ -381,10 +398,7 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
       } else if (ref !== 0) add(seg.resolveDefKey(asDefRef(ref)), seg.moduleKey);
       if (k === HK_CALL_METHOD) selector(seg.strings.get(asStrId(readCallRecvMember(seg, n))), true, "Call");
       if (k === HK_PROP) {
-        const name = seg.strings.get(asStrId(seg.slotB(n)));
-        selector(name, true, "Get");
-        const member = libMemberName(name);
-        if (member !== undefined) for (const mv of std?.methodValuesForMember(member) ?? []) add(mv.def, seg.moduleKey);
+        selector(seg.strings.get(asStrId(seg.slotB(n))), true, "Get");
       }
       if (k === HK_PROP_SET) selector(seg.strings.get(asStrId(seg.slotA(n))), false, "Set");
       shadows.node(owner, seg, n);

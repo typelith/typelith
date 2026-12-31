@@ -45,7 +45,6 @@ export interface BuildContextWire {
   readonly lang: ReadonlyMap<string, { readonly def: string }> | undefined;
   /** `@lib` table of std (needed for the `@reflect` global of the program root): the serial and pooled EmissionContext have the same shape. */
   readonly lib: LibItems | undefined;
-  readonly methodValueLang?: ReadonlyMap<string, { readonly def: string }> | undefined;
   readonly manifest: EmissionManifest;
 }
 
@@ -127,7 +126,7 @@ export function createDriverTaskHandler(env: DriverWorkerEnv): { handle(task: Dr
     let ctx = builds.get(b.id);
     if (ctx === undefined) {
       const segs = new LazySegmentMap(b.hir);
-      ctx = devEmitContext({ program: AssembledProgram.fromBacking(b.program), hirModules: segs, std: b.lang && { index: { lang: b.lang, lib: b.lib, methodValueLang: b.methodValueLang } } }, b.manifest);
+      ctx = devEmitContext({ program: AssembledProgram.fromBacking(b.program), hirModules: segs, std: b.lang && { index: { lang: b.lang, lib: b.lib } } }, b.manifest);
       if (builds.size >= MAX_BUILDS) builds.delete(builds.keys().next().value!);
       builds.set(b.id, ctx);
     }

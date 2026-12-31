@@ -416,7 +416,7 @@ function hasOwnProperty(this: unknown, key: unknown): boolean {
   return Object$hasOwn(this, key);
 }
 
-export function __lib_Object$prototype(): {
+export function __lib_get_Object$prototype(): {
   readonly toString: (this: unknown) => string;
   readonly hasOwnProperty: (this: unknown, key: unknown) => boolean;
 } {

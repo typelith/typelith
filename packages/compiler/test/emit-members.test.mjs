@@ -70,9 +70,10 @@ describe("m5-members: member table of the program root", () => {
     );
     const lib = fe.std.index.lib;
     const reads = [];
-    const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules, {
-      get(name) { reads.push(name); return lib.get(name); },
-    });
+    const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules, Object.assign(new Map(lib), {
+      // the table of the library's objects reads their names from the same index
+      get(name) { if (name.endsWith("Error")) reads.push(name); return lib.get(name); },
+    }));
     const classes = view.allClasses();
     for (const name of ["Child", "Grandchild"]) {
       const cls = classes.find((c) => c.name === name);

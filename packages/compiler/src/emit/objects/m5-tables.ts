@@ -532,14 +532,6 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
   typeSwitch(cg, cases);
   for (const b of bodies) b();
   cg.startLabel("miss");
-  const arrMethodValue = kind === "get" && !input.closedReceivers ? view.stdMethodValue?.("Array", name) : undefined;
-  if (arrMethodValue !== undefined && (view.reachableDefs === undefined || view.reachableDefs.has(arrMethodValue))) {
-    const isArr = cg.assign(`call zeroext i1 ${unit.useRt("lithrt_value_is_array")}(${cg.codec.word} %self)`);
-    cg.enterIf(isArr, "mv.arr", "mv.other");
-    const value = callStdDef(cg, view, arrMethodValue, `Array.prototype.${name}`, [{ text: "%self", rep: REP_VALUE }]);
-    cg.line(`ret ${cg.codec.word} ${langValue(cg, value)}`);
-    cg.startLabel("mv.other");
-  }
   if (kind === "get" && name === "length") {
     // `.length` on a union / interface receiver (`string | number[] | { length: number }`): strings and arrays are built-in rows, not in the class / shape tables
     const [isStr, isArr, n, m] = [cg.tmp(), cg.tmp(), cg.tmp(), cg.tmp()];

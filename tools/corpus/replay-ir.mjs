@@ -24,7 +24,7 @@ export async function saveIR(root, file, dir) {
   });
   if (!out) throw crash ?? Error(JSON.stringify(rejected));
   const index = out.std?.index;
-  const view = programViewOf(out.program, index?.lang, out.hirModules, index?.lib, index?.methodValueLang);
+  const view = programViewOf(out.program, index?.lang, out.hirModules, index?.lib);
   const keys = [];
   for (const [key, seg] of out.hirModules) {
     if (key.startsWith("std:")) continue;

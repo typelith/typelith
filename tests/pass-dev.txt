@@ -691,6 +691,7 @@ own/layout-lie
 own/layout-widen
 own/let-receiver-order
 own/library-member-write
+own/library-object-members
 own/library-value-identity
 own/licm-inlined-global-init
 own/licm-refine

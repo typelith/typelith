@@ -26,6 +26,6 @@ export function __rt_boundFunction<T>(bound: T, target: unknown, count: number, 
 }
 
 export {
-  Function$length as __lib_Function$prototype$length,
-  Function$name as __lib_Function$prototype$name,
+  Function$length as __lib_get_Function$prototype$length,
+  Function$name as __lib_get_Function$prototype$name,
 };

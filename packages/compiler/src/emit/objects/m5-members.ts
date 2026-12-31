@@ -14,7 +14,6 @@ import { isUnreachableByName, fieldDeletable, fieldStorageRep } from "../../mir/
 import { calleeSig } from "../../mir/legalization/m4-legalize-rep.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
 import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
-import { classDefOf } from "../../mir/ir/type-class.ts";
 import { findAccessor, type AccessorView, type ClassView, type FieldDefault, type FieldView, type MethodView, type ProgramView, type StaticMemberView } from "../../mir/ir/program-view.ts";
 import { DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_FIELD, DECL_FLAG_HASH_PRIVATE, DECL_FLAG_NON_ENUMERABLE, DECL_FLAG_READONLY, DECL_FLAG_REFLECT } from "../../hir/tree/segment.ts";
 import { MEMBER_GETTER, MEMBER_GLOBAL, MEMBER_HIDDEN, MEMBER_INHERITED, MEMBER_METHOD, MEMBER_NON_CONFIGURABLE, MEMBER_NON_ENUMERABLE, MEMBER_READONLY, MEMBER_SETTER, TYPE_ASCII_STRING, TYPE_BIGINT, TYPE_BOXED_I32, TYPE_BOXED_I64, TYPE_ID_MASK, TYPE_NATIVE_FUNCTION, TYPE_NUMBER_ARRAY, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
@@ -194,9 +193,14 @@ function classHasOwn(input: Pick<TableInput, "view" | "nativeClasses">, cls: Cla
  *   - native: a manifest-readable field of a native class (MemberInfo.getter reads it at the manifest offset, without MEMBER_GETTER: it is a data property).
  * Methods and accessors of a class are on the prototype in JS and carry MEMBER_HIDDEN (not own properties); those of an object literal class are own enumerable.
  */
+/** The library functions that the object of this class has as members (`Math.max`), by name. */
+export function libraryFunctions(cls: ClassView): readonly (readonly [string, string])[] {
+  return [...cls.library ?? []].flatMap(([name, m]) => m.kind === "function" ? [[name, m.def] as const] : []);
+}
+
 export type TypeMember =
   | { readonly kind: "data"; readonly name: string; readonly slot: number; readonly flags: number; readonly valueType: number | undefined; readonly inherited?: FieldDefault | undefined }
-  | { readonly kind: "method"; readonly name: string; readonly method: MethodView; readonly flags: number }
+  | { readonly kind: "method"; readonly name: string; readonly method: Pick<MethodView, "defKey" | "ownerDef">; readonly flags: number }
   | { readonly kind: "accessor"; readonly name: string; readonly getter: AccessorView | undefined; readonly setter: AccessorView | undefined; readonly flags: number }
   | { readonly kind: "native"; readonly name: string; readonly field: NativeField; readonly flags: number };
 
@@ -262,12 +266,14 @@ export function typeMembers(input: Pick<TableInput, "view" | "nativeClasses">, c
     }
     return out;
   } else {
+    // A marked getter is an own property, and an object is born with it: `stack` is the first of an error.
+    const own = new Set(cls.accessors.filter((a) => ((view.decl(a.defKey)?.flags ?? 0) & DECL_FLAG_NON_ENUMERABLE) !== 0).map((a) => a.name));
+    for (const name of own) out.push(accessor(name, MEMBER_NON_ENUMERABLE)!);
     for (const f of cls.fields) if (!isUnreachableByName(f)) out.push(data(f, 0));
-    // As in V8, the accessor of the built-in Error (`stack`) is an own property of every error.
-    const own = new Set(cls.accessors.filter((a) => { const owner = view.decl(a.defKey)?.ownerDef, o = owner === undefined ? undefined : view.classInfo(owner); return o?.error === true && o.superDef === undefined; }).map((a) => a.name));
-    for (const name of new Set(cls.accessors.map((a) => a.name))) if (!isInternalKey(name)) out.push(accessor(name, own.has(name) ? MEMBER_NON_ENUMERABLE : MEMBER_HIDDEN)!);
+    for (const name of new Set(cls.accessors.map((a) => a.name))) if (!own.has(name) && !isInternalKey(name)) out.push(accessor(name, MEMBER_HIDDEN)!);
   }
   for (const m of cls.methods) if (!isInternalKey(m.name) && methodValue(cls, m.name) === m) out.push({ kind: "method", name: m.name, method: m, flags: MEMBER_METHOD | MEMBER_HIDDEN });
+  for (const [name, defKey] of libraryFunctions(cls)) out.push({ kind: "method", name, method: { defKey, ownerDef: cls.defKey }, flags: MEMBER_METHOD | MEMBER_NON_ENUMERABLE });
   return out;
 }
 
@@ -388,6 +394,8 @@ export function classMember(input: TableInput, cls: ClassView, name: string): Me
   if (acc !== undefined) return { kind: "getter", acc };
   const m = methodValue(cls, name);
   if (m !== undefined) return { kind: "method", method: m };
+  const library = cls.library?.get(name);
+  if (library?.kind === "function") return { kind: "std-function", defKey: view.canonical(library.def) };
   if (name !== "constructor" || findAccessor(cls, "setter", name) !== undefined) return undefined;
   const key = sym.ctorKey(view.canonical(cls.defKey));
   return input.classValues.has(key) ? { kind: "constructor", classValue: key } : undefined;
@@ -481,9 +489,9 @@ function onPrototype(f: FieldView): boolean {
   return f.inherited !== undefined && f.inherited.value !== undefined;
 }
 
-/** The members JS keeps on a class's prototype chain: `in` finds them, `Object.hasOwn` does not. Only the name is needed. */
-function onClassPrototype(cls: ClassView, name: string): boolean {
-  return methodValue(cls, name) !== undefined || findAccessor(cls, "getter", name) !== undefined || findAccessor(cls, "setter", name) !== undefined
+/** The members JS keeps on a class's prototype chain, and those of a library object: they have no slot, and only the name is needed. */
+function hasWithoutSlot(cls: ClassView, name: string): boolean {
+  return cls.library?.get(name)?.kind === "function" || methodValue(cls, name) !== undefined || findAccessor(cls, "getter", name) !== undefined || findAccessor(cls, "setter", name) !== undefined
     || (name === "constructor" && cls.literalKeys === undefined);
 }
 
@@ -497,7 +505,7 @@ export function ownRows(input: TableInput, name: string): OwnRow[] {
       // in JS): no slot test; an absent cause is an optional field, present when its slot is not a hole
       const valueSlot = f !== undefined && !onPrototype(f) && !input.nativeClasses.has(input.view.canonical(row.cls.defKey)) && fieldStorageRep(input.view, f) === REP_VALUE;
       out.push(valueSlot ? { typeId: row.typeId, slot: f.slot } : { typeId: row.typeId });
-    } else if (onClassPrototype(row.cls, name)) out.push({ typeId: row.typeId });
+    } else if (hasWithoutSlot(row.cls, name)) out.push({ typeId: row.typeId });
   }
   // Only the name counts here: the method need not be in the program.
   if (!input.closedReceivers && input.view.stdPrototypeMethod("Array", name) !== undefined) {
@@ -528,11 +536,7 @@ export function boundLibraryRows(input: TableInput, name: string): ReadonlySet<n
     const cls = input.classValues.get(c.defKey)?.cls;
     if (onFunctions && (cls === undefined || staticMember(view, cls, name, "set") === undefined) || holders?.has(cls ?? c.defKey)) out.add(c.typeId);
   }
-  const objects = new Set([...holders ?? []].flatMap((def) => {
-    const d = view.decl(def);
-    return d === undefined ? [] : classDefOf(view.types, d.type) ?? [];
-  }));
-  for (const row of input.classes) if (objects.has(row.cls.defKey)) out.add(row.typeId);
+  for (const row of input.classes) if (row.cls.library?.has(name)) out.add(row.typeId);
   return out;
 }
 

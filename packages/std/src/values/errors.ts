@@ -24,8 +24,8 @@ export class Error {
     if (options !== undefined && "cause" in options) this.cause = objectGetProperty(options, "cause");
   }
 
-  /** As in V8 the header is that of the first read. */
-  get stack(): string | undefined {
+  /** As in V8 an own property, whose header is that of the first read. */
+  @nonEnumerable get stack(): string | undefined {
     const stack = this.#stack;
     if (is.undefined(stack) || is.string(stack)) return stack as string | undefined;
     const frames = errorFramesText(stack);

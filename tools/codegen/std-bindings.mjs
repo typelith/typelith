@@ -11,6 +11,7 @@ const config = ts.api().parseConfigFile(join(root, "tsconfig.json"));
 const { program, checker } = ts.createProgram(config.fileNames, config.options);
 const declarations = new Set();
 const required = new Set();
+const properties = new Set(); // the declared members that are no methods
 const bound = new Set();
 const errors = new Set();
 const receiverInterfaces = new Set(["Array", "String", "Number", "Boolean", "BigInt", "Function", "TemplateStringsArray"]);
@@ -26,8 +27,9 @@ function memberName(name) {
   return name.text;
 }
 
-function add(key, needsBinding) {
+function add(key, needsBinding, member) {
   declarations.add(key);
+  if (member !== undefined && member.kind !== ts.SyntaxKind.MethodSignature && !ts.isMethodDeclaration(member) && !ts.isFunctionDeclaration(member)) properties.add(key);
   if (needsBinding) required.add(key);
 }
 
@@ -39,7 +41,7 @@ function members(type, prefix, needsBinding) {
     const uniqueSymbol = (checker.getTypeOfSymbolAtLocation(member, decl).flags & ts.TypeFlags.UniqueESSymbol) !== 0;
     const typeOnlyPrototype = name === "prototype" && type.getConstructSignatures().length > 0;
     if (name === undefined) continue;
-    add(prefix + "." + name, needsBinding && !uniqueSymbol && !typeOnlyPrototype);
+    add(prefix + "." + name, needsBinding && !uniqueSymbol && !typeOnlyPrototype, decl);
     // A namespace object's member whose type is a lib class instance (`crypto.subtle: SubtleCrypto`) also declares the static
     // paths of that instance's methods (`crypto.subtle.digest`); binding one is optional (the class implementation covers it).
     if (!needsBinding) continue;
@@ -72,7 +74,7 @@ function collect(node, prefix = "") {
     for (const m of node.members) {
       if (!m.name || ts.isNumericLiteral(m.name)) continue;
       const name = memberName(m.name);
-      if (name !== undefined) add(prefix + node.name.text + ".prototype." + name, receiverInterfaces.has(node.name.text));
+      if (name !== undefined) add(prefix + node.name.text + ".prototype." + name, receiverInterfaces.has(node.name.text), m);
     }
     return;
   }
@@ -118,8 +120,11 @@ for (const name of program.getSourceFileNames()) {
     if (binding.tag === "lang") {
       if (!runtimeNames.has(exp.name)) errors.add("unknown runtime item " + exp.name);
     } else {
+      const decl = target.valueDeclaration?.resolve();
+      if (decl && ts.isFunctionDeclaration(decl) && (binding.accessor === true) !== properties.has(binding.value)) {
+        errors.add(`${exp.name}: a function for a property is exported as __lib_get_, one for a method is not`);
+      }
       if (binding.value.includes(".prototype.")) {
-        const decl = target.valueDeclaration?.resolve();
         if (!decl || !ts.isFunctionDeclaration(decl) || decl.parameters[0]?.name.getText() !== "self") {
           errors.add(`${exp.name} must take self as its first parameter`);
         }

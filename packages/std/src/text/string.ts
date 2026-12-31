@@ -498,7 +498,7 @@ export function StringCtor$raw(template: { readonly raw: readonly string[] } | r
   return out.done();
 }
 
-export function __lib_String$prototype$length(self: string): number {
+export function __lib_get_String$prototype$length(self: string): number {
   return str.len(self);
 }
 
@@ -537,5 +537,5 @@ export {
   String$trimStart as __lib_String$prototype$trimStart,
   String$valueOf as __lib_String$prototype$valueOf,
   StringCtor$raw as __lib_String$raw,
-  TemplateStrings$raw as __lib_TemplateStringsArray$prototype$raw,
+  TemplateStrings$raw as __lib_get_TemplateStringsArray$prototype$raw,
 };

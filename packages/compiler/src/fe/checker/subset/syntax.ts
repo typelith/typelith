@@ -369,7 +369,7 @@ function decorator(s: Subset, d: Node): void {
   }
   const hides = isLibraryMark(s.c, d, "nonEnumerable");
   if (hides || isLibraryMark(s.c, d, "internal")) {
-    if (kind(m) !== K_ClassDeclaration && (hides ? kind(m) !== K_PropertyDeclaration : !member) || !isStdKey(s.keyOf(d))) s.report(d, "decorator");
+    if (kind(m) !== K_ClassDeclaration && (hides ? kind(m) !== K_PropertyDeclaration && kind(m) !== K_GetAccessor : !member) || !isStdKey(s.keyOf(d))) s.report(d, "decorator");
     return;
   }
   const e = expression(d), name = kind(e) === K_Identifier ? e : kind(e) === K_PropertyAccessExpression ? nodeName(e) : 0 as Node;
