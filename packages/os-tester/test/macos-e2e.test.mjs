@@ -107,7 +107,7 @@ describe("real-window OS input and presentation", {
     assert(pixelDiff(png, await shot()) > 0);
   });
 
-  test("A4 eight magnifications produce eight ctrl wheels and the expected scale", pinching, async () => {
+  test("A4 eight magnifications are eight steps of one pinch, which has the expected scale", pinching, async () => {
     await mode("plain");
     await delay(100);
     const png = await shot();
@@ -117,7 +117,7 @@ describe("real-window OS input and presentation", {
     const after = await app.snapshot();
     // The host also receives zero-delta begin/end phase markers.
     assert(after.osEventsReceived.magnify - before.osEventsReceived.magnify >= 8);
-    for (const k of ["wheel", "wheelCtrl"]) assert.equal(after.tsEventsDelivered[k] - before.tsEventsDelivered[k], 8);
+    for (const [k, n] of [["pinch", 8], ["wheel", 0]]) assert.equal(after.tsEventsDelivered[k] - before.tsEventsDelivered[k], n);
     assert(Math.abs(after.tsEventsDelivered.zoomScale - 1.05 ** 8) < 0.001);
     assert(pixelDiff(png, await shot()) > 0);
   });
@@ -180,7 +180,8 @@ describe("real-window OS input and presentation", {
       const s = kind === "scroll" ? await app.trackpadScroll(320, 240, scroll(128)) :
         await app.trackpadPinch(320, 240, Array.from({ length: 128 }, (_, i) => i % 2 ? -0.05 : 0.05), 16);
       assert(performance.now() - start >= 2000);
-      assert(s.tsEventsDelivered.wheel - before.tsEventsDelivered.wheel >= 120, JSON.stringify(s));
+      const moved = kind === "scroll" ? "wheel" : "pinch";
+      assert(s.tsEventsDelivered[moved] - before.tsEventsDelivered[moved] >= 120, JSON.stringify(s));
       assert(s.framesPresented >= 60, JSON.stringify(s));
       await t.test("B2 T1", () => assertLatencyBudgetCheck(s, { t1FrameP95Ms: 6, t1FrameP99Ms: 12 }));
       await t.test("B3 T0", () => assertLatencyBudgetCheck(s, { t0FrameP95Ms: 4, t0FrameP99Ms: 8 }));

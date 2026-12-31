@@ -86,7 +86,7 @@ export interface TelemetrySnapshot {
 export interface Delivered {
   click: number;
   wheel: number;
-  wheelCtrl: number;
+  pinch: number;
   pointerDown: number;
   pointerMove: number;
   lastDx: number;

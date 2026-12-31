@@ -235,7 +235,7 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
     });
     if (options.windowSize) assert.deepEqual({ width: window.contentW, height: window.contentH }, options.windowSize);
     const emptyDelivered: Delivered = {
-      click: 0, wheel: 0, wheelCtrl: 0, pointerDown: 0, pointerMove: 0, lastDx: 0, lastDy: 0, scrolledY: 0, zoomScale: 1,
+      click: 0, wheel: 0, pinch: 0, pointerDown: 0, pointerMove: 0, lastDx: 0, lastDy: 0, scrolledY: 0, zoomScale: 1,
     };
     async function evaluate(expression: string) {
       const reply = await call<{ result: { value: unknown }; exceptionDetails?: unknown }>("Runtime.evaluate",
@@ -264,6 +264,8 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
       return await until(AbortSignal.timeout(3000), async () => {
         const after = await telemetry();
         return complete(after, performance.now()) ? after : undefined;
+      }).catch(async error => {
+        throw Error(`${cmd} was not answered with a frame: before ${JSON.stringify(before)}, after ${JSON.stringify(await snapshot())}`, { cause: error });
       }) as TelemetrySnapshot;
     }
     async function keyboard(downCount: number, upCount: number, post: () => Promise<unknown>) {
