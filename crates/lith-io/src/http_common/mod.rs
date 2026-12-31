@@ -20,6 +20,10 @@ pub(crate) const MAX_SENT_HEADER_BYTES: usize = 256 << 10;
 pub const INLINE: usize = 64 << 10;
 /// An HTTP/2 connection that has been silent this long is pinged; hyper closes it when no answer comes.
 pub const H2_PING_INTERVAL: Duration = TIMEOUT;
+/// What an HTTP/2 peer may send before it is read: of one stream, and of a whole connection, so that streams nobody
+/// reads do not stop the others. hyper's adaptive window gives both the same size.
+pub const H2_STREAM_WINDOW: u32 = 1 << 20;
+pub const H2_CONNECTION_WINDOW: u32 = 16 << 20;
 /// Default for each independent phase.
 pub const TIMEOUT: Duration = Duration::from_secs(30);
 
