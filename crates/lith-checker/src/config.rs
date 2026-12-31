@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use tsrs_ast::{self as ast, Diagnostic, Kind, Node, SourceFile, SourceFileParseOptions};
-use tsrs_core::{P, ScriptKind, json::{JsonMap, Value}, tspath};
+use tsrs_core::{P, ScriptKind, arena::Region, json::{JsonMap, Value}, tspath};
 use tsrs_diagnostics::Category;
 use tsrs_tsoptions::ParseConfigHost;
 use tsrs_vfs::FS;
@@ -38,6 +38,9 @@ pub fn message(d: P<Diagnostic>) -> String {
 }
 
 pub fn project_config(fs: &dyn FS, cwd: &str, params: &Value) -> Value {
+    // The trees of the configuration and of the library files end here: the arena of the thread would keep them for good.
+    let region = Region::new(1 << 20);
+    let _scope = region.enter();
     let lib_dir = text(params, "libDir").unwrap_or("");
     let mut libs = texts(params, "defaultLibs");
     let mut out = JsonMap::new();

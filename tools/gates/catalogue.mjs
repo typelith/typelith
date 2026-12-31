@@ -107,6 +107,7 @@ export const SUITES = [
   row("lean/proofs", "lean", "the Lean proofs of ABI, types and certificates, and their canaries", { body: "tools/gates/suites/lean.mjs" },
     { needs: ["lean"], reads: ["formal/", "formal/check.sh"], apart: ["run:formal/canaries/guard.sh", "run:formal/stamp.mjs", "run:formal/consumers.mjs", "project:packages/compiler/", "project:packages/compiler/src/"] }),
   row("rust/clippy", "rust", "clippy on the Rust workspace", { body: "tools/gates/suites/rust.mjs" }, { reads: ["crates/", "clippy.toml", "crates/lith-checker/"] }),
+  row("rust/checker", "rust", "cargo tests of the checker", { body: "tools/gates/suites/rust.mjs" }, { reads: ["crates/lith-checker/", "tsrs/"] }),
   row("build/runtime", "build", "the runtime builds", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),
   row("build/runtime-lapis", "build", "the Lapis runtime shards build", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),
   row("build/lith", "build", "the previous generation builds the compiler of this checkout", { body: "tools/gates/suites/builds.mjs" }, { needs: ["runtime", "llvm"], reads: ["lith", "lith:sources"] }),

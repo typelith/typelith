@@ -94,7 +94,9 @@ describe("what a changed file reaches", () => {
 
   it("what a shared file only lists is no input of all that read it", () => {
     doesNot("packages/lapis/src/styling/color.ts", "packages/db/test/e2e-sqlite.test.mjs");
-    doesNot(src + "fe/diag.ts", "rust/clippy");
+    doesNot(src + "fe/diag.ts", "rust/clippy", "rust/checker");
+    doesNot("packages/std/src/text/hex.ts", "rust/checker");
+    for (const path of ["crates/lith-checker/src/config.rs", "tsrs/typelith.patch"]) does(path, "rust/checker");
     doesNot("packages/lapis-kit/src/tabs.tsx", "packages/compiler/test/gate-boundaries.test.mjs");
     doesNot("packages/clipboard/src/index.ts", "tools/test/ci-plan.test.mjs", "tools/test/gates-base.test.mjs");
     doesNot("crates/lith-db-sqlite/src/lib.rs", "packages/compiler/test/driver-target.test.mjs");

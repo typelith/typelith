@@ -8,8 +8,6 @@ license = "MPL-2.0"
 repository = "https://github.com/typelith/typelith"
 
 [lib]
-# The runtime needs the allocator of a program: tools/gates/test-files.mjs refuses tests here
-test = false
 doctest = false
 
 [lints.rust]

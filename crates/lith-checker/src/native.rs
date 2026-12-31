@@ -704,3 +704,50 @@ fn known_symbol(x: f64, n: P<Node>) -> Option<P<Symbol>> {
     held(x).symbols.insert(h(n), s);
     s
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tsrs_core::json;
+
+    /// Opens a project, checks its file and closes it, as the front end does.
+    fn session(dir: &str) {
+        let ask = |s, method, params: String| json::unmarshal(&request(s, method, &params).unwrap()).unwrap();
+        let s = open(dir);
+        let config = ask(s, "lithConfig", format!(r#"{{"file":"{dir}/tsconfig.json","libDir":"{dir}","defaultLibs":["lib.d.ts"]}}"#));
+        let mut roots = wire::texts(&config, "libFiles");
+        assert!(!roots.is_empty());
+        roots.push(format!("{dir}/main.ts"));
+        let made = ask(s, "createSnapshot", format!(r#"{{"createPrograms":[{{"rootFiles":{roots:?},"compilerOptions":{{"noLib":true}}}}]}}"#));
+        let snapshot = wire::number(&made, "snapshot").unwrap() as u32;
+        let Some(Value::Array(projects)) = wire::get(&made, "projects") else { panic!("no project") };
+        let project = wire::number(&projects[0], "handle").unwrap() as u32;
+        let checker = enter(s, snapshot, project, &format!("{dir}/main.ts"), "").unwrap();
+        assert_eq!(diagnostics(checker, false), 1, "the wrong type in main.ts");
+        leave(checker);
+        request(s, "release", &format!(r#"{{"snapshot":{snapshot}}}"#)).unwrap();
+        close(s).unwrap();
+    }
+
+    /// The arena of a thread is never freed, and it hands out its places one after the other. tsrs keeps the options of a project
+    /// there, about 1.5 KB; a tree of a file would be far more.
+    #[test]
+    fn a_closed_session_leaves_only_its_options_in_the_arena_of_the_thread() {
+        let dir = std::env::temp_dir().join(format!("lith-checker-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("tsconfig.json"), r#"{ "compilerOptions": { "strict": true }, "files": ["main.ts"] }"#).unwrap();
+        let known = ["Array<T>", "Boolean", "Function", "IArguments", "Number", "Object", "RegExp", "String"].map(String::from);
+        let lib: String = known.into_iter().chain((0..2000).map(|i| format!("Other{i}"))).map(|name| format!("interface {name} {{ member: string }}\n")).collect();
+        std::fs::write(dir.join("lib.d.ts"), lib).unwrap();
+        std::fs::write(dir.join("main.ts"), "export const x: number = \"1\";\n").unwrap();
+        let next_place = || P::new(0u64).addr();
+        session(dir.to_str().unwrap()); // what lives as long as the process is made once
+        let before = next_place();
+        for _ in 0..3 {
+            session(dir.to_str().unwrap());
+        }
+        let left = next_place().abs_diff(before);
+        assert!(left < 3 * 4096, "{left} bytes");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

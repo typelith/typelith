@@ -71,6 +71,7 @@
  "runtime/warm-check": 26,
  "rust/all": 236,
  "rust/api-tests": 28,
+ "rust/checker": 200,
  "rust/clippy": 162,
  "rust/default": 235,
  "rust/loom": 52,

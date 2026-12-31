@@ -19,8 +19,6 @@ repository = "https://github.com/typelith/typelith"
 
 [lib]
 crate-type = ["staticlib", "rlib"]
-# The runtime needs the allocator of a program: tools/gates/test-files.mjs refuses tests here
-test = false
 doctest = false
 
 # Those of the workspace of the repository, which a workspace of its own cannot inherit
@@ -59,6 +57,10 @@ tsrs_scanner = { path = "../../out/tsrs/crates/tsrs_scanner" }
 tsrs_transformers = { path = "../../out/tsrs/crates/tsrs_transformers" }
 tsrs_tsoptions = { path = "../../out/tsrs/crates/tsrs_tsoptions" }
 tsrs_vfs = { path = "../../out/tsrs/crates/tsrs_vfs" }
+
+# As the workspace of the repository. With all of the debug information the tests take 9.5 GB, with this 4.4
+[profile.dev]
+debug = "line-tables-only"
 
 [profile.lith]
 inherits = "release"
