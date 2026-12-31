@@ -583,7 +583,7 @@ export class FrontendSession {
     };
     const workers = this.host.workers;
     if (workers.sharesCallerEnv === true && typeof workers.mapTasks === "function") {
-      return workers.mapTasks(tasks, (task) => compileModuleTirToHir({ ...handlerEnv, ...task, validateRegExp: this.host.validateRegExp }));
+      return workers.mapTasks(tasks, (task) => compileModuleTirToHir({ ...handlerEnv, ...task }));
     }
     const programBacking = tasks[0]!.program.sharedBacking(handlerEnv.sharedHir ?? false);
     const moduleTirBackings = tirBackingsOf(modules);
@@ -1199,7 +1199,6 @@ export class FrontendSession {
           verifyFull,
           file: finMod as string,
           platformConsts,
-          validateRegExp: this.host.validateRegExp,
           stdBind,
           libModules,
           sharedHir: useShared,

@@ -56,7 +56,6 @@ function startTool(cmd: string, args: readonly string[], cwd?: string): StartedT
 export function createNativeDriverHost(own: Own = start => start().result): DriverHost {
   const temps = new TempNames(pid);
   return {
-    validateRegExp: (pattern: string, flags: string) => { new RegExp(pattern, flags); },
     intlData: intlDataOfThis(),
     platform,
     arch,

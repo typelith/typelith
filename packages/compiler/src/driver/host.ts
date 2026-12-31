@@ -1,7 +1,6 @@
 // @typelith/compiler/driver host seam: the driver reaches the file system and child processes only through this interface. The Node implementation is in
 // packages/host-node/src/driver-host.mjs and the native one in packages/host-native/src.
 
-import type { RegExpValidator } from "../fe/host.ts";
 
 export interface RunResult {
   readonly status: number;
@@ -14,7 +13,6 @@ export interface RunResult {
  * and the subset does not let a method value with an unknown receiver flow into a function-typed property (TSS1057). A property is a function that needs no receiver.
  */
 export interface DriverHost {
-  readonly validateRegExp: RegExpValidator;
   readonly cacheFs: {
     link(from: string, to: string): void;
     rename(from: string, to: string): void;

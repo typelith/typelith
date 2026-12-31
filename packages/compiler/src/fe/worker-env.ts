@@ -1,6 +1,6 @@
 // WorkerHandlerEnv ⇄ WorkerEnvWire (fe/host.ts): the only encoding of the module compile environment across Workers. The session calls toWire before dispatching to the pool,
 // and the Worker side (the "fe" task of the driver task pool in driver/workers/worker-tasks.ts, or a concurrent pool in tests) calls fromWire and then executeWorkerModulePayload.
-// Things that do not cross: `validateRegExp` is a function of the host, and each side has its own; the in-process ProgramIndex (program) is not sent, the Worker restores it
+// Things that do not cross: the in-process ProgramIndex (program) is not sent, the Worker restores it
 // from payload.programBacking (once per batch); the macro runner belongs to the pool, only whether it is Noop is sent (see WorkerEnvWire in host.ts).
 
 import { NoopMacroRunner, type WorkerEnvWire } from "./host.ts";

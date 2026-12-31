@@ -8,7 +8,6 @@ import { appendFile, rename, rm as remove, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { loadRegexValidator } from "../../llvm/src/host/ffi-node.mjs";
 import { readIfExists } from "../../compiler/src/driver/project/host-support.ts";
 import { OUTPUT_GRACE_MS } from "../../compiler/src/driver/started-program.ts";
 import { tempPathFor, writeFileAtomicSync } from "./atomic-file.mjs";
@@ -78,7 +77,6 @@ function nodeIntlData() {
 export function createNodeDriverHost(env = process.env, own = (tool, result) => result) {
   return {
     intlData: nodeIntlData(),
-    validateRegExp: loadRegexValidator(env.LITH_RUNTIME_LIBRARY),
     platform: process.platform,
     arch: process.arch,
     env(name) {

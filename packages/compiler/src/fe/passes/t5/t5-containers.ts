@@ -61,9 +61,7 @@ export abstract class T5Containers extends T5Base {
   protected constRegExp(at: NodeId, pattern: string, flags: string, resTy: LocalTypeId): ExprId {
     const strTy = this.typeTable.internString();
     try {
-      const validate = this.opts?.validateRegExp;
-      if (validate !== undefined) validate(pattern, flags);
-      else new RegExp(pattern, flags);
+      new RegExp(pattern, flags);
     } catch (e) {
       if (!(e instanceof SyntaxError)) throw e;
       this.diagnostics.push({ code: TSS1037, message: e.message, pos: this.work.posOf(at) });

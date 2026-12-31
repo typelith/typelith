@@ -415,7 +415,7 @@ export async function frontEnd(
       : new Promise<void>(resolve => { setTimeout(resolve, 0); }).then(() => { turned = host.now(); });
     const openWorkers = () =>
       macros !== undefined || (watch === undefined && pool !== undefined)
-        ? new DriverFrontendPool(pool, macros, host.validateRegExp, onPhase)
+        ? new DriverFrontendPool(pool, macros, onPhase)
         : new InlineSerialWorkerPool(undefined, between);
 
     const description = targetDescription(target.mobile?.rust ?? rustTriple(host.platform, host.arch));
@@ -429,7 +429,6 @@ export async function frontEnd(
         {
           fs: trackedFs,
           checker: host.openChecker(dir ?? host.cwd(), pool, { targetOs }),
-          validateRegExp: host.validateRegExp,
           cache: configured.store ?? new InMemoryFrontendCacheStore(),
           workers: openWorkers(),
           macros: new NoopMacroRunner(),

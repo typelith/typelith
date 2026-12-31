@@ -264,16 +264,12 @@ export class NoopMacroRunner<TContext = unknown> implements MacroRunner<TContext
 
 // ---- Aggregate root of host seams: FrontendHost ----
 
-export type RegExpValidator = (pattern: string, flags: string) => void;
-
 export interface FrontendHost<
   TWorkerPayload = WorkerModulePayload,
   TWorkerReply = WorkerModuleReply,
   TContext = unknown,
 > {
   readonly fs: ReadonlyFileSystem;
-  /** Throws SyntaxError on invalid constant patterns. Functions stay local to each host. */
-  readonly validateRegExp?: RegExpValidator | undefined;
   readonly checker: TirClient;
   readonly cache: FrontendCacheStore;
   readonly workers: WorkerPool<TWorkerPayload, TWorkerReply>;

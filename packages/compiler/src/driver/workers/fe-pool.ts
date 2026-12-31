@@ -13,7 +13,7 @@ import type { CollectionEntry } from "../../hir/tree/segment.ts";
 import { decodeTreeSeg } from "../../hir/wire/wire.ts";
 import { ProgramIndex } from "../../fe/assemble/program.ts";
 import { computeLineStartsUtf8, resolveRawDiag, sortDiagnostics } from "../../fe/diag.ts";
-import type { RegExpValidator, MacroFinalizeReply, WorkerEnvWire, WorkerModulePayload, WorkerModuleReply, WorkerPool } from "../../fe/host.ts";
+import type { MacroFinalizeReply, WorkerEnvWire, WorkerModulePayload, WorkerModuleReply, WorkerPool } from "../../fe/host.ts";
 import { mayHoldMacroSites } from "../../fe/passes/t2/t2-macro.ts";
 import { type ExpandedModuleEnvelope, type MacroBatch, type MacroExpandTask, type MacroExpander } from "../../fe/macro-worker.ts";
 import { executeWorkerModulePayload, type WorkerModuleTaskPayload, type WorkerModuleTaskReply } from "../../fe/worker/compile-module.ts";
@@ -41,10 +41,7 @@ export class DriverFrontendPool implements WorkerPool<WorkerModulePayload, Worke
   /** Validates a cached module's `macroInputs` (WorkerPool.readMacroInput); only a pool with macros has them. */
   readonly readMacroInput: ((path: string) => MacroInput) | undefined;
 
-  private readonly validateRegExp: RegExpValidator | undefined;
-
-  constructor(pool: DriverPool | undefined, macros?: MacroExpander, validateRegExp?: RegExpValidator | undefined, onPhase?: (name: string) => void) {
-    this.validateRegExp = validateRegExp;
+  constructor(pool: DriverPool | undefined, macros?: MacroExpander, onPhase?: (name: string) => void) {
     this.onPhase = onPhase;
     this.pool = pool;
     this.macros = macros;
@@ -161,7 +158,7 @@ export class DriverFrontendPool implements WorkerPool<WorkerModulePayload, Worke
           return r.reply;
         });
       } else {
-        const handlerEnv = { ...workerEnvFromWire(downstreamEnv), validateRegExp: this.validateRegExp };
+        const handlerEnv = workerEnvFromWire(downstreamEnv);
         replies = runnable.map(({ payload }) => executeWorkerModulePayload(payload, handlerEnv));
       }
 
