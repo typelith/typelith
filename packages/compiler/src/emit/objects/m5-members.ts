@@ -656,12 +656,20 @@ export function staticMayBeHidden(m: StaticMember): boolean {
   return m.kind === "method" || (m.kind === "field" && m.inherited);
 }
 
-/** The value of a static that can be hidden: the runtime looks the name up along the chain once any class value of the heap has such a property. */
-function emitShadowedStatic(cg: CodeGen, name: string, declared: () => string): string {
+/**
+ * Asks whether any class value of the heap has a property that hides a static. If so, the code goes on in `hidden` with the value that the runtime finds
+ * under the name along the chain, which is returned; else in `plain`, which the caller starts.
+ */
+export function emitHiddenStatic(cg: CodeGen, name: string, hidden: string, plain: string): string {
   const any = cg.assign(`call zeroext i1 ${cg.unit.useRt("lithrt_object_shadows_any")}(ptr ${cg.heap()})`);
-  const hidden = cg.newLabel("static.hidden"), plain = cg.newLabel("static.plain"), done = cg.newLabel("static.value");
   cg.enterIf(any, hidden, plain);
-  const found = cg.assign(`call ${cg.codec.word} ${cg.unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${cg.unit.strConst(name)})`);
+  return cg.assign(`call ${cg.codec.word} ${cg.unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${cg.unit.strConst(name)})`);
+}
+
+/** The value of a static that can be hidden. */
+function emitShadowedStatic(cg: CodeGen, name: string, declared: () => string): string {
+  const hidden = cg.newLabel("static.hidden"), plain = cg.newLabel("static.plain"), done = cg.newLabel("static.value");
+  const found = emitHiddenStatic(cg, name, hidden, plain);
   cg.line(`br label %${done}`);
   cg.startLabel(plain);
   const value = declared();
