@@ -19,6 +19,8 @@ pub const MAX_SENT_HEADERS: usize = 1000;
 pub(crate) const MAX_SENT_HEADER_BYTES: usize = 256 << 10;
 /// A response body up to this size that has already arrived comes with the head.
 pub const INLINE: usize = 64 << 10;
+/// An HTTP/2 connection that has been silent this long is pinged; hyper closes it when no answer comes.
+pub const H2_PING_INTERVAL: Duration = TIMEOUT;
 /// Default for each independent phase.
 pub const TIMEOUT: Duration = Duration::from_secs(30);
 

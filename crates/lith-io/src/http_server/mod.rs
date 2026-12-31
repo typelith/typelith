@@ -17,7 +17,7 @@ use parking_lot::Mutex;
 use bytes::{Buf as _, Bytes};
 use hyper::body::{Body, Frame, Incoming};
 use hyper::{Request, Response};
-use hyper_util::rt::{TokioExecutor, TokioIo};
+use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, ReadBuf};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinSet;
@@ -729,6 +729,8 @@ async fn run_hyper_connection(
         if is_h2 {
             let mut builder = hyper::server::conn::http2::Builder::new(TokioExecutor::new());
             builder
+                .timer(TokioTimer::new())
+                .keep_alive_interval(crate::http_common::H2_PING_INTERVAL)
                 .adaptive_window(true)
                 .max_header_list_size(MAX_HEADER_BYTES as u32);
             let transport = builder.serve_connection(TokioIo::new(guard.0.transport(socket)), service);

@@ -28,7 +28,7 @@ use std::time::Duration;
 use bytes::{Buf as _, Bytes};
 use crate::http_server::Outgoing;
 use hyper::body::{Body as _, Incoming};
-use hyper_util::rt::{TokioExecutor, TokioIo};
+use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use tokio::io::{AsyncRead, ReadBuf};
 use tokio_util::sync::CancellationToken;
 
@@ -174,6 +174,9 @@ async fn handshake_io(io: Box<dyn Io>, is_h2: bool, host: &str, closed: Option<C
     if is_h2 {
         let mut builder = hyper::client::conn::http2::Builder::new(TokioExecutor::new());
         builder
+            .timer(TokioTimer::new())
+            .keep_alive_interval(crate::http_common::H2_PING_INTERVAL)
+            .keep_alive_while_idle(true)
             .adaptive_window(true)
             .max_header_list_size(MAX_HEADER_BYTES as u32);
         let (sender, conn) = builder.handshake(TokioIo::new(io)).await.map_err(|e| hyper_err(&e, host))?;
