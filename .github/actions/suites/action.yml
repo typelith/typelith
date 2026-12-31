@@ -64,6 +64,23 @@ runs:
           echo "JAVAC=$JAVA_HOME/bin/javac" >> "$GITHUB_ENV"
           echo "LITH_ANDROID_JAR=$ANDROID_HOME/platforms/android-29/android.jar" >> "$GITHUB_ENV"
         fi
+    # the display and the services that the capability tests start privately, none of them a real session; Linux has them as
+    # packages. liblapis_av.so is what media programs link against (docs/platforms/media.md)
+    - if: contains(fromJSON(inputs.job).needs, 'desktop-services') && runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes --no-install-recommends dbus-daemon xvfb dunst xdg-desktop-portal xdg-desktop-portal-gtk \
+          gnome-keyring libsecret-tools pulseaudio pulseaudio-utils pipewire pipewire-bin wireplumber xdotool sway stalonetray \
+          xclip wl-clipboard gnome-shell gjs x11-utils mako-notifier openbox nasm
+        echo /usr/libexec >> "$GITHUB_PATH"
+        chrome=$(command -v google-chrome chromium chromium-browser | head -1 || true)
+        if [ -n "$chrome" ]; then echo "CHROME=$chrome" >> "$GITHUB_ENV"; fi
+        target=$(uname -m)-unknown-linux-gnu
+        export LITH_HOME="$PWD/out/toolchain/$target"
+        node tools/build/linux-sysroot.mjs "${target%%-*}" "$LITH_HOME/lib/lith/$target/sysroot"
+        node tools/lith-native.mjs archive --target "$target"
+        node crates/lapis-av/native/build.mjs "$target"
     - name: Run the suites
       shell: bash
       env:

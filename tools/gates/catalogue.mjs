@@ -6,8 +6,9 @@
 //   proves  what a green run says
 //   when    check (each time, a few seconds), mr (before a merge), daily or release; each includes those before it
 //   needs   what has to be built or installed. Built here: runtime, lith. A machine has, or an action installs: llvm,
-//           lean, browser, qemu-arm, dbus, android-sdk, counters (the processor counts
-//           instructions for us), desktop (display and desktop services), windows. A suite runs where all of it is (MACHINES)
+//           lean, browser, qemu-arm, dbus, android-sdk, desktop-services (display and desktop services that a test starts
+//           privately), counters (the processor counts instructions for us), desktop (a real session), windows. A suite runs
+//           where all of it is (MACHINES)
 //
 // and one entry, which leads to what runs and to all that it reads (inputs.mjs):
 //
@@ -32,9 +33,9 @@ const inCompiler = name => ({ tests: new RegExp(`^packages/compiler/test/${name}
 
 /** What the machines of the continuous integration have, or get from an action. What none has runs on machines of ours. */
 export const MACHINES = {
-  "linux-x64": ["llvm", "lean", "browser", "qemu-arm", "dbus", "android-sdk"],
-  "linux-arm64": ["llvm", "lean", "browser", "dbus", "android-sdk"],
-  "macos-arm64": ["llvm", "browser", "dbus", "android-sdk"],
+  "linux-x64": ["llvm", "lean", "browser", "qemu-arm", "dbus", "android-sdk", "desktop-services"],
+  "linux-arm64": ["llvm", "lean", "browser", "dbus", "android-sdk", "desktop-services"],
+  "macos-arm64": ["llvm", "browser", "dbus", "android-sdk", "desktop-services"],
 };
 
 const CLEANUP = {
@@ -133,7 +134,7 @@ export const SUITES = [
   row("packages/platform", "platform packages", "capability packages of the platforms", inPackages("app", "audio", "background", "bindgen-android", "bindgen-darwin", "bindgen-dbus",
     "bindgen-windows", "biometrics", "bluetooth", "browser", "calendar", "camera", "clipboard", "contacts", "device", "keychain", "location", "media-library",
     "nfc", "notifications", "os-tester", "passkeys", "picker", "play-billing", "sensors", "share", "shortcut", "speech", "storekit", "tray", "video", "webview", "window"),
-  { when: "daily", needs: [...BUILT, "dbus", "android-sdk"] }),
+  { when: "daily", needs: [...BUILT, "dbus", "android-sdk", "desktop-services"] }),
   row("compiler/corpus-single", "single corpus", "the trace corpus, development build, each program compiled by itself and not in a bundle with others", corpus(), { when: "daily", needs: BUILT, reads: ["tests/trace/"] }),
   row("compiler/corpus-release", "release corpus", "the trace corpus, release build", corpus("--release"), { when: "daily", needs: BUILT, reads: ["tests/trace/"] }),
   row("std/wpt-release", "release corpus", "Web Platform Tests, release build", webPlatform("release"), { when: "daily", needs: BUILT }),
