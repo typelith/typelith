@@ -92,15 +92,9 @@ pub enum Route {
     Command(EditIntent),
 }
 
-/// Menu and button state bits ([`MainEditState::menu_state`]).
-pub const MENU_CUT: u32 = 1;
-pub const MENU_COPY: u32 = 2;
-pub const MENU_PASTE: u32 = 4;
-pub const MENU_SELECT_ALL: u32 = 8;
-/// There is an active session (the menu is the input's; otherwise static text's, with only "Copy")
-pub const MENU_FIELD: u32 = 16;
-pub const MENU_UNDO: u32 = 32;
-pub const MENU_REDO: u32 = 64;
+// Menu and button state bits ([`MainEditState::menu_state`]; MENU_FIELD: the menu is the input's, else static text's, with only "Copy")
+// and the answers of [`MainEditState::end_key`].
+include!("surface_wire.gen.rs");
 
 /// NSRange → text range. `NSNotFound` gives None; otherwise clamped to `[0, len]` (EditCore does grapheme alignment).
 pub fn ns_range(loc: u64, len: u64, text_len: u32) -> Option<Range<u32>> {
@@ -466,11 +460,11 @@ impl MainEditState {
     /// 2 the input method handed back a command it did not want and the editing core did not handle (given to TS as a plain keydown).
     pub fn end_key(&mut self) -> u32 {
         if self.surface.unhandled && !self.surface.handled {
-            2
+            END_KEY_UNHANDLED
         } else if self.surface.handled {
-            1
+            END_KEY_HANDLED
         } else {
-            0
+            END_KEY_NONE
         }
     }
 
@@ -659,6 +653,17 @@ mod tests {
         t.insert_text(&utf16("é"), 0, 1);
         let c = t.platform.core(t.surface.active).unwrap();
         assert_eq!((c.text_string(), c.selection().focus), ("é".to_string(), 1));
+    }
+
+    /// What the glue learns of a key that the input method took.
+    #[test]
+    fn end_key_tells_a_key_that_did_nothing_from_an_inserted_character() {
+        let mut t = open("");
+        t.begin_key();
+        assert_eq!(t.end_key(), END_KEY_NONE);
+        t.begin_key();
+        t.insert_text(&utf16("a"), NS_NOT_FOUND, 0);
+        assert_eq!(t.end_key(), END_KEY_HANDLED);
     }
 
     #[test]

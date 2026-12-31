@@ -11,6 +11,7 @@
 //   dts             implementations of the public platform modules (public entries of PLATFORM_MODULE_TABLE) → packages/std/lith-modules.d.ts (for editors; compilation does not read it)
 //   cell-width      the character widths of Node's util.inspect → packages/std/src/text/cell-width.gen.ts
 //   sab             tools/wire/sab-schemas.ts → the *.gen.ts of packages and *.gen.rs of crates (tools/wire/sab-codegen.ts)
+//   lapis-wire      tools/wire/constants.ts and crates/lapis-host/gen-keys.mjs → the constants and key tables of Lapis in Rust, C and TypeScript
 //   checker         crates/lith-checker/api.txt and the constants that the front end names → both sides of the native module of the checker (tools/wire/checker-gen.mjs); named, it asks Rust for the values
 //   checker-module  the archive of the native compiler → the declarations of lith:native:checker and lith:native:compiler for tsc (skipped without that archive unless named)
 //   napi, style-fields, macro-keys, ui-font, ui-icons   the generator scripts under tools/
@@ -70,6 +71,15 @@ const STEPS = [
     run: async () => {
       const { sabGeneratedFiles } = await import('./wire/sab-codegen.ts');
       return new Map([...sabGeneratedFiles()].map(([file, text]) => [r(file), text]));
+    },
+  },
+  {
+    name: 'lapis-wire',
+    run: async () => {
+      const { lapisWireFiles } = await import('./wire/constants.ts');
+      const { keyFiles, keys } = await import('../crates/lapis-host/gen-keys.mjs');
+      const { cursors } = JSON.parse(readFileSync(r('crates/lapis/style-fields.json'), 'utf8'));
+      return new Map([...lapisWireFiles({ keys, cursors }), ...keyFiles].map(([file, text]) => [r(file), text]));
     },
   },
   {

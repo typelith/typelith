@@ -38,14 +38,7 @@ pub struct GpuCounters {
     pub overflow_count: u64,
 }
 
-/// Ingress kind tags matching native AppKit callbacks.
-pub const INGRESS_MOUSE_DOWN: u32 = 1;
-pub const INGRESS_MOUSE_UP: u32 = 2;
-pub const INGRESS_MOUSE_MOVE: u32 = 3;
-pub const INGRESS_WHEEL_DISCRETE: u32 = 4;
-pub const INGRESS_WHEEL_TRACKPAD: u32 = 5;
-pub const INGRESS_MAGNIFY: u32 = 6;
-pub const INGRESS_KEY: u32 = 7;
+include!("os_tester_wire.gen.rs");
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(C)]

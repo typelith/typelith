@@ -379,7 +379,6 @@
  "packages/compiler/test/hot-commit-plan.test.mjs": 5.6,
  "packages/compiler/test/inspector-record-e2e.test.mjs": 420.6,
  "packages/compiler/test/inspector-record.test.mjs": 3.8,
- "packages/compiler/test/lapis-cfn-ops.test.mjs": 0.1,
  "packages/compiler/test/licenses.test.mjs": 0,
  "packages/compiler/test/ltre-golden.test.mjs": 0,
  "packages/compiler/test/macro-prologue.test.mjs": 0,

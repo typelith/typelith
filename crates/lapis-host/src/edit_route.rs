@@ -32,11 +32,7 @@ use std::time::Duration;
 use std::time::Instant;
 use parking_lot::Mutex;
 
-/// Text-input flags above the modifier bits of a keydown record (macos.m, app.ts `I.KEY_*`).
-pub(crate) const KEY_PLATFORM: u32 = 0x100;
-pub(crate) const KEY_ASK: u32 = 0x200;
-pub(crate) const KEY_COMPOSING: u32 = 0x400;
-pub(crate) use crate::keys::KEY_DEFAULT_ONLY;
+pub(crate) use crate::keys::{KEY_ASK, KEY_COMPOSING, KEY_DEFAULT_ONLY, KEY_PLATFORM};
 
 /// UTF-16 owned by the key, including during an asynchronous TS decision.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

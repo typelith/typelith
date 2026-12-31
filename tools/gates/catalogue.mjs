@@ -61,7 +61,7 @@ export const SUITES = [
   check("tsc", "the sources type check"),
   check("docs", "documents link to what exists"),
   check("std-bindings", "bindings of the standard library are current"),
-  check("sab-generated", "generated shared-buffer layouts are current"),
+  check("sab-generated", "generated shared-buffer layouts and Lapis wire constants are current"),
   check("checker-generated", "generated checker tables are current"),
   check("unsafe-boundary", "unsafe Rust stays in the named modules"),
   check("file-size", "no source file over 2000 lines"),

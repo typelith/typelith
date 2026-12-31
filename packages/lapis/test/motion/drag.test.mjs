@@ -1,11 +1,10 @@
 // TS side of gesture binding.
 // - The release target (releasePlan) and the drag constraint (constrain) use the same formulas as Binding::plan / constrain in crates/lapis/src/gesture.rs (same vectors);
-// - GestureFlag matches wire.rs; dragFlags / dragParams encode the drag* props of motion.* into BindGesture parameters;
+// - dragFlags / dragParams encode the drag* props of motion.* into BindGesture parameters;
 // - Hosts without a compositor (Web, test host) fall back to GestureHub recognition in gestures.ts: threshold, axis, elastic constraint, release snap, onStart / onEnd, two-finger pinch writing scale / rotate;
 // - Hosts with a compositor: bindDrag sends BindGesture once; afterwards TS receives only GestureStart / GestureEnd (dispatchGestureEvent feeds the common DragState).
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import * as wire from '../../../../tools/lapis/ui-wire.mjs';
 import {View} from '../../dist/index.js';
 import {drag, pinch} from '../../dist/interaction/gestures.js';
 import {motionValue} from '../../dist/motion/values.js';
@@ -13,10 +12,6 @@ import {renderTest} from '../../dist/testing.js';
 import {GestureFlag, releasePlan, constrain, dragFlags, dragParams, decayRest, bindDrag, bindPinch, dispatchGestureEvent, nativeGestureNodes} from '../../dist/interaction/drag.js';
 const MOUSE = {id: 1, type: 'mouse'};
 
-test('GestureFlag matches crates/lapis/src/wire.rs', () => {
-  const flags = wire.members('GestureFlag');
-  assert.deepEqual({...GestureFlag}, flags);
-});
 
 test('release plans match gesture.rs (snap by projected inertia, origin, edges, momentum)', () => {
   const F = GestureFlag, f = 0.135;

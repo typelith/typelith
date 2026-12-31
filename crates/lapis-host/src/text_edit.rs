@@ -8,25 +8,14 @@ use parking_lot::Mutex;
 /// AppKit's `NSNotFound`.
 pub const NOT_FOUND: u64 = i64::MAX as u64;
 
-/// Key attribute bits (`flags` of [`TextInputHandler::route`], read from `NSEvent` by the glue).
-pub const KEY_PRINTABLE: u32 = 1;
-pub const KEY_SHIFT: u32 = 2;
-pub const MOD_NON_TEXT: u32 = 4;
-pub const MOD_WORD: u32 = 8;
-pub const MOD_SHORTCUT: u32 = 16;
-pub const KEY_FN: u32 = 32;
-pub const KEY_IME_SOURCE: u32 = 64;
-pub const KEY_QUEUED: u32 = 128;
-
-/// Routing result ([`TextInputHandler::route`]): 0 to TS, 1 input method, 2 ask TS first, [`ROUTE_COMMAND`] + k run [`COMMANDS`]`[k]`.
-pub const ROUTE_TS: u32 = 0;
-pub const ROUTE_IME: u32 = 1;
-pub const ROUTE_ASK_TS: u32 = 2;
-pub const ROUTE_COMMAND: u32 = 16;
+// Key attribute bits (`flags` of [`TextInputHandler::route`], read from `NSEvent` by the glue) and routing results: 0 to TS, 1 input method,
+// 2 ask TS first, [`ROUTE_COMMAND`] + k run [`COMMANDS`]`[k]`.
+include!("text_edit_wire.gen.rs");
 pub use lapis_edit::keymap::EditIntent;
 pub const COMMANDS: [EditIntent; 6] = [
     EditIntent::Copy, EditIntent::Cut, EditIntent::Paste, EditIntent::SelectAll, EditIntent::Undo, EditIntent::Redo,
 ];
+const _: () = assert!(COMMANDS.len() as u32 == ROUTE_COMMAND_COUNT);
 
 #[cfg(any(windows, target_os = "linux"))]
 pub enum TsfEdit<'a> { Select, Preedit(&'a [u16]), Insert(&'a [u16]) }
