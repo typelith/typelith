@@ -15,6 +15,7 @@ export const ANDROID_COMPILE_SDK = 35;
 
 import { crc32, deflate } from "#compress";
 import { posixDirname } from "../../fe/spec/module-keys.ts";
+import { elfView } from "../toolchain/archive.ts";
 
 /** A zip in the given order, its entries stored but those with `deflate`. Names are UTF-8; `\0` and `..` segments are rejected. */
 export function writeStoredZip(entries: readonly { readonly name: string; readonly data: Uint8Array; readonly deflate?: boolean }[]): Uint8Array {
@@ -62,18 +63,14 @@ export function neededLibraries(elf: Uint8Array): string[] {
   const view = new DataView(elf.buffer, elf.byteOffset, elf.byteLength);
   if (elf.length < 64 || view.getUint32(0) !== 0x7f454c46 || elf[4] !== 2 || elf[5] !== 1) throw new Error("not a 64-bit little-endian ELF file");
   const word = (at: number): number => Number(view.getBigUint64(at, true));
-  const section = (index: number): { type: number; link: number; offset: number; size: number } => {
-    const at = word(40) + index * view.getUint16(58, true);
-    return { type: view.getUint32(at + 4, true), link: view.getUint32(at + 40, true), offset: word(at + 24), size: word(at + 32) };
-  };
+  const sections = elfView(elf);
   const names: string[] = [];
-  for (let i = 0; i < view.getUint16(60, true); i++) {
-    const dynamic = section(i);
-    if (dynamic.type !== 6 /* SHT_DYNAMIC */) continue;
-    const strings = section(dynamic.link);
-    for (let at = dynamic.offset; at < dynamic.offset + dynamic.size; at += 16) {
+  for (let i = 0; sections !== undefined && i < sections.shnum; i++) {
+    if (view.getUint32(sections.sh(i) + 4, true) !== 6 /* SHT_DYNAMIC */) continue;
+    const strings = sections.offset(sections.link(i));
+    for (let at = sections.offset(i); at < sections.offset(i) + sections.size(i); at += 16) {
       if (word(at) !== 1 /* DT_NEEDED */) continue;
-      const start = strings.offset + word(at + 8);
+      const start = strings + word(at + 8);
       names.push(new TextDecoder().decode(elf.subarray(start, elf.indexOf(0, start))));
     }
   }

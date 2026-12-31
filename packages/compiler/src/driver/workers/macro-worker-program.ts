@@ -39,41 +39,34 @@ export const MACRO_COMPILER_SUBPATHS: readonly (readonly [string, string])[] = [
   ["@typelith/compiler/fe/spec/resources", "fe/spec/resources.ts"],
 ];
 
-export function stableJsonValue(value: unknown): string {
-  if (value === undefined) return "undefined";
-  if (value === null) return "null";
-  if (typeof value === "boolean") return value ? "true" : "false";
-  if (typeof value === "number") return Number.isFinite(value) ? (Object.is(value, -0) ? "-0" : String(value)) : "null";
-  if (typeof value === "string") return quoteStr(value);
-  if (typeof value !== "object") return quoteStr(String(value));
-  if (Array.isArray(value)) return `[${value.map(stableJsonValue).join(",")}]`;
-  const rec = value as Record<string, unknown>;
-  const keys = Object.keys(rec).sort();
-  return `{${keys.map((k) => `${quoteStr(k)}:${stableJsonValue(rec[k])}`).join(",")}}`;
-}
-
 function isUnknownMap(value: unknown): value is ReadonlyMap<unknown, unknown> {
   return value instanceof Map;
 }
 
-/** Order-preserving digest encoding for `ctx.options` (macros observe `Object.keys(ctx.options)` order and `-0`). */
-export function macroOptionsJson(value: unknown): string {
+/**
+ * Digest encoding of a value: `-0`, the numbers JSON has no text for and Maps stay apart. Keys keep their order, which
+ * macros observe on `ctx.options`, unless `sorted`.
+ */
+export function macroOptionsJson(value: unknown, sorted = false): string {
   if (value === undefined) return "undefined";
   if (value === null) return "null";
   if (typeof value === "boolean") return value ? "true" : "false";
   if (typeof value === "number") return Number.isFinite(value) ? (Object.is(value, -0) ? "-0" : String(value)) : quoteStr(String(value));
   if (typeof value === "string") return quoteStr(value);
   if (typeof value !== "object") return quoteStr(String(value));
-  if (Array.isArray(value)) return `[${value.map(macroOptionsJson).join(",")}]`;
+  if (Array.isArray(value)) return `[${value.map(element => macroOptionsJson(element, sorted)).join(",")}]`;
   if (isUnknownMap(value)) {
     const entries: string[] = [];
-    for (const [k, v] of value) entries.push(`[${macroOptionsJson(k)},${macroOptionsJson(v)}]`);
+    for (const [k, v] of value) entries.push(`[${macroOptionsJson(k, sorted)},${macroOptionsJson(v, sorted)}]`);
     return `Map[${entries.join(",")}]`;
   }
   const rec = value as Record<string, unknown>;
   const keys = Object.keys(rec);
-  return `{${keys.map((k) => `${quoteStr(k)}:${macroOptionsJson(rec[k])}`).join(",")}}`;
+  if (sorted) keys.sort();
+  return `{${keys.map((k) => `${quoteStr(k)}:${macroOptionsJson(rec[k], sorted)}`).join(",")}}`;
 }
+
+export const stableJsonValue = (value: unknown): string => macroOptionsJson(value, true);
 
 /** Deterministic source of `macro_worker_main.ts` (ordinary unprivileged TS, closed-world program). */
 export function macroWorkerMainSource(packages: readonly MacroPackage[]): string {
