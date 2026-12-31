@@ -384,6 +384,7 @@
 {"name":"own/deviation-let-before-write","src":"d285a6bbbfaca851","exit":0,"deviation":true}
 {"name":"own/deviation-private-early","src":"9ee7422ec9f74c8e","exit":0,"deviation":true}
 {"name":"own/deviation-boundary-records","src":"1d15fa1ca79cf647","exit":0,"deviation":true}
+{"name":"own/deviation-early-fields","src":"52ec3d94b8a666ed","exit":0,"deviation":true}
 {"name":"own/deviation-intl-collator","src":"19efb9250034793b","exit":0,"deviation":true}
 {"name":"own/deviation-intl-datetime-format","src":"36d4c1c1d7ece965","exit":0,"deviation":true}
 {"name":"own/deviation-intl-display-segmenter","src":"b85018cd4078d99a","exit":0,"deviation":true}

@@ -103,6 +103,12 @@ JavaScript throws a `TypeError` when a private instance field is used before its
 
 Programs: `tests/trace/own/deviation-private-early.ts`.
 
+### #78 The fields of a derived class are there from the start
+
+While the constructor of a base class runs, `Object.keys(this)`, `Object.hasOwn` and `in` already see the fields that the class below declares. JavaScript adds each of them when its initializer runs. An object whose constructor threw keeps this state. Such a field reads as `undefined`, as in JavaScript, also when its type does not accept that: to print it, to compare it or to pass it on as `unknown` gives the same as Node, and a use that needs the declared type throws a `TypeError`.
+
+Programs: `tests/trace/own/deviation-early-fields.ts`.
+
 ### #49 Methods of an object literal are shared
 
 Two objects made by the same object literal share their method values: `o1.m === o2.m` is `true`.
