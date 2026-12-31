@@ -48,7 +48,6 @@ export interface TirRoundEnv {
   readonly snapshot: SnapshotId;
   readonly project: ProjectHandle;
   readonly stdRoot: string | undefined;
-  readonly macroDecorators?: readonly string[] | undefined;
 }
 
 export class TirRound {
@@ -227,7 +226,6 @@ export class TirRound {
         })),
         moduleKeys: this.moduleKeysByFile,
         stdRoot: env.stdRoot,
-        macroDecorators: env.macroDecorators,
       });
       let nextMiss = 0;
       for (const { modKey, modInfo, validityKey, cached } of slots) {

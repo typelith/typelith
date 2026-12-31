@@ -102,6 +102,8 @@ So a change of a layout, of a runtime entry or of the standard library needs not
 
 Macros are the reason why stage 1 is not always enough. They are compiled for the runtime of the checkout, and `lith` runs them inside itself, on the runtime that it is linked with. The runtime refuses a program with another layout hash. After a change of a layout or of a runtime entry, stage 1 could therefore build no project with macros, so `build` compares the hashes of both runtimes (`crates/lith-abi/abi.gen.json`) and goes on to stage 2 when they differ. That takes a second build of the compiler, until the previous generation is one with the new ABI.
 
+The compiler itself has calls that are macros: those of `lith:ffi` and the typed ones of `JSON`. A stage 1 that `build` only makes on the way to stage 2 has these macros compiled in as ordinary modules (`packages/host-native/src/own-macros-stage1.ts`) and runs no others. No other compiler has macros in it: `lith` compiles those of the standard library when a program first uses them, and keeps them in the cache.
+
 ## What has to wait for the next generation
 
 The previous generation compiles these parts:

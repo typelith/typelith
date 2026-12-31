@@ -9,8 +9,12 @@ use tsrs_core::{P, ScriptKind, json::{JsonMap, Value}, tspath};
 
 use crate::wire::{n, object, s, texts};
 
+pub fn hash_of(text: &str) -> String {
+    Sha256::digest(text.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+}
+/// The hash of the file on disk.
 pub fn source_hash(file: P<SourceFile>) -> String {
-    Sha256::digest(file.text().as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+    crate::macro_files::hash_on_disk(file.file_name(), hash_of(file.text()))
 }
 
 /// `declare module "S" { … }`
@@ -48,6 +52,7 @@ pub fn module_graph(program: &'static Program, checker: &mut Checker, params: &V
     }
     let mut no_source = NoSource { c: checker, program, js: HashMap::new(), probes: Vec::new() };
     let mut files = Vec::new();
+    let mut macros = HashSet::new();
     let mut i = 0;
     while i < queue.len() {
         let name = queue[i].clone();
@@ -64,7 +69,11 @@ pub fn module_graph(program: &'static Program, checker: &mut Checker, params: &V
             }
         };
         for &spec in file.imports() {
-            let (row, target) = import_of(program, file, spec, needs_js.get(&spec));
+            let is_macro = is_macro_import(spec);
+            let (row, target) = import_of(program, file, spec, needs_js.get(&spec), is_macro);
+            if is_macro && !target.is_empty() {
+                macros.insert(target.clone());
+            }
             imports.push(row);
             follow(&target);
         }
@@ -78,10 +87,23 @@ pub fn module_graph(program: &'static Program, checker: &mut Checker, params: &V
                 follow(&target);
             }
         }
-        files.push(object([("file", s(name)), ("found", Value::Bool(true)), hash(file), ("imports", Value::Array(imports))]));
+        let without_code = crate::macro_files::is_without_code(file);
+        files.push(object([("file", s(name)), ("found", Value::Bool(true)), hash(file), ("withoutCode", Value::Bool(without_code)), ("imports", Value::Array(imports))]));
     }
+    let mut macros: Vec<String> = macros.into_iter().collect();
+    macros.sort();
+    let macros = macros.into_iter().map(|name| {
+        let mut exports: Vec<Value> = Vec::new();
+        if let Some(symbol) = program.get_source_file(&name).and_then(|f| f.as_node().symbol()) {
+            let mut names: Vec<String> = no_source.c.get_exports_of_module_exported(symbol).into_iter().filter(|e| e.flags().intersects(SymbolFlags::Value)).map(|e| e.name().to_string()).collect();
+            names.sort();
+            exports = names.into_iter().map(s).collect();
+        }
+        object([("file", s(name)), ("exports", Value::Array(exports))])
+    }).collect();
     let mut out = JsonMap::new();
     out.insert("files", Value::Array(files));
+    out.insert("macros", Value::Array(macros));
     if !no_source.probes.is_empty() {
         out.insert("probes", Value::Array(no_source.probes.into_iter().map(|(p, found)| object([("path", s(p)), ("found", Value::Bool(found))])).collect()));
     }
@@ -102,7 +124,22 @@ fn target_of(program: &Program, file: P<SourceFile>, spec: P<Node>) -> String {
     resolved(program, file, spec).filter(|f| program.get_source_file(f).is_some()).unwrap_or("").to_string()
 }
 
-fn import_of(program: &Program, file: P<SourceFile>, spec: P<Node>, no_source: Option<&String>) -> (Value, String) {
+/// `import … from "spec" with { type: "macro" }`, or the same of an export: the file runs in the compiler.
+fn is_macro_import(spec: P<Node>) -> bool {
+    let Some(attributes) = spec.parent().and_then(|p| match p.kind() {
+        Kind::ImportDeclaration => p.as_import_declaration().attributes(),
+        Kind::ExportDeclaration => p.as_export_declaration().attributes(),
+        _ => None,
+    }) else {
+        return false;
+    };
+    attributes.as_import_attributes().attributes().nodes().iter().any(|a| {
+        let a = a.as_import_attribute();
+        a.name().is_some_and(|n| n.text() == "type") && a.value().text() == "macro"
+    })
+}
+
+fn import_of(program: &Program, file: P<SourceFile>, spec: P<Node>, no_source: Option<&String>, is_macro: bool) -> (Value, String) {
     let (mut kind, mut end, mut at) = ("import", spec.end(), spec.parent());
     if let Some(p) = at {
         let up = p.parent();
@@ -123,6 +160,9 @@ fn import_of(program: &Program, file: P<SourceFile>, spec: P<Node>, no_source: O
     row.insert("pos", n(i64::from(pos)));
     row.insert("end", n(end.source_offset().map_or(-1, i64::from)));
     row.insert("target", s(target.clone()));
+    if is_macro {
+        row.insert("macro", Value::Bool(true));
+    }
     if let Some(f) = no_source {
         row.insert("noSource", s(f.clone()));
     }

@@ -24,10 +24,10 @@ export abstract class WaveClient extends SnapshotClient {
 
   private programOf(req: LithEmitTirReq): TirProgram {
     const last = this.last;
-    if (last !== undefined && last.req.moduleKeys === req.moduleKeys && last.req.stdRoot === req.stdRoot && last.req.macroDecorators === req.macroDecorators) return last.program;
+    if (last !== undefined && last.req.moduleKeys === req.moduleKeys && last.req.stdRoot === req.stdRoot) return last.program;
     const keys: Readonly<Record<string, ModuleKey>> = req.moduleKeys ?? {}, moduleKeys = new Map<string, ModuleKey>();
     for (const file of Object.keys(keys)) moduleKeys.set(file, keys[file]!);
-    const program: TirProgram = { id: this.newProgramId(), moduleKeys, stdRoot: req.stdRoot ?? "", macroDecorators: new Set(req.macroDecorators ?? []) };
+    const program: TirProgram = { id: this.newProgramId(), moduleKeys, stdRoot: req.stdRoot ?? "" };
     this.last = { req, program };
     return program;
   }

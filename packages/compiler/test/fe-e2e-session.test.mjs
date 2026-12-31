@@ -202,7 +202,7 @@ function mockLithModuleGraph(fs, paths, params, state) {
   const ambientFiles = files
     .filter((f) => f.found && (/\bdeclare\s+global\b/.test(fs.readFileUtf8(f.file)) || !/^\s*(import|export)\b/m.test(fs.readFileUtf8(f.file))))
     .map((f) => ({ file: f.file, sourceHash: f.sourceHash }));
-  return { files, ambientFiles };
+  return { files, macros: [], ambientFiles };
 }
 
 function createStandardStdFiles() {
@@ -1348,7 +1348,7 @@ describe("FrontendSession & compileModuleTirToHir end-to-end multi-module pipeli
       return { ok: true, ...buildAppTirLtre({ importComputeFromMid: true }) };
     });
     const expander = InProcessMacroExpander.of([{
-      name: "probe", triggers: [], macro: () => {},
+      name: "probe:", macros: new Map(),
       finalize: (ctx) => { if (ctx.project.readText("data/words.txt") === undefined && broken) throw new Error("not now"); },
     }], new Map(), undefined, { dir: "/proj", dev: false, locales: ["en"] }, () => undefined);
     const session = sessionFixture({ fs, checker: transport, workers: new DriverFrontendPool(undefined, expander) }, { verifyIncremental: true });

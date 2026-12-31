@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { checkUnionDisjoint } from "../../packages/compiler/src/hir/types/subtype.gen.ts";
 import { MEM_OPTIONAL, MEM_READONLY, TypeTable } from "../../packages/compiler/src/hir/types/types.ts";
-import { jsonDiscriminant, jsonKind } from "../../packages/compiler/src/fe/passes/t2/serde/json-union.ts";
+import { jsonDiscriminant, jsonKind } from "../../packages/std/macros/serde/union.ts";
 
 const t = new TypeTable();
 const entry = id => t.getType(id);

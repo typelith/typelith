@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "allowImportingTsExtensions": true },
+  "files": ["../lib.d.ts", "../machine-types.d.ts", "../primitives.d.ts", "../internal-runtime.d.ts", "../internal-system.d.ts", "../lith-modules.d.ts"],
+  "include": ["**/*.ts"]
+}

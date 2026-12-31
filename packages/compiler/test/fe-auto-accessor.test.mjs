@@ -50,13 +50,13 @@ import { LITH_TSCONFIG, compileSource } from "./support/front-end.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LITH = resolve(HERE, "../../..");
 const STD_ROOT = resolve(HERE, "../../std");
-async function emitWithMacroDecorators(files, targetFile, macroDecorators) {
+async function emit(files, targetFile) {
   using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-auto-acc-"));
   const dir = realpathSync(tmp.path);
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "demo", type: "module" }));
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({
     extends: LITH_TSCONFIG,
-    compilerOptions: { moduleDetection: "force", lib: ["esnext", "lith.web"] },
+    compilerOptions: { moduleDetection: "force", lib: ["esnext", "lith.web", "lith"] },
     files: Object.keys(files),
   }));
   for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), content);
@@ -73,8 +73,9 @@ async function emitWithMacroDecorators(files, targetFile, macroDecorators) {
     const snapshot = await client.syncSnapshot(built.spec);
     const moduleKeys = {};
     for (const name of Object.keys(files)) moduleKeys[join(dir, name)] = makeModuleKey("demo", name);
+    moduleKeys[join(STD_ROOT, "src/lith/macro.ts")] = "lith:macro";
     const [result] = await client.emitModulesTir({
-      snapshot, project: client.currentProject, moduleKeys, stdRoot: STD_ROOT, macroDecorators,
+      snapshot, project: client.currentProject, moduleKeys, stdRoot: STD_ROOT,
       modules: [{ file: join(dir, targetFile), moduleKey: moduleKeys[join(dir, targetFile)], role: "user", allowTopLevelAwait: true }],
     });
     return result;
@@ -85,14 +86,14 @@ async function emitWithMacroDecorators(files, targetFile, macroDecorators) {
 
 describe("TIR of the real checker: clean auto-accessor & decorated getter lowering", () => {
   it("undecorated accessor emits hidden typed m$storage + getter + setter, with NO dead DECL_FIELD(m)", async () => {
-    const res = await emitWithMacroDecorators({
+    const res = await emit({
       "store.ts": `
         export class Store {
           accessor count: number = 10;
           plain: string = "ok";
         }
       `,
-    }, "store.ts", []);
+    }, "store.ts");
     assert.equal(res.ok, true, JSON.stringify(res.ok ? [] : res.diagnostics));
     const tir = res.tirSeg;
     assert.equal(tir.hasMacroCalls, false);
@@ -111,10 +112,11 @@ describe("TIR of the real checker: clean auto-accessor & decorated getter loweri
   });
 
   it("decorated @tracked accessor & @cached getter emit hidden TY_UNKNOWN m$storage + TK_DECORATOR, rewritable locally via DecoratorView", async () => {
-    const res = await emitWithMacroDecorators({
+    const res = await emit({
       "marks.ts": `
-        export function tracked<T, V>(_target: ClassAccessorDecoratorTarget<T, V>, _ctx: ClassAccessorDecoratorContext<T, V>): void {}
-        export function cached<T, V>(_target: (this: T) => V, _ctx: ClassGetterDecoratorContext<T, V>): void {}
+        import { atCaller } from "lith:macro";
+        export function tracked<T, V>(_target: ClassAccessorDecoratorTarget<T, V>, _ctx: ClassAccessorDecoratorContext<T, V>): void { if (atCaller) return; }
+        export function cached<T, V>(_target: (this: T) => V, _ctx: ClassGetterDecoratorContext<T, V>): void { if (atCaller) return; }
       `,
       "store.ts": `
         import { tracked, cached } from "./marks.js";
@@ -123,10 +125,7 @@ describe("TIR of the real checker: clean auto-accessor & decorated getter loweri
           @cached get doubled(): number { return this.count * 2; }
         }
       `,
-    }, "store.ts", [
-      makeDefKey(makeModuleKey("demo", "marks.ts"), "tracked"),
-      makeDefKey(makeModuleKey("demo", "marks.ts"), "cached"),
-    ]);
+    }, "store.ts");
     assert.equal(res.ok, true, JSON.stringify(res.ok ? [] : res.diagnostics));
     const tir = res.tirSeg;
     assert.equal(tir.hasMacroCalls, true);
@@ -181,8 +180,8 @@ describe("TIR of the real checker: clean auto-accessor & decorated getter loweri
   });
 
   it("a decorated setter reads as a setter, alone or beside a getter; only `accessor m` reads as an accessor (F62)", async () => {
-    const res = await emitWithMacroDecorators({
-      "marks.ts": `export function mark(_target: unknown, _ctx: DecoratorContext): void {}`,
+    const res = await emit({
+      "marks.ts": `import { atCaller } from "lith:macro"; export function mark(_target: unknown, _ctx: DecoratorContext): void { if (atCaller) return; }`,
       "store.ts": `
         import { mark } from "./marks.js";
         export class Store {
@@ -195,7 +194,7 @@ describe("TIR of the real checker: clean auto-accessor & decorated getter loweri
           @mark accessor auto: number = 1;
         }
       `,
-    }, "store.ts", [makeDefKey(makeModuleKey("demo", "marks.ts"), "mark")]);
+    }, "store.ts");
     assert.equal(res.ok, true, JSON.stringify(res.ok ? [] : res.diagnostics));
     const work = WorkSeg.fromTir(res.tirSeg);
     const seen = [];
@@ -216,13 +215,13 @@ describe("TIR of the real checker: clean auto-accessor & decorated getter loweri
     ]);
   });
 
-  it("a macro decorator listed under its barrel export (named re-export or export *) is admitted, not TSS1020", async () => {
+  it("a macro decorator behind a barrel (named re-export or export *) is admitted, not TSS1020", async () => {
     for (const barrel of [`export { tracked } from "./internal.js";`, `export * from "./internal.js";`]) {
-      const res = await emitWithMacroDecorators({
-        "internal.ts": `export function tracked<T, V>(_t: ClassAccessorDecoratorTarget<T, V>, _c: ClassAccessorDecoratorContext<T, V>): void {}`,
+      const res = await emit({
+        "internal.ts": `import { atCaller } from "lith:macro"; export function tracked<T, V>(_t: ClassAccessorDecoratorTarget<T, V>, _c: ClassAccessorDecoratorContext<T, V>): void { if (atCaller) return; }`,
         "index.ts": barrel,
         "store.ts": `import { tracked } from "./index.js"; export class S { @tracked accessor x: number = 1; }`,
-      }, "store.ts", [makeDefKey(makeModuleKey("demo", "index.ts"), "tracked")]);
+      }, "store.ts");
       assert.equal(res.ok, true, `${barrel}: ${JSON.stringify(res.ok ? [] : res.diagnostics)}`);
       const work = WorkSeg.fromTir(res.tirSeg);
       let decorators = 0;
@@ -231,11 +230,11 @@ describe("TIR of the real checker: clean auto-accessor & decorated getter loweri
     }
   });
 
-  it("unregistered decorators are still rejected with TSS1020", async () => {
-    const res = await emitWithMacroDecorators({
+  it("decorators that are no macro are still rejected with TSS1020", async () => {
+    const res = await emit({
       "marks.ts": `export function unknownDec(_t: unknown, _c: ClassAccessorDecoratorContext): void {}`,
       "store.ts": `import { unknownDec } from "./marks.js"; export class S { @unknownDec accessor x = 1; }`,
-    }, "store.ts", []);
+    }, "store.ts");
     assert.equal(res.ok, false);
     assert.ok(res.diagnostics.some((d) => d.code === "TSS1020"), JSON.stringify(res.diagnostics));
   });

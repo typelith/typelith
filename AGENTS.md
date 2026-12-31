@@ -8,7 +8,7 @@ Rules for everyone who changes this repository, people and coding agents. How to
 |---|---|
 | `packages/compiler` | The compiler: `fe` (TypeScript to TIR to HIR), `mir` (lowering, analysis, optimization), `emit` (LLVM IR), `driver` (projects, cache, link, watch) |
 | `tsrs`, `crates/lith-checker` | The TypeScript checker, a Rust port that is linked into `lith`: pinned upstream, patch, and the module `lith:native:checker` ([docs](docs/architecture/compiler.md#front-end)); `crates/lith-checker/host` is `lith:native:compiler`, the Rust beside the checker |
-| `packages/std` | The standard library in TypeScript |
+| `packages/std` | The standard library in TypeScript; its macros are in `packages/std/macros` |
 | `packages/host-native` | Files, processes, threads and LLVM for the compiler, and the entry of `lith` |
 | `packages/host-node` | What tests and tools need to run modules of the compiler and `lith:*` programs in Node |
 | `packages/lapis*`, `crates/lapis*` | Lapis UI: components, JSX compiler, editor, renderer, windows |
@@ -21,7 +21,7 @@ Rules for everyone who changes this repository, people and coding agents. How to
 
 - **No silent difference from JavaScript.** A program behaves as on V8, or it is refused at compile time, or it throws a `TypeError` that can be caught. A wanted difference is listed in [docs/language/deviations.md](docs/language/deviations.md) with a program that fixes it.
 - **No false green.** Never skip a test, loosen an assertion or remove a case to make a check pass. What did not run is reported as not run.
-- **No dialect.** The input is TypeScript. No directives such as `"use native"`, no decorators for the compiler's sake, no bridge to a JavaScript engine.
+- **No dialect.** The input is TypeScript. No directives such as `"use native"`, no decorators for the compiler's sake, no bridge to a JavaScript engine. Import attributes are standard syntax: `with { type: "macro" }` marks a [macro file](docs/language/macros.md).
 - **No recognition by name.** Decide by structured data, never by a prefix or a pattern of a symbol or file name.
 - **`unsafe` stays in its place.** Calls across a foreign boundary live in `lith-core`, those of windows and platforms in `lapis-host`, those of Metal in `lapis-gpu`. The modules named by the `unsafe-boundary` check keep `#![forbid(unsafe_code)]`. A new `unsafe` block says in a `// SAFETY:` comment why it is sound.
 - `lith:ffi` is opened by a project with `"lith.ffi"` in `compilerOptions.lib`. The compiler and the standard library do not import it. `lith:internal:*` is for the toolchain only.

@@ -1,4 +1,4 @@
-import { macroKeys } from "./macro-keys.gen.js";
+import { macroKeys } from "./macro-keys.js";
 import type { ResourceReader } from "#resources";
 import { compileRecipe, parseTransformFunctions, transformName } from "@lapisui/core/compiler-contracts";
 import type { Recipe } from "@lapisui/core/compiler-contracts";
@@ -32,6 +32,8 @@ import { expandDecorator, checkModuleReactiveDx } from "./macro/decorators.js";
 import { checkControlChildren, checkHandlerAttrs, checkStructuralChildren } from "./macro/dx-checks.js";
 import { dynamicClassMessage } from "./dx-messages.js";
 import {
+  defineFinalize,
+  defineMacro,
   makeDefKey,
   makeModuleKey,
   posixDirname,
@@ -265,7 +267,8 @@ function resolveThemeWithReaders(
 
 function themeOptions(options: unknown, project: MacroProject) {
   const opts = objectOf(options), root = opts?.["root"];
-  return { themeOpt: opts?.["theme"], root: typeof root === "string" ? root : project.dir || undefined };
+  const rooted = (path: unknown): unknown => typeof path === "string" ? project.rooted(path) : path;
+  return { themeOpt: rooted(opts?.["theme"]), root: typeof root === "string" ? project.rooted(root) : project.dir || undefined };
 }
 
 class MacroValidator {
@@ -1398,40 +1401,24 @@ function expandCall(ctx: TirMacroContext, validator: MacroValidator): void {
   }
 }
 
-// Static assets are resolved by the compiler. The macro diagnoses Web-only APIs.
-function expandImportTrigger(ctx: TirMacroContext): void {
-  const { reader } = ctx;
-  const imp = reader.getImport(ctx.importIndex);
-  if (imp.moduleKey === "@lapisui/core:src/compiler-runtime.ts") {
-    ctx.reportError(ctx.site, "@lapisui/core/compiler-runtime is reserved for compiler-generated collections");
-    return;
-  }
-  if (imp.defKey === DEF_JSX) {
+const PREPARED = {};
+/** What a module with JSX gets once, before the first element of it expands. */
+function prepareModule(ctx: TirMacroContext): void {
+  ctx.shared(PREPARED, () => {
     lazyPropsDestructuring(ctx);
     checkModuleReactiveDx(ctx, true);
-    return;
-  }
-  if (imp.moduleKey === "@lapisui/core:src/web.ts") {
-    emitContribution(ctx, `req:web:${reader.moduleKey}:import`, {
-      kind: "requires",
-      target: "web",
-      file: reader.moduleKey,
-      line: 1,
-      column: 1,
-      message: "@lapisui/core/web is unavailable on the native target",
-    });
-    return;
-  }
+    return true;
+  });
 }
 
-// ---- Public macro(ctx) entry ----
+// ---- The macros ----
 
-export function macro(ctx: TirMacroContext): void {
-  if (ctx.importIndex >= 0) {
-    expandImportTrigger(ctx);
-    return;
-  }
+function expand(ctx: TirMacroContext): void {
   const kind = ctx.reader.kindOf(ctx.site);
+  if (kind === TK_JSX_ELEM || kind === TK_JSX_FRAG) {
+    prepareModule(ctx);
+    if (ctx.reader.kindOf(ctx.site) !== kind) return; // it stands elsewhere now, and is found there
+  }
   if (kind === TK_DECORATOR) {
     expandDecorator(ctx);
     return;
@@ -1481,6 +1468,24 @@ export function macro(ctx: TirMacroContext): void {
   }
 }
 
+type Macro = (...args: readonly unknown[]) => unknown;
+// Each stands behind the function of @lapisui/core with its name (packages/lapis/src/macros-native.ts), which has the types.
+export const a11y = defineMacro<Macro>(expand);
+export const batched = defineMacro<Macro>(expand);
+export const cached = defineMacro<Macro>(expand);
+export const cls = defineMacro<Macro>(expand);
+export const compositorFn = defineMacro<Macro>(expand);
+export const derive = defineMacro<Macro>(expand);
+export const effect = defineMacro<Macro>(expand);
+export const iconOf = defineMacro<Macro>(expand);
+export const jsx = defineMacro<Macro>(expand);
+export const keyframes = defineMacro<Macro>(expand);
+export const onMount = defineMacro<Macro>(expand);
+export const signal = defineMacro<Macro>(expand);
+export const styleOf = defineMacro<Macro>(expand);
+export const tracked = defineMacro<Macro>(expand);
+export const variants = defineMacro<Macro>(expand);
+
 // ---- Public finalize(ctx) entry: synthetic prelude TIR module ----
 
 function emitNumArray(editor: TirEditor, values: readonly number[]): ExprId {
@@ -1500,7 +1505,7 @@ function emitCallStmt(editor: TirEditor, defKey: DefKey, args: readonly ExprId[]
   editor.appendModuleStmt(editor.exprStmt(editor.callDef(defKey, args, [], voidTy)));
 }
 
-export function finalize(ctx: TirFinalizeContext): void {
+function writeSetup(ctx: TirFinalizeContext): void {
   const { editor } = ctx;
   const opts = objectOf(ctx.options);
   const unknownClass = opts?.["unknownClass"];
@@ -1697,3 +1702,5 @@ export function finalize(ctx: TirFinalizeContext): void {
     editor.arrowFn(init, NO_DEF, editor.block(setup), []),
   ]);
 }
+
+export const finalize = defineFinalize(writeSetup);

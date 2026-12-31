@@ -1,7 +1,6 @@
 // Project configuration (driver/project/lith-config.ts):
-// - Single unified `package.json` `"lith"` parser (`driver/project/lith-config.ts`): `lib`, `locales`, `macro` & `macros`.
+// - Single unified `package.json` `"lith"` parser (`driver/project/lith-config.ts`): `lib`, `locales` & `macros`.
 // - End-to-end `lith run` using `package.json` `"lith": { "lib": "..." }` WITHOUT CLI `--lib` (and CLI `--lib` overrides).
-// - rejection of `storage` / `storageDecorators`.
 // - `Toolchain.cpu/features` from `.a` manifest `runtime` row.
 import assert from 'node:assert/strict';
 import { copyFileSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -9,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { programLocales } from '../src/driver/project/intl-data.ts';
-import { discoverMacros, parseLithConfig, publishedFor, resolveProjectLibs, tooNewPackages } from '../src/driver/project/lith-config.ts';
+import { macroOptionsOf, parseLithConfig, publishedFor, resolveProjectLibs, tooNewPackages } from '../src/driver/project/lith-config.ts';
 import { checkArchiveSources, resolveToolchain, rustTriple } from '../src/driver/project/prefix.ts';
 import { factoryArchive } from './support/factory-archive.mjs';
 import { runLith } from './support/lith.mjs';
@@ -26,35 +25,19 @@ function memFs(files) {
   };
 }
 
-test('parseLithConfig validates lib, locales, the macro manifest, and rejects storage/storageDecorators', () => {
+test('parseLithConfig validates lib, locales and the options of macros, and refuses the manifest of macros', () => {
   const cfg = parseLithConfig('/app/package.json', {
     lith: {
       lib: './libs/custom.a',
       locales: ['en', 'zh-CN', 'en'],
-      macro: {
-        entry: './src/macro.ts',
-        triggers: ['pkg:api.ts#sql'],
-        imports: ['pkg:api.ts#jsx'],
-        decorators: ['pkg:api.ts#tracked'],
-        finalize: true,
-      },
       macros: { 'my-macro': { debug: true } },
     },
   });
   assert.deepEqual(cfg.lib, ['./libs/custom.a']);
   assert.deepEqual(cfg.locales, ['en', 'zh-CN']);
-  assert.equal(cfg.macro.entry, './src/macro.ts');
-  assert.equal(cfg.macro.finalize, true);
-  assert.deepEqual(cfg.macro.decorators, ['pkg:api.ts#tracked']);
+  assert.deepEqual(cfg.macros, { 'my-macro': { debug: true } });
 
-  assert.throws(
-    () => parseLithConfig('/app/package.json', { lith: { macro: { entry: './m.ts', storage: {} } } }),
-    /storage\/storageDecorators is not supported/,
-  );
-  assert.throws(
-    () => parseLithConfig('/app/package.json', { lith: { macro: { entry: './m.ts', storageDecorators: {} } } }),
-    /storage\/storageDecorators is not supported/,
-  );
+  assert.throws(() => parseLithConfig('/app/package.json', { lith: { macro: { entry: './m.ts' } } }), /"lith\.macro" is not supported/);
   assert.throws(
     () => parseLithConfig('/app/package.json', { lith: { locales: [] } }),
     /BCP 47/,
@@ -66,71 +49,21 @@ test('parseLithConfig validates lib, locales, the macro manifest, and rejects st
   );
 });
 
-test('discoverMacros finds npm dependencies, devDependencies (root only), and validates options', () => {
-  const fs = memFs({
-    '/proj/package.json': JSON.stringify({
-      name: 'app',
-      dependencies: { 'dep-a': 'file:../dep-a' },
-      devDependencies: { 'dev-macro': '^1.0.0' },
-      lith: { macros: { 'dev-macro': { strict: true } } },
-    }),
-    '/proj/src/main.ts': 'export const x = 1;',
-    '/dep-a/package.json': JSON.stringify({
-      name: 'dep-a',
-      lith: {},
-      dependencies: { 'nested-macro': 'file:../nested-macro' },
-      devDependencies: { 'ignored-dev': 'file:../ignored-dev' },
-    }),
-    '/nested-macro/package.json': JSON.stringify({
-      name: 'nested-macro',
-      lith: { macro: { entry: './entry.ts', triggers: ['nested-macro:api.ts#tag'], finalize: true } },
-    }),
-    '/nested-macro/entry.ts': 'export function macro() {}',
-    '/ignored-dev/package.json': JSON.stringify({
-      name: 'ignored-dev',
-      lith: { macro: { entry: './entry.ts' } },
-    }),
-    '/ignored-dev/entry.ts': 'export function macro() {}',
-    '/proj/node_modules/dev-macro/package.json': JSON.stringify({
-      name: 'dev-macro',
-      lith: { macro: { entry: './index.ts' } },
-    }),
-    '/proj/node_modules/dev-macro/index.ts': 'export function macro() {}',
-  });
-  const found = discoverMacros(fs, '/proj/src/main.ts');
-  assert.deepEqual(found.map((m) => m.name), ['dev-macro', 'nested-macro']);
-  assert.deepEqual(found[0].options, { strict: true });
-  assert.equal(found[1].finalize, true);
-  assert.deepEqual(found[1].triggers, ['nested-macro:api.ts#tag']);
+test('macroOptionsOf gives the options of the project by package, and refuses those of a package that is not installed', () => {
+  const files = {
+    '/proj/package.json': JSON.stringify({ name: 'app', dependencies: { '@example/ui': '1' }, lith: { macros: { '@example/ui': { strict: true } } } }),
+    '/proj/src/main.ts': '',
+    '/proj/node_modules/@example/ui/package.json': JSON.stringify({ name: '@example/ui' }),
+  };
+  assert.deepEqual(macroOptionsOf(memFs(files), '/proj/src/main.ts'), { '@example/ui': { strict: true } });
+  delete files['/proj/node_modules/@example/ui/package.json'];
+  assert.throws(() => macroOptionsOf(memFs(files), '/proj/src/main.ts'), /configures @example\/ui, which is not an installed package/);
 });
 
-test('file: archives use the installed macro even after the tarball is removed', () => {
-  for (const archive of [true, false]) {
-    const files = {
-      '/proj/package.json': JSON.stringify({ dependencies: { '@example/compiler': 'file:./dist/compiler.tgz' } }),
-      '/proj/main.ts': '',
-      '/proj/node_modules/@example/compiler/package.json': JSON.stringify({
-        name: '@example/compiler', lith: { macro: { entry: './macro.ts' } },
-      }),
-      '/proj/node_modules/@example/compiler/macro.ts': 'export function macro() {}',
-    };
-    if (archive) files['/proj/dist/compiler.tgz'] = 'packed';
-    assert.deepEqual(discoverMacros(memFs(files), '/proj/main.ts').map(m => m.id), ['@example/compiler:macro.ts#macro']);
-  }
-});
-
-test('unknown "lith" / "lith.macro" keys are errors in the project; dependencies keep other tools\' keys', () => {
+test('unknown "lith" keys are errors in the project; dependencies keep other tools\' keys', () => {
   assert.throws(() => parseLithConfig('/app/package.json', { lith: { locale: ['en'] } }), /"lith" has unknown key "locale"/);
-  assert.throws(
-    () => parseLithConfig('/app/package.json', { lith: { macro: { entry: './m.ts', trigger: ['a:b.ts#c'] } } }),
-    /"lith.macro" has unknown key "trigger"/,
-  );
-  assert.throws(
-    () => parseLithConfig('/dep/package.json', { lith: { macro: { entry: './m.ts', finalise: true } } }, false),
-    /"lith.macro" has unknown key "finalise"/,
-  );
   assert.deepEqual(parseLithConfig('/dep/package.json', { lith: { plugin: './p.mjs' } }, false), {
-    lib: undefined, editorTypes: undefined, locales: undefined, macro: undefined, macros: undefined, db: undefined, commands: undefined,
+    lib: undefined, editorTypes: undefined, locales: undefined, macros: undefined, db: undefined, commands: undefined,
   });
   assert.deepEqual(parseLithConfig("/dep/package.json", { lith: { commands: { greet: "./cmd.ts" } } }, false)?.commands, { greet: "./cmd.ts" });
   assert.throws(() => parseLithConfig("/dep/package.json", { lith: { commands: { greet: 1 } } }, false), /"lith.commands" must map command names to module paths/);
@@ -147,17 +80,6 @@ test('"lith.sourceLocale" and "lith.i18n" are read with their types checked', ()
   assert.throws(() => parse({ i18n: { catalog: 'po' } }), /"lith\.i18n" has unknown key "catalog"/);
   assert.throws(() => parse({ i18n: { catalogs: 'po' } }), /containing \{locale\}/);
   assert.throws(() => parse({ i18n: { missing: 'ignore' } }), /"lith\.i18n\.missing" must be/);
-});
-
-test('discoverMacros is transitive through dependencies without a "lith" field', () => {
-  const fs = memFs({
-    '/proj/package.json': JSON.stringify({ name: 'app', dependencies: { 'ui-kit': 'file:../ui-kit' } }),
-    '/proj/src/main.ts': 'export const x = 1;',
-    '/ui-kit/package.json': JSON.stringify({ name: 'ui-kit', dependencies: { 'kit-macro': 'file:../kit-macro' } }),
-    '/kit-macro/package.json': JSON.stringify({ name: 'kit-macro', lith: { macro: { entry: './entry.ts' } } }),
-    '/kit-macro/entry.ts': 'export function macro() {}',
-  });
-  assert.deepEqual(discoverMacros(fs, '/proj/src/main.ts').map((m) => m.name), ['kit-macro']);
 });
 
 test('programLocales consumes unified lith-config parser', () => {

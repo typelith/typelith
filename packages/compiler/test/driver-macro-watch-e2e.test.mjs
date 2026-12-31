@@ -24,11 +24,9 @@ before(() => {
   const app = mkdtempSync(join(tmpdir(), 'lith-macro-first-')), pkg = join(app, 'node_modules', 'first-macro');
   try {
     mkdirSync(pkg, { recursive: true });
-    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'first-macro', type: 'module', exports: { './api': './api.ts' },
-      lith: { macro: { entry: './macro.ts', triggers: ['first-macro:api.ts#greeting'] } } }));
-    writeFileSync(join(pkg, 'api.ts'), 'export function greeting(): string { return ""; }\n');
-    writeFileSync(join(pkg, 'macro.ts'), `interface Ctx { project: { readText(path: string): string | undefined }; editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
-export function macro(ctx: Ctx): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), (ctx.project.readText("none") ?? "first").trim())); }
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'first-macro', type: 'module', exports: { './api': './api.ts' } }));
+    writeFileSync(join(pkg, 'api.ts'), 'export { greeting } from "./macro.js" with { type: "macro" };\n');
+  writeFileSync(join(pkg, 'macro.ts'), `import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const greeting = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), (ctx.project.readText("none") ?? "first").trim())); }
 `);
     writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'first-app', type: 'module', dependencies: { 'first-macro': '0.0.0' } }));
     writeFileSync(join(app, 'main.ts'), 'import { greeting } from "first-macro/api";\nsetInterval(() => { console.error("text=" + greeting()); }, 10);\n');
@@ -57,14 +55,12 @@ test('lith watch: editing a project file a macro read re-expands its call sites 
       name: 'greet-macro',
       type: 'module',
       exports: { './api': './api.ts' },
-      lith: { macro: { entry: './macro.ts', triggers: ['greet-macro:api.ts#greeting'] } },
     }));
-    writeFileSync(join(pkg, 'api.ts'), 'export function greeting(): string { return ""; }\n');
+    writeFileSync(join(pkg, 'api.ts'), 'export { greeting } from "./macro.js" with { type: "macro" };\n');
     writeFileSync(join(pkg, 'macro.ts'), `
-interface Ctx { options: { file: string }; project: { readText(path: string): string | undefined }; editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
-export function macro(ctx: Ctx): void {
-  const text = ctx.project.readText(ctx.options.file) ?? "(none)";
-  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), text.trim()));
+import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const greeting = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void {
+  const text = ctx.project.readText((ctx.options as { file: string }).file) ?? "(none)";
+  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), text.trim()));
 }
 `);
     writeFileSync(join(app, 'package.json'), JSON.stringify({
@@ -111,10 +107,9 @@ test('lith watch: the edit that first imports a macro loads it; before that a br
     mkdirSync(pkg, { recursive: true });
     writeFileSync(join(pkg, 'package.json'), JSON.stringify({
       name: 'greet-macro', type: 'module', exports: { './api': './api.ts' },
-      lith: { macro: { entry: './macro.ts', triggers: ['greet-macro:api.ts#greeting'] } },
     }));
-    writeFileSync(join(pkg, 'api.ts'), 'export function greeting(): string { return ""; }\n');
-    const broken = 'export function macro(ctx: number): void { const wrong: string = ctx; }\n';
+    writeFileSync(join(pkg, 'api.ts'), 'export { greeting } from "./macro.js" with { type: "macro" };\n');
+    const broken = 'import { defineMacro } from "@typelith/compiler/macro-sdk"; export const greeting = defineMacro<() => string>(expand); function expand(ctx: number): void { const wrong: string = ctx; }\n';
     writeFileSync(join(pkg, 'macro.ts'), broken);
     writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'greet-app', type: 'module', dependencies: { 'greet-macro': '0.0.0' } }));
     const main = join(app, 'main.ts');
@@ -134,9 +129,8 @@ test('lith watch: the edit that first imports a macro loads it; before that a br
       writeFileSync(main, 'import { greeting } from "greet-macro/api";\nsetInterval(() => { console.error("text=" + greeting()); }, 10);\n');
       await waitForMatch(() => stderr, /the macros did not build/, COLD_START_MS);
       writeFileSync(join(pkg, 'macro.ts'), `
-interface Ctx { editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
-export function macro(ctx: Ctx): void {
-  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), "loaded"));
+import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const greeting = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void {
+  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), "loaded"));
 }
 `);
       await waitForMatch(() => stderr, /text=loaded/, COLD_START_MS);
@@ -152,13 +146,11 @@ test('lith watch: a file a macro looked for above the project does not make the 
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const app = join(root, 'app'), pkg = join(app, 'node_modules', 'above-macro');
   mkdirSync(pkg, { recursive: true });
-  writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'above-macro', type: 'module', exports: { './api': './api.ts' },
-    lith: { macro: { entry: './macro.ts', triggers: ['above-macro:api.ts#greeting'] } } }));
-  writeFileSync(join(pkg, 'api.ts'), 'export function greeting(): string { return ""; }\n');
-  writeFileSync(join(pkg, 'macro.ts'), `interface Ctx { project: { readText(path: string): string | undefined }; editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
-export function macro(ctx: Ctx): void {
+  writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'above-macro', type: 'module', exports: { './api': './api.ts' } }));
+  writeFileSync(join(pkg, 'api.ts'), 'export { greeting } from "./macro.js" with { type: "macro" };\n');
+  writeFileSync(join(pkg, 'macro.ts'), `import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const greeting = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void {
   const text = ctx.project.readText("../package.json") ?? "nothing above";
-  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), text.trim()));
+  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), text.trim()));
 }
 `);
   writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'above-app', type: 'module', dependencies: { 'above-macro': '0.0.0' } }));
@@ -197,15 +189,13 @@ test('lith watch: an edit of a macro expands its call sites again, and a macro t
   mkdirSync(pkg, { recursive: true });
   mkdirSync(join(app, 'node_modules'));
   symlinkSync(pkg, join(app, 'node_modules', 'greet-macro'), process.platform === 'win32' ? 'junction' : 'dir');
-  writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'greet-macro', type: 'module', exports: { './api': './api.ts' },
-    lith: { macro: { entry: './macro.ts', triggers: ['greet-macro:api.ts#greeting'] } } }));
-  writeFileSync(join(pkg, 'api.ts'), 'export function greeting(): string { return ""; }\n');
+  writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'greet-macro', type: 'module', exports: { './api': './api.ts' } }));
+  writeFileSync(join(pkg, 'api.ts'), 'export { greeting } from "./macro.js" with { type: "macro" };\n');
   // The text is in a file that the macro imports: every file of the macro program counts, not only its entry
   const words = (value) => writeFileSync(join(pkg, 'words.ts'), `export const word: string = ${value};\n`);
   words('"one"');
   writeFileSync(join(pkg, 'macro.ts'), `import { word } from "./words.ts";
-interface Ctx { editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
-export function macro(ctx: Ctx): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), word)); }
+import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const greeting = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), word)); }
 `);
   writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'greet-app', type: 'module', dependencies: { 'greet-macro': 'workspace:*' } }));
   const main = join(app, 'main.ts');
@@ -251,20 +241,17 @@ async function macroRecovery(inspect) {
       name: 'greet-macro',
       type: 'module',
       exports: { './api': './api.ts' },
-      lith: { macro: { entry: './macro.ts', triggers: ['greet-macro:api.ts#greeting'], finalize: true } },
     }));
-    writeFileSync(join(pkg, 'api.ts'), 'export function greeting(name: string): string { return name; }\n');
+    writeFileSync(join(pkg, 'api.ts'), 'export { greeting } from "./macro.js" with { type: "macro" };\n');
     writeFileSync(join(pkg, 'macro.ts'), `
-interface Project { readText(path: string): string | undefined; inspect?: boolean }
-interface Ctx { site: number; project: Project; reader: { readCallArgs(site: number): readonly number[]; readStr(node: number): string }; editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
-export function macro(ctx: Ctx): void {
-  const name = ctx.reader.readStr(ctx.reader.readCallArgs(ctx.site)[0]!);
+import { TK_CALL, TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const greeting = defineMacro<(name: string) => string>(expand); function expand(ctx: TirMacroContext): void {
+  const name = ctx.reader.readStr(ctx.reader.readCallArgs(ctx.reader.at(ctx.site, TK_CALL))[0]!);
   const text = ctx.project.readText("data/" + name);
   if (text === undefined) throw new Error("no text " + name);
   if (text.startsWith("bad")) throw new Error("bad text " + name);
-  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), text.trim()));
+  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), text.trim()));
 }
-export function finalize(ctx: { project: Project }): void {
+import { defineFinalize, type TirFinalizeContext } from "@typelith/compiler/macro-sdk"; export const finalize = defineFinalize(finish); function finish(ctx: TirFinalizeContext): void {
   const name = ctx.project.readText("data/index.txt")!.trim();
   const text = ctx.project.readText("data/" + name);
   if (text === undefined) throw new Error("no final " + name);
@@ -357,10 +344,9 @@ test('a file that a macro reads for the first time and that is saved before its 
   const app = mkdtempSync(join(tmpdir(), 'lith-macro-new-')), pkg = join(app, 'node_modules/new-macro'), text = join(app, 'texts/greeting.txt'), main = join(app, 'main.ts');
   t.after(() => rmSync(app, { recursive: true, force: true }));
   for (const dir of [pkg, join(app, 'texts')]) mkdirSync(dir, { recursive: true });
-  writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'new-macro', type: 'module', exports: { './api': './api.ts' }, lith: { macro: { entry: './macro.ts', triggers: ['new-macro:api.ts#greeting'] } } }));
-  writeFileSync(join(pkg, 'api.ts'), 'export function greeting(): string { return ""; }\n');
-  writeFileSync(join(pkg, 'macro.ts'), `interface Ctx { project: { readText(path: string): string | undefined }; editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
-export function macro(ctx: Ctx): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), ctx.project.readText("texts/greeting.txt") ?? "none")); }
+  writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'new-macro', type: 'module', exports: { './api': './api.ts' } }));
+  writeFileSync(join(pkg, 'api.ts'), 'export { greeting } from "./macro.js" with { type: "macro" };\n');
+  writeFileSync(join(pkg, 'macro.ts'), `import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const greeting = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), ctx.project.readText("texts/greeting.txt") ?? "none")); }
 `);
   writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'new-app', type: 'module', dependencies: { 'new-macro': '0.0.0' } }));
   writeFileSync(text, 'old');

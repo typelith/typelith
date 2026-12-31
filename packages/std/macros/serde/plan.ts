@@ -1,41 +1,34 @@
 // One wire level at a time. Standalone plans include all selection data. The native emitter
 // defers queries that can intern interface bodies or reject a later arm until it reaches them.
-import { allowsUndefined } from "../../../structure.ts";
-import { splitDefKey, type LocalTypeId as Ty } from "../../../../hir/ids.ts";
 import {
-  TypeTable, type ObjectMember, TY_TPARAM, TY_UNKNOWN, TY_ARRAY, TY_IFACE, TY_OBJECT, TY_UNION, TY_LIT, TY_NUMBER, TY_FUNC, TY_CLASS, TY_BIGINT,
-  TY_NULL, TY_UNDEFINED, TY_TUPLE, MEM_OPTIONAL, MEM_METHOD, TUP_REQ, TUP_REST,
-} from "../../../../hir/types/types.ts";
-import type { LocalProgramTypeContext } from "../../../assemble/type-import.ts";
-import { jsonDiscriminant, jsonKind } from "./json-union.ts";
-import { type optionsOf, Unsupported } from "./serde-options.ts";
-import type { StdBindEnv } from "../../t5/t5-stdbind.ts";
+  MACH_F32, MACH_I32, TY_MACHINE, MEM_METHOD, MEM_OPTIONAL, TUP_REQ, TUP_REST, TY_ARRAY, TY_BIGINT, TY_CLASS, TY_FUNC, TY_IFACE, TY_LIT, TY_NULL, TY_NUMBER, TY_OBJECT, TY_TPARAM, TY_TUPLE,
+  TY_UNDEFINED, TY_UNION, TY_UNKNOWN, type LocalTypeId as Ty, type ObjectMember, type TypeQueries,
+} from "@typelith/compiler/macro-sdk";
+import { type optionsOf, Unsupported } from "./options.ts";
+import { jsonDiscriminant, jsonKind } from "./union.ts";
 
 type Options = ReturnType<typeof optionsOf>;
 export type Literal = string | number | boolean;
 type Group = { kind: string; arms: Ty[] };
+/** How wide a number is declared to be; `checked`: not every value of its kind fits. */
+export interface Width { readonly kind: "float" | "signed" | "unsigned"; readonly bits: 32 | 64 | undefined; readonly checked: boolean }
+const DOUBLE: Width = { kind: "float", bits: 64, checked: false }, ANY_SIZE: Width = { kind: "signed", bits: undefined, checked: false };
+
+/** The library classes with a form of their own on the wire. */
+const BUILTINS: ReadonlySet<string> = new Set(["URL", "Uint8Array", "Map", "Set", "Temporal.Instant", "Temporal.ZonedDateTime", "Temporal.PlainDate", "Temporal.PlainTime",
+  "Temporal.PlainDateTime", "Temporal.PlainYearMonth", "Temporal.PlainMonthDay", "Temporal.Duration"]);
 
 // A later field or tuple element must not preempt an earlier child or cursor diagnostic.
 export function checkPlan(error: string | undefined) {
   if (error !== undefined) throw new Unsupported(error);
 }
 
-export function createSerdePlanner(t: TypeTable, ctx: LocalProgramTypeContext, env: StdBindEnv, any: Ty, timing: "complete" | "deferred" = "complete") {
+export function createSerdePlanner(t: TypeQueries, any: Ty, timing: "complete" | "deferred" = "complete") {
   const defer = timing === "deferred";
   const tags = new Map([["null", 1], ["boolean", 2], ["number", 3], ["bigint", 4], ["string", 5], ["array", 7], ["object", 8]]);
-  const raw = (id: Ty) => t.getType(TypeTable.unwrapLocalType(t, id));
-  const entry = (id: Ty) => {
-    const a = raw(id);
-    if (a?.tag !== TY_IFACE) return a;
-    const body = ctx.expandIface(a.def, a.typeArgs);
-    return body === undefined ? undefined : raw(body);
-  };
-  function member(id: Ty, name: string) {
-    const a = raw(id);
-    const struct = a?.tag === TY_CLASS ? ctx.expandNominalStructure(a.def, a.typeArgs) : id;
-    const b = struct && entry(struct);
-    return b && b.tag === TY_OBJECT ? b.members.find(m => m.name === name)?.type : undefined;
-  }
+  const raw = (id: Ty) => t.getType(t.unaliased(id));
+  const entry = (id: Ty) => t.structureOf(id);
+  const member = (id: Ty, name: string) => t.getPropertiesOf(id).find(m => m.name === name)?.type;
   function callable(ty: Ty) {
     const row = raw(ty);
     return row?.tag === TY_FUNC ? row : undefined;
@@ -56,24 +49,24 @@ export function createSerdePlanner(t: TypeTable, ctx: LocalProgramTypeContext, e
     }
     return true;
   }
-  const optional = (id: Ty): boolean => allowsUndefined(t, id, false);
+  const optional = (id: Ty): boolean => t.allowsUndefined(id);
   function builtin(ty: Ty, global: boolean) {
     const b = raw(ty);
     if (global || (b?.tag !== TY_CLASS && b?.tag !== TY_IFACE)) return "";
-    const { moduleKey, declPath } = splitDefKey(b.def);
-    // Interface expansion imports canonical implementation classes. PlainDate's public binding is Temporal.PlainDate.
-    const lib = env.libModules.has(moduleKey);
-    for (const path of ["URL", "Uint8Array", "Map", "Set", "Temporal.Instant", "Temporal.ZonedDateTime",
-      "Temporal.PlainDate", "Temporal.PlainTime", "Temporal.PlainDateTime", "Temporal.PlainYearMonth",
-      "Temporal.PlainMonthDay", "Temporal.Duration"]) {
-      if (lib ? declPath === path : env.index.lib.get(path)?.def === b.def) return path;
-    }
-    return "";
+    const name = t.libraryName(t.canonicalDef(b.def));
+    return name !== undefined && BUILTINS.has(name) ? name : "";
   }
   function typeArg(ty: Ty, index: number) {
     const b = raw(ty);
     if (b?.tag !== TY_CLASS && b?.tag !== TY_IFACE) throw new Unsupported("expected nominal type");
     return b.typeArgs[index] ?? any;
+  }
+  /** The types of lith:scalar have a width; `number` is a double and `bigint` has any size. */
+  function widthOf(ty: Ty, kind: "number" | "bigint"): Width {
+    const wide = t.wideInteger(ty), row = raw(ty);
+    if (wide !== undefined) return { kind: wide === "i64" ? "signed" : "unsigned", bits: 64, checked: true };
+    if (row?.tag !== TY_MACHINE) return kind === "bigint" ? ANY_SIZE : DOUBLE;
+    return row.machine === MACH_F32 ? { kind: "float", bits: 32, checked: true } : { kind: row.machine === MACH_I32 ? "signed" : "unsigned", bits: 32, checked: true };
   }
   // JSON-like formats only have string keys: Map<number, V> would have to
   // coerce keys silently, so only string or string-literal-union keys pass.
@@ -129,7 +122,7 @@ export function createSerdePlanner(t: TypeTable, ctx: LocalProgramTypeContext, e
     if (elemTags.some((tc, i) => tc === 0 || elemTags.indexOf(tc) !== i)) throw new Unsupported("ambiguous wire union");
     return elemTags;
   }
-  function fieldsOf(members: readonly ObjectMember[], opts: Options, writing: boolean, global: boolean, discriminant?: string) {
+  function fieldsOf(members: readonly ObjectMember<Ty>[], opts: Options, writing: boolean, global: boolean, discriminant?: string) {
     const used = new Set<string>();
     let layoutError: string | undefined;
     const fields = members.map(({ name, flags, type }) => {
@@ -183,7 +176,7 @@ export function createSerdePlanner(t: TypeTable, ctx: LocalProgramTypeContext, e
       default: {
         const value = raw(ty);
         if (!writing && value?.tag !== TY_CLASS) throw new Unsupported("Temporal requires a static from(string) factory");
-        return { tag: "temporal", factory: special, def: value?.tag === TY_CLASS ? ctx.canonDef(value.def) : undefined } as const;
+        return { tag: "temporal", factory: special, def: value?.tag === TY_CLASS ? t.canonicalDef(value.def) : undefined } as const;
       }
     }
     switch (a?.tag) {
@@ -230,9 +223,9 @@ export function createSerdePlanner(t: TypeTable, ctx: LocalProgramTypeContext, e
     const scalar = a?.tag === TY_BIGINT && (writing || !global) ? "bigint" : writing ? kind : jsonKind(entry, ty);
     const literal = a?.tag === TY_LIT ? a.lit.value : undefined;
     if (scalar === "string" || scalar === "boolean" || scalar === "number" || scalar === "null" || scalar === "bigint")
-      return { tag: "scalar", kind: scalar, literal } as const;
+      return { tag: "scalar", kind: scalar, literal, width: scalar === "number" || scalar === "bigint" ? widthOf(ty, scalar) : undefined } as const;
     if (!writing) throw new Unsupported("target type cannot be represented by JSON (type tag " + a?.tag + ")");
-    return { tag: "error", undef: false, literal, error: "unsupported wire type " + t.canonKeyOf(ty) } as const;
+    return { tag: "error", undef: false, literal, error: "unsupported wire type " + t.keyOf(ty) } as const;
   }
   function readPlan(ty: Ty, opts: Options, global = false) {
     const p = basePlan(ty, opts, false, global);
@@ -268,3 +261,5 @@ export function createSerdePlanner(t: TypeTable, ctx: LocalProgramTypeContext, e
   return { member, callable, requireFormat, generic, staticObject, readPlan, writePlan, readDiscriminant, writeDiscriminant,
     elementTags, expected, typedIndex, converterTypes };
 }
+
+export type SerdePlanner = ReturnType<typeof createSerdePlanner>;

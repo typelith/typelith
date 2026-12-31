@@ -2,6 +2,8 @@
 export const int = x => x | 0;
 export const uint = x => x >>> 0;
 export const single = Math.fround;
+export const long = x => BigInt.asIntN(64, x);
+export const ulong = x => BigInt.asUintN(64, x);
 export const iadd = (x, y) => int(x + y);
 export const isub = (x, y) => int(x - y);
 export const imul = Math.imul;

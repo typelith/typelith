@@ -15,7 +15,7 @@
 //   lapis-wire      tools/wire/constants.ts and crates/lapis-host/gen-keys.mjs → the constants and key tables of Lapis in Rust, C and TypeScript
 //   checker         crates/lith-checker/api.txt and the constants that the front end names → both sides of the native module of the checker (tools/wire/checker-gen.mjs); named, it asks Rust for the values
 //   checker-module  the archive of the native compiler → the declarations of lith:native:checker and lith:native:compiler for tsc (skipped without that archive unless named)
-//   napi, style-fields, macro-keys, ui-font, ui-icons   the generator scripts under tools/
+//   napi, style-fields, ui-font, ui-icons   the generator scripts under tools/
 import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, relative } from 'node:path';
@@ -120,7 +120,6 @@ const STEPS = [
 export const scripts = {
   napi: 'codegen/napi-gen',
   'style-fields': 'lapis/gen-style-fields',
-  'macro-keys': 'lapis/gen-macro-keys',
   'ui-font': 'lapis/gen-ui-font',
   'ui-icons': 'lapis/gen-ui-icons',
 };

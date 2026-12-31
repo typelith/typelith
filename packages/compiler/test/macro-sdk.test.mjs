@@ -19,7 +19,7 @@ test("both macro entry points resolve only definitions, without the compiler run
     for (const name of ["TypeTable", "WorkSeg", "createTirMacroCtx", "verifyTirSeg", "encodeTreeSeg"]) {
       assert.equal(name in sdk, false, name);
     }
-    for (const file of files) assert.match(file, /\/hir\/(macro-sdk|ids|schema|types\/type-tags|shared\/bind-kinds|tree\/logical-path)\.ts$/);
+    for (const file of files) assert.match(file, /\/hir\/(macro-sdk|macro\/define|ids|schema|types\/type-tags|shared\/bind-kinds|tree\/logical-path)\.ts$/);
   } finally {
     hooks.deregister();
   }

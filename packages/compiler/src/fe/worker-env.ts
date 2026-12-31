@@ -11,7 +11,6 @@ export function workerEnvToWire(env: WorkerHandlerEnv): WorkerEnvWire {
   return {
     macroRunner: env.macros === undefined || env.macros instanceof NoopMacroRunner ? "noop" : "host",
     macroRegistry: env.macroRegistry && [...env.macroRegistry],
-    importTriggers: env.importTriggers && [...env.importTriggers],
     maxMacroDepth: env.maxMacroDepth,
     platformConsts: env.platformConsts,
     stdBind: env.stdBind && { libModules: [...env.stdBind.libModules], index: env.stdBind.index.toWire() },
@@ -25,7 +24,6 @@ export function workerEnvFromWire(w: WorkerEnvWire, macros?: WorkerHandlerEnv["m
   return {
     macros,
     macroRegistry: w.macroRegistry && new Set(w.macroRegistry),
-    importTriggers: w.importTriggers && new Set(w.importTriggers),
     maxMacroDepth: w.maxMacroDepth,
     platformConsts: w.platformConsts,
     stdBind: w.stdBind && { libModules: new Set(w.stdBind.libModules), index: StdIndex.fromWire(w.stdBind.index) },

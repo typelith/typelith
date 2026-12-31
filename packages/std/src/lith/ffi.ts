@@ -8,7 +8,7 @@
 //   const copy: bigint = functions.strdup("hello");
 //
 // The definitions table must be a compile-time constant (an object literal or an `as const` table): the compiler
-// (fe/passes/t2/t2-ffi.ts, emit/runtime/m5-ffi.ts) turns every function into one direct C call with the callee's own prototype, so
+// (emit/runtime/m5-ffi.ts) turns every function into one direct C call with the callee's own prototype, so
 // there is no call shape interpreted at run time, no libffi and no executable memory. A definitions table only known at
 // run time is a compile error (LITH-FFI-001). C structs by value use tuples.
 //
@@ -19,7 +19,7 @@
 // call). Pointer-class results are bigint addresses (read them with toString / toBuffer). Wrong values throw node:ffi's
 // TypeErrors. `toBuffer(pointer, length, false)` is a live view of the foreign memory (no copy), as in node:ffi.
 //
-// The compiler (packages/compiler/src/fe/passes/t2/t2-ffi.ts) rewrites every `dlopen(path, definitions, options?)` whose
+// The compiler (packages/std/macros/ffi.ts) rewrites every `dlopen(path, definitions, options?)` whose
 // definitions are a compile-time constant into `__ffiBind(...)` plus one closure per function: the closure checks its
 // arguments with the `__ffiArg*` helpers below (node:ffi's TypeErrors) and makes the call with the `ffi.call` primitive
 // (one `call ccc` with the callee's prototype, packages/compiler/src/emit/runtime/m5-ffi.ts). `new FfiCallback(definition, fn)`
@@ -30,6 +30,7 @@
 //
 // On-demand module (packages/compiler/src/fe/spec/module-keys.ts): only programs that import lith:ffi contain it.
 
+import { callbackSlot, dlopen as bind, fromPointer as bindPointer } from "../../macros/ffi.js" with { type: "macro" };
 import {
   ffiBind, ffiCallbackClose, ffiCallbackPointer, ffiClose, ffiOpen, ffiReadBytes, ffiReadString, ffiSymbol, ffiViewBytes,
 } from "lith:internal:system";
@@ -176,7 +177,7 @@ export class FfiCallback<const D extends FfiCallbackSignature = FfiCallbackSigna
   readonly pointer: bigint;
 
   constructor(definition: D, fn: FfiCallbackFn<D>);
-  constructor(definition: FfiCallbackSignature, fn: unknown, slot?: number) {
+  constructor(definition: FfiCallbackSignature, fn: unknown, slot: number | undefined = callbackSlot(definition, fn)) {
     if (slot === undefined) throw new RtTypeError("lith:ffi: FfiCallback needs a compile-time constant definition (LITH-FFI-001)");
     if (slot < 0) throw new RtRangeError("FfiCallback static slot pool exhausted for signature");
     this.#id = slot;
@@ -200,7 +201,7 @@ export function dlopen<const Defs extends { readonly [name: string]: FfiDefiniti
   options?: DlopenOptions,
 ): { readonly lib: DynamicLibrary; readonly functions: FfiFunctions<Defs> };
 export function dlopen(path: string, definitions?: unknown, options?: DlopenOptions): unknown {
-  throw new RtTypeError("lith:ffi: dlopen needs a compile-time constant definitions table (LITH-FFI-001)");
+  return bind(path, definitions, options);
 }
 
 /**
@@ -212,7 +213,7 @@ export function dlopen(path: string, definitions?: unknown, options?: DlopenOpti
  */
 export function fromPointer<const D extends FfiDefinition>(pointer: bigint, definition: D): FfiFnOf<D>;
 export function fromPointer(pointer: bigint, definition: unknown): unknown {
-  throw new RtTypeError("lith:ffi: fromPointer needs a compile-time constant definition (LITH-FFI-001)");
+  return bindPointer(pointer, definition);
 }
 
 function addressWords(pointer: bigint, what: string): [number, number] {
@@ -233,7 +234,7 @@ export function toBuffer(pointer: bigint, length: number, copy?: boolean): Uint8
   return copy === false ? ffiViewBytes(low, high, length) : ffiReadBytes(low, high, length);
 }
 
-// ---- The compiler's helpers (t2-ffi.ts) ----
+// ---- The helpers of the macros (macros/ffi.ts) ----
 
 /**
  * @internal dlopen of a static definitions table: opens, binds `names` in order (a missing symbol closes and throws).

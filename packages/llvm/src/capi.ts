@@ -1,5 +1,5 @@
 // ffi bindings of the libLLVM C API (LLVM 23): the static signature table below is the only source (a compile-time constant table: on the native lith host each function compiles to a direct
-// C call, packages/compiler/src/fe/passes/t2/t2-ffi.ts; tests in Node use the same table with node:ffi).
+// C call, packages/std/macros/ffi.ts; tests in Node use the same table with node:ffi).
 // Conventions:
 // - Handles and `char *` returns are bigint (`Ptr`); `size_t` and `uint64` are bigint; `int` and `unsigned` are number.
 // - Out parameters are passed as `buffer` (an 8-byte `Uint8Array`, see OutPtr); input bytes as `buffer`; NUL-terminated strings as `string`.

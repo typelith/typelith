@@ -24,6 +24,7 @@ import {
   letRatchet, snapshotSurface, sourceFiles, surfaceDiff, topLevelLets, topLevelMutableSlots,
 } from "../surface.mjs";
 import { testDiscovery } from "../test-files.mjs";
+import { macrosInWebGraph } from "../web-graph.mjs";
 import { root, run } from "./shared.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -91,7 +92,7 @@ async function tsc({ threads }) {
   const styleGen = run(process.execPath, [join(root, 'tools/lapis/gen-style-fields.mjs')]);
   if (!styleGen.ok) return { ...styleGen, why: `tools/lapis/gen-style-fields.mjs: ${styleGen.why}` };
 
-  const projects = ['tsconfig.json', 'tsconfig.erasable.json', 'tsconfig.hosts.json', 'tsconfig.hosts-web.json', 'packages/std/tsconfig.declarations.json'];
+  const projects = ['tsconfig.json', 'tsconfig.erasable.json', 'tsconfig.hosts.json', 'tsconfig.hosts-web.json', 'packages/std/tsconfig.declarations.json', 'packages/std/macros/tsconfig.json'];
   for (const pkg of readdirSync(join(root, 'packages')).sort()) {
     if (ARCHIVE_BOUND_TSCONFIGS.has(pkg)) continue;
     const cfg = `packages/${pkg}/tsconfig.json`;
@@ -247,7 +248,6 @@ function systemDeclarations() {
 let cleanup;
 export const suites = Object.fromEntries(Object.entries({
   ...Object.fromEntries(cleanupNames.map(name => [name, lists(() => (cleanup ??= checkCleanup(root))[name])])),
-  "macro-keys": node("tools/lapis/gen-macro-keys.mjs", "--check"),
   "formal-stamp": node("formal/stamp.mjs", "--check"),
   "test-discovery": () => testDiscovery(root),
   "inputs": lists(() => [...linksUnbuilt().map(({ suite, file }) => `${file}: it links programs, and its suite ${suite} does not need the runtime (tools/gates/catalogue.mjs)`), ...unread().map(file => `${file}: no suite reads it. Let one name it, or say in tools/gates/scope.mjs that nobody does`),
@@ -264,6 +264,7 @@ export const suites = Object.fromEntries(Object.entries({
   "file-size": node("tools/gates/file-size.mjs"),
   "rt-entries": node("tools/gates/rt-entries.mjs"),
   "no-core-json": lists(root => [...checkNoCoreJson(root), ...checkCoreJsonExemptList(root)]),
+  "web-graph": lists(root => macrosInWebGraph(root, readdirSync(join(root, "packages")).map(name => join(root, "packages", name))).found),
   "no-compiler-ffi-imports": lists(checkNoCompilerFfiImports),
   "boundaries": lists(checkBoundaries),
   "capability-platforms": lists(checkCapabilityPlatforms),

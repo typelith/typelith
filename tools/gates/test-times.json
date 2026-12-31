@@ -13,7 +13,6 @@
  "check/inputs": 1,
  "check/lapis-ratchet": 2,
  "check/layer-deps": 3,
- "check/macro-keys": 0,
  "check/no-compiler-ffi-imports": 4,
  "check/no-core-json": 0,
  "check/no-decl-path-parsing": 2,

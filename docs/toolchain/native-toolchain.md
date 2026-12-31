@@ -176,7 +176,6 @@ The `"lith"` object. An unknown key in the project's own object is an error.
 | `editorTypes` | `true`: `lith` keeps `.lith/types.d.ts`, which leads the editor to the declarations of the library in the toolchain in use; `tsconfig.json` includes it |
 | `toolchain` | The toolchain version the project is pinned to |
 | `ffi` | `true` in a package that uses [`lith:ffi`](ffi-and-bindgen.md) |
-| `macro` | This package provides macros |
 | `macros` | Options for installed [macro](../language/macros.md) packages |
 | `commands` | Subcommands this package adds to `lith` |
 | `db` | Settings of `lith db gen`; see [databases](../standard-library/db.md) |

@@ -1,9 +1,9 @@
 # Lapis + i18n Multi-Macro: Custom Theme, Fonts, Icons, t`...` + <Trans> & $finalize
 
 ```tsx
-// @proves: lapis-compiler (with custom lith.theme.ts, mono font, icons, aria) and @typelith/i18n run together in one t2-macro pass and synthesize @lapisui/core:$finalize registering compiled style tables, fonts, icons, and class literal IDs.
+// @proves: lapis-compiler (with custom lith.theme.ts, mono font, icons, aria) and @typelith/i18n run together in one t2-macro pass and synthesize @lapisui/compiler:src/lith-macro.ts$finalize registering compiled style tables, fonts, icons, and class literal IDs.
 // @macro: lapis+i18n
-// @module: @lapisui/core:$finalize
+// @module: @lapisui/compiler:src/lith-macro.ts$finalize
 // @hir-require: registerStyles
 // @hir-require: registerClassLiterals
 // @hir-require: registerFont

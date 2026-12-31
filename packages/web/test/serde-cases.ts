@@ -1,4 +1,5 @@
 import { codec, decode, safeDecode, encode, json, json5, cbor, toml, yaml, dotenv, SerdeError, type SafeResult } from "lith:serde";
+import type { i32, u32, f32, i64, u64 } from "lith:scalar";
 
 function show(e: SerdeError): void {
   console.log(e instanceof SerdeError, e.name, e.path, e.expected, e.offset, e.message);
@@ -98,3 +99,25 @@ rejected(() => encode<{ itemCount: number }>(json, kept, { renameAll: "snake_cas
 rejected(() => encode<number | undefined>(json, undefined));
 rejected(() => encode<("a" | 1)[]>(json, ["z"] as unknown as ("a" | 1)[]));
 rejected(() => encode<Event>(json, { eventType: "other" } as unknown as Event));
+
+interface Wire { a: i32; b: u32; c: f32; d: i64; e: u64; n: number; big: bigint }
+const wire = codec<Wire>(json);
+const wide = wire.decode('{"a":-2147483648,"b":4294967295,"c":0.1,"d":-9,"e":"18446744073709551615","n":1.5,"big":"7"}');
+console.log(wide.c === Math.fround(0.1), wire.encode(wide));
+const packed = encode<Wire>(cbor, wide);
+console.log(wire.encode(decode<Wire>(cbor, packed)), decode<{ n: number }>(cbor, encode<{ n: number }>(cbor, { n: 3 })).n);
+bad(safeDecode<{ a: i32 }>(json, '{"a":2147483648}'));
+bad(safeDecode<{ a: i32 }>(json, '{"a":1.5}'));
+bad(safeDecode<{ b: u32 }>(json, '{"b":-1}'));
+bad(safeDecode<{ c: f32 }>(json, '{"c":1e300}'));
+bad(safeDecode<{ d: i64 }>(json, '{"d":"9223372036854775808"}'));
+bad(safeDecode<{ e: u64 }>(json, '{"e":-1}'));
+bad(safeDecode<{ e: u64 }>(json, '{"e":1e20}'));
+console.log(encode<(u32 | null)[]>(json, [1 as u32, null]), decode<i64 | null>(json, "null"), String(decode<i64 | null>(json, "5")));
+rejected(() => encode<u64>(json, -1n as u64));
+
+const loop: Record<string, unknown> = { a: 1 };
+loop["self"] = [loop];
+rejected(() => encode<unknown>(json, loop));
+const twice = [1];
+console.log(encode<unknown>(json, { x: twice, y: twice, gone: undefined, list: [undefined, 2n] }));

@@ -1,50 +1,64 @@
-// Specialize after user macros, before ordinary call resolution. Concrete
-// receiver types let T5 bind the same methods as handwritten cursor code.
-import { prepareRuntimeArguments } from "../../../shared/eval-order.ts";
-import { CheckedNameHashes } from "../../../../hir/shared/hash.ts";
-import { asBindingId, asStrId, asNodeId, makeDefKey, makeModuleKey, splitDefKey, NO_BIND, NO_NODE, type DefRef, type DefKey, type LocalTypeId as Ty, type NodeId as Node } from "../../../../hir/ids.ts";
-import { createTirFinalizeCtx, type ExternalTypeResolver } from "../../../../hir/macro/macro-api.ts";
-import { cloneHirSubtree, createTirBuilder, forEachChild, readCallArgAt, readCallArgCount, readCallTypeArgAt, readCallTypeArgCount, readSliceAt, readSliceLen } from "../../../../hir/tree/ops.ts";
-import { AOP_ASSIGN, ASSERT_AS, HK_OBJECT_LIT, HK_OBJ_PROP, HK_PROP, BOP_ADD, BOP_BIT_AND, BOP_BIT_OR, BOP_EQ, BOP_LT, BOP_NE, LOP_AND, TK_ARROW_FN, TK_CALL, TK_FN_EXPR, TK_IDENT, TK_SPREAD, TK_TYPE_ASSERT, TK_VAR_STMT, UOP_BIT_NOT, VAR_CONST, VAR_LET } from "../../../../hir/schema.ts";
-import { BIND_CATCH, BIND_CONST, BIND_FUNC, BIND_PARAM, DECL_FUNC, DECL_GLOBAL, type WorkSeg } from "../../../../hir/tree/segment.ts";
-import { libPathOfExpr } from "../../../assemble/stdlib.ts";
-import type { LocalProgramTypeContext } from "../../../assemble/type-import.ts";
-import type { RawDiag } from "../../../base.ts";
-import { createSerdePlanner, checkPlan, type Literal } from "./serde-plan.ts";
-import { optionsOf, Unsupported } from "./serde-options.ts";
-import type { ProgramIndex } from "../../../assemble/program.ts";
-import { resolveStaticClassMethodDeclInProgram } from "../../t5/t5-members.ts";
-import type { StdBindEnv } from "../../t5/t5-stdbind.ts";
+// Typed readers and writers of lith:serde and JSON: one function per type, format and options, shared by the calls of a module.
+import {
+  AOP_ASSIGN, ASSERT_AS, LIT_NUMBER, TY_LIT, BIND_LET, BOP_ADD, BOP_BIT_AND, BOP_BIT_OR, BOP_EQ, BOP_LT, BOP_NE, LOP_AND, NO_NODE, TK_ARROW_FN, TK_FN_EXPR, TY_BIGINT, TY_BOOLEAN, TY_NULL,
+  TY_NUMBER, TY_STRING, TY_UNDEFINED, TY_UNKNOWN, TY_VOID, UOP_BIT_NOT, VAR_LET, makeDefKey, makeModuleKey,
+  type DefKey, type ExprId as Node, type GeneratedFunction, type LocalTypeId as Ty, type StmtId, type TirMacroContext,
+} from "@typelith/compiler/macro-sdk";
+import { codecMethods } from "./demand.ts";
+import { optionsOf, Unsupported } from "./options.ts";
+import { checkPlan, createSerdePlanner, type Literal, type SerdePlanner, type Width } from "./plan.ts";
 
-export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, ctx: LocalProgramTypeContext,
-  resolver: ExternalTypeResolver, diags: RawDiag[], file: string, resolve: (node: Node) => DefKey | undefined): number {
-  const api = makeModuleKey("std", "src/lith/serde-api.ts");
-  const key = ["JSON", "parse"].join(".");
-  const impl = env.index.lib.get(key);
-  if (!impl) return 0;
-  const mod = splitDefKey(impl.def).moduleKey;
-  const t = w.types;
-  const e = createTirFinalizeCtx({ work: w, collections: [], typeTable: t, resolver }).editor;
-  const num = t.internNumber(), str = t.internString(), bool = t.internBoolean(), any = t.internUnknown();
-  const undef = t.internUndefined();
+const API = makeModuleKey("std", "src/lith/serde-api.ts"), CURSOR = makeModuleKey("std", "src/lith/serde-cursor.ts"), JSON_MODULE = makeModuleKey("std", "src/lith/serde-json.ts");
+/** The formats of lith:serde that are known when compiling, by their constants. */
+export const FORMATS: ReadonlyMap<DefKey, DefKey> = new Map(["json", "json5", "toml", "cbor", "yaml", "dotenv"].map(name =>
+  [makeDefKey(API, name), makeDefKey(API, name.charAt(0).toUpperCase() + name.slice(1))] as const));
+type Call = (...args: Node[]) => Node;
+export type Options = ReturnType<typeof optionsOf>;
+const FUNCTIONS = {}, REFUSED = {};
+
+export interface Expander {
+  readonly plan: SerdePlanner;
+  /** No options. */
+  readonly empty: Options;
+  /** `format`: NO_NODE for JSON as ECMAScript has it. */
+  specialize(id: Ty, format: Node, options: Options, op: string, argument: Node, result: Ty, demand: number): Node;
+  optionsAt(node: Node): Options;
+}
+
+export function createExpander(ctx: TirMacroContext): Expander {
+  const { reader: tir, types: t, editor: e } = ctx;
+  const generated = ctx.shared(FUNCTIONS, () => new Map<string, GeneratedFunction>());
+  /** What had no code: every call that needs it is an error of its own. */
+  const refused = ctx.shared(REFUSED, () => new Map<string, unknown>());
+  const num = e.internPrimitiveType(TY_NUMBER), str = e.internPrimitiveType(TY_STRING), bool = e.internPrimitiveType(TY_BOOLEAN), any = e.internPrimitiveType(TY_UNKNOWN);
+  const undef = e.internPrimitiveType(TY_UNDEFINED);
   const n = (x: number) => e.litNum(num, x);
   const s = (x: string) => e.litStr(str, x);
   const eq = (x: Node, y: Node) => e.binary(bool, BOP_EQ, x, y);
   const add = (x: Node, y: Node) => e.binary(num, BOP_ADD, x, y);
   const lt = (x: Node, y: Node) => e.binary(bool, BOP_LT, x, y);
   const set = (ty: Ty, x: Node, v: Node) => e.exprStmt(e.assign(ty, AOP_ASSIGN, x, v));
-  const rt = (name: string, ...args: Node[]) => e.callDef(makeDefKey(mod, "__json" + name), args);
-  const helper = (name: string, ...args: Node[]) => e.callDef(makeDefKey(api, "__" + name), args);
+  const rt = (name: string, ...args: Node[]) => e.callDef(makeDefKey(JSON_MODULE, "__json" + name), args);
+  const helper = (name: string, ...args: Node[]) => e.callDef(makeDefKey(API, "__" + name), args);
+  const fit = (name: string, ...args: Node[]) => e.callDef(makeDefKey(CURSOR, name), args);
   const failSerde = (what: string, offset: Node) =>
-    e.callDef(makeDefKey(makeModuleKey("std", "src/lith/serde-cursor.ts"), "failSerde"), [s("$"), s(what), offset]);
-  const plan = createSerdePlanner(t, ctx, env, any, "deferred");
+    e.callDef(makeDefKey(CURSOR, "failSerde"), [s("$"), s(what), offset]);
+  const plan = createSerdePlanner(t, any, "deferred");
   const { member, callable, readPlan, writePlan } = plan;
   function invoke(obj: Node, method: string, ...args: Node[]) {
-    const ty = member(w.typeOf(obj), method);
+    const ty = member(tir.typeOf(obj), method);
     const fn = ty && callable(ty);
-    if (!ty || !fn) throw new Unsupported("missing method " + method + " on " + t.canonKeyOf(w.typeOf(obj)));
-    return e.call(fn.signatures[0]!.returnType, e.prop(ty, obj, w.internStr(method)), args);
+    if (!ty || !fn) throw new Unsupported("missing method " + method + " on " + t.keyOf(tir.typeOf(obj)));
+    return e.call(fn.signatures[0]!.returnType, e.prop(ty, obj, e.internStr(method)), args);
   }
+  /** A read or a write of a scalar. The type of a method with overloads is that of its implementation, and a call names the signature it means. */
+  function scalarCall(obj: Node, method: string, args: Node[], result: Ty) {
+    const type = e.internFuncType([{ params: args.map((a, i) => ({ name: "a" + i, type: tir.typeOf(a) })), returnType: result }]);
+    return e.call(result, e.prop(type, obj, e.internStr(method)), args);
+  }
+  /** The arguments that say how wide a number is. */
+  const bits = (x: number) => e.litNum(e.internType({ tag: TY_LIT, lit: { kind: LIT_NUMBER, value: x } }), x);
+  const widthOf = (w: Width) => w.bits === undefined ? [] : w.kind === "float" ? [bits(w.bits)] : [bits(w.bits), e.litBool(bool, w.kind === "signed")];
   const literal = (v: Literal) =>
     typeof v === "string" ? s(v) : typeof v === "number" ? n(v) : e.litBool(bool, v);
   // Short-circuit on the first match. Keep the tree shallow for large literal unions.
@@ -54,53 +68,12 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
     const mid = (lo + hi) >>> 1;
     return e.logical(bool, LOP_AND, matchesNone(value, lits, lo, mid), matchesNone(value, lits, mid, hi));
   }
-  type Call = (...args: Node[]) => Node;
-  const generated = new Map<string, Call>();
-  const prelude: Node[] = [];
-  const tables = new Map<string, () => Node>();
-  // Recursive references are local to one expansion until every child has
-  // validated. A rejected site publishes no declaration, cache entry or root.
-  const emitted: Node[] = [];
-  const pending = new Map<string, Call>();
-  const layouts = new Map<string, () => Node>();
-  const publish: (() => void)[] = [];
-  const builder = createTirBuilder(w);
-  function stagedBinding(name: string, type: Ty, kind: number) {
-    const reads: Node[] = [];
-    let binding = NO_BIND;
-    const label = w.internStr(name);
-    return {
-      read: (): Node => {
-        if (binding !== NO_BIND) return e.ident(type, binding, label);
-        const node = builder.ident(type, NO_BIND, label);
-        reads.push(node);
-        return node;
-      },
-      bind: (owner: DefRef) => {
-        binding = w.addBind(name, type, kind, owner);
-        for (const node of reads) w.setSlotA(node, binding);
-        reads.length = 0;
-      },
-    };
-  }
-  // Generated helper names end in the CanonHash64 of what they are specialized for, checked for collisions over the
-  // module: `generated` / `tables` would hand one specialization's helper to the other.
-  const helperHashes = new CheckedNameHashes("serde helper name");
-  const named = (prefix: string, source: string): string => prefix + helperHashes.hash(source);
+  // The names end in what they are specialized for: `$` and a number tell two of one name apart.
+  const named = (prefix: string, source: string): string => prefix + source;
   // A module constant shared by the generated functions: each use reads it.
   function shared(name: string, init: () => Node): Node {
-    const hit = tables.get(name) ?? layouts.get(name);
-    if (hit) return hit();
-    const value = init();
-    const ty = w.typeOf(value);
-    const slot = stagedBinding(name, ty, BIND_CONST);
-    layouts.set(name, slot.read);
-    publish.push(() => {
-      slot.bind(w.addDecl(name, name, DECL_GLOBAL, ty));
-      prelude.push(e.varStmt(VAR_CONST, slot.read(), value));
-      tables.set(name, slot.read);
-    });
-    return slot.read();
+    const bind = e.prologueConst(name, name.slice(0, name.indexOf("\$") + 1) + "c", init);
+    return e.ident(tir.getBind(bind).typeId, bind, e.internStr(tir.getBind(bind).name));
   }
   const table = (names: string[]) => shared(named("__fields$", names.map(k => k.length + ":" + k).join("")), () => {
     // Build the immutable probe layout once at expansion. Zero denotes
@@ -120,59 +93,54 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
     }
     const entries: Node[] = [];
     for (let i = 0; i < slots.length; i++) entries.push(n(slots[i]!));
-    return rt("Fields", e.arrayLit(t.internArray(str), names.map(s)), e.arrayLit(t.internArray(num), entries));
+    return rt("Fields", e.arrayLit(e.internArrayType(str), names.map(s)), e.arrayLit(e.internArrayType(num), entries));
   });
   // One written converter serves every arm of a union. A function literal is evaluated once, any other expression where it is
   // used, as if written there.
   function converter(opts: typeof empty, m: { name: string; type: Ty }, method: "fromWire" | "toWire") {
     const field = m.name;
     const fn = opts.codecs.get(field)!.get(method)!;
-    const { wire, result } = plan.converterTypes(w.typeOf(fn), method, m.type);
-    const literal = w.is(fn, TK_ARROW_FN) || w.is(fn, TK_FN_EXPR);
-    const read = () => literal ? shared(named("__with$", opts.key + field.length + ":" + field + method), () => fn) : cloneHirSubtree(w, fn);
+    const { wire, result } = plan.converterTypes(tir.typeOf(fn), method, m.type);
+    const literal = tir.is(fn, TK_ARROW_FN) || tir.is(fn, TK_FN_EXPR);
+    const read = () => literal ? shared(named("__with$", opts.key + field.length + ":" + field + method), () => fn) : e.copyNode(fn) as Node;
     return { wire, call: (arg: Node) => e.call(result, read(), [arg]) };
   }
-  function generate(name: string, params: {name: string; type: Ty}[], result: Ty,
-    build: (body: Node[], args: (() => Node)[]) => void): Call {
-    const cached = generated.get(name) ?? pending.get(name);
-    if (cached) return cached;
-    const sig = t.internFunc([{ params, returnType: result }]);
-    const fn = stagedBinding(name, sig, BIND_FUNC);
-    const call: Call = (...args) => e.call(result, fn.read(), args);
-    pending.set(name, call);
-    const args = params.map(p => stagedBinding(p.name, p.type, BIND_PARAM));
-    const body: Node[] = [];
-    build(body, args.map(a => a.read));
-    const block = e.block(body);
-    publish.push(() => {
-      const ref = w.addDecl(name, name, DECL_FUNC, sig, 0, block);
-      fn.bind(ref);
-      for (const arg of args) arg.bind(ref);
-      emitted.push(e.funcDecl(ref, block, args.map(a => a.read())));
-      generated.set(name, call);
-    });
-    return call;
+  function generate(name: string, params: { name: string; type: Ty }[], result: Ty, build: (body: Node[], args: (() => Node)[]) => void): Call {
+    const problem = refused.get(name);
+    if (problem !== undefined) throw problem;
+    let fn = generated.get(name);
+    if (fn === undefined) {
+      fn = e.declareFunction(name.slice(0, name.indexOf("$") + 1) + "f", params, result);
+      generated.set(name, fn);
+      try {
+        fn.define(param => {
+          const body: Node[] = [];
+          build(body, params.map((_, i) => () => param(i)));
+          return body;
+        });
+      } catch (error) {
+        refused.set(name, error);
+        throw error;
+      }
+    }
+    const made = fn;
+    return (...args) => made.call(args);
   }
   function local(body: Node[], label: string, ty: Ty, init: Node) {
-    const b = w.addBind(label, ty);
-    const get = () => e.ident(ty, b, w.internStr(label));
+    const b = e.addLocalBind(label, ty, BIND_LET);
+    const get = () => e.ident(ty, b, e.internStr(label));
     body.push(e.varStmt(VAR_LET, get(), init));
     return get;
   }
   const ret = (x: Node) => e.returnStmt(x);
-  const empty = optionsOf(w);
+  const empty = optionsOf(tir, t);
   function specialize(id: Ty, format: Node, options: typeof empty, op: string, argument: Node, result: Ty, demand: number) {
     const global = format === NO_NODE;
-    const formatDef = global ? undefined : resolve(format);
-    const ft = global ? str : w.typeOf(format);
-    let staticFormat: DefKey | undefined;
-    if (formatDef && splitDefKey(formatDef).moduleKey === api) {
-      const classes = new Map([["json", "Json"], ["json5", "Json5"], ["toml", "Toml"], ["cbor", "Cbor"], ["yaml", "Yaml"], ["dotenv", "Dotenv"]]);
-      const cls = classes.get(splitDefKey(formatDef).declPath);
-      if (cls) staticFormat = makeDefKey(api, cls);
-    }
-    const formatKey = global ? makeDefKey(mod, "JsonTapeReader") : staticFormat ?? t.canonKeyOf(ft);
-    const source = (ty: Ty, opts: typeof empty) => t.canonKeyOf(ty) + "|" + formatKey + "|" + opts.key;
+    const formatDef = global ? undefined : tir.resolveTargetDef(format);
+    const ft = global ? str : tir.typeOf(format);
+    const staticFormat = formatDef === undefined ? undefined : FORMATS.get(t.canonicalDef(formatDef));
+    const formatKey = global ? makeDefKey(JSON_MODULE, "JsonTapeReader") : staticFormat ?? t.keyOf(ft);
+    const source = (ty: Ty, opts: typeof empty) => t.keyOf(ty) + "|" + formatKey + "|" + opts.key;
     const helperName = (prefix: string, ty: Ty, opts: typeof empty) => named(prefix, source(ty, opts));
     if (!global && !staticFormat) plan.requireFormat(ft, formatKey);
     // Statements rejecting a key outside the literal set; `offset` is the failure position node.
@@ -181,14 +149,13 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
         key(), s("map key " + lits.map(l => '"' + l + '"').join(" | ")), offset))));
     }
     function staticCall(cls: DefKey, method: string, args: Node[]) {
-      const decl = resolveStaticClassMethodDeclInProgram(program, cls, method);
-      if (!decl) throw new Unsupported("no static " + method + " on " + cls);
-      const ty = ctx.importType(decl.moduleKey, decl.localTypeId);
+      const ty = t.staticMethod(cls, method);
+      if (ty === undefined) throw new Unsupported("no static " + method + " on " + cls);
       const fn = callable(ty);
       if (!fn) throw new Unsupported("expected format factory");
       const bind = e.importValue(cls);
-      const receiver = e.ident(w.getBind(bind).typeId, bind, w.internStr(splitDefKey(cls).declPath));
-      return e.call(fn.signatures[0]!.returnType, e.prop(ty, receiver, w.internStr(method)), args);
+      const receiver = e.ident(tir.getBind(bind).typeId, bind, e.internStr(tir.getBind(bind).name));
+      return e.call(fn.signatures[0]!.returnType, e.prop(ty, receiver, e.internStr(method)), args);
     }
     const factory = (receiver: Node, method: string, ...args: Node[]) => staticFormat
       ? staticCall(staticFormat, method, args) : invoke(receiver, method, ...args);
@@ -199,10 +166,7 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
         const read = (child: Ty) => reader(child, cursor, empty)(c());
         const fail = (what: string) => e.exprStmt(global ? r("fail", s(what)) : failSerde(what, r("saveMark")));
         function guarded(stmt: Node, onError: (error: Node) => Node) {
-          const bind = w.addBind("cause", any, BIND_CATCH);
-          return e.tryStmt(e.block([stmt]), e.catchClause(bind, NO_NODE, e.block([
-            onError(e.ident(any, bind, w.internStr("cause"))),
-          ])));
+          return e.tryStmt(e.block([stmt]), e.catchError("cause", error => [onError(error())]));
         }
         const p = readPlan(ty, opts, global);
         // Root options reach every arm of a union. Containers below still use none.
@@ -211,7 +175,7 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
         case "bytes": body.push(ret(r("readBytes"))); return;
         case "url": body.push(ret(helper("url", r("readString")))); return;
         case "temporal": body.push(ret(staticCall(p.def!, "from", [r("readString")]))); return;
-        case "set": body.push(ret(e.typeAssert(ty, ASSERT_AS, helper("set", read(t.internArray(p.element)))))); return;
+        case "set": body.push(ret(e.typeAssert(ty, ASSERT_AS, helper("set", read(e.internArrayType(p.element)))))); return;
         case "map": {
           const state = local(body, "mapState", num, r("openMap"));
           const map = local(body, "map", ty, e.typeAssert(ty, ASSERT_AS, helper("map")));
@@ -250,8 +214,7 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
                 arms.forEach((m, i) => branch.push(e.ifStmt(eq(value(), literal(disc.values[i]!)), ret(readArm(m)))));
               } else {
                 for (const m of arms.slice(0, -1)) {
-                  branch.push(e.tryStmt(e.block([ret(readArm(m))]), e.catchClause(w.addBind("error", any, BIND_CATCH), NO_NODE,
-                    e.block([e.exprStmt(r("restoreMark", mark()))]))));
+                  branch.push(e.tryStmt(e.block([ret(readArm(m))]), e.catchError("error", () => [e.exprStmt(r("restoreMark", mark()))])));
                 }
                 branch.push(ret(readArm(arms[arms.length - 1]!)));
               }
@@ -268,13 +231,13 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
           }
           const state = local(body, "arrayState", num, r("openArray"));
           const more = () => r("arrayNext", state());
-          const element = p.tag === "array" ? p.element : t.internUnion(p.elements.map(el => el.type));
-          const mutable = t.internArray(element);
+          const element = p.tag === "array" ? p.element : e.internUnionType(p.elements.map(el => el.type));
+          const mutable = e.internArrayType(element);
           const array = local(body, "array", mutable, e.arrayLit(mutable, []));
           const push = (el: Ty) => {
             const stmt = e.exprStmt(rt("Push", array(), read(el)));
             return global ? stmt : guarded(stmt, err => e.exprStmt(helper("indexError", err,
-              e.prop(num, array(), w.internStr("length")), r("saveMark"))));
+              e.prop(num, array(), e.internStr("length")), r("saveMark"))));
           };
           if (p.tag === "array") body.push(e.whileStmt(more(), e.block([push(p.element)])));
           else {
@@ -315,8 +278,8 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
             const fallback = m.defaulted ? opts.defaults.get(m.name) : undefined;
             if (required) mask.required |= bit;
             const absent = () => eq(e.binary(num, BOP_BIT_AND, mask.seen(), n(bit)), n(0));
-            const tmp = fallback ? m.type : t.internUnion([m.type, undef]);
-            const value = local(body, m.name, tmp, fallback ? cloneHirSubtree(w, fallback) : e.litUndef(undef));
+            const tmp = fallback ? m.type : e.internUnionType([m.type, undef]);
+            const value = local(body, m.name, tmp, fallback ? e.copyNode(fallback) as Node : e.litUndef(undef));
             return { m, mask, bit, skip, absent, tmp, value };
           });
           const mark = local(body, "valueStart", num, n(0));
@@ -358,7 +321,7 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
           }
           const props = fields.map(f => {
             const val = f.m.required ? e.typeAssert(f.m.type, ASSERT_AS, f.value()) : f.value();
-            return e.objProp(w.internStr(f.m.name), val, f.m.required ? f.m.type : f.tmp);
+            return e.objProp(e.internStr(f.m.name), val, f.m.required ? f.m.type : f.tmp);
           });
           const obj = local(body, "result", ty, e.objectLit(ty, props));
           for (const f of fields) if (f.m.omit) body.push(e.ifStmt(f.absent(), e.exprStmt(rt("Omit", obj(), s(f.m.name)))));
@@ -367,12 +330,23 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
           return;
         }
         case "scalar": {
-          const method = { string: "readString", boolean: "readBool", number: "readF64", null: "readNull", bigint: "readBigInt" }[p.kind];
+          const { width } = p;
+          const method = { string: "readString", boolean: "readBool", number: width?.kind === "float" ? "readFloat" : "readInteger", null: "readNull", bigint: "readInteger" }[p.kind];
+          const given = width === undefined ? [] : widthOf(width);
+          const value = { string: str, boolean: bool, number: num, null: e.internPrimitiveType(TY_NULL), bigint: e.internPrimitiveType(TY_BIGINT) }[p.kind];
+          const scalar = () => scalarCall(c(), method, given, value);
+          if (width?.checked) {
+            const mark = local(body, "start", num, r("saveMark")), v = scalar();
+            const checked = width.kind === "float" ? fit("fitFloat", v, mark()) : p.kind === "bigint" ? fit("fitBigInt", v, e.litBool(bool, width.kind === "signed"), mark())
+              : fit("fitInteger", v, n(width.bits!), e.litBool(bool, width.kind === "signed"), mark());
+            body.push(ret(e.typeAssert(ty, ASSERT_AS, checked)));
+            return;
+          }
           if (p.literal !== undefined) {
             const mark = local(body, "start", num, r("saveMark"));
-            const v = local(body, "value", any, r(method));
+            const v = local(body, "value", any, scalar());
             body.push(e.ifStmt(e.binary(bool, BOP_NE, v(), literal(p.literal)), e.block([e.exprStmt(r("restoreMark", mark())), fail(String(p.literal))])), ret(e.typeAssert(ty, ASSERT_AS, v())));
-          } else body.push(ret(r(method)));
+          } else body.push(ret(scalar()));
         }
         }
       });
@@ -381,11 +355,11 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
       if (global) {
         return generate(helperName("__fromJson$", id, options), [{ name: "text", type: str }], id, (body, args) => {
           const cursor = rt("Reader", args[0]!());
-          body.push(ret(reader(id, w.typeOf(cursor), options)(cursor)));
+          body.push(ret(reader(id, tir.typeOf(cursor), options)(cursor)));
         })(input);
       }
       const cursor = factory(receiver, "reader", input);
-      const ct = w.typeOf(cursor);
+      const ct = tir.typeOf(cursor);
       return generate(helperName("__decode$", id, options), [{ name: "reader", type: ct }], id, (body, args) => {
         const result = local(body, "decoded", id, reader(id, ct, options)(args[0]!()));
         body.push(e.exprStmt(invoke(args[0]!(), "finish")), ret(result()));
@@ -397,7 +371,7 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
       const name = discriminant === undefined ? helperName("__writeSerde$", ty, opts)
         : named("__writeTagged$", discriminant.length + ":" + discriminant + source(ty, opts));
       return generate(name, params,
-        t.internVoid(), (body, args) => {
+        e.internPrimitiveType(TY_VOID), (body, args) => {
           const c = args[0]!, v = args[1]!;
           const send = (method: string, ...xs: Node[]) => e.exprStmt(invoke(c(), method, ...xs));
           // A value no union arm accepts must never leave a truncated document.
@@ -413,13 +387,13 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
           case "bytes": body.push(send("writeBytes", v())); return;
           case "url": case "temporal": body.push(send("writeString", invoke(v(), "toString"))); return;
           case "set": {
-            const list = t.internArray(p.element);
+            const list = e.internArrayType(p.element);
             body.push(write(list, e.typeAssert(list, ASSERT_AS, helper("values", v()))));
             return;
           }
           case "map": {
-            const keys = local(body, "keys", t.internArray(str), e.typeAssert(t.internArray(str), ASSERT_AS, helper("values", invoke(v(), "keys"))));
-            const size = () => e.prop(num, keys(), w.internStr("length"));
+            const keys = local(body, "keys", e.internArrayType(str), e.typeAssert(e.internArrayType(str), ASSERT_AS, helper("values", invoke(v(), "keys"))));
+            const size = () => e.prop(num, keys(), e.internStr("length"));
             const index = local(body, "index", num, n(0));
             const key = () => e.elem(str, keys(), index());
             const elem = p.value;
@@ -434,10 +408,14 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
           case "scalar":
             if (p.literal !== undefined) literalGuard(body, [p.literal]);
             if (p.kind === "null") body.push(send("writeNull"));
-            else body.push(send({ number: "writeF64", string: "writeString", boolean: "writeBool", bigint: "writeBigInt" }[p.kind], v()));
+            else {
+              const { width } = p, signed = () => e.litBool(bool, width?.kind === "signed");
+              const value = p.kind === "bigint" && width?.checked ? fit("fitBigInt", v(), signed(), n(0)) : v();
+              body.push(e.exprStmt(scalarCall(c(), { number: width?.kind === "float" ? "writeFloat" : "writeInteger", string: "writeString", boolean: "writeBool", bigint: "writeInteger" }[p.kind], [value, ...width === undefined ? [] : widthOf(width)], e.internPrimitiveType(TY_VOID))));
+            }
             return;
           case "array": {
-            const size = () => e.prop(num, v(), w.internStr("length"));
+            const size = () => e.prop(num, v(), e.internStr("length"));
             const index = local(body, "index", num, n(0));
             body.push(send("beginArray", size()), e.whileStmt(lt(index(), size()), e.block([
               write(p.element, e.elem(p.element, v(), index())), set(num, index(), add(index(), n(1))),
@@ -445,7 +423,7 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
             return;
           }
           case "tuple": {
-            const size = () => e.prop(num, v(), w.internStr("length"));
+            const size = () => e.prop(num, v(), e.internStr("length"));
             body.push(send("beginArray", size()));
             p.elements.forEach((el, i) => {
               checkPlan(el.error);
@@ -458,8 +436,8 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
             body.push(e.exprStmt(helper("writeAny", c(), v())));
             return;
           case "dict": {
-            const keys = local(body, "keys", t.internArray(str), e.typeAssert(t.internArray(str), ASSERT_AS, helper("keys", v())));
-            const size = () => e.prop(num, keys(), w.internStr("length"));
+            const keys = local(body, "keys", e.internArrayType(str), e.typeAssert(e.internArrayType(str), ASSERT_AS, helper("keys", v())));
+            const size = () => e.prop(num, keys(), e.internStr("length"));
             const index = local(body, "index", num, n(0));
             const key = () => e.elem(str, keys(), index());
             const { value: elem, maySkip } = p;
@@ -481,7 +459,7 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
             // Snapshot in declaration order before counting. An accessor may change
             // this or another field, including its presence, on the next read.
             const values = members.map(m => local(body, "field", m.type, m.selected
-              ? e.typeAssert(m.type, ASSERT_AS, args[2]!()) : e.prop(m.type, v(), w.internStr(m.name))));
+              ? e.typeAssert(m.type, ASSERT_AS, args[2]!()) : e.prop(m.type, v(), e.internStr(m.name))));
             let extensionValues: (() => Node) | undefined;
             let extras: (() => Node) | undefined;
             let size = n(dynamic ? -1 : members.length);
@@ -490,8 +468,8 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
               return [table(p.reserved), n(p.count)];
             };
             if (index !== undefined) {
-              const keys = local(body, "keys", t.internArray(str), helper("dynamicKeys", v(), ...reservedNames(), e.litBool(bool, false)));
-              const items = t.internArray(any);
+              const keys = local(body, "keys", e.internArrayType(str), helper("dynamicKeys", v(), ...reservedNames(), e.litBool(bool, false)));
+              const items = e.internArrayType(any);
               extras = local(body, "extensions", items, e.arrayLit(items, []));
               extensionValues = local(body, "extensionValues", items, e.arrayLit(items, []));
               const i = local(body, "keyIndex", num, n(0));
@@ -501,8 +479,8 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
               const keep = e.block([e.exprStmt(rt("Push", extras(), key())), e.exprStmt(rt("Push", extensionValues(), item()))]);
               step.push(p.maySkip ? e.ifStmt(e.binary(bool, BOP_NE, item(), e.litUndef(undef)), keep) : keep,
                 set(num, i(), add(i(), n(1))));
-              body.push(e.whileStmt(lt(i(), e.prop(num, keys(), w.internStr("length"))), e.block(step)));
-              size = e.prop(num, extras(), w.internStr("length"));
+              body.push(e.whileStmt(lt(i(), e.prop(num, keys(), e.internStr("length"))), e.block(step)));
+              size = e.prop(num, extras(), e.internStr("length"));
               members.forEach((m, j) => {
                 const present = m.omit
                   ? e.cond(num, e.binary(bool, BOP_NE, values[j]!(), e.litUndef(undef)), n(1), n(0)) : n(1);
@@ -510,9 +488,9 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
               });
             } else if (p.unknown === "preserve") {
               const keys = helper("extras", v(), ...reservedNames());
-              extras = local(body, "extensions", w.typeOf(keys), keys);
+              extras = local(body, "extensions", tir.typeOf(keys), keys);
               if (!dynamic) size = e.cond(num, eq(extras(), e.litUndef(undef)), size,
-                add(n(members.length), e.prop(num, extras(), w.internStr("length"))));
+                add(n(members.length), e.prop(num, extras(), e.internStr("length"))));
             }
             body.push(send("beginMap", size));
             for (let j = 0; j < members.length; j++) {
@@ -533,7 +511,7 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
               const at = local(body, "dynIndex", num, n(0));
               const elem = index;
               const key = () => e.typeAssert(str, ASSERT_AS, e.elem(any, extras!(), at()));
-              body.push(e.whileStmt(lt(at(), e.prop(num, extras(), w.internStr("length"))), e.block([
+              body.push(e.whileStmt(lt(at(), e.prop(num, extras(), e.internStr("length"))), e.block([
                 send("writeKey", key()), write(elem, e.typeAssert(elem, ASSERT_AS, e.elem(any, extensionValues(), at()))),
                 set(num, at(), add(at(), n(1))),
               ])));
@@ -549,7 +527,7 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
               return checkPlan(p.error);
             }
             if (p.tag === "nullable") {
-              if (p.null) body.push(e.ifStmt(eq(v(), e.litNull(t.internNull())), e.block([send("writeNull"), e.returnStmt()])));
+              if (p.null) body.push(e.ifStmt(eq(v(), e.litNull(e.internPrimitiveType(TY_NULL))), e.block([send("writeNull"), e.returnStmt()])));
               body.push(writeArm(p.inner, e.typeAssert(p.inner, ASSERT_AS, v())));
               return;
             }
@@ -562,9 +540,9 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
                 if (direct) literalGuard(body, literals);
                 const stmt = kind === "null" ? send("writeNull")
                   : kind === "boolean" ? send("writeBool", e.typeAssert(bool, ASSERT_AS, v()))
-                  : kind === "number" ? send("writeF64", e.typeAssert(num, ASSERT_AS, v()))
+                  : kind === "number" ? send("writeFloat", e.typeAssert(num, ASSERT_AS, v()), bits(64))
                   : kind === "string" ? send("writeString", e.typeAssert(str, ASSERT_AS, v()))
-                  : send("writeBigInt", e.typeAssert(t.internBigInt(), ASSERT_AS, v()));
+                  : send("writeInteger", e.typeAssert(e.internPrimitiveType(TY_BIGINT), ASSERT_AS, v()));
                 if (direct) body.push(stmt);
                 else {
                   const into: Node[] = [];
@@ -576,8 +554,8 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
               } else if (kind === "array") {
                 const elemTags = plan.elementTags(arms);
                 const arrBlock: Node[] = [];
-                const list = local(arrBlock, "arr", t.internArray(any), e.typeAssert(t.internArray(any), ASSERT_AS, v()));
-                arrBlock.push(e.ifStmt(eq(e.prop(num, list(), w.internStr("length")), n(0)),
+                const list = local(arrBlock, "arr", e.internArrayType(any), e.typeAssert(e.internArrayType(any), ASSERT_AS, v()));
+                arrBlock.push(e.ifStmt(eq(e.prop(num, list(), e.internStr("length")), n(0)),
                   e.block([send("beginArray", n(0)), send("endArray"), e.returnStmt()])));
                 const etag = local(arrBlock, "etag", num, helper("tagOf", e.elem(any, list(), n(0))));
                 arms.forEach((m, i) => arrBlock.push(e.ifStmt(eq(etag(), n(elemTags[i]!)),
@@ -587,7 +565,7 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
               } else {
                 const { field, values } = plan.writeDiscriminant(arms, opts);
                 const objBlock: Node[] = [];
-                const selected = local(objBlock, "discriminant", any, e.prop(any, v(), w.internStr(field)));
+                const selected = local(objBlock, "discriminant", any, e.prop(any, v(), e.internStr(field)));
                 arms.forEach((m, i) => objBlock.push(e.ifStmt(eq(selected(), literal(values[i]!)),
                   e.block([e.exprStmt(writer(m, cursor, opts, field)(c(), e.typeAssert(m, ASSERT_AS, v()), selected())), e.returnStmt()]))));
                 objBlock.push(noArm("object discriminant"));
@@ -606,15 +584,15 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
       params.push({ name: "value", type: id });
       const encodeInto = generate(helperName("__encode$", id, options), params, output, (body, args) => {
         const init = global ? rt("Writer") : factory(staticFormat ? NO_NODE : args[0]!(), "writer");
-        const cursor = w.typeOf(init);
+        const cursor = tir.typeOf(init);
         const dest = local(body, "writer", cursor, init);
         body.push(e.exprStmt(writer(id, cursor, options)(dest(), args[args.length - 1]!())), ret(invoke(dest(), "finish")));
       });
-      const coerced = w.typeOf(value) === id ? value : e.typeAssert(id, ASSERT_AS, value);
+      const coerced = tir.typeOf(value) === id ? value : e.typeAssert(id, ASSERT_AS, value);
       return global || staticFormat ? encodeInto(coerced) : encodeInto(receiver, coerced);
     }
     function safe(receiver: Node, input: Node, output: Ty) {
-      const fn = t.internFunc([{ params: [], returnType: id }]);
+      const fn = e.internFuncType([{ params: [], returnType: id }]);
       return e.typeAssert(output, ASSERT_AS, helper("safe", e.closure(fn, [], () => decode(receiver, input))));
     }
     // Even a statically resolved format is an argument read at the site.
@@ -622,7 +600,7 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
     if (op === "decode") return atSite(decode(format, argument));
     if (op === "encode") return atSite(encode(format, argument, result));
     if (op === "safeDecode") {
-      return prepareRuntimeArguments(w, e, result, [format, argument], read => safe(read(0), read(1), result));
+      return e.withArguments(result, [format, argument], read => safe(read(0), read(1), result));
     }
     function codecObject(receiver: () => Node) {
       const props: Node[] = [];
@@ -634,127 +612,15 @@ export function expandSerde(w: WorkSeg, program: ProgramIndex, env: StdBindEnv, 
         const output = row.signatures[0]!.returnType;
         const closure = e.closure(fn, ["input"], get => method === "encode" ? encode(receiver(), get(0), output)
           : method === "safeDecode" ? safe(receiver(), get(0), output) : decode(receiver(), get(0)));
-        props.push(e.objProp(w.internStr(method), closure, fn));
+        props.push(e.objProp(e.internStr(method), closure, fn));
       }
       return e.objectLit(result, props);
     }
     // Capture a dynamic format once at codec creation for all methods.
     if (staticFormat) return atSite(codecObject(() => NO_NODE));
-    return generate(named("__codec$", source(id, options) + "|" + t.canonKeyOf(result) + "|" + demand),
+    return generate(named("__codec$", source(id, options) + "|" + t.keyOf(result) + "|" + demand),
       [{ name: "format", type: ft }], result, (body, args) => body.push(ret(codecObject(args[0]!))))(format);
   }
 
-  const count = visitSerdeSites(w, env, plan, empty, diags, file, resolve, false,
-    (site, id, opts, op, global, arg, demand) => {
-      e.withOrigin(site, () => {
-        const value = specialize(id, global ? NO_NODE : arg(0), opts, op,
-          global ? arg(0) : op === "codec" ? NO_NODE : arg(1), w.typeOf(site), demand);
-        for (const commit of publish) commit();
-        e.replaceNode(site, value);
-      });
-    }, () => {
-      publish.length = 0;
-      pending.clear();
-      layouts.clear();
-    });
-  if (prelude.length || emitted.length) w.setRoots([...prelude, ...Array.from(w.roots, asNodeId), ...emitted]);
-  return count;
-}
-
-const codecMethods = ["decode", "safeDecode", "encode"];
-
-// Keep postorder and lazy resolution: native expansion may replace a child before visiting its parent.
-export function visitSerdeSites(w: WorkSeg, env: StdBindEnv, plan: ReturnType<typeof createSerdePlanner>,
-  empty: ReturnType<typeof optionsOf>, diags: RawDiag[], file: string, resolve: (node: Node) => DefKey | undefined,
-  checkValues: boolean, visit: (site: Node, id: Ty, opts: typeof empty, op: string, global: boolean,
-    arg: (index: number) => Node, demand: number) => void, cleanup?: () => void): number {
-  const api = makeModuleKey("std", "src/lith/serde-api.ts");
-  const surface = makeModuleKey("lith", "serde");
-  const key = ["JSON", "parse"].join(".");
-  // Only fresh ordered literals are exact. A variable can have extra properties or a hidden toJSON.
-  function staticObject(node: Node): boolean {
-    return w.is(node, HK_OBJECT_LIT) && plan.staticObject(w.typeOf(node), readSliceLen(w, node), i => {
-      const prop = readSliceAt(w, node, i);
-      return w.is(prop, HK_OBJ_PROP) ? w.strings.get(asStrId(w.slotB(prop))) : undefined;
-    });
-  }
-  // The calls still in the tree: a macro may have replaced one, whose nodes stay in the table.
-  // Only direct calls on a fresh codec or a private const let us omit methods.
-  // An export, alias, mutation, computed access or other escape needs the full object.
-  const allMethods = (1 << codecMethods.length) - 1;
-  const uses = new Uint8Array(w.bindCount + 1);
-  const exported = new Set<number>();
-  for (let i = 0; i < w.exportCount; i++) exported.add(w.getExport(i).targetDef);
-  function calledMethod(parent: Node, outer: Node): number {
-    if (!parent || !outer || !w.is(parent, HK_PROP) || !w.is(outer, TK_CALL) || w.slotA(outer) !== parent) return allMethods;
-    const index = codecMethods.indexOf(w.strings.get(asStrId(w.slotB(parent))));
-    return index < 0 ? allMethods : 1 << index;
-  }
-  const operation = (node: Node) => {
-    const def = resolve(node);
-    const target = def && splitDefKey(def);
-    return target && (target.moduleKey === api || target.moduleKey === surface) &&
-      ["decode", "safeDecode", "encode", "codec"].includes(target.declPath) ? target.declPath : undefined;
-  };
-  const sites: { site: Node; parent: Node; outer: Node }[] = [];
-  const seen = new Set<Node>();
-  const collect = (node: Node, parent = NO_NODE, outer = NO_NODE): void => {
-    if (node === NO_NODE || seen.has(node)) return;
-    seen.add(node);
-    if (w.is(node, TK_IDENT) && !(parent && w.is(parent, TK_VAR_STMT) && w.slotA(parent) === node)) {
-      const bind = w.slotA(node);
-      uses[bind] = uses[bind]! | calledMethod(parent, outer);
-    }
-    if (checkValues && (w.is(node, TK_IDENT) || w.is(node, HK_PROP))) {
-      const op = operation(node);
-      const caller = parent && w.is(parent, TK_TYPE_ASSERT) ? outer : parent;
-      if (op && !(caller && w.is(caller, TK_CALL) && w.slotA(caller) === (caller === parent ? node : parent))) {
-        const pos = w.posOf(node);
-        diags.push({ code: "TSS0016", message: op + " requires a static type", file, utf8Pos: pos, utf8End: pos });
-      }
-    }
-    forEachChild(w, node, child => collect(child, node, parent));
-    if (w.is(node, TK_CALL)) sites.push({ site: node, parent, outer });
-  };
-  for (let i = 0; i < w.rootCount(); i++) collect(w.rootAt(i));
-  for (let i = 0; i < w.declCount; i++) collect(w.getDecl(i).bodyNode);
-  let count = 0;
-  for (const { site, parent, outer } of sites) {
-    const argc = readCallArgCount(w, site);
-    const callee = asNodeId(w.slotA(site));
-    const path = !checkValues && argc === 1 ? libPathOfExpr(w, callee, env.libModules) : undefined;
-    const stringify = path === ["JSON", "stringify"].join(".") && staticObject(readCallArgAt(w, site, 0));
-    const global = path === key || stringify;
-    const op = global ? stringify ? "encode" : "decode" : operation(callee);
-    if (!op) continue;
-    const arg = (i: number) => readCallArgAt(w, site, i);
-    try {
-      const index = global || op === "codec" ? 1 : 2;
-      if (argc < index || argc > index + (global ? 0 : 1)) throw new Unsupported("unexpected argument count");
-      for (let i = 0; i < argc; i++) if (w.is(arg(i), TK_SPREAD)) throw new Unsupported("spread arguments");
-      const id = stringify ? w.typeOf(arg(0)) : readCallTypeArgCount(w, site) ? readCallTypeArgAt(w, site, 0) : op === "encode" ? w.typeOf(arg(1)) : w.typeOf(site);
-      if (global && plan.generic(id)) continue;
-      const opts = argc > index ? optionsOf(w, arg(index)) : empty;
-      let demand = allMethods;
-      if (op === "codec" && parent) {
-        demand = calledMethod(parent, outer);
-        if (w.is(parent, TK_VAR_STMT) && w.slotB(parent) === site && (w.flagsOf(parent) & 0x7) === VAR_CONST) {
-          const target = asNodeId(w.slotA(parent));
-          if (w.is(target, TK_IDENT)) {
-            const bind = asBindingId(w.slotA(target));
-            if (bind && !exported.has(w.getBind(bind).ownerOrDef)) demand = uses[bind] || allMethods;
-          }
-        }
-      }
-      visit(site, id, opts, op, global, arg, demand);
-      count++;
-    } catch (err) {
-      if (!(err instanceof Unsupported)) throw err;
-      const pos = Math.max(0, w.posOf(site));
-      diags.push({ code: "TSS0016", message: (global ? "JSON reader: " : "serde: ") + err.message, file, utf8Pos: pos, utf8End: pos });
-    } finally {
-      cleanup?.();
-    }
-  }
-  return count;
+  return { plan, empty, specialize, optionsAt: (node: Node) => optionsOf(tir, t, node) };
 }

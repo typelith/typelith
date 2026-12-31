@@ -1,4 +1,4 @@
-// The one encoding of a static C signature (hir/intrinsics/ffi-sig.ts) that t2-ffi writes and emit/runtime/m5-ffi.ts reads.
+// The one encoding of a static C signature (hir/intrinsics/ffi-sig.ts) that packages/std/macros/ffi.ts writes and emit/runtime/m5-ffi.ts reads.
 import { it } from "node:test";
 import assert from "node:assert/strict";
 

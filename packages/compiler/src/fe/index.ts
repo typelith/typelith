@@ -34,3 +34,5 @@ export * from "./worker/compile-module.ts";
 export * from "./session.ts";
 export * from "./session-graph.ts";
 export * from "./session-types.ts";
+export type { StdBindEnv } from "./passes/t5/t5-stdbind.ts";
+export type { TreeSeg } from "../hir/tree/segment.ts";

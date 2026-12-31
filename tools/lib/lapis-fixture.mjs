@@ -1,6 +1,9 @@
 import { copyFileSync, cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { fileEntry } from "../../packages/compiler/src/fe/macro-worker.ts";
+import { loadNodeTypedMacro } from "../../packages/host-node/src/typed-macro.mjs";
+
 const LITH = resolve(import.meta.dirname, "../..");
 const LAPIS_SRC = join(LITH, "packages/lapis/src");
 const LAPIS_I18N_SRC = join(LITH, "packages/i18n/src");
@@ -33,7 +36,7 @@ export function a11y(options: A11yOptions): Attachment { return { options }; }`,
   intrinsicAttributes: "  interface IntrinsicAttributes { key?: string | number | undefined; }\n",
   elementExports: `export { View, Text, Icon, a11y } from "./dom/elements.js";
 export type { Attachment, A11yOptions } from "./dom/elements.js";`,
-  keyframesExport: 'export { keyframes } from "./styling/native-style.js";\n',
+  keyframesExport: 'export { keyframes } from "./motion/keyframes.js";\n',
 };
 
 export const e2eProfile = {
@@ -71,12 +74,16 @@ export function writePureLapisRuntime(dir, profile) {
   const lapisDir = join(dir, "node_modules", "@lapisui/core");
   for (const part of ["styling", "motion", "dom", "runtime", "host/native", "host/resources"]) mkdirSync(join(lapisDir, "src", part), { recursive: true });
 
-  writeFileSync(join(lapisDir, "package.json"), JSON.stringify({ name: "@lapisui/core", version: "0.0.0", type: "module" }));
+  writeFileSync(join(lapisDir, "package.json"), JSON.stringify({
+    name: "@lapisui/core", version: "0.0.0", type: "module", imports: { "#macros": "./src/macros-native.ts" },
+  }));
+  copyFileSync(join(LAPIS_SRC, "macros-native.ts"), join(lapisDir, "src", "macros-native.ts"));
   // Copy the REAL signals implementation and class.ts verbatim from packages/lapis/src!
   cpSync(join(LAPIS_SRC, "signals"), join(lapisDir, "src", "signals"), { recursive: true });
   copyFileSync(join(LAPIS_SRC, "styling/class.ts"), join(lapisDir, "src", "styling", "class.ts"));
 
   writeFileSync(join(lapisDir, "src", "host", "native", "session.ts"), `
+import { atCaller, iconOf as iconOfMacro, styleOf as styleOfMacro } from "#macros";
 export type StyleId = number;
 export type IconId = number;
 ${profile.state}
@@ -93,12 +100,13 @@ export function registerIcons(data: string): void { state.icons = data; }
 export function registerFont(_data: string): void {}
 export function registerFontFamilies(_spec: string): void {}
 export function classStyle(s: string): StyleId { return state.literals.get(s) ?? 0; }
-export function styleOf(classes: string): StyleId { return classStyle(classes); }
-export function iconOf(_name: string): IconId { return 0; }
+export function styleOf(classes: string): StyleId { if (atCaller) return styleOfMacro(classes) as StyleId; return classStyle(classes); }
+export function iconOf(name: string): IconId { if (atCaller) return iconOfMacro(name) as IconId; return 0; }
 ${profile.surfaceComment}export function registerSurfaceProgram(setup: () => void): void { setup(); }
 `);
 
   writeFileSync(join(lapisDir, "src", "host", "native", "adapter.ts"), `
+import "../../styling/native-style.js";
 export function registerRefresh(_boot: string): void {${profile.refreshBody}}
 const iconIds = new Map<string, number>();
 const kfIds = new Map<string, number>();
@@ -119,14 +127,19 @@ export function keyframeIdOf(name: string): number { return kfIds.get(name) ?? 0
 
   writeFileSync(join(lapisDir, "src", "styling", "native-style.ts"), `
 export function styleTable(_names: string, _spec: number[], _enumNames: string, _enumCodes: number[]): void {}
-export function keyframes(_frames: ${profile.keyframeType}): number { return 0; }
+`);
+  writeFileSync(join(lapisDir, "src", "motion", "keyframes.ts"), `
+import { atCaller, keyframes as keyframesMacro } from "#macros";
+export function keyframes(frames: ${profile.keyframeType}): number { if (atCaller) return keyframesMacro(frames) as number; return 0; }
 `);
 
   writeFileSync(join(lapisDir, "src", "motion", "values.ts"), `
+import { atCaller, compositorFn as compositorFnMacro, derive as deriveMacro } from "#macros";
 export interface CompositorFn<R> { readonly ir: readonly number[]; readonly fn: (...args: number[]) => R; }
 ${profile.motionValue}
 export function motionValue(v: number): MotionValue { return new MotionValue(v); }
 export function derive(inputs: readonly MotionValue[], f: CompositorFn<number> | ((...args: number[]) => number)): { readonly irLen: number; readonly out: number } {
+  if (atCaller) return deriveMacro(inputs, f) as never;
   const fn = typeof f === "function" ? f : f.fn;
   const irLen = typeof f === "function" ? 0 : f.ir.length;
   const args: number[] = [];
@@ -134,6 +147,7 @@ export function derive(inputs: readonly MotionValue[], f: CompositorFn<number> |
   return { irLen, out: fn(...args) };
 }
 export function compositorFn<R>(f: CompositorFn<R> | ((...args: number[]) => R)): CompositorFn<R> {
+  if (atCaller) return compositorFnMacro(f) as never;
   if (typeof f === "function") return { ir: [], fn: f };
   return f;
 }
@@ -149,11 +163,13 @@ export type { ElementKind };
 `);
 
   writeFileSync(join(lapisDir, "src", "jsx-runtime.ts"), `
+import { atCaller, jsx as jsxMacro } from "#macros";
 export type ElementKind = "view" | "text" | "button" | "image" | "icon" | "input" | "textarea" | "scroll" | "break" | "link" | "path";
 export interface JsxNode { readonly tag: string; readonly props: unknown; }
 export type Child = string | number | boolean | null | undefined | JsxNode | readonly Child[];
 export type Component<P> = (props: P) => Child;
 export function jsx<P>(type: ElementKind | Component<never>, props: P${profile.jsxKey}): Child {
+  if (atCaller) return jsxMacro(type, props${profile.jsxKey === "" ? "" : ", _key"}) as Child;
   if (typeof type === "string") return { tag: type, props };
   return (type as Component<P>)(props);
 }
@@ -240,8 +256,21 @@ export function writeRealI18nPackage(dir) {
   const i18nDir = join(dir, "node_modules", "@typelith", "i18n");
   mkdirSync(join(i18nDir, "src"), { recursive: true });
   writeFileSync(join(i18nDir, "package.json"), JSON.stringify({ name: "@typelith/i18n", version: "0.0.0", type: "module" }));
-  for (const f of ["index.ts", "internal.ts", "runtime.ts", "rich.ts", "format.ts", "macro.d.ts"]) {
+  for (const f of ["index.ts", "internal.ts", "runtime.ts", "rich.ts", "format.ts", "macro.d.ts", "macro-native.ts", "lith-macro.ts", "missing.ts"]) {
     copyFileSync(join(LAPIS_I18N_SRC, f), join(i18nDir, "src", f));
   }
   return i18nDir;
+}
+
+const MACRO_FILES = [
+  ["@lapisui/compiler/lith-macro", "@lapisui/compiler:src/lith-macro.ts", join(LITH, "packages/lapis-compiler/src/lith-macro.ts")],
+  ["@typelith/i18n/lith-macro", "@typelith/i18n:src/lith-macro.ts", join(LAPIS_I18N_SRC, "lith-macro.ts")],
+];
+/** The module keys of the macro files, which is what options are given to. */
+export const [LAPIS_MACROS, I18N_MACROS] = MACRO_FILES.map(([, key]) => key);
+/** Where the runtime of `writePureLapisRuntime` finds its macros. */
+export const macroPaths = Object.fromEntries(MACRO_FILES.slice(0, 1).map(([name, , file]) => [name, [file]]));
+/** The macros of Lapis and i18n, loaded as the Node host loads them for `lith build`: only its loader resolves their `./x.js` and `#sys` imports. */
+export async function loadLapisMacros() {
+  return Promise.all(MACRO_FILES.map(async ([, key, file]) => fileEntry(key, (await loadNodeTypedMacro(file)).exports)));
 }

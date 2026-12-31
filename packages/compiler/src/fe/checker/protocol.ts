@@ -12,7 +12,6 @@ export interface TirProgram {
   /** File → module key, of all files of the module graph */
   readonly moduleKeys: ReadonlyMap<string, ModuleKey>;
   readonly stdRoot: string;
-  readonly macroDecorators: ReadonlySet<string>;
 }
 export interface TirTask {
   readonly kind: "tir";

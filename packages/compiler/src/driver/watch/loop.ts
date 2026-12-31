@@ -12,7 +12,7 @@ import { appearedCandidate, editsOf, isRelevantDependencyChange, sourceDirsOf, w
 import { digestReads, sourceReads } from "../cache/program.ts";
 import { forDev, linkProgram } from "../toolchain/link.ts";
 import { compileUnit, openObjCache, type MachineSpec, type ObjCache } from "../codegen/llvm-task.ts";
-import { discoverMacros, projectDirOf, readProjectLithConfig, type LithConfig } from "../project/lith-config.ts";
+import { projectDirOf, readProjectLithConfig, type LithConfig } from "../project/lith-config.ts";
 import { BackendStageError, compileDevObjects, devEmitContext, llvmPipeline, refreshDevObjects, rtBindingsOf, type EmissionContext, type BackendInput, type DriverPool } from "../pipeline.ts";
 import { inlinePool } from "../workers/worker-tasks.ts";
 import { nativeRequirements, type NativeRequirements } from "../project/app-modules.ts";
@@ -387,7 +387,7 @@ async function watchLoop(
   const project = readProjectLithConfig(host.frontendFs, targetFile);
   const root = projectDirOf(host.frontendFs, targetFile);
   // What this command read once, before its first build
-  const settings = (config: LithConfig | undefined): string => encodePacket([config?.macro, config?.macros, config?.lib, config?.toolchain, config?.locales]);
+  const settings = (config: LithConfig | undefined): string => encodePacket([config?.macros, config?.lib, config?.toolchain, config?.locales]);
   const startSettings = settings(project?.config);
   const inputsOf = (inputs: ReadonlySet<string>): Set<string> =>
     new Set([...inputs].map(p => physicalMacroInput(root, p)));
@@ -399,8 +399,8 @@ async function watchLoop(
       if (projectDirOf(host.frontendFs, targetFile) !== root) return undefined;
       if (settings(readProjectLithConfig(host.frontendFs, targetFile)?.config) !== startSettings) return undefined;
       if (overrides.libraries?.some(library => !host.exists(library.file) || host.fileSha256(library.file) !== library.sha256)) return undefined;
-      // Macros are told that this is an inspected build, which a check is not
-      if (manifest.inspect && discoverMacros(host.frontendFs, targetFile).length > 0) return undefined;
+      // Macros are told that this is an inspected build, which a check is not; those of the library do not ask
+      if (manifest.inspect && macros.ofPackages) return undefined;
       if (!round.ok) return { ok: false, diagnostics: round.diagnostics };
       nativeRequirements(host, round.moduleFiles ?? new Map(), round.executedModules ?? runtimeNeeds(round), tripleOs(rustTriple(host.platform, host.arch))!, new Set());
     } catch { return undefined; } // the check itself reports it

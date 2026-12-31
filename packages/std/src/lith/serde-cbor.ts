@@ -111,7 +111,10 @@ export class CborByteReader implements SerdeReader {
     return b === 0xf5;
   }
 
-  readBigInt(): bigint {
+  readInteger(bits: 8 | 16 | 32, signed: boolean): number;
+  readInteger(bits?: 64, signed?: boolean): bigint;
+  readInteger(bits?: number): number | bigint { return bits === undefined || bits === 64 ? this.readBig() : this.readFloat(64); }
+  private readBig(): bigint {
     const head = this.peek();
     const major = head >> 5;
     if (major === 6) {
@@ -134,11 +137,11 @@ export class CborByteReader implements SerdeReader {
     return major === 0 ? magnitude : -1n - magnitude;
   }
 
-  readF64(): number {
+  readFloat(_bits: 32 | 64): number {
     const b = this.peek();
     if (b < 32) return this.length(0);
     if (b < 64 || (b >> 5) === 6) {
-      const value = b < 64 ? -1 - this.length(1) : Number(this.readBigInt());
+      const value = b < 64 ? -1 - this.length(1) : Number(this.readBig());
       if (!Number.isSafeInteger(value)) this.fail("safe integer");
       return value;
     }
@@ -305,13 +308,19 @@ export class CborByteWriter implements SerdeWriter<Uint8Array> {
       const at = this.reserve(5);
       this.bytes[at] = base + 26;
       this.view.setUint32(at + 1, value);
-    } else this.writeBigInt(major === 1 ? -1n - BigInt(value) : BigInt(value));
+    } else this.writeBig(major === 1 ? -1n - BigInt(value) : BigInt(value));
   }
 
   writeNull(): void { this.byte(0xf6); }
   writeBool(v: boolean): void { this.byte(v ? 0xf5 : 0xf4); }
 
-  writeBigInt(v: bigint): void {
+  writeInteger(v: number, bits: 8 | 16 | 32, signed: boolean): void;
+  writeInteger(v: bigint, bits?: 64, signed?: boolean): void;
+  writeInteger(v: number | bigint): void {
+    if (typeof v === "bigint") this.writeBig(v);
+    else this.header(v < 0 ? 1 : 0, v < 0 ? -1 - v : v);
+  }
+  private writeBig(v: bigint): void {
     const magnitude = v < 0n ? -1n - v : v;
     const major = v < 0n ? 1 : 0;
     if (magnitude <= 0xffffffffn) {
@@ -335,7 +344,7 @@ export class CborByteWriter implements SerdeWriter<Uint8Array> {
     }
   }
 
-  writeF64(v: number): void {
+  writeFloat(v: number, _bits: 32 | 64): void {
     if (Number.isSafeInteger(v) && !Object.is(v, -0)) {
       this.header(v < 0 ? 1 : 0, v < 0 ? -1 - v : v);
       return;

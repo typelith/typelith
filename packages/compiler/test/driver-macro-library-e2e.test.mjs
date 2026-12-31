@@ -20,17 +20,15 @@ function app(name, macro) {
   mkdirSync(pkg, { recursive: true });
   writeFileSync(join(pkg, 'package.json'), JSON.stringify({
     name: 'greet-macro', type: 'module', exports: { './api': './api.ts' },
-    lith: { macro: { entry: './macro.ts', triggers: ['greet-macro:api.ts#greeting'] } },
   }));
-  writeFileSync(join(pkg, 'api.ts'), 'export function greeting(): string { return ""; }\n');
-  writeFileSync(join(pkg, 'macro.ts'), `interface Ctx { editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
-${macro}
+  writeFileSync(join(pkg, 'api.ts'), 'export { greeting } from "./macro.js" with { type: "macro" };\n');
+  writeFileSync(join(pkg, 'macro.ts'), `${macro}
 `);
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, type: 'module', dependencies: { 'greet-macro': '0.0.0' } }));
   writeFileSync(join(dir, 'main.ts'), 'import { greeting } from "greet-macro/api";\nconsole.log(greeting());\n');
   return dir;
 }
-const GREET = 'export function macro(ctx: Ctx): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), "expanded")); }';
+const GREET = 'import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const greeting = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), "expanded")); }';
 
 const run = (command, args, env) => new Promise(resolve => execFile(command, args, { env, maxBuffer: 16 << 20 },
   (error, stdout, stderr) => resolve({ status: error === null ? 0 : error.code ?? error.signal, stdout, stderr })));
@@ -110,10 +108,10 @@ if TMPDIR="$1/tmp" "$3" build "$4/main.ts" --jobs 2 --cache-dir "$1/cache" -o "$
 
   test('what a macro throws unwinds through frames of its library to a catch there', { timeout: COLD_START_MS * 2 }, async () => {
     const dir = app('catching-app', `function deep(n: number): never { throw new Error("expan" + "ded" + n); }
-export function macro(ctx: Ctx): void {
+import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const greeting = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void {
   let text = "";
   try { [0].forEach(n => deep(n)); } catch (error) { if (error instanceof Error) text = error.message.slice(0, -1); }
-  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), text));
+  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), text));
 }`);
     const result = await build(dir, 'caught');
     assert.equal(result.status, 0, result.stderr);
@@ -122,7 +120,7 @@ export function macro(ctx: Ctx): void {
 
   test('what a macro throws is reported with its message', { timeout: COLD_START_MS * 2 }, async () => {
     const dir = app('throwing-app', `function deep(n: number): never { throw new Error("the macro gave up at " + n); }
-export function macro(_ctx: Ctx): void { [7].forEach(n => deep(n)); }`);
+import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const greeting = defineMacro<() => string>(expand); function expand(_ctx: TirMacroContext): void { [7].forEach(n => deep(n)); }`);
     for (let i = 0; i < 2; i++) {
       const result = await build(dir, 'never');
       assert.equal(result.status, 1, result.stderr);

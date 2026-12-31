@@ -1,10 +1,18 @@
-import { asDefRef, asNodeId, asStrId, NO_NODE, type NodeId } from "../../../../hir/ids.ts";
-import { readLitBigInt, readLitBool, readLitNum, readLitStr, readSliceAt, readSliceLen } from "../../../../hir/tree/ops.ts";
-import { HK_ARRAY_LIT, HK_LIT_BIGINT, HK_UNARY, UOP_NEG, TK_ARROW_FN, TK_FN_EXPR, HK_LIT_BOOL, HK_LIT_NULL, HK_LIT_NUM, HK_LIT_STR, HK_OBJECT_LIT, HK_OBJ_PROP, TK_TYPE_ASSERT } from "../../../../hir/schema.ts";
-import type { WorkSeg } from "../../../../hir/tree/segment.ts";
-import { captured } from "./serde-free-vars.ts";
+import {
+  TK_CALL, TK_SPREAD, HK_ARRAY_LIT, HK_LIT_BIGINT, HK_LIT_BOOL, HK_LIT_NULL, HK_LIT_NUM, HK_LIT_STR, HK_OBJECT_LIT, HK_OBJ_PROP, HK_UNARY, NO_NODE, TK_TYPE_ASSERT, UOP_NEG,
+  type LocalTypeId, type NodeId, type ExprId, type TirReader, type TypeQueries,
+} from "@typelith/compiler/macro-sdk";
 
 export class Unsupported extends Error {}
+
+/** A call of lith:serde: the format, for all but `codec` the value, then the options. */
+export function callOf(r: TirReader, node: NodeId, op: string): { type: LocalTypeId; format: ExprId; value: ExprId; options: ExprId | undefined } {
+  const site = r.at(node, TK_CALL), args = r.readCallArgs(site), required = op === "codec" ? 1 : 2;
+  if (args.some(a => r.is(a, TK_SPREAD))) throw new Unsupported("spread arguments");
+  if (args.length < required || args.length > required + 1) throw new Unsupported("unexpected argument count");
+  const value = op === "codec" ? NO_NODE as unknown as ExprId : args[1]!;
+  return { type: r.readCallTypeArgs(site)[0] ?? r.typeOf(op === "encode" ? value : node), format: args[0]!, value, options: args[required] };
+}
 
 function words(name: string): string[] {
   return name.replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").replace(/([a-z0-9])([A-Z])/g, "$1 $2")
@@ -23,26 +31,26 @@ function rename(name: string, convention: string): string {
   }
 }
 
-export function optionsOf(w: WorkSeg, node: NodeId = NO_NODE) {
+export function optionsOf(r: TirReader, types: TypeQueries, node: NodeId = NO_NODE) {
   function unwrap(x: NodeId): NodeId {
-    while (x && w.is(x, TK_TYPE_ASSERT)) x = asNodeId(w.slotA(x));
+    while (x && r.is(x, TK_TYPE_ASSERT)) x = r.readTypeAssert(x as ExprId);
     return x;
   }
   function object(x: NodeId = NO_NODE) {
     const m = new Map<string, NodeId>();
     if (!x) return m;
     x = unwrap(x);
-    if (!w.is(x, HK_OBJECT_LIT)) throw new Unsupported("CodecOptions requires static object literals");
-    for (let i = 0; i < readSliceLen(w, x); i++) {
-      const p = readSliceAt(w, x, i);
-      if (!w.is(p, HK_OBJ_PROP)) throw new Unsupported("expected static property");
-      m.set(w.strings.get(asStrId(w.slotB(p))), unwrap(asNodeId(w.slotA(p))));
+    if (!r.is(x, HK_OBJECT_LIT)) throw new Unsupported("CodecOptions requires static object literals");
+    for (const p of r.readObjectProps(x as ExprId)) {
+      if (!r.is(p, HK_OBJ_PROP)) throw new Unsupported("expected static property");
+      const { key: name, value } = r.readObjProp(p);
+      m.set(name, unwrap(value));
     }
     return m;
   }
   function text(x: NodeId): string {
-    if (!w.is(x, HK_LIT_STR)) throw new Unsupported("expected static string");
-    return readLitStr(w, x);
+    if (!r.is(x, HK_LIT_STR)) throw new Unsupported("expected static string");
+    return r.readStr(r.at(x, HK_LIT_STR));
   }
   const opts = object(node);
   const all = opts.has("renameAll") ? text(opts.get("renameAll")!) : "";
@@ -53,8 +61,8 @@ export function optionsOf(w: WorkSeg, node: NodeId = NO_NODE) {
   const skip = new Set<string>();
   const list = opts.get("skip");
   if (list) {
-    if (!w.is(list, HK_ARRAY_LIT)) throw new Unsupported("expected static skip array");
-    for (let i = 0; i < readSliceLen(w, list); i++) skip.add(text(readSliceAt(w, list, i)));
+    if (!r.is(list, HK_ARRAY_LIT)) throw new Unsupported("expected static skip array");
+    for (const x of r.readArrayElems(list as ExprId)) skip.add(text(x));
   }
   const defaults = object(opts.get("defaults"));
   const codecs = new Map<string, Map<string, NodeId>>();
@@ -65,21 +73,21 @@ export function optionsOf(w: WorkSeg, node: NodeId = NO_NODE) {
   for (const k of [...skip].sort()) pieces.push("s" + key(k));
   function constant(x: NodeId): string {
     x = unwrap(x);
-    if (w.is(x, HK_ARRAY_LIT)) {
+    if (r.is(x, HK_ARRAY_LIT)) {
       let data = "";
-      for (let i = 0; i < readSliceLen(w, x); i++) data += key(constant(readSliceAt(w, x, i)));
+      for (const item of r.readArrayElems(x as ExprId)) data += key(constant(item));
       return "a" + key(data);
     }
-    if (w.is(x, HK_OBJECT_LIT)) {
+    if (r.is(x, HK_OBJECT_LIT)) {
       let data = "";
       for (const [name, value] of object(x)) data += key(name) + key(constant(value));
       return "o" + key(data);
     }
-    if (w.is(x, HK_UNARY) && w.slotB(x) === UOP_NEG) return "-" + constant(asNodeId(w.slotA(x)));
-    const v = w.is(x, HK_LIT_NUM) ? readLitNum(w, x) : w.is(x, HK_LIT_BOOL) ? readLitBool(w, x)
-      : w.is(x, HK_LIT_BIGINT) ? readLitBigInt(w, x) : w.is(x, HK_LIT_NULL) ? null : text(x);
+    if (r.is(x, HK_UNARY) && r.readUnary(x as ExprId).op === UOP_NEG) return "-" + constant(r.readUnary(x as ExprId).operand);
+    const v = r.is(x, HK_LIT_NUM) ? r.readNum(r.at(x, HK_LIT_NUM)) : r.is(x, HK_LIT_BOOL) ? r.readBool(r.at(x, HK_LIT_BOOL))
+      : r.is(x, HK_LIT_BIGINT) ? r.readBigInt(r.at(x, HK_LIT_BIGINT)) : r.is(x, HK_LIT_NULL) ? null : text(x);
     // String(-0) is "0": a folded negative zero must not share a specialization with +0.
-    return w.kindOf(x) + key(typeof v === "number" && Object.is(v, -0) ? "-0" : String(v));
+    return r.kindOf(x) + key(typeof v === "number" && Object.is(v, -0) ? "-0" : String(v));
   }
   for (const k of [...defaults.keys()].sort()) pieces.push("d" + key(k) + key(constant(defaults.get(k)!)));
   for (const k of [...codecs.keys()].sort()) {
@@ -88,15 +96,13 @@ export function optionsOf(w: WorkSeg, node: NodeId = NO_NODE) {
     for (const method of ["fromWire", "toWire"]) {
       const fn = pair.get(method);
       if (!fn) continue;
-      const free = captured(w, fn);
+      const free = r.capturedBy(fn);
       if (free !== undefined) throw new Unsupported(`with.${k}.${method} captures ${free}; the converter is specialized as a module-level function, so use module-scope state`);
-      const decl = w.is(fn, TK_ARROW_FN) || w.is(fn, TK_FN_EXPR) ? w.slotA(fn) : 0;
-      const identity = decl ? w.resolveDefKey(asDefRef(decl)) : String(w.posOf(fn));
-      pieces.push("w" + key(k) + method + key(w.types.canonKeyOf(w.typeOf(fn))) + key(identity));
+      const identity = String(r.posOf(fn)); // each function is written at one place of the module
+      pieces.push("w" + key(k) + method + key(types.keyOf(r.typeOf(fn))) + key(identity));
     }
   }
-  // The canonical options key itself, not a digest of it: the generated helper names hash it together with the type and
-  // format and check that hash for collisions (t2-serde.ts `named`).
+  // The canonical key itself, not a digest: the names of generated functions contain it.
   return { key: pieces.join(""), unknown, defaults, skip, codecs,
     wire: (name: string) => names.get(name) ?? rename(name, all) };
 }

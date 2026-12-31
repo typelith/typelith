@@ -1,43 +1,29 @@
-// Static C calls of lith:ffi: after user macros and before t5 (like t2-serde).
+// The static C calls of lith:ffi (packages/std/src/lith/ffi.ts), expanded where they are written.
 //
-// The definitions table of `dlopen(path, definitions, options?)` (2 to 3 arguments, overload 2) must be a compile-time constant: its type (the `const Defs`
-// type argument the checker infers at the call site, a readonly tuple of the literal with literal strings) is the signature table. Rewritten to
+// The definitions table of `dlopen(path, definitions, options?)` must be a compile-time constant: its type (the `const Defs` type argument that
+// the checker infers at the call, a readonly tuple of the literal with literal strings) is the signature table. It becomes
 //   __ffiBind(path, definitions, options, ["f0", "f1", …], (lib, handle) => ({ f0: (...args) => …, … }))
 // One closure per function: `__ffiArity`, then `__ffiArg*` per parameter (the TypeErrors of node:ffi; may replace a DataView / FfiCallback with a passable
 // value), then the `ffi.call("<signature>", handle, k, args)` primitive (emit/runtime/m5-ffi.ts emits one `call ccc`); the result is typed by `__ffiResult*`.
-// `new FfiCallback(definition, fn)` is rewritten to
-//   ((d, f) => new FfiCallback(d, f, ffi.callback("<signature>", (a0, …) => __ffiRet*(f(a0, …)))))(definition, fn)
-// `fromPointer(pointer, definition)` (a C function pointer, such as (*obj.vtable)[slot] of COM) is rewritten to
+// `callbackSlot(definition, fn)`, the default of the last parameter of `new FfiCallback`, becomes
+//   ffi.callback("<signature>", (a0, …) => __ffiRet*(fn(a0, …)))
+// `fromPointer(pointer, definition)` (a C function pointer, such as (*obj.vtable)[slot] of COM) becomes
 //   ((p, d) => (__ffiFnPointer(p), (...args) => __ffiResult*(ffi.callPointer("<signature>", p, <checked args>))))(pointer, definition)
 // The pointer is checked once (non-null bigint); each call is one `call ccc` through it.
-// The text encoding of signatures is only in hir/intrinsics/ffi-sig.ts. The std helpers are in packages/std/src/lith/ffi.ts.
+// The text encoding of signatures is only in the compiler's hir/intrinsics/ffi-sig.ts.
 //
-// LITH-FFI-001: a definitions table (including fromPointer's definition) that is not a compile-time constant, an empty or recursive C struct, fixedArgs out of range, a `...` spread call, a non-constant `new FfiCallback` definition. Reading `dlopen` as a value (escape) is rejected earlier by the checker subset check
-// (same LITH-FFI-001, ffiDlopenEscape in checker/subset/calls.ts: its type is an overload set and the uninstantiated `FfiFunctions<Defs>` of overload 2 cannot be written into TIR),
-// so it never reaches here and is not checked again.
-import { asNodeId, makeDefKey, makeModuleKey, splitDefKey, type DefKey, type LocalTypeId as Ty, type NodeId as Node } from "../../../hir/ids.ts";
-import { createTirFinalizeCtx, type ExternalTypeResolver } from "../../../hir/macro/macro-api.ts";
-import { prepareRuntimeArguments } from "../../shared/eval-order.ts";
-import { callable } from "../../structure.ts";
-import { forEachChild, readCallArgAt, readCallArgCount, readCallTypeArgAt, readCallTypeArgCount } from "../../../hir/tree/ops.ts";
-import { TK_CALL, TK_NEW, TK_SPREAD } from "../../../hir/schema.ts";
-import type { WorkSeg } from "../../../hir/tree/segment.ts";
-import { TypeTable, TY_FUNC, TY_IFACE, TY_OBJECT, TY_TUPLE, TY_LIT, TY_UNDEFINED, TY_UNION } from "../../../hir/types/types.ts";
-import { TY_NUMBER, TY_STRING, TY_BOOLEAN, TY_BIGINT, TY_VOID, TY_NULL, TY_ARRAY, TY_CLASS, LIT_NUMBER, LIT_STRING, MEM_OPTIONAL, TUP_REQ } from "../../../hir/types/type-tags.ts";
-import { encodeFfiSig, validVector, type FfiCType, type FfiStruct, type FfiValue, type FfiRetType, type FfiSig } from "../../../hir/intrinsics/ffi-sig.ts";
-import type { LocalProgramTypeContext } from "../../assemble/type-import.ts";
-import type { RawDiag } from "../../base.ts";
-import { PRIMITIVES_MODULE } from "../../shared/registry.ts";
+// LITH-FFI-001: a definitions table (also that of fromPointer and FfiCallback) that is not a compile-time constant, an empty or recursive C struct,
+// fixedArgs out of range, a `...` spread call. LITH-FFI-002: `dlopen<T>(path)` without a concrete type of a Node-API addon.
+import {
+  LIT_NUMBER, LIT_STRING, MEM_OPTIONAL, TK_CALL, TK_SPREAD, TUP_REQ, TY_ARRAY, TY_BIGINT, TY_BOOLEAN, TY_CLASS, TY_FUNC, TY_LIT, TY_NULL, TY_NUMBER,
+  TY_OBJECT, TY_STRING, TY_TUPLE, TY_UNDEFINED, TY_UNION, TY_UNKNOWN, TY_VOID, defineMacro, makeDefKey, makeModuleKey,
+  type ExprId as Node, type LocalTypeId as Ty, type TirMacroContext,
+} from "@typelith/compiler/macro-sdk";
+import { encodeFfiSig, validVector, type FfiCType, type FfiRetType, type FfiSig, type FfiStruct, type FfiValue } from "@typelith/compiler/ffi-sig";
 
-export const LITH_FFI_002 = "LITH-FFI-002";
-export const LITH_FFI_001 = "LITH-FFI-001";
-
-/** lith:ffi (packages/std/src/lith/ffi.ts, a platform module keyed by its specifier): the canonical DefKeys the rewrite
- *  recognizes, and its helpers. */
 const FFI_MODULE = makeModuleKey("lith", "ffi");
-const DLOPEN = makeDefKey(FFI_MODULE, "dlopen");
-const CALLBACK = makeDefKey(FFI_MODULE, "FfiCallback");
-const FROM_POINTER = makeDefKey(FFI_MODULE, "fromPointer");
+/** The primitives of the compiler (fe/shared/registry.ts). */
+const PRIMITIVES_MODULE = makeModuleKey("std", "primitives.d.ts");
 
 class NotStatic extends Error {}
 class InvalidAddon extends NotStatic {}
@@ -75,42 +61,13 @@ function intRange(name: string): [number, number] | undefined {
   }
 }
 
-export function expandFfi(w: WorkSeg, ctx: LocalProgramTypeContext, resolver: ExternalTypeResolver, diags: RawDiag[], file: string,
-  canonical: (key: DefKey) => DefKey, resolve: (node: Node) => DefKey | undefined): number {
-  const t = w.types;
-  const report = (node: Node, message: string, code = LITH_FFI_001): void => {
-    const pos = Math.max(0, w.posOf(node));
-    diags.push({ code, message: `${code}: ${message}`, file, utf8Pos: pos, utf8End: pos });
-  };
+type Rewrite = "dlopen" | "pointer" | "slot";
 
-  // ---- the sites ----
-  const dlopens: Node[] = [];
-  const callbacks: Node[] = [];
-  const pointers: Node[] = [];
-  const seen = new Set<Node>();
-  function visitSite(site: Node): void {
-    if (!site || seen.has(site)) return;
-    seen.add(site);
-    forEachChild(w, site, visitSite);
-    const call = w.is(site, TK_CALL);
-    if (!call && !w.is(site, TK_NEW)) return;
-    const callee = asNodeId(w.slotA(site));
-    const def = resolve(callee);
-    if (def === DLOPEN && call) dlopens.push(site);
-    else if (def === CALLBACK && !call) callbacks.push(site);
-    else if (def === FROM_POINTER && call) pointers.push(site);
-  }
-  for (let i = 0; i < w.rootCount(); i++) visitSite(w.rootAt(i));
-  if (dlopens.length === 0 && callbacks.length === 0 && pointers.length === 0) return 0;
-
-  // ---- reading a definitions table off its type ----
-  const raw = (id: Ty) => t.getType(TypeTable.unwrapLocalType(t, id));
-  const entry = (id: Ty) => {
-    const a = raw(id);
-    if (a?.tag !== TY_IFACE) return a;
-    const body = ctx.expandIface(a.def, a.typeArgs);
-    return body === undefined ? undefined : raw(body);
-  };
+function expand(ctx: TirMacroContext, what: Rewrite): void {
+  const { reader, types, editor: e } = ctx, site = reader.at(ctx.site, TK_CALL);
+  const args_ = reader.readCallArgs(site), typeArgs_ = reader.readCallTypeArgs(site);
+  const raw = (id: Ty) => types.getType(types.unaliased(id));
+  const entry = (id: Ty) => types.structureOf(id);
   const members = (id: Ty, what: string) => {
     const e = entry(id);
     if (e?.tag !== TY_OBJECT || e.stringIndex !== undefined || e.numberIndex !== undefined) {
@@ -211,21 +168,20 @@ export function expandFfi(w: WorkSeg, ctx: LocalProgramTypeContext, resolver: Ex
   });
 
   // ---- building the rewrites ----
-  const e = createTirFinalizeCtx({ work: w, collections: [], typeTable: t, resolver }).editor;
-  const num = t.internNumber(), str = t.internString(), bool = t.internBoolean(), unk = t.internUnknown();
-  const big = t.internBigInt(), voidT = t.internVoid(), undef = t.internUndefined();
-  const unkArr = t.internArray(unk, false);
-  const strArr = t.internArray(str, false);
+  const num = e.internPrimitiveType(TY_NUMBER), str = e.internPrimitiveType(TY_STRING), bool = e.internPrimitiveType(TY_BOOLEAN), unk = e.internPrimitiveType(TY_UNKNOWN);
+  const big = e.internPrimitiveType(TY_BIGINT), voidT = e.internPrimitiveType(TY_VOID), undef = e.internPrimitiveType(TY_UNDEFINED);
+  const unkArr = e.internArrayType(unk, false);
+  const strArr = e.internArrayType(str, false);
   const n = (x: number) => e.litNum(num, x);
   const s = (x: string) => e.litStr(str, x);
   const helper = (name: string, args: Node[], result?: Ty, typeArgs: Ty[] = []) => e.callDef(makeDefKey(FFI_MODULE, name), args, typeArgs, result);
   /** `ffi.<name>(...)` of lith:internal:core (t5 binds it to the registry primitive by its DefKey). */
   const primitive = (name: string, args: Node[], result: Ty): Node => {
     const bind = e.importValue(makeDefKey(PRIMITIVES_MODULE, "ffi"));
-    const nsTy = w.getBind(bind).typeId;
+    const nsTy = reader.getBind(bind).typeId;
     const fnTy = members(nsTy, "lith:internal:core ffi").find((m) => m.name === name)?.type;
-    if (fnTy === undefined) throw new Error(`t2-ffi: lith:internal:core has no ffi.${name}`);
-    return e.call(result, e.prop(fnTy, e.ident(nsTy, bind, w.internStr("ffi")), w.internStr(name)), args);
+    if (fnTy === undefined) throw new Error(`lith:ffi macros: lith:internal:core has no ffi.${name}`);
+    return e.call(result, e.prop(fnTy, e.ident(nsTy, bind, e.internStr("ffi")), e.internStr(name)), args);
   };
   const jsType = (name: string): Ty => (name === "void" ? voidT : isPointerClass(name) || is64(name) ? big : num);
   const resultHelper = (name: string): string => (name === "void" ? "__ffiResultVoid" : jsType(name) === big ? "__ffiResultBigint" : "__ffiResultNumber");
@@ -234,7 +190,7 @@ export function expandFfi(w: WorkSeg, ctx: LocalProgramTypeContext, resolver: Ex
   const check = (args: Node, i: number, p: Param): Node => {
     if ("callback" in p) return helper("__ffiArgCallback", [args, n(i)]);
     if ("fields" in p) {
-      const checker = t.internFunc([{ params: [{ name: "fields", type: unkArr }], returnType: unkArr }]);
+      const checker = e.internFuncType([{ params: [{ name: "fields", type: unkArr }], returnType: unkArr }]);
       const validate = e.closure(checker, ["fields"], (read) => {
         let fields = read(0);
         p.fields.forEach((f, j) => { fields = check(fields, j, typeof f === "string" ? { scalar: f } : f); });
@@ -253,9 +209,9 @@ export function expandFfi(w: WorkSeg, ctx: LocalProgramTypeContext, resolver: Ex
   /** One function's closure `(...args) => __ffiResult*(<call>(checked args))`; `call` makes the primitive from the args. */
   const callClosure = (def: FunctionDef, call: (args: Node) => Node): Node => {
     const tupleType = (f: FfiValue): Ty => typeof f === "string" ? jsType(f)
-      : t.internTuple(f.fields.map((x) => ({ kind: TUP_REQ, type: tupleType(x) })), true);
+      : e.internTupleType(f.fields.map((x) => ({ kind: TUP_REQ, type: tupleType(x) })), true);
     const ret = typeof def.ret === "string" ? jsType(def.ret) : tupleType(def.ret);
-    const fnTy = t.internFunc([{ params: [{ name: "args", type: unkArr, rest: true }], returnType: ret }]);
+    const fnTy = e.internFuncType([{ params: [{ name: "args", type: unkArr, rest: true }], returnType: ret }]);
     return e.closure(fnTy, ["args"], (param) => {
       let args: Node = helper("__ffiArity", [param(0), n(def.args.length)]);
       def.args.forEach((p, i) => { args = check(args, i, p); });
@@ -267,18 +223,18 @@ export function expandFfi(w: WorkSeg, ctx: LocalProgramTypeContext, resolver: Ex
   // Intern before descending so recursive interfaces have finite graphs. Only local
   // graph indices cross the boundary (never TIR ids). Row zero describes module.exports.
   const rewriteAddon = (site: Node): void => {
-    const root = w.typeOf(site);
+    const root = reader.typeOf(site);
     const ids = new Map<Ty, number>();
     const rows: Node[] = [];
-    const numbers = t.internArray(num, false);
+    const numbers = e.internArrayType(num, false);
     const row = (kind: string, refs: number[] = [], names: string[] = [], flags: number[] = []) => {
       const args: Node[] = [s(kind), e.arrayLit(numbers, refs.map(n)), e.arrayLit(strArr, names.map(s)), e.arrayLit(numbers, flags.map(n))];
       // Accessors are lexical TIR objects. The binding performs the read at
       // access time, after the shell has been interned (including cycles).
       if (kind === "object" && names.length) {
-        const reader = t.internFunc([{ params: [{ name: "index", type: num }], returnType: unk }]);
-        const writer = t.internFunc([{ params: [{ name: "index", type: num }, { name: "value", type: unk }], returnType: voidT }]);
-        const factory = t.internFunc([{ params: [{ name: "read", type: reader }, { name: "write", type: writer }], returnType: unk }]);
+        const reader = e.internFuncType([{ params: [{ name: "index", type: num }], returnType: unk }]);
+        const writer = e.internFuncType([{ params: [{ name: "index", type: num }, { name: "value", type: unk }], returnType: voidT }]);
+        const factory = e.internFuncType([{ params: [{ name: "read", type: reader }, { name: "write", type: writer }], returnType: unk }]);
         args.push(e.closure(factory, ["read", "write"], param => e.object(unk, names.map((name, i) => ({
           name, get: e.call(unk, param(0), [n(i)]),
           set: (value: () => Node) => e.call(voidT, param(1), [n(i), value()]),
@@ -290,7 +246,7 @@ export function expandFfi(w: WorkSeg, ctx: LocalProgramTypeContext, resolver: Ex
       throw new InvalidAddon(`dlopen<T>(path) needs a concrete Node-API export type at ${where}`);
     };
     const visit = (ty: Ty, where: string): number => {
-      const id = TypeTable.unwrapLocalType(t, ty);
+      const id = types.unaliased(ty);
       const old = ids.get(id);
       if (old !== undefined) return old;
       const index = rows.length;
@@ -298,14 +254,14 @@ export function expandFfi(w: WorkSeg, ctx: LocalProgramTypeContext, resolver: Ex
       rows.push(site); // its place, for a type that refers to itself
       const nominal = raw(id);
       if (nominal?.tag === TY_CLASS && index !== 0) {
-        const key = canonical(nominal.def);
-        const name = splitDefKey(key).declPath;
+        const key = types.canonicalDef(nominal.def);
         if (key === makeDefKey(makeModuleKey("std", "src/async/promise.ts"), "Promise") && nominal.typeArgs.length === 1) {
           rows[index] = row("promise", [visit(nominal.typeArgs[0]!, where + ".then")]);
           return index;
         }
-        if (key === makeDefKey(makeModuleKey("std", "src/values/errors.ts"), "Error") ||
-            key === makeDefKey(makeModuleKey("std", "src/binary/buffer.ts"), "Uint8Array")) {
+        const name = key === makeDefKey(makeModuleKey("std", "src/values/errors.ts"), "Error") ? "Error"
+          : key === makeDefKey(makeModuleKey("std", "src/binary/buffer.ts"), "Uint8Array") ? "Uint8Array" : undefined;
+        if (name !== undefined) {
           rows[index] = row(name);
           return index;
         }
@@ -349,29 +305,29 @@ export function expandFfi(w: WorkSeg, ctx: LocalProgramTypeContext, resolver: Ex
       return index;
     };
     visit(root, "exports");
-    const graph = e.arrayLit(t.internArray(w.typeOf(rows[0]!), false), rows);
-    const path = e.moveNode(readCallArgAt(w, site, 0));
+    const graph = e.arrayLit(e.internArrayType(reader.typeOf(rows[0]!), false), rows);
+    const path = e.moveNode(args_[0]!);
     const system = makeModuleKey("lith", "internal:system");
     const load = makeDefKey(system, "napiLoad");
     // Only an archive providing the Node-API kernel can supply this binding (2A-R).
     const binding = (): Node => {
-      if (!resolver.resolveExternalDecl?.(load, t)) return helper("__ffiNoNapi", [path]);
+      if (!types.lookupDecl(load)) return helper("__ffiNoNapi", [path]);
       // The kernel retains the factory result per NapiEnv. Only std creates WeakMaps.
       const factory = e.importValue(makeDefKey(FFI_MODULE, "__ffiEnvironment"));
-      const init = e.ident(w.getBind(factory).typeId, factory, w.internStr("__ffiEnvironment"));
+      const init = e.ident(reader.getBind(factory).typeId, factory, e.internStr("__ffiEnvironment"));
       return e.callDef(load, [path, init]);
     };
     e.withOrigin(site, () => e.replaceNode(site, helper("__ffiProject", [binding(), graph], root, [root])));
   };
 
   const rewriteDlopen = (site: Node): void => {
-    const argc = readCallArgCount(w, site);
+    const argc = args_.length;
     for (let i = 0; i < argc; i++) {
-      if (w.is(readCallArgAt(w, site, i), TK_SPREAD)) throw new NotStatic("dlopen cannot be called with `...` arguments");
+      if (reader.is(args_[i]!, TK_SPREAD)) throw new NotStatic("dlopen cannot be called with `...` arguments");
     }
     if (argc === 1) return rewriteAddon(site);
     if (argc < 2 || argc > 3) throw new NotStatic(`dlopen takes 1, 2 or 3 arguments (got ${argc})`);
-    const defsTy = readCallTypeArgCount(w, site) > 0 ? readCallTypeArgAt(w, site, 0) : w.typeOf(readCallArgAt(w, site, 1));
+    const defsTy = typeArgs_[0] !== undefined ? typeArgs_[0] : reader.typeOf(args_[1]!);
     const names: string[] = [];
     const defs: FunctionDef[] = [];
     for (const m of members(defsTy, "definitions")) {
@@ -379,14 +335,14 @@ export function expandFfi(w: WorkSeg, ctx: LocalProgramTypeContext, resolver: Ex
       names.push(m.name);
       defs.push(definition(m.type, `definitions.${m.name}`));
     }
-    const siteTy = w.typeOf(site);
+    const siteTy = reader.typeOf(site);
     const fnsTy = members(siteTy, "dlopen's result").find((m) => m.name === "functions")?.type;
-    if (fnsTy === undefined) throw new Error("t2-ffi: dlopen's result type has no functions");
+    if (fnsTy === undefined) throw new Error("lith:ffi macros: dlopen's result type has no functions");
     const libTy = members(siteTy, "dlopen's result").find((m) => m.name === "lib")!.type;
-    const path = e.moveNode(readCallArgAt(w, site, 0));
-    const table = e.moveNode(readCallArgAt(w, site, 1));
-    const options = argc > 2 ? e.moveNode(readCallArgAt(w, site, 2)) : e.litUndef(undef);
-    const makeTy = t.internFunc([{ params: [{ name: "lib", type: libTy }, { name: "handle", type: unk }], returnType: fnsTy }]);
+    const path = e.moveNode(args_[0]!);
+    const table = e.moveNode(args_[1]!);
+    const options = argc > 2 ? e.moveNode(args_[2]!) : e.litUndef(undef);
+    const makeTy = e.internFuncType([{ params: [{ name: "lib", type: libTy }, { name: "handle", type: unk }], returnType: fnsTy }]);
     const make = e.closure(makeTy, ["lib", "handle"], (outer) => e.object(fnsTy, defs.map((def, k) => ({
       name: names[k]!,
       value: callClosure(def, (args) => primitive("call", [s(encodeFfiSig(sigOf(def))), outer(1), n(k), args], unk)),
@@ -395,34 +351,24 @@ export function expandFfi(w: WorkSeg, ctx: LocalProgramTypeContext, resolver: Ex
     e.withOrigin(site, () => e.replaceNode(site, helper("__ffiBind", [path, table, options, names_, make], siteTy, [fnsTy])));
   };
 
-  const rewriteCallback = (site: Node): void => {
-    const argc = readCallArgCount(w, site);
-    if (argc !== 2) throw new NotStatic("new FfiCallback takes (definition, fn)");
-    for (let i = 0; i < argc; i++) {
-      if (w.is(readCallArgAt(w, site, i), TK_SPREAD)) throw new NotStatic("new FfiCallback cannot be called with `...` arguments");
-    }
-    const defTy = readCallTypeArgCount(w, site) > 0 ? readCallTypeArgAt(w, site, 0) : w.typeOf(readCallArgAt(w, site, 0));
+  const rewriteSlot = (site: Node): void => {
+    const [definition, fn] = args_;
+    if (definition === undefined || fn === undefined) throw new NotStatic("new FfiCallback takes (definition, fn)");
+    const defTy = typeArgs_[0] ?? reader.typeOf(definition);
     const cb = callbackSig(defTy, "FfiCallback definition");
     const sig: FfiSig = { ret: (cb.ret === "void" ? "void" : cType(cb.ret)) as FfiRetType, args: cb.args.map(cType), fixedArgs: cb.args.length };
-    const definitionArg = readCallArgAt(w, site, 0);
-    const fnArg = readCallArgAt(w, site, 1);
-    const fnTy = w.typeOf(fnArg);
-    const siteTy = w.typeOf(site);
-    const classBind = e.importValue(CALLBACK);
-    const classTy = w.getBind(classBind).typeId;
-    const fnSig = callable(t, fnTy, iface => {
-      const body = ctx.expandIface(iface.def, iface.typeArgs);
-      return body === undefined ? undefined : raw(body);
-    });
+    const fnTy = entry(reader.typeOf(fn));
+    const fnSig = fnTy?.tag === TY_FUNC ? fnTy.signatures[0] : fnTy?.tag === TY_OBJECT ? fnTy.callSignatures[0] : undefined;
     if (fnSig === undefined) throw new NotStatic("the FfiCallback function is not a function value");
     const fnRet = fnSig.returnType;
     // A function declaring fewer parameters gets only those (the rest would be ignored: there is no `arguments`).
     const passed = fnSig.params.some((p) => p.rest) ? cb.args.length : Math.min(fnSig.params.length, cb.args.length);
     const ret = jsType(cb.ret);
-    const wrapperTy = t.internFunc([{ params: cb.args.map((a, i) => ({ name: `a${i}`, type: jsType(a) })), returnType: ret }]);
-    e.withOrigin(site, () => e.replaceNode(site, prepareRuntimeArguments(w, e, siteTy, [definitionArg, fnArg], read => {
+    const wrapperTy = e.internFuncType([{ params: cb.args.map((a, i) => ({ name: `a${i}`, type: jsType(a) })), returnType: ret }]);
+    const target = e.moveNode(fn) as Node;
+    e.withOrigin(site, () => {
       const wrapper = e.closure(wrapperTy, cb.args.map((_, i) => `a${i}`), (a) => {
-        const result = e.call(fnRet, read(1), cb.args.slice(0, passed).map((_, i) => a(i)));
+        const result = e.call(fnRet, target, cb.args.slice(0, passed).map((_, i) => a(i)));
         if (cb.ret === "void") return result;
         if (isPointerClass(cb.ret)) return helper("__ffiRetPointer", [result]);
         if (is64(cb.ret)) return helper("__ffiRetInt64", [result, e.litBool(bool, cb.ret === "int64")]);
@@ -430,38 +376,36 @@ export function expandFfi(w: WorkSeg, ctx: LocalProgramTypeContext, resolver: Ex
         const [lo, end] = intRange(cb.ret)!;
         return helper("__ffiRetInt", [result, n(lo), n(end), s(cb.ret === "bool" ? "uint8" : cb.ret)]);
       });
-      const slot = primitive("callback", [s(encodeFfiSig(sig)), wrapper], num);
-      const cls = e.ident(classTy, classBind, w.internStr("FfiCallback"));
-      return e.newExpr(siteTy, cls, [read(0), read(1), slot]);
-    })));
+      e.replaceNode(site, primitive("callback", [s(encodeFfiSig(sig)), wrapper], num));
+    });
   };
 
   const rewritePointer = (site: Node): void => {
-    const argc = readCallArgCount(w, site);
+    const argc = args_.length;
     for (let i = 0; i < argc; i++) {
-      if (w.is(readCallArgAt(w, site, i), TK_SPREAD)) throw new NotStatic("fromPointer cannot be called with `...` arguments");
+      if (reader.is(args_[i]!, TK_SPREAD)) throw new NotStatic("fromPointer cannot be called with `...` arguments");
     }
     if (argc !== 2) throw new NotStatic(`fromPointer takes (pointer, definition) (got ${argc} arguments)`);
-    const defTy = readCallTypeArgCount(w, site) > 0 ? readCallTypeArgAt(w, site, 0) : w.typeOf(readCallArgAt(w, site, 1));
+    const defTy = typeArgs_[0] !== undefined ? typeArgs_[0] : reader.typeOf(args_[1]!);
     const def = definition(defTy, "fromPointer definition");
-    const siteTy = w.typeOf(site);
-    const args = [readCallArgAt(w, site, 0), readCallArgAt(w, site, 1)];
-    e.withOrigin(site, () => e.replaceNode(site, prepareRuntimeArguments(w, e, siteTy, args, read =>
+    const siteTy = reader.typeOf(site);
+    const args = [args_[0]!, args_[1]!];
+    e.withOrigin(site, () => e.replaceNode(site, e.withArguments(siteTy, args, read =>
       e.seq(siteTy, helper("__ffiFnPointer", [read(0)], big),
         callClosure(def, argv => primitive("callPointer", [s(encodeFfiSig(sigOf(def))), read(0), argv], unk))))));
   };
 
-  let count = 0;
-  for (const [sites, rewrite] of [[dlopens, rewriteDlopen], [callbacks, rewriteCallback], [pointers, rewritePointer]] as const) {
-    for (const site of sites) {
-      try {
-        rewrite(site);
-        count++;
-      } catch (err) {
-        if (!(err instanceof NotStatic)) throw err;
-        report(site, err.message, err instanceof InvalidAddon ? LITH_FFI_002 : LITH_FFI_001);
-      }
-    }
+  try {
+    if (what === "dlopen") rewriteDlopen(site);
+    else if (what === "pointer") rewritePointer(site);
+    else rewriteSlot(site);
+  } catch (err) {
+    if (!(err instanceof NotStatic)) throw err;
+    ctx.reportError(site, err.message, err instanceof InvalidAddon ? "LITH-FFI-002" : "LITH-FFI-001");
   }
-  return count;
 }
+
+export const dlopen = defineMacro<(path: string, definitions?: unknown, options?: unknown) => unknown>(ctx => { expand(ctx, "dlopen"); });
+export const fromPointer = defineMacro<(pointer: bigint, definition: unknown) => unknown>(ctx => { expand(ctx, "pointer"); });
+/** The slot of an `FfiCallback`: a C function that calls `fn`. */
+export const callbackSlot = defineMacro<(definition: unknown, fn: unknown) => number>(ctx => { expand(ctx, "slot"); });

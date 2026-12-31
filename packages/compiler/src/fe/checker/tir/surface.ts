@@ -27,6 +27,7 @@ import {
 import { Sha256 } from "../../../hir/shared/hash.ts";
 import type { Sha256Hex } from "../../../hir/ids.ts";
 import { DECL_CLASS, DECL_STRIDE, IMPORT_STRIDE } from "../../../hir/tree/segment.ts";
+import { callsMacro, forwardingStatement } from "../macros.ts";
 import { INTERNAL_PREFIX, Tree, children, unalias } from "../nodes.ts";
 import { stripTypeOnly } from "../subset/context.ts";
 import { returnsFresh } from "../subset/flow.ts";
@@ -148,6 +149,7 @@ class Surface {
         case K_VariableDeclaration: case K_BindingElement: case K_Parameter: case K_PropertyDeclaration:
           if (initializer(n)) hidden.push(initializer(n));
           before = `;${k} ${this.brand(n)}`;
+          if (k === K_Parameter && callsMacro(c, initializer(n))) before += "macro " + this.node(initializer(n));
           if (k === K_BindingElement || !typeNode(n)) before += this.type(typeAt(c, n));
           if (k === K_VariableDeclaration || k === K_BindingElement) before += this.initializerFacts(n);
           break;
@@ -191,6 +193,8 @@ class Surface {
     const { c } = this.w.u;
     if (!body(fn)) return "";
     let out = `this ${bodyUsesThis(c, fn)} fresh ${returnsFresh(fn)} `;
+    const forward = forwardingStatement(c, fn, this.w.u.params);
+    if (forward) out += "macro " + this.node(forward);
     if (!typeNode(fn) && kind(fn) !== K_Constructor && kind(fn) !== K_SetAccessor) {
       const s = signatureOf(c, fn);
       out += "returns " + this.type(returnType(c, s)) + this.type(this.w.stored.returnsBeyond(fn)) + this.predicate(s);

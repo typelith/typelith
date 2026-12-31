@@ -8,7 +8,7 @@
       "@typelith/i18n": ["../../../packages/i18n/src/index.ts"],
       "@typelith/i18n/lapis": ["../../../packages/i18n/src/lapis.ts"],
       "@typelith/i18n/internal": ["../../../packages/i18n/src/internal.ts"],
-      "@typelith/i18n/macro": ["../../../packages/i18n/src/macro.d.ts"],
+      "@typelith/i18n/macro": ["../../../packages/i18n/src/macro-native.ts"],
       "@lapisui/core": ["../../../packages/lapis/src/index.ts"],
       "@lapisui/core/signals": ["../../../packages/lapis/src/signals/index.ts"],
       "@lapisui/core/bridge": ["../../../packages/lapis/src/bridge.ts"],

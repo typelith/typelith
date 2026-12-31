@@ -46,7 +46,6 @@ export interface LithEmitTirReq {
    */
   readonly moduleKeys?: Readonly<Record<string, ModuleKey>> | undefined;
   readonly stdRoot?: string | undefined;
-  readonly macroDecorators?: readonly string[] | undefined;
 }
 
 export interface LithEmitTirModuleReq {
@@ -121,13 +120,17 @@ export interface LithModuleImport {
   readonly target: string;
   /** The request needs code that exists only as JavaScript: the .js or .d.ts file that shows it */
   readonly noSource?: string | undefined;
+  /** `with { type: "macro" }` */
+  readonly macro?: boolean;
 }
 
 export interface LithModuleGraphRes {
   /** File existence as observed by the checker, including unsuccessful probes. */
   readonly probes?: readonly { readonly path: string; readonly found: boolean }[];
-  /** `sourceHash`: SHA-256 of the source text the program of the checker holds; "" when `found` is false */
-  readonly files: readonly { readonly file: string; readonly found: boolean; readonly sourceHash: Sha256Hex; readonly imports: readonly LithModuleImport[] }[];
+  /** `sourceHash`: SHA-256 of the source text the program of the checker holds; "" when `found` is false. `withoutCode`: the program has only the types of this macro file */
+  readonly files: readonly { readonly file: string; readonly found: boolean; readonly sourceHash: Sha256Hex; readonly withoutCode?: boolean; readonly imports: readonly LithModuleImport[] }[];
+  /** The files imported `with { type: "macro" }` and the names they export, both sorted. */
+  readonly macros: readonly { readonly file: string; readonly exports: readonly string[] }[];
   /**
    * All files (sorted) whose declarations reach other files without import: scripts, module augmentations (including `declare global`), pattern ambient modules and UMD
    * `export as namespace` (the four sources the checker merges in initializeChecker). A module's TIR may depend on them without importing them,
@@ -138,6 +141,8 @@ export interface LithModuleGraphRes {
 
 export interface TirClientOptions {
   readonly targetOs?: TargetOs | undefined;
+  /** The program is made of macros (driver/workers/macro-worker-program.ts): it gets their code, any other program only their types. */
+  readonly macroProgram?: boolean | undefined;
 }
 
 function buildRootFilesFromSpec(spec: ProjectSpec): string[] {

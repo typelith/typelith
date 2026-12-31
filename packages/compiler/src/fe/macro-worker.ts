@@ -8,7 +8,7 @@
 // This module imports only HIR containers, `ProgramIndex`, `verifyTirSeg`, and `t2-macro` (never `t3..t6`,
 // MIR, emit, or driver): it is what `macro_worker_main.ts` links.
 
-import { makeModuleKey, splitDefKey, type AlignedBuffer8, type DefKey, type ModuleKey } from "../hir/ids.ts";
+import { makeDefKey, makeModuleKey, splitDefKey, type AlignedBuffer8, type DefKey, type ModuleKey } from "../hir/ids.ts";
 import { WorkSeg, type CollectionEntry } from "../hir/tree/segment.ts";
 import { MacroContractError, createTirFinalizeCtx, type MacroProject, type TirFinalizeContext, type TirMacroContext } from "../hir/macro/macro-api.ts";
 import { verifyTirSeg } from "../hir/verify/verify.ts";
@@ -19,23 +19,32 @@ import { LocalProgramTypeContext } from "./assemble/type-import.ts";
 import type { RawDiag } from "./base.ts";
 import { verifyDiagsToRaw, TSS0011 } from "./diag.ts";
 import type { MacroBatch, MacroFinalizeReply, MacroFinalizeSegment, MacroRunner, TypedMacroHandler } from "./host.ts";
+import { EVERY_EXPORT, FINALIZE, finalizeDefinition, macroDefinition } from "../hir/macro/define.ts";
 import { MacroTypeQueries, runT2Macro } from "./passes/t2/t2-macro.ts";
 import { logicalMacroOptions, macroInputOf, MacroFileSnapshot, physicalMacroInput, macroInputPath, type MacroFileReader, type MacroInput } from "./macro-input.ts";
-import { posixDirname, posixRelative } from "./spec/module-keys.ts";
+import { isPosixAbsolute, posixDirname, posixRelative } from "./spec/module-keys.ts";
 import { resolveTextResource, assetUri, type ResourceReader } from "./spec/resources.ts";
 import type { TargetOs } from "../util/target.ts";
 
 export type { MacroBatch, MacroFileReader, MacroFinalizeReply, MacroFinalizeSegment };
 
-/** A macro package as its closed-world MacroWorker program links it (no storage/storageDecorators). */
+/** A macro file as the macro program links it. */
 export interface MacroEntry {
+  /** The key of its module. */
   readonly name: string;
-  /** Every DefKey that dispatches to `macro` (explicit triggers, import triggers, and decorator triggers). */
-  readonly triggers: readonly string[];
-  readonly imports?: readonly string[] | undefined;
-  readonly decorators?: readonly string[] | undefined;
-  readonly macro: TypedMacroHandler<TirMacroContext>;
+  /** The macros by the declaration that stands for each. */
+  readonly macros: ReadonlyMap<DefKey, TypedMacroHandler<TirMacroContext>>;
   readonly finalize?: ((ctx: TirFinalizeContext) => void) | undefined;
+}
+
+/** The entry of the macro file `module`: what it exports, by name. */
+export function fileEntry(module: string, exports: Readonly<Record<string, unknown>>): MacroEntry {
+  const key = module as ModuleKey, finalize = exports[FINALIZE];
+  return {
+    name: module,
+    finalize: finalize === undefined ? undefined : finalizeDefinition(finalize),
+    macros: new Map(Object.entries(exports).filter(([name]) => name !== FINALIZE).map(([name, value]) => [makeDefKey(key, name), macroDefinition(name, value)] as const)),
+  };
 }
 
 /** The project the build is for: the data half of `MacroProject` (TirMacroContext.project), from the driver. */
@@ -118,50 +127,18 @@ export type ExpandedModuleEnvelope =
 
 export type MacroReply = ExpandedModuleEnvelope | MacroFinalizeReply;
 
-function entryTriggersOf(e: {
-  readonly triggers: readonly string[];
-  readonly imports?: readonly string[] | undefined;
-  readonly decorators?: readonly string[] | undefined;
-}): readonly DefKey[] {
-  const out: DefKey[] = [];
-  for (const t of e.triggers) out.push(t as DefKey);
-  if (e.imports !== undefined) for (const t of e.imports) out.push(t as DefKey);
-  if (e.decorators !== undefined) for (const t of e.decorators) out.push(t as DefKey);
-  return out;
-}
-
-/** Every trigger DefKey of `entries` (explicit triggers + import triggers + decorator triggers). */
-export function macroRegistryOf(
-  entries: readonly {
-    readonly triggers: readonly string[];
-    readonly imports?: readonly string[] | undefined;
-    readonly decorators?: readonly string[] | undefined;
-  }[],
-): ReadonlySet<DefKey> {
-  return new Set(entries.flatMap(entryTriggersOf));
-}
-
-/** Every import-trigger DefKey of `entries` (`"lith": { "macro": { "imports" } }`). */
-export function macroImportTriggersOf(
-  entries: readonly { readonly imports?: readonly string[] | undefined }[],
-): ReadonlySet<DefKey> {
-  return new Set(entries.flatMap((e) => (e.imports ?? []) as readonly DefKey[]));
-}
-
-function packageOfModule(mod: ModuleKey): string {
-  const raw = mod as string;
-  const colon = raw.indexOf(":");
-  return colon > 0 ? raw.slice(0, colon) : "";
+/** What stands for all macros of `entries`. */
+export function macroRegistryOf(entries: readonly { readonly name: string }[]): ReadonlySet<DefKey> {
+  return new Set(entries.map((e) => makeDefKey(e.name as ModuleKey, EVERY_EXPORT)));
 }
 
 /** One MacroRunner over all linked macro packages (single register-callback interface). */
 export function macroRunnerOf(entries: readonly MacroEntry[]): MacroRunner<TirMacroContext> {
   return {
     expandTypedMacros(_mod: ModuleKey, register: (macroId: DefKey, handler: TypedMacroHandler<TirMacroContext>) => void): void {
-      for (const e of entries) {
-        for (const t of entryTriggersOf(e)) register(t, e.macro);
-      }
+      for (const e of entries) for (const [key, macro] of e.macros) register(key, macro);
     },
+    isFileMacro: (macroId) => entries.some((e) => e.macros.has(macroId)),
   };
 }
 
@@ -174,7 +151,6 @@ interface ActiveMacroEnv {
   readonly dirByMacro: ReadonlyMap<string, string>;
   readonly project: MacroProject;
   readonly files: MacroFileSnapshot;
-  readonly ownerByTrigger: ReadonlyMap<DefKey, string>;
   readonly maxDepth: number | undefined;
 }
 
@@ -185,7 +161,6 @@ interface ActiveMacroEnv {
 export class MacroWorkerState {
   private readonly entries: readonly MacroEntry[];
   readonly registry: ReadonlySet<DefKey>;
-  readonly importTriggers: ReadonlySet<DefKey>;
   private env: ActiveMacroEnv | undefined;
   private readonly readFile: MacroFileReader;
   /** Assets `MacroProject.readAsset` registered during the running finalize: URI → physical path. */
@@ -195,7 +170,6 @@ export class MacroWorkerState {
   constructor(entries: readonly MacroEntry[], readFile: MacroFileReader = () => undefined) {
     this.entries = entries;
     this.registry = macroRegistryOf(entries);
-    this.importTriggers = macroImportTriggersOf(entries);
     this.readFile = readFile;
   }
 
@@ -214,6 +188,7 @@ export class MacroWorkerState {
       inspect: info.inspect === true,
       locales: info.locales,
       targetOs: info.targetOs,
+      rooted: (path) => logicalMacroOptions(info.dir, isPosixAbsolute(path) ? path : "./" + path) as string,
       readText: path => read(physicalMacroInput(info.dir, macroInputPath(path))),
       resolveText: (specifier, from) => {
         const importer = physicalMacroInput(info.dir, macroInputPath(from));
@@ -247,15 +222,6 @@ export class MacroWorkerState {
   handle(message: MacroMessage): MacroReply | undefined {
     if (message.kind === "init") {
       const program = ProgramIndex.fromBacking(message.programBacking, message.moduleTirBackings);
-      const ownerByTrigger = new Map<DefKey, string>();
-      for (const e of this.entries) {
-        for (const t of entryTriggersOf(e)) {
-          const key = program.decls.publicKey(t);
-          const other = ownerByTrigger.get(key);
-          if (other !== undefined && other !== e.name) throw new Error(`macro packages ${other} and ${e.name} both declare the trigger ${key}`);
-          ownerByTrigger.set(key, e.name);
-        }
-      }
       const files = new MacroFileSnapshot(this.readFile);
       this.env = {
         envId: message.envId,
@@ -266,7 +232,6 @@ export class MacroWorkerState {
         optionsByMacro: message.optionsByMacro,
         dirByMacro: message.dirByMacro,
         project: this.projectOf(message.project, files),
-        ownerByTrigger,
         maxDepth: message.maxDepth,
       };
       return undefined;
@@ -282,8 +247,7 @@ export class MacroWorkerState {
     const { moduleKey } = message;
     const work = WorkSeg.fromTir(decodeTreeSeg(message.tirBacking));
     const preMacroTypeCount = work.types.size;
-    const ownerOf = (macroId: DefKey): string => env.ownerByTrigger.get(macroId) ?? packageOfModule(splitDefKey(macroId).moduleKey);
-    const macroOptions = (macroId: DefKey): unknown => env.optionsByMacro.get(ownerOf(macroId));
+    const macroOptions = (macroId: DefKey): unknown => env.optionsByMacro.get(splitDefKey(macroId).moduleKey);
     const r = runT2Macro({
       work,
       typeTable: work.types,
@@ -291,9 +255,8 @@ export class MacroWorkerState {
       stdBind: env.stdBind,
       macros: env.runner,
       macroRegistry: this.registry,
-      importTriggers: this.importTriggers.size > 0 ? this.importTriggers : undefined,
       macroOptions,
-      macroPackageDir: macroId => env.dirByMacro.get(ownerOf(macroId)),
+      macroPackageDir: macroId => env.dirByMacro.get(splitDefKey(macroId).moduleKey),
       project: env.project,
       maxDepth: env.maxDepth,
       file: message.file,
@@ -360,7 +323,6 @@ export interface MacroExpandTask {
  */
 export interface MacroExpander {
   readonly registry: ReadonlySet<DefKey>;
-  readonly importTriggers: ReadonlySet<DefKey>;
   readonly hasFinalizers: boolean;
   /** Read `path` as a macro would now: validates a cached module's recorded inputs (`MacroInput`). */
   readInput(path: string): MacroInput;
@@ -372,7 +334,6 @@ export interface MacroExpander {
 /** For the Node host and tests: runs `MacroWorkerState` on the calling thread through the exact same messages. */
 export class InProcessMacroExpander implements MacroExpander {
   readonly registry: ReadonlySet<DefKey>;
-  readonly importTriggers: ReadonlySet<DefKey>;
   readonly hasFinalizers: boolean;
   private readonly state: MacroWorkerState;
   private readonly readFile: MacroFileReader;
@@ -386,7 +347,6 @@ export class InProcessMacroExpander implements MacroExpander {
   constructor(
     state: MacroWorkerState,
     registry: ReadonlySet<DefKey>,
-    importTriggers: ReadonlySet<DefKey>,
     hasFinalizers: boolean,
     optionsByMacro: ReadonlyMap<string, unknown> = new Map(),
     maxDepth?: number,
@@ -398,7 +358,6 @@ export class InProcessMacroExpander implements MacroExpander {
     this.state = state;
     this.readFile = readFile;
     this.registry = registry;
-    this.importTriggers = importTriggers;
     this.hasFinalizers = hasFinalizers;
     this.optionsByMacro = optionsByMacro;
     this.maxDepth = maxDepth;
@@ -417,7 +376,6 @@ export class InProcessMacroExpander implements MacroExpander {
     return new InProcessMacroExpander(
       state,
       state.registry,
-      state.importTriggers,
       entries.some((e) => e.finalize !== undefined),
       optionsByMacro,
       maxDepth,
@@ -478,7 +436,7 @@ function runMacroFinalizeBatch(
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i]!;
     if (entry.finalize === undefined) continue;
-    const finMod = makeModuleKey(entry.name, "$finalize");
+    const finMod = entry.name + "$finalize" as ModuleKey;
     const finWork = WorkSeg.createEmpty(finMod, "tir");
     const finTt = finWork.types;
     const finQueries = new MacroTypeQueries(finWork, program, () => {});

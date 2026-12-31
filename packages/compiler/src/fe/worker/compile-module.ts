@@ -69,6 +69,8 @@ export class HirContractIceError extends Error {
 export type PlatformConstValue = boolean | number | string;
 
 interface ExpansionInput {
+  /** Whether macros of the program expand in it. */
+  readonly expands?: boolean | undefined;
   readonly startStage?: "T3" | undefined;
   readonly expandedWork?: WorkSeg | undefined;
 }
@@ -80,8 +82,6 @@ export interface ModuleCompileInput extends ExpansionInput {
   readonly program: ProgramIndex;
   readonly macros?: MacroRunner | undefined;
   readonly macroRegistry?: ReadonlySet<DefKey> | undefined;
-  readonly importTriggers?: ReadonlySet<DefKey> | undefined;
-  readonly macroOptions?: Readonly<Record<string, unknown>> | ((macroId: DefKey) => unknown) | undefined;
   readonly readImportMeta?: ((index: number) => ImportMetaView | undefined) | undefined;
   readonly maxMacroDepth?: number | undefined;
   /** true: run tv-verify-tir fully on every module (including the checker ⇄ Lean Subtype cross-check of original nodes; divergences are collected, not fatal); otherwise only macro expansions */
@@ -196,8 +196,6 @@ export function compileModuleTirToHir(
     program,
     macros,
     macroRegistry: input.macroRegistry,
-    importTriggers: input.importTriggers,
-    macroOptions: input.macroOptions,
     readImportMeta: input.readImportMeta,
     maxDepth: input.maxMacroDepth,
     file,
@@ -337,8 +335,6 @@ export interface WorkerHandlerEnv {
   readonly program?: ProgramIndex | undefined;
   readonly macros?: MacroRunner | undefined;
   readonly macroRegistry?: ReadonlySet<DefKey> | undefined;
-  readonly importTriggers?: ReadonlySet<DefKey> | undefined;
-  readonly macroOptions?: Readonly<Record<string, unknown>> | ((macroId: DefKey) => unknown) | undefined;
   readonly readImportMeta?: ((index: number) => ImportMetaView | undefined) | undefined;
   readonly maxMacroDepth?: number | undefined;
   readonly platformConsts?: ReadonlyMap<DefKey | string, PlatformConstValue> | undefined;
@@ -362,8 +358,6 @@ export function executeWorkerModulePayload(
     origBytes: payload.origBytes,
     macros: env?.macros,
     macroRegistry: env?.macroRegistry,
-    importTriggers: env?.importTriggers,
-    macroOptions: env?.macroOptions,
     readImportMeta: env?.readImportMeta,
     maxMacroDepth: env?.maxMacroDepth,
     platformConsts: env?.platformConsts,

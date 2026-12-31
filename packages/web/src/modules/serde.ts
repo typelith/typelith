@@ -1,12 +1,13 @@
-import { Kind, Flag, type Plan, type PlanNode } from "@typelith/compiler/fe/passes/t2/serde/serde-table";
+import { Kind, Flag, type Plan, type PlanNode } from "@typelith/std/macros/serde/table.ts";
 import {
-  inputText, writeDynamic, rethrowAt, FieldTable, JsonStringWriter, SerdeError, TokenReader, failSerde, type SerdeReader, type SerdeWriter,
+  inputText, readNumeric, rethrowAt, fitBigInt, fitFloat, fitInteger, FieldTable, SerdeError, TokenReader, failSerde, type SerdeReader, type SerdeWriter,
   TAG_ARRAY, TAG_BOOL, TAG_BYTES, TAG_INT, TAG_MAP, TAG_NULL, TAG_NUMBER, TAG_STRING,
 } from "@typelith/std/src/lith/serde-cursor.ts";
+import { writeDynamic } from "@typelith/std/src/lith/serde-dynamic.ts";
 import { cborReader, cborWriter } from "@typelith/std/src/lith/serde-cbor.ts";
-import { dotenvReader, json5Reader, json5Writer } from "@typelith/std/src/lith/serde-text.ts";
+import { dotenvReader, json5Reader } from "@typelith/std/src/lith/serde-text.ts";
 import { tomlReader, tomlWriter, yamlReader } from "@typelith/std/src/lith/serde-config.ts";
-import { jsonReader } from "../json.ts";
+import { JsonStringWriter, jsonReader } from "../json.ts";
 
 export { FieldTable, SerdeError, TAG_ARRAY, TAG_BOOL, TAG_BYTES, TAG_INT, TAG_MAP, TAG_NULL, TAG_NUMBER, TAG_STRING };
 
@@ -19,7 +20,7 @@ function textReader(parse: (text: string) => SerdeReader) {
   return (input: string | Uint8Array) => parse(inputText(input));
 }
 export const json = { reader: /* @__PURE__ */ textReader(jsonReader), writer: () => new JsonStringWriter() };
-export const json5 = { reader: /* @__PURE__ */ textReader(json5Reader), writer: json5Writer };
+export const json5 = { reader: /* @__PURE__ */ textReader(json5Reader), writer: () => new JsonStringWriter(false) };
 export const cbor = { reader: cborReader, writer: cborWriter };
 export const toml = { reader: /* @__PURE__ */ textReader(tomlReader), writer: tomlWriter };
 export const yaml = { reader: /* @__PURE__ */ textReader(yamlReader) };
@@ -57,17 +58,26 @@ function dynamic(r: SerdeReader, literal = false): unknown {
     while (r.arrayNext(state)) items.push(dynamic(r));
     return items;
   }
-  if (tag === TAG_INT && literal) {
-    const n = r.readBigInt();
-    return Number.isSafeInteger(Number(n)) ? Number(n) : n;
-  }
+  if (tag === TAG_INT && literal) return readNumeric(r);
   if (r instanceof TokenReader) return r.readAny();
   if (tag === TAG_NULL) return r.readNull();
   if (tag === TAG_BOOL) return r.readBool();
-  if (tag === TAG_NUMBER) return r.readF64();
-  if (tag === TAG_INT) return r.readBigInt();
+  if (tag === TAG_NUMBER) return r.readFloat(64);
+  if (tag === TAG_INT) return r.readInteger();
   if (tag === TAG_BYTES) return r.readBytes();
   return r.readString();
+}
+type Width = Exclude<Extract<PlanNode, [typeof Kind.scalar, ...unknown[]]>[3], null>;
+/** A number of a type of lith:scalar. */
+function sized([kind, bits]: Width, r: SerdeReader, at: number): number | bigint {
+  if (kind === "float") return fitFloat(r.readFloat(bits), at);
+  const signed = kind === "signed";
+  return bits === 64 ? fitBigInt(r.readInteger(bits, signed), signed, at) : fitInteger(r.readInteger(bits, signed), bits, signed, at);
+}
+function writeSized([kind, bits]: Width, w: SerdeWriter<unknown>, v: any): void {
+  if (kind === "float") w.writeFloat(v, bits);
+  else if (bits === 64) w.writeInteger(fitBigInt(v, kind === "signed", 0), bits, kind === "signed");
+  else w.writeInteger(v, bits, kind === "signed");
 }
 function discriminant(r: SerdeReader, name: string) {
   const state = r.openMap(), layout = new FieldTable([name]);
@@ -94,9 +104,10 @@ export function __decode([[names, nodes], root]: Plan, format: Format, input: un
       }
       case Kind.temporal: return temporal(p[1]).from(r.readString());
       case Kind.scalar: {
-        const mark = p[2] === null ? 0 : r.saveMark();
-        const v = p[1] === "number" ? r.readF64() : p[1] === "string" ? r.readString() :
-          p[1] === "boolean" ? r.readBool() : p[1] === "bigint" ? r.readBigInt() : r.readNull();
+        const mark = p[2] === null && p[3] === null ? 0 : r.saveMark();
+        if (p[3] !== null) return sized(p[3], r, mark);
+        const v = p[1] === "number" ? r.readFloat(64) : p[1] === "string" ? r.readString() :
+          p[1] === "boolean" ? r.readBool() : p[1] === "bigint" ? r.readInteger() : r.readNull();
         if (p[2] !== null && v !== p[2]) {
           r.restoreMark(mark);
           failSerde("$", String(p[2]), mark);
@@ -215,8 +226,8 @@ export function __encode([[names, nodes], , root]: Plan, format: Format, value: 
   function scalar(kind: string, v: any) {
     if (kind === "null") w.writeNull();
     else if (kind === "boolean") w.writeBool(v);
-    else if (kind === "number") w.writeF64(v);
-    else if (kind === "bigint") w.writeBigInt(v);
+    else if (kind === "number") w.writeFloat(v, 64);
+    else if (kind === "bigint") w.writeInteger(v);
     else w.writeString(v);
   }
   function write(id: number, v: any, selected?: unknown): void {
@@ -227,6 +238,7 @@ export function __encode([[names, nodes], , root]: Plan, format: Format, value: 
       case Kind.url: return w.writeString(v.toString());
       case Kind.scalar:
         if (p[2] !== null && v !== p[2]) noArm("literal");
+        if (p[3] !== null) return writeSized(p[3], w, v);
         return scalar(p[1], v);
       case Kind.nullable:
         if (p[3] && v === undefined) failSerde("$", "wire value", 0);

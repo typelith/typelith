@@ -159,11 +159,11 @@ pub fn panic_at(file: &str) {
 static PANIC_AT: parking_lot::Mutex<Option<String>> = parking_lot::Mutex::new(None);
 
 #[lith::export]
-pub fn open(cwd: &str) -> u32 {
+pub fn open(cwd: &str, macro_program: bool) -> u32 {
     static LAST: AtomicU32 = AtomicU32::new(0);
     note_panics();
     let number = LAST.fetch_add(1, Ordering::Relaxed) + 1;
-    let session = Arc::new(Session::new(cwd));
+    let session = Arc::new(Session::new(cwd, macro_program));
     SESSIONS.lock().push((number, session));
     number
 }
@@ -720,7 +720,7 @@ mod tests {
     /// Opens a project, checks its file and closes it, as the front end does.
     fn session(dir: &str) {
         let ask = |s, method, params: String| json::unmarshal(&request(s, method, &params).unwrap()).unwrap();
-        let s = open(dir);
+        let s = open(dir, false);
         let config = ask(s, "lithConfig", format!(r#"{{"file":"{dir}/tsconfig.json","libDir":"{dir}","defaultLibs":["lib.d.ts"]}}"#));
         let mut roots = wire::texts(&config, "libFiles");
         assert!(!roots.is_empty());

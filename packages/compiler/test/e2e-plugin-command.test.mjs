@@ -446,12 +446,10 @@ test("a link that names another package re-expands the macro that imports it", t
     write(`${v}/package.json`, JSON.stringify({ name: "dep", type: "module", exports: "./index.ts" }));
     write(`${v}/index.ts`, `export function dep(): string { return "${v}"; }`);
   }
-  write("tag-macro/package.json", JSON.stringify({ name: "tag-macro", type: "module", exports: { "./api": "./api.ts" },
-    lith: { macro: { entry: "./macro.ts", triggers: ["tag-macro:api.ts#tag"] } } }));
-  write("tag-macro/api.ts", 'export function tag(): string { return ""; }');
+  write("tag-macro/package.json", JSON.stringify({ name: "tag-macro", type: "module", exports: { "./api": "./api.ts" } }));
+  write("tag-macro/api.ts", 'export { tag } from "./macro.js" with { type: "macro" };');
   write("tag-macro/macro.ts", `import { dep } from "dep";
-    interface Ctx { editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
-    export function macro(ctx: Ctx): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), dep())); }`);
+    import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const tag = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), dep())); }`);
   write("app/package.json", JSON.stringify({ name: "tag-app", type: "module", dependencies: { "tag-macro": "file:../tag-macro" } }));
   write("app/main.ts", 'import { tag } from "tag-macro/api";\nconsole.log(tag());');
   mkdirSync(join(dir, "app/node_modules"));

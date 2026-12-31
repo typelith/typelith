@@ -1,3 +1,4 @@
+import { atCaller, variants as variantsMacro } from '#macros';
 import type { ClassValue } from './class.js';
 import { compileRecipe } from './recipe.js';
 import type { Recipe, Fragment, CompiledRecipe } from './recipe.js';
@@ -25,7 +26,6 @@ export interface RecipeOverride {
 }
 /** Override layers, outermost first: each is applied after the recipe's compounds and before the caller's `classes` / `class`. */
 export type RecipeOverrides = readonly RecipeOverride[];
-/** @lithTrigger */
 export function variants<const A extends Axes, const S extends Record<string,string>>(
   config:Config<A> & {slots:S}
 ): (props?:Choices<A> & Overrides & {classes?:Partial<Record<keyof S,ClassValue>>}, override?:RecipeOverrides)=>Readonly<Record<keyof S,ClassValue>>;
@@ -33,11 +33,11 @@ export function variants<const A extends Axes>(
   config:Config<A> & {slots?:never}
 ): (props?:Choices<A> & Overrides, override?:RecipeOverrides)=>ClassValue;
 export function variants(input:object): (props?:object, override?:RecipeOverrides)=>ClassValue | Record<string,ClassValue> {
+  if (atCaller) return variantsMacro(input) as () => ClassValue;
   const config=input as Recipe;
   return compose(compileRecipe(config),config.slots!==undefined,true);
 }
 /** Native macro entry. The build has already validated and indexed the fragments; `strict` is false in a release build.
- * @lithFactory
  */
 export function recipeFromJSON<T>(encoded:string):T {
   const plan=JSON.parse(encoded) as {recipe:CompiledRecipe; multi:boolean; strict?:boolean};

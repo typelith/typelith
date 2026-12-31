@@ -72,7 +72,6 @@ const webPlatform = mode => ({ script: "tests/wpt/temporal/run-corpus.mjs", args
 export const SUITES = [
   // ---- Nothing is compiled ----
   ...Object.entries(CLEANUP).map(([name, proves]) => check(name, proves)),
-  check("macro-keys", "the generated macro keys are those of their source"),
   check("system-declarations", "the declarations of lith:internal:system are those of the archive, where there is one"),
   check("formal-stamp", "the generated ABI files are those of the Lean model"),
   check("test-discovery", "every tracked test file is in exactly one suite"),
@@ -88,6 +87,7 @@ export const SUITES = [
   check("file-size", "no source file over 2000 lines"),
   check("rt-entries", "runtime entries are declared once"),
   check("no-core-json", "the compiler core hands no data through JSON"),
+  check("web-graph", "a bundler for the browser reaches no macro"),
   check("no-compiler-ffi-imports", "the compiler and std do not import lith:ffi"),
   check("boundaries", "packages import only what they may"),
   check("capability-platforms", "the table of the platforms is true, and only finished capability packages are public"),

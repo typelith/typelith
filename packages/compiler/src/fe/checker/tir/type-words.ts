@@ -3,7 +3,7 @@
 // (`type Child = string | Child[]`) is a cyclic entry: a type met again while it is being mapped reserves a slot, which takes the words of
 // the entry when the mapping is done.
 import {
-  LIT_BIGINT, LIT_BOOLEAN, LIT_NUMBER, LIT_STRING, OBJ_FLAG_HAS_CTORS, TYPE_WORDS_MAGIC, TY_ARRAY, TY_BOOLEAN, TY_CLASS, TY_DELAYED, TY_ENUM, TY_FUNC, TY_IFACE, TY_INTERSECTION, TY_LIT, TY_MACHINE, TY_NEVER, TY_OBJECT, TY_TPARAM,
+  DELAYED_INDEX_ACCESS, LIT_BIGINT, LIT_BOOLEAN, LIT_NUMBER, LIT_STRING, OBJ_FLAG_HAS_CTORS, TYPE_WORDS_MAGIC, TY_ARRAY, TY_BOOLEAN, TY_CLASS, TY_DELAYED, TY_ENUM, TY_FUNC, TY_IFACE, TY_INTERSECTION, TY_LIT, TY_MACHINE, TY_NEVER, TY_OBJECT, TY_TPARAM,
   TY_TUPLE, TY_UNION, TY_UNKNOWN,
 } from "../../../hir/types/type-tags.ts";
 import type { Type } from "../checker.gen.ts";
@@ -104,6 +104,8 @@ export class TypeWords {
     return this.add([TY_TPARAM, this.seg.str(owner), index, this.seg.str(name), constraint, fallback]);
   }
   delayed(op: number, ...operands: readonly number[]): number { return this.add([TY_DELAYED, op, 0, ...operands]); }
+  /** `object[key]`, which is `is`. */
+  indexed(object: number, key: number, is: number): number { return this.add([TY_DELAYED, DELAYED_INDEX_ACCESS, is, object, key]); }
   /** `member` is "" for the whole enum. */
   enumeration(def: string, member: string, members: readonly EnumMember[]): number {
     const words = [TY_ENUM, this.seg.str(def), this.seg.str(member), members.length];

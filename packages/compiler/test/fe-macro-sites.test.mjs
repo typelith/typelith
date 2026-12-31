@@ -1,4 +1,4 @@
-// `mayHoldMacroSites` (driver/workers/fe-pool.ts sends a module to the MacroWorker only when it says yes) recognises a
+// `macroFilesUsed` (the session loads and runs macros only for modules that have some) recognises a
 // namespace import of a macro module in the form real checker emits it: IMP_NAMESPACE with an empty declPath.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -7,10 +7,11 @@ import { BIND_IMPORT, DECL_FUNC, IMP_FUNC, IMP_NAMESPACE, IMP_TYPE, IMP_VALUE, W
 import { BOP_ADD, BOP_MUL, HK_CALL_DIRECT, TK_CALL, UOP_NEG } from '../src/hir/schema.ts';
 import { TY_NUMBER, TY_STRING, TypeTable } from '../src/hir/types/types.ts';
 import { forEachChild } from '../src/hir/tree/ops.ts';
-import { mayHoldMacroSites, runT2Macro } from '../src/fe/passes/t2/t2-macro.ts';
+import { macroFilesUsed, runT2Macro } from '../src/fe/passes/t2/t2-macro.ts';
 import { assembleProgramIndex } from '../src/fe/assemble/program.ts';
 import { sealTir, tirFixture } from './fixtures/hir.mjs';
 import { createTypedMacroRunner } from './support/typed-macro-runner.mjs';
+import { withStdMacros } from './support/std-macros.mjs';
 import { compileSource } from './support/front-end.mjs';
 
 const APP = makeModuleKey('app', 'src/main.ts');
@@ -33,7 +34,7 @@ function sent(app, reexport) {
   for (const name of ['derive', 'helper']) macro.work.addExport(name, macro.work.addDecl(name, name, DECL_FUNC, fn));
   facade.work.addExport('again', facade.work.addImport(MACRO, reexport, IMP_FUNC, facade.tt.internFunc([{ params: [], returnType: facade.num }])));
   const seg = sealTir(app, new TypeTable());
-  return mayHoldMacroSites(seg, registry, assembleProgramIndex([seg, sealTir(macro.work, macro.tt), sealTir(facade.work, facade.tt)]));
+  return macroFilesUsed(seg, assembleProgramIndex([seg, sealTir(macro.work, macro.tt), sealTir(facade.work, facade.tt)]), registry, undefined).has(MACRO);
 }
 
 test('`import * as M from "my-macro"` (IMP_NAMESPACE, declPath "") reaches the MacroWorker', () => {
@@ -351,8 +352,8 @@ export const more = [new Derived(), new Other(), new NumBox(1), new TextBox('')]
   assert.deepEqual(results, expected);
 });
 
-test('serde specializes only the calls a macro left in the program (real checker)', async () => {
-  const macros = createTypedMacroRunner({
+test('a macro in an argument runs before the one around it, also one of the library (real checker)', async () => {
+  const runner = withStdMacros({
     [makeDefKey(makeModuleKey('demo', 'm.ts'), 'drop')]: (ctx) => ctx.editor.replaceSiteWith(ctx.editor.litNum(ctx.editor.internPrimitiveType(TY_NUMBER), 1)),
     [makeDefKey(makeModuleKey('demo', 'm.ts'), 'keep')]: () => {},
     [makeDefKey(makeModuleKey('demo', 'm.ts'), 'move')]: (ctx) => ctx.editor.replaceSiteWith(ctx.editor.moveNode(ctx.reader.readCallArgs(ctx.site)[0])),
@@ -361,7 +362,7 @@ test('serde specializes only the calls a macro left in the program (real checker
   const run = async (...lines) => {
     try {
       const out = await compileSource(['import { json, decode } from "lith:serde"; import { drop, keep, move } from "./m.js"; export const all = [drop, keep, move].length;', ...lines, `export const run_ = ${++compiled};`].join('\n'),
-        { macros, macroRegistry: macros.registeredMacros(), stdClosure: true },
+        { ...runner, stdClosure: true },
         { 'm.ts': 'export function drop(x: unknown): number { return 0; }\nexport function keep(x: unknown): unknown { return x; }\nexport function move(x: unknown): unknown { return x; }' },
         undefined, ['esnext', 'lith.web', 'lith']);
       const seg = out.hirModules.get(makeModuleKey('demo', 'main.ts'));
@@ -373,11 +374,11 @@ test('serde specializes only the calls a macro left in the program (real checker
     }
   };
   const bad = `decode<Map<number, string>>(json, '{}')`, good = `decode<{ x: number }>(json, '{"x":1}')`;
-  assert.equal(await run(`console.log(drop(${bad}));`), 0);
-  assert.equal(await run(`console.log(drop(() => ${bad}));`), 0);
-  assert.equal(await run(`console.log(drop(${good}));`), 0, 'nothing is made for it either');
+  assert.equal(await run(`console.log(drop(${bad}));`), '2');
+  assert.equal(await run(`console.log(drop(() => ${bad}));`), '2');
+  assert.equal(await run(`console.log(drop(${good}));`), 1);
   assert.equal(await run(`console.log(keep(${bad}));`), '2');
   assert.equal(await run(`console.log(move(${bad}));`), '2');
   assert.equal(await run(`console.log(move(${good}), keep(${good}));`), 1);
-  assert.equal(await run(`console.log(drop(${bad}));`, `console.log(${bad});`), '3', 'another one in the file is still an error');
+  assert.equal(await run(`console.log(drop(${bad}));`, `console.log(${bad});`), '2,3', 'each is an error of its own');
 });

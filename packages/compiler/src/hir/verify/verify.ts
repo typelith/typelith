@@ -4,6 +4,7 @@ import { bindTypeArguments, inferTypeArgs, substituteLocalType } from "../types/
 import {
   NO_EXPANSION, NO_NODE, NO_STR, NO_TYPE, asBindingId, asDefRef, asLocalTypeId, asNodeId, asStrId, type ExpansionId,
   type ExprId, type LocalTypeId, type NodeId,
+  splitDefKey,
 } from "../ids.ts";
 import {
   readCallArgAt, readCallArgCount, readCallRecvMember, readCallTypeArgAt, readCallTypeArgCount, readCondElse, readCondThen,
@@ -169,7 +170,7 @@ export function verifyTirSeg(
   const visitState = new Uint8Array(seg.nodeCount);
   const ownerSlot = new Int32Array(seg.nodeCount);
   // The TK_CLASS_DECL of a literal class (DECL_FLAG_LITERAL) is appended to the module's roots, but its members are
-  // lexically where the literal is and may use the locals there: they are checked at the TK_NEW that constructs it, in that scope
+  // lexically where the literal is and may use the locals there: they are checked where it is constructed, in that scope
   const literalClassDecls = new Map<number, NodeId>();
   const literalClassNodes = new Set<number>();
   for (let i = 0; i < seg.roots.length; i++) {
@@ -186,6 +187,13 @@ export function verifyTirSeg(
     for (let i = 1; i < sliceLen; i++) {
       visitTirNode(readHeadSliceAt(seg, cls, i), CAT_OBJ_ENTRY | CAT_STMT | CAT_EXPR, cls as number, `${desc}.member[${i - 1}]`, activeBinds, [], NO_TYPE, inFunction);
     }
+  };
+  /** The members of a literal class see what its literal sees. */
+  const visitLiteralClass = (def: number, activeBinds: ReadonlySet<number>, inFunction: boolean): void => {
+    const cls = literalClassDecls.get(def);
+    if (cls === undefined) return;
+    literalClassDecls.delete(def);
+    visitClassMembers(cls, "TK_CLASS_DECL", activeBinds, inFunction);
   };
   const funcDeclBodyNodes = new Map<number, NodeId>();
 
@@ -799,6 +807,11 @@ export function verifyTirSeg(
           const len = readSliceLen(seg, id);
           for (let i = 0; i < len; i++) recur(readSliceAt(seg, id, i), CAT_OBJ_ENTRY, `HK_OBJECT_LIT[${i}]`);
           let obj = entryOf(nodeTid);
+          // One with a spread is built where it stands, not by a constructor
+          if (obj?.tag === TY_CLASS) {
+            const { moduleKey, declPath } = splitDefKey(obj.def);
+            for (const def of moduleKey === seg.moduleKey ? literalClassDecls.keys() : []) if (seg.getDecl(defRefIndex(asDefRef(def))).declPath === declPath) visitLiteralClass(def, activeBinds, inFunction);
+          }
           if (obj?.tag === TY_IFACE) {
             const exp = opts.typeCtx?.expandNominalStructure?.(obj.def, obj.typeArgs);
             obj = exp !== undefined ? entryOf(exp) : undefined;
@@ -895,13 +908,7 @@ export function verifyTirSeg(
           if (kind === TK_CALL || kind === TK_OPT_CALL || kind === TK_NEW) {
             checkCallSignatureMatch(id, callee, kind === TK_OPT_CALL, kind === TK_NEW);
           }
-          if (kind === TK_NEW && seg.kindOf(callee) === TK_IDENT && isValidBind(seg, seg.slotA(callee))) {
-            const cls = literalClassDecls.get(seg.getBind(asBindingId(seg.slotA(callee))).ownerOrDef);
-            if (cls !== undefined) {
-              literalClassDecls.delete(seg.getBind(asBindingId(seg.slotA(callee))).ownerOrDef);
-              visitClassMembers(cls, "TK_CLASS_DECL", activeBinds, inFunction);
-            }
-          }
+          if (kind === TK_NEW && seg.kindOf(callee) === TK_IDENT && isValidBind(seg, seg.slotA(callee))) visitLiteralClass(seg.getBind(asBindingId(seg.slotA(callee))).ownerOrDef, activeBinds, inFunction);
           break;
         }
         case HK_SUPER_CTOR: {

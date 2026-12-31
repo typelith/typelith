@@ -19,7 +19,7 @@ export const consumers = {
     "driver/hot-reload/hot-admit.gen.ts": "replaySubtype",
     "mir/verification/mir-cert-verify.gen.ts": "entryOf",
     "hir/types/subtype-driver.ts": "classifyConvertWith replaySubtype resolvedId subtypeRowOk subtypeStep",
-    "fe/passes/t2/serde/json-union.ts": "checkUnionDisjoint unionKind unionLiteral",
+    "hir/types/unions.ts": "checkUnionDisjoint unionKind unionLiteral",
     "hir/types/template-match.ts": "entryOf expandFiniteStrings",
     "mir/ir/type-class.ts": "entryOf",
     "emit/functions/m5-argv.ts": "entryOf",

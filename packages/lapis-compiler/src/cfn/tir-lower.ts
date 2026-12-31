@@ -1,4 +1,4 @@
-import { macroKeys } from "../macro-keys.gen.js";
+import { macroKeys } from "../macro-keys.js";
 // TIR-native compositor function lowering for derive(...) and compositorFn(...).
 // Pure Typelith static-subset TS: operates on TirReader + TirEditor using cfn/{ops,graph,encode}.ts.
 // Zero the checker AST, zero SourceEdits, zero node:* dependencies.

@@ -29,11 +29,10 @@ test('lith build hands macros the project context and re-expands when a project 
     name: 'greet-macro',
     type: 'module',
     exports: { './api': './api.ts' },
-    lith: { macro: { entry: './macro.ts', triggers: ['greet-macro:api.ts#greeting'] } },
   }));
-  writeFileSync(join(pkg, 'api.ts'), 'export function greeting(): string { return ""; }\n');
+  writeFileSync(join(pkg, 'api.ts'), 'export { greeting } from "./macro.js" with { type: "macro" };\n');
   writeFileSync(join(pkg, 'macro.ts'), `
-export function macro(ctx: any): void {
+import { defineMacro } from "@typelith/compiler/macro-sdk"; export const greeting = defineMacro<() => string>(expand); function expand(ctx: any): void {
   const text = ctx.project.readText(ctx.options.file) ?? "(none)";
   const strTy = ctx.typeTable.internString();
   if (text === "identity") {
@@ -149,16 +148,15 @@ for (const mode of ['dev', 'release']) {
     mkdirSync(pkg, { recursive: true });
     writeFileSync(join(pkg, 'package.json'), JSON.stringify({
       name: 'font-macro', type: 'module', exports: { './api': './api.ts' },
-      lith: { macro: { entry: './macro.ts', triggers: ['font-macro:api.ts#touch'], finalize: true } },
     }));
-    writeFileSync(join(pkg, 'api.ts'), 'export function touch(): string { return ""; }\n');
+    writeFileSync(join(pkg, 'api.ts'), 'export { touch } from "./macro.js" with { type: "macro" };\n');
     // The macro only reads the asset in finalize (the way Lapis registers theme fonts) and prints nothing: the proof is
     // in the linked image.
     writeFileSync(join(pkg, 'macro.ts'), `
-export function macro(ctx: any): void {
+import { defineMacro } from "@typelith/compiler/macro-sdk"; export const touch = defineMacro<() => string>(expand); function expand(ctx: any): void {
   ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), "ok"));
 }
-export function finalize(ctx: any): void {
+import { defineFinalize } from "@typelith/compiler/macro-sdk"; export const finalize = defineFinalize(finish); function finish(ctx: any): void {
   const asset = ctx.project.readAsset("data/blob.bin");
   if (asset === undefined) throw new Error("readAsset: data/blob.bin not found");
   if (!asset.uri.startsWith("asset://") || asset.bytes.length !== 21) throw new Error("readAsset: unexpected " + asset.uri + " " + asset.bytes.length);
@@ -201,9 +199,8 @@ function nestedProject(t, macro) {
   for (const dir of [pkg, join(app, 'data'), join(app, 'src', 'data')]) mkdirSync(dir, { recursive: true });
   writeFileSync(join(pkg, 'package.json'), JSON.stringify({
     name: 'nested-macro', type: 'module', exports: { './api': './api.ts' },
-    lith: { macro: { entry: './macro.ts', triggers: ['nested-macro:api.ts#touch'], finalize: true } },
   }));
-  writeFileSync(join(pkg, 'api.ts'), 'export function touch(): string { return ""; }\n');
+  writeFileSync(join(pkg, 'api.ts'), 'export { touch } from "./macro.js" with { type: "macro" };\n');
   writeFileSync(join(pkg, 'macro.ts'), macro);
   writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'nested-app', type: 'module', dependencies: { 'nested-macro': '0.0.0' } }));
   return { root, app };
@@ -213,10 +210,10 @@ for (const mode of ['dev', 'release']) for (const project of [false, true]) {
   test(`an asset a macro registers never replaces the one a nested ${project ? 'project' : 'entry'} imports (${mode})`, async t => {
     const host = createNodeCliHost();
     const { root, app } = nestedProject(t, `
-export function macro(ctx: any): void {
+import { defineMacro } from "@typelith/compiler/macro-sdk"; export const touch = defineMacro<() => string>(expand); function expand(ctx: any): void {
   ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), "touched"));
 }
-export function finalize(ctx: any): void {
+import { defineFinalize } from "@typelith/compiler/macro-sdk"; export const finalize = defineFinalize(finish); function finish(ctx: any): void {
   for (const path of ["data/blob.bin", "src/data/same.bin"]) if (ctx.project.readAsset(path) === undefined) throw new Error(path);
 }
 `);
@@ -250,10 +247,10 @@ console.log(touch(), await (await fetch(blob)).text(), await (await fetch(same))
 test('a package.json that comes nearer to the entry, or goes, moves the names of resources with it (warm cache)', async t => {
   const host = createNodeCliHost();
   const { root, app } = nestedProject(t, `
-export function macro(ctx: any): void {
+import { defineMacro } from "@typelith/compiler/macro-sdk"; export const touch = defineMacro<() => string>(expand); function expand(ctx: any): void {
   ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), ctx.project.readText("data/text.txt")));
 }
-export function finalize(ctx: any): void { ctx.project.readAsset("data/blob.bin"); }
+import { defineFinalize } from "@typelith/compiler/macro-sdk"; export const finalize = defineFinalize(finish); function finish(ctx: any): void { ctx.project.readAsset("data/blob.bin"); }
 `);
   for (const [dir, name] of [[app, 'outer'], [join(app, 'src'), 'inner']]) {
     writeFileSync(join(dir, 'data', 'text.txt'), name);
@@ -279,10 +276,10 @@ export function finalize(ctx: any): void { ctx.project.readAsset("data/blob.bin"
 test('check --watch runs again when a file a macro read changes, with the entry in a subdirectory', async t => {
   const host = createNodeCliHost();
   const { app } = nestedProject(t, `
-export function macro(ctx: any): void {
+import { defineMacro } from "@typelith/compiler/macro-sdk"; export const touch = defineMacro<() => string>(expand); function expand(ctx: any): void {
   ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), ctx.project.readText("data/catalog.txt")));
 }
-export function finalize(): void {}
+import { defineFinalize } from "@typelith/compiler/macro-sdk"; export const finalize = defineFinalize(finish); function finish(): void {}
 `);
   const catalog = join(app, 'data', 'catalog.txt');
   writeFileSync(catalog, 'one');
@@ -312,9 +309,9 @@ for (const mode of ['dev', 'release']) {
     const pkg = join(root, 'node_modules', 'mark-pkg');
     mkdirSync(pkg, { recursive: true });
     const files = {
-      'node_modules/mark-pkg/package.json': JSON.stringify({ name: 'mark-pkg', type: 'module', exports: { './api': './api.ts' }, lith: { macro: { entry: './macro.ts', triggers: ['mark-pkg:api.ts#mark'] } } }),
-      'node_modules/mark-pkg/api.ts': 'export function mark(): number { return 0; }\n',
-      'node_modules/mark-pkg/macro.ts': 'export function macro(ctx: any): void { ctx.editor.replaceSiteWith(ctx.editor.litNum(ctx.typeTable.internNumber(), 42)); }\n',
+      'node_modules/mark-pkg/package.json': JSON.stringify({ name: 'mark-pkg', type: 'module', exports: { './api': './api.ts' } }),
+      'node_modules/mark-pkg/api.ts': 'export { mark } from "./macro.js" with { type: "macro" };\n',
+      'node_modules/mark-pkg/macro.ts': 'import { defineMacro } from "@typelith/compiler/macro-sdk"; export const mark = defineMacro<() => number>(expand); function expand(ctx: any): void { ctx.editor.replaceSiteWith(ctx.editor.litNum(ctx.typeTable.internNumber(), 42)); }\n',
       'package.json': JSON.stringify({ name: 'reexport-app', type: 'module', dependencies: { 'mark-pkg': '0.0.0' } }),
       'tsconfig.json': JSON.stringify({ extends: host.baseTsconfig, compilerOptions: { moduleResolution: 'bundler' }, files: ['main.ts'] }),
       'named.ts': 'export { mark, mark as other } from "mark-pkg/api";\n',
@@ -345,8 +342,3 @@ for (const mode of ['dev', 'release']) {
   });
 }
 
-test('only the options a macro package declares as paths are rooted at the project', async () => {
-  const { rootedOptions } = await import('../src/fe/macro-input.ts');
-  assert.deepEqual(rootedOptions('/first/app', { theme: './lith.theme.ts', apiPrefix: '/api', at: '.' }, ['theme']),
-    { theme: '/@app/lith.theme.ts', apiPrefix: '/api', at: '.' });
-});

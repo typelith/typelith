@@ -8,7 +8,7 @@ import {
 } from "./checker.gen.ts";
 import {
   K_Block, K_CaseBlock, K_CatchClause, K_ClassDeclaration, K_ClassExpression, K_ClassStaticBlockDeclaration, K_ComputedPropertyName, K_ElementAccessExpression, K_ForInStatement,
-  K_ForOfStatement, K_ForStatement, K_HeritageClause, K_Identifier, K_ImportKeyword, K_MetaProperty, K_MethodDeclaration, K_ModuleDeclaration, K_NewExpression, K_NoSubstitutionTemplateLiteral, K_NonNullExpression,
+  K_ForOfStatement, K_ForStatement, K_HeritageClause, K_Identifier, K_ImportAttributes, K_ImportKeyword, K_MetaProperty, K_MethodDeclaration, K_ModuleDeclaration, K_NewExpression, K_NoSubstitutionTemplateLiteral, K_NonNullExpression,
   K_ParenthesizedExpression, K_PropertyAccessExpression, K_PropertyAssignment, K_PropertyDeclaration, K_SatisfiesExpression, K_ShorthandPropertyAssignment,
   K_SourceFile, K_StringLiteral, K_VariableDeclaration, K_VariableStatement, MF_Accessor, NF_BlockScoped, NF_Const, NF_Using, OF_Class, OF_Reference, SF_Alias, TF_EnumLiteral, TF_NumberLike, TF_NumberLiteral, TF_Object, TF_String,
   TF_StringLike, TF_StringLiteral, TF_Undefined, TF_Union, TF_Null, TF_Void,
@@ -25,7 +25,6 @@ export interface ModuleParams {
   readonly assets: ReadonlyMap<string, string>;
   readonly moduleKeys: ReadonlyMap<string, string>;
   readonly stdRoot: string;
-  readonly macroDecorators: ReadonlySet<string>;
 }
 
 /**
@@ -219,4 +218,13 @@ export function wholeEnums(c: Checker, members: readonly Type[]): Type[] {
     if (all.length > 0 && all.every((e) => (typeFlags(e) & TF_NumberLiteral) !== 0 && members.includes(e))) out.push(whole);
   }
   return out;
+}
+
+/** `type` of `with { type: "…" }`: undefined without attributes, "" for any other ones. */
+export function attributeType(c: Checker, declaration: Node): string | undefined {
+  const clause = children(c, declaration).find((x) => kind(x) === K_ImportAttributes);
+  const all = clause === undefined ? [] : children(c, clause);
+  if (all.length === 0) return undefined;
+  const [name, value] = children(c, all[0]!);
+  return all.length === 1 && text(name!) === "type" && isStringLiteral(value!) ? text(value!) : "";
 }

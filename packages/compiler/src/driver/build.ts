@@ -16,7 +16,7 @@ import { entryProjectRoot, inferEntry } from "./project/entry-project.ts";
 import { exportMapText, forDev, linkProgram } from "./toolchain/link.ts";
 import { usableCacheDir } from "./cache/store.ts";
 import { compileUnit, openObjCache, readInline, type MachineSpec, type ObjCache } from "./codegen/llvm-task.ts";
-import { discoverMacros, namedEntries, archivePath, readProjectLithConfig, tooNewPackages, resolveProjectLibs } from "./project/lith-config.ts";
+import { macroFilePackage, macroOptionsOf, namedEntries, archivePath, readProjectLithConfig, tooNewPackages, resolveProjectLibs } from "./project/lith-config.ts";
 import { BackendStageError, compileDevObjects, emitDevUnits, emitting, llvmLevelForMode, llvmPipeline, liveInstances, type BackendInput, type DriverPool, type MirLowering } from "./pipeline.ts";
 import { inlinePool } from "./workers/worker-tasks.ts";
 import { encodeRequirements, headlessClosure, nativeRequirements, type NativeRequirements, writeAppModules, type AppModule } from "./project/app-modules.ts";
@@ -335,9 +335,9 @@ async function afterPoolStart(
     // The closed-world MacroWorker runs in the host JIT. Mobile and inspect
     // archives describe the child only. Keep project.inspect for macro expansion.
     const useHostArchive = mobile !== undefined || inspect;
-    macros = new ProjectMacros(() => discoverMacros(host.frontendFs, targetFile), (names, failedReads) => prepareMacros(
-      host, targetFile, cacheDir, pool, jobs, useHostArchive ? undefined : manifest, useHostArchive ? baseOverrides : overrides,
-      !frontEndOnly(p, emit), !p.flags.has("--release"), inspect, target.os, failedReads, names,
+    macros = new ProjectMacros(({ file, moduleKey, exports }) => macroFilePackage(host.frontendFs, file, moduleKey, exports, macroOptionsOf(host.frontendFs, targetFile)), (packages, failedReads) => prepareMacros(
+      host, targetFile, packages, cacheDir, pool, jobs, useHostArchive ? undefined : manifest, useHostArchive ? baseOverrides : overrides,
+      !frontEndOnly(p, emit), !p.flags.has("--release"), inspect, target.os, failedReads,
     ), () => host.now());
 
     const projectMacros = macros;

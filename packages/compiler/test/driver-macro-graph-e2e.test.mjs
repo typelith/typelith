@@ -177,15 +177,13 @@ test('a package the macro imports is part of its fingerprint: editing it re-expa
       name: 'tag-macro',
       type: 'module',
       exports: { './api': './api.ts' },
-      lith: { macro: { entry: './macro.ts', triggers: ['tag-macro:api.ts#tagged'] } },
     }));
-    writeFileSync(join(pkg, 'api.ts'), 'export function tagged(): string { return ""; }\n');
+    writeFileSync(join(pkg, 'api.ts'), 'export { tagged } from "./macro.js" with { type: "macro" };\n');
     // the helper is another package's directory, outside the macro package's own
     writeFileSync(join(pkg, 'macro.ts'), `
 import { tag } from "../tag-lib/index.ts";
-interface Ctx { editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
-export function macro(ctx: Ctx): void {
-  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), tag()));
+import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const tagged = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void {
+  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), tag()));
 }
 `);
     writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'tag-app', type: 'module', dependencies: { 'tag-macro': '0.0.0' } }));
@@ -225,14 +223,12 @@ for (const layout of ['linked from a workspace', 'copied into node_modules']) {
       writeFileSync(join(dir, 'tag-lib/index.ts'), 'export function tag(): string { return "lib"; }\n');
       writeFileSync(join(dir, 'tag-macro/package.json'), JSON.stringify({
         name: 'tag-macro', version, type: 'module', exports: { './api': './api.ts' }, dependencies: { 'tag-lib': '*' },
-        lith: { macro: { entry: './macro.ts', triggers: ['tag-macro:api.ts#tagged'] } },
       }));
-      writeFileSync(join(dir, 'tag-macro/api.ts'), 'export function tagged(): string { return ""; }\n');
+      writeFileSync(join(dir, 'tag-macro/api.ts'), 'export { tagged } from "./macro.js" with { type: "macro" };\n');
       writeFileSync(join(dir, 'tag-macro/macro.ts'), `
 import { tag } from "tag-lib";
-interface Ctx { editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
-export function macro(ctx: Ctx): void {
-  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), tag() + " ${version}"));
+import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const tagged = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void {
+  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), tag() + " ${version}"));
 }
 `);
     };

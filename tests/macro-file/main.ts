@@ -1,0 +1,11 @@
+import { count, renamed } from "./api.ts";
+import { counted } from "./rest.ts";
+import { count as direct } from "./answer.ts" with { type: "macro" };
+const f = renamed;
+const many = [1, 2];
+const c = counted;
+console.log(count(1, "a", true), direct(), renamed(1), f(1, 2), counted(1, "a"), c(...many));
+import { Slot } from "./forward.ts";
+let order = "";
+const step = (s: string): string => { order += s; return s; };
+console.log(new Slot(step("c")).size, new Slot("d", 7).size, order);

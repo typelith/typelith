@@ -1,3 +1,4 @@
+import { ownMacros } from "#own-macros";
 import { watchQueue } from "../../compiler/src/driver/watch/watch-queue.ts";
 import { commandIO } from "./commands.ts";
 import { controlIO } from "./control.ts";
@@ -132,7 +133,7 @@ export function createNativeCliHost(complete = true): NativeCliHost {
     runtimeSymbols,
     control: controlIO,
     commands: commandIO(base, prefix.root, prefix.compilerSrc),
-    macros: {
+    macros: ownMacros?.(prefix.stdRoot) ?? {
       kind: "native",
       runtimeNames: (): ReadonlySet<string> => hostNames(runtimeSymbols()),
       load: (path: string): LoadedProgram => loadProgramLibrary(path, runtimeSymbols(), base.platform),

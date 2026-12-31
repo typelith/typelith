@@ -1,6 +1,6 @@
 // Signal decorators (@tracked / @cached / @batched) and reactive DX diagnostics.
 // Pure Typelith static-subset TS: zero node:* imports, zero module-level mutable state.
-import { macroKeys } from "../macro-keys.gen.js";
+import { macroKeys } from "../macro-keys.js";
 import {
   makeDefKey,
   makeModuleKey,

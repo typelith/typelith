@@ -739,7 +739,11 @@ importers:
         specifier: workspace:*
         version: link:../bindgen-runtime
 
-  packages/std: {}
+  packages/std:
+    dependencies:
+      '@typelith/compiler':
+        specifier: workspace:*
+        version: link:../compiler
 
   packages/storekit:
     dependencies:

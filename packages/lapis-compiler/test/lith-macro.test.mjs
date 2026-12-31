@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
-import { macro, finalize } from "../dist/lapis-compiler/src/lith-macro.js";
+import { finalize, macro } from "./support/macro.mjs";
 import { lapis, T, commands, valueOf } from "./support/lapis-segment.mjs";
 import { NAMES } from "../dist/lapis-compiler/src/style-props.js";
 
@@ -281,9 +281,9 @@ test("@tracked DX warnings: shallow mutable array/object, pure @batched, destruc
     const sigIface = tt.internIface(T.makeDefKey("@lapisui/core:src/signals/core.ts", "Signal"), [n]);
     const ty = nullable ? tt.internUnion([sigIface, tt.internPrimitive(T.TY_UNDEFINED)]) : sigIface;
     const sigVal = input("flag", ty);
-    const impRef = w.addImport("@lapisui/core:src/jsx-runtime.ts", "jsx", T.IMP_FUNC, fn(u, u, u));
     w.addRoot(b.ifStmt(sigVal, b.block([]), T.NO_NODE));
-    const ctx = T.createTirMacroCtx({ work: w, importIndex: T.defRefIndex(impRef), expansionId: 1, typeTable: tt });
+    const site = f.jsx("@lapisui/core:src/dom/elements.ts#View", {});
+    const ctx = T.createTirMacroCtx({ work: w, resolver: f.resolver, site, expansionId: 1, typeTable: tt });
     macro(ctx);
     if (nullable) assert.deepEqual(ctx.diagnostics, []);
     else {
@@ -564,7 +564,7 @@ test("styleOf, iconOf, keyframes, derive and dev/release finalize", () => {
   assert.deepEqual(run(macro, icon).diagnostics, []);
   assert.equal(target(icon), "@lapisui/core:src/host/native/adapter.ts#iconIdOf");
   const frames = object({ from: object({ opacity: num(0) }), to: object({ opacity: num(1) }) });
-  const keyframes = call("@lapisui/core:src/motion/keyframes.d.ts#keyframes", n, [frames]);
+  const keyframes = call("@lapisui/core:src/motion/keyframes.ts#keyframes", n, [frames]);
   assert.deepEqual(run(macro, keyframes).diagnostics, []);
   assert.equal(target(keyframes), "@lapisui/core:src/host/native/adapter.ts#keyframeIdOf");
 
@@ -631,15 +631,7 @@ test("cfn rules on TIR: a valid body lowers; strings, a missing input and operat
   assert.match(none.join("\n"), /derive: 1 input but the function takes 0 parameters/);
 });
 
-test("lapis-compiler package.json macro config (NO storage field) and zero node:* deps in lith-macro.ts", () => {
-  const pkg = JSON.parse(readFileSync(join(PKG_DIR, "package.json"), "utf8"));
-  assert.equal(pkg.lith.macro.entry, "./src/lith-macro.ts");
-  assert.equal(pkg.lith.macro.finalize, true);
-  assert.ok(pkg.lith.macro.triggers.includes("@lapisui/core:src/signals/core.ts#signal"));
-  assert.ok(Array.isArray(pkg.lith.macro.decorators));
-  assert.ok(pkg.lith.macro.decorators.includes("@lapisui/core:src/signals/tracked.ts#tracked"));
-  assert.equal("storage" in pkg.lith.macro, false);
-
+test("zero node:* deps in lith-macro.ts", () => {
   for (const rel of ["src/lith-macro.ts", "src/cfn/tir-lower.ts"]) {
     const src = readFileSync(join(PKG_DIR, rel), "utf8");
     assert.doesNotMatch(src, /from\s+["']node:/, `${rel} must not import node:*`);

@@ -10,6 +10,11 @@ interface ImportMeta {
   readonly url: string;
 }
 
+/** What stands after `with` in an import. */
+interface ImportAttributes {
+  [key: string]: string;
+}
+
 interface Object {
   // `o.constructor`: only on class instances, where it is the class as a value;
   // other receivers are a compile error. The type `Object` itself still says nothing about a value (types.ts).

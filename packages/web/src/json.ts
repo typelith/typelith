@@ -1,4 +1,4 @@
-import { type FieldTable, TokenReader, TAG_MAP, failSerde, parseBigIntText, unbase64 } from "@typelith/std/src/lith/serde-cursor.ts";
+import { type FieldTable, type SerdeWriter, TokenReader, TAG_MAP, TAG_NUMBER, base64, failSerde, parseBigIntText, unbase64 } from "@typelith/std/src/lith/serde-cursor.ts";
 
 class JsonReader extends TokenReader {
   override openMap() {
@@ -10,7 +10,8 @@ class JsonReader extends TokenReader {
     // TextEncoder maps every lone surrogate to U+FFFD, native JSON compares the actual units.
     return id >= 0 && fields.names[id] !== this.key() ? fields.names.indexOf(this.key()) : id;
   }
-  override readBigInt() {
+  protected override readBig(sized: boolean): bigint {
+    if (sized && this.tag() === TAG_NUMBER) return super.readBig(sized);
     const mark = this.saveMark();
     return parseBigIntText(this.readString(), mark);
   }
@@ -128,4 +129,42 @@ export function jsonReader(s: string) {
       tape.end();
     }
   }
+}
+
+/** The browser has no buffer to write into: the text is joined at the end. */
+export class JsonStringWriter implements SerdeWriter<string> {
+  private strict: boolean;
+  private parts: string[] = [];
+  private comma = false;
+
+  constructor(strict: boolean = true) {
+    this.strict = strict;
+  }
+
+  private emit(text: string, after: boolean): void {
+    if (this.comma) this.parts.push(",");
+    this.parts.push(text);
+    this.comma = after;
+  }
+
+  writeNull(): void { this.emit("null", true); }
+  writeBool(value: boolean): void { this.emit(value ? "true" : "false", true); }
+  writeFloat(value: number): void {
+    this.emit(this.strict && !Number.isFinite(value) ? "null" : String(value), true);
+  }
+  writeInteger(value: number | bigint): void {
+    if (typeof value === "bigint") this.writeString(String(value));
+    else this.emit(String(value), true);
+  }
+  writeBytes(value: Uint8Array): void { this.writeString(base64(value)); }
+  writeString(value: string): void { this.emit(JSON.stringify(value), true); }
+
+  // Closing a container completes an item in the parent, even for [] or {}.
+  beginArray(size: number): void { this.emit("[", false); }
+  endArray(): void { this.parts.push("]"); this.comma = true; }
+  beginMap(size: number): void { this.emit("{", false); }
+  writeKey(key: string): void { this.writeKeyRaw(JSON.stringify(key) + ":"); }
+  writeKeyRaw(quotedKeyAndColon: string): void { this.emit(quotedKeyAndColon, false); }
+  endMap(): void { this.parts.push("}"); this.comma = true; }
+  finish(): string { return this.parts.join(""); }
 }

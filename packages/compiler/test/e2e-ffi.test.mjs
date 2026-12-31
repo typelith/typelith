@@ -202,9 +202,10 @@ it("compile errors for tables only known at run time, empty structs, escapes and
     "fixed.ts": 'import { dlopen } from "lith:ffi";\ndlopen("x", { printf: { arguments: ["string"], fixedArgs: 2, return: "int32" } });\n',
     "pointer.ts": 'import { fromPointer } from "lith:ffi";\nimport type { FfiDefinition } from "lith:ffi";\nconst d: FfiDefinition = { arguments: [], return: "void" };\nfromPointer(1n, d);\n',
     "callback.ts": 'import { FfiCallback } from "lith:ffi";\nimport type { FfiCallbackSignature } from "lith:ffi";\nconst d: FfiCallbackSignature = { arguments: [], return: "void" };\nnew FfiCallback(d, () => {});\n',
+    "spread.ts": 'import { dlopen } from "lith:ffi";\nconst args = ["x", { f: { arguments: ["int32"], return: "int32" } }] as const;\ndlopen(...args);\n',
   };
   // the checker's LITH-FFI-002: the addon overload needs an explicit, concrete type argument. dlopen read as a value
-  // (escape-*) is the checker subset's LITH-FFI-001 at the reference (the type is the uninstantiated overload set,
+  // (escape-*) is TSS1097 at the reference (the type is the uninstantiated overload set,
   // FfiFunctions<Defs>, which the TIR cannot write: it used to be the generic TSS8001), through aliases and namespaces too.
   const inChecker = {
     "escape.ts": 'import { dlopen } from "lith:ffi";\nconst open = dlopen;\nconsole.log(typeof open);\n',
@@ -222,7 +223,7 @@ it("compile errors for tables only known at run time, empty structs, escapes and
   const wrong = [];
   for (const [file, source, code_] of [
     ...Object.entries(cases).map(([f, s]) => [f, s, /LITH-FFI-001/]),
-    ...Object.entries(inChecker).map(([f, s]) => [f, s, f.startsWith("addon") ? /LITH-FFI-002/ : /LITH-FFI-001/]),
+    ...Object.entries(inChecker).map(([f, s]) => [f, s, f.startsWith("addon") ? /LITH-FFI-002/ : /TSS1097/]),
   ]) {
     writeFileSync(join(root, file), source);
     const { code, messages } = await build(root, "dev", file);
@@ -233,13 +234,13 @@ it("compile errors for tables only known at run time, empty structs, escapes and
   writeFileSync(join(root, "struct.ts"), 'import { dlopen } from "lith:ffi";\ndlopen("x", { f: { arguments: [{ struct: ["int32"] }], return: "void" } });\n');
   const valid = await build(root, "dev", "struct.ts");
   assert.equal(valid.code, 0, valid.messages);
-  // the escape is reported once, at the reference (file:line:col), with the hint, and is not the generic TSS8001
+  // the escape is reported once, at the reference (file:line:col) and is not the generic TSS8001
   writeFileSync(join(root, "escape.ts"), 'import { dlopen } from "lith:ffi";\nconst open = dlopen;\nconsole.log(typeof open);\n');
   const { messages } = await build(root, "dev", "escape.ts");
   assert.doesNotMatch(messages, /TSS8001/, messages);
   assert.match(messages, /escape\.ts:2:14/, messages);
-  assert.match(messages, /Hint: write `dlopen\(path, \{/, messages);
-  assert.equal(messages.match(/LITH-FFI-001/g).length, 1, messages);
+  assert.match(messages, /call it directly/, messages);
+  assert.equal(messages.match(/TSS1097/g).length, 1, messages);
 });
 
 for (const mode of ["dev", "release"]) {

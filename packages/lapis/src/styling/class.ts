@@ -1,3 +1,4 @@
+import { atCaller, cls as clsMacro } from '#macros';
 /**
  * `class` values: a string, an array of them (nested), or false / null / undefined for "nothing". No object form.
  * The compiler resolves the literals at compile time; at run time the parts are joined in order and the host resolves the string
@@ -23,5 +24,7 @@ export function classText(value: ClassValue): string | undefined {
  * (lapis-compiler) validates the string literals in `cls(…)` — and in any constant annotated `ClassValue` — like a `class=` attribute,
  * so an unknown or conflicting class fails the build instead of the first release screen. Parts that are not literals are not checked.
  */
-/** @lithTrigger */
-export function cls(...parts: readonly ClassValue[]): ClassValue { return parts; }
+export function cls(...parts: readonly ClassValue[]): ClassValue {
+  if (atCaller) return clsMacro(...parts) as ClassValue;
+  return parts;
+}

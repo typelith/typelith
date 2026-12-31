@@ -190,6 +190,7 @@
     "lith:internal:jit: toolchain//",
     "lith:internal:runtime: std-internal/core/",
     "lith:internal:system: std-internal/core/",
+    "lith:macro: public/core/",
     "lith:net: package/core/@typelith/host-native",
     "lith:os: public/lith/",
     "lith:path: public/lith/",

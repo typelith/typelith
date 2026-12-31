@@ -1,4 +1,4 @@
-# Serde Codegen: Typed JSON/CBOR Reader & Writer Synthesis (t2-serde)
+# Serde Codegen: Typed JSON/CBOR Reader & Writer Synthesis (packages/std/macros/serde)
 
 Within a module, `lith:serde` shares readers and writers for the same type, format and options.
 Direct calls on a fresh `codec<T>()` or a private `const` need only the methods they call.
@@ -10,7 +10,7 @@ check. Only a failed check looks up the first missing field and its expected kin
 helpers that construct and throw `SerdeError` return `never` and stay out of line.
 
 ```ts
-// @proves: t2-serde + json-union synthesize specialized static encoder/decoder routines for structs, discriminated unions, renameAll, and custom with-converters without runtime reflection.
+// @proves: the macros of lith:serde synthesize specialized static encoder/decoder routines for structs, discriminated unions, renameAll, and custom with-converters without runtime reflection.
 // @lib: lith
 // @hir-require: __writeSerde$
 // @hir-require: __readJson$

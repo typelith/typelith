@@ -35,11 +35,11 @@ test("CBOR exact integers and bignums use the shortest unsigned magnitude", () =
     ["c349010000000000000000", -18446744073709551617n],
   ]) {
     assert.equal(reader(hex).tag(), TAG_INT);
-    vector("BigInt", hex, value);
-    if (Number.isSafeInteger(Number(value))) vector("F64", hex, Number(value));
-    else assert.throws(() => reader(hex).readF64(), SerdeError);
+    vector("Integer", hex, value);
+    if (Number.isSafeInteger(Number(value))) vector("Float", hex, Number(value));
+    else assert.throws(() => reader(hex).readFloat(64), SerdeError);
   }
-  assert.equal(reader("d8025f4201024103ff").readBigInt(), 0x010203n);
+  assert.equal(reader("d8025f4201024103ff").readInteger(), 0x010203n);
 });
 
 test("CBOR shortest lossless floats, special values and simple types", () => {
@@ -49,8 +49,8 @@ test("CBOR shortest lossless floats, special values and simple types", () => {
     ["fb3ff199999999999a", 1.1], ["fb7e37e43c8800759c", 1e300],
     ["f97c00", Infinity], ["f9fc00", -Infinity], ["f97e00", NaN],
   ]) {
-    if (Number.isSafeInteger(value) && !Object.is(value, -0)) assert.equal(reader(hex).readF64(), value);
-    else vector("F64", hex, value);
+    if (Number.isSafeInteger(value) && !Object.is(value, -0)) assert.equal(reader(hex).readFloat(64), value);
+    else vector("Float", hex, value);
   }
   vector("Null", "f6", null);
   vector("Bool", "f4", false);
@@ -89,12 +89,12 @@ test("CBOR raw key routing, unknown subtree skip and speculative array retry", (
   w.beginMap(-1);
   w.writeKey("a");
   w.beginArray(2);
-  w.writeF64(1);
-  w.writeF64(2);
+  w.writeFloat(1, 64);
+  w.writeFloat(2, 64);
   w.endArray();
   w.writeKey("b");
   w.beginArray(-1);
-  w.writeF64(1.1);
+  w.writeFloat(1.1, 64);
   w.writeBytes(Uint8Array.fromHex("7f"));
   w.endArray();
   w.endMap();
@@ -117,7 +117,7 @@ test("CBOR raw key routing, unknown subtree skip and speculative array retry", (
   r.restoreMark(mark);
   const array = r.openArray();
   const numbers = [];
-  while (r.arrayNext(array)) numbers.push(r.readF64());
+  while (r.arrayNext(array)) numbers.push(r.readFloat(64));
   assert.deepEqual(numbers, [1, 2]);
   assert.equal(r.mapNextField(map, table), -1);
   assert.equal(r.key(), "b");

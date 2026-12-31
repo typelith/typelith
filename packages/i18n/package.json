@@ -15,13 +15,9 @@
       "default": "./src/internal.ts"
     },
     "./macro": {
-      "typelith": "./src/macro.d.ts",
+      "lith": "./src/macro-native.ts",
       "types": "./src/macro.d.ts",
       "default": "./src/macro.js"
-    },
-    "./lith-macro": {
-      "typelith": "./src/lith-macro.ts",
-      "default": "./src/lith-macro.ts"
     },
     "./compiler": "./compiler/index.mjs",
     "./compiler/edits": "./compiler/edits.ts",
@@ -37,25 +33,6 @@
   "sideEffects": [
     "./src/lapis.ts"
   ],
-  "lith": {
-    "macro": {
-      "entry": "./src/lith-macro.ts",
-      "paths": [
-        "catalogs"
-      ],
-      "triggers": [
-        "@typelith/i18n:src/macro.d.ts#t",
-        "@typelith/i18n:src/macro.d.ts#msg",
-        "@typelith/i18n:src/macro.d.ts#plural",
-        "@typelith/i18n:src/macro.d.ts#selectOrdinal",
-        "@typelith/i18n:src/macro.d.ts#select",
-        "@typelith/i18n:src/macro.d.ts#num",
-        "@typelith/i18n:src/macro.d.ts#date",
-        "@typelith/i18n:src/macro.d.ts#Trans"
-      ],
-      "finalize": true
-    }
-  },
   "dependencies": {
     "typescript7": "npm:typescript@7.1.2"
   },

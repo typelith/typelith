@@ -2,9 +2,9 @@
 // - SHA-256 (FIPS 180-4), synchronous: keys of the persistent caches and of content addressing (CAS, L1 / L2 keys, file hashes). The
 //   host seam #digest computes it (natively lith:crypto, on Node node:crypto), so both hosts agree byte for byte.
 // - `canonHash64Hex`: a 64-bit, non-cryptographic digest for names inside the compiler (symbol mangling, sigHash keys of overload
-//   entries, suffixes of generated serde functions, fingerprints of MIR bodies in watch). The algorithm is CanonHash64
+//   entries, fingerprints of MIR bodies in watch). The algorithm is CanonHash64
 //   (int-tuples.ts CanonHasher: 32-bit multiplications and shifts only, the same on every host). It does not resist collisions:
-//   a caller that uses it as a name reports a collision as an ICE (m5-mangle.ts, t2-serde.ts, reachability.ts), or only compares two
+//   a caller that uses it as a name reports a collision as an ICE (m5-mangle.ts, reachability.ts), or only compares two
 //   versions of one definition with it (mir/analysis/body-hash.ts).
 
 import { sha256Hex } from "#digest";
@@ -82,7 +82,7 @@ export function canonHash64ToHex(h: CanonHash64): string {
 /**
  * Names keys by their CanonHash64 and checks for collisions: the first key of a digest is remembered, and a later one must be the
  * same, otherwise it is an internal compiler error. Symbol mangling (m5-mangle.ts, one table per emission), sigHash keys
- * (reachability.ts, one per walk) and generated serde functions (t2-serde.ts, one per module) get their names here: a silent collision
+ * (reachability.ts, one per walk) get their names here: a silent collision
  * would give two definitions one symbol or one specialization.
  */
 export class CheckedNameHashes {

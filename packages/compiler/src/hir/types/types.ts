@@ -16,7 +16,7 @@ import {
   TY_TUPLE, TY_FUNC, TY_UNION, TY_INTERSECTION, TY_TPARAM, TY_DELAYED, TY_ENUM, TY_MACHINE, TY_BOX,
   LIT_STRING, LIT_NUMBER, LIT_BOOLEAN, LIT_BIGINT, type WellKnownSym, MEM_NONE,
   MEM_OPTIONAL, OBJ_FLAG_NONE, OBJ_FLAG_NONNULLISH_TOP, OBJ_FLAG_HAS_CTORS, TUP_OPT, TUP_REST,
-  type TupleElemKind, DELAYED_INDEX_ACCESS, DELAYED_AWAITED, type MachineKind,
+  type TupleElemKind, WIDE_INTEGERS, DELAYED_INDEX_ACCESS, DELAYED_AWAITED, type MachineKind,
 } from "./type-tags.ts";
 import { pushAll } from "../tree/arrays.ts";
 
@@ -586,6 +586,14 @@ export class TypeTable {
       resolved = entry.resolved;
     }
     return resolved;
+  }
+
+  /** Which 64-bit integer of lith:scalar the type is. */
+  wideInteger(id: LocalTypeId): keyof typeof WIDE_INTEGERS | undefined {
+    const entry = this.getType(id);
+    if (entry?.tag !== TY_DELAYED || entry.spec.op !== DELAYED_INDEX_ACCESS) return undefined;
+    const key = this.getType(entry.spec.indexType), name = key?.tag === TY_LIT ? key.lit.value : undefined;
+    return name === WIDE_INTEGERS.i64 ? "i64" : name === WIDE_INTEGERS.u64 ? "u64" : undefined;
   }
 
   internDelayed(spec: DelayedSpec<LocalTypeId>, resolved: LocalTypeId = NO_TYPE): LocalTypeId {

@@ -33,7 +33,6 @@ export type ProgramWorkerSpawner = (program: ProgramEntries) => ProgramWorker;
 
 export class MacroWorkerPool implements MacroExpander {
   readonly registry: ReadonlySet<DefKey>;
-  readonly importTriggers: ReadonlySet<DefKey>;
   readonly hasFinalizers: boolean;
   private readonly program: ProgramEntries;
   private readonly project: MacroProjectInfo;
@@ -58,7 +57,6 @@ export class MacroWorkerPool implements MacroExpander {
     optionsByMacro: ReadonlyMap<string, unknown>,
     maxDepth: number | undefined,
     spawn: ProgramWorkerSpawner,
-    importTriggers: ReadonlySet<DefKey> = new Set(),
     project: MacroProjectInfo = { dir: "", dev: true, locales: ["en"] },
     readFile: MacroFileReader = () => undefined,
     dirByMacro: ReadonlyMap<string, string> = new Map(),
@@ -69,7 +67,6 @@ export class MacroWorkerPool implements MacroExpander {
     this.program = program;
     this.limit = Math.max(1, limit);
     this.registry = registry;
-    this.importTriggers = importTriggers;
     this.hasFinalizers = hasFinalizers;
     this.optionsByMacro = optionsByMacro;
     this.maxDepth = maxDepth;

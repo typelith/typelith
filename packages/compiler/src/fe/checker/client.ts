@@ -15,7 +15,7 @@ export class CheckerClient extends WaveClient {
   /** Without threads the modules are emitted on the calling one. */
   constructor(cwd: string, threads: TirThreads | undefined, opts?: TirClientOptions) {
     super(opts);
-    this.session = q.open(cwd);
+    this.session = q.open(cwd, opts?.macroProgram === true);
     this.threads = threads;
   }
 

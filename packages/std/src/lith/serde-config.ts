@@ -620,7 +620,7 @@ export class TomlWriter implements SerdeWriter<string> {
   }
   writeNull(): void { failSerde("$", "non-null TOML value", this.output.length); }
   writeBool(v: boolean): void { this.prefix(); this.output += v ? "true" : "false"; }
-  writeF64(v: number): void {
+  writeFloat(v: number, _bits: 32 | 64): void {
     this.prefix();
     if (Number.isNaN(v)) this.output += "nan";
     else if (!Number.isFinite(v)) this.output += v < 0 ? "-inf" : "inf";
@@ -631,9 +631,11 @@ export class TomlWriter implements SerdeWriter<string> {
       if (Number.isInteger(v) && !Number.isSafeInteger(v) && !repr.includes("e")) this.output += ".0";
     }
   }
-  writeBigInt(v: bigint): void {
+  writeInteger(v: number, bits: 8 | 16 | 32, signed: boolean): void;
+  writeInteger(v: bigint, bits?: 64, signed?: boolean): void;
+  writeInteger(v: number | bigint): void {
     this.prefix();
-    if (BigInt.asIntN(64, v) !== v) failSerde("$", "signed 64-bit integer", this.output.length);
+    if (typeof v === "bigint" && BigInt.asIntN(64, v) !== v) failSerde("$", "signed 64-bit integer", this.output.length);
     this.output += v.toString();
   }
   writeString(v: string): void { this.prefix(); this.output += quote(v); }

@@ -1,14 +1,14 @@
 // A `with` converter is moved out of its call site into a generated module-level function, so it may
 // only mention bindings that are visible from the module: its own parameters and locals, imports and declarations
 // (functions, classes, module globals), and variables declared in module scope. Anything else would dangle.
-import { NO_NODE, asBindingId, asNodeId, type NodeId } from "../../../../hir/ids.ts";
-import { forEachChild, readHeadSliceAt, readHeadSliceLen, readSliceAt, readSliceLen, readStructSlot } from "../../../../hir/tree/ops.ts";
+import { NO_NODE, asBindingId, asNodeId, type NodeId } from "../ids.ts";
+import { forEachChild, readHeadSliceAt, readHeadSliceLen, readSliceAt, readSliceLen, readStructSlot } from "../tree/ops.ts";
 import {
   HK_CATCH, HK_THIS, TK_ARROW_FN, TK_CLASS_DECL, TK_CLASS_EXPR, TK_FN_EXPR, TK_FUNC_DECL, TK_IDENT, TK_PAT_ARRAY, TK_PAT_ASSIGN, TK_PAT_ELEM,
   TK_PAT_OBJECT, TK_PAT_PROP, TK_SUPER_PROP, TK_VAR_STMT,
-} from "../../../../hir/schema.ts";
-import { BIND_CLASS, BIND_FUNC, BIND_IMPORT, DECL_GLOBAL, defRefIndex, isLocalDefRef, type WorkSeg } from "../../../../hir/tree/segment.ts";
-import { asDefRef } from "../../../../hir/ids.ts";
+} from "../schema.ts";
+import { BIND_CLASS, BIND_FUNC, BIND_IMPORT, DECL_GLOBAL, defRefIndex, isLocalDefRef, type WorkSeg } from "../tree/segment.ts";
+import { asDefRef } from "../ids.ts";
 
 const isFunction = (w: WorkSeg, n: NodeId) => w.is(n, TK_ARROW_FN) || w.is(n, TK_FN_EXPR) || w.is(n, TK_FUNC_DECL);
 

@@ -6,10 +6,11 @@ import test from "node:test";
 import { createNodeReadonlyFs } from "../../host-node/src/frontend-host.mjs";
 import { openChecker } from "../../../tools/lib/checker.mjs";
 import {
-  createFrontendSession, InlineSerialWorkerPool, InMemoryFrontendCacheStore, NoopMacroRunner,
+  createFrontendSession, InlineSerialWorkerPool, InMemoryFrontendCacheStore,
 } from "../../compiler/src/fe/index.ts";
 import { makeModuleKey } from "../../compiler/src/hir/ids.ts";
 import { LITH_TSCONFIG } from "../../compiler/test/support/front-end.mjs";
+import { stdMacroRunner } from "../../compiler/test/support/std-macros.mjs";
 
 import { lithLib } from "./support/libraries.mjs";
 import { nativeAppModules } from "./support/native-modules.mjs";
@@ -47,7 +48,7 @@ test("Lith checks public entry points with the native standard library " + group
     const session = createFrontendSession(
       { tsconfigPath, stdRoot: join(packages, "std"), appModules },
       { fs: createNodeReadonlyFs(), checker, cache,
-        workers: new InlineSerialWorkerPool(), macros: new NoopMacroRunner() },
+        workers: new InlineSerialWorkerPool(), macros: stdMacroRunner },
       // As in a real program: @lapisui/capability-types runs code too, which needs std's @lang items.
       { stdClosure: true },
     );

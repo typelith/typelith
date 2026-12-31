@@ -53,6 +53,7 @@ import {
   readSliceLen,
   readStructSlot,
   type TirNodeBuilder,
+  cloneHirSubtree,
 } from "../tree/ops.ts";
 import {
   ALLOW_TIR,
@@ -119,6 +120,7 @@ import {
 import {
   BIND_CLASS,
   BIND_CONST,
+  BIND_CATCH,
   BIND_FUNC,
   BIND_IMPORT,
   BIND_LET,
@@ -198,7 +200,7 @@ export { TSS0011 };
 // ---- 1. The error of a macro that breaks the contract (carries a TirVerifyDiag, which t2-macro turns into a user diagnostic) ----
 
 export class MacroContractError extends Error {
-  readonly code: TirVerifyDiagCode;
+  readonly code: string;
   readonly diag: TirVerifyDiag;
 
   constructor(diag: TirVerifyDiag) {
@@ -215,6 +217,7 @@ export type {
   IdentView, PropAccessView, UnaryView, BinaryView, CondView, ElemAccessView, ObjPropView, ArrowFnView, IfStmtView, VarDeclItemView, VarStmtView, ImportMetaView, JsxElementView, JsxAttrView, DecoratorView,
   PatPropView, ObjectPatternView,
 } from "./macro-views.ts";
+import { captured } from "./captures.ts";
 import type {
   IdentView, PropAccessView, UnaryView, BinaryView, CondView, ElemAccessView, ObjPropView, ArrowFnView, IfStmtView, VarStmtView, ImportMetaView, JsxElementView, JsxAttrView, DecoratorView,
   PatPropView, ObjectPatternView,
@@ -224,8 +227,7 @@ import type { TargetOs } from "../../util/target.ts";
 /**
  * The node a macro was triggered at: a call of a trigger export, a tagged template whose tag is one (`t\`…\``),
  * a JSX element / fragment, or a class member's decorator (`TK_DECORATOR`, a module-level statement the macro must consume:
- * `editor.replaceNode(ctx.site, editor.block([]))` when it leaves nothing in its place). An import trigger has no node:
- * `ctx.importIndex` names the import record.
+ * `editor.replaceNode(ctx.site, editor.block([]))` when it leaves nothing in its place).
  */
 export type MacroSiteKind =
   | typeof TK_CALL
@@ -296,11 +298,15 @@ export interface TirReader {
   readObjectPattern(id: NodeId): ObjectPatternView;
   readImportMeta(index: number): ImportMetaView | undefined;
   resolveTargetDef(expr: ExprId): DefKey | undefined;
+  /** What a function takes from the function around it (`local variable .k.`, `.this.`), undefined when it could stand at the top of the module. */
+  capturedBy(fn: NodeId): string | undefined;
 
   bindCount(): number;
   getBind(id: BindingId): BindRecord;
   /** SEC_IMPORTS index of this binding, or -1 for a local binding. */
   importIndexOf(id: BindingId): number;
+  /** Whether the module exports the declaration behind a binding. */
+  isExported(id: BindingId): boolean;
   importCount(): number;
   getImport(index: number): ImportRecord;
   findImportDefRef(defKey: DefKey): DefRef | undefined;
@@ -322,6 +328,13 @@ export interface PrivateFuncDeclResult {
   readonly defRef: DefRef;
   readonly bindingId: BindingId;
   readonly declNode: NodeOf<typeof TK_FUNC_DECL>;
+}
+
+/** A function of the module that a macro generates; it may be called before it has a body, also by itself. */
+export interface GeneratedFunction {
+  call(args: readonly ExprId[]): ExprId;
+  /** The body; `param(i)` writes a fresh read of a parameter. */
+  define(body: (param: (index: number) => ExprId) => readonly NodeId[]): void;
 }
 
 /** A member of `TirEditor.object`: a data property, a getter, a setter, or a getter+setter pair. */
@@ -364,6 +377,11 @@ export interface TirEditor extends Omit<TirNodeBuilder, "work" | "forInStmt"> {
     flags?: number,
   ): PrivateFuncDeclResult;
 
+  /** Declares a private function of the module. It is not removed when it stays unused. */
+  declareFunction(name: string, params: readonly { readonly name: string; readonly type: LocalTypeId }[], result: LocalTypeId): GeneratedFunction;
+  /** `catch (name) { … }`; `body` gets a function that writes a fresh read of the error, whose type is unknown. */
+  catchError(name: string, body: (error: () => ExprId) => readonly NodeId[]): NodeId;
+
   /** Replaces the place that triggered the macro (ctx.site) by an expression or statement, which gets the macro's ExpansionId. */
   replaceSiteWith(replacement: NodeId): void;
 
@@ -372,6 +390,8 @@ export interface TirEditor extends Omit<TirNodeBuilder, "work" | "forInStmt"> {
    * wrap the original expression/block and call `replaceNode(target, wrapper)` without creating a self-cycle.
    */
   moveNode(target: NodeId): NodeId;
+  /** A copy of an expression that stays where it is. */
+  copyNode(node: NodeId): NodeId;
 
   /** Build a `TK_JSX_ELEM` node carrying the module's jsx-runtime factory `DefRef` (for iterative JSX expansion such as `<Trans>`). */
   jsxElem(
@@ -398,6 +418,8 @@ export interface TirEditor extends Omit<TirNodeBuilder, "work" | "forInStmt"> {
    * writes a fresh read of parameter i (a node has one owner: call it once per use).
    */
   closure(fnType: LocalTypeId, paramNames: readonly string[], body: (param: (index: number) => ExprId) => ExprId): ExprId;
+  /** Evaluates `args`, which it moves, once and in order before `build` reads them. */
+  withArguments(result: LocalTypeId, args: readonly ExprId[], build: (read: (index: number) => ExprId) => ExprId): ExprId;
   /**
    * `{ k: v, get g() { return e }, set g(v) { ... }, … }` of object type `typeId`, members in the given order. Data
    * properties only: an HK_OBJECT_LIT. With a getter or setter: a literal class (DECL_FLAG_LITERAL, as the checker writes an
@@ -459,6 +481,22 @@ export interface TypeQueries {
   instantiateParams(fnTy: LocalTypeId, typeArgs: readonly LocalTypeId[], sigIndex?: number, argTypes?: readonly LocalTypeId[]): readonly LocalTypeId[] | undefined;
   /** The structure of a declaration by its DefKey; one of another module is recorded in macroDeps. */
   lookupDecl(defKey: DefKey): MacroDeclView | undefined;
+  /** The type behind aliases, an interface as its members and signatures; one of another module is recorded in macroDeps. */
+  structureOf(id: LocalTypeId): TypeEntry<LocalTypeId> | undefined;
+  /** The type behind aliases, an interface as such. */
+  unaliased(id: LocalTypeId): LocalTypeId;
+  /** Which 64-bit integer of lith:scalar the type is; behind the alias it is a bigint. */
+  wideInteger(id: LocalTypeId): "i64" | "u64" | undefined;
+  /** The name in the library of ECMAScript that a class or interface has there (`Map`, `Temporal.PlainDate`), undefined for any other. */
+  libraryName(defKey: DefKey): string | undefined;
+  /** The type of a static method of a class. */
+  staticMethod(cls: DefKey, name: string): LocalTypeId | undefined;
+  /** Whether undefined is a value of the type; not for one that is a type parameter. */
+  allowsUndefined(id: LocalTypeId): boolean;
+  /** The one key of a declaration that can be reached under several names. */
+  canonicalDef(defKey: DefKey): DefKey;
+  /** The same text for the same type, in every module. */
+  keyOf(id: LocalTypeId): string;
   /** The other modules this expansion has read so far, sorted, without duplicates. */
   macroDeps(): readonly ModuleKey[];
 }
@@ -484,13 +522,8 @@ export interface DeclarationIdentity {
 
 export interface TirMacroContext {
   readonly declaration: DeclarationIdentity | undefined;
-  /** The trigger node; NO_NODE at an import trigger (then importIndex is set). */
+  /** The node that named the macro. */
   readonly site: NodeOf<MacroSiteKind>;
-  /**
-   * An import trigger ("lith": { "macro": { "imports" } }): the SEC_IMPORTS index of the import record of a trigger DefKey,
-   * visited once per record before any node site; -1 at a node site. editor.replaceSiteWith is a contract error there.
-   */
-  readonly importIndex: number;
   /** The project being built: its directory, build profile and locales, and its files read as macro inputs. */
   readonly project: MacroProject;
   /** The project's options for this macro (package.json "lith": { "macros": { "<package>": … } }), undefined when none. */
@@ -504,7 +537,10 @@ export interface TirMacroContext {
   readonly reader: TirReader;
   readonly editor: TirEditor;
   readonly types: TypeQueries;
-  reportError(at: NodeId, message: string): void;
+  /** `code`: a diagnostic code of the package's own. */
+  reportError(at: NodeId, message: string, code?: string): void;
+  /** State that all expansions of this module share, made on first use: functions they generate once, say. `key` is the macro's own. */
+  shared<T>(key: object, init: () => T): T;
   /**
    * Report a warning at `at`: the same structured diagnostic as `reportError` with severity "warning" (`TSS0018`). It does not fail the
    * build; the CLI prints it as `warning TSS0018` (also for `lith check`). The warning is stored with the module's HIR
@@ -539,6 +575,8 @@ export interface MacroProject {
   readonly inspect?: boolean | undefined;
   /** The project's `"lith": { "locales" }` (the default list when it has none). */
   readonly locales: readonly string[];
+  /** An option of the project that names a file or directory, relative to the project or absolute, as a path below `dir`. */
+  rooted(path: string): string;
   readText(path: string): string | undefined;
   /**
    * Read a project file's bytes as a static asset (a font a theme names, a data file) and get its `asset://` URI, the
@@ -552,7 +590,7 @@ export interface MacroProject {
 }
 
 /** A project with no files (unit tests and tools that run a macro outside a build). */
-export const NO_PROJECT: MacroProject = { dir: "", dev: true, locales: ["en"], readText: () => undefined, readAsset: () => undefined };
+export const NO_PROJECT: MacroProject = { dir: "", dev: true, locales: ["en"], rooted: (path) => path, readText: () => undefined, readAsset: () => undefined };
 
 /**
  * The context of a macro package's `finalize` entry: builds one synthetic prelude module from the
@@ -597,6 +635,10 @@ export interface ExternalTypeResolver {
     typeArgs: readonly LocalTypeId[],
     typeTable: TypeTable,
   ) => readonly ObjectMember<LocalTypeId>[] | undefined;
+  readonly libraryName?: (defKey: DefKey) => string | undefined;
+  readonly staticMethod?: (cls: DefKey, name: string, typeTable: TypeTable) => LocalTypeId | undefined;
+  readonly allowsUndefined?: (id: LocalTypeId, typeTable: TypeTable) => boolean;
+  readonly expandIface?: (defKey: DefKey, typeArgs: readonly LocalTypeId[], typeTable: TypeTable) => LocalTypeId | undefined;
   readonly onMacroDep?: (moduleKey: ModuleKey) => void;
   readonly canImportModule?: (moduleKey: ModuleKey) => boolean;
   readonly canonicalDefKey?: (defKey: DefKey) => DefKey;
@@ -609,9 +651,8 @@ export interface ExternalTypeResolver {
 export interface CreateTirMacroCtxOptions {
   readonly declaration?: DeclarationIdentity | undefined;
   readonly work: WorkSeg;
-  /** Trigger node (`NO_NODE` with `importIndex` for an import trigger). */
+  /** The node that names the macro. */
   readonly site?: NodeOf<MacroSiteKind> | undefined;
-  readonly importIndex?: number | undefined;
   readonly options?: unknown;
   readonly packageDir?: string | undefined;
   readonly project?: MacroProject | undefined;
@@ -621,6 +662,9 @@ export interface CreateTirMacroCtxOptions {
   readonly typeTable?: TypeTable;
   readonly resolver?: ExternalTypeResolver;
   readonly onDiagnostic?: (diag: TirVerifyDiag) => void;
+  readonly shared?: Map<object, unknown> | undefined;
+  /** A macro of the standard library may call every module of it, also one that the program does not import. */
+  readonly ofLibrary?: boolean | undefined;
 }
 
 export interface MacroExpansionSession extends TirMacroContext {
@@ -671,16 +715,11 @@ export function createTirMacroCtx(
     throw new RangeError(`createTirMacroCtx requires positive ExpansionId, got ${expansionId}`);
   }
   const site = (opts.site ?? NO_NODE) as NodeOf<MacroSiteKind>;
-  const importIndex = opts.importIndex ?? -1;
-  if (importIndex >= 0) {
-    if (site !== NO_NODE || importIndex >= work.importCount) {
-      throw new TypeError(`createTirMacroCtx: import site ${importIndex} out of range`);
-    }
-  } else if (!MACRO_SITE_KINDS.some((k) => work.is(site, k))) {
+  if (!MACRO_SITE_KINDS.some((k) => work.is(site, k))) {
     throw new TypeError(`createTirMacroCtx: node ${site} is not a macro site`);
   }
   work.hasMacroCalls = true;
-  return buildMacroCtx(opts, site, importIndex);
+  return buildMacroCtx(opts, site);
 }
 
 /** The finalize context over a synthetic module's empty segment (TirFinalizeContext). */
@@ -698,7 +737,6 @@ export function createTirFinalizeCtx(
       resolver: opts.resolver,
     },
     undefined,
-    -1,
   );
   return {
     options: s.options,
@@ -727,11 +765,13 @@ function buildMacroCtx(
     readonly typeTable?: TypeTable | undefined;
     readonly resolver?: ExternalTypeResolver | undefined;
     readonly onDiagnostic?: ((diag: TirVerifyDiag) => void) | undefined;
+    readonly shared?: Map<object, unknown> | undefined;
+    readonly ofLibrary?: boolean | undefined;
   },
   siteOrNone: NodeOf<MacroSiteKind> | undefined,
-  importIndex: number,
 ): MacroExpansionSession {
   const { work, expansionId, resolver, onDiagnostic } = opts;
+  let ownShared: Map<object, unknown> | undefined;
   // A finalize context has no site: its nodes have no origin, and it may add import edges to any module of the program.
   const finalize = siteOrNone === undefined;
   const site = (siteOrNone ?? NO_NODE) as NodeOf<MacroSiteKind>;
@@ -768,7 +808,7 @@ function buildMacroCtx(
     resolver?.onMacroDep?.(targetMod);
   };
 
-  const makeContractDiag = (code: TirVerifyDiagCode, atNode: NodeId, message: string, severity?: "warning"): TirVerifyDiag => {
+  const makeContractDiag = (code: string, atNode: NodeId, message: string, severity?: "warning"): TirVerifyDiag => {
     const anchor = atNode !== NO_NODE ? atNode : activeOrigin;
     return {
       ...(severity !== undefined ? { severity } : {}),
@@ -1120,6 +1160,7 @@ function buildMacroCtx(
         elseStmt: asNodeId(readStructSlot(work, id, 1)),
       };
     },
+    capturedBy: (fn) => captured(work, fn),
     readReturn(id): ExprId {
       work.at(id, HK_RETURN);
       return asExprId(work.slotA(id));
@@ -1183,6 +1224,11 @@ function buildMacroCtx(
       return undefined;
     },
     bindCount: () => work.bindCount,
+    isExported(id: BindingId): boolean {
+      const ref = work.getBind(id).ownerOrDef;
+      for (let i = 0; i < work.exportCount; i++) if (work.getExport(i).targetDef === ref) return ref !== 0;
+      return false;
+    },
     importIndexOf(id: BindingId): number {
       const bind = work.getBind(id);
       const ref = asDefRef(bind.ownerOrDef);
@@ -1348,11 +1394,33 @@ function buildMacroCtx(
       const declNode = runInMacroContext(() => rawBuilder.funcDecl(defRef, body, params, flags));
       return { defRef, bindingId, declNode };
     },
+    declareFunction(name, params, result): GeneratedFunction {
+      const sig = typeTable.internFunc([{ params, returnType: result }]);
+      let path = name;
+      for (let n = 2; reader.findLocalDeclDefRef(path) !== undefined; n++) path = `${name}$${n}`;
+      const ref = work.addDecl(path, path, DECL_FUNC, sig), bind = work.addBind(path, sig, BIND_FUNC, ref as number);
+      edited = true;
+      return {
+        call: (args) => runInMacroContext(() => rawBuilder.call(result, rawBuilder.ident(sig, bind, work.internStr(path)), args)),
+        define: (body) => {
+          const binds = params.map((p) => work.addBind(p.name, p.type, BIND_PARAM, ref as number));
+          const read = (i: number): ExprId => rawBuilder.ident(params[i]!.type, binds[i]!, work.internStr(params[i]!.name));
+          const block = runInMacroContext(() => rawBuilder.block(body((i) => runInMacroContext(() => read(i)))));
+          work.setDeclBody(ref, block);
+          work.addRoot(runInMacroContext(() => rawBuilder.funcDecl(ref, block, params.map((_, i) => read(i)))));
+        },
+      };
+    },
+    catchError(name, body): NodeId {
+      const unknown = typeTable.internUnknown(), bind = work.addBind(name, unknown, BIND_CATCH);
+      return runInMacroContext(() => rawBuilder.catchClause(bind, NO_NODE,
+        rawBuilder.block(body(() => runInMacroContext(() => rawBuilder.ident(unknown, bind, work.internStr(name)))))));
+    },
     replaceSiteWith(replacement: NodeId): void {
       if (finalize) throwContractError(TSS0015, "replaceSiteWith: a finalize context has no site");
-      if (importIndex >= 0) throwContractError(TSS0015, "replaceSiteWith: an import trigger has no expression site");
       editor.replaceNode(site, replacement);
     },
+    copyNode: (node) => runInMacroContext(() => cloneHirSubtree(work, node)),
     moveNode(target: NodeId): NodeId {
       const kind = work.kindOf(target);
       if (kind === NK_NONE) {
@@ -1401,7 +1469,7 @@ function buildMacroCtx(
         const row = work.getImport(i);
         edge = row.moduleKey === moduleKey && row.kind !== IMP_TYPE;
       }
-      const allowed = edge || finalize || resolver?.canImportModule?.(moduleKey) === true;
+      const allowed = edge || finalize || opts.ofLibrary === true || resolver?.canImportModule?.(moduleKey) === true;
       if (moduleKey === work.moduleKey || !allowed) {
         return throwContractError(TSS0015, `importValue("${defKey}"): "${work.moduleKey}" does not import module "${moduleKey}"`);
       }
@@ -1427,6 +1495,10 @@ function buildMacroCtx(
       assertTirTypeValid(ret, `callDef("${defKey}")`);
       const name = work.internStr(splitDefKey(defKey).declPath);
       return runInMacroContext(() => rawBuilder.call(ret, rawBuilder.ident(fnTy, bind, name), args, typeArgs));
+    },
+    withArguments(result, args, build): ExprId {
+      const params = args.map((a, i) => ({ name: "arg" + i, type: work.typeOf(a) }));
+      return editor.call(result, editor.closure(typeTable.internFunc([{ params, returnType: result }]), params.map((p) => p.name), build), args.map((a) => editor.moveNode(a) as ExprId));
     },
     closure(fnType, paramNames, body): ExprId {
       const fn = typeTable.getType(fnType);
@@ -1837,6 +1909,19 @@ function buildMacroCtx(
       }
       return undefined;
     },
+    unaliased: (id) => TypeTable.unwrapLocalType(typeTable, id),
+    structureOf(id: LocalTypeId): TypeEntry<LocalTypeId> | undefined {
+      const entry = typeTable.getType(TypeTable.unwrapLocalType(typeTable, id));
+      if (entry?.tag !== TY_IFACE) return entry;
+      const body = resolver?.expandIface?.(entry.def, entry.typeArgs, typeTable);
+      return body === undefined ? undefined : typeTable.getType(TypeTable.unwrapLocalType(typeTable, body));
+    },
+    wideInteger: (id) => typeTable.wideInteger(id),
+    libraryName: (defKey) => resolver?.libraryName?.(defKey),
+    staticMethod: (cls, name) => resolver?.staticMethod?.(cls, name, typeTable),
+    allowsUndefined: (id) => resolver?.allowsUndefined?.(id, typeTable) ?? true,
+    canonicalDef: (defKey) => resolver?.canonicalDefKey?.(defKey) ?? defKey,
+    keyOf: (id) => typeTable.canonKeyOf(id),
     macroDeps(): readonly ModuleKey[] {
       const list = Array.from(recordedDeps);
       list.sort(compareLex);
@@ -1847,7 +1932,6 @@ function buildMacroCtx(
   const session: MacroExpansionSession = {
     declaration: opts.project?.dev ? opts.declaration : undefined,
     site,
-    importIndex,
     options: opts.options,
     packageDir: opts.packageDir ?? "",
     project: opts.project ?? NO_PROJECT,
@@ -1857,8 +1941,13 @@ function buildMacroCtx(
     types,
     typeTable,
     diagnostics,
-    reportError(at: NodeId, message: string): void {
-      const diag = makeContractDiag(TSS0011, at, message);
+    shared<T>(key: object, init: () => T): T {
+      const all = opts.shared ?? (ownShared ??= new Map<object, unknown>());
+      if (!all.has(key)) all.set(key, init());
+      return all.get(key) as T;
+    },
+    reportError(at: NodeId, message: string, code: string = TSS0011): void {
+      const diag = makeContractDiag(code, at, message);
       diagnostics.push(diag);
       onDiagnostic?.(diag);
     },

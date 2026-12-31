@@ -1,4 +1,4 @@
-// The static C signature of lith:ffi calls. fe/passes/t2/t2-ffi.ts computes it from the
+// The static C signature of lith:ffi calls. packages/std/macros/ffi.ts computes it from the
 // compile-time definition table of `dlopen` / `FfiCallback` and writes it as the literal first argument of the `ffi.call` /
 // `ffi.callback` primitives; emit/runtime/m5-ffi.ts decodes it to write the `call ccc` prototype and the callback trampoline. This module is
 // the only implementation of the encoding, both ways.

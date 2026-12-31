@@ -140,7 +140,6 @@ export interface WorkerEnvWire {
   /** Typed macro runner of the session host: "noop" for NoopMacroRunner, else "host" (the pool needs an equivalent runner or reports an ICE; it must not run as Noop). */
   readonly macroRunner: "noop" | "host";
   readonly macroRegistry?: readonly DefKey[] | undefined;
-  readonly importTriggers?: readonly DefKey[] | undefined;
   readonly maxMacroDepth?: number | undefined;
   readonly platformConsts?: ReadonlyMap<DefKey | string, boolean | number | string> | undefined;
   readonly stdBind?: { readonly libModules: readonly ModuleKey[]; readonly index: StdIndexWire } | undefined;
@@ -155,7 +154,7 @@ export interface MacroBatch {
   readonly moduleTirBackings: ReadonlyMap<ModuleKey, AlignedBuffer8>;
 }
 
-/** One finalized synthetic prelude module (`<pkg>:$finalize`) produced by a macro package's `finalize(ctx)`. */
+/** One finalized synthetic prelude module (`<macro file>$finalize`) that `finalize` of a macro file made. */
 export interface MacroFinalizeSegment {
   readonly moduleKey: ModuleKey;
   readonly tirBacking: AlignedBuffer8;
@@ -198,6 +197,8 @@ export interface WorkerPool<TPayload = WorkerModulePayload, TReply = WorkerModul
    * Absent or false: tasks run elsewhere and the environment can only travel as `env` of `mapModules`.
    */
   readonly sharesCallerEnv?: boolean;
+  /** What compiles a batch in which no macro expands, where that is another way: it need not copy what it shares with macros. */
+  readonly withoutMacros?: WorkerPool<TPayload, TReply> | undefined;
 }
 
 /**
@@ -253,6 +254,8 @@ export type TypedMacroHandler<TContext = unknown> = (ctx: TContext) => void;
 
 export interface MacroRunner<TContext = unknown> {
   expandTypedMacros(mod: ModuleKey, register: (macroId: DefKey, handler: TypedMacroHandler<TContext>) => void): void;
+  /** Whether this is a macro of a macro file. Without it no macro file can be expanded. */
+  isFileMacro?(macroId: DefKey): boolean;
 }
 
 /** Identity no-op macro runner, the default for projects without macros and for unit tests */

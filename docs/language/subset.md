@@ -49,6 +49,7 @@ These constructs are accepted, under the condition named.
 | Properties on a function | Only static ones (`TSS1066`). |
 | `import()` | The specifier is a string literal (`TSS1026`). |
 | JSON files | Imported `with { type: "json" }`, by the default export. One object for each file, parsed when the module is evaluated; its type is the one that TypeScript gives the file. `lith` takes `module` as `esnext` here; set it in the tsconfig when the editor or `tsc` refuses the attribute. |
+| Macro files | Imported and re-exported `with { type: "macro" }`: the functions run while the program is compiled. See [macros](macros.md). |
 | Type-only namespaces | Namespaces with runtime content are rejected (`TSS1025`). |
 | `x == null` | `==` and `!=` are allowed with a `null` literal, or with the same primitive kind on both sides (`TSS1007`). |
 
@@ -141,7 +142,7 @@ See [macros](macros.md).
 | `TSS1016` | `globalThis`. |
 | `TSS1018` | Declaration merging, including merged enums. |
 | `TSS1019` | A wrong or missing `this` receiver type. |
-| `TSS1020` | A decorator other than `@reflect` from `lith:reflect` or an installed macro's decorator. |
+| `TSS1020` | A decorator other than `@reflect` from `lith:reflect` or a macro. |
 | `TSS1024` | An object or interface value used as a class instance. |
 | `TSS1025` | A namespace with runtime content, or `declare global`. |
 | `TSS1026` | `import()` without a literal specifier. |
@@ -182,6 +183,7 @@ See [macros](macros.md).
 | `TSS1093` | A JSON file imported without `with { type: "json" }`, or that attribute on another module. |
 | `TSS1095` | A named or namespace import of a JSON file. It has one export, its default. TypeScript types the namespace as the data, which Node does not give it; `await import` answers `{ default }` as Node does. |
 | `TSS1096` | A JSON file that `JSON.parse` does not read: comments, trailing commas. |
+| `TSS1097` | A function that is only a macro, such as `dlopen` of `lith:ffi`, used as a value. The compiler expands it where it is called: call it directly. |
 | `TSS8001` | A construct or type that the compiler does not support. The message names it. |
 
 Examples of `TSS8001`: `instanceof` with a non-class right side, access to `prototype`, a computed member access that needs a literal key, an enum object used as a value, an enum member that is not constant or is a number but no safe integer, `using` directly in a `switch` case, and a type that expands without bound.
@@ -190,7 +192,7 @@ Examples of `TSS8001`: `instanceof` with a non-class right side, access to `prot
 
 | Code | Meaning |
 |---|---|
-| `LITH-FFI-001` | `dlopen` is not called directly with a constant symbol table. |
+| `LITH-FFI-001` | `dlopen`, `fromPointer` or `FfiCallback` is called without a constant definition. |
 | `LITH-FFI-002` | A Node-API addon `dlopen` lacks an explicit concrete interface type argument. |
 
 See [FFI and bindgen](../toolchain/ffi-and-bindgen.md). The checker also reports ordinary TypeScript `TS2xxx` diagnostics.

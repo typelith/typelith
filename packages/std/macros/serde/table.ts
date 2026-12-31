@@ -10,7 +10,7 @@ export type Field = [name: number, child: number, flags: number, wire: number, r
 export type Group = [tag: number, arms: number[], field: number, values: Literal[] | null];
 export type PlanNode =
   | [K["any"] | K["bytes"] | K["url"]]
-  | [K["scalar"], kind: string, literal: Literal | null]
+  | [K["scalar"], kind: string, literal: Literal | null, width: [kind: "float" | "signed" | "unsigned", bits: 32 | 64] | null]
   | [K["temporal"], factory: string]
   | [K["array"], element: number, numeric: number]
   | [K["set"], element: number, numeric: number]

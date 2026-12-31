@@ -5,10 +5,10 @@ import { locateTools, openNativeTools } from "./support/native-tools.mjs";
 //    Module reader.ts does NOT import lapis at all; reads via store.count, (store as { count: number }).count,
 //    store?.count, store["count"], dynamic store[k], and mutates store.count += 5 inside effect(...)!
 // 2. Live JSX (<View class="p-4">, <Text>, <>...</>) + @tracked/@cached/@batched + cls(...) + styleOf(...) +
-//    derive(...) + compositorFn(...) + @lapisui/core:$finalize prelude via real packages/lapis-compiler lith-macro
+//    derive(...) + compositorFn(...) + @lapisui/compiler:src/lith-macro.ts$finalize prelude via real packages/lapis-compiler lith-macro
 //    (the checker -> t2-macro -> tv-verify-tir -> t3..t6 -> gatherCollections -> finalize -> HIR -> NATIVE EXECUTION).
 // 3. Live @typelith/i18n t`...` + plural + <Trans> + JSX together with packages/lapis-compiler in a SINGLE pass,
-//    producing BOTH @lapisui/core:$finalize and @typelith/i18n:$finalize prelude modules (HIR -> NATIVE EXECUTION).
+//    producing BOTH @lapisui/compiler:src/lith-macro.ts$finalize and @typelith/i18n:$finalize prelude modules (HIR -> NATIVE EXECUTION).
 
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { e2eProfile, writePureLapisRuntime, writeRealI18nPackage } from "../../../tools/lib/lapis-fixture.mjs";
+import { I18N_MACROS, LAPIS_MACROS, e2eProfile, loadLapisMacros, macroPaths, writePureLapisRuntime, writeRealI18nPackage } from "../../../tools/lib/lapis-fixture.mjs";
 import {
   InMemoryFrontendCacheStore,
   InlineSerialWorkerPool,
@@ -38,7 +38,6 @@ import { verifyHirSeg } from "../src/hir/verify/verify.ts";
 import { createNodeDriverHost } from "../../host-node/src/driver-host.mjs";
 import { createNodeReadonlyFs } from "../../host-node/src/frontend-host.mjs";
 import { openChecker } from "../../../tools/lib/checker.mjs";
-import { loadNodeTypedMacro } from "../../host-node/src/typed-macro.mjs";
 import { buildDev } from "./support/build-dev.mjs";
 import { LITH_TSCONFIG } from "./support/front-end.mjs";
 import { createTypedMacroRunner } from "./support/typed-macro-runner.mjs";
@@ -48,10 +47,7 @@ const LITH = resolve(HERE, "../../..");
 const STD_ROOT = resolve(HERE, "../../std");
 const LAPIS_SRC = resolve(LITH, "packages/lapis/src");
 const LAPIS_I18N_SRC = resolve(LITH, "packages/i18n/src");
-const LAPIS_COMPILER_ENTRY = resolve(LITH, "packages/lapis-compiler/src/lith-macro.ts");
 const LAPIS_STYLE_FIELDS = resolve(LITH, "packages/lapis-compiler/src/generated/style-fields.ts");
-const LAPIS_COMPILER_PKG = JSON.parse(readFileSync(resolve(LITH, "packages/lapis-compiler/package.json"), "utf8"));
-const LAPIS_I18N_PKG = JSON.parse(readFileSync(resolve(LITH, "packages/i18n/package.json"), "utf8"));
 const e2eTools = locateTools(LITH);
 
 async function loadRealMacros() {
@@ -59,29 +55,11 @@ async function loadRealMacros() {
     const { generateStyleFields } = await import("../../../tools/lapis/gen-style-fields.mjs");
     await generateStyleFields();
   }
-  // Through the Node host's own typed-macro loader (what `lith build` uses), not a bare import(): the macro packages use the
-  // repo's `./x.js` specifiers and `#sys` imports under the `lith-node` condition, which only the loader hook resolves.
-  const lapisMod = await loadNodeTypedMacro(LAPIS_COMPILER_ENTRY);
-  const i18nMod = await loadNodeTypedMacro(resolve(LAPIS_I18N_SRC, "lith-macro.ts"));
-  return { lapisMod, i18nMod };
+  const [lapis, i18n] = await loadLapisMacros();
+  return { lapis, i18n };
 }
 
-function makeCombinedRunner(lapisMod, i18nMod) {
-  const handlers = {};
-  for (const key of [
-    ...LAPIS_COMPILER_PKG.lith.macro.triggers,
-    ...LAPIS_COMPILER_PKG.lith.macro.decorators,
-    ...LAPIS_COMPILER_PKG.lith.macro.imports,
-  ]) {
-    handlers[key] = lapisMod.macro;
-  }
-  if (i18nMod !== undefined) {
-    for (const key of LAPIS_I18N_PKG.lith.macro.triggers) {
-      handlers[key] = i18nMod.macro;
-    }
-  }
-  return createTypedMacroRunner(handlers);
-}
+const runnerOf = (entry) => createTypedMacroRunner(Object.fromEntries(entry.macros));
 
 function assertNoUnexpandedMacroNodes(hirModules) {
   for (const [mod, seg] of hirModules) {
@@ -244,8 +222,7 @@ console.log("hasStorage:", "count$storage" in store, "doubled$storage" in store)
 console.log("noneOpt:", readOptional(undefined));
 `);
 
-    const { lapisMod } = macrosLoaded;
-    const runner = makeCombinedRunner(lapisMod, undefined);
+    const runner = runnerOf(macrosLoaded.lapis);
     const checker = openChecker(proj);
     const session = createFrontendSession(
       { tsconfigPath: join(proj, "tsconfig.json"), stdRoot: STD_ROOT },
@@ -259,8 +236,6 @@ console.log("noneOpt:", readOptional(undefined));
       {
         stdClosure: true,
         nativeReachability: reachability,
-        macroDecorators: LAPIS_COMPILER_PKG.lith.macro.decorators,
-        macroRegistry: runner.registeredMacros(),
       },
     );
     let fe;
@@ -294,7 +269,7 @@ console.log("noneOpt:", readOptional(undefined));
     }
   });
 
-  it("2. Live JSX + @tracked/@cached/@batched + cls / styleOf / derive / compositorFn + @lapisui/core:$finalize prelude", async () => {
+  it("2. Live JSX + @tracked/@cached/@batched + cls / styleOf / derive / compositorFn + @lapisui/compiler:src/lith-macro.ts$finalize prelude", async () => {
     using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-lp3-jsx-"));
     const proj = realpathSync(tmp.path);
     const lapisDir = writePureLapisRuntime(proj, e2eProfile);
@@ -307,6 +282,7 @@ console.log("noneOpt:", readOptional(undefined));
         jsxImportSource: "@lapisui/core",
         lib: ["esnext", "lith.web"],
         paths: {
+          ...macroPaths,
           "@lapisui/core": [join(lapisDir, "src/index.ts")],
           "@lapisui/core/jsx-runtime": [join(lapisDir, "src/jsx-runtime.ts")],
           "@lapisui/core/signals": [join(lapisDir, "src/signals/index.ts")],
@@ -353,10 +329,9 @@ console.log("derive:", derived.irLen > 0, derived.out);
 console.log("cfn:", cfn.ir.length > 0, cfn.fn(7));
 `);
 
-    const { lapisMod } = macrosLoaded;
     const expander = InProcessMacroExpander.of(
-      [{ name: "@lapisui/core", ...LAPIS_COMPILER_PKG.lith.macro, macro: lapisMod.macro, finalize: lapisMod.finalize }],
-      new Map([["@lapisui/core", { dev: false }]]),
+      [macrosLoaded.lapis],
+      new Map([[LAPIS_MACROS, { dev: false }]]),
     );
     const checker = openChecker(proj);
     const session = createFrontendSession(
@@ -371,9 +346,7 @@ console.log("cfn:", cfn.ir.length > 0, cfn.fn(7));
       {
         stdClosure: true,
         nativeReachability: reachability,
-        macroDecorators: LAPIS_COMPILER_PKG.lith.macro.decorators,
         macroRegistry: expander.registry,
-        macroImportTriggers: expander.importTriggers,
       },
     );
     let fe;
@@ -385,13 +358,13 @@ console.log("cfn:", cfn.ir.length > 0, cfn.fn(7));
     assert.equal(fe.ok, true, `Frontend failed: ${JSON.stringify(fe.ok ? [] : fe.diagnostics)}`);
     assertNoUnexpandedMacroNodes(fe.hirModules);
 
-    const finMod = makeModuleKey("@lapisui/core", "$finalize");
+    const finMod = `${LAPIS_MACROS}$finalize`;
     const mainMod = makeModuleKey("demo", "main.tsx");
     const domMod = makeModuleKey("@lapisui/core", "src/host/native/session.ts");
-    assert.ok(fe.hirModules.has(finMod), "@lapisui/core:$finalize prelude module must be emitted");
+    assert.ok(fe.hirModules.has(finMod), "@lapisui/compiler:src/lith-macro.ts$finalize prelude module must be emitted");
     const order = fe.program.initOrder;
-    assert.ok(order.indexOf(domMod) < order.indexOf(finMod), "dom.ts must init before @lapisui/core:$finalize");
-    assert.ok(order.indexOf(finMod) < order.indexOf(mainMod), "@lapisui/core:$finalize must init before main.tsx");
+    assert.ok(order.indexOf(domMod) < order.indexOf(finMod), "dom.ts must init before the module of the finalizer");
+    assert.ok(order.indexOf(finMod) < order.indexOf(mainMod), "@lapisui/compiler:src/lith-macro.ts$finalize must init before main.tsx");
 
     if (e2eTools.missing.length === 0) {
       // The Lapis runtime reaches Intl (dev units are not pruned), so the build needs the data provider a real `lith build` has.
@@ -434,10 +407,11 @@ console.log("cfn:", cfn.ir.length > 0, cfn.fn(7));
           jsxImportSource: "@lapisui/core",
           lib: ["esnext", "lith.web"],
           paths: {
+            ...macroPaths,
             "@lapisui/core": [join(lapisDir, "src/index.ts")],
             "@lapisui/core/jsx-runtime": [join(lapisDir, "src/jsx-runtime.ts")],
             "@typelith/i18n": [join(i18nDir, "src/index.ts")],
-            "@typelith/i18n/macro": [join(i18nDir, "src/macro.d.ts")],
+            "@typelith/i18n/macro": [join(i18nDir, "src/macro-native.ts")],
             "@typelith/i18n/internal": [join(i18nDir, "src/internal.ts")],
           },
         },
@@ -501,20 +475,10 @@ console.log("richZh:", renderChild(richView("Ada")));
       ].join("\n"));
 
       const i18nOpts = { sourceLocale: "en", catalogs: "locales/{locale}.po", missing: "error" };
-      const { lapisMod, i18nMod } = macrosLoaded;
+      const { lapis, i18n } = macrosLoaded;
       const expander = InProcessMacroExpander.of(
-        [
-          {
-            name: "@lapisui/core",
-            triggers: LAPIS_COMPILER_PKG.lith.macro.triggers,
-            imports: LAPIS_COMPILER_PKG.lith.macro.imports,
-            decorators: LAPIS_COMPILER_PKG.lith.macro.decorators,
-            macro: lapisMod.macro,
-            finalize: lapisMod.finalize,
-          },
-          { name: "@typelith/i18n", triggers: LAPIS_I18N_PKG.lith.macro.triggers, macro: i18nMod.macro, finalize: i18nMod.finalize },
-        ],
-        new Map([["@typelith/i18n", i18nOpts]]),
+        [lapis, i18n],
+        new Map([[I18N_MACROS, i18nOpts]]),
         undefined,
         { dir: proj, dev: false, locales: ["en", "zh"] },
         (path) => (statSync(path, { throwIfNoEntry: false })?.isFile() ? readFileSync(path) : undefined),
@@ -533,9 +497,7 @@ console.log("richZh:", renderChild(richView("Ada")));
         {
           stdClosure: true,
           nativeReachability: reachability,
-          macroDecorators: LAPIS_COMPILER_PKG.lith.macro.decorators,
           macroRegistry: expander.registry,
-          macroImportTriggers: expander.importTriggers,
         },
       );
       const session = openSession();
@@ -558,13 +520,13 @@ console.log("richZh:", renderChild(richView("Ada")));
         "the files the macros read are recorded as build inputs",
       );
 
-      const lapisFin = makeModuleKey("@lapisui/core", "$finalize");
-      const i18nFin = makeModuleKey("@typelith/i18n", "$finalize");
+      const lapisFin = `${LAPIS_MACROS}$finalize`;
+      const i18nFin = `${I18N_MACROS}$finalize`;
       const mainMod = makeModuleKey("demo", "main.tsx");
-      assert.ok(fe.hirModules.has(lapisFin), "@lapisui/core:$finalize prelude module must be emitted");
+      assert.ok(fe.hirModules.has(lapisFin), "@lapisui/compiler:src/lith-macro.ts$finalize prelude module must be emitted");
       assert.ok(fe.hirModules.has(i18nFin), "@typelith/i18n:$finalize prelude module must be emitted");
       const order = fe.program.initOrder;
-      assert.ok(order.indexOf(lapisFin) < order.indexOf(mainMod), "@lapisui/core:$finalize must init before main.tsx");
+      assert.ok(order.indexOf(lapisFin) < order.indexOf(mainMod), "@lapisui/compiler:src/lith-macro.ts$finalize must init before main.tsx");
       assert.ok(order.indexOf(i18nFin) < order.indexOf(mainMod), "@typelith/i18n:$finalize must init before main.tsx");
 
       if (e2eTools.missing.length === 0) {

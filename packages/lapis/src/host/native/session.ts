@@ -1,3 +1,4 @@
+import { atCaller, iconOf as iconOfMacro, styleOf as styleOfMacro } from '#macros';
 import { slotOf } from "../protocol/segments.js";
 import { publishTables, type StyleTable } from "./hot-tables.js";
 // Native session operations for the mount host, style prelude and frame driver.
@@ -125,8 +126,8 @@ export function registerFontFamilies(spec: string): void {
 /** `iconOf("search")` is replaced by its IconId at compile time (packages/lapis-compiler/src/lith-macro.ts; the name must be a literal, an unknown
  *  name is TSS1062); reaching it at run time means the program was not built through that pass. Passes an icon through a property:
  *  `<Btn icon={iconOf("plus")} />` and `<icon icon={props.icon} />`. */
-/** @lithTrigger */
 export function iconOf(name: string): IconId {
+  if (atCaller) return iconOfMacro(name) as IconId;
   throw new Error("lapis: iconOf(\"" + name + "\") was not resolved at compile time");
 }
 
@@ -216,8 +217,8 @@ export function registerStyles(table: number[]): void {
 
 /** `styleOf("class literal")` is replaced by its StyleId at compile time (packages/lapis-compiler/src/lith-macro.ts); reaching it at run time
  *  means the program was not built through that pass. */
-/** @lithTrigger */
 export function styleOf(classes: string): StyleId {
+  if (atCaller) return styleOfMacro(classes) as StyleId;
   throw new Error("lapis: styleOf(\"" + classes + "\") was not resolved at compile time");
 }
 

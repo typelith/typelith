@@ -11,8 +11,12 @@ import { test } from 'node:test';
 import { parseIcu, printIcu, slotsOf, IcuError, TAG_OPEN, TAG_MID, TAG_CLOSE } from '../src/icu.ts';
 import { parsePo } from '../src/po.ts';
 import { compileMessage } from '../compiler/icu.mjs';
-import { finalize, messageKey } from '../src/lith-macro.ts';
+import { finalize as written } from '../src/lith-macro.ts';
+import { messageKey } from '../src/message.ts';
+import { finalizeDefinition } from '../../compiler/src/hir/macro/define.ts';
 import { segment, T } from '../../compiler/test/support/macro-segment.mjs';
+
+const finalize = finalizeDefinition(written);
 
 const LITH = fileURLToPath(new URL('../../../', import.meta.url));
 const CATALOGS = [

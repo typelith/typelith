@@ -15,14 +15,13 @@ import { decodeWtf8, encodeWtf8 } from "../../hir/wire/wtf8.ts";
 import type { FrontendDiag, FrontendCacheStore, HirSegmentEntry, HirCacheEntry, TirCacheEntry } from "../../fe/host.ts";
 import type { MacroInput } from "../../fe/macro-input.ts";
 import type { FrontendSessionOptions } from "../../fe/session-types.ts";
-import { macroOptionsJson } from "../workers/macro-worker-program.ts";
 import { hashParts, type CacheVersions } from "./keys.ts";
 import { MAX_RECORD_FIELDS, recordCursor, recordRows } from "./record-reader.ts";
 import { HEADER, type Tier, type Tier0Store } from "./store.ts";
 
 /**
  * Session options that do not affect the output or are already in the key (check switches, buffer kind). withTier0Versions fills the version items.
- * macroImplHash / macroRegistry / macroDecorators / macroImportTriggers / macroOptions /
+ * macroImplHash / macroRegistry /
  * nativeReachability must be folded explicitly into sessionOptionsFingerprint.
  */
 const NEUTRAL_OPTIONS = new Set([
@@ -60,17 +59,6 @@ export function sessionOptionsFingerprint(opts: FrontendSessionOptions, project:
     } else if (k === "macroRegistry") {
       const reg = opts.macroRegistry!;
       parts.push(hashParts("macroRegistry", [...reg].sort()));
-    } else if (k === "macroDecorators") {
-      const decs = opts.macroDecorators!;
-      parts.push(hashParts("macroDecorators", [...decs].sort()));
-    } else if (k === "macroImportTriggers") {
-      const triggers = opts.macroImportTriggers!;
-      parts.push(hashParts("macroImportTriggers", [...triggers].sort()));
-    } else if (k === "macroOptions") {
-      if (typeof v === "function") {
-        throw new Error("tier0: a function-valued macroOptions has no content fingerprint and cannot be used with the persistent cache");
-      }
-      parts.push(hashParts("macroOptions", [macroOptionsJson(v)]));
     } else if (k === "nativeReachability") {
       const fp = typeof v === "function" ? NATIVE_REACHABILITY_FINGERPRINTS.get(v) : undefined;
       if (fp === undefined || fp.length === 0) {

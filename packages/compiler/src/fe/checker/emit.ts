@@ -51,7 +51,7 @@ function emitWith(c: Checker, file: Node, module: ModuleParams): EmittedTir {
 
 function emitTir({ of, program, module }: TirTask): EmittedTir {
   const assets = new Map((module.assets ?? []).map((a) => [a.specifier, a.uri] as const));
-  const r = emitModule(of, { ...module, assets, moduleKeys: program.moduleKeys, stdRoot: program.stdRoot, macroDecorators: program.macroDecorators });
+  const r = emitModule(of, { ...module, assets, moduleKeys: program.moduleKeys, stdRoot: program.stdRoot });
   if (!r.ok) return r;
   const seg = canonicalTir(r.ltre);
   return { ...r, ltre: seg.backing(), declHash: declHashOf(r.declHash, seg) };

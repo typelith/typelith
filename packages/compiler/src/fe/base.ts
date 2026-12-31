@@ -2,7 +2,8 @@
 
 import type { CompilerCacheVersion, DefKey, ModuleKey, Sha256Hex } from "../hir/ids.ts";
 
-export type FileRole = "user" | "std" | "platform" | "lib";
+/** "macro": a file that runs in the compiler. The program sees what it exports, as declarations without code. */
+export type FileRole = "user" | "std" | "platform" | "lib" | "macro";
 
 export interface ReadonlyFileSystem {
   missing?(path: string): void;
