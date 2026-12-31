@@ -58,7 +58,7 @@ export class Error {
       return error;
     }
     const error = code === undefined ? new Error(message) : new NativeError(message, code);
-    error.name = name;
+    if (name !== "Error") error.name = name;
     return error;
   }
 

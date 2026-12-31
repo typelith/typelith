@@ -1,0 +1,15 @@
+errno,code,syscall,path {"errno":-2,"code":"ENOENT","syscall":"open","path":"/no/such/file"} false Error Error: ENOENT: no such file or directory, open '/no/such/file'
+[stack] {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: '/no/such/file'
+}
+errno,code,syscall,path,dest {"errno":-2,"code":"ENOENT","syscall":"rename","path":"/no/such/file","dest":"/no/such/other"} false Error Error: ENOENT: no such file or directory, rename '/no/such/file' -> '/no/such/other'
+[stack] {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'rename',
+  path: '/no/such/file',
+  dest: '/no/such/other'
+}

@@ -1123,6 +1123,7 @@ own/sweep-typedarray-bounds
 own/switch-chain-two-entries
 own/switch-const-dispatch
 own/sys2a
+own/system-error-keys
 own/tagged-template
 own/tagged-template-forms
 own/tdz
