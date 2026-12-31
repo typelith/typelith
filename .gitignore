@@ -10,6 +10,9 @@ target/
 
 # Programs that tests build beside their package, for as long as the test runs
 /packages/**/.*-*/
+# The same in the root and beside the probes of Lapis (mkdtemp: six characters)
+/lith-*-??????/
+/tests/lapis-probe/hot-*-??????/
 
 # Made by tools/gen.mjs
 /packages/std/internal-runtime.d.ts
