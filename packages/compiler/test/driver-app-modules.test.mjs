@@ -195,8 +195,9 @@ it("the Swift glue of all modules is compiled with the one runtime of the toolch
   const row = (module, swiftSources) => ({ version: 1, modules: { "x.gen.ts": { platform: "macos", module, requires: { swiftSources } } } });
   const manifests = new Map([
     ["/old/lith-native.json", row("Old", ["gen/LithBindgen.swift", "gen/Old.gen.swift"])], // of a published package
-    ["/new/lith-native.json", row("New", ["gen/New.gen.swift"])],
+    ["/new/lith-native.json", row("New", ["gen/another name.swift"])],
     ["/bad/lith-native.json", row("Bad", ["a.swift", "b.swift", "c.swift"])],
+    ["/unnamed/lith-native.json", row(undefined, ["gen/New.gen.swift"])],
   ]);
   const runs = [];
   const host = { platform: "darwin", arch: "arm64", compilerSrc: "/toolchain", join: (...p) => p.join("/"), exists: (p) => manifests.has(p),
@@ -207,9 +208,9 @@ it("the Swift glue of all modules is compiled with the one runtime of the toolch
     return nativeRequirements(host, modules, new Set(modules.keys()), "macos", new Set());
   };
   const { linkFlags } = await buildSwift(host, needs("old", "new"), undefined, "/work");
-  assert.deepEqual(runs[0].filter((a) => a.endsWith(".swift")), ["/toolchain/bindgen/LithBindgen.swift", "/new/gen/New.gen.swift", "/old/gen/Old.gen.swift"]);
+  assert.deepEqual(runs[0].filter((a) => a.endsWith(".swift")), ["/toolchain/bindgen/LithBindgen.swift", "/new/gen/another name.swift", "/old/gen/Old.gen.swift"]);
   assert.deepEqual(linkFlags.filter((f) => f.endsWith("_install")), ["-Wl,-u,_lith_bindgen_New_install", "-Wl,-u,_lith_bindgen_Old_install"]);
-  assert.throws(() => needs("bad"), /more than one Swift source/);
+  for (const name of ["bad", "unnamed"]) assert.throws(() => needs(name), /Swift glue is one source of a named module/);
 });
 
 it("tracked nativeRequirements and digestReads.readFileBytes invalidate ProgramGraph on manifest/Swift/asset changes", async () => {
@@ -223,7 +224,7 @@ it("tracked nativeRequirements and digestReads.readFileBytes invalidate ProgramG
     ["/app/node_modules/cap/index.ts", enc.encode("export const c = 1;\n")],
     ["/app/node_modules/cap/lith-native.json", enc.encode(JSON.stringify({
       version: 1,
-      modules: { "index.ts": { platform: "macos", requires: { frameworks: ["AppKit"], swiftSources: ["bridge.swift"] } } },
+      modules: { "index.ts": { platform: "macos", module: "Bridge", requires: { frameworks: ["AppKit"], swiftSources: ["bridge.swift"] } } },
     }))],
     ["/app/node_modules/cap/bridge.swift", enc.encode("public func ping() {}\n")],
   ]);

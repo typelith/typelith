@@ -404,18 +404,18 @@ export function nativeRequirements(host: DriverHost,
       if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(kind)) throw new Error(key + ": invalid requirement key");
       const all = result.get(kind) ?? [];
       const listed = list(file, values, kind), isGlue = kind === "swiftSources";
-      if (isGlue && listed.length > 2) throw new Error(key + ": more than one Swift source");
+      if (isGlue && (listed.length > 2 || typeof row.module !== "string" || !IDENT.test(row.module))) throw new Error(key + ": Swift glue is one source of a named module");
       // A module has one file of glue, the last one: older manifests list a copy of the toolchain's runtime before it.
       for (const value of isGlue ? listed.slice(-1) : listed) {
         if (typeof value !== "string" || !value.trim()) throw new Error(key + ": invalid " + kind);
         if ((kind === "frameworks" || kind === "importLibraries") && !/^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/.test(value)) {
           throw new Error(key + ": invalid link requirement " + value);
         }
-        // Swift files are the package's own; a module is `name=path`
+        // Swift files are the package's own and named `module=path`: the glue by its row, the others in the list
         const at = kind === "swiftModules" ? value.indexOf("=") + 1 : 0;
-        const item = isGlue || at > 0 ? value.slice(0, at) + host.join(packageDir, value.slice(at)) : value;
-        if (fs !== undefined && (isGlue || at > 0)) {
-          const swiftFile = isGlue ? item : item.slice(at);
+        const swiftFile = isGlue || at > 0 ? host.join(packageDir, value.slice(at)) : undefined;
+        const item = swiftFile === undefined ? value : (isGlue ? String(row.module) + "=" : value.slice(0, at)) + swiftFile;
+        if (fs !== undefined && swiftFile !== undefined) {
           if (fs.fileExists(swiftFile)) {
             if (fs.readFileBytes !== undefined) fs.readFileBytes(swiftFile);
             else fs.readFileUtf8(swiftFile);
