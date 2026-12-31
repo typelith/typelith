@@ -435,21 +435,19 @@ export class MirBody {
     return { target, args };
   }
 
-  /** All outgoing edges of a block (SWITCH: the default edge first, then the cases in order). */
-  edges(b: number): Edge[] {
+  /** The encoded outgoing edges of a block (SWITCH: the default edge first, then the cases in order). */
+  private encodedEdges(b: number): number[] {
     const op = this.termOp(b);
     const a = this.blocks.get(b * BLOCK_W + 4);
-    const c = this.blocks.get(b * BLOCK_W + 5);
-    if (op === T_JUMP) return [this.decodeEdge(a)];
-    if (op === T_BR) return [this.decodeEdge(a), this.decodeEdge(c)];
-    if (op === T_SWITCH) {
-      const n = this.extra.get(a);
-      const out = [this.decodeEdge(this.extra.get(a + 1))];
-      for (let i = 0; i < n; i++) out.push(this.decodeEdge(this.extra.get(a + 3 + i * 2)));
-      return out;
-    }
-    return [];
+    if (op === T_JUMP) return [a];
+    if (op === T_BR) return [a, this.blocks.get(b * BLOCK_W + 5)];
+    if (op !== T_SWITCH) return [];
+    const out = [this.extra.get(a + 1)];
+    for (let i = 0, n = this.extra.get(a); i < n; i++) out.push(this.extra.get(a + 3 + i * 2));
+    return out;
   }
+
+  edges(b: number): Edge[] { return this.encodedEdges(b).map((e) => this.decodeEdge(e)); }
 
   /** The case values of a SWITCH (one for each of edges(b).slice(1)). */
   switchCases(b: number): number[] {
@@ -498,21 +496,9 @@ export class MirBody {
 
   /** The targets of the normal outgoing edges, in the order of edges(b), without decoding arguments. */
   edgeTargets(b: number): number[] {
-    const op = this.termOp(b);
-    const a = this.blocks.get(b * BLOCK_W + 4);
-    if (op === T_JUMP) return [this.edgeTarget(a)];
-    if (op === T_BR) return [this.edgeTarget(a), this.edgeTarget(this.blocks.get(b * BLOCK_W + 5))];
-    if (op === T_SWITCH) {
-      const n = this.extra.get(a);
-      const out = [this.edgeTarget(this.extra.get(a + 1))];
-      for (let i = 0; i < n; i++) out.push(this.edgeTarget(this.extra.get(a + 3 + i * 2)));
-      return out;
-    }
-    return [];
-  }
-
-  private edgeTarget(enc: number): number {
-    return enc >= 0 ? enc : this.extra.get(-1 - enc);
+    const out = this.encodedEdges(b);
+    for (let k = 0; k < out.length; k++) if (out[k]! < 0) out[k] = this.extra.get(-1 - out[k]!);
+    return out;
   }
 
   successors(b: number): number[] {

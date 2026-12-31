@@ -45,31 +45,11 @@ function compareWords(a: Int32Array, b: Int32Array): number {
   return a.length - b.length;
 }
 
-function compareLabels(a: readonly string[], b: readonly string[]): number {
+function compareLists<T>(a: readonly T[], b: readonly T[], compare: (x: T, y: T) => number): number {
   if (a === b) return 0;
   const minLen = a.length < b.length ? a.length : b.length;
   for (let i = 0; i < minLen; i++) {
-    const d = compareLex(a[i]!, b[i]!);
-    if (d !== 0) return d;
-  }
-  return a.length - b.length;
-}
-
-function compareRows(a: readonly Int32Array[], b: readonly Int32Array[]): number {
-  if (a === b) return 0;
-  const minLen = a.length < b.length ? a.length : b.length;
-  for (let i = 0; i < minLen; i++) {
-    const d = compareWords(a[i]!, b[i]!);
-    if (d !== 0) return d;
-  }
-  return a.length - b.length;
-}
-
-function compareExternals(a: readonly CanonKey[], b: readonly CanonKey[]): number {
-  if (a === b) return 0;
-  const minLen = a.length < b.length ? a.length : b.length;
-  for (let i = 0; i < minLen; i++) {
-    const d = compareCanonKeys(a[i]!, b[i]!);
+    const d = compare(a[i]!, b[i]!);
     if (d !== 0) return d;
   }
   return a.length - b.length;
@@ -87,7 +67,7 @@ export function compareCanonKeys(a: CanonKey, b: CanonKey): number {
   const x = a.component;
   const y = b.component;
   if (x !== y) {
-    const c = compareLabels(x.labels, y.labels) || compareRows(x.rows, y.rows) || compareExternals(x.external, y.external);
+    const c = compareLists(x.labels, y.labels, compareLex) || compareLists(x.rows, y.rows, compareWords) || compareLists(x.external, y.external, compareCanonKeys);
     if (c !== 0) return c;
   }
   return a.root - b.root;
@@ -397,13 +377,20 @@ export class CanonKeyRun {
   }
 
   private makeKey(id: LocalTypeId, cid: number, root: number): CanonKey {
-    const entry = this.table.getType(id)!;
-    const tag = entry.tag;
-    const nominal = tag === TY_CLASS || tag === TY_IFACE || tag === TY_ENUM ? entry.def :
-      tag === TY_TPARAM || tag === TY_POLY_THIS ? entry.owner : undefined;
-    const group = tag <= TY_WELLKNOWN_SYM || tag === TY_MACHINE ? 0 : tag === TY_UNION || tag === TY_INTERSECTION ? 3 : nominal === undefined ? 2 : 1;
-    const hash = this.pool.hasherOf(cid).finish(root);
-    return this.pool.internKey(cid, root, group, tag, nominal ?? "", hash);
+    const { group, tag, nominal, hash } = this.makeOrder(id, this.pool.hasherOf(cid).finish(root));
+    return this.pool.internKey(cid, root, group, tag, nominal, hash);
+  }
+
+  /** The distinct keys of the children outside a component, in order, and for each child the negative index of its key. */
+  private externals(outside: ReadonlyMap<LocalTypeId, CanonKey>): { readonly keys: CanonKey[]; readonly indexOf: ReadonlyMap<LocalTypeId, number> } {
+    const keys: CanonKey[] = [];
+    const indexOf = new Map<LocalTypeId, number>(); // detour-ok: external child LocalTypeId -> negative quotient index
+    for (const [id, key] of [...outside].sort((a, b) => compareCanonKeys(a[1], b[1]))) {
+      const prev = keys[keys.length - 1];
+      if (prev === undefined || compareCanonKeys(prev, key) !== 0) keys.push(key);
+      indexOf.set(id, -keys.length);
+    }
+    return { keys, indexOf };
   }
 
   private finish(scc: readonly LocalTypeId[]): void {
@@ -483,16 +470,10 @@ export class CanonKeyRun {
 
     let external: readonly CanonKey[];
     if (outside !== null) {
-      const extList: CanonKey[] = [];
-      const externalIds = new Map<LocalTypeId, number>(); // detour-ok: external child LocalTypeId -> negative quotient index
-      for (const [cid, ckey] of [...outside].sort((a, b) => compareCanonKeys(a[1], b[1]))) {
-        const prev = extList[extList.length - 1];
-        if (prev === undefined || compareCanonKeys(prev, ckey) !== 0) extList.push(ckey);
-        externalIds.set(cid, -extList.length);
-      }
-      external = extList;
+      const { keys, indexOf } = this.externals(outside);
+      external = keys;
       words.clear();
-      this.table.localCanonKey(id, words, labelFn, (child) => externalIds.get(child) ?? 0);
+      this.table.localCanonKey(id, words, labelFn, (child) => indexOf.get(child) ?? 0);
     } else if (onlyExtKey !== undefined) {
       external = [onlyExtKey];
       words.clear();
@@ -530,13 +511,7 @@ export class CanonKeyRun {
     const labels = labelSet.size === 0 ? EMPTY_LABELS : [...labelSet].sort(compareLex);
     const labelIds = new Map<string, number>(); // detour-ok: cyclic SCC sorted label rank lookup
     for (let i = 0; i < labels.length; i++) labelIds.set(labels[i]!, i);
-    const external: CanonKey[] = [];
-    const externalIds = new Map<LocalTypeId, number>(); // detour-ok: cyclic SCC external child LocalTypeId -> negative quotient index
-    for (const [id, key] of [...outside].sort((a, b) => compareCanonKeys(a[1], b[1]))) {
-      const prev = external[external.length - 1];
-      if (prev === undefined || compareCanonKeys(prev, key) !== 0) external.push(key);
-      externalIds.set(id, -external.length);
-    }
+    const { keys: external, indexOf: externalIds } = this.externals(outside);
     const label = (text: string): number => labelIds.get(text)!;
     // Intern each signature exactly, then rank the distinct tuples by content.
     // Keeping the previous colour first makes refinement split classes without

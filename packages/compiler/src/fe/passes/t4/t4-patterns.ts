@@ -81,8 +81,6 @@ import {
 } from "../../../hir/tree/segment.ts";
 import {
   TY_CLASS, TY_OBJECT, TY_TUPLE,
-  TY_UNDEFINED,
-  TY_UNION,
   TypeTable,
 } from "../../../hir/types/types.ts";
 import { isEffectFreeToDrop } from "../../shared/eval-order.ts";
@@ -90,7 +88,7 @@ import { iteratorCleanup, iterProtocolFor } from "./t4-iter-protocol.ts";
 import { makeLangCall, type LangItemLookup } from "../t5/t5-lang.ts";
 import { LANG_TDZ_GET, LANG_TDZ_HOLE } from "../t5/t5-libbind.ts";
 import { collectPatternBindings } from "../../../hir/verify/verify-common.ts";
-import { arrayOrTupleElemType, isStaticArrayOrTupleType, stripNullishType } from "../../shared/typemodel.ts";
+import { stripUndefinedType, arrayOrTupleElemType, isStaticArrayOrTupleType, stripNullishType } from "../../shared/typemodel.ts";
 import {
   emitTempIdent,
   type SynthBindInfo,
@@ -134,26 +132,6 @@ export function isPatternKind(kind: NodeKind | typeof NK_NONE): boolean {
     kind === TK_PAT_ELEM ||
     kind === TK_PAT_ASSIGN
   );
-}
-
-function stripUndefinedFromType(typeTable: TypeTable, typeId: LocalTypeId): LocalTypeId {
-  if (typeId === NO_TYPE) return NO_TYPE;
-  const resolved = TypeTable.unwrapLocalType(typeTable, typeId);
-  const entry = typeTable.getType(resolved);
-  if (entry === undefined || entry.tag !== TY_UNION) return typeId;
-  const kept: LocalTypeId[] = [];
-  let changed = false;
-  for (let i = 0; i < entry.members.length; i++) {
-    const m = entry.members[i]!;
-    const me = typeTable.getType(TypeTable.unwrapLocalType(typeTable, m));
-    if (me !== undefined && me.tag === TY_UNDEFINED) {
-      changed = true;
-    } else {
-      kept.push(m);
-    }
-  }
-  if (!changed || kept.length === 0) return typeId;
-  return kept.length === 1 ? kept[0]! : typeTable.internUnion(kept);
 }
 
 function lookupObjectPropType(typeTable: TypeTable, objType: LocalTypeId, keyName: string): LocalTypeId {
@@ -638,7 +616,7 @@ class PatternDesugarer extends T4StatementPass {
     const boolTy = this.typeTable.internBoolean();
     const undefTy = this.typeTable.internUndefined();
     const rawTy = inferExprType(this.work, rawValExpr);
-    const resolvedTy = targetTypeHint !== NO_TYPE ? targetTypeHint : stripUndefinedFromType(this.typeTable, rawTy);
+    const resolvedTy = targetTypeHint !== NO_TYPE ? targetTypeHint : stripUndefinedType(this.typeTable, rawTy);
 
     const setup = outStmts ?? [];
     const valTemp = this.ensureStoredInTemp(rawValExpr, "def", setup);

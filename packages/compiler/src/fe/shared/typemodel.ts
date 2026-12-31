@@ -313,21 +313,10 @@ export function isStaticPropOnCallableReceiver(
 ): boolean {
   if (!isCallableTypeInProgram(typeTable, program, currentModule, importer, recvTypeId)) return false;
   const entry = typeTable.getType(TypeTable.unwrapLocalType(typeTable, recvTypeId));
-  if (entry?.tag === TY_OBJECT) {
-    for (let i = 0; i < entry.members.length; i++) {
-      const m = entry.members[i]!;
-      if (m.sym === 0 && m.name === propName) return (m.flags & MEM_METHOD) === 0;
-    }
-  } else if (entry?.tag === TY_INTERSECTION) {
-    for (let k = 0; k < entry.members.length; k++) {
-      const arm = typeTable.getType(TypeTable.unwrapLocalType(typeTable, entry.members[k]!));
-      if (arm?.tag === TY_OBJECT) {
-        for (let i = 0; i < arm.members.length; i++) {
-          const m = arm.members[i]!;
-          if (m.sym === 0 && m.name === propName) return (m.flags & MEM_METHOD) === 0;
-        }
-      }
-    }
+  const arms = entry?.tag === TY_INTERSECTION ? entry.members.map((m) => typeTable.getType(TypeTable.unwrapLocalType(typeTable, m))) : [entry];
+  for (const arm of arms) {
+    const member = arm?.tag === TY_OBJECT ? arm.members.find((m) => m.sym === 0 && m.name === propName) : undefined;
+    if (member !== undefined) return (member.flags & MEM_METHOD) === 0;
   }
   return true;
 }
@@ -341,7 +330,8 @@ export function isBigIntType(typeTable: TypeTable, typeId: LocalTypeId): boolean
   return matchLocalType(typeTable, typeId, e => e.tag === TY_BIGINT || (e.tag === TY_LIT && e.lit.kind === LIT_BIGINT));
 }
 
-export function stripNullishType(typeTable: TypeTable, typeId: LocalTypeId): LocalTypeId {
+/** A union without the members that `drops` takes; the type itself when none or all of them go. */
+function withoutMembers(typeTable: TypeTable, typeId: LocalTypeId, drops: (tag: number | undefined) => boolean): LocalTypeId {
   if (typeId === NO_TYPE) return NO_TYPE;
   const resolved = TypeTable.unwrapLocalType(typeTable, typeId);
   const entry = typeTable.getType(resolved);
@@ -350,16 +340,18 @@ export function stripNullishType(typeTable: TypeTable, typeId: LocalTypeId): Loc
   let changed = false;
   for (let i = 0; i < entry.members.length; i++) {
     const m = entry.members[i]!;
-    const me = typeTable.getType(TypeTable.unwrapLocalType(typeTable, m));
-    if (me !== undefined && (me.tag === TY_NULL || me.tag === TY_UNDEFINED || me.tag === TY_VOID)) {
-      changed = true;
-    } else {
-      kept.push(m);
-    }
+    if (drops(typeTable.getType(TypeTable.unwrapLocalType(typeTable, m))?.tag)) changed = true;
+    else kept.push(m);
   }
   if (!changed || kept.length === 0) return typeId;
   return kept.length === 1 ? kept[0]! : typeTable.internUnion(kept);
 }
+
+export const stripUndefinedType = (typeTable: TypeTable, typeId: LocalTypeId): LocalTypeId =>
+  withoutMembers(typeTable, typeId, (tag) => tag === TY_UNDEFINED);
+
+export const stripNullishType = (typeTable: TypeTable, typeId: LocalTypeId): LocalTypeId =>
+  withoutMembers(typeTable, typeId, (tag) => tag === TY_NULL || tag === TY_UNDEFINED || tag === TY_VOID);
 
 export function isStaticArrayOrTupleType(typeTable: TypeTable, typeId: LocalTypeId): boolean {
   return matchLocalType(typeTable, typeId, e => e.tag === TY_ARRAY || e.tag === TY_TUPLE, "concrete");

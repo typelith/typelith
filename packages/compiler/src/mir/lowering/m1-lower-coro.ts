@@ -272,6 +272,17 @@ export function lowerYield(fl: FuncLowerer, n: NodeId, ty: number): number {
   return narrow(fl, r, ty);
 }
 
+/** The head of the loop of a `yield*`, with how it was resumed (`pm`) and with what (`pv`): at first (0, undefined). */
+function delegateLoop(fl: FuncLowerer): { readonly head: number; readonly pm: number; readonly pv: number } {
+  const head = fl.newBlock();
+  const pm = fl.b.addExplicitParam(head, MTY_NUMBER);
+  const pv = fl.b.addExplicitParam(head, MTY_UNKNOWN);
+  fl.b.jump(head, [fl.emit(OP_CONST_NUM, MTY_NUMBER, 0, 0), fl.emit(OP_CONST_UNDEF, MTY_UNDEFINED, 0, 0)]);
+  fl.b.cur = head;
+  fl.poll();
+  return { head, pm, pv };
+}
+
 /**
  * `yield* x` of a synchronous generator (the protocol of genDelegate in std's iter.ts):
  *   it = iterOpen(x); (mode, v) = (0, undefined)
@@ -280,12 +291,7 @@ export function lowerYield(fl: FuncLowerer, n: NodeId, ty: number): number {
  */
 function yieldStar(fl: FuncLowerer, c: CoroCtx, operand: NodeId): number {
   const it = fl.emit(OP_INTRINSIC, MTY_UNKNOWN, IN_CORO_ITER_OPEN, fl.list([fl.expr(operand)]));
-  const head = fl.newBlock();
-  const pm = fl.b.addExplicitParam(head, MTY_NUMBER);
-  const pv = fl.b.addExplicitParam(head, MTY_UNKNOWN);
-  fl.b.jump(head, [fl.emit(OP_CONST_NUM, MTY_NUMBER, 0, 0), fl.emit(OP_CONST_UNDEF, MTY_UNDEFINED, 0, 0)]);
-  fl.b.cur = head;
-  fl.poll();
+  const { head, pm, pv } = delegateLoop(fl);
   const d = fl.emit(OP_INTRINSIC, MTY_NUMBER, IN_CORO_GEN_DELEGATE, fl.list([c.co, it, pm, pv]));
   const di = fl.emit(OP_NUM_TO_I32, MTY_I32, d, 0);
   const done = fl.newBlock();
@@ -321,12 +327,7 @@ function yieldStar(fl: FuncLowerer, c: CoroCtx, operand: NodeId): number {
 function asyncYieldStar(fl: FuncLowerer, operand: NodeId): number {
   const it = fl.emit(OP_INTRINSIC, MTY_UNKNOWN, IN_CORO_ASYNC_ITER_OPEN, fl.list([fl.expr(operand)]));
   const value = fl.mod.internString(INTERNAL_KEY_PREFIX + "value");
-  const head = fl.newBlock();
-  const pm = fl.b.addExplicitParam(head, MTY_NUMBER);
-  const pv = fl.b.addExplicitParam(head, MTY_UNKNOWN);
-  fl.b.jump(head, [fl.emit(OP_CONST_NUM, MTY_NUMBER, 0, 0), fl.emit(OP_CONST_UNDEF, MTY_UNDEFINED, 0, 0)]);
-  fl.b.cur = head;
-  fl.poll();
+  const { head, pm, pv } = delegateLoop(fl);
   const k = fl.emit(OP_NUM_TO_I32, MTY_I32, fl.emit(OP_INTRINSIC, MTY_NUMBER, IN_CORO_AG_DELEGATE_CALL, fl.list([it, pm, pv])), 0);
   const call = fl.newBlock();
   const noReturn = fl.newBlock();

@@ -238,8 +238,8 @@ function fileStructure(interner: IntTupleInterner, slotToGid: number[], key: Int
 
 function buildStructuralTypeIndex(
   size: number, get: (id: ProgramTypeId) => TypeEntry<ProgramTypeId>,
-  strTbl = new LocalStringTable(), shallowInterner = new IntTupleInterner(Math.max(16, size)),
 ): StructuralTypeIndex {
+  const strTbl = new LocalStringTable(), shallowInterner = new IntTupleInterner(Math.max(16, size));
   const structInterner = new IntTupleInterner(Math.max(16, size));
   const slotToGlobalId: number[] = [0];
   const cyclicByShallowCls = new Map<number, ProgramTypeId[]>();
@@ -279,7 +279,6 @@ function buildStructuralTypeIndex(
 interface TypesBackingView {
   readonly strings: ReadonlyStringTable;
   readonly typesWords: Int32Array;
-  readonly typeCount: number;
   readonly offsetsStart: number; // length = typeCount + 1
   readonly payloadStart: number;
   readonly modMapsWords: Int32Array;
@@ -300,6 +299,7 @@ export class ProgramTypePool {
   private readonly view: TypesBackingView | undefined;
   private readonly viewEntryCache: (TypeEntry<ProgramTypeId> | undefined)[] | undefined;
   private viewModMapsCache: Map<ModuleKey, Int32Array | null> | undefined;
+  /** Built on the first incremental edit. */
   private lookupIdx: StructuralTypeIndex | undefined;
 
   private constructor(
@@ -308,14 +308,12 @@ export class ProgramTypePool {
     ownEntries: readonly (TypeEntry<ProgramTypeId> | undefined)[],
     memMaps: ReadonlyMap<ModuleKey, Int32Array> | undefined,
     view: TypesBackingView | undefined,
-    lookupIdx: StructuralTypeIndex | undefined,
   ) {
     this.size = size;
     this.rootBase = rootBase;
     this.ownEntries = ownEntries;
     this.memMaps = memMaps;
     this.view = view;
-    this.lookupIdx = lookupIdx;
     this.viewEntryCache = view !== undefined ? new Array<TypeEntry<ProgramTypeId> | undefined>(size + 1) : undefined;
     this.viewModMapsCache = undefined;
   }
@@ -489,7 +487,6 @@ export class ProgramTypePool {
       globalEntries,
       localToGlobalByMod,
       undefined,
-      undefined, // ensureLookupIndex builds the reverse index on the first incremental edit.
     );
   }
 
@@ -573,7 +570,7 @@ export class ProgramTypePool {
       for (let m = 0; m < dirtyModsInfo.length; m++) {
         nextMaps.set(dirtyModsInfo[m]!.mod, new Int32Array(1));
       }
-      return new ProgramTypePool(root.size + overlayEntries.length, root, overlayEntries, nextMaps, undefined, undefined);
+      return new ProgramTypePool(root.size + overlayEntries.length, root, overlayEntries, nextMaps, undefined);
     }
 
     const { inCycle, sccs } = stronglyConnected(dirtyRawCount, dirtyEdgeOff, dirtyEdges.buf);
@@ -794,7 +791,6 @@ export class ProgramTypePool {
       overlayEntries,
       nextMaps,
       undefined,
-      undefined,
     );
   }
 
@@ -894,7 +890,6 @@ export class ProgramTypePool {
       {
         strings,
         typesWords,
-        typeCount,
         offsetsStart,
         payloadStart,
         modMapsWords,
@@ -902,7 +897,6 @@ export class ProgramTypePool {
         modDirStart,
         modPoolStart,
       },
-      undefined,
     );
   }
 }

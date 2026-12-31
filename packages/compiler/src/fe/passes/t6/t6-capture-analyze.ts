@@ -274,15 +274,16 @@ export abstract class T6CaptureAnalyze {
       const fnOwner = this.ownerByDeclDef.get(defRef);
       if (fnOwner === undefined || fnOwner.astNode !== NO_NODE) continue;
       const decl = work.getDecl(dIdx);
-      if (decl.parameterInit !== NO_NODE) {
-        if (work.kindOf(decl.parameterInit) === HK_BLOCK) fnOwner.rootBlock = decl.parameterInit;
-        this.analyzeNode(decl.parameterInit, fnOwner, decl.parameterInit, NO_NODE, NO_NODE, emptyCases);
-      }
-      const body = decl.bodyNode;
-      if (body !== NO_NODE) {
-        if (fnOwner.rootBlock === NO_NODE && work.kindOf(body) === HK_BLOCK) fnOwner.rootBlock = body;
-        this.analyzeNode(body, fnOwner, body, NO_NODE, NO_NODE, emptyCases);
-      }
+      this.analyzeFnParts(fnOwner, decl.parameterInit, decl.bodyNode, emptyCases);
+    }
+  }
+
+  /** The initializers of the parameters, then the body; the first of them that is a block is the root. */
+  private analyzeFnParts(fnOwner: OwnerInfo, parameterInit: NodeId, body: NodeId, cases: ReadonlyMap<NodeId, NodeId>): void {
+    for (const part of [parameterInit, body]) {
+      if (part === NO_NODE) continue;
+      if (fnOwner.rootBlock === NO_NODE && this.work.kindOf(part) === HK_BLOCK) fnOwner.rootBlock = part;
+      this.analyzeNode(part, fnOwner, part, NO_NODE, NO_NODE, cases);
     }
   }
 
@@ -444,18 +445,7 @@ export abstract class T6CaptureAnalyze {
       }
     }
 
-    const init = work.getDecl(defRefIndex(funcDef)).parameterInit;
-    if (init !== NO_NODE) {
-      if (work.kindOf(init) === HK_BLOCK) fnOwner.rootBlock = init;
-      this.analyzeNode(init, fnOwner, init, NO_NODE, NO_NODE, enclosingCases);
-    }
-    if (sliceLen >= 1) {
-      const bodyNode = readHeadSliceAt(work, fnNode, 0);
-      if (bodyNode !== NO_NODE) {
-        if (fnOwner.rootBlock === NO_NODE && work.kindOf(bodyNode) === HK_BLOCK) fnOwner.rootBlock = bodyNode;
-        this.analyzeNode(bodyNode, fnOwner, bodyNode, NO_NODE, NO_NODE, enclosingCases);
-      }
-    }
+    this.analyzeFnParts(fnOwner, work.getDecl(defRefIndex(funcDef)).parameterInit, sliceLen >= 1 ? readHeadSliceAt(work, fnNode, 0) : NO_NODE, enclosingCases);
   }
 
   protected analyzeNode(
