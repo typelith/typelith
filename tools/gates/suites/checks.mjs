@@ -1,6 +1,6 @@
 // The checks that compile nothing. They run for every change, so nobody asks what they read. The types that a module imports and
 // does not load count for `tsc` alone, which reads all of them here.
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
@@ -35,6 +35,13 @@ const lists = (find, what = "problems") => () => {
   for (const problem of problems) console.error(problem);
   return { ok: problems.length === 0, why: `${problems.length} ${what}` };
 };
+/** What a build makes is what git ignores: a fresh checkout does not have it yet. */
+function webGraph(root) {
+  const packages = readdirSync(join(root, "packages")).map(name => join(root, "packages", name));
+  const { found, unbuilt } = macrosInWebGraph(root, packages, file => spawnSync("git", ["check-ignore", "-q", file], { cwd: root }).status === 0);
+  for (const file of unbuilt) console.log(`web-graph: ${file} is not built yet, so nobody looked into it`);
+  return found;
+}
 const node = (file, ...args) => () => run(process.execPath, [join(root, file), ...args]);
 
 function workspaceLinks() {
@@ -264,7 +271,7 @@ export const suites = Object.fromEntries(Object.entries({
   "file-size": node("tools/gates/file-size.mjs"),
   "rt-entries": node("tools/gates/rt-entries.mjs"),
   "no-core-json": lists(root => [...checkNoCoreJson(root), ...checkCoreJsonExemptList(root)]),
-  "web-graph": lists(root => macrosInWebGraph(root, readdirSync(join(root, "packages")).map(name => join(root, "packages", name))).found),
+  "web-graph": lists(webGraph),
   "no-compiler-ffi-imports": lists(checkNoCompilerFfiImports),
   "boundaries": lists(checkBoundaries),
   "capability-platforms": lists(checkCapabilityPlatforms),

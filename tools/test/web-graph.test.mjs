@@ -17,8 +17,8 @@ test('a macro behind the condition of lith is no part of the Web, one behind the
   write('packages/ui/src/web.ts', 'export const m = 1;\n');
   write('packages/words/package.json', { name: 'words', exports: { './more': './more.ts' } });
   write('packages/words/more.ts', 'export const y = 1;\n');
-  const run = () => macrosInWebGraph(root, ['ui', 'words'].map(name => join(root, 'packages', name)));
-  assert.deepEqual(run(), { found: [], files: 3 });
+  const run = isGenerated => macrosInWebGraph(root, ['ui', 'words'].map(name => join(root, 'packages', name)), isGenerated);
+  assert.deepEqual(run(), { found: [], unbuilt: [], files: 3 });
   write('packages/ui/src/web.ts', 'import { m as macro } from "./m.ts" with { type: "macro" };\nexport const m = macro();\n');
   assert.deepEqual(run().found, ['packages/ui/src/index.ts -> packages/ui/src/web.ts imports macros from "./m.ts"']);
   write("packages/words/more.ts", "export * from './gone.ts';\n");
@@ -27,4 +27,6 @@ test('a macro behind the condition of lith is no part of the Web, one behind the
   write("packages/words/all/deep/one.ts", "import 'lith:macro';\n");
   assert.deepEqual(run().found, ["packages/words ./lost leads to no source", "packages/words/more.ts: \"./gone.ts\" leads to no source",
     "packages/words/all/deep/one.ts imports macros from \"lith:macro\""], "what cannot be followed is told");
+  const { found, unbuilt } = run(file => file.endsWith('gone.ts'));
+  assert.deepEqual([found.length, unbuilt], [2, ['packages/words/gone.ts']], "a generated file that is not there is named, and is no error");
 });
