@@ -37,7 +37,7 @@ import { programLicenses, readsLicenses, withLicenses } from "./packaging/licens
 import { str, type Parsed } from "./commands/build-args.ts";
 import { UsageError } from "./commands/args.ts";
 import { formatDiag, CompileFailure, prepareMacros, frontEnd, type CompilationInput, type WatchCallbackContext } from "./frontend.ts";
-import { ProjectMacros } from "./project-macros.ts";
+import { ProjectMacros, libraryMacroFiles } from "./project-macros.ts";
 import { tripleOs } from "../util/target.ts";
 import type { CliHost } from "./cli-host.ts";
 import { verifies } from "./environment.ts";
@@ -353,7 +353,7 @@ async function afterPoolStart(
     macros = new ProjectMacros(({ file, moduleKey, exports }) => macroFilePackage(host.frontendFs, file, moduleKey, exports, macroOptionsOf(host.frontendFs, targetFile)), (packages, failedReads) => prepareMacros(
       host, targetFile, packages, cacheDir, pool, jobs, useHostArchive ? undefined : manifest, useHostArchive ? baseOverrides : overrides,
       !frontEndOnly(p, emit), !p.flags.has("--release"), inspect, target.os, failedReads,
-    ), () => host.now());
+    ), () => host.now(), host.macros.kind === "native" ? libraryMacroFiles(host.frontendFs.realpath(host.stdRoot)) : []);
 
     const projectMacros = macros;
     const t = host.now();
