@@ -319,7 +319,7 @@ async fn accept_tcp(listener: tokio::net::TcpListener, cfg: Config, tx: mpsc::Se
                 while tasks.join_next().await.is_some() {}
                 return;
             }
-            incoming = listener.accept(), if tasks.len() < cfg.connections => {
+            incoming = crate::net::accept(&listener, tokio::net::TcpListener::poll_accept), if tasks.len() < cfg.connections => {
                 let (socket, peer) = match incoming {
                     Ok(pair) => pair,
                     Err(e) => {

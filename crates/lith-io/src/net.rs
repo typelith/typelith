@@ -4,10 +4,15 @@ use crate::dns::{resolve_host_with_dns, DnsUpstream, DEFAULT_DNS_TIMEOUT};
 use crate::http_common::{connect_any, custom_tls_config, tls_provider};
 pub use lith_core::handoff::{ByteStream, Peer};
 use parking_lot::Mutex;
+#[cfg(unix)]
+use std::os::fd::AsFd as Descriptor;
+#[cfg(windows)]
+use std::os::windows::io::AsSocket as Descriptor;
 use std::{
     future::Future,
     net::SocketAddr,
     sync::Arc,
+    task::{Context, Poll},
 };
 use tokio::net::{TcpListener, TcpStream, UdpSocket};
 #[cfg(unix)]
@@ -266,6 +271,21 @@ impl<T> Drop for Handle<T> {
     }
 }
 
+/// Every listener accepts through this. XNU takes a connection from the queue before it looks for a free descriptor, and drops
+/// it when there is none; elsewhere it stays in the queue. So on Apple systems a descriptor is made sure of first, and EMFILE
+/// leaves the client waiting for the next attempt.
+pub(crate) async fn accept<L: Descriptor, S>(
+    listener: &L,
+    poll_accept: impl Fn(&L, &mut Context<'_>) -> Poll<std::io::Result<S>>,
+) -> std::io::Result<S> {
+    std::future::poll_fn(|cx| {
+        #[cfg(target_vendor = "apple")]
+        drop(listener.as_fd().try_clone_to_owned()?);
+        poll_accept(listener, cx)
+    })
+    .await
+}
+
 enum ListenerInner {
     Tcp {
         std_listener: Mutex<Option<std::net::TcpListener>>,
@@ -374,7 +394,7 @@ impl SocketListenerHandle {
                             tokio_listener.get().ok_or_else(|| std::io::Error::other("listener closed"))?
                         }
                     };
-                    let (stream, remote) = listener.accept().await?;
+                    let (stream, remote) = accept(listener, TcpListener::poll_accept).await?;
                     let _ = stream.set_nodelay(true);
                     let mut meta = SocketOpenMeta {
                         local_address: local.ip().to_string(),
@@ -407,7 +427,7 @@ impl SocketListenerHandle {
                             tokio_listener.get().ok_or_else(|| std::io::Error::other("listener closed"))?
                         }
                     };
-                    let (stream, _) = listener.accept().await?;
+                    let (stream, _) = accept(listener, UnixListener::poll_accept).await?;
                     let peer = unix_peer(&stream);
                     let meta = SocketOpenMeta {
                         local_address: path.clone(),
@@ -453,7 +473,7 @@ pub type TcpServer = Handle<TcpListener>;
 impl TcpServer {
     pub fn accept(&self) -> impl Future<Output = Result<TcpStream>> + use<> {
         self.run("accept", |s| async move {
-            let (stream, _) = s.accept().await?;
+            let (stream, _) = accept(&*s, TcpListener::poll_accept).await?;
             stream.set_nodelay(true)?;
             Ok(stream)
         })
@@ -472,7 +492,7 @@ impl UnixServer {
         UnixListener::bind(path).map(Self::new).map_err(|e| NetError::io(&e, "bind", path))
     }
     pub fn accept(&self) -> impl Future<Output = Result<UnixStream>> + use<> {
-        self.run("accept", |s| async move { Ok(s.accept().await?.0) })
+        self.run("accept", |s| async move { Ok(accept(&*s, UnixListener::poll_accept).await?.0) })
     }
 }
 
@@ -587,6 +607,101 @@ mod tests {
         assert_eq!(NetError::new("E_IO", "read", "", "x").message(), "socket hang up");
         assert_eq!(NetError::new("ETIMEDOUT", "read", "", "x").message(), "socket ETIMEDOUT");
         assert_eq!(NetError::new("E_BODY_TOO_LARGE", "read", "", "response exceeds body limit").message(), "response exceeds body limit");
+    }
+
+    /// The limit is one of the whole process, so the server is this test again, in a child of its own.
+    #[cfg(unix)]
+    #[test]
+    fn clients_wait_while_the_server_has_no_descriptor() {
+        use std::{io::{BufRead, BufReader, ErrorKind, Read, Write}, process::{Command, Stdio}, time::{Duration, Instant}};
+        const DIR: &str = "LITH_TEST_NO_DESCRIPTOR";
+        if let Some(dir) = std::env::var_os(DIR) {
+            return server_without_a_descriptor(std::path::Path::new(&dir));
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let mut child = Command::new("sh").args(["-c", "ulimit -n 64; exec \"$0\" \"$@\""]).arg(std::env::current_exe().unwrap())
+            .args(["--exact", "net::tests::clients_wait_while_the_server_has_no_descriptor", "--nocapture"])
+            .env(DIR, dir.path()).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+        let mut said = |what: &str| loop {
+            let line = lines.next().unwrap_or_else(|| panic!("the server ended before it said {what}")).unwrap();
+            if let Some((_, rest)) = line.split_once(what) { return rest.to_owned(); }
+        };
+        let ports: Vec<u16> = said("no descriptor left:").split_whitespace().map(|p| p.parse().unwrap()).collect();
+        let short = Some(Duration::from_millis(300));
+        let mut clients: Vec<(&str, Box<dyn Read>)> = Vec::new();
+        for (name, port) in ["TCP listener", "TCP server", "HTTP server"].into_iter().zip(ports) {
+            let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+            s.set_read_timeout(short).unwrap();
+            if name == "HTTP server" { s.write_all(b"GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").unwrap(); }
+            clients.push((name, Box::new(s)));
+        }
+        for name in ["Unix listener", "Unix server"] {
+            let s = std::os::unix::net::UnixStream::connect(dir.path().join(name)).unwrap();
+            s.set_read_timeout(short).unwrap();
+            clients.push((name, Box::new(s)));
+        }
+        said("all refused");
+        let waits = |r: &std::io::Result<usize>| r.as_ref().is_err_and(|e| matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut));
+        let mut buf = [0; 256];
+        for (name, client) in &mut clients {
+            let r = client.read(&mut buf);
+            assert!(waits(&r), "{name}: the connection is lost: {r:?}");
+        }
+        child.stdin.as_mut().unwrap().write_all(b"release\n").unwrap();
+        for (name, client) in &mut clients {
+            let end = Instant::now() + Duration::from_secs(20);
+            let n = loop {
+                let r = client.read(&mut buf);
+                if !waits(&r) || Instant::now() > end { break r.unwrap_or_else(|e| panic!("{name}: {e}")); }
+            };
+            assert!(buf[..n].starts_with(if *name == "HTTP server" { b"HTTP/1.1 200" } else { b"served" }), "{name}: {:?}", String::from_utf8_lossy(&buf[..n]));
+        }
+        drop(child.stdin.take());
+        assert!(child.wait().unwrap().success());
+    }
+
+    #[cfg(unix)]
+    fn server_without_a_descriptor(dir: &std::path::Path) {
+        use crate::http_server;
+        let line = || std::io::stdin().read_line(&mut String::new()).unwrap();
+        let path = |name: &str| dir.join(name).to_str().unwrap().to_owned();
+        let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+        runtime.block_on(async {
+            let tcp = SocketListenerHandle::bind_tcp("127.0.0.1", 0, None).await.unwrap();
+            let unix = SocketListenerHandle::bind_local(&path("Unix listener")).unwrap();
+            let (port, tcp_server) = listen_tcp("127.0.0.1", 0).await.unwrap();
+            let unix_server = UnixServer::bind(&path("Unix server")).unwrap();
+            let (http, mut requests) = http_server::listen(http_server::config("127.0.0.1", 0, 0, 0).unwrap()).unwrap();
+            tokio::spawn(async move {
+                while let Some(exchange) = std::future::poll_fn(|cx| futures_core::Stream::poll_next(std::pin::Pin::new(&mut requests), cx)).await {
+                    exchange.unwrap().respond(200, Default::default(), Some(b"served".to_vec())).unwrap();
+                }
+            });
+            let mut held = Vec::new();
+            let full = loop {
+                match std::fs::File::open("/dev/null") {
+                    Ok(file) => held.push(file),
+                    Err(e) => break e,
+                }
+            };
+            assert_eq!(crate::errno_name(full.raw_os_error().unwrap()), "EMFILE");
+            println!("no descriptor left: {} {port} {}", tcp.port, http.port());
+            for code in [tcp.accept().await.err(), unix.accept().await.err(), tcp_server.accept().await.err(), unix_server.accept().await.err()] {
+                assert_eq!(code.expect("accepted without a descriptor").code, "EMFILE");
+            }
+            println!("all refused");
+            line();
+            drop(held);
+            let serve = async {
+                tcp.accept().await.unwrap().0.write_all(b"served").await.unwrap();
+                unix.accept().await.unwrap().0.write_all(b"served").await.unwrap();
+                tcp_server.accept().await.unwrap().write_all(b"served").await.unwrap();
+                unix_server.accept().await.unwrap().write_all(b"served").await.unwrap();
+            };
+            tokio::time::timeout(std::time::Duration::from_secs(20), serve).await.expect("no client is left");
+            line();
+        });
     }
 
     #[cfg(unix)]
