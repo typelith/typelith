@@ -1,6 +1,6 @@
 // tools/build/archive-check.mjs: archives another branch left in the worktree are found before anything is compiled.
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,7 +10,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { hostTriple, rustTriple } from "../../packages/compiler/src/util/target.ts";
 import { ensureArchives, staleArchives } from "../build/archive-check.mjs";
 import { seenCurrent, usesArchives } from "../build/archive-seen.mjs";
-import { archiveLicenses, archiveSources, cleanStaleProduceDirs, fileHash, stampShards } from "../build/liblith-cas.mjs";
+import { archiveLicenses, archiveSources, cleanStaleProduceDirs, fileHash, stampShards, withoutPackage } from "../build/liblith-cas.mjs";
 import { outputsProblem, stampOutputs } from "../build/package-outputs.mjs";
 import { nativeBuildInputs, stampNativeBuild } from "../build/native-stamp.mjs";
 
@@ -51,20 +51,43 @@ function builder(c, body = "build();") {
   return () => existsSync(join(c.root, "calls")) ? readFileSync(join(c.root, "calls"), "utf8").trim().split("\n") : [];
 }
 
+/** An object that defines what rustc's allocator shim does, and one that nobody has listed. */
+function objects(dir) {
+  const compile = (name, code) => execFileSync("clang", ["-x", "c", "-c", "-", "-o", join(dir, name)], { input: code });
+  compile("shim.o", "void _RNvCs1_7___rustc35___rust_no_alloc_shim_is_unstable_v2(void) {}");
+  compile("other.o", "void other(void) {}");
+  return ["shim.o", "other.o"].map(name => ({ name, data: readFileSync(join(dir, name)) }));
+}
+
+test("an object of no known package stops an archive, and so does a listed one that is gone", { skip: process.platform === "win32" && "ELF and Mach-O objects of clang" }, () => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), "without-package-"));
+  const [shim, other] = objects(dir.path);
+  assert.deepEqual([...withoutPackage([shim, other], m => m === other)], [shim]);
+  assert.throws(() => withoutPackage([shim, other], () => false), /1 unclassified, of no known package: other\.o/);
+  assert.throws(() => withoutPackage([shim, { ...shim, name: "second.o" }], () => false), /1 unclassified, of no known package: second\.o/);
+  assert.throws(() => withoutPackage([other], () => true), /no longer in the archive.*allocator shim/);
+});
+
 test("archiveLicenses stamps the toolchain checkout even when Cargo runs in an application", { skip: process.platform === "win32" && "shell fixtures" }, () => {
   using c = checkout();
   const archive = join(c.root, "app.a");
-  writeFileSync(archive, "!<arch>\n");
+  objects(c.root);
+  const archiveOf = (...names) => { rmSync(archive, { force: true }); execFileSync("llvm-ar", ["rcsD", archive, ...names.map(name => join(c.root, name))]); };
+  archiveOf("shim.o");
   const metadata = { packages: [{ id: "app", name: "app", source: null, targets: [] }], resolve: { root: "app", nodes: [{ id: "app", deps: [] }] } };
   c.put("bin/cargo", `#!/bin/sh\nif [ "$1" = build ]; then echo '{}'; else echo '${JSON.stringify(metadata)}'; fi\n`);
   c.put("bin/rustc", '#!/bin/sh\nif [ "$1" = --version ]; then echo "rustc 1.0"; else pwd; fi\n');
   for (const tool of ["cargo", "rustc"]) chmodSync(join(c.root, "bin", tool), 0o755);
   const path = process.env.PATH;
+  let stamped;
   try {
-    process.env.PATH = join(c.root, "bin");
+    process.env.PATH = join(c.root, "bin") + delimiter + path;
     archiveLicenses(triple, archive, [], { root: c.root });
+    stamped = fileHash(archive);
+    archiveOf("shim.o", "other.o");
+    assert.throws(() => archiveLicenses(triple, archive, [], { root: c.root }), /no known package: other\.o/);
   } finally { process.env.PATH = path; }
-  assert.deepEqual(JSON.parse(readFileSync(archive + ".stamp.json", "utf8")), { sources: archiveSources(LITH), sha256: fileHash(archive) });
+  assert.deepEqual(JSON.parse(readFileSync(archive + ".stamp.json", "utf8")), { sources: archiveSources(LITH), sha256: stamped });
 });
 
 test("the declarations the package tests take are not read from a prefix of other sources", () => {
