@@ -157,70 +157,24 @@ export interface IfaceLayoutInfo {
 // DECL_IFACE row, written by the checker: checker/tir/classes.ts) and in the flat class backing below.
 // 0 invariant, 1 covariant (`out`), 2 contravariant (`in`), 3 bivariant. The wire producer is the only place that says
 // which; an unknown code is a corrupt segment.
-const VARIANCE_BY_CODE: readonly VarianceKind[] = ["invariant", "covariant", "contravariant", "bivariant"];
+const VARIANCE: Codes<VarianceKind> = { what: "variance", names: ["invariant", "covariant", "contravariant", "bivariant"] };
+const VISIBILITY: Codes<FieldVisibility> = { what: "visibility", names: ["public", "protected", "private", "hash-private"] };
+const METHOD_KIND: Codes<MethodMemberKind> = { what: "method kind", names: ["method", "getter", "setter"] };
+const SUPER_ARG: Codes<"param" | "const" | "template"> = { what: "super argument", names: ["param", "const", "template"] };
 
-function encodeVariance(v: VarianceKind): number {
-  const code = VARIANCE_BY_CODE.indexOf(v);
-  if (code < 0) throw new Error(`PSEC_CLASSES: unknown variance ${String(v)}`);
+/** The code of a name in the flat class backing is its place in `names`. */
+interface Codes<T extends string> { readonly what: string; readonly names: readonly T[] }
+
+function encode<T extends string>({ what, names }: Codes<T>, name: T): number {
+  const code = names.indexOf(name);
+  if (code < 0) throw new Error(`PSEC_CLASSES: unknown ${what} ${String(name)}`);
   return code;
 }
 
-function decodeVariance(code: number): VarianceKind {
-  const v = VARIANCE_BY_CODE[code];
-  if (v === undefined) throw new Error(`PSEC_CLASSES: unknown variance code ${code}`);
-  return v;
-}
-
-const VIS_PUBLIC = 0;
-const VIS_PROTECTED = 1;
-const VIS_PRIVATE = 2;
-const VIS_HASH_PRIVATE = 3;
-
-function encodeVisibility(v: FieldVisibility): number {
-  if (v === "protected") return VIS_PROTECTED;
-  if (v === "private") return VIS_PRIVATE;
-  if (v === "hash-private") return VIS_HASH_PRIVATE;
-  return VIS_PUBLIC;
-}
-
-function decodeVisibility(code: number): FieldVisibility {
-  if (code === VIS_PROTECTED) return "protected";
-  if (code === VIS_PRIVATE) return "private";
-  if (code === VIS_HASH_PRIVATE) return "hash-private";
-  return "public";
-}
-
-const MK_METHOD = 0;
-const MK_GETTER = 1;
-const MK_SETTER = 2;
-
-function encodeMethodKind(k: MethodMemberKind): number {
-  if (k === "getter") return MK_GETTER;
-  if (k === "setter") return MK_SETTER;
-  return MK_METHOD;
-}
-
-function decodeMethodKind(code: number): MethodMemberKind {
-  if (code === MK_GETTER) return "getter";
-  if (code === MK_SETTER) return "setter";
-  return "method";
-}
-
-const SARG_PARAM = 0;
-const SARG_CONST = 1;
-const SARG_TEMPLATE = 2;
-
-function encodeSuperArgKind(k: "param" | "const" | "template"): number {
-  if (k === "const") return SARG_CONST;
-  if (k === "template") return SARG_TEMPLATE;
-  return SARG_PARAM;
-}
-
-function decodeSuperArgKind(code: number): "param" | "const" | "template" {
-  if (code === SARG_CONST) return "const";
-  if (code === SARG_TEMPLATE) return "template";
-  if (code !== SARG_PARAM) throw new Error("PSEC_CLASSES: invalid projection kind");
-  return "param";
+function decode<T extends string>({ what, names }: Codes<T>, code: number): T {
+  const name = names[code];
+  if (name === undefined) throw new Error(`PSEC_CLASSES: unknown ${what} code ${code}`);
+  return name;
 }
 
 // ---- 3. Raw class declarations from SEC_DECLS / SEC_TYPES (SEC_DECLS is the only source of the class hierarchy; TK_CLASS_* trees are not walked) ----
@@ -587,14 +541,14 @@ export class FrozenClassHierarchy {
     }
     const typeParamVariances: VarianceKind[] = new Array<VarianceKind>(typeParamCount);
     for (let i = 0; i < typeParamCount; i++) {
-      typeParamVariances[i] = decodeVariance(w[varianceOff + i]!);
+      typeParamVariances[i] = decode(VARIANCE, w[varianceOff + i]!);
     }
 
     const superArgs: SuperArgProjection[] = new Array<SuperArgProjection>(superArgsLen);
     for (let i = 0; i < superArgsLen; i++) {
       const off = superArgsOff + i * SARG_STRIDE;
       superArgs[i] = {
-        kind: decodeSuperArgKind(w[off]!),
+        kind: decode(SUPER_ARG, w[off]!),
         paramIndex: w[off + 1]!,
         moduleKey: s.get(asStrId(w[off + 2]!)) as ModuleKey,
         localTypeId: asLocalTypeId(w[off + 3]!),
@@ -612,7 +566,7 @@ export class FrozenClassHierarchy {
         ownerModule: s.get(asStrId(w[off + 2]!)) as ModuleKey,
         name: s.get(asStrId(w[off + 3]!)),
         qualifiedName: s.get(asStrId(w[off + 4]!)),
-        visibility: decodeVisibility(visPack & 0xf),
+        visibility: decode(VISIBILITY, visPack & 0xf),
         readonly: (visPack & 16) !== 0,
         typeOnly: (visPack & 32) !== 0,
         localTypeId: asLocalTypeId(w[off + 6]!),
@@ -625,8 +579,8 @@ export class FrozenClassHierarchy {
       vtableSlots[i] = {
         slot: w[off]!,
         name: s.get(asStrId(w[off + 1]!)),
-        kind: decodeMethodKind(w[off + 2]! & 0xf),
-        visibility: decodeVisibility(w[off + 2]! >> 4),
+        kind: decode(METHOD_KIND, w[off + 2]! & 0xf),
+        visibility: decode(VISIBILITY, w[off + 2]! >> 4),
         ownerDef: s.get(asStrId(w[off + 3]!)) as DefKey,
         ownerModule: s.get(asStrId(w[off + 4]!)) as ModuleKey,
         declId: asGlobalDeclId(w[off + 5]!),
@@ -641,7 +595,7 @@ export class FrozenClassHierarchy {
       const mFlags = w[off + 3]!;
       methodTable[i] = {
         name: s.get(asStrId(w[off]!)),
-        kind: decodeMethodKind(w[off + 1]!),
+        kind: decode(METHOD_KIND, w[off + 1]!),
         vtableSlot: w[off + 2]!,
         isStatic: (mFlags & 1) !== 0,
         isPrivate: (mFlags & 2) !== 0,
@@ -738,7 +692,7 @@ export class FrozenClassHierarchy {
     }
     const variances: VarianceKind[] = new Array<VarianceKind>(tpCount);
     for (let i = 0; i < tpCount; i++) {
-      variances[i] = decodeVariance(v.words[varOff + i]!);
+      variances[i] = decode(VARIANCE, v.words[varOff + i]!);
     }
     return {
       defKey: v.strings.get(asStrId(v.words[base]!)) as DefKey,
@@ -761,15 +715,6 @@ export class FrozenClassHierarchy {
     if (subEntry === undefined) return false;
     if (cSub === cSup) return true;
     return subEntry.layout.ancestorChain.includes(cSup);
-  }
-
-  /** Strict subclass test (excludes the class itself). */
-  isStrictSubclassOf(subDef: DefKey, supDef: DefKey): boolean {
-    const cSub = this.canon(subDef);
-    const cSup = this.canon(supDef);
-    if (cSub === cSup) return false;
-    const subEntry = this.lookupCanonicalEntry(cSub);
-    return subEntry !== undefined && subEntry.layout.ancestorChain.includes(cSup);
   }
 
   getTypeParamCount(def: DefKey): number {
@@ -1000,14 +945,14 @@ export class FrozenClassHierarchy {
 
       const varianceOff = pool.length;
       for (let k = 0; k < layout.typeParamCount; k++) {
-        pool.push(encodeVariance(layout.typeParamVariances[k] ?? "invariant"));
+        pool.push(encode(VARIANCE, layout.typeParamVariances[k] ?? "invariant"));
       }
 
       const superArgsOff = pool.length;
       for (let k = 0; k < layout.superArgs.length; k++) {
         const sa = layout.superArgs[k]!;
         pool.push(
-          encodeSuperArgKind(sa.kind),
+          encode(SUPER_ARG, sa.kind),
           sa.paramIndex,
           interner.intern(sa.moduleKey) as number,
           sa.localTypeId as number,
@@ -1023,7 +968,7 @@ export class FrozenClassHierarchy {
           interner.intern(f.ownerModule) as number,
           interner.intern(f.name) as number,
           interner.intern(f.qualifiedName) as number,
-          encodeVisibility(f.visibility) | (f.readonly ? 16 : 0) | (f.typeOnly ? 32 : 0),
+          encode(VISIBILITY, f.visibility) | (f.readonly ? 16 : 0) | (f.typeOnly ? 32 : 0),
           f.localTypeId as number,
           interner.intern(f.fieldDefKey) as number,
         );
@@ -1035,7 +980,7 @@ export class FrozenClassHierarchy {
         pool.push(
           vt.slot,
           interner.intern(vt.name) as number,
-          encodeMethodKind(vt.kind) | (encodeVisibility(vt.visibility) << 4),
+          encode(METHOD_KIND, vt.kind) | (encode(VISIBILITY, vt.visibility) << 4),
           interner.intern(vt.ownerDef) as number,
           interner.intern(vt.ownerModule) as number,
           vt.declId as number,
@@ -1049,7 +994,7 @@ export class FrozenClassHierarchy {
         const m = methodTable[k]!;
         pool.push(
           interner.intern(m.name) as number,
-          encodeMethodKind(m.kind),
+          encode(METHOD_KIND, m.kind),
           m.vtableSlot,
           (m.isStatic ? 1 : 0) | (m.isPrivate ? 2 : 0),
           interner.intern(m.ownerDef) as number,
@@ -1091,7 +1036,7 @@ export class FrozenClassHierarchy {
       const iBase = i * IFACE_STRIDE;
       const varOff = pool.length;
       for (let k = 0; k < info.typeParamCount; k++) {
-        pool.push(encodeVariance(info.typeParamVariances[k] ?? "invariant"));
+        pool.push(encode(VARIANCE, info.typeParamVariances[k] ?? "invariant"));
       }
       ifaceHdrWords[iBase] = interner.intern(info.defKey) as number;
       ifaceHdrWords[iBase + 1] = interner.intern(info.moduleKey) as number;
@@ -1158,7 +1103,7 @@ function declaredVariances(seg: ReadableSeg, declIndex: number, defKey: DefKey, 
     return [];
   }
   if (codes.length < seenCount) throw new Error(`PSEC_CLASSES: ${defKey} declares variance for ${codes.length} type parameter(s) but uses ${seenCount}`);
-  return codes.map(decodeVariance);
+  return codes.map((code) => decode(VARIANCE, code));
 }
 
 function extractModuleClasses(
