@@ -20,8 +20,7 @@ runtime = ["rt", "embed", "dep:lith-runtime", "dep:lith-hot"]
 # Native kernel without the runtime: for library crates that depend on lith (lapis, lith-db, lith-llvm…); the runtime is carried once, by the root crate's runtime.
 # It is not merged into runtime: lithalloc_* exists only in programs, so cargo test of a library crate carries no runtime,
 # and lith-runtime's own api tests use the kernel through a dev dependency on lith (merging would be a dependency cycle). A user's root crate enables only runtime (plus the #[global_allocator] line).
-rt = ["lith-core/rt", "lith-core/handoff", "lith-io?/rt", "dep:lith-bytes-rt"]
-handoff = ["lith-core/handoff"]
+rt = ["lith-core/rt", "lith-core/tokio", "lith-io?/rt", "dep:lith-bytes-rt"]
 # Embed entries for native hosts lith_post / lith_request_exit / lith_reference_* (C header include/lith_embed.h). runtime includes it
 embed = ["lith-core/embed"]
 default = ["rt", "io", "net", "fs", "process", "crypto", "intl", "vfs", "compress", "encoding", "ffi", "tokio"]

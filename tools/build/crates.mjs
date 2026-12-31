@@ -16,7 +16,7 @@ const ROOT = resolve(import.meta.dirname, "../..");
 export const CRATES = ["typelith-macros", "typelith"];
 const LIMIT = 10 << 20;
 /** The features of `lith` and `lith-core` that a native module has. They are always on, so the published manifest has none. */
-const FEATURES = new Set(["rt", "tokio", "handoff"]);
+const FEATURES = new Set(["rt", "tokio"]);
 /** What of lith-core a native module needs: these modules, at the root of the crate as they are at the root of lith-core. */
 const CORE = ["exec", "handoff", "kernel", "post", "sab", "shared_memory"];
 
