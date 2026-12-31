@@ -188,7 +188,7 @@ describe("incremental assemble parity: cached vs cold byte-exactness", () => {
   it("1. body-only edit produces byte-identical LPRG backing vs fresh cold assemble", () => {
     const std = buildStdFixture();
     const modApp = makeModuleKey("app", "main.ts");
-    const opts = { entryModule: modApp };
+    const opts = { entryModules: [modApp] };
 
     const segApp0 = buildAppSeg(modApp, std.modBarrel);
     const map0 = new Map([[modApp, segApp0], [std.modBase, std.segBase], [std.modBarrel, std.segBarrel]]);
@@ -213,7 +213,7 @@ describe("incremental assemble parity: cached vs cold byte-exactness", () => {
   it("2. declCount shift in user module before std:* shifts std GlobalDeclIds byte-identically", () => {
     const std = buildStdFixture();
     const modApp = makeModuleKey("app", "main.ts");
-    const opts = { entryModule: modApp };
+    const opts = { entryModules: [modApp] };
 
     const segApp0 = buildAppSeg(modApp, std.modBarrel, { extraDecls: 0 });
     const map0 = new Map([[modApp, segApp0], [std.modBase, std.segBase], [std.modBarrel, std.segBarrel]]);
@@ -242,7 +242,7 @@ describe("incremental assemble parity: cached vs cold byte-exactness", () => {
     const std = buildStdFixture();
     const modApp = makeModuleKey("app", "main.ts");
     const modHelper = makeModuleKey("app", "helper.ts");
-    const opts = { entryModule: modApp };
+    const opts = { entryModules: [modApp] };
 
     const segApp0 = buildAppSeg(modApp, std.modBarrel);
     const map0 = new Map([[modApp, segApp0], [std.modBase, std.segBase], [std.modBarrel, std.segBarrel]]);
@@ -434,7 +434,7 @@ describe("incremental assemble parity: cached vs cold byte-exactness", () => {
   it("5. assemblyDivergence names the first differing fact, whatever numbering the types got", () => {
     const std = buildStdFixture();
     const modApp = makeModuleKey("app", "main.ts");
-    const opts = { entryModule: modApp };
+    const opts = { entryModules: [modApp] };
     const segs = new Map([[modApp, buildAppSeg(modApp, std.modBarrel)], [std.modBase, std.segBase], [std.modBarrel, std.segBarrel]]);
     const built = assembleProgram(segs, assembleProgramIndex(segs, opts), opts);
     const facts = { reachableDefs: new Set(["a"]), reachableRoots: new Map([[modApp, [1]]]), shadowWrites: ["x"] };
@@ -523,7 +523,7 @@ describe("incremental assemble parity: cached vs cold byte-exactness", () => {
         undo.push([i, was]);
         if (mods.has(i)) segs.set(key(i), build(mods, i)); else segs.delete(key(i));
       }
-      const opts = { entryModule: key(0) }, next = assembleProgramIndex(segs, opts, prev), cold = assembleProgramIndex(segs, opts);
+      const opts = { entryModules: [key(0)] }, next = assembleProgramIndex(segs, opts, prev), cold = assembleProgramIndex(segs, opts);
       const at = `LITH_DIFF_SEED=${seed}, step ${step}: ${done.join(", ")}`;
       assert.ok(Buffer.from(viewUint8(next.sharedBacking(false))).equals(Buffer.from(viewUint8(cold.sharedBacking(false)))), at);
       assert.deepEqual([...next.evalEdges], [...cold.evalEdges], at);

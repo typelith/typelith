@@ -49,9 +49,7 @@ export interface GlobalDeclEntry {
 }
 
 export interface AssembleDeclsOptions {
-  /** The single entry module (its runtime exports are collected first, main first). */
-  readonly entryModule?: ModuleKey | undefined;
-  /** Multiple entry modules (if given, their exports are collected in order, main first). */
+  /** The entry modules (their exports are collected in order, main first). */
   readonly entryModules?: readonly ModuleKey[] | undefined;
   /** Targets of static Worker edges; each gets its own program entry. */
   readonly workerModules?: readonly ModuleKey[] | undefined;
@@ -118,11 +116,7 @@ export function normalizeSegmentMap(
   return map;
 }
 
-// ---- 3. Dynamic import() scan and module order ----
-
-function isDtsModuleKey(mod: ModuleKey): boolean {
-  return mod.endsWith(".d.ts") || mod.endsWith(".d.mts") || mod.endsWith(".d.cts");
-}
+// ---- 3. Module order ----
 
 interface ModuleOrders {
   readonly evalEdges: ReadonlyMap<ModuleKey, readonly ModuleKey[]>;
@@ -155,7 +149,7 @@ function computeModuleOrders(
   }
   const depsOf = (mod: ModuleKey): readonly ModuleKey[] => codeEdges.get(mod) ?? [];
   const admit = (mod: ModuleKey): boolean => segMap.has(mod);
-  const entryMods = collectEntryModules(codeEdges, opts);
+  const entryMods = opts?.entryModules ?? [];
   const main = entryMods[0];
   const workers = [...new Set((opts?.workerModules ?? []).filter((m) => segMap.has(m) && m !== main))];
   const mainEntries = entryMods.filter((m) => !workers.includes(m));
@@ -959,27 +953,6 @@ function collectCandidateExportNames(
 }
 
 // ---- 6. Entry exports ----
-
-function collectEntryModules(
-  codeEdges: ReadonlyMap<ModuleKey, readonly ModuleKey[]>,
-  opts: AssembleDeclsOptions | undefined,
-): ModuleKey[] {
-  if (opts?.entryModules !== undefined && opts.entryModules.length > 0) {
-    return opts.entryModules.slice();
-  }
-  if (opts?.entryModule !== undefined) {
-    return [opts.entryModule];
-  }
-  if (codeEdges.size <= 1) return [...codeEdges.keys()];
-
-  // Without an explicit entryModule, use the unique root (no incoming edge) of the code graph if there is one.
-  const imported = new Set<ModuleKey>();
-  for (const deps of codeEdges.values()) {
-    for (let i = 0; i < deps.length; i++) imported.add(deps[i]!);
-  }
-  const roots = [...codeEdges.keys()].filter((m) => !imported.has(m) && !isDtsModuleKey(m));
-  return roots.length === 1 ? roots : [];
-}
 
 function collectEntryExports(
   entryMods: readonly ModuleKey[],

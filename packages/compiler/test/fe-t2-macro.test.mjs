@@ -338,7 +338,7 @@ describe("t2-macro: cross-module AssembledProgram class field synthesis, macroDe
     wSvc.addRoot(tbSvc.varStmt(VAR_CONST, tbSvc.ident(sStr, bSchemaCsv), serCallSite));
 
     const segSvc = sealTir(wSvc, ttSvc);
-    const coldProgram = assembleProgramIndex([segBase, segUser, segBarrel, segSvc], { entryModule: modService });
+    const coldProgram = assembleProgramIndex([segBase, segUser, segBarrel, segSvc], { entryModules: [modService] });
 
     // also check that the assembly-time index after zero-copy restore from SharedArrayBuffer across Workers is equivalent
     const tirBackings = new Map([segBase, segUser, segBarrel, segSvc].map((g) => [g.moduleKey, g.backing()]));
@@ -523,7 +523,7 @@ describe("t2-macro: cross-module AssembledProgram class field synthesis, macroDe
     wCon.addRoot(tbCon.exprStmt(callSite));
 
     const segCon = sealTir(wCon, ttCon);
-    const program = assembleProgramIndex([segBox, segSub, segCon], { entryModule: modConsumer });
+    const program = assembleProgramIndex([segBox, segSub, segCon], { entryModules: [modConsumer] });
 
     // also test the plain FrontendHost MacroRunner interface shape (bridged by the expandTypedMacros callback)
     const plainHostMacroRunner = {
@@ -887,7 +887,7 @@ describe("t2-macro + tv-verify-tir closed-loop contract enforcement (TSS0014 / T
     wMain.addRoot(tb.exprStmt(callSite));
 
     const segMain = sealTir(wMain, ttMain);
-    const program = assembleProgramIndex([segSecret, segMain], { entryModule: modMain });
+    const program = assembleProgramIndex([segSecret, segMain], { entryModules: [modMain] });
     const work = WorkSeg.fromTir(segMain);
     const typeTable = TypeTable.fromWords(work.typeWords, (s) => work.strings.get(s));
 

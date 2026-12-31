@@ -72,7 +72,7 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
     const h = sealTir(WorkSeg.createEmpty(helper));
     const w = WorkSeg.createEmpty(worker);
     w.addImport(helper, "value", IMP_VALUE);
-    const index = assembleProgramIndex([m, sealTir(w), h], { entryModule: main, workerModules: [worker] });
+    const index = assembleProgramIndex([m, sealTir(w), h], { entryModules: [main], workerModules: [worker] });
     assert.deepEqual(index.entryModules, [main, worker]);
     assert.deepEqual(index.entryInitOrders, [[main], [helper, worker]]);
     const restored = ProgramIndex.fromBacking(index.sharedBacking(false), new Map([[main, m.backing()], [worker, sealTir(w).backing()], [helper, h.backing()]]));
@@ -91,7 +91,7 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
     const wA = WorkSeg.createEmpty(a);
     wA.addImport(z, "*", IMP_VALUE); // already evaluated: no second visit
     const segs = [sealTir(wA), sealTir(WorkSeg.createEmpty(y)), sealTir(wZ), sealTir(wMain)];
-    const index = assembleProgramIndex(segs, { entryModule: main });
+    const index = assembleProgramIndex(segs, { entryModules: [main] });
     assert.deepEqual(index.initOrder, [y, z, a, main]);
     assert.deepEqual(index.entryInitOrders, [[y, z, a, main]]);
   });
@@ -150,9 +150,9 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
 
     // shuffle the input modules on purpose: initOrder is independent of section order: post-order DFS from the entry over module requests in source order (module-order.ts)
     const prog = assembleAll([segMain, segBarrel, segLazy, segAmbient, segLeaf], {
-      entryModule: modMain,
+      entryModules: [modMain],
     });
-    const shuffled = assembleAll([segLeaf, segAmbient, segLazy, segBarrel, segMain], { entryModule: modMain });
+    const shuffled = assembleAll([segLeaf, segAmbient, segLazy, segBarrel, segMain], { entryModules: [modMain] });
 
     assert.deepEqual(prog.initOrder, [
       modLeaf,    // first module request of barrel
@@ -289,7 +289,7 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
     wChild.addExport("Child", childClsRef);
     const segChild = sealTir(wChild, tChild);
 
-    const prog = assembleAll([segChild, segMid, segBase], { entryModule: modChild });
+    const prog = assembleAll([segChild, segMid, segBase], { entryModules: [modChild] });
 
     // 1. inheritance across the re-exported base
     assert.equal(prog.classes.isSubclassOf(childDef, baseDef), true);
@@ -336,7 +336,7 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
     assert.equal(resolvedPrivHelper?.isPrivate, true);
 
     // 4. LocalProgramTypeContext on this section's table (assembly-time index) with isSubtypeOf of hir/types/subtype.gen.ts and classifyConvert
-    const ctx = localCtx(assembleProgramIndex([segChild, segMid, segBase], { entryModule: modChild }), modChild);
+    const ctx = localCtx(assembleProgramIndex([segChild, segMid, segBase], { entryModules: [modChild] }), modChild);
     const gChildStr = childOfStrLocal;
     const gBaseStr = baseOfStrLocal;
     const gBaseNum = baseOfNumLocal;
@@ -622,7 +622,7 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
     wEntry1.addExport("main", mainRef1);
     const segEntry1 = sealTir(wEntry1, tEntry1);
 
-    const prevIndex = assembleProgramIndex([segStd, segLib, segEntry1], { entryModule: modEntry });
+    const prevIndex = assembleProgramIndex([segStd, segLib, segEntry1], { entryModules: [modEntry] });
     const prevProg = assembleProgram([segStd, segLib, segEntry1], prevIndex);
     const basePoolSize = prevProg.types.size;
     const gNumBase = prevProg.types.toGlobalType(modStd, sNum);
@@ -664,7 +664,7 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
     wEntry2.addExport("main", mainRef2);
     const segEntry2 = sealTir(wEntry2, tEntry2);
 
-    const nextIndex = assembleProgramIndex([segStd, segLib, segEntry2], { entryModule: modEntry }, prevIndex);
+    const nextIndex = assembleProgramIndex([segStd, segLib, segEntry2], { entryModules: [modEntry] }, prevIndex);
     const nextProg = assembleProgram([segStd, segLib, segEntry2], nextIndex, undefined, {
       program: prevProg,
       index: prevIndex,
@@ -672,7 +672,7 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
     });
 
     // 1. the index is computed over these sections, byte-identical to a build without a previous round; the facts reachability reads are unchanged
-    const coldIndex = assembleProgramIndex([segStd, segLib, segEntry2], { entryModule: modEntry });
+    const coldIndex = assembleProgramIndex([segStd, segLib, segEntry2], { entryModules: [modEntry] });
     assert.deepEqual(viewUint8(nextIndex.sharedBacking(false)), viewUint8(coldIndex.sharedBacking(false)));
     assert.ok(nextIndex.sameReachabilityFacts(prevIndex));
     assert.equal(nextIndex.typesOf(modEntry), segEntry2.types);
@@ -788,7 +788,7 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
     wApp.addExport("zooTest", testRef);
     const segApp = sealTir(wApp, tApp);
 
-    const prog = assembleAll([segApp, segBarrel, segBase], { entryModule: modApp });
+    const prog = assembleAll([segApp, segBarrel, segBase], { entryModules: [modApp] });
 
     // export as a SharedArrayBuffer and check magic, 8-byte alignment and backing buffer identity
     const backing = prog.sharedBacking(true);
@@ -859,7 +859,7 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
 
     // 5. subtype judgments on the assembly-time index the Worker restores (declaration table, class headers and each module's TIR section bytes) equal the original's
     const segs5 = [segApp, segBarrel, segBase];
-    const index5 = assembleProgramIndex(segs5, { entryModule: modApp });
+    const index5 = assembleProgramIndex(segs5, { entryModules: [modApp] });
     const workerIndex = ProgramIndex.fromBacking(index5.sharedBacking(true), new Map(segs5.map((g) => [g.moduleKey, g.backing()])));
     const origCtx = localCtx(index5, modApp);
     const workCtx = localCtx(workerIndex, modApp);
@@ -949,7 +949,7 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
     wTop.addExport("Matrix", matrixRef);
     const segTop = sealTir(wTop, tTop);
 
-    const prog = assembleAll([segTop, segLeft, segRight, segRoot], { entryModule: modTop });
+    const prog = assembleAll([segTop, segLeft, segRight, segRoot], { entryModules: [modTop] });
 
     // a diamond export * of one origin must merge to pkg:root.ts#shared; a same-name clash of different origins must return undefined as ESM ambiguity
     assert.equal(
@@ -960,7 +960,7 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
 
     // compound generic base argument projection: Matrix<number> <: Grid<Array<number>> (on the original and after zero-copy restore from SAB)
     const segs6 = [segTop, segLeft, segRight, segRoot];
-    const index6 = assembleProgramIndex(segs6, { entryModule: modTop });
+    const index6 = assembleProgramIndex(segs6, { entryModules: [modTop] });
     const tir6 = new Map(segs6.map((g) => [g.moduleKey, g.backing()]));
     for (const ix of [index6, ProgramIndex.fromBacking(index6.sharedBacking(true), tir6)]) {
       const ctx = localCtx(ix, modTop);
@@ -983,7 +983,7 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
         segs.push(sealTir(seg));
       }
     }
-    const { decls } = assembleAll(segs, { entryModule: key("a59") });
+    const { decls } = assembleAll(segs, { entryModules: [key("a59")] });
     assert.equal(decls.resolveExport(key("a59"), "x"), decls.resolveDef(makeDefKey(key("base"), "x")));
     assert.equal(decls.resolveExport(key("b30"), "y"), decls.resolveDef(makeDefKey(key("b30"), "y")));
     assert.equal(decls.resolveExport(key("a30"), "y"), decls.resolveDef(makeDefKey(key("base"), "y")));
@@ -1019,7 +1019,7 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
     });
     const segPage = sealTir(WorkSeg.createEmpty(modPage), tPage);
 
-    const prog = assembleAll([segPage, segUi], { entryModule: modPage });
+    const prog = assembleAll([segPage, segUi], { entryModules: [modPage] });
     const gUiBtn = prog.types.toGlobalType(modUi, uButtonComp);
     const gPageBtn = prog.types.toGlobalType(modPage, pButtonComp);
     const gNonCall = prog.types.toGlobalType(modUi, uNonCallableGroup);
@@ -1031,7 +1031,7 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
     assert.deepEqual(workerProg.types.getType(gUiBtn), prog.types.getType(gUiBtn));
     assert.equal(workerProg.types.getType(gUiBtn).callSignatures.length, 1);
     // cross-module subtype: the types of module ui are judged after importing page's section table on demand
-    const index7 = assembleProgramIndex([segPage, segUi], { entryModule: modPage });
+    const index7 = assembleProgramIndex([segPage, segUi], { entryModules: [modPage] });
     const ctx7 = localCtx(index7, modPage);
     const lUiBtn = ctx7.importType(modUi, uButtonComp);
     const lNonCall = ctx7.importType(modUi, uNonCallableGroup);
@@ -1073,7 +1073,7 @@ describe("b1-assemble: cross-module declarations, classes, bisimulation types, i
     const boxOfString = box(str);
     const seg = sealTir(work, tt);
 
-    const ctx = localCtx(assembleProgramIndex([seg], { entryModule: mod }), mod);
+    const ctx = localCtx(assembleProgramIndex([seg], { entryModules: [mod] }), mod);
     const instance = ctx.expandIface(boxDef, [str]);
     assert.equal(isSubtypeOf(ctx, instance, boxOfString), true, "Tree<string> nests Tree<string>, not the template Tree<T>");
     assert.equal(isSubtypeOf(ctx, boxOfString, instance), true);
