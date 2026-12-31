@@ -47,7 +47,7 @@ The default is `["esnext", "lith.web", "lith"]`. Naming a library that does not 
 | `lith:path` | POSIX and Windows paths, file URLs |
 | `lith:process` | Arguments, environment, signals, child processes, pseudo terminals, third-party notices |
 | `lith:os` | Host, memory and CPU information |
-| `lith:sockets` | TCP, TLS (`starttls`), Unix domain sockets and Windows named pipes (`connect`, `listen`), UDP (`UDPSocket`) |
+| `lith:sockets` | TCP, TLS (`starttls`), Unix domain sockets and Windows named pipes (`connect`, `listen`), UDP (`UDPSocket`). An Android app that reaches `connect` gets the `INTERNET` permission, also when it only names paths |
 | `lith:dns` | DNS resolution (`resolve`) over OS lookup, UDP, TCP and DNS over TLS |
 | `lith:http` | HTTP/1.1 and HTTP/2 client sessions (`createFetcher`) and server (`serve`), TLS, file responses with ranges, WebSocket upgrade |
 | `lith:worker` | [Threads](#workers) |

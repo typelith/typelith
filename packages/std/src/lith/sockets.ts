@@ -7,8 +7,8 @@ import {
 } from "lith:internal:system";
 import type { DnsServer } from "./dns.js";
 import { __encodeDnsServers } from "./dns-util.js";
-import { formatEndpoint, normalizeAddress } from "./sockets-address.js";
-import { createDeferredSocketStreams, createImmediateSocketStreams, toBytes } from "./sockets-streams.js";
+import { normalizeAddress } from "./sockets-address.js";
+import { createDeferredSocketStreams, createImmediateSocketStreams, infoFromConnection, toBytes, type NativePair, type SocketStreams } from "./sockets-streams.js";
 import { __SocketBase, __SocketListenerBase } from "./sockets-listener.js";
 import { __acquireStreamPairHandoffs } from "../fs/native-io.js";
 
@@ -77,29 +77,6 @@ function isStreamPair(value: unknown): value is ReadableWritablePair<Uint8Array,
   return candidate.readable instanceof ReadableStream && candidate.writable instanceof WritableStream;
 }
 
-function infoFromConnection(conn: SocketConnection): SocketInfo {
-  const uid = conn.peerUid();
-  const pid = conn.peerPid();
-  const sid = conn.peerSid();
-  const peer: SocketPeerIdentity | undefined =
-    uid !== undefined || pid !== undefined || sid !== undefined
-      ? {
-          ...(uid !== undefined ? { uid } : {}),
-          ...(pid !== undefined ? { pid } : {}),
-          ...(sid !== undefined ? { sid } : {}),
-        }
-      : undefined;
-  const alpn = conn.alpn();
-  const localAddress = formatEndpoint(conn.localAddress(), conn.localPort());
-  const remoteAddress = formatEndpoint(conn.remoteAddress(), conn.remotePort());
-  return {
-    ...(remoteAddress !== undefined ? { remoteAddress } : {}),
-    ...(localAddress !== undefined ? { localAddress } : {}),
-    ...(alpn !== "" ? { alpn } : {}),
-    ...(peer !== undefined ? { peer } : {}),
-  };
-}
-
 export interface Socket extends AsyncDisposable {
   readonly readable: ReadableStream<Uint8Array>;
   readonly writable: WritableStream<Uint8Array>;
@@ -121,27 +98,16 @@ class SocketImpl extends __SocketBase implements Socket {
   #allowHalfOpen: boolean;
   #upgradedAlready = false;
 
-  constructor(init: {
-    readable: ReadableStream<Uint8Array>;
-    writable: WritableStream<Uint8Array>;
-    opened: Promise<SocketInfo>;
-    closed: Promise<void>;
-    close: () => Promise<void>;
-    upgraded: boolean;
-    secureTransport: SecureTransport;
-    defaultHost: string;
-    allowHalfOpen: boolean;
-    takeNativeIfUntouched: () => Promise<{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array> } | null>;
-  }) {
-    super(init.defaultHost, init.upgraded, init.takeNativeIfUntouched);
-    this.readable = init.readable;
-    this.writable = init.writable;
-    this.opened = init.opened;
-    this.closed = init.closed;
-    this.upgraded = init.upgraded;
-    this.#closeFn = init.close;
-    this.#secureTransport = init.secureTransport;
-    this.#allowHalfOpen = init.allowHalfOpen;
+  constructor(streams: SocketStreams, upgraded: boolean, secureTransport: SecureTransport, defaultHost: string, allowHalfOpen: boolean) {
+    super(defaultHost, upgraded, streams.takeNativeIfUntouched);
+    this.readable = streams.readable;
+    this.writable = streams.writable;
+    this.opened = streams.opened;
+    this.closed = streams.closed;
+    this.upgraded = upgraded;
+    this.#closeFn = streams.close;
+    this.#secureTransport = secureTransport;
+    this.#allowHalfOpen = allowHalfOpen;
   }
 
   close(): Promise<void> {
@@ -167,35 +133,13 @@ class SocketImpl extends __SocketBase implements Socket {
     const ca = options?.ca ?? "";
     const takeNative = this.__takeNativeIfUntouched;
 
-    const upgrading = (async (): Promise<{
-      readable: ReadableStream<Uint8Array>;
-      writable: WritableStream<Uint8Array>;
-      info: SocketInfo;
-    }> => {
-      const untaken = await takeNative();
-      const pair = untaken ?? { readable: this.readable, writable: this.writable };
+    const upgrading = (async (): Promise<SocketConnection> => {
+      const pair: NativePair = (await takeNative()) ?? { readable: this.readable, writable: this.writable };
       const ids = __acquireStreamPairHandoffs(pair.readable as ReadableStream<unknown>, pair.writable as unknown as WritableStream<unknown>);
-      const tlsConn = await Net.upgradeTlsSocket(ids.readId, ids.writeId, serverName, alpn, ca);
-      return {
-        readable: tlsConn.readable()!,
-        writable: tlsConn.writable()!,
-        info: infoFromConnection(tlsConn),
-      };
+      return Net.upgradeTlsSocket(ids.readId, ids.writeId, serverName, alpn, ca);
     })();
 
-    const streams = createDeferredSocketStreams(upgrading, this.#allowHalfOpen);
-    return new SocketImpl({
-      readable: streams.readable,
-      writable: streams.writable,
-      opened: streams.opened,
-      closed: streams.closed,
-      close: streams.close,
-      upgraded: true,
-      secureTransport: "on",
-      defaultHost: serverName,
-      allowHalfOpen: this.#allowHalfOpen,
-      takeNativeIfUntouched: streams.takeNativeIfUntouched,
-    });
+    return new SocketImpl(createDeferredSocketStreams(upgrading, this.#allowHalfOpen), true, "on", serverName, this.#allowHalfOpen);
   }
 
   [Symbol.asyncDispose](): Promise<void> {
@@ -224,39 +168,12 @@ export function connect(
       const alpn = options?.alpn ? Array.from(options.alpn) : [];
       const ca = options?.ca ?? "";
       const ids = __acquireStreamPairHandoffs(target.readable as ReadableStream<unknown>, target.writable as unknown as WritableStream<unknown>);
-      const connecting = Net.upgradeTlsSocket(ids.readId, ids.writeId, defaultHost, alpn, ca).then((conn) => ({
-        readable: conn.readable()!,
-        writable: conn.writable()!,
-        info: infoFromConnection(conn),
-      }));
-      const streams = createDeferredSocketStreams(connecting, allowHalfOpen);
-      return new SocketImpl({
-        readable: streams.readable,
-        writable: streams.writable,
-        opened: streams.opened,
-        closed: streams.closed,
-        close: streams.close,
-        upgraded: true,
-        secureTransport: "on",
-        defaultHost,
-        allowHalfOpen,
-        takeNativeIfUntouched: streams.takeNativeIfUntouched,
-      });
+      const upgrading = Net.upgradeTlsSocket(ids.readId, ids.writeId, defaultHost, alpn, ca);
+      return new SocketImpl(createDeferredSocketStreams(upgrading, allowHalfOpen), true, "on", defaultHost, allowHalfOpen);
     }
 
     const immediate = createImmediateSocketStreams(target.readable, target.writable, allowHalfOpen);
-    return new SocketImpl({
-      readable: immediate.readable,
-      writable: immediate.writable,
-      opened: Promise.resolve({}),
-      closed: immediate.closed,
-      close: immediate.close,
-      upgraded: false,
-      secureTransport,
-      defaultHost,
-      allowHalfOpen,
-      takeNativeIfUntouched: immediate.takeNativeIfUntouched,
-    });
+    return new SocketImpl(immediate, false, secureTransport, defaultHost, allowHalfOpen);
   }
 
   const addr = normalizeAddress(target, false);
@@ -264,24 +181,8 @@ export function connect(
     if (secureTransport === "on") {
       throw new TypeError("Local IPC sockets do not support secureTransport: 'on' directly; use 'starttls' if needed");
     }
-    const connecting = Net.connectLocalSocket(addr.path).then((conn) => ({
-      readable: conn.readable()!,
-      writable: conn.writable()!,
-      info: infoFromConnection(conn),
-    }));
-    const streams = createDeferredSocketStreams(connecting, allowHalfOpen);
-    return new SocketImpl({
-      readable: streams.readable,
-      writable: streams.writable,
-      opened: streams.opened,
-      closed: streams.closed,
-      close: streams.close,
-      upgraded: false,
-      secureTransport,
-      defaultHost: options?.serverName ?? "",
-      allowHalfOpen,
-      takeNativeIfUntouched: streams.takeNativeIfUntouched,
-    });
+    const streams = createDeferredSocketStreams(Net.connectLocalSocket(addr.path), allowHalfOpen);
+    return new SocketImpl(streams, false, secureTransport, options?.serverName ?? "", allowHalfOpen);
   }
 
   const tls = secureTransport === "on";
@@ -301,24 +202,8 @@ export function connect(
     dns.ports,
     dns.serverNames,
     dns.cas,
-  ).then((conn) => ({
-    readable: conn.readable()!,
-    writable: conn.writable()!,
-    info: infoFromConnection(conn),
-  }));
-  const streams = createDeferredSocketStreams(connecting, allowHalfOpen);
-  return new SocketImpl({
-    readable: streams.readable,
-    writable: streams.writable,
-    opened: streams.opened,
-    closed: streams.closed,
-    close: streams.close,
-    upgraded: tls,
-    secureTransport,
-    defaultHost: serverName,
-    allowHalfOpen,
-    takeNativeIfUntouched: streams.takeNativeIfUntouched,
-  });
+  );
+  return new SocketImpl(createDeferredSocketStreams(connecting, allowHalfOpen), tls, secureTransport, serverName, allowHalfOpen);
 }
 
 class SocketListenerImpl extends __SocketListenerBase implements SocketListener {
@@ -348,19 +233,8 @@ class SocketListenerImpl extends __SocketListenerBase implements SocketListener 
     if (this.#closedFlag) throw new Error("SocketListener is closed");
     const conn = await this.#handle.accept();
     const info = infoFromConnection(conn);
-    const immediate = createImmediateSocketStreams(conn.readable()!, conn.writable()!, this.#allowHalfOpen);
-    return new SocketImpl({
-      readable: immediate.readable,
-      writable: immediate.writable,
-      opened: Promise.resolve(info),
-      closed: immediate.closed,
-      close: immediate.close,
-      upgraded: this.__tls,
-      secureTransport: this.__tls ? "on" : "starttls",
-      defaultHost: "",
-      allowHalfOpen: this.#allowHalfOpen,
-      takeNativeIfUntouched: immediate.takeNativeIfUntouched,
-    });
+    const streams = createImmediateSocketStreams(conn.readable()!, conn.writable()!, this.#allowHalfOpen, info);
+    return new SocketImpl(streams, this.__tls, this.__tls ? "on" : "starttls", "", this.#allowHalfOpen);
   }
 
   async close(): Promise<void> {
