@@ -371,30 +371,6 @@ export abstract class T6CaptureAnalyze {
       const sk = this.work.kindOf(st);
       if (sk === TK_FUNC_DECL) continue;
 
-      if (sk === HK_LET) {
-        const letNode = this.work.at(st, HK_LET);
-        const bindId = readLetBinding(this.work, letNode);
-        const initExpr = readLetInit(this.work, letNode);
-        const bInfo = this.bindInfos.get(bindId);
-
-        if (bInfo !== undefined && bInfo.storage === "local") {
-          bInfo.ownerId = owner.id;
-          bInfo.declContainerId = containerId;
-          bInfo.declSwitchId = switchId;
-          bInfo.declCaseId = caseId;
-          // Note: analyze initExpr first (bInfo.initSeq is still 0, so a self reference in `const f = () => f()` is seen as capturedBeforeInit).
-          if (initExpr !== NO_NODE) {
-            this.analyzeNode(initExpr, owner, containerId, switchId, caseId, enclosingCases);
-          }
-          bInfo.initSeq = this.seqCounter++;
-          bInfo.letWithoutInit = initExpr === NO_NODE;
-          if (bInfo.isPerIter) perIterBinds.push(bInfo);
-        } else {
-          this.analyzeGlobalLet(bInfo, initExpr, owner, containerId, switchId, caseId, enclosingCases);
-        }
-        continue;
-      }
-
       if (sk === HK_LOOP && perIterBinds.length > 0) {
         // Whether a closure / literal member created in the head captures the binding is decided after ALL bodies are analysed
         // (object / class literal members are analysed later, from SEC_DECLS): see markLoopInitCaptures.
@@ -403,23 +379,10 @@ export abstract class T6CaptureAnalyze {
       }
 
       this.analyzeNode(st, owner, containerId, switchId, caseId, enclosingCases);
-    }
-  }
-
-  /** Not a local HK_LET: for module top-level globals, record when the declaration completes (module-level TDZ, t6-tdz.ts) */
-  protected analyzeGlobalLet(
-    bInfo: BindInfo | undefined,
-    initExpr: NodeId,
-    owner: OwnerInfo,
-    containerId: NodeId,
-    switchId: NodeId,
-    caseId: NodeId,
-    enclosingCases: ReadonlyMap<NodeId, NodeId>,
-  ): void {
-    if (initExpr !== NO_NODE) this.analyzeNode(initExpr, owner, containerId, switchId, caseId, enclosingCases);
-    if (bInfo !== undefined && bInfo.storage === "global" && owner.id === OWNER_MODULE) {
-      bInfo.initSeq = this.seqCounter++;
-      bInfo.letWithoutInit = initExpr === NO_NODE;
+      if (sk === HK_LET) {
+        const bInfo = this.bindInfos.get(readLetBinding(this.work, this.work.at(st, HK_LET)));
+        if (bInfo?.storage === "local" && bInfo.isPerIter) perIterBinds.push(bInfo);
+      }
     }
   }
 
@@ -601,18 +564,18 @@ export abstract class T6CaptureAnalyze {
         const bindId = readLetBinding(work, letNode);
         const initExpr = readLetInit(work, letNode);
         const bInfo = this.bindInfos.get(bindId);
-        if (bInfo !== undefined && bInfo.storage === "local") {
+        if (bInfo?.storage === "local") {
           bInfo.ownerId = owner.id;
           bInfo.declContainerId = containerId;
           bInfo.declSwitchId = switchId;
           bInfo.declCaseId = caseId;
-          if (initExpr !== NO_NODE) {
-            this.analyzeNode(initExpr, owner, containerId, switchId, caseId, enclosingCases);
-          }
+        }
+        // Note: analyze initExpr first (bInfo.initSeq is still 0, so a self reference in `const f = () => f()` is seen as capturedBeforeInit).
+        if (initExpr !== NO_NODE) this.analyzeNode(initExpr, owner, containerId, switchId, caseId, enclosingCases);
+        // Of a module-level global: when its declaration completes (module-level TDZ, t6-tdz.ts)
+        if (bInfo?.storage === "local" || bInfo?.storage === "global" && owner.id === OWNER_MODULE) {
           bInfo.initSeq = this.seqCounter++;
           bInfo.letWithoutInit = initExpr === NO_NODE;
-        } else {
-          this.analyzeGlobalLet(bInfo, initExpr, owner, containerId, switchId, caseId, enclosingCases);
         }
         return;
       }
@@ -925,9 +888,6 @@ export abstract class T6CaptureAnalyze {
       if (bInfo.isBoxed) nextFlags |= BIND_FLAG_BOXED;
       if (nextFlags !== bInfo.rawKindAndFlags) {
         this.work.setBindFlags(bInfo.bindId, nextFlags);
-      }
-
-      if (bInfo.isCaptured && !bInfo.isBoxed) {
       }
 
       if (bInfo.isBoxed) {
