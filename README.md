@@ -52,7 +52,7 @@ This installs `lith` for your user, on Linux and on macOS with Apple silicon. [G
 | `packages/std` | The standard library, in TypeScript |
 | other `crates/lith*` | The runtime and native capabilities, in Rust |
 | `packages/lapis*`, `crates/lapis*` | Lapis UI: signals, elements, components, the editor, and the rendering engine |
-| `packages/*` | Capability packages: databases, HTTP/3, camera, notifications, … |
+| `packages/*` | Capability packages: databases, camera, notifications, … |
 | `examples` | Example programs |
 | `formal` | The Lean model and the generators |
 | `tests`, `tools` | Test programs; build scripts and checks |

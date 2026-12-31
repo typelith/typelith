@@ -14,10 +14,6 @@ import { hotSymbols } from "./support/hot-symbols.mjs";
 const root = resolve(import.meta.dirname, "../../..");
 const triple = rustTriple(process.platform, process.arch);
 const prefix = join(root, "out/toolchain", triple);
-const dbCombinations = [
-  [], ["sqlite"], ["postgres"], ["mysql"],
-  ["sqlite", "postgres"], ["sqlite", "mysql"], ["postgres", "mysql"], ["sqlite", "postgres", "mysql"],
-];
 const host = () => createNodeCliHost({ ...process.env, LITH_HOME: prefix });
 /** Makes `h` say why each shard is linked, and returns what it wrote to stderr: the message of a failed comparison. */
 function shardReasons(h) {
