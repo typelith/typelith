@@ -78,7 +78,7 @@ export function lowerStaticAccess(view: ProgramView, mod: MirModule, body: MirBo
     const layout = shapeBase(body.b(d));
     if (body.a(i) === obj && body.fixOperand(i, 0) === layout) return false;
     body.setA(i, obj);
-    body.extra.set(body.b(i), layout);
+    body.writeSlot(i, body.b(i), layout);
     return true;
   }
   if (code !== OP_ELEM_GET && code !== OP_ELEM_SET && code !== OP_PROP_HAS && code !== OP_PROP_GET && code !== OP_PROP_SET) return false;

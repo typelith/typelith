@@ -44,7 +44,7 @@ function upgradeBirths(inst: MirInstance, pointerWidth?: 32 | 64): number {
       if (birthOf(tables, i) !== BIRTH_REGISTER_ZCT || !pairedInc(inst, tables, i)) continue;
       if (code === OP_CLASS_NEW || code === OP_BOX_NEW) body.setB(i, BIRTH_SKIP_ZCT);
       else if (code === OP_OBJ_NEW) body.setA(i, BIRTH_SKIP_ZCT);
-      else body.extra.set(body.b(i), BIRTH_SKIP_ZCT);
+      else body.writeSlot(i, body.b(i), BIRTH_SKIP_ZCT);
       upgradedCount++;
     }
   }

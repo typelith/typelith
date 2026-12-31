@@ -229,7 +229,7 @@ describe("m3-licm-bce (LICM)", () => {
     // the step is p0 * p0 computed in the loop: it does not depend on the induction variable and should be hoisted.
     addCounterLoop(t, () => b.emit(OP_NUM_BINOP, MTY_NUMBER, params[0], params[0], BOP_MUL));
     assert.equal(computeLoops(t.body).length, 1);
-    const text = after(t, (body) => licm(body, VIEW, factsOf(t)));
+    const text = after(t, (body) => licm(body, VIEW, () => factsOf(t)));
     const entry = text.split(/\n(?=b\d)/)[1];
     assert.match(entry, /num\.binop \* v0, v0/);
     assert.match(entry, /const\.num 10/);
@@ -342,7 +342,7 @@ describe("m3-licm-bce (field reads)", () => {
     b.cur = exit;
     b.ret(b.readVar(X));
     t.body.flattenAliases();
-    const text = after(t, (bd) => licm(bd, VIEW, factsOf(t)));
+    const text = after(t, (bd) => licm(bd, VIEW, () => factsOf(t)));
     return text.split(/\n(?=b\d)/)[1];
   }
 
@@ -372,7 +372,7 @@ describe("m3-licm-bce (new preheader)", () => {
     b.jump(header, [b.emit(OP_NUM_BINOP, MTY_NUMBER, x, inv, BOP_ADD)]);
     b.cur = exit;
     b.ret(params[0]);
-    const text = after(t, (body) => licm(body, VIEW, factsOf(t)));
+    const text = after(t, (body) => licm(body, VIEW, () => factsOf(t)));
     // entry → new block (arguments copied) → header; the multiply is in the new block
     const pre = text.split(/\n(?=b\d)/).find((blk) => /num\.binop \* v1, v1/.test(blk));
     assert.ok(pre !== undefined && /^b\d+\(v\d+: number\):/.test(pre), text);
@@ -406,7 +406,7 @@ describe("unbox checks inserted only at M4 (release-facts)", () => {
   it("arithmetic whose operand may be Value is neither hoisted nor deleted as dead, and `x + (-0)` is not folded", () => {
     const { t } = valueParamLoop();
     const reps = [REP_VALUE, REP_F64];
-    const text = after(t, (body) => { gvnFold(body, VIEW, factsOf(t, reps)); licm(body, VIEW, factsOf(t, reps)); });
+    const text = after(t, (body) => { gvnFold(body, VIEW, factsOf(t, reps)); licm(body, VIEW, () => factsOf(t, reps)); });
     const entry = text.split(/\n(?=b\d)/)[1];
     assert.doesNotMatch(entry, /num\.binop/);
     assert.match(text, /num\.binop \* v0, v\d+/);
@@ -415,7 +415,7 @@ describe("unbox checks inserted only at M4 (release-facts)", () => {
 
   it("the same function with an f64 parameter does all three", () => {
     const { t } = valueParamLoop();
-    const text = after(t, (body) => { gvnFold(body, VIEW, factsOf(t)); licm(body, VIEW, factsOf(t)); });
+    const text = after(t, (body) => { gvnFold(body, VIEW, factsOf(t)); licm(body, VIEW, () => factsOf(t)); });
     assert.doesNotMatch(text, /num\.binop \* v0/);
     assert.doesNotMatch(text, /num\.binop \+ v0/);
   });
@@ -445,7 +445,7 @@ describe("unbox checks inserted only at M4 (release-facts)", () => {
     assert.equal(canThrowAfterRepLegalize(VIEW, body, getInst, narrowProvenIdx), false);
 
     // With unproven index, LICM must NOT hoist loop-invariant convert.check above C1 into b0!
-    const textBlocked = after(t, (bd) => licm(bd, VIEW, factsOf(t, [REP_REF, REP_VALUE, REP_VALUE])));
+    const textBlocked = after(t, (bd) => licm(bd, VIEW, () => factsOf(t, [REP_REF, REP_VALUE, REP_VALUE])));
     const entryBlockText = textBlocked.split(/\n(?=b\d)/)[1];
     assert.doesNotMatch(entryBlockText, /convert\.check/, textBlocked);
 
@@ -498,7 +498,7 @@ describe("unbox checks inserted only at M4 (release-facts)", () => {
 
   it("a new preheader inherits the header's unwindBlock", () => {
     const { t, body, tryHead, loopBody, handler } = tryLoop(true);
-    after(t, (bd) => licm(bd, VIEW, factsOf(t)));
+    after(t, (bd) => licm(bd, VIEW, () => factsOf(t)));
     const pre = body.blockOrder().find((blk) => blk !== loopBody && body.instsOf(blk).some((i) => body.op(i) === OP_NUM_BINOP));
     assert.ok(pre !== undefined && pre !== tryHead, "hoisted into the newly created preheader");
     assert.equal(body.unwindBlock(pre), handler);
@@ -507,7 +507,7 @@ describe("unbox checks inserted only at M4 (release-facts)", () => {
   it("when the predecessor outside the loop is not in the header's try (the try's first block is the loop header) no preheader is created and nothing is hoisted (own/exc-deep)", () => {
     const { t, body, loopBody } = tryLoop(false);
     const before = body.blockOrder().length;
-    after(t, (bd) => licm(bd, VIEW, factsOf(t)));
+    after(t, (bd) => licm(bd, VIEW, () => factsOf(t)));
     assert.equal(body.blockOrder().length, before);
     assert.ok(body.instsOf(loopBody).some((i) => body.op(i) === OP_NUM_BINOP));
   });
@@ -575,7 +575,7 @@ describe("m3-licm-bce: a check on the first iteration path is hoisted only withi
   for (const [check, limit] of [["tdz", 0], ["mark", 3], ["tdz", 3], ["convert", 3], ["convert", 0]]) {
     it(`${check}, i < ${limit}: only a guaranteed first check can precede the loop`, () => {
       const { t, body, loopBody } = tryBodyLoop(check, limit, false);
-      after(t, (bd) => licm(bd, VIEW, factsOf(t, [REP_VALUE])));
+      after(t, (bd) => licm(bd, VIEW, () => factsOf(t, [REP_VALUE])));
       const ops = (b) => body.instsOf(b).map(i => body.op(i)).filter(op =>
         [OP_TDZ_CHECK, OP_GLOBAL_GET, OP_TDZ_MARK, OP_CONVERT_CHECK].includes(op));
       const expected = check === "convert" ? [OP_CONVERT_CHECK] : [OP_TDZ_CHECK, OP_GLOBAL_GET];
@@ -590,7 +590,7 @@ describe("m3-licm-bce: a check on the first iteration path is hoisted only withi
     it(`${check === "tdz" ? "tdz.check" : "convert.check"} inside a try in the loop body: not hoisted to a preheader outside the try`, () => {
       const { t, body, handler } = tryBodyLoop(check);
       const code = check === "tdz" ? OP_TDZ_CHECK : OP_CONVERT_CHECK;
-      after(t, (bd) => licm(bd, VIEW, factsOf(t, [REP_VALUE])));
+      after(t, (bd) => licm(bd, VIEW, () => factsOf(t, [REP_VALUE])));
       const homes = body.blockOrder().filter((blk) => body.instsOf(blk).some((i) => body.op(i) === code));
       assert.equal(homes.length, 1);
       assert.equal(body.unwindBlock(homes[0]), handler, "the check left its try region");

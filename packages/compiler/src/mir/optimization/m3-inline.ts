@@ -63,7 +63,7 @@ export type CopiedAllocation = (caller: MirInstance, copy: number, callee: MirIn
  * `copied`: told about each copied allocation.
  */
 export function inlineSmall(
-  view: ProgramView, caller: MirInstance, funcs: ReadonlyMap<string, MirInstance>, narrow: ProvenNarrow,
+  view: ProgramView, caller: MirInstance, funcs: ReadonlyMap<string, MirInstance>, narrowOf: () => ProvenNarrow,
   options: { hof?: ClosedWorldPlan; only?: ReadonlySet<number>; inlineCallbacks?: boolean; copied?: CopiedAllocation | undefined },
 ): number {
   const body = caller.func.body;
@@ -106,6 +106,8 @@ export function inlineSmall(
   };
   let callerSize = sizeOf(caller);
   let count = 0;
+  // Of the body as it was: asked for by the first call that is copied, before its first edit
+  let callerFacts: ProvenNarrow | undefined;
   interface CalleeFacts {
     readonly size: number;
     valuelessReturn: boolean | undefined;
@@ -159,6 +161,7 @@ export function inlineSmall(
     if (body.result(i) >= 0 && !voidCallee && declared !== REP_VOID && (declared !== sig.ret ||
       (facts.valuelessReturn ??= src.blockOrder().some(b => src.termOp(b) === T_RETURN && src.termVal(b) < 0)))) return;
     if (args.length > fn.params.length) return;
+    const narrow = (callerFacts ??= narrowOf());
     // Missing arguments (optional parameters) are filled with undefined, as m4-lower-open-poly padDirectCalls does for direct calls
     for (let k = args.length; k < fn.params.length; k++) {
       const u = body.newValue(VK_INST, MTY_UNDEFINED, -1);
@@ -411,7 +414,7 @@ function cloneCall(
         const id = src.fixOperand(j, 0);
         const shape = shapeRead ? src.extra.get(shapeBase(id)) : id;
         const layout = caller.module.internShape(callee.module.shapeNames(shape).map(s => caller.module.internString(s)));
-        body.extra.set(argB, shapeRead ? shapeBase(body.allocExtra([layout])) : layout);
+        body.writeSlot(copy, argB, shapeRead ? shapeBase(body.allocExtra([layout])) : layout);
       }
     }
     const term = src.termOp(b);

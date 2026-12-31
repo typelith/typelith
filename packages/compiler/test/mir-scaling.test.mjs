@@ -359,7 +359,7 @@ describe("M1–M4 algorithmic complexity & soundness regressions", () => {
       loopBody.flattenAliases();
     }
     // Hoists both loop-invariant constants (`OP_CONST_BOOL` and `numConst(1)`) out of each of the 30 loops = 60
-    assert.equal(licm(loopBody, { types }, () => true), 60);
+    assert.equal(licm(loopBody, { types }, () => () => true), 60);
 
     // 2. inlineSmall caches callee liveSize (1 blockOrder walk across 40 calls) & legalizeRep caches calleeSig (2 decl lookups across 40 calls)
     const mod = new MirModule("demo:calls.ts", types);
@@ -414,7 +414,7 @@ describe("M1–M4 algorithmic complexity & soundness regressions", () => {
     let calleeBlockWalks = 0;
     const origBO = calleeInst.func.body.blockOrder.bind(calleeInst.func.body);
     calleeInst.func.body.blockOrder = () => { calleeBlockWalks++; return origBO(); };
-    inlineSmall(view, callerInst, funcs, () => true, {});
+    inlineSmall(view, callerInst, funcs, () => () => true, {});
     assert.equal(calleeBlockWalks, 1);
 
     declLookups = 0;

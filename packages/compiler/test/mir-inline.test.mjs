@@ -164,7 +164,7 @@ test("constant projections forward the original element and the literal length",
   body.setTerm(block, T_RETURN, item, -1, -1);
 
   const types = { getType: () => undefined };
-  assert.equal(scalarReplaceArrays(body, { types }, () => false), 1);
+  assert.equal(scalarReplaceArrays(body, { types }, () => () => false), 1);
   body.flattenAliases();
   assert.equal(body.termVal(block), value);
   const constant = body.valueDef(length);

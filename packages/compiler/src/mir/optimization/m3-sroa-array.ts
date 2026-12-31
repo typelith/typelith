@@ -47,8 +47,10 @@ export function receiverIgnored(view: ProgramView, mod: MirModule, body: MirBody
   return v => ignores(v, new Set());
 }
 
-export function scalarReplaceArrays(body: MirBody, view: ProgramView, narrow: ProvenNarrow, fates?: AllocationFates, receiverUnused: (elem: number) => boolean = () => false): number {
+export function scalarReplaceArrays(body: MirBody, view: ProgramView, narrowOf: () => ProvenNarrow, fates?: AllocationFates, receiverUnused: (elem: number) => boolean = () => false): number {
   const uses = computeUseCounts(body);
+  let facts: ProvenNarrow | undefined;
+  const narrow: ProvenNarrow = (v) => (facts ??= narrowOf())(v);
   const unboxedNumber = (v: number): boolean => narrow(v) && repOfType(view.types, body.valueType(v)) === REP_F64;
   const arrays = new Map<number, { elems: number[]; length: number; reads: { result: number; index?: number; key?: number }[]; calls: number[] }>();
   for (const block of body.blockOrder()) {
