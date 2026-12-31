@@ -4,7 +4,7 @@ import { checkResults, records } from '../gates/acceptance.mjs';
 import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { copyFileSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { TEMP } from '../lib/temp-dir.mjs';
 import * as ts from '../lib/typescript.mjs';
 import { nodePlan, cargoPlan, discoverCargo, exactlyOnce, selectedTests, testDiscovery, tracked } from '../gates/test-files.mjs';
@@ -42,6 +42,12 @@ test('a nested tracked test cannot disappear from the plan or run twice', () => 
     assert.throws(() => pick("tools/test/no-such.test.mjs"), /is not a tracked Node test/);
     assert.throws(() => pick("tools/test/inspector-session.test.mjs"), /--step compiler\/inspector/);
   } finally { process.env.PATH = path; }
+  // and so is a suite that does not exist, with or without files
+  for (const files of [[], ["--files", "tools/test/gate-coverage.test.mjs"]]) {
+    const { status, stdout, stderr } = spawnSync(process.execPath, ["--no-warnings", join(root, "tools/gates.mjs"), "--step", "node-tests", ...files], { encoding: "utf8" });
+    assert.deepEqual([status, stdout], [2, ""]);
+    for (const { id } of SUITES) assert.ok(stderr.split("\n")[0].split(/[ ,]+/).includes(id), id);
+  }
   const file = 'packages/p/test/ui/nested/new.test.mjs';
   write(dir.path, file, '');
   for (const args of [['init', '-q'], ['add', file]]) execFileSync('git', args, { cwd: dir.path });

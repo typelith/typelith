@@ -39,7 +39,7 @@ function parseOptions(argv) {
   if (json && !explain) return "--json goes with --explain";
   if (files && (!files.length || changed)) return "--files takes test files, and not --changed";
   const suite = step && suiteById(step);
-  if (step && !suite) return `no suite ${step}: see --list`;
+  if (step && !suite) return `no suite ${step}, nothing ran. There are: ${SUITES.map(({ id }) => id).join(", ")}`;
   options.tier ??= suite?.when ?? (files ? undefined : "check"); // that of the files, once their suites are known
   if (suite && !inTier(suite, options.tier)) return `--tier ${options.tier} does not have ${step}`;
   return options;
