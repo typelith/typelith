@@ -1,3 +1,4 @@
+import { pushTo } from "../../hir/tree/arrays.ts";
 import { objectValueSlot } from "./m5-object-slot.ts";
 import { isInternalKey, WELLKNOWN_KEY_PREFIX } from "../../hir/ids.ts";
 // @typelith/compiler/emit: the single source of truth for runtime object members. All tables in the program root dispatched by ObjectHeader.type_id (property read / write / in
@@ -437,12 +438,7 @@ export function shapeFieldsOf(input: TableInput, name: string): readonly ShapeFi
     const built = new Map<string, ShapeFieldHit[]>(); // detour-ok: pure derived index on TableInput.shapes
     for (const s of input.shapes) {
       for (const f of s.fields) {
-        let list = built.get(f.name);
-        if (list === undefined) {
-          list = [];
-          built.set(f.name, list);
-        }
-        list.push({ typeId: s.typeId, slot: f.slot });
+        pushTo(built, f.name, { typeId: s.typeId, slot: f.slot });
       }
     }
     input.shapeFields = built;

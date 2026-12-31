@@ -28,7 +28,7 @@ import { shapeSlot } from "../legalization/m4-lower-open-poly.ts";
 import { stackRanks } from "../optimization/m3-stack-reuse.ts";
 import { classSlotReps, objectFieldSlot } from "../ir/object-layout.ts";
 import { slotRep } from "../legalization/m4-legalize-rep.ts";
-import { pushAll } from "../../hir/tree/arrays.ts";
+import { pushAll, pushTo } from "../../hir/tree/arrays.ts";
 
 /** The result of call-like opcodes may be omitted (void callee, or nobody uses it). */
 const OPTIONAL_RESULT: readonly number[] = [OP_CALL, OP_SEND_TABLE, OP_INTRINSIC, OP_CALL_CLOSURE];
@@ -66,9 +66,7 @@ export function verifyFunc(mod: MirModule, fn: MirFunc, stage: MirStage): string
     instPos.set(i, k);
     if (body.op(i) !== OP_TDZ_CHECK) return;
     const g = body.a(i);
-    const checks = tdz.get(g);
-    if (checks === undefined) tdz.set(g, [i]);
-    else checks.push(i);
+    pushTo(tdz, g, i);
   });
   const params = new Set(fn.env >= 0 ? [...fn.params, fn.env] : fn.params);
   let tables: CertBody | undefined;
@@ -131,8 +129,7 @@ export function verifyFunc(mod: MirModule, fn: MirFunc, stage: MirStage): string
   // Blocks of nested try point to the inner handler (≠ -1) and do not count.
   const normalPreds = new Map<number, number[]>();
   for (const b of live) for (const t of body.edgeTargets(b)) {
-    const list = normalPreds.get(t);
-    if (list === undefined) normalPreds.set(t, [b]); else list.push(b);
+    pushTo(normalPreds, t, b);
   }
   for (const b of live) {
     const ps = normalPreds.get(b) ?? [];

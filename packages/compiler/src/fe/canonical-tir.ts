@@ -1,5 +1,6 @@
 // @typelith/compiler/fe: what a checker writes about types has one form, whoever wrote it. Both clients pass every new segment through here.
 
+import { pushTo } from "../hir/tree/arrays.ts";
 import { compareLex, isSharedBuffer, NO_DEF, type AlignedBuffer8, type LocalTypeId, type Sha256Hex, type StrId } from "../hir/ids.ts";
 import { Sha256 } from "../hir/shared/hash.ts";
 import { DECL_CLASS, defRefIndex, isImportDefRef, type TreeSeg } from "../hir/tree/segment.ts";
@@ -43,9 +44,7 @@ export function declHashOf(hash: Sha256Hex, seg: TreeSeg): Sha256Hex {
   for (let i = 0; i < seg.declCount; i++) {
     const owner = seg.getDecl(i).ownerDecl;
     if (owner < 0) continue;
-    const of = members.get(owner);
-    if (of === undefined) members.set(owner, [i]);
-    else of.push(i);
+    pushTo(members, owner, i);
   }
   for (let i = 0; i < seg.exportCount; i++) {
     const { exportName, targetDef } = seg.getExport(i);

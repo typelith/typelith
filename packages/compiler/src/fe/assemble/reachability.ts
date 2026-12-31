@@ -1,3 +1,4 @@
+import { pushTo } from "../../hir/tree/arrays.ts";
 import { SelectorDemands, type AccessKind } from "../../hir/types/receiver-demand.ts";
 // Post-t6 DefKey closure. Declaration lookup keeps the complete cached HIR universe;
 // only executable references contribute edges and initialization order.
@@ -241,9 +242,7 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
       return false;
     };
     const wait = (name: string, def: DefKey, isStatic: boolean, kind: number): void => {
-      let waiting = pendingMembers.get(name);
-      if (waiting === undefined) pendingMembers.set(name, waiting = []);
-      waiting.push([def, decl.moduleKey, isStatic, kind]);
+      pushTo<string, [DefKey, ModuleKey, boolean, number]>(pendingMembers, name, [def, decl.moduleKey, isStatic, kind]);
     };
     for (const [name, target] of libraryObjects().get(cls) ?? []) {
       if (target.kind !== "function") continue;
@@ -429,9 +428,7 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
       if (init === undefined) continue;
       if ("global" in init.target) {
         lazy.add(n);
-        const chain = initializers.get(init.target.global);
-        if (chain === undefined) initializers.set(init.target.global, [[seg, n]]);
-        else chain.push([seg, n]);
+        pushTo<string, [TreeSeg, NodeId]>(initializers, init.target.global, [seg, n]);
       } else if (init.declares) {
         lazy.add(n);
         locals.set(init.target.local, [n]);

@@ -61,7 +61,7 @@ import {
 } from "../ir/m5-mangle.ts";
 import { RAISE_RANGE_ERROR, RAISE_REFERENCE_ERROR } from "../ir/m5-support.ts";
 import { NUM_GOFF, NUM_GOFF_TDZ, NUM_PRE, NUM_PRE_END, NUM_SLOT, NUM_TYID, type UnitBuilder } from "../ir/m5-unit.ts";
-import { pushAll } from "../../hir/tree/arrays.ts";
+import { pushAll, pushTo } from "../../hir/tree/arrays.ts";
 
 const BINOP: ReadonlyMap<number, string> = new Map([[BOP_ADD, "fadd"], [BOP_SUB, "fsub"], [BOP_MUL, "fmul"]]);
 const RELATION: ReadonlyMap<number, string> = new Map([[BOP_LT, "lt"], [BOP_LE, "le"], [BOP_GT, "gt"], [BOP_GE, "ge"]]);
@@ -449,9 +449,7 @@ export class FuncEmitter {
         for (let k = 0; k < outEdges.length; k++) {
           const e = outEdges[k]!;
           if (body.blockParams(e.target).length === 0 || (via[k]! >= 0 && via[k] !== k)) continue;
-          let list = incomingByTarget.get(e.target);
-          if (list === undefined) incomingByTarget.set(e.target, (list = []));
-          list.push({ label: via[k] === k ? `bb${b}.e${k}` : endLbl, rawArgs: e.args, versioned });
+          pushTo(incomingByTarget, e.target, { label: via[k] === k ? `bb${b}.e${k}` : endLbl, rawArgs: e.args, versioned });
         }
       }
     }
@@ -460,9 +458,7 @@ export class FuncEmitter {
     const landingPads = order.filter(b => cg.excTargets.has(`lp${b}`));
     for (const b of landingPads) {
       if (body.blockParams(b).length > 0) {
-        let list = incomingByTarget.get(b);
-        if (list === undefined) incomingByTarget.set(b, (list = []));
-        list.push({ label: `catch${b}`, catchVal: `%ex${b}` });
+        pushTo(incomingByTarget, b, { label: `catch${b}`, catchVal: `%ex${b}` });
       }
     }
     const out: string[] = [];

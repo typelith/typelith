@@ -1,3 +1,4 @@
+import { pushTo } from "../../hir/tree/arrays.ts";
 import { compareLex } from "../../hir/ids.ts";
 import { entryOrders, evalRequests, moduleEvalOrder } from "./module-order.ts";
 // @typelith/compiler/fe assemble step 1: resolve imports and exports across modules (through export * and renaming re-export
@@ -263,9 +264,7 @@ function buildModuleDeclChunk(mod: ModuleKey, seg: ReadableSeg): ModuleDeclChunk
     if (d.kind !== DECL_IFACE) localDefIndex.set(defKey, i);
     else ifaces.set(defKey, i);
     if (d.ownerDecl >= 0) {
-      let list = membersByOwnerDecl.get(d.ownerDecl);
-      if (list === undefined) membersByOwnerDecl.set(d.ownerDecl, (list = []));
-      list.push(i);
+      pushTo(membersByOwnerDecl, d.ownerDecl, i);
     }
   }
   return { seg, moduleKey: mod, decls, localDefIndex, ifaces, membersByOwnerDecl };
@@ -618,9 +617,7 @@ export class GlobalDeclTable {
       for (let id = 1; id <= this.size; id++) {
         const owner = this.getDecl(asGlobalDeclId(id))!.ownerId;
         if (owner === NO_GLOBAL_DECL) continue;
-        let list = map.get(owner);
-        if (list === undefined) map.set(owner, (list = []));
-        list.push(asGlobalDeclId(id));
+        pushTo(map, owner, asGlobalDeclId(id));
       }
       this.membersByOwner = map;
     }
@@ -663,9 +660,7 @@ export class GlobalDeclTable {
       this.viewIdsByModule = new Map();
       for (let id = 1; id <= this.size; id++) {
         const mKey = v.strings.get(asStrId(v.words[v.declRowsOff + (id - 1) * DECL_ROW_STRIDE + 1]!)) as ModuleKey;
-        const ids = this.viewIdsByModule.get(mKey);
-        if (ids === undefined) this.viewIdsByModule.set(mKey, [asGlobalDeclId(id)]);
-        else ids.push(asGlobalDeclId(id));
+        pushTo(this.viewIdsByModule, mKey, asGlobalDeclId(id));
       }
     }
     return this.viewIdsByModule.get(moduleKey) ?? [];
@@ -873,8 +868,7 @@ function staleExports(summaries: ReadonlyMap<ModuleKey, ModuleExportSummary>, ol
   if (stale.size === 0) return stale;
   const users = new Map<ModuleKey, ModuleKey[]>(); // detour-ok: the re-export edges of this comparison, turned round
   const use = (from: ModuleKey, to: ModuleKey): void => {
-    const list = users.get(to);
-    if (list === undefined) users.set(to, [from]); else list.push(from);
+    pushTo(users, to, from);
   };
   for (const [mod, s] of summaries) {
     for (const to of s.starTargets) use(mod, to);

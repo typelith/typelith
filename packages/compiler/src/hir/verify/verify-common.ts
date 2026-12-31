@@ -1,5 +1,6 @@
 // Diagnostic codes, the diagnostic contract and helpers for side tables and shapes, shared by the TIR verifier (verify.ts) and the HIR verifier (verify-hir.ts).
 
+import { pushTo } from "../../hir/tree/arrays.ts";
 import {
   NO_NODE, NO_TYPE, asBindingId, asDefRef, asLocalTypeId, asNodeId, type ExpansionId, type LocalTypeId, type ModuleKey,
   type NodeId,
@@ -402,9 +403,7 @@ export function verifyCommonSideTables(
       } else if (bindKind === BIND_IMPORT && !isImportDefRef(asDefRef(ownerOrDef))) {
         onRefErr(`SEC_BINDS[${bIdx}] is BIND_IMPORT but ownerOrDef ${ownerOrDef} is not in SEC_IMPORTS`);
       } else {
-        let list = defToBinds.get(ownerOrDef);
-        if (list === undefined) { list = []; defToBinds.set(ownerOrDef, list); }
-        list.push(bIdx);
+        pushTo(defToBinds, ownerOrDef, bIdx);
       }
     }
 

@@ -1,3 +1,4 @@
+import { pushTo } from "../../hir/tree/arrays.ts";
 import { numericSemantics } from "../../util/numeric-semantics.ts";
 import { indexIncomingEdges } from "../analysis/derived.ts";
 // Pass 12 `m3-narrow-int` (release only): integer range analysis that turns number values proven to be "always an integer in [-2^53, 2^53]"
@@ -157,9 +158,7 @@ export function narrowInts(body: MirBody, view: Pick<ProgramView, "types" | "tar
   for (const b of cfg.rpo) {
     const up = cfg.idom.get(b);
     if (up === undefined || up === b) continue;
-    let list = domKids.get(up);
-    if (list === undefined) { list = []; domKids.set(up, list); }
-    list.push(b);
+    pushTo(domKids, up, b);
   }
   const condsAt = new Map<number, Map<number, ValCondLink>>(); // detour-ok: block -> (value -> dominating condition chain head)
   const active = new Map<number, ValCondLink>(); // detour-ok: incremental push/pop condition stack during dominator DFS

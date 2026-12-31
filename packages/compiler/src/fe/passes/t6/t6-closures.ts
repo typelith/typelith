@@ -1,3 +1,4 @@
+import { pushTo } from "../../../hir/tree/arrays.ts";
 import { ensureFunctionDecl } from "../../shared/function-decl.ts";
 // @typelith/compiler/fe t6-closures pass (the last pass of TIR -> HIR):
 // 1) input is the output of t6-classes;
@@ -264,12 +265,7 @@ class T6ClosuresPass extends T6CaptureAnalyze {
 
       if (rec.ownerOrDef > 0) {
         const ref = asDefRef(rec.ownerOrDef);
-        let list = this.defToBinds.get(ref);
-        if (list === undefined) {
-          list = [];
-          this.defToBinds.set(ref, list);
-        }
-        list.push(bId);
+        pushTo(this.defToBinds, ref, bId);
 
         if (isImportDefRef(ref) || lowKind === BIND_IMPORT) {
           storage = "global";

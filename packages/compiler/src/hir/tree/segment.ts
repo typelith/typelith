@@ -1,5 +1,6 @@
 // Segments: the sealed, read-only TreeSeg, the mutable WorkSeg, and their flat side tables.
 
+import { pushTo } from "./arrays.ts";
 import { growI32 } from "../types/int-tuples.ts";
 import { sha256Bytes } from "../shared/hash.ts";
 import { TypeTable } from "../types/types.ts";
@@ -1342,12 +1343,7 @@ export class WorkSeg implements ReadableSeg {
     const start = off as number;
     if (start <= 0 || len <= 0) return;
     this.extraBuf.fill(0, start, start + len);
-    let bucket = this.extraHoles.get(len);
-    if (bucket === undefined) {
-      bucket = [];
-      this.extraHoles.set(len, bucket);
-    }
-    bucket.push(start);
+    pushTo(this.extraHoles, len, start);
   }
 
   extraAt(index: number): number {

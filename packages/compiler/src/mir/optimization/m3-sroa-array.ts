@@ -1,4 +1,5 @@
 // Scalar-replace a literal array when every use is an immutable projection.
+import { pushTo } from "../../hir/tree/arrays.ts";
 import { joinF64, splitF64 } from "../../hir/tree/ops.ts";
 import { BOP_EQ } from "../../hir/schema.ts";
 import { DECL_FUNC } from "../../hir/tree/segment.ts";
@@ -23,9 +24,7 @@ export function receiverIgnored(view: ProgramView, mod: MirModule, body: MirBody
     if (incoming === undefined) {
       incoming = new Map();
       for (const b of body.blockOrder()) for (const e of body.edges(b)) body.blockParams(e.target).forEach((p, k) => {
-        const list = incoming!.get(p);
-        if (list === undefined) incoming!.set(p, [e.args[k]!]);
-        else list.push(e.args[k]!);
+        pushTo(incoming!, p, e.args[k]!);
       });
     }
     return body.handlerBlocks().has(body.valueDef(param)) ? [] : incoming.get(param) ?? [];

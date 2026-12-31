@@ -17,6 +17,7 @@
 // and the direct entry checks it and takes the exception exit. Integer arguments are checked by the decoding rules of status-out (finite, integral, in range), else the same TypeError.
 // Applies to any app module; no package names are recognized.
 
+import { pushTo } from "../../hir/tree/arrays.ts";
 import { readOnlyDataSection } from "../../driver/toolchain/toolchain.ts";
 import { compareLex, makeDefKey, type ModuleKey } from "../../hir/ids.ts";
 import { calleeSig, type DirectSig } from "../../mir/legalization/m4-legalize-rep.ts";
@@ -236,9 +237,7 @@ export function nativeEntriesOf(view: ProgramView, b: NativeBindings | undefined
     for (const pair of b.entries) {
       const modKey = view.decl(pair[0])?.moduleKey;
       if (modKey === undefined) continue;
-      let list = grouped.get(modKey);
-      if (list === undefined) grouped.set(modKey, (list = []));
-      list.push(pair);
+      pushTo(grouped, modKey, pair);
     }
     for (const list of grouped.values()) list.sort((x, y) => compareLex(x[0], y[0]));
     byView.set(view, grouped);

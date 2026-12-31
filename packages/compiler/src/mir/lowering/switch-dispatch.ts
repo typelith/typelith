@@ -12,6 +12,8 @@
 // Keys whose hashes collide get a short strict-equality chain under their hash instead of a trampoline. Equal strings have equal
 // hashes, so a hash outside the table is a miss without any comparison.
 
+import { pushTo } from "../../hir/tree/arrays.ts";
+
 /** Strings with fewer keys compare one by one. */
 export const HASH_DISPATCH_MIN_KEYS = 4;
 
@@ -61,9 +63,7 @@ export function stringDispatch(sink: DispatchSink, root: number, keys: readonly 
   const byHash = new Map<number, number[]>();
   keys.forEach((key, k) => {
     const h = stringHashI32(key);
-    const list = byHash.get(h);
-    if (list === undefined) byHash.set(h, [k]);
-    else list.push(k);
+    pushTo(byHash, h, k);
   });
   const h = sink.hash(root);
   const groups = [...byHash].sort((a, b) => a[0] - b[0]);

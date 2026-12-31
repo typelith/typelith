@@ -8,6 +8,7 @@
 // Greatest fixpoint: every candidate starts as "returns nothing"; one with a return that may carry a value leaves the set, and so
 // does every function that returns its result.
 
+import { pushTo } from "../../hir/tree/arrays.ts";
 import { FK_CTOR, FK_INIT, type MirBody, type MirFunc, type MirModule } from "../ir/body.ts";
 import { computeCfg } from "../analysis/derived.ts";
 import { intrinsicInfo } from "../lowering/intrinsics.ts";
@@ -40,9 +41,7 @@ export function returnsNothing(view: ProgramView, mods: readonly MirModule[]): R
       continue;
     }
     for (const callee of callees) {
-      const list = forwarders.get(callee);
-      if (list === undefined) forwarders.set(callee, [key]);
-      else list.push(key);
+      pushTo(forwarders, callee, key);
     }
   }
   while (work.length > 0) {

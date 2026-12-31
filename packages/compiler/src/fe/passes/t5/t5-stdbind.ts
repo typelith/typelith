@@ -16,6 +16,7 @@
 // the implementation's type parameters differ from the lib signature's, so rewritten calls carry no type arguments (class construction keeps them: lib class and implementation class are the same type).
 // No node:* dependency, no TS enum, no mutable module state.
 
+import { pushTo } from "../../../hir/tree/arrays.ts";
 import { NO_TYPE, splitDefKey, type BindingId, type DefKey, type DefRef, type ExprId, type LocalTypeId, type ModuleKey, type NodeId, type StmtId } from "../../../hir/ids.ts";
 import type { HirEditor } from "../../../hir/tree/ops.ts";
 import { CONV_CHECK, VAR_CONST } from "../../../hir/schema.ts";
@@ -224,9 +225,7 @@ export class StdBinder {
     const owners = new Set<string>();
     const objects: LocalTypeId[] = [];
     const add = (o: string, t: LocalTypeId): void => {
-      const list = out.get(o);
-      if (list === undefined) out.set(o, [t]);
-      else list.push(t);
+      pushTo(out, o, t);
     };
     for (let i = 0; i < members.length; i++) {
       owners.clear();

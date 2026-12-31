@@ -1,3 +1,4 @@
+import { pushTo } from "../../hir/tree/arrays.ts";
 import { compareLex } from "../../hir/ids.ts";
 // @typelith/compiler/fe assemble step 3: ProgramTypePool, the cross-module type merge pool.
 // Merges anonymous structural types and isomorphic recursive cycles by bisimulation partition refinement with Int32Array
@@ -264,12 +265,7 @@ function buildStructuralTypeIndex(
   for (let gid = 1; gid <= size; gid++) {
     if (inCycle[gid] !== 0) {
       const sc = shallowClsByGid[gid]!;
-      let list = cyclicByShallowCls.get(sc);
-      if (list === undefined) {
-        list = [];
-        cyclicByShallowCls.set(sc, list);
-      }
-      list.push(asProgramTypeId(gid));
+      pushTo(cyclicByShallowCls, sc, asProgramTypeId(gid));
     }
   }
 
@@ -534,12 +530,7 @@ export class ProgramTypePool {
       fileStructure(deltaInterner, deltaSlotToGid, sigVec, gid);
       for (let k = 0; k < childVec.len; k++) {
         if (childVec.buf[k]! > root.size) {
-          let cycList = deltaCyclicByShallow.get(sCls);
-          if (cycList === undefined) {
-            cycList = [];
-            deltaCyclicByShallow.set(sCls, cycList);
-          }
-          cycList.push(asProgramTypeId(gid));
+          pushTo(deltaCyclicByShallow, sCls, asProgramTypeId(gid));
           break;
         }
       }
@@ -749,12 +740,7 @@ export class ProgramTypePool {
           newlyAllocatedInComp.push({ u, gid });
 
           const sc = dirtyShallow[u]!;
-          let list = deltaCyclicByShallow.get(sc);
-          if (list === undefined) {
-            list = [];
-            deltaCyclicByShallow.set(sc, list);
-          }
-          list.push(asProgramTypeId(gid));
+          pushTo(deltaCyclicByShallow, sc, asProgramTypeId(gid));
         }
         dirtyToGlobal[u] = gid;
       }

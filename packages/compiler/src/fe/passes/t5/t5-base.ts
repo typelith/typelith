@@ -3,6 +3,7 @@
 // t5-containers.ts (T5Containers), call typing in t5-calls.ts (T5Binder).
 // No node:* dependency, no TS enum, no constructor parameter properties, no mutable module state.
 
+import { pushTo } from "../../../hir/tree/arrays.ts";
 import { libAliasesOf } from "../../assemble/stdlib.ts";
 import { NO_DEF, NO_NODE, NO_TYPE, asBindingId, asDefRef, asExprId, asNodeId, asStmtId, asStrId, splitDefKey, type DefKey, type DefRef, type ExprId, type LocalTypeId, type NodeId, type StmtId, type ModuleKey, type StrId, type BindingId } from "../../../hir/ids.ts";
 import {
@@ -181,9 +182,7 @@ export abstract class T5Base {
     for (let j = 0; j < work.declCount; j++) {
       const body = work.getDecl(j).bodyNode;
       if (body === NO_NODE) continue;
-      const refs = this.pendingDeclBodies.get(body);
-      if (refs) refs.push(makeLocalDefRef(j));
-      else this.pendingDeclBodies.set(body, [makeLocalDefRef(j)]);
+      pushTo(this.pendingDeclBodies, body, makeLocalDefRef(j));
     }
     const rCount = work.rootCount();
     if (rCount > 0) {
@@ -299,9 +298,7 @@ export abstract class T5Base {
     const byClass = new Map<NodeId, StaticBrand[]>(); // detour-ok: group this module's brand flags by class node
     for (const entry of this.staticBrands.values()) {
       if (entry === null) continue;
-      let list = byClass.get(entry.classNode);
-      if (list === undefined) byClass.set(entry.classNode, list = []);
-      list.push(entry);
+      pushTo(byClass, entry.classNode, entry);
     }
     const write = (flag: DefRef, value: boolean): NodeId =>
       this.ed.block([this.ed.exprStmt(this.ed.globalSet(boolTy, flag, this.ed.litBool(boolTy, value)))]) as NodeId;

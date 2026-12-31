@@ -1,3 +1,4 @@
+import { pushTo } from "../hir/tree/arrays.ts";
 import { objectTarget } from "./toolchain/toolchain.ts";
 import { targetFacts } from "../util/target.ts";
 import { valueCodec } from "../emit/ir/m5-value-codec.ts";
@@ -278,9 +279,7 @@ function emissionPlan(fe: BackendInput, manifest: EmissionManifest, lowerMir: Mi
   const demand = closedWorld ? thunkDemand(ctx.view, instances) : undefined;
   const byModule = new Map<MirInstance["module"], MirInstance[]>();
   for (const inst of instances) {
-    const group = byModule.get(inst.module);
-    if (group === undefined) byModule.set(inst.module, [inst]);
-    else group.push(inst);
+    pushTo(byModule, inst.module, inst);
   }
   const emissionOrder = std.size ? mods.slice().sort((a, b) => {
     const x = a.mir1.moduleKey, y = b.mir1.moduleKey;

@@ -4,6 +4,7 @@
 // (T6ClosuresPass extends T6CaptureAnalyze).
 // No node:* dependency, no TS enum, no constructor parameter properties, no mutable module state.
 
+import { pushTo } from "../../../hir/tree/arrays.ts";
 import {
   NO_BIND, NO_DEF, NO_NODE, NO_TYPE, asBindingId, asDefRef, asNodeId, type BindingId, type DefRef, type LocalTypeId, type NodeId,
   type StrId,
@@ -899,9 +900,7 @@ export abstract class T6CaptureAnalyze {
     const addRef = (def: DefRef, ownerId: number, seq: number): void => {
       const fid = topFuncOwner.get(def);
       if (fid === undefined) return;
-      let list = funcRefs.get(fid);
-      if (list === undefined) funcRefs.set(fid, (list = []));
-      list.push({ ownerId, seq });
+      pushTo(funcRefs, fid, { ownerId, seq });
     };
     for (let i = 0; i < this.directRefs.length; i++) {
       const r = this.directRefs[i]!;

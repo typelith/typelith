@@ -50,7 +50,7 @@ import {
   NUM_GOFF, NUM_GOFF_TDZ, NUM_PRE, NUM_PRE_END, NUM_SLOT, NUM_TYID, UnitBuilder, staticStringDef, llBytes,
   type ClassValueRef, type EmittedUnit, type ShapeRef, type UnitSymbolTable,
 } from "../ir/m5-unit.ts";
-import { pushAll } from "../../hir/tree/arrays.ts";
+import { pushAll, pushTo } from "../../hir/tree/arrays.ts";
 import { METHOD_OWNERS } from "../../hir/shared/method-owners.ts";
 import { compareLex, splitModuleKey, type ModuleKey } from "../../hir/ids.ts";
 import { reportPending } from "../ir/m5-support.ts";
@@ -64,9 +64,7 @@ function classesOfModule(view: ProgramView, modKey: string): readonly ClassView[
   if (byMod === undefined) {
     const grouped = new Map<string, ClassView[]>(); // detour-ok: group view.allClasses() once by moduleKey
     for (const cls of view.allClasses()) {
-      let list = grouped.get(cls.moduleKey);
-      if (list === undefined) grouped.set(cls.moduleKey, (list = []));
-      list.push(cls);
+      pushTo(grouped, cls.moduleKey, cls);
     }
     classesByModuleCache.set(view, grouped);
     byMod = grouped;

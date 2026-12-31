@@ -26,7 +26,7 @@ import { missingFieldAction } from "../../emit/hot-reload/m5-hot-layout.ts";
 import { repSlotKind, emitReplacementUnit, type ReplacementUnit } from "../../emit/runtime/m5-program-units.ts";
 import type { RemoteHotJit } from "../codegen/backend.ts";
 import { devModuleKeys, liveInstances, type EmissionContext } from "../pipeline.ts";
-import { pushAll } from "../../hir/tree/arrays.ts";
+import { pushAll, pushTo } from "../../hir/tree/arrays.ts";
 
 /** Keep human diagnostics on one line. Structured symbol identities are left untouched. */
 function quoted(text: string): string {
@@ -612,9 +612,7 @@ export class HotImageState {
           if (type && "def" in type) names.add(splitDefKey(type.def).moduleKey);
         }
         for (const name of names) {
-          const list = this.dependents.get(name);
-          if (list) list.push(key);
-          else this.dependents.set(name, [key]);
+          pushTo(this.dependents, name, key);
         }
       }
     }

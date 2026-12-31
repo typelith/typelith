@@ -35,7 +35,7 @@ import { TK_CLASS_DECL, TK_CLASS_EXPR } from "../../hir/schema.ts";
 import { TY_CLASS, TY_TPARAM, TypeTable, type StringInternerPort, type TypeEntry } from "../../hir/types/types.ts";
 import type { VarianceKind } from "../../hir/types/template-match.ts";
 import { DECL_SUPER, NO_GLOBAL_DECL, normalizeSegmentMap, type GlobalDeclTable } from "./decls.ts";
-import { pushAll } from "../../hir/tree/arrays.ts";
+import { pushAll, pushTo } from "../../hir/tree/arrays.ts";
 
 export const NO_PROGRAM_TYPE = asProgramTypeId(0);
 
@@ -872,9 +872,7 @@ export class FrozenClassHierarchy {
       const table = entry.methodTable;
       for (let i = 0; i < table.length; i++) {
         const m = table[i]!;
-        const bucket = idx.get(m.name);
-        if (bucket === undefined) idx.set(m.name, [m]);
-        else bucket.push(m);
+        pushTo(idx, m.name, m);
       }
       byName = idx;
       entry.methodsByName = byName;
