@@ -700,15 +700,12 @@ impl Comp {
         let animated = had && m.kind != MotionKind::None;
         if animated {
             if (flags & BoxFlag::NoMove) == 0 {
-                if x != node.x {
-                    let mut c = node.chan(Prop::X);
-                    shift(&mut c, node.x - x, &m, d);
-                    node.put(pool, Prop::X, c);
-                }
-                if y != node.y {
-                    let mut c = node.chan(Prop::Y);
-                    shift(&mut c, node.y - y, &m, d);
-                    node.put(pool, Prop::Y, c);
+                for (prop, from, to) in [(Prop::X, node.x, x), (Prop::Y, node.y, y)] {
+                    if from != to {
+                        let mut c = node.chan(prop);
+                        shift(&mut c, from - to, &m, d);
+                        node.put(pool, prop, c);
+                    }
                 }
             }
             if (flags & BoxFlag::InstantSize) != 0 {
@@ -716,32 +713,23 @@ impl Comp {
                 node.rest(pool, Prop::ClipH, h.into());
             } else if w != node.w || h != node.h {
                 if (flags & BoxFlag::SizeScale) != 0 {
-                    if w > 0.0 && node.w > 0.0 {
-                        let mut c = node.chan(Prop::ScaleX);
-                        c.value = (c.value as f32 * node.w / w).into();
-                        c.start_after(1.0, &m, d, 0.0);
-                        node.put(pool, Prop::ScaleX, c);
-                    }
-                    if h > 0.0 && node.h > 0.0 {
-                        let mut c = node.chan(Prop::ScaleY);
-                        c.value = (c.value as f32 * node.h / h).into();
-                        c.start_after(1.0, &m, d, 0.0);
-                        node.put(pool, Prop::ScaleY, c);
+                    for (prop, from, to) in [(Prop::ScaleX, node.w, w), (Prop::ScaleY, node.h, h)] {
+                        if from > 0.0 && to > 0.0 {
+                            let mut c = node.chan(prop);
+                            c.value = (c.value as f32 * from / to).into();
+                            c.start_after(1.0, &m, d, 0.0);
+                            node.put(pool, prop, c);
+                        }
                     }
                 } else {
-                    let (nw, nh) = (node.w, node.h);
-                    let mut cw = node.chan(Prop::ClipW);
-                    if !cw.active() {
-                        cw.rest(nw.into());
+                    for (prop, from, to) in [(Prop::ClipW, node.w, w), (Prop::ClipH, node.h, h)] {
+                        let mut c = node.chan(prop);
+                        if !c.active() {
+                            c.rest(from.into());
+                        }
+                        c.start_after(to.into(), &m, d, 0.0);
+                        node.put(pool, prop, c);
                     }
-                    let mut ch = node.chan(Prop::ClipH);
-                    if !ch.active() {
-                        ch.rest(nh.into());
-                    }
-                    cw.start_after(w.into(), &m, d, 0.0);
-                    ch.start_after(h.into(), &m, d, 0.0);
-                    node.put(pool, Prop::ClipW, cw);
-                    node.put(pool, Prop::ClipH, ch);
                 }
             }
             if (flags & BoxFlag::KeepOpacity) == 0 {
