@@ -42,7 +42,7 @@ rustc --edition=2021 -Dwarnings --test canaries/gc.rs -o "$tmp/gc"
 lake env lean -DwarningAsError=true --run canaries/Workspace.lean >"$tmp/oracle"
 GC_ORACLE="$tmp/oracle" "$tmp/gc"
 node canaries/gc.mjs "$tmp"
-for module in Closure Counts Header DrcPlan; do
+for module in Closure Counts Header DrcPlan FirstStore; do
   lake env lean -DwarningAsError=true "$tmp/$module.lean"
 done
 gc_reject() {
@@ -56,4 +56,6 @@ gc_reject 5 'unsolved goals' '^⊢ .*saved.toNat.*updated.toNat|^⊢ .*updated.t
 gc_reject 6 'unsolved goals' '^⊢ roots u$'
 gc_reject 7 'Application type mismatch' 'extraAt b .* = extraAt b .*instB b i'
 gc_reject 8 'Type mismatch' 'subopOf .*orderAt b .*k - 2.* = 3'
+gc_reject 9 'Type mismatch' 'rowTouches b fixed listed kind .* = false$'
+gc_reject 10 'Type mismatch' '^  blockOf b q = blockOf b k ∧$'
 node --no-warnings --import ../packages/host-node/src/ts-loader.mjs --test canaries/gc-mir.mjs

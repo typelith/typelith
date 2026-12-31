@@ -1,4 +1,5 @@
 import LithFormal.EngineMirCert.DrcPlan
+import LithFormal.EngineMirCert.FirstStore
 
 /-!
 Observation contract. A slot observer (including the pre-allocation GC hook) sees
@@ -279,6 +280,7 @@ private ts_def gcFieldOk (b : CertBody) (tier : Int → Int) (k i : Int) : Bool 
   mode == tier i && hasRep b v &&
     (if stackStore b i then mode == 1 && !rt
     else if mode == 0 then rt
+    else if mode == 4 then !rt && (!countedRep (valueRep b v) || incAt b k (-1) v)
     else barrierStoreAt b i && !rt &&
       (!countedRep (valueRep b v) || fieldBarrierOk b k i))
 
@@ -313,6 +315,8 @@ def GcRowSafe (b : CertBody) (tier : Int → Int) (k i : Int) : Prop :=
     subopOf (instWord b i) = tier i ∧
     ((tier i = 1 ∧ stackStore b i = true ∧ hasBits (instWord b i) F_RT_COUNTS = false) ∨
      (tier i = 0 ∧ hasBits (instWord b i) F_RT_COUNTS = true) ∨
+     (tier i = 4 ∧ stackStore b i = false ∧ hasBits (instWord b i) F_RT_COUNTS = false ∧
+       (countedRep (valueRep b (storedValueAt b i)) = true → incAt b k (-1) (extraAt b (instB b i + 2)) = true)) ∨
      ((tier i = 2 ∨ tier i = 3) ∧ hasBits (instWord b i) F_RT_COUNTS = false ∧
        (countedRep (valueRep b (storedValueAt b i)) = true → FieldBarrierSafe b k i)))
 
@@ -344,9 +348,15 @@ theorem gcCertFailureWith_ok (b : CertBody) (top : Int → Bool) (retSub : Int �
         split at h
         next rt => exact .inr (.inl ⟨rt, h⟩)
         next =>
+          split at h
+          next first =>
+            simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at h
+            refine .inr (.inr (.inl ⟨by simpa using first, by simpa using ‹¬stackStore b (orderAt b k) = true›, h.1, fun counted => ?_⟩))
+            have inc := h.2.resolve_left (by simp [counted])
+            simpa [storedValueAt, field] using inc
           simp only [barrierStoreAt, field, barrierStore, OP_FIELD_SET, OP_GLOBAL_SET, OP_BOX_SET,
             OP_CORO_SAVE, OP_ENV_SET, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, Bool.not_eq_true'] at h
-          refine .inr (.inr ⟨by omega, h.1.2, fun counted => ?_⟩)
+          refine .inr (.inr (.inr ⟨by omega, h.1.2, fun counted => ?_⟩))
           exact fieldBarrier_sound field (h.2.resolve_left (by simp [counted]))
     · contradiction
   · have nf' : (opOf (instWord b (orderAt b k)) == OP_FIELD_SET) = false := by simpa using nf
@@ -419,6 +429,18 @@ theorem fieldBarrier_safeRun (b : CertBody) (obj : Int → Nat) (k i : Int) (c r
   rw [posEvents_inc inc, posEvents_dec dec]
   exact barrier_conserves c r _ _ hc
 
+/-- The slot events of a first store at position `k` (row `i`): the retain before it and the link. There is no
+unlink, for the slot holds the word that the allocator wrote (`first_store_untouched`), and it is not counted. -/
+def firstWindow (b : CertBody) (obj : Int → Nat) (k i : Int) : List Ev :=
+  posEvents b obj (k + -1) ++ [.link (obj (extraAt b (instB b i + 2)))]
+
+theorem firstStore_safeRun (b : CertBody) (obj : Int → Nat) (k i : Int) (c r : Ledger)
+    (h : incAt b k (-1) (extraAt b (instB b i + 2)) = true) (hc : Covers c r) : SafeRun c r (firstWindow b obj k i) := by
+  unfold firstWindow
+  rw [posEvents_inc h]
+  simp only [List.cons_append, List.nil_append, SafeRun, step, Covers]
+  refine ⟨?_, ?_, trivial⟩ <;> intro x <;> have := hc x <;> (repeat split) <;> omega
+
 /-- The window a release at position `k` closes: a raw field store's or a bare store's. -/
 def releaseWindow (b : CertBody) (obj : Int → Nat) (k : Int) : List Ev :=
   if opOf (instWord b (orderAt b (k - 1))) = OP_FIELD_SET then fieldWindow b obj (k - 1) (orderAt b (k - 1))
@@ -474,12 +496,16 @@ inductive Window (b : CertBody) (tier : Int → Int) : List Ev → Prop
       (raw : tier (orderAt b k) = 2 ∨ tier (orderAt b k) = 3)
       (rep : countedRep (valueRep b (storedValueAt b (orderAt b k))) = true) :
       Window b tier (fieldWindow b obj k (orderAt b k))
+  | first (k : Int) (lo : 0 ≤ k) (hi : k < b.order.length) (obj : Int → Nat)
+      (op : opOf (instWord b (orderAt b k)) = OP_FIELD_SET) (fresh : tier (orderAt b k) = 4)
+      (rep : countedRep (valueRep b (storedValueAt b (orderAt b k))) = true) :
+      Window b tier (firstWindow b obj k (orderAt b k))
   | counted (v old : Nat) : Window b tier [.inc v, .link v, .unlink old, .dec old]
   | clear (o : Nat) : Window b tier (clearSlot o)
   | neutral : Window b tier []
 
 /-- The production certificate composes the ledger over any finite sequence of
-disjoint windows, raw field stores (GC-2B tiers 2 and 3) included. -/
+disjoint windows, raw field stores (GC-2B tiers 2 and 3) and first stores (4) included. -/
 theorem gc_execution_cuts (b : CertBody) (top : Int → Bool) (retSub : Int → Int → Bool)
     (callable : Int → Bool) (fits : Int → Int → Bool) (narrow : Int → Int → Int → Int → Bool)
     (tier : Int → Int) (complete : Int → Int → Bool)
@@ -505,11 +531,19 @@ theorem gc_execution_cuts (b : CertBody) (top : Int → Bool) (retSub : Int → 
   | field k lo hi obj op raw rep =>
     obtain ⟨_, tiers⟩ := (rows k lo hi).2.1 op
     have safe : FieldBarrierSafe b k (orderAt b k) := by
-      rcases tiers with ⟨one, _⟩ | ⟨zero, _⟩ | ⟨_, _, barrier⟩
+      rcases tiers with ⟨one, _⟩ | ⟨zero, _⟩ | ⟨four, _⟩ | ⟨_, _, barrier⟩
       · rcases raw with t | t <;> rw [t] at one <;> exact absurd one (by decide)
       · rcases raw with t | t <;> rw [t] at zero <;> exact absurd zero (by decide)
+      · rcases raw with t | t <;> rw [t] at four <;> exact absurd four (by decide)
       · exact barrier rep
     exact safe_endpoint covered (fieldBarrier_safeRun _ _ _ _ _ _ safe covered)
+  | first k lo hi obj op fresh rep =>
+    obtain ⟨_, tiers⟩ := (rows k lo hi).2.1 op
+    rcases tiers with ⟨one, _⟩ | ⟨zero, _⟩ | ⟨_, _, _, inc⟩ | ⟨raw, _⟩
+    · rw [fresh] at one; exact absurd one (by decide)
+    · rw [fresh] at zero; exact absurd zero (by decide)
+    · exact safe_endpoint covered (firstStore_safeRun _ _ _ _ _ _ (inc rep) covered)
+    · rcases raw with t | t <;> rw [fresh] at t <;> exact absurd t (by decide)
   | counted v old => exact safe_endpoint covered (barrier_conserves _ _ v old covered)
   | clear o =>
     intro x

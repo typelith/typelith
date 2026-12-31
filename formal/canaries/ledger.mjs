@@ -6,7 +6,7 @@ import { MirBuilder } from "../../packages/compiler/src/mir/ir/build.ts";
 import { CertScratch } from "../../packages/compiler/src/mir/verification/cert-scratch.ts";
 import { certifyFunc } from "../../packages/compiler/src/mir/verification/verify.ts";
 import {
-  BIRTH_SKIP_ZCT, BIRTH_REGISTER_ZCT, FIELD_STACK, F_RT_COUNTS, MTY_UNDEFINED, OP_ALLOC_STACK, OP_CLASS_NEW, OP_FIELD_GET,
+  BIRTH_SKIP_ZCT, BIRTH_REGISTER_ZCT, FIELD_FIRST, FIELD_STACK, F_RT_COUNTS, MTY_UNDEFINED, OP_ALLOC_STACK, OP_CLASS_NEW, OP_FIELD_GET,
   OP_FIELD_SET, OP_GLOBAL_GET, OP_RC_DEC, OP_RC_INC, OP_TDZ_CHECK, REP_REF, REP_VALUE, VK_ALIAS, VK_PARAM,
 } from "../../packages/compiler/src/mir/ir/ops.ts";
 
@@ -20,6 +20,8 @@ export const mutations = {
   loopLive: /lifetime/,
   unwindLive: /lifetime/,
   heapStore: /without F_RT_COUNTS/,
+  firstRetain: /field\.set#\d+: bare Value store/,
+  firstTwice: /field\.set#4: store through .* without F_RT_COUNTS/,
   uncounted: /release of a value read/,
   counted: /counted store into a stack/,
   layout: /field layout/,
@@ -54,8 +56,16 @@ export function ledgerCase(mode, corrupt) {
     emit(OP_RC_INC, 0, v, 0);
     b.ret(-1);
   } else if (mode === "heapStore") {
-    const v = emit(OP_CLASS_NEW, REP_REF, cls, BIRTH_REGISTER_ZCT);
+    // An object from elsewhere: the store into a new one is a first store
+    const v = emit(OP_GLOBAL_GET, REP_REF, cls, 0);
     emit(OP_FIELD_SET, 0, v, body.allocExtra([cls, name, p]), corrupt ? 0 : F_RT_COUNTS);
+    b.ret(-1);
+  } else if (mode === "firstRetain" || mode === "firstTwice") {
+    const v = emit(OP_CLASS_NEW, REP_REF, cls, BIRTH_REGISTER_ZCT);
+    for (let n = poison("firstTwice") ? 2 : 1; n > 0; n--) {
+      if (!poison("firstRetain")) emit(OP_RC_INC, 0, p, 0);
+      emit(OP_FIELD_SET, 0, v, body.allocExtra([cls, name, p]), 0, FIELD_FIRST);
+    }
     b.ret(-1);
   } else if (mode === "loopLive" || mode === "unwindLive") {
     const v = emit(OP_ALLOC_STACK, REP_REF, cls, 2);

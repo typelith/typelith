@@ -287,6 +287,8 @@ export const OP_MAX = OP_DBG_SAFEPOINT;
 export const STACK_SHAPE = 1;
 export const FIELD_RUNTIME = 0;
 export const FIELD_STACK = 1;
+/** The first store into a slot of a new object: nothing to release, and nothing can have frozen the object. */
+export const FIELD_FIRST = 4;
 
 /** Shape layouts and their field owners both point to the original obj.new list. */
 export function shapeBase(layout: number): number { return -1 - layout; }

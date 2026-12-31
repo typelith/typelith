@@ -222,7 +222,7 @@ audit_exports
     ClassHolds, RepHolds, RefKindHolds, RowAccepts, NullishCovered, ArraySound, LithFormal.Subtype.Sem.TextCovered, LithFormal.Subtype.Sem.InDomain,
     LithFormal.Wire.Json.Required, LithFormal.Wire.Json.OneStep]
   spec "EngineMirCert/" [LithFormal.Spec.ReturnFits, SafeRun, DebugRootSafe, CoversAfter, ProducedAs, Proves, ReturnGuarded, ResultFits, CalleeProven, StackConfined, StackArg, OnlyRead, ParamKept, StackFramed, StackUncounted, StackSized, BirthPaired,
-    FieldWriteSafe, FieldBarrierSafe, StackLayoutSafe, RootQuiet, GcRowSafe]
+    FieldWriteSafe, FieldBarrierSafe, StackLayoutSafe, RootQuiet, GcRowSafe, Untouched]
   spec "EngineValueOpt/" [addZero, jsCmp, roundedInt, observe32, rcEffect, js32]
   spec "EngineHotReload/" [LithFormal.EngineHotReload.CrossEpochSafe, LithFormal.EngineHotReload.PreservesSlot, LithFormal.EngineHotReload.AtomicRollback,
     LithFormal.EngineHotReload.slowPath.Related,
@@ -259,6 +259,7 @@ audit_exports
     -- Engine-MirCert: representation / type agreement, stack confinement, and the DRC ledger
     certFailureWith_producer, certFailureWith_debugRoot, certFailureWith_ok, certFailureWith_names_rule,
     returnTypeUnconstrained_fits, rawType_exact, rawType_returnGuarded, summary_onlyRead, storeBarriered_safeRun, initCounted_covers,
+    first_store_untouched, firstStore_safeRun,
     birthPaired_covers, birthQuiet_paired, stackUseOk_sound, paramUseOk_sound, stackFrameWords_framed,
     initCounted_safeRun, birthPaired_safeRun, blockCertOk_transfer, birth_cut,
     replay_layout, replay_complete, gc_release_safe,
