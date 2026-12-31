@@ -93,6 +93,7 @@ import {
   OBJ_FLAG_CLASS_CTOR,
   TypeTable,
   type FuncParamInput,
+  type FuncSig,
   type FuncTypeParam,
 } from "../../../hir/types/types.ts";
 import { DECL_SUPER, NO_GLOBAL_DECL, type GlobalDeclEntry } from "../../assemble/decls.ts";
@@ -1103,17 +1104,7 @@ class T6ClassesPass {
       if (ctorDecl.typeId !== NO_TYPE) {
         const e = this.typeTable.getType(TypeTable.unwrapLocalType(this.typeTable, ctorDecl.typeId));
         if (e?.tag === TY_FUNC && e.signatures.length > 0) {
-          const sig = e.signatures[0]!;
-          return {
-            typeParams: sig.typeParams,
-            params: sig.params.map((p) => ({
-              name: p.name,
-              type: this.ensureValidExprType(p.type),
-              optional: p.optional,
-              rest: p.rest,
-            })),
-            instanceTypeId,
-          };
+          return this.ctorPlan(e.signatures[0]!, instanceTypeId);
         }
       }
     }
@@ -1136,16 +1127,7 @@ class T6ClassesPass {
         const sig = hintSigs[0]!;
         const retEntry = this.typeTable.getType(TypeTable.unwrapLocalType(this.typeTable, sig.returnType));
         const resolvedInst = retEntry?.tag === TY_CLASS ? sig.returnType : instanceTypeId;
-        return {
-          typeParams: sig.typeParams,
-          params: sig.params.map((p) => ({
-            name: p.name,
-            type: this.ensureValidExprType(p.type),
-            optional: p.optional,
-            rest: p.rest,
-          })),
-          instanceTypeId: resolvedInst,
-        };
+        return this.ctorPlan(sig, resolvedInst);
       }
     }
 
@@ -1184,7 +1166,10 @@ class T6ClassesPass {
     const inherited = this.ctorTypeFromChain(classDefRef, includeSelf);
     const e = inherited !== NO_TYPE ? this.typeTable.getType(TypeTable.unwrapLocalType(this.typeTable, inherited)) : undefined;
     if (e?.tag !== TY_FUNC || e.signatures.length === 0) return undefined;
-    const sig = e.signatures[0]!;
+    return this.ctorPlan(e.signatures[0]!, instanceTypeId);
+  }
+
+  private ctorPlan(sig: FuncSig<LocalTypeId>, instanceTypeId: LocalTypeId): CtorSignaturePlan {
     return {
       typeParams: sig.typeParams,
       params: sig.params.map((p) => ({ name: p.name, type: this.ensureValidExprType(p.type), optional: p.optional, rest: p.rest })),
