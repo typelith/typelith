@@ -208,7 +208,10 @@ async function result(session, changes, opts) {
   facts.set("diagnostics", out.diagnostics.map((d) => JSON.stringify(d)).sort().join("\n"));
   if (!out.ok) return facts;
   for (const [stage, segs] of [["TIR", out.tirModules], ["HIR", out.hirModules]]) {
-    for (const [key, seg] of segs) facts.set(`${stage} ${key}`, Buffer.from(viewUint8(seg.backing())).toString("latin1"));
+    for (const [key, seg] of segs) {
+      facts.set(`${stage} ${key}: imports`, Array.from({ length: seg.importCount }, (_, i) => seg.getImport(i).defKey).join("\n"));
+      facts.set(`${stage} ${key}`, Buffer.from(viewUint8(seg.backing())).toString("latin1"));
+    }
   }
   return facts;
 }
@@ -221,7 +224,13 @@ async function once(dir, cache, macros) {
 const show = (v) => v === undefined ? "absent" : /[\0-\x08]/.test(v) ? `${v.length} bytes` : v.slice(0, 300) || "none";
 const differences = (got, want) => {
   const keys = [...new Set([...got.keys(), ...want.keys()])].filter((k) => got.get(k) !== want.get(k));
-  return (keys.includes("diagnostics") ? ["diagnostics"] : keys).map((k) => `${k} (${show(got.get(k))}; cold: ${show(want.get(k))})`);
+  return (keys.includes("diagnostics") ? ["diagnostics"] : keys).map((k) => {
+    const a = got.get(k), b = want.get(k);
+    if (a === undefined || b === undefined || /[\0-\x08]/.test(a + b)) return `${k} (${show(a)}; cold: ${show(b)})`;
+    // the first line that differs says more than the beginning of a long list
+    const left = a.split("\n"), right = b.split("\n"), at = left.findIndex((l, i) => l !== right[i]);
+    return `${k}, line ${at < 0 ? left.length : at} (${show(left[at] ?? "")}; cold: ${show(right[at < 0 ? left.length : at])})`;
+  });
 };
 
 /** mulberry32: the same order for the same seed on every machine. */
