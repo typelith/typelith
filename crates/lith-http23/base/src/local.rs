@@ -13,6 +13,8 @@ impl Accept for Single {
 #[cfg(unix)]
 mod unix {
     use super::*;
+    #[cfg(target_vendor = "apple")]
+    use std::os::fd::AsFd;
     use std::{fs, os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt}, path::{Path, PathBuf}, time::Duration};
     use tokio::net::{unix::UCred, UnixListener, UnixSocket, UnixStream};
 
@@ -93,6 +95,9 @@ mod unix {
     impl Accept for Local {
         fn poll_accept(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<(ByteStream, Peer)>> {
             loop {
+                // XNU takes a connection from the queue and drops it when there is no descriptor for it. Linux leaves it there.
+                #[cfg(target_vendor = "apple")]
+                drop(self.listener.as_fd().try_clone_to_owned()?);
                 let (stream, _) = match std::task::ready!(self.listener.poll_accept(cx)) {
                     Ok(accepted) => accepted,
                     Err(e) if e.kind() == io::ErrorKind::ConnectionAborted => continue,
