@@ -28,6 +28,8 @@ extern "C" {
     fn tester_preflight() -> bool;
     fn tester_screen_locked() -> bool;
     fn tester_presents() -> i32;
+    fn tester_plain(blue: bool) -> u32;
+    fn tester_pinch() -> f64;
     fn tester_mouse(
         pid: u32,
         win: u32,
@@ -164,14 +166,25 @@ pub fn preflight_access() -> bool {
 pub fn screen_locked() -> bool {
     unsafe { tester_screen_locked() }
 }
-/// Whether the display shows the frames of a plain Metal window; `None` when the system gives no answer. On the main thread.
+/// Whether Metal gives the frames of a plain window a presented time; `None` when the system gives no answer. On the main thread.
 pub fn presents() -> Option<bool> {
-    // SAFETY: takes nothing and keeps nothing; it opens and closes a window of its own on the thread that calls it.
+    // SAFETY: takes nothing; the window it opens belongs to the native side and is used on the thread that calls this alone.
     match unsafe { tester_presents() } {
         1 => Some(true),
         0 => Some(false),
         _ => None,
     }
+}
+
+/// Fills the window of `presents` with red or blue and gives its number, where a picture can show it. On the main thread.
+pub fn plain_window(blue: bool) -> Option<u32> {
+    // SAFETY: as for `presents`; without its window nothing is drawn and the number is 0.
+    Some(unsafe { tester_plain(blue) }).filter(|&n| n != 0)
+}
+/// The amount with which a posted pinch arrives in the window of `presents`, -1 for none. On the main thread.
+pub fn pinch_amount() -> f64 {
+    // SAFETY: as for `presents`; the events go to this process alone.
+    unsafe { tester_pinch() }
 }
 
 fn posted(ns: u64) -> Result<u64, String> {

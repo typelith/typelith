@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { findPackageJSON } from "node:module";
-import { dirname, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { until } from "../../../tools/inspector/inspector-client.mjs";
-import { decodePng } from "../../compiler/src/driver/inspector/png.ts";
+import { decodePng, type Raster } from "../../compiler/src/driver/inspector/png.ts";
 import { ensureOsTesterArtifacts, ensureOsTesterHelper } from "./archive.ts";
 import { assertLatencyBudgetCheck, assertQuiescentBudget } from "./assertions.ts";
 import { injector, inspector, type Endpoint } from "./transport.ts";
@@ -26,14 +27,15 @@ export function modifiers(input: Modifiers = []) {
   return mask;
 }
 
-export function clickCompletion(before: TelemetrySnapshot, count: number, expectFrame?: boolean) {
+/** `timed`: a frame of the click has a latency sample, which needs its presented time. */
+export function clickCompletion(before: TelemetrySnapshot, count: number, expectFrame?: boolean, timed = true) {
   let receivedAt: number | undefined;
   return (after: TelemetrySnapshot, now: number) => {
     if (after.osEventsReceived.click - before.osEventsReceived.click < count) return false;
     receivedAt ??= now;
-    const painted = after.framesPresented > before.framesPresented;
+    const painted = after.framesDrawn > before.framesDrawn;
     if (expectFrame === true || (expectFrame === undefined && painted))
-      return painted && after.sampleCount > before.sampleCount;
+      return painted && (!timed || after.sampleCount > before.sampleCount);
     return now - receivedAt >= 60;
   };
 }
@@ -43,25 +45,26 @@ export function gestureCompletion(
   before: TelemetrySnapshot,
   params: { count?: number; steps?: readonly unknown[]; magnifications?: readonly unknown[]; [key: string]: unknown } = {},
   expectFrame?: boolean,
+  timed = true,
 ) {
-  if (cmd === "click") return clickCompletion(before, params.count ?? 1, expectFrame);
+  if (cmd === "click") return clickCompletion(before, params.count ?? 1, expectFrame, timed);
   if (cmd === "drag") {
     return (after: TelemetrySnapshot) =>
-      after.osEventsReceived.click > before.osEventsReceived.click && after.framesPresented > before.framesPresented;
+      after.osEventsReceived.click > before.osEventsReceived.click && after.framesDrawn > before.framesDrawn;
   }
   if (cmd === "scroll") {
     const needWheel = !Array.isArray(params.steps) || params.steps.length > 0;
     return (after: TelemetrySnapshot) =>
       (!needWheel || after.osEventsReceived.wheelTrackpad > before.osEventsReceived.wheelTrackpad) &&
-      after.framesPresented > before.framesPresented;
+      after.framesDrawn > before.framesDrawn;
   }
   if (cmd === "pinch") {
     const minMagnify = Math.max(1, Array.isArray(params.magnifications) ? params.magnifications.length : 1);
     return (after: TelemetrySnapshot) =>
       after.osEventsReceived.magnify - before.osEventsReceived.magnify >= minMagnify &&
-      after.framesPresented > before.framesPresented;
+      after.framesDrawn > before.framesDrawn;
   }
-  return (after: TelemetrySnapshot) => after.framesPresented > before.framesPresented;
+  return (after: TelemetrySnapshot) => after.framesDrawn > before.framesDrawn;
 }
 
 export function keyCompletion(before: TelemetrySnapshot, downCount: number, upCount = 0) {
@@ -73,7 +76,9 @@ export function keyCompletion(before: TelemetrySnapshot, downCount: number, upCo
 
 export { decodePng };
 export function pixelDiff(before: Uint8Array, after: Uint8Array) {
-  const a = decodePng(before), b = decodePng(after);
+  return changedPixels(decodePng(before), decodePng(after));
+}
+export function changedPixels(a: Raster, b: Raster) {
   assert.equal(a.w, b.w);
   assert.equal(a.h, b.h);
   let changed = 0;
@@ -84,31 +89,62 @@ export function pixelDiff(before: Uint8Array, after: Uint8Array) {
 }
 
 /** What the system answered the injector about this login session. */
-export interface OsAccess { readonly preflight: boolean; readonly screenLocked?: boolean; readonly presents?: boolean | null }
+export interface OsAccess {
+  readonly preflight: boolean;
+  readonly screenLocked?: boolean;
+  /** Metal gives the frames of a plain window a presented time. Only where it is false do the others count. */
+  readonly presents?: boolean | null;
+  /** A picture of the plain window has the color drawn into it: frames are shown, and Metal does not say so. */
+  readonly shown?: boolean;
+  /** With what amount a posted pinch arrives in it: 0 is a pinch that does nothing, below 0 is none. */
+  readonly pinch?: number;
+}
 
 /** Why OS events and real frames cannot be had here, or null. */
 export function refusal(access: OsAccess): string | null {
   if (!access.preflight) return "no access to OS events: allow it in System Settings, Privacy & Security, Accessibility";
   if (access.screenLocked) return "no unlocked screen: nothing is presented while the desktop session is locked";
   // null is no clear answer: then the test runs, and says itself what it misses
-  if (access.presents === false) return "no display that shows frames: Metal reports every frame of a plain window as not shown";
-  return null;
+  if (access.presents !== false || access.shown) return null;
+  return "no display that shows frames: Metal reports every frame of a plain window as not shown, and no picture of it shows the color drawn into it";
+}
+
+/** What the window server holds for a window, without its shadow. It takes no part of any other window. */
+function windowPicture(number: number): Raster {
+  using dir = mkdtempDisposableSync(join(tmpdir(), "os-window-"));
+  const file = join(dir.path, "window.png");
+  execFileSync("/usr/sbin/screencapture", ["-x", "-o", "-l" + number, file]);
+  return decodePng(readFileSync(file));
+}
+
+async function ask(helper: string): Promise<OsAccess> {
+  const process = injector(helper);
+  try {
+    const access = await process.send("ping") as OsAccess;
+    if (refusal({ ...access, shown: true }) !== null || access.presents !== false) return access;
+    for (const blue of [false, true]) {
+      const { win } = await process.send("plain", { blue }) as { win: number | null };
+      if (win === null) return access;
+      const { w, h, data } = windowPicture(win);
+      const at = ((h >> 1) * w + (w >> 1)) * 4, red = data[at]!, other = data[at + 2]!;
+      if (blue ? other < 200 || red > 80 : red < 200 || other > 80) return access;
+    }
+    const { amount } = await process.send("pinchAmount") as { amount: number };
+    return { ...access, shown: true, pinch: amount };
+  } finally { process.close(); }
 }
 
 const answers = new Map<string, Promise<OsAccess>>();
 /** What the system says to `helper`, asked once: a loaded machine can answer differently the next time. */
 export function osAccess(helper: string): Promise<OsAccess> {
   let answer = answers.get(helper);
-  if (!answer) {
-    const process = injector(helper);
-    answers.set(helper, answer = (process.send("ping") as Promise<OsAccess>).finally(() => process.close()));
-  }
+  if (!answer) answers.set(helper, answer = ask(helper));
   return answer;
 }
 
 /** Asks the system, before anything is started. */
-export async function osRefusal(lithRoot = resolve(import.meta.dirname, "../../..")): Promise<string | null> {
-  return refusal(await osAccess(ensureOsTesterHelper(lithRoot)));
+export function osAccessHere(lithRoot = resolve(import.meta.dirname, "../../..")): Promise<OsAccess> {
+  return osAccess(ensureOsTesterHelper(lithRoot));
 }
 
 export async function openOsSession(options: OsSessionOptions): Promise<OsTestSession> {
@@ -117,8 +153,10 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
   const project = resolve(cwd, options.entry ?? options.project ?? "packages/os-tester/fixtures/probe-app/tsconfig.json");
   const discovery = resolve(dirname(findPackageJSON(project, import.meta.url) ?? project), ".lith/dev.json");
   const { archive, helper } = ensureOsTesterArtifacts({ lithRoot: cwd });
-  const refused = refusal(await osAccess(helper));
+  const access = await osAccess(helper);
+  const refused = refusal(access);
   if (refused !== null) throw Error(refused);
+  const timed = access.presents !== false;
   const helperProcess = injector(helper);
   const env: NodeJS.ProcessEnv = { ...process.env, LITH_RECORD_PROFILE: "nobeat", ...options.env, LITH_UI_WINDOW: "background",
     LITH_UI_RENDERER: "platform", LITH_UI_GPU: "1",
@@ -174,7 +212,11 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
       return isolates.some(i => i.thread === 0 && i.state === "waiting");
     });
     await call("Runtime.runIfWaitingForDebugger");
-    const telemetry = () => call<TelemetrySnapshot>("Lith.osTelemetry");
+    // A finished GPU command says that a frame was drawn, not that it was shown: the test looks at the window for that
+    const telemetry = async (): Promise<TelemetrySnapshot> => {
+      const t = await call<Omit<TelemetrySnapshot, "framesDrawn">>("Lith.osTelemetry");
+      return { ...t, framesDrawn: timed ? t.framesPresented : (await call<OsWindowInfo>("Lith.osWindow")).commandsCompleted };
+    };
     let seen: object = {};
     const shown = AbortSignal.any([life.signal, AbortSignal.timeout(FIRST_FRAME_MS)]);
     const window: OsWindowInfo = await until(shown, async () => {
@@ -187,13 +229,13 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
       assert.notEqual(w.pid, endpoint.pid, "refusing to target the inspector gateway");
       const frames = await telemetry();
       seen = { window: w, ...frames };
-      return frames.framesPresented > 0 ? w : undefined;
+      return frames.framesDrawn > 0 ? w : undefined;
     }).catch(error => {
-      throw life.signal.aborted ? error : Error(`no frame was shown within ${FIRST_FRAME_MS} ms: ${JSON.stringify(seen)}`, { cause: error });
+      throw life.signal.aborted ? error : Error(`no frame was ${timed ? "shown" : "drawn"} within ${FIRST_FRAME_MS} ms: ${JSON.stringify(seen)}`, { cause: error });
     });
     if (options.windowSize) assert.deepEqual({ width: window.contentW, height: window.contentH }, options.windowSize);
     const emptyDelivered: Delivered = {
-      click: 0, wheel: 0, wheelCtrl: 0, pointerDown: 0, pointerMove: 0, lastDx: 0, lastDy: 0, zoomScale: 1,
+      click: 0, wheel: 0, wheelCtrl: 0, pointerDown: 0, pointerMove: 0, lastDx: 0, lastDy: 0, scrolledY: 0, zoomScale: 1,
     };
     async function evaluate(expression: string) {
       const reply = await call<{ result: { value: unknown }; exceptionDetails?: unknown }>("Runtime.evaluate",
@@ -218,7 +260,7 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
     async function gesture(cmd: string, params: { count?: number; [key: string]: unknown }, expectFrame?: boolean) {
       const before = await telemetry();
       await send(cmd, params);
-      const complete = gestureCompletion(cmd, before, params, expectFrame);
+      const complete = gestureCompletion(cmd, before, params, expectFrame, timed);
       return await until(AbortSignal.timeout(3000), async () => {
         const after = await telemetry();
         return complete(after, performance.now()) ? after : undefined;
@@ -302,6 +344,13 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
         const bytes = Buffer.from(data, "base64");
         decodePng(bytes);
         writeFileSync(path, bytes);
+      },
+      windowPicture([x, y, w, h] = [0, 0, window.contentW, window.contentH]) {
+        const all = windowPicture(window.windowNumber), scale = window.backingScale;
+        assert.equal(all.w, window.contentW * scale, "the picture has another width than the window");
+        const from = ((all.h - (window.contentH - y) * scale) * all.w + x * scale) * 4;
+        const rows = Array.from({ length: h * scale }, (_, i) => all.data.subarray(from + i * all.w * 4, from + (i * all.w + w * scale) * 4));
+        return { w: w * scale, h: h * scale, data: Buffer.concat(rows) };
       },
       async assertQuiescent(durationMs, budget) {
         assert(!measuring && requests === 0, "measurement requires an idle session");

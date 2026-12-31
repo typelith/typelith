@@ -276,14 +276,30 @@ int tester_occlude(uint64_t session, bool occluded) {
 #endif
 
 bool tester_preflight(void) { return CGPreflightPostEventAccess(); }
-// Whether this machine shows frames at all: a plain window and layer, nothing of the renderer. Metal gives a time to each
-// drawable that was shown. 1: one was. 0: none, and Metal said so. -1: no answer within five seconds. On the main thread.
+// A plain window and layer, nothing of the renderer: what the machine itself can do. On the main thread; it closes with the process.
+static struct { NSWindow *win; CAMetalLayer *layer; id<MTLCommandQueue> queue; } plain;
+static id<MTLCommandBuffer> plain_draw(MTLClearColor color, MTLDrawablePresentedHandler presented) {
+  id<CAMetalDrawable> drawable = [plain.layer nextDrawable];
+  if (!drawable) return nil;
+  MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
+  pass.colorAttachments[0].texture = drawable.texture;
+  pass.colorAttachments[0].loadAction = MTLLoadActionClear;
+  pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+  pass.colorAttachments[0].clearColor = color;
+  id<MTLCommandBuffer> cb = [plain.queue commandBuffer];
+  [[cb renderCommandEncoderWithDescriptor:pass] endEncoding];
+  if (presented) [drawable addPresentedHandler:presented];
+  [cb presentDrawable:drawable];
+  [cb commit];
+  return cb;
+}
+// Whether Metal gives a time to a drawable that was shown. 1: to one. 0: to none, and Metal said so. -1: no answer within five seconds.
 int tester_presents(void) {
   enum { Frames = 10 };
   @autoreleasepool {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-    id<MTLCommandQueue> queue = [device newCommandQueue];
-    if (!queue) return -1;
+    plain.queue = [device newCommandQueue];
+    if (!plain.queue) return -1;
     [NSApplication sharedApplication];
     [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
     NSWindow *win = [[NSWindow alloc] initWithContentRect:NSMakeRect(40, 40, 64, 64) styleMask:NSWindowStyleMaskBorderless
@@ -293,33 +309,21 @@ int tester_presents(void) {
     CAMetalLayer *layer = [CAMetalLayer layer];
     layer.device = device;
     layer.drawableSize = CGSizeMake(64, 64);
-    win.contentView.layer = layer;
+    win.contentView.layer = plain.layer = layer;
     win.contentView.wantsLayer = YES;
     [win orderFrontRegardless];
+    plain.win = win;
     __block int shown = 0, reported = 0;
     int sent = 0, seen = 0, answers = 0;
     uint64_t deadline = tester_now_ns() + 5000000000;
     while (!seen && answers < Frames && tester_now_ns() < deadline) {
       @autoreleasepool {
-        id<CAMetalDrawable> drawable = sent < Frames ? [layer nextDrawable] : nil;
-        if (drawable) {
-          MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
-          pass.colorAttachments[0].texture = drawable.texture;
-          pass.colorAttachments[0].loadAction = MTLLoadActionClear;
-          pass.colorAttachments[0].storeAction = MTLStoreActionStore;
-          pass.colorAttachments[0].clearColor = MTLClearColorMake(sent % 2, 0, 0, 1);
-          id<MTLCommandBuffer> cb = [queue commandBuffer];
-          [[cb renderCommandEncoderWithDescriptor:pass] endEncoding];
-          [drawable addPresentedHandler:^(id<MTLDrawable> frame) {
-            os_unfair_lock_lock(&lock);
-            ++reported;
-            if (frame.presentedTime > 0) ++shown;
-            os_unfair_lock_unlock(&lock);
-          }];
-          [cb presentDrawable:drawable];
-          [cb commit];
-          ++sent;
-        }
+        if (sent < Frames && plain_draw(MTLClearColorMake(sent % 2, 0, 0, 1), ^(id<MTLDrawable> frame) {
+              os_unfair_lock_lock(&lock);
+              ++reported;
+              if (frame.presentedTime > 0) ++shown;
+              os_unfair_lock_unlock(&lock);
+            })) ++sent;
         CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.02, false);
       }
       os_unfair_lock_lock(&lock);
@@ -327,8 +331,17 @@ int tester_presents(void) {
       answers = reported;
       os_unfair_lock_unlock(&lock);
     }
-    [win orderOut:nil];
     return seen ? 1 : answers ? 0 : -1;
+  }
+}
+// Fills the plain window with red or blue and gives its number, or 0 where no picture can show it: without the permission, which is
+// asked for without a prompt, while the display sleeps or the window is covered.
+uint32_t tester_plain(bool blue) {
+  @autoreleasepool {
+    [plain_draw(MTLClearColorMake(!blue, 0, blue, 1), nil) waitUntilCompleted];
+    CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.3, false);
+    bool visible = (plain.win.occlusionState & NSWindowOcclusionStateVisible) && !CGDisplayIsAsleep(CGMainDisplayID());
+    return visible && CGPreflightScreenCaptureAccess() ? (uint32_t)plain.win.windowNumber : 0;
   }
 }
 bool tester_screen_locked(void) {
@@ -401,4 +414,20 @@ uint64_t tester_key(uint32_t pid, uint32_t win, uint16_t key, bool down, uint32_
   CGPoint pt = CGEventGetLocation(ev);
   target(ev, pt.x, pt.y, win);
   return post(pid, ev, mods);
+}
+// The amount with which a pinch of 0.05 arrives in the plain window, or -1 when none does within two seconds.
+double tester_pinch(void) {
+  @autoreleasepool {
+    [NSApp finishLaunching];
+    uint32_t pid = getpid(), number = (uint32_t)plain.win.windowNumber;
+    double x = NSMidX(plain.win.frame), y = NSScreen.screens.firstObject.frame.size.height - NSMidY(plain.win.frame), amount = -1;
+    for (uint32_t phase = 1; phase <= 4; phase *= 2) tester_magnify(pid, number, x, y, phase == 2 ? 0.05 : 0, phase, 0);
+    uint64_t deadline = tester_now_ns() + 2000000000;
+    while (amount <= 0 && tester_now_ns() < deadline) {
+      NSEvent *e = [NSApp nextEventMatchingMask:NSEventMaskMagnify untilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]
+                                         inMode:NSDefaultRunLoopMode dequeue:YES];
+      if (e) amount = MAX(amount, e.magnification);
+    }
+    return amount;
+  }
 }

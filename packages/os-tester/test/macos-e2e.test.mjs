@@ -5,10 +5,13 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
-import { openOsSession, osRefusal, pixelDiff, decodePng, assertLatencyBudgetCheck } from "../src/index.ts";
+import { openOsSession, osAccessHere, refusal, changedPixels, pixelDiff, decodePng, assertLatencyBudgetCheck } from "../src/index.ts";
 
 const mac = process.platform === "darwin";
-const refused = mac ? await osRefusal() : null;
+const access = mac ? await osAccessHere() : null;
+const refused = access && refusal(access);
+const timing = { skip: access?.presents === false && "NOT RUN: no presented times: Metal reports every frame of a plain window as not shown" };
+const pinching = { skip: access?.pinch <= 0 && `NOT RUN: no posted pinch: it ${access.pinch < 0 ? "does not arrive in a plain window here" : "arrives here without its amount"}` };
 
 describe("real-window OS input and presentation", {
   skip: mac ? refused !== null && `NOT RUN: ${refused}` : "requires macOS, Metal and OS event injection access",
@@ -38,6 +41,16 @@ describe("real-window OS input and presentation", {
     dx: 0, dy: i === count - 1 ? 0 : -7, delayMs,
     phase: i === 0 ? "began" : i === count - 1 ? "ended" : "changed",
   }));
+  // Where Metal does not say that a frame was shown, the window itself has to show the change
+  async function changing(part, act, changed = (a, b) => changedPixels(a, b) > 0) {
+    if (!timing.skip) return act();
+    const before = app.windowPicture(part);
+    const result = await act();
+    const deadline = performance.now() + 2000;
+    while (!changed(before, app.windowPicture(part))) assert(performance.now() <= deadline, "the window does not show the change");
+    return result;
+  }
+  const scene = [160, 140, 320, 200];
   async function waitFor(check, ms = 2000) {
     const deadline = performance.now() + ms;
     for (;;) {
@@ -61,10 +74,11 @@ describe("real-window OS input and presentation", {
     await delay(200);
     await app.assertQuiescent(500);
     const before = await app.snapshot();
-    await app.click(80, 30, { expectFrame: true });
+    const blue = ({ data: [r, , b] }) => b > 200 && r < 80, red = ({ data: [r, , b] }) => r > 200 && b < 80;
+    await changing([80, 30, 1, 1], () => app.click(80, 30, { expectFrame: true }), (a, b) => blue(a) && red(b));
     await delay(150);
     const after = await app.snapshot();
-    const frames = after.framesPresented - before.framesPresented;
+    const frames = after.framesDrawn - before.framesDrawn;
     assert(frames >= 1 && frames <= 3, JSON.stringify(after));
     assert.equal(after.tsEventsDelivered.click - before.tsEventsDelivered.click, 1);
     assert.equal(after.osEventsReceived.click - before.osEventsReceived.click, 1);
@@ -80,20 +94,25 @@ describe("real-window OS input and presentation", {
     await delay(100);
     const png = await shot();
     const before = await app.snapshot();
-    const after = await app.trackpadScroll(320, 240, [...scroll(12),
+    await changing(scene, () => app.trackpadScroll(320, 240, [...scroll(12),
       ...Array.from({ length: 5 }, () => ({ phase: "momentum", dx: 0, dy: -4, delayMs: 16 })),
-      { phase: "momentumEnded", dx: 0, dy: 0 }]);
-    assert(after.osEventsReceived.wheelTrackpad - before.osEventsReceived.wheelTrackpad >= 15);
-    assert(after.tsEventsDelivered.wheel - before.tsEventsDelivered.wheel >= 15);
+      { phase: "momentumEnded", dx: 0, dy: 0 }]));
+    const after = await waitFor(s => s.tsEventsDelivered.scrolledY - before.tsEventsDelivered.scrolledY === 11 * -7 + 5 * -4);
+    // The system joins wheel events that wait for a slow machine and keeps their sum. How many arrive says something only on one that has
+    // a display to keep up with
+    if (!timing.skip) {
+      assert(after.osEventsReceived.wheelTrackpad - before.osEventsReceived.wheelTrackpad >= 15);
+      assert(after.tsEventsDelivered.wheel - before.tsEventsDelivered.wheel >= 15);
+    }
     assert(pixelDiff(png, await shot()) > 0);
   });
 
-  test("A4 eight magnifications produce eight ctrl wheels and the expected scale", async () => {
+  test("A4 eight magnifications produce eight ctrl wheels and the expected scale", pinching, async () => {
     await mode("plain");
     await delay(100);
     const png = await shot();
     const before = await app.snapshot();
-    await app.trackpadPinch(320, 240, Array(8).fill(0.05), 24);
+    await changing(scene, () => app.trackpadPinch(320, 240, Array(8).fill(0.05), 24));
     await delay(100);
     const after = await app.snapshot();
     // The host also receives zero-delta begin/end phase markers.
@@ -131,7 +150,7 @@ describe("real-window OS input and presentation", {
     await mode("tiles");
     const ready = await waitFor(s => s.imageLeaseBytes >= 12 * 16384 && s.imageUploads >= 5 && !s.pendingImages && !s.imageWorkersOccupied);
     const png = await shot();
-    await app.trackpadScroll(320, 240, scroll(30).map(step => ({ ...step, dy: step.dy ? -16 : 0 })));
+    await changing(scene, () => app.trackpadScroll(320, 240, scroll(30).map(step => ({ ...step, dy: step.dy ? -16 : 0 }))));
     await delay(100);
     const end = await waitFor(s => s.imageUploads >= 12 && !s.pendingImages && !s.imageWorkersOccupied);
     assert(end.tsEventsDelivered.wheel > ready.tsEventsDelivered.wheel);
@@ -140,7 +159,7 @@ describe("real-window OS input and presentation", {
     assert.equal(end.imageReleases, ready.imageReleases);
   });
 
-  test("B1 click-to-present P95 and maximum after five warmups", async () => {
+  test("B1 click-to-present P95 and maximum after five warmups", timing, async () => {
     for (let i = 0; i < 5; i++) await app.click(80, 30, { expectFrame: true });
     const before = await app.snapshot();
     await app.resetTelemetry();
@@ -152,7 +171,7 @@ describe("real-window OS input and presentation", {
   });
 
   for (const kind of ["scroll", "pinch"]) {
-    test("B2–B4 two seconds of continuous " + kind, async t => {
+    test("B2–B4 two seconds of continuous " + kind, timing, async t => {
       await mode("tiles");
       await delay(200);
       const before = await app.snapshot();

@@ -11,6 +11,7 @@ const delivered = {
   pointerMove: 0,
   lastDx: 0,
   lastDy: 0,
+  scrolledY: 0,
   zoomScale: 1,
 };
 const active = signal(false);
@@ -52,6 +53,7 @@ function wheel(e: WheelEvent) {
     delivered.zoomScale = Math.max(0.5, Math.min(2, delivered.zoomScale * (1 - e.deltaY / 220)));
     zoom.value = delivered.zoomScale;
   } else {
+    delivered.scrolledY += e.deltaY;
     offset.value = (offset.value + Math.abs(e.deltaY) + Math.abs(e.deltaX)) % (mode.value === "tiles" ? tiles.length * 64 - 320 + 1 : 160);
   }
   syncDelivered();
