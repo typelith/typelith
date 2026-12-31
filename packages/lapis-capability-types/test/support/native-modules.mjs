@@ -31,7 +31,7 @@ export function nativeAppModules(root = LITH) {
   const dir = mkdtempSync(join(tmpdir(), "native-modules-"));
   const host = {
     platform: process.platform, arch: process.arch, env: () => undefined, readFile: readFileSync,
-    join: (...p) => join(...p), exists: existsSync, mkdirp: (d) => { mkdirSync(d, { recursive: true }); },
+    join: (...p) => join(...p), exists: existsSync, readFileIfExists: (p) => existsSync(p) ? readFileSync(p) : undefined, mkdirp: (d) => { mkdirSync(d, { recursive: true }); },
     writeFileAtomic: (file, bytes) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, bytes); },
   };
   const index = installedIndex(host, { prefix });

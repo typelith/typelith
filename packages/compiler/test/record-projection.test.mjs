@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -33,7 +33,7 @@ test("reject mismatched completion, forged carrier and private class source", ()
 test("sync and ONCE share one MIR projection with DRC and only reachable completions retain std", async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), "record-"));
   const dir = tmp.path;
-  const host = { join, exists: existsSync, mkdirp: p => mkdirSync(p, { recursive: true }), writeFileAtomic: writeFileSync };
+  const host = { join, readFileIfExists: p => existsSync(p) ? readFileSync(p) : undefined, mkdirp: p => mkdirSync(p, { recursive: true }), writeFileAtomic: (p, bytes) => writeFileSync(p, bytes) };
   const manifest = read(record, sync, later);
   const apps = writeAppModules(host, dir, manifest.appModules);
   const options = { stdClosure: true, nativeReachability: nativeReachability(manifest.nativeFns) };
