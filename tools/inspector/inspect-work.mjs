@@ -1,6 +1,7 @@
 // Counts what this process does on its main thread: each file system query with its path, each write to the checker, each process
-// started. A count is the same on a loaded machine, a time is not. As a preload (`--import`) of a `lith dev` that has an IPC
-// channel to the test, it answers every message with the work since the one before.
+// started, each lock that blocks the thread and each timer that runs out (a deadline that is cleared in time is no wait). A count is
+// the same on a loaded machine, a time is not. As a preload (`--import`) of a `lith dev` that has an IPC channel to the test, it
+// answers every message with the work since the one before.
 import fs from "node:fs";
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { isMainThread } from "node:worker_threads";
@@ -36,6 +37,12 @@ processes.spawn = (file, ...rest) => {
   return child;
 };
 syncBuiltinESMExports();
+for (const name of ["setTimeout", "setInterval"]) {
+  const real = globalThis[name];
+  globalThis[name] = Object.assign((callback, ...rest) => real((...args) => { done.push("wait " + name); return callback(...args); }, ...rest), real);
+}
+const { wait } = Atomics;
+Atomics.wait = (...args) => { done.push("wait Atomics.wait"); return wait(...args); };
 
 if (process.env.LITH_REPORT_WORK === "1" && process.send && isMainThread) {
   process.on("message", () => process.send(work()));

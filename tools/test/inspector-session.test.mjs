@@ -81,8 +81,8 @@ console.log("ready", twice(4));
 setInterval(() => console.log("tick", twice(7)), 200);
 `;
 
-// The clock of a check needs a machine that does nothing else: the daily step warm-check has one (tools/gates/admission.mjs).
-// Everywhere else the work is counted, which finds a check that does more, not one that waits.
+// The daily step warm-check asks the native lith and compares the time with that of a cold check beside it, so a slow machine slows both.
+// It finds a wait of 50 ms in the native host as long as a cold check takes less than 20 s. Everywhere else the work is counted, in the driver's source.
 const CLOCK = process.env.LITH_WARM_CHECK_CLOCK === "1";
 
 test("stateless debugger, warm check and concurrent Git worktrees", { timeout: 240000 }, async t => {
@@ -138,8 +138,13 @@ test("stateless debugger, warm check and concurrent Git worktrees", { timeout: 2
   assert.equal((await inspect("wait", "--paused")).state, "PAUSED");
   await inspect("resume", "--all");
   assert.equal((await second.inspect("isolates")).isolates[0].state, "waiting");
-  const samples = [], sessions = [], clients = [];
+  const samples = [], cold = [], sessions = [], clients = [];
   for (let i = 0; i < 55; i++) {
+    if (CLOCK && i % 18 === 5) { // between the warm ones, so that both meet the same machine
+      const begin = performance.now();
+      execFileSync(nativeLith(), ["check", join(a, "app.ts"), "--no-cache", "--jobs", "2"], { stdio: "ignore" });
+      cold.push(performance.now() - begin);
+    }
     if (counted) await first.work();
     work();
     Object.assign(first.rpc, { connected: 0, sent: [] });
@@ -153,7 +158,11 @@ test("stateless debugger, warm check and concurrent Git worktrees", { timeout: 2
   }
   samples.sort((x, y) => x - y);
   console.log("warm runCli check ms", { n: samples.length, min: samples[0], p50: samples[24], p95: samples[47], max: samples.at(-1) });
-  if (CLOCK) assert.ok(samples[24] < 5, "warm check median must be under 5 ms, it took " + samples[24]);
+  if (CLOCK) {
+    cold.sort((x, y) => x - y);
+    console.log("cold lith check ms", cold, "warm part of it", samples[24] / cold[1]);
+    assert.ok(samples[24] < cold[1] / 400, `a warm check takes ${samples[24]} ms, more than a 400th of a cold one, ${cold[1]} ms`);
+  }
   // The first check may load modules. One of the others may meet work of the session's own, so most of them have to agree.
   const usual = list => {
     const rows = list.slice(5).map(row => JSON.stringify(row).replaceAll(JSON.stringify(a).slice(1, -1), "<a>")).sort();
@@ -164,6 +173,7 @@ test("stateless debugger, warm check and concurrent Git worktrees", { timeout: 2
   console.log("warm check work", JSON.stringify({ client, session: counted ? usual(sessions) : "not counted" }));
   // One question to the session, which answers with the diagnostics of its last round: the checker is not asked, nothing is compiled.
   assert.deepEqual([client.connected, client.sent], [1, ["Lith.check"]]);
+  assert.deepEqual(client.asked.filter(call => call.startsWith("wait ")), []); // the session's own are none of `own` below
   if (counted) {
     // It reads each source of the user once, to see that nothing was saved since that round, and the project's own files, to see
     // that the answer still holds: the package.json for the root and for the settings, the native manifest if there is one.
