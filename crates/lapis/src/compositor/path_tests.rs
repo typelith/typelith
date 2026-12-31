@@ -752,3 +752,19 @@ fn a_huge_glyph_is_drawn() {
         assert!(tallest > size / 2., "{size}: {tallest}");
     }
 }
+
+/// A glyph that fits nowhere has an empty entry, and one that only finds the atlas full is drawn after a reset.
+#[test]
+fn a_glyph_larger_than_the_atlas_is_empty_and_a_full_atlas_starts_again() {
+    let (mut t, mut c) = scene();
+    commit(&mut t, base);
+    c.frame(DT);
+    let h = crate::atlas::glyph_of('H' as u32);
+    let too_large = crate::atlas::ATLAS as u32 * 2 * 4;
+    assert_eq!((c.glyph_entry(h, too_large, false).w, c.glyph_entry(h, too_large, true).w), (0, 0));
+    let resets = c.atlas.dirty_since(0, 0).0;
+    for size in 600..620 {
+        assert!(c.glyph_entry(h, size * 4, false).w > 0, "{size}");
+    }
+    assert!(c.atlas.dirty_since(0, 0).0 > resets);
+}

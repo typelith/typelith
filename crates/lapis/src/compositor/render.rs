@@ -662,25 +662,30 @@ impl Comp {
         self.list.mono(MonoSprite { bounds, tile, color: Rgba::from_u32(color).scale(opacity), mask: self.list.mask() });
     }
 
-    pub(super) fn glyph_entry(&mut self, glyph: u32, size_key: u32, italic: bool) -> Entry {
-        loop {
-            // Synthetic italic glyphs have their own atlas entries (the OBLIQUE_KEY bit; icons use the top bit).
-            let key = (size_key << 8) | (glyph + 1) | if italic { OBLIQUE_KEY } else { 0 };
-            let i = self.atlas.probe(key);
-            if self.atlas.entry(i).key == key {
-                return self.atlas.entry(i);
-            }
-            if self.atlas.crowded() {
-                self.atlas_reset();
-                continue;
-            }
-            if !self.atlas.rasterize_glyph(i, glyph, size_key as f64 / 4.0, if italic { text_resources::OBLIQUE } else { 0.0 }) {
-                self.atlas_reset();
-                continue;
-            }
-            self.atlas.claim(i, key);
+    /// The atlas entry of `key`. `draw` rasterizes it into an entry and is false when the atlas has no room: then the atlas starts again,
+    /// and what does not fit even so is empty.
+    fn atlas_entry(&mut self, key: u32, mut draw: impl FnMut(&mut crate::atlas::Atlas, usize) -> bool) -> Entry {
+        let mut i = self.atlas.probe(key);
+        if self.atlas.entry(i).key == key {
             return self.atlas.entry(i);
         }
+        let crowded = self.atlas.crowded();
+        if crowded || !draw(&mut self.atlas, i) {
+            self.atlas_reset();
+            i = self.atlas.probe(key);
+            if !draw(&mut self.atlas, i) {
+                self.atlas.set_empty(i);
+            }
+        }
+        self.atlas.claim(i, key);
+        self.atlas.entry(i)
+    }
+
+    pub(super) fn glyph_entry(&mut self, glyph: u32, size_key: u32, italic: bool) -> Entry {
+        // Synthetic italic glyphs have their own atlas entries (the OBLIQUE_KEY bit; icons use the top bit).
+        let key = (size_key << 8) | (glyph + 1) | if italic { OBLIQUE_KEY } else { 0 };
+        let skew = if italic { text_resources::OBLIQUE } else { 0.0 };
+        self.atlas_entry(key, |atlas, i| atlas.rasterize_glyph(i, glyph, size_key as f64 / 4.0, skew))
     }
 
     /// One glyph of a platform font (as GPUI does: rasterized in device pixels, four subpixel x positions, strokes emboldened by foreground color, color fonts through the color atlas).
@@ -727,26 +732,12 @@ impl Comp {
             }
         };
         let key = TEXT_KEY | (size_key << 17) | idx;
-        let mut i = self.atlas.probe(key);
-        let e = if self.atlas.entry(i).key == key {
-            self.atlas.entry(i)
-        } else {
+        let mut e = self.atlas.entry(self.atlas.probe(key));
+        if e.key != key {
             let Some(b) = crate::systext::raster(face, glyph, size_pt, scale, sub, level) else { return };
-            if self.atlas.crowded() {
-                self.atlas_reset();
-                i = self.atlas.probe(key);
-            }
             // The platform bbox is y-up (top = distance above the baseline); the atlas entry's top is a y-down offset.
-            if !self.atlas.bitmap_to_atlas(i, b.w, b.h, b.left, -b.top, &b.px) {
-                self.atlas_reset();
-                i = self.atlas.probe(key);
-                if !self.atlas.bitmap_to_atlas(i, b.w, b.h, b.left, -b.top, &b.px) {
-                    self.atlas.set_empty(i);
-                }
-            }
-            self.atlas.claim(i, key);
-            self.atlas.entry(i)
-        };
+            e = self.atlas_entry(key, |atlas, i| atlas.bitmap_to_atlas(i, b.w, b.h, b.left, -b.top, &b.px));
+        }
         if e.w == 0 {
             return;
         }
@@ -889,24 +880,7 @@ impl Comp {
             return;
         }
         let key = ICON_KEY | (size_key << 16) | (icon + 1);
-        let mut i = self.atlas.probe(key);
-        let e = if self.atlas.entry(i).key == key {
-            self.atlas.entry(i)
-        } else {
-            if self.atlas.crowded() {
-                self.atlas_reset();
-                i = self.atlas.probe(key);
-            }
-            if !self.atlas.icon_to_atlas(i, icon, size_key as f64 / 4.0) {
-                self.atlas_reset();
-                i = self.atlas.probe(key);
-                if !self.atlas.icon_to_atlas(i, icon, size_key as f64 / 4.0) {
-                    self.atlas.set_empty(i);
-                }
-            }
-            self.atlas.claim(i, key);
-            self.atlas.entry(i)
-        };
+        let e = self.atlas_entry(key, |atlas, i| atlas.icon_to_atlas(i, icon, size_key as f64 / 4.0));
         if e.w == 0 {
             return;
         }
