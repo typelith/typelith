@@ -109,6 +109,12 @@ While the constructor of a base class runs, `Object.keys(this)`, `Object.hasOwn`
 
 Programs: `tests/trace/own/deviation-early-fields.ts`.
 
+### #79 A constructor that returns an object of another class
+
+A constructor may return an object in place of the one it was called for: an object of its class or of one below it. For any other object the `return` throws a `TypeError`, because an object that lacks the fields and methods of the class would come out of `new` with its type. JavaScript gives that object to the caller, and a class below goes on with it as `this` and adds its own fields to it.
+
+Programs: `tests/trace/own/deviation-super-returns-other.ts`.
+
 ### #49 Methods of an object literal are shared
 
 Two objects made by the same object literal share their method values: `o1.m === o2.m` is `true`.

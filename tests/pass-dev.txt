@@ -374,6 +374,7 @@ own/dev-weakref-release
 own/deviation-abort-timeout-release
 own/deviation-boundary-records
 own/deviation-class-new-key
+own/deviation-super-returns-other
 own/deviation-computed-method
 own/deviation-collation-locale
 own/deviation-console-web
