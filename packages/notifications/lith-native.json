@@ -98,7 +98,6 @@
           "UserNotifications"
         ],
         "swiftSources": [
-          "src/gen/swift/LithBindgen.swift",
           "src/gen/swift/UserNotifications.gen.swift"
         ]
       }

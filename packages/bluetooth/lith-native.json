@@ -41,7 +41,6 @@
           "CoreBluetooth"
         ],
         "swiftSources": [
-          "src/gen/swift/LithBindgen.swift",
           "src/gen/swift/CoreBluetooth.gen.swift"
         ]
       }

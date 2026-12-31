@@ -11,7 +11,7 @@ import { readClasses, type ClassFile } from "./jvm/jvm-class.ts";
 import { JvmFormatError } from "../util/jvm-signature.ts";
 import { lowerJvm, needsMainRelease } from "./jvm/jvm-lower.ts";
 import { matchingClasses, weave } from "./jvm/jvm-weave.ts";
-import { emitSwift, SWIFT_RUNTIME_FILE } from "./swift/swift-emit.ts";
+import { emitSwift } from "./swift/swift-emit.ts";
 import { lowerSwift, type ApplePlatform } from "./swift/swift-lower.ts";
 import { parseSwiftInterface, SwiftSyntaxError } from "./swift/swift-syntax.ts";
 import { emitWinRtTable, lowerWinmd, WinmdRootError, type WinRtLowered } from "./windows/winmd-lower.ts";
@@ -43,7 +43,7 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
       [--swift-source <.swift>]…: source of a Swift module of this package whose interface is given (the framework of that name is not linked).
       --callback module.function.parameter=capture-before-return|native-sync is repeatable: the former hard-links the URL synchronously (the receiver deletes it after use), the latter pre-binds the return value.
       Projects from a Swift textual interface (the .swiftinterface of a pure Swift framework, or the interface the Swift clang importer synthesizes for an @objc framework): the same .gen.ts
-      and other outputs, plus the native side <swift-out>/<module>.gen.swift (@_cdecl entries) and LithBindgen.swift (swift-out defaults to <output directory>/swift);
+      and other outputs, plus the native side <swift-out>/<module>.gen.swift (@_cdecl entries; swift-out defaults to <output directory>/swift);
       declarations that cannot be projected are listed one by one. --module is needed when the interface has no -module-name header.
   lith bindgen dbus <introspection.xml> --roots <class or interface name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>] [--export-decls]
       Projects from D-Bus Introspection XML (interface → class, method / property / signal → Promise): the same .gen.ts and other outputs, plus the member table
@@ -395,7 +395,7 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   if (frontend === "swift") {
     // what the driver compiles into the program, by paths relative to the manifest
     const beside = (file: string): string => relativeTo(dir, file);
-    requires.swiftSources = [SWIFT_RUNTIME_FILE, `${ir.module}.gen.swift`].map(f => beside(host.join(sdir, f)));
+    requires.swiftSources = [beside(host.join(sdir, `${ir.module}.gen.swift`))];
     if (swiftSources.length) {
       // code of the package's own: a module to compile, not a framework to link
       requires.swiftModules = swiftSources.map(f => `${ir.module}=${beside(host.resolvePath(f))}`);
@@ -406,7 +406,6 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     { platform: ir.platform, module: ir.module, ...(kind ? { kind } : {}), requires }));
   if (frontend === "swift") {
     mkdirp(sdir);
-    write(host.join(sdir, SWIFT_RUNTIME_FILE), host.readFile(host.join(host.compilerSrc, "bindgen", SWIFT_RUNTIME_FILE)));
     write(host.join(sdir, `${ir.module}.gen.swift`), emitSwift(closure, roots));
     say(`${host.join(sdir, `${ir.module}.gen.swift`)}\n`);
   }

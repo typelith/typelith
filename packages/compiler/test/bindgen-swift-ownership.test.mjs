@@ -24,6 +24,6 @@ test("a request owns the handles it makes until its reply is delivered; objects 
       assert.equal(r.status, 0, `${cmd} ${args.join(" ")}\n${r.stdout}${r.stderr}${r.error ?? ""}`);
     };
     run("swiftc", "-emit-library", "-static", "-emit-module", "-parse-as-library", "-module-name", "Probe", join(PROBE, "Probe.swift"), "-o", "libProbe.a");
-    run("swiftc", "-O", "-module-name", "ownership", "-I", ".", "-L", ".", "-lProbe", "swift/Probe.gen.swift", "swift/LithBindgen.swift", join(PROBE, "main.swift"), "-o", "ownership");
+    run("swiftc", "-O", "-module-name", "ownership", "-I", ".", "-L", ".", "-lProbe", "swift/Probe.gen.swift", resolve(import.meta.dirname, "../src/bindgen/LithBindgen.swift"), join(PROBE, "main.swift"), "-o", "ownership");
     run(join(dir, "ownership"));
   });

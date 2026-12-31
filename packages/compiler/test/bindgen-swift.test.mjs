@@ -8,7 +8,7 @@ import { verify, asTs, writeRuntime } from "../../../tests/bindgen/probes.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -345,7 +345,7 @@ function host(root) {
   return { lith, messages };
 }
 
-test("lith bindgen swift writes the .gen.ts, its runtime, lith-native.json, the .gen.swift and LithBindgen.swift", async () => {
+test("lith bindgen swift writes the .gen.ts, its runtime, lith-native.json, and the .gen.swift, without the runtime of the toolchain", async () => {
   using tmp = mkdtempDisposableSync(join(LITH, "lith-bindgen-swift-"));
   const root = tmp.path;
   const { lith, messages } = host(root);
@@ -354,15 +354,15 @@ test("lith bindgen swift writes the .gen.ts, its runtime, lith-native.json, the 
   assert.equal(code, 0, messages.join(""));
   assert.equal(readFileSync(join(gen, "ios.gen.ts"), "utf8"), verify("apple/StoreKit/ios.gen.ts", generate(PROBES[0]).ts));
   assert.equal(readFileSync(join(gen, "swift/StoreKit.gen.swift"), "utf8"), verify("apple/StoreKit/StoreKit.gen.swift", generate(PROBES[0]).swift));
-  assert.equal(readFileSync(join(gen, "swift/LithBindgen.swift"), "utf8"), readFileSync(join(LITH, "packages/compiler/src/bindgen/LithBindgen.swift"), "utf8"));
+  assert.deepEqual(readdirSync(join(gen, "swift")), ["StoreKit.gen.swift"]);
   assert.ok(existsSync(join(gen, "runtime/bincode-le.ts")) && existsSync(join(gen, "runtime/transport.ts")));
   assert.deepEqual(JSON.parse(readFileSync(join(gen, "lith-native.json"), "utf8")).modules["ios.gen.ts"],
-    { platform: "ios", module: "StoreKit", requires: { frameworks: ["StoreKit"], swiftSources: ["swift/LithBindgen.swift", "swift/StoreKit.gen.swift"] } });
+    { platform: "ios", module: "StoreKit", requires: { frameworks: ["StoreKit"], swiftSources: ["swift/StoreKit.gen.swift"] } });
   assert.match(messages.join(""), /not projected: StoreKit\.Product\.purchase\(confirmIn:options:\): type UIKit\.UIScene has no wire form/);
   messages.length = 0;
   assert.equal(await lith(["bindgen", "swift", join(APPLE, "UIKit.swift"), "--platform", "ios", "--module", "UIKit", "--roots", "UIDevice",
     "-o", gen, "--name", "uikit.gen.ts", "--swift-out", join(root, "sw")]), 0, messages.join(""));
-  assert.ok(existsSync(join(root, "sw/UIKit.gen.swift")) && existsSync(join(root, "sw/LithBindgen.swift")));
+  assert.ok(existsSync(join(root, "sw/UIKit.gen.swift")));
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(gen, "lith-native.json"), "utf8")).modules), ["ios.gen.ts", "uikit.gen.ts"]);
   messages.length = 0;
   assert.equal(await lith(["bindgen", "swift", join(APPLE, "UIKit.swift"), "--roots", "UIDevice", "-o", gen]), 2);
@@ -496,7 +496,7 @@ test("a binding the Swift emitter refuses leaves the earlier output untouched", 
   };
   assert.equal(await run("public func size() -> Swift.Int"), 0, messages.join(""));
   writeFileSync(join(gen, "lith-native.json"), readFileSync(join(gen, "lith-native.json"), "utf8").replace(/"module": "M",/, `$&\n      "kind": "ui",`));
-  const files = () => Object.fromEntries(["ios.gen.ts", "lith-native.json", "swift/M.gen.swift", "swift/LithBindgen.swift"].map((f) => [f, readFileSync(join(gen, f), "utf8")]));
+  const files = () => Object.fromEntries(["ios.gen.ts", "lith-native.json", "swift/M.gen.swift"].map((f) => [f, readFileSync(join(gen, f), "utf8")]));
   const before = files();
   messages.length = 0;
   assert.equal(await run("public func lines() -> AsyncStream<Swift.String>\n  public func take(_ s: AsyncStream<Swift.String>)"), 1);

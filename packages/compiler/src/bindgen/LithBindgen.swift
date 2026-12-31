@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
-// The Swift runtime of `lith bindgen swift`, shipped verbatim beside every generated `.gen.swift` (copied by
-// the driver's bindgen command from the toolchain's compiler sources, like runtime/bincode-le.ts and transport.ts for the
-// `.gen.ts` side). It is the Swift half of the one wire contract:
+// The Swift runtime of `lith bindgen swift`: the driver compiles it once into a program, with the `.gen.swift` of all its
+// packages. It is the Swift half of the one wire contract:
 //   - Bincode-LE, byte for byte Rust `bincode` 1.x's default (bincode-le.ts is the TS half; both are checked against Rust
 //     bincode by crates/lith-bindgen-conformance): bool / option tag u8 (0 | 1), fixed-width little-endian integers and
 //     floats, str / bytes / seq / map = u64 count + items, enum = u32 case index + fields, structs = fields in order;
