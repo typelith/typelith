@@ -11,12 +11,13 @@ import { nodePlan } from "../gates/test-files.mjs";
  *  id of a suite, the files that it runs in a script of its own, which says nothing of them: they ran if the suite passed. */
 export function unrun(files, outputs, whole = {}) {
   const ran = new Set(), reasons = new Map();
+  // programs print lines of their own that begin with one of these words
   for (const line of outputs.flatMap(text => text.split("\n"))) {
-    if (line.startsWith("SUITE ")) {
+    if (line.startsWith("SUITE {")) {
       const { id, state } = JSON.parse(line.slice("SUITE ".length));
       if (state === "PASS") for (const file of whole[id] ?? []) ran.add(file);
     }
-    if (line.startsWith("RESULT ")) {
+    if (line.startsWith("RESULT {")) {
       const { file, tests, skipped } = JSON.parse(line.slice("RESULT ".length));
       if (tests > skipped) ran.add(file);
     }
