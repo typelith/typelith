@@ -606,6 +606,9 @@ test('asset-only edits notify the live process and subsequent fetch reads new by
   writeFileSync(main, source);
   await waitForMatch(() => w.getStderr().slice(later), /\[hot-revision\] .*\n/);
   assert.match(w.getStderr().slice(later), /"code":"HOT_APPLIED"/);
+  // The patched program goes on: its coroutines are instances of a subclass with internal fields of the library
+  writeFileSync(image, 'last');
+  await waitForMatch(w.getStderr, /asset=last/);
   assert.doesNotMatch(w.getStderr(), /\[hot-(restart|rollback)\]/);
 });
 
