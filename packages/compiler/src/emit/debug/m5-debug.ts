@@ -51,6 +51,14 @@ export interface DebugParam {
   readonly type: string;
 }
 
+// Read by symbolize: DW_AT_artificial marks a function that makes an error for its caller, DW_AT_explicit one of the
+// standard library.
+function subprogramFlags(defKey: DefKey, makesErrors: boolean): string {
+  const library = splitModuleKey(splitDefKey(defKey).moduleKey).pkg === "std";
+  const flags = [makesErrors && "DIFlagArtificial", library && "DIFlagExplicit"].filter(Boolean).join(" | ");
+  return flags && `flags: ${flags}, `;
+}
+
 export class DebugInfo {
   private readonly types = new Map<string, number>();
   private retained = "";
@@ -192,7 +200,8 @@ export class DebugInfo {
     const file = this.current.file;
     // Under FullDebug with retained ABI types (-g / --inspect), omit non-demangleable `lithfn_*` linkageName so C11 LLDB/GDB index DW_AT_name directly.
     const linkAttr = this.retained !== "" ? "" : `linkageName: ${llStr(linkage)}, `;
-    this.rows.push(`!${id} = distinct !DISubprogram(name: ${llStr(name)}, ${linkAttr}scope: !${file}, file: !${file}, line: ${line}, type: !${signature}, scopeLine: ${line}, ${makesErrors ? "flags: DIFlagArtificial, " : ""}spFlags: DISPFlagDefinition | DISPFlagOptimized, unit: !${ID_CU})`);
+    const flags = subprogramFlags(defKey as DefKey, makesErrors);
+    this.rows.push(`!${id} = distinct !DISubprogram(name: ${llStr(name)}, ${linkAttr}scope: !${file}, file: !${file}, line: ${line}, type: !${signature}, scopeLine: ${line}, ${flags}spFlags: DISPFlagDefinition | DISPFlagOptimized, unit: !${ID_CU})`);
     return id;
   }
 
@@ -224,7 +233,7 @@ export class DebugInfo {
     if (callee === undefined) {
       const current = this.current;
       this.from(module.moduleKey, module.lineStarts, this.sources?.(module.moduleKey));
-      callee = this.node(`distinct !DISubprogram(name: ${llStr(splitDefKey(defKey as DefKey).declPath)}, scope: !${this.current.file}, file: !${this.current.file}, type: !${ID_TYPE}, spFlags: DISPFlagDefinition | DISPFlagOptimized, unit: !${ID_CU})`);
+      callee = this.node(`distinct !DISubprogram(name: ${llStr(splitDefKey(defKey as DefKey).declPath)}, scope: !${this.current.file}, file: !${this.current.file}, type: !${ID_TYPE}, ${subprogramFlags(defKey as DefKey, false)}spFlags: DISPFlagDefinition | DISPFlagOptimized, unit: !${ID_CU})`);
       this.scopes.set(callee, this.current);
       this.inlined.set(defKey, callee);
       this.current = current;

@@ -41,6 +41,8 @@ pub struct Frame {
     pub column: u32,
     /// A constructor of an error and the like: `stack` begins below it.
     pub makes_error: bool,
+    /// Of the standard library: `stack` ends before the ones that called into the program.
+    pub library: bool,
 }
 
 /// How many frames a trace shows, as in Node (`Error.stackTraceLimit`).
@@ -210,16 +212,16 @@ impl<'a> Tables<'a> {
         let mut frames = Vec::new();
         let Some(addr) = address(pc, self.slide) else { return frames };
         let symbol = || self.compressed.then(|| self.elf.as_ref()?.symtab_function_at(addr)).flatten();
-        let own = self.functions.at(addr).or_else(|| Some(dwarf::Name { text: symbol()?.into(), makes_error: false }));
+        let own = self.functions.at(addr).or_else(|| Some(dwarf::Name { text: symbol()?.into(), makes_error: false, library: false }));
         let Some(mut at) = self.lines.as_ref().and_then(|t| t.lookup(addr)) else {
             if let Some(own) = own.filter(|_| self.compressed) {
-                frames.push(Frame { function: own.text, file: String::new(), line: 0, column: 0, makes_error: false });
+                frames.push(Frame { function: own.text, file: String::new(), line: 0, column: 0, makes_error: false, library: false });
             }
             return frames;
         };
         let mut push = |name: dwarf::Name, at: &dwarf::Location| {
             let function = if name.text.is_empty() { "<anonymous>".into() } else { name.text };
-            frames.push(Frame { function, file: at.file.into(), line: at.line, column: at.col, makes_error: name.makes_error });
+            frames.push(Frame { function, file: at.file.into(), line: at.line, column: at.col, makes_error: name.makes_error, library: name.library });
         };
         // The line belongs to the innermost function, and each of the others has the place of the call.
         for (name, call) in self.functions.inlined(addr) {
@@ -241,7 +243,10 @@ fn address(pc: usize, slide: u64) -> Option<u64> {
 pub fn of_error(pcs: &[usize]) -> String {
     let frames = symbolize(pcs);
     let start = frames.iter().take_while(|f| f.makes_error).count();
-    format(&frames[start..])
+    // Behind the last function of the program only the library's job runner and event dispatch are left, which Node
+    // does not list. A stack without one of the program stays whole.
+    let end = frames.iter().rposition(|f| !f.library).map_or(frames.len(), |last| last + 1);
+    format(&frames[start..end.max(start)])
 }
 
 /// `    at <function> (<file>:<line>:<column>)` lines, the form Node's stack traces use; symbol-only fallback frames

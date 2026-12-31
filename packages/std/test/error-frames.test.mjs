@@ -44,14 +44,18 @@ outer().catch((error: unknown) => {
 setTimeout(() => { throw new Holder().run(2); }, 1);
 `;
 
-function output(...flags) {
+function run(source, ...flags) {
   using dir = mkdtempDisposableSync(join(tmpdir(), "error-frames-"));
   const main = join(dir.path, "main.ts"), program = join(dir.path, "main");
   // The files are named from the package, which would otherwise be one that lies above the temporary directory.
   writeFileSync(join(dir.path, "package.json"), '{"name":"error-frames","type":"module"}');
-  writeFileSync(main, SOURCE);
+  writeFileSync(main, source);
   execFileSync(nativeLith(), ["build", ...flags, main, "-o", program], { stdio: ["ignore", "ignore", "inherit"] });
-  const { status, stdout, stderr } = spawnSync(program, { encoding: "utf8" });
+  return spawnSync(program, { encoding: "utf8" });
+}
+
+function output(...flags) {
+  const { status, stdout, stderr } = run(SOURCE, ...flags);
   assert.equal(status, 1); // of the last error, which nobody catches
   return stdout + stderr;
 }
@@ -83,7 +87,6 @@ true false
 Uncaught Error: called
     at Holder.run (main.ts:9:68)
     at $arrow1 (main.ts:34:26)
-    at __addTimer.$arrow0 (src/async/timers.ts:33:7)
 `;
 
 test("an error is printed with the frames that led to `new`", () => {
@@ -97,4 +100,26 @@ test("a release build has the same frames, those of functions that were copied i
 test("without line tables only the header is printed", () => {
   assert.equal(output("--no-line-tables").split("\n")[0], "[RangeError: bad]");
   assert.doesNotMatch(output("--no-line-tables"), / at /);
+});
+
+const JOBS = `function inCallback(): void {
+  console.log(new Error("then").stack);
+}
+async function afterAwait(): Promise<void> {
+  await 1;
+  [0].forEach((): void => console.log(new Error("forEach").stack));
+  await Promise.resolve().then(inCallback);
+  queueMicrotask((): void => console.log(new Error("microtask").stack));
+  setTimeout((): void => console.log(new Error("timer").stack), 0);
+}
+afterAwait();
+`;
+
+test("behind the frames of the program the job runner of the library is not listed", () => {
+  for (const flags of [[], ["--release"]]) {
+    const printed = run(JOBS, ...flags).stdout;
+    const stacks = printed.trim().split(/^(?=Error: )/m);
+    assert.equal(stacks.length, 4, printed);
+    for (const stack of stacks) assert.match(stack.trimEnd().split("\n").at(-1), /main\.ts:\d+:\d+/, printed);
+  }
 });

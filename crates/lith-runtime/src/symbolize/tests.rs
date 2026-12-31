@@ -118,7 +118,7 @@ fn elf_image(kind: u16, sections: &[(&str, Vec<u8>)]) -> Vec<u8> {
 }
 
 fn frame(line: u32, column: u32) -> Frame {
-    Frame { function: "run".into(), file: "main.ts".into(), line, column, makes_error: false }
+    Frame { function: "run".into(), file: "main.ts".into(), line, column, makes_error: false, library: false }
 }
 
 #[test]
@@ -435,8 +435,8 @@ fn compile_time_utf16_columns_are_returned_verbatim_without_source_files() {
     assert_eq!(
         frames,
         vec![
-            Frame { function: "run".into(), file: missing_ts.into(), line: 2, column: 12, makes_error: false },
-            Frame { function: "run".into(), file: missing_ts.into(), line: 2, column: 20, makes_error: false },
+            Frame { function: "run".into(), file: missing_ts.into(), line: 2, column: 12, makes_error: false, library: false },
+            Frame { function: "run".into(), file: missing_ts.into(), line: 2, column: 20, makes_error: false, library: false },
         ]
     );
     assert_eq!(
@@ -461,7 +461,7 @@ fn compressed_debug_sections_fall_back_to_symbol_names_without_panicking() {
         ],
     );
     let f1 = symbolize_in(&img_line_compressed, 0, &[0x1005]);
-    assert_eq!(f1, vec![Frame { function: "run".into(), file: String::new(), line: 0, column: 0, makes_error: false }]);
+    assert_eq!(f1, vec![Frame { function: "run".into(), file: String::new(), line: 0, column: 0, makes_error: false, library: false }]);
     assert_eq!(format(&f1), "    at run\n");
 
     // Case 2: Both `.debug_line` and `.debug_info` are SHF_COMPRESSED -> falls back to ELF `.symtab` STT_FUNC name.
@@ -477,7 +477,7 @@ fn compressed_debug_sections_fall_back_to_symbol_names_without_panicking() {
         ],
     );
     let f2 = symbolize_in(&img_all_compressed, 0, &[0x1005]);
-    assert_eq!(f2, vec![Frame { function: "run".into(), file: String::new(), line: 0, column: 0, makes_error: false }]);
+    assert_eq!(f2, vec![Frame { function: "run".into(), file: String::new(), line: 0, column: 0, makes_error: false, library: false }]);
     assert_eq!(format(&f2), "    at run\n");
 
     // Case 3: GNU `.zdebug_line` -> detected as compressed debug, falls back to `.symtab`.

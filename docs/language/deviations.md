@@ -254,7 +254,7 @@ Programs: `tests/trace/own/async-unhandled-value.ts`, `tests/trace/own/io-unhand
 `stack` begins with the error as text and then names the functions that led to `new`, ten at most, as in Node. What differs:
 
 - `delete e.stack` throws a `TypeError`.
-- After an `await` the callers of an async function are missing; Node lists them as `at async f`. The frames of the standard library that run the jobs are listed.
+- After an `await` the callers of an async function are missing; Node lists them as `at async f`. Behind the last function of the program nothing is listed: Node names its own timers and task queues there.
 - A program that is built with `--no-line-tables` has only the first line.
 - `Error.captureStackTrace` and `Error.stackTraceLimit` do not exist, so using them is a compile error.
 

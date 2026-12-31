@@ -390,6 +390,8 @@ pub struct Name {
     pub text: String,
     /// It makes an error for its caller (`DW_AT_artificial`, m5-debug.ts).
     pub makes_error: bool,
+    /// Of the standard library (`DW_AT_explicit`, m5-debug.ts).
+    pub library: bool,
 }
 
 /// The functions of the program, and for the addresses that were asked for the inlined calls around them.
@@ -445,6 +447,7 @@ const DW_AT_HIGH_PC: u64 = 0x12;
 const DW_AT_ABSTRACT_ORIGIN: u64 = 0x31;
 const DW_AT_ARTIFICIAL: u64 = 0x34;
 const DW_AT_SPECIFICATION: u64 = 0x47;
+const DW_AT_EXPLICIT: u64 = 0x63;
 const DW_AT_RANGES: u64 = 0x55;
 const DW_AT_CALL_COLUMN: u64 = 0x57;
 const DW_AT_CALL_FILE: u64 = 0x58;
@@ -499,7 +502,7 @@ pub fn parse_functions(s: &Sections, addrs: &[u64]) -> Option<Functions> {
             }
             let ab = &abbrevs[abbrevs.binary_search_by_key(&code, |(c, _)| *c).ok()?].1;
             let (mut name, mut low, mut high, mut high_is_addr) = (None, None, None, false);
-            let (mut origin, mut ranges, mut makes_error) = (None, None, false);
+            let (mut origin, mut ranges, mut makes_error, mut library) = (None, None, false, false);
             let mut call = Inlined { die, lines, file: 0, line: 0, col: 0 };
             for &(at, form, implicit) in &ab.attrs {
                 let v = if form == DW_FORM_IMPLICIT_CONST { Value::Num(implicit as u64) } else { read_form(&mut r, form, addr_size, s)? };
@@ -552,6 +555,7 @@ pub fn parse_functions(s: &Sections, addrs: &[u64]) -> Option<Functions> {
                     (DW_AT_RANGES, Value::Num(o)) if form == DW_FORM_RNGLISTX => ranges = list_at(s, lists_base, o),
                     (DW_AT_RANGES, Value::Num(o)) => ranges = usize::try_from(o).ok(),
                     (DW_AT_ARTIFICIAL, _) => makes_error = form == DW_FORM_FLAG_PRESENT,
+                    (DW_AT_EXPLICIT, _) => library = form == DW_FORM_FLAG_PRESENT,
                     (DW_AT_CALL_FILE, Value::Num(n)) => call.file = n,
                     (DW_AT_CALL_LINE, Value::Num(n)) => call.line = u32::try_from(n).ok()?,
                     (DW_AT_CALL_COLUMN, Value::Num(n)) => call.col = u32::try_from(n).ok()?,
@@ -561,7 +565,7 @@ pub fn parse_functions(s: &Sections, addrs: &[u64]) -> Option<Functions> {
             let whole = low.zip(high).and_then(|(low, high)| Some((low, if high_is_addr { high } else { low.checked_add(high)? })));
             if ab.tag == DW_TAG_SUBPROGRAM {
                 if name.is_some() || origin.is_some() {
-                    out.names.insert(die, (Name { text: name.unwrap_or_default(), makes_error }, origin));
+                    out.names.insert(die, (Name { text: name.unwrap_or_default(), makes_error, library }, origin));
                     if let Some((low, high)) = whole.filter(|w| w.0 != 0) {
                         out.functions.push(Function { low, high, die });
                     }
@@ -631,13 +635,14 @@ fn in_ranges(section: &[u8], at: usize, addr_size: usize, mut base: u64, addr: u
 
 impl Functions {
     fn name(&self, mut die: usize) -> Option<Name> {
-        let mut makes_error = false;
+        let (mut makes_error, mut library) = (false, false);
         // an instance, its abstract function and that one's declaration
         for _ in 0..4 {
             let (name, origin) = self.names.get(&die)?;
             makes_error |= name.makes_error;
+            library |= name.library;
             if !name.text.is_empty() {
-                return Some(Name { text: name.text.clone(), makes_error });
+                return Some(Name { text: name.text.clone(), makes_error, library });
             }
             die = (*origin)?;
         }
