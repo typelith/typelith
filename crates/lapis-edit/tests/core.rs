@@ -1,12 +1,16 @@
 //! EditCore regression tests: input method composition sequences, rebase design examples, filtering under composition, deletion by grapheme, undo/redo, out-of-range offsets.
 
+#[path = "support/mirror.rs"]
+mod mirror;
+
+use mirror::Mirror;
 use lapis_edit::core::ClauseStyle;
 use lapis_edit::core::{Direction, EditCore, FieldConfig, Granularity};
 use lapis_edit::filter::FilterSet;
 use lapis_edit::geometry::{monospace, Dir};
 use lapis_edit::op::{InputType, Origin, COMP_END, COMP_START};
 use lapis_edit::ios::{Traits, ViewKind};
-use lapis_edit::platform::{Mirror, Msg, VirtualPlatform};
+use lapis_edit::platform::{Msg, VirtualPlatform};
 use lapis_edit::surface::{MainEditState, NS_NOT_FOUND};
 use lapis_edit::protocol::{Rewrite, RewriteStatus, SetSel};
 use lapis_edit::selection::{Affinity, Selection};

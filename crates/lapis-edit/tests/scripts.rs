@@ -1,5 +1,7 @@
 //! Protocol scripts: each script under tests/scripts/ is replayed on the core and its expect lines are compared.
 
+#[path = "support/mirror.rs"]
+mod mirror;
 #[path = "support/script.rs"]
 mod script;
 

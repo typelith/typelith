@@ -4,11 +4,14 @@ use crate::session::{self, WindowHostEndpoint};
 use crate::text_edit::{self, TextInputHandler};
 use lapis_edit::core::{EditCore, FieldConfig};
 use lapis_edit::ios::Traits;
-use lapis_edit::platform::dom_events;
 use lapis_edit::rich::{Intent, Leaf, Rules};
 use lapis_edit::surface::MainEditState;
 use parking_lot::Mutex;
 use std::sync::Arc;
+
+#[path = "../../lapis-edit/tests/support/mirror.rs"]
+mod mirror;
+use mirror::dom_events;
 
 pub(crate) use crate::text_edit::{host_traits, SurfaceTextInput as Real};
 
