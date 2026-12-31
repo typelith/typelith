@@ -171,16 +171,18 @@ fn code(path: &str, text: &str) -> Option<String> {
     let define = definers(file)?;
     let (mut out, mut at) = (String::with_capacity(text.len()), 0);
     for (from, to) in file.statements().nodes().iter().flat_map(|s| macros_of(*s, define)).filter_map(|m| m.signature) {
-        // `<A>`: a name of one letter has no room
-        if to - from >= 2 && text.is_char_boundary(from + 2) {
+        // The lines stay, so the name takes two bytes that are on one; `<A>` has no room for it
+        let room = |i: &usize| text.is_char_boundary(*i) && text.is_char_boundary(i + 2) && !text[*i..i + 2].contains(['\n', '\r']);
+        if let Some(i) = (from..to - 1).find(room) {
             out.push_str(&text[at..from]);
+            blank(&text[from..i], &mut out);
             out.push_str("$_");
-            blank(&text[from + 2..to], &mut out);
+            blank(&text[i + 2..to], &mut out);
             at = to;
         }
     }
     out.push_str(&text[at..]);
-    out.push_str("\ntype $_ = { (...args: readonly unknown[]): never; <T>(...args: readonly unknown[]): never };\n");
+    out.push_str("\ntype $_ = { (...args: readonly unknown[]): never; <A, B = 0, C = 0, D = 0, E = 0, F = 0, G = 0, H = 0>(...args: readonly unknown[]): never };\n");
     Some(out)
 }
 
@@ -289,6 +291,8 @@ export const other = 1;
         assert_eq!(column(&shown), column(text));
         assert_eq!(signatures("/b.ts", "export const a = 1;\n"), None);
         let run = code("/a.ts", text).unwrap();
-        assert_eq!(run, text.replace("<<T>(text: string, o: Options) => T>", "<$_                                >") + "\ntype $_ = { (...args: readonly unknown[]): never; <T>(...args: readonly unknown[]): never };\n");
+        assert_eq!(run, text.replace("<<T>(text: string, o: Options) => T>", "<$_                                >") + "\ntype $_ = { (...args: readonly unknown[]): never; <A, B = 0, C = 0, D = 0, E = 0, F = 0, G = 0, H = 0>(...args: readonly unknown[]): never };\n");
+        let text = "import { defineMacro } from \"@typelith/compiler/macro-sdk\";\nexport const m = defineMacro<\n\t() => {\n}>(() => {});\n";
+        assert_eq!(code("/c.ts", text).unwrap().split("\ntype $_").next().unwrap(), text.replace("\t() => {\n}", "$_      \n "));
     }
 }

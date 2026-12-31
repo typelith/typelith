@@ -70,7 +70,7 @@ The first two make the function another name of the macro. For that it is a func
 
 1. `decode` used as a value is `TSS1097`. A function that hands on less than it gets, or in another order, is an ordinary function that contains a call of the macro.
 2. `atCaller` is false at run time, and the `if` is taken out of the function. The macro may leave a call alone. Such a call, and every use of the function as a value, runs the implementation. An `if (atCaller)` in any other form is `TSS0011`.
-3. The macro is expanded in each call that leaves the argument out.
+3. The macro is expanded in each call that leaves the argument out. A call that passes `undefined` throws a `TypeError`: there the compiler does not see the macro.
 
 The standard library uses the same forms: `JSON.parse` and `JSON.stringify` are of the second, `lith:serde` and `dlopen` of the first, `FfiCallback` of the third. Their macros are in `packages/std/macros`, and are compiled when a program first needs them.
 

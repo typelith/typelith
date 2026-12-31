@@ -11,8 +11,8 @@ import { asBindingId, asDefRef, asExprId, asNodeId, makeDefKey, makeModuleKey, N
 import type { TirEditor } from "../../../hir/macro/macro-api.ts";
 import { ASSERT_AS, HK_BLOCK, HK_IF, HK_RETURN, TK_CALL, TK_FN_EXPR, TK_FUNC_DECL, TK_IDENT, TK_NEW, TK_PAT_ASSIGN, TK_SPREAD, TK_TYPE_ASSERT } from "../../../hir/schema.ts";
 import { forEachChild, readCallArgAt, readCallArgCount, readCallTypeArgAt, readCallTypeArgCount, readHeadSliceAt, readHeadSliceLen, readSliceAt, readSliceLen, readStructSlot } from "../../../hir/tree/ops.ts";
-import { DECL_CTOR, DECL_FUNC, defRefIndex, isImportDefRef, type ReadableSeg, type WorkSeg } from "../../../hir/tree/segment.ts";
-import { TY_FUNC, TY_TPARAM } from "../../../hir/types/type-tags.ts";
+import { DECL_CTOR, DECL_FLAG_MACRO_NAME, DECL_FUNC, defRefIndex, isImportDefRef, type ReadableSeg, type WorkSeg } from "../../../hir/tree/segment.ts";
+import { TY_TPARAM } from "../../../hir/types/type-tags.ts";
 import type { ProgramIndex } from "../../assemble/program.ts";
 
 const AT_CALLER = makeDefKey(makeModuleKey("lith", "macro"), "atCaller");
@@ -41,7 +41,7 @@ export function forwardsOf(program: ProgramIndex, macroModules: ReadonlySet<Modu
     for (let i = 0; i < seg.declCount; i++) {
       const d = seg.getDecl(i);
       if (d.bodyNode === NO_NODE || d.kind !== DECL_CTOR && (d.kind !== DECL_FUNC || d.ownerDecl >= 0)) continue;
-      const forward = forwardOf(program, seg, module, d.bodyNode, d.typeId, isMacro);
+      const forward = forwardOf(program, seg, module, d.bodyNode, (d.flags & DECL_FLAG_MACRO_NAME) !== 0, isMacro);
       if (forward !== undefined) found.set(makeDefKey(module, d.kind === DECL_CTOR ? seg.getDecl(d.ownerDecl).declPath : d.declPath), forward);
     }
   }
@@ -57,7 +57,13 @@ function importOf(seg: ReadableSeg, name: NodeId): number {
   return isImportDefRef(ref) ? defRefIndex(ref) : -1;
 }
 
-function forwardOf(program: ProgramIndex, seg: ReadableSeg, module: ModuleKey, fn: NodeId, fnType: LocalTypeId, isMacro: (key: DefKey) => boolean): Forward | undefined {
+/** `as` around a call gives it the type of the caller. */
+function asserted(seg: ReadableSeg, node: NodeId): NodeId {
+  while (seg.is(node, TK_TYPE_ASSERT)) node = asNodeId(seg.slotA(node));
+  return node;
+}
+
+function forwardOf(program: ProgramIndex, seg: ReadableSeg, module: ModuleKey, fn: NodeId, isName: boolean, isMacro: (key: DefKey) => boolean): Forward | undefined {
   if (!seg.is(fn, TK_FN_EXPR) && !seg.is(fn, TK_FUNC_DECL)) return undefined;
   const params = new Map<number, number>(), inits: [number, NodeId][] = [], count = readHeadSliceLen(seg, fn) - 1;
   for (let i = 0; i < count; i++) {
@@ -68,21 +74,17 @@ function forwardOf(program: ProgramIndex, seg: ReadableSeg, module: ModuleKey, f
     }
     if (seg.is(p, TK_IDENT)) params.set(seg.slotA(p), i);
   }
-  /** `node` as a call of a macro with nothing but the first parameters, in order; the last may be spread. */
-  const call = (node: NodeId): MacroCall & { spread: boolean } | undefined => {
-    while (seg.is(node, TK_TYPE_ASSERT)) node = asNodeId(seg.slotA(node)); // the call has the type of the caller
-    const index = seg.is(node, TK_CALL) ? importOf(seg, asNodeId(seg.slotA(node))) : -1;
-    if (index < 0) return undefined;
-    const macro = program.importTarget(seg, index);
-    if (!isMacro(macro)) return undefined;
-    const args: number[] = [], typeArgs: number[] = [], n = readCallArgCount(seg, node);
-    let spread = false;
-    for (let i = 0; i < n; i++) {
-      let a = readCallArgAt(seg, node, i);
-      if (i === n - 1 && seg.is(a, TK_SPREAD)) {
-        spread = true;
-        a = asExprId(seg.slotA(a));
-      }
+  const macroOf = (node: NodeId): DefKey | undefined => {
+    const index = seg.is(node, TK_CALL) ? importOf(seg, asNodeId(seg.slotA(node))) : -1, key = index < 0 ? undefined : program.importTarget(seg, index);
+    return key !== undefined && isMacro(key) ? key : undefined;
+  };
+  /** `node` as a call of a macro with nothing but the first parameters, in order. */
+  const call = (node: NodeId): MacroCall | undefined => {
+    const macro = macroOf(node);
+    if (macro === undefined) return undefined;
+    const args: number[] = [], typeArgs: number[] = [];
+    for (let i = 0; i < readCallArgCount(seg, node); i++) {
+      const a = readCallArgAt(seg, node, i);
       if (!seg.is(a, TK_IDENT) || params.get(seg.slotA(a)) !== i) return undefined;
       args.push(i);
     }
@@ -91,12 +93,12 @@ function forwardOf(program: ProgramIndex, seg: ReadableSeg, module: ModuleKey, f
       if (t?.tag !== TY_TPARAM) return undefined;
       typeArgs.push(t.index);
     }
-    return { macro, args, typeArgs, node, spread };
+    return { macro, args, typeArgs, node };
   };
   const defaults = new Map<number, MacroCall>();
   for (const [i, init] of inits) {
-    const c = call(init);
-    if (c !== undefined && !c.spread && c.args.length <= i) defaults.set(i, c);
+    const c = call(asserted(seg, init));
+    if (c !== undefined && c.args.length <= i) defaults.set(i, c);
   }
   const body = readHeadSliceAt(seg, fn, 0), length = seg.is(body, HK_BLOCK) ? readSliceLen(seg, body) : 0;
   let returned = length === 0 ? NO_NODE : readSliceAt(seg, body, 0), guard: NodeId | undefined;
@@ -108,33 +110,35 @@ function forwardOf(program: ProgramIndex, seg: ReadableSeg, module: ModuleKey, f
       if (seg.is(returned, HK_BLOCK) && readSliceLen(seg, returned) === 1) returned = readSliceAt(seg, returned, 0);
     }
   }
-  const whole = (guard !== undefined || length === 1) && inits.length === 0 && seg.is(returned, HK_RETURN) ? call(asNodeId(seg.slotA(returned))) : undefined;
-  const type = seg.types.getType(fnType), rest = type?.tag === TY_FUNC && type.signatures[0]?.params[count - 1]?.rest === true;
-  const name = whole !== undefined && whole.args.length === count && whole.spread === rest && whole.typeArgs.every((t, i) => t === i) ? whole : undefined;
+  const only = isName ? asserted(seg, asNodeId(seg.slotA(returned))) : NO_NODE;
+  const name = isName ? macroOf(only) : undefined;
   if (name === undefined && guard === undefined && defaults.size === 0) return undefined;
-  return { module, defaults, ...name && { name: name.macro }, ...guard !== undefined ? { guard } : name && { only: name.node } };
+  return { module, defaults, ...name !== undefined && { name }, ...guard !== undefined ? { guard } : name !== undefined && { only } };
 }
 
-/** Prepares the forwarding functions of `work` itself, and gives the calls of others the arguments that a macro makes. */
+/** Prepares the forwarding functions of `work` itself, and gives the calls of others the arguments that a macro makes: the number of changes. */
 export function callForwards(work: WorkSeg, forwards: ReadonlyMap<DefKey, Forward>, editor: TirEditor, targetOf: (expr: ExprId) => DefKey | undefined, expands: boolean, refuse: (at: NodeId, message: string) => void): number {
   const own = new Set<NodeId>();
+  /** Where a macro stands in the function itself it cannot be expanded. A default value stands there when a caller passes undefined, too. */
+  const fail = (node: NodeId): void => {
+    own.add(node);
+    const thrown = editor.callDef(makeDefKey(makeModuleKey("std", "src/values/errors.ts"), "__macroOnly"), [], [], work.types.internUnknown());
+    editor.replaceNode(node, editor.typeAssert(work.typeOf(node), ASSERT_AS, thrown));
+  };
   for (const f of forwards.values()) {
     if (f.module !== work.moduleKey) continue;
-    for (const c of f.defaults.values()) {
-      own.add(c.node);
-      editor.replaceNode(c.node, editor.litUndef(work.types.internUndefined()));
-    }
+    for (const c of f.defaults.values()) fail(c.node);
     if (f.guard !== undefined) {
       if (f.name === undefined) refuse(f.guard, "`if (atCaller)` stands first in a function without default values, and returns the call of a macro with all its parameters, in their order");
       own.add(f.guard);
       editor.replaceNode(f.guard, editor.block([]));
     } else if (f.only !== undefined) {
-      own.add(f.only);
-      const fail = editor.callDef(makeDefKey(makeModuleKey("std", "src/values/errors.ts"), "__macroOnly"), [], [], work.types.internUnknown());
-      editor.replaceNode(f.only, editor.typeAssert(work.typeOf(f.only), ASSERT_AS, fail));
+      fail(f.only);
     }
   }
-  if (!expands) return 0;
+  // Counted, or a module that has nothing else to expand would stay as it was written
+  let count = own.size;
+  if (!expands) return count;
   /** The macro reads arguments that the call has too, so they are parameters of a function around it: `((a, b) => new C(a, b, macro(a, b)))(…)`. */
   const withDefaults = (site: NodeId, f: Forward, args: readonly ExprId[], typeArgs: readonly LocalTypeId[]): ExprId => {
     const type = work.typeOf(site), isNew = work.is(site, TK_NEW), callee = editor.moveNode(asNodeId(work.slotA(site))) as ExprId;
@@ -152,7 +156,6 @@ export function callForwards(work: WorkSeg, forwards: ReadonlyMap<DefKey, Forwar
       return isNew ? editor.newExpr(type, callee, all, typeArgs) : editor.call(type, callee, all, typeArgs);
     });
   };
-  let count = 0;
   const seen = new Set<NodeId>();
   const visit = (site: NodeId): void => {
     if (site === NO_NODE || seen.has(site) || own.has(site)) return;

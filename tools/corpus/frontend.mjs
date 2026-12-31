@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { verifyHirSeg } from "../../packages/compiler/src/hir/index.ts";
-import { InlineSerialWorkerPool, NoopMacroRunner, createFrontendSession } from "../../packages/compiler/src/fe/index.ts";
+import { InlineSerialWorkerPool, createFrontendSession } from "../../packages/compiler/src/fe/index.ts";
 import { cacheVersions } from "../../packages/compiler/src/driver/cache/keys.ts";
 import { sessionOptionsFingerprint } from "../../packages/compiler/src/driver/cache/frontend-store.ts";
 import { ENTRY_PROJECT_DESCRIBE, writeEntryProject } from "../../packages/compiler/src/driver/project/entry-project.ts";
@@ -16,6 +16,7 @@ import { nodeCacheInputs } from "../../packages/host-node/src/cache-inputs.mjs";
 import { createNodeDriverHost } from "../../packages/host-node/src/driver-host.mjs";
 import { createNodeReadonlyFs } from "../../packages/host-node/src/frontend-host.mjs";
 import { openChecker } from "../lib/checker.mjs";
+import { stdMacroRunner } from "../../packages/compiler/test/support/std-macros.mjs";
 
 // the required checker options come from @typelith/tsconfig (the frontend only asserts them)
 const LITH_TSCONFIG = fileURLToPath(new URL("../../packages/tsconfig/tsconfig.json", import.meta.url));
@@ -69,7 +70,7 @@ export async function compileProgram(o) {
   writeEntryProject(createNodeDriverHost(), o.dir, o.baseTsconfig ?? LITH_TSCONFIG, o.file);
   const session = createFrontendSession(
     { tsconfigPath: join(o.dir, "tsconfig.json"), stdRoot: o.stdRoot },
-    { fs: createNodeReadonlyFs(), checker: openChecker(o.dir), cache: o.cache, workers: new InlineSerialWorkerPool(), macros: new NoopMacroRunner() },
+    { fs: createNodeReadonlyFs(), checker: openChecker(o.dir), cache: o.cache, workers: new InlineSerialWorkerPool(), macros: stdMacroRunner },
     o.options,
   );
   try {

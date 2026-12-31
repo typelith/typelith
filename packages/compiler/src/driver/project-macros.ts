@@ -41,7 +41,7 @@ export class ProjectMacros implements MacroSource, MacroExpander {
     this.build = build;
   }
 
-  /** Whether the program of the current round uses macros that are not of the standard library. */
+  /** Whether the program of the current round uses macros that are not of the standard library. Those must not read `project.inspect`: `lith check` takes the answer of an inspected session for them. */
   get ofPackages(): boolean { return this.live?.packages.some((p) => splitModuleKey(p.name).pkg !== "std") === true; }
 
   async environment(macroFiles: readonly MacroFile[]): Promise<MacroEnvironment> {

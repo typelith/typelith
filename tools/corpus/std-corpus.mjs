@@ -20,7 +20,6 @@ const { makeModuleKey, verifyHirSeg } = await import("../../packages/compiler/sr
 const {
   InMemoryFrontendCacheStore,
   InlineSerialWorkerPool,
-  NoopMacroRunner,
   DEFAULT_LIB_FILES,
   buildProjectSpec,
   createFrontendSession,
@@ -28,6 +27,7 @@ const {
 } = await import("../../packages/compiler/src/fe/index.ts");
 import { createNodeReadonlyFs } from "../../packages/host-node/src/frontend-host.mjs";
 import { openChecker } from "../lib/checker.mjs";
+import { stdMacroRunner } from "../../packages/compiler/test/support/std-macros.mjs";
 
 const LITH = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const STD_ROOT = join(LITH, "packages", "std");
@@ -90,7 +90,7 @@ if (filter === "") {
 const t0 = performance.now();
 const session = createFrontendSession(
   { tsconfigPath: writeTsconfig("tsconfig.json", files), stdRoot: STD_ROOT },
-  { fs, checker: openChecker(app), cache: new InMemoryFrontendCacheStore(), workers: new InlineSerialWorkerPool(), macros: new NoopMacroRunner() },
+  { fs, checker: openChecker(app), cache: new InMemoryFrontendCacheStore(), workers: new InlineSerialWorkerPool(), macros: stdMacroRunner },
   { stdClosure: true },
 );
 const status = new Map(); // file -> { state, diags, ice }

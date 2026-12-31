@@ -103,9 +103,7 @@ export async function loadNodeTypedMacro(entry) {
     throw e;
   }
   return {
-    macro: typeof mod.macro === 'function' ? mod.macro : undefined,
     exports: mod,
-    finalize: typeof mod.finalize === 'function' ? mod.finalize : undefined,
     sources: new Map(moduleGraph(realEntry).map((f) => {
       if (!digests.has(f)) digests.set(f, digest(f)); // loaded with the compiler, before this module
       return [f, digests.get(f)];

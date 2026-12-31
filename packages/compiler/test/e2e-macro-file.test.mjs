@@ -46,10 +46,12 @@ function first(a: number, b: number): number { return total(a); }
 function preset(a: number = 5): number { return total(a); }
 let calls = 0;
 console.log(first(1, ++calls), calls, preset());
+const value = first;
+console.log(value(2, 3));
 `);
   const { code, exe, output } = await build("less");
   assert.equal(code, 0, output);
-  assert.equal(spawnSync(exe, { encoding: "utf8" }).stdout, "101 1 101\n");
+  assert.equal(spawnSync(exe, { encoding: "utf8" }).stdout, "101 1 101\n101\n");
 });
 
 test("`if (atCaller)` in a function that hands on less is refused", async () => {
@@ -64,6 +66,46 @@ console.log(preset());
   const { code, output } = await build("guard");
   assert.equal(code, 1, output);
   assert.match(output, /guard\.ts:4:3: error TSS0011: `if \(atCaller\)` stands first in a function without default values/);
+});
+
+test("a default value that is a macro throws where undefined is passed, and is no silent undefined", async () => {
+  // A module that leaves the compiler nothing else to expand
+  writeFileSync(join(WORK, "loose.ts"), `import { total } from "./answer.ts" with { type: "macro" };
+export class Loose { readonly size: unknown; constructor(name: string, size: unknown = total(name)) { this.size = size; } }
+`);
+  writeFileSync(join(WORK, "defaults.ts"), `import { total } from "./answer.ts" with { type: "macro" };
+import { Loose } from "./loose.ts";
+class Room {
+  readonly size: number;
+  constructor(name: string, size: number = total(name)) { this.size = size; }
+}
+const options: { size?: number } = {};
+console.log(new Room("a").size, new Room("b", 7).size);
+for (const make of [() => new Room("c", options.size), () => new Room("d", undefined), () => new Loose("e", undefined)]) {
+  try { console.log(make().size); } catch (e) { console.log(e instanceof TypeError); }
+}
+`);
+  const { code, exe, output } = await build("defaults");
+  assert.equal(code, 0, output);
+  assert.equal(spawnSync(exe, { encoding: "utf8" }).stdout, "101 7\ntrue\ntrue\ntrue\n");
+});
+
+test("a macro file can import the module whose functions stand for its macro, with several type parameters", async () => {
+  writeFileSync(join(WORK, "own.ts"), `import { two } from "./two.ts" with { type: "macro" };
+import { atCaller } from "lith:macro";
+export const base = 40;
+export function written<T, K>(a: T, b: K): number { if (atCaller) return two<T, K>(a, b); return base; }
+export function inferred<T, K>(a: T, b: K): number { if (atCaller) return two(a, b); return base; }
+`);
+  writeFileSync(join(WORK, "two.ts"), `import { defineMacro } from "@typelith/compiler/macro-sdk";
+import { base } from "./own.ts";
+export const two = defineMacro<
+  <T, K>(a: T, b: K) => number>(({ reader, editor, site }) => { editor.replaceNode(site, editor.litNum(reader.typeOf(site), base + 2)); });
+`);
+  writeFileSync(join(WORK, "both.ts"), 'import { inferred, written } from "./own.ts";\nconst f = written;\nconsole.log(written(1, "a"), inferred(1, "a"), f(1, "a"));\n');
+  const { code, exe, output } = await build("both");
+  assert.equal(code, 0, output);
+  assert.equal(spawnSync(exe, { encoding: "utf8" }).stdout, "42 42 40\n");
 });
 
 test("an edit of the macro that a function stands for reaches its callers", async () => {

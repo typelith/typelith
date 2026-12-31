@@ -294,11 +294,11 @@ function writeD60SuitePackageJson(suiteDir, tempDir) {
   }, null, 2));
 }
 
-// The packages with macros that a case's project depends on, which tell which macro program its build compiles.
+// The packages that a case's project depends on: with the same ones, cases compile the same macro program.
 function macroPackagesOf(c) {
   const project = c.tsconfig === undefined ? c.cwd : dirname(c.tsconfig);
   const { dependencies = {}, lith } = JSON.parse(readFileSync(join(project, "package.json"), "utf8"));
-  return [...new Set([...Object.keys(dependencies), ...Object.keys(lith?.macros ?? {})])].filter(name => name.startsWith("@lapisui/") || name === "@typelith/i18n").sort().join("\0");
+  return [...new Set([...Object.keys(dependencies), ...Object.keys(lith?.macros ?? {})])].sort().join("\0");
 }
 
 async function ensureStyleFields() {

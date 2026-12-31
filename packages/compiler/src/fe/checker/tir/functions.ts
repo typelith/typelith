@@ -8,8 +8,9 @@ import {
 } from "../flags.gen.ts";
 import { FLAG_FN_ASYNC, FLAG_FN_GENERATOR, FLAG_FN_PROTOTYPE, HK_BLOCK, HK_RETURN, TK_ARROW_FN, TK_FN_EXPR, TK_IDENT, TK_PAT_ASSIGN, TK_VAR_STMT, VAR_LET } from "../../../hir/schema.ts";
 import { BIND_CONST, BIND_FLAG_HAS_DEFAULT, BIND_FLAG_PARAM_PATTERN, BIND_FUNC, BIND_LET, BIND_PARAM } from "../../../hir/shared/bind-kinds.ts";
-import { DECL_FLAG_ASYNC, DECL_FLAG_FN_PROTOTYPE, DECL_FLAG_GENERATOR, DECL_FLAG_NO_SIDE_EFFECTS, DECL_FUNC } from "../../../hir/tree/segment.ts";
+import { DECL_FLAG_ASYNC, DECL_FLAG_FN_PROTOTYPE, DECL_FLAG_GENERATOR, DECL_FLAG_MACRO_NAME, DECL_FLAG_NO_SIDE_EFFECTS, DECL_FUNC } from "../../../hir/tree/segment.ts";
 import { TY_UNDEFINED } from "../../../hir/types/type-tags.ts";
+import { isMacroName } from "../macros.ts";
 import { aliasedClass } from "../nodes.ts";
 import { constructorBody, declareAlias, declareClass } from "./classes.ts";
 import { expr } from "./expressions.ts";
@@ -116,7 +117,8 @@ export function predeclare(w: Writer, statements: readonly Node[]): void {
 }
 export function declareFunction(w: Writer, d: Node, path: string, flags: number): number {
   const sym = w.u.symbolOf(d), type = w.functionType(d, sym), name = text(nodeName(d));
-  const ref = w.u.seg.addDecl(path, name, DECL_FUNC, type, flags | w.hint(d, "__NO_SIDE_EFFECTS__", DECL_FLAG_NO_SIDE_EFFECTS));
+  const ref = w.u.seg.addDecl(path, name, DECL_FUNC, type, flags | w.hint(d, "__NO_SIDE_EFFECTS__", DECL_FLAG_NO_SIDE_EFFECTS)
+    | (isMacroName(w.u.c, d, w.u.params) ? DECL_FLAG_MACRO_NAME : 0));
   w.refs.set(d, ref);
   w.bind(sym, name, type, BIND_FUNC, ref);
   return ref;

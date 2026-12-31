@@ -177,8 +177,7 @@ export class FfiCallback<const D extends FfiCallbackSignature = FfiCallbackSigna
   readonly pointer: bigint;
 
   constructor(definition: D, fn: FfiCallbackFn<D>);
-  constructor(definition: FfiCallbackSignature, fn: unknown, slot: number | undefined = callbackSlot(definition, fn)) {
-    if (slot === undefined) throw new RtTypeError("lith:ffi: FfiCallback needs a compile-time constant definition (LITH-FFI-001)");
+  constructor(definition: FfiCallbackSignature, fn: unknown, slot: number = callbackSlot(definition, fn)) {
     if (slot < 0) throw new RtRangeError("FfiCallback static slot pool exhausted for signature");
     this.#id = slot;
     const out: Uint32Array = new RtUint32Array(2);

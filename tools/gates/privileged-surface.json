@@ -156,6 +156,7 @@
     "HASH_PRIVATE",
     "HIDDEN",
     "LITERAL",
+    "MACRO_NAME",
     "NON_ENUMERABLE",
     "NO_SIDE_EFFECTS",
     "PRIVATE",

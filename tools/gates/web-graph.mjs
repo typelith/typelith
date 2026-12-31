@@ -7,17 +7,17 @@ import { importSpecifiers } from '../lib/typescript.mjs';
 
 const lookup = (map, name) => map === undefined ? undefined : exported(map, name, ['browser', 'import']);
 
-/** The source of a file: what is published is built from `src`, file by file. */
+/** The source of a file: `dist` has the files of `src` or of the package, or those of several packages in directories of their names. */
 function sourceOf(dir, target) {
-  const path = join(dir, target), at = target.lastIndexOf('/src/');
-  const candidates = target.startsWith('./dist/') ? [join(dir, 'src', target.slice('./dist/'.length)), ...(at < 0 ? [] : [join(dir, target.slice(at + 1))])] : [path];
+  const built = target.startsWith('./dist/') ? target.slice('./dist/'.length) : undefined;
+  const candidates = built === undefined ? [join(dir, target)] : [join(dir, 'src', built), join(dir, built), join(dirname(dir), built)];
   for (const file of candidates) {
     for (const name of [file, file.replace(/\.js$/, '.ts'), file.replace(/\.js$/, '.tsx'), file.replace(/\.mjs$/, '.mts')]) if (existsSync(name) && statSync(name).isFile()) return name;
   }
   return undefined;
 }
 
-/** `packages`: the directories of the packages. The ways from an entry to a macro, as lines of text. */
+/** `packages`: the directories of the packages. `found`: the ways from an entry to a macro, and what could not be followed, as lines of text. */
 export function macrosInWebGraph(root, packages) {
   const byName = new Map(), found = [], seen = new Map();
   for (const dir of packages) {
@@ -33,13 +33,14 @@ export function macrosInWebGraph(root, packages) {
       return target?.startsWith('.') ? sourceOf(dir, target) : target ? follow(from, target) : undefined;
     }
     const parts = specifier.split('/'), name = parts.splice(0, specifier.startsWith('@') ? 2 : 1).join('/'), dir = byName.get(name);
-    if (dir === undefined) return undefined;
+    if (dir === undefined) return ''; // a package from npm, or a module of Node
     const { exports } = manifestOf(dir), path = ['.', ...parts].join('/');
     const target = exports === undefined ? path : lookup(exports, path);
     return target ? sourceOf(dir, target) : undefined;
   };
   const queue = [];
-  const visit = (file, via) => {
+  const visit = (file, via, what) => {
+    if (file === undefined) found.push(`${via === undefined ? '' : relative(root, via) + ': '}${what} leads to no source`);
     if (file === undefined || seen.has(file) || !/\.[mc]?tsx?$|\.[mc]?js$/.test(file) || /\.d\.[mc]?ts$/.test(file)) return;
     seen.set(file, via);
     queue.push(file);
@@ -47,8 +48,11 @@ export function macrosInWebGraph(root, packages) {
   for (const dir of byName.values()) {
     const { exports } = manifestOf(dir);
     for (const key of exports === undefined || typeof exports === 'string' ? [] : Object.keys(exports)) {
-      const target = key.includes('*') ? undefined : lookup(exports, key);
-      if (target) visit(sourceOf(dir, target), undefined);
+      const target = lookup(exports, key);
+      if (!target) continue;
+      const what = relative(root, dir) + ' ' + key, [before, after] = target.split('*');
+      if (after === undefined) visit(sourceOf(dir, target), undefined, what);
+      else for (const name of readdirSync(join(dir, before), { recursive: true })) if (name.endsWith(after)) visit(join(dir, before, name), undefined, what);
     }
   }
   const runtime = join(root, 'packages/web/src/modules');
@@ -59,7 +63,7 @@ export function macrosInWebGraph(root, packages) {
       const statement = literal.parent, clause = statement.importClause;
       if (clause?.isTypeOnly || statement.isTypeOnly) continue;
       const isMacro = statement.attributes?.attributes?.some(a => a.name.text === 'type' && a.value.text === 'macro') || literal.text === 'lith:macro';
-      if (!isMacro) { visit(follow(file, literal.text), file); continue; }
+      if (!isMacro) { visit(follow(file, literal.text), file, JSON.stringify(literal.text)); continue; }
       const way = [];
       for (let at = file; at !== undefined; at = seen.get(at)) way.unshift(relative(root, at));
       found.push(`${way.join(' -> ')} imports macros from ${JSON.stringify(literal.text)}`);
