@@ -457,8 +457,7 @@ impl Exchange {
             _ if no_body => (Outgoing::full(Bytes::new()), None),
             ResponseSource::Bytes(bytes) => (Outgoing::full(bytes), None),
             ResponseSource::File(file) => (Outgoing {
-                file_trace: crate::probe::table().and_then(|t| (t.file)(&crate::probe::FileParts {
-                    method: &self.method, target: &self.target, status, length: file.remaining })),
+                file_trace: crate::probe::table().and_then(|t| (t.file)(&self.method, &self.target, status, file.remaining)),
                 file: Some(Box::new(file)), ..Outgoing::default() }, None),
             ResponseSource::Stream => {
                 let (body, writer) = Outgoing::channel();
@@ -622,7 +621,7 @@ enum Chunk {
 pub struct Outgoing {
     /// The upload rate that a client of the inspector asked for.
     throttle: Option<Box<Throttle>>,
-    file_trace: Option<Box<dyn crate::probe::FileProbe>>,
+    file_trace: Option<crate::probe::FileSent>,
     framed: Option<CancellationToken>,
     progress: Option<Arc<tokio::sync::Notify>>,
     full: Option<Bytes>,
@@ -650,8 +649,8 @@ impl Body for Outgoing {
     type Data = Bytes;
     type Error = std::io::Error;
     fn poll_frame(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Result<Frame<Bytes>, std::io::Error>>> {
-        if self.throttle.is_some() {
-            return self.poll_throttled(cx);
+        if let Some(poll) = self.throttle.as_ref().map(|t| t.poll) {
+            return poll(self, cx);
         }
         let frame = std::task::ready!(self.as_mut().next_frame(cx));
         if let Some(progress) = &self.progress { progress.notify_one(); }
@@ -692,7 +691,7 @@ impl Outgoing {
             let result = std::task::ready!(file.poll_chunk(cx));
             if result.is_err() { self.file = None; }
             // Userspace path (any OS, or no sendfile handoff): the same metadata-only transfer; a handoff takes the trace first.
-            if let (Ok(chunk), Some(trace)) = (&result, self.file_trace.as_mut()) { trace.sent(chunk.len()); }
+            if let (Ok(chunk), Some(trace)) = (&result, self.file_trace.as_mut()) { trace(chunk.len()); }
             return Poll::Ready(Some(result.map(Frame::data)));
         }
         if let Some(b) = self.full.take() {
@@ -747,14 +746,15 @@ impl AsyncWrite for ResponseWriter {
 
 struct Throttle {
     rate: f64,
+    /// Only `throttle` names the throttled poll, so a program without a debugger does not link it.
+    poll: fn(Pin<&mut Outgoing>, &mut Context<'_>) -> Poll<Option<Result<Frame<Bytes>, std::io::Error>>>,
     delayed: Option<(Pin<Box<tokio::time::Sleep>>, Frame<Bytes>)>,
 }
 
 impl Outgoing {
     pub(crate) fn throttle(&mut self, rate: f64) {
-        self.throttle = (rate > 0.0).then(|| Box::new(Throttle { rate, delayed: None }));
+        self.throttle = (rate > 0.0).then(|| Box::new(Throttle { rate, poll: Outgoing::poll_throttled, delayed: None }));
     }
-    #[cold]
     fn poll_throttled(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Result<Frame<Bytes>, std::io::Error>>> {
         if self.throttle.as_ref().is_some_and(|t| t.delayed.is_none()) {
             let frame = match std::task::ready!(self.as_mut().next_frame(cx)) {

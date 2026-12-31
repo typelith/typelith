@@ -4,7 +4,7 @@ use std::{sync::Arc, time::Duration};
 use hyper::{body::Incoming, HeaderMap};
 use lith_inspector::network::{self, Capture, Conditions, FileTransfer, Socket};
 
-use crate::probe::{Events, FileParts, FileProbe, Probes, RequestParts, RequestProbe, SocketParts, SocketProbe};
+use crate::probe::{Events, FileSent, Probes, RequestParts, RequestProbe, SocketParts, SocketProbe};
 
 /// Only the generated `main` of a program built for inspection names it (the row `debugger` of the manifest).
 #[no_mangle]
@@ -13,7 +13,8 @@ pub extern "C" fn lith_debug_network() {
 }
 lith_macros::manifest!(r#"{"k":"debugger","symbol":"lith_debug_network"}"#);
 
-static PROBES: Probes = Probes { watched: &network::WATCHED, request, socket, file };
+static PROBES: Probes = Probes { watched: &network::WATCHED,
+    fetch: crate::http_client::watched_fetch, request, socket, file };
 
 fn fields(headers: &HeaderMap) -> impl Iterator<Item = (&str, &[u8])> {
     headers.iter().map(|(k, v)| (k.as_str(), v.as_bytes()))
@@ -102,13 +103,7 @@ impl SocketProbe for WebSocket {
     }
 }
 
-struct File(FileTransfer);
-fn file(parts: &FileParts<'_>) -> Option<Box<dyn FileProbe>> {
-    let transfer = FileTransfer::new(parts.method, parts.target, parts.status, parts.length)?;
-    Some(Box::new(File(transfer)))
-}
-impl FileProbe for File {
-    fn sent(&mut self, bytes: usize) {
-        self.0.sent(bytes)
-    }
+fn file(method: &str, target: &str, status: u16, length: u64) -> Option<FileSent> {
+    let mut transfer = FileTransfer::new(method, target, status, length)?;
+    Some(Box::new(move |bytes| transfer.sent(bytes)))
 }
