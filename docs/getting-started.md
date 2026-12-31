@@ -97,6 +97,8 @@ lith build --release --project tsconfig.json -o motion
 
 `lith dev [entry] [--inspect[=port] | --inspect-brk[=port]]` builds in development mode, runs the program and patches it as you save; `lith watch --run <entry>` does the same without the inspector. `--inspect` serves the Chrome DevTools Protocol on the loopback interface, and `--inspect-brk` also holds the program before module initialization. `lith inspect <subcommand>` talks to the running session: `status`, `logs` and `reload`; `tree`, `shot`, `click` and `fill` for a UI; `break`, `stack`, `locals`, `eval` and `step` for debugging.
 
+- With `lith dev --inspect` a client can connect at any time, leave and come back; the program runs on.
+- `lith inspect break` in a session of `lith watch` builds the program again for inspection and restarts it. Its state is lost.
 - A patch is applied when the program is idle. A program that never returns to its event loop is never patched.
 - When a change cannot be applied to the running state, for example a different field layout or method set of a class, the program restarts and prints `[hot-restart] <reason>`. State is lost.
 - A release build has no inspector; use a native debugger, with `-g`.
