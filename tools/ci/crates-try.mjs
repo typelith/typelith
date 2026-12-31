@@ -136,7 +136,7 @@ run(".", lith, "init", "my-app", "--template", "cli");
 const manifest = JSON.parse(readFileSync(join(temp.path, "my-app/package.json"), "utf8"));
 put("my-app/package.json", JSON.stringify({ ...manifest, lith: { ...manifest.lith, lib: ["greeter", "second"].map(name => `../target/release/lib${name}.a`) } }, null, 2));
 cpSync(join(ROOT, "packages/db"), join(temp.path, "my-app/node_modules/@typelith/db"), { recursive: true, filter: path => !/[\\/](?:node_modules|test)$/.test(path) });
-put("my-app/src/main.ts", `import { adder, Counter, double, greet } from "lith:native:greeter";
+put("my-app/src/main.ts", `import { adder, Counter, dial, double, greet } from "lith:native:greeter";
 import { apply, greet as leave, half } from "lith:native:second";
 import { defineSchema } from "@typelith/db";
 import { openSync } from "@typelith/db/sqlite";
