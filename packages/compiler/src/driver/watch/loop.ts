@@ -436,7 +436,7 @@ async function watchLoop(
    * them, the session keeps no hash of it: such a save is not announced to the program, which reads the new bytes when it next asks.
    */
   const enqueueSaved = (): void => {
-    const saved = session.changedInput();
+    const saved = session.changedInput() ?? macros.savedSince(file => host.exists(file) ? host.fileSha256(file) : undefined);
     if (saved !== undefined) changes.enqueue({ path: saved, kind: host.exists(saved) ? "update" : "delete" });
   };
   enqueueSaved();
@@ -446,8 +446,6 @@ async function watchLoop(
     changes.update?.([...next]);
     if (more) enqueueSaved();
   };
-  const [macroSource] = macroSources;
-  if (macroSource !== undefined && !macrosCurrent()) changes.enqueue({ path: macroSource, kind: "update" });
   const devDir = host.join(root, ".lith");
   // The dev session writes its discovery file and lock here: never a source change, even when the project root is a
   // directory where a missing candidate may appear (e2e-lapis-hot).

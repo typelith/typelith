@@ -141,6 +141,43 @@ import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler
   }
 });
 
+// The report comes before the directories of the macro are watched: a save at that moment has no event. The host is in this process, so
+// that the save is always there. It loads no macro program, and the second text does not build either: that it is read is what counts.
+test('lith watch: a macro that is saved while its failure is reported is built again', { timeout: COLD_START_MS + 170000 }, async (t) => {
+  const app = mkdtempSync(join(tmpdir(), 'lith-macro-saved-')), pkg = join(app, 'node_modules', 'greet-macro'), main = join(app, 'main.ts');
+  t.after(() => rmSync(app, { recursive: true, force: true }));
+  mkdirSync(pkg, { recursive: true });
+  const broken = (name) => writeFileSync(join(pkg, 'macro.ts'), `import { defineMacro } from "@typelith/compiler/macro-sdk"; export const greeting = defineMacro<() => string>(() => { const ${name}: string = 1; });\n`);
+  writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'greet-macro', type: 'module', exports: { './api': './api.ts' } }));
+  writeFileSync(join(pkg, 'api.ts'), 'export { greeting } from "./macro.js" with { type: "macro" };\n');
+  broken('first');
+  writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'greet-app', type: 'module', dependencies: { 'greet-macro': '0.0.0' } }));
+  writeFileSync(main, 'setInterval(() => {}, 1000);\n');
+  const node = createNodeCliHost();
+  let said = '', changes, failures = 0;
+  const running = runCli({
+    ...node,
+    stdout: () => {},
+    stderr: (text) => {
+      said += text;
+      if (text.includes('the macros did not build') && ++failures === 1) broken('second');
+    },
+    macros: { kind: 'native', runtimeNames: () => new Set(), load: () => { throw new Error('nothing builds'); }, start: () => { throw new Error('nothing builds'); } },
+    watchSupport: { ...node.watchSupport, changes: (dirs) => (changes = node.watchSupport.changes(dirs)) },
+  }, ['watch', '--run', main, '--jobs', '2', '--cache-dir', cache]);
+  running.catch(() => {});
+  try {
+    await waitForMatch(() => said, /\[hot-ready\]/, COLD_START_MS);
+    writeFileSync(main, 'import { greeting } from "greet-macro/api";\nsetInterval(() => { greeting(); }, 1000);\n');
+    await waitForMatch(() => String(failures), /[1-9]/, COLD_START_MS);
+    await waitForMatch(() => String(failures), /[2-9]/, 60000);
+    assert.match(said, /macro\.ts:1:\d+: error TS2322/);
+  } finally {
+    changes?.close();
+    await running;
+  }
+});
+
 test('lith watch: a file a macro looked for above the project does not make the other files there its sources', { timeout: 170000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'lith-macro-above-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));

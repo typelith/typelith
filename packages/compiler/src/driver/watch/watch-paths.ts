@@ -13,6 +13,8 @@ export interface WatchInputs {
   readonly macroInputs?: Iterable<string>;
   readonly missingCandidates: Iterable<string>;
   readonly missingCandidateDirs: Iterable<string>;
+  /** The SHA-256 of what was read of each file, where it was kept. */
+  readonly digests?: ReadonlyMap<string, string | undefined> | undefined;
 }
 
 /** Compute the minimal set of directories covering all tracked FrontendSession input files. */

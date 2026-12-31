@@ -222,7 +222,7 @@ export async function prepareMacros(
           const generated = posixNormalize(host.frontendFs.realpath(workDir));
           const lasting = (paths: Iterable<string>): string[] => [...paths].filter(path => !isPathUnderDir(generated, posixNormalize(path)));
           for (const read of attempt.inputs!) failedReads?.push({ watchedFiles: ownFiles(lasting(read.watchedFiles)),
-            missingCandidates: lasting(read.missingCandidates), missingCandidateDirs: lasting(read.missingCandidateDirs) });
+            missingCandidates: lasting(read.missingCandidates), missingCandidateDirs: lasting(read.missingCandidateDirs), digests: read.digests });
           throw e;
         });
         const objCache = cacheDir !== undefined ? openObjCache(host, cacheDir, versions.obj, text => host.stderr(text)) : undefined;
@@ -435,10 +435,10 @@ export async function frontEnd(
       try { out = await session.compile(); }
       catch (e) {
         if (watch === undefined) throw e;
-        result?.inputs?.push({ watchedFiles: [...trackedFs.files], missingCandidates: [...trackedFs.missingCandidates], missingCandidateDirs: [...trackedFs.missingCandidateDirs] });
+        result?.inputs?.push({ watchedFiles: [...trackedFs.files], missingCandidates: [...trackedFs.missingCandidates], missingCandidateDirs: [...trackedFs.missingCandidateDirs], digests: recorded.files });
         throw new CompileFailure(e instanceof Error ? e.message : String(e), { cause: e });
       }
-      result?.inputs?.push(out.dependencies);
+      result?.inputs?.push({ ...out.dependencies, digests: recorded.files });
       if (!out.ok) {
         for (const d of out.diagnostics) { result?.diagnostics.push(d); host.stderr(`${formatDiag(d)}\n`); }
         // An error in a package from npm is not the user's: a newer toolchain may have changed what the package uses

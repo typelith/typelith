@@ -321,7 +321,7 @@ function emitMessage(
     (locale) => {
       const path = catalogs?.split("{locale}").join(locale);
       if (path === undefined) return undefined;
-      const rawPo = ctx.project.readText(path);
+      const rawPo = ctx.project.readText(ctx.project.rooted(path));
       try {
         return rawPo !== undefined ? catalogsByPath.read(path, rawPo).get(entryKey(meta.context, id)) : undefined;
       } catch (err) {

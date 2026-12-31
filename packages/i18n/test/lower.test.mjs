@@ -146,7 +146,7 @@ function nativeCatalog(records, translate) {
     const translations = Object.fromEntries(translate.map((l) => [l, id]));
     return { namespace: 'i18n', key, payload: JSON.stringify({ key, catalog: 'default', id, slots, translations }) };
   });
-  return f.run(finalize, T.NO_NODE, { collections, options: { sourceLocale: 'en', locales: LOCALES }, project: { dir: '', dev: true, locales: LOCALES, readText: () => undefined } });
+  return f.run(finalize, T.NO_NODE, { collections, options: { sourceLocale: 'en', locales: LOCALES }, project: { dir: '', dev: true, locales: LOCALES, rooted: (p) => p, readText: () => undefined } });
 }
 
 /** The most `#` in one plural branch (counting every select branch and tag inside it, not nested plurals). */

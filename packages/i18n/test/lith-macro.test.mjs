@@ -57,7 +57,7 @@ test("native: I18N006 at the top level, {dir} catalogs, the project's source loc
   const { b, tt, s, u, v, fn, str, imported, input, jsx, run } = catalog("app:src/pages/main.tsx");
   const strings = tt.internArray(s, true), read = [];
   const site = () => b.taggedTemplate(s, imported("@typelith/i18n:src/lith-macro.ts#t", fn(s, strings, u)), [b.arrayLit(strings, [str("Done")]), b.arrayLit(strings, [str("Done")])]);
-  const project = { dir: "/proj", dev: false, locales: ["zh-Hans", "en"], readText: (p) => {
+  const project = { dir: "/proj", dev: false, locales: ["zh-Hans", "en"], rooted: (p) => p, readText: (p) => {
     read.push(p);
     return p === "package.json" ? '{"lith":{"sourceLocale":"zh-Hans"}}' : 'msgid "Done"\nmsgstr "ok"\n';
   } };
@@ -83,7 +83,7 @@ test("icu.ts and po.ts parse and round-trip cleanly in pure TS", () => {
 
 test("missing: \"warn\" reports each locale without a translation, at the message", () => {
   const po = 'msgid "Done"\nmsgstr "完成"\n\nmsgid "Empty"\nmsgstr ""\n\n#, fuzzy\nmsgid "Guess"\nmsgstr "猜"\n';
-  const project = { dir: "/proj", dev: false, locales: ["en", "zh-Hans"], readText: (p) => (p === "package.json" ? '{"name":"app"}' : po) };
+  const project = { dir: "/proj", dev: false, locales: ["en", "zh-Hans"], rooted: (p) => p, readText: (p) => (p === "package.json" ? '{"name":"app"}' : po) };
   const { b, s, u, v, fn, str, tt, imported, run } = catalog();
   const strings = tt.internArray(s, true);
   const reports = (text, missing) => {
@@ -118,6 +118,7 @@ test("t`Hello ${name}`, msg`...` with plural, select, <Trans>, and finalize() pr
     dir: "/proj",
     dev: true,
     locales: ["en", "zh-Hans"],
+    rooted: (p) => p,
     readText: (p) => {
       const abs = p.startsWith("/") ? p : `/proj/${p}`;
       read.push(abs);
@@ -173,7 +174,7 @@ test("an expression that is both text and number is an argument of its own, eval
   const { b, n, s, v, fn, str, object, call, run, arg } = catalog();
   const next = call("app:src/values.ts#next", n, []);
   const both = call("@typelith/i18n:src/lith-macro.ts#t", s, [object({ message: str("{x} / {x, number}"), values: object({ x: next }) })]);
-  const project = { dir: "/proj", dev: true, locales: ["en"], readText: () => undefined };
+  const project = { dir: "/proj", dev: true, locales: ["en"], rooted: (p) => p, readText: () => undefined };
   assert.deepEqual(run(macro, both, { root: inFunction(b, fn(v), both), options: { sourceLocale: "en", missing: "source", catalogs: "locales/{locale}.po" }, project }).diagnostics, []);
   assert.equal(arg(both, 0), next);
 });
@@ -207,7 +208,7 @@ test("the exports for the Web and for native builds have the same names", async 
 });
 
 test("finalize emits register() with empty catalogs when messages.length === 0 and reports I18N006 on mismatched duplicate keys or top-level t(desc)", () => {
-  const project = { dir: "/proj", dev: false, locales: ["en", "zh-Hans"], readText: () => undefined };
+  const project = { dir: "/proj", dev: false, locales: ["en", "zh-Hans"], rooted: (p) => p, readText: () => undefined };
   const options = { sourceLocale: "en", missing: "warning" };
 
   // 1) 0 messages: finalize still emits register(locales, 0, [() => [], () => []])

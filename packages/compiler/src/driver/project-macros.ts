@@ -80,6 +80,15 @@ export class ProjectMacros implements MacroSource, MacroExpander {
 
   current(): boolean { return this.live?.current() !== false; }
 
+  /** A file that was saved after the last build of a macro program read it. Its directory may not have been watched then, so no event tells. */
+  savedSince(digestOf: (file: string) => string | undefined): string | undefined {
+    if (this.failedReads.length === 0) return this.current() ? undefined : this.live!.sources[0];
+    for (const { watchedFiles, digests } of this.failedReads) for (const file of watchedFiles) {
+      if (digests?.has(file) && digestOf(file) !== digests.get(file)) return file;
+    }
+    return undefined;
+  }
+
   /** Builds the live program again; throws and keeps the old one if it does not build. */
   async reload(): Promise<void> {
     const old = [...this.loaded.values()];

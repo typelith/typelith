@@ -81,6 +81,18 @@ test("native: a locale without plural rules does not stop the build of a project
   assert.equal(runProgram(exe), "one\n");
 });
 
+test("native: the catalogs can be named by an absolute path", (t) => {
+  const { dir, args, exe } = project(t, {}, {
+    "main.ts": 'import { t } from "@typelith/i18n/macro";\nimport { i18n } from "@typelith/i18n";\nfunction show(): void { console.log(t`one`); }\nawait i18n.setLocale("pl");\nshow();\n',
+    "po/pl.po": 'msgid "one"\nmsgstr "jeden"\n',
+  });
+  const catalogs = join(dir, "po/{locale}.po");
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "i18n-native", private: true, type: "module", dependencies: { "@typelith/i18n": "*" },
+    lith: { locales: ["en", "pl"], macros: { "@typelith/i18n": { sourceLocale: "en", catalogs, missing: "error" } } } }));
+  buildProgram(args);
+  assert.equal(runProgram(exe), "jeden\n");
+});
+
 test("native: a macro that needs other Intl data while it compiles is refused", (t) => {
   const { dir, args } = project(t, { locales: ["en"] }, {
     "main.ts": 'import { format } from "formats/api";\nconsole.log(format());\n',
