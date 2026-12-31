@@ -151,6 +151,20 @@ pub(crate) mod fields;
 #[cfg(any(test, all(target_os = "ios", feature = "lapis-platform")))]
 pub(crate) mod order_ios;
 
+// The two platforms retain their own lock/effect ordering in read and write.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! edit_forward {
+    ($name:ident($($arg:ident: $ty:ty),*) $(-> $ret:ty)? => $access:ident.$method:ident) => {
+        fn $name(&self, $($arg: $ty),*) $(-> $ret)? {
+            self.$access(|t| t.$method($($arg),*))
+        }
+    };
+}
+
+mod surface_input;
+pub use surface_input::{change, host_traits, run_effects, system_command, SurfaceTextInput};
+
 #[derive(Default)]
 pub(crate) struct SurfaceTextContext {
     /// The newest input token TS has answered. Kept here, not with a field: a window without one has a keyboard too.

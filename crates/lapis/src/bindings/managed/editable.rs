@@ -1,8 +1,9 @@
 //! Editable surface geometry and native input routing.
 use super::{
-    edit::{on_editor, rect4, run_effects},
+    edit::{on_editor, rect4},
     LapisCompositor,
 };
+use lapis_host::text_edit::run_effects;
 use crate::{
     compositor::editable::{Block, Fragment, Item, ItemKind, Root},
     ui::{
@@ -1006,7 +1007,7 @@ mod tests {
                 id
             };
             lapis_host::text_edit::set_handler(Some(Arc::new(
-                super::super::edit::SurfaceTextInput { main: main.clone() },
+                lapis_host::text_edit::SurfaceTextInput { main: main.clone() },
             )));
             // The window tier adds an XTEST round trip before the deterministic
             // Wayland protocol sequence. It requires an X server and xdotool.
