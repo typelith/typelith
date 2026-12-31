@@ -191,11 +191,7 @@ export class FuncLowerer {
       const needCheck = (isArrayLike(this.types, objTy) && !isArrayLike(this.types, valTy))
         || (body.op(inst) === OP_ELEM_GET && classOf(this.types, objTy) === CLS_STRING && classOf(this.types, valTy) !== CLS_STRING);
       if (!needCheck) continue;
-      body.setA(inst, enters(this.types, body, objTy, obj, (op, type, v) => {
-        const checked = body.newValue(VK_INST, type, -1);
-        body.insertInstBefore(b, inst, packWord0(op), checked, v, type, body.instSites.get(inst));
-        return checked;
-      }));
+      body.setA(inst, enters(this.types, body, objTy, obj, b, inst, body.instSites.get(inst)));
     }
   }
 
@@ -319,7 +315,7 @@ export class FuncLowerer {
    * `asserted`: the source claims the type here. Otherwise a tuple is only unboxed (guardsTuple).
    */
   check(v: number, ty: number, asserted: boolean): number {
-    if (!asserted && classOf(this.types, ty) !== CLS_VOID) return enters(this.types, this.body, ty, v, (op, type, x) => this.emit(op, type, x, type));
+    if (!asserted && classOf(this.types, ty) !== CLS_VOID) return enters(this.types, this.body, ty, v, this.b.cur, -1, this.b.site);
     return this.emit(classOf(this.types, ty) === CLS_VOID ? OP_CONVERT_WIDEN : OP_CONVERT_CHECK, ty, v, ty);
   }
 

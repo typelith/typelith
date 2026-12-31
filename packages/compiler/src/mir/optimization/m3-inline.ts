@@ -351,7 +351,7 @@ function cloneCall(
   const vals = new Map(callee.func.params.map((p, k) => {
     const arg = args[k]!;
     const t = src.valueType(p);
-    if (checked[k] === true) return [p, enters(view.types, body, t, arg, (op, type, v) => body.emitValue(block, packWord0(op), type, v, type, site))];
+    if (checked[k] === true) return [p, enters(view.types, body, t, arg, block, -1, site)];
     return [p, body.valueType(arg) === t ? arg : body.emitValue(block, packWord0(OP_CONVERT_WIDEN), t, arg, t, site)];
   }));
   if (callee.func.env >= 0) vals.set(callee.func.env, env);
@@ -512,10 +512,6 @@ export function checkedClosureArgs(view: ProgramView, body: MirBody, call: numbe
     const arg = args[k]!;
     const boxed = body.newValue(VK_INST, MTY_UNKNOWN, -1);
     body.insertInstBefore(block, call, packWord0(OP_CONVERT_WIDEN), boxed, arg, MTY_UNKNOWN, site);
-    return enters(view.types, body, t, boxed, (op, type, v) => {
-      const result = body.newValue(VK_INST, type, -1);
-      body.insertInstBefore(block, call, packWord0(op), result, v, type, site);
-      return result;
-    });
+    return enters(view.types, body, t, boxed, block, call, site);
   });
 }

@@ -359,13 +359,7 @@ function checkedArgs(view: ProgramView, ctx: TypeContext<number>, body: MirBody,
     pending.push({ slot: out.length, arg: a, want });
     out.push(a);
   }
-  for (const p of pending) {
-    out[p.slot] = enters(view.types, body, p.want, p.arg, (op, type, v) => {
-      const ck = body.newValue(VK_INST, type, -1);
-      body.insertInstBefore(body.blockOf(i), i, packWord0(op), ck, v, type, body.instSites.get(i));
-      return ck;
-    });
-  }
+  for (const p of pending) out[p.slot] = enters(view.types, body, p.want, p.arg, body.blockOf(i), i, body.instSites.get(i));
   return out;
 }
 

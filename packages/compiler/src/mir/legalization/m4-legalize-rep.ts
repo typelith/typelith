@@ -262,12 +262,7 @@ export function legalizeRep(view: ProgramView, inst: MirInstance): void {
   // Devirtualised calls are OP_CALL; unresolved closures retain their identity.
   /** What the call `i` hands back enters the type of its result. */
   const entersAfter = (i: number, raw: number, type: number, result: number): void => {
-    let last = i;
-    enters(view.types, body, type, raw, (op, t, v) => {
-      const r = t === type ? result : body.newValue(VK_INST, t, -1);
-      last = body.insertInstAfter(last, packWord0(op), r, v, t, body.instSites.get(i));
-      return r;
-    });
+    enters(view.types, body, type, raw, body.instBlock(i), body.nextInst(i), body.instSites.get(i), result);
   };
   if (closureCalls.length > 0) {
     const unconstrained = unconstrainedReturn(view.types);
@@ -448,15 +443,13 @@ export function legalizeRep(view: ProgramView, inst: MirInstance): void {
   const narrowStored = (v: number, i: number, block: number): number => {
     const type = narrowStoreType(view, mod, body, i);
     if (type === undefined || narrowStoreProven(view, mod, body, v, type)) return v;
-    // The representations are settled here, so a widening is written as the conversion it stands for
-    return enters(view.types, body, type, v, (op, t, x) => {
-      if (op === OP_CONVERT_WIDEN && t !== type) return conv(x, REP_VALUE, block, i, i);
-      const stored = body.newValue(VK_INST, type, -1);
-      body.setValueRep(stored, REP_REF);
-      if (op === OP_CONVERT_CHECK) body.insertInstBefore(block, i, packWord0(op), stored, x, type, body.instSites.get(i));
-      else body.insertInstBefore(block, i, packWord0(OP_REP_UNBOX, 0, F_CHECKED), stored, conv(x, REP_VALUE, block, i, i), -1, body.instSites.get(i));
-      return stored;
-    });
+    // As `enters`, but the representations are settled here: the unboxing of a tuple is written as such
+    const boxed = guardsTuple(view.types, type) ? conv(v, REP_VALUE, block, i, i) : -1;
+    const stored = body.newValue(VK_INST, type, -1);
+    body.setValueRep(stored, REP_REF);
+    if (boxed < 0) body.insertInstBefore(block, i, packWord0(OP_CONVERT_CHECK), stored, v, type, body.instSites.get(i));
+    else body.insertInstBefore(block, i, packWord0(OP_REP_UNBOX, 0, F_CHECKED), stored, boxed, -1, body.instSites.get(i));
+    return stored;
   };
   for (const b of blocks) {
     for (const i of body.instsOf(b)) {
