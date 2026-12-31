@@ -403,7 +403,7 @@ export class FuncEmitter {
     const locate = (from: number): void => {
       if (dbg === undefined || scope === undefined) return;
       const loc = dbg.placeOf(scope, body, site);
-      for (let k = from; k < cg.lines.length; k++) cg.lines[k] = withLocation(cg.lines[k]!, loc);
+      for (let k = from; k < cg.lines.length; k++) cg.lines[k] = withLocation(cg.lines[k]!, loc, this.view.debugInfo === true);
     };
     const incomingByTarget = new Map<number, { readonly label: string; readonly rawArgs?: readonly number[]; readonly versioned?: readonly string[] | undefined; readonly catchVal?: string }[]>(); // detour-ok: single-pass O(B+E) phi incoming index per function
     for (const b of order) {
@@ -484,6 +484,10 @@ export class FuncEmitter {
     out.push("stk.trap:");
     out.push(`  call void ${cg.unit.useExternFn(CG_STACK_EXHAUSTED, "void", [])}()${cg.unit.numbering ? " nounwind" : ""}`);
     out.push(`  ret ${ret} ${cg.codec.exceptionResult(this.sig.ret)}`);
+    if (dbg && scope !== undefined && this.view.debugInfo) {
+      const loc = dbg.location(scope, firstSite);
+      out.forEach((line, k) => { out[k] = withLocation(line, loc, true); });
+    }
     if (cg.unit.scalarLeaves.has(this.inst.defKey)) {
       // Retain the public stack probe and pair ABI. Only local direct calls
       // use the always-inline body, which cannot add a frame to a call chain.

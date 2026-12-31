@@ -249,9 +249,12 @@ export class DebugInfo {
 }
 
 /** The `!dbg` attachment for a call line, or the line unchanged when it is not a call. Every call of a function that has a
- * DISubprogram carries a location: return addresses are what the runtime symbolises. */
-export function withLocation(line: string, loc: number): string {
+ * DISubprogram carries a location: return addresses are what the runtime symbolises. A debugger (`every`) stops at any
+ * instruction, and one without a location counts for the line before it. A branch has none all the same: LLVM merges the
+ * exits of a function and keeps the line of one of them, where no program comes for that line. */
+export function withLocation(line: string, loc: number, every: boolean): string {
   const t = line.trimStart();
+  if (every) return t === "" || t.endsWith(":") || /^(#|;|br |switch )/.test(t) ? line : `${line}, !dbg !${loc}`;
   const body = t.startsWith("%") ? t.slice(t.indexOf(" = ") + 3) : t;
   const isCall = body.startsWith("call ") || body.startsWith("tail call ") || body.startsWith("musttail call ");
   return isCall ? `${line}, !dbg !${loc}` : line;
