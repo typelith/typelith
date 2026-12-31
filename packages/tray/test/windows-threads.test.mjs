@@ -11,7 +11,7 @@ test("icons that follow one another share a thread, icons at the same time do no
   const state = { threads: [], refs: 0 };
   const { createTray } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
     "lith:worker": `export class Worker {
-      listeners = { message: new Set(), exit: new Set() };
+      listeners = { message: new Set(), error: new Set(), exit: new Set() };
       constructor() { state.threads.push(this); this.hwnd = String(state.threads.length); }
       on(event, listener) { this.listeners[event].add(listener); return this; }
       off(event, listener) { this.listeners[event].delete(listener); return this; }
@@ -42,7 +42,13 @@ test("icons that follow one another share a thread, icons at the same time do no
   assert.deepEqual([state.threads.length, state.refs], [2, 2]);
   await Promise.all(both.map(tray => tray.close()));
   assert.deepEqual([state.threads.length, state.refs], [2, 0]);
-  assert.ok(state.threads.every(t => t.listeners.message.size === 0 && t.listeners.exit.size === 0));
+  const lost = await createTray({ icon }), left = lost.events()[Symbol.asyncIterator](), thread = state.threads.find(t => t.listeners.error.size > 0);
+  thread.emit("error", new Error("nothing caught this"));
+  assert.equal((await left.next()).done, true, "the events end with an error of the thread");
+  const next = await Promise.all([createTray({ icon }), createTray({ icon })]);
+  assert.deepEqual([state.threads.length, thread.listeners.error.size], [3, 0], "no icon gets a thread that failed");
+  await Promise.all(next.map(tray => tray.close()));
+  assert.ok(state.threads.every(t => Object.values(t.listeners).every(listeners => listeners.size === 0)));
 });
 
 test("the thread keeps its window procedure and its class for the next icon", async () => {
