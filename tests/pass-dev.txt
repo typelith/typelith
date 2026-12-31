@@ -1117,8 +1117,13 @@ own/structured-clone-platform
 own/structured-clone-platform-objects
 own/subtle-jwk-member-order
 own/super-constructor
+own/super-in-try-unknown-key
+own/super-of-library-class
 own/super-optional-call
 own/super-surface
+own/super-this-in-arrow
+own/super-this-in-loop
+own/super-this-in-parameter
 own/sweep-array-bounds
 own/sweep-string-number-bounds
 own/sweep-typedarray-bounds

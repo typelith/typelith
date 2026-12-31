@@ -36,7 +36,7 @@ import {
 import {
   AOP_ASSIGN,
   BOP_INSTANCEOF,
-  FLAG_SUPER_FRESH, FLAG_TDZ_CHECK, FLAG_TDZ_EARLY,
+  FLAG_SUPER_FRESH, FLAG_THIS_CLASS, FLAG_TDZ_CHECK, FLAG_TDZ_EARLY,
   HK_BINARY,
   HK_BLOCK, HK_BLOCK_EXPR, HK_CASE, HK_CATCH,
   HK_EXPR_STMT,
@@ -47,7 +47,7 @@ import {
   HK_OBJ_PROP,
   HK_SEQ,
   HK_SUPER_CTOR,
-  HK_THIS,
+  HK_THIS, HK_TRY,
   NK_NONE,
   FLAG_CALL_SPREAD,
   TK_ARROW_FN, TK_CLASS_DECL,
@@ -146,6 +146,15 @@ type SynthBind = ReturnType<WorkSeg["allocTemp"]>;
 
 /** Loops: a super(...) in one may run more than once and needs the `this` bound guard (TS2337 keeps super(...) out of nested arrow functions). */
 const REPEATING_KINDS: ReadonlySet<NodeKind> = new Set<NodeKind>([HK_LOOP, TK_WHILE, TK_DO_WHILE, TK_FOR, TK_FOR_OF, TK_FOR_IN]);
+
+interface SuperScan {
+  returns: boolean;
+  /** A super(...) is in a try statement. */
+  tried: boolean;
+  /** The arrow functions so far that read `this`, and those of them before the end of the last super(...). */
+  readonly arrows: NodeId[];
+  early: readonly NodeId[];
+}
 
 interface CtorSignaturePlan {
   readonly typeParams: readonly FuncTypeParam<LocalTypeId>[];
@@ -736,6 +745,7 @@ class T6ClassesPass {
       let ctorBody = work.getDecl(ctorIdx).bodyNode;
 
       const parameterInit = work.getDecl(ctorIdx).parameterInit;
+      if (parameterInit !== NO_NODE && meta.hasSuper) this.classBeforeSuper(parameterInit);
       if (parameterInit !== NO_NODE && !meta.hasSuper) {
         // Base instance fields initialize before parameter defaults; derived fields follow super().
         const merged: NodeId[] = [...instanceInitStmts];
@@ -765,7 +775,7 @@ class T6ClassesPass {
         return;
       }
 
-      this.lowerDerivedBody(ctorBody, instanceInitStmts);
+      this.lowerDerivedBody(ctorBody, instanceInitStmts, parameterInit);
       return;
     }
 
@@ -843,32 +853,90 @@ class T6ClassesPass {
     return kind === TK_CLASS_DECL || kind === TK_CLASS_EXPR || kind === TK_FUNC_DECL || kind === TK_FN_EXPR || kind === TK_ARROW_FN;
   }
 
-  private lowerDerivedBody(body: NodeId, fields: readonly StmtId[]): void {
+  private isSuperStatement(stmt: NodeId): boolean {
+    return this.work.kindOf(stmt) === HK_EXPR_STMT && this.work.kindOf(asNodeId(this.work.slotA(stmt))) === HK_SUPER_CTOR;
+  }
+
+  /**
+   * `new.target` where super(...) may not have returned: there is no `this` yet, and nothing may use the object that is going to be it.
+   * Another object of its class answers; an arrow function captures that one. `root` is the block of the constructor or of its parameters.
+   */
+  private classBeforeSuper(root: NodeId): void {
     const w = this.work, ed = this.ed;
-    const acc = { returns: false }, runs = this.superRuns(body, acc);
-    if (runs === 1 && !acc.returns) {
-      const out: NodeId[] = [];
-      let direct = false;
-      for (let i = 0; i < readSliceLen(w, body); i++) {
-        const stmt = readSliceAt(w, body, i);
-        out.push(stmt);
-        if (w.kindOf(stmt) === HK_EXPR_STMT && w.kindOf(asNodeId(w.slotA(stmt))) === HK_SUPER_CTOR) {
-          direct = true;
-          out.push(...fields);
-        }
+    let held: SynthBind | undefined;
+    const another = (type: LocalTypeId): ExprId => ed.intrinsic(type, INTR_SAME_CLASS, [ed.thisExpr(type)]);
+    const visitor = (inArrow: boolean) => (n: NodeId): NodeId => {
+      if (!n) return n;
+      const kind = w.kindOf(n);
+      if (kind === HK_THIS && (w.flagsOf(n) & FLAG_THIS_CLASS) !== 0) return withNodeOrigin(w, n, () => {
+        const type = this.ensureValidExprType(w.typeOf(n));
+        w.freeNode(n);
+        if (!inArrow) return another(type);
+        held ??= w.allocTemp("newTarget", this.synthSeq++, type, BIND_TEMP);
+        return this.tb.ident(type, held.bind, held.nameStr);
+      });
+      if (kind === TK_ARROW_FN) mapChildrenInPlace(w, n, inside);
+      else if (!this.isNestedThisBoundary(kind)) mapChildrenInPlace(w, n, inArrow ? inside : outside);
+      return n;
+    };
+    const inside = visitor(true), outside = visitor(false);
+    const stmts: NodeId[] = [];
+    for (let i = 0; i < readSliceLen(w, root); i++) stmts.push(readSliceAt(w, root, i));
+    for (const stmt of stmts) {
+      outside(stmt);
+      if (this.isSuperStatement(stmt)) break;
+    }
+    if (held !== undefined) {
+      const { bind, typeId } = held as SynthBind;
+      w.replaceSliceNodes(root, [withNodeOrigin(w, root, () => ed.letStmt(bind, another(typeId), VAR_CONST)), ...stmts]);
+    }
+  }
+
+  private lowerDerivedBody(body: NodeId, fields: readonly StmtId[], parameterInit: NodeId): void {
+    const w = this.work, ed = this.ed;
+    this.classBeforeSuper(body);
+    const acc: SuperScan = { returns: false, tried: false, arrows: [], early: [] };
+    this.superRuns(parameterInit, acc); // only for the arrow functions: TypeScript refuses super() in there (TS2336)
+    const runs = this.superRuns(body, acc);
+    const out: NodeId[] = [];
+    let direct = false;
+    for (let i = 0; i < readSliceLen(w, body); i++) {
+      const stmt = readSliceAt(w, body, i);
+      out.push(stmt);
+      if (this.isSuperStatement(stmt)) {
+        direct = true;
+        out.push(...fields);
       }
-      if (direct) {
-        if (fields.length) w.replaceSliceNodes(body, out);
-        return;
-      }
+    }
+    direct &&= runs === 1;
+    if (direct && !acc.returns && acc.early.length === 0) {
+      if (fields.length) w.replaceSliceNodes(body, out);
+      return;
     }
 
     const bool = this.typeTable.internBoolean();
     const bound = w.allocTemp("thisBound", this.synthSeq++, bool, BIND_TEMP);
     const flag = () => this.tb.ident(bool, bound.bind, bound.nameStr);
+    const fail = () => ed.ifStmt(ed.unary(bool, UOP_NOT, flag()), this.referenceError(ed.litStr(this.typeTable.internString(),
+      "Must call super constructor in derived class before accessing 'this' or returning from derived constructor")));
+    // What an arrow function captures that may be made before super(...) has returned: a variable that every super(...) fills.
+    // `thisIn` finds a `this` in each of them, because superRuns lists no other ones; that of `new.target` is one too, of the same type.
+    const early = new Set(direct ? acc.early : acc.arrows);
+    const later = early.size > 0 ? w.allocTemp("this", this.synthSeq++, this.ensureValidExprType(w.typeOf(this.thisIn([...early][0]!))), BIND_TEMP) : undefined;
+    const readLater = (n: NodeId): NodeId => {
+      if (w.kindOf(n) !== HK_THIS) {
+        if (n && (w.kindOf(n) === TK_ARROW_FN || !this.isNestedThisBoundary(w.kindOf(n)))) mapChildrenInPlace(w, n, readLater);
+        return n;
+      }
+      return withNodeOrigin(w, n, () => {
+        w.freeNode(n);
+        return ed.blockExpr(later!.typeId, [fail()], this.tb.ident(later!.typeId, later!.bind, later!.nameStr));
+      });
+    };
     let placed = false;
     let exit = 0;
     const visit = (n: NodeId): NodeId => {
+      if (early.has(n)) return readLater(n);
       if (!n || this.isNestedThisBoundary(w.kindOf(n))) return n;
       // Bare returns reach the shared check *after* intervening finally blocks.
       // Object returns bypass it. The label cannot be a source identifier.
@@ -885,29 +953,33 @@ class T6ClassesPass {
         const tmp = w.addBind(`$super${this.synthSeq++}`, ty, BIND_TEMP);
         const stmts: StmtId[] = [];
         let call = asExprId(n);
-        if (runs > 1) {
-          const plan = this.guardedSuperCall(n, bound);
+        if (runs > 1 || acc.tried) {
+          const plan = this.guardedSuperCall(n, runs > 1 ? bound : undefined);
           stmts.push(...plan.stmts);
           call = plan.call;
         }
         stmts.push(ed.letStmt(tmp, call, VAR_CONST), ed.exprStmt(this.tb.assign(bool, AOP_ASSIGN, flag(), ed.litBool(bool, true))));
+        if (later !== undefined) stmts.push(ed.exprStmt(this.tb.assign(later.typeId, AOP_ASSIGN, this.tb.ident(later.typeId, later.bind, later.nameStr), ed.thisExpr(later.typeId))));
         for (const f of fields) stmts.push(placed ? asStmtId(cloneHirSubtree(w, f)) : f);
         placed = true;
         return ed.blockExpr(ty, stmts, ed.localGet(ty, tmp));
       });
     };
+    visit(parameterInit);
     visit(body);
     withNodeOrigin(w, body, () => {
       const head = ed.letStmt(bound.bind, ed.litBool(bool, false), VAR_LET);
+      const vars = later === undefined ? [head] : [head, ed.letStmt(later.bind, undefined, VAR_LET)];
       const stmts: StmtId[] = [];
       for (let i = 0; i < readSliceLen(w, body); i++) stmts.push(asStmtId(readSliceAt(w, body, i)));
-      const message = ed.litStr(this.typeTable.internString(), "Must call super constructor in derived class before returning");
-      const fail = this.referenceError(message);
       if (exit) {
         const block = ed.block(stmts, asStrId(exit));
         stmts.splice(0, stmts.length, block);
       }
-      w.replaceSliceNodes(body, [head, ...stmts, ed.ifStmt(ed.unary(bool, UOP_NOT, flag()), fail)]);
+      // An arrow function in the default of a parameter captures them as well.
+      if (parameterInit === NO_NODE) stmts.unshift(...vars);
+      else w.replaceSliceNodes(parameterInit, [...vars, ...Array.from({ length: readSliceLen(w, parameterInit) }, (_, i) => readSliceAt(w, parameterInit, i))]);
+      w.replaceSliceNodes(body, [...stmts, fail()]);
     });
   }
 
@@ -918,27 +990,45 @@ class T6ClassesPass {
   }
 
   /** How many super(...) can run one after the other: one of the branches of a condition, and in a loop more than there are. */
-  private superRuns(n: NodeId, acc: { returns: boolean }): number {
+  private superRuns(n: NodeId, acc: SuperScan): number {
     if (n === NO_NODE) return 0;
     const kind = this.work.kindOf(n);
+    if (kind === TK_ARROW_FN && this.thisIn(n) !== NO_NODE) acc.arrows.push(n);
     if (kind === NK_NONE || this.isNestedThisBoundary(kind)) return 0;
     if (kind === HK_RETURN) acc.returns = true;
-    if (kind === HK_SUPER_CTOR) return 1;
+    if (kind === HK_SUPER_CTOR) {
+      forEachChild(this.work, n, (c) => { this.superRuns(c, acc); });
+      acc.early = [...acc.arrows];
+      return 1;
+    }
     const parts: number[] = [];
     forEachChild(this.work, n, (c) => { parts.push(this.superRuns(c, acc)); });
     const [test = 0, ...branches] = parts;
     const runs = kind === HK_IF || kind === HK_COND ? test + Math.max(0, ...branches) : parts.reduce((sum, part) => sum + part, 0);
+    if (kind === HK_TRY && runs > 0) acc.tried = true;
     return REPEATING_KINDS.has(kind) ? 2 * runs : runs;
   }
 
+  /** Where an arrow function first reads the `this` around it. */
+  private thisIn(n: NodeId): NodeId {
+    let found: NodeId = NO_NODE;
+    forEachChild(this.work, n, (c) => {
+      if (found !== NO_NODE) return;
+      const kind = this.work.kindOf(c);
+      if (kind === HK_THIS) found = c;
+      else if (kind === TK_ARROW_FN || !this.isNestedThisBoundary(kind)) found = this.thisIn(c);
+    });
+    return found;
+  }
+
   /**
-   * One super(...) of a constructor in which another can come before or after it (ECMA-262 SuperCall): the arguments are evaluated
-   * once into temps; when `this` is already bound the parent constructor still runs completely (Construct, FLAG_SUPER_FRESH) and
+   * One super(...) of a constructor in which another can come before or after it, or which goes on after it threw (ECMA-262 SuperCall):
+   * the arguments are evaluated once into temps; when `this` is already bound (`bound`, where that can be) the parent constructor still runs completely (Construct, FLAG_SUPER_FRESH) and
    * then BindThisValue throws ReferenceError, before the field initializers; otherwise the call initializes `this` and sets the
    * flag. Each Construct makes its own object, because an earlier one that threw may have left its object to others. The one that
    * `new` made only gives the class. `stmts` precede the real call. Consumes `call`'s node.
    */
-  private guardedSuperCall(call: NodeId, bound: SynthBind): { stmts: StmtId[]; call: ExprId } {
+  private guardedSuperCall(call: NodeId, bound: SynthBind | undefined): { stmts: StmtId[]; call: ExprId } {
     const work = this.work;
     const ed = this.ed;
     const tb = this.tb;
@@ -958,14 +1048,15 @@ class T6ClassesPass {
         temps.push(t);
       }
       const args = (): ExprId[] => temps.map((t) => tb.ident(t.typeId, t.bind, t.nameStr));
-      const flag = (): ExprId => tb.ident(boolTy, bound.bind, bound.nameStr);
       work.freeNode(call);
       const self = this.ensureValidExprType(work.typeOf(recv));
       const another = (): ExprId => ed.intrinsic(self, INTR_SAME_CLASS, [asExprId(cloneHirSubtree(work, recv))]);
-      const fresh = ed.superCtor(resTy, another(), parent, args(), targs);
-      work.setFlags(fresh, FLAG_SUPER_FRESH);
-      const message = ed.litStr(this.typeTable.internString(), "Super constructor may only be called once");
-      stmts.push(ed.ifStmt(flag(), ed.block([ed.exprStmt(fresh), this.referenceError(message)])));
+      if (bound !== undefined) {
+        const fresh = ed.superCtor(resTy, another(), parent, args(), targs);
+        work.setFlags(fresh, FLAG_SUPER_FRESH);
+        const message = ed.litStr(this.typeTable.internString(), "Super constructor may only be called once");
+        stmts.push(ed.ifStmt(tb.ident(boolTy, bound.bind, bound.nameStr), ed.block([ed.exprStmt(fresh), this.referenceError(message)])));
+      }
       return { stmts, call: ed.superCtor(resTy, another(), parent, args(), targs) };
     });
   }

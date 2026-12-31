@@ -1569,3 +1569,8 @@
 {"name":"own/worker-uncaught-value","src":"84c2a57620d0edf6","exit":0}
 {"name":"own/worker-uncaught-names","src":"3638b089a3ba4e61","exit":0}
 {"name":"own/unknown-key-on-new-object","src":"953c6893c463eb92","exit":0}
+{"name":"own/super-this-in-arrow","src":"5fdfa8fb06af1e01","exit":0}
+{"name":"own/super-of-library-class","src":"9647195c0dd7d8c5","exit":0}
+{"name":"own/super-in-try-unknown-key","src":"7d0c93f50f27de0e","exit":0}
+{"name":"own/super-this-in-loop","src":"bb307c018c95c12d","exit":0}
+{"name":"own/super-this-in-parameter","src":"f518c57a655ec8f0","exit":0}
