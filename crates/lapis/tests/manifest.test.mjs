@@ -10,7 +10,7 @@ import { appDeclarations, appModulesOf } from '../../../packages/compiler/src/dr
 it('derives lith:native:lapis declarations from the built archive', () => {
   const triple = rustTriple(process.platform, process.arch);
   const prefix = process.env.LITH_HOME ?? join(import.meta.dirname, '../../../out/toolchain', triple);
-  const liblith = process.env.LITH_LIBLITH_A ?? join(prefix, 'lib/lith', triple, 'shards/lapis-core.a');
+  const liblith = process.env.LITH_LIBLITH_A ?? join(prefix, 'lib/lith', triple, 'shards/runtime-lapis.a');
   const rows = archiveManifest(readFileSync(liblith), liblith);
   const app = appModulesOf(rows).find(m => m.specifier === 'lith:native:lapis');
   assert.ok(app, 'the archive must contain the Lapis module');

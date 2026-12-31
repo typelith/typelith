@@ -11,9 +11,12 @@ import { tar } from "../build/tar.mjs";
 
 export const EXE = process.platform === "win32" ? ".exe" : "", COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const digest = data => createHash("sha256").update(data).digest("hex");
-/** What each shard can do and the module it provides, as tools/build/liblith-cas.mjs makes them. Every program links the first two. */
-const SHARDS = { vendor: { features: [] }, core: { features: ["ffi", "hot"], provides: "lith:ffi" }, intl: { features: [] }, sqlite: { features: [], provides: "lith:native:db_sqlite" } };
-const ALWAYS = ["vendor", "core"];
+/** What each shard can do and the modules it provides, as tools/build/liblith-cas.mjs makes them. Every program links `runtime`. */
+const SHARDS = {
+  runtime: { features: ["ffi", "hot"], provides: ["lith:ffi", "lith:native:db_sqlite", "lith:native:image"] },
+  "runtime-lapis": { features: [], provides: ["lith:native:lapis", "lith:native:camera", "lith:native:barcode"], requires: ["runtime"] },
+};
+const ALWAYS = ["runtime"];
 
 /** Writes the prefix `dir`/prefix with the runtime of `target`, and the layout `dir`/oci of the release `version`. Returns the hash of its
  * index. `lith`: what bin/lith holds; `source`: that of release.json. */
@@ -21,11 +24,11 @@ export async function smallRelease(dir, target, { version = "1.2.3", lith = "exa
   const prefix = join(dir, "prefix-" + target), base = "lib/lith/" + target + "/";
   const put = (path, data) => { mkdirSync(dirname(join(prefix, path)), { recursive: true }); writeFileSync(join(prefix, path), data); return { path, from: join(prefix, path) }; };
   const symbols = encodeSymbolIndex([]), shards = {};
-  for (const [key, { provides }] of Object.entries(SHARDS)) {
+  for (const [key, { provides, requires = [] }] of Object.entries(SHARDS)) {
     const path = "shards/" + key + ".a", table = "shards/" + key + ".symbols.bin";
     put(base + path, key);
     put(base + table, symbols);
-    shards[key] = { path, symbols: table, sha256: digest(key), size: key.length, symbolsSha256: digest(symbols), always: ALWAYS.includes(key), requires: [], provides: provides ? [provides] : [] };
+    shards[key] = { path, symbols: table, sha256: digest(key), size: key.length, symbolsSha256: digest(symbols), always: ALWAYS.includes(key), requires, provides };
   }
   put(base + "manifest.json", JSON.stringify({ schemaVersion: 1, lithVersion: version, target, abiSummaryFile: "abi-manifest.json", shards }));
   put(base + "abi-manifest.json", JSON.stringify(Object.entries(SHARDS).flatMap(([shard, { features }]) => features.map(name => ({ k: "feature", name, shard })))));

@@ -10,6 +10,8 @@ pub use lith_macros::export_native as export;
 pub use lith_macros::{class, methods, native_module, record};
 #[cfg(feature = "rt")]
 pub use lith_core::kernel::OwnedBytes;
+#[cfg(any(feature = "rt", feature = "handoff"))]
+pub use lith_core::handoff;
 pub use lith_macros::manifest;
 /// `#[lith::inlinable]`: a `#[no_mangle] extern "C"` fast path function whose body the compiler takes when reading the `.a`
 /// and optimizes with the program (it can be inlined); calls not inlined resolve to the machine code in the `.a`. User app crates may mark it too.

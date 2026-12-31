@@ -444,6 +444,12 @@ abi_entries! {
     LithrtBigintCompareFn = fn lithrt_bigint_compare(alo: u64, ahi: u64, blo: u64, bhi: u64) -> i32;
     LithrtBigintCompareNumberFn = fn lithrt_bigint_compare_number(lo: u64, hi: u64, value: f64) -> i32;
     [status_out] LithrtBigintAsNFn = fn lithrt_bigint_as_n(heap: *mut Heap, bits: u64, signed: bool, lo: u64, hi: u64, #[out] out: *mut u64) -> Status;
+    // Process-wide stabby service bridges (Tokio runtime, ring crypto provider, built-in trust roots)
+    // and one-shot stabby stream/listener/datagram handoff slots shared across native archives.
+    LithrtBridgeSetFn = fn lithrt_bridge_set(kind: u64, data: usize, table: usize) -> bool;
+    LithrtBridgeGetFn = fn lithrt_bridge_get(kind: u64, out: *mut u64) -> bool;
+    LithrtHandoffPutFn = fn lithrt_handoff_put(kind: u64, data: usize, table: usize) -> u32;
+    LithrtHandoffTakeFn = fn lithrt_handoff_take(id: u32, kind: u64, out: *mut u64) -> bool;
     LithprogInitFn = fn lithprog_init(iso: *mut Isolate, entry: u32) -> Status;
     LithprogCheckpointFn = fn lithprog_checkpoint(iso: *mut Isolate) -> Status;
     LithprogReportFn = fn lithprog_report(iso: *mut Isolate, exception: Value) -> ();

@@ -30,7 +30,6 @@ is pushed to it or it is reopened.
 
 ```sh
 pnpm --dir packages/lapis build            # also: test, coverage
-node --test packages/loro/test/*.test.mjs  # needs the Loro archive; with a mounted editor the Lapis archive too
 ```
 
 For `@lapisui/kit` build `lapis-compiler`, `lapis` and `lapis-primitives` first. In `packages/lapis-kit`, `pnpm build` checks the

@@ -25,8 +25,6 @@ import type * as Clipboard from ${from("clipboard/src/index.ts")};
 import type * as Passkeys from ${from("passkeys/src/index.ts")};
 import type * as WebView from ${from("webview/src/index.ts")};
 import type * as Image from ${from("image/src/index.ts")};
-import type * as Loro from ${from("loro/src/index.ts")};
-import type * as LoroStore from ${from("loro/src/store/index.ts")};
 type Chunk<S extends { openStream(): Promise<ReadableStream<unknown>> }> = Awaited<ReturnType<S["openStream"]>> extends ReadableStream<infer C> ? C : never;
 type Result<F extends (...args: never[]) => unknown> = NonNullable<Awaited<ReturnType<F>>>;
 declare function some<T>(): T;
@@ -54,11 +52,6 @@ const results = {
   "passkeys: signature": `Passkeys.AuthenticationCredential["response"]["signature"]`,
   "passkeys: userHandle": `NonNullable<Passkeys.AuthenticationCredential["response"]["userHandle"]>`,
   "image: ResizedImage.data": `Result<typeof Image.resizeImage>["data"]`,
-  "loro: LoroDoc.export": `Result<Loro.LoroDoc["export"]>`,
-  "loro: LoroDoc.version": `Result<Loro.LoroDoc["version"]>`,
-  "loro: LoroDoc.frontiers": `Result<Loro.LoroDoc["frontiers"]>`,
-  "loro/store: Version.frontiers": `LoroStore.Version["frontiers"]`,
-  "loro/store: Commit.update": `LoroStore.Commit["update"]`,
 };
 const targets = { "a web page, with the DOM library": "web", "a native app, with Typelith's library": "android" };
 

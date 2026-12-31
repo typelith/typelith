@@ -8,7 +8,6 @@
     "jsxImportSource": "@lapisui/core",
     "paths": {
       "@lapisui/compiler/style": ["../packages/lapis-compiler/src/style.ts"],
-      "@typelith/http": ["../packages/http/src/index.ts"],
       "@typelith/image": ["../packages/image/src/index.ts"],
       "@typelith/db": ["../packages/db/src/index.ts"],
       "@typelith/db/driver": ["../packages/db/src/drivers/driver-api.ts"],

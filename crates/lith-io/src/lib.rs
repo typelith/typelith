@@ -8,13 +8,7 @@
 //! - [`errno`]: errno names and libuv description text (the fs error type is in [`fs`]: a plain Rust type)
 
 // liblith.a: system frameworks that third-party dependencies require through #[link] are written into the manifest section (the compiler takes them from the manifest when linking a program).
-// net: rustls-native-certs → security-framework (Security, CoreFoundation); vfs: notify's FSEvents (CoreServices, CoreFoundation)
-#[cfg(feature = "net")]
-lith_macros::manifest!(
-    r#"{"k":"link","os":"macos","framework":"Security"}"#,
-    r#"{"k":"link","os":"macos","framework":"CoreFoundation"}"#,
-    r#"{"k":"link","os":"ios","framework":"CoreFoundation"}"#
-);
+// vfs: notify's FSEvents (CoreServices, CoreFoundation)
 #[cfg(feature = "vfs")]
 lith_macros::manifest!(
     r#"{"k":"link","os":"macos","framework":"CoreServices"}"#,
@@ -32,9 +26,13 @@ pub mod errno;
 pub mod fs;
 pub mod inflate;
 #[cfg(feature = "net")]
+pub mod dns;
+#[cfg(feature = "net")]
 pub mod http_client;
 #[cfg(feature = "net")]
 mod http_common;
+#[cfg(feature = "net")]
+pub use http_common::bridge::install_host_bridges;
 #[cfg(feature = "net")]
 pub mod inspect;
 #[cfg(feature = "net")]
@@ -55,8 +53,9 @@ pub mod pty;
 pub mod stream;
 #[cfg(feature = "rt")]
 pub use stream::{
-    channel, channel_with_weight, from_io, io_error, iter, BudgetSnapshot, Delivery, ItemChannel,
-    Reader, Sink, Stream, StreamKernel, Weight, Writer,
+    bridge_readable_to_handoff, bridge_writable_from_handoff, channel, channel_with_weight, from_io,
+    io_error, iter, revoke_handoff, take_joined_handoff, BudgetSnapshot, Delivery, HandoffPipe,
+    ItemChannel, Reader, Sink, Stream, StreamKernel, Weight, Writer,
 };
 #[cfg(feature = "vfs")]
 pub mod vfs;

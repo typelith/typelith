@@ -5,17 +5,24 @@
 // WritableStreamDefaultWriterWrite: no public reader / writer promise per chunk.
 // The loop reads only while the destination has no backpressure (writer.[[readyPromise]]).
 
+import { ioPipeHandoff, ioRevokeHandoff } from "lith:internal:system";
 import { TypeError } from "../values/errors.js";
 import { Promise } from "../async/promise.js";
+import {
+  __peekNativeReadHandoffable,
+  __peekNativeWriteHandoffable,
+  __takeSinkHandoff,
+  __takeSourceHandoff,
+} from "../fs/native-io.js";
 import { AbortSignal, __abortSignalAdd, __abortSignalRemove } from "./abort.js";
 import { __ReadRequest, __sDequeue, __sNewPromise, __sReject, __sRejected, __sResolve, __sResolved, __sUpon } from "./stream-util.js";
 import { __rsClose, __rsControllerCallPullIfNeeded, __rsControllerClearAlgorithms,
-  R_READABLE, ReadableStream, ReadableStreamDefaultReader, __rsCancel, __rsDefaultReaderRead, __rsDefaultReaderRelease,
+  R_READABLE, ReadableStream, ReadableStreamDefaultReader, __rbsError, __rbsFinish, __rsCancel, __rsDefaultReaderRead, __rsDefaultReaderRelease,
   __rsIsClosed, __rsIsErrored, __rsIsReadable,
 } from "./readable.js";
 import {
-  WritableStream, WritableStreamDefaultWriter, __wsAbort, __wsCloseQueuedOrInFlight, __wsIsClosed, __wsIsErrored, __wsIsWritable,
-  __WriteTracker, __wsWriterCloseWithErrorPropagation, __wsWriterRelease, __wsWriterWriteWithRequest,
+  WritableStream, WritableStreamDefaultWriter, __wsAbort, __wsCloseQueuedOrInFlight, __wsError, __wsIsClosed, __wsIsErrored, __wsIsWritable,
+  __wsSinkCloseDone, __WriteTracker, __wsWriterCloseWithErrorPropagation, __wsWriterRelease, __wsWriterWriteWithRequest,
 } from "./writable.js";
 
 class __Pipe {
@@ -224,6 +231,57 @@ export function __rsPipeTo(
   preventCancel: boolean,
   signal: AbortSignal | null,
 ): Promise<unknown> {
+  if (!preventAbort && !preventCancel && (signal === null || !signal.__aborted)) {
+    const nativeSource = __peekNativeReadHandoffable(source);
+    const nativeSink = nativeSource === null ? null : __peekNativeWriteHandoffable(dest);
+    if (nativeSource !== null && nativeSink !== null) {
+      const readId = __takeSourceHandoff(nativeSource);
+      if (readId !== 0) {
+        const writeId = __takeSinkHandoff(nativeSink);
+        if (writeId !== 0) {
+          const reader = new ReadableStreamDefaultReader<unknown>(source);
+          const writer = new WritableStreamDefaultWriter<unknown>(dest);
+          source.__disturbed = true;
+          const promise = __sNewPromise();
+          const pipeJob = ioPipeHandoff(readId, writeId, !preventClose);
+          let onAbort: (() => void) | null = null;
+          if (signal !== null) {
+            onAbort = (): void => {
+              pipeJob.cancel();
+            };
+            __abortSignalAdd(signal, onAbort);
+          }
+          __sUpon(
+            pipeJob.wait() as Promise<unknown>,
+            (): unknown => {
+              if (signal !== null && onAbort !== null) __abortSignalRemove(signal, onAbort);
+              nativeSource.finish();
+              if (source.__byteController !== null) __rbsFinish(source.__byteController, undefined);
+              if (!preventClose) __wsSinkCloseDone(dest);
+              __wsWriterRelease(writer);
+              __rsDefaultReaderRelease(reader);
+              __sResolve(promise, undefined);
+              return undefined;
+            },
+            (e: unknown): unknown => {
+              if (signal !== null && onAbort !== null) __abortSignalRemove(signal, onAbort);
+              const reason = signal !== null && signal.__aborted ? signal.__reason : e;
+              nativeSource.finish();
+              if (source.__byteController !== null) __rbsError(source.__byteController, reason);
+              __wsError(dest, reason);
+              __wsWriterRelease(writer);
+              __rsDefaultReaderRelease(reader);
+              __sReject(promise, reason);
+              return undefined;
+            },
+          );
+          return promise;
+        }
+        ioRevokeHandoff(readId);
+      }
+    }
+  }
+
   const p = new __Pipe(source, dest, preventClose, preventAbort, preventCancel, signal);
   source.__disturbed = true;
 

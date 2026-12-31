@@ -1,5 +1,0 @@
-{
-  "extends": "../../../tsconfig/tsconfig.json",
-  "compilerOptions": { "moduleDetection": "force" },
-  "files": ["main.ts"]
-}

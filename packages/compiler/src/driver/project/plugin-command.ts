@@ -12,6 +12,7 @@ import { cacheVersions } from "../cache/keys.ts";
 import { keyedDirs, madeFrom, programKey, programSources, sourceReads, type ProgramGraph, type SourceReads } from "../cache/program.ts";
 import { openTier0 } from "../cache/store.ts";
 import { packageRootKey, posixRelative } from "../../fe/spec/module-keys.ts";
+import { primaryRuntimeShard } from "../toolchain/archive.ts";
 import { ensureShards } from "./fetch-shards.ts";
 import { installedIndex, resolveToolchain, rustTriple, selectShards, withArchives } from "./prefix.ts";
 import { quoteStr } from "../workers/macro-worker-program.ts";
@@ -56,7 +57,7 @@ export async function dispatchPluginCommand(
   const overrides = withArchives(host, host.toolchainOverrides(), cmd.libs);
   const versions = cacheVersions(host.cacheInputs("cmd", true));
   const index = installedIndex(host, overrides);
-  const selected = index ? { ...overrides, shards: [host.join(index.dir, index.slots.get("core")!.path)] } : overrides;
+  const selected = index ? { ...overrides, shards: [host.join(index.dir, primaryRuntimeShard(index).path)] } : overrides;
   // Commands run locally. The host target identifies the cache partition, while
   // the actual build still selects its LLVM triple and versions.obj pins the library.
   if (index) await ensureShards(host, index, selectShards(index, new Set()));

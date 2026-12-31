@@ -31,7 +31,6 @@ lith-core process,ffi,napi
 lith-io fs,net,process,vfs,compress,rt
 lith-runtime
 lith
-lith-http23
 lapis-host
 lapis rt,text-harfrust,vulkan
 lith-prebuild superset

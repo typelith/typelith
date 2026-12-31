@@ -363,7 +363,7 @@ test("X11 error packet (kind 0) rejects pending reply and cleans errors", async 
     }),
   };
   const netStub = "data:text/javascript," + encodeURIComponent(`
-    export async function connectUnix() { return globalThis.__lithTestX11Stream; }
+    export function connect() { return { ...globalThis.__lithTestX11Stream, opened: Promise.resolve({}) }; }
   `);
   const fsStub = "data:text/javascript," + encodeURIComponent(`
     export function readFileSync() { throw new Error("no xauth"); }
@@ -374,7 +374,7 @@ test("X11 error packet (kind 0) rejects pending reply and cleans errors", async 
   globalThis.__lithTestX11Stream = fakeStream;
   const hook = registerHooks({
     resolve(specifier, context, next) {
-      if (specifier === "lith:net") return { url: netStub, shortCircuit: true };
+      if (specifier === "lith:sockets") return { url: netStub, shortCircuit: true };
       if (specifier === "lith:fs") return { url: fsStub, shortCircuit: true };
       if (specifier === "lith:process") return { url: procStub, shortCircuit: true };
       return next(specifier, context);

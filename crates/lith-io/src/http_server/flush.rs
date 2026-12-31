@@ -1,5 +1,6 @@
-//! HTTP/1 responses are written in request order. Only a successful socket
-//! flush may retire a prefix whose final frames Hyper has consumed.
+//! HTTP/1.1 responses retire in FIFO request order once the socket flushes.
+//! HTTP/2 responses multiplex out of order, retiring any exchange whose final
+//! body frame Hyper has consumed once the transport flushes.
 use super::*;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
@@ -13,9 +14,14 @@ pub(super) struct Exchanges {
     unread: Arc<AtomicBool>,
     /// A request body read is waiting for the client's bytes.
     unsent: Arc<AtomicBool>,
+    /// True on multiplexed HTTP/2 connections where streams finish out of order.
+    unordered: Arc<AtomicBool>,
 }
 
 impl Exchanges {
+    pub fn set_unordered(&self) {
+        self.unordered.store(true, SeqCst);
+    }
     pub fn begin(&self) -> Closed {
         let closed = Closed::default();
         self.pending.lock().push_back(closed.clone());
@@ -24,9 +30,25 @@ impl Exchanges {
     }
     fn flushed(&self) {
         let mut queue = self.pending.lock();
-        while queue.front().is_some_and(|x| x.0.framed.is_cancelled()) {
-            queue.pop_front().unwrap().end(None);
-            self.progress();
+        if self.unordered.load(SeqCst) {
+            let mut progressed = false;
+            queue.retain(|x| {
+                if x.0.framed.is_cancelled() {
+                    x.end(None);
+                    progressed = true;
+                    false
+                } else {
+                    true
+                }
+            });
+            if progressed {
+                self.progress();
+            }
+        } else {
+            while queue.front().is_some_and(|x| x.0.framed.is_cancelled()) {
+                queue.pop_front().unwrap().end(None);
+                self.progress();
+            }
         }
     }
     pub fn finish(&self, error: Option<NetError>) {

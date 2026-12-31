@@ -1,4 +1,4 @@
-//! Standard handles and named-pipe peers for lith-http23 (Windows only).
+//! Standard handles and named-pipe peers (Windows only).
 use std::io;
 use std::os::windows::io::{AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle};
 use windows_sys::Win32::Foundation::{LocalFree, HANDLE};

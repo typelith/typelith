@@ -609,13 +609,14 @@ const files = caseBinary({
   `,
   badrequest: `
     import { serve } from "lith:http";
-    import { connectTcp } from "lith:net";
+    import { connect } from "lith:sockets";
     async function send(port: number, head: string): Promise<string> {
-      const socket = await connectTcp({ host: "127.0.0.1", port });
-      await socket.write(new TextEncoder().encode(head + "\\r\\nConnection: close\\r\\n\\r\\n"));
+      const socket = connect({ hostname: "127.0.0.1", port });
+      const writer = socket.writable.getWriter();
+      await writer.write(new TextEncoder().encode(head + "\\r\\nConnection: close\\r\\n\\r\\n"));
       let text = "";
-      const chunk = new Uint8Array(4096);
-      for (let n = await socket.read(chunk); n !== null; n = await socket.read(chunk)) text += new TextDecoder().decode(chunk.subarray(0, n));
+      for await (const chunk of socket.readable) text += new TextDecoder().decode(chunk);
+      writer.releaseLock();
       await socket.close();
       return text.slice(9, 12) + " " + text.slice(text.indexOf("\\r\\n\\r\\n") + 4);
     }

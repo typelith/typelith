@@ -482,13 +482,18 @@ export function installedIndex(host: DriverHost, over: ToolchainOverrides): Shar
   return over.libraries === undefined ? installed : withLibraries(installed, over.libraries);
 }
 
+function baseRuntimeSlot(slots: ReadonlyMap<string, { readonly always: boolean }>): string {
+  return slots.has("runtime") ? "runtime" : "core";
+}
+
 /** Each library is one more slot, which its modules select. Its key is its path, which no shard of the toolchain can have. */
 function withLibraries(index: ShardIndex, libraries: readonly NativeLibrary[]): ShardIndex {
   checkDistinct(libraries, new Set(index.rows.flatMap(row => row.k === "module" ? [row["m"] as string, row["source"] as string] : typeof row["m"] === "string" ? [row["m"]] : [])));
   const slots = new Map(index.slots), rows = [...index.rows];
+  const base = baseRuntimeSlot(slots);
   for (const library of libraries) {
     const { file } = library;
-    slots.set(file, { path: file, sha256: library.sha256, always: false, requires: ["core"], provides: library.provides, nativeLibs: [], library });
+    slots.set(file, { path: file, sha256: library.sha256, always: false, requires: slots.has(base) ? [base] : [], provides: library.provides, nativeLibs: [], library });
     for (const row of library.rows) rows.push({ ...row, shard: file });
   }
   return { ...index, slots, rows };
@@ -587,9 +592,10 @@ export function extractMembers(tables: readonly SymbolIndex[], program: ObjectSy
 export function linkShards(host: SymbolSource, index: ShardIndex, roots: ReadonlyMap<string, string>,
   program: ObjectSymbols, members = new Map<string, Set<number>>()): Map<string, string> {
   const selected = new Map(roots);
-  // shardFiles puts core in liblith and the rest in providerArchives (linkArgs).
-  const order = [...roots.keys()].filter(slot => slot !== "core");
-  if (roots.has("core")) order.push("core");
+  const base = baseRuntimeSlot(index.slots);
+  // shardFiles puts the base runtime archive in liblith and the rest in providerArchives (linkArgs).
+  const order = [...roots.keys()].filter(slot => slot !== base);
+  if (roots.has(base)) order.push(base);
   for (const slot of index.slots.keys()) if (!roots.has(slot)) order.push(slot);
   const tables = order.map(slot => ({ slot, table: shardSymbols(host, index, slot) }));
   function add(slot: string, reason: string): void {
@@ -614,7 +620,7 @@ export function shardFiles(host: DriverHost, index: ShardIndex, selected: Readon
     const file = host.join(index.dir, index.slots.get(slot)!.path);
     if (!host.exists(file)) throw new Error("error[LITH-TC-002]: missing prebuilt runtime shard '" + slot +
       "' for target '" + index.target + "'\n  required by: " + (describe ? describe(reason) : reason) + "\n  fix: " + shardFix(index, file));
-    if (slot === "core") files.unshift(file);
+    if (slot === baseRuntimeSlot(index.slots)) files.unshift(file);
     else files.push(file);
   }
   return files;

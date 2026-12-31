@@ -23,18 +23,14 @@ doctest = false
 test-probes = ["lith-presentation/test-probes"]
 default = []
 os-tester = ["superset", "lith-presentation/os-tester"]
-superset = ["dep:lapis-av", "dep:lith-core-napi", "dep:lith-presentation", "dep:lith-db-postgres", "dep:lith-db-mysql"]
+superset = ["dep:lapis-av", "dep:lith-barcode", "dep:lith-presentation"]
 
 [dependencies]
-lith-core-napi = { path = "../lith-core/napi", optional = true }
+lith-core-napi = { path = "../lith-core/napi" }
 lith-presentation = { path = "presentation", optional = true }
 lith-db-sqlite = { path = "../lith-db-sqlite" }
-lith-loro = { path = "../lith-loro" }
-lith-http23 = { path = "../lith-http23" }
 lith-image = { path = "../lith-image" }
-lith-barcode = { path = "../lith-barcode" }
-lith-db-postgres = { path = "../lith-db-postgres", optional = true }
-lith-db-mysql = { path = "../lith-db-mysql", optional = true }
+lith-barcode = { path = "../lith-barcode", optional = true }
 # lith feature runtime (the runtime itself: the std form of lith-runtime, its global allocator type over lithalloc_*, installed by src/lib.rs; native kernel rt; embed entries) and all default capabilities (io, net, fs, process, crypto, intl, vfs,
 # compress, ffi, tokio). A user's root crate is written the same way
 lith = { path = "../lith", features = ["runtime"] }
@@ -43,6 +39,10 @@ lith = { path = "../lith", features = ["runtime"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 lapis-av = { path = "../lapis-av", optional = true }
 lith-dbus = { path = "../lith-dbus", features = ["native"] }
+
+# lith:native:jni (AndroidTransport of @typelith/bindgen-android calls the generic JNI dispatcher of lith-core through it) on Android only
+[target.'cfg(target_os = "android")'.dependencies]
+lith-jni = { path = "../lith-jni", features = ["native"] }
 
 # lith:native:swift (@typelith/bindgen-darwin calls the entries `lith bindgen swift` generates through it) on macOS only
 [target.'cfg(target_os = "macos")'.dependencies]

@@ -13,7 +13,8 @@ rt = ["dep:tokio", "dep:bytemuck"]
 # Embedding entries (src/embed.rs): lith_post / lith_request_exit / lith_reference_clone / _release called by native hosts,
 # forwarded to the runtime's lithrt_*. Enabled through lith's feature embed
 embed = []
-tokio = ["dep:tokio", "tokio/rt", "tokio/rt-multi-thread", "tokio/time", "tokio/macros"]
+tokio = ["dep:tokio", "tokio/rt", "tokio/rt-multi-thread", "tokio/time", "tokio/macros", "tokio/net", "dep:stabby"]
+handoff = ["tokio"]
 # POSIX calls for child processes and signals (lith-io's feature process; spawn / kill / alive / onSignal of lith:process):
 # kill(2), fd mapping and setsid in the child (Command::pre_exec), signal handlers (self-pipe)
 process = ["dep:gethostname", "tokio", "tokio/net"]
@@ -40,6 +41,7 @@ lith-abi = { path = "../lith-abi" }
 bytemuck = { version = "1", optional = true }
 # `manifest!` / `manifest_abi!` / `#[inlinable]` are not behind rt: Rust-only builds use them too.
 lith-macros = { path = "../lith-macros" }
+stabby = { version = "=72.1.16", optional = true }
 tokio = { version = "1.54", default-features = false, features = ["sync"], optional = true }
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

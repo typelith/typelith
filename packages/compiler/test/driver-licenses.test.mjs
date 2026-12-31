@@ -71,7 +71,7 @@ test("a release build lists what it links beside the program: npm packages in it
   assert.match(said, /warning: no license text for bare 1\.0\.0/);
   const list = names(text);
   for (const present of ["used", "Rust standard library", "Typelith"]) assert.ok(list.includes(present), list.join());
-  for (const absent of ["unused", "bare", "rusqlite", "taffy", "ash", "rxing", "loro", "syn", "cc", "lith-core"]) assert.ok(!list.includes(absent), absent);
+  for (const absent of ["unused", "bare", "taffy", "ash", "rxing", "syn", "cc", "lith-core"]) assert.ok(!list.includes(absent), absent);
   assert.deepEqual(parseLicenses(text).filter(c => c.texts.length === 0), []);
 });
 

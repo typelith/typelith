@@ -1,4 +1,0 @@
-{
-  "extends": "../../../examples/tsconfig.base.json",
-  "files": ["main.ts"]
-}

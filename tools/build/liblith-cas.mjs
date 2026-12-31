@@ -13,36 +13,25 @@ import { carriedLicenses, licenseCatalog, licenseInputs, memberPackages, STD } f
 import { contentHash, sourceFiles } from "./native-stamp.mjs";
 import { archiveIndex, archiveMembers, archiveStampPath, decodeSymbolIndex, encodeSymbolIndex, memberManifest, objectSection, objectSymbols, SHARDS_STAMP as stampName } from "../../packages/compiler/src/driver/toolchain/archive.ts";
 
-// Providers enter the archive only when linked into the superset.
-const microShards = {
-  av: "lapis-av",
-  barcode: "lith-barcode",
-  camera: "lapis-camera",
-  image: "lith-image",
-  loro: "lith-loro",
-  http23: "lith-http23-base",
-};
-
 export function standardSlots(platform, extensions = {}) {
-  const host = "lapis-" + platform;
-  const optional = (provides, requires = ["core"]) => ({ always: false, provides, requires });
   const slots = {
-    vendor: { always: true, requires: [], provides: [] },
-    core: { always: true, requires: ["vendor"], provides: [
-      "lith:internal:core", "lith:internal:runtime", "lith:internal:system", "lith:ffi",
-    ] },
-    // Linked when a selected object needs one of its symbols (the driver's link closure, prefix.ts linkShards).
-    intl: optional([]),
-    // Same module as the byte-stream handles. Only its two QUIC entry symbols pull in this shard.
-    "http23-h3": optional([], ["http23"]),
-    sqlite: optional(["lith:native:db_sqlite"]),
-    postgres: optional(["lith:native:db_postgres"]),
-    mysql: optional(["lith:native:db_mysql"]),
-    "lapis-core": optional(["lith:native:lapis"], ["core", host]),
-    [host]: optional([], ["linux", "android", "windows"].includes(platform) ? ["core", "lapis-text"] : ["core"]),
+    runtime: {
+      always: true,
+      requires: [],
+      provides: [
+        "lith:internal:core", "lith:internal:runtime", "lith:internal:system", "lith:ffi",
+        "lith:native:db_sqlite", "lith:native:image",
+      ],
+    },
+    "runtime-lapis": {
+      always: false,
+      requires: ["runtime"],
+      provides: [
+        "lith:native:lapis", "lith:native:camera", "lith:native:barcode",
+        ...(platform === "linux" ? ["lith:native:av"] : []),
+      ],
+    },
   };
-  if (slots[host].requires.includes("lapis-text")) slots["lapis-text"] = optional([]);
-  for (const key of Object.keys(microShards)) slots[key] = optional(["lith:native:" + key.replaceAll("-", "_")]);
   for (const key of Object.keys(extensions)) {
     const slot = extensions[key];
     if (!/^[a-z][a-z0-9-]*$/.test(key) || key in slots) throw Error("invalid slot " + key);
@@ -161,9 +150,8 @@ function compile(target, testProbes, linux) {
 }
 
 // Propagate ownership along normal dependency edges. A provider root stops
-// propagation from its users. Shared third-party dependencies live in vendor.
-export function packageSlots(metadata, platform, extensions = {}) {
-  const host = "lapis-" + platform;
+// propagation from its users. Shared third-party dependencies live in runtime.
+export function packageSlots(metadata, _platform, extensions = {}) {
   const roots = new Map();
   function own(slot, names) {
     for (const name of names) {
@@ -171,14 +159,16 @@ export function packageSlots(metadata, platform, extensions = {}) {
       roots.set(name, slot);
     }
   }
-  own("core", ["lith-prebuild", "lith", "lith-db", "lith-abi", "lith-runtime", "lith-hot", "lith-inspector", "lith-dev-transport", "lith-io", "lith-core", "lith-core-napi", "lith-bytes-rt", "lith-crypto", "lith-crypto-rt", "lith-dbus", "lith-swift"]);
-  own("intl", ["lith-intl", "lith-intl-rt"]);
-  own("http23-h3", ["lith-http23"]);
-  for (const key of ["sqlite", "postgres", "mysql"]) own(key, ["lith-db-" + key]);
-  own("lapis-core", ["lapis", "lapis-path", "lapis-edit"]);
-  own(host, ["lith-presentation", "lapis-host", "lapis-gpu", "lith-jni", "lith-winrt"]);
-  own("lapis-text", ["harfrust", "fontique", "read-fonts", "skrifa", "zeno"]);
-  for (const [key, name] of Object.entries(microShards)) own(key, [name]);
+  own("runtime", [
+    "lith-prebuild", "lith", "lith-db", "lith-db-sqlite", "lith-image", "lith-abi", "lith-runtime",
+    "lith-hot", "lith-inspector", "lith-dev-transport", "lith-io", "lith-core", "lith-core-napi",
+    "lith-bytes-rt", "lith-crypto", "lith-crypto-rt", "lith-intl", "lith-intl-rt",
+    "lith-dbus", "lith-swift", "lith-jni", "lith-winrt",
+  ]);
+  own("runtime-lapis", [
+    "lapis", "lapis-path", "lapis-edit", "lith-presentation", "lapis-host", "lapis-gpu",
+    "lapis-camera", "lapis-av", "lith-barcode", "harfrust", "fontique", "read-fonts", "skrifa", "zeno",
+  ]);
   for (const [key, ext] of Object.entries(extensions)) own(key, ext.packages);
   const nodes = new Map(metadata.resolve.nodes.map(n => [n.id, n]));
   const reach = new Map();
@@ -195,10 +185,10 @@ export function packageSlots(metadata, platform, extensions = {}) {
   }
   const boundaries = new Map(metadata.packages.filter(p => roots.has(p.name)).map(p => [p.id, roots.get(p.name)]));
   const root = metadata.packages.find(p => p.name === "lith-prebuild");
-  visit(root.id, "core");
+  visit(root.id, "runtime");
   const slots = new Map();
   for (const [id, users] of reach) {
-    slots.set(id, boundaries.get(id) ?? (users.size > 1 || users.has("core") ? "vendor" : [...users][0]));
+    slots.set(id, boundaries.get(id) ?? (users.size > 1 || users.has("runtime") ? "runtime" : [...users][0]));
   }
   return slots;
 }
@@ -218,7 +208,7 @@ function lineage(artifacts, packages, target, cwd) {
       if (!sources.has(identity)) sources.set(identity, source);
       const previous = origins.get(identity);
       if (previous && previous !== key) {
-        if (isCoffImport(member)) { origins.set(identity, "vendor"); continue; }
+        if (isCoffImport(member)) { origins.set(identity, "runtime"); continue; }
         throw Error("ambiguous object " + member.name);
       }
       origins.set(identity, key);
@@ -226,7 +216,7 @@ function lineage(artifacts, packages, target, cwd) {
   }
   const sysroot = run("rustc", ["--print", "target-libdir", "--target", target], process.env, cwd);
   for (const file of readdirSync(sysroot)) {
-    if (extname(file) === ".rlib") record(join(sysroot, file), "vendor", STD + ":" + file.slice(3).replace(/-[0-9a-f]+\.rlib$/, ""));
+    if (extname(file) === ".rlib") record(join(sysroot, file), "runtime", STD + ":" + file.slice(3).replace(/-[0-9a-f]+\.rlib$/, ""));
   }
   for (const artifact of artifacts) {
     const slot = packages.get(artifact.package_id);
@@ -259,7 +249,7 @@ export function partition(members, origins, slots) {
       const symbols = execFileSync("llvm-nm", ["--defined-only", "--extern-only", "--demangle", "--just-symbol-name", "-"],
         { input: member.data, encoding: "utf8" }).trim();
       if (symbols === "__rustc::__rust_no_alloc_shim_is_unstable_v2") {
-        key = "core";
+        key = "runtime";
         shim = true;
       }
     }
@@ -356,6 +346,7 @@ export function shareGenerics(groups, plan, symbols, relocations = data =>
       if (dep && !plan[dep].always && !closures.get(slot).has(dep)) pending.add(symbol);
     }
   }
+  const base = Object.keys(plan).find(k => plan[k].always) ?? "runtime";
   // Follow relocations from the shared function, including local functions
   // in the same object. Following the whole CGU would promote unrelated ICU
   // code sitting beside a single shared sort routine.
@@ -363,7 +354,7 @@ export function shareGenerics(groups, plan, symbols, relocations = data =>
   for (const symbol of pending) {
     const name = defs.get(symbol);
     const dep = owner.get(name);
-    if (!dep || plan[dep].always || closures.get("vendor").has(dep)) continue;
+    if (!dep || plan[dep].always || closures.get(base)?.has(dep)) continue;
     if (!shared.has(name)) {
       shared.add(name);
       const data = objects.get(name).data;
@@ -390,7 +381,7 @@ export function shareGenerics(groups, plan, symbols, relocations = data =>
     if (plan[slot].always) continue;
     groups.set(slot, members.filter(m => {
       if (!shared.has(m.name)) return true;
-      groups.get("vendor").push(m);
+      groups.get(base).push(m);
       console.log("shared generic", slot, m.name);
       return false;
     }));
@@ -412,9 +403,8 @@ function cargoOutput(target, platform, extensions, testProbes, linux) {
 
 function split({ artifacts, metadata, carried, packages, native, archive }, target, platform, dir, extensions) {
   const plan = standardSlots(platform, extensions);
-  plan.core.provides.push("lith:ffi");
   const linked = new Set(packages.values());
-  for (const key of Object.keys(microShards)) if (!linked.has(key)) delete plan[key];
+  for (const key of Object.keys(plan)) if (!plan[key].always && !linked.has(key)) delete plan[key];
   const { origins, sources } = lineage(artifacts, packages, target);
   const groups = partition(archiveMembers(readFileSync(archive)), origins, plan);
   const from = new Map([...groups.values()].flat().map(m => [m, sources.get(m.name + ":" + hash(m.data))]).filter(([, source]) => source !== undefined));
@@ -445,7 +435,7 @@ function split({ artifacts, metadata, carried, packages, native, archive }, targ
   for (const { shard, row } of summary) {
     if (row.k !== "link" || row.os !== platform || (!row.lib && !row.framework)) continue;
     const flag = row.lib ? "-l" + (platform === "windows" ? row.lib.toLowerCase() : row.lib) : "-framework " + row.framework;
-    claims.set(flag, claims.has(flag) ? "vendor" : shard);
+    claims.set(flag, claims.has(flag) ? "runtime" : shard);
   }
   const expected = new Set();
   for (let i = 0; i < native.length; i++) {
@@ -453,7 +443,7 @@ function split({ artifacts, metadata, carried, packages, native, archive }, targ
     if (!raw || raw.startsWith("/defaultlib:") || raw.startsWith("-defaultlib:")) continue;
     const flag = normalizeLib(raw);
     expected.add(flag);
-    shards[claims.get(flag) ?? "vendor"].nativeLibs.push(...flag.split(" "));
+    shards[claims.get(flag) ?? "runtime"].nativeLibs.push(...flag.split(" "));
   }
   for (const flag of claims.keys()) if (!expected.has(flag)) throw Error("link row absent from rustc: " + flag);
   console.log(target, groups.size, "shards, 0 unclassified, 0 duplicate");
@@ -632,7 +622,7 @@ export function archiveLicenses(target, archive, cargoArgs, { root = checkout, e
   if (!id) throw Error("cannot identify archive crate in " + root + " (expected -p <package>)");
   const bytes = readFileSync(archive);
   const members = archiveMembers(bytes).filter(m => !archiveIndex(m));
-  const { sources } = lineage(artifacts, new Map(metadata.packages.map(p => [p.id, "vendor"])), target, root);
+  const { sources } = lineage(artifacts, new Map(metadata.packages.map(p => [p.id, "runtime"])), target, root);
   const from = new Map(members.map(m => [m, sources.get(m.name + ":" + hash(m.data))]).filter(([, source]) => source !== undefined));
   const packages = memberPackages(new Map([["liblith", members]]), from, metadata, id);
   const catalog = licenseCatalog(metadata.packages, run("rustc", ["--print", "sysroot"], process.env, root), /^rustc (\S+)/.exec(run("rustc", ["--version"], process.env, root))[1], carriedLicenses(messages));

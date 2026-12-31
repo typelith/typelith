@@ -36,15 +36,12 @@ In a checkout, `node tools/lith-native.mjs prefix` assembles the prefix under `o
 
 ## Runtime shards
 
-The runtime is not one archive. It is built once as a superset and cut into archives, and a program links only the ones it needs.
+The runtime is built once as a superset and packed into two archives:
 
 | Shard | Linked |
 | --- | --- |
-| `vendor`, `core` | Always |
-| `intl`, `http23-h3` | When a selected object needs one of their symbols |
-| `sqlite`, `postgres`, `mysql` | When the matching `lith:native:db_*` module is imported |
-| `lapis-core`, a platform shard, `lapis-text` | For Lapis UI programs |
-| `av`, `barcode`, `camera`, `image`, `loro`, `http23` | When the matching native module is imported |
+| `runtime` | Always (includes core runtime, HTTP/1.1 + HTTP/2, TLS with `ring` and built-in trust roots, SQLite, Intl, image codecs and Node-API; unused objects are dropped by the linker) |
+| `runtime-lapis` | For Lapis UI programs and Lapis media/camera/barcode modules |
 
 The driver picks slots from the modules the program imports, then adds whatever the symbols of its object files still need.
 
@@ -149,8 +146,8 @@ A version is a tag that names an OCI index with a manifest for each platform. Ea
 | --- | --- |
 | `lith` | `bin/lith`, the remote ORC library, notices |
 | `sdk` | Standard library, base tsconfig, compiler sources and LLVM bindings that macros are compiled with, Android sources. The same on every platform |
-| `runtime` | What every program needs, and what the selection of shards reads: manifests, symbol indexes, allocator, licences, the shards that are always linked |
-| `runtime-<shard>` | One other shard. |
+| `runtime` | Manifests, symbol indexes, allocator, licences and `shards/runtime.a` |
+| `runtime-lapis` | `shards/runtime-lapis.a` for Lapis UI programs |
 
 `release.json`, the config of a manifest, says what each layer is, with its digest, its size and the hash of its unpacked tar; the annotations of the layers are only for people. It also has the version, the source repository and commit, hashes of the sources of the runtime and of the compiler (`tools/build/component-inputs.mjs`), the generation that built it and the commit of the checker. The LLVM is in no layer: `release.json` names the files that its publisher serves, and an installer fetches them from there.
 

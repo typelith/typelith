@@ -4,8 +4,8 @@ import * as ts from '../lib/typescript.mjs';
 import { CORE, PARTS } from './parts.mjs';
 import { tracked } from './tracked.mjs';
 
-// TLS is rustls on every platform. A dependency must not bring a second TLS library in (openssl-probe only finds certificates).
-export const BANNED_CRATES = /^(?:native-tls|openssl-sys)$/;
+// TLS is rustls with ring and the built-in trust store on every platform. Never bring in a second TLS library, aws-lc-sys, or OS cert probes.
+export const BANNED_CRATES = /^(?:native-tls|openssl-sys|aws-lc-sys|aws-lc-rs|rustls-native-certs)$/;
 /** Banned package names in a Cargo.lock (`name = "x"`) or a Cargo.toml (dependency keys and `[dependencies.x]` tables). */
 export function bannedCrates(path, text) {
   const names = path.endsWith('Cargo.lock') ? /^name\s*=\s*"([^"]+)"/gm

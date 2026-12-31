@@ -1,13 +1,13 @@
-// h2spec (RFC 7540/7541 server conformance) against @typelith/http over TCP. Run h2spec-prepare.sh first.
+// h2spec (RFC 7540/7541 server conformance) against lith:http over TCP. Run h2spec-prepare.sh first.
 //   node tools/ext-source/h2spec.mjs [--mode dev,release] [--sabotage]
 // Both programs run in a namespace of their own: loopback only, an empty /home, an empty environment.
 // --sabotage: the server closes every connection. The run has to complete with every case counted and turn red; the
 // cases that "pass" against it prove nothing about the real server and are listed (report.vacuous).
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { program } from "../../packages/http/test/build.mjs";
+import { locateLith, lithEnv } from "../corpus/lith.mjs";
 import { fetchSource, root } from "./fetch.mjs";
 
 const { values: args } = parseArgs({ options: { mode: { type: "string" }, sabotage: { type: "boolean" } } });
@@ -47,16 +47,17 @@ function parse(xml) {
   return cases;
 }
 
+const lith = locateLith();
+if (lith.problem !== undefined) throw Error(lith.problem);
 const out = join(root, "out/ext-source/h2spec");
 mkdirSync(out, { recursive: true });
 const report = { source: "h2spec", commit: process.env.LITH_EXT_COMMIT, sabotage: !!args.sabotage, checks: expected, modes: {} };
 let bad = false;
 for (const mode of (args.mode ?? "dev,release").split(",")) {
-  const built = program(mode, "tests/ext/h2spec/server/tsconfig.json");
   mkdirSync("/dev/shm/ts-http", { recursive: true });
   const work = mkdtempSync("/dev/shm/ts-http/h2spec-");
   try {
-    copyFileSync(built.exe, join(work, "server"));
+    execFileSync(lith.bin, ["build", "--project", join(root, "tests/ext/h2spec/server/tsconfig.json"), "--" + mode, "-o", join(work, "server")], { cwd: root, stdio: "inherit", env: lithEnv(lith) });
     copyFileSync(h2spec, join(work, "h2spec"));
     const r = spawnSync("unshare", ["-rnm", "sh", "-c", inner, "sh", work, args.sabotage ? "drop" : ""],
       { stdio: "inherit", env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL: "C.UTF-8" }, timeout: 900000 });
@@ -83,7 +84,6 @@ for (const mode of (args.mode ?? "dev,release").split(",")) {
     for (const c of m.failures.slice(0, args.sabotage ? 0 : 40)) console.log(" ", c.result, c.id, c.name, c.detail.slice(0, 300));
   } finally {
     rmSync(work, { recursive: true, force: true });
-    built.done();
   }
 }
 writeFileSync(join(out, (args.sabotage ? "sabotage" : "report") + ".json"), JSON.stringify(report, null, 1));

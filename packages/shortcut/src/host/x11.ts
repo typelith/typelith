@@ -2,7 +2,7 @@
 // X11R7 core protocol, little endian: connection setup with MIT-MAGIC-COOKIE-1 from XAUTHORITY, GetKeyboardMapping (accelerator
 // key → keycode), GrabKey / UngrabKey for the key with every CapsLock / NumLock combination, and the KeyPress events a grab
 // delivers. A grab that another client already holds is BadAccess: found by a GetInputFocus round trip after the grabs.
-import { connectUnix, type UnixStream } from "lith:net";
+import { connect, type Socket } from "lith:sockets";
 import { readFileSync } from "lith:fs";
 import * as process from "lith:process";
 
@@ -68,7 +68,7 @@ export function cookieFor(file: Uint8Array, number: string): Uint8Array | undefi
 class Wire {
   private readonly reader: ReadableStreamDefaultReader<Uint8Array>;
   private buffer = new Uint8Array(0);
-  constructor(stream: UnixStream) {
+  constructor(stream: Pick<Socket, "readable">) {
     this.reader = stream.readable.getReader();
   }
   /** Exactly `n` bytes; throws when the stream ends first. */
@@ -106,7 +106,7 @@ export class X11 {
   /** Key and time of the last release: the server repeats a held key as a release and a press of the same time. */
   private released = "";
 
-  private constructor(stream: UnixStream, wire: Wire, root: number, min: number, max: number) {
+  private constructor(stream: Pick<Socket, "writable">, wire: Wire, root: number, min: number, max: number) {
     this.wire = wire;
     this.writer = stream.writable.getWriter();
     this.root = root;
@@ -116,7 +116,8 @@ export class X11 {
 
   /** Connects to a local display and authenticates (the cookie of XAUTHORITY or ~/.Xauthority when there is one). */
   static async connect(display: { path: string; number: string }): Promise<X11> {
-    const stream = await connectUnix(display.path);
+    const stream = connect({ path: display.path });
+    await stream.opened;
     const wire = new Wire(stream);
     const writer = stream.writable.getWriter();
     let cookie: Uint8Array | undefined;
