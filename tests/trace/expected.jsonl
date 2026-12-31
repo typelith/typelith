@@ -94,6 +94,7 @@
 {"name":"own/await-checked-once","src":"ff0fb298e6bcc282","exit":0}
 {"name":"own/constructor-return-ignored","src":"fa5961242b066a57","exit":0}
 {"name":"own/ctrl-switch-loop-header","src":"a7637579524c727f","exit":0}
+{"name":"own/deviation-reserved-keys","src":"d13bf77d3e3880ca","exit":0,"deviation":true}
 {"name":"own/devirt-narrower-result","src":"c1747e78b043e80d","exit":0}
 {"name":"own/devirt-receiver-unused","src":"eb19b4b57c699d1b","exit":0}
 {"name":"own/dictionary-calls","src":"b2ce1727ed4e1df1","exit":0}
@@ -251,6 +252,8 @@
 {"name":"own/proto-key-accepted","src":"b5c68068938ddae8","exit":0}
 {"name":"own/proto-key-literal","src":"c8fd14b81f309889","exit":0}
 {"name":"own/replaced-value-types","src":"27217d92059dd729","exit":0}
+{"name":"own/reserved-computed-keys","src":"e94b8489957b2ee7","exit":0}
+{"name":"own/reserved-literal-keys","src":"f4994a5a24e470d6","exit":0,"deviation":true}
 {"name":"own/side-effects-false","src":"73ee76cd9205b36d","exit":0,"deviation":true}
 {"name":"own/static-method-shadow","src":"1e80d07f90aca7ae","exit":0}
 {"name":"own/std-internal-members","src":"f4c846ac11c72ace","exit":0}

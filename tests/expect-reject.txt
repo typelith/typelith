@@ -76,6 +76,7 @@ own/typedarray-base64-reject-probe TS2339 approved
 # Other rejections by the subset and by the checker
 own/closure-untyped-let-callback TSS1001 approved
 own/dictionary-destructure TSS8001 approved
+own/reserved-literal-keys TSS8001 approved
 own/generic-class-union-receiver TSS8001 approved
 own/intersection-receivers TSS1082 approved
 own/r1-intersection TSS1082 approved

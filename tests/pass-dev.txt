@@ -381,6 +381,7 @@ own/deviation-lith-crypto-digest
 own/deviation-numbering-system
 own/deviation-private-early
 own/deviation-regexp-syntax-error-text
+own/deviation-reserved-keys
 own/deviation-sort-inconsistent-comparator
 own/deviation-status-text
 own/deviation-string-of-function
@@ -971,6 +972,7 @@ own/relational-number-bigint-union
 own/relational-primitive-union
 own/replaced-value-types
 own/request-body-moves
+own/reserved-computed-keys
 own/ret-nan-sentinel
 own/rust-abi-values
 own/rust-array-fill

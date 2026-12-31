@@ -201,6 +201,12 @@ Programs: `tests/trace/own/dev-reflect-annot.ts`, `tests/trace/own/dev-reflect-a
 
 Programs: `tests/trace/own/deviation-string-of-function.ts`.
 
+### #75 Property names that begin with `@` and U+0001 or U+0002
+
+The compiler gives the keys that are symbols, and the internal members of the library, names of this form. A program that writes such a name as a literal is refused (`TSS8001`): in `o["…"]`, a pattern, an object literal or a class. A computed name never reaches an internal member. But a computed name that is `@`, U+0001 and the name of a well-known symbol, such as `iterator`, counts as that symbol, also when it comes from `JSON.parse`: `Object.keys`, `for…in` and JSON leave the property out. Node takes all of them as ordinary names.
+
+Programs: `tests/trace/own/deviation-reserved-keys.ts`, `tests/trace/own/reserved-literal-keys.ts`.
+
 ## Arrays and generators
 
 ### #3 Arrays are dense
