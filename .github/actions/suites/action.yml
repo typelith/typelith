@@ -72,7 +72,7 @@ runs:
         sudo apt-get update
         sudo apt-get install --yes --no-install-recommends dbus-daemon xvfb dunst xdg-desktop-portal xdg-desktop-portal-gtk \
           gnome-keyring libsecret-tools pulseaudio pulseaudio-utils pipewire pipewire-bin wireplumber xdotool sway stalonetray \
-          xclip wl-clipboard gnome-shell gjs x11-utils mako-notifier openbox nasm gstreamer1.0-tools
+          xclip wl-clipboard gnome-shell gjs x11-utils mako-notifier openbox nasm gstreamer1.0-tools wtype bluez upower umockdev fprintd iio-sensor-proxy
         echo /usr/libexec >> "$GITHUB_PATH"
         chrome=$(command -v google-chrome chromium chromium-browser | head -1 || true)
         if [ -n "$chrome" ]; then echo "CHROME=$chrome" >> "$GITHUB_ENV"; fi
