@@ -14,5 +14,10 @@ ln -s "$here/../node_modules" node_modules
 cp -RL "$here/../packages/compiler/src" packages/compiler/
 diff -qr "$here/../packages/compiler/src" packages/compiler/src
 cp "$here/../packages/compiler/package.json" packages/compiler/
+# The macros of the library call proven functions too. They have to find the compiler of this copy, not that of the checkout.
+mkdir -p packages/std/node_modules/@typelith
+cp -RL "$here/../packages/std/macros" packages/std/
+cp "$here/../packages/std/package.json" packages/std/
+ln -s ../../../compiler packages/std/node_modules/@typelith/compiler
 copy "$PWD/formal"
 cd formal
