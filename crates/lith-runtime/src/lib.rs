@@ -91,9 +91,6 @@ mod allocation {
 
 
 
-#[cfg(lith_inspect)]
+mod debug_hooks;
 mod inspector;
-#[cfg(lith_inspect)]
 mod inspect_heap;
-#[cfg(lith_inspect)]
-lith_macros::manifest!(r#"{"k":"feature","name":"inspect"}"#);

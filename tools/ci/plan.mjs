@@ -103,7 +103,7 @@ const LIMIT = 2 * 60 * 60;
 const OUTGROWN = 20;
 
 /** Whether a suite needs what the job `build` makes. */
-export const needsBuild = suite => suite.needs.some(need => ["runtime", "inspect-runtime", "lith"].includes(need));
+export const needsBuild = suite => suite.needs.some(need => ["runtime", "lith"].includes(need));
 
 /**
  * The jobs of `steps` (`gates.mjs --explain --json`) on `platform`, and the suites of them that it cannot run. The job `build` makes

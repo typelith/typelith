@@ -14,7 +14,7 @@ import { options } from "../lib/cli.mjs";
 /** Runs the suite, `jobs` files at once; the result is that of runNodeFiles. */
 export function inspectorSuite(jobs) {
   const root = resolve(import.meta.dirname, "../..");
-  // The gate assembles inspect-archive in a separate process. Share its prefix across all cases.
+  // All cases share the prefix.
   const home = process.env.LITH_HOME ?? resolve(root, "out/toolchain", rustTriple(process.platform, process.arch));
   const env = { LITH_HOME: home, LITH_INSPECT_E2E: "1" };
   // With an empty cache the first program of every file compiles the same std (68-75 s against 25 s after this), and the

@@ -20,6 +20,8 @@ impl Shared {
 thread_local! {
     // Compiled code keeps the address while it runs, even when the session ends below it.
     static THREAD: Arc<Shared> = Arc::new(Shared(InspectThread { gate: AtomicU8::new(GATE_OFF), top: ptr::null_mut() }));
+    /// Asked once: for the main thread of Linux it takes reading a file.
+    static STACK_END: usize = crate::platform::stack::current_bounds().map_or(usize::MAX, |b| b.upper);
     static DETAILS: RefCell<Details> = const { RefCell::new(Details { list: Vec::new(), made: 0 }) };
     static FUNCTIONS: RefCell<Functions> = RefCell::default();
 }
@@ -38,22 +40,29 @@ pub extern "C" fn lith_inspect_thread() -> *const InspectThread {
 }
 
 pub(super) type Link = NonNull<InspectFrame>;
-/// The records, innermost first.
-pub(super) struct Links(*mut InspectFrame);
+/// The records, innermost first. Each has to lie in the used part of the stack, above the one before it. One that does not is of a
+/// function that returned without unlinking it: an error of the compiler, which ends the process here and not at some later read.
+pub(super) struct Links {
+    at: *mut InspectFrame,
+    below: usize,
+    end: usize,
+}
+#[inline(never)]
 pub(super) fn links() -> Links {
+    let here = 0u8;
     // SAFETY: only this thread writes `top`.
-    let links = Links(THREAD.with(|t| unsafe { (&raw const t.0.top).read() }));
-    // A record of a function that returned would lie below this one.
-    debug_assert!(links.0.is_null() || links.0 as usize > ptr::from_ref(&links) as usize, "the record of a function that returned");
-    links
+    let at = THREAD.with(|t| unsafe { (&raw const t.0.top).read() });
+    Links { at, below: ptr::from_ref(&here) as usize, end: STACK_END.with(|end| *end) }
 }
 impl Iterator for Links {
     type Item = Link;
     fn next(&mut self) -> Option<Link> {
-        let at = NonNull::new(self.0)?;
+        let at = NonNull::new(self.at)?;
+        let address = at.as_ptr() as usize;
+        assert!(address > self.below && address < self.end && at.is_aligned(), "internal error: the record of a function that returned");
+        self.below = address;
         // SAFETY: a linked record is in the frame of a function that has not returned.
-        self.0 = unsafe { at.as_ref() }.previous;
-        debug_assert!(self.0.is_null() || self.0 as usize > at.as_ptr() as usize, "a record inside the one it called");
+        self.at = unsafe { at.as_ref() }.previous;
         Some(at)
     }
 }
@@ -351,7 +360,6 @@ pub(super) mod tests {
     }
 
     #[test]
-    #[cfg(debug_assertions)]
     #[should_panic(expected = "the record of a function that returned")]
     fn a_record_that_was_not_unlinked_is_found() {
         let top = THREAD.with(|t| (&raw const t.0.top).cast_mut());
@@ -363,6 +371,6 @@ pub(super) mod tests {
             unsafe { *top = std::hint::black_box(&raw mut frame[0]); }
         }
         leave(top, test_function(0));
-        links();
+        links().next();
     }
 }

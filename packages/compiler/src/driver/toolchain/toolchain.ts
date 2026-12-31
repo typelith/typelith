@@ -1,6 +1,5 @@
 // Target facts shared by the archive producer, driver and ABI lowering.
 // Describing a triple does not authorize a cross build (cli.targetOf).
-import type { ShardFlavor } from "./cas/slots.ts";
 import type { DriverHost } from "../host.ts";
 import type { TargetOs } from "../../util/target.ts";
 
@@ -98,7 +97,7 @@ export function readOnlyDataSection(triple: string, kind: "intl" | "assets") {
   };
 }
 
-export function targetDescription(triple: string, flavor: ShardFlavor = "plain") {
+export function targetDescription(triple: string) {
   const { os, arch, abi, format } = objectTarget(triple);
   if (os === "none") throw new Error("unsupported target " + triple);
   if (!arch) throw new Error("unsupported architecture " + triple);
@@ -108,8 +107,7 @@ export function targetDescription(triple: string, flavor: ShardFlavor = "plain")
     ? ["-lc++", "-framework", "CoreFoundation", "-framework", "Security", "-framework", "SystemConfiguration"]
     : os === "linux" ? (abi === "musl" ? [] : ["-lpthread", "-ldl", "-lm"])
     : os === "windows" ? ["-lbcrypt", "-ladvapi32", "-lkernel32", "-lntdll", "-luserenv", "-lws2_32", "-ldbghelp"] : [];
-  return { os, platform, arch, simulator, format, systemLibs,
-    inspect: flavor === "inspect" };
+  return { os, platform, arch, simulator, format, systemLibs };
 }
 
 /** What a program on Linux is linked with that belongs to the system, not to the toolchain: a file of each package, and its names. */

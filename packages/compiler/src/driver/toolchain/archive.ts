@@ -2,8 +2,7 @@
 // the manifest section of object members: Mach-O `__LITH,__manifest` (debug attribute), ELF `.lith_manifest` (SHF_EXCLUDE), COFF .lith_m, written by the global_asm of lith-macros / lith-abi.
 // It does not search the whole .a byte stream for substrings: a self-hosted compiler has its own code and read-only string pool (with literals like `{"k":"…`) in the archive.
 
-import { manifestSection, targetDescription, type ObjectFormat } from "./toolchain.ts";
-import { variantKeys, type ShardFlavor, type Flavors } from "./cas/slots.ts";
+import { manifestSection, type ObjectFormat } from "./toolchain.ts";
 import type { TargetSpec } from "../packaging/mobile.ts";
 import type { DriverHost } from "../host.ts";
 import type { NativeLibrary } from "./native-library.ts";
@@ -503,8 +502,6 @@ function scanMembers(members: readonly ArchiveMember[], file: string, inline: In
   return { rows: [...lines.keys()].sort().map((l) => lines.get(l)!), pointerWidth };
 }
 
-// Resolve logical slots once, before exposing any declarations. A flavor
-// may replace transitive providers as well as the root runtime.
 interface Shard {
   readonly path: string;
   readonly sha256: string;
@@ -526,7 +523,6 @@ interface Index {
   target: string;
   abiSummaryFile: string;
   shards: Record<string, Shard>;
-  flavors: Flavors;
 }
 export interface ShardIndex {
   glibc?: string | undefined;
@@ -536,10 +532,6 @@ export interface ShardIndex {
   dir: string;
   target: string;
   slots: Map<string, Linkable>;
-  keys: Map<string, string>;
-  descriptors: Record<string, Linkable>;
-  flavors: Flavors;
-  flavor: ShardFlavor;
   rows: ManifestRow[];
 }
 
@@ -639,32 +631,20 @@ export function decodeSymbolIndex(data: Uint8Array, file: string): SymbolIndex {
   };
 }
 
-export function shardIndex(dir: string, target: string, text: string, summary: string, flavor: ShardFlavor): ShardIndex {
+export function shardIndex(dir: string, target: string, text: string, summary: string): ShardIndex {
   const index = JSON.parse(text) as Index;
   if (index.schemaVersion !== 1 || index.target !== target || index.abiSummaryFile !== "abi-manifest.json")
     throw new Error("invalid toolchain manifest for " + target);
-  const variant = index.flavors[flavor];
-  if (!variant) throw new Error("missing toolchain flavor " + flavor);
-  if (!index.flavors.inspect) throw new Error("missing development shard catalog");
-  const extra = variantKeys(index.flavors);
   const slots = new Map<string, Shard>();
-  const keys = new Map<string, string>();
   for (const slot of Object.keys(index.shards)) {
-    if (extra.has(slot) && !variant.add.includes(slot)) continue;
-    const key = variant.replace[slot] ?? slot;
-    const desc = index.shards[key];
-    if (!desc || !/^[a-z][a-z0-9-]*$/.test(key) || desc.path !== "shards/" + key + ".a" || keys.has(key))
-      throw new Error("invalid shard " + key);
+    const desc = index.shards[slot]!;
+    if (!/^[a-z][a-z0-9-]*$/.test(slot) || desc.path !== "shards/" + slot + ".a") throw new Error("invalid shard " + slot);
     slots.set(slot, desc);
-    keys.set(key, slot);
   }
   if (!slots.get("core")?.always || !slots.get("vendor")?.always) throw new Error("missing runtime slots");
   const catalog = JSON.parse(summary) as ManifestRow[];
-  const rows = catalog.filter(row => keys.has(row["shard"] as string));
-  const expected = targetDescription(target, flavor);
+  const rows = catalog.filter(row => slots.has(row["shard"] as string));
   const features = new Set(rows.filter(r => r.k === "feature").map(r => r["name"]));
-  if (features.has("inspect") !== expected.inspect ||
-      !features.has("ffi") || !slots.get("core")!.provides.includes("lith:ffi"))
-    throw new Error("incompatible " + flavor + " shard capabilities for " + target);
-  return { dir, target, slots, keys, glibc: index.glibc, version: index.lithVersion, descriptors: index.shards, flavors: index.flavors, flavor, rows };
+  if (!features.has("ffi") || !slots.get("core")!.provides.includes("lith:ffi")) throw new Error("incompatible shard capabilities for " + target);
+  return { dir, target, slots, glibc: index.glibc, version: index.lithVersion, rows };
 }

@@ -1,5 +1,4 @@
 [package]
-build = "../inspect-cfg.rs"
 name = "lith-inspector"
 version.workspace = true
 edition.workspace = true
@@ -9,12 +8,14 @@ repository.workspace = true
 
 [dependencies]
 parking_lot = "0.12"
-lith-dev-transport = { path = "../lith-dev-transport" }
 lith-core = { path = "../lith-core", default-features = false }
 base64 = "0.22"
 lru = "0.18"
 flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
 brotli = "8"
+
+[dev-dependencies]
+lith-dev-transport = { path = "../lith-dev-transport" }
 
 [lints]
 workspace = true

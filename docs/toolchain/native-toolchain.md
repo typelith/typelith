@@ -48,14 +48,11 @@ The runtime is not one archive. It is built once as a superset and cut into arch
 
 The driver picks slots from the modules the program imports, then adds whatever the symbols of its object files still need.
 
-### Flavors
+### What only a development program has
 
-| Flavor | Used by | Content |
-| --- | --- | --- |
-| `plain` | every other build | The runtime with its hot reload receiver, which only a development program names |
-| `inspect` | `lith dev --inspect` | Variants with debugging support |
+There is one runtime. It has the hot reload receiver and the debugger in it, and the generated `main` of a program decides whether they are linked: that of a development program names the receiver, that of a program built with `--inspect` also calls the entries that register the debugger. These entries are the rows `debugger` of the manifest, so a crate that has a part of the debugger brings its own.
 
-A flavor replaces some slots with variants (`core` becomes `core-inspect`, and so on) and may add slots. A release program is linked without the hot reload receiver, because nothing in it names it: it has no way to receive code. See [the development session](../getting-started.md#the-development-session).
+In every other program nothing names them, and the linker leaves them out: it has no way to receive code or to be debugged, and no variable of the environment changes that. What remains are the places where a debugger would hang in, each a comparison with null. See [the development session](../getting-started.md#the-development-session).
 
 ## `manifest.json`
 
@@ -68,11 +65,11 @@ One per target directory, `schemaVersion` 1.
 | `abiSummaryFile` | `abi-manifest.json` |
 | `glibc` | For Linux GNU targets, the glibc of the sysroot the shards were built with |
 | `shards` | Per slot: `path` (`shards/<key>.a`), `sha256`, `size`, `always`, `requires`, `provides`, `nativeLibs`, `symbols` and `symbolsSha256` |
-| `flavors` | For `plain` and `inspect`: `replace` and `add` |
+| `single` | The slots that make up `liblith.a`, the runtime in one file |
 
 `<key>.symbols.bin` is an index of each archive member's defined and referenced symbols. The driver computes the link closure from it without opening the archives.
 
-The archives also carry rows in a manifest section of their objects: the runtime row (triple, CPU, features, layout hash, entry signatures), native modules, and system libraries and frameworks to link. The compiler reads them from the archive and has no special case for a library. A runtime whose layout hash differs from the compiler's is rejected; see [ABI](../architecture/runtime.md#abi).
+The archives also carry rows in a manifest section of their objects: the runtime row (triple, CPU, features, layout hash, entry signatures), native modules, and system libraries and frameworks to link, and the entries of the debugger. The compiler reads them from the archive and has no special case for a library. A runtime whose layout hash differs from the compiler's is rejected; see [ABI](../architecture/runtime.md#abi).
 
 ## Using your own archive
 
@@ -81,8 +78,7 @@ The archives also carry rows in a manifest section of their objects: the runtime
 - **A native module** holds the crate `lith` without the runtime. It becomes one more shard, selected by the modules it declares; see [native modules](ffi-and-bindgen.md#in-your-own-project). Its `library` row has the target and the hash of the ABI it was built for, which have to be those of the toolchain. Only the entries named in its rows keep their symbols; the driver renames all others in the objects it links, so that no two archives can meet in one.
 - **An archive with a runtime in it** has a `runtime` row, replaces the shards as a whole and allows no other archive beside it. The compiler itself is linked with one, and so are Android programs.
 
-For an archive with a runtime,
-`lith dev --inspect` needs one built with the inspector compiled in, saved beside it as `<name>.inspect.a`: the same Cargo build with `LITH_INSPECT=1` in its environment, best in a target directory of its own (`--target-dir`). The build scripts of the crates that read it turn the variable into a `cfg`; it is not a Cargo feature. An archive built without it is refused for inspection with `incompatible inspect archive`, and one built with it is refused by every other command.
+`lith dev --inspect` works with an archive that has a runtime as well. One without the hot reload receiver or without a debugger, such as one of an older version, is refused for it.
 
 ## Allocator and linking
 
@@ -133,7 +129,7 @@ Versions live under `~/.lith` (or `LITH_DATA_DIR`), in `toolchains/<version>`. `
 
 A project that pins a version is built by it: `lith` starts `toolchains/<version>/bin/lith` with the same arguments when the pin is another version than its own, and says how to install one that is missing. `lith toolchain` then runs in the `lith` that was called, so that it can install it. `LITH_HOME` set by hand leaves the pin aside.
 
-An installation has the runtime shards that every program links. A build fetches another one when it first links it, and the first inspected build fetches the inspected runtime. `prepare --all` and `use --all` get them all, for a machine that will have no network; an offline bundle brings them too. The files of LLVM are not in a bundle: download those that `release.json` names for the platform, and give their directory with `--llvm`. `--llvm-dev` adds the LLVM tools and headers that only a build of `lith` itself needs.
+An installation has the runtime shards that every program links. A build fetches another one when it first links it. `prepare --all` and `use --all` get them all, for a machine that will have no network; an offline bundle brings them too. The files of LLVM are not in a bundle: download those that `release.json` names for the platform, and give their directory with `--llvm`. `--llvm-dev` adds the LLVM tools and headers that only a build of `lith` itself needs.
 
 Downloads come from the registry in `LITH_REGISTRY`, else from the source in `~/.lith/config.json`, else from `ghcr.io/typelith/toolchain`.
 

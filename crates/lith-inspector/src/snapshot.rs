@@ -216,7 +216,7 @@ impl Snapshot {
             "location_fields": ["object_index","script_id","line","column"]
         });
         out.write_all(br#"{"snapshot":{"meta":"#)?;
-        crate::legacy::write(&mut out, &meta)?;
+        crate::json::write(&mut out, &meta)?;
         write!(
             out,
             r#","node_count":{},"edge_count":{},"trace_function_count":0}},"nodes":["#,
@@ -252,7 +252,7 @@ impl Snapshot {
             if i != 0 {
                 out.write_all(b",")?;
             }
-            crate::legacy::quote(&mut out, s)?;
+            crate::json::quote(&mut out, s)?;
         }
         out.write_all(b"]}")?;
         out.flush()
@@ -313,7 +313,7 @@ mod tests {
             Ok(())
         })
         .unwrap();
-        let v: Value = crate::legacy::parse(&data).unwrap();
+        let v: Value = crate::json::parse(&data).unwrap();
         assert_eq!(v.field("snapshot").field("node_count"), &value!(7));
         assert_eq!(v.field("snapshot").field("edge_count"), &value!(8));
         assert_eq!(v.field("nodes").as_array().unwrap().len(), 42);
@@ -352,7 +352,7 @@ mod tests {
         })
         .unwrap();
         assert!(chunks > 1);
-        let v: Value = crate::legacy::parse(&data).unwrap();
+        let v: Value = crate::json::parse(&data).unwrap();
         assert_eq!(v.field("strings").at(5), &value!(name));
         assert!(g.stream(|_| Err(io::Error::other("closed"))).is_err());
     }

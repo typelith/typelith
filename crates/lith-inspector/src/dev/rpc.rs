@@ -3,7 +3,7 @@
 use super::queue::{Body, Owners, Queue};
 use super::{ErrorCode, Event, Owner, Reply, Value as V, VERSION};
 use crate::{Fields, ToValue, Value};
-use lith_dev_transport::transport::{Endpoint, MAX_BODY};
+use lith_core::dev_link::{Link, MAX_BODY};
 use std::{
     io,
     sync::{mpsc::TrySendError, Arc, Once, Weak},
@@ -235,11 +235,10 @@ pub(crate) fn flush() {
 }
 
 pub(crate) fn connect(
-    endpoint: &Endpoint,
+    (mut tx, mut rx): Link,
     thread: u32,
     wake: impl Fn() + Send + 'static,
 ) -> io::Result<crate::Connection> {
-    let mut tx = endpoint.connect()?;
     let current = std::thread::current();
     tx.send(&frame(
         "dev.hello",
@@ -251,11 +250,10 @@ pub(crate) fn connect(
             ("hotEpoch", V::Uint(lith_core::hot_hook::hot_epoch())),
         ]),
     )?)?;
-    let ready = tx.receive()?.ok_or_else(invalid)?;
+    let ready = rx.receive()?.ok_or_else(invalid)?;
     if kind(&V::decode(&ready).map_err(|_| invalid())?)? != "dev.ready" {
         return Err(invalid());
     }
-    let mut rx = tx.take_reader()?;
     let out = Arc::new(Output::default());
     out.queue.open(tx.stopper()?);
     let writer = out.clone();
@@ -354,7 +352,7 @@ pub(crate) fn command(bytes: &[u8], thread: u32) -> io::Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lith_dev_transport::transport::{Side, Transport};
+    use lith_dev_transport::transport::{Endpoint, Side, Transport};
     // A panic in any test asks every connection of the process whether all was read.
     use crate::tests::next;
     #[test]
@@ -398,7 +396,7 @@ mod tests {
                 tx.send(&frame(kind, map([])).unwrap()).unwrap();
             }
         });
-        let c = connect(&endpoint, 42, || {}).unwrap();
+        let c = connect(endpoint.connect().unwrap().split().unwrap(), 42, || {}).unwrap();
         assert_eq!(c.next_command(true).unwrap().unwrap().as_str(), Some("run"));
         assert_eq!(
             c.next_command(true).unwrap_err().kind(),
@@ -426,7 +424,7 @@ mod tests {
                 assert!(matches!(reply.field(outcome), crate::Value::Map(_)));
             }
         });
-        let c = connect(&endpoint, 42, || {}).unwrap();
+        let c = connect(endpoint.connect().unwrap().split().unwrap(), 42, || {}).unwrap();
         let mut deep = map([]);
         for _ in 0..64 {
             deep = V::Array(vec![deep]);
@@ -498,7 +496,7 @@ mod tests {
                 }
             }
             assert!(matches!(
-                crate::legacy::parse(std::str::from_utf8(&bytes).unwrap())
+                crate::json::parse(std::str::from_utf8(&bytes).unwrap())
                     .unwrap()
                     .field("snapshot"),
                 V::Map(_)
@@ -513,7 +511,7 @@ mod tests {
             }
             assert_eq!(tx.receive().unwrap(), None);
         });
-        let mut c = connect(&endpoint, 42, || {}).unwrap();
+        let mut c = connect(endpoint.connect().unwrap().split().unwrap(), 42, || {}).unwrap();
         let cmd = c.next_command(true).unwrap().unwrap();
         assert_eq!(
             cmd.field("params").field("blob"),

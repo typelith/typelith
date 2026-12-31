@@ -8,6 +8,7 @@ mod jit;
 mod memory;
 mod objects;
 use crate::{
+    debug_hooks::{Attached, Hooks},
     heap::Heap,
     inspect_heap as heap,
     isolate::{Isolate, Reference},
@@ -170,8 +171,7 @@ pub(crate) fn roots() -> (Vec<Value>, Vec<Value>) {
 /// A block is born in a heap that is sampled.
 /// # Safety
 /// `p` is that block: nothing of it is written but the header.
-#[cold]
-pub(crate) unsafe fn allocated(p: *mut lith_abi::ObjectHeader, bytes: usize) {
+unsafe fn allocated(p: *mut lith_abi::ObjectHeader, bytes: usize) {
     SAMPLES.with_borrow_mut(|s| {
         if let Some(a) = s.allocations.as_mut().and_then(|a| a.due(bytes).then_some(a)) {
             a.record(heap::number(p), bytes, &frames::stack());
@@ -203,9 +203,21 @@ pub(crate) fn freed(id: u64) {
     });
 }
 
-pub(crate) struct Guard;
-impl Guard {
-    pub(crate) fn finish(self, code: i32) {
+pub(crate) static HOOKS: Hooks = Hooks {
+    attach,
+    idle,
+    parked,
+    uncaught,
+    flush: lith_inspector::flush,
+    roots: heap::add_roots,
+    allocated,
+    retired: heap::retire,
+    block_retired: heap::retire_block,
+};
+
+struct Guard;
+impl Attached for Guard {
+    fn finish(self: Box<Self>, code: i32) {
         emit_stats_if_requested();
         SESSION.with_borrow_mut(|s| {
             if let Some(session) = s {
@@ -229,11 +241,11 @@ impl Drop for Guard {
         PENDING_RETIRED.set(Vec::new());
     }
 }
-pub(crate) fn attach(
+fn attach(
     thread: u32,
     reference: Arc<Reference>,
     heap: &mut Heap,
-) -> io::Result<Option<Guard>> {
+) -> io::Result<Option<Box<dyn Attached>>> {
     let shared = frames::thread();
     let Some(connection) = lith_inspector::attach(thread, move || {
         shared.arm();
@@ -267,11 +279,11 @@ pub(crate) fn attach(
         let session = s.as_mut().unwrap();
         session.pump(heap, std::ptr::null_mut(), None)
     })?;
-    Ok(Some(guard))
+    Ok(Some(Box::new(guard)))
 }
 
 /// The event loop is about to wait for work.
-pub(crate) fn parked() {
+fn parked() {
     SAMPLES.with_borrow_mut(|s| {
         if let Some(cpu) = &mut s.cpu {
             cpu.idle();
@@ -279,7 +291,7 @@ pub(crate) fn parked() {
     });
 }
 
-pub(crate) fn idle(heap: &mut Heap) {
+fn idle(heap: &mut Heap) {
     pump(heap, std::ptr::null_mut(), None);
 }
 
@@ -313,7 +325,7 @@ fn pump(heap: *mut Heap, iso: *mut Isolate, exception: Option<(Value, bool)>) {
                 lith_inspector::dev::set_sink(None);
                 dev::set_locator(None);
                 OBJECTS.set(Objects::default());
-                if let Some(heap) = unsafe { heap.as_mut() } { heap.allocator.sampled = false; }
+                if let Some(heap) = unsafe { heap.as_mut() } { heap.allocator.sample(false); }
                 SAMPLES.with_borrow_mut(|samples| {
                     samples.cpu = None;
                     samples.allocations = None;
@@ -455,7 +467,7 @@ pub unsafe extern "C" fn lith_inspect_console(iso: *mut Isolate, kind: u32, args
 }
 
 /// Nothing caught `value` and the program is about to end.
-pub(crate) unsafe fn uncaught(heap: &Heap, value: Value) {
+unsafe fn uncaught(heap: &Heap, value: Value) {
     SESSION.with_borrow(|session| {
         let Some(s) = session.as_ref().filter(|s| !s.runtime.is_empty()) else { return };
         let (raised, frames) = SAMPLES.with_borrow_mut(|samples| std::mem::take(&mut samples.thrown));
@@ -764,7 +776,7 @@ impl Session {
                     && self.sampler.as_deref() == Some(owner)
                 {
                     self.sampler = None;
-                    heap.allocator.sampled = false;
+                    heap.allocator.sample(false);
                     SAMPLES.with_borrow_mut(|s| s.allocations = None);
                 }
                 if method == "disconnect" {
@@ -815,7 +827,7 @@ impl Session {
                 self.sampler = Some(owner.into());
                 let interval = p.field("samplingInterval").as_u64().unwrap_or(0) as usize;
                 SAMPLES.with_borrow_mut(|s| s.allocations = Some(Allocations::new(interval)));
-                heap.allocator.sampled = true;
+                heap.allocator.sample(true);
             }
             "HeapProfiler.stopSampling" | "HeapProfiler.getSamplingProfile" => {
                 if self.sampler.as_deref() != Some(owner) {
@@ -830,7 +842,7 @@ impl Session {
                 }
                 if method == "HeapProfiler.stopSampling" {
                     self.sampler = None;
-                    heap.allocator.sampled = false;
+                    heap.allocator.sample(false);
                     SAMPLES.with_borrow_mut(|s| s.allocations = None);
                 }
                 return Ok(value!({"profile":profile}));

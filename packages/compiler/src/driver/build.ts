@@ -21,7 +21,7 @@ import { inlinePool } from "./workers/worker-tasks.ts";
 import { encodeRequirements, headlessClosure, nativeRequirements, type NativeRequirements, writeAppModules, type AppModule } from "./project/app-modules.ts";
 import { buildSwift } from "./toolchain/swift.ts";
 import { FfiSurface } from "./commands/surface.ts";
-import { verifyDarwinObject, type ShardIndex } from "./toolchain/archive.ts";
+import { verifyDarwinObject } from "./toolchain/archive.ts";
 import { androidFirmware, darwinObjectVersion, mobileTarget, entryFormFor } from "./packaging/mobile.ts";
 import { linuxGnu } from "./toolchain/toolchain.ts";
 import { quoteStr } from "./workers/macro-worker-program.ts";
@@ -259,22 +259,17 @@ async function afterPoolStart(
   const mobile = target.mobile;
   const expected = mobile?.rust ?? rustTriple(host.platform, host.arch);
   const inspect = p.flags.has("--inspect") || p.flags.has("--inspect-brk");
-  const archives = (explicitLibs ?? resolveProjectLibs(host.frontendFs, targetFile, expected)).map(path => {
-    // An archive with the runtime in it has another build for inspection beside it, or is that build itself
-    const variant = path + ".inspect.a";
-    return inspect && host.exists(variant) ? variant : path;
-  });
+  const archives = explicitLibs ?? resolveProjectLibs(host.frontendFs, targetFile, expected);
   const baseOverrides = host.toolchainOverrides();
-  const flavor = inspect ? "inspect" : "plain";
   // Only a development program may receive code: it alone gets the hot ABI, whose entry points no other program names.
   const development = inspect || !(p.flags.has("--release") || p.command === "check");
   const base = withArchives(host, mobile ? { prefix: baseOverrides.prefix, mobile } : baseOverrides, archives);
-  let chosenLib = archives.length > 0 ? base.liblith : undefined;
+  const chosenLib = archives.length > 0 ? base.liblith : undefined;
   // Every program links these, and what comes next looks for them on disk
-  const catalog = chosenLib === undefined ? installedIndex(host, base, flavor) : undefined;
+  const catalog = chosenLib === undefined ? installedIndex(host, base) : undefined;
   if (catalog && !frontEndOnly(p, emit)) await ensureShards(host, catalog, selectShards(catalog, new Set()));
   const linux = mobile && linuxGnu(mobile.rust) && p.command === "build" && emit === undefined
-    ? linuxLinkInputs(host, base, flavor) : undefined;
+    ? linuxLinkInputs(host, base) : undefined;
   const index = linux?.index ?? catalog;
   const project = readProjectLithConfig(host.frontendFs, targetFile);
   if (project?.config?.editorTypes) writeEditorTypes(host, project.dir, host.stdRoot);
@@ -285,22 +280,14 @@ async function afterPoolStart(
   }
   const tooNew = index ? tooNewPackages(host.frontendFs, targetFile, index.version) : [];
   if (tooNew.length > 0) throw new Error(tooNew.join("\n") + "\n  fix: a newer toolchain (lith toolchain use <version>), or an older version of the package");
-  if (inspect && !index && chosenLib === undefined) {
-    const base = locateLiblith(host, baseOverrides);
-    if (base === undefined) throw new Error("missing toolchain archive");
-    chosenLib = base + ".inspect.a";
-    if (!host.exists(chosenLib) || !host.exists(host.join(posixDirname(base), "dev-inspect.a"))) {
-      throw new Error("missing inspect shards beside " + base + " (build with lith-native.mjs inspect-archive)");
-    }
-  }
   const selected = chosenLib === undefined ? base : { ...base, liblith: chosenLib };
   const shards = index ? [host.join(index.dir, index.slots.get("core")!.path)] : [];
   const overrides = { ...selected, shards, index, ...linux };
   const liblith = index ? undefined : chosenLib ?? locateLiblith(host, overrides);
   const runtime = index ? manifestFromRows(index.rows, index.dir) : liblith !== undefined ? readLiblithManifest(host.readFile(liblith), liblith, mobile?.darwin) : undefined;
-  const manifest = runtime && { ...runtime, hot: runtime.hot && development };
+  const manifest = runtime && { ...runtime, hot: runtime.hot && development, inspect };
   if (manifest) {
-    if (inspect !== (manifest.inspect === true) || (inspect && !manifest.hot)) throw new Error("incompatible inspect archive");
+    if (inspect && (!manifest.hot || manifest.debuggers.length === 0)) throw new Error("the runtime in " + (liblith ?? index!.dir) + " was built without the parts that an inspected program needs");
     if (manifest.triple !== expected) throw new Error(`liblith.a target ${manifest.triple} does not match ${expected}`);
   }
   const declarations = manifest?.appModules;
@@ -392,9 +379,9 @@ async function afterPoolStart(
     if (index && foregroundGuard.size) {
       const selected = selectShards(index, foregroundGuard);
       for (const row of index.rows) {
-        // An inspected headless entry has no window to show; without the inspector the gui row only describes the archive
+        // An inspected headless entry has no window to show; for another program the gui row only describes the archive
         if (row.k === "feature" && (row["name"] === "gui" && inspect || row["name"] === "gpu") &&
-            selected.has(index.keys.get(row["shard"] as string)!)) throw new Error("headless entry requires " + row["name"]);
+            selected.has(row["shard"] as string)) throw new Error("headless entry requires " + row["name"]);
       }
     }
     const needs = nativeRequirements(host, fe.moduleFiles ?? new Map(), fe.executedModules ?? runtimeNeeds(fe), os, foregroundGuard,

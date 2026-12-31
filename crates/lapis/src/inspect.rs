@@ -123,6 +123,14 @@ impl HitTree for Presented<'_> {
     }
 }
 
+/// Only the generated `main` of a program built for inspection names it (the row `debugger` of the manifest).
+#[allow(unsafe_code)] // for no_mangle: the name is unique
+#[no_mangle]
+pub extern "C" fn lith_debug_lapis() {
+    crate::probe::register(&PROBES);
+}
+lith_macros::manifest!(r#"{"k":"debugger","symbol":"lith_debug_lapis"}"#);
+
 pub(crate) static PROBES: Probes = Probes { session: || Arc::new(Shared::default()), document: || Box::new(Inspect::default()) };
 
 /// T1 ⇄ T0. Highlight and inspect mode are atomics; T0 only reads them.
@@ -1075,6 +1083,7 @@ mod tests {
     /// CR 2.2c: the RPC code says why a command failed (not every failure is -32602 InvalidParams).
     #[test]
     fn a_frame_does_nothing_for_the_debugger_until_a_client_is_there() {
+        super::lith_debug_lapis();
         let host: Arc<WindowHostEndpoint> = Default::default();
         let _scope = lapis_host::session::enter(host.clone());
         let t = crate::transport::Transport::new(crate::transport::Config { width: 8, height: 8, ..Default::default() }).unwrap();

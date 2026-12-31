@@ -6,7 +6,14 @@ use lith_inspector::network::{self, Capture, Conditions, FileTransfer, Socket};
 
 use crate::probe::{Events, FileParts, FileProbe, Probes, RequestParts, RequestProbe, SocketParts, SocketProbe};
 
-pub static PROBES: Probes = Probes { watched: &network::WATCHED, request, socket, file };
+/// Only the generated `main` of a program built for inspection names it (the row `debugger` of the manifest).
+#[no_mangle]
+pub extern "C" fn lith_debug_network() {
+    crate::probe::register(&PROBES);
+}
+lith_macros::manifest!(r#"{"k":"debugger","symbol":"lith_debug_network"}"#);
+
+static PROBES: Probes = Probes { watched: &network::WATCHED, request, socket, file };
 
 fn fields(headers: &HeaderMap) -> impl Iterator<Item = (&str, &[u8])> {
     headers.iter().map(|(k, v)| (k.as_str(), v.as_bytes()))

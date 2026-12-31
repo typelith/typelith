@@ -33,7 +33,7 @@ export async function launchPage(t, source, display) {
   const alive = () => assert.equal(child.exitCode, null, err);
   const ws = await until(t.signal, () => { alive(); return err.match(/Debugger listening on ws:\/\/(127\.0\.0\.1:\d+)\/node/)?.[1]; });
   const page = (await (await fetch("http://" + ws + "/json/list", { signal: t.signal })).json()).find(p => p.type === "page");
-  assert.ok(page, "a Lapis inspect archive advertises a page target");
+  assert.ok(page, "an inspected Lapis program advertises a page target");
   return { page, dir, alive, err: () => err };
 }
 

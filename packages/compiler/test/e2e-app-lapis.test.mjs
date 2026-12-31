@@ -23,7 +23,7 @@ test("default hello is GUI-free and shard selection exposes the Lapis manifest",
   function selected(...needs) {
     const slots = selectShards(index, new Set(needs));
     for (const key of slots.keys()) assert.ok(existsSync(provider(key)), key);
-    return manifestFromRows(index.rows.filter(r => slots.has(index.keys.get(r.shard))), libDir);
+    return manifestFromRows(index.rows.filter(r => slots.has(r.shard)), libDir);
   }
   const lapis = provider("lapis-core");
   // The archive is built once by the gates (tools/lith-native.mjs lapis-archive, after liblith); a test never runs cargo.

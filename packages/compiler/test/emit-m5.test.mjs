@@ -484,6 +484,15 @@ it("failed Status and plain type guards share cold helpers and keep the local ha
   assert.doesNotMatch(calls, /lithrt_string_|lithrt_number_to_string/);
 });
 
+it("only a program built for inspection names the entries of the debuggers, and calls them before the runtime starts", async () => {
+  const fe = await compileSource("console.log(1);", { stdClosure: true });
+  const manifest = { ...FAKE_LAYOUT, lineTables: true, hot: true, debuggers: ["debug_one", "debug_two"] };
+  const root = units => units.find(u => u.name === "prog_root").llText;
+  const inspected = root(emitDevUnits(fe, { ...manifest, inspect: true }));
+  assert.match(inspected, /define i32 @"?lith_ts_main"?[^}]*entry:\n  call void @"?debug_one"?\(\)\n  call void @"?debug_two"?\(\)\n[^}]*lithrt_main/);
+  for (const unit of [...emitDevUnits(fe, manifest), ...emitDevUnits(fe, manifest, releaseLowering())]) assert.doesNotMatch(unit.llText, /debug_one|debug_two/);
+});
+
 it("messages carry no place, and a dev build keeps one located call for each place", async () => {
   const fe = await compileSource("function read(xs: number[]) { return xs[0]! + 1; }\nconsole.log(read([]));", { stdClosure: true });
   const manifest = { ...FAKE_LAYOUT, lineTables: true, debugInfo: true };

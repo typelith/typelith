@@ -47,6 +47,8 @@ pub mod jit_exec;
 
 pub mod platform;
 pub mod json;
+pub mod cbor;
+pub mod dev_link;
 // the Bincode-LE reader / writer and reply envelope the JNI and WinRT dispatchers share.
 pub mod bincode;
 mod wire_meta;
@@ -70,5 +72,4 @@ pub use post::lith_post;
 #[doc(hidden)]
 pub use lith_abi::manifest_library;
 
-#[cfg(lith_inspect)]
 pub mod mem_probe;

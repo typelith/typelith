@@ -21,18 +21,14 @@ static PROBES: OnceLock<&'static Probes> = OnceLock::new();
 
 /// Before `main` runs any of the program. What exists already does not see a table that comes later.
 pub fn register(probes: &'static Probes) {
-    assert!(PROBES.set(probes).is_ok(), "lith-io: a debugger is registered already");
+    PROBES.get_or_init(|| probes);
 }
 /// The table, while a client watches the network.
 #[inline]
 pub(crate) fn table() -> Option<&'static Probes> {
-    // Both kinds of the runtime are built from this source still. The one with the debugger has it from the start.
-    #[cfg(lith_inspect)]
-    PROBES.get_or_init(|| &crate::inspect::PROBES);
     PROBES.get().copied().filter(|p| p.watched.load(Ordering::Relaxed))
 }
 
-#[cfg_attr(not(lith_inspect), allow(dead_code))]
 pub(crate) struct RequestParts<'a> {
     pub method: &'a str,
     pub url: &'a str,
@@ -44,13 +40,11 @@ pub const REDIRECT_MANUAL: u32 = 0;
 pub const REDIRECT_FOLLOW: u32 = 1;
 pub const REDIRECT_ERROR: u32 = 2;
 
-#[cfg_attr(not(lith_inspect), allow(dead_code))]
 pub(crate) struct SocketParts<'a> {
     pub url: &'a str,
     pub headers: &'a HeaderMap,
     pub client: bool,
 }
-#[cfg_attr(not(lith_inspect), allow(dead_code))]
 pub(crate) struct FileParts<'a> {
     pub method: &'a str,
     pub target: &'a str,

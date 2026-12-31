@@ -104,25 +104,16 @@ const extra = {
   'lith-jni': 'native', 'lith-swift': 'native', 'lith-winrt': 'native winrt-fake',
 };
 
-const CARGO_STEP_ORDER = ['default', 'members', 'api-tests', 'rt', 'loom', 'inspect', 'runtime-all', 'all'];
+const CARGO_STEP_ORDER = ['default', 'members', 'api-tests', 'rt', 'loom', 'runtime-all', 'all'];
 // The SAB models (lith-core src/sab/loom_tests.rs) exist only under this cfg. Its own target directory: other RUSTFLAGS
 // change every fingerprint.
 const LOOM_ARGS = ['test', '--locked', '-p', 'lith-core', '--release', '--target-dir', 'target/loom', '--lib', 'sab::loom'];
-// The inspector build of the runtime (cfg(lith_inspect), set by LITH_INSPECT=1): the packages whose code reads the cfg, with the features it needs
-// them to have. Every step under the cfg shares a target directory of its own.
-const INSPECT_PACKAGES = { 'lith-core': [], 'lith-inspector': [], 'lith-io': [], 'lith-runtime': [], lith: [], lapis: ['runtime'] };
-const INSPECT_ENV = { LITH_INSPECT: '1' };
-const underInspect = step => step === 'inspect' || step === 'all' || step === 'runtime-all';
 
 function cargoArgsFor(step, packages, { allDefault = false, manifest } = {}) {
   const args = ['test', '--locked', '--no-fail-fast'];
   if (!allDefault) args.push(...packages.flatMap(name => ['-p', name]));
-  if (underInspect(step)) args.push('--target-dir', 'target/inspect');
   if (step === 'all' || step === 'runtime-all') args.push('--all-features');
-  else if (step === 'inspect') {
-    const features = packages.flatMap(name => (INSPECT_PACKAGES[name] ?? []).map(f => name + '/' + f));
-    if (features.length) args.push('--features', features.join(','));
-  } else if (!['default', 'members'].includes(step)) args.push('--features', step);
+  else if (!['default', 'members'].includes(step)) args.push('--features', step);
   if (manifest && manifest !== 'Cargo.toml') args.push('--manifest-path', manifest);
   return args;
 }
@@ -155,7 +146,6 @@ export function cargoPlan(metadata, profiles = extra) {
       // links two copies of the runtime into the same test executable.
       variants.push([name === 'lith-runtime' ? 'runtime-all' : 'all', new Set(Object.keys(features))]);
     }
-    if (INSPECT_PACKAGES[name]) variants.push(['inspect', closure([...defaults, ...INSPECT_PACKAGES[name]])]);
     const assignments = new Map(variants.map(([step]) => [step, []]));
     for (const target of targets.filter(t => t.test || t.doctest)) {
       const required = target['required-features'] ?? [];
@@ -164,7 +154,7 @@ export function cargoPlan(metadata, profiles = extra) {
         throw Error(name + ': unknown required features ' + required);
       for (const [step, enabled] of variants) {
         if (!required.every(f => enabled.has(f))) continue;
-        const key = name + '/' + target.kind + '/' + target.name + '[' + [...enabled].sort() + ']' + (step === 'inspect' ? '+lith_inspect' : '');
+        const key = name + '/' + target.kind + '/' + target.name + '[' + [...enabled].sort() + ']';
         const tests = assignments.get(step);
         if (target.test) tests.push(key);
         if (target.doctest) tests.push(key + '/doc');
@@ -197,7 +187,6 @@ export function cargoPlan(metadata, profiles = extra) {
     const args = loom ? [...LOOM_ARGS] : cargoArgsFor(step, packages, { allDefault: step === 'default' });
         plan['rust/' + step] = {
       args, tests, packages, step, ...loom && { rustflags: '--cfg lith_loom' },
-      ...underInspect(step) && { env: INSPECT_ENV },
     };
   }
   exactlyOnce(universe, Object.fromEntries(Object.entries(plan).map(([k, v]) => [k, v.tests])));

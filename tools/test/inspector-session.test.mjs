@@ -17,7 +17,7 @@ import { protocol } from "../../packages/compiler/src/host/cdp.ts";
 import { decodePng } from "../../packages/compiler/src/driver/inspector/png.ts";
 import { nativeLith } from "../lib/native-lith.mjs";
 
-// Run against a prefix with inspect shards. The stateless client is the driver in this process, already imported so
+// Run against a prefix. The stateless client is the driver in this process, already imported so
 // check timing includes discovery, authentication, RPC and JSON, not Node boot.
 const { createNodeCliHost } = await import("../../packages/host-node/src/cli-host.mjs");
 const { runCli } = await import("../../packages/compiler/src/driver/cli.ts");
@@ -496,13 +496,13 @@ test("plain dev reports live diagnostics and restarts for new ABI and shard", { 
   output = "";
   assert.equal(await runCli(h, ["inspect", "break", "--exception", "uncaught", "--json"]), 0, output);
   const after = JSON.parse(readFileSync(endpoint, "utf8"));
-  assert.ok(after.inspectShard && after.port === before.port && after.controlToken === before.controlToken);
+  assert.ok(after.inspect && after.port === before.port && after.controlToken === before.controlToken);
   await check(0);
 });
 
 // Scenario 4. A real `lith dev --inspect-brk` Lapis child on the
 // headless vsync presenter (T0 advances by itself). Run after
-// `lith-native.mjs lapis-archive` and `lith-native.mjs inspect-archive --gui`.
+// `lith-native.mjs lapis-archive`.
 // DOM: document, expanded-subtree increments and column-exact `.tsx` creation
 // sites (lapis-compiler under --inspect), `$0` and its [[FunctionLocation]].
 // Scenario 4: with T1 paused at a breakpoint, T0 keeps presenting: the bounce

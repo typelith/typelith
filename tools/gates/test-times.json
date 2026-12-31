@@ -71,7 +71,6 @@
  "rust/api-tests": 28,
  "rust/clippy": 162,
  "rust/default": 235,
- "rust/inspect": 119,
  "rust/loom": 52,
  "rust/members": 156,
  "rust/napi-addons": 14,

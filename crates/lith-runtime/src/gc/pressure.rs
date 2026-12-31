@@ -68,8 +68,7 @@ impl Heap {
                             return;
                         }
                         self.gc.shared_blocks.remove(&id);
-                        #[cfg(lith_inspect)]
-                        crate::inspect_heap::retire_block(id);
+                        if let Some(hooks) = crate::debug_hooks::hooks() { (hooks.block_retired)(id); }
                     }
                     e.length
                 }

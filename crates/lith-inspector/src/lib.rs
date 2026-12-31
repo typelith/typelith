@@ -1,11 +1,8 @@
 //! A session owns the connection from enter until execution ends.
 //! The receiver has no access to isolate memory.
 #![forbid(unsafe_code)]
-#![cfg(lith_inspect)]
-
 // A panic hook tells a panic that somebody catches from one that ends the process.
-#![cfg_attr(lith_inspect, feature(panic_can_unwind))]
-pub use lith_dev_transport::configure;
+#![feature(panic_can_unwind)]
 use std::{
     io,
     sync::{
@@ -14,7 +11,7 @@ use std::{
     },
 };
 pub mod dev;
-pub mod legacy;
+pub mod json;
 pub mod network;
 pub mod profile;
 pub mod snapshot;
@@ -38,7 +35,7 @@ pub struct Connection {
 }
 
 pub fn attach(thread: u32, wake: impl Fn() + Send + 'static) -> io::Result<Option<Connection>> {
-    lith_dev_transport::with_endpoint(|endpoint| rpc::connect(endpoint, thread, wake))
+    lith_core::dev_link::open()?.map(|link| rpc::connect(link, thread, wake)).transpose()
 }
 
 impl Connection {
@@ -160,7 +157,7 @@ mod tests {
     fn startup_latch_and_exit() {
         let (listener, endpoint) = setup();
         let task = std::thread::spawn(move || {
-            let c = rpc::connect(&endpoint, 7, || {}).unwrap();
+            let c = rpc::connect(endpoint.connect().unwrap().split().unwrap(), 7, || {}).unwrap();
             assert_eq!(c.next_command(true).unwrap().unwrap().as_str(), Some("run"));
             c
         });
@@ -218,7 +215,7 @@ mod network_tests {
                 events.push(packet);
             }
         });
-        let connection = rpc::connect(&endpoint, 44, || {}).unwrap();
+        let connection = rpc::connect(endpoint.connect().unwrap().split().unwrap(), 44, || {}).unwrap();
         assert_eq!(
             connection.next_command(true).unwrap().unwrap().as_str(),
             Some("run")
@@ -306,7 +303,7 @@ mod network_tests {
                 events.push(packet);
             }
         });
-        let connection = rpc::connect(&endpoint, 45, || {}).unwrap();
+        let connection = rpc::connect(endpoint.connect().unwrap().split().unwrap(), 45, || {}).unwrap();
         connection.next_command(true).unwrap();
         let n = &connection.network;
         let begin = || Capture::begin(None, "GET", "http://localhost/", &[], "follow".into());

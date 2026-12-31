@@ -18,7 +18,7 @@ import { inlinePool } from "../workers/worker-tasks.ts";
 import { nativeRequirements, type NativeRequirements } from "../project/app-modules.ts";
 import { buildSwift } from "../toolchain/swift.ts";
 import { FfiSurface } from "../commands/surface.ts";
-import { installedIndex, linkShards, runtimeLibraries, objectReferences, manifestFromRows, selectShards, rustTriple, prefixTarget, readLiblithManifest, resolveToolchain, type LiblithManifest, type Toolchain, type ToolchainOverrides } from "../project/prefix.ts";
+import { linkShards, runtimeLibraries, objectReferences, selectShards, rustTriple, prefixTarget, readLiblithManifest, resolveToolchain, type LiblithManifest, type Toolchain, type ToolchainOverrides } from "../project/prefix.ts";
 import { intlDataProvider, type IntlDataProvider } from "../project/intl-data.ts";
 import { evalCompiler } from "../inspector/eval-jit.ts";
 import { encodePacket } from "../../host/cdp.ts";
@@ -280,8 +280,6 @@ async function watchLoop(
     for (const framework of candidateNative.needs.get("frameworks") ?? []) links.push({ os: watchOs, framework });
     for (const lib of candidateNative.needs.get("importLibraries") ?? []) links.push({ os: watchOs, lib });
     const shared = runtimeLibraries(host, overrides, manifest.triple, links, output);
-    const devInspect = host.join(posixDirname(toolchain.liblith), "dev-inspect.a");
-    const inputs = manifest.inspect && !overrides.index && host.exists(devInspect) ? [...objects, devInspect] : objects;
     let assets = fe.assets;
     if (readsLicenses(fe)) {
       const file = host.join(buildDir, "licenses.txt");
@@ -289,7 +287,7 @@ async function watchLoop(
       assets = withLicenses(assets, file);
     }
     p.result?.step?.("linking");
-    await linkProgram(host, linkTc, [...inputs, ...swift?.objects ?? [], ...await assetObjects(host, toolchain, buildDir, assets, true)], output, forDev(links), lineTables);
+    await linkProgram(host, linkTc, [...objects, ...swift?.objects ?? [], ...await assetObjects(host, toolchain, buildDir, assets, true)], output, forDev(links), lineTables);
     for (const lib of shared) host.writeFileAtomic(lib.to, host.readFile(lib.file));
     phase?.("relink");
     // All fallible preparation runs alongside the live process. Only the
@@ -319,7 +317,7 @@ async function watchLoop(
     if (epoch === 1) {
       host.writeFileAtomic(discovery, new TextEncoder().encode(encodePacket({
         pid: gateway.pid, host: "127.0.0.1", port: gateway.port, controlToken: gateway.controlToken,
-        entry: targetFile, target: toolchain.triple, inspectShard: !!manifest.inspect, startedAt: Date.now(),
+        entry: targetFile, target: toolchain.triple, inspect: !!manifest.inspect, startedAt: Date.now(),
       })), true, 0o600); // the token runs code in the app: no other user may read it
       host.keepPrivate(devDir, discovery); // nor what the session records beside it
       if (manifest.inspect) host.stderr("Debugger listening on ws://127.0.0.1:" + gateway.port + "/node\n");
@@ -518,11 +516,8 @@ async function watchLoop(
       path: targetFile, kind: "update", reload: hard ? "hard" : "soft",
     });
     gateway.reload = request;
-    if (!manifest.inspect && overrides.index) {
-      gateway.upgrade = async () => {
-        const index = installedIndex(host, overrides, "inspect");
-        if (!index) throw Error("Missing inspection catalog");
-        await preflight(host, runtimePlan(index, manifestFromRows(index.rows, index.dir), fe, surface), fe);
+    if (!manifest.inspect && manifest.debuggers.length > 0) {
+      gateway.upgrade = () => {
         lease.promote = true;
         request(true);
       };

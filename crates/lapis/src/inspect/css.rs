@@ -1,4 +1,4 @@
-//! CSS domain (inspect shard only). Every element has one virtual
+//! CSS domain (inspected programs only). Every element has one virtual
 //! stylesheet, `lith-inline-<handle>`, holding its inline style values as one
 //! line of CSS text; ranges are UTF-16 offsets into that line. The class closure
 //! points to a literal quote or the dynamic attribute name. Dynamic sites can

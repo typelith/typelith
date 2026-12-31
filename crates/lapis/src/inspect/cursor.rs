@@ -1,4 +1,4 @@
-//! Inspect shard only. One pointer for the agent: the real mouse and the
+//! Inspected programs only. One pointer for the agent: the real mouse and the
 //! virtual one injected by `hover / move / drag / click` are arbitrated here, and the
 //! screenshot path paints the winner (readback has no hardware cursor).
 //!

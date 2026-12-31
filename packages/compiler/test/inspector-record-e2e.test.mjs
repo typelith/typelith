@@ -1,5 +1,5 @@
 // INSP-2 end to end, headless Lapis under `lith dev --inspect-brk`: the stateless client is the real driver.
-// Run from the repository root against a prefix with the inspect shard (LITH_HOME); NATIVE=1 selects a native dev process.
+// Run from the repository root against a prefix (LITH_HOME); NATIVE=1 selects a native dev process.
 //   1. hover / click / drag through the INSP-1 commands, force a crash, `record dump` still returns the pre-crash frames
 //      (from the session, and from disk once that has ended) and tags the click on a covered button DEAD_CLICK + OCCLUDED;
 //   2. `record start --fps 12` on a 4 s colour transition: a frame at a quarter of its grid points or more, no duplicate frame, idle recorded;
@@ -81,8 +81,8 @@ async function launch(t, name, spin) {
   return { dir, inspect, find, exited: exit, child, stderr: () => err, reported: marker => err.includes("[probe] " + marker) };
 }
 
-// Needs a prefix with the inspect shard (LITH_HOME), like tools/test/inspector-session.test.mjs; reported as skipped, with this reason, otherwise.
-const skip = process.env.LITH_INSPECT_E2E === "1" ? false : "set LITH_INSPECT_E2E=1 and LITH_HOME (a prefix with the inspect shard)";
+// Needs a prefix (LITH_HOME), like tools/test/inspector-session.test.mjs; reported as skipped, with this reason, otherwise.
+const skip = process.env.LITH_INSPECT_E2E === "1" ? false : "set LITH_INSPECT_E2E=1 and LITH_HOME (a prefix)";
 const files = (dir, sub) => readdirSync(join(dir, sub)).sort();
 const longEdge = file => { const p = decodePng(readFileSync(file)); return Math.max(p.w, p.h); };
 const traceOf = dir => readFileSync(join(dir, "trace.jsonl"), "utf8").trim().split("\n").map(l => JSON.parse(l));

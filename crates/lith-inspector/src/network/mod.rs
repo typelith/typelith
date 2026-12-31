@@ -21,7 +21,6 @@ use std::{
 };
 
 /// Set from the first client that enables the domain on. The transports look at nothing else before that.
-/// Set by the first client that enables the domain.
 pub static WATCHED: AtomicBool = AtomicBool::new(false);
 
 thread_local! {static CURRENT:RefCell<Option<Network>>=const{RefCell::new(None)};}

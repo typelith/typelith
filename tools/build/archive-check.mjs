@@ -59,7 +59,7 @@ export function staleArchives(root = ROOT, triple = hostTriple(process.platform,
   const sources = archiveSources(root), found = [];
   const dir = shardsDir(root, triple);
   const shards = existsSync(join(dir, "manifest.json")) ? shardsProblem(dir, sources) : "missing";
-  if (shards) found.push({ archive: join(dir, "shards"), why: shards, command: ["node", "tools/lith-native.mjs", "inspect-archive"] });
+  if (shards) found.push({ archive: join(dir, "shards"), why: shards, command: ["node", "tools/lith-native.mjs", "archive"] });
   // after the archives: the declarations of the native modules are read out of them
   const outputs = outputsProblem(root);
   if (outputs) found.push({ archive: join(root, "packages/lapis*/dist"), why: outputs, command: ["node", "tools/build/package-outputs.mjs"] });

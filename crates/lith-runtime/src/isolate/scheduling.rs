@@ -2,7 +2,7 @@
 //! program call: callbacks may mutate timers/ports through the same raw pointer.
 use super::messaging::Envelope;
 use super::*;
-use crate::scheduler::{port::Ports, run::Host, Task};
+use crate::{debug_hooks, scheduler::{port::Ports, run::Host, Task}};
 use std::vec::Vec;
 
 /// The four entries of the program a Session runs: the main program's static symbols, or those of a closed-world
@@ -267,7 +267,7 @@ impl Host for Session {
         self.isolate.reference.wake_sequence.load(Ordering::Acquire)
     }
     fn controls(&mut self) {
-        #[cfg(lith_inspect)] crate::inspector::idle(&mut self.isolate.heap);
+        if let Some(hooks) = debug_hooks::hooks() { (hooks.idle)(&mut self.isolate.heap); }
         // Put newly unpinned objects in the ZCT before consuming a due idle window.
         while let Some(value) = self.isolate.reference.mailbox.pop_unpin() {
             self.unpin_work |= unsafe { count::unpin(&mut self.isolate.heap, value) };
@@ -348,7 +348,8 @@ impl Host for Session {
             count::retain(exception);
             self.isolate.set_exception(VAL_HOLE);
             (self.program.report)(self.raw(), exception);
-            self.isolate.set_exception(VAL_HOLE); #[cfg(lith_inspect)] crate::inspector::uncaught(&self.isolate.heap, exception);
+            self.isolate.set_exception(VAL_HOLE);
+            if let Some(hooks) = debug_hooks::hooks() { (hooks.uncaught)(&self.isolate.heap, exception); }
             count::release(&mut self.isolate.heap, exception);
         }
         if !frames.is_empty() {
@@ -393,7 +394,7 @@ impl Host for Session {
         crate::platform::time::monotonic().map_err(|_| crate::scheduler::run::HostError)
     }
     fn wait(&self, sequence: u32, deadline: Option<u64>) -> Result<(), crate::scheduler::run::HostError> {
-        #[cfg(lith_inspect)] crate::inspector::parked();
+        if let Some(hooks) = debug_hooks::hooks() { (hooks.parked)(); }
         let reference = &self.isolate.reference;
         reference.mailbox.wait(&reference.wake_sequence, sequence, deadline)
     }
@@ -518,11 +519,11 @@ const _: LithrtPortRefFn = lithrt_port_ref;
 
 const _: LithrtPortBindFn = lithrt_port_bind;
 
-#[cfg(lith_inspect)]
 impl Session {
-    pub(crate) fn debug_ready(&mut self) -> std::io::Result<Option<crate::inspector::Guard>> {
+    pub(crate) fn debug_ready(&mut self) -> std::io::Result<Option<Box<dyn debug_hooks::Attached>>> {
+        let Some(hooks) = debug_hooks::hooks() else { return Ok(None) };
         let thread = self.isolate.worker.as_ref().map_or(0, |link| link.thread_id);
-        crate::inspector::attach(thread, self.reference(), &mut self.isolate.heap)
+        (hooks.attach)(thread, self.reference(), &mut self.isolate.heap)
     }
 }
 

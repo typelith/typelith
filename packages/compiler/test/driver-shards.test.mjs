@@ -42,24 +42,21 @@ test("check with real macros and a native import opens no archives", async () =>
   assert.deepEqual(reads, []);
 });
 
-test("installed plain and inspect DB closures are disjoint by slot, missing shards fail offline", () => {
+test("the installed DB closures are disjoint by slot, missing shards fail offline", () => {
   const h = host();
-  for (const flavor of ["plain", "inspect"]) {
-    const index = installedIndex(h, {}, flavor);
-    const inspect = flavor === "inspect";
-    assert.ok(index.rows.some(r => r.k === "feature" && r.name === "hot"));
-    for (const db of dbCombinations) {
-      const needs = new Set(db.map(d => "lith:native:db_" + d));
-      const selected = selectShards(index, needs);
-      const expected = ["vendor", "core", ...db, ...(inspect ? ["dev-inspect"] : [])];
-      assert.deepEqual([...selected.keys()], expected);
-      const files = shardFiles(h, index, selected);
-      assert.equal(files.length, expected.length);
-      assert.equal(files[0], join(index.dir, "shards", flavor === "plain" ? "core.a" : "core-inspect.a"));
-      for (const file of files) {
-        const absent = { ...h, exists: path => path !== file };
-        assert.throws(() => shardFiles(absent, index, selected), /LITH-TC-002.*\n.*\n.*lith toolchain prepare/);
-      }
+  const index = installedIndex(h, {});
+  assert.ok(index.rows.some(r => r.k === "feature" && r.name === "hot"));
+  for (const db of dbCombinations) {
+    const needs = new Set(db.map(d => "lith:native:db_" + d));
+    const selected = selectShards(index, needs);
+    const expected = ["vendor", "core", ...db];
+    assert.deepEqual([...selected.keys()], expected);
+    const files = shardFiles(h, index, selected);
+    assert.equal(files.length, expected.length);
+    assert.equal(files[0], join(index.dir, "shards/core.a"));
+    for (const file of files) {
+      const absent = { ...h, exists: path => path !== file };
+      assert.throws(() => shardFiles(absent, index, selected), /LITH-TC-002.*\n.*\n.*lith toolchain prepare/);
     }
   }
 });
@@ -76,18 +73,16 @@ test("the lockfile keeps renamed provider crates and prebuild dependencies in Ca
 
 test("Linux Lapis only selects the AV archive and shared library for media imports", t => {
   if (process.platform !== "linux") return t.skip("requires Linux: only that prefix has these shards");
-  for (const flavor of ["plain", "inspect"]) {
-    const index = installedIndex(host(), {}, flavor);
-    for (const media of [false, true]) {
-      const needs = new Set(["lith:native:lapis"]);
-      if (media) needs.add("lith:native:av");
-      const selected = selectShards(index, needs);
-      assert.equal(selected.has("lapis-linux"), true);
-      assert.equal(selected.has("av"), media);
-      const rows = index.rows.filter(row => selected.has(index.keys.get(row.shard)));
-      const files = runtimeLibraries({ ...host(), exists: () => true }, {}, triple, linkRows(rows), "/app/main");
-      assert.equal(files.some(f => f.to === "/app/liblapis_av.so"), media);
-    }
+  const index = installedIndex(host(), {});
+  for (const media of [false, true]) {
+    const needs = new Set(["lith:native:lapis"]);
+    if (media) needs.add("lith:native:av");
+    const selected = selectShards(index, needs);
+    assert.equal(selected.has("lapis-linux"), true);
+    assert.equal(selected.has("av"), media);
+    const rows = index.rows.filter(row => selected.has(row.shard));
+    const files = runtimeLibraries({ ...host(), exists: () => true }, {}, triple, linkRows(rows), "/app/main");
+    assert.equal(files.some(f => f.to === "/app/liblapis_av.so"), media);
   }
 });
 
@@ -139,7 +134,7 @@ test("real DB imports select exactly the requested providers at the link boundar
     };
     const why = shardReasons(h);
     const release = names.length === 3;
-    const index = installedIndex(h, {}, "plain");
+    const index = installedIndex(h, {});
     if (names.length === 1 && names[0] === "postgres") {
       let error = "";
       const offline = host();
@@ -174,7 +169,7 @@ test("only a reachable QUIC client or listener links the HTTP/3 shard", async t 
   ]) {
     writeFileSync(join(dir, "main.ts"), source);
     const h = host();
-    const index = installedIndex(h, {}, "plain");
+    const index = installedIndex(h, {});
     const exe = join(dir, name);
     const trace = release && process.platform === "linux" ? exe + ".members" : undefined;
     const run = h.runTool, linked = [];
@@ -212,7 +207,7 @@ test("Temporal and Intl still pull the intl provider from system bindings", asyn
     const run = h.runTool;
     const linked = [];
     h.runTool = (cmd, args) => { linked.push(...args); return run(cmd, args); };
-    const index = installedIndex(h, {}, "plain");
+    const index = installedIndex(h, {});
     assert.equal(await runCli(h, ["build", join(root, "tests/trace/own", name + ".ts"), "--jobs", "2", "-o", join(dir, name)]), 0);
     assert.ok(linked.includes(join(index.dir, index.slots.get("intl").path)), name);
   }
@@ -245,9 +240,8 @@ test("a release Lapis program holds no development code", async t => {
   assert.deepEqual(hotSymbols(execFileSync("nm", ["-C", exe], { encoding: "utf8", maxBuffer: 64 << 20 })), []);
 });
 
-// A custom archive is the whole runtime with every crate of one Cargo build in it: a build without the inspector says so
-// in no manifest row, and is refused where the inspector is wanted, as an inspected one is everywhere else.
-test("a custom archive built without the inspector is refused for inspection, and one with it for anything else", async t => {
+// A runtime of an older version or without its development half names no entry of a debugger.
+test("a custom archive without a debugger or without hot reload is refused for inspection alone", async t => {
   const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { ar, elf, enc } = await import("./support/archive-builder.mjs");
@@ -255,9 +249,9 @@ test("a custom archive built without the inspector is refused for inspection, an
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const entry = join(dir, "main.ts");
   writeFileSync(entry, "console.log(1);\n");
-  const archive = (name, ...features) => {
+  const archive = (name, ...more) => {
     const rows = [{ k: "runtime", triple, layout: { layoutHash: LAYOUT_HASH[64], layoutSymbol: "lith_layout_v" + LAYOUT_HASH[64] }, abi: checkoutAbi },
-      ...["hot", ...features].map(feature => ({ k: "feature", name: feature }))];
+      ...more];
     const file = join(dir, name);
     writeFileSync(file, ar([{ name: "rt.o", data: elf([{ name: ".lith_manifest", data: enc(rows.map(row => JSON.stringify(row)).join("\n") + "\n") }]) }]));
     return file;
@@ -267,10 +261,12 @@ test("a custom archive built without the inspector is refused for inspection, an
     let error = "";
     h.stderr = text => { error += text; };
     assert.equal(await runCli(h, args), 1, args.join(" "));
-    assert.match(error, /incompatible inspect archive/);
+    assert.match(error, /was built without the parts that an inspected program needs/);
   };
-  await refused(["dev", entry, "--inspect", "--lib", archive("plain.a")]);
-  await refused(["build", entry, "--release", "--lib", archive("inspected.a", "inspect"), "-o", join(dir, "app")]);
+  const hot = { k: "feature", name: "hot" }, debug = { k: "debugger", symbol: "lith_debug_runtime" };
+  await refused(["dev", entry, "--inspect", "--lib", archive("hot.a", hot)]);
+  await refused(["dev", entry, "--inspect", "--lib", archive("debugger.a", debug)]);
+  assert.equal(await runCli(host(), ["check", entry, "--lib", archive("both.a", hot, debug)]), 0);
 });
 
 async function checkPlainRelease(t, fixture, expected, crypto = false) {
@@ -298,9 +294,9 @@ async function checkPlainRelease(t, fixture, expected, crypto = false) {
     "--jobs", "2", "--no-cache", "-o", exe]), 0, why());
   assert.ok(linked, "no link command was seen");
   assert.equal(execFileSync(exe, { encoding: "utf8" }), expected);
+  if (process.platform !== "win32") assert.deepEqual(hotSymbols(execFileSync("nm", ["-C", exe], { encoding: "utf8", maxBuffer: 64 << 20 })), []);
   if (process.platform === "linux") {
     const members = readFileSync(trace, "utf8");
-    assert.deepEqual(hotSymbols(execFileSync("nm", ["-C", exe], { encoding: "utf8", maxBuffer: 64 << 20 })), []);
     assert.match(members, /core\.a\(/);
     assert.doesNotMatch(members, /lith_dev_transport|lith_hot|lith_core_napi|LITH_NAPI_SYM_ANCHOR/);
     if (!crypto) assert.doesNotMatch(members, /lith_crypto|ring_core/);

@@ -75,7 +75,7 @@ export function checkerSourceFiles(root, others) {
 }
 
 // The actual LLVM and link inputs in the prefix, including overrides
-// installed by assemblePrefix. Include the provider catalog and both flavors.
+// installed by assemblePrefix. Include the provider catalog.
 function toolFiles(prefix) {
   const tools = [`bin/clang${EXE}`, `bin/ld.lld${EXE}`, `bin/ld64.lld${EXE}`, `bin/lld-link${EXE}`];
   if (existsSync(join(prefix, "lib"))) {

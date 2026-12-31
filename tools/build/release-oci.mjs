@@ -8,7 +8,6 @@ import { availableParallelism, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Worker } from "node:worker_threads";
 import { NAPI_TABLES } from "../../packages/compiler/src/driver/toolchain/cas/napi-tables.ts";
-import { variantKeys } from "../../packages/compiler/src/driver/toolchain/cas/slots.ts";
 import { COMPONENTS, LAYER_MEDIA, open, platformOf, RELEASE_MEDIA } from "../../packages/compiler/src/host/commands/source.ts";
 import { rustTriple } from "../../packages/compiler/src/util/target.ts";
 import { fetchCommit, isCommit } from "./public-commit.mjs";
@@ -58,7 +57,6 @@ export function runtimeOf(prefix, target) {
   const base = "lib/lith/" + target + "/", file = path => ({ path, from: join(prefix, path) });
   const manifest = JSON.parse(readFileSync(join(prefix, base, "manifest.json"), "utf8"));
   if (manifest.target !== target || manifest.schemaVersion !== 1) throw Error("wrong target manifest");
-  const variants = variantKeys(manifest.flavors);
   // The manifest itself is in release.json
   const files = [manifest.abiSummaryFile, "licenses.json", "lithalloc.o", ...NAPI_TABLES.map(name => "exports/" + name)].map(path => file(base + path)), shards = new Map();
   for (const [key, shard] of Object.entries(manifest.shards)) {
@@ -66,8 +64,7 @@ export function runtimeOf(prefix, target) {
     checked(readFileSync(archive.from), { digest: "sha256:" + shard.sha256, size: shard.size });
     // The link closure is computed over all symbols, also to name a shard that is not there
     files.push(file(base + shard.symbols));
-    // A variant is linked always in its flavor, and only there
-    if (shard.always && !variants.has(key)) files.push(archive);
+    if (shard.always) files.push(archive);
     else shards.set(key, [archive]);
   }
   return { manifest, files, shards };

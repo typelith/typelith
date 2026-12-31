@@ -128,8 +128,8 @@ export class InspectorGateway {
   inspect = true;
   compileEval?: CompileEval;
   channel = new HotInbox();
-  upgrade?: () => Promise<void>;
-  private upgrading: Promise<void> | undefined;
+  /** Asks for the same program built for inspection. */
+  upgrade?: () => void;
   reload?: (hard: boolean) => void;
   /** Whether the user sources on disk are those the last round read. */
   sourcesCurrent?: () => boolean;
@@ -906,12 +906,9 @@ export class InspectorGateway {
           }
           if (method === "Debugger.setBreakpointByUrl" || method === "Debugger.setPauseOnExceptions") {
             if (c.startup.length >= 256) return fail("Debugger startup queue full", RPC_ERROR.SERVER);
-            // It may have to fetch the inspected runtime. Requests that come meanwhile wait for the same upgrade, in their order
-            const upgrading = this.upgrading ??= this.upgrade().finally(() => { this.upgrading = undefined; });
-            void upgrading.then(() => {
-              this.follow(c);
-              c.startup.push(req);
-            }, (e: unknown) => { fail(String(e), RPC_ERROR.UNAVAILABLE); });
+            this.upgrade();
+            this.follow(c);
+            c.startup.push(req);
             return;
           }
         }

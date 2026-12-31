@@ -18,9 +18,7 @@ const targets = [
 function installed(rust, shards, present = shards) {
   const dir = "/prefix/lib/lith/" + rust;
   const slot = key => ({ path: "shards/" + key + ".a", always: true, requires: [], provides: key === "core" ? ["lith:ffi"] : [] });
-  const flavor = { add: [], replace: {} };
-  const catalog = { schemaVersion: 1, target: rust, abiSummaryFile: "abi-manifest.json", shards: Object.fromEntries(shards.map(key => [key, slot(key)])),
-    flavors: { plain: flavor, hot: flavor, inspect: flavor } };
+  const catalog = { schemaVersion: 1, target: rust, abiSummaryFile: "abi-manifest.json", shards: Object.fromEntries(shards.map(key => [key, slot(key)])) };
   const files = present.map(key => dir + "/shards/" + key + ".a");
   const allocator = dir + "/lithalloc.o";
   const exist = [...files, allocator, "/custom.a", dir + "/manifest.json", dir + "/shards/distribution.json"];

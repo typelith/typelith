@@ -76,7 +76,8 @@ pub unsafe extern "C" fn lith_hot_idle(table: *const u8, ctx: &IdleContext) {
 mod dev {
     use super::*;
     use lith_core::jit_exec::Segment;
-    use lith_dev_transport::{cbor::Value as V, transport::{Endpoint, Transport}};
+    use lith_core::cbor::Value as V;
+    use lith_dev_transport::transport::{Endpoint, Transport};
     use std::time::{Duration, Instant};
     use V::{Array, Bytes, Map, Null, Text, Uint};
 

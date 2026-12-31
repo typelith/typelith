@@ -35,7 +35,7 @@ pub mod inflate;
 pub mod http_client;
 #[cfg(feature = "net")]
 mod http_common;
-#[cfg(all(feature = "net", lith_inspect))]
+#[cfg(feature = "net")]
 pub mod inspect;
 #[cfg(feature = "net")]
 pub mod probe;

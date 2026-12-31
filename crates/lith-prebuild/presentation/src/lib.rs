@@ -34,7 +34,7 @@ lith::manifest!(
     r#"{"k":"link","os":"android","export":"JNI_OnLoad"}"#,
 );
 
-// Read by inspected programs alone. It is in every build, so that the shard is the same with and without the inspector.
+// Read for inspected programs alone.
 lith::manifest!(r#"{"k":"feature","name":"gui"}"#);
 
 // Platform shard owns the system libraries required by its objects.

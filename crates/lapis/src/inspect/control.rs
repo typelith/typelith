@@ -1,18 +1,30 @@
-//! TC-A0, inspect shard only. T1 dispatches input through EventSeg. The
+//! TC-A0, inspected programs only. T1 dispatches input through EventSeg. The
 //! barrier opens only after T1 has drained it and T0 has presented that scene.
 use super::cursor::{self, CursorState};
 use super::{DomSnapshot, Inspect, Provider, Shared, ui};
 use crate::{backend::Backend, wire::Event};
 use accesskit::Action;
 use lith_inspector::{Fields, Value, value};
-use std::sync::mpsc;
-use parking_lot::Mutex;
+use parking_lot::{Condvar, Mutex};
 use std::time::Duration;
 
 #[derive(Default)]
 pub(super) struct Control {
     state: Mutex<State>,
-    capture: Mutex<Option<mpsc::Sender<Result<Image, String>>>>,
+    capture: Mutex<Capture>,
+    captured: Condvar,
+}
+
+/// One picture on its way from T0 to the command that waits for it. No channel: its functions are the same code as those of the
+/// program's channels, and the compiler would keep them under the name of this one.
+#[derive(Default)]
+enum Capture {
+    #[default]
+    Idle,
+    Wanted,
+    /// T0 reads the pixels. A command that gave up has left `Idle` or a new `Wanted` here, and gets nothing.
+    Taken,
+    Done(Result<Image, String>),
 }
 
 #[derive(Default)]
@@ -32,7 +44,7 @@ enum Barrier {
 
 impl Control {
     pub(super) fn has_pending(&self) -> bool {
-        if self.capture.lock().is_some() { return true; }
+        if matches!(*self.capture.lock(), Capture::Wanted) { return true; }
         let s = self.state.lock();
         !s.input.is_empty() || s.pending.is_some()
     }
@@ -71,7 +83,7 @@ impl Inspect {
 
 impl Shared {
     pub(crate) fn capture_pending(&self) -> bool {
-        self.control.capture.lock().is_some()
+        matches!(*self.control.capture.lock(), Capture::Wanted)
     }
 
     /// A click or a key waits to be shown: a window that is not seen draws the frame off screen for it.
@@ -90,8 +102,10 @@ impl Shared {
         }
         drop(state);
         if !readback { return }
-        let pending = self.control.capture.lock().take();
-        if let Some(tx) = pending {
+        let mut capture = self.control.capture.lock();
+        if matches!(*capture, Capture::Wanted) {
+            *capture = Capture::Taken;
+            drop(capture);
             let (w, h) = backend.size();
             let pixels = backend.read_back();
             let image = if w <= 0 || h <= 0 || (w as usize).checked_mul(h as usize) != Some(pixels.len()) {
@@ -99,7 +113,11 @@ impl Shared {
             } else {
                 Ok(Image { w: w as usize, h: h as usize, pixels: pixels.to_vec(), scale, cursor: self.cursor() })
             };
-            let _ = tx.send(image);
+            let mut capture = self.control.capture.lock();
+            if matches!(*capture, Capture::Taken) {
+                *capture = Capture::Done(image);
+                self.control.captured.notify_all();
+            }
         }
     }
 }
@@ -168,17 +186,18 @@ impl Provider {
         let crop = if let Some(id) = p.get("backendNodeId") {
             Some(self.rect()(id.as_u64().ok_or("Expected backendNodeId")?).ok_or("Missing geometry")?)
         } else { None };
-        let (tx, rx) = mpsc::channel();
         // Wall clock when this command reached the handler, and how long T0 took to present a frame with readback: the
         // host tells queueing in the target from presenter wait from transport.
         let handled = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0., |d| d.as_secs_f64() * 1000.);
         let began = std::time::Instant::now();
-        *self.shared.control.capture.lock() = Some(tx);
+        let control = &self.shared.control;
+        *control.capture.lock() = Capture::Wanted;
         self.shared.wake();
-        let image = rx.recv_timeout(Duration::from_secs(2)).map_err(|_| {
-            self.shared.control.capture.lock().take();
-            "No frame presented for screenshot"
-        })??;
+        let mut capture = control.capture.lock();
+        control.captured.wait_while_for(&mut capture, |c| !matches!(c, Capture::Done(_)), Duration::from_secs(2));
+        let Capture::Done(image) = std::mem::take(&mut *capture) else { return Err("No frame presented for screenshot".into()) };
+        drop(capture);
+        let image = image?;
         let cursor = image.cursor.value();
         let draw = p.field("cursor").as_bool().unwrap_or(true);
         let waited = began.elapsed().as_secs_f64() * 1000.;

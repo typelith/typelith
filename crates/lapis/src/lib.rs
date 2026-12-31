@@ -807,7 +807,8 @@ mod display_tests {
         assert_eq!(parse(&[("LITH_UI_SCALE", " 1.5 ")]).unwrap().scale, Some(1.5));
     }
 }
-#[cfg(lith_inspect)]
+// It reads the document of the managed exports.
+#[cfg(feature = "rt")]
 pub(crate) mod inspect;
 
 #[cfg(all(test, target_os = "macos", feature = "gpu"))]

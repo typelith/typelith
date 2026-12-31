@@ -634,7 +634,6 @@ pub unsafe extern "C" fn lithrt_weak_fin_take(iso: *mut lith_abi::Isolate) -> Va
 }
 const _: LithrtWeakFinTakeFn = lithrt_weak_fin_take;
 
-#[cfg(lith_inspect)]
 impl WeakState {
     /// Ownership outside Trace::trace. The final boolean says whether the edge
     /// contributes to the target's reference count. In particular it is false

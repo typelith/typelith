@@ -28,7 +28,7 @@ test("COFF manifest writer through the LLVM assembler, librarian and driver read
     'fn main() { print!("{}", sections(&std::env::args().nth(1).unwrap()).2); }';
   execFileSync("rustc", ["-", "-o", writer], { cwd: root, input });
   for (const triple of ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"]) {
-    const target = targetDescription(triple, "inspect");
+    const target = targetDescription(triple);
     assert.equal(target.format, "coff");
     const rows = [feature("rt"), { k: "abi", name: "win", v: 42 }];
     const asm = rows.map(r => execFileSync(writer, [JSON.stringify(JSON.stringify(r) + "\n").slice(1, -1)],
@@ -59,17 +59,15 @@ function gate(path, item) {
   assert.match(cfg, /^#\[cfg\(.+\)\]$/, item);
   return cfg;
 }
-test("optimized plain and inspect gates agree with the driver on device and simulator", () => {
-  const core = "lith-core/src/lib.rs", rt = "lith-runtime/src/lib.rs", api = "lith/src/lib.rs";
+test("optimized gates agree with the driver on device and simulator", () => {
+  const core = "lith-core/src/lib.rs", api = "lith/src/lib.rs";
   const inspector = "lith-runtime/src/inspector/mod.rs";
   const gates = {
     jit: gate(core, "pub mod jit_exec;"),
     receiver: gate("lith-hot/src/lib.rs", "mod receiver;"),
     hot: gate(api, '"name":"hot"'),
-    inspect: gate(rt, '"name":"inspect"'),
-    engine: gate(rt, "mod inspector;"),
-    arena: gate(rt, "mod inspector;") + "\n" + gate(inspector, "arena: Option<"),
-    eval: gate(rt, "mod inspector;") + "\n" + gate(inspector, "mod jit;"),
+    arena: gate(inspector, "arena: Option<"),
+    eval: gate(inspector, "mod jit;"),
     ffi: gate(api, '"name":"ffi"'),
     kernel: gate("lith-core/src/kernel/mod.rs", "pub mod ffi;"),
     exports: gate("lith-core/src/kernel/mod.rs", "mod ffi_exports;"),
@@ -79,36 +77,24 @@ test("optimized plain and inspect gates agree with the driver on device and simu
     Object.entries(gates).map(([name, cfg]) => cfg + "\nstruct " + name + ";").join("\n");
   assert.match(source("../Cargo.toml"), /\[profile\.lith\]\s*inherits = "release"/);
   for (const triple of ["aarch64-apple-ios", "aarch64-apple-ios-sim", "aarch64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]) {
-    for (const flavor of ["plain", "inspect"]) {
-      const target = targetDescription(triple, flavor);
-      if (target.os === "ios") {
-        assert.equal(target.simulator, triple.endsWith("-sim"));
-        assert.deepEqual(targetDescription(mobileTarget(triple).triple, flavor), target);
-      }
-      const features = ["ffi", "runtime"];
-      const cfgs = flavor === "inspect" ? ["--cfg", "lith_inspect"] : [];
-      const expanded = execFileSync("rustc", ["--target", triple, "-O", "-Zunpretty=expanded",
-        ...features.flatMap(f => ["--cfg", 'feature="' + f + '"']), ...cfgs, "-"], { cwd: root, input, encoding: "utf8" });
-      // The receiver is compiled for every target: the linker leaves it out of a program that names none of its entry points.
-      const { inspect } = target;
-      const expected = { hot: true, inspect, engine: inspect, jit: true, receiver: true, arena: inspect, eval: inspect,
-        ffi: true, kernel: true, exports: true, scope: true };
-      for (const [key, value] of Object.entries(expected))
-        assert.equal(expanded.includes("struct " + key + ";"), value, [triple, flavor, key].join(" "));
-      const rows = [runtime(triple), ...["hot", "inspect", "ffi"].filter(k => expected[k]).map(feature)];
-      const manifest = manifestFromRows(rows, triple);
-      assert.equal(manifest.hot, true);
-      assert.equal(manifest.inspect, inspect);
-      const core = { always: true, path: "shards/core.a", provides: ["lith:ffi"] };
-      const variant = { replace: {}, add: [] };
-      const index = JSON.stringify({ schemaVersion: 1, target: triple, abiSummaryFile: "abi-manifest.json",
-        flavors: { inspect: variant, plain: variant },
-        shards: { core, vendor: { always: true, path: "shards/vendor.a" } } });
-      const summary = JSON.stringify(rows.map(r => ({ ...r, shard: "core" })));
-      assert.equal(shardIndex("/", triple, index, summary, flavor).flavor, flavor);
-      const wrong = inspect ? "plain" : "inspect";
-      assert.throws(() => shardIndex("/", triple, index, summary, wrong), /shard capabilities/);
+    const target = targetDescription(triple);
+    if (target.os === "ios") {
+      assert.equal(target.simulator, triple.endsWith("-sim"));
+      assert.deepEqual(targetDescription(mobileTarget(triple).triple), target);
     }
+    const expanded = execFileSync("rustc", ["--target", triple, "-O", "-Zunpretty=expanded",
+      ...["ffi", "runtime"].flatMap(f => ["--cfg", 'feature="' + f + '"']), "-"], { cwd: root, input, encoding: "utf8" });
+    // Everything is compiled for every target: the linker leaves out what a program names no entry point of.
+    for (const key of Object.keys(gates)) assert.ok(expanded.includes("struct " + key + ";"), [triple, key].join(" "));
+    const rows = [runtime(triple), feature("hot"), feature("ffi"), { k: "debugger", symbol: "attach" }];
+    const manifest = manifestFromRows(rows, triple);
+    assert.equal(manifest.hot, true);
+    assert.deepEqual([manifest.inspect, manifest.debuggers], [undefined, ["attach"]]);
+    const index = JSON.stringify({ schemaVersion: 1, target: triple, abiSummaryFile: "abi-manifest.json",
+      shards: { core: { always: true, path: "shards/core.a", provides: ["lith:ffi"] }, vendor: { always: true, path: "shards/vendor.a" } } });
+    const summary = rows => JSON.stringify(rows.map(r => ({ ...r, shard: "core" })));
+    assert.deepEqual([...shardIndex("/", triple, index, summary(rows)).slots.keys()], ["core", "vendor"]);
+    assert.throws(() => shardIndex("/", triple, index, summary(rows.filter(r => r.name !== "ffi"))), /shard capabilities/);
   }
 });
 

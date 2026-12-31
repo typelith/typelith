@@ -5,7 +5,7 @@
 //   job     the task of the continuous integration that runs it, by the name that is read there. Suites of a job share what they build first
 //   proves  what a green run says
 //   when    check (each time, a few seconds), mr (before a merge), daily or release; each includes those before it
-//   needs   what has to be built or installed. Built here: runtime, inspect-runtime, lith. A machine has, or an action installs: llvm,
+//   needs   what has to be built or installed. Built here: runtime, lith. A machine has, or an action installs: llvm,
 //           lean, browser, qemu-arm, dbus, android-sdk, counters (the processor counts
 //           instructions for us), desktop (display and desktop services), windows. A suite runs where all of it is (MACHINES)
 //
@@ -103,7 +103,7 @@ export const SUITES = [
   // the groups of packages and features are found in the workspace (suites/cargo.mjs); each needs its row
   ...["default", "members", "api-tests", "rt", "loom"].map(name => row("rust/" + name, "rust", `cargo tests, ${name}`, { body: "tools/gates/suites/cargo.mjs" }, { reads: ["crates/"] })),
   row("rust/napi-addons", "rust", "the N-API addons of the tests of lith-core", { body: "tools/gates/suites/cargo.mjs" }, { reads: ["crates/lith-core/tests/napi-addons/", "crate:lith-core"] }),
-  ...["inspect", "runtime-all", "all"].map(name => row("rust/" + name, "rust", `cargo tests, features ${name}`, { body: "tools/gates/suites/cargo.mjs" }, { when: "daily", reads: ["crates/"] })),
+  ...["runtime-all", "all"].map(name => row("rust/" + name, "rust", `cargo tests, features ${name}`, { body: "tools/gates/suites/cargo.mjs" }, { when: "daily", reads: ["crates/"] })),
 
   row("lean/admission", "std, data and tools", "guards admit what the model admits", { body: "tools/gates/suites/lean.mjs" }, { needs: ["lean", ...BUILT], reads: ["formal/canaries/guard.sh", "formal/canaries/GuardCases.lean", ...MODEL, "lith"] }),
   row("compiler/instructions", "compiler units and debugger", "instruction counts of fixed programs do not grow", { script: "tools/bench.mjs", args: () => ["--ratchet"] }, { needs: [...BUILT, "counters"], lease: "own" }),
@@ -124,7 +124,7 @@ export const SUITES = [
   row("compiler/corpus-dev", "corpus", "the trace corpus, development build in bundles, against Node", corpus("--bundled"), { needs: BUILT, reads: ["tests/trace/"] }),
   row("std/wpt-dev", "std, data and tools", "Web Platform Tests, development build", webPlatform("dev"), { needs: BUILT }),
   row("compiler/inspector", "compiler units and debugger", "debugging through the inspector", { tests: /^(?:packages\/compiler\/test\/inspector-record-e2e|tools\/test\/inspector-(?:debugger|session|network))\.test\./, body: "tools/gates/suites/inspector.mjs" },
-    { needs: [...BUILT, "inspect-runtime"], cores: 8 }),
+    { needs: BUILT, cores: 8 }),
 
   row("product/npm-packages", "product", "the packed npm packages install into an empty project, and programs with them build", { script: "tools/ci/npm-try.mjs" }, { needs: BUILT }),
   row("product/crates", "product", "a native module built with the packed crates links into a program", { script: "tools/ci/crates-try.mjs" }, { needs: BUILT }),
@@ -146,13 +146,13 @@ export const SUITES = [
   row("compiler/fuzz-mir", "fuzz", "random MIR programs", { script: "tools/fuzz/fuzz-mir.mjs", args: ({ seeds, threads, tier }) => ["--seeds", seeds(tier === "release" ? 10000 : 2000), "--jobs", String(threads)], env: verified, splits: true }, { when: "daily", needs: BUILT }),
   row("compiler/gc-count", "stress and soak", "allocation counts do not grow", { script: "tools/gates/gc-count-gate.mjs" }, { when: "daily", needs: BUILT }),
   row("runtime/gc-sab", "stress and soak", "GC under shared-buffer stress", { script: "tools/stress/stress-gc-sab.mjs", args: () => ["--seeds", "0..3"] }, { when: "daily", needs: BUILT }),
-  row("runtime/warm-check", "stress and soak", "a warm inspector session answers in time", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: [...BUILT, "inspect-runtime"], lease: "quiet", reads: ["tools/test/inspector-session.test.mjs"] }),
+  row("runtime/warm-check", "stress and soak", "a warm inspector session answers in time", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, lease: "quiet", reads: ["tools/test/inspector-session.test.mjs"] }),
   row("runtime/hot-soak", "stress and soak", "many hot updates", { script: "tools/stress/hot-soak.mjs", args: ({ tier }) => [tier === "release" ? "10000" : "1000"] }, { when: "daily", needs: BUILT }),
   row("compiler/aliased-values", "fuzz", "every value and container after an alias replaced it", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/e2e-aliased-value.test.mjs"] }),
   row("compiler/fe-differential", "fuzz", "incremental front end equals a fresh one", { body: "tools/gates/suites/whole-files.mjs" }, { when: "daily", needs: BUILT, reads: ["packages/compiler/test/fe-incremental-differential.test.mjs"] }),
 
   // ---- Before a release, and on Windows ----
-  row("product/release-oci", "release", "the release layout of a toolchain", { script: "tools/build/release-oci.mjs", args: () => ["--check"] }, { when: "release", needs: ["runtime", "inspect-runtime", "lith"] }),
+  row("product/release-oci", "release", "the release layout of a toolchain", { script: "tools/build/release-oci.mjs", args: () => ["--check"] }, { when: "release", needs: ["runtime", "lith"] }),
   row("product/windows", "windows", "Windows integration", { body: "tools/gates/suites/windows.mjs" }, { needs: [...BUILT, "windows"], reads: ["tests/windows/"] }),
 ];
 
@@ -165,7 +165,7 @@ const TIERS = ["check", "mr", "daily", "release"];
 export const inTier = (suite, tier) => TIERS.indexOf(suite.when) <= TIERS.indexOf(tier);
 
 /** What a suite needs that no build of ours makes and `platform` does not have. */
-export const missingOn = (suite, platform) => suite.needs.filter(need => !["runtime", "inspect-runtime", "lith"].includes(need) && !MACHINES[platform].includes(need));
+export const missingOn = (suite, platform) => suite.needs.filter(need => !["runtime", "lith"].includes(need) && !MACHINES[platform].includes(need));
 
 export function table() {
   const rows = [["id", "job", "when", "needs", "proves"], ...SUITES.map(suite => [suite.id, suite.job, suite.when, suite.needs.join(","), suite.proves])];

@@ -20,9 +20,9 @@ export function project(t, name, source, file = "sample.ts") {
   return { dir, entry };
 }
 
-export async function launch(t, entry, command = [nativeLith()]) {
+export async function launch(t, entry, command = [nativeLith()], env = process.env) {
   const [bin, ...args] = command;
-  const proc = spawn(bin, [...args, "dev", "--inspect-brk=0", entry, "--jobs", "2"]);
+  const proc = spawn(bin, [...args, "dev", "--inspect-brk=0", entry, "--jobs", "2"], { env });
   const exit = once(proc, "exit");
   let err = "", out = "";
   proc.stderr.on("data", b => { err += b; process.stderr.write(b); });

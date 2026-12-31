@@ -22,7 +22,7 @@ import { compileUnit } from "../../packages/compiler/src/driver/codegen/llvm-tas
 import { emitDevUnits, llvmPipeline } from "../../packages/compiler/src/driver/pipeline.ts";
 import { manifestFromRows, installedIndex, linkShards, objectReferences, selectShards, shardFiles, resolveToolchain } from "../../packages/compiler/src/driver/project/prefix.ts";
 
-// Run after lith-native.mjs build and inspect-archive. Real child, signed TCP
+// Run after lith-native.mjs build. Real child, signed TCP
 // and WebSocket. An early run command would mask a startup deadlock,
 // so insist on a context and a second successful request before releasing it.
 const prefix = process.env.LITH_HOME;
@@ -45,7 +45,7 @@ test("waits before init and connects hot/1 after CDP release", { timeout: 120000
   const state = JSON.parse(readFileSync(join(dir, ".lith/dev.json"), "utf8"));
   assert.equal(state.pid, proc.pid);
   assert.equal(state.entry, entry);
-  assert.equal(state.inspectShard, true);
+  assert.equal(state.inspect, true);
   assert.equal(base, "http://" + state.host + ":" + state.port);
   assert.match(state.controlToken, /^[0-9a-f]{64}$/);
   assert.equal(readFileSync(join(dir, ".lith/.gitignore"), "utf8").trim(), "*");
@@ -595,7 +595,7 @@ test("M2/M3 + LLVM O2 expose correct inlined and resumed locals over CDP", { tim
   const dir = mkdtempSync(join(tmpdir(), "cdp-opt-"));
   const llvm = openLlvm();
   const host = createNodeDriverHost();
-  const index = installedIndex(host, {}, "inspect");
+  const index = installedIndex(host, {});
   const roots = selectShards(index, new Set());
   const baseTc = resolveToolchain(host, llvm.hostTriple(), { shards: shardFiles(host, index, roots) });
   const url = pathToFileURL(join(dir, "main.ts")).href;
@@ -606,7 +606,7 @@ test("M2/M3 + LLVM O2 expose correct inlined and resumed locals over CDP", { tim
     rmSync(dir, { recursive: true, force: true });
   });
   const fe = await compileSource(optimizedSource, { stdClosure: true });
-  const manifest = { ...manifestFromRows(index.rows, index.dir), lineTables: true };
+  const manifest = { ...manifestFromRows(index.rows, index.dir), inspect: true, lineTables: true };
   let optimized;
   const units = emitDevUnits(fe, manifest, releaseLowering({}, r => optimized = r), undefined, false);
   const instances = optimized.modules.flatMap(m => m.instances);

@@ -3,7 +3,7 @@
 // tool knows the checkout; the native lith finds everything relative to its prefix, so a copy made with `cp -RL` works anywhere.
 //
 //   node tools/lith-native.mjs prefix                      assemble out/toolchain/<rust triple>/ (read-only: no cargo; prints the path)
-//   node tools/lith-native.mjs archive | lapis-archive [--test-probes] | db-archive | inspect-archive   install plain and inspect flavors of the shard prefix;
+//   node tools/lith-native.mjs archive | lapis-archive [--test-probes] | db-archive   install the shards of the runtime into the prefix;
 //        --target <Linux GNU triple>: compile against its distribution sysroot, also for native releases
 //   node tools/lith-native.mjs build [--release] [--fresh]   prefix + bin/lith, stage 1: built by the previous generation
 //        (LITH_BOOTSTRAP, build/previous.mjs), or stage 2 when that one has another ABI; kept when its stamp (native-stamp.mjs: sources,
@@ -394,7 +394,6 @@ switch (command) {
     break;
   }
   case "archive":
-  case "inspect-archive":
   case "lapis-archive":
   case "db-archive": {
     console.log(await installShards());
@@ -450,6 +449,6 @@ switch (command) {
     await release();
     break;
   default:
-    console.error("usage: node tools/lith-native.mjs prefix | archive [--target T] | inspect-archive [--gui] | lapis-archive [--test-probes] [--target T] | db-archive | build [--release] | stage <2|3> | relocatable | gate | release <directory> (see the file header)");
+    console.error("usage: node tools/lith-native.mjs prefix | archive [--target T] | lapis-archive [--test-probes] [--target T] | db-archive | build [--release] | stage <2|3> | relocatable | gate | release <directory> (see the file header)");
     process.exit(2);
 }

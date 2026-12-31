@@ -126,7 +126,7 @@ pub(crate) fn write(out: &mut impl Write, v: &V) -> io::Result<()> {
 }
 
 #[test]
-fn legacy_round_trip() {
+fn round_trip() {
     let v = parse(r#"{"a":["\ud83d\ude00\t\u0000\"\\",true,null,18446744073709551615,-1,-0.0]}"#)
         .unwrap();
     let mut bytes = Vec::new();

@@ -378,8 +378,7 @@ unsafe fn collect<T: Trace>(
         roots.clear();
         return;
     }
-    #[cfg(lith_inspect)]
-    crate::inspect_heap::add_roots(heap, &mut roots);
+    if let Some(hooks) = crate::debug_hooks::hooks() { (hooks.roots)(heap, &mut roots); }
     let started = (strength == Strength::Full).then(|| time::monotonic().ok());
     heap.gc.reclaiming = true;
     heap.gc.debug.stats.scanned_words += roots.words as u64;
