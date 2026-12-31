@@ -66,7 +66,7 @@ it("native optional reads make a single read and propagate errors other than ENO
   const hostUrl = new URL("../../host-native/src/driver-host.ts", import.meta.url).href;
   const fs = `export const calls = [];
     export const existsSync = () => { throw Error("unexpected preflight"); };
-    export const appendFile = async () => {}, rename = appendFile, rm = appendFile, writeFile = appendFile, appendFileSync = () => {}, chmodSync = () => {}, statSync = () => {}, readdirSync = () => [], linkSync = () => { throw Error("unexpected link"); }, mkdirSync = () => {}, renameSync = () => {}, rmSync = () => {}, writeFileSync = () => {};
+    export const appendFile = async () => {}, rename = appendFile, rm = appendFile, writeFile = appendFile, appendFileSync = () => {}, chmodSync = () => {}, statSync = () => {}, lstatSync = () => {}, readdirSync = () => [], linkSync = () => { throw Error("unexpected link"); }, mkdirSync = () => {}, renameSync = () => {}, rmSync = () => {}, writeFileSync = () => {};
     export function readFileSync(path) {
       calls.push(path);
       if (path === "present") return new Uint8Array([42]);
@@ -75,9 +75,9 @@ it("native optional reads make a single read and propagate errors other than ENO
   const stubs = new Map([
     ["lith:fs", fs],
     ["./host-path.ts", "export const join = (...parts) => parts.join('/');"],
-    ["./cache-inputs.ts", "export const stableFileHash = () => '';"],
+    ["./cache-inputs.ts", "export const stableFileHash = () => '', ownUid = () => undefined;"],
     ["lith:native:compiler", "export const intlData = () => {};"],
-    ["lith:process", "export const arch = '', env = {}, execPath = '', pid = 1, platform = '', spawn = () => {}, spawnSync = () => {};"],
+    ["lith:process", "export const arch = '', env = {}, execPath = '', pid = 1, platform = '', spawn = () => {}, spawnSync = () => {}, tmpdir = () => '';"],
   ]);
   const urlOf = source => `data:text/javascript,${encodeURIComponent(source)}`;
   const hooks = registerHooks({ resolve(specifier, context, next) {

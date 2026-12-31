@@ -165,27 +165,34 @@ test("a command runs a cached program only from a directory of its own, closed t
     }, async (_, exe) => { ran = exe; program = readFileSync(exe, "utf8"); return 0; }), 0);
     return ran;
   };
-  const cached = join(dir, "cache/lith-tier0/v3/cur/cmd");
+  const root = join(dir, "cache"), cached = join(root, "lith-tier0/v3/cur/cmd");
   await run(host);
   const exe = await run(host);
   assert.equal(dirname(exe), cached);
   if (process.platform !== "win32") {
     assert.equal(statSync(exe).mode & 0o777, 0o700);
-    chmodSync(cached, 0o777);
-    assert.equal(await run(host), exe);
-    assert.equal(statSync(cached).mode & 0o077, 0);
-    // what somebody put there while it was open is not the program that was linked, and is not run
-    chmodSync(cached, 0o777);
+    // the root is the user's: only what lith makes in it is closed
+    const held = join(root, "lith-tier0");
+    assert.equal(statSync(held).mode & 0o777, 0o700);
+    chmodSync(root, 0o775);
+    writeFileSync(join(root, "theirs"), "");
+    // a program that somebody put there while it was open is not run
+    chmodSync(held, 0o777);
     writeFileSync(exe, "planted");
-    await run(host);
+    const said = [];
+    await run({ ...host, stderr: text => said.push(text) });
     assert.equal(program, "build 2");
-    assert.equal(builds, 2);
+    assert.match(said.join(""), /other users could write .*lith-tier0: it is set aside as /);
+    assert.equal(statSync(held).mode & 0o777, 0o700);
+    assert.equal(statSync(root).mode & 0o777, 0o775);
+    assert.ok(existsSync(join(root, "theirs")));
   }
-  // another user's directory: nothing in it is run, and nothing is written into it
-  const before = builds;
-  const foreign = await run({ ...host, keepPrivate: () => false });
+  // another user's cache: nothing in it is run, and nothing is written into it
+  const before = builds, said = [];
+  const foreign = await run({ ...host, keepPrivate: () => "refused", stderr: text => said.push(text) });
   assert.notEqual(dirname(foreign), cached);
   assert.equal(builds, before + 1);
+  assert.deepEqual(said, [`lith: ${join(root, "lith-tier0")} belongs to another user or cannot be closed to others: building without the cache\n`]);
 });
 
 test("a command keeps one copy of its program, counted by the quota, through rotations", async t => {

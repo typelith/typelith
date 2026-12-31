@@ -322,6 +322,7 @@ it("dispatchPluginCommand does not leave an orphan binary in cur/cmd/<digest> wh
     };
     const host = {
       platform: process.platform,
+      keepPrivate: () => "private",
       arch: process.arch,
       stdRoot: join(dir, "std"),
       baseTsconfig: join(dir, "base-tsconfig.json"),

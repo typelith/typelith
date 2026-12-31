@@ -2,11 +2,11 @@
 // counterpart is packages/host-node/src/driver-host.mjs.
 
 import type { DriverHost, RunResult } from "../../compiler/src/driver/host.ts";
-import { appendFile, appendFileSync, chmodSync, rename, rm, statSync, linkSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFile, writeFileSync } from "lith:fs";
+import { appendFile, appendFileSync, chmodSync, rename, rm, statSync, linkSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFile, writeFileSync, lstatSync } from "lith:fs";
 import { join } from "./host-path.ts";
 import { arch, env, execPath, pid, platform, spawn, spawnSync, tmpdir } from "lith:process";
 import { intlData } from "lith:native:compiler";
-import { stableFileHash } from "./cache-inputs.ts";
+import { ownUid, stableFileHash } from "./cache-inputs.ts";
 
 import type { StartedTool } from "./live-work.ts";
 import { readIfExists, TempNames } from "../../compiler/src/driver/project/host-support.ts";
@@ -53,17 +53,6 @@ function startTool(cmd: string, args: readonly string[], cwd?: string): StartedT
 }
 
 /** `own` starts a tool and waits for its result; a host that answers signals ends the tool with itself (LiveWork.tool). */
-let uid: number | undefined;
-
-/** The user this process runs as. There is no primitive for it: what a new directory belongs to tells. */
-function ownUid(): number {
-  if (uid === undefined) {
-    const made = mkdtempSync(join(tmpdir(), "lith-own-"));
-    try { uid = statSync(made).uid; } finally { rmSync(made, { recursive: true, force: true }); }
-  }
-  return uid;
-}
-
 export function createNativeDriverHost(own: Own = start => start().result): DriverHost {
   const temps = new TempNames(pid);
   return {
@@ -114,14 +103,27 @@ export function createNativeDriverHost(own: Own = start => start().result): Driv
       rename: (from, to) => rename(from, to),
       remove: (path) => rm(path, { recursive: true, force: true }),
     },
-    mkdirp: (path: string): void => {
-      mkdirSync(path, { recursive: true });
+    mkdirp: (path: string, mode?: number): void => {
+      mkdirSync(path, { recursive: true, mode: mode ?? 0o777 });
     },
-    keepPrivate: (dir: string): boolean => {
+    keepPrivate: (dir: string, aside?: string): "private" | "was-open" | "refused" => {
       const { uid, mode } = statSync(dir);
-      if (uid !== ownUid()) return false;
-      if (mode & 0o077) chmodSync(dir, 0o700);
-      return true;
+      if (uid !== ownUid() || lstatSync(dir).uid !== uid) return "refused";
+      // Moved first: closed where it stands, another process would take what is in it for ours
+      const move = mode & 0o022 && aside !== undefined ? aside : undefined;
+      if (move !== undefined) renameSync(dir, move);
+      const at = move ?? dir;
+      if (mode & 0o077) try {
+        chmodSync(at, mode & 0o700);
+      } catch { /* a read-only mount */ }
+      if (!(mode & 0o022)) return "private";
+      const closable = !(statSync(at).mode & 0o022);
+      if (move !== undefined) {
+        // left open: moved back into place, it is set aside again
+        if (closable) chmodSync(move, mode & 0o7777);
+        else renameSync(move, dir);
+      }
+      return closable ? "was-open" : "refused";
     },
     run: runSync,
     runTool: (cmd, args, cwd) => own(() => startTool(cmd, args, cwd)),

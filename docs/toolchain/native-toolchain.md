@@ -32,6 +32,8 @@ The executable uses `LITH_HOME` if set, else the parent of the directory that ho
 | `LITH_LIBLLVM` | Another LLVM library |
 | `LITH_CACHE_DIR` | Cache root |
 
+Programs are linked and run out of `lith-tier0` in the root, so on Linux and macOS that directory, which `lith` makes, has to be the user's alone; the root itself is not changed. One that others could write is set aside and the cache starts empty; with one of another user, or one that cannot be closed, the build runs without a cache and says so. On Windows the directory's ACL decides.
+
 In a checkout, `node tools/lith-native.mjs prefix` assembles the prefix under `out/toolchain/<triple>/`; see [self-hosting](self-hosting.md).
 
 ## Runtime shards

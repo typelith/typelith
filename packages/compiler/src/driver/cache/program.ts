@@ -253,7 +253,7 @@ export function findLinked(host: CliHost, store: Tier0Store, bucket: LinkedBucke
   for (const generation of ["cur", "old"]) {
     const file = linkedPath(host, store, bucket, generation, digest);
     try {
-      if (!host.exists(file) || !host.keepPrivate(posixDirname(file)) || host.fileSha256(file) !== digest) continue;
+      if (!host.exists(file) || host.fileSha256(file) !== digest) continue;
     } catch { continue; /* the generation rotated */ }
     if (generation === "old") try { // the entry was promoted when it was read
       host.mkdirp(host.join(store.root, "cur", bucket));
@@ -271,13 +271,12 @@ export function installExecutable(host: CliHost, path: string, bytes: Uint8Array
   if (mode.status !== 0) throw new Error(mode.stderr);
 }
 
-/** Whether the program is in the cache now. A cache that cannot be written, or is not ours, costs only the copy. */
+/** Whether the program is in the cache now. A cache that cannot be written costs only the copy. */
 export function saveLinked(host: CliHost, store: Tier0Store, bucket: LinkedBucket, generation: string, digest: string, bytes: Uint8Array): boolean {
   const dir = host.join(store.root, generation, bucket);
   const file = linkedPath(host, store, bucket, generation, digest);
   try {
     host.mkdirp(dir);
-    if (!host.keepPrivate(dir)) return false;
     if (host.exists(file) && host.fileSha256(file) === digest) return true;
     if (bucket === "macro") host.writeFileAtomic(file, bytes, true, 0o600);
     else {

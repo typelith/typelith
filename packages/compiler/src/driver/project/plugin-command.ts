@@ -10,7 +10,7 @@ import { allocAligned8 } from "../../hir/ids.ts";
 import { decodeFrontendEntry, encodeFrontendEntry } from "../cache/frontend-store.ts";
 import { cacheVersions } from "../cache/keys.ts";
 import { findLinked, installExecutable, keyedDirs, madeFrom, saveLinked, programKey, programSources, sourceReads, type ProgramGraph, type SourceReads } from "../cache/program.ts";
-import { openTier0 } from "../cache/store.ts";
+import { openTier0, usableCacheDir } from "../cache/store.ts";
 import { packageRootKey, posixRelative } from "../../fe/spec/module-keys.ts";
 import { primaryRuntimeShard } from "../toolchain/archive.ts";
 import { ensureShards } from "./fetch-shards.ts";
@@ -68,13 +68,14 @@ export async function dispatchPluginCommand(
     // The manifest (or archive) hash covers what else is linked
     ["executable", tree, entry, host.fileSha256(tc.allocator), host.frontendFs.realpath(tc.linker), host.fileSha256(tc.linker),
       ...(overrides.libraries ?? []).map(library => library.sha256)]);
-  const store = openTier0(host, host.defaultCacheDir(), text => host.stderr(text));
+  const root = usableCacheDir(host, host.defaultCacheDir(), text => host.stderr(text));
+  const store = root === undefined ? undefined : openTier0(host, root, text => host.stderr(text));
   const graph = programSources(host, cmd.packageDir, new Map([["@std", host.frontendFs.realpath(host.stdRoot)]]));
   const args = [cmd.root, cmd.packageJson, ...argv.slice(1)];
   const graphOf = (strings: readonly string[]): ProgramGraph => ({ hash: strings[0]!, files: strings.slice(2) });
-  const cached = store.verify ? undefined : store.getWith("cmd", key, decodeFrontendEntry);
+  const cached = store?.verify === false ? store.getWith("cmd", key, decodeFrontendEntry) : undefined;
   const suffix = host.platform === "win32" ? ".exe" : "";
-  if (cached !== undefined) {
+  if (store !== undefined && cached !== undefined) {
     const { strings } = cached;
     const digest = strings[1];
     // Different dependency graphs can share a program key. The file is named by its own digest, so a concurrent rebuild
@@ -113,11 +114,11 @@ export async function dispatchPluginCommand(
     host.writeFile(tsconfig, `{"extends":${quoteStr(host.baseTsconfig)},"compilerOptions":{"paths":{"command-entry":[${quoteStr(cmd.module)}]},"allowImportingTsExtensions":true,"noEmit":true},"files":["command_main.ts"]}`);
     const sources = sourceReads();
     const archives = cmd.libs.length > 0 ? cmd.libs : index ? [] : [tc.liblith];
-    const status = await build(["build", ...archives.flatMap(path => ["--lib", path]), "--project", tsconfig, "-o", exe], sources, cmd);
+    const status = await build(["build", ...(store === undefined ? ["--no-cache"] : []), ...archives.flatMap(path => ["--lib", path]), "--project", tsconfig, "-o", exe], sources, cmd);
     if (status !== 0) return status;
     const captured = graph.capture(sources, keyedDirs(host, dir));
     // A source without the digest of what was compiled: run the program, but leave no entry that could match later.
-    if (captured === undefined) return await execute(host, exe, args);
+    if (store === undefined || captured === undefined) return await execute(host, exe, args);
     const { hash, files } = captured;
     const digest = host.fileSha256(exe);
     const fields = [hash, digest, ...files];

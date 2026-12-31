@@ -14,6 +14,7 @@ import { digestReads, type SourceReads } from "./cache/program.ts";
 import { sha256Bytes } from "../hir/shared/hash.ts";
 import { entryProjectRoot, inferEntry } from "./project/entry-project.ts";
 import { exportMapText, forDev, linkProgram } from "./toolchain/link.ts";
+import { usableCacheDir } from "./cache/store.ts";
 import { compileUnit, openObjCache, readInline, type MachineSpec, type ObjCache } from "./codegen/llvm-task.ts";
 import { discoverMacros, namedEntries, archivePath, readProjectLithConfig, tooNewPackages, resolveProjectLibs } from "./project/lith-config.ts";
 import { BackendStageError, compileDevObjects, emitDevUnits, emitting, llvmLevelForMode, llvmPipeline, liveInstances, type BackendInput, type DriverPool, type MirLowering } from "./pipeline.ts";
@@ -210,7 +211,8 @@ export async function buildOrRun(host: CliHost, p: Parsed, timing: Map<string, n
       return ok ? 0 : 1;
     }
   }
-  const cacheDir = p.flags.has("--no-cache") ? undefined : (str(p, "--cache-dir") !== undefined ? host.resolvePath(str(p, "--cache-dir")!) : host.defaultCacheDir());
+  const asked = p.flags.has("--no-cache") ? undefined : (str(p, "--cache-dir") !== undefined ? host.resolvePath(str(p, "--cache-dir")!) : host.defaultCacheDir());
+  const cacheDir = asked === undefined ? undefined : usableCacheDir(host, asked, text => host.stderr(text));
   const emit = str(p, "--emit");
   const lowerMir = mirLoweringOf(host, p);
   const jobs = jobsOf(host, p);
@@ -295,7 +297,7 @@ async function afterPoolStart(
   const appModules = (mods: readonly AppModule[]): AppModuleFile[] => {
     if (cacheDir !== undefined) {
       try {
-        return writeAppModules(host, host.join(cacheDir, "app-modules"), mods);
+        return writeAppModules(host, host.join(cacheDir, "lith-tier0", "app-modules"), mods);
       } catch { /* the cache cannot be written: they go beside the build's other temporary files */ }
     }
     tempAppDir = host.makeTempDir("lith-app-");

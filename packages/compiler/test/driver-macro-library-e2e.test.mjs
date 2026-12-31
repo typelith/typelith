@@ -56,7 +56,7 @@ describe('the cached macro library', { skip: process.platform === 'win32' && 're
     for (const file of made) {
       assert.equal(basename(file), digest(file) + '.so');
       assert.equal(statSync(file).mode & 0o777, 0o600);
-      assert.equal(statSync(dirname(file)).mode & 0o077, 0);
+      assert.equal(statSync(join(cache, 'lith-tier0')).mode & 0o077, 0);
     }
   });
 

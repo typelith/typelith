@@ -300,6 +300,43 @@ export function addStats(into: Record<Tier, TierStats>, from: Readonly<Record<Ti
   }
 }
 
+/**
+ * The cache root, if what lith keeps in it can be trusted. Programs that are linked and run come out of lith-tier0, so this
+ * one check of the directory that lith makes covers all of them; the root is the user's and is not changed. Who can write the
+ * root can still swap lith-tier0 in the middle of a build: their own one is refused at the next open. Undefined: build
+ * without a cache. Windows has no owner or mode to ask: the directory's ACL decides there.
+ */
+export function usableCacheDir(host: Pick<DriverHost, "platform" | "mkdirp" | "keepPrivate" | "join" | "exists" | "cacheFs">, dir: string, warn: (text: string) => void): string | undefined {
+  if (host.platform === "win32") return dir;
+  const held = host.join(dir, "lith-tier0");
+  try {
+    host.mkdirp(dir);
+    host.mkdirp(held, 0o700);
+  } catch {
+    if (!host.exists(held)) return dir; // nothing there to read, and the store reports what it cannot write
+  }
+  const aside = host.cacheFs.temp(held);
+  let access: ReturnType<DriverHost["keepPrivate"]>;
+  try {
+    access = host.keepPrivate(held, aside);
+  } catch {
+    // another process set it aside at this moment: look once more at what is there now
+    try {
+      host.mkdirp(held, 0o700);
+      access = host.keepPrivate(held, aside);
+    } catch { access = "refused"; }
+  }
+  if (access === "refused") {
+    warn(`lith: ${held} belongs to another user or cannot be closed to others: building without the cache\n`);
+    return undefined;
+  }
+  if (access === "was-open") {
+    host.mkdirp(held, 0o700);
+    warn(`lith: other users could write ${held}: it is set aside as ${aside}, and the cache starts empty\n`);
+  }
+  return dir;
+}
+
 /** Opens according to the environment: LITH_CACHE_VERIFY=1 turns on verification. The host is written as one Pick: an intersection of object types is outside the subset model. */
 export function openTier0(host: Pick<DriverHost, CacheFsMember | "env">, cacheDir: string, warn?: (text: string) => void): Tier0Store {
   return new Tier0Store(host, cacheDir, host.env("LITH_CACHE_VERIFY") === "1", Number(host.env("LITH_CACHE_MAX_GB")), warn);

@@ -35,10 +35,16 @@ const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 export const treeMemoStats = { fileReads: 0 };
 const memoTree = statMemo({
   stat: (path) => statSync(path),
-  read: (path) => { try { return readFileSync(path, "utf8"); } catch { return undefined; } },
+  read: (path) => {
+    try {
+      // as host-native: a record of a directory that others could write is not believed
+      const held = statSync(join(path, "..", "..")), uid = process.getuid?.();
+      return uid !== undefined && (held.uid !== uid || held.mode & 0o022) ? undefined : readFileSync(path, "utf8");
+    } catch { return undefined; }
+  },
   write: (path, text) => {
     try {
-      mkdirSync(dirname(path), { recursive: true });
+      mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
       writeFileAtomicSync(path, text);
     } catch { /* a cache root that cannot be written costs only the record */ }
   },
@@ -46,7 +52,7 @@ const memoTree = statMemo({
   now: () => Date.now(),
 }, () => {
   try {
-    return join(defaultCacheDir(), "host-hashes");
+    return join(defaultCacheDir(), "lith-tier0", "host-hashes");
   } catch {
     return undefined;
   }
