@@ -309,6 +309,32 @@ function decodeProgram(bytes: Uint8Array): MacroProgram {
   return { hasFinalizers, library, graph: { files, hash } };
 }
 
+/** After this a build goes on by itself: whoever holds the turn may hang. */
+const TURN_LIMIT_MS = 600_000;
+
+/**
+ * Waits until no other build makes the program `key`, and gives what ends this build's own turn. Compiling it takes a gigabyte, and builds that
+ * start together (tests of a folder, a monorepo) would each do it. The lock is the system's and goes with its process. Without a lock, in a cache
+ * that cannot be written, the build only does the work again.
+ */
+export async function programTurn(host: CliHost, store: Tier0Store, key: Sha256Hex): Promise<() => void> {
+  const none = (): void => {}, dir = host.join(store.root, "locks"), file = host.join(dir, key);
+  const locks = store.verify ? undefined : host.watchSupport;
+  if (locks === undefined) return none;
+  try {
+    host.mkdirp(dir);
+    const probe = host.cacheFs.temp(file);
+    host.writeFile(probe, "");
+    host.cacheFs.remove(probe);
+  } catch { return none; }
+  const library = locks.library();
+  for (const limit = host.now() + TURN_LIMIT_MS; host.exists(library) && host.now() < limit;) {
+    try { return locks.acquireDevSession(library, file); } catch { /* another build has it */ }
+    await new Promise<void>(resolve => { setTimeout(resolve, 100); });
+  }
+  return none;
+}
+
 export function loadProgram(store: Tier0Store, key: Sha256Hex): MacroProgram | undefined {
   if (store.verify) return undefined;
   return store.getWith("macro", key, decodeProgram);

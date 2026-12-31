@@ -1,12 +1,13 @@
 // The macro program of the native lith is a cached shared library that the compiler loads: what a build does when the file is
 // being made by another build, was cut, or holds a macro that throws.
 import assert from 'node:assert/strict';
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { factoryArchive } from './support/factory-archive.mjs';
 import { COLD_START_MS } from './support/watch-process.mjs';
 import { nativeLith } from '../../../tools/lib/native-lith.mjs';
@@ -33,8 +34,11 @@ const GREET = 'import { TY_STRING, defineMacro, type TirMacroContext } from "@ty
 const run = (command, args, env) => new Promise(resolve => execFile(command, args, { env, maxBuffer: 16 << 20 },
   (error, stdout, stderr) => resolve({ status: error === null ? 0 : error.code ?? error.signal, stdout, stderr })));
 let archive;
-const build = (dir, output) => run(nativeLith(), ['build', join(dir, 'main.ts'), '--jobs', '2', '--cache-dir', cache, '-o', join(dir, output)],
-  { ...process.env, LITH_LIBLITH_A: archive ??= factoryArchive() });
+const command = (dir, output, into) => [nativeLith(), ['build', join(dir, 'main.ts'), '--jobs', '2', '--cache-dir', into, '-o', join(dir, output)],
+  { ...process.env, LITH_TIMING: '1', LITH_LIBLITH_A: archive ??= factoryArchive() }];
+const build = (dir, output, into = cache) => run(...command(dir, output, into));
+/** How many of the builds compiled the macro program. */
+const compiled = results => results.filter(({ stderr }) => stderr.includes('macro timing (cold)')).length;
 const libraries = () => readdirSync(cache, { recursive: true }).filter(name => name.endsWith('.so')).map(name => join(cache, name));
 const digest = file => createHash('sha256').update(readFileSync(file)).digest('hex');
 async function prints(dir, output) {
@@ -43,10 +47,11 @@ async function prints(dir, output) {
 }
 
 describe('the cached macro library', { skip: process.platform === 'win32' && 'requires Linux or macOS: no macro library has run on Windows' }, () => {
-  test('two builds that make it at once both load a whole one, which only its owner can read', { timeout: COLD_START_MS * 2 }, async () => {
+  test('of six builds that need it at once one makes it, and only its owner can read it', { timeout: COLD_START_MS * 2 }, async () => {
     const dir = app('greet-app', GREET);
-    const results = await Promise.all([build(dir, 'one'), build(dir, 'two')]);
+    const results = await Promise.all(['one', 'two', '3rd', '4th', '5th', '6th'].map(output => build(dir, output)));
     for (const result of results) assert.equal(result.status, 0, result.stderr);
+    assert.equal(compiled(results), 1);
     await prints(dir, 'one');
     await prints(dir, 'two');
     const made = libraries();
@@ -56,6 +61,41 @@ describe('the cached macro library', { skip: process.platform === 'win32' && 're
       assert.equal(statSync(file).mode & 0o777, 0o600);
       assert.equal(statSync(join(cache, 'lith-tier0')).mode & 0o077, 0);
     }
+  });
+
+  test('a build that is killed while it makes the program holds nobody up', { timeout: COLD_START_MS * 2 }, async () => {
+    const dir = app('killed-app', GREET), into = join(root, 'cache-killed'), locks = join(into, 'lith-tier0/v3/locks');
+    const [file, args, env] = command(dir, 'killed', into), first = spawn(file, args, { env, stdio: 'ignore' }), gone = new Promise(done => first.once('exit', done));
+    while (!existsSync(locks) || readdirSync(locks).length === 0) {
+      assert.equal(first.exitCode, null, 'it ended without a lock');
+      await sleep(10);
+    }
+    const others = Promise.all([build(dir, 'seven', into), build(dir, 'eight', into)]);
+    await sleep(500);
+    assert.equal(first.exitCode, null, 'it still compiles');
+    first.kill('SIGKILL');
+    await gone;
+    const results = await others;
+    for (const result of results) assert.equal(result.status, 0, result.stderr);
+    assert.equal(compiled(results), 1);
+  });
+
+  test('builds of a macro that does not compile all say so, one after the other', { timeout: COLD_START_MS * 2 }, async () => {
+    const dir = app('broken-app', GREET.replace('"expanded"', '3'));
+    for (const result of await Promise.all([build(dir, 'nine'), build(dir, 'ten')])) {
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, /TS2345/);
+    }
+  });
+
+  test('without a place for the lock a build does not wait', { timeout: COLD_START_MS * 2, skip: process.getuid?.() === 0 && 'root writes everywhere' }, async () => {
+    const dir = app('locked-app', GREET), into = join(root, 'cache-closed'), locks = join(into, 'lith-tier0/v3/locks');
+    mkdirSync(locks, { recursive: true });
+    for (const closed of [into, join(into, 'lith-tier0'), locks]) chmodSync(closed, closed === locks ? 0o500 : 0o700);
+    const result = await build(dir, 'eleven', into);
+    chmodSync(locks, 0o700);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(compiled([result]), 1);
   });
 
   test('a library that was cut is not loaded: the program is built again', { timeout: COLD_START_MS * 2 }, async () => {

@@ -329,8 +329,6 @@ export class BackendStageError extends Error {
 }
 
 export interface CodegenInput {
-  /** ORC resolves every relocation and cannot discard unused sections like lld. */
-  readonly linker?: "orc" | "lld";
   readonly llvmLevel?: LlvmOptLevel;
   readonly frontend: BackendInput;
   readonly host: DriverHost;
@@ -376,7 +374,7 @@ function llvmSettings(input: CodegenInput): { spec: MachineSpec; pipeline: strin
 /** HIR to all .o files (no linking): throws BackendStageError on failure. */
 export async function compileDevObjects(input: CodegenInput): Promise<CodegenResult> {
   input.host.mkdirp(input.workDir);
-  if (input.pool && !input.lowerMir && input.linker !== "orc") return compilePooled(input, input.pool);
+  if (input.pool && !input.lowerMir) return compilePooled(input, input.pool);
   let archive: InlineArchive | undefined;
   if (input.lowerMir && input.toolchain.liblith !== undefined) {
     if (!input.llvm) throw new Error("release bitcode preparation requires the build LLVM context");
@@ -384,7 +382,7 @@ export async function compileDevObjects(input: CodegenInput): Promise<CodegenRes
       input.objCache && { store: input.objCache.store, version: input.objCache.objVersion });
   }
   const plan = emitting(() => emissionPlan(input.frontend, input.manifest, input.lowerMir ?? lowerProgramDev,
-    { provider: input.intlData, workDir: input.workDir }, input.linker === "orc" || !!input.lowerMir));
+    { provider: input.intlData, workDir: input.workDir }, !!input.lowerMir));
   return compileUnitsPooled(input, input.pool ?? callingThread(input), plan, archive);
 }
 

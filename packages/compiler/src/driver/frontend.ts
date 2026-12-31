@@ -11,7 +11,7 @@ import { InProcessMacroExpander, fileEntry, macroRegistryOf, type MacroEntry, ty
 import { isPathUnderDir, packageRootKey, posixDirname, posixNormalize, posixRelative } from "../fe/spec/module-keys.ts";
 import { encodeWtf8 } from "../hir/wire/wtf8.ts";
 import { cacheVersions, objKey, hashParts, type CacheVersions } from "./cache/keys.ts";
-import { digestReads, keyedDirs, loadProgram, macroProgramHash, saveProgram, programKey, programSources, sourceReads, findLinked, saveLinked, type MacroProgram, type ProgramGraph, type SourceReads } from "./cache/program.ts";
+import { digestReads, keyedDirs, loadProgram, macroProgramHash, saveProgram, programKey, programSources, sourceReads, findLinked, saveLinked, programTurn, type MacroProgram, type ProgramGraph, type SourceReads } from "./cache/program.ts";
 import type { WatchInputs } from "./watch/watch-paths.ts";
 import { openTier0 } from "./cache/store.ts";
 import { ENTRY_PROJECT_DESCRIBE, writeEntryProject } from "./project/entry-project.ts";
@@ -166,6 +166,7 @@ export async function prepareMacros(
   };
   const llvm = host.openLlvm();
   lap("openLlvm");
+  let release = (): void => {};
   let program: LoadedProgram | undefined;
   let workerPool: MacroWorkerPool | undefined;
   try {
@@ -182,23 +183,30 @@ export async function prepareMacros(
     const bKey = programKey("macro", versions, primary ? primary.sha256 : host.fileSha256(toolchain.liblith), toolchain,
       [...packageHashes.sort(), ...packages.flatMap((p) => [p.name, ...p.exports])]);
 
-    const saved = bundleCache === undefined ? undefined : loadProgram(bundleCache, bKey);
-    // the key covers the packages' directories; the program also compiled the packages they import: still the same files?
-    let cached: Omit<MacroProgram, "graph"> | undefined = saved !== undefined && sources.matches(saved.graph) ? saved : undefined;
-    lap("bundleGet");
     const native = host.macros;
-    // The library is code: it is loaded only if the file still is what was linked, from a directory that is ours
-    if (cached !== undefined && bundleCache !== undefined) {
-      const file = findLinked(host, bundleCache, "macro", cached.library);
-      if (file !== undefined) program = loadLibrary(host, path => native.load(path), file, cached.library);
-      if (program === undefined) cached = undefined;
+    let cached: Omit<MacroProgram, "graph"> | undefined;
+    let graph: ProgramGraph | undefined;
+    const lookUp = (): void => {
+      const saved = bundleCache === undefined ? undefined : loadProgram(bundleCache, bKey);
+      // the key covers the packages' directories; the program also compiled the packages they import: still the same files?
+      if (bundleCache === undefined || saved === undefined || !sources.matches(saved.graph)) return;
+      // The library is code: it is loaded only if the file still is what was linked, from a directory that is ours
+      const file = findLinked(host, bundleCache, "macro", saved.library);
+      if (file !== undefined) program = loadLibrary(host, path => native.load(path), file, saved.library);
+      if (program !== undefined) { cached = saved; graph = saved.graph; }
+    };
+    lookUp();
+    lap("bundleGet");
+    if (cached === undefined && bundleCache !== undefined) {
+      release = await programTurn(host, bundleCache, bKey);
+      lookUp(); // what the build that had its turn before has made
+      lap("turn");
     }
-    let graph: ProgramGraph | undefined = cached === undefined ? undefined : saved!.graph;
     /** The files read by a build whose graph cannot be told. */
     let untold: string[] = [];
     const cold = cached === undefined;
     if (cached === undefined) {
-      // Cold build of closed-world macro_worker_main.ts (100% ordinary dev build, ZERO #ffi, ZERO double the checker).
+      // An ordinary development build of macro_worker_main.ts: the next set of macros finds the objects of its modules in the cache.
       const workDir = host.makeTempDir("lith-macro-worker-");
       try {
         const proj = writeMacroWorkerProject(host, workDir, host.baseTsconfig, host.compilerSrc, packages);
@@ -229,7 +237,6 @@ export async function prepareMacros(
         const objWorkDir = host.join(workDir, "obj");
         const { units, objects: objPaths } = await compileDevObjects({
           frontend: macroFe,
-          linker: "orc",
           host,
           llvm,
           toolchain,
@@ -237,6 +244,7 @@ export async function prepareMacros(
           workDir: objWorkDir,
           objCache,
           pool: codegenPool,
+          // Not 0: that is built in half the time, but each edit of a module then waits twice as long for its macros
           llvmLevel: 1,
           // a macro program runs in this process and reads its Intl data: there is nothing to link into it
           intlData: (groups) => {
@@ -265,6 +273,7 @@ export async function prepareMacros(
         host.removeDir(workDir);
       }
     }
+    release();
     lap(cold ? "coldBuild" : "load");
     if (host.env("LITH_TIMING") === "1") host.stderr(`macro timing (${cold ? "cold" : "warm"}): ${laps.join(", ")}\n`);
     workerPool = new MacroWorkerPool(
@@ -289,6 +298,7 @@ export async function prepareMacros(
       },
     };
   } catch (e) {
+    release();
     try {
       await workerPool?.close();
       try {
