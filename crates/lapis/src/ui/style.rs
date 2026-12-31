@@ -316,7 +316,7 @@ impl UiStyle {
 
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct StyleCond {
     pub phase: u8,
     pub req_container: u32,
@@ -378,6 +378,9 @@ fn word(v: f64) -> u32 {
 
 const STYLE_CAPACITY: usize = u16::MAX as usize;
 
+/// The condition numbers that lead a record: those of [`StyleCond`], in the order `register` reads them.
+const CONDITIONS: u32 = 9;
+
 fn table_count(v: f64) -> Result<usize, &'static str> {
     if v.fract() != 0.0 || v < 0.0 || v > u32::MAX as f64 {
         return Err("invalid style table count");
@@ -386,7 +389,8 @@ fn table_count(v: f64) -> Result<usize, &'static str> {
 }
 
 impl UiStyle {
-    /// Input is the compiler's FIELDS table; a bad table is rejected without partially replacing the old one.
+    /// `data` is `StyleRegistry.table()` of packages/lapis-compiler/src/style.ts, which describes the layout; a bad table is rejected
+    /// without partially replacing the old one.
     pub fn register(&mut self, data: &[f64]) -> Result<(), &'static str> {
         // Append envelope precedes the ordinary table. Each base is an optimistic
         // check against the live session, including inline calc allocations.
@@ -406,37 +410,25 @@ impl UiStyle {
         } else {
             (data, 0, 0)
         };
-        if data.len() < TABLE_HEADER as usize {
-            return Err("short style header");
+        let n = table_count(*data.first().ok_or("short style header")?)?;
+        let screens = data.get(1..6).ok_or("short style header")?;
+        let count = table_count(*data.get(6).ok_or("short container header")?)?;
+        if count > 31 {
+            return Err("invalid container count");
         }
-        // -8: records carry a ninth condition, the data-state value id (plan S6.2 (b)); emitted only when a record uses one.
-        let stated = data[0] == -8.0;
-        let phased = stated || data[0] == -6.0;
-        let themed = phased || data[0] == -4.0;
-        let extended = themed || data[0] == -2.0;
-        let (n, start, screens, containers) = if extended {
-            let count = *data.get(7).ok_or("short container header")?;
-            if !count.is_finite() || count < 0.0 || count > 31.0 || count.fract() != 0.0 {
-                return Err("invalid container count");
-            }
-            let end = 8 + count as usize;
-            let sizes = data.get(8..end).ok_or("short container sizes")?;
-            if sizes.iter().any(|v| !v.is_finite() || *v < 0.0) {
-                return Err("invalid container size");
-            }
-            (table_count(data[1])?, end, &data[2..7], sizes.to_vec())
-        } else {
-            (table_count(data[0])?, 6, &data[1..6], Vec::new())
-        };
-        let mut start = start;
+        let mut start = 7 + count;
+        let containers = data.get(7..start).ok_or("short container sizes")?.to_vec();
+        if containers.iter().any(|v| !v.is_finite() || *v < 0.0) {
+            return Err("invalid container size");
+        }
+        let colors = colors(data, &mut start)?;
         let mut tokens = Vec::new();
-        let colors = if themed { Some(colors(data, &mut start)?) } else { None };
         let token_base = if append { self.tokens.len() } else { 0 };
         let base = if append { self.styles.len() } else { 0 };
         if n > STYLE_CAPACITY - base {
             return Err("lapis: 65535 style capacity exhausted, restart the session");
         }
-        if append && (data.iter().any(|v| !v.is_finite()) || !extended
+        if append && (data.iter().any(|v| !v.is_finite())
             || (base > 0 && (self.breakpoints.as_ref().map(|b| b.as_slice()) != Some(screens)
                 || self.containers != containers))) {
             return Err("invalid style values or changed theme");
@@ -448,9 +440,7 @@ impl UiStyle {
         let mut at = start + n;
         let mut hi_used = 0;
         let mut starting_used = false;
-        let conditions = if stated { 9 } else if phased { 8 } else if extended { 7 } else { 5 };
-        let fields = if extended { STYLE_FIELDS as usize } else { 123 };
-        let stride = conditions + fields;
+        let stride = (CONDITIONS + STYLE_FIELDS) as usize;
         for &count in &data[start..start + n] {
             let count = table_count(count)?;
             if count > (data.len() - at) / stride {
@@ -458,27 +448,21 @@ impl UiStyle {
             }
             let mut records = Vec::with_capacity(count);
             for _ in 0..count {
-                let range = if themed { TokenRange::decode(data, &mut at, token_base, colors.as_ref().map_or(0, Vec::len), &mut tokens)? } else { TokenRange::default() };
+                let range = TokenRange::decode(data, &mut at, token_base, colors.len(), &mut tokens)?;
                 if stride > data.len() - at { return Err("short style record"); }
-                let c = &data[at..at + conditions];
-                // The old rank bit is accepted only at the archive boundary.
-                let legacy = !phased && c[2] >= STARTING_RANK;
-                let phase = if phased {
-                    match c[7] { 0.0 => 0, 1.0 => 1, 2.0 => 2, _ => return Err("invalid style phase") }
-                } else { u8::from(legacy) };
+                let (c, fields) = data[at..at + stride].split_first_chunk::<{ CONDITIONS as usize }>().unwrap();
+                if !matches!(c[7], 0.0 | 1.0 | 2.0) { return Err("invalid style phase"); }
+                if c[8].fract() != 0.0 || !(0.0..=u16::MAX as f64).contains(&c[8]) { return Err("invalid data-state condition"); }
                 let cond = StyleCond {
-                    phase,
                     req: word(c[0]),
                     forbid: word(c[1]),
-                    rank: if legacy { c[2] - STARTING_RANK } else { c[2] },
+                    rank: c[2],
                     req2: word(c[3]),
                     forbid2: word(c[4]),
-                    req_container: if extended { word(c[5]) } else { 0 },
-                    forbid_container: if extended { word(c[6]) } else { 0 },
-                    state_eq: if stated {
-                        if c[8].fract() != 0.0 || !(0.0..=u16::MAX as f64).contains(&c[8]) { return Err("invalid data-state condition"); }
-                        c[8] as u16
-                    } else { 0 },
+                    req_container: word(c[5]),
+                    forbid_container: word(c[6]),
+                    phase: c[7] as u8,
+                    state_eq: c[8] as u16,
                 };
                 if append && (((cond.req | cond.forbid) as u64 >> (ATTR_BIT0 as usize + attrs)) != 0
                     || ((cond.req2 | cond.forbid2) as u64 >> (GROUP_BIT0 as usize + groups)) != 0
@@ -489,9 +473,7 @@ impl UiStyle {
                 }
                 hi_used |= cond.req2 | cond.forbid2;
                 starting_used |= cond.phase == 1;
-                let mut values = [0.0; STYLE_FIELDS as usize];
-                values[..fields].copy_from_slice(&data[at + conditions..at + stride]);
-                records.push(StyleRecord { tokens: range, cond, props: StyleProps::decode(&values) });
+                records.push(StyleRecord { tokens: range, cond, props: StyleProps::decode(fields.try_into().unwrap()) });
                 at += stride;
             }
             styles.push(records);
@@ -548,10 +530,8 @@ impl UiStyle {
                 }
             }
             // All checks precede publication. Keep old records and live IDs intact.
-            if let Some(c) = colors {
-                if !self.tokens.is_empty() && c != self.colors { return Err("changed append palette"); }
-                self.colors = c;
-            }
+            if !self.tokens.is_empty() && colors != self.colors { return Err("changed append palette"); }
+            self.colors = colors;
             self.tokens.extend(tokens);
             self.styles.extend(styles);
             self.breakpoints = Some(screens.try_into().unwrap());
@@ -567,7 +547,7 @@ impl UiStyle {
             return Ok(());
         }
         self.tokens = tokens;
-        self.colors = colors.unwrap_or_default();
+        self.colors = colors;
         self.styles = styles;
         self.breakpoints = Some(screens.try_into().unwrap());
         self.containers = containers;
@@ -758,13 +738,9 @@ impl UiStyle {
             self.units(dst);
         }
     }
-    /// 4 numbers per predicate, or — after a leading -5 — 5 (the fifth is a data-state value id; plan S6.2 (b)).
+    /// 5 numbers per predicate, in the order of `groups`.
     pub fn register_groups(&mut self, data: &[f64]) {
-        let (data, stride) = if data.first() == Some(&-5.0) { (&data[1..], 5) } else { (data, 4) };
-        self.groups = data
-            .chunks_exact(stride)
-            .map(|g| [word(g[0]), word(g[1]), word(g[2]), word(g[3]), if stride == 5 { word(g[4]) } else { 0 }])
-            .collect();
+        self.groups = data.as_chunks::<5>().0.iter().map(|g| g.map(word)).collect();
     }
     pub fn group_count(&self) -> u32 {
         self.groups.len() as u32
@@ -971,6 +947,8 @@ pub(crate) fn paint_key(positioned: bool, z: f32) -> i64 {
 
 #[cfg(test)]
 mod incremental_tests;
+#[cfg(test)]
+pub(crate) mod test_tables;
 
 impl UiStyle {
     /// A registered style's unconditioned record, as registered.

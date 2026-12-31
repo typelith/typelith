@@ -147,7 +147,6 @@
     {"name": "ANIM_ENTER", "type": "u32", "expr": "5u32"},
     {"name": "ANIM_EXIT", "type": "u32", "expr": "6u32"},
     {"name": "KF_BASE", "type": "u32", "expr": "16u32"},
-    {"name": "STARTING_RANK", "type": "f64", "expr": "(2147483648u32) as f64"},
     {"name": "S_HOVER", "type": "u32", "expr": "1u32 << 0u32"},
     {"name": "S_ACTIVE", "type": "u32", "expr": "1u32 << 1u32"},
     {"name": "S_FOCUS", "type": "u32", "expr": "1u32 << 2u32"},
@@ -192,8 +191,6 @@
     {"name": "REL_CALC", "type": "u32", "expr": "8u32"},
     {"name": "REL_GAP", "type": "u32", "expr": "16u32"},
     {"name": "FONT_SCALE_MIN", "type": "f64", "expr": "0.5"},
-    {"name": "COND_FIELDS", "type": "u32", "expr": "5u32"},
-    {"name": "TABLE_HEADER", "type": "u32", "expr": "6u32"},
     {"name": "SHADOW_CUSTOM", "type": "u32", "expr": "3u32"},
     {"name": "SHADOW_COLOR", "type": "u32", "expr": "0x00000040u32"}
   ],

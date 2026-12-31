@@ -458,7 +458,7 @@ fn anchor_delta(
 #[cfg(test)]
 mod anchoring_tests {
     use super::*;
-    use crate::ui::style::{M_OVERFLOWANCHOR, StyleProps};
+    use crate::ui::style::{M_OVERFLOWANCHOR, StyleProps, test_tables::class_table};
 
     fn fixture(mode: u8) -> (Ui, i64, Vec<i64>, ScrollState) {
         let mut ui = Ui::default();
@@ -467,12 +467,7 @@ mod anchoring_tests {
             overflow_anchor: mode,
             ..StyleProps::default()
         };
-        let mut table = vec![
-            -2.0, 2.0, 640.0, 768.0, 1024.0, 1280.0, 1536.0, 0.0, 0.0, 1.0,
-        ];
-        table.extend([0.0; 7]);
-        table.extend(p.fields());
-        ui.register_styles(&table).unwrap();
+        ui.register_styles(&class_table(&[p])).unwrap();
         let root = ui.create_element(1);
         ui.set_style(root, 1);
         ui.set_style_value(root, 35, 1, 1.0);

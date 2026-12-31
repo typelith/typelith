@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { transform, TransformError, CollectionError } from '../dist/lapis-compiler/src/transform.js';
 import { webAtoms } from '../dist/lapis-compiler/src/css.js';
 import { StyleRegistry, UiClassConflictError, UiStyleError, propertyBits, onlyBit, conditionKey, mergeProps, FIELDS, BIT, BIT2, BIT4, fontFamilyField, CURSOR, webOf } from '../dist/lapis-compiler/src/style.js';
+import { tableRecords } from './support/style-table.mjs';
 import { readFileSync } from 'node:fs';
 import { parseTheme, parseColor as themeColor, ThemeError } from '../dist/lapis-compiler/src/theme.js';
 import { parseColor as styleColor } from '../dist/lapis-compiler/src/style-props.js';
@@ -366,14 +367,10 @@ test('text-align: record field, conflicts, variants, Web CSS; only text-justify 
   assert.deepEqual([merged.textAlign, webOf(merged)], [0, { 'text-align': 'justify' }]);
   mergeProps(merged, reg.token('text-right', 'x')[0].props);
   assert.deepEqual([merged.textAlign, webOf(merged)], [2, undefined]);
-  // the native serialization carries the field (extended table: it is past the short record)
-  const fresh = new StyleRegistry();
-  fresh.styleOf('text-center');
-  const table = fresh.table();
-  assert.equal(table[0], -2);
-  const records = table.slice(8 + fresh.scales.containers.size + fresh.styles.length);
-  assert.equal(records.length, 7 + FIELDS.length);
-  assert.equal(records[7 + FIELDS.indexOf('textAlign')], 1);
+  // the native table carries the field
+  const fresh = new StyleRegistry(), centered = fresh.styleOf('text-center');
+  assert.equal(tableRecords(fresh, centered).length, 1);
+  assert.equal(tableRecords(fresh, centered)[0].props.textAlign, 1);
   // Web: one atom per (variant, property); variants and later-wins merge as for any class
   const ctx = createContext();
   tx('const v=<View class={["text-left md:text-center", on.value && "text-right"]}/>;', ctx);
@@ -895,10 +892,9 @@ test('pointer-events-none / auto: native field, conflicts, Web CSS, native colle
   assert.throws(() => reg.token('pointer-events-all', 'pointer-events-all'), UiStyleError);
   assert.throws(() => reg.checkLiteral('pointer-events-none pointer-events-auto'), UiClassConflictError);
   assert.doesNotThrow(() => reg.checkLiteral('pointer-events-none hover:pointer-events-auto disabled:pointer-events-none'));
-  // later wins across literals; the record goes into the extended native table
+  // later wins across literals; the native table carries the field
   assert.equal(reg.resolve('pointer-events-none')[0].props.pointerEvents, 1);
-  reg.styleOf('pointer-events-none');
-  assert.equal(reg.table()[0], -2);
+  assert.equal(tableRecords(reg, reg.styleOf('pointer-events-none'))[0].props.pointerEvents, 1);
   // Web CSS from the field
   const ctx = createContext();
   tx('const v=<View class="pointer-events-none"/>;const w=<View class="pointer-events-auto disabled:pointer-events-none"/>;', ctx);
@@ -926,8 +922,7 @@ test('visible / invisible: native field, conflicts, Web CSS, native collection s
   for (const bad of ['invisible-x', 'visible-1', 'collapse']) assert.throws(() => reg.token(bad, bad), UiStyleError, bad);
   assert.throws(() => reg.checkLiteral('visible invisible'), UiClassConflictError);
   assert.doesNotThrow(() => reg.checkLiteral('invisible group-hover:visible md:visible pointer-events-none'));
-  reg.styleOf('invisible');
-  assert.equal(reg.table()[0], -2);
+  assert.equal(tableRecords(reg, reg.styleOf('invisible'))[0].props.visibility, 1);
   const ctx = createContext();
   tx('const v=<View class="invisible"/>;const w=<View class="visible hover:invisible"/>;', ctx);
   const css = ctx.cssModule();
@@ -1230,7 +1225,8 @@ test('phases are independent of rank and state bits on both targets', () => {
   const end = reg.resolve('ending:opacity-25')[0];
   assert.deepEqual([end.phase,end.req,end.req2,end.rank], [2,0,0,0]);
   assert.throws(() => reg.resolve('starting:ending:opacity-0'), /contradictory/);
-  assert.equal(reg.table()[0], -6);
+  const records = tableRecords(reg, reg.styleOf('opacity-100 starting:opacity-0 ending:opacity-25'));
+  assert.deepEqual(records.map(r => [r.phase, r.props.opacity]), [[0, 1], [1, 0], [2, 0.25]]);
   tx('const v=<View class="opacity-100 starting:opacity-0 ending:opacity-25"/>;',ctx);
   assert.match(ctx.cssModule(), /@starting-style/);
   assert.match(ctx.cssModule(), /:where\(\[data-ending\]\)/);

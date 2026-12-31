@@ -3,7 +3,8 @@
 // merge, conflict units, Web declarations and table serialization must all treat mask4 like the other three words.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BIT4, FIELDS, SHORT_FIELDS, StyleRegistry, emptyProps, mergeProps, onlyBit, propertyBits, serialize } from '../dist/lapis-compiler/src/style.js';
+import { BIT4, FIELDS, StyleRegistry, emptyProps, mergeProps, onlyBit, propertyBits, serialize } from '../dist/lapis-compiler/src/style.js';
+import { tableRecords } from './support/style-table.mjs';
 
 // A probe bit stands in for a family field until the first family claims a real mask4 bit.
 function withProbe(fn) {
@@ -13,8 +14,7 @@ function withProbe(fn) {
 }
 
 const M4 = FIELDS.indexOf('mask4');
-test('mask4 is a record field past the short record and serializes with the record', () => {
-  assert.ok(M4 >= SHORT_FIELDS);
+test('mask4 is a record field and serializes with the record', () => {
   const p = emptyProps();
   p.mask4 = (1 << 29) >>> 0;
   assert.equal(serialize(p)[M4], p.mask4);
@@ -42,15 +42,11 @@ test('merge ORs mask4 like the other words', () => {
   assert.equal(dst.mask4, ((1 << 31) | 1) >>> 0);
 });
 
-test('a record that only sets mask4 is written to the extended table', () => {
+test('a record that only sets mask4 is written to the table', () => {
   const reg = new StyleRegistry();
   const id = reg.styleOf('flex');
-  assert.notEqual(reg.table()[0], -2);
+  assert.equal(tableRecords(reg, id)[0].props.mask4, 0);
   reg.styles[id].recs[0].props.mask4 = 1;
-  const table = reg.table();
-  assert.equal(table[0], -2);
-  // header (-2, count, 5 screens, container count, container sizes) + record counts, then [7 conditions + all fields] per record
-  const records = table.slice(8 + reg.scales.containers.size + reg.styles.length);
-  assert.equal(records.length, 7 + FIELDS.length);
-  assert.equal(records[7 + M4], 1);
+  const [record, ...more] = tableRecords(reg, id);
+  assert.deepEqual([record.props.mask4, more.length], [1, 0]);
 });

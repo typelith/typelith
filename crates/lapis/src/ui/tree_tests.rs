@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::style::test_tables::style_table;
 use std::{cell::RefCell, rc::Rc};
 #[test]
 fn markers_preserve_mount_order_without_layout_hit_or_frame_nodes() {
@@ -282,15 +283,11 @@ fn image_intrinsic_ratio_and_release_on_remove() {
 }
 
 pub(crate) fn capability_table(rows: &[(u32, u32, StyleProps)]) -> Vec<f64> {
-    // Version 2, one query threshold (100px), empty style followed by one record
-    // per style. Container condition bits are independent of state/group bits.
-    let mut data = vec![-2.0, (rows.len() + 1) as f64, 640.0, 768.0, 1024.0, 1280.0, 1536.0, 1.0, 100.0, 0.0];
-    data.extend(std::iter::repeat_n(1.0, rows.len()));
-    for (req, forbid, props) in rows {
-        data.extend([0.0, 0.0, 0.0, 0.0, 0.0, *req as f64, *forbid as f64]);
-        data.extend(props.fields());
-    }
-    data
+    // One query threshold (100px); container condition bits are independent of state and group bits.
+    let styles = rows.iter().map(|(req, forbid, props)| {
+        vec![(StyleCond { req_container: *req, forbid_container: *forbid, ..StyleCond::default() }, props.clone())]
+    });
+    style_table(&[100.0], &styles.collect::<Vec<_>>())
 }
 fn container_props() -> StyleProps {
     StyleProps { mask3: M_CONTAINERTYPE, container_type: 1, ..StyleProps::default() }
@@ -333,7 +330,7 @@ fn container_queries_nearest_incremental_and_no_ancestor() {
     u.layout(root, 200.0, 300.0);
     assert_eq!(u.node_box(direct)[2], 70.0);
     let mut replacement = capability_table(&[(0, 0, container_props()), (0x8000_0001, 0, query_props())]);
-    replacement[8] = 250.0;
+    replacement[7] = 250.0;
     u.register_styles(&replacement).unwrap();
     u.layout(root, 200.0, 300.0);
     assert_eq!(u.node_box(direct)[2], 200.0);
@@ -1210,17 +1207,12 @@ fn line_clamp_caps_the_line_count_through_the_font_key() {
     assert_eq!(u.text_lines(&t, 200.0, 16.0, (400 + (PRE_LINE << PRE_SHIFT)) as f64)[0], 3.0);
     assert_eq!(u.text_lines(&t, 200.0, 16.0, (400 + (PRE_LINE << PRE_SHIFT)) as f64 + (2u64 << CLAMP_SHIFT) as f64)[0], 2.0);
 }
-/// Extended style table whose styles have several records: (req, rank, props) each.
+/// Styles of several records: (req, rank, props) each.
 fn ranked_table(styles: &[&[(u32, f64, StyleProps)]]) -> Vec<f64> {
-    let mut data = vec![-2.0, (styles.len() + 1) as f64, 640.0, 768.0, 1024.0, 1280.0, 1536.0, 0.0, 0.0];
-    data.extend(styles.iter().map(|s| s.len() as f64));
-    for recs in styles {
-        for (req, rank, props) in recs.iter() {
-            data.extend([*req as f64, 0.0, *rank, 0.0, 0.0, 0.0, 0.0]);
-            data.extend(props.fields());
-        }
-    }
-    data
+    let styles = styles.iter().map(|records| {
+        records.iter().map(|(req, rank, props)| (StyleCond { req: *req, rank: *rank, ..StyleCond::default() }, props.clone())).collect()
+    });
+    style_table(&[], &styles.collect::<Vec<_>>())
 }
 #[test]
 fn single_corners_win_in_their_rank_and_a_later_rounded_resets_them() {

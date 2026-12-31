@@ -1,37 +1,12 @@
-use super::{extras::*, resolved::*, style::*};
+use super::{extras::*, resolved::*, style::{*, test_tables::{class_table, style_table}}};
 
 fn table(records: Vec<Vec<(StyleCond, StyleProps)>>) -> UiStyle {
-    // Field positions of the value table are also verified against compiler FIELDS by differential tests.
-    let mut data = vec![records.len() as f64, 640.0, 768.0, 1024.0, 1280.0, 1536.0];
-    data.extend(records.iter().map(|r| r.len() as f64));
-    for rs in records {
-        for (c, p) in rs {
-            data.extend([
-                c.req as f64,
-                c.forbid as f64,
-                c.rank,
-                c.req2 as f64,
-                c.forbid2 as f64,
-            ]);
-            data.extend(p.fields()[..123].iter().copied());
-        }
-    }
     let mut styles = UiStyle::default();
-    styles.register(&data).unwrap();
+    styles.register(&style_table(&[], &records)).unwrap();
     styles
 }
 fn cond(req: u32, rank: f64) -> StyleCond {
-    StyleCond {
-        phase: 0,
-        req,
-        rank,
-        req_container: 0,
-        forbid_container: 0,
-        forbid: 0,
-        req2: 0,
-        forbid2: 0,
-        state_eq: 0,
-    }
+    StyleCond { req, rank, ..StyleCond::default() }
 }
 
 #[test]
@@ -132,11 +107,10 @@ fn ranked_merge_conditions_starting_and_combine() {
     let mut c = a.clone();
     c.w = 30.0;
     let mut ui = table(vec![
-        vec![],
         vec![(cond(0, 0.0), a), (cond(S_HOVER, 1.0), b)],
         vec![
             (cond(0, 1.0), c.clone()),
-            (cond(0, STARTING_RANK), {
+            (StyleCond { phase: 1, ..StyleCond::default() }, {
                 c.w = 40.0;
                 c
             }),
@@ -164,7 +138,7 @@ fn ranked_merge_conditions_starting_and_combine() {
         w: 9.0,
         ..StyleProps::default()
     };
-    let ui = table(vec![vec![], vec![(req, p)]]);
+    let ui = table(vec![vec![(req, p)]]);
     for (lo, hi, yes) in [
         (S_HOVER, H_CHECKED, true),
         (0, H_CHECKED, false),
@@ -199,16 +173,7 @@ fn masks_replacement_and_group_union() {
 #[test]
 fn group_peer_predicates_and_environment() {
     let mut ui = UiStyle::default();
-    ui.register_groups(&[
-        0.0,
-        1.0,
-        S_HOVER as f64,
-        0.0,
-        1.0,
-        2.0,
-        0.0,
-        H_CHECKED as f64,
-    ]);
+    ui.register_groups(&[0., 1., S_HOVER as f64, 0., 0., 1., 2., 0., H_CHECKED as f64, 0.]);
     assert_eq!(ui.group_out(0, 1, S_HOVER, 0, 0), 1 << 8);
     assert_eq!(ui.group_out(1, 2, 0, H_CHECKED, 0), 1 << 9);
     assert_eq!(ui.group_out(0, 0, S_HOVER, 0, 0), 0);
@@ -220,7 +185,9 @@ fn group_peer_predicates_and_environment() {
     assert!(ui.set_env2(H_MOTION_REDUCE, u32::MAX));
     assert_eq!(ui.env2(), H_MOTION_REDUCE);
     assert_eq!(ui.screen_bits(768.0), 3 << 6);
-    ui.register(&[1.0, 1.0, 2.0, 3.0, 4.0, 5.0, 0.0]).unwrap();
+    let mut screens = style_table(&[], &[]);
+    screens[1..6].copy_from_slice(&[1.0, 2.0, 3.0, 4.0, 5.0]);
+    ui.register(&screens).unwrap();
     assert_eq!(ui.screen_bits(2.0), 3 << 6);
 }
 #[test]
@@ -315,10 +282,9 @@ fn decode_narrow_fields_and_float_bits() {
 #[test]
 fn register_replaces_calcs_keyframes_and_rejects_short_table() {
     let mut ui = UiStyle::default();
-    let mut t = vec![
-        1.0, 640.0, 768.0, 1024.0, 1280.0, 1536.0, 0.0, 1.0, 1.0, 2.0, 3.0, 4.0, 5.0, 1.0, 1.0,
-        6.0, 0.0, 1.0,
-    ];
+    let none = style_table(&[], &[]);
+    let mut t = none.clone();
+    t.extend([1.0, 1.0, 2.0, 3.0, 4.0, 5.0, 1.0, 1.0, 6.0, 0.0, 1.0]);
     t.extend([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
     ui.register(&t).unwrap();
     assert_eq!(ui.calc_term(0, 4), 5.0);
@@ -328,7 +294,7 @@ fn register_replaces_calcs_keyframes_and_rejects_short_table() {
     assert_eq!(ui.kf_at(999), 0.0);
     assert!(ui.register(&[3.0]).is_err());
     assert_eq!(ui.count(), 1);
-    ui.register(&t[..7]).unwrap();
+    ui.register(&none).unwrap();
     assert_eq!(ui.kf_start(0), -1);
     assert_eq!(ui.calc_term(0, 0), 0.0);
 }
@@ -437,20 +403,15 @@ fn input_hash_collisions_duplicates_and_growth() {
     assert_eq!(c.find([7, 0, 9]), DEFAULT_STYLE);
 }
 #[test]
-fn mask4_round_trips_through_the_extended_table_and_merges() {
-    // mask4 is the last record field and only extended tables (header -2) carry it; merging ORs it, and merge_text merges each family's fields.
+fn mask4_round_trips_through_the_table_and_merges() {
+    // Merging ORs it, and merge_text merges each family's fields.
     let a = StyleProps { mask4: 1 << 3, ..StyleProps::default() };
     let b = StyleProps { mask4: 1 << 30, ..StyleProps::default() };
-    // Id 0 is the empty style
-    let mut data = vec![-2.0, 3.0, 640.0, 768.0, 1024.0, 1280.0, 1536.0, 0.0, 0.0, 1.0, 1.0];
-    for p in [a, b] {
-        data.extend([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
-        let fields = p.fields();
-        assert_eq!(StyleProps::decode(&fields).mask4, p.mask4);
-        data.extend(fields.iter().copied());
+    for p in [&a, &b] {
+        assert_eq!(StyleProps::decode(&p.fields()).mask4, p.mask4);
     }
     let mut ui = UiStyle::default();
-    ui.register(&data).unwrap();
+    ui.register(&class_table(&[a, b])).unwrap();
     let mut d = StyleProps::reset();
     ui.merge_all(&mut d, &[1, 2], 0, 0);
     assert_eq!(d.mask4, (1 << 3) | (1 << 30));

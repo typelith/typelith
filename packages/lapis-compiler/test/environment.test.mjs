@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cssModule, webAtoms } from '../dist/lapis-compiler/src/css.js';
 import { BIT, StyleRegistry, UiStyleError, UiClassConflictError, propertyBits } from '../dist/lapis-compiler/src/style.js';
+import { tableRecords } from './support/style-table.mjs';
 
 test('environment padding retains each edge and extra points in native records', () => {
   const reg = new StyleRegistry();
@@ -81,8 +82,7 @@ test('token references stay separate from concrete colors and ordered overrides'
   assert.equal(merged[0].props.bg, 0x123456ff);
   assert.deepEqual(records[0].refs, [10*256+204]);
   assert.deepEqual(merged[0].refs, [11*65536+2*256,10*65536+3*256,15*65536+7*256]);
-  reg.styleOf('bg-primary/80');
-  assert.equal(reg.table()[0], -4);
+  assert.deepEqual(tableRecords(reg, reg.styleOf('bg-primary/80'))[0].refs, [10*256+204]);
 });
 
 test('semantic alpha uses the same 8-bit multiplier on Web and native', () => {

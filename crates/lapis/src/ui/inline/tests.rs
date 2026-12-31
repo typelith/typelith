@@ -5,17 +5,8 @@ use super::paint::UNDERLINE_OFFSET_AUTO;
 use super::*;
 use crate::ui::producer::Producer;
 use crate::ui::scene::Command;
+use crate::ui::style::test_tables::class_table;
 use crate::wire::{InlineLineStyle, InlineShapeKind};
-
-fn class_table(rows: &[StyleProps]) -> Vec<f64> {
-    let mut data = vec![-2.0, (rows.len() + 1) as f64, 640.0, 768.0, 1024.0, 1280.0, 1536.0, 0.0, 0.0];
-    data.extend(std::iter::repeat_n(1.0, rows.len()));
-    for props in rows {
-        data.extend([0.0; 7]);
-        data.extend(props.fields());
-    }
-    data
-}
 
 fn ui_with(styles: &[StyleProps]) -> Ui {
     let mut ui = Ui::default();
