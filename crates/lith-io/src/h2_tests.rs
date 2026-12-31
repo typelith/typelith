@@ -331,7 +331,7 @@ fn tls_refuses_an_unknown_certificate_and_a_server_without_h2() {
             assert_eq!(error.code, "E_TLS");
             if let Some(expected) = expected {
                 // rustls refuses the protocol list itself, or the client finds no agreement
-                assert!(error.to_string().contains(expected) || error.to_string().contains("NoApplicationProtocol"), "{error}");
+                assert!(error.detail.contains(expected) || error.detail.contains("NoApplicationProtocol"), "{}", error.detail);
             }
             serving.abort();
         }

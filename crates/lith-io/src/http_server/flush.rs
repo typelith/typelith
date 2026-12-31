@@ -28,6 +28,16 @@ impl Exchanges {
         self.progress();
         closed
     }
+    /// One stream of a multiplexed connection is over without its response; the connection goes on. (On HTTP/1.1 the
+    /// connection ends with it, and [`Self::finish`] says why.)
+    pub fn reset(&self, closed: &Closed) {
+        if !self.unordered.load(SeqCst) {
+            return;
+        }
+        self.pending.lock().retain(|x| !Arc::ptr_eq(&x.0, &closed.0));
+        closed.end(Some(peer_closed("write", "the client reset the stream")));
+        self.progress();
+    }
     fn flushed(&self) {
         let mut queue = self.pending.lock();
         if self.unordered.load(SeqCst) {
@@ -69,7 +79,9 @@ impl Exchanges {
     pub async fn idle(&self, timeout: Duration) -> NetError {
         let clients_turn = || self.pending.lock().is_empty() || self.unread.load(SeqCst) || self.unsent.load(SeqCst);
         loop {
-            if let Some(e) = self.pending.lock().iter().find_map(Closed::error) {
+            // the failure of one HTTP/2 stream is not that of its connection
+            let ordered = !self.unordered.load(SeqCst);
+            if let Some(e) = self.pending.lock().iter().find_map(Closed::error).filter(|_| ordered) {
                 return e;
             }
             if !clients_turn() {

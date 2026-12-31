@@ -297,6 +297,20 @@ impl Closed {
         }
     }
 }
+/// The answer a request is still owed. An HTTP/2 client may reset the stream while the application works on it or while
+/// the response is sent: hyper then drops the service or the response body, and with it this.
+struct Owed {
+    exchanges: flush::Exchanges,
+    closed: Closed,
+}
+impl Drop for Owed {
+    fn drop(&mut self) {
+        if !self.closed.0.framed.is_cancelled() {
+            self.exchanges.reset(&self.closed);
+        }
+    }
+}
+
 /// A connection task dropped before it ended (the server stopped: the accept task aborted) ends with an error.
 struct EndOnDrop(flush::Exchanges);
 impl Drop for EndOnDrop {
@@ -655,6 +669,7 @@ async fn run_hyper_connection(
             }
             // From here the request is the application's: waiting for it to be taken and answered is not idleness.
             let closed = exchanges.begin();
+            let owed = Owed { exchanges: exchanges.clone(), closed: closed.clone() };
             // Bound eager reads and encoded heads even when thousands of connections wait for JS.
             // An early answer is all there will be: the exchange is over for the idle clock.
             let refuse = |status| {
@@ -723,7 +738,7 @@ async fn run_hyper_connection(
             if response.body().is_end_stream() {
                 closed.0.framed.cancel();
             } else {
-                response.body_mut().framed = Some(closed.0.framed.clone());
+                response.body_mut().framed = Some(owed);
             }
             #[cfg(target_os = "linux")]
             if let Some(tx) = file_tx {
@@ -739,7 +754,8 @@ async fn run_hyper_connection(
             builder
                 .timer(TokioTimer::new())
                 .keep_alive_interval(crate::http_common::H2_PING_INTERVAL)
-                .adaptive_window(true)
+                .initial_stream_window_size(crate::http_common::H2_STREAM_WINDOW)
+                .initial_connection_window_size(crate::http_common::H2_CONNECTION_WINDOW)
                 .max_concurrent_streams(H2_HANDLERS as u32)
                 .max_header_list_size(MAX_HEADER_BYTES as u32);
             let transport = builder.serve_connection(TokioIo::new(guard.0.transport(socket)), service);
@@ -1037,7 +1053,7 @@ pub struct Outgoing {
     /// The upload rate that a client of the inspector asked for.
     throttle: Option<Box<Throttle>>,
     file_trace: Option<crate::probe::FileSent>,
-    framed: Option<CancellationToken>,
+    framed: Option<Owed>,
     progress: Option<Arc<tokio::sync::Notify>>,
     full: Option<Bytes>,
     rx: Option<mpsc::Receiver<Chunk>>,
@@ -1070,7 +1086,7 @@ impl Body for Outgoing {
         let frame = std::task::ready!(self.as_mut().next_frame(cx));
         if let Some(progress) = &self.progress { progress.notify_one(); }
         if self.is_end_stream() && !matches!(frame, Some(Err(_))) {
-            if let Some(token) = self.framed.take() { token.cancel(); }
+            if let Some(owed) = self.framed.take() { owed.closed.0.framed.cancel(); }
         }
         Poll::Ready(frame)
     }

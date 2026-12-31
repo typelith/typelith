@@ -189,7 +189,8 @@ async fn handshake_io(io: Box<dyn Io>, is_h2: bool, host: &str, closed: Option<C
             .timer(TokioTimer::new())
             .keep_alive_interval(crate::http_common::H2_PING_INTERVAL)
             .keep_alive_while_idle(true)
-            .adaptive_window(true)
+            .initial_stream_window_size(crate::http_common::H2_STREAM_WINDOW)
+            .initial_connection_window_size(crate::http_common::H2_CONNECTION_WINDOW)
             .max_header_list_size(MAX_HEADER_BYTES as u32);
         let (sender, conn) = builder.handshake(TokioIo::new(io)).await.map_err(|e| hyper_err(&e, host))?;
         Ok(HandshakeResult::H2(sender, drive(async move { let _ = conn.await; }, closed)))
