@@ -19,7 +19,7 @@ use hyper::body::{Body, Frame, Incoming};
 use hyper::{Request, Response};
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, ReadBuf};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinSet;
 use tokio_rustls::TlsAcceptor;
 use tokio_util::sync::PollSender;
@@ -633,10 +633,13 @@ async fn run_hyper_connection(
     let exchanges = guard.0.clone();
     let meta = Arc::new(meta);
     let protocol_label = if is_h2 { "h2" } else { "h1" };
+    // A reset stream frees its place for hyper at once, while the application still works on the request: count those here.
+    let turns = is_h2.then(|| Arc::new(Semaphore::new(H2_HANDLERS)));
     let service = hyper::service::service_fn(move |mut request: Request<Incoming>| {
         let tx = tx.clone();
         let exchanges = exchanges.clone();
         let meta = meta.clone();
+        let turns = turns.clone();
         #[cfg(target_os = "linux")]
         let file_tx = file_tx.clone();
         async move {
@@ -658,6 +661,8 @@ async fn run_hyper_connection(
                 closed.0.framed.cancel();
                 Ok(empty_response(status, is_h2))
             };
+            // the permit is never closed
+            let turn = match turns { Some(turns) => turns.acquire_owned().await.ok(), None => None };
             let Ok(slot) = tx.reserve().await else { return refuse(503) };
             // Only a WebSocket upgrade on HTTP/1.1 is ours; any other offer (curl's and Java's h2c) is ignored (RFC 9110 §7.8).
             let upgrade = if !is_h2 && websocket::wanted(request.headers()) {
@@ -708,6 +713,7 @@ async fn run_hyper_connection(
                 remote_port: meta.remote_port,
                 peer: meta.peer.clone(),
                 responder: Some(responder),
+                turn,
                 head_only,
                 closed: closed.clone(),
             };
@@ -734,6 +740,7 @@ async fn run_hyper_connection(
                 .timer(TokioTimer::new())
                 .keep_alive_interval(crate::http_common::H2_PING_INTERVAL)
                 .adaptive_window(true)
+                .max_concurrent_streams(H2_HANDLERS as u32)
                 .max_header_list_size(MAX_HEADER_BYTES as u32);
             let transport = builder.serve_connection(TokioIo::new(guard.0.transport(socket)), service);
             tokio::pin!(transport);
@@ -804,6 +811,8 @@ pub struct Exchange {
     pub peer: Option<Peer>,
     upgrade: Option<websocket::Upgrade>,
     responder: Option<oneshot::Sender<Response<Outgoing>>>,
+    /// One of the connection's [`H2_HANDLERS`] places, until the request is answered or dropped.
+    turn: Option<OwnedSemaphorePermit>,
     head_only: bool,
     closed: Closed,
 }
@@ -872,6 +881,7 @@ impl Exchange {
         let response = builder.body(body).map_err(|e| error("E_PROTOCOL", "write", e.to_string()))?;
         // nobody asked for the request body before the response: nobody will
         self.body = RequestBody::Empty;
+        self.turn = None;
         let responder = self.responder.take().expect("checked");
         responder.send(response).map_err(|_| peer_closed("write", "connection closed before response"))?;
         Ok(writer)
