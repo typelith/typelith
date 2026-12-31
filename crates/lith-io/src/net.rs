@@ -286,12 +286,36 @@ pub(crate) async fn accept<L: Descriptor, S>(
     .await
 }
 
+/// TLS handshakes a listener runs beside its accept loop; further clients wait in the backlog.
+const MAX_HANDSHAKES: usize = 256;
+
+fn meta_of(local: SocketAddr, remote: SocketAddr) -> SocketOpenMeta {
+    SocketOpenMeta {
+        local_address: local.ip().to_string(),
+        local_port: local.port(),
+        remote_address: remote.ip().to_string(),
+        remote_port: remote.port(),
+        alpn: String::new(),
+        peer: None,
+    }
+}
+
+/// `None` for a client that fails the handshake or does not finish it in time.
+async fn server_handshake(acceptor: TlsAcceptor, stream: TcpStream, mut meta: SocketOpenMeta) -> Option<(ByteStream, SocketOpenMeta)> {
+    let stream = tokio::time::timeout(crate::http_common::TIMEOUT, acceptor.accept(stream)).await.ok()?.ok()?;
+    if let Some(p) = stream.get_ref().1.alpn_protocol() {
+        meta.alpn = String::from_utf8_lossy(p).into_owned();
+    }
+    Some((Box::new(stream) as ByteStream, meta))
+}
+
 enum ListenerInner {
     Tcp {
         std_listener: Mutex<Option<std::net::TcpListener>>,
         tokio_listener: std::sync::OnceLock<TcpListener>,
         local: SocketAddr,
         tls: Option<Mutex<Arc<rustls::ServerConfig>>>,
+        handshakes: tokio::sync::Mutex<tokio::task::JoinSet<Option<(ByteStream, SocketOpenMeta)>>>,
     },
     #[cfg(unix)]
     Unix {
@@ -333,6 +357,7 @@ impl SocketListenerHandle {
                 tokio_listener: std::sync::OnceLock::new(),
                 local,
                 tls: tls_cfg,
+                handshakes: Default::default(),
             }),
         })
     }
@@ -383,7 +408,7 @@ impl SocketListenerHandle {
     pub fn accept(&self) -> impl Future<Output = Result<(ByteStream, SocketOpenMeta)>> + use<> {
         self.inner.run("accept", |inner| async move {
             match &*inner {
-                ListenerInner::Tcp { std_listener, tokio_listener, local, tls } => {
+                ListenerInner::Tcp { std_listener, tokio_listener, local, tls, handshakes } => {
                     let listener = match tokio_listener.get() {
                         Some(l) => l,
                         None => {
@@ -394,25 +419,28 @@ impl SocketListenerHandle {
                             tokio_listener.get().ok_or_else(|| std::io::Error::other("listener closed"))?
                         }
                     };
-                    let (stream, remote) = accept(listener, TcpListener::poll_accept).await?;
-                    let _ = stream.set_nodelay(true);
-                    let mut meta = SocketOpenMeta {
-                        local_address: local.ip().to_string(),
-                        local_port: local.port(),
-                        remote_address: remote.ip().to_string(),
-                        remote_port: remote.port(),
-                        alpn: String::new(),
-                        peer: None,
+                    let Some(tls) = tls else {
+                        let (stream, remote) = accept(listener, TcpListener::poll_accept).await?;
+                        let _ = stream.set_nodelay(true);
+                        return Ok((Box::new(stream) as ByteStream, meta_of(*local, remote)));
                     };
-                    if let Some(tls_lock) = tls {
-                        let acceptor = TlsAcceptor::from(tls_lock.lock().clone());
-                        let tls_stream = acceptor.accept(stream).await?;
-                        if let Some(p) = tls_stream.get_ref().1.alpn_protocol() {
-                            meta.alpn = String::from_utf8_lossy(p).into_owned();
+                    // A silent or broken client neither delays the next one nor fails the listener. The handshakes live
+                    // in the listener, so a dropped `accept` loses none of them.
+                    let mut pending = handshakes.lock().await;
+                    loop {
+                        tokio::select! {
+                            Some(done) = pending.join_next(), if !pending.is_empty() => {
+                                if let Ok(Some(connection)) = done {
+                                    return Ok(connection);
+                                }
+                            }
+                            incoming = accept(listener, TcpListener::poll_accept), if pending.len() < MAX_HANDSHAKES => {
+                                let (stream, remote) = incoming?;
+                                let _ = stream.set_nodelay(true);
+                                let acceptor = TlsAcceptor::from(tls.lock().clone());
+                                pending.spawn(server_handshake(acceptor, stream, meta_of(*local, remote)));
+                            }
                         }
-                        Ok((Box::new(tls_stream) as ByteStream, meta))
-                    } else {
-                        Ok((Box::new(stream) as ByteStream, meta))
                     }
                 }
                 #[cfg(unix)]
@@ -499,6 +527,8 @@ impl UnixServer {
 struct Datagram {
     socket: UdpSocket,
     connected_peer: Option<SocketAddr>,
+    /// The servers the socket was opened with: names in `send` are resolved there too.
+    dns: Vec<DnsUpstream>,
     // recv_from has one read waker. Serialize readers and keep the full-size
     // scratch allocation here, never in the packet handed to the consumer.
     buffer: tokio::sync::Mutex<Vec<u8>>,
@@ -550,6 +580,7 @@ impl DatagramSocket {
             inner: Handle::new(Datagram {
                 socket,
                 connected_peer: remote_addr,
+                dns: dns.to_vec(),
                 buffer: Default::default(),
             }),
         })
@@ -580,7 +611,10 @@ impl DatagramSocket {
             if host.is_empty() && s.connected_peer.is_some() {
                 s.socket.send(&data).await
             } else {
-                s.socket.send_to(&data, (host.as_str(), port)).await
+                let addrs = resolve_host_with_dns(&host, port, &s.dns, DEFAULT_DNS_TIMEOUT).await?;
+                let v4 = s.socket.local_addr()?.is_ipv4();
+                let to = addrs.iter().find(|a| a.is_ipv4() == v4).or(addrs.first()).ok_or(std::io::ErrorKind::NotFound)?;
+                s.socket.send_to(&data, to).await
             }
         })
     }
