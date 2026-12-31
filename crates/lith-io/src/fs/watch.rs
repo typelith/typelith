@@ -125,6 +125,37 @@ mod tests {
         w.close();
     }
 
+    /// As `lith watch` does it: new directories, a watch for each, one after the other, and no pause before the first change in each.
+    #[test]
+    fn the_first_change_is_reported_and_nothing_from_before() {
+        for round in 0..50 {
+            let temp = tempfile::tempdir().unwrap();
+            let base = temp.path().canonicalize().unwrap();
+            let dirs: Vec<_> = (0..9).map(|i| base.join(format!("d{i}"))).collect();
+            for d in &dirs {
+                std::fs::create_dir(d).unwrap();
+            }
+            let watches: Vec<_> = dirs
+                .iter()
+                .map(|d| {
+                    let (tx, rx) = mpsc::channel();
+                    let tx = Mutex::new(tx);
+                    let w = watch(d.to_str().unwrap(), false, Duration::from_millis(5), move |k, n| {
+                        let _ = tx.lock().send((k, n.to_string()));
+                    });
+                    (w.unwrap(), rx)
+                })
+                .collect();
+            for d in &dirs {
+                std::fs::write(d.join("a.txt"), b"1").unwrap();
+            }
+            for (i, (_w, rx)) in watches.iter().enumerate() {
+                let first = rx.recv_timeout(Duration::from_secs(10));
+                assert_eq!(first, Ok((WatchKind::Rename, "a.txt".to_string())), "round {round}, watch {i} of 9");
+            }
+        }
+    }
+
     #[test]
     fn recursive_names_have_the_subdirectory() {
         let temp = tempfile::tempdir().unwrap();

@@ -156,7 +156,13 @@ function watched(t, root, dirs) {
   const seen = [];
   let polls = 0, delivered = 0;
   void (async () => { for await (const c of changes) { delivered++; seen.push(`${c.kind} ${relative(real, c.path)}`); } })();
-  return { changes, seen, until: async text => {
+  return { changes, seen, ready: async () => {
+    // On macOS Node can lose a change that is made right after several calls of fs.watch (measured: in 3 rounds of 60, and in none after a pause of 50 ms)
+    const probe = join(root, dirs[0], 'ready');
+    for (let i = 0; !seen.length; i++) { assert.ok(i < 1000, 'the watch never began'); writeFileSync(probe, String(i)); await new Promise(resolve => setTimeout(resolve, 30)); }
+    await new Promise(resolve => setTimeout(resolve, 200));
+    seen.length = 0;
+  }, until: async text => {
     // The count of polls tells a change that got lost from a process that hardly ran
     await waitForMatch(() => { polls++; return `${seen.join('\n')}\n(${delivered} changes, ${polls} polls)\n`; }, new RegExp(`^${text}$`, 'm'));
     seen.length = 0;
@@ -166,7 +172,8 @@ function watched(t, root, dirs) {
 test('a watched directory that is replaced, or removed and created again, keeps reporting', { timeout: 60000 }, async (t) => {
   const root = watchDir(t, 'lith-watch-dirs-');
   for (const dir of ['app', 'shared/lib/deep', 'next/deep']) mkdirSync(join(root, dir), { recursive: true });
-  const { changes, until } = watched(t, root, ['app', 'shared/lib/deep']);
+  const { changes, ready, until } = watched(t, root, ['app', 'shared/lib/deep']);
+  await ready();
   const file = join(root, 'shared/lib/deep/a.ts');
   writeFileSync(file, '1');
   await until('update shared/lib/deep/a.ts');
@@ -188,7 +195,8 @@ test('a watched directory that is replaced, or removed and created again, keeps 
 
 test('a file written without a pause does not hold back the changes around it', { timeout: 60000 }, async (t) => {
   const root = watchDir(t, 'lith-watch-busy-');
-  const { until } = watched(t, root, ['.']);
+  const { ready, until } = watched(t, root, ['.']);
+  await ready();
   let n = 0;
   const busy = setInterval(() => writeFileSync(join(root, 'log.txt'), String(n++)), 2);
   t.after(() => clearInterval(busy));

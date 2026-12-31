@@ -300,10 +300,22 @@ export class FrontendSession {
     if (spec === undefined) return undefined; // the last round stopped at the project config and read no source
     for (const [path, hash] of this.lastSyncedFileHashes) {
       if (classifyFileRole(spec, path) !== "user") continue;
-      const bytes = readSourceBytes(this.host.fs, path);
-      if (bytes === undefined || sha256Bytes(bytes) !== hash) return path;
+      if (!this.sourceCurrent(path, hash)) return path;
     }
     return undefined;
+  }
+
+  private sourceCurrent(path: string, hash: Sha256Hex): boolean {
+    const bytes = readSourceBytes(this.host.fs, path);
+    return bytes !== undefined && sha256Bytes(bytes) === hash;
+  }
+
+  /** Whether `path` is a source or a macro input of the last round, and still what that round read. */
+  inputCurrent(path: string): boolean {
+    const root = this.cachedFixedSpec?.resourceRoot, source = this.lastSyncedFileHashes.get(path);
+    const macro = root === undefined ? undefined : [...this.roundMacroInputs].find(([input]) => physicalMacroInput(root, input) === path);
+    return (source !== undefined || macro !== undefined) && (source === undefined || this.sourceCurrent(path, source)) &&
+      (macro === undefined || this.host.workers.readMacroInput?.(macro[0]).hash === macro[1]);
   }
 
   /** A user source, or a project file that a macro read, that is not what the last round read. */

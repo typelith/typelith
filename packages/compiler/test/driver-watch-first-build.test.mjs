@@ -3,22 +3,12 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { TEMP } from '../../../tools/lib/temp-dir.mjs';
 import { test } from 'node:test';
 import { runCli } from '../src/driver/cli.ts';
 import { createNodeCliHost } from '../../host-node/src/cli-host.mjs';
 import { factoryArchive } from './support/factory-archive.mjs';
 import { watchCache, watchDir } from './support/watch-process.mjs';
-
-/**
- * The decisions of the rounds in `events`, without needless ones. FSEvents reports what was saved just before a watch began as well: the
- * driver has found that by itself, and the round for the event finds nothing to compile. No other system has such a round.
- */
-function decisionsOf(events, log) {
-  const needless = events.filter(event => event.decision === 'unchanged');
-  assert.ok(process.platform === 'darwin' ? needless.length <= 1 : needless.length === 0, log);
-  assert.deepEqual(needless.filter(event => event.cache.workerCompiledModules !== 0), [], log);
-  return events.filter(event => !needless.includes(event)).map(event => event.decision).join();
-}
 
 for (const failing of ['back end', 'front end']) test(`a source saved while the ${failing} of the first build fails is built without another save`, { timeout: 150000 }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'lith-watch-first-'));
@@ -129,7 +119,7 @@ test('a missing import that is created before its directory is watched is built 
     } };
   };
   assert.equal(await runCli(host, ['watch', '--run', main, '--jobs', '1', '--cache-dir', watchCache()]), 0, log);
-  assert.match(decisionsOf(events, log), /^error,(apply|restart)$/, log);
+  assert.match(events.map(event => event.decision).join(), /^error,(apply|restart)$/, log);
 
   rmSync(join(dir, 'generated/data'), { recursive: true });
   let rounds = 0;
@@ -137,6 +127,44 @@ test('a missing import that is created before its directory is watched is built 
   checker.stderr = () => { rounds++; };
   checker.watchSupport.changes = () => ({ close() {}, async *[Symbol.asyncIterator]() {}, update() { if (rounds === 1) create(); rounds++; } });
   assert.equal(await runCli(checker, ['check', main, '--watch', '--jobs', '1', '--cache-dir', watchCache()]), 0);
+});
+
+test('a check that waits for the round of a save is answered when the save has been taken back', { timeout: 150000 }, async (t) => {
+  const dir = mkdtempSync(join(TEMP, 'lith-watch-back-')), main = join(dir, 'main.ts');
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, 'package.json'), '{"name":"watch-back","type":"module"}');
+  const source = 'setInterval(() => { if (Date.now() < 0) console.log(1); }, 100);\n';
+  writeFileSync(main, source);
+  const host = createNodeCliHost({ ...process.env, LITH_LIBLITH_A: factoryArchive() });
+  let log = '', answer, changes;
+  const { changes: watch } = host.watchSupport, events = [];
+  host.stderr = text => { log += text; if (text === '[hot-ready]\n') writeFileSync(main, source + 'console.log(2);\n'); };
+  host.watchSupport.report = event => events.push(event.decision);
+  host.watchSupport.changes = dirs => {
+    changes = watch(dirs);
+    const iterator = changes[Symbol.asyncIterator]();
+    return { ...changes, [Symbol.asyncIterator]: () => ({ next: async () => {
+      const change = await iterator.next();
+      if (log.includes('[hot-ready]') && answer === undefined && !change.done) {
+        const asking = createNodeCliHost(), { connect } = asking.control, sent = Promise.withResolvers();
+        asking.cwd = () => dir;
+        asking.control = { ...asking.control, connect(...how) { const channel = connect(...how); return { ...channel, send(text) { channel.send(text); sent.resolve(); } }; } };
+        asking.stderr = text => { log += text; };
+        let packet = '';
+        asking.stdout = text => { packet += text; };
+        const began = Date.now();
+        answer = runCli(asking, ['check', main, '--json']).then(code => ({ code, ms: Date.now() - began, resident: JSON.parse(packet).result.resident })).finally(() => changes.close());
+        await sent.promise;
+        await new Promise(resolve => setTimeout(resolve, 500)); // the session has the question and sees the other text
+        writeFileSync(main, source);
+      }
+      return change;
+    } }) };
+  };
+  assert.equal(await runCli(host, ['watch', '--run', main, '--jobs', '1', '--cache-dir', watchCache()]), 0, log);
+  const { code, ms, resident } = await answer;
+  assert.deepEqual([code, resident, events], [0, true, []], log);
+  assert.ok(ms < 15000, `the check was answered after ${ms} ms`); // a session that does not answer is given up after 30 s
 });
 
 // The round that first imports from a directory begins to watch it. Nothing else reports what is saved there meanwhile.
@@ -155,11 +183,11 @@ for (const [when, text] of [['before it is watched', 'frontend phase reachabilit
     if (ready && !saved && text2.startsWith(text)) { saved = true; writeFileSync(value, 'export function value(): number { return 43; }\n'); }
     if (text2 === '[hot-ready]\n') { ready = true; writeFileSync(main, source('import { value } from "../other/value.js";')); setTimeout(() => changes.close(), 20000).unref(); }
   };
-  host.watchSupport.report = event => { events.push(event); if (events.filter(({ decision }) => decision !== 'superseded' && decision !== 'unchanged').length === 2) changes.close(); };
+  host.watchSupport.report = event => { events.push(event); if (events.filter(({ decision }) => decision !== 'superseded').length === 2) changes.close(); };
   assert.equal(await runCli(host, ['watch', '--run', main, '--jobs', '1', '--cache-dir', watchCache()]), 0, log);
-  assert.match(decisionsOf(events, log), /^(superseded,(apply|restart)|(apply|restart),(apply|restart))$/, log);
+  assert.match(events.map(event => event.decision).join(), /^(superseded,(apply|restart)|(apply|restart),(apply|restart))$/, log);
   // the round that has the save
-  assert.ok(events.findLast(({ decision }) => decision !== 'unchanged').files.includes(realpathSync(value)), log);
+  assert.ok(events.at(-1).files.includes(realpathSync(value)), log);
 });
 
 test('a first build that still fails once its missing import is there waits for the next save', { timeout: 150000 }, async (t) => {
