@@ -140,6 +140,7 @@ On macOS, `sensors` is marked "no" for its orientations only: motion samples and
 | Platform | Behaviour |
 | --- | --- |
 | iOS | A build accepts `backgroundTasks` in `lapis.app.json` and declares them, but nothing runs them; `schedule` rejects |
+| Android | Android 15 and later put several notices of an application into one group. A click on the group opens the application and gives no `interactions()` event |
 | Windows | `notifications.createChannel` does nothing and `channelId` is ignored |
 | Windows | `biometrics` with `biometric-only`, the default, also accepts the Hello PIN |
 | Windows | `keychain/biometric` asks Hello before reading, but the item is not bound to it: other programs of the user can read it |
