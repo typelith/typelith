@@ -159,7 +159,7 @@ No program: no test program covers it.
 
 ### #64 A computed key that turns out to be `constructor`
 
-`x[key]` and `Reflect.get(x, key)` on a class instance or a class throw a `TypeError` when `key` is `constructor` and the compiler cannot know it. `x.constructor` and a key of a finite literal type give the class.
+`x[key]` and `Reflect.get(x, key)` on a class instance, an array or a class throw a `TypeError` when `key` is `constructor` and the compiler cannot know it. `x.constructor` and a key of a finite literal type give the class.
 
 No program: no test program covers it.
 
@@ -190,10 +190,10 @@ There is no `Proxy`, and `Reflect` has no `defineProperty`, `getPrototypeOf`, `s
 
 - `Reflect.get` and `Reflect.apply` need the type of their result, as `Reflect.get<T>(o, k)` or `Reflect.get(o, k) as T` (diagnostic TSS1063). The result is checked against it.
 - With a constant key, `Reflect.set` acts like the typed write `(o as { k?: unknown }).k = v`. A key that a class instance or an object literal does not have, and an accessor without a setter, throw a `TypeError`.
-- With a computed key, data fields can be read. Writing a field, calling an accessor and taking a method value need a member marked `@reflect` (from `lith:reflect`), for instances of built-in classes too. Otherwise a `TypeError` is thrown. Written values are checked against the declared type. An object literal cannot be written through a computed key; arrays, typed arrays and dictionaries can.
+- With a computed key, data fields can be read. Writing a field, calling an accessor and taking a method value need a member marked `@reflect` (from `lith:reflect`), for instances of built-in classes too. Otherwise a `TypeError` is thrown, as for a method of an array, a function or an object such as `Math` (`xs[key]` where `key` is `"push"`). Written values are checked against the declared type. An object literal cannot be written through a computed key; arrays, typed arrays and dictionaries can.
 - `Reflect.ownKeys` of a class leaves out its static methods and accessors.
 
-Programs: `tests/trace/own/dev-reflect-annot.ts`, `tests/trace/own/dev-reflect-as.ts`, `tests/trace/own/dev-reflect.ts`, `tests/trace/own/deviation-class-new-key.ts`, `tests/trace/own/jsongap-computed.ts`, `tests/trace/own/okread-denied.ts`, `tests/trace/own/reflect-get-unannotated.ts`, `tests/trace/own/reflect-pair-unannotated.ts`, `tests/trace/own/reflect-trampoline.ts`, `tests/trace/own/unit-migrations/native-only/reflection-abi.ts`.
+Programs: `tests/trace/own/dev-reflect-annot.ts`, `tests/trace/own/dev-reflect-as.ts`, `tests/trace/own/dev-reflect.ts`, `tests/trace/own/deviation-class-new-key.ts`, `tests/trace/own/deviation-computed-method.ts`, `tests/trace/own/jsongap-computed.ts`, `tests/trace/own/okread-denied.ts`, `tests/trace/own/reflect-get-unannotated.ts`, `tests/trace/own/reflect-pair-unannotated.ts`, `tests/trace/own/reflect-trampoline.ts`, `tests/trace/own/unit-migrations/native-only/reflection-abi.ts`.
 
 ### #69 The text of a function
 
@@ -262,7 +262,7 @@ Programs: `tests/trace/own/async-unhandled-value.ts`, `tests/trace/own/io-unhand
 - `delete e.stack` throws a `TypeError`.
 - After an `await` the callers of an async function are missing; Node lists them as `at async f`. The frames of the standard library that run the jobs are listed.
 - A program that is built with `--no-line-tables` has only the first line.
-- `Error.captureStackTrace` and `Error.stackTraceLimit` do not exist, so using them is a compile error. `console.trace` prints one line.
+- `Error.captureStackTrace` and `Error.stackTraceLimit` do not exist, so using them is a compile error.
 
 Programs: `tests/trace/own/error-stack-differences.ts`.
 

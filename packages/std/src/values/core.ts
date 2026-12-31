@@ -220,7 +220,7 @@ export function __textEncoderString(x: unknown, fallback: (value: unknown) => un
   if (__isPrimitive(x)) return __rt_toString(x);
   const method = objectGetProperty(x, "@\x01toPrimitive");
   if (!(is.null(method) || is.undefined(method))) return __rt_toString(callPrimitiveMethod(x, method, "string"));
-  if (!objectHasProperty(x, "toString")) {
+  if (is.array(x) || !objectHasProperty(x, "toString")) {
     if (is.array(x)) {
       const array = x as unknown[];
       const chain = activeArrays ??= [];
@@ -310,7 +310,7 @@ function numericPrimitive(x: unknown, hint: "number" | "default" = "number"): un
     const result = (value as (this: unknown) => unknown).call(x);
     if (__isPrimitive(result)) return result;
   }
-  if (!objectHasProperty(x, "toString")) return defaultObjectToString(x);
+  if (is.array(x) || !objectHasProperty(x, "toString")) return defaultObjectToString(x);
   const string = objectGetProperty(x, "toString");
   if (is.function(string)) {
     const result = (string as (this: unknown) => unknown).call(x);

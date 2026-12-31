@@ -122,11 +122,8 @@ unsafe fn typed_of<'a>(heap: &Heap, object: Value) -> Option<(*mut ObjectHeader,
     if id == TYPE_RECORD {
         return Some((p, &RECORD_TYPE));
     }
-    if array::is_kind(id) {
-        return Some((p, &ARRAY_TYPE));
-    }
     let ty = type_info(heap.program(), id)?;
-    matches!(ty.kind, ObjectKind::Object | ObjectKind::Native | ObjectKind::Closure).then_some((p, ty))
+    (matches!(ty.kind, ObjectKind::Object | ObjectKind::Native | ObjectKind::Closure) || array::is_kind(id)).then_some((p, ty))
 }
 // Bare TYPE_RECORD TableObject (e.g. anonymous objects transcoded across heterogeneous ProgramInfos):
 // zero static slots and zero member rows; `ext_table` returns `p` itself.
@@ -145,8 +142,7 @@ const RECORD_TYPE: TypeInfo = TypeInfo {
     function: ptr::null(),
     native_name: ObjectPtr::null(),
 };
-// Dense indices and length are handled by std. Only named extensions use the dictionary.
-const ARRAY_TYPE: TypeInfo = TypeInfo { flags: 0, ..RECORD_TYPE };
+
 // Native functions have the closure prefix and no declared property rows.
 const NATIVE_CLOSURE_TYPE: TypeInfo = TypeInfo {
     kind: ObjectKind::Closure,
@@ -578,7 +574,7 @@ pub unsafe fn has_property(heap: &Heap, object: Value, key: ObjectPtr<StringHead
     let Some((p, ty)) = typed_of(heap, object) else {
         return false;
     };
-    has_resolved(heap, p, ty, key, find(ty, key))
+    has_resolved(heap, p, ty, key, find(ty, key)) || ty.kind == ObjectKind::Closure && (closure_length_key(ty, key) || closure_name_key(ty, key))
 }
 
 pub(crate) unsafe fn has_resolved(heap: &Heap, p: *mut ObjectHeader, ty: &TypeInfo, key: ObjectPtr<StringHeader>, member: Option<&MemberInfo>) -> bool {

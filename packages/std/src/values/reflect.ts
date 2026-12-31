@@ -15,7 +15,7 @@ import { arr, is, str } from "lith:internal:core";
 
 import { TypeError } from "./errors.js";
 import { Map, Set, __isMap, __isSet } from "../collections/collections.js";
-import { __copyKeys, __rejectArrayMethod, __arrayKeys, __objGet, __objHas, __rt_getProperty } from "./object.js";
+import { __copyKeys, __arrayKeys, __objGet, __objHas, __rt_getProperty, __rt_rejectMethod } from "./object.js";
 import { __withHiddenKeys } from "./object-names.js";
 import { __isPlainObject, __isTypedArray, __typedElementSet } from "./core.js";
 import { __rt_toString } from "./core.js";
@@ -72,7 +72,7 @@ export function Reflect$set(o: unknown, key: unknown, value: unknown): boolean {
       __arraySet(a, i, value);
       return true;
     }
-    __rejectArrayMethod(k);
+    __rt_rejectMethod(o, k, "Cannot replace the array method '");
     return objectSet(o, k, value);
   }
   if (is.function(o) && (str.equals(k, "name") || str.equals(k, "length"))) return false;

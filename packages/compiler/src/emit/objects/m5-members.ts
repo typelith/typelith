@@ -273,7 +273,11 @@ export function typeMembers(input: Pick<TableInput, "view" | "nativeClasses">, c
     for (const name of new Set(cls.accessors.map((a) => a.name))) if (!own.has(name) && !isInternalKey(name)) out.push(accessor(name, MEMBER_HIDDEN)!);
   }
   for (const m of cls.methods) if (!isInternalKey(m.name) && methodValue(cls, m.name) === m) out.push({ kind: "method", name: m.name, method: m, flags: MEMBER_METHOD | MEMBER_HIDDEN });
-  for (const [name, defKey] of libraryFunctions(cls)) out.push({ kind: "method", name, method: { defKey, ownerDef: cls.defKey }, flags: MEMBER_METHOD | MEMBER_NON_ENUMERABLE });
+  // Math has its functions itself; those of `crypto.subtle` are on the prototype of a class that programs know.
+  const inherited = cls.library !== undefined && [...view.stdGlobalClasses().values()].includes(view.canonical(cls.defKey));
+  for (const [name, defKey] of libraryFunctions(cls)) {
+    out.push({ kind: "method", name, method: { defKey, ownerDef: cls.defKey }, flags: MEMBER_METHOD | (inherited ? MEMBER_HIDDEN : MEMBER_NON_ENUMERABLE) });
+  }
   return out;
 }
 
@@ -437,7 +441,7 @@ export function shapeFieldsOf(input: TableInput, name: string): readonly ShapeFi
 }
 
 /** The headers of the values of each owner. A boolean and most numbers have none: their reads are the branch for immediate values (propFn in m5-tables.ts). */
-const METHOD_OWNER_TYPES: Readonly<Record<MethodOwner, readonly number[]>> = {
+export const METHOD_OWNER_TYPES: Readonly<Record<MethodOwner, readonly number[]>> = {
   Array: [TYPE_NUMBER_ARRAY, TYPE_VALUE_ARRAY],
   String: [TYPE_ASCII_STRING, TYPE_UTF16_STRING, TYPE_UTF8_STRING],
   CallableFunction: [TYPE_NATIVE_FUNCTION], // and every closure row (closureMember)

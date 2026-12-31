@@ -13,7 +13,7 @@ import { arr, const as abi, is, str } from "lith:internal:core";
 //     keeps for itself has no member row; an Error's own properties are the ones written (`message` / `cause` are not enumerable),
 //   - primitives and functions: none.
 
-import { Error, ReferenceError, TypeError } from "./errors.js";
+import { Error, ReferenceError, TypeError, __rt_throwTypeError } from "./errors.js";
 import { __isPlainObject, __isPrimitive } from "./core.js";
 import { __objectTag, __className, __isTypedArray, __typedElementGet, __typedElementSet, __rt_toString } from "./core.js";
 import { __numberToString } from "../numbers/numconv.js";
@@ -183,9 +183,7 @@ export function __rt_in(key: string, o: unknown): boolean {
   if (__isPrimitive(o)) {
     throw new TypeError(str.concat(str.concat(str.concat("Cannot use 'in' operator to search for '", key), "' in "), __rt_toString(o)));
   }
-  if (hasKey(o, key, true)) return true;
-  if (is.array(o)) return isArrayMethod(key);
-  if (is.function(o) && (key === "call" || key === "apply" || key === "bind")) return true;
+  if (hasKey(o, key, true) || is.function(o) && isFunctionMethod(key)) return true;
   // `constructor` has no row of its own in the table of a class
   return objectHasProperty(o, key) || (key === "constructor" && !is.function(o) && !__isPlainObject(o));
 }
@@ -240,7 +238,7 @@ export function __rt_deleteProperty(o: unknown, key: string): boolean {
 // key that cannot be written (a read-only object, a method / accessor, a number / boolean slot given another kind of
 // value) throws TypeError.
 export function __objSet(o: unknown, key: string, value: unknown): void {
-  if (is.array(o)) __rejectArrayMethod(key);
+  if (is.array(o)) __rt_rejectMethod(o, key, "Cannot replace the array method '");
   if (!objectSet(o, key, value)) {
     throw new TypeError(str.concat(str.concat(str.concat("Cannot assign to property '", key), "' of "), __rt_toString(o)));
   }
@@ -313,8 +311,12 @@ export function __rt_forInHas(key: string, o: unknown): boolean {
 export function __rt_getProperty(o: unknown, key: string): unknown {
   // Class member operations use the same checked trampolines as computed Reflect.get/set.
   if (__isPlainObject(o)) return objectGetOwn(o, key);
-  if (is.array(o)) return __objGet(o, key);
-  return reflectGet(o, key);
+  const value = is.array(o) ? __objGet(o, key) : reflectGet(o, key);
+  if (is.undefined(value)) {
+    if (is.array(o)) __rt_rejectMethod(o, key, UNREADABLE);
+    else if (is.function(o) && isFunctionMethod(key) && !objectHasProperty(o, key)) refuseMethod(UNREADABLE, key);
+  }
+  return value;
 }
 export function __rt_setProperty(o: unknown, key: string, value: unknown): unknown {
   // A string-indexed dictionary can also be a class instance. Its own data
@@ -381,21 +383,18 @@ export {
   Function$call as __lib_CallableFunction$prototype$call,
 };
 
-/** A call `a.pop()` on an array is bound to the library's function, so an own property of that name would be seen by some calls only. */
-export function __rejectArrayMethod(key: string): void {
-  if (isArrayMethod(key)) throw new TypeError(str.concat(str.concat("Cannot replace the array method '", key), "'"));
-}
+/** The methods of every function. Each function has its own row in the table of types, so there is none that could hold them. */
+function isFunctionMethod(key: string): boolean { return key === "call" || key === "apply" || key === "bind"; }
 
-/** `key in array`: the methods of an array by name (the literal form asks the bindings of the compiler). */
-function isArrayMethod(key: string): boolean {
-  switch (key) {
-    case "at": case "concat": case "constructor": case "copyWithin": case "entries": case "every": case "fill": case "filter": case "find": case "findIndex":
-    case "findLast": case "findLastIndex": case "flat": case "flatMap": case "forEach": case "includes": case "indexOf": case "join": case "keys":
-    case "lastIndexOf": case "map": case "pop": case "push": case "reduce": case "reduceRight": case "reverse": case "shift": case "slice": case "some":
-    case "sort": case "splice": case "toReversed": case "toSorted": case "toSpliced": case "toString": case "unshift": case "values": case "with":
-      return true;
-    default: return false;
-  }
+const UNREADABLE = "A computed key cannot read the method '";
+function refuseMethod(what: string, key: string): never { return __rt_throwTypeError(str.concat(str.concat(what, key), "'")); }
+
+/**
+ * Refuses a computed key that names a method of an array. A call `a.pop()` is bound to the library's function, so an own property of that name
+ * would be seen by some calls only, and which functions a computed key reads is known too late to keep them in the program.
+ */
+export function __rt_rejectMethod(o: unknown, key: string, what: string): void {
+  if (objectHasProperty(o, key) && objectOwnKind(o, key) !== abi.OWN_DATA) refuseMethod(what, key);
 }
 
 export function __objectToString(x: unknown): string {

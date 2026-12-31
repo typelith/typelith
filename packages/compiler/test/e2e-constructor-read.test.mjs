@@ -126,7 +126,8 @@ test("a dictionary answers for a key from outside the program", async () => {
   const file = join(dir, "words.ts");
   writeFileSync(file, WORDS);
   const counts = 'undefined {"a":2,"constructor":3}\n';
-  const expected = counts + counts + counts + '4 {"constructor":7,"a":2}\n' + counts + "undefined undefined undefined\n";
+  // An array is no dictionary: the word names one of its methods, and Node gives the function.
+  const expected = counts + counts + counts + '4 {"constructor":7,"a":2}\n' + counts + "undefined undefined threw\n";
   await Promise.all(["--dev", "--release"].map(async mode => assert.equal(await build(file, mode), expected, mode)));
 });
 

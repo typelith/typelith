@@ -901,7 +901,8 @@ fn array_extensions_are_lazy_and_survive_message_cloning() {
         let mut types: std::vec::Vec<_> = (0..tid.0).map(|_| RECORD_TYPE).collect();
         types.push(TypeInfo { flags: TYPE_FLAG_ANONYMOUS, ..object_type() });
         let src = info(&types);
-        let dst = info(&[]);
+        // Every program has the rows of the built-in types.
+        let dst = info(&types[..tid.0 as usize]);
         let mut h = Heap::new(Mode::Isolate, &src);
         let key = s(&mut h, "self");
         let payload = s(&mut h, "payload");

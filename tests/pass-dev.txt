@@ -218,6 +218,7 @@ own/codegen-eh
 own/codegen-tdz
 own/codegen-void
 own/collection-entry-objects
+own/computed-in-builtins
 own/computed-key-order
 own/concat-chain-order
 own/console-added-keys
@@ -371,6 +372,7 @@ own/dev-weakref-release
 own/deviation-abort-timeout-release
 own/deviation-boundary-records
 own/deviation-class-new-key
+own/deviation-computed-method
 own/deviation-collation-locale
 own/deviation-console-web
 own/deviation-day-period
