@@ -446,6 +446,7 @@ own/enum-flags
 own/enum-member-shape-fold
 own/enum-receiver-methods
 own/equality-same-kind
+own/error-computed-key
 own/error-message-ownness
 own/error-stack
 own/error-stack-differences

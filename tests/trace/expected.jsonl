@@ -1584,3 +1584,4 @@
 {"name":"own/object-prototype-methods","src":"e9754488c31e28af","exit":0}
 {"name":"own/plain-object-methods","src":"70e44ca30a43efa5","exit":0}
 {"name":"own/deviation-plain-constructor","src":"ab87838076bf1959","exit":0,"deviation":true}
+{"name":"own/error-computed-key","src":"96521f1825d45d2c","exit":0}

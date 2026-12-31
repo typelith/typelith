@@ -323,9 +323,10 @@ export function __rt_getProperty(o: unknown, key: string): unknown {
 export function __rt_setProperty(o: unknown, key: string, value: unknown): unknown {
   // A string-indexed dictionary can also be a class instance. Its own data
   // slots and extension keys use the checked data write (readonly, freeze,
-  // and slot-type checks). Keep methods, accessors and statics on the checked trampolines.
+  // and slot-type checks), a field that still has its default as well (`name` of an error). Keep methods, accessors and
+  // statics on the checked trampolines.
   if (__isPlainObject(o) || is.array(o) || (!is.function(o) &&
-      (objectOwnKind(o, key) === abi.OWN_DATA || !objectHasProperty(o, key)))) __objSet(o, key, value);
+      ((objectOwnKind(o, key) & (abi.OWN_DATA | abi.OWN_INHERITED)) !== 0 || !objectHasProperty(o, key)))) __objSet(o, key, value);
   else if (!reflectSet(o, key, value)) throw new TypeError(str.concat("Cannot assign to property ", key));
   return value;
 }

@@ -25,7 +25,7 @@ export class Error {
   }
 
   /** As in V8 an own property, whose header is that of the first read. */
-  @nonEnumerable get stack(): string | undefined {
+  @nonEnumerable @reflect get stack(): string | undefined {
     const stack = this.#stack;
     if (is.undefined(stack) || is.string(stack)) return stack as string | undefined;
     const frames = errorFramesText(stack);
@@ -34,7 +34,7 @@ export class Error {
     this.#stack = text;
     return text;
   }
-  set stack(stack: string | undefined) {
+  @reflect set stack(stack: string | undefined) {
     this.#stack = stack;
   }
 
