@@ -72,8 +72,11 @@ async function start(): Promise<void> {
       return new Response(result.text ?? "", { status: result.status!, headers: { "Content-Type": "application/json" } });
     }
     const { socket, response } = upgradeWebSocket(request);
-    peers.set(id, ({ text }) => { if (text === undefined) socket.close(); else socket.send(text); });
-    send({ id, open: true, text: path });
+    // It takes no text before it is open, so the gateway, which may answer at once, hears of it only then
+    socket.onopen = () => {
+      peers.set(id, ({ text }) => { if (text === undefined) socket.close(); else socket.send(text); });
+      send({ id, open: true, text: path });
+    };
     socket.onmessage = event => send({ id, text: String(event.data) });
     socket.onclose = () => { peers.delete(id); send({ id }); };
     return response;
