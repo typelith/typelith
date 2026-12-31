@@ -86,7 +86,7 @@ test("UI-V2-1: cold and cached flex diagnostics", { skip: missingArchive }, () =
       assert.doesNotMatch(r.stderr, /TSS0018/);
       diagnostic ??= lines[0];
       assert.equal(lines[0], diagnostic, round);
-      if (round === "cached") assert.match(r.stderr, /^macro timing \(warm,/m, "`lith` compiled its macro program again");
+      if (round === "cached") assert.match(r.stderr, /^macro timing \(warm\)/m, "`lith` compiled its macro program again");
     }
     writeApp(dir, fresh(GOOD));
     const good = run();
@@ -99,7 +99,7 @@ test("UI-V2-1: cold and cached flex diagnostics", { skip: missingArchive }, () =
     for (const [at, where] of [[deeper, "the deeper project"], [dir, "the first project after it"]]) {
       const r = run(at);
       assert.equal(r.status, 0, r.stderr);
-      assert.match(r.stderr, /^macro timing \(warm,/m, where + " compiled the macro program again");
+      assert.match(r.stderr, /^macro timing \(warm\)/m, where + " compiled the macro program again");
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
