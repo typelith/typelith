@@ -853,6 +853,7 @@ own/obj-spread-presence
 own/obj-width
 own/object-assign
 own/object-assign-accessors
+own/object-assign-error
 own/object-assign-optional
 own/object-assign-private
 own/object-assign-throw

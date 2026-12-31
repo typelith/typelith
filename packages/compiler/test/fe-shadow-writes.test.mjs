@@ -117,6 +117,10 @@ test("a constructor that returns another object, which can be of a derived class
   assert.equal(await hides("new Even(1)", "class Even { m = 5; constructor(n: number) { if (n > 0) return; this.m = n; } }\n"), false);
 });
 
+test("Object.assign onto an error keeps every probe, as onto every class object", async () => {
+  assert.equal((await probes(CLASS + 'Object.assign(new Error("m"), { bump: 1 });\n')).bump, true);
+});
+
 test("a spread copies any key, but into a fresh literal: no probe stays for it", async () => {
   const r = await probes(CLASS + `const copy = { ...{ a: 1, b: 2 } };\nconsole.log(copy.a);\n`);
   assert.equal(r.bump, false);

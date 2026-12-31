@@ -55,6 +55,7 @@ export const RULES = {
   classIntersection: rule("TSS1082", "a class instance type cannot be intersected with another object type (classes are nominal): declare an interface that extends both, or a subclass"),
   neverIntersection: rule("TSS1083", "this intersection reduces to 'never': its members conflict (for brands: give each brand its own key, or make the brand member an object of names)"),
   objectAssignPrototype: rule("TSS1068", "'Object.assign' copies own properties only, not the members of a class's prototype (methods, accessors)"),
+  errorMember: rule("TSS1098", "an error can have this member, but its type does not say so: read it through an interface, `interface Coded extends Error { code: string }` and `(e as Coded).code`, or declare it in a class that extends Error"),
   nesting: rule("TSS1090", "nested too deeply: the compiler takes 1300 levels of expressions, statements and types, and 128 of array and object literals inside each other; split the expression with variables or functions"),
   protoKey: rule("TSS1091", "'__proto__: v' in an object literal sets the prototype in JavaScript, and objects have no prototype chain here; use another name for the member, or a class"),
   libraryWrite: rule("TSS1092", "a function of the standard library cannot be replaced: its calls are resolved at compile time; call your own function instead, or pass it in"),

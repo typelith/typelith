@@ -1585,3 +1585,4 @@
 {"name":"own/plain-object-methods","src":"70e44ca30a43efa5","exit":0}
 {"name":"own/deviation-plain-constructor","src":"ab87838076bf1959","exit":0,"deviation":true}
 {"name":"own/error-computed-key","src":"96521f1825d45d2c","exit":0}
+{"name":"own/object-assign-error","src":"6f2b97623d1cbf53","exit":0}
