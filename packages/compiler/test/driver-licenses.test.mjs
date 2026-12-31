@@ -154,7 +154,11 @@ test("a Linux Lapis app without media costs the same with AV in the catalog or a
 
 test("Linux shared rows of an imported module copy from the target prefix without linking and carry their notices", async t => {
   if (process.platform !== "linux") return t.skip("requires Linux: about that toolchain prefix");
-  const media = "lith:native:av", dir = program(t, { "main.ts": `import { Av } from "${media}";\nconsole.log(typeof Av);\n` });
+  // Only the package that owns the native module may import it, so the program goes through it.
+  const media = "lith:native:av", dir = program(t, { "main.ts": 'import { openAudioPlayer } from "@lapisui/audio";\nconsole.log(typeof openAudioPlayer);\n' });
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "app", type: "module", dependencies: { "@lapisui/audio": "file:" + join(LITH, "packages/audio") } }));
+  mkdirSync(join(dir, "node_modules/@lapisui"), { recursive: true });
+  symlinkSync(join(LITH, "packages/audio"), join(dir, "node_modules/@lapisui/audio"), "dir");
   const triple = rustTriple("linux", process.arch), target = join(prefix, "lib/lith", triple);
   const lib = "liblapis_av.so", file = join(target, lib), notice = file + ".licenses.txt";
   const bytes = Buffer.from("deliberately not an ELF"), list = "==== FFmpeg 9.0.3\nLGPL test notice\n";

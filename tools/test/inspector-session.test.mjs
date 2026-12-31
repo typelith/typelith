@@ -441,7 +441,9 @@ test("plain dev reports live diagnostics and restarts for new ABI and shard", { 
   const dir = mkdtempSync(join(TEMP, "lith-restart-"));
   const file = join(dir, "main.ts");
   const project = join(dir, "tsconfig.json");
-  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "restart", type: "module" }));
+  // The program bears the name of the package that owns the native module below, so that it may import it: through that
+  // package's own code the edit would add subclasses, which restarts for inheritance before any shard is looked at.
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "@lapisui/camera", type: "module" }));
   writeFileSync(project, JSON.stringify({ extends: resolve("examples/tsconfig.base.json"),
     compilerOptions: { lib: ["esnext", "lith.web", "lith", "lith.ffi"] }, files: ["main.ts"] }));
   const loop = 'setInterval(() => console.log("active"), 200);\n';
