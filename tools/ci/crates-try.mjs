@@ -153,7 +153,7 @@ openSync("./notes.sqlite", { schema }).close();
 console.log("a database beside them", new Intl.NumberFormat("en").format(1234.5));
 console.log(await dial());
 const server = await serve({ port: 0, fetch: () => new Response("fetched") });
-console.log(await (await fetch(`http://127.0.0.1:${server.port}/`)).text());
+console.log(await (await fetch("http://127.0.0.1:" + server.port + "/")).text());
 console.log(await dial());
 await server.close();
 `);

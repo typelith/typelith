@@ -1231,6 +1231,10 @@ mod file_tests {
             let server = tokio::spawn(async move {
                 let mut first = requests.next().await.unwrap().unwrap();
                 let mut second = requests.next().await.unwrap().unwrap();
+                // the two may arrive in either order
+                if first.target.ends_with("/two") {
+                    std::mem::swap(&mut first, &mut second);
+                }
                 assert_eq!(first.protocol, "h2");
                 assert_eq!(second.protocol, "h2");
                 // Answer the second stream BEFORE the first stream to exercise out-of-order H2 flush retirement.
