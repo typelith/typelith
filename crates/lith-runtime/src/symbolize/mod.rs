@@ -134,8 +134,7 @@ fn read_frames(pcs: &[usize]) -> Vec<Frame> {
     };
     let patches: Vec<Tables> = loaded()
         .filter_map(|[line, info, abbrev, str_, line_str, str_offsets, addr]| {
-            // The addresses in them are where the patch was linked to. A patch comes without the lists of ranges, so a call that was
-            // inlined in several pieces has no frame of its own.
+            // The addresses in them are where the patch was linked to. The lists of ranges are for inlined calls, and development code has none.
             let sections = dwarf::Sections { line, info, abbrev, str_, line_str, str_offsets, addr, ranges: &[], rnglists: &[] };
             Tables::of_sections(&sections, None, false, 0, pcs)
         })
