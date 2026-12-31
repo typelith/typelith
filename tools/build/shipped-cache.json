@@ -1,0 +1,111 @@
+{
+  "packed": {
+    "library": {
+      "entry": "main.ts",
+      "source": "interface P { name: string }\nconsole.log(JSON.parse<P>('{\"name\":\"a\"}').name);\n"
+    },
+    "lapis": {
+      "entry": "main.tsx",
+      "source": "import { Text, render } from \"@lapisui/core\";\nconst app = render(() => <Text>Hello</Text>, { width: 480, height: 320 });\nawait app.closed;\n",
+      "packages": [
+        "@lapisui/core",
+        "@lapisui/compiler"
+      ],
+      "compilerOptions": {
+        "jsx": "preserve",
+        "jsxImportSource": "@lapisui/core",
+        "customConditions": [
+          "typelith"
+        ]
+      }
+    },
+    "i18n": {
+      "entry": "main.ts",
+      "source": "import { t } from \"@typelith/i18n/macro\";\nconst hello = (who: string): string => t`Hello ${who}`;\nconsole.log(hello(\"Ada\"));\n",
+      "packages": [
+        "@typelith/i18n"
+      ],
+      "compilerOptions": {
+        "customConditions": [
+          "typelith"
+        ]
+      },
+      "lith": {
+        "locales": [
+          "en",
+          "de"
+        ],
+        "i18n": {
+          "catalogs": "locales/{locale}.po"
+        }
+      }
+    },
+    "lapis-i18n": {
+      "entry": "main.tsx",
+      "source": "import { Text, render } from \"@lapisui/core\";\nimport { t } from \"@typelith/i18n/macro\";\nconst hello = (who: string): string => t`Hello ${who}`;\nconst app = render(() => <Text>{hello(\"Ada\")}</Text>, { width: 480, height: 320 });\nawait app.closed;\n",
+      "packages": [
+        "@lapisui/core",
+        "@lapisui/compiler",
+        "@typelith/i18n"
+      ],
+      "compilerOptions": {
+        "jsx": "preserve",
+        "jsxImportSource": "@lapisui/core",
+        "customConditions": [
+          "typelith"
+        ]
+      },
+      "lith": {
+        "locales": [
+          "en",
+          "de"
+        ],
+        "i18n": {
+          "catalogs": "locales/{locale}.po"
+        }
+      }
+    }
+  },
+  "checked": {
+    "ffi-quickjs": {
+      "entry": "main.ts",
+      "source": "import { dlopen } from \"lith:ffi\";\nimport { QuickJS } from \"lith:quickjs\";\nconsole.log(new QuickJS().evaluate<number>(\"1 + 1\"));\nconst open = (path: string): number => dlopen(path, { f: { arguments: [\"int32\"], return: \"int32\" } }).functions.f(1);\nif (Math.random() > 2) open(\"\");\n"
+    },
+    "lapis-json-ffi": {
+      "entry": "main.tsx",
+      "source": "import { dlopen } from \"lith:ffi\";\nimport { Text, render } from \"@lapisui/core\";\nconst app = render(() => <Text>Hello</Text>, { width: 480, height: 320 });\ninterface P { name: string }\nconsole.log(JSON.parse<P>('{\"name\":\"a\"}').name);\nconst open = (path: string): number => dlopen(path, { f: { arguments: [\"int32\"], return: \"int32\" } }).functions.f(1);\nif (Math.random() > 2) open(\"\");\nawait app.closed;\n",
+      "packages": [
+        "@lapisui/core",
+        "@lapisui/compiler"
+      ],
+      "compilerOptions": {
+        "jsx": "preserve",
+        "jsxImportSource": "@lapisui/core",
+        "customConditions": [
+          "typelith"
+        ]
+      }
+    },
+    "i18n-json": {
+      "entry": "main.ts",
+      "source": "import { t } from \"@typelith/i18n/macro\";\nconst hello = (who: string): string => t`Hello ${who}`;\nconsole.log(hello(\"Ada\"));\ninterface P { name: string }\nconsole.log(JSON.parse<P>('{\"name\":\"a\"}').name);\n",
+      "packages": [
+        "@typelith/i18n"
+      ],
+      "compilerOptions": {
+        "customConditions": [
+          "typelith"
+        ]
+      },
+      "lith": {
+        "locales": [
+          "en",
+          "de"
+        ],
+        "i18n": {
+          "catalogs": "locales/{locale}.po"
+        }
+      }
+    }
+  }
+}

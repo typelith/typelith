@@ -31,7 +31,7 @@ The [environment variables](environment.md#toolchain-and-cache) name another pre
 
 Programs are linked and run out of `lith-tier0` in the root, so on Linux and macOS that directory, which `lith` makes, has to be the user's alone; the root itself is not changed. One that others could write is set aside and the cache starts empty; with one of another user, or one that cannot be closed, the build runs without a cache and says so. On Windows the directory's ACL decides.
 
-The toolchain has a cache of its own in `lib/lith/cache`, with the layout of the user's. It is asked after the user's and never written, and holds the macro programs of the standard library, which would take seconds to compile at their first use. It hits only for the `lith`, runtime and library it was made with. `--no-cache` does without it too, and `LITH_VERIFY=cache` compares with it. A checkout has none.
+The toolchain has a cache of its own in `lib/lith/cache`, with the layout of the user's. It is asked after the user's and never written, and holds the macro programs of the standard library, of Lapis UI and of `@typelith/i18n`, which would take seconds to compile at their first use. It hits only for the `lith`, runtime, library and packages it was made with; a package with another version but the same sources is the same. `--no-cache` does without it too, and `LITH_VERIFY=cache` compares with it. A checkout has none.
 
 In a checkout, `node tools/lith-native.mjs prefix` assembles the prefix under `out/toolchain/<triple>/`; see [self-hosting](self-hosting.md).
 

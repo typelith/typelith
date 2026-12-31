@@ -367,6 +367,9 @@ async function release() {
   const prefix = await installShards(opts.version);
   const code = steps([["build", "--release", "--fresh"], ["stage", "2", "--release"], ["stage", "3", "--release"]], process.env);
   if (code !== 0) { process.exitCode = code; return; }
+  // The compile cache of the toolchain has macros of the npm packages, which are packed with what they build
+  const outputs = spawnSync(process.execPath, [join(LITH, "tools/build/package-outputs.mjs")], { cwd: LITH, stdio: "inherit" });
+  if (outputs.status !== 0) { process.exitCode = 1; return; }
   const { builtBy } = await previousOrExit(prefix);
   await releaseToolchain({ root: LITH, prefix, compiler: stagePath(prefix, 2), version: opts.version, builtBy, llvm: resolve(opts.llvm), dir: resolve(dir) });
 }
