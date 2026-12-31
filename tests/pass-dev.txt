@@ -444,6 +444,7 @@ own/error-stack
 own/error-stack-differences
 own/error-static-names
 own/error-subclass-ownness
+own/errors-through-runtime
 own/escape-summary
 own/esm-eval-order
 own/esm-import-edges

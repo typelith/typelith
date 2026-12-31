@@ -1,0 +1,14 @@
+json SyntaxError: Unexpected end of JSON input
+length RangeError: Invalid array length
+uri URIError: URI malformed
+bigint SyntaxError: Cannot convert x to a BigInt
+url TypeError: Invalid URL
+base64 InvalidCharacterError
+regexp SyntaxError
+utf-8 TypeError
+through SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2), 51 frames
+again and again 1000
+fetch TypeError
+worker SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+worker SyntaxError: Unexpected end of JSON input
+worker failed with SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
