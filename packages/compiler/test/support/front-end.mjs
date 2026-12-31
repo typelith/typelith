@@ -11,6 +11,7 @@ import {
 } from "../../src/fe/index.ts";
 import { createNodeReadonlyFs } from "../../../host-node/src/frontend-host.mjs";
 import { openChecker } from "../../../../tools/lib/checker.mjs";
+import { stdMacroRunner } from "./std-macros.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const FIXTURES = resolve(HERE, "../fixtures/checker");
@@ -32,7 +33,7 @@ export function openFresh(dir, project, opts) {
       checker,
       cache: new InMemoryFrontendCacheStore(),
       workers: new InlineSerialWorkerPool(),
-      macros: new NoopMacroRunner(),
+      macros: stdMacroRunner,
     },
     opts,
   );
@@ -74,7 +75,7 @@ export async function resolveProject(opts) {
  * all listed in tsconfig files (main.ts need not import them). `workers`: the frontend's WorkerPool (in-process serial by default). `lib`: tsconfig lib (add "lith" for `lith:*` platform modules).
  */
 /** `rawFiles`: files written into the project directory but not listed in tsconfig files (such as a subdirectory's package.json). `appModules`: native app modules derived from the liblith.a manifest (the registration entries written by writeAppModules of driver/project/app-modules.ts; the project's package name is demo). */
-export async function compileSource(source, { macros = new NoopMacroRunner(), stdRoot = STD_ROOT, cache = SHARED_CACHE, ...opts } = {}, extraFiles = {}, workers = new InlineSerialWorkerPool(), lib = ["esnext", "lith.web"], appModules = [], rawFiles = {}) {
+export async function compileSource(source, { macros, stdRoot = STD_ROOT, cache = SHARED_CACHE, ...opts } = {}, extraFiles = {}, workers = new InlineSerialWorkerPool(), lib = ["esnext", "lith.web"], appModules = [], rawFiles = {}) {
   using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-mir-"));
   const dir = realpathSync(tmp.path);
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "demo", type: "module" }));
@@ -90,7 +91,7 @@ export async function compileSource(source, { macros = new NoopMacroRunner(), st
   const checker = openChecker(dir);
   const session = createFrontendSession(
     { tsconfigPath: join(dir, "tsconfig.json"), stdRoot, appModules },
-    { fs: createNodeReadonlyFs(), checker, cache, workers, macros },
+    { fs: createNodeReadonlyFs(), checker, cache, workers, macros: macros ?? (workers instanceof InlineSerialWorkerPool ? stdMacroRunner : new NoopMacroRunner()) },
     opts,
   );
   try {

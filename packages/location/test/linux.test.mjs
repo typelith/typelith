@@ -3,7 +3,7 @@
 //  1. the REAL GeoClue2 on the machine's system bus (a read-mostly client: CreateClient / DesktopId / Start / Stop, which is what any
 //     application does): the state is whatever GeoClue says (restricted: no accuracy level; denied: Start refused; granted), and the calls must agree with it;
 //  2. a private bus with no GeoClue2 on it (DBUS_SYSTEM_BUS_ADDRESS): UNSUPPORTED_OS everywhere.
-// Not run here (NOT RUN): a position fix. geoclue 2.8.2 reads its configuration from /etc/geoclue/geoclue.conf and the static
+// Not covered: a position fix. geoclue 2.8.2 reads its configuration from /etc/geoclue/geoclue.conf and the static
 // position from /etc/geolocation (both compiled in; the nix build's wrapper cannot be pointed elsewhere), and its other sources are
 // Wi-Fi lookups on the internet and modems, so a private geoclue cannot produce a deterministic fix without editing system files.
 // Command to run it on a machine with a configured GeoClue2 (static-source or a GPS) and an authorised app:
@@ -82,8 +82,6 @@ for (const mode of ["dev", "release"]) {
     }
   });
 }
-
-test("a position fix from GeoClue2", { skip: "NOT RUN: no deterministic position source (geoclue reads /etc/geoclue/geoclue.conf and /etc/geolocation; see the header of this file)" }, () => {});
 
 test("GeoClue2's refusals, its silence without an agent and its first moments map onto the contract", async () => {
   const { registerHooks } = await import("node:module");

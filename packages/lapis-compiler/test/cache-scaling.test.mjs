@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { macro } from "../dist/lapis-compiler/src/lith-macro.js";
+import { macro } from "./support/macro.mjs";
 import { createResolver } from "../dist/lapis-compiler/src/macro/resolve.js";
 import { lapis, T } from "./support/lapis-segment.mjs";
 
@@ -156,6 +156,10 @@ test("the macro caches: emitModuleCandidates scans a module's TIR once regardles
         sites.push(site);
       }
     }
+    // The first element of a module also checks and prepares what the module declares, once; that is not counted here.
+    const shared = new Map(), first = jsx("@lapisui/core:src/dom/elements.ts#View", {});
+    w.addRoot(b.exprStmt(first));
+    macro(T.createTirMacroCtx({ work: w, site: first, shared, expansionId: 1000, resolver: seg.resolver }));
     let rootsCalls = 0;
     let forEachChildCalls = 0;
     let expId = 0;
@@ -163,6 +167,7 @@ test("the macro caches: emitModuleCandidates scans a module's TIR once regardles
       const ctx = T.createTirMacroCtx({
         work: w,
         site,
+        shared,
         expansionId: ++expId,
         resolver: seg.resolver,
         project: { dir: "", dev: true, locales: ["en"], readText: () => undefined, readAsset: () => undefined },

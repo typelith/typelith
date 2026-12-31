@@ -95,6 +95,9 @@ export const DELAYED_INDEX_ACCESS = 2 as const;
 export const DELAYED_AWAITED = 5 as const;
 export type DelayedOpKind = typeof DELAYED_AWAITED | typeof DELAYED_INDEX_ACCESS;
 
+/** The brand of the 64-bit integers of lith:scalar. In the type table such a type is the member of this name of a row, which is a bigint: only macros tell it from one. */
+export const WIDE_INTEGERS = { i64: "scalarBrand_i64", u64: "scalarBrand_u64" } as const;
+
 // "TYPS" LE (SEC_TYPES header magic)
 export const TYPE_WORDS_MAGIC = 0x53505954 as const;
 

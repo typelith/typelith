@@ -28,7 +28,7 @@ function build(source) {
       extends: join(lith, 'tests/lapis-probe/tsconfig.hello.json'),
       files: [join(import.meta.dirname, source)], include: [],
     }));
-    buildProgram(['--dev', ...(process.env.LITH_LAPIS_ARCHIVE ? ['--lib', process.env.LITH_LAPIS_ARCHIVE] : []), '--project', project, '-o', output], { cwd: lith });
+    buildProgram(['--dev', ...(process.env.LITH_LIBLITH_A ? ['--lib', process.env.LITH_LIBLITH_A] : []), '--project', project, '-o', output], { cwd: lith });
     return { dir, output };
   } catch (error) {
     rmSync(dir, { recursive: true, force: true });

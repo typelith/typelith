@@ -119,7 +119,7 @@ export async function open(o) {
   }
   // The CPU renderer unless the run asks for the GPU one with --env LITH_UI_GPU=1 (an Xvfb without DRI3 has no surface to present to).
   if (!o.env.some(a => a.startsWith("LITH_UI_GPU="))) env.LITH_UI_GPU = "0";
-  Object.assign(env, { LITH_UI_PERF: "1", LITH_UI_WINDOW: "1", LITH_LINUX_DISPLAY: x11 ? "x11" : "wayland" });
+  Object.assign(env, { LITH_UI_DEBUG: "perf", LITH_UI_WINDOW: "1", LITH_LINUX_DISPLAY: x11 ? "x11" : "wayland" });
 
   // ---- the app, under gdb when there is one: a crash leaves its stacks, and SIGQUIT asks for them
   const gdb = o.gdb ? find("gdb") : undefined;

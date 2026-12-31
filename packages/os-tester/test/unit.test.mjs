@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clickCompletion, gestureCompletion, keyCompletion, modifiers, refusal } from "../src/session.ts";
+import { mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { clickCompletion, gestureCompletion, keyCompletion, modifiers, osAccess, refusal } from "../src/session.ts";
 import { encodePng } from "../../compiler/src/driver/inspector/png.ts";
 import { skipKind } from "../../../tools/gates/test-skips.mjs";
 import { pixelDiff, percentile, assertHitchRatio, assertLatencyBudgetCheck, assertQuiescentBudget } from "../src/index.ts";
@@ -129,4 +132,18 @@ test("a refusal of the system is a missing environment, not a failure", () => {
   for (const presents of [true, null, undefined]) assert.equal(refusal({ preflight: true, screenLocked: false, presents }), null);
   for (const access of [{ preflight: false }, { preflight: true, screenLocked: true }, { preflight: true, presents: false }])
     assert.equal(skipKind("NOT RUN: " + refusal(access), "darwin", {}), "environment");
+});
+
+test("the system is asked once, so the session cannot refuse what the test was let through for", { skip: process.platform === "win32" && "Linux only" }, async () => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), "os-access-"));
+  const helper = join(dir.path, "helper");
+  // gives no clear answer first, and a refusal after that
+  writeFileSync(helper, `#!/bin/sh
+read line
+if [ -e "$0.asked" ]; then presents=false; else presents=null; fi
+: > "$0.asked"
+echo "{\\"ok\\":true,\\"preflight\\":true,\\"presents\\":$presents}"
+`, { mode: 0o755 });
+  assert.equal(refusal(await osAccess(helper)), null);
+  assert.equal(refusal(await osAccess(helper)), null);
 });

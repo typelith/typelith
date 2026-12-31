@@ -14,8 +14,10 @@ import {
   workerData as takeWorkerData, workerPost, workerPostParent, workerStart, workerThreadId,
 } from "lith:internal:runtime";
 import type { Detached, IsolateReference, PortToken } from "lith:internal:runtime";
-import { __detach } from "../values/clone.js";
+import { __detach, __uncaughtOf } from "../values/clone.js";
+import { __reportError } from "../async/promise.js";
 import { setTimeout } from "../async/timers.js";
+import { inspectValue } from "../text/console.js";
 import { Error } from "../values/errors.js";
 
 // lith-abi: abi.STATUS_EXCEPTION / abi.STATUS_CLOSED on a Worker's port (the exit notices), abi.PORT_KEEP_ALIVE, abi.MESSAGE_PORT,
@@ -149,7 +151,10 @@ export class Worker {
       this.#settle(code);
       this.#exit.emit(code);
     } else if (status === abi.STATUS_EXCEPTION) {
-      this.#error.emit(new Error("Worker terminated by an uncaught exception"));
+      const error = payload === undefined ? new Error("Worker terminated by an uncaught exception") : __uncaughtOf(payload);
+      if (this.#error.size > 0) this.#error.emit(error);
+      // Nobody listens: it is an uncaught error of this program, as in Node.
+      else __reportError(error instanceof Error ? error : new Error("Unhandled error. (" + inspectValue(error, 2) + ")"));
     } else if (status === abi.STATUS_OK) {
       if (this.#stopped || this.#waiting.length > 0) this.#waiting.push(payload);
       else this.#message.emit(payload);

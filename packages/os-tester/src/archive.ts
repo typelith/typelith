@@ -18,7 +18,7 @@ function places(lithRoot: string) {
   const cwd = resolve(lithRoot);
   const triple = execFileSync("rustc", ["-vV"], { cwd, encoding: "utf8" }).match(/^host: (\S+)$/m)?.[1];
   if (!triple) throw Error("rustc did not identify the host");
-  const skipBuild = process.env.LITH_OS_TESTER_SKIP_BUILD === "1" && process.env.LITH_OS_TESTER_REBUILD === undefined;
+  const skipBuild = process.env.LITH_OS_TESTER_SKIP_BUILD === "1";
   return { cwd, triple, skipBuild, root: join(cwd, "out/os-tester", triple), target: join(cwd, "target/os-tester") };
 }
 

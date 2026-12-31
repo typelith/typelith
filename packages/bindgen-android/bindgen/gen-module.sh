@@ -13,7 +13,7 @@
 #              packages/compiler/test/bindgen-android-packages.test.mjs); without it the package's src/gen
 #              is updated and the module's entry merged into lith-native.json
 #   --require  extra `requires` of the module (permissions, components, queries …): what the driver synthesizes the manifest from
-# Needs: a JDK (javac, jar), LITH_ANDROID_JAR (android-29/android.jar), ANDROID_HOME (android-35 for compiling the firmware classes).
+# Needs: a JDK (javac, jar), ANDROID_HOME (android-29, and android-35 for compiling the firmware).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); lith=$here/../../..
 pkg= module= dest= classes= stem=android requires=()
@@ -37,7 +37,7 @@ for c in $classes; do
 done
 # Backward compat: always include LapisContext.class if it wasn't explicitly listed in lith/lapis/*
 [ -f "$w/slice/lith/lapis/LapisContext.class" ] || cp "$w/cls/lith/lapis/LapisContext.class" "$w/slice/lith/lapis/"
-(cd "$w/slice" && [ ${#jar_files[@]} -gt 0 ] && jar xf "$LITH_ANDROID_JAR" "${jar_files[@]}"; cd "$w/slice" && jar cf "$w/slice.jar" .)
+(cd "$w/slice" && [ ${#jar_files[@]} -gt 0 ] && jar xf "$ANDROID_HOME/platforms/android-29/android.jar" "${jar_files[@]}"; cd "$w/slice" && jar cf "$w/slice.jar" .)
 "$(node "$lith/tools/lib/native-lith.mjs")" bindgen android "$w/slice.jar" --shared-runtime --no-batch --module "$module" -o "$w/out" --name "$stem.gen.ts" --jni-out "$w/jni" "$@"
 # bindgen writes a whole src/gen: take only the android pieces and merge the module's manifest row (with --dest, into a lith-native.json
 # there that holds this row alone: what that test compares with the package's)

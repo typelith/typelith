@@ -8,7 +8,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { rustTriple } from "../../packages/compiler/src/util/target.ts";
 import { archiveStampPath } from "../../packages/compiler/src/driver/toolchain/archive.ts";
 import { writeFileAtomicSync } from "../../packages/host-node/src/atomic-file.mjs";
-import { archiveBuild, archiveLicenses, archiveSources, CHECKER_CRATE, fileHash, linuxArchive } from "./liblith-cas.mjs";
+import { archiveBuild, archiveLicenses, archiveSources, CHECKER_CRATE, fileHash, linuxArchive, keepsDebug, stampArchive, trimArchive } from "./liblith-cas.mjs";
 import { contentHash, sourceFiles, sourceHash } from "./native-stamp.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -25,12 +25,12 @@ export function prepareChecker(root = ROOT) {
 }
 
 /** The checker's side of an archive: its crate, the pin and patch of tsrs, and how it is compiled. */
-export const checkerHash = root => sourceHash(root, ["tools/build/checker-archive.mjs", "tools/build/liblith-cas.mjs", "rust-toolchain.toml", "tsrs/prepare.sh", "tsrs/typelith.patch"], [CHECKER_CRATE, ".cargo"]);
+export const checkerHash = root => sourceHash(root, ["tools/build/checker-archive.mjs", "tools/build/liblith-cas.mjs", "tools/build/unwind-tables.mjs", "rust-toolchain.toml", "tsrs/prepare.sh", "tsrs/typelith.patch"], [CHECKER_CRATE, ".cargo"]);
 
 /** What decides the archive */
 function inputs(root, glibc) {
   prepareChecker(root);
-  return { runtime: archiveSources(root), glibc, checker: checkerHash(root) };
+  return { runtime: archiveSources(root), glibc, checker: checkerHash(root), debug: keepsDebug(process.platform) };
 }
 
 /** What stamp.json says of the archive in `dir` that was made of `want`. */
@@ -59,6 +59,8 @@ export function checkerArchive(prefix, root = ROOT) {
   copyFileSync(join(env.CARGO_TARGET_DIR, triple, "lith", NAME), archive + ".new");
   renameSync(archive + ".new", archive);
   archiveLicenses(triple, archive, ["--lib", ...args], { root: crate, env, glibc });
+  // Only now, for the licences know an object by the bytes that Cargo gave it
+  stampArchive(archive, want.runtime, trimArchive(archive, want.debug).bytes, glibc);
   if (JSON.stringify(inputs(root, glibc)) !== JSON.stringify(want)) throw Error("the sources of the checker archive changed during the build; run it again");
   writeFileAtomicSync(stamp, stampOf(dir, want), 0o644);
   return archive;

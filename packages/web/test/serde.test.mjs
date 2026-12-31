@@ -57,6 +57,13 @@ const expected = [
   error("$", "valid UTF-8", 0), error("$.a", "invalid", 2),
   error("$.item_count", "non-conflicting extension key", 0), error("$", "wire value", 0),
   ...["literal", "object discriminant"].map(arm),
+  'true {"a":-2147483648,"b":4294967295,"c":0.10000000149011612,"d":"-9","e":"18446744073709551615","n":1.5,"big":"7"}',
+  '{"a":-2147483648,"b":4294967295,"c":0.10000000149011612,"d":"-9","e":"18446744073709551615","n":1.5,"big":"7"} 3',
+  error("$.a", "a whole number of 32 bits", 2), error("$.a", "a whole number of 32 bits", 2),
+  error("$.b", "a whole number of 32 bits without a sign", 2), error("$.c", "a number in the range of f32", 2),
+  error("$.d", "a whole number of 64 bits", 2), error("$.e", "a whole number of 64 bits without a sign", 2), error("$.e", "bigint", 2),
+  "[1,null] null 5", error("$", "a whole number of 64 bits without a sign", 0),
+  error("$", "a value that does not contain itself", 0), '{"x":[1],"y":[1],"list":[null,"2"]}',
   "",
 ].join("\n");
 

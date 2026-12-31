@@ -1,9 +1,9 @@
-// The demo-ui macro project (pure macro entry: zero compiler imports, same on the Node host, MacroWorker and native lith).
+// The demo-ui macro project (a macro file, the same on the Node host, MacroWorker and native lith).
 // Shared by the driver-macro-bundle E2E and the d62 probes that exercise native lith with a macro.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const DEMO_UI_EXPECTED_OUTPUT = '1|15|22|box:hello|import:D60=1,jsx:D60=Box,tracked:count=D60,final:D60\n';
+export const DEMO_UI_EXPECTED_OUTPUT = '15|22|box:hello|jsx:D60=Box,tracked:count=D60,final:D60\n';
 
 /** Writes app/ (package.json, tsconfig.json, main.tsx) and app/node_modules/demo-ui under `root`; returns the tsconfig path. */
 export function writeDemoUiApp(root, baseTsconfig) {
@@ -18,23 +18,10 @@ export function writeDemoUiApp(root, baseTsconfig) {
       './api': './api.ts',
       './jsx-runtime': './jsx-runtime.ts',
     },
-    lith: {
-      macro: {
-        entry: './macro.ts',
-        triggers: ['demo-ui:jsx-runtime.ts#jsx'],
-        imports: ['demo-ui:api.ts#markImported'],
-        decorators: ['demo-ui:api.ts#tracked'],
-        finalize: true,
-      },
-    },
   }));
 
   writeFileSync(join(pkgDir, 'api.ts'), `
-export function tracked<T, V>(
-_target: ClassAccessorDecoratorTarget<T, V>,
-_ctx: ClassAccessorDecoratorContext<T, V>,
-): void {}
-export const markImported = 1;
+export { tracked } from "./macro.js" with { type: "macro" };
 let registered: string[] = [];
 export function registerItems(items: string[]): void { registered = items; }
 export function getItems(): string[] { return registered; }
@@ -50,78 +37,37 @@ interface IntrinsicElements {}
 `);
 
   writeFileSync(join(pkgDir, 'jsx-runtime.ts'), `
+import { atCaller } from "lith:macro";
+import { element } from "./macro.js" with { type: "macro" };
 import type { VNode } from "./jsx-types.js";
 export type { JSX, VNode } from "./jsx-types.js";
 export interface BoxProps { readonly label: string; }
 export function Box(props: BoxProps): VNode { return { tag: "box", label: props.label }; }
-export function jsx(type: (props: BoxProps) => VNode, props: BoxProps): VNode { return type(props); }
+export function jsx(type: (props: BoxProps) => VNode, props: BoxProps): VNode {
+  if (atCaller) return element(type, props);
+  return type(props);
+}
 export const jsxs = jsx;
 export function Fragment(props: { readonly label: string }): VNode { return { tag: "frag", label: props.label }; }
 `);
 
-  // Pure macro entry (zero compiler imports, works identically on the Node host & MacroWorker).
+  // The macro file (it works identically on the Node host & MacroWorker).
   writeFileSync(join(pkgDir, 'macro.ts'), `
-const TK_JSX_ELEM = 98;
-const TK_DECORATOR = 102;
-const BOP_ADD = 1;
+import { BOP_ADD, TK_DECORATOR, TK_JSX_ATTR, TK_JSX_ELEM, TY_NUMBER, TY_STRING, defineFinalize, defineMacro, makeDefKey, makeModuleKey, type ExprId, type MacroObjectMember, type TirFinalizeContext, type TirMacroContext } from "@typelith/compiler/macro-sdk";
+import type { BoxProps, VNode } from "./jsx-runtime.js";
 
-// The macro entry is compiled by the native lith too, so it is plain static TS: the context is described structurally (node
-// handles and type ids are numbers), never as any.
-interface Member { name: string; type: number; flags: number; sym: number; }
-interface PropArg { name: string; value: number; }
-interface Decorator { storageInit: number; memberName: string; }
-interface JsxElement { attrs: number[]; tag: number; }
-interface JsxAttr { name: string; value: number; }
-interface Reader {
-  kindOf(site: number): number;
-  typeOf(site: number): number;
-  readDecorator(site: number): Decorator;
-  readJsxElement(site: number): JsxElement;
-  readJsxAttr(attr: number): JsxAttr;
-}
-interface Editor {
-  moveNode(node: number): number;
-  binary(ty: number, op: number, left: number, right: number): number;
-  litNum(ty: number, value: number): number;
-  litStr(ty: number, value: string): number;
-  replaceNode(node: number, next: number): void;
-  replaceSiteWith(node: number): void;
-  block(stmts: number[]): number;
-  object(ty: number, props: PropArg[]): number;
-  callDef(def: string, args: number[], targs: number[], ty?: number): number;
-  arrayLit(ty: number, items: number[]): number;
-  exprStmt(expr: number): number;
-  appendModuleStmt(stmt: number): void;
-}
-interface TypeTable {
-  internNumber(): number;
-  internString(): number;
-  internArray(elem: number, readonly: boolean): number;
-  internObject(shape: { members: Member[] }): number;
-}
-interface Collection { namespace: string; key: string; payload: string; }
-interface MacroCtx {
-  options?: { prefix?: string };
-  importIndex: number;
-  site: number;
-  reader: Reader;
-  editor: Editor;
-  typeTable: TypeTable;
-  collections: Collection[];
-  emitCollection(namespace: string, key: string, payload: string): void;
-}
+export const tracked = defineMacro<<T, V>(target: ClassAccessorDecoratorTarget<T, V>, ctx: ClassAccessorDecoratorContext<T, V>) => void>(expand);
+export const element = defineMacro<(type: (props: BoxProps) => VNode, props: BoxProps) => VNode>(expand);
+export const finalize = defineFinalize(finish);
 
-export function macro(ctx: MacroCtx): void {
-const prefix = ctx.options?.prefix ?? "NONE";
-if (ctx.importIndex >= 0) {
-  ctx.emitCollection("demo", "import:" + prefix, "1");
-  return;
-}
-const kind = ctx.reader.kindOf(ctx.site);
-if (kind === TK_DECORATOR) {
-  const dec = ctx.reader.readDecorator(ctx.site);
-  const numTy = ctx.typeTable.internNumber();
-  const movedInit = ctx.editor.moveNode(dec.storageInit);
+const prefixOf = (options: unknown): string => (options as { prefix?: string } | undefined)?.prefix ?? "NONE";
+
+function expand(ctx: TirMacroContext): void {
+const prefix = prefixOf(ctx.options);
+if (ctx.reader.is(ctx.site, TK_DECORATOR)) {
+  const dec = ctx.reader.readDecorator(ctx.reader.at(ctx.site, TK_DECORATOR));
+  const numTy = ctx.editor.internPrimitiveType(TY_NUMBER);
+  const movedInit = ctx.editor.moveNode(dec.storageInit) as ExprId;
   // Add +5 to the initial value of the @tracked accessor at declaration site.
   const nextInit = ctx.editor.binary(numTy, BOP_ADD, movedInit, ctx.editor.litNum(numTy, 5));
   ctx.editor.replaceNode(dec.storageInit, nextInit);
@@ -129,34 +75,34 @@ if (kind === TK_DECORATOR) {
   ctx.editor.replaceSiteWith(ctx.editor.block([]));
   return;
 }
-if (kind === TK_JSX_ELEM) {
-  const el = ctx.reader.readJsxElement(ctx.site);
-  const props: PropArg[] = [];
+if (ctx.reader.is(ctx.site, TK_JSX_ELEM)) {
+  const el = ctx.reader.readJsxElement(ctx.reader.at(ctx.site, TK_JSX_ELEM));
+  const props: MacroObjectMember[] = [];
   for (let i = 0; i < el.attrs.length; i++) {
-    const attr = ctx.reader.readJsxAttr(el.attrs[i]!);
-    if (attr.value !== 0) props.push({ name: attr.name, value: ctx.editor.moveNode(attr.value) });
+    const attr = ctx.reader.readJsxAttr(ctx.reader.at(el.attrs[i]!, TK_JSX_ATTR));
+    if (attr.value !== 0) props.push({ name: attr.name, value: ctx.editor.moveNode(attr.value) as ExprId });
   }
-  const strTy = ctx.typeTable.internString();
-  const propsTy = ctx.typeTable.internObject({ members: [{ name: "label", type: strTy, flags: 0, sym: 0 }] });
+  const strTy = ctx.editor.internPrimitiveType(TY_STRING);
+  const propsTy = ctx.editor.internObjectType({ members: [{ name: "label", type: strTy }] });
   const propsObj = ctx.editor.object(propsTy, props);
-  const tagExpr = ctx.editor.moveNode(el.tag);
-  const call = ctx.editor.callDef("demo-ui:jsx-runtime.ts#jsx", [tagExpr, propsObj], [], ctx.reader.typeOf(ctx.site));
+  const tagExpr = ctx.editor.moveNode(el.tag) as ExprId;
+  const call = ctx.editor.callDef(makeDefKey(makeModuleKey("demo-ui", "jsx-runtime.ts"), "jsx"), [tagExpr, propsObj], [], ctx.reader.typeOf(ctx.site));
   ctx.emitCollection("demo", "jsx:" + prefix, "Box");
   ctx.editor.replaceSiteWith(call);
 }
 }
 
-export function finalize(ctx: MacroCtx): void {
-const prefix = ctx.options?.prefix ?? "NONE";
+function finish(ctx: TirFinalizeContext): void {
+const prefix = prefixOf(ctx.options);
 const keys = ctx.collections
-  .filter((c: Collection) => c.namespace === "demo")
-  .map((c: Collection) => c.key + "=" + c.payload)
+  .filter((c) => c.namespace === "demo")
+  .map((c) => c.key + "=" + c.payload)
   .sort();
 keys.push("final:" + prefix);
-const strTy = ctx.typeTable.internString();
-const arrTy = ctx.typeTable.internArray(strTy, false);
+const strTy = ctx.editor.internPrimitiveType(TY_STRING);
+const arrTy = ctx.editor.internArrayType(strTy, false);
 const items = keys.map((k: string) => ctx.editor.litStr(strTy, k));
-const call = ctx.editor.callDef("demo-ui:api.ts#registerItems", [ctx.editor.arrayLit(arrTy, items)], []);
+const call = ctx.editor.callDef(makeDefKey(makeModuleKey("demo-ui", "api.ts"), "registerItems"), [ctx.editor.arrayLit(arrTy, items)], []);
 ctx.editor.appendModuleStmt(ctx.editor.exprStmt(call));
 }
 `);
@@ -182,7 +128,7 @@ ctx.editor.appendModuleStmt(ctx.editor.exprStmt(call));
     files: ['main.tsx'],
   }));
   writeFileSync(join(appDir, 'main.tsx'), `
-import { tracked, markImported, getItems } from "demo-ui/api";
+import { tracked, getItems } from "demo-ui/api";
 import { Box } from "demo-ui/jsx-runtime";
 
 class Counter {
@@ -193,7 +139,7 @@ const c = new Counter();
 const initial = c.count;
 c.count += 7;
 const node = <Box label="hello" />;
-console.log(\`\${markImported}|\${initial}|\${c.count}|\${node.tag}:\${node.label}|\${getItems().join(",")}\`);
+console.log(\`\${initial}|\${c.count}|\${node.tag}:\${node.label}|\${getItems().join(",")}\`);
 `);
   return tsconfig;
 }

@@ -407,6 +407,9 @@ test('TouchSelection drives editable TextField long-press word selection, handle
   assert.equal(touch.down(1, 95, 130, true), false);
   touch.arm(1, 7, field, 95, 130, () => { canceled = true; });
   await new Promise(r => setTimeout(r, 540));
+  assert.equal(canceled, false, 'the frame after the timer may still bring a move');
+  getNativeSession().inputAsked();
+  getNativeSession().inputRead();
 
   assert.equal(canceled, true, 'raw press canceled on long press');
   assert.equal(I.activeElement(), field, 'field focused on long press');

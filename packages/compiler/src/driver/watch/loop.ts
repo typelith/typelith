@@ -10,9 +10,9 @@ import type { FrontendOutput, FrontendSuccessOutput } from "../../fe/index.ts";
 import { posixDirname, posixNormalize } from "../../fe/spec/module-keys.ts";
 import { appearedCandidate, editsOf, isRelevantDependencyChange, sourceDirsOf, watchedDirsOf, watchKnown } from "./watch-paths.ts";
 import { digestReads, sourceReads } from "../cache/program.ts";
-import { forDev, linkProgram } from "../toolchain/link.ts";
+import { forDev, linkProgram, sayWithoutDsymutil } from "../toolchain/link.ts";
 import { compileUnit, openObjCache, type MachineSpec, type ObjCache } from "../codegen/llvm-task.ts";
-import { discoverMacros, projectDirOf, readProjectLithConfig, type LithConfig } from "../project/lith-config.ts";
+import { projectDirOf, readProjectLithConfig, type LithConfig } from "../project/lith-config.ts";
 import { BackendStageError, compileDevObjects, devEmitContext, llvmPipeline, refreshDevObjects, rtBindingsOf, type EmissionContext, type BackendInput, type DriverPool } from "../pipeline.ts";
 import { inlinePool } from "../workers/worker-tasks.ts";
 import { nativeRequirements, type NativeRequirements } from "../project/app-modules.ts";
@@ -138,6 +138,7 @@ async function watchLoop(
   const toolchain: Toolchain = resolveToolchain(host, llvm.hostTriple(), overrides, foundManifest);
   const manifest: LiblithManifest = foundManifest ?? readLiblithManifest(host.readFile(toolchain.liblith), toolchain.liblith);
   const lineTables = manifest.inspect === true || !p.flags.has("--no-line-tables");
+  if (lineTables) sayWithoutDsymutil(host, toolchain);
   const watchManifest = { ...manifest, framePointers: lineTables, lineTables };
   const intlData: IntlDataProvider = intlDataProvider(host, cacheDir, targetFile);
   const objCache: ObjCache | undefined =
@@ -319,7 +320,7 @@ async function watchLoop(
         pid: gateway.pid, host: "127.0.0.1", port: gateway.port, controlToken: gateway.controlToken,
         entry: targetFile, target: toolchain.triple, inspect: !!manifest.inspect, startedAt: Date.now(),
       })), true, 0o600); // the token runs code in the app: no other user may read it
-      host.keepPrivate(devDir, discovery); // nor what the session records beside it
+      host.keepPrivate(devDir); // nor what the session records beside it
       if (manifest.inspect) host.stderr("Debugger listening on ws://127.0.0.1:" + gateway.port + "/node\n");
     }
     p.result?.step?.();
@@ -387,7 +388,7 @@ async function watchLoop(
   const project = readProjectLithConfig(host.frontendFs, targetFile);
   const root = projectDirOf(host.frontendFs, targetFile);
   // What this command read once, before its first build
-  const settings = (config: LithConfig | undefined): string => encodePacket([config?.macro, config?.macros, config?.lib, config?.toolchain, config?.locales]);
+  const settings = (config: LithConfig | undefined): string => encodePacket([config?.macros, config?.lib, config?.toolchain, config?.locales]);
   const startSettings = settings(project?.config);
   const inputsOf = (inputs: ReadonlySet<string>): Set<string> =>
     new Set([...inputs].map(p => physicalMacroInput(root, p)));
@@ -399,8 +400,8 @@ async function watchLoop(
       if (projectDirOf(host.frontendFs, targetFile) !== root) return undefined;
       if (settings(readProjectLithConfig(host.frontendFs, targetFile)?.config) !== startSettings) return undefined;
       if (overrides.libraries?.some(library => !host.exists(library.file) || host.fileSha256(library.file) !== library.sha256)) return undefined;
-      // Macros are told that this is an inspected build, which a check is not
-      if (manifest.inspect && discoverMacros(host.frontendFs, targetFile).length > 0) return undefined;
+      // Macros are told that this is an inspected build, which a check is not; those of the library do not ask
+      if (manifest.inspect && macros.ofPackages) return undefined;
       if (!round.ok) return { ok: false, diagnostics: round.diagnostics };
       nativeRequirements(host, round.moduleFiles ?? new Map(), round.executedModules ?? runtimeNeeds(round), tripleOs(rustTriple(host.platform, host.arch))!, new Set());
     } catch { return undefined; } // the check itself reports it
@@ -436,7 +437,7 @@ async function watchLoop(
    * them, the session keeps no hash of it: such a save is not announced to the program, which reads the new bytes when it next asks.
    */
   const enqueueSaved = (): void => {
-    const saved = session.changedInput();
+    const saved = session.changedInput() ?? macros.savedSince(file => host.exists(file) ? host.fileSha256(file) : undefined);
     if (saved !== undefined) changes.enqueue({ path: saved, kind: host.exists(saved) ? "update" : "delete" });
   };
   enqueueSaved();
@@ -446,8 +447,6 @@ async function watchLoop(
     changes.update?.([...next]);
     if (more) enqueueSaved();
   };
-  const [macroSource] = macroSources;
-  if (macroSource !== undefined && !macrosCurrent()) changes.enqueue({ path: macroSource, kind: "update" });
   const devDir = host.join(root, ".lith");
   // The dev session writes its discovery file and lock here: never a source change, even when the project root is a
   // directory where a missing candidate may appear (e2e-lapis-hot).

@@ -3,7 +3,7 @@ import { a11y, createContext, Presence, exit, Portal, portal, Scroll, Text, View
 import { inWindow, setAttribute } from '@lapisui/core/bridge';
 import { Button, type ButtonProps as BaseButtonProps } from './button.js';
 import { defer, signal, type Signal } from '@lapisui/core/signals';
-import { Controllable, currentHost, renderPart, later, openState, uid } from './shared.js';
+import { Controllable, currentHost, renderPart, later, need, openState, uid } from './shared.js';
 import type { Own } from './shared.js';
 import { dismiss, focusTrap } from './behaviors.js';
 import type { DismissReason } from './behaviors.js';
@@ -38,11 +38,6 @@ class DialogState {
   get modal(): boolean { return this.props.modal !== false; }
 }
 const DialogContext = createContext<DialogState | undefined>(undefined);
-function state(part: string): DialogState {
-  const value = DialogContext.value;
-  if (value === undefined) throw new Error(part + ' must be inside <Dialog>');
-  return value;
-}
 /** Remember a part's element in `slot` while it is mounted. */
 export function track(slot: Signal<Element | undefined>): (element: Element) => void {
   return element => { slot.value = element; defer(() => { if (slot.peek() === element) slot.value = undefined; }); };
@@ -61,7 +56,7 @@ export function closer(close: () => void, p: { onEscapeKeyDown?: (event: Event) 
 }
 
 /** Closes the enclosing dialog (for parts built on Dialog, such as Sheet.Content). */
-export function closeDialog(part: string): () => void { const s = state(part); return () => s.open.set(false); }
+export function closeDialog(part: string): () => void { const s = need(DialogContext.value, part, '<Dialog>'); return () => s.open.set(false); }
 /** `<Dialog open? defaultOpen? onOpenChange? modal?>`: state shared by its parts. */
 export function Dialog(p: DialogProps): Child {
   return later(() => DialogContext.Provider({ value: new DialogState(p), get children() { return p.children; } }));
@@ -69,7 +64,7 @@ export function Dialog(p: DialogProps): Child {
 /** Button that toggles the dialog. */
 function Trigger(p: ButtonProps): Child {
   return later(() => {
-    const s = state('Dialog.Trigger');
+    const s = need(DialogContext.value, 'Dialog.Trigger', '<Dialog>');
     const use = [track(s.trigger)], toggle = (): void => s.open.set(!s.open.peek());
     const controls = (): string | undefined => s.open.value ? s.controls.value : undefined, dataState = (): string => openState(s.open.value);
     const a11yState = { hasPopup: 'dialog' as const, get expanded() { return s.open.value; }, get controls() { return controls(); } };
@@ -78,7 +73,7 @@ function Trigger(p: ButtonProps): Child {
 }
 function DialogPortal(p: { children: Child }): Child {
   return later(() => {
-    const s = state('Dialog.Portal');
+    const s = need(DialogContext.value, 'Dialog.Portal', '<Dialog>');
     return Presence({ get present() { return s.open.value; }, children: () => later(() => {
       const host = currentHost(), previous = host.focused();
       return Portal({ modal: s.modal, get children() {
@@ -117,7 +112,7 @@ export interface DialogContentExtra {
 }
 export function dialogContent(p: DialogContentProps, name: string, extra: DialogContentExtra): Child {
   return later(() => {
-    const s = state(name);
+    const s = need(DialogContext.value, name, '<Dialog>');
     const modal = s.modal, close = (): void => { if (extra.dismissible?.() !== false) s.open.set(false); };
     const use = [...extra.use ?? [], track(s.popup), phase, exit(() => s.restore(), { onCancel: () => s.popup.peek()?.focus() }), labelled(s.controls, p.id ?? s.contentId), dismiss(closer(close, p), { inside: () => [s.trigger.peek()], modal }), focusTrap({ initialFocus: p.initialFocus, restoreFocus: false, loop: modal })];
     const dataState = (): string => openState(s.open.value);
@@ -142,27 +137,27 @@ export function dialogContent(p: DialogContentProps, name: string, extra: Dialog
 }
 function Backdrop(p: ViewProps): Child {
   return later(() => {
-    const s = state('Dialog.Backdrop');
+    const s = need(DialogContext.value, 'Dialog.Backdrop', '<Dialog>');
     const dataState = (): string => openState(s.open.value);
     return renderPart('view', p, { use: [phase], attrs: [['data-state', dataState]] });
   });
 }
 function Title(p: TextProps): Child {
   return later(() => {
-    const s = state('Dialog.Title'), id = p.id ?? uid('dialog-title'), use = [labelled(s.title, id)];
+    const s = need(DialogContext.value, 'Dialog.Title', '<Dialog>'), id = p.id ?? uid('dialog-title'), use = [labelled(s.title, id)];
     return renderPart('text', p, { id: () => id, use });
   });
 }
 function Description(p: TextProps): Child {
   return later(() => {
-    const s = state('Dialog.Description'), id = p.id ?? uid('dialog-description'), use = [labelled(s.description, id)];
+    const s = need(DialogContext.value, 'Dialog.Description', '<Dialog>'), id = p.id ?? uid('dialog-description'), use = [labelled(s.description, id)];
     return renderPart('text', p, { id: () => id, use });
   });
 }
 /** Button that closes the dialog. */
 function Close(p: ButtonProps): Child {
   return later(() => {
-    const s = state('Dialog.Close'), close = (): void => s.open.set(false);
+    const s = need(DialogContext.value, 'Dialog.Close', '<Dialog>'), close = (): void => s.open.set(false);
     return renderPart('button', p, { on: { onClick: close } });
   });
 }

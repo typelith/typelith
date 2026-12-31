@@ -81,6 +81,42 @@ test("Object.assign onto a class object (std copies whatever keys the source has
   assert.ok(r.probes.length > 0, r.text);
 });
 
+const FILL = `class Other { own = 1; }
+function fill<T extends object>(o: T, key: string, value: unknown): T { (o as Record<string, unknown>)[key] = value; return o; }
+const key = ["bu", "mp"].join("");
+`;
+/** Whether \`bump\` may be hidden, after \`fill\` has written an unknown key to \`target\`. */
+const hides = async (target, before = "") => (await probes(CLASS + FILL + before + `fill(${target}, key, () => 7);\n`)).bump;
+
+test("an unknown key on `new C()` can hide only members of C and its bases", async () => {
+  const other = await probes(CLASS + FILL + "fill(new Other(), key, 1);\n");
+  assert.ok(Array.isArray(other.program.shadowWrites));
+  assert.equal(other.bump, false);
+  assert.deepEqual(other.probes, [], other.text);
+  assert.equal(await hides("new Counter()"), true);
+  assert.equal(await hides("new Later()", "class Later extends Counter { m = 1; }\n"), true);
+});
+
+test("where the class of the object is not known exactly, an unknown key can hide every member", async () => {
+  const HIDDEN = "class Hidden extends Other { bump(): number { return 1; } }\n";
+  // a variable, a class held in a variable, a function that makes the object
+  assert.equal(await hides("o", HIDDEN + "const o: Other = new Hidden();\n"), true);
+  assert.equal(await hides("new K()", HIDDEN + "const K: typeof Other = Hidden;\n"), true);
+  assert.equal(await hides("make()", HIDDEN + "function make(): Other { return new Hidden(); }\n"), true);
+  assert.equal(await hides("key ? new Other() : new Hidden()", HIDDEN), true);
+  // an object that the callee reads out of the new one
+  const inner = await probes(CLASS + FILL + "class Box { held: object = c; }\nfunction inside(b: Box, k: string): void { (b.held as Record<string, unknown>)[k] = () => 7; }\ninside(new Box(), key);\n");
+  assert.equal(inner.bump, true);
+});
+
+test("a constructor that returns another object, which can be of a derived class", async () => {
+  const ODD = "class Odd { m = 5; constructor(other?: Odd) { if (other !== undefined) return other; } }\nclass Hidden extends Odd { bump(): number { return 1; } }\n";
+  assert.equal(await hides("new Odd(new Hidden())", ODD), true);
+  assert.equal(await hides("new Sub(new Hidden())", ODD + "class Sub extends Odd { s = 3; }\n"), true);
+  // a return without a value gives the new object
+  assert.equal(await hides("new Even(1)", "class Even { m = 5; constructor(n: number) { if (n > 0) return; this.m = n; } }\n"), false);
+});
+
 test("a spread copies any key, but into a fresh literal: no probe stays for it", async () => {
   const r = await probes(CLASS + `const copy = { ...{ a: 1, b: 2 } };\nconsole.log(copy.a);\n`);
   assert.equal(r.bump, false);

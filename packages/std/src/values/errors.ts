@@ -58,7 +58,7 @@ export class Error {
       return error;
     }
     const error = code === undefined ? new Error(message) : new NativeError(message, code);
-    error.name = name;
+    if (name !== "Error") error.name = name;
     return error;
   }
 
@@ -236,3 +236,8 @@ export {
   TypeError as __lib_TypeError,
   URIError as __lib_URIError,
 };
+
+/** What a function that only forwards to a macro does when it is not called by name, where the compiler expands it. @internal */
+export function __macroOnly(): never {
+  throw new TypeError("this function is expanded by the compiler where it is called: call it directly");
+}

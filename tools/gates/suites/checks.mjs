@@ -1,9 +1,11 @@
 // The checks that compile nothing. They run for every change, so nobody asks what they read. The types that a module imports and
 // does not load count for `tsc` alone, which reads all of them here.
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
+import { archiveSources, shardsProblem } from "../../build/liblith-cas.mjs";
+import { toolchain } from "../../lib/toolchain.mjs";
 import { passListHistory } from "../../corpus/passlist.mjs";
 import { checkBoundaries } from "../boundaries.mjs";
 import { checkCapabilityPlatforms } from "../capability-platforms.mjs";
@@ -22,6 +24,7 @@ import {
   letRatchet, snapshotSurface, sourceFiles, surfaceDiff, topLevelLets, topLevelMutableSlots,
 } from "../surface.mjs";
 import { testDiscovery } from "../test-files.mjs";
+import { macrosInWebGraph } from "../web-graph.mjs";
 import { root, run } from "./shared.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -32,6 +35,13 @@ const lists = (find, what = "problems") => () => {
   for (const problem of problems) console.error(problem);
   return { ok: problems.length === 0, why: `${problems.length} ${what}` };
 };
+/** What a build makes is what git ignores: a fresh checkout does not have it yet. */
+function webGraph(root) {
+  const packages = readdirSync(join(root, "packages")).map(name => join(root, "packages", name));
+  const { found, unbuilt } = macrosInWebGraph(root, packages, file => spawnSync("git", ["check-ignore", "-q", file], { cwd: root }).status === 0);
+  for (const file of unbuilt) console.log(`web-graph: ${file} is not built yet, so nobody looked into it`);
+  return found;
+}
 const node = (file, ...args) => () => run(process.execPath, [join(root, file), ...args]);
 
 function workspaceLinks() {
@@ -89,7 +99,7 @@ async function tsc({ threads }) {
   const styleGen = run(process.execPath, [join(root, 'tools/lapis/gen-style-fields.mjs')]);
   if (!styleGen.ok) return { ...styleGen, why: `tools/lapis/gen-style-fields.mjs: ${styleGen.why}` };
 
-  const projects = ['tsconfig.json', 'tsconfig.erasable.json', 'tsconfig.hosts.json', 'tsconfig.hosts-web.json', 'packages/std/tsconfig.declarations.json'];
+  const projects = ['tsconfig.json', 'tsconfig.erasable.json', 'tsconfig.hosts.json', 'tsconfig.hosts-web.json', 'packages/std/tsconfig.declarations.json', 'packages/std/macros/tsconfig.json'];
   for (const pkg of readdirSync(join(root, 'packages')).sort()) {
     if (ARCHIVE_BOUND_TSCONFIGS.has(pkg)) continue;
     const cfg = `packages/${pkg}/tsconfig.json`;
@@ -235,10 +245,16 @@ function stdLetRatchet() {
   } catch (e) { return { ok: false, why: e.message }; }
 }
 
+/** packages/std/internal-system.d.ts is made of the runtime's archive, which this tier does not build. */
+function systemDeclarations() {
+  const { triple, libDir } = toolchain(), stale = existsSync(join(libDir, "manifest.json")) ? shardsProblem(libDir, archiveSources(root)) : `no runtime archive for ${triple}`;
+  if (stale) return { ok: true, leftOut: `packages/std/internal-system.d.ts is not compared, ${stale}; node tools/lith-native.mjs build` };
+  return node("tools/gen.mjs", "--only", "internal-system", "--check")();
+}
+
 let cleanup;
 export const suites = Object.fromEntries(Object.entries({
   ...Object.fromEntries(cleanupNames.map(name => [name, lists(() => (cleanup ??= checkCleanup(root))[name])])),
-  "macro-keys": node("tools/lapis/gen-macro-keys.mjs", "--check"),
   "formal-stamp": node("formal/stamp.mjs", "--check"),
   "test-discovery": () => testDiscovery(root),
   "inputs": lists(() => [...linksUnbuilt().map(({ suite, file }) => `${file}: it links programs, and its suite ${suite} does not need the runtime (tools/gates/catalogue.mjs)`), ...unread().map(file => `${file}: no suite reads it. Let one name it, or say in tools/gates/scope.mjs that nobody does`),
@@ -248,12 +264,14 @@ export const suites = Object.fromEntries(Object.entries({
   "tsc": tsc,
   "docs": docs,
   "std-bindings": node("tools/codegen/std-bindings.mjs"),
+  "system-declarations": systemDeclarations,
   "sab-generated": node("tools/gen.mjs", "--only", "sab,lapis-wire", "--check"),
   "checker-generated": node("tools/gen.mjs", "--only", "checker", "--check"),
   "unsafe-boundary": node("tools/gates/unsafe-boundary.mjs"),
   "file-size": node("tools/gates/file-size.mjs"),
   "rt-entries": node("tools/gates/rt-entries.mjs"),
   "no-core-json": lists(root => [...checkNoCoreJson(root), ...checkCoreJsonExemptList(root)]),
+  "web-graph": lists(webGraph),
   "no-compiler-ffi-imports": lists(checkNoCompilerFfiImports),
   "boundaries": lists(checkBoundaries),
   "capability-platforms": lists(checkCapabilityPlatforms),

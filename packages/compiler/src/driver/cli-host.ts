@@ -60,8 +60,8 @@ export interface CommandServices {
 type MacroExecution = { kind: "native"; runtimeNames(): ReadonlySet<string>; load(path: string): LoadedProgram; start: (program: ProgramEntries) => ProgramWorker } | {
   kind: "in-process";
   load(entry: string): Promise<{
-    readonly macro: MacroEntry["macro"];
-    readonly finalize?: MacroEntry["finalize"] | undefined;
+    /** What the entry exports. */
+    readonly exports: Readonly<Record<string, unknown>>;
     /** The macro program that was loaded: every file the entry imports at run time, transitively (absolute path), with the digest of the text that runs. */
     readonly sources: ReadonlyMap<string, string>;
   }>;

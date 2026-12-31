@@ -1,3 +1,4 @@
+import { atCaller, onMount as onMountMacro } from '#macros';
 import { styleTable } from '../generated/style-table.js';
 import { bindStyle, bindScroll, isMotionValue } from '../motion/values.js';
 import type { AnyMotionValue } from '../motion/values.js';
@@ -905,8 +906,8 @@ export function onRebuild(app: App, hooks: RebuildHooks): void { if (app instanc
  * Run `fn` once after the component's host nodes are inserted and all `ref` / `use` bindings in the mount transaction have committed.
  * Runs untracked inside the calling component's `Scope`, so `defer(...)` inside `onMount` registers unmount cleanup on that component.
  */
-/** @lithTrigger */
 export function onMount(fn: () => void): void {
+  if (atCaller) return onMountMacro(fn) as void;
   const owner = Scope.current();
   if (owner === undefined) throw new Error('onMount requires a component or render scope');
   const root = findRoot();

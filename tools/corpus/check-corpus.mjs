@@ -184,10 +184,14 @@ console.log(lines.slice(0, 2).join("\n"));
 console.log(`log: ${logPath}`);
 
 // expected-reject list (tests/expect-reject.txt): two-way check; with --filter only programs that ran are checked.
+const expected = readExpectReject(join(LITH, "tests", "expect-reject.txt"));
 const expect = checkExpectReject(
-  readExpectReject(join(LITH, "tests", "expect-reject.txt")),
+  expected,
   results.map((r) => ({ name: r.name, codes: r.outcome === "rejected" ? r.diags.map((d) => d.code) : [] })),
 );
+// Whatever the code: a program that nobody expects to be rejected is not checked
+const names = new Set(expected.entries.map((e) => e.name));
+for (const r of rejected) if (!names.has(r.name)) expect.violations.push(`${r.name}: rejected (${r.diags[0]?.code}: ${r.diags[0]?.message}) but not in the expected-reject list`);
 for (const v of expect.violations) console.log(`FAIL  expect-reject  ${v}`);
 console.log(expect.violations.length === 0
   ? `the expected-reject list matches (${expect.pending} entries await review)`

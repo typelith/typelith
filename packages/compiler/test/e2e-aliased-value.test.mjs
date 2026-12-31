@@ -160,22 +160,12 @@ function project(dir) {
   const pkg = join(dir, "node_modules/store-macro")
   mkdirSync(pkg, {recursive: true})
   const write = (name, text) => { writeFileSync(join(dir, name), typeof text === "string" ? text : JSON.stringify(text)) }
-  write("node_modules/store-macro/package.json", {name: "store-macro", type: "module", exports: {"./api": "./api.ts"}, lith: {macro: {entry: "./macro.ts", triggers: ["store-macro:api.ts#store"]}}})
-  write("node_modules/store-macro/api.ts", `export function store(to: { v: string }, from: readonly [string]): string { return to.v + from[0]; }\n`)
-  // store(a, b) becomes a.v = b[0]. The entry is compiled like any program, so it declares the part of the context it uses.
-  write("node_modules/store-macro/macro.ts", `interface Ctx {
-  site: number;
-  reader: { readCallArgs(site: number): number[] };
-  editor: {
-    moveNode(node: number): number; internStr(text: string): number; litNum(ty: number, value: number): number;
-    prop(ty: number, object: number, key: number): number; elem(ty: number, object: number, index: number): number;
-    assign(ty: number, op: number, target: number, value: number): number; replaceSiteWith(node: number): void;
-  };
-  typeTable: { internString(): number; internNumber(): number };
-}
-export function macro(ctx: Ctx): void {
-  const e = ctx.editor, text = ctx.typeTable.internString(), args = ctx.reader.readCallArgs(ctx.site);
-  e.replaceSiteWith(e.assign(text, 0, e.prop(text, e.moveNode(args[0]!), e.internStr("v")), e.elem(text, e.moveNode(args[1]!), e.litNum(ctx.typeTable.internNumber(), 0))));
+  write("node_modules/store-macro/package.json", {name: "store-macro", type: "module", exports: {"./api": "./api.ts"}})
+  write("node_modules/store-macro/api.ts", `export { store } from "./macro.js" with { type: "macro" };\n`)
+  // store(a, b) becomes a.v = b[0].
+  write("node_modules/store-macro/macro.ts", `import { AOP_ASSIGN, TK_CALL, TY_NUMBER, TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const store = defineMacro<(to: { v: string }, from: readonly [string]) => string>(expand); function expand(ctx: TirMacroContext): void {
+  const e = ctx.editor, text = ctx.editor.internPrimitiveType(TY_STRING), args = ctx.reader.readCallArgs(ctx.reader.at(ctx.site, TK_CALL));
+  e.replaceSiteWith(e.assign(text, AOP_ASSIGN, e.prop(text, e.moveNode(args[0]!), e.internStr("v")), e.elem(text, e.moveNode(args[1]!), e.litNum(e.internPrimitiveType(TY_NUMBER), 0))));
 }
 `)
   write("package.json", {name: "aliased", type: "module", dependencies: {"store-macro": "0.0.0"}})

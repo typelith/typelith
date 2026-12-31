@@ -26,7 +26,7 @@ static void test_input_step(LithCtx *c, Probe *p) {
     NSEvent *we = [NSEvent eventWithCGEvent:ce];
     CFRelease(ce);
     [v2 scrollWheel:we];
-    if (getenv("LITH_UI_PRESENT_TRACE") && p->wheel_n % 10 == 1)
+    if (lith_ui_debug_present() && p->wheel_n % 10 == 1)
       fprintf(stderr, "LAPIS_WHEEL %d\n", p->wheel_n);
   }
 }

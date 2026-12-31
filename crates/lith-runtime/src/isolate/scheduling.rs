@@ -222,10 +222,13 @@ impl Session {
             }
             let mut args = [VAL_UNDEFINED; 2];
             let argc = if let Some(message) = message {
-                args[0] = Value::number(message.status().0 as f64);
+                let sent = message.status();
+                args[0] = Value::number(sent.0 as f64);
                 let clone = message.is_clone();
                 match message.adopt(&mut self.isolate) {
                     Ok(value) => args[1] = value,
+                    // What ended a Worker stays an error of it, also when the value does not cross to this program.
+                    Err(_) if clone && sent == STATUS_EXCEPTION => {}
                     Err(error) if clone => args[0] = Value::number(error.status().0 as f64),
                     Err(error) => {
                         count::release(&mut self.isolate.heap, closure);
@@ -352,7 +355,7 @@ impl Host for Session {
             if let Some(hooks) = debug_hooks::hooks() { (hooks.uncaught)(&self.isolate.heap, exception); }
             count::release(&mut self.isolate.heap, exception);
         }
-        if !frames.is_empty() {
+        if self.isolate.uncaught && !frames.is_empty() {
             self.isolate.output.write(2, frames.as_bytes());
         }
         // A diagnostic is not successful completion: stop before another macrotask can run.

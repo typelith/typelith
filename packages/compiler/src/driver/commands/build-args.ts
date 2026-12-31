@@ -57,7 +57,7 @@ Options:
                         extends @typelith/tsconfig with files=[entry] is generated in a temporary directory
   --work-dir <dir>      put .ll / .o here and keep them (default: a temporary directory, removed on success; kept and printed if LLVM fails with no cache root)
   --requirements <file> write what the reached native modules require (frameworks, permissions, Swift sources…) as JSON; packaging scripts use it to grant them
-Environment: LITH_MAX_JOBS, LITH_CACHE_DIR, LITH_CACHE_VERIFY=1, LITH_TIMING=1 (prints per-stage milliseconds to stderr).`;
+Environment: LITH_MAX_JOBS, LITH_CACHE_DIR, LITH_VERIFY=cache, LITH_TIMING=1 (prints the milliseconds of each stage and what the passes did to stderr); all are in docs/toolchain/environment.md.`;
 
 
 export interface CommandResult {

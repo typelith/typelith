@@ -29,15 +29,13 @@
 import { buildParallelism } from "../../tools/build/build-parallelism.mjs";
 import { admit, capacity } from "../../tools/lib/joblock.mjs";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { traceSuites } from "./trace-suites.mjs";
 import { lapisArchive } from "./archive.mjs";
 import { nativeLith } from "../../tools/lib/native-lith.mjs";
-import { discoverMacros } from "../../packages/compiler/src/driver/project/lith-config.ts";
-import { createReadonlyFs } from "../../packages/compiler/src/driver/project/readonly-fs.ts";
 import { end } from "../../tools/lib/end.mjs";
 
 const PROBE_DIR = dirname(fileURLToPath(import.meta.url));
@@ -240,7 +238,7 @@ function discoverCases(opts) {
   });
 }
 
-// Only the three trace suites without a project need a temporary macro package.
+// Only the three trace suites without a project need a temporary package.json.
 function writeD60SuitePackageJson(suiteDir, tempDir) {
   const srcPkgPath = join(suiteDir, "package.json");
   const srcPkg = JSON.parse(readFileSync(srcPkgPath, "utf8"));
@@ -269,7 +267,7 @@ function writeD60SuitePackageJson(suiteDir, tempDir) {
     throw unsupported("expected unknownClass and an optional non-i18n theme in Lapis options");
   }
 
-  // Only declare `lapis` directly so `lapis-compiler` is discovered transitively via the macro field (`packages/lapis/package.json`).
+  // Only declare `lapis` directly its macros come with it.
   const deps = { "@lapisui/core": `file:${join(LITH_DIR, "packages/lapis")}` };
   const macros = {
     "@lapisui/compiler": theme === undefined ? lapisOpts : { ...lapisOpts, theme: resolve(suiteDir, theme) },
@@ -296,16 +294,11 @@ function writeD60SuitePackageJson(suiteDir, tempDir) {
   }, null, 2));
 }
 
-// The directories of the macro packages of a case's project, which tell which macro program its build compiles.
+// The packages that a case's project depends on: with the same ones, cases compile the same macro program.
 function macroPackagesOf(c) {
-  const fs = createReadonlyFs({ bytes: readFileSync, text: (path) => readFileSync(path, "utf8"), stat: statSync, realpath: realpathSync });
-  const tempDir = c.tsconfig === undefined ? mkdtempSync(join(c.cwd, ".lith-trace-")) : undefined;
-  try {
-    if (tempDir !== undefined) writeD60SuitePackageJson(c.cwd, tempDir);
-    return discoverMacros(fs, tempDir === undefined ? c.tsconfig : join(tempDir, "package.json")).map((m) => m.dir).join("\0");
-  } finally {
-    if (tempDir !== undefined) rmSync(tempDir, { recursive: true, force: true });
-  }
+  const project = c.tsconfig === undefined ? c.cwd : dirname(c.tsconfig);
+  const { dependencies = {}, lith } = JSON.parse(readFileSync(join(project, "package.json"), "utf8"));
+  return [...new Set([...Object.keys(dependencies), ...Object.keys(lith?.macros ?? {})])].sort().join("\0");
 }
 
 async function ensureStyleFields() {

@@ -52,7 +52,7 @@ describe("module requests", () => {
   // (an empty block keeps the synthetic module `probe:$finalize`, which only exists when it has a root or a declaration)
   const prelude = {};
   const finalizing = () => new DriverFrontendPool(undefined, InProcessMacroExpander.of(
-    [{ name: "probe", triggers: [], macro: () => {}, finalize: (ctx) => ctx.editor.appendModuleStmt(ctx.editor.block([])) }]));
+    [{ name: "probe:", macros: new Map(), finalize: (ctx) => ctx.editor.appendModuleStmt(ctx.editor.block([])) }]));
   const compileWith = (opts, source, files) => compileSource(source, opts, files, opts === prelude ? finalizing() : undefined);
 
   it("a namespace re-exported by a barrel is requested at the barrel, after the barrel's own earlier requests", async () => {

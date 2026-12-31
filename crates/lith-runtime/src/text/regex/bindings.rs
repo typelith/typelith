@@ -61,25 +61,6 @@ unsafe fn get<'a>(v: Value) -> Option<&'a Arc<CompiledRegExp>> {
     Some(&(*p).compiled)
 }
 
-// Node's driver FFI borrows two UTF-16 buffers. No isolate or heap is required.
-#[no_mangle]
-pub unsafe extern "C" fn lithrt_regex_validate(
-    pattern: *const u16,
-    length: u32,
-    flags: *const u16,
-    count: u32,
-) -> bool {
-    unsafe fn units<'a>(p: *const u16, n: u32) -> &'a [u16] {
-        if n == 0 {
-            &[]
-        } else {
-            std::slice::from_raw_parts(p, n as usize)
-        }
-    }
-    compile(units(pattern, length), units(flags, count)).is_some()
-}
-const _: LithrtRegexValidateFn = lithrt_regex_validate;
-
 #[no_mangle]
 pub unsafe extern "C" fn lithrt_regex_create(
     iso: *mut Isolate,

@@ -1,7 +1,7 @@
 // The fast free path computes the block size from the object itself (class instances by type, strings by length, capture boxes 16 bytes, no page header read); closures and capture boxes take the fast path too.
 // Here objects of many sizes die in bulk and blocks are reused: classes with 0 / 1 / 2 / many fields (reference and numeric slots mixed), classes whose field count crosses a 16-byte size class,
 // ASCII and UTF-16 strings whose length crosses 16-byte classes, closures with 0 / 1 / several captures (a mutable number and a mutable object: two kinds of box), closures capturing closures,
-// whole structures dying together (cascading free), dead structures holding subobjects still referenced from the stack. A wrong block size aborts under LITH_GC_STRESS / LITH_GC_VERIFY;
+// whole structures dying together (cascading free), dead structures holding subobjects still referenced from the stack. A wrong block size aborts under LITH_GC=stress / LITH_GC=verify;
 // in release a wrong free list makes later allocations overwrite each other and the checksums are wrong.
 
 class Empty {}

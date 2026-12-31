@@ -14,7 +14,7 @@ User errors come only from configuration, the checker and the subset rules, macr
 
 ## Middle end
 
-MIR is the representation that optimization works on. Three decisions are made there and nowhere later: which generic instances exist, how each value is represented (a number, a reference or a tagged word), and where references are counted. A certificate check, generated from a Lean model, verifies the local evidence for these decisions. Verifiers run between stages; `LITH_VERIFY_MIR=1` adds more.
+MIR is the representation that optimization works on. Three decisions are made there and nowhere later: which generic instances exist, how each value is represented (a number, a reference or a tagged word), and where references are counted. A certificate check, generated from a Lean model, verifies the local evidence for these decisions. Verifiers run between stages; `LITH_VERIFY=mir` adds more.
 
 A development build compiles module by module, so that one module can be rebuilt alone. A release build optimizes the whole program at once: it can see every class, every caller and every closure.
 
@@ -33,6 +33,6 @@ libLLVM is called in process, and every unit is verified before it is optimized.
 
 The driver finds the toolchain, runs the stages in parallel, keeps a content-addressed cache and links. It reaches files, processes, threads, the checker and LLVM only through a host interface; `packages/host-native` implements it for the compiled compiler. It reads everything it needs from the toolchain prefix and holds no path into a source checkout.
 
-The cache is shared between checkouts, so keys and debug information use logical and relative paths, never host paths. The keys include the sources of the compiler, so there is no version number to bump. `LITH_CACHE_VERIFY=1` recomputes on every hit when a stale entry is suspected.
+The cache is shared between checkouts, so keys and debug information use logical and relative paths, never host paths. The keys include the sources of the compiler, so there is no version number to bump. `LITH_VERIFY=cache` recomputes on every hit when a stale entry is suspected.
 
 `lith dev` keeps the front end and the checker in memory, recompiles what changed and patches the running program. When a change cannot be applied safely, it restarts the program. See [getting started](../getting-started.md#the-development-session).

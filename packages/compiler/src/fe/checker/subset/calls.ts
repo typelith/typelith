@@ -20,6 +20,7 @@ import { dataDescriptor, isClassLike, isClassType, isStringLiteral, isSuperData,
 import { bodyUsesThis, isStaticSide } from "../this.ts";
 import { isObjectAssign, objectAssign } from "./assign.ts";
 import { CALL, CONSTRUCT, functionScope, isAssignmentPattern, isWriteTarget, outermost, stripTypeOnly, type Subset } from "./context.ts";
+import { isOnlyMacro } from "../macros.ts";
 import { bareCall, checkReceiver, declaresThis, type PassedArgument } from "./receivers.ts";
 
 export function callRules(s: Subset, n: Node): void {
@@ -384,11 +385,9 @@ function addonDlopen(s: Subset, n: Node, signature: Sig): void {
 }
 
 /**
- * `dlopen` of lith:ffi makes sense only as the callee of a call whose table the front end reads statically. The type of any other use is
- * the uninstantiated overload set, which the TIR cannot write. The symbol is resolved through aliases; names in imports, exports and types
- * are no uses.
+ * A function that is only a macro makes sense only as the callee of a call. The symbol is resolved through aliases; names in imports, exports and types are no uses.
  */
-export function ffiEscape(s: Subset, id: Node): void {
+export function macroEscape(s: Subset, id: Node): void {
   const p = parent(id);
   if (!p || isPartOfTypeNode(id)) return;
   let use = id;
@@ -402,11 +401,9 @@ export function ffiEscape(s: Subset, id: Node): void {
   }
   const sym = unalias(s.c, s.sym(id));
   if (!sym || !(symbolFlags(sym) & (SF_Function | SF_Class))) return;
-  const named = (d: Node, k: number, ...names: readonly string[]): boolean => kind(d) === k && nodeName(d) !== 0 && names.includes(text(nodeName(d)));
-  const d = declarations(sym).find((d) => named(d, K_FunctionDeclaration, "dlopen", "fromPointer") || named(d, K_ClassDeclaration, "FfiCallback"));
-  if (d === undefined || s.keyOf(d) !== FFI) return;
-  const top = outermost(use), at = parent(top), name = text(nodeName(d));
-  if (at && kind(at) === (kind(d) === K_ClassDeclaration ? K_NewExpression : K_CallExpression) && expression(at) === top) return;
-  if (name === "dlopen") s.report(use, "ffiDlopenEscape");
-  else s.reportCode(use, "LITH-FFI-001", `${name} must be used directly with a constant signature`);
+  const top = outermost(use), at = parent(top);
+  if (at && kind(at) === (symbolFlags(sym) & SF_Class ? K_NewExpression : K_CallExpression) && expression(at) === top) return;
+  // `x instanceof C` and the static members of a class need no macro
+  if (at && symbolFlags(sym) & SF_Class && (kind(at) === K_PropertyAccessExpression || kind(at) === K_BinaryExpression && operator(at) === K_InstanceOfKeyword)) return;
+  if (isOnlyMacro(s.c, sym, s.params)) s.report(use, "macroEscape", symbolName(sym));
 }

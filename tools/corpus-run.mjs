@@ -4,7 +4,7 @@
 //
 //   node tools/corpus-run.mjs [--jobs N] [--filter <substring>] [--out <dir>] [--keep]   run and report (the list is not changed)
 //     [--cache-dir <dir> | --no-cache]   tier0 cache root, default LITH_CACHE_DIR / lith-cache next to the main checkout;
-//                                          all workers share it, std is compiled once. LITH_CACHE_VERIFY=1: hits are also recomputed and compared, mismatches recorded as cache-mismatch.
+//                                          all workers share it, std is compiled once. LITH_VERIFY=cache: hits are also recomputed and compared, mismatches recorded as cache-mismatch.
 //   node tools/corpus-run.mjs --check [--listed]   every program of the list must pass (--listed: run only the listed programs)
 //   node tools/corpus-run.mjs --update             run and add newly passing programs to the list; failing listed ones are still reported, not removed
 //   node tools/corpus-run.mjs --remove <name> --reason "…"   remove one program from the list, the reason goes into the list's history
@@ -35,6 +35,7 @@ import { addPasses, readPassList, removePass } from "./corpus/passlist.mjs";
 import { checkExpectReject, evaluateCorpusLists, readExpectReject } from "./corpus/expect-reject.mjs";
 import { bundle, isolationReason, shards } from "./corpus/shard-bundler.mjs";
 import { end } from "./lib/end.mjs";
+import { verifying } from "./lib/verify.mjs";
 import { pooled, runJob } from "./corpus/program.mjs";
 import { locateLith } from "./corpus/lith.mjs";
 import { defaultCacheDir } from "../packages/host-node/src/cache-inputs.mjs";
@@ -105,7 +106,7 @@ const onlySet = onlyOpt ? new Set(onlyOpt.split(",").map((s) => s.trim()).filter
 const outDir = resolve(opt("--out", join(LITH, "out", `${bench ? "bench" : "corpus-run"}${release ? "-release" : ""}`)));
 const keep = flag("--keep");
 const cacheDir = flag("--no-cache") ? undefined : resolve(opt("--cache-dir", defaultCacheDir()));
-const cacheVerify = process.env.LITH_CACHE_VERIFY === "1";
+const cacheVerify = (process.env.LITH_VERIFY ?? "").split(",").includes("cache");
 if (mode === "check" && !existsSync(PASS_LIST)) {
   console.error(`corpus-run --check: no pass list ${PASS_LIST} (create it with --update first)`);
   process.exit(1);
@@ -155,7 +156,7 @@ const cfg = {
   lith, clang: join(lith.home, "bin", process.platform === "win32" ? "clang.exe" : "clang"), tmpRoot, keep, cacheDir, release, bench,
   debugInfo: flag("--debug-info") || flag("-g"),
   env: {
-    LITH_TIMING: "1", LITH_BUILD_STATS: "1", LITH_VERIFY_HIR: "1", LITH_MAX_JOBS: "1",
+    ...verifying(["hir"]), LITH_TIMING: "1", LITH_MAX_JOBS: "1",
   },
   repoRoot: LITH,
 };

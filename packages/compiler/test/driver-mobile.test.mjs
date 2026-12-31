@@ -110,11 +110,15 @@ test("the checker switches conditional imports across targets sharing one fronte
   assert.match(err, /bogus/);
 });
 
-test("the NDK's own directory for the host is used on Windows as well", () => {
+test("the NDK's own directory for the host is used, and on Linux arm64 our own clang with its libraries", () => {
   const over = { prefix: "/prefix", mobile: mobileTarget("aarch64-linux-android") };
   const ndk = "/ndk/toolchains/llvm/prebuilt/";
   for (const [platform, tag, exe] of [["linux", "linux-x86_64", ""], ["win32", "windows-x86_64", ".exe"]]) {
     const tc = resolveToolchain({ ...host({ ANDROID_NDK_HOME: "/ndk" }), platform, arch: "x64" }, "arm64-apple-darwin", over);
     assert.equal(tc.linker, ndk + tag + "/bin/clang" + exe);
   }
+  // The NDK has no programs for this one
+  const arm = resolveToolchain({ ...host({ ANDROID_NDK_HOME: "/ndk" }), platform: "linux", cacheFs: { list: path => (assert.equal(path, ndk + "linux-x86_64/lib/clang"), [{ name: "18" }]) } }, "arm64-apple-darwin", over);
+  assert.equal(arm.linker, "/prefix/bin/clang-unwrapped");
+  assert.ok(arm.linkerFlags.includes(`-resource-dir=${ndk}linux-x86_64/lib/clang/18`));
 });

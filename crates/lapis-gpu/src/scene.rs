@@ -470,7 +470,7 @@ fn reorder_keys(items: &[(PixRect, Prim)], w: u32, h: u32) -> Vec<u32> {
 fn destination_out_separates_batches_and_preserves_later_overlays() {
     use crate::{Backend, BackendOptions, cpu::CpuBackend};
     let mut cpu = CpuBackend::new(&BackendOptions {
-        width: 4, height: 1, mono_atlas: 1, poly_atlas: 1, path_atlas: 1,
+        width: 4, height: 1, mono_atlas: 1, poly_atlas: 1, path_atlas: 1, ..BackendOptions::default()
     });
     let quad = |x,w,c| Quad::fill(Bounds::new(x,0.,w,1.), Corners::ZERO,
         Rgba::from_u32(c), ContentMask::NONE);

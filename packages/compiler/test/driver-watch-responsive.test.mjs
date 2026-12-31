@@ -23,10 +23,10 @@ test('a file event and a signal that come while the first build compiles its mod
     import { watch, writeFileSync } from 'node:fs';
     const { createNodeCliHost } = await import(${url('../../host-node/src/cli-host.mjs')});
     const { runCli } = await import(${url('../src/driver/cli.ts')});
-    const host = createNodeCliHost(), check = host.validateRegExp, main = ${JSON.stringify(main)};
+    const host = createNodeCliHost(), main = ${JSON.stringify(main)};
     let checked = 0, seen;
-    host.validateRegExp = (pattern, flags) => {
-      if (pattern.startsWith('slow-')) {
+    globalThis.RegExp = new Proxy(RegExp, { construct(regExp, [pattern, flags]) {
+      if (String(pattern).startsWith('slow-')) {
         checked++;
         // On macOS the watch of a file begins when the event loop runs next: a save in the same turn has no event
         if (checked === 1) watch(main, () => { seen ??= checked; });
@@ -34,8 +34,8 @@ test('a file event and a signal that come while the first build compiles its mod
         if (checked === ${SIGNAL_AT}) process.kill(process.pid, 'SIGTERM');
         for (const end = performance.now() + 60; performance.now() < end;);
       }
-      return check(pattern, flags);
-    };
+      return new regExp(pattern, flags);
+    } });
     process.on('exit', () => console.log(JSON.stringify({ seen, checked })));
     await runCli(host, ['watch', '--run', main, '--jobs', '2', '--cache-dir', ${JSON.stringify(join(dir, 'cache'))}]);
   `], { env: { ...process.env, LITH_LIBLITH_A: factoryArchive() }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });

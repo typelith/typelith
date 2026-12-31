@@ -416,7 +416,7 @@
 {"name":"own/enum-array-read","src":"580c91897a1ed669","exit":0}
 {"name":"own/error-message-ownness","src":"3047754207d55813","exit":0}
 {"name":"own/error-subclass-ownness","src":"34229ccb67475701","exit":0}
-{"name":"own/escape-summary","src":"cff91b7c1382754d","exit":0}
+{"name":"own/escape-summary","src":"f1d2b477012dd250","exit":0}
 {"name":"own/eval-order-compound","src":"67461a13aae7d8bd","exit":0}
 {"name":"own/eval-order-object-spread","src":"0ddfab4efe269833","exit":0}
 {"name":"own/event-target","src":"98281d081a77fca8","exit":0}
@@ -443,6 +443,7 @@
 {"name":"own/fetch-serve","src":"cc99c4e69a710e0c","exit":0}
 {"name":"own/fetch-streaming","src":"991a52a93ee343ac","exit":0}
 {"name":"own/fetch-unread-body","src":"6fe5242b11266f95","exit":0}
+{"name":"own/field-first-store","src":"25f9d798ab8bcade","exit":0}
 {"name":"own/field-before-init","src":"2ba67b346389451d","exit":0}
 {"name":"own/fixed-args","src":"2ecb95ebb6dbe599","exit":0}
 {"name":"own/fn-length-defaults","src":"99831a741ed1f5d9","exit":0}
@@ -460,13 +461,13 @@
 {"name":"own/forof-iterable-class-close","src":"e634bc133ea80e8c","exit":0}
 {"name":"own/forof-iterator-array-item","src":"f36a46647aa1743e","exit":0}
 {"name":"own/forof-structural-iterable","src":"cd65a0f534f2cc56","exit":0}
-{"name":"own/free-fast-kinds","src":"0b516a6482494e6d","exit":0}
+{"name":"own/free-fast-kinds","src":"ee526568dc20d406","exit":0}
 {"name":"own/fresh-site","src":"4fb240d999a58ac4","exit":0}
 {"name":"own/frozen-object-slots","src":"21ede972d82b9f22","exit":0}
 {"name":"own/fuzz-generic-string-boxing","src":"66440edc852e1046","exit":0}
 {"name":"own/fuzz-negzero-555287","src":"2ef9d64d9a5808b5","exit":0}
 {"name":"own/fuzz-prescan-invoke-326841","src":"5524e96065fc5cc8","exit":0}
-{"name":"own/gc-verify-lowered-ref","src":"7e24fc00abf0e378","exit":0}
+{"name":"own/gc-verify-lowered-ref","src":"7de8468cbfb94cfe","exit":0}
 {"name":"own/gc-weak-pressure","src":"2623e88b42f746d8","exit":0}
 {"name":"own/gen-basic","src":"97f4977da020a188","exit":0}
 {"name":"own/gen-delegate-result","src":"106d7b9a70016cf9","exit":0}
@@ -848,7 +849,7 @@
 {"name":"own/sroa-array","src":"fa4aff2bcd32523d","exit":0}
 {"name":"own/sroa-swap","src":"14ab107045ccfedf","exit":0}
 {"name":"own/stack-acyclic-chain","src":"513f2be5df5dabc1","exit":0}
-{"name":"own/stack-alloc","src":"dc4daaa883c4ffde","exit":0}
+{"name":"own/stack-alloc","src":"79c1b9d12c98f17e","exit":0}
 {"name":"own/static-shadow-undefined","src":"a3a7febe170c21d0","exit":0}
 {"name":"own/static-values","src":"f7d8c0bb1ce92fbb","exit":0}
 {"name":"own/staticeval-bindings-order","src":"a5dfa5d2f2d2ea4d","exit":0}
@@ -1081,7 +1082,7 @@
 {"name":"own/url-search-params","src":"6e06ce81d309f89f","exit":0}
 {"name":"own/using-await","src":"6d96ac21a8c5afb0","exit":0}
 {"name":"own/using-basic","src":"aba5aef3ffa1d356","exit":0,"deviation":true}
-{"name":"own/using-gc-stress","src":"e55c210494f438c2","exit":0}
+{"name":"own/using-gc-stress","src":"bc821679feae5490","exit":0}
 {"name":"own/using-method-capture","src":"b208d24b762361c5","exit":0}
 {"name":"own/using-null-await-order","src":"2aad8ec79ccf51fc","exit":0}
 {"name":"own/using-stacks","src":"44cec4200134175b","exit":0,"deviation":true}
@@ -1101,7 +1102,7 @@
 {"name":"own/worker-once-and-on","src":"337679b3d33ba466","exit":0}
 {"name":"own/worker-sab","src":"9c084a78deb5ac31","exit":0}
 {"name":"own/yield-star-user-iterator","src":"92a7254002b42652","exit":0}
-{"name":"own/zct-birth","src":"26050bf82d18e793","exit":0}
+{"name":"own/zct-birth","src":"0339f0487cbc3368","exit":0}
 {"name":"pxt/TODO_callback_names","src":"c6958914c1fdcb24","exit":0}
 {"name":"pxt/TODO_callback_num_args","src":"a5c2c2cb960b8084","exit":0}
 {"name":"pxt/TODO_class_pub_members","src":"53c9d896e0d254f4","exit":0}
@@ -1558,3 +1559,11 @@
 {"name":"own/console-promise","src":"0a754f93f8f64528","exit":0}
 {"name":"own/deviation-console-web","src":"136121023c7c5de1","exit":0,"deviation":true}
 {"name":"own/fetch-error-hides-headers","src":"1d88976706294062","exit":0}
+{"name":"own/decoding-error-texts","src":"15c5d516419c01d1","exit":0}
+{"name":"own/deviation-web-error-codes","src":"85cd6b6aebdb1a65","exit":0,"deviation":true}
+{"name":"own/system-error-keys","src":"b260ba523b9ef4bd","exit":0}
+{"name":"own/errors-through-runtime","src":"42f44b74b2a11b8d","exit":0}
+{"name":"own/worker-uncaught-unheard","src":"ddd492be4e208445","exit":1,"uncaught":"Uncaught TypeError: thrown for last"}
+{"name":"own/worker-uncaught-value","src":"84c2a57620d0edf6","exit":0}
+{"name":"own/worker-uncaught-names","src":"3638b089a3ba4e61","exit":0}
+{"name":"own/unknown-key-on-new-object","src":"953c6893c463eb92","exit":0}

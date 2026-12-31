@@ -7,7 +7,7 @@
 //   node tools/codegen/gen-dts.mjs                write it unconditionally (normally: node tools/gen.mjs)
 //   node tools/codegen/gen-dts.mjs --pack <dir>   lay out what gets published in <dir> (package.json + the entry's declaration
 //                                         closure, nothing else); a user project consumes it as node_modules/typelith
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -122,7 +122,10 @@ export async function generateModulesDts() {
       compilerOptions: { noEmit: false, noCheck: true, stripInternal: true, declaration: true, emitDeclarationOnly: true, paths: { ...Object.fromEntries(impls.map(([specifier, file]) => [specifier, [file]])) }, rootDir: RUNTIME, outDir: join(tmp, "out") },
       files: [join(RUNTIME, "lib.d.ts"), join(RUNTIME, "machine-types.d.ts"), join(RUNTIME, "primitives.d.ts"), join(RUNTIME, "internal-runtime.d.ts"), join(RUNTIME, "internal-system.d.ts"), ...impls.map(([, f]) => f)],
     }));
-    execFileSync(process.execPath, [join(ROOT, "node_modules/typescript7/bin/tsc"), "-p", config], { cwd: ROOT, stdio: "pipe" });
+    const tsc = spawnSync(process.execPath, [join(ROOT, "node_modules/typescript7/bin/tsc"), "-p", config], { cwd: ROOT, encoding: "utf8" });
+    // The library imports its macros, which are no part of what is published: their types may be inferred from the compiler.
+    const errors = tsc.stdout.split("\n").filter(line => /\S/.test(line) && !/^(packages\/std\/macros\/|\s)/.test(line));
+    if (tsc.status === null || tsc.status > 2 || errors.length > 0) throw new Error(`the declarations of the library were not written:\n${errors.join("\n")}${tsc.stderr}`);
     const fileToSpecifier = new Map(impls.map(([s, f]) => [f, s]));
     const problems = [];
     let body = "";

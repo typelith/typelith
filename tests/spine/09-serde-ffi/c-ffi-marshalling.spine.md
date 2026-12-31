@@ -1,7 +1,7 @@
 # FFI Lowering: Static C dlopen, Struct By-Value, FfiCallback & fromPointer
 
 ```ts
-// @proves: t2-ffi + hir/ffi-sig + m5-ffi lower compile-time constant dlopen, C struct by-value tuples, FfiCallback and fromPointer into specialized C ABI call sites and callback trampolines in LLVM IR.
+// @proves: packages/std/macros/ffi.ts + hir/ffi-sig + m5-ffi lower compile-time constant dlopen, C struct by-value tuples, FfiCallback and fromPointer into specialized C ABI call sites and callback trampolines in LLVM IR.
 // @lib: lith
 // @hir-require: __ffiArgStruct
 // @hir-require: __ffiFnPointer

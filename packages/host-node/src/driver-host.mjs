@@ -3,12 +3,11 @@
 // (content-addressed layout where the file is the key).
 
 import { spawn, spawnSync } from "node:child_process";
-import { openSync, closeSync, fstatSync, readSync, appendFileSync, chmodSync, statSync, linkSync, rm, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, mkdtempDisposableSync } from "node:fs";
+import { openSync, closeSync, fstatSync, readSync, appendFileSync, chmodSync, statSync, linkSync, rm, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, mkdtempDisposableSync, lstatSync } from "node:fs";
 import { appendFile, rename, rm as remove, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { loadRegexValidator } from "../../llvm/src/host/ffi-node.mjs";
 import { readIfExists } from "../../compiler/src/driver/project/host-support.ts";
 import { OUTPUT_GRACE_MS } from "../../compiler/src/driver/started-program.ts";
 import { tempPathFor, writeFileAtomicSync } from "./atomic-file.mjs";
@@ -78,7 +77,6 @@ function nodeIntlData() {
 export function createNodeDriverHost(env = process.env, own = (tool, result) => result) {
   return {
     intlData: nodeIntlData(),
-    validateRegExp: loadRegexValidator(env.LITH_RUNTIME_LIBRARY),
     platform: process.platform,
     arch: process.arch,
     env(name) {
@@ -142,14 +140,28 @@ export function createNodeDriverHost(env = process.env, own = (tool, result) => 
       rename,
       remove: path => remove(path, { recursive: true, force: true }),
     },
-    mkdirp(path) {
-      mkdirSync(path, { recursive: true });
+    mkdirp(path, mode) {
+      mkdirSync(path, { recursive: true, mode: mode ?? 0o777 });
     },
-    keepPrivate(dir, own) {
+    keepPrivate(dir, aside) {
+      // Windows has no user ids: every file there reads as that of user 0
       const { uid, mode } = statSync(dir);
-      if (uid !== statSync(own).uid) return false;
-      if (mode & 0o077) chmodSync(dir, 0o700);
-      return true;
+      if (uid !== (process.getuid?.() ?? 0) || lstatSync(dir).uid !== uid) return "refused";
+      // Moved first: closed where it stands, another process would take what is in it for ours
+      const move = mode & 0o022 && aside !== undefined ? aside : undefined;
+      if (move !== undefined) renameSync(dir, move);
+      const at = move ?? dir;
+      if (mode & 0o077) try {
+        chmodSync(at, mode & 0o700);
+      } catch { /* a read-only mount */ }
+      if (!(mode & 0o022)) return "private";
+      const closable = !(statSync(at).mode & 0o022);
+      if (move !== undefined) {
+        // left open: moved back into place, it is set aside again
+        if (closable) chmodSync(move, mode & 0o7777);
+        else renameSync(move, dir);
+      }
+      return closable ? "was-open" : "refused";
     },
     run(cmd, args) {
       const r = spawnSync(cmd, args, { env, encoding: "utf8", maxBuffer: TOOL_OUTPUT_LIMIT });

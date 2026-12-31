@@ -1,8 +1,8 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createNodeDriverHost } from "../../host-node/src/driver-host.mjs";
-import { Tier0Store } from "../src/driver/cache/store.ts";
+import { Tier0Store, usableCacheDir } from "../src/driver/cache/store.ts";
 import { Tier0FrontendCacheStore, encodeFrontendEntry } from "../src/driver/cache/frontend-store.ts";
 import { loadProgram } from "../src/driver/cache/program.ts";
 
@@ -110,4 +110,62 @@ test("segment records cannot omit LTRE or attach one to the dependency index", a
   store.write("hir", key, record(Array(5).fill("0")));
   store.write("hirDeps", key, record(["dep"], 8));
   assert.equal(await fe.getHir(key), undefined);
+});
+
+test("an object planted in a cache that others could write is not read, and the root keeps its mode", t => {
+  if (process.platform === "win32") return t.skip("Windows has no modes");
+  const root = mkdtempSync(join(tmpdir(), "lith-cache-open-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const said = [], host = createNodeDriverHost({}), warn = text => said.push(text);
+  const key = "ab".repeat(32), held = join(root, "lith-tier0"), text = new TextEncoder().encode("planted");
+  writeFileSync(join(root, "theirs"), "");
+  for (const mode of [0o755, 0o775]) {
+    chmodSync(root, mode);
+    assert.equal(usableCacheDir(host, root, warn), root);
+    assert.equal(statSync(root).mode & 0o777, mode);
+    assert.equal(statSync(held).mode & 0o777, 0o700);
+  }
+  assert.deepEqual(said, []);
+  new Tier0Store(host, root, false).write("obj", key, text);
+  chmodSync(held, 0o777);
+  assert.equal(usableCacheDir(host, root, warn), root);
+  assert.equal(new Tier0Store(host, root, false).get("obj", key), undefined);
+  assert.equal(statSync(held).mode & 0o777, 0o700);
+  assert.equal(said.length, 1);
+  // set aside as it was, not deleted: who moves it back into place gets it set aside again
+  const [aside] = readdirSync(root).filter(name => name !== "lith-tier0" && name.startsWith("lith-tier0"));
+  rmSync(held, { recursive: true });
+  renameSync(join(root, aside), held);
+  assert.equal(usableCacheDir(host, root, warn), root);
+  assert.equal(new Tier0Store(host, root, false).get("obj", key), undefined);
+  assert.equal(said.length, 2);
+  // one that others may only read loses that and keeps what it holds
+  new Tier0Store(host, root, false).write("obj", key, text);
+  chmodSync(held, 0o755);
+  assert.equal(usableCacheDir(host, root, warn), root);
+  assert.deepEqual(new Tier0Store(host, root, false).get("obj", key), text);
+  assert.equal(said.length, 2);
+});
+
+test("a build that loses the race to set an open cache aside takes the new one", t => {
+  if (process.platform === "win32") return t.skip("Windows has no modes");
+  const root = mkdtempSync(join(tmpdir(), "lith-cache-race-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const real = createNodeDriverHost({}), held = join(root, "lith-tier0"), said = [], warn = text => said.push(text);
+  mkdirSync(held);
+  chmodSync(held, 0o777);
+  let calls = 0;
+  // the other process renames the directory between the look and the rename of this one
+  const host = { ...real, keepPrivate: (dir, aside) => {
+    if (++calls > 1) return real.keepPrivate(dir, aside);
+    renameSync(dir, join(root, "lith-tier0.theirs"));
+    renameSync(dir, aside);
+  } };
+  assert.equal(usableCacheDir(host, root, warn), root);
+  assert.equal(calls, 2);
+  assert.equal(statSync(held).mode & 0o777, 0o700);
+  assert.deepEqual(said, []);
+  // one that fails again is given up with the line, not with a stack
+  assert.equal(usableCacheDir({ ...real, keepPrivate: () => { throw new Error("ENOENT"); } }, root, warn), undefined);
+  assert.equal(said.length, 1);
 });

@@ -714,10 +714,7 @@ impl Xim {
         let mut r = R::new(body);
         match opcode {
             op::CONNECT_REPLY => {
-                let locale = ["LC_ALL", "LC_CTYPE", "LANG"]
-                    .iter()
-                    .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
-                    .unwrap_or_else(|| "C".into());
+                let locale = crate::language::posix("LC_CTYPE").unwrap_or_else(|| "C".into());
                 let name = &locale.as_bytes()[..locale.len().min(255)];
                 self.send(&W::default().u8(name.len() as u8).bytes(name).message(op::OPEN));
             }

@@ -1,6 +1,6 @@
 // `using` and the collector (local-free): the resource is not read again in the block, only by the
 // disposal in the finally, while the block allocates heavily. Both the fast path (class) and the dynamic one
-// (object literal / interface), sync and across awaits. Run under LITH_GC_STRESS=1 as well.
+// (object literal / interface), sync and across awaits. Run under LITH_GC=stress as well.
 
 let checksum = 0;
 

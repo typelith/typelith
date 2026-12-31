@@ -67,15 +67,7 @@ export function logicalMacroOptions(root: string, value: unknown): unknown {
   }
   if (Array.isArray(value)) return value.map(item => logicalMacroOptions(root, item));
   if (typeof value !== "object" || value === null) return value;
-  const result: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(value)) result[k] = logicalMacroOptions(root, v);
-  return result;
-}
-
-/** A macro package's options with the keys it declares as paths (`lith.macro.paths`) rooted; every other string is the macro's own. */
-export function rootedOptions(root: string, options: unknown, paths: readonly string[]): unknown {
-  if (typeof options !== "object" || options === null || Array.isArray(options)) return options;
-  return Object.fromEntries(Object.entries(options).map(([key, value]) => [key, paths.includes(key) ? logicalMacroOptions(root, value) : value]));
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, logicalMacroOptions(root, v)]));
 }
 
 /** Expansion, cache revalidation and the watcher resolve the same logical input. */

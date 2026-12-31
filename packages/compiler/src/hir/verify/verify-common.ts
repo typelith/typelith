@@ -51,7 +51,8 @@ export type MacroWarningCode = typeof TSS0018 | typeof TSS0019 | typeof TSS0020;
 export type TirVerifyDiagCode = typeof TSS0019 | typeof TSS0020 | typeof TSS0018 | typeof TSS0011 | typeof TSS0013 | typeof TSS0014 | typeof TSS0015 | typeof TSS0016 | typeof TSS0017;
 
 export interface TirVerifyDiag {
-  readonly code: TirVerifyDiagCode; readonly message: string; readonly moduleKey: ModuleKey;
+  /** A TirVerifyDiagCode, or what a macro reports. */
+  readonly code: string; readonly message: string; readonly moduleKey: ModuleKey;
   readonly nodeId: NodeId; readonly pos: number; readonly origin: NodeId;
   readonly expansionId: ExpansionId; readonly isInternalContractError: boolean;
   /** An error by default; "warning" (ctx.reportWarning) does not stop the build */

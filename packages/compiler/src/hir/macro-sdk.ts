@@ -3,10 +3,11 @@
 import type { DECL_FLAGS } from "./tree/segment.ts";
 export type { BindingId, DefKey, ExprId, LocalTypeId, ModuleKey, NodeId, StmtId, StrId } from "./ids.ts";
 export type { ObjectMember, ObjectMemberInput, TypeEntry } from "./types/types.ts";
+export { defineFinalize, defineMacro } from "./macro/define.ts";
 export type { MacroWarningCode } from "./verify/verify-common.ts";
 export type {
   DeclarationIdentity, DecoratorView, MacroObjectMember, MacroProject, TirEditor,
-  TirFinalizeContext, TirMacroContext, TirReader, TypeQueries,
+  GeneratedFunction, TirFinalizeContext, TirMacroContext, TirReader, TypeQueries,
 } from "./macro/macro-api.ts";
 export {
   NO_BIND, NO_DEF, NO_NODE, NO_TYPE, asBindingId, makeDefKey, makeModuleKey,
@@ -26,12 +27,13 @@ export {
   TK_JSX_ATTR, TK_JSX_ELEM, TK_JSX_FRAG, TK_JSX_SPREAD, TK_NEW, TK_NO_SUB_TEMPLATE, TK_OBJ_SHORTHAND,
   TK_OBJ_SPREAD, TK_OPT_CALL, TK_OPT_CHAIN, TK_OPT_ELEM, TK_OPT_PROP, TK_REGEX, TK_SPREAD, TK_TAGGED_TEMPLATE,
   TK_TEMPLATE, TK_TYPE_ASSERT, TK_UPDATE, TK_VAR_STMT, TK_WHILE, TK_OBJ_METHOD, HK_OBJ_ACCESSOR, UOP_BIT_NOT, UOP_NEG, UOP_NOT, UOP_POS,
-  UOP_TYPEOF, UOP_VOID, VAR_CONST, ASSERT_NON_NULL, TK_PAT_OBJECT, TK_PAT_ARRAY, TK_PAT_PROP, TK_PAT_ELEM, TK_PAT_ASSIGN,
+  UOP_TYPEOF, UOP_VOID, VAR_CONST, VAR_LET, ASSERT_NON_NULL, TK_PAT_OBJECT, TK_PAT_ARRAY, TK_PAT_PROP, TK_PAT_ELEM, TK_PAT_ASSIGN,
 } from "./schema.ts";
 // The value, checked by its type: segment.ts would bring the compiler with it.
 export const DECL_FLAG_STATIC: (typeof DECL_FLAGS)["STATIC"] = 4;
 export { BIND_CLASS, BIND_CONST, BIND_FUNC, BIND_IMPORT, BIND_LET, BIND_PARAM, BIND_FLAG_PARAM_PATTERN } from "./shared/bind-kinds.ts";
 export {
-  LIT_STRING, MEM_NONE, MEM_READONLY, TUP_REQ, TY_ARRAY, TY_BOOLEAN, TY_CLASS, TY_FUNC, TY_IFACE, TY_LIT, TY_NEVER, TY_NUMBER,
+  LIT_NUMBER, LIT_STRING, MEM_METHOD, MEM_NONE, MEM_READONLY, TUP_REQ, TUP_REST, TY_ARRAY, TY_BIGINT, TY_BOOLEAN, TY_CLASS, TY_FUNC, TY_IFACE, TY_LIT, TY_NEVER, TY_NUMBER,
   TY_POLY_THIS, TY_STRING, TY_TUPLE, TY_UNION, TY_UNKNOWN, TY_VOID, MEM_OPTIONAL, TY_UNDEFINED, TY_NULL, TY_OBJECT, TY_INTERSECTION, TY_TPARAM,
+  TY_MACHINE, MACH_F32, MACH_I32, MACH_I64,
 } from "./types/type-tags.ts";

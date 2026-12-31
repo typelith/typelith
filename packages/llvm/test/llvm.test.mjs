@@ -1,4 +1,4 @@
-// Unit tests of the LLVM seam (through ffi). Needs libLLVM 23 (LITH_LIBLLVM / LITH_LLVM, see libllvm.mjs of host-node); without it the whole test fails, no skips.
+// Unit tests of the LLVM seam (through ffi). Needs libLLVM 23 (LITH_LLVM, see libllvm.mjs of host-node); without it the whole test fails, no skips.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, describe, test } from 'node:test';

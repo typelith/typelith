@@ -1,0 +1,45 @@
+"*" InvalidCharacterError: Invalid character
+"a" InvalidCharacterError: The string to be decoded is not correctly encoded.
+"a=" InvalidCharacterError: The string to be decoded is not correctly encoded.
+"a==" InvalidCharacterError: The string to be decoded is not correctly encoded.
+"a===" InvalidCharacterError: Invalid character
+"=" InvalidCharacterError: Invalid character
+"====" InvalidCharacterError: Invalid character
+"ab=" InvalidCharacterError: Invalid character
+"ab=c" InvalidCharacterError: Invalid character
+"ab==" ok "i"
+"ab = =" ok "i"
+"ab===" InvalidCharacterError: Invalid character
+"abc=" ok "i·"
+"abc==" InvalidCharacterError: Invalid character
+"abcd=" InvalidCharacterError: Invalid character
+"abcde" InvalidCharacterError: The string to be decoded is not correctly encoded.
+"abcde=" InvalidCharacterError: The string to be decoded is not correctly encoded.
+" a b c d e\n" InvalidCharacterError: The string to be decoded is not correctly encoded.
+"abcd*" InvalidCharacterError: Invalid character
+"abcd*f" InvalidCharacterError: Invalid character
+"a\u000b" InvalidCharacterError: Invalid character
+"a\u0000" InvalidCharacterError: Invalid character
+"é" InvalidCharacterError: Invalid character
+"Ābcd" InvalidCharacterError: Invalid character
+"a-_b" InvalidCharacterError: Invalid character
+"abcdefghi" InvalidCharacterError: The string to be decoded is not correctly encoded.
+"ab==c" InvalidCharacterError: Invalid character
+"=a" InvalidCharacterError: Invalid character
+"" ok ""
+utf-8 255 TypeError: The encoded data was not valid for encoding utf-8
+utf-8 97,128 TypeError: The encoded data was not valid for encoding utf-8
+utf-8 226,130 TypeError: The encoded data was not valid for encoding utf-8
+utf-8 237,160,128 TypeError: The encoded data was not valid for encoding utf-8
+utf-8 226,130,172 ok "€"
+UTF8 255 TypeError: The encoded data was not valid for encoding utf-8
+UTF8 97,128 TypeError: The encoded data was not valid for encoding utf-8
+UTF8 226,130 TypeError: The encoded data was not valid for encoding utf-8
+UTF8 237,160,128 TypeError: The encoded data was not valid for encoding utf-8
+UTF8 226,130,172 ok "€"
+unicode-1-1-utf-8 255 TypeError: The encoded data was not valid for encoding utf-8
+unicode-1-1-utf-8 97,128 TypeError: The encoded data was not valid for encoding utf-8
+unicode-1-1-utf-8 226,130 TypeError: The encoded data was not valid for encoding utf-8
+unicode-1-1-utf-8 237,160,128 TypeError: The encoded data was not valid for encoding utf-8
+unicode-1-1-utf-8 226,130,172 ok "€"
+part ok "" end TypeError: The encoded data was not valid for encoding utf-8

@@ -28,7 +28,8 @@ import {
   DECL_FLAG_PROTECTED, DECL_FLAG_READONLY, DECL_FLAG_REFLECT, DECL_FLAG_STATIC, DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_SUPER, brandFieldName, storageFieldName,
 } from "../../../hir/tree/segment.ts";
 import { TY_BOOLEAN, TY_UNDEFINED, TY_UNKNOWN, TY_VOID } from "../../../hir/types/type-tags.ts";
-import { decoratorTargets, isLibraryMark } from "../decorators.ts";
+import { isLibraryMark } from "../decorators.ts";
+import { isMacroDecorator } from "../macros.ts";
 import { isClassLike, unalias, unionMembers } from "../nodes.ts";
 import { bodyUsesThis, usesThis } from "../this.ts";
 import { expr } from "./expressions.ts";
@@ -322,7 +323,7 @@ export function constructorBody(w: Writer, ctor: Node): number {
 // ---- decorators
 
 /** The decorators of a member that are for a macro */
-const macros = (w: Writer, m: Node): Node[] => modifiers(m).filter((d) => kind(d) === K_Decorator && decoratorTargets(w.u.c, d, w.u.params).some((key) => w.u.params.macroDecorators.has(key)));
+const macros = (w: Writer, m: Node): Node[] => modifiers(m).filter((d) => kind(d) === K_Decorator && isMacroDecorator(w.u.c, d, w.u.params));
 /** TK_DECORATOR(expression, member) for each: only the place of the declaration, no access is intercepted. */
 function macroDecorators(w: Writer, m: Node, ref: number): void {
   for (const d of macros(w, m)) {

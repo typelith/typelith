@@ -15,7 +15,7 @@
 //   // @fn: <functionName>                                  (focus MIR/LL snapshot on one function)
 //   // @ll-scope: unit                                      (capture whole module LL even when @fn is set)
 //   // @ll-scope: program                                   (every LL unit of the program, std included)
-//   // @module: <moduleKeySuffix>                           (inspect a specific module, e.g. @lapisui/core:$finalize or dep.ts)
+//   // @module: <moduleKeySuffix>                           (inspect a specific module, e.g. @lapisui/compiler:src/lith-macro.ts$finalize or dep.ts)
 //   // @macro: lapis | lapis+i18n                           (enable real packages/lapis-compiler & @typelith/i18n TIR macros)
 //   // @lib: lith                                           (enable lith:* stdlib types like lith:serde, lith:ffi)
 //   // @mode: release | dev                                 (default: release; dev exercises dev-pipeline & hot fslots)
@@ -29,7 +29,7 @@
 //   1: contract violation, compile error, unexpanded macro AST in HIR, or snapshot drift
 
 import { options } from "./lib/cli.mjs";
-import { spineProfile, writePureLapisRuntime, writeRealI18nPackage } from "./lib/lapis-fixture.mjs";
+import { I18N_MACROS, loadLapisMacros, macroPaths, spineProfile, writePureLapisRuntime, writeRealI18nPackage } from "./lib/lapis-fixture.mjs";
 import { existsSync, mkdirSync, mkdtempSync, globSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
@@ -39,6 +39,7 @@ import {
   InMemoryFrontendCacheStore, InlineSerialWorkerPool, NoopMacroRunner, createFrontendSession,
 } from "../packages/compiler/src/fe/index.ts";
 import { InProcessMacroExpander } from "../packages/compiler/src/fe/macro-worker.ts";
+import { STD_MACROS, stdMacroRunner } from "../packages/compiler/test/support/std-macros.mjs";
 import { DriverFrontendPool } from "../packages/compiler/src/driver/workers/fe-pool.ts";
 import { devEmitContext, emitDevUnits } from "../packages/compiler/src/driver/pipeline.ts";
 import { HotImageState } from "../packages/compiler/src/driver/watch/watch.ts";
@@ -55,7 +56,6 @@ import { sym } from "../packages/compiler/src/emit/ir/m5-mangle.ts";
 import { checkoutAbi } from "../packages/compiler/test/support/rt-table.mjs";
 import { createNodeReadonlyFs } from "../packages/host-node/src/frontend-host.mjs";
 import { openChecker } from "./lib/checker.mjs";
-import { loadNodeTypedMacro } from "../packages/host-node/src/typed-macro.mjs";
 import { end } from "./lib/end.mjs";
 
 const LITH = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -63,7 +63,6 @@ const SPINE_DIR = join(LITH, "tests/spine");
 const STD_ROOT = join(LITH, "packages/std");
 const LITH_TSCONFIG = join(LITH, "packages/tsconfig/tsconfig.json");
 const LAPIS_I18N_SRC = join(LITH, "packages/i18n/src");
-const LAPIS_COMPILER_ENTRY = join(LITH, "packages/lapis-compiler/src/lith-macro.ts");
 const LAPIS_STYLE_FIELDS = join(LITH, "packages/lapis-compiler/src/generated/style-fields.ts");
 
 const STAGES = ["tir", "hir", "mir", "ll"];
@@ -252,10 +251,7 @@ async function ensureMacroEnv() {
     const { generateStyleFields } = await import("./lapis/gen-style-fields.mjs");
     await generateStyleFields();
   }
-  const lapisCompilerPkg = JSON.parse(readFileSync(join(LITH, "packages/lapis-compiler/package.json"), "utf8"));
-  const i18nPkg = JSON.parse(readFileSync(join(LITH, "packages/i18n/package.json"), "utf8"));
-  const lapisMod = await loadNodeTypedMacro(LAPIS_COMPILER_ENTRY);
-  const i18nMod = await loadNodeTypedMacro(join(LAPIS_I18N_SRC, "lith-macro.ts"));
+  const [lapis, i18n] = await loadLapisMacros();
 
   // Shared pure-TS Lapis + @typelith/i18n runtime shim directory (mirrors fe-lapis-e2e.test.mjs, built once per process)
   const shimRoot = realpathSync(mkdtempSync(join(tmpdir(), "lith-spine-lapis-shim-")));
@@ -267,11 +263,8 @@ async function ensureMacroEnv() {
   cachedMacroEnv = {
     lapisDir,
     i18nDir,
-    lapisCompilerPkg,
-    i18nPkg,
-    lapisMod,
-    i18nMod,
-    decorators: lapisCompilerPkg.lith.macro.decorators,
+    lapis,
+    i18n,
   };
   return cachedMacroEnv;
 }
@@ -325,26 +318,9 @@ export async function compileSpineStages(docOrSource, opts = {}) {
     if (doc.macroMode) {
       const env = await ensureMacroEnv();
       const withI18n = doc.macroMode === "lapis+i18n";
-      const specs = [
-        {
-          name: "@lapisui/core",
-          triggers: env.lapisCompilerPkg.lith.macro.triggers,
-          imports: env.lapisCompilerPkg.lith.macro.imports,
-          decorators: env.lapisCompilerPkg.lith.macro.decorators,
-          macro: env.lapisMod.macro,
-          finalize: env.lapisMod.finalize,
-        },
-        ...(withI18n
-          ? [{
-              name: "@typelith/i18n",
-              triggers: env.i18nPkg.lith.macro.triggers,
-              macro: env.i18nMod.macro,
-              finalize: env.i18nMod.finalize,
-            }]
-          : []),
-      ];
+      const specs = [...STD_MACROS, env.lapis, ...(withI18n ? [env.i18n] : [])];
       const macroOpts = withI18n
-        ? new Map([["@typelith/i18n", { sourceLocale: "en", catalogs: "locales/{locale}.po", missing: "source" }]])
+        ? new Map([[I18N_MACROS, { sourceLocale: "en", catalogs: "locales/{locale}.po", missing: "source" }]])
         : new Map();
       const expander = InProcessMacroExpander.of(
         specs,
@@ -360,6 +336,7 @@ export async function compileSpineStages(docOrSource, opts = {}) {
       }
       compilerOptions.customConditions = ["typelith", "lith"];
       compilerOptions.paths = {
+        ...macroPaths,
         "@lapisui/core": [join(env.lapisDir, "src/index.ts")],
         "@lapisui/core/jsx-runtime": [join(env.lapisDir, "src/jsx-runtime.ts")],
         "@lapisui/core/signals": [join(env.lapisDir, "src/signals/index.ts")],
@@ -367,7 +344,7 @@ export async function compileSpineStages(docOrSource, opts = {}) {
         ...(withI18n
           ? {
               "@typelith/i18n": [join(env.i18nDir, "src/index.ts")],
-              "@typelith/i18n/macro": [join(env.i18nDir, "src/macro.d.ts")],
+              "@typelith/i18n/macro": [join(env.i18nDir, "src/macro-native.ts")],
               "@typelith/i18n/internal": [join(env.i18nDir, "src/internal.ts")],
             }
           : {}),
@@ -375,9 +352,7 @@ export async function compileSpineStages(docOrSource, opts = {}) {
       if (withI18n) extraTsFiles.push(join(env.i18nDir, "src/internal.ts"));
       sessionOpts = {
         ...sessionOpts,
-        macroDecorators: env.decorators,
         macroRegistry: expander.registry,
-        macroImportTriggers: expander.importTriggers,
       };
     }
 
@@ -396,7 +371,7 @@ export async function compileSpineStages(docOrSource, opts = {}) {
 
     const session = createFrontendSession(
       { tsconfigPath: join(dir, "tsconfig.json"), stdRoot: STD_ROOT, appModules: [] },
-      { fs: createNodeReadonlyFs(), checker: openChecker(dir), cache: capture, workers, macros: new NoopMacroRunner() },
+      { fs: createNodeReadonlyFs(), checker: openChecker(dir), cache: capture, workers, macros: doc.macroMode ? new NoopMacroRunner() : stdMacroRunner },
       sessionOpts,
     );
     let fe;
@@ -419,7 +394,7 @@ export async function compileSpineStages(docOrSource, opts = {}) {
     const hirSeg = fe.hirModules.get(modKey);
     if (!hirSeg) throw new Error(`Missing HIR segment for ${modKey} (available: ${[...fe.hirModules.keys()].filter((k) => !k.startsWith("lith:") && !k.startsWith("std:")).join(", ")})`);
 
-    // Synthesized prelude modules (e.g. @lapisui/core:$finalize) originate in t2 finalize rather than in the TIR of the checker
+    // Synthesized prelude modules (e.g. @lapisui/compiler:src/lith-macro.ts$finalize) originate in t2 finalize rather than in the TIR of the checker
     const entryModKey = [...fe.hirModules.keys()].find((k) => k === `demo:${doc.entryName}` || k.endsWith(defaultSuffix)) ?? modKey;
     const tirSeg = capture.tirByModule.get(modKey) ?? capture.tirByModule.get(entryModKey);
     const tirText = tirSeg ? dumpTreeSeg(tirSeg) : `(synthesized module "${modKey}" — no pre-macro TIR segment)`;

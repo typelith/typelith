@@ -2,8 +2,7 @@
 // Parses and validates every field of `"lith"`:
 //   - `lib`: path or paths of archives to link (native modules, or one with a runtime), resolved relative to the owning `package.json` directory (CLI `--lib` overrides);
 //   - `locales`: non-empty list of BCP 47 language tags (consumed by `driver/project/intl-data.ts`);
-//   - `macro`: macro package manifest (`entry`, `triggers`, `imports`, `decorators`, `finalize` — NO `storage` / `storageDecorators`: auto-accessors are lowered on the declaring class);
-//   - `macros`: per-macro project options (validated against installed macro packages);
+//   - `macros`: options of the project for the macros of a package, by the name of the package;
 //   - `editorTypes`: whether `lith` keeps .lith/types.d.ts for the editor (editor-types.ts);
 //   - `db`: the `lith db gen` generator config of @typelith/db (a list; the generator validates the entries, the driver only checks the shape);
 //   - `commands`: `lith <command>` modules a dependency provides (command name -> TypeScript module path inside the package;
@@ -11,29 +10,18 @@
 // Zero duplicate `package.json` `"lith"` parsing anywhere else in the driver.
 
 import { compareVersions, neededToolchain } from "../../util/version.ts";
-import { compareLex, makeDefKey, makeModuleKey, type DefKey } from "../../hir/ids.ts";
+import { type ModuleKey } from "../../hir/ids.ts";
 import type { ReadonlyFileSystem } from "../../fe/base.ts";
 import { isPathUnderDir, posixDirname, posixJoin, posixRelative, posixResolve } from "../../fe/spec/module-keys.ts";
 import { localDependency } from "../../fe/spec/resources.ts";
 
 const BCP47_TAG = /^[A-Za-z0-9-]+$/;
 
-export interface LithMacroConfig {
-  readonly entry: string;
-  readonly triggers?: readonly string[] | undefined;
-  readonly imports?: readonly string[] | undefined;
-  readonly decorators?: readonly string[] | undefined;
-  readonly finalize?: boolean | undefined;
-  /** The option keys that name files or directories of the project: only these are rooted at the project for the macro. */
-  readonly paths?: readonly string[] | undefined;
-}
-
 export interface LithConfig {
   readonly toolchain?: string;
   readonly lib?: readonly string[] | undefined;
   readonly locales?: readonly string[] | undefined;
   readonly editorTypes?: boolean | undefined;
-  readonly macro?: LithMacroConfig | undefined;
   readonly macros?: Readonly<Record<string, unknown>> | undefined;
   readonly db?: readonly unknown[] | undefined;
   readonly commands?: Readonly<Record<string, string>> | undefined;
@@ -46,17 +34,20 @@ export interface ProjectLithConfig {
   readonly config: LithConfig | undefined;
 }
 
+/** A file that the program imports `with { type: "macro" }`. */
 export interface MacroPackage {
-  readonly name: string;
+  /** The key of its module. */
+  readonly name: ModuleKey;
+  /** The directory of its package, or its own. */
   readonly dir: string;
   readonly entry: string;
-  readonly id: DefKey;
-  readonly triggers: readonly DefKey[];
-  readonly imports: readonly DefKey[];
-  readonly decorators: readonly DefKey[];
-  readonly finalize: boolean;
+  readonly exports: readonly string[];
   readonly options: unknown;
-  readonly paths: readonly string[];
+}
+
+export function macroFilePackage(fs: ReadonlyFileSystem, file: string, name: ModuleKey, exports: readonly string[], options: MacroOptions): MacroPackage {
+  const owner = owningPackageDir(fs, file), pkg = owner === undefined ? undefined : readPackage(fs, owner)?.name;
+  return { name, dir: owner ?? posixDirname(file), entry: file, exports, options: pkg === undefined ? undefined : options[pkg] };
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -83,10 +74,9 @@ export function archivePath(value: string, field: string): string {
   return value;
 }
 
-/** The keys of `"lith"` and of `"lith.macro"` this compiler reads; any other key is an error (a typo is not silently ignored). */
-const LITH_KEYS: ReadonlySet<string> = new Set(["ffi", "lib", "editorTypes", "toolchain", "locales", "macro", "macros", "db", "commands", "sourceLocale", "i18n"]);
+/** The keys of `"lith"` this compiler reads; any other key is an error (a typo is not silently ignored). */
+const LITH_KEYS: ReadonlySet<string> = new Set(["ffi", "lib", "editorTypes", "toolchain", "locales", "macros", "db", "commands", "sourceLocale", "i18n"]);
 const I18N_KEYS: ReadonlySet<string> = new Set(["catalogs", "missing"]);
-const LITH_MACRO_KEYS: ReadonlySet<string> = new Set(["entry", "triggers", "imports", "decorators", "finalize", "paths"]);
 
 function rejectUnknownKeys(file: string, field: string, obj: Record<string, unknown>, known: ReadonlySet<string>): void {
   const unknown = Object.keys(obj).filter((k) => !known.has(k)).sort();
@@ -116,8 +106,8 @@ function checkMessageConfig(file: string, raw: Record<string, unknown>, locales:
 }
 
 /**
- * Parse and validate the `"lith"` section of one `package.json`. `"lith.macro"` is always checked key by key; the
- * top-level keys are checked for the project being built (`strictTop`), not for installed dependencies, whose
+ * Parse and validate the `"lith"` section of one `package.json`. The
+ * keys are checked for the project being built (`strictTop`), not for installed dependencies, whose
  * `package.json` may carry other tools' keys in the same section.
  */
 export function parseLithConfig(file: string, json: unknown, strictTop = true): LithConfig | undefined {
@@ -125,6 +115,7 @@ export function parseLithConfig(file: string, json: unknown, strictTop = true): 
   const raw = json["lith"];
   if (raw === undefined) return undefined;
   if (!isRecord(raw)) throw new Error(`${file}: "lith" must be a JSON object`);
+  if (raw["macro"] !== undefined) throw new Error(`${file}: "lith.macro" is not supported: a macro is an export of a file that is imported with { type: "macro" }`);
   if (strictTop) rejectUnknownKeys(file, '"lith"', raw, LITH_KEYS);
 
   let lib: string[] | undefined;
@@ -146,37 +137,11 @@ export function parseLithConfig(file: string, json: unknown, strictTop = true): 
   }
   if (strictTop) checkMessageConfig(file, raw, locales);
 
-  let macro: LithMacroConfig | undefined;
-  if (raw["macro"] !== undefined) {
-    const m = raw["macro"];
-    if (!isRecord(m)) throw new Error(`${file}: "lith.macro" must be an object`);
-    if ("storage" in m || "storageDecorators" in m) {
-      throw new Error(`${file}: "lith.macro" storage/storageDecorators is not supported (lower auto-accessors on the declaring class)`);
-    }
-    rejectUnknownKeys(file, '"lith.macro"', m, LITH_MACRO_KEYS);
-    const entry = nonEmptyString(file, '"lith.macro.entry"', m["entry"]);
-    const triggers = stringList(file, '"lith.macro.triggers"', m["triggers"]);
-    const imports = stringList(file, '"lith.macro.imports"', m["imports"]);
-    let decorators: string[] | undefined;
-    if (m["decorators"] !== undefined) {
-      if (!Array.isArray(m["decorators"]) || !m["decorators"].every((x) => typeof x === "string" && x.length > 0)) {
-        throw new Error(`${file}: "lith.macro.decorators" must be a list of DefKey strings`);
-      }
-      decorators = [...new Set(m["decorators"] as string[])];
-    }
-    let finalize: boolean | undefined;
-    if (m["finalize"] !== undefined) {
-      if (typeof m["finalize"] !== "boolean") throw new Error(`${file}: "lith.macro.finalize" must be a boolean`);
-      finalize = m["finalize"];
-    }
-    macro = { entry, triggers, imports, decorators, finalize, paths: stringList(file, '"lith.macro.paths"', m["paths"]) };
-  }
-
   let macros: Record<string, unknown> | undefined;
   if (raw["macros"] !== undefined) {
     const ms = raw["macros"];
     if (!isRecord(ms)) {
-      throw new Error(`${file}: "lith.macros" must be an object mapping macro package names to options`);
+      throw new Error(`${file}: "lith.macros" must be an object mapping package names to options for their macros`);
     }
     macros = ms;
   }
@@ -197,7 +162,7 @@ export function parseLithConfig(file: string, json: unknown, strictTop = true): 
   }
 
   const toolchain = raw["toolchain"];
-  const config = { lib, editorTypes, locales, macro, macros, db, commands };
+  const config = { lib, editorTypes, locales, macros, db, commands };
   return toolchain === undefined ? config : { ...config, toolchain: nonEmptyString(file, "lith.toolchain", toolchain) };
 }
 
@@ -310,7 +275,7 @@ function dependencyEntries(pkg: ParsedPackage, withDev: boolean): [string, unkno
 
 /**
  * Every package installed for `project`: `dependencies` / `devDependencies` (root only) / `peerDependencies`, transitively (a dependency
- * without `"lith"` of its own, e.g. a component library, still brings its macro packages). Each once, the nearest first.
+ * without `"lith"` of its own, e.g. a component library, still brings its commands). Each once, the nearest first.
  */
 function installedPackages(fs: ReadonlyFileSystem, project: ParsedPackage): ParsedPackage[] {
   const seen = new Set<string>([project.dir]), found: ParsedPackage[] = [];
@@ -349,51 +314,18 @@ export function publishedFor(fs: ReadonlyFileSystem, file: string): string | und
   return needed === undefined ? undefined : `${String(json!["name"])} ${String(json!["version"])} was made for lith ${needed}`;
 }
 
-/** Discover every macro package installed for the project that owns `file`, sorted by package name. */
-export function discoverMacros(fs: ReadonlyFileSystem, file: string): MacroPackage[] {
-  const projectDir = owningPackageDir(fs, file);
-  if (projectDir === undefined) return [];
-  const project = readPackage(fs, projectDir, true)!;
-  const options = project.lith?.macros ?? {};
-  const found = new Map<string, MacroPackage>();
-  for (const dep of installedPackages(fs, project)) {
-    const macro = dep.lith?.macro;
-    if (macro === undefined) continue;
-    const rawEntry = posixResolve(dep.dir, macro.entry);
-    if (!fs.fileExists(rawEntry)) {
-      throw new Error(`${dep.file}: "lith.macro.entry" ${macro.entry} does not exist`);
-    }
-    const entry = fs.realpath(rawEntry);
-    const rel = posixRelative(dep.dir, entry);
-    if (rel.startsWith("../")) {
-      throw new Error(`${dep.file}: "lith.macro.entry" ${macro.entry} is outside the package`);
-    }
-    const id = makeDefKey(makeModuleKey(dep.name, rel), "macro");
-    if (found.has(dep.name)) throw new Error(`two macro packages are named ${dep.name}`);
-    const imports = (macro.imports ?? []) as DefKey[];
-    const decorators = (macro.decorators ?? []) as DefKey[];
-    const explicitTriggers = macro.triggers ?? (imports.length > 0 || decorators.length > 0 ? [] : [id]);
-    const triggers = [...new Set([...(explicitTriggers as DefKey[]), ...imports, ...decorators])];
-    found.set(dep.name, {
-      name: dep.name,
-      dir: dep.dir,
-      entry,
-      id,
-      triggers,
-      imports,
-      decorators,
-      finalize: macro.finalize === true,
-      options: options[dep.name],
-      paths: macro.paths ?? [],
-    });
-  }
+/** What a project sets for the macros of a package, by the name of the package. */
+export type MacroOptions = Readonly<Record<string, unknown>>;
 
+/** The options for macros of the project that owns `file`. */
+export function macroOptionsOf(fs: ReadonlyFileSystem, file: string): MacroOptions {
+  const dir = owningPackageDir(fs, file), project = dir === undefined ? undefined : readPackage(fs, dir, true), options = project?.lith?.macros;
+  if (project === undefined || options === undefined) return {};
+  const installed = new Set(installedPackages(fs, project).map((dep) => dep.name));
   for (const name of Object.keys(options)) {
-    if (!found.has(name)) {
-      throw new Error(`${project.file}: "lith.macros" configures ${name}, which is not an installed macro package`);
-    }
+    if (!installed.has(name)) throw new Error(`${project.file}: "lith.macros" configures ${name}, which is not an installed package`);
   }
-  return [...found.values()].sort((a, b) => compareLex(a.name, b.name));
+  return options;
 }
 
 /** A `lith <command>` a dependency provides: the module (a real path inside `packageDir`) exports `run(args, ctx)`. */

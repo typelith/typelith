@@ -133,6 +133,7 @@ export function makeSingleInstance(appName: () => string): typeof Contract.acqui
         feed.push({ args: msg.args ?? [] });
       }
     });
+    worker.on("error", (err: unknown) => { ready.reject(new PlatformError("INTERNAL", err)); }); // its exit follows
     worker.on("exit", () => {
       gone = true;
       feed.end();

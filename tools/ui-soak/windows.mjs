@@ -24,7 +24,7 @@ export async function open(o) {
     env[assignment.slice(0, at)] = assignment.slice(at + 1);
   }
   if (!o.env.some(a => a.startsWith("LITH_UI_GPU="))) env.LITH_UI_GPU = "0";
-  Object.assign(env, { LITH_UI_PERF: "1", LITH_UI_WINDOW: "1" });
+  Object.assign(env, { LITH_UI_DEBUG: "perf", LITH_UI_WINDOW: "1" });
 
   const log = join(o.out, "app.log");
   writeFileSync(log, "");

@@ -19,7 +19,7 @@ export const consumers = {
     "driver/hot-reload/hot-admit.gen.ts": "replaySubtype",
     "mir/verification/mir-cert-verify.gen.ts": "entryOf",
     "hir/types/subtype-driver.ts": "classifyConvertWith replaySubtype resolvedId subtypeRowOk subtypeStep",
-    "fe/passes/t2/serde/json-union.ts": "checkUnionDisjoint unionKind unionLiteral",
+    "../../std/macros/serde/union.ts": "checkUnionDisjoint unionKind unionLiteral",
     "hir/types/template-match.ts": "entryOf expandFiniteStrings",
     "mir/ir/type-class.ts": "entryOf",
     "emit/functions/m5-argv.ts": "entryOf",
@@ -116,11 +116,12 @@ export async function checkConsumers() {
   const ts = await import("../tools/lib/typescript.mjs");
   const root = fileURLToPath(new URL("../packages/compiler/src/", import.meta.url));
   const packages = resolve(root, "../..");
-  const files = readdirSync(packages).flatMap(pkg => {
-    const src = resolve(packages, pkg, "src");
+  // The macros of the library are production code beside its `src`.
+  const files = readdirSync(packages).flatMap(pkg => ["src", "macros"].flatMap(part => {
+    const src = resolve(packages, pkg, part);
     return existsSync(src) ? readdirSync(src, { recursive: true }).filter(f => /\.[cm]?[jt]sx?$/.test(f))
       .map(f => relative(root, resolve(src, f))) : [];
-  });
+  }));
   const missing = productionEdges(ts, root, files, consumers);
   missing.push(...checkRefinements(), ...checkGcConsumers());
   if (missing.length) throw Error([...new Set(missing)].join("\n"));

@@ -12,6 +12,8 @@ void *lith_mac_view(void);
 void lith_mac_bind_view(void *);
 void lith_mac_wake_ax(void);
 void lith_mac_wake_vsync(void *ctx);
+bool lith_ui_debug_backend(void);
+uint32_t lith_ui_debug_present(void);
 #import <AppKit/AppKit.h>
 #include <stdatomic.h>
 #include <math.h>
@@ -1161,7 +1163,7 @@ static void follow_window(LithCtx *c, NSWindow *w) {
   LithCtx *c = self.ctx;
   if (c == nil) return;
   BOOL v = (c.window.occlusionState & NSWindowOcclusionStateVisible) != 0;
-  if (v != c.visible && getenv("LITH_UI_BACKEND_LOG") != NULL) fprintf(stderr, "lith: lapis: window %s\n", v ? "visible" : "occluded");
+  if (v != c.visible && lith_ui_debug_backend()) fprintf(stderr, "lith: lapis: window %s\n", v ? "visible" : "occluded");
   if (c.retiring) return;
   if (v != c.visible && c.vsync) atomic_store(&c.vsync->lastWake, 0);
   c.visible = v;
@@ -1369,10 +1371,9 @@ void *lith_mac_open(int w, int h, uint32_t clear, int *error) {
       [container addSubview:v];
     } else {
       [win center];
-      // LITH_UI_BACKGROUND=1 opens behind other windows, without activating the app: automated runs must not steal focus.
-      const char *bg = getenv("LITH_UI_BACKGROUND");
-      int background = bg != NULL && bg[0] != '\0' && bg[0] != '0';
-      if (background) {
+      // LITH_UI_WINDOW=background opens behind other windows, without activating the app: automated runs must not steal focus.
+      const char *how = getenv("LITH_UI_WINDOW");
+      if (how != NULL && strcmp(how, "background") == 0) {
         [win orderBack:nil];
       } else {
         [win makeKeyAndOrderFront:nil];

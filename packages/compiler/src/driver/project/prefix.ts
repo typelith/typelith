@@ -1,7 +1,7 @@
-import { rustTriple } from "../../util/target.ts";
+import { MACOS_MINIMUM_FLAG, rustTriple } from "../../util/target.ts";
 import { posixDirname } from "../../fe/spec/module-keys.ts";
 export { rustTriple };
-import { linuxGnu, linuxMusl, linuxMuslSysroot, linuxSysroot, manifestOS, targetDescription } from "../toolchain/toolchain.ts";
+import { clangOf, linuxGnu, linuxMusl, linuxMuslSysroot, linuxSysroot, manifestOS, targetDescription } from "../toolchain/toolchain.ts";
 import { LAYOUT_HASH } from "../toolchain/layout-hash.gen.ts";
 import { selectSlots } from "../toolchain/cas/slots.ts";
 import { hashParts } from "../cache/keys.ts";
@@ -248,7 +248,7 @@ export function resolveCodegen(
 }
 
 export function resolveToolchain(
-  host: DriverHost,
+  host: CliHost,
   llvmTriple: string,
   over: ToolchainOverrides = {},
   manifest?: Pick<LiblithManifest, "cpu" | "features">,
@@ -257,13 +257,7 @@ export function resolveToolchain(
   return resolveLinker(host, over, resolveCodegen(host, llvmTriple, over, manifest));
 }
 
-/** The clang of the LLVM that LITH_LLVM names, which wins over the one of the prefix. */
-export function llvmClang(host: Pick<DriverHost, "env" | "join" | "platform">): string | undefined {
-  const bin = host.env("LITH_LLVM");
-  return bin ? host.join(bin, host.platform === "win32" ? "clang.exe" : "clang") : undefined;
-}
-
-export function resolveLinker(host: DriverHost, over: ToolchainOverrides, codegen: CodegenToolchain): Toolchain {
+export function resolveLinker(host: CliHost, over: ToolchainOverrides, codegen: CodegenToolchain): Toolchain {
   const home = prefixOf(host, over);
   const rt = over.mobile?.rust ?? rustTriple(host.platform, host.arch);
   const fromHome = (...p: string[]): string | undefined => (home !== undefined ? host.join(home, ...p) : undefined);
@@ -275,13 +269,12 @@ export function resolveLinker(host: DriverHost, over: ToolchainOverrides, codege
     : over.mobile && linuxMusl(over.mobile.rust)
       ? { prefix: home ?? "", sysroot: linuxMuslSysroot(host, over.mobile.rust, prefixTarget(host, over, over.mobile.rust)).path }
       : undefined);
-  const cross = over.mobile ? mobileLinker(host, over.mobile, linux) : undefined;
-  const exe = host.platform === "win32" ? ".exe" : "";
+  const cross = over.mobile ? mobileLinker(host, over.mobile, linux, home) : undefined;
   return {
     ...codegen,
     allocator: pick(host, "lithalloc.o", over.allocator, fromHome("lib", "lith", rt, "lithalloc.o")),
-    linkerFlags: cross?.linkerFlags,
-    linker: cross?.linker ?? pick(host, "clang (with lld)", over.linker, llvmClang(host), fromHome("bin", `clang${exe}`)),
+    linkerFlags: cross?.linkerFlags ?? (codegen.platform === "darwin" ? ["-fuse-ld=lld", MACOS_MINIMUM_FLAG] : undefined),
+    linker: cross?.linker ?? pick(host, "clang (with lld)", over.linker, home === undefined && !host.env("LITH_LLVM") ? undefined : clangOf(host, home ?? "")),
     systemLibs: targetDescription(codegen.triple).systemLibs,
     dsymutil,
   };

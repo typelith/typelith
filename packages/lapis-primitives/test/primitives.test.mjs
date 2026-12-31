@@ -600,3 +600,27 @@ test('Popover.Content re-anchors reactively when placement changes while open', 
   assert.equal(body.attributes.get('data-align'), 'end');
   t.dispose();
 });
+
+test('a part outside of its component says what it has to be inside of', () => {
+  const { Accordion, Checkbox, Collapsible, ContextMenu, Popover, RadioGroup, Tabs } = primitives;
+  const show = (part, props = {}) => () => renderTest(() => part({ value: 'a', ...props }));
+  for (const [part, message] of [
+    [show(Dialog.Trigger), 'Dialog.Trigger must be inside <Dialog>'],
+    [show(Dialog.Popup), 'Dialog.Popup must be inside <Dialog>'],
+    [show(Sheet.Popup), 'Sheet.Popup must be inside <Sheet>'],
+    [show(Popover.Content), 'Popover.Content must be inside <Popover>'],
+    [show(Select.Trigger), 'Select.Trigger must be inside <Select>'],
+    [show(Menu.Trigger), 'Menu.Trigger must be inside <Menu>'],
+    [show(Menu.Item), 'Menu items must be inside <Menu.Content> or <Menu.SubContent>'],
+    [show(ContextMenu.Trigger), 'ContextMenu.Trigger must be inside <ContextMenu>'],
+    [show(Slider.Thumb), 'Slider.Thumb must be inside <Slider>'],
+    [show(Tabs.List), 'Tabs.List must be inside <Tabs>'],
+    [show(Collapsible.Trigger), 'Collapsible.Trigger must be inside <Collapsible>'],
+    [show(Accordion.Item), 'Accordion.Item must be inside <Accordion>'],
+    [() => renderTest(() => Accordion({ type: 'single', get children() { return Accordion.Trigger({}); } })), 'Accordion.Trigger must be inside Accordion.Item'],
+    [show(Checkbox.Indicator), 'Checkbox.Indicator must be inside <Checkbox>'],
+    [show(Switch.Thumb), 'Switch.Thumb must be inside <Switch>'],
+    [show(RadioGroup.Item), 'RadioGroup.Item must be inside <RadioGroup>'],
+    [show(RadioGroup.Indicator), 'RadioGroup.Indicator must be inside <RadioGroup.Item>'],
+  ]) assert.throws(part, { message });
+});

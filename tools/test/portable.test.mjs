@@ -1,7 +1,8 @@
 // A release must not say where it was built.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { machineNames, machineTraces, readable } from "../build/portable.mjs";
+import { ar, macho } from "../../packages/compiler/test/support/archive-builder.mjs";
+import { checkMacosMinimum, machineNames, machineTraces, readable } from "../build/portable.mjs";
 
 const names = machineNames(["/srv/checkout"], { host: "builder.example", user: "worker", temp: "/scratch/tmp" });
 const traces = text => machineTraces(Buffer.from(text), names);
@@ -18,6 +19,17 @@ test("what only looks like it is not found", () => {
   assert.deepEqual(traces("/lith/crates /cargo/registry /sysroot/usr/include workers@example the_builder rebuilders /usr/lib/x /homework"), []);
   assert.deepEqual(traces("a /home/u/.fonts b"), [], "a listed string");
   assert.deepEqual(traces("/home/u/.fonts/more"), ["/home/u/.fonts/more"], "is listed whole");
+});
+
+test("no Mach-O code of a release needs a newer macOS than the documented 14.0", () => {
+  const code = (minos, type = 1) => { const file = Buffer.from(macho([], { platform: 1, minos: minos << 16 })); file.writeUInt32LE(type, 12); return file; };
+  const archive = minos => Buffer.from(ar([{ name: "old.o", data: code(11) }, { name: "new.o", data: code(minos) }]));
+  for (const [path, make] of [["lithalloc.o", v => code(v)], ["bin/lith", v => code(v, 2)], ["lib/x.dylib", v => code(v, 6)], ["runtime.a", archive]]) {
+    checkMacosMinimum(path, make(14));
+    assert.throws(() => checkMacosMinimum(path, make(15)), e => e.message.startsWith(path) && /incompatible deployment target/.test(e.message));
+  }
+  assert.throws(() => checkMacosMinimum("runtime.a", archive(15)), /runtime\.a\(new\.o\)/);
+  checkMacosMinimum("README", Buffer.from("text"));
 });
 
 test("what cannot be searched is refused", () => {

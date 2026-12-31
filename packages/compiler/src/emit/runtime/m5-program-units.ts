@@ -40,7 +40,7 @@ import {
 import { DebugInfo, type SourceBytes } from "../debug/m5-debug.ts";
 import { FuncEmitter, scalarLeaf } from "../functions/m5-function.ts";
 import type { RtBindingTable } from "./rt-signature.ts";
-import { METHOD_OWNER_TYPES, TO_PRIMITIVE_METHODS, closureProp, defaultValueText, libraryFunctions, methodValue, reflectMembers, staticThunkCall, staticTypeMembers, typeMembers, type StaticTypeMember, type ClassRow, type ReflectMember, type ShapeRow, type TableInput, type TypeMember } from "../objects/m5-members.ts";
+import { METHOD_OWNER_TYPES, TO_PRIMITIVE_METHODS, closureProp, defaultValueText, libraryFunctions, methodValue, reflectMembers, rowlessStaticMethods, staticThunkCall, staticTypeMembers, typeMembers, type StaticTypeMember, type ClassRow, type ReflectMember, type ShapeRow, type TableInput, type TypeMember } from "../objects/m5-members.ts";
 import { emitNativeStub, intlDataDefs, PLATFORM_SYMBOLS, platformSymbolDefs, loadNativeField, nativeEntriesOf, type IntlDataFile, type NativeBindings, type NativeClasses } from "./m5-native-app.ts";
 import { closureCallFn, dispatchFn, emitHotAdapters, emitPatchSelectors, instanceofValueFn, propFn } from "../objects/m5-tables.ts";
 import { emitClosureThunk, emitMethodClosureThunk, emitMethodThunk } from "../functions/m5-thunks.ts";
@@ -86,9 +86,10 @@ function unnamedClassValues(view: ProgramView, classes: readonly ClassView[], se
   return [...reflectGlobals(view).map(g => g.cls), ...constructors];
 }
 
-/** The static methods whose static closures the row of a class value carries. */
-function staticMethodClosures(rows: readonly StaticTypeMember[], live: (def: string) => boolean): string[] {
-  return rows.flatMap(m => m.kind === "method" && live(m.defKey) ? [m.defKey] : []);
+/** The static methods of a class value that need a static closure: those its row carries, and what else the property tables read of it. */
+function staticMethodClosures(view: ProgramView, cls: string, rows: readonly StaticTypeMember[], selectors: SelectorDemands, live: (def: string) => boolean): string[] {
+  const read = rowlessStaticMethods(view, cls).filter(m => selectors.get(m.name, "Get") !== undefined);
+  return [...rows.filter(m => m.kind === "method"), ...read].flatMap(m => live(m.defKey) ? [m.defKey] : []);
 }
 
 /** Both the adapter and its address in TypeInfo.members require the same reader. */
@@ -134,7 +135,7 @@ export function thunkDemand(view: ProgramView, instances: readonly MirInstance[]
   }
   for (const cls of classValues) {
     const rows = staticTypeMembers(view, cls);
-    for (const d of staticMethodClosures(rows, live)) demand.add(sym.cthunk(d, REPKEY_DEFAULT_OPEN));
+    for (const d of staticMethodClosures(view, cls, rows, selectors, live)) demand.add(sym.cthunk(d, REPKEY_DEFAULT_OPEN));
     for (const m of rows) if (m.kind === "accessor") {
       for (const d of [m.getter, m.setter]) if (d !== undefined && live(d)) demand.add(sym.cthunk(d, REPKEY_DEFAULT_OPEN));
     }
@@ -841,7 +842,7 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
   for (const cv of classValues.values()) {
     const rows = staticTypeMembers(view, cv.cls);
     staticRows.set(cv.key, rows);
-    for (const d of staticMethodClosures(rows, live)) {
+    for (const d of staticMethodClosures(view, cv.cls, rows, demands, live)) {
       staticClosures.add(d);
       if (!closureSlots.has(d)) closureSlots.set(d, 0);
     }
@@ -1285,6 +1286,11 @@ function reportFn(unit: UnitBuilder, view: ProgramView): string {
   const fallback = unit.strConst("undefined");
   const lines = ["entry:",
     `  %heap = ${unit.codec.heapAddress}`];
+  const toParent = view.langItem("workerUncaught");
+  if (toParent !== undefined && (view.reachableDefs === undefined || view.reachableDefs.has(view.canonical(toParent)))) { // WORKER_LANG
+    lines.push(`  %sent = call i1 ${unit.useExternFn(sym.fn(toParent), "i1", ["ptr", unit.codec.word])}(ptr %iso, ${unit.codec.word} %exception)`,
+      "  br i1 %sent, label %done, label %print", "done:", "  ret void", "print:");
+  }
   if (toStr !== undefined) {
     lines.push(`  %s = call ptr ${unit.useExternFn(sym.fn(toStr), "ptr", ["ptr", unit.codec.word])}(ptr %iso, ${unit.codec.word} %exception)`,
       "  %bad = icmp eq ptr %s, null", `  %text = select i1 %bad, ptr ${fallback}, ptr %s`);

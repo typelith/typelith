@@ -32,6 +32,7 @@ import {
 import {
   MACRO_SITE_KINDS,
   MacroContractError,
+  createTirFinalizeCtx,
   createTirMacroCtx,
   type DeclarationIdentity,
   type ExternalTypeResolver,
@@ -79,7 +80,9 @@ import {
   isImportDefRef,
   isLocalDefRef,
   type ReadableSeg,
-  type WorkSeg,
+  DECL_FLAG_AMBIENT,
+  WorkSeg,
+  type TreeSeg,
   DECL_FIELD,
   DECL_IFACE,
   BIND_CLASS,
@@ -87,6 +90,10 @@ import {
   BIND_IMPORT,
   DECL_GLOBAL,
 } from "../../../hir/tree/segment.ts";
+import { libPathOfExpr } from "../../assemble/stdlib.ts";
+import { allowsUndefined } from "../../structure.ts";
+import { resolveStaticClassMethodDeclInProgram } from "../t5/t5-members.ts";
+import { EVERY_EXPORT } from "../../../hir/macro/define.ts";
 import { TY_CLASS, TY_IFACE, TY_OBJECT, type ObjectMember, type TypeTable } from "../../../hir/types/types.ts";
 import type { TirVerifyDiag } from "../../../hir/verify/verify.ts";
 import { moduleRequests } from "../../assemble/module-order.ts";
@@ -97,8 +104,7 @@ import { TSS0011 } from "../../diag.ts";
 import type { MacroRunner, TypedMacroHandler } from "../../host.ts";
 
 import type { StdBindEnv } from "../t5/t5-stdbind.ts";
-import { expandSerde } from "./serde/t2-serde.ts";
-import { expandFfi } from "./t2-ffi.ts";
+import { callForwards, forwardsOf, type Forward } from "./t2-forward.ts";
 
 // ---- 1. Public constants, parameter contracts and the built-in in-memory typed macro runner ----
 
@@ -112,8 +118,7 @@ export interface T2MacroParams {
   readonly program: ProgramIndex;
   readonly macros: MacroRunner<TirMacroContext>;
   readonly macroRegistry?: ReadonlySet<DefKey> | undefined;
-  readonly importTriggers?: ReadonlySet<DefKey> | undefined;
-  readonly macroOptions?: Readonly<Record<string, unknown>> | ((macroId: DefKey) => unknown) | undefined;
+  readonly macroOptions?: ((macroId: DefKey) => unknown) | undefined;
   /** TirMacroContext.packageDir of the macro a trigger belongs to. */
   readonly macroPackageDir?: ((macroId: DefKey) => string | undefined) | undefined;
   /** The project being built (TirMacroContext.project). */
@@ -152,7 +157,11 @@ export class MacroTypeQueries {
   private readonly ctxByTable = new Map<TypeTable, LocalProgramTypeContext>();
   private requested: Set<ModuleKey> | undefined;
 
-  constructor(work: ReadableSeg, program: ProgramIndex, onDep: (mod: ModuleKey) => void) {
+  private readonly stdBind: StdBindEnv | undefined;
+  private libraryNames: Map<DefKey, string> | undefined;
+
+  constructor(work: ReadableSeg, program: ProgramIndex, onDep: (mod: ModuleKey) => void, stdBind?: StdBindEnv) {
+    this.stdBind = stdBind;
     this.work = work;
     this.program = program;
     this.onModule = (mod) => {
@@ -263,9 +272,28 @@ export class MacroTypeQueries {
     return target !== this.work.moduleKey && this.requested.has(target);
   }
 
+  /** A library class is written under its name in the declarations of the library, or as the class of std that implements it. */
+  private libraryName(defKey: DefKey): string | undefined {
+    if (this.stdBind === undefined) return undefined;
+    const { moduleKey, declPath } = splitDefKey(defKey);
+    if (this.stdBind.libModules.has(moduleKey)) return declPath;
+    if (this.libraryNames === undefined) {
+      this.libraryNames = new Map();
+      for (const [name, target] of this.stdBind.index.lib) if (!this.libraryNames.has(target.def)) this.libraryNames.set(target.def, name);
+    }
+    return this.libraryNames.get(defKey);
+  }
+
   asExternalResolver(table: TypeTable): ExternalTypeResolver {
     return {
       typeCtx: this.ctxFor(table),
+      expandIface: (defKey, typeArgs, tbl) => this.ctxFor(tbl).expandIface(defKey, typeArgs),
+      allowsUndefined: (id, tbl) => allowsUndefined(tbl, id, false),
+      libraryName: (defKey) => this.libraryName(defKey),
+      staticMethod: (cls, name, tbl) => {
+        const decl = resolveStaticClassMethodDeclInProgram(this.program, this.program.decls.canonicalDefKey(cls), name);
+        return decl === undefined ? undefined : this.ctxFor(tbl).importType(decl.moduleKey, decl.localTypeId);
+      },
       resolveExternalDecl: (defKey: DefKey, tbl: TypeTable) => this.resolveExternalDecl(defKey, tbl),
       resolveNominalMembers: (defKey: DefKey, typeArgs: readonly LocalTypeId[], tbl: TypeTable) =>
         this.resolveNominalMembers(defKey, typeArgs, tbl),
@@ -288,6 +316,8 @@ function canonicalMacroKey(program: ProgramIndex, work: ReadableSeg, key: DefKey
 interface ResolvedCalleeDef {
   readonly rawDefKey: DefKey;
   readonly canonicalDefKey: DefKey;
+  /** The function that is written, when it is another name of the macro (t2-forward.ts). */
+  readonly through?: DefKey;
 }
 
 interface PendingMacroSite {
@@ -385,34 +415,38 @@ export function resolveExprTargetDef(
   return undefined;
 }
 
+/** The macro behind what a site names, or undefined. */
+type MacroOf = (named: ResolvedCalleeDef | undefined) => ResolvedCalleeDef | undefined;
+
 function resolveSiteTrigger(
   work: WorkSeg,
   program: ProgramIndex,
   id: NodeId,
-  isRegisteredMacro: (resolved: ResolvedCalleeDef) => boolean,
+  macroOf: MacroOf,
+  targetOf: (expr: ExprId) => ResolvedCalleeDef | undefined = (expr) => resolveExprTargetDef(work, program, expr),
 ): { readonly resolved: ResolvedCalleeDef; readonly stopDescent: boolean } | undefined {
   const kind = work.kindOf(id);
   if (kind === TK_CALL || kind === TK_TAGGED_TEMPLATE) {
-    const resolved = resolveExprTargetDef(work, program, asExprId(work.slotA(id)));
-    if (resolved !== undefined && isRegisteredMacro(resolved)) {
+    const resolved = macroOf(targetOf(asExprId(work.slotA(id))));
+    if (resolved !== undefined) {
       return { resolved, stopDescent: kind === TK_TAGGED_TEMPLATE };
     }
     return undefined;
   }
   if (kind === TK_JSX_ELEM) {
-    const tagResolved = resolveExprTargetDef(work, program, asExprId(work.slotA(id)));
-    if (tagResolved !== undefined && isRegisteredMacro(tagResolved)) {
+    const tagResolved = macroOf(resolveExprTargetDef(work, program, asExprId(work.slotA(id))));
+    if (tagResolved !== undefined) {
       return { resolved: tagResolved, stopDescent: true };
     }
-    const factoryResolved = resolveDefRefTarget(work, program, asDefRef(readCallRecvMember(work, id)));
-    if (factoryResolved !== undefined && isRegisteredMacro(factoryResolved)) {
+    const factoryResolved = macroOf(resolveDefRefTarget(work, program, asDefRef(readCallRecvMember(work, id))));
+    if (factoryResolved !== undefined) {
       return { resolved: factoryResolved, stopDescent: false };
     }
     return undefined;
   }
   if (kind === TK_JSX_FRAG) {
-    const factoryResolved = resolveDefRefTarget(work, program, asDefRef(work.slotA(id)));
-    if (factoryResolved !== undefined && isRegisteredMacro(factoryResolved)) {
+    const factoryResolved = macroOf(resolveDefRefTarget(work, program, asDefRef(work.slotA(id))));
+    if (factoryResolved !== undefined) {
       return { resolved: factoryResolved, stopDescent: false };
     }
     return undefined;
@@ -425,8 +459,8 @@ function resolveSiteTrigger(
     if (decExpr !== NO_NODE && work.is(decExpr, TK_CALL)) {
       decExpr = asExprId(work.slotA(decExpr));
     }
-    const resolved = resolveExprTargetDef(work, program, decExpr);
-    if (resolved !== undefined && isRegisteredMacro(resolved)) {
+    const resolved = macroOf(resolveExprTargetDef(work, program, decExpr));
+    if (resolved !== undefined) {
       return { resolved, stopDescent: false };
     }
     return undefined;
@@ -458,7 +492,7 @@ function jsxKey(work: WorkSeg, site: NodeId): string | undefined {
 function collectPendingMacroSites(
   work: WorkSeg,
   program: ProgramIndex,
-  isRegisteredMacro: (resolved: ResolvedCalleeDef) => boolean,
+  triggerOf: (site: NodeId) => ReturnType<typeof resolveSiteTrigger>,
   haltedSites: ReadonlyMap<NodeId, ExpansionId>,
   dev: boolean,
   /** Dev identities of the source's own sites, taken in the tree as written: a site inside a container macro is collected only later. */
@@ -483,7 +517,7 @@ function collectPendingMacroSites(
     if (kind === NK_NONE) return;
 
     const trigger = isMacroSiteKind(kind) && haltedSites.get(id) !== work.expansionOf(id)
-      ? resolveSiteTrigger(work, program, id, isRegisteredMacro)
+      ? triggerOf(id)
       : undefined;
     // A moved node keeps its slots, also where it takes the place of the container; its tag or callee is then still the source's.
     const own = work.expansionOf(id) === NO_EXPANSION, head = asNodeId(work.slotA(id));
@@ -494,7 +528,7 @@ function collectPendingMacroSites(
     if (seen && trigger && own && written !== undefined && declaration === undefined) {
       const target = kind === TK_JSX_ELEM
         ? resolveExprTargetDef(work, program, asExprId(work.slotA(id)))?.canonicalDefKey
-        : trigger.resolved.canonicalDefKey;
+        : trigger.resolved.through ?? trigger.resolved.canonicalDefKey;
       const jsx = kind === TK_JSX_ELEM || kind === TK_JSX_FRAG;
       const instance = kind === TK_JSX_ELEM ? jsxKey(work, id) : undefined;
       const tag = kind === TK_JSX_ELEM ? asExprId(work.slotA(id)) : NO_NODE;
@@ -606,124 +640,100 @@ function toRawDiag(
 
 // ---- 4. Main entry of t2-macro: runT2Macro ----
 
-interface NormalizedTriggerIndex {
+/** The macros of a program, by their canonical keys. */
+interface MacroIndex {
   readonly keys: ReadonlySet<DefKey>;
-  readonly modules: ReadonlySet<ModuleKey>;
-  readonly packages: ReadonlySet<string>;
+  readonly macroFiles: ReadonlySet<ModuleKey>;
+  readonly forwards: ReadonlyMap<DefKey, Forward>;
+  /** Where the macros of a macro, or behind a function, are defined. */
+  readonly filesOf: ReadonlyMap<DefKey, readonly ModuleKey[]>;
 }
 
-const triggerIndexCache = new WeakMap<ProgramIndex["decls"], WeakMap<ReadonlySet<DefKey>, NormalizedTriggerIndex>>(); // detour-ok: cache canonicalized macro/import trigger sets per program decl table
+const macroIndexes = new WeakMap<ProgramIndex["decls"], WeakMap<ReadonlySet<DefKey>, MacroIndex>>(); // detour-ok: one index per program and registry
 
-const SERDE_API_MOD = makeModuleKey("std", "src/lith/serde-api.ts");
-const SERDE_SURFACE_MOD = makeModuleKey("lith", "serde");
-const FFI_SURFACE_MOD = makeModuleKey("lith", "ffi");
 const EMPTY_MACRO_DEPS: readonly ModuleKey[] = [];
 const EMPTY_RAW_DIAGS: readonly RawDiag[] = [];
 
-function getTriggerIndex(
-  decls: ProgramIndex["decls"],
-  rawSet: ReadonlySet<DefKey> | undefined,
-): NormalizedTriggerIndex | undefined {
-  if (rawSet === undefined || rawSet.size === 0) return undefined;
-  let bySet = triggerIndexCache.get(decls);
-  if (bySet === undefined) {
-    bySet = new WeakMap<ReadonlySet<DefKey>, NormalizedTriggerIndex>(); // detour-ok: inner WeakMap keyed by caller trigger Set
-    triggerIndexCache.set(decls, bySet);
+function macroIndexOf(program: ProgramIndex, registry: ReadonlySet<DefKey> | undefined): MacroIndex | undefined {
+  const { decls } = program;
+  if (registry === undefined || registry.size === 0) return undefined;
+  let known = macroIndexes.get(decls);
+  if (known === undefined) macroIndexes.set(decls, known = new WeakMap());
+  let index = known.get(registry);
+  if (index !== undefined) return index;
+  const keys = new Set<DefKey>(), macroFiles = new Set<ModuleKey>(), filesOf = new Map<DefKey, readonly ModuleKey[]>();
+  for (const key of registry) {
+    const { moduleKey, declPath } = splitDefKey(key);
+    if (declPath !== EVERY_EXPORT) keys.add(decls.publicKey(key));
+    else {
+      macroFiles.add(moduleKey);
+      for (const name of decls.moduleExportNames(moduleKey)) keys.add(decls.publicKey(makeDefKey(moduleKey, name)));
+    }
   }
-  let idx = bySet.get(rawSet);
-  if (idx !== undefined) return idx;
-  const keys = new Set<DefKey>(); // detour-ok: canonicalized trigger DefKeys
-  const modules = new Set<ModuleKey>(); // detour-ok: modules owning trigger DefKeys
-  const packages = new Set<string>(); // detour-ok: package prefixes owning trigger DefKeys
-  for (const key of rawSet) {
-    const canon = decls.publicKey(key);
-    keys.add(canon);
-    const modA = splitDefKey(key).moduleKey;
-    const modB = splitDefKey(canon).moduleKey;
-    modules.add(modA);
-    modules.add(modB);
-    const pkgA = packagePrefixOf(modA);
-    if (pkgA !== "") packages.add(pkgA);
-    const pkgB = packagePrefixOf(modB);
-    if (pkgB !== "") packages.add(pkgB);
-  }
-  idx = { keys, modules, packages };
-  bySet.set(rawSet, idx);
-  return idx;
+  const fileOf = (macro: DefKey): ModuleKey => splitDefKey(decls.publicKey(macro)).moduleKey;
+  for (const key of keys) filesOf.set(key, [fileOf(key)]);
+  const forwards = macroFiles.size === 0 ? new Map<DefKey, Forward>() : forwardsOf(program, macroFiles);
+  for (const [key, f] of forwards) filesOf.set(key, [...f.name === undefined ? [] : [f.name], ...[...f.defaults.values()].map((c) => c.macro)].map(fileOf));
+  known.set(registry, index = { keys, macroFiles, forwards, filesOf });
+  return index;
 }
 
-/** Whether an import of the module, a member of a namespace it imports, or a declaration of its own is a trigger. */
-function moduleMayReferenceTriggers(
-  work: ReadableSeg,
-  program: ProgramIndex,
-  regIdx: NormalizedTriggerIndex | undefined,
-  impIdx: NormalizedTriggerIndex | undefined,
-): boolean {
-  if (work.hasMacroCalls) return true;
-  if (regIdx === undefined && impIdx === undefined) return false;
-  const { decls } = program;
-  for (let i = 0; i < work.importCount; i++) {
-    const imp = work.getImport(i);
-    const canon = program.importTarget(work, i);
-    if (impIdx?.keys.has(canon) === true) return true;
-    if (regIdx !== undefined) {
-      if (regIdx.keys.has(canon)) return true;
-      if (imp.kind === IMP_NAMESPACE) {
-        const pkg = packagePrefixOf(imp.moduleKey);
-        if (regIdx.modules.has(imp.moduleKey) || (pkg !== "" && regIdx.packages.has(pkg))) return true;
-        for (const expName of decls.moduleExportNames(imp.moduleKey)) {
-          const targetId = decls.resolveExport(imp.moduleKey, expName);
-          const d = targetId !== undefined ? decls.getDecl(targetId) : undefined;
-          if (d !== undefined && regIdx.keys.has(d.defKey)) return true;
-        }
+/**
+ * The macro files that calls, tags, elements and decorators of the module can need: what the program has to load to compile it. Those behind a
+ * function of a module of its own count as well.
+ */
+export function macroFilesUsed(seg: ReadableSeg, program: ProgramIndex, registry: ReadonlySet<DefKey>, stdBind: StdBindEnv | undefined): ReadonlySet<ModuleKey> {
+  const used = new Set<ModuleKey>(), index = macroIndexOf(program, registry), { decls } = program;
+  if (index === undefined) return used;
+  const add = (key: DefKey): void => { for (const file of index.filesOf.get(key) ?? []) used.add(file); };
+  for (let i = 0; i < seg.importCount; i++) {
+    const { kind, moduleKey, declPath } = seg.getImport(i);
+    if (kind === IMP_NAMESPACE) for (const name of decls.moduleExportNames(moduleKey)) add(decls.publicKey(makeDefKey(moduleKey, name)));
+    else add(program.importTarget(seg, i));
+    // `JSON` is what the functions of JSON in the library are called through
+    if (stdBind?.libModules.has(moduleKey)) for (const [path, { def }] of stdBind.index.lib) if (path.startsWith(declPath + ".")) add(def);
+  }
+  for (const key of index.filesOf.keys()) if (splitDefKey(key).moduleKey === seg.moduleKey) add(key);
+  return used;
+}
+
+/** What still names a macro of a macro file after the expansion is an error: such a macro has no code. */
+function macroValues(work: WorkSeg, program: ProgramIndex, isFileMacro: ((key: DefKey) => boolean) | undefined, index: MacroIndex): Omit<RawDiag, "file">[] {
+  const found: Omit<RawDiag, "file">[] = [], seen = new Set<NodeId>();
+  const visit = (id: NodeId): void => {
+    if (id === NO_NODE || seen.has(id)) return;
+    seen.add(id);
+    if (work.is(id, TK_DECORATOR)) {
+      const utf8Pos = Math.max(0, work.posOf(id));
+      found.push({ code: TSS0011, message: "the macro of this decorator did not expand it", utf8Pos, utf8End: utf8Pos });
+      return;
+    }
+    if (work.is(id, TK_IDENT) || work.is(id, HK_PROP)) {
+      const key = resolveExprTargetDef(work, program, asExprId(id))?.canonicalDefKey;
+      // In a program made of macros a macro file can be a module, with code
+      if (key !== undefined && (index.forwards.get(key)?.only !== undefined
+          || index.macroFiles.has(splitDefKey(key).moduleKey) && ((program.decls.resolveAndGet(key)?.flags ?? 0) & DECL_FLAG_AMBIENT) !== 0)) {
+        const utf8Pos = Math.max(0, work.posOf(id)), name = splitDefKey(key).declPath;
+        const message = isFileMacro === undefined ? `the macro \`${name}\` is used in code that runs in the compiler, where no macro is expanded`
+          : `\`${name}\` is expanded where it is called: call it directly, it is no value`;
+        found.push({ code: TSS0011, message, utf8Pos, utf8End: utf8Pos });
+        return;
       }
     }
-  }
-  if (regIdx !== undefined && regIdx.modules.has(work.moduleKey)) {
-    for (let d = 0; d < work.declCount; d++) {
-      if (regIdx.keys.has(decls.canonicalDefKey(makeDefKey(work.moduleKey, work.getDecl(d).declPath)))) return true;
-    }
-  }
-  return false;
-}
-
-/** Whether t2 may find a macro site in the module: what the driver asks before it sends a module to a MacroWorker. */
-export function mayHoldMacroSites(seg: ReadableSeg, registry: ReadonlySet<DefKey>, program: ProgramIndex): boolean {
-  return moduleMayReferenceTriggers(seg, program, getTriggerIndex(program.decls, registry), undefined);
-}
-
-function builtinSpecializers(work: WorkSeg, program: ProgramIndex, stdBind: StdBindEnv | undefined) {
-  const { decls } = program;
-  let serde = false, ffi = false;
-  const include = (owner: ModuleKey) => {
-    if (owner === FFI_SURFACE_MOD) ffi = true;
-    if (stdBind && (owner === SERDE_SURFACE_MOD || owner === SERDE_API_MOD)) serde = true;
+    forEachChild(work, id, visit);
   };
-  for (let i = 0; i < work.importCount && !(serde && ffi); i++) {
-    const imp = work.getImport(i);
-    if (imp.declPath === "JSON" && stdBind?.libModules.has(imp.moduleKey)) serde = true;
-    include(imp.moduleKey);
-    include(splitDefKey(program.importTarget(work, i)).moduleKey);
-    if (imp.kind === IMP_NAMESPACE) {
-      // A barrel's namespace has no single canonical owner. Use the same
-      // member keys as resolveExprTargetDef.
-      for (const name of decls.moduleExportNames(imp.moduleKey)) {
-        include(splitDefKey(decls.publicKey(makeDefKey(imp.moduleKey, name))).moduleKey);
-      }
-    }
-  }
-  return { serde, ffi };
+  for (let i = 0; i < work.rootCount(); i++) visit(work.rootAt(i));
+  for (let i = 0; i < work.declCount; i++) visit(work.getDecl(i).bodyNode);
+  return found;
 }
 
 export function runT2Macro(params: T2MacroParams): T2MacroResult {
   const { work, program, macros, macroRegistry } = params;
   const typeTable = params.typeTable ?? work.types;
   work.types = typeTable;
-  const regIdx = getTriggerIndex(program.decls, macroRegistry);
-  const impIdx = getTriggerIndex(program.decls, params.importTriggers);
-  const hasUserMacros = moduleMayReferenceTriggers(work, program, regIdx, impIdx);
-  const initial = hasUserMacros ? undefined : builtinSpecializers(work, program, params.stdBind);
-  if (initial && !initial.serde && !initial.ffi) {
+  const index = macroIndexOf(program, macroRegistry);
+  const hasUserMacros = work.hasMacroCalls || index !== undefined && macroFilesUsed(work, program, macroRegistry!, params.stdBind).size > 0;
+  if (!hasUserMacros) {
     return {
       ok: true,
       expandedCount: 0,
@@ -736,7 +746,7 @@ export function runT2Macro(params: T2MacroParams): T2MacroResult {
 
   const collectedMacroDeps = new Set<ModuleKey>(); // detour-ok: collect unique cross-module macro dependencies
   const rawDiagnostics: RawDiag[] = [];
-  const typeQueries = new MacroTypeQueries(work, program, (depMod) => collectedMacroDeps.add(depMod));
+  const typeQueries = new MacroTypeQueries(work, program, (depMod) => collectedMacroDeps.add(depMod), params.stdBind);
   const externalResolver = typeQueries.asExternalResolver(typeTable);
   const file = params.file ?? (work.moduleKey as string);
   let expandedCount = 0;
@@ -744,8 +754,8 @@ export function runT2Macro(params: T2MacroParams): T2MacroResult {
   const maxDepth = params.maxDepth ?? DEFAULT_MAX_MACRO_DEPTH;
 
   // 2. Normalize the explicit macro registry and collect macro handlers through the single MacroRunner.expandTypedMacros contract.
-  // Re-exports have one handler identity: getTriggerIndex already holds every canonical key (raw spelling kept for options).
-  const normalizedRegistry = new Set<DefKey>(regIdx?.keys); // detour-ok: session macro trigger lookup including dynamic session handlers
+  // Re-exports have one handler identity: macroIndexOf already holds every canonical key (raw spelling kept for options).
+  const normalizedRegistry = new Set<DefKey>(index?.keys); // detour-ok: session macro trigger lookup including dynamic session handlers
 
   const sessionHandlers = new Map<DefKey, TypedMacroHandler<TirMacroContext>>(); // detour-ok: session macro DefKey -> handler table
   if (hasUserMacros) macros.expandTypedMacros(work.moduleKey, (macroId: DefKey, handler: TypedMacroHandler<TirMacroContext>): void => {
@@ -754,8 +764,18 @@ export function runT2Macro(params: T2MacroParams): T2MacroResult {
     normalizedRegistry.add(canon);
   });
 
-  const isRegisteredMacro = (resolved: ResolvedCalleeDef): boolean =>
-    normalizedRegistry.has(resolved.canonicalDefKey);
+  const macroOf: MacroOf = (named) => {
+    if (named === undefined || normalizedRegistry.has(named.canonicalDefKey)) return named;
+    const macro = index?.forwards.get(named.canonicalDefKey)?.name;
+    return macro === undefined ? undefined : { rawDefKey: macro, canonicalDefKey: program.decls.publicKey(macro), through: named.canonicalDefKey };
+  };
+  /** As resolveExprTargetDef; a function of the library (`Object.keys`) is the one of std that implements it. */
+  const targetOf = (expr: ExprId): ResolvedCalleeDef | undefined => {
+    const path = params.stdBind && libPathOfExpr(work, expr, params.stdBind.libModules);
+    const def = path === undefined ? undefined : params.stdBind!.index.lib.get(path)?.def;
+    return def === undefined ? resolveExprTargetDef(work, program, expr) : { rawDefKey: def, canonicalDefKey: def };
+  };
+  const triggerOf = (site: NodeId) => resolveSiteTrigger(work, program, site, macroOf, targetOf);
 
   const dispatchMacroHandler = (
     canonId: DefKey,
@@ -767,36 +787,24 @@ export function runT2Macro(params: T2MacroParams): T2MacroResult {
     return true;
   };
 
-  // 3. Build the cross-module type queries over this segment's table, run import triggers, then expand all macros and nested sites for a bounded number of rounds (maxDepth).
-  const resolveOptions = (canonId: DefKey, rawId: DefKey): unknown => {
-    const opt = params.macroOptions;
-    if (opt === undefined) return undefined;
-    if (typeof opt === "function") return opt(canonId);
-    if (Object.hasOwn(opt, canonId)) return opt[canonId];
-    if (Object.hasOwn(opt, rawId)) return opt[rawId];
-    const pkg = packagePrefixOf(splitDefKey(canonId).moduleKey);
-    if (pkg !== "" && Object.hasOwn(opt, pkg)) return opt[pkg];
-    return undefined;
-  };
-
-  const normalizedImportTriggers = impIdx?.keys;
-
+  // 3. Build the cross-module type queries over this segment's table, then expand all macros and nested sites for a bounded number of rounds (maxDepth).
   // Finished sites, with the expansion their node came from: a later macro may put a new call in the same node.
   const haltedSites = new Map<NodeId, ExpansionId>(); // detour-ok: fixed-point guard for non-rewritten macro call sites
   let nextExpansionNum = 1;
+  const shared = new Map<object, unknown>();
 
   /** Runs one trigger's handler: its options, diagnostics and macro deps. `executed` is false without a handler or when it threw. */
   const runSession = (
     { canonicalDefKey, rawDefKey }: ResolvedCalleeDef,
-    at: { readonly site: NodeId; readonly importIndex?: number; readonly declaration?: DeclarationIdentity | undefined },
+    at: { readonly site: NodeId; readonly declaration?: DeclarationIdentity | undefined },
   ) => {
-    const { site } = at;
+    const { site } = at, moved = work.expansionOf(site) !== NO_EXPANSION;
     const expansionId = asExpansionId(nextExpansionNum++);
     const session = createTirMacroCtx({
       work,
       ...at,
       site: site as NodeOf<MacroSiteKind>,
-      options: resolveOptions(canonicalDefKey, rawDefKey),
+      options: params.macroOptions?.(canonicalDefKey),
       packageDir: params.macroPackageDir?.(canonicalDefKey),
       project: params.project,
       filePath: file,
@@ -804,6 +812,8 @@ export function runT2Macro(params: T2MacroParams): T2MacroResult {
       expansionId,
       typeTable,
       resolver: externalResolver,
+      shared,
+      ofLibrary: packagePrefixOf(splitDefKey(canonicalDefKey).moduleKey) === "std",
     });
     const diags = new Set<TirVerifyDiag>(); // detour-ok: one session's diagnostics, each reported once
     let executed = false;
@@ -820,25 +830,27 @@ export function runT2Macro(params: T2MacroParams): T2MacroResult {
       }
     }
     for (const d of session.diagnostics) diags.add(d);
-    for (const d of diags) rawDiagnostics.push(toRawDiag(file, site, work, d));
+    for (const d of diags) {
+      const raw = toRawDiag(file, site, work, d);
+      // A call that an outer macro moved is offered again
+      if (!moved || !rawDiagnostics.some((x) => x.message === raw.message && x.code === raw.code)) rawDiagnostics.push(raw);
+    }
     for (const dep of session.getMacroDeps()) if (dep !== work.moduleKey) collectedMacroDeps.add(dep);
     return { session, expansionId, executed };
   };
 
-  if (hasUserMacros && normalizedImportTriggers !== undefined && normalizedImportTriggers.size > 0) {
-    const initialImportCount = work.importCount;
-    for (let importIndex = 0; importIndex < initialImportCount; importIndex++) {
-      const canonicalDefKey = program.importTarget(work, importIndex);
-      if (!normalizedImportTriggers.has(canonicalDefKey)) continue;
-      const rawDefKey = work.getImport(importIndex).defKey;
-      if (runSession({ rawDefKey, canonicalDefKey }, { site: NO_NODE, importIndex }).executed) expandedCount++;
-    }
+  if (index !== undefined && index.forwards.size > 0) {
+    const { editor } = createTirFinalizeCtx({ work, collections: [], typeTable, resolver: externalResolver });
+    expandedCount += callForwards(work, index.forwards, editor, (expr) => targetOf(expr)?.canonicalDefKey, macros.isFileMacro !== undefined, (at, message) => {
+      const utf8Pos = Math.max(0, work.posOf(at));
+      rawDiagnostics.push({ code: TSS0011, message, file, utf8Pos, utf8End: utf8Pos });
+    });
   }
 
   let depth = 0;
   const identities = new Map<string, DeclarationIdentity>();
-  for (let round = 0; hasUserMacros; round++) {
-    const pending = collectPendingMacroSites(work, program, isRegisteredMacro, haltedSites, params.project?.dev === true && round === 0, identities);
+  for (let round = 0; sessionHandlers.size > 0; round++) {
+    const pending = collectPendingMacroSites(work, program, triggerOf, haltedSites, params.project?.dev === true && round === 0, identities);
     if (pending.length === 0) {
       break;
     }
@@ -871,12 +883,13 @@ export function runT2Macro(params: T2MacroParams): T2MacroResult {
       if (!isMacroSiteKind(origKind)) {
         continue;
       }
-      const recheck = resolveSiteTrigger(work, program, site, isRegisteredMacro);
+      const recheck = triggerOf(site);
       if (recheck === undefined) {
         continue;
       }
       const origSlotA = work.slotA(site);
       const origSlotB = work.slotB(site);
+      const collected = work.collections().length;
 
       const { session, expansionId, executed } = runSession(recheck.resolved, { site, declaration: item.declaration });
       const siteRewrittenInThisStep = work.expansionOf(site) === expansionId;
@@ -887,7 +900,7 @@ export function runT2Macro(params: T2MacroParams): T2MacroResult {
       const jsxLoweredToFactoryCall =
         (origKind === TK_JSX_ELEM || origKind === TK_JSX_FRAG) &&
         work.is(site, TK_CALL) &&
-        resolveExprTargetDef(work, program, asExprId(work.slotA(site)))?.canonicalDefKey === recheck.resolved.canonicalDefKey;
+        resolveExprTargetDef(work, program, asExprId(work.slotA(site)))?.canonicalDefKey === (recheck.resolved.through ?? recheck.resolved.canonicalDefKey);
 
       if (stillSameNode || jsxLoweredToFactoryCall || (isMacroSiteKind(work.kindOf(site)) && !siteRewrittenInThisStep)) {
         // Halt nodes left unrewritten, kept in shape (such as cls(...)) or lowered to factory calls, so the next round does not trigger them forever.
@@ -898,7 +911,8 @@ export function runT2Macro(params: T2MacroParams): T2MacroResult {
 
       if (executed && (siteRewrittenInThisStep || work.kindOf(site) !== origKind || session.diagnostics.every((d) => d.severity === "warning"))) {
         // The macro rewrote enclosing statements with replaceNode/replaceSliceNodes without touching the site itself: they may introduce new macro sites.
-        expandedCount++;
+        // A macro that leaves its call alone leaves the module as it was
+        if (session.hasEdited() || work.collections().length > collected) expandedCount++;
         if (session.hasEdited()) madeProgressInRound = true;
       }
     }
@@ -907,15 +921,8 @@ export function runT2Macro(params: T2MacroParams): T2MacroResult {
     else if (!openedContainer) break;
   }
 
-  // Macro expansion can introduce imports. Screen the resulting set once.
-  const builtins = initial ?? builtinSpecializers(work, program, params.stdBind);
-  if (builtins.serde && params.stdBind !== undefined) {
-    expandedCount += expandSerde(work, program, params.stdBind, typeQueries.ctxFor(typeTable), externalResolver, rawDiagnostics, file,
-      node => resolveExprTargetDef(work, program, asExprId(node))?.canonicalDefKey);
-  }
-  // lith:ffi's static C calls: after user macros, like serde.
-  if (builtins.ffi) expandedCount += expandFfi(work, typeQueries.ctxFor(typeTable), externalResolver, rawDiagnostics, file,
-    (key) => canonicalMacroKey(program, work, key), (node) => resolveExprTargetDef(work, program, asExprId(node))?.canonicalDefKey);
+  // A macro that reported an error left its call as it was
+  if (index !== undefined && rawDiagnostics.every((d) => d.severity === "warning")) for (const problem of macroValues(work, program, macros.isFileMacro?.bind(macros), index)) rawDiagnostics.push({ ...problem, file });
 
   const macroDeps = sortUniqueModuleKeys(collectedMacroDeps, work.moduleKey);
   const errors = rawDiagnostics.filter((d) => d.severity !== "warning");
@@ -928,4 +935,12 @@ export function runT2Macro(params: T2MacroParams): T2MacroResult {
     diagnostics: errors,
     warnings,
   };
+}
+
+/** What a macro sees of a module, without one that expands: for tools that describe a module instead of changing it. */
+export function moduleView(tir: TreeSeg, program: ProgramIndex, stdBind: StdBindEnv | undefined): Pick<TirMacroContext, "reader" | "types"> & { readonly unknown: LocalTypeId; arrayOf(element: LocalTypeId): LocalTypeId } {
+  const work = WorkSeg.fromTir(tir), typeTable = work.types;
+  const resolver = new MacroTypeQueries(work, program, () => {}, stdBind).asExternalResolver(typeTable);
+  const { reader, types } = createTirFinalizeCtx({ work, collections: [], typeTable, resolver });
+  return { reader, types, unknown: typeTable.internUnknown(), arrayOf: (element) => typeTable.internArray(element) };
 }

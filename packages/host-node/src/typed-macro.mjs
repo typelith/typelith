@@ -102,12 +102,8 @@ export async function loadNodeTypedMacro(entry) {
     for (const f of moduleGraph(realEntry)) if (digests.has(f) && !f.startsWith(COMPILER)) digests.set(f, 'failed');
     throw e;
   }
-  if (typeof mod.macro !== 'function') {
-    throw new Error(`${entry}: typed macro entry must export a function named "macro"`);
-  }
   return {
-    macro: mod.macro,
-    finalize: typeof mod.finalize === 'function' ? mod.finalize : undefined,
+    exports: mod,
     sources: new Map(moduleGraph(realEntry).map((f) => {
       if (!digests.has(f)) digests.set(f, digest(f)); // loaded with the compiler, before this module
       return [f, digests.get(f)];

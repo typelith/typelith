@@ -98,6 +98,7 @@ export interface REQUIRED_RT_ITEMS {
   __rt_toPrimitiveDefault: (x: unknown) => string;
   __rt_toString: (x: unknown) => string;
   __rt_uncaughtText: (x: unknown) => string;
+  __rt_workerUncaught: (value: unknown) => boolean;
   __rt_truthy: (x: unknown) => boolean;
   __rt_typedArrayGet: (receiver: __TypedArray, index: number) => number | undefined;
   __rt_typedArraySet: (receiver: __TypedArray, index: number, value: unknown) => unknown;

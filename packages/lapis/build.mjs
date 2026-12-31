@@ -1,7 +1,7 @@
 import {copyFileSync} from 'node:fs';
-for (const file of ['dom/dom.d.ts','jsx-types.d.ts','motion/keyframes.d.ts']) copyFileSync(new URL('src/'+file,import.meta.url),new URL('dist/'+file,import.meta.url));
+for (const file of ['dom/dom.d.ts','jsx-types.d.ts']) copyFileSync(new URL('src/'+file,import.meta.url),new URL('dist/'+file,import.meta.url));
 import {readFileSync,writeFileSync} from 'node:fs';
-writeFileSync(new URL('dist/package.json',import.meta.url),JSON.stringify({type:'module',imports:{'#keyframes':'./host/web/values-web.js','#host':'./host/web/web.js','#native-test':'./host/web/web.js','#values-backend':{lith:'./host/native/values-native.js',default:'./host/web/values-web.js'}}})+'\n');
+writeFileSync(new URL('dist/package.json',import.meta.url),JSON.stringify({type:'module',imports:{'#macros':'./macros-web.js','#keyframes':'./host/web/values-web.js','#host':'./host/web/web.js','#native-test':'./host/web/web.js','#values-backend':{lith:'./host/native/values-native.js',default:'./host/web/values-web.js'}}})+'\n');
 import {readdirSync,mkdirSync,renameSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 function declarations(from,to) {

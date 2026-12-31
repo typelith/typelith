@@ -83,7 +83,7 @@ test("TOML writer emits scalar, byte, table and array syntax accepted by TOML 1.
   const w = tomlWriter();
   w.beginMap(3);
   w.writeKey("a.b"); w.beginArray(3);
-  w.writeBigInt(-9223372036854775808n);
+  w.writeInteger(-9223372036854775808n);
   w.beginMap(1); w.writeKey("lua"); w.writeBool(true); w.endMap();
   w.beginArray(0); w.endArray();
   w.endArray();
@@ -93,7 +93,7 @@ test("TOML writer emits scalar, byte, table and array syntax accepted by TOML 1.
   assert.equal(w.finish(), '"a.b" = [-9223372036854775808, {lua = true}, []]\ns = "x\\n\\"\\u007f"\nbytes = "AP8="');
   assert.deepEqual(toml(w.finish()), { "a.b": [-9223372036854775808n, { lua: true }, []], s: "x\n\"\x7f", bytes: "AP8=" });
   assert.throws(() => tomlWriter().writeNull(), SerdeError);
-  assert.throws(() => tomlWriter().writeF64(1), SerdeError);
+  assert.throws(() => tomlWriter().writeFloat(1, 64), SerdeError);
 });
 
 // YAML 1.2.2 examples 2.4, 2.6, 2.13 and 2.14 and core schema §10.3.
@@ -158,13 +158,13 @@ test("typed config cursor skips unknown trees and reads safe and wide integers e
     assert.equal(reader.mapNextField(map, fields), -1);
     reader.skip();
     assert.equal(reader.mapNextField(map, fields), 0);
-    assert.equal(reader.readBigInt(), 42n);
+    assert.equal(reader.readInteger(), 42n);
     assert.equal(reader.mapNextField(map, fields), 1);
-    assert.equal(reader.readBigInt(), 9007199254740993n);
+    assert.equal(reader.readInteger(), 9007199254740993n);
     assert.equal(reader.mapNextField(map, fields), 2);
     assert.deepEqual(reader.readBytes(), new Uint8Array([0, 255]));
     assert.equal(reader.mapNextField(map, fields), 3);
-    assert.equal(reader.readF64(), 3.14);
+    assert.equal(reader.readFloat(64), 3.14);
     assert.equal(reader.mapNextField(map, fields), -2);
     reader.finish();
   }

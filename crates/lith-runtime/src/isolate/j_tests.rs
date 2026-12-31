@@ -751,17 +751,20 @@ unsafe fn record_status(_: *mut lith_abi::Isolate, _: Value, args: &[Value]) {
 #[test]
 fn a_clone_that_cannot_be_adopted_reaches_its_listener_with_the_failure() {
     let mut session = Session::new(0, Vec::new()).unwrap();
-    unsafe {
-        let callback = closure(current().cast());
-        lithrt_port_bind(current().cast(), MESSAGE_PORT, callback, PORT_ONCE);
-    }
     CALLBACK.with(|hook| hook.set(Some(record_status)));
-    let payload = Payload::Detached(DetachedHandle(ptr::null_mut()));
-    let message = unsafe { Envelope::take(Message { port: MESSAGE_PORT, status: STATUS_OK, payload }) };
-    let reference = session.reference();
-    reference.mailbox.post(message, &reference.wake_sequence);
-    assert_eq!(session.macrotask(0), Some(STATUS_OK));
-    assert_eq!(DELIVERED.load(Ordering::Relaxed), STATUS_INVALID_ARGUMENT.0 as usize);
+    // The notice that a Worker has ended keeps its status: it must not turn into a message that could not be read.
+    for (sent, heard) in [(STATUS_OK, STATUS_INVALID_ARGUMENT), (STATUS_EXCEPTION, STATUS_EXCEPTION)] {
+        unsafe {
+            let callback = closure(current().cast());
+            lithrt_port_bind(current().cast(), MESSAGE_PORT, callback, PORT_ONCE);
+        }
+        let payload = Payload::Detached(DetachedHandle(ptr::null_mut()));
+        let message = unsafe { Envelope::take(Message { port: MESSAGE_PORT, status: sent, payload }) };
+        let reference = session.reference();
+        reference.mailbox.post(message, &reference.wake_sequence);
+        assert_eq!(session.macrotask(0), Some(STATUS_OK));
+        assert_eq!(DELIVERED.load(Ordering::Relaxed), heard.0 as usize);
+    }
     CALLBACK.with(|hook| hook.set(None));
 }
 

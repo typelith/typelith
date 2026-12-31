@@ -254,8 +254,9 @@ Programs: `tests/trace/own/async-unhandled-value.ts`, `tests/trace/own/io-unhand
 `stack` begins with the error as text and then names the functions that led to `new`, ten at most, as in Node. What differs:
 
 - `delete e.stack` throws a `TypeError`.
-- After an `await` the callers of an async function are missing; Node lists them as `at async f`. The frames of the standard library that run the jobs are listed.
+- After an `await` the callers of an async function are missing; Node lists them as `at async f`. Behind the last function of the program nothing is listed: Node names its own timers and task queues there.
 - A program that is built with `--no-line-tables` has only the first line.
+- On Windows `stack` has only the first line: the runtime reads the line tables of ELF and Mach-O executables only.
 - `Error.captureStackTrace` and `Error.stackTraceLimit` do not exist, so using them is a compile error.
 
 Programs: `tests/trace/own/error-stack-differences.ts`.
@@ -420,6 +421,14 @@ Programs: `tests/trace/own/deviation-form-data-limits.ts`.
 Of these only the class is printed, as in `Response {}`, where Node shows their state: `Request`, `Response`, the streams with their readers, writers and queuing strategies, `Event` and its subclasses, `WebSocket`, `EventSource`, `TextEncoder`, `TextDecoder`, `ArrayBuffer` and `DataView`. `for…in` visits the own properties of an object of the Web, and not the accessors and methods of its class, which are enumerable in Node.
 
 Programs: `tests/trace/own/deviation-console-web.ts`.
+
+### #77 Errors of the web interfaces have no `code` of Node
+
+Node adds a `code` such as `ERR_INVALID_URL` or `ERR_ENCODING_INVALID_ENCODED_DATA` to the errors that `URL`, `URLSearchParams`, `TextDecoder`, the streams, `EventTarget` and other interfaces of the Web throw, and `input` and `base` to those of `URL`. No specification has them and browsers do not set them. Here they are `undefined`.
+
+The number that a `DOMException` has as its `code` is there, and errors of the system keep their codes, such as `ENOENT`.
+
+Programs: `tests/trace/own/deviation-web-error-codes.ts`.
 
 ## Where Node differs from the specification
 

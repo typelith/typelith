@@ -9,6 +9,7 @@
  *
  * Binding (style={{ x: v }}) is bindStyle; only compositor properties can be bound (translate, scale, rotate, opacity, background color, border color); layout properties have no MotionValue in the types.
  */
+import { atCaller, compositorFn as compositorFnMacro, derive as deriveMacro } from '#macros';
 import { own, tracking, untracked } from '../signals/core.js';
 import type { Subscription } from '../signals/core.js';
 import { parseColor } from '../styling/color.js';
@@ -675,10 +676,10 @@ function derived(inputs: readonly AnyMotionValue[], ir: readonly number[], fn: (
  * A value derived from others by a compositor function: `derive([scrollY], (y) => Math.max(0.5, 1 - y / 400))`.
  * Native expands arrows into `{ ir, fn }`; script hosts execute the original function. Tuple results give several values.
  */
-/** @lithTrigger */
 export function derive(inputs: readonly AnyMotionValue[], f: CompositorFnData<readonly number[]> | ((...args: number[]) => readonly number[])): MotionValue[];
 export function derive(inputs: readonly AnyMotionValue[], f: CompositorFnData<number | boolean> | ((...args: number[]) => number | boolean)): MotionValue;
 export function derive(inputs: readonly AnyMotionValue[], f: CompositorFnData<unknown> | ((...args: number[]) => unknown)): MotionValue | MotionValue[] {
+  if (atCaller) return deriveMacro(inputs, f) as MotionValue;
   // compositorFn returns a callable carrying the same program as an inline expansion.
   const cfn = f as CompositorFnData<unknown>;
   if (typeof f === 'function' && (!Array.isArray(cfn.ir) || typeof cfn.fn !== 'function')) {
@@ -728,8 +729,8 @@ function checked(cfn: CompositorFnData<unknown>, args: readonly number[], out: n
   return out;
 }
 /** A top-level compositor function (the macro expands it; inlined into derive calls). */
-/** @lithTrigger */
 export function compositorFn<R>(f: CompositorFnData<R> | ((...args: number[]) => R)): CompositorFn<R> {
+  if (atCaller) return compositorFnMacro(f) as CompositorFn<R>;
   if (typeof f === 'function') { if (usesCompositor()) throw notExpanded('compositorFn'); return f as CompositorFn<R>; }
   const data: CompositorFnData<R> = f;
   function wrapped(...args: number[]): R {

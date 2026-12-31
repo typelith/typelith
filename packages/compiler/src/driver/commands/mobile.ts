@@ -4,9 +4,10 @@ import type { NativeRequirements } from "../project/app-modules.ts";
 import type { DriverHost } from "../host.ts";
 import { parseAppConfig, type AppConfig } from "../project/lith-config.ts";
 import {
-  androidFirmware, apkUsageProblem, bundleFiles, entryFormFor, MEDIA_CONFIG, mobileTarget, weaveCallbacks,
+  androidFirmware, apkUsageProblem, bundleFiles, entryFormFor, MEDIA_CONFIG, mobileTarget,
   type DeploymentTarget,
 } from "../packaging/mobile.ts";
+import type { weaveBundle } from "../packaging/apk.ts";
 import { rustTriple } from "../project/prefix.ts";
 import { linuxMusl } from "../toolchain/toolchain.ts";
 import { type TargetOs, tripleOs } from "../../util/target.ts";
@@ -108,6 +109,7 @@ export async function writeAppBundle(
   outputPath: string,
   emit: string | undefined,
   apk: boolean,
+  weave: typeof weaveBundle,
 ): Promise<void> {
   const dir = emit ? outputPath : outputPath + ".bundle";
   const files = bundleFiles(app, os, needs, androidFirmware(host, prefix, os === "android" && apk));
@@ -119,5 +121,5 @@ export async function writeAppBundle(
     if (!files.has(stale) && host.exists(path)) host.removeDir(path);
   }
   for (const [file, data] of files) host.writeFile(host.join(dir, file), data);
-  if (!emit && os === "android" && !apk) await weaveCallbacks(host, dir, needs.get("abstractCallbacks") ?? []);
+  if (!emit && os === "android" && !apk) await weave(host, prefix, dir, needs);
 }

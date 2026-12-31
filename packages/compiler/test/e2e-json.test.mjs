@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { buildProgram, runProgram } from "./support/build-program.mjs";
 import { caseBinary } from "./support/case-binary.mjs";
-import { createTypedMacroRunner } from "./support/typed-macro-runner.mjs";
+import { withStdMacros } from "./support/std-macros.mjs";
 import { compileSource } from "./support/front-end.mjs";
 import { HK_CALL_DIRECT, HK_OBJECT_LIT } from "../src/hir/schema.ts";
 import { LIT_STRING, MEM_OPTIONAL, TY_LIT, TY_STRING } from "../src/hir/types/types.ts";
@@ -136,7 +136,7 @@ test("T2 interns one direct reader per instantiated type and leaves revivers dyn
   const uses = new Map();
   for (let i = 0; i < seg.declCount; i++) {
     const decl = seg.getDecl(i);
-    if (/^__fromJson\$[0-9a-f]{16}$/.test(decl.name)) {
+    if (/^__fromJson\$/.test(decl.name)) {
       assert.ok(decl.bodyNode > 0);
       uses.set(makeLocalDefRef(i), 0);
     }
@@ -209,7 +209,7 @@ test("@typelith/db generated JSON column uses a static Row reader", async () => 
 });
 
 test("a typed macro can synthesize a static Row reader", async () => {
-  const macros = createTypedMacroRunner({
+  const runner = withStdMacros({
     "demo:main.ts#decode": ({ reader, editor, site }) => {
       const [parse] = reader.readCallArgs(site);
       // Drop the explicit undefined reviver, producing a new one-argument typed parse.
@@ -221,14 +221,14 @@ test("a typed macro can synthesize a static Row reader", async () => {
     interface Row { a: number; b: number }
     function decode(value: Row): Row { return value; }
     export function query(text: string) { return decode(JSON.parse<Row>(text, undefined)); }
-  `, { stdClosure: true, macroRegistry: macros.registeredMacros(), macros }));
+  `, { stdClosure: true, ...runner }));
 });
 
 // the checker widens "ok" | string and can add undefined to optional member types.
 // Exercise the unsimplified TIR that a macro can construct directly.
 for (const optional of [true, false]) {
   test("reject unsimplified " + (optional ? "optional literal tag" : "literal and string union"), async () => {
-    const macros = createTypedMacroRunner({
+    const runner = withStdMacros({
       "demo:main.ts#decode": ({ reader, editor, site }) => {
         const [parse] = reader.readCallArgs(site);
         const lit = value => editor.internType({ tag: TY_LIT, lit: { kind: LIT_STRING, value } });
@@ -242,7 +242,7 @@ for (const optional of [true, false]) {
     await assert.rejects(compileSource(`
       function decode(x: unknown): unknown { return x; }
       export function query(text: string) { return decode(JSON.parse<unknown>(text)); }
-    `, { stdClosure: true, macroRegistry: macros.registeredMacros(), macros }),
+    `, { stdClosure: true, ...runner }),
     optional ? /TSS0016.*required discriminant/ : /TSS0016.*multiple branches match JSON string/);
   });
 }

@@ -3,9 +3,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { macro } from "../dist/lapis-compiler/src/lith-macro.js";
+import { macro } from "./support/macro.mjs";
 import { lapis, T, commands } from "./support/lapis-segment.mjs";
 
+/** An element of its own: the first site of a module prepares what the module declares. */
+const siteOf = (f) => { const site = element(f, VIEW, [], []); f.w.addRoot(f.b.exprStmt(site)); return site; };
 const RELEASE = { dir: "", dev: false, locales: ["en"], readText: () => undefined, readAsset: () => undefined };
 const DEV = { ...RELEASE, dev: true };
 const VIEW = "@lapisui/core:src/dom/elements.ts#View";
@@ -211,8 +213,7 @@ function component(extra) {
   const stmts = [decl, ...(restUse ? [b.exprStmt(restUse)] : []), b.returnStmt(view)];
   const arrow = b.arrowFn(fn(u, P), T.NO_DEF, b.block(stmts), [id(p)]);
   w.addRoot(b.exprStmt(arrow));
-  const jsxImport = Array.from({ length: w.importCount }, (_, i) => w.getImport(i)).findIndex((r) => r.declPath === "jsx");
-  const ctx = T.createTirMacroCtx({ work: w, resolver: f.resolver, project: RELEASE, site: T.NO_NODE, importIndex: jsxImport, expansionId: 1 });
+  const ctx = T.createTirMacroCtx({ work: w, resolver: f.resolver, project: RELEASE, site: siteOf(f), expansionId: 1 });
   macro(ctx);
   assert.deepEqual(ctx.diagnostics, []);
   return { f, ctx, pattern, arrow, view, rest };
@@ -267,8 +268,7 @@ test("a function that writes a destructured binding keeps the eager destructurin
   const view = element(f, VIEW, [["data-tone", id(tone)]]);
   const arrow = b.arrowFn(fn(u, P), T.NO_DEF, b.block([b.varStmt(T.VAR_LET, pattern, id(p)), b.exprStmt(write), b.returnStmt(view)]), [id(p)]);
   w.addRoot(b.exprStmt(arrow));
-  const jsxImport = Array.from({ length: w.importCount }, (_, i) => w.getImport(i)).findIndex((r) => r.declPath === "jsx");
-  const ctx = T.createTirMacroCtx({ work: w, resolver: f.resolver, project: RELEASE, site: T.NO_NODE, importIndex: jsxImport, expansionId: 1 });
+  const ctx = T.createTirMacroCtx({ work: w, resolver: f.resolver, project: RELEASE, site: siteOf(f), expansionId: 1 });
   macro(ctx);
   assert.equal(ctx.reader.readObjectPattern(pattern).props.length, 1, "unchanged");
 });
@@ -286,8 +286,7 @@ test("writing a member of a destructured prop reads the prop: it stays lazy", ()
   const view = element(f, VIEW, [["data-title", title()]]);
   const arrow = b.arrowFn(fn(u, P), T.NO_DEF, b.block([b.varStmt(T.VAR_LET, pattern, id(p)), b.exprStmt(write), b.returnStmt(view)]), [id(p)]);
   w.addRoot(b.exprStmt(arrow));
-  const jsxImport = Array.from({ length: w.importCount }, (_, i) => w.getImport(i)).findIndex((r) => r.declPath === "jsx");
-  const ctx = T.createTirMacroCtx({ work: w, resolver: f.resolver, project: RELEASE, site: T.NO_NODE, importIndex: jsxImport, expansionId: 1 });
+  const ctx = T.createTirMacroCtx({ work: w, resolver: f.resolver, project: RELEASE, site: siteOf(f), expansionId: 1 });
   macro(ctx);
   assert.equal(ctx.reader.readObjectPattern(pattern).props.length, 0, "lazy");
 });
@@ -313,8 +312,7 @@ test("calling a destructured prop preserves undefined receiver via sequence expr
   const view = element(f, VIEW, [["id", callRead]]);
   const arrow = b.arrowFn(fn(u, P), T.NO_DEF, b.block([b.varStmt(T.VAR_LET, pattern, id(p)), b.returnStmt(view)]), [id(p)]);
   w.addRoot(b.exprStmt(arrow));
-  const jsxImport = Array.from({ length: w.importCount }, (_, i) => w.getImport(i)).findIndex((r) => r.declPath === "jsx");
-  const ctx = T.createTirMacroCtx({ work: w, resolver: f.resolver, project: RELEASE, site: T.NO_NODE, importIndex: jsxImport, expansionId: 1 });
+  const ctx = T.createTirMacroCtx({ work: w, resolver: f.resolver, project: RELEASE, site: siteOf(f), expansionId: 1 });
   macro(ctx);
   assert.deepEqual(ctx.diagnostics, []);
   const callee = ctx.reader.readCallee(callRead);

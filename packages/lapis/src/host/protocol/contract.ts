@@ -42,6 +42,8 @@ export abstract class MountHost<N> extends Host<N> {
   abstract consumePointer(id: number): void;
   /** An element answers a long press of the contact going down: the host must not start one of its own (text selection). */
   claimLongPress(): void {}
+  /** Runs `fn` once the input that has arrived by now is dispatched; at once where timers and input come in their order. */
+  afterInput(fn: () => void): void { fn(); }
   /** The compiler's integer ids (ELEMENT_KINDS / attr-ids / COMMAND_EVENT_NAMES indexes) straight from commands.ts. A host
    *  that keys its tables by name keeps the 1-line forwarding; a host keyed by number overrides them. */
   createElementId(kind: number): N { return this.createElement(ELEMENT_KINDS[kind] as ElementKind); }

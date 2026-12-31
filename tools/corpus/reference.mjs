@@ -20,6 +20,7 @@ import { admit } from "../lib/joblock.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { options } from "../lib/cli.mjs";
@@ -278,12 +279,18 @@ export function nodeRun(c, shims, scratch, root = TRACE) {
     if (data) { writeFileSync(out, text); return out; } // Node reads it as it is
     const unshimmed = [...text.matchAll(/["']lith:([a-z-]+)["']/g)].map((m) => m[1]).find((n) => !shims.LITH_NODE_MODULES.includes(n));
     if (unshimmed !== undefined) throw Object.assign(new Error("skip"), { skip: `lith:${unshimmed} has no Node implementation (not in packages/host-node/src/lith; ${relative(TRACE, file)})` });
-    const js = ts.transpile(text, shims.decoratorOptions(ts, text, { fileName: file, ...TRANSPILE }));
-    const errors = (js.diagnostics ?? []).filter((d) => d.category === ts.DiagnosticCategory.Error);
-    if (errors.length) throw new Error(`transpile error: ${errors[0].text}`);
+    // As Node reads the file, for a program can print the source text of its functions. Decorators and what else Node cannot read is compiled.
+    let output;
+    const decorators = shims.decoratorOptions(ts, text, { fileName: file });
+    try { if (Object.keys(decorators).length === 1) output = stripTypeScriptTypes(text); } catch { /* syntax that has to be compiled, or an error that the compiler reports */ }
+    if (output === undefined) {
+      const js = ts.transpile(text, { ...decorators, ...TRANSPILE });
+      const errors = (js.diagnostics ?? []).filter((d) => d.category === ts.DiagnosticCategory.Error);
+      if (errors.length) throw new Error(`transpile error: ${errors[0].text}`);
+      output = js.outputText;
+    }
     usesAls ||= /\bAsyncLocalStorage\b/.test(text);
     usesStorage ||= /\b(localStorage|sessionStorage)\b|["']lith:storage["']/.test(text);
-    let output = js.outputText;
     for (const node of ts.importSpecifiers("module.js", output).reverse()) {
       const spec = node.text;
       const shim = shimPath(spec, shims);

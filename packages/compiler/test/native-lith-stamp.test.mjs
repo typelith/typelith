@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, posix, resolve } from "node:path";
 import test from "node:test";
 import { checkerSourceFiles, nativeBuildInputs, nativeSourceFiles, nativeSourceFingerprint, nativeStampProblem, stampFile, stampNativeBuild } from "../../../tools/build/native-stamp.mjs";
+import { hostTriple } from "../src/util/target.ts";
 import { compilerSources } from "../../host-native/src/compiler-sources.ts";
 import { SOURCE_GROUPS, compilerSourceHashes } from "../../host-node/src/cache-inputs.mjs";
 import { createHash } from "node:crypto";
@@ -87,10 +88,11 @@ test("native stamp hashes generated dirs, remoteShim, exports, symbols.bin and h
   const prefix = fakePrefix();
   t.after(() => rmSync(prefix, { recursive: true, force: true }));
   const file = name => join(prefix, name);
+  const host = "lib/lith/" + hostTriple(process.platform, process.arch), other = "lib/lith/another-target";
   for (const dir of ["packages/compiler/src/fe", "packages/compiler/src/hir", "packages/compiler/src/emit/ir", "packages/compiler/src/driver/codegen", "packages/compiler/src/driver/workers",
     "packages/compiler/src/driver/cache", "packages/compiler/src/util", "packages/llvm/src",
     "packages/std/src/generated", "crates/rt/src", "tsrs", "lib",
-    "lib/lith/x86_64-unknown-linux-gnu/exports", "lib/lith/x86_64-unknown-linux-gnu/shards", "linked-dir"])
+    `${host}/exports`, `${host}/shards`, other, "linked-dir"])
     mkdirSync(file(dir), { recursive: true });
   for (const name of [...SOURCE_GROUPS.fe.filter(p => p.endsWith(".ts")).map(p => `packages/${p}`), "packages/compiler/src/driver/codegen/llvm-task.ts"])
     writeFileSync(file(name), "");
@@ -98,10 +100,10 @@ test("native stamp hashes generated dirs, remoteShim, exports, symbols.bin and h
   symlinkSync(file("linked-dir"), file("packages/std/linked"));
   writeFileSync(file("packages/std/src/generated/view.ts"), "v1");
   writeFileSync(file("lib/liblith_orc_remote.so"), "shim1");
-  writeFileSync(file("lib/lith/x86_64-unknown-linux-gnu/exports/node.txt"), "exp1");
-  writeFileSync(file("lib/lith/x86_64-unknown-linux-gnu/shards/core.a"), "ar1");
-  writeFileSync(file("lib/lith/x86_64-unknown-linux-gnu/shards/core.symbols.bin"), "sym1");
-  writeFileSync(file("lib/lith/x86_64-unknown-linux-gnu/manifest.json"), JSON.stringify({
+  writeFileSync(file(`${host}/exports/node.txt`), "exp1");
+  writeFileSync(file(`${host}/shards/core.a`), "ar1");
+  writeFileSync(file(`${host}/shards/core.symbols.bin`), "sym1");
+  writeFileSync(file(`${host}/manifest.json`), JSON.stringify({
     shards: { core: { path: "shards/core.a", symbols: "shards/core.symbols.bin" } },
   }));
 
@@ -112,14 +114,17 @@ test("native stamp hashes generated dirs, remoteShim, exports, symbols.bin and h
   const fp2 = nativeBuildInputs(prefix, prefix, false);
   for (const mutated of [
     "lib/liblith_orc_remote.so",
-    "lib/lith/x86_64-unknown-linux-gnu/exports/node.txt",
-    "lib/lith/x86_64-unknown-linux-gnu/shards/core.symbols.bin",
+    `${host}/exports/node.txt`,
+    `${host}/shards/core.symbols.bin`,
   ]) {
     const prev = nativeBuildInputs(prefix, prefix, false).config;
     writeFileSync(file(mutated), "changed-" + mutated);
     assert.notEqual(nativeBuildInputs(prefix, prefix, false).config, prev, mutated);
   }
   assert.ok(fp2.sources);
+  const before = nativeBuildInputs(prefix, prefix, false).config;
+  for (const name of ["manifest.json", "lithalloc.o"]) writeFileSync(file(other + "/" + name), '{"shards":{}}');
+  assert.equal(nativeBuildInputs(prefix, prefix, false).config, before, "lith is linked with the runtime of its own target alone");
 });
 
 test("nothing that git ignores is a source: a step that writes it again would make the binary stale", () => {

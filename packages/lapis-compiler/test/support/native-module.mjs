@@ -1,7 +1,7 @@
 // The registrations of the native prelude, exactly as the production finalize emits them, one `name(args);` line per call.
 import assert from "node:assert/strict";
 import { createContext as create } from "../../dist/lapis-compiler/src/transform.js";
-import { finalize } from "../../dist/lapis-compiler/src/lith-macro.js";
+import { finalize } from "./macro.mjs";
 import { lapis, T } from "./lapis-segment.mjs";
 
 const added = new WeakMap();

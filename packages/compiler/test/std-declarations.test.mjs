@@ -67,6 +67,7 @@ test('editor declarations retain all re-exported glob signatures and the Web Fil
 test('std runtime regressions: worker Listeners, ListFormat IteratorClose, CompressionStream cancel, SetRecord validation', async () => {
   // 1) lith/worker.ts: LIFO off() and once() re-entrant fired guard
   let portCb = null;
+  const reported = [];
   const workerMod = loadStdTs('lith/worker.ts', {
     'lith:internal:core': { const: { STATUS_OK: 0, STATUS_EXCEPTION: 1, STATUS_CLOSED: 2, STATUS_OUT_OF_MEMORY: 3, PORT_KEEP_ALIVE: 1, MESSAGE_PORT: 1, MESSAGE_ERROR_PORT: 2 } },
     'lith:internal:runtime': {
@@ -82,8 +83,10 @@ test('std runtime regressions: worker Listeners, ListFormat IteratorClose, Compr
       workerStart: () => ({}),
       workerThreadId: () => 0,
     },
-    'values/clone.js': { __detach: (v) => v },
+    'values/clone.js': { __detach: (v) => v, __uncaughtOf: (v) => v },
+    'async/promise.js': { __reportError: (error) => { reported.push(error); } },
     'async/timers.js': { setTimeout },
+    'text/console.js': { inspectValue: String },
     'values/errors.js': { Error },
   });
   const w = new workerMod.Worker(0);
@@ -102,6 +105,16 @@ test('std runtime regressions: worker Listeners, ListFormat IteratorClose, Compr
   w.once('message', (v) => onceLog.push(v));
   portCb(0, 'outer');
   assert.deepEqual(onceLog, ['inner']);
+
+  // What nothing caught in the Worker: the value for a listener, and an uncaught error of this program without one
+  const thrown = new TypeError('thrown'), heard = [], hear = (error) => { heard.push(error); };
+  portCb(1, thrown);
+  portCb(1, 7);
+  assert.equal(reported[0], thrown);
+  assert.equal(reported[1].message, 'Unhandled error. (7)');
+  w.on('error', hear);
+  portCb(1, thrown);
+  assert.deepEqual([heard.length, heard[0] === thrown, reported.length], [1, true, 2]);
 
   // 2) intl/text.ts: ListFormat closes iterator before throwing TypeError on non-string item
   let closed = 0;

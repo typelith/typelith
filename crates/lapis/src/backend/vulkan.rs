@@ -188,6 +188,7 @@ fn three_cjk_pages() {
         mono_atlas: 5,
         poly_atlas: 5,
         path_atlas: 8,
+        ..BackendOptions::default()
     };
     // The Chinese digits one, two and three, rasterized by hand, each at the same address in a different page.
     let pages: Vec<Vec<u8>> = [[2, 2, 2], [1, 3, 3], [0, 2, 4]]

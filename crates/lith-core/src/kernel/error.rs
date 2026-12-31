@@ -44,14 +44,15 @@ impl Error {
         let name = self.native_name();
         let message = String::new(scope, &self.to_string())?.erase();
         let name = String::new(scope, name)?.erase();
-        let mut args = [message, name, scope.immediate(Immediate::Undefined)];
+        let args = [message, name, scope.immediate(Immediate::Undefined)];
         let mut fields = Vec::new();
         if let Self::System(e) = self {
-            args[2] = String::new(scope, e.code)?.erase();
+            // own properties in the order of Node
+            if let Some(errno) = e.errno { fields.push(("errno", ValueCodec::encode(errno, scope)?)); }
+            fields.push(("code", String::new(scope, e.code)?.erase()));
             fields.push(("syscall", String::new(scope, e.syscall)?.erase()));
             if let Some(path) = e.path { fields.push(("path", String::new(scope, &path)?.erase())); }
             if let Some(dest) = e.dest { fields.push(("dest", String::new(scope, &dest)?.erase())); }
-            if let Some(errno) = e.errno { fields.push(("errno", ValueCodec::encode(errno, scope)?)); }
         }
         native_error(scope, args, fields)
     }

@@ -88,7 +88,7 @@ interface Snapshot { readonly snapshot: number; readonly projects: readonly { re
 const s = q.open(dir), file = `${dir}/lib.ts`;
 const made = JSON.parse(q.request(s, "createSnapshot", JSON.stringify({ createPrograms: [{ rootFiles: [`${root}/packages/std/lib/lib.esnext.d.ts`, file], compilerOptions: { noLib: true, strict: true } }] }))) as Snapshot;
 const of = { session: s, snapshot: made.snapshot, project: made.projects[0]!.handle };
-const task: TirTask = { kind: "tir", of, program: { id: "", moduleKeys: new Map(), stdRoot: `${root}/packages/std`, macroDecorators: new Set() },
+const task: TirTask = { kind: "tir", of, program: { id: "", moduleKeys: new Map(), stdRoot: `${root}/packages/std` },
   module: { file, moduleKey: "app:lib.ts" as TirTask["module"]["moduleKey"], role: "user", allowTopLevelAwait: true } };
 const first = JSON.stringify(handleTirTask(task).kind);
 const c = q.enter(s, of.snapshot, of.project, file, "") as Checker, node = q.sourceFile(s, of.snapshot, of.project, file) as Node;

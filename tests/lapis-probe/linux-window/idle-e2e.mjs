@@ -28,7 +28,7 @@ buildProgram(['--project', join(here, 'idle.tsconfig.json'), '-o', exe], { cwd: 
 async function run(display, which, look) {
   const dir = mkdtempSync(join(work, 'run-')), lines = [];
   const child = spawn(exe, [], { stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, WAYLAND_DISPLAY: '', DISPLAY: display, LITH_LINUX_DISPLAY: 'x11', LITH_UI_WINDOW: '1', LITH_UI_GPU: '0', LITH_UI_PERF: '1', LITH_E2E_OUT: dir, LITH_E2E_CASE: which } });
+    env: { ...process.env, WAYLAND_DISPLAY: '', DISPLAY: display, LITH_LINUX_DISPLAY: 'x11', LITH_UI_WINDOW: '1', LITH_UI_GPU: '0', LITH_UI_DEBUG: 'perf', LITH_E2E_OUT: dir, LITH_E2E_CASE: which } });
   let frames = 0, stderr = '';
   createInterface({ input: child.stderr }).on('line', l => { if (l.startsWith('perf frame')) frames++; else stderr += l + '\n'; });
   const start = new Promise(done => createInterface({ input: child.stdout }).on('line', l => { lines.push(l); if (l === 'start') done(); }));

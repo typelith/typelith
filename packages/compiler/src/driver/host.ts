@@ -1,7 +1,6 @@
 // @typelith/compiler/driver host seam: the driver reaches the file system and child processes only through this interface. The Node implementation is in
 // packages/host-node/src/driver-host.mjs and the native one in packages/host-native/src.
 
-import type { RegExpValidator } from "../fe/host.ts";
 
 export interface RunResult {
   readonly status: number;
@@ -14,7 +13,6 @@ export interface RunResult {
  * and the subset does not let a method value with an unknown receiver flow into a function-typed property (TSS1057). A property is a function that needs no receiver.
  */
 export interface DriverHost {
-  readonly validateRegExp: RegExpValidator;
   readonly cacheFs: {
     link(from: string, to: string): void;
     rename(from: string, to: string): void;
@@ -32,6 +30,8 @@ export interface DriverHost {
     rename(from: string, to: string): Promise<void>;
     remove(path: string): Promise<void>;
   };
+  /** A cache root that belongs to the toolchain and is only read (cache/store.ts). It may be missing. */
+  readonly toolchainCache?: string | undefined;
   readonly platform: string;
   readonly arch: string;
   readonly env: (name: string) => string | undefined;
@@ -45,9 +45,14 @@ export interface DriverHost {
    * with `durable` false there is no fsync, and a power loss can leave an empty or partial file, so use it only for tier0 entries that are checksummed on read. `mode` is the POSIX permission of the new file (default 0666, still limited by umask; no effect on Windows) and wins when an existing file is replaced.
    */
   readonly writeFileAtomic: (path: string, data: Uint8Array, durable?: boolean, mode?: number) => void;
-  readonly mkdirp: (path: string) => void;
-  /** Take away what group and others may do in `dir`, if it belongs to whoever owns `own`, a file or directory this process just made. False: it is not ours. */
-  readonly keepPrivate: (dir: string, own: string) => boolean;
+  /** `mode` is that of the directories this makes, as far as the umask leaves it. */
+  readonly mkdirp: (path: string, mode?: number) => void;
+  /**
+   * Take away what group and others may do in `dir`, a directory that lith made. "refused": it, or the link that stands for
+   * it, belongs to another user than this process runs as, or it stays writable by others (a file system without modes).
+   * "was-open": they could write it until now; with `aside` it is then renamed to that, as it was, and not used.
+   */
+  readonly keepPrivate: (dir: string, aside?: string) => "private" | "was-open" | "refused";
   readonly run: (cmd: string, args: readonly string[]) => RunResult;
   /** `run` beside the event loop, for a tool that may take long (the linker): a signal meanwhile ends the driver and the tool. `cwd`: where it runs (default: the directory of the driver). */
   readonly runTool: (cmd: string, args: readonly string[], cwd?: string) => Promise<RunResult>;

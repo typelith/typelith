@@ -1783,7 +1783,6 @@ export function styleConfig(theme: ThemeInput | undefined, reg: StyleRegistry, f
   return JSON.stringify(config);
 }
 
-/** @lithFactory */
 export function createStyleSession(config: string, font: string): StyleLookup {
   const session = new StyleSession(config);
   session.font = font;

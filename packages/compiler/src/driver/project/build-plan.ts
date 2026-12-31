@@ -137,7 +137,7 @@ export async function runtimeLink(host: CliHost, tc: Toolchain, plan: Plan,
   const members = new Map<string, Set<number>>();
   const selected = linkShards(host, index, plan.roots, refs, members);
   // why each shard is in the program: a module that needs it, or the symbol or shard that pulled it in
-  if (host.env("LITH_BUILD_STATS") === "1") host.stderr(`lith link shards: ${[...selected].map(([slot, reason]) => `${slot} (${reason})`).join(", ")}\n`);
+  if (host.env("LITH_TIMING") === "1") host.stderr(`lith link shards: ${[...selected].map(([slot, reason]) => `${slot} (${reason})`).join(", ")}\n`);
   await ensureShards(host, index, selected);
   const files = shardFiles(host, index, selected, spec => providerOrigin(fe, spec));
   const libs: string[] = [];

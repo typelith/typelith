@@ -4,7 +4,7 @@ import type { FrontendBatch } from "../project/batch.ts";
 // become SharedArrayBuffer (a cache-hit segment is a plain ArrayBuffer: copied once per batch, shared by the Workers, not cloned per task).
 //
 // MacroWorker: with the optional `macros: MacroExpander`, only modules that may contain macro calls go first to the separate MacroWorker
-// isolate for expansion (modules with `mayHoldMacroSites` = false are skipped with no communication). The expanded TIR and the other modules then run
+// isolate for expansion (`expands` of its payload: the session knows them). The expanded TIR and the other modules then run
 // t3..t6 on the DriverPool. The macro dependencies `macroDeps` and the project files read by the module's macros (`macroInputs`) are merged into the reply and written into the module's L2 HIR entry.
 // With `pool === undefined` (`--jobs 1`), macros are still expanded by MacroExpander and `executeWorkerModulePayload` then runs serially on the calling thread.
 
@@ -13,8 +13,7 @@ import type { CollectionEntry } from "../../hir/tree/segment.ts";
 import { decodeTreeSeg } from "../../hir/wire/wire.ts";
 import { ProgramIndex } from "../../fe/assemble/program.ts";
 import { computeLineStartsUtf8, resolveRawDiag, sortDiagnostics } from "../../fe/diag.ts";
-import type { RegExpValidator, MacroFinalizeReply, WorkerEnvWire, WorkerModulePayload, WorkerModuleReply, WorkerPool } from "../../fe/host.ts";
-import { mayHoldMacroSites } from "../../fe/passes/t2/t2-macro.ts";
+import type { MacroFinalizeReply, WorkerEnvWire, WorkerModulePayload, WorkerModuleReply, WorkerPool } from "../../fe/host.ts";
 import { type ExpandedModuleEnvelope, type MacroBatch, type MacroExpandTask, type MacroExpander } from "../../fe/macro-worker.ts";
 import { executeWorkerModulePayload, type WorkerModuleTaskPayload, type WorkerModuleTaskReply } from "../../fe/worker/compile-module.ts";
 import { workerEnvFromWire } from "../../fe/worker-env.ts";
@@ -41,10 +40,10 @@ export class DriverFrontendPool implements WorkerPool<WorkerModulePayload, Worke
   /** Validates a cached module's `macroInputs` (WorkerPool.readMacroInput); only a pool with macros has them. */
   readonly readMacroInput: ((path: string) => MacroInput) | undefined;
 
-  private readonly validateRegExp: RegExpValidator | undefined;
+  readonly withoutMacros: WorkerPool | undefined;
 
-  constructor(pool: DriverPool | undefined, macros?: MacroExpander, validateRegExp?: RegExpValidator | undefined, onPhase?: (name: string) => void) {
-    this.validateRegExp = validateRegExp;
+  constructor(pool: DriverPool | undefined, macros?: MacroExpander, onPhase?: (name: string) => void, withoutMacros?: WorkerPool) {
+    this.withoutMacros = withoutMacros;
     this.onPhase = onPhase;
     this.pool = pool;
     this.macros = macros;
@@ -98,13 +97,11 @@ export class DriverFrontendPool implements WorkerPool<WorkerModulePayload, Worke
     const out: WorkerModuleTaskReply[] = new Array<WorkerModuleTaskReply>(tasks.length);
 
     if (this.macros !== undefined && this.macros.registry.size > 0) {
-      const program = ProgramIndex.fromBacking(programBacking, tirs);
       const macroTasks: MacroExpandTask[] = [];
       const macroTaskIndices: number[] = [];
       for (let i = 0; i < tasks.length; i++) {
         const t = tasks[i] as WorkerModuleTaskPayload;
-        const seg = decodeTreeSeg(t.tirBacking);
-        if (!mayHoldMacroSites(seg, this.macros.registry, program)) continue;
+        if (t.expands !== true) continue;
         macroTasks.push({
           moduleKey: t.moduleKey,
           file: t.file ?? (t.moduleKey as string),
@@ -122,10 +119,6 @@ export class DriverFrontendPool implements WorkerPool<WorkerModulePayload, Worke
         }
       }
     }
-
-    // Strip macroRegistry & importTriggers for downstream t3..t6 workers (t2-macro already ran in MacroWorker)
-    const downstreamEnv: WorkerEnvWire =
-      this.macros !== undefined ? { ...env, macroRegistry: undefined, importTriggers: undefined } : env;
 
     const runnable: { readonly index: number; readonly payload: WorkerModuleTaskPayload }[] = [];
     for (let i = 0; i < tasks.length; i++) {
@@ -153,7 +146,7 @@ export class DriverFrontendPool implements WorkerPool<WorkerModulePayload, Worke
         const envId = this.pool.newBatchId();
         const feReplies = await Promise.all(
           runnable.map(({ payload }) =>
-            this.pool!.run({ kind: "fe", envId, env: downstreamEnv, payload }, payload.tirBacking.byteLength) as Promise<FeReply>,
+            this.pool!.run({ kind: "fe", envId, env, payload }, payload.tirBacking.byteLength) as Promise<FeReply>,
           ),
         );
         replies = feReplies.map((r) => {
@@ -161,7 +154,7 @@ export class DriverFrontendPool implements WorkerPool<WorkerModulePayload, Worke
           return r.reply;
         });
       } else {
-        const handlerEnv = { ...workerEnvFromWire(downstreamEnv), validateRegExp: this.validateRegExp };
+        const handlerEnv = workerEnvFromWire(env);
         replies = runnable.map(({ payload }) => executeWorkerModulePayload(payload, handlerEnv));
       }
 

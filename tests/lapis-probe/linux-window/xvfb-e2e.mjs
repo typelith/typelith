@@ -181,7 +181,7 @@ async function windowed(exe, screen, protocol, renderer, gold) {
   const mode = `${protocol} ${renderer}`;
   const dir = join(work, `win-${protocol}-${renderer}`);
   mkdirSync(dir);
-  const env = { ...strip(), ...screen.env, LITH_UI_BACKEND_LOG: '1', LITH_E2E_OUT: dir,
+  const env = { ...strip(), ...screen.env, LITH_UI_DEBUG: 'backend', LITH_E2E_OUT: dir,
     LITH_UI_GPU: renderer === 'cpu' ? '0' : '1' };
   const child = spawn(exe, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let stderr = '';
@@ -250,7 +250,7 @@ async function unforced(exe, screen, protocol, gold) {
   const mode = `${protocol} default`;
   const dir = join(work, `win-${protocol}-default`);
   mkdirSync(dir);
-  const child = spawn(exe, [], { env: { ...strip(), ...screen.env, LITH_UI_BACKEND_LOG: '1', LITH_E2E_OUT: dir }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(exe, [], { env: { ...strip(), ...screen.env, LITH_UI_DEBUG: 'backend', LITH_E2E_OUT: dir }, stdio: ['ignore', 'pipe', 'pipe'] });
   let stderr = '', stdout = '';
   child.stderr.on('data', d => { stderr += d; });
   child.stdout.on('data', d => { stdout += d; });

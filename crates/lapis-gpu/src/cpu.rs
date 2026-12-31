@@ -654,7 +654,7 @@ pub mod present;
 #[test]
 fn removing_a_wide_quad_clears_its_outer_column() {
     use crate::{Order, SceneBuilder};
-    let opts = BackendOptions { width: 4, height: 4, mono_atlas: 1, poly_atlas: 1, path_atlas: 1 };
+    let opts = BackendOptions { width: 4, height: 4, mono_atlas: 1, poly_atlas: 1, path_atlas: 1, ..BackendOptions::default() };
     let mut cpu = CpuBackend::new(&opts);
     let mut frame = SceneBuilder::new(4, 4, Rgba::TRANSPARENT, Order::Painter);
     frame.quad(Quad::fill(Bounds::new(1., 0., 16_777_216., 4.), Corners::ZERO, Rgba::from_u32(u32::MAX), ContentMask::NONE));
@@ -670,7 +670,7 @@ fn removing_a_wide_quad_clears_its_outer_column() {
 #[test]
 fn caret_damage_matches_full_replay() {
     use crate::{Order, SceneBuilder};
-    let opts = BackendOptions { width: 640, height: 480, mono_atlas: 1, poly_atlas: 1, path_atlas: 1 };
+    let opts = BackendOptions { width: 640, height: 480, mono_atlas: 1, poly_atlas: 1, path_atlas: 1, ..BackendOptions::default() };
     let mut cpu = CpuBackend::new(&opts).with_rgba8_sources();
     // What is painted again is whole tiles of 32 pixels: the two that the caret crosses, or nothing.
     for (caret, pixels) in [(None, 640*480), (Some(20.), 32*64), (Some(20.), 0), (Some(24.), 32*64), (None, 32*64)] {
@@ -691,7 +691,7 @@ fn caret_damage_matches_full_replay() {
 #[test]
 fn missing_mono_or_poly_atlas_page_returns_invalid_instead_of_panicking() {
     use crate::{Order, SceneBuilder};
-    let opts = BackendOptions { width: 8, height: 8, mono_atlas: 4, poly_atlas: 4, path_atlas: 4 };
+    let opts = BackendOptions { width: 8, height: 8, mono_atlas: 4, poly_atlas: 4, path_atlas: 4, ..BackendOptions::default() };
     let mut cpu = CpuBackend::new(&opts);
     assert!(matches!(cpu.upload_image(1, 65536, 65536, &[]), Err(Error::Invalid(_))));
 

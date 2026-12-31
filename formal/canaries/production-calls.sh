@@ -33,6 +33,10 @@ sed 's/if (gcVerifyMirInstanceCertWith(/if (replacement(/' "$src/mir/verificatio
 mv "$tmp/verify" "$src/mir/verification/verify.ts"
 reject consumer 'Missing production call:' 'mir-cert-verify.gen.ts#gcVerifyMirInstanceCertWith' node stamp.mjs --check
 cp "$tmp/control" "$src/mir/verification/verify.ts"
+macro=../packages/std/macros/serde/union.ts
+sed 's/!checkUnionDisjoint(/!replacement(/' "$here/$macro" > "$macro"
+reject macro 'Missing production call:' 'macros/serde/union.ts -> hir/types/subtype.gen.ts#checkUnionDisjoint' node stamp.mjs --check
+cp "$here/$macro" "$macro"
 drc="$src/mir/legalization/m4-insert-drc.ts"
 sed 's/fieldWriteTier(stack, fixed,/fieldWriteTier(true, false,/' "$here/$drc" > "$drc"
 reject constant 'Majority literal arguments:' 'drc-plan.gen.ts#fieldWriteTier' node stamp.mjs --check

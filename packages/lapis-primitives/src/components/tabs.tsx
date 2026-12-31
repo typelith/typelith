@@ -1,8 +1,8 @@
 /** Tabs, Collapsible and Separator. */
 import { createContext, Show, type Child, type ViewProps as BaseViewProps, type Element, type Event, type KeyboardEvent } from '@lapisui/core';
 import { type ButtonProps as BaseButtonProps } from './button.js';
-import { computed, defer, signal, type Signal } from '@lapisui/core/signals';
-import { Controllable, renderPart, flag, hiddenWhen, later, openState, uid } from './shared.js';
+import { computed, defer, signal } from '@lapisui/core/signals';
+import { Controllable, renderPart, flag, hiddenWhen, later, need, openState, PartIds, uid } from './shared.js';
 import { labelled } from './dialog.js';
 import { rovingFocus } from './behaviors.js';
 import type { RovingFocus } from './behaviors.js';
@@ -24,7 +24,7 @@ export interface TabsContentProps extends ViewProps {
 }
 class TabsState {
   readonly value: Controllable<string | undefined>;
-  readonly base = uid('tabs');
+  readonly ids = new PartIds('tabs');
   roving: RovingFocus | undefined;
   readonly triggers = new Map<Element, () => string>();
   /** Where Tab enters the list: the selected tab, or the first one that can be used. */
@@ -32,25 +32,9 @@ class TabsState {
   constructor(readonly props: TabsProps) {
     this.value = new Controllable<string | undefined>(() => props.value, props.defaultValue, () => props.onValueChange as ((value: string | undefined) => void) | undefined);
   }
-  private readonly ids = new Map<string, Signal<string | undefined>>();
-  /** The id a mounted trigger / panel of `value` registered (a user id wins over the generated one). */
-  slot(kind: 'trigger' | 'panel', value: string): Signal<string | undefined> {
-    let slot = this.ids.get(kind + ' ' + value);
-    if (slot === undefined) this.ids.set(kind + ' ' + value, slot = signal<string | undefined>(undefined));
-    return slot;
-  }
-  triggerId(value: string): string { return this.slot('trigger', value).value ?? this.generated('trigger', value); }
-  panelId(value: string): string { return this.slot('panel', value).value ?? this.generated('panel', value); }
-  // aria-controls / aria-labelledby are lists split at spaces: an id has none
-  generated(kind: 'trigger' | 'panel', value: string): string { return this.base + '-' + kind + '-' + encodeURIComponent(value); }
   get orientation(): 'horizontal' | 'vertical' { return this.props.orientation ?? 'horizontal'; }
 }
 const TabsContext = createContext<TabsState | undefined>(undefined);
-function state(part: string): TabsState {
-  const value = TabsContext.value;
-  if (value === undefined) throw new Error(part + ' must be inside <Tabs>');
-  return value;
-}
 export function useTabsValue(): () => string | undefined {
   const s = TabsContext.value;
   return () => s?.value.value;
@@ -65,7 +49,7 @@ export function Tabs(p: TabsProps): Child {
 /** role="tablist": arrow keys along the orientation move between tabs. */
 function List(p: TabsListProps): Child {
   return later(() => {
-    const s = state('Tabs.List'), disabled = new Map<Element, () => boolean>();
+    const s = need(TabsContext.value, 'Tabs.List', '<Tabs>'), disabled = new Map<Element, () => boolean>();
     s.roving = rovingFocus({
       orientation: () => s.orientation, loop: p.loop, skip: item => disabled.get(item)?.() ?? false,
       onMove: item => { if (s.props.activationMode !== 'manual') { const value = s.triggers.get(item)?.(); if (value !== undefined) s.value.set(value); } },
@@ -81,17 +65,17 @@ const listDisabled = new WeakMap<TabsState, Map<Element, () => boolean>>();
 /** role="tab": selected by click (and Enter / Space in manual mode); only one tab is in the Tab order, the selected one if it can be used. */
 function Trigger(p: TabsTriggerProps): Child {
   return later(() => {
-    const s = state('Tabs.Trigger'), selected = (): boolean => s.value.value === p.value, select = (): void => { if (!p.disabled) s.value.set(p.value); };
+    const s = need(TabsContext.value, 'Tabs.Trigger', '<Tabs>'), selected = (): boolean => s.value.value === p.value, select = (): void => { if (!p.disabled) s.value.set(p.value); };
     const roving = s.roving, self = signal<Element | undefined>(undefined);
-    const use = [labelled(s.slot('trigger', p.value), p.id ?? s.generated('trigger', p.value)), (element: Element): void => {
+    const use = [labelled(s.ids.slot('trigger', p.value), p.id ?? s.ids.generated('trigger', p.value)), (element: Element): void => {
       self.value = element; s.triggers.set(element, () => p.value); listDisabled.get(s)?.set(element, () => !!p.disabled);
       defer(() => { s.triggers.delete(element); listDisabled.get(s)?.delete(element); });
     }, ...(roving ? [roving.item] : [])];
     const key = (event: Event): void => { const key = (event as KeyboardEvent).key; if (key === 'Enter' || key === ' ') { event.preventDefault(); select(); } };
-    const controls = (): string => s.panelId(p.value), dataState = (): string => selected() ? 'active' : 'inactive', orientation = (): string => s.orientation;
+    const controls = (): string => s.ids.of('panel', p.value), dataState = (): string => selected() ? 'active' : 'inactive', orientation = (): string => s.orientation;
     const base = { role: 'tab' as const, get tabIndex() { return self.value !== undefined && s.entry.value === self.value ? 0 : -1; } }, a11yState = { get selected() { return selected(); }, get controls() { return controls(); } };
     return renderPart('button', p, {
-      base, state: a11yState, id: () => p.id ?? s.generated('trigger', p.value), disabled: () => p.disabled,
+      base, state: a11yState, id: () => p.id ?? s.ids.generated('trigger', p.value), disabled: () => p.disabled,
       attrs: [['data-state', dataState], ['data-disabled', () => flag(p.disabled)], ['data-orientation', orientation]],
       use, on: { onClick: select, onKeyDown: key },
     });
@@ -100,11 +84,11 @@ function Trigger(p: TabsTriggerProps): Child {
 /** role="tabpanel": mounted while its tab is selected, or always with keepMounted (hidden while inactive). */
 function Content(p: TabsContentProps): Child {
   return later(() => {
-    const s = state('Tabs.Content'), selected = (): boolean => s.value.value === p.value;
+    const s = need(TabsContext.value, 'Tabs.Content', '<Tabs>'), selected = (): boolean => s.value.value === p.value;
     const panel = (): Child => {
-      const id = (): string => p.id ?? s.generated('panel', p.value), labelledBy = (): string => s.triggerId(p.value);
+      const id = (): string => p.id ?? s.ids.generated('panel', p.value), labelledBy = (): string => s.ids.of('trigger', p.value);
       const dataState = (): string => selected() ? 'active' : 'inactive', orientation = (): string => s.orientation;
-      const use = [labelled(s.slot('panel', p.value), id()), hiddenWhen(() => !selected())];
+      const use = [labelled(s.ids.slot('panel', p.value), id()), hiddenWhen(() => !selected())];
       const base = { role: 'tabpanel' as const, tabIndex: 0 }, a11yState = { get labelledBy() { return labelledBy(); } };
       return renderPart('view', p, { base, state: a11yState, id, use,
         attrs: [['data-state', dataState], ['data-orientation', orientation]], style: () => selected() ? undefined : { display: 'none' } });
@@ -125,11 +109,6 @@ class CollapsibleState {
   constructor(readonly props: CollapsibleProps) { this.open = new Controllable(() => props.open, props.defaultOpen ?? false, () => props.onOpenChange); }
 }
 const CollapsibleContext = createContext<CollapsibleState | undefined>(undefined);
-function collapsible(part: string): CollapsibleState {
-  const value = CollapsibleContext.value;
-  if (value === undefined) throw new Error(part + ' must be inside <Collapsible>');
-  return value;
-}
 export function Collapsible(p: CollapsibleProps): Child {
   return later(() => {
     const s = new CollapsibleState(p);
@@ -139,7 +118,7 @@ export function Collapsible(p: CollapsibleProps): Child {
 }
 function CollapsibleTrigger(p: ButtonProps): Child {
   return later(() => {
-    const s = collapsible('Collapsible.Trigger');
+    const s = need(CollapsibleContext.value, 'Collapsible.Trigger', '<Collapsible>');
     const controls = (): string | undefined => s.open.value ? s.controls.value : undefined, dataState = (): string => openState(s.open.value);
     const toggle = (): void => { if (!s.props.disabled) s.open.set(!s.open.peek()); };
     const a11yState = { get expanded() { return s.open.value; }, get controls() { return controls(); } };
@@ -152,7 +131,7 @@ function CollapsibleTrigger(p: ButtonProps): Child {
 }
 function CollapsibleContent(p: CollapsibleContentProps): Child {
   return later(() => {
-    const s = collapsible('Collapsible.Content');
+    const s = need(CollapsibleContext.value, 'Collapsible.Content', '<Collapsible>');
     const panel = (): Child => {
       const use = [labelled(s.controls, p.id ?? s.contentId), hiddenWhen(() => !s.open.value)];
       const dataState = (): string => openState(s.open.value), disabled = (): string | undefined => flag(s.props.disabled);

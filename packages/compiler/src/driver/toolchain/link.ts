@@ -74,6 +74,7 @@ export function dsymutilArgs(output: string): string[] {
 /**
  * `tempDir`: the directory of the objects, which goes after the link. An Apple program names its objects in its debug map, and its UUID and
  * signature cover the names: without the directory the same sources give the same bytes. dsymutil then runs there and finds them.
+ * Returns what dsymutil warned of: it ends with 0 also where it left an object out.
  */
 export async function link(
   host: Pick<DriverHost, "runTool" | "platform" | "readFile" | "writeFile" | "cacheFs">,
@@ -85,7 +86,7 @@ export async function link(
   form: EntryForm = "binary",
   exportMap?: string,
   tempDir?: string,
-): Promise<void> {
+): Promise<string> {
   const platform = tc.triple ? targetDescription(tc.triple).platform : tc.platform ?? host.platform;
   const apple = platform === "darwin" || platform === "ios";
   const args = linkArgs(tc, objects, output, links, host.platform, form);
@@ -106,23 +107,31 @@ export async function link(
   }
   if (r.status !== 0) throw new Error(`link failed (${tc.linker}, exit code ${r.status}):\n${r.stderr}`);
   if (tc.darwin) verifyDarwinObject(host.readFile(output), output, tc.darwin, "linked");
-  if (!lineTables || !apple) return;
+  if (!lineTables || !apple) return "";
   if (tc.dsymutil === undefined) {
     throw new Error("dsymutil not found (bin/dsymutil of the toolchain prefix, or /usr/bin/dsymutil): macOS needs it to collect source line tables into <output>.dSYM; without it, add --no-line-tables");
   }
   const d = await host.runTool(tc.dsymutil, dsymutilArgs(output), tempDir);
   if (d.status !== 0) throw new Error(`dsymutil failed (${tc.dsymutil}, exit code ${d.status}):\n${d.stderr}`);
+  return d.stderr;
+}
+
+/** Said once for a build or a watch that wants line tables: without dsymutil an Apple program is linked, and its errors have no frames. */
+export function sayWithoutDsymutil(host: { stderr(text: string): void }, tc: Toolchain): void {
+  if (tc.dsymutil === undefined && (tc.platform === "darwin" || tc.platform === "ios"))
+    host.stderr("lith: warning: there is no dsymutil, so the stacks of errors have no frames: install the command line tools of Xcode (xcode-select --install), or build with --no-line-tables\n");
 }
 
 /** `link` for a program whose line tables go to `<output>.dSYM` if there is a dsymutil. Without a new one, an older build's goes. */
 export async function linkProgram(
-  host: Parameters<typeof link>[0] & { removeDir(path: string): void },
+  host: Parameters<typeof link>[0] & { removeDir(path: string): void; stderr(text: string): void },
   tc: Toolchain, objects: readonly string[], output: string, links: readonly LinkRow[],
   lineTables: boolean, form?: EntryForm, exportMap?: string, tempDir?: string,
 ): Promise<void> {
   const bundle = lineTables && tc.dsymutil !== undefined;
   if (!bundle && (tc.platform === "darwin" || tc.platform === "ios")) host.removeDir(`${output}.dSYM`);
-  await link(host, tc, objects, output, links, bundle, form, exportMap, tempDir);
+  const warned = await link(host, tc, objects, output, links, bundle, form, exportMap, tempDir);
+  if (warned !== "") host.stderr(warned);
 }
 
 // These lists and the extraction anchor are generated together by napi-gen.

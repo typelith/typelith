@@ -19,12 +19,14 @@ import {
   TF_Intersection, TF_Never, TF_NonPrimitive, TF_Number, TF_NumberLiteral, TF_Object, TF_String, TF_StringLiteral, TF_TypeParameter, TF_UniqueESSymbol, TF_Union, TF_Unknown,
 } from "../flags.gen.ts";
 import { brandPrimitive, primitiveAdmissions, primitiveMember } from "../brand.ts";
-import { decoratorTargets, isLibraryMark } from "../decorators.ts";
+import { isLibraryMark } from "../decorators.ts";
+import { isMacroDecorator } from "../macros.ts";
 import {
   WELL_KNOWN_SYMBOLS, aliasedClass, children, isAmbientModule, isClassLike, isComputedDataKey, isForInOrOf, isLocalTo, isStdKey, isStringDictKey, isStringLiteral, isWorkerClass, literalKey, skipParens, someNode, unalias, unionMembers, workerUrl,
+  attributeType,
 } from "../nodes.ts";
 import { isStaticSide } from "../this.ts";
-import { ffiEscape, isStatic } from "./calls.ts";
+import { macroEscape, isStatic } from "./calls.ts";
 import { extendsExpression, functionScope, isAssignmentPattern, isMethod, isWriteTarget, outermost, stripTypeOnly, type Subset } from "./context.ts";
 
 const LITERAL = TF_StringLiteral | TF_NumberLiteral;
@@ -67,7 +69,7 @@ export function syntaxRules(s: Subset, n: Node): void {
       if (awaitModifier(n)) awaits(s, n);
       return;
     case K_Identifier:
-      ffiEscape(s, n);
+      macroEscape(s, n);
       return identifier(s, n);
     case K_BinaryExpression: return looseEquality(s, n);
     case K_ClassExpression: {
@@ -171,20 +173,13 @@ function jsonImport(s: Subset, n: Node): void {
   if (!file || kind(file) !== K_SourceFile) return;
   const json = (nodeFlags(file) & NF_JsonFile) !== 0;
   const type = k === K_CallExpression ? optionsType(s.c, argumentsOf(p)[1]) : attributeType(s.c, p);
+  if (type === "macro" && !json && k !== K_CallExpression) return;
   if (type !== (json ? "json" : undefined)) return s.report(n, "jsonAttribute");
   if (!json || k === K_CallExpression) return;
   const clause = k === K_ExportDeclaration ? exportClause(p) : importClause(p) ? namedBindings(importClause(p)) : 0 as Node;
   if (!clause) return;
   if (kind(clause) === K_NamespaceImport || kind(clause) === K_NamespaceExport) return s.report(clause, "jsonMember");
   for (const e of elements(clause)) if (text(specifierKey(e)) !== "default") s.report(specifierKey(e), "jsonMember");
-}
-/** `type` of `with { type: "…" }`: undefined without attributes, "" for any other ones. */
-function attributeType(c: Checker, declaration: Node): string | undefined {
-  const clause = children(c, declaration).find((x) => kind(x) === K_ImportAttributes);
-  const all = clause === undefined ? [] : children(c, clause);
-  if (all.length === 0) return undefined;
-  const [name, value] = children(c, all[0]!);
-  return all.length === 1 && text(name!) === "type" && isStringLiteral(value!) ? text(value!) : "";
 }
 /** The same of the second argument of `import()`, which is `{ with: { type: "…" } }`. */
 function optionsType(c: Checker, options: Node | undefined): string | undefined {
@@ -395,7 +390,7 @@ function exportSpecifier(s: Subset, n: Node): void {
 function decorator(s: Subset, d: Node): void {
   const m = parent(d), member = kind(m) === K_PropertyDeclaration || kind(m) === K_MethodDeclaration || kind(m) === K_GetAccessor || kind(m) === K_SetAccessor;
   const why = (text: string): void => { if (text !== "") s.report(d, "decorator", text); };
-  if (decoratorTargets(s.c, d, s.params).some((key) => s.params.macroDecorators.has(key))) {
+  if (isMacroDecorator(s.c, d, s.params)) {
     if (!member) return why("a macro decorator goes on a class field, accessor or method");
     if (kind(parent(m)) !== K_ClassDeclaration) return why("a macro decorator goes on a member of a class declaration");
     switch (kind(nodeName(m))) { case K_Identifier: case K_StringLiteral: case K_NumericLiteral: return; }

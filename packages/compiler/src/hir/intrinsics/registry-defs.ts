@@ -352,7 +352,7 @@ export const IN_BIG_CMP_NUM = INTRINSICS.length;
 INTRINSICS.push(prim("big.cmpNum", sig([["a", BIG], ["x", NUM]], NUM), false,
   ["compares a and x as numbers: -1 / 0 / 1, or NaN when x is NaN (then all four comparisons are false)"]));
 
-// Static C calls of lith:ffi . Only fe/passes/t2/t2-ffi.ts makes them. `signature` has to be a
+// Static C calls of lith:ffi . Only packages/std/macros/ffi.ts makes them. `signature` has to be a
 // string literal: emit/runtime/m5-ffi.ts writes the `call ccc` prototype from it (encoding: hir/intrinsics/ffi-sig.ts). They can write any memory, re-enter
 // TS through an FfiCallback and throw, so they count as calls. Appended at the end so that existing numbers stay
 export const IN_FFI_CALL = INTRINSICS.length;

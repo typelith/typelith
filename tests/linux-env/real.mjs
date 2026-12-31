@@ -1,6 +1,5 @@
 // Runs the Linux cases that need a display server or desktop services one after another and prints one row per case: passed, failed,
-// or not run with the reason. real.sh prepares the environment. Exit code 1 when a case fails, or does not run without being listed in
-// `expectedNotRun` below: a missing tool must not look like a green run.
+// or not run with the reason. real.sh prepares the environment. Exit code 1 when a case fails or does not run: a missing tool must not look like a green run.
 import { spawn } from 'node:child_process';
 import { globSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -23,12 +22,6 @@ const steps = [
 ];
 steps.push(['lapis-kit scroll-window', () => command(process.execPath, ['--no-warnings', 'packages/lapis-kit/test/scroll-window-e2e.mjs'], /^(PASS|FAIL|NOT RUN)\s+(.*)$/)]);
 steps.splice(3, 0, windowProbe('xvfb-e2e'), ...['idle-e2e', 'close-e2e', 'typing-e2e', 'rich-e2e'].map(windowProbe));
-
-/** Cases that no machine of ours can run, by step and a part of their name. */
-const expectedNotRun = [
-  ['shortcut', 'a GlobalShortcuts portal activation'],
-  ['location', 'a position fix from GeoClue2'],
-];
 
 /** Prints a row at once: a run takes a while. */
 function add(rows, ...row) {
@@ -88,12 +81,10 @@ for (const [step, cases] of steps) {
   console.log(`\n=== ${step}`);
   for (const row of await cases()) table.push([step, ...row]);
 }
-const listed = ([step, , name]) => expectedNotRun.some(([s, part]) => s === step && name.includes(part));
 const count = state => table.filter(r => r[1] === state).length;
-const unexpected = table.filter(r => r[1] === 'not run' && !listed(r));
 const text = ['| Step | Case | Result | Seconds | Reason |', '|:--|:--|:--|--:|:--|',
   ...table.map(([step, state, name, seconds, why]) => `| ${[step, name, state, seconds.toFixed(1), why].map(c => String(c).replaceAll('|', '\\|')).join(' | ')} |`),
-  '', `${count('pass')} passed, ${count('fail')} failed, ${count('not run')} not run (${unexpected.length} of them unexpectedly)`].join('\n');
+  '', `${count('pass')} passed, ${count('fail')} failed, ${count('not run')} not run`].join('\n');
 console.log('\n' + text);
 if (out) writeFileSync(out, text + '\n');
-process.exitCode = table.length === 0 || count('fail') > 0 || unexpected.length > 0 ? 1 : 0;
+process.exitCode = table.length === 0 || count('fail') > 0 || count('not run') > 0 ? 1 : 0;

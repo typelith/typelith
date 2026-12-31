@@ -144,7 +144,9 @@ export class TouchSelection {
     const field = rawField !== 0 && I.isFocusable(rawField) && I.textField(rawField)?.touch !== undefined ? rawField : 0;
     const leaf = field === 0 && S.textSelectionEnabled() ? S.leafOf(target) : 0;
     if (field === 0 && leaf === 0) return;
-    this.waiting = { id, press, leaf, field, x, y, cancel, timer: setTimeout(() => this.fire(), LONG_PRESS_MS) as unknown as number };
+    const timer = setTimeout(() => this.session.afterInput(() => { if (this.waiting === waiting) this.fire(); }), LONG_PRESS_MS) as unknown as number;
+    const waiting: Waiting = { id, press, leaf, field, x, y, cancel, timer };
+    this.waiting = waiting;
   }
   moved(x: number, y: number): void {
     const w = this.waiting;

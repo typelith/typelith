@@ -210,7 +210,6 @@ abi_entries! {
     LithrtJsonNumberFn = fn lithrt_json_number(cursor: ObjectPtr<ArrayObject<Value>>, index: u32) -> f64;
     #[managed(jsonString)]
     [infallible] LithrtJsonStringFn = fn lithrt_json_string(heap: *mut Heap, cursor: ObjectPtr<ArrayObject<Value>>, index: u32) -> Value;
-    LithrtRegexValidateFn = fn lithrt_regex_validate(pattern: *const u16, length: u32, flags: *const u16, count: u32) -> bool;
     #[managed(regexCreate)]
     [status_out] LithrtRegexCreateFn = fn lithrt_regex_create(iso: *mut Isolate, heap: *mut Heap, pattern: ObjectPtr<StringHeader>, flags: ObjectPtr<StringHeader>, invalid: ObjectPtr<ClosureObject>, #[out] out: *mut Value) -> Status;
     #[managed(regexBits)]

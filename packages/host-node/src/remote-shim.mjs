@@ -15,7 +15,7 @@ export function remoteShim(env, cache, flags = []) {
   const src = fileURLToPath(new URL('../../llvm/native/orc-remote.cpp', import.meta.url));
   const llvm = findLibLlvm(env);
   const bin = env.LITH_LLVM ?? join(dirname(dirname(llvm)), 'bin');
-  const include = env.LITH_LLVM_INCLUDE ?? join(dirname(bin), 'include');
+  const include = join(dirname(bin), 'include');
   const clang = join(bin, win ? 'clang++.exe' : 'clang++');
   // A shim for another system, or for a release, brings its own
   const rpath = win || flags.length > 0 ? [] : ['-Wl,-rpath,' + dirname(llvm)];

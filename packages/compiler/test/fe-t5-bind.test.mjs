@@ -458,21 +458,6 @@ describe("fe/passes/t5-bind — 1. TK_REGEX + provenance", () => {
     assert.match(stats.diagnostics[0].message, /^Invalid regular expression: \/a\(b\/: /);
   });
 
-  it("runs the host validator on unmodified text and maps its SyntaxError to TSS1037", () => {
-    const { work, tt, tb, ed } = makeSimpleModule("app", "regex_host.ts");
-    const rxTy = tt.internClass(makeDefKey(makeModuleKey("std", "lib/lib.es5.d.ts"), "RegExp"), []);
-    const rx = work.withPosOrigin(81, NO_NODE, () => tb.regex(rxTy, work.internStr("ok"), work.internStr("ig")));
-    work.setRoots([ed.exprStmt(rx)]);
-    work.setTypeWords(tt.toWords(work.strings));
-    const stats = runT5Bind(work, tt, assembleProgramIndex([work]), {
-      validateRegExp(pattern, flags) {
-        assert.deepEqual([pattern, flags], ["ok", "ig"]);
-        throw new SyntaxError("host rejected pattern");
-      },
-    });
-    assert.deepEqual(stats.diagnostics, [{ code: "TSS1037", message: "host rejected pattern", pos: 81 }]);
-  });
-
   it("compiles TK_REGEX into a @lang regexFromPattern call keeping pos / origin / ExpansionId (tagged templates are ordinary calls after t4, fe-t4-template.test.mjs)", () => {
     const { work, tt, ed, tb } = makeSimpleModule("app", "regex.ts");
     const rxTy = tt.internClass(makeDefKey(makeModuleKey("std", "lib/lib.es5.d.ts"), "RegExp"), []);

@@ -174,7 +174,7 @@ declare module "lith:native:checker" {
   export function numberType(x: number): number;
   export function numericValue(n: number): number;
   export function objectFlags(t: number): number;
-  export function open(cwd: string): number;
+  export function open(cwd: string, macro_program: boolean): number;
   export function operator(n: number): number;
   export function operatorToken(n: number): number;
   export function outAt(x: number, i: number): number;

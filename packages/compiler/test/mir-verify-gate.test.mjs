@@ -1,4 +1,4 @@
-// Verifier tiering guardrail: proves `verifyEachPass: true` (forced in gates via LITH_VERIFY_MIR=1)
+// Verifier tiering guardrail: proves `verifyEachPass: true` (forced in gates via LITH_VERIFY=mir)
 // runs intermediate `assertVerified` after every M3/M4 pass and catches illegal intermediate SSA,
 // while default production mode (`verifyEachPass = false`) skips intermediate checks yet keeps
 // stage-boundary `assertVerified` (m1-lower-hir, m3-instantiate, M4 exit) + formal `assertCertified`

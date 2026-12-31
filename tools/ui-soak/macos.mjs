@@ -17,7 +17,7 @@ export async function open(o) {
   const data = dir("app-data"), home = dir("home");
   if (o.dataFrom) cpSync(o.dataFrom, data, { recursive: true });
   const env = { PATH: "/usr/bin:/bin", LANG: "zh_CN.UTF-8", HOME: home, CFFIXED_USER_HOME: home, TMPDIR: dir("tmp"), SOAK_HOME: realpathSync(homedir().startsWith("/Users/") ? execFileSync("/usr/bin/id", ["-P"], { encoding: "utf8" }).trim().split(":").at(-2) : homedir()),
-    SOAK_OWN: own, SOAK_HANG_MS: String(o.hangMs), DYLD_INSERT_LIBRARIES: library, LITH_UI_PERF: "1", LITH_UI_BACKGROUND: "1" };
+    SOAK_OWN: own, SOAK_HANG_MS: String(o.hangMs), DYLD_INSERT_LIBRARIES: library, LITH_UI_DEBUG: "perf", LITH_UI_WINDOW: "background" };
   for (const [name, value] of [["SOAK_STACKS", o.stacks && "1"], ["SOAK_QUIET", o.quiet && "1"], ["SOAK_ALLOCS", o.allocs], ["SOAK_PROFILE", o.sandboxProfile]]) if (value) env[name] = value;
   for (const name of o.dataEnv) env[name] = data;
   for (const assignment of o.env) { const i = assignment.indexOf("="); env[assignment.slice(0, i)] = assignment.slice(i + 1); }

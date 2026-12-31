@@ -1,15 +1,17 @@
 // What a toolchain release of this platform consists of (node tools/lith-native.mjs release). The runtime comes from the prefix, the
 // compiler is a stage that was built for the old glibc. The LLVM is not in it: release.json names the files of its publisher (llvm.json).
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { MACOS_MINIMUM_FLAG } from "../../packages/compiler/src/util/target.ts";
 import { remoteShim } from "../../packages/host-node/src/remote-shim.mjs";
 import { archiveBuild, linuxArchive } from "./liblith-cas.mjs";
-import { machineNames, machineTraces, readable, SYSTEM_LIBRARIES } from "./portable.mjs";
+import { checkMacosMinimum, machineNames, machineTraces, readable, SYSTEM_LIBRARIES } from "./portable.mjs";
 import { componentInputs } from "./component-inputs.mjs";
 import { npmInterface } from "./npm-interface.mjs";
 import { filesOf, release, REPOSITORY, runtimeOf } from "./release-oci.mjs";
+import { shippedCache } from "./shipped-cache.mjs";
 import { tar } from "./tar.mjs";
 
 const EXE = process.platform === "win32" ? ".exe" : "";
@@ -48,9 +50,9 @@ export function releaseCommit(root) {
 /**
  * Writes the OCI layout `dir` and the offline bundle `dir`.tar: the runtime of this machine and everything a compiler on it needs. `prefix`:
  * the assembled one, with the shards of `version`. `compiler`: the executable to ship. `builtBy`: the generation that built stage 1.
- * `llvm`: a directory with the LLVM of llvm.json and its headers, `library`: the libLLVM in it.
+ * `llvm`: a directory with the LLVM of llvm.json and its headers.
  */
-export async function releaseToolchain({ root, prefix, compiler, version, builtBy, llvm, library, dir }) {
+export async function releaseToolchain({ root, prefix, compiler, version, builtBy, llvm, dir }) {
   const target = basename(prefix), linux = process.platform === "linux" ? linuxArchive(target, prefix) : undefined, commit = releaseCommit(root);
   const temp = mkdtempSync(join(tmpdir(), "lith-release-"));
   try {
@@ -72,8 +74,8 @@ export async function releaseToolchain({ root, prefix, compiler, version, builtB
 
     // Compiled with the LLVM that release.json names and against its headers. Its files come from their publisher
     const record = JSON.parse(readFileSync(join(import.meta.dirname, "llvm.json"), "utf8")), libraries = readdirSync(join(llvm, "lib"));
-    const shim = remoteShim({ LITH_LLVM: join(llvm, "bin"), LITH_LIBLLVM: realpathSync(library), LITH_LLVM_INCLUDE: join(llvm, "include") }, join(temp, "shim"),
-      [...(linux ? [...linux.ldflags, "-static-libgcc", "-Wl,--disable-new-dtags", "-Wl,-rpath,$ORIGIN"] : process.platform === "darwin" ? ["-Wl,-rpath,@loader_path"] : []), `-ffile-prefix-map=${llvm}=/llvm`, `-ffile-prefix-map=${root}=/lith`]);
+    const shim = remoteShim({ LITH_LLVM: join(llvm, "bin") }, join(temp, "shim"),
+      [...(linux ? [...linux.ldflags, "-static-libgcc", "-Wl,--disable-new-dtags", "-Wl,-rpath,$ORIGIN"] : process.platform === "darwin" ? [MACOS_MINIMUM_FLAG, "-Wl,-rpath,@loader_path"] : []), `-ffile-prefix-map=${llvm}=/llvm`, `-ffile-prefix-map=${root}=/lith`]);
     add("lith", LLVM, join(root, "LICENSES/LLVM.txt"), [LLVM]);
     add("lith", "lib/" + basename(shim), shim, [OURS, LLVM]);
 
@@ -88,6 +90,10 @@ export async function releaseToolchain({ root, prefix, compiler, version, builtB
       const lacking = JSON.parse(readFileSync(file, "utf8")).packages.filter(p => !p.texts.length).map(p => p.name + " " + p.version);
       if (lacking.length) throw Error(`${file}: no license text for ${lacking.join(", ")} (crates/lith-prebuild/licenses/sources.json)`);
     }
+    for (const { path, from, executable } of files) if (executable || /\.(so|dylib)(\.|$)/.test(basename(path))) checkPortable(from, libraries);
+    // In "lith", not in "sdk": it is machine code, and serves this binary alone. The loader of the system never looks for it
+    const catalogue = `lib/lith/${target}/manifest.json`, installed = [...files, ...runtime.files, ...[...runtime.shards.values()].flat(), { path: catalogue, from: join(prefix, catalogue) }];
+    for (const { path, from } of shippedCache(installed, llvm, join(temp, "cache"))) add("lith", path, from, [OURS]);
     const all = [...files, ...[...runtime.files, ...[...runtime.shards.values()].flat()].map(file => ({ ...file, notices: [catalog] }))];
     const paths = new Map(all.map(file => [file.path, file]));
     if (paths.size !== all.length) throw Error("a path is twice in the release");
@@ -95,11 +101,12 @@ export async function releaseToolchain({ root, prefix, compiler, version, builtB
       if (!file.notices.length) throw Error("no notice for " + file.path);
       for (const path of file.notices) if (!paths.has(path) || !statSync(paths.get(path).from).size) throw Error(`${file.path}: its notice ${path} is not in the release`);
     }
-    for (const { path, from, executable } of files) if (executable || /\.(so|dylib)(\.|$)/.test(basename(path))) checkPortable(from, libraries);
     const names = machineNames([root, archiveBuild(target, linux).env.CARGO_TARGET_DIR, temp, llvm, ...(process.env.HOME ? [process.env.HOME] : [])]);
     const told = all.flatMap(({ path, from }) => {
       try {
-        const found = new Set(readable(path, readFileSync(from)).flatMap(part => machineTraces(part, names)));
+        const bytes = readFileSync(from);
+        checkMacosMinimum(path, bytes);
+        const found = new Set(readable(path, bytes).flatMap(part => machineTraces(part, names)));
         return found.size ? [`${path}: ${[...found].slice(0, 20).join("  ")}`] : [];
       } catch (error) { throw Error(`${path}: ${error.message}`, { cause: error }); }
     });

@@ -60,7 +60,7 @@ Only two type operators stay in the model, and only while they cannot be reduced
 
 ### Machine types
 
-The TIR writer recognizes machine types by brand properties. The types `i32`, `u32` and `f32` of `lith:scalar` are open to programs. The standard library has `i32`, `i64` and `f32` of its own, declared in its internal declaration files; user code that reaches one of these is rejected (`TSS1040`).
+The TIR writer recognizes machine types by brand properties. The types `i32`, `u32` and `f32` of `lith:scalar` are open to programs. Its `i64` and `u64` are bigints with a name: only macros tell them from `bigint` (`TypeQueries.wideInteger`). The standard library has `i32`, `i64` and `f32` of its own, declared in its internal declaration files; user code that reaches one of these is rejected (`TSS1040`).
 
 ## Intersections
 

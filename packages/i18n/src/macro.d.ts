@@ -1,4 +1,4 @@
-// @typelith/i18n/macro: exists only at compile time. The macro (lith.macros of package.json) rewrites these calls into runtime calls that look up tables by dense integer id
+// @typelith/i18n/macro: exists only at compile time. The macro rewrites these calls into runtime calls that look up tables by dense integer id
 // and removes the import; running without the macro throws.
 import type { MessageDescriptor } from './internal.js';
 import type { Child } from './rich.js';

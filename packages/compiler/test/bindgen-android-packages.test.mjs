@@ -19,8 +19,8 @@ const GENERATED = [
   "packages/play-billing/src/gen", "packages/sensors/src/gen", "packages/share/src/gen", "packages/shortcut/src/gen", "packages/speech/src/gen",
   "packages/video/src/gen", "packages/window/src/gen",
 ];
-const ready = [process.env.LITH_ANDROID_JAR, process.env.ANDROID_HOME && join(process.env.ANDROID_HOME, "platforms/android-35/android.jar")].every(jar => jar && existsSync(jar)) && !spawnSync("javac", ["-version"]).error;
-const skip = ready ? false : "NOT RUN: needs LITH_ANDROID_JAR (android-29), ANDROID_HOME (android-35) and a JDK (source tools/platform-env/android-env.sh)";
+const ready = process.env.ANDROID_HOME && [29, 35].every(api => existsSync(join(process.env.ANDROID_HOME, `platforms/android-${api}/android.jar`))) && !spawnSync("javac", ["-version"]).error;
+const skip = ready ? false : "NOT RUN: needs ANDROID_HOME (with android-29 and android-35) and a JDK (source tools/platform-env/android-env.sh)";
 /** The Android modules of a directory with generated files. */
 const modules = dir => readdirSync(dir).filter(f => f.endsWith(".jni.gen.ts")).map(f => f.replace(/\.jni\.gen\.ts$/, "")).sort();
 

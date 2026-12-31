@@ -16,7 +16,7 @@
       "default": "./dist/lapis-compiler/src/vite.js"
     },
     "./lith-macro": {
-      "typelith": "./src/lith-macro.ts",
+      "lith": "./src/lith-macro.ts",
       "types": "./dist/lapis-compiler/src/lith-macro.d.ts",
       "default": "./dist/lapis-compiler/src/lith-macro.js"
     },
@@ -90,84 +90,6 @@
     "client.d.ts",
     "licenses"
   ],
-  "lith": {
-    "macro": {
-      "entry": "./src/lith-macro.ts",
-      "paths": [
-        "theme",
-        "root"
-      ],
-      "triggers": [
-        "@lapisui/core:src/a11y/attach.ts#a11y",
-        "@lapisui/core:src/host/native/session.ts#iconOf",
-        "@lapisui/core:src/host/native/session.ts#styleOf",
-        "@lapisui/core:src/jsx-runtime.ts#jsx",
-        "@lapisui/core:src/motion/keyframes.d.ts#keyframes",
-        "@lapisui/core:src/motion/values.ts#derive",
-        "@lapisui/core:src/motion/values.ts#compositorFn",
-        "@lapisui/core:src/runtime/runtime.ts#onMount",
-        "@lapisui/core:src/signals/core.ts#signal",
-        "@lapisui/core:src/signals/core.ts#effect",
-        "@lapisui/core:src/styling/class.ts#cls",
-        "@lapisui/core:src/styling/variants.ts#variants"
-      ],
-      "imports": [
-        "@lapisui/core:src/jsx-runtime.ts#jsx",
-        "@lapisui/core:src/compiler-runtime.ts#",
-        "@lapisui/core:src/compiler-runtime.ts#StyleLookup",
-        "@lapisui/core:src/compiler-runtime.ts#iconNames",
-        "@lapisui/core:src/compiler-runtime.ts#styleTable",
-        "@lapisui/core:src/compiler-runtime.ts#styles",
-        "@lapisui/core:src/compiler-runtime.ts#classes",
-        "@lapisui/core:src/compiler-runtime.ts#classLiterals",
-        "@lapisui/core:src/compiler-runtime.ts#classMode",
-        "@lapisui/core:src/compiler-runtime.ts#attrVariants",
-        "@lapisui/core:src/compiler-runtime.ts#groupVariants",
-        "@lapisui/core:src/compiler-runtime.ts#icons",
-        "@lapisui/core:src/compiler-runtime.ts#fonts",
-        "@lapisui/core:src/compiler-runtime.ts#fontFamilies",
-        "@lapisui/core:src/compiler-runtime.ts#focusRing",
-        "@lapisui/core:src/compiler-runtime.ts#images",
-        "@lapisui/core:src/compiler-runtime.ts#ImageSource",
-        "@lapisui/core:src/compiler-runtime.ts#ImageLoader",
-        "@lapisui/core:src/compiler-runtime.ts#HostNode",
-        "@lapisui/core:src/compiler-runtime.ts#hostElement",
-        "@lapisui/core:src/compiler-runtime.ts#hostElementAt",
-        "@lapisui/core:src/compiler-runtime.ts#setAttr",
-        "@lapisui/core:src/compiler-runtime.ts#attrEffect",
-        "@lapisui/core:src/compiler-runtime.ts#attrNamed",
-        "@lapisui/core:src/compiler-runtime.ts#attrList",
-        "@lapisui/core:src/compiler-runtime.ts#filterEffect",
-        "@lapisui/core:src/compiler-runtime.ts#srcEffect",
-        "@lapisui/core:src/compiler-runtime.ts#setClass",
-        "@lapisui/core:src/compiler-runtime.ts#classEffect",
-        "@lapisui/core:src/compiler-runtime.ts#styleEffect",
-        "@lapisui/core:src/compiler-runtime.ts#setStyleProp",
-        "@lapisui/core:src/compiler-runtime.ts#styleObject",
-        "@lapisui/core:src/compiler-runtime.ts#listen",
-        "@lapisui/core:src/compiler-runtime.ts#scrollAxis",
-        "@lapisui/core:src/compiler-runtime.ts#behaviors",
-        "@lapisui/core:src/compiler-runtime.ts#ref",
-        "@lapisui/core:src/compiler-runtime.ts#attach",
-        "@lapisui/core:src/compiler-runtime.ts#autofocus",
-        "@lapisui/core:src/compiler-runtime.ts#children",
-        "@lapisui/core:src/compiler-runtime.ts#attrId",
-        "@lapisui/core:src/compiler-runtime.ts#recipeFromJSON",
-        "@lapisui/core:src/web.ts#",
-        "@lapisui/core:src/web.ts#registerWebClasses",
-        "@lapisui/core:src/web.ts#WebClassTable",
-        "@lapisui/core:src/web.ts#registerWebFonts",
-        "@lapisui/core:src/web.ts#webFontFaceCss",
-        "@lapisui/core:src/web.ts#WebFontFace"
-      ],
-      "decorators": [
-        "@lapisui/core:src/signals/tracked.ts#tracked",
-        "@lapisui/core:src/signals/tracked.ts#cached",
-        "@lapisui/core:src/signals/tracked.ts#batched"
-      ],
-      "finalize": true
-    }
-  },
   "dependencies": {
     "typescript7": "npm:typescript@7.1.2"
   },

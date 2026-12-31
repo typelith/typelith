@@ -1,9 +1,9 @@
-import { macroKeys } from "./macro-keys.gen.js";
 // @typelith/i18n typed TIR macro for @typelith/compiler/macro-sdk t2-macro & MacroWorker.
 // Pure Typelith static-subset TS: zero node:* imports, zero the checker AST, zero SourceEdits.
 // Supports t`...`, msg`...`, t({ ... }), msg({ ... }), t(descriptor), plural, select, selectOrdinal, num, date, <Trans>,
 // and finalize(ctx) synthesizing typed TIR message tables + register(...) + registerKeys(...).
 
+import type * as declared from "./macro.d.ts";
 import { missingPolicy, type Missing } from "./missing.ts";
 import { parseIcu, printIcu, placeholders, missingCategories, slotsOf, IcuError } from "./icu.ts";
 import type { IcuNode, MessageSlots } from "./icu.ts";
@@ -13,6 +13,8 @@ import { lowerMessage } from "./lower.ts";
 import type { CatalogEmitter } from "./lower.ts";
 import { PoIndexCache, entryKey, PoError, catalogPattern } from "./po.ts";
 import {
+  defineFinalize,
+  defineMacro,
   makeDefKey,
   makeModuleKey,
   NO_NODE,
@@ -81,9 +83,9 @@ const DEF_FORMAT_NUMBER = makeDefKey(INTERNAL, "formatNumber");
 const DEF_FORMAT_DATE = makeDefKey(INTERNAL, "formatDate");
 const DEF_PLURAL_CATEGORY = makeDefKey(INTERNAL, "pluralCategory");
 
-const MACRO_DEF_NAMES = new Map<string, string>();
-for (const [name, key] of Object.entries(macroKeys)) if (typeof key === "string") MACRO_DEF_NAMES.set(key, name);
-
+// This file as a module of the program: its macros, by name.
+const SELF = makeModuleKey("@typelith/i18n", "src/lith-macro.ts");
+const MACRO_DEF_NAMES = new Map(["t", "msg", "plural", "selectOrdinal", "select", "num", "date", "Trans"].map((name) => [makeDefKey(SELF, name), name] as const));
 
 // ---- Options & collection payload ----
 
@@ -152,7 +154,6 @@ function parseOptions(raw: unknown, project: MacroProject): {
 // Always read through MacroProject so each expansion records its own dependency.
 const catalogsByPath = new PoIndexCache();
 
-export { messageKey };
 
 function unwrap(reader: TirReader, id: ExprId): ExprId {
   let cur = id;
@@ -320,7 +321,7 @@ function emitMessage(
     (locale) => {
       const path = catalogs?.split("{locale}").join(locale);
       if (path === undefined) return undefined;
-      const rawPo = ctx.project.readText(path);
+      const rawPo = ctx.project.readText(ctx.project.rooted(path));
       try {
         return rawPo !== undefined ? catalogsByPath.read(path, rawPo).get(entryKey(meta.context, id)) : undefined;
       } catch (err) {
@@ -641,10 +642,9 @@ function expandTrans(ctx: TirMacroContext): void {
   });
 }
 
-// ---- Public macro(ctx) entry ----
+// ---- The macros ----
 
-export function macro(ctx: TirMacroContext): void {
-  if (ctx.importIndex >= 0) return;
+function expand(ctx: TirMacroContext): void {
   const { reader, editor } = ctx;
   const kind = reader.kindOf(ctx.site);
 
@@ -706,6 +706,15 @@ export function macro(ctx: TirMacroContext): void {
   }
 }
 
+export const t = defineMacro<typeof declared.t>(expand);
+export const msg = defineMacro<typeof declared.msg>(expand);
+export const plural = defineMacro<typeof declared.plural>(expand);
+export const selectOrdinal = defineMacro<typeof declared.selectOrdinal>(expand);
+export const select = defineMacro<typeof declared.select>(expand);
+export const num = defineMacro<typeof declared.num>(expand);
+export const date = defineMacro<typeof declared.date>(expand);
+export const Trans = defineMacro<typeof declared.Trans>(expand);
+
 // ---- Public finalize(ctx): synthesize typed TIR message catalogs ----
 
 /** src/lower.ts spelled in TIR: one node per call, in the order lowerMessage makes them. */
@@ -746,7 +755,7 @@ function tirCatalogEmitter(e: TirEditor, readS: () => ExprId, readN: () => ExprI
   };
 }
 
-export function finalize(ctx: TirFinalizeContext): void {
+function writeMessages(ctx: TirFinalizeContext): void {
   const { editor } = ctx;
   const cfg = parseOptions(ctx.options, ctx.project);
   const messages: I18nMessageRecord[] = [];
@@ -832,3 +841,5 @@ export function finalize(ctx: TirFinalizeContext): void {
     editor.appendModuleStmt(editor.exprStmt(editor.callDef(DEF_REGISTER_KEYS, [keysArr], [], voidTy)));
   }
 }
+
+export const finalize = defineFinalize(writeMessages);

@@ -23,6 +23,7 @@
 //   own     no other suite has its test files, whatever the pattern of that one says
 //   single  its test files run one at a time, each with all the cores
 //   cores   more would not be used; `lease`: "own" when the script asks for it itself
+import { verifying } from "../lib/verify.mjs";
 
 /** What the tests of the selection read. It is no node of the graph, or every file would count as read by a suite. */
 export const REPOSITORY = "the whole repository";
@@ -62,7 +63,7 @@ const CLEANUP = {
 };
 /** What `lake build` takes. */
 const MODEL = ["formal/LithFormal/", "formal/LithFormal.lean", "formal/lakefile.toml", "formal/lake-manifest.json", "formal/lean-toolchain"];
-const verified = { LITH_VERIFY_MIR: "1", LITH_VERIFY_HIR: "1" };
+const verified = verifying(["hir", "mir"]);
 const corpus = (...mode) => ({ script: "tools/corpus-run.mjs", args: ({ threads }) => [...mode, "--check", "--listed", "--jobs", String(threads)], env: verified });
 /** The same programs in both rows. Each build is compared with Node by itself, so that two machines can share the work. */
 const fuzz = mode => ({ script: "tools/fuzz/fuzz-mir.mjs", args: ({ threads, tier }) => ["--modes", mode, "--seeds", tier === "release" ? "10000" : "2000", "--jobs", String(threads)], env: verified });
@@ -71,7 +72,7 @@ const webPlatform = mode => ({ script: "tests/wpt/temporal/run-corpus.mjs", args
 export const SUITES = [
   // ---- Nothing is compiled ----
   ...Object.entries(CLEANUP).map(([name, proves]) => check(name, proves)),
-  check("macro-keys", "the generated macro keys are those of their source"),
+  check("system-declarations", "the declarations of lith:internal:system are those of the archive, where there is one"),
   check("formal-stamp", "the generated ABI files are those of the Lean model"),
   check("test-discovery", "every tracked test file is in exactly one suite"),
   check("inputs", "every tracked file is read by a suite, or named as read by none"),
@@ -86,6 +87,7 @@ export const SUITES = [
   check("file-size", "no source file over 2000 lines"),
   check("rt-entries", "runtime entries are declared once"),
   check("no-core-json", "the compiler core hands no data through JSON"),
+  check("web-graph", "a bundler for the browser reaches no macro"),
   check("no-compiler-ffi-imports", "the compiler and std do not import lith:ffi"),
   check("boundaries", "packages import only what they may"),
   check("capability-platforms", "the table of the platforms is true, and only finished capability packages are public"),
@@ -105,7 +107,7 @@ export const SUITES = [
   // ---- Before a merge ----
   // Its stamps and the callers of the generated files are check/formal-stamp, for every change: they read all sources
   row("lean/proofs", "lean", "the Lean proofs of ABI, types and certificates, and their canaries", { body: "tools/gates/suites/lean.mjs" },
-    { needs: ["lean"], reads: ["formal/", "formal/check.sh"], apart: ["run:formal/canaries/guard.sh", "run:formal/stamp.mjs", "run:formal/consumers.mjs", "project:packages/compiler/", "project:packages/compiler/src/"] }),
+    { needs: ["lean"], reads: ["formal/", "formal/check.sh"], apart: ["run:formal/canaries/guard.sh", "run:formal/stamp.mjs", "run:formal/consumers.mjs", "project:packages/compiler/", "project:packages/compiler/src/", "project:packages/std/", "project:packages/std/macros/"] }),
   row("rust/clippy", "rust", "clippy on the Rust workspace", { body: "tools/gates/suites/rust.mjs" }, { reads: ["crates/", "clippy.toml", "crates/lith-checker/"] }),
   row("rust/checker", "rust", "cargo tests of the checker", { body: "tools/gates/suites/rust.mjs" }, { reads: ["crates/lith-checker/", "tsrs/"] }),
   row("build/runtime", "build", "the runtime builds", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),

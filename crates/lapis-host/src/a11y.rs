@@ -465,7 +465,7 @@ mod linux {
         }
     }
 
-    /// When a kernel window opens (current session): starts the adapter (a background thread finds the bus and does `Embed`). Nothing with `LITH_ATSPI=0`.
+    /// When a kernel window opens (current session): starts the adapter (a background thread finds the bus and does `Embed`). Nothing with `LITH_UI_A11Y=0`.
     pub fn attach(config: Option<Config>) {
         let Some(config) = config.or_else(Config::from_env) else { return };
         let session = current();
@@ -502,7 +502,7 @@ mod linux {
     }
 }
 
-/// Linux: attaches an AT-SPI2 adapter to the current session (with `config` `None`, from the environment: `AT_SPI_BUS_ADDRESS`, the session bus, `LITH_ATSPI=0`).
+/// Linux: attaches an AT-SPI2 adapter to the current session (with `config` `None`, from the environment: `AT_SPI_BUS_ADDRESS`, the session bus, `LITH_UI_A11Y=0`).
 #[cfg(target_os = "linux")]
 pub fn attach_linux(config: Option<crate::linux::atspi::Config>) {
     linux::attach(config);
@@ -578,7 +578,7 @@ mod win {
         }
     }
 
-    /// After the pump thread created the HWND (not inside `WM_GETOBJECT`). Nothing with `LITH_UIA=0`.
+    /// After the pump thread created the HWND (not inside `WM_GETOBJECT`). Nothing with `LITH_UI_A11Y=0`.
     // UIA owns its private consumer. Feed the form projection the identical
     // full/delta stream, including full trees consumed inside WM_GETOBJECT.
     fn project(update: &TreeUpdate) {
@@ -589,7 +589,7 @@ mod win {
     }
 
     pub fn attach(hwnd: isize, focused: bool) {
-        if std::env::var_os("LITH_UIA").is_some_and(|v| v == "0") {
+        if std::env::var_os("LITH_UI_A11Y").is_some_and(|v| v == "0") {
             return;
         }
         let owner: Arc<dyn Owner> = Arc::new(Glue(Arc::downgrade(&current())));

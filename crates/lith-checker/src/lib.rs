@@ -17,6 +17,7 @@ static ALLOCATOR: lith::runtime::RuntimeAllocator = lith::runtime::RuntimeAlloca
 
 mod config;
 mod graph;
+mod macro_files;
 mod native;
 mod wire;
 // A handle of the front end is 32 bits (native.rs).
@@ -44,8 +45,9 @@ pub struct Checker {
 }
 
 impl Checker {
-    pub fn new(cwd: &str) -> Checker {
-        let fs: Arc<dyn FS> = Arc::new(bundled::wrap_fs(osvfs::fs()));
+    /// `macro_program`: the program is made of macros, and gets the code of macro files (macro_files.rs).
+    pub fn new(cwd: &str, macro_program: bool) -> Checker {
+        let fs: Arc<dyn FS> = Arc::new(macro_files::MacroFiles { fs: Arc::new(bundled::wrap_fs(osvfs::fs())), with_code: macro_program });
         let session = Session::new(SessionOptions::new(cwd.into(), bundled::lib_path(), fs.clone(), false));
         Checker { session, fs, cwd: cwd.into(), pool: Mutex::default() }
     }

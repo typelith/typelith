@@ -13,10 +13,9 @@ interface WireTask { readonly of: SnapshotRef; readonly module: TirTask["module"
 /** Without its `id`: that is a name for the threads of the server, which gives it. */
 interface WireProgram extends Pick<TirProgram, "stdRoot"> {
   readonly moduleKeys: readonly (readonly [string, ModuleKey])[];
-  readonly macroDecorators: readonly string[];
 }
 export type CheckerCall =
-  | { readonly op: "open"; readonly cwd: string }
+  | { readonly op: "open"; readonly cwd: string; readonly macroProgram: boolean }
   | { readonly op: "request"; readonly session: number; readonly method: string; readonly params: string }
   /** The tables of a round. The tasks after it, until the next one of the session, belong to it. */
   | { readonly op: "program"; readonly session: number; readonly program: WireProgram }
@@ -28,8 +27,8 @@ type WireEmitted = Exclude<EmittedTir, { ok: true }> | (Omit<Extract<EmittedTir,
 export type WireReply = { readonly kind: "tir"; readonly emitted: WireEmitted } | Extract<TirReply, { kind: "tir-error" }>;
 export type CheckerAnswer = { readonly id: number } & ({ readonly value: number | string | null } | { readonly replies: readonly WireReply[] } | { readonly error: string });
 
-export const wireProgram = (p: TirProgram): WireProgram => ({ stdRoot: p.stdRoot, moduleKeys: [...p.moduleKeys], macroDecorators: [...p.macroDecorators] });
-export const programOf = (w: WireProgram, id: string): TirProgram => ({ id, stdRoot: w.stdRoot, moduleKeys: new Map(w.moduleKeys), macroDecorators: new Set(w.macroDecorators) });
+export const wireProgram = (p: TirProgram): WireProgram => ({ stdRoot: p.stdRoot, moduleKeys: [...p.moduleKeys] });
+export const programOf = (w: WireProgram, id: string): TirProgram => ({ id, stdRoot: w.stdRoot, moduleKeys: new Map(w.moduleKeys) });
 
 const align = (n: number): number => (n + 7) & ~7;
 

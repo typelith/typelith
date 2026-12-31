@@ -181,7 +181,7 @@ test("stateless debugger, warm check and concurrent Git worktrees", { timeout: 2
     // that the answer still holds: the package.json for the root and for the settings, the native manifest if there is one.
     const asked = usual(sessions);
     assert.deepEqual(asked.filter(call => call.startsWith("readFileSync ")).sort(),
-      ["readFileSync <a>/app.ts", "readFileSync <a>/package.json", "readFileSync <a>/package.json"]);
+      ["readFileSync <a>/app.ts", "readFileSync <a>/package.json"]);
     const own = ["<a>", "<a>/app.ts", "<a>/package.json", "<a>/lith-native.json"];
     assert.deepEqual(asked.filter(call => !own.includes(call.slice(call.indexOf(" ") + 1))), []);
     assert.ok(asked.length <= 22, "a warm check asked the file system " + asked.length + " times");

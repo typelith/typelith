@@ -23,7 +23,6 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Firmware BroadcastReceiver for notification tap/action/inline-reply PendingIntents, exact alarm delivery
@@ -41,8 +40,6 @@ public final class LapisReceiver extends BroadcastReceiver {
     public static final String EXTRA_REPLY_KEY = "lith.reply";
 
     private static final String TAG = "lith";
-    private static final String INTERACTIONS_FILE = "lith-notif-interactions.log";
-    private static final String CROSSINGS_FILE = "lith-geofence-crossings.log";
     private static final String ALARMS_DIR = "lith-alarms";
     private static final String DEFAULT_CHANNEL_ID = "lith.default";
     private static final String DEFAULT_CHANNEL_NAME = "Notifications";
@@ -56,69 +53,26 @@ public final class LapisReceiver extends BroadcastReceiver {
     }
 
     private static final Object LOCK = new Object();
-    private static int nextListener = 1;
-    private static final LinkedHashMap<Integer, InteractionListener> listeners = new LinkedHashMap<>();
-    private static final LinkedHashMap<Integer, CrossingListener> crossingListeners = new LinkedHashMap<>();
+    private static final LapisDeliveries<InteractionListener> interactions = new LapisDeliveries<>("lith-notif-interactions.log");
+    private static final LapisDeliveries<CrossingListener> crossings = new LapisDeliveries<>("lith-geofence-crossings.log");
 
-    public static int addInteractionListener(InteractionListener listener) {
-        synchronized (LOCK) {
-            int token = nextListener++;
-            listeners.put(token, listener);
-            return token;
-        }
+    public static int addInteractionListener(InteractionListener listener) { return interactions.add(listener); }
+    public static void removeInteractionListener(int token) { interactions.remove(token); }
+    /** Every unacked interaction: deliveryId\tnoticeId\tactionId\treply. */
+    public static String[] pendingInteractions(Context ctx) throws IOException { return interactions.pending(ctx.getFilesDir()); }
+    public static void ackInteraction(Context ctx, String deliveryId) throws IOException { interactions.ack(ctx.getFilesDir(), deliveryId); }
+    private static void recordInteraction(Context ctx, String noticeId, String actionId, String reply) {
+        interactions.record(ctx.getFilesDir(), (l, id) -> l.onInteraction(id, noticeId, actionId, reply), noticeId, actionId, reply);
     }
 
-    public static void removeInteractionListener(int token) {
-        synchronized (LOCK) {
-            listeners.remove(token);
-        }
-    }
-
-    public static int addCrossingListener(CrossingListener listener) {
-        synchronized (LOCK) {
-            int token = nextListener++;
-            crossingListeners.put(token, listener);
-            return token;
-        }
-    }
-
-    public static void removeCrossingListener(int token) {
-        synchronized (LOCK) {
-            crossingListeners.remove(token);
-        }
-    }
-
-    /** Returns every unacked geofence crossing line as tab-separated escaped fields: deliveryId\tfenceId\tenter|exit\tepochMs. */
-    public static String[] pendingCrossings(Context ctx) throws IOException {
-        synchronized (LOCK) {
-            return LapisRecords.read(new File(ctx.getFilesDir(), CROSSINGS_FILE)).toArray(new String[0]);
-        }
-    }
-
-    public static void ackCrossing(Context ctx, String deliveryId) throws IOException {
-        if (deliveryId == null) return;
-        synchronized (LOCK) {
-            LapisRecords.removeStartingWith(new File(ctx.getFilesDir(), CROSSINGS_FILE), escape(deliveryId) + "\t");
-        }
-    }
-
+    public static int addCrossingListener(CrossingListener listener) { return crossings.add(listener); }
+    public static void removeCrossingListener(int token) { crossings.remove(token); }
+    /** Every unacked geofence crossing: deliveryId\tfenceId\tenter|exit\tepochMs. */
+    public static String[] pendingCrossings(Context ctx) throws IOException { return crossings.pending(ctx.getFilesDir()); }
+    public static void ackCrossing(Context ctx, String deliveryId) throws IOException { crossings.ack(ctx.getFilesDir(), deliveryId); }
     private static void recordCrossing(Context ctx, String fenceId, boolean entering) {
-        String deliveryId = UUID.randomUUID().toString();
         long epochMs = System.currentTimeMillis();
-        String row = escape(deliveryId) + "\t" + escape(fenceId) + "\t" + (entering ? "enter" : "exit") + "\t" + epochMs;
-        List<CrossingListener> snap;
-        synchronized (LOCK) {
-            try {
-                LapisRecords.append(new File(ctx.getFilesDir(), CROSSINGS_FILE), row);
-            } catch (IOException e) {
-                // Who listens now still hears of it; it does not come again after a restart
-                Log.e(TAG, "a delivery could not be kept", e);
-            }
-            snap = new ArrayList<>(crossingListeners.values());
-        }
-        for (CrossingListener l : snap) {
-            l.onCrossing(deliveryId, fenceId, entering, epochMs);
-        }
+        crossings.record(ctx.getFilesDir(), (l, id) -> l.onCrossing(id, fenceId, entering, epochMs), fenceId, entering ? "enter" : "exit", Long.toString(epochMs));
     }
 
     private static final String EXTRA_TOKEN = "lith.receiver.token";
@@ -229,61 +183,6 @@ public final class LapisReceiver extends BroadcastReceiver {
         }
     }
 
-    private static String escape(String s) {
-        if (s == null) return "\\0";
-        return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r");
-    }
-
-    private static String unescape(String s) {
-        if ("\\0".equals(s)) return null;
-        StringBuilder out = new StringBuilder(s.length());
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '\\' && i + 1 < s.length()) {
-                char n = s.charAt(++i);
-                if (n == 't') out.append('\t');
-                else if (n == 'n') out.append('\n');
-                else if (n == 'r') out.append('\r');
-                else out.append(n);
-            } else {
-                out.append(c);
-            }
-        }
-        return out.toString();
-    }
-
-    /** Returns every unacked interaction line as tab-separated escaped fields: deliveryId\tnoticeId\tactionId\treply. */
-    public static String[] pendingInteractions(Context ctx) throws IOException {
-        synchronized (LOCK) {
-            return LapisRecords.read(new File(ctx.getFilesDir(), INTERACTIONS_FILE)).toArray(new String[0]);
-        }
-    }
-
-    public static void ackInteraction(Context ctx, String deliveryId) throws IOException {
-        if (deliveryId == null) return;
-        synchronized (LOCK) {
-            LapisRecords.removeStartingWith(new File(ctx.getFilesDir(), INTERACTIONS_FILE), escape(deliveryId) + "\t");
-        }
-    }
-
-    private static void recordInteraction(Context ctx, String noticeId, String actionId, String reply) {
-        String deliveryId = UUID.randomUUID().toString();
-        String row = escape(deliveryId) + "\t" + escape(noticeId) + "\t" + escape(actionId) + "\t" + escape(reply);
-        List<InteractionListener> snap;
-        synchronized (LOCK) {
-            try {
-                LapisRecords.append(new File(ctx.getFilesDir(), INTERACTIONS_FILE), row);
-            } catch (IOException e) {
-                // Who listens now still hears of it; it does not come again after a restart
-                Log.e(TAG, "a delivery could not be kept", e);
-            }
-            snap = new ArrayList<>(listeners.values());
-        }
-        for (InteractionListener l : snap) {
-            l.onInteraction(deliveryId, noticeId, actionId, reply);
-        }
-    }
-
     /**
      * Builds the explicit PendingIntent for a notification body tap (actionId == null: it brings the application to the front;
      * Android does not let a receiver do that) or action button (the receiver records it, the application stays where it is).
@@ -358,11 +257,11 @@ public final class LapisReceiver extends BroadcastReceiver {
     /** Persists a scheduled exact alarm for cold-start delivery and BOOT_COMPLETED re-registration. */
     public static void saveAlarm(Context ctx, String id, long epochMs, String title, String body, String channelId, String[] actionRows) throws IOException {
         List<String> lines = new ArrayList<>();
-        lines.add(escape(id));
+        lines.add(LapisRecords.escape(id));
         lines.add(Long.toString(epochMs));
-        lines.add(escape(title));
-        lines.add(escape(body));
-        lines.add(escape(channelId));
+        lines.add(LapisRecords.escape(title));
+        lines.add(LapisRecords.escape(body));
+        lines.add(LapisRecords.escape(channelId));
         if (actionRows != null) {
             for (String row : actionRows) lines.add(row);
         }
@@ -398,9 +297,9 @@ public final class LapisReceiver extends BroadcastReceiver {
         for (String row : actionRows) {
             String[] parts = row.split("\t", -1);
             if (parts.length < 2) continue;
-            String aId = unescape(parts[0]);
-            String aTitle = unescape(parts[1]);
-            String placeholder = parts.length >= 3 ? unescape(parts[2]) : null;
+            String aId = LapisRecords.unescape(parts[0]);
+            String aTitle = LapisRecords.unescape(parts[1]);
+            String placeholder = parts.length >= 3 ? LapisRecords.unescape(parts[2]) : null;
             if (aId == null || aTitle == null) continue;
             boolean locked = parts.length >= 4 && "locked".equals(parts[3]);
             if (locked && Build.VERSION.SDK_INT < 31) continue; // canRequireAuthentication() said so
@@ -427,11 +326,11 @@ public final class LapisReceiver extends BroadcastReceiver {
                     LapisRecords.delete(file);
                     return;
                 }
-                String id = unescape(lines.get(0));
-                String title = unescape(lines.get(2));
+                String id = LapisRecords.unescape(lines.get(0));
+                String title = LapisRecords.unescape(lines.get(2));
                 NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
                 if (id != null && title != null && nm != null) {
-                    nm.notify(id, 0, noticeBuilder(ctx, nm, id, title, unescape(lines.get(3)), unescape(lines.get(4)), lines.subList(5, lines.size())).build());
+                    nm.notify(id, 0, noticeBuilder(ctx, nm, id, title, LapisRecords.unescape(lines.get(3)), LapisRecords.unescape(lines.get(4)), lines.subList(5, lines.size())).build());
                 }
                 LapisRecords.delete(file);
             } catch (IOException e) {
@@ -459,7 +358,7 @@ public final class LapisReceiver extends BroadcastReceiver {
                 continue;
             }
             if (lines.size() < 5) { f.delete(); continue; }
-            String id = unescape(lines.get(0));
+            String id = LapisRecords.unescape(lines.get(0));
             long epochMs;
             try { epochMs = Long.parseLong(lines.get(1)); } catch (NumberFormatException e) { f.delete(); continue; }
             if (id == null) { f.delete(); continue; }

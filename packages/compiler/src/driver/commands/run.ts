@@ -4,8 +4,8 @@ import { Args, UsageError } from "./args.ts";
 import { packagesOf, scaffold, type Template } from "./project.ts";
 import { Tier0Store } from "../cache/store.ts";
 import { writeEditorTypes } from "../project/editor-types.ts";
-import { llvmClang, rustTriple } from "../project/prefix.ts";
-import { missingLinkMessage, missingLinkPackages } from "../toolchain/toolchain.ts";
+import { rustTriple } from "../project/prefix.ts";
+import { clangOf, missingLinkMessage, missingLinkPackages } from "../toolchain/toolchain.ts";
 import { settings, type ToolchainIO } from "../../host/commands/installed.ts";
 import { health, RELEASE_FILE, toolchain } from "../../host/commands/toolchain.ts";
 import { fittingVersion } from "../../host/commands/npm.ts";
@@ -110,7 +110,7 @@ async function manage(host: CliHost, command: string, argv: string[], services: 
   // Windows names one directory in any case and with either separator
   const same = (p: string): string => host.platform === "win32" ? resolve(p).replaceAll("\\", "/").toLowerCase() : resolve(p);
   const onPath = (host.env("PATH") ?? "").split(io.delimiter).some(p => [bin, join(prefix, "bin")].some(dir => same(p) === same(dir) && manager.exists(join(dir, "lith" + exe))));
-  const clang = llvmClang(host) ?? join(prefix, "bin", "clang" + exe);
+  const clang = clangOf(host, prefix);
   const tool = manager.exists(clang) ? clang : "clang";
   const linker = host.run(tool, ["--version"]);
   let llvm: string | null = null;

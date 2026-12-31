@@ -3,7 +3,8 @@ import { createContext, Show, Portal, type Child, type ViewProps as BaseViewProp
 import { type ButtonProps as BaseButtonProps } from './button.js';
 import { anchorArrow } from '@lapisui/core/bridge';
 import { defer, effect, signal, untracked } from '@lapisui/core/signals';
-import { Controllable, renderPart, later, openState, uid } from './shared.js';
+import { PopupState } from './popup.js';
+import { renderPart, later, need, openState } from './shared.js';
 import { anchored, fitted } from './anchored.js';
 import { dismiss, focusTrap, returnFocus } from './behaviors.js';
 import type { AnchorOptions, AnchorSide } from './behaviors.js';
@@ -16,35 +17,23 @@ export interface PopoverContentProps extends ViewProps, AnchorOptions {
   onEscapeKeyDown?: (event: Event) => void;
   onPointerDownOutside?: (event: Event) => void;
 }
-class PopoverState {
-  readonly open: Controllable<boolean>;
-  readonly contentId = uid('popover');
-  readonly triggerId = uid('popover-trigger');
-  /** The trigger's id while it is mounted: the content is labelled by it. */
-  readonly label = signal<string | undefined>(undefined);
+class PopoverState extends PopupState<PopoverProps, 'content'> {
   /** The side the content is on, for the arrow's `data-side`. */
   side: () => AnchorSide = () => 'bottom';
-  readonly controls = signal<string | undefined>(undefined);
-  readonly trigger = signal<Element | undefined>(undefined);
   readonly anchor = signal<Element | undefined>(undefined);
   readonly content = signal<Element | undefined>(undefined);
   /** `fit`: the arrow leaves the children, which are scrolled and clipped, for the content itself. */
   fit = false;
   readonly arrow = signal<Child | undefined>(undefined);
-  constructor(props: PopoverProps) { this.open = new Controllable(() => props.open, props.defaultOpen ?? false, () => props.onOpenChange); }
+  constructor(props: PopoverProps) { super(props, 'popover', 'content'); }
 }
 const PopoverContext = createContext<PopoverState | undefined>(undefined);
-function state(part: string): PopoverState {
-  const value = PopoverContext.value;
-  if (value === undefined) throw new Error(part + ' must be inside <Popover>');
-  return value;
-}
 export function Popover(p: PopoverProps): Child {
   return later(() => PopoverContext.Provider({ value: new PopoverState(p), get children() { return p.children; } }));
 }
 function Trigger(p: ButtonProps): Child {
   return later(() => {
-    const s = state('Popover.Trigger');
+    const s = need(PopoverContext.value, 'Popover.Trigger', '<Popover>');
     const use = [track(s.trigger), labelled(s.label, p.id ?? s.triggerId)], toggle = (): void => s.open.set(!s.open.peek());
     const controls = (): string | undefined => s.open.value ? s.controls.value : undefined, dataState = (): string => openState(s.open.value);
     const a11yState = { hasPopup: 'dialog' as const, get expanded() { return s.open.value; }, get controls() { return controls(); } };
@@ -57,13 +46,13 @@ function Trigger(p: ButtonProps): Child {
 /** Optional element to anchor to instead of the trigger. */
 function Anchor(p: ViewProps): Child {
   return later(() => {
-    const s = state('Popover.Anchor'), use = [track(s.anchor)];
+    const s = need(PopoverContext.value, 'Popover.Anchor', '<Popover>'), use = [track(s.anchor)];
     return renderPart('view', p, { use });
   });
 }
 function Content(p: PopoverContentProps): Child {
   return later(() => {
-    const s = state('Popover.Content');
+    const s = need(PopoverContext.value, 'Popover.Content', '<Popover>');
     return Show({ get when() { return s.open.value; }, children: () => later(() => {
       const place = anchored(() => s.anchor.value ?? s.trigger.value, p);
       s.fit = !!p.fit;
@@ -82,7 +71,7 @@ function Content(p: PopoverContentProps): Child {
 }
 function Close(p: ButtonProps): Child {
   return later(() => {
-    const s = state('Popover.Close'), close = (): void => s.open.set(false);
+    const s = need(PopoverContext.value, 'Popover.Close', '<Popover>'), close = (): void => s.open.set(false);
     return renderPart('button', p, { on: { onClick: close } });
   });
 }
@@ -94,7 +83,7 @@ type ButtonProps = BaseButtonProps & import('./shared.js').Delegation;
 type ViewProps = BaseViewProps & import('./shared.js').Delegation;
 /** Sits on the edge of the content that faces the trigger, at the trigger's centre, clear of the rounded corners. */
 Popover.Arrow = (p: ViewProps): Child => later(() => {
-  const s = state('Popover.Arrow'), a11yState = { hidden: true };
+  const s = need(PopoverContext.value, 'Popover.Arrow', '<Popover>'), a11yState = { hidden: true };
   const use = [(element: Element): void => {
     effect(() => { const content = s.content.value; if (content) defer(untracked(() => anchorArrow(element, content))); });
   }];

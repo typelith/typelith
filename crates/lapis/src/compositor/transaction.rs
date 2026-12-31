@@ -700,15 +700,12 @@ impl Comp {
         let animated = had && m.kind != MotionKind::None;
         if animated {
             if (flags & BoxFlag::NoMove) == 0 {
-                if x != node.x {
-                    let mut c = node.chan(Prop::X);
-                    shift(&mut c, node.x - x, &m, d);
-                    node.put(pool, Prop::X, c);
-                }
-                if y != node.y {
-                    let mut c = node.chan(Prop::Y);
-                    shift(&mut c, node.y - y, &m, d);
-                    node.put(pool, Prop::Y, c);
+                for (prop, from, to) in [(Prop::X, node.x, x), (Prop::Y, node.y, y)] {
+                    if from != to {
+                        let mut c = node.chan(prop);
+                        shift(&mut c, from - to, &m, d);
+                        node.put(pool, prop, c);
+                    }
                 }
             }
             if (flags & BoxFlag::InstantSize) != 0 {
@@ -716,32 +713,23 @@ impl Comp {
                 node.rest(pool, Prop::ClipH, h.into());
             } else if w != node.w || h != node.h {
                 if (flags & BoxFlag::SizeScale) != 0 {
-                    if w > 0.0 && node.w > 0.0 {
-                        let mut c = node.chan(Prop::ScaleX);
-                        c.value = (c.value as f32 * node.w / w).into();
-                        c.start_after(1.0, &m, d, 0.0);
-                        node.put(pool, Prop::ScaleX, c);
-                    }
-                    if h > 0.0 && node.h > 0.0 {
-                        let mut c = node.chan(Prop::ScaleY);
-                        c.value = (c.value as f32 * node.h / h).into();
-                        c.start_after(1.0, &m, d, 0.0);
-                        node.put(pool, Prop::ScaleY, c);
+                    for (prop, from, to) in [(Prop::ScaleX, node.w, w), (Prop::ScaleY, node.h, h)] {
+                        if from > 0.0 && to > 0.0 {
+                            let mut c = node.chan(prop);
+                            c.value = (c.value as f32 * from / to).into();
+                            c.start_after(1.0, &m, d, 0.0);
+                            node.put(pool, prop, c);
+                        }
                     }
                 } else {
-                    let (nw, nh) = (node.w, node.h);
-                    let mut cw = node.chan(Prop::ClipW);
-                    if !cw.active() {
-                        cw.rest(nw.into());
+                    for (prop, from, to) in [(Prop::ClipW, node.w, w), (Prop::ClipH, node.h, h)] {
+                        let mut c = node.chan(prop);
+                        if !c.active() {
+                            c.rest(from.into());
+                        }
+                        c.start_after(to.into(), &m, d, 0.0);
+                        node.put(pool, prop, c);
                     }
-                    let mut ch = node.chan(Prop::ClipH);
-                    if !ch.active() {
-                        ch.rest(nh.into());
-                    }
-                    cw.start_after(w.into(), &m, d, 0.0);
-                    ch.start_after(h.into(), &m, d, 0.0);
-                    node.put(pool, Prop::ClipW, cw);
-                    node.put(pool, Prop::ClipH, ch);
                 }
             }
             if (flags & BoxFlag::KeepOpacity) == 0 {
@@ -984,25 +972,28 @@ impl Comp {
         self.mark(n);
     }
 
+    /// The text of node `n`, now in this color, font and size.
+    fn text_of(&mut self, n: u32, color: u32, motion: Motion, font: u32, font_size: f32) -> &mut TextBlock {
+        let node = &mut self.nodes[n as usize];
+        let first = (node.flags & HAS_GLYPHS) == 0;
+        node.flags |= HAS_GLYPHS;
+        let m = plain_motion(motion);
+        node.set_color(G_TEXT, color, if !first && m.kind != MotionKind::None { Some(&m) } else { None }, self.cur_delay);
+        let text = node.text.get_or_insert_with(Box::default);
+        text.font = font;
+        text.font_size = font_size;
+        text
+    }
+
     #[cfg(lapis_text)]
     pub(super) fn set_text_run(&mut self, r: &TextRunRec, glyphs: &[TextGlyph]) {
         let n = self.lookup(r.id);
         if n == 0 {
             return;
         }
-        let d = self.cur_delay;
-        let node = &mut self.nodes[n as usize];
-        let first = (node.flags & HAS_GLYPHS) == 0;
-        node.flags |= HAS_GLYPHS;
-        let m = plain_motion(r.motion);
-        node.set_color(G_TEXT, r.color, if !first && m.kind != MotionKind::None { Some(&m) } else { None }, d);
-        // font of a platform glyph run carries only decoration bits (the face itself expresses italic).
-        let text = node.text.get_or_insert_with(|| Box::new(TextBlock {
-            glyphs: Vec::new(), runs: Vec::new(), font: r.flags, font_size: r.size,
-        }));
+        // The font of a platform glyph run carries only decoration bits (the face itself expresses italic).
+        let text = self.text_of(n, r.color, r.motion, r.flags, r.size);
         text.glyphs.clear();
-        text.font = r.flags;
-        text.font_size = r.size;
         if text.runs.len() != glyphs.len() || !text.runs.iter().zip(glyphs).all(|(a, b)|
             a.face == b.face && a.glyph == b.glyph && a.x.to_bits() == b.x.to_bits() && a.y.to_bits() == b.y.to_bits())
         {
@@ -1017,22 +1008,8 @@ impl Comp {
         if n == 0 {
             return;
         }
-        let d = self.cur_delay;
-        let node = &mut self.nodes[n as usize];
-        let first = (node.flags & HAS_GLYPHS) == 0;
-        node.flags |= HAS_GLYPHS;
-        let m = plain_motion(r.motion);
-        node.set_color(G_TEXT, r.color, if !first && m.kind != MotionKind::None { Some(&m) } else { None }, d);
-        // SetGlyphs preserves any platform runs.
-        let text = node.text.get_or_insert_with(|| Box::new(TextBlock {
-            glyphs: Vec::new(),
-            #[cfg(lapis_text)]
-            runs: Vec::new(),
-            font: r.font,
-            font_size: r.size,
-        }));
-        text.font = r.font;
-        text.font_size = r.size;
+        // Any platform runs stay.
+        let text = self.text_of(n, r.color, r.motion, r.font, r.size);
         if text.glyphs.len() != glyphs.len() || !text.glyphs.iter().zip(glyphs).all(|(a, b)|
             a.glyph == b.glyph && a.x.to_bits() == b.x.to_bits() && a.y.to_bits() == b.y.to_bits())
         {
@@ -1061,14 +1038,15 @@ impl Comp {
         }
         let mut target = r.target as f64;
         if r.prop == Prop::ScrollX || r.prop == Prop::ScrollY {
+            let k = (r.prop - Prop::ScrollX) as usize;
             if let Some(s) = node.scroll.as_mut() {
-                s.axes[(r.prop - Prop::ScrollX) as usize] = Default::default();
+                s.axes[k] = Default::default();
             }
             if (node.flags & SCROLL) != 0 {
-                target = if r.prop == Prop::ScrollX { node.clamp_x(target) } else { node.clamp_y(target) };
+                target = node.clamp_axis(k, target);
                 // Decay on a scroll container: clamp into the scroll range (intersected with the given [min, max]).
                 if m.kind == MotionKind::Decay {
-                    let (lo, hi) = if r.prop == Prop::ScrollX { (node.clamp_x(f64::NEG_INFINITY), node.clamp_x(f64::INFINITY)) } else { (node.clamp_y(f64::NEG_INFINITY), node.clamp_y(f64::INFINITY)) };
+                    let (lo, hi) = (node.clamp_axis(k, f64::NEG_INFINITY), node.clamp_axis(k, f64::INFINITY));
                     let (a, b) = if m.p1 < m.p2 { (fmax(lo, m.p1 as f64), fmin(hi, m.p2 as f64)) } else { (lo, hi) };
                     if a < b {
                         m.p1 = a as f32;

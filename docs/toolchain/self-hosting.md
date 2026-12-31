@@ -30,6 +30,8 @@ Without the variable `build` fetches the version that `tools/build/bootstrap.jso
 
 `node tools/build/previous.mjs <new directory>` only fetches that version. The directory is then a complete toolchain, with the compiler in `bin/lith`; nothing is built, and only Node is needed. Its first builds fetch the runtime shards that they link.
 
+`LITH_TSRS_REPO` names another repository from which `tsrs/prepare.sh` fetches the pinned type checker ([compiler](../architecture/compiler.md#front-end)).
+
 The prefix of a checkout serves too, once `build` has put a compiler into it from a runtime (`crates/`) without uncommitted changes. Take a copy, because the prefix links to the sources and the next build replaces the compiler:
 
 ```sh
@@ -63,6 +65,8 @@ node tools/lith-native.mjs release <directory> --version <v> --llvm <llvm>
 | --- | --- |
 | `<directory>/` | OCI layout, for a registry |
 | `<directory>.tar` | Offline bundle, for `lith toolchain import` and `LITH_BOOTSTRAP` |
+
+The compile cache of the toolchain is made on the way (`tools/build/shipped-cache.mjs`). The `lith` of the release compiles a list of small programs with the files of the release and an empty cache, and the macro programs that this leaves are packed. Then the same toolchain, at another place and for another user, has to compile the list again without compiling a macro. That check runs on the machine that packs. Whoever changes what the key of a macro program is made of also shows once that a second machine, with another processor and another version of the system, finds the programs.
 
 `node tools/build/release-oci.mjs --join <version> <new directory> <directory>...` makes one layout of the releases of several targets, which is what a registry gets under the tag `<version>`. It prints the `tools/build/bootstrap.json` that names it. The layers are described in [native toolchain](native-toolchain.md#the-form-of-a-release).
 
@@ -99,6 +103,8 @@ The checker is the exception. It is Rust and changes together with the TypeScrip
 So a change of a layout, of a runtime entry or of the standard library needs nothing special: it is in what stage 1 compiles, and stage 2 is the first compiler that runs on it.
 
 Macros are the reason why stage 1 is not always enough. They are compiled for the runtime of the checkout, and `lith` runs them inside itself, on the runtime that it is linked with. The runtime refuses a program with another layout hash. After a change of a layout or of a runtime entry, stage 1 could therefore build no project with macros, so `build` compares the hashes of both runtimes (`crates/lith-abi/abi.gen.json`) and goes on to stage 2 when they differ. That takes a second build of the compiler, until the previous generation is one with the new ABI.
+
+The compiler itself has calls that are macros: those of `lith:ffi` and the typed ones of `JSON`. A stage 1 that `build` only makes on the way to stage 2 has these macros compiled in as ordinary modules (`packages/host-native/src/own-macros-stage1.ts`) and runs no others. No other compiler has macros in it: `lith` compiles those of the standard library when a program first uses them, and keeps them in the cache.
 
 ## What has to wait for the next generation
 

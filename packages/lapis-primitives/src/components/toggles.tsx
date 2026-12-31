@@ -2,7 +2,7 @@
 import { createContext, Show, type Child, type ViewProps as BaseViewProps, type Element, type Event, type KeyboardEvent } from '@lapisui/core';
 import { type ButtonProps as BaseButtonProps } from './button.js';
 import { computed, defer, signal } from '@lapisui/core/signals';
-import { Controllable, renderPart, flag, later } from './shared.js';
+import { Controllable, renderPart, flag, later, need } from './shared.js';
 import { rovingFocus } from './behaviors.js';
 import type { RovingFocus } from './behaviors.js';
 
@@ -38,8 +38,7 @@ export function Checkbox(p: CheckboxProps): Child {
 /** Shown while the checkbox is checked or indeterminate. */
 function CheckboxIndicator(p: ViewProps): Child {
   return later(() => {
-    const checked = CheckboxContext.value;
-    if (checked === undefined) throw new Error('Checkbox.Indicator must be inside <Checkbox>');
+    const checked = need(CheckboxContext.value, 'Checkbox.Indicator', '<Checkbox>');
     return Show({ get when() { return checked.value !== false; }, children: () => renderPart('view', p, { attrs: [['data-state', () => checkedState(checked.value)]] }) });
   });
 }
@@ -64,8 +63,7 @@ export function Switch(p: SwitchProps): Child {
 }
 function Thumb(p: ViewProps): Child {
   return later(() => {
-    const checked = SwitchContext.value;
-    if (checked === undefined) throw new Error('Switch.Thumb must be inside <Switch>');
+    const checked = need(SwitchContext.value, 'Switch.Thumb', '<Switch>');
     const dataState = (): string => checked.value ? 'checked' : 'unchecked';
     return renderPart('view', p, { attrs: [['data-state', dataState]] });
   });
@@ -113,8 +111,7 @@ export function RadioGroup(p: RadioGroupProps): Child {
 const ItemContext = createContext<(() => boolean) | undefined>(undefined);
 function RadioItem(p: RadioGroupItemProps): Child {
   return later(() => {
-    const s = RadioContext.value;
-    if (s === undefined) throw new Error('RadioGroup.Item must be inside <RadioGroup>');
+    const s = need(RadioContext.value, 'RadioGroup.Item', '<RadioGroup>');
     const checked = (): boolean => s.value.value === p.value, disabled = (): boolean => !!(p.disabled || s.props.disabled);
     const self = signal<Element | undefined>(undefined);
     const tabStop = (): boolean => self.value !== undefined && s.entry.value === self.value;
@@ -137,8 +134,7 @@ function RadioItem(p: RadioGroupItemProps): Child {
 /** Shown while its item is checked. */
 function RadioIndicator(p: ViewProps): Child {
   return later(() => {
-    const checked = ItemContext.value;
-    if (checked === undefined) throw new Error('RadioGroup.Indicator must be inside <RadioGroup.Item>');
+    const checked = need(ItemContext.value, 'RadioGroup.Indicator', '<RadioGroup.Item>');
     return Show({ get when() { return checked(); }, children: () => renderPart('view', p, { attrs: [['data-state', () => 'checked']] }) });
   });
 }

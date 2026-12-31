@@ -168,6 +168,26 @@ export function hiddenWhen(hide: () => boolean): Attachment<Element> {
 }
 /** A child built when it mounts, in its own scope (contexts resolve where it is placed, not where it was created). */
 export const later = lazyChild;
+/** The ids that link the triggers and panels of a component, by their `value`. */
+export class PartIds {
+  private readonly base: string;
+  private readonly slots = new Map<string, Signal<string | undefined>>();
+  constructor(prefix: string) { this.base = uid(prefix); }
+  /** The id a mounted part registered (a user id wins over the generated one). */
+  slot(kind: 'trigger' | 'panel', value: string): Signal<string | undefined> {
+    let slot = this.slots.get(kind + ' ' + value);
+    if (slot === undefined) this.slots.set(kind + ' ' + value, slot = signal<string | undefined>(undefined));
+    return slot;
+  }
+  // aria-controls / aria-labelledby are lists split at spaces: an id has none
+  generated(kind: 'trigger' | 'panel', value: string): string { return this.base + '-' + kind + '-' + encodeURIComponent(value); }
+  of(kind: 'trigger' | 'panel', value: string): string { return this.slot(kind, value).value ?? this.generated(kind, value); }
+}
+/** The state a part gets from the component around it. */
+export function need<T>(value: T | undefined, part: string, parent: string): T {
+  if (value === undefined) throw new Error(part + ' must be inside ' + parent);
+  return value;
+}
 /** data-state for open / closed parts. */
 export function openState(open: boolean): string { return open ? 'open' : 'closed'; }
 /** data-disabled: present (empty) when disabled. */

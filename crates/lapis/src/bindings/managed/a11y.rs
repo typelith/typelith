@@ -2,7 +2,7 @@
 //! (`a11ySetSemantics`); after layout `a11yCommit` adds geometry, assembles an AccessKit `TreeUpdate` and hands it to the compositor-side adapter host (`crate::a11y`).
 //! Announcements (`a11yAnnounce`) are queued after the update of the same frame; a screen reader's SetValue takes its value by the target and record number of kind 22.
 //! Headless (`LITH_UI_A11Y=1`, tests), the same updates are also applied to an `accesskit_consumer` copy and `a11yDump` writes the tree a screen reader sees, to compare with TS's snapshot;
-//! `LITH_UI_A11Y_DUMP=<path>` writes a snapshot with screen boxes to a file after each commit.
+//! `LITH_UI_DEBUG=a11y-dump=<path>` writes a snapshot with screen boxes to a file after each commit.
 use super::LapisCompositor;
 use crate::transport::Transport;
 use crate::ui::semantics::{Record, Geometry, Mirror, Semantics};
@@ -139,7 +139,7 @@ impl LapisCompositor {
         let _scope = self.enter_host();
         entry("a11ySetSemantics");
         if self.a11y.dump_path.is_none() {
-            self.a11y.dump_path = std::env::var("LITH_UI_A11Y_DUMP").ok().filter(|p| !p.is_empty());
+            self.a11y.dump_path = lapis_host::debug::words().value("a11y-dump=").map(String::from);
             if self.a11y.dump_path.is_some() || std::env::var_os("LITH_UI_A11Y").is_some_and(|v| v == "1") {
                 self.a11y.mirror.get_or_insert_with(Mirror::default);
             }

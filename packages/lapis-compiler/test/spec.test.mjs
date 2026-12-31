@@ -183,19 +183,12 @@ test('native signal decorators validate declaration kind, initializer, static an
  for(const text of ['class C {@unknown accessor x=0}','class C {@tracked accessor x=0}'])assert.equal(transform({text,file:'other.ts'}).code,text);
 });
 
-test('the Web import is a native-only diagnostic',()=>{
- const web=createContext();
- const file='app:src/web.ts';
+test('the Web entry is no module of a native build, and the Web transform leaves its import alone',()=>{
  const text="import { registerWebClasses } from '@lapisui/core/web';";
- assert.equal(transform({file,text}).code,text);
- const {w,fn,v}=lapis(file);
- const ref=w.addImport('@lapisui/core:src/web.ts','registerWebClasses',T.IMP_FUNC,fn(v));
- const ctx=T.createTirMacroCtx({work:w,importIndex:T.defRefIndex(ref),expansionId:1});
- macro(ctx);
- assert.deepEqual(ctx.diagnostics,[]);
- web.add(contributions(w));
- assert.throws(()=>nativeModule(web),/app:src\/web\.ts:1:1: @lapisui\/core\/web is unavailable on the native target/);
- assert.doesNotThrow(()=>web.webModule());
+ assert.equal(transform({file:'app:src/web.ts',text}).code,text);
+ const {exports}=JSON.parse(readFileSync(new URL('../../lapis/package.json',import.meta.url),'utf8'));
+ assert.equal(exports['./web'].lith,null);
+ assert.equal(exports['./compiler-runtime'].lith,null);
 });
 test('plain TS, imports, collision-free names, function expressions and nested block shadowing',()=>{
  assert.equal(transform({text:'const n = 1;',file:'a.ts'}).code,'const n = 1;');

@@ -5,7 +5,13 @@ import { i32, f32 } from "lith:internal:core";
 type Signed = number & { readonly scalarBrand_i32: unique symbol };
 type Unsigned = number & { readonly scalarBrand_u32: unique symbol };
 type Single = number & { readonly scalarBrand_f32: unique symbol };
-export type { Signed as i32, Unsigned as u32, Single as f32 };
+/** 64-bit integers are bigints. The types say how a value is written and checked at the edge of a program (lith:serde); arithmetic gives a bigint, which `long` and `ulong` wrap. */
+type Long = bigint & { readonly scalarBrand_i64: unique symbol };
+type UnsignedLong = bigint & { readonly scalarBrand_u64: unique symbol };
+export type { Signed as i32, Unsigned as u32, Single as f32, Long as i64, UnsignedLong as u64 };
+
+export function long(x: bigint): Long { return BigInt.asIntN(64, x) as Long; }
+export function ulong(x: bigint): UnsignedLong { return BigInt.asUintN(64, x) as UnsignedLong; }
 
 export function int(x: number): Signed { return (x | 0) as Signed; }
 export function uint(x: number): Unsigned { return unsigned((x | 0) as i32); }

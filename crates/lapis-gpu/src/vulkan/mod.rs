@@ -238,11 +238,9 @@ impl VulkanBackend {
     unsafe fn create(opts: &BackendOptions, kinds: &[swapchain::WindowKind]) -> Result<VulkanBackend> {
         let entry = ash::Entry::load().map_err(|e| Error::Unavailable(format!("libvulkan: {e}")))?;
         let app = vk::ApplicationInfo::default().application_name(c"lithui").api_version(vk::API_VERSION_1_1);
-        // LITH_UI_VK_VALIDATION=1: enable the validation layer when present (for development; CI's lavapipe has none)
-        let want_validation = std::env::var("LITH_UI_VK_VALIDATION").map(|v| v == "1").unwrap_or(false);
         let validation = c"VK_LAYER_KHRONOS_validation";
         let mut layers: Vec<*const std::ffi::c_char> = Vec::new();
-        if want_validation {
+        if opts.validation {
             let avail = entry.enumerate_instance_layer_properties().unwrap_or_default();
             if avail.iter().any(|l| CStr::from_ptr(l.layer_name.as_ptr()) == validation) {
                 layers.push(validation.as_ptr());
@@ -1230,7 +1228,7 @@ mod not_run;
 /// What is made in part when a step is refused leaves nothing behind, and the next one is made.
 #[test]
 fn what_fails_halfway_leaves_nothing() {
-    let opts = BackendOptions { width: 8, height: 8, mono_atlas: 8, poly_atlas: 8, path_atlas: 8 };
+    let opts = BackendOptions { width: 8, height: 8, mono_atlas: 8, poly_atlas: 8, path_atlas: 8, ..BackendOptions::default() };
     let mut vk = match VulkanBackend::new(&opts) {
         Err(Error::Unavailable(why)) if std::env::var("LITH_UI_TEST_REQUIRE_GPU").as_deref() != Ok("1") => {
             not_run::not_run(format_args!("no Vulkan device ({why})"));

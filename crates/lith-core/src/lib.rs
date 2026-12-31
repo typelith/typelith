@@ -40,6 +40,7 @@ pub mod shared_memory;
 // The SharedArrayBuffer protocols shared with TS (schemas, slot ring, seqlock mirror).
 pub mod sab;
 pub mod hot_hook;
+pub mod words;
 // Only the hot receiver and the inspector reach executable patch memory, so no other program links it, an App Store build
 // included.
 #[cfg(any(unix, windows))]

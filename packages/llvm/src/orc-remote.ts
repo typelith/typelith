@@ -101,13 +101,15 @@ const SESSION_DEFS = {
 
 export function acquireDevSession(library: string, file: string): () => void {
   const { lib, functions } = dlopen(library, SESSION_DEFS);
-  const lock = functions.lith_orc_acquire_session(file);
+  let lock = functions.lith_orc_acquire_session(file);
   if (lock === 0n) {
     lib.close();
     throw new Error("Cannot acquire dev session lock (another driver or inaccessible path): " + file);
   }
   return () => {
+    if (lock === 0n) return; // the address may belong to another lock by now
     functions.lith_orc_release_session(lock);
+    lock = 0n;
     lib.close();
   };
 }

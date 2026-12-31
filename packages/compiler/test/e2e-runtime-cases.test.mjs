@@ -121,7 +121,7 @@ for (const mode of modes) {
 test("system records retain prototypes, owned windows and optional fields across collection", (t) => {
   for (const mode of modes) {
     const actual = binaries[mode].run("systemRecords", { cwd: workDir(t, "system-records-"), timeout: 30000,
-      env: { ...process.env, LITH_GC_STRESS: "1", LITH_GC_VERIFY: "1" } });
+      env: { ...process.env, LITH_GC: "stress,verify" } });
     assert.equal(actual, "雪 true\ntrue true 2 true\n雪\ntrue\nENOENT\n7 null 111,117,116 101,114,114\nnull SIGTERM\n", mode);
   }
 });

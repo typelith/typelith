@@ -110,11 +110,8 @@ export interface FrontendSessionOptions {
   readonly compilerHirVersion?: CompilerCacheVersion | undefined;
   readonly macroImplHash?: Sha256Hex | undefined;
   readonly macroRegistry?: ReadonlySet<DefKey> | undefined;
-  readonly macroDecorators?: readonly string[] | undefined;
-  readonly macroImportTriggers?: ReadonlySet<DefKey> | undefined;
-  readonly macroOptions?: Readonly<Record<string, unknown>> | ((macroId: DefKey) => unknown) | undefined;
   readonly maxMacroDepth?: number | undefined;
-  /** Macros that each round chooses by its modules; takes the place of the five options of MacroEnvironment. */
+  /** Macros that each round chooses by its modules; takes the place of the three options of MacroEnvironment. */
   readonly macroSource?: MacroSource | undefined;
   readonly platformConsts?: ReadonlyMap<DefKey | string, PlatformConstValue> | undefined;
   readonly packageOptions?: PackageOptions | undefined;
@@ -149,7 +146,15 @@ export interface ResolvedModuleRecord {
   readonly workerDeps: readonly ModuleKey[];
 }
 
+/** A file of macros that the program imports: `exports` are its macros. */
+export interface MacroFile {
+  readonly moduleKey: ModuleKey;
+  readonly file: string;
+  readonly exports: readonly string[];
+}
+
 export interface ModuleGraphResult {
+  readonly macroFiles: readonly MacroFile[];
   readonly keys: ModuleKeys;
   readonly modules: readonly ResolvedModuleRecord[];
   readonly byModuleKey: ReadonlyMap<ModuleKey, ResolvedModuleRecord>;
@@ -161,11 +166,9 @@ export interface ModuleGraphResult {
 }
 
 /** What the macros of a round are to its session. */
-export type MacroEnvironment = Pick<FrontendSessionOptions, "macroImplHash" | "macroRegistry" | "macroDecorators" | "macroImportTriggers" | "macroOptions">;
+export type MacroEnvironment = Pick<FrontendSessionOptions, "macroImplHash" | "macroRegistry">;
 
 export interface MacroSource {
-  /** Every trigger of a declared macro package: what the module graph needs before it is known which are used. */
-  readonly triggers: ReadonlySet<DefKey>;
-  /** The environment for a program of these modules; empty when it can use no macro. */
-  environment(modules: readonly ModuleKey[]): Promise<MacroEnvironment>;
+  /** The environment for a program with these macro files; empty when there are none. */
+  environment(macroFiles: readonly MacroFile[]): Promise<MacroEnvironment>;
 }

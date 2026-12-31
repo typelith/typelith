@@ -1,21 +1,8 @@
 import { inferExprType, withNodeOrigin, type HirEditor, type TirNodeBuilder } from "../../hir/tree/ops.ts";
 import { FLAG_PURE_CALL, CONV_WIDEN, HK_CONVERT, HK_ELEM, HK_LIT_BIGINT, HK_LIT_BOOL, HK_LIT_NULL, HK_LIT_NUM, HK_LIT_STR,
   HK_LIT_UNDEF, HK_LOCAL_GET, HK_PROP, TK_IDENT, TK_PAT_ASSIGN, TK_PRIVATE_NAME, TK_SUPER_PROP, VAR_CONST } from "../../hir/schema.ts";
-import { asBindingId, asDefRef, asExprId, NO_NODE, type NodeId, type StmtId, type ExprId, type LocalTypeId } from "../../hir/ids.ts";
-import type { TirEditor } from "../../hir/macro/macro-api.ts";
+import { asBindingId, asDefRef, asExprId, NO_NODE, type NodeId, type StmtId, type ExprId } from "../../hir/ids.ts";
 import { DECL_FLAG_NO_SIDE_EFFECTS, BIND_CLASS, BIND_CONST, BIND_FUNC, BIND_TEMP, BIND_IMPORT, BIND_FLAG_MUTATED, BIND_FLAG_TDZ, IMP_CLASS, defRefIndex, isImportDefRef, type ReadableSeg, type WorkSeg } from "../../hir/tree/segment.ts";
-
-// TIR has no block expression. Parameters are initialized in order outside
-// the exception handler or callback introduced by the specializer.
-export function prepareRuntimeArguments(
-  work: WorkSeg, ed: TirEditor, result: LocalTypeId, args: readonly ExprId[],
-  build: (read: (index: number) => ExprId) => ExprId,
-): ExprId {
-  const params = args.map((arg, i) => ({ name: "arg" + i, type: work.typeOf(arg) }));
-  const type = work.types.internFunc([{ params, returnType: result }]);
-  const fn = ed.closure(type, params.map(p => p.name), build);
-  return ed.call(result, fn, args);
-}
 
 // Only representation widening is transparent. In particular, a checked
 // assertion may fail even when the value below it is a constant.

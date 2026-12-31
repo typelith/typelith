@@ -56,6 +56,7 @@ export const PLATFORM_MODULE_TABLE: ReadonlyMap<string, PlatformModuleMeta> = ne
     pub("ffi", "ffi", "src/lith/ffi.ts"),
     pub("fs", "lith", "src/lith/fs.ts"),
     pub("http", "web", "src/lith/http.ts"),
+    pub("macro", "core", "src/lith/macro.ts"),
     pub("os", "lith", "src/lith/os.ts"),
     pub("path", "lith", "src/lith/path.ts"),
     pub("process", "lith", "src/lith/process.ts"),
@@ -557,6 +558,7 @@ export class ModuleKeys {
       return undefined;
     }
     if (target === "" || !user) return undefined;
+    if (isPathUnderDir(posixJoin(this.spec.stdRoot, "macros"), this.realPath(target))) return undefined; // a macro program imports its macros
     const role = this.roleOf(this.realPath(target));
     if (role === "std" || role === "lib") {
       return at("TSS1038", `Cannot import internal standard library file '${specifier}' (${target}) from user code.`);

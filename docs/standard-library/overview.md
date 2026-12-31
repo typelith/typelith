@@ -47,7 +47,7 @@ The default is `["esnext", "lith.web", "lith"]`. Naming a library that does not 
 | `lith:path` | POSIX and Windows paths, file URLs |
 | `lith:process` | Arguments, environment, signals, child processes, pseudo terminals, third-party notices |
 | `lith:os` | Host, memory and CPU information |
-| `lith:sockets` | TCP, TLS (`starttls`), Unix domain sockets and Windows named pipes (`connect`, `listen`), UDP (`UDPSocket`) |
+| `lith:sockets` | TCP, TLS (`starttls`), Unix domain sockets and Windows named pipes (`connect`, `listen`), UDP (`UDPSocket`). An Android app that reaches `connect` gets the `INTERNET` permission, also when it only names paths |
 | `lith:dns` | DNS resolution (`resolve`) over OS lookup, UDP, TCP and DNS over TLS |
 | `lith:http` | HTTP/1.1 and HTTP/2 client sessions (`createFetcher`) and server (`serve`), TLS, file responses with ranges, WebSocket upgrade |
 | `lith:worker` | [Threads](#workers) |
@@ -60,16 +60,20 @@ The default is `["esnext", "lith.web", "lith"]`. Naming a library that does not 
 | `lith:storage` | Persisting `localStorage` to a file |
 | `lith:test` | `test`, `describe`, hooks, mocks, assertions, `bench` |
 | `lith:reflect` | Type reflection |
-| `lith:scalar` | Fixed-width integer and single-precision operations; part of `esnext` |
+| `lith:scalar` | Fixed-width integer and single-precision operations, and the types `i64` and `u64`; part of `esnext` |
 | `lith:ffi` | Calling C libraries; see [FFI and bindgen](../toolchain/ffi-and-bindgen.md) |
 
 The declarations in `packages/std/src/lith/` are the reference for signatures.
 
 `JSON.parse<T>` and the codecs of `lith:serde` are specialized at compile time: the compiler generates a reader or writer for the concrete type and options. There is no run-time reflection behind them.
 
+The types of `lith:scalar` say how wide a number is on the wire: `i32`, `u32`, `f32`, and `i64` and `u64`, which are bigints. A codec checks that a value it reads is in range, and a format with fixed widths can use them. A plain `number` is a double, and a plain `bigint` has any size. In JSON a bigint is a string; a 64-bit field also accepts a number that is exact.
+
+Values of type `unknown` go through the walk that `JSON.stringify` uses, so `toJSON`, absent members and cycles are treated alike in every format. A format of `lith:serde` writes a `bigint` and a `Uint8Array` too, and a value that contains itself is a `SerdeError`.
+
 Databases are in a separate package; see [databases](db.md).
 
-`fetch` and `lith:http` speak both HTTP/1.1 and HTTP/2, using `ring`-backed `rustls` and built-in WebPKI trust roots for TLS.
+`fetch` and `lith:http` speak both HTTP/1.1 and HTTP/2, using `ring`-backed `rustls` and built-in WebPKI trust roots for TLS. The certificate store of the system is not read. A program also trusts the PEM certificates of the file that the environment variable `NODE_EXTRA_CA_CERTS` names, read once at the first TLS connection; a file that cannot be read is warned about and ignored.
 
 ## Node APIs
 
@@ -136,7 +140,7 @@ As in Node, an instance of a class arrives as a plain object with its own data p
 
 Differences from Node:
 
-- An uncaught exception in a worker is printed there. The parent gets `error` with the message `Worker terminated by an uncaught exception`, not the thrown value, then `exit` with code 1.
+- The parent gets an uncaught exception of a worker as `error` with a structured clone of the thrown value, then `exit` with code 1. If nobody listens for `error`, it is an uncaught exception of the parent, as in Node. An error keeps its `name` and those of its own properties that hold primitives. A value that cannot be cloned is printed in the worker, and the parent gets an error with the message `Worker terminated by an uncaught exception`.
 - `process.exit` in a worker ends only that worker.
 - `terminate()` asks the worker to end and interrupts `Atomics.wait`, but does not preempt running code.
 - The order of output of different threads is unspecified.

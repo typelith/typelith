@@ -37,7 +37,7 @@ import type { IntlDataProvider } from "./project/intl-data.ts";
 import { compileUnitCached, crashDirOf, objFromL6, type MachineSpec, type ObjCache } from "./codegen/llvm-task.ts";
 import type { LiblithManifest, Toolchain } from "./project/prefix.ts";
 import type { TaskPool } from "./workers/scheduler.ts";
-import type { BuildContextWire, CodegenReply, DriverReply, DriverTask, WorkerCacheSpec } from "./workers/worker-tasks.ts";
+import { inlinePool, type BuildContextWire, type CodegenReply, type DriverReply, type DriverTask, type WorkerCacheSpec } from "./workers/worker-tasks.ts";
 import { compareLex, type ModuleKey } from "../hir/ids.ts";
 
 export interface BackendInput {
@@ -329,8 +329,6 @@ export class BackendStageError extends Error {
 }
 
 export interface CodegenInput {
-  /** ORC resolves every relocation and cannot discard unused sections like lld. */
-  readonly linker?: "orc" | "lld";
   readonly llvmLevel?: LlvmOptLevel;
   readonly frontend: BackendInput;
   readonly host: DriverHost;
@@ -376,7 +374,7 @@ function llvmSettings(input: CodegenInput): { spec: MachineSpec; pipeline: strin
 /** HIR to all .o files (no linking): throws BackendStageError on failure. */
 export async function compileDevObjects(input: CodegenInput): Promise<CodegenResult> {
   input.host.mkdirp(input.workDir);
-  if (input.pool && !input.lowerMir && input.linker !== "orc") return compilePooled(input, input.pool);
+  if (input.pool && !input.lowerMir) return compilePooled(input, input.pool);
   let archive: InlineArchive | undefined;
   if (input.lowerMir && input.toolchain.liblith !== undefined) {
     if (!input.llvm) throw new Error("release bitcode preparation requires the build LLVM context");
@@ -384,11 +382,14 @@ export async function compileDevObjects(input: CodegenInput): Promise<CodegenRes
       input.objCache && { store: input.objCache.store, version: input.objCache.objVersion });
   }
   const plan = emitting(() => emissionPlan(input.frontend, input.manifest, input.lowerMir ?? lowerProgramDev,
-    { provider: input.intlData, workDir: input.workDir }, input.linker === "orc" || !!input.lowerMir));
-  if (input.pool) return compileUnitsPooled(input, input.pool, plan, archive);
-  const units = plan.emitters.map(emit => emitting(emit));
-  units.push(...emitting(() => plan.roots(units)));
-  return compileSerial(input, units, archive);
+    { provider: input.intlData, workDir: input.workDir }, !!input.lowerMir));
+  return compileUnitsPooled(input, input.pool ?? callingThread(input), plan, archive);
+}
+
+/** Without a pool the calling thread does the tasks itself: it emits, then hands each unit to LLVM. */
+function callingThread(input: CodegenInput): CodegenPool {
+  if (input.llvm === undefined) throw new Error("compileDevObjects: without a pool it needs llvm");
+  return inlinePool(input.host, input.llvm);
 }
 
 /** Every task's result, once all have ended: one still running writes into the work directory, which the caller removes. */
@@ -405,29 +406,6 @@ export function emitting<T>(emit: () => T): T {
   } catch (e) {
     throw new BackendStageError("emit", e instanceof MirIce, e instanceof Error ? e.message : String(e), e);
   }
-}
-
-function compileSerial(input: CodegenInput, units: EmittedUnit[], archive?: InlineArchive): CodegenResult {
-  const { host, llvm } = input;
-  if (llvm === undefined) throw new Error("compileDevObjects: the serial path needs llvm");
-  const { spec, pipeline, keepLl } = llvmSettings(input);
-  const crashDir = crashDirOf(host, input.objCache);
-  const objects: string[] = [];
-  for (let i = 0; i < units.length; i++) {
-    const unit = units[i]!;
-    const llPath = host.join(input.workDir, `${unit.name}.ll`);
-    const obj = host.join(input.workDir, `${unit.name}.o`);
-    let bytes: Uint8Array;
-    try {
-      // .ll is written only when LLVM really runs (compileUnitCached), or when keepLl is set
-      bytes = compileUnitCached(host, input.objCache, () => llvm, { unit, spec, pipeline, llPath, crashDir, keepLl, inline: archive?.select([unit]) });
-    } catch (e) {
-      throw new BackendStageError("llvm", false, e instanceof Error ? e.message : String(e), e);
-    }
-    host.writeFile(obj, bytes);
-    objects.push(obj);
-  }
-  return { units, objects };
 }
 
 /** L6 description for the Worker side (each Worker opens its own store from cacheDir). */
@@ -453,7 +431,7 @@ async function unitThroughPool(input: CodegenInput, pool: CodegenPool, unit: Emi
 
 /** Keep at most two waves in flight. Drain every dispatched task even when
  * a later emitter fails, before its caller can remove the work directory. */
-async function compileUnitsPooled(input: CodegenInput, pool: CodegenPool, plan: ReturnType<typeof emissionPlan>, archive?: InlineArchive): Promise<CodegenResult> {
+async function compileUnitsPooled(input: CodegenInput, pool: CodegenPool, plan: Pick<ReturnType<typeof emissionPlan>, "emitters" | "roots">, archive?: InlineArchive): Promise<CodegenResult> {
   const units: CompiledUnit[] = [];
   const objects: string[] = [];
   const pending: Promise<CodegenReply>[] = [];
@@ -584,5 +562,5 @@ export async function refreshDevObjects(
     };
   }
   const units = keys.map((k) => devModuleUnit(ctx, k, manifest.framePointers === true, manifest.lineTables === true));
-  return compileSerial(input, units);
+  return compileUnitsPooled(input, callingThread(input), { emitters: units.map(unit => () => unit), roots: () => [] });
 }

@@ -73,13 +73,14 @@ function withoutCheckoutSources(name, manifest, files) {
   const gone = new Set();
   for (let path; (path = out.pop());) if (!gone.has(path)) { gone.add(path); files.delete(path); out.push(...importers.get(path) ?? []); }
   const prune = value => {
+    if (value === null) return value; // "not for this condition"
     if (typeof value === "string") return gone.has(value.slice(2)) ? undefined : value;
     const kept = Object.entries(value).map(([key, inner]) => [key, prune(inner)]).filter(([, inner]) => inner !== undefined);
     return kept.length ? Object.fromEntries(kept) : undefined;
   };
   for (const field of ["exports", "imports"]) for (const [key, value] of Object.entries(manifest[field] ?? {})) {
     const kept = prune(value);
-    if (kept === undefined || (typeof kept === "object" && !("default" in kept) && "default" in value)) throw Error(`${name}: ${key} works only inside the checkout`);
+    if (kept === undefined || (kept !== null && typeof kept === "object" && !("default" in kept) && "default" in value)) throw Error(`${name}: ${key} works only inside the checkout`);
     manifest[field] = { ...manifest[field], [key]: kept };
   }
 }

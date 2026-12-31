@@ -1,7 +1,8 @@
 // The native lith's entry : the compiler's own command line (driver/cli.ts) on the native
 // host. `node tools/lith-native.mjs build` compiles this file into <prefix>/bin/lith.
 import { runCli } from "../../compiler/src/driver/cli.ts";
-import { argv, stdin, stdout } from "lith:process";
+import { environmentNotes } from "../../compiler/src/driver/environment.ts";
+import { argv, env, stdin, stdout } from "lith:process";
 import { writeFileSync } from "lith:fs";
 import { exitNow, intlData, runInstead } from "lith:native:compiler";
 import { createNativeCliHost, stopLivePrograms } from "../src/cli-host.ts";
@@ -31,6 +32,7 @@ async function run(args: string[]): Promise<number> {
     console.log(versionLine());
     return 0;
   }
+  for (const note of environmentNotes(Object.keys(env), name => env[name])) console.error("lith: " + note);
   const host = createNativeCliHost(args[0] !== "toolchain");
   try {
     return await runCli(host, args);

@@ -7,7 +7,7 @@
 import type { DriverHost } from "../host.ts";
 import type { MobileCliHost } from "../commands/mobile.ts";
 import type { NativeRequirements } from "../project/app-modules.ts";
-import { ANDROID_ABI, ANDROID_API, androidFirmware, jdkTool, MEDIA_CONFIG, sdkTool, weaveCallbacks, type AndroidFirmware } from "./mobile.ts";
+import { ANDROID_ABI, ANDROID_API, androidFirmware, androidJar, jdkTool, MEDIA_CONFIG, sdkTool, weaveCallbacks } from "./mobile.ts";
 import { readZip } from "../../bindgen/jvm/jvm-class.ts";
 
 /** compileSdk / targetSdk of the firmware (it uses the API 33 predictive-back and API 30 insets classes behind SDK_INT checks). */
@@ -15,6 +15,7 @@ export const ANDROID_COMPILE_SDK = 35;
 
 import { crc32, deflate } from "#compress";
 import { posixDirname } from "../../fe/spec/module-keys.ts";
+import { elfView } from "../toolchain/archive.ts";
 
 /** A zip in the given order, its entries stored but those with `deflate`. Names are UTF-8; `\0` and `..` segments are rejected. */
 export function writeStoredZip(entries: readonly { readonly name: string; readonly data: Uint8Array; readonly deflate?: boolean }[]): Uint8Array {
@@ -62,18 +63,14 @@ export function neededLibraries(elf: Uint8Array): string[] {
   const view = new DataView(elf.buffer, elf.byteOffset, elf.byteLength);
   if (elf.length < 64 || view.getUint32(0) !== 0x7f454c46 || elf[4] !== 2 || elf[5] !== 1) throw new Error("not a 64-bit little-endian ELF file");
   const word = (at: number): number => Number(view.getBigUint64(at, true));
-  const section = (index: number): { type: number; link: number; offset: number; size: number } => {
-    const at = word(40) + index * view.getUint16(58, true);
-    return { type: view.getUint32(at + 4, true), link: view.getUint32(at + 40, true), offset: word(at + 24), size: word(at + 32) };
-  };
+  const sections = elfView(elf);
   const names: string[] = [];
-  for (let i = 0; i < view.getUint16(60, true); i++) {
-    const dynamic = section(i);
-    if (dynamic.type !== 6 /* SHT_DYNAMIC */) continue;
-    const strings = section(dynamic.link);
-    for (let at = dynamic.offset; at < dynamic.offset + dynamic.size; at += 16) {
+  for (let i = 0; sections !== undefined && i < sections.shnum; i++) {
+    if (view.getUint32(sections.sh(i) + 4, true) !== 6 /* SHT_DYNAMIC */) continue;
+    const strings = sections.offset(sections.link(i));
+    for (let at = sections.offset(i); at < sections.offset(i) + sections.size(i); at += 16) {
       if (word(at) !== 1 /* DT_NEEDED */) continue;
-      const start = strings.offset + word(at + 8);
+      const start = strings + word(at + 8);
       names.push(new TextDecoder().decode(elf.subarray(start, elf.indexOf(0, start))));
     }
   }
@@ -109,12 +106,10 @@ async function must(host: DriverHost, what: string, command: string | readonly s
   if (r.status !== 0) throw new Error(`${what} failed (${cmd}, exit code ${r.status}):\n${looked}${r.stderr ?? ""}${r.stdout ?? ""}`);
 }
 
-/** javac + d8 of the firmware: `<dir>/host.dex`. The firmware's sources come from the toolchain prefix (or LITH_ANDROID_FIRMWARE). */
+/** javac + d8 of the firmware: `<dir>/host.dex`. The firmware's sources come from the toolchain prefix. */
 export async function buildFirmwareDex(host: ApkHost, prefix: string | undefined, dir: string, firmwareSources: readonly string[]): Promise<string> {
-  const compileJar = host.env("LITH_ANDROID_COMPILE_JAR") ??
-    (host.env("ANDROID_HOME") ? host.join(host.env("ANDROID_HOME")!, "platforms", `android-${ANDROID_COMPILE_SDK}`, "android.jar") : undefined);
-  if (!compileJar || !host.exists(compileJar)) throw new Error(`APK needs android.jar of android-${ANDROID_COMPILE_SDK} (ANDROID_HOME or LITH_ANDROID_COMPILE_JAR)`);
-  if (firmwareSources.length === 0) throw new Error(`firmware sources not found (${prefix ?? "<prefix>"}/lib/lith/android/firmware or LITH_ANDROID_FIRMWARE)`);
+  const compileJar = androidJar(host, ANDROID_COMPILE_SDK);
+  if (firmwareSources.length === 0) throw new Error(`firmware sources not found (${prefix ?? "<prefix>"}/lib/lith/android/firmware)`);
   const classes = host.join(dir, "firmware-classes");
   // The jar takes the whole directory: a class of a source that is gone must not stay in it.
   host.removeDir(classes);
@@ -138,7 +133,7 @@ export async function buildApk(host: DriverHost, r: ApkRequest, firmwareDex: str
     await weaveCallbacks(host, woven, r.callbacks, firmwareDex);
     dex = host.join(woven, "classes.dex");
   }
-  const compileJar = host.env("LITH_ANDROID_COMPILE_JAR") ?? host.join(host.env("ANDROID_HOME") ?? "", "platforms", `android-${ANDROID_COMPILE_SDK}`, "android.jar");
+  const compileJar = androidJar(host, ANDROID_COMPILE_SDK);
   const base = host.join(r.bundleDir, "base.apk");
   const aapt = sdkTool(host, "AAPT2", "aapt2");
   const config = host.join(r.bundleDir, MEDIA_CONFIG);
@@ -205,31 +200,22 @@ export async function signingKeystore(host: DriverHost): Promise<string> {
   return path;
 }
 
-export interface ApkJob {
-  /** The `-o` path; `<apk>.bundle/` holds the manifest, `libapp.so` and the intermediate files. */
-  readonly apk: string;
-  readonly lib: string;
-  readonly shared?: readonly string[];
-  readonly prefix: string | undefined;
-  readonly firmware: AndroidFirmware;
-  readonly rust: string;
-  readonly release: boolean;
-  readonly callbacks: readonly string[];
-  /** The Java classes that the program's modules use (requires.jvmClasses). */
-  readonly jvmClasses: readonly string[];
-  readonly licenses?: string | undefined;
+/** The dex of the firmware in `dir`: its sources, listed by firmware.json, without the optional ones that no module needs (requires.jvmClasses). */
+async function firmwareDex(host: MobileCliHost, prefix: string | undefined, dir: string, needs: NativeRequirements): Promise<string> {
+  const firmware = androidFirmware(host, prefix, true)!, used = needs.get("jvmClasses") ?? [];
+  const left = firmware.optional.filter(c => !used.includes(c)).map(c => c + ".java");
+  const sources = firmware.sources.flatMap(d => host.assetDirectory(host.join(firmware.dir, d)).filter(f => f.endsWith(".java")).sort()
+    .filter(f => !left.includes(d + "/" + f)).map(f => host.join(firmware.dir, d, f)));
+  return buildFirmwareDex(host, prefix, dir, sources);
 }
 
-/** The tail of `lith build --apk` after the library link: firmware dex (its sources, listed by firmware.json) and buildApk. */
-export async function packageApk(host: ApkHost & { assetDirectory(dir: string): string[] }, job: ApkJob): Promise<void> {
-  const dir = job.apk + ".bundle";
-  const left = job.firmware.optional.filter(c => !job.jvmClasses.includes(c)).map(c => c + ".java");
-  const sources = job.firmware.sources.flatMap(d => host.assetDirectory(host.join(job.firmware.dir, d)).filter(f => f.endsWith(".java")).sort()
-    .filter(f => !left.includes(d + "/" + f)).map(f => host.join(job.firmware.dir, d, f)));
-  const dex = await buildFirmwareDex(host, job.prefix, dir, sources);
-  await buildApk(host, { bundleDir: dir, lib: job.lib, ...(job.shared ? { shared: job.shared } : {}), abi: ANDROID_ABI[job.rust]!, out: job.apk, debuggable: !job.release, callbacks: job.callbacks, licenses: job.licenses }, dex);
+/** The bundle of a build without --apk: the callbacks that its modules need, woven into the dex of the firmware. */
+export async function weaveBundle(host: MobileCliHost, prefix: string | undefined, dir: string, needs: NativeRequirements): Promise<void> {
+  const callbacks = needs.get("abstractCallbacks") ?? [];
+  if (callbacks.length) await weaveCallbacks(host, dir, callbacks, await firmwareDex(host, prefix, dir, needs));
 }
 
+/** The tail of `lith build --apk` after the library link. `<apk>.bundle/` holds the manifest, `libapp.so` and the intermediate files. */
 export async function finishApkBuild(
   host: MobileCliHost,
   apk: string,
@@ -242,18 +228,9 @@ export async function finishApkBuild(
   shared: readonly string[] = [],
   licenses?: string,
 ): Promise<void> {
-  await packageApk(host, {
-    apk,
-    lib,
-    shared,
-    prefix,
-    firmware: androidFirmware(host, prefix, true)!,
-    rust,
-    release,
-    callbacks: needs.get("abstractCallbacks") ?? [],
-    jvmClasses: needs.get("jvmClasses") ?? [],
-    licenses,
-  });
+  const bundleDir = apk + ".bundle";
+  await buildApk(host, { bundleDir, lib, shared, abi: ANDROID_ABI[rust]!, out: apk, debuggable: !release, callbacks: needs.get("abstractCallbacks") ?? [], licenses },
+    await firmwareDex(host, prefix, bundleDir, needs));
   if (release && host.env("LITH_ANDROID_KEYSTORE") === undefined) {
     host.stderr("warning: this release APK is signed with the local debug key. You can only install it yourself, not publish it, and a build from another machine cannot install over it. Set the keystore with LITH_ANDROID_KEYSTORE.\n");
   }

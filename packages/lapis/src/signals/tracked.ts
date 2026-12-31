@@ -1,3 +1,4 @@
+import { atCaller, batched as batchedMacro, cached as cachedMacro, tracked as trackedMacro } from '#macros';
 import { signal, computed, batch, untracked } from './core.js';
 import type { Signal, ReadonlySignal } from './core.js';
 import { TrackedArray, TrackedMap, TrackedSet, shallowEqual } from './collections.js';
@@ -36,7 +37,6 @@ function applyTracked<This extends object, V>(
   };
 }
 
-/** @lithDecorator */
 export function tracked<This extends object, V>(
   target: ClassAccessorDecoratorTarget<This, V>,
   context: ClassAccessorDecoratorContext<This, V>,
@@ -51,6 +51,7 @@ export function tracked<This extends object, V>(
   targetOrOptions: ClassAccessorDecoratorTarget<This, V> | TrackedOptions<V>,
   context?: ClassAccessorDecoratorContext<This, V>,
 ): unknown {
+  if (atCaller) return trackedMacro(targetOrOptions, context);
   if (context !== undefined) {
     return applyTracked(targetOrOptions as ClassAccessorDecoratorTarget<This, V>, context);
   }
@@ -84,7 +85,6 @@ function applyCached<This extends object, V>(
   };
 }
 
-/** @lithDecorator */
 export function cached<This extends object, V>(
   getter: (this: This) => V,
   context: ClassGetterDecoratorContext<This, V>,
@@ -99,6 +99,7 @@ export function cached<This extends object, V>(
   getterOrOptions: ((this: This) => V) | TrackedOptions<V>,
   context?: ClassGetterDecoratorContext<This, V>,
 ): unknown {
+  if (atCaller) return cachedMacro(getterOrOptions, context);
   if (context !== undefined) {
     return applyCached(getterOrOptions as (this: This) => V, context);
   }
@@ -109,11 +110,11 @@ export function cached<This extends object, V>(
   ): (this: T) => V => applyCached(getter, ctx, opts);
 }
 
-/** @lithDecorator */
 export function batched<This, Args extends unknown[], Return>(
   method: (this: This, ...args: Args) => Return,
   context: ClassMethodDecoratorContext<This, (this: This, ...args: Args) => Return>,
 ): (this: This, ...args: Args) => Return {
+  if (atCaller) return batchedMacro(method, context) as (this: This, ...args: Args) => Return;
   if (context.kind !== 'method') throw new TypeError('batched requires a method');
   return function(this: This, ...args: Args): Return {
     return batch(() => untracked(() => method.apply(this, args)));

@@ -8,7 +8,10 @@
 //   → dispose().
 // No node:* dependency, no TS enum, no constructor parameter properties, no mutable module state.
 
-import { compareLex, sortUniqueModuleKeys } from "../hir/ids.ts";
+import { compareLex, makeDefKey, sortUniqueModuleKeys } from "../hir/ids.ts";
+import { EVERY_EXPORT } from "../hir/macro/define.ts";
+import { macroFilesUsed } from "./passes/t2/t2-macro.ts";
+import type { MacroFile } from "./session-types.ts";
 import { workerEnvToWire } from "./worker-env.ts";
 import { sha256Bytes, sha256Utf8 } from "../hir/shared/hash.ts";
 import { TreeSeg, type DefKey, type Sha256Hex, type ModuleKey } from "../hir/index.ts";
@@ -69,6 +72,14 @@ interface TirInspection {
 }
 
 // ---- 5. The stateful FrontendSession facade ----
+
+/** What stands for the macros in the key of a module that has none. */
+const NO_MACROS = sha256Utf8("lith:default-macro-impl");
+
+function bothMacroFiles(a: ModuleGraphResult, b: ModuleGraphResult): readonly MacroFile[] {
+  const files = new Map([...b.macroFiles, ...a.macroFiles].map((m) => [m.moduleKey, m] as const));
+  return [...files.values()].sort((x, y) => compareLex(x.moduleKey, y.moduleKey));
+}
 
 export class FrontendSession {
   private readonly specInput: ProjectSpec | ResolveProjectSpecOptions;
@@ -134,7 +145,7 @@ export class FrontendSession {
   private cachedFixedSpec: ProjectSpec | undefined = undefined;
   private lastConfigHash: Sha256Hex | undefined = undefined;
   /** Program-independent environment fingerprint of the last round's L2 keys (hirEnvironmentHash): if it changes, last round's HIR segments cannot be reused as they are */
-  private lastHirEnvHash: Sha256Hex | undefined = undefined;
+  private lastHirEnvHash: ((mod: ModuleKey) => Sha256Hex) | undefined = undefined;
   /** stdBindHash memoized per (StdIndex, lib module set) instance: a reused std closure has the same StdIndex object */
   private stdBindMemo: { readonly stdBind: StdBindEnv; readonly hash: Sha256Hex } | undefined = undefined;
   private disposed = false;
@@ -578,19 +589,18 @@ export class FrontendSession {
     const options = this.sessionOpts;
     const handlerEnv: WorkerHandlerEnv = {
       ...inputs, macros: this.host.macros, macroRegistry: this.macros.macroRegistry,
-      importTriggers: this.macros.macroImportTriggers, macroOptions: this.macros.macroOptions,
       maxMacroDepth: options.maxMacroDepth,
     };
-    const workers = this.host.workers;
+    const { workers: own } = this.host, workers = tasks.some((task) => task.expands) ? own : own.withoutMacros ?? own;
     if (workers.sharesCallerEnv === true && typeof workers.mapTasks === "function") {
-      return workers.mapTasks(tasks, (task) => compileModuleTirToHir({ ...handlerEnv, ...task, validateRegExp: this.host.validateRegExp }));
+      return workers.mapTasks(tasks, (task) => compileModuleTirToHir({ ...handlerEnv, ...task }));
     }
     const programBacking = tasks[0]!.program.sharedBacking(handlerEnv.sharedHir ?? false);
     const moduleTirBackings = tirBackingsOf(modules);
     const payloads: WorkerModuleTaskPayload[] = tasks.map((task) => ({
       moduleKey: task.moduleKey ?? task.tirSeg.moduleKey,
       tirBacking: task.tirSeg.backing(), programBacking, moduleTirBackings,
-      verifyFull: task.verifyFull ?? false,
+      verifyFull: task.verifyFull ?? false, expands: task.expands ?? false,
       file: task.file, origLineStarts: task.origLineStarts, origBytes: task.origBytes,
     }));
     const replies = await workers.mapModules(payloads as readonly WorkerModulePayload[], workerEnvToWire(handlerEnv)) as readonly WorkerModuleTaskReply[];
@@ -707,7 +717,6 @@ export class FrontendSession {
       activeSnapshotId,
       activeProjectId,
       this.sessionOpts.packageOptions,
-      this.sessionOpts.macroSource?.triggers ?? this.sessionOpts.macroRegistry,
     );
     const userEntryModules = Array.from(new Set(spec.entryFiles.map((f) => pkgRes.keys.keyOf(f))));
     this.ambientFiles = pkgRes.ambientFiles;
@@ -717,18 +726,11 @@ export class FrontendSession {
       return makeFailureOutput(pkgRes.diagnostics, emptyStats(pkgRes.modules.length));
     }
     this.sessionOpts.onPhase?.("graph");
-    this.macros = this.sessionOpts.macroSource === undefined ? this.sessionOpts
-      : await this.sessionOpts.macroSource.environment(pkgRes.modules.map((m) => m.moduleKey));
-    const macroImplHash = this.macros.macroImplHash ?? sha256Utf8("lith:default-macro-impl");
     // TIR depends on the patch version, the project config the checker sees (compile options, lib root files, ...) and the ambient surface (files with global declarations and augmentations):
     // all three enter validityKey. If any changes (--watch edits tsconfig or a global .d.ts), the last incremental plan is void and every module looks up the cache with the new key
     // (TIR may need re-emitting even with unchanged source).
-    const decKey =
-      this.macros.macroDecorators !== undefined && this.macros.macroDecorators.length > 0
-        ? `\0dec:${[...this.macros.macroDecorators].sort(compareLex).join(",")}`
-        : "";
     const ambient = ambientSurfaceHash(pkgRes, this.reader);
-    const configHash = sha256Utf8(`${projectConfigHash(spec, pkgRes.keys)}\0${ambient}${decKey}`);
+    const configHash = sha256Utf8(`${projectConfigHash(spec, pkgRes.keys)}\0${ambient}`);
     const checkerVersion = `${this.sessionOpts.checkerVersion ?? DEFAULT_CHECKER_VERSION}\0${configHash}`;
     if (this.lastConfigHash !== undefined && this.lastConfigHash !== configHash) {
       this.planState.clear();
@@ -771,6 +773,7 @@ export class FrontendSession {
       for (const m of pkgRes.modules) merged.set(m.moduleKey, m);
       pkgRes = {
         ...pkgRes,
+        macroFiles: bothMacroFiles(pkgRes, prevClosure.stdGraph),
         modules: [...merged.values()].sort((a, b) => compareLex(a.moduleKey, b.moduleKey)),
         byModuleKey: merged,
       };
@@ -785,7 +788,6 @@ export class FrontendSession {
       snapshot: activeSnapshotId,
       project: activeProjectId,
       stdRoot: spec.stdRoot,
-      macroDecorators: this.macros.macroDecorators,
     };
     const tir = new TirRound(tirEnv, this.planState, pkgRes.modules);
     const tirFailure = (diags: readonly FrontendDiag[]): FrontendFailureOutput =>
@@ -848,7 +850,6 @@ export class FrontendSession {
                 activeSnapshotId,
                 activeProjectId,
                 this.sessionOpts.packageOptions,
-                this.macros.macroRegistry,
               );
           if (stdGraph.staleSources.size > 0) return this.staleRound([...pkgRes.modules, ...stdGraph.modules], stdGraph.staleSources);
           if (stdGraph.diagnostics.length === 0) {
@@ -860,6 +861,7 @@ export class FrontendSession {
           for (const m of pkgRes.modules) merged.set(m.moduleKey, m);
           pkgRes = {
             ...pkgRes,
+            macroFiles: bothMacroFiles(pkgRes, stdGraph),
             modules: [...merged.values()].sort((a, b) => compareLex(a.moduleKey, b.moduleKey)),
             byModuleKey: merged,
             diagnostics: [...pkgRes.diagnostics, ...stdGraph.diagnostics],
@@ -982,7 +984,22 @@ export class FrontendSession {
       if (!canReuseStdClosure) this.prevStdClosure = { configHash, libModules, stdRoots, stdGraph: resolvedStdGraph, userEdges: snapshotUserEdges(initialUserModules) };
       return { ok: true, index, stdBind, entries: userEntryModules.map(key => byModule.get(key)!), watchedFiles: this.tracking.files };
     }
-    const hirEnvHash = this.hirEnvHashOf(macroImplHash, stdBind, platformConsts, ambient);
+    // The library is compiled without macros: its functions that have one keep their implementation. So a program without macros loads
+    // none, and what is kept of the library does not depend on those of another program.
+    const { macroFiles } = pkgRes, registry = new Set([...macroFiles.map((m) => makeDefKey(m.moduleKey, EVERY_EXPORT)), ...this.sessionOpts.macroRegistry ?? []]);
+    const expands = new Set<ModuleKey>(), usedFiles = new Set<ModuleKey>();
+    if (registry.size > 0) for (const { moduleKey, role } of activeModules) {
+      if (role !== "user") continue;
+      const used = macroFilesUsed(tirByModule.get(moduleKey)!, index, registry, stdBind);
+      if (used.size === 0) continue;
+      expands.add(moduleKey);
+      for (const file of used) usedFiles.add(file);
+    }
+    const { macroSource } = this.sessionOpts;
+    this.macros = { ...macroSource === undefined ? this.sessionOpts : await macroSource.environment(macroFiles.filter((m) => usedFiles.has(m.moduleKey))), macroRegistry: registry };
+    const plainEnvHash = this.hirEnvHashOf(NO_MACROS, stdBind, platformConsts, ambient);
+    const macroEnvHash = this.macros.macroImplHash === undefined ? plainEnvHash : this.hirEnvHashOf(this.macros.macroImplHash, stdBind, platformConsts, ambient);
+    const hirEnvHash = (mod: ModuleKey): Sha256Hex => expands.has(mod) ? macroEnvHash : plainEnvHash;
     // User classes must not extend classes of native application modules (TSS1085); checked on the whole-program class table before dispatching t3..t6.
     const nativeBase = nativeBaseDiagnostics(index, spec, byModule);
     if (nativeBase.length > 0) {
@@ -1027,7 +1044,7 @@ export class FrontendSession {
     for (let i = 0; i < orderedModuleKeys.length; i++) {
       const modKey = orderedModuleKeys[i]!;
       const prevEntry = prevSnapshotEntries.get(modKey);
-      if (!hirDirtySet.has(modKey) && prevEntry?.hirSegRef !== undefined && hirEnvHash === prevHirEnvHash) {
+      if (!hirDirtySet.has(modKey) && prevEntry?.hirSegRef !== undefined && hirEnvHash(modKey) === prevHirEnvHash?.(modKey)) {
         if (prevEntry.metadata !== undefined && (!verifyFull || prevEntry.verified !== undefined) && hirEnvelopeCurrent(prevEntry.metadata, envFacts) &&
             requestsOf(modKey, prevEntry.macroRequests).length === prevEntry.macroRequests.length && this.macroInputsCurrent(prevEntry.macroInputs)) {
           for (const w of prevEntry.metadata.warnings) workerWarnings.push({ ...w, file: byModule.get(modKey)?.filePath ?? w.file });
@@ -1040,7 +1057,7 @@ export class FrontendSession {
       const tirSeg = tirByModule.get(modKey)!;
       const extDeps = hirKeyDeps(modKey);
       // An L2 entry carries no proof that verifyFull ran on it: under verifyFull the TIR is lowered (and checked) again.
-      const hirHit = verifyFull ? undefined : await this.tryLookupHirCache(roundCache, tirSeg, extDeps, effectiveDeclHashes, hirEnvHash, envFacts);
+      const hirHit = verifyFull ? undefined : await this.tryLookupHirCache(roundCache, tirSeg, extDeps, effectiveDeclHashes, hirEnvHash(modKey), envFacts);
       if (hirHit !== undefined) {
         hirCacheHits++;
         hirByModule.set(modKey, hirHit.hirSeg);
@@ -1064,6 +1081,7 @@ export class FrontendSession {
           tirSeg: tirByModule.get(modKey)!,
           program: index,
           verifyFull,
+          expands: expands.has(modKey),
           file: modInfo?.filePath ?? (modKey as string),
           origLineStarts: modInfo?.origLineStarts,
           origBytes: modInfo?.origBytes,
@@ -1104,7 +1122,7 @@ export class FrontendSession {
             macroRequests,
             reply.macroInputs,
             effectiveDeclHashes,
-            hirEnvHash,
+            hirEnvHash(modKey),
             metadata,
           );
       }
@@ -1174,7 +1192,7 @@ export class FrontendSession {
         const modKey = orderedModuleKeys[i]!;
         // a changed std binding environment re-lowered every module, a stale envelope or macro input its module: not reused as is
         if (
-          hirEnvHash === prevHirEnvHash &&
+          hirEnvHash(modKey) === prevHirEnvHash?.(modKey) &&
           !staleEntries.has(modKey) &&
           roundSummary.reusedTirModules.has(modKey) &&
           roundSummary.reusedHirModules.has(modKey)
@@ -1185,7 +1203,7 @@ export class FrontendSession {
     }
 
     this.sessionOpts.onPhase?.("finalize");
-    // Macro finalize: gather each module's SEC_COLLECTIONS in initOrder, synthesize a <pkg>:$finalize prelude module per macro package and lower it to HIR.
+    // Macro finalize: gather each module's SEC_COLLECTIONS in initOrder, synthesize a prelude module for each macro file with a `finalize` and lower it to HIR.
     const preludeModules: ModuleKey[] = [];
     if (this.host.workers.hasMacroFinalizers === true && typeof this.host.workers.finalizeMacros === "function") {
       const collections = gatherCollections(orderedModuleKeys, orderedHirModules);
@@ -1199,7 +1217,6 @@ export class FrontendSession {
           verifyFull,
           file: finMod as string,
           platformConsts,
-          validateRegExp: this.host.validateRegExp,
           stdBind,
           libModules,
           sharedHir: useShared,
@@ -1235,12 +1252,8 @@ export class FrontendSession {
       }
     }
 
-    const hasMacros =
-      (this.macros.macroRegistry !== undefined && this.macros.macroRegistry.size > 0) ||
-      (this.macros.macroImportTriggers !== undefined && this.macros.macroImportTriggers.size > 0) ||
-      (this.macros.macroDecorators !== undefined && this.macros.macroDecorators.length > 0);
     let macroAddedImports = false;
-    if (hasMacros) {
+    if (expands.size > 0) {
       for (let i = 0; i < orderedModuleKeys.length; i++) {
         const m = orderedModuleKeys[i]!;
         const hir = orderedHirModules.get(m);

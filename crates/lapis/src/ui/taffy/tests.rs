@@ -60,9 +60,8 @@ fn pad(u: &mut Ui, h: i64, v: f64) {
 #[test]
 fn style_access_borrows_the_resolved_style() {
     let mut u = Ui::default();
-    let h = el(&mut u, 0);
-    let i = u.index(h);
-    assert!(std::ptr::eq(u.cs(i), u.props_at(i)));
+    let (a, b) = (el(&mut u, 0), el(&mut u, 0));
+    assert!(std::ptr::eq(u.props_at(u.index(a)), u.props_at(u.index(b))));
 }
 
 #[test]
@@ -418,7 +417,7 @@ impl Rng {
     }
 }
 
-/// Random trees and random edits: every incremental Taffy layout equals a fresh layout (LITH_UI_LAYOUT_VERIFY panics on
+/// Random trees and random edits: every incremental Taffy layout equals a fresh layout (LITH_UI_DEBUG=layout-verify panics on
 /// a difference) and equals the layout of the same tree built from scratch in a new session (the layout-random guarantee).
 #[test]
 fn incremental_equals_fresh_on_random_edits() {

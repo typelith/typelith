@@ -158,7 +158,7 @@ function parseCacheLine(stderrText) {
 }
 
 describe("single-entry lith check TIR cache", () => {
-  it("hits 100% of TIR entries on the second single-entry run, writes 0 new entries, and passes LITH_CACHE_VERIFY=1", async (t) => {
+  it("hits 100% of TIR entries on the second single-entry run, writes 0 new entries, and passes LITH_VERIFY=cache", async (t) => {
     const tmp = mkdtempSync(join(tmpdir(), "lith-single-entry-tir-"));
     t.after(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -178,7 +178,7 @@ describe("single-entry lith check TIR cache", () => {
         ...baseHost,
         env: (k) => {
           if (k === "LITH_TIMING") return "1";
-          if (k === "LITH_CACHE_VERIFY") return verify ? "1" : undefined;
+          if (k === "LITH_VERIFY") return verify ? "cache" : undefined;
           return baseHost.env(k);
         },
         stderr: (s) => { stderrText += s; },
@@ -212,7 +212,7 @@ describe("single-entry lith check TIR cache", () => {
     assert.equal(warm.hirWrites, 0, "second single-entry run must write 0 new HIR cache entries");
 
     const verified = await runCheck(true);
-    assert.equal(verified.code, 0, `LITH_CACHE_VERIFY=1 failed:\n${verified.stderrText}`);
+    assert.equal(verified.code, 0, `LITH_VERIFY=cache failed:\n${verified.stderrText}`);
   });
 
   it("misses TIR cache when a semantically relevant compiler option changes between real tsconfigs", async (t) => {
@@ -281,7 +281,7 @@ describe("single-entry lith check TIR cache", () => {
         ...baseHost,
         env: (k) => {
           if (k === "LITH_TIMING") return "1";
-          if (k === "LITH_CACHE_VERIFY") return verify ? "1" : undefined;
+          if (k === "LITH_VERIFY") return verify ? "cache" : undefined;
           return baseHost.env(k);
         },
         stderr: (s) => { stderrText += s; },
@@ -315,7 +315,7 @@ describe("single-entry lith check TIR cache", () => {
     assert.equal(warm.hirWrites, 0);
 
     const verified = await runSingleEntry(true);
-    assert.equal(verified.code, 0, `LITH_CACHE_VERIFY=1 failed:\n${verified.stderrText}`);
+    assert.equal(verified.code, 0, `LITH_VERIFY=cache failed:\n${verified.stderrText}`);
 
     // Real config change in the inherited tsconfig.json must miss TIR cache on the same single-entry command.
     writeTsconfig({ noUnusedLocals: true });

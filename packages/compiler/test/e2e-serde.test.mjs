@@ -137,14 +137,16 @@ function runMatrix(): void {
 class ShiftReader implements SerdeReader {
   value: number;
   constructor(s: string) { this.value = Number(s) + 1; }
-  readF64(): number { return this.value; }
+  readFloat(_bits: 32 | 64): number { return this.value; }
   tag(): number { return 3; }
   saveMark(): number { return 0; }
   restoreMark(_m: number): void {}
   skip(): void {}
   readNull(): null { throw new Error(); }
   readBool(): boolean { throw new Error(); }
-  readBigInt(): bigint { throw new Error(); }
+  readInteger(bits: 8 | 16 | 32, signed: boolean): number;
+  readInteger(bits?: 64, signed?: boolean): bigint;
+  readInteger(_bits?: number): number | bigint { throw new Error(); }
   readString(): string { throw new Error(); }
   readBytes(): Uint8Array { throw new Error(); }
   openArray(): number { throw new Error(); }
@@ -157,9 +159,11 @@ class ShiftReader implements SerdeReader {
 const events: string[] = [];
 class ShiftWriter implements SerdeWriter<string> {
   output = "";
-  writeF64(n: number): void { this.output = String(n - 1); }
+  writeFloat(n: number, _bits: 32 | 64): void { this.output = String(n - 1); }
   writeString(_s: string): void { throw new Error(); }
-  writeBigInt(_n: bigint): void { throw new Error(); }
+  writeInteger(n: number, bits: 8 | 16 | 32, signed: boolean): void;
+  writeInteger(n: bigint, bits?: 64, signed?: boolean): void;
+  writeInteger(_n: number | bigint): void { throw new Error(); }
   writeNull(): void { throw new Error(); }
   writeBool(_v: boolean): void { throw new Error(); }
   writeBytes(_b: Uint8Array): void { throw new Error(); }
@@ -640,7 +644,7 @@ test("release emits one field handler and one missing-field check for 30 require
   const units = emitDevUnits(fe, { layoutHash: 1n, layoutSymbol: "lith_layout_v1", abi: checkoutAbi }, releaseLowering());
   const lines = key => units.find(u => u.name === sym.moduleUnit(key)).llText.split("\n");
   const main = lines("demo:main.ts");
-  for (const def of ["std:src/lith/serde-api.ts#__fieldError", "std:src/serialization/json.ts#__jsonMissingField"]) {
+  for (const def of ["std:src/lith/serde-api.ts#__fieldError", "std:src/lith/serde-json.ts#__jsonMissingField"]) {
     const symbol = sym.fn(def);
     assert.equal(main.filter(line => line.includes("call ") && line.includes(symbol)).length, 1, def);
   }

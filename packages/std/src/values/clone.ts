@@ -1,5 +1,5 @@
-import { detachClone, objectOwnKeys, objectGetOwn, type Detached } from "lith:internal:runtime";
-import { arr, is, str } from "lith:internal:core";
+import { detachClone, objectOwnKeys, objectGetOwn, workerPostParent, workerThreadId, type Detached } from "lith:internal:runtime";
+import { arr, const as abi, is, str } from "lith:internal:core";
 // structuredClone (HTML §2.7.3 StructuredSerialize / Deserialize in one pass). The lib declares it
 // `structuredClone<T>(value: T): T`; the frontend checks the result against T at the call (like `as T`: a mismatch
 // throws a TypeError).
@@ -25,10 +25,10 @@ import { arr, is, str } from "lith:internal:core";
 import { DOMException, Error, EvalError, RangeError, ReferenceError, SyntaxError, TypeError, URIError } from "./errors.js";
 import { Map, Set, __isMap, __isSet } from "../collections/collections.js";
 import { __PlatformObject } from "./platform.js";
-import { __objKeys, __objSet, __objValue } from "./object.js";
+import { __objKeys, __objSet, __objValue, __rt_spreadSet } from "./object.js";
 import { ArrayBuffer, DataView, SharedArrayBuffer, __TypedArray, __sharedAlias, type __BufferLike } from "../binary/buffer.js";
 import { typedView } from "../binary/buffer-codec.js";
-import { __rt_toString } from "./core.js";
+import { __isPrimitive, __rt_toString } from "./core.js";
 
 function cannotClone(v: unknown): never {
   throw new DOMException(__rt_toString(is.function(v) ? "function" : v) + " could not be cloned.", "DataCloneError");
@@ -105,16 +105,7 @@ class Cloner {
 
   // The serialization keeps the name only for the standard kinds (others become "Error"), the message and the cause.
   error(e: Error): unknown {
-    const name = e.name;
-    const msg = e.message;
-    let out: Error;
-    if (str.equals(name, "TypeError")) out = new TypeError(msg);
-    else if (str.equals(name, "RangeError")) out = new RangeError(msg);
-    else if (str.equals(name, "SyntaxError")) out = new SyntaxError(msg);
-    else if (str.equals(name, "ReferenceError")) out = new ReferenceError(msg);
-    else if (str.equals(name, "EvalError")) out = new EvalError(msg);
-    else if (str.equals(name, "URIError")) out = new URIError(msg);
-    else out = new Error(msg);
+    const out = standardError(e.name, e.message);
     this.memo.set(e, out);
     out.stack = e.stack;
     if (e.cause !== undefined) out.cause = this.clone(e.cause);
@@ -141,6 +132,79 @@ export function __detach(value: unknown): Detached {
     if (e instanceof TypeError) cannotClone(value);
     throw e;
   }
+}
+
+// ---- what nothing caught in a Worker --------------------------------------------------------
+
+/** A new error of a standard kind, with the properties of `own`; the other kinds become Error. */
+function standardError(name: string, message: string, own?: Record<string, unknown>): Error {
+  switch (name) {
+    case "TypeError": return withOwn(new TypeError(message), own);
+    case "RangeError": return withOwn(new RangeError(message), own);
+    case "SyntaxError": return withOwn(new SyntaxError(message), own);
+    case "ReferenceError": return withOwn(new ReferenceError(message), own);
+    case "EvalError": return withOwn(new EvalError(message), own);
+    case "URIError": return withOwn(new URIError(message), own);
+    default: return withOwn(new Error(message), own);
+  }
+}
+/** Each call passes a new object of a known class: so the compiler knows which members these names can hide, though not the names (shadow-writes.ts). */
+function withOwn(error: Error, own: Record<string, unknown> | undefined): Error {
+  // Defined, not assigned: a name such as toString hides the method, as in the Worker.
+  if (own !== undefined) for (const key of __objKeys(own)) __rt_spreadSet(error, key, own[key], -1);
+  return error;
+}
+type ErrorParts = [name: string, message: string, stack: string | undefined, own: Record<string, unknown>];
+/** The errors along `cause`, and what the last of them has as its cause; without an error, the value. */
+type Uncaught = [errors: ErrorParts[], rest: unknown];
+
+/**
+ * What nothing caught, on its way to the parent. An error goes as its parts: an instance of a class does not cross to another program, as from
+ * a macro to the compiler. The parts also hold what a class and a program add to an error, which a structured clone drops.
+ */
+function uncaught(value: unknown): Uncaught {
+  const seen: unknown[] = [], errors: ErrorParts[] = [];
+  while (value instanceof Error) {
+    if (seen.includes(value)) return [errors, undefined]; // a circle ends here
+    const own: Record<string, unknown> = {}, keys = __objKeys(value);
+    for (let i = 0; i < arr.len(keys); i++) {
+      const item = __objValue(value, keys, i);
+      if (__isPrimitive(item)) own[arr.get(keys, i) as string] = item;
+    }
+    seen.push(value);
+    errors.push([__rt_toString(value.name), __rt_toString(value.message), value.stack, own]);
+    value = value.cause;
+  }
+  return [errors, value];
+}
+/** The value that such a message brings. */
+export function __uncaughtOf(message: unknown): unknown {
+  const [errors, rest] = message as Uncaught;
+  let value = rest;
+  for (let i = errors.length - 1; i >= 0; i--) {
+    const [name, text, stack, own] = errors[i]!;
+    const error = standardError(name, text, own);
+    if (error.name !== name) error.name = name;
+    error.stack = stack;
+    if (value !== undefined) error.cause = value;
+    value = error;
+  }
+  return value;
+}
+/** The backend calls it with what nothing caught, in a program that reaches lith:worker (reportFn). True: the parent gets it, and nothing is printed here. */
+export function __rt_workerUncaught(value: unknown): boolean {
+  if (workerThreadId() === 0) return false;
+  try {
+    const message = uncaught(value);
+    let copy: Detached;
+    try { copy = __detach(message); } catch {
+      if (message[0].length === 0) return false; // the parent hears only that the Worker ended
+      message[1] = undefined; // a cause that cannot be copied
+      copy = __detach(message);
+    }
+    workerPostParent(abi.STATUS_EXCEPTION, copy);
+    return true;
+  } catch { return false; } // an accessor of the program throws, or the parent has ended
 }
 
 export {

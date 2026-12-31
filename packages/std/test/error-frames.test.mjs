@@ -44,14 +44,19 @@ outer().catch((error: unknown) => {
 setTimeout(() => { throw new Holder().run(2); }, 1);
 `;
 
-function output(...flags) {
+/** Builds and runs main.ts, the first of `sources`; a second one is worker.ts. */
+function run(sources, ...flags) {
   using dir = mkdtempDisposableSync(join(tmpdir(), "error-frames-"));
   const main = join(dir.path, "main.ts"), program = join(dir.path, "main");
   // The files are named from the package, which would otherwise be one that lies above the temporary directory.
   writeFileSync(join(dir.path, "package.json"), '{"name":"error-frames","type":"module"}');
-  writeFileSync(main, SOURCE);
+  sources.forEach((source, i) => writeFileSync(join(dir.path, ["main.ts", "worker.ts"][i]), source));
   execFileSync(nativeLith(), ["build", ...flags, main, "-o", program], { stdio: ["ignore", "ignore", "inherit"] });
-  const { status, stdout, stderr } = spawnSync(program, { encoding: "utf8" });
+  return spawnSync(program, { encoding: "utf8" });
+}
+
+function output(...flags) {
+  const { status, stdout, stderr } = run([SOURCE], ...flags);
   assert.equal(status, 1); // of the last error, which nobody catches
   return stdout + stderr;
 }
@@ -83,7 +88,6 @@ true false
 Uncaught Error: called
     at Holder.run (main.ts:9:68)
     at $arrow1 (main.ts:34:26)
-    at __addTimer.$arrow0 (src/async/timers.ts:33:7)
 `;
 
 test("an error is printed with the frames that led to `new`", () => {
@@ -97,4 +101,39 @@ test("a release build has the same frames, those of functions that were copied i
 test("without line tables only the header is printed", () => {
   assert.equal(output("--no-line-tables").split("\n")[0], "[RangeError: bad]");
   assert.doesNotMatch(output("--no-line-tables"), / at /);
+});
+
+const JOBS = `function inCallback(): void {
+  console.log(new Error("then").stack);
+}
+async function afterAwait(): Promise<void> {
+  await 1;
+  [0].forEach((): void => console.log(new Error("forEach").stack));
+  await Promise.resolve().then(inCallback);
+  queueMicrotask((): void => console.log(new Error("microtask").stack));
+  setTimeout((): void => console.log(new Error("timer").stack), 0);
+}
+afterAwait();
+`;
+
+const IN_WORKER = `import { Worker } from "lith:worker";
+new Worker(new URL("./worker.ts", import.meta.url));
+`;
+
+test("behind the frames of the program neither the job runner of the library nor the thread of a worker is listed", () => {
+  for (const [sources, own] of [[[JOBS], /main\.ts:\d+:\d+/], [[IN_WORKER, JOBS], /worker\.ts:\d+:\d+/]]) for (const flags of [[], ["--release"]]) {
+    const printed = run(sources, ...flags).stdout;
+    const stacks = printed.trim().split(/^(?=Error: )/m);
+    assert.equal(stacks.length, 4, printed);
+    for (const stack of stacks) assert.match(stack.trimEnd().split("\n").at(-1), own, printed);
+  }
+});
+
+test("the parent of a worker gets the frames of what nothing caught there", () => {
+  const listening = IN_WORKER.trimEnd().replace(/;$/, `.on("error", error => { console.log((error as Error).stack); });\n`);
+  for (const flags of [[], ["--release"]]) {
+    const { status, stdout, stderr } = run([listening, 'function deep(): never { throw new RangeError("bad"); }\ndeep();\n'], ...flags);
+    assert.deepEqual([status, stderr], [0, ""]);
+    assert.match(stdout, /^RangeError: bad\n    at deep \(worker\.ts:1:\d+\)\n    at <init> \(worker\.ts:2:\d+\)\n$/);
+  }
 });

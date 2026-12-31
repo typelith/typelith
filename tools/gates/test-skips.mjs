@@ -16,13 +16,12 @@ const PLATFORM = [
 ];
 const ENVIRONMENT = [
   // Android: an emulator, the SDK, Google services
-  /^NOT RUN: (?:ANDROID_SERIAL is not set|no Android emulator|no JDK|needs LITH_ANDROID_JAR|emulator below API)\b/,
+  /^NOT RUN: (?:ANDROID_SERIAL is not set|no Android emulator|no JDK|needs ANDROID_HOME|emulator below API)\b/,
   /^NOT RUN: (?:Android emulator AVD|AOSP emulator)\b/,
   /^NOT RUN: real decoder support and screen colours require testing on physical phones\b/,
   // Linux desktop: a session, its services and mock hardware
   /^NOT RUN: no (?:Xvfb|xdg-desktop-portal|gnome-keyring-daemon|gnome-shell|fprintd|umockdev-run|sway|swaymsg|wtype|xdotool|xwininfo|xclip|wl-copy|wl-paste|stalonetray|snixembed|secret-tool|bluetoothd|dunst|NetworkManager|UPower|GeoClue2|org\.freedesktop\.timedate1)\b/,
   /^NOT RUN: this host has a real accelerometer\b/,
-  /^NOT RUN: no (?:deterministic position source|compositor portal backend)\b/,
   // The debugger
   /^NOT RUN: no lldb\b/,
   // Rust tests: a GPU driver, fonts, the keyboard and Wayland libraries

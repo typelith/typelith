@@ -191,8 +191,8 @@ function coffView(d: Uint8Array) {
   return { start, end, big, symoff: u32(d, big ? 48 : 8), nsyms: u32(d, big ? 52 : 12), entry: big ? 20 : 18 };
 }
 
-/** Both consumers must resolve extended numbering before walking the section table. */
-function elfView(d: Uint8Array) {
+/** Every reader must resolve extended numbering before walking the section table. */
+export function elfView(d: Uint8Array) {
   const elf32 = d[4] === 1;
   const start = elf32 ? u32(d, 32) : u64(d, 40);
   const fields = elf32 ? 46 : 58;

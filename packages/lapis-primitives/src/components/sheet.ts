@@ -13,7 +13,7 @@ import { elementChildren, motionValue } from '@lapisui/core/bridge';
 import { batch, defer, effect, signal } from '@lapisui/core/signals';
 import { Dialog, closeDialog, dialogContent } from './dialog.js';
 import type { DialogContentProps, DialogProps } from './dialog.js';
-import { currentHost, later } from './shared.js';
+import { currentHost, later, need } from './shared.js';
 
 export type SheetDirection = 'bottom' | 'top' | 'left' | 'right';
 export interface SheetProgress {
@@ -124,8 +124,7 @@ function Content(p: SheetContentProps): Child {
   return later(() => content(p));
 }
 function content(p: SheetContentProps): Child {
-  const s = SheetContext.value;
-  if (s === undefined) throw new Error('Sheet.Popup must be inside <Sheet>');
+  const s = need(SheetContext.value, 'Sheet.Popup', '<Sheet>');
   const host = currentHost(), closeSheet = closeDialog('Sheet.Popup');
   let start = 0, pointer = -1, last = 0, lastTime = 0, velocity = 0;
   s.leaving = false; s.measured(0, 0);

@@ -788,13 +788,13 @@ impl Ui {
     /// itself a paragraph owner or span. Any content is inline: text nodes, nested `Text` / `Link` (spans) and
     /// any other element (an inline component).
     pub(crate) fn is_para_owner(&self, i: u32) -> bool {
-        self.kind_of(i) == K_TEXT_EL && self.cs(i).display as u32 == 0 && !self.in_paragraph(self.link(0, i))
+        self.kind_of(i) == K_TEXT_EL && self.props_at(i).display as u32 == 0 && !self.in_paragraph(self.link(0, i))
     }
 
     /// Element `p` is a paragraph owner or an inline span (its `Text` children are spans).
     fn in_paragraph(&self, mut p: u32) -> bool {
         while p != 0 && self.kind_of(p) == K_TEXT_EL {
-            if self.cs(p).display as u32 == 0 {
+            if self.props_at(p).display as u32 == 0 {
                 return true;
             }
             p = self.link(0, p);
@@ -845,7 +845,7 @@ impl Ui {
 
     /// Properties an inline span ignores (block-level and paragraph-level fields); one warning per field and node.
     pub(crate) fn check_inline_span(&mut self, i: u32) {
-        let s = self.cs(i);
+        let s = self.props_at(i);
         let mut bad: Vec<&str> = vec![];
         if s.mask & (B_W | B_H) != 0 || s.mask2 & (C_MINW | C_MAXW | C_MINH | C_MAXH) != 0 {
             bad.push("width / height");
@@ -931,7 +931,7 @@ impl Ui {
                     ch.owners.push((idx, 1));
                 } else if k != K_TEXT_EL && !self.hidden_at(c) {
                     // an inline component: one U+FFFC, sized by the layout backend; its subtree is its own
-                    let s = self.cs(c);
+                    let s = self.props_at(c);
                     let (valign, valign_len) = if s.mask4 & T_VERTICALALIGN != 0 { (s.vertical_align, s.vertical_align_len) } else { (0, 0.0) };
                     let k = atoms.len() as u32;
                     atoms.push(Atom { node: c, at: 0, parent: bx, valign, valign_len });
@@ -948,7 +948,7 @@ impl Ui {
                     let fid = self.font_id(f);
                     let [a, d] = self.font_metrics(f[0], f[2]);
                     let e = edges(self, c);
-                    let s = self.cs(c);
+                    let s = self.props_at(c);
                     let (valign, valign_len) = if s.mask4 & T_VERTICALALIGN != 0 { (s.vertical_align, s.vertical_align_len) } else { (0, 0.0) };
                     let b = boxes.len() as u32;
                     boxes.push(IBox {

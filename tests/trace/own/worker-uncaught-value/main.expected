@@ -1,0 +1,18 @@
+syntax SyntaxError Expected property name or '}' in JSON at position 1 (line 1 column 2) true undefined undefined
+syntax exit 1
+class Missing a file is missing false E_MISSING undefined
+class exit 1
+cause Error outer false undefined inner
+cause exit 1
+text "only a text"
+text exit 1
+object {"reason":["a",1]}
+object exit 1
+rejection TypeError nobody waits false undefined undefined
+rejection exit 1
+timer Error later false undefined undefined
+timer exit 1
+undefined undefined
+undefined exit 1
+plain TypeError thrown by a module without imports
+plain exit 1

@@ -16,6 +16,7 @@ import { InMemoryFrontendCacheStore, InlineSerialWorkerPool, NoopMacroRunner, cr
 import { viewUint8 } from "../src/hir/ids.ts";
 import { DriverFrontendPool } from "../src/driver/workers/fe-pool.ts";
 import { prepareMacros } from "../src/driver/frontend.ts";
+import { ProjectMacros } from "../src/driver/project-macros.ts";
 import { createNodeCliHost } from "../../host-node/src/cli-host.mjs";
 import { createNodeReadonlyFs } from "../../host-node/src/frontend-host.mjs";
 import { openChecker } from "../../../tools/lib/checker.mjs";
@@ -190,10 +191,10 @@ function files(state) {
 
 function openSession(dir, cache, macros) {
   const checker = openChecker(dir);
-  const workers = macros === undefined ? new InlineSerialWorkerPool() : new DriverFrontendPool(undefined, macros.expander);
+  const workers = macros === undefined ? new InlineSerialWorkerPool() : new DriverFrontendPool(undefined, macros);
   return createFrontendSession({ tsconfigPath: join(dir, "tsconfig.json"), stdRoot: STD_ROOT },
     { fs: createNodeReadonlyFs(), checker, cache, workers, macros: new NoopMacroRunner() },
-    { stdClosure: true, ...(macros && { macroImplHash: macros.macroImplHash, macroRegistry: macros.expander.registry }) });
+    { stdClosure: true, macroSource: macros });
 }
 
 /** What a compilation said and made: one entry per diagnostic list and per segment. */
@@ -340,13 +341,12 @@ it("edits of a macro and of what it imports: the shared cache gives what the mac
   const macro = "app/node_modules/mark-macro", other = "app/node_modules/mark-lib/index.ts";
   const parts = {
     entry: (n) => put(`${macro}/macro.ts`, 'import { helper } from "./helper.ts";\n' +
-      `export function macro(ctx: any): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), "entry${n}-" + helper())); }\n`),
+      `import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const mark = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), "entry${n}-" + helper())); }\n`),
     helper: (n) => put(`${macro}/helper.ts`, `import { other } from "../mark-lib/index.ts";\nexport const helper = (): string => "helper${n}-" + other;\n`),
     other: (n) => put(other, `export const other = "other${n}";\n`),
   };
-  put(`${macro}/package.json`, JSON.stringify({ name: "mark-macro", type: "module", exports: { "./api": "./api.ts" },
-    lith: { macro: { entry: "./macro.ts", triggers: ["mark-macro:api.ts#mark"] } } }));
-  put(`${macro}/api.ts`, 'export function mark(): string { return ""; }\n');
+  put(`${macro}/package.json`, JSON.stringify({ name: "mark-macro", type: "module", exports: { "./api": "./api.ts" } }));
+  put(`${macro}/api.ts`, 'export { mark } from "./macro.js" with { type: "macro" };\n');
   put("app/package.json", JSON.stringify({ name: "demo", type: "module", dependencies: { "mark-macro": "0.0.0" } }));
   put("app/tsconfig.json", JSON.stringify({ extends: LITH_TSCONFIG, compilerOptions: { moduleResolution: "bundler", moduleDetection: "force" }, files: ["main.ts"] }));
   put("app/main.ts", 'import { mark } from "mark-macro/api";\nconsole.log(mark());\n');
@@ -357,7 +357,8 @@ it("edits of a macro and of what it imports: the shared cache gives what the mac
     // every edit once, then every edit taken back
     for (const [name, form] of [[], ...shuffled(names.map((n) => [n, 1]), pick), ...shuffled(names.map((n) => [n, 0]), pick)]) {
       if (name !== undefined) parts[name](state[name] = form);
-      const macros = await prepareMacros(host, join(app, "tsconfig.json"), undefined, undefined, 1, undefined, {}, false, true, false, undefined);
+      const macros = new ProjectMacros(({ file, moduleKey, exports }) => ({ name: moduleKey, dir: join(dir, macro), entry: file, exports, options: undefined }),
+        (packages) => prepareMacros(host, join(app, "tsconfig.json"), packages, undefined, undefined, 1, undefined, {}, false, true, false, undefined), () => 0);
       try {
         const got = await once(app, shared, macros), want = `entry${state.entry}-helper${state.helper}-other${state.other}`;
         assert.equal(got.get("diagnostics"), "", got.get("exception"));

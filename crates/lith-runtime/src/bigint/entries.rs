@@ -13,7 +13,7 @@ use lith_abi::*;
 
 use crate::object::entry;
 
-/// Boxed BigInt allocations, for the fast-path evidence (LITH_GC_STATS and tests).
+/// Boxed BigInt allocations, for the fast-path evidence (`LITH_GC=stats` and tests).
 static ALLOCATIONS: AtomicU64 = AtomicU64::new(0);
 
 #[inline]

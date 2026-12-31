@@ -22,7 +22,7 @@ const PACKAGES = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 export const SOURCE_GROUPS = {
   // The `tir` and `hir` records are written and read by driver/cache: a change of their layout has to miss the old ones.
   fe: ["compiler/src/fe", "compiler/src/hir", "compiler/src/emit/ir/m5-abi.gen.ts", "compiler/src/util/target.ts",
-    ...["cache/frontend-store.ts", "cache/record-reader.ts", "cache/keys.ts", "cache/store.ts", "workers/macro-worker-program.ts"].map(f => `compiler/src/driver/${f}`)],
+    ...["cache/frontend-store.ts", "cache/record-reader.ts", "cache/keys.ts", "cache/store.ts", "environment.ts", "workers/macro-worker-program.ts"].map(f => `compiler/src/driver/${f}`)],
   // L5 resolves objects before LLVM text exists, so its version covers M1–M5 as well.
   llvm: ["compiler/src", "llvm/src"],
 };
@@ -35,10 +35,16 @@ const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 export const treeMemoStats = { fileReads: 0 };
 const memoTree = statMemo({
   stat: (path) => statSync(path),
-  read: (path) => { try { return readFileSync(path, "utf8"); } catch { return undefined; } },
+  read: (path) => {
+    try {
+      // as host-native: a record of a directory that others could write is not believed
+      const held = statSync(join(path, "..", "..")), uid = process.getuid?.();
+      return uid !== undefined && (held.uid !== uid || held.mode & 0o022) ? undefined : readFileSync(path, "utf8");
+    } catch { return undefined; }
+  },
   write: (path, text) => {
     try {
-      mkdirSync(dirname(path), { recursive: true });
+      mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
       writeFileAtomicSync(path, text);
     } catch { /* a cache root that cannot be written costs only the record */ }
   },
@@ -46,7 +52,7 @@ const memoTree = statMemo({
   now: () => Date.now(),
 }, () => {
   try {
-    return join(defaultCacheDir(), "host-hashes");
+    return join(defaultCacheDir(), "lith-tier0", "host-hashes");
   } catch {
     return undefined;
   }

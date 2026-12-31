@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
 
+import { macrosOf } from "./support/macro.mjs";
 import { logicalMacroOptions, macroInputPath, physicalMacroInput } from "../../compiler/src/fe/macro-input.ts";
 import { resolveTextResource } from "../../compiler/src/fe/spec/resources.ts";
 import { buildFont, APP_SANS } from "../../../tests/lapis/assets-app/gen-fonts.mjs";
@@ -56,7 +57,7 @@ async function loadWithPathFlavor(flavor) {
       import(new URL(`lith-macro.js${query}`, DIST_DIR).href),
       import(pathUrl),
     ]);
-    return { theme, assets, lithMacro, injectedPath };
+    return { theme, assets, lithMacro: macrosOf(lithMacro), injectedPath };
   } finally {
     hooks.deregister();
   }

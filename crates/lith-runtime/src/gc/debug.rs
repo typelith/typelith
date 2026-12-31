@@ -11,7 +11,8 @@ use crate::{
     heap::Heap,
     platform::{io, memory, time},
 };
-use std::{collections::VecDeque, vec::Vec};
+use lith_core::words::Words;
+use std::{collections::VecDeque, sync::OnceLock, vec::Vec};
 use lith_abi::*;
 
 pub const STRESS: u32 = 1;
@@ -170,57 +171,34 @@ impl Default for DebugState {
         Self::new()
     }
 }
-/// The variable's bytes (`std::env::var_os`).
-fn env(name: &str) -> Option<Vec<u8>> {
-    std::env::var_os(name).map(|value| value.into_encoded_bytes())
-}
 /// Must not race environment mutation (same process-start contract as libc).
 pub unsafe fn configure(heap: &mut Heap) {
+    static WORDS: OnceLock<Words> = OnceLock::new();
+    let words = WORDS.get_or_init(|| Words::read("LITH_GC", "stress verify verify-stack= verify-candidates near-trap nofree trace stats pad="));
     let mut flags = 0;
-    for (name, flag) in [
-        ("LITH_GC_STRESS", STRESS),
-        ("LITH_GC_VERIFY", VERIFY),
-        ("LITH_NOFREE", NOFREE),
-        ("LITH_GC_TRACE", TRACE),
-        ("LITH_GC_VERIFY_CANDIDATES", VERIFY_CANDIDATES),
-        ("LITH_GC_NEAR_TRAP", NEAR_TRAP),
+    for (word, flag) in [
+        ("stress", STRESS),
+        ("verify", VERIFY),
+        ("nofree", NOFREE),
+        ("trace", TRACE),
+        ("stats", STATS),
+        ("verify-candidates", VERIFY_CANDIDATES),
+        ("near-trap", NEAR_TRAP),
     ] {
-        if env(name).as_deref() == Some(b"1") {
+        if words.has(word) {
             flags |= flag;
         }
     }
-    if env("LITH_GC_STATS").is_some() {
-        flags |= STATS;
-    }
-    let mut interval = 0usize;
-    if let Some(bytes) = env("LITH_GC_VERIFY_STACK") {
-        for b in bytes {
-            if !b.is_ascii_digit() {
-                break;
-            }
-            interval = interval
-                .saturating_mul(10)
-                .saturating_add((b - b'0') as usize);
-        }
-    }
+    let interval = words.number("verify-stack=").unwrap_or(0) as usize;
     if interval != 0 {
         flags |= VERIFY_STACK;
     }
     heap.gc.debug.stack_interval = interval;
     set_flags(heap, flags);
-    startup_padding(heap);
+    startup_padding(heap, words.number("pad=").unwrap_or(0));
 }
 
-unsafe fn startup_padding(heap: &mut Heap) {
-    let Some(bytes) = env("LITH_GC_PAD_BYTES") else {
-        return;
-    };
-    if !bytes.iter().all(u8::is_ascii_digit) {
-        return;
-    }
-    let Ok(length) = core::str::from_utf8(&bytes).unwrap().parse::<u32>() else {
-        return;
-    };
+unsafe fn startup_padding(heap: &mut Heap, length: u32) {
     if length != 0 {
         use super::count::{self, Birth};
         let string = crate::object::string::new_ascii(heap, length, Birth::NoZct);

@@ -27,7 +27,7 @@ import {
 } from "../flags.gen.ts";
 import * as q from "lith:native:checker";
 import {
-  DELAYED_AWAITED, DELAYED_INDEX_ACCESS, MACH_F32, MACH_I32, MACH_I64, MACH_U32, MEM_METHOD, MEM_OPTIONAL, MEM_READONLY, OBJ_ADMITS_SHIFT, OBJ_FLAG_CLASS_CTOR, TUP_OPT, TUP_REQ, TUP_REST, TY_ARRAY, TY_BIGINT, TY_BOOLEAN, TY_CLASS,
+  DELAYED_AWAITED, DELAYED_INDEX_ACCESS, MACH_F32, MACH_I32, MACH_I64, MACH_U32, WIDE_INTEGERS, MEM_METHOD, MEM_OPTIONAL, MEM_READONLY, OBJ_ADMITS_SHIFT, OBJ_FLAG_CLASS_CTOR, TUP_OPT, TUP_REQ, TUP_REST, TY_ARRAY, TY_BIGINT, TY_BOOLEAN, TY_CLASS,
   TY_FUNC, TY_IFACE, TY_LIT, TY_NEVER, TY_NULL, TY_NUMBER, TY_OBJECT, TY_OBJECT_KW, TY_STRING, TY_TPARAM, TY_TUPLE, TY_UNDEFINED, TY_UNKNOWN, TY_VOID,
 } from "../../../hir/types/type-tags.ts";
 import { brandParts, brandPrimitive, primitiveAdmissions } from "../brand.ts";
@@ -440,6 +440,11 @@ export class Types {
 
   private intersection(t: Type): number {
     const c = this.u.c, w = this.u.types, name = (): string => typeText(c, t);
+    const wide = this.scalarName(t);
+    if (wide === WIDE_INTEGERS.i64 || wide === WIDE_INTEGERS.u64) {
+      const big = w.prim(TY_BIGINT);
+      return w.indexed(w.object([{ name: wide, flags: 0, type: big, symbol: 0 }], [], [], 0), w.string(wide), big);
+    }
     if (typeFlags(reducedType(c, t)) & TF_Never) throw this.broken("neverIntersection", name());
     if (brandParts(c, t) !== undefined) {
       const primitive = brandPrimitive(c, t);
@@ -502,11 +507,8 @@ export class Types {
 
   /** The kind of a machine type; 0 for any other type */
   private machine(t: Type): number {
-    const brand = this.scalarBrand(t);
-    if (brand && declarations(brand).length === 1 && this.u.keyOf(declarations(brand)[0]!) === "lith:scalar") {
-      const kind = SCALAR_BRANDS.get(symbolName(brand));
-      if (kind !== undefined) return kind;
-    }
+    const brand = this.scalarBrand(t), scalar = SCALAR_BRANDS.get(this.scalarName(t));
+    if (scalar !== undefined) return scalar;
     let [kind, name] = brand ? this.internalBrand(brand) : [0, ""] as const;
     if (kind === MACH_I64) kind = 0;
     if (kind === 0 && typeFlags(t) & TF_Object && objectFlags(t) & OF_Class) {
@@ -521,10 +523,15 @@ export class Types {
     const brand = INTERNAL_BRANDS.get(symbolName(p));
     return brand !== undefined && declarations(p).every((d) => this.isInternal(d)) ? brand : [0, ""];
   }
-  /** The one property of the object in `number & { … }`; 0 for any other type */
+  /** The brand of a type of lith:scalar, "" for any other type */
+  private scalarName(t: Type): string {
+    const brand = this.scalarBrand(t);
+    return brand && declarations(brand).length === 1 && this.u.keyOf(declarations(brand)[0]!) === "lith:scalar" ? symbolName(brand) : "";
+  }
+  /** The one property of the object in `number & { … }` or `bigint & { … }`; 0 for any other type */
   private scalarBrand(t: Type): Sym {
     const parts = typeFlags(t) & TF_Intersection ? typeMembers(t) : [];
-    const object = parts.length === 2 && parts.some((m) => (typeFlags(m) & TF_Number) !== 0) ? parts.find((m) => (typeFlags(m) & TF_Object) !== 0) : undefined;
+    const object = parts.length === 2 && parts.some((m) => (typeFlags(m) & (TF_Number | TF_BigInt)) !== 0) ? parts.find((m) => (typeFlags(m) & TF_Object) !== 0) : undefined;
     const all = object === undefined ? [] : propertiesOf(this.u.c, object);
     return all.length === 1 ? all[0]! : 0 as Sym;
   }

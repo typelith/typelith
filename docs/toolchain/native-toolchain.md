@@ -15,6 +15,7 @@ This document describes the files `lith` needs to compile and link a program: th
   lib/lith/tsconfig/               base tsconfig that generated projects extend
   lib/lith/compiler/               compiler sources used to build macro workers
   lib/lith/llvm/                   the toolchain's LLVM bindings
+  lib/lith/cache/                  compile cache with the macro programs of the library, only read
   share/lith/release.json          version, the commit of its sources, and its layers
   share/lith/files/                hashes of the installed files
   lib/lith/<rust triple>/          runtime for one target
@@ -26,11 +27,11 @@ This document describes the files `lith` needs to compile and link a program: th
 
 The executable uses `LITH_HOME` if set, else the parent of the directory that holds its real path. The prefix must contain `lib/lith/std`. A copy that follows symbolic links (`cp -RL`) works anywhere. The files of a prefix are only read; `lith` writes to its cache and to the project's `.lith/`.
 
-| Variable | Effect |
-| --- | --- |
-| `LITH_HOME` | Prefix to use |
-| `LITH_LIBLLVM` | Another LLVM library |
-| `LITH_CACHE_DIR` | Cache root |
+The [environment variables](environment.md#toolchain-and-cache) name another prefix, LLVM or cache.
+
+Programs are linked and run out of `lith-tier0` in the root, so on Linux and macOS that directory, which `lith` makes, has to be the user's alone; the root itself is not changed. One that others could write is set aside and the cache starts empty; with one of another user, or one that cannot be closed, the build runs without a cache and says so. On Windows the directory's ACL decides.
+
+The toolchain has a cache of its own in `lib/lith/cache`, with the layout of the user's. It is asked after the user's and never written, and holds the macro programs of the standard library, which would take seconds to compile at their first use. It hits only for the `lith`, runtime and library it was made with. `--no-cache` does without it too, and `LITH_VERIFY=cache` compares with it. A checkout has none.
 
 In a checkout, `node tools/lith-native.mjs prefix` assembles the prefix under `out/toolchain/<triple>/`; see [self-hosting](self-hosting.md).
 
@@ -80,6 +81,20 @@ The archives also carry rows in a manifest section of their objects: the runtime
 ## Allocator and linking
 
 The program is linked from its unit objects, `lithalloc.o`, the selected shards and the system libraries, with `clang` and `lld`. `lithalloc.o` is the program allocator, compiled from `crates/lith-runtime/allocator/system.c`.
+
+On a Mac the allocator and every program are built for macOS 14.0 (`MACOS_MINIMUM` in `packages/compiler/src/util/target.ts`), whatever the machine has. A release is refused when Mach-O code in it needs a newer system.
+
+In the ELF archives each exception table is linked to its function (`SHF_LINK_ORDER`), so that the linker drops both together. The packer sets this in the objects, because `rustc` does not. Whoever links the archives with GNU `ld` needs binutils 2.36 or later.
+
+The archives have no debug information of the runtime: what Rust's standard library and its C code bring is taken out when they are packed, and the crates are built without it. The names of functions stay in the symbol tables, for debuggers, profilers and crash reports, and so do the tables for unwinding. The place in the message of a Rust panic is data of the program and stays too. A program has the line tables of its own TypeScript sources, which `error.stack` reads. To debug the runtime, build the archives with Cargo's setting for their profile; they then keep it, that of the standard library included:
+
+```sh
+CARGO_PROFILE_LITH_DEBUG=line-tables-only node tools/lith-native.mjs archive   # or `full`
+```
+
+A release build then warns that the runtime and the program have different versions of DWARF; that is harmless.
+
+On Windows the archives keep it. A program does not get it there.
 
 ## CPU baseline
 
@@ -144,7 +159,7 @@ A version is a tag that names an OCI index with a manifest for each platform. Ea
 
 | Layer | Content |
 | --- | --- |
-| `lith` | `bin/lith`, the remote ORC library, notices |
+| `lith` | `bin/lith`, the remote ORC library, the [compile cache](self-hosting.md#packing-a-release) for this `lith`, notices |
 | `sdk` | Standard library, base tsconfig, compiler sources and LLVM bindings that macros are compiled with, Android sources. The same on every platform |
 | `runtime` | Manifests, symbol indexes, allocator, licences and `shards/runtime.a` |
 | `runtime-lapis` | `shards/runtime-lapis.a` for Lapis UI programs |
@@ -164,7 +179,6 @@ The `"lith"` object. An unknown key in the project's own object is an error.
 | `editorTypes` | `true`: `lith` keeps `.lith/types.d.ts`, which leads the editor to the declarations of the library in the toolchain in use; `tsconfig.json` includes it |
 | `toolchain` | The toolchain version the project is pinned to |
 | `ffi` | `true` in a package that uses [`lith:ffi`](ffi-and-bindgen.md) |
-| `macro` | This package provides macros |
 | `macros` | Options for installed [macro](../language/macros.md) packages |
 | `commands` | Subcommands this package adds to `lith` |
 | `db` | Settings of `lith db gen`; see [databases](../standard-library/db.md) |

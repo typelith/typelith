@@ -152,7 +152,7 @@ pub struct ValueTable {
     now: f64,
     /// Transaction number applied (low 32 bits)
     pub seq: u32,
-    /// Derived nodes evaluated in the last frame and the time taken (LITH_UI_PERF / microbenchmark)
+    /// Derived nodes evaluated in the last frame and the time taken (LITH_UI_DEBUG=perf / microbenchmark)
     pub evaluated: u32,
 }
 

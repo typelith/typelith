@@ -4,9 +4,9 @@ pub use lapis_host::apple_text::*;
 mod tests {
     use super::*;
 
-    // With LITH_TEXT_DUMP=<dir>, save the bitmap as PGM for a look.
+    // With LITH_SHOTS=<dir>, save the bitmap as PGM for a look.
     fn dump_pgm(name: &str, b: &Bitmap) {
-        if let Ok(dir) = std::env::var("LITH_TEXT_DUMP") {
+        if let Ok(dir) = std::env::var("LITH_SHOTS") {
             let mut v = format!("P5\n{} {}\n255\n", b.w, b.h).into_bytes();
             v.extend_from_slice(&b.px);
             std::fs::write(format!("{dir}/{name}.pgm"), v).unwrap();

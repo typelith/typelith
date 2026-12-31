@@ -1,5 +1,9 @@
 // Test support: assembles ar archives and minimal ELF64 / Mach-O 64 object files by hand (sections only, enough for src/driver/toolchain/archive.ts to read the manifest section).
 
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 export const enc = (s) => new TextEncoder().encode(s);
 
 export function concat(parts) {
@@ -90,4 +94,12 @@ export function ar(members) {
     if (data.length % 2 === 1) parts.push(enc("\n"));
   }
   return concat(parts);
+}
+
+/** An object that defines what rustc's allocator shim does, and one that nobody has listed. */
+export function packageObjects(dir) {
+  const compile = (name, code) => execFileSync("clang", ["-x", "c", "-c", "-", "-o", join(dir, name)], { input: code });
+  compile("shim.o", "void _RNvCs1_7___rustc35___rust_no_alloc_shim_is_unstable_v2(void) {}");
+  compile("other.o", "void other(void) {}");
+  return ["shim.o", "other.o"].map(name => ({ name, data: readFileSync(join(dir, name)) }));
 }

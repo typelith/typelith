@@ -118,7 +118,7 @@ test("a cache that cannot be written costs the entries, not the build; VERIFY st
   const run = async (args, verify) => {
     const host = createNodeCliHost(); // one host is one process
     let err = "";
-    const code = await runCli({ ...host, env: (k) => k === "LITH_CACHE_VERIFY" ? verify : host.env(k), stderr: (s) => { err += s; } },
+    const code = await runCli({ ...host, env: (k) => k === "LITH_VERIFY" ? verify : host.env(k), stderr: (s) => { err += s; } },
       [...args, "--jobs", "2", "--cache-dir", cache, join(tmp, "main.ts")]);
     return { code, err, told: err.split("cannot write the compile cache").length - 1 };
   };
@@ -126,7 +126,7 @@ test("a cache that cannot be written costs the entries, not the build; VERIFY st
   assert.equal(build.code, 0, build.err);
   assert.equal(build.told, 1, build.err);
   assert.equal(execFileSync(join(tmp, "app"), { encoding: "utf8" }).trim(), "out");
-  const verify = await run(["check"], "1");
+  const verify = await run(["check"], "cache");
   assert.equal(verify.code, 1, verify.err);
   assert.match(verify.err, /EACCES/);
 });

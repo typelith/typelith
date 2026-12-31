@@ -229,7 +229,7 @@ test('native keyframe IDs and declarations lower to registered keys, and Web rej
   }
 
   const f = lapis();
-  const call = f.call('@lapisui/core:src/motion/keyframes.d.ts#keyframes', f.n, [frames(f)]);
+  const call = f.call('@lapisui/core:src/motion/keyframes.ts#keyframes', f.n, [frames(f)]);
   const {reader, diagnostics} = f.run(macro, call);
   assert.deepEqual(diagnostics, []);
   assert.equal(f.target(call), '@lapisui/core:src/host/native/adapter.ts#keyframeIdOf');

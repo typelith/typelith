@@ -22,7 +22,7 @@
 
 import { rustTriple } from "../packages/compiler/src/util/target.ts";
 import { linuxGnu } from "../packages/compiler/src/driver/toolchain/toolchain.ts";
-import { compileAllocator } from "../packages/host-node/src/allocator.mjs";
+import { compileAllocator, HOST_FLAGS } from "../packages/host-node/src/allocator.mjs";
 import { admit, nativeBuildThreads } from "./lib/joblock.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { options } from "./lib/cli.mjs";
@@ -32,7 +32,6 @@ import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { libLlvmNames } from "../packages/compiler/src/driver/project/host-support.ts";
 import { RELEASE_FILE } from "../packages/compiler/src/host/commands/toolchain.ts";
 import { NAPI_TABLES } from "../packages/compiler/src/driver/toolchain/cas/napi-tables.ts";
 import { locateTools } from "./corpus/toolchain.mjs";
@@ -41,6 +40,7 @@ import { remoteShim } from "../packages/host-node/src/remote-shim.mjs";
 import { generate } from "./gen.mjs";
 import { holdLock } from "./lib/file-lock.mjs";
 import { checkerArchive, prepareChecker, stage1Archive } from "./build/checker-archive.mjs";
+import { MACRO_COMPILER_SUBPATHS } from "../packages/compiler/src/driver/workers/macro-worker-program.ts";
 import { archiveSources, CHECKER_CRATE, linuxArchive, shardsProblem } from "./build/liblith-cas.mjs";
 import { nativeBuildInputs, nativeIsCurrent, nativeStampProblem, stampNativeBuild } from "./build/native-stamp.mjs";
 import { abiOf, checkoutRelease, NoPrevious, previousGeneration } from "./build/previous.mjs";
@@ -49,12 +49,15 @@ import { publishBuilt, publishCopy, publishLink, publishText } from "./build/pre
 const LITH = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENTRY = join(LITH, "packages/host-native/bin/lith.ts");
 // The native entry imports .ts specifiers, so the temporary project needs noEmit. `home` belongs to the compiler that builds it.
-function selfhostProject(home) {
+/** `ownMacros`: the compiler gets the macros it needs compiled in, because it cannot load any. */
+function selfhostProject(home, ownMacros) {
   const dir = mkdtempSync(join(tmpdir(), "lith-selfhost-"));
   // the program's Intl locales are those of the package it is built as: the compiler's own, whose plural rules its macros use
   const { lith } = JSON.parse(readFileSync(join(LITH, "packages/host-native/package.json"), "utf8"));
   writeFileSync(join(dir, "package.json"), `${JSON.stringify({ name: "lith-selfhost-entry", type: "module", lith })}\n`);
-  const compilerOptions = { lib: ["esnext", "lith.web", "lith", "lith.ffi"], moduleDetection: "force", allowImportingTsExtensions: true, noEmit: true };
+  const compilerOptions = { lib: ["esnext", "lith.web", "lith", "lith.ffi"], moduleDetection: "force", allowImportingTsExtensions: true, noEmit: true,
+    ...(ownMacros ? { paths: { "#own-macros": [join(LITH, "packages/host-native/src/own-macros-stage1.ts")],
+      ...Object.fromEntries(MACRO_COMPILER_SUBPATHS.map(([name, file]) => [name, [join(LITH, "packages/compiler/src", file)]])) } } : {}) };
   const cfg = { extends: join(home, "lib/lith/tsconfig/tsconfig.json"), compilerOptions, files: [ENTRY] };
   writeFileSync(join(dir, "tsconfig.json"), `${JSON.stringify(cfg)}\n`);
   return dir;
@@ -122,7 +125,7 @@ function assemblePrefix() {
   const { files } = JSON.parse(readFileSync(join(LITH, "tools/build/llvm.json"), "utf8")), beside = dirname(dirname(realpathSync(tools.libllvm)));
   for (const path of new Set(files.filter(file => file.group === "llvm").flatMap(file => Object.values(file.take)).map(path => path.replace(/\/$/, ""))))
     if (path.startsWith("lib/") && basename(path) !== basename(tools.libllvm) && existsSync(join(beside, path))) link(join(beside, path), join(prefix, path));
-  const shim = remoteShim({ ...process.env, LITH_HOME: undefined, LITH_LIBLLVM: tools.libllvm }, defaultCacheDir());
+  const shim = remoteShim({ ...process.env, LITH_HOME: undefined }, defaultCacheDir());
   link(shim, join(prefix, "lib", basename(shim)));
   link(tools.clang, join(prefix, "bin/clang" + EXE));
   if (process.platform === "linux") {
@@ -147,11 +150,11 @@ function assemblePrefix() {
   return { prefix, triple: rt, libllvm: tools.libllvm, clang: tools.clang };
 }
 
-function installAllocator(dir, clang, flags) {
+function installAllocator(dir, clang, flags = HOST_FLAGS) {
   const source = join(LITH, "crates/lith-runtime/allocator/system.c");
   const alloc = join(dir, "lithalloc.o");
   const stampFile = `${alloc}.src-sha256`;
-  const want = sha256(readFileSync(source)) + (flags ? sha256(JSON.stringify([clang, ...flags])) : "");
+  const want = sha256(readFileSync(source)) + (flags.length ? sha256(JSON.stringify([clang, ...flags])) : "");
   if (!existsSync(alloc) || !existsSync(stampFile) || readFileSync(stampFile, "utf8") !== want) {
     // Compiled under a private name and renamed in: a parallel assembly never sees the object missing or half written
     publishBuilt(alloc, temp => compileAllocator(clang, source, temp, flags));
@@ -181,10 +184,10 @@ function tryChecker(exe, env) {
  * Builds the compiler into `out` with the compiler `exe`, the toolchain `home` and the archive `lib`. `install` puts it in place. Each
  * stage has to make its own bytes, so nothing comes from a cache; `cached` is for daily work on stage 1.
  */
-function buildSelf({ exe, home, lib, target }, out, release, install, cached = false) {
+function buildSelf({ exe, home, lib, target, ownMacros }, out, release, install, cached = false) {
   // Its own name in a directory of its own: a signature on macOS holds the name of the file
   mkdirSync(dirname(out), { recursive: true });
-  const made = mkdtempSync(join(dirname(out), ".new-")), tmp = join(made, basename(out)), project = selfhostProject(home);
+  const made = mkdtempSync(join(dirname(out), ".new-")), tmp = join(made, basename(out)), project = selfhostProject(home, ownMacros);
   const env = { ...process.env, LITH_LIBLITH_A: undefined, LITH_HOME: home, LITH_MAX_JOBS: String(lease.threads) };
   try {
     const r = timed(exe, ["build", ...(cached ? [] : ["--no-cache"]), ...(release ? ["--release"] : []), ...(target ? ["--target", target] : []),
@@ -289,21 +292,22 @@ function relocatable() {
     const build = timed(lith, ["build", "hello.ts", "-o", "hello" + EXE, "--jobs", "1"], { cwd: dir, env });
     const run = build.code === 0 ? timed(join(dir, "hello" + EXE), [], { cwd: dir }) : undefined;
     const node = timed(process.execPath, [join(dir, "hello.ts")], { cwd: dir });
-    // A project with a macro package builds its MacroWorker program from the copy's own compiler sources
-    mkdirSync(join(dir, "macro-pkg"), { recursive: true });
-    mkdirSync(join(dir, "app"), { recursive: true });
-    writeFileSync(join(dir, "macro-pkg/package.json"), JSON.stringify({ name: "macro-pkg", type: "module", lith: { macro: { entry: "./macro.ts", triggers: ["macro-pkg:api.ts#tag"] } } }));
-    writeFileSync(join(dir, "macro-pkg/api.ts"), "export function tag(x: number): number { return x; }\n");
-    writeFileSync(join(dir, "macro-pkg/macro.ts"), "export function macro(): void {}\n");
-    writeFileSync(join(dir, "app/package.json"), JSON.stringify({ name: "app", type: "module", dependencies: { "macro-pkg": "file:../macro-pkg" } }));
-    writeFileSync(join(dir, "app/main.ts"), src);
+    // A project with a macro builds its MacroWorker program from the copy's own compiler sources
+    const pkg = join(dir, "app/node_modules/macro-pkg");
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "macro-pkg", type: "module", exports: "./api.ts" }));
+    writeFileSync(join(pkg, "api.ts"), 'export { tag } from "./macro.js" with { type: "macro" };\n');
+    writeFileSync(join(pkg, "macro.ts"), 'import { defineMacro, TK_CALL } from "@typelith/compiler/macro-sdk";\n'
+      + 'export const tag = defineMacro<(x: number) => number>(({ reader, editor, site }) => editor.replaceNode(site, editor.moveNode(reader.readCallArgs(reader.at(site, TK_CALL))[0]!)));\n');
+    writeFileSync(join(dir, "app/package.json"), JSON.stringify({ name: "app", type: "module", dependencies: { "macro-pkg": "*" } }));
+    writeFileSync(join(dir, "app/main.ts"), 'import { tag } from "macro-pkg";\n' + src.replace("counter(1)", "counter(tag(1))"));
     const macro = timed(lith, ["build", "main.ts", "-o", "main" + EXE, "--jobs", "1"], { cwd: join(dir, "app"), env });
     const macroRun = macro.code === 0 ? timed(join(dir, "app", "main" + EXE), [], { cwd: dir }) : undefined;
     const ok = help.code === 0 && build.code === 0 && run !== undefined && run.code === 0 && run.stdout === node.stdout
       && macroRun !== undefined && macroRun.code === 0 && macroRun.stdout === node.stdout;
-    console.log(ok ? `PASS  the cp -RL prefix (${dir}) is outside the checkout: --help, build hello.ts (${Math.round(build.ms / 1000)} s) and a project with a macro package (${Math.round(macro.ms / 1000)} s) work, with output equal to Node's`
+    console.log(ok ? `PASS  the cp -RL prefix (${dir}) is outside the checkout: --help, build hello.ts (${Math.round(build.ms / 1000)} s) and a project with a macro (${Math.round(macro.ms / 1000)} s) work, with output equal to Node's`
       : `FAIL  cp -RL prefix: --help ${help.code}, build ${build.code} (${build.stderr.trim().split("\n").slice(-2).join(" | ")}), run ${run?.code}, output ${JSON.stringify(run?.stdout)} expected ${JSON.stringify(node.stdout)}; `
-        + `macro package build ${macro.code} (${macro.stderr.trim().split("\n").slice(-2).join(" | ")}), run ${macroRun?.code}, output ${JSON.stringify(macroRun?.stdout)}`);
+        + `macro build ${macro.code} (${macro.stderr.trim().split("\n").slice(-2).join(" | ")}), run ${macroRun?.code}, output ${JSON.stringify(macroRun?.stdout)}`);
     process.exit(ok ? 0 : 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -334,13 +338,6 @@ function gate() {
   }
 }
 
-/** The libLLVM of an LLVM directory. */
-function findLibLlvm(llvm) {
-  const found = libLlvmNames(process.platform).map(name => join(llvm, "lib", name)).find(existsSync);
-  if (!found) throw Error(llvm + "/lib has no libLLVM");
-  return found;
-}
-
 /** Everything of this platform for a registry or an offline installation. The compiler in it is stage 2, and stage 3 has its bytes. */
 async function release() {
   const { releaseCommit, releaseToolchain } = await import("./build/release-toolchain.mjs");
@@ -352,12 +349,12 @@ async function release() {
   if (process.platform === "linux") opts.target = rustTriple(process.platform, process.arch);
   releaseCommit(LITH); // what refuses a release at the end refuses it now
   // A stage for the old glibc runs with the loader of the system, and the libLLVM of the build shell may need a newer one than that has
-  process.env.LITH_LIBLLVM = findLibLlvm(resolve(opts.llvm));
+  process.env.LITH_LLVM = join(resolve(opts.llvm), "bin");
   const prefix = await installShards(opts.version);
   const code = steps([["build", "--release", "--fresh"], ["stage", "2", "--release"], ["stage", "3", "--release"]], process.env);
   if (code !== 0) { process.exitCode = code; return; }
   const { builtBy } = await previousOrExit(prefix);
-  await releaseToolchain({ root: LITH, prefix, compiler: stagePath(prefix, 2), version: opts.version, builtBy, llvm: resolve(opts.llvm), library: process.env.LITH_LIBLLVM, dir: resolve(dir) });
+  await releaseToolchain({ root: LITH, prefix, compiler: stagePath(prefix, 2), version: opts.version, builtBy, llvm: resolve(opts.llvm), dir: resolve(dir) });
 }
 
 async function installShards(version = "dev") {
@@ -375,6 +372,8 @@ async function installShards(version = "dev") {
   if (!linux) installAllocator(join(prefix, "lib/lith", triple), clang);
   // The declarations of std, which a fresh checkout does not have
   await generate(["rt", "dts"]);
+  // internal-system.d.ts is checked in and made of this archive: a stale one would stop the build far from its cause
+  if (!opts.target) await generate(["internal-system"], true);
   return prefix;
 }
 
@@ -428,11 +427,11 @@ switch (command) {
       buildSelf(first, out, before.release, install(1), cached);
       break;
     }
-    // Macros are programs for the runtime of this checkout, and lith runs them on its own. A stage 1 with another ABI can build no project that has one
+    // Macros are programs for the runtime of this checkout, and lith runs them on its own. A stage 1 with another ABI runs only those it is made with
     console.log("the previous generation has another ABI than this checkout: lith is built twice, the second time by the first");
     const dir = mkdtempSync(join(prefix, "bin/.stage1-")), exe = join(dir, "lith" + EXE);
     try {
-      if (buildSelf(first, exe, before.release, undefined, cached)) buildSelf({ exe, ...ownRuntime(prefix, triple) }, out, before.release, install(2), cached);
+      if (buildSelf({ ...first, ownMacros: true }, exe, before.release, undefined, cached)) buildSelf({ exe, ...ownRuntime(prefix, triple) }, out, before.release, install(2), cached);
     } finally { rmSync(dir, { recursive: true, force: true }); }
     break;
   }

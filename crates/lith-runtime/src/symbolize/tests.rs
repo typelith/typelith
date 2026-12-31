@@ -118,7 +118,7 @@ fn elf_image(kind: u16, sections: &[(&str, Vec<u8>)]) -> Vec<u8> {
 }
 
 fn frame(line: u32, column: u32) -> Frame {
-    Frame { function: "run".into(), file: "main.ts".into(), line, column, makes_error: false }
+    Frame { function: "run".into(), file: "main.ts".into(), line, column, makes_error: false, library: false }
 }
 
 #[test]
@@ -297,6 +297,29 @@ fn mach_o_dsym_belongs_to_the_executable_with_its_uuid() {
     assert!(same_uuid(&whole[..32 + commands], &whole));
 }
 
+/// What LLVM's dsymutil 23.1.5 makes of a program for macOS 14.0 with one function in main.ts and 64 KiB of code without
+/// lines: 8.6 kB, in which `__TEXT,__text` has the offset 0 and a size of 65572 bytes.
+const DSYM: &[u8] = include_bytes!("../../tests/fixtures/smaller-than-its-code.dsym");
+
+#[test]
+fn mach_o_dsym_may_be_smaller_than_the_code_it_describes() {
+    assert_eq!(symbolize_in(DSYM, 0, &[0x289, 0x295]), vec![frame(3, 9), frame(4, 3)]);
+    assert_eq!(symbolize_in(DSYM, 0x4000, &[0x4289]), vec![frame(3, 9)]);
+}
+
+#[test]
+fn mach_o_debug_section_past_the_end_is_not_parsed() {
+    let small = dsym(None);
+    for image in [DSYM, &small] {
+        assert!(macho::MachO::parse(image).is_some());
+        assert!(macho::MachO::parse(&image[..image.len() - 1]).is_none(), "the last debug section is cut");
+        assert_eq!(symbolize_in(&image[..image.len() - 1], 0, &[0x289, 0x1005]), vec![]);
+    }
+    let mut far = small.clone();
+    far[32 + 72 + 40..][..8].copy_from_slice(&u64::MAX.to_le_bytes()); // the size of the first section
+    assert!(macho::MachO::parse(&far).is_none(), "offset and size overflow");
+}
+
 #[test]
 fn malformed_mach_o_is_not_parsed() {
     let mut image = dsym(Some([1; 16]));
@@ -435,8 +458,8 @@ fn compile_time_utf16_columns_are_returned_verbatim_without_source_files() {
     assert_eq!(
         frames,
         vec![
-            Frame { function: "run".into(), file: missing_ts.into(), line: 2, column: 12, makes_error: false },
-            Frame { function: "run".into(), file: missing_ts.into(), line: 2, column: 20, makes_error: false },
+            Frame { function: "run".into(), file: missing_ts.into(), line: 2, column: 12, makes_error: false, library: false },
+            Frame { function: "run".into(), file: missing_ts.into(), line: 2, column: 20, makes_error: false, library: false },
         ]
     );
     assert_eq!(
@@ -461,7 +484,7 @@ fn compressed_debug_sections_fall_back_to_symbol_names_without_panicking() {
         ],
     );
     let f1 = symbolize_in(&img_line_compressed, 0, &[0x1005]);
-    assert_eq!(f1, vec![Frame { function: "run".into(), file: String::new(), line: 0, column: 0, makes_error: false }]);
+    assert_eq!(f1, vec![Frame { function: "run".into(), file: String::new(), line: 0, column: 0, makes_error: false, library: false }]);
     assert_eq!(format(&f1), "    at run\n");
 
     // Case 2: Both `.debug_line` and `.debug_info` are SHF_COMPRESSED -> falls back to ELF `.symtab` STT_FUNC name.
@@ -477,7 +500,7 @@ fn compressed_debug_sections_fall_back_to_symbol_names_without_panicking() {
         ],
     );
     let f2 = symbolize_in(&img_all_compressed, 0, &[0x1005]);
-    assert_eq!(f2, vec![Frame { function: "run".into(), file: String::new(), line: 0, column: 0, makes_error: false }]);
+    assert_eq!(f2, vec![Frame { function: "run".into(), file: String::new(), line: 0, column: 0, makes_error: false, library: false }]);
     assert_eq!(format(&f2), "    at run\n");
 
     // Case 3: GNU `.zdebug_line` -> detected as compressed debug, falls back to `.symtab`.

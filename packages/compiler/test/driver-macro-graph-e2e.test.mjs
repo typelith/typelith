@@ -40,7 +40,7 @@ test('macroGraphHash covers content and absence of every file; the bundle manife
   assert.deepEqual(loadProgram(cache, 'k').graph, { files: ["@app/a.ts", "@app/b.ts"], hash: h1 });
 
   // VERIFY compares programs of the same sources; the entry of sources edited since is replaced
-  const verify = openTier0({ ...host, env: name => name === 'LITH_CACHE_VERIFY' ? '1' : host.env(name) }, join(dir, 'cache'));
+  const verify = openTier0({ ...host, env: name => name === 'LITH_VERIFY' ? 'cache' : host.env(name) }, join(dir, 'cache'));
   const program = (hasFinalizers, hash) => ({ hasFinalizers, library: 'ab'.repeat(32), graph: { files: ["@app/a.ts"], hash } });
   saveProgram(verify, 'k', program(false, h0), graph => graph.hash === h0);
   assert.equal(loadProgram(cache, 'k').graph.hash, h0);
@@ -177,15 +177,13 @@ test('a package the macro imports is part of its fingerprint: editing it re-expa
       name: 'tag-macro',
       type: 'module',
       exports: { './api': './api.ts' },
-      lith: { macro: { entry: './macro.ts', triggers: ['tag-macro:api.ts#tagged'] } },
     }));
-    writeFileSync(join(pkg, 'api.ts'), 'export function tagged(): string { return ""; }\n');
+    writeFileSync(join(pkg, 'api.ts'), 'export { tagged } from "./macro.js" with { type: "macro" };\n');
     // the helper is another package's directory, outside the macro package's own
     writeFileSync(join(pkg, 'macro.ts'), `
 import { tag } from "../tag-lib/index.ts";
-interface Ctx { editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
-export function macro(ctx: Ctx): void {
-  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), tag()));
+import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const tagged = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void {
+  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), tag()));
 }
 `);
     writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'tag-app', type: 'module', dependencies: { 'tag-macro': '0.0.0' } }));
@@ -211,6 +209,81 @@ export function macro(ctx: Ctx): void {
   }
 });
 
+test('a macro of the project itself is compiled again only when a file that it is made of has changed', { timeout: 600000 }, () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'lith-macro-own-'));
+  const root = realpathSync(tmp.path), app = join(root, 'app');
+  const write = (file, text) => { mkdirSync(join(root, file, '..'), { recursive: true }); writeFileSync(join(root, file), text); };
+  const lib = (at, text) => {
+    write(at + '/node_modules/tag-lib/package.json', JSON.stringify({ name: 'tag-lib', type: 'module', exports: './index.ts' }));
+    write(at + '/node_modules/tag-lib/index.ts', `export const tag: string = "${text}";\n`);
+  };
+  const main = n => write('app/main.ts', `import { tagged } from "./macro.js" with { type: "macro" };\nconsole.log(tagged(), ${n});\n`);
+  write('app/package.json', JSON.stringify({ name: 'tag-app', type: 'module' }));
+  write('app/tsconfig.json', JSON.stringify({ extends: createNodeCliHost().baseTsconfig, compilerOptions: { moduleResolution: 'bundler' }, files: ['main.ts'] }));
+  write('app/macro.ts', `
+import { readFileSync } from "lith:fs";
+import { tag } from "tag-lib";
+import { part } from "./part";
+import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const tagged = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void {
+  const text = part + " " + tag + " " + readFileSync(ctx.packageDir + "/text.txt", "utf8");
+  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), text));
+}
+`);
+  write('app/part/index.ts', 'export const part: string = "part";\n');
+  write('app/text.txt', 'one');
+  lib('.', 'lib');
+  main(1);
+  const build = () => {
+    const out = join(root, 'out'), done = spawnSync(nativeLith(), ['build', '--project', join(app, 'tsconfig.json'), '-o', out, '--cache-dir', cacheDir, '--jobs', '4'],
+      { encoding: 'utf8', env: { ...process.env, LITH_LIBLITH_A: factoryArchive(), LITH_TIMING: '1' } });
+    assert.equal(done.status, 0, done.stderr);
+    return [/^macro timing \((\w+)/m.exec(done.stderr)?.[1], spawnSync(out, [], { encoding: 'utf8' }).stdout];
+  };
+  assert.deepEqual(build(), ['cold', 'part lib one 1\n']);
+  main(2);
+  write('app/notes.txt', 'nobody reads this');
+  assert.deepEqual(build(), ['warm', 'part lib one 2\n'], 'the program and another file of the project');
+  write('app/text.txt', 'two');
+  assert.deepEqual(build(), ['warm', 'part lib two 2\n'], 'a file that the macro reads when it runs');
+  write('app/part/index.ts', 'export const part: string = "other";\n');
+  assert.deepEqual(build(), ['cold', 'other lib two 2\n'], 'a file that it is made of');
+  write('app/part/index.ts', 'export const part: string = "part";\n');
+  assert.deepEqual(build(), ['cold', 'part lib two 2\n'], 'as it was before: never the one built last, which has the same key');
+  write('app/part.ts', 'export const part: string = "nearer";\n');
+  assert.deepEqual(build(), ['cold', 'nearer lib two 2\n'], 'a file that comes before the one that was found');
+  lib('app', 'own');
+  assert.deepEqual(build(), ['cold', 'nearer own two 2\n'], 'a package that is nearer than the one that was found');
+  main(3);
+  assert.deepEqual(build(), ['warm', 'nearer own two 3\n']);
+});
+
+test('two copies of a macro package in one program are refused: their macros have one name', { timeout: 120000 }, () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'lith-macro-twice-'));
+  const app = realpathSync(tmp.path);
+  const write = (file, text) => { mkdirSync(join(app, file, '..'), { recursive: true }); writeFileSync(join(app, file), text); };
+  const copy = (at, version) => {
+    write(at + '/package.json', JSON.stringify({ name: 'tag-macro', version, type: 'module', exports: { './api': './api.ts' } }));
+    write(at + '/api.ts', 'export { tagged } from "./macro.js" with { type: "macro" };\n');
+    write(at + '/macro.ts', 'export { tagged } from "./impl.js";\n');
+    write(at + '/impl.ts', `
+import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const tagged = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void {
+  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), "${version}"));
+}
+`);
+  };
+  copy('node_modules/tag-macro', '1.0.0');
+  copy('node_modules/user/node_modules/tag-macro', '2.0.0');
+  write('node_modules/user/package.json', JSON.stringify({ name: 'user', type: 'module', exports: './index.ts' }));
+  write('node_modules/user/index.ts', 'import { tagged } from "tag-macro/api";\nexport const theirs: string = tagged();\n');
+  write('package.json', JSON.stringify({ name: 'tag-app', type: 'module' }));
+  write('tsconfig.json', JSON.stringify({ extends: createNodeCliHost().baseTsconfig, compilerOptions: { moduleResolution: 'bundler' }, files: ['main.ts'] }));
+  write('main.ts', 'import { tagged } from "tag-macro/api";\nimport { theirs } from "user";\nconsole.log(tagged(), theirs);\n');
+  const done = spawnSync(nativeLith(), ['build', '--project', join(app, 'tsconfig.json'), '-o', join(app, 'out'), '--cache-dir', cacheDir, '--jobs', '4'],
+    { encoding: 'utf8', env: { ...process.env, LITH_LIBLITH_A: factoryArchive() } });
+  assert.equal(done.status, 1, done.stderr);
+  assert.match(done.stderr, /TSS0001: .* are both the module 'tag-macro:macro\.ts'/);
+});
+
 for (const layout of ['linked from a workspace', 'copied into node_modules']) {
   test(`one macro program serves projects at every depth: packages ${layout}`, { timeout: 300000 }, () => {
     const host = createNodeCliHost();
@@ -225,14 +298,12 @@ for (const layout of ['linked from a workspace', 'copied into node_modules']) {
       writeFileSync(join(dir, 'tag-lib/index.ts'), 'export function tag(): string { return "lib"; }\n');
       writeFileSync(join(dir, 'tag-macro/package.json'), JSON.stringify({
         name: 'tag-macro', version, type: 'module', exports: { './api': './api.ts' }, dependencies: { 'tag-lib': '*' },
-        lith: { macro: { entry: './macro.ts', triggers: ['tag-macro:api.ts#tagged'] } },
       }));
-      writeFileSync(join(dir, 'tag-macro/api.ts'), 'export function tagged(): string { return ""; }\n');
+      writeFileSync(join(dir, 'tag-macro/api.ts'), 'export { tagged } from "./macro.js" with { type: "macro" };\n');
       writeFileSync(join(dir, 'tag-macro/macro.ts'), `
 import { tag } from "tag-lib";
-interface Ctx { editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
-export function macro(ctx: Ctx): void {
-  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), tag() + " ${version}"));
+import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const tagged = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void {
+  ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), tag() + " ${version}"));
 }
 `);
     };

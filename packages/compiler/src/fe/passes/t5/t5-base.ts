@@ -3,7 +3,6 @@
 // t5-containers.ts (T5Containers), call typing in t5-calls.ts (T5Binder).
 // No node:* dependency, no TS enum, no constructor parameter properties, no mutable module state.
 
-import type { RegExpValidator } from "../../host.ts";
 import { libAliasesOf } from "../../assemble/stdlib.ts";
 import { NO_DEF, NO_NODE, NO_TYPE, asBindingId, asDefRef, asExprId, asNodeId, asStmtId, asStrId, splitDefKey, type DefKey, type DefRef, type ExprId, type LocalTypeId, type NodeId, type StmtId, type ModuleKey, type StrId, type BindingId } from "../../../hir/ids.ts";
 import {
@@ -56,7 +55,6 @@ interface StaticBrand {
 // ---- 1. Public configuration, statistics and the list of eliminated nodes ----
 
 export interface T5BindOptions {
-  readonly validateRegExp?: RegExpValidator | undefined;
   /** Module keys of lib files (`ProjectSpec.libFileSet`): built-in primitives recognize call sites by canonical lib path and import aliases */
   readonly libFiles?: ReadonlySet<ModuleKey> | undefined;
   readonly typeCtx?: TypeContext<LocalTypeId> | undefined;

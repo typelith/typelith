@@ -87,7 +87,7 @@ function property(name) {
 
 const linux = process.platform === "linux";
 const connectivity = linux ? property("Connectivity") : undefined;
-const skip = !linux ? "Linux only" : connectivity === undefined ? "NOT RUN: no NetworkManager on the system bus (busctl)" : false;
+const skip = !linux ? "Linux only" : connectivity === undefined ? "NOT RUN: no NetworkManager on the system bus (busctl); the test reads the host's system bus, and CI installs none: that could take the runner's network" : false;
 
 for (const mode of ["dev", "release"]) {
   test(`a lith program reads the real NetworkManager through @lapisui/device/network (${mode})`, { skip }, async () => {

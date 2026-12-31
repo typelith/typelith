@@ -63,7 +63,7 @@ fn a_replay_over_the_retained_frame_equals_the_full_frame() {
     use crate::{cpu::CpuBackend, Backend, BackendOptions, Bounds, ContentMask, Corners, Order, SceneBuilder};
     const W: u32 = 64;
     let render = |scene: &Scene| {
-        let mut cpu = CpuBackend::new(&BackendOptions { width: W, height: W, mono_atlas: 1, poly_atlas: 1, path_atlas: 1 });
+        let mut cpu = CpuBackend::new(&BackendOptions { width: W, height: W, mono_atlas: 1, poly_atlas: 1, path_atlas: 1, ..BackendOptions::default() });
         cpu.render(scene).unwrap();
         cpu.pixels().to_vec()
     };

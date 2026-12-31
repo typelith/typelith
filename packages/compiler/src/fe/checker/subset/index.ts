@@ -23,7 +23,7 @@ export function checkSubset(c: Checker, file: Node, params: ModuleParams): reado
   const reserved = !isPrivilegedStd(s);
   // A declaration file has nothing that runs, but it declares names.
   const declares = isDeclarationFile(file);
-  if (declares && !reserved) return s.found;
+  if (params.role === "macro" || declares && !reserved) return s.found;
   const tree = new Tree(file);
   for (let i = 0; i < tree.count; i++) {
     const n = tree.node(i);

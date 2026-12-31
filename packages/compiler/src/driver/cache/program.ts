@@ -232,52 +232,69 @@ export interface MacroProgram {
   readonly graph: ProgramGraph;
 }
 
-/** What a macro program is, for the keys of the modules it expands: the program's key (compiler, libLLVM, runtime archive, the
- * packages' whole trees) and the machine code itself. */
-export function macroProgramHash(key: Sha256Hex, library: Sha256Hex): Sha256Hex {
-  return hashParts("lith:macro-program", [key, library]);
+/** What a macro program gives, for the keys of the modules it expands: the program's key (compiler, libLLVM, runtime archive), the machine
+ * code itself and the packages' whole `trees`, since a macro may read any file of its package when it runs. */
+export function macroProgramHash(key: Sha256Hex, library: Sha256Hex, trees: readonly string[]): Sha256Hex {
+  return hashParts("lith:macro-program", [key, library, ...trees]);
 }
 
-export function macroLibraryPath(host: Pick<DriverHost, "join">, store: Tier0Store, generation: string, digest: Sha256Hex): string {
-  return host.join(store.root, generation, "macro", digest + ".so");
-}
+/** Where linked programs are kept: beside the entries of their bucket, each named by the digest of its bytes. */
+export type LinkedBucket = "macro" | "cmd";
 
+function linkedPath(host: Pick<DriverHost, "join" | "platform">, place: string, bucket: LinkedBucket, digest: string): string {
+  return host.join(place, bucket, digest + (bucket === "macro" ? ".so" : host.platform === "win32" ? ".exe" : ""));
+}
 
 /**
- * The file of a cached macro library that may be loaded: it is code, so its directory has to be ours and closed to others, and
- * the file still has to be what was linked.
+ * The file of a cached program that may be run or loaded: it is code, so its directory has to be ours and closed to others, or the
+ * toolchain's, and the file still has to be what was linked.
  */
-export function findMacroLibrary(host: CliHost, store: Tier0Store, digest: Sha256Hex): string | undefined {
-  const own = host.makeTempDir("lith-own-");
-  try {
-    for (const generation of ["cur", "old"]) {
-      const file = macroLibraryPath(host, store, generation, digest);
-      try {
-        if (!host.exists(file) || !host.keepPrivate(posixDirname(file), own) || host.fileSha256(file) !== digest) continue;
-      } catch { continue; /* the generation rotated */ }
-      if (generation === "old") try { // the entry was promoted when it was read
-        host.mkdirp(host.join(store.root, "cur", "macro"));
-        host.cacheFs.link(file, macroLibraryPath(host, store, "cur", digest));
-      } catch { /* another process did, or the cache cannot be written */ }
-      return file;
-    }
-    return undefined;
-  } finally { host.removeDir(own); }
+export function findLinked(host: CliHost, store: Tier0Store, bucket: LinkedBucket, digest: string): string | undefined {
+  const [cur, old] = store.places;
+  for (const place of store.places) {
+    const file = linkedPath(host, place, bucket, digest);
+    try {
+      if (!host.exists(file) || host.fileSha256(file) !== digest) continue;
+    } catch { continue; /* the generation rotated */ }
+    if (place === old) try { // the entry was promoted when it was read
+      host.mkdirp(host.join(cur!, bucket));
+      host.cacheFs.link(file, linkedPath(host, cur!, bucket, digest));
+    } catch { /* another process did, or the cache cannot be written */ }
+    return file;
+  }
+  return undefined;
 }
 
-/** Whether the library is in the cache now. A cache that cannot be written, or is not ours, costs only the copy. */
-export function saveMacroLibrary(host: CliHost, store: Tier0Store, digest: Sha256Hex, bytes: Uint8Array): boolean {
-  const own = host.makeTempDir("lith-own-");
+export function installExecutable(host: CliHost, path: string, bytes: Uint8Array): void {
+  host.writeFileAtomic(path, bytes);
+  if (host.platform === "win32") return;
+  const mode = host.run("chmod", ["700", path]);
+  if (mode.status !== 0) throw new Error(mode.stderr);
+}
+
+/** Whether the program is in the cache now. A cache that cannot be written costs only the copy. */
+export function saveLinked(host: CliHost, store: Tier0Store, bucket: LinkedBucket, generation: string, digest: string, bytes: Uint8Array): boolean {
+  const dir = host.join(store.root, generation, bucket);
+  const file = linkedPath(host, host.join(store.root, generation), bucket, digest);
   try {
-    const dir = host.join(store.root, "cur", "macro");
     host.mkdirp(dir);
-    if (!host.keepPrivate(dir, own)) return false;
-    host.writeFileAtomic(macroLibraryPath(host, store, "cur", digest), bytes, true, 0o600);
-    store.account(bytes.byteLength);
+    if (host.exists(file) && host.fileSha256(file) === digest) return true;
+    if (bucket === "macro") host.writeFileAtomic(file, bytes, true, 0o600);
+    else {
+      // Executable before it has its name: nobody finds it half made
+      const tmp = host.cacheFs.temp(file);
+      try {
+        installExecutable(host, tmp, bytes);
+        host.cacheFs.rename(tmp, file);
+      } finally { host.removeDir(tmp); }
+    }
+    if (generation === "cur") store.account(bytes.byteLength);
     return true;
-  } catch {
+  } catch (e) {
+    // A rollover can remove the directory during publication
+    if (store.verify && host.exists(dir) && !host.exists(file)) throw e;
     return false;
-  } finally { host.removeDir(own); }
+  }
 }
 
 function decodeProgram(bytes: Uint8Array): MacroProgram {
@@ -291,6 +308,37 @@ function decodeProgram(bytes: Uint8Array): MacroProgram {
   const library = digest();
   finish();
   return { hasFinalizers, library, graph: { files, hash } };
+}
+
+/** After this a build goes on by itself: whoever holds the turn may hang. */
+const TURN_LIMIT_MS = 600_000;
+
+/**
+ * Waits until no other build makes the program `key`, and gives what ends this build's own turn. Compiling it takes a gigabyte, and builds that
+ * start together (tests of a folder, a monorepo) would each do it. The lock is the system's and goes with its process. Without a lock, in a cache
+ * that cannot be written, the build only does the work again.
+ */
+export async function programTurn(host: CliHost, store: Tier0Store, key: Sha256Hex): Promise<() => void> {
+  const none = (): void => {}, dir = host.join(store.root, "locks"), file = host.join(dir, key);
+  const locks = store.verify ? undefined : host.watchSupport;
+  if (locks === undefined) return none;
+  try {
+    host.mkdirp(dir);
+    const probe = host.cacheFs.temp(file);
+    host.writeFile(probe, "");
+    host.cacheFs.remove(probe);
+  } catch { return none; }
+  const library = locks.library();
+  let quiet = true;
+  for (const since = host.now(), limit = since + TURN_LIMIT_MS; host.exists(library) && host.now() < limit;) {
+    try { return locks.acquireDevSession(library, file); } catch { /* another build has it */ }
+    if (quiet && host.now() - since > 2000) {
+      quiet = false;
+      host.stderr("lith: waiting for another build that compiles the same macros\n");
+    }
+    await new Promise<void>(resolve => { setTimeout(resolve, 100); });
+  }
+  return none;
 }
 
 export function loadProgram(store: Tier0Store, key: Sha256Hex): MacroProgram | undefined {

@@ -35,10 +35,15 @@ pub fn system() -> String {
     }
 }
 
+/// The locale of a category such as `LC_CTYPE`.
+#[cfg(not(any(target_os = "android", target_vendor = "apple")))]
+pub(crate) fn posix(category: &str) -> Option<String> {
+    ["LC_ALL", category, "LANG"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
+}
+
 /// POSIX: `zh_CN.UTF-8` → `zh-CN`. Windows sets none of these.
 #[cfg(not(any(target_os = "android", target_vendor = "apple")))]
 pub fn system() -> String {
-    let value = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()));
-    let tag = value.unwrap_or_default();
+    let tag = posix("LC_MESSAGES").unwrap_or_default();
     tag.split(['.', '@']).next().unwrap_or("").replace('_', "-")
 }

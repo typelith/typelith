@@ -207,7 +207,7 @@ test('asset URL imports are deterministic, deduplicated and reject collisions', 
 
 test('package exposes the Web ESM transform and Vite plugin without a native packager', () => {
   const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.lith.plugin, undefined);
+  assert.equal(pkg.lith, undefined);
   assert.equal(pkg.exports['./plugin'], undefined);
   for (const key of ['.', './vite', './lith-macro']) {
     assert.ok(fs.existsSync(new URL('../' + pkg.exports[key].default, import.meta.url)), key);

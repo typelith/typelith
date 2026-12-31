@@ -190,65 +190,43 @@ function waitAbort(signal: AbortSignal): Promise<void> {
   return new Promise<void>(resolve => { signal.addEventListener("abort", () => resolve(), { once: true }); });
 }
 
-export const deepLinks: typeof Contract.deepLinks = opts => {
-  if (!opts.consumer) throw new PlatformError("UNSUPPORTED_OPTION", "consumer is required");
-  applicationContext();
-  return queued<Contract.DeepLink & { ack(): Promise<void> }>(async (emit, signal) => {
-    const seen = new Set<bigint>();
-    const deliver = (id: bigint, intent: Intent | undefined): void => {
-      if (intent === undefined) return;
-      try {
-        if (signal.aborted || seen.has(id)) return;
-        const url = extractDeepLinkUrl(intent);
-        if (url === undefined) return;
-        seen.add(id);
-        emit({ url, ack: async () => { LapisIntents.ack(opts.consumer, id); } });
-      } finally {
-        void intent.close();
-      }
-    };
-    const token = LapisIntents.addListener((id, intent) => { deliver(id, intent); });
-    try {
-      if (opts.start !== "live") {
-        for (const id of LapisIntents.pendingIds(opts.consumer) ?? []) {
-          deliver(id, LapisIntents.pendingIntent(id));
-        }
-      }
-      await waitAbort(signal);
-    } finally {
-      LapisIntents.removeListener(token);
-    }
-  }, opts.signal);
-};
-
-export const openItems: typeof Contract.openItems = opts => {
+/** The intents that `read` knows, those that wait for this consumer first unless `live`, each until it is acked. The queue is in memory. */
+function intents<T>(opts: Contract.Consumer, live: boolean, read: (app: Context, intent: Intent, ack: () => Promise<void>) => T | undefined): Feed<T> {
   if (!opts.consumer) throw new PlatformError("UNSUPPORTED_OPTION", "consumer is required");
   const app = applicationContext();
-  return queued<Contract.OpenItems>(async (emit, signal) => {
+  return queued<T>(async (emit, signal) => {
     const seen = new Set<bigint>();
     const deliver = (id: bigint, intent: Intent | undefined): void => {
       if (intent === undefined) return;
       try {
         if (signal.aborted || seen.has(id)) return;
-        const items = extractOpenItems(app, intent);
-        if (items === undefined) return;
+        const what = read(app, intent, async () => { LapisIntents.ack(opts.consumer, id); });
+        if (what === undefined) return;
         seen.add(id);
-        emit({ ...items, ack: async () => { LapisIntents.ack(opts.consumer, id); } });
+        emit(what);
       } finally {
         void intent.close();
       }
     };
     const token = LapisIntents.addListener((id, intent) => { deliver(id, intent); });
     try {
-      for (const id of LapisIntents.pendingIds(opts.consumer) ?? []) {
-        deliver(id, LapisIntents.pendingIntent(id));
-      }
+      if (!live) for (const id of LapisIntents.pendingIds(opts.consumer) ?? []) deliver(id, LapisIntents.pendingIntent(id));
       await waitAbort(signal);
     } finally {
       LapisIntents.removeListener(token);
     }
   }, opts.signal);
-};
+}
+
+export const deepLinks: typeof Contract.deepLinks = opts => intents(opts, opts.start === "live", (_, intent, ack) => {
+  const url = extractDeepLinkUrl(intent);
+  return url === undefined ? undefined : { url, ack };
+});
+
+export const openItems: typeof Contract.openItems = opts => intents<Contract.OpenItems>(opts, false, (app, intent, ack) => {
+  const items = extractOpenItems(app, intent);
+  return items === undefined ? undefined : { ...items, ack };
+});
 
 class SingleInstanceLease implements Lease {
   readonly isPrimary = true as const;

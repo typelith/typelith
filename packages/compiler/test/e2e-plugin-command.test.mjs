@@ -2,9 +2,9 @@
 // findPluginCommand; the program: driver/project/plugin-command.ts.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test, { after } from "node:test";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
 import { dispatchPluginCommand } from "../src/driver/project/plugin-command.ts";
@@ -149,6 +149,50 @@ test("warm cmd from another cwd skips project creation and the entire build", as
   writeFileSync(join(dir, "greet-plugin/cmd.ts"), COMMAND + "// changed");
   assert.equal(await dispatchPluginCommand(host, args, build, execute), 0);
   assert.equal(builds, 3);
+});
+
+test("a command runs a cached program only from a directory of its own, closed to others", async t => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "lith-plugin-private-")));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const app = project(dir);
+  const host = { ...createNodeCliHost(), cwd: () => app, defaultCacheDir: () => join(dir, "cache") };
+  let builds = 0, program;
+  const run = async h => {
+    let ran;
+    assert.equal(await dispatchPluginCommand(h, ["greet"], async argv => {
+      writeFileSync(argv[argv.indexOf("-o") + 1], `build ${++builds}`);
+      return 0;
+    }, async (_, exe) => { ran = exe; program = readFileSync(exe, "utf8"); return 0; }), 0);
+    return ran;
+  };
+  const root = join(dir, "cache"), cached = join(root, "lith-tier0/v3/cur/cmd");
+  await run(host);
+  const exe = await run(host);
+  assert.equal(dirname(exe), cached);
+  if (process.platform !== "win32") {
+    assert.equal(statSync(exe).mode & 0o777, 0o700);
+    // the root is the user's: only what lith makes in it is closed
+    const held = join(root, "lith-tier0");
+    assert.equal(statSync(held).mode & 0o777, 0o700);
+    chmodSync(root, 0o775);
+    writeFileSync(join(root, "theirs"), "");
+    // a program that somebody put there while it was open is not run
+    chmodSync(held, 0o777);
+    writeFileSync(exe, "planted");
+    const said = [];
+    await run({ ...host, stderr: text => said.push(text) });
+    assert.equal(program, "build 2");
+    assert.match(said.join(""), /other users could write .*lith-tier0: it is set aside as /);
+    assert.equal(statSync(held).mode & 0o777, 0o700);
+    assert.equal(statSync(root).mode & 0o777, 0o775);
+    assert.ok(existsSync(join(root, "theirs")));
+  }
+  // another user's cache: nothing in it is run, and nothing is written into it
+  const before = builds, said = [];
+  const foreign = await run({ ...host, keepPrivate: () => "refused", stderr: text => said.push(text) });
+  assert.notEqual(dirname(foreign), cached);
+  assert.equal(builds, before + 1);
+  assert.deepEqual(said, [`lith: ${join(root, "lith-tier0")} belongs to another user or cannot be closed to others: building without the cache\n`]);
 });
 
 test("a command keeps one copy of its program, counted by the quota, through rotations", async t => {
@@ -314,12 +358,12 @@ test("a nearer package installed before cache publication cannot inherit the out
   assert.equal(state.builds, 2);
 });
 
-test("LITH_CACHE_VERIFY=1 compares a command with the entry of its own sources, not of edited ones", async t => {
+test("LITH_VERIFY=cache compares a command with the entry of its own sources, not of edited ones", async t => {
   const { env, helper, run } = helperCommand(t, "lith-cmd-verify-");
   const write = v => writeFileSync(helper, `export function value(): string { return "verified ${v}"; }`);
   write("one");
   assert.equal(await run(), "verified one\n");
-  env.LITH_CACHE_VERIFY = "1";
+  env.LITH_VERIFY = "cache";
   assert.equal(await run(), "verified one\n");
   write("two");
   assert.equal(await run(), "verified two\n");
@@ -402,12 +446,10 @@ test("a link that names another package re-expands the macro that imports it", t
     write(`${v}/package.json`, JSON.stringify({ name: "dep", type: "module", exports: "./index.ts" }));
     write(`${v}/index.ts`, `export function dep(): string { return "${v}"; }`);
   }
-  write("tag-macro/package.json", JSON.stringify({ name: "tag-macro", type: "module", exports: { "./api": "./api.ts" },
-    lith: { macro: { entry: "./macro.ts", triggers: ["tag-macro:api.ts#tag"] } } }));
-  write("tag-macro/api.ts", 'export function tag(): string { return ""; }');
+  write("tag-macro/package.json", JSON.stringify({ name: "tag-macro", type: "module", exports: { "./api": "./api.ts" } }));
+  write("tag-macro/api.ts", 'export { tag } from "./macro.js" with { type: "macro" };');
   write("tag-macro/macro.ts", `import { dep } from "dep";
-    interface Ctx { editor: { litStr(ty: number, value: string): number; replaceSiteWith(node: number): void }; typeTable: { internString(): number } }
-    export function macro(ctx: Ctx): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.typeTable.internString(), dep())); }`);
+    import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler/macro-sdk"; export const tag = defineMacro<() => string>(expand); function expand(ctx: TirMacroContext): void { ctx.editor.replaceSiteWith(ctx.editor.litStr(ctx.editor.internPrimitiveType(TY_STRING), dep())); }`);
   write("app/package.json", JSON.stringify({ name: "tag-app", type: "module", dependencies: { "tag-macro": "file:../tag-macro" } }));
   write("app/main.ts", 'import { tag } from "tag-macro/api";\nconsole.log(tag());');
   mkdirSync(join(dir, "app/node_modules"));

@@ -1,7 +1,9 @@
 // The two streams of a socket: of a connection that is open, or of one still being made.
+import type { SocketConnection } from "lith:internal:system";
 import { __watchNativeEnd } from "../fs/native-io.js";
 import { WritableStream as __WritableStream, __wsClose, __wsCloseQueuedOrInFlight } from "../streams/writable.js";
-import type { SocketInfo } from "./sockets.js";
+import { formatEndpoint } from "./sockets-address.js";
+import type { SocketInfo, SocketPeerIdentity } from "./sockets.js";
 
 export function toBytes(source: BufferSource): Uint8Array {
   if (source instanceof Uint8Array) return source;
@@ -13,19 +15,47 @@ export function toBytes(source: BufferSource): Uint8Array {
   throw new TypeError("Expected a BufferSource");
 }
 
-export interface DeferredPair {
+export function infoFromConnection(conn: SocketConnection): SocketInfo {
+  const uid = conn.peerUid();
+  const pid = conn.peerPid();
+  const sid = conn.peerSid();
+  const peer: SocketPeerIdentity | undefined =
+    uid !== undefined || pid !== undefined || sid !== undefined
+      ? {
+          ...(uid !== undefined ? { uid } : {}),
+          ...(pid !== undefined ? { pid } : {}),
+          ...(sid !== undefined ? { sid } : {}),
+        }
+      : undefined;
+  const alpn = conn.alpn();
+  const localAddress = formatEndpoint(conn.localAddress(), conn.localPort());
+  const remoteAddress = formatEndpoint(conn.remoteAddress(), conn.remotePort());
+  return {
+    ...(remoteAddress !== undefined ? { remoteAddress } : {}),
+    ...(localAddress !== undefined ? { localAddress } : {}),
+    ...(alpn !== "" ? { alpn } : {}),
+    ...(peer !== undefined ? { peer } : {}),
+  };
+}
+
+export interface NativePair {
   readonly readable: ReadableStream<Uint8Array>;
   readonly writable: WritableStream<Uint8Array>;
+}
+
+export interface SocketStreams extends NativePair {
+  readonly opened: Promise<SocketInfo>;
   readonly closed: Promise<void>;
   readonly close: () => Promise<void>;
-  readonly takeNativeIfUntouched: () => Promise<{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array> } | null>;
+  readonly takeNativeIfUntouched: () => Promise<NativePair | null>;
 }
 
 export function createImmediateSocketStreams(
   nativeReadable: ReadableStream<Uint8Array>,
   nativeWritable: WritableStream<Uint8Array>,
   allowHalfOpen: boolean,
-): DeferredPair {
+  info: SocketInfo = {},
+): SocketStreams {
   const { promise: closed, resolve: closeResolve, reject: closeReject } = Promise.withResolvers<void>();
   let settled = false;
   const finishOk = (): void => {
@@ -71,6 +101,7 @@ export function createImmediateSocketStreams(
   return {
     readable: nativeReadable,
     writable: nativeWritable,
+    opened: Promise.resolve(info),
     closed,
     close,
     takeNativeIfUntouched: async () => {
@@ -81,17 +112,12 @@ export function createImmediateSocketStreams(
   };
 }
 
-export function createDeferredSocketStreams(
-  connecting: Promise<{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array>; info: SocketInfo }>,
-  allowHalfOpen: boolean,
-): {
-  readonly readable: ReadableStream<Uint8Array>;
-  readonly writable: WritableStream<Uint8Array>;
-  readonly opened: Promise<SocketInfo>;
-  readonly closed: Promise<void>;
-  readonly close: () => Promise<void>;
-  readonly takeNativeIfUntouched: () => Promise<{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array> } | null>;
-} {
+export function createDeferredSocketStreams(made: Promise<SocketConnection>, allowHalfOpen: boolean): SocketStreams {
+  const connecting = made.then((conn) => ({
+    readable: conn.readable()!,
+    writable: conn.writable()!,
+    info: infoFromConnection(conn),
+  }));
   const { promise: closed, resolve: closeResolve, reject: closeReject } = Promise.withResolvers<void>();
   let closedSettled = false;
   const finishOk = (): void => {
@@ -271,7 +297,7 @@ export function createDeferredSocketStreams(
     return closed.catch(() => undefined);
   };
 
-  const takeNativeIfUntouched = async (): Promise<{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array> } | null> => {
+  const takeNativeIfUntouched = async (): Promise<NativePair | null> => {
     if (closing || handedOff || readTouched || writeTouched || readable.locked || writable.locked) {
       return null;
     }

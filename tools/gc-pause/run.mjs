@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // GC pause harness. Builds a workload (heap.ts or editor.ts) with the native compiler (dev and --release), runs each
-// executable with LITH_GC_TRACE=1 and without it, runs the same source under Node, and summarizes every collection the
+// executable with LITH_GC=trace and without it, runs the same source under Node, and summarizes every collection the
 // runtime traced: count, pause distribution, heap size, graph shape and trigger. --summarize reads a saved stderr
-// (for example the native lith self-build, `LITH_GC_TRACE=1 node tools/lith-native.mjs stage 2 2> trace.txt`).
+// (for example the native lith self-build, `LITH_GC=trace node tools/lith-native.mjs stage 2 2> trace.txt`).
 //
 //   node tools/gc-pause/run.mjs [--workload heap|editor] [--out <dir>] [--modes dev,release] [--json <file>] [-- <name=N, the names on the workload's PARAMS line>]
 //   node tools/gc-pause/run.mjs --summarize <stderr file> [--json <file>]
@@ -140,12 +140,12 @@ for (const mode of modes) {
     failed = true;
     continue;
   }
-  const plain = run(exe, [], { LITH_GC_TRACE: "" });
-  const traced = run(exe, [], { LITH_GC_TRACE: "1" });
+  const plain = run(exe, [], { LITH_GC: "" });
+  const traced = run(exe, [], { LITH_GC: "trace" });
   const parsed = parseTrace(traced.stderr);
   writeFileSync(join(outDir, `${workload}-${mode}.trace`), traced.stderr);
   console.log(`== ${mode} untraced (${Math.round(plain.ms)} ms wall, exit ${plain.code})\n${plain.stdout.trim()}`);
-  console.log(`== ${mode} LITH_GC_TRACE=1 (${Math.round(traced.ms)} ms wall, exit ${traced.code}) trace=${join(outDir, `${workload}-${mode}.trace`)}\n${traced.stdout.trim()}`);
+  console.log(`== ${mode} LITH_GC=trace (${Math.round(traced.ms)} ms wall, exit ${traced.code}) trace=${join(outDir, `${workload}-${mode}.trace`)}\n${traced.stdout.trim()}`);
   console.log(summarize(parsed));
   if (plain.code !== 0 || traced.code !== 0) failed = true;
   // Timings differ by design; the parameters, live census and checksum must not.

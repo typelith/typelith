@@ -66,7 +66,7 @@ export class RemoteChecker extends WaveClient {
   constructor(binary, cwd, opts) {
     super(opts);
     this.#server = serverOf(binary);
-    this.#opened = this.#server.call({ op: "open", cwd }).then(session => { this.#session = session; });
+    this.#opened = this.#server.call({ op: "open", cwd, macroProgram: opts?.macroProgram === true }).then(session => { this.#session = session; });
     this.#opened.catch(() => {}); // the first request reports it
   }
   async request(method, params) {

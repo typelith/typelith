@@ -436,7 +436,7 @@ describe("front-end assembly, HIR hash-consing, and T2-T6 deterministic scaling"
     assert.equal(origGetDecl(defRefIndex(ref3)).declPath, "$arrow5");
   });
 
-  it("6. runT2Macro skips non-macro modules in O(importCount) (0 AST reads) while firing direct, namespace, barrel, local, and import triggers", () => {
+  it("6. runT2Macro skips non-macro modules in O(importCount) (0 AST reads) while firing direct, namespace, barrel, and local macros", () => {
     const modMacro = makeModuleKey("pkg-macro", "src/macro.ts");
     const modBarrel = makeModuleKey("app-barrel", "src/reexport.ts");
     const modUtil = makeModuleKey("app", "src/util.ts");

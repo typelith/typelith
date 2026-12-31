@@ -5,13 +5,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
 import { writeAppBundle } from "../src/driver/commands/mobile.ts";
-import { buildApk, buildFirmwareDex, finishApkBuild, neededLibraries, signingKeystore, writeStoredZip } from "../src/driver/packaging/apk.ts";
+import { buildApk, buildFirmwareDex, finishApkBuild, neededLibraries, signingKeystore, weaveBundle, writeStoredZip } from "../src/driver/packaging/apk.ts";
 import { readZip } from "../src/bindgen/jvm/jvm-class.ts";
 import { JvmFormatError } from "../src/util/jvm-signature.ts";
 import { parseAppConfig } from "../src/driver/project/lith-config.ts";
@@ -98,7 +98,7 @@ function recorder(files = {}) {
     calls, written,
     host: {
       platform: "linux", arch: "x64", join: (...p) => p.join("/"), env: k => env[k],
-      exists: path => path in files || written.has(path) || path === "/sdk/platforms/android-35/android.jar" || path === "/home/u/.android/lith-debug.keystore",
+      exists: path => path in files || written.has(path) || /^\/sdk\/platforms\/android-(29|35)\/android\.jar$/.test(path) || path === "/home/u/.android/lith-debug.keystore",
       readFile: path => files[path] ?? written.get(path) ?? new Uint8Array([0]),
       writeFile: (path, data) => written.set(path, typeof data === "string" ? new TextEncoder().encode(data) : data),
       mkdirp() {},
@@ -130,7 +130,7 @@ test("aapt2 compiles the media resource and removing the declaration restores th
   };
   async function pack(app) {
     calls.length = 0;
-    await writeAppBundle(host, app, "android", new Map(), undefined, "o", undefined, false);
+    await writeAppBundle(host, app, "android", new Map(), undefined, "o", undefined, false, weaveBundle);
     await buildApk(host, { bundleDir: "o.bundle", lib: "l", abi: "x86_64", out: "o", debuggable: true, callbacks: [] }, "fw.dex");
     return written.get("o.bundle/unaligned.apk");
   }
@@ -235,7 +235,7 @@ test("a release APK signed with the debug key says so; a debug APK and an explic
   assert.equal(await warned(true, "ks"), "");
 });
 
-test("--apk with abstract callbacks finds android.jar and d8 in ANDROID_HOME, without LITH_ANDROID_JAR", async () => {
+test("--apk with abstract callbacks finds android.jar and d8 in ANDROID_HOME", async () => {
   const d8 = "/sdk/build-tools/35.0.0/d8";
   const { host, calls } = recorder({ "b/AndroidManifest.xml": new Uint8Array([1]), "b/woven/classes.dex": new Uint8Array([6]), [d8]: new Uint8Array([1]) });
   await buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true,
@@ -349,8 +349,18 @@ test("a reused bundle directory keeps nothing an earlier build generated", async
   const removed = [];
   host.removeDir = path => removed.push(path);
   written.set("o.bundle/classes.dex", new Uint8Array(1));
-  await writeAppBundle(host, app, "android", new Map(), undefined, "o", undefined, false);
+  await writeAppBundle(host, app, "android", new Map(), undefined, "o", undefined, false, weaveBundle);
   assert.deepEqual(removed, ["o.bundle/classes.dex"]);
+});
+
+test("a build without --apk weaves its callbacks into the dex of the firmware too", async () => {
+  const { host, calls } = recorder({ "/pfx/lib/lith/android/firmware/firmware.json": new TextEncoder().encode(JSON.stringify(FIRMWARE)), "o.bundle/classes.dex": new Uint8Array([6]) });
+  host.assetDirectory = () => ["LapisActivity.java"];
+  const callbacks = ["android/net/ConnectivityManager$NetworkCallback#onLost(Landroid/net/Network;)V"];
+  await writeAppBundle(host, app, "android", new Map([["abstractCallbacks", callbacks]]), "/pfx", "o", undefined, false, weaveBundle);
+  const [firmware, woven] = calls.filter(c => c[0] === "d8");
+  assert.equal(firmware[firmware.indexOf("--output") + 1], "o.bundle/host-dex");
+  assert.ok(woven.includes("o.bundle/host-dex/classes.dex") && woven[woven.indexOf("--output") + 1] === "o.bundle");
 });
 
 test("a tool that did not start says where it was looked for", async () => {
@@ -363,11 +373,13 @@ test("a signal to the driver ends a tool of the SDK that is running", { skip: pr
   using dir = mkdtempDisposableSync(join(tmpdir(), "lith-apk-signal-"));
   const file = name => join(dir.path, name), url = path => JSON.stringify(new URL(path, import.meta.url).href);
   writeFileSync(file("javac"), `#!/bin/sh\necho $$ > "${file("pid.new")}"\nmv "${file("pid.new")}" "${file("pid")}"\nexec sleep 60\n`, { mode: 0o755 });
-  writeFileSync(file("android.jar"), "");
+  const sdk = join(dir.path, "platforms/android-35");
+  mkdirSync(sdk, { recursive: true });
+  writeFileSync(join(sdk, "android.jar"), "");
   writeFileSync(file("run.mjs"), `import ${url("../../host-node/src/ts-loader.mjs")};
     const { createNodeCliHost } = await import(${url("../../host-node/src/cli-host.mjs")}), { buildFirmwareDex } = await import(${url("../src/driver/packaging/apk.ts")});
     await buildFirmwareDex(createNodeCliHost(process.env), undefined, ${JSON.stringify(dir.path)}, ["A.java"]);`);
-  const child = spawn(process.execPath, ["--no-warnings", file("run.mjs")], { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, JAVAC: file("javac"), LITH_ANDROID_COMPILE_JAR: file("android.jar") } });
+  const child = spawn(process.execPath, ["--no-warnings", file("run.mjs")], { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, JAVAC: file("javac"), ANDROID_HOME: dir.path } });
   let err = "";
   child.stderr.setEncoding("utf8").on("data", text => { err += text; });
   t.after(() => child.kill("SIGKILL"));

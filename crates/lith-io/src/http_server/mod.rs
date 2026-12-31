@@ -27,7 +27,7 @@ pub use tokio_util::sync::CancellationToken;
 
 pub mod websocket;
 use crate::http_common::{take_ready, tls_provider, AbortOnDrop, Io};
-use crate::net::{ByteStream, NetError, Peer, SocketListenerHandle};
+use crate::net::{ByteStream, Handshakes, NetError, Peer, SocketListenerHandle, SocketOpenMeta};
 
 pub const MAX_CONNECTIONS: u32 = 4096;
 pub use crate::http_common::{INLINE, MAX_HEADERS, MAX_HEADER_BYTES, TIMEOUT as REQUEST_TIMEOUT};
@@ -323,17 +323,41 @@ fn retry_accept(code: &str) -> bool {
     matches!(code, "EMFILE" | "ENFILE" | "ENOBUFS" | "ENOMEM" | "ECONNABORTED")
 }
 
+/// What the server keeps of how a connection was opened.
+fn connection_meta(open: SocketOpenMeta) -> ConnectionMeta {
+    ConnectionMeta {
+        negotiated_h2: (!open.alpn.is_empty()).then(|| open.alpn == "h2"),
+        remote_addr: open.remote_address,
+        remote_port: open.remote_port,
+        peer: open.peer,
+    }
+}
+
+/// How many handshakes may be under way while `served` of the listener's connections are.
+fn handshake_room(cfg: &Config, served: usize) -> usize {
+    crate::net::MAX_HANDSHAKES.min(cfg.connections - served)
+}
+
 async fn accept_tcp(listener: tokio::net::TcpListener, cfg: Config, tx: mpsc::Sender<Result<Exchange, NetError>>, drain: CancellationToken) {
     // Dropped with this task (Requests dropped): every connection in progress aborts.
     let mut tasks = JoinSet::new();
+    let mut handshakes = Handshakes::default();
     loop {
         tokio::select! {
             biased;
             _ = drain.cancelled() => {
                 drop(listener);
+                drop(handshakes);
                 // Keep tx alive until Hyper has actually written the last response.
                 while tasks.join_next().await.is_some() {}
                 return;
+            }
+            (stream, mut open) = handshakes.next() => {
+                // a client that offers no protocol speaks HTTP/1.1
+                if open.alpn.is_empty() {
+                    open.alpn = "http/1.1".into();
+                }
+                tasks.spawn(connection_io(stream, connection_meta(open), cfg.body, cfg.timeout, cfg.protocol, None, tx.clone(), drain.clone()));
             }
             incoming = crate::net::accept(&listener, tokio::net::TcpListener::poll_accept), if tasks.len() < cfg.connections => {
                 let (socket, peer) = match incoming {
@@ -349,14 +373,14 @@ async fn accept_tcp(listener: tokio::net::TcpListener, cfg: Config, tx: mpsc::Se
                     }
                 };
                 let _ = socket.set_nodelay(true);
-                let meta = ConnectionMeta {
-                    remote_addr: peer.ip().to_string(),
-                    remote_port: peer.port(),
-                    peer: None,
-                    negotiated_h2: None,
-                };
-                let acceptor = cfg.tls.as_ref().map(|tls| TlsAcceptor::from(tls.lock().clone()));
-                tasks.spawn(connection_tcp(socket, meta, cfg.body, cfg.timeout, cfg.protocol, acceptor, tx.clone(), drain.clone()));
+                if let Some(tls) = &cfg.tls {
+                    let acceptor = TlsAcceptor::from(tls.lock().clone());
+                    let meta = crate::net::meta_of(peer, peer);
+                    handshakes.start(handshake_room(&cfg, tasks.len()), cfg.timeout, acceptor, Box::new(socket), meta);
+                } else {
+                    let meta = ConnectionMeta { remote_addr: peer.ip().to_string(), remote_port: peer.port(), peer: None, negotiated_h2: None };
+                    tasks.spawn(connection_tcp(socket, meta, cfg.body, cfg.timeout, cfg.protocol, tx.clone(), drain.clone()));
+                }
             }
             Some(_) = tasks.join_next(), if !tasks.is_empty() => {}
         }
@@ -365,16 +389,24 @@ async fn accept_tcp(listener: tokio::net::TcpListener, cfg: Config, tx: mpsc::Se
 
 async fn accept_listener(mut listener: SocketListenerHandle, cfg: Config, tx: mpsc::Sender<Result<Exchange, NetError>>, drain: CancellationToken) {
     let mut tasks = JoinSet::new();
+    let mut handshakes = Handshakes::default();
     loop {
-        tokio::select! {
+        let (stream, open) = tokio::select! {
             biased;
             _ = drain.cancelled() => {
                 listener.close();
+                drop(handshakes);
                 while tasks.join_next().await.is_some() {}
                 return;
             }
+            (stream, mut open) = handshakes.next() => {
+                if open.alpn.is_empty() {
+                    open.alpn = "http/1.1".into();
+                }
+                (stream, open)
+            }
             incoming = listener.accept(), if tasks.len() < cfg.connections => {
-                let (stream, open_meta) = match incoming {
+                let (stream, open) = match incoming {
                     Ok(pair) => pair,
                     Err(err) if err.code == "EBADF" => {
                         while tasks.join_next().await.is_some() {}
@@ -389,22 +421,17 @@ async fn accept_listener(mut listener: SocketListenerHandle, cfg: Config, tx: mp
                         return;
                     }
                 };
-                let negotiated_h2 = (!open_meta.alpn.is_empty()).then(|| open_meta.alpn == "h2");
-                let meta = ConnectionMeta {
-                    remote_addr: open_meta.remote_address,
-                    remote_port: open_meta.remote_port,
-                    peer: open_meta.peer,
-                    negotiated_h2,
-                };
-                let acceptor = if !open_meta.alpn.is_empty() {
-                    None
-                } else {
-                    cfg.tls.as_ref().map(|tls| TlsAcceptor::from(tls.lock().clone()))
-                };
-                tasks.spawn(connection_io(stream, meta, cfg.body, cfg.timeout, cfg.protocol, acceptor, tx.clone(), drain.clone()));
+                // a stream that a TLS listener made has its handshake behind it
+                if let Some(tls) = cfg.tls.as_ref().filter(|_| open.alpn.is_empty()) {
+                    let acceptor = TlsAcceptor::from(tls.lock().clone());
+                    handshakes.start(handshake_room(&cfg, tasks.len()), cfg.timeout, acceptor, stream, open);
+                    continue;
+                }
+                (stream, open)
             }
-            Some(_) = tasks.join_next(), if !tasks.is_empty() => {}
-        }
+            Some(_) = tasks.join_next(), if !tasks.is_empty() => continue,
+        };
+        tasks.spawn(connection_io(stream, connection_meta(open), cfg.body, cfg.timeout, cfg.protocol, None, tx.clone(), drain.clone()));
     }
 }
 
@@ -498,24 +525,11 @@ async fn connection_tcp(
     limit: u64,
     timeout: Duration,
     protocol: ServerProtocol,
-    tls: Option<TlsAcceptor>,
     tx: mpsc::Sender<Result<Exchange, NetError>>,
     drain: CancellationToken,
 ) {
     let exchanges = flush::Exchanges::default();
     let guard = EndOnDrop(exchanges.clone());
-    if let Some(acceptor) = tls {
-        let handshake = tokio::time::timeout(timeout, acceptor.accept(socket));
-        let Some(Ok(Ok(stream))) = drain.run_until_cancelled(handshake).await else { return };
-        let is_h2 = match protocol {
-            ServerProtocol::Http1 => false,
-            ServerProtocol::Http2 => true,
-            ServerProtocol::Auto => stream.get_ref().1.alpn_protocol() == Some(b"h2"),
-        };
-        run_hyper_connection(Box::new(stream), is_h2, meta, limit, timeout, tx, drain, guard, None, None).await;
-        return;
-    }
-
     let (prefix, is_h2) = match protocol {
         ServerProtocol::Http1 => (Bytes::new(), false),
         ServerProtocol::Http2 => (Bytes::new(), true),

@@ -100,7 +100,7 @@ export function createDriverTaskHandler(env: DriverWorkerEnv): { handle(task: Dr
   const fe = (t: FeTask): FeReply => {
     try {
       if (feEnv?.id !== t.envId) {
-        feEnv = { id: t.envId, env: { ...workerEnvFromWire(t.env, new NoopMacroRunner()), validateRegExp: env.host.validateRegExp, program: ProgramIndex.fromBacking(t.payload.programBacking, t.payload.moduleTirBackings) } };
+        feEnv = { id: t.envId, env: { ...workerEnvFromWire(t.env, new NoopMacroRunner()), program: ProgramIndex.fromBacking(t.payload.programBacking, t.payload.moduleTirBackings) } };
       }
       return { kind: "fe", reply: executeWorkerModulePayload(t.payload, feEnv.env) };
     } catch (e) {

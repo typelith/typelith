@@ -1,6 +1,6 @@
 // The real checker: what it gives the tier0 cache keys and t5:
 // - declHash covers the type surface: editing an exported interface, or a field of an unexported base class an
-//   exported class inherits, changes the importer's L1 / L2 keys (under LITH_CACHE_VERIFY a stale hit throws);
+//   exported class inherits, changes the importer's L1 / L2 keys (under LITH_VERIFY=cache a stale hit throws);
 // - in an import cycle the keys are computed after the whole cycle is typed: editing one member's exported type
 //   invalidates the other members, and a cyclic re-export gets the same effective hashes warm as cold;
 // - the keys hold no workspace path (D6): the same project in two directories asks for the same L1 / L2 keys, a changed

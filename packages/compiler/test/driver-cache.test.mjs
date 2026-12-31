@@ -140,6 +140,34 @@ describe("Tier0Store", () => {
     }
   });
 
+  it("reads what came with the toolchain after its own entries, and never writes there", () => {
+    const dir = tmp();
+    try {
+      const toolchainCache = join(dir, "toolchain"), own = join(dir, "own"), file = join(toolchainCache, "lith-tier0/v3/cur/obj/ab", KEY);
+      const open = (verify = false) => new Tier0Store({ ...host, toolchainCache }, own, verify);
+      assert.equal(open().get("obj", KEY), undefined, "a toolchain without a cache changes nothing");
+      new Tier0Store(host, toolchainCache, false).write("obj", KEY, bytes("shipped"));
+      const whole = readFileSync(file);
+      const s = open();
+      assert.deepEqual(s.get("obj", KEY), bytes("shipped"));
+      assert.equal(s.stats.obj.hits, 1);
+      assert.ok(!existsSync(own), "a hit copies nothing");
+      open(true).check("obj", KEY, bytes("shipped"), () => "same");
+      assert.throws(() => open(true).check("obj", KEY, bytes("shipPed"), () => "other"), CacheVerifyError);
+      const formats = [whole.subarray(0, -1), Buffer.from(whole).fill(1, HEADER), Buffer.from(whole).fill(9, 4, 5), Buffer.from("a file of somebody else"), Buffer.alloc(0)];
+      for (const bad of formats) {
+        writeFileSync(file, bad);
+        assert.equal(open().get("obj", KEY), undefined);
+      }
+      open().through("obj", KEY, () => "own", () => bytes("own"));
+      writeFileSync(file, whole);
+      assert.deepEqual(open().get("obj", KEY), bytes("own"), "its own entry comes first");
+      assert.deepEqual(readFileSync(file), whole);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("through() skips the computation on a hit; VERIFY recomputes and compares", () => {
     const dir = tmp();
     try {
@@ -149,7 +177,7 @@ describe("Tier0Store", () => {
       s.through("obj", KEY, () => "inputs", compute);
       s.through("obj", KEY, () => "inputs", compute);
       assert.equal(runs, 1);
-      const v = openTier0({ ...host, env: (n) => (n === "LITH_CACHE_VERIFY" ? "1" : undefined) }, dir);
+      const v = openTier0({ ...host, env: (n) => (n === "LITH_VERIFY" ? "cache" : undefined) }, dir);
       assert.equal(v.verify, true);
       v.through("obj", KEY, () => "inputs", compute);
       assert.equal(runs, 2, "VERIFY recomputes on a hit");

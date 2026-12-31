@@ -18,7 +18,7 @@ use lapis_gpu::*;
 use std::path::PathBuf;
 
 fn opts(w: u32, h: u32) -> BackendOptions {
-    BackendOptions { width: w, height: h, mono_atlas: 256, poly_atlas: 64, path_atlas: 128 }
+    BackendOptions { width: w, height: h, mono_atlas: 256, poly_atlas: 64, path_atlas: 128, ..BackendOptions::default() }
 }
 
 fn check_resize_rejection(b: &mut impl Backend) {

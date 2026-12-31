@@ -1,6 +1,6 @@
 // What a click on a notice does to the window of the application (Linux and Windows; Android and browsers open the application themselves).
-// `@lapisui/core` is an optional dependency only so that a program without a window does not load the Lapis compiler macros (discoverMacros follows
-// `dependencies` and `peerDependencies`); window-runtime itself is small and always there.
+// `@lapisui/core` is an optional dependency only so that a program without a window does not have to install Lapis UI;
+// window-runtime itself is small and always there.
 import type { UserAction } from "@lapisui/capability-types";
 import { currentLifecycle, type WindowLifecycle } from "@lapisui/core/window-runtime";
 

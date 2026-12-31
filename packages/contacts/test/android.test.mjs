@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { adb, afterPrefix, buildApk, installAndStart, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
+import { adb, afterPrefix, buildApk, installAndStart, shell, skipReason, stopApp, until, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2econtacts";
@@ -46,12 +46,8 @@ for (const mode of ["dev", "release"]) {
 
       // Verify pickContact launches real Contacts picker Activity, then cancel with BACK
       waitLog(ls => ls.includes("launching_pick") || undefined, "launching_pick");
-      let sawPicker = false;
-      for (let i = 0; i < 20 && !sawPicker; i++) {
-        sawPicker = /ResumedActivity[:=].*com\.android\.contacts/.test(shell("dumpsys", "activity", "activities")); // BACK goes to the one in front
-        if (!sawPicker) shell("sleep", "0.5");
-      }
-      assert.ok(sawPicker, "com.android.contacts picker Activity launched");
+      // BACK goes to the window with the focus. Contacts asks for its own permissions first, in a window that swallows the key.
+      until(() => /mCurrentFocus=.*ContactSelectionActivity/.test(shell("dumpsys", "window")) || undefined, "the contact picker has the focus");
       shell("input", "keyevent", "KEYCODE_BACK");
       assert.equal(JSON.parse(waitLog(afterPrefix("picked "), "picked")), null);
       waitLog(ls => ls.includes("done") || undefined, "done");

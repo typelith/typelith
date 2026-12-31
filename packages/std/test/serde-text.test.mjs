@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { parseEnv } from "node:util";
 import "../../host-node/src/ts-loader.mjs";
 
-const { JsonStringWriter, writeDynamic } = await import("../src/lith/serde-cursor.ts");
-const { json5Reader, json5Writer, dotenvReader } = await import("../src/lith/serde-text.ts");
+const { writeDynamic } = await import("../src/lith/serde-dynamic.ts");
+// The one of the browser; that of the runtime is tested with programs (e2e-serde)
+const { JsonStringWriter } = await import("../../web/src/json.ts");
+const { json5Reader, dotenvReader } = await import("../src/lith/serde-text.ts");
 const { SerdeError, inputText } = await import("../src/lith/serde-cursor.ts");
 
 test("JSON5 configuration syntax including identifier escapes, continuations and trailing commas", () => {
@@ -30,14 +32,14 @@ test("JSON and JSON5 writer separators, escaping and exceptional numbers", () =>
   const key = "a\"\\\t";
   const values = [NaN, Infinity, -Infinity, 0.25, [], {}, "🚀", null, true, "9007199254740993", "AP8="];
   for (const strict of [true, false]) {
-    const w = strict ? new JsonStringWriter() : json5Writer();
+    const w = strict ? new JsonStringWriter() : new JsonStringWriter(false);
     w.beginMap(2);
     w.writeKey(key);
     w.beginArray(values.length);
-    w.writeF64(NaN);
-    w.writeF64(Infinity);
-    w.writeF64(-Infinity);
-    w.writeF64(0.25);
+    w.writeFloat(NaN, 64);
+    w.writeFloat(Infinity, 64);
+    w.writeFloat(-Infinity, 64);
+    w.writeFloat(0.25, 64);
     w.beginArray(0);
     w.endArray();
     w.beginMap(0);
@@ -45,7 +47,7 @@ test("JSON and JSON5 writer separators, escaping and exceptional numbers", () =>
     w.writeString("🚀");
     w.writeNull();
     w.writeBool(true);
-    w.writeBigInt(9007199254740993n);
+    w.writeInteger(9007199254740993n);
     w.writeBytes(new Uint8Array([0, 255]));
     w.endArray();
     w.writeKeyRaw('"x":');
@@ -56,8 +58,8 @@ test("JSON and JSON5 writer separators, escaping and exceptional numbers", () =>
       assert.deepEqual(json5Reader(w.finish()).readAny(), expected);
     } else assert.equal(w.finish(), JSON.stringify(expected));
   }
-  const special = json5Writer();
-  special.writeF64(Infinity);
+  const special = new JsonStringWriter(false);
+  special.writeFloat(Infinity, 64);
   assert.equal(special.finish(), "Infinity");
 });
 
@@ -89,12 +91,12 @@ function envValue(value) {
 
 test("dotenv conversion is target-directed, finite and checked", () => {
   assert.equal(envValue("0080").readString(), "0080");
-  assert.equal(envValue("0080").readF64(), 80);
-  assert.equal(envValue("-1.2e+2").readF64(), -120);
+  assert.equal(envValue("0080").readFloat(64), 80);
+  assert.equal(envValue("-1.2e+2").readFloat(64), -120);
   assert.equal(envValue("true").readBool(), true);
   assert.equal(envValue("false").readBool(), false);
   for (const value of ["", "NaN", "Infinity", "1e400", "9007199254740993", "0x40", "12px"]) {
-    assert.throws(() => envValue(value).readF64(), SerdeError, value);
+    assert.throws(() => envValue(value).readFloat(64), SerdeError, value);
   }
   for (const value of ["1", "falsey", ""]) assert.throws(() => envValue(value).readBool(), SerdeError);
   for (const text of ["=value", "9KEY=v", "K", "K='a", 'K="a" tail']) {
@@ -108,10 +110,10 @@ test("bigint text on the wire is decimal digits only", () => {
   assert.equal(BigInt(""), 0n);
   assert.equal(BigInt("0x10"), 16n);
   for (const bad of ["", "   ", " 7", "7 ", "0x10", "0o7", "0b1", "1_0", "1n", "-", "+", "1.5", "１２"]) {
-    assert.throws(() => json5Reader(JSON.stringify(bad)).readBigInt(), SerdeError, JSON.stringify(bad));
+    assert.throws(() => json5Reader(JSON.stringify(bad)).readInteger(), SerdeError, JSON.stringify(bad));
   }
   for (const [text, want] of [["0", 0n], ["-0", 0n], ["+5", 5n], ["123456789012345678901", 123456789012345678901n], ["-42", -42n]]) {
-    assert.equal(json5Reader(JSON.stringify(text)).readBigInt(), want, text);
+    assert.equal(json5Reader(JSON.stringify(text)).readInteger(), want, text);
   }
 });
 
@@ -127,6 +129,13 @@ test("a value of unknown type is written as JSON.stringify writes it, or refused
     assert.equal(w.finish(), JSON.stringify(value));
   }
   for (const value of [new Map([[1, 2]]), new Set([1])]) assert.throws(() => writeDynamic(new JsonStringWriter(), value), SerdeError);
+  const loop = { list: [] };
+  loop.list.push(loop);
+  assert.throws(() => writeDynamic(new JsonStringWriter(), loop), /expected a value that does not contain itself/);
+  const twice = [1];
+  const w = new JsonStringWriter();
+  writeDynamic(w, [twice, twice]);
+  assert.equal(w.finish(), "[[1],[1]]", "a value that is there twice is no cycle");
 });
 
 test("JSON bytes may start with a byte order mark", () => {

@@ -1,4 +1,4 @@
-// Compare the actual ABI encoded by t2-ffi. A body edit that leaves these
+// Compare the actual ABI encoded by packages/std/macros/ffi.ts. A body edit that leaves these
 // signatures alone can still be patched. Keep the cache local to one watcher.
 import { asNodeId, asStrId } from "../../hir/ids.ts";
 import { HK_INTRINSIC, HK_LIT_STR } from "../../hir/schema.ts";
@@ -19,7 +19,7 @@ export class FfiSurface {
       if (row?.seg !== seg) {
         const signatures: string[] = [];
         // Reachability can trim the root list without discarding nested
-        // wrappers emitted by t2-ffi. Inspect each segment slot exactly once.
+        // wrappers emitted by packages/std/macros/ffi.ts. Inspect each segment slot exactly once.
         for (let i = 1; i < seg.nodeCount; i++) {
           const n = asNodeId(i);
           if (seg.is(n, HK_INTRINSIC)) {

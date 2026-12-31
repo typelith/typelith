@@ -7,5 +7,6 @@
   "sideEffects": false,
   "types": "./types.d.ts",
   "description": "Typelith pure-TS standard library and compiler runtime declarations.",
-  "files": ["src", "lib", "lib.d.ts", "types.d.ts", "tsconfig.json", "licenses", "lith-licenses.json"]
+  "dependencies": { "@typelith/compiler": "workspace:*" },
+  "files": ["src", "macros", "lib", "lib.d.ts", "types.d.ts", "tsconfig.json", "licenses", "lith-licenses.json"]
 }

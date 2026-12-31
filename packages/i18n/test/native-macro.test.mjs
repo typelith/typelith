@@ -81,13 +81,24 @@ test("native: a locale without plural rules does not stop the build of a project
   assert.equal(runProgram(exe), "one\n");
 });
 
+test("native: the catalogs can be named by an absolute path", (t) => {
+  const { dir, args, exe } = project(t, {}, {
+    "main.ts": 'import { t } from "@typelith/i18n/macro";\nimport { i18n } from "@typelith/i18n";\nfunction show(): void { console.log(t`one`); }\nawait i18n.setLocale("pl");\nshow();\n',
+    "po/pl.po": 'msgid "one"\nmsgstr "jeden"\n',
+  });
+  const catalogs = join(dir, "po/{locale}.po");
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "i18n-native", private: true, type: "module", dependencies: { "@typelith/i18n": "*" },
+    lith: { locales: ["en", "pl"], macros: { "@typelith/i18n": { sourceLocale: "en", catalogs, missing: "error" } } } }));
+  buildProgram(args);
+  assert.equal(runProgram(exe), "jeden\n");
+});
+
 test("native: a macro that needs other Intl data while it compiles is refused", (t) => {
   const { dir, args } = project(t, { locales: ["en"] }, {
     "main.ts": 'import { format } from "formats/api";\nconsole.log(format());\n',
-    "node_modules/formats/package.json": JSON.stringify({ name: "formats", type: "module", exports: { "./api": "./api.ts" },
-      lith: { macro: { entry: "./macro.ts", triggers: ["formats:api.ts#format"] } } }),
-    "node_modules/formats/api.ts": 'export function format(): string { return ""; }\n',
-    "node_modules/formats/macro.ts": "export function macro(_context: object): void { console.log(new Intl.NumberFormat(\"en\").format(1)); }\n",
+    "node_modules/formats/package.json": JSON.stringify({ name: "formats", type: "module", exports: { "./api": "./api.ts" } }),
+    "node_modules/formats/api.ts": 'export { format } from "./macro.js" with { type: "macro" };\n',
+    "node_modules/formats/macro.ts": 'import { defineMacro } from "@typelith/compiler/macro-sdk";\nexport const format = defineMacro<() => string>(() => { console.log(new Intl.NumberFormat("en").format(1)); });\n',
   });
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "i18n-native", private: true, type: "module", dependencies: { formats: "*" }, lith: { locales: ["en"] } }));
   assert.match(failure(args), /a macro of this project uses Intl data that the compiler does not carry \(feature groups: number\)/);

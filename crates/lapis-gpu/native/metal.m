@@ -86,6 +86,7 @@ typedef struct {
 @property(strong) NSArray<id<MTLRenderPipelineState>> *pipelines;
 @property(strong) NSArray<id<MTLRenderPipelineState>> *pipelinesBGRA; // used when the main target is a drawable (BGRA8Unorm)
 @property const LgmHost *host;
+@property uint32_t present; // BackendOptions.present
 @property(strong) DarwinPresenter *presenter;
 @property(strong) DarwinPresenter *offscreen;
 @property uint64_t generation;
@@ -180,7 +181,7 @@ static id<MTLTexture> make_path_atlas(id<MTLDevice> dev, uint32_t side) {
   return make_texture(dev, MTLPixelFormatR8Unorm, side, side, 1, MTLStorageModePrivate, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
 }
 
-void *lgm_create(const LgmHost *host, uint32_t w, uint32_t h, uint32_t mono, uint32_t poly, uint32_t path, const char *msl, size_t msl_len, char *err, size_t cap) {
+void *lgm_create(const LgmHost *host, uint32_t w, uint32_t h, uint32_t mono, uint32_t poly, uint32_t path, uint32_t present, const char *msl, size_t msl_len, char *err, size_t cap) {
   @autoreleasepool {
     id<MTLDevice> dev = MTLCreateSystemDefaultDevice();
     if (dev == nil) {
@@ -189,6 +190,7 @@ void *lgm_create(const LgmHost *host, uint32_t w, uint32_t h, uint32_t mono, uin
     }
     LgmBackend *b = [[LgmBackend alloc] init];
     b.host = host;
+    b.present = present;
     if (host) {
       b.offscreen = host->surface(nil);
       b.presenter = b.offscreen;
@@ -657,10 +659,9 @@ int lgm_render_to(void *p, void *layerp, int readback, const LgmPass *passes, ui
     // Only real on-screen draws reach this point. A private sample per drawable keeps
     // the edit marker attached to that frame even if callbacks arrive a frame late.
 #if TARGET_OS_OSX
-    const char *trace = getenv("LITH_UI_PRESENT_TRACE");
-    if (trace && *trace) {
+    if (b.present) {
       id<MTLBuffer> pixel = nil;
-      if (strcmp(trace, "pixel") == 0) {
+      if (b.present == 2) {
         pixel = [b.device newBufferWithLength:256 options:MTLResourceStorageModeShared];
         if (!pixel) { set_err(err, cap, @"device: presentation sample"); return -1; }
         if (!admitted(b)) return 1;

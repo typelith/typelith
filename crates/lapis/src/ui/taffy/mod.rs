@@ -5,7 +5,7 @@
 //! the computed font, and the box Taffy wrote. Boxes are quantized to 1/64 px when written; Taffy's
 //! cache keeps the unrounded values, so incremental and fresh layout stay bit-identical.
 //!
-//! `LITH_UI_LAYOUT_VERIFY=1` checks incremental layout against a fresh layout.
+//! `LITH_UI_DEBUG=layout-verify` checks incremental layout against a fresh layout.
 
 mod style;
 mod tree;
@@ -141,7 +141,7 @@ pub(crate) struct State {
 impl State {
     pub(crate) fn from_env() -> State {
         let mut s = State::new();
-        s.verify = std::env::var("LITH_UI_LAYOUT_VERIFY").is_ok_and(|v| v == "1");
+        s.verify = lapis_host::debug::words().has("layout-verify");
         s
     }
 
@@ -274,7 +274,7 @@ impl Ui {
         out
     }
 
-    /// LITH_UI_LAYOUT_VERIFY=1: after an incremental layout, clear every Taffy cache, lay out again from scratch,
+    /// LITH_UI_DEBUG=layout-verify: after an incremental layout, clear every Taffy cache, lay out again from scratch,
     /// and compare every box. A difference means a cache that should have been cleared was not: report it and panic.
     fn taffy_verify(&mut self, r: u32, width: f64, height: f64) {
         let before = self.taffy_boxes(r);
@@ -299,7 +299,7 @@ impl Ui {
             bad.push(format!("  rich paragraphs: incremental {} fresh {}", paras_before.len(), paras_after.len()));
         }
         if before.len() != after.len() || !bad.is_empty() {
-            panic!("lapis: LITH_UI_LAYOUT_VERIFY: incremental Taffy layout differs from a fresh layout:\n{}", bad.join("\n"));
+            panic!("lapis: LITH_UI_DEBUG=layout-verify: incremental Taffy layout differs from a fresh layout:\n{}", bad.join("\n"));
         }
     }
 

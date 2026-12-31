@@ -4,7 +4,7 @@ import { toolchain } from "../lib/toolchain.mjs";
 // Frame pacing and hot reload latency of real windows. Run from the repository root in a logged-in macOS session, on a
 // physical main display of 120 Hz or more: `node tools/darwin/frame-pacing.mjs --out <dir>`. Each scene needs full
 // coverage, at least 120 Hz on average and no missed frame at a 120 Hz period. Each of 20 hot updates must be presented
-// within 120 ms, without a restart. --offscreen-reload measures the hot update loop without a window (Apple Silicon or
+// within 120 ms, without a restart. Only --interactive takes the focus: keep the middle of the display free. --offscreen-reload measures the hot update loop without a window (Apple Silicon or
 // Linux arm64); it cannot sign off a window.
 import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
@@ -92,8 +92,8 @@ async function measure(row, bin, args, cwd, env, out, src, interactive, diagnost
   const log = join(out, row.name + ".log");
   writeFileSync(log, [bin, ...args].join(" ") + "\n");
   const child = spawn(bin, args, { cwd: src ? cwd : root, detached: true, stdio: ["ignore", "pipe", "pipe"],
-    env: { ...env, LITH_UI_RENDERER: "platform", ...(!(diagnostic && process.platform === "linux") && { LITH_UI_GPU: "1" }), LITH_UI_WINDOW: diagnostic ? "0" : "1",
-      LITH_UI_BACKGROUND: "0", LITH_UI_PRESENT_TRACE: src ? "pixel" : "time",
+    env: { ...env, LITH_UI_RENDERER: "platform", ...(!(diagnostic && process.platform === "linux") && { LITH_UI_GPU: "1" }), LITH_UI_WINDOW: diagnostic ? "0" : interactive ? "1" : "background",
+      LITH_UI_DEBUG: src ? "present=pixel" : "present",
       ...(!src && !interactive && { LITH_UI_TEST_INPUT: "0,0,100,80", LITH_UI_TEST_WHEEL: "only", LITH_UI_TEST_WHEEL_MS: "8" }) } });
   let editStart, failure, offscreen = diagnostic ? "offscreen diagnostic" : undefined, ready = false, wheel = 0;
   const frames = [], applied = new Map();

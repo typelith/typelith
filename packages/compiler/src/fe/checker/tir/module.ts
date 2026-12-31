@@ -33,6 +33,10 @@ export function writeModule(c: Checker, file: Node, params: ModuleParams): Write
     jsonModule(w, file);
     return w;
   }
+  if (params.role === "macro") {
+    macroModule(w);
+    return w;
+  }
   if (isDeclarationFile(file)) {
     ambientModule(w);
     if (!isStdKey(params.moduleKey)) declareInterfaces(w); // a check at run time needs the body of an ambient interface like any other
@@ -197,6 +201,20 @@ function declareInterfaces(w: Writer): void {
   };
   const all = u.tree(u.file);
   for (let i = 0; i < all.count; i++) if (all.kind(i) === K_InterfaceDeclaration) one(all.node(i));
+}
+
+// ---- macros: each exported constant is a declaration of its signature, and nothing else of the file belongs to the program
+
+function macroModule(w: Writer): void {
+  const { u } = w, { seg } = u;
+  for (const st of statements(u.file)) u.within(st, () => {
+    if (kind(st) !== K_VariableStatement || !hasModifier(st, MF_Export)) return;
+    for (const d of declarationsOf(declarationList(st))) {
+      if (kind(nodeName(d)) !== K_Identifier) return u.unsupported(d, "a macro with a destructuring name");
+      const name = text(nodeName(d));
+      seg.addExport(name, seg.addDecl(name, name, DECL_GLOBAL, w.typeOfSymbol(u.symbolOf(d)), DECL_FLAG_AMBIENT), "", 0);
+    }
+  });
 }
 
 // ---- declaration files: no code, only declarations flagged as ambient

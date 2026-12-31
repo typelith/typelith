@@ -57,6 +57,10 @@ test('dev session owns an exclusive worktree lock across executor replacements',
       const other = ws.acquireDevSession(library, host.join(dir, 'other.lock'));
       other();
     } finally { release(); }
+    const next = ws.acquireDevSession(library, lock);
+    release(); // the handle it had may be that of the next one now
+    assert.throws(() => ws.acquireDevSession(library, lock), /dev session lock/);
+    next();
     ws.acquireDevSession(library, lock)();
   } finally { host.removeDir(dir); }
 });

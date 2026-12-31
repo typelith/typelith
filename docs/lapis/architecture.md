@@ -104,8 +104,6 @@ Handles have a 24-bit slot and a 29-bit generation. A lookup with the wrong gene
 - A node is at most 200 bytes. Moving channels live in pooled blocks. Each frame visits only busy nodes.
 - At non-integer scales, box edges are rounded to device pixels, and a border thinner than one device pixel becomes one.
 
-`LAPIS_MEM_STATS=1` prints memory statistics when the compositor stops.
-
 ## Sessions, windows and stepping
 
 A session has one of three frame modes: `Step` (a frame runs only on request; no window; reproducible), `Vsync` (the display drives frames; opens a window) and `Free`. In `Vsync` mode the UI thread waits for a port notification; at most one wake is unacknowledged. `UiApp.frameAsync()` lets timers, IO and microtasks run first.
@@ -122,17 +120,7 @@ Each window root has its own session. If a window cannot be opened, the reason i
 
 The reference renderer draws non-ASCII characters as fixed-width boxes. A headless Vulkan platform uses the GPU only when `LITH_UI_GPU=1`.
 
-| Variable | Effect |
-| --- | --- |
-| `LITH_UI_RENDERER` | `platform` or `reference` |
-| `LITH_UI_SCALE` | 1 to 4. Values other than 1 need the Apple platform renderer |
-| `LITH_UI_WINDOW=0` | Render offscreen |
-| `LITH_UI_GPU` | `0`: CPU raster. `1`: fail instead of falling back |
-| `LITH_UI_TEXT` | Choose the text back end |
-| `LITH_UI_A11Y=1`, `LITH_UI_A11Y_DUMP=<path>` | Force accessibility on; write snapshots |
-| `LITH_UI_BACKEND_LOG`, `LITH_UI_PRESENT_DUMP` | Diagnostics |
-
-An invalid value of `LITH_UI_RENDERER`, `LITH_UI_SCALE` or `LITH_UI_TEXT` is an error, not a silent default. The `0` / `1` switches compare one string: any other value counts as unset.
+The [environment variables](../toolchain/environment.md#lapis-ui) choose the renderer, the scale and the window, and turn on diagnostics.
 
 ## Surface lifecycle
 

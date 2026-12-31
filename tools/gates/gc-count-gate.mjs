@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Deterministic GC collection-count & graph-size ratchet gate (zero wall-clock assertions).
-// Runs tools/gc-pause/heap.ts under Node, Lith dev, and Lith --release with LITH_GC_TRACE=1 on a compact
+// Runs tools/gc-pause/heap.ts under Node, Lith dev, and Lith --release with LITH_GC=trace on a compact
 // deterministic allocation schedule, asserting:
 //   1. Exact live-census & checksum parity against Node (checked by tools/gc-pause/run.mjs).
 //   2. Full GC count upper-bound (1 <= full <= 6) so threshold / exponential-growth regressions cannot trigger Full GC storms.

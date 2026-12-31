@@ -676,7 +676,7 @@ impl Ui {
     }
 
     pub fn positioned(&self, c: u32) -> bool {
-        self.kind_of(c) != K_TEXT && self.cs(c).position as u32 != POS_STATIC
+        self.kind_of(c) != K_TEXT && self.props_at(c).position as u32 != POS_STATIC
     }
 
     /// Sibling paint layer: negative z-index, then in-flow children, then positioned children by z-index.
@@ -693,7 +693,7 @@ impl Ui {
     fn layered(&self, c: u32, s: &StyleProps) -> bool {
         if s.position != 0 { return true; }
         let p = self.link(0, c);
-        s.z_index != 0.0 && p != 0 && matches!(self.cs(p).display as u32, DISPLAY_FLEX | DISPLAY_GRID)
+        s.z_index != 0.0 && p != 0 && matches!(self.props_at(p).display as u32, DISPLAY_FLEX | DISPLAY_GRID)
     }
 
     /// Children of `i` in paint order (back to front).
@@ -709,6 +709,6 @@ impl Ui {
     }
 
     pub fn hidden_at(&self, i: u32) -> bool {
-        self.kind_of(i) != K_TEXT && self.cs(i).display as u32 == DISPLAY_NONE
+        self.kind_of(i) != K_TEXT && self.props_at(i).display as u32 == DISPLAY_NONE
     }
 }

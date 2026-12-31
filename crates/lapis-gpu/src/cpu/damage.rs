@@ -167,7 +167,7 @@ mod tests {
     /// byte for byte, what a fresh backend paints.
     #[test]
     fn painting_the_changes_equals_painting_the_whole_frame() {
-        let options = BackendOptions { width: W, height: H, mono_atlas: 64, poly_atlas: 4, path_atlas: 128 };
+        let options = BackendOptions { width: W, height: H, mono_atlas: 64, poly_atlas: 4, path_atlas: 128, ..BackendOptions::default() };
         for seed in 0..40u64 {
             let straight = seed % 2 == 0;
             let new = || {

@@ -1,6 +1,6 @@
 {
   "extends": "../../tsconfig.subset.json",
-  "compilerOptions": { "rootDir": "../..", "outDir": "../../build", "noEmit": true, "paths": { "lith:reflect": ["./src/lith/reflect.d.ts"] } },
+  "compilerOptions": { "rootDir": "../..", "outDir": "../../build", "noEmit": true, "paths": { "lith:reflect": ["./src/lith/reflect.d.ts"], "@typelith/compiler/macro-sdk": ["../compiler/src/hir/macro-sdk.ts"], "@typelith/compiler/ffi-sig": ["../compiler/src/hir/intrinsics/ffi-sig.ts"], "@typelith/compiler/unions": ["../compiler/src/hir/types/subtype.gen.ts"] } },
   "files": ["lib.d.ts", "machine-types.d.ts", "primitives.d.ts", "internal-runtime.d.ts", "internal-system.d.ts", "lith-modules.d.ts"],
   "include": ["src/**/*.ts", "../compiler/check/required-rt-items.ts"]
 }

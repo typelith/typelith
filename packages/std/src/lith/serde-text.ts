@@ -1,11 +1,7 @@
 // JSON5 and .env keep the source spelling of keys and values separate from
 // schema decisions. In particular an .env value is a string until the typed
 // reader asks for a number or a boolean.
-import { failSerde, JsonStringWriter, SerdeError, TokenReader } from "./serde-cursor.js";
-
-export function json5Writer(): JsonStringWriter {
-  return new JsonStringWriter(false);
-}
+import { failSerde, SerdeError, TokenReader } from "./serde-cursor.js";
 
 // Convert a UTF-16 parser position only on the failure path.
 function syntaxError(text: string, path: string, expected: string, pos: number): SerdeError {
@@ -174,7 +170,7 @@ export class DotenvReader extends TokenReader {
     return failSerde("$", "true or false", at);
   }
 
-  override readF64(): number {
+  override readFloat(_bits: 32 | 64): number {
     const at = this.saveMark();
     const value = this.readString();
     if (/^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/.test(value)) {

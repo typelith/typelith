@@ -53,8 +53,8 @@ impl GpuBackend {
         let device = Device::new(&opts, window.as_deref());
         match device {
             Ok(mt) => {
-                // For tests: LITH_UI_BACKEND_LOG=1 says whether Metal or Vulkan is used.
-                if std::env::var_os("LITH_UI_BACKEND_LOG").is_some() {
+                // For tests: LITH_UI_DEBUG=backend says whether Metal or Vulkan is used.
+                if lapis_host::debug::words().has("backend") {
                     eprintln!("lith: lapis: {API} renderer ({w}x{h})");
                 }
                 Ok(GpuBackend {

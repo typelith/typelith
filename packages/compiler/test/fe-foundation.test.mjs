@@ -68,7 +68,7 @@ describe("@typelith/compiler/fe diag", () => {
     assert.ok(rules.length > 40, `${rules.length} rules`);
     assert.ok(front.has(TSS1038) && front.has(TSS1088));
     assert.deepEqual(rules.filter(([, rule]) => front.has(rule.code)).map(([name, rule]) => [name, rule.code]), [["regexSyntax", TSS1037]]);
-    assert.deepEqual([RULES.workerURL.code, RULES.ffiAddonType.code, RULES.ffiDlopenEscape.code], ["TSS1087", "LITH-FFI-002", "LITH-FFI-001"]);
+    assert.deepEqual([RULES.workerURL.code, RULES.ffiAddonType.code], ["TSS1087", "LITH-FFI-002"]);
   });
 
   it("computes UTF-8 lineStarts and 1-based Unicode code point columns across Chinese, 4B Emoji, LF/CRLF/CR, and boundaries", () => {

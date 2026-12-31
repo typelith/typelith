@@ -108,8 +108,11 @@ export interface SerdeReader {
   skip(): void;
   readNull(): null;
   readBool(): boolean;
-  readF64(): number;
-  readBigInt(): bigint;
+  /** A number, or a whole number of a format that tells the two apart. `bits` is the precision of the declared type. */
+  readFloat(bits: 32 | 64): number;
+  /** A whole number of a declared width; the caller checks that it is one and in range. Without a width it has any size. */
+  readInteger(bits: 8 | 16 | 32, signed: boolean): number;
+  readInteger(bits?: 64, signed?: boolean): bigint;
   readString(): string;
   readBytes(): Uint8Array;
   openArray(): number;
@@ -124,10 +127,12 @@ export interface SerdeReader {
 export interface SerdeWriter<Out> {
   writeNull(): void;
   writeBool(value: boolean): void;
-  writeF64(value: number): void;
+  writeFloat(value: number, bits: 32 | 64): void;
   writeString(value: string): void;
   writeBytes(value: Uint8Array): void;
-  writeBigInt(value: bigint): void;
+  writeInteger(value: number, bits: 8 | 16 | 32, signed: boolean): void;
+  writeInteger(value: bigint, bits?: 64, signed?: boolean): void;
+  /** `size` is negative when it is not known. */
   beginMap(size: number): void;
   endMap(): void;
   writeKey(key: string): void;
@@ -169,14 +174,18 @@ export class TokenReader implements SerdeReader {
   }
   readNull(): null { this.expect(TAG_NULL, "null"); this.at++; return null; }
   readString(): string { this.expect(TAG_STRING, "string"); return this.values[this.at++] as string; }
-  readF64(): number { this.expect(TAG_NUMBER, "number"); return this.values[this.at++] as number; }
+  readFloat(_bits: 32 | 64): number { this.expect(TAG_NUMBER, "number"); return this.values[this.at++] as number; }
   readBool(): boolean { this.expect(TAG_BOOL, "boolean"); return this.values[this.at++] as boolean; }
-  readBigInt(): bigint {
+  readInteger(bits: 8 | 16 | 32, signed: boolean): number;
+  readInteger(bits?: 64, signed?: boolean): bigint;
+  readInteger(bits?: number): number | bigint { return bits === undefined || bits === 64 ? this.readBig(bits === 64) : this.readFloat(64); }
+  /** `sized`: the value is declared with 64 bits. */
+  protected readBig(_sized: boolean): bigint {
     if (this.tag() === TAG_STRING) {
       const at = this.at;
       return parseBigIntText(this.readString(), at);
     }
-    if (this.tag() === TAG_NUMBER && Number.isSafeInteger(this.values[this.at] as number)) return BigInt(this.readF64());
+    if (this.tag() === TAG_NUMBER && Number.isSafeInteger(this.values[this.at] as number)) return BigInt(this.readFloat(64));
     this.expect(TAG_INT, "bigint");
     return this.values[this.at++] as bigint;
   }
@@ -213,40 +222,6 @@ export class TokenReader implements SerdeReader {
   }
 }
 
-export class JsonStringWriter implements SerdeWriter<string> {
-  private strict: boolean;
-  private parts: string[] = [];
-  private comma = false;
-
-  constructor(strict: boolean = true) {
-    this.strict = strict;
-  }
-
-  private emit(text: string, after: boolean): void {
-    if (this.comma) this.parts.push(",");
-    this.parts.push(text);
-    this.comma = after;
-  }
-
-  writeNull(): void { this.emit("null", true); }
-  writeBool(value: boolean): void { this.emit(value ? "true" : "false", true); }
-  writeF64(value: number): void {
-    this.emit(this.strict && !Number.isFinite(value) ? "null" : String(value), true);
-  }
-  writeBigInt(value: bigint): void { this.writeString(String(value)); }
-  writeBytes(value: Uint8Array): void { this.writeString(base64(value)); }
-  writeString(value: string): void { this.emit(JSON.stringify(value), true); }
-
-  // Closing a container completes an item in the parent, even for [] or {}.
-  beginArray(size: number): void { this.emit("[", false); }
-  endArray(): void { this.parts.push("]"); this.comma = true; }
-  beginMap(size: number): void { this.emit("{", false); }
-  writeKey(key: string): void { this.writeKeyRaw(JSON.stringify(key) + ":"); }
-  writeKeyRaw(quotedKeyAndColon: string): void { this.emit(quotedKeyAndColon, false); }
-  endMap(): void { this.parts.push("}"); this.comma = true; }
-  finish(): string { return this.parts.join(""); }
-}
-
 // Shared by the specialized and interpreted readers and writers.
 // TextDecoder drops a leading BOM, as a reader of UTF-8 bytes does.
 export function inputText(input: string | Uint8Array): string {
@@ -255,57 +230,31 @@ export function inputText(input: string | Uint8Array): string {
   catch { return failSerde("$", "valid UTF-8", 0); }
 }
 
-// What JSON.stringify leaves out of an object, and writes as null in an array.
-function isAbsent(v: unknown): boolean { return v === undefined || typeof v === "function"; }
-
-// JSON.stringify asks a value for toJSON once, with its key, before it looks at what came back.
-function jsonValue(v: unknown, key: string): unknown {
-  if (v === null || typeof v !== "object") return v;
-  const toJSON = (v as { toJSON?: unknown }).toJSON;
-  return typeof toJSON === "function" ? (toJSON as (this: unknown, key: string) => unknown).call(v, key) : v;
-}
-
-export function writeDynamic(w: SerdeWriter<unknown>, v: unknown, key = ""): void {
-  writeJson(w, jsonValue(v, key));
-}
-
-// `v` has had its toJSON applied.
-function writeJson(w: SerdeWriter<unknown>, v: unknown): void {
-  if (v === null) w.writeNull();
-  else if (typeof v === "number") w.writeF64(v);
-  else if (typeof v === "string") w.writeString(v);
-  else if (typeof v === "bigint") w.writeBigInt(v);
-  else if (typeof v === "boolean") w.writeBool(v);
-  else if (v instanceof Uint8Array) w.writeBytes(v);
-  else if (Array.isArray(v)) {
-    w.beginArray(v.length);
-    for (let i = 0; i < v.length; i++) {
-      const item = jsonValue(v[i], String(i));
-      writeJson(w, isAbsent(item) ? null : item);
-    }
-    w.endArray();
-  } else if (typeof v === "object") {
-    if (v instanceof Map || v instanceof Set) failSerde("$", "plain object or array", 0);
-    else {
-      const record = v as Record<string, unknown>;
-      const members: [string, unknown][] = [];
-      for (const key of Object.keys(v)) {
-        const item = jsonValue(record[key], key);
-        if (!isAbsent(item)) members.push([key, item]);
-      }
-      w.beginMap(members.length);
-      for (const [key, item] of members) {
-        w.writeKey(key);
-        writeJson(w, item);
-      }
-      w.endMap();
-    }
-  } else failSerde("$", "wire value", 0);
-}
-
 export function rethrowAt(cause: unknown, path: string, offset: number): never {
   if (cause instanceof SerdeError) {
     return failSerde(path + cause.path.slice(1), cause.expected, cause.offset);
   }
   return failSerde(path, String(cause), offset);
+}
+
+const WIDTHS = "a whole number of ";
+/** The number that a reader found for a value declared with fewer than 64 bits. */
+/** An integer without a declared width: the number it equals when that is exact, so it compares with number literals. */
+export function readNumeric(r: SerdeReader): number | bigint {
+  const big = r.readInteger(), num = Number(big);
+  return Number.isSafeInteger(num) ? num : big;
+}
+export function fitInteger(value: number, bits: number, signed: boolean, offset: number): number {
+  const low = signed ? -(2 ** (bits - 1)) : 0;
+  if (!Number.isInteger(value) || value < low || value >= low + 2 ** bits) failSerde("$", WIDTHS + bits + (signed ? " bits" : " bits without a sign"), offset);
+  return value;
+}
+export function fitBigInt(value: bigint, signed: boolean, offset: number): bigint {
+  if ((signed ? BigInt.asIntN(64, value) : BigInt.asUintN(64, value)) !== value) failSerde("$", WIDTHS + (signed ? "64 bits" : "64 bits without a sign"), offset);
+  return value;
+}
+export function fitFloat(value: number, offset: number): number {
+  const single = Math.fround(value);
+  if (!Number.isFinite(single) && Number.isFinite(value)) failSerde("$", "a number in the range of f32", offset);
+  return single;
 }

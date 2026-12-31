@@ -167,4 +167,4 @@ An earlier `lith` compiles the compiler. `build` fetches the version that `tools
 
 `llvm-release.mjs` takes LLVM from [conda-forge](https://conda-forge.org): pinned files, checked by their SHA-256, for Linux on x86-64 and arm64 and for macOS on arm64. It needs `tar`; conda and python are not used. These programs name the usual loader of Linux, `/lib64/ld-linux-x86-64.so.2` or `/lib/ld-linux-aarch64.so.1`, and clang++ uses the C++ headers of the system (`libstdc++-<version>-dev`) to build the helper of `lith dev`.
 
-Any other LLVM 23 serves too. `LITH_LLVM` names its `bin` directory, and wins over Homebrew's on macOS. `LITH_LIBLLVM` can name the `libLLVM` library directly.
+Any other LLVM 23 serves too. `LITH_LLVM` names its `bin` directory, and wins over Homebrew's on macOS.

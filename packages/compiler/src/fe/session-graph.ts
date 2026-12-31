@@ -14,7 +14,7 @@ import { mappedByConfig, packageResource, resolveAsset, assetUri } from "./spec/
 import { isPathUnderDir, isPosixAbsolute, posixJoin, posixRelative, posixDirname, posixResolve, ModuleKeys, posixNormalize, type PackageOptions, type ProjectSpec } from "./spec/module-keys.ts";
 import type { ProjectHandle, SnapshotId, TirClient } from "./checker/snapshot-client.ts";
 import { encodeUtf8Bytes } from "./session-stats.ts";
-import type { ModuleGraphResult, ResolvedModuleRecord, StaticAsset } from "./session-types.ts";
+import type { MacroFile, ModuleGraphResult, ResolvedModuleRecord, StaticAsset } from "./session-types.ts";
 
 /**
  * Fingerprint of the program's ambient surface (a version item of the L1 ValidityKey): "ModuleKey + content hash" for each of ambientFiles.
@@ -125,13 +125,10 @@ export async function resolveModuleGraph(
   snapshot: SnapshotId,
   project: ProjectHandle,
   opts?: PackageOptions,
-  macroTriggers?: ReadonlySet<DefKey> | undefined,
 ): Promise<ModuleGraphResult> {
   const keys = new ModuleKeys(spec, fs, opts);
   const diags: FrontendDiag[] = [];
   const staleSources = new Map<string, Sha256Hex>(); // detour-ok: a result of this resolve, handed to the round that retries
-  // A macro replaces the calls to its triggers, so the module that declares them needs no code
-  const macroModules = new Set([...(macroTriggers ?? [])].map((t) => splitDefKey(t).moduleKey));
   const realRoots = roots.map((r) => posixNormalize(fs.fileExists(r) ? fs.realpath(r) : r));
   const graph = await client.moduleGraph({ snapshot, project, roots: realRoots });
   if (graph.probes !== undefined && fs instanceof TrackingReadonlyFs) {
@@ -139,6 +136,7 @@ export async function resolveModuleGraph(
   }
   const entries = new Map(graph.files.map((f) => [posixNormalize(f.file), f] as const));
 
+  const macros = new Map(graph.macros.map((m) => [posixNormalize(m.file), m.exports] as const));
   const queued = new Set<string>();
   const queue: string[] = [];
   const enqueue = (file: string): void => {
@@ -151,16 +149,20 @@ export async function resolveModuleGraph(
   // An importer may come later in the graph. Even one file can both import and start
   // the same Worker, a distinction the dependency sets below would lose.
   const awaitEntries = new Map<string, boolean>();
+  /** Files that are modules of the program: a program that is made of macros has some that its standard library imports as macros. */
+  const ordinary = new Set<string>(spec.entryFiles.map((r) => posixNormalize(fs.fileExists(r) ? fs.realpath(r) : r)));
   for (const file of graph.files) {
     for (const imp of file.imports) {
       if (imp.target === "") continue;
       const target = posixNormalize(imp.target);
+      if (imp.macro !== true) ordinary.add(target);
       awaitEntries.set(target, imp.kind === "worker" && awaitEntries.get(target) !== false);
     }
   }
   for (const root of spec.entryFiles) awaitEntries.set(posixNormalize(root), true);
 
   const records: ResolvedModuleRecord[] = [];
+  const macroFiles: MacroFile[] = [];
   const fileOfKey = new Map<ModuleKey, string>(); // detour-ok: only to name both files of a clash
   for (let i = 0; i < queue.length; i++) {
     const filePath = queue[i]!;
@@ -177,14 +179,22 @@ export async function resolveModuleGraph(
       diags.push(resolveRawDiag({ code: "TSS0001", message: `'${other}' and '${filePath}' are both the module '${moduleKey}': the program has two packages of that name (two versions of one, or a package.json without "name" outside the project). Typelith cannot compile both yet; make the dependencies resolve to one copy.`, file: filePath, utf8Pos: 0, utf8End: 0 }));
     }
     fileOfKey.set(moduleKey, filePath);
-    const role = keys.roleOf(filePath);
+    const macroExports = macros.get(filePath);
+    const isModule = macroExports === undefined || ordinary.has(filePath);
+    if (isModule && entry.withoutCode === true) {
+      diags.push(resolveRawDiag({ code: "TSS0011", message: `'${filePath}' defines macros, and is imported as a module: import it with { type: "macro" }`, file: filePath, utf8Pos: 0, utf8End: 0 }));
+      continue;
+    }
+    const role = isModule ? keys.roleOf(filePath) : "macro";
+    if (macroExports !== undefined) macroFiles.push({ moduleKey, file: filePath, exports: macroExports });
     const allowTopLevelAwait = role === "user" && awaitEntries.get(filePath) === true;
     const staticDepSet = new Set<ModuleKey>();
     const reExportDepSet = new Set<ModuleKey>();
     const workerDepSet = new Set<ModuleKey>();
     const resolutions: string[] = [];
     const assets: StaticAsset[] = [];
-    for (const imp of entry.imports) {
+    // What a macro imports runs in the compiler and is no part of the program.
+    for (const imp of role === "macro" ? [] : entry.imports) {
       if (imp.target === "" && /\.(png|jpg|jpeg|webp|gif|svg|avif|ttf|otf|ttc|woff|woff2|db|sqlite|bin|txt|wasm|mp3|wav|mp4)$/.test(imp.specifier)) {
         const base = posixDirname(filePath);
         const inputs: string[] = [];
@@ -229,7 +239,7 @@ export async function resolveModuleGraph(
         continue;
       }
       const js = imp.noSource;
-      if (js !== undefined && keys.roleOf(filePath) === "user" && keys.roleOf(posixNormalize(js)) === "user" && !macroModules.has(keys.keyOf(posixNormalize(js)))) {
+      if (js !== undefined && keys.roleOf(filePath) === "user" && keys.roleOf(posixNormalize(js)) === "user") {
         const message = `the values imported from '${imp.specifier}' need ${js}, ${js.endsWith("ts") ? "which only declares types for JavaScript code" : "which is JavaScript"}. Typelith compiles TypeScript and cannot run .js files; use a package that ships its .ts source${js.endsWith("ts") ? ", or `import type` if only its types are needed" : ""}.`;
         diags.push(resolveRawDiag({ code: TSS1089, message, file: filePath, utf8Pos: imp.pos, utf8End: imp.end }, src.lineStarts, src.bytes));
         continue;
@@ -275,7 +285,7 @@ export async function resolveModuleGraph(
     if (src !== undefined && src.hash !== f.sourceHash) staleSources.set(file, f.sourceHash);
   }
   ambientFiles.sort(compareLex);
-  return { keys, modules: records, byModuleKey, diagnostics: sortDiagnostics(diags), ambientFiles, staleSources };
+  return { keys, macroFiles, modules: records, byModuleKey, diagnostics: sortDiagnostics(diags), ambientFiles, staleSources };
 }
 
 /**

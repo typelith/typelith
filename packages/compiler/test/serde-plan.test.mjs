@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assembleProgramIndex, LocalProgramTypeContext } from "../src/fe/assemble/program.ts";
+import { assembleProgramIndex } from "../src/fe/assemble/program.ts";
 import { StdIndex } from "../src/fe/assemble/stdlib.ts";
-import { optionsOf } from "../src/fe/passes/t2/serde/serde-options.ts";
-import { createSerdePlanner } from "../src/fe/passes/t2/serde/serde-plan.ts";
+import { optionsOf } from "../../std/macros/serde/options.ts";
+import { createSerdePlanner } from "../../std/macros/serde/plan.ts";
+import { MacroTypeQueries } from "../src/fe/passes/t2/t2-macro.ts";
+import { createTirFinalizeCtx } from "../src/hir/macro/macro-api.ts";
 import { createHirEditor } from "../src/hir/tree/ops.ts";
 import { WorkSeg } from "../src/hir/tree/segment.ts";
 import { compileSource } from "./support/front-end.mjs";
@@ -11,19 +13,20 @@ import { compileSource } from "./support/front-end.mjs";
 async function sample(source) {
   const { tirModules } = await compileSource(source);
   const w = WorkSeg.fromTir(tirModules.get("demo:main.ts"));
-  const ctx = new LocalProgramTypeContext(assembleProgramIndex(tirModules), w.types);
   const env = { libModules: new Set(["std:lib/lib.es2015.collection.d.ts"]), index: StdIndex.empty() };
+  const resolver = new MacroTypeQueries(w, assembleProgramIndex(tirModules), () => {}, env).asExternalResolver(w.types);
+  const { reader, types } = createTirFinalizeCtx({ work: w, collections: [], typeTable: w.types, resolver });
   const any = w.types.internUnknown();
-  const plan = createSerdePlanner(w.types, ctx, env, any);
-  const deferred = createSerdePlanner(w.types, ctx, env, any, "deferred");
+  const plan = createSerdePlanner(types, any);
+  const deferred = createSerdePlanner(types, any, "deferred");
   const decl = Array.from({ length: w.declCount }, (_, i) => w.getDecl(i)).find(d => d.declPath === "sample");
   const ids = w.types.getType(decl.typeId).signatures[0].params.map(p => p.type);
   const e = createHirEditor(w);
   const prop = (name, value) => e.objProp(w.internStr(name), value, any);
-  const rename = (name, wire) => optionsOf(w, e.objectLit(any, [
+  const rename = (name, wire) => optionsOf(reader, types, e.objectLit(any, [
     prop("rename", e.objectLit(any, [prop(name, e.litStr(w.types.internString(), wire))])),
   ]));
-  return { plan, deferred, ids, empty: optionsOf(w), rename };
+  return { plan, deferred, ids, empty: optionsOf(reader, types), rename };
 }
 
 test("a missing optional key is omitted, a required key allowing undefined is retained", async () => {

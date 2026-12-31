@@ -1,4 +1,4 @@
-//! LITH_GC_VERIFY_STACK: the stack words beside an object that it reports, and those that it leaves alone.
+//! `LITH_GC=verify-stack=N`: the stack words beside an object that it reports, and those that it leaves alone.
 use super::*;
 
 #[test]

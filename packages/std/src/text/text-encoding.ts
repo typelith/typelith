@@ -120,7 +120,7 @@ function decodeUtf8Input(state: DecoderState, input: unknown, stream: boolean): 
 function malformed(state: DecoderState): never {
   // Node26 compatibility: discard this call's remainder/tail; commit no new BOM state.
   resetSequence(state);
-  throw new TypeError("Invalid UTF-8 data");
+  throw new TypeError("The encoded data was not valid for encoding utf-8");
 }
 // The WHATWG UTF-8 decoder over bytes [0, length) of a view. Whole sequences go through one runtime call
 // (lithrt_string_decode_utf8, object/text_codec.rs) that copies ASCII and well-formed UTF-8 as they are (§4.2: UTF-8

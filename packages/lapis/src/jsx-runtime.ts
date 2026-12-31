@@ -1,11 +1,12 @@
+import { atCaller, jsx as jsxMacro } from '#macros';
 import { childPath } from './signals/refresh.js';
 import { ComponentView, ElementView, ExpressionView } from './runtime/runtime.js';
 import { Else } from './runtime/control.js';
 import type { ElementProps } from './runtime/runtime.js';
 import type { ElementKind } from './host/protocol/contract.js';
 import type { Component, Child, ViewProps, TextProps, ImageProps, IconProps, InputProps, TextAreaProps, ScrollProps } from './types.js';
-/** @lithTrigger */
-export function jsx<P>(type: ElementKind | Component<never>, props: P, key?: unknown, declaration?: string, ambiguous = false): Child {
+export function jsx<P>(type: ElementKind | Component<never>, props: P, key?: unknown, declaration?: string, ambiguous?: boolean): Child {
+  if (atCaller) return jsxMacro(type, props, key, declaration, ambiguous) as Child;
   // Automatic JSX extracts key. Keep all
   // other properties (notably reactive getters) on the original object.
   const target = (props ?? {}) as P;

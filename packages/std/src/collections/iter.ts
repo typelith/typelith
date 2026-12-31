@@ -336,8 +336,7 @@ export class __Iter extends __IteratorBase {
   }
   @internal override __shown(): __Shown {
     const k = this.kind === IK_DONE ? this.i : this.kind;
-    const plain = super.__shown();
-    if (k <= IK_STRING) return plain;
+    if (k <= IK_STRING) return super.__shown();
     const entries = k === IK_TABLE_ENTRIES || k === IK_SET_ENTRIES, tag = this["@@toStringTag"];
     let parts: unknown[] = [];
     if (this.kind !== IK_DONE) {
@@ -346,7 +345,7 @@ export class __Iter extends __IteratorBase {
       bytes.copy(rest as unknown as Bytes, 0, this.state as unknown as Bytes, 0, bytes.len(rest as unknown as Bytes));
       parts = tableParts(this.table!, rest, Infinity, k !== IK_TABLE_VALUES, k === IK_TABLE_VALUES || k === IK_TABLE_ENTRIES, k === IK_SET_ENTRIES);
     }
-    return new __Shown(entries ? SHOWN_ENTRIES : SHOWN_LIST, parts, entries ? k === IK_SET_ENTRIES ? "[Set Entries]" : "[Map Entries]" : str.concat(str.concat("[", tag), "]"), str.concat(str.concat("[", plain.name), "]"));
+    return new __Shown(entries ? SHOWN_ENTRIES : SHOWN_LIST, parts, entries ? k === IK_SET_ENTRIES ? "[Set Entries]" : "[Map Entries]" : str.concat(str.concat("[", tag), "]"), str.concat(str.concat("[Object [", tag), "]]"));
   }
 }
 

@@ -3,13 +3,20 @@
 // else in fe/assemble names a lang item or a member.
 // Remaining work: materialise these as real HIR references in t5/t6 and derive the
 // runtime-called names from lith-abi (with entries.rs) instead of this list.
-import { WELLKNOWN_KEY_PREFIX } from "../../hir/ids.ts";
+import { WELLKNOWN_KEY_PREFIX, makeModuleKey } from "../../hir/ids.ts";
 
 /** Members the Rust runtime calls by name on any object (ToPrimitive, Promise resolution of thenables: lith-core kernel/function.rs). */
 export const RUNTIME_CALLED_MEMBERS: readonly string[] = ["toString", "valueOf", `${WELLKNOWN_KEY_PREFIX}toPrimitive`, "then"];
 
 /** Lang items every entry needs: the backend raises TypeError / ReferenceError / RangeError and makes the text of uncaught values. */
 export const ENTRY_LANG: readonly string[] = ["throwTypeError", "throwReferenceError", "throwRangeError", "toString", "uncaughtText"];
+
+/**
+ * Hands what nothing caught in a Worker to its parent: in every entry of a program that reaches `lith:worker`. The number of entries does not
+ * tell, for a macro program has one and runs in a Worker of the compiler.
+ */
+export const WORKER_LANG = "workerUncaught";
+export const WORKER_MODULE = makeModuleKey("lith", "worker");
 
 /** The job-end checkpoint (microtasks, finalizers); also kept whenever its own module runs. */
 export const CHECKPOINT_LANG = "rustCheckpoint";

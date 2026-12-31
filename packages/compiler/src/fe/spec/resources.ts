@@ -34,7 +34,8 @@ function pick(target: unknown, conditions: readonly string[]): string | undefine
   return undefined;
 }
 
-function exported(exports: unknown, sub: string, conditions: readonly string[]): string | undefined {
+/** What `exports`, or `imports` for a `#name`, gives for `sub` under the conditions. */
+export function exported(exports: unknown, sub: string, conditions: readonly string[]): string | undefined {
   if (!exports || typeof exports !== "object" || Array.isArray(exports)) return sub === "." ? pick(exports, conditions) : undefined;
   const map = exports as Record<string, unknown>;
   if (Object.hasOwn(map, sub)) return pick(map[sub], conditions);

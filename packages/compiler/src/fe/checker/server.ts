@@ -18,7 +18,7 @@ export async function serveChecker(threads: TirThreads | undefined, from: Readab
   };
   const handle = async (r: CheckerRequest): Promise<void> => {
     if (r.op === "open") {
-      const session = q.open(r.cwd);
+      const session = q.open(r.cwd, r.macroProgram);
       sessions.set(session, { program: undefined, working: Promise.resolve() });
       return answer({ id: r.id, value: session });
     }

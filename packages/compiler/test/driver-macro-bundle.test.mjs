@@ -33,14 +33,10 @@ import { createNodeCliHost } from '../../host-node/src/cli-host.mjs';
 test('#1: macro_worker_main.ts imports zero #ffi, zero packages/llvm, zero macro-wire', () => {
   const src = macroWorkerMainSource([
     {
-      name: 'demo-macro',
+      name: 'demo-macro:entry.ts',
       dir: '/proj/node_modules/demo-macro',
       entry: '/proj/node_modules/demo-macro/entry.ts',
-      id: makeDefKey('demo-macro:entry.ts', 'macro'),
-      triggers: [makeDefKey('demo-macro:api.ts', 'answer')],
-      imports: [],
-      decorators: [],
-      finalize: false,
+      exports: ['answer'],
       options: undefined,
     },
   ]);
@@ -88,16 +84,8 @@ test('sessionOptionsFingerprint folds macroImplHash/macroRegistry/nativeReachabi
   const fpNat = sessionOptionsFingerprint({ ...base, nativeReachability: nativeReachability([]) }, 'proj');
   assert.notEqual(fp0, fpNat);
 
-  const fpDec = sessionOptionsFingerprint({ ...base, macroDecorators: ['a:x.ts#tracked'] }, 'proj');
-  assert.notEqual(fp0, fpDec);
-  const fpImp = sessionOptionsFingerprint({ ...base, macroImportTriggers: new Set(['a:x.ts#asset']) }, 'proj');
-  assert.notEqual(fp0, fpImp);
-  const fpOpt = sessionOptionsFingerprint({ ...base, macroOptions: { demo: { prefix: 'D60' } } }, 'proj');
-  assert.notEqual(fp0, fpOpt);
-
-  // Raw unfingerprinted nativeReachability / function macroOptions callbacks must be rejected.
+  // Raw unfingerprinted nativeReachability must be rejected.
   assert.throws(() => sessionOptionsFingerprint({ ...base, nativeReachability: () => () => undefined }, 'proj'), /nativeReachability/);
-  assert.throws(() => sessionOptionsFingerprint({ ...base, macroOptions: () => undefined }, 'proj'), /macroOptions/);
   // Unknown option key must throw.
   assert.throws(() => sessionOptionsFingerprint({ ...base, unknownFutureOption: 123 }, 'proj'), /unknownFutureOption/);
 });
@@ -119,13 +107,12 @@ test('Tier0 L1/L2 cache and multi-core DriverFrontendPool work together with typ
 
     const trigger = makeDefKey('macro-demo:api.ts', 'answer');
     const entry = {
-      name: 'demo-macro',
-      triggers: [trigger],
-      macro(ctx) {
+      name: 'macro-demo:api.ts',
+      macros: new Map([[trigger, (ctx) => {
         ctx.reportWarning(ctx.site, "warning from answer");
         const numTy = ctx.typeTable.internNumber();
         ctx.editor.replaceSiteWith(ctx.editor.litNum(numTy, 21));
-      },
+      }]]),
     };
     const expander = InProcessMacroExpander.of([entry], new Map());
     const opts = {
@@ -220,7 +207,7 @@ test('rounds of a program with a macro prelude go on from the last round and agr
   const host = createNodeCliHost();
   let items = ['a'];
   const expander = InProcessMacroExpander.of([{
-    name: 'demo-macro', triggers: [], macro() {},
+    name: 'demo-macro:api.ts', macros: new Map(),
     finalize({ typeTable, editor }) {
       if (items.length === 0) return;
       const str = typeTable.internString(), list = editor.arrayLit(typeTable.internArray(str, false), items.map(i => editor.litStr(str, i)));
@@ -238,7 +225,7 @@ test('rounds of a program with a macro prelude go on from the last round and agr
     fs: host.frontendFs, checker: host.openChecker(dir), cache: new InMemoryFrontendCacheStore(),
     workers: new DriverFrontendPool(undefined, expander), macros: new NoopMacroRunner(),
   }, { stdClosure: true, macroImplHash: '1'.repeat(32), macroRegistry: expander.registry, verifyIncremental: true });
-  const prelude = out => [...out.hirModules].find(([key]) => key.endsWith(':$finalize'))?.[1];
+  const prelude = out => [...out.hirModules].find(([key]) => key.endsWith('$finalize'))?.[1];
   const round = async changes => {
     const out = await session.compile(changes && { changes: [{ path: file('main.ts'), kind: 'update' }] });
     assert.equal(out.ok, true, JSON.stringify(out.diagnostics));
@@ -273,17 +260,14 @@ test('rounds of a program with a macro prelude go on from the last round and agr
 
 test('MacroWorkerPool dispatches init + expand + finalize over ProgramWorker message channel and terminates on close()', async () => {
   const trigger = makeDefKey('m:api.ts', 'tag');
-  const impTrigger = makeDefKey('m:api.ts', 'asset');
   let terminated = 0;
   let receivedProgram = undefined;
   let seenFinalizeCollections = undefined;
   const mockSpawn = (program) => {
     receivedProgram = program;
     const state = MacroWorkerState.of([{
-      name: 'm',
-      triggers: [trigger, impTrigger],
-      imports: [impTrigger],
-      macro: () => {},
+      name: 'm:api.ts',
+      macros: new Map([[trigger, () => {}]]),
       finalize(ctx) {
         seenFinalizeCollections = ctx.collections;
       },
@@ -305,8 +289,7 @@ test('MacroWorkerPool dispatches init + expand + finalize over ProgramWorker mes
     checkpoint: 0xffff800000003000n,
     report: 0xffff800000004000n,
   };
-  const wp = new MacroWorkerPool(program, 2, new Set([trigger, impTrigger]), true, new Map([['m', { flag: 1 }]]), undefined, mockSpawn, new Set([impTrigger]));
-  assert.equal(wp.importTriggers.has(impTrigger), true);
+  const wp = new MacroWorkerPool(program, 2, new Set([trigger]), true, new Map([['m:api.ts', { flag: 1 }]]), undefined, mockSpawn);
   assert.equal(wp.hasFinalizers, true);
   // Finalize on an empty batch still initializes the worker and dispatches finalize cleanly.
   const { assembleProgramIndex } = await import('../src/fe/assemble/program.ts');
@@ -334,8 +317,9 @@ test('macros see one content per file and batch, and report the reads of a failu
     let reads = 0;
     let fail = false;
     const entry = {
-      name: 'm', triggers: [], macro: () => {},
+      name: 'm', macros: new Map(),
       finalize(ctx) {
+        assert.equal(ctx.project.rooted('styles/theme.css'), '/@app/styles/theme.css');
         const text = () => ctx.project.readText('data.txt');
         const asset = ctx.project.readAsset('data.txt');
         const first = asset.bytes[0];
@@ -356,7 +340,7 @@ test('macros see one content per file and batch, and report the reads of a failu
             postMessage(request) { const reply = state.respond(request); queueMicrotask(() => listeners.get('message')(reply)); },
             async terminate() { return 0; },
           };
-        }, new Set(), project, read);
+        }, project, read);
     const hash = (text) => createHash('sha256').update(text).digest('hex');
     const uri = 'asset://' + hash('@app/data.txt');
     assert.deepEqual(await expander.finalize(batch(), []), {
@@ -373,7 +357,7 @@ test('macros see one content per file and batch, and report the reads of a failu
   }
 });
 
-test('E2E: package.json auto-discovery + driver/cli.ts expands @tracked accessor + JSX + importTriggers + options + finalize (cold & warm cache)', async (t) => {
+test('E2E: driver/cli.ts expands a @tracked accessor and JSX of a macro file, with options and finalize (cold & warm cache)', async (t) => {
   const host = createNodeCliHost();
   factoryArchive(); // the build below links it; a missing or stale archive fails here, by name
 
@@ -385,7 +369,7 @@ test('E2E: package.json auto-discovery + driver/cli.ts expands @tracked accessor
     let err = '';
     const cliHost = { ...host, stderr: (s) => { err += s; } };
 
-    // Cold build via driver/cli.ts (discovers the macro package, passes macroDecorators + importTriggers + macroOptions + finalize)
+    // Cold build via driver/cli.ts (the macro file is an import of the package)
     const code1 = await runCli(cliHost, ['build', '--project', tsconfig, '-o', out1, '--cache-dir', cacheDir, '--jobs', '2']);
     assert.equal(code1, 0, err);
     const run1 = spawnSync(out1, [], { encoding: 'utf8' });
@@ -539,6 +523,8 @@ test('on the native host the back end, libLLVM and a data file of a macro packag
     const v = Reflect.get(llvm, k);
     return typeof v === "function" ? v.bind(llvm) : v;
   } });
+  const macroFile = join(root, 'app/node_modules/demo-ui/macro.ts');
+  const packages = [{ name: 'demo-ui:macro.ts', dir: join(root, 'app/node_modules/demo-ui'), entry: macroFile, exports: ['tracked', 'element', 'finalize'], options: undefined }];
   const identity = async (inputs = {}) => {
     const host = {
       ...node,
@@ -547,7 +533,7 @@ test('on the native host the back end, libLLVM and a data file of a macro packag
       runtimeSymbols: () => 0n,
       macros: { kind: 'native', runtimeNames: () => new Set(), load: () => ({ entries: {}, close() {} }), start: () => { throw new Error('not run'); } },
     };
-    const macros = await prepareMacros(host, tsconfig, join(root, 'cache'), undefined, 1, undefined, host.toolchainOverrides(), false, true, false, undefined);
+    const macros = await prepareMacros(host, tsconfig, packages, join(root, 'cache'), undefined, 1, undefined, host.toolchainOverrides(), false, true, false, undefined);
     await macros.dispose();
     return macros.macroImplHash;
   };
@@ -559,22 +545,15 @@ test('on the native host the back end, libLLVM and a data file of a macro packag
   assert.notEqual(await identity(), first, 'package data');
 });
 
-test('two macro packages declaring one trigger are a configuration error', async () => {
-  const { assembleProgramIndex } = await import('../src/fe/assemble/program.ts');
-  const triggers = [makeDefKey('m:api.ts', 'tag')];
-  const state = MacroWorkerState.of([{ name: 'one', triggers, macro: () => {} }, { name: 'two', triggers, macro: () => {} }]);
-  const message = { kind: 'init', envId: 1, programBacking: assembleProgramIndex(new Map()).sharedBacking(true), moduleTirBackings: new Map(), optionsByMacro: new Map(), project: { dir: '/proj', dev: false, locales: ['en'] } };
-  assert.throws(() => state.handle(message), /one and two both declare the trigger/);
-});
-
-test('MacroWorker tsconfig exposes only the 4 public subpaths and macro option digests preserve key order and -0', async () => {
+test('MacroWorker tsconfig exposes only the public subpaths and macro option digests preserve key order and -0', async () => {
   const { MACRO_COMPILER_SUBPATHS, macroOptionsJson, macroSourcesFingerprint, writeMacroWorkerProject } = await import('../src/driver/workers/macro-worker-program.ts');
-  const { sessionOptionsFingerprint } = await import('../src/driver/cache/frontend-store.ts');
   assert.deepEqual(MACRO_COMPILER_SUBPATHS.map(([s]) => s), [
     '@typelith/compiler/hir',
     '@typelith/compiler/macro-sdk',
     '@typelith/compiler/logical-path',
     '@typelith/compiler/fe/spec/resources',
+    '@typelith/compiler/unions',
+    '@typelith/compiler/ffi-sig',
   ]);
   const files = new Map();
   const host = { writeFile: (p, c) => files.set(p, c), join: (a, b) => `${a}/${b}`, treeHash: () => '0'.repeat(64) };
@@ -583,9 +562,11 @@ test('MacroWorker tsconfig exposes only the 4 public subpaths and macro option d
   assert.deepEqual(Object.keys(paths).sort(), [
     '@typelith/compiler/fe/macro-worker.ts',
     '@typelith/compiler/fe/spec/resources',
+    '@typelith/compiler/ffi-sig',
     '@typelith/compiler/hir',
     '@typelith/compiler/logical-path',
     '@typelith/compiler/macro-sdk',
+    '@typelith/compiler/unions',
   ]);
 
   const optAB = JSON.parse('{"a":1,"b":2}');
@@ -593,10 +574,6 @@ test('MacroWorker tsconfig exposes only the 4 public subpaths and macro option d
   assert.deepEqual(Object.keys(optBA), ['b', 'a']);
   assert.notEqual(macroOptionsJson(optAB), macroOptionsJson(optBA));
   assert.notEqual(macroOptionsJson({ z: 0 }), macroOptionsJson({ z: -0 }));
-  const pkg = (options) => [{ name: 'm', dir: '/m', entry: '/m/index.ts', id: makeDefKey('m:index.ts', 'macro'), triggers: [], imports: [], decorators: [], finalize: false, options, paths: [] }];
+  const pkg = (options) => [{ name: 'm:index.ts', dir: '/m', entry: '/m/index.ts', exports: ['macro'], options }];
   assert.notEqual(macroSourcesFingerprint(host, pkg(optAB)), macroSourcesFingerprint(host, pkg(optBA)));
-  assert.notEqual(
-    sessionOptionsFingerprint({ macroOptions: optAB }, 'proj'),
-    sessionOptionsFingerprint({ macroOptions: optBA }, 'proj'),
-  );
 });

@@ -10,8 +10,10 @@ This document lists what works on each platform, and how capability packages cho
 | macOS AArch64 (14.0 or later) | macOS AArch64 | yes | |
 | iOS 17.0 or later, device and simulator | macOS with Xcode | packaged app | yes |
 | Android (API 29 or later), AArch64 and x86-64 | Linux or macOS with the NDK | packaged app (APK) | yes |
-| Windows x86-64 MSVC | Windows | yes | checking only from other hosts |
+| Windows x86-64 MSVC | Windows, with a toolchain built there | not supported yet, planned | checking only from other hosts |
 | Cortex-M33 (`thumbv8m.main-none-eabihf`) | | simulator only | [embedded32.md](embedded32.md) |
+
+No toolchain for Windows is published. Macros have not run there, and typed calls of `JSON`, `lith:serde` and `lith:ffi` are macros.
 
 The web is not a compile target. A web build is ordinary JavaScript in a browser; the same application sources use the `browser` package condition.
 

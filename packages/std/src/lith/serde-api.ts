@@ -1,8 +1,10 @@
+import { codec as codecMacro, decode as decodeMacro, encode as encodeMacro, safeDecode as safeDecodeMacro } from "../../macros/serde.js" with { type: "macro" };
 import { objectExtKeys, objectExtGet } from "lith:internal:runtime";
 import { __rt_iterToArray } from "../collections/iter.js";
-import { JsonTapeReader } from "../serialization/json.js";
-import { inputText as text, writeDynamic, rethrowAt, JsonStringWriter, TAG_ARRAY, TAG_BOOL, TAG_BYTES, TAG_INT, TAG_MAP, TAG_NULL, TAG_NUMBER, TAG_STRING, FieldTable, SerdeError, failSerde, type SerdeReader, type SerdeWriter, type TokenReader } from "./serde-cursor.js";
-import { dotenvReader, json5Reader, json5Writer, type DotenvReader } from "./serde-text.js";
+import { JsonStringWriter, JsonTapeReader } from "./serde-json.js";
+import { readDynamic, writeDynamic } from "./serde-dynamic.js";
+import { inputText as text, rethrowAt, TAG_ARRAY, TAG_BOOL, TAG_BYTES, TAG_INT, TAG_MAP, TAG_NULL, TAG_NUMBER, TAG_STRING, FieldTable, SerdeError, failSerde, readNumeric, type SerdeReader, type SerdeWriter, type TokenReader } from "./serde-cursor.js";
+import { dotenvReader, json5Reader, type DotenvReader } from "./serde-text.js";
 import { cborReader, cborWriter, type CborByteReader, type CborByteWriter } from "./serde-cbor.js";
 import { tomlReader, tomlWriter, yamlReader, type TomlWriter } from "./serde-config.js";
 
@@ -19,7 +21,7 @@ class Json {
 }
 class Json5 {
   static reader(input: TextInput): TokenReader { return json5Reader(text(input)); }
-  static writer(): JsonStringWriter { return json5Writer(); }
+  static writer(): JsonStringWriter { return new JsonStringWriter(false); }
 }
 class Cbor {
   static reader(input: Uint8Array): CborByteReader { return cborReader(input); }
@@ -68,23 +70,23 @@ export interface Codec<T, In, Out = In> extends Decoder<T, In> { encode(value: T
 export function decode<T>(format: DecodeFormat<Uint8Array>, input: Uint8Array, options?: CodecOptions<T>): T;
 export function decode<T, In = TextInput>(format: DecodeFormat<In>, input: In, options?: CodecOptions<T>): T;
 export function decode<T, In = TextInput>(format: DecodeFormat<In>, input: In, options?: unknown): T {
-  throw new TypeError("decode requires a static type");
+  return decodeMacro(format, input, options) as T;
 }
 export function safeDecode<T>(format: DecodeFormat<Uint8Array>, input: Uint8Array, options?: CodecOptions<T>): SafeResult<T>;
 export function safeDecode<T, In = TextInput>(format: DecodeFormat<In>, input: In, options?: CodecOptions<T>): SafeResult<T>;
 export function safeDecode<T, In = TextInput>(format: DecodeFormat<In>, input: In, options?: unknown): SafeResult<T> {
-  throw new TypeError("safeDecode requires a static type");
+  return safeDecodeMacro(format, input, options) as SafeResult<T>;
 }
 export function encode<T>(format: Format<Uint8Array, Uint8Array>, value: T, options?: CodecOptions<T>): Uint8Array;
 export function encode<T, In = TextInput, Out = string>(format: Format<In, Out>, value: T, options?: CodecOptions<T>): Out;
 export function encode<T>(format: Format<unknown, unknown>, value: T, options?: unknown): unknown {
-  throw new TypeError("encode requires a static type");
+  return encodeMacro(format, value, options);
 }
 export function codec<T>(format: Format<Uint8Array, Uint8Array>, options?: CodecOptions<T>): Codec<T, Uint8Array>;
 export function codec<T, In = TextInput, Out = string>(format: Format<In, Out>, options?: CodecOptions<T>): Codec<T, In, Out>;
 export function codec<T, In = TextInput>(format: DecodeFormat<In>, options?: CodecOptions<T>): Decoder<T, In>;
 export function codec<T>(format: DecodeFormat<unknown>, options?: unknown): Decoder<T, unknown> {
-  throw new TypeError("codec requires a static type");
+  return codecMacro(format, options) as Decoder<T, unknown>;
 }
 
 /** @internal */
@@ -99,41 +101,16 @@ export function __keyError(key: string, expected: string, offset: number): never
 
 // These helpers implement the dynamic extension values of an otherwise
 // statically known object. They never inspect the target type.
-export function __any(input: unknown): unknown {
-  const r = input as SerdeReader;
-  const tag = r.tag();
-  if (tag === TAG_NULL) return r.readNull();
-  if (tag === TAG_BOOL) return r.readBool();
-  if (tag === TAG_NUMBER) return r.readF64();
-  if (tag === TAG_INT) return r.readBigInt();
-  if (tag === TAG_STRING) return r.readString();
-  if (tag === TAG_BYTES) return r.readBytes();
-  if (tag === TAG_ARRAY) {
-    const state = r.openArray();
-    const list: unknown[] = [];
-    while (r.arrayNext(state)) list.push(__any(r));
-    return list;
-  }
-  const map = r.openMap();
-  const fields = new FieldTable([]);
-  const obj: Record<string, unknown> = {};
-  while (r.mapNextField(map, fields) !== -2) obj[r.key()] = __any(r);
-  return obj;
-}
+export function __any(input: unknown): unknown { return readDynamic(input as SerdeReader); }
 
-// A scalar compared with a literal arm of a union. Binary formats report integers as TAG_INT: a safe integer
-// compares as the number it is, a wider one stays a bigint and so never equals a number literal.
+// A scalar compared with a literal arm of a union.
 export function __scalar(input: unknown): unknown {
   const r = input as SerdeReader;
   const tag = r.tag();
-  if (tag === TAG_INT) {
-    const big = r.readBigInt();
-    const num = Number(big);
-    return Number.isSafeInteger(num) ? num : big;
-  }
+  if (tag === TAG_INT) return readNumeric(r);
   if (tag === TAG_NULL) return r.readNull();
   if (tag === TAG_BOOL) return r.readBool();
-  if (tag === TAG_NUMBER) return r.readF64();
+  if (tag === TAG_NUMBER) return r.readFloat(64);
   if (tag === TAG_STRING) return r.readString();
   return failSerde("$", "scalar", r.saveMark());
 }

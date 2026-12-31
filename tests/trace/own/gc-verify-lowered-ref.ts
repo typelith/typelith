@@ -1,4 +1,4 @@
-// Under gc-verify-stack (LITH_GC_VERIFY_STACK) the substring temporaries below are freed while dead
+// Under gc-verify-stack (LITH_GC=verify-stack=N) the substring temporaries below are freed while dead
 // stack slots still hold their lowered-isRef form (ref - HEAP_REF_MIN), which lies just below their page.
 // The near-miss check used to blame that word on the page first block and abort with
 // "freed ... while stack slot ... held nearby ..."; the program itself never reads those slots.

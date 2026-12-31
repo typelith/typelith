@@ -208,6 +208,8 @@ export const DECL_FLAGS = {
   REFLECT: 16384,
   /** a `function` declaration / expression with an own `prototype` (FLAG_FN_PROTOTYPE on its node) */
   FN_PROTOTYPE: 65536,
+  /** Another name of a macro: all the function does, or does behind `if (atCaller)`, is to hand its parameters on to one (fe/checker/macros.ts). */
+  MACRO_NAME: 131072,
   /**
    * A declaration without a name in JavaScript: anonymous class expressions and function values, and functions and classes the compiler makes
    * (`@new`, `@static_init`, closures and anonymous classes of t6). Its name and its `.name` are "": nothing is guessed from a "$", "@" or "<".
@@ -259,6 +261,7 @@ export const DECL_FLAG_ENUMERABLE = DECL_FLAGS.ENUMERABLE;
 export const DECL_FLAG_TOPLEVEL = DECL_FLAGS.TOPLEVEL;
 export const DECL_FLAG_REFLECT = DECL_FLAGS.REFLECT;
 export const DECL_FLAG_FN_PROTOTYPE = DECL_FLAGS.FN_PROTOTYPE;
+export const DECL_FLAG_MACRO_NAME = DECL_FLAGS.MACRO_NAME;
 export const DECL_FLAG_ANONYMOUS = DECL_FLAGS.ANONYMOUS;
 export const DECL_FLAG_DEFINITELY_INIT = DECL_FLAGS.DEFINITELY_INIT;
 export const DECL_FLAG_HIDDEN = DECL_FLAGS.HIDDEN;

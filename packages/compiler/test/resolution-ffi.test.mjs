@@ -94,7 +94,7 @@ for (const name of ["fromPointer", "FfiCallback"]) {
       ${name === "FfiCallback" ? 'new escaped({ arguments: [], return: "void" }, () => {});' : 'console.log(typeof escaped);'}
     `);
     assert.equal(code, 1, output);
-    assert.match(output, /LITH-FFI-001/);
+    assert.match(output, /TSS1097/);
     assert.doesNotMatch(output, /TSS8001/);
   });
 }

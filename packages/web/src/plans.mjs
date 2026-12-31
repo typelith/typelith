@@ -9,7 +9,7 @@ import {
   NoopMacroRunner, resolveRawDiag,
 } from "@typelith/compiler/fe";
 import { generatedStdHint } from "@typelith/compiler/driver/project/check-std-artifacts";
-import { exportSerde } from "@typelith/compiler/fe/passes/t2/serde/serde-export";
+import { exportSerde } from "./serde-table.ts";
 
 const stdRoot = fileURLToPath(new URL("../../std", import.meta.url));
 function nearest(dir) {

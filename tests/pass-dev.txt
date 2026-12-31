@@ -302,6 +302,7 @@ own/dead-class
 own/decl-names-structured
 own/declare-field-order
 own/declared-unknown-receiver
+own/decoding-error-texts
 own/decompression-trailing
 own/deep-strict
 own/deep-strict-builtins
@@ -398,6 +399,7 @@ own/deviation-temporal-restored-calendar
 own/deviation-timer-order-durations
 own/deviation-typedarray-nonnull
 own/deviation-typedarray-species
+own/deviation-web-error-codes
 own/devirt-narrower-result
 own/devirt-receiver-unused
 own/devirt-unproven-receiver
@@ -444,6 +446,7 @@ own/error-stack
 own/error-stack-differences
 own/error-static-names
 own/error-subclass-ownness
+own/errors-through-runtime
 own/escape-summary
 own/esm-eval-order
 own/esm-import-edges
@@ -494,6 +497,7 @@ own/fetch-url-input
 own/field-before-init
 own/field-defined-again
 own/field-delete-nullable
+own/field-first-store
 own/fixed-args
 own/flow-let-closure-write
 own/fn-length-defaults
@@ -1119,6 +1123,7 @@ own/sweep-typedarray-bounds
 own/switch-chain-two-entries
 own/switch-const-dispatch
 own/sys2a
+own/system-error-keys
 own/tagged-template
 own/tagged-template-forms
 own/tdz
@@ -1291,6 +1296,7 @@ own/unit-migrations/toint32-literals
 own/unit-migrations/typedarray-index
 own/unit-migrations/unicode-case-mapping
 own/unit-migrations/value-types
+own/unknown-key-on-new-object
 own/url-basic
 own/url-host-ace
 own/url-search-params
@@ -1339,6 +1345,9 @@ own/worker-listener-ref
 own/worker-ns-reexport-order
 own/worker-once-and-on
 own/worker-sab
+own/worker-uncaught-names
+own/worker-uncaught-unheard
+own/worker-uncaught-value
 own/wpt-streams
 own/wpt-streams-ordering-tee
 own/wpt-streams-pipe-spec

@@ -51,6 +51,13 @@ if (ios) {
   info.LSMinimumSystemVersion = target.deploymentTarget;
 }
 
+let last = performance.now();
+function step(what) {
+  const now = performance.now();
+  console.log(`STEP ${what} ${((now - last) / 1000).toFixed(1)} s`);
+  last = now;
+}
+
 mkdirSync(dirname(output), { recursive: true });
 const stage = mkdtempSync(join(dirname(output), ".package-"));
 try {
@@ -78,14 +85,19 @@ print(json.dumps(p, default=str))`], { input: xml }));
   }
   const { prefix } = toolchain();
   await prepareStyles();
+  step("preparation");
   const providers = install(prefix, target);
+  step("runtime");
   const uses = providers.flatMap(d => d.privacy);
   if (args.reasons) uses.push(...JSON.parse(readFileSync(args.reasons, "utf8")));
   const privacy = synthesize(target.rustTriple, uses);
   const requirements = join(stage, "requirements.json");
-  execFileSync(nativeLith(), ["build", "--requirements", requirements,
+  const lith = nativeLith();
+  step("compiler");
+  execFileSync(lith, ["build", "--requirements", requirements,
     "--project", resolve(args.project), "--release", "--target", target.rustTriple, "-o", exe],
     { stdio: "inherit", env: { ...process.env, LITH_HOME: prefix } });
+  step("program");
   const needs = JSON.parse(readFileSync(requirements, "utf8"));
   if (!sidecars(exe, resources, store ? join(archive, "dSYMs") : stage) && store) throw Error("distribution requires dSYM generation");
   // Rust members carry embedded bitcode for cross-language inlining (liblith.toml).
@@ -123,6 +135,7 @@ print(json.dumps(p, default=str))`], { input: xml }));
   const symbols = join(stage, name + ".app.dSYM");
   if (!store && existsSync(symbols)) renameSync(symbols, output + ".dSYM");
   renameSync(store ? archive : app, output);
+  step("bundle");
   console.log("PASS", target.rustTriple, mode, output, device && !provision ? "(link/sign check only, not installable)" : "");
 } finally {
   rmSync(stage, { recursive: true, force: true });

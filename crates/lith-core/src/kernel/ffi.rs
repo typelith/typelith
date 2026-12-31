@@ -1,5 +1,5 @@
 //! `lith:ffi`: the native half of the
-//! statically compiled C calls. The compiler (front end `fe/passes/t2/t2-ffi.ts`, back end `emit/runtime/m5-ffi.ts`) turns every
+//! statically compiled C calls. The compiler (front end `packages/std/macros/ffi.ts`, back end `emit/runtime/m5-ffi.ts`) turns every
 //! `dlopen(path, definitions)` with a compile-time definitions table into closures whose body is one LLVM `call ccc` with
 //! the callee's own prototype (variadic tails promoted as C does); there is no call shape interpreted at run time here.
 //! Like every cross-boundary FFI this lives only in lith-core; `ffi_exports.rs` exports the

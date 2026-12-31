@@ -61,7 +61,7 @@ clearTimeout(guard);
 const guard = setTimeout(() => { throw new Error("missed wake"); }, 15000);
 start();`,
   };
-  return { sequence: [files], env: { LITH_GC_STRESS: "1", LITH_GC_VERIFY: "1" },
+  return { sequence: [files], env: { LITH_GC: "stress,verify" },
     node: src => Object.fromEntries(Object.entries(src).map(([name, s]) => [name, s.replace("lith:worker", "node:worker_threads")])) };
 }
 if (import.meta.main) await launch(options(), stress);

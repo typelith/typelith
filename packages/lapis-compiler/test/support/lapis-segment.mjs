@@ -1,7 +1,7 @@
 // Lapis declarations for tests that exercise the native TIR macro.
 import { segment, T } from "../../../compiler/test/support/macro-segment.mjs";
 export { T };
-export { macro } from "../../dist/lapis-compiler/src/lith-macro.js";
+export { macro } from "./macro.mjs";
 
 export function contributions(w) {
   return w.collections().filter(c => c.namespace === "lapis").map(c => JSON.parse(c.payload));

@@ -33,7 +33,7 @@ import { ProgramIndex } from "../assemble/program.ts";
 import { ForeignTypeImporter, LocalProgramTypeContext } from "../assemble/type-import.ts";
 import type { FrontendDiag, RawDiag } from "../base.ts";
 import { verifyDiagsToRaw, computeLineStartsUtf8, resolveRawDiag, sortDiagnostics } from "../diag.ts";
-import { NoopMacroRunner, type MacroRunner, type RegExpValidator, type WorkerModulePayload } from "../host.ts";
+import { NoopMacroRunner, type MacroRunner, type WorkerModulePayload } from "../host.ts";
 import type { MacroInput } from "../macro-input.ts";
 import { runT2Macro } from "../passes/t2/t2-macro.ts";
 import { runT3Normalize } from "../passes/t3-normalize.ts";
@@ -69,6 +69,8 @@ export class HirContractIceError extends Error {
 export type PlatformConstValue = boolean | number | string;
 
 interface ExpansionInput {
+  /** Whether macros of the program expand in it. */
+  readonly expands?: boolean | undefined;
   readonly startStage?: "T3" | undefined;
   readonly expandedWork?: WorkSeg | undefined;
 }
@@ -80,15 +82,12 @@ export interface ModuleCompileInput extends ExpansionInput {
   readonly program: ProgramIndex;
   readonly macros?: MacroRunner | undefined;
   readonly macroRegistry?: ReadonlySet<DefKey> | undefined;
-  readonly importTriggers?: ReadonlySet<DefKey> | undefined;
-  readonly macroOptions?: Readonly<Record<string, unknown>> | ((macroId: DefKey) => unknown) | undefined;
   readonly readImportMeta?: ((index: number) => ImportMetaView | undefined) | undefined;
   readonly maxMacroDepth?: number | undefined;
   /** true: run tv-verify-tir fully on every module (including the checker ⇄ Lean Subtype cross-check of original nodes; divergences are collected, not fatal); otherwise only macro expansions */
   readonly verifyFull?: boolean | undefined;
   /** Compile-time platform constant table (boolean entries feed the t3-normalize dead branch pruning) */
   readonly platformConsts?: ReadonlyMap<DefKey | string, PlatformConstValue> | undefined;
-  readonly validateRegExp?: RegExpValidator | undefined;
   /** Input of lib → std binding (lib module set and std annotation table, t5-stdbind.ts); absent means lib references are not rewritten */
   readonly stdBind?: StdBindEnv | undefined;
   /** Module keys of lib files: without stdBind, calls of ambient lib members do not pack rest arguments (t5-rest.ts) */
@@ -197,8 +196,6 @@ export function compileModuleTirToHir(
     program,
     macros,
     macroRegistry: input.macroRegistry,
-    importTriggers: input.importTriggers,
-    macroOptions: input.macroOptions,
     readImportMeta: input.readImportMeta,
     maxDepth: input.maxMacroDepth,
     file,
@@ -273,7 +270,6 @@ export function compileModuleTirToHir(
   const flatLib = input.stdBind === undefined ? input.libModules : undefined;
   const libFiles = input.stdBind?.libModules ?? input.libModules;
   const t5Opts: T5BindOptions = {
-    validateRegExp: input.validateRegExp,
     typeCtx: localTypeCtx,
     libModules: flatLib,
     stdBind: input.stdBind,
@@ -339,12 +335,9 @@ export interface WorkerHandlerEnv {
   readonly program?: ProgramIndex | undefined;
   readonly macros?: MacroRunner | undefined;
   readonly macroRegistry?: ReadonlySet<DefKey> | undefined;
-  readonly importTriggers?: ReadonlySet<DefKey> | undefined;
-  readonly macroOptions?: Readonly<Record<string, unknown>> | ((macroId: DefKey) => unknown) | undefined;
   readonly readImportMeta?: ((index: number) => ImportMetaView | undefined) | undefined;
   readonly maxMacroDepth?: number | undefined;
   readonly platformConsts?: ReadonlyMap<DefKey | string, PlatformConstValue> | undefined;
-  readonly validateRegExp?: RegExpValidator | undefined;
   readonly stdBind?: StdBindEnv | undefined;
   readonly libModules?: ReadonlySet<ModuleKey> | undefined;
   readonly sharedHir?: boolean | undefined;
@@ -365,12 +358,9 @@ export function executeWorkerModulePayload(
     origBytes: payload.origBytes,
     macros: env?.macros,
     macroRegistry: env?.macroRegistry,
-    importTriggers: env?.importTriggers,
-    macroOptions: env?.macroOptions,
     readImportMeta: env?.readImportMeta,
     maxMacroDepth: env?.maxMacroDepth,
     platformConsts: env?.platformConsts,
-    validateRegExp: env?.validateRegExp,
     stdBind: env?.stdBind,
     libModules: env?.libModules,
     sharedHir: env?.sharedHir,

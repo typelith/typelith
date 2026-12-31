@@ -11,6 +11,12 @@ export function rustTriple(platform: string, arch: string): string {
   return t;
 }
 
+/** The oldest macOS that the toolchain and its programs run on (docs/platforms/overview.md). */
+export const MACOS_MINIMUM = "14.0";
+/** For clang on a Mac: without it an object or a program needs the macOS of the machine that built it. It is no -target, by which clang
+ * would look for the configuration file and the SDK of another triple. */
+export const MACOS_MINIMUM_FLAG = "-mmacosx-version-min=" + MACOS_MINIMUM;
+
 // Reserve exactly these conditions. Other custom conditions belong to the project.
 const targetConditions = {
   android: ["lith-android"], ios: ["lith-ios", "lith-darwin"], macos: ["lith-macos", "lith-darwin"],

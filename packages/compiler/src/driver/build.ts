@@ -13,9 +13,10 @@ import type { CacheVersions } from "./cache/keys.ts";
 import { digestReads, type SourceReads } from "./cache/program.ts";
 import { sha256Bytes } from "../hir/shared/hash.ts";
 import { entryProjectRoot, inferEntry } from "./project/entry-project.ts";
-import { exportMapText, forDev, linkProgram } from "./toolchain/link.ts";
+import { exportMapText, forDev, linkProgram, sayWithoutDsymutil } from "./toolchain/link.ts";
+import { usableCacheDir } from "./cache/store.ts";
 import { compileUnit, openObjCache, readInline, type MachineSpec, type ObjCache } from "./codegen/llvm-task.ts";
-import { discoverMacros, namedEntries, archivePath, readProjectLithConfig, tooNewPackages, resolveProjectLibs } from "./project/lith-config.ts";
+import { macroFilePackage, macroOptionsOf, namedEntries, archivePath, readProjectLithConfig, tooNewPackages, resolveProjectLibs } from "./project/lith-config.ts";
 import { BackendStageError, compileDevObjects, emitDevUnits, emitting, llvmLevelForMode, llvmPipeline, liveInstances, type BackendInput, type DriverPool, type MirLowering } from "./pipeline.ts";
 import { inlinePool } from "./workers/worker-tasks.ts";
 import { encodeRequirements, headlessClosure, nativeRequirements, type NativeRequirements, writeAppModules, type AppModule } from "./project/app-modules.ts";
@@ -38,7 +39,8 @@ import { formatDiag, CompileFailure, prepareMacros, frontEnd, type CompilationIn
 import { ProjectMacros } from "./project-macros.ts";
 import { tripleOs } from "../util/target.ts";
 import type { CliHost } from "./cli-host.ts";
-import type { finishApkBuild } from "./packaging/apk.ts";
+import { verifies } from "./environment.ts";
+import type { finishApkBuild, weaveBundle } from "./packaging/apk.ts";
 
 /** What only some builds need. Handed in, because the others read nothing of it: tools/gates/boundaries.mjs refuses an import. */
 export interface Parts {
@@ -49,11 +51,13 @@ export interface Parts {
     overrides: ToolchainOverrides, ctx: WatchCallbackContext, macros: ProjectMacros): Promise<number>;
   /** Makes the APK of a linked library. */
   finishApk: typeof finishApkBuild;
+  /** Finishes the bundle of an Android library that goes into no APK. */
+  weaveBundle: typeof weaveBundle;
 }
 
-/** `LITH_BUILD_STATS=1`: a line that says what the release passes did, for the tools that add it up over many programs. */
+/** `LITH_TIMING=1`: a line that says what the release passes did, for the tools that add it up over many programs. */
 function releaseStats(host: CliHost): ((r: ReleaseResult) => void) | undefined {
-  if (host.env("LITH_BUILD_STATS") !== "1") return undefined;
+  if (host.env("LITH_TIMING") !== "1") return undefined;
   return r => {
     const passes: Record<string, object> = {};
     for (const [name, pass] of r.stats) passes[name] = pass;
@@ -64,7 +68,7 @@ function releaseStats(host: CliHost): ((r: ReleaseResult) => void) | undefined {
 function mirLoweringOf(host: CliHost, p: Parsed): MirLowering | undefined {
   if (!p.flags.has("--release")) return undefined;
   const options: { -readonly [K in keyof ReleaseOptions]: ReleaseOptions[K] } = {};
-  if (host.env("LITH_VERIFY_MIR") === "1") options.verifyEachPass = true;
+  if (verifies(host.env, "mir")) options.verifyEachPass = true;
   const limit = str(p, "--opt-bisect-limit");
   if (limit !== undefined) {
     const n = Number(limit);
@@ -210,7 +214,8 @@ export async function buildOrRun(host: CliHost, p: Parsed, timing: Map<string, n
       return ok ? 0 : 1;
     }
   }
-  const cacheDir = p.flags.has("--no-cache") ? undefined : (str(p, "--cache-dir") !== undefined ? host.resolvePath(str(p, "--cache-dir")!) : host.defaultCacheDir());
+  const asked = p.flags.has("--no-cache") ? undefined : (str(p, "--cache-dir") !== undefined ? host.resolvePath(str(p, "--cache-dir")!) : host.defaultCacheDir());
+  const cacheDir = asked === undefined ? undefined : usableCacheDir(host, asked, text => host.stderr(text));
   const emit = str(p, "--emit");
   const lowerMir = mirLoweringOf(host, p);
   const jobs = jobsOf(host, p);
@@ -295,7 +300,7 @@ async function afterPoolStart(
   const appModules = (mods: readonly AppModule[]): AppModuleFile[] => {
     if (cacheDir !== undefined) {
       try {
-        return writeAppModules(host, host.join(cacheDir, "app-modules"), mods);
+        return writeAppModules(host, host.join(cacheDir, "lith-tier0", "app-modules"), mods);
       } catch { /* the cache cannot be written: they go beside the build's other temporary files */ }
     }
     tempAppDir = host.makeTempDir("lith-app-");
@@ -330,9 +335,9 @@ async function afterPoolStart(
     // The closed-world MacroWorker runs in the host JIT. Mobile and inspect
     // archives describe the child only. Keep project.inspect for macro expansion.
     const useHostArchive = mobile !== undefined || inspect;
-    macros = new ProjectMacros(() => discoverMacros(host.frontendFs, targetFile), (names, failedReads) => prepareMacros(
-      host, targetFile, cacheDir, pool, jobs, useHostArchive ? undefined : manifest, useHostArchive ? baseOverrides : overrides,
-      !frontEndOnly(p, emit), !p.flags.has("--release"), inspect, target.os, failedReads, names,
+    macros = new ProjectMacros(({ file, moduleKey, exports }) => macroFilePackage(host.frontendFs, file, moduleKey, exports, macroOptionsOf(host.frontendFs, targetFile)), (packages, failedReads) => prepareMacros(
+      host, targetFile, packages, cacheDir, pool, jobs, useHostArchive ? undefined : manifest, useHostArchive ? baseOverrides : overrides,
+      !frontEndOnly(p, emit), !p.flags.has("--release"), inspect, target.os, failedReads,
     ), () => host.now());
 
     const projectMacros = macros;
@@ -393,7 +398,7 @@ async function afterPoolStart(
     if (requirementsFile !== undefined) host.writeFile(host.resolvePath(requirementsFile), encodeRequirements(needs));
     if (target.app) {
       const output = host.resolvePath(str(p, "-o") ?? (emit ? host.cwd() : defaultOutput(host, targetFile, os)));
-      await writeAppBundle(host, target.app, os, needs, overrides.prefix, output, emit, p.flags.has("--apk"));
+      await writeAppBundle(host, target.app, os, needs, overrides.prefix, output, emit, p.flags.has("--apk"), parts.weaveBundle);
     }
     if (emit === "hir") {
       writeHirSegments(host, host.resolvePath(str(p, "-o") ?? host.cwd()), fe);
@@ -472,12 +477,10 @@ async function backEnd(
       throw e;
     }
     timing.set("backend", host.now() - t);
-    if (host.env("LITH_BUILD_STATS") === "1") {
+    if (host.env("LITH_TIMING") === "1") {
       host.stderr(`lith build stats: objBytes ${objects.reduce((n, o) => n + host.readFile(o).byteLength, 0)}\n`);
-    }
-    if (objCache !== undefined && host.env("LITH_TIMING") === "1") {
-      const stats = objCache.store.stats.obj;
-      host.stderr(`object cache: obj ${stats.hits}/${stats.hits + stats.misses}\n`);
+      const stats = objCache?.store.stats.obj;
+      if (stats !== undefined) host.stderr(`object cache: obj ${stats.hits}/${stats.hits + stats.misses}\n`);
     }
     if (emit === "obj") {
       const assets = fe.assets?.size ? await assetObjects(host, resolveLinker(host, overrides, toolchain), workDir, fe.assets, devAssets) : [];
@@ -523,6 +526,7 @@ async function backEnd(
       if (reads) host.writeFileAtomic(file, new TextEncoder().encode(licenses));
       if (reads) programAssets = withLicenses(fe.assets, file);
     }
+    if (lineTables) sayWithoutDsymutil(host, tc);
     await linkProgram(host, tc, [...objects, ...swift?.objects ?? [], ...await assetObjects(host, tc, workDir, programAssets, devAssets)], output, p.flags.has("--release") ? links : forDev(links), lineTables, entryForm, exportMap, keepWork ? undefined : workDir);
     for (const lib of shared) host.writeFileAtomic(lib.to, host.readFile(lib.file));
     // Only beside a program that was linked, and in the place of a symlink, not through it.

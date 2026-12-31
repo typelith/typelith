@@ -381,6 +381,9 @@ fn stale_keepalive_replays_only_idempotent_requests_once() {
 async fn a_silent_http2_server_is_given_up() {
     let (client, _server) = tokio::io::duplex(1 << 16);
     let closed = CancellationToken::new();
-    let _sender = handshake_io(Box::new(client), true, "peer", Some(closed.clone())).await.unwrap();
+    let HandshakeResult::H2(mut sender, _task) = handshake_io(Box::new(client), true, "peer", Some(closed.clone())).await.unwrap() else { panic!("h2") };
+    // pings are for connections that a request waits on
+    let request = hyper::Request::get("http://peer/").body(Outgoing::default()).unwrap();
+    let _answer = tokio::spawn(async move { sender.send_request(request).await });
     tokio::time::timeout(Duration::from_secs(3600), closed.cancelled()).await.expect("the connection is kept for ever");
 }

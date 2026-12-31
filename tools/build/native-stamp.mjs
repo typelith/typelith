@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
+import { hostTriple } from "../../packages/compiler/src/util/target.ts";
 import { compilerSourceHashes } from "../../packages/host-node/src/cache-inputs.mjs";
 
 const skip = new Set(["node_modules", "test", "bench", "target", "dist", ".git"]);
@@ -29,7 +30,7 @@ function walk(root, rel, out, others, without = [], visited = new Set()) {
 /** What the binary is made of, and the tools that make it. test/native-lith-stamp.test.mjs checks that its modules import nothing else. */
 export const SOURCE_FILES = ["Cargo.toml", "Cargo.lock", "package.json", "pnpm-lock.yaml", "tsconfig.json",
     "tools/build/native-stamp.mjs", "tools/lith-native.mjs", "tools/build/liblith-cas.mjs",
-    "tools/build/checker-archive.mjs", "tools/build/previous.mjs", "tools/build/prefix-publish.mjs", "tools/build/licenses.mjs",
+    "tools/build/checker-archive.mjs", "tools/build/previous.mjs", "tools/build/prefix-publish.mjs", "tools/build/licenses.mjs", "tools/build/unwind-tables.mjs",
     "tools/gen.mjs", "tools/codegen/gen-dts.mjs", "tools/codegen/gen-rt-bindings.ts",
     "tools/lib/cli.mjs", "tools/lib/exec.mjs", "tools/corpus/toolchain.mjs"];
 export const SOURCE_DIRS = [...["compiler", "host-native", "llvm", "std", "tsconfig"].map(name => "packages/" + name), "crates", "tsrs", ".cargo"];
@@ -85,21 +86,20 @@ function toolFiles(prefix) {
       }
     }
   }
-  if (existsSync(join(prefix, "lib/lith"))) {
-    for (const name of readdirSync(join(prefix, "lib/lith"))) {
-      const dir = "lib/lith/" + name + "/";
-      tools.push(dir + "lithalloc.o");
-      if (existsSync(join(prefix, dir, "exports"))) {
-        for (const exp of readdirSync(join(prefix, dir, "exports"))) tools.push(dir + "exports/" + exp);
-      }
-      const index = join(prefix, dir, "manifest.json");
-      if (!existsSync(index)) tools.push(dir + "liblith.a", dir + "liblith.symbols.bin");
-      else {
-        tools.push(dir + "manifest.json", dir + "abi-manifest.json", dir + "licenses.json");
-        for (const shard of Object.values(JSON.parse(readFileSync(index, "utf8")).shards)) {
-          tools.push(dir + shard.path);
-          if (shard.symbols) tools.push(dir + shard.symbols);
-        }
+  // Not the runtimes of other targets, which programs are linked with but not lith
+  const dir = "lib/lith/" + hostTriple(process.platform, process.arch) + "/";
+  if (existsSync(join(prefix, dir))) {
+    tools.push(dir + "lithalloc.o");
+    if (existsSync(join(prefix, dir, "exports"))) {
+      for (const exp of readdirSync(join(prefix, dir, "exports"))) tools.push(dir + "exports/" + exp);
+    }
+    const index = join(prefix, dir, "manifest.json");
+    if (!existsSync(index)) tools.push(dir + "liblith.a", dir + "liblith.symbols.bin");
+    else {
+      tools.push(dir + "manifest.json", dir + "abi-manifest.json", dir + "licenses.json");
+      for (const shard of Object.values(JSON.parse(readFileSync(index, "utf8")).shards)) {
+        tools.push(dir + shard.path);
+        if (shard.symbols) tools.push(dir + shard.symbols);
       }
     }
   }
@@ -114,7 +114,6 @@ export function nativeInputFiles(root, prefix, checkerOnly) {
 
 export function nativeBuildInputs(root, prefix, release) {
   const config = createHash("sha256").update(JSON.stringify([process.platform, process.arch, process.version, release]));
-  if (process.env.LITH_LIBLLVM) config.update(digest(process.env.LITH_LIBLLVM));
   for (const tool of toolFiles(prefix)) {
     const file = join(prefix, tool);
     if (existsSync(file)) config.update(tool).update("\0").update(digest(file));

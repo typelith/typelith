@@ -10,6 +10,7 @@
  * attribute the last layer that gives a value other than `undefined` wins; when a layer goes away (its scope is disposed: the `use`
  * list reruns, the element unmounts, a hot refresh) its keys are recomputed and an attribute no layer gives any more is removed.
  */
+import { atCaller, a11y as a11yMacro } from '#macros';
 import { bindingEffect, defer, Scope } from '../signals/core.js';
 import type { Element } from '../dom/dom-types.js';
 import { leaving, type Attachment } from '../runtime/attachments.js';
@@ -256,8 +257,8 @@ export function describe(element: Element, id: string): void {
   });
 }
 
-/** @lithTrigger */
 export function a11y<E extends Element = Element>(o: A11yOptions): Attachment<E> {
+  if (atCaller) return a11yMacro(o) as Attachment<E>;
   return (element: E): void => {
     const s = ensureLayers(element), own = Scope.current(), layer = new Layer(nextLayer++, own);
     defer(() => s.drop(layer, !leaving(own)));

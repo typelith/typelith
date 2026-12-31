@@ -1,6 +1,7 @@
 // Based on the alien-signals push/pull algorithm (MIT).
 // Writes push Pending through subscriber links; reads pull and compare revisions.
 // Ownership is separate from dependencies, as in the original Lapis adaptation.
+import { atCaller, effect as effectMacro, signal as signalMacro } from '#macros';
 import type { RefreshTree } from './refresh.js';
 export interface Subscription { unsubscribe(): void; [Symbol.dispose](): void }
 export interface Effect { dispose(): void; [Symbol.dispose](): void }
@@ -585,11 +586,11 @@ export function signalAt(declaration: string, typeKey: string) {
   return <T>(value: T, opts?: SignalOptions<T> | { readonly reset: boolean } | { readonly equals: (a: T, b: T) => boolean }): Signal<T> =>
     localSignal(value, opts, declaration, typeKey);
 }
-/** @lithTrigger */
 export function signal<T>(
   value: T,
   opts?: SignalOptions<T> | { readonly reset: boolean } | { readonly equals: (a: T, b: T) => boolean },
 ): Signal<T> {
+  if (atCaller) return signalMacro(value, opts) as Signal<T>;
   return new Cell(value, (opts as SignalOptions<T> | undefined)?.equals);
 }
 function localSignal<T>(value: T, opts: SignalOptions<T> | undefined, declaration: string, typeKey: string): Signal<T> {
@@ -609,8 +610,8 @@ function start(reaction: Reaction): void {
     throw error;
   }
 }
-/** @lithTrigger */
 export function effect(fn: () => void): Effect {
+  if (atCaller) return effectMacro(fn) as Effect;
   const reaction = new Reaction(fn);
   if (owner !== undefined) reaction.parentRegistration = owner.register(() => reaction.dispose());
   start(reaction);

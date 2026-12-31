@@ -11,9 +11,10 @@ import type { CacheInputs } from "../../compiler/src/driver/cache/keys.ts";
 import { stdLibDtsHash, treeHash, type TreeFs } from "../../compiler/src/driver/cache/tree-hash.ts";
 import { hash, toHex } from "lith:crypto";
 import { statMemo, type StatMemo } from "../../compiler/src/driver/cache/stat-memo.ts";
-import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "lith:fs";
+import { verifies } from "../../compiler/src/driver/environment.ts";
+import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync, mkdtempSync, rmSync } from "lith:fs";
 import { dirname, join, resolve } from "./host-path.ts";
-import { env, execPath, platform } from "lith:process";
+import { env, execPath, platform, tmpdir } from "lith:process";
 import { compilerSources, type CompilerSources } from "./compiler-sources.ts";
 import type { NativePrefix } from "./prefix.ts";
 
@@ -23,21 +24,38 @@ export function nativeDefaultCacheDir(): string {
   return defaultCacheRoot(env, platform, resolve, join);
 }
 
+let uid: number | undefined;
+
+/** The user this process runs as. There is no primitive for it: what a new directory belongs to tells. */
+export function ownUid(): number {
+  if (uid === undefined) {
+    const made = mkdtempSync(join(tmpdir(), "lith-own-"));
+    try { uid = statSync(made).uid; } finally { rmSync(made, { recursive: true, force: true }); }
+  }
+  return uid;
+}
+
 export const sha256File = (path: string): string => toHex(hash("sha256", readFileSync(path)));
 
-/** A change time that no tool can set: Windows has none here, so there every start hashes again. LITH_CACHE_VERIFY trusts no record. */
-const memo: StatMemo | undefined = platform === "win32" || env["LITH_CACHE_VERIFY"] === "1" ? undefined : statMemo({
+/** A change time that no tool can set: Windows has none here, so there every start hashes again. LITH_VERIFY=cache trusts no record. */
+const memo: StatMemo | undefined = platform === "win32" || verifies(name => env[name], "cache") ? undefined : statMemo({
   stat: (path: string) => statSync(path),
-  read: (path: string): string | undefined => { try { return readFileSync(path, "utf8"); } catch { return undefined; } },
+  read: (path: string): string | undefined => {
+    try {
+      // a record decides which entry of the cache is taken: only one that nobody else could write
+      const held = statSync(join(path, "..", ".."));
+      return held.uid !== ownUid() || held.mode & 0o022 ? undefined : readFileSync(path, "utf8");
+    } catch { return undefined; }
+  },
   write: (path: string, text: string): void => {
     try {
-      mkdirSync(dirname(path), { recursive: true });
+      mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
       writeFileSync(path, text, { atomic: true });
     } catch { /* a cache root that cannot be written costs only the record */ }
   },
   sha256: (text: string): string => toHex(hash("sha256", text)),
   now: () => Date.now(),
-}, () => join(nativeDefaultCacheDir(), "host-hashes"));
+}, () => join(nativeDefaultCacheDir(), "lith-tier0", "host-hashes"));
 
 /** sha256File, not taken again while the file is unchanged: for the large files that every command names. */
 export function stableFileHash(path: string): string {

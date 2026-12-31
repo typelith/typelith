@@ -9,6 +9,7 @@ import { LITH_NODE_MODULES } from "../corpus/shims.mjs";
 import { stripRustComments } from "./lex-strip.mjs";
 import { productionBodies } from "./rt-entries.mjs";
 import { tracked } from "./tracked.mjs";
+import { environmentIssues, isProduct, PAGE } from "./environment.mjs";
 
 const infrastructure = new Set([
   "compiler", "std", "host-node", "host-native", "llvm", "i18n", "bindgen-runtime", "tsconfig",
@@ -97,11 +98,13 @@ export function checkCleanup(root, files = tracked(root), modules = LITH_NODE_MO
   const issues = Object.fromEntries(cleanupNames.map(name => [name, []]));
   const config = issues["config-and-env-sync"];
   const shims = [];
+  const sources = [];
   const rust = files.filter(f => /^crates\/.*\.rs$/.test(f) && !/\/(?:tests|benches|examples)\//.test(f));
   const bodies = productionBodies(rust.map(file => join(root, file)));
   for (const file of files) {
     const path = join(root, file);
     const read = () => readFileSync(path, "utf8");
+    if (isProduct(file) && (bodies.has(path) || !file.endsWith(".rs"))) sources.push([file, bodies.get(path) ?? read()]);
     if (bodies.has(path)) {
       const code = stripRustComments(bodies.get(path), { blankStrings: true });
       if (lockCount(code) > (locks.get(file) ?? 0)) issues["rust-sync"].push(file);
@@ -137,6 +140,7 @@ export function checkCleanup(root, files = tracked(root), modules = LITH_NODE_MO
       } catch (err) { config.push(file + ": " + err.message); }
     }
   }
+  if (files.includes(PAGE)) config.push(...environmentIssues(readFileSync(join(root, PAGE), "utf8"), sources));
   if (JSON.stringify(shims.sort()) !== JSON.stringify(modules))
     config.push("LITH_NODE_MODULES expected " + shims.join(", ") + ", got " + modules.join(", "));
   return issues;

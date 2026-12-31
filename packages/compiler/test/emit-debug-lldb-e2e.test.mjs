@@ -104,10 +104,12 @@ it("LLDB stops in a function that release copied from another module, and shows 
     const hits = lines.map((l, k) => `${l} ${list.match(new RegExp(`^${k + 1}: .*hit count = (\\d+)`, "m"))?.[1] ?? "no place"}`);
     assert.deepEqual(hits, lines.map((l) => `${l} 2`), profile.join());
     if (profile.length === 0) continue;
-    const output = debug("breakpoint set --file scale.ts --line 4", "run", "bt", "frame variable");
+    // Not line 4: the copy of Math.floor begins there as well, and the LLDB on macOS shows its variables
+    const output = debug("breakpoint set --file scale.ts --line 6", "run", "bt", "frame variable");
     assert.match(output, /stop reason = breakpoint/);
-    assert.match(output, /`scale at scale\.ts:4:\d+ \[inlined\]\n\s+frame #\d: .*`twice.* at main\.ts:5:\d+/);
-    assert.match(output.split("(lldb) frame variable")[1], /by = 3\n[^]*scaled = 6\n/);
+    // That one writes `twice [inlined] scale
+    assert.match(output, /(?:`scale(?: \+ \d+)? at scale\.ts:6:\d+ \[inlined\]|`twice \[inlined\] scale(?: \+ \d+)? at scale\.ts:6:\d+ \[opt\])\n\s+frame #1: .*`twice\(.* at main\.ts:5:\d+/);
+    assert.match(output.split("(lldb) frame variable")[1], /by = 3\n[^]*scaled = 6\n[^]*rounded = 6\n/);
   }
 });
 
