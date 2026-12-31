@@ -2,6 +2,7 @@
 // Every manifest and candidate probe goes through the caller's dependency reader.
 import { posixDirname, posixJoin, posixRelative, posixResolve } from "./module-keys.ts";
 import { sha256Utf8 } from "../../hir/shared/hash.ts";
+import { parseManifest, record, type Manifest } from "./package-manifest.ts";
 
 export function assetUri(logical: string): string {
   return "asset://" + sha256Utf8(logical);
@@ -55,27 +56,18 @@ export function localDependency(from: string, spec: unknown): string | undefined
   return typeof spec === "string" && /^(?:file|link):/.test(spec) ? posixResolve(from, spec.slice(5)) : undefined;
 }
 
-/** A package.json that cannot be parsed (it may be half written) is read as absent. */
-function manifest(text: string | undefined): unknown {
-  try {
-    return text === undefined ? undefined : JSON.parse(text) ?? undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** What the package.json of `dir` gives for the dependency `name` when that is a directory: as code finds it before it is installed. */
 function declaredDirectory(text: string | undefined, dir: string, name: string): string | undefined {
-  const pkg = manifest(text) as { dependencies?: Record<string, unknown>; devDependencies?: Record<string, unknown>; peerDependencies?: Record<string, unknown> } | undefined;
+  const pkg = parseManifest(text);
   for (const field of [pkg?.dependencies, pkg?.devDependencies, pkg?.peerDependencies]) {
-    const at = localDependency(dir, field?.[name]);
+    const at = localDependency(dir, record(field)?.[name]);
     if (at !== undefined) return at;
   }
   return undefined;
 }
 
 /** The entry of a package without `exports`, or of one that is not there. */
-function mainOf(pkg: { types?: unknown; typings?: unknown; main?: unknown } | undefined): string {
+function mainOf(pkg: Manifest | undefined): string {
   const file = [pkg?.types, pkg?.typings, pkg?.main].find(value => typeof value === "string" && value !== "") as string | undefined;
   return "./" + (file ?? "index").replace(/^\.\//, "");
 }
@@ -94,7 +86,7 @@ export function packageResource(spec: string, base: string, read: (file: string)
       root = posixJoin(dir, "node_modules", name);
       text = read(posixJoin(root, "package.json"));
     }
-    const pkg = manifest(text) as { exports?: unknown; types?: unknown; typings?: unknown; main?: unknown } | undefined;
+    const pkg = parseManifest(text);
     const target = pkg?.exports === undefined ? (sub === "." ? mainOf(pkg) : sub) : exported(pkg.exports, sub, conditions);
     if (!target?.startsWith("./")) return undefined;
     const file = posixResolve(root, target);

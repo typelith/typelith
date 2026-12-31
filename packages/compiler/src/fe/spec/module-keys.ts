@@ -11,6 +11,7 @@ import {
   isPathUnderDir, isPosixAbsolute, posixBasename, posixDirname, posixExtname, posixJoin, posixNormalize,
   posixRelative, posixResolve,
 } from "../../hir/tree/logical-path.ts";
+import { parseManifest, record } from "./package-manifest.ts";
 import type { FileRole, RawDiag, ReadonlyFileSystem } from "../base.ts";
 
 export {
@@ -491,19 +492,10 @@ export class ModuleKeys {
     if (cached !== undefined) return cached;
     let hit: PackageManifest | null = null;
     if (!dir.endsWith("/node_modules")) {
-      const text = this.fs.readFileUtf8(posixJoin(dir, "package.json"));
-      let pkg: unknown;
-      try {
-        pkg = text !== undefined ? JSON.parse(text) : undefined;
-      } catch {
-        pkg = undefined; // an unreadable package.json is not a package boundary
-      }
-      if (pkg !== null && typeof pkg === "object" && !Array.isArray(pkg)) {
-        const fields = pkg as Record<string, unknown>;
-        const name = fields["name"];
-        const type = fields["type"];
-        const sideEffects = fields["sideEffects"];
-        const ffi = (fields["lith"] as { readonly ffi?: unknown } | undefined)?.ffi === true;
+      const pkg = parseManifest(this.fs.readFileUtf8(posixJoin(dir, "package.json"))); // an unreadable one is not a package boundary
+      if (pkg !== undefined) {
+        const { name, type, sideEffects } = pkg;
+        const ffi = record(pkg.lith)?.["ffi"] === true;
         hit = {
           dir: this.realPath(dir),
           name: typeof name === "string" && name.length > 0 ? name : undefined,

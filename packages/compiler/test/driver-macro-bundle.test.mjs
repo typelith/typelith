@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempDisposableSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { TEMP } from '../../../tools/lib/temp-dir.mjs';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -56,12 +56,13 @@ test('#5: MacroBundleCache warm load takes < 5 ms with 0 the checker and 0 LLVM'
   const key = keyOf(version, 'deadbeef');
   for (const field of ['tir', 'hir', 'obj']) assert.notEqual(keyOf({ ...version, [field]: 'changed' }, 'deadbeef'), key);
   assert.notEqual(keyOf(version, 'archive2'), key);
-  assert.equal(loadProgram(cache, key), undefined);
-  const entry = { hasFinalizers: false, library: 'ab'.repeat(32), graph: { files: [], hash: '' } };
+  assert.equal(loadProgram(cache, key, () => true), undefined);
+  const entry = { hasFinalizers: false, library: 'ab'.repeat(32), graph: { rows: [], hash: '' } };
   saveProgram(cache, key, entry, () => true);
 
   const u0 = process.cpuUsage();
-  const hit = loadProgram(cache, key);
+  assert.equal(loadProgram(cache, key, () => false), undefined, 'made from other sources');
+  const hit = loadProgram(cache, key, () => true);
   const { user, system } = process.cpuUsage(u0);
   const elapsedMs = (user + system) / 1000;
   console.log(`macro-bundle warm load: ${elapsedMs.toFixed(2)} ms CPU`);
@@ -543,6 +544,11 @@ test('on the native host the back end, libLLVM and a data file of a macro packag
   assert.notEqual(await identity({ libllvm: 'e'.repeat(64) }), first, 'libLLVM');
   writeFileSync(data, 'two');
   assert.notEqual(await identity(), first, 'package data');
+  writeFileSync(data, 'one');
+  assert.equal(await identity(), first);
+  const manifest = join(root, 'app/node_modules/demo-ui/package.json');
+  writeFileSync(manifest, JSON.stringify({ ...JSON.parse(readFileSync(manifest, 'utf8')), version: '9.9.9' }));
+  assert.notEqual(await identity(), first, 'the version, which a macro may read');
 });
 
 test('MacroWorker tsconfig exposes only the public subpaths and macro option digests preserve key order and -0', async () => {

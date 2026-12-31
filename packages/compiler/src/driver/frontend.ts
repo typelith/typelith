@@ -166,6 +166,8 @@ export async function prepareMacros(
     laps.push(`${name} ${Math.round(now - last)}ms`);
     last = now;
   };
+  const manifests = (): string => packages.map(pkg => host.join(pkg.dir, "package.json")).map(file => host.exists(file) ? host.fileSha256(file) : "").join();
+  const manifestsThen = manifests();
   const llvm = host.openLlvm();
   lap("openLlvm");
   let release = (): void => {};
@@ -191,9 +193,8 @@ export async function prepareMacros(
     let cached: Omit<MacroProgram, "graph"> | undefined;
     let graph: ProgramGraph | undefined;
     const lookUp = (): void => {
-      const saved = bundleCache === undefined ? undefined : loadProgram(bundleCache, bKey);
-      // made of the files there are now, those of the packages it imports included?
-      if (bundleCache === undefined || saved === undefined || !sources.matches(saved.graph)) return;
+      const saved = bundleCache === undefined ? undefined : loadProgram(bundleCache, bKey, sources.matches);
+      if (bundleCache === undefined || saved === undefined) return;
       // The library is code: it is loaded only if the file still is what was linked, from a directory that is ours
       const file = findLinked(host, bundleCache, "macro", saved.library);
       if (file !== undefined) program = loadLibrary(host, path => native.load(path), file, saved.library);
@@ -267,7 +268,7 @@ export async function prepareMacros(
         const hasFinalizers = packages.some((p) => p.exports.includes(FINALIZE));
         // the generated project (`macro_worker_main.ts`) is not a source of the program, and `versions` has the base config
         const keyed = keyedDirs(host, workDir);
-        graph = sources.capture(reads, keyed);
+        graph = sources.capture(reads, keyed, [...macroFe.moduleFiles!.values()].map(({ file }) => file));
         if (graph === undefined) untold = [...reads.files.keys()].filter(file => !keyed.some(dir => isPathUnderDir(posixNormalize(dir), posixNormalize(file))));
         cached = { hasFinalizers, library: digest };
         if (bundleCache !== undefined && graph !== undefined) {
@@ -290,7 +291,7 @@ export async function prepareMacros(
       macroImplHash: macroEnvHash(macroProgramHash(bKey, cached.library, trees), project),
       packages,
       sources: ownFiles(graph === undefined ? untold : sources.files(graph)),
-      current: () => graph !== undefined && sources.matches(graph),
+      current: () => graph !== undefined && sources.matches(graph) && manifests() === manifestsThen,
       dispose: async () => {
         // If this fails, a MacroWorker may still be running the program's code: leaking them is the safe outcome.
         await ownPool.close();

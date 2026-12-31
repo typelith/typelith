@@ -1,15 +1,17 @@
 // Linked command and macro programs depend on the entire compiler stack and archive.
 import type { EntryForm } from "../../emit/runtime/m5-program-units.ts";
 import { isPathUnderDir, posixDirname, posixNormalize, posixRelative, posixResolve } from "../../fe/spec/module-keys.ts";
+import { parseManifest } from "../../fe/spec/package-manifest.ts";
 import type { ReadonlyFileSystem } from "../../fe/base.ts";
 import { sha256Bytes, sha256Utf8 } from "../../hir/shared/hash.ts";
 import type { CliHost } from "../cli-host.ts";
 import type { DriverHost } from "../host.ts";
 import { nearestPackageDir, owningPackageDir } from "../project/lith-config.ts";
 import { graphHash } from "../workers/macro-worker-program.ts";
-import { allocAligned8, type Sha256Hex } from "../../hir/ids.ts";
+import { allocAligned8, compareLex, type Sha256Hex } from "../../hir/ids.ts";
 import { hashParts, type CacheVersions } from "./keys.ts";
 import { encodeFrontendEntry, decodeFrontendEntry } from "./frontend-store.ts";
+import { manifestDigest } from "./manifest.ts";
 import { recordCursor, recordRows } from "./record-reader.ts";
 import type { Tier0Store } from "./store.ts";
 
@@ -20,9 +22,33 @@ export function programKey(bucket: "macro" | "cmd", v: CacheVersions, archive: s
   ]);
 }
 
+/** What a program was made of: a file by its text, or a package.json by the fields that are read while compiling. */
+interface GraphRow {
+  readonly kind: "file" | "manifest";
+  readonly path: string;
+}
+
 export interface ProgramGraph {
-  readonly files: readonly string[];
+  readonly rows: readonly GraphRow[];
   readonly hash: string;
+}
+
+function encodeRow(row: GraphRow): string[] {
+  return [row.kind, row.path];
+}
+
+export function encodeGraph({ hash, rows }: ProgramGraph): string[] {
+  return [hash, String(rows.length), ...rows.flatMap(encodeRow)];
+}
+
+export function decodeGraph({ string, count, digest, invalid }: ReturnType<typeof recordCursor>): ProgramGraph {
+  const hash = digest(true);
+  const rows = recordRows(count(2), (): GraphRow => {
+    const kind = string(), path = string();
+    return kind === "file" || kind === "manifest" ? { kind, path } : invalid();
+  });
+  if (!hash && rows.length !== 0) invalid();
+  return { rows, hash };
 }
 
 /** A directory as resolved, or a missing directory or manifest. Manifests found go into `files`. */
@@ -166,6 +192,8 @@ export function programSources(host: SourceHost, root: string, roots: ReadonlyMa
     }
     return appKey(normRoot, norm);
   };
+  const logicalRow = (row: GraphRow): GraphRow => ({ ...row, path: logical(row.path) });
+  const nameOf = (row: GraphRow): string => encodeRow(logicalRow(row)).join("\0");
   const physical = (path: string): string => {
     if (path.startsWith("@app/")) return appPath(normRoot, path);
     for (const [name, dir] of normRoots) if (path.startsWith(name + "/")) return posixResolve(dir, path.slice(name.length + 1));
@@ -176,7 +204,11 @@ export function programSources(host: SourceHost, root: string, roots: ReadonlyMa
   const isStd = (path: string): boolean => logical(path).startsWith("@std/");
   /** What a path is: the file or directory it leads to (another one is another program, whatever it holds) and the text. */
   const stateOf = (path: string, digest: string | undefined, resolved?: string): string => `${isStd(path) ? "" : logical(resolved ?? real(path))}\0${digest ?? ""}`;
-  const stateNow = (path: string): string => {
+  const stateNow = ({ kind, path }: GraphRow): string => {
+    if (kind === "manifest") {
+      const text = host.frontendFs.readFileUtf8(path);
+      return text === undefined ? "absent" : stateOf(path, manifestDigest(text));
+    }
     if (!isStd(path) && host.frontendFs.directoryExists(path)) return stateOf(path, undefined);
     const bytes = host.readFileIfExists(path);
     return bytes === undefined ? "absent" : stateOf(path, sha256Bytes(bytes));
@@ -184,43 +216,58 @@ export function programSources(host: SourceHost, root: string, roots: ReadonlyMa
   return {
     logical,
     /** Where the files of a graph are here. */
-    files: (graph: ProgramGraph): string[] => graph.files.map(physical).filter(file => file !== ""),
+    files: (graph: ProgramGraph): string[] => graph.rows.map(({ path }) => physical(path)).filter(file => file !== ""),
     /** The graph of what the front end read. Undefined, so nothing may be cached, when it cannot be told: a file without a
      * digest, a link that no longer leads to what was compiled. `keyed`: directories that need no digest, the generated
-     * project and what the program's key already covers. */
-    capture(reads: SourceReads, keyed: readonly string[]): ProgramGraph | undefined {
+     * project and what the program's key already covers. `modules`: the files that are compiled. A package.json that is none of them counts
+     * only as far as it decides how others are compiled; without `modules`, whole. */
+    capture(reads: SourceReads, keyed: readonly string[], modules?: Iterable<string>): ProgramGraph | undefined {
       const skip = keyed.map(posixNormalize);
       const files = [...reads.files.keys()].filter(f => !skip.some(dir => isPathUnderDir(dir, posixNormalize(f))));
-      const states = new Map<string, string>();
+      // The checker takes two copies of a package for one if their versions agree: of a name with several, all counts
+      const manifests = new Map<string, { digest: string; name: string }>(), copies = new Map<string, Set<string>>(), compiled = new Set([...modules ?? []].map(real));
+      if (modules !== undefined) for (const file of files) if (file.endsWith("/package.json") && !compiled.has(real(file))) {
+        const text = host.frontendFs.readFileUtf8(file);
+        if (text === undefined || sha256Utf8(text) !== reads.files.get(file)) continue;
+        const name = String(parseManifest(text)?.name);
+        manifests.set(file, { digest: manifestDigest(text), name });
+        copies.set(name, (copies.get(name) ?? new Set()).add(real(file)));
+      }
+      const states = new Map<string, { row: GraphRow; state: string }>();
+      const put = (row: GraphRow, state: string): void => { states.set(nameOf(row), { row, state }); };
       for (const file of files) {
         const digest = reads.files.get(file);
         if (digest === undefined || (!isStd(file) && reads.files.get(real(file)) !== digest)) return undefined;
-        states.set(file, stateOf(file, digest));
+        const manifest = manifests.get(file);
+        if (manifest !== undefined && copies.get(manifest.name)!.size === 1) put({ kind: "manifest", path: file }, stateOf(file, manifest.digest));
+        else put({ kind: "file", path: file }, stateOf(file, digest));
       }
       for (const paths of reads.packages.values()) {
         if (paths === undefined) return undefined;
         for (const { path, directory } of paths) {
-          const expected = directory === undefined ? "absent" : stateOf(path, undefined, directory);
-          if ((states.get(path) ?? stateNow(path)) !== expected) return undefined;
-          states.set(path, expected);
+          const row: GraphRow = { kind: "file", path }, expected = directory === undefined ? "absent" : stateOf(path, undefined, directory);
+          if ((states.get(nameOf(row))?.state ?? stateNow(row)) !== expected) return undefined;
+          put(row, expected);
         }
       }
       if (reads.absent !== undefined) {
         for (const path of reads.absent) {
-          const norm = posixNormalize(path);
-          if (skip.some(dir => isPathUnderDir(dir, norm)) || states.has(norm)) continue;
-          if (stateNow(norm) !== "absent") return undefined;
-          states.set(norm, "absent");
+          const row: GraphRow = { kind: "file", path: posixNormalize(path) };
+          if (skip.some(dir => isPathUnderDir(dir, row.path)) || states.has(nameOf(row))) continue;
+          if (stateNow(row) !== "absent") return undefined;
+          put(row, "absent");
         }
       }
-      const found = earlierSources(host, files.filter(f => !isStd(f)));
-      for (const path of found) if (!states.has(path)) states.set(path, stateNow(path));
-      const all = [...states.keys()];
-      return { files: all.map(logical).sort(), hash: graphHash(all, f => states.get(f)!, logical) };
+      for (const path of earlierSources(host, files.filter(f => !isStd(f)))) {
+        const row: GraphRow = { kind: "file", path };
+        if (!states.has(nameOf(row))) put(row, stateNow(row));
+      }
+      const all = [...states].sort(([a], [b]) => compareLex(a, b)).map(([, entry]) => entry);
+      return { rows: all.map(({ row }) => logicalRow(row)), hash: graphHash(all, ({ state }) => state, ({ row }) => nameOf(row)) };
     },
     matches(graph: ProgramGraph): boolean {
-      const files = graph.files.map(physical);
-      return !files.includes("") && graphHash(files, stateNow, logical) === graph.hash;
+      const rows = graph.rows.map((row): GraphRow => ({ ...row, path: physical(row.path) }));
+      return rows.every(({ path }) => path !== "") && graphHash(rows, stateNow, nameOf) === graph.hash;
     },
   };
 }
@@ -299,15 +346,11 @@ export function saveLinked(host: CliHost, store: Tier0Store, bucket: LinkedBucke
 
 function decodeProgram(bytes: Uint8Array): MacroProgram {
   const { strings, seg } = decodeFrontendEntry(bytes);
-  const { string, count, digest, boolean, finish, invalid } = recordCursor(strings);
+  const cursor = recordCursor(strings), { digest, boolean, finish, invalid } = cursor;
   if (seg.byteLength !== 0) invalid();
-  const hasFinalizers = boolean(true);
-  const hash = digest(true);
-  const files = recordRows(count(1), string);
-  if (!hash && files.length !== 0) invalid();
-  const library = digest();
+  const hasFinalizers = boolean(true), graph = decodeGraph(cursor), library = digest();
   finish();
-  return { hasFinalizers, library, graph: { files, hash } };
+  return { hasFinalizers, library, graph };
 }
 
 /** After this a build goes on by itself: whoever holds the turn may hang. */
@@ -341,9 +384,14 @@ export async function programTurn(host: CliHost, store: Tier0Store, key: Sha256H
   return none;
 }
 
-export function loadProgram(store: Tier0Store, key: Sha256Hex): MacroProgram | undefined {
+/** The program under `key`, if it was made from the sources there are now. */
+export function loadProgram(store: Tier0Store, key: Sha256Hex, matches: (graph: ProgramGraph) => boolean): MacroProgram | undefined {
   if (store.verify) return undefined;
-  return store.getWith("macro", key, decodeProgram);
+  return store.getWith("macro", key, bytes => {
+    const program = decodeProgram(bytes);
+    if (!matches(program.graph)) throw new Error("made from other sources");
+    return program;
+  });
 }
 
 /** Whether the entry `bytes` was made from the sources there are now; one that does not decode was not. */
@@ -356,8 +404,7 @@ export function madeFrom(matches: (graph: ProgramGraph) => boolean, graphOf: (by
 }
 
 export function saveProgram(store: Tier0Store, key: Sha256Hex, entry: MacroProgram, matches: (graph: ProgramGraph) => boolean): void {
-  const { files, hash } = entry.graph;
-  const bytes = encodeFrontendEntry([entry.hasFinalizers ? "1" : "0", hash, String(files.length), ...files, entry.library], allocAligned8(0));
+  const bytes = encodeFrontendEntry([entry.hasFinalizers ? "1" : "0", ...encodeGraph(entry.graph), entry.library], allocAligned8(0));
   if (store.verify) store.check("macro", key, bytes, () => "macro program", madeFrom(matches, old => decodeProgram(old).graph));
   else store.write("macro", key, bytes);
 }

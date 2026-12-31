@@ -112,12 +112,10 @@ export class Tier0Store {
     const cur = this.pathOf(tier, key);
     const hit = this.checked(tier, cur.file);
     if (hit !== undefined) return hit ?? undefined;
-    const [, retired, shipped] = this.places;
-    const old = this.pathOf(tier, key, retired);
+    const old = this.pathOf(tier, key, this.places[1]);
     const payload = this.checked(tier, old.file) ?? undefined;
-    if (payload === undefined) {
-      if (shipped !== undefined) return this.checked(tier, this.pathOf(tier, key, shipped).file) ?? undefined;
-    } else {
+    if (payload === undefined) return this.shipped(tier, key);
+    else {
       try {
         this.fs.mkdirp(cur.dir);
         this.fs.cacheFs.link(old.file, cur.file);
@@ -126,6 +124,11 @@ export class Tier0Store {
       } catch { /* another writer, rollover or cross-device link */ }
     }
     return payload;
+  }
+
+  private shipped(tier: Tier, key: Sha256Hex): Uint8Array | undefined {
+    const place = this.places[2];
+    return place === undefined ? undefined : this.checked(tier, this.pathOf(tier, key, place).file) ?? undefined;
   }
 
   /** A corrupt current entry must be replaced even if an older copy exists. */
@@ -238,13 +241,15 @@ export class Tier0Store {
 
   /**
    * Lookup and decode: a payload that passes header and checksum but cannot be decoded (format drift, or a writer that failed outside the checksum) is also a miss and never throws.
+   * `decode` also throws for an entry that was made of other files: that of the toolchain under the same key is tried then.
    * The bad entry is not deleted: the following `write` replaces it atomically.
    */
   getWith<T>(tier: Tier, key: Sha256Hex, decode: (payload: Uint8Array) => T): T | undefined {
-    const payload = this.read(tier, key);
-    if (payload !== undefined) {
-      try {
-        const value = decode(payload);
+    const found = this.read(tier, key);
+    for (const payload of found === undefined ? [] : [() => found, () => this.shipped(tier, key)]) {
+      const bytes = payload();
+      if (bytes !== undefined) try {
+        const value = decode(bytes);
         this.stats[tier].hits++;
         return value;
       } catch { /* undecodable entry: fall through to a miss */ }

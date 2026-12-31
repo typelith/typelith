@@ -10,6 +10,7 @@ import type { RequestGraph } from "./assemble/module-order.ts";
 import type { StdBindTarget } from "./assemble/stdlib.ts";
 import type { StdBindEnv } from "./passes/t5/t5-stdbind.ts";
 import { TSS1089, computeLineStartsUtf8, resolveRawDiag, sortDiagnostics } from "./diag.ts";
+import { parseManifest } from "./spec/package-manifest.ts";
 import { mappedByConfig, packageResource, resolveAsset, assetUri } from "./spec/resources.ts";
 import { isPathUnderDir, isPosixAbsolute, posixJoin, posixRelative, posixDirname, posixResolve, ModuleKeys, posixNormalize, type PackageOptions, type ProjectSpec } from "./spec/module-keys.ts";
 import type { ProjectHandle, SnapshotId, TirClient } from "./checker/snapshot-client.ts";
@@ -102,7 +103,7 @@ function resourceAllowed(spec: ProjectSpec, keys: ModuleKeys, fs: ReadonlyFileSy
   if (named !== undefined) roots.push(named);
   for (let dir = spec.projectRoot; ; dir = posixDirname(dir)) {
     const manifest = fs.readFileUtf8(posixJoin(dir, "package.json"));
-    if (fs.fileExists(posixJoin(dir, "pnpm-workspace.yaml")) || (manifest !== undefined && /"workspaces"\s*:/.test(manifest))) {
+    if (fs.fileExists(posixJoin(dir, "pnpm-workspace.yaml")) || parseManifest(manifest)?.workspaces !== undefined) {
       roots.push(dir);
       break;
     }
