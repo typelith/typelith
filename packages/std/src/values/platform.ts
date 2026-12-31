@@ -2,26 +2,18 @@ import { internal } from "lith:internal:core";
 
 /** What console.log prints of an object that holds something, but not in properties. */
 export class __Shown {
-  readonly form: number;
-  readonly parts: unknown[];
-  /** The text before the braces. A container has its `size` instead (-1 for all others) and is called by its class and its tag. */
-  readonly name: string;
-  readonly size: number;
-  /** The text for all of it where it is nested too deep, `[name]` by default; null when it is shown there too. */
-  readonly deep: string | null | undefined;
-  /** A text of its own before the first part. */
-  readonly note: string;
-  /** False for the classes of the Web, which Node prints by a method of their own: without the properties that a program added, and laid out as if they were not nested. */
-  readonly added: boolean;
-  constructor(form: number, parts: unknown[], what: string | number, deep?: string | null, note = "", added = true) {
-    this.form = form;
-    this.parts = parts;
-    this.name = typeof what === "string" ? what : "";
-    this.size = typeof what === "string" ? -1 : what;
-    this.deep = deep;
-    this.note = note;
-    this.added = added;
-  }
+  constructor(
+    readonly form: number,
+    readonly parts: unknown[],
+    /** The text before the braces. A container gives its size instead and is called by its class and its tag. */
+    readonly what: string | number,
+    /** The text for all of it where it is nested too deep, `[what]` by default; null when it is shown there too. */
+    readonly deep?: string | null,
+    /** A text of its own before the first part. */
+    readonly note = "",
+    /** False for the classes of the Web, which Node prints by a method of their own: without the properties that a program added, and laid out as if they were not nested. */
+    readonly added = true,
+  ) {}
 }
 // `form`: the elements of an array; parts that are shown by themselves; or key and value following each other, shown as
 // `[ key, value ]`, `key => value` or properties. With SHOWN_TEXT there are no braces unless the program added properties.

@@ -320,13 +320,13 @@ function withTag(cls: string, tag: string, size = ""): string {
 }
 
 function formatShown(ctx: InspectCtx, v: unknown, shown: __Shown, recurseTimes: number): string {
-  const { form, added, size } = shown, keys = added ? ownKeys(v) : [];
+  const { form, added, what } = shown, keys = added ? ownKeys(v) : [];
   // A map iterator at its end still has braces, unlike an empty map.
-  const empty = arr.len(shown.parts) === 0 && arr.len(keys) === 0 && str.len(shown.note) === 0 && !(ctx.showHidden && is.array(v)) && (form !== SHOWN_LIST || size >= 0);
-  const cls = size < 0 ? "" : __className(v), tag = size < 0 ? "" : tagOf(v);
-  const name = size < 0 ? shown.name : withTag(cls, tag, cat(cat("(", __numberToString(size)), ")"));
+  const empty = arr.len(shown.parts) === 0 && arr.len(keys) === 0 && str.len(shown.note) === 0 && !(ctx.showHidden && is.array(v)) && (form !== SHOWN_LIST || typeof what === "number");
+  const cls = typeof what === "string" ? "" : __className(v), tag = typeof what === "string" ? "" : tagOf(v);
+  const name = typeof what === "string" ? what : withTag(cls, tag, cat(cat("(", __numberToString(what)), ")"));
   if (empty && form === SHOWN_TEXT) return name;
-  if (recurseTimes > ctx.depth && shown.deep !== null && !(empty && added)) return shown.deep ?? bracketed(size < 0 ? name : withTag(cls, tag));
+  if (recurseTimes > ctx.depth && shown.deep !== null && !(empty && added)) return shown.deep ?? bracketed(typeof what === "string" ? name : withTag(cls, tag));
   if (empty && form === SHOWN_ELEMENTS) return str.len(name) === 0 ? "[]" : cat(name, " []");
   if (empty) return cat(name, " {}");
   if (added) return formatBody(ctx, v, shown, name, keys, arr.len(keys), recurseTimes, false, false);
@@ -335,7 +335,7 @@ function formatShown(ctx: InspectCtx, v: unknown, shown: __Shown, recurseTimes: 
 }
 
 function pushParts(ctx: InspectCtx, v: unknown, shown: __Shown, output: string[], recurseTimes: number): void {
-  const { parts, form, note } = shown, step = form <= SHOWN_LIST ? 1 : 2, count = arr.len(parts) / step, size = shown.size < 0 ? count : shown.size;
+  const { parts, form, note } = shown, step = form <= SHOWN_LIST ? 1 : 2, count = arr.len(parts) / step, size = typeof shown.what === "string" ? count : shown.what;
   for (let i = 0; i < count && i < MAX_ARRAY_LENGTH; i++) {
     const key = arr.get(parts, i * step), text = formatValue(ctx, key, recurseTimes);
     if (step === 1) { pushStr(output, i === 0 && str.len(note) > 0 ? cat(note, text) : text); continue; }
