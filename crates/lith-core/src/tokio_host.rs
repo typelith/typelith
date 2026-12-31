@@ -12,9 +12,6 @@ struct Once(Option<TokioJob>);
 unsafe impl Send for Once {}
 
 impl Once {
-    fn new(job: TokioJob) -> Self {
-        Self(Some(job))
-    }
     fn end(&mut self, run: bool) {
         if let Some(TokioJob { a, b, call }) = self.0.take() {
             // SAFETY: the words of this job, and `take` lets it be called only once.
@@ -30,7 +27,7 @@ impl Drop for Once {
 }
 
 extern "C" fn run(job: TokioJob, later: bool) {
-    let mut job = Once::new(job);
+    let mut job = Once(Some(job));
     shared_runtime().spawn(async move {
         if later {
             tokio::task::yield_now().await;
@@ -40,12 +37,12 @@ extern "C" fn run(job: TokioJob, later: bool) {
 }
 
 extern "C" fn run_blocking(job: TokioJob) {
-    let mut job = Once::new(job);
+    let mut job = Once(Some(job));
     shared_runtime().spawn_blocking(move || job.end(true));
 }
 
 extern "C" fn block_in_place(job: TokioJob) {
-    let mut job = Once::new(job);
+    let mut job = Once(Some(job));
     tokio::task::block_in_place(|| job.end(true));
 }
 
@@ -57,10 +54,9 @@ extern "C" fn drive(_: i32, _: TokioPump) -> bool {
 
 #[cfg(unix)]
 extern "C" fn drive(fd: i32, pump: TokioPump) -> bool {
-    use lith_abi::{TOKIO_TURN_NEVER as NEVER, TOKIO_TURN_STOP as STOP};
+    use lith_abi::TOKIO_TURN_STOP as STOP;
     use std::time::Duration;
-    use tokio::io::{unix::AsyncFd, Interest};
-    use tokio::time::{sleep_until, Instant};
+    use tokio::{io::{unix::AsyncFd, Interest}, time::timeout};
 
     struct Pumping(TokioPump);
     // SAFETY: the module lets any thread turn its driver, one at a time.
@@ -87,24 +83,15 @@ extern "C" fn drive(fd: i32, pump: TokioPump) -> bool {
     shared_runtime().spawn(async move {
         // In this order: the descriptor is closed by `release`, and has to be watched no more by then.
         let (pump, watch) = (pump, watch);
-        let sleep = sleep_until(Instant::now());
-        tokio::pin!(sleep);
         // The readiness is cleared before the turn: an event during it makes the descriptor ready again.
         loop {
             match pump.turn() {
                 STOP => return,
                 0 => tokio::task::yield_now().await,
-                NEVER => {
-                    if let Ok(mut ready) = watch.readable().await {
-                        ready.clear_ready();
-                    }
-                }
+                // TOKIO_TURN_NEVER is 584 years
                 wait => {
-                    sleep.as_mut().reset(Instant::now() + Duration::from_nanos(wait));
-                    tokio::select! {
-                        biased;
-                        ready = watch.readable() => if let Ok(mut ready) = ready { ready.clear_ready() },
-                        () = &mut sleep => {}
+                    if let Ok(Ok(mut ready)) = timeout(Duration::from_nanos(wait), watch.readable()).await {
+                        ready.clear_ready();
                     }
                 }
             }

@@ -102,7 +102,7 @@ function cdpField(this: unknown, key: string, value: unknown): unknown {
   return field instanceof Uint8Array ? field.toBase64() : value;
 }
 
-export function encodePacket(packet: object, space?: number): string {
+export function encodePacket(packet: object, space?: number | string): string {
   return JSON.stringify(packet, cdpField, space);
 }
 

@@ -8,7 +8,7 @@ import { MACOS_MINIMUM_FLAG } from "../../packages/compiler/src/util/target.ts";
 import { remoteShim } from "../../packages/host-node/src/remote-shim.mjs";
 import { archiveBuild, linuxArchive } from "./liblith-cas.mjs";
 import { checkMacosMinimum, machineNames, machineTraces, readable, SYSTEM_LIBRARIES } from "./portable.mjs";
-import { componentInputs } from "./component-inputs.mjs";
+import { componentInputs, SHARED } from "./component-inputs.mjs";
 import { npmInterface } from "./npm-interface.mjs";
 import { filesOf, release, REPOSITORY, runtimeOf } from "./release-oci.mjs";
 import { shippedCache } from "./shipped-cache.mjs";
@@ -84,7 +84,7 @@ export async function releaseToolchain({ root, prefix, compiler, version, builtB
     const std = join(root, "packages/std");
     for (const name of ["internal-runtime.d.ts", "lith-modules.d.ts"])
       if (!existsSync(join(std, name))) throw Error(join(std, name) + " is missing: it is generated, and has to be there before the library is copied");
-    add("sdk", "share/lith/lith_format.py", join(root, "share/lith/lith_format.py"), [OURS]);
+    for (const file of SHARED) add("sdk", file, join(root, file), [OURS]);
     // The catalogues name what they have no text for, and a program's notices are made from them. bin/lith has those of the checker
     for (const file of [join(prefix, catalog), join(root, "out/checker", target, "licenses.json")]) {
       const lacking = JSON.parse(readFileSync(file, "utf8")).packages.filter(p => !p.texts.length).map(p => p.name + " " + p.version);

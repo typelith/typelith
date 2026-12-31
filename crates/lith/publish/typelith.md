@@ -2,6 +2,8 @@
 
 Write native modules in Rust for programs compiled with [Typelith](https://github.com/typelith/typelith), an ahead-of-time compiler for TypeScript.
 
+`lith init --rust` sets up what follows, in a new project or in yours.
+
 ```toml
 [package]
 name = "greeter"

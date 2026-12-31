@@ -1,0 +1,674 @@
+Tokio 1.55.1 (MIT, https://github.com/tokio-rs/tokio) for native modules: a multi-thread runtime starts no threads, those of the program carry it.
+`lith init --rust` applies this to the crate of crates.io. crates/lith-core/src/tokio_host.rs is the other side.
+
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -15,7 +15,8 @@ rust-version = "1.85"
+ name = "tokio"
+ version = "1.55.1"
+ authors = ["Tokio Contributors <team@tokio.rs>"]
+-build = false
++build = "build.rs"
++links = "typelith_tokio"
+ autolib = false
+ autobins = false
+ autoexamples = false
+--- /dev/null
++++ b/build.rs
+@@ -0,0 +1,5 @@
++fn main() {
++    // `VERSION` of src/runtime/scheduler/current_thread/hosted.rs, for the build script of `typelith`: DEP_TYPELITH_TOKIO_HOSTED.
++    println!("cargo:hosted=1");
++    println!("cargo:rerun-if-changed=build.rs");
++}
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,3 +1,5 @@
++// As Cargo does for a crate of the registry, which a folder of the user's workspace is not.
++#![allow(warnings)]
+ #![allow(
+     clippy::cognitive_complexity,
+     clippy::large_enum_variant,
+--- a/src/runtime/blocking/pool.rs
++++ b/src/runtime/blocking/pool.rs
+@@ -6,6 +6,7 @@ use crate::runtime::blocking::schedule::BlockingSchedule;
+ use crate::runtime::blocking::sharded::ShardedImpl;
+ use crate::runtime::blocking::{shutdown, BlockingTask};
+ use crate::runtime::builder::ThreadNameFn;
++use crate::runtime::scheduler::current_thread::hosted;
+ use crate::runtime::task::{self, JoinHandle};
+ use crate::runtime::{AutoBox, Builder, Callback, Handle};
+ use crate::util::metric_atomics::MetricAtomicUsize;
+@@ -493,9 +494,10 @@ impl Spawner {
+ 
+                     match self.spawn_thread(shutdown_tx, rt, id) {
+                         Ok(handle) => {
++                            let handle = handle.into_iter().map(|handle| (id, handle));
+                             self.inner.metrics.inc_num_threads();
+                             thread_mgmt_state.worker_thread_index += 1;
+-                            thread_mgmt_state.worker_threads.insert(id, handle);
++                            thread_mgmt_state.worker_threads.extend(handle);
+                         }
+                         Err(ref e)
+                             if is_temporary_os_thread_error(e)
+@@ -522,21 +524,26 @@ impl Spawner {
+         shutdown_tx: shutdown::Sender,
+         rt: &Handle,
+         id: usize,
+-    ) -> io::Result<thread::JoinHandle<()>> {
++    ) -> io::Result<Option<thread::JoinHandle<()>>> {
++        let host = rt.inner.host();
++        let rt = rt.clone();
++        let work = move || {
++            // Only the reference should be moved into the closure
++            let _enter = rt.enter();
++            rt.inner.blocking_spawner().inner.run(id);
++            drop(shutdown_tx);
++        };
++        if let Some(host) = host {
++            hosted::run_blocking(host, work);
++            return Ok(None);
++        }
+         let mut builder = thread::Builder::new().name((self.inner.thread_name)());
+ 
+         if let Some(stack_size) = self.inner.stack_size {
+             builder = builder.stack_size(stack_size);
+         }
+ 
+-        let rt = rt.clone();
+-
+-        builder.spawn(move || {
+-            // Only the reference should be moved into the closure
+-            let _enter = rt.enter();
+-            rt.inner.blocking_spawner().inner.run(id);
+-            drop(shutdown_tx);
+-        })
++        builder.spawn(work).map(Some)
+     }
+ }
+ 
+--- a/src/runtime/builder.rs
++++ b/src/runtime/builder.rs
+@@ -1,6 +1,7 @@
+ #![cfg_attr(loom, allow(unused_imports))]
+ 
+ use crate::runtime::handle::Handle;
++use crate::runtime::hosted;
+ use crate::runtime::{
+     blocking, driver, Callback, HistogramBuilder, Runtime, TaskCallback, TimerFlavor,
+ };
+@@ -1173,9 +1174,17 @@ impl Builder {
+     pub fn build(&mut self) -> io::Result<Runtime> {
+         self.assert_not_event_loop();
+         match &self.kind {
+-            Kind::CurrentThread => self.build_current_thread_runtime(),
++            Kind::CurrentThread => self.build_current_thread_runtime(None),
+             #[cfg(feature = "rt-multi-thread")]
+-            Kind::MultiThread => self.build_threaded_runtime(),
++            Kind::MultiThread => match hosted::host() {
++                Some(host) => {
++                    // The host waits for the reactor, and its threads are not kept waiting for work.
++                    self.enable_io = true;
++                    self.keep_alive = Some(Duration::ZERO);
++                    self.build_current_thread_runtime(Some(host))
++                }
++                None => self.build_threaded_runtime(),
++            },
+         }
+     }
+ 
+@@ -1887,11 +1896,20 @@ impl Builder {
+         }
+     }
+ 
+-    fn build_current_thread_runtime(&mut self) -> io::Result<Runtime> {
++    fn build_current_thread_runtime(
++        &mut self,
++        host: Option<&'static hosted::Host>,
++    ) -> io::Result<Runtime> {
+         use crate::runtime::runtime::Scheduler;
+ 
+-        let (scheduler, handle, blocking_pool) =
++        let (mut scheduler, mut handle, blocking_pool) =
+             self.build_current_thread_runtime_components(None)?;
++        if let Some(host) = host {
++            #[allow(irrefutable_let_patterns)]
++            if let crate::runtime::scheduler::Handle::CurrentThread(handle) = &mut handle.inner {
++                scheduler.give_to(handle, host)?;
++            }
++        }
+ 
+         Ok(Runtime::from_parts(
+             Scheduler::CurrentThread(scheduler),
+--- a/src/runtime/driver.rs
++++ b/src/runtime/driver.rs
+@@ -220,7 +220,7 @@ cfg_io_driver! {
+     }
+ 
+     impl Handle {
+-        cfg_event_loop! {
++        cfg_rt! {
+             /// Whether the I/O driver's last turn may have left events in
+             /// the kernel.
+             pub(crate) fn has_io_backlog(&self) -> bool {
+@@ -269,7 +269,7 @@ cfg_not_io_driver! {
+     }
+ 
+     impl Handle {
+-        cfg_event_loop! {
++        cfg_rt! {
+             pub(crate) fn has_io_backlog(&self) -> bool {
+                 false
+             }
+--- a/src/runtime/handle.rs
++++ b/src/runtime/handle.rs
+@@ -463,6 +463,8 @@ impl Handle {
+     /// ```
+     pub fn runtime_flavor(&self) -> RuntimeFlavor {
+         match self.inner {
++            #[cfg(feature = "rt-multi-thread")]
++            scheduler::Handle::CurrentThread(ref h) if h.host.is_some() => RuntimeFlavor::MultiThread,
+             scheduler::Handle::CurrentThread(_) => RuntimeFlavor::CurrentThread,
+             #[cfg(feature = "rt-multi-thread")]
+             scheduler::Handle::MultiThread(_) => RuntimeFlavor::MultiThread,
+--- a/src/runtime/io/driver.rs
++++ b/src/runtime/io/driver.rs
+@@ -11,7 +11,7 @@ cfg_io_uring! {
+ 
+ use crate::io::interest::Interest;
+ use crate::io::ready::Ready;
+-#[cfg(tokio_unstable)]
++#[cfg(feature = "rt")]
+ use crate::loom::sync::atomic::AtomicBool;
+ use crate::loom::sync::Mutex;
+ use crate::runtime::driver;
+@@ -22,7 +22,7 @@ use crate::loom::sync::Arc;
+ use mio::event::Source;
+ use std::fmt;
+ use std::io;
+-#[cfg(tokio_unstable)]
++#[cfg(feature = "rt")]
+ use std::sync::atomic::Ordering::Relaxed;
+ use std::time::Duration;
+ 
+@@ -63,7 +63,7 @@ pub(crate) struct Handle {
+     /// Whether the last turn may have left events in the kernel: it filled
+     /// its batch, or was interrupted. An event loop's host is not told of
+     /// those again by an edge-triggered watch of the descriptor.
+-    #[cfg(tokio_unstable)]
++    #[cfg(feature = "rt")]
+     backlog: AtomicBool,
+ 
+     #[cfg(all(
+@@ -151,7 +151,7 @@ impl Driver {
+             #[cfg(not(target_os = "wasi"))]
+             waker,
+             metrics: IoDriverMetrics::default(),
+-            #[cfg(tokio_unstable)]
++            #[cfg(feature = "rt")]
+             backlog: AtomicBool::new(false),
+             #[cfg(all(
+                 tokio_unstable,
+@@ -222,7 +222,7 @@ impl Driver {
+         let polled =
+             crate::runtime::jspi::io_wait(max_wait, |max_wait| self.poll.poll(events, max_wait));
+ 
+-        #[cfg(tokio_unstable)]
++        #[cfg(feature = "rt")]
+         let interrupted = matches!(&polled, Err(e) if e.kind() == io::ErrorKind::Interrupted);
+         match polled {
+             Ok(()) => {}
+@@ -235,7 +235,7 @@ impl Driver {
+             Err(e) => panic!("unexpected error when polling the I/O driver: {e:?}"),
+         }
+ 
+-        #[cfg(tokio_unstable)]
++        #[cfg(feature = "rt")]
+         handle.backlog.store(
+             interrupted || events.iter().count() == events.capacity(),
+             Relaxed,
+@@ -299,7 +299,7 @@ impl fmt::Debug for Driver {
+ }
+ 
+ impl Handle {
+-    cfg_event_loop! {
++    cfg_rt! {
+         /// Whether the last turn may have left events in the kernel.
+         pub(crate) fn has_backlog(&self) -> bool {
+             self.backlog.load(Relaxed)
+@@ -497,13 +497,13 @@ mod tests {
+         // A poll that does not wait takes the busy batch.
+         driver.turn(&handle, Some(Duration::ZERO));
+         assert_eq!(driver.events_busy.as_ref().unwrap().iter().count(), 2);
+-        #[cfg(tokio_unstable)]
++        #[cfg(feature = "rt")]
+         assert!(handle.has_backlog());
+ 
+         // The rest stays queued for the next poll, which takes the main batch.
+         driver.turn(&handle, Some(Duration::from_millis(100)));
+         assert_eq!(driver.events.iter().count(), 3);
+-        #[cfg(tokio_unstable)]
++        #[cfg(feature = "rt")]
+         assert!(!handle.has_backlog());
+ 
+         for (mut rx, _tx, reg) in sources {
+--- a/src/runtime/mod.rs
++++ b/src/runtime/mod.rs
+@@ -633,6 +633,8 @@ cfg_rt! {
+         pub mod event_loop;
+     }
+ 
++    pub use scheduler::current_thread::hosted;
++
+     mod id;
+     pub use id::Id;
+ 
+--- a/src/runtime/scheduler/block_in_place.rs
++++ b/src/runtime/scheduler/block_in_place.rs
+@@ -5,5 +5,13 @@ pub(crate) fn block_in_place<F, R>(f: F) -> R
+ where
+     F: FnOnce() -> R,
+ {
+-    scheduler::multi_thread::block_in_place(f)
++    let host = crate::runtime::context::with_current(|handle| handle.host()).ok().flatten();
++    match host {
++        Some(host) if crate::runtime::context::current_enter_context().is_entered() => {
++            scheduler::current_thread::hosted::block_in_place(host, || {
++                scheduler::multi_thread::block_in_place(f)
++            })
++        }
++        _ => scheduler::multi_thread::block_in_place(f),
++    }
+ }
+--- /dev/null
++++ b/src/runtime/scheduler/current_thread/hosted.rs
+@@ -0,0 +1,233 @@
++//! A runtime without threads of its own, carried by a host that has another copy of Tokio, or none.
++//!
++//! It is a `current_thread` runtime of which nobody runs the loop. A task that is woken goes to a thread of the host, which polls it with
++//! this runtime entered; blocking jobs go to the blocking threads of the host. The driver (reactor, timers, signals) stays whole: one task of
++//! the host watches its descriptor and the next timer, and turns it without waiting. So join handles, abort, panics, budgets, readiness and
++//! timers are those of the unchanged code, and only plain C crosses the border.
++//!
++//! After `install`, `Builder::build` of a multi-thread runtime makes such a runtime, whoever calls it.
++
++use super::{CurrentThread, Handle, Notified};
++use crate::loom::sync::atomic::AtomicBool;
++use crate::loom::sync::{Arc, Mutex};
++use crate::loom::thread;
++use crate::runtime::driver::Driver;
++use crate::runtime::{context, scheduler, task::RawTask};
++use crate::task::coop;
++
++use std::ffi::c_void;
++use std::io;
++use std::panic::{catch_unwind, AssertUnwindSafe};
++use std::sync::atomic::Ordering::{Acquire, Release};
++use std::sync::OnceLock;
++use std::time::Duration;
++
++/// Goes up with every change of the types below, here and in `build.rs`.
++pub const VERSION: u32 = 1;
++
++/// Work for a thread of the host. `call` is called exactly once: with `true` to do it, with `false` if it will never be done.
++#[repr(C)]
++#[derive(Debug)]
++pub struct Job {
++    /// The first argument of `call`.
++    pub a: *mut c_void,
++    /// The second argument of `call`.
++    pub b: *mut c_void,
++    /// Does the work or drops it.
++    pub call: unsafe extern "C" fn(a: *mut c_void, b: *mut c_void, run: bool),
++}
++
++/// The driver of a runtime, for one task of the host.
++#[repr(C)]
++#[derive(Debug)]
++pub struct Pump {
++    /// The argument of both functions.
++    pub data: *mut c_void,
++    /// Turns the driver without waiting. Returns the nanoseconds until the next turn is due: 0 for at once, `NEVER` if only the descriptor
++    /// tells, `STOP` after the runtime ended. Clear the readiness of the descriptor before the call, not after it.
++    pub turn: unsafe extern "C" fn(data: *mut c_void) -> u64,
++    /// Called once, after the host has stopped watching the descriptor.
++    pub release: unsafe extern "C" fn(data: *mut c_void),
++}
++
++/// See `Pump::turn`.
++pub const NEVER: u64 = u64::MAX;
++/// See `Pump::turn`.
++pub const STOP: u64 = u64::MAX - 1;
++
++/// What a host provides. Every function may be called from any thread.
++#[repr(C)]
++#[derive(Debug)]
++pub struct Host {
++    /// `VERSION` of the host.
++    pub version: u32,
++    /// How many threads poll tasks.
++    pub workers: u32,
++    /// Runs a short job on a thread that polls tasks. `later`: after what waits there already, reactor and timers included.
++    pub run: extern "C" fn(Job, later: bool),
++    /// Runs a job that may block.
++    pub run_blocking: extern "C" fn(Job),
++    /// Runs a job that may block here and now, on a thread that polls tasks.
++    pub block_in_place: extern "C" fn(Job),
++    /// Watches a descriptor (`epoll`, `kqueue`) for reading and turns the pump. `false` if it cannot.
++    pub drive: extern "C" fn(fd: i32, Pump) -> bool,
++}
++
++static HOST: OnceLock<&'static Host> = OnceLock::new();
++
++/// Makes `host` carry every multi-thread runtime that is built from now on. Once in a process.
++///
++/// # Panics
++///
++/// Panics if the host has another `VERSION`, or if there is another host already.
++pub fn install(host: &'static Host) {
++    assert_eq!(host.version, VERSION, "tokio: the host speaks another version of the hosting interface");
++    let installed = HOST.get_or_init(|| host);
++    assert!(std::ptr::eq(*installed, host), "tokio: there is another host already");
++}
++
++#[cfg(feature = "rt-multi-thread")]
++pub(crate) fn host() -> Option<&'static Host> {
++    HOST.get().copied()
++}
++
++struct Shared {
++    handle: Arc<Handle>,
++    /// `None` after the shutdown.
++    driver: Mutex<Option<Driver>>,
++    /// For the thread of `drive_here`, which holds the lock while it waits.
++    stop: AtomicBool,
++}
++
++/// The part of `CurrentThread` that shuts the driver down.
++pub(super) struct Hosted(Arc<Shared>);
++
++impl CurrentThread {
++    /// Gives the driver to `host`. Right after `new`.
++    pub(crate) fn give_to(&mut self, handle: &mut Arc<Handle>, host: &'static Host) -> io::Result<()> {
++        let mut core = self.core.take().expect("core missing");
++        let driver = core.driver.take();
++        self.core.set(core);
++        Arc::get_mut(handle).expect("the handle is new").host = Some(host);
++
++        let shared = Arc::new(Shared { handle: handle.clone(), driver: Mutex::new(driver), stop: AtomicBool::new(false) });
++        self.hosted = Some(Hosted(shared.clone()));
++        #[cfg(unix)]
++        if let Some(fd) = handle.driver.event_fd() {
++            let data = Arc::into_raw(shared.clone()).cast_mut().cast();
++            if (host.drive)(fd, Pump { data, turn, release }) {
++                return Ok(());
++            }
++            // Safety: the host did not take it.
++            unsafe { release(data) };
++        }
++        drive_here(shared)
++    }
++}
++
++impl Hosted {
++    pub(super) fn shutdown(&self) {
++        let Shared { handle, driver, stop } = &*self.0;
++        stop.store(true, Release);
++        handle.driver.unpark();
++        if let Some(mut driver) = driver.lock().take() {
++            driver.shutdown(&handle.driver);
++        }
++        // The next turn tells the host to stop.
++        handle.driver.unpark();
++    }
++}
++
++/// Where the host cannot wait for the reactor, as on Windows, a thread of this runtime does. It polls no tasks.
++fn drive_here(shared: Arc<Shared>) -> io::Result<()> {
++    thread::Builder::new().name("tokio-driver".into()).spawn(move || {
++        let Shared { handle, driver, stop } = &*shared;
++        let _enter = context::try_set_current(&scheduler::Handle::CurrentThread(handle.clone()));
++        while !stop.load(Acquire) {
++            let mut driver = driver.lock();
++            let Some(driver) = driver.as_mut() else { break };
++            // A waker that panics ends its turn only, as it does on a worker.
++            let _ = catch_unwind(AssertUnwindSafe(|| driver.park(&handle.driver)));
++        }
++    })?;
++    Ok(())
++}
++
++unsafe extern "C" fn turn(data: *mut c_void) -> u64 {
++    // Safety: `data` is the `Arc` that `release` drops.
++    let Shared { handle, driver, .. } = unsafe { &*data.cast::<Shared>() };
++    let mut driver = driver.lock();
++    let Some(driver) = driver.as_mut() else {
++        return STOP;
++    };
++    let _enter = context::try_set_current(&scheduler::Handle::CurrentThread(handle.clone()));
++    // A waker that panics ends its turn only, as it does on a worker.
++    let _ = catch_unwind(AssertUnwindSafe(|| driver.park_timeout(&handle.driver, Duration::ZERO)));
++    if handle.driver.has_io_backlog() {
++        return 0;
++    }
++    #[cfg(feature = "time")]
++    if let Some(next) = handle.driver.time.as_ref().and_then(|time| time.next_timeout(&handle.driver.clock)) {
++        return u64::try_from(next.as_nanos()).unwrap_or(NEVER).min(STOP - 1);
++    }
++    NEVER
++}
++
++unsafe extern "C" fn release(data: *mut c_void) {
++    // Safety: from `Arc::into_raw` in `give_to`, and called once.
++    drop(unsafe { Arc::from_raw(data.cast::<Shared>()) });
++}
++
++impl Handle {
++    /// Hands a task to the host.
++    pub(super) fn run_on(self: &Arc<Self>, host: &Host, task: Notified, later: bool) {
++        let a = Arc::into_raw(self.clone()).cast_mut().cast();
++        let b = task.into_raw().header_ptr().as_ptr().cast();
++        (host.run)(Job { a, b, call: poll_task }, later);
++    }
++}
++
++unsafe extern "C" fn poll_task(a: *mut c_void, b: *mut c_void, run: bool) {
++    // Safety: both come from `run_on`, and a job is called once.
++    let (handle, task) = unsafe {
++        (Arc::from_raw(a.cast::<Handle>()), Notified::from_raw(RawTask::from_raw(std::ptr::NonNull::new_unchecked(b.cast()))))
++    };
++    if !run {
++        return;
++    }
++    let entered = scheduler::Handle::CurrentThread(handle.clone());
++    context::enter_runtime(&entered, true, |_| coop::budget(|| handle.shared.owned.assert_owner(task).run()));
++}
++
++/// Runs a worker of a blocking pool on a thread of the host.
++pub(crate) fn run_blocking(host: &Host, work: impl FnOnce() + Send + 'static) {
++    unsafe extern "C" fn call<F: FnOnce()>(a: *mut c_void, _: *mut c_void, _: bool) {
++        // Safety: from the `Box` below, and a job is called once. A host that ends gives its thread for the end of the pool.
++        let work = unsafe { Box::from_raw(a.cast::<F>()) };
++        let _ = catch_unwind(AssertUnwindSafe(work));
++    }
++    fn job<F: FnOnce()>(work: Box<F>) -> Job {
++        Job { a: Box::into_raw(work).cast(), b: std::ptr::null_mut(), call: call::<F> }
++    }
++    (host.run_blocking)(job(Box::new(work)));
++}
++
++/// Tells the host that its thread is going to block, then runs `f` on it.
++#[cfg(feature = "rt-multi-thread")]
++pub(crate) fn block_in_place<R>(host: &Host, f: impl FnOnce() -> R) -> R {
++    struct Call<F, R>(Option<F>, Option<std::thread::Result<R>>);
++    unsafe extern "C" fn call<F: FnOnce() -> R, R>(a: *mut c_void, _: *mut c_void, _: bool) {
++        // Safety: the job runs before `block_in_place` returns.
++        let call = unsafe { &mut *a.cast::<Call<F, R>>() };
++        let f = call.0.take().expect("a job is called once");
++        call.1 = Some(catch_unwind(AssertUnwindSafe(f)));
++    }
++    fn job<F: FnOnce() -> R, R>(place: &mut Call<F, R>) -> Job {
++        Job { a: std::ptr::from_mut(place).cast(), b: std::ptr::null_mut(), call: call::<F, R> }
++    }
++    let mut place = Call(Some(f), None);
++    let budget = coop::stop();
++    (host.block_in_place)(job(&mut place));
++    coop::set(budget);
++    place.1.expect("the host did not run the job").unwrap_or_else(|panic| std::panic::resume_unwind(panic))
++}
+--- a/src/runtime/scheduler/current_thread/mod.rs
++++ b/src/runtime/scheduler/current_thread/mod.rs
+@@ -30,6 +30,7 @@ use std::{fmt, thread};
+ cfg_event_loop! {
+     mod event_loop;
+ }
++pub mod hosted;
+ 
+ /// Executes tasks on the current thread
+ pub(crate) struct CurrentThread {
+@@ -39,6 +40,9 @@ pub(crate) struct CurrentThread {
+     /// Notifier for waking up other threads to steal the
+     /// driver.
+     notify: Notify,
++
++    /// The driver, if a host turns it.
++    hosted: Option<hosted::Hosted>,
+ }
+ 
+ /// Handle to the current thread scheduler
+@@ -63,6 +67,9 @@ pub(crate) struct Handle {
+ 
+     /// If this is a `LocalRuntime`, flags the owning thread ID.
+     pub(crate) local_tid: Option<ThreadId>,
++
++    /// Who polls the tasks, if not a thread in `block_on`.
++    pub(crate) host: Option<&'static hosted::Host>,
+ }
+ 
+ /// Data required for executing the scheduler. The struct is passed around to
+@@ -189,6 +196,7 @@ impl CurrentThread {
+             blocking_spawner,
+             seed_generator,
+             local_tid,
++            host: None,
+         });
+ 
+         let core = AtomicCell::new(Some(Box::new(Core {
+@@ -203,6 +211,7 @@ impl CurrentThread {
+         let scheduler = CurrentThread {
+             core,
+             notify: Notify::new(),
++            hosted: None,
+         };
+ 
+         (scheduler, handle)
+@@ -210,6 +219,11 @@ impl CurrentThread {
+ 
+     #[track_caller]
+     pub(crate) fn block_on<F: Future>(&self, handle: &scheduler::Handle, future: F) -> F::Output {
++        if self.hosted.is_some() {
++            return crate::runtime::context::enter_runtime(handle, true, |blocking| {
++                blocking.block_on(future).expect("failed to park thread")
++            });
++        }
+         pin!(future);
+ 
+         crate::runtime::context::enter_runtime(handle, false, |blocking| {
+@@ -298,6 +312,9 @@ impl CurrentThread {
+             let core = shutdown2(core, handle);
+             *context.core.borrow_mut() = Some(core);
+         }
++        if let Some(hosted) = &self.hosted {
++            hosted.shutdown();
++        }
+     }
+ }
+ 
+@@ -321,7 +338,8 @@ fn shutdown2(mut core: Box<Core>, handle: &Handle) -> Box<Core> {
+         drop(task);
+     }
+ 
+-    assert!(handle.shared.owned.is_empty());
++    // A thread of the host may be polling one, and drops it then.
++    assert!(handle.host.is_some() || handle.shared.owned.is_empty());
+ 
+     // Submit metrics
+     core.submit_metrics(handle);
+@@ -700,6 +718,9 @@ impl Handle {
+     }
+ 
+     pub(crate) fn unpark(&self) {
++        if self.host.is_some() {
++            return self.driver.unpark();
++        }
+         if self.shared.parked.swap(false, AcqRel) {
+             self.driver.unpark();
+ 
+@@ -776,6 +797,10 @@ impl Schedule for Arc<Handle> {
+             ));
+         }
+ 
++        if let Some(host) = self.host {
++            return self.run_on(host, task, false);
++        }
++
+         context::with_scheduler(|maybe_cx| match maybe_cx {
+             Some(CurrentThread(cx)) if Arc::ptr_eq(self, &cx.handle) => {
+                 let mut core = cx.core.borrow_mut();
+@@ -798,6 +823,13 @@ impl Schedule for Arc<Handle> {
+         });
+     }
+ 
++    fn yield_now(&self, task: task::Notified<Self>) {
++        match self.host {
++            Some(host) => self.run_on(host, task, true),
++            None => self.schedule(task),
++        }
++    }
++
+     fn hooks(&self) -> TaskHarnessScheduleHooks {
+         TaskHarnessScheduleHooks {
+             task_terminate_callback: self.task_hooks.task_terminate_callback.clone(),
+--- a/src/runtime/scheduler/mod.rs
++++ b/src/runtime/scheduler/mod.rs
+@@ -107,6 +107,15 @@ cfg_rt! {
+             }
+         }
+ 
++        /// The host, if another executor polls the tasks of this runtime.
++        pub(crate) fn host(&self) -> Option<&'static current_thread::hosted::Host> {
++            match self {
++                Handle::CurrentThread(h) => h.host,
++                #[cfg(feature = "rt-multi-thread")]
++                Handle::MultiThread(_) => None,
++            }
++        }
++
+         pub(crate) fn blocking_spawner(&self) -> &blocking::Spawner {
+             match_flavor!(self, Handle(h) => &h.blocking_spawner)
+         }
+@@ -227,7 +236,7 @@ cfg_rt! {
+     impl Handle {
+         pub(crate) fn num_workers(&self) -> usize {
+             match self {
+-                Handle::CurrentThread(_) => 1,
++                Handle::CurrentThread(h) => h.host.map_or(1, |host| host.workers as usize),
+                 #[cfg(feature = "rt-multi-thread")]
+                 Handle::MultiThread(handle) => handle.num_workers(),
+             }
+--- a/src/runtime/task/raw.rs
++++ b/src/runtime/task/raw.rs
+@@ -229,11 +229,11 @@ impl RawTask {
+     /// # Safety
+     ///
+     /// `ptr` must be a valid pointer to a [`Header`].
+-    pub(super) unsafe fn from_raw(ptr: NonNull<Header>) -> RawTask {
++    pub(crate) unsafe fn from_raw(ptr: NonNull<Header>) -> RawTask {
+         RawTask { ptr }
+     }
+ 
+-    pub(super) fn header_ptr(&self) -> NonNull<Header> {
++    pub(crate) fn header_ptr(&self) -> NonNull<Header> {
+         self.ptr
+     }
+ 
