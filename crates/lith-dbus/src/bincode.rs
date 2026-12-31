@@ -31,6 +31,10 @@ pub const VARIANT_CASES: [&str; 18] = [
     "dict", "struct", "variant", "fd",
 ];
 
+/// The types of the first cases, by tag: their field is written as the plain value is.
+const SCALARS: [Sig; 12] =
+    [Sig::Bool, Sig::Byte, Sig::I16, Sig::U16, Sig::I32, Sig::U32, Sig::I64, Sig::U64, Sig::F64, Sig::Str, Sig::Path, Sig::Signature];
+
 const MAX_DEPTH: u32 = 64;
 
 /// The least Bincode bytes of a value of `t` (the count bound).
@@ -156,20 +160,11 @@ impl<'a> In<'a> {
     /// A `DBusValue`: the content of a variant.
     fn variant(&mut self) -> Result<Value> {
         let tag = u32::from_le_bytes(self.arr()?);
+        if let Some(t) = SCALARS.get(tag as usize) {
+            return self.value(t);
+        }
         let sig_of = |s: String| Sig::parse_single(&s).map_err(|e| Error::Invalid(format!("DBusValue: {e}")));
         Ok(match tag {
-            0 => Value::Bool(self.flag("bool")?),
-            1 => Value::Byte(self.take(1)?[0]),
-            2 => Value::I16(i16::from_le_bytes(self.arr()?)),
-            3 => Value::U16(u16::from_le_bytes(self.arr()?)),
-            4 => Value::I32(i32::from_le_bytes(self.arr()?)),
-            5 => Value::U32(u32::from_le_bytes(self.arr()?)),
-            6 => Value::I64(i64::from_le_bytes(self.arr()?)),
-            7 => Value::U64(u64::from_le_bytes(self.arr()?)),
-            8 => Value::F64(f64::from_le_bytes(self.arr()?)),
-            9 => Value::Str(self.string()?),
-            10 => Value::Path(self.string()?),
-            11 => Value::Signature(self.string()?),
             12 => Value::Array(Sig::Byte, self.bytes()?.into_iter().map(Value::Byte).collect()),
             13 => {
                 let elem = sig_of(self.string()?)?;
@@ -297,25 +292,13 @@ impl Out<'_> {
     fn variant(&mut self, v: &Value) -> Result<()> {
         let tag = |o: &mut Out, t: u32| o.b.extend_from_slice(&t.to_le_bytes());
         match v {
-            Value::Bool(_) => tag(self, 0),
-            Value::Byte(_) => tag(self, 1),
-            Value::I16(_) => tag(self, 2),
-            Value::U16(_) => tag(self, 3),
-            Value::I32(_) => tag(self, 4),
-            Value::U32(_) => tag(self, 5),
-            Value::I64(_) => tag(self, 6),
-            Value::U64(_) => tag(self, 7),
-            Value::F64(_) => tag(self, 8),
-            Value::Str(_) => tag(self, 9),
-            Value::Path(_) => tag(self, 10),
-            Value::Signature(_) => tag(self, 11),
             Value::Fd(i) => {
                 tag(self, 17);
-                return self.fd(*i);
+                self.fd(*i)
             }
             Value::Array(Sig::Byte, items) => {
                 tag(self, 12);
-                return self.bytes_of(items);
+                self.bytes_of(items)
             }
             Value::Array(e, items) => {
                 tag(self, 13);
@@ -324,7 +307,7 @@ impl Out<'_> {
                 for x in items {
                     self.variant(x)?;
                 }
-                return Ok(());
+                Ok(())
             }
             Value::Dict(k, val, entries) => {
                 tag(self, 14);
@@ -335,7 +318,7 @@ impl Out<'_> {
                     self.variant(x)?;
                     self.variant(y)?;
                 }
-                return Ok(());
+                Ok(())
             }
             Value::Struct(fs) => {
                 tag(self, 15);
@@ -343,15 +326,19 @@ impl Out<'_> {
                 for x in fs {
                     self.variant(x)?;
                 }
-                return Ok(());
+                Ok(())
             }
             Value::Variant(inner) => {
                 tag(self, 16);
                 self.b.push(1);
-                return self.variant(inner);
+                self.variant(inner)
+            }
+            scalar => {
+                let t = scalar.sig();
+                tag(self, SCALARS.iter().position(|s| *s == t).expect("every other value is a scalar") as u32);
+                self.value(scalar)
             }
         }
-        self.value(v)
     }
 }
 
@@ -456,6 +443,7 @@ mod tests {
 
     #[test]
     fn hand_checked_vectors() {
+        assert_eq!(SCALARS.map(|t| t.to_string()).concat(), "bynqiuxtdsog", "the order of VARIANT_CASES");
         // (s "hi", u 7) → str = u64 2 + "hi", u32 7
         assert_eq!(values_to_bincode(&[Value::str("hi"), Value::U32(7)]).unwrap(), [2, 0, 0, 0, 0, 0, 0, 0, b'h', b'i', 7, 0, 0, 0]);
         // ay [1, 2] → bytes
