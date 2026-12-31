@@ -30,6 +30,9 @@ import {
 } from "../ids.ts";
 import { literalClassPath } from "./macro-literal-name.ts";
 import {
+  copyCallArgs,
+  copyNodes,
+  copyCallTypeArgs,
   createTirBuilder,
   emitCallRecv,
   emitHeadSlice,
@@ -37,8 +40,6 @@ import {
   readCallArgAt,
   readCallArgCount,
   readCallRecvMember,
-  readCallTypeArgAt,
-  readCallTypeArgCount,
   readCondElse,
   readCondThen,
   readHeadSliceAt,
@@ -879,14 +880,7 @@ function buildMacroCtx(
   // ---- TirReader ----
   const sliceNodes = (id: NodeId, kind: TirNodeKind): NodeId[] => {
     work.at(id, kind);
-    const out: NodeId[] = [];
-    for (let i = 0, n = readSliceLen(work, id); i < n; i++) out.push(readSliceAt(work, id, i));
-    return out;
-  };
-  const callTypeArgs = (id: NodeId): LocalTypeId[] => {
-    const out: LocalTypeId[] = [];
-    for (let i = 0, n = readCallTypeArgCount(work, id); i < n; i++) out.push(readCallTypeArgAt(work, id, i));
-    return out;
+    return copyNodes(work, id);
   };
   const reader: TirReader = {
     moduleKey: work.moduleKey,
@@ -962,13 +956,8 @@ function buildMacroCtx(
       }
       return asExprId(work.slotA(id));
     },
-    readCallArgs(id): readonly ExprId[] {
-      const n = readCallArgCount(work, id);
-      const out: ExprId[] = [];
-      for (let i = 0; i < n; i++) out.push(readCallArgAt(work, id, i));
-      return out;
-    },
-    readCallTypeArgs: callTypeArgs,
+    readCallArgs: (id) => copyCallArgs(work, id),
+    readCallTypeArgs: (id) => copyCallTypeArgs(work, id),
     readJsxElement(id): JsxElementView {
       work.at(id, TK_JSX_ELEM);
       const attrs: NodeId[] = [];
@@ -979,13 +968,11 @@ function buildMacroCtx(
         if (work.is(arg, TK_JSX_ATTR) || work.is(arg, TK_JSX_SPREAD)) attrs.push(arg);
         else children.push(arg);
       }
-      return { tag: asExprId(work.slotA(id)), attrs, children, typeArgs: callTypeArgs(id) };
+      return { tag: asExprId(work.slotA(id)), attrs, children, typeArgs: copyCallTypeArgs(work, id) };
     },
     readJsxChildren(id): readonly ExprId[] {
       work.at(id, TK_JSX_FRAG);
-      const out: ExprId[] = [];
-      for (let i = 0; i < readHeadSliceLen(work, id); i++) out.push(asExprId(readHeadSliceAt(work, id, i)));
-      return out;
+      return copyNodes<ExprId>(work, id);
     },
     readJsxAttr(id): JsxAttrView {
       work.at(id, TK_JSX_ATTR);
@@ -1145,10 +1132,7 @@ function buildMacroCtx(
     readArrowFn(id): ArrowFnView {
       const k = work.kindOf(id);
       if (k !== TK_ARROW_FN && k !== TK_FN_EXPR && k !== TK_FUNC_DECL) throw new TypeError(`Expected a function node at #${id}`);
-      const len = readHeadSliceLen(work, id);
-      const body = len > 0 ? readHeadSliceAt(work, id, 0) : NO_NODE;
-      const params: NodeId[] = [];
-      for (let i = 1; i < len; i++) params.push(readHeadSliceAt(work, id, i));
+      const [body = NO_NODE, ...params] = copyNodes(work, id);
       return { params, body, isAsync: (work.flagsOf(id) & FLAG_FN_ASYNC) !== 0 };
     },
     readBlockStmts: (id) => sliceNodes(id, HK_BLOCK),

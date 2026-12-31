@@ -7,6 +7,7 @@ import {
   splitDefKey,
 } from "../ids.ts";
 import {
+  copyNodes,
   readCallArgAt, readCallArgCount, readCallRecvMember, readCallTypeArgAt, readCallTypeArgCount, readCondElse, readCondThen,
   readHeadSliceAt, readHeadSliceLen, readSliceAt, readSliceLen, readStructSlot,
 } from "../tree/ops.ts";
@@ -1044,15 +1045,11 @@ export function verifyTirSeg(
         }
         case HK_BLOCK: {
           if (flags !== 0 && !isValidStr(seg, flags)) emitDiag(TSS0015, id, `HK_BLOCK invalid label StrId ${flags}`);
-          const len = readSliceLen(seg, id);
-          const blockStmts: number[] = [];
-          for (let i = 0; i < len; i++) blockStmts.push(readSliceAt(seg, id, i) as number);
+          const blockStmts = copyNodes(seg, id);
           const blockScope = new Set<number>(activeBinds);
           collectDirectScopeBindings(seg, blockStmts, defToBinds, blockScope);
           const nextJump = flags !== 0 ? [...jumpStack, { labelStr: flags, allowsUnlabeledBreak: false, allowsContinue: false }] : jumpStack;
-          for (let i = 0; i < len; i++) {
-            visitTirNode(asNodeId(blockStmts[i]!), CAT_STMT, idx, `HK_BLOCK[${i}]`, blockScope, nextJump, enclosingReturnType, inFunction);
-          }
+          blockStmts.forEach((stmt, i) => visitTirNode(stmt, CAT_STMT, idx, `HK_BLOCK[${i}]`, blockScope, nextJump, enclosingReturnType, inFunction));
           break;
         }
         case TK_VAR_STMT: {
@@ -1083,10 +1080,7 @@ export function verifyTirSeg(
           for (let i = 0; i < caseCount; i++) {
             const caseId = readHeadSliceAt(seg, id, i);
             if (seg.kindOf(caseId) === HK_CASE && checkShapeExtraBounds(seg, caseId, HK_CASE)) {
-              const sLen = readHeadSliceLen(seg, caseId);
-              const caseStmts: number[] = [];
-              for (let j = 0; j < sLen; j++) caseStmts.push(readHeadSliceAt(seg, caseId, j) as number);
-              collectDirectScopeBindings(seg, caseStmts, defToBinds, switchScope);
+              collectDirectScopeBindings(seg, copyNodes(seg, caseId), defToBinds, switchScope);
             }
           }
           const nextJump = [...jumpStack, { labelStr: flags, allowsUnlabeledBreak: true, allowsContinue: false }];

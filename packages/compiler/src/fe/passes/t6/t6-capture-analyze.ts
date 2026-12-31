@@ -9,7 +9,8 @@ import {
   type StrId,
 } from "../../../hir/ids.ts";
 import {
-  forEachChild, readHeadSliceAt, readHeadSliceLen, readLetBinding, readLetInit, readSliceAt, readSliceLen,
+  copyNodes,
+  forEachChild, readHeadSliceAt, readHeadSliceLen, readLetBinding, readLetInit,
   createHirEditor, readStructSlot, type HirEditor,
 } from "../../../hir/tree/ops.ts";
 import {
@@ -125,16 +126,7 @@ export interface ThisEvent { readonly refOwnerId: number; readonly thisTypeId: L
 
 /** The functions declared directly in the clauses of a switch, in source order. */
 export function switchFunctions(work: WorkSeg, switchId: NodeId): NodeId[] {
-  const out: NodeId[] = [];
-  for (let i = 0; i < readHeadSliceLen(work, switchId); i++) {
-    const clause = readHeadSliceAt(work, switchId, i);
-    if (!work.is(clause, HK_CASE)) continue;
-    for (let j = 0; j < readHeadSliceLen(work, clause); j++) {
-      const st = readHeadSliceAt(work, clause, j);
-      if (work.kindOf(st) === TK_FUNC_DECL) out.push(st);
-    }
-  }
-  return out;
+  return copyNodes(work, switchId).filter((clause) => work.is(clause, HK_CASE)).flatMap((clause) => copyNodes(work, clause).filter((st) => work.kindOf(st) === TK_FUNC_DECL));
 }
 
 export abstract class T6CaptureAnalyze {
@@ -487,19 +479,13 @@ export abstract class T6CaptureAnalyze {
 
     switch (kind) {
       case HK_BLOCK: {
-        const len = readSliceLen(work, id);
-        const stmts: NodeId[] = [];
-        for (let i = 0; i < len; i++) stmts.push(readSliceAt(work, id, i));
         const scope = this.transparentBlocks.has(id) ? containerId : id;
-        this.analyzeBlockLikeStmts(scope, stmts, owner, NO_NODE, NO_NODE, enclosingCases);
+        this.analyzeBlockLikeStmts(scope, copyNodes(work, id), owner, NO_NODE, NO_NODE, enclosingCases);
         return;
       }
 
       case HK_BLOCK_EXPR: {
-        const len = readHeadSliceLen(work, id);
-        const stmts: NodeId[] = [];
-        for (let i = 0; i < len; i++) stmts.push(readHeadSliceAt(work, id, i));
-        this.analyzeBlockLikeStmts(id, stmts, owner, NO_NODE, NO_NODE, enclosingCases);
+        this.analyzeBlockLikeStmts(id, copyNodes(work, id), owner, NO_NODE, NO_NODE, enclosingCases);
         const res = asNodeId(work.slotA(id));
         if (res !== NO_NODE) {
           this.analyzeNode(res, owner, id, NO_NODE, NO_NODE, enclosingCases);
@@ -512,13 +498,11 @@ export abstract class T6CaptureAnalyze {
         if (disc !== NO_NODE) {
           this.analyzeNode(disc, owner, containerId, switchId, caseId, enclosingCases);
         }
-        const caseLen = readHeadSliceLen(work, id);
         // The clauses are one scope: a function declared in any of them is made before the switch and belongs to no clause.
         const functions = switchFunctions(work, id);
         // detour-ok: a copy of the enclosing switches' clauses with this one added, as analyzeNode takes it
         if (functions.length > 0) this.analyzeBlockLikeStmts(id, functions, owner, NO_NODE, NO_NODE, new Map(enclosingCases).set(id, id));
-        for (let i = 0; i < caseLen; i++) {
-          const cNode = readHeadSliceAt(work, id, i);
+        for (const cNode of copyNodes(work, id)) {
           if (!work.is(cNode, HK_CASE)) continue;
           const nextCases = new Map<NodeId, NodeId>(enclosingCases);
           nextCases.set(id, cNode);
@@ -526,12 +510,7 @@ export abstract class T6CaptureAnalyze {
           if (testExpr !== NO_NODE) {
             this.analyzeNode(testExpr, owner, containerId, id, cNode, nextCases);
           }
-          const sLen = readHeadSliceLen(work, cNode);
-          const caseStmts: NodeId[] = [];
-          for (let j = 0; j < sLen; j++) {
-            const st = readHeadSliceAt(work, cNode, j);
-            if (work.kindOf(st) !== TK_FUNC_DECL) caseStmts.push(st);
-          }
+          const caseStmts = copyNodes(work, cNode).filter((st) => work.kindOf(st) !== TK_FUNC_DECL);
           this.analyzeBlockLikeStmts(cNode, caseStmts, owner, id, cNode, nextCases);
         }
         return;

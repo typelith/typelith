@@ -18,9 +18,10 @@ import {
   type ExprId, type LocalTypeId, type NodeId, type StmtId, asDefRef,
 } from "../../../hir/ids.ts";
 import {
+  copyNodes,
   freeSubtree, withNodeOrigin,
   forEachChild, mapChildrenInPlace, readAssignOp, readHeadSliceAt, readHeadSliceLen,
-  readLetBinding, readLetInit, readLetVarKind, readSliceAt, readSliceLen,
+  readLetBinding, readLetInit, readLetVarKind,
 } from "../../../hir/tree/ops.ts";
 import { canDelayRead } from "../../shared/eval-order.ts";
 import { BOP_EQ, AOP_ASSIGN, CAT_EXPR, CONV_CHECK, FLAG_TDZ_CHECK, FLAG_TDZ_EARLY, HK_BLOCK, HK_BLOCK_EXPR, HK_CALL_SUPER, HK_CASE, HK_CATCH, HK_ELEM, HK_ELEM_SET, HK_EXPR_STMT, HK_INSTANCEOF, HK_LOCAL_GET, HK_LIT_NUM, HK_LIT_STR, HK_LIT_BOOL, HK_LIT_BIGINT, HK_IF, HK_LET, HK_LOOP, HK_NEW_DIRECT, HK_SUPER_CTOR, HK_SWITCH, HK_THIS, NK_NONE, TK_ARROW_FN, TK_ASSIGN, TK_CLASS_DECL, TK_CLASS_EXPR, TK_FN_EXPR, TK_FUNC_DECL, TK_IDENT, VAR_CONST, schemaOf, type NodeKind } from "../../../hir/schema.ts";
@@ -580,19 +581,12 @@ class T6ClosuresPass extends T6CaptureAnalyze {
 
     switch (kind) {
       case HK_BLOCK: {
-        const len = readSliceLen(work, id);
-        const raw: NodeId[] = [];
-        for (let i = 0; i < len; i++) raw.push(readSliceAt(work, id, i));
-        const nextStmts = this.rewriteStmtList(id, raw, owner);
-        work.replaceSliceNodes(id, nextStmts);
+        work.replaceSliceNodes(id, this.rewriteStmtList(id, copyNodes(work, id), owner));
         return id;
       }
 
       case HK_BLOCK_EXPR: {
-        const len = readHeadSliceLen(work, id);
-        const raw: NodeId[] = [];
-        for (let i = 0; i < len; i++) raw.push(readHeadSliceAt(work, id, i));
-        const nextStmts = this.rewriteStmtList(id, raw, owner);
+        const nextStmts = this.rewriteStmtList(id, copyNodes(work, id), owner);
         work.replaceSliceNodes(id, nextStmts);
         const rawRes = asNodeId(work.slotA(id));
         const nextRes = asExprId(this.rewriteNode(rawRes, owner));
@@ -617,20 +611,12 @@ class T6ClosuresPass extends T6CaptureAnalyze {
       case HK_SWITCH: {
         work.setSlotA(id, this.rewriteNode(asNodeId(work.slotA(id)), owner));
         const functions = switchFunctions(work, id);
-        const caseLen = readHeadSliceLen(work, id);
-        for (let i = 0; i < caseLen; i++) {
-          const cNode = readHeadSliceAt(work, id, i);
+        for (const cNode of copyNodes(work, id)) {
           if (!work.is(cNode, HK_CASE)) continue;
           const testExpr = asNodeId(work.slotA(cNode));
           if (testExpr !== NO_NODE) work.setSlotA(cNode, this.rewriteNode(testExpr, owner));
-          const sLen = readHeadSliceLen(work, cNode);
-          const rawCaseStmts: NodeId[] = [];
-          for (let j = 0; j < sLen; j++) {
-            const st = readHeadSliceAt(work, cNode, j);
-            if (work.kindOf(st) !== TK_FUNC_DECL) rawCaseStmts.push(st);
-          }
-          const nextCaseStmts = this.rewriteStmtList(cNode, rawCaseStmts, owner);
-          work.replaceSliceNodes(cNode, nextCaseStmts);
+          const stmts = copyNodes(work, cNode).filter((st) => work.kindOf(st) !== TK_FUNC_DECL);
+          work.replaceSliceNodes(cNode, this.rewriteStmtList(cNode, stmts, owner));
         }
 
         // let/const boxes shared across cases and functions declared in clauses are built in the enclosing block before the switch, dominating all clauses.
@@ -671,10 +657,7 @@ class T6ClosuresPass extends T6CaptureAnalyze {
               return this.ed.letStmt(bInfo.boxBind, this.ed.boxNew(bInfo.boxTy, paramVal), VAR_CONST);
             });
             if (work.kindOf(bodyStmt) === HK_BLOCK && work.flagsOf(bodyStmt) === 0) {
-              const len = readSliceLen(work, bodyStmt);
-              const merged: NodeId[] = [initBoxStmt];
-              for (let i = 0; i < len; i++) merged.push(readSliceAt(work, bodyStmt, i));
-              work.replaceSliceNodes(bodyStmt, merged);
+              work.replaceSliceNodes(bodyStmt, [initBoxStmt, ...copyNodes(work, bodyStmt)]);
             } else {
               bodyStmt = withNodeOrigin(work, id, () => this.ed.block([initBoxStmt, bodyStmt]));
             }

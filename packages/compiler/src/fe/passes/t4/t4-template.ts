@@ -6,9 +6,11 @@
 // and later ones pass the same object. t5 then lowers it as an ordinary call (callee kind, rest packing and lib binding take the same path as other calls).
 // No node:* dependency, no TS enum, no constructor parameter properties, no mutable module state.
 
-import { NO_NODE, type ExprId, type LocalTypeId, type NodeId } from "../../../hir/ids.ts";
+import { NO_NODE, type ExprId, type NodeId } from "../../../hir/ids.ts";
 import {
-  readCallArgAt, readCallArgCount, readCallTypeArgAt, readCallTypeArgCount, readSliceAt, readSliceLen, type HirEditor, type TirNodeBuilder,
+  copyCallArgs,
+  copyCallTypeArgs,
+  readCallArgAt, readCallArgCount, readSliceAt, readSliceLen, type HirEditor, type TirNodeBuilder,
 } from "../../../hir/tree/ops.ts";
 import { HK_ARRAY_LIT, HK_LIT_STR, HK_LIT_UNDEF, LOP_NULLISH } from "../../../hir/schema.ts";
 import { DECL_GLOBAL, type WorkSeg } from "../../../hir/tree/segment.ts";
@@ -35,10 +37,7 @@ export function desugarTaggedTemplate(
   if (item === undefined) {
     throw new Error(`t4 (${work.moduleKey}): a tagged template needs std's @lang ${TEMPLATE_OBJECT_LANG}, which is not in the program`);
   }
-  const substs: ExprId[] = [];
-  for (let i = 2; i < argc; i++) substs.push(readCallArgAt(work, id, i));
-  const targs: LocalTypeId[] = [];
-  for (let i = 0; i < readCallTypeArgCount(work, id); i++) targs.push(readCallTypeArgAt(work, id, i));
+  const substs = copyCallArgs(work, id).slice(2), targs = copyCallTypeArgs(work, id);
   const tag = work.slotA(id) as ExprId;
   const strArrTy = types.internArray(types.internString(), true);
   const cacheTy = types.internUnion([strArrTy, types.internUndefined()]);
