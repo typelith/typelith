@@ -543,7 +543,7 @@ pub(crate) fn reflow(runs: Vec<Run>, mut apply: impl FnMut(u32, Step) -> Option<
 /// The advance T0 gives a span (tests compare it with T1's layout).
 #[cfg(test)]
 pub(crate) fn advance(shaper: &mut Shaper, fragment: Fragment, units: &[u16]) -> f64 {
-    let mut block = TextBlock { glyphs: vec![], #[cfg(lapis_text)] runs: vec![], font: 0, font_size: 0. };
+    let mut block = TextBlock::default();
     fragment.shape(shaper, units, &mut block)
 }
 

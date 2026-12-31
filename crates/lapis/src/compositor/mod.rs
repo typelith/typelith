@@ -248,6 +248,7 @@ impl AnimBlock {
 }
 
 /// Text (SetGlyphs / SetTextRun): only text nodes have it. Text color is a paint transition group and stays in Node.
+#[derive(Default)]
 struct TextBlock {
     glyphs: Vec<Glyph>,
     /// Glyph run of a platform font (SetTextRun).

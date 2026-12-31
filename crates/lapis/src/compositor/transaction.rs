@@ -972,25 +972,28 @@ impl Comp {
         self.mark(n);
     }
 
+    /// The text of node `n`, now in this color, font and size.
+    fn text_of(&mut self, n: u32, color: u32, motion: Motion, font: u32, font_size: f32) -> &mut TextBlock {
+        let node = &mut self.nodes[n as usize];
+        let first = (node.flags & HAS_GLYPHS) == 0;
+        node.flags |= HAS_GLYPHS;
+        let m = plain_motion(motion);
+        node.set_color(G_TEXT, color, if !first && m.kind != MotionKind::None { Some(&m) } else { None }, self.cur_delay);
+        let text = node.text.get_or_insert_with(Box::default);
+        text.font = font;
+        text.font_size = font_size;
+        text
+    }
+
     #[cfg(lapis_text)]
     pub(super) fn set_text_run(&mut self, r: &TextRunRec, glyphs: &[TextGlyph]) {
         let n = self.lookup(r.id);
         if n == 0 {
             return;
         }
-        let d = self.cur_delay;
-        let node = &mut self.nodes[n as usize];
-        let first = (node.flags & HAS_GLYPHS) == 0;
-        node.flags |= HAS_GLYPHS;
-        let m = plain_motion(r.motion);
-        node.set_color(G_TEXT, r.color, if !first && m.kind != MotionKind::None { Some(&m) } else { None }, d);
-        // font of a platform glyph run carries only decoration bits (the face itself expresses italic).
-        let text = node.text.get_or_insert_with(|| Box::new(TextBlock {
-            glyphs: Vec::new(), runs: Vec::new(), font: r.flags, font_size: r.size,
-        }));
+        // The font of a platform glyph run carries only decoration bits (the face itself expresses italic).
+        let text = self.text_of(n, r.color, r.motion, r.flags, r.size);
         text.glyphs.clear();
-        text.font = r.flags;
-        text.font_size = r.size;
         if text.runs.len() != glyphs.len() || !text.runs.iter().zip(glyphs).all(|(a, b)|
             a.face == b.face && a.glyph == b.glyph && a.x.to_bits() == b.x.to_bits() && a.y.to_bits() == b.y.to_bits())
         {
@@ -1005,22 +1008,8 @@ impl Comp {
         if n == 0 {
             return;
         }
-        let d = self.cur_delay;
-        let node = &mut self.nodes[n as usize];
-        let first = (node.flags & HAS_GLYPHS) == 0;
-        node.flags |= HAS_GLYPHS;
-        let m = plain_motion(r.motion);
-        node.set_color(G_TEXT, r.color, if !first && m.kind != MotionKind::None { Some(&m) } else { None }, d);
-        // SetGlyphs preserves any platform runs.
-        let text = node.text.get_or_insert_with(|| Box::new(TextBlock {
-            glyphs: Vec::new(),
-            #[cfg(lapis_text)]
-            runs: Vec::new(),
-            font: r.font,
-            font_size: r.size,
-        }));
-        text.font = r.font;
-        text.font_size = r.size;
+        // Any platform runs stay.
+        let text = self.text_of(n, r.color, r.motion, r.font, r.size);
         if text.glyphs.len() != glyphs.len() || !text.glyphs.iter().zip(glyphs).all(|(a, b)|
             a.glyph == b.glyph && a.x.to_bits() == b.x.to_bits() && a.y.to_bits() == b.y.to_bits())
         {
