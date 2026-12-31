@@ -10,7 +10,6 @@
 //! - [`surface`]: the macOS `NSTextInputClient` bridge: NSRange, coordinate conversion, command table, key routing, context menu state.
 //! - [`ios`]: the iOS `UITextInput` bridge: view-addressed sessions (active, resident, read-only), foreign positions, `inputDelegate` will/did and the
 //!   main thread pump, view lifetime, keyboard traits, autofill groups, keyboard notification filtering and curves, view placement from the T0 text slot.
-//! - [`script`]: replay of scripted platform callback sequences.
 #![forbid(unsafe_code)]
 
 pub mod buffer;
@@ -25,7 +24,6 @@ pub mod surface;
 pub mod op;
 pub mod platform;
 pub mod protocol;
-pub mod script;
 pub mod seg;
 pub mod selection;
 pub mod session;

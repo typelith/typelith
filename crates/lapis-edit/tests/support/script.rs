@@ -14,10 +14,10 @@
 //! - General: `key <Key> [shift ctrl alt meta]`, `select a b`, `tick [n]`, `latency toTs toPlatform`, `rewrite <start> <end> "s" [force]`
 //!   (T1 sends it at the mirror's rev), `controlled upper|lower|none`, `filter kind=arg …`, `multiline`, `geometry mono <advance> <lineHeight>`,
 //!   `paste "s"` (written into the fake clipboard first, then Cmd+V)
-//! - macOS bridge ([`crate::surface`], `NSTextInputClient` semantics: NSRange, `NSNotFound`, window coordinates): `client.setMarkedText "s" sel(loc,len)
+//! - macOS bridge ([`lapis_edit::surface`], `NSTextInputClient` semantics: NSRange, `NSNotFound`, window coordinates): `client.setMarkedText "s" sel(loc,len)
 //!   [repl(NSNotFound|loc,len) [clauses(a-b*,c-d)]]`, `client.insertText "s" [repl(…)]`, `client.unmarkText`, `client.doCommandBySelector moveLeft:`,
 //!   `client.beginKey`, `client.activate`, `client.deactivate`, `client.listeners on|off`, `transform <tx> <ty> [clip x y w h]`
-//! - iOS bridge ([`crate::ios`], `UITextInput` semantics: sessions addressed by view, positions may be `foreign`, program messages wrapped in
+//! - iOS bridge ([`lapis_edit::ios`], `UITextInput` semantics: sessions addressed by view, positions may be `foreign`, program messages wrapped in
 //!   `inputDelegate` will/did by Main's pump): `uitext.open editable|resident|static [name=value …]` (attributes as on `<Input>`, giving the keyboard traits),
 //!   `uitext.insertText "s"`, `uitext.deleteBackward`, `uitext.setMarkedText "s" sel(loc,len) [clauses(a-b*,c-d)]` (`*` current clause, `~` converted),
 //!   `uitext.unmarkText`, `uitext.setText "s"`, `uitext.replace <s> <e> "s"`, `uitext.setSelectedRange <s> <e>`,
@@ -34,19 +34,19 @@
 //!   `viewFirstRect(a,b)=x,y,w,h|nil`, `closestPosition(x,y)=n`, `canPerform[copy:]=true|false`, `canBecomeFirstResponder=…`,
 //!   `resigned=[sid…]`, `clauses=[a-b*;…]` (a position written `foreign` is a foreign `UITextPosition`)
 
-use crate::core::ClauseStyle;
-use crate::core::{Direction, EditCore, FieldConfig, Granularity};
-use crate::filter::FilterSet;
-use crate::geometry::monospace;
-use crate::keymap::{self, Command};
-use crate::op::Origin;
-use crate::geometry::{Affine2, FieldTransform, Rect};
-use crate::ios::{self, Notify, Traits, UiKit, ViewKind, POS_INVALID};
-use crate::surface::{KeyInfo, NS_NOT_FOUND, MainEditState};
-use crate::platform::{Mirror, Msg, VirtualPlatform};
-use crate::protocol::Rewrite;
-use crate::selection::Affinity;
-use crate::utf16;
+use lapis_edit::core::ClauseStyle;
+use lapis_edit::core::{Direction, EditCore, FieldConfig, Granularity};
+use lapis_edit::filter::FilterSet;
+use lapis_edit::geometry::monospace;
+use lapis_edit::keymap::{self, Command};
+use lapis_edit::op::Origin;
+use lapis_edit::geometry::{Affine2, FieldTransform, Rect};
+use lapis_edit::ios::{self, Notify, Traits, UiKit, ViewKind, POS_INVALID};
+use lapis_edit::surface::{KeyInfo, NS_NOT_FOUND, MainEditState};
+use lapis_edit::platform::{Mirror, Msg, VirtualPlatform};
+use lapis_edit::protocol::Rewrite;
+use lapis_edit::selection::Affinity;
+use lapis_edit::utf16;
 use std::sync::Arc;
 
 #[derive(Debug)]
@@ -151,9 +151,9 @@ fn num(s: Option<&String>) -> Result<i64, String> {
 pub struct Runner {
     pub platform: VirtualPlatform,
     /// State of the macOS bridge (`client.*` commands go through [`MainEditState`] with `NSTextInputClient` semantics; the session lives in `platform` and is lent to Main for the call)
-    pub surface: crate::surface::SurfaceEditState,
+    pub surface: lapis_edit::surface::SurfaceEditState,
     /// State of the iOS bridge (`uitext.*` commands; the session is also in `platform`)
-    pub ios: crate::ios::IosState,
+    pub ios: lapis_edit::ios::IosState,
     /// iOS: inputDelegate notifications and view effects since the last expect
     ios_log: Vec<String>,
     ios_effects: Vec<String>,
@@ -178,7 +178,7 @@ impl Runner {
         let core = EditCore::default();
         let sid = platform.open(core);
         let mirror = Mirror::new(sid, platform.core(sid).unwrap());
-        let mut surface = crate::surface::SurfaceEditState::default();
+        let mut surface = lapis_edit::surface::SurfaceEditState::default();
         surface.active = sid;
         surface.window_key = true;
         Runner {
@@ -321,7 +321,7 @@ impl Runner {
             }
             "paste" => {
                 let s = utf16(&unquote(t.get(1).ok_or("missing text")?)?);
-                use crate::clipboard::Clipboard;
+                use lapis_edit::clipboard::Clipboard;
                 self.platform.clipboard.write_text(&s);
                 self.platform.key(sid, "v", keymap::META);
             }
@@ -454,7 +454,7 @@ impl Runner {
                 "rev" => core.rev().to_string(),
                 "undo" => format!("{},{}", core.can_undo(), core.can_redo()),
                 "clipboard" => {
-                    use crate::clipboard::Clipboard;
+                    use lapis_edit::clipboard::Clipboard;
                     self.platform.clipboard.clone().read_text().map(|t| String::from_utf16_lossy(&t)).unwrap_or_default()
                 }
                 "events" => format!("[{}]", events.join("; ")),
@@ -477,7 +477,7 @@ impl Runner {
                     format!("[{}]", e.iter().map(|e| format!("{e:?}")).collect::<Vec<_>>().join("; "))
                 }
                 "menu" => {
-                    use crate::clipboard::Clipboard;
+                    use lapis_edit::clipboard::Clipboard;
                     let has = self.platform.clipboard.clone().read_text().is_some_and(|t| !t.is_empty());
                     self.client_ref(|c| c.menu_state(has)).to_string()
                 }
@@ -572,7 +572,7 @@ fn args<'a>(k: &'a str, name: &str) -> Result<Vec<&'a str>, String> {
     Ok(inner.split(',').map(str::trim).collect())
 }
 
-fn show_rect(r: crate::geometry::Rect) -> String {
+fn show_rect(r: lapis_edit::geometry::Rect) -> String {
     format!("{},{},{},{}", r.x, r.y, r.w, r.h)
 }
 
@@ -674,7 +674,7 @@ impl Runner {
             }
             "uitext.setSel" => {
                 let (a, b) = (num(t.first())? as u32, num(t.get(1))? as u32);
-                let s = crate::protocol::SetSel { sid, base_rev: self.mirror.rev, sel: crate::selection::Selection::new(a, b), origin: Origin::Program };
+                let s = lapis_edit::protocol::SetSel { sid, base_rev: self.mirror.rev, sel: lapis_edit::selection::Selection::new(a, b), origin: Origin::Program };
                 self.ios.enqueue(Msg::SetSel(s));
             }
             "uitext.pump" => {
@@ -684,7 +684,7 @@ impl Runner {
                 };
                 let main = parking_lot::Mutex::new(MainEditState { platform: std::mem::take(&mut self.platform), surface: std::mem::take(&mut self.surface), ios: std::mem::take(&mut self.ios) });
                 let kit = ScriptKit { main: &main, log: Default::default(), effects: Default::default(), dictate };
-                let mut cb = crate::clipboard::MemoryClipboard::default();
+                let mut cb = lapis_edit::clipboard::MemoryClipboard::default();
                 while ios::pump(&main, &kit, &mut cb) {}
                 self.ios_log.extend(kit.log.take());
                 self.ios_effects.extend(kit.effects.take());
@@ -762,7 +762,7 @@ impl Runner {
             }
             k if k.starts_with("canPerform[") => {
                 let action = k.strip_prefix("canPerform[").and_then(|s| s.strip_suffix(']')).ok_or("canPerform[action:]")?.to_string();
-                use crate::clipboard::Clipboard;
+                use lapis_edit::clipboard::Clipboard;
                 let has = self.platform.clipboard.clone().read_text().is_some_and(|t| !t.is_empty());
                 self.client_ref(|c| c.ios_can_perform(sid, &action, has)).to_string()
             }

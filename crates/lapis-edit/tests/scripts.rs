@@ -1,6 +1,9 @@
 //! Protocol scripts: each script under tests/scripts/ is replayed on the core and its expect lines are compared.
 
-use lapis_edit::script::run_script;
+#[path = "support/script.rs"]
+mod script;
+
+use script::run_script;
 use std::path::Path;
 
 #[test]
