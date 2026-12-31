@@ -86,7 +86,7 @@ export type ServeInit =
 export interface Server extends AsyncDisposable {
   readonly address: string;
   readonly port: number;
-  /** Settles when the server has stopped and every request has finished. */
+  /** Settles when the server has stopped and every request has finished. That of a single stream stops when the stream has ended. */
   readonly finished: Promise<void>;
   /** Replace the TLS identity for future connections. Throws if started without TLS. */
   setTls(tls: { cert: string; key: string }): void;

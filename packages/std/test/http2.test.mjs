@@ -28,6 +28,33 @@ const program = (tls, client, transport = `{ hostname: "127.0.0.1", port: server
 `;
 
 const programs = caseBinary({
+  // The client leaves in the middle of an answer that never ends, and then for good
+  leaves: `
+    import { createFetcher, serve } from "lith:http";
+    import { connect, listen } from "lith:sockets";
+    async function main(): Promise<void> {
+      const listener = listen({ hostname: "127.0.0.1", port: 0 });
+      const accepted = listener.accept();
+      const fetcher = createFetcher(connect({ hostname: "127.0.0.1", port: listener.port }), { protocol: "h2" });
+      let gone = 0;
+      const server = await serve({ stream: await accepted, protocol: "h2", fetch: request => {
+        request.signal.addEventListener("abort", () => { gone++; });
+        return new Response(new ReadableStream<Uint8Array>({ async pull(c) { await new Promise<void>(done => { setTimeout(done, 5); }); c.enqueue(new Uint8Array(1000)); } }));
+      } });
+      const left = await fetcher.fetch("/left"), reader = left.body!.getReader();
+      await reader.read();
+      await reader.cancel(new Error("enough"));
+      const open = (await fetcher.fetch("/open")).body!.getReader();
+      await open.read();
+      const cut = open.read().then(async () => { for (;;) if ((await open.read()).done) return "whole"; }).catch(() => "cut");
+      await fetcher.close();
+      console.log(await cut);
+      console.log(await server.finished.then(() => "finished", (e: unknown) => String(e)));
+      console.log(gone);
+      await listener.close();
+    }
+    export function run(): void { main(); }
+  `,
   tls: program(true, `{ tls: true, serverName: "localhost", ca: cert }`),
   cleartext: program(false, `{ protocol: "h2" }`),
   // no `ca` anywhere: only the roots of the program
@@ -60,4 +87,9 @@ test("trusts the certificates of NODE_EXTRA_CA_CERTS beside the built-in roots",
   const [answer, warning] = under("/no/such.pem");
   assert.equal(answer, "refused");
   assert.match(warning, /^Warning: Ignoring extra certs from `\/no\/such\.pem`, load failed: /);
+});
+
+test("a client that leaves is no fault: nothing on stderr, and the server of its connection finishes", () => {
+  const { stdout, stderr } = spawnSync(programs.exe("leaves"), ["leaves"], { encoding: "utf8", timeout: 30000 });
+  assert.deepEqual([stdout.trim().split("\n"), stderr], [["cut", "finished", "2"], ""]);
 });

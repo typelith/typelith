@@ -1,6 +1,5 @@
 // StreamKernel owns the endpoint. The native result stub wraps its opaque
 // handle once. Each operation settles through its ONCE callback.
-import { is, str } from "lith:internal:core";
 import {
   type Opaque,
   ioAbort,
@@ -14,8 +13,6 @@ import {
 } from "lith:internal:system";
 import type { Bytes } from "lith:internal:runtime";
 import { Uint8Array as RtUint8Array, __bufferFromBytes, __viewByteOffset } from "../binary/buffer.js";
-import { Console$error } from "../text/console.js";
-import { __rt_toString } from "../values/core.js";
 import { TypeError } from "../values/errors.js";
 import { Promise } from "../async/promise.js";
 import { __sRejected, __sResolved, __sSetHandled } from "../streams/stream-util.js";
@@ -39,12 +36,6 @@ type __ErrorMap = (e: unknown) => unknown;
 
 function __mapped(map: __ErrorMap | null, e: unknown): unknown {
   return map === null ? e : map(e);
-}
-
-// A reason that cannot reach Rust (a Rust producer takes none; a consumer without an abort hook) is logged, not dropped.
-function __logReason(what: string, reason: unknown): void {
-  if (is.undefined(reason)) return;
-  Console$error(str.concat(str.concat(str.concat("lith: ", what), ": the reason does not reach Rust: "), __rt_toString(reason)));
 }
 
 function __bytesChunk(value: unknown): RtUint8Array {
@@ -88,13 +79,12 @@ class __NativeItemSource extends __Source<ReadableStreamDefaultController<unknow
     }
     return null;
   }
-  cancel(reason: unknown): Promise<unknown> {
+  cancel(): Promise<unknown> {
     try {
       ioCancel(this.link);
     } catch (e) {
       return __sRejected(e);
     }
-    __logReason("a native stream was cancelled", reason);
     return __sResolved(undefined);
   }
 }
@@ -179,14 +169,13 @@ export class __NativeByteSource extends __Source<ReadableByteStreamController> {
     }
     return null;
   }
-  cancel(reason: unknown): Promise<unknown> {
+  cancel(): Promise<unknown> {
     this.finish();
     try {
       ioCancel(this.link);
     } catch (e) {
       return __sRejected(e);
     }
-    __logReason("a native byte stream was cancelled", reason);
     return __sResolved(undefined);
   }
 }
@@ -240,13 +229,11 @@ export class __NativeSink extends __WritableSink {
     return null;
   }
   abort(reason: unknown): Promise<unknown> {
-    let reached = false;
     try {
-      reached = ioAbort(this.link, reason);
+      ioAbort(this.link, reason);
     } catch (e) {
       return __sRejected(e);
     }
-    if (!reached) __logReason("a native writable stream was aborted", reason);
     return __sResolved(undefined);
   }
 }
