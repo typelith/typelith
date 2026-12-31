@@ -2,7 +2,7 @@
 // the host, by name (driver/toolchain/program-library.ts, llvm/src/program.ts).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempDisposableSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempDisposableSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
@@ -164,12 +164,16 @@ void lithprog_checkpoint(void) {}
 void lithprog_report(void) {}
 `);
   execFileSync('clang', ['--target=' + triple, '-c', '-O1', source, '-o', object]);
+  // These tools take their form from their name, and the pinned LLVM has each under its ELF name alone
+  for (const [tool, name] of [['ld.lld', 'lld-link'], ['llvm-readelf', 'llvm-readobj']]) {
+    symlinkSync(realpathSync(execFileSync('clang', ['-print-prog-name=' + tool], { encoding: 'utf8' }).trim()), join(dir.path, name));
+  }
   const host = createNodeCliHost();
   // The clang of a Nix shell passes the shell's ELF search paths, which lld-link takes for input files
   for (const name of Object.keys(process.env)) if (/^NIX_.*LDFLAGS/.test(name)) delete process.env[name];
-  await linkProgramLibrary(host, { linker: 'clang', linkerFlags: ['--target=' + triple, '-fuse-ld=lld'] },
+  await linkProgramLibrary(host, { linker: 'clang', linkerFlags: ['--target=' + triple, '-fuse-ld=lld', '-B' + dir.path] },
     [object], new Set(['host_call', '__chkstk']), 'guard_byte', triple, dir.path, library);
-  const exports = execFileSync('llvm-readobj', ['--coff-exports', '--coff-imports', library], { encoding: 'utf8' });
+  const exports = execFileSync(join(dir.path, 'llvm-readobj'), ['--coff-exports', '--coff-imports', library], { encoding: 'utf8' });
   for (const name of ['lithprog_info', 'lithprog_init', 'lithprog_checkpoint', 'lithprog_report', 'lith_slot_count', 'lith_slots', 'lith_imports']) assert.ok(exports.includes('Name: ' + name), name);
   assert.ok(!exports.includes('Import {'), 'it imports nothing: ' + exports);
 });
