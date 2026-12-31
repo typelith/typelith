@@ -120,8 +120,10 @@ export async function prepareMacros(
   const roots = new Map<string, string>([["@std", host.frontendFs.realpath(host.stdRoot)],
     [compilerKey, posixDirname(posixNormalize(host.frontendFs.realpath(host.compilerSrc)))],
     ["@prefix-compiler", posixDirname(posixNormalize(host.compilerSrc))]]);
-  const packageHashes = packages.map(pkg => host.treeHash(pkg.dir));
-  packages.forEach((pkg, i) => roots.set(packageRootKey(pkg.name, packageHashes[i]!), pkg.dir));
+  // The entries tell most versions of a macro apart. Whether a program was made of the files there are now, its graph tells: a macro of the
+  // project has all of the project for its package, and most of that is no part of the program
+  const entryHashes = packages.map(pkg => host.fileSha256(pkg.entry)), trees = packages.map(pkg => host.treeHash(pkg.dir));
+  packages.forEach((pkg, i) => roots.set(packageRootKey(pkg.name, entryHashes[i]!), pkg.dir));
   const base = packages.reduce((a, b) => b.name < a.name ? b : a);
   const sources = programSources(host, base.dir, roots);
   const optionsByMacro = new Map<string, unknown>(packages.map((p) => [p.name, p.options]));
@@ -183,14 +185,14 @@ export async function prepareMacros(
     const bKey = programKey("macro", versions, primary ? primary.sha256 : host.fileSha256(toolchain.liblith),
       // On macOS the triple of LLVM names the version of the system that runs: what one Mac made has to serve another
       { triple: rustTriple(host.platform, host.arch), cpu: toolchain.cpu, features: toolchain.features },
-      [...packageHashes.sort(), ...packages.flatMap((p) => [p.name, ...p.exports])]);
+      packages.flatMap((p, i) => [p.name, entryHashes[i]!, ...p.exports]));
 
     const native = host.macros;
     let cached: Omit<MacroProgram, "graph"> | undefined;
     let graph: ProgramGraph | undefined;
     const lookUp = (): void => {
       const saved = bundleCache === undefined ? undefined : loadProgram(bundleCache, bKey);
-      // the key covers the packages' directories; the program also compiled the packages they import: still the same files?
+      // made of the files there are now, those of the packages it imports included?
       if (bundleCache === undefined || saved === undefined || !sources.matches(saved.graph)) return;
       // The library is code: it is loaded only if the file still is what was linked, from a directory that is ours
       const file = findLinked(host, bundleCache, "macro", saved.library);
@@ -285,7 +287,7 @@ export async function prepareMacros(
     const ownPool = workerPool;
     return {
       expander: ownPool,
-      macroImplHash: macroEnvHash(macroProgramHash(bKey, cached.library), project),
+      macroImplHash: macroEnvHash(macroProgramHash(bKey, cached.library, trees), project),
       packages,
       sources: ownFiles(graph === undefined ? untold : sources.files(graph)),
       current: () => graph !== undefined && sources.matches(graph),

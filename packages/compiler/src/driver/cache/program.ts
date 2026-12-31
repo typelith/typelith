@@ -232,10 +232,10 @@ export interface MacroProgram {
   readonly graph: ProgramGraph;
 }
 
-/** What a macro program is, for the keys of the modules it expands: the program's key (compiler, libLLVM, runtime archive, the
- * packages' whole trees) and the machine code itself. */
-export function macroProgramHash(key: Sha256Hex, library: Sha256Hex): Sha256Hex {
-  return hashParts("lith:macro-program", [key, library]);
+/** What a macro program gives, for the keys of the modules it expands: the program's key (compiler, libLLVM, runtime archive), the machine
+ * code itself and the packages' whole `trees`, since a macro may read any file of its package when it runs. */
+export function macroProgramHash(key: Sha256Hex, library: Sha256Hex, trees: readonly string[]): Sha256Hex {
+  return hashParts("lith:macro-program", [key, library, ...trees]);
 }
 
 /** Where linked programs are kept: beside the entries of their bucket, each named by the digest of its bytes. */
