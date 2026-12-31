@@ -302,6 +302,7 @@ own/dead-class
 own/decl-names-structured
 own/declare-field-order
 own/declared-unknown-receiver
+own/decoding-error-texts
 own/decompression-trailing
 own/deep-strict
 own/deep-strict-builtins
@@ -398,6 +399,7 @@ own/deviation-temporal-restored-calendar
 own/deviation-timer-order-durations
 own/deviation-typedarray-nonnull
 own/deviation-typedarray-species
+own/deviation-web-error-codes
 own/devirt-narrower-result
 own/devirt-receiver-unused
 own/devirt-unproven-receiver

@@ -16,8 +16,8 @@ function through(depth: number, left: () => void): unknown {
 function fromWorker(what: string, log: Log): Promise<void> {
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { workerData: what });
   worker.on("message", line => { log("worker " + String(line)); });
-  worker.on("error", e => { log("worker failed with " + (e as Error).name + ": " + (e as Error).message); });
-  return new Promise(resolve => { worker.on("exit", () => { resolve(); }); });
+  worker.on("error", () => { log("worker failed"); });
+  return new Promise(resolve => { worker.on("exit", code => { log("worker exit " + code); resolve(); }); });
 }
 
 export async function run(log: Log): Promise<void> {
@@ -26,11 +26,11 @@ export async function run(log: Log): Promise<void> {
   log("uri " + caught(() => decodeURIComponent("%")));
   log("bigint " + caught(() => BigInt("x")));
   log("url " + caught(() => new URL("::")));
-  // the texts of these differ from Node
+  log("base64 " + caught(() => atob("*")));
+  log("utf-8 " + caught(() => new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array([255]))));
+  // its text differs from Node
   const open = String.fromCharCode(40);
-  log("base64 " + caught(() => atob("*")).split(":")[0]!);
   log("regexp " + caught(() => new RegExp(open)).split(":")[0]!);
-  log("utf-8 " + caught(() => new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array([255]))).split(":")[0]!);
 
   let left = 0;
   log("through " + caught(() => through(50, () => { left++; })) + ", " + left + " frames");

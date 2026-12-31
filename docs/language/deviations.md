@@ -422,6 +422,14 @@ Of these only the class is printed, as in `Response {}`, where Node shows their 
 
 Programs: `tests/trace/own/deviation-console-web.ts`.
 
+### #77 Errors of the web interfaces have no `code` of Node
+
+Node adds a `code` such as `ERR_INVALID_URL` or `ERR_ENCODING_INVALID_ENCODED_DATA` to the errors that `URL`, `URLSearchParams`, `TextDecoder`, the streams, `EventTarget` and other interfaces of the Web throw, and `input` and `base` to those of `URL`. No specification has them and browsers do not set them. Here they are `undefined`.
+
+The number that a `DOMException` has as its `code` is there, and errors of the system keep their codes, such as `ENOENT`.
+
+Programs: `tests/trace/own/deviation-web-error-codes.ts`.
+
 ## Where Node differs from the specification
 
 ### R1 `TextDecoder` options

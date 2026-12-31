@@ -11,7 +11,6 @@ import { __StrBuf } from "../values/util.js";
 import { Promise } from "../async/promise.js";
 import { hostTimeMonotonic } from "lith:internal:runtime";
 import { __cryptoView, SharedArrayBuffer } from "../binary/buffer.js";
-import { unbase64 } from "../lith/serde-cursor.js";
 import { __rt_toString } from "../values/core.js";
 import { __isPrimitive } from "../values/core.js";
 import { importKey as Crypto$subtle$importKey, generateKey as Crypto$subtle$generateKey, exportKey as Crypto$subtle$exportKey, sign as Crypto$subtle$sign, verify as Crypto$subtle$verify, encrypt as Crypto$subtle$encrypt,
@@ -113,8 +112,24 @@ export function btoa(data: unknown): string {
   return bytes.toBase64();
 }
 
+/** Node has a text of its own for one character too many. */
+function base64Error(text: string): DOMException {
+  let digits = 0, padding = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c === 32 || c === 9 || c === 10 || c === 12 || c === 13) continue;
+    if (c === 61) { padding++; continue; }
+    const digit = (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 43 || c === 47;
+    if (!digit || padding > 0) { padding = 3; break; }
+    digits++;
+  }
+  return new DOMException(digits % 4 === 1 && padding < 3 ? "The string to be decoded is not correctly encoded." : "Invalid character", "InvalidCharacterError");
+}
+
 export function atob(data: unknown): string {
-  const bytes = unbase64(__rt_toString(data));
+  const text = __rt_toString(data);
+  let bytes: Uint8Array;
+  try { bytes = Uint8Array.fromBase64(text); } catch { throw base64Error(text); }
   const out = new __StrBuf(bytes.length);
   for (let i = 0; i < bytes.length; i++) out.put(bytes[i]!);
   return out.done();
