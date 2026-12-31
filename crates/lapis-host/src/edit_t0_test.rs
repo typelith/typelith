@@ -140,3 +140,48 @@ fn nested_surfaces_isolate_composition_password_and_pending_geometry() {
         assert_eq!(a.active(), 1);
     });
 }
+
+/// A document takes the keys it is bound to before the input method and the field commands, and its editor hears of them at once.
+#[test]
+fn a_document_takes_the_keys_it_is_bound_to() {
+    use lapis_edit::keymap::CTRL;
+    let key = |c: char| c as u32;
+    let enter = 0x110000;
+    let real = Real::document("ab");
+    real.write(|t| {
+        let sid = t.surface.active;
+        t.editable(sid).unwrap().0.rules.keys.extend([(("Enter".to_owned(), 0), false), (("k".to_owned(), CTRL), true)]);
+    });
+    in_session(&real, |session| {
+        let h = text_edit::handler().unwrap();
+        for (id, mods, base, bound) in [
+            (enter, 0, 0, Some(("Enter", ""))),
+            // no command of a field has it, so it is for the document
+            (key('b'), CTRL, key('b'), Some(("b", ""))),
+            // a key without a Latin name is told by its place
+            (key('и'), CTRL, key('b'), Some(("и", "KeyB"))),
+            // left to the field commands, by the document and by itself
+            (key('k'), CTRL, key('k'), None),
+            (key('a'), CTRL, key('a'), None),
+            (key('a'), 0, key('a'), None),
+        ] {
+            session.take_frame_request();
+            assert_eq!(h.binds(id, mods, base), bound.is_some(), "{id:x}");
+            assert!(!session.take_frame_request());
+            assert_eq!(h.surface_binding(id, mods, base), bound.is_some(), "{id:x}");
+            assert_eq!(session.take_frame_request(), bound.is_some(), "{id:x}");
+            let told: Vec<_> = real.intents().into_iter().map(|i| match i {
+                Intent::Key { key, code, mods } => (key, code, mods),
+                other => panic!("{other:?}"),
+            }).collect();
+            assert_eq!(told, Vec::from_iter(bound.map(|(key, code)| (key.to_owned(), code.to_owned(), mods))));
+        }
+        h.set_marked_text(&utf16("ni"), (2, 0), (text_edit::NOT_FOUND, 0));
+        real.intents();
+        assert!(!h.surface_binding(enter, 0, 0), "the input method has it while it composes");
+        assert!(real.intents().is_empty());
+        assert_eq!(real.text(), "niab");
+    });
+    let field = Real::new("ab", &[], false);
+    assert!(!field.binds(enter, 0, 0) && !field.binds(key('b'), CTRL, key('b')));
+}
