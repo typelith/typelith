@@ -124,7 +124,8 @@ for (const mode of ["dev", "release"]) {
       assert.equal(notifies[0][2], "", "no icon");
       assert.deepEqual(readFileSync(fileURLToPath(iconUrl)), PNG, "the server gets a file with the icon");
       assert.equal(statSync(dirname(fileURLToPath(iconUrl))).mode & 0o077, 0, "in a directory of the user alone");
-      assert.deepEqual([app, summary, body], ["notify", "second <b>title</b>", "a & b"]);
+      const { data: [capabilities] } = JSON.parse(session.busctl("--json=short", "call", "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "GetCapabilities").stdout);
+      assert.deepEqual([app, summary, body], ["notify", "second <b>title</b>", capabilities.includes("body-markup") ? "a &amp; b" : "a & b"], "plain text, escaped for a server that reads markup");
       assert.deepEqual(actions, ["default", "", "open", "Open"], "without the button that needs the unlock");
       assert.equal(hints.urgency.data, 2, "channel importance high → urgency critical");
       assert.equal(invoked.payload.data[1], "default");
