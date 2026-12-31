@@ -94,7 +94,7 @@ A project gives options to the macros of a package in its own `package.json`:
 
 They are `ctx.options`, of type `unknown`: the macro checks them. A path in them is taken from the project with `ctx.project.rooted(path)`. Options for a package that is not installed are an error.
 
-A macro file can import `@typelith/compiler/macro-sdk`, `@typelith/compiler/unions`, `@typelith/compiler/ffi-sig`, `@typelith/compiler/logical-path` and `@typelith/compiler/fe/spec/resources` from the compiler. The types are in `packages/compiler/src/hir/macro/macro-api.ts`.
+A macro file can import `@typelith/compiler/macro-sdk`, `@typelith/compiler/unions`, `@typelith/compiler/ffi-sig`, `@typelith/compiler/logical-path` and `@typelith/compiler/fe/spec/resources` from the compiler. Of `@typelith/compiler/unions` only `checkUnionDisjoint`, `unionKind` and `unionLiteral` are for macros; the rest of that file can change at any time. The types are in `packages/compiler/src/hir/macro/macro-api.ts`.
 
 ### The expansion context
 

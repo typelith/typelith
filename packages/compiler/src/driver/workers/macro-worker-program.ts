@@ -37,7 +37,7 @@ export const MACRO_COMPILER_SUBPATHS: readonly (readonly [string, string])[] = [
   ["@typelith/compiler/macro-sdk", "hir/macro-sdk.ts"],
   ["@typelith/compiler/logical-path", "hir/tree/logical-path.ts"],
   ["@typelith/compiler/fe/spec/resources", "fe/spec/resources.ts"],
-  ["@typelith/compiler/unions", "hir/types/unions.ts"],
+  ["@typelith/compiler/unions", "hir/types/subtype.gen.ts"],
   ["@typelith/compiler/ffi-sig", "hir/intrinsics/ffi-sig.ts"],
 ];
 

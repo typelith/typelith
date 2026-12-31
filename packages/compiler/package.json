@@ -8,7 +8,7 @@
     "./hir": "./src/hir/macro-sdk.ts",
     "./macro-sdk": "./src/hir/macro-sdk.ts",
     "./logical-path": "./src/hir/tree/logical-path.ts",
-    "./unions": "./src/hir/types/unions.ts",
+    "./unions": "./src/hir/types/subtype.gen.ts",
     "./ffi-sig": "./src/hir/intrinsics/ffi-sig.ts",
     "./fe": "./src/fe/index.ts",
     "./fe/*": "./src/fe/*.ts",
