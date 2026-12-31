@@ -7,13 +7,16 @@ import {
 } from "lith:internal:system";
 import type { DnsServer } from "./dns.js";
 import { __encodeDnsServers } from "./dns-util.js";
-import { formatEndpoint, normalizeAddress, type SocketAddress } from "./sockets-address.js";
+import { formatEndpoint, normalizeAddress } from "./sockets-address.js";
 import { createDeferredSocketStreams, createImmediateSocketStreams, toBytes } from "./sockets-streams.js";
 import { __SocketBase, __SocketListenerBase } from "./sockets-listener.js";
 import { __acquireStreamPairHandoffs } from "../fs/native-io.js";
 
-export type { SocketAddress } from "./sockets-address.js";
 export { UDPSocket, type UDPMessage, type UDPReceivedMessage, type UDPSocketOptions, type UDPSocketOpenInfo } from "./sockets-udp.js";
+
+export type SocketAddress =
+  | { readonly hostname: string; readonly port: number }
+  | { readonly path: string };
 
 export type SecureTransport = "off" | "on" | "starttls";
 

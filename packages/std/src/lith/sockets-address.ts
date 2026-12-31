@@ -1,9 +1,6 @@
 // What names an end of a socket, for lith:sockets and lith:http.
 import { RangeError, TypeError } from "../values/errors.js";
-
-export type SocketAddress =
-  | { readonly hostname: string; readonly port: number }
-  | { readonly path: string };
+import type { SocketAddress } from "./sockets.js";
 
 export function checkPort(value: number, allowZero: boolean): number {
   const min = allowZero ? 0 : 1;

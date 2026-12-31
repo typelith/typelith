@@ -170,6 +170,18 @@ enum HandshakeResult {
     H2(H2Sender, Arc<AbortOnDrop>),
 }
 
+/// Runs a connection until it ends or the returned handle is dropped, and says so on `closed`.
+fn drive(connection: impl Future<Output = ()> + Send + 'static, closed: Option<CancellationToken>) -> Arc<AbortOnDrop> {
+    let task = tokio::spawn(async move {
+        // a failure reaches the requests of the connection by their own futures
+        connection.await;
+        if let Some(token) = closed {
+            token.cancel();
+        }
+    });
+    Arc::new(AbortOnDrop(task.abort_handle()))
+}
+
 async fn handshake_io(io: Box<dyn Io>, is_h2: bool, host: &str, closed: Option<CancellationToken>) -> Result<HandshakeResult, NetError> {
     if is_h2 {
         let mut builder = hyper::client::conn::http2::Builder::new(TokioExecutor::new());
@@ -180,30 +192,12 @@ async fn handshake_io(io: Box<dyn Io>, is_h2: bool, host: &str, closed: Option<C
             .adaptive_window(true)
             .max_header_list_size(MAX_HEADER_BYTES as u32);
         let (sender, conn) = builder.handshake(TokioIo::new(io)).await.map_err(|e| hyper_err(&e, host))?;
-        let task = Arc::new(AbortOnDrop(
-            tokio::spawn(async move {
-                let _ = conn.await;
-                if let Some(token) = closed {
-                    token.cancel();
-                }
-            })
-            .abort_handle(),
-        ));
-        Ok(HandshakeResult::H2(sender, task))
+        Ok(HandshakeResult::H2(sender, drive(async move { let _ = conn.await; }, closed)))
     } else {
         let mut builder = hyper::client::conn::http1::Builder::new();
         builder.max_headers(MAX_HEADERS).max_buf_size(MAX_HEADER_BYTES);
         let (sender, conn) = builder.handshake(TokioIo::new(io)).await.map_err(|e| hyper_err(&e, host))?;
-        let task = Arc::new(AbortOnDrop(
-            tokio::spawn(async move {
-                let _ = conn.await;
-                if let Some(token) = closed {
-                    token.cancel();
-                }
-            })
-            .abort_handle(),
-        ));
-        Ok(HandshakeResult::H1(sender, task))
+        Ok(HandshakeResult::H1(sender, drive(async move { let _ = conn.await; }, closed)))
     }
 }
 
@@ -466,27 +460,12 @@ impl ClientSession {
         timeouts: Timeouts,
     ) -> Result<Self, NetError> {
         let closed = CancellationToken::new();
-        let sender = match handshake_io(io, is_h2, host_label, Some(closed.clone())).await? {
-            HandshakeResult::H1(s, task) => {
-                return Ok(Self {
-                    sender: SessionSender::H1(tokio::sync::Mutex::new(s)),
-                    task,
-                    closed,
-                    default_authority,
-                    default_scheme: if tls { "https" } else { "http" },
-                    timeouts,
-                });
-            }
-            HandshakeResult::H2(s, task) => (SessionSender::H2(s), task),
+        let (sender, task) = match handshake_io(io, is_h2, host_label, Some(closed.clone())).await? {
+            HandshakeResult::H1(sender, task) => (SessionSender::H1(tokio::sync::Mutex::new(sender)), task),
+            HandshakeResult::H2(sender, task) => (SessionSender::H2(sender), task),
         };
-        Ok(Self {
-            sender: sender.0,
-            task: sender.1,
-            closed,
-            default_authority,
-            default_scheme: if tls { "https" } else { "http" },
-            timeouts,
-        })
+        let default_scheme = if tls { "https" } else { "http" };
+        Ok(Self { sender, task, closed, default_authority, default_scheme, timeouts })
     }
 
     pub fn protocol(&self) -> &'static str {
