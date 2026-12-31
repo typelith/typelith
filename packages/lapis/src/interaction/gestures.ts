@@ -127,6 +127,8 @@ export interface GestureBridge {
   consume(id: number): void;
   /** A long press may follow (MountHost.claimLongPress). */
   claimLongPress(): void;
+  /** MountHost.afterInput. */
+  afterInput(fn: () => void): void;
   readonly node: unknown;
 }
 
@@ -549,13 +551,14 @@ export class GestureHub {
           const long = r.long;
           if (long === undefined || (long.menu && event.pointerType === 'mouse') || !acceptsDevice(long.pointerTypes, event.pointerType)) continue;
           if (event.pointerType !== 'mouse') this.bridge.claimLongPress();
-          this.longTimers.push(this.bridge.timer(() => {
-            if (this.moved || this.multiple || this.long || !this.recognizers.includes(r)) return;
+          const timer = this.bridge.timer(() => this.bridge.afterInput(() => {
+            if (!this.longTimers.includes(timer) || this.moved || this.multiple || this.long || !this.recognizers.includes(r)) return;
             this.long = true;
             if (long.menu) this.longPointer = event.pointerId;
             this.bridge.consume(event.pointerId);
             guard(() => untracked(() => long.fire(event)), long.owner);
-          }, long.ms));
+          }), long.ms);
+          this.longTimers.push(timer);
         }
       } else if (this.points.length === 2) {
         this.cancelLongTimers();
@@ -735,6 +738,7 @@ export function hubOf(element: Element): GestureHub {
     gestureCtl: action => host.gestureCtl(node, action),
     consume: id => host.consumePointer(id),
     claimLongPress: () => host.claimLongPress(),
+    afterInput: fn => host.afterInput(fn),
     node,
   });
   gestureHubs.set(element, hub);

@@ -48,6 +48,7 @@ export async function run(): Promise<void> {
     app.touch(1, x, y);
     app.frame(16);
     await app.waitIoAsync(560);
+    app.frame(16); // brings what the finger did until now
     app.frame(16);
   }
   function lift(x: number, y: number): void { app.touch(3, x, y); app.advance(320); }
@@ -131,6 +132,22 @@ export async function run(): Promise<void> {
   equal(text(), '', 'a scroll selects nothing');
   scrollTo(nodeOf(list), { top: 0 });
   app.advance(64);
+
+  // So does a finger that moved in time, when a slow frame reads its moves only after the time of a long press.
+  const longsBefore = longs;
+  for (const from of [at(rows[8]!, 60), at(pressed, 20)]) {
+    app.touch(1, ...from);
+    app.frame(16);
+    app.touch(2, from[0], from[1] - 30);
+    await app.waitIoAsync(560);
+    app.frame(16);
+    app.touch(3, from[0], from[1] - 30);
+    app.advance(1600);
+    scrollTo(nodeOf(list), { top: 0 });
+    app.advance(64);
+  }
+  equal(text(), '', 'a late move selects nothing');
+  equal(longs, longsBefore, 'and is no long press of an element');
 
   // Links: a tap follows, a long press selects and does not follow.
   tap(...at(link, 20));
@@ -233,6 +250,7 @@ async function editableTouch(): Promise<void> {
     app.touch(1, x, y);
     app.frame(16);
     await app.waitIoAsync(560);
+    app.frame(16); // brings what the finger did until now
     app.frame(16);
   }
   function lift(x: number, y: number): void { app.touch(3, x, y); app.advance(320); }

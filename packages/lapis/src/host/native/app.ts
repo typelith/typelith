@@ -159,7 +159,7 @@ async function frameYielding(app: UiApp, st: AppState, dtMs: number): Promise<vo
     st.wait = { after, sent, resolve, reject };
     getNativeSession().frameWaitArmed = true;
     // asked for by a callback of this frame, before anything listened
-    if (animationFramesPending()) getNativeSession().requestFrame();
+    if (animationFramesPending() || getNativeSession().awaitsInput) getNativeSession().requestFrame();
   });
 }
 
@@ -302,6 +302,7 @@ function answerBarriers(session: NativeWindowSession = getNativeSession()): void
  *  stay held until the frame is sent. */
 function frameBegin(app: UiApp, st: AppState): boolean {
   const session = getNativeSession();
+  session.inputAsked();
   let sent = true;
   try {
     sent = beginFrame(app, st, session);
@@ -369,6 +370,7 @@ function frameEnd(app: UiApp, st: AppState, dtMs: number): void {
     answerBarriers();
     throw e;
   }
+  if (st.active) getNativeSession().inputRead();
   // What the input changed is laid out by the next frame, which answers: a key that moves by lines needs the lines.
 }
 

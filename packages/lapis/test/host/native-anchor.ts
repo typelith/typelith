@@ -114,7 +114,7 @@ async function fitSelection(): Promise<void> {
   };
   app.frame(); app.frame();
   assert.deepEqual(box('pop'), [40, 8, 200, 188]);
-  app.touch(1, 60, 20); app.frame(16); await app.waitIoAsync(560); app.frame(16);
+  app.touch(1, 60, 20); app.frame(16); await app.waitIoAsync(560); app.frame(16); app.frame(16);
   assert.equal(Host.getSelection().toString(), 'alpha'); assert.equal(handle(), 32);
   app.touch(3, 60, 20); app.advance(320);
   assert.deepEqual(box('pop'), [40, 8, 200, 188]); assert.equal(handle(), 32);

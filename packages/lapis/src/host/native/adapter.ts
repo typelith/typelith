@@ -161,6 +161,7 @@ export class NativeHost extends MountHost<number> implements NativeTree {
   readonly exiting=new Set<number>();
   consumePointer(id: number): void { I.inputState().dismissed.swallow(id); }
   override claimLongPress(): void { this.session.selection?.touch?.claimLongPress(); }
+  override afterInput(fn: () => void): void { this.session.afterInput(() => { if (this.context) this.context.event(fn); else fn(); }); }
   private readonly session=getNativeSession();
   override get supportsHaptic(): boolean { return (this.session.compositor.uxCapabilities() & 1) !== 0; }
   override get supportsMenuBar(): boolean { return (this.session.compositor.uxCapabilities() & 2) !== 0; }

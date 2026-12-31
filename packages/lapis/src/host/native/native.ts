@@ -224,6 +224,23 @@ export class NativeWindowSession {
     this.frameWaitArmed = false;
     this.host.requestFrame();
   }
+  private readonly inputWaits: (() => void)[] = [];
+  /** Those that asked before the frame now with the compositor began. */
+  private readonly inputDue: (() => void)[] = [];
+  /**
+   * Runs `fn` once the input that has arrived by now is dispatched. Input comes through the compositor's frames, so after a slow
+   * one a timer runs before moves that are older than it: a timer that judges what a finger did asks here first.
+   */
+  afterInput(fn: () => void): void {
+    this.inputWaits.push(fn);
+    this.requestFrame();
+  }
+  get awaitsInput(): boolean { return this.inputWaits.length + this.inputDue.length > 0; }
+  /** A frame begins: when it has ended, the compositor has passed on all input from before now. */
+  inputAsked(): void { this.inputDue.push(...this.inputWaits.splice(0)); }
+  inputRead(): void {
+    for (const fn of this.inputDue.splice(0)) if (!this.disposed) fn();
+  }
   /** Allocate every slot explicitly: these tables never contain sparse holes. */
   prepareNode(node: number): number {
     const slot = slotOf(node);
