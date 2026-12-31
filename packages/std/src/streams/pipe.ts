@@ -21,7 +21,7 @@ import { __rsClose, __rsControllerCallPullIfNeeded, __rsControllerClearAlgorithm
   __rsIsClosed, __rsIsErrored, __rsIsReadable,
 } from "./readable.js";
 import {
-  WritableStream, WritableStreamDefaultWriter, __wsAbort, __wsCloseQueuedOrInFlight, __wsError, __wsIsClosed, __wsIsErrored, __wsIsWritable,
+  WritableStream, WritableStreamDefaultWriter, __wsAbort, __wsCloseQueuedOrInFlight, __wsControllerErrorIfNeeded, __wsIsClosed, __wsIsErrored, __wsIsWritable,
   __wsSinkCloseDone, __WriteTracker, __wsWriterCloseWithErrorPropagation, __wsWriterRelease, __wsWriterWriteWithRequest,
 } from "./writable.js";
 
@@ -268,7 +268,7 @@ export function __rsPipeTo(
               const reason = signal !== null && signal.__aborted ? signal.__reason : e;
               nativeSource.finish();
               if (source.__byteController !== null) __rbsError(source.__byteController, reason);
-              __wsError(dest, reason);
+              __wsControllerErrorIfNeeded(dest.__controller!, reason);
               __wsWriterRelease(writer);
               __rsDefaultReaderRelease(reader);
               __sReject(promise, reason);
