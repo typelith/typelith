@@ -26,7 +26,7 @@ export function environmentIssues(page, sources, table = [...VARIABLES, ...OF_A_
       // The end of a name that ends so is an architecture
       for (const whole of name.endsWith("_") ? table.filter(n => n.startsWith(name)) : [name]) if (!NOT_A_USERS.has(whole)) read.set(whole, file);
     }
-    for (const [, name, list] of text.matchAll(/Words::read\("(\w+)", &\[([^\]]*)\]/g)) words.set(name, new Set([...list.matchAll(/"([^"]+)"/g)].map(m => m[1])));
+    for (const [, name, list] of text.matchAll(/Words::read\("(\w+)",\s*"([^"]*)"/g)) words.set(name, new Set(list.split(" ")));
   }
   let list;
   for (const line of page.split("\n")) {

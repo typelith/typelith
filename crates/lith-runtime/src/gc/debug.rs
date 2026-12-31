@@ -174,9 +174,7 @@ impl Default for DebugState {
 /// Must not race environment mutation (same process-start contract as libc).
 pub unsafe fn configure(heap: &mut Heap) {
     static WORDS: OnceLock<Words> = OnceLock::new();
-    let words = WORDS.get_or_init(|| Words::read("LITH_GC", &[
-        "stress", "verify", "verify-stack=", "verify-candidates", "near-trap", "nofree", "trace", "stats", "pad=",
-    ]));
+    let words = WORDS.get_or_init(|| Words::read("LITH_GC", "stress verify verify-stack= verify-candidates near-trap nofree trace stats pad="));
     let mut flags = 0;
     for (word, flag) in [
         ("stress", STRESS),

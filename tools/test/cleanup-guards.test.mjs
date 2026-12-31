@@ -76,7 +76,7 @@ test("config-and-env-sync checks both warning spellings and public shim membersh
 
 test("config-and-env-sync: the page of the environment, the table of the driver and the sources name the same", () => {
   const page = "| `LITH_A` | x |\n| `LITH_B_X86`, `LITH_B_ARM=1` | x |\n| `LITH_L` | a list |\n### `LITH_L`\n| `one` | x |\n| `two=<n>` | x |\n";
-  const sources = [["crates/a/src/lib.rs", 'var("LITH_A"); Words::read("LITH_L", &["one", "two="]);'], ["packages/a/src/a.ts", 'env("LITH_B_" + arch)']];
+  const sources = [["crates/a/src/lib.rs", 'var("LITH_A"); Words::read("LITH_L", "one two=");'], ["packages/a/src/a.ts", 'env("LITH_B_" + arch)']];
   const table = ["LITH_A", "LITH_B_X86", "LITH_B_ARM", "LITH_L"], issues = (...args) => environmentIssues(...args).map(issue => issue.replace(/^\S+ /, ""));
   assert.deepEqual(issues(page, sources, table), []);
   assert.match(issues(page, [...sources, ["crates/a/native/a.m", 'getenv("LITH_NEW")']], table).join(), /^LITH_NEW is not on the page, but crates\/a\/native\/a\.m reads it$/);

@@ -4,9 +4,8 @@ use std::sync::OnceLock;
 
 pub fn words() -> &'static Words {
     static WORDS: OnceLock<Words> = OnceLock::new();
-    WORDS.get_or_init(|| Words::read("LITH_UI_DEBUG", &[
-        "perf", "backend", "present", "present=", "dump=", "dump-frame=", "a11y-dump=", "layout-verify", "vk-validation", "memory", "atspi",
-    ]))
+    WORDS.get_or_init(|| Words::read("LITH_UI_DEBUG",
+        "perf backend present present= dump= dump-frame= a11y-dump= layout-verify vk-validation memory atspi"))
 }
 
 /// For native/macos.m.

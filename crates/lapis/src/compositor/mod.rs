@@ -1171,6 +1171,7 @@ impl Comp {
 
 impl Comp {
     /// What the nodes take (LITH_UI_DEBUG=memory). Blocks count at struct size (allocator rounding excluded), glyphs and channels at Vec capacity.
+    #[cold]
     fn mem_report(&self) -> String {
         use core::mem::size_of;
         let nodes = || self.nodes.iter().skip(1).filter(|n| n.flags & LIVE != 0);
@@ -1186,17 +1187,18 @@ impl Comp {
         let mut total = self.nodes.capacity() * size_of::<Node>() + glyphs + channels + self.busy.capacity() * 4;
         let mut text = format!("lapis mem: Node {} B; live {live} / slots {} (Vec cap); busy {}; glyph heap {glyphs} B; channel heap {channels} B",
             size_of::<Node>(), self.nodes.capacity(), self.busy.len());
-        for (name, count, size) in [
-            ("text", nodes().filter(|n| n.text.is_some()).count(), size_of::<TextBlock>()),
-            ("deco", nodes().filter(|n| n.deco.is_some()).count(), size_of::<Deco>()),
-            ("scroll", nodes().filter(|n| n.scroll.is_some()).count(), size_of::<ScrollBlock>()),
-            ("anchor", nodes().filter(|n| n.anchor.is_some()).count(), size_of::<AnchorBlock>()),
-            ("image", nodes().filter(|n| n.image.is_some()).count(), size_of::<ImageBlock>()),
-            ("paint", nodes().filter(|n| n.paint.is_some()).count(), size_of::<PaintBlock>()),
-            ("loops", nodes().filter(|n| n.loops.is_some()).count(), size_of::<[Option<Track>; PROPS]>()),
-            ("anim", nodes().filter(|n| n.anim.is_some()).count(), size_of::<AnimBlock>()),
-            ("pooled anim", self.anim_pool.len(), size_of::<AnimBlock>()),
-        ] {
+        let kinds = [
+            ("text", size_of::<TextBlock>()), ("deco", size_of::<Deco>()), ("scroll", size_of::<ScrollBlock>()), ("anchor", size_of::<AnchorBlock>()),
+            ("image", size_of::<ImageBlock>()), ("paint", size_of::<PaintBlock>()), ("loops", size_of::<[Option<Track>; PROPS]>()),
+            ("anim", size_of::<AnimBlock>()), ("pooled anim", size_of::<AnimBlock>()),
+        ];
+        let mut counts = [0; 9];
+        for n in nodes() {
+            let has = [n.text.is_some(), n.deco.is_some(), n.scroll.is_some(), n.anchor.is_some(), n.image.is_some(), n.paint.is_some(), n.loops.is_some(), n.anim.is_some()];
+            for (count, has) in counts.iter_mut().zip(has) { *count += usize::from(has); }
+        }
+        counts[8] = self.anim_pool.len();
+        for ((name, size), count) in kinds.into_iter().zip(counts) {
             total += count * size;
             text += &format!("; {name} {count} × {size} B");
         }
