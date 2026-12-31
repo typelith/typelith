@@ -238,7 +238,7 @@ async function watchLoop(
     }
     return { needs, watched: new Set(reads.files.keys()), absent: new Set(reads.absent), key: encodePacket(parts) };
   };
-  let candidate = runtimePlan(overrides.index, manifest, fe, surface);
+  let candidate = runtimePlan(overrides.index, manifest, fe, surface, "binary");
   let candidateNative = scanNative(fe);
   let committed = candidate;
   let committedNativeKey = candidateNative.key;
@@ -736,7 +736,7 @@ async function watchLoop(
         }
       };
       try {
-        candidate = runtimePlan(overrides.index, manifest, fe, surface);
+        candidate = runtimePlan(overrides.index, manifest, fe, surface, "binary");
         candidateNative = scanNative(fe);
         nativeWatched = candidateNative.watched;
         nativeAbsent = candidateNative.absent;

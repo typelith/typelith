@@ -3,6 +3,8 @@ import { nativeModuleKey } from "../../fe/spec/module-keys.ts";
 import { programViewOf } from "../../mir/ir/program-view.ts";
 import { makeDefKey, makeModuleKey, splitModuleKey, splitDefKey, type DefKey } from "../../hir/ids.ts";
 import type { BackendInput } from "../pipeline.ts";
+import type { EntryForm } from "../../emit/runtime/m5-program-units.ts";
+import { tripleOs } from "../../util/target.ts";
 import type { CliHost } from "../cli-host.ts";
 import type { ShardIndex } from "../toolchain/archive.ts";
 import { FfiSurface } from "../commands/surface.ts";
@@ -63,7 +65,7 @@ export function usesNetwork(fe: BackendInput): boolean {
 // Logical modules own bindings. Only after object emission can the symbol
 // closure tell us which physical archives must be present.
 export function runtimePlan(index: ShardIndex | undefined, manifest: LiblithManifest, fe: BackendInput,
-  surface: FfiSurface) {
+  surface: FfiSurface, form: EntryForm) {
   const target = manifest.triple;
   if (index && target !== index.target) throw Error("Target mismatch: " + target + " / " + index.target);
   const modules = runtimeNeeds(fe);
@@ -80,8 +82,14 @@ export function runtimePlan(index: ShardIndex | undefined, manifest: LiblithMani
   }
   const ffi = hashParts("ffi-surface", [surface.describe(fe.hirModules, napi)]);
   const intl = [...groups].sort();
-  if (napi) symbols.add("LITH_NAPI_SYM_ANCHOR");
-  const plan = { target, modules, roots, symbols, napi, ffi, intl };
+  // What must be linked although no object of the program refers to it: the anchor of Node-API, and in an Android library what the JVM
+  // looks up in it (JNI_OnLoad connects the Java classes that every APK starts with).
+  const anchors = napi ? ["LITH_NAPI_SYM_ANCHOR"] : [];
+  if (index && form === "library" && tripleOs(target) === "android") {
+    for (const link of linkRows(index.rows)) if (link.os === "android" && link.export !== undefined) anchors.push(link.export);
+  }
+  for (const symbol of anchors) symbols.add(symbol);
+  const plan = { target, modules, roots, symbols, anchors, napi, ffi, intl };
   if (!index) return { ...plan, index, codegen: manifest };
   // Module declarations may rename their source crate. Project the
   // complete logical module (including records) through that mapping.
@@ -125,7 +133,7 @@ export async function runtimeLink(host: CliHost, tc: Toolchain, plan: Plan,
   const index = plan.index;
   if (!index) return { tc, links: plan.codegen.links, slots: plan.roots, members: undefined };
   const refs = objectReferences(objects.map(file => host.readFile(file)));
-  if (plan.napi) refs.undefined.push("LITH_NAPI_SYM_ANCHOR");
+  refs.undefined.push(...plan.anchors);
   const members = new Map<string, Set<number>>();
   const selected = linkShards(host, index, plan.roots, refs, members);
   // why each shard is in the program: a module that needs it, or the symbol or shard that pulled it in
