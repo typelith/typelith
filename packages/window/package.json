@@ -6,7 +6,8 @@
   "type": "module",
   "lith": { "ffi": true },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./web": "./src/web.ts"
   },
   "peerDependencies": {
     "@lapisui/core": "workspace:*"
@@ -19,14 +20,19 @@
   },
   "imports": {
     "#host": {
-      "lith-ios": "./src/host/native.ts",
-      "lith-macos": "./src/host/native.ts",
-      "lith-darwin": "./src/host/native.ts",
+      "lith-ios": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/macos.ts",
+      "lith-darwin": "./src/host/unimplemented.ts",
       "lith-android": "./src/host/android.ts",
       "lith-windows": "./src/host/windows.ts",
       "lith-linux": "./src/host/linux.ts",
       "browser": "./src/host/web.ts",
       "default": "./src/host/unsupported.ts"
+    },
+    "#host/web": {
+      "lith": "./src/host/web/unsupported.ts",
+      "browser": "./src/host/web/web.ts",
+      "default": "./src/host/web/unsupported.ts"
     }
   }
 }

@@ -58,10 +58,3 @@ export function events(window: WindowLifecycle): Feed<Contract.WindowEvent> {
     },
   };
 }
-
-export async function openWindow(): Promise<never> { return fail(); }
-/** Null: no platform has these methods yet. */
-export function asDesktopWindow(): null { return null; }
-
-openWindow satisfies typeof Contract.openWindow;
-asDesktopWindow satisfies typeof Contract.asDesktopWindow;

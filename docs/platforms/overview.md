@@ -100,6 +100,7 @@ Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An
 | video/preview | yes | yes | planned | no | planned | yes |
 | webview | no | no | planned | no | planned | yes |
 | window | partial | partial | partial | partial | partial | yes |
+| window/web | none | none | none | none | none | yes |
 
 ### What may be published
 
@@ -131,11 +132,15 @@ The check `capability-platforms` reads the maps by platform in each `package.jso
 | storekit | macOS | `NOT_IMPLEMENTED`: refund requests, `confirmIn`, promotional offers |
 | video | Android | `NOT_IMPLEMENTED`: picture in picture |
 | video | Linux | `UNSUPPORTED_OS`: picture in picture |
-| window | Android | `NOT_IMPLEMENTED`: `openWindow`. `UNSUPPORTED_OS`: `activate` |
-| window | Linux, Windows | `NOT_IMPLEMENTED`: `openWindow` |
-| window | macOS, iOS | `NOT_IMPLEMENTED`: `openWindow`, `setTitle`, `activate` |
+| window | Android | `UNSUPPORTED_OS` for `activate` |
+| window | Linux, Windows, macOS | `setTitleBar`, `beginMove`, `minimize`, `toggleMaximize` and `showMenu` require Wayland. Other desktops reject with `UNSUPPORTED_OS` |
+| window | iOS | `NOT_IMPLEMENTED` for `setTitle` and `activate` |
 
-On macOS, `sensors` is marked "no" for its orientations only: motion samples and steps are `UNSUPPORTED_OS` there. `asDesktopWindow` returns `null` on every platform.
+Import `currentWindow` from `@lapisui/window`. On macOS, `setTitle` updates the title bar and the Window menu. A surface mounted in another application's window cannot rename it (`NOT_IMPLEMENTED`) or activate it (`UNSUPPORTED_OS`). Pass the event's `userAction` to `activate` to restore the window and request focus. Without an action, or if macOS declines activation, the app asks for attention in the Dock. Capture protection returns `"unsupported"` on macOS.
+
+Only `@lapisui/window/web` exports `openWindow`. It opens a browser popup with an optional same-origin HTTP(S) route. Outside the browser it rejects with `UNSUPPORTED_OS`.
+
+On macOS, `sensors` is marked "no" for its orientations only: motion samples and steps are `UNSUPPORTED_OS` there.
 
 On macOS, `keychain` stores generic passwords in the default file-based keychain. On macOS and Linux, `keychain/signing` uses Web Crypto with a PKCS#8 key in the unlocked keychain or keyring. Both report `keychain` protection.
 

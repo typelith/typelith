@@ -3,6 +3,8 @@
 pub use crate::input::{drain_inputs, push_input, Input, LithPointerSample, Wheel};
 #[cfg(target_os = "macos")]
 pub use crate::launcher::{a11y_selftest, editable_window, text_input_selftest};
+#[cfg(all(target_os = "macos", feature = "test-probes"))]
+pub use crate::launcher::window_selftest;
 use std::ffi::c_void;
 use std::time::Duration;
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
@@ -26,6 +28,10 @@ extern "C" {
     fn pthread_main_np() -> i32;
     fn lith_mac_open(w: i32, h: i32, clear: u32, error: *mut i32) -> *mut c_void;
     fn lith_mac_close(ctx: *mut c_void);
+    #[cfg(target_os = "macos")]
+    fn lith_mac_set_title(ctx: *mut c_void, title: *const u8, len: usize) -> i32;
+    #[cfg(target_os = "macos")]
+    fn lith_mac_activate(ctx: *mut c_void, user_action: bool) -> i32;
     fn lith_mac_scale(ctx: *mut c_void) -> f64;
     fn lith_mac_layer(ctx: *mut c_void) -> *mut c_void;
     fn lith_mac_wait_vsync(ctx: *mut c_void, limit_ns: i64, expired: *mut i32) -> f64;
@@ -260,6 +266,25 @@ impl Window {
         {
             true
         }
+    }
+    #[cfg(target_os = "macos")]
+    pub fn set_title(&self, title: &str) -> bool {
+        let Some(h) = self.lease() else { return false };
+        let title = title.to_owned();
+        crate::launcher::on_main(crate::launcher::Turn::Own, move || {
+            // SAFETY: the lease keeps the context alive on Main and AppKit copies the UTF-8 before return.
+            unsafe { lith_mac_set_title(h.0, title.as_ptr(), title.len()) != 0 }
+        })
+    }
+    #[cfg(target_os = "macos")]
+    pub fn activate(&self, action: Option<&str>) -> bool {
+        let Some(h) = self.lease() else { return false };
+        // AppKit decides from the system's user activity. There is no activation token to pass on.
+        let user_action = action.is_some();
+        crate::launcher::on_main(crate::launcher::Turn::Own, move || {
+            // SAFETY: the lease holds the context until Main finishes the request.
+            unsafe { lith_mac_activate(h.0, user_action) != 0 }
+        })
     }
     pub fn set_cursor(&self, kind: u32) {
         self.effect(Producer::Ui, SurfaceEffect::Cursor(kind));

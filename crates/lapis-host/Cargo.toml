@@ -92,6 +92,12 @@ cc = "1"
 [build-dependencies]
 cc = "1"
 
+# AppKit needs the process main thread. The all-features test profile builds the native probes.
+[[test]]
+name = "window_mac"
+harness = false
+required-features = ["launcher", "os-tester", "test-probes"]
+
 [lints]
 workspace = true
 
