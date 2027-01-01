@@ -414,6 +414,9 @@ mod tests {
             s.pty.resize(Size { columns: 132, rows: 50 }).unwrap();
             s.type_in("\n").await;
             s.until("resized 50 132\r\n").await;
+            // the prompt must not come between the bytes of a character that the terminal echoes
+            s.type_in("echo ready=$((1+1))\n").await;
+            s.until("ready=2\r\n$ ").await;
             s.type_in("printf '%s\\n' 中文宽字符😀 | rev\n").await;
             s.until("😀符字宽文中\r\n").await;
             // Ctrl-C reaches the job in the foreground, not the shell
