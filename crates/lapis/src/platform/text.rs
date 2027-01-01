@@ -51,6 +51,19 @@ mod tests {
     }
 
     #[test]
+    fn the_fixed_pitch_font_has_bold_and_italic_faces_of_one_width() {
+        let look = |weight: u32, italic: bool| {
+            let s = shape(font("ui-monospace", weight, italic, 0), 32.0, "a");
+            (s.adv[0], raster(s.face[0], s.glyph[0], 32.0, 1.0, 0, 0).unwrap().px)
+        };
+        let looks = [look(400, false), look(700, false), look(400, true), look(700, true)];
+        for (i, a) in looks.iter().enumerate() {
+            assert!((a.0 - looks[0].0).abs() < 0.01, "face {i} is {} wide, not {}", a.0, looks[0].0);
+            assert!(looks[..i].iter().all(|b| b.1 != a.1), "face {i} looks like one before it");
+        }
+    }
+
+    #[test]
     fn raster_glyph() {
         let f = font("", 400, false, 0);
         let s = shape(f, 32.0, "A ");

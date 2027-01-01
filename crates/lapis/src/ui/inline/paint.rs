@@ -173,12 +173,15 @@ pub(crate) fn emit_inline_paint(ui: &mut Ui, i: u32, first: bool) -> Option<Comm
     // backgrounds (spans only: the owner's is its SetPaint), slice ends get the corners and the horizontal padding
     if !is_owner && s.mask & B_BG != 0 && s.bg & 255 != 0 {
         let radii = corner_radii(s);
+        // Text in cells stands on whole ones, as high as the line: its ground joins that of the lines around it.
+        let cells = face_cells(fk_face(bx.font[2])) > 0;
+        let more = if cells { bx.half_leading() } else { 0.0 };
         for f in pl.frags.iter().filter(|f| f.bx as usize == b) {
             let (x0, x1) = (f.x0, f.x1);
-            let (y0, y1) = (f.top - bx.pad_t, f.bottom + bx.pad_b);
+            let (y0, y1) = (f.top - bx.pad_t - more, f.bottom + bx.pad_b + more);
             let l = |r: f32, on: bool| if on { r } else { 0.0 };
             shapes.push(InlineShape {
-                kind: InlineShapeKind::Rect,
+                kind: if cells { InlineShapeKind::Cells } else { InlineShapeKind::Rect },
                 color: s.bg,
                 x: x0,
                 y: y0,

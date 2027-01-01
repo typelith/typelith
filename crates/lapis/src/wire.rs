@@ -347,6 +347,8 @@ pub mod InlineShapeKind {
     pub const Line: u32 = 2;
     /// Focus ring
     pub const Ring: u32 = 3;
+    /// A ground of text in cells: as Rect, with its edges on whole device pixels, where the next one begins.
+    pub const Cells: u32 = 4;
 }
 
 pub mod InlineLineStyle {

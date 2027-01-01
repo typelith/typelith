@@ -51,6 +51,14 @@ pub(crate) fn fk_decor(fk: f64) -> u32 {
 /// font-variant-numeric: bits 35–37 of the font key, inherited as in CSS; values as the record field (0 normal, 1 tabular, 2 proportional,
 /// 3 lining, 4 oldstyle, 5 slashed-zero)
 pub(crate) const NUMERIC_SHIFT: u32 = 35;
+/// The two values above those: `cells-1` and `cells-2` (ui/platform_text.rs `into_cells`): each character takes one cell or two of the grid that a
+/// digit gives. They and the numeric variants exclude each other: in cells every digit is as wide as the next.
+pub(crate) const NUMERIC_CELLS: u32 = 6;
+/// How many cells a character takes, of a face key; 0 without a grid.
+#[inline]
+pub(crate) fn face_cells(face: u32) -> u32 {
+    ((face >> NUMERIC_FACE_SHIFT) & 7).saturating_sub(NUMERIC_CELLS - 1)
+}
 /// Position of font-variant-numeric in the face key (bits 13–15): it changes the platform font's OpenType features and therefore advances
 pub(crate) const NUMERIC_FACE_SHIFT: u32 = 13;
 #[inline]

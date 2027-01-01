@@ -334,7 +334,8 @@ fn edges_take_part_in_layout_and_backgrounds_slice_across_lines() {
         ..StyleProps::default()
     };
     let w = StyleProps { mask: B_W, w_mode: SIZE_FIXED as u8, w: 70.0, ..StyleProps::default() };
-    let mut ui = ui_with(&[chip, w]);
+    let cells = StyleProps { mask: B_BG, bg: 0xffee00ff, mask4: T_FONTVARIANTNUMERIC, font_variant_numeric: 6, ..StyleProps::default() };
+    let mut ui = ui_with(&[chip, w, cells]);
     let root = el(&mut ui, 1, 0, 0);
     let p = el(&mut ui, K_TEXT_EL as i32, root, 2);
     txt(&mut ui, p, "ab ");
@@ -370,6 +371,16 @@ fn edges_take_part_in_layout_and_backgrounds_slice_across_lines() {
     assert_eq!((shapes.last().unwrap().a, shapes.last().unwrap().b, shapes.last().unwrap().c), (0.0, 5.0, 5.0));
     let f = frags[0];
     assert!(((shapes[0].y as f64) - (f64::from(f.top) - 2.0)).abs() < 1e-4);
+    // in cells the ground is as high as the line, and stands on whole pixels
+    let p = el(&mut ui, K_TEXT_EL as i32, root, 0);
+    let span = el(&mut ui, K_TEXT_EL as i32, p, 3);
+    txt(&mut ui, span, "ab");
+    ui.layout(root, 400.0, 400.0);
+    let ground = Producer::new(root).generate(&mut ui).commands.iter().find_map(|c| match c {
+        Command::InlinePaint(r, v) if r.id == crate::ui::scene::group_id(span as u32) => Some(v[0]),
+        _ => None,
+    }).expect("its ground");
+    assert_eq!((ground.kind, ground.y, ground.h), (InlineShapeKind::Cells, 0.0, 24.0));
     // the span itself sends no SetPaint (its box is the paragraph's content box)
     assert!(!frame.commands.iter().any(|c| matches!(c, Command::Paint(r) if r.id == crate::ui::scene::group_id(s as u32))));
 }

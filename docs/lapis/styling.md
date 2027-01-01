@@ -63,6 +63,8 @@ A few classes have a CSS form but no native drawing. A native build that sees on
 
 The reverse also exists: theme animations and motion classes are native-only, and Web CSS extraction fails on them with the class position.
 
+Only the native renderer supports a text grid. With `cells-1` each character takes one cell, and with `cells-2` it takes two. Each cell is as wide as the current font's `0`, even when another font supplies the character, so columns stay aligned in terminals, code and tables that mix scripts.
+
 Text direction is left to right only. `text-start` and `text-end` mean left and right.
 
 ## Theme files

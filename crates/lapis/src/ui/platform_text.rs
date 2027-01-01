@@ -25,6 +25,31 @@ pub struct Shape {
     pub glyphs: Vec<u32>,
     pub faces: Vec<u32>,
     pub width: f64,
+    /// In cells: how far each glyph stands from where its character begins. Empty without a grid.
+    offsets: Vec<f32>,
+}
+/// Center each grapheme in the width of `cells` digits, even when its glyphs come from a fallback font.
+fn into_cells(raw: &mut Shaped, units: &[u16], cell: f64, cells: u32) -> Vec<f32> {
+    let room = cell * cells as f64;
+    let mut offsets = vec![0.0; units.len()];
+    for pair in lapis_edit::seg::grapheme_boundaries(units).windows(2) {
+        let (a, b) = (pair[0] as usize, pair[1] as usize);
+        if a == b || units[a] < 32 { continue; }
+        let natural = raw.advances[a..b].iter().map(|v| *v as f64).sum::<f64>();
+        if natural > 0.0 && (units[a] >= 128 || natural < cell * 1.5) {
+            // Not for a ligature, which has all of its width at its first character and is as wide as its cells already.
+            offsets[a..b].fill(((room - natural) / 2.0) as f32);
+        }
+        // Marks keep their places in the character.
+        let mut pen = 0.0;
+        for k in a..b {
+            offsets[k] += pen - if k > a { room as f32 } else { 0.0 };
+            pen += raw.advances[k];
+            raw.advances[k] = if k == a { room as f32 } else { 0.0 };
+        }
+    }
+    raw.width = raw.advances.iter().map(|v| *v as f64).sum();
+    offsets
 }
 struct Entry {
     used: u64,
@@ -116,6 +141,9 @@ impl SharedText {
         assert_eq!(raw.advances.len(), units.len());
         assert_eq!(raw.glyphs.len(), units.len());
         assert_eq!(raw.faces.len(), units.len());
+        let cells = super::tree::face_cells(weight);
+        let digit = if cells == 0 || raw.width < 0.0 { 0.0 } else { cache.backend.shape(font, size, &[48]).width };
+        let offsets = if digit > 0.0 { into_cells(&mut raw, units, digit, cells) } else { Vec::new() };
         let mut prefix = Vec::with_capacity(units.len() + 1);
         prefix.push(0.0);
         let mut pen = 0.0;
@@ -134,13 +162,14 @@ impl SharedText {
             glyphs: raw.glyphs,
             faces: raw.faces,
             width: if raw.width < 0.0 { 0.0 } else { raw.width },
+            offsets,
         });
         // Four-way set associative LRU. Bound each set's payload independently
         // so eviction never scans the cache or evicts unrelated hot faces.
         const SET_BYTES: usize = 32 * 1024;
         const LONG_BYTES: usize = 8 * 1024 * 1024;
         let bytes = shape.units.capacity() * 2 + shape.prefix.capacity() * 8
-            + (shape.glyphs.capacity() + shape.faces.capacity()) * 4;
+            + (shape.glyphs.capacity() + shape.faces.capacity() + shape.offsets.capacity()) * 4;
         if bytes <= SET_BYTES {
             let bucket = &mut cache.slots[hash as usize % 1024];
             while bucket.len() >= 4 || bytes + bucket.iter().map(|e| e.bytes).sum::<usize>() > SET_BYTES {
@@ -186,7 +215,7 @@ impl Cache {
     fn font(&mut self, weight: u32) -> u32 {
         let italic = weight & super::tree::ITALIC_FACE;
         let family = super::tree::face_family(weight) << super::tree::FAMILY_FACE_SHIFT;
-        let numeric = (weight >> super::tree::NUMERIC_FACE_SHIFT & 7).min(5);
+        let numeric = if super::tree::face_cells(weight) > 0 { 0 } else { weight >> super::tree::NUMERIC_FACE_SHIFT & 7 };
         let w = (((weight & 4095) + 50) / 100).clamp(1, 9);
         let k = (w * 100) | italic | (numeric << super::tree::NUMERIC_FACE_SHIFT) | family;
         if let Some(&f) = self.fonts.get(&k) {
@@ -232,7 +261,7 @@ pub(crate) fn write(out: &mut Vec<TextGlyph>, s: &Shape, a: usize, b: usize, y: 
             out.push(TextGlyph {
                 face: s.faces[k],
                 glyph: s.glyphs[k],
-                x: (offset + s.prefix[k] - start + spaced) as f32,
+                x: (offset + s.prefix[k] - start + spaced) as f32 + s.offsets.get(k).copied().unwrap_or(0.0),
                 y,
             });
         }
@@ -330,6 +359,32 @@ mod tests {
             Shaped { width: units.len() as f64, advances: vec![1.0; units.len()], glyphs: vec![1; units.len()], faces: vec![1; units.len()] }
         }
         fn metrics(&mut self, _: u32, _: f64) -> Option<[f64; 3]> { None }
+    }
+
+    /// A font where digits are 8 wide, `中` 13, `→` 11, `─` 6 and a mark 0.
+    struct Uneven;
+    impl Backend for Uneven {
+        fn font(&mut self, _: u32) -> u32 { 1 }
+        fn shape(&mut self, _: u32, _: f64, units: &[u16]) -> Shaped {
+            let advances: Vec<f32> = units.iter().map(|u| match u { 0x4e2d => 13.0, 0x2192 => 11.0, 0x2500 => 6.0, 0x301 => 0.0, _ => 8.0 }).collect();
+            Shaped { width: advances.iter().sum::<f32>() as f64, advances, glyphs: units.iter().map(|u| *u as u32).collect(), faces: vec![7; units.len()] }
+        }
+        fn metrics(&mut self, _: u32, _: f64) -> Option<[f64; 3]> { None }
+    }
+    #[test]
+    fn in_cells_each_character_takes_whole_ones() {
+        let text = SharedText::alone(Uneven);
+        let glyphs = |s: &str, cells: u32| {
+            let units: Vec<u16> = s.encode_utf16().collect();
+            let shape = text.shape(&units, 13.0, 400 | (5 + cells) << crate::ui::tree::NUMERIC_FACE_SHIFT);
+            let mut out = vec![];
+            write(&mut out, &shape, 0, units.len(), 14.0, 0.0, 0.0);
+            (shape.width, out.iter().map(|g| (g.face, g.glyph, g.x, g.y)).collect::<Vec<_>>())
+        };
+        assert_eq!(glyphs("a→b", 1), (24.0, vec![(7, 97, 0.0, 14.0), (7, 0x2192, 6.5, 14.0), (7, 98, 16.0, 14.0)]));
+        assert_eq!(glyphs("中中", 2), (32.0, vec![(7, 0x4e2d, 1.5, 14.0), (7, 0x4e2d, 17.5, 14.0)]));
+        assert_eq!(glyphs("e\u{301}x", 1), (16.0, vec![(7, 101, 0.0, 14.0), (7, 0x301, 8.0, 14.0), (7, 120, 8.0, 14.0)]));
+        assert_eq!(glyphs("x─", 1), (16.0, vec![(7, 120, 0.0, 14.0), (7, 0x2500, 9.0, 14.0)]));
     }
 
     /// The shape of a text of some 1,800 characters and more is too long for a slot. Its layout and its caret geometry ask
