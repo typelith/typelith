@@ -1,6 +1,6 @@
 //! The title bar the window draws where the compositor offers no xdg-decoration (GNOME). Two subsurfaces of the
 //! content, whose size and coordinates stay the app's own: the bar above it, and behind it a clear frame whose rim
-//! resizes. A mouse and a finger act alike.
+//! resizes. A mouse and a finger act alike. An app that draws the title bar itself keeps the frame alone, on any compositor.
 use super::{MenuTag, Pool, Pump};
 use crate::linux::device_px;
 use wayland_client::protocol::{wl_shm, wl_subcompositor, wl_subsurface, wl_surface};
@@ -50,6 +50,19 @@ fn edges(w: f64, h: f64, x: f64, y: f64) -> u32 {
 enum Over {
     Bar,
     Frame,
+}
+
+/// Who draws the title bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum By {
+    Compositor,
+    Window,
+    App,
+}
+impl By {
+    fn bar(self) -> i32 {
+        if self == By::Window { BAR } else { 0 }
+    }
 }
 
 /// What a press or release asks of the compositor or the session.
@@ -119,6 +132,7 @@ impl Side {
 /// What the buffers on screen were painted from.
 #[derive(Clone, PartialEq, Eq)]
 struct Drawn {
+    by: By,
     size: (i32, i32),
     scale120: u32,
     title: String,
@@ -131,6 +145,7 @@ struct Drawn {
 pub(super) struct Bar {
     bar: Side,
     frame: Side,
+    by: By,
     maximized: bool,
     fullscreen: bool,
     active: bool,
@@ -155,19 +170,34 @@ impl Bar {
         viewporter: &wp_viewporter::WpViewporter,
         parent: &wl_surface::WlSurface,
         size: (i32, i32),
+        by: By,
         qh: &QueueHandle<Pump>,
     ) -> Self {
         let bar = Side::new(compositor, subcompositor, viewporter, parent, (0, -BAR), qh);
-        let frame = Side::new(compositor, subcompositor, viewporter, parent, (-EDGE, -BAR - EDGE), qh);
+        let frame = Side::new(compositor, subcompositor, viewporter, parent, (-EDGE, -EDGE - by.bar()), qh);
         frame.sub.place_below(parent);
         Bar {
-            bar, frame, maximized: false, fullscreen: false, active: false, floating: size,
+            bar, frame, by, maximized: false, fullscreen: false, active: false, floating: size,
             drawn: None, together: false, over: None, entered: 0, pressed: None, last_title_press: None,
         }
     }
     /// Points the bar takes above the content.
     pub(super) fn top(&self) -> i32 {
-        if self.fullscreen { 0 } else { BAR }
+        if self.fullscreen { 0 } else { self.height() }
+    }
+    fn height(&self) -> i32 {
+        self.by.bar()
+    }
+    pub(super) fn by(&self) -> By {
+        self.by
+    }
+    /// Another one draws the bar from now on. The content's size after it: a floating window keeps the content, any other its own size.
+    pub(super) fn hand_over(&mut self, by: By, now: (i32, i32)) -> (i32, i32) {
+        let window = now.1 + self.top();
+        self.by = by;
+        self.pressed = None;
+        self.frame.sub.set_position(-EDGE, -self.height() - EDGE);
+        if self.maximized || self.fullscreen { (now.0, (window - self.top()).max(1)) } else { now }
     }
     /// The states of an `xdg_toplevel.configure`.
     pub(super) fn states(&mut self, states: &[u8]) {
@@ -188,13 +218,13 @@ impl Bar {
     /// Repaints what differs from the buffers on screen.
     pub(super) fn update(&mut self, shm: &wl_shm::WlShm, qh: &QueueHandle<Pump>, size: (i32, i32), scale120: u32, title: &str, dark: bool, label: Option<Label>) {
         let next = Drawn {
-            size, scale120, title: title.to_owned(), dark,
+            by: self.by, size, scale120, title: title.to_owned(), dark,
             active: self.active, maximized: self.maximized, fullscreen: self.fullscreen,
         };
         if self.drawn.as_ref() == Some(&next) {
             return;
         }
-        let resized = self.drawn.as_ref().is_none_or(|d| (d.size, d.scale120, d.fullscreen) != (size, scale120, next.fullscreen));
+        let resized = self.drawn.as_ref().is_none_or(|d| (d.by, d.size, d.scale120, d.fullscreen) != (self.by, size, scale120, next.fullscreen));
         if resized && !self.together {
             self.together = true;
             for side in [&self.bar, &self.frame] { side.sub.set_sync(); }
@@ -202,17 +232,17 @@ impl Bar {
         let (w, h) = size;
         let scale = f64::from(scale120) / 120.;
         let mut done = true;
-        if next.fullscreen {
+        if next.fullscreen || self.by != By::Window {
             self.bar.hide();
         } else {
             let px = (device_px(w, scale120), device_px(BAR, scale120));
             done &= self.bar.show(shm, qh, (w, BAR), px, |data| paint(data, px, scale, &next, label));
         }
-        if next.fullscreen || next.maximized {
+        if next.fullscreen || next.maximized || self.by == By::Compositor {
             self.frame.hide();
         } else {
             // Clear all over: one pixel, stretched.
-            done &= self.frame.show(shm, qh, (w + 2 * EDGE, h + BAR + 2 * EDGE), (1, 1), |_| {});
+            done &= self.frame.show(shm, qh, (w + 2 * EDGE, h + self.by.bar() + 2 * EDGE), (1, 1), |_| {});
         }
         self.drawn = done.then_some(next);
     }
@@ -233,7 +263,7 @@ impl Bar {
     }
     fn edges_at(&self, x: f64, y: f64) -> u32 {
         let (w, h) = self.drawn.as_ref().map_or(self.floating, |d| d.size);
-        edges(f64::from(w + 2 * EDGE), f64::from(h + BAR + 2 * EDGE), x, y)
+        edges(f64::from(w + 2 * EDGE), f64::from(h + self.height() + 2 * EDGE), x, y)
     }
     fn width(&self) -> i32 {
         self.drawn.as_ref().map_or(self.floating.0, |d| d.size.0)
@@ -407,7 +437,7 @@ mod tests {
 
     #[test]
     fn a_long_title_stops_before_the_buttons() {
-        let d = Drawn { size: (200, 100), scale120: 120, title: "long".into(), dark: false, active: true, maximized: false, fullscreen: false };
+        let d = Drawn { by: By::Window, size: (200, 100), scale120: 120, title: "long".into(), dark: false, active: true, maximized: false, fullscreen: false };
         let mut data = vec![0; 200 * 30 * 4];
         paint(&mut data, (200, 30), 1., &d, Some(|_, w, h, _| vec![255; w * h]));
         let at = |x: usize| data[(15 * 200 + x) * 4];

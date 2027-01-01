@@ -199,6 +199,8 @@ pub mod AnimFlag {
     pub const HasVelocity: u32 = 2;
     /// ValueAnimate sends no ValueEnd (the write that scrollTo / scrollIntoView becomes on a bound container: no animateTo promise waits)
     pub const NoEnd: u32 = 4;
+    /// Animate on a scroll axis: `target` is a distance. The content moved under the viewport, so whatever moves the axis goes on from there
+    pub const Shift: u32 = 8;
 }
 
 pub mod CompositorEventKind {
@@ -347,6 +349,8 @@ pub mod InlineShapeKind {
     pub const Line: u32 = 2;
     /// Focus ring
     pub const Ring: u32 = 3;
+    /// A ground of text in cells: as Rect, with its edges on whole device pixels, where the next one begins.
+    pub const Cells: u32 = 4;
 }
 
 pub mod InlineLineStyle {

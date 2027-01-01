@@ -65,7 +65,7 @@ export type { InputFilter } from './text-input/filters.js';
 export { layoutFlowchart } from './graphics/layout-flowchart.js';
 export { layoutLatex } from './graphics/layout-math.js';
 export type { DiagramNode, DiagramEdge, FlowchartLayout, MathGlyph, MathPath, MathLayout } from './host/protocol/contract.js';
-export { renderSelected as render, renderScenes } from '#host';
+export { renderSelected as render, renderScenes, requestAnimationFrame, cancelAnimationFrame } from '#host';
 export type { WindowApp, WindowOptions, SceneFactory } from './window/surface.js';
 export type { LinkActivationService } from './interaction/link.js';
 export { variants } from './styling/variants.js';

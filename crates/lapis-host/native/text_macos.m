@@ -120,6 +120,13 @@ uint32_t lith_text_font(const char *family, uint32_t weight, uint32_t italic, ui
       d = CTFontDescriptorCreateWithAttributes((__bridge CFDictionaryRef)attrs);
     } else {
       CTFontRef sys = CTFontCreateUIFontForLanguage(ui_mono ? kCTFontUIFontUserFixedPitch : kCTFontUIFontSystem, 16.0, NULL);
+      // The fixed-pitch font is a named face (Menlo): traits in a descriptor made from it change nothing, its family has to be asked.
+      CTFontSymbolicTraits style = (weight >= 600 ? kCTFontBoldTrait : 0) | (italic ? kCTFontItalicTrait : 0);
+      CTFontRef styled = ui_mono && style != 0 ? CTFontCreateCopyWithSymbolicTraits(sys, 16.0, NULL, style, style) : NULL;
+      if (styled != NULL) {
+        CFRelease(sys);
+        sys = styled;
+      }
       CTFontDescriptorRef base = CTFontCopyFontDescriptor(sys);
       d = CTFontDescriptorCreateCopyWithAttributes(base, (__bridge CFDictionaryRef)attrs);
       CFRelease(base);

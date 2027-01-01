@@ -8,7 +8,7 @@ import { androidApplication, createAndroidBinding } from "@typelith/bindgen-andr
 import type { WindowLifecycle } from "@lapisui/core/window-runtime";
 import { JNI_TABLE } from "../gen/android.jni.gen.js";
 import { LapisContext, LapisWindow, installTransport } from "../gen/android.gen.js";
-import { mounted } from "./lifecycle.js";
+import { mounted, titleBar } from "./lifecycle.js";
 
 const ensureTransport = androidApplication(createAndroidBinding(JNI_TABLE, installTransport), () => LapisContext.application());
 
@@ -49,7 +49,7 @@ export function currentWindow(): Contract.AppWindow {
   };
   const close = async (): Promise<void> => window.close();
   return {
-    close, [Symbol.asyncDispose]: close,
+    close, [Symbol.asyncDispose]: close, ...titleBar(window),
     events: () => events(window),
     onCloseRequested: handler => window.guard(handler),
     async setTitle(title) {

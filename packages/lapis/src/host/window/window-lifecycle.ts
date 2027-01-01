@@ -11,6 +11,9 @@ export type LifecycleEvent = CloseRequest | { type: 'focus' | 'blur' | 'resize' 
 /** Something the user did outside the window, with the token the desktop gave for it (Wayland, X11 startup notification). */
 export interface UserAction { readonly activationToken?: string }
 
+/** Who draws the title bar, and what an app that draws it asks of the window. The numbers are those of `title_bar` in crates/lapis. */
+export const TITLE_BAR = { system: 0, app: 1, move: 2, minimize: 3, maximize: 4, menu: 5 } as const;
+
 export class WindowLifecycle {
   private readonly guards = new Set<(request: CloseRequest) => void>();
   private readonly observers = new Set<(event: LifecycleEvent) => void>();
@@ -20,12 +23,15 @@ export class WindowLifecycle {
   private nativeHandle: (() => bigint) | undefined;
   private title: ((title: string) => boolean) | undefined;
   private front: ((action?: UserAction) => boolean) | undefined;
+  private bar: ((ask: number) => boolean) | undefined;
 
-  bind(commit: () => void, nativeHandle?: () => bigint, setTitle?: (title: string) => boolean, activate?: (action?: UserAction) => boolean): void {
+  bind(commit: () => void, nativeHandle?: () => bigint, setTitle?: (title: string) => boolean, activate?: (action?: UserAction) => boolean,
+    titleBar?: (ask: number) => boolean): void {
     this.commit = commit;
     this.nativeHandle = nativeHandle;
     this.title = setTitle;
     this.front = activate;
+    this.bar = titleBar;
   }
   get mounted(): boolean { return this.commit !== undefined; }
   get closing(): AbortSignal {
@@ -40,6 +46,8 @@ export class WindowLifecycle {
   setTitle(title: string): boolean { return this.title?.(title) ?? false; }
   /** Brings the window to the front after a user action; without one it only asks for attention. False where the platform cannot. */
   activate(action?: UserAction): boolean { return this.front?.(action) ?? false; }
+  /** False where the title bar stays the desktop's. */
+  titleBar(ask: keyof typeof TITLE_BAR): boolean { return this.bar?.(TITLE_BAR[ask]) ?? false; }
   /** The window gained or lost the focus, or has a new size. */
   notify(type: 'focus' | 'blur' | 'resize'): void {
     for (const observe of [...this.observers]) observe({ type });

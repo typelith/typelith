@@ -649,6 +649,8 @@ function applyClass(p: StyleProps, cls: string, out: TokenOut): boolean {
     // font-variant-numeric: record field, same on all targets (one property, later wins)
     case "tabular-nums": case "lining-nums": case "oldstyle-nums": case "proportional-nums": case "slashed-zero": case "normal-nums":
       setField(p, "fontVariantNumeric", FONT_VARIANT_NUMERIC[cls === "normal-nums" ? "normal" : cls]!); return true;
+    // The native grid fixes digit widths, so it shares the numeric variant field (ui/font_key.rs NUMERIC_CELLS).
+    case "cells-1": case "cells-2": setField(p, "fontVariantNumeric", cls === "cells-1" ? 6 : 7); return true;
     // overflow: one field per axis, normalized after merging by CSS computed-value rules (UiStyle.finish in uistyle.ts: if one axis is not visible,
     // the other's visible becomes auto; an axis with auto is a scroll container, the hidden axis is locked; both hidden only clips)
     case "overflow-auto": case "overflow-scroll": setField(p, "overflowX", OVERFLOW.auto); setField(p, "overflowY", OVERFLOW.auto); return true;

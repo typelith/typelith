@@ -454,6 +454,14 @@ impl LapisCompositor {
         let _ = title;
         false
     }
+    /// Who draws the title bar (0 the desktop, 1 the app), and what an app that draws it asks of the window: 2 the held pointer moves
+    /// it, 3 minimize, 4 maximize or back, 5 the desktop's menu of the window. False without a window, and where the title bar stays the desktop's.
+    pub fn title_bar(&self, ask: f64) -> bool {
+        #[cfg(target_os = "linux")]
+        if let (Some(session), Some(ask)) = (&self.session, lapis_host::linux::TitleBar::from_index(ask as u32)) { return session.title_bar(ask); }
+        let _ = ask;
+        false
+    }
     /// Brings the window to the front after a user action, whose activation token is `token` (empty: none was given); without one it
     /// only asks for attention. False without a window, and where the platform or the display has no way to do it.
     pub fn activate(&self, user_action: bool, token: String) -> bool {

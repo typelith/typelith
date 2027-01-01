@@ -56,6 +56,10 @@ impl InlineLayers {
                     let r = [s.a, s.b, s.c, s.d].map(|v| v.max(0.0) * k);
                     out.rect([x0, y0, x1, y1], r, s.color, o, 0.0);
                 }
+                InlineShapeKind::Cells => {
+                    let edge = |v: f32| (v + 0.5).floor();
+                    out.rect([edge(x0), edge(y0), edge(x1), edge(y0 + ky * s.h)], [0.0; 4], s.color, o, 0.0);
+                }
                 InlineShapeKind::Line => {
                     let thick = (ky * s.h).round().max(1.0);
                     let top = y0.round();

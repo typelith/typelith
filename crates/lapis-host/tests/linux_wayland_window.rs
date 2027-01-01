@@ -587,6 +587,89 @@ fn a_window_nobody_decorates_has_a_title_bar_of_its_own() {
     window.close();
 }
 
+/// An app that draws the title bar has the whole window: the bar is gone, the rim still resizes, and the app's own pointer moves it.
+#[test]
+#[ignore = "NOT RUN: no libwayland-client.so.0 on the gate hosts: cargo test -p lapis-host --test linux_wayland_window -- --ignored --test-threads=1"]
+fn an_app_may_draw_the_title_bar() {
+    use lapis_host::linux::TitleBar;
+    let mut server = Fake::start("a", [WINDOW.to_vec(), SUBSURFACES.to_vec()].concat(), POINTER);
+    let session = Arc::new(lapis_host::session::WindowHostEndpoint::default());
+    let _scope = lapis_host::session::enter(session.clone());
+    let window = server.open(296, 200);
+    let [content, bar, frame] = server.surfaces();
+    assert!(window.title_bar(TitleBar::App));
+    assert_eq!(server.request("xdg_surface", 3, 1), [0, 0, 296, 200]);
+    assert_eq!(server.request("wl_subsurface", 1, 2), [negative(8), negative(8)]);
+    assert_eq!(window.device_size(), Some((296, 200)));
+    until("one more picture", || window.take_exposed().then_some(()));
+    // The bar shows no buffer any more.
+    until("the bar to go", || {
+        let log = server.log.lock().unwrap();
+        log.requests.iter().rfind(|r| (r.1, r.2) == (bar, 1)).is_some_and(|r| r.3[0] == 0).then_some(())
+    });
+
+    // The press is the app's; the window moves with its serial, and the app's button is let go.
+    server.press(content, 100, 10, BTN_LEFT, 1000);
+    let mut seen = Vec::new();
+    let mut heard = |phase| until(&format!("pointer phase {phase}"), || {
+        seen.extend(drain_inputs().into_iter().map(|i| i.kind));
+        seen.contains(&phase).then_some(())
+    });
+    heard(lapis_host::IN_DOWN);
+    assert!(server.requests("xdg_toplevel", 5).is_empty());
+    window.title_bar(TitleBar::Move);
+    assert_eq!(server.request("xdg_toplevel", 5, 0)[1], 10);
+    heard(lapis_host::IN_CANCEL);
+    window.title_bar(TitleBar::Menu);
+    assert_eq!(server.request("xdg_toplevel", 4, 0)[2..], [100, 10]);
+
+    window.title_bar(TitleBar::Maximize);
+    server.request("xdg_toplevel", 9, 0);
+    server.configure(800, 600, &[1, 4]);
+    until("the whole window", || (window.device_size() == Some((800, 600))).then_some(()));
+    assert_eq!(server.request("xdg_surface", 3, 2), [0, 0, 800, 600]);
+    window.title_bar(TitleBar::Maximize);
+    server.request("xdg_toplevel", 10, 0);
+    server.configure(0, 0, &[4]);
+    until("the size from before", || (window.device_size() == Some((296, 200))).then_some(()));
+    window.title_bar(TitleBar::Minimize);
+    server.request("xdg_toplevel", 13, 0);
+
+    // The bottom right corner of a frame without a bar.
+    server.press(frame, 296 + 10, 200 + 10, BTN_LEFT, 2000);
+    assert_eq!(server.request("xdg_toplevel", 6, 0)[2], 10);
+
+    // Back while maximized: the window keeps its size, and the content makes room.
+    server.configure(800, 600, &[1, 4]);
+    until("the whole window", || (window.device_size() == Some((800, 600))).then_some(()));
+    window.title_bar(TitleBar::System);
+    until("room for the bar", || (window.device_size() == Some((800, 570))).then_some(()));
+    window.close();
+    assert!(!window.title_bar(TitleBar::App));
+}
+
+/// A compositor that decorates is told that the app does, and gets its bar back.
+#[test]
+#[ignore = "NOT RUN: no libwayland-client.so.0 on the gate hosts: cargo test -p lapis-host --test linux_wayland_window -- --ignored --test-threads=1"]
+fn an_app_may_draw_the_title_bar_where_the_compositor_does() {
+    use lapis_host::linux::TitleBar;
+    let mut server = Fake::start("d", [WINDOW.to_vec(), SUBSURFACES.to_vec(), vec![("zxdg_decoration_manager_v1", 1)]].concat(), POINTER);
+    let session = Arc::new(lapis_host::session::WindowHostEndpoint::default());
+    let _scope = lapis_host::session::enter(session.clone());
+    let window = server.open(296, 200);
+    let mode = |n| server.request("zxdg_toplevel_decoration_v1", 1, n);
+    assert_eq!(mode(0), [2]);
+    window.title_bar(TitleBar::App);
+    assert_eq!((mode(1), server.request("xdg_surface", 3, 0)), (vec![1], vec![0, 0, 296, 200]));
+    let frame = server.surfaces()[2];
+    server.press(frame, 2, 2, BTN_LEFT, 1000);
+    assert_eq!(server.request("xdg_toplevel", 6, 0)[2], 5);
+    window.title_bar(TitleBar::System);
+    assert_eq!(mode(2), [2]);
+    assert_eq!(window.device_size(), Some((296, 200)));
+    window.close();
+}
+
 /// The bar's new size, the window geometry and the acknowledgement all go with the content's picture of that size: with an
 /// old picture they would show a bar that is wider or narrower than its window.
 #[test]

@@ -9,6 +9,7 @@ import type { App } from './runtime/runtime.js';
 import type { Element } from './dom/dom-types.js';
 import type { RenderOptions } from './window/window.js';
 export { NativeHost, NativeElement, iconNames } from './host/native/adapter.js';
+export { requestAnimationFrame, cancelAnimationFrame } from './host/window/raf.js';
 export { parseColor, keyframes } from './styling/native-style.js';
 export function renderNative(fn:()=>Child,target:number,options?:RenderOptions):App{return renderHost(fn,new NativeHost(target),target,options);}
 export function nativeNode(element:Element):number {if(!(element instanceof NativeElement))throw new TypeError('Expected a native Lapis element');return element.node;}

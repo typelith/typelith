@@ -46,6 +46,10 @@ impl Window {
         self.inner.set_title(title)
     }
     #[cfg(feature = "rt")]
+    pub fn title_bar(&self, ask: linux::TitleBar) -> bool {
+        self.inner.title_bar(ask)
+    }
+    #[cfg(feature = "rt")]
     pub fn activate(&self, action: Option<&str>) -> bool {
         self.inner.activate(action)
     }

@@ -106,6 +106,28 @@ test("a platform that takes no title says so", async () => {
   } finally { delete surfaceOwners.primary; }
 });
 
+test("an app that draws its own title bar asks the window; elsewhere it is told that it cannot", async () => {
+  const lifecycle = new WindowLifecycle();
+  surfaceOwners.primary = { lifecycle };
+  const asked = [];
+  let can = true;
+  lifecycle.bind(() => lifecycle.finish(), undefined, undefined, undefined, ask => { asked.push(ask); return can; });
+  try {
+    const win = currentWindow();
+    await win.setTitleBar("app");
+    await win.beginMove();
+    await win.minimize();
+    await win.toggleMaximize();
+    await win.showMenu();
+    await win.setTitleBar("system");
+    assert.deepEqual(asked, [1, 2, 3, 4, 5, 0]);
+    can = false;
+    await assert.rejects(win.setTitleBar("app"), { code: "UNSUPPORTED_OS" });
+    lifecycle.bind(() => lifecycle.finish());
+    await assert.rejects(win.beginMove(), { code: "UNSUPPORTED_OS" });
+  } finally { delete surfaceOwners.primary; }
+});
+
 test("activate passes the user action on, and says where the platform cannot do it", async () => {
   const { currentWindow: linuxWindow } = await import("../src/host/linux.ts");
   const lifecycle = new WindowLifecycle();

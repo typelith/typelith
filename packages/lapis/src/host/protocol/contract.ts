@@ -136,6 +136,9 @@ export abstract class MountHost<N> extends Host<N> {
   /** A value only the accessibility semantics read; hosts
    *  without semantics (the Web host, whose DOM keeps author attributes only) leave it out. `null` clears it. */
   setSemanticHint?(node: N, name: string, value: string | null): void;
+  /** The content of a scroll container moved by this much under its viewport: added to where it stands when that is drawn, under a
+   *  finger, a deceleration or an animation, which go on. A host without it takes the new position as `scrollTo` does. */
+  shiftScroll?(node: N, dx: number, dy: number): void;
   abstract dispose(): void;
 }
 /** Placement of an anchored node: side of the target, alignment along it, gap to it, minimum distance to the window edges, and

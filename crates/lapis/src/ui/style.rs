@@ -854,7 +854,7 @@ impl Ui {
         }
         let mut numeric = fk_numeric(fk0) as u64;
         if (s.mask4 & T_FONTVARIANTNUMERIC) != 0 {
-            numeric = s.font_variant_numeric.min(5) as u64;
+            numeric = s.font_variant_numeric.min(7) as u64;
         }
         if (s.mask4 & T_TEXTDECORATION) != 0 && s.text_decoration != 0 {
             decor |= 1 << (s.text_decoration.min(3) - 1);

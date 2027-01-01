@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     transport::Transport,
-    wire::{AnimateRec, Motion, Prop},
+    wire::{AnimFlag, AnimateRec, Motion, Prop},
 };
 use std::{collections::HashMap, sync::Arc};
 #[derive(Clone)]
@@ -17,11 +17,15 @@ struct Request {
     into_view: bool,
     /// a `scrollBy`: the next one steps from its target
     relative: bool,
+    /// The content moved by `target`: added to wherever the axis is when the scene arrives, which may be further than was read here.
+    shift: bool,
     axes: u32,
     target: [f64; 2],
     align: [u32; 2],
     smooth: bool,
 }
+/// Among the axes of `scroll_to`: see `Request::shift`.
+const SHIFT: u32 = 4;
 /// Boxes are kept in scroll-content coordinates, with generation-tagged handles.
 /// Selection happens at the next submission using the *current* presented scroll,
 /// so wheel scrolling between layouts does not pin the previously visible row.
@@ -189,6 +193,9 @@ impl ScrollState {
             return 0.0;
         }
         if let Some(offset) = self.pending.get(&h).and_then(|p| p[k]) { return offset; }
+        self.submitted(h, k, transport)
+    }
+    fn submitted(&self, h: i64, k: usize, transport: Option<&Transport>) -> f64 {
         let Some(t) = transport else { return 0.0 };
         let (row, scene) = t.presented_node_in(h);
         match self.sent.get(&h).and_then(|s| s[k]) {
@@ -230,9 +237,14 @@ impl ScrollState {
         if !is_scroller(ui, h) {
             return;
         }
-        let axes = axes & 3;
+        let (shift, axes) = (axes & SHIFT != 0, axes & 3);
         for (k, t) in target.iter_mut().enumerate() {
             if axes & (1 << k) != 0 {
+                if shift {
+                    let to = clamp_scroll(self.current(h, k, transport) + *t, limit(ui, h, k, transport));
+                    self.pending.entry(h).or_insert([None; 2])[k] = Some(to);
+                    continue;
+                }
                 if relative {
                     // steps add up until a layout has the content they step into
                     let asked = self.requests.iter().rev().find(|r| r.handle == h && r.relative && r.axes & (1 << k) != 0);
@@ -246,6 +258,7 @@ impl ScrollState {
             handle: h,
             into_view: false,
             relative,
+            shift,
             axes,
             target,
             align: [0; 2],
@@ -265,6 +278,7 @@ impl ScrollState {
                 handle: h,
                 into_view: true,
                 relative: false,
+                shift: false,
                 axes: 3,
                 target: [0.0; 2],
                 align: [inline, block],
@@ -289,6 +303,8 @@ impl ScrollState {
                 axes.iter().flatten().any(|&(_, sent)| scene < sent && sent < seq)
             }));
         }
+        // Where the axes are after the requests before.
+        let mut done: HashMap<(i64, usize), f64> = HashMap::new();
         for q in requests {
             if !ui.valid(q.handle) {
                 continue;
@@ -306,11 +322,13 @@ impl ScrollState {
                 }
                 for k in 0..2 {
                     if q.axes & (1 << k) != 0 {
-                        self.pending.entry(q.handle).or_insert([None; 2])[k] =
-                            Some(clamp_scroll(q.target[k], limit(ui, q.handle, k, transport)));
+                        let from = if q.shift { done.get(&(q.handle, k)).copied().unwrap_or_else(|| self.submitted(q.handle, k, transport)) } else { 0. };
+                        let to = clamp_scroll(from + q.target[k], limit(ui, q.handle, k, transport));
+                        done.insert((q.handle, k), to);
+                        self.pending.entry(q.handle).or_insert([None; 2])[k] = Some(to);
                     }
                 }
-                self.send(&mut out, q.handle, q.axes, q.smooth, seq, &sent);
+                self.send(&mut out, q.handle, q.axes, q.smooth, q.shift.then_some(q.target), seq, &sent);
             } else {
                 let mut pos = [0.0; 2];
                 let b = ui.node_box(q.handle);
@@ -339,7 +357,7 @@ impl ScrollState {
                             self.pending.entry(p).or_insert([None; 2])[k] = Some(n);
                             pos[k] -= n;
                         }
-                        self.send(&mut out, p, 3, q.smooth, seq, &sent);
+                        self.send(&mut out, p, 3, q.smooth, None, seq, &sent);
                     }
                     c = p;
                 }
@@ -355,6 +373,7 @@ impl ScrollState {
         h: i64,
         axes: u32,
         smooth: bool,
+        shift: Option<[f64; 2]>,
         seq: u64,
         sent: &impl Fn(i64) -> bool,
     ) {
@@ -376,7 +395,8 @@ impl ScrollState {
                 out.push(Command::Animate(AnimateRec {
                     id: group_id(h as u32),
                     prop: if k == 0 { Prop::ScrollX } else { Prop::ScrollY },
-                    target: val.unwrap_or(0.0) as f32,
+                    target: shift.map_or(val.unwrap_or(0.0), |by| by[k]) as f32,
+                    flags: if shift.is_some() { AnimFlag::Shift } else { 0 },
                     motion: if smooth {
                         motion_params::curve(300.0, 0.25, 0.1, 0.25, 1.0)
                     } else {
@@ -525,6 +545,22 @@ mod anchoring_tests {
         assert_eq!(s.current(root, 1, Some(&t)), 30., "the user goes on from there");
         s.flush(&ui, root, Some(&t), |_| true);
         assert!(s.sent.is_empty());
+    }
+    /// The compositor is ahead of what is read here: it gets the distance, and what is read is where that leads from the last frame.
+    #[test]
+    fn content_that_moved_is_sent_as_a_distance() {
+        let (ui, root, _, mut s) = fixture(0);
+        let sent = |s: &mut ScrollState| -> Vec<(u32, f32)> {
+            s.flush(&ui, root, None, |_| true).iter().map(|c| match c { Command::Animate(a) => (a.flags, a.target), _ => panic!() }).collect()
+        };
+        s.scroll_to(&ui, None, root, [0., 30.], 2 | SHIFT, false, false);
+        s.scroll_to(&ui, None, root, [0., 12.], 2 | SHIFT, false, false);
+        assert_eq!(s.current(root, 1, None), 42.);
+        assert_eq!(sent(&mut s), [(AnimFlag::Shift, 30.), (AnimFlag::Shift, 12.)]);
+        s.scroll_to(&ui, None, root, [0., 50.], 2, false, false);
+        s.scroll_to(&ui, None, root, [0., -20.], 2 | SHIFT, false, false);
+        assert_eq!(s.current(root, 1, None), 30.);
+        assert_eq!(sent(&mut s), [(0, 50.), (AnimFlag::Shift, -20.)]);
     }
     /// The compositor thread stops for 5 ms in the middle of each frame it publishes.
     #[test]

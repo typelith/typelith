@@ -696,6 +696,7 @@ test('font-variant-numeric: record field, conflicts, later-wins, Web CSS, no nat
   const merge = (a, b) => { const d = { ...props(a) }; mergeProps(d, props(b)); return d; };
   assert.equal(merge('tabular-nums', 'normal-nums').fontVariantNumeric, 0);
   assert.equal(merge('oldstyle-nums', 'italic').fontVariantNumeric, 4);
+  assert.deepEqual([props('cells-1').fontVariantNumeric, props('cells-2').fontVariantNumeric], [6, 7], 'the grid of a terminal');
   const ctx = createContext();
   tx('const v=<View class={["tabular-nums", on.value && "slashed-zero", "hover:oldstyle-nums"]}/>;', ctx);
   const css = ctx.cssModule();

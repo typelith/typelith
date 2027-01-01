@@ -39,6 +39,12 @@ impl<T: Copy> Answers<T> {
         drop(s);
         self.session.expect_size();
     }
+    /// The event thread: changes what the pictures still to come will answer. False when none is waited for.
+    pub fn revise(&self, change: impl Fn(&mut T)) -> bool {
+        let mut s = self.state.lock();
+        s.owed.iter_mut().for_each(|(_, _, answer)| change(answer));
+        !s.owed.is_empty()
+    }
     /// A size is still without its picture.
     pub fn owing(&self) -> bool {
         !self.state.lock().owed.is_empty()
