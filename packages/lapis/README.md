@@ -44,6 +44,8 @@ This is the reference of the API of this package and of `@lapisui/primitives`. S
 | `render(fn, target, options?): App` | On the Web, target is a DOM element; options takes a theme object, initial window data (`window`) and `links: { activate(href) { … } }`, which takes over link clicks that were not cancelled. App has `refresh()`, `dispose()` / `using` (removes the tree at once, no exit animations) and `await using` (waits for async cleanup). |
 | `render(fn, options?): WindowApp` | Natively it opens a window, 800 × 600 by default. `await app.nextFrame()` waits for the next frame, `app.close()` closes the window, `await app.closed` waits for the end of the frame loop. |
 | `renderScenes(id => () => <App scene={id} />, options)` | Several UIKit scenes, each with its own root. |
+| `requestAnimationFrame(callback): number` | Run the callback once with the next frame's time in milliseconds and return a handle. |
+| `cancelAnimationFrame(handle)` | Cancel a pending frame callback. |
 | `View`, `Text`, `Image`, `Icon`, `Input`, `TextArea`, `Scroll`, `Link`, `Path` | Element functions, see "Elements". There is no built-in Button; `@lapisui/primitives` has one. |
 | `Show({when, keyed?, exitMode?, onExited?, children})` | Shows children while `when` is truthy. A function child receives a signal of the value; with `keyed` a changed value mounts it anew. A trailing `<Else>` is shown otherwise. |
 | `Switch({exitMode?, children})`, `Match({when, keyed?, children})`, `Else` | The first truthy Match, else the trailing `<Else>`. Match must be a direct child. |

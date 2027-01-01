@@ -141,6 +141,8 @@ Common props are `class`, `style`, `ref`, `use`, `id`, `role`, `tabIndex`, `aria
 
 `refresh()` rebuilds every mounted root; `app.refresh()` rebuilds one. State outside the tree (modules, history) survives. Use it for rare, explicit switches such as the display language.
 
+Import `requestAnimationFrame` and `cancelAnimationFrame` from `@lapisui/core` to schedule work before drawing. `requestAnimationFrame(callback)` calls the callback once with the next frame’s time in milliseconds and returns a handle you can pass to `cancelAnimationFrame(handle)`. The Web uses the browser’s frame functions, native apps use the Lapis frame clock, and Node uses a 16 ms timer with `performance.now()`.
+
 ## Assets
 
 An imported asset is a URI string. The same source works on the Web and natively, where a release build carries the asset inside the executable.

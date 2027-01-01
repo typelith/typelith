@@ -29,10 +29,20 @@ import { registerFrameRequester, motionValue, type MotionValue } from '../../mot
 import { currentWindowKeys, type WindowKeyEvent, type WindowKeys } from '../input/window-keys.js';
 import { WebFieldFilters, webFieldAttribute } from './web-input.js';
 import type { ImageSource } from '../../graphics/assets.js';
-registerFrameRequester(callback => {
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(callback);
-  else setTimeout(() => callback(performance.now()), 16);
-});
+
+/** Run the callback once with the next frame's time in milliseconds and return a handle. */
+export function requestAnimationFrame(callback: (time: number) => void): number {
+  if (typeof globalThis.requestAnimationFrame === 'function') return globalThis.requestAnimationFrame(callback);
+  return Number(setTimeout(() => callback(performance.now()), 16));
+}
+
+/** Cancel a pending frame callback. */
+export function cancelAnimationFrame(handle: number): void {
+  if (typeof globalThis.cancelAnimationFrame === 'function') globalThis.cancelAnimationFrame(handle);
+  else clearTimeout(handle);
+}
+
+registerFrameRequester(requestAnimationFrame);
 function setCss(node:BrowserNode,key:string,value:string):void {
   const style=node.style as unknown as {setProperty?:(key:string,value:string)=>void;removeProperty?:(key:string)=>void};
   if(value===''&&style.removeProperty)style.removeProperty(key);else if(style.setProperty)style.setProperty(key,value);else node.style[key]=value;
