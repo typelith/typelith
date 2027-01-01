@@ -37,7 +37,7 @@ Programs: `tests/trace/own/dev-await-tuple-length.ts`.
 
 ### #2 There is no prototype chain
 
-`Object.getPrototypeOf` does not exist. `key in obj` sees own data members, the methods, accessors and `constructor` of the class, inherited ones included, the methods of an array, and `call`, `apply` and `bind` of a function. It does not see the members of `Object.prototype`: `"toString" in { a: 1 }` is `false`, and so is `"toLocaleString"` for an array. Static accessors of a class are fixed and cannot be deleted.
+`Object.getPrototypeOf` does not exist. `key in obj` sees own data members, the methods, accessors and `constructor` of the class, inherited ones included, the methods of an array, and `call`, `apply` and `bind` of a function. It does not see the members of `Object.prototype`: `"toString" in { a: 1 }` is `false`, and so is `"toLocaleString"` for an array. No object has `__proto__`, `__defineGetter__`, `__defineSetter__`, `__lookupGetter__` or `__lookupSetter__`: a read gives `undefined`, and a call throws a `TypeError`. Static accessors of a class are fixed and cannot be deleted.
 
 Programs: `tests/trace/own/dev-in-no-prototype.ts`, `tests/trace/own/okread-presence.ts`.
 

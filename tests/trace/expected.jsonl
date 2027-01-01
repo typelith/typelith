@@ -330,7 +330,6 @@
 {"name":"own/dev-finalization-exit","src":"02264f9df07a2b4b","exit":0,"deviation":true}
 {"name":"own/dev-finalization-registry","src":"1778015d3d7932fc","exit":0,"deviation":true}
 {"name":"own/dev-generator-missing-next","src":"0ac93f1de62bfc47","exit":0,"deviation":true}
-{"name":"own/dev-in-no-prototype","src":"97a9c00e3f129e87","exit":0,"deviation":true}
 {"name":"own/dev-intl-datetime-data","src":"57a7e25ff7fb3d70","exit":0,"deviation":true}
 {"name":"own/dev-intl-locale-fallback","src":"1fa1542295f50bea","exit":0,"deviation":true}
 {"name":"own/dev-intl-number-data","src":"71ed5b4b8d096799","exit":0,"deviation":true}
@@ -1590,3 +1589,4 @@
 {"name":"own/class-value-names","src":"4ab09d458499e223","exit":0}
 {"name":"own/deleted-property-uncovers","src":"375a4cd31541f9a8","exit":0}
 {"name":"own/deviation-plain-constructor","src":"d9cec4c7d6794bfe","exit":0,"deviation":true}
+{"name":"own/dev-in-no-prototype","src":"ac43a1bff57cf6e4","exit":0,"deviation":true}

@@ -11,7 +11,7 @@ import { stopping } from './support/process-group.mjs';
 
 // A union of class receivers makes `r.run()` a selector call (an interface member, an optional member or a getter reads the
 // property and calls the closure instead). v1 never calls `.run`, so the patch's `run` selector is fresh and its stub
-// always goes through lith_cg_call_member, which reads the property by name: a method (callable), a genuinely missing
+// reads the property by name: a method (callable), a genuinely missing
 // property (`declare` emits no field), and an own property planted through a computed-key write (5 and null; TS cannot
 // type them and a typed field slot would reject them at the store). Node runs the same source for the expected line.
 const PRELUDE = `class Runner { run(): number { return 7; } }

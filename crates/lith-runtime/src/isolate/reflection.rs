@@ -53,26 +53,7 @@ unsafe fn builtin_property(
             _ => (),
         }
     }
-    let ty = ty?;
-    if ty.kind == ObjectKind::Closure {
-        let function = ty.function.as_ref()?;
-        if length {
-            // a bound function carries its own length (object/ext.rs)
-            return Some(Value::number(f64::from(ext::bound_length(heap, object).unwrap_or(function.length))));
-        }
-        if is_text(name, b"name") {
-            // a bound function carries its own name too
-            if let Some(bound) = ext::bound_name(heap, object) {
-                return Some(bound);
-            }
-            return Some(if function.name.0.is_null() {
-                VAL_UNDEFINED
-            } else {
-                function.name.value()
-            });
-        }
-    }
-    None
+    ext::function_own(heap, object, ty?, name)
 }
 /// `constructor` of a class instance or of a class value: inherited, so it has no member row. Dictionaries and object literals
 /// have no prototype.

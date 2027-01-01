@@ -37,9 +37,11 @@ test('H2 existing dispatch and write tables have byte-identical entry, switch an
     const hit = ir => ir.slice(0, ir.indexOf(write ? '\nmiss:' : '\nnonobj:'));
     assert.match(hit(hot), /switch i32 %tid, label %miss \[ i32 32,/);
     assert.equal(hit(hot), hit(cold));
-    assert.doesNotMatch(cold, /lith_cg_(call_member|set_property)|%patched/);
+    assert.doesNotMatch(cold, /lith_cg_set_property|%patched/);
+    // A call asks the metadata of the receiver in every dev table, so that of a patched type needs no code of its own.
+    if (!write) { assert.equal(hot, cold); continue; }
     assert.match(hot, /miss:\n  %base = load i32, ptr @"lith_type_count", align 4\n  %patched = icmp uge i32 %tid, %base\n  br i1 %patched, label %dynamic, label %original/);
-    assert.match(hot, write ? /call i32 @"lith_cg_set_property"/ : /call i64 @"lith_cg_call_member"/);
+    assert.match(hot, /call i32 @"lith_cg_set_property"/);
   }
 });
 
@@ -49,7 +51,6 @@ test('H2 new selectors are runtime stubs with flat and spread arguments and no o
   const adapters = emitHotAdapters(root);
   const ir = root.finish('').llText;
   verify(ir);
-  assert.match(ir, /call i64 @lithrt_object_get_property/);
   assert.match(ir, /call i32 @lithrt_object_set/);
   const unit = new UnitBuilder('patch', rt, { dev: true, remote: true });
   for (const [argc, spread] of [[0, false], [2, false], [2, true]]) {
@@ -57,27 +58,31 @@ test('H2 new selectors are runtime stubs with flat and spread arguments and no o
   }
   for (const kind of ['get', 'set', 'has']) unit.useProp(kind, 'fresh', sym.prop(kind, 'fresh'));
   const added = [];
-  emitPatchSelectors(unit, unit.symbolTable(), () => false, added);
+  emitPatchSelectors(unit, input, unit.symbolTable(), () => false, added);
   const patch = unit.finish('').llText;
   verify(patch);
   assert.equal(added.length, 6);
+  assert.match(patch, /call i64 @lithrt_object_get_property/);
   assert.doesNotMatch(patch, /switch i32 %tid|lith_type_count/);
   for (const name of adapters) assert.ok(patch.includes('call ' + (name.endsWith('property') ? 'i32' : 'i64') + ' @"' + name + '"'));
 });
 
-test('A01 the member-call adapter calls the property value through the checked boxed call, never lith_cg_call', () => {
+test('A01 a call of a new selector goes through the checked boxed call, never lith_cg_call', () => {
   const rt = checkoutRtBindings();
-  // Root and dispatch tables in one unit: the adapter's reference must agree with the definitions next to it.
+  const patch = new UnitBuilder('patch', rt, { dev: true, remote: true });
+  patch.useDispatch('fresh', 1, sym.dispatch('fresh', 1, false), false);
+  emitPatchSelectors(patch, input, patch.symbolTable(), () => false, []);
+  const body = patch.finish('').llText;
+  verify(body);
+  assert.match(body, /%\S+ = call i64 @lithrt_object_get_property\(/);
+  assert.match(body, /call i64 @"lith_cg_call_value"\(ptr %iso, i64 %\S+, i64 %self, ptr %\S+, i32 1\)/);
+  assert.ok(!body.includes(`${llGlobal(CG_CALL)}(`), 'the NaN-boxed property never reaches the ClosureObject* entry');
+  // Root and dispatch tables in one unit: the exported reference must agree with the definition next to it.
   const unit = new UnitBuilder('root', rt, { dev: true, hot: true });
   closureCallFn(unit, input);
   emitHotAdapters(unit);
   const ir = unit.finish('').llText;
   verify(ir);
-  const adapter = ir.slice(ir.indexOf('define hidden i64 @"lith_cg_call_member"'));
-  const body = adapter.slice(0, adapter.indexOf('\n}'));
-  assert.match(body, /%fn = call i64 @lithrt_object_get_property\(/);
-  assert.ok(body.includes(`call i64 ${llGlobal(CG_CALL + '_value')}(ptr %iso, i64 %fn, i64 %self, ptr %argv, i32 %argc)`), body);
-  assert.ok(!body.includes(`${llGlobal(CG_CALL)}(`), 'the NaN-boxed %fn never reaches the ClosureObject* entry');
   // The boxed entry is shared by the root image, so it is hidden rather than internal; it rejects non-closures first.
   assert.match(ir, /define hidden i64 @"lith_cg_call_value"\(ptr %iso, i64 %self,/);
   // A separate root unit (the real layout) declares it with the same boxed signature and still accepts the real

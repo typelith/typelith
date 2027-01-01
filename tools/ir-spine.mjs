@@ -54,6 +54,7 @@ import { lowerProgramDev } from "../packages/compiler/src/mir/pipeline/dev-pipel
 import { releaseLowering } from "../packages/compiler/src/mir/pipeline/release-pipeline.ts";
 import { sym } from "../packages/compiler/src/emit/ir/m5-mangle.ts";
 import { checkoutAbi } from "../packages/compiler/test/support/rt-table.mjs";
+import { runningImage } from "../packages/compiler/test/support/hot-image.mjs";
 import { createNodeReadonlyFs } from "../packages/host-node/src/frontend-host.mjs";
 import { openChecker } from "./lib/checker.mjs";
 import { end } from "./lib/end.mjs";
@@ -422,7 +423,7 @@ export async function compileSpineStages(docOrSource, opts = {}) {
     if (doc.mode === "dev") {
       const ctx = devEmitContext(fe, devManifest);
       const hotState = new HotImageState(ctx);
-      hotState.plan(ctx, new Set(), 1);
+      hotState.plan(ctx, new Set(), 1, runningImage(fe, devManifest));
     }
     const emitOpts = {
       ...devManifest,
