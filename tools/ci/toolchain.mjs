@@ -17,6 +17,8 @@ import { toolchainIO } from "../../packages/host-node/src/commands/toolchain.mjs
 import { componentInputs } from "../build/component-inputs.mjs";
 import { archiveSources, singleArchive, stampShards } from "../build/liblith-cas.mjs";
 import { nativeBuildInputs, stampNativeBuild } from "../build/native-stamp.mjs";
+import { publishText } from "../build/prefix-publish.mjs";
+import { checkoutRelease } from "../build/previous.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const triple = rustTriple(process.platform, process.arch);
@@ -45,6 +47,7 @@ function adopt(directory, components) {
     const before = nativeBuildInputs(ROOT, prefix, true), binary = join(prefix, "bin/lith.adopted");
     cpSync(join(from, "bin/lith"), binary);
     stampNativeBuild(ROOT, prefix, before, 2, binary); // what a release has
+    publishText(join(prefix, RELEASE_FILE), checkoutRelease(ROOT)); // as after a build: this prefix is that of a checkout
   }
 }
 
