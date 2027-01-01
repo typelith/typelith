@@ -1,5 +1,5 @@
 import type { PowerStatus } from "../../power/contract.ts";
-import { levelOf } from "./level.ts";
+import { levelOf } from "./level.js";
 
 export interface Battery {
   current: number | null;

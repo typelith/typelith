@@ -3,7 +3,7 @@ import { existsSync, readdirSync, statSync, utimesSync } from "lith:fs";
 import { androidTransport } from "../../../bindgen-android/src/index.js";
 import { JNI_TABLE } from "../../../app/src/gen/android.jni.gen.js";
 import { installTransport, LapisContext, LapisDocument, Uri } from "../../../app/src/gen/android.gen.js";
-import { prepare, share } from "../../../share/src/host/android.js";
+import { prepare, share } from "../../../share/src/index.js";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));

@@ -53,7 +53,7 @@ const MEANS = new Map([
   // cargo reads the manifests of the whole workspace
   ...["tools/build/crates.mjs", "tools/test/gates-crates.test.mjs"].map(file => [file, /(?:^|\/)Cargo\.toml$/]),
   // the programs of the platforms, found by a pattern
-  ["packages/lapis-capability-types/test/programs.test.mjs", /^packages\/[^/]+\/test\/(?:android|linux|windows)\/[^/]+\.tsx?$/],
+  ["packages/lapis-capability-types/test/programs.test.mjs", /^packages\/[^/]+\/test\/(?:android|linux|macos|windows)\/[^/]+\.tsx?$/],
   // the scripts that generate the D-Bus bindings, what they read, and what they wrote
   ["packages/compiler/test/bindgen-dbus-packages.test.mjs", /^packages\/[^/]+\/(?:bindgen\/linux\/|src\/gen\/[^/]+\.dbus\.gen\.ts$)/],
   // the same for the Android bindings
