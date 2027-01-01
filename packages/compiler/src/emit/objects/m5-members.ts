@@ -423,7 +423,9 @@ function closureMember(input: TableInput, defKey: string, name: string): MemberR
   const m = cv === undefined ? undefined : staticMember(input.view, cv.cls, name, "get");
   if (m !== undefined) return { kind: "static", member: m, name };
   const v = closureProp(input, defKey, name);
-  return v === undefined ? stdMethodRead(input, "CallableFunction", name) : { kind: "const", ...v };
+  if (v !== undefined) return { kind: "const", ...v };
+  // A static setter without a getter hides the method that every function has.
+  return cv !== undefined && staticMember(input.view, cv.cls, name, "set") !== undefined ? undefined : stdMethodRead(input, "CallableFunction", name);
 }
 
 /** Closure type rows that may have member `name`: plain closures have only `name` / `length` (closureProp) and the methods of Function, class values also static members. */

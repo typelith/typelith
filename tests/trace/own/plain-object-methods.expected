@@ -45,6 +45,10 @@ undefined undefined
 TypeError
 TypeError
 object
+undefined function
+TypeError
+undefined function
+TypeError
 yes yes yes no
 {"the":3,"toString":1,"of":1,"hasOwnProperty":1} 4
 nested

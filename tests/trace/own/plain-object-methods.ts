@@ -34,6 +34,14 @@ for (const v of [new OnlySetter(), new NumberField(), new Below(), new OnlyGette
   for (const f of [() => (v as { valueOf(): unknown }).valueOf(), () => call(v, "a"), ...(v === OnClass ? [] : [() => (v as { constructor(): unknown }).constructor()])]) try { console.log(typeof f()); } catch (e) { console.log((e as Error).name); }
 }
 
+// a static setter hides the method of functions, also for a class below
+class StaticSetter { static set bind(v: unknown) {} }
+class BelowStatic extends StaticSetter {}
+for (const c of [StaticSetter, BelowStatic] as unknown[]) {
+  console.log(typeof (c as { bind: unknown }).bind, typeof (c as { call: unknown }).call);
+  try { (c as { bind(): unknown }).bind(); } catch (e) { console.log((e as Error).name); }
+}
+
 // a question whether the method exists, and a table of words
 const word = (v: unknown): string => (v as { toString?: unknown }).toString ? "yes" : "no";
 console.log(word({}), word(parsed), word(own), word(taken));
