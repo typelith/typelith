@@ -389,6 +389,39 @@ async fn a_silent_http2_server_is_given_up() {
     tokio::time::timeout(Duration::from_secs(3600), closed.cancelled()).await.expect("the connection is kept for ever");
 }
 
+/// As with an upload to our server: without a `content-length` only an error tells the half of an answer from all of it.
+#[tokio::test(start_paused = true)]
+async fn an_answer_cut_short_does_not_end_as_a_whole_one() {
+    // an empty SETTINGS frame, the head of a 200, and four bytes of its body
+    const ANSWER: &[u8] = b"\0\0\0\x04\0\0\0\0\0\0\0\x01\x01\x04\0\0\0\x01\x88\0\0\x04\0\0\0\0\0\x01part";
+    const RESET: &[u8] = b"\0\0\x04\x03\0\0\0\0\x01\0\0\0\0"; // with NO_ERROR
+    const CHUNKED: &[u8] = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\npart\r\n";
+    use tokio::io::AsyncWriteExt;
+    let mut whole = Vec::new();
+    for (how, is_h2, sent, then, leaves) in [
+        ("HTTP/2, silent", true, ANSWER, &b""[..], false),
+        ("HTTP/2, reset", true, ANSWER, RESET, false),
+        ("HTTP/2, gone", true, ANSWER, b"", true),
+        ("chunked, gone", false, CHUNKED, b"", true),
+        ("chunked, gone within a chunk", false, CHUNKED, b"4\r\npa", true),
+    ] {
+        let (client, mut server) = tokio::io::duplex(1 << 16);
+        let session = ClientSession::from_io(Box::new(client), is_h2, "peer".into(), false, "peer", Timeouts::default()).await.unwrap();
+        let answering = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(1)).await; // the request is out
+            server.write_all(sent).await.unwrap();
+            server.write_all(then).await.unwrap();
+            (!leaves).then_some(server)
+        });
+        let response = session.fetch(Request { url: "http://peer/".into(), ..get(0) }).await.unwrap();
+        let _server = answering.await.unwrap();
+        let Body::Stream(body) = response.body else { panic!("expected a body stream") };
+        // pings find the silent server, not the deadline of the reader
+        if body.caller_managed().read_to_end(&mut Vec::new()).await.is_ok() { whole.push(how); }
+    }
+    assert!(whole.is_empty(), "{whole:?}");
+}
+
 /// An answer that begins and never ends.
 struct Endless(bool);
 impl hyper::body::Body for Endless {

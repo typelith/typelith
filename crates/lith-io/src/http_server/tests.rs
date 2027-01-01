@@ -706,6 +706,37 @@ async fn a_silent_http2_client_is_given_up() {
     tokio::time::timeout(Duration::from_secs(3600), connection).await.expect("the connection is kept for ever");
 }
 
+/// A program that stores an upload must not take half of it for all: no `content-length` says how much was to come.
+#[tokio::test(start_paused = true)]
+async fn an_upload_cut_short_does_not_end_as_a_whole_one() {
+    use ServerProtocol::{Http1, Http2};
+    // the preface, an empty SETTINGS frame, the head of a POST, and four bytes of its body
+    const UPLOAD: &[u8] = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n\0\0\0\x04\0\0\0\0\0\0\0\x06\x01\x04\0\0\0\x01\x83\x86\x84\x41\x01x\0\0\x04\0\0\0\0\0\x01part";
+    const RESET: &[u8] = b"\0\0\x04\x03\0\0\0\0\x01\0\0\0\0"; // with NO_ERROR
+    const CHUNKED: &[u8] = b"POST / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n4\r\npart\r\n";
+    let mut whole = Vec::new();
+    for (how, protocol, sent, then, leaves) in [
+        ("HTTP/2, silent", Http2, UPLOAD, &b""[..], false),
+        ("HTTP/2, reset", Http2, UPLOAD, RESET, false),
+        ("HTTP/2, gone", Http2, UPLOAD, b"", true),
+        ("chunked, gone", Http1, CHUNKED, b"", true),
+        ("chunked, gone within a chunk", Http1, CHUNKED, b"4\r\npa", true),
+    ] {
+        let (mut client, server) = tokio::io::duplex(1 << 16);
+        client.write_all(sent).await.unwrap();
+        let (tx, mut requests) = mpsc::channel(1);
+        let meta = ConnectionMeta { remote_addr: String::new(), remote_port: 0, peer: None, negotiated_h2: None };
+        // pings find the silent client long before the idle timeout
+        let _connection = tokio::spawn(connection_io(Box::new(server), meta, 1 << 20, Duration::from_secs(3600), protocol, None, tx, CancellationToken::new()));
+        let mut exchange = requests.recv().await.unwrap().unwrap();
+        let RequestBody::Stream(mut body) = exchange.take_body() else { panic!("expected a body stream") };
+        client.write_all(then).await.unwrap();
+        let _client = (!leaves).then_some(client);
+        if body.read_to_end(&mut Vec::new()).await.is_ok() { whole.push(how); } else { assert!(exchange.closed().error().is_some(), "{how}"); }
+    }
+    assert!(whole.is_empty(), "{whole:?}");
+}
+
 /// The bound of the listener is also that of its handshakes: a crowd that says nothing gives way to the next client.
 #[test]
 fn silent_clients_do_not_close_a_tls_server_to_the_next_one() {
