@@ -81,11 +81,13 @@ export interface WatchRestartDecision {
   readonly reason: string;
 }
 
+export const SHARD_RESTART: WatchRestartDecision = { code: "shards", reason: "[hot-restart] new runtime shard" };
+
 export function classifyWatchRestart(input: WatchRestartInputs): WatchRestartDecision | undefined {
   if (input.forceRestart) return { code: "reload", reason: "[hot-restart] requested" };
   if (input.ffiChanged) return { code: "ffi", reason: "[hot-restart] FFI surface changed" };
   if (input.relinkAssets) return { code: "assets", reason: "[hot-restart] static assets changed" };
-  if (input.newShard) return { code: "shards", reason: "[hot-restart] new runtime shard" };
+  if (input.newShard) return SHARD_RESTART;
   if (!input.hasChannel) return { code: "no_channel", reason: "[hot-restart] no live hot channel" };
   return undefined;
 }
@@ -540,7 +542,6 @@ function unsafeInitializer(view: ProgramView, lib: LibItems | undefined, roots: 
 export interface HotPlanResult {
   readonly mainOnly?: boolean;
   readonly issue?: Incompatibility & { readonly moduleKey?: string; readonly utf8Pos?: number | undefined; readonly collection?: ReturnType<typeof changedCollection> };
-  readonly restart?: string | undefined;
   readonly unit?: ReplacementUnit | undefined;
   readonly added?: readonly string[] | undefined;
   readonly modules?: ReadonlySet<string> | undefined;
@@ -650,15 +651,15 @@ export class HotImageState {
       return this.compare(ctx, reused, epoch, known, phase, lib, refresh);
     } catch (e) {
       if (!(e instanceof ImageError)) throw e;
-      const restart = `[hot-restart] cannot read the running program (${e.message})`;
-      return { restart, issue: { code: "no_image", symbol: "", message: restart, before: null, after: null } };
+      const message = `[hot-restart] cannot read the running program (${e.message})`;
+      return { issue: { code: "no_image", symbol: "", message, before: null, after: null } };
     }
   }
 
   private compare(ctx: EmissionContext, reused: ReadonlySet<string>, epoch: number, known: (symbol: string) => boolean, phase?: (name: string) => void, lib?: LibItems, refresh = false): HotPlanResult {
     const barrier = (code: string, symbol: string): HotPlanResult => {
-      const restart = `[hot-restart] ${code} for ${quoted(symbol)}`;
-      return { restart, issue: { code, symbol, message: restart, before: null, after: null } };
+      const message = `[hot-restart] ${code} for ${quoted(symbol)}`;
+      return { issue: { code, symbol, message, before: null, after: null } };
     };
     if (!this.workers.compatible(ctx.entryInitOrders)) return barrier("worker_entries", "Worker");
     const dirty = new Set(ctx.view.initOrder.filter(k => ctx.hirModules.has(k) && (!reused.has(k) || !(this.known.has(k) || this.modules.has(k)))));
@@ -721,7 +722,7 @@ export class HotImageState {
         }
         const collection = issue.code === "module_init" ? changedCollection(ctx, this.modules, reused) : undefined;
         phase?.("mir");
-        return { restart: issue.message, issue: { ...issue, moduleKey: key, utf8Pos, collection } };
+        return { issue: { ...issue, moduleKey: key, utf8Pos, collection } };
       };
       const restart = classChange(previous, state, fields, fresh, this.guarded && ctx.hot, known);
       if (restart !== undefined) return reject(restart);
@@ -859,9 +860,9 @@ export class HotImageState {
     };
     const effect = unsafeInitializer(ctx.view, lib, changed.filter(i => i.func.kind === FK_INIT && !constants.has(i.defKey)), find);
     if (effect !== undefined) return barrier("module_init_effect", effect);
-    const unit = refresh || changed.length || fresh.size ? emitReplacementUnit(ctx.view, changed, epoch, ctx.rt, ctx.native, newSlots, known, generations, this.generations, fresh, globals, ctx.sourceBytes, refresh, ctx.lineTables) : undefined;
+    const unit = refresh || changed.length || fresh.size ? emitReplacementUnit(ctx.view, changed, epoch, ctx.rt, ctx.native, newSlots, known, generations, this.generations, fresh, globals, ctx.sourceBytes, refresh, ctx.lineTables, this.image.ctx.view) : undefined;
     // First the reason that names a class: such a patch may also lack the symbol of a constructor.
-    if (unit?.constructorIssue !== undefined) return barrier("constructor_read", unit.constructorIssue);
+    if (unit?.classIssue) return barrier(unit.classIssue.code, unit.classIssue.symbol);
     const missing = unit?.unresolved[0];
     if (missing !== undefined) return barrier("missing_symbol", missing.symbol);
     const mainOnly = this.workers.disjoint(ctx.entryInitOrders, changed, unit ? [...unit.addedGlobals, ...unit.memberOwners, ...unit.addedClosures, ...fresh] : []);

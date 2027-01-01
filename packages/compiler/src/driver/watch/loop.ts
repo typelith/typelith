@@ -18,7 +18,7 @@ import { inlinePool } from "../workers/worker-tasks.ts";
 import { nativeRequirements, type NativeRequirements } from "../project/app-modules.ts";
 import { buildSwift } from "../toolchain/swift.ts";
 import { FfiSurface } from "../commands/surface.ts";
-import { linkShards, runtimeLibraries, objectReferences, selectShards, rustTriple, prefixTarget, readLiblithManifest, resolveToolchain, type LiblithManifest, type Toolchain, type ToolchainOverrides } from "../project/prefix.ts";
+import { linkShards, runtimeLibraries, objectReferences, rustTriple, prefixTarget, readLiblithManifest, resolveToolchain, type LiblithManifest, type Toolchain, type ToolchainOverrides } from "../project/prefix.ts";
 import { intlDataProvider, type IntlDataProvider } from "../project/intl-data.ts";
 import { evalCompiler } from "../inspector/eval-jit.ts";
 import { encodePacket } from "../../host/cdp.ts";
@@ -28,7 +28,7 @@ import { defaultEndpoint } from "../inspector/endpoint.ts";
 import { fileUrl } from "../inspector/source.ts";
 import { assetObjects, assetPaths } from "../project/assets.ts";
 import { programLicenses, readsLicenses, withLicenses } from "../packaging/licenses.ts";
-import { classifyWatchRestart, HOT_ACK_TIMEOUT_MS, HotConnection, HotImageState, type HotPlanResult } from "./watch.ts";
+import { classifyWatchRestart, HOT_ACK_TIMEOUT_MS, HotConnection, HotImageState, SHARD_RESTART, type HotPlanResult } from "./watch.ts";
 import { str, type Parsed } from "../commands/build-args.ts";
 import { UsageError } from "../commands/args.ts";
 import { stopProgram } from "./stop-program.ts";
@@ -750,12 +750,11 @@ async function watchLoop(
         forceRestart,
         ffiChanged: committed.ffi !== candidate.ffi,
         relinkAssets,
-        newShard: overrides.index !== undefined &&
-          [...selectShards(overrides.index, runtimeNeeds(fe)).keys()].some((s) => !resident.has(s)),
+        newShard: [...candidate.roots.keys()].some(s => !resident.has(s)),
         hasChannel: conn !== undefined && child !== undefined,
       });
-      if (prePlan !== undefined || conn === undefined || child === undefined) {
-        await restart(prePlan?.code ?? "no_channel", prePlan?.reason ?? "[hot-restart] no live hot channel");
+      if (prePlan !== undefined) {
+        await restart(prePlan.code, prePlan.reason);
         continue;
       }
       if (candidateNative.key !== committedNativeKey) {
@@ -763,24 +762,20 @@ async function watchLoop(
         continue;
       }
 
-      let restartReason: string | undefined;
-      let code = "plan";
-      let issue: HotPlanResult["issue"];
+      let replacement: { code: string; reason: string; issue?: HotPlanResult["issue"] } | undefined;
       try {
         const nextCtx = emitCtxFor(fe);
         // Frontend reuse is relative to the last compile, which may have failed at apply.
         const plan = state!.plan(nextCtx, rolledBack ? new Set<string>() : fe.reusedModules, epoch, (sym) => conn!.has(sym), phase, fe.std?.index.lib, refreshAssets);
-        phase(plan.restart !== undefined ? "admission" : "emit");
+        phase(plan.issue !== undefined ? "admission" : "emit");
         const tPlan = host.now();
-        if (plan.restart !== undefined) {
-          if (plan.issue?.code === "hot_certificate") {
+        if (plan.issue !== undefined) {
+          if (plan.issue.code === "hot_certificate") {
             rolledBack = true;
             report("error", plan.issue.code, `the patch for this edit did not pass its safety check (${plan.issue.message}); the program keeps running without the edit`, plan.issue);
             continue;
           }
-          restartReason = plan.restart;
-          issue = plan.issue;
-          code = issue?.code ?? "plan";
+          replacement = { code: plan.issue.code, reason: plan.issue.message, issue: plan.issue };
         } else if (plan.unit !== undefined) {
           stage = "llvm";
           const patchDir = host.join(dir, `patch-${epoch}`);
@@ -799,9 +794,8 @@ async function watchLoop(
           phase("llvm");
           // The same link closure as runtimeLink, from the patch object: a shard the image never linked means a restart.
           const needed = overrides.index ? linkShards(host, overrides.index, resident, objectReferences([objBytes])) : resident;
-          if (needed.size > resident.size || [...candidate.roots.keys()].some(key => !resident.has(key))) {
-            code = "shards";
-            restartReason = "[hot-restart] new runtime shard";
+          if (needed.size > resident.size) {
+            replacement = SHARD_RESTART;
           } else {
             stage = "link";
             const running = end;
@@ -812,7 +806,7 @@ async function watchLoop(
               epoch++;
             };
             const commitResult = await Promise.race([
-              conn.commit(objBytes, `lith_patch_apply$v${patchedEpoch}`, plan.added ?? [], HOT_ACK_TIMEOUT_MS, phase, plan.mainOnly, reserve).then(
+              conn!.commit(objBytes, `lith_patch_apply$v${patchedEpoch}`, plan.added ?? [], HOT_ACK_TIMEOUT_MS, phase, plan.mainOnly, reserve).then(
                 (r) => ({ kind: "ack" as const, r }),
               ),
               new Promise<{ readonly kind: "exit"; readonly code: number }>(resolve => {
@@ -830,7 +824,7 @@ async function watchLoop(
               if (await ended(commitResult.code)) return 0;
               continue;
             } else if (!commitResult.r.applied) {
-              code = commitResult.r.code;
+              const code = commitResult.r.code;
               if (commitResult.r.rolledBack) {
                 host.stderr(`[hot-rollback] ${commitResult.r.reason}\n`);
                 rolledBack = true;
@@ -838,7 +832,7 @@ async function watchLoop(
                 report("rollback", code, commitResult.r.reason);
                 continue;
               }
-              restartReason = `[hot-restart] ${commitResult.r.reason}`;
+              replacement = { code, reason: `[hot-restart] ${commitResult.r.reason}` };
             } else {
               plan.accept?.();
               if (manifest.inspect) gateway?.registerImage(patchedEpoch, fe, plan.inspectBodies ?? []);
@@ -872,16 +866,16 @@ async function watchLoop(
           report("unchanged", "no_patch");
         }
       } catch (e) {
-        code = stage + "_failed";
+        const code = stage + "_failed";
         const message = e instanceof Error ? e.message : String(e);
         if (stage !== "transfer" && stage !== "ack") {
           rolledBack = true;
           report("error", code, message);
           continue;
         }
-        restartReason = `[hot-restart] patch failed: ${message}`;
+        replacement = { code, reason: `[hot-restart] patch failed: ${message}` };
       }
-      if (restartReason !== undefined) await restart(code, restartReason, issue);
+      if (replacement) await restart(replacement.code, replacement.reason, replacement.issue);
     }
     return 0;
   } finally {

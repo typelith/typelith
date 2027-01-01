@@ -164,6 +164,19 @@ test('asset case checks stop at the project and package roots under a non-readab
   assert.deepEqual(listed, [join(project, 'images'), project, join(pkg, 'images'), pkg, output]);
   const asm = readFileSync(join(output, 'assets.s'), 'utf8');
   for (const file of assets.values()) assert.ok(asm.includes(`.incbin "${file}"`));
+  for (const dir of [project, pkg]) {
+    const file = join(dir, 'images/icon.png');
+    chmodSync(dir, 0o100);
+    try {
+      await assert.rejects(assetObjects(host, tc, output, assets, false, project), error => {
+        assert.ok(error.message.includes(file), error.message);
+        assert.ok(error.message.includes(`cannot list '${dir}'`), error.message);
+        assert.match(error.message, /grant read permission/i);
+        assert.match(error.message, /EACCES/);
+        return true;
+      });
+    } finally { chmodSync(dir, 0o700); }
+  }
   assets.set('asset://0', join(project, 'images/Icon.png'));
   await assert.rejects(assetObjects(host, tc, output, assets, false, project), /Missing or incorrectly cased asset path/);
 });

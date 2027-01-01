@@ -146,7 +146,7 @@ console.log(pick("a"), fs.pick("b"), wide("a"), value("b"), fs.list(), fs.list({
         known = runningImage({ ...frontend, program }, manifest);
       } else {
         const plan = image.plan(ctx, new Set(), 1, known);
-        assert.equal(plan.restart, undefined);
+        assert.equal(plan.issue, undefined);
         assert.deepEqual(plan.added, []);
       }
       assert.equal(new Set(keys).size, 7);
