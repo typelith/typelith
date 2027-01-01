@@ -49,6 +49,8 @@ const KEYWORDS = new Set(("break case catch class const continue debugger defaul
   "DataView Promise Map ReadonlyMap ReadonlyArray Array Uint8Array Error RangeError String Number BigInt Boolean Object Symbol " +
   "AsyncDisposable AsyncIterator IteratorResult").split(" "));
 
+export function reservedDeclaration(name: string): boolean { return RESERVED.has(name) || name.endsWith("Batch"); }
+
 export class IrError extends Error {}
 /** A recoverable lowering refusal, as distinct from invalid IR. */
 export class Unsupported extends Error {}
@@ -144,6 +146,11 @@ function only(o: Record<string, Json>, keys: readonly string[], at: string): voi
   for (const k of Object.keys(o)) if (!keys.includes(k)) throw new IrError(`${at}: unknown key "${k}"`);
 }
 
+/** Map keys have value equality on both sides of the wire. */
+export function isMapKey(t: IrType): boolean {
+  return t === "string" || (typeof t === "string" && (SCALARS as readonly string[]).includes(t) && t !== "f32" && t !== "f64");
+}
+
 function type(v: Json, at: string, param: boolean): Type {
   if (typeof v === "string") {
     if ((SCALARS as readonly string[]).includes(v)) return { kind: "scalar", scalar: v as Scalar };
@@ -164,7 +171,7 @@ function type(v: Json, at: string, param: boolean): Type {
     const kv = list(o.map, at + ".map");
     if (kv.length !== 2) throw new IrError(`${at}.map: expected [key, value]`);
     const key = type(kv[0], at + ".map[0]", false);
-    if (key.kind !== "string" && !(key.kind === "scalar" && key.scalar !== "f32" && key.scalar !== "f64"))
+    if (!isMapKey(key.kind === "scalar" ? key.scalar : key.kind))
       throw new IrError(`${at}.map[0]: a map key is a string or an integer / bool scalar`);
     return { kind: "map", key, value: value(type(kv[1], at + ".map[1]", false), at + ".map[1]") };
   }
@@ -268,7 +275,7 @@ export function parseIr(doc: Json): Ir {
   });
   const byName = new Map<string, Decl>();
   for (const d of decls) {
-    if (RESERVED.has(d.name) || d.name.endsWith("Batch")) throw new IrError(`ir: "${d.name}" is reserved in a generated module`);
+    if (reservedDeclaration(d.name)) throw new IrError(`ir: "${d.name}" is reserved in a generated module`);
     if (byName.has(d.name)) throw new IrError(`ir: "${d.name}" declared twice`);
     byName.set(d.name, d);
   }

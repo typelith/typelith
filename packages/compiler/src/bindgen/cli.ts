@@ -24,7 +24,7 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
   --no-batch omits the batch call class. --members Class=method,… selects WinMD and D-Bus members by projected name (including get/set/on).
   --members-file <path> holds one --members value per line.
   A raw Android member may carry its JVM descriptor, or pick from the named overloads with --members @Class=method,…. Class=- keeps only the handle.
-  --package treats -o as the package root and writes src/gen/<os>.gen.ts (dispatch table inside), with no public entry. C, DLL and --callback use this layout automatically.
+  --package treats -o as the package root and writes src/gen/<os>.gen.ts or src/gen/<name> with --name (dispatch table inside), with no public entry. C, DLL and --callback use this layout automatically.
   --kind foreground|ui|gpu writes kind on the module's lith-native.json row: the module needs the foreground / UI / GPU and a headless entry (background task) that reaches it is an error; without it the module runs headless.
   lith bindgen c <header> --library <shared library> --platform ios|macos|android|linux|windows --roots <name,…> [-o <package directory>] [-- <clang args…>]
       Projects external functions and global variables (zero-argument getters) from the Clang JSON AST; CF_RETURNS_RETAINED returns a handle with async release, or null.
@@ -40,6 +40,7 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
       [--init <class>]…: adds the init() that the class inherits from NSObject and the interface does not spell out. --members applies too.
       [--mutable <class>]…: generates Lith_Mutable_<class>.of(value), its mutable copy (the class Contacts needs to change or delete a contact).
       [--main <class>]…: all members of the class are called as @MainActor (for frameworks that call back on the thread that created the object, such as CLLocationManager).
+      [--import <module>=<interface>]… reads types from another framework. Use --reexport instead when the main module re-exports them.
       [--swift-source <.swift>]…: source of a Swift module of this package whose interface is given (the framework of that name is not linked).
       --callback module.function.parameter=capture-before-return|native-sync is repeatable: the former hard-links the URL synchronously (the receiver deletes it after use), the latter pre-binds the return value.
       Projects from a Swift textual interface (the .swiftinterface of a pure Swift framework, or the interface the Swift clang importer synthesizes for an @objc framework): the same .gen.ts
@@ -127,6 +128,8 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   let name: string | undefined, platform: string | undefined, module: string | undefined;
   let nativeOut: string | undefined;
   const swiftSources: string[] = [];
+  const swiftInterfaces = new Map<string, { path: string; reexport: boolean }>();
+  const frameworks: string[] = [];
   const implemented: string[] = [];
   const inits: string[] = [];
   const mutables: string[] = [];
@@ -213,6 +216,12 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
       if (weaves.includes(v)) throw new BindgenUsageError("bindgen: --weave takes each abstract class once");
       weaves.push(v);
     }
+    else if (frontend === "swift" && (a === "--import" || a === "--reexport")) {
+      const pair = /^([A-Za-z_][A-Za-z_0-9]*)=(.+)$/.exec(value());
+      if (!pair || swiftInterfaces.has(pair[1]!)) throw new BindgenUsageError(`bindgen swift: ${a} needs a unique module=interface`);
+      swiftInterfaces.set(pair[1]!, { path: host.resolvePath(pair[2]!), reexport: a === "--reexport" });
+      if (a === "--import") frameworks.push(pair[1]!);
+    }
     else if (frontend === "swift" && a === "--swift-out") nativeOut = value();
     else if (frontend === "swift" && a === "--swift-source") swiftSources.push(value());
     else if (frontend === "swift" && a === "--implement") implemented.push(value());
@@ -224,7 +233,6 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     else if (frontend === "winmd") more.push(a);
     else throw new BindgenUsageError("bindgen: give only one declaration file");
   }
-  if (packageMode && name !== undefined) throw new BindgenUsageError("bindgen: --package fixes the module filename");
   if (input === undefined) throw new BindgenUsageError(`bindgen ${frontend}: missing declaration file`);
   if (roots === undefined) throw new BindgenUsageError(`bindgen ${frontend}: missing --roots (only the reachable closure of the named roots is projected)`);
   if (frontend === "swift" && platform !== "ios" && platform !== "macos") throw new BindgenUsageError("bindgen swift: --platform ios or --platform macos");
@@ -328,7 +336,15 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     projection = lowered;
     notes = lowered.notes;
   } else if (frontend === "swift") {
-    projection = lowerSwift(parseInput(path, () => parseSwiftInterface(decode(host.readFile(path)))), platform as ApplePlatform, module, policies, implemented, inits, mutables, mains);
+    const reexports = [...swiftInterfaces].filter(([, f]) => f.reexport).map(([name]) => name);
+    const read = (file: string, owner: string | undefined) => {
+      if (!host.exists(file)) throw new BindgenUsageError(`bindgen: declaration file does not exist: ${file}`);
+      return parseInput(file, () => parseSwiftInterface(decode(host.readFile(file)), reexports, owner));
+    };
+    const primary = read(path, module);
+    const owner = module ?? primary.moduleName;
+    const extra = [...swiftInterfaces].map(([name, f]) => ({ name, owner: f.reexport ? owner : name, iface: read(f.path, owner) }));
+    projection = lowerSwift(primary, platform as ApplePlatform, module, policies, implemented, inits, mutables, mains, extra);
   } else {
     const interfaces = parseInput(path, () => parseIntrospection(decode(host.readFile(path))));
     const classOf = (i: string): string => i.slice(i.lastIndexOf(".") + 1);
@@ -401,12 +417,13 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
       requires.swiftModules = swiftSources.map(f => `${ir.module}=${beside(host.resolvePath(f))}`);
       delete requires.frameworks;
     }
+    if (frameworks.length) requires.frameworks = [...new Set([...(requires.frameworks ?? []), ...frameworks])].sort();
   }
   write(manifest, nativeManifest(host.exists(manifest) ? decode(host.readFile(manifest)) : undefined, key,
     { platform: ir.platform, module: ir.module, ...(kind ? { kind } : {}), requires }));
   if (frontend === "swift") {
     mkdirp(sdir);
-    write(host.join(sdir, `${ir.module}.gen.swift`), emitSwift(closure, roots));
+    write(host.join(sdir, `${ir.module}.gen.swift`), emitSwift(closure, roots, file, frameworks));
     say(`${host.join(sdir, `${ir.module}.gen.swift`)}\n`);
   }
   if (winrt !== undefined) {

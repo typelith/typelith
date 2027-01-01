@@ -1,6 +1,8 @@
 # @typelith/bindgen-darwin
 
-Install this only with modules that `lith bindgen swift` generates: it performs their calls.
+This package performs the calls of modules that `lith bindgen swift` generates.
+
+The `@typelith/bindgen-darwin/cf` helpers for CoreFoundation require `"lith.ffi"` in `compilerOptions.lib`.
 
 ## Install
 

@@ -1,6 +1,6 @@
 // Project Swift interfaces into wire types and handles. Only swift-emit.ts
 // consumes the native spellings, labels, availability and call effects in the IR.
-import { IrError, LEASE_MEMBERS, Unsupported, projection, skipUnsupported, type Projection, type IrType, ScopeNamer } from "../ir.ts";
+import { IrError, isMapKey, reservedDeclaration, LEASE_MEMBERS, Unsupported, projection, skipUnsupported, type Projection, type IrType, ScopeNamer } from "../ir.ts";
 import { implement, mutable, SYNTHETIC } from "./swift-implement.ts";
 import { printSwiftType, type SAttr, type SDecl, type SInterface, type SParam, type SRequirement, type SType } from "./swift-syntax.ts";
 
@@ -86,12 +86,17 @@ export const BYTE_SEQUENCE = "Lith.ByteSequence";
 const IGNORED_WITNESSES = new Set(["hashValue", "hash", "encode", "customMirror"]);
 const CAP = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 const irName = ScopeNamer.safe;
+function declarationName(raw: string): string {
+  const name = irName(raw);
+  return reservedDeclaration(name) ? name + "_" : name;
+}
 
 interface Avail { readonly unavailable: boolean; readonly version: string | undefined }
 
 class Lowerer {
   readonly module: string;
   readonly platform: ApplePlatform;
+  readonly owners = new Map<string, string>(); // top-level type or alias → declaring module
   readonly types = new Map<string, TypeInfo>(); // key: path joined by "."
   readonly topAliases = new Map<string, SType>();
   readonly decls: unknown[] = [];
@@ -110,10 +115,11 @@ class Lowerer {
       if (d.k === "type" && d.kind !== "extension") {
         const path = [...scope, d.name];
         const key = path.join(".");
+        // The importer can repeat a nominal declaration through several submodules. Only extensions add members.
+        if (this.types.has(key)) continue;
         const info: TypeInfo = { path, decl: d, context, members: [], aliases: new Map(), defaults: [], conforms: [...d.inherits] };
-        if (!this.types.has(key)) this.types.set(key, info);
-        const into = this.types.get(key)!;
-        for (const m of d.members) into.members.push({ d: m, context: [...context, ...d.attrs] });
+        this.types.set(key, info);
+        for (const m of d.members) info.members.push({ d: m, context: [...context, ...d.attrs] });
         this.index(d.members, path, [...context, ...d.attrs]);
       } else if (d.k === "typealias" && d.generics.length === 0) {
         if (scope.length === 0) this.topAliases.set(d.name, d.type);
@@ -135,9 +141,13 @@ class Lowerer {
       this.index(d.members, info.path, [...info.decl.attrs, ...d.attrs]);
     }
   }
+  qualified(parts: readonly string[]): boolean {
+    if (parts.length < 2) return false;
+    return parts[0] === (this.owners.get(parts[1]!) ?? this.module);
+  }
   /** `StoreKit.Product` / `Product` → ["Product"] when the module declares it. */
   ownPath(parts: readonly string[]): string[] | undefined {
-    const rest = parts[0] === this.module ? parts.slice(1) : parts;
+    const rest = this.qualified(parts) ? parts.slice(1) : parts;
     return rest.length > 0 && this.types.has(rest.join(".")) ? [...rest] : undefined;
   }
 
@@ -176,6 +186,7 @@ class Lowerer {
       case "array": { const of = this.type(t.of, scope, subst, at); return { ir: { array: of.ir }, swift: { k: "array", of: of.swift } }; }
       case "dict": {
         const key = this.type(t.key, scope, subst, at);
+        if (!isMapKey(key.ir)) throw new Unsupported(`dictionary key ${printSwiftType(t.key)} has no wire form`);
         const value = this.type(t.value, scope, subst, at);
         return { ir: { map: [key.ir, value.ir] }, swift: { k: "dict", key: key.swift, value: value.swift } };
       }
@@ -214,7 +225,7 @@ class Lowerer {
       if (alias !== undefined) return this.type(alias, scope, subst, at);
     }
     // the module's own types: a module-qualified path, or innermost scope first, then outward
-    if (parts[0] === this.module && parts.length > 1) {
+    if (this.qualified(parts)) {
       const info = this.types.get(parts.slice(1).join("."));
       if (info !== undefined) return this.ref(info, t.args, scope, subst, at);
       const outer = parts.slice(1, -1).join(".");
@@ -239,7 +250,7 @@ class Lowerer {
     const qualified = BUILTINS[t.name] !== undefined ? t.name : parts.length === 1 ? BARE.get(t.name) : undefined;
     if (qualified !== undefined && t.args.length === 0) return { ir: BUILTINS[qualified]!.ir, swift: { k: "named", name: qualified, args: [] } };
     if (OPAQUE.has(t.name) && t.args.length === 0) {
-      const short = irName(parts.at(-1)!);
+      const short = declarationName(parts.at(-1)!);
       if (!this.done.has(short)) {
         this.done.set(short, short);
         this.decls.push({ kind: "class", name: short, methods: [], requires: { frameworks: [this.module] }, native: { swift: t.name, shape: "object" } });
@@ -259,7 +270,7 @@ class Lowerer {
     // parameters in scope for the types around it (`VerificationResult<Transaction>.VerificationError`)
     const inner = new Map<string, { ir: IrType; swift: SType }>();
     // a synthetic class lives in the glue, not in the module
-    const segs: string[] = info.path[0]!.startsWith(SYNTHETIC) ? [] : [this.module];
+    const segs: string[] = this.sources.has(info.path[0]!) ? [] : [this.owners.get(info.path[0]!) ?? this.module];
     const nameParts: string[] = [];
     for (let i = 0; i < info.path.length; i++) {
       const own = i === info.path.length - 1;
@@ -273,7 +284,7 @@ class Lowerer {
       segs.push(info.path[i]! + (actual.length === 0 ? "" : `<${actual.map(a => printSwiftType(a.swift)).join(", ")}>`));
       nameParts.push(info.path[i]!, ...actual.map(a => irSuffix(a.swift)));
     }
-    const name = irName(nameParts.join("_"));
+    const name = declarationName(nameParts.join("_"));
     const swift: SType = { k: "named", name: segs.join("."), args: [] };
     if (!this.done.has(name)) {
       this.done.set(name, name);
@@ -328,6 +339,17 @@ class Lowerer {
       return;
     }
     const instance = (m: SDecl): boolean => !m.modifiers.includes("static") && !m.modifiers.includes("class");
+    // The importer can omit the RawRepresentable getter. Only an unambiguous witness gives us its type.
+    if (d.kind === "struct" && info.conforms.some(t => t.k === "named" && (t.name === "Swift.RawRepresentable" || t.name === "RawRepresentable")) &&
+        !info.members.some(m => m.d.k === "var" && instance(m.d) && m.d.name === "rawValue")) {
+      const witnesses = info.members.filter(m => m.d.k === "init" && !m.d.async && !m.d.throws && m.d.generics.length === 0 &&
+        m.d.params.length === 1 && m.d.params[0]!.label === "rawValue" && !this.member(m).unavailable);
+      const witness = witnesses[0];
+      if (witnesses.length === 1 && witness?.d.k === "init") {
+        info.members.push({ context: witness.context, d: { k: "var", name: "rawValue", type: witness.d.params[0]!.type,
+          attrs: witness.d.attrs, modifiers: [], stored: true, settable: false, accessorAsync: false, accessorThrows: false } });
+      }
+    }
     const stored = info.members.filter(m => m.d.k === "var" && instance(m.d) && m.d.stored && !this.member(m).unavailable);
     const methods = info.members.filter(m => m.d.k === "func" && instance(m.d) && !IGNORED_WITNESSES.has(m.d.name));
     // a record carries every field at once: with one newer than the struct it is a handle, each getter checked by itself
@@ -477,7 +499,7 @@ class Lowerer {
   }
   /** A type declaration of the module named `parts` where `scope` is (innermost scope first, then outward). */
   lookup(parts: readonly string[], scope: readonly string[]): TypeInfo | undefined {
-    if (parts[0] === this.module && parts.length > 1) return this.types.get(parts.slice(1).join("."));
+    if (this.qualified(parts)) return this.types.get(parts.slice(1).join("."));
     for (let n = scope.length; n >= 0; n--) {
       const info = this.types.get([...scope.slice(0, n), ...parts].join("."));
       if (info !== undefined) return info;
@@ -498,7 +520,7 @@ class Lowerer {
     if (t.args.length !== want) throw new Unsupported(`${kind} takes ${want} generic argument(s)`);
     const element = this.type(t.args[0]!, scope, subst, at);
     const swift: SType = { k: "named", name: `_Concurrency.${kind}`, args: [element.swift, ...t.args.slice(1)] };
-    const name = irName(`${kind}_${irSuffix(element.swift)}`);
+    const name = declarationName(`${kind}_${irSuffix(element.swift)}`);
     if (!this.done.has(name)) {
       this.done.set(name, name);
       try {
@@ -653,7 +675,7 @@ class Lowerer {
         try {
           const gsubst = this.genericParams(d.generics, d.where, [], new Map(), at);
           const ret = this.type(d.result, [], gsubst, at);
-          this.decls.push({ kind: "function", name: irName(d.name), params: this.params(d.params, [], gsubst, at), returns: ret.ir,
+          this.decls.push({ kind: "function", name: declarationName(d.name), params: this.params(d.params, [], gsubst, at), returns: ret.ir,
             ...(this.isMain(d.attrs, d.modifiers, []) ? { thread: "main" } : {}), ...(d.async ? { async: true } : {}), requires: { frameworks: [this.module] },
             native: { swift: d.name, member: "func", throws: d.throws, await: d.async, returns: printSwiftType(ret.swift),
               ...(av.version === undefined ? {} : { available: `${AVAILABILITY_NAME[this.platform]} ${av.version}` }) } });
@@ -736,7 +758,7 @@ function irSuffix(t: SType): string {
 /** Lowers a parsed interface for `platform`; `module` overrides the interface's `-module-name` (required without one). */
 export function lowerSwift(iface: SInterface, platform: ApplePlatform, module: string | undefined, policies: ReadonlyMap<string, string> = new Map(),
   protocols: readonly string[] = [], inits: readonly string[] = [], mutables: readonly string[] = [],
-  mains: readonly string[] = []): Lowered {
+  mains: readonly string[] = [], extra: readonly { name: string; owner: string | undefined; iface: SInterface }[] = []): Lowered {
   const name = module ?? iface.moduleName;
   if (name === undefined) throw new IrError("bindgen swift: the interface has no `// swift-module-flags: … -module-name`; pass --module");
   const l = new Lowerer(name, platform);
@@ -762,6 +784,19 @@ export function lowerSwift(iface: SInterface, platform: ApplePlatform, module: s
   for (const cls of inits) decls.push({ k: "type", kind: "extension", name: cls, attrs: [], modifiers: [], generics: [], inherits: [], where: [],
     members: [{ k: "init", attrs: [], modifiers: ["public", "convenience"], failable: false, generics: [], where: [], async: false, throws: false, params: [] }] });
   l.index(decls, [], []);
+  for (const dep of extra) {
+    if (dep.name === name || (dep.iface.moduleName !== undefined && dep.iface.moduleName !== dep.name))
+      throw new IrError(`bindgen swift: expected a separate interface for ${dep.name}`);
+    for (const d of visible(dep.iface.decls)) {
+      if (d.k !== "type" && d.k !== "typealias") continue;
+      if (d.k !== "type" || d.kind !== "extension") {
+        if (l.types.has(d.name) || l.topAliases.has(d.name)) throw new IrError(`bindgen swift: ambiguous type ${d.name} in ${dep.name}`);
+        l.owners.set(d.name, dep.owner ?? name);
+        l.index([d], [], []);
+      }
+      decls.push(d);
+    }
+  }
   l.extensions(decls);
   l.topLevel(decls);
   l.rebuildable();

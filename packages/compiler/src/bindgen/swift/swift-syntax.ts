@@ -126,12 +126,18 @@ function tokenize(src: string): Tok[] {
 const MODIFIERS = new Set(["public", "open", "final", "static", "nonisolated", "mutating", "nonmutating", "override", "required",
   "convenience", "dynamic", "optional", "indirect", "internal", "private", "fileprivate", "package", "weak", "unowned", "lazy",
   "isolated", "consuming", "borrowing", "__consuming", "distributed", "prefix", "postfix", "infix"]);
+const SETTER_ACCESS = new Set(["public", "open", "internal", "private", "fileprivate", "package"]);
 const TYPE_SPECIFIERS = new Set(["inout", "__owned", "__shared", "consuming", "borrowing", "sending", "isolated", "__isolated"]);
 
 class Parser {
   readonly toks: Tok[];
   i = 0;
-  constructor(toks: Tok[]) { this.toks = toks; }
+  readonly modules: ReadonlyMap<string, string>;
+  constructor(toks: Tok[], modules: ReadonlyMap<string, string> = new Map()) { this.toks = toks; this.modules = modules; }
+
+  qualify(parts: string[]): void {
+    if (parts.length > 1) parts[0] = this.modules.get(parts[0]!) ?? parts[0]!;
+  }
 
   peek(o = 0): Tok | undefined { return this.toks[this.i + o]; }
   at(t: string, o = 0): boolean { return this.toks[this.i + o]?.t === t; }
@@ -160,18 +166,20 @@ class Parser {
     } while (depth > 0);
     return parts.slice(1, -1).join(" ");
   }
-  /** Skips to the end of the current declaration: the next token at depth 0 that starts a line, or a closing `}`. */
+  /** The caller has consumed the introducer. A semicolon or enclosing brace belongs to the declaration list. */
   skipDecl(): void {
     let depth = 0;
     let first = true;
     while (this.i < this.toks.length) {
       const t = this.peek()!;
-      if (!first && depth === 0 && (t.nl || t.t === "}")) return;
+      if (depth === 0 && ((!first && t.nl) || t.t === "}" || t.t === ";")) return;
       first = false;
       if (t.t === "{" || t.t === "(" || t.t === "[") depth++;
       else if (t.t === "}" || t.t === ")" || t.t === "]") depth--;
+      if (depth < 0) this.fail("unexpected closing delimiter");
       this.i++;
     }
+    if (depth !== 0) this.fail("unclosed declaration");
   }
   skipBody(): void { if (this.at("{")) this.balanced("{", "}"); }
 
@@ -192,10 +200,20 @@ class Parser {
     for (;;) {
       const t = this.peek();
       if (t === undefined) return out;
-      if (MODIFIERS.has(t.t) && !this.at(":", 1) && !this.at("(", 1) && !this.at(",", 1)) {
+      if (MODIFIERS.has(t.t) && !this.at(":", 1) && !this.at(",", 1)) {
         this.next();
+        if (this.eat("(")) {
+          const arg = this.identifier();
+          this.expect(")");
+          if (SETTER_ACCESS.has(t.t) && arg === "set") {
+            // A restricted setter does not restrict the getter.
+            out.push(t.t + "(set)");
+            continue;
+          }
+          if (!(t.t === "unowned" && (arg === "safe" || arg === "unsafe")) &&
+              !(t.t === "nonisolated" && (arg === "unsafe" || arg === "nonsending"))) this.fail("invalid modifier argument");
+        }
         out.push(t.t);
-        if (this.at("(") && (t.t === "public" || t.t === "internal" || t.t === "private" || t.t === "fileprivate" || t.t === "package")) this.balanced("(", ")"); // public(set)
         continue;
       }
       // `class func` / `class var`: the type-level modifier
@@ -221,11 +239,13 @@ class Parser {
     if (!this.eat("where")) return [];
     const out: SRequirement[] = [];
     for (;;) {
+      const pack = this.eat("repeat");
+      if (pack) this.expect("each");
       const left = [this.identifier()];
       while (this.eat(".")) left.push(this.identifier());
       const op = this.at(":") ? ":" : this.at("==") ? "==" : this.fail("expected ':' or '==' in a where clause");
       this.next();
-      out.push({ left: left.join("."), op, right: this.type() });
+      out.push({ left: (pack ? "repeat each " : "") + left.join("."), op, right: this.type() });
       if (!this.eat(",")) return out;
     }
   }
@@ -246,17 +266,14 @@ class Parser {
       if (t !== undefined && TYPE_SPECIFIERS.has(t.t) && !this.at(":", 1)) { this.next(); if (t.t === "inout") special = "inout"; continue; }
       break;
     }
-    if (this.eat("some")) return { k: "some", of: this.compose() };
-    if (this.eat("any")) return { k: "any", of: this.compose() };
-    if (this.eat("repeat")) { this.type(); return { k: "special", what: "pack" }; }
-    let t = this.postfix(this.primary(attrs));
+    if (this.eat("repeat") || this.eat("each")) { this.type(); return { k: "special", what: "pack" }; }
+    const prefix = this.eat("some") ? "some" : this.eat("any") ? "any" : undefined;
+    const items = [this.postfix(this.primary(attrs))];
+    while (this.eat("&")) items.push(this.postfix(this.primary([])));
+    let t: SType = items.length === 1 ? items[0]! : { k: "compose", items };
+    if (prefix !== undefined) t = { k: prefix, of: t };
     if (this.at("...")) { this.next(); t = { k: "special", what: "variadic" }; }
     return special === undefined ? t : { k: "special", what: special };
-  }
-  compose(): SType {
-    const items = [this.postfix(this.primary([]))];
-    while (this.eat("&")) items.push(this.postfix(this.primary([])));
-    return items.length === 1 ? items[0]! : { k: "compose", items };
   }
   primary(attrs: readonly string[]): SType {
     if (this.at("(")) {
@@ -306,12 +323,14 @@ class Parser {
       }
       break;
     }
+    this.qualify(parts);
     return normalize(parts, args);
   }
   postfix(t: SType): SType {
     for (;;) {
       if ((this.at("?") || this.at("!")) && !this.peek()!.nl) { this.next(); t = { k: "opt", of: t }; continue; }
       if (this.at(".") && (this.at("Type", 1) || this.at("Protocol", 1))) { this.i += 2; t = { k: "special", what: "metatype" }; continue; }
+      if (t.k === "special" && t.what === "pack" && this.eat(".")) { this.identifier(); continue; }
       return t;
     }
   }
@@ -370,7 +389,7 @@ class Parser {
     const modifiers = this.modifiers();
     const c = { attrs, modifiers };
     const kw = this.peek();
-    if (kw === undefined) return undefined;
+    if (kw === undefined) this.fail("expected a declaration after its attributes / modifiers");
     switch (kw.t) {
       case "import": {
         this.next();
@@ -383,6 +402,7 @@ class Parser {
         this.next();
         const nameParts = [this.identifier()];
         while (kw.t === "extension" && this.eat(".")) nameParts.push(this.identifier());
+        this.qualify(nameParts);
         const generics = this.generics();
         const inherits: SType[] = [];
         if (this.eat(":")) { do inherits.push(this.type()); while (this.eat(",")); }
@@ -441,6 +461,7 @@ class Parser {
         } else if (this.eat("=")) {
           this.skipDecl();
         }
+        if (modifiers.some(m => ["internal(set)", "private(set)", "fileprivate(set)", "package(set)"].includes(m))) settable = false;
         return { ...c, k: "var", name, type, settable, accessorAsync, accessorThrows, stored };
       }
       case "case": {
@@ -473,9 +494,13 @@ class Parser {
         this.expect("=");
         return { ...c, k: "typealias", name, generics, type: this.type() };
       }
-      case "subscript": case "deinit": case "associatedtype": case "operator": case "precedencegroup": case "macro": {
+      case "deinit":
         this.next();
-        const name = this.peek()?.t ?? "";
+        this.skipBody();
+        return { ...c, k: "skipped", what: kw.t, name: kw.t };
+      case "subscript": case "associatedtype": case "operator": case "precedencegroup": case "macro": {
+        this.next();
+        const name = kw.t === "subscript" ? kw.t : this.peek()?.t ?? "";
         this.skipDecl();
         return { ...c, k: "skipped", what: kw.t, name };
       }
@@ -496,10 +521,11 @@ function normalize(parts: readonly string[], args: readonly SType[]): SType {
 }
 
 /** Reads a Swift textual interface. */
-export function parseSwiftInterface(src: string): SInterface {
+export function parseSwiftInterface(src: string, reexports: readonly string[] = [], module?: string): SInterface {
   const flags = /^\/\/ swift-module-flags:(.*)$/m.exec(src)?.[1] ?? "";
   const moduleName = /(?:^|\s)-module-name\s+(\S+)/.exec(flags)?.[1];
-  const p = new Parser(tokenize(src));
+  const owner = module ?? moduleName;
+  const p = new Parser(tokenize(src), owner === undefined ? new Map() : new Map(reexports.map(m => [m, owner] as const)));
   const all = p.decls(undefined);
   const imports = all.filter(d => d.k === "skipped" && d.what === "import").map(d => (d as { name: string }).name);
   return { moduleName, imports, decls: all.filter(d => !(d.k === "skipped" && d.what === "import")) };
