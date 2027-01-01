@@ -150,7 +150,8 @@ test("an Android library without Lapis has what the JVM looks up in it", async t
   const manifest = JSON.parse(readFileSync(join(from, "manifest.json"), "utf8"));
   writeFileSync(join(to, "manifest.json"), JSON.stringify({ ...manifest, target }));
   const all = JSON.parse(readFileSync(join(from, "abi-manifest.json"), "utf8"));
-  const entry = all.find(row => row.k === "fn" && row.shard === "runtime-lapis").sym;
+  // The name as the objects of these archives have it. Android's are ELF and have the name of C; Mach-O puts an underscore before it.
+  const entry = (process.platform === "darwin" ? "_" : "") + all.find(row => row.k === "fn" && row.shard === "runtime-lapis").sym;
   const rows = all.filter(row => row.k !== "link").map(row => row.k === "runtime" ? { ...row, triple: target } : row);
   writeFileSync(join(to, "abi-manifest.json"), JSON.stringify([...rows, { k: "link", os: "android", export: entry, shard: "runtime-lapis" }]));
   const ndk = join(dir, "ndk");
