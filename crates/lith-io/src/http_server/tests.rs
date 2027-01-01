@@ -674,6 +674,36 @@ fn tls_renewal_and_file_drain_with_a_stalled_handshake() {
     });
 }
 
+/// Linux hands the socket to sendfile, which ends the connection for hyper: not while the handler still reads the request from it.
+#[test]
+fn a_file_is_sent_whole_beside_an_upload_that_is_still_read() {
+    const LENGTH: usize = 8 << 20;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("file");
+    std::fs::write(&path, vec![7; LENGTH]).unwrap();
+    let (port, mut requests) = open(1, 0);
+    runtime().block_on(async {
+        let mut peer = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        peer.write_all(b"POST / HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: 100000\r\n\r\npart").await.unwrap();
+        let mut exchange = next(&mut requests).await;
+        let RequestBody::Stream(mut body) = exchange.take_body() else { panic!("expected a body stream") };
+        body.read_exact(&mut [0; 4]).await.unwrap();
+        let upload = tokio::spawn(async move { body.read_to_end(&mut Vec::new()).await.map_err(|e| e.to_string()) });
+        exchange.respond_file(200, Default::default(), path.to_string_lossy().into_owned(), 0, LENGTH as u64).unwrap();
+        let mut head = Vec::new();
+        while !head.ends_with(b"\r\n\r\n") { head.push(peer.read_u8().await.unwrap()); }
+        assert!(String::from_utf8(head).unwrap().contains(&format!("content-length: {LENGTH}\r\n")));
+        // the rest of the upload, once the response has begun
+        let (mut reading, mut writing) = peer.into_split();
+        let sending = tokio::spawn(async move { let _ = writing.write_all(&[1; 99996]).await; writing });
+        let mut file = Vec::new();
+        let _ = tokio::time::timeout(Duration::from_secs(5), reading.read_to_end(&mut file)).await.expect("the connection ends");
+        assert_eq!((file.len(), upload.await.unwrap()), (LENGTH, Ok(99996)));
+        assert!(tokio::time::timeout(Duration::from_secs(3), exchange.closed().wait()).await.expect("closed within 3 s").is_ok());
+        drop(sending);
+    });
+}
+
 #[cfg(unix)]
 #[test]
 fn file_response_keeps_a_length_above_four_gib() {

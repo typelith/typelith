@@ -9,7 +9,7 @@ use std::convert::Infallible;
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{atomic::{AtomicBool, Ordering::SeqCst}, Arc};
 use std::task::{Context, Poll};
 use std::time::Duration;
 use parking_lot::Mutex;
@@ -267,6 +267,8 @@ pub fn exchanges<T: Send + 'static>(requests: Requests, map: fn(Exchange) -> T) 
 pub struct Closed(Arc<ClosedState>);
 #[derive(Default)]
 struct ClosedState {
+    /// A reader has not seen the end of the request body.
+    reading: AtomicBool,
     framed: CancellationToken,
     ended: CancellationToken,
     error: Mutex<Option<NetError>>,
@@ -730,6 +732,7 @@ async fn run_hyper_connection(
             };
             let body = body.unwrap_or_else(|| {
                 let total = early.iter().map(|b: &Bytes| b.len() as u64).sum();
+                closed.0.reading.store(true, SeqCst);
                 RequestBody::Stream(BodyReader { early, current: Bytes::new(), incoming: Some(request.into_body()), total, limit, closed: closed.clone(), exchanges })
             });
             let exchange = Exchange {
@@ -756,7 +759,7 @@ async fn run_hyper_connection(
                 response.body_mut().framed = Some(owed);
             }
             #[cfg(target_os = "linux")]
-            if let Some(tx) = file_tx {
+            if let Some(tx) = file_tx.filter(|_| !closed.0.reading.load(SeqCst)) {
                 response = sendfile::prepare(response, tx);
             }
             Ok(response)
@@ -941,7 +944,10 @@ pub struct BodyReader {
     exchanges: flush::Exchanges,
 }
 impl Drop for BodyReader {
-    fn drop(&mut self) { self.exchanges.unsent(false); }
+    fn drop(&mut self) {
+        self.closed.0.reading.store(false, SeqCst);
+        self.exchanges.unsent(false);
+    }
 }
 impl AsyncRead for BodyReader {
     fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<std::io::Result<()>> {
@@ -963,6 +969,7 @@ impl AsyncRead for BodyReader {
             match std::task::ready!(polled) {
                 None => {
                     this.incoming = None;
+                    this.closed.0.reading.store(false, SeqCst);
                     return Poll::Ready(Ok(()));
                 }
                 Some(Err(e)) => {
