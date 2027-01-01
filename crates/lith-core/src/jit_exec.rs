@@ -374,6 +374,17 @@ impl CodeArena {
                     alias as *mut c_void
                 };
                 #[cfg(target_os = "macos")]
+                if s.protection == 5 && local.is_none() {
+                    // A system call that writes into MAP_JIT memory fails with EFAULT on an M4 with macOS 26.5, also while this
+                    // thread may write there: what arrives is read into plain memory first.
+                    let mut code = vec![0; s.bytes];
+                    fill(Some(&mut code))?;
+                    write_protect(false);
+                    let _restore = RestoreJit;
+                    std::ptr::copy_nonoverlapping(code.as_ptr(), dst.cast(), code.len());
+                    continue;
+                }
+                #[cfg(target_os = "macos")]
                 let _restore = (s.protection == 5).then(|| {
                     write_protect(false);
                     RestoreJit
