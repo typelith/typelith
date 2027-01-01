@@ -1,22 +1,63 @@
 {
   "cli": {
     "entry": "src/main.ts",
-    "source": "console.log(\"Hello, Lith!\");"
+    "source": [
+      "console.log(\"Hello, Lith!\");"
+    ]
   },
   "http": {
     "entry": "src/main.ts",
-    "source": "import { serve } from \"lith:http\";\nawait serve({ port: 8080 }, () => new Response(\"Hello, Lith!\"));"
+    "source": [
+      "import { serve } from \"lith:http\";",
+      "await serve({ port: 8080 }, () => new Response(\"Hello, Lith!\"));"
+    ]
   },
   "lib": {
     "entry": "src/main.ts",
-    "source": "export function greet(name: string): string { return \"Hello, \" + name; }"
+    "source": [
+      "export function greet(name: string): string { return \"Hello, \" + name; }"
+    ]
   },
   "lapis": {
     "entry": "src/main.tsx",
-    "source": "import { Text, render } from \"@lapisui/core\";\nconst app = render(() => <Text>Hello, Lith!</Text>, { width: 480, height: 320 });\nawait app.closed;",
+    "source": [
+      "import { Text, View, render } from \"@lapisui/core\";",
+      "import { signal } from \"@lapisui/core/signals\";",
+      "import { Button, Card, Field } from \"@lapisui/kit\";",
+      "",
+      "function App() {",
+      "  const name = signal(\"\");",
+      "  const count = signal(0);",
+      "  return (",
+      "    <View class=\"w-full h-full flex items-center justify-center bg-bg p-inset-lg\">",
+      "      <Card class=\"w-full max-w-dialog\">",
+      "        <Text role=\"heading\" class=\"text-heading-3 font-semibold\">Hello, {name.value || \"Lapis\"}!</Text>",
+      "        <Field>",
+      "          <Field.Label>Your name</Field.Label>",
+      "          <Field.Input value={name.value} onInput={e => { name.value = e.currentTarget.value; }} />",
+      "        </Field>",
+      "        <Button onClick={() => count.value++}>Clicks: {count.value}</Button>",
+      "      </Card>",
+      "    </View>",
+      "  );",
+      "}",
+      "",
+      "const app = render(() => <App />, { width: 480, height: 320 });",
+      "await app.closed;"
+    ],
+    "files": {
+      "lith.theme.ts": [
+        "// The colors and sizes that classes name, such as bg-primary. What is not here comes from the kit.",
+        "export default {",
+        "  extends: [\"@lapisui/kit/theme\"],",
+        "  colors: { primary: { light: \"#1d4ed8\", dark: \"#93c5fd\" } },",
+        "};"
+      ]
+    },
     "package": {
       "dependencies": {
-        "@lapisui/core": "*"
+        "@lapisui/core": "*",
+        "@lapisui/kit": "*"
       },
       "lith": {
         "macros": {

@@ -76,10 +76,32 @@ lith watch --run -- --window
 This is the entry that it writes:
 
 ```tsx
-import { Text, render } from "@lapisui/core";
-const app = render(() => <Text>Hello, Lith!</Text>, { width: 480, height: 320 });
+import { Text, View, render } from "@lapisui/core";
+import { signal } from "@lapisui/core/signals";
+import { Button, Card, Field } from "@lapisui/kit";
+
+function App() {
+  const name = signal("");
+  const count = signal(0);
+  return (
+    <View class="w-full h-full flex items-center justify-center bg-bg p-inset-lg">
+      <Card class="w-full max-w-dialog">
+        <Text role="heading" class="text-heading-3 font-semibold">Hello, {name.value || "Lapis"}!</Text>
+        <Field>
+          <Field.Label>Your name</Field.Label>
+          <Field.Input value={name.value} onInput={e => { name.value = e.currentTarget.value; }} />
+        </Field>
+        <Button onClick={() => count.value++}>Clicks: {count.value}</Button>
+      </Card>
+    </View>
+  );
+}
+
+const app = render(() => <App />, { width: 480, height: 320 });
 await app.closed;
 ```
+
+`@lapisui/kit` has the [styled components](lapis/styling.md#lapisuikit). The colors and sizes that classes such as `bg-bg` and `p-inset-lg` name are tokens of its theme; `lith.theme.ts` extends that theme, and changes one color as an example. Light and dark follow the system. For an interface of your own, without the kit, delete `lith.theme.ts` and the dependency.
 
 `lith init` writes the newest versions of the packages that the installed toolchain can compile into `package.json`. [Packages and toolchains](toolchain/native-toolchain.md#packages-from-npm) says how the two fit together. In a [checkout of the repository](#building-from-source) the packages of the checkout are taken.
 

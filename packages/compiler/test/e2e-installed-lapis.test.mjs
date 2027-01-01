@@ -91,10 +91,11 @@ test("a program of an installed toolchain stops at a breakpoint", { timeout: 300
 test("an installed toolchain builds and runs the lapis template outside the checkout", t => {
   const { app, root, run, lith } = installed(t);
   const nodeModules = join(app, "node_modules");
-  install(join(packages, "lapis"), nodeModules);
+  for (const name of ["lapis", "lapis-kit", "lapis-primitives"]) install(join(packages, name), nodeModules);
   const compiler = install(join(packages, "lapis-compiler"), nodeModules);
 
   run(lith, ["init", ".", "--template", "lapis"]);
+  assert.doesNotMatch(run(lith, ["check"]).stderr, /: warning /, "nor a word about the packages it uses");
 
   // the template waits for the user to close the window: close it after the first frame instead
   const main = join(app, "src/main.tsx");
