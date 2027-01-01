@@ -1019,9 +1019,30 @@ impl Comp {
         self.mark(n);
     }
 
+    /// The finger, the deceleration and a running animation keep what they were doing.
+    fn shift_scroll(&mut self, n: u32, k: usize, by: f64) {
+        let prop = Prop::ScrollX + k as u32;
+        let node = &mut self.nodes[n as usize];
+        if node.active(prop) {
+            let mut c = node.chan(prop);
+            c.value += by;
+            c.from += by;
+            c.target = node.clamp_axis(k, c.target + by);
+            node.put(&mut self.anim_pool, prop, c);
+        } else {
+            let to = node.clamp_axis(k, node.logical_scroll(k) + by) + node.stretch(k);
+            node.rest(&mut self.anim_pool, prop, to);
+        }
+        self.mark(n);
+    }
+
     pub(super) fn animate(&mut self, r: &AnimateRec) {
         let n = self.lookup(r.id);
         if n == 0 || r.prop >= Prop::Count || r.prop == Prop::ClipW || r.prop == Prop::ClipH {
+            return;
+        }
+        if (r.flags & AnimFlag::Shift) != 0 {
+            if r.prop == Prop::ScrollX || r.prop == Prop::ScrollY { self.shift_scroll(n, (r.prop - Prop::ScrollX) as usize, f64::from(r.target)); }
             return;
         }
         let delay = fmax(0.0, r.delay as f64) + self.cur_delay;

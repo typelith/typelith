@@ -109,6 +109,14 @@ class ListView<T> extends RenderView {
         el.scrollTo(horizontal ? { left: offset, top: 0, behavior: 'instant' } : { top: offset, left: 0, behavior: 'instant' });
       }
     };
+    /** What is seen stays where it is, though rows above it became longer or shorter. `offset` may be behind a scroll that goes on,
+     *  and the host adds the distance to where that is by then. */
+    const moveOffset = (next: number): void => {
+      if (host.shiftScroll === undefined) { writeOffset(next); return; }
+      const by = next - offset;
+      offset = Math.max(0, Math.min(maxOffset(), next));
+      if (by !== 0) host.shiftScroll(container!, horizontal ? by : 0, horizontal ? 0 : by);
+    };
     const dispose = (slot: Slot<T, N>, removed: boolean): void => {
       observer.unobserve(host.element(slot.inner)); observed.delete(host.element(slot.inner));
       if (removed && !this.recycling) renderer.retire(slot.owner, 'sync');
@@ -279,6 +287,7 @@ class ListView<T> extends RenderView {
             model.clearMeasurements();
             for (const target of observed.keys()) observer.unobserve(target);
           }
+          const turned = nextHorizontal !== horizontal;
           horizontal = nextHorizontal; viewport = horizontal ? width : height;
           const columnsProp = props.columns, lanesProp = props.lanes;
           used.columns = columnsProp; used.lanes = lanesProp; used.columnsAnswer = undefined; used.lanesAnswer = undefined;
@@ -306,7 +315,9 @@ class ListView<T> extends RenderView {
           // As a browser does, a list scrolled to its very start anchors nothing: rows inserted there are seen. An end-anchored
           // list keeps its place, for history loaded above.
           const kept = model.restore(anchors, offset);
-          writeOffset(anchor === 'end' && (!initialized || bottom) ? maxOffset() : offset === 0 && anchor !== 'end' ? 0 : kept);
+          const pinned = anchor === 'end' && (!initialized || bottom);
+          const to = pinned ? maxOffset() : offset === 0 && anchor !== 'end' ? 0 : kept;
+          if (pinned || !initialized || turned) writeOffset(to); else moveOffset(to);
           initialized = true; draw();
           used.settled = true;
         }));

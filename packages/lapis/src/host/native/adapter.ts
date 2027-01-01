@@ -62,6 +62,8 @@ export function registerRefresh(_boot: string): void {
 
 // Segment style property shared with lapis/src/ui/environment.rs.
 const KEYBOARD_AVOIDANCE = 200;
+/** Beside the axes of the host's `scrollTo`: the distance the content moved (`SHIFT` in ui/scroll.rs). */
+const SHIFT_SCROLL = 4;
 const keyframeIds = new Map<string, number>();
 /** the field attributes the platform derives keyboard traits from (lapis-edit `ios::Traits::from_attrs`). */
 const TRAIT_ATTRS:readonly string[] = ['type', 'inputMode', 'enterKeyHint', 'autoComplete', 'autoCapitalize', 'autoCorrect', 'spellCheck', 'passwordRules'];
@@ -956,6 +958,7 @@ export class NativeHost extends MountHost<number> implements NativeTree {
   private spanChanged(node:number,before:boolean):void{if(this.a11y.semantics&&D.isValid(node)&&D.kindOf(node)===2&&this.interactive(node)!==before)this.a11y.semantics.subtreeChanged(node);}
   isInert(node:number):boolean{const st=I.inputState();return this.inert.has(node)||this.contentInert&&node!==st.layer&&node!==st.upper&&D.parentOf(node)===st.root;}
   hintOf(node:number,name:string):string|null{return this.hints.get(node)?.get(name)??null;}
+  override shiftScroll(node:number,dx:number,dy:number):void{if(D.isValid(node))getNativeHost().scrollTo(node,dx,dy,(dx===0?0:1)|(dy===0?0:2)|SHIFT_SCROLL,false,false);}
   override setSemanticHint(node:number,name:string,value:string|null):void{
     let map=this.hints.get(node);
     if(value===null)map?.delete(name);else{if(map===undefined)this.hints.set(node,map=new Map<string,string>());map.set(name,value);}

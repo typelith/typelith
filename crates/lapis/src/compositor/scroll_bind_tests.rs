@@ -620,6 +620,42 @@ fn the_keyboard_waits_until_the_finger_lets_go() {
     assert_eq!(c.debug_value(V), 280.);
 }
 
+/// Rows above the viewport turn out taller while it scrolls: what is seen is as far from where it would have been as they grew, in every
+/// frame, whoever moves the axis. An absolute position from the UI thread would take back what was scrolled since.
+#[test]
+fn content_that_moves_under_the_viewport_leaves_the_scroll_going() {
+    let run = |by: f32, phases: &[u32]| -> Vec<f32> {
+        let (mut t, mut c) = scene();
+        commit(&mut t, |tx| {
+            node(tx, ROOT, 0, [0., 0., 200., 200.]);
+            tx.set_root(ROOT).unwrap();
+            scroller(tx, HEAD, 0., 2000., 0);
+            tx.animate(HEAD, AnimateRec { prop: Prop::ScrollX, target: 600., ..Default::default() }).unwrap();
+        });
+        c.frame(DT);
+        let (mut time, mut seen) = (0., vec![]);
+        for frame in 0..30 {
+            time += DT;
+            if let Some(&phase) = phases.get(frame) { wheel(&mut t, HEAD, if phase == WheelPhase::End { 0. } else { 20. }, phase, time); }
+            if frame == 3 && by != 0. {
+                commit(&mut t, |tx| tx.animate(HEAD, AnimateRec { prop: Prop::ScrollX, target: by, flags: AnimFlag::Shift, ..Default::default() }).unwrap());
+            }
+            c.frame(DT);
+            seen.push(sx(&t, HEAD));
+        }
+        seen
+    };
+    let finger = [WheelPhase::Begin, WheelPhase::Update, WheelPhase::Update, WheelPhase::Update, WheelPhase::Update, WheelPhase::Update, WheelPhase::End];
+    for phases in [&[][..], &[WheelPhase::Discrete], &finger] {
+        let (still, moved) = (run(0., phases), run(130., phases));
+        for (frame, (a, b)) in still.iter().zip(&moved).enumerate() {
+            let want = if frame < 3 { 0. } else { 130. };
+            assert!((b - a - want).abs() < 0.01, "{phases:?} frame {frame}: {a} and {b}");
+        }
+    }
+    assert!(run(0., &finger)[29] > run(0., &finger)[7], "it goes on after the finger");
+}
+
 #[test]
 fn large_overscroll_bounces_back_visually_without_stalling() {
     let (mut t, mut c) = synced();
