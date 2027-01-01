@@ -1,6 +1,7 @@
-// Saving in the desktop hosts, whose dialogs answer a path (Linux portal, Windows IFileOpenDialog / IFileSaveDialog).
+// Saving in the desktop hosts, whose dialogs answer a path.
 import type * as Contract from "../contract.ts";
 import { PlatformError } from "@lapisui/capability-types";
+import { platform } from "lith:process";
 import { chmod, lstat, open, realpath, rename, rm, stat, writeFile, writeStream } from "lith:fs";
 
 const DENIED: readonly (string | undefined)[] = ["EACCES", "EPERM", "EROFS"];
@@ -31,7 +32,9 @@ async function temporary(target: string): Promise<string> {
     await (await open(target, "r+")).close();
   }
   // not named after the target: a long name has no room for a suffix
-  const temp = `${target.slice(0, Math.max(target.lastIndexOf("/"), target.lastIndexOf("\\")) + 1)}.lapis-${Math.floor(Math.random() * 1e9)}.part`;
+  const slash = target.lastIndexOf("/");
+  const parent = target.slice(0, (platform === "win32" ? Math.max(slash, target.lastIndexOf("\\")) : slash) + 1);
+  const temp = `${parent}.lapis-${Math.floor(Math.random() * 1e9)}.part`;
   await writeFile(temp, new Uint8Array(0), { flag: "wx" });
   try {
     if (old !== undefined && (await stat(temp)).mode !== old.mode) await chmod(temp, old.mode & 0o7777);

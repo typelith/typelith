@@ -87,7 +87,7 @@ Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An
 | notifications/foreground | yes | none | none | none | none | none |
 | notifications/push | no | none | planned | no | planned | yes |
 | passkeys | yes | none | yes | no | planned | yes |
-| picker | yes | yes | yes | no | planned | yes |
+| picker | yes | yes | yes | yes | planned | yes |
 | play-billing | no | none | none | none | none | none |
 | sensors | yes | partial | planned | no | planned | partial |
 | share | yes | partial | partial | no | planned | yes |
@@ -171,6 +171,7 @@ Also:
 - GeoClue needs an agent in the session that may allow programs (GNOME has one; elsewhere `geoclue-demo-agent`). Without one, `location` says `denied` after five seconds.
 - The clipboard on Wayland needs a compositor with data-control (Sway, KDE Plasma) or Xwayland (GNOME).
 - Passkeys on Android need Android 14 (API 34) and a credential provider.
+- On macOS, `picker` shows a sheet on the main or key window, falling back to another visible document window or a standalone panel. The panel combines file types into one filter. An unknown MIME type without extensions leaves the panel unfiltered. On Linux, macOS and Android, `pickMedia` rejects a selection over `maxItems` with `UNSUPPORTED_OPTION`.
 - macOS `storekit`, `notifications` and the full calendar and contacts permissions need an application bundle and fail with `BUNDLE_REQUIRED` otherwise.
 - On macOS, `device/power` reports the internal battery as a fraction. External power counts as charging even at full charge. Both battery fields are `null` without an internal battery. `watchPower` follows Foundation thermal and power state notifications and IOKit power source notifications. If the latter cannot be registered it checks every 30 seconds until closed. `keepAwake` prevents idle display sleep.
 - On macOS, `device/network` reports a satisfied path as `unknown` because the system gives no internet validation result. An expensive or constrained path is metered. `watchDefaultNetwork` compares the first interface and the gateways without asking for location access. Two Wi-Fi networks with the same interface and gateways can look alike.

@@ -11,7 +11,7 @@ const cwd = resolve(import.meta.dirname, "../../..");
 const entries = ["picker", "keychain", "keychain/biometric", "keychain/signing", "device", "device/power", "device/network", "passkeys"];
 const targets = ["ios", "macos", "darwin", "android", "windows", "linux", "web", "unsupported"];
 /** The packages above with a macOS host of their own; its calls need a lith build. */
-const macHosts = new Set(["device", "keychain"]);
+const macHosts = new Set(["device", "keychain", "picker"]);
 for (const target of targets) {
   test(`the checker resolves all CAP-1B entries for ${target}`, async () => {
     const run = await withTargetConfig(import.meta.dirname, target, {

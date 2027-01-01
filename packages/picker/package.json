@@ -11,7 +11,7 @@
   "imports": {
     "#host": {
       "lith-ios": "./src/host/unimplemented.ts",
-      "lith-macos": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/macos.ts",
       "lith-darwin": "./src/host/unimplemented.ts",
       "lith-android": "./src/host/android.ts",
       "lith-windows": "./src/host/windows.ts",
@@ -20,8 +20,11 @@
       "default": "./src/host/unsupported.ts"
     }
   },
+  "peerDependencies": {
+    "@lapisui/core": "workspace:*"
+  },
   "dependencies": {
-    "@lapisui/core": "workspace:*",
+    "@typelith/bindgen-darwin": "workspace:*",
     "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
     "@typelith/bindgen-android": "workspace:*",

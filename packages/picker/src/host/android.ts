@@ -54,12 +54,13 @@ function collectUris(data: Intent, max: number): Uri[] {
   if (clip !== undefined) {
     try {
       const n = clip.getItemCount();
-      for (let i = 0; i < n && uris.length < max; i++) {
+      for (let i = 0; i < n; i++) {
         const item = clip.getItemAt(i);
         if (item !== undefined) {
           try {
             const u = item.getUri();
             if (u !== undefined) uris.push(u);
+            if (uris.length > max) throw new PlatformError("UNSUPPORTED_OPTION", "too many items selected");
           } finally {
             void item.close();
           }

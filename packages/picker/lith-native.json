@@ -31,6 +31,34 @@
         ]
       }
     },
+    "src/gen/macos-PanelCancellation.gen.ts": {
+      "platform": "macos",
+      "module": "PanelCancellation",
+      "requires": {
+        "swiftSources": [
+          "src/gen/swift/PanelCancellation.gen.swift"
+        ],
+        "swiftModules": [
+          "PanelCancellation=bindgen/darwin/PanelCancellation.swift"
+        ],
+        "frameworks": [
+          "AppKit"
+        ]
+      }
+    },
+    "src/gen/macos.gen.ts": {
+      "platform": "macos",
+      "module": "AppKit",
+      "requires": {
+        "frameworks": [
+          "AppKit",
+          "UniformTypeIdentifiers"
+        ],
+        "swiftSources": [
+          "src/gen/swift/AppKit.gen.swift"
+        ]
+      }
+    },
     "src/gen/win32/windows.gen.ts": {
       "platform": "windows",
       "module": "win32",

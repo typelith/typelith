@@ -125,19 +125,23 @@ test("every URI of an answer is released once, also those over the limit and tho
   `);
   const { state } = fixture;
   const run = async work => { state.taken = []; state.released = []; await work(); assert.deepEqual(state.released, state.taken); return state.taken.length; };
+  assert.equal(await run(() => assert.rejects(host.pickMedia({ maxItems: 2 }), { code: "UNSUPPORTED_OPTION" })), 3, "three chosen, two allowed");
+  state.items = 2;
   assert.equal(await run(async () => {
     const chosen = await host.pickMedia({ maxItems: 2 });
     assert.equal(chosen.files.length, 2);
     await chosen.close();
     await chosen.close();
-  }), 2, "three chosen, two allowed");
+  }), 2, "exactly the limit");
   state.textItem = 0;
-  state.failItem = 2;
   assert.equal(await run(async () => {
     const chosen = await host.pickMedia({ maxItems: 1 });
     assert.deepEqual(chosen.files.map(f => f.name), ["f1"]);
     await chosen.close();
   }), 1, "text does not count toward the URI limit");
+  state.items = 3;
+  state.failItem = 2;
+  assert.equal(await run(() => assert.rejects(host.pickMedia({ maxItems: 1 }), /item/)), 1, "the next item must be checked for overflow");
   state.textItem = -1;
   state.failItem = 1;
   assert.equal(await run(() => assert.rejects(host.openFiles({ multiple: true }), /item/)), 1);

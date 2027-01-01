@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 // after the loader above, which a static import would not wait for
-const { pickedDirectory, pickedFile } = await import("../src/host/linux-files.ts");
+const { pickedDirectory, pickedFile } = await import("../src/host/posix-files.ts");
 
 test("readBytes counts what it reads, not what the file held when it was picked", async t => {
   const dir = mkdtempSync(join(tmpdir(), "lith-picked-"));
@@ -90,7 +90,7 @@ test("a link in a chosen directory is there only when it leads inside it", async
   writeFileSync(join(chosen, "a.txt"), "inside");
   writeFileSync(join(dir, "secret"), "outside");
   for (const [name, target] of [["in", "a.txt"], ["dir-in", "sub"], ["out", "../secret"], ["dir-out", ".."], ["broken", "nothing"], ["sub/up", ".."], ["sub/aside", "../a.txt"]]) symlinkSync(target, join(chosen, name));
-  const root = pickedDirectory(chosen, false);
+  const root = await pickedDirectory(chosen, false);
   const list = async directory => new Map((await Array.fromAsync(directory.entries())).map(e => [e.name, e]));
   const top = await list(root);
   assert.deepEqual([...top.keys()].sort(), ["a.txt", "dir-in", "in", "sub"]);
@@ -103,4 +103,57 @@ test("a link in a chosen directory is there only when it leads inside it", async
   rmSync(join(chosen, "in"));
   symlinkSync("../secret", join(chosen, "in"));
   await assert.rejects(root.openFile(top.get("in").id), { code: "UNSUPPORTED_OPTION" });
+  await root.close();
+  rmSync(join(chosen, "a.txt"));
+  symlinkSync("../secret", join(chosen, "a.txt"));
+  await assert.rejects(linked.openStream(), { code: "UNSUPPORTED_OPTION" });
+  await assert.rejects(linked.asFile(), { code: "UNSUPPORTED_OPTION" });
+  await linked.close();
+});
+
+test("directory links are confined by identity on both case-sensitive and case-insensitive volumes", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "lith-case-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "Folder"), other = join(dir, "folder");
+  mkdirSync(root);
+  const sensitive = mkdirSync(other, { recursive: true }) !== undefined;
+  writeFileSync(join(root, "one"), "inside");
+  if (sensitive) writeFileSync(join(other, "one"), "outside");
+  symlinkSync("../folder/one", join(root, "alias"));
+  symlinkSync("../folder", join(root, "cycle"));
+  const picked = await pickedDirectory(root, false);
+  const entries = await Array.fromAsync(picked.entries());
+  assert.deepEqual(entries.map(e => e.name).sort(), sensitive ? ["one"] : ["alias", "one"]);
+  const file = await picked.openFile(entries.find(e => e.name === (sensitive ? "one" : "alias")).id);
+  await picked.close();
+  assert.equal(new TextDecoder().decode(await file.readBytes(10)), "inside");
+  await file.close();
+});
+
+test("a file system whose inode numbers are rounded or change still gives its folders, and keeps links inside them", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "lith-inode-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "root");
+  mkdirSync(join(root, "sub"), { recursive: true });
+  mkdirSync(join(dir, "other"));
+  for (const path of ["root/one", "root/sub/two", "other/three"]) writeFileSync(join(dir, path), path);
+  symlinkSync("../other/three", join(root, "out"));
+  symlinkSync("sub/two", join(root, "in"));
+  symlinkSync("..", join(root, "sub/up"));
+  let next = 0;
+  for (const ino of [() => 2 ** 60, () => ++next]) {
+    const { pickedDirectory } = await importWithStubs(new URL("../src/host/posix-files.ts", import.meta.url), {
+      // rounding can make all numbers one, and a network file system can give a file another number each time
+      "lith:fs": `import * as fs from "node:fs/promises";
+        export const { readdir, realpath } = fs;
+        export const stat = async path => Object.assign(await fs.stat(path), { ino: state.ino() });`,
+    }, { ino });
+    const picked = await pickedDirectory(root, false);
+    const entries = await Array.fromAsync(picked.entries());
+    assert.deepEqual(entries.map(e => e.name).sort(), ["in", "one", "sub"]);
+    const sub = await picked.openDirectory(entries.find(e => e.name === "sub").id);
+    assert.deepEqual((await Array.fromAsync(sub.entries())).map(e => e.name), ["two"]);
+    await sub.close();
+    await picked.close();
+  }
 });
