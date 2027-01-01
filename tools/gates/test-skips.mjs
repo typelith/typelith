@@ -28,7 +28,7 @@ const ENVIRONMENT = [
   /^NOT RUN: no (?:Vulkan device|Metal device|pinned system fonts|libxkbcommon|libwayland-client)\b/,
   // macOS: what the login session gives the test of real windows
   /^NOT RUN: macOS app interactions require a person at the desktop$/,
-  /^NOT RUN: no (?:access to OS events|unlocked screen|display that shows frames|presented times|posted pinch)\b/,
+  /^NOT RUN: no (?:access to OS events|unlocked screen|display that shows frames|presented times)\b/,
   // macOS: what only a person can do or see
   /^NOT RUN: observing macOS window activation requires a person$/,
   /^NOT RUN: macOS file panels require a person to choose and cancel$/,

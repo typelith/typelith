@@ -29,7 +29,6 @@ extern "C" {
     fn tester_screen_locked() -> bool;
     fn tester_presents() -> i32;
     fn tester_plain(blue: bool) -> u32;
-    fn tester_pinch() -> f64;
     fn tester_mouse(
         pid: u32,
         win: u32,
@@ -180,11 +179,6 @@ pub fn presents() -> Option<bool> {
 pub fn plain_window(blue: bool) -> Option<u32> {
     // SAFETY: as for `presents`; without its window nothing is drawn and the number is 0.
     Some(unsafe { tester_plain(blue) }).filter(|&n| n != 0)
-}
-/// The amount with which a posted pinch arrives in the window of `presents`, -1 for none. On the main thread.
-pub fn pinch_amount() -> f64 {
-    // SAFETY: as for `presents`; the events go to this process alone.
-    unsafe { tester_pinch() }
 }
 
 fn posted(ns: u64) -> Result<u64, String> {

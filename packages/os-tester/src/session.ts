@@ -86,10 +86,8 @@ export function changedPixels(a: Raster, b: Raster) {
 }
 
 /** What the system answered the injector about this login session. `presents`: Metal gives the frames of a plain window a presented
- * time. Only where it is false do the others count. `shown`: a picture of that window has the color drawn into it. `pinch`: the
- * amount with which a posted pinch arrives in it; 0 is a pinch that does nothing, below 0 is none. */
-export interface OsAccess { readonly preflight: boolean; readonly screenLocked?: boolean; readonly presents?: boolean | null;
-  readonly shown?: boolean; readonly pinch?: number }
+ * time. Only where it is false is `shown` asked: a picture of that window has the color drawn into it. */
+export interface OsAccess { readonly preflight: boolean; readonly screenLocked?: boolean; readonly presents?: boolean | null; readonly shown?: boolean }
 
 /** Why OS events and real frames cannot be had here, or null. */
 export function refusal(access: OsAccess): string | null {
@@ -120,8 +118,7 @@ async function ask(helper: string): Promise<OsAccess> {
       const at = ((h >> 1) * w + (w >> 1)) * 4, red = data[at]!, other = data[at + 2]!;
       if (blue ? other < 200 || red > 80 : red < 200 || other > 80) return access;
     }
-    const { amount } = await process.send("pinchAmount") as { amount: number };
-    return { ...access, shown: true, pinch: amount };
+    return { ...access, shown: true };
   } finally { process.close(); }
 }
 
@@ -266,7 +263,7 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
     const key = (keyCode: number, down: boolean, opts?: KeyOptions) =>
       send("key", { keyCode, down, modifiers: modifiers(opts?.modifiers) });
     return {
-      evaluate, snapshot, close,
+      evaluate, snapshot, close, pid: window.pid,
       getTree: options => call("Lith.getTree", options),
       async textStyle(text, options) {
         const { ancestor = 0, within } = options ?? {};
@@ -345,9 +342,10 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
         assert(Number.isFinite(durationMs) && durationMs > 0);
         measuring = true;
         try {
-          const delta = await client!.call("Lith.osMeasure", { durationMs }) as { durationMs: number };
+          const delta = await client!.call("Lith.osMeasure", { durationMs }) as { durationMs: number } & TelemetrySnapshot;
           assert(delta.durationMs >= durationMs, "incomplete idle interval");
-          assertQuiescentBudget(delta as typeof delta & TelemetrySnapshot, budget);
+          assertQuiescentBudget(delta, budget);
+          return delta.cpuPercent;
         } finally { measuring = false; }
       },
       async assertLatencyBudget(budget) { assertLatencyBudgetCheck(await telemetry(), budget); },

@@ -415,19 +415,3 @@ uint64_t tester_key(uint32_t pid, uint32_t win, uint16_t key, bool down, uint32_
   target(ev, pt.x, pt.y, win);
   return post(pid, ev, mods);
 }
-// The amount with which a pinch of 0.05 arrives in the plain window, or -1 when none does within two seconds.
-double tester_pinch(void) {
-  @autoreleasepool {
-    [NSApp finishLaunching];
-    uint32_t pid = getpid(), number = (uint32_t)plain.win.windowNumber;
-    double x = NSMidX(plain.win.frame), y = NSScreen.screens.firstObject.frame.size.height - NSMidY(plain.win.frame), amount = -1;
-    for (uint32_t phase = 1; phase <= 4; phase *= 2) tester_magnify(pid, number, x, y, phase == 2 ? 0.05 : 0, phase, 0);
-    uint64_t deadline = tester_now_ns() + 2000000000;
-    while (amount <= 0 && tester_now_ns() < deadline) {
-      NSEvent *e = [NSApp nextEventMatchingMask:NSEventMaskMagnify untilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]
-                                         inMode:NSDefaultRunLoopMode dequeue:YES];
-      if (e) amount = MAX(amount, e.magnification);
-    }
-    return amount;
-  }
-}

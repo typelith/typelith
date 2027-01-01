@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -11,7 +12,6 @@ const mac = process.platform === "darwin";
 const access = mac ? await osAccess() : null;
 const refused = access && refusal(access);
 const timing = { skip: access?.presents === false && "NOT RUN: no presented times: Metal reports every frame of a plain window as not shown" };
-const pinching = { skip: access?.pinch <= 0 && `NOT RUN: no posted pinch: it ${access.pinch < 0 ? "does not arrive in a plain window here" : "arrives here without its amount"}` };
 
 describe("real-window OS input and presentation", {
   skip: mac ? refused !== null && `NOT RUN: ${refused}` : "requires macOS, Metal and OS event injection access",
@@ -60,11 +60,16 @@ describe("real-window OS input and presentation", {
       await delay(10);
     }
   }
-  async function idle(occluded, budget) {
+  async function idle(occluded, budget, ms = 1000) {
     await app.setWindowOccluded(occluded);
     try {
       await delay(150);
-      await app.assertQuiescent(1000, budget);
+      return await app.assertQuiescent(ms, budget);
+    } catch (error) {
+      // The window is still at rest: the stacks of the program show what wakes it
+      const file = join(dir, "stacks.txt"), { stderr } = spawnSync("/usr/bin/sample", [String(app.pid), "3", "-file", file], { encoding: "utf8" });
+      const text = existsSync(file) ? readFileSync(file, "utf8") : stderr;
+      assert.fail(error.message + "\n" + text.slice(Math.max(0, text.indexOf("Call graph:"))).split("Binary Images:")[0]);
     } finally {
       if (occluded) await app.setWindowOccluded(false);
     }
@@ -107,7 +112,7 @@ describe("real-window OS input and presentation", {
     assert(pixelDiff(png, await shot()) > 0);
   });
 
-  test("A4 eight magnifications are eight steps of one pinch, which has the expected scale", pinching, async () => {
+  test("A4 eight magnifications are eight steps of one pinch, which has the expected scale", async () => {
     await mode("plain");
     await delay(100);
     const png = await shot();
@@ -193,8 +198,9 @@ describe("real-window OS input and presentation", {
     });
   }
 
-  test("B5 visible and occluded CPU", async () => {
-    await idle(false, { maxCpuPercent: 0.5 });
-    await idle(true, { maxCpuPercent: 0.2 });
+  test("B5 visible and occluded CPU", async t => {
+    // In one second a few wake-ups of the system decide; five say how the program rests
+    for (const [occluded, maxCpuPercent] of [[false, 0.5], [true, 0.2]])
+      t.diagnostic(`${occluded ? "occluded" : "visible"}: ${await idle(occluded, { maxCpuPercent }, 5000)} % CPU, limit ${maxCpuPercent} %`);
   });
 });

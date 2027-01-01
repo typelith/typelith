@@ -87,7 +87,6 @@ mod mac {
         Plain {
             blue: bool,
         },
-        PinchAmount,
         Click {
             #[serde(flatten)]
             target: Target,
@@ -203,7 +202,6 @@ mod mac {
                 )
             }
             Plain { blue } => return Ok(json!({"ok":true,"win":os::plain_window(blue)})),
-            PinchAmount => return Ok(json!({"ok":true,"amount":os::pinch_amount()})),
             Click {
                 target,
                 x,

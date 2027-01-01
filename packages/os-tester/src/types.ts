@@ -136,6 +136,7 @@ export interface LatencyBudget {
 }
 
 export interface OsTestSession {
+  readonly pid: number;
   evaluate(expression: string): Promise<unknown>;
   click(x: number, y: number, opts?: ClickOptions): Promise<StageBreakdownMs>;
   getTree(options?: { box?: boolean }): Promise<{ nodes: TreeNode[] }>;
@@ -154,7 +155,8 @@ export interface OsTestSession {
   capturePng(path: string): Promise<void>;
   /** What the window server holds for the content of the window, or for a part of it in points: x, y, width, height. */
   windowPicture(part?: readonly [number, number, number, number]): Raster;
-  assertQuiescent(durationMs: number, budget?: QuiescentBudget): Promise<void>;
+  /** Gives the share of one core that the program used, in percent. */
+  assertQuiescent(durationMs: number, budget?: QuiescentBudget): Promise<number>;
   assertLatencyBudget(budget: LatencyBudget): Promise<void>;
   close(): Promise<void>;
 }
