@@ -1,16 +1,18 @@
-import { For, Image, Show, Text, View } from "@lapisui/core";
-import type { WheelEvent } from "@lapisui/core";
+import { For, Image, pinch, Show, Text, View } from "@lapisui/core";
+import type { PinchState, WheelEvent } from "@lapisui/core";
 import { signal } from "@lapisui/core/signals";
 import { renderNativeTest } from "@lapisui/core/native-test";
 
 const delivered = {
   click: 0,
   wheel: 0,
-  wheelCtrl: 0,
+  pinch: 0,
+  pinched: 0,
   pointerDown: 0,
   pointerMove: 0,
   lastDx: 0,
   lastDy: 0,
+  scrolledY: 0,
   zoomScale: 1,
 };
 const active = signal(false);
@@ -46,14 +48,16 @@ function wheel(e: WheelEvent) {
   if (mode.value === "tiles") strip.value = tiles.slice();
   delivered.lastDx = e.deltaX;
   delivered.lastDy = e.deltaY;
-  if (e.ctrlKey) {
-    delivered.wheelCtrl++;
-    // macos.m maps a magnification m to -220*m logical pixels.
-    delivered.zoomScale = Math.max(0.5, Math.min(2, delivered.zoomScale * (1 - e.deltaY / 220)));
-    zoom.value = delivered.zoomScale;
-  } else {
-    offset.value = (offset.value + Math.abs(e.deltaY) + Math.abs(e.deltaX)) % (mode.value === "tiles" ? tiles.length * 64 - 320 + 1 : 160);
-  }
+  delivered.scrolledY += e.deltaY;
+  offset.value = (offset.value + Math.abs(e.deltaY) + Math.abs(e.deltaX)) % (mode.value === "tiles" ? tiles.length * 64 - 320 + 1 : 160);
+  syncDelivered();
+}
+
+function zoomed(state: PinchState) {
+  delivered.pinch++;
+  delivered.pinched += state.scale / delivered.zoomScale - 1;
+  zoom.value = delivered.zoomScale = state.scale;
+  if (mode.value === "tiles") strip.value = tiles.slice();
   syncDelivered();
 }
 
@@ -78,7 +82,7 @@ function App() {
     <View class="absolute right-0 top-0 size-16">
       <Show when={churn.value !== ""}><Image class="size-16" src={churn.value} /></Show>
     </View>
-    <View class="absolute left-40 top-[140px] w-80 h-[200px] overflow-hidden bg-gray-100" onWheel={wheel}>
+    <View class="absolute left-40 top-[140px] w-80 h-[200px] overflow-hidden bg-gray-100" onWheel={wheel} use={pinch({ onStart: () => { delivered.zoomScale = 1; }, onMove: zoomed })}>
       <Show when={mode.value === "tiles"}>
         <View class="absolute top-0 flex flex-row h-16" style={{ left: -offset.value }}>
           <For each={strip.value}>{tile => <Image class="size-16 shrink-0" src={tile.url} />}</For>

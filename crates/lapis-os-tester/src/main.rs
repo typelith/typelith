@@ -84,6 +84,9 @@ mod mac {
     #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
     enum Command {
         Ping,
+        Plain {
+            blue: bool,
+        },
         Click {
             #[serde(flatten)]
             target: Target,
@@ -198,6 +201,7 @@ mod mac {
                     json!({"ok":true,"preflight":os::preflight_access(),"screenLocked":os::screen_locked(),"presents":os::presents(),"nowNs":os::now_ns()}),
                 )
             }
+            Plain { blue } => return Ok(json!({"ok":true,"win":os::plain_window(blue)})),
             Click {
                 target,
                 x,

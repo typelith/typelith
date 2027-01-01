@@ -1,3 +1,5 @@
+import type { Raster } from "../../compiler/src/driver/inspector/png.ts";
+
 export interface OsSessionOptions {
   readonly entry?: string;
   readonly appArgs?: readonly string[];
@@ -50,7 +52,10 @@ export interface StageBreakdownMs {
 }
 
 export interface TelemetrySnapshot {
+  /** Frames that Metal gave a presented time. */
   readonly framesPresented: number;
+  /** `framesPresented`, or the finished GPU commands of the window where Metal gives no times. */
+  readonly framesDrawn: number;
   readonly drawablesAcquired: number;
   readonly hitchMsPerSec: number;
   readonly eventLatencyP50Ms: number;
@@ -81,11 +86,15 @@ export interface TelemetrySnapshot {
 export interface Delivered {
   click: number;
   wheel: number;
-  wheelCtrl: number;
+  pinch: number;
+  /** The sum of the steps of all pinches: a step m makes the scale 1 + m times as large. */
+  pinched: number;
   pointerDown: number;
   pointerMove: number;
   lastDx: number;
   lastDy: number;
+  /** The sum of all `deltaY` without ctrl. */
+  scrolledY: number;
   zoomScale: number;
 }
 
@@ -127,6 +136,7 @@ export interface LatencyBudget {
 }
 
 export interface OsTestSession {
+  readonly pid: number;
   evaluate(expression: string): Promise<unknown>;
   click(x: number, y: number, opts?: ClickOptions): Promise<StageBreakdownMs>;
   getTree(options?: { box?: boolean }): Promise<{ nodes: TreeNode[] }>;
@@ -141,8 +151,12 @@ export interface OsTestSession {
   setWindowOccluded(occluded: boolean): Promise<void>;
   resetTelemetry(): Promise<void>;
   snapshot(): Promise<TelemetrySnapshot>;
+  /** What the renderer has drawn. */
   capturePng(path: string): Promise<void>;
-  assertQuiescent(durationMs: number, budget?: QuiescentBudget): Promise<void>;
+  /** What the window server holds for the content of the window, or for a part of it in points: x, y, width, height. */
+  windowPicture(part?: readonly [number, number, number, number]): Raster;
+  /** Gives the share of one core that the program used, in percent. */
+  assertQuiescent(durationMs: number, budget?: QuiescentBudget): Promise<number>;
   assertLatencyBudget(budget: LatencyBudget): Promise<void>;
   close(): Promise<void>;
 }

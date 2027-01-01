@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { compareVersions } from "../../packages/compiler/src/util/version.ts";
+import { PATIENCE } from "./publish.mjs";
 import { npm as registry } from "./registries/npm.mjs";
 
 const REPOSITORY = "typelith/typelith", WORKFLOW = "main.yml", NPM = "11.15.0";
@@ -26,7 +27,7 @@ const npm = (args, cwd) => spawnSync("npm", [...args, "--registry", process.env.
 const shown = (args, cwd) => spawnSync("npm", [...args, "--registry", process.env.NPM_NAMES_REGISTRY ?? REGISTRY], { cwd, stdio: "inherit", shell: process.platform === "win32" }).status === 0;
 
 const { names, versions } = registry(process.env.NPM_NAMES_REGISTRY ?? REGISTRY), exists = async name => await versions(name) !== undefined;
-const missing = [];
+const missing = [], published = new Map(); // with the time
 for (const name of names) {
   const there = await exists(name);
   if (!there) missing.push(name);
@@ -58,18 +59,34 @@ if (missing.length && await agreed(`Part 1: publish an empty 0.0.0 of ${missing.
       repository: { type: "git", url: `git+https://github.com/${REPOSITORY}.git` } }, null, 2));
     writeFileSync(join(dir.path, "README.md"), `# ${name}\n\nThis version is empty. It holds the name until the first one is published from https://github.com/${REPOSITORY}.\n`);
     console.log(`\n${name}`);
-    if (!shown(["publish", "--access", "public"], dir.path)) failed.push(name + ": not published");
+    if (shown(["publish", "--access", "public"], dir.path)) published.set(name, performance.now());
+    else failed.push(name + ": not published");
   }
+}
+
+/** npm takes minutes to show a new name. Only one that was published just now is waited for. */
+async function appears(name) {
+  const until = published.has(name) ? published.get(name) + Number(process.env.NPM_NAMES_PATIENCE ?? PATIENCE.limit) : 0;
+  for (let said = false; !await exists(name); said = true) {
+    if (performance.now() >= until) return false;
+    if (!said) console.log(`\nwaiting until npm shows ${name}`);
+    await sleep(Number(process.env.NPM_NAMES_EVERY ?? PATIENCE.every));
+  }
+  return true;
+}
+function allowed(name) {
+  const list = npm(["trust", "list", name, "--json"]);
+  return list.status === 0 && list.stdout.includes(REPOSITORY) && list.stdout.includes(WORKFLOW);
 }
 
 const ready = names.filter(name => !missing.includes(name) || !failed.some(f => f.startsWith(name + ":")));
 if (await agreed(`Part 2: allow ${WORKFLOW} of github.com/${REPOSITORY} to publish ${ready.length} packages?\nAt the first question npm offers to skip the second factor for 5 minutes; that is enough for all.\n`)) {
   for (const name of ready) {
-    if (!await exists(name)) { failed.push(name + ": does not exist"); continue; }
-    const list = npm(["trust", "list", name, "--json"]);
-    if (list.status === 0 && list.stdout.includes(REPOSITORY) && list.stdout.includes(WORKFLOW)) { console.log(`already set  ${name}`); continue; }
+    if (!await appears(name)) { failed.push(name + (published.has(name) ? ": npm does not show it yet" : ": does not exist")); continue; }
+    if (allowed(name)) { console.log(`already set  ${name}`); continue; }
     console.log(`\n${name}`);
-    if (!shown(["trust", "github", name, "--repository", REPOSITORY, "--file", WORKFLOW, "--allow-publish", "--yes"])) failed.push(name + ": no permission set");
+    // When the second factor has expired npm refuses to list, and only this call asks for it. The permission can be there already
+    if (!shown(["trust", "github", name, "--repository", REPOSITORY, "--file", WORKFLOW, "--allow-publish", "--yes"]) && !allowed(name)) failed.push(name + ": no permission set");
     await sleep(Number(process.env.NPM_NAMES_PAUSE ?? 2000)); // npm asks for a pause between these calls
   }
 }

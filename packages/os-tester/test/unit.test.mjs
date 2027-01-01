@@ -70,7 +70,7 @@ test("modifier objects and legacy lists use the native bit mask", () => {
 });
 
 test("idle clicks settle only after the last mouse-up and a quiet interval", () => {
-  const before = { osEventsReceived: { click: 3 }, framesPresented: 7, sampleCount: 2 };
+  const before = { osEventsReceived: { click: 3 }, framesDrawn: 7, sampleCount: 2 };
   const done = clickCompletion(before, 2);
   assert.equal(done({ ...before, osEventsReceived: { click: 4 } }, 0), false);
   const received = { ...before, osEventsReceived: { click: 5 } };
@@ -83,24 +83,27 @@ test("idle clicks settle only after the last mouse-up and a quiet interval", () 
 });
 
 test("a repaint requires a presentation sample unless explicitly disabled", () => {
-  const before = { osEventsReceived: { click: 0 }, framesPresented: 0, sampleCount: 0 };
+  const before = { osEventsReceived: { click: 0 }, framesDrawn: 0, sampleCount: 0 };
   const received = { ...before, osEventsReceived: { click: 1 } };
-  const painted = { ...received, framesPresented: 1 };
+  const painted = { ...received, framesDrawn: 1 };
   for (const mode of [undefined, true, false]) {
     const done = clickCompletion(before, 1, mode);
     assert.equal(done(received, 0), false);
     assert.equal(done(painted, 80), mode === false);
     assert.equal(done({ ...painted, sampleCount: 1 }, 90), true);
   }
+  const untimed = clickCompletion(before, 1, true, false);
+  assert.equal(untimed(received, 3000), false);
+  assert.equal(untimed(painted, 0), true);
 });
 
 test("non-click gestures wait for their matching osEventsReceived counter as well as a presented frame", () => {
   const base = {
     osEventsReceived: { click: 1, wheelDiscrete: 0, wheelTrackpad: 5, magnify: 2, key: 3, keyUp: 3 },
-    framesPresented: 10,
+    framesDrawn: 10,
     sampleCount: 1,
   };
-  const unrelatedFrame = { ...base, framesPresented: 11 };
+  const unrelatedFrame = { ...base, framesDrawn: 11 };
 
   const scrollDone = gestureCompletion("scroll", base, { steps: [{ dx: 0, dy: -5, phase: "changed" }] });
   assert.equal(scrollDone(unrelatedFrame, 100), false);
@@ -110,6 +113,9 @@ test("non-click gestures wait for their matching osEventsReceived counter as wel
   assert.equal(pinchDone(unrelatedFrame, 100), false);
   assert.equal(pinchDone({ ...unrelatedFrame, osEventsReceived: { ...base.osEventsReceived, magnify: 3 } }, 100), false);
   assert.equal(pinchDone({ ...unrelatedFrame, osEventsReceived: { ...base.osEventsReceived, magnify: 4 } }, 100), true);
+  const joined = gestureCompletion("pinch", base, { magnifications: [0.05, 0.05] }, undefined, false);
+  assert.equal(joined(unrelatedFrame, 100), false);
+  assert.equal(joined({ ...unrelatedFrame, osEventsReceived: { ...base.osEventsReceived, magnify: 3 } }, 100), true);
 
   const dragDone = gestureCompletion("drag", base, {});
   assert.equal(dragDone(unrelatedFrame, 100), false);
@@ -130,6 +136,8 @@ test("keyCompletion waits for keyUp delivery instead of returning immediately on
 
 test("a refusal of the system is a missing environment, not a failure", () => {
   for (const presents of [true, null, undefined]) assert.equal(refusal({ preflight: true, screenLocked: false, presents }), null);
+  // Metal gives no times: only a picture that has what was drawn lets the test run
+  assert.equal(refusal({ preflight: true, presents: false, shown: true }), null);
   for (const access of [{ preflight: false }, { preflight: true, screenLocked: true }, { preflight: true, presents: false }])
     assert.equal(skipKind("NOT RUN: " + refusal(access), "darwin", {}), "environment");
 });

@@ -375,8 +375,9 @@ impl CodeArena {
                 };
                 #[cfg(target_os = "macos")]
                 if s.protection == 5 && local.is_none() {
-                    // A system call that writes into MAP_JIT memory fails with EFAULT on an M4 with macOS 26.5, also while this
-                    // thread may write there: what arrives is read into plain memory first.
+                    // A system call that writes into MAP_JIT memory was refused with EFAULT on an M4 with macOS 26.5.2, also while this
+                    // thread may write there, and not on virtual M1 machines with 15.8.3 and 26.7.3. So what arrives is read into
+                    // plain memory first.
                     let mut code = vec![0; s.bytes];
                     fill(Some(&mut code))?;
                     write_protect(false);
@@ -762,7 +763,7 @@ mod tests {
     }
 
     #[test]
-    fn streamed_bytes_land_in_the_final_pages_and_failed_pages_are_never_reused() {
+    fn streamed_bytes_reach_the_final_pages_and_failed_pages_are_never_reused() {
         let page = page_size().unwrap();
         let mut arena = CodeArena::reserve(3 * page).unwrap();
         let base = arena.address();
@@ -771,8 +772,12 @@ mod tests {
         let result = arena.receive(&[segment(base)], base, |range| {
             phases += 1;
             let Some(dst) = range else { return Err(invalid()); };
-            #[cfg(not(target_os = "ios"))]
-            assert_eq!(dst.as_ptr() as usize, base);
+            let at = dst.as_ptr() as usize;
+            #[cfg(not(any(target_os = "ios", target_os = "macos")))]
+            assert_eq!(at, base);
+            // A system call may fill what the reader gets, and some Macs refuse that for MAP_JIT memory
+            #[cfg(target_os = "macos")]
+            assert!(!(base..base + 3 * page).contains(&at), "arriving code is read straight into executable memory");
             dst.copy_from_slice(&[1, 2, 3, 4]);
             Ok(())
         });
