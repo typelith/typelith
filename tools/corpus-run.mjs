@@ -94,7 +94,7 @@ if (bench !== undefined && (!(bench.scale > 0) || !Number.isSafeInteger(bench.ru
   console.error("corpus-run: --bench-scale needs a positive number, --bench-runs a positive integer");
   process.exit(2);
 }
-let jobs = Number(opt("--jobs", Math.min(16, Number(process.env.LITH_MAX_JOBS ?? capacity ?? 4))));
+let jobs = Number(opt("--jobs", Math.min(16, Number(process.env.LITH_MAX_JOBS ?? capacity))));
 if (!Number.isSafeInteger(jobs) || jobs < 1) {
   console.error("corpus-run: --jobs needs a positive integer");
   process.exit(2);

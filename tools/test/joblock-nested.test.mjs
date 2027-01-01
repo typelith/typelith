@@ -10,10 +10,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
-import { capacity } from "../lib/joblock.mjs";
+import { capacity, queued } from "../lib/joblock.mjs";
 
 const moduleURL = new URL("../lib/joblock.mjs", import.meta.url).href;
-const skip = capacity && process.platform === "linux" ? false : "Linux only: joblock";
+const skip = queued ? false : "Linux only: joblock";
 
 function cleanEnv(home, extra = {}) {
   const env = { ...process.env, HOME: home };
@@ -27,7 +27,7 @@ const holder = (opts, strip, inner) => `
   import { spawnSync } from "node:child_process";
   import { availableParallelism } from "node:os";
   // Every core this process may use, never more than the machine capacity: the nested request then has nothing left to take.
-  const lease = admit({ threads: Math.min(availableParallelism(), ${capacity ?? 1}), quiet: ${JSON.stringify(opts.quiet ?? false)} });
+  const lease = admit({ threads: Math.min(availableParallelism(), ${capacity}), quiet: ${JSON.stringify(opts.quiet ?? false)} });
   const env = { ...process.env };
   ${strip ? 'for (const k of Object.keys(env)) if (k.startsWith("LITH_LEASE")) delete env[k];' : ""}
   const r = spawnSync(process.execPath, ["--input-type=module", "-e", ${JSON.stringify(inner)}], { env, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: 20000 });
@@ -92,7 +92,7 @@ test("an unrelated process still queues behind the holder (inheritance is ancest
     import { admit } from "${moduleURL}";
     import { spawnSync } from "node:child_process";
     import { availableParallelism } from "node:os";
-    admit({ threads: Math.min(availableParallelism(), ${capacity ?? 1}) });
+    admit({ threads: Math.min(availableParallelism(), ${capacity}) });
     console.log("held");
     process.stdin.once("data", () => {
       const { LITH_LEASE, LITH_LEASE_SIZE, ...env } = process.env;

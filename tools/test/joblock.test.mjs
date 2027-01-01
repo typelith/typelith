@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { capacity, nextRequest, pickCpus } from "../lib/joblock.mjs";
+import { capacity, nextRequest, pickCpus, queued } from "../lib/joblock.mjs";
 
 const allowed = (() => {
   try {
@@ -19,8 +19,8 @@ const allowed = (() => {
   } catch { return []; }
 })();
 // The tests split it into halves and quarters.
-const width = 4 * Math.floor(Math.min(allowed.length, capacity ?? 0) / 4);
-const skip = !capacity ? "Linux only: joblock"
+const width = 4 * Math.floor(Math.min(allowed.length, capacity) / 4);
+const skip = !queued ? "Linux only: joblock"
   : width === 0 ? `only ${allowed.length} CPUs allowed (need 4)` : false;
 if (!skip) execFileSync("taskset", ["-apc", allowed.slice(0, width).join(","), String(process.pid)], { stdio: "ignore" });
 const home = mkdtempSync(join(tmpdir(), "joblock-fifo-"));

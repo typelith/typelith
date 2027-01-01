@@ -127,7 +127,7 @@ if (explain) {
 
 // ---- The run ----
 
-const budget = Number(process.env.LITH_MAX_JOBS || (tier === "check" ? 4 : Math.min(16, capacity ?? 4)));
+const budget = Number(process.env.LITH_MAX_JOBS || (tier === "check" ? 4 : Math.min(16, capacity)));
 
 /** Starts a suite as its row says. */
 async function start(suite, lease) {
