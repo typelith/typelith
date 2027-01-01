@@ -14,7 +14,7 @@ In native code, a class of the `lith` crate has its direct fields traced. Contai
 
 One thread runs at most one isolate, with its own heap, globals, event loop and microtask queue. The only memory shared between isolates is a `SharedArrayBuffer` block. The runtime therefore needs no locks on the heap, and no collector looks at another isolate's heap. A message is cloned by the sender into pages that belong to no heap, and the receiver adopts them without copying again. The programming model is in the [standard library](../standard-library/overview.md#workers).
 
-Native capabilities share one Tokio runtime with two threads (`lith-core`, `exec.rs`). A native module that somebody compiled apart has a Tokio of its own in its archive. With our patch (`share/lith/tokio-*.patch`) that Tokio is a `current_thread` runtime whose loop nobody runs: it hands woken tasks and blocking jobs to the shared runtime, and one task there watches its reactor and turns it. The two copies speak through the C table `TokioHost` of `lith-abi`, never through types of Tokio, so they may be of different versions. The host side is `crates/lith-core/src/tokio_host.rs`.
+The built-in native capabilities share a Tokio runtime with two worker threads (`lith-core`, `exec.rs`). Each separately compiled Rust module starts its own Tokio runtime with two workers and a reactor on the first call to an `async` export or to `lith::spawn`.
 
 ## ABI
 

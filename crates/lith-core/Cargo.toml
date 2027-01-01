@@ -14,8 +14,6 @@ rt = ["dep:tokio", "dep:bytemuck"]
 # forwarded to the runtime's lithrt_*. Enabled through lith's feature embed
 embed = []
 tokio = ["dep:tokio", "tokio/rt", "tokio/rt-multi-thread", "tokio/time", "tokio/macros"]
-# lithrt_tokio_host, an entry of the runtime: for lith's feature runtime
-tokio-host = ["tokio", "tokio/net"]
 # POSIX calls for child processes and signals (lith-io's feature process; spawn / kill / alive / onSignal of lith:process):
 # kill(2), fd mapping and setsid in the child (Command::pre_exec), signal handlers (self-pipe)
 process = ["dep:gethostname", "tokio", "tokio/net"]

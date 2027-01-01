@@ -18,7 +18,7 @@ const COMPILER_DIRS = [...["compiler", "host-native", "llvm", "tsconfig"].map(na
 
 const SDK_DIRS = ["packages/std", "packages/tsconfig", "packages/compiler/src", "packages/llvm", "crates/lapis-host/android", "LICENSES"];
 /** What the toolchain has under the same path as the repository. */
-export const SHARED = ["share/lith/lith_format.py", "share/lith/tokio-1.55.1.patch"];
+export const SHARED = ["share/lith/lith_format.py"];
 const SDK_FILES = ["packages/compiler/package.json", ...SHARED, "LICENSE",
   ...["release-toolchain", "shipped-cache", "npm-pack", "npm-set", "release-oci", "tar", "portable", "licenses", "linux-sysroot", "component-inputs"].map(name => `tools/build/${name}.mjs`),
   "packages/host-node/src/remote-shim.mjs", "tools/build/shipped-cache.json", LLVM_PIN];

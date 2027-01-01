@@ -36,7 +36,7 @@ repository = "https://github.com/typelith/typelith"
 [workspace.lints.rust]
 improper_ctypes = "deny"
 # lith::sab loom models (crates/lith-core/src/kernel/sab/loom_tests.rs): RUSTFLAGS="--cfg lith_loom"
-unexpected_cfgs = { level = "deny", check-cfg = ["cfg(lith_loom)", "cfg(typelith_hosted)"] }
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(lith_loom)"] }
 unused_must_use = "deny"
 
 [workspace.lints.clippy]

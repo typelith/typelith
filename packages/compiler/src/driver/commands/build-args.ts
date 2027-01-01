@@ -23,7 +23,7 @@ export const USAGE = `Usage:
   lith --version | version                            the version of this lith and its target
   lith run [entry.ts] [options] [-- <program args>…]  build into a temporary directory, run, and return the program's exit code
   lith init [directory] [--template <name>]           project skeleton and VS Code debug configuration
-  lith init [directory] --rust [--dry-run] [--yes]    a native module in Rust for the project: Cargo.toml, "lith.lib", Tokio on the threads of the program
+  lith init [directory] --rust [--dry-run] [--yes]    a native module in Rust for the project: Cargo.toml and "lith.lib"
   lith bindgen ir <declarations.json> --roots <name,…> [-o <directory>]   project the reachable closure of native declarations into .gen.ts (lith bindgen --help)
   lith dev [entry.ts] [--inspect[=port] | --inspect-brk[=port]]   enable the local CDP gateway (dynamic port by default)
   lith watch --run <entry.ts> [options] [-- <program args>…]  development incremental compile and between-frame hot swap

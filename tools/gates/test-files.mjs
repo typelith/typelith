@@ -94,7 +94,7 @@ const reviewedDefaults = {
   lapis: 'gpu vector', 'lapis-host': 'lapis-platform', 'lapis-path': 'tess', 'lapis-gpu': 'metal',
 };
 const extra = {
-  'lith-core': 'embed ffi jni-fake napi process test-probes tokio-host winrt-fake',
+  'lith-core': 'embed ffi jni-fake napi process test-probes winrt-fake',
   'lith-dbus': 'native', lith: 'embed host-launcher runtime',
   'lith-runtime': 'api-tests host-launcher',
   'lith-prebuild': 'os-tester superset test-probes', 'lith-db': 'test-codecs',

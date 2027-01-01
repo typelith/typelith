@@ -5,7 +5,7 @@
 // Without the options it packs this checkout, and takes its toolchain and its Rust.
 //
 // The crates and the program lie in a temporary directory, so nothing of this checkout is found, except the package of the database.
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -63,9 +63,12 @@ pub async fn double(n: f64) -> lith::Result<f64> {
     Ok(n * 2.0)
 }
 
-/// What a module does with a Tokio of its own: a timer, a socket and a task, whatever the program did with the network.
+/// The program uses its own network stack between calls.
 #[lith::export]
 pub async fn dial() -> lith::Result<String> {
+    if tokio::runtime::Handle::current().metrics().num_workers() != 2 {
+        return Err("expected two workers".into());
+    }
     async fn run() -> std::io::Result<String> {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;
@@ -120,10 +123,23 @@ pub fn apply(scope: &mut lith::Scope<'_>, f: lith::Pinned<lith::Function<f64, f6
 pub async fn half(n: f64) -> lith::Result<f64> {
     Ok(n / 2.0)
 }
-`);
+
+#[lith::export]
+pub async fn sum() -> lith::Result<f64> {
+    Ok(tokio::task::spawn_blocking(|| (1..=8).sum::<i32>()).await.map_err(|e| e.to_string())?.into())
+}
+`, 'tokio = { version = "1", features = ["rt"] }\n');
 const env = { ...process.env, RUSTUP_TOOLCHAIN: rust, CARGO_TARGET_DIR: join(temp.path, "target"), LITH_HOME: prefix, LITH_CACHE_DIR: join(temp.path, "cache") };
 for (const name of ["CARGO_ENCODED_RUSTFLAGS", "RUSTFLAGS", "LITH_TOOLCHAIN"]) delete env[name];
 const run = (dir, command, ...args) => execFileSync(command, args, { cwd: join(temp.path, dir), env, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 64 << 20 });
+const lith = join(prefix, "bin/lith");
+// The crate already builds a static library with the right dependencies. Only the npm project needs its path.
+put("greeter/package.json", '{ "name": "my-app" }\n');
+run("greeter", "cargo", "generate-lockfile");
+const original = readFileSync(join(temp.path, "greeter/Cargo.toml"), "utf8");
+run("greeter", lith, "init", "--rust", "--yes");
+if (readFileSync(join(temp.path, "greeter/Cargo.toml"), "utf8") !== original) throw Error("lith init --rust changed Cargo.toml");
+if (JSON.parse(readFileSync(join(temp.path, "greeter/package.json"), "utf8")).lith?.lib !== "target/release/libgreeter.a") throw Error("lith init --rust did not name the archive");
 for (const name of ["greeter", "second"]) {
   run(name, "cargo", "build", "--release");
   // with a source it would be a published one, and the packed crates were not tried
@@ -131,20 +147,18 @@ for (const name of ["greeter", "second"]) {
   for (const crate of CRATES) if (!lock.includes(`name = "${crate}"\nversion = "${version}"\n`) || lock.includes(`name = "${crate}"\nversion = "${version}"\nsource`)) throw Error(`Cargo did not take the packed ${crate} ${version} for "${requirement}"`);
 }
 
-const lith = join(prefix, "bin/lith");
 run(".", lith, "init", "my-app", "--template", "cli");
 const manifest = JSON.parse(readFileSync(join(temp.path, "my-app/package.json"), "utf8"));
-put("my-app/package.json", JSON.stringify({ ...manifest, lith: { ...manifest.lith, lib: ["greeter", "second", "carried"].map(name => `../target/release/lib${name}.a`) } }, null, 2));
+put("my-app/package.json", JSON.stringify({ ...manifest, lith: { ...manifest.lith, lib: ["greeter", "second"].map(name => `../target/release/lib${name}.a`) } }, null, 2));
 cpSync(join(ROOT, "packages/db"), join(temp.path, "my-app/node_modules/@typelith/db"), { recursive: true, filter: path => !/[\\/](?:node_modules|test)$/.test(path) });
 put("my-app/src/main.ts", `import { adder, Counter, dial, double, greet } from "lith:native:greeter";
-import { apply, greet as leave, half } from "lith:native:second";
-import { dial as carried, sum, threads } from "lith:native:carried";
+import { apply, greet as leave, half, sum } from "lith:native:second";
 import { defineSchema } from "@typelith/db";
 import { openSync } from "@typelith/db/sqlite";
 import { serve } from "lith:http";
 
 console.log(greet("world"), leave("world"));
-console.log(await double(21), await half(21));
+console.log(await double(21), await half(21), await sum());
 const counter = new Counter(40);
 counter.add(1);
 console.log(counter.add(1), apply(adder(5), 1), apply(n => n * 3, 2));
@@ -156,52 +170,12 @@ console.log(await dial());
 const server = await serve({ port: 0, fetch: () => new Response("fetched") });
 console.log(await (await fetch("http://127.0.0.1:" + server.port + "/")).text());
 console.log(await dial());
-const before = threads();
-console.log(await carried(), threads() <= before ? "without a new thread" : "with new threads", await sum());
 await server.close();
 `);
-// The same again on one Tokio: `lith init --rust` on a crate that is there, with the patch of the toolchain and Tokio of crates.io
-crate("carried", `lith::native_module!(name = "carried", owner = "my-app");
-
-#[lith::export]
-pub async fn dial() -> lith::Result<String> {
-    async fn run() -> std::io::Result<String> {
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
-        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-        let address = listener.local_addr()?;
-        let server = tokio::spawn(async move { listener.accept().await?.0.write_all(b"carried").await });
-        let mut said = String::new();
-        tokio::net::TcpStream::connect(address).await?.read_to_string(&mut said).await?;
-        server.await??;
-        Ok(said)
-    }
-    Ok(run().await.map_err(|e| e.to_string())?)
-}
-
-#[lith::export]
-pub async fn sum() -> lith::Result<f64> {
-    Ok(tokio::task::spawn_blocking(|| (1..=8).sum::<i32>()).await.map_err(|e| e.to_string())?.into())
-}
-
-/// Of the program; 0 where Linux is not there to tell.
-#[lith::export]
-pub fn threads() -> f64 {
-    std::fs::read_dir("/proc/self/task").map_or(0.0, |all| all.count() as f64)
-}
-`, 'tokio = { version = "1", features = ["io-util", "net", "rt", "time"] }\n');
-run(".", process.execPath, join(ROOT, "tools/tokio-patch.mjs"), "check");
-put("carried/package.json", '{ "name": "my-app" }\n');
-run("carried", "cargo", "generate-lockfile");
-run("carried", lith, "init", "--rust", "--yes");
-run("carried", "cargo", "build", "--release");
-const wanted = "hello world bye world\n42 10.5\n42 6 6\nnobody to greet\na database beside them 1,234.5\ndialled\nfetched\ndialled\ncarried without a new thread 36\n";
+const wanted = "hello world bye world\n42 10.5 36\n42 6 6\nnobody to greet\na database beside them 1,234.5\ndialled\nfetched\ndialled\n";
 run("my-app", lith, "check");
 for (const mode of ["--dev", "--release"]) {
-  const { stderr } = spawnSync(lith, ["build", mode, "-o", "program"], { cwd: join(temp.path, "my-app"), env, encoding: "utf8", stdio: ["ignore", "ignore", "pipe"] });
-  // Of the two modules with async functions and a Tokio of their own, and once for each
-  const noted = stderr.split("\n").filter(line => line.startsWith("note: ")).map(line => ["greeter", "second", "carried"].find(name => line.includes(`lib${name}.a starts threads`)));
-  if (noted.join() !== (mode === "--dev" ? "greeter,second" : "")) throw Error("the build says " + stderr);
+  run("my-app", lith, "build", mode, "-o", "program");
   const printed = run("my-app", join(temp.path, "my-app/program"));
   if (printed !== wanted) throw Error(`the program built with ${mode} printed ${JSON.stringify(printed)}, not ${JSON.stringify(wanted)}`);
 }

@@ -2,7 +2,7 @@ import { decodePacket, encodePacket } from "../../host/cdp.ts";
 import type { CliHost, CommandServices } from "../cli-host.ts";
 import { Args, UsageError } from "./args.ts";
 import { packagesOf, scaffold, upward, type Template } from "./project.ts";
-import { planRust, TOKIO_VERSION } from "./rust.ts";
+import { planRust } from "./rust.ts";
 import { Tier0Store } from "../cache/store.ts";
 import { writeEditorTypes } from "../project/editor-types.ts";
 import { rustTriple } from "../project/prefix.ts";
@@ -52,39 +52,35 @@ interface InitResult {
   /** The files it made, or would make. */
   readonly files: string[];
   readonly steps?: readonly string[];
-  readonly skipped?: string;
   readonly next?: string;
   readonly note?: string;
   readonly status?: number;
 }
 
 async function init(host: CliHost, argv: string[]): Promise<InitResult> {
-  const io = host.commands, { resolve, join, existsSync } = io.suite;
+  const { resolve, join, existsSync } = host.commands.suite;
   const a = new Args(argv, ["--rust", "--dry-run", "--yes"], ["--template"]);
   a.count(0, 1);
   const dir = resolve(host.cwd(), a.words[0] ?? "."), dry = a.has("--dry-run");
   if (!a.has("--rust")) return newProject(host, a, dir, dry);
-  const version = toolchainVersion(host), prefix = io.prefix ?? host.env("LITH_HOME");
-  const patch = prefix === undefined ? undefined : host.readFileIfExists(join(prefix, "share/lith/tokio-" + TOKIO_VERSION + ".patch"));
-  const isNew = !existsSync(join(dir, "package.json"));
-  const { steps, changes, run } = await planRust(host, dir, version === "dev" ? undefined : version, patch && new TextDecoder().decode(patch));
+  const version = toolchainVersion(host), isNew = !existsSync(join(dir, "package.json"));
+  const { steps, changes, run } = await planRust(host, dir, version === "dev" ? undefined : version);
   const project = isNew ? await newProject(host, a, dir, true) : { dir, files: [] };
   if (dry) return { ...project, steps, note: "Nothing was changed" };
   if (changes.length > 0 && !a.has("--yes")) {
     return { ...project, steps, status: 1, note: "Nothing was changed. These files are there already and would be changed: " + changes.join(", ") + ". Run the command again with --yes" };
   }
   if (isNew) await newProject(host, a, dir, false);
-  const { skipped, next } = await run();
-  const after = [...(project.next === undefined ? [] : [project.next]), ...next].join("\n");
-  return { ...project, steps, ...(skipped === undefined ? {} : { skipped }), ...(after === "" ? {} : { next: after }) };
+  const after = [...(project.next === undefined ? [] : [project.next]), ...await run()].join("\n");
+  return { ...project, steps, ...(after === "" ? {} : { next: after }) };
 }
 
 /** For people. With --json the result itself is the output. */
-function initText({ dir, template, files, steps = [], skipped, next, note }: InitResult): string {
+function initText({ dir, template, files, steps = [], next, note }: InitResult): string {
   const block = (title: string, lines: readonly string[]): string => lines.length === 0 ? "" : title + "\n" + lines.map(line => "  " + line + "\n").join("");
   return block(dir + (template === undefined ? "" : " (template " + template + ")"), files) + block("Rust", steps)
     + (files.length + steps.length === 0 ? "Nothing to do\n" : "") + block("Next", next?.split("\n") ?? [])
-    + (note === undefined ? "" : note + "\n") + (skipped === undefined ? "" : "Skipped: " + skipped + "\n");
+    + (note === undefined ? "" : note + "\n");
 }
 
 /** The npm project, or in one that is there the debug configuration alone. */

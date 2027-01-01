@@ -15,8 +15,6 @@ export interface NativeLibrary {
   readonly rows: readonly ManifestRow[];
   /** The modules a program imports it by. */
   readonly provides: readonly string[];
-  /** Its first `async` function starts a Tokio runtime with threads of its own. A patched Tokio is carried by the runtime of the program. */
-  readonly ownTokio: boolean;
   /** The symbols of its objects under the names they are linked with. */
   readonly symbols: () => SymbolIndex;
   /** The object with this number in `symbols`. */
@@ -93,8 +91,7 @@ export function readNativeLibrary(host: Pick<DriverHost, "readFile">, file: stri
     }))), file);
     return index;
   };
-  const asynchronous = own.some(row => row.k === "fn" && (row["result"] as { kind: string }).kind === "async");
-  return { file, sha256, rows: own, provides: [...provides].sort(), ownTokio: asynchronous && build["tokioHosted"] !== true, symbols,
+  return { file, sha256, rows: own, provides: [...provides].sort(), symbols,
     object: member => { symbols(); return renameSymbols(linked![member]!, rename); } };
 }
 

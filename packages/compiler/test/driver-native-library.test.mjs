@@ -141,10 +141,6 @@ test("an archive that does not fit is refused with the reason", () => {
     return readNativeLibrary(host, file, ABI);
   };
   assert.equal(read([{ k: "runtime" }, entry("f")]), undefined, "one with a runtime is no library");
-  const later = { ...entry("g"), result: { kind: "async", value: { kind: "void" } } };
-  for (const [more, rows, own] of [[{}, [entry("f")], false], [{}, [entry("f"), later], true], [{ tokioHosted: false }, [later], true], [{ tokioHosted: true }, [later], false]]) {
-    assert.equal(read([library(more), ...rows]).ownTokio, own, "threads of its own: " + JSON.stringify(more));
-  }
   assert.throws(() => read([entry("f")]), /demo\.a is no native module/);
   assert.throws(() => read([library()]), /demo\.a exports nothing/);
   assert.throws(() => read([library({ triple: "aarch64-apple-darwin" }), entry("f")]), /was built for aarch64-apple-darwin, the program is for x86_64-unknown-linux-gnu/);

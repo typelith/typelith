@@ -53,7 +53,7 @@ features = ["rt", "tokio"]
 path = "../lith-core"
 default-features = false
 # napi: tests/napi.rs loads real addons into test isolates
-features = ["rt", "tokio", "tokio-host", "embed", "test-probes", "napi"]
+features = ["rt", "tokio", "embed", "test-probes", "napi"]
 
 [target.'cfg(unix)'.dev-dependencies]
 nix = { version = "=0.31.4", default-features = false, features = ["signal"] }
