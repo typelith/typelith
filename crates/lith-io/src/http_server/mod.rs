@@ -9,7 +9,7 @@ use std::convert::Infallible;
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{atomic::{AtomicBool, Ordering::SeqCst}, Arc};
 use std::task::{Context, Poll};
 use std::time::Duration;
 use parking_lot::Mutex;
@@ -267,6 +267,8 @@ pub fn exchanges<T: Send + 'static>(requests: Requests, map: fn(Exchange) -> T) 
 pub struct Closed(Arc<ClosedState>);
 #[derive(Default)]
 struct ClosedState {
+    /// A reader has not seen the end of the request body.
+    reading: AtomicBool,
     framed: CancellationToken,
     ended: CancellationToken,
     error: Mutex<Option<NetError>>,
@@ -659,6 +661,7 @@ async fn run_hyper_connection(
         guard.0.set_unordered();
     }
     let exchanges = guard.0.clone();
+    let running = guard.0.clone();
     let meta = Arc::new(meta);
     let protocol_label = if is_h2 { "h2" } else { "h1" };
     // A reset stream frees its place for hyper at once, while the application still works on the request: count those here.
@@ -729,6 +732,7 @@ async fn run_hyper_connection(
             };
             let body = body.unwrap_or_else(|| {
                 let total = early.iter().map(|b: &Bytes| b.len() as u64).sum();
+                closed.0.reading.store(true, SeqCst);
                 RequestBody::Stream(BodyReader { early, current: Bytes::new(), incoming: Some(request.into_body()), total, limit, closed: closed.clone(), exchanges })
             });
             let exchange = Exchange {
@@ -755,7 +759,7 @@ async fn run_hyper_connection(
                 response.body_mut().framed = Some(owed);
             }
             #[cfg(target_os = "linux")]
-            if let Some(tx) = file_tx {
+            if let Some(tx) = file_tx.filter(|_| !closed.0.reading.load(SeqCst)) {
                 response = sendfile::prepare(response, tx);
             }
             Ok(response)
@@ -772,7 +776,7 @@ async fn run_hyper_connection(
                 .initial_connection_window_size(crate::http_common::H2_CONNECTION_WINDOW)
                 .max_concurrent_streams(H2_HANDLERS as u32)
                 .max_header_list_size(MAX_HEADER_BYTES as u32);
-            let transport = builder.serve_connection(TokioIo::new(guard.0.transport(socket)), service);
+            let transport = builder.serve_connection(TokioIo::new(running.transport(socket)), service);
             tokio::pin!(transport);
             let result = tokio::select! {
                 result = &mut transport => result,
@@ -787,7 +791,7 @@ async fn run_hyper_connection(
             builder.keep_alive(true).max_headers(MAX_HEADERS).max_buf_size(MAX_HEADER_BYTES);
             // An error here reaches the exchange through `closed` (the client went away, also while the response body is
             // idle: hyper watches for EOF mid-message), and through its body reader and response writer when they are used.
-            let transport = builder.serve_connection(TokioIo::new(guard.0.transport(socket)), service).with_upgrades();
+            let transport = builder.serve_connection(TokioIo::new(running.transport(socket)), service).with_upgrades();
             let run = async {
                 tokio::pin!(transport);
                 tokio::select! {
@@ -804,7 +808,7 @@ async fn run_hyper_connection(
                 tokio::select! {
                     result = run => result,
                     Ok((socket, file)) = flushed => {
-                        return sendfile::transfer(&socket, file, &guard.0).await.map_err(|e| error("E_IO", "write", e.to_string()));
+                        return sendfile::transfer(&socket, file, &running).await.map_err(|e| error("E_IO", "write", e.to_string()));
                     }
                 }
             } else {
@@ -815,8 +819,12 @@ async fn run_hyper_connection(
             result.map_err(|e| connection_error(&e))
         }
     };
+    // The readers of a request body take a dropped connection for a reset. So it outlives the guard, also when this task is
+    // aborted: its exchanges have ended, each with the reason, before it goes.
+    tokio::pin!(serve);
+    let guard = guard;
     let ended = tokio::select! {
-        result = serve => result.err(),
+        result = &mut serve => result.err(),
         e = guard.0.idle(timeout) => Some(e),
     };
     guard.0.finish(ended);
@@ -913,7 +921,10 @@ impl Exchange {
         self.body = RequestBody::Empty;
         self.turn = None;
         let responder = self.responder.take().expect("checked");
-        responder.send(response).map_err(|_| peer_closed("write", "connection closed before response"))?;
+        // An exchange ends before its connection is dropped, which could still take the response then.
+        if self.closed.error().is_some() || responder.send(response).is_err() {
+            return Err(peer_closed("write", "connection closed before response"));
+        }
         Ok(writer)
     }
     /// The request body; what is left is [`RequestBody::Empty`].
@@ -933,7 +944,10 @@ pub struct BodyReader {
     exchanges: flush::Exchanges,
 }
 impl Drop for BodyReader {
-    fn drop(&mut self) { self.exchanges.unsent(false); }
+    fn drop(&mut self) {
+        self.closed.0.reading.store(false, SeqCst);
+        self.exchanges.unsent(false);
+    }
 }
 impl AsyncRead for BodyReader {
     fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<std::io::Result<()>> {
@@ -955,6 +969,7 @@ impl AsyncRead for BodyReader {
             match std::task::ready!(polled) {
                 None => {
                     this.incoming = None;
+                    this.closed.0.reading.store(false, SeqCst);
                     return Poll::Ready(Ok(()));
                 }
                 Some(Err(e)) => {

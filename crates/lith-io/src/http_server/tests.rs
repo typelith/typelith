@@ -564,6 +564,50 @@ fn the_idle_timeout_counts_only_the_wait_for_the_client() {
     }
 }
 
+/// The body readers that a dropped connection wakes find in the exchange why it ended, and do not take it for a reset.
+#[tokio::test(start_paused = true)]
+async fn a_connection_says_why_it_ended_before_it_wakes_its_readers() {
+    struct Seen(Closed, Mutex<Option<Option<NetError>>>);
+    impl std::task::Wake for Seen {
+        fn wake(self: Arc<Self>) { self.1.lock().get_or_insert_with(|| self.0.error()); }
+    }
+    let timeout = Duration::from_millis(200);
+    let mut ends = Vec::new();
+    for protocol in [ServerProtocol::Http1, ServerProtocol::Http2] {
+        for stopped in [false, true] {
+            let (mut peer, server) = tokio::io::duplex(1 << 16);
+            let (tx, mut requests) = mpsc::channel(1);
+            let meta = ConnectionMeta { remote_addr: String::new(), remote_port: 0, peer: None, negotiated_h2: None };
+            let connection = tokio::spawn(connection_io(Box::new(server), meta, 1 << 20, timeout, protocol, None, tx, CancellationToken::new()));
+            let client = tokio::spawn(async move {
+                if protocol == ServerProtocol::Http1 {
+                    peer.write_all(b"POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 100000\r\n\r\npartial").await.unwrap();
+                    return std::future::pending().await;
+                }
+                let (mut sender, io) = hyper::client::conn::http2::handshake(TokioExecutor::new(), TokioIo::new(peer)).await.unwrap();
+                let (body, mut writer) = Outgoing::channel();
+                let response = sender.send_request(Request::post("http://x/").body(body).unwrap());
+                let _ = tokio::join!(io, response, async { writer.write_all(b"partial").await.unwrap(); std::future::pending::<()>().await });
+            });
+            let mut exchange = requests.recv().await.unwrap().unwrap();
+            let RequestBody::Stream(mut body) = exchange.take_body() else { panic!("expected a body stream") };
+            let mut bytes = [0; 7];
+            body.read_exact(&mut bytes).await.unwrap();
+            let seen = Arc::new(Seen(exchange.closed().clone(), Mutex::default()));
+            let waker = seen.clone().into();
+            assert!(Pin::new(&mut body).poll_read(&mut Context::from_waker(&waker), &mut ReadBuf::new(&mut bytes)).is_pending());
+            if stopped { connection.abort(); }
+            let _ = connection.await;
+            let woken = seen.1.lock().take().expect("the reader was woken");
+            assert!(body.read(&mut bytes).await.is_err());
+            ends.push((woken.map(|e| e.code), exchange.closed().error().unwrap().code));
+            client.abort();
+        }
+    }
+    let [timed_out, stopped] = ["ETIMEDOUT", "E_IO"].map(|code| (Some(code), code));
+    assert_eq!(ends, [timed_out, stopped, timed_out, stopped]);
+}
+
 // Public test keys only. Each PEM contains its own self-signed localhost leaf.
 const FIRST: &str = include_str!("../../tests/fixtures/tls/localhost-initial.pem");
 const RENEWED: &str = include_str!("../../tests/fixtures/tls/localhost-renewed.pem");
@@ -630,6 +674,36 @@ fn tls_renewal_and_file_drain_with_a_stalled_handshake() {
     });
 }
 
+/// Linux hands the socket to sendfile, which ends the connection for hyper: not while the handler still reads the request from it.
+#[test]
+fn a_file_is_sent_whole_beside_an_upload_that_is_still_read() {
+    const LENGTH: usize = 8 << 20;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("file");
+    std::fs::write(&path, vec![7; LENGTH]).unwrap();
+    let (port, mut requests) = open(1, 0);
+    runtime().block_on(async {
+        let mut peer = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        peer.write_all(b"POST / HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: 100000\r\n\r\npart").await.unwrap();
+        let mut exchange = next(&mut requests).await;
+        let RequestBody::Stream(mut body) = exchange.take_body() else { panic!("expected a body stream") };
+        body.read_exact(&mut [0; 4]).await.unwrap();
+        let upload = tokio::spawn(async move { body.read_to_end(&mut Vec::new()).await.map_err(|e| e.to_string()) });
+        exchange.respond_file(200, Default::default(), path.to_string_lossy().into_owned(), 0, LENGTH as u64).unwrap();
+        let mut head = Vec::new();
+        while !head.ends_with(b"\r\n\r\n") { head.push(peer.read_u8().await.unwrap()); }
+        assert!(String::from_utf8(head).unwrap().contains(&format!("content-length: {LENGTH}\r\n")));
+        // the rest of the upload, once the response has begun
+        let (mut reading, mut writing) = peer.into_split();
+        let sending = tokio::spawn(async move { let _ = writing.write_all(&[1; 99996]).await; writing });
+        let mut file = Vec::new();
+        let _ = tokio::time::timeout(Duration::from_secs(5), reading.read_to_end(&mut file)).await.expect("the connection ends");
+        assert_eq!((file.len(), upload.await.unwrap()), (LENGTH, Ok(99996)));
+        assert!(tokio::time::timeout(Duration::from_secs(3), exchange.closed().wait()).await.expect("closed within 3 s").is_ok());
+        drop(sending);
+    });
+}
+
 #[cfg(unix)]
 #[test]
 fn file_response_keeps_a_length_above_four_gib() {
@@ -660,6 +734,37 @@ async fn a_silent_http2_client_is_given_up() {
     let meta = ConnectionMeta { remote_addr: String::new(), remote_port: 0, peer: None, negotiated_h2: None };
     let connection = connection_io(Box::new(server), meta, 0, crate::http_common::TIMEOUT, ServerProtocol::Http2, None, tx, CancellationToken::new());
     tokio::time::timeout(Duration::from_secs(3600), connection).await.expect("the connection is kept for ever");
+}
+
+/// A program that stores an upload must not take half of it for all: no `content-length` says how much was to come.
+#[tokio::test(start_paused = true)]
+async fn an_upload_cut_short_does_not_end_as_a_whole_one() {
+    use ServerProtocol::{Http1, Http2};
+    // the preface, an empty SETTINGS frame, the head of a POST, and four bytes of its body
+    const UPLOAD: &[u8] = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n\0\0\0\x04\0\0\0\0\0\0\0\x06\x01\x04\0\0\0\x01\x83\x86\x84\x41\x01x\0\0\x04\0\0\0\0\0\x01part";
+    const RESET: &[u8] = b"\0\0\x04\x03\0\0\0\0\x01\0\0\0\0"; // with NO_ERROR
+    const CHUNKED: &[u8] = b"POST / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n4\r\npart\r\n";
+    let mut whole = Vec::new();
+    for (how, protocol, sent, then, leaves) in [
+        ("HTTP/2, silent", Http2, UPLOAD, &b""[..], false),
+        ("HTTP/2, reset", Http2, UPLOAD, RESET, false),
+        ("HTTP/2, gone", Http2, UPLOAD, b"", true),
+        ("chunked, gone", Http1, CHUNKED, b"", true),
+        ("chunked, gone within a chunk", Http1, CHUNKED, b"4\r\npa", true),
+    ] {
+        let (mut client, server) = tokio::io::duplex(1 << 16);
+        client.write_all(sent).await.unwrap();
+        let (tx, mut requests) = mpsc::channel(1);
+        let meta = ConnectionMeta { remote_addr: String::new(), remote_port: 0, peer: None, negotiated_h2: None };
+        // pings find the silent client long before the idle timeout
+        let _connection = tokio::spawn(connection_io(Box::new(server), meta, 1 << 20, Duration::from_secs(3600), protocol, None, tx, CancellationToken::new()));
+        let mut exchange = requests.recv().await.unwrap().unwrap();
+        let RequestBody::Stream(mut body) = exchange.take_body() else { panic!("expected a body stream") };
+        client.write_all(then).await.unwrap();
+        let _client = (!leaves).then_some(client);
+        if body.read_to_end(&mut Vec::new()).await.is_ok() { whole.push(how); } else { assert!(exchange.closed().error().is_some(), "{how}"); }
+    }
+    assert!(whole.is_empty(), "{whole:?}");
 }
 
 /// The bound of the listener is also that of its handshakes: a crowd that says nothing gives way to the next client.
