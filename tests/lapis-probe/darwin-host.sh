@@ -74,7 +74,7 @@ link_host iphoneos arm64-apple-ios17.0 "$3" -framework UIKit -framework GameCont
 link_host iphonesimulator arm64-apple-ios17.0-simulator "$4" -framework UIKit -framework GameController
 cd crates/lapis-host
 flags=(-target arm64-apple-macosx14.0 -std=c11 -fblocks -fobjc-arc)
-xcrun clang "${flags[@]}" -framework AppKit -framework CoreFoundation native/launcher.m ../lith-core/main_thread.m tests/dormant_mac.m -o "$work/dormant"
+xcrun clang "${flags[@]}" -framework AppKit -framework CoreFoundation -DLITH_LAPIS native/launcher.m ../lith-core/main_thread.m tests/dormant_mac.m -o "$work/dormant"
 "$work/dormant"
 xcrun clang "${flags[@]}" -framework Foundation -framework CoreGraphics -framework QuartzCore native/darwin_presenter.m tests/presenter.m -o "$work/presenter"
 "$work/presenter"

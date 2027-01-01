@@ -11,7 +11,7 @@ default = ["lapis-platform"]
 # The macOS test probes driven by LITH_UI_TEST_* (native/macos_test_probes.inc.m). Only an archive built
 # for tests has them (tools/lith-native.mjs lapis-archive --test-probes).
 test-probes = []
-lapis-platform = []
+lapis-platform = ["lith-core/main-host"]
 launcher = ["lapis-platform"]
 os-tester = []
 

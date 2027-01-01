@@ -110,7 +110,7 @@ test("the application delegate queues GetURL and grouped openURLs before the fir
   const dir = mkdtempSync(join(tmpdir(), "delegate-"));
   try {
     const exe = join(dir, "events");
-    const compiled = spawnSync("xcrun", ["clang", "-target", target, "-fobjc-arc", "-fblocks", "-std=c11",
+    const compiled = spawnSync("xcrun", ["clang", "-target", target, "-fobjc-arc", "-fblocks", "-std=c11", "-DLITH_LAPIS",
       resolve(import.meta.dirname, "../../../crates/lapis-host/native/launcher_test.m"),
       resolve(import.meta.dirname, "../../../crates/lith-core/main_thread.m"),
       "-framework", "AppKit", "-framework", "CoreFoundation", "-o", exe], { encoding: "utf8", timeout: 30000 });

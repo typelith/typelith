@@ -385,7 +385,7 @@ async function installShards(version = "dev") {
   process.chdir(LITH);
   const testProbes = command === "lapis-archive" && opts["test-probes"];
   if (linux) installAllocator(join(prefix, "lib/lith", triple), linux.clang, linux.cflags);
-  produce(triple, prefix, version, {}, { testProbes, linux });
+  produce(triple, prefix, version, {}, { lapis: true, testProbes, linux });
   if (!linux) installAllocator(join(prefix, "lib/lith", triple), clang);
   // The declarations of std, which a fresh checkout does not have
   await generate(["rt", "dts"]);
@@ -426,7 +426,7 @@ switch (command) {
     // Shards of another branch are as good as none: the compiler would be linked with them, and so would every program it builds
     const shards = join(prefix, "lib/lith", basename(prefix));
     let previous;
-    if (!existsSync(join(shards, "manifest.json")) || shardsProblem(shards, archiveSources(LITH))) {
+    if (!existsSync(join(shards, "manifest.json")) || shardsProblem(shards, archiveSources(LITH), { lapis: true })) {
       previous = await previousOrExit(prefix);
       await installShards();
     }

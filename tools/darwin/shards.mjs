@@ -21,7 +21,7 @@ export function audit(file, target, uses, needs, providers) {
 // build's own archives, including any new ObjC members added by build.rs.
 export function install(prefix, target) {
   const { rustTriple: rust, sdkName, llvmTriple } = target;
-  const { shards: catalog } = produce(rust, prefix, "dev");
+  const { shards: catalog } = produce(rust, prefix, "dev", {}, { lapis: true });
   const dest = join(prefix, "lib/lith", rust);
   const shards = join(dest, "shards");
   const temp = mkdtempSync(join(dest, ".prepare-"));

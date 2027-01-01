@@ -15,6 +15,7 @@ pub mod json;
 pub mod network;
 pub mod profile;
 pub mod snapshot;
+#[cfg(feature = "lapis")]
 mod ui;
 mod value;
 pub use value::{Fields, ToValue, Value};

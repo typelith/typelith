@@ -141,22 +141,22 @@ export function archiveBuild(target, linux) {
   return { args, env };
 }
 
-export function archiveFeatures(testProbes = false) {
-  return ["superset", ...(testProbes ? ["test-probes"] : [])].join(",");
+export function archiveFeatures({ lapis = false, testProbes = false } = {}) {
+  if (testProbes && !lapis) throw Error("test probes require Lapis");
+  return testProbes ? "lapis,test-probes" : lapis ? "lapis" : "";
 }
 
-function compile(target, testProbes, linux) {
-  const features = archiveFeatures(testProbes);
+function compile(target, features, linux) {
   const { args: common, env } = archiveBuild(target, linux);
   const args = ["rustc", ...common, "-p", "lith-prebuild", "--lib",
-    "--features", features, "--message-format=json", "--", "--print=native-static-libs"];
+    ...(features ? ["--features", features] : []), "--message-format=json", "--", "--print=native-static-libs"];
   prepareQuickjs(checkout);
   const messages = run("cargo", args, env).split("\n").map(line => JSON.parse(line));
   const artifacts = messages.filter(m => m.reason === "compiler-artifact");
   const native = messages.map(m => m.message?.message).find(m => m?.startsWith("native-static-libs:"));
   if (!native) throw Error("rustc did not report native-static-libs");
   const metadata = JSON.parse(run("cargo", ["metadata", "--locked", "--format-version", "1", "--filter-platform", target,
-    "--features", features.split(",").map(f => "lith-prebuild/" + f).join(",")]));
+    ...archiveMetadataArgs(args).args]));
   return { artifacts, metadata, carried: carriedLicenses(messages), native: native.slice(native.indexOf(":") + 1).trim().split(/\s+/) };
 }
 
@@ -437,11 +437,11 @@ export function shareGenerics(groups, plan, symbols, relocations = data =>
 }
 
 // What Cargo built, with a digest of every byte split() reads from it. Cargo itself tracks the sources.
-function cargoOutput(target, platform, extensions, testProbes, linux) {
-  const { artifacts, metadata, carried, native } = compile(target, testProbes, linux);
+function cargoOutput(target, platform, extensions, features, linux) {
+  const { artifacts, metadata, carried, native } = compile(target, features, linux);
   const root = artifacts.find(a => a.target.name === "lith_prebuild" && a.target.kind.includes("staticlib"));
   const archive = root?.filenames.find(f => [".a", ".lib"].includes(extname(f)));
-  if (!archive) throw Error("missing superset staticlib");
+  if (!archive) throw Error("missing lith-prebuild staticlib");
   const packages = packageSlots(metadata, platform, extensions);
   const rlibs = artifacts.filter(a => packages.get(a.package_id)).flatMap(a => a.filenames.filter(f => extname(f) === ".rlib")
     .map(f => packages.get(a.package_id) + " " + hash(readFileSync(f)))).sort();
@@ -530,16 +530,17 @@ export function shardsCurrent(dest, tools, sources, output) {
 }
 
 /** Why the shards in `dest` are not those of the checkout with these `sources`, without asking Cargo; undefined when they are. */
-export function shardsProblem(dest, sources) {
+export function shardsProblem(dest, sources, { lapis = false } = {}) {
   if (!existsSync(join(dest, stampName))) return "nothing says which sources they were built from";
   const have = JSON.parse(readFileSync(join(dest, stampName), "utf8"));
   if (have.sources !== sources) return "built from other sources";
+  if (have.lapis !== lapis) return "built with other runtime features";
   const file = Object.keys(have.files).find(file => !existsSync(join(dest, file)) || fileHash(join(dest, file)) !== have.files[file]);
   return file && file + " is missing or was changed";
 }
 
-export function stampShards(dest, tools, output, files, sources) {
-  writeFileAtomicSync(join(dest, stampName), JSON.stringify({ sources, tools, output,
+export function stampShards(dest, tools, output, files, sources, { lapis = false } = {}) {
+  writeFileAtomicSync(join(dest, stampName), JSON.stringify({ sources, lapis, tools, output,
     files: Object.fromEntries(files.map(file => [file, hash(readFileSync(join(dest, file)))])) }), 0o644);
 }
 
@@ -564,16 +565,17 @@ export function cleanStaleProduceDirs(dest) {
   }
 }
 
-export function produce(target, prefix, lithVersion, extensions = {}, { testProbes = false, linux } = {}) {
+export function produce(target, prefix, lithVersion, extensions = {}, { lapis = false, testProbes = false, linux } = {}) {
+  const features = archiveFeatures({ lapis, testProbes });
   const platform = targetOS(target);
   const dest = resolve(prefix, "lib/lith", target);
   mkdirSync(join(dest, "shards"), { recursive: true });
-  const tools = packerIdentity(target, lithVersion, extensions, testProbes, linux, keepsDebug(platform));
+  const tools = packerIdentity(target, lithVersion, extensions, features, linux, keepsDebug(platform));
   const sources = archiveSources(process.cwd());
   let built;
   const output = () => {
     if (!built) console.log(target, "shards: Cargo builds the runtime");
-    return built ??= cargoOutput(target, platform, extensions, testProbes, linux);
+    return built ??= cargoOutput(target, platform, extensions, features, linux);
   };
   if (shardsCurrent(dest, tools, sources, () => output().digest)) {
     console.log(target, "shards are current");
@@ -635,7 +637,7 @@ export function produce(target, prefix, lithVersion, extensions = {}, { testProb
     for (const name of readdirSync(join(dest, "shards"))) if (!made.has(name)) rmSync(join(dest, "shards", name), { recursive: true, force: true });
     singleArchive(dest);
     stampShards(dest, tools, output().digest, ["manifest.json", "abi-manifest.json", "licenses.json", "liblith.a", ...NAPI_TABLES.map(name => "exports/" + name),
-      ...Object.values(shards).flatMap(shard => [shard.path, shard.symbols])], sources);
+      ...Object.values(shards).flatMap(shard => [shard.path, shard.symbols])], sources, { lapis });
     return manifest;
   } finally {
     rmSync(temp, { recursive: true, force: true });
@@ -645,7 +647,7 @@ export function produce(target, prefix, lithVersion, extensions = {}, { testProb
 if (import.meta.main) {
   const [target, prefix, version = "dev"] = process.argv.slice(2);
   if (!target || !prefix) throw Error("expected <target> <prefix> [version]");
-  produce(target, prefix, version);
+  produce(target, prefix, version, {}, { lapis: true });
 }
 
 // Cargo metadata enables features across the workspace, so qualify the build's package features.

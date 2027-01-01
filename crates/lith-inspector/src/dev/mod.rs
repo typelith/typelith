@@ -1,9 +1,12 @@
 //! TC-A0 target-side domains and wire types.
 mod queue;
+#[cfg(feature = "lapis")]
 mod resources;
 pub(crate) mod rpc;
-pub use crate::ui::{locate, set_locator, source_line, Location, Locator};
+#[cfg(feature = "lapis")]
+pub use crate::ui::*;
 pub use lith_core::{cbor::Value, dev_link::MAX_BODY};
+#[cfg(feature = "lapis")]
 pub use resources::*;
 use std::{borrow::Cow, cell::RefCell, sync::Arc};
 
@@ -18,14 +21,6 @@ impl From<&[String]> for Owner<'static> {
     fn from(ids: &[String]) -> Self {
         Self::Many(ids.iter().cloned().map(Cow::Owned).collect())
     }
-}
-
-#[derive(Debug)]
-pub struct Command<'a> {
-    pub id: u64,
-    pub owner: &'a str,
-    pub method: &'a str,
-    pub params: Value<'a>,
 }
 
 #[derive(Debug)]
@@ -84,60 +79,8 @@ pub trait EventSink: Send + Sync {
     fn send(&self, event: Event<'static>) -> Result<(), RpcError>;
 }
 
-pub trait UiDomains: ResourceSnapshots {
-    fn command(&mut self, request: &Command<'_>, events: &mut Vec<Event<'static>>) -> Reply;
-    fn sync(&mut self, events: &mut Vec<Event<'static>>);
-    fn disconnect(&mut self, owner: &str);
-}
-
 thread_local! {
-    static UI: RefCell<Option<Box<dyn UiDomains>>> = const { RefCell::new(None) };
     static SINK: RefCell<Option<Arc<dyn EventSink>>> = const { RefCell::new(None) };
-}
-
-pub fn register(domains: Box<dyn UiDomains>) {
-    UI.with(|ui| ui.replace(Some(domains)));
-}
-
-pub fn unregister() {
-    let _ = UI.try_with(|ui| ui.take());
-}
-
-pub fn registered() -> bool {
-    UI.with_borrow(Option::is_some)
-}
-
-/// Freeze T1 first, then ask T0 for the same scene.
-/// No UI and a T0 that does not answer in time are distinct states.
-pub fn resource_snapshot() -> Result<Option<Snapshot>, SnapshotError> {
-    UI.with_borrow(|ui| {
-        let Some(provider) = ui.as_ref() else {
-            return Ok(None);
-        };
-        let t1 = provider.t1_images();
-        let t0 = provider.t0_textures(t1.scene_seq);
-        merge(&t1, t0.as_deref()).map(Some)
-    })
-}
-
-pub fn command(request: &Command<'_>, events: &mut Vec<Event<'static>>) -> Option<Reply> {
-    UI.with_borrow_mut(|ui| Some(ui.as_mut()?.command(request, events)))
-}
-
-pub fn sync(events: &mut Vec<Event<'static>>) {
-    UI.with_borrow_mut(|ui| {
-        if let Some(ui) = ui {
-            ui.sync(events);
-        }
-    });
-}
-
-pub fn disconnect(owner: &str) {
-    UI.with_borrow_mut(|ui| {
-        if let Some(ui) = ui {
-            ui.disconnect(owner);
-        }
-    });
 }
 
 pub fn set_sink(sink: Option<Arc<dyn EventSink>>) {

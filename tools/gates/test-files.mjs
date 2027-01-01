@@ -94,10 +94,10 @@ const reviewedDefaults = {
   lapis: 'gpu vector', 'lapis-host': 'lapis-platform', 'lapis-path': 'tess', 'lapis-gpu': 'metal',
 };
 const extra = {
-  'lith-core': 'embed ffi jni-fake napi process test-probes winrt-fake',
+  'lith-core': 'embed ffi jni-fake main-host napi process test-probes winrt-fake',
   'lith-dbus': 'native', lith: 'embed host-launcher runtime',
-  'lith-runtime': 'api-tests host-launcher',
-  'lith-prebuild': 'os-tester superset test-probes', 'lith-db': 'test-codecs',
+  'lith-runtime': 'api-tests host-launcher lapis', 'lith-inspector': 'lapis',
+  'lith-prebuild': 'os-tester lapis test-probes', 'lith-db': 'test-codecs',
   'lith-presentation': 'os-tester test-probes', lapis: 'os-tester rt runtime text-harfrust vulkan',
   'lapis-host': 'launcher os-tester test-probes', 'lapis-gpu': 'vulkan',
   'lith-jni': 'native', 'lith-swift': 'native', 'lith-winrt': 'native winrt-fake',

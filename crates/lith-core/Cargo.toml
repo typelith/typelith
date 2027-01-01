@@ -9,6 +9,7 @@ repository.workspace = true
 
 [features]
 default = ["rt", "tokio"]
+main-host = []
 rt = ["dep:tokio", "dep:bytemuck"]
 # Embedding entries (src/embed.rs): lith_post / lith_request_exit / lith_reference_clone / _release called by native hosts,
 # forwarded to the runtime's lithrt_*. Enabled through lith's feature embed

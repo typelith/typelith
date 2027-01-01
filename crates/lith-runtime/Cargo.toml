@@ -11,6 +11,7 @@ path = "src/lib.rs"
 
 [features]
 host-launcher = []
+lapis = ["lith-inspector/lapis"]
 # The runtime itself is an ordinary std crate, compiled into liblith.a through lith's feature runtime; builds with stable rustc.
 # Explicit integration tests (object/native_tests.rs) against lith / lith-core. Those are dev-dependencies:
 # lith depends on this crate (its feature runtime), and cargo rejects a cycle even through optional normal dependencies.

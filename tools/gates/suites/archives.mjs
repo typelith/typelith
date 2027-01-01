@@ -10,7 +10,7 @@ let ready = false;
 export function shards() {
   if (ready || !hostTriple) return;
   const dir = join(root, "out/toolchain", hostTriple, "lib/lith", hostTriple);
-  ready = existsSync(join(dir, "abi-manifest.json")) && existsSync(join(dir, "manifest.json")) && !shardsProblem(dir, archiveSources(root));
+  ready = existsSync(join(dir, "abi-manifest.json")) && existsSync(join(dir, "manifest.json")) && !shardsProblem(dir, archiveSources(root), { lapis: true });
   if (ready) return;
   const built = script("tools/lith-native.mjs", ["archive"]);
   ready = built.ok;

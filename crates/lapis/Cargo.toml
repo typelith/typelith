@@ -17,7 +17,7 @@ name = "lapis"
 # Managed UI roots; uses the safe API only.
 rt = ["dep:lith", "lith/rt", "lith/tokio", "lith-core/tokio"]
 # The entries that need the runtime itself, not only its kernel: a program root has them, a library test does not.
-runtime = ["rt", "lith/runtime"]
+runtime = ["rt", "lith/runtime", "dep:lith-runtime"]
 # The tester drives an inspected UI.
 os-tester = ["runtime", "lapis-host/os-tester"]
 default = ["gpu", "vector"]
@@ -45,7 +45,8 @@ lith-core = { path = "../lith-core", default-features = false }
 bytemuck = "1"
 # Synchronous exports and persistent ports.
 lith = { path = "../lith", default-features = false, optional = true }
-lith-inspector = { path = "../lith-inspector" }
+lith-inspector = { path = "../lith-inspector", features = ["lapis"] }
+lith-runtime = { path = "../lith-runtime", optional = true, features = ["lapis"] }
 # Version manifest of the Rust wire.
 lith-macros = { path = "../lith-macros" }
 lapis-gpu = { path = "../lapis-gpu", default-features = false }

@@ -64,6 +64,8 @@ export interface LiblithManifest {
   readonly links: readonly LinkRow[];
   /** Native app modules derived from the manifest (`lith:native:<name>`, except `lith:internal:system` of the platform module table; driver/project/app-modules.ts): the front end registers them and uses the generated declarations. */
   readonly appModules: readonly AppModule[];
+  /** Advice for imports missing from this runtime. */
+  readonly moduleHints: ReadonlyMap<string, string>;
   /** `{k:"abi"}` rows of the manifest (name → version; one name with different versions is an error at read time). */
   readonly abis: ReadonlyMap<string, number>;
 }
@@ -429,14 +431,25 @@ export function manifestFromRows(rows: readonly ManifestRow[], file: string, inl
   loadAbiManifest(row.abi, pointerWidth);
   if (row.abi.layoutHash !== layout) throw new Error(file + ": ABI layoutHash mismatch");
   if (row.abi.records !== undefined) throw new Error(file + ": record rows belong to the application");
+  const feature = (name: string): boolean => rows.some(r => r.k === "feature" && r["name"] === name);
+  const moduleHints = new Map<string, string>();
+  for (const hint of rows) {
+    if (hint.k !== "moduleHint") continue;
+    const modules = hint["modules"], message = hint["message"], requires = hint["feature"];
+    if (!Array.isArray(modules) || typeof message !== "string" || typeof requires !== "string") throw new Error(file + ": invalid module hint");
+    if (feature(requires)) continue;
+    for (const name of modules) {
+      if (typeof name !== "string") throw new Error(file + ": invalid module name in hint");
+      moduleHints.set(name, message);
+    }
+  }
   const appModules = appModulesOf(rows);
   const native = readNativeApps(rows, appModules, pointerWidth);
-  const feature = (name: string): boolean => rows.some(r => r.k === "feature" && r["name"] === name);
   return {
     pointerWidth,
     ...(inlineMembers === undefined ? {} : { inlineMembers }),
     debuggers: rows.filter(r => r.k === "debugger").map(r => String(r["symbol"])),
-    gui: rows.some(r => r.k === "feature" && r["name"] === "gui"),
+    gui: feature("gui"),
     hot: feature("hot"),
     triple: row.triple,
     cpu: typeof row.cpu === "string" && row.cpu.length > 0 ? row.cpu : undefined,
@@ -447,7 +460,7 @@ export function manifestFromRows(rows: readonly ManifestRow[], file: string, inl
     nativeFns: native.fns,
     nativeClasses: native.classes,
     links: linkRows(rows),
-    appModules,
+    appModules, moduleHints,
     abis: readAbis(rows, file),
   };
 }

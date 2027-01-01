@@ -20,10 +20,10 @@ test = false
 doctest = false
 
 [features]
-test-probes = ["lith-presentation/test-probes"]
+test-probes = ["lapis", "lith-presentation/test-probes"]
 default = []
-os-tester = ["superset", "lith-presentation/os-tester"]
-superset = ["dep:lapis-av", "dep:lith-barcode", "dep:lith-presentation"]
+os-tester = ["lapis", "lith-presentation/os-tester"]
+lapis = ["dep:lapis-av", "dep:lith-barcode", "dep:lith-presentation"]
 
 [dependencies]
 lith-core-napi = { path = "../lith-core/napi" }

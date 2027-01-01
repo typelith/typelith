@@ -480,6 +480,7 @@ unsafe impl Visitor for Edges<'_> {
     }
 }
 
+#[cfg(feature = "lapis")]
 /// Lapis owners are logical ImageTable handles, not GC object IDs. Both
 /// handles and resource IDs may exceed V8's 32-bit node field. Give each a
 /// fresh even native ID and preserve its full identity in the display name.
@@ -745,6 +746,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "lapis")]
     #[test]
     fn native_resources_keep_shared_owners_and_unowned_atlases() {
         use lith_inspector::{

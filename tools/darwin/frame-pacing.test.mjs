@@ -38,6 +38,8 @@ test("the packaged toolchain owns the runtime, even from a developer shell", () 
 
 test("only probe builds request lapis-host probes", async () => {
   const { archiveFeatures } = await import("../build/liblith-cas.mjs");
-  assert.equal(archiveFeatures(), "superset");
-  assert.equal(archiveFeatures(true), "superset,test-probes");
+  assert.equal(archiveFeatures(), "");
+  assert.equal(archiveFeatures({ lapis: true }), "lapis");
+  assert.throws(() => archiveFeatures({ testProbes: true }), /require Lapis/);
+  assert.equal(archiveFeatures({ lapis: true, testProbes: true }), "lapis,test-probes");
 });

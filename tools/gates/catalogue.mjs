@@ -110,7 +110,7 @@ export const SUITES = [
     { needs: ["lean"], reads: ["formal/", "formal/check.sh"], apart: ["run:formal/canaries/guard.sh", "run:formal/stamp.mjs", "run:formal/consumers.mjs", "project:packages/compiler/", "project:packages/compiler/src/", "project:packages/std/", "project:packages/std/macros/"] }),
   row("rust/clippy", "rust", "clippy on the Rust workspace", { body: "tools/gates/suites/rust.mjs" }, { reads: ["crates/", "clippy.toml", "crates/lith-checker/"] }),
   row("rust/checker", "rust", "cargo tests of the checker", { body: "tools/gates/suites/rust.mjs" }, { reads: ["crates/lith-checker/", "tsrs/", "packages/compiler/src/fe/spec/package-manifest.ts"] }),
-  row("build/runtime", "build", "the runtime builds", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),
+  row("build/runtime", "build", "the command line runtime builds without Lapis", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),
   row("build/runtime-lapis", "build", "the Lapis runtime shards build", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),
   row("build/lith", "build", "the previous generation builds the compiler of this checkout", { body: "tools/gates/suites/builds.mjs" }, { needs: ["runtime", "llvm"], reads: ["lith", "lith:sources"] }),
   row("build/internal-system", "build", "the declarations read from the runtime are current", { script: "tools/gen.mjs", args: () => ["--only", "internal-system", "--check"] }, { needs: ["runtime"], reads: ["runtime"] }),

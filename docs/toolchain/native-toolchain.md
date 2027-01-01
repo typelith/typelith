@@ -37,7 +37,7 @@ In a checkout, `node tools/lith-native.mjs prefix` assembles the prefix under `o
 
 ## Runtime shards
 
-The runtime is built once as a superset and packed into archives:
+By default `cargo build -p lith-prebuild` builds a command line runtime. The checkout and public releases enable `--features lapis` to include the whole UI and its debugger. Both builds support image resizing from the command line. The packer splits the result into archives.
 
 | Shard | Linked |
 | --- | --- |

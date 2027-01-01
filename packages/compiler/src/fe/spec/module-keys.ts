@@ -115,6 +115,8 @@ export interface AppModuleFile {
 }
 
 export interface PackageOptions {
+  /** The runtime can say how to obtain a provider it does not include. */
+  readonly moduleHints?: ReadonlyMap<string, string> | undefined;
   /** The toolchain's own LLVM package root; the driver provides it from the prefix and JIT importers are limited by real path. */
   readonly llvmRoot?: string | undefined;
 }
@@ -401,6 +403,7 @@ export interface AndroidPackage {
 export class ModuleKeys {
   private readonly spec: ProjectSpec;
   private readonly fs: ReadonlyFileSystem;
+  private readonly moduleHints: ReadonlyMap<string, string> | undefined;
   private readonly llvmRoot: string | undefined;
   private readonly platformByFile = new Map<string, PlatformModuleMeta>();
   // Scoped to this graph resolution. A subsequent snapshot rechecks symlinks.
@@ -411,6 +414,7 @@ export class ModuleKeys {
   constructor(spec: ProjectSpec, fs: ReadonlyFileSystem, opts?: PackageOptions) {
     this.spec = spec;
     this.fs = fs;
+    this.moduleHints = opts?.moduleHints;
     this.llvmRoot = opts?.llvmRoot === undefined ? undefined : realOf(fs, opts.llvmRoot);
     for (const [specifier, file] of spec.platformFiles) this.platformByFile.set(file, spec.platformModules.get(specifier)!);
   }
@@ -536,6 +540,8 @@ export class ModuleKeys {
     const realImporter = this.realPath(importer);
     const at = (code: string, message: string): RawDiag => ({ code, message, file: importer, utf8Pos, utf8End });
     const meta = this.spec.platformModules.get(specifier);
+    const hint = this.moduleHints?.get(specifier);
+    if (meta === undefined && hint !== undefined) return at("TSS1038", hint);
     const resolved = target === "" ? undefined : this.platformByFile.get(this.realPath(target));
     if (resolved !== undefined && resolved !== meta && (meta !== undefined || resolved.visibility === "toolchain")) {
       return at("TSS1038", `Cannot import platform implementation '${resolved.specifier}' through '${specifier}'.`);
@@ -600,4 +606,3 @@ export function sideEffectMatch(path: string, pattern: string): boolean {
   }
   return braces !== 0 || new RegExp(regex + "$").test(path);
 }
-

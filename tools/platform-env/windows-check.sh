@@ -34,7 +34,7 @@ lith-runtime
 lith
 lapis-host
 lapis rt,text-harfrust,vulkan
-lith-prebuild superset
+lith-prebuild lapis
 CRATES
 # Cargo keeps what a build script made, so the list has what earlier runs left out too.
 echo "C files that were not compiled:"

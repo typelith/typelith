@@ -229,7 +229,7 @@ export async function prepareMacros(
           codegenPool,
           true,
           [],
-          resolvedManifest.nativeFns,
+          resolvedManifest,
           undefined,
           undefined,
           false,
@@ -339,7 +339,7 @@ export async function frontEnd(
   pool: DriverPool | undefined,
   withLlvm: boolean,
   appModules: readonly AppModuleFile[],
-  nativeFns: LiblithManifest["nativeFns"],
+  manifest: LiblithManifest | undefined,
   projectMacros?: ProjectMacros,
   watch?: (ctx: WatchCallbackContext) => Promise<number>,
   inspect = false,
@@ -372,8 +372,8 @@ export async function frontEnd(
     const configure = () => {
       const opts: FrontendSessionOptions = {
         stdClosure: true,
-        packageOptions: { llvmRoot: host.llvmRoot },
-        nativeReachability: nativeReachability(nativeFns),
+        packageOptions: { llvmRoot: host.llvmRoot, moduleHints: manifest?.moduleHints },
+        nativeReachability: nativeReachability(manifest?.nativeFns ?? []),
         ...(macros !== undefined ? { macroSource: macros } : {}),
       };
 

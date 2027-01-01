@@ -349,7 +349,7 @@ async function afterPoolStart(
     let built: Awaited<ReturnType<typeof frontEnd>>;
     try {
       built = await frontEnd(
-        host, target, cacheDir, pool, !frontEndOnly(p, emit), apps, manifest?.nativeFns ?? [], projectMacros, watchFn, inspect,
+        host, target, cacheDir, pool, !frontEndOnly(p, emit), apps, manifest, projectMacros, watchFn, inspect,
         host.stdRoot, p.result,
       );
     } finally {

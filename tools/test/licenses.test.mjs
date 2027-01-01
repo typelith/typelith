@@ -30,8 +30,8 @@ test("archive metadata uses the selected package with or without features", () =
   assert.deepEqual(archiveMetadataArgs(args), { pkg: "app", args: [] });
   assert.deepEqual(archiveMetadataArgs([...args, "--features", "gui,hot", "--features=extra/log"]),
     { pkg: "app", args: ["--features", "app/gui,app/hot,extra/log"] });
-  assert.deepEqual(archiveMetadataArgs(["-p", "lith-prebuild", "--features", "superset"]),
-    { pkg: "lith-prebuild", args: ["--features", "lith-prebuild/superset"] });
+  assert.deepEqual(archiveMetadataArgs(["-p", "lith-prebuild", "--features", "lapis"]),
+    { pkg: "lith-prebuild", args: ["--features", "lith-prebuild/lapis"] });
 });
 
 test("a custom archive only traces dependencies of its own root", t => {
