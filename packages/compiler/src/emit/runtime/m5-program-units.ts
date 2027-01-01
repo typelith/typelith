@@ -25,6 +25,7 @@ import { referencesOf } from "../../mir/legalization/m4-references.ts";
 import { FK_INIT, FK_METHOD, FK_NORMAL } from "../../mir/ir/body.ts";
 import { calleeSig } from "../../mir/legalization/m4-legalize-rep.ts";
 import { BIRTH_REGISTER_ZCT, REP_BOOL, REP_F64, REP_I32, REP_I64, REP_NONE, REP_U32, REP_VALUE } from "../../mir/ir/ops.ts";
+import { instanceMember } from "../../mir/ir/own-name.ts";
 import { fieldNamed, jsName, overrideProgramView, type ClassView, type MethodView, type ProgramView } from "../../mir/ir/program-view.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
 import {
@@ -40,7 +41,7 @@ import {
 import { DebugInfo, type SourceBytes } from "../debug/m5-debug.ts";
 import { FuncEmitter, scalarLeaf } from "../functions/m5-function.ts";
 import type { RtBindingTable } from "./rt-signature.ts";
-import { METHOD_OWNER_TYPES, TO_PRIMITIVE_METHODS, closureProp, defaultValueText, libraryFunctions, methodValue, reflectMembers, rowlessStaticMethods, staticThunkCall, staticTypeMembers, typeMembers, type StaticTypeMember, type ClassRow, type ReflectMember, type ShapeRow, type TableInput, type TypeMember } from "../objects/m5-members.ts";
+import { METHOD_OWNER_TYPES, TO_PRIMITIVE_METHODS, closureProp, defaultValueText, libraryFunctions, reflectMembers, rowlessStaticMethods, staticThunkCall, staticTypeMembers, typeMembers, type StaticTypeMember, type ClassRow, type ReflectMember, type ShapeRow, type TableInput, type TypeMember } from "../objects/m5-members.ts";
 import { emitNativeStub, intlDataDefs, PLATFORM_SYMBOLS, platformSymbolDefs, loadNativeField, nativeEntriesOf, type IntlDataFile, type NativeBindings, type NativeClasses } from "./m5-native-app.ts";
 import { closureCallFn, dispatchFn, emitHotAdapters, emitPatchSelectors, instanceofValueFn, propFn } from "../objects/m5-tables.ts";
 import { emitClosureThunk, emitMethodClosureThunk, emitMethodThunk } from "../functions/m5-thunks.ts";
@@ -92,8 +93,11 @@ function staticMethodClosures(view: ProgramView, cls: string, rows: readonly Sta
 
 /** Both the adapter and its address in TypeInfo.members require the same reader. */
 function needsMethodClosure(selectors: SelectorDemands, cls: ClassView, m: MethodView, literals: ReadonlySet<string> | undefined): boolean {
-  return (selectors.selects(m.name, "Get", cls.defKey) || TO_PRIMITIVE_METHODS.includes(m.name) || literals?.has(m.name) === true)
-    && methodValue(cls, m.name) === m;
+  const member = instanceMember(cls, m.name, true);
+  // A call finds the method behind a deleted field by reading it.
+  const read = selectors.selects(m.name, "Get", cls.defKey) || (cls.index.field.has(m.name) && selectors.selects(m.name, "Call", cls.defKey));
+  return (read || TO_PRIMITIVE_METHODS.includes(m.name) || literals?.has(m.name) === true)
+    && member?.kind === "method" && member.method === m;
 }
 
 /** Closure demand comes from MIR; reflective descriptors contribute only their own entries. */

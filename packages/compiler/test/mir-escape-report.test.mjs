@@ -26,7 +26,7 @@ const LITH = resolve(HERE, "../../..");
 /** Lower the demo package's modules, run the release passes with a fate log; `withLog: false` runs without one. */
 async function release(src, options = {}, extra = {}, withLog = true) {
   const out = await compileSource(src, { stdClosure: true }, extra);
-  const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+  const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
   const run = (log) => {
     const mods = view.initOrder.filter(k => splitModuleKey(k).pkg === "demo").map(k => lowerModuleMir1(out.hirModules.get(k), view));
     const r = runReleasePasses(view, mods, { ...options, ...(log ? { fates: log } : {}) });

@@ -1583,9 +1583,10 @@
 {"name":"own/null-receiver-of-value","src":"7082449bef53f7cc","exit":0}
 {"name":"own/object-prototype-methods","src":"e9754488c31e28af","exit":0}
 {"name":"own/plain-object-methods","src":"67547f2433714084","exit":0}
-{"name":"own/deviation-plain-constructor","src":"7f15f6d0ede55d09","exit":0,"deviation":true}
 {"name":"own/error-computed-key","src":"96521f1825d45d2c","exit":0}
 {"name":"own/object-assign-error","src":"6f2b97623d1cbf53","exit":0}
 {"name":"own/object-assign-literal","src":"60f39bd74c089277","exit":0}
 {"name":"own/deviation-error-member-type","src":"2783762da96686b1","exit":0,"deviation":true}
 {"name":"own/class-value-names","src":"4ab09d458499e223","exit":0}
+{"name":"own/deleted-property-uncovers","src":"375a4cd31541f9a8","exit":0}
+{"name":"own/deviation-plain-constructor","src":"d9cec4c7d6794bfe","exit":0,"deviation":true}

@@ -1,3 +1,4 @@
+import { MirIce } from "../verification/ice.ts";
 import { numericSemantics } from "../../util/numeric-semantics.ts";
 import type { TargetFacts } from "../../util/target.ts";
 // The read-only whole-program view of @typelith/compiler/mir: M1 queries constructors, M3-M5 query whole-program facts.
@@ -279,6 +280,8 @@ export interface ProgramView {
   stdOwnerMembers?(this: void, owner?: MethodOwner): readonly StdMemberView[];
   /** The std function that is the member `name` of the values of an owner (stdMembersOf). */
   stdPrototypeMethod(this: void, owner: string, name: string): StdMemberView | undefined;
+  /** Whether Object.prototype has the member `name`, in the program or not: a read of it is not one of an absent key. */
+  onObjectPrototype(this: void, name: string): boolean;
   /** The property `name` of a library function, if a function in the program computes it (stdStaticAccessorsOf). */
   stdStaticAccessor?(this: void, name: string): { readonly holder: string; readonly def: string } | undefined;
   /** The library functions, classes and objects that have the static member `name`. A use of it that names them (`Math.max(x)`) is bound at compile time. */
@@ -581,6 +584,12 @@ export function programViewOf(
       const member = libMemberName(name);
       if (member === undefined || member === "length") return undefined;
       return stdMember(name, stdMembers(owner)?.get(member));
+    },
+    onObjectPrototype(name: string): boolean {
+      // Without the table every name would count as absent.
+      if (lib === undefined) throw new MirIce("program-view", -1, `${name} is asked of Object.prototype, and the view has no table of the library`);
+      const member = libMemberName(name);
+      return member !== undefined && stdMembers("Object")?.has(member) === true;
     },
     stdStaticAccessor(name: string): { readonly holder: string; readonly def: string } | undefined {
       const found = (staticAccessors ??= stdStaticAccessorsOf<StdBinding>(lib ?? new Map())).get(name);

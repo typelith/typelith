@@ -678,7 +678,7 @@ describe("mir-cert-verify: certificate at the exit of the dev pipeline (run on e
     let instCount = 0;
     for (const name of names) {
       const out = await compileSource(readFileSync(join(DEV_DIR, `${name}.ts`), "utf8"), ({ stdClosure: true }));
-      const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+      const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
       const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
       const insts = instantiateModuleDev(view, mod);
       const oracles = certOraclesOf(view);

@@ -241,7 +241,7 @@ describe("m3-specialize-access: the implementation is chosen by the class before
   it("a receiver found only as Base, with Sub.m chosen by the element's static class Sub, is first looked up as Sub and then enters the copy of Sub.m", async () => {
     const src = readFileSync(join(FIXTURES, "../../../../../tests/trace/own/devirt-unproven-receiver.ts"), "utf8");
     const out = await compileSource(src, ({ stdClosure: true }));
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mods = [...out.hirModules.values()].map((seg) => lowerModuleMir1(seg, view));
     const optimized = runReleasePasses(view, mods).modules.find(m => m.mir1.moduleKey === "demo:main.ts");
     const promoted = printFunc(optimized.mir1, optimized.instances.find(i => i.defKey.endsWith("#<init>")).func);
@@ -281,7 +281,7 @@ export function voidOpt(o: Box): number { return o.n(wide, noop()); }
 `;
   async function run() {
     const out = await compileSource(SRC, ({ stdClosure: true }));
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
     const r = runReleasePasses(view, [mod], { disabled: NO_INLINE });
     return (suffix) => printFunc(r.modules[0].mir1, r.modules[0].instances.find((i) => i.defKey.endsWith(suffix)).func);
@@ -745,7 +745,7 @@ let Mutable = 1; export function bump() { return ++Mutable; }` });
     assert.equal(kinds.get("Bool"), HK_LIT_BOOL);
     assert.equal(kinds.get("Big"), HK_LIT_BIGINT);
     assert.equal(kinds.get("Mutable"), 0);
-    const view = programViewOf(out.program, out.std?.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std?.index.lang, out.hirModules, out.std?.index.lib);
     const mods = [...out.hirModules.values()].map((seg) => lowerModuleMir1(seg, view));
     const dev = mods.find(m => m.moduleKey === "demo:main.ts");
     const devFn = dev.funcs.find(fn => dev.def(fn.defIdx).endsWith("#f"));
@@ -769,7 +769,7 @@ let Mutable = 1; export function bump() { return ++Mutable; }` });
     const out = await compileSource(`import { f } from "./dispatch.js";
 export const A = 1, observed = f(1), B = 2;`, {}, { "dispatch.ts": `import { A, B } from "./main.js";
 export function f(k: number) { switch(k) { case A: return 1; case B: return 2; default: return 0; } }` });
-    const view = programViewOf(out.program, undefined, out.hirModules);
+    const view = programViewOf(out.program, undefined, out.hirModules, out.std?.index.lib);
     // f stays a call from main's <module_init>: dispatch.ts may be entered early, f keeps its checks and its strict.eq chain
     const release = runReleasePasses(view, [...out.hirModules.values()].map((seg) => lowerModuleMir1(seg, view)), { disabled: NO_INLINE });
     const mod = release.modules.find(m => m.mir1.moduleKey === "demo:dispatch.ts");
@@ -809,7 +809,7 @@ console.log(total([new Shape(), new Sq(2), new Big(3)]), sq(new Big(1)), lab(new
 
   async function build(options) {
     const out = await compileSource(SRC, ({ stdClosure: true }));
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
     const r = runReleasePasses(view, [mod], options);
     const text = (suffix) => {
@@ -837,7 +837,7 @@ console.log(total([new Shape(), new Sq(2), new Big(3)]), sq(new Big(1)), lab(new
 
   it("SROA sees the lowered element and length reads of a user array", async () => {
     const out = await compileSource("export function f(a: number, b: number) { return [a, b][1]!; }", { stdClosure: true });
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
     // Ordinary .length binds to a std call. Exercise the generic MIR prop.get path
     // alongside the element access emitted by M1, both consuming the same literal.
@@ -870,7 +870,7 @@ export function holder(): number { const h = new L(1); h.next = new L(2); return
 console.log(local(3), stored(1), returned(2).y, captured(3)(), carried(4), selfRef(), holder());
 `;
     const out = await compileSource(src, { stdClosure: true });
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const run = (options) => {
       const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
       const r = runReleasePasses(view, [mod], options);
@@ -913,7 +913,7 @@ export function ready(x: Ready): string { return readyLabel(x); }
 export function late(x: Late): string { return lateLabel(x); }
 console.log(ready(new Ready("ok")), late(new Late()), escaped !== undefined);
 `, { stdClosure: true });
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
     const r = runReleasePasses(view, [mod]);
     const text = (suffix) => printFunc(mod, r.modules[0].instances.find((i) => i.defKey.endsWith(suffix)).func);
@@ -934,7 +934,7 @@ export function optional(q: Q, ld: LeakyDerived): string { return (q.tag ?? "") 
 console.log(narrow(new P("a"), new R()), optional(new Q(), new LeakyDerived()), leaked !== undefined);
 `;
     const out = await compileSource(src, { stdClosure: true });
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
     const r = runReleasePasses(view, [mod], { disabled: NO_INLINE });
     const text = (suffix) => printFunc(mod, r.modules[0].instances.find((i) => i.defKey.endsWith(suffix)).func);
@@ -958,7 +958,7 @@ export function copied(p: P, from: P): void { p.label = from.label; }
 const p = new P("a"); element(p, ["b"]); property(p, { label: "c" }); argument(p, "d"); copied(p, new P("e")); console.log(p.label);
 `;
     const out = await compileSource(src, { stdClosure: true });
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
     const r = runReleasePasses(view, [mod], { disabled: NO_INLINE });
     const instance = (suffix) => r.modules[0].instances.find((i) => i.defKey.endsWith(suffix));
@@ -1000,7 +1000,7 @@ const runRef = run;
 console.log(viaSub(new DogHandler(), new Dog()), runRef(new DogHandler(), new Dog()), runClosed(new DogHandler(), new Dog()), getName(new Cat()) === getName(new Dog()), new Holder(new DogHandler()).h.kind());
 `;
     const out = await compileSource(src, ({ stdClosure: true }));
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
     const r = runReleasePasses(view, [mod], { disabled: NO_INLINE });
     const text = (suffix) => printFunc(mod, r.modules[0].instances.find((i) => i.defKey.endsWith(suffix)).func);
@@ -1037,7 +1037,7 @@ const K = Fac;
 console.log(external(mk(4)), twice(mk(3)), local(), phi(true), mixed(false), f(new Num(4)), escaped(new Neg(new Num(5))), Fac.run(new Num(6)), K.run(new Neg(new Num(7))));
 `;
     const out = await compileSource(src, ({ stdClosure: true }));
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
     const r = runReleasePasses(view, [mod], { disabled: NO_INLINE });
     const text = (suffix) => printFunc(mod, r.modules[0].instances.find((i) => i.defKey.endsWith(suffix)).func);
@@ -1073,7 +1073,7 @@ console.log(external(mk(4)), twice(mk(3)), local(), phi(true), mixed(false), f(n
       const h = new Hidden(); const q = new Halved(); const v = new Visible();
       console.log(h.step(3), q.half(), v.bump());
     `, { stdClosure: true });
-    const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules);
+    const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules, fe.std?.index.lib);
     const mods = [...fe.hirModules.values()].map((m) => lowerModuleMir1(m, view));
     const summaries = mods.map(extractSummary);
     const plan = solveTfa(view, summaries);
@@ -1140,7 +1140,7 @@ console.log(external(mk(4)), twice(mk(3)), local(), phi(true), mixed(false), f(n
       }
     `;
     const out = await compileSource(src, ({ stdClosure: true }));
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
     const r = runReleasePasses(view, [mod], { disabled: new Set(["m3-inline-hof", "m3-inline-small"]) });
     const text = (suffix) => printFunc(mod, r.modules[0].instances.find((i) => i.defKey.endsWith(suffix)).func);
@@ -1170,7 +1170,7 @@ console.log(external(mk(4)), twice(mk(3)), local(), phi(true), mixed(false), f(n
   it("m3-string-builder leaves a loop alone when an inner loop can repeat the append", async () => {
     const src = readFileSync(join(FIXTURES, "../../../../../tests/trace/own/visible-rewrites/string-retry.ts"), "utf8");
     const out = await compileSource(src, { stdClosure: true });
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
     const r = runReleasePasses(view, [mod], { disabled: new Set(["m3-inline-hof", "m3-inline-small"]) });
     const text = (suffix) => printFunc(mod, r.modules[0].instances.find((i) => i.defKey.endsWith(suffix)).func);
@@ -1185,7 +1185,7 @@ console.log(external(mk(4)), twice(mk(3)), local(), phi(true), mixed(false), f(n
   it("a void function keeps an entry without a result exactly when no return of its body can carry a value", async () => {
     const src = readFileSync(join(FIXTURES, "../../../../../tests/trace/own/visible-rewrites/void-returns.ts"), "utf8");
     const out = await compileSource(src, { stdClosure: true });
-    const base = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const base = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), base);
     const nothing = returnsNothing(base, [mod]);
     const names = [...nothing].map((k) => k.slice(k.indexOf("#") + 1));
@@ -1204,7 +1204,7 @@ console.log(external(mk(4)), twice(mk(3)), local(), phi(true), mixed(false), f(n
       const src = readFileSync(join(FIXTURES, `${name}.ts`), "utf8");
       const once = async () => {
         const out = await compileSource(src, ({ stdClosure: true }));
-        const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+        const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
         const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
         const r = runReleasePasses(view, [mod]);
         return r.modules[0].instances.map((i) => printFunc(mod, i.func)).join("\n");
@@ -1219,7 +1219,7 @@ console.log(external(mk(4)), twice(mk(3)), local(), phi(true), mixed(false), f(n
       "export const openArr = [1, 2] as const;\nconst closedArr = [3, 4] as const;\nexport function sum(): number { return openArr[0] + closedArr[0]; }\n",
       { stdClosure: true },
     );
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
     const frozen = frozenConstArrays(view, [mod]);
     assert.equal(frozen.has("demo:main.ts#openArr"), false);
@@ -1242,7 +1242,7 @@ console.log(external(mk(4)), twice(mk(3)), local(), phi(true), mixed(false), f(n
       "}",
     ].join("\n");
     const out = await compileSource(src, { stdClosure: true });
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
     const plan = solveTfa(view, [extractSummary(mod, view)]);
     const fn = mod.funcs.find((f) => mod.def(f.defIdx).endsWith("#read"));

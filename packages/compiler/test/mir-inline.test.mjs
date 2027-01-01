@@ -8,7 +8,7 @@ import { printFunc } from "../src/mir/ir/print.ts";
 
 async function compile(source, prepare) {
   const out = await compileSource(source, ({ stdClosure: true }));
-  const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+  const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
   const mods = [...out.hirModules.values()].map(seg => lowerModuleMir1(seg, view));
   prepare?.(mods.find(mod => mod.moduleKey === "demo:main.ts"));
   return (options = {}) => {

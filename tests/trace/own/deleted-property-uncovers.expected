@@ -1,0 +1,15 @@
+derived function field function field function 1 true true
+other function base function other function 2 true true
+third function base function other function 3 true true
+named 1 TypeError undefined TypeError undefined TypeError false false
+literal 2 TypeError undefined TypeError undefined TypeError false false
+derived function base function tag function 1 true true
+other function base function tag function 2 true true
+third function base function tag function 2 true true
+named function object undefined TypeError undefined TypeError false false
+literal function object undefined TypeError undefined TypeError false false
+function base tag tag tag 2 function undefined function [object Object] function [object Object]
+tag field
+derived function again function tag function 1 true true
+named 5 TypeError undefined TypeError undefined TypeError false false
+again 5 6 again again

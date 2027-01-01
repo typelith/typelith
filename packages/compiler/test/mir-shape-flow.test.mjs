@@ -15,7 +15,7 @@ import { compileSource } from "./support/front-end.mjs";
 
 async function program(src) {
   const fe = await compileSource(src, { stdClosure: true });
-  const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules);
+  const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules, fe.std.index.lib);
   const mod = lowerModuleMir1(fe.hirModules.get("demo:main.ts"), view);
   const plan = solveTfa(view, [extractSummary(mod)]);
   function instance(name) {
@@ -136,11 +136,11 @@ test("a shape read remaps across modules and remains a certified stack use", asy
   const fe = await compileSource(`
     import { read } from "./other.js";
     export function run(n: number) { return read({ spare: 0, n }); }
-  `, {}, { "other.ts": `
+  `, { stdClosure: true }, { "other.ts": `
     interface Options { n: number; spare: number }
     export function read(p: Options) { return p.n; }
   ` });
-  const view = programViewOf(fe.program, fe.std?.index.lang, fe.hirModules);
+  const view = programViewOf(fe.program, fe.std?.index.lang, fe.hirModules, fe.std?.index.lib);
   const mods = [...fe.hirModules.values()].map(seg => lowerModuleMir1(seg, view));
   const optimized = runReleasePasses(view, mods).modules.find(m => m.mir1.moduleKey === "demo:main.ts");
   const promoted = printFunc(optimized.mir1, optimized.instances.find(i => i.defKey.endsWith("#run")).func);

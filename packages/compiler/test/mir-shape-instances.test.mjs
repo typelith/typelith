@@ -15,7 +15,7 @@ const fixture = name => readFileSync(new URL(`../../../tests/trace/own/shape-flo
 
 async function program(src, extra = {}, options = {}) {
   const fe = await compileSource(src, { stdClosure: true, ...options }, extra);
-  const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules);
+  const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules, fe.std?.index.lib);
   const mods = view.initOrder.filter(k => splitModuleKey(k).pkg === "demo").map(k => lowerModuleMir1(fe.hirModules.get(k), view));
   const fates = new FateLog(view);
   const release = () => runReleasePasses(view, mods).modules.flatMap(m => m.instances);

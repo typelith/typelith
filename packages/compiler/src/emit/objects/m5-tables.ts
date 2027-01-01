@@ -41,14 +41,14 @@ function typeSwitch(cg: CodeGen, cases: readonly { typeId: number; label: string
  */
 function readKey(view: ProgramView, typeId: number, read: MemberRead): string {
   switch (read.kind) {
-    case "field": return `field ${read.field.slot} ${read.rep} ${read.field.name}`;
+    case "field": return `field ${read.field.slot} ${read.rep} ${read.field.name}${read.past === undefined ? "" : ` ${readKey(view, typeId, read.past)}`}`;
     case "getter": return `getter ${view.canonical(read.acc.defKey)}`;
     case "method": return `method ${view.canonical(read.method.defKey)} ${read.method.name}`;
     case "std-method": return `std ${read.defKey}`;
     case "std-function": return `function ${read.defKey}`;
     case "constructor": return `ctor ${read.classValue}`;
     case "none": return "none";
-    case "slot": return `slot ${read.slot} ${read.name}`;
+    case "slot": return `slot ${read.slot} ${read.name}${read.past === undefined ? "" : ` ${readKey(view, typeId, read.past)}`}`;
     case "static": return `static ${read.member.kind} ${read.member.defKey} ${read.member.inherited}`;
     case "const": return `const ${read.num ?? ""} ${read.str === undefined ? "-" : `${read.str.length} ${read.str}`}`;
     case "native": return `native ${typeId}`;

@@ -309,7 +309,7 @@ export function reflectMembers(view: ProgramView, cls: ClassView): ReflectMember
 /** How one readable member of a type row is fetched. */
 export type MemberRead =
   /** Instance field: boxed by slot kind. */
-  | { readonly kind: "field"; readonly field: FieldView; readonly rep: number }
+  | { readonly kind: "field"; readonly field: FieldView; readonly rep: number; readonly past?: MemberRead | undefined }
   /** Instance getter: call its method adapter entry (may throw). */
   | { readonly kind: "getter"; readonly acc: AccessorView }
   /** Instance method value: the most derived implementation's `.rodata` static closure, no allocation, always the same value per implementation. */
@@ -318,8 +318,8 @@ export type MemberRead =
   | { readonly kind: "std-function"; readonly defKey: string }
   /** `o.constructor`: without an own property of that name, the class value of the instance's class. */
   | { readonly kind: "constructor"; readonly classValue: string }
-  /** Shape slot (always Value). */
-  | { readonly kind: "slot"; readonly slot: number; readonly name: string }
+  /** Shape slot (always Value). `past`, as of a field: what is read once the own property is deleted. */
+  | { readonly kind: "slot"; readonly slot: number; readonly name: string; readonly past?: MemberRead | undefined }
   /** A field of a native class: read at the manifest offset and width (loadNativeField); undefined `field` means the manifest lacks it or cannot read it, and reading throws TypeError. */
   | { readonly kind: "native"; readonly name: string; readonly field: NativeField | undefined }
   /** A static member on a class value (a static getter may throw). */
@@ -334,14 +334,17 @@ export interface MemberRow {
   readonly read: MemberRead;
 }
 
-/** How the member `name` of a class instance is read; undefined when the class has none. */
-export function classMember(input: TableInput, cls: ClassView, name: string): MemberRead | undefined {
+/** How the member `name` of a class instance is read; undefined when the class has none. `deleted`: see instanceMember. */
+export function classMember(input: TableInput, cls: ClassView, name: string, deleted = false): MemberRead | undefined {
   const { view } = input;
-  const m = instanceMember(cls, name);
+  const m = instanceMember(cls, name, deleted);
   switch (m?.kind) {
     case "field": {
       const native = input.nativeClasses.get(view.canonical(cls.defKey));
-      if (native === undefined) return { kind: "field", field: m.field, rep: fieldStorageRep(view, m.field) };
+      if (native === undefined) {
+        const past = fieldDeletable(view, m.field) ? classMember(input, cls, name, true) ?? objectMethodRead(input, name) : undefined;
+        return { kind: "field", field: m.field, rep: fieldStorageRep(view, m.field), past };
+      }
       const nf = native.fields.get(name);
       return { kind: "native", name, field: nf !== undefined && nativeFieldReadable(nf) ? nf : undefined };
     }
@@ -406,6 +409,11 @@ export function stdMethodRead(input: TableInput, owner: MethodOwner, name: strin
   return input.stdMethodClosures?.has(sym.stdMethodKey(m.defKey)) === false ? undefined : { kind: "std-method", defKey: m.defKey };
 }
 
+/** The method `name` of Object.prototype, also where the table is made for known receivers: a plain object may be one. */
+function objectMethodRead(input: TableInput, name: string): MemberRead | undefined {
+  return stdMethodRead({ ...input, closedReceivers: false }, "Object", name);
+}
+
 /** Every type row that has the member `name`, and how it is read. */
 export function memberRows(input: TableInput, name: string): MemberRow[] {
   const out: MemberRow[] = [];
@@ -427,9 +435,8 @@ function programRows(input: TableInput, name: string): MemberRow[] {
     const read = closureMember(input, c.defKey, name);
     if (read !== undefined) out.push({ typeId: c.typeId, read });
   }
-  for (const hit of shapeFieldsOf(input, name)) {
-    out.push({ typeId: hit.typeId, read: { kind: "slot", slot: hit.slot, name } });
-  }
+  const shapes = shapeFieldsOf(input, name), past = shapes.length === 0 ? undefined : objectMethodRead(input, name);
+  for (const hit of shapes) out.push({ typeId: hit.typeId, read: { kind: "slot", slot: hit.slot, name, past } });
   return out;
 }
 
@@ -453,12 +460,13 @@ export function ownRows(input: TableInput, name: string): OwnRow[] {
   const rows = new Map<number, OwnRow>();
   if (has("Array")) for (const typeId of METHOD_OWNER_TYPES.Array) rows.set(typeId, { typeId });
   if (has("CallableFunction")) for (const typeId of [TYPE_NATIVE_FUNCTION, ...input.closures.map((c) => c.typeId)]) rows.set(typeId, { typeId });
+  const classes = new Map(input.classes.map((row) => [row.typeId, row.cls]));
   for (const { typeId, read } of programRows(input, name)) {
     // Neither a native field that the manifest cannot read nor one that the library keeps for itself is a key.
     if (read.kind === "native" ? read.field === undefined : read.kind === "field" && isUnreachableByName(read.field)) continue;
     // a built-in Error field with a default other than undefined is always present for `in` (its default is on the prototype
     // in JS): no slot test; an absent cause is an optional field, present when its slot is not a hole
-    const slot = read.kind === "slot" ? read.slot : read.kind === "field" && read.rep === REP_VALUE && !onPrototype(read.field) ? read.field.slot : undefined;
+    const slot = read.kind === "slot" ? read.slot : read.kind === "field" && read.rep === REP_VALUE && !onPrototype(read.field) && instanceMember(classes.get(typeId)!, name, true) === undefined ? read.field.slot : undefined;
     rows.set(typeId, slot === undefined ? { typeId } : { typeId, slot });
   }
   return [...rows.values()];
@@ -621,7 +629,7 @@ export function emitHiddenStatic(cg: CodeGen, name: string, hidden: string, plai
  * own property of that name. A function has methods of its own; one that is missing there stays undefined.
  */
 export function emitInherited(cg: CodeGen, input: TableInput, name: string, value: string): string {
-  const read = stdMethodRead({ ...input, closedReceivers: false }, "Object", name);
+  const read = objectMethodRead(input, name);
   if (read === undefined) return value;
   const given = cg.assign(`icmp ne ${cg.codec.word} ${value}, ${cg.codec.undef}`), own = emitExtHas(cg, name);
   const isFn = cg.assign(`call zeroext i1 ${cg.unit.useRt("lithrt_value_is_function")}(ptr ${cg.heap()}, ${cg.codec.word} %self)`);
@@ -656,7 +664,7 @@ export function emitReadMember(cg: CodeGen, input: TableInput, read: MemberRead)
         cg.line(`${r} = icmp ne i32 ${w}, 0`);
         return cg.box(r, REP_BOOL);
       }
-      return objectValueSlot(cg, p, "%self", read.field.name);
+      return emitOwnValue(cg, input, p, read.field.name, read.past);
     }
     case "getter": {
       return cg.assign(`call ${cg.codec.word} ${cg.unit.useExternFn(sym.mthunk(view.canonical(read.acc.defKey)), cg.codec.word, ["ptr", cg.codec.word])}(ptr %iso, ${cg.codec.word} %self)`);
@@ -683,7 +691,7 @@ export function emitReadMember(cg: CodeGen, input: TableInput, read: MemberRead)
       return emitExtGet(cg, read.name);
     case "slot": {
       const p = cg.objectSlot("%p", read.slot);
-      return objectValueSlot(cg, p, "%self", read.name);
+      return emitOwnValue(cg, input, p, read.name, read.past);
     }
     case "native": {
       if (read.field !== undefined) return loadNativeField(cg, "%p", read.field, REP_VALUE);
@@ -705,7 +713,21 @@ export function emitReadMember(cg: CodeGen, input: TableInput, read: MemberRead)
   }
 }
 
+/** The own property `name` in the slot at `p`; once it is deleted, `past`. */
+function emitOwnValue(cg: CodeGen, input: TableInput, p: string, name: string, past: MemberRead | undefined): string {
+  if (past === undefined) return objectValueSlot(cg, p, "%self", name);
+  const own = cg.newLabel("own.slot"), gone = cg.newLabel("deleted.slot"), done = cg.newLabel("slot.value");
+  cg.enterIf(emitSlotPresent(cg, p, name), own, gone);
+  const value = objectValueSlot(cg, p, "%self", name), fromOwn = cg.curLabel;
+  cg.line(`br label %${done}`);
+  cg.startLabel(gone);
+  const left = emitReadMember(cg, input, past), fromPast = cg.curLabel;
+  cg.continueAt(done);
+  return cg.assign(`phi ${cg.codec.word} [ ${value}, %${fromOwn} ], [ ${left}, %${fromPast} ]`);
+}
+
 /** Whether this read may give VAL_EXCEPTION (calls a getter). */
 export function readMayThrow(read: MemberRead): boolean {
+  if (read.kind === "field" || read.kind === "slot") return read.past !== undefined && readMayThrow(read.past);
   return read.kind === "getter" || (read.kind === "static" && read.member.kind === "getter") || (read.kind === "native" && read.field === undefined);
 }

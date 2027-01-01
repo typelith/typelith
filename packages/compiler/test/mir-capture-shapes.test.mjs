@@ -17,7 +17,7 @@ const fixture = name => readFileSync(new URL(`../../../tests/trace/own/capture-s
 
 async function program(src, options = {}, extra = {}) {
   const fe = await compileSource(src, { stdClosure: true }, extra);
-  const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules);
+  const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules, fe.std?.index.lib);
   const lower = () => view.initOrder.filter(k => splitModuleKey(k).pkg === "demo").map(k => lowerModuleMir1(fe.hirModules.get(k), view));
   const fates = new FateLog(view);
   const result = runReleasePasses(view, lower(), { ...options, fates });
