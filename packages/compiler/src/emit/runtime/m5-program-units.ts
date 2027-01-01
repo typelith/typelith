@@ -441,7 +441,8 @@ function patchData(unit: UnitBuilder, view: ProgramView, known: (symbol: string)
   const symbols = unit.symbolTable();
   const shapes = new Map(symbols.shapes.filter(s => !known(unit.sym.tyid(s.key))).map(s => [s.key, s]));
   const closures = new Map(symbols.closureTypes.filter(c => !known(unit.sym.tyid(c.defKey))).map(c => [c.defKey, c]));
-  emitPatchSelectors(unit, symbols, known, added);
+  const noRows: TableInput = { view, classes: [], shapes: [], closures: [], classValueClosures: [], classValues: new Map(), globalSlot: new Map(), nativeClasses: new Map() };
+  emitPatchSelectors(unit, noRows, symbols, known, added);
   const globals = unit.numberReferences().filter(r => (r.kind === NUM_GOFF || r.kind === NUM_GOFF_TDZ) && !known(r.symbol));
   const rows: string[] = [];
   const ids: string[] = [];

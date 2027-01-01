@@ -631,9 +631,11 @@ export function emitHiddenStatic(cg: CodeGen, name: string, hidden: string, plai
 export function emitInherited(cg: CodeGen, input: TableInput, name: string, value: string): string {
   const read = objectMethodRead(input, name);
   if (read === undefined) return value;
-  const given = cg.assign(`icmp ne ${cg.codec.word} ${value}, ${cg.codec.undef}`), own = emitExtHas(cg, name);
+  // A type of a patch has no row here, so its members count too: a setter without a getter hides the method.
+  const has = cg.unit.dev ? cg.assign(`call zeroext i1 ${cg.unit.useRt("lithrt_object_has_property")}(ptr ${cg.heap()}, ${cg.codec.word} %self, ptr ${cg.unit.strConst(name)})`) : emitExtHas(cg, name);
+  const given = cg.assign(`icmp ne ${cg.codec.word} ${value}, ${cg.codec.undef}`);
   const isFn = cg.assign(`call zeroext i1 ${cg.unit.useRt("lithrt_value_is_function")}(ptr ${cg.heap()}, ${cg.codec.word} %self)`);
-  const keep = cg.assign(`or i1 ${cg.assign(`or i1 ${given}, ${own}`)}, ${isFn}`);
+  const keep = cg.assign(`or i1 ${cg.assign(`or i1 ${given}, ${has}`)}, ${isFn}`);
   return cg.assign(`select i1 ${keep}, ${cg.codec.word} ${value}, ${cg.codec.word} ${emitReadMember(cg, input, read)}`);
 }
 

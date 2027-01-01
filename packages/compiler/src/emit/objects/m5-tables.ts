@@ -110,24 +110,11 @@ export function closureCallFn(unit: UnitBuilder, input: TableInput): string {
   return finish(cg, CG_CALL, cg.codec.word, ["ptr %p", `${cg.codec.word} %this`, "ptr %argv", "i32 %argc"]);
 }
 
-// The hot image exports these adapters once. The runtime's typed_of bounds-checks the
-// registered tid and looks through TypeInfo.members and ext. Preserve getter/setter exceptions.
-// The property read yields a NaN-boxed Value (undefined when missing, maybe a primitive or a non-callable object), so the
-// call goes through BOXED_CALL's checked unboxing, never straight into lith_cg_call's ClosureObject*.
-const CALL_MEMBER = "lith_cg_call_member";
+// The hot image exports this adapter once, and the boxed call that the tables of a patch make. The runtime's typed_of bounds-checks the
+// registered tid and looks through TypeInfo.members and ext. Preserve setter exceptions.
 const SET_PROPERTY = "lith_cg_set_property";
 export function emitHotAdapters(unit: UnitBuilder): readonly string[] {
-  const call = unit.useExternFn(BOXED_CALL, unit.codec.word, ["ptr", unit.codec.word, unit.codec.word, "ptr", "i32"]);
-  unit.define(CALL_MEMBER, { ret: unit.codec.word, params: ["ptr %iso", `${unit.codec.word} %self`, "ptr %key", "ptr %argv", "i32 %argc"], linkage: "hidden" }, `entry:
-  %fn = call ${unit.codec.word} ${unit.useRt("lithrt_object_get_property")}(ptr %iso, ${unit.codec.word} %self, ptr %key)
-  %bad = icmp eq ${unit.codec.word} %fn, ${unit.codec.exception}
-  br i1 %bad, label %exc, label %invoke
-exc:
-  ret ${unit.codec.word} ${unit.codec.exception}
-invoke:
-  %r = call ${unit.codec.word} ${call}(ptr %iso, ${unit.codec.word} %fn, ${unit.codec.word} %self, ptr %argv, i32 %argc)
-  ret ${unit.codec.word} %r
-}`);
+  unit.useExternFn(BOXED_CALL, unit.codec.word, ["ptr", unit.codec.word, unit.codec.word, "ptr", "i32"]);
   unit.define(SET_PROPERTY, { ret: "i32", params: ["ptr %iso", `${unit.codec.word} %self`, "ptr %key", `${unit.codec.word} %v`], linkage: "hidden" }, `entry:
   %out = alloca i8, align 1
   %status = call i32 ${unit.useRt("lithrt_object_set")}(ptr %iso, ${unit.codec.word} %self, ptr %key, ${unit.codec.word} %v, ptr %out)
@@ -143,7 +130,7 @@ reject:
 done:
   ret i32 %status
 }`);
-  return [CALL_MEMBER, SET_PROPERTY];
+  return [BOXED_CALL, SET_PROPERTY];
 }
 
 function coldArgs(cg: CodeGen, argc: number, argv: string): string {
@@ -155,9 +142,8 @@ function coldArgs(cg: CodeGen, argc: number, argv: string): string {
   return argv;
 }
 
-// Only the switch default reaches
-// this guard. In particular %nonobj cannot use the non-dominating %tid.
-function hotFallback(cg: CodeGen, name: string, fresh: boolean, write: boolean, argc = 0, spread = false): void {
+/** A write of `name` by the metadata of the receiver: all of a name that is new in a patch (`fresh`), else only for a type of a patch. */
+function hotWrite(cg: CodeGen, name: string, fresh: boolean): void {
   const unit = cg.unit;
   if (!fresh) {
     cg.line(`%base = load i32, ptr ${unit.useExternData(TYPE_COUNT, "i32")}, align 4`);
@@ -165,22 +151,43 @@ function hotFallback(cg: CodeGen, name: string, fresh: boolean, write: boolean, 
     cg.line("br i1 %patched, label %dynamic, label %original");
     cg.startLabel("dynamic");
   }
-  const key = unit.strConst(name);
-  if (!write) {
-    const call = unit.useExternFn(CALL_MEMBER, cg.codec.word, ["ptr", cg.codec.word, "ptr", "ptr", "i32"]);
-    const args = spread ? emitFlatArgv(cg, Array.from({ length: argc - 1 }, (_, k) => `%a${k}`), `%a${argc - 1}`)
-      : { argv: argc ? coldArgs(cg, argc, cg.tmp()) : "null", argc: String(argc) };
-    cg.line(`%dynamic.result = call ${cg.codec.word} ${call}(ptr %iso, ${cg.codec.word} %self, ptr ${key}, ptr ${args.argv}, i32 ${args.argc})`);
-    cg.line(`ret ${cg.codec.word} %dynamic.result`);
-  } else {
-    const set = unit.useExternFn(SET_PROPERTY, "i32", ["ptr", cg.codec.word, "ptr", cg.codec.word]);
-    cg.line(`%dynamic.result = call i32 ${set}(ptr %iso, ${cg.codec.word} %self, ptr ${key}, ${cg.codec.word} %v)`);
-    cg.line("ret i32 %dynamic.result");
-  }
+  const set = unit.useExternFn(SET_PROPERTY, "i32", ["ptr", cg.codec.word, "ptr", cg.codec.word]);
+  cg.line(`%dynamic.result = call i32 ${set}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(name)}, ${cg.codec.word} %v)`);
+  cg.line("ret i32 %dynamic.result");
   if (!fresh) cg.startLabel("original");
 }
 
-export function emitPatchSelectors(unit: UnitBuilder, symbols: UnitSymbolTable, known: (s: string) => boolean, added: string[]): void {
+/**
+ * A call of `selector` where no row of a type says it: the same key in the ext table of a unified object (spread or dynamically added properties; closure members of
+ * `{ getType: f, ...(c ? { … } : {}) }`), in dev any member that the metadata names, else the method of Object.prototype. It is called as a closure (receiver as this_val);
+ * TypeError if it is not a function. Only this cold path loads the heap and spreads arguments, so hit rows pay no extra instruction (measured on the dispatch tables of awfy/bounce).
+ */
+function missCall(cg: CodeGen, input: TableInput, selector: string, argc: number, spread: boolean): void {
+  const { unit } = cg, word = cg.codec.word;
+  const own = emitUnlisted(cg, selector);
+  if (unit.dev) {
+    cg.enterIf(cg.assign(`icmp eq ${word} ${own}, ${cg.codec.exception}`), "miss.error", "miss.callable");
+    cg.line(`ret ${word} ${cg.codec.exception}`);
+    cg.startLabel("miss.callable");
+  }
+  const fn = emitInherited(cg, input, selector, own);
+  cg.enterIf(cg.assign(`call zeroext i1 ${unit.useRt("lithrt_value_is_function")}(ptr ${cg.heap()}, ${word} ${fn})`), "ext.call", "notfound");
+  const flat = spread ? emitFlatArgv(cg, Array.from({ length: argc - 1 }, (_, k) => `%a${k}`), `%a${argc - 1}`) : undefined;
+  const call = unit.useExternFn(BOXED_CALL, word, ["ptr", word, word, "ptr", "i32"]);
+  const r = cg.assign(`call ${word} ${call}(ptr %iso, ${word} ${fn}, ${word} %self, ptr ${flat?.argv ?? coldArgs(cg, argc, cg.tmp())}, i32 ${flat?.argc ?? argc})`);
+  if (flat !== undefined) emitStackRestore(cg, flat.stack);
+  cg.line(`ret ${word} ${r}`);
+  cg.startLabel("notfound");
+  typeError(cg, `${word} ${cg.codec.exception}`);
+}
+
+/** What `%self` has as `name` where no row of a type says it: its ext table, in dev also the metadata of a type that a patch brought. Undefined if absent. */
+function emitUnlisted(cg: CodeGen, name: string): string {
+  return cg.unit.dev ? cg.assign(`call ${cg.codec.word} ${cg.unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${cg.unit.strConst(name)})`) : emitExtGet(cg, name);
+}
+
+/** The tables of names that are new in a patch. They have no rows: the metadata of the receiver says what it has. */
+export function emitPatchSelectors(unit: UnitBuilder, input: TableInput, symbols: UnitSymbolTable, known: (s: string) => boolean, added: string[]): void {
   for (const d of [...symbols.dispatchTables, ...symbols.propTables]) {
     if (known(d.symbol)) continue;
     const cg = new CodeGen(unit);
@@ -188,17 +195,16 @@ export function emitPatchSelectors(unit: UnitBuilder, symbols: UnitSymbolTable, 
     const params = ["ptr %iso", `${cg.codec.word} %self`];
     if ("selector" in d) {
       for (let i = 0; i < d.argc; i++) params.push(`${cg.codec.word} %a${i}`);
-      hotFallback(cg, d.selector, true, false, d.argc, d.spread);
+      missCall(cg, input, d.selector, d.argc, d.spread === true);
       if (cg.excUsed) {
         cg.startLabel("exc");
         cg.line(`ret ${cg.codec.word} ${cg.codec.exception}`);
       }
     } else if (write) {
       params.push(`${cg.codec.word} %v`);
-      hotFallback(cg, d.name, true, true);
+      hotWrite(cg, d.name, true);
     } else if (d.kind === "get") {
-      cg.line(`%v = call ${cg.codec.word} ${unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(d.name)})`);
-      cg.line(`ret ${cg.codec.word} %v`);
+      cg.line(`ret ${cg.codec.word} ${emitInherited(cg, input, d.name, emitUnlisted(cg, d.name))}`);
     } else {
       cg.line(`%ok = call zeroext i1 ${unit.useRt("lithrt_object_has_property")}(ptr ${cg.heap()}, ${cg.codec.word} %self, ptr ${unit.strConst(d.name)})`);
       cg.line(`%r = select i1 %ok, ${cg.codec.word} ${cg.codec.yes}, ${cg.codec.word} ${cg.codec.no}`);
@@ -341,35 +347,9 @@ export function dispatchFn(unit: UnitBuilder, input: TableInput, symbol: string,
   typeSwitch(cg, cases);
   for (const b of bodies) b();
   cg.startLabel("nonobj");
-  cg.line(unit.hot ? "br label %original" : "br label %miss");
+  cg.line("br label %miss");
   cg.startLabel("miss");
-  if (unit.hot) hotFallback(cg, selector, false, false, argc, spread);
-  // Beyond static rows: the same key in the ext table of a unified object (spread or dynamically added properties; closure members of `{ getType: f, ...(c ? { … } : {}) }`): read and call
-  // as a closure (receiver as this_val), like the closure-field rows above; TypeError if not a function (or no such key). Only this cold path loads the heap and spreads arguments,
-  // so hit rows pay no extra instruction (measured on the dispatch tables of awfy/bounce).
-  const [missHeap, ownFn, extIsFn] = [cg.tmp(), cg.tmp(), cg.tmp()];
-  cg.line(`${missHeap} = ${cg.codec.heapAddress}`);
-  if (unit.dev) {
-    cg.line(`${ownFn} = call ${cg.codec.word} ${unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(selector)})`);
-    cg.line(`%miss.threw = icmp eq ${cg.codec.word} ${ownFn}, ${cg.codec.exception}`);
-    cg.line("br i1 %miss.threw, label %miss.error, label %miss.callable");
-    cg.startLabel("miss.error");
-    cg.line(`ret ${cg.codec.word} ${cg.codec.exception}`);
-    cg.startLabel("miss.callable");
-  } else cg.line(`${ownFn} = call ${cg.codec.word} ${unit.useRt("lithrt_object_ext_get")}(ptr ${missHeap}, ${cg.codec.word} %self, ptr ${unit.strConst(selector)})`);
-  const extFn = emitInherited(cg, input, selector, ownFn);
-  cg.line(`${extIsFn} = call zeroext i1 ${unit.useRt("lithrt_value_is_function")}(ptr ${missHeap}, ${cg.codec.word} ${extFn})`);
-  cg.enterIf(extIsFn, "ext.call", "notfound");
-  if (spread) {
-    cg.line(`ret ${cg.codec.word} ${cgCall(extFn)}`);
-  } else {
-    const [mArgv, r] = [cg.tmp(), cg.tmp()];
-    coldArgs(cg, argc, mArgv);
-    cg.line(`${r} = call ${cg.codec.word} ${callFn}(ptr %iso, ${cg.codec.word} ${extFn}, ${cg.codec.word} %self, ptr ${mArgv}, i32 ${argc})`);
-    cg.line(`ret ${cg.codec.word} ${r}`);
-  }
-  cg.startLabel("notfound");
-  typeError(cg, `${cg.codec.word} ${cg.codec.exception}`);
+  missCall(cg, input, selector, argc, spread);
   if (cg.excUsed) {
     // Failed checks while packing / flattening rest arguments (m5-argv.ts)
     cg.startLabel("exc");
@@ -561,9 +541,7 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
   }
   if (kind === "get") {
     // Keys outside the static slots of a unified object: the object's ext table; undefined if absent or not unified
-    const value = unit.dev ? cg.assign(`call ${cg.codec.word} ${unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(name)})`)
-      : emitExtGet(cg, name);
-    cg.line(`ret ${cg.codec.word} ${emitInherited(cg, input, name, value)}`);
+    cg.line(`ret ${cg.codec.word} ${emitInherited(cg, input, name, emitUnlisted(cg, name))}`);
   }
   if (kind === "has") {
     if (unit.dev) {
@@ -586,7 +564,7 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
   // in: false; write: new keys of a unified object go into the ext table (read-only objects cannot gain properties)
   if (kind === "has") cg.line(`ret ${cg.codec.word} ${cg.codec.no}`);
   else if (kind === "set") {
-    if (unit.hot) hotFallback(cg, name, false, true);
+    if (unit.hot) hotWrite(cg, name, false);
     const ok = cg.tmp();
     if (unit.dev) {
       cg.line("%set.out = alloca i8, align 1");

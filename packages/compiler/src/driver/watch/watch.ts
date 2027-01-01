@@ -22,6 +22,9 @@ import type { ReadableSeg } from "../../hir/tree/segment.ts";
 import {
   HOT_ABORTED_IMAGE, HOT_ABORTED_INIT, HOT_ABORTED_TYPES, HOT_APPLIED, HOT_RESTART_ISOLATES, MAIN_ISOLATE_ONLY,
 } from "../../emit/ir/m5-abi.gen.ts";
+import { staticTypeMembers } from "../../emit/objects/m5-members.ts";
+import { sym } from "../../emit/ir/m5-mangle.ts";
+import { isSubclassOf } from "../../mir/facts/m2-solve-tfa.ts";
 import { missingFieldAction } from "../../emit/hot-reload/m5-hot-layout.ts";
 import { repSlotKind, emitReplacementUnit, type ReplacementUnit } from "../../emit/runtime/m5-program-units.ts";
 import type { RemoteHotJit } from "../codegen/backend.ts";
@@ -393,7 +396,12 @@ function stableExpansions(before: ModuleSnapshot, after: ModuleSnapshot, type: n
   return true;
 }
 
-function classChange(previous: ModuleSnapshot | undefined, next: ModuleSnapshot, fields: HotField<number>[], fresh: Set<string>, evolve: boolean): Incompatibility | undefined {
+/** The members that the row of a class value has, by name, each with what a change of it would show. */
+function staticsOf(view: ProgramView, cls: string): ReadonlyMap<string, string> {
+  return new Map(staticTypeMembers(view, cls).map((m) => [m.name, `${m.flags} ${m.kind === "accessor" ? `${m.getter} ${m.setter}` : m.defKey}`]));
+}
+
+function classChange(previous: ModuleSnapshot | undefined, next: ModuleSnapshot, fields: HotField<number>[], fresh: Set<string>, evolve: boolean, known: (symbol: string) => boolean): Incompatibility | undefined {
   for (const [def, cls] of next.classes) {
     if (!previous?.classes.has(def) && cls.superDef !== undefined) {
       return { code: "inheritance", symbol: def, before: null, after: cls.superDef, message: `[hot-restart] class ${quoted(cls.name)} adds inheritance` };
@@ -465,6 +473,12 @@ function classChange(previous: ModuleSnapshot | undefined, next: ModuleSnapshot,
           const b = now.accessors[i]!;
           return a.name !== b.name || a.kind !== b.kind || a.defKey !== b.defKey;
         })) return issue("methods", "methods changed", { methods: old.methods, accessors: old.accessors }, { methods: now.methods, accessors: now.accessors });
+    // The rows of a class value that the program holds are those of the first image, for the classes below this one too.
+    const before = staticsOf(previous.view, def), after = staticsOf(next.view, def);
+    const moved = [...before.keys(), ...after.keys()].find((name) => before.get(name) !== after.get(name));
+    if (moved !== undefined && next.view.allClasses().some((c) => isSubclassOf(next.view, next.view.canonical(c.defKey), def) && known(sym.sclo(sym.ctorKey(next.view.canonical(c.defKey)))))) {
+      return issue("statics", `static member ${quoted(moved)} changed`, before.get(moved), after.get(moved));
+    }
   }
   return undefined;
 }
@@ -631,7 +645,7 @@ export class HotImageState {
     return result;
   }
 
-  plan(ctx: EmissionContext, reused: ReadonlySet<string>, epoch: number, known?: (symbol: string) => boolean, phase?: (name: string) => void, lib?: LibItems, refresh = false): HotPlanResult {
+  plan(ctx: EmissionContext, reused: ReadonlySet<string>, epoch: number, known: (symbol: string) => boolean, phase?: (name: string) => void, lib?: LibItems, refresh = false): HotPlanResult {
     try {
       return this.compare(ctx, reused, epoch, known, phase, lib, refresh);
     } catch (e) {
@@ -641,7 +655,7 @@ export class HotImageState {
     }
   }
 
-  private compare(ctx: EmissionContext, reused: ReadonlySet<string>, epoch: number, known?: (symbol: string) => boolean, phase?: (name: string) => void, lib?: LibItems, refresh = false): HotPlanResult {
+  private compare(ctx: EmissionContext, reused: ReadonlySet<string>, epoch: number, known: (symbol: string) => boolean, phase?: (name: string) => void, lib?: LibItems, refresh = false): HotPlanResult {
     const barrier = (code: string, symbol: string): HotPlanResult => {
       const restart = `[hot-restart] ${code} for ${quoted(symbol)}`;
       return { restart, issue: { code, symbol, message: restart, before: null, after: null } };
@@ -709,7 +723,7 @@ export class HotImageState {
         phase?.("mir");
         return { restart: issue.message, issue: { ...issue, moduleKey: key, utf8Pos, collection } };
       };
-      const restart = classChange(previous, state, fields, fresh, this.guarded && ctx.hot);
+      const restart = classChange(previous, state, fields, fresh, this.guarded && ctx.hot, known);
       if (restart !== undefined) return reject(restart);
       for (const [def, item] of state.instances) {
         const prior = old.get(def);
@@ -846,9 +860,10 @@ export class HotImageState {
     const effect = unsafeInitializer(ctx.view, lib, changed.filter(i => i.func.kind === FK_INIT && !constants.has(i.defKey)), find);
     if (effect !== undefined) return barrier("module_init_effect", effect);
     const unit = refresh || changed.length || fresh.size ? emitReplacementUnit(ctx.view, changed, epoch, ctx.rt, ctx.native, newSlots, known, generations, this.generations, fresh, globals, ctx.sourceBytes, refresh, ctx.lineTables) : undefined;
+    // First the reason that names a class: such a patch may also lack the symbol of a constructor.
+    if (unit?.constructorIssue !== undefined) return barrier("constructor_read", unit.constructorIssue);
     const missing = unit?.unresolved[0];
     if (missing !== undefined) return barrier("missing_symbol", missing.symbol);
-    if (unit?.constructorIssue !== undefined) return barrier("constructor_read", unit.constructorIssue);
     const mainOnly = this.workers.disjoint(ctx.entryInitOrders, changed, unit ? [...unit.addedGlobals, ...unit.memberOwners, ...unit.addedClosures, ...fresh] : []);
     if (globals.size && ctx.entryInitOrders.length > 1 && !mainOnly) return barrier("worker_image", "globals");
     if (unit && (unit.registersImage || unit.memberOwners.length || unit.addedClosures.length || fresh.size) && ctx.entryInitOrders.length > 1 && !mainOnly)

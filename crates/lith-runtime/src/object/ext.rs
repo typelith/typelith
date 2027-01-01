@@ -231,6 +231,15 @@ pub(crate) unsafe fn bound_length(heap: &Heap, object: Value) -> Option<u32> {
 pub(crate) unsafe fn bound_name(heap: &Heap, object: Value) -> Option<Value> {
     bound(heap, object, b"name").filter(|&v| super::value::is_string(v))
 }
+/// The `name` or `length` that a function has itself, None for any other key or object.
+pub(crate) unsafe fn function_own(heap: &Heap, object: Value, ty: &TypeInfo, key: ObjectPtr<StringHeader>) -> Option<Value> {
+    if closure_length_key(ty, key) {
+        return ty.function.as_ref().map(|f| Value::number(f64::from(bound_length(heap, object).unwrap_or(f.length))));
+    }
+    if !closure_name_key(ty, key) { return None; }
+    let name = ty.function.as_ref()?.name;
+    Some(bound_name(heap, object).unwrap_or(if name.0.is_null() { VAL_UNDEFINED } else { name.value() }))
+}
 /// The member row named `key` (TypeInfo.members, S1: the single source of an object's compiled properties).
 #[inline]
 unsafe fn find(ty: &TypeInfo, key: ObjectPtr<StringHeader>) -> Option<&MemberInfo> {
@@ -646,11 +655,12 @@ unsafe fn lookup_property(iso: *mut lith_abi::Isolate, heap: &Heap, object: Valu
 pub(crate) unsafe fn get_resolved(iso: *mut lith_abi::Isolate, heap: &Heap, object: Value, ty: &TypeInfo, key: ObjectPtr<StringHeader>, member: Option<&MemberInfo>) -> Value {
     let p = object.as_ptr::<ObjectHeader>();
     match member {
-        Some(m) if !own(m) => ext_find(heap, p, ty, key)
+        Some(m) if !own(m) => function_own(heap, object, ty, key)
+            .or_else(|| ext_find(heap, p, ty, key))
             .or_else(|| inherited_shadow(heap, ty, key))
             .unwrap_or_else(|| read_member(heap, iso, object, p, ty, m, true)),
         Some(m) => read_member(heap, iso, object, p, ty, m, true),
-        None => ext_find(heap, p, ty, key).unwrap_or(VAL_UNDEFINED),
+        None => function_own(heap, object, ty, key).or_else(|| ext_find(heap, p, ty, key)).unwrap_or(VAL_UNDEFINED),
     }
 }
 /// How many members an object literal defines before its row `m`, counted as the front end counts `preceding` for a spread or

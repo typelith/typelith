@@ -137,7 +137,7 @@ test('only an archive declaring hot enables the dev host table; release strips i
     assert.doesNotMatch(fixed.map(u => u.llText).join("\n"), /lith_hot_(?:table|symbols|name)|lithrt_set_idle_hook/);
     assert.deepEqual(fixed.filter(u => !u.root).map(u => u.name), open.filter(u => !u.root).map(u => u.name));
     const defined = new Set(fixed.flatMap(u => u.symbols.definedFunctions));
-    for (const name of ["lith_cg_call_member", "lith_cg_set_property", "lith_cg_layout_error"]) assert.ok(defined.has(name), `modules call ${name}`);
+    for (const name of ["lith_cg_call_value", "lith_cg_set_property", "lith_cg_layout_error"]) assert.ok(defined.has(name), `modules call ${name}`);
     const release = emitDevUnits(fe, { ...manifest, hot: true }, releaseLowering());
     assert.doesNotMatch(release.map(u => u.llText).join('\n'), /lith_hot|lith_fslot|lithrt_set_idle_hook|\$v0/);
   } finally { llvm.close(); }
