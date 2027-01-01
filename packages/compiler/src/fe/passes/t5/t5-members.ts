@@ -206,6 +206,8 @@ function classMember(program: ProgramIndex, receiver: LocalTypeId, owner: DefKey
   const cls = program.decls.canonicalDefKey(owner);
   const chain = program.classes.getClass(cls)?.ancestorChain ?? [];
   for (const host of [cls, ...chain]) {
+    // Every class value has a name and a length of its own, before the statics of its parents (classValueMember in mir/ir/own-name.ts).
+    if (side === "static" && host !== cls && (name === "name" || name === "length")) return undefined;
     const descriptor = program.decls.ownMember(host, name, MEMBER_DECL_KINDS, side);
     if (!descriptor) continue;
     const ambient = (descriptor.flags & DECL_FLAG_AMBIENT) !== 0;

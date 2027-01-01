@@ -15,8 +15,9 @@ import { isUnreachableByName, fieldDeletable, fieldStorageRep } from "../../mir/
 import { calleeSig } from "../../mir/legalization/m4-legalize-rep.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
 import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
-import { findAccessor, type AccessorView, type ClassView, type FieldDefault, type FieldView, type MethodView, type ProgramView, type StaticMemberView } from "../../mir/ir/program-view.ts";
-import { DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_FIELD, DECL_FLAG_HASH_PRIVATE, DECL_FLAG_NON_ENUMERABLE, DECL_FLAG_READONLY, DECL_FLAG_REFLECT } from "../../hir/tree/segment.ts";
+import { classValueMember, instanceMember, propertyStatics, superOf } from "../../mir/ir/own-name.ts";
+import { findAccessor, type AccessorView, type ClassView, type FieldDefault, type FieldView, type MethodView, type ProgramView } from "../../mir/ir/program-view.ts";
+import { DECL_GETTER, DECL_METHOD, DECL_SETTER, DECL_FIELD, DECL_FLAG_NON_ENUMERABLE, DECL_FLAG_READONLY, DECL_FLAG_REFLECT } from "../../hir/tree/segment.ts";
 import { MEMBER_GETTER, MEMBER_GLOBAL, MEMBER_HIDDEN, MEMBER_INHERITED, MEMBER_METHOD, MEMBER_NON_CONFIGURABLE, MEMBER_NON_ENUMERABLE, MEMBER_READONLY, MEMBER_SETTER, TYPE_ASCII_STRING, TYPE_BIGINT, TYPE_BOXED_I32, TYPE_BOXED_I64, TYPE_ID_MASK, TYPE_NATIVE_FUNCTION, TYPE_NUMBER_ARRAY, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
 import { loadNativeField, nativeFieldReadable, type NativeClasses, type NativeField } from "../runtime/m5-native-app.ts";
 import { METHOD_OWNERS, type MethodOwner } from "../../hir/shared/method-owners.ts";
@@ -71,41 +72,11 @@ export interface ShapeFieldHit {
   readonly slot: number;
 }
 
-/** A static member of a class (including inherited up the parent chain): static fields are global slots, static methods / accessors are ordinary functions. */
+/** A static member as it is read or written: static fields are global slots, static methods / accessors are ordinary functions. `inherited`: see ClassValueMember. */
 export interface StaticMember {
   readonly kind: "field" | "method" | "getter" | "setter";
   readonly defKey: string;
-  /** Declared by a parent: a data property of the class value itself (in its ext table) hides it. */
   readonly inherited: boolean;
-}
-
-function superOf(view: ProgramView, cls: string): string | undefined {
-  const up = view.classInfo(cls)?.superDef;
-  return up === undefined ? undefined : view.canonical(up);
-}
-
-/** The static members that are properties of the class value: a `#x` is none, compiled code reaches it by its declaration. */
-function propertyStatics(view: ProgramView, cls: string): readonly StaticMemberView[] {
-  return view.staticMembers(cls).filter((m) => (m.decl.flags & DECL_FLAG_HASH_PRIVATE) === 0);
-}
-
-/**
- * A static member read / written / called by name on a class value: the first declaring class from `cls` up the parent chain (ProgramView.staticMembers: plain property names,
- * accessors told apart by declaration kind).
- */
-export function staticMember(view: ProgramView, cls: string, name: string, want: "get" | "set" | "call"): StaticMember | undefined {
-  const self = view.canonical(cls);
-  for (let c: string | undefined = self; c !== undefined; c = superOf(view, c)) {
-    const inherited = c !== self;
-    const own = propertyStatics(view, c).filter((m) => m.name === name).map((m) => m.decl);
-    const f = own.find((d) => d.kind === DECL_FIELD || d.kind === DECL_METHOD);
-    if (f !== undefined && f.kind === DECL_FIELD) return { kind: "field", defKey: view.canonical(f.defKey), inherited };
-    if (f !== undefined) return want === "set" ? undefined : { kind: "method", defKey: view.canonical(f.defKey), inherited };
-    const acc = own.find((d) => d.kind === (want === "set" ? DECL_SETTER : DECL_GETTER));
-    if (acc !== undefined && want !== "call") return { kind: want === "set" ? "setter" : "getter", defKey: view.canonical(acc.defKey), inherited };
-    if (own.length > 0) return undefined;
-  }
-  return undefined;
 }
 
 /**
@@ -133,24 +104,14 @@ export function closureProp(input: Pick<TableInput, "view" | "classValues" | "st
   return undefined;
 }
 
-/** The name `name` on the class is a field or accessor first (the method value entry yields to them). */
-export function propShadow(cls: ClassView, name: string): boolean {
-  return visibleField(cls, name) !== undefined || findAccessor(cls, "getter", name) !== undefined || findAccessor(cls, "setter", name) !== undefined;
-}
-
-/** The instance method taken as a value by name on the class (the resolved implementation; abstract methods have none). */
+/** The instance method taken as a value by name on the class (the resolved implementation). */
 export function methodValue(cls: ClassView, name: string): MethodView | undefined {
-  const m = cls.index.method.get(name);
-  return m === undefined || m.isAbstract || propShadow(cls, name) ? undefined : m;
-}
-
-/** JS-visible instance fields (not hidden fields `#x` or capture fields `$cap$x` / `$box$x` of literal classes, FieldView.hidden). */
-export function visibleField(cls: ClassView, name: string): FieldView | undefined {
-  return cls.index.field.get(name);
+  const m = instanceMember(cls, name);
+  return m?.kind === "method" ? m.method : undefined;
 }
 
 /**
- * Own enumerable keys of a class instance (the `in` table and the TypeInfo.members of native classes use the same order): literal classes have the keys of the object literal (methods and accessors included, JS order);
+ * Own enumerable keys of a class instance (the TypeInfo.members of native classes use the same order): literal classes have the keys of the object literal (methods and accessors included, JS order);
  * plain classes the non-hidden fields (slot order, the creation order at construction). lith has no prototype chain, so methods and accessors of plain classes are not own properties.
  */
 export function ownKeys(input: Pick<TableInput, "view" | "nativeClasses">, cls: ClassView): readonly string[] {
@@ -162,28 +123,6 @@ export function ownKeys(input: Pick<TableInput, "view" | "nativeClasses">, cls: 
     const f = native.fields.get(k);
     return f !== undefined && nativeFieldReadable(f);
   });
-}
-
-const ownKeySetCache = new WeakMap<NativeClasses, WeakMap<ClassView, ReadonlySet<string>>>(); // detour-ok: pure derived own-key Set per (nativeClasses, ClassView)
-
-function ownKeySetOf(input: Pick<TableInput, "view" | "nativeClasses">, cls: ClassView): ReadonlySet<string> {
-  let byClass = ownKeySetCache.get(input.nativeClasses);
-  if (byClass === undefined) {
-    byClass = new WeakMap<ClassView, ReadonlySet<string>>(); // detour-ok: per-ClassView own-key Set cache
-    ownKeySetCache.set(input.nativeClasses, byClass);
-  }
-  let set = byClass.get(cls);
-  if (set === undefined) {
-    set = new Set(ownKeys(input, cls)); // detour-ok: O(1) membership Set over immutable ownKeys(input, cls)
-    byClass.set(cls, set);
-  }
-  return set;
-}
-
-/** `name in o` is true on a class instance: an own key (as ownKeys; unreadable fields of native classes do not count). */
-function classHasOwn(input: Pick<TableInput, "view" | "nativeClasses">, cls: ClassView, name: string): boolean {
-  // The same set as ownKeys: a native class has only the manifest-readable fields as own keys
-  return ownKeySetOf(input, cls).has(name);
 }
 
 /**
@@ -255,7 +194,7 @@ export function typeMembers(input: Pick<TableInput, "view" | "nativeClasses">, c
     for (const name of ownKeys(input, cls)) out.push({ kind: "native", name, field: native.fields.get(name)!, flags: 0 });
   } else if (cls.literalKeys !== undefined) {
     for (const name of cls.literalKeys) {
-      const f = visibleField(cls, name);
+      const f = cls.index.field.get(name);
       const row = f !== undefined ? data(f, 0) : accessor(name, 0);
       if (row !== undefined) {
         out.push(row);
@@ -385,6 +324,8 @@ export type MemberRead =
   | { readonly kind: "native"; readonly name: string; readonly field: NativeField | undefined }
   /** A static member on a class value (a static getter may throw). */
   | { readonly kind: "static"; readonly member: StaticMember; readonly name: string }
+  /** The object has the name and no value for it: a setter without a getter, and `constructor` where programs cannot name the class. Only what was written to the object itself is read. */
+  | { readonly kind: "none"; readonly name: string }
   /** Compile-time constant: `name` / `length` of closures / class values. */
   | { readonly kind: "const"; readonly str?: string; readonly num?: number };
 
@@ -393,39 +334,36 @@ export interface MemberRow {
   readonly read: MemberRead;
 }
 
-/**
- * The readable member `name` of a class instance: visible field -> getter -> method value -> dictionary key -> `constructor`; setter-only accessors and unknown names are
- * undefined.
- */
+/** How the member `name` of a class instance is read; undefined when the class has none. */
 export function classMember(input: TableInput, cls: ClassView, name: string): MemberRead | undefined {
   const { view } = input;
-  const f = visibleField(cls, name);
-  const native = input.nativeClasses.get(view.canonical(cls.defKey));
-  if (f !== undefined && native !== undefined) {
-    const nf = native.fields.get(name);
-    return { kind: "native", name, field: nf !== undefined && nativeFieldReadable(nf) ? nf : undefined };
+  const m = instanceMember(cls, name);
+  switch (m?.kind) {
+    case "field": {
+      const native = input.nativeClasses.get(view.canonical(cls.defKey));
+      if (native === undefined) return { kind: "field", field: m.field, rep: fieldStorageRep(view, m.field) };
+      const nf = native.fields.get(name);
+      return { kind: "native", name, field: nf !== undefined && nativeFieldReadable(nf) ? nf : undefined };
+    }
+    case "accessor": return m.getter === undefined ? { kind: "none", name } : { kind: "getter", acc: m.getter };
+    case "method": return m;
+    case "library": return { kind: "std-function", defKey: view.canonical(m.def) };
+    case "constructor": {
+      const key = sym.ctorKey(view.canonical(cls.defKey));
+      return input.classValues.has(key) ? { kind: "constructor", classValue: key } : { kind: "none", name };
+    }
+    case undefined: return undefined;
   }
-  if (f !== undefined) return { kind: "field", field: f, rep: fieldStorageRep(view, f) };
-  const acc = findAccessor(cls, "getter", name);
-  if (acc !== undefined) return { kind: "getter", acc };
-  const m = methodValue(cls, name);
-  if (m !== undefined) return { kind: "method", method: m };
-  const library = cls.library?.get(name);
-  if (library?.kind === "function") return { kind: "std-function", defKey: view.canonical(library.def) };
-  if (name !== "constructor" || findAccessor(cls, "setter", name) !== undefined) return undefined;
-  const key = sym.ctorKey(view.canonical(cls.defKey));
-  return input.classValues.has(key) ? { kind: "constructor", classValue: key } : undefined;
 }
 
-/** The readable member `name` of a closure type row: class values look at static members first, then `name` / `length`. */
+/** How the member `name` of a closure type row is read: a class value has its statics, and every function `name`, `length` and the methods of Function. */
 function closureMember(input: TableInput, defKey: string, name: string): MemberRead | undefined {
   const cv = input.classValues.get(defKey);
-  const m = cv === undefined ? undefined : staticMember(input.view, cv.cls, name, "get");
-  if (m !== undefined) return { kind: "static", member: m, name };
+  const m = cv === undefined ? undefined : classValueMember(input.view, cv.cls, name);
+  if (m?.kind === "accessor") return m.getter === undefined ? { kind: "none", name } : { kind: "static", member: { kind: "getter", defKey: m.getter, inherited: m.inherited }, name };
+  if (m?.kind === "field" || m?.kind === "method") return { kind: "static", member: { ...m, kind: m.kind }, name };
   const v = closureProp(input, defKey, name);
-  if (v !== undefined) return { kind: "const", ...v };
-  // A static setter without a getter hides the method that every function has.
-  return cv !== undefined && staticMember(input.view, cv.cls, name, "set") !== undefined ? undefined : stdMethodRead(input, "CallableFunction", name);
+  return v === undefined ? stdMethodRead(input, "CallableFunction", name) : { kind: "const", ...v };
 }
 
 /** Closure type rows that may have member `name`: plain closures have only `name` / `length` (closureProp) and the methods of Function, class values also static members. */
@@ -468,13 +406,19 @@ export function stdMethodRead(input: TableInput, owner: MethodOwner, name: strin
   return input.stdMethodClosures?.has(sym.stdMethodKey(m.defKey)) === false ? undefined : { kind: "std-method", defKey: m.defKey };
 }
 
-/** Every type row that has the member when reading `o.name` (classes, closures / class values, shapes, in this order). */
-export function readableRows(input: TableInput, name: string): MemberRow[] {
+/** Every type row that has the member `name`, and how it is read. */
+export function memberRows(input: TableInput, name: string): MemberRow[] {
   const out: MemberRow[] = [];
   for (const owner of METHOD_OWNERS) {
     const read = stdMethodRead(input, owner, name);
     if (read !== undefined) for (const typeId of METHOD_OWNER_TYPES[owner]) out.push({ typeId, read });
   }
+  return [...out, ...programRows(input, name)];
+}
+
+/** The rows of the types that the program makes: classes, closures / class values, shapes, in this order. */
+function programRows(input: TableInput, name: string): MemberRow[] {
+  const out: MemberRow[] = [];
   for (const row of input.classes) {
     const read = classMember(input, row.cls, name);
     if (read !== undefined) out.push({ typeId: row.typeId, read });
@@ -503,45 +447,21 @@ function onPrototype(f: FieldView): boolean {
   return f.inherited !== undefined && f.inherited.value !== undefined;
 }
 
-/** The members JS keeps on a class's prototype chain, and those of a library object: they have no slot, and only the name is needed. */
-function hasWithoutSlot(cls: ClassView, name: string): boolean {
-  return cls.library?.get(name)?.kind === "function" || methodValue(cls, name) !== undefined || findAccessor(cls, "getter", name) !== undefined || findAccessor(cls, "setter", name) !== undefined
-    || (name === "constructor" && cls.literalKeys === undefined);
-}
-
-/**
- * The classes that have `name` and give no value for it: a setter without a getter, and `constructor` where programs cannot name the class.
- * Object.prototype is not asked past them.
- */
-export function unreadableRows(input: TableInput, name: string): number[] {
-  return input.classes.filter(({ cls }) => hasWithoutSlot(cls, name) && classMember(input, cls, name) === undefined).map((row) => row.typeId);
-}
-
-/** Type rows where `name in o` may be true: class instances by own keys (dictionary classes by their table), closures / class values and shapes by readable members. */
+/** Type rows where `name in o` may be true. Of a library method only the name counts: it need not be in the program. Object.prototype is not asked (deviation #2). */
 export function ownRows(input: TableInput, name: string): OwnRow[] {
-  const out: OwnRow[] = [];
-  for (const row of input.classes) {
-    if (classHasOwn(input, row.cls, name)) {
-      const f = visibleField(row.cls, name);
-      // a built-in Error field with a default other than undefined is always present for `in` (its default is on the prototype
-      // in JS): no slot test; an absent cause is an optional field, present when its slot is not a hole
-      const valueSlot = f !== undefined && !onPrototype(f) && !input.nativeClasses.has(input.view.canonical(row.cls.defKey)) && fieldStorageRep(input.view, f) === REP_VALUE;
-      out.push(valueSlot ? { typeId: row.typeId, slot: f.slot } : { typeId: row.typeId });
-    } else if (hasWithoutSlot(row.cls, name)) out.push({ typeId: row.typeId });
+  const has = (owner: MethodOwner): boolean => !input.closedReceivers && input.view.stdPrototypeMethod(owner, name) !== undefined;
+  const rows = new Map<number, OwnRow>();
+  if (has("Array")) for (const typeId of METHOD_OWNER_TYPES.Array) rows.set(typeId, { typeId });
+  if (has("CallableFunction")) for (const typeId of [TYPE_NATIVE_FUNCTION, ...input.closures.map((c) => c.typeId)]) rows.set(typeId, { typeId });
+  for (const { typeId, read } of programRows(input, name)) {
+    // Neither a native field that the manifest cannot read nor one that the library keeps for itself is a key.
+    if (read.kind === "native" ? read.field === undefined : read.kind === "field" && isUnreachableByName(read.field)) continue;
+    // a built-in Error field with a default other than undefined is always present for `in` (its default is on the prototype
+    // in JS): no slot test; an absent cause is an optional field, present when its slot is not a hole
+    const slot = read.kind === "slot" ? read.slot : read.kind === "field" && read.rep === REP_VALUE && !onPrototype(read.field) ? read.field.slot : undefined;
+    rows.set(typeId, slot === undefined ? { typeId } : { typeId, slot });
   }
-  // Only the name counts here: the method need not be in the program.
-  if (!input.closedReceivers && input.view.stdPrototypeMethod("Array", name) !== undefined) {
-    for (const typeId of METHOD_OWNER_TYPES.Array) out.push({ typeId });
-  }
-  const onFunctions = !input.closedReceivers && input.view.stdPrototypeMethod("CallableFunction", name) !== undefined;
-  if (onFunctions) out.push({ typeId: TYPE_NATIVE_FUNCTION });
-  for (const c of onFunctions ? input.closures : closuresWith(input, name)) {
-    if (onFunctions || closureMember(input, c.defKey, name) !== undefined) out.push({ typeId: c.typeId });
-  }
-  for (const hit of shapeFieldsOf(input, name)) {
-    out.push({ typeId: hit.typeId, slot: hit.slot });
-  }
-  return out;
+  return [...rows.values()];
 }
 
 /**
@@ -556,7 +476,7 @@ export function boundLibraryRows(input: TableInput, name: string): ReadonlySet<n
   if (onFunctions) out.add(TYPE_NATIVE_FUNCTION);
   for (const c of input.closures) {
     const cls = input.classValues.get(c.defKey)?.cls;
-    if (onFunctions && (cls === undefined || staticMember(view, cls, name, "set") === undefined) || holders?.has(cls ?? c.defKey)) out.add(c.typeId);
+    if (onFunctions && (cls === undefined || writableStatic(view, cls, name) === undefined) || holders?.has(cls ?? c.defKey)) out.add(c.typeId);
   }
   for (const row of input.classes) if (row.cls.library?.has(name)) out.add(row.typeId);
   return out;
@@ -589,6 +509,13 @@ export function emitSlotPresent(cg: CodeGen, p: string, name: string): string {
   return out;
 }
 
+/** The static that a write of `name` on a class value goes to: a field or a setter. */
+export function writableStatic(view: ProgramView, cls: string, name: string): StaticMember | undefined {
+  const m = classValueMember(view, cls, name);
+  if (m?.kind === "field") return { ...m, kind: "field" };
+  return m?.kind === "accessor" && m.setter !== undefined ? { kind: "setter", defKey: m.setter, inherited: m.inherited } : undefined;
+}
+
 /**
  * The writable member `name` of a class instance: visible field or setter (else undefined: written into the object's ext table). Fields of native classes are not writable
  * (the manifest has no native setters; a Rust struct is never written by slot offset), writing throws TypeError.
@@ -598,12 +525,9 @@ export function classWritable(input: TableInput, cls: ClassView, name: string):
   | { readonly kind: "setter"; readonly acc: AccessorView }
   | undefined {
   const { view } = input;
-  const f = visibleField(cls, name);
-  if (f !== undefined && input.nativeClasses.has(view.canonical(cls.defKey))) return undefined;
-  if (f !== undefined) return { kind: "field", field: f };
-  const acc = findAccessor(cls, "setter", name);
-  if (acc !== undefined) return { kind: "setter", acc };
-  return undefined;
+  const m = instanceMember(cls, name);
+  if (m?.kind === "field") return input.nativeClasses.has(view.canonical(cls.defKey)) ? undefined : m;
+  return m?.kind === "accessor" && m.setter !== undefined ? { kind: "setter", acc: m.setter } : undefined;
 }
 
 /**
@@ -755,6 +679,8 @@ export function emitReadMember(cg: CodeGen, input: TableInput, read: MemberRead)
       return scloValue(cg.unit, sym.stdMethodKey(read.defKey));
     case "std-function":
       return scloValue(cg.unit, read.defKey);
+    case "none":
+      return emitExtGet(cg, read.name);
     case "slot": {
       const p = cg.objectSlot("%p", read.slot);
       return objectValueSlot(cg, p, "%self", read.name);

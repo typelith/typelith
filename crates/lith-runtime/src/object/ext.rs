@@ -680,6 +680,8 @@ unsafe fn define_data(heap: &mut Heap, object: Value, key: ObjectPtr<StringHeade
             return true;
         }
         if m.flags & MEMBER_METHOD == 0 { return false; }
+    } else if closure_length_key(ty, key) || closure_name_key(ty, key) {
+        return false;
     }
     ext_put(heap, p, ty, key, value, preceding)
 }

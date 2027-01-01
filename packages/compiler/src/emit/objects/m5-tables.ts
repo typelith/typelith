@@ -15,13 +15,14 @@ import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
 import { STATUS_OK, STATUS_EXCEPTION, OFF_CLOSURE_CODE, TYPE_NATIVE_FUNCTION, TYPE_ASCII_STRING, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_NUMBER_ARRAY, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
 import { emitStringAt } from "../ir/m5-registry.ts";
 import { CodeGen } from "../functions/m5-codegen.ts";
-import { boundLibraryRows, callStdDef, langValue, classWritable, methodValue, emitExtGet, emitExtHas, emitHiddenStatic, emitInherited, emitReadMember, emitSlotPresent, ownRows, checkedReceiver, loadTypeId, prologue, stdMethodRead, readMayThrow, readableRows, shapeFieldsOf, staticMember, staticSlotPtr, staticThunkCall, unreadableRows, type MemberRead, type TableInput } from "./m5-members.ts";
+import { boundLibraryRows, callStdDef, closureProp, closuresWith, langValue, classWritable, emitExtGet, emitExtHas, emitHiddenStatic, emitInherited, emitReadMember, emitSlotPresent, ownRows, checkedReceiver, loadTypeId, prologue, stdMethodRead, readMayThrow, memberRows, shapeFieldsOf, staticSlotPtr, staticThunkCall, writableStatic, type MemberRead, type TableInput } from "./m5-members.ts";
 import { CG_ARRAY_GET, CG_ARRAY_SET, CG_CALL, CG_RAISE, CG_TYPE_ERROR, INSTANCEOF_VALUE_FN, TYPE_COUNT, llGlobal, sym } from "../ir/m5-mangle.ts";
 import { emitTypeCheck, emitTypeCheckAndUnbox } from "../functions/m5-type-check.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
 import { argvAt, emitFlatArgv, emitPackRest, emitStackRestore } from "../functions/m5-argv.ts";
 import { funcSigOf } from "../../mir/ir/type-class.ts";
-import { findAccessor, type ProgramView } from "../../mir/ir/program-view.ts";
+import { instanceMember } from "../../mir/ir/own-name.ts";
+import type { ProgramView } from "../../mir/ir/program-view.ts";
 import { NUM_PRE, NUM_PRE_END, type UnitBuilder, type UnitSymbolTable } from "../ir/m5-unit.ts";
 
 /**
@@ -46,6 +47,7 @@ function readKey(view: ProgramView, typeId: number, read: MemberRead): string {
     case "std-method": return `std ${read.defKey}`;
     case "std-function": return `function ${read.defKey}`;
     case "constructor": return `ctor ${read.classValue}`;
+    case "none": return "none";
     case "slot": return `slot ${read.slot} ${read.name}`;
     case "static": return `static ${read.member.kind} ${read.member.defKey} ${read.member.inherited}`;
     case "const": return `const ${read.num ?? ""} ${read.str === undefined ? "-" : `${read.str.length} ${read.str}`}`;
@@ -237,9 +239,10 @@ export function dispatchFn(unit: UnitBuilder, input: TableInput, symbol: string,
   // Subclasses inheriting one method (or one static method) share the first row's block: the body depends on the
   // implementation, the arity and the call shape only, all fixed per table.
   const sharedLabel = new Map<string, string>();
-  for (const { typeId, read } of readableRows(input, selector)) {
+  for (const { typeId, read } of memberRows(input, selector)) {
     const key = read.kind === "method" ? `method ${view.canonical(read.method.defKey)}`
-      : read.kind === "static" && read.member.kind === "method" ? `static ${read.member.defKey}` : undefined;
+      : read.kind === "static" && read.member.kind === "method" ? `static ${read.member.defKey}`
+      : read.kind === "none" ? "none" : undefined;
     const known = key === undefined ? undefined : sharedLabel.get(key);
     if (known !== undefined) {
       cases.push({ typeId, label: known });
@@ -326,15 +329,6 @@ export function dispatchFn(unit: UnitBuilder, input: TableInput, symbol: string,
         cg.startLabel(`${label}c`);
       }
       cg.line(`ret ${cg.codec.word} ${cgCall(f)}`);
-    });
-  }
-  const unreadable = unreadableRows(input, selector);
-  for (const typeId of unreadable) cases.push({ typeId, label: "unreadable" });
-  if (unreadable.length > 0) {
-    if (!spread) argvUsed = true;
-    bodies.push(() => {
-      cg.startLabel("unreadable");
-      cg.line(`ret ${cg.codec.word} ${cgCall(emitExtGet(cg, selector))}`);
     });
   }
   if (argvUsed) {
@@ -431,12 +425,11 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
         cg.line(`ret ${cg.codec.word} ${value}`);
       });
     }
-    for (const { typeId, read } of readableRows(input, name)) {
+    for (const { typeId, read } of memberRows(input, name)) {
       add(typeId, () => cg.line(`ret ${cg.codec.word} ${emitReadMember(cg, input, read)}`), readKey(view, typeId, read));
     }
     const computed = view.stdStaticAccessor?.(name), holder = computed && input.closures.find((c) => c.defKey === computed.holder);
     if (computed !== undefined && holder !== undefined) add(holder.typeId, () => cg.line(`ret ${cg.codec.word} ${langValue(cg, callStdDef(cg, view, computed.def, name, []))}`));
-    for (const typeId of unreadableRows(input, name)) add(typeId, () => cg.line(`ret ${cg.codec.word} ${emitExtGet(cg, name)}`), "unreadable");
   } else if (kind === "has") {
     const index = arrayIndexKey(name);
     // Named array properties use the same ext lookup on miss as other objects.
@@ -481,7 +474,8 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
       const w = classWritable(input, row.cls, name);
       if (w === undefined) {
         // A getter without setter: writing throws TypeError in strict mode (not a new own key; ext only takes names that are not members)
-        if (findAccessor(row.cls, "getter", name) !== undefined || methodValue(row.cls, name) !== undefined) add(row.typeId, () => typeError(cg, fail), "readonly");
+        const m = instanceMember(row.cls, name);
+        if (m?.kind === "accessor" || m?.kind === "method") add(row.typeId, () => typeError(cg, fail), "readonly");
         continue;
       }
       if (w.kind === "setter") {
@@ -511,11 +505,15 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
         cg.line("ret i32 0");
       }, `field ${w.field.slot} ${rep} ${w.field.type}`);
     }
-    for (const c of input.classValueClosures) {
+    for (const c of closuresWith(input, name)) {
       if (bound.has(c.typeId)) continue;
       const cv = input.classValues.get(c.defKey);
-      const m = cv === undefined ? undefined : staticMember(view, cv.cls, name, "set");
-      if (m === undefined) continue;
+      const m = cv === undefined ? undefined : writableStatic(view, cv.cls, name);
+      if (m === undefined) {
+        // The name and the length that a function has itself are read-only.
+        if (closureProp(input, c.defKey, name) !== undefined) add(c.typeId, () => typeError(cg, fail), "readonly");
+        continue;
+      }
       add(c.typeId, () => {
         if (m.kind === "field") {
           // Global slots of static fields are always Value: checked by the field's declared type too
