@@ -5,3 +5,7 @@ isPrototypeOf true
 TypeError: isPrototypeOf works only as a method of Object.prototype
 {"a":2,"constructor":1}
 computed undefined
+deleted over a base method undefined undefined TypeError
+deleted field undefined undefined TypeError
+deleted of a literal undefined undefined TypeError
+read where it is known undefined undefined

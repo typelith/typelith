@@ -137,7 +137,9 @@ No program: `tests/trace/own/object-own-names.ts` compares all other values with
 
 A class field whose declared type excludes `undefined` is not configurable. `Reflect.deleteProperty` returns `false` and `delete` throws a `TypeError`, as strict mode does for such a property. A read therefore keeps its declared type.
 
-Programs: `tests/trace/own/field-delete-nullable.ts`.
+After a property is deleted, neither a method of a base class nor one of `Object.prototype` under that name is found: a read gives `undefined`, and a call throws a `TypeError`.
+
+Programs: `tests/trace/own/field-delete-nullable.ts`, `tests/trace/own/deviation-plain-constructor.ts`.
 
 ### #57 Methods cannot be replaced
 

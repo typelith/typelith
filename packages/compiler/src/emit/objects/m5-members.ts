@@ -507,6 +507,14 @@ function hasWithoutSlot(cls: ClassView, name: string): boolean {
     || (name === "constructor" && cls.literalKeys === undefined);
 }
 
+/**
+ * The classes that have `name` and give no value for it: a setter without a getter, and `constructor` where programs cannot name the class.
+ * Object.prototype is not asked past them.
+ */
+export function unreadableRows(input: TableInput, name: string): number[] {
+  return input.classes.filter(({ cls }) => hasWithoutSlot(cls, name) && classMember(input, cls, name) === undefined).map((row) => row.typeId);
+}
+
 /** Type rows where `name in o` may be true: class instances by own keys (dictionary classes by their table), closures / class values and shapes by readable members. */
 export function ownRows(input: TableInput, name: string): OwnRow[] {
   const out: OwnRow[] = [];

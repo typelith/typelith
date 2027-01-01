@@ -18,6 +18,33 @@ mine text text
 added
 TypeError
 TypeError
+undefined undefined
+TypeError
+TypeError
+TypeError
+number number
+TypeError
+TypeError
+TypeError
+undefined undefined
+TypeError
+TypeError
+TypeError
+number number
+TypeError
+TypeError
+TypeError
+undefined undefined
+TypeError
+TypeError
+undefined undefined
+TypeError
+boolean
+object
+undefined undefined
+TypeError
+TypeError
+object
 yes yes yes no
 {"the":3,"toString":1,"of":1,"hasOwnProperty":1} 4
 nested

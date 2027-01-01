@@ -21,6 +21,19 @@ console.log((added as unknown as Text).toString());
 const taken: unknown = { toString: undefined, hasOwnProperty: 1 };
 for (const f of [() => (taken as Text).toString(), () => call(taken, "a")]) try { console.log(f()); } catch (e) { console.log((e as Error).name); }
 
+// what a class has under the name hides the method, also where it cannot be read or called
+class OnlySetter { set valueOf(v: unknown) {} set hasOwnProperty(v: unknown) {} }
+class NumberField { valueOf = 1; hasOwnProperty = 2; }
+class Below extends OnlySetter {}
+class OnlyGetter { get valueOf(): unknown { return 3; } get hasOwnProperty(): unknown { return undefined; } }
+class OnClass { static set valueOf(v: unknown) {} static set hasOwnProperty(v: unknown) {} }
+interface Value { readonly valueOf: unknown }
+const valueOf = (v: Value): unknown => v.valueOf;
+for (const v of [new OnlySetter(), new NumberField(), new Below(), new OnlyGetter(), OnClass, { set valueOf(v: unknown) {} }, { valueOf: undefined, hasOwnProperty: undefined }] as unknown[]) {
+  console.log(typeof (v as { valueOf?: unknown }).valueOf, typeof valueOf(v as Value));
+  for (const f of [() => (v as { valueOf(): unknown }).valueOf(), () => call(v, "a"), ...(v === OnClass ? [] : [() => (v as { constructor(): unknown }).constructor()])]) try { console.log(typeof f()); } catch (e) { console.log((e as Error).name); }
+}
+
 // a question whether the method exists, and a table of words
 const word = (v: unknown): string => (v as { toString?: unknown }).toString ? "yes" : "no";
 console.log(word({}), word(parsed), word(own), word(taken));
