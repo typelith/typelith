@@ -35,7 +35,7 @@ import { npm } from "./registries/npm.mjs";
 
 const REGISTRIES = { npm, crates };
 /** How long a registry may take to show what it took, and how often it is asked. npm has taken five minutes for a package. */
-const PATIENCE = { limit: 10 * 60_000, every: 10_000 };
+export const PATIENCE = { limit: 10 * 60_000, every: 10_000 };
 
 /** The names of the files that are not the same. */
 export const differences = (a, b) => [...new Set([...a.keys(), ...b.keys()])].sort().filter(path => !a.has(path) || !b.get(path)?.equals(a.get(path)));
