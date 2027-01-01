@@ -19,7 +19,7 @@ mod tests;
 use crate::session::WindowHostEndpoint;
 use self::model::{Event, Model, HOST_VIEW_ID};
 use accesskit::{ActionRequest, TreeUpdate};
-use lith_core::jni::sys::{Env, JMethodId, JObject, JValue, NativeMethod};
+use lith_core::jni::sys::{jboolean, jclass, jintArray, jmethodID, jobject, jobjectArray, jstring, jvalue, native_method, Env, JNIEnv, JNINativeMethod};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
@@ -171,16 +171,15 @@ pub fn install(env: Env) -> bool {
     let deliver = unsafe { env.method_id(class, DELIVER.0, DELIVER.1, true) };
     let string = env.find_class("java/lang/String");
     if !unsafe { env.register_natives(class, &methods) } || deliver.is_null() || string.is_null() {
-        env.take_exception();
-        unsafe { env.delete_local(class) };
+        env.clear_exception();
+        // SAFETY: `class` and `string` (when non-null) are local references of this frame.
+        unsafe { env.delete_local(class); if !string.is_null() { env.delete_local(string); } };
         return false;
     }
     let java = Java { class: unsafe { env.new_global(class) } as usize, deliver: deliver as usize, string: unsafe { env.new_global(string) } as usize };
-    unsafe { env.delete_local(class) };
-    unsafe { env.delete_local(string) };
+    unsafe { env.delete_local(class); env.delete_local(string) };
     if let Some(old) = JAVA.lock().replace(java) {
-        unsafe { env.delete_global(old.class as JObject) };
-        unsafe { env.delete_global(old.string as JObject) };
+        unsafe { env.delete_global(old.class as jobject); env.delete_global(old.string as jobject) };
     }
     true
 }
@@ -198,13 +197,13 @@ fn emit(adapter: &Adapter, env: Env, events: &[Event]) {
     let i = int_array(env, &ints);
     let s = string_array(env, java, strings.iter().map(|s| Some(s.as_str())));
     if !i.is_null() && !s.is_null() {
-        unsafe { env.call_static(b'V', java.class as JObject, java.deliver as JMethodId, &[JValue::obj(view), JValue::obj(i), JValue::obj(s)]) };
+        unsafe { env.call_static(b'V', java.class as jclass, java.deliver as jmethodID, &[jvalue { l: view }, jvalue { l: i }, jvalue { l: s }]) };
     }
     env.take_exception();
     env.pop_frame();
 }
 
-fn int_array(env: Env, v: &[i32]) -> JObject {
+fn int_array(env: Env, v: &[i32]) -> jintArray {
     let a = env.new_prim_array(b'I', v.len());
     if !a.is_null() {
         unsafe { env.prim_region_set(b'I', a, v.len(), v.as_ptr().cast::<c_void>()) };
@@ -212,21 +211,20 @@ fn int_array(env: Env, v: &[i32]) -> JObject {
     a
 }
 
-fn jstring(env: Env, s: &str) -> JObject {
+fn jstring_of(env: Env, s: &str) -> jstring {
     let units: Vec<u16> = s.encode_utf16().collect();
     env.new_string(&units)
 }
 
-fn string_array<'a>(env: Env, java: Java, items: impl ExactSizeIterator<Item = Option<&'a str>>) -> JObject {
-    let a = unsafe { env.new_object_array(items.len(), java.string as JObject) };
+fn string_array<'a>(env: Env, java: Java, items: impl ExactSizeIterator<Item = Option<&'a str>>) -> jobjectArray {
+    let a = unsafe { env.new_object_array(items.len(), java.string as jclass) };
     if a.is_null() {
         return a;
     }
     for (k, s) in items.enumerate() {
         if let Some(s) = s {
-            let o = jstring(env, s);
-            unsafe { env.array_set(a, k, o) };
-            unsafe { env.delete_local(o) };
+            let o = jstring_of(env, s);
+            unsafe { env.array_set(a, k, o); env.delete_local(o) };
         }
     }
     a
@@ -237,13 +235,13 @@ pub(crate) mod natives {
     use super::*;
     use model::NO_ID;
 
-    fn env_of(env: *mut c_void) -> Env {
-        // SAFETY: JNI passes every native the live JNIEnv of the calling Java thread.
+    fn env_of(env: *mut JNIEnv) -> Env {
+        // SAFETY: JNI passes every native the live `JNIEnv*` of the calling Java thread.
         unsafe { Env::from_raw(env) }
     }
 
     /// `int[] nativeNode(int id, int originX, int originY, String[] strings)`: null for no such node.
-    pub(crate) extern "C" fn node(env: *mut c_void, _: JObject, ptr: i64, id: i32, ox: i32, oy: i32, strings: JObject) -> JObject {
+    pub(crate) extern "system" fn node(env: *mut JNIEnv, _: jclass, ptr: i64, id: i32, ox: i32, oy: i32, strings: jobjectArray) -> jintArray {
         let env = env_of(env);
         let Some(a) = Adapter::for_view(ptr) else { return std::ptr::null_mut() };
         a.activate_once();
@@ -252,9 +250,8 @@ pub(crate) mod natives {
             let n = unsafe { env.array_len(strings) }.min(model::string::COUNT);
             for (k, s) in info.strings().iter().enumerate().take(n) {
                 if let Some(s) = s {
-                    let o = jstring(env, s);
-                    unsafe { env.array_set(strings, k, o) };
-                    unsafe { env.delete_local(o) };
+                    let o = jstring_of(env, s);
+                    unsafe { env.array_set(strings, k, o); env.delete_local(o) };
                 }
             }
         }
@@ -262,7 +259,7 @@ pub(crate) mod natives {
     }
 
     /// `int nativeFindFocus(int focus)` (`FOCUS_INPUT` / `FOCUS_ACCESSIBILITY`): a virtual id, or `Integer.MIN_VALUE`.
-    pub(crate) extern "C" fn find_focus(_: *mut c_void, _: JObject, ptr: i64, kind: i32) -> i32 {
+    pub(crate) extern "system" fn find_focus(_: *mut JNIEnv, _: jclass, ptr: i64, kind: i32) -> i32 {
         let Some(a) = Adapter::for_view(ptr) else { return NO_ID };
         a.activate_once();
         let v = a.model().find_focus(kind);
@@ -270,35 +267,35 @@ pub(crate) mod natives {
     }
 
     /// `boolean nativePerform(int id, int action, int arg0, int arg1, String text)`.
-    pub(crate) extern "C" fn perform(env: *mut c_void, _: JObject, ptr: i64, id: i32, action: i32, a0: i32, a1: i32, text: JObject) -> u8 {
+    pub(crate) extern "system" fn perform(env: *mut JNIEnv, _: jclass, ptr: i64, id: i32, action: i32, a0: i32, a1: i32, text: jstring) -> jboolean {
         let env = env_of(env);
-        let Some(a) = Adapter::for_view(ptr) else { return 0 };
+        let Some(a) = Adapter::for_view(ptr) else { return false };
+        // SAFETY: when non-null, `text` is the caller's live `jstring` argument.
         let text = (!text.is_null()).then(|| String::from_utf16_lossy(&unsafe { env.string_units(text) }));
         let out = a.model().perform(id, action, a0, a1, text);
         if let Some(r) = out.request {
             a.owner.action(r);
         }
         emit(&a, env, &out.events);
-        out.handled as u8
+        out.handled
     }
 
     /// `boolean nativeHover(int action, float x, float y)`: touch exploration over the virtual nodes.
-    pub(crate) extern "C" fn hover(env: *mut c_void, _: JObject, ptr: i64, action: i32, x: f32, y: f32) -> u8 {
+    pub(crate) extern "system" fn hover(env: *mut JNIEnv, _: jclass, ptr: i64, action: i32, x: f32, y: f32) -> jboolean {
         let env = env_of(env);
-        let Some(a) = Adapter::for_view(ptr) else { return 0 };
+        let Some(a) = Adapter::for_view(ptr) else { return false };
         a.activate_once();
         let (hit, events) = a.model().hover(action, x, y);
         emit(&a, env, &events);
-        hit as u8
+        hit
     }
 
-    pub(crate) fn table() -> [NativeMethod; 4] {
-        let m = |name: &'static std::ffi::CStr, sig: &'static std::ffi::CStr, f: *mut c_void| NativeMethod { name: name.as_ptr(), signature: sig.as_ptr(), func: f };
+    pub(crate) fn table() -> [JNINativeMethod; 4] {
         [
-            m(c"nativeNode", c"(JIII[Ljava/lang/String;)[I", node as *mut c_void),
-            m(c"nativeFindFocus", c"(JI)I", find_focus as *mut c_void),
-            m(c"nativePerform", c"(JIIIILjava/lang/String;)Z", perform as *mut c_void),
-            m(c"nativeHover", c"(JIFF)Z", hover as *mut c_void),
+            native_method(c"nativeNode", c"(JIII[Ljava/lang/String;)[I", node as *mut c_void),
+            native_method(c"nativeFindFocus", c"(JI)I", find_focus as *mut c_void),
+            native_method(c"nativePerform", c"(JIIIILjava/lang/String;)Z", perform as *mut c_void),
+            native_method(c"nativeHover", c"(JIFF)Z", hover as *mut c_void),
         ]
     }
 }

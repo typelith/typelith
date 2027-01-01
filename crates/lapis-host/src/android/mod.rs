@@ -11,8 +11,8 @@
 //! primitives only (the raw `ANativeWindow*`, `LockedBuffer`, the listener);
 //! the `SurfaceControl` / `FrameSink` glue lives in crates/lapis.
 //!
-//! Pure parts (`events`, the JNI slot table, the accessibility and IME mappings
-//! and their JNI seams over lith-core's fake env) also build on the host for tests.
+//! Pure parts (`events`, the accessibility and IME mappings and their JNI seams
+//! over lith-core's fake env) also build on the host for tests.
 // TalkBack (AccessibilityNodeProvider) over the AccessKit tree.
 #[cfg(any(target_os = "android", all(test, target_os = "linux")))]
 pub(crate) mod a11y;
@@ -261,7 +261,7 @@ mod window {
 }
 
 #[cfg(all(test, any(target_os = "linux", target_os = "android")))]
-fn check_natives(java: &str, methods: &[lith_core::jni::sys::NativeMethod]) {
+fn check_natives(java: &str, methods: &[lith_core::jni::sys::JNINativeMethod]) {
     fn desc(t: &str) -> String {
         match t.trim() {
             "long" => "J".into(),

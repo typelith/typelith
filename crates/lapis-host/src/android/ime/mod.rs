@@ -29,7 +29,7 @@ use crate::edit_route::{EditHooks, ImeClient, Key, Router};
 use crate::keys::{K_ENTER, K_TAB, SHIFT};
 use crate::session::{self, WindowHostEndpoint};
 use crate::text_edit::{self, EditPlatform, TextInputHandler, COMMANDS};
-use lith_core::jni::sys::{Env, JMethodId, JObject, JValue, NativeMethod};
+use lith_core::jni::sys::{jarray, jboolean, jclass, jintArray, jmethodID, jobject, jobjectArray, jstring, jvalue, native_method, Env, JNIEnv, JNINativeMethod};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
@@ -146,7 +146,7 @@ impl Ime {
         session::with(&self.session, || f(text_edit::handler().as_deref()))
     }
 
-    pub(super) fn view_object(&self) -> Option<JObject> {
+    pub(super) fn view_object(&self) -> Option<jobject> {
         self.view.lock().upgrade()?.object(self)
     }
 
@@ -264,26 +264,26 @@ pub fn key(ptr: i64, action: i32, code: i32, unicode: i32, meta: i32) -> Option<
 pub fn install(env: Env) -> bool {
     let class = env.find_class(CLASS);
     if class.is_null() {
-        env.take_exception();
+        env.clear_exception();
         return false;
     }
     let methods = natives::table();
     let update = unsafe { env.method_id(class, UPDATE.0, UPDATE.1, true) };
     if !unsafe { env.register_natives(class, &methods) } || update.is_null() {
-        env.take_exception();
+        env.clear_exception();
         unsafe { env.delete_local(class) };
         return false;
     }
     let java = Java { class: unsafe { env.new_global(class) } as usize, update: update as usize };
     unsafe { env.delete_local(class) };
     if let Some(old) = JAVA.lock().replace(java) {
-        unsafe { env.delete_global(old.class as JObject) };
+        unsafe { env.delete_global(old.class as jobject) };
     }
     true
 }
 
 // Callers pair JNI I with i32 and F with f32, so the slice covers exactly the requested region.
-unsafe fn prim_array<T>(env: Env, kind: u8, v: &[T]) -> JObject {
+unsafe fn prim_array<T>(env: Env, kind: u8, v: &[T]) -> jarray {
     let a = env.new_prim_array(kind, v.len());
     if !a.is_null() {
         unsafe { env.prim_region_set(kind, a, v.len(), v.as_ptr().cast::<c_void>()) };
@@ -304,7 +304,7 @@ fn emit(i: &Ime, env: Env, state: [i32; wire::STATE_LEN], anchor: &[f32], compos
     let c = composing.map_or(std::ptr::null_mut(), |t| env.new_string(t));
     let ok = !s.is_null() && !a.is_null() && (composing.is_none() || !c.is_null());
     if ok {
-        unsafe { env.call_static(b'V', java.class as JObject, java.update as JMethodId, &[JValue::obj(obj), JValue::obj(s), JValue::obj(a), JValue::obj(c)]) };
+        unsafe { env.call_static(b'V', java.class as jclass, java.update as jmethodID, &[jvalue { l: obj }, jvalue { l: s }, jvalue { l: a }, jvalue { l: c }]) };
     }
     let had_ex = env.take_exception().is_some();
     env.pop_frame();
@@ -315,12 +315,12 @@ fn emit(i: &Ime, env: Env, state: [i32; wire::STATE_LEN], anchor: &[f32], compos
 pub(crate) mod natives {
     use super::*;
 
-    fn env_of(env: *mut c_void) -> Env {
-        // SAFETY: JNI passes every native the live JNIEnv of the calling Java thread.
+    fn env_of(env: *mut JNIEnv) -> Env {
+        // SAFETY: JNI passes every native the live `JNIEnv*` of the calling Java thread.
         unsafe { Env::from_raw(env) }
     }
 
-    fn units(env: Env, s: JObject) -> Vec<u16> {
+    fn units(env: Env, s: jstring) -> Vec<u16> {
         if s.is_null() { Vec::new() } else { unsafe { env.string_units(s) } }
     }
 
@@ -334,8 +334,8 @@ pub(crate) mod natives {
     }
 
     /// One IC edit on the session's handler; syncs (or marks the batch dirty) when it did something.
-    fn edit(ptr: i64, env: Env, goes: Goes, marks: bool, f: impl FnOnce(&dyn TextInputHandler) -> bool + Send + 'static) -> u8 {
-        let Some(i) = resolve(ptr) else { return 0 };
+    fn edit(ptr: i64, env: Env, goes: Goes, marks: bool, f: impl FnOnce(&dyn TextInputHandler) -> bool + Send + 'static) -> jboolean {
+        let Some(i) = resolve(ptr) else { return false };
         let ok = i.with(|h| {
             let Some(h) = h else { return false };
             // In order with the keys: after a tap, or an Enter that TS still handles, it waits for the focus and the caret.
@@ -355,61 +355,61 @@ pub(crate) mod natives {
         if ok {
             i.edited(env);
         }
-        ok as u8
+        ok
     }
 
-    fn jstring(env: Env, t: Option<Vec<u16>>) -> JObject {
+    fn jstring_of(env: Env, t: Option<Vec<u16>>) -> jstring {
         t.map_or(std::ptr::null_mut(), |t| env.new_string(&t))
     }
 
     /// `boolean nativeEditor(int[] out)`: an editable session? `out` (may be null) gets the `EditorInfo` fields.
-    pub(crate) extern "C" fn editor(env: *mut c_void, _: JObject, ptr: i64, out: JObject) -> u8 {
+    pub(crate) extern "system" fn editor(env: *mut JNIEnv, _: jclass, ptr: i64, out: jintArray) -> jboolean {
         let env = env_of(env);
-        let Some(i) = resolve(ptr) else { return 0 };
-        let Some(info) = i.with(|h| h.and_then(model::editor_info)) else { return 0 };
+        let Some(i) = resolve(ptr) else { return false };
+        let Some(info) = i.with(|h| h.and_then(model::editor_info)) else { return false };
         if !out.is_null() {
             let n = unsafe { env.array_len(out) }.min(info.len());
             unsafe { env.prim_region_set(b'I', out, n, info.as_ptr().cast::<c_void>()) };
         }
-        1
+        true
     }
 
     /// `boolean nativeCompose(String text, int newCursorPosition, boolean commit)`: setComposingText / commitText.
-    pub(crate) extern "C" fn compose(env: *mut c_void, _: JObject, ptr: i64, text: JObject, cursor: i32, commit: u8) -> u8 {
+    pub(crate) extern "system" fn compose(env: *mut JNIEnv, _: jclass, ptr: i64, text: jstring, cursor: i32, commit: jboolean) -> jboolean {
         let env = env_of(env);
         let t = units(env, text);
-        edit(ptr, env, Goes::Along, commit == 0, move |h| if commit != 0 { model::commit_text(h, &t, cursor) } else { model::set_composing_text(h, &t, cursor) })
+        edit(ptr, env, Goes::Along, !commit, move |h| if commit { model::commit_text(h, &t, cursor) } else { model::set_composing_text(h, &t, cursor) })
     }
 
     /// `boolean nativeRegion(int start, int end)`: setComposingRegion.
-    pub(crate) extern "C" fn region(env: *mut c_void, _: JObject, ptr: i64, start: i32, end: i32) -> u8 {
+    pub(crate) extern "system" fn region(env: *mut JNIEnv, _: jclass, ptr: i64, start: i32, end: i32) -> jboolean {
         edit(ptr, env_of(env), Goes::Nowhere, true, move |h| model::set_composing_region(h, start, end))
     }
 
     /// `boolean nativeFinish()`: finishComposingText.
-    pub(crate) extern "C" fn finish(env: *mut c_void, _: JObject, ptr: i64) -> u8 {
+    pub(crate) extern "system" fn finish(env: *mut JNIEnv, _: jclass, ptr: i64) -> jboolean {
         edit(ptr, env_of(env), Goes::Along, false, model::finish_composing)
     }
 
     /// `boolean nativeDelete(int before, int after, boolean codePoints)`: deleteSurroundingText(InCodePoints).
-    pub(crate) extern "C" fn delete(env: *mut c_void, _: JObject, ptr: i64, before: i32, after: i32, code_points: u8) -> u8 {
-        edit(ptr, env_of(env), Goes::Nowhere, false, move |h| model::delete_surrounding(h, before, after, code_points != 0))
+    pub(crate) extern "system" fn delete(env: *mut JNIEnv, _: jclass, ptr: i64, before: i32, after: i32, code_points: jboolean) -> jboolean {
+        edit(ptr, env_of(env), Goes::Nowhere, false, move |h| model::delete_surrounding(h, before, after, code_points))
     }
 
     /// `boolean nativeSelect(int start, int end)`: setSelection.
-    pub(crate) extern "C" fn select(env: *mut c_void, _: JObject, ptr: i64, start: i32, end: i32) -> u8 {
+    pub(crate) extern "system" fn select(env: *mut JNIEnv, _: jclass, ptr: i64, start: i32, end: i32) -> jboolean {
         edit(ptr, env_of(env), Goes::Nowhere, true, move |h| model::set_selection(h, start, end))
     }
 
     /// `String nativeText(int which, int n)`: getTextBeforeCursor / getTextAfterCursor / getSelectedText (or null).
-    pub(crate) extern "C" fn text(env: *mut c_void, _: JObject, ptr: i64, which: i32, n: i32) -> JObject {
+    pub(crate) extern "system" fn text(env: *mut JNIEnv, _: jclass, ptr: i64, which: i32, n: i32) -> jstring {
         let env = env_of(env);
         let Some(i) = resolve(ptr) else { return std::ptr::null_mut() };
-        jstring(env, i.with(|h| h.and_then(|h| model::text(h, which, n))))
+        jstring_of(env, i.with(|h| h.and_then(|h| model::text(h, which, n))))
     }
 
     /// `String nativeExtracted(int[] out, int maxChars)`: getExtractedText's text (or null) and offsets.
-    pub(crate) extern "C" fn extracted(env: *mut c_void, _: JObject, ptr: i64, out: JObject, max: i32) -> JObject {
+    pub(crate) extern "system" fn extracted(env: *mut JNIEnv, _: jclass, ptr: i64, out: jintArray, max: i32) -> jstring {
         let env = env_of(env);
         let Some(i) = resolve(ptr) else { return std::ptr::null_mut() };
         let Some((t, info)) = i.with(|h| h.and_then(|h| model::extracted(h, max))) else { return std::ptr::null_mut() };
@@ -422,9 +422,9 @@ pub(crate) mod natives {
 
     /// `boolean nativeAction(int actionCode)`: performEditorAction — Next / Previous as (Shift+) Tab, the rest as
     /// Enter, through the key router (TS sees the key; a single-line Enter commits the field).
-    pub(crate) extern "C" fn action(env: *mut c_void, _: JObject, ptr: i64, code: i32) -> u8 {
+    pub(crate) extern "system" fn action(env: *mut JNIEnv, _: jclass, ptr: i64, code: i32) -> jboolean {
         let env = env_of(env);
-        let Some(i) = resolve(ptr) else { return 0 };
+        let Some(i) = resolve(ptr) else { return false };
         let k = match code {
             model::ime_options::ACTION_NEXT => Key::plain(K_TAB, 0),
             model::ime_options::ACTION_PREVIOUS => Key::plain(K_TAB, SHIFT),
@@ -435,20 +435,20 @@ pub(crate) mod natives {
             i.router.key_up(k);
         });
         i.edited(env);
-        1
+        true
     }
 
     /// `boolean nativeCommand(int op)`: performContextMenuAction (copy, cut, paste, selectAll, undo, redo).
-    pub(crate) extern "C" fn command(env: *mut c_void, _: JObject, ptr: i64, op: i32) -> u8 {
-        let Some(sel) = usize::try_from(op).ok().and_then(|k| COMMANDS.get(k)) else { return 0 };
+    pub(crate) extern "system" fn command(env: *mut JNIEnv, _: jclass, ptr: i64, op: i32) -> jboolean {
+        let Some(sel) = usize::try_from(op).ok().and_then(|k| COMMANDS.get(k)) else { return false };
         let goes = if *sel == crate::text_edit::EditIntent::Paste { Goes::Along } else { Goes::Nowhere };
         edit(ptr, env_of(env), goes, false, |h| h.active() != 0 && h.intent(Some(*sel)))
     }
 
     /// `boolean nativeBatch(int op)`: begin (1) / end (-1) a batch edit; true while one is open. A connection ends its own when it closes.
-    pub(crate) extern "C" fn batch(env: *mut c_void, _: JObject, ptr: i64, op: i32) -> u8 {
+    pub(crate) extern "system" fn batch(env: *mut JNIEnv, _: jclass, ptr: i64, op: i32) -> jboolean {
         let env = env_of(env);
-        let Some(i) = resolve(ptr) else { return 0 };
+        let Some(i) = resolve(ptr) else { return false };
         let (open, flush) = {
             let mut s = i.sync.lock();
             s.batch = (s.batch + if op == wire::BATCH_BEGIN { 1 } else { -1 }).max(0);
@@ -457,21 +457,21 @@ pub(crate) mod natives {
         if flush {
             sync(&i, env);
         }
-        open as u8
+        open
     }
 
     /// `boolean nativeCursorUpdates(int mode)`: requestCursorUpdates (IMMEDIATE sends one `CursorAnchorInfo`,
     /// MONITOR keeps sending them).
-    pub(crate) extern "C" fn cursor_updates(env: *mut c_void, _: JObject, ptr: i64, mode: i32) -> u8 {
+    pub(crate) extern "system" fn cursor_updates(env: *mut JNIEnv, _: jclass, ptr: i64, mode: i32) -> jboolean {
         let env = env_of(env);
-        let Some(i) = resolve(ptr) else { return 0 };
+        let Some(i) = resolve(ptr) else { return false };
         {
             let mut s = i.sync.lock();
             s.monitor = mode & model::CURSOR_UPDATE_MONITOR != 0;
             s.immediate |= mode & model::CURSOR_UPDATE_IMMEDIATE != 0;
         }
         i.edited(env);
-        1
+        true
     }
 
     use crate::android::a11y::Adapter;
@@ -482,7 +482,7 @@ pub(crate) mod natives {
         Some((i, a))
     }
 
-    extern "C" fn fields(env: *mut c_void, _: JObject, ptr: i64) -> JObject {
+    extern "system" fn fields(env: *mut JNIEnv, _: jclass, ptr: i64) -> jintArray {
         let Some((i, a)) = form(ptr) else { return std::ptr::null_mut() };
         let ids: Vec<_> = {
             let mut model = a.model();
@@ -498,7 +498,7 @@ pub(crate) mod natives {
         Some((a, f))
     }
 
-    extern "C" fn describe(env: *mut c_void, _: JObject, ptr: i64, id: i32, strings: JObject) -> JObject {
+    extern "system" fn describe(env: *mut JNIEnv, _: jclass, ptr: i64, id: i32, strings: jobjectArray) -> jintArray {
         let Some((_, f)) = field(ptr, id) else { return std::ptr::null_mut() };
         let env = env_of(env);
         if strings.is_null() || unsafe { env.array_len(strings) } < 2 { return std::ptr::null_mut(); }
@@ -515,30 +515,29 @@ pub(crate) mod natives {
         unsafe { prim_array(env, b'I', &data) }
     }
 
-    extern "C" fn fill(env: *mut c_void, _: JObject, ptr: i64, id: i32, text: JObject) -> u8 {
-        if text.is_null() { return 0; }
-        let Some((a, _)) = field(ptr, id) else { return 0 };
-        a.autofill(id, String::from_utf16_lossy(&units(env_of(env), text))) as u8
+    extern "system" fn fill(env: *mut JNIEnv, _: jclass, ptr: i64, id: i32, text: jstring) -> jboolean {
+        if text.is_null() { return false; }
+        let Some((a, _)) = field(ptr, id) else { return false };
+        a.autofill(id, String::from_utf16_lossy(&units(env_of(env), text)))
     }
 
-    pub(crate) fn table() -> [NativeMethod; 15] {
-        let m = |name: &'static std::ffi::CStr, sig: &'static std::ffi::CStr, f: *mut c_void| NativeMethod { name: name.as_ptr(), signature: sig.as_ptr(), func: f };
+    pub(crate) fn table() -> [JNINativeMethod; 15] {
         [
-            m(c"nativeFields", c"(J)[I", fields as *mut c_void),
-            m(c"nativeDescribe", c"(JI[Ljava/lang/String;)[I", describe as *mut c_void),
-            m(c"nativeFill", c"(JILjava/lang/String;)Z", fill as *mut c_void),
-            m(c"nativeEditor", c"(J[I)Z", editor as *mut c_void),
-            m(c"nativeCompose", c"(JLjava/lang/String;IZ)Z", compose as *mut c_void),
-            m(c"nativeRegion", c"(JII)Z", region as *mut c_void),
-            m(c"nativeFinish", c"(J)Z", finish as *mut c_void),
-            m(c"nativeDelete", c"(JIIZ)Z", delete as *mut c_void),
-            m(c"nativeSelect", c"(JII)Z", select as *mut c_void),
-            m(c"nativeText", c"(JII)Ljava/lang/String;", text as *mut c_void),
-            m(c"nativeExtracted", c"(J[II)Ljava/lang/String;", extracted as *mut c_void),
-            m(c"nativeAction", c"(JI)Z", action as *mut c_void),
-            m(c"nativeCommand", c"(JI)Z", command as *mut c_void),
-            m(c"nativeBatch", c"(JI)Z", batch as *mut c_void),
-            m(c"nativeCursorUpdates", c"(JI)Z", cursor_updates as *mut c_void),
+            native_method(c"nativeFields", c"(J)[I", fields as *mut c_void),
+            native_method(c"nativeDescribe", c"(JI[Ljava/lang/String;)[I", describe as *mut c_void),
+            native_method(c"nativeFill", c"(JILjava/lang/String;)Z", fill as *mut c_void),
+            native_method(c"nativeEditor", c"(J[I)Z", editor as *mut c_void),
+            native_method(c"nativeCompose", c"(JLjava/lang/String;IZ)Z", compose as *mut c_void),
+            native_method(c"nativeRegion", c"(JII)Z", region as *mut c_void),
+            native_method(c"nativeFinish", c"(J)Z", finish as *mut c_void),
+            native_method(c"nativeDelete", c"(JIIZ)Z", delete as *mut c_void),
+            native_method(c"nativeSelect", c"(JII)Z", select as *mut c_void),
+            native_method(c"nativeText", c"(JII)Ljava/lang/String;", text as *mut c_void),
+            native_method(c"nativeExtracted", c"(J[II)Ljava/lang/String;", extracted as *mut c_void),
+            native_method(c"nativeAction", c"(JI)Z", action as *mut c_void),
+            native_method(c"nativeCommand", c"(JI)Z", command as *mut c_void),
+            native_method(c"nativeBatch", c"(JI)Z", batch as *mut c_void),
+            native_method(c"nativeCursorUpdates", c"(JI)Z", cursor_updates as *mut c_void),
         ]
     }
 }

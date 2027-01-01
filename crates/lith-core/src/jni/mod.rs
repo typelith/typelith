@@ -18,10 +18,9 @@ mod tests;
 
 pub use bridge::{Bridge, Done, Sink};
 use bridge::Call;
-use std::ffi::c_void;
 use parking_lot::RwLock;
 use std::sync::Arc;
-use sys::{Env, JObject, Vm};
+use sys::{jclass, jobject, jobjectArray, Env, JNIEnv, JNINativeMethod, JavaVM, Vm};
 use wire::{envelope_err, Fail};
 
 static BRIDGE: RwLock<Option<Arc<Bridge>>> = RwLock::new(None);
@@ -32,10 +31,10 @@ static BRIDGE: RwLock<Option<Arc<Bridge>>> = RwLock::new(None);
 ///
 /// # Safety
 /// `vm` is the process JavaVM and `env` a live JNIEnv of the calling thread.
-pub unsafe fn install(vm: *mut c_void, env: *mut c_void) -> Result<(), String> {
-    // the caller promises a live env of this thread
-    let e = unsafe { Env::from_raw(env) };
-    let b = Bridge::new(Vm(vm), e).map_err(|f| f.message)?;
+pub unsafe fn install(vm: *mut JavaVM, env: *mut JNIEnv) -> Result<(), String> {
+    // SAFETY: caller guarantees `vm` is the process `JavaVM` and `env` is a live `JNIEnv` of this thread.
+    let (v, e) = unsafe { (Vm::from_raw(vm), Env::from_raw(env)) };
+    let b = Bridge::new(v, e).map_err(|f| f.message)?;
     *BRIDGE.write() = Some(Arc::new(b));
     Ok(())
 }
@@ -153,9 +152,9 @@ pub fn on_main(f: Box<dyn FnOnce(Env) + Send>) -> bool {
 ///
 /// # Safety
 /// Each function must have the JNI ABI of its descriptor.
-pub unsafe fn register(class: &str, methods: &[sys::NativeMethod]) -> bool {
+pub unsafe fn register(class: &str, methods: &[JNINativeMethod]) -> bool {
     let Ok((b, env)) = target() else { return false };
-    // the caller answers for the table; the class is a GlobalRef of the bridge
+    // SAFETY: caller guarantees the native table matches `class`'s descriptors; `c` is a global class ref of the bridge.
     b.class(env, class).is_ok_and(|c| unsafe { env.register_natives(c, methods) } && env.take_exception().is_none())
 }
 
@@ -169,36 +168,36 @@ pub fn release(handle: u64) {
 /// The natives of `lith.lapis.LithProxy` (LithProxy.java).
 pub(crate) mod natives {
     use super::*;
-    use sys::NativeMethod;
+    use std::ffi::c_void;
+    use sys::native_method;
 
-    fn each(env: *mut c_void, f: impl FnOnce(&Bridge, Env)) {
+    fn each(env: *mut JNIEnv, f: impl FnOnce(&Bridge, Env)) {
         if let Some(b) = current() {
-            // JNI passes this native the live env of the calling Java thread
+            // SAFETY: JNI passes every registered native the live `JNIEnv*` of the calling Java thread.
             f(&b, unsafe { Env::from_raw(env) })
         }
     }
-    extern "C" fn invoke(env: *mut c_void, _: JObject, id: i64, args: JObject) {
+    extern "system" fn invoke(env: *mut JNIEnv, _: jclass, id: i64, args: jobjectArray) {
         each(env, |b, e| b.on_invoke(e, id as u64, args))
     }
-    extern "C" fn run(env: *mut c_void, _: JObject, token: i64) {
+    extern "system" fn run(env: *mut JNIEnv, _: jclass, token: i64) {
         each(env, |b, e| b.on_run(e, token as u64))
     }
-    extern "C" fn resume(env: *mut c_void, _: JObject, token: i64, result: JObject) {
+    extern "system" fn resume(env: *mut JNIEnv, _: jclass, token: i64, result: jobject) {
         each(env, |b, e| b.on_resume(e, token as u64, result))
     }
-    extern "C" fn dropped(_: *mut c_void, _: JObject, kind: i32, id: i64) {
+    extern "system" fn dropped(_: *mut JNIEnv, _: jclass, kind: i32, id: i64) {
         if let Some(b) = current() {
             b.on_drop(kind, id as u64)
         }
     }
 
-    pub(crate) fn table() -> [NativeMethod; 4] {
-        let m = |name: &'static std::ffi::CStr, sig: &'static std::ffi::CStr, f: *mut c_void| NativeMethod { name: name.as_ptr(), signature: sig.as_ptr(), func: f };
+    pub(crate) fn table() -> [JNINativeMethod; 4] {
         [
-            m(c"nativeInvoke", c"(J[Ljava/lang/Object;)V", invoke as *mut c_void),
-            m(c"nativeRun", c"(J)V", run as *mut c_void),
-            m(c"nativeResume", c"(JLjava/lang/Object;)V", resume as *mut c_void),
-            m(c"nativeDrop", c"(IJ)V", dropped as *mut c_void),
+            native_method(c"nativeInvoke", c"(J[Ljava/lang/Object;)V", invoke as *mut c_void),
+            native_method(c"nativeRun", c"(J)V", run as *mut c_void),
+            native_method(c"nativeResume", c"(JLjava/lang/Object;)V", resume as *mut c_void),
+            native_method(c"nativeDrop", c"(IJ)V", dropped as *mut c_void),
         ]
     }
 }

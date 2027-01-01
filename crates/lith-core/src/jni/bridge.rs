@@ -4,7 +4,7 @@
 //! Safety of the raw Env calls below: local references come from this thread's JNI frame or native arguments.
 //! Only global references (G) cross frames. Member IDs and argument layouts must agree with the same generated
 //! descriptor, including staticness and the return slot. The wire carries handle keys, never JNI pointers.
-use super::sys::{ret_kind, Env, JMethodId, JObject, JValue, Vm, PRIM_ORDER};
+use super::sys::{jfieldID, jmethodID, jobject, jvalue, ret_kind, Env, Vm, PRIM_ORDER};
 use super::table::{CallKind, Conv, Method, ProxySpec, Table};
 use super::wire::{envelope, envelope_err, width, Fail, Rd, Wr, R};
 use std::collections::HashMap;
@@ -16,11 +16,11 @@ use std::sync::Arc;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct G(usize);
 impl G {
-    pub(crate) fn of(o: JObject) -> G {
+    pub(crate) fn of(o: jobject) -> G {
         G(o as usize)
     }
-    pub(crate) fn obj(self) -> JObject {
-        self.0 as JObject
+    pub(crate) fn obj(self) -> jobject {
+        self.0 as jobject
     }
 }
 
@@ -164,7 +164,7 @@ pub struct Bridge {
     suspended: Mutex<Option<G>>,
 }
 
-fn null() -> JObject {
+fn null() -> jobject {
     std::ptr::null_mut()
 }
 
@@ -333,9 +333,7 @@ impl Bridge {
         // outside the lock: Java may call back. A thread without an env, or a throw, leaves the rest as it is
         let Ok(env) = super::env_of(self.vm) else { return };
         for token in gone {
-            let mut id = JValue::ZERO;
-            id.j = token as i64;
-            let _ = self.invoke_static(env, FIRMWARE, "unheard", "(J)V", &[id]);
+            let _ = self.invoke_static(env, FIRMWARE, "unheard", "(J)V", &[jvalue { j: token as i64 }]);
         }
     }
     /// Listener proxies a thread hears (tests).
@@ -362,7 +360,7 @@ impl Bridge {
             Some(t) => Err(self.describe(env, t)),
         }
     }
-    pub(crate) fn describe(&self, env: Env, t: JObject) -> Fail {
+    pub(crate) fn describe(&self, env: Env, t: jobject) -> Fail {
         let is = |name: &str| {
             let c = env.find_class(name);
             let r = !c.is_null() && unsafe { env.instance_of(t, c) };
@@ -378,7 +376,7 @@ impl Bridge {
         };
         let obj = env.find_class("java/lang/Object");
         let to_string = if obj.is_null() {
-            null()
+            std::ptr::null_mut()
         } else {
             unsafe { env.method_id(obj, "toString", "()Ljava/lang/String;", false) }
         };
@@ -400,15 +398,20 @@ impl Bridge {
     // ---- classes and member ids ---------------------------------------------------------------------------------------
 
     /// A class by internal name (`a/b/C$D`, or an array descriptor `[I`), through the app class loader, cached.
-    pub(crate) fn class(&self, env: Env, name: &str) -> R<JObject> {
+    pub(crate) fn class(&self, env: Env, name: &str) -> R<jobject> {
         if let Some(g) = self.classes.lock().get(name) {
             return Ok(g.obj());
         }
         let dotted: Vec<u16> = name.replace('/', ".").encode_utf16().collect();
         let s = env.new_string(&dotted);
-        let mut init = JValue::ZERO;
-        init.z = 0;
-        let c = unsafe { env.call_static(b'L', self.class_class.obj(), self.for_name as JMethodId, &[JValue::obj(s), init, JValue::obj(self.loader.obj())]) };
+        let c = unsafe {
+            env.call_static(
+                b'L',
+                self.class_class.obj(),
+                self.for_name as jmethodID,
+                &[jvalue { l: s }, jvalue { z: false }, jvalue { l: self.loader.obj() }],
+            )
+        };
         unsafe { env.delete_local(s) };
         self.check(env)?;
         // SAFETY of the union read: CallStaticObjectMethodA wrote `l`.
@@ -421,40 +424,40 @@ impl Bridge {
         self.classes.lock().insert(name.to_owned(), g);
         Ok(g.obj())
     }
-    fn member(&self, env: Env, class: &str, name: &str, desc: &str, is_static: bool, field: bool) -> R<(JObject, usize)> {
+    fn member(&self, env: Env, class: &str, name: &str, desc: &str, is_static: bool, field: bool) -> R<(jobject, usize)> {
         let cls = self.class(env, class)?;
         let key = format!("{}{class}\0{name}\0{desc}\0{is_static}", if field { 'f' } else { 'm' });
         if let Some(&id) = self.ids.lock().get(&key) {
             return Ok((cls, id));
         }
         let id = if field {
-            unsafe { env.field_id(cls, name, desc, is_static) }
+            unsafe { env.field_id(cls, name, desc, is_static) as usize }
         } else {
-            unsafe { env.method_id(cls, name, desc, is_static) }
+            unsafe { env.method_id(cls, name, desc, is_static) as usize }
         };
         self.check(env)?;
-        if id.is_null() {
+        if id == 0 {
             return Err(Fail::new("UNSUPPORTED_OS", format!("{class}.{name}{desc} not found")));
         }
-        self.ids.lock().insert(key, id as usize);
-        Ok((cls, id as usize))
+        self.ids.lock().insert(key, id);
+        Ok((cls, id))
     }
-    fn mid(&self, env: Env, class: &str, name: &str, desc: &str, is_static: bool) -> R<(JObject, JMethodId)> {
-        self.member(env, class, name, desc, is_static, false).map(|(c, m)| (c, m as JMethodId))
+    fn mid(&self, env: Env, class: &str, name: &str, desc: &str, is_static: bool) -> R<(jobject, jmethodID)> {
+        self.member(env, class, name, desc, is_static, false).map(|(c, m)| (c, m as jmethodID))
     }
-    fn invoke_obj(&self, env: Env, class: &str, obj: JObject, name: &str, desc: &str, args: &[JValue]) -> R<JValue> {
+    fn invoke_obj(&self, env: Env, class: &str, obj: jobject, name: &str, desc: &str, args: &[jvalue]) -> R<jvalue> {
         let (_, m) = self.mid(env, class, name, desc, false)?;
         let v = unsafe { env.call(ret_kind(desc), obj, m, args) };
         self.check(env)?;
         Ok(v)
     }
-    fn invoke_static(&self, env: Env, class: &str, name: &str, desc: &str, args: &[JValue]) -> R<JValue> {
+    fn invoke_static(&self, env: Env, class: &str, name: &str, desc: &str, args: &[jvalue]) -> R<jvalue> {
         let (c, m) = self.mid(env, class, name, desc, true)?;
         let v = unsafe { env.call_static(ret_kind(desc), c, m, args) };
         self.check(env)?;
         Ok(v)
     }
-    fn construct(&self, env: Env, class: &str, desc: &str, args: &[JValue]) -> R<JObject> {
+    fn construct(&self, env: Env, class: &str, desc: &str, args: &[jvalue]) -> R<jobject> {
         let (c, m) = self.mid(env, class, "<init>", desc, false)?;
         let o = unsafe { env.new_object(c, m, args) };
         self.check(env)?;
@@ -463,21 +466,21 @@ impl Bridge {
 
     // ---- wire → JVM ---------------------------------------------------------------------------------------------------
 
-    fn write_value(&self, env: Env, c: &Conv, rd: &mut Rd, held: &mut Held) -> R<JValue> {
+    fn write_value(&self, env: Env, c: &Conv, rd: &mut Rd, held: &mut Held) -> R<jvalue> {
         match c {
             Conv::Prim(k) => rd.prim(*k),
             Conv::Void => Err(Fail::internal("a void argument")),
-            _ => Ok(JValue::obj(self.write_obj(env, c, rd, held)?)),
+            _ => Ok(jvalue { l: self.write_obj(env, c, rd, held)? }),
         }
     }
 
-    fn jstring(&self, env: Env, units: &[u16]) -> R<JObject> {
+    fn jstring(&self, env: Env, units: &[u16]) -> R<jobject> {
         let o = env.new_string(units);
         self.check(env)?;
         Ok(o)
     }
 
-    fn write_obj(&self, env: Env, c: &Conv, rd: &mut Rd, held: &mut Held) -> R<JObject> {
+    fn write_obj(&self, env: Env, c: &Conv, rd: &mut Rd, held: &mut Held) -> R<jobject> {
         Ok(match c {
             Conv::Prim(k) | Conv::Box(k) => {
                 let v = rd.prim(*k)?;
@@ -523,7 +526,7 @@ impl Bridge {
                 let list = self.construct(env, class, "()V", &[])?;
                 for _ in 0..n {
                     let o = self.write_obj(env, of, rd, held)?;
-                    self.invoke_obj(env, class, list, "add", "(Ljava/lang/Object;)Z", &[JValue::obj(o)])?;
+                    self.invoke_obj(env, class, list, "add", "(Ljava/lang/Object;)Z", &[jvalue { l: o }])?;
                     self.drop_local(env, of, o);
                 }
                 list
@@ -534,7 +537,7 @@ impl Bridge {
                 for _ in 0..n {
                     let k = self.write_obj(env, kc, rd, held)?;
                     let v = self.write_obj(env, vc, rd, held)?;
-                    let old = self.invoke_obj(env, class, map, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", &[JValue::obj(k), JValue::obj(v)])?;
+                    let old = self.invoke_obj(env, class, map, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", &[jvalue { l: k }, jvalue { l: v }])?;
                     // SAFETY of the union read: put returns an object.
                     let old = unsafe { old.l };
                     if !old.is_null() {
@@ -561,7 +564,7 @@ impl Bridge {
                 let tag = rd.u32()? as usize;
                 let case = cases.get(tag).ok_or_else(|| Fail::internal(format!("bincode: invalid {class} tag {tag}")))?;
                 let (cls, f) = self.member(env, class, case, &format!("L{class};"), true, true)?;
-                let v = unsafe { env.get_field(b'L', cls, f as JObject, true) };
+                let v = unsafe { env.get_field(b'L', cls, f as jfieldID, true) };
                 self.check(env)?;
                 // SAFETY of the union read: GetStaticObjectField wrote `l`.
                 unsafe { v.l }
@@ -588,12 +591,10 @@ impl Bridge {
     }
 
     /// The Java proxy of callback `token`.
-    fn listener(&self, env: Env, spec: &ProxySpec, token: u64) -> R<JObject> {
+    fn listener(&self, env: Env, spec: &ProxySpec, token: u64) -> R<jobject> {
         let iface = self.class(env, &spec.interface)?;
         let name = self.jstring(env, &spec.method.encode_utf16().collect::<Vec<_>>())?;
-        let mut idv = JValue::ZERO;
-        idv.j = token as i64;
-        let p = self.invoke_static(env, FIRMWARE, "listener", "(Ljava/lang/Class;Ljava/lang/String;J)Ljava/lang/Object;", &[JValue::obj(iface), JValue::obj(name), idv])?;
+        let p = self.invoke_static(env, FIRMWARE, "listener", "(Ljava/lang/Class;Ljava/lang/String;J)Ljava/lang/Object;", &[jvalue { l: iface }, jvalue { l: name }, jvalue { j: token as i64 }])?;
         unsafe { env.delete_local(name) };
         // SAFETY of the union read: listener returns an object.
         Ok(unsafe { p.l })
@@ -625,13 +626,13 @@ impl Bridge {
     }
 
     /// Deletes a local ref an argument conversion made (handles and cached enum constants are not local to us).
-    fn drop_local(&self, env: Env, c: &Conv, o: JObject) {
+    fn drop_local(&self, env: Env, c: &Conv, o: jobject) {
         if !o.is_null() && !matches!(c, Conv::Handle(..)) && !matches!(c, Conv::Opt(i) if matches!(**i, Conv::Handle(..))) {
             unsafe { env.delete_local(o) };
         }
     }
 
-    fn prim_array(&self, env: Env, k: u8, n: usize, raw: &[u8]) -> R<JObject> {
+    fn prim_array(&self, env: Env, k: u8, n: usize, raw: &[u8]) -> R<jobject> {
         let a = env.new_prim_array(k, n);
         self.check(env)?;
         // an aligned copy: JNI reads the region as jint / jlong / … (the wire is little-endian, as are Android ABIs)
@@ -645,7 +646,7 @@ impl Bridge {
 
     // ---- JVM → wire ---------------------------------------------------------------------------------------------------
 
-    fn read_value(&self, env: Env, c: &Conv, v: JValue, w: &mut Reply) -> R<()> {
+    fn read_value(&self, env: Env, c: &Conv, v: jvalue, w: &mut Reply) -> R<()> {
         match c {
             Conv::Prim(k) => {
                 w.prim(*k, v);
@@ -657,12 +658,12 @@ impl Bridge {
         }
     }
 
-    fn to_array(&self, env: Env, o: JObject) -> R<JObject> {
+    fn to_array(&self, env: Env, o: jobject) -> R<jobject> {
         // SAFETY of the union read: toArray returns an object.
         Ok(unsafe { self.invoke_obj(env, "java/util/Collection", o, "toArray", "()[Ljava/lang/Object;", &[])?.l })
     }
 
-    fn read_obj(&self, env: Env, c: &Conv, o: JObject, w: &mut Reply) -> R<()> {
+    fn read_obj(&self, env: Env, c: &Conv, o: jobject, w: &mut Reply) -> R<()> {
         if o.is_null() {
             if matches!(c, Conv::Opt(_)) {
                 w.u8(0);
@@ -766,7 +767,7 @@ impl Bridge {
         Ok(())
     }
 
-    fn read_elements(&self, env: Env, of: &Conv, a: JObject, n: usize, w: &mut Reply) -> R<()> {
+    fn read_elements(&self, env: Env, of: &Conv, a: jobject, n: usize, w: &mut Reply) -> R<()> {
         for i in 0..n {
             let e = unsafe { env.array_get(a, i) };
             self.check(env)?;
@@ -778,7 +779,7 @@ impl Bridge {
         Ok(())
     }
 
-    fn read_prims(&self, env: Env, k: u8, a: JObject, n: usize, w: &mut Wr) -> R<()> {
+    fn read_prims(&self, env: Env, k: u8, a: jobject, n: usize, w: &mut Wr) -> R<()> {
         let bytes = n * width(k);
         let mut buf = vec![0u64; bytes.div_ceil(8)];
         // The aligned buffer covers n elements of the primitive kind read from the array descriptor.
@@ -797,7 +798,7 @@ impl Bridge {
     // ---- handles ------------------------------------------------------------------------------------------------------
 
     /// The object behind handle `id`, held by the call from here on.
-    fn object(&self, id: u64, held: &mut Held) -> R<JObject> {
+    fn object(&self, id: u64, held: &mut Held) -> R<jobject> {
         if let Some(o) = held.objects.get(&id) {
             return Ok(o.global.obj());
         }
@@ -854,15 +855,13 @@ impl Bridge {
             let d = done.take().ok_or_else(|| Fail::internal(format!("{}: a suspend method is called with callAsync", m.id)))?;
             self.pending.lock().insert(t, Pending::Resume(m.clone(), d));
             token = Some(t);
-            let mut tv = JValue::ZERO;
-            tv.j = t as i64;
-            match self.invoke_static(env, FIRMWARE, "continuation", "(J)Ljava/lang/Object;", &[tv]) {
+            match self.invoke_static(env, FIRMWARE, "continuation", "(J)Ljava/lang/Object;", &[jvalue { j: t as i64 }]) {
                 Ok(c) => args.push(c),
                 Err(e) => return Err(self.unpend(t, done, e)),
             }
         }
         let kind = ret_kind(&m.desc);
-        let result = (|| -> R<JValue> {
+        let result = (|| -> R<jvalue> {
             Ok(match m.call {
                 CallKind::Virtual => {
                     let (_, mid) = self.mid(env, &m.class, &m.name, &m.desc, false)?;
@@ -872,11 +871,11 @@ impl Bridge {
                     let (c, mid) = self.mid(env, &m.class, &m.name, &m.desc, true)?;
                     unsafe { env.call_static(kind, c, mid, &args) }
                 }
-                CallKind::New => JValue::obj(self.construct(env, &m.class, &m.desc, &args)?),
+                CallKind::New => jvalue { l: self.construct(env, &m.class, &m.desc, &args)? },
                 CallKind::Companion => {
                     let (holder, field) = m.via.as_ref().expect("checked when the table was read");
                     let (hc, f) = self.member(env, holder, field, &format!("L{};", m.class), true, true)?;
-                    let recv = unsafe { env.get_field(b'L', hc, f as JObject, true) };
+                    let recv = unsafe { env.get_field(b'L', hc, f as jfieldID, true) };
                     self.check(env)?;
                     // SAFETY of the union read: GetStaticObjectField wrote `l`.
                     let recv = unsafe { recv.l };
@@ -889,13 +888,13 @@ impl Bridge {
                 CallKind::Get | CallKind::GetStatic => {
                     let st = m.call == CallKind::GetStatic;
                     let (c, f) = self.member(env, &m.class, &m.name, &m.desc, st, true)?;
-                    unsafe { env.get_field(kind, if st { c } else { this }, f as JObject, st) }
+                    unsafe { env.get_field(kind, if st { c } else { this }, f as jfieldID, st) }
                 }
                 CallKind::Put | CallKind::PutStatic => {
                     let st = m.call == CallKind::PutStatic;
                     let (c, f) = self.member(env, &m.class, &m.name, &m.desc, st, true)?;
-                    unsafe { env.set_field(kind, if st { c } else { this }, f as JObject, st, args[0]) };
-                    JValue::ZERO
+                    unsafe { env.set_field(kind, if st { c } else { this }, f as jfieldID, st, args[0]) };
+                    jvalue { j: 0 }
                 }
             })
         })();
@@ -930,11 +929,11 @@ impl Bridge {
         e
     }
 
-    fn read_obj_or_unit(&self, env: Env, c: &Conv, o: JObject, w: &mut Reply) -> R<()> {
+    fn read_obj_or_unit(&self, env: Env, c: &Conv, o: jobject, w: &mut Reply) -> R<()> {
         if matches!(c, Conv::Void) { Ok(()) } else { self.read_obj(env, c, o, w) }
     }
 
-    fn is_suspended(&self, env: Env, r: JObject) -> bool {
+    fn is_suspended(&self, env: Env, r: jobject) -> bool {
         if r.is_null() {
             return false;
         }
@@ -943,7 +942,7 @@ impl Bridge {
             if s.is_none() {
                 const C: &str = "kotlin/coroutines/intrinsics/CoroutineSingletons";
                 if let Ok((c, f)) = self.member(env, C, "COROUTINE_SUSPENDED", &format!("L{C};"), true, true) {
-                    let v = unsafe { env.get_field(b'L', c, f as JObject, true) };
+                    let v = unsafe { env.get_field(b'L', c, f as jfieldID, true) };
                     // SAFETY of the union read: GetStaticObjectField wrote `l`.
                     let v = unsafe { v.l };
                     if env.take_exception().is_none() && !v.is_null() {
@@ -1111,19 +1110,17 @@ impl Bridge {
                     None => {
                         // SAFETY of the union read: getMainLooper returns an object.
                         let looper = unsafe { self.invoke_static(env, "android/os/Looper", "getMainLooper", "()Landroid/os/Looper;", &[])?.l };
-                        let o = self.construct(env, "android/os/Handler", "(Landroid/os/Looper;)V", &[JValue::obj(looper)])?;
+                        let o = self.construct(env, "android/os/Handler", "(Landroid/os/Looper;)V", &[jvalue { l: looper }])?;
                         let g = G::of(unsafe { env.new_global(o) });
                         *h = Some(g);
                         g.obj()
                     }
                 }
             };
-            let mut tv = JValue::ZERO;
-            tv.j = t as i64;
-            let runnable = self.invoke_static(env, FIRMWARE, "runnable", "(J)Ljava/lang/Runnable;", &[tv])?;
+            let runnable = self.invoke_static(env, FIRMWARE, "runnable", "(J)Ljava/lang/Runnable;", &[jvalue { j: t as i64 }])?;
             let posted = self.invoke_obj(env, "android/os/Handler", handler, "post", "(Ljava/lang/Runnable;)Z", &[runnable])?;
             // SAFETY of the union read: post returns a boolean.
-            if unsafe { posted.z } == 0 {
+            if !unsafe { posted.z } {
                 return Err(Fail::internal("the main Looper is quitting"));
             }
             Ok(())
@@ -1138,7 +1135,7 @@ impl Bridge {
 
     // ---- natives (LithProxy) ------------------------------------------------------------------------------------------
 
-    pub(crate) fn on_invoke(&self, env: Env, token: u64, args: JObject) {
+    pub(crate) fn on_invoke(&self, env: Env, token: u64, args: jobject) {
         let Some(Callback { id, params, source }) = self.callbacks.lock().get(&token).cloned() else { return };
         let Some(sink) = self.sources.listening(&source) else { return };
         let r = self.framed(env, || -> R<Vec<u8>> {
@@ -1168,14 +1165,14 @@ impl Bridge {
         }
     }
 
-    pub(crate) fn on_resume(&self, env: Env, token: u64, result: JObject) {
+    pub(crate) fn on_resume(&self, env: Env, token: u64, result: jobject) {
         let p = self.pending.lock().remove(&token);
         let Some(Pending::Resume(m, done)) = p else { return };
         let r = self.framed(env, || -> R<Vec<u8>> {
             let failure = self.class(env, "kotlin/Result$Failure")?;
             if !result.is_null() && unsafe { env.instance_of(result, failure) } {
                 let (_, f) = self.member(env, "kotlin/Result$Failure", "exception", "Ljava/lang/Throwable;", false, true)?;
-                let t = unsafe { env.get_field(b'L', result, f as JObject, false) };
+                let t = unsafe { env.get_field(b'L', result, f as jfieldID, false) };
                 self.check(env)?;
                 // SAFETY of the union read: GetObjectField wrote `l`.
                 return Err(self.describe(env, unsafe { t.l }));

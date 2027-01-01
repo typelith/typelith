@@ -423,7 +423,7 @@ fn arrays_of_primitives_and_objects_round_trip() {
             let s = f.str(&t);
             let o = f.inst("java/lang/CharSequence");
             f.set_field(o, "$text", s as u64);
-            Ok(super::sys::JValue::obj(o as *mut _))
+            Ok(super::sys::jvalue { l: o as *mut _ })
         });
     });
     let ints = w(|x| { x.u64(3); for i in [-1i32, 0, i32::MAX] { x.0.extend_from_slice(&i.to_le_bytes()); } });
@@ -517,7 +517,7 @@ fn a_handle_closed_between_the_lookup_and_the_java_call_is_released_after_it() {
     let seen = alive.clone();
     fake::with(|f| f.method(sensors::STORE, "count", "(Ljava/lang/String;)I", move |f, this, _| {
         *seen.lock() = Some(f.globals.contains_key(&this));
-        Ok(super::sys::JValue::ZERO)
+        Ok(super::sys::jvalue { j: 0 })
     }));
     // the receiver is read first, then the string argument is made: another thread closes the handle there
     *fake::ON_NEW_STRING.lock() = Some(Box::new(move || std::thread::spawn(move || super::release(st)).join().unwrap()));

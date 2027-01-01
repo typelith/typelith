@@ -35,6 +35,7 @@ test-probes = []
 cc = "1"
 
 [dependencies]
+jni-sys = "0.4.1"
 parking_lot.workspace = true
 libloading = { version = "0.8.9", optional = true }
 lith-abi = { path = "../lith-abi" }
