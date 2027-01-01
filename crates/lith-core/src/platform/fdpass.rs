@@ -9,7 +9,7 @@ use rustix::net::{
 };
 use std::io::{self, IoSlice, IoSliceMut};
 use std::mem::MaybeUninit;
-use std::os::fd::{BorrowedFd, OwnedFd};
+use std::os::fd::{BorrowedFd, FromRawFd, OwnedFd, RawFd};
 use std::os::unix::net::UnixStream;
 
 /// The kernel's `SCM_MAX_FD`: the most descriptors one `sendmsg` may carry.
@@ -36,6 +36,17 @@ pub fn send_all(sock: &UnixStream, mut data: &[u8], fds: &[BorrowedFd<'_>]) -> i
         data = &data[n..];
     }
     Ok(())
+}
+
+/// A new descriptor (close-on-exec) for the file that `number` names in this process; an error when it names none.
+pub fn duplicate(number: RawFd) -> io::Result<OwnedFd> {
+    // SAFETY: fcntl takes any number, and one that is not open gives EBADF.
+    let copy = unsafe { libc::fcntl(number, libc::F_DUPFD_CLOEXEC, 0) };
+    if copy < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: the kernel just made it, and nothing else knows it.
+    Ok(unsafe { OwnedFd::from_raw_fd(copy) })
 }
 
 /// One `recvmsg` into `buf`: how many bytes arrived (0: end of stream), the descriptors that came with them appended
@@ -102,6 +113,18 @@ mod tests {
         let mut s = String::new();
         r.read_to_string(&mut s).unwrap();
         assert_eq!(s, "via passed fd");
+    }
+
+    #[test]
+    fn a_duplicate_is_an_own_descriptor_of_the_same_file() {
+        let (mut reader, writer) = std::io::pipe().unwrap();
+        let copy = duplicate(std::os::fd::AsRawFd::as_raw_fd(&writer)).unwrap();
+        drop(writer);
+        std::fs::File::from(copy).write_all(b"x").unwrap();
+        let mut text = String::new();
+        reader.read_to_string(&mut text).unwrap();
+        assert_eq!(text, "x");
+        assert_eq!(duplicate(-1).unwrap_err().raw_os_error(), Some(libc::EBADF));
     }
 
     #[test]

@@ -1,10 +1,11 @@
 # FFI and bindgen
 
-This document describes the three ways a program reaches native code: `lith:ffi` for C libraries, Node-API addons, and native modules in Rust with `lith bindgen` for platform APIs. It is for people who bind native code.
+This document describes the ways a program reaches native code: `lith:ffi` for C libraries, Node-API addons and D-Bus, and native modules in Rust with `lith bindgen` for platform APIs. It is for people who bind native code.
 
 | Way | Use for | Checked at compile time |
 | --- | --- | --- |
 | `lith:ffi` with a definitions table | An existing C library | Signature shape only |
+| `dbus` of `lith:ffi` | A service on a D-Bus | The types of each signature |
 | `lith:ffi` with a Node-API addon | An existing `.node` file | The export types you write |
 | Native module (Rust) | New capabilities with safe code | Declarations generated from Rust |
 | `lith bindgen` | Platform SDKs (Swift, Android, WinRT, D-Bus, C headers) | Generated from the SDK's metadata |
@@ -53,6 +54,60 @@ Rules for callbacks:
 `toString(pointer)` reads a NUL-terminated string. `toBuffer(pointer, length)` copies; `toBuffer(pointer, length, false)` is a live view of foreign memory.
 
 The compiler cannot check that a signature matches the library. See [unsafe boundary](../architecture/runtime.md#the-unsafe-boundary) for what the program guarantees.
+
+## `lith:ffi`: D-Bus
+
+`dbus` talks to the services of a D-Bus, and makes services of one's own.
+
+```ts
+import { dbus } from "lith:ffi";
+
+using bus = await dbus.session(); // also dbus.system() and dbus.connect("unix:path=…")
+const daemon = bus.object("org.freedesktop.DBus", "/org/freedesktop/DBus").interface("org.freedesktop.DBus");
+
+const hasOwner = daemon.method("NameHasOwner", { arguments: ["s"], return: "b" });
+const features = await daemon.get("Features", "as"); // string[]
+console.log(await hasOwner("org.freedesktop.DBus"), Array.isArray(features)); // true true
+
+using calculator = bus.export("/org/example/Calculator", "org.example.Calculator", {
+  methods: { Add: { arguments: ["i", "i"], return: "i", call(a, b) { return a + b; } } },
+  signals: { Used: "s" },
+});
+const remote = bus.object(bus.uniqueName, "/org/example/Calculator").interface("org.example.Calculator");
+using used = remote.signal("Used", "s");
+console.log(await remote.method("Add", { arguments: ["i", "i"], return: "i" })(2, 3)); // 5
+calculator.emit("Used", "once");
+for await (const [how] of used) {
+  console.log(how); // once
+  break;
+}
+```
+
+Signatures are those of D-Bus, as string literals. The types of arguments and results follow from them:
+
+| D-Bus | TypeScript |
+| --- | --- |
+| `y`, `n`, `q`, `i`, `u`, `d` | `number` |
+| `x`, `t` | `bigint`; arguments also take safe integers |
+| `b` | `boolean` |
+| `s`, `o`, `g` | `string` |
+| `ay` | `Uint8Array` |
+| `a…`, `a{…}`, `(…)` | array, `Map`, tuple |
+| `v` | `dbus.Variant`: `signature` and `value`; `get("u")` is the value as a `number`, or throws. `dbus.variant("u", 5)` makes one |
+| `h` | `dbus.FileDescriptor` |
+
+`return` is `""` for a method without a result, and the result is a tuple when there are several types.
+
+- **Checks.** A value that does not fit its signature is a `TypeError` before anything is sent. So is an answer with another signature than the one asked for.
+- **Results with tuples in them.** An exported method that returns a list of tuples needs its type: `call(): [number, string][] { … }`. TypeScript infers arrays there.
+- **Errors.** An error of the other side is a `dbus.DBusError`. Its `name` is the name on the bus, such as `org.freedesktop.DBus.Error.ServiceUnknown`. An exported method answers with the `DBusError` it throws, and with `org.freedesktop.DBus.Error.Failed` for any other exception. Without a bus, connecting fails with `org.freedesktop.DBus.Error.NoServer`. That is also what happens on systems that have none, where the types are the same.
+- **Order.** Calls are sent in the order in which they are made and do not wait for each other. Nothing that a call causes is missed by a `signal` that was asked for before it on the same connection.
+- **Signals** of a service are heard only from the program that has its name at that time. Those that nobody has taken are kept. The loop ends with `break`, when an `AbortSignal` in `{ signal }` is aborted, or when the bus is closed. It throws when the bus ends the connection.
+- **Waiting.** A call waits as long as the service takes, because that may be for a person. `dbus.session({ timeout: 5000 })` sets a limit for the calls of a connection. A call to a service that goes away fails at once.
+- **Files.** A descriptor that is sent stays open here; one that came belongs to the program. `FileDescriptor.duplicate(handle.fd)` makes one from a file of `lith:fs`, and `FileDescriptor.pipe()` makes two.
+- **Release.** Everything is released with `using`, and when it is collected. An exported object is the exception: it stays, and keeps the program running, until it is disposed of or the connection ends.
+
+`lith bindgen dbus <xml> --ffi --roots <names>` writes a class for each interface, over the same functions. A program that does not use `dbus` contains none of it. `tests/dbus/tour.ts` is a longer example.
 
 ## `lith:ffi`: Node-API addons
 
@@ -215,7 +270,7 @@ LITH_EXPORT(string, name, (number, engine)) { return make_string(isolate, engine
 | --- | --- |
 | C headers (through Clang's JSON AST) | `lith bindgen c <header> --library <lib> --platform <os>` |
 | Swift interfaces | `lith bindgen swift <interface> --platform ios\|macos` |
-| D-Bus introspection XML | `lith bindgen dbus <xml>` |
+| D-Bus introspection XML | `lith bindgen dbus <xml> --ffi`; without `--ffi` for the Transport of `@typelith/bindgen-dbus` |
 | JVM class files, with Kotlin metadata | `lith bindgen android <jar\|aar\|class>` |
 | Windows metadata | `lith bindgen winmd <winmd>` |
 | A prepared declaration IR | `lith bindgen ir <json>` |

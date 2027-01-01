@@ -54,9 +54,7 @@ struct In<'a> {
     at: usize,
     depth: u32,
     /// Turns an `h` handle of the caller into the descriptor to send.
-    #[cfg(unix)]
     fd_in: Option<&'a mut dyn FnMut(u32) -> Result<crate::Fd>>,
-    #[cfg(unix)]
     fds: Vec<crate::Fd>,
 }
 
@@ -66,9 +64,7 @@ impl<'a> In<'a> {
             b,
             at: 0,
             depth: 0,
-            #[cfg(unix)]
             fd_in: None,
-            #[cfg(unix)]
             fds: Vec::new(),
         }
     }
@@ -145,16 +141,11 @@ impl<'a> In<'a> {
         })
     }
 
-    #[cfg(unix)]
     fn fd(&mut self) -> Result<Value> {
         let id = u32::from_le_bytes(self.arr()?);
         let Some(resolve) = self.fd_in.as_mut() else { return Err(Error::Unsupported("unix fd passing (h) without an fd table".into())) };
         self.fds.push(resolve(id)?);
         Ok(Value::Fd(self.fds.len() as u32 - 1))
-    }
-    #[cfg(not(unix))]
-    fn fd(&mut self) -> Result<Value> {
-        Err(Error::Unsupported("unix fd passing (h)".into()))
     }
 
     /// A `DBusValue`: the content of a variant.
@@ -199,24 +190,16 @@ impl<'a> In<'a> {
 struct Out<'a> {
     b: Vec<u8>,
     /// The descriptors of the message being read, and what gives each a handle of the caller's table.
-    #[cfg(unix)]
     fds: &'a [crate::Fd],
-    #[cfg(unix)]
     register: Option<&'a mut dyn FnMut(&crate::Fd) -> u32>,
-    #[cfg(not(unix))]
-    _p: std::marker::PhantomData<&'a ()>,
 }
 
 impl Out<'_> {
     fn new() -> Self {
         Out {
             b: Vec::new(),
-            #[cfg(unix)]
             fds: &[],
-            #[cfg(unix)]
             register: None,
-            #[cfg(not(unix))]
-            _p: std::marker::PhantomData,
         }
     }
     fn u64(&mut self, n: usize) {
@@ -237,17 +220,12 @@ impl Out<'_> {
         Ok(())
     }
 
-    #[cfg(unix)]
     fn fd(&mut self, i: u32) -> Result<()> {
         let fd = self.fds.get(i as usize).ok_or_else(|| Error::Wire(format!("an h value indexes fd {i}, the message carries {}", self.fds.len())))?;
         let Some(register) = self.register.as_mut() else { return Err(Error::Unsupported("unix fd passing (h) without an fd table".into())) };
         let id = register(fd);
         self.b.extend_from_slice(&id.to_le_bytes());
         Ok(())
-    }
-    #[cfg(not(unix))]
-    fn fd(&mut self, _: u32) -> Result<()> {
-        Err(Error::Unsupported("unix fd passing (h)".into()))
     }
 
     /// `v` as Bincode of its D-Bus type (the shape [`In::value`] reads).
@@ -345,14 +323,11 @@ impl Out<'_> {
 fn decode_values<'a>(
     signature: &str,
     input: &'a [u8],
-    #[cfg(unix)] resolve: Option<&'a mut dyn FnMut(u32) -> Result<crate::Fd>>,
+    resolve: Option<&'a mut dyn FnMut(u32) -> Result<crate::Fd>>,
 ) -> Result<(Vec<Value>, Vec<crate::Fd>)> {
     let sigs = sig::parse(signature)?;
     let mut r = In::new(input);
-    #[cfg(unix)]
-    {
-        r.fd_in = resolve;
-    }
+    r.fd_in = resolve;
     let values = sigs.iter().map(|t| r.value(t)).collect::<Result<Vec<_>>>()?;
     if r.at != input.len() {
         return Err(Error::Invalid("bincode: trailing bytes".into()));
@@ -362,10 +337,7 @@ fn decode_values<'a>(
 
 /// Bincode-LE `input` of the types `signature` → the values (all of `input` must be used).
 pub fn values_from_bincode(signature: &str, input: &[u8]) -> Result<Vec<Value>> {
-    #[cfg(unix)]
-    return decode_values(signature, input, None).map(|(v, _)| v);
-    #[cfg(not(unix))]
-    return decode_values(signature, input).map(|(v, _)| v);
+    decode_values(signature, input, None).map(|(v, _)| v)
 }
 
 /// Values → Bincode-LE (each value by its own type).
@@ -378,7 +350,6 @@ pub fn values_to_bincode(values: &[Value]) -> Result<Vec<u8>> {
 }
 
 /// Values → Bincode-LE where `h` is allowed (each `h` registered through `register`).
-#[cfg(unix)]
 pub fn values_to_bincode_fds(values: &[Value], fds: &[crate::Fd], register: &mut dyn FnMut(&crate::Fd) -> u32) -> Result<Vec<u8>> {
     let mut o = Out::new();
     o.fds = fds;
@@ -390,14 +361,12 @@ pub fn values_to_bincode_fds(values: &[Value], fds: &[crate::Fd], register: &mut
 }
 
 /// Bincode-LE `input` of the types `signature` → the values and referenced descriptors.
-#[cfg(unix)]
 pub fn values_from_bincode_fds(signature: &str, input: &[u8], resolve: &mut dyn FnMut(u32) -> Result<crate::Fd>) -> Result<(Vec<Value>, Vec<crate::Fd>)> {
     decode_values(signature, input, Some(resolve))
 }
 
 /// [`body_from_bincode`] where `h` is allowed: each `h` is a u32 handle `resolve` turns into the descriptor to send; the
 /// body's `h` values index the returned list (in order of appearance).
-#[cfg(unix)]
 pub fn body_from_bincode_fds(signature: &str, input: &[u8], resolve: &mut dyn FnMut(u32) -> Result<crate::Fd>) -> Result<(Vec<u8>, Vec<crate::Fd>)> {
     let (values, fds) = decode_values(signature, input, Some(resolve))?;
     Ok((wire::encode_body(&values)?, fds))
@@ -405,7 +374,6 @@ pub fn body_from_bincode_fds(signature: &str, input: &[u8], resolve: &mut dyn Fn
 
 /// [`body_to_bincode`] where `h` is allowed: the body's `h` values index `fds` (the message's descriptors); each is written
 /// as the u32 handle `register` gives it.
-#[cfg(unix)]
 pub fn body_to_bincode_fds(signature: &str, body: &[u8], big_endian: bool, fds: &[crate::Fd], register: &mut dyn FnMut(&crate::Fd) -> u32) -> Result<Vec<u8>> {
     let mut o = Out::new();
     o.fds = fds;

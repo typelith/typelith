@@ -65,7 +65,7 @@ export function camel(s: string): string {
   const parts = s.split(/[_\-]+/).filter(p => p !== "");
   return parts.map((p, i) => i === 0 ? p[0]!.toLowerCase() + p.slice(1) : p[0]!.toUpperCase() + p.slice(1)).join("");
 }
-const pascal = (s: string): string => { const c = camel(s); return c === "" ? c : c[0]!.toUpperCase() + c.slice(1); };
+export const pascal = (s: string): string => { const c = camel(s); return c === "" ? c : c[0]!.toUpperCase() + c.slice(1); };
 
 export function lowerDBus(interfaces: readonly DInterface[], module: string): DBusLowered {
   const skipped: string[] = [];

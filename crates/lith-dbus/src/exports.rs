@@ -37,10 +37,53 @@ fn leak(s: &str) -> &'static str {
     Box::leak(s.to_owned().into_boxed_str())
 }
 
-fn signature(s: &str) -> Result<&str> {
-    let s = if s == "-" { "" } else { s };
-    sig::parse(s)?;
-    Ok(s)
+/// An interface to export. A property says whether others may write it.
+#[derive(Clone, Default, PartialEq, Eq, Hash)]
+pub struct Declaration {
+    pub name: String,
+    /// Name, in-signature, out-signature
+    pub methods: Vec<(String, String, String)>,
+    pub properties: Vec<(String, String, bool)>,
+    pub signals: Vec<(String, String)>,
+}
+
+impl Declaration {
+    fn check(&self) -> Result<()> {
+        if !crate::wire::valid_interface(&self.name) {
+            return Err(Error::Invalid(format!("\"{}\" is not an interface name", self.name)));
+        }
+        let members = self.methods.iter().map(|m| &m.0).chain(self.properties.iter().map(|p| &p.0)).chain(self.signals.iter().map(|s| &s.0));
+        for member in members {
+            if !crate::wire::valid_member(member) {
+                return Err(Error::Invalid(format!("\"{member}\" is not a member name")));
+            }
+        }
+        for s in self.methods.iter().flat_map(|m| [&m.1, &m.2]).chain(self.signals.iter().map(|s| &s.1)) {
+            sig::parse(s)?;
+        }
+        self.properties.iter().try_for_each(|p| sig::Sig::parse_single(&p.1).map(drop))
+    }
+
+    /// The `'static` form that the server works with: one for each distinct declaration, for the life of the process.
+    fn interface(&self) -> Result<&'static Interface> {
+        static INTERFACES: LazyLock<Mutex<HashMap<Declaration, &'static Interface>>> = LazyLock::new(Default::default);
+        let mut interfaces = INTERFACES.lock();
+        if let Some(&interface) = interfaces.get(self) {
+            return Ok(interface);
+        }
+        self.check()?;
+        let methods = self.methods.iter().map(|(n, i, o)| Method { name: leak(n), args: leak(i), out: leak(o) });
+        let properties = self.properties.iter().map(|(n, s, write)| Property { name: leak(n), sig: leak(s), write: *write });
+        let signals = self.signals.iter().map(|(n, s)| Signal { name: leak(n), sig: leak(s) });
+        let interface: &'static Interface = Box::leak(Box::new(Interface {
+            name: leak(&self.name),
+            methods: Box::leak(methods.collect::<Box<[_]>>()),
+            properties: Box::leak(properties.collect::<Box<[_]>>()),
+            signals: Box::leak(signals.collect::<Box<[_]>>()),
+        }));
+        interfaces.insert(self.clone(), interface);
+        Ok(interface)
+    }
 }
 
 /// Parses one interface declaration, a line per member (blank lines and `#` comments are skipped):
@@ -51,46 +94,19 @@ fn signature(s: &str) -> Result<&str> {
 /// signal Seeked x          # name, signature ("-" = none)
 /// ```
 pub fn parse_interface(text: &str) -> Result<&'static Interface> {
-    static INTERFACES: LazyLock<Mutex<HashMap<String, &'static Interface>>> = LazyLock::new(Default::default);
-    let mut interfaces = INTERFACES.lock();
-    if let Some(&interface) = interfaces.get(text) {
-        return Ok(interface);
-    }
-    let bad = |line: &str, why: &str| Error::Invalid(format!("interface declaration: {why}: \"{line}\""));
-    let (mut name, mut methods, mut properties, mut signals) = (None, Vec::new(), Vec::new(), Vec::new());
+    let signature = |s: &str| if s == "-" { String::new() } else { s.to_owned() };
+    let mut d = Declaration::default();
     for line in text.lines().map(|l| l.split('#').next().unwrap_or("").trim()).filter(|l| !l.is_empty()) {
         let t: Vec<&str> = line.split_whitespace().collect();
         match t[..] {
-            ["interface", n] if name.is_none() => {
-                if !crate::wire::valid_interface(n) {
-                    return Err(bad(line, "not an interface name"));
-                }
-                name = Some(n);
-            }
-            ["method" | "property" | "signal", n, ..] if !crate::wire::valid_member(n) => return Err(bad(line, "not a member name")),
-            ["method", n, i, o] => methods.push((n, signature(i)?, signature(o)?)),
-            ["property", n, s, access] if matches!(access, "r" | "rw") => {
-                if sig::parse(s)?.len() != 1 {
-                    return Err(bad(line, "a property has one complete type"));
-                }
-                properties.push((n, s, access == "rw"));
-            }
-            ["signal", n, s] => signals.push((n, signature(s)?)),
-            _ => return Err(bad(line, "unknown or malformed line")),
+            ["interface", n] if d.name.is_empty() => d.name = n.to_owned(),
+            ["method", n, i, o] => d.methods.push((n.to_owned(), signature(i), signature(o))),
+            ["property", n, s, access] if matches!(access, "r" | "rw") => d.properties.push((n.to_owned(), s.to_owned(), access == "rw")),
+            ["signal", n, s] => d.signals.push((n.to_owned(), signature(s))),
+            _ => return Err(Error::Invalid(format!("interface declaration: unknown or malformed line: \"{line}\""))),
         }
     }
-    let name = name.ok_or_else(|| Error::Invalid("interface declaration: no `interface` line".into()))?;
-    let methods = methods.into_iter().map(|(n, i, o)| Method { name: leak(n), args: leak(i), out: leak(o) });
-    let properties = properties.into_iter().map(|(n, s, write)| Property { name: leak(n), sig: leak(s), write });
-    let signals = signals.into_iter().map(|(n, s)| Signal { name: leak(n), sig: leak(s) });
-    let interface: &'static Interface = Box::leak(Box::new(Interface {
-        name: leak(name),
-        methods: Box::leak(methods.collect::<Box<[_]>>()),
-        properties: Box::leak(properties.collect::<Box<[_]>>()),
-        signals: Box::leak(signals.collect::<Box<[_]>>()),
-    }));
-    interfaces.insert(text.to_owned(), interface);
-    Ok(interface)
+    d.interface()
 }
 
 struct Pending {
@@ -276,12 +292,21 @@ impl Exporter {
         Exporter { reg }
     }
 
-    /// Exports `interface` (a declaration, [`parse_interface`]) at `path` (an object may have several interfaces).
+    /// Exports the interface that `declaration` describes ([`parse_interface`]) at `path`.
     pub fn register(&self, path: &str, declaration: &str) -> Result<&'static Interface> {
+        self.add(path, parse_interface(declaration)?)
+    }
+
+    /// Exports an interface at `path`.
+    pub fn declare(&self, path: &str, declaration: &Declaration) -> Result<&'static Interface> {
+        self.add(path, declaration.interface()?)
+    }
+
+    /// An object may have several interfaces, each once.
+    fn add(&self, path: &str, interface: &'static Interface) -> Result<&'static Interface> {
         if !crate::wire::valid_path(path) {
             return Err(Error::Invalid(format!("\"{path}\" is not an object path")));
         }
-        let interface = parse_interface(declaration)?;
         let mut s = self.reg.state.lock();
         let id = s.last_registration + 1;
         let list = s.objects.entry(path.to_owned()).or_default();
@@ -295,11 +320,25 @@ impl Exporter {
 
     /// Removes every interface of `path` (its property values are dropped, calls still waiting are answered `UnknownMethod`).
     pub fn unregister(&self, path: &str) {
+        self.remove(path, |_| true);
+    }
+
+    /// Removes one interface of `path`, as [`Exporter::unregister`] does all.
+    pub fn withdraw(&self, path: &str, interface: &str) {
+        self.remove(path, |name| name == interface);
+    }
+
+    fn remove(&self, path: &str, gone: impl Fn(&str) -> bool) {
         let mut s = self.reg.state.lock();
-        s.objects.remove(path);
-        s.props.retain(|(p, _, _), _| p != path);
-        let of_path = |p: &mut Option<Pending>| p.take_if(|p| p.call.path.as_deref() == Some(path));
-        let unanswered: Vec<Pending> = s.pending.values_mut().filter_map(of_path).collect();
+        if let Some(list) = s.objects.get_mut(path) {
+            list.retain(|r| !gone(r.interface.name));
+            if list.is_empty() {
+                s.objects.remove(path);
+            }
+        }
+        s.props.retain(|(p, i, _), _| p != path || !gone(i));
+        let of_it = |p: &mut Option<Pending>| p.take_if(|p| p.call.path.as_deref() == Some(path) && gone(p.interface.name));
+        let unanswered: Vec<Pending> = s.pending.values_mut().filter_map(of_it).collect();
         drop(s);
         drop(unanswered);
     }
@@ -319,14 +358,20 @@ impl Exporter {
 
     /// Sets a declared property's value (carrying any descriptors referenced by `value`) and emits `PropertiesChanged`.
     pub fn set_property_with_fds(&self, path: &str, interface: &str, name: &str, value: Value, fds: Vec<Fd>) -> Result<()> {
+        self.store(path, interface, name, value.clone(), fds.clone())?;
+        self.reg.changed(path, interface, name, &value, &fds);
+        Ok(())
+    }
+
+    /// Sets a declared property's value and tells nobody: for the value an object starts with.
+    pub fn store(&self, path: &str, interface: &str, name: &str, value: Value, fds: Vec<Fd>) -> Result<()> {
         let i = self.find(path, interface)?;
         let p = i.property(name).ok_or_else(|| Error::Invalid(format!("{interface} declares no property {name}")))?;
         let got = sig::print(&[value.sig()]);
         if got != p.sig {
             return Err(Error::Invalid(format!("{interface}.{name} is {}, got {got}", p.sig)));
         }
-        self.reg.state.lock().props.insert((path.to_owned(), interface.to_owned(), name.to_owned()), (value.clone(), fds.clone()));
-        self.reg.changed(path, interface, name, &value, &fds);
+        self.reg.state.lock().props.insert((path.to_owned(), interface.to_owned(), name.to_owned()), (value, fds));
         Ok(())
     }
 

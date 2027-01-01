@@ -3,8 +3,8 @@
 //! calls may overlap and signals arrive while calls wait. The handlers are dropped when the connection
 //! ends (so what they own can tell its owner). A method call addressed to us goes to the method handler
 //! ([`Client::set_method_handler`], e.g. [`crate::server::serve`]) and is answered with
-//! `org.freedesktop.DBus.Error.UnknownMethod` while none is set. This is what the `lith:native:dbus` exports
-//! (feature `native`, [`crate::export`]) and through them the TS `DBusTransport` (`packages/bindgen-dbus`) run on.
+//! `org.freedesktop.DBus.Error.UnknownMethod` while none is set. This is what
+//! `dbus` of `lith:ffi` (crates/lith-bus-rt) and the `DBusTransport` of packages/bindgen-dbus (crates/lith-dbus-export) run on.
 use crate::conn::{send_bytes, Connection, MatchRule, BUS_NAME, BUS_PATH};
 use crate::message::NO_REPLY_EXPECTED;
 use crate::wire::Value;
@@ -12,7 +12,7 @@ use crate::{Error, Message, MessageType, Result};
 use std::collections::HashMap;
 use std::future::Future;
 use std::net::Shutdown;
-use std::os::unix::net::UnixStream;
+use crate::socket::UnixStream;
 use std::pin::Pin;
 use parking_lot::Mutex;
 use std::sync::{mpsc, Arc};

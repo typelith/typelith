@@ -7,6 +7,12 @@ declare module "lith:internal:system" {
     error: number;
   }
   function __project$Base64Decode(v0: ArrayBuffer, v1: number, v2: number): Base64Decode;
+  export type BusEvent = {
+    kind: number;
+    ticket: number;
+    call: number;
+  }
+  function __project$BusEvent(v0: number, v1: number, v2: number): BusEvent;
   export type CalendarDate = {
     valid: boolean;
     era?: string;
@@ -118,6 +124,69 @@ declare module "lith:internal:system" {
     static openZip(bytes: (ArrayBuffer | Uint8Array)): ZipReader;
     static packTar(path: string, gzip: boolean): ReadableStream<Uint8Array>;
     static unpackTar(path: string, gzip: boolean): WritableStream<Uint8Array>;
+  }
+  export class BusConnection {
+    private constructor();
+    call(destination: string, path: string, interface: string, member: string, values: BusValues, no_reply: boolean, timeout_ms: number): Promise<BusMessage>;
+    close(): void;
+    closed(): boolean;
+    static open(address: string): Promise<BusConnection>;
+    static sessionAddress(): string;
+    static systemAddress(): string;
+    uniqueName(): string;
+  }
+  export class BusFd {
+    private constructor();
+    close(): void;
+    static duplicate(number: number): BusFd;
+    number(): number;
+    static pipe(): Array<BusFd>;
+    read(max: number): Promise<Uint8Array>;
+    write(data: (ArrayBuffer | Uint8Array)): Promise<void>;
+  }
+  export class BusInbox {
+    private constructor();
+    answer(call: number, values: BusValues): void;
+    close(): void;
+    declare(path: string, name: string, methods: Array<string>, properties: Array<string>, signals: Array<string>): void;
+    emit(path: string, interface: string, name: string, values: BusValues): void;
+    static open(connection: BusConnection, events: (value: BusEvent) => void): BusInbox;
+    refuse(call: number, name: string, message: string): void;
+    setProperty(path: string, interface: string, name: string, value: BusValues, announce: boolean): void;
+    take(ticket: number): BusMessage;
+    withdraw(path: string, interface: string): void;
+  }
+  export class BusMessage {
+    private constructor();
+    boolean(): boolean;
+    bytes(): Uint8Array;
+    copy(): BusMessage;
+    count(): number;
+    errorName(): (string | undefined);
+    fd(): BusFd;
+    int64(): bigint;
+    interface(): string;
+    member(): string;
+    number(): number;
+    path(): string;
+    sender(): string;
+    signature(): string;
+    string(): string;
+    uint64(): bigint;
+  }
+  export class BusValues {
+    array(element: string, count: number): void;
+    boolean(value: boolean): void;
+    bytes(value: (ArrayBuffer | Uint8Array)): void;
+    dictionary(key: string, value: string, count: number): void;
+    fd(fd: BusFd): void;
+    int64(value: bigint): void;
+    constructor();
+    number(code: string, value: number): boolean;
+    string(code: string, value: string): boolean;
+    structure(count: number): void;
+    uint64(value: bigint): void;
+    variant(): void;
   }
   export class ChildProcess {
     private constructor();

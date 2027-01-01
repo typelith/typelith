@@ -7,7 +7,7 @@
 //! algorithm reads the same bytes), and that a Secret of another session or a tampered one is refused.
 #![cfg(target_os = "linux")]
 use lith_dbus::client::Client;
-use lith_dbus::secret::{SecretSession, DH, PLAIN};
+use lith_dbus_export::secret::{SecretSession, DH, PLAIN};
 use lith_dbus::wire::Value;
 use lith_dbus::{Error, Message};
 use std::future::Future;
@@ -18,6 +18,7 @@ use std::sync::Arc;
 use std::task::{Context, Poll, Wake};
 use std::time::{Duration, Instant};
 
+#[path = "../../lith-dbus/tests/support/mod.rs"]
 mod support;
 use support::{start_bus_in, Bus};
 

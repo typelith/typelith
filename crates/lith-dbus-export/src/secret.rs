@@ -4,9 +4,9 @@
 //! AES-CBC with a fresh IV per secret). The key-exchange and the cipher are in
 //! `secret_service` (the one place that holds them, with the zeroizing key); this module is the D-Bus
 //! negotiation around it and the `(oayays)` shape of a `Secret`.
-use crate::client::Client;
-use crate::wire::Value;
-use crate::{Error, Message, Result};
+use lith_dbus::client::Client;
+use lith_dbus::wire::Value;
+use lith_dbus::{Error, Message, Result};
 use crate::secret_service as core;
 
 pub use core::Zeroizing;
@@ -33,7 +33,7 @@ impl SecretSession {
             PLAIN => (None, Value::str("")),
             DH => {
                 let (h, public) = core::Handshake::start().map_err(crypto)?;
-                (Some(h), Value::Array(crate::sig::Sig::Byte, public.iter().map(|b| Value::Byte(*b)).collect()))
+                (Some(h), Value::Array(lith_dbus::sig::Sig::Byte, public.iter().map(|b| Value::Byte(*b)).collect()))
             }
             other => return Err(Error::Unsupported(format!("secret service algorithm \"{other}\""))),
         };
@@ -83,7 +83,7 @@ impl SecretSession {
     /// The `(oayays)` value of `value` for this session.
     pub fn seal(&self, value: &[u8], content_type: &str) -> Result<Value> {
         let (parameters, data) = self.encrypt(value)?;
-        let bytes = |b: Vec<u8>| Value::Array(crate::sig::Sig::Byte, b.into_iter().map(Value::Byte).collect());
+        let bytes = |b: Vec<u8>| Value::Array(lith_dbus::sig::Sig::Byte, b.into_iter().map(Value::Byte).collect());
         Ok(Value::Struct(vec![Value::Path(self.path.clone()), bytes(parameters), bytes(data), Value::str(content_type)]))
     }
 

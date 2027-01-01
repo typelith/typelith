@@ -39,7 +39,7 @@ lith = { path = "../lith", features = ["runtime"] }
 # lith:native:dbus (export of the built-in D-Bus wire core, used by DBusTransport of @typelith/bindgen-dbus) on Linux only
 [target.'cfg(target_os = "linux")'.dependencies]
 lapis-av = { path = "../lapis-av", optional = true }
-lith-dbus = { path = "../lith-dbus", features = ["native"] }
+lith-dbus-export = { path = "../lith-dbus-export" }
 
 # lith:native:jni (AndroidTransport of @typelith/bindgen-android calls the generic JNI dispatcher of lith-core through it) on Android only
 [target.'cfg(target_os = "android")'.dependencies]

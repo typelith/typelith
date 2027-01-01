@@ -1,5 +1,5 @@
 // Secret Service sessions: `OpenSession` with `plain` or `dh-ietf1024-sha256-aes128-cbc-pkcs7`, the key kept in
-// Rust (crates/lith-dbus secret.rs over lith-core's platform::secret_service). A generated `org.freedesktop.Secret.*` module
+// Rust (crates/lith-dbus-export secret.rs over lith-core's platform::secret_service). A generated `org.freedesktop.Secret.*` module
 // carries the `Secret` struct `(oayays)`; this class makes its `parameters` and `value` members for a plaintext and opens them.
 import { DBusSecretSession } from "lith:native:dbus";
 

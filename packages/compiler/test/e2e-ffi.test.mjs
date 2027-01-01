@@ -325,12 +325,12 @@ it("generated editor declarations expose only the public FFI exports", async () 
   assert.doesNotMatch(declarations, /lith:internal:jit|runtimeSymbols|startProgramWorker/);
   const body = declarations.match(/declare module "lith:ffi" \{([\s\S]*?)\n\}/)?.[1];
   assert.ok(body);
-  const names = [...new Set([...body.matchAll(/^  export (?:class|interface|type|function) (\w+)/gm)].map(m => m[1]))];
+  const names = [...new Set([...body.matchAll(/^  export (?:class|interface|type|function|namespace) (\w+)/gm)].map(m => m[1]))];
   assert.deepEqual(names.sort(), [
     "DlopenOptions", "DynamicLibrary", "FfiArgs", "FfiCallback", "FfiCallbackArgs", "FfiCallbackDefinition", "FfiCallbackFn",
     "FfiCallbackFnOf", "FfiCallbackParamOf", "FfiCallbackSignature", "FfiDefinition", "FfiFieldType", "FfiFnOf", "FfiFunction", "FfiFunctions",
     "FfiParamOf", "FfiParamType", "FfiPointerInput", "FfiReturnOf", "FfiReturnType", "FfiScalarType", "FfiStructDefinition",
-    "FfiStructOf", "dlopen", "fromPointer", "toBuffer", "toString",
+    "FfiStructOf", "dbus", "dlopen", "fromPointer", "toBuffer", "toString",
   ]);
   // dlopen has exactly its two overloads, the Node-API one first
   const overloads = [...body.matchAll(/^  export function dlopen(.*)$/gm)].map(m => m[1]);

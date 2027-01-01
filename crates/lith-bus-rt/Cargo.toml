@@ -1,0 +1,21 @@
+[package]
+name = "lith-bus-rt"
+description = "D-Bus system module exports (dbus of lith:ffi) for the core shard"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+parking_lot = "0.12"
+tokio = { version = "1.54", default-features = false, features = ["time"] }
+lith-core = { path = "../lith-core", default-features = false, features = ["rt", "tokio"] }
+lith-dbus = { path = "../lith-dbus" }
+lith-macros = { path = "../lith-macros" }
+
+[lints]
+workspace = true

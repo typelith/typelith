@@ -3,9 +3,10 @@
 import { emitExports, lowerC, type SymbolDecl } from "./clang/c.ts";
 import { reachable } from "./closure.ts";
 import { emitTs, RUNTIME_FILES, vendoredRuntime } from "./emit-ts.ts";
-import { IrError, ScopeNamer, parseIr, memberId, type Ir } from "./ir.ts";
+import { IrError, ScopeNamer, Unsupported, parseIr, memberId, type Ir } from "./ir.ts";
 import { emitDBusExportDecls, emitDBusTable, lowerDBus, type DBusLowered } from "./dbus/dbus-lower.ts";
-import { DBusXmlError, parseIntrospection } from "./dbus/dbus-xml.ts";
+import { chosen, emitDBusClasses, type DBusClasses } from "./dbus/dbus-emit.ts";
+import { DBusXmlError, parseIntrospection, type DInterface } from "./dbus/dbus-xml.ts";
 import { emitJni, emitJniModule } from "./jvm/jni-emit.ts";
 import { readClasses, type ClassFile } from "./jvm/jvm-class.ts";
 import { JvmFormatError } from "../util/jvm-signature.ts";
@@ -46,12 +47,13 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
       Projects from a Swift textual interface (the .swiftinterface of a pure Swift framework, or the interface the Swift clang importer synthesizes for an @objc framework): the same .gen.ts
       and other outputs, plus the native side <swift-out>/<module>.gen.swift (@_cdecl entries; swift-out defaults to <output directory>/swift);
       declarations that cannot be projected are listed one by one. --module is needed when the interface has no -module-name header.
-  lith bindgen dbus <introspection.xml> --roots <class or interface name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>] [--export-decls]
+  lith bindgen dbus <introspection.xml> --roots <class or interface name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>] [--export-decls | --ffi]
       Projects from D-Bus Introspection XML (interface → class, method / property / signal → Promise): the same .gen.ts and other outputs, plus the member table
       <file>.dbus.gen.ts (the D-Bus Transport sends and receives by signature through the built-in Wire core; no native code); members that cannot be projected are listed one by one.
       With a single interface in the file the module name defaults to its class name; otherwise --module is needed.
       --export-decls: also writes <file>.dbus-export.gen.ts (DBUS_EXPORT_DECLS: the export declaration text of each root interface, passed to DBusExporter.register of @typelith/bindgen-dbus,
       so the program can act as the server).
+      --ffi: writes only <file>.gen.ts, with a class for each root over dbus of lith:ffi: no Transport, no member table and no runtime.
   lith bindgen android <.jar|.aar|.class> --roots <name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>] [--jni-out <directory>]
                        [--members <class>=<member,…>]… [--cast <class>.<method>=<target class>]…
                        [--weave <abstract class>]… [--listener <class>.<add method>=<remove method>]…
@@ -141,6 +143,7 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   const projected = new Map<string, Set<string>>();
   let packageMode = false;
   let exportDecls = false;
+  let ffi = false;
   let imports: SymbolDecl[] = [];
   let data: DataDecl[] = [];
   let library: string | undefined;
@@ -191,6 +194,7 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     else if ((frontend === "swift" || frontend === "c") && a === "--platform") platform = value();
     else if (frontend !== "ir" && a === "--module") module = value();
     else if (frontend === "dbus" && a === "--export-decls") exportDecls = true;
+    else if (frontend === "dbus" && a === "--ffi") ffi = true;
     else if (frontend === "android" && a === "--jni-out") nativeOut = value();
     else if ((frontend === "android" || frontend === "winmd" || frontend === "dbus" || frontend === "swift") && (a === "--members" || a === "--members-file")) {
       const source = value();
@@ -354,6 +358,11 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     projection = lowerSwift(primary, platform as ApplePlatform, module, policies, implemented, inits, mutables, mains, extra);
   } else {
     const interfaces = parseInput(path, () => parseIntrospection(decode(host.readFile(path))));
+    if (ffi) {
+      if (exportDecls || kind !== undefined) throw new BindgenUsageError("bindgen dbus: --ffi does not go with --export-decls or --kind");
+      const named = roots;
+      return parseInput(path, () => writeDBusClasses(host, out, packageMode, name ?? "linux.gen.ts", interfaces, named, projected));
+    }
     const classOf = (i: string): string => i.slice(i.lastIndexOf(".") + 1);
     if (module === undefined) {
       if (interfaces.length !== 1) throw new BindgenUsageError(`bindgen dbus: ${path} has ${interfaces.length} interfaces; --module is needed`);
@@ -454,6 +463,16 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   for (const s of skipped) say(`  not projected: ${s}\n`);
   for (const s of notes) say(`  note: ${s}\n`);
   for (const step of output) step();
+  return 0;
+}
+
+function writeDBusClasses(host: BindgenHost, out: string, packageMode: boolean, name: string, interfaces: readonly DInterface[], roots: readonly string[], members: ReadonlyMap<string, ReadonlySet<string>>): number {
+  let classes: DBusClasses;
+  try { classes = emitDBusClasses(chosen(interfaces, roots), members); } catch (e) { throw e instanceof Unsupported ? new IrError("bindgen dbus: " + e.message) : e; }
+  const dir = host.resolvePath(out), gen = packageMode ? host.join(dir, "src", "gen") : dir, file = host.join(gen, name);
+  host.mkdirp(gen);
+  host.writeFile(file, classes.code);
+  host.stdout(`${file} (${classes.count} classes)\n` + classes.skipped.map(s => `  not projected: ${s}\n`).join(""));
   return 0;
 }
 

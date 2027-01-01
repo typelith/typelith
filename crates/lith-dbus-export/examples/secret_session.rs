@@ -1,7 +1,7 @@
 //! Live session-bus probe. No collection access or stored secrets required.
 #[cfg(target_os = "linux")]
 fn main() {
-    use lith_dbus::secret_service::{Handshake, ALGORITHM};
+    use lith_dbus_export::secret_service::{Handshake, ALGORITHM};
     use lith_dbus::{conn::Connection, Message, Sig, Value};
     let service = Some("org.freedesktop.secrets");
     let mut bus = Connection::session().unwrap();

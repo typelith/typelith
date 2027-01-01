@@ -1402,6 +1402,7 @@ dependencies = [
 name = "lith"
 version = "0.1.0"
 dependencies = [
+ "lith-bus-rt",
  "lith-bytes-rt",
  "lith-core",
  "lith-crypto",
@@ -1417,6 +1418,17 @@ dependencies = [
 [[package]]
 name = "lith-abi"
 version = "0.1.0"
+
+[[package]]
+name = "lith-bus-rt"
+version = "0.1.0"
+dependencies = [
+ "lith-core",
+ "lith-dbus",
+ "lith-macros",
+ "parking_lot",
+ "tokio",
+]
 
 [[package]]
 name = "lith-bytes-rt"
@@ -1497,6 +1509,16 @@ dependencies = [
  "lith-macros",
  "ring",
  "zeroize",
+]
+
+[[package]]
+name = "lith-dbus"
+version = "0.1.0"
+dependencies = [
+ "lith-core",
+ "nix",
+ "parking_lot",
+ "tokio",
 ]
 
 [[package]]

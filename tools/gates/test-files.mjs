@@ -88,14 +88,14 @@ export function nodePlan(root, tree = tracked(root)) {
 // Any feature outside default closure must have a reviewed profile.
 const reviewedDefaults = {
   'lith-bytes-rt': 'encoding io',
-  'lith-core': 'rt tokio', 'lith-dbus': '', 'lith-jni': '', 'lith-swift': '', 'lith-winrt': '',
+  'lith-core': 'rt tokio', 'lith-jni': '', 'lith-swift': '', 'lith-winrt': '',
   lith: 'rt io net fs process crypto intl vfs compress encoding ffi tokio',
   'lith-io': 'rt fs net process vfs compress', 'lith-prebuild': '',
   lapis: 'gpu vector', 'lapis-host': 'lapis-platform', 'lapis-path': 'tess', 'lapis-gpu': 'metal',
 };
 const extra = {
   'lith-core': 'embed ffi jni-fake main-host napi process test-probes winrt-fake',
-  'lith-dbus': 'native', lith: 'embed host-launcher runtime',
+  lith: 'embed host-launcher runtime',
   'lith-runtime': 'api-tests host-launcher lapis', 'lith-inspector': 'lapis',
   'lith-prebuild': 'os-tester lapis test-probes', 'lith-db': 'test-codecs',
   'lith-presentation': 'os-tester test-probes', lapis: 'os-tester rt runtime text-harfrust vulkan',

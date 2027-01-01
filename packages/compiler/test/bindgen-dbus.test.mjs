@@ -349,3 +349,36 @@ test("a D-Bus member named like a reserved word gets the dbus prefix (Secret Ser
   assert.deepEqual(s.skipped.filter((t) => t.includes("is not an identifier")), []);
   assert.deepEqual(s.members["infra:Item.dbusDelete"], { kind: "call", interface: "org.freedesktop.Secret.Item", member: "Delete", in: "", out: "o" });
 });
+
+test("--ffi writes classes over `dbus` of lith:ffi", async () => {
+  using tmp = mkdtempDisposableSync(join(LITH, "lith-bindgen-dbus-ffi-"));
+  const root = tmp.path, one = join(root, "player.xml"), { lith, messages } = host(root);
+  writeFileSync(one, node(`<interface name="org.example.Player">
+      <method name="Seek"><arg name="offset" type="x" direction="in"/><arg name="class" type="a(say)" direction="in"/></method>
+      <method name="Open"><arg type="s" direction="in"/><arg name="file" type="h" direction="out"/><arg type="a{sv}" direction="out"/></method>
+      <method name="Quit"><annotation name="org.freedesktop.DBus.Method.NoReply" value="true"/></method>
+      <method name="delete"/><property name="Volume" type="d" access="readwrite"/><property name="Secret" type="as" access="write"/>
+      <signal name="Seeked"><arg name="to" type="x"/></signal><signal name="Stopped"/></interface>`));
+  const args = ["bindgen", "dbus", one, "--ffi", "--roots", "Player", "-o", root];
+  assert.equal(await lith(args), 0, messages.join(""));
+  const code = readFileSync(join(root, "linux.gen.ts"), "utf8"), self = "return this.#interface.";
+  assert.equal(code.slice(code.indexOf("  seek(")), `  seek(offset: bigint | number, arg1: readonly [string, Uint8Array][]): Promise<void> { ${self}method("Seek", { arguments: ["x", "a(say)"], return: "" })(offset, arg1); }
+  open(arg0: string): Promise<[file: dbus.FileDescriptor, arg1: Map<string, dbus.Variant>]> { ${self}method("Open", { arguments: ["s"], return: "ha{sv}" })(arg0); }
+  quit(): Promise<void> { ${self}method("Quit", { arguments: [], return: "", noReply: true })(); }
+  dbusDelete(): Promise<void> { ${self}method("delete", { arguments: [], return: "" })(); }
+  getVolume(): Promise<number> { ${self}get("Volume", "d"); }
+  setVolume(value: number): Promise<void> { ${self}set("Volume", "d", value); }
+  setSecret(value: readonly string[]): Promise<void> { ${self}set("Secret", "as", value); }
+  onSeeked(options?: { readonly signal?: AbortSignal }): dbus.Signals<[to: bigint]> { ${self}signal("Seeked", "x", options); }
+  onStopped(options?: { readonly signal?: AbortSignal }): dbus.Signals<[]> { ${self}signal("Stopped", "", options); }
+}
+`);
+  assert.equal(await lith([...args, "--members", "Player=getVolume"]), 0, messages.join(""));
+  assert.doesNotMatch(readFileSync(join(root, "linux.gen.ts"), "utf8"), /setVolume|seek|onS/);
+  for (const [more, status, said] of [[["--members", "Player=typo"], 1, /has no typo/], [["--members", "Other=a"], 1, /Other, which is no root/], [["--export-decls"], 2, /does not go with/]]) {
+    messages.length = 0;
+    assert.equal(await lith([...args, ...more]), status);
+    assert.match(messages.join(""), said);
+  }
+  assert.deepEqual(readdirSync(root).sort(), ["linux.gen.ts", "player.xml"]);
+});

@@ -83,24 +83,6 @@ fn descriptors_between_two_connections() {
 
 #[test]
 fn bincode_handles_map_to_descriptors() {
-    #[cfg(feature = "native")]
-    {
-        let fd = Fd::new(pipe().1.into());
-        let signal = Message::signal("/o", "a.b", "Ready").with_values(&[Value::Fd(0)]).unwrap().with_fds(vec![fd.clone()]);
-        let mut pending = lith_dbus::export::PendingSignals::default();
-        let ticket = pending.post(signal.clone()).ticket;
-        let handle = || u32::from_le_bytes(pending.claim(ticket).unwrap().try_into().unwrap());
-        let (first, second) = (handle(), handle());
-        assert_ne!(first, second);
-        for id in [first, second] { assert!(lith_dbus::export::DBusFd::close(id).is_ok()); }
-        pending.finish(ticket);
-        assert!(pending.claim(ticket).is_err());
-        let ignored = pending.post(signal);
-        pending.finish(ignored.ticket);
-        assert_eq!(std::sync::Arc::strong_count(&fd.0), 1, "unmatched dispatch retained its descriptor");
-        drop(pending);
-        assert_eq!(std::sync::Arc::strong_count(&fd.0), 1, "unmatched signal registered a global handle");
-    }
     // h is a u32 handle of the caller's table: in-arguments resolve to descriptors, out-arguments register
     let (r, w) = pipe();
     let fd_w = Fd::new(OwnedFd::from(w));

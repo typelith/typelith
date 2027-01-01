@@ -1,0 +1,39 @@
+largest -> [255,32767,65535,2147483647,4294967295,"9223372036854775807n","18446744073709551615n",0.1,true]
+smallest -> [0,-32768,0,-2147483648,0,"-9223372036854775808n","0n",0,false]
+a byte of 256 throws false TypeError: Argument 1 of Numbers must be "y"
+a fraction throws false TypeError: Argument 4 of Numbers must be "i"
+a large int64 throws false TypeError: Argument 6 of Numbers must be "x"
+a negative uint64 throws false TypeError: Argument 7 of Numbers must be "t"
+texts -> ["grüße 🦊","/a/b","a{sv}"]
+a bad path throws false TypeError: Argument 2 of Texts must be "o"
+a NUL throws false TypeError: Argument 1 of Texts must be "s"
+nested -> [[["k",[1,[{"signature":"as","value":[]},{"signature":"v","value":{"signature":"(yb)","value":[1,true]}}]]]],[[1,2],[]],[[7,["x","y"]]]]
+empty -> [[],[],[]]
+nothing -> undefined
+too few throws false TypeError: Texts takes 3 values, got 1
+a result that does not fit throws true org.freedesktop.DBus.Error.Failed: The result of Broken must be "y"
+an exception throws true org.freedesktop.DBus.Error.Failed: not today
+an error without a proper name throws true org.freedesktop.DBus.Error.Failed: dbus invalid: invalid ERROR_NAME "no name"
+another result than declared throws false TypeError: org.example.Cases.Nothing returned "", not "u"
+arguments the service does not take throws true org.freedesktop.DBus.Error.InvalidArgs: org.example.Cases.Nothing takes (), got (s)
+no reply wanted -> undefined
+no signature throws false TypeError: "a{vs}" is not a D-Bus signature
+a second export throws false Error: /org/example/Cases already exports org.example.Cases
+the wrong variant throws false TypeError: The variant is "u", not "s"
+the object is gone throws true org.freedesktop.DBus.Error.UnknownMethod: no object exports org.example.Cases.Nothing here
+a signal of it throws false Error: /org/example/Cases org.example.Cases is not exported any more
+closed
+a name that is taken throws true dev.typelith.Error.NameTaken: Another program has the name org.example.Cases
+ping one
+ping two
+ping three
+after the loop -> {"done":true}
+a signal of another signature throws false TypeError: org.example.Cases.Ping has "s", not "u"
+org.example.Cases
+pipes are open: true
+all are closed: true
+no bus throws true org.freedesktop.DBus.Error.NoServer: There is no bus to connect to: Path("/nonexistent/bus"): dbus io: No such file or directory (os error 2)
+no transport throws true org.freedesktop.DBus.Error.NoServer: There is no bus to connect to: no unix:path= or unix:abstract= transport in "tcp:host=localhost,port=1"
+a timeout throws true org.freedesktop.DBus.Error.NoReply: no reply within 50 ms
+the loop ends: {"done":true} closed: true
+a signal after close throws true org.freedesktop.DBus.Error.Disconnected: The bus ended the connection

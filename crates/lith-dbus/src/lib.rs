@@ -5,43 +5,32 @@
 //!   booleans, UTF-8, object paths, signatures and the 64 MiB array / 64-deep nesting limits.
 //! * [`message`]: messages (the fixed header, header fields, body), their validation and framing.
 //! * [`auth`]: the client side of SASL `EXTERNAL`.
-//! * [`conn`] (unix): bus addresses, a connection over `std` `UnixStream` (abstract names included), `Hello`, method
+//! * [`socket`]: the Unix socket, absent on a system without them.
+//! * [`conn`]: bus addresses, a connection over `std` `UnixStream` (abstract names included), `Hello`, method
 //!   calls with serial tracking, signals and `AddMatch` / `RemoveMatch` rules.
-//! * [`client`] (unix): the connection shared by threads — a reader thread hands replies to the calls waiting on them
+//! * [`client`]: the connection shared by threads — a reader thread hands replies to the calls waiting on them
 //!   and signals to a handler, and method calls addressed to us to a method handler.
-//! * [`server`] (unix): exporting objects — declared interfaces, argument checking, `Properties`, `Introspectable`,
+//! * [`server`]: exporting objects — declared interfaces, argument checking, `Properties`, `Introspectable`,
 //!   `Peer` (the AT-SPI2 adapter of `lapis-host` runs on it).
-//! * `export` (feature `native`, Linux): the `lith:native:dbus` entry points the TS `DBusTransport` (`packages/bindgen-dbus`)
-//!   calls; the only part that depends on `lith`.
 //! * [`bincode`]: the signature-driven conversion between a `lith bindgen` Bincode-LE buffer (what a generated `.gen.ts`
 //!   writes and reads) and a D-Bus body, so a new system API needs no rebuilt `.a`: the TS side sends the signature.
 #![forbid(unsafe_code)]
+// A socket has no value there, and the compiler sees that what follows one is never reached.
+#![cfg_attr(not(unix), allow(unreachable_code, unused_variables))]
 
 pub mod auth;
 pub mod bincode;
-#[cfg(unix)]
 pub mod client;
-#[cfg(unix)]
 pub mod conn;
-#[cfg(unix)]
 pub mod fd;
-#[cfg(unix)]
 pub mod exports;
-#[cfg(target_os = "linux")]
-pub mod secret;
-#[cfg(target_os = "linux")]
-pub mod secret_service;
-#[cfg(unix)]
 pub mod blocking;
-#[cfg(all(feature = "native", target_os = "linux"))]
-pub mod export;
 pub mod message;
-#[cfg(unix)]
 pub mod server;
 pub mod sig;
+pub mod socket;
 pub mod wire;
 
-#[cfg(unix)]
 pub use fd::Fd;
 pub use message::{Message, MessageType};
 pub use sig::Sig;

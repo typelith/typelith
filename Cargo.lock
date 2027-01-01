@@ -1967,6 +1967,7 @@ dependencies = [
 name = "lith"
 version = "0.1.0"
 dependencies = [
+ "lith-bus-rt",
  "lith-bytes-rt",
  "lith-core",
  "lith-crypto",
@@ -2000,6 +2001,17 @@ version = "0.1.0"
 dependencies = [
  "bincode",
  "serde",
+]
+
+[[package]]
+name = "lith-bus-rt"
+version = "0.1.0"
+dependencies = [
+ "lith-core",
+ "lith-dbus",
+ "lith-macros",
+ "parking_lot",
+ "tokio",
 ]
 
 [[package]]
@@ -2098,14 +2110,23 @@ dependencies = [
 name = "lith-dbus"
 version = "0.1.0"
 dependencies = [
+ "lith-core",
+ "nix",
+ "parking_lot",
+ "tokio",
+]
+
+[[package]]
+name = "lith-dbus-export"
+version = "0.1.0"
+dependencies = [
  "aes",
  "cbc",
  "crypto-bigint",
  "getrandom 0.4.3",
  "hkdf",
  "lith",
- "lith-core",
- "nix",
+ "lith-dbus",
  "parking_lot",
  "sha2",
  "tokio",
@@ -2271,7 +2292,7 @@ dependencies = [
  "lith-barcode",
  "lith-core-napi",
  "lith-db-sqlite",
- "lith-dbus",
+ "lith-dbus-export",
  "lith-image",
  "lith-jni",
  "lith-presentation",

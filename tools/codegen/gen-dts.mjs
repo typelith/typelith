@@ -67,6 +67,17 @@ export function inlineReexports(dts, implFile, outDir, fileToSpecifier) {
   return chunks.join("");
 }
 
+/** `import * as a from "./x.js"; export { a };` of a module: the emitted declarations of that file as `export namespace a`. */
+function inlineNamespaces(dts, implFile, outDir) {
+  for (const [line, name, spec] of dts.matchAll(/^import \* as (\w+) from "(\.[^"]+)";\n/gm)) {
+    const list = `export { ${name} };\n`;
+    if (!dts.includes(list)) continue;
+    const emitted = readFileSync(join(outDir, relative(RUNTIME, resolve(dirname(implFile), spec)).replace(/\.js$/, ".d.ts")), "utf8");
+    dts = dts.replace(list, "").replace(line, () => `export namespace ${name} {\n${emitted.replace(/^export \{\};\n/m, "").replace(/^(export )?declare /gm, "$1").replace(/^(?=.)/gm, "  ")}}\n`);
+  }
+  return dts;
+}
+
 /** One module's emitted declaration file as the body of its `declare module` block. Anything internal is an error. */
 function moduleBlock(specifier, implFile, dts, fileToSpecifier) {
   const problems = [];
@@ -132,7 +143,7 @@ export async function generateModulesDts() {
     for (const [specifier, file] of impls.slice().sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
       const emitted = join(tmp, "out", relative(RUNTIME, file).replace(/\.ts$/, ".d.ts"));
       const dts = file.endsWith(".d.ts") ? readFileSync(file, "utf8")
-        : inlineReexports(readFileSync(emitted, "utf8"), file, join(tmp, "out"), fileToSpecifier);
+        : inlineNamespaces(inlineReexports(readFileSync(emitted, "utf8"), file, join(tmp, "out"), fileToSpecifier), file, join(tmp, "out"));
       const r = moduleBlock(specifier, file, dts, fileToSpecifier);
       problems.push(...r.problems);
       body += "\n" + r.text;

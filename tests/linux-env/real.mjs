@@ -18,7 +18,8 @@ const steps = [
   cargo('lapis-host xkb', '-p', 'lapis-host', '--lib', '--', '--include-ignored', 'xkb'),
   ...['linux_x11', 'linux_x11_fake', 'linux_wayland_window', 'linux_xim', 'linux_clipboard', 'linux_clipboard_wayland', 'linux_scheme', 'linux_scheme_late', 'atspi_daemon'].map(t =>
     cargo('lapis-host ' + t, '-p', 'lapis-host', '--test', t, '--', '--include-ignored', '--test-threads=1')),
-  ...['daemon', 'exports', 'fds', 'secret'].map(t => cargo('lith-dbus ' + t, '-p', 'lith-dbus', '--test', t, '--', '--include-ignored', '--test-threads=1')),
+  ...['daemon', 'exports', 'fds'].map(t => cargo('lith-dbus ' + t, '-p', 'lith-dbus', '--test', t, '--', '--include-ignored', '--test-threads=1')),
+  cargo('lith-dbus-export secret', '-p', 'lith-dbus-export', '--test', 'secret', '--', '--include-ignored', '--test-threads=1'),
 ];
 steps.push(['lapis-kit scroll-window', () => command(process.execPath, ['--no-warnings', 'packages/lapis-kit/test/scroll-window-e2e.mjs'], /^(PASS|FAIL|NOT RUN)\s+(.*)$/)]);
 steps.splice(3, 0, windowProbe('xvfb-e2e'), ...['idle-e2e', 'close-e2e', 'typing-e2e', 'rich-e2e'].map(windowProbe));

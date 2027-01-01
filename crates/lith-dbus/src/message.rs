@@ -41,7 +41,6 @@ pub struct Message {
     pub signature: String,
     pub unix_fds: Option<u32>,
     /// The descriptors travelling with the message (`h` body values index this list; `UNIX_FDS` is its length).
-    #[cfg(unix)]
     pub fds: Vec<crate::fd::Fd>,
     pub body: Vec<u8>,
     /// The byte order of `body` (always little-endian for a message built here).
@@ -79,7 +78,6 @@ impl Message {
     }
 
     /// Attaches the descriptors the body's `h` values index (sets `UNIX_FDS`).
-    #[cfg(unix)]
     pub fn with_fds(mut self, fds: Vec<crate::fd::Fd>) -> Self {
         self.unix_fds = if fds.is_empty() { None } else { Some(fds.len() as u32) };
         self.fds = fds;
@@ -276,8 +274,7 @@ impl Message {
 
     /// One received frame. A body that does not match its signature (dbus-daemon forwards an `h` beyond the descriptors
     /// sent) loses that message, not the connection: a reply becomes an error for its call, anything else is None.
-    #[cfg(unix)]
-    pub(crate) fn receive(buf: &[u8], fds: Vec<std::os::fd::OwnedFd>) -> Result<Option<Message>> {
+    pub(crate) fn receive(buf: &[u8], fds: Vec<crate::socket::OwnedFd>) -> Result<Option<Message>> {
         let mut m = Message::decode_header(buf)?;
         if let Err(bad) = m.check_body() {
             if m.reply_serial.is_none() { return Ok(None); }
@@ -291,8 +288,7 @@ impl Message {
     }
 
     /// Takes ownership only when the header accounts for every received descriptor.
-    #[cfg(unix)]
-    fn attach(mut self, fds: Vec<std::os::fd::OwnedFd>) -> Result<Message> {
+    fn attach(mut self, fds: Vec<crate::socket::OwnedFd>) -> Result<Message> {
         let n = self.unix_fds.unwrap_or(0) as usize;
         if fds.len() != n { return Err(Error::Wire(format!("the message announces {n} fds, {} arrived", fds.len()))); }
         self.fds = fds.into_iter().map(crate::fd::Fd::new).collect();

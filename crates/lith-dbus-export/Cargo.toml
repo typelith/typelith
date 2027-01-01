@@ -1,0 +1,29 @@
+[package]
+name = "lith-dbus-export"
+description = "lith:native:dbus: the entries that the DBusTransport of packages/bindgen-dbus calls, over lith-dbus (Linux)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+doctest = false
+
+# lith-prebuild has it on Linux only.
+[target.'cfg(target_os = "linux")'.dependencies]
+parking_lot.workspace = true
+tokio = { version = "1.54", default-features = false, features = ["time"] }
+lith = { path = "../lith", default-features = false, features = ["rt", "tokio"] }
+lith-dbus = { path = "../lith-dbus" }
+# The Secret Service
+aes = { version = "0.8", features = ["zeroize"] }
+cbc = { version = "0.1", features = ["zeroize"] }
+crypto-bigint = { version = "0.5", features = ["zeroize"] }
+getrandom = "0.4.3"
+hkdf = "0.12"
+sha2 = "0.10"
+zeroize = "1"
+
+[lints]
+workspace = true

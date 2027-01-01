@@ -1,4 +1,4 @@
-//! `lith:native:dbus` (feature `native`): the entry points the TS `DBusTransport` (`packages/bindgen-dbus`, the module's only
+//! `lith:native:dbus`: the entry points the TS `DBusTransport` (`packages/bindgen-dbus`, the module's only
 //! importer) performs a `lith bindgen dbus` member table through. Flat scalars and bytes only: the TS side keeps the
 //! member table, the proxy handles and the match bookkeeping.
 //!
@@ -10,27 +10,31 @@
 //! Signals go to a [`DBusListener`]'s Port (open only while the TS side has live matches, so the program can exit),
 //! with descriptor-bearing bodies claimed only after TS checks the subscription and signature.
 //!
-//! The user's staticlib must name this crate (`pub use lith_dbus;`, as `lith-prebuild` does on Linux), otherwise rustc
+//! The user's staticlib must name this crate (`pub use lith_dbus_export;`, as `lith-prebuild` does on Linux), otherwise rustc
 //! does not link it and the exports are dropped.
-use crate::bincode::{
+#![forbid(unsafe_code)]
+#![cfg(target_os = "linux")]
+pub mod secret;
+pub mod secret_service;
+
+use lith_dbus::bincode::{
     body_from_bincode_fds, body_to_bincode_fds, values_from_bincode, values_from_bincode_fds, values_to_bincode,
     values_to_bincode_fds,
 };
-use crate::blocking::blocking;
-use crate::exports::{Event, Exporter};
+use lith_dbus::blocking::blocking;
+use lith_dbus::exports::{Event, Exporter};
 use crate::secret::SecretSession;
-use crate::Fd;
-use crate::client::{Client, Reply};
-use crate::conn::{session_address, system_address};
-use crate::message::NO_REPLY_EXPECTED;
-use crate::wire::Value;
-use crate::{Error, Message};
+use lith_dbus::fd::Wake;
+use lith_dbus::Fd;
+use lith_dbus::client::{Client, Reply};
+use lith_dbus::conn::{session_address, system_address};
+use lith_dbus::message::NO_REPLY_EXPECTED;
+use lith_dbus::wire::Value;
+use lith_dbus::{Error, Message};
 use lith::{OwnedBytes, Pinned, Port, Scope, SysError};
-use nix::poll::{poll, PollFd, PollFlags, PollTimeout};
 use std::collections::hash_map::Entry;
 use std::collections::HashMap;
-use std::io::{Read, Write};
-use std::os::fd::{AsFd, OwnedFd};
+use std::os::fd::OwnedFd;
 use std::sync::atomic::{AtomicU32, Ordering};
 use parking_lot::Mutex;
 use std::sync::Arc;
@@ -67,7 +71,7 @@ fn envelope_of(e: &Error) -> Vec<u8> {
 }
 
 /// Stage unique non-zero FD IDs under `FDS` lock and publish them only after `encode` succeeds.
-fn with_staged_fds(has_fds: bool, encode: impl FnOnce(&mut dyn FnMut(&Fd) -> u32) -> crate::Result<Vec<u8>>) -> crate::Result<(Vec<u8>, Vec<u32>)> {
+fn with_staged_fds(has_fds: bool, encode: impl FnOnce(&mut dyn FnMut(&Fd) -> u32) -> lith_dbus::Result<Vec<u8>>) -> lith_dbus::Result<(Vec<u8>, Vec<u32>)> {
     if !has_fds {
         return Ok((encode(&mut |_| 0)?, Vec::new()));
     }
@@ -87,18 +91,18 @@ fn with_staged_fds(has_fds: bool, encode: impl FnOnce(&mut dyn FnMut(&Fd) -> u32
 }
 
 /// The reply's body as the Bincode-LE of `out` (the reply must carry exactly that signature), plus registered FD handles.
-fn reply_bincode_with_handles(reply: &Message, out: &str) -> crate::Result<(Vec<u8>, Vec<u32>)> {
+fn reply_bincode_with_handles(reply: &Message, out: &str) -> lith_dbus::Result<(Vec<u8>, Vec<u32>)> {
     if reply.signature != out {
         return Err(Error::Wire(format!("the reply's signature is \"{}\", the interface says \"{out}\"", reply.signature)));
     }
     with_staged_fds(!reply.fds.is_empty(), |reg| body_to_bincode_fds(out, &reply.body, reply.big_endian, &reply.fds, reg))
 }
 
-fn reply_bincode(reply: &Message, out: &str) -> crate::Result<Vec<u8>> {
+fn reply_bincode(reply: &Message, out: &str) -> lith_dbus::Result<Vec<u8>> {
     reply_bincode_with_handles(reply, out).map(|(body, _)| body)
 }
 
-fn values_bincode_with_handles(values: &[Value], fds: &[Fd]) -> crate::Result<(Vec<u8>, Vec<u32>)> {
+fn values_bincode_with_handles(values: &[Value], fds: &[Fd]) -> lith_dbus::Result<(Vec<u8>, Vec<u32>)> {
     if fds.is_empty() {
         return Ok((values_to_bincode(values)?, Vec::new()));
     }
@@ -106,7 +110,7 @@ fn values_bincode_with_handles(values: &[Value], fds: &[Fd]) -> crate::Result<(V
 }
 
 /// `timeout_ms` 0: wait as long as the other side takes (a call may be waiting for a person).
-async fn settle(client: &Client, timeout_ms: u32, reply: crate::Result<Reply>, out: impl FnOnce(Message) -> crate::Result<Vec<u8>>) -> Vec<u8> {
+async fn settle(client: &Client, timeout_ms: u32, reply: lith_dbus::Result<Reply>, out: impl FnOnce(Message) -> lith_dbus::Result<Vec<u8>>) -> Vec<u8> {
     let result = match reply {
         Ok(r) if timeout_ms == 0 => r.await.and_then(out),
         Ok(r) => match tokio::time::timeout(std::time::Duration::from_millis(timeout_ms.into()), r).await {
@@ -129,8 +133,6 @@ async fn settle(client: &Client, timeout_ms: u32, reply: crate::Result<Reply>, o
 // sends stays in the table (the message carries a duplicate of it) until it is closed.
 static FDS: std::sync::LazyLock<Mutex<HashMap<u32, Fd>>> = std::sync::LazyLock::new(Default::default);
 static NEXT_FD: AtomicU32 = AtomicU32::new(1);
-/// What wakes the reads of a handle: a byte nobody takes, written when it is closed.
-type Wake = Arc<(std::io::PipeReader, std::io::PipeWriter)>;
 static READING: std::sync::LazyLock<Mutex<HashMap<u32, Wake>>> = std::sync::LazyLock::new(Default::default);
 
 fn next_free_fd_id(table: &HashMap<u32, Fd>, reserved: &[(u32, Fd)]) -> Option<u32> {
@@ -143,7 +145,7 @@ fn next_free_fd_id(table: &HashMap<u32, Fd>, reserved: &[(u32, Fd)]) -> Option<u
     None
 }
 
-fn fd_register(fd: &Fd) -> crate::Result<u32> {
+fn fd_register(fd: &Fd) -> lith_dbus::Result<u32> {
     let mut table = FDS.lock();
     let id = next_free_fd_id(&table, &[]).ok_or_else(|| Error::Invalid("fd handle table exhausted".into()))?;
     table.insert(id, fd.clone());
@@ -160,20 +162,20 @@ fn unregister_fds(ids: &[u32]) {
     }
 }
 
-fn fd_lookup(id: u32) -> crate::Result<Fd> {
+fn fd_lookup(id: u32) -> lith_dbus::Result<Fd> {
     FDS.lock().get(&id).cloned().ok_or_else(|| Error::Invalid(format!("no fd handle {id}")))
 }
 
-fn single_value(signature: &str, mut values: Vec<Value>) -> crate::Result<Value> {
+fn single_value(signature: &str, mut values: Vec<Value>) -> lith_dbus::Result<Value> {
     if values.len() != 1 { return Err(Error::Invalid(format!("a property is one value, \"{signature}\" is not"))); }
     Ok(values.pop().unwrap())
 }
 
-fn property_value(signature: &str, body: &[u8]) -> crate::Result<Value> {
+fn property_value(signature: &str, body: &[u8]) -> lith_dbus::Result<Value> {
     single_value(signature, values_from_bincode(signature, body)?)
 }
 
-fn property_value_fds(signature: &str, body: &[u8]) -> crate::Result<(Value, Vec<Fd>)> {
+fn property_value_fds(signature: &str, body: &[u8]) -> lith_dbus::Result<(Value, Vec<Fd>)> {
     let (values, fds) = values_from_bincode_fds(signature, body, &mut fd_lookup)?;
     Ok((single_value(signature, values)?, fds))
 }
@@ -294,7 +296,7 @@ impl DBusConnection {
 
 impl DBusConnection {
     async fn change_match(self, member: &str, rule: String) -> Result<Vec<u8>, SysError> {
-        use crate::conn::{BUS_NAME, BUS_PATH};
+        use lith_dbus::conn::{BUS_NAME, BUS_PATH};
         let reply = Message::method_call(Some(BUS_NAME), BUS_PATH, Some(BUS_NAME), member)
             .with_values(&[Value::Str(rule)]).map(|m| self.client.call(m));
         Ok(settle(&self.client, 0, reply, |_| Ok(Vec::new())).await)
@@ -345,7 +347,7 @@ impl PendingSignals {
     pub fn finish(&mut self, ticket: u32) { self.messages.remove(&ticket); }
 
     // Each matching subscriber gets independently closeable handles.
-    pub fn claim(&self, ticket: u32) -> crate::Result<Vec<u8>> {
+    pub fn claim(&self, ticket: u32) -> lith_dbus::Result<Vec<u8>> {
         let m = self.messages.get(&ticket).ok_or_else(|| Error::Invalid("expired signal".into()))?;
         reply_bincode(m, &m.signature)
     }
@@ -434,9 +436,9 @@ impl DBusFd {
 
     /// A pipe: the read handle in the low 32 bits, the write handle in the high ones.
     pub fn pipe() -> Result<u64, SysError> {
-        let (r, w) = std::io::pipe().map_err(|e| fd_failure("pipe", e))?;
-        let rh = fd_register(&Fd::new(OwnedFd::from(r))).map_err(failure)?;
-        let wh = match fd_register(&Fd::new(OwnedFd::from(w))) {
+        let (r, w) = Fd::pipe().map_err(failure)?;
+        let rh = fd_register(&r).map_err(failure)?;
+        let wh = match fd_register(&w) {
             Ok(id) => id,
             Err(e) => {
                 unregister_fds(&[rh]);
@@ -450,7 +452,6 @@ impl DBusFd {
     /// when the handle is closed meanwhile.
     pub async fn read(handle: u32, max: u32) -> Result<Vec<u8>, SysError> {
         let fd = fd_lookup(handle).map_err(failure)?;
-        let file = fd.try_clone().map_err(failure)?;
         let wake = {
             // under the table's lock, so a close either finds this wake or has already removed the handle
             let fds = FDS.lock();
@@ -459,32 +460,16 @@ impl DBusFd {
             }
             match READING.lock().entry(handle) {
                 Entry::Occupied(e) => e.get().clone(),
-                Entry::Vacant(e) => e.insert(Arc::new(std::io::pipe().map_err(|e| fd_failure("pipe", e))?)).clone(),
+                Entry::Vacant(e) => e.insert(Wake::new().map_err(failure)?).clone(),
             }
         };
-        blocking(move || {
-            let mut ready = [PollFd::new(file.as_fd(), PollFlags::POLLIN), PollFd::new(wake.0.as_fd(), PollFlags::POLLIN)];
-            while let Err(e) = poll(&mut ready, PollTimeout::NONE) {
-                if e != nix::errno::Errno::EINTR {
-                    return Err(fd_failure("poll", e.into()));
-                }
-            }
-            if ready[1].any() == Some(true) {
-                return Err(failure(Error::Invalid(format!("fd handle {handle} was closed while it was read"))));
-            }
-            let mut buf = vec![0u8; max as usize];
-            let n = std::fs::File::from(file).read(&mut buf).map_err(|e| fd_failure("read", e))?;
-            buf.truncate(n);
-            Ok(buf)
-        })
-        .await
+        blocking(move || fd.read(max as usize, &wake).map_err(failure)).await
     }
 
     /// Writes all of `data`.
     pub async fn write(handle: u32, data: Vec<u8>) -> Result<(), SysError> {
         let fd = fd_lookup(handle).map_err(failure)?;
-        let file = fd.try_clone().map_err(failure)?;
-        blocking(move || std::fs::File::from(file).write_all(&data).map_err(|e| fd_failure("write", e))).await
+        blocking(move || fd.write(&data).map_err(failure)).await
     }
 
     /// Forgets the handle and closes the descriptor (once no message still holds it).
@@ -494,7 +479,7 @@ impl DBusFd {
             return Err(failure(Error::Invalid(format!("no fd handle {handle}"))));
         }
         if let Some(wake) = READING.lock().remove(&handle) {
-            (&wake.1).write_all(&[0]).map_err(|e| fd_failure("close", e))?;
+            wake.wake().map_err(failure)?;
         }
         Ok(())
     }
@@ -578,14 +563,14 @@ pub struct DBusExporter {
     poster: Arc<Mutex<Option<Port<DBusExportEvent>>>>,
 }
 
-fn event_body_with_handles(result: crate::Result<(Vec<u8>, Vec<u32>)>) -> (OwnedBytes, String, Vec<u32>) {
+fn event_body_with_handles(result: lith_dbus::Result<(Vec<u8>, Vec<u32>)>) -> (OwnedBytes, String, Vec<u32>) {
     match result {
         Ok((b, handles)) => (OwnedBytes::from_vec(b), String::new(), handles),
         Err(e) => (OwnedBytes::from_vec(Vec::new()), e.to_string(), Vec::new()),
     }
 }
 
-fn event_body(result: crate::Result<Vec<u8>>) -> (OwnedBytes, String) {
+fn event_body(result: lith_dbus::Result<Vec<u8>>) -> (OwnedBytes, String) {
     let (b, err, _) = event_body_with_handles(result.map(|v| (v, Vec::new())));
     (b, err)
 }
@@ -672,7 +657,7 @@ impl DBusExporter {
     pub fn emit(this: Pinned<DBusExporter>, scope: &mut Scope<'_>, path: String, interface: String, name: String, signature: String, body: Vec<u8>) -> lith::Result<()> {
         let ex = exporter(this, scope)?;
         let sent = body_from_bincode_fds(&signature, &body, &mut fd_lookup).and_then(|(wire, fds)| {
-            let values = crate::wire::decode_body(&signature, &wire, false)?;
+            let values = lith_dbus::wire::decode_body(&signature, &wire, false)?;
             ex.emit(&path, &interface, &name, &values, fds)
         });
         sent.map_err(|e| failure(e).into())
@@ -685,11 +670,11 @@ impl DBusExporter {
         let ex = exporter(this, scope)?;
         let done = if ok {
             body_from_bincode_fds(&output, &body, &mut fd_lookup).and_then(|(wire, fds)| {
-                let values = crate::wire::decode_body(&output, &wire, false)?;
+                let values = lith_dbus::wire::decode_body(&output, &wire, false)?;
                 ex.complete(id as u64, Ok(values), fds)
             })
         } else {
-            ex.complete(id as u64, Err(crate::server::MethodError::new(&error_name, message)), Vec::new())
+            ex.complete(id as u64, Err(lith_dbus::server::MethodError::new(&error_name, message)), Vec::new())
         };
         done.map_err(|e| failure(e).into())
     }
@@ -705,4 +690,23 @@ impl DBusExporter {
         }
         Ok(())
     }
+}
+
+#[test]
+fn a_signal_gives_each_subscriber_handles_of_its_own() {
+    let fd = Fd::pipe().unwrap().1;
+    let signal = Message::signal("/o", "a.b", "Ready").with_values(&[Value::Fd(0)]).unwrap().with_fds(vec![fd.clone()]);
+    let mut pending = PendingSignals::default();
+    let ticket = pending.post(signal.clone()).ticket;
+    let handle = || u32::from_le_bytes(pending.claim(ticket).unwrap().try_into().unwrap());
+    let (first, second) = (handle(), handle());
+    assert_ne!(first, second);
+    for id in [first, second] { assert!(DBusFd::close(id).is_ok()); }
+    pending.finish(ticket);
+    assert!(pending.claim(ticket).is_err());
+    let ignored = pending.post(signal);
+    pending.finish(ignored.ticket);
+    assert_eq!(std::sync::Arc::strong_count(&fd.0), 1, "unmatched dispatch retained its descriptor");
+    drop(pending);
+    assert_eq!(std::sync::Arc::strong_count(&fd.0), 1, "unmatched signal registered a global handle");
 }
