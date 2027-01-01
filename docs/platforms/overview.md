@@ -83,7 +83,7 @@ Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An
 | media-library/manage | yes | none | planned | no | planned | none |
 | nfc | yes | no | planned | none | planned | yes |
 | notifications | yes | yes | yes | yes | planned | partial |
-| notifications/alarm | yes | no | planned | no | planned | none |
+| notifications/alarm | yes | no | planned | yes | planned | none |
 | notifications/foreground | yes | none | none | none | none | none |
 | notifications/push | no | none | planned | no | planned | yes |
 | passkeys | yes | none | yes | no | planned | yes |
@@ -174,6 +174,10 @@ Also:
 - macOS `storekit`, `notifications` and the full calendar and contacts permissions need an application bundle and fail with `BUNDLE_REQUIRED` otherwise.
 - On macOS, `device/power` reports the internal battery as a fraction. External power counts as charging even at full charge. Both battery fields are `null` without an internal battery. `watchPower` follows Foundation thermal and power state notifications and IOKit power source notifications. If the latter cannot be registered it checks every 30 seconds until closed. `keepAwake` prevents idle display sleep.
 - On macOS, `device/network` reports a satisfied path as `unknown` because the system gives no internet validation result. An expensive or constrained path is metered. `watchDefaultNetwork` compares the first interface and the gateways without asking for location access. Two Wi-Fi networks with the same interface and gateways can look alike.
+- macOS `storekit`, `notifications`, `notifications/alarm` and the full calendar and contacts permissions need an application bundle and fail with `BUNDLE_REQUIRED` otherwise.
+- On macOS, `scheduleExact` needs notification permission. It uses the seconds remaining until the requested instant, so changing the time zone does not move the alarm. An alarm does not wake a sleeping Mac. The notice arrives when the Mac wakes.
+- Immediate and scheduled notices on macOS share identifiers. A new request replaces a pending request with the same id. `cancelExact` removes only a pending request. `cancel` also removes a delivered notice.
+- On macOS, a custom icon, inline reply, ongoing notice or progress bar gives `UNSUPPORTED_OPTION`. A low importance channel is silent.
 
 ## Platform toolkits
 

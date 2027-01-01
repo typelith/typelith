@@ -19,7 +19,7 @@ export interface Notice {
    * 10 lines; the rest is cut off without a mark. Other makers' versions of the system were not measured. So a pressed button does not mean that
    * the text was read: let the notice open the application for anything the user has to read before agreeing. */
   body?: string;
-  /** A PNG. Android draws only its shape (transparency) in the status bar and beside the notice; without one it shows the system's "information" icon. */
+  /** A PNG. macOS shows the application icon only and refuses another (UNSUPPORTED_OPTION). Android draws only its shape (transparency) in the status bar and beside the notice; without one it shows the system's "information" icon. */
   icon?: Source;
   channelId?: string;
   actions?: readonly {
@@ -68,7 +68,9 @@ export declare function interactions(options?: InteractionOptions): Promise<Feed
  * When false, say in the notice that the answer is given in the application. */
 export declare function canRequireAuthentication(): Promise<boolean>;
 
-// /alarm: Android only so far (NOT_IMPLEMENTED on iOS, macOS, Windows and Linux; UNSUPPORTED_OS on the Web). Check SCHEDULE_EXACT_ALARM, re-register at boot, never downgrade.
+// /alarm: Android and macOS (NOT_IMPLEMENTED on iOS, Windows and Linux, UNSUPPORTED_OS on the Web).
+// Android checks SCHEDULE_EXACT_ALARM and re-registers at boot. A sleeping Mac delivers the notice when it wakes.
+// A time that has passed is delivered at once.
 // scheduleExact rejects with PERMISSION_DENIED while exact alarms or notifications are not allowed: ask for the latter with requestPermission().
 export declare function canScheduleExactAlarms(): Promise<boolean>;
 export declare function scheduleExact(notice: Notice, epochMs: number): Promise<void>;

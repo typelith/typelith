@@ -1,6 +1,9 @@
 // Contract values ↔ org.freedesktop.Notifications (Desktop Notifications Specification 1.2); no bus, unit-tested.
 import type { DBusValue } from "@typelith/bindgen-dbus/codec";
 import type { Channel, Notice } from "../contract.d.ts";
+import { buttonId, buttonKey } from "./actions.js";
+
+const DEFAULT_ACTION = "default";
 
 /** Channel importance → the `urgency` hint: 0 low, 1 normal, 2 critical. */
 export function urgencyOf(importance: Channel["importance"]): number {
@@ -24,16 +27,15 @@ export function bodyFor(body: string, capabilities: readonly string[]): string {
 
 /**
  * The flat [key, label, …] list of Notify. "default" (an empty label, not shown as a button) is the click on the notice
- * itself; the contract's actions follow with their own ids. A reply placeholder has no spec equivalent: the action is a
- * plain button and its Interaction carries reply null.
+ * itself. A reply placeholder has no spec equivalent. Its button sends an interaction with a null reply.
  */
 export function actionList(actions: Notice["actions"]): string[] {
-  const list = ["default", ""];
-  for (const a of actions ?? []) list.push(a.id, a.title.toWellFormed());
+  const list = [DEFAULT_ACTION, ""];
+  for (const a of actions ?? []) list.push(buttonKey(a.id, [DEFAULT_ACTION]), a.title.toWellFormed());
   return list;
 }
 
 /** ActionInvoked key → Interaction.actionId: the default action is the notice itself (null). */
 export function actionIdOf(key: string): string | null {
-  return key === "default" ? null : key;
+  return key === DEFAULT_ACTION ? null : buttonId(key);
 }

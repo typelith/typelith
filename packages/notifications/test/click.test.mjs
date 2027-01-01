@@ -1,11 +1,53 @@
 // Which clicks bring the window to the front (src/host/click.ts, Linux and Windows). packages/window/test/linux-activate.test.mjs does it on real desktops.
+// @requires-archives
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { cpSync, mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import "../../host-node/src/ts-loader.mjs";
+import { buildProgram, runProgram } from "../../compiler/test/support/build-program.mjs";
 
 // The built lapis, so this is the instance `@lapisui/core/window-runtime` resolves to.
 const { WindowLifecycle, surfaceOwners } = await import("../../lapis/dist/host/window/window-lifecycle.js");
 const { clicked, hasWindow, manual, watchWindow } = await import("../src/host/click.ts");
+
+test("window integration uses the application's copy of core", () => {
+  const notifications = JSON.parse(readFileSync(resolve(import.meta.dirname, "../package.json")));
+  const clipboard = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../clipboard/package.json")));
+  for (const manifest of [notifications, clipboard]) {
+    assert.equal(manifest.peerDependencies["@lapisui/core"], "workspace:*");
+    assert.equal(manifest.dependencies?.["@lapisui/core"], undefined);
+    assert.equal(manifest.optionalDependencies?.["@lapisui/core"], undefined);
+  }
+  assert.equal(notifications.peerDependenciesMeta["@lapisui/core"].optional, true);
+  assert.notEqual(clipboard.peerDependenciesMeta?.["@lapisui/core"]?.optional, true);
+});
+
+test("a program without core builds and handles clicks without a window", () => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), "notice-"));
+  const scope = join(dir.path, "node_modules/@lapisui");
+  mkdirSync(scope, { recursive: true });
+  symlinkSync(resolve(import.meta.dirname, "../../lapis-capability-types"), join(scope, "capability-types"), "junction");
+  cpSync(resolve(import.meta.dirname, "../package.json"), join(dir.path, "package.json"));
+  cpSync(resolve(import.meta.dirname, "../src/host"), join(dir.path, "src/host"), { recursive: true });
+  const fromHost = createRequire(join(dir.path, "src/host/click.ts"));
+  assert.throws(() => fromHost.resolve("@lapisui/core/window-runtime"), { code: "MODULE_NOT_FOUND" });
+  writeFileSync(join(dir.path, "main.ts"), `
+    import { clicked, hasWindow, watchWindow } from "./src/host/click.js";
+    watchWindow(() => { throw new Error("no window to close"); });
+    clicked(null, {});
+    console.log(hasWindow());
+  `);
+  const project = join(dir.path, "tsconfig.json"), exe = join(dir.path, process.platform === "win32" ? "click.exe" : "click");
+  writeFileSync(project, JSON.stringify({
+    extends: resolve(import.meta.dirname, "../../tsconfig/tsconfig.json"),
+    compilerOptions: { lib: ["esnext", "lith.web", "lith"] }, files: ["main.ts"],
+  }));
+  buildProgram(["--project", project, "--jobs", "4", "-o", exe]);
+  assert.equal(runProgram(exe).trim(), "false");
+});
 
 function open() {
   const lifecycle = new WindowLifecycle(), asked = [];

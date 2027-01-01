@@ -18,7 +18,7 @@ const entries = {
 const implemented = {
   linux: { "audio/index": null, "biometrics/index": null, "notifications/index": null, "camera/index": null, "bluetooth/index": null, "location/index": null, "location/background": "UNSUPPORTED_OS" },
   // Swift bindings, covered on a Mac by packages/bindgen-darwin/test/packages.test.mjs
-  macos: { "biometrics/index": null, "notifications/index": null, "location/index": null, "bluetooth/index": null },
+  macos: { "biometrics/index": null, "notifications/index": null, "notifications/alarm": null, "location/index": null, "bluetooth/index": null },
   windows: { "biometrics/index": null, "notifications/index": null },
   android: {
     "biometrics/index": null, "notifications/index": null, "notifications/alarm": null, "notifications/foreground": null,
@@ -37,7 +37,7 @@ const none_ = {
   "notifications/push": ["linux"],
 };
 const unwritten_ = {
-  "notifications/alarm": ["ios", "macos", "darwin", "windows", "linux"],
+  "notifications/alarm": ["ios", "darwin", "windows", "linux"],
   "notifications/push": ["ios", "macos", "darwin", "android", "windows"],
 };
 

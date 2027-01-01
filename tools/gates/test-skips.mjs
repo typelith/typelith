@@ -32,6 +32,7 @@ const ENVIRONMENT = [
   /^NOT RUN: changing power and Wi-Fi on a Mac requires manual testing$/,
   /^NOT RUN: Touch ID requires a person to cancel and approve prompts$/,
   /^NOT RUN: keychain access requires a person to approve the updated application$/,
+  /^NOT RUN: macOS notification delivery needs a person to grant permission and press a button$/,
   // A user namespace, to mount a file system as noexec: some hosts and containers forbid it
   /^NOT RUN: a user cannot mount a noexec file system here\b/,
   // A build for the other architecture: its libc, its archive (tools/build/linux-sysroot.mjs)

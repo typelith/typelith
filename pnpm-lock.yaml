@@ -606,6 +606,9 @@ importers:
       '@lapisui/capability-types':
         specifier: workspace:*
         version: link:../lapis-capability-types
+      '@lapisui/core':
+        specifier: workspace:*
+        version: link:../lapis
       '@typelith/bindgen-android':
         specifier: workspace:*
         version: link:../bindgen-android
@@ -621,10 +624,6 @@ importers:
       '@typelith/bindgen-windows':
         specifier: workspace:*
         version: link:../bindgen-windows
-    optionalDependencies:
-      '@lapisui/core':
-        specifier: workspace:*
-        version: link:../lapis
 
   packages/os-tester: {}
 

@@ -37,6 +37,13 @@ test("channel importance, markup and actions map onto the Desktop Notifications 
   assert.equal(actionIdOf("open"), "open");
 });
 
+test("a button called default is distinct from a click on the notice and from an escaped id", () => {
+  const ids = ["default", ":default", "::default", "open"];
+  const keys = actionList(ids.map(id => ({ id, title: "Go" }))).filter((_, i) => i % 2 === 0);
+  assert.equal(new Set(keys).size, ids.length + 1);
+  assert.deepEqual(keys.map(actionIdOf), [null, ...ids]);
+});
+
 const skip = sessionSkip(["notifications"]);
 
 test("without a notification server every entry point is a typed UNSUPPORTED_OS", { skip: sessionSkip([]) }, async () => {
@@ -164,7 +171,7 @@ test("a notice the server has closed is forgotten: its id is neither replaced no
       const match = async () => ({ close: async () => {} });
       export const Notifications = { proxy: () => ({
         async getServerInformation() {}, async getCapabilities() { return []; },
-        async notify(app, replaces) { state.notified.push(replaces); return replaces || ++state.next; },
+        async notify(app, replaces, icon, title, body, actions) { state.actions = actions; state.notified.push(replaces); return replaces || ++state.next; },
         onActivationToken: match,
         async onActionInvoked(handler) { state.invoked = handler; return match(); },
         async onNotificationClosed(handler) { state.closed = handler; return match(); },
@@ -178,10 +185,12 @@ test("a notice the server has closed is forgotten: its id is neither replaced no
   await host.show({ id: "a", title: "1" });
   state.closed(1, 2);
   state.invoked(1, "default"); // the server may have handed the id to another application
-  await host.show({ id: "a", title: "2" });
+  await host.show({ id: "a", title: "2", actions: [{ id: "default", title: "Go" }] });
   assert.deepEqual(state.notified, [0, 0]);
   state.invoked(2, "default");
   assert.equal((await feed[Symbol.asyncIterator]().next()).value.deliveryId, "2:0");
+  state.invoked(2, state.actions[2]);
+  assert.equal((await feed[Symbol.asyncIterator]().next()).value.actionId, "default");
 });
 
 test("window-backed listener detaches D-Bus matches once NotificationClosed empties active notices", async () => {
