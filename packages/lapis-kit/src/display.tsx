@@ -1,5 +1,5 @@
 import * as P from '@lapisui/primitives';
-import { Icon, View, Image, Text, type ImageProps, type ScrollProps, type SwipeOptions, type TextProps, type ViewProps, type Child, type ClassValue } from '@lapisui/core';
+import { Icon, Show, View, Image, Text, type ImageProps, type ScrollProps, type SwipeOptions, type TextProps, type ViewProps, type Child, type ClassValue } from '@lapisui/core';
 import type { PropsOf } from './props.js';
 import { part } from './overrides.js';
 
@@ -39,7 +39,7 @@ export interface ScrollAreaProps extends ScrollProps {}
 /** With a scrollbar over its right edge (a browser shows its own). */
 export const ScrollArea = (p: ScrollProps): Child => <P.ScrollArea {...p} class={[part('scroll'), p.class]}>
   {p.children}
-  {!p.horizontal && <P.ScrollArea.Scrollbar class={part('scrollbar')}><P.ScrollArea.Thumb class={part('scrollbar-thumb')} /></P.ScrollArea.Scrollbar>}
+  <Show when={!p.horizontal}><P.ScrollArea.Scrollbar class={part('scrollbar')}><P.ScrollArea.Thumb class={part('scrollbar-thumb')} /></P.ScrollArea.Scrollbar></Show>
 </P.ScrollArea>;
 export interface SwipeableProps extends ViewProps, SwipeOptions {}
 export const Swipeable: typeof P.Swipeable = (p: PropsOf<typeof P.Swipeable>): Child => <P.Swipeable {...p} class={[part('swipe'), p.class]} />;

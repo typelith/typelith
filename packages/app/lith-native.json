@@ -55,6 +55,18 @@
         ]
       }
     },
+    "src/gen/macos.gen.ts": {
+      "platform": "macos",
+      "module": "LapisAppServices",
+      "requires": {
+        "swiftSources": [
+          "src/gen/swift/LapisAppServices.gen.swift"
+        ],
+        "swiftModules": [
+          "LapisAppServices=bindgen/darwin/AppServices.swift"
+        ]
+      }
+    },
     "src/gen/windows.gen.ts": {
       "platform": "windows",
       "module": "win32",

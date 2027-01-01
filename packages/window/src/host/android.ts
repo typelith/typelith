@@ -1,6 +1,6 @@
 // Android (@lapisui/window): the Lapis surface lifecycle (@lapisui/core/window-runtime) owns closing, as on every native platform: Back asks
 // the guards, and a closed window finishes the Activity. LapisWindow (crates/lapis-host/android) adds the title, FLAG_SECURE and
-// focus / blur / resize. An application has one window: openWindow is NOT_IMPLEMENTED until a second Activity can show a surface.
+// focus / blur / resize.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { queuedFeed } from "@lapisui/capability-types/feed";
@@ -65,10 +65,3 @@ export function currentWindow(): Contract.AppWindow {
   };
 }
 currentWindow satisfies typeof Contract.currentWindow;
-
-export async function openWindow(): Promise<never> {
-  throw new PlatformError("NOT_IMPLEMENTED", "a second window");
-}
-openWindow satisfies typeof Contract.openWindow;
-
-export const asDesktopWindow: typeof Contract.asDesktopWindow = () => null;

@@ -1,9 +1,10 @@
 {
   "name": "@lapisui/device",
-  "private": true,
   "version": "0.0.0",
   "license": "MPL-2.0",
   "type": "module",
+  "description": "Battery, thermal and network status and wake locks for Lapis UI programs",
+  "files": ["src", "lith-native.json"],
   "lith": { "ffi": true },
   "exports": {
     ".": "./src/index.ts",
@@ -13,7 +14,7 @@
   "imports": {
     "#host/power": {
       "lith-ios": "./src/host/power/unimplemented.ts",
-      "lith-macos": "./src/host/power/unimplemented.ts",
+      "lith-macos": "./src/host/power/macos.ts",
       "lith-android": "./src/host/power/android.ts",
       "lith-windows": "./src/host/power/windows.ts",
       "lith-linux": "./src/host/power/linux.ts",
@@ -22,7 +23,7 @@
     },
     "#host/network": {
       "lith-ios": "./src/host/network/unimplemented.ts",
-      "lith-macos": "./src/host/network/unimplemented.ts",
+      "lith-macos": "./src/host/network/macos.ts",
       "lith-android": "./src/host/network/android.ts",
       "lith-windows": "./src/host/network/windows.ts",
       "lith-linux": "./src/host/network/linux.ts",
@@ -34,6 +35,7 @@
     "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
     "@typelith/bindgen-android": "workspace:*",
+    "@typelith/bindgen-darwin": "workspace:*",
     "@typelith/bindgen-dbus": "workspace:*",
     "@typelith/bindgen-windows": "workspace:*"
   },

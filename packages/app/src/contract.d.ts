@@ -28,7 +28,7 @@ export declare function dirs(): Promise<AppDirs | null>;
  * of components (`content:`, `intent:`) are UNSUPPORTED_OPTION on every platform, as is what is no URL. Own schemes of other applications open: check
  * a URL that comes from someone else before passing it on. */
 export declare function openUrl(url: string): Promise<boolean>;
-/** UNSUPPORTED_OS where there is no per-application settings page: Windows, Linux and the Web. */
+/** UNSUPPORTED_OS where there is no per-application settings page: Windows, Linux, macOS and the Web. */
 export declare function openSettings(): Promise<"accepted" | "declined">;
 export declare function setBadge(count: number | null): Promise<void>;
 export declare function revealFile(pathOrFile: string | Source): Promise<void>;
@@ -37,7 +37,7 @@ export declare function revealFile(pathOrFile: string | Source): Promise<void>;
 export declare function deepLinks(opts: Consumer & { start?: "pending" | "live" }): Feed<DeepLink & { ack(): Promise<void> }>;
 /** On Android other applications offer this one as a share target only for the `shareTypes` of lapis.app.json (`["image/*"]`). */
 export declare function openItems(opts: Consumer): Feed<OpenItems>;
-/** On Linux and Windows a scope gives the application an independent instance per resource. */
+/** On Linux, macOS and Windows a scope gives the application an independent instance per resource. */
 export declare function acquireSingleInstance(opts?: { args?: readonly string[]; scope?: string }): Promise<Instance>;
 export declare function autostartStatus(): Promise<AutostartStatus>;
 export declare function setAutostart(enabled: boolean, opts?: { args?: readonly string[] }): Promise<AutostartStatus>;

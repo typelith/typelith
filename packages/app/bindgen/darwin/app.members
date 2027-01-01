@@ -1,0 +1,6 @@
+Application=identifier,bundled,temporaryDirectory,supportDirectory,cacheDirectory,currentLocale
+LocaleObserver=init
+Completion=init
+LoginItem=status,register,unregister
+Desktop=badge,reveal,dialog,review
+LaunchObserver=init,take

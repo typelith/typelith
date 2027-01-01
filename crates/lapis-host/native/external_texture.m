@@ -20,7 +20,7 @@ typedef struct {
     simd_float4 aperture; // top-left texel origin and size
     simd_float4 range;    // y, cbcr scales and offsets
     simd_float4 matrix;   // Kr, Kb and chroma siting offset in luma pixels
-    simd_uint4 color;     // transfer, primaries, clockwise quarters, straight alpha
+    simd_uint4 color;     // transfer, primaries, clockwise quarters, straight alpha and cover flags
 } ExternalColor;
 
 @interface ExternalFrameLease : NSObject {
@@ -143,7 +143,7 @@ static BOOL describe(CVPixelBufferRef b, ExternalColor *c, MTLPixelFormat format
 static LithExternalStatus publish(void *surface, uint32_t slot,
         CVPixelBufferRef buffer, const LithExternalFrameInfo *info) {
     if (!surface || !buffer || !info || info->struct_size<sizeof *info || info->abi_version!=1 ||
-        info->clockwise_quarters>3 || (info->flags & ~7u)) return LithExternalInvalid;
+        info->clockwise_quarters>3 || (info->flags & ~15u)) return LithExternalInvalid;
     DarwinPresenter *p = LDPSurface((__bridge CAMetalLayer *)surface);
     ExternalTextureSlots *slots = slotsFor(p);
     uint64_t generation = LDPAcquire(p);
@@ -162,7 +162,7 @@ static LithExternalStatus publish(void *surface, uint32_t slot,
     lease->revision = info->producer_revision;
     lease->timestamp = info->timestamp_ns;
     lease->color.color.z = info->clockwise_quarters;
-    lease->color.color.w = !!(info->flags & LithExternalStraightAlpha);
+    lease->color.color.w = (info->flags & (LithExternalStraightAlpha | LithExternalCover)) >> 2;
     MTLPixelFormat formats[2] = {0};
     if (!describe(buffer,&lease->color,formats)) return LithExternalUnsupported;
     for (int i=0; i<2 && formats[i]; ++i) {

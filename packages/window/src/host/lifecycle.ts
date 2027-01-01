@@ -2,8 +2,6 @@ import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed, type UserAction } from "@lapisui/capability-types";
 import { currentLifecycle, type WindowLifecycle } from "@lapisui/core/window-runtime";
 
-export function fail(): never { throw new PlatformError("NOT_IMPLEMENTED"); }
-
 /** The window of the running surface. */
 export function mounted(): WindowLifecycle {
   const window = currentLifecycle();
@@ -58,10 +56,3 @@ export function events(window: WindowLifecycle): Feed<Contract.WindowEvent> {
     },
   };
 }
-
-export async function openWindow(): Promise<never> { return fail(); }
-/** Null: no platform has these methods yet. */
-export function asDesktopWindow(): null { return null; }
-
-openWindow satisfies typeof Contract.openWindow;
-asDesktopWindow satisfies typeof Contract.asDesktopWindow;

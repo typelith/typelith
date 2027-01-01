@@ -2,8 +2,9 @@
   "name": "@lapisui/notifications",
   "version": "0.0.0",
   "license": "MPL-2.0",
-  "private": true,
   "type": "module",
+  "description": "Local notifications, action buttons and scheduled alarms for Lapis UI programs",
+  "files": ["src", "lith-native.json"],
   "lith": { "ffi": true },
   "exports": {
     ".": "./src/index.ts",
@@ -19,10 +20,17 @@
     "@typelith/bindgen-dbus": "workspace:*",
     "@typelith/bindgen-windows": "workspace:*"
   },
-  "optionalDependencies": {
+  "peerDependencies": {
     "@lapisui/core": "workspace:*"
   },
+  "peerDependenciesMeta": {
+    "@lapisui/core": { "optional": true }
+  },
   "imports": {
+    "#window-runtime": {
+      "import": "@lapisui/core/window-runtime",
+      "default": "./src/host/no-window.ts"
+    },
     "#host": {
       "lith-ios": "./src/host/unimplemented.ts",
       "lith-macos": "./src/host/macos.ts",
@@ -35,7 +43,7 @@
     },
     "#host/alarm": {
       "lith-ios": "./src/host/alarm/unimplemented.ts",
-      "lith-macos": "./src/host/alarm/unimplemented.ts",
+      "lith-macos": "./src/host/alarm/macos.ts",
       "lith-darwin": "./src/host/alarm/unimplemented.ts",
       "lith-android": "./src/host/alarm/android.ts",
       "lith-windows": "./src/host/alarm/unimplemented.ts",

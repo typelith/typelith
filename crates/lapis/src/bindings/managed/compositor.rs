@@ -449,7 +449,7 @@ impl LapisCompositor {
     }
     /// The window's title. False without a window, and where `@lapisui/window` sets it through the platform itself.
     pub fn set_title(&self, title: String) -> bool {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         if let Some(session) = &self.session { return session.set_title(&title); }
         let _ = title;
         false
@@ -465,7 +465,7 @@ impl LapisCompositor {
     /// Brings the window to the front after a user action, whose activation token is `token` (empty: none was given); without one it
     /// only asks for attention. False without a window, and where the platform or the display has no way to do it.
     pub fn activate(&self, user_action: bool, token: String) -> bool {
-        #[cfg(any(target_os = "linux", windows))]
+        #[cfg(any(target_os = "linux", target_os = "macos", windows))]
         if let Some(session) = &self.session { return session.activate(user_action.then_some(&token)); }
         let _ = (user_action, token);
         false

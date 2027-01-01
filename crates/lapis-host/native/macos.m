@@ -1298,6 +1298,44 @@ static void start_vsync(LithCtx *c, NSView *v) {
   }
 }
 
+// A mounted surface borrows its container's window. Only its owner may rename or raise it.
+static NSWindow *owned_window(LithCtx *c) {
+  return closing(c) || c.container ? nil : c.window;
+}
+
+int lith_mac_set_title(void *ctx, const uint8_t *bytes, size_t len) {
+  NSWindow *win = owned_window((__bridge LithCtx *)ctx);
+  if (!win) return 0;
+  NSString *title = [[NSString alloc] initWithBytes:bytes length:len encoding:NSUTF8StringEncoding];
+  if (!title) return 0;
+  win.title = title;
+  [NSApp changeWindowsItem:win title:title filename:NO];
+  return 1;
+}
+
+static BOOL bring_forward(NSWindow *win) {
+  if (win.isMiniaturized) [win deminiaturize:nil];
+  [win makeKeyAndOrderFront:nil];
+  [NSApp activate];
+  return NSApp.isActive;
+}
+
+static int activate_window(LithCtx *c, bool user_action, BOOL (^front)(NSWindow *), dispatch_block_t attention) {
+  NSWindow *win = owned_window(c);
+  if (!win) return 0;
+  // Activation is cooperative. AppKit cancels an outstanding attention request when the app becomes active.
+  if (!user_action || !front(win)) attention();
+  return 1;
+}
+
+int lith_mac_activate(void *ctx, bool user_action) {
+  return activate_window((__bridge LithCtx *)ctx, user_action, ^BOOL(NSWindow *win) {
+    return bring_forward(win);
+  }, ^{
+    [NSApp requestUserAttention:NSInformationalRequest];
+  });
+}
+
 void *lith_mac_open(int w, int h, uint32_t clear, int *error) {
   if (w <= 0 || h <= 0) { *error = LITH_OPEN_ERR_EMPTY_SIZE; return NULL; }
   if (![NSThread isMainThread]) { *error = LITH_OPEN_ERR_NOT_MAIN_THREAD; return NULL; }

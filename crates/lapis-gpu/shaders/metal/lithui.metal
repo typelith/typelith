@@ -313,6 +313,13 @@ fragment float4 external_fs(VOut in [[stage_in]], const device PolySprite *sprit
     PolySprite s = sprites[in.index];
     float2 p = in.pos.xy;
     float2 uv = s.src.xy + saturate((p - s.bounds.xy) / s.bounds.zw) * s.src.zw;
+    // Camera previews fill the sprite. Only the frame lease knows the actual
+    // aperture, which can change after the compositor records the bounds.
+    if (frame.color.w & 2u) {
+        float2 size = (frame.color.z & 1u) ? frame.aperture.wz : frame.aperture.zw;
+        float2 scale = s.bounds.zw / size;
+        uv = 0.5f + (uv - 0.5f) * (scale / max(scale.x, scale.y));
+    }
     switch (frame.color.z) {
         case 1: uv = float2(uv.y, 1 - uv.x); break;
         case 2: uv = 1 - uv; break;
@@ -330,7 +337,7 @@ fragment float4 external_fs(VOut in [[stage_in]], const device PolySprite *sprit
         float r = y + 2 * (1 - kr) * delta.y;
         float b = y + 2 * (1 - kb) * delta.x;
         c = float4(r, (y - kr * r - kb * b) / (1 - kr - kb), b, 1);
-    } else if (!frame.color.w && c.a > 0) {
+    } else if (!(frame.color.w & 1u) && c.a > 0) {
         c.rgb /= c.a;
     }
     c.rgb = saturate(external_rgb(c.rgb, frame.color.x, frame.color.y)) * c.a;

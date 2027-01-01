@@ -4,7 +4,7 @@
  * arrow keys, typeahead, one level of sub menus with the safe triangle, Escape closes and focus returns. Resolves to whether a command
  * ran. Open it from the core `contextMenu()` attachment: `use={[contextMenu({ onOpen: at => popupMenu(items(), at) })]}`.
  */
-import { portal, Text, type Child, type NativeMenuItem } from '@lapisui/core';
+import { portal, Show, Text, type Child, type NativeMenuItem } from '@lapisui/core';
 import { boundToWindow, interaction, inWindow } from '@lapisui/core/bridge';
 import { defer } from '@lapisui/core/signals';
 import { Menu } from '../components/menu.js';
@@ -40,7 +40,7 @@ function openMenu(items: readonly MenuItem[], at: { readonly x: number; readonly
       if (item.checked !== undefined) return <Menu.CheckboxItem checked={item.checked} disabled={disabled} data-tone={item.tone} onSelect={select}>{item.title}</Menu.CheckboxItem>;
       // the icon's name is for the app's styles (an <Icon> cannot take a name known only at run time)
       return <Menu.Item disabled={disabled} textValue={item.title} data-tone={item.tone} data-icon={item.icon} onSelect={select}>
-        {item.title}{item.shortcut === undefined ? null : <Text data-shortcut="">{item.shortcut}</Text>}
+        {item.title}<Show when={item.shortcut !== undefined}><Text data-shortcut="">{item.shortcut}</Text></Show>
       </Menu.Item>;
     });
     const handle = portal(() => {

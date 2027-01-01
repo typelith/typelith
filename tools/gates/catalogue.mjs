@@ -90,7 +90,7 @@ export const SUITES = [
   check("web-graph", "a bundler for the browser reaches no macro"),
   check("no-compiler-ffi-imports", "the compiler and std do not import lith:ffi"),
   check("boundaries", "packages import only what they may"),
-  check("capability-platforms", "the table of the platforms is true, and only finished capability packages are public"),
+  check("capability-platforms", "the platform table matches the code and public packages list their gaps"),
   check("dbus-descriptions", "D-Bus descriptions are complete"),
   check("lapis-ratchet", "driver and host do not know Lapis"),
   check("object-isolate", "object code does not read the current isolate"),

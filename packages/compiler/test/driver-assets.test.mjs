@@ -1,7 +1,11 @@
 // Asset variant suffixes split only on a valid extension inside the basename.
 import assert from 'node:assert/strict';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { assetObjects, assetPaths } from '../src/driver/project/assets.ts';
+import { createNodeReadonlyFs } from '../../host-node/src/frontend-host.mjs';
 
 function variantsOf(path) {
   return assetPaths(new Map([['asset://0123456789abcdef', path]]));
@@ -109,7 +113,7 @@ test('assetObjects emits variants for dotted parent dir, extensionless, and hidd
     ['asset://0000000000000003', '/dir/.hidden'],
     ['asset://0000000000000004', '/dir/.hidden.png'],
   ]);
-  const out = await assetObjects(host, tc, '/tmp/out', assets, false);
+  const out = await assetObjects(host, tc, '/tmp/out', assets, false, '/');
   assert.deepEqual(out, ['/tmp/out/assets.o']);
   const asm = files.get('/tmp/out/assets.s');
   assert.ok(asm, 'assets.s written');
@@ -128,4 +132,38 @@ test('assetObjects emits variants for dotted parent dir, extensionless, and hidd
   assert.equal(asm.includes('/a@2x.b/'), false);
   assert.equal(asm.includes('/dir/badg.darke'), false);
   assert.equal(asm.includes('/dir/@2x.hidden'), false);
+});
+
+test('asset case checks stop at the project and package roots under a non-readable parent', {
+  skip: process.getuid?.() === 0 && 'NOT RUN: root can list directories without read permission',
+}, async t => {
+  const parent = mkdtempSync(join(tmpdir(), 'assets-'));
+  t.after(() => { chmodSync(parent, 0o700); rmSync(parent, { recursive: true, force: true }); });
+  const project = join(parent, 'app'), pkg = join(parent, 'package'), output = join(parent, 'build');
+  const listed = [];
+  const host = {
+    frontendFs: createNodeReadonlyFs(), join, writeFile: writeFileSync,
+    assetDirectory(dir) { listed.push(dir); return readdirSync(dir); },
+    runTool: async () => ({ status: 0, stdout: '', stderr: '' }),
+  };
+  const tc = { triple: 'arm64-apple-macosx14.0', linker: 'clang' };
+  const assets = new Map();
+  for (const dir of [project, pkg]) {
+    mkdirSync(join(dir, 'images'), { recursive: true });
+    const file = join(dir, 'images/icon.png');
+    writeFileSync(file, 'icon');
+    assets.set('asset://' + assets.size, file);
+  }
+  writeFileSync(join(pkg, 'package.json'), '{}');
+  mkdirSync(output);
+  writeFileSync(join(output, 'licenses.txt'), 'notices');
+  assets.set('asset://2', join(output, 'licenses.txt'));
+  chmodSync(parent, 0o100);
+  assert.throws(() => readdirSync(parent), { code: 'EACCES' });
+  await assetObjects(host, tc, output, assets, false, project);
+  assert.deepEqual(listed, [join(project, 'images'), project, join(pkg, 'images'), pkg, output]);
+  const asm = readFileSync(join(output, 'assets.s'), 'utf8');
+  for (const file of assets.values()) assert.ok(asm.includes(`.incbin "${file}"`));
+  assets.set('asset://0', join(project, 'images/Icon.png'));
+  await assert.rejects(assetObjects(host, tc, output, assets, false, project), /Missing or incorrectly cased asset path/);
 });

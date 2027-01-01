@@ -46,7 +46,7 @@ test("offline explanations, unknown codes and reserved routes", async t => {
 
 test("scaffolds are independent and never overwrite existing source", async t => {
   const { dir, run, host } = context(t);
-  for (const name of ["@lapisui/core", "@lapisui/compiler"]) {
+  for (const name of ["@lapisui/core", "@lapisui/kit", "@lapisui/compiler"]) {
     mkdirSync(join(dir, "node_modules", name), { recursive: true });
     writeFileSync(join(dir, "node_modules", name, "package.json"), "{}");
   }
@@ -86,17 +86,17 @@ test("the packages of a template are asked for in the newest version that this t
     const { result, error } = await run("init", name, "--template", "lapis");
     return { result, error, dependencies: result?.dir && JSON.parse(readFileSync(join(result.dir, "package.json"))).dependencies };
   };
-  const both = version => ({ "@lapisui/core": version, "@lapisui/compiler": version });
+  const all = version => ({ "@lapisui/core": version, "@lapisui/kit": version, "@lapisui/compiler": version });
   const older = await project("older", "0.1.0-main.20.geeeeeee");
-  assert.deepEqual(older.dependencies, both("0.1.0-main.12.gbbbbbbb"));
+  assert.deepEqual(older.dependencies, all("0.1.0-main.12.gbbbbbbb"));
   assert.equal(older.result.next, "npm install");
-  assert.deepEqual(asked.sort().reverse(), ["/@lapisui%2fcore", "/@lapisui%2fcompiler"]);
-  assert.deepEqual((await project("newer", "0.1.0-main.21.gddddddd")).dependencies, both("0.1.0-main.30.gccccccc"));
-  assert.match((await project("oldest", "0.1.0-alpha.1")).error.message, /No version of @lapisui\/core and @lapisui\/compiler at npm fits lith 0\.1\.0-alpha\.1\. Update/);
+  assert.deepEqual(asked.sort().reverse(), ["/@lapisui%2fkit", "/@lapisui%2fcore", "/@lapisui%2fcompiler"]);
+  assert.deepEqual((await project("newer", "0.1.0-main.21.gddddddd")).dependencies, all("0.1.0-main.30.gccccccc"));
+  assert.match((await project("oldest", "0.1.0-alpha.1")).error.message, /No version of @lapisui\/core and @lapisui\/kit and @lapisui\/compiler at npm fits lith 0\.1\.0-alpha\.1\. Update/);
   assert.equal(existsSync(join(dir, "oldest")), false);
   versions = undefined;
   const alone = await project("alone", "0.1.0-main.21.gddddddd");
-  assert.deepEqual(alone.dependencies, both("latest"));
+  assert.deepEqual(alone.dependencies, all("latest"));
   assert.match(alone.result.note, /could not be asked .*HTTP 500/);
 });
 

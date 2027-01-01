@@ -288,7 +288,7 @@ async function watchLoop(
       assets = withLicenses(assets, file);
     }
     p.result?.step?.("linking");
-    await linkProgram(host, linkTc, [...objects, ...swift?.objects ?? [], ...await assetObjects(host, toolchain, buildDir, assets, true)], output, forDev(links), lineTables);
+    await linkProgram(host, linkTc, [...objects, ...swift?.objects ?? [], ...await assetObjects(host, toolchain, buildDir, assets, true, root)], output, forDev(links), lineTables);
     for (const lib of shared) host.writeFileAtomic(lib.to, host.readFile(lib.file));
     phase?.("relink");
     // All fallible preparation runs alongside the live process. Only the

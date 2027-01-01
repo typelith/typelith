@@ -1,7 +1,8 @@
 import type * as Contract from "./contract.ts";
 import * as host from "#host/biometric";
 
-// On Windows this is a Hello prompt before reading an ordinary credential: other programs of the user can read the item without it.
+// Touch ID on macOS and Hello on Windows gate this entry only. Other clients with access
+// to the underlying credential can read it without this prompt.
 export type * from "./contract.ts";
 export { PlatformError } from "@lapisui/capability-types";
 export const getPassword: typeof Contract.getPassword = host.getPassword;

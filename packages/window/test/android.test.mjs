@@ -33,7 +33,7 @@ for (const mode of ["dev", "release"]) {
     const built = await buildApk({ pkgDir: PKG, mainTs: join(PKG, "test/android/window-main.tsx"), appId: APP, name: "E2EWindow", mode });
     try {
       installAndStart(built.apk, APP);
-      assert.deepEqual(JSON.parse(waitLog(afterPrefix("secure_on "), "secure_on")), { desktop: null, secure: "enforced" });
+      assert.deepEqual(JSON.parse(waitLog(afterPrefix("secure_on "), "secure_on")), { secure: "enforced" });
       // Ground truth: WindowManager reports FLAG_SECURE on LapisActivity
       const activity = () => windowSection(shell("dumpsys", "window", "windows"), `${APP}/lith.lapis.LapisActivity`);
       assert.match(activity(), /\bSECURE\b/);
@@ -42,7 +42,7 @@ for (const mode of ["dev", "release"]) {
       const open = activity();
       assert.ok(open.length > 0);
       assert.doesNotMatch(open, /\bSECURE\b/);
-      assert.equal(waitLog(afterPrefix("second_window "), "second_window"), "NOT_IMPLEMENTED");
+      assert.equal(waitLog(afterPrefix("second_window "), "second_window"), "UNSUPPORTED_OS");
       waitLine("guarded");
       const pid = appPid(APP);
       back();

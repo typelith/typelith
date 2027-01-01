@@ -30,3 +30,47 @@ static void test_input_step(LithCtx *c, Probe *p) {
       fprintf(stderr, "LAPIS_WHEEL %d\n", p->wheel_n);
   }
 }
+
+// Never order the window in. The callbacks record even a refused activation without touching the foreground.
+int lith_mac_window_selftest(char *out, int cap) {
+  if (!pthread_main_np()) return -1;
+  @autoreleasepool {
+    [NSApplication sharedApplication];
+    NSMenu *previous = NSApp.windowsMenu;
+    NSApp.windowsMenu = [[NSMenu alloc] initWithTitle:@"Window"];
+    LithCtx *c = [LithCtx new];
+    NSWindow *win = [[LithWindow alloc] initWithContentRect:NSMakeRect(0, 0, 240, 120)
+        styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    c.window = win;
+    win.releasedWhenClosed = NO;
+    void *ctx = (__bridge void *)c;
+    NSMutableString *log = [NSMutableString string];
+    if (lith_mac_set_title(ctx, (const uint8_t *)"", 0) && win.title.length == 0) [log appendString:@"empty\n"];
+    const uint8_t title[] = "会话 ✨";
+    if (lith_mac_set_title(ctx, title, sizeof title - 1)) {
+      [log appendFormat:@"title %@\nmenu %@\n", win.title, [NSApp.windowsMenu itemWithTitle:win.title].title];
+    }
+    __block BOOL granted = YES;
+    BOOL (^front)(NSWindow *) = ^BOOL(NSWindow *target) {
+      [log appendString:target == win ? @"front " : @"wrong window "];
+      return granted;
+    };
+    dispatch_block_t attention = ^{ [log appendString:@"attention "]; };
+    int accepted = activate_window(c, false, front, attention);
+    [log appendFormat:@"%d\n", accepted];
+    accepted = activate_window(c, true, front, attention);
+    [log appendFormat:@"%d\n", accepted];
+    granted = NO;
+    accepted = activate_window(c, true, front, attention);
+    [log appendFormat:@"%d\n", accepted];
+    c.container = win.contentView;
+    [log appendFormat:@"mounted %d %d %@\n", lith_mac_set_title(ctx, NULL, 0), activate_window(c, true, front, attention), win.title];
+    c.container = nil;
+    c.retiring = YES;
+    [log appendFormat:@"retiring %d %d\n", lith_mac_set_title(ctx, NULL, 0), activate_window(c, false, front, attention)];
+    [log appendFormat:@"visible %d\n", win.isVisible];
+    [win close];
+    NSApp.windowsMenu = previous;
+    return snprintf(out, cap, "%s", log.UTF8String);
+  }
+}

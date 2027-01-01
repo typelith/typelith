@@ -41,6 +41,42 @@
         ]
       }
     },
+    "src/gen/macos-DeviceNetwork.gen.ts": {
+      "platform": "macos",
+      "module": "DeviceNetwork",
+      "requires": {
+        "swiftSources": [
+          "src/gen/swift/DeviceNetwork.gen.swift"
+        ],
+        "swiftModules": [
+          "DeviceNetwork=src/host/network/DeviceNetwork.swift"
+        ]
+      }
+    },
+    "src/gen/macos-DevicePower.gen.ts": {
+      "platform": "macos",
+      "module": "DevicePower",
+      "requires": {
+        "swiftSources": [
+          "src/gen/swift/DevicePower.gen.swift"
+        ],
+        "swiftModules": [
+          "DevicePower=src/host/power/DevicePower.swift"
+        ]
+      }
+    },
+    "src/gen/macos-Foundation.gen.ts": {
+      "platform": "macos",
+      "module": "Foundation",
+      "requires": {
+        "frameworks": [
+          "Foundation"
+        ],
+        "swiftSources": [
+          "src/gen/swift/Foundation.gen.swift"
+        ]
+      }
+    },
     "src/gen/windows-network.gen.ts": {
       "platform": "windows",
       "module": "device_network",

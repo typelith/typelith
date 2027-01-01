@@ -1,6 +1,7 @@
 // The Windows host over a Credential Manager in memory: one credential per target name (compared without case), a write replaces it, as CredWriteW does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import "../../host-node/src/ts-loader.mjs";
 import { registerHooks } from "node:module";
 
 const store = globalThis.__lithCredentials = new Map();
@@ -15,21 +16,29 @@ const win32 = module(`
   export const executableName = () => "app.exe";
   export class NativeBlock {
     static of(bytes) { const b = new NativeBlock(); b.address = BigInt(memory.size + 1) << 20n; memory.set(b.address, Uint8Array.from(bytes)); return b; }
+    view() { return memory.get(this.address); }
     free() {}
   }
   const view = b => new DataView(b.buffer, b.byteOffset, b.byteLength);
   export const readPointer = (b, at) => view(b).getBigUint64(at, true), writePointer = (b, at, v) => view(b).setBigUint64(at, v, true);
   export const readU32 = (b, at) => view(b).getUint32(at, true), writeU32 = (b, at, v) => view(b).setUint32(at, v, true);
   export const readWide = address => fromWide(memory.get(address));
-  export const toBuffer = (address, size) => memory.get(address).subarray(0, size);
+  export const toBuffer = (address, size) => memory.get(address).slice(0, size);
 `);
 const gen = module(`
-  import { fromWide, NativeBlock, readPointer, readWide, setError, wide, writePointer } from ${JSON.stringify(win32)};
+  import { fromWide, NativeBlock, readPointer, readWide, setError, toBuffer, wide, writePointer } from ${JSON.stringify(win32)};
   const store = globalThis.__lithCredentials;
   export const CREDENTIALW = { size: 80, fields: { Type: { offset: 4 }, TargetName: { offset: 8 }, CredentialBlobSize: { offset: 32 }, CredentialBlob: { offset: 40 }, Persist: { offset: 48 }, UserName: { offset: 72 } } };
   export const CRED_TYPE_GENERIC = 1, CRED_PERSIST_LOCAL_MACHINE = 2, CredFree = () => {};
   const casing = new Map(); // a target name is found without case and comes back as it was written
-  export const CredWriteW = cred => { const name = readWide(readPointer(cred, 8)); casing.set(name.toLowerCase(), name); store.set(name.toLowerCase(), Uint8Array.from(cred)); return 1; };
+  export const CredWriteW = cred => {
+    const name = readWide(readPointer(cred, 8)), copy = Uint8Array.from(cred);
+    const data = readPointer(cred, 40);
+    if (data) writePointer(copy, 40, NativeBlock.of(toBuffer(data, new DataView(copy.buffer).getUint32(32, true))).address);
+    casing.set(name.toLowerCase(), name);
+    store.set(name.toLowerCase(), copy);
+    return 1;
+  };
   export const CredReadW = (name, type, flags, out) => {
     const cred = store.get(fromWide(name).toLowerCase());
     if (cred === undefined) return setError(1168);
@@ -107,4 +116,18 @@ test("items whose service and account hold slashes do not take each other's plac
     await deleteItem("c", { service: "a/b" });
     assert.equal(await getPassword("c", { service: "a/b" }), null);
   });
+});
+
+test("the Credential Manager accepts login protection and refuses a screen lock", async () => {
+  store.clear();
+  for (const accessibility of ["afterFirstUnlock", "afterFirstUnlockThisDeviceOnly"]) {
+    await setPassword("a", "test", { accessibility });
+    assert.equal(await getPassword("a", { accessibility }), "test");
+  }
+  for (const accessibility of ["whenUnlocked", "whenUnlockedThisDeviceOnly"]) {
+    await assert.rejects(setPassword("a", "changed", { accessibility }), { code: "UNSUPPORTED_OPTION" });
+    await assert.rejects(getPassword("a", { accessibility }), { code: "UNSUPPORTED_OPTION" });
+    await assert.rejects(deleteItem("a", { accessibility }), { code: "UNSUPPORTED_OPTION" });
+  }
+  assert.equal(await getPassword("a"), "test");
 });

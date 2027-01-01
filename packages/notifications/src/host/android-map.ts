@@ -2,7 +2,7 @@
 import { PlatformError } from "@lapisui/capability-types";
 import { unescapeTsvField } from "@typelith/bindgen-android/resources";
 import type * as Contract from "../contract.d.ts";
-import { shownActions } from "./actions.js";
+export { checkNotice } from "./actions.js";
 
 /** NotificationManager.IMPORTANCE_LOW / DEFAULT / HIGH (API constants). */
 export const IMPORTANCE = { low: 2, default: 3, high: 4 } as const;
@@ -30,15 +30,6 @@ export function requireChannel(channel: { getImportance(): number; close(): Prom
     if (channel.getImportance() === 0) throw new PlatformError("PERMISSION_DENIED", `the user turned the notification channel ${id} off`);
   } finally {
     void channel.close();
-  }
-}
-
-export function checkNotice(notice: Contract.Notice): void {
-  shownActions(notice, true); // the same rules as everywhere
-  if (notice.id === "") throw new PlatformError("UNSUPPORTED_OPTION", "a notice has an id");
-  if (typeof notice.progress === "number" && !(notice.progress >= 0 && notice.progress <= 1)) throw new PlatformError("UNSUPPORTED_OPTION", "progress is 0 to 1");
-  for (const a of notice.actions ?? []) {
-    if (a.id === "" || a.title === "") throw new PlatformError("UNSUPPORTED_OPTION", "a notification action needs an id and title");
   }
 }
 

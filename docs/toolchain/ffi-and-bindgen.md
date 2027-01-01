@@ -236,6 +236,10 @@ A package can list per-module requirements in `lith-native.json` (version 1): `p
 
 All take `--roots <names>`: only the closure reachable from the roots is generated. Declarations that cannot be projected are listed one by one. `lith bindgen --help` documents every option, including `--members` to narrow large classes, `--implement` for delegates, `--weave` for abstract Android classes, `--listener` for a pair of Android methods where one takes back the callback object the other was given, and `--package` for a package layout.
 
+For a package with several Swift modules, `--package --name power.gen.ts` writes `src/gen/power.gen.ts` and records that path in `lith-native.json`. Give each module its own file name.
+
+Use `--import UniformTypeIdentifiers=types.swiftinterface` to read types from another framework and link it. Use `--reexport _LocationEssentials=types.swiftinterface` when the main module re-exports those types under its own name. Both options can be repeated. The interfaces must have distinct top-level type names.
+
 Output:
 
 ```text

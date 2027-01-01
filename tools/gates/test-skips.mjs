@@ -27,7 +27,16 @@ const ENVIRONMENT = [
   // Rust tests: a GPU driver, fonts, the keyboard and Wayland libraries
   /^NOT RUN: no (?:Vulkan device|Metal device|pinned system fonts|libxkbcommon|libwayland-client)\b/,
   // macOS: what the login session gives the test of real windows
+  /^NOT RUN: macOS app interactions require a person at the desktop$/,
   /^NOT RUN: no (?:access to OS events|unlocked screen|display that shows frames)\b/,
+  // macOS: what only a person can do or see
+  /^NOT RUN: observing macOS window activation requires a person$/,
+  /^NOT RUN: macOS file panels require a person to choose and cancel$/,
+  /^NOT RUN: real camera access requires a person with a camera and an application bundle$/,
+  /^NOT RUN: changing power and Wi-Fi on a Mac requires manual testing$/,
+  /^NOT RUN: Touch ID requires a person to cancel and approve prompts$/,
+  /^NOT RUN: keychain access requires a person to approve the updated application$/,
+  /^NOT RUN: macOS notification delivery needs a person to grant permission and press a button$/,
   // A user namespace, to mount a file system as noexec: some hosts and containers forbid it
   /^NOT RUN: a user cannot mount a noexec file system here\b/,
   // A build for the other architecture: its libc, its archive (tools/build/linux-sysroot.mjs)
@@ -53,6 +62,7 @@ export const emptyNotRun = () => ({ files: 0, platform: 0, environment: 0, brows
 
 export function skipKind(reason, platform = process.platform, env = process.env) {
   if (typeof reason !== "string") return undefined;
+  if (reason === "NOT RUN: root can list directories without read permission" && process.getuid?.() === 0) return "environment";
   if (/^benchmark\b/.test(reason)) return "benchmark";
   const foreign = PLATFORM.find(([re]) => re.test(reason));
   if (foreign) return foreign[1] === platform ? undefined : "platform";

@@ -10,6 +10,7 @@ import * as TABLE from "../../gen/windows-bio.winrt.gen.js";
 import {
   KeyCredentialManager, UserConsentVerifier, installTransport,
 } from "../../gen/windows-bio.gen.js";
+import { checkItem } from "../desktop.js";
 import * as base from "../windows.js";
 
 installTransport(winrtTransport(TABLE));
@@ -53,26 +54,31 @@ async function verifyHello(reason: string, opts?: Contract.KeychainOptions): Pro
 }
 
 export const getPassword: typeof Contract.getPassword = async (account, opts) => {
+  checkItem(account, opts);
   await verifyHello("Unlock credential for " + account, opts);
   return base.getPassword(account, bioOpts(opts));
 };
 
 export const getBytes: typeof Contract.getBytes = async (account, opts) => {
+  checkItem(account, opts);
   await verifyHello("Unlock secret bytes for " + account, opts);
   return base.getBytes(account, bioOpts(opts));
 };
 
 export const setPassword: typeof Contract.setPassword = async (account, password, opts) => {
+  checkItem(account, opts);
   await verifyHello("Protect credential for " + account, opts);
   return base.setPassword(account, password, bioOpts(opts));
 };
 
 export const setBytes: typeof Contract.setBytes = async (account, bytes, opts) => {
+  checkItem(account, opts);
   await verifyHello("Protect secret bytes for " + account, opts);
   return base.setBytes(account, bytes, bioOpts(opts));
 };
 
 export const deleteItem: typeof Contract.deleteItem = async (account, opts) => {
+  checkItem(account, opts);
   await verifyHello("Delete protected credential for " + account, opts);
   return base.deleteItem(account, bioOpts(opts));
 };

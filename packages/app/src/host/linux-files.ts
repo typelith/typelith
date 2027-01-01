@@ -2,16 +2,16 @@
 // files reach a Linux program as its command line (the .desktop file's %u / %F); those of a later launch while the
 // program runs come through the single instance (linux-instance.ts), so only a program that acquired it gets them.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed, type Lease, type OwnedSource, type Source } from "@lapisui/capability-types";
-import { existsSync, mkdirSync, statSync, file } from "lith:fs";
+import { PlatformError, type Source } from "@lapisui/capability-types";
+import { existsSync, mkdirSync } from "lith:fs";
 import { homedir } from "lith:os";
-import { basename, join, resolve } from "lith:path";
-import { argv, cwd, env, execPath } from "lith:process";
+import { join, resolve } from "lith:path";
+import { env, execPath } from "lith:process";
 import { programName, sandboxId } from "@typelith/bindgen-dbus/service";
 import { FileManager1 } from "../gen/linux.gen.js";
 import { SESSION, busError } from "./linux-dbus.js";
-import { queuedFeed } from "@lapisui/capability-types/feed";
-import { entryName, fileUri, launchTargets, oldEntryName } from "./linux-map.js";
+import { entryName, fileUri, oldEntryName } from "./linux-map.js";
+import { deepLinks as links, openItems as items } from "./launches.js";
 
 /** The AppImage this program is in, or null. A program that one starts inherits the variables, but is not under its mount. */
 function appImage(): string | null {
@@ -73,69 +73,6 @@ export async function revealFile(pathOrFile: string | Source): Promise<void> {
 }
 revealFile satisfies typeof Contract.revealFile;
 
-function sourceOf(path: string): OwnedSource & Lease {
-  const f = file(path);
-  return {
-    name: basename(path), mimeType: f.type === "" ? "application/octet-stream" : f.type, size: statSync(path).size, replay: "reopen",
-    openStream: async () => f.stream(), close: async () => {}, [Symbol.asyncDispose]: async () => {},
-  };
-}
-
-/** What launches brought, for every consumer until it acknowledges it. */
-class Inbox<T> {
-  private readonly items: { readonly value: T; readonly acked: Set<string> }[] = [];
-  private readonly listeners = new Set<(item: { readonly value: T; readonly acked: Set<string> }) => void>();
-
-  add(value: T): void {
-    const item = { value, acked: new Set<string>() };
-    this.items.push(item);
-    for (const listen of this.listeners) listen(item);
-  }
-
-  /** `pending`: also what came before and `consumer` has not acknowledged. */
-  feed<E>({ consumer, signal }: Contract.Consumer, pending: boolean, event: (value: T, ack: () => Promise<void>) => E): Feed<E> {
-    const feed = queuedFeed<E>(() => { this.listeners.delete(listen); }, { discardOnClose: true });
-    const listen = ({ value, acked }: { readonly value: T; readonly acked: Set<string> }): void => {
-      if (!acked.has(consumer)) feed.push(event(value, async () => { acked.add(consumer); }));
-    };
-    if (pending) this.items.forEach(listen);
-    this.listeners.add(listen);
-    signal?.addEventListener("abort", () => { void feed.close(); }, { once: true });
-    if (signal?.aborted) void feed.close();
-    return feed;
-  }
-}
-
-const links = new Inbox<string>();
-const opened = new Inbox<Contract.OpenItemSelection>();
-let started = false;
-
-function sort(args: readonly string[], from: string): void {
-  const { files, urls } = launchTargets(args, from, path => existsSync(path) && statSync(path).isFile());
-  for (const url of urls) links.add(url);
-  if (files.length > 0) opened.add({ files: files.map(sourceOf), close: async () => {}, [Symbol.asyncDispose]: async () => {} });
-}
-
-function start(): void {
-  if (started) return;
-  started = true;
-  sort(argv.slice(2), cwd());
-}
-
-/** A later launch of the program (linux-instance.ts), started in the directory `from`. */
-export function launched(args: readonly string[], from: string): void {
-  start();
-  sort(args, from);
-}
-
-export function deepLinks(opts: Contract.Consumer & { start?: "pending" | "live" }): Feed<Contract.DeepLink & { ack(): Promise<void> }> {
-  start();
-  return links.feed(opts, opts.start !== "live", (url, ack) => ({ url, ack }));
-}
-deepLinks satisfies typeof Contract.deepLinks;
-
-export function openItems(opts: Contract.Consumer): Feed<Contract.OpenItems> {
-  start();
-  return opened.feed(opts, true, (selection, ack) => ({ selection, ack }));
-}
-openItems satisfies typeof Contract.openItems;
+export { launched } from "./launches.js";
+export const deepLinks: typeof Contract.deepLinks = opts => links(opts);
+export const openItems: typeof Contract.openItems = opts => items(opts);

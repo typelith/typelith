@@ -7,13 +7,11 @@
 // - setTitle: SetWindowTextW(hwnd, title).
 // - activate: lapis-host restores the window and calls SetForegroundWindow, which Windows refuses while the user works in another
 //   application that did not pass the right on; then, and without a user action, the task bar button flashes (FlashWindowEx).
-// - openWindow: NOT_IMPLEMENTED, asDesktopWindow: null (multi-window orchestration is separate).
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { wide } from "@typelith/bindgen-windows/win32";
 import { SetWindowDisplayAffinity, SetWindowTextW, WINDOW_DISPLAY_AFFINITY } from "../gen/windows.gen.js";
 import { activate, events, mounted, titleBar } from "./lifecycle.js";
-export { openWindow, asDesktopWindow } from "./lifecycle.js";
 
 export function currentWindow(): Contract.AppWindow {
   const window = mounted();

@@ -3,7 +3,7 @@
 // `handle_token` we pass, so the Response match is added BEFORE the call (a fast answer cannot be missed).
 import { PlatformError, type PlatformErrorCode } from "@lapisui/capability-types";
 import { currentLifecycle } from "@lapisui/core/window-runtime";
-import { fileURLToPath } from "lith:path";
+import { localPath } from "./posix-picker.js";
 import { DBusTransport, dbusErrorName, dbusServiceAbsent, platformCode } from "@typelith/bindgen-dbus";
 import { DBUS_MEMBERS } from "../gen/linux.dbus.gen.js";
 import { FileChooser, Request, installTransport, type DBusValue } from "../gen/linux.gen.js";
@@ -49,11 +49,5 @@ export async function ask(kind: "open" | "save", title: string, options: Options
 export function chosenPaths(outcome: Outcome): string[] {
   const uris = outcome.results.get("uris");
   if (uris === undefined || uris.kind !== "array") return [];
-  return uris.items.map(item => {
-    try {
-      return fileURLToPath(item.kind === "string" ? item.value : "");
-    } catch (error) {
-      throw new PlatformError("UNSUPPORTED_OPTION", error);
-    }
-  });
+  return uris.items.map(item => localPath(item.kind === "string" ? item.value : ""));
 }

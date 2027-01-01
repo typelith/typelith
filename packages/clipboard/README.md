@@ -23,4 +23,4 @@ await app.closed;
 
 ## Platforms
 
-Implemented for Android, Linux, macOS, Windows and the Web. iOS: not supported yet, planned. The installation has no `lith` for Windows yet. [Platforms](https://github.com/typelith/typelith/blob/main/docs/platforms/overview.md#capability-packages) has the details.
+Implemented for Android, Linux, macOS, Windows and the Web. iOS: not supported yet, planned. The installed toolchain builds for Linux, macOS and the Web. Android needs a [toolchain built from source](https://github.com/typelith/typelith/blob/main/docs/getting-started.md#building-from-source), and there is none for Windows yet. [Platforms](https://github.com/typelith/typelith/blob/main/docs/platforms/overview.md#capability-packages) has the details.

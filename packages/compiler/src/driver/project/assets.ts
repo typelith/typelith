@@ -3,7 +3,8 @@
 import { readOnlyDataSection } from "../toolchain/toolchain.ts";
 import type { CliHost } from "../cli-host.ts";
 import type { Toolchain } from "./prefix.ts";
-import { posixBasename, posixDirname, posixNormalize } from "../../fe/spec/module-keys.ts";
+import { isPathUnderDir, posixBasename, posixDirname, posixNormalize } from "../../fe/spec/module-keys.ts";
+import { nearestPackageDir } from "./lith-config.ts";
 
 interface Variant {
   readonly path: string;
@@ -39,7 +40,7 @@ function quoted(path: string): string {
   return '"' + path.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
 }
 
-export async function assetObjects(host: CliHost, tc: Toolchain, dir: string, assets: ReadonlyMap<string, string> | undefined, dev: boolean): Promise<string[]> {
+export async function assetObjects(host: CliHost, tc: Toolchain, dir: string, assets: ReadonlyMap<string, string> | undefined, dev: boolean, root: string): Promise<string[]> {
   if (!assets?.size) return [];
   const section = readOnlyDataSection(tc.triple, "assets");
   const symbol = section.prefix + "__lith_assets_table";
@@ -56,14 +57,19 @@ export async function assetObjects(host: CliHost, tc: Toolchain, dir: string, as
   };
   for (const uri of [...assets.keys()].sort()) {
     const path = posixNormalize(assets.get(uri)!);
-    for (let part = path; posixDirname(part) !== part; part = posixDirname(part)) {
+    // A parent above the project or package may allow traversal but not listing.
+    // Files written in the build directory have no import path to check above it.
+    const parent = posixDirname(path);
+    const base = isPathUnderDir(root, path) ? posixNormalize(root)
+      : parent === posixNormalize(dir) ? parent : nearestPackageDir(host.frontendFs, parent) ?? parent;
+    for (let part = path; part !== base; part = posixDirname(part)) {
       if (!entries(posixDirname(part)).has(posixBasename(part))) {
         throw new Error("Missing or incorrectly cased asset path: " + part);
       }
     }
     const seen = new Set<string>();
     for (const item of candidates(path)) {
-      if (!entries(posixDirname(path)).has(posixBasename(item.path))) continue;
+      if (!entries(parent).has(posixBasename(item.path))) continue;
       const key = String(item.density) + String(item.dark);
       if (seen.has(key)) throw new Error("Duplicate asset variant: " + item.path);
       seen.add(key);

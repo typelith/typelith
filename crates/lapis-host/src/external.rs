@@ -7,6 +7,10 @@ use std::sync::{Arc, Weak};
 
 #[cfg(target_os = "linux")]
 pub mod av;
+#[cfg(target_os = "macos")]
+pub mod camera;
+#[cfg(target_os = "macos")]
+pub(crate) type Attach = Box<dyn FnOnce(*mut std::ffi::c_void) -> u32 + Send>;
 #[cfg(target_os = "linux")]
 pub mod pulse;
 #[cfg(any(test, target_os = "android", target_os = "linux"))]
@@ -22,6 +26,8 @@ pub struct Frame {
 }
 #[derive(Default)]
 struct Slot {
+    #[cfg(target_os = "macos")]
+    attach: Option<Attach>,
     /// Of the newest picture, 0 before the first one
     revision: u64,
     latest: Option<Arc<Frame>>,
@@ -120,6 +126,22 @@ mod apple {
 
 /// Shows `slot` in a node of the session; None shows nothing again. False for a node that shows a platform view.
 pub fn bind(session: &Arc<WindowHostEndpoint>, node: u64, slot: Option<u32>) -> bool {
+    // A producer can start before there is a surface. Only the first bind knows
+    // which layer must own its Metal textures. Creating them takes the slot lock again.
+    #[cfg(target_os = "macos")]
+    let slot = {
+        let attach = slot.and_then(|id| {
+            let mut all = SLOTS.lock();
+            let make = all.slots.get_mut(&id)?.attach.take()?;
+            all.slots.remove(&id);
+            Some(make)
+        });
+        if let Some(make) = attach {
+            let real = crate::apple_window::attach(session, make);
+            if real == 0 { return false; }
+            Some(real)
+        } else { slot }
+    };
     let mut all = SLOTS.lock();
     let old = session.slots.snapshot().get(node);
     if !session.slots.bind_external(node, slot) {

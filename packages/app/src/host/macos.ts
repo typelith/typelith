@@ -1,13 +1,7 @@
-// macOS: openUrl, through /usr/bin/open (LaunchServices). Everything else is still NOT_IMPLEMENTED (unimplemented.ts).
-import type * as Contract from "../contract.d.ts";
-import { spawn } from "lith:process";
-import { checkUrl } from "./open-url.js";
-
-export { info, dirs, openSettings, setBadge, revealFile, deepLinks, openItems, acquireSingleInstance, autostartStatus, setAutostart, requestReview, locale, watchLocale, beginCompletion, alert, confirm } from "./unimplemented.js";
-
-/** False when no application takes the URL. */
-export const openUrl: typeof Contract.openUrl = async url => {
-  // An absolute URL with a scheme never reads as an option.
-  const child = spawn("/usr/bin/open", [checkUrl(url)], { stdio: "ignore" });
-  return (await child.exited).status === 0;
-};
+export { info, dirs } from "./macos-files.js";
+export { locale, watchLocale } from "./macos-locale.js";
+export { beginCompletion } from "./macos-completion.js";
+export { acquireSingleInstance } from "./macos-instance.js";
+export { autostartStatus, setAutostart } from "./macos-autostart.js";
+export { alert, confirm, openSettings, openUrl, requestReview, revealFile, setBadge } from "./macos-desktop.js";
+export { deepLinks, openItems } from "./macos-launches.js";

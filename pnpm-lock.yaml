@@ -236,6 +236,9 @@ importers:
       '@typelith/bindgen-android':
         specifier: workspace:*
         version: link:../bindgen-android
+      '@typelith/bindgen-darwin':
+        specifier: workspace:*
+        version: link:../bindgen-darwin
       '@typelith/bindgen-dbus':
         specifier: workspace:*
         version: link:../bindgen-dbus
@@ -385,6 +388,9 @@ importers:
       '@typelith/bindgen-android':
         specifier: workspace:*
         version: link:../bindgen-android
+      '@typelith/bindgen-darwin':
+        specifier: workspace:*
+        version: link:../bindgen-darwin
       '@typelith/bindgen-dbus':
         specifier: workspace:*
         version: link:../bindgen-dbus
@@ -437,6 +443,9 @@ importers:
       '@typelith/bindgen-android':
         specifier: workspace:*
         version: link:../bindgen-android
+      '@typelith/bindgen-darwin':
+        specifier: workspace:*
+        version: link:../bindgen-darwin
       '@typelith/bindgen-dbus':
         specifier: workspace:*
         version: link:../bindgen-dbus
@@ -476,12 +485,18 @@ importers:
 
   packages/keychain:
     dependencies:
+      '@lapisui/biometrics':
+        specifier: workspace:*
+        version: link:../biometrics
       '@lapisui/capability-types':
         specifier: workspace:*
         version: link:../lapis-capability-types
       '@typelith/bindgen-android':
         specifier: workspace:*
         version: link:../bindgen-android
+      '@typelith/bindgen-darwin':
+        specifier: workspace:*
+        version: link:../bindgen-darwin
       '@typelith/bindgen-dbus':
         specifier: workspace:*
         version: link:../bindgen-dbus
@@ -597,6 +612,9 @@ importers:
       '@lapisui/capability-types':
         specifier: workspace:*
         version: link:../lapis-capability-types
+      '@lapisui/core':
+        specifier: workspace:*
+        version: link:../lapis
       '@typelith/bindgen-android':
         specifier: workspace:*
         version: link:../bindgen-android
@@ -612,10 +630,6 @@ importers:
       '@typelith/bindgen-windows':
         specifier: workspace:*
         version: link:../bindgen-windows
-    optionalDependencies:
-      '@lapisui/core':
-        specifier: workspace:*
-        version: link:../lapis
 
   packages/os-tester: {}
 
@@ -645,6 +659,9 @@ importers:
       '@typelith/bindgen-android':
         specifier: workspace:*
         version: link:../bindgen-android
+      '@typelith/bindgen-darwin':
+        specifier: workspace:*
+        version: link:../bindgen-darwin
       '@typelith/bindgen-dbus':
         specifier: workspace:*
         version: link:../bindgen-dbus

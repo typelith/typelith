@@ -1,13 +1,14 @@
 // Android: @lapisui/keychain/biometric, items under keys (android-store.ts) created with setUserAuthenticationRequired(true) +
 // setInvalidatedByBiometricEnrollment(true) and unlocked per operation through BiometricPrompt.CryptoObject(cipher). The prompt has a binding of
 // its own, android-biometric.gen.ts, so @lapisui/keychain main carries 0 USE_BIOMETRIC permission.
+import { passwordOf, withPassword } from "../password.js";
 import type * as Contract from "../../contract.ts";
 import { PlatformError, type Bytes } from "@lapisui/capability-types";
 import type { Cipher as StoreCipher } from "../../gen/android.gen.js";
 import { BiometricPrompt_Builder, BiometricPrompt_CryptoObject, CancellationSignal, Cipher, Lith_android_hardware_biometrics_BiometricPrompt_2AuthenticationCallback } from "../../gen/android-biometric.gen.js";
 import { bioApplicationContext, bioCurrentActivity } from "./android-bridge.js";
 import { checkSize, java, serviceDir, unlockedOnly } from "../android-map.js";
-import { bytesOf, decrypt, decryptor, encryptor, forgetKey, passwordOf, readItem, removeItem, slot, writeItem, type Store } from "../android-store.js";
+import { decrypt, decryptor, encryptor, forgetKey, readItem, removeItem, slot, writeItem, type Store } from "../android-store.js";
 
 const STORE: Store = {
   root: "lith-keychain-bio",
@@ -140,5 +141,5 @@ async function readBytes(account: string, opts: Contract.KeychainOptions | undef
 export const getBytes: typeof Contract.getBytes = readBytes;
 export const getPassword: typeof Contract.getPassword = async (account, opts) => passwordOf(await readBytes(account, opts));
 export const setBytes: typeof Contract.setBytes = putBytes;
-export const setPassword: typeof Contract.setPassword = (account, password, opts) => putBytes(account, bytesOf(password), opts);
+export const setPassword: typeof Contract.setPassword = (account, password, opts) => withPassword(password, bytes => putBytes(account, bytes, opts));
 export const deleteItem: typeof Contract.deleteItem = async (account, opts) => { removeItem(slot(STORE, account, opts)); };

@@ -9,4 +9,4 @@ xcrun swift-synthesize-interface -include-submodules -print-fully-qualified-type
   -target arm64-apple-macosx14.0 -sdk "$(xcrun --show-sdk-path)" -o "$work/UserNotifications.swiftinterface"
 "$lith" bindgen swift "$work/UserNotifications.swiftinterface" --platform macos --module UserNotifications \
   --implement UNUserNotificationCenterDelegate --init UNMutableNotificationContent --members-file bindgen/darwin/notifications.members --no-batch --package -o . --swift-out src/gen/swift \
-  --roots UNUserNotificationCenter,UNMutableNotificationContent,UNNotificationRequest,UNNotificationResponse,UNNotificationAction,UNNotificationCategory,UNNotificationCategoryOptions,UNNotificationActionOptions,UNAuthorizationOptions,UNNotificationPresentationOptions,Lith_UNUserNotificationCenterDelegate
+  --roots UNUserNotificationCenter,UNMutableNotificationContent,UNNotificationRequest,UNTimeIntervalNotificationTrigger,UNNotificationResponse,UNNotificationAction,UNNotificationCategory,UNNotificationCategoryOptions,UNNotificationActionOptions,UNAuthorizationOptions,UNNotificationPresentationOptions,Lith_UNUserNotificationCenterDelegate

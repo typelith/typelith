@@ -1,9 +1,10 @@
 {
   "name": "@lapisui/keychain",
-  "private": true,
   "version": "0.0.0",
   "license": "MPL-2.0",
   "type": "module",
+  "description": "Password storage, biometric access and signing keys for Lapis UI programs",
+  "files": ["src", "lith-native.json"],
   "lith": { "ffi": true },
   "exports": {
     ".": "./src/index.ts",
@@ -13,7 +14,7 @@
   "imports": {
     "#host": {
       "lith-ios": "./src/host/unimplemented.ts",
-      "lith-macos": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/macos.ts",
       "lith-darwin": "./src/host/unimplemented.ts",
       "lith-android": "./src/host/android.ts",
       "lith-windows": "./src/host/windows.ts",
@@ -23,7 +24,7 @@
     },
     "#host/signing": {
       "lith-ios": "./src/host/signing/unimplemented.ts",
-      "lith-macos": "./src/host/signing/unimplemented.ts",
+      "lith-macos": "./src/host/signing/macos.ts",
       "lith-darwin": "./src/host/signing/unimplemented.ts",
       "lith-android": "./src/host/signing/android.ts",
       "lith-windows": "./src/host/signing/windows.ts",
@@ -33,7 +34,7 @@
     },
     "#host/biometric": {
       "lith-ios": "./src/host/biometric/unimplemented.ts",
-      "lith-macos": "./src/host/biometric/unimplemented.ts",
+      "lith-macos": "./src/host/biometric/macos.ts",
       "lith-darwin": "./src/host/biometric/unimplemented.ts",
       "lith-android": "./src/host/biometric/android.ts",
       "lith-windows": "./src/host/biometric/windows.ts",
@@ -44,7 +45,9 @@
   },
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*",
+    "@lapisui/biometrics": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
+    "@typelith/bindgen-darwin": "workspace:*",
     "@typelith/bindgen-android": "workspace:*",
     "@typelith/bindgen-dbus": "workspace:*",
     "@typelith/bindgen-windows": "workspace:*"

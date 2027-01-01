@@ -1,8 +1,12 @@
-//! Android camera and video frames in a node. Only producers import this shard.
+//! Camera sessions on macOS and the shared Android frame sink.
+mod macos;
 #[cfg(target_os = "android")]
 mod android;
 
 lith::native_module!(name = "camera", owner = "@lapisui/camera");
+
+#[cfg(target_os = "macos")]
+lith::manifest!(r#"{"k":"link","os":"macos","framework":"CoreMedia"}"#);
 
 /// Registers the shared frame sink. False on every system but Android.
 #[lith::export]

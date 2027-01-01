@@ -11,9 +11,9 @@ This document covers images, audio and video playback, recording and the camera:
 | PCM capture (`openPcmStream`) | no | no | no | no | planned |
 | Video playback | yes | yes | yes | no | planned |
 | Picture in picture | no | none | yes | no | planned |
-| Camera capture | yes | permission query only | yes | no | planned |
-| Camera preview | yes | no | yes | no | planned |
-| Barcode scan | QR only | no | browser `BarcodeDetector` | no | planned |
+| Camera capture | yes | permission query only | yes | yes | planned |
+| Camera preview | yes | no | yes | yes | planned |
+| Barcode scan | QR only | no | browser `BarcodeDetector` | the formats the camera offers | planned |
 | Image probe and resize | yes | yes | yes | yes | yes |
 
 The rows are `@lapisui/audio`, `@lapisui/video`, `@lapisui/camera` and `@typelith/image`. "no" and "planned" reject with `NOT_IMPLEMENTED`, "none" with `UNSUPPORTED_OS`; [platforms](overview.md) defines both.
@@ -130,6 +130,7 @@ await session.close();
 
 - A denied permission gives `PERMISSION_DENIED`, also when Android no longer shows the dialog. Offer another way in.
 - On Android the camera is released when the application leaves the foreground and reopened when it returns. `capture()` fails with `HARDWARE_UNAVAILABLE` meanwhile.
+- On macOS `open` needs a nonempty `NSCameraUsageDescription` in Info.plist, otherwise it gives `BUNDLE_REQUIRED`. When the camera is unplugged or taken away, the session ends with `HARDWARE_UNAVAILABLE`; open a new one.
 - The preview fills its element, cropped to its shape, above the background and below children. The front camera is mirrored.
 - Scanned content comes from a stranger. Validate it and do not log it. The framework writes neither frames nor results to disk.
 - Android reads QR codes only. Recognition runs on a background thread and drops frames while busy, so the preview is not held back. No Google services are needed.

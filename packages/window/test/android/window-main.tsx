@@ -1,6 +1,7 @@
 // E2E program for @lapisui/window on Android: an application with a surface. The first close request is declined, the second is not.
 import { View, render } from "@lapisui/core";
-import { PlatformError, asDesktopWindow, currentWindow, openWindow } from "@lapisui/window";
+import { PlatformError, currentWindow } from "@lapisui/window";
+import { openWindow } from "@lapisui/window/web";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
@@ -13,7 +14,7 @@ async function main(): Promise<void> {
 
   await win.setTitle("LithWindowTitle");
   const secure = await win.setCaptureProtection(true);
-  logLine("secure_on " + JSON.stringify({ desktop: asDesktopWindow(win), secure }));
+  logLine("secure_on " + JSON.stringify({ secure }));
   await sleep(3000);
   logLine("secure_off " + JSON.stringify({ secure: await win.setCaptureProtection(false) }));
   let second = "opened";

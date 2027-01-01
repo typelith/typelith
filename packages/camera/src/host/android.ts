@@ -1,8 +1,10 @@
 import { ensurePermissions } from "@typelith/bindgen-android/resources";
 // Android: Camera2 through LapisCamera; its frames reach the interface through lith:native:camera.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Bytes, type OwnedSource, type PlatformErrorCode } from "@lapisui/capability-types";
+import { PlatformError, type OwnedSource, type PlatformErrorCode } from "@lapisui/capability-types";
 import { LapisCamera, LapisHost } from "../gen/android.gen.js";
+import { JpegSource } from "./jpeg.js";
+import { ExternalPreview } from "./preview.js";
 import { installFrames } from "../android-frames.js";
 import { applicationContext } from "./android-bridge.js";
 
@@ -13,30 +15,6 @@ export function toError(code: string | undefined, message: string | undefined): 
   const c: PlatformErrorCode = code === "PERMISSION_DENIED" || code === "HARDWARE_UNAVAILABLE" || code === "UNSUPPORTED_OS"
     || code === "UNSUPPORTED_OPTION" ? code : "INTERNAL";
   return new PlatformError(c, message ?? code);
-}
-
-class JpegSource implements OwnedSource {
-  readonly name = "capture.jpg";
-  readonly mimeType = "image/jpeg";
-  readonly size: number;
-  readonly replay = "reopen" as const;
-  readonly #bytes: Uint8Array;
-
-  constructor(bytes: Uint8Array) {
-    this.#bytes = bytes;
-    this.size = bytes.byteLength;
-  }
-
-  async openStream(opts?: { signal?: AbortSignal }): Promise<ReadableStream<Bytes>> {
-    opts?.signal?.throwIfAborted();
-    const data = this.#bytes;
-    return new ReadableStream<Bytes>({
-      start(controller) {
-        controller.enqueue(new Uint8Array(data));
-        controller.close();
-      },
-    });
-  }
 }
 
 /** The number LapisCamera knows a session by, for the scanner; 0 once it is closed. */
@@ -54,10 +32,10 @@ class AndroidCameraSession implements Contract.CameraSession {
   }
 
   /** The camera sends frames from the first look at this on. */
-  get preview(): { kind: "external-texture"; slot: number } {
+  get preview(): ExternalPreview {
     const slot = this.#id <= 0 ? 0 : LapisCamera.preview(this.#id);
     if (slot === 0) throw new PlatformError("INTERNAL", "camera session is closed");
-    return { kind: "external-texture", slot };
+    return new ExternalPreview(slot);
   }
 
   async capture(): Promise<OwnedSource> {

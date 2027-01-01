@@ -27,7 +27,7 @@ crates/lapis              node tree, styles, layout, scene producer, compositor,
 
 `lapis-gpu` and `lapis-host` do not depend on each other, and nothing below `crates/lapis` depends on it. A gate check rejects a `lapis-host` dependency in `lapis-gpu`. `lapis-host` owns platform `unsafe`; `lapis-gpu` owns Metal and Vulkan `unsafe`.
 
-Other crates of the family: `lapis-av` (Linux media playback), `lapis-camera` (Android camera) and `lapis-os-tester` (a test helper binary).
+Other crates of the family: `lapis-av` (Linux media playback), `lapis-camera` (camera on Android and macOS) and `lapis-os-tester` (a test helper binary).
 
 ## TypeScript packages
 

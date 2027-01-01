@@ -169,15 +169,24 @@ test("Linux keeps each program's secrets apart, and sends one in clear only to a
     "../gen/linux.dbus.gen.js": "export const DBUS_MEMBERS = {};",
     "../gen/linux.gen.js": `
       export function installTransport() {}
-      export const Item = {}, Prompt = {};
-      export const Service = { proxy: () => ({ async readAlias() { return "/c"; } }) };
-      export const Collection = { proxy: () => ({ async getLocked() { return false; },
+      export const Item = {}, Prompt = {}, DBus = {};
+      export const Service = { proxy: () => ({ async [Symbol.asyncDispose]() {}, async readAlias() { return "/c"; } }) };
+      export const Collection = { proxy: () => ({ async [Symbol.asyncDispose]() {}, async getLocked() { return false; },
         async searchItems(attrs) { state.services.push(attrs.get("service")); return []; } }) };`,
   }, state);
   await api.getPassword("a");
   await api.getPassword("a", { service: "theirs" });
   assert.deepEqual(state.services, ["myapp", "theirs"]);
   for (const call of [() => api.getBytes(""), () => api.setPassword("", "x"), () => api.deleteItem("")]) await assert.rejects(async () => call(), { code: "UNSUPPORTED_OPTION" });
+  const before = state.opened.length;
+  for (const accessibility of ["whenUnlocked", "whenUnlockedThisDeviceOnly"]) {
+    await assert.rejects(api.setPassword("a", "value", { accessibility }), { code: "UNSUPPORTED_OPTION" });
+    await assert.rejects(api.getBytes("a", { accessibility }), { code: "UNSUPPORTED_OPTION" });
+    await assert.rejects(api.deleteItem("a", { accessibility }), { code: "UNSUPPORTED_OPTION" });
+  }
+  assert.equal(state.opened.length, before);
+  for (const accessibility of ["afterFirstUnlock", "afterFirstUnlockThisDeviceOnly"])
+    assert.equal(await api.getBytes("a", { accessibility }), null);
   state.refused = "org.freedesktop.DBus.Error.NotSupported";
   state.opened = [];
   await api.getPassword("a");

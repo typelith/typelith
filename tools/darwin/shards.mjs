@@ -11,9 +11,9 @@ const hash = data => createHash("sha256").update(data).digest("hex");
 export function run(cmd, args) {
   execFileSync(cmd, args, { stdio: "inherit" });
 }
-export function audit(file, target, uses, needs) {
+export function audit(file, target, uses, needs, providers) {
   const symbols = execFileSync("llvm-nm", ["-u", file], { encoding: "utf8", maxBuffer: 64 << 20 });
-  auditSymbols(symbols, target.rustTriple, explainedIn(file, uses), needs);
+  auditSymbols(symbols, target.rustTriple, explainedIn(file, uses), needs, providers);
   console.log("PASS llvm-nm -u", file, "no undeclared imports");
 }
 
@@ -32,7 +32,7 @@ export function install(prefix, target) {
       const data = readFileSync(file);
       if (hash(data) !== info.sha256) throw Error("invalid Darwin shard digest " + key);
       const privacy = info.always ? coreReasons : [];
-      audit(file, target, privacy);
+      audit(file, target, privacy, undefined, info.always ? [] : info.provides);
       const compressed = zstdCompressSync(data);
       const distribution = "liblith-" + key + ".a.zst";
       writeFileSync(join(temp, distribution), compressed);

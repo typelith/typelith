@@ -7,12 +7,10 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 for module in CoreLocation _LocationEssentials; do
   xcrun swift-synthesize-interface -include-submodules -print-fully-qualified-types -module-name $module \
-    -target arm64-apple-macosx14.0 -sdk "$(xcrun --show-sdk-path)" -o "$work/$module.raw"
+    -target arm64-apple-macosx14.0 -sdk "$(xcrun --show-sdk-path)" -o "$work/$module.swiftinterface"
 done
-# the coordinate and its units are declared in a module CoreLocation re-exports: they are read as its own
-{ cat "$work/CoreLocation.raw"; sed '/^import /d; /^\/\//d' "$work/_LocationEssentials.raw"; } \
-  | sed 's/_LocationEssentials\./CoreLocation./g' > "$work/CoreLocation.swiftinterface"
 "$lith" bindgen swift "$work/CoreLocation.swiftinterface" --platform macos --module CoreLocation --no-batch \
+  --reexport "_LocationEssentials=$work/_LocationEssentials.swiftinterface" \
   --main CLLocationManager --init CLLocationManager \
   --implement CLLocationManagerDelegate=locationManagerDidChangeAuthorization,didUpdateLocations,didFailWithError \
   --package -o . --members-file bindgen/darwin/location.members --swift-out src/gen/swift \

@@ -1,4 +1,6 @@
-// What docs/platforms/overview.md says of the capability packages, compared with what they do, and which of them may be published.
+// What docs/platforms/overview.md says of the capability packages, compared with what they do, and with the gaps listed on npm.
+// A public package lists every missing implementation on Linux, macOS and Android in its README. It may also list a gap
+// described only by the document. A facility absent from the platform does not count as a missing implementation.
 //
 // The `#host` map of a package, or another such map in its `imports`, names one file for each platform. A function that can only throw is a stub, and the code of its
 // PlatformError says why: NOT_IMPLEMENTED (not written yet) or UNSUPPORTED_OS (the platform has no such facility). An entry with
@@ -18,7 +20,7 @@ const PLATFORMS = {
 const SYSTEMS = Object.values(PLATFORMS).flat().filter(key => key !== "lith" && key !== "browser");
 /** Not the maps that only tell a compiled program from Node, or have a file of their own for types. */
 const byPlatform = map => typeof map === "object" && (SYSTEMS.some(key => key in map) || "lith" in map && "browser" in map);
-/** Where every entry of a published package works, unless the platform has no such facility. */
+/** Where a public package must disclose missing implementations. */
 const PUBLISHED_ON = ["Linux", "macOS", "Android"];
 /** Where a missing implementation is announced. */
 const PLANNED_ON = new Set(["iOS", "Windows"]);
@@ -49,7 +51,7 @@ export class Hosts {
       .filter(dir => existsSync(join(dir, "package.json"))).map(dir => { const manifest = json(join(dir, "package.json")); return [manifest.name, { dir, manifest }]; }));
   }
 
-  /** The packages whose entries import a map by platform: [{ name, isPrivate, entries: Map<row of the table, { map, dir }> }]. */
+  /** The packages whose entries import a map by platform: [{ name, dir, isPrivate, entries: Map<row of the table, { map, dir }> }]. */
   capabilities() {
     const found = [];
     for (const { dir, manifest } of this.#packages.values()) {
@@ -62,7 +64,7 @@ export class Hosts {
           if (map) entries.set([manifest.name.split("/").at(-1), ...specifier.slice(1).split("/").filter(part => part !== "host")].join("/"), { map, dir });
         }
       }
-      if (entries.size) found.push({ name: manifest.name, isPrivate: manifest.private === true, entries });
+      if (entries.size) found.push({ name: manifest.name, dir, isPrivate: manifest.private === true, entries });
     }
     return found.sort((a, b) => a.name < b.name ? -1 : 1);
   }
@@ -192,28 +194,57 @@ export class Hosts {
 }
 
 /** The rows of the Markdown table whose first heading is `heading`, as objects by heading. */
-function table(text, heading) {
-  const lines = text.split("\n"), at = lines.findIndex(line => line.startsWith(`| ${heading} |`)), cells = line => line.split("|").slice(1, -1).map(cell => cell.trim());
+function table(text, heading, readme = false) {
+  const lines = text.split("\n"), cells = line => line.split("|").slice(1, -1).map(cell => cell.trim());
+  const starts = line => line.startsWith("|") && cells(line)[0] === heading;
+  const at = lines.findIndex(starts);
+  if (at < 0 && readme) return undefined;
   if (at < 0) throw Error(`${DOCUMENT} has no table "${heading}"`);
   const head = cells(lines[at]), rows = [];
+  if (readme) {
+    const separator = cells(lines[at + 1] ?? "");
+    if (head.join("|") !== "Entry|Platform|Missing" || separator.length !== 3 || !separator.every(cell => /^:?-+:?$/.test(cell))
+      || lines.slice(at + 1).some(starts)) return [];
+  }
   for (let i = at + 2; lines[i]?.startsWith("|"); i++) rows.push(Object.fromEntries(cells(lines[i]).map((cell, n) => [head[n], cell])));
   return rows;
+}
+
+function checkReadme(name, dir, gaps, problems) {
+  const file = join(dir, "README.md"), source = name + "/README.md";
+  const rows = existsSync(file) ? table(readFileSync(file, "utf8"), "Entry", true) : undefined;
+  if (rows?.length === 0) problems.push(`${source}: expected one nonempty table with columns Entry | Platform | Missing`);
+  for (const row of rows ?? []) {
+    if (!row.Entry || !row.Platform || !row.Missing || Object.keys(row).length !== 3) {
+      problems.push(`${source}: each row needs an entry, a platform and what is missing`);
+      continue;
+    }
+    for (const platform of row.Platform.split(", ")) {
+      const gap = `${row.Entry} on ${platform}`;
+      if (!gaps.delete(gap)) problems.push(`${source}: unexpected gap for ${gap}`);
+    }
+  }
+  for (const [gap, required] of gaps) if (required) problems.push(`${source}: list what is missing for ${gap}`);
 }
 
 export function checkCapabilityPlatforms(root, text = readFileSync(join(root, DOCUMENT), "utf8"), hosts = new Hosts(root)) {
   const problems = [], rows = new Map(table(text, "Package").map(row => [row.Package, row]));
   const notes = new Set(table(text, "Entry").flatMap(row => row.Platform.split(", ").map(platform => row.Entry + " " + platform)));
-  for (const { name, isPrivate, entries } of hosts.capabilities()) for (const [entry, host] of entries) {
-    const row = rows.get(entry);
-    if (!row) problems.push(`${DOCUMENT} has no row for ${entry} (${name})`);
-    rows.delete(entry);
-    for (const platform of Object.keys(PLATFORMS)) {
-      const { mark, missing } = hosts.status(host, platform), says = row?.[platform];
-      const word = mark === "no" && PLANNED_ON.has(platform) ? "planned" : mark;
-      if (row && says !== word && !(says === "partial" && mark === "yes")) problems.push(`${DOCUMENT}: ${entry} on ${platform} is "${word}", and the table says "${says}"`);
-      if (says === "partial" && !notes.delete(`${entry} ${platform}`)) problems.push(`${DOCUMENT}: nothing says what ${entry} leaves out on ${platform}`);
-      if (!isPrivate && missing && PUBLISHED_ON.includes(platform)) problems.push(`${name} is not private, and ${entry} is not implemented on ${platform}${mark === "partial" ? " in full" : ""}`);
+  for (const { name, dir, isPrivate, entries } of hosts.capabilities()) {
+    const gaps = new Map();
+    for (const [entry, host] of entries) {
+      const row = rows.get(entry);
+      if (!row) problems.push(`${DOCUMENT} has no row for ${entry} (${name})`);
+      rows.delete(entry);
+      for (const platform of Object.keys(PLATFORMS)) {
+        const { mark, missing } = hosts.status(host, platform), says = row?.[platform];
+        const word = mark === "no" && PLANNED_ON.has(platform) ? "planned" : mark;
+        if (row && says !== word && !(says === "partial" && mark === "yes")) problems.push(`${DOCUMENT}: ${entry} on ${platform} is "${word}", and the table says "${says}"`);
+        if (says === "partial" && !notes.delete(`${entry} ${platform}`)) problems.push(`${DOCUMENT}: nothing says what ${entry} leaves out on ${platform}`);
+        if (PUBLISHED_ON.includes(platform) && (missing || mark === "yes" && says === "partial")) gaps.set(`${entry} on ${platform}`, missing);
+      }
     }
+    if (!isPrivate) checkReadme(name, dir, gaps, problems);
   }
   for (const entry of rows.keys()) problems.push(`${DOCUMENT}: no package has the entry ${entry}`);
   for (const note of notes) problems.push(`${DOCUMENT}: a note on ${note}, which the table does not call partial`);

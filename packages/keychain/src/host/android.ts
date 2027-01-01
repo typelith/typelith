@@ -2,10 +2,11 @@
 // KEY_INVALIDATED, a tampered blob CORRUPT. 0 permissions; `interaction: "allow"` has no prompt to show here (biometric gating is
 // @lapisui/keychain/biometric). `whenUnlocked*` uses setUnlockedDeviceRequired (a separate key); `*ThisDeviceOnly` is what the no-backup
 // directory already gives.
+import { passwordOf, withPassword } from "./password.js";
 import type * as Contract from "../contract.ts";
 import type { Bytes } from "@lapisui/capability-types";
 import { checkSize, java, keyAlias, unlockedOnly, withEitherKey } from "./android-map.js";
-import { bytesOf, decrypt, decryptor, encryptor, passwordOf, readItem, removeItem, slot, writeItem, type Store } from "./android-store.js";
+import { decrypt, decryptor, encryptor, readItem, removeItem, slot, writeItem, type Store } from "./android-store.js";
 
 const STORE: Store = { root: "lith-keychain", biometric: false, alias: keyAlias };
 
@@ -33,5 +34,5 @@ async function readBytes(account: string, opts: Contract.KeychainOptions | undef
 export const getBytes: typeof Contract.getBytes = readBytes;
 export const getPassword: typeof Contract.getPassword = async (account, opts) => passwordOf(await readBytes(account, opts));
 export const setBytes: typeof Contract.setBytes = putBytes;
-export const setPassword: typeof Contract.setPassword = (account, password, opts) => putBytes(account, bytesOf(password), opts);
+export const setPassword: typeof Contract.setPassword = (account, password, opts) => withPassword(password, bytes => putBytes(account, bytes, opts));
 export const deleteItem: typeof Contract.deleteItem = async (account, opts) => { removeItem(slot(STORE, account, opts)); };

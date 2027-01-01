@@ -128,23 +128,28 @@ test("an app that draws its own title bar asks the window; elsewhere it is told 
   } finally { delete surfaceOwners.primary; }
 });
 
-test("activate passes the user action on, and says where the platform cannot do it", async () => {
-  const { currentWindow: linuxWindow } = await import("../src/host/linux.ts");
+for (const platform of ["linux", "macos"]) test(platform + " passes the user action on and reports refusal", async () => {
+  const { currentWindow: desktop } = await import("../src/host/" + platform + ".ts");
+  const { currentWindow: ios } = await import("../src/host/unimplemented.ts");
   const lifecycle = new WindowLifecycle();
   surfaceOwners.primary = { lifecycle };
   const asked = [];
   let can = true;
   lifecycle.bind(() => lifecycle.finish(), undefined, undefined, action => { asked.push(action); return can; });
   try {
-    const win = linuxWindow();
+    const win = desktop();
     await win.activate({ activationToken: "t" });
     await win.activate({});
     await win.activate();
     assert.deepEqual(asked, [{ activationToken: "t" }, {}, undefined]);
     can = false;
     await assert.rejects(win.activate({}), { code: "UNSUPPORTED_OS" });
-    await assert.rejects(currentWindow().activate({}), { code: "NOT_IMPLEMENTED" }, "macOS and iOS");
+    await assert.rejects(ios().activate({}), { code: "NOT_IMPLEMENTED" }, "iOS and generic Darwin");
+    const closing = lifecycle.closing;
+    assert.equal(closing.aborted, false);
     await win.close();
+    assert.equal(closing.aborted, true);
+    await win[Symbol.asyncDispose]();
     await assert.rejects(win.activate({}), { code: "UNSUPPORTED_OS" });
   } finally { delete surfaceOwners.primary; }
 });

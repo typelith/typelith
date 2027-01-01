@@ -11,7 +11,7 @@ typedef enum {
     LithExternalNotMetalCompatible, LithExternalNotReady
 } LithExternalStatus;
 
-enum { LithExternalReady = 1, LithExternalSharedEvent = 2, LithExternalStraightAlpha = 4 };
+enum { LithExternalReady = 1, LithExternalSharedEvent = 2, LithExternalStraightAlpha = 4, LithExternalCover = 8 };
 typedef struct {
     uint32_t struct_size, abi_version; // v1
     uint64_t producer_revision, timestamp_ns;
@@ -25,7 +25,8 @@ typedef struct {
 // Submit immutable buffers, either already complete or with a signalled event.
 // An accepted frame wakes the windows that show the slot, from any thread.
 // The producer must respect buffer pool ownership until all retained references
-// drain, including after slot replacement/release. BGRA defaults to premultiplied
+// drain. LithExternalCover crops the rotated aperture to the sprite's aspect ratio.
+// References can drain after slot replacement/release. BGRA defaults to premultiplied
 // sRGB. Unlabelled YUV defaults to BT.709. Supply CV attachments for other SDR.
 LithExternalStatus lith_surface_create_external_texture(void *surface, uint32_t *out);
 LithExternalStatus lith_surface_update_pixel_buffer(void *surface, uint32_t slot,

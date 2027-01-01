@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { currentWindow, openWindow, asDesktopWindow } from "../src/host/web.ts";
+import { currentWindow } from "../src/host/web.ts";
+import { openWindow } from "../src/host/web/web.ts";
 
 function setup() {
   const child = Object.assign(new EventTarget(), {
@@ -19,7 +20,6 @@ function setup() {
 test("borrowed handle, independent subscriptions and release", async () => {
   setup();
   const win = currentWindow();
-  assert.equal(asDesktopWindow(win), null);
   assert.equal(await win.setCaptureProtection(true), "unsupported");
   await win.setTitle("Inbox");
   assert.equal(window.document.title, "Inbox");
@@ -44,7 +44,7 @@ test("borrowed handle, independent subscriptions and release", async () => {
 
 test("same-origin popup applies options and closes on disposal", async () => {
   const child = setup();
-  const win = await openWindow({ route: "/detail", width: 320, height: 240, title: "Detail" });
+  const win = await openWindow({ kind: "normal", route: "/detail", width: 320, height: 240, title: "Detail" });
   await win[Symbol.asyncDispose]();
   await win.close();
   assert.deepEqual(child.args, ["about:blank", "_blank", "width=320,height=240"]);
@@ -58,7 +58,7 @@ test("browser policy and unavailable desktop options are explicit", async () => 
   setup();
   window.open = () => null;
   for (const options of [{ route: "https://other.example" }, { route: "javascript:void(0)" },
-    { kind: "panel" }, { width: -1 }]) {
+    { kind: "panel" }, { kind: "popover" }, { width: -1 }]) {
     await assert.rejects(openWindow(options), { code: "UNSUPPORTED_OPTION" });
   }
   await assert.rejects(openWindow(), { code: "SYSTEM_POLICY" });

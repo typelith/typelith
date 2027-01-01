@@ -81,6 +81,7 @@
       "module": "secrets",
       "requires": {
         "dbusInterfaces": [
+          "org.freedesktop.DBus",
           "org.freedesktop.Secret.Collection",
           "org.freedesktop.Secret.Item",
           "org.freedesktop.Secret.Prompt",

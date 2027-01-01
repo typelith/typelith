@@ -8,6 +8,8 @@ extern "C" {
     fn lith_mac_editable_window() -> i32;
     fn lith_mac_post(perform: extern "C" fn(*mut c_void), payload: *mut c_void, inside: bool) -> i32;
     fn lith_mac_a11y_selftest(stage: i32, out: *mut u8, cap: i32) -> i32;
+    #[cfg(feature = "test-probes")]
+    fn lith_mac_window_selftest(out: *mut u8, cap: i32) -> i32;
     fn lith_mac_text_input_selftest(out: *mut u8, cap: i32) -> i32;
 }
 
@@ -76,6 +78,11 @@ fn probe(f: impl FnOnce(*mut u8, i32) -> i32) -> String {
 }
 pub fn a11y_selftest(stage: i32) -> String {
     probe(|buf, n| unsafe { lith_mac_a11y_selftest(stage, buf, n) })
+}
+#[cfg(feature = "test-probes")]
+pub fn window_selftest() -> String {
+    // SAFETY: the probe writes at most n bytes to this live buffer and rejects calls off Main.
+    probe(|buf, n| unsafe { lith_mac_window_selftest(buf, n) })
 }
 pub fn text_input_selftest() -> String {
     probe(|buf, n| unsafe { lith_mac_text_input_selftest(buf, n) })

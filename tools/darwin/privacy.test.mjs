@@ -54,6 +54,19 @@ test("a declared framework and Swift modules pass the audit; an undeclared one d
   auditUsageStrings({ NSContactsUsageDescription: "why" }, { frameworks: ["Contacts", "UserNotifications"] });
 });
 
+test("only the dedicated macOS camera archive can offer video capture without an app declaration", () => {
+  const mac = "aarch64-apple-darwin", camera = ["lith:native:camera"];
+  const needs = { frameworks: ["AVFoundation"] };
+  const video = " U _AVMediaTypeVideo\n U _OBJC_CLASS_$_AVCaptureSession";
+  auditSymbols(video, mac, [], {}, camera);
+  auditSymbols(video, mac, [], needs);
+  assert.throws(() => auditSymbols(video, mac, []), /unauthorized/);
+  assert.throws(() => auditSymbols(video, target, [], {}, camera), /unauthorized/);
+  assert.throws(() => auditSymbols(video, mac, [], {}, [...camera, "lith:native:lapis"]), /unauthorized/);
+  assert.throws(() => auditSymbols(" U _OBJC_CLASS_$_AVAudioRecorder", mac, [], {}, camera), /unauthorized/);
+  assert.throws(() => auditSymbols(" U _AVMediaTypeAudio", mac, [], needs), /unauthorized/);
+});
+
 test("an archive may offer statfs, a program that has it must say so itself", () => {
   auditSymbols(" U _statfs\n U _fstatvfs", target, explainedIn("vendor.a", coreReasons));
   assert.throws(() => auditSymbols(" U _statfs", target, explainedIn("Writer", coreReasons)), /DiskSpace/);

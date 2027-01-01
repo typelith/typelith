@@ -45,8 +45,8 @@ const MEANS = new Map([
   ["tools/build/npm-set.mjs", /^packages\/[^/]+\/package\.json$/],
   // a package on npm is what its `files` name, with the readme, whose examples npm-try.mjs builds
   ["tools/build/npm-pack.mjs", (file, inputs) => inputs.isPublished(file)], ["tools/ci/npm-try.mjs", (file, inputs) => inputs.isPublished(file)],
-  // it packs packages of the workspace with everything they need; those that are private have no `files`
-  ["packages/lapis-compiler/test/packed-contracts.test.mjs", (file, inputs) => inputs.isPublished(file) || /^(?:LICENSE$|packages\/(?:app\/|[^/]+\/package\.json$))/.test(file)],
+  // it reads all workspace manifests and packs public packages with their dependencies
+  ["packages/lapis-compiler/test/packed-contracts.test.mjs", (file, inputs) => inputs.isPublished(file) || /^(?:LICENSE|packages\/[^/]+\/package\.json)$/.test(file)],
   ["packages/lapis-capability-types/test/conditions.test.mjs", /^packages\/[^/]+\/src\/(?:host\/.*(?:web|unsupported|unimplemented)|playback-web)\.ts$/],
   // the plugin looks for the tsconfig above the file it transforms
   ["packages/web/test/serde.test.mjs", /^packages\/web\/tsconfig\.json$/],

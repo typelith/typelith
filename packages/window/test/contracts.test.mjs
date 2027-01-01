@@ -6,24 +6,24 @@ import { assertHost, CAP_TARGETS, listResolvedFiles } from "../../lapis-capabili
 
 const packages = ["window", "shortcut", "tray"];
 // Hosts that are real implementations, not NOT_IMPLEMENTED stubs: type-checked by the checker above
-// and covered end to end by each package's test/{linux,android,windows}.test.mjs (lith build + real services), not imported under Node.
+// and covered end to end by each package's test/{linux,macos,android,windows}.test.mjs (lith build + real services), not imported under Node.
 // Shortcut's hosts are checked by its own contracts.test.mjs.
-const real = { window: ["android", "linux", "windows"], tray: ["linux", "windows"] };
+const real = { window: ["android", "linux", "macos", "windows"], tray: ["linux", "windows"] };
 
 describe("#host resolution across targets", { concurrency: 4 }, () => {
   for (const target of CAP_TARGETS) {
     test("contracts and #host resolution for " + target, async () => {
       const files = await listResolvedFiles(import.meta.dirname, target);
+      assertHost(files, "window", target === "web" ? "web" : "unsupported", "web");
       const mobile = target === "ios" || target === "android";
       for (const [pkg, hosts] of Object.entries(real)) {
         const host = (mobile || target === "web") && pkg === "tray" ? "unsupported" : target;
         const stub = !hosts.includes(host) && host !== "web" && host !== "unsupported";
-        const path = assertHost(files, pkg, stub ? (pkg === "window" ? "native" : "unimplemented") : host);
+        const path = assertHost(files, pkg, stub ? "unimplemented" : host);
         if (!stub) continue;
-        const { currentWindow, asDesktopWindow, appWindow, ...rest } = await import("../../" + path);
+        const { currentWindow, ...rest } = await import("../../" + path);
         if (pkg === "window") {
           assert.throws(currentWindow, { code: "SYSTEM_POLICY" }, "nothing is rendered");
-          assert.equal(asDesktopWindow({}), null);
         }
         for (const fn of Object.values(rest)) await assert.rejects(async () => fn(), { code: "NOT_IMPLEMENTED" });
       }
@@ -32,11 +32,19 @@ describe("#host resolution across targets", { concurrency: 4 }, () => {
 });
 
 for (const pkg of packages) {
-  test(pkg + " exposes a single entry and rejects unsupported hosts", async () => {
+  test(pkg + " exposes its declared entries and rejects unsupported hosts", async () => {
     const dir = new URL("../../" + pkg + "/", import.meta.url);
     const manifest = JSON.parse(readFileSync(new URL("package.json", dir)));
-    assert.deepEqual(manifest.exports, { ".": "./src/index.ts" });
+    const entries = { ".": "./src/index.ts" };
+    if (pkg === "window") entries["./web"] = "./src/web.ts";
+    assert.deepEqual(manifest.exports, entries);
     const { PlatformError, ...api } = await import(new URL("src/index.ts", dir));
+    if (pkg === "window") {
+      assert.deepEqual(Object.keys(api), ["currentWindow"]);
+      const web = await import("@lapisui/window/web");
+      assert.deepEqual(Object.keys(web), ["PlatformError", "openWindow"]);
+      await assert.rejects(web.openWindow(), e => e instanceof PlatformError && e.code === "UNSUPPORTED_OS");
+    }
     for (const fn of Object.values(api)) {
       await assert.rejects(async () => fn(), (e) => e instanceof PlatformError && e.code === "UNSUPPORTED_OS");
     }

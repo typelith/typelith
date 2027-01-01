@@ -1,0 +1,5 @@
+NSApplication=shared,mainWindow,keyWindow,windows
+NSWindow=isVisible,canBecomeMain
+NSOpenPanel=init,setCanChooseFiles,setCanChooseDirectories,setAllowsMultipleSelection,urls
+NSSavePanel=init,setAllowedContentTypes,setNameFieldStringValue,beginSheetModal,runModal,url
+UTType=initMimeTypeConformingTo,initFilenameExtensionConformingTo,data,image,movie,audio,text,isDeclared,identifier
